@@ -1,0 +1,141 @@
+# Migração Python → Rust: política de coexistência
+
+Programa: migração gradual para o binário `kf` (Rust), por fronteira de processo (nunca PyO3/FFI, nunca branch longa). Os `.py` ficam como fallback até à decisão final.
+
+## Features novas
+
+1. **Folha pura** (0 `subprocess`, 0 terminal/WezTerm, só entrada → saída): escrever em Rust (`rust/`).
+2. **Orquestração** (subprocess, painéis, terminal): fica em Python, com contrato escrito: argv, stdout (JSON onde existir), rc e ficheiros tocados.
+3. Em dúvida: é orquestração.
+
+## Congelamento
+
+- `em-migração` e `rust`: não editar o `.py` (a migração está a decorrer ou concluída). Corrigir no Rust.
+- `rust`: o `sha256` da tabela é o do `.py` no momento da marcação; o teste `core/scripts/test_rust_migracao.py` falha se o ficheiro mudar. Sem `.py` (ou shim do dispatcher) o teste passa.
+
+## Mudar de estado
+
+1. Editar a linha do script na tabela: `python` → `em-migração` → `rust`.
+2. Ao marcar `rust`: `sha256sum core/scripts/<script>.py` e colar na coluna `sha256`.
+3. Correr `python -m pytest core/scripts/test_rust_migracao.py -q`.
+4. Script novo ou removido em `core/scripts/`: adicionar ou remover a linha (o teste exige cobertura nos dois sentidos).
+
+## Estado por script
+
+Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migração`, `rust`. `sha256` só para `rust`.
+
+| script | estado | sha256 | nota |
+|---|---|---|---|
+| `auditar.py` | python |  |  |
+| `auto_commit.py` | python |  |  |
+| `avisos_caixa.py` | python |  |  |
+| `conftest.py` | python |  |  |
+| `context-budget.py` | python |  |  |
+| `context-guard.py` | python |  |  |
+| `da-stop.py` | python |  |  |
+| `doc-list.py` | python |  |  |
+| `doc-move.py` | python |  |  |
+| `doc_ops.py` | python |  |  |
+| `dr-check.py` | python |  |  |
+| `ds-export.py` | python |  |  |
+| `ds-init.py` | python |  |  |
+| `ds-lint.py` | python |  |  |
+| `ds-validate.py` | python |  |  |
+| `ds-verify.py` | python |  |  |
+| `ds_core.py` | python |  |  |
+| `handoff.py` | python |  |  |
+| `handoff_pane.py` | python |  |  |
+| `handoff_resume.py` | python |  |  |
+| `handoff_spawn.py` | python |  |  |
+| `herdr-e2e-multiprojeto.py` | python |  |  |
+| `herdr-spike-agent.py` | python |  |  |
+| `herdr_fake.py` | python |  |  |
+| `herdr_ops.py` | python |  |  |
+| `kaizen_config.py` | python |  |  |
+| `kaizen_engine.py` | python |  |  |
+| `kaizen_hooks.py` | python |  |  |
+| `kf_demo_factory.py` | python |  |  |
+| `kf_errlog.py` | python |  |  |
+| `kf_erros.py` | python |  |  |
+| `kf_factory.py` | python |  |  |
+| `kf_git.py` | python |  |  |
+| `kf_guard.py` | python |  |  |
+| `kf_ligados.py` | python |  |  |
+| `kf_nomes.py` | python |  |  |
+| `kf_orcamento.py` | python |  |  |
+| `kf_painel_hook.py` | python |  |  |
+| `kf_quality.py` | python |  |  |
+| `kf_release.py` | python |  |  |
+| `kf_ship_testes_guard.py` | python |  |  |
+| `kf_term_arranque.py` | python |  |  |
+| `kf_term_limpar.py` | python |  |  |
+| `kf_term_ls.py` | python |  |  |
+| `kf_term_orq.py` | python |  |  |
+| `kf_version.py` | python |  |  |
+| `loop_estado.py` | python |  |  |
+| `michi-checkpoint.py` | python |  |  |
+| `michi_handoff_auto.py` | python |  |  |
+| `modelos.py` | python |  |  |
+| `open-doc.py` | python |  |  |
+| `painel_backend.py` | python |  |  |
+| `parity.py` | python |  |  |
+| `plan-validate.py` | python |  |  |
+| `pr_corpo.py` | python |  |  |
+| `pr_fechar.py` | python |  |  |
+| `pr_watch.py` | python |  |  |
+| `quality-ratchet.py` | python |  |  |
+| `skill-cut.py` | python |  |  |
+| `sp-aprovar.py` | python |  |  |
+| `sp-autor.py` | python |  |  |
+| `sp-cobertura-diff.py` | python |  |  |
+| `sp-decompor.py` | python |  |  |
+| `sp-envelhecer.py` | python |  |  |
+| `sp-escalao.py` | python |  |  |
+| `sp-estado.py` | python |  |  |
+| `sp-execucao.py` | python |  |  |
+| `sp-fechar.py` | python |  |  |
+| `sp-fila-vigiar.py` | python |  |  |
+| `sp-fila.py` | python |  |  |
+| `sp-gates.py` | python |  |  |
+| `sp-handoff.py` | python |  |  |
+| `sp-list.py` | python |  |  |
+| `sp-metricas.py` | python |  |  |
+| `sp-move.py` | python |  |  |
+| `sp-new.py` | python |  |  |
+| `sp-organize.py` | python |  |  |
+| `sp-preflight.py` | python |  |  |
+| `sp-prova.py` | python |  |  |
+| `sp-provas.py` | python |  |  |
+| `sp-report.py` | python |  |  |
+| `sp-resume.py` | python |  |  |
+| `sp-resumo.py` | python |  |  |
+| `sp-revisor.py` | python |  |  |
+| `sp-validate-hook.py` | python |  |  |
+| `sp-validate.py` | python |  |  |
+| `sp-vigia.py` | python |  |  |
+| `sp-visao.py` | python |  |  |
+| `sp_aprovacao.py` | python |  |  |
+| `sp_carregar.py` | python |  |  |
+| `sp_disco.py` | python |  |  |
+| `sp_escalada.py` | python |  |  |
+| `sp_estado_base.py` | python |  |  |
+| `sp_estado_migracao.py` | python |  |  |
+| `sp_fila_estado.py` | python |  |  |
+| `sp_fila_execucao.py` | python |  |  |
+| `sp_fila_nucleo.py` | python |  |  |
+| `sp_fila_paineis.py` | python |  |  |
+| `sp_fila_plano.py` | python |  |  |
+| `sp_fila_relatorio.py` | python |  |  |
+| `sp_fila_testlib.py` | python |  |  |
+| `sp_fila_vigiar.py` | python |  |  |
+| `sp_indice.py` | python |  |  |
+| `sp_journal.py` | python |  |  |
+| `sp_leitura.py` | python |  |  |
+| `sp_list_mod.py` | python |  |  |
+| `sp_painel_estado.py` | python |  |  |
+| `sp_progresso.py` | python |  |  |
+| `sp_vigia.py` | python |  |  |
+| `sp_vigia_reacao.py` | python |  |  |
+| `tab-title.py` | python |  |  |
+| `wez.py` | python |  |  |
+| `wt_redirect.py` | python |  |  |
