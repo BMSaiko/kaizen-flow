@@ -1,0 +1,153 @@
+{
+ "cmd": "plano",
+ "entrada": {
+  "items": [
+   {
+    "slug": "base",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "Done",
+    "kind": "",
+    "parent": "",
+    "depends_on": [],
+    "arquivo": "base.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "x",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [
+     "base"
+    ],
+    "arquivo": "x.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "y",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [
+     "x"
+    ],
+    "arquivo": "y.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "falta",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [
+     "nao-existe"
+    ],
+    "arquivo": "falta.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "herda",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [
+     "falta"
+    ],
+    "arquivo": "herda.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "c1",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [
+     "c2"
+    ],
+    "arquivo": "c1.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "c2",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [
+     "c1"
+    ],
+    "arquivo": "c2.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   }
+  ],
+  "user": "BMS"
+ }
+}

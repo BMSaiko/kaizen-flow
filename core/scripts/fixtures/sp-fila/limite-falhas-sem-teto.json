@@ -1,0 +1,9 @@
+{
+ "cmd": "limite",
+ "entrada": {
+  "modo": "falhas",
+  "estado": {
+   "seguidas": 9
+  }
+ }
+}

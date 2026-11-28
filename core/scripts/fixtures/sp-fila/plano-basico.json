@@ -1,0 +1,103 @@
+{
+ "cmd": "plano",
+ "entrada": {
+  "items": [
+   {
+    "slug": "b",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-02",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [],
+    "arquivo": "b.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "a",
+    "project": "p",
+    "priority": "P1",
+    "created": "2026-10-05",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [],
+    "arquivo": "a.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "c",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [],
+    "arquivo": "c.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "sem-data",
+    "project": "p",
+    "priority": "P2",
+    "created": null,
+    "status": "TODO",
+    "kind": "",
+    "parent": "",
+    "depends_on": [],
+    "arquivo": "sem-data.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   },
+   {
+    "slug": "feito",
+    "project": "p",
+    "priority": "P2",
+    "created": "2026-10-01",
+    "status": "Done",
+    "kind": "",
+    "parent": "",
+    "depends_on": [],
+    "arquivo": "feito.md",
+    "por_aprovar": false,
+    "fm": {
+     "modo": "auto",
+     "gates": true,
+     "commit": "auto",
+     "push": "auto",
+     "pr": "auto"
+    }
+   }
+  ],
+  "user": "BMS"
+ }
+}

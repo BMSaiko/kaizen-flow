@@ -1,0 +1,19 @@
+{
+ "cmd": "limite",
+ "entrada": {
+  "modo": "paralelo",
+  "agora": "2026-11-27T10:00:00",
+  "estado": {
+   "max": 3,
+   "feitos": [
+    "a"
+   ],
+   "falhados": [
+    "b"
+   ],
+   "sessoes": {
+    "c": {}
+   }
+  }
+ }
+}

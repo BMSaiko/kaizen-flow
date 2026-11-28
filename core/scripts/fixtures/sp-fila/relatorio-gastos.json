@@ -1,0 +1,32 @@
+{
+ "cmd": "relatorio",
+ "entrada": {
+  "tipo": "gastos",
+  "estado": {
+   "inicio": "2026-11-27T08:00:00",
+   "feitos": [
+    "a-2026-11-27",
+    "b"
+   ],
+   "falhados": [
+    "c"
+   ],
+   "sessoes": {
+    "d": {}
+   },
+   "modo": "sequencial",
+   "escaladas": [
+    {
+     "slug": "c",
+     "de": "sonnet",
+     "para": "opus"
+    }
+   ]
+  },
+  "custos": {
+   "a": 1.5,
+   "b": 0.25,
+   "c": 2
+  }
+ }
+}

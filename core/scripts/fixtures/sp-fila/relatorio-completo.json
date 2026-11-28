@@ -1,0 +1,57 @@
+{
+ "cmd": "relatorio",
+ "entrada": {
+  "tipo": "relatorio",
+  "estado": {
+   "inicio": "2026-11-27T08:00:00",
+   "feitos": [
+    "a-2026-11-27",
+    "b"
+   ],
+   "falhados": [
+    "c"
+   ],
+   "sessoes": {
+    "d": {}
+   },
+   "modo": "sequencial",
+   "escaladas": [
+    {
+     "slug": "c",
+     "de": "sonnet",
+     "para": "opus"
+    }
+   ]
+  },
+  "fila": [
+   "e",
+   "c"
+  ],
+  "excluidos": [
+   [
+    "x",
+    "modo manual"
+   ],
+   [
+    "y",
+    "ciclo de dependências"
+   ]
+  ],
+  "motivo": "fila vazia",
+  "agora": "2026-11-27T12:34:56",
+  "custos": {
+   "a": 1.5,
+   "b": 0.25
+  },
+  "commits": [
+   "abc1 feat: x",
+   "def2 fix: y"
+  ],
+  "sps": {
+   "c": [
+    "da",
+    "Reflect fase 2: gap\nReflect fase 3: sem patch."
+   ]
+  }
+ }
+}
