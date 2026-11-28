@@ -60,6 +60,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_erros.py` | python |  |  |
 | `kf_factory.py` | python |  |  |
 | `kf_git.py` | python |  |  |
+| `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | python |  |  |
 | `kf_ligados.py` | python |  |  |
 | `kf_nomes.py` | python |  |  |
@@ -96,7 +97,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-execucao.py` | python |  |  |
 | `sp-fechar.py` | python |  |  |
 | `sp-fila-vigiar.py` | python |  |  |
-| `sp-fila.py` | python |  |  |
+| `sp-fila.py` | python |  | orquestrador: fica em Python; delega a lógica pura nos módulos `sp_fila_*` |
 | `sp-gates.py` | python |  |  |
 | `sp-handoff.py` | python |  |  |
 | `sp-list.py` | python |  |  |
@@ -121,12 +122,12 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_escalada.py` | python |  |  |
 | `sp_estado_base.py` | python |  |  |
 | `sp_estado_migracao.py` | python |  |  |
-| `sp_fila_estado.py` | python |  |  |
-| `sp_fila_execucao.py` | python |  |  |
-| `sp_fila_nucleo.py` | python |  |  |
-| `sp_fila_paineis.py` | python |  |  |
-| `sp_fila_plano.py` | python |  |  |
-| `sp_fila_relatorio.py` | python |  |  |
+| `sp_fila_estado.py` | em-migração |  | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
+| `sp_fila_execucao.py` | python |  | painéis/terminal/subprocess: fica em Python |
+| `sp_fila_nucleo.py` | python |  | painéis/terminal/subprocess: fica em Python |
+| `sp_fila_paineis.py` | python |  | painéis/terminal/subprocess: fica em Python |
+| `sp_fila_plano.py` | em-migração |  | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
+| `sp_fila_relatorio.py` | em-migração |  | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
 | `sp_fila_testlib.py` | python |  |  |
 | `sp_fila_vigiar.py` | python |  |  |
 | `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |

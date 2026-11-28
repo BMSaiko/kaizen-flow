@@ -1,0 +1,10 @@
+{
+ "cmd": "estado-migrar",
+ "entrada": {
+  "estado": {
+   "vigia": {
+    "pid": 1
+   }
+  }
+ }
+}

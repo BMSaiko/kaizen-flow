@@ -11,6 +11,8 @@
 
 pub mod cli;
 pub mod dr_check;
+pub mod fila;
+pub mod fila_relatorio;
 pub mod frontmatter;
 pub mod gates;
 pub mod plan_validate;

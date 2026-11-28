@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kf_git  # noqa: E402
+import kf_ponte  # noqa: E402
 from sp_fila_estado import REPO
 
 
@@ -26,6 +27,13 @@ def escaladas(estado):
 
 
 def render_gastos(estado, custos):
+    r = kf_ponte.chamar(["sp-fila", "relatorio"], {"tipo": "gastos", "estado": estado, "custos": custos})
+    if r is not None and isinstance(r.get("texto"), str):
+        return r["texto"]
+    return _render_gastos_py(estado, custos)
+
+
+def _render_gastos_py(estado, custos):
     linhas, total = gastos(estado, custos)
     esc = escaladas(estado)  # o custo por slug já soma os dois painéis (mesmo slug); só se anota
     corpo = [f"  {s}: {c:.2f}" + (f" (2 painéis, escalado {esc[s]})" if s in esc else "") for s, c in linhas] or ["  (nenhuma sessão)"]
@@ -56,6 +64,19 @@ def relatorio(estado, fila, excluidos, motivo, rel_dir, run, agora, custos=None,
     rel_dir.mkdir(parents=True, exist_ok=True)
     path = rel_dir / f"fila-{agora:%Y-%m-%d-%H%M}.md"
     commits = commits_desde(estado["inicio"], run)
+    r = kf_ponte.chamar(["sp-fila", "relatorio"], {
+        "tipo": "relatorio", "estado": estado, "fila": [sp.slug for sp in fila], "excluidos": [list(e) for e in excluidos],
+        "motivo": motivo, "agora": agora.isoformat(), "custos": custos or {}, "commits": commits,
+        "sps": {s: list(v) for s, v in (sps or {}).items()}})
+    if r is not None and isinstance(r.get("texto"), str):
+        path.write_text(r["texto"], encoding="utf-8")
+        return path
+    path.write_text(_texto_relatorio_py(estado, fila, excluidos, (motivo, agora, custos, sps, commits)), encoding="utf-8")
+    return path
+
+
+def _texto_relatorio_py(estado, fila, excluidos, extra):
+    motivo, agora, custos, sps, commits = extra  # agrupados para ficar abaixo de 6 argumentos (ratchet)
     passos = [f"inspecionar o SP falhado `{s}` (continua em Doing) e correr `/michi` à mão" for s in estado["falhados"]]
     passos += [f"por correr: `{sp.slug}`" for sp in fila if sp.slug not in estado["falhados"]]
     passos += ["rever os saltados e, se fizer sentido, dar-lhes `modo: auto` e `gates:`"] if excluidos else []
@@ -77,12 +98,17 @@ def relatorio(estado, fila, excluidos, motivo, rel_dir, run, agora, custos=None,
             corpo += [f"- {x}" for x in xs[:cap]] + ([f"- … +{len(xs) - cap} mais"] if len(xs) > cap else []) or ["- nenhum"]
         if len(cabeca) + len(corpo) <= MAX_LINHAS:
             break
-    path.write_text(chr(10).join(cabeca + corpo) + chr(10), encoding="utf-8")
-    return path
+    return chr(10).join(cabeca + corpo) + chr(10)
 
 
 def progresso(mae_path, estado, fila, motivo, agora):
     """Acrescenta `## Progresso (sessão <data>)` à mãe: feitos, falhados, por correr."""
+    r = kf_ponte.chamar(["sp-fila", "relatorio"], {
+        "tipo": "progresso", "estado": estado, "fila": [sp.slug for sp in fila], "motivo": motivo, "agora": agora.isoformat()})
+    if r is not None and isinstance(r.get("texto"), str):
+        with Path(mae_path).open("a", encoding="utf-8") as f:
+            f.write(r["texto"])
+        return
     def listar(xs):
         return [f"- {x}" for x in xs] or ["- nenhum"]
     porcorrer = [sp.slug for sp in fila if sp.slug not in estado["falhados"]]

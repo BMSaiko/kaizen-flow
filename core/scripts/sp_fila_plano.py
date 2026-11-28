@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
 import kf_git  # noqa: E402
+import kf_ponte  # noqa: E402
 import sp_aprovacao  # noqa: E402
 import sp_indice  # noqa: E402
 from sp_fila_estado import USER, run_hidden
@@ -83,7 +84,29 @@ def descendentes(items, mae):
 
 
 def plan(items, maximo=None, so=None, por_commitar=()):
-    """(fila ordenada, [(slug, motivo)]). Função pura, sem FS. `so`: só estes slugs são candidatos; `por_commitar`: slugs fora do HEAD."""
+    """(fila ordenada, [(slug, motivo)]). Com `KF_RS=sp-fila` delega no `kf sp-fila plano`; sem binário ou em erro, Python puro."""
+    r = kf_ponte.chamar(["sp-fila", "plano"], {
+        "items": [_item_json(sp, fm) for sp, fm in items], "maximo": maximo,
+        "so": None if so is None else sorted(so), "por_commitar": sorted(por_commitar), "user": USER})
+    if r is not None:
+        por_slug = {sp.slug: sp for sp, _ in items}
+        if all(s in por_slug for s in r.get("fila", [])):
+            return [por_slug[s] for s in r["fila"]], [tuple(e) for e in r["excluidos"]]
+    return _plan_py(items, maximo, so, por_commitar)
+
+
+def _item_json(sp, fm):
+    """Item da fronteira JSON v1 (`docs/sp-fila-contrato.md`); `por_aprovar` e datas calculados aqui."""
+    return {"slug": sp.slug, "project": sp.project, "priority": sp.priority,
+            "created": sp.created.isoformat() if sp.created else None, "status": sp.status, "kind": sp.kind,
+            "parent": sp.parent, "depends_on": list(sp.depends_on), "arquivo": sp.path.name,
+            "por_aprovar": bool(sp_aprovacao.por_aprovar(fm)),
+            "fm": {"modo": fm.get("modo"), "gates": "gates" in fm, "commit": fm.get("commit", ""),
+                   "push": fm.get("push", ""), "pr": fm.get("pr", "")}}
+
+
+def _plan_py(items, maximo=None, so=None, por_commitar=()):
+    """Implementação Python pura de `plan` (função pura, sem FS). `so`: só estes slugs são candidatos; `por_commitar`: slugs fora do HEAD."""
     done = {sp.slug for sp, _ in items if sp.status == "Done"}
     excluidos, cand = [], {}
     for sp, fm in items:
@@ -131,7 +154,14 @@ def _motivos_resto(resto, feitos):
 
 
 def falhas(estado):
-    """Motivo para parar por falhas seguidas, ou None (vale também no modo paralelo)."""
+    """Motivo para parar por falhas seguidas, ou None (vale também no modo paralelo). Delega no `kf` com `KF_RS=sp-fila`."""
+    r = kf_ponte.chamar(["sp-fila", "limite"], {"estado": estado, "modo": "falhas"})
+    if r is not None and "motivo" in r:
+        return r["motivo"]
+    return _falhas_py(estado)
+
+
+def _falhas_py(estado):
     teto = estado.get("max_falhas")
     if teto and estado.get("seguidas", 0) >= teto:
         return f"{estado['seguidas']} falhas seguidas (máximo {teto})"
@@ -139,8 +169,16 @@ def falhas(estado):
 
 
 def limite_paralelo(estado, agora):
-    """Motivo para parar no modo paralelo: falhas seguidas, `max` só se passado explicitamente (None = sem máximo) e hora limite; sem orçamento."""
-    if motivo := falhas(estado):
+    """Motivo para parar no modo paralelo: falhas seguidas, `max` só se passado explicitamente (None = sem máximo) e hora limite; sem orçamento.
+    Delega no `kf` com `KF_RS=sp-fila` (`agora` ISO injetado)."""
+    r = kf_ponte.chamar(["sp-fila", "limite"], {"estado": estado, "modo": "paralelo", "agora": agora.isoformat()})
+    if r is not None and "motivo" in r:
+        return r["motivo"]
+    return _limite_paralelo_py(estado, agora)
+
+
+def _limite_paralelo_py(estado, agora):
+    if motivo := _falhas_py(estado):
         return motivo
     maximo = estado.get("max")
     if maximo is not None and len(estado["feitos"]) + len(estado["falhados"]) + len(estado.get("sessoes", {})) >= maximo:

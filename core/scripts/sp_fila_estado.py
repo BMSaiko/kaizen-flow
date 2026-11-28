@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
+import kf_ponte  # noqa: E402
 from painel_backend import run_hidden  # noqa: E402,F401  (reexportado: a fila e o vigia importam-no daqui)
 import sp_painel_estado  # noqa: E402
 from sp_painel_estado import LOCK_VELHO_S, _lock_obsoleto, bloqueio, guardar, pid_vivo  # noqa: E402,F401
@@ -92,7 +93,17 @@ def migrar_para_filas(path=None, root=None):
 
 
 def migrar(estado):
-    """Formato antigo (`lancado`: um slug) → `sessoes`: {slug: {inicio, ...}} (uma entrada por SP em curso)."""
+    """Formato antigo (`lancado`: um slug) → `sessoes`: {slug: {inicio, ...}} (uma entrada por SP em curso).
+    Com `KF_RS=sp-fila` delega no `kf sp-fila estado-migrar` (o resultado substitui o conteúdo de `estado`, no sítio)."""
+    r = kf_ponte.chamar(["sp-fila", "estado-migrar"], {"estado": estado})
+    if r is not None and isinstance(r.get("estado"), dict):
+        estado.clear()
+        estado.update(r["estado"])
+        return estado
+    return _migrar_py(estado)
+
+
+def _migrar_py(estado):
     antigo = estado.pop("lancado", None)
     estado.setdefault("sessoes", {})
     estado.setdefault("feitos", [])  # estado só com sessoes+vigia (sem chaves de fila): tolerar a ausência

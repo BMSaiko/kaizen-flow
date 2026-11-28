@@ -1,0 +1,10 @@
+{
+ "cmd": "limite",
+ "entrada": {
+  "modo": "falhas",
+  "estado": {
+   "max_falhas": 2,
+   "seguidas": 2
+  }
+ }
+}
