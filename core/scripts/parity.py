@@ -2,7 +2,8 @@
 """Harness de paridade Python/Rust: o mesmo caso corre contra o .py e contra o `kf`.
 
 Contrato comparado: rc, stdout e ficheiros tocados (criados/alterados/apagados) numa cópia
-temporária do diretório do caso. Caso = {"name", "args", "files": {rel: texto}, "stdin"}.
+temporária do diretório do caso. Caso = {"name", "args", "files": {rel: texto}, "stdin", "env": {VAR: valor}}
+(`{root}` nos valores de `env` = a pasta temporária do caso; fundido sobre o ambiente atual).
 Uso:
   python -I core/scripts/parity.py --py "<cmd>" --rs "<cmd>" <caso.json|pasta>...
 rc: 0 todos iguais, 1 algum diverge (com o diff)
@@ -33,7 +34,8 @@ def _run(cmd: Sequence[str], case: dict[str, Any]) -> dict[str, Any]:
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(text, encoding="utf-8")
         before = _snapshot(root)
-        r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True)
+        env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in case.get("env", {}).items()}}
+        r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, env=env)
         after = _snapshot(root)
     touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
     return {"rc": r.returncode, "stdout": r.stdout, "touched": touched}

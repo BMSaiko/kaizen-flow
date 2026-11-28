@@ -7,12 +7,17 @@ fn main() -> ExitCode {
             println!("{}", kf_core::version_json());
             ExitCode::SUCCESS
         }
+        Some("context-budget") => {
+            let (out, rc) = kf_core::context_budget::run(|k| std::env::var(k).ok());
+            print!("{out}");
+            ExitCode::from(rc as u8)
+        }
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version>");
+            eprintln!("uso: kf <version|context-budget>");
             ExitCode::from(2)
         }
     }

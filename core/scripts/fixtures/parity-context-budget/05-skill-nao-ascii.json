@@ -1,0 +1,12 @@
+{
+ "name": "05-skill-nao-ascii",
+ "args": [],
+ "files": {
+  ".claude/skills/ação/SKILL.md": "---\nname: ação\ndescription: descrição ó ü\n---\ncorpo\n",
+  ".claude/skills/日本/SKILL.md": "---\nname: 日本\ndescription: 説明\n---\ncorpo\n"
+ },
+ "env": {
+  "KF_BUDGET_ROOT": "{root}",
+  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md"
+ }
+}

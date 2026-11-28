@@ -1,0 +1,12 @@
+{
+ "name": "06-skill-sem-description",
+ "args": [],
+ "files": {
+  ".claude/skills/nua/SKILL.md": "---\nname: nua\n---\ncorpo\n",
+  ".claude/skills/outra/SKILL.md": "---\nname: outra\ndescription: curta\n---\ncorpo\n"
+ },
+ "env": {
+  "KF_BUDGET_ROOT": "{root}",
+  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md"
+ }
+}

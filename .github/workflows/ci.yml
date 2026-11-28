@@ -94,7 +94,7 @@ jobs:
           name: coverage
           path: coverage/
   rust:
-    # workspace rust/: test + clippy; o caso de paridade version corre o .py contra o kf compilado
+    # workspace rust/: test + clippy; os casos de paridade (version, context-budget) correm o .py contra o kf compilado
     strategy:
       fail-fast: false
       matrix:
@@ -114,5 +114,5 @@ jobs:
       - run: cargo test --manifest-path rust/Cargo.toml
       - run: cargo clippy --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo build --manifest-path rust/Cargo.toml
-      - name: paridade py vs kf (version)
-        run: python -m pip install pytest && python -m pytest core/scripts/test_parity.py core/scripts/test_kf_version.py -q
+      - name: paridade py vs kf (version, context-budget)
+        run: python -m pip install pytest && python -m pytest core/scripts/test_parity.py core/scripts/test_kf_version.py core/scripts/test_kf_context_budget_parity.py -q

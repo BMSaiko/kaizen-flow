@@ -6,14 +6,16 @@ descrições das skills em .claude/skills/*/SKILL.md. Limites por ficheiro avisa
 crescimento silencioso de CLAUDE.md (1 KB), AGENTS.md (7 KB) e MEMORY.md (3,5 KB).
 Uso: python -I scripts/context-budget.py
 rc: 0 dentro do limite, 1 limite ultrapassado
+Opcional: KF_BUDGET_ROOT e KF_BUDGET_MEMORY fixam a raiz e o MEMORY.md (paridade com o `kf`).
 """
+import os
 import re
 import sys
 from pathlib import Path
 
 TOTAL_LIMIT = 15 * 1024
 FILE_LIMITS = {"CLAUDE.md": 1024, "AGENTS.md": 7 * 1024, "MEMORY.md": 3584}
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(os.environ.get("KF_BUDGET_ROOT") or Path(__file__).resolve().parent.parent)
 WORKTREE_GITDIR = re.compile(r"gitdir:\s*(.+?)[/\\]\.git[/\\]worktrees[/\\]")
 DESCRIPTION = re.compile(r"^description:\s*(.*)$", re.MULTILINE)
 
@@ -34,7 +36,7 @@ def memory_index(root):
     return Path.home() / ".claude" / "projects" / project / "memory" / "MEMORY.md"
 
 
-MEMORY_INDEX = memory_index(ROOT)
+MEMORY_INDEX = Path(os.environ["KF_BUDGET_MEMORY"]) if os.environ.get("KF_BUDGET_MEMORY") else memory_index(ROOT)
 
 
 def size(path):
