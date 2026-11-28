@@ -16,6 +16,23 @@ Medido com `core/scripts/kf-bench.py` (N=100, 3 de aquecimento, mediana e p95 em
 - Passar pelo dispatcher Node (`kf-dispatch.js`) custa no mínimo o arranque do Node (~52 ms): igual ao `context-guard.py` inteiro. **Os hooks de turno não devem usar o dispatcher.**
 - O ganho só existe se o hook chamar o binário `kf` diretamente (~1-2 ms). A seleção `.py`/`kf` por `KF_RS` faz-se no próprio comando do hook (`sh`, sem Node).
 
+## Depois (ligado por `KF_RS`)
+
+| Comando | p50 | p95 |
+|---|---:|---:|
+| `python -I context-guard.py` (PostToolUse, ~10K tokens) | 66,0 | 77,7 |
+| `kf context-guard` | 1,6 | 2,4 |
+
+~40× mais rápido, com 28 casos de paridade verdes (`test_kf_context_guard_parity.py`).
+
+Comando do hook (opt-in, `.py` como fallback; sem Node):
+
+```
+if [ "$KF_RS" = 1 ] && command -v kf >/dev/null 2>&1; then exec kf context-guard; else exec python -I "$CLAUDE_PROJECT_DIR/scripts/context-guard.py"; fi
+```
+
+Ficam em Python: `tab-title` e `kaizen_hooks` (subprocess).
+
 ## Reproduzir
 
 ```

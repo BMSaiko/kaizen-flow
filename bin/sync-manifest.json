@@ -73,6 +73,7 @@
     "parity.py",
     "test_parity.py",
     "test_kf_context_budget_parity.py",
+    "test_kf_context_guard_parity.py",
     "test_kf_da_stop_parity.py",
     "kf-bench.py",
     "test_kf_bench.py"
@@ -82,6 +83,7 @@
     "scripts/wez-layouts",
     "scripts/fixtures/parity",
     "scripts/fixtures/parity-context-budget",
+    "scripts/fixtures/parity-context-guard",
     "scripts/fixtures/parity-da-stop"
   ],
   "skip": [

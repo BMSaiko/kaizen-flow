@@ -31,7 +31,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `avisos_caixa.py` | python |  |  |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | python |  |  |
-| `context-guard.py` | python |  | adiado: precisa de JSON (serde_json, crate por aprovar) e do `loop_estado.py`; ver `docs/rust-latencia-hooks.md` |
+| `context-guard.py` | em-migração |  | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
 | `da-stop.py` | em-migração |  | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
 | `doc-list.py` | python |  |  |
 | `doc-move.py` | python |  |  |
