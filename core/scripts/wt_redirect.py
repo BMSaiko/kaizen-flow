@@ -11,6 +11,7 @@ import sys as _s
 import pathlib as _p
 _s.path.insert(0, str(_p.Path(__file__).resolve().parent))
 from painel_backend import run_hidden, run_visivel  # noqa: E402
+import re
 import sys
 from pathlib import Path
 
@@ -58,6 +59,16 @@ def _levar_nao_commitado(repo: str | Path, wt: str | Path, slug: str) -> None:
         return
 
 
+def _repo_declarado(wt: Path, slug: str) -> bool:
+    """True se o SP `slug` declara `repo:` no frontmatter (os gates têm de correr no cwd de quem chamou)."""
+    sp_list = kaizen_engine.load("sp-list")
+    sp = next((s for s in sp_list.collect(sp_list.default_root(wt), include_done=True) if s.slug == slug), None)
+    if sp is None:
+        return False
+    partes = sp.path.read_text(encoding="utf-8").split("---", 2)
+    return len(partes) > 2 and re.search(r"^repo:\s*\S", partes[1], re.M) is not None
+
+
 def redirect(script: str, slug: str, argv: list[str]) -> int | None:
     """RC da cópia da worktree, ou None se o script já corre numa worktree ou o SP não existe (o chamador dá o erro).
 
@@ -77,4 +88,5 @@ def redirect(script: str, slug: str, argv: list[str]) -> int | None:
     target = wt / "scripts" / here.name if wt else None
     if target is None or not target.is_file():
         return None
-    return int(run_visivel([sys.executable, "-I", str(target), *argv], cwd=wt).returncode)
+    cwd = None if _repo_declarado(wt, slug) else wt  # SP de outro repo: gates no cwd do chamador
+    return int(run_visivel([sys.executable, "-I", str(target), *argv], cwd=cwd).returncode)
