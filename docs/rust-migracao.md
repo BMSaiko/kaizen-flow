@@ -135,6 +135,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_list_mod.py` | python |  |  |
 | `sp_painel_estado.py` | python |  |  |
 | `sp_progresso.py` | python |  |  |
+| `sp_validate_casos.py` | python |  | casos de contrato partilhados (.py / `kf`) de `sp-validate*` |
 | `sp_vigia.py` | python |  |  |
 | `sp_vigia_reacao.py` | python |  |  |
 | `tab-title.py` | python |  |  |
