@@ -1,0 +1,108 @@
+"""Contrato das bibliotecas partilhadas (`kaizen_config`, `modelos`, `sp_disco`): fixtures + `esperado.json` por caso.
+
+O mesmo `esperado.json` valida o Python puro e (a partir do passo 4) o binário `kf`; schema em `fixtures/bibliotecas/SCHEMA.md`.
+Regenerar os esperados do Python: `KF_REGEN=1 python -m pytest core/scripts/test_bibliotecas_contrato.py`.
+
+Uso: python -m pytest core/scripts/test_bibliotecas_contrato.py -q
+rc: n/a
+"""
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kaizen_config as kc  # noqa: E402
+import modelos as mo  # noqa: E402
+import sp_disco as sd  # noqa: E402
+
+FIX = Path(__file__).resolve().parent / "fixtures" / "bibliotecas"
+AGORA = 1050.0
+SLUG = "sp"
+PROJETOS = ("kaizenflow", "atlas", "outro")
+RAMOS = ("main", "agent/x", "")
+NIVEIS = ("", "simples", "default", "complexo", "critico", "inventado")
+
+
+def _rel(p, base):
+    try:
+        return Path(p).relative_to(base).as_posix()
+    except ValueError:
+        return str(p)
+
+
+def config_python(repo):
+    repo = Path(repo)
+    return {
+        "sp_root": _rel(kc.sp_root(repo), repo), "docs_root": _rel(kc.docs_root(repo), repo),
+        "user_name": kc.user_name(repo), "painel_backend": kc.painel_backend(repo), "herdr": kc.herdr(repo),
+        "cobertura_diff": kc.cobertura_diff(repo), "qualidade": kc.qualidade(repo), "orcamento": kc.orcamento(repo),
+        "protected_files": kc.protected_files(repo), "hooks": kc.hooks(repo),
+        "destino": {p: kc.destino(repo, p) for p in PROJETOS},
+        "autorizacoes": {p: kc.autorizacoes(repo, p) for p in PROJETOS},
+        "desenvolvimento": kc.desenvolvimento(repo),
+        "metodo_autorizacoes": {r: kc.metodo_autorizacoes(repo, r) for r in RAMOS},
+    }
+
+
+def _erro(f):
+    try:
+        return {"valor": f(), "erro": None}
+    except mo.ModelosError as e:
+        return {"valor": None, "erro": str(e)}
+
+
+def modelos_python(raiz):
+    cfg = Path(raiz) / ".claude" / "modelos.json"
+    data = mo.load(cfg)
+    papeis = list(data["papeis"]) + ["inexistente"]
+    out = {"avisos_ids": mo.avisos_ids(data),
+           "papel": {n: _erro(lambda n=n: mo.papel(data, n)) for n in papeis},
+           "cadeia": {n: _erro(lambda n=n: mo.cadeia(data, n)) for n in papeis},
+           "cli_args": {n: _erro(lambda n=n: mo.cli_args(n, cfg)) for n in papeis},
+           "michi": {n or "(vazio)": list(mo.michi(data, n)) for n in NIVEIS},
+           "proximo_nivel": {n or "(vazio)": mo.proximo_nivel(n, data) for n in NIVEIS},
+           "proximo_nivel_sem_config": {n or "(vazio)": mo.proximo_nivel(n) for n in NIVEIS},
+           "resolve": {m: list(mo.resolve(data, m)) for m in ("sonnet", "claude-x", "coisa")}}
+    out["sync_check"] = _erro(lambda: mo.sync(cfg, check=True))
+    return out
+
+
+def disco_python(raiz):
+    return {"dono": mo_dict(sd.dono(raiz, SLUG, agora=AGORA))}
+
+
+def mo_dict(d):
+    return json.loads(json.dumps(d))
+
+
+CASOS = {
+    "config": (config_python, sorted(p.name for p in (FIX / "config").iterdir())),
+    "modelos": (modelos_python, sorted(p.name for p in (FIX / "modelos").iterdir())),
+    "disco": (disco_python, sorted(p.name for p in (FIX / "disco").iterdir())),
+}
+PARAMS = [(lib, caso) for lib, (_, casos) in CASOS.items() for caso in casos]
+
+
+@pytest.mark.parametrize("lib,caso", PARAMS)
+def test_python_cumpre_o_esperado(lib, caso, tmp_path):
+    origem = FIX / lib / caso
+    raiz = tmp_path / caso
+    shutil.copytree(origem, raiz)  # sync/dono não tocam nas fixtures versionadas
+    obtido = {"v": 1, **CASOS[lib][0](raiz)}
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def test_modelos_sync_preserva_eol_e_e_idempotente(tmp_path):
+    raiz = tmp_path / "m"
+    shutil.copytree(FIX / "modelos" / "com-avisos", raiz)
+    cfg = raiz / ".claude" / "modelos.json"
+    assert mo.sync(cfg) == ["agents/rev.md"]
+    assert (raiz / "agents" / "rev.md").read_bytes().count(b"\r\n") == 5
+    assert mo.sync(cfg) == []

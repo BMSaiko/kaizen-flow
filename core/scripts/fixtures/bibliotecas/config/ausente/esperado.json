@@ -1,0 +1,53 @@
+{
+  "v": 1,
+  "sp_root": "knowledge/projects/kaizen",
+  "docs_root": "knowledge/projects",
+  "user_name": "user",
+  "painel_backend": "auto",
+  "herdr": {
+    "maxPanesPorTab": 2,
+    "workspacePorProjeto": true
+  },
+  "cobertura_diff": 85,
+  "qualidade": null,
+  "orcamento": null,
+  "protected_files": [
+    "MEMORY.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    ".cursor/rules/kaizen-flow.mdc"
+  ],
+  "hooks": [],
+  "destino": {
+    "kaizenflow": "kaizen-flow",
+    "atlas": "repo",
+    "outro": "vault"
+  },
+  "autorizacoes": {
+    "kaizenflow": {
+      "commit": "auto",
+      "push": "auto",
+      "pr": "auto",
+      "merge": "auto"
+    },
+    "atlas": {
+      "commit": "auto",
+      "push": "auto",
+      "pr": "auto",
+      "merge": "nunca"
+    },
+    "outro": {
+      "commit": "auto",
+      "push": "auto",
+      "pr": "nunca",
+      "merge": "nunca"
+    }
+  },
+  "desenvolvimento": null,
+  "metodo_autorizacoes": {
+    "main": null,
+    "agent/x": null,
+    "": null
+  }
+}

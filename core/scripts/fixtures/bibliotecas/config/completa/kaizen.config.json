@@ -1,0 +1,7 @@
+{"spRoot": "sp", "docsRoot": "docs", "userName": "Ana", "painelBackend": "tmux",
+ "herdr": {"maxPanesPorTab": 4, "workspacePorProjeto": false},
+ "qualidade": {"coberturaDiff": 90, "bloqueantes": ["pytest", " ruff ", "pytest", 3], "consultivos": ["ruff", "mypy"], "fases": ["pentest", "review"]},
+ "orcamento": {"spUsd": 5, "diaUsd": -1, "falhasSeguidas": 2},
+ "protectedFiles": ["A.md", " B\\C.md ", "", 7],
+ "destinos": {"atlas": "kaizen-flow", "x": "inexistente"},
+ "desenvolvimento": {"metodo": "worktree-pr", "ramo_principal": " dev ", "commit": "pergunta", "pr_vigia": false, "pr_merge": "nunca", "merge_estrategia": "rebase"}}

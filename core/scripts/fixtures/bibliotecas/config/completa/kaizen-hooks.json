@@ -1,0 +1,3 @@
+{"hooks": [{"event": "sp.created", "cmd": "echo a"}, {"event": "nope", "cmd": "x"}, {"event": "sp.moved", "cmd": " "},
+ {"event": "michi.commit", "cmd": "b", "modo": "bloqueante", "timeout": 3.5, "if": {"k": 1}}, {"event": "michi.closed", "cmd": "c", "enabled": false},
+ {"event": "michi.closed", "cmd": "d", "timeout": true}]}
