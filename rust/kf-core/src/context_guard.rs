@@ -732,7 +732,7 @@ mod tests {
         let c = ctx(&r);
         let sp = r.join("meu-sp.md");
         fs::write(&sp, "---\nstatus: Doing\n---\n# x").unwrap();
-        let extra = format!(", \"prompt\": \"/michi {}\"", sp.display());
+        let extra = format!(", \"prompt\": {}", dumps_str(&format!("/michi {}", sp.display())));
         hook(&c, &payload(&r, 1000, "UserPromptSubmit", &extra)).unwrap();
         assert_eq!(fs::read_to_string(c.marker_dir.join("s1.sp")).unwrap(), sp.to_string_lossy());
         let out = hook(&c, &payload(&r, 120_000, "PostToolUse", "")).unwrap().unwrap();
