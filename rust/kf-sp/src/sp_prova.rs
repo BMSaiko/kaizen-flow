@@ -18,29 +18,6 @@ pub fn normalizar(s: &str) -> String {
     }
 }
 
-/// `repr(str)` do Python (aspas simples salvo se o texto tiver `'` e não tiver `"`).
-fn py_repr(s: &str) -> String {
-    let aspa = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
-    let mut o = String::new();
-    o.push(aspa);
-    for c in s.chars() {
-        match c {
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            '\r' => o.push_str("\\r"),
-            '\t' => o.push_str("\\t"),
-            c if c == aspa => {
-                o.push('\\');
-                o.push(c);
-            }
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => o.push_str(&format!("\\x{:02x}", c as u32)),
-            c => o.push(c),
-        }
-    }
-    o.push(aspa);
-    o
-}
-
 /// `^[A-Za-z0-9][A-Za-z0-9._-]*$` (o `$` do Python aceita um `\n` final).
 fn nome_ok(nome: &str) -> bool {
     let n = nome.strip_suffix('\n').unwrap_or(nome);
@@ -69,7 +46,7 @@ pub fn destino(root: &str, nome: &str, project: &str) -> Result<String, String> 
     let project = project.replace('\\', "/");
     let project = project.trim_end_matches('/').rsplit('/').next().unwrap_or("");
     if !nome_ok(nome) || nome.contains("..") {
-        return Err(format!("nome inválido: {}", py_repr(nome)));
+        return Err(format!("nome inválido: {}", crate::pytext::repr(nome)));
     }
     let nome = if nome.ends_with(".md") { nome.to_string() } else { format!("{nome}.md") };
     Ok(normalizar(&format!("{}/{project}/sp/proofs/{nome}", sp_root(root))))
@@ -135,10 +112,10 @@ mod tests {
 
     #[test]
     fn repr_python() {
-        assert_eq!(py_repr("a'b"), "\"a'b\"");
-        assert_eq!(py_repr("a"), "'a'");
-        assert_eq!(py_repr("a\nb"), "'a\\nb'");
-        assert_eq!(py_repr("a'\"b"), "'a\\'\"b'");
+        assert_eq!(crate::pytext::repr("a'b"), "\"a'b\"");
+        assert_eq!(crate::pytext::repr("a"), "'a'");
+        assert_eq!(crate::pytext::repr("a\nb"), "'a\\nb'");
+        assert_eq!(crate::pytext::repr("a'\"b"), "'a\\'\"b'");
     }
 
     #[test]
