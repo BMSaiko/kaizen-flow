@@ -48,6 +48,22 @@ def _nivel_sp(slug):
 
 
 def _claude_cmd(slug=None):
+    """`_claude_base` com o prefixo `env ANTHROPIC_BASE_URL=... ANTHROPIC_MODEL=...` se `KF_ENDPOINT` nomear um perfil
+    de `endpoints` em modelos.json (só loopback); sem `KF_ENDPOINT`, igual ao atual. O token vem de ANTHROPIC_AUTH_TOKEN já exportado."""
+    cmd = _claude_base(slug)
+    nome = os.environ.get("KF_ENDPOINT")
+    if not nome or modelos is None:
+        return cmd
+    try:
+        modelo = cmd[cmd.index("--model") + 1] if "--model" in cmd else None
+        env = modelos.endpoint_env(modelos.load(MODELOS), nome, modelo)
+    except (modelos.ModelosError, OSError) as exc:
+        print(f"aviso: endpoint '{nome}' ignorado ({exc})", file=sys.stderr)
+        return cmd
+    return ["env", *(f"{k}={v}" for k, v in env.items()), *cmd] if env else cmd
+
+
+def _claude_base(slug=None):
     """`claude` com o modelo/effort do nível `michi_modelo` do SP (`modelos.michi`); sem SP ou nível, papel `michi-exec`.
     Sem config válida avisa e devolve só `claude`."""
     if modelos is None:
