@@ -36,7 +36,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `doc-list.py` | python |  |  |
 | `doc-move.py` | python |  |  |
 | `doc_ops.py` | python |  |  |
-| `dr-check.py` | python |  |  |
+| `dr-check.py` | em-migração |  | portado em `kf dr-check` (paridade 17 casos); `KF_RS=dr-check`; `.py` fica como fallback |
 | `ds-export.py` | python |  |  |
 | `ds-init.py` | python |  |  |
 | `ds-lint.py` | python |  |  |

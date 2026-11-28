@@ -1,0 +1,12 @@
+{
+ "name": "05-sem-orcamento",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "# Research Brief — t\n\n> **Scope Gate:** Delta\n> **Orçamento:** \n\n## Síntese\n- cai em `scripts/a.py:10`\n- respeitar `AGENTS.md:5`\n- risco `x/y.md:7-9`\n## Lacunas\n- nenhuma\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

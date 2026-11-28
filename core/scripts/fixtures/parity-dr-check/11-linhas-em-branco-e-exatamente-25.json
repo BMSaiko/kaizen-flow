@@ -1,0 +1,12 @@
+{
+ "name": "11-linhas-em-branco-e-exatamente-25",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "# Research Brief — t\n\n> **Scope Gate:** Delta\n> **Orçamento:** 3 leituras, 2 greps\n\n## Síntese\n- cai em `scripts/a.py:10`\n- respeitar `AGENTS.md:5`\n- risco `x/y.md:7-9`\n- l0\n- l1\n- l2\n- l3\n- l4\n- l5\n- l6\n- l7\n- l8\n- l9\n- l10\n- l11\n- l12\n- l13\n- l14\n- l15\n- l16\n- l17\n- l18\n- l19\n- l20\n- l21\n\n   \n## Lacunas\n- nenhuma\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

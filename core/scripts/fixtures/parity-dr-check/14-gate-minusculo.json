@@ -1,0 +1,12 @@
+{
+ "name": "14-gate-minusculo",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "# Research Brief — t\n\n> **Scope Gate:** delta\n> **Orçamento:** 3 leituras, 2 greps\n\n## Síntese\n- cai em `scripts/a.py:10`\n- respeitar `AGENTS.md:5`\n- risco `x/y.md:7-9`\n## Lacunas\n- nenhuma\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "name": "02-media-full",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "# Research Brief — t\n\n> **Scope Gate:** Full\n> **Orçamento:** 3 leituras, 2 greps\n\n## Síntese\n- cai em `scripts/a.py:10`\n- respeitar `AGENTS.md:5`\n- risco `x/y.md:7-9`\n- facto 1 `f1.py:1`\n- facto 2 `f2.py:2`\n- facto 3 `f3.py:3`\n- facto 4 `f4.py:4`\n- facto 5 `f5.py:5`\n- facto 6 `f6.py:6`\n- facto 7 `f7.py:7`\n- facto 8 `f8.py:8`\n- facto 9 `f9.py:9`\n- facto 10 `f10.py:10`\n- facto 11 `f11.py:11`\n- facto 12 `f12.py:12`\n- facto 13 `f13.py:13`\n- facto 14 `f14.py:14`\n## Lacunas\n- nenhuma\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}
