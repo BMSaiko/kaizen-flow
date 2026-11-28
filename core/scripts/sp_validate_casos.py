@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import parity
 
@@ -22,26 +23,26 @@ KF_CMD = {"validate": "sp-validate", "hook": "sp-validate-hook"}
 IMPLS = ("py", "kf")
 
 
-def casos(kind):
+def casos(kind: str) -> list[dict[str, Any]]:
     """Casos do tipo `validate` (CLI sobre ficheiros) ou `hook` (stdin JSON), por ordem de nome."""
     return [c for c in parity.load_cases([CASOS]) if c.get("kind", "validate") == kind]
 
 
-def kf_bin():
+def kf_bin() -> str | None:
     exe = "kf.exe" if os.name == "nt" else "kf"
     cands = [os.environ.get("KF_BIN", ""), *(str(ROOT / "rust" / "target" / t / exe) for t in ("release", "debug"))]
     return next((c for c in cands if c and Path(c).is_file()), None)
 
 
-def comando(kind, impl):
+def comando(kind: str, impl: str) -> list[str] | None:
     """Argv base da implementação, ou None se o binário `kf` não existe."""
     if impl == "py":
-        return [sys.executable, "-I", str(HERE / SCRIPTS[kind])]
+        return [sys.executable, "-X", "utf8", "-I", str(HERE / SCRIPTS[kind])]
     kf = kf_bin()
     return [kf, KF_CMD[kind]] if kf else None
 
 
-def executar(caso, cmd):
+def executar(caso: dict[str, Any], cmd: list[str]) -> tuple[int, str, str]:
     """(rc, stdout, stderr) do caso numa pasta temporária."""
     with tempfile.TemporaryDirectory(prefix="kf-spv-") as tmp:
         root = Path(tmp)
@@ -54,4 +55,5 @@ def executar(caso, cmd):
         env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in caso.get("env", {}).items()}}
         r = subprocess.run([*cmd, *caso.get("args", [])], cwd=root, input=caso.get("stdin", ""), capture_output=True, text=True,
                            encoding="utf-8", env=env)
-    return r.returncode, r.stdout, r.stderr
+    err = r.stderr.replace("\\", "/") if os.name == "nt" else r.stderr
+    return r.returncode, r.stdout, err
