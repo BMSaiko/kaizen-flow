@@ -40,6 +40,9 @@
     "test_kf_errlog.py",
     "kf_git.py",
     "test_kf_git.py",
+    "kf_ponte.py",
+    "test_kf_ponte.py",
+    "test_sp_fila_contrato.py",
     "kf_erros.py",
     "test_kf_erros_formato.py",
     "auditar.py",
@@ -86,7 +89,8 @@
     "scripts/fixtures/parity-context-budget",
     "scripts/fixtures/parity-context-guard",
     "scripts/fixtures/parity-da-stop",
-    "scripts/fixtures/parity-sp-validate"
+    "scripts/fixtures/parity-sp-validate",
+    "scripts/fixtures/sp-fila"
   ],
   "skip": [
     "test_michi_nucleo.py",
