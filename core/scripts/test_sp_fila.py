@@ -14,7 +14,6 @@ Fronteiras falsificadas: `seguinte`/backends (sem painéis reais), `_arrancar_vi
 """
 import json
 from datetime import datetime
-from pathlib import Path
 
 import pytest
 
@@ -299,7 +298,7 @@ def test_novo_estado_com_orcamento_cfg_desliga_max_falhas(monkeypatch):
 # --- sub-comandos ---
 
 def test_subcomando_status_sem_filas(monkeypatch, capsys):
-    monkeypatch.setattr(sp_fila.sp_fila_paineis.pe, "filas", lambda: [])
+    monkeypatch.setattr(sp_fila.sp_fila_paineis.pe, "filas", list)
     assert sp_fila.main(["status"]) == 0
     assert capsys.readouterr().out.strip() == "sem filas de painéis"
 
