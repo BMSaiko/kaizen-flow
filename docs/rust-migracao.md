@@ -80,7 +80,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  |  |
 | `parity.py` | python |  |  |
-| `plan-validate.py` | python |  |  |
+| `plan-validate.py` | em-migração |  | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
 | `pr_corpo.py` | python |  |  |
 | `pr_fechar.py` | python |  |  |
 | `pr_watch.py` | python |  |  |

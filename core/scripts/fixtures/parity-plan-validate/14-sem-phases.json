@@ -1,0 +1,12 @@
+{
+ "name": "14-sem-phases",
+ "args": [
+  "plano.md"
+ ],
+ "files": {
+  "plano.md": "---\nstatus: draft\nproject: p\nscope-gate: Full\nresearch-brief: x\ncreated: 2026-01-01\n---\n# t\n## Risks\nx\n## Out of Scope\ny\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

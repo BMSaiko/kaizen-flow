@@ -13,6 +13,7 @@ pub mod cli;
 pub mod dr_check;
 pub mod frontmatter;
 pub mod gates;
+pub mod plan_validate;
 pub mod pyargs;
 pub mod pytext;
 pub mod schema;
