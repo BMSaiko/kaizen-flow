@@ -5,10 +5,11 @@
 //! - [`frontmatter::parse`] devolve o [`frontmatter::Frontmatter`] de um SP;
 //! - [`gates::parse_gates`] / [`gates::problems`] / [`gates::forbidden`] tratam o bloco `gates:`;
 //! - [`schema::validate`] e [`schema::warnings`] aplicam o esquema a um [`schema::Sp`];
-//! - `cli` (passo seguinte do SP) corre os dois comandos com o mesmo argv, stdout, stderr e rc dos scripts Python.
+//! - [`cli`] corre os dois comandos com o mesmo argv, stdout, stderr e rc dos scripts Python.
 //!
 //! Semântica de texto do Python (`strip`, `splitlines`, newlines universais) fica em [`pytext`].
 
+pub mod cli;
 pub mod frontmatter;
 pub mod gates;
 pub mod pytext;

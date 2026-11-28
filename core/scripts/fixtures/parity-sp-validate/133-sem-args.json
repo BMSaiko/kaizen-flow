@@ -1,0 +1,14 @@
+{
+ "name": "133-sem-args",
+ "args": [],
+ "expect": {
+  "rc": 2,
+  "stdout": "",
+  "stderr": "usage: sp-validate.py [-h] paths [paths ...]\nsp-validate.py: error: the following arguments are required: paths\n"
+ },
+ "compare_stderr": true,
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

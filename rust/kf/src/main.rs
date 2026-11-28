@@ -28,12 +28,26 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-validate") => {
+            let (out, err, rc) = kf_sp::cli::sp_validate(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("sp-validate-hook") => {
+            let mut buf = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            let (out, err, rc) = kf_sp::cli::sp_validate_hook(&buf);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook>");
             ExitCode::from(2)
         }
     }
