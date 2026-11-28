@@ -35,7 +35,7 @@ def payload(tmp_path, tokens, event="PostToolUse", session="s1", **kw):
             "hook_event_name": event, **kw}
 
 
-ENV = {}  # sem SB_LOOPS_DIR: loops inativos
+ENV: dict[str, str] = {}  # sem SB_LOOPS_DIR: loops inativos
 
 
 # --- medição ---
