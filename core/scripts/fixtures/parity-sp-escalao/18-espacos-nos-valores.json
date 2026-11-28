@@ -1,0 +1,16 @@
+{
+ "name": "18-espacos-nos-valores",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros",
+  " 5 ",
+  "--horas",
+  " 1 "
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

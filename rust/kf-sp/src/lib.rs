@@ -13,8 +13,10 @@ pub mod cli;
 pub mod dr_check;
 pub mod frontmatter;
 pub mod gates;
+pub mod pyargs;
 pub mod pytext;
 pub mod schema;
+pub mod sp_escalao;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
 pub type Aviso = String;

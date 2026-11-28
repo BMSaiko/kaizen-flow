@@ -1,0 +1,17 @@
+{
+ "name": "24-argumento-a-mais",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros",
+  "1",
+  "--horas",
+  "1",
+  "extra"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

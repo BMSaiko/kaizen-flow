@@ -1,0 +1,16 @@
+{
+ "name": "16-horas-inf",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros",
+  "1",
+  "--horas",
+  "inf"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

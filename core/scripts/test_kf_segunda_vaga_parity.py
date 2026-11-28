@@ -17,6 +17,7 @@ FIXTURES = HERE / "fixtures"
 # nome do subcomando `kf` -> script Python equivalente
 COMANDOS = {
     "dr-check": "dr-check.py",
+    "sp-escalao": "sp-escalao.py",
 }
 
 # só no repo kaizen-flow (package.json + rust/); no vault, sincronizado, não há este layout

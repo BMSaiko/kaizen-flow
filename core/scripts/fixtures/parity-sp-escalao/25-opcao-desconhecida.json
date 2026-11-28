@@ -1,0 +1,17 @@
+{
+ "name": "25-opcao-desconhecida",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros",
+  "1",
+  "--horas",
+  "1",
+  "--zz"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}
