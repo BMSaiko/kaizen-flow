@@ -3,7 +3,6 @@
 use crate::pyargs::{parse, Opt, AJUDA};
 use std::path::Path;
 
-const DEFAULT_SP_ROOT: &str = "knowledge/projects/kaizen";
 const USO: &str = "usage: sp-prova.py [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome\n";
 
 /// `str(Path(s))` do Python em POSIX: sem componentes vazios nem `.`.
@@ -25,15 +24,10 @@ fn nome_ok(nome: &str) -> bool {
     matches!(it.next(), Some(c) if c.is_ascii_alphanumeric()) && it.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
-/// `spRoot` de `kaizen.config.json` na raiz (defeito `knowledge/projects/kaizen`).
+/// `spRoot` de `kaizen.config.json` na raiz (via `kf-config`).
 fn sp_root(root: &str) -> String {
-    let cfg = Path::new(if root.is_empty() { "." } else { root }).join("kaizen.config.json");
-    let sp = std::fs::read(cfg)
-        .ok()
-        .and_then(|b| String::from_utf8(b).ok())
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .and_then(|v| v.get("spRoot").and_then(|s| s.as_str().map(str::to_string)))
-        .unwrap_or_else(|| DEFAULT_SP_ROOT.to_string());
+    let cfg = kf_config::ler(Path::new(if root.is_empty() { "." } else { root }));
+    let sp = kf_config::sp_root(&cfg);
     if sp.starts_with('/') {
         normalizar(&sp)
     } else {
