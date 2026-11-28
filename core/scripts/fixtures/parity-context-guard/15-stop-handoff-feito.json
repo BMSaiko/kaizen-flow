@@ -1,0 +1,14 @@
+{
+ "name": "15-stop-handoff-feito",
+ "args": [],
+ "files": {
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"usage\": {\"input_tokens\": 119980, \"cache_read_input_tokens\": 10, \"cache_creation_input_tokens\": 10}}}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"python scripts/handoff.py --launch x.md --auto\"}}]}}\n",
+  "tmp/.keep": ""
+ },
+ "stdin": "{\"session_id\": \"s1\", \"transcript_path\": \"t.jsonl\", \"hook_event_name\": \"Stop\"}",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "TMPDIR": "{root}/tmp",
+  "SB_LOOPS_DIR": "{root}/loops"
+ }
+}

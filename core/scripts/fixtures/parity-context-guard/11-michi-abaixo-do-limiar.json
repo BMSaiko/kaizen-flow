@@ -1,0 +1,15 @@
+{
+ "name": "11-michi-abaixo-do-limiar",
+ "args": [],
+ "files": {
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"usage\": {\"input_tokens\": 29980, \"cache_read_input_tokens\": 10, \"cache_creation_input_tokens\": 10}}}\n",
+  "sp.md": "---\nstatus: Doing\n---\n# SP\n",
+  "tmp/.keep": ""
+ },
+ "stdin": "{\"session_id\": \"s1\", \"transcript_path\": \"t.jsonl\", \"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"/michi sp.md\"}",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "TMPDIR": "{root}/tmp",
+  "SB_LOOPS_DIR": "{root}/loops"
+ }
+}

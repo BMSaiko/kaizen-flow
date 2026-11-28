@@ -1,0 +1,17 @@
+{
+ "name": "26-cli-transcript-limit",
+ "args": [
+  "--transcript",
+  "t.jsonl",
+  "--limit",
+  "50000"
+ ],
+ "files": {
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"usage\": {\"input_tokens\": 89980, \"cache_read_input_tokens\": 10, \"cache_creation_input_tokens\": 10}}}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "TMPDIR": "{root}/tmp",
+  "SB_LOOPS_DIR": "{root}/loops"
+ }
+}

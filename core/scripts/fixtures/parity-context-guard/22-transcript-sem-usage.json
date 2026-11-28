@@ -1,0 +1,14 @@
+{
+ "name": "22-transcript-sem-usage",
+ "args": [],
+ "files": {
+  "t.jsonl": "{}\n",
+  "tmp/.keep": ""
+ },
+ "stdin": "{\"session_id\": \"s1\", \"transcript_path\": \"t.jsonl\", \"hook_event_name\": \"UserPromptSubmit\"}",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "TMPDIR": "{root}/tmp",
+  "SB_LOOPS_DIR": "{root}/loops"
+ }
+}
