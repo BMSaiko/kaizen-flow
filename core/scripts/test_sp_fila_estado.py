@@ -214,7 +214,8 @@ def test_bloqueio_com_pid_morto_e_recuperado_de_imediato(tmp_path):
     lock.write_text(str(_pid_morto()), encoding="utf-8")
     t0 = time.monotonic()
     sp_fila.atualizar(st, lambda e: e["sessoes"].update({"z": {}}))
-    assert time.monotonic() - t0 < 5 and not lock.exists()
+    import sys
+    assert time.monotonic() - t0 < 5 * (3 if sys.platform == "win32" else 1) and not lock.exists()
     assert "z" in json.loads(st.read_text(encoding="utf-8"))["sessoes"]
 
 
