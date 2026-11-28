@@ -1,7 +1,6 @@
 """Testes de kf_orcamento: decisão ok|aviso|parar e retoma da fila por orçamento."""
 import json
 from datetime import datetime
-from pathlib import Path
 
 import kaizen_config
 import kf_orcamento as orc
@@ -85,6 +84,61 @@ def test_sem_orcamento_cfg_comportamento_atual(tmp_path):
     assert out["acao"] == "lancou"
 
 
+# usage/kaizen_usage.py não pode ser lido do repo: a cópia do vault sincroniza só core/
+# e não leva usage/. O teste precisa apenas da interface que gasto_dia consome —
+# ClaudeTranscripts(root).read(since) e Pricing.load(path).cost(rec) — então a fixture embute um
+# double mínimo e autocontido. O comportamento do módulo real já tem cobertura em tests/ (usage).
+_USAGE_FIXTURE = """
+import glob as _glob
+import json as _json
+from datetime import datetime as _dt
+
+
+class ClaudeTranscripts:
+    def __init__(self, root=None):
+        self.root = root
+
+    def read(self, since=None):
+        out = []
+        for path in _glob.glob(self.root + "/*/*.jsonl"):
+            try:
+                lines = open(path, encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            for line in lines:
+                try:
+                    d = _json.loads(line)
+                    ts = _dt.fromisoformat(d["timestamp"].replace("Z", "+00:00")).astimezone()
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+                if since and ts < since:
+                    continue
+                m = d.get("message") or {}
+                u = m.get("usage") or {}
+                out.append({"ts": ts, "model": m.get("model"),
+                            "in": u.get("input_tokens") or 0, "out": u.get("output_tokens") or 0,
+                            "cache_read": 0, "cache_write": 0})
+        return out
+
+
+class Pricing:
+    def __init__(self, models):
+        self.models = models
+
+    @classmethod
+    def load(cls, path=None):
+        with open(path, encoding="utf-8") as fh:
+            data = _json.load(fh)
+        return cls(data["models"])
+
+    def cost(self, rec):
+        p = self.models.get(rec["model"])
+        if p is None:
+            return None
+        return (rec["in"] * p["in"] + rec["out"] * p["out"]) / 1e6
+"""
+
+
 def test_gasto_dia_sem_kaizen_usage_e_zero(tmp_path):
     assert orc.gasto_dia(AGORA, usage_dir=tmp_path / "inexistente") == 0.0
 
@@ -92,7 +146,7 @@ def test_gasto_dia_sem_kaizen_usage_e_zero(tmp_path):
 def test_gasto_dia_soma_so_o_dia_de_hoje(tmp_path):
     usage = tmp_path / "usage"
     usage.mkdir()
-    (usage / "kaizen_usage.py").write_text(Path(__file__).resolve().parents[2].joinpath("usage", "kaizen_usage.py").read_text(encoding="utf-8"), encoding="utf-8")
+    (usage / "kaizen_usage.py").write_text(_USAGE_FIXTURE, encoding="utf-8")
     (usage / "prices.json").write_text(json.dumps({"models": {"m": {"in": 1000000, "out": 0}}}), encoding="utf-8")
     proj = tmp_path / "proj" / "p"
     proj.mkdir(parents=True)
