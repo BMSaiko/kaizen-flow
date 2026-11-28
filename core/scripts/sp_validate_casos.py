@@ -55,5 +55,7 @@ def executar(caso: dict[str, Any], cmd: list[str]) -> tuple[int, str, str]:
         env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in caso.get("env", {}).items()}}
         r = subprocess.run([*cmd, *caso.get("args", [])], cwd=root, input=caso.get("stdin", ""), capture_output=True, text=True,
                            encoding="utf-8", env=env)
-    err = r.stderr.replace("\\", "/") if os.name == "nt" else r.stderr
+    err = r.stderr
+    if os.name == "nt":  # o .py imprime o caminho com `\` ao falhar a leitura; o contrato usa `/`
+        err = "".join(ln.replace("\\", "/") if "erro de leitura" in ln else ln for ln in err.splitlines(keepends=True))
     return r.returncode, r.stdout, err
