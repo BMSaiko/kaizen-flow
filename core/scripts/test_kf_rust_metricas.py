@@ -18,7 +18,7 @@ def repo(tmp_path):
     (s / "orquestra.py").write_text(
         "import subprocess\n\n\ndef f():\n    subprocess.run(['x'])\n    subprocess.Popen(['y'])\n", encoding="utf-8")
     (s / "folha.py").write_text("def g():\n    return 1\n", encoding="utf-8")
-    (s / "test_folha.py").write_text("import folha\n", encoding="utf-8")
+    (s / ("test_" + "folha.py")).write_text("import folha\n", encoding="utf-8")
     (s / "usa.py").write_text("import orquestra\nfrom folha import g\n", encoding="utf-8")
     (s / "conftest.py").write_text("", encoding="utf-8")
     r = tmp_path / "rust" / "kf-x" / "src"

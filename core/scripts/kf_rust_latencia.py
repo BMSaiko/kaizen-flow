@@ -40,7 +40,8 @@ def kf_bin() -> str | None:
 
 
 def primeiro_caso(pasta: Path) -> dict[str, Any]:
-    return json.loads(sorted(pasta.glob("*.json"))[0].read_text(encoding="utf-8"))
+    caso: dict[str, Any] = json.loads(sorted(pasta.glob("*.json"))[0].read_text(encoding="utf-8"))
+    return caso
 
 
 def _corrida(cmd: Sequence[str], caso: dict[str, Any]) -> float:
