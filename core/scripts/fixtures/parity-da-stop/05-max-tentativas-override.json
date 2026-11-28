@@ -1,0 +1,18 @@
+{
+ "name": "05-max-tentativas-override",
+ "args": [
+  "sp.md",
+  "--passo",
+  "4.1",
+  "--causa",
+  "gate falhou",
+  "--tentativas",
+  "3"
+ ],
+ "files": {
+  "sp.md": "---\nstatus: Doing\nperfil: normal\nmax_tentativas: 5\n---\n# SP\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

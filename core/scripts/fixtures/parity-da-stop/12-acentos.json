@@ -1,0 +1,20 @@
+{
+ "name": "12-acentos",
+ "args": [
+  "sp.md",
+  "--passo",
+  "2.3",
+  "--causa",
+  "falha de ligação à BD – não há ç",
+  "--proximo",
+  "rever com o user ✓",
+  "--tentativas",
+  "2"
+ ],
+ "files": {
+  "sp.md": "---\nstatus: Doing\nperfil: normal\n---\n# SP\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

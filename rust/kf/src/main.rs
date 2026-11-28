@@ -12,12 +12,17 @@ fn main() -> ExitCode {
             print!("{out}");
             ExitCode::from(rc as u8)
         }
+        Some("da-stop") => {
+            let (out, rc) = kf_core::da_stop::run(&args[1..]);
+            print!("{out}");
+            ExitCode::from(rc as u8)
+        }
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget>");
+            eprintln!("uso: kf <version|context-budget|da-stop>");
             ExitCode::from(2)
         }
     }

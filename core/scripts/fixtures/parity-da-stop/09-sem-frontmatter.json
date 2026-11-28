@@ -1,0 +1,18 @@
+{
+ "name": "09-sem-frontmatter",
+ "args": [
+  "sp.md",
+  "--passo",
+  "4.1",
+  "--causa",
+  "gate falhou",
+  "--tentativas",
+  "2"
+ ],
+ "files": {
+  "sp.md": "# sem frontmatter\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}
