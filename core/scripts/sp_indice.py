@@ -10,33 +10,34 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
 
-_LISTAS = {}
-_FRONTMATTER = {}
+_LISTAS: dict[str, tuple[list[Path], dict[str, int]]] = {}
+_FRONTMATTER: dict[str, tuple[tuple[int, int], dict[str, str]]] = {}
 
 
-def invalidar():
+def invalidar() -> None:
     """Esquece listagens e frontmatter; chamar depois de mover ou escrever um SP."""
     _LISTAS.clear()
     _FRONTMATTER.clear()
 
 
-def _varrer(root):
+def _varrer(root: str | Path) -> tuple[list[Path], dict[str, int]]:
     """([`*.md` ordenados], {pasta: mtime_ns}) sob `root`."""
-    ficheiros, pastas = [], {}
+    ficheiros: list[Path] = []
+    pastas: dict[str, int] = {}
     for pasta, _subs, nomes in os.walk(root):
         pastas[pasta] = os.stat(pasta).st_mtime_ns
         ficheiros.extend(Path(pasta, n) for n in nomes if n.endswith(".md"))
     return sorted(ficheiros), pastas
 
 
-def _fresca(pastas):
+def _fresca(pastas: dict[str, int]) -> bool:
     try:
         return all(os.stat(p).st_mtime_ns == m for p, m in pastas.items())
     except OSError:
         return False
 
 
-def listar(root):
+def listar(root: str | Path) -> list[Path]:
     """Todos os `*.md` sob `root`, ordenados; a travessia repete-se só se alguma pasta mudou (mtime)."""
     chave = str(root)
     hit = _LISTAS.get(chave)
@@ -45,7 +46,7 @@ def listar(root):
     return list(hit[0])
 
 
-def frontmatter(path):
+def frontmatter(path: str | Path) -> dict[str, str]:
     """Frontmatter de `path` (cópia); relido só se o ficheiro mudou (mtime/tamanho)."""
     path = Path(path)
     st = path.stat()
