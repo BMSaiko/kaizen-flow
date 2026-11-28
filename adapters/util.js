@@ -3,11 +3,12 @@
 const MARKER = "<!-- kaizen-flow -->";
 
 // mapeia o núcleo para destinos: prefixo de origem -> prefixo de destino;
-// a config em .claude/ (modelos.json, lida pelos scripts) vai sempre para .claude/ do projeto
+// a config em .claude/ (modelos.json, lida pelos scripts) vai sempre para .claude/ do projeto;
+// pi/ (extensões do pi) vai sempre para pi/ do projeto, ao lado de scripts/ (a extensão chama ../../scripts/)
 function remap(core, map) {
   const files = [];
   for (const f of core) {
-    for (const [from, to] of [...map, [".claude/", ".claude/"]]) {
+    for (const [from, to] of [...map, [".claude/", ".claude/"], ["pi/", "pi/"]]) {
       if (f.rel.startsWith(from)) {
         files.push({ path: to + f.rel.slice(from.length), data: f.data });
         break;

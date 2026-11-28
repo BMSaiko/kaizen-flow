@@ -56,6 +56,13 @@
     "claude-sonnet-5-5",
     "claude-haiku-5-5"
   ],
+  "pi": {
+    "provider": "basalt",
+    "papeis": {
+      "michi-exec": "kf-medio"
+    },
+    "contexto_efetivo": 100000
+  },
   "endpoints": {
     "basalt": {
       "base_url": "http://127.0.0.1:8080",
