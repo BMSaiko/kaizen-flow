@@ -30,3 +30,33 @@ def test_main_json_sem_binario_devolve_2(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(lat, "kf_bin", lambda: None)
     assert lat.main(["--json"]) == 2
     assert "kf" in capsys.readouterr().err
+
+
+def test_kf_bin_usa_env_e_devolve_none_sem_binario(tmp_path, monkeypatch):
+    f = tmp_path / "kf"
+    f.write_text("", encoding="utf-8")
+    monkeypatch.setenv("KF_BIN", str(f))
+    assert lat.kf_bin() == str(f)
+    monkeypatch.setenv("KF_BIN", str(tmp_path / "nao-existe"))
+    monkeypatch.setattr(lat, "ROOT", tmp_path)
+    assert lat.kf_bin() is None
+
+
+def test_corrida_materializa_files_bytes(tmp_path):
+    caso = {"files_bytes": {"b.bin": "01 02"}, "args": ["b.bin"]}
+    prog = "import sys;assert open(sys.argv[1],'rb').read()==b'\\x01\\x02'"
+    assert lat._corrida([sys.executable, "-c", prog], caso) > 0
+
+
+def test_main_tabela_e_json(tmp_path, monkeypatch, capsys):
+    d = tmp_path / "fixtures" / "parity-x"
+    d.mkdir(parents=True)
+    (d / "001.json").write_text(json.dumps({"name": "001"}), encoding="utf-8")
+    monkeypatch.setattr(lat, "FIXTURES", tmp_path / "fixtures")
+    monkeypatch.setattr(lat, "COMANDOS", {"x": "x.py"})
+    monkeypatch.setattr(lat, "kf_bin", lambda: sys.executable)
+    monkeypatch.setattr(lat, "HERE", tmp_path)
+    assert lat.main(["-n", "2", "--warmup", "0"]) == 0
+    assert "x" in capsys.readouterr().out
+    assert lat.main(["x", "-n", "2", "--warmup", "0", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["comandos"]["x"]["py"]["n"] == 2

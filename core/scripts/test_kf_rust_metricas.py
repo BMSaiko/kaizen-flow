@@ -88,3 +88,11 @@ def test_cli_pasta_inexistente_rc2(tmp_path):
     p = subprocess.run([sys.executable, "-I", str(AQUI / "kf_rust_metricas.py"), "--scripts", str(tmp_path / "nao")],
                        capture_output=True, text=True)
     assert p.returncode == 2
+
+
+def test_main_em_processo_json_e_rc(repo, tmp_path, capsys):
+    rc = m.main(["--scripts", str(repo / "scripts"), "--rust", str(repo / "rust"), "--doc", str(repo / "rust-migracao.md")])
+    assert rc == 0
+    assert json.loads(capsys.readouterr().out)["resumo"]["scripts_total"] >= 3
+    assert m.main(["--scripts", str(tmp_path / "nada")]) == 2
+    assert "inexistente" in capsys.readouterr().err
