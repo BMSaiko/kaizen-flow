@@ -47,9 +47,8 @@ def _python(cmd, e, monkeypatch, tmp_path):
         fila, excl = sp_fila_plano._plan_py(items, e.get("maximo"), None if e.get("so") is None else set(e["so"]), set(e.get("por_commitar", [])))
         return {"fila": [s.slug for s in fila], "excluidos": [list(x) for x in excl], "texto": sp_fila_plano.render_plan(fila, excl)}
     if cmd == "limite":
-        if e["modo"] == "falhas":
-            return {"motivo": sp_fila_plano._falhas_py(e["estado"])}
-        return {"motivo": sp_fila_plano._limite_paralelo_py(e["estado"], datetime.fromisoformat(e["agora"]))}
+        return {"motivo": sp_fila_plano._falhas_py(e["estado"]) if e["modo"] == "falhas"
+                else sp_fila_plano._limite_paralelo_py(e["estado"], datetime.fromisoformat(e["agora"]))}
     if cmd == "estado-migrar":
         return {"estado": sp_fila_estado._migrar_py(dict(e["estado"]))}
     agora, tipo = datetime.fromisoformat(e["agora"]) if "agora" in e else None, e["tipo"]
@@ -63,8 +62,8 @@ def _python(cmd, e, monkeypatch, tmp_path):
         sp_fila_relatorio.progresso(mae, e["estado"], fila, e["motivo"], agora)
         return {"texto": mae.read_text(encoding="utf-8")}
     sps = {s: tuple(v) for s, v in e.get("sps", {}).items()}
-    return {"texto": sp_fila_relatorio._texto_relatorio_py(e["estado"], fila, [tuple(x) for x in e["excluidos"]], e["motivo"], agora,
-                                                          e.get("custos"), sps, e["commits"])}
+    return {"texto": sp_fila_relatorio._texto_relatorio_py(e["estado"], fila, [tuple(x) for x in e["excluidos"]],
+                                                          (e["motivo"], agora, e.get("custos"), sps, e["commits"]))}
 
 
 def _kf(cmd, e):

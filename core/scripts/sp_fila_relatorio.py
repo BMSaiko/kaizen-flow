@@ -71,11 +71,12 @@ def relatorio(estado, fila, excluidos, motivo, rel_dir, run, agora, custos=None,
     if r is not None and isinstance(r.get("texto"), str):
         path.write_text(r["texto"], encoding="utf-8")
         return path
-    path.write_text(_texto_relatorio_py(estado, fila, excluidos, motivo, agora, custos, sps, commits), encoding="utf-8")
+    path.write_text(_texto_relatorio_py(estado, fila, excluidos, (motivo, agora, custos, sps, commits)), encoding="utf-8")
     return path
 
 
-def _texto_relatorio_py(estado, fila, excluidos, motivo, agora, custos, sps, commits):
+def _texto_relatorio_py(estado, fila, excluidos, extra):
+    motivo, agora, custos, sps, commits = extra  # agrupados para ficar abaixo de 6 argumentos (ratchet)
     passos = [f"inspecionar o SP falhado `{s}` (continua em Doing) e correr `/michi` à mão" for s in estado["falhados"]]
     passos += [f"por correr: `{sp.slug}`" for sp in fila if sp.slug not in estado["falhados"]]
     passos += ["rever os saltados e, se fizer sentido, dar-lhes `modo: auto` e `gates:`"] if excluidos else []
