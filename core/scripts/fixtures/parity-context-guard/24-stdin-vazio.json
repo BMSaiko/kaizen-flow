@@ -1,0 +1,13 @@
+{
+ "name": "24-stdin-vazio",
+ "args": [],
+ "files": {
+  "tmp/.keep": ""
+ },
+ "stdin": "",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "TMPDIR": "{root}/tmp",
+  "SB_LOOPS_DIR": "{root}/loops"
+ }
+}

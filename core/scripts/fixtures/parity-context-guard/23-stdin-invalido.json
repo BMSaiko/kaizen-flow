@@ -1,0 +1,13 @@
+{
+ "name": "23-stdin-invalido",
+ "args": [],
+ "files": {
+  "tmp/.keep": ""
+ },
+ "stdin": "não é json",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "TMPDIR": "{root}/tmp",
+  "SB_LOOPS_DIR": "{root}/loops"
+ }
+}

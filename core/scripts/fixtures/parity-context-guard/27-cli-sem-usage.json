@@ -1,0 +1,15 @@
+{
+ "name": "27-cli-sem-usage",
+ "args": [
+  "--transcript",
+  "t.jsonl"
+ ],
+ "files": {
+  "t.jsonl": "{}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "TMPDIR": "{root}/tmp",
+  "SB_LOOPS_DIR": "{root}/loops"
+ }
+}

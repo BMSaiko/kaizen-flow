@@ -52,3 +52,10 @@ test("context-budget: com KF_RS chama o Rust, sem KF_RS o .py", () => {
   assert.strictEqual(r.via, "py");
   assert.match(r.script, /core[\\/]scripts[\\/]context-budget\.py$/);
 });
+
+test("da-stop: com KF_RS chama o Rust, sem KF_RS o .py", () => {
+  assert.deepStrictEqual(resolve("da-stop", { KF_RS: "da-stop", KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
+  const r = resolve("da-stop", { KF_BIN: BIN }, sempre);
+  assert.strictEqual(r.via, "py");
+  assert.match(r.script, /core[\\/]scripts[\\/]da-stop\.py$/);
+});

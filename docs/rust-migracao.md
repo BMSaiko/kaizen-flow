@@ -31,8 +31,8 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `avisos_caixa.py` | python |  |  |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | python |  |  |
-| `context-guard.py` | python |  |  |
-| `da-stop.py` | python |  |  |
+| `context-guard.py` | em-migração |  | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
+| `da-stop.py` | em-migração |  | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
 | `doc-list.py` | python |  |  |
 | `doc-move.py` | python |  |  |
 | `doc_ops.py` | python |  |  |
@@ -53,7 +53,8 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `herdr_ops.py` | python |  |  |
 | `kaizen_config.py` | python |  |  |
 | `kaizen_engine.py` | python |  |  |
-| `kaizen_hooks.py` | python |  |  |
+| `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
+| `kaizen_hooks.py` | python |  | subprocess: orquestração, fica em Python |
 | `kf_demo_factory.py` | python |  |  |
 | `kf_errlog.py` | python |  |  |
 | `kf_erros.py` | python |  |  |

@@ -1,0 +1,16 @@
+{
+ "name": "18-loop-limite",
+ "args": [],
+ "files": {
+  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"usage\": {\"input_tokens\": 119980, \"cache_read_input_tokens\": 10, \"cache_creation_input_tokens\": 10}}}\n",
+  "tmp/.keep": "",
+  "loops/ronda.json": "{\"skill\": \"ronda\", \"fim\": 9999999999, \"sessao\": \"s1\"}"
+ },
+ "stdin": "{\"session_id\": \"s1\", \"transcript_path\": \"t.jsonl\", \"hook_event_name\": \"UserPromptSubmit\"}",
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "TMPDIR": "{root}/tmp",
+  "SB_LOOPS_DIR": "{root}/loops",
+  "CLAUDE_CONTEXT_LIMIT": "200000"
+ }
+}
