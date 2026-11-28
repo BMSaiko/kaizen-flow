@@ -736,7 +736,9 @@ mod tests {
         hook(&c, &payload(&r, 1000, "UserPromptSubmit", &extra)).unwrap();
         assert_eq!(fs::read_to_string(c.marker_dir.join("s1.sp")).unwrap(), sp.to_string_lossy());
         let out = hook(&c, &payload(&r, 120_000, "PostToolUse", "")).unwrap().unwrap();
-        assert!(out.contains("/reflect fase meu-sp") && out.contains(&format!("sp-handoff.py --launch {} --auto", sp.display())));
+        let esc = dumps_str(&sp.display().to_string());
+        let esc = &esc[1..esc.len() - 1];
+        assert!(out.contains("/reflect fase meu-sp") && out.contains(&format!("sp-handoff.py --launch {} --auto", esc)));
         let r2 = tmp();
         let c2 = ctx(&r2);
         let sp2 = r2.join("meu-sp.md");
