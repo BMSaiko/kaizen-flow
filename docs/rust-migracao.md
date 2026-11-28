@@ -67,6 +67,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_orcamento.py` | python |  |  |
 | `kf_painel_hook.py` | python |  |  |
 | `kf_quality.py` | python |  |  |
+| `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
 | `kf_release.py` | python |  |  |
 | `kf_ship_testes_guard.py` | python |  |  |
 | `kf_term_arranque.py` | python |  |  |
