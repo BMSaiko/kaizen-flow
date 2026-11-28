@@ -1,0 +1,17 @@
+{
+ "name": "07-nome-ponto-ponto",
+ "args": [
+  "..",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "compare_stderr": true,
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

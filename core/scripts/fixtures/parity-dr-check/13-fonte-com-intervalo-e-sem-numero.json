@@ -1,0 +1,12 @@
+{
+ "name": "13-fonte-com-intervalo-e-sem-numero",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "# Research Brief — t\n\n> **Scope Gate:** Delta\n> **Orçamento:** 3 leituras, 2 greps\n\n## Síntese\n- `a.py:1-3`\n- `b.py:x`\n- `c d.py:4`\n- `e.py:5`\n- `f.py:6`\n## Lacunas\n- nenhuma\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

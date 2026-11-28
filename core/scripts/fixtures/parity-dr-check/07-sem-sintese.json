@@ -1,0 +1,12 @@
+{
+ "name": "07-sem-sintese",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "# x\n\n> **Scope Gate:** Full\n> **Orçamento:** 1\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "name": "10-done-placeholder",
+ "args": [
+  "plano.md"
+ ],
+ "files": {
+  "plano.md": "---\nstatus: draft\nproject: p\nscope-gate: Full\nresearch-brief: x\ncreated: 2026-01-01\n---\n# t\n## Phases\n### 1. Fase\n- **Done when:** todo\n- **Gate:** `cargo test`\n- **Risco:** r\n### 2. Fase\n- **Done when:** a\n- **Gate:** `cargo test`\n- **Risco:** -\n## Risks\nx\n## Out of Scope\ny\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

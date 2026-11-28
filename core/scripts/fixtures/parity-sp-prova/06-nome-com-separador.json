@@ -1,0 +1,17 @@
+{
+ "name": "06-nome-com-separador",
+ "args": [
+  "a/b",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "compare_stderr": true,
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

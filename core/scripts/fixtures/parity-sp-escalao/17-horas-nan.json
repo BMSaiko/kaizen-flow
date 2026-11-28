@@ -1,0 +1,16 @@
+{
+ "name": "17-horas-nan",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros",
+  "1",
+  "--horas",
+  "nan"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

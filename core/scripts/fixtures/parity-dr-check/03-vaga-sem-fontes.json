@@ -1,0 +1,12 @@
+{
+ "name": "03-vaga-sem-fontes",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "# Research Brief — t\n\n> **Scope Gate:** Full\n> **Orçamento:** 3 leituras, 2 greps\n\n## Síntese\n- algo vago\n- outra\n## Lacunas\n- nenhuma\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

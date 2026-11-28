@@ -1,0 +1,16 @@
+{
+ "name": "21-horas-invalido",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros",
+  "1",
+  "--horas",
+  "x"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

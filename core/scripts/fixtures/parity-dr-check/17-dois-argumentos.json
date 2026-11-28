@@ -1,0 +1,10 @@
+{
+ "name": "17-dois-argumentos",
+ "args": [
+  "a",
+  "b"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "name": "13-arquivo-em-falta",
+ "args": [
+  "p",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

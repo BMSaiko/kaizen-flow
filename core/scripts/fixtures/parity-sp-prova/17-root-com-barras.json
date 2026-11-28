@@ -1,0 +1,17 @@
+{
+ "name": "17-root-com-barras",
+ "args": [
+  "p",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "./sub//"
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n",
+  "sub/x.txt": "dentro\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

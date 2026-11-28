@@ -1,0 +1,18 @@
+{
+ "name": "11-forcar-sobrescreve",
+ "args": [
+  "p",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  ".",
+  "--forcar"
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n",
+  "knowledge/projects/kaizen/kaizenflow/sp/proofs/p.md": "antigo\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

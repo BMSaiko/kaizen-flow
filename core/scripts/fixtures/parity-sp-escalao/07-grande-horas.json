@@ -1,0 +1,16 @@
+{
+ "name": "07-grande-horas",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros",
+  "2",
+  "--horas",
+  "9"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

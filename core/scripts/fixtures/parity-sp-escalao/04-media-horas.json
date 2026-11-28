@@ -1,0 +1,16 @@
+{
+ "name": "04-media-horas",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros",
+  "1",
+  "--horas",
+  "3"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

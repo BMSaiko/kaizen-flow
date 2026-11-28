@@ -1,0 +1,17 @@
+{
+ "name": "12-sp-root-config",
+ "args": [
+  "p",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n",
+  "kaizen.config.json": "{\"spRoot\": \"sp-x\"}"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

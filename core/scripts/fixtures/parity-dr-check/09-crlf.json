@@ -1,0 +1,12 @@
+{
+ "name": "09-crlf",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "# Research Brief — t\r\n\r\n> **Scope Gate:** Delta\r\n> **Orçamento:** 3 leituras, 2 greps\r\n\r\n## Síntese\r\n- cai em `scripts/a.py:10`\r\n- respeitar `AGENTS.md:5`\r\n- risco `x/y.md:7-9`\r\n## Lacunas\r\n- nenhuma\r\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "name": "26-valor-em-falta",
+ "args": [
+  "--project",
+  "p",
+  "--slug",
+  "x",
+  "--ficheiros"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

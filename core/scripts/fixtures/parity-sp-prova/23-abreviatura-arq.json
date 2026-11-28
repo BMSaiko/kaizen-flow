@@ -1,0 +1,16 @@
+{
+ "name": "23-abreviatura-arq",
+ "args": [
+  "p",
+  "--arq",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

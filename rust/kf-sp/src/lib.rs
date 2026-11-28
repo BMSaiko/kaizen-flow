@@ -10,10 +10,15 @@
 //! Semântica de texto do Python (`strip`, `splitlines`, newlines universais) fica em [`pytext`].
 
 pub mod cli;
+pub mod dr_check;
 pub mod frontmatter;
 pub mod gates;
+pub mod plan_validate;
+pub mod pyargs;
 pub mod pytext;
 pub mod schema;
+pub mod sp_escalao;
+pub mod sp_prova;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
 pub type Aviso = String;

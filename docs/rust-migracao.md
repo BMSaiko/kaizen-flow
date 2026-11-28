@@ -36,7 +36,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `doc-list.py` | python |  |  |
 | `doc-move.py` | python |  |  |
 | `doc_ops.py` | python |  |  |
-| `dr-check.py` | python |  |  |
+| `dr-check.py` | em-migração |  | portado em `kf dr-check` (paridade 17 casos); `KF_RS=dr-check`; `.py` fica como fallback |
 | `ds-export.py` | python |  |  |
 | `ds-init.py` | python |  |  |
 | `ds-lint.py` | python |  |  |
@@ -80,7 +80,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  |  |
 | `parity.py` | python |  |  |
-| `plan-validate.py` | python |  |  |
+| `plan-validate.py` | em-migração |  | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
 | `pr_corpo.py` | python |  |  |
 | `pr_fechar.py` | python |  |  |
 | `pr_watch.py` | python |  |  |
@@ -91,7 +91,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-cobertura-diff.py` | python |  |  |
 | `sp-decompor.py` | python |  |  |
 | `sp-envelhecer.py` | python |  |  |
-| `sp-escalao.py` | python |  |  |
+| `sp-escalao.py` | em-migração |  | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
 | `sp-estado.py` | python |  |  |
 | `sp-execucao.py` | python |  |  |
 | `sp-fechar.py` | python |  |  |
@@ -105,7 +105,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-new.py` | python |  |  |
 | `sp-organize.py` | python |  |  |
 | `sp-preflight.py` | python |  |  |
-| `sp-prova.py` | python |  |  |
+| `sp-prova.py` | em-migração |  | portado em `kf sp-prova` (paridade 25 casos; raiz por defeito = cwd); `KF_RS=sp-prova`; `.py` fica como fallback |
 | `sp-provas.py` | python |  |  |
 | `sp-report.py` | python |  |  |
 | `sp-resume.py` | python |  |  |
@@ -129,7 +129,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_fila_relatorio.py` | python |  |  |
 | `sp_fila_testlib.py` | python |  |  |
 | `sp_fila_vigiar.py` | python |  |  |
-| `sp_indice.py` | python |  |  |
+| `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |
 | `sp_journal.py` | python |  |  |
 | `sp_leitura.py` | python |  |  |
 | `sp_list_mod.py` | python |  |  |

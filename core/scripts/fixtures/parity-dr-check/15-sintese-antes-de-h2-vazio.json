@@ -1,0 +1,12 @@
+{
+ "name": "15-sintese-antes-de-h2-vazio",
+ "args": [
+  "b.md"
+ ],
+ "files": {
+  "b.md": "> **Scope Gate:** Full\n> **Orçamento:** x\n## Síntese\n## Outra\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

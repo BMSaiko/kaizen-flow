@@ -1,0 +1,16 @@
+{
+ "name": "22-nome-com-pontos-validos",
+ "args": [
+  "a.b_c-d",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

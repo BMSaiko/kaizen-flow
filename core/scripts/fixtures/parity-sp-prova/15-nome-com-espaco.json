@@ -1,0 +1,17 @@
+{
+ "name": "15-nome-com-espaco",
+ "args": [
+  "a b",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "compare_stderr": true,
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

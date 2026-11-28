@@ -1,0 +1,15 @@
+{
+ "name": "09-origem-inexistente",
+ "args": [
+  "p",
+  "--arquivo",
+  "nao.txt",
+  "--root",
+  "."
+ ],
+ "files": {},
+ "compare_stderr": true,
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

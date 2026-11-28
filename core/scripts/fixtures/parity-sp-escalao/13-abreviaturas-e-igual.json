@@ -1,0 +1,13 @@
+{
+ "name": "13-abreviaturas-e-igual",
+ "args": [
+  "--proj=p",
+  "--sl",
+  "x",
+  "--fich=1",
+  "--hor=1"
+ ],
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}
