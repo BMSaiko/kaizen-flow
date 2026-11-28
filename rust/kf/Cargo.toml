@@ -9,3 +9,4 @@ kf-core = { path = "../kf-core" }
 kf-sp = { path = "../kf-sp" }
 kf-config = { path = "../kf-config" }
 kf-modelos = { path = "../kf-modelos" }
+kf-disco = { path = "../kf-disco" }

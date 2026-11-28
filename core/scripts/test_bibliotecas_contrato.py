@@ -135,3 +135,47 @@ def test_modelos_sync_preserva_eol_e_e_idempotente(tmp_path):
     assert mo.sync(cfg) == ["agents/rev.md"]
     assert (raiz / "agents" / "rev.md").read_bytes().count(b"\r\n") == 5
     assert mo.sync(cfg) == []
+
+
+@pytest.mark.parametrize("caso", CASOS["disco"][1])
+def test_kf_disco_dono_cumpre_o_esperado(caso):
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    origem = FIX / "disco" / caso
+    r = subprocess.run([kf, "disco", "dono", "--raiz", str(origem), "--slug", SLUG, "--agora", str(AGORA), "--json"],
+                       capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == json.loads((origem / "esperado.json").read_text(encoding="utf-8"))
+
+
+def test_guardar_python_e_kf_escrevem_os_mesmos_bytes(tmp_path):
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    estado = {"a": [1, 2.5, None], "b": {"c": "é\n\"x\"", "vazio": {}, "l": []}, "z": True}
+    py, rs = tmp_path / "py.json", tmp_path / "rs.json"
+    sd.guardar(py, estado)
+    r = subprocess.run([kf, "disco", "guardar", "--path", str(rs)], input=json.dumps(estado), capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert py.read_bytes() == rs.read_bytes()
+
+
+def test_concorrencia_cruzada_python_x_kf_um_so_ganha(tmp_path):
+    """Processos Python e `kf` disputam o mesmo lock de SP; exatamente um ganha, os outros recebem LockOcupado (rc 3)."""
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    meu = os.getpid()  # todos usam o pid deste processo (vivo): o dono não «morre» a meio da corrida
+    py_cod = ("import sys; sys.path.insert(0, %r); import sp_disco as sd\n"
+              "try:\n sd.tomar_lock(%r, 's', 'py', pid=%d)\nexcept sd.LockOcupado:\n sys.exit(3)\n"
+              % (str(Path(__file__).resolve().parent), str(tmp_path), meu))
+    cmds = [[sys.executable, "-c", py_cod], [kf, "disco", "lock", "tomar", "--raiz", str(tmp_path), "--slug", "s", "--pid", str(meu), "--painel", "rs", "--json"]] * 4
+    procs = [subprocess.Popen(c, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for c in cmds]
+    rcs = sorted(p.wait(timeout=60) for p in procs)
+    assert rcs == [0] + [3] * 7
+    d = sd.dono(tmp_path, "s")
+    assert d["estado"] == "vivo" and d["pid"] == meu
