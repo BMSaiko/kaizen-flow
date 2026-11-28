@@ -7,3 +7,4 @@ license.workspace = true
 [dependencies]
 kf-core = { path = "../kf-core" }
 kf-sp = { path = "../kf-sp" }
+kf-config = { path = "../kf-config" }

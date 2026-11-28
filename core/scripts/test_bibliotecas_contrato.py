@@ -99,6 +99,23 @@ def test_python_cumpre_o_esperado(lib, caso, tmp_path):
     assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
 
 
+def _kf():
+    import kf_ponte
+    return kf_ponte.kf_bin()
+
+
+@pytest.mark.parametrize("caso", CASOS["config"][1])
+def test_kf_config_all_cumpre_o_esperado(caso):
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    origem = FIX / "config" / caso
+    r = subprocess.run([kf, "config", "all", "--repo", str(origem), "--json"], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == json.loads((origem / "esperado.json").read_text(encoding="utf-8"))
+
+
 def test_modelos_sync_preserva_eol_e_e_idempotente(tmp_path):
     raiz = tmp_path / "m"
     shutil.copytree(FIX / "modelos" / "com-avisos", raiz)
