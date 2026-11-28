@@ -67,11 +67,16 @@
     "dr-check.py",
     "test_dr_check.py",
     "tab-title.py",
-    "test_tab_title.py"
+    "test_tab_title.py",
+    "kf_version.py",
+    "test_kf_version.py",
+    "parity.py",
+    "test_parity.py"
   ],
   "dirs": [
     "scripts/fixtures/par-watch",
-    "scripts/wez-layouts"
+    "scripts/wez-layouts",
+    "scripts/fixtures/parity"
   ],
   "skip": [
     "test_michi_nucleo.py",
@@ -99,5 +104,8 @@
     "test_sp_visao.py",
     "sp-decompor.py",
     "test_sp_decompor.py"
+  ],
+  "native": [
+    "rust"
   ]
 }

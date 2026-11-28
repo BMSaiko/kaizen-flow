@@ -15,6 +15,8 @@ const RELATED_RE = /^(test_)?(sp|doc|handoff|kaizen|michi)[-_.]/;
 
 // pastas copiadas inteiras (fixtures do sp-fila, layouts do wez.py): vêm do manifesto
 const DIRS = MANIFEST.dirs || [];
+// peças nativas (Rust): vivem só no repo, vão no pacote tal como estão e nunca passam pelo sync do vault
+const NATIVE = MANIFEST.native || [];
 // config lida pelos scripts em ../.claude/ (modelos.py): fica em core/.claude/
 const CONFIGS = [".claude/modelos.json"];
 
@@ -102,4 +104,4 @@ function overlay(core, tdir, stamp) {
   return { stale, orphans };
 }
 
-module.exports = { plan, overlay, owns, files, sha, SKILLS, MANIFEST };
+module.exports = { plan, overlay, owns, files, sha, SKILLS, MANIFEST, NATIVE };
