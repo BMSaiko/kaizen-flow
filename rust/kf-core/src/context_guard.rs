@@ -276,7 +276,7 @@ pub fn bind_sp(dir: &Path, session: &str, prompt: &Value) -> R<()> {
 }
 
 fn path_stem(p: &str) -> String {
-    let name = p.split('/').rfind(|c| !c.is_empty() && *c != ".").unwrap_or("");
+    let name = p.split(|c| c == '/' || (cfg!(windows) && c == '\\')).rfind(|c| !c.is_empty() && *c != ".").unwrap_or("");
     match name.rfind('.') {
         Some(i) if i > 0 && i < name.len() - 1 => name[..i].to_string(),
         _ => name.to_string(),
