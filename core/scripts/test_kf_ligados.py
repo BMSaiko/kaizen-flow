@@ -87,3 +87,17 @@ def test_ligados_e_fora_de_sincronia(cenario):
     assert kf_ligados.fora_de_sincronia(cenario / "repo" / "scripts", core) == ["wt_redirect.py"]
     assert kf_ligados.fora_de_sincronia(cenario / "repo" / "scripts", core, ["outro.py"]) == []
     assert kf_ligados.core_dir(cenario / "nada") is None
+
+
+def test_marcadores_sao_renderizados_antes_de_comparar(tmp_path):
+    core = tmp_path / "pkg" / "core" / "scripts"
+    scripts = tmp_path / "vault" / "scripts"
+    core.mkdir(parents=True)
+    scripts.mkdir(parents=True)
+    (core / "a.py").write_text("# texto do {{userName}} e {{agentSlug}}\n", encoding="utf-8")
+    (scripts / "a.py").write_text("# texto do Ana e demo-agent\n", encoding="utf-8")
+    assert kf_ligados.fora_de_sincronia(scripts, core) == ["a.py"]  # sem config: defeitos neutros
+    (tmp_path / "vault" / "kaizen.config.json").write_text('{"userName": "Ana", "agentSlug": "demo-agent"}', encoding="utf-8")
+    assert kf_ligados.fora_de_sincronia(scripts, core) == []
+    (scripts / "a.py").write_text("# texto do Ana e outro\n", encoding="utf-8")
+    assert kf_ligados.fora_de_sincronia(scripts, core) == ["a.py"]
