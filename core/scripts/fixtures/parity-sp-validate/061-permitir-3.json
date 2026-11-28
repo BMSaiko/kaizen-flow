@@ -1,0 +1,19 @@
+{
+ "name": "061-permitir-3",
+ "args": [
+  "notas/x.md"
+ ],
+ "files": {
+  "notas/x.md": "---\nstatus: TODO\ncreated: c\nupdated: u\nphase: SP\nslug: s\ndate: d\nproject: p\npriority: P2\npermitir: npm test; cat .env ; ;x\n---\n## 1. Role\nÉs o agente.\n## 2. Context\n- Repo: Second Brain.\n## 3. Objective (single sentence)\nFazer uma coisa.\n## 4. Success criteria (verifiable)\n- [ ] RC 0.\n## 5. Constraints / invariants\n- Must keep: X.\n## 6. Seams (public interfaces to test / change)\n- `scripts/x.py`.\n## 7. Steps (numbered, ordered)\n1. Fazer.\n## 8. Done-when\nTestes verdes.\n"
+ },
+ "compare_stderr": true,
+ "expect": {
+  "rc": 1,
+  "stdout": "",
+  "stderr": "x.md: SP novo exige 'gates:' executáveis (ponto 6 do grill: gate executável)\nx.md: SP novo exige '## Decisões' não vazia (o grill-me fica registado)\nx.md: permitir proibido (leitura de segredos): cat .env\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

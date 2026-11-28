@@ -1,0 +1,88 @@
+//! Os dois comandos (`kf sp-validate`, `kf sp-validate-hook`) como funções puras: devolvem `(stdout, stderr, rc)`
+//! com o mesmo contrato dos scripts `sp-validate.py` e `sp-validate-hook.py`.
+
+use crate::pytext::universal_newlines;
+use crate::schema::{validate, warnings, Sp, FOLDERS};
+use std::io::ErrorKind;
+use std::path::Path;
+
+const USO: &str = "usage: sp-validate.py [-h] paths [paths ...]\n";
+
+fn classe_erro(e: &std::io::Error) -> &'static str {
+    match e.kind() {
+        ErrorKind::NotFound => "FileNotFoundError",
+        ErrorKind::PermissionDenied => "PermissionError",
+        _ if e.raw_os_error() == Some(21) => "IsADirectoryError",
+        _ => "OSError",
+    }
+}
+
+/// `kf sp-validate <SP.md...>`: rc 0 válido, 1 problemas, 2 uso.
+pub fn sp_validate(args: &[String]) -> (String, String, i32) {
+    if args.is_empty() {
+        let err = format!("{USO}sp-validate.py: error: the following arguments are required: paths\n");
+        return (String::new(), err, 2);
+    }
+    let (mut out, mut err, mut rc) = (String::new(), String::new(), 0);
+    for raw in args {
+        let path = Path::new(raw);
+        let texto = match std::fs::read(path) {
+            Ok(b) => match String::from_utf8(b) {
+                Ok(t) => universal_newlines(&t),
+                Err(_) => {
+                    err.push_str(&format!("{raw}: erro de leitura (UnicodeDecodeError)\n"));
+                    rc = 1;
+                    continue;
+                }
+            },
+            Err(e) => {
+                err.push_str(&format!("{raw}: erro de leitura ({})\n", classe_erro(&e)));
+                rc = 1;
+                continue;
+            }
+        };
+        let nome = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let pasta = path.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).filter(|n| FOLDERS.contains(n));
+        let sp = Sp::new(&texto, pasta);
+        let errors = validate(&sp);
+        for w in warnings(&sp) {
+            err.push_str(&format!("{nome}: aviso: {w}\n"));
+        }
+        if errors.is_empty() {
+            out.push_str(&format!("{nome}: ok\n"));
+        } else {
+            rc = 1;
+            for e in errors {
+                err.push_str(&format!("{nome}: {e}\n"));
+            }
+        }
+    }
+    (out, err, rc)
+}
+
+/// `kf sp-validate-hook`: lê o JSON do hook; rc 0 sem problemas ou fora de um SP, 2 SP inválido.
+pub fn sp_validate_hook(stdin: &[u8]) -> (String, String, i32) {
+    let vazio = (String::new(), String::new(), 0);
+    let Ok(data) = serde_json::from_slice::<serde_json::Value>(stdin) else { return vazio };
+    let Some(file_path) = data.get("tool_input").and_then(|t| t.get("file_path")).and_then(|f| f.as_str()) else {
+        return vazio;
+    };
+    let path = Path::new(file_path);
+    let pasta = path.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).unwrap_or("");
+    let nome = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let tem_sp = path.components().any(|c| c.as_os_str() == "sp");
+    if path.extension().and_then(|e| e.to_str()) != Some("md") || !tem_sp || !FOLDERS.contains(&pasta) || nome.starts_with('_') {
+        return vazio;
+    }
+    if !path.is_file() {
+        return vazio;
+    }
+    let Ok(bytes) = std::fs::read(path) else { return vazio };
+    let Ok(texto) = String::from_utf8(bytes) else { return vazio };
+    let texto = universal_newlines(&texto);
+    let errors = validate(&Sp::new(&texto, Some(pasta)));
+    if errors.is_empty() {
+        return vazio;
+    }
+    (String::new(), format!("{nome}: {}\n", errors.join("; ")), 2)
+}

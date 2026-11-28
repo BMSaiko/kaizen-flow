@@ -1,0 +1,17 @@
+{
+ "name": "118-hook-json-invalido",
+ "kind": "hook",
+ "args": [],
+ "files": {},
+ "stdin": "não é json",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

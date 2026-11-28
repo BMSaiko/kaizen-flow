@@ -1,0 +1,20 @@
+{
+ "name": "106-utf8-invalido",
+ "args": [
+  "bin.md"
+ ],
+ "files": {},
+ "compare_stderr": true,
+ "files_bytes": {
+  "bin.md": "ff fe 41"
+ },
+ "expect": {
+  "rc": 1,
+  "stdout": "",
+  "stderr": "bin.md: erro de leitura (UnicodeDecodeError)\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

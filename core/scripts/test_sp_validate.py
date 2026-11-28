@@ -1,7 +1,9 @@
 """Testes de scripts/sp-validate.py (fixtures em ficheiros temporários)."""
+import sys
 from pathlib import Path
 
 import pytest
+import sp_validate_casos as casos_sp
 from sp_carregar import carregar  # noqa: E402
 
 sp_validate = carregar(Path(__file__).with_name("sp-validate.py"), "sp_validate", fresco=True)
@@ -236,3 +238,18 @@ def test_escalar_valido_e_invalido():
     assert sp_validate.validate(build(extra=["escalar: sim"]), "TODO") == []
     errors = sp_validate.validate(build(extra=["escalar: talvez"]), "TODO")
     assert len(errors) == 1 and "escalar" in errors[0]
+
+
+# --- contrato de CLI por implementação (.py / kf): fixtures partilhadas em fixtures/parity-sp-validate ---
+
+@pytest.mark.parametrize("impl", casos_sp.IMPLS)
+@pytest.mark.parametrize("caso", casos_sp.casos("validate"), ids=lambda c: c["name"])
+def test_contrato_cli_por_implementacao(impl, caso):
+    cmd = casos_sp.comando("validate", impl)
+    if cmd is None:
+        pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
+    if impl == "py" and sys.platform == "win32" and caso["name"] == "105-ficheiro-e-pasta":
+        pytest.skip("ler uma pasta dá PermissionError no Windows (comportamento do .py depende da plataforma)")
+    rc, out, err = casos_sp.executar(caso, cmd)
+    esperado = caso["expect"]
+    assert (rc, out, err) == (esperado["rc"], esperado["stdout"], esperado["stderr"])

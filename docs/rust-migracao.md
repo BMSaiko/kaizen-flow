@@ -111,8 +111,8 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-resume.py` | python |  |  |
 | `sp-resumo.py` | python |  |  |
 | `sp-revisor.py` | python |  |  |
-| `sp-validate-hook.py` | python |  |  |
-| `sp-validate.py` | python |  |  |
+| `sp-validate-hook.py` | em-migração |  | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
+| `sp-validate.py` | em-migração |  | portado em `kf sp-validate` (paridade 133 casos, crate `kf-sp`); `KF_RS=sp-validate`; `.py` fica como fallback |
 | `sp-vigia.py` | python |  |  |
 | `sp-visao.py` | python |  |  |
 | `sp_aprovacao.py` | python |  |  |
@@ -135,6 +135,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_list_mod.py` | python |  |  |
 | `sp_painel_estado.py` | python |  |  |
 | `sp_progresso.py` | python |  |  |
+| `sp_validate_casos.py` | python |  | casos de contrato partilhados (.py / `kf`) de `sp-validate*` |
 | `sp_vigia.py` | python |  |  |
 | `sp_vigia_reacao.py` | python |  |  |
 | `tab-title.py` | python |  |  |

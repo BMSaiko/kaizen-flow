@@ -1,0 +1,19 @@
+{
+ "name": "126-hook-sem-sp-no-caminho",
+ "kind": "hook",
+ "args": [],
+ "files": {
+  "a/TODO/x.md": "sem frontmatter"
+ },
+ "stdin": "{\"tool_input\": {\"file_path\": \"a/TODO/x.md\"}}",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

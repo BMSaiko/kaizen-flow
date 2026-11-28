@@ -7,7 +7,7 @@ const { spawnSync } = require("child_process");
 
 const PKG = path.resolve(__dirname, "..");
 // comando -> script Python equivalente (relativo a core/scripts); um nome novo = uma linha aqui
-const PY_SCRIPTS = { version: "kf_version.py", "context-budget": "context-budget.py", "da-stop": "da-stop.py" };
+const PY_SCRIPTS = { version: "kf_version.py", "context-budget": "context-budget.py", "da-stop": "da-stop.py", "sp-validate": "sp-validate.py", "sp-validate-hook": "sp-validate-hook.py" };
 
 function rustEnabled(cmd, env) {
   return String(env.KF_RS || "").split(",").map((s) => s.trim()).filter(Boolean).includes(cmd);

@@ -1,0 +1,19 @@
+{
+ "name": "009-sem-frontmatter",
+ "args": [
+  "notas/x.md"
+ ],
+ "files": {
+  "notas/x.md": "# só corpo\n"
+ },
+ "compare_stderr": true,
+ "expect": {
+  "rc": 1,
+  "stdout": "",
+  "stderr": "x.md: frontmatter em falta\nx.md: secção em falta: 1. Role\nx.md: secção em falta: 2. Context\nx.md: secção em falta: 3. Objective\nx.md: secção em falta: 4. Success criteria\nx.md: secção em falta: 5. Constraints\nx.md: secção em falta: 6. Seams\nx.md: secção em falta: 7. Steps\nx.md: secção em falta: 8. Done-when\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

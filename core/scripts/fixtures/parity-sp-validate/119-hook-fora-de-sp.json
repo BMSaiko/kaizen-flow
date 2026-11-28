@@ -1,0 +1,19 @@
+{
+ "name": "119-hook-fora-de-sp",
+ "kind": "hook",
+ "args": [],
+ "files": {
+  "notas.md": "qualquer"
+ },
+ "stdin": "{\"tool_input\": {\"file_path\": \"notas.md\"}}",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

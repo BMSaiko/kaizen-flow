@@ -1,0 +1,19 @@
+{
+ "name": "125-hook-pasta-errada",
+ "kind": "hook",
+ "args": [],
+ "files": {
+  "sp/Draft/x.md": "sem frontmatter"
+ },
+ "stdin": "{\"tool_input\": {\"file_path\": \"sp/Draft/x.md\"}}",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

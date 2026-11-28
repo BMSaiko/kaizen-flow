@@ -1,0 +1,19 @@
+{
+ "name": "121-hook-prefixo-underscore",
+ "kind": "hook",
+ "args": [],
+ "files": {
+  "sp/TODO/_modelo.md": "vazio"
+ },
+ "stdin": "{\"tool_input\": {\"file_path\": \"sp/TODO/_modelo.md\"}}",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

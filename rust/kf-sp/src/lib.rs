@@ -1,0 +1,19 @@
+//! `kf-sp`: leitura e validação de Super Prompts (frontmatter, gates, esquema).
+//!
+//! Base de `kf sp-validate` e `kf sp-validate-hook` (porte de `core/scripts/sp-validate*.py`) e das
+//! próximas migrações (sp-list, sp-fila núcleo). API pública:
+//! - [`frontmatter::parse`] devolve o [`frontmatter::Frontmatter`] de um SP;
+//! - [`gates::parse_gates`] / [`gates::problems`] / [`gates::forbidden`] tratam o bloco `gates:`;
+//! - [`schema::validate`] e [`schema::warnings`] aplicam o esquema a um [`schema::Sp`];
+//! - [`cli`] corre os dois comandos com o mesmo argv, stdout, stderr e rc dos scripts Python.
+//!
+//! Semântica de texto do Python (`strip`, `splitlines`, newlines universais) fica em [`pytext`].
+
+pub mod cli;
+pub mod frontmatter;
+pub mod gates;
+pub mod pytext;
+pub mod schema;
+
+/// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
+pub type Aviso = String;
