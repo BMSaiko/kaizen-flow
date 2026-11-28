@@ -5,6 +5,7 @@ Só leitura sobre o transcript (lê apenas o fim do ficheiro). Nunca faz commit,
 
 Uso:
   python -I scripts/context-guard.py --transcript <caminho> [--limit N]   # imprime "<tokens> <ok|aviso|limite>"
+  python -I scripts/context-guard.py --tokens <N> [--limit N | --local]  # pi: contexto já medido; --local = pi.contexto_efetivo
   python -I scripts/context-guard.py                                      # modo hook: JSON no stdin
 
 Modo hook (eventos UserPromptSubmit, PostToolUse e Stop): recebe `session_id`, `transcript_path` e
@@ -296,6 +297,23 @@ def _limite_texto(tokens, limit, sp):
             f"uma edição ou teste) e {action} Não repitas este aviso.")
 
 
+def _medir_tokens(args):
+    """`--tokens N [--limit N | --local]`: estado de um contexto já medido (extensão do pi); --local usa `pi.contexto_efetivo`."""
+    limit = args.limit if args.limit and args.limit > 0 else None
+    if limit is None and args.local:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python -I` não põe a pasta do script no path
+        import modelos
+
+        try:
+            data = modelos.load(os.environ.get("KF_MODELOS_JSON") or modelos.DEFAULT)
+            limit = modelos.contexto_efetivo(data)
+        except modelos.ModelosError as exc:
+            print(f"erro: {exc}", file=sys.stderr)
+            return 2
+    print(f"{args.tokens} {state(args.tokens, limit or limit_from_env())}")
+    return 0
+
+
 def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
@@ -306,7 +324,11 @@ def main(argv=None):
         ap = argparse.ArgumentParser(description="Guarda de contexto do Claude Code")
         ap.add_argument("--transcript", help="transcript (.jsonl) a medir")
         ap.add_argument("--limit", type=int, help="limiar em tokens (omissão: CLAUDE_CONTEXT_LIMIT ou 100000)")
+        ap.add_argument("--tokens", type=int, help="tokens já medidos (pi): dispensa o transcript")
+        ap.add_argument("--local", action="store_true", help="limiar = pi.contexto_efetivo de modelos.json (KF_MODELOS_JSON)")
         args = ap.parse_args(argv)
+    if args and args.tokens is not None:
+        return _medir_tokens(args)
     if args and args.transcript:
         tokens = context_tokens(args.transcript)
         if tokens is None:

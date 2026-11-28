@@ -9,6 +9,7 @@ rc: 0 ok; 1 sync --check com drift; 2 papel/effort inválido, config ou alvo em 
 import argparse
 import io
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -111,6 +112,30 @@ def cli_args(nome: str, path: str | Path = DEFAULT) -> list[str]:
     if p.get("effort"):
         out += ["--effort", p["effort"]]
     return out
+
+
+def contexto_efetivo(data: dict[str, Any]) -> int | None:
+    """Limite de contexto real (tokens) dos modelos locais do pi: `pi.contexto_efetivo`; None se não definido."""
+    pi = data.get("pi")
+    if not isinstance(pi, dict) or "contexto_efetivo" not in pi:
+        return None
+    v = pi["contexto_efetivo"]
+    if isinstance(v, bool) or not isinstance(v, int) or v <= 0:
+        raise ModelosError(f"pi.contexto_efetivo tem de ser um inteiro > 0 (tokens), não {v!r}")
+    return v
+
+
+def pi_cmd(data: dict[str, Any], nome: str = "michi-exec", env: dict[str, str] | None = None) -> list[str]:
+    """Comando base do `pi` para o papel: `pi.provider` + `pi.papeis.<nome>`; KF_PI_PROVIDER/KF_PI_MODEL sobrepõem.
+    Sem perfil falha (nunca cai no modelo por defeito do pi)."""
+    env = os.environ if env is None else env
+    pi = data.get("pi") if isinstance(data.get("pi"), dict) else {}
+    provider = env.get("KF_PI_PROVIDER") or pi.get("provider")
+    modelo = env.get("KF_PI_MODEL") or (pi.get("papeis") or {}).get(nome)
+    if not provider or not modelo:
+        raise ModelosError(f"perfil do pi em falta para '{nome}': definir pi.provider e pi.papeis.{nome} em modelos.json "
+                           "ou KF_PI_PROVIDER/KF_PI_MODEL")
+    return ["pi", "--provider", str(provider), "--model", str(modelo)]
 
 
 LOOPBACK = ("127.0.0.1", "localhost", "::1")

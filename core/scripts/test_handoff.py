@@ -200,3 +200,40 @@ def test_write_acrescenta_loops_ativos_fora_do_limite(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "dono")
     com = handoff.write(tmp_path / "h2", BODY, "a", now=datetime.now()).read_text(encoding="utf-8")
     assert "## Loops ativos" in com and "/ronda" in com and "SB: commit,merge" in com
+
+
+def test_dry_run_agent_pi_manda_new_e_nao_clear(tmp_path, capsys, monkeypatch):
+    _sem_painel(monkeypatch)
+    monkeypatch.setenv("HERDR_PANE_ID", "w3:p1")
+    monkeypatch.setenv("KF_PI_PROVIDER", "basalt")
+    monkeypatch.setenv("KF_PI_MODEL", "kf-medio")
+    path = handoff.write(tmp_path / "handoffs", BODY, "z", now=datetime(2026, 10, 18, 9, 5))
+    assert handoff.main(["--launch", str(path), "--agent", "pi", "--dry-run"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert len(out) == 4 and "/new" in out[0] and "/clear" not in "".join(out) and str(path) in out[2]
+
+
+def test_agent_pi_sem_perfil_falha_sem_cair_no_defeito(tmp_path, capsys, monkeypatch):
+    _sem_painel(monkeypatch)
+    monkeypatch.setenv("HERDR_PANE_ID", "w3:p1")
+    monkeypatch.delenv("KF_PI_PROVIDER", raising=False)
+    monkeypatch.delenv("KF_PI_MODEL", raising=False)
+    monkeypatch.setattr(handoff, "MODELOS_JSON", tmp_path / "modelos.json")
+    (tmp_path / "modelos.json").write_text('{"papeis": {}}', encoding="utf-8")
+    assert handoff.main(["--launch", str(tmp_path / "h.md"), "--agent", "pi", "--dry-run"]) == 1
+    assert "perfil do pi" in capsys.readouterr().err
+
+
+def test_send_agent_pi_manda_new_e_depois_o_prompt():
+    calls = []
+    handoff.send("continua", "7", delay=0, gap=0, enter_gap=0, run=lambda argv, check: calls.append(argv),
+                 sleep=lambda s: None, agent="pi")
+    assert [c[-1] for c in calls] == ["/new", "\r", "continua", "\r"]
+
+
+def test_launch_agent_pi_propaga_o_agente_ao_envio(tmp_path, monkeypatch):
+    _sem_painel(monkeypatch)
+    chamadas = []
+    monkeypatch.setattr(handoff.pane_lib, "launch_detached", lambda script, args, env=None: chamadas.append(args) or args)
+    args = handoff.launch(tmp_path / "h.md", env={"HERDR_PANE_ID": "w3:p1"}, agent="pi")
+    assert args[-2:] == ["--agent", "pi"]
