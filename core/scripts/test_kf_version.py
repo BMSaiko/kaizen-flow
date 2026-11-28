@@ -3,9 +3,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 import kf_version
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# só no repo kaizen-flow (package.json + rust/); no vault, sincronizado, não há este layout
+pytestmark = pytest.mark.skipif(not (ROOT / "package.json").is_file(), reason="layout do kaizen-flow ausente")
 
 
 def test_imprime_json_da_versao_do_pacote():
