@@ -87,7 +87,7 @@ def test_sem_orcamento_cfg_comportamento_atual(tmp_path):
 # usage/kaizen_usage.py não pode ser lido do repo: a cópia do vault sincroniza só core/
 # e não leva usage/. O teste precisa apenas da interface que gasto_dia consome —
 # ClaudeTranscripts(root).read(since) e Pricing.load(path).cost(rec) — então a fixture embute um
-# double mínimo e autocontido. O comportamento do módulo real já tem cobertura em tests/test_usage.py.
+# double mínimo e autocontido. O comportamento do módulo real já tem cobertura em tests/ (usage).
 _USAGE_FIXTURE = """
 import glob as _glob
 import json as _json
