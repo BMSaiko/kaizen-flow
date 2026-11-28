@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""`kaizen version`: imprime {"version": ...} (referência Python do `kf version`)."""
+"""`kaizen version`: imprime {"version": ...} (referência Python do `kf version`).
+
+Uso:
+  python -I core/scripts/kf_version.py
+rc: 0 sempre
+"""
 import json
 import sys
 from pathlib import Path
