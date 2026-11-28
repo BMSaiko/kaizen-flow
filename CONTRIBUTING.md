@@ -79,6 +79,10 @@ What counts as a piece is defined once, in `bin/sync.js`. Project SPs stay in th
 
 Lines grew because the monoliths became small modules and new tests went in; the gain is in module size and shared helpers, not total lines.
 
+## Python e Rust
+
+A migração para Rust é gradual. Antes de escrever ou editar um script de `core/scripts/`, ver o estado em [docs/rust-migracao.md](docs/rust-migracao.md): scripts `em-migração` ou `rust` não se editam em Python (o teste `test_rust_migracao.py` guarda isto). Features novas: folha pura em Rust, orquestração em Python com contrato.
+
 ## Branch protection (ação do maintainer)
 
 Em Settings → Branches → `main`, exigir como checks obrigatórios do PR: `test / test` (todas as combinações da matriz), `coverage / test` e `smoke`. A cobertura é só informativa (artefacto `coverage-*`), sem limiar.
