@@ -1,6 +1,6 @@
 # ADR: distribuição do binário Rust `kf`
 
-**Estado:** aceite (2026-11-28) · **Contexto:** [[kaizenflow-rust-scaffold-2026-11-27]], programa de migração gradual Python → Rust por fronteira de processo.
+**Estado:** aceite (2026-11-28) · **Contexto:** SP rust-scaffold, programa de migração gradual Python → Rust por fronteira de processo.
 
 ## Decisão
 O pacote npm leva as **fontes** (`rust/`, sem `target/`) e o dispatcher (`bin/kf-dispatch.js`). O binário `kf` é **opcional**: quem tem toolchain faz `cargo build --release --manifest-path rust/Cargo.toml`; sem binário (ou sem `KF_RS`), cada comando cai no `.py`. Binários pré-compilados por plataforma ficam para um filho próprio (artefactos de release), quando houver comandos Rust que valha distribuir.
