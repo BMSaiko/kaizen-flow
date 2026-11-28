@@ -93,3 +93,26 @@ jobs:
         with:
           name: coverage
           path: coverage/
+  rust:
+    # workspace rust/: test + clippy; o caso de paridade version corre o .py contra o kf compilado
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - name: toolchain Rust (stable + clippy)
+        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+      - run: cargo test --manifest-path rust/Cargo.toml
+      - run: cargo clippy --manifest-path rust/Cargo.toml -- -D warnings
+      - run: cargo build --manifest-path rust/Cargo.toml
+      - name: paridade py vs kf (version)
+        run: python -m pip install pytest && python -m pytest core/scripts/test_parity.py core/scripts/test_kf_version.py -q

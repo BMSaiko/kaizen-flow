@@ -7,3 +7,4 @@ coverage/
 .coverage
 .kaizen/estado/
 .hypothesis/
+rust/target/

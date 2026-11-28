@@ -33,6 +33,8 @@
     "adapters",
     "usage",
     "catalog",
+    "rust",
+    "!rust/target",
     "README.md",
     "LICENSE"
   ],
