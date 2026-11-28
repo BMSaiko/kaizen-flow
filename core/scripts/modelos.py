@@ -7,9 +7,11 @@ Uso: python -I scripts/modelos.py [--config F] list | get <papel> [--json|--cade
 rc: 0 ok; 1 sync --check com drift; 2 papel/effort inválido, config ou alvo em falta/ilegível
 """
 import argparse
+import io
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kf_ponte  # noqa: E402
@@ -22,7 +24,7 @@ class ModelosError(Exception):
     pass
 
 
-def load(path=DEFAULT):
+def load(path: str | Path = DEFAULT) -> dict[str, Any]:
     try:
         data = json.loads(Path(path).read_bytes().decode("utf-8"))
     except FileNotFoundError:
@@ -31,10 +33,10 @@ def load(path=DEFAULT):
         raise ModelosError(f"config inválida ({path}): {e}")
     if not isinstance(data.get("papeis"), dict):
         raise ModelosError(f"config sem 'papeis': {path}")
-    return data
+    return dict(data)
 
 
-def papel(data, nome):
+def papel(data: dict[str, Any], nome: str) -> dict[str, Any]:
     p = data["papeis"].get(nome)
     if not isinstance(p, dict) or not p.get("model"):
         raise ModelosError(f"papel desconhecido: {nome} (há: {', '.join(data['papeis'])})")
@@ -44,7 +46,7 @@ def papel(data, nome):
 MICHI_DEFAULT = {"simples": "michi-leve", "default": "michi-exec", "complexo": "michi-complexo"}
 
 
-def cadeia(data, nome):
+def cadeia(data: dict[str, Any], nome: str) -> list[str]:
     """Modelo principal do papel seguido do `fallback` (ordem de tentativa)."""
     p = papel(data, nome)
     out = [p["model"]]
@@ -54,7 +56,7 @@ def cadeia(data, nome):
     return out
 
 
-def avisos_ids(data):
+def avisos_ids(data: dict[str, Any]) -> list[str]:
     """Avisos (texto) por modelo de papel/fallback fora de `aliases` e de `conhecidos`; sem nenhuma das listas não avisa."""
     validos = set((data.get("aliases") or {}).values()) | set(data.get("conhecidos") or [])
     if not validos:
@@ -68,7 +70,7 @@ def avisos_ids(data):
     ]
 
 
-def michi(data, nivel):
+def michi(data: dict[str, Any], nivel: str) -> tuple[dict[str, Any], str | None]:
     """Resolve o nível do michi (simples|default|complexo|critico) para {model, effort}; effort do papel (defeito low).
     Nível desconhecido ou vazio -> default; devolve (dict, aviso|None)."""
     mapa = {**MICHI_DEFAULT, **(data.get("michi_modelo") or {})}
@@ -87,7 +89,7 @@ def michi(data, nivel):
 NIVEIS = ("simples", "default", "complexo", "critico")
 
 
-def proximo_nivel(nivel, data=None):
+def proximo_nivel(nivel: str, data: dict[str, Any] | None = None) -> str | None:
     """Nível michi seguinte (ordem das chaves de `michi_modelo` em modelos.json; sem config, `NIVEIS`).
     Vazio = default; último nível ou nível desconhecido -> None."""
     ordem = list((data or {}).get("michi_modelo") or NIVEIS)
@@ -98,11 +100,11 @@ def proximo_nivel(nivel, data=None):
     return ordem[i + 1] if i + 1 < len(ordem) else None
 
 
-def cli_args(nome, path=DEFAULT):
+def cli_args(nome: str, path: str | Path = DEFAULT) -> list[str]:
     """Lista de flags para `claude` (ex.: ['--model', 'claude-sonnet-5-5', '--effort', 'medium'])."""
     r = kf_ponte.chamar(["modelos", "args", nome, "--config", str(path), "--json"], {}, chave="modelos")
     if r is not None and isinstance(r.get("valor"), list):
-        return r["valor"]  # canário `KF_RS=modelos`; qualquer falha cai no Python abaixo
+        return [str(x) for x in r["valor"]]  # canário `KF_RS=modelos`; qualquer falha cai no Python abaixo
     p = papel(load(path), nome)
     out = ["--model", p["model"]]
     if p.get("effort"):
@@ -110,7 +112,7 @@ def cli_args(nome, path=DEFAULT):
     return out
 
 
-def resolve(data, modelo):
+def resolve(data: dict[str, Any], modelo: str) -> tuple[str, str | None]:
     """Alias -> ID; ID desconhecido devolve-se tal como veio, com aviso se não parecer um ID."""
     aliases = data.get("aliases", {})
     if modelo in aliases:
@@ -120,14 +122,14 @@ def resolve(data, modelo):
     return modelo, f"aviso: '{modelo}' não é alias ({', '.join(aliases)}) nem ID claude-*; gravado tal como está"
 
 
-def save(path, data):
+def save(path: str | Path, data: dict[str, Any]) -> None:
     raw = Path(path).read_bytes()
     eol = b"\r\n" if b"\r\n" in raw else b"\n"
     body = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
     Path(path).write_bytes(body.replace(b"\n", eol) + eol)
 
 
-def _set_key(fm, key, value, eol):
+def _set_key(fm: bytes, key: str, value: str, eol: bytes) -> bytes:
     """Substitui ou acrescenta `key: value` (nível de topo) no bloco de frontmatter (bytes)."""
     linha = f"{key}: {value}".encode()
     linhas = fm.split(eol)
@@ -138,7 +140,7 @@ def _set_key(fm, key, value, eol):
     return eol.join([*linhas, linha])
 
 
-def render(raw, p):
+def render(raw: bytes, p: dict[str, Any]) -> bytes:
     """Devolve o ficheiro com `model:`/`effort:` do papel no frontmatter; resto intacto."""
     eol = b"\r\n" if b"\r\n" in raw else b"\n"
     abre = b"---" + eol
@@ -154,7 +156,7 @@ def render(raw, p):
     return abre + fm + raw[fim:]
 
 
-def sync(path, check=False):
+def sync(path: str | Path, check: bool = False) -> list[str]:
     """Aplica os papéis aos ficheiros em `alvos` (caminhos relativos à raiz do repo).
     Devolve a lista de ficheiros que diferiam (escritos, ou só listados com check)."""
     path = Path(path)
@@ -180,7 +182,7 @@ def sync(path, check=False):
     return diff
 
 
-def _parser():
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Modelo/effort por papel")
     ap.add_argument("--config", default=str(DEFAULT))
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -203,13 +205,13 @@ def _parser():
     return ap
 
 
-def _cmd_list(ns, data):
+def _cmd_list(ns: argparse.Namespace, data: dict[str, Any]) -> int:
     for nome, p in data["papeis"].items():
         print(f"{nome:<12} {p.get('model', ''):<22} {p.get('effort', '')}")
     return 0
 
 
-def _cmd_get(ns, data):
+def _cmd_get(ns: argparse.Namespace, data: dict[str, Any]) -> int:
     p = papel(data, ns.papel)
     if ns.cadeia:
         print(chr(10).join(cadeia(data, ns.papel)))
@@ -218,7 +220,7 @@ def _cmd_get(ns, data):
     return 0
 
 
-def _cmd_michi(ns, data):
+def _cmd_michi(ns: argparse.Namespace, data: dict[str, Any]) -> int:
     r, aviso = michi(data, ns.nivel)
     if aviso:
         print(aviso, file=sys.stderr)
@@ -226,12 +228,12 @@ def _cmd_michi(ns, data):
     return 0
 
 
-def _cmd_args(ns, data):
+def _cmd_args(ns: argparse.Namespace, data: dict[str, Any]) -> int:
     print(" ".join(cli_args(ns.papel, ns.config)))
     return 0
 
 
-def _cmd_set(ns, data):
+def _cmd_set(ns: argparse.Namespace, data: dict[str, Any]) -> int:
     p = papel(data, ns.papel)
     if ns.effort is not None and ns.effort not in EFFORTS:
         raise ModelosError(f"effort inválido: {ns.effort} (válidos: {'|'.join(EFFORTS)})")
@@ -248,7 +250,7 @@ def _cmd_set(ns, data):
     return 0
 
 
-def _cmd_sync(ns, data):
+def _cmd_sync(ns: argparse.Namespace, data: dict[str, Any]) -> int:
     diff = sync(ns.config, check=ns.check)
     for rel in diff:
         print(f"{'difere' if ns.check else 'sync'}: {rel}")
@@ -268,9 +270,10 @@ _COMANDOS = {
 }
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     ns = _parser().parse_args(argv)
     try:
         data = load(ns.config)

@@ -195,3 +195,11 @@ def test_cli_args_delega_no_kf_com_canario(monkeypatch):
     monkeypatch.setenv("KF_BIN", "/inexistente")
     monkeypatch.setattr(kf_ponte, "kf_bin", lambda: None)
     assert mo.cli_args("michi-exec", cfg) == puro
+
+
+def test_cli_args_usa_valor_do_kf(monkeypatch):
+    """Com o `kf` a responder, `cli_args` devolve o `valor` dele (cobre o ramo da delegação sem binário real)."""
+    import kf_ponte
+    cfg = FIX / "modelos" / "sem-avisos" / ".claude" / "modelos.json"
+    monkeypatch.setattr(kf_ponte, "chamar", lambda *a, **k: {"v": 1, "valor": ["--model", "x"]})
+    assert mo.cli_args("michi-exec", cfg) == ["--model", "x"]
