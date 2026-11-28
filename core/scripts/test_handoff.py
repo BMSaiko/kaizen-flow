@@ -237,3 +237,11 @@ def test_launch_agent_pi_propaga_o_agente_ao_envio(tmp_path, monkeypatch):
     monkeypatch.setattr(handoff.pane_lib, "launch_detached", lambda script, args, env=None: chamadas.append(args) or args)
     args = handoff.launch(tmp_path / "h.md", env={"HERDR_PANE_ID": "w3:p1"}, agent="pi")
     assert args[-2:] == ["--agent", "pi"]
+
+
+def test_launch_agent_pi_anuncia_new_no_painel(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("KF_PI_PROVIDER", "basalt")
+    monkeypatch.setenv("KF_PI_MODEL", "kf-medio")
+    monkeypatch.setattr(handoff, "launch", lambda *a, **k: ["--send"])
+    assert handoff.main(["--launch", str(tmp_path / "h.md"), "--agent", "pi"]) == 0
+    assert "/new" in capsys.readouterr().out

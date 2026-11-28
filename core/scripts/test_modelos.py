@@ -353,43 +353,43 @@ def test_endpoint_env_aceita_loopback(url):
 PI = {"provider": "basalt", "papeis": {"michi-exec": "kf-medio"}, "contexto_efetivo": 100000}
 
 
-def _mod():
+def _mod_pi():
     return carregar(SCRIPT, "modelos_pi", registar=False, fresco=True)
 
 
 def test_pi_cmd_vem_do_perfil_do_json():
-    m = _mod()
+    m = _mod_pi()
     assert m.pi_cmd({**BASE, "pi": PI}, "michi-exec", env={}) == ["pi", "--provider", "basalt", "--model", "kf-medio"]
 
 
 def test_pi_cmd_env_sobrepoe_o_perfil():
-    m = _mod()
+    m = _mod_pi()
     env = {"KF_PI_PROVIDER": "lmstudio", "KF_PI_MODEL": "qwen"}
     assert m.pi_cmd({**BASE, "pi": PI}, "michi-exec", env=env)[2:] == ["lmstudio", "--model", "qwen"]
 
 
 def test_pi_cmd_so_env_sem_perfil():
-    m = _mod()
+    m = _mod_pi()
     env = {"KF_PI_PROVIDER": "basalt", "KF_PI_MODEL": "kf-medio"}
     assert m.pi_cmd(BASE, "michi-exec", env=env) == ["pi", "--provider", "basalt", "--model", "kf-medio"]
 
 
 @pytest.mark.parametrize("pi", [None, {}, {"provider": "basalt"}, {"provider": "basalt", "papeis": {"outro": "x"}}])
 def test_pi_cmd_sem_perfil_falha_com_mensagem_clara(pi):
-    m = _mod()
+    m = _mod_pi()
     data = {**BASE, "pi": pi} if pi is not None else BASE
     with pytest.raises(m.ModelosError, match="perfil do pi"):
         m.pi_cmd(data, "michi-exec", env={})
 
 
 def test_contexto_efetivo_valido_e_ausente():
-    m = _mod()
+    m = _mod_pi()
     assert m.contexto_efetivo({**BASE, "pi": PI}) == 100000
     assert m.contexto_efetivo(BASE) is None
 
 
 @pytest.mark.parametrize("valor", [0, -5, "100k", 1.5, True, None])
 def test_contexto_efetivo_invalido(valor):
-    m = _mod()
+    m = _mod_pi()
     with pytest.raises(m.ModelosError, match="contexto_efetivo"):
         m.contexto_efetivo({**BASE, "pi": {**PI, "contexto_efetivo": valor}})

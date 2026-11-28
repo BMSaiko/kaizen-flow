@@ -54,3 +54,5 @@ core/scripts/context-budget.py
 core/scripts/modelos.py
 core/scripts/kf_ponte.py
 ~core/scripts/handoff_spawn.py
+~core/scripts/handoff.py
+~core/scripts/context-guard.py

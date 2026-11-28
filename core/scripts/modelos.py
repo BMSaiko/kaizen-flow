@@ -12,6 +12,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlparse
 
@@ -125,13 +126,15 @@ def contexto_efetivo(data: dict[str, Any]) -> int | None:
     return v
 
 
-def pi_cmd(data: dict[str, Any], nome: str = "michi-exec", env: dict[str, str] | None = None) -> list[str]:
+def pi_cmd(data: dict[str, Any], nome: str = "michi-exec", env: Mapping[str, str] | None = None) -> list[str]:
     """Comando base do `pi` para o papel: `pi.provider` + `pi.papeis.<nome>`; KF_PI_PROVIDER/KF_PI_MODEL sobrepõem.
     Sem perfil falha (nunca cai no modelo por defeito do pi)."""
-    env = os.environ if env is None else env
-    pi = data.get("pi") if isinstance(data.get("pi"), dict) else {}
-    provider = env.get("KF_PI_PROVIDER") or pi.get("provider")
-    modelo = env.get("KF_PI_MODEL") or (pi.get("papeis") or {}).get(nome)
+    e: Mapping[str, str] = os.environ if env is None else env
+    raw = data.get("pi")
+    pi: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    papeis: dict[str, Any] = pi.get("papeis") or {}
+    provider = e.get("KF_PI_PROVIDER") or pi.get("provider")
+    modelo = e.get("KF_PI_MODEL") or papeis.get(nome)
     if not provider or not modelo:
         raise ModelosError(f"perfil do pi em falta para '{nome}': definir pi.provider e pi.papeis.{nome} em modelos.json "
                            "ou KF_PI_PROVIDER/KF_PI_MODEL")
