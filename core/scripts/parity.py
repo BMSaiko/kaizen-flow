@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Harness de paridade Python/Rust: o mesmo caso corre contra o .py e contra o `kf`.
+
+Contrato comparado: rc, stdout e ficheiros tocados (criados/alterados/apagados) numa cópia
+temporária do diretório do caso. Caso = {"name", "args", "files": {rel: texto}, "stdin"}.
+Uso: parity.py --py "<cmd>" --rs "<cmd>" <caso.json|pasta>... (rc 1 se algum divergir, com o diff).
+"""
+import argparse
+import difflib
+import hashlib
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def _snapshot(root: Path) -> dict:
+    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def _run(cmd, case) -> dict:
+    with tempfile.TemporaryDirectory(prefix="kf-parity-") as tmp:
+        root = Path(tmp)
+        for rel, text in case.get("files", {}).items():
+            f = root / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        before = _snapshot(root)
+        r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True)
+        after = _snapshot(root)
+    touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
+    return {"rc": r.returncode, "stdout": r.stdout, "touched": touched}
+
+
+def _lines(res: dict) -> list:
+    return [f"rc: {res['rc']}", "touched: " + ", ".join(res["touched"]), "stdout:", *res["stdout"].splitlines()]
+
+
+def run_parity(case: dict, py_cmd: list, rs_cmd: list) -> str:
+    """'' se o .py e o kf têm o mesmo contrato; senão um diff unificado legível."""
+    py, rs = _run(py_cmd, case), _run(rs_cmd, case)
+    if py == rs:
+        return ""
+    return "\n".join(difflib.unified_diff(_lines(py), _lines(rs), f"py ({case.get('name', '?')})", f"rs ({case.get('name', '?')})", lineterm=""))
+
+
+def _split(cmd: str) -> list:
+    return shlex.split(cmd, posix=os.name != "nt")
+
+
+def load_cases(paths) -> list:
+    out = []
+    for p in map(Path, paths):
+        out += [json.loads(f.read_text(encoding="utf-8")) for f in (sorted(p.glob("*.json")) if p.is_dir() else [p])]
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--py", required=True, help="comando Python (uma string)")
+    ap.add_argument("--rs", required=True, help="comando Rust (uma string)")
+    ap.add_argument("cases", nargs="+", help="ficheiros .json ou pastas de casos")
+    a = ap.parse_args(argv)
+    bad = 0
+    for case in load_cases(a.cases):
+        d = run_parity(case, _split(a.py), _split(a.rs))
+        print(f"{'OK  ' if not d else 'DIFF'} {case.get('name', '?')}")
+        if d:
+            bad += 1
+            print(d)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
