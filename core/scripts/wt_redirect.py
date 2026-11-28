@@ -86,7 +86,7 @@ def redirect(script: str, slug: str, argv: list[str]) -> int | None:
     if wt is not None and principal:
         _levar_nao_commitado(here.parent.parent, wt, slug)
     target = wt / "scripts" / here.name if wt else None
-    if target is None or not target.is_file():
+    if wt is None or target is None or not target.is_file():
         return None
     cwd = None if _repo_declarado(wt, slug) else wt  # SP de outro repo: gates no cwd do chamador
     return int(run_visivel([sys.executable, "-I", str(target), *argv], cwd=cwd).returncode)
