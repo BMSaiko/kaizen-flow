@@ -4,6 +4,7 @@
  "files": {},
  "env": {
   "KF_BUDGET_ROOT": "{root}",
-  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md"
+  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
+  "PYTHONIOENCODING": "utf-8"
  }
 }

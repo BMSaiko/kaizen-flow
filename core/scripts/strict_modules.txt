@@ -44,3 +44,4 @@ core/scripts/sp-fechar.py
 ~core/scripts/strict_modules.txt
 core/scripts/kf_version.py
 core/scripts/parity.py
+core/scripts/context-budget.py
