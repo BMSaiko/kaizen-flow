@@ -304,3 +304,47 @@ def test_proximo_nivel_segue_a_ordem_de_michi_modelo():
     mod = carregar(SCRIPT, "modelos_nivel2", registar=False, fresco=True)
     data = {"michi_modelo": {"default": "michi-exec", "simples": "michi-leve"}}
     assert mod.proximo_nivel("default", data) == "simples" and mod.proximo_nivel("simples", data) is None
+
+
+# --- endpoint local (base_url + modelo por perfil) ---
+
+EP = {"endpoints": {"local": {"base_url": "http://127.0.0.1:9000", "models": {"claude-sonnet-5-5": "modelo-local"}}}}
+
+
+def _mod():
+    return carregar(SCRIPT, "modelos_endpoint", registar=False, fresco=True)
+
+
+def test_endpoint_env_sem_perfil_nao_muda_nada():
+    assert _mod().endpoint_env({**BASE, **EP}, None) == {}
+    assert _mod().endpoint_env(BASE, "local") == {}
+
+
+def test_endpoint_env_devolve_base_url_e_modelo_mapeado():
+    m = _mod()
+    env = m.endpoint_env({**BASE, **EP}, "local", "claude-sonnet-5-5")
+    assert env == {"ANTHROPIC_BASE_URL": "http://127.0.0.1:9000", "ANTHROPIC_MODEL": "modelo-local"}
+
+
+def test_endpoint_env_sem_mapeamento_nao_define_modelo():
+    env = _mod().endpoint_env({**BASE, **EP}, "local", "claude-opus-5-5")
+    assert env == {"ANTHROPIC_BASE_URL": "http://127.0.0.1:9000"}
+
+
+def test_endpoint_env_perfil_desconhecido_falha():
+    m = _mod()
+    with pytest.raises(m.ModelosError):
+        m.endpoint_env({**BASE, **EP}, "nao-existe")
+
+
+@pytest.mark.parametrize("url", ["http://0.0.0.0:9000", "http://192.168.1.5:9000", "https://exemplo.com", "ftp://127.0.0.1"])
+def test_endpoint_env_recusa_hosts_nao_locais(url):
+    m = _mod()
+    with pytest.raises(m.ModelosError):
+        m.endpoint_env({**BASE, "endpoints": {"x": {"base_url": url}}}, "x")
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:9000", "http://localhost:9000/v1", "http://[::1]:9000"])
+def test_endpoint_env_aceita_loopback(url):
+    m = _mod()
+    assert m.endpoint_env({**BASE, "endpoints": {"x": {"base_url": url}}}, "x")["ANTHROPIC_BASE_URL"] == url

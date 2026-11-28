@@ -109,6 +109,30 @@ def test_claude_cmd_junta_modelo_e_effort_do_papel(tmp_path, monkeypatch):
     assert hs._claude_cmd() == _FLAGS
 
 
+_CFG_EP = ('{"papeis": {"michi-exec": {"model": "claude-haiku-5-5", "effort": "low"}}, "endpoints": {"local": '
+           '{"base_url": "http://127.0.0.1:9000", "models": {"claude-haiku-5-5": "modelo-local"}}, "mau": {"base_url": "http://0.0.0.0:9000"}}}')
+
+
+def test_claude_cmd_sem_kf_endpoint_fica_igual(tmp_path, monkeypatch):
+    monkeypatch.delenv("KF_ENDPOINT", raising=False)
+    monkeypatch.setattr(hs, "MODELOS", _cfg(tmp_path, _CFG_EP))
+    assert hs._claude_cmd() == _FLAGS
+
+
+def test_claude_cmd_com_kf_endpoint_prefixa_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("KF_ENDPOINT", "local")
+    monkeypatch.setattr(hs, "MODELOS", _cfg(tmp_path, _CFG_EP))
+    assert hs._claude_cmd() == ["env", "ANTHROPIC_BASE_URL=http://127.0.0.1:9000", "ANTHROPIC_MODEL=modelo-local", *_FLAGS]
+
+
+@pytest.mark.parametrize("nome", ["mau", "inexistente"])
+def test_claude_cmd_endpoint_invalido_avisa_e_ignora(tmp_path, monkeypatch, capsys, nome):
+    monkeypatch.setenv("KF_ENDPOINT", nome)
+    monkeypatch.setattr(hs, "MODELOS", _cfg(tmp_path, _CFG_EP))
+    assert hs._claude_cmd() == _FLAGS
+    assert "endpoint" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("conteudo", [None, "{nao json", '{"papeis": {}}'])
 def test_claude_cmd_sem_config_valida_avisa_e_lanca_so_claude(tmp_path, monkeypatch, capsys, conteudo):
     path = tmp_path / "falta.json" if conteudo is None else _cfg(tmp_path, conteudo)

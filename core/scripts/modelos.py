@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kf_ponte  # noqa: E402
@@ -110,6 +111,31 @@ def cli_args(nome: str, path: str | Path = DEFAULT) -> list[str]:
     if p.get("effort"):
         out += ["--effort", p["effort"]]
     return out
+
+
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+
+
+def endpoint_env(data: dict[str, Any], nome: str | None, modelo: str | None = None) -> dict[str, str]:
+    """Variáveis de ambiente do `claude` para o perfil `endpoints.<nome>` (base_url local + modelo mapeado).
+    Sem perfil ({}), tudo igual ao atual. Só loopback http(s); o token vem de ANTHROPIC_AUTH_TOKEN já exportado, nunca do ficheiro."""
+    if not nome:
+        return {}
+    perfis = data.get("endpoints") or {}
+    if not perfis:
+        return {}
+    p = perfis.get(nome)
+    if not isinstance(p, dict) or not p.get("base_url"):
+        raise ModelosError(f"endpoint desconhecido: {nome} (há: {', '.join(perfis)})")
+    url = p["base_url"]
+    u = urlparse(url)
+    if u.scheme not in ("http", "https") or u.hostname not in LOOPBACK:
+        raise ModelosError(f"endpoint '{nome}': base_url tem de ser loopback (127.0.0.1/localhost/::1), não {url}")
+    env = {"ANTHROPIC_BASE_URL": url}
+    alvo = (p.get("models") or {}).get(modelo)
+    if alvo:
+        env["ANTHROPIC_MODEL"] = alvo
+    return env
 
 
 def resolve(data: dict[str, Any], modelo: str) -> tuple[str, str | None]:
