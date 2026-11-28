@@ -59,3 +59,15 @@ test("da-stop: com KF_RS chama o Rust, sem KF_RS o .py", () => {
   assert.strictEqual(r.via, "py");
   assert.match(r.script, /core[\\/]scripts[\\/]da-stop\.py$/);
 });
+
+test("sp-list: o kf só com --root, --tipo sp e --repo para --tree-closed", () => {
+  const env = { KF_RS: "sp-list", KF_BIN: BIN };
+  const via = (args) => resolve("sp-list", env, sempre, args).via;
+  assert.strictEqual(via(["--root", "x"]), "rust");
+  assert.strictEqual(via(["--root=x", "--tipo=sp"]), "rust");
+  assert.strictEqual(via([]), "py");
+  assert.strictEqual(via(["--root", "x", "--tipo", "dr"]), "py");
+  assert.strictEqual(via(["--root", "x", "--tree-closed", "a"]), "py");
+  assert.strictEqual(via(["--root", "x", "--tree-closed", "a", "--repo", "r"]), "rust");
+  assert.strictEqual(resolve("sp-list", { KF_BIN: BIN }, sempre, ["--root", "x"]).via, "py");
+});

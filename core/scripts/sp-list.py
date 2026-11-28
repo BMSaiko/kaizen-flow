@@ -30,9 +30,11 @@ import argparse
 import os
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import doc_ops  # noqa: E402
@@ -43,11 +45,21 @@ _kc = kaizen_engine.load("kaizen_config")
 REPO = Path(__file__).resolve().parent.parent
 
 
-def default_root(repo=REPO):
-    return _kc.sp_root(repo)
+def default_root(repo: Path = REPO) -> Path:
+    return cast(Path, _kc.sp_root(repo))
 
 
 DEFAULT_ROOT = default_root()
+
+
+def hoje() -> date:
+    """Hoje; `KF_HOJE` (AAAA-MM-DD) fixa a data (testes de paridade com o `kf`)."""
+    try:
+        return date.fromisoformat(os.environ["KF_HOJE"])
+    except (KeyError, ValueError):
+        return date.today()
+
+
 FOLDERS = ("TODO", "Doing", "Done")
 STATUS_ORDER = {"Doing": 0, "TODO": 1, "Done": 2}
 DATE_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
@@ -63,7 +75,7 @@ class Sp:
     warning: str
     path: Path
     parent: str = ""
-    depends_on: list = field(default_factory=list)
+    depends_on: list[str] = field(default_factory=list)
     kind: str = ""
 
 
@@ -71,7 +83,7 @@ parse_frontmatter = kaizen_engine.parse_frontmatter
 parse_list = kaizen_engine.parse_list
 
 
-def parse_date(value):
+def parse_date(value: str | None) -> date | None:
     m = DATE_RE.search(value or "")
     if not m:
         return None
@@ -81,9 +93,9 @@ def parse_date(value):
         return None
 
 
-def collect(root, include_done=False):
+def collect(root: str | Path, include_done: bool = False) -> list[Sp]:
     folders = FOLDERS if include_done else FOLDERS[:2]
-    sps = []
+    sps: list[Sp] = []
     for path in sp_indice.listar(root):
         parts = path.relative_to(root).parts
         if "arquivo" in parts or len(parts) < 3 or parts[-3] != "sp" or parts[-2] not in folders:
@@ -113,7 +125,7 @@ def collect(root, include_done=False):
     return sps
 
 
-def projeto_ok(sp, project):
+def projeto_ok(sp: Sp, project: str | None) -> bool:
     """`project` vazio, igual ao `project:` do SP, ou caminho de pastas do projeto (`kaizen/kaizenflow`)."""
     if not project:
         return True
@@ -121,12 +133,12 @@ def projeto_ok(sp, project):
     return sp.project == project or f"/{project}/sp/" in "/" + sp.path.as_posix()
 
 
-def encontrar(sps, ref, project=None):
+def encontrar(sps: list[Sp], ref: str, project: str | None = None) -> list[Sp]:
     """SPs de `sps` para `ref` (slug, nome do ficheiro com .md, ou slug sem a data) e `project`.
     Correspondência exata primeiro; depois o nome do ficheiro sem a data (slug sem data no frontmatter);
     só um `ref` sem data casa com slugs datados. Nunca casa datas diferentes."""
     base = re.sub(r"\.md$", "", Path(ref).name)
-    def sem_data(s):
+    def sem_data(s: str) -> str:
         return re.sub(r"-\d{4}-\d{2}-\d{2}$", "", s)
     ok = [sp for sp in sps if projeto_ok(sp, project)]
     exatos = [sp for sp in ok if sp.slug in (ref, base)]
@@ -139,7 +151,7 @@ def encontrar(sps, ref, project=None):
 FRAGMENTO_MIN = 6
 
 
-def fragmento(sps, ref):
+def fragmento(sps: list[Sp], ref: str) -> list[Sp]:
     """Último recurso: SPs cujo slug contém `ref` (fragmento de pelo menos FRAGMENTO_MIN caracteres, sem barras nem data).
     Quem chama decide o que fazer com mais de um (os comandos recusam o ambíguo e listam os candidatos)."""
     if len(ref) < FRAGMENTO_MIN or "/" in ref or re.search(r"\d{4}-\d{2}-\d{2}", ref):
@@ -147,7 +159,7 @@ def fragmento(sps, ref):
     return [sp for sp in sps if ref in sp.slug]
 
 
-def normalize_ref(root, ref):
+def normalize_ref(root: str | Path, ref: str) -> str:
     """Aceita o slug ou o nome do ficheiro (com .md e/ou data AAAA-MM-DD) e devolve o slug."""
     sps = collect(root, include_done=True)
     slugs = {sp.slug for sp in sps}
@@ -161,11 +173,11 @@ def normalize_ref(root, ref):
     return achados[0].slug if len(achados) == 1 else ref
 
 
-def sort_sps(sps, key="status", reverse=False):
-    def created_key(sp):
+def sort_sps(sps: list[Sp], key: str = "status", reverse: bool = False) -> list[Sp]:
+    def created_key(sp: Sp) -> tuple[bool, date]:
         return (sp.created is None, sp.created or date.min)
 
-    keys = {
+    keys: dict[str, Callable[[Sp], tuple[Any, ...]]] = {
         "status": lambda sp: (STATUS_ORDER[sp.status], sp.priority, created_key(sp)),
         "priority": lambda sp: (sp.priority, STATUS_ORDER[sp.status], created_key(sp)),
         "created": lambda sp: (created_key(sp), STATUS_ORDER[sp.status], sp.priority),
@@ -173,8 +185,8 @@ def sort_sps(sps, key="status", reverse=False):
     return sorted(sps, key=keys[key], reverse=reverse)
 
 
-def render(sps):
-    today = date.today()
+def render(sps: list[Sp]) -> str:
+    today = hoje()
     rows = [("#", "Estado", "Prio", "Criado", "Projeto", "Slug")]
     for i, sp in enumerate(sps, 1):
         criado = f"{sp.created} ({(today - sp.created).days}d)" if sp.created else "?"
@@ -184,27 +196,32 @@ def render(sps):
     return "\n".join(" ".join(cell.ljust(widths[c]) for c, cell in enumerate(r)).rstrip() for r in rows)
 
 
-def build_tree(sps):
+Grupo = tuple[Sp, list[tuple[Sp, list[str]]]]
+Linha = tuple[str, str, str, str, str, str, str]
+
+
+def build_tree(sps: list[Sp]) -> tuple[list[Grupo], list[Sp]]:
     """Agrupa por `parent`. `sps` deve incluir Done (para saber que dependências estão cumpridas).
 
     Devolve ([(mãe, [(filho, dependências_por_cumprir)])], soltos). Função pura, sem FS.
     """
     done = {(sp.project, sp.slug) for sp in sps if sp.status == "Done"}
-    mothers = {(sp.project, sp.slug): sp for sp in sps if sp.kind == "program"}
+    mothers: dict[tuple[str, str], Sp | None] = {(sp.project, sp.slug): sp for sp in sps if sp.kind == "program"}
     mothers.update({(sp.project, sp.parent): next((m for m in sps if m.project == sp.project and m.slug == sp.parent), None)
                     for sp in sps if sp.parent})
     by_slug = {(sp.project, sp.slug): sp for sp in sps}
 
-    def depth(sp, seen=()):
+    def depth(sp: Sp, seen: tuple[str, ...] = ()) -> int:
         if sp.slug in seen:
             return 0
         return 1 + max((depth(by_slug[(sp.project, d)], (*seen, sp.slug)) for d in sp.depends_on
                         if (sp.project, d) in by_slug), default=-1)
 
-    def unmet(sp):
+    def unmet(sp: Sp) -> list[str]:
         return [d for d in sp.depends_on if (sp.project, d) not in done]
 
-    groups, used = [], set()
+    groups: list[Grupo] = []
+    used: set[tuple[str, str]] = set()
     for _key, mother in sorted(mothers.items(), key=lambda kv: kv[0]):
         if mother is None:
             continue
@@ -220,34 +237,34 @@ def build_tree(sps):
 ICONS = {"Doing": "▶", "TODO": "○", "Done": "✔"}
 
 
-def fmt_created(sp):
-    return f"{sp.created} ({(date.today() - sp.created).days}d)" if sp.created else "?"
+def fmt_created(sp: Sp) -> str:
+    return f"{sp.created} ({(hoje() - sp.created).days}d)" if sp.created else "?"
 
 
-def _color():
+def _color() -> bool:
     return sys.stdout.isatty() and "NO_COLOR" not in os.environ or "FORCE_COLOR" in os.environ
 
 
-def paint(text, *codes):
+def paint(text: str, *codes: str) -> str:
     return f"\x1b[{';'.join(codes)}m{text}\x1b[0m" if codes and _color() else text
 
 
-STATUS_STYLE = {"Doing": ("1", "32"), "TODO": (), "Done": ("2",)}
-PRIO_STYLE = {"P1": ("1", "31"), "P2": ("33",), "P3": ("2",)}
+STATUS_STYLE: dict[str, tuple[str, ...]] = {"Doing": ("1", "32"), "TODO": (), "Done": ("2",)}
+PRIO_STYLE: dict[str, tuple[str, ...]] = {"P1": ("1", "31"), "P2": ("33",), "P3": ("2",)}
 
 
-def bar(feitos, total, width=10):
+def bar(feitos: int, total: int, width: int = 10) -> str:
     n = round(width * feitos / total) if total else 0
     return "▰" * n + "▱" * (width - n)
 
 
-def short_unmet(unmet, keep=2):
+def short_unmet(unmet: list[str], keep: int = 2) -> str:
     return ", ".join(unmet[:keep]) + (f" +{len(unmet) - keep}" if len(unmet) > keep else "")
 
 
-def render_tree(groups, loose, visible):
+def render_tree(groups: list[Grupo], loose: list[Sp], visible: Callable[[Sp], bool]) -> str:
     """Vista agrupada: mãe com progresso e filhos sob `├─`/`└─`; SPs soltos no fim. Colunas alinhadas."""
-    rows = []  # (ícone, estado, prio, rótulo, criado, projeto, nota)
+    rows: list[Linha | None] = []  # (ícone, estado, prio, rótulo, criado, projeto, nota)
     for mother, kids in groups:
         shown = [(sp, unmet) for sp, unmet in kids if visible(sp)]
         if not shown and not visible(mother):
@@ -271,7 +288,7 @@ def render_tree(groups, loose, visible):
     return _render_rows(rows)
 
 
-def _render_rows(rows):
+def _render_rows(rows: list[Linha | None]) -> str:
     """Alinha e pinta as linhas de `render_tree`; `None` = linha em branco."""
     real = [r for r in rows if r]
     if not real:
@@ -279,7 +296,7 @@ def _render_rows(rows):
     w_slug = max(len(r[3]) for r in real)
     w_date = max(len(r[4]) for r in real)
     w_proj = max(len(r[5]) for r in real)
-    lines = []
+    lines: list[str] = []
     for r in rows:
         if r is None:
             lines.append("")
@@ -297,7 +314,7 @@ def _render_rows(rows):
     return "\n".join(lines)
 
 
-def eligibility(sps):
+def eligibility(sps: list[Sp]) -> tuple[list[Sp], list[tuple[Sp, list[str]]]]:
     """Elegíveis e bloqueados entre os SPs pendentes. `sps` inclui Done (dependências cumpridas).
 
     Elegível = TODO/Doing, não-mãe (`kind: program` é só agrupador) e com todas as `depends_on` em Done
@@ -306,7 +323,8 @@ def eligibility(sps):
     """
     done = {(sp.project, sp.slug) for sp in sps if sp.status == "Done"}
     pending = [sp for sp in sort_sps(sps) if sp.status != "Done" and sp.kind != "program"]
-    eligible, blocked = [], []
+    eligible: list[Sp] = []
+    blocked: list[tuple[Sp, list[str]]] = []
     for sp in pending:
         unmet = [d for d in sp.depends_on if (sp.project, d) not in done]
         (blocked.append((sp, unmet)) if unmet else eligible.append(sp))
@@ -317,7 +335,7 @@ MAX_LINES = 40
 MAX_BLOCKED = 5
 
 
-def next_block(sps, tudo=False):
+def next_block(sps: list[Sp], tudo: bool = False) -> list[str]:
     """Linhas de cabeçalho: próximo SP elegível e bloqueados com a dependência em falta."""
     eligible, blocked = eligibility(sps)
     if not eligible and not blocked:
@@ -336,21 +354,21 @@ def next_block(sps, tudo=False):
     return lines
 
 
-def clip(lines, budget, tudo=False):
+def clip(lines: list[str], budget: int, tudo: bool = False) -> list[str]:
     """Corta `lines` a `budget` linhas, com aviso de `--tudo`, salvo se `tudo`."""
     if tudo or len(lines) <= budget:
         return lines
     return [*lines[:max(budget - 1, 0)], f"… +{len(lines) - budget + 1} linhas (--tudo)"]
 
 
-def summary(sps):
+def summary(sps: list[Sp]) -> str:
     todo = sum(sp.status == "TODO" for sp in sps)
     doing = sum(sp.status == "Doing" for sp in sps)
     avisos = sum(bool(sp.warning) for sp in sps)
     return f"{todo} TODO, {doing} Doing, {avisos} {'aviso' if avisos == 1 else 'avisos'}"
 
 
-def main_tree(args):
+def main_tree(args: argparse.Namespace) -> int:
     sps = collect(args.root, include_done=True)
     if args.project:
         sps = [sp for sp in sps if sp.project == args.project]
@@ -359,7 +377,7 @@ def main_tree(args):
     order = {id(sp): i for i, sp in enumerate(sort_sps([m for m, _ in groups], args.sort, args.reverse))}
     groups.sort(key=lambda g: order[id(g[0])])
 
-    def visible(sp):
+    def visible(sp: Sp) -> bool:
         return (args.all or sp.status != "Done") and (not args.status or sp.status.lower() == args.status)
 
     head = next_block(sps, args.tudo)
@@ -371,7 +389,7 @@ def main_tree(args):
     return 0
 
 
-def tree_closed(root, slug, repo, project=None):
+def tree_closed(root: str | Path, slug: str, repo: str | Path, project: str | None = None) -> tuple[int, list[str]]:
     """Checklist mecânica do fecho de uma árvore de SPs. Devolve (rc, linhas): 0 fechada, 1 falhas, 2 slug desconhecido."""
     sps = collect(root, include_done=True)
     if project:
@@ -384,7 +402,8 @@ def tree_closed(root, slug, repo, project=None):
     while top.parent in by_slug and top.parent not in seen:
         top = by_slug[top.parent]
         seen.add(top.slug)
-    tree, queue = [], [top]
+    tree: list[Sp] = []
+    queue = [top]
     while queue:
         cur = queue.pop(0)
         tree.append(cur)
@@ -402,12 +421,12 @@ def tree_closed(root, slug, repo, project=None):
     return (1 if falhas else 0), linhas
 
 
-def envelhecer_aviso(args, explicit_root):
+def envelhecer_aviso(args: argparse.Namespace, explicit_root: bool) -> int:
     """Arranque: mostra (dry-run) os SPs que sp-envelhecer subiria de prioridade. Nunca escreve nem desce."""
     if args.sem_envelhecer or explicit_root or args.tree_closed:
         return 0
     envelhecer = kaizen_engine.load("sp-envelhecer")
-    rows = envelhecer.plan(args.root, date.today())
+    rows = envelhecer.plan(args.root, hoje())
     if rows:
         print("A subir de prioridade (sp-envelhecer.py --apply):")
         for sp, old, new, _base, age in rows:
@@ -415,7 +434,7 @@ def envelhecer_aviso(args, explicit_root):
     return 0
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Lista SPs pendentes (TODO e Doing)")
     ap.add_argument("--tree-closed", metavar="SLUG", help="checklist de fecho da árvore a que o SP pertence (rc 0 fechada, 1 falhas, 2 slug desconhecido)")
     ap.add_argument("--repo", default=str(Path(__file__).resolve().parent.parent), help=argparse.SUPPRESS)
