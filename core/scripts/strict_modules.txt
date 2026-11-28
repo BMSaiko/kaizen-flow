@@ -51,5 +51,6 @@ core/scripts/context-budget.py
 ~core/scripts/sp_fila_estado.py
 ~core/scripts/sp_fila_plano.py
 ~core/scripts/sp_fila_relatorio.py
-~core/scripts/modelos.py
+core/scripts/modelos.py
+core/scripts/kf_ponte.py
 ~core/scripts/handoff_spawn.py

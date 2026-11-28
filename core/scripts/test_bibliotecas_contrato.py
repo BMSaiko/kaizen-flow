@@ -1,0 +1,205 @@
+"""Contrato das bibliotecas partilhadas (`kaizen_config`, `modelos`, `sp_disco`): fixtures + `esperado.json` por caso.
+
+O mesmo `esperado.json` valida o Python puro e (a partir do passo 4) o binário `kf`; schema em `fixtures/bibliotecas/SCHEMA.md`.
+Regenerar os esperados do Python: `KF_REGEN=1 python -m pytest core/scripts/test_bibliotecas_contrato.py`.
+
+Uso: python -m pytest core/scripts/test_bibliotecas_contrato.py -q
+rc: n/a
+"""
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kaizen_config as kc  # noqa: E402
+import modelos as mo  # noqa: E402
+import sp_disco as sd  # noqa: E402
+
+FIX = Path(__file__).resolve().parent / "fixtures" / "bibliotecas"
+AGORA = 1050.0
+SLUG = "sp"
+PROJETOS = ("kaizenflow", "atlas", "outro")
+RAMOS = ("main", "agent/x", "")
+NIVEIS = ("", "simples", "default", "complexo", "critico", "inventado")
+
+
+def _rel(p, base):
+    try:
+        return Path(p).relative_to(base).as_posix()
+    except ValueError:
+        return str(p)
+
+
+def config_python(repo):
+    repo = Path(repo)
+    return {
+        "sp_root": _rel(kc.sp_root(repo), repo), "docs_root": _rel(kc.docs_root(repo), repo),
+        "user_name": kc.user_name(repo), "painel_backend": kc.painel_backend(repo), "herdr": kc.herdr(repo),
+        "cobertura_diff": kc.cobertura_diff(repo), "qualidade": kc.qualidade(repo), "orcamento": kc.orcamento(repo),
+        "protected_files": kc.protected_files(repo), "hooks": kc.hooks(repo),
+        "destino": {p: kc.destino(repo, p) for p in PROJETOS},
+        "autorizacoes": {p: kc.autorizacoes(repo, p) for p in PROJETOS},
+        "desenvolvimento": kc.desenvolvimento(repo),
+        "metodo_autorizacoes": {r: kc.metodo_autorizacoes(repo, r) for r in RAMOS},
+    }
+
+
+def _erro(f):
+    try:
+        return {"valor": f(), "erro": None}
+    except mo.ModelosError as e:
+        return {"valor": None, "erro": str(e)}
+
+
+def modelos_python(raiz):
+    cfg = Path(raiz) / ".claude" / "modelos.json"
+    data = mo.load(cfg)
+    papeis = list(data["papeis"]) + ["inexistente"]
+    out = {"avisos_ids": mo.avisos_ids(data),
+           "papel": {n: _erro(lambda n=n: mo.papel(data, n)) for n in papeis},
+           "cadeia": {n: _erro(lambda n=n: mo.cadeia(data, n)) for n in papeis},
+           "cli_args": {n: _erro(lambda n=n: mo.cli_args(n, cfg)) for n in papeis},
+           "michi": {n or "(vazio)": list(mo.michi(data, n)) for n in NIVEIS},
+           "proximo_nivel": {n or "(vazio)": mo.proximo_nivel(n, data) for n in NIVEIS},
+           "proximo_nivel_sem_config": {n or "(vazio)": mo.proximo_nivel(n) for n in NIVEIS},
+           "resolve": {m: list(mo.resolve(data, m)) for m in ("sonnet", "claude-x", "coisa")}}
+    out["sync_check"] = _erro(lambda: mo.sync(cfg, check=True))
+    return out
+
+
+def disco_python(raiz):
+    return {"dono": mo_dict(sd.dono(raiz, SLUG, agora=AGORA))}
+
+
+def mo_dict(d):
+    return json.loads(json.dumps(d))
+
+
+CASOS = {
+    "config": (config_python, sorted(p.name for p in (FIX / "config").iterdir())),
+    "modelos": (modelos_python, sorted(p.name for p in (FIX / "modelos").iterdir())),
+    "disco": (disco_python, sorted(p.name for p in (FIX / "disco").iterdir())),
+}
+PARAMS = [(lib, caso) for lib, (_, casos) in CASOS.items() for caso in casos]
+
+
+@pytest.mark.parametrize("lib,caso", PARAMS)
+def test_python_cumpre_o_esperado(lib, caso, tmp_path):
+    origem = FIX / lib / caso
+    raiz = tmp_path / caso
+    shutil.copytree(origem, raiz)  # sync/dono não tocam nas fixtures versionadas
+    obtido = {"v": 1, **CASOS[lib][0](raiz)}
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def _kf():
+    import kf_ponte
+    return kf_ponte.kf_bin()
+
+
+@pytest.mark.parametrize("caso", CASOS["config"][1])
+def test_kf_config_all_cumpre_o_esperado(caso):
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    origem = FIX / "config" / caso
+    r = subprocess.run([kf, "config", "all", "--repo", str(origem), "--json"], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == json.loads((origem / "esperado.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("caso", CASOS["modelos"][1])
+def test_kf_modelos_all_cumpre_o_esperado(caso):
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    origem = FIX / "modelos" / caso
+    r = subprocess.run([kf, "modelos", "all", "--raiz", str(origem), "--json"], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == json.loads((origem / "esperado.json").read_text(encoding="utf-8"))
+
+
+def test_modelos_sync_preserva_eol_e_e_idempotente(tmp_path):
+    raiz = tmp_path / "m"
+    shutil.copytree(FIX / "modelos" / "com-avisos", raiz)
+    cfg = raiz / ".claude" / "modelos.json"
+    assert mo.sync(cfg) == ["agents/rev.md"]
+    assert (raiz / "agents" / "rev.md").read_bytes().count(b"\r\n") == 5
+    assert mo.sync(cfg) == []
+
+
+@pytest.mark.parametrize("caso", CASOS["disco"][1])
+def test_kf_disco_dono_cumpre_o_esperado(caso):
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    origem = FIX / "disco" / caso
+    r = subprocess.run([kf, "disco", "dono", "--raiz", str(origem), "--slug", SLUG, "--agora", str(AGORA), "--json"],
+                       capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == json.loads((origem / "esperado.json").read_text(encoding="utf-8"))
+
+
+def test_guardar_python_e_kf_escrevem_os_mesmos_bytes(tmp_path):
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    estado = {"a": [1, 2.5, None], "b": {"c": "é\n\"x\"", "vazio": {}, "l": []}, "z": True}
+    py, rs = tmp_path / "py.json", tmp_path / "rs.json"
+    sd.guardar(py, estado)
+    r = subprocess.run([kf, "disco", "guardar", "--path", str(rs)], input=json.dumps(estado), capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    assert py.read_bytes() == rs.read_bytes()
+
+
+def test_concorrencia_cruzada_python_x_kf_um_so_ganha(tmp_path):
+    """Processos Python e `kf` disputam o mesmo lock de SP; exatamente um ganha, os outros recebem LockOcupado (rc 3)."""
+    import subprocess
+    kf = _kf()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    meu = os.getpid()  # todos usam o pid deste processo (vivo): o dono não «morre» a meio da corrida
+    py_cod = ("import sys; sys.path.insert(0, %r); import sp_disco as sd\n"
+              "try:\n sd.tomar_lock(%r, 's', 'py', pid=%d)\nexcept sd.LockOcupado:\n sys.exit(3)\n"
+              % (str(Path(__file__).resolve().parent), str(tmp_path), meu))
+    cmds = [[sys.executable, "-c", py_cod], [kf, "disco", "lock", "tomar", "--raiz", str(tmp_path), "--slug", "s", "--pid", str(meu), "--painel", "rs", "--json"]] * 4
+    procs = [subprocess.Popen(c, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for c in cmds]
+    rcs = sorted(p.wait(timeout=60) for p in procs)
+    assert rcs == [0] + [3] * 7
+    d = sd.dono(tmp_path, "s")
+    assert d["estado"] == "vivo" and d["pid"] == meu
+
+
+def test_cli_args_delega_no_kf_com_canario(monkeypatch):
+    """`modelos.cli_args` com `KF_RS=modelos` devolve o mesmo que o Python puro; sem binário cai no Python."""
+    import kf_ponte
+    cfg = FIX / "modelos" / "sem-avisos" / ".claude" / "modelos.json"
+    monkeypatch.delenv("KF_RS", raising=False)
+    puro = mo.cli_args("michi-exec", cfg)
+    monkeypatch.setenv("KF_RS", "modelos")
+    chamadas = []
+    real = kf_ponte.chamar
+    monkeypatch.setattr(kf_ponte, "chamar", lambda *a, **k: chamadas.append(a) or real(*a, **k))
+    assert mo.cli_args("michi-exec", cfg) == puro and chamadas
+    monkeypatch.setenv("KF_BIN", "/inexistente")
+    monkeypatch.setattr(kf_ponte, "kf_bin", lambda: None)
+    assert mo.cli_args("michi-exec", cfg) == puro
+
+
+def test_cli_args_usa_valor_do_kf(monkeypatch):
+    """Com o `kf` a responder, `cli_args` devolve o `valor` dele (cobre o ramo da delegação sem binário real)."""
+    import kf_ponte
+    cfg = FIX / "modelos" / "sem-avisos" / ".claude" / "modelos.json"
+    monkeypatch.setattr(kf_ponte, "chamar", lambda *a, **k: {"v": 1, "valor": ["--model", "x"]})
+    assert mo.cli_args("michi-exec", cfg) == ["--model", "x"]

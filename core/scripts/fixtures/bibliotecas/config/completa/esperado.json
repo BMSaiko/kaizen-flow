@@ -1,0 +1,104 @@
+{
+  "v": 1,
+  "sp_root": "sp",
+  "docs_root": "docs",
+  "user_name": "Ana",
+  "painel_backend": "tmux",
+  "herdr": {
+    "maxPanesPorTab": 4,
+    "workspacePorProjeto": false
+  },
+  "cobertura_diff": 90.0,
+  "qualidade": {
+    "bloqueantes": [
+      "pytest",
+      "ruff"
+    ],
+    "consultivos": [
+      "mypy"
+    ],
+    "fases": [
+      "auditar",
+      "review"
+    ]
+  },
+  "orcamento": {
+    "spUsd": 5.0,
+    "diaUsd": null,
+    "falhasSeguidas": 2
+  },
+  "protected_files": [
+    "A.md",
+    "B/C.md"
+  ],
+  "hooks": [
+    {
+      "event": "sp.created",
+      "cmd": "echo a",
+      "modo": "informativo",
+      "timeout": 10,
+      "if": {}
+    },
+    {
+      "event": "michi.commit",
+      "cmd": "b",
+      "modo": "bloqueante",
+      "timeout": 3.5,
+      "if": {
+        "k": 1
+      }
+    }
+  ],
+  "destino": {
+    "kaizenflow": "kaizen-flow",
+    "atlas": "kaizen-flow",
+    "outro": "vault"
+  },
+  "autorizacoes": {
+    "kaizenflow": {
+      "commit": "auto",
+      "push": "auto",
+      "pr": "auto",
+      "merge": "auto"
+    },
+    "atlas": {
+      "commit": "auto",
+      "push": "auto",
+      "pr": "auto",
+      "merge": "auto"
+    },
+    "outro": {
+      "commit": "auto",
+      "push": "auto",
+      "pr": "nunca",
+      "merge": "nunca"
+    }
+  },
+  "desenvolvimento": {
+    "metodo": "worktree-pr",
+    "ramo_principal": "dev",
+    "merge_estrategia": "rebase",
+    "commit": "pergunta",
+    "push": "auto",
+    "pr": "auto",
+    "pr_vigia": false,
+    "pr_merge": "nunca"
+  },
+  "metodo_autorizacoes": {
+    "main": {
+      "commit": "pergunta",
+      "push": "pergunta",
+      "pr": "pergunta"
+    },
+    "agent/x": {
+      "commit": "pergunta",
+      "push": "auto",
+      "pr": "auto"
+    },
+    "": {
+      "commit": "pergunta",
+      "push": "pergunta",
+      "pr": "pergunta"
+    }
+  }
+}

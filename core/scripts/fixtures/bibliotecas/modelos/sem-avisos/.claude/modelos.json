@@ -1,0 +1,6 @@
+{
+  "papeis": {
+    "michi-exec": {"model": "claude-sonnet-5-5", "effort": "medium"},
+    "revisor": {"model": "claude-opus-5-5"}
+  }
+}

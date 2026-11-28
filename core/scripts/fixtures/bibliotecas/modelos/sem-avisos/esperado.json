@@ -1,0 +1,141 @@
+{
+  "v": 1,
+  "avisos_ids": [],
+  "papel": {
+    "michi-exec": {
+      "valor": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "erro": null
+    },
+    "revisor": {
+      "valor": {
+        "model": "claude-opus-5-5"
+      },
+      "erro": null
+    },
+    "inexistente": {
+      "valor": null,
+      "erro": "papel desconhecido: inexistente (há: michi-exec, revisor)"
+    }
+  },
+  "cadeia": {
+    "michi-exec": {
+      "valor": [
+        "claude-sonnet-5-5"
+      ],
+      "erro": null
+    },
+    "revisor": {
+      "valor": [
+        "claude-opus-5-5"
+      ],
+      "erro": null
+    },
+    "inexistente": {
+      "valor": null,
+      "erro": "papel desconhecido: inexistente (há: michi-exec, revisor)"
+    }
+  },
+  "cli_args": {
+    "michi-exec": {
+      "valor": [
+        "--model",
+        "claude-sonnet-5-5",
+        "--effort",
+        "medium"
+      ],
+      "erro": null
+    },
+    "revisor": {
+      "valor": [
+        "--model",
+        "claude-opus-5-5"
+      ],
+      "erro": null
+    },
+    "inexistente": {
+      "valor": null,
+      "erro": "papel desconhecido: inexistente (há: michi-exec, revisor)"
+    }
+  },
+  "michi": {
+    "(vazio)": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: nível michi '' desconhecido (simples, default, complexo); a usar default"
+    ],
+    "simples": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: papel 'michi-leve' em falta em modelos.json; a usar michi-exec"
+    ],
+    "default": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      null
+    ],
+    "complexo": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: papel 'michi-complexo' em falta em modelos.json; a usar michi-exec"
+    ],
+    "critico": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: nível michi 'critico' desconhecido (simples, default, complexo); a usar default"
+    ],
+    "inventado": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: nível michi 'inventado' desconhecido (simples, default, complexo); a usar default"
+    ]
+  },
+  "proximo_nivel": {
+    "(vazio)": "complexo",
+    "simples": "default",
+    "default": "complexo",
+    "complexo": "critico",
+    "critico": null,
+    "inventado": null
+  },
+  "proximo_nivel_sem_config": {
+    "(vazio)": "complexo",
+    "simples": "default",
+    "default": "complexo",
+    "complexo": "critico",
+    "critico": null,
+    "inventado": null
+  },
+  "resolve": {
+    "sonnet": [
+      "sonnet",
+      "aviso: 'sonnet' não é alias () nem ID claude-*; gravado tal como está"
+    ],
+    "claude-x": [
+      "claude-x",
+      null
+    ],
+    "coisa": [
+      "coisa",
+      "aviso: 'coisa' não é alias () nem ID claude-*; gravado tal como está"
+    ]
+  },
+  "sync_check": {
+    "valor": [],
+    "erro": null
+  }
+}

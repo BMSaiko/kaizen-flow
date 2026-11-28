@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["kf-core", "kf-sp", "kf"]
+members = ["kf-core", "kf-sp", "kf-config", "kf-modelos", "kf-disco", "kf"]
 
 [workspace.package]
 version = "0.4.0"  # igual a package.json (testado em core/scripts/test_kf_version.py)
