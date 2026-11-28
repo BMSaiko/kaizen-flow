@@ -3,7 +3,9 @@
 
 Contrato comparado: rc, stdout e ficheiros tocados (criados/alterados/apagados) numa cópia
 temporária do diretório do caso. Caso = {"name", "args", "files": {rel: texto}, "stdin"}.
-Uso: parity.py --py "<cmd>" --rs "<cmd>" <caso.json|pasta>... (rc 1 se algum divergir, com o diff).
+Uso:
+  python -I core/scripts/parity.py --py "<cmd>" --rs "<cmd>" <caso.json|pasta>...
+rc: 0 todos iguais, 1 algum diverge (com o diff)
 """
 import argparse
 import difflib
