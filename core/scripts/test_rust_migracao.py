@@ -2,10 +2,16 @@
 import hashlib
 from pathlib import Path
 
+import pytest
+
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "rust-migracao.md"
 SCRIPTS = Path(__file__).resolve().parent
 ESTADOS = {"python", "em-migração", "rust"}
+
+# o doc só existe no kaizen-flow; no vault (sync --to-vault) o teste não se aplica
+if not DOC.exists():
+    pytest.skip("docs/rust-migracao.md ausente (só no kaizen-flow)", allow_module_level=True)
 
 
 def ler_tabela(path):
