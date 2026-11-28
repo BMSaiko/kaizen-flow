@@ -11,6 +11,9 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kf_ponte  # noqa: E402
+
 DEFAULT = Path(__file__).resolve().parent.parent / ".claude" / "modelos.json"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
@@ -97,6 +100,9 @@ def proximo_nivel(nivel, data=None):
 
 def cli_args(nome, path=DEFAULT):
     """Lista de flags para `claude` (ex.: ['--model', 'claude-sonnet-5-5', '--effort', 'medium'])."""
+    r = kf_ponte.chamar(["modelos", "args", nome, "--config", str(path), "--json"], {}, chave="modelos")
+    if r is not None and isinstance(r.get("valor"), list):
+        return r["valor"]  # canário `KF_RS=modelos`; qualquer falha cai no Python abaixo
     p = papel(load(path), nome)
     out = ["--model", p["model"]]
     if p.get("effort"):

@@ -179,3 +179,19 @@ def test_concorrencia_cruzada_python_x_kf_um_so_ganha(tmp_path):
     assert rcs == [0] + [3] * 7
     d = sd.dono(tmp_path, "s")
     assert d["estado"] == "vivo" and d["pid"] == meu
+
+
+def test_cli_args_delega_no_kf_com_canario(monkeypatch):
+    """`modelos.cli_args` com `KF_RS=modelos` devolve o mesmo que o Python puro; sem binário cai no Python."""
+    import kf_ponte
+    cfg = FIX / "modelos" / "sem-avisos" / ".claude" / "modelos.json"
+    monkeypatch.delenv("KF_RS", raising=False)
+    puro = mo.cli_args("michi-exec", cfg)
+    monkeypatch.setenv("KF_RS", "modelos")
+    chamadas = []
+    real = kf_ponte.chamar
+    monkeypatch.setattr(kf_ponte, "chamar", lambda *a, **k: chamadas.append(a) or real(*a, **k))
+    assert mo.cli_args("michi-exec", cfg) == puro and chamadas
+    monkeypatch.setenv("KF_BIN", "/inexistente")
+    monkeypatch.setattr(kf_ponte, "kf_bin", lambda: None)
+    assert mo.cli_args("michi-exec", cfg) == puro
