@@ -32,7 +32,7 @@ def test_seguinte_lanca_o_primeiro_elegivel(tmp_path):
     painel = PainelFalso()
     out = ex.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, backend=painel)
     assert out["acao"] == "lancou" and out["slug"] == "a" and out["slugs"] == ["a"]
-    assert out["caminho"].endswith("/Doing/a.md")
+    assert out["caminho"].replace("\\", "/").endswith("/Doing/a.md")
     assert len(painel.abertos) == 1
     assert list(estado_de(st)["sessoes"]) == ["a"]
 
