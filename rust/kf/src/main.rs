@@ -17,12 +17,23 @@ fn main() -> ExitCode {
             print!("{out}");
             ExitCode::from(rc as u8)
         }
+        Some("context-guard") => {
+            let ctx = kf_core::context_guard::ctx_from_env(|k| std::env::var(k).ok());
+            let (out, err, rc) = kf_core::context_guard::run(&args[1..], &ctx, || {
+                let mut buf = Vec::new();
+                let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+                buf
+            });
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard>");
             ExitCode::from(2)
         }
     }
