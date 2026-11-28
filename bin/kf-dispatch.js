@@ -7,7 +7,18 @@ const { spawnSync } = require("child_process");
 
 const PKG = path.resolve(__dirname, "..");
 // comando -> script Python equivalente (relativo a core/scripts); um nome novo = uma linha aqui
-const PY_SCRIPTS = { version: "kf_version.py", "context-budget": "context-budget.py", "da-stop": "da-stop.py", "sp-validate": "sp-validate.py", "sp-validate-hook": "sp-validate-hook.py" };
+const PY_SCRIPTS = { version: "kf_version.py", "context-budget": "context-budget.py", "da-stop": "da-stop.py", "sp-validate": "sp-validate.py", "sp-validate-hook": "sp-validate-hook.py", "sp-list": "sp-list.py" };
+
+// comandos que o `kf` só cobre para certos argv; sem predicado = sempre
+const RUST_SO_SE = {
+  // sem --root a raiz por omissão e o aviso do sp-envelhecer ficam no Python; --tipo dr|dp e --tree-closed sem --repo também
+  "sp-list": (args) => {
+    const tem = (f) => args.some((a) => a === f || a.startsWith(`${f}=`));
+    const tipo = args.findIndex((a) => a === "--tipo" || a.startsWith("--tipo="));
+    const valor = tipo < 0 ? "sp" : args[tipo].includes("=") ? args[tipo].split("=")[1] : args[tipo + 1];
+    return tem("--root") && valor === "sp" && (!tem("--tree-closed") || tem("--repo"));
+  },
+};
 
 function rustEnabled(cmd, env) {
   return String(env.KF_RS || "").split(",").map((s) => s.trim()).filter(Boolean).includes(cmd);
@@ -21,9 +32,9 @@ function findBinary(env = process.env, exists = fs.existsSync) {
 }
 
 // { via: "rust", bin } | { via: "py", script } | null (comando desconhecido)
-function resolve(cmd, env = process.env, exists = fs.existsSync) {
+function resolve(cmd, env = process.env, exists = fs.existsSync, args = []) {
   if (!Object.hasOwn(PY_SCRIPTS, cmd)) return null;
-  if (rustEnabled(cmd, env)) {
+  if (rustEnabled(cmd, env) && (RUST_SO_SE[cmd] || (() => true))(args)) {
     const bin = findBinary(env, exists);
     if (bin) return { via: "rust", bin };
   }
@@ -32,7 +43,7 @@ function resolve(cmd, env = process.env, exists = fs.existsSync) {
 
 // corre o comando e devolve o rc
 function dispatch(cmd, args = [], env = process.env) {
-  const r = resolve(cmd, env);
+  const r = resolve(cmd, env, fs.existsSync, args);
   if (!r) { console.error(`erro: comando sem equivalente: ${cmd}`); return 1; }
   if (r.via === "rust") {
     const out = spawnSync(r.bin, [cmd, ...args], { stdio: "inherit", env });

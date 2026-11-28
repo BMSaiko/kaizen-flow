@@ -54,6 +54,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-list") => {
+            let (out, err, rc) = kf_sp::sp_list::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-prova") => {
             let (out, err, rc) = kf_sp::sp_prova::run(&args[1..]);
             print!("{out}");
@@ -99,7 +105,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-prova|plan-validate|sp-fila|config|modelos|disco>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco>");
             ExitCode::from(2)
         }
     }
