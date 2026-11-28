@@ -129,7 +129,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_fila_relatorio.py` | python |  |  |
 | `sp_fila_testlib.py` | python |  |  |
 | `sp_fila_vigiar.py` | python |  |  |
-| `sp_indice.py` | python |  |  |
+| `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |
 | `sp_journal.py` | python |  |  |
 | `sp_leitura.py` | python |  |  |
 | `sp_list_mod.py` | python |  |  |
