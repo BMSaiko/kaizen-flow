@@ -1,5 +1,7 @@
 //! Núcleo partilhado do `kf`: o contrato de cada comando é argv, stdout, rc e ficheiros tocados.
 
+pub mod context_budget;
+
 /// Versão do pacote (igual a `package.json`).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

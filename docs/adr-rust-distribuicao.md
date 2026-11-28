@@ -15,3 +15,11 @@ O pacote npm leva as **fontes** (`rust/`, sem `target/`) e o dispatcher (`bin/kf
 - `bin/sync-manifest.json` ganha `native: ["rust"]`: peças só do repo, fora do sync do vault; `package.json` `files` inclui `rust` e exclui `rust/target`.
 - A versão do `Cargo.toml` tem de igualar a do `package.json` (testado em `core/scripts/test_kf_version.py`).
 - Rever esta decisão quando existir o primeiro comando Rust com ganho real (pré-compilados via release).
+
+## Comandos em migração
+| Comando | Estado | Canário |
+|---|---|---|
+| `version` | portado (scaffold) | `KF_RS=version` |
+| `context-budget` | portado (piloto): mesmo stdout e rc que `core/scripts/context-budget.py` | `KF_RS=context-budget` |
+
+Canário: `KF_RS=context-budget kaizen context-budget` corre o `kf` se o binário existir; sem `KF_RS` (ou sem binário) corre o `.py`. `KF_BUDGET_ROOT` e `KF_BUDGET_MEMORY` fixam a raiz e o `MEMORY.md` nos dois lados (o `.py` deduz-os do caminho do script e de `HOME`; o `kf` usa o cwd e `HOME`). Paridade: `python -m pytest core/scripts/test_kf_context_budget_parity.py -q` (casos em `core/scripts/fixtures/parity-context-budget/`). Reverter: tirar o nome de `KF_RS`.

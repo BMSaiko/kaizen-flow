@@ -6,19 +6,21 @@ descrições das skills em .claude/skills/*/SKILL.md. Limites por ficheiro avisa
 crescimento silencioso de CLAUDE.md (1 KB), AGENTS.md (7 KB) e MEMORY.md (3,5 KB).
 Uso: python -I scripts/context-budget.py
 rc: 0 dentro do limite, 1 limite ultrapassado
+Opcional: KF_BUDGET_ROOT e KF_BUDGET_MEMORY fixam a raiz e o MEMORY.md (paridade com o `kf`).
 """
+import os
 import re
 import sys
 from pathlib import Path
 
 TOTAL_LIMIT = 15 * 1024
 FILE_LIMITS = {"CLAUDE.md": 1024, "AGENTS.md": 7 * 1024, "MEMORY.md": 3584}
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(os.environ.get("KF_BUDGET_ROOT") or Path(__file__).resolve().parent.parent)
 WORKTREE_GITDIR = re.compile(r"gitdir:\s*(.+?)[/\\]\.git[/\\]worktrees[/\\]")
 DESCRIPTION = re.compile(r"^description:\s*(.*)$", re.MULTILINE)
 
 
-def main_root(root):
+def main_root(root: str | Path) -> Path:
     """Raiz do checkout principal: numa worktree `.git` é um ficheiro que aponta para ele."""
     dotgit = Path(root) / ".git"
     if dotgit.is_file():
@@ -28,23 +30,23 @@ def main_root(root):
     return Path(root)
 
 
-def memory_index(root):
+def memory_index(root: str | Path) -> Path:
     """MEMORY.md do projeto: a memória pertence ao checkout principal, não à worktree."""
     project = re.sub(r"[^A-Za-z0-9]", "-", str(main_root(root)))
     return Path.home() / ".claude" / "projects" / project / "memory" / "MEMORY.md"
 
 
-MEMORY_INDEX = memory_index(ROOT)
+MEMORY_INDEX = Path(os.environ["KF_BUDGET_MEMORY"]) if os.environ.get("KF_BUDGET_MEMORY") else memory_index(ROOT)
 
 
-def size(path):
+def size(path: str | Path) -> int:
     try:
         return len(Path(path).read_bytes())
     except OSError:
         return 0
 
 
-def skill_descriptions(skills_dir):
+def skill_descriptions(skills_dir: str | Path) -> int:
     """Bytes de `name + description` de cada skill (o que a lista de skills carrega)."""
     total = 0
     for skill in sorted(Path(skills_dir).glob("*/SKILL.md")):
@@ -54,7 +56,7 @@ def skill_descriptions(skills_dir):
     return total
 
 
-def collect(root=ROOT, memory_index=MEMORY_INDEX):
+def collect(root: str | Path = ROOT, memory_index: str | Path = MEMORY_INDEX) -> list[tuple[str, int, str]]:
     root = Path(root)
     return [
         ("CLAUDE.md", size(root / "CLAUDE.md"), "sempre"),
@@ -64,10 +66,10 @@ def collect(root=ROOT, memory_index=MEMORY_INDEX):
     ]
 
 
-def check(rows, total_limit=TOTAL_LIMIT, file_limits=FILE_LIMITS):
+def check(rows: list[tuple[str, int, str]], total_limit: int = TOTAL_LIMIT, file_limits: dict[str, int] = FILE_LIMITS) -> tuple[int, list[str]]:
     """Devolve (total, lista de falhas)."""
     total = sum(n for _, n, _ in rows)
-    failures = []
+    failures: list[str] = []
     if total > total_limit:
         failures.append(f"total {total} B > limite {total_limit} B")
     for name, n, _ in rows:
@@ -76,7 +78,7 @@ def check(rows, total_limit=TOTAL_LIMIT, file_limits=FILE_LIMITS):
     return total, failures
 
 
-def main():
+def main() -> int:
     rows = collect()
     total, failures = check(rows)
     print("fonte | bytes | carregado")

@@ -45,3 +45,10 @@ test("kaizen version com KF_RS e binário ausente cai no .py", () => {
   assert.strictEqual(r.status, 0, r.stderr);
   assert.strictEqual(r.stdout.replace(/\r\n/g, "\n"), `{"version": "${require("../package.json").version}"}\n`);
 });
+
+test("context-budget: com KF_RS chama o Rust, sem KF_RS o .py", () => {
+  assert.deepStrictEqual(resolve("context-budget", { KF_RS: "context-budget", KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
+  const r = resolve("context-budget", { KF_BIN: BIN }, sempre);
+  assert.strictEqual(r.via, "py");
+  assert.match(r.script, /core[\\/]scripts[\\/]context-budget\.py$/);
+});

@@ -35,6 +35,13 @@ def test_ficheiros_do_caso_e_args_chegam_aos_dois_lados():
     assert parity.run_parity(case, _py(code), _py(code)) == ""
 
 
+def test_env_do_caso_chega_aos_dois_lados_e_resolve_o_diretorio_do_caso():
+    code = "import os; print(os.environ['KF_X'].endswith('/a'), os.path.samefile(os.environ['KF_X'][:-2], os.getcwd()), os.environ.get('PATH') is not None)"
+    case = {"name": "env", "args": [], "env": {"KF_X": "{root}/a"}}
+    assert parity._run(_py(code), case)["stdout"].split() == ["True", "True", "True"]
+    assert parity.run_parity(case, _py(code), _py(code)) == ""
+
+
 def test_main_devolve_1_e_imprime_o_diff(tmp_path, capsys):
     f = tmp_path / "c.json"
     f.write_text('{"name": "m", "args": []}')

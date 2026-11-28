@@ -1,0 +1,12 @@
+{
+ "name": "07-description-vazia-e-crlf",
+ "args": [],
+ "files": {
+  ".claude/skills/v/SKILL.md": "---\r\nname: v\r\ndescription:\r\nproxima linha\r\n---\r\n"
+ },
+ "env": {
+  "KF_BUDGET_ROOT": "{root}",
+  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
+  "PYTHONIOENCODING": "utf-8"
+ }
+}
