@@ -48,6 +48,14 @@ def default_root(repo=REPO):
 
 
 DEFAULT_ROOT = default_root()
+
+
+def hoje():
+    """Hoje; `KF_HOJE` (AAAA-MM-DD) fixa a data (testes de paridade com o `kf`)."""
+    try:
+        return date.fromisoformat(os.environ["KF_HOJE"])
+    except (KeyError, ValueError):
+        return date.today()
 FOLDERS = ("TODO", "Doing", "Done")
 STATUS_ORDER = {"Doing": 0, "TODO": 1, "Done": 2}
 DATE_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
@@ -174,7 +182,7 @@ def sort_sps(sps, key="status", reverse=False):
 
 
 def render(sps):
-    today = date.today()
+    today = hoje()
     rows = [("#", "Estado", "Prio", "Criado", "Projeto", "Slug")]
     for i, sp in enumerate(sps, 1):
         criado = f"{sp.created} ({(today - sp.created).days}d)" if sp.created else "?"
@@ -221,7 +229,7 @@ ICONS = {"Doing": "▶", "TODO": "○", "Done": "✔"}
 
 
 def fmt_created(sp):
-    return f"{sp.created} ({(date.today() - sp.created).days}d)" if sp.created else "?"
+    return f"{sp.created} ({(hoje() - sp.created).days}d)" if sp.created else "?"
 
 
 def _color():
@@ -407,7 +415,7 @@ def envelhecer_aviso(args, explicit_root):
     if args.sem_envelhecer or explicit_root or args.tree_closed:
         return 0
     envelhecer = kaizen_engine.load("sp-envelhecer")
-    rows = envelhecer.plan(args.root, date.today())
+    rows = envelhecer.plan(args.root, hoje())
     if rows:
         print("A subir de prioridade (sp-envelhecer.py --apply):")
         for sp, old, new, _base, age in rows:

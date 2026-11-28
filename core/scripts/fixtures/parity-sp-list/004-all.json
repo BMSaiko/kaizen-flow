@@ -1,0 +1,30 @@
+{
+ "name": "004-all",
+ "args": [
+  "--root",
+  ".",
+  "--all"
+ ],
+ "files": {
+  "atlas/sp/TODO/a1.md": "---\nstatus: TODO\ncreated: 2026-10-20T00:00:00Z\nphase: SP\nslug: a1\nproject: atlas\npriority: P1\n---\n# corpo\n",
+  "atlas/sp/TODO/a2.md": "---\nstatus: TODO\ncreated: 2026-11-10T00:00:00Z\nphase: SP\nslug: a2\nproject: atlas\npriority: P3\ndepends_on: [a1]\n---\n# corpo\n",
+  "atlas/sp/Doing/a3.md": "---\nstatus: Doing\ncreated: 2026-11-05T00:00:00Z\nphase: SP\nslug: a3\nproject: atlas\npriority: P2\n---\n# corpo\n",
+  "atlas/sp/Done/a4.md": "---\nstatus: Done\ncreated: 2026-09-01T00:00:00Z\nphase: SP\nslug: a4\nproject: atlas\npriority: P2\n---\n# corpo\n",
+  "bifrost/sp/TODO/b1.md": "---\nstatus: TODO\ncreated: 2026-11-27T00:00:00Z\nphase: SP\nslug: b1\nproject: bifrost\npriority: P0\nparent: a1\n---\n# corpo\n",
+  "bifrost/sp/TODO/b2.md": "---\nstatus: TODO\ncreated: 2026-11-02T00:00:00Z\nphase: SP\nslug: b2\nproject: bifrost\npriority: P2\nprogram: prog-x\n---\n# corpo\n",
+  "bifrost/sp/TODO/b3.md": "---\nstatus: TODO\ncreated: 2026-11-03T00:00:00Z\nphase: SP\nslug: b3\nproject: bifrost\npriority: P2\nprogram: prog-x\n---\n# corpo\n",
+  "sp/TODO/g1.md": "---\nstatus: TODO\ncreated: 2026-08-15T00:00:00Z\nphase: SP\nslug: g1\nproject: \npriority: P3\n---\n# corpo\n",
+  "sp/Doing/g2.md": "---\nstatus: Done\ncreated: 2026-11-20T00:00:00Z\nphase: SP\nslug: g2\nproject: \npriority: P2\n---\n# corpo\n",
+  "atlas/sp/TODO/sem-fm.md": "# sem frontmatter\n"
+ },
+ "env": {
+  "KF_HOJE": "2026-11-28",
+  "PYTHONIOENCODING": "utf-8"
+ },
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "Próximo: a3 (▶ Doing, P2, atlas)\nBloqueados (1):\n  a2 ← a1\n\n▶ Doing  P2  a3      2026-11-05 (23d)   atlas\n▶ Doing  P2  g2      2026-11-20 (8d)    -        ⚠ status≠pasta\n○ TODO   P1  a1      2026-10-20 (39d)   atlas\n○ TODO   P2  b2      2026-11-02 (26d)   bifrost\n○ TODO   P2  b3      2026-11-03 (25d)   bifrost\n○ TODO   P3  g1      2026-08-15 (105d)  -\n○ TODO   P3  a2      2026-11-10 (18d)   atlas\n○ TODO   P3  b1      2026-11-27 (1d)    bifrost\n○ TODO   P3  sem-fm  ?                  -\n✔ Done   P2  a4      2026-09-01 (88d)   atlas\n7 TODO, 2 Doing, 1 aviso\n",
+  "stderr": ""
+ }
+}
