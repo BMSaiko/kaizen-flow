@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def read_version(root: Path) -> str:
-    return json.loads((root / "package.json").read_text(encoding="utf-8"))["version"]
+    return str(json.loads((root / "package.json").read_text(encoding="utf-8"))["version"])
 
 
 def main() -> int:

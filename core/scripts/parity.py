@@ -14,14 +14,16 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import Any
 
 
-def _snapshot(root: Path) -> dict:
+def _snapshot(root: Path) -> dict[str, str]:
     return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def _run(cmd, case) -> dict:
+def _run(cmd: Sequence[str], case: dict[str, Any]) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="kf-parity-") as tmp:
         root = Path(tmp)
         for rel, text in case.get("files", {}).items():
@@ -35,11 +37,11 @@ def _run(cmd, case) -> dict:
     return {"rc": r.returncode, "stdout": r.stdout, "touched": touched}
 
 
-def _lines(res: dict) -> list:
+def _lines(res: dict[str, Any]) -> list[str]:
     return [f"rc: {res['rc']}", "touched: " + ", ".join(res["touched"]), "stdout:", *res["stdout"].splitlines()]
 
 
-def run_parity(case: dict, py_cmd: list, rs_cmd: list) -> str:
+def run_parity(case: dict[str, Any], py_cmd: Sequence[str], rs_cmd: Sequence[str]) -> str:
     """'' se o .py e o kf têm o mesmo contrato; senão um diff unificado legível."""
     py, rs = _run(py_cmd, case), _run(rs_cmd, case)
     if py == rs:
@@ -47,18 +49,18 @@ def run_parity(case: dict, py_cmd: list, rs_cmd: list) -> str:
     return "\n".join(difflib.unified_diff(_lines(py), _lines(rs), f"py ({case.get('name', '?')})", f"rs ({case.get('name', '?')})", lineterm=""))
 
 
-def _split(cmd: str) -> list:
+def _split(cmd: str) -> list[str]:
     return [t.strip('"') for t in shlex.split(cmd, posix=False)] if os.name == "nt" else shlex.split(cmd)
 
 
-def load_cases(paths) -> list:
-    out = []
+def load_cases(paths: Iterable[str | Path]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
     for p in map(Path, paths):
         out += [json.loads(f.read_text(encoding="utf-8")) for f in (sorted(p.glob("*.json")) if p.is_dir() else [p])]
     return out
 
 
-def main(argv=None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--py", required=True, help="comando Python (uma string)")
     ap.add_argument("--rs", required=True, help="comando Rust (uma string)")
