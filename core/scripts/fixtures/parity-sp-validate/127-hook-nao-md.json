@@ -1,0 +1,19 @@
+{
+ "name": "127-hook-nao-md",
+ "kind": "hook",
+ "args": [],
+ "files": {
+  "sp/TODO/x.txt": "sem frontmatter"
+ },
+ "stdin": "{\"tool_input\": {\"file_path\": \"sp/TODO/x.txt\"}}",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

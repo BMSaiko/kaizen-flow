@@ -1,0 +1,19 @@
+{
+ "name": "064-fm-crlf",
+ "args": [
+  "atlas/sp/TODO/x.md"
+ ],
+ "files": {
+  "atlas/sp/TODO/x.md": "---\r\nstatus: TODO\r\ncreated: 2026-10-18T00:00:00Z\r\nupdated: 2026-10-18T00:00:00Z\r\nphase: SP\r\nslug: abc\r\ndate: 2026-10-18\r\nproject: atlas\r\npriority: P2\r\n---\r\n# Super Prompt - abc\r\n\r\n## 1. Role\r\nÉs o agente.\r\n\r\n## 2. Context\r\n- Repo: Second Brain.\r\n\r\n## 3. Objective (single sentence)\r\nFazer uma coisa.\r\n\r\n## 4. Success criteria (verifiable)\r\n- [ ] RC 0.\r\n\r\n## 5. Constraints / invariants\r\n- Must keep: X.\r\n\r\n## 6. Seams (public interfaces to test / change)\r\n- `scripts/x.py`.\r\n\r\n## 7. Steps (numbered, ordered)\r\n1. Fazer.\r\n\r\n## 8. Done-when\r\nTestes verdes.\r\n"
+ },
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "x.md: ok\n",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

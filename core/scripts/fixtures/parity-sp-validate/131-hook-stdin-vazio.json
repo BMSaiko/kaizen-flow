@@ -1,0 +1,17 @@
+{
+ "name": "131-hook-stdin-vazio",
+ "kind": "hook",
+ "args": [],
+ "files": {},
+ "stdin": "",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

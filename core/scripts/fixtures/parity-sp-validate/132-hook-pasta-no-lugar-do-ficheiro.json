@@ -1,0 +1,19 @@
+{
+ "name": "132-hook-pasta-no-lugar-do-ficheiro",
+ "kind": "hook",
+ "args": [],
+ "files": {
+  "sp/TODO/d.md/f": "x"
+ },
+ "stdin": "{\"tool_input\": {\"file_path\": \"sp/TODO/d.md\"}}",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

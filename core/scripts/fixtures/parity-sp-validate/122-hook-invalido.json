@@ -1,0 +1,19 @@
+{
+ "name": "122-hook-invalido",
+ "kind": "hook",
+ "args": [],
+ "files": {
+  "sp/TODO/x.md": "sem frontmatter"
+ },
+ "stdin": "{\"tool_input\": {\"file_path\": \"sp/TODO/x.md\"}}",
+ "compare_stderr": true,
+ "expect": {
+  "rc": 2,
+  "stdout": "",
+  "stderr": "x.md: frontmatter em falta; secção em falta: 1. Role; secção em falta: 2. Context; secção em falta: 3. Objective; secção em falta: 4. Success criteria; secção em falta: 5. Constraints; secção em falta: 6. Seams; secção em falta: 7. Steps; secção em falta: 8. Done-when\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

@@ -2,7 +2,8 @@
 """Harness de paridade Python/Rust: o mesmo caso corre contra o .py e contra o `kf`.
 
 Contrato comparado: rc, stdout e ficheiros tocados (criados/alterados/apagados) numa cópia
-temporária do diretório do caso. Caso = {"name", "args", "files": {rel: texto}, "stdin", "env": {VAR: valor}}
+temporária do diretório do caso. Caso = {"name", "args", "files": {rel: texto}, "files_bytes": {rel: hex}, "stdin", "env": {VAR: valor}, "compare_stderr": bool}
+(`compare_stderr: true` compara também o stderr; omitido, só rc, stdout e ficheiros)
 (`{root}` nos valores de `env` = a pasta temporária do caso; fundido sobre o ambiente atual).
 Uso:
   python -I core/scripts/parity.py --py "<cmd>" --rs "<cmd>" <caso.json|pasta>...
@@ -33,16 +34,22 @@ def _run(cmd: Sequence[str], case: dict[str, Any]) -> dict[str, Any]:
             f = root / rel
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(text, encoding="utf-8")
+        for rel, hexa in case.get("files_bytes", {}).items():
+            (root / rel).write_bytes(bytes.fromhex(hexa.replace(" ", "")))
         before = _snapshot(root)
         env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in case.get("env", {}).items()}}
         r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, env=env)
         after = _snapshot(root)
     touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
-    return {"rc": r.returncode, "stdout": r.stdout, "touched": touched}
+    res = {"rc": r.returncode, "stdout": r.stdout, "touched": touched}
+    if case.get("compare_stderr"):
+        res["stderr"] = r.stderr
+    return res
 
 
 def _lines(res: dict[str, Any]) -> list[str]:
-    return [f"rc: {res['rc']}", "touched: " + ", ".join(res["touched"]), "stdout:", *res["stdout"].splitlines()]
+    return [f"rc: {res['rc']}", "touched: " + ", ".join(res["touched"]), "stdout:", *res["stdout"].splitlines(),
+            *(["stderr:", *res["stderr"].splitlines()] if "stderr" in res else [])]
 
 
 def run_parity(case: dict[str, Any], py_cmd: Sequence[str], rs_cmd: Sequence[str]) -> str:

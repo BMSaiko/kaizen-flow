@@ -1,0 +1,19 @@
+{
+ "name": "075-politica-4",
+ "args": [
+  "atlas/sp/TODO/x.md"
+ ],
+ "files": {
+  "atlas/sp/TODO/x.md": "---\nstatus: TODO\ncreated: 2026-10-18T00:00:00Z\nupdated: 2026-10-18T00:00:00Z\nphase: SP\nslug: abc\ndate: 2026-10-18\nproject: atlas\npriority: P2\nmichi_modelo: simples\n---\n# Super Prompt - abc\n\n## 1. Role\nÉs o agente.\n\n## 2. Context\n- Repo: Second Brain.\n\n## 3. Objective (single sentence)\nFazer uma coisa.\n\n## 4. Success criteria (verifiable)\n- [ ] RC 0.\n\n## 5. Constraints / invariants\n- Must keep: X.\n\n## 6. Seams (public interfaces to test / change)\n- `scripts/x.py`.\n\n## 7. Steps (numbered, ordered)\n1. Fazer.\n\n## 8. Done-when\nTestes verdes.\n"
+ },
+ "compare_stderr": true,
+ "expect": {
+  "rc": 0,
+  "stdout": "x.md: ok\n",
+  "stderr": ""
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8",
+  "KF_ERRLOG": "{root}/e.jsonl"
+ }
+}

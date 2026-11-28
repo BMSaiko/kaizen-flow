@@ -4,6 +4,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+import sp_validate_casos as casos_sp
+
 HOOK = Path(__file__).with_name("sp-validate-hook.py")
 
 
@@ -43,3 +46,16 @@ def test_sp_invalido_devolve_2_com_problemas_no_stderr(tmp_path):
     r = _run(_ev(f))
     assert r.returncode == 2
     assert r.stderr.startswith("x.md: ")
+
+
+# --- contrato do hook por implementação (.py / kf): fixtures partilhadas em fixtures/parity-sp-validate ---
+
+@pytest.mark.parametrize("impl", casos_sp.IMPLS)
+@pytest.mark.parametrize("caso", casos_sp.casos("hook"), ids=lambda c: c["name"])
+def test_contrato_hook_por_implementacao(impl, caso):
+    cmd = casos_sp.comando("hook", impl)
+    if cmd is None:
+        pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
+    rc, out, err = casos_sp.executar(caso, cmd)
+    esperado = caso["expect"]
+    assert (rc, out, err) == (esperado["rc"], esperado["stdout"], esperado["stderr"])
