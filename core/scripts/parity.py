@@ -48,7 +48,7 @@ def run_parity(case: dict, py_cmd: list, rs_cmd: list) -> str:
 
 
 def _split(cmd: str) -> list:
-    return shlex.split(cmd, posix=os.name != "nt")
+    return [t.strip('"') for t in shlex.split(cmd, posix=False)] if os.name == "nt" else shlex.split(cmd)
 
 
 def load_cases(paths) -> list:

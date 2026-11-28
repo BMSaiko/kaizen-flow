@@ -37,11 +37,11 @@ test("kaizen version sem KF_RS corre o .py e imprime a versão do pacote", () =>
   delete env.KF_RS;
   const r = spawnSync(process.execPath, [KAIZEN, "version"], { encoding: "utf8", env });
   assert.strictEqual(r.status, 0, r.stderr);
-  assert.strictEqual(r.stdout, `{"version": "${require("../package.json").version}"}\n`);
+  assert.strictEqual(r.stdout.replace(/\r\n/g, "\n"), `{"version": "${require("../package.json").version}"}\n`);
 });
 
 test("kaizen version com KF_RS e binário ausente cai no .py", () => {
   const r = spawnSync(process.execPath, [KAIZEN, "version"], { encoding: "utf8", env: { ...process.env, KF_RS: "version", KF_BIN: path.join(__dirname, "nao-existe") } });
   assert.strictEqual(r.status, 0, r.stderr);
-  assert.strictEqual(r.stdout, `{"version": "${require("../package.json").version}"}\n`);
+  assert.strictEqual(r.stdout.replace(/\r\n/g, "\n"), `{"version": "${require("../package.json").version}"}\n`);
 });

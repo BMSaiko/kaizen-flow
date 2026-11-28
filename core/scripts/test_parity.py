@@ -62,3 +62,15 @@ def test_caso_version_py_vs_kf_real():
     assert [c["name"] for c in cases] == ["version"]
     for c in cases:
         assert parity.run_parity(c, [sys.executable, str(HERE / "kf_version.py")], [kf]) == ""
+
+
+def test_entrypoint_script(monkeypatch, tmp_path):
+    import runpy
+    f = tmp_path / "c.json"
+    f.write_text('{"name": "m", "args": []}')
+    py = f'"{sys.executable}" "{tmp_path / "x.py"}"'
+    (tmp_path / "x.py").write_text("print(1)")
+    monkeypatch.setattr(sys, "argv", ["parity.py", "--py", py, "--rs", py, str(f)])
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(str(Path(parity.__file__)), run_name="__main__")
+    assert e.value.code == 0
