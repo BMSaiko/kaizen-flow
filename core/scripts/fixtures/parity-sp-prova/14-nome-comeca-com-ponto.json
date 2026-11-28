@@ -1,0 +1,17 @@
+{
+ "name": "14-nome-comeca-com-ponto",
+ "args": [
+  ".a",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "compare_stderr": true,
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

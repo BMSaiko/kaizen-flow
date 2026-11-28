@@ -1,0 +1,17 @@
+{
+ "name": "20-origem-e-pasta",
+ "args": [
+  "p",
+  "--arquivo",
+  "d",
+  "--root",
+  "."
+ ],
+ "files": {
+  "d/x": "a"
+ },
+ "compare_stderr": true,
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

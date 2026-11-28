@@ -1,0 +1,16 @@
+{
+ "name": "02-nome-ja-com-md",
+ "args": [
+  "p.md",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

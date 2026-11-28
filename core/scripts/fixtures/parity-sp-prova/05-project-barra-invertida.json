@@ -1,0 +1,18 @@
+{
+ "name": "05-project-barra-invertida",
+ "args": [
+  "p",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  ".",
+  "--project",
+  "a\\b"
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

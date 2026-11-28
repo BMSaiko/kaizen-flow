@@ -1,0 +1,17 @@
+{
+ "name": "16-config-invalida",
+ "args": [
+  "p",
+  "--arquivo",
+  "x.txt",
+  "--root",
+  "."
+ ],
+ "files": {
+  "x.txt": "# prova\nlinha\n",
+  "kaizen.config.json": "{nao json"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

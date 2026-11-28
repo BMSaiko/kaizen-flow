@@ -17,6 +17,7 @@ pub mod pyargs;
 pub mod pytext;
 pub mod schema;
 pub mod sp_escalao;
+pub mod sp_prova;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
 pub type Aviso = String;
