@@ -72,13 +72,17 @@
     "test_kf_version.py",
     "parity.py",
     "test_parity.py",
-    "test_kf_context_budget_parity.py"
+    "test_kf_context_budget_parity.py",
+    "test_kf_da_stop_parity.py",
+    "kf-bench.py",
+    "test_kf_bench.py"
   ],
   "dirs": [
     "scripts/fixtures/par-watch",
     "scripts/wez-layouts",
     "scripts/fixtures/parity",
-    "scripts/fixtures/parity-context-budget"
+    "scripts/fixtures/parity-context-budget",
+    "scripts/fixtures/parity-da-stop"
   ],
   "skip": [
     "test_michi_nucleo.py",
