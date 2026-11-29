@@ -138,6 +138,7 @@ dependencies = [
  "kf-guard",
  "kf-michi",
  "kf-modelos",
+ "kf-orq",
  "kf-pr",
  "kf-quality",
  "kf-sp",
@@ -208,6 +209,15 @@ dependencies = [
 name = "kf-modelos"
 version = "0.4.0"
 dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "kf-orq"
+version = "0.4.0"
+dependencies = [
+ "kf-config",
+ "regex",
  "serde_json",
 ]
 

@@ -1,0 +1,333 @@
+//! Porte de `core/scripts/pr_watch.py`: vigia um PR por polling (`gh pr view`, só leitura).
+//! rc: 0 merged/pronto (ou --uma-vez), 2 fechado, 3 limite de duração, 4 gh falhou, 5 erro, 6 conflito, 64 PR inválido.
+
+use crate::proc;
+use regex::Regex;
+use serde_json::Value;
+use std::time::{Duration, Instant};
+
+const CAMPOS: &str = "state,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup";
+const FALHAS: [&str; 6] = ["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"];
+const OK: [&str; 3] = ["SUCCESS", "SKIPPED", "NEUTRAL"];
+
+pub type FetchFn<'a> = dyn FnMut(&str, Option<&str>) -> Result<Value, GhError> + 'a;
+
+#[derive(Debug)]
+pub struct GhError(pub String);
+
+/// Valor de `chave` como texto não vazio (o `d.get(k) or ""` do Python); outros tipos contam como vazio.
+fn txt<'a>(d: &'a Value, chave: &str) -> &'a str {
+    d.get(chave).and_then(Value::as_str).unwrap_or("")
+}
+
+fn up(d: &Value, chave: &str) -> String {
+    txt(d, chave).to_uppercase()
+}
+
+/// Aceita nº ou URL `.../pull/N`; rejeita o que o `gh` trataria como flag.
+pub fn pr_ref(valor: &str) -> Result<String, String> {
+    let v = valor.trim();
+    let num = v.chars().all(|c| c.is_ascii_digit()) && !v.is_empty();
+    let url = Regex::new(r"^https://\S+/pull/\d+/?$").unwrap().is_match(v);
+    if num || url {
+        Ok(v.to_string())
+    } else {
+        Err(format!("PR inválido: '{valor}' (nº ou URL .../pull/N)"))
+    }
+}
+
+pub fn fetch(pr: &str, repo: Option<&str>) -> Result<Value, GhError> {
+    let s = proc::run(&["gh", "pr", "view", pr, "--json", CAMPOS], repo, Duration::from_secs(60)).map_err(GhError)?;
+    if s.rc != 0 {
+        let m = s.stderr.trim();
+        return Err(GhError(if m.is_empty() { "gh falhou".into() } else { m.into() }));
+    }
+    serde_json::from_str(&s.stdout).map_err(|e| GhError(format!("JSON inválido: {e}")))
+}
+
+fn nome(c: &Value) -> String {
+    let n = txt(c, "name");
+    if !n.is_empty() {
+        return n.into();
+    }
+    let n = txt(c, "context");
+    if n.is_empty() { "?".into() } else { n.into() }
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum V {
+    Ok,
+    Erro,
+    Pendente,
+}
+
+fn veredicto(c: &Value) -> V {
+    if txt(c, "__typename") == "StatusContext" || (c.get("state").is_some() && c.get("status").is_none()) {
+        let s = up(c, "state");
+        if FALHAS.contains(&s.as_str()) {
+            return V::Erro;
+        }
+        return if s == "SUCCESS" { V::Ok } else { V::Pendente };
+    }
+    if up(c, "status") != "COMPLETED" {
+        return V::Pendente;
+    }
+    let concl = up(c, "conclusion");
+    if FALHAS.contains(&concl.as_str()) {
+        return V::Erro;
+    }
+    if OK.contains(&concl.as_str()) { V::Ok } else { V::Pendente }
+}
+
+fn ou<'a>(a: &'a str, b: &'a str, c: &'a str) -> &'a str {
+    if !a.is_empty() {
+        a
+    } else if !b.is_empty() {
+        b
+    } else {
+        c
+    }
+}
+
+/// (estado, detalhe). Prioridade: merged, closed, erro, conflito, pendente, aguarda-review, pronto.
+pub fn classify(d: &Value) -> (&'static str, String) {
+    match up(d, "state").as_str() {
+        "MERGED" => return ("merged", String::new()),
+        "CLOSED" => return ("closed", String::new()),
+        _ => {}
+    }
+    let vazio = Vec::new();
+    let checks = d.get("statusCheckRollup").and_then(Value::as_array).unwrap_or(&vazio);
+    let vs: Vec<(&Value, V)> = checks.iter().map(|c| (c, veredicto(c))).collect();
+    let falhados: Vec<String> = vs
+        .iter()
+        .filter(|(_, v)| *v == V::Erro)
+        .map(|(c, _)| format!("{} ({})", nome(c), ou(txt(c, "detailsUrl"), txt(c, "targetUrl"), "sem url")))
+        .collect();
+    if !falhados.is_empty() {
+        return ("erro", falhados.join("; "));
+    }
+    let mergeable = up(d, "mergeable");
+    if mergeable == "CONFLICTING" {
+        return ("conflito", "o ramo tem conflitos com a base".into());
+    }
+    if vs.iter().any(|(_, v)| *v == V::Pendente) || mergeable == "UNKNOWN" {
+        return ("pendente", String::new());
+    }
+    let rev = up(d, "reviewDecision");
+    if rev == "REVIEW_REQUIRED" || rev == "CHANGES_REQUESTED" {
+        return ("aguarda-review", rev.to_lowercase());
+    }
+    ("pronto", "checks verdes, sem conflitos".into())
+}
+
+fn paragem(est: &str) -> Option<i32> {
+    match est {
+        "merged" | "pronto" => Some(0),
+        "closed" => Some(2),
+        "erro" => Some(5),
+        "conflito" => Some(6),
+        _ => None,
+    }
+}
+
+pub struct Opcoes {
+    pub interval: Duration,
+    pub max_seconds: u64,
+    pub max_falhas: u32,
+    pub uma_vez: bool,
+}
+
+/// `fetch`, `sleep`, `clock` (tempo decorrido) e `out` são injetáveis para os testes.
+pub fn watch(
+    pr: &str,
+    repo: Option<&str>,
+    o: &Opcoes,
+    fetch_fn: &mut FetchFn,
+    sleep: &mut dyn FnMut(Duration),
+    clock: &mut dyn FnMut() -> Duration,
+    out: &mut dyn FnMut(String),
+) -> i32 {
+    let inicio = clock();
+    let mut ultimo: Option<(String, String)> = None;
+    let mut falhas = 0;
+    loop {
+        let d = match fetch_fn(pr, repo) {
+            Ok(d) => {
+                falhas = 0;
+                d
+            }
+            Err(e) => {
+                falhas += 1;
+                if falhas >= o.max_falhas {
+                    out(format!("PR {pr}: gh falhou {falhas}x seguidas ({}); a parar", e.0));
+                    return 4;
+                }
+                sleep(o.interval);
+                continue;
+            }
+        };
+        let (est, det) = classify(&d);
+        let chave = (est.to_string(), if est != "pendente" { det.clone() } else { String::new() });
+        if ultimo.as_ref() != Some(&chave) {
+            out(format!("PR {pr}: {est}{}", if det.is_empty() { String::new() } else { format!(" - {det}") }));
+            ultimo = Some(chave);
+        }
+        if let Some(rc) = paragem(est) {
+            return rc;
+        }
+        if o.uma_vez {
+            return 0;
+        }
+        if (clock() - inicio).as_secs() >= o.max_seconds {
+            out(format!("PR {pr}: limite de duração atingido ({}s); a parar (último: {est})", o.max_seconds));
+            return 3;
+        }
+        sleep(o.interval);
+    }
+}
+
+const USO: &str = "uso: pr_watch.py [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--uma-vez] pr\n";
+
+/// CLI: `kf pr-watch <nº|URL> [--repo CAMINHO] [--intervalo S] [--max-min M] [--uma-vez]`. Devolve (stdout, stderr, rc).
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let (mut pr, mut repo, mut intervalo, mut max_min, mut uma_vez) = (None, None, 60i64, 120i64, false);
+    let mut it = args.iter();
+    let erro_uso = |m: String| (String::new(), format!("{USO}pr_watch.py: error: {m}\n"), 2);
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--uma-vez" => uma_vez = true,
+            "--repo" | "--intervalo" | "--max-min" => {
+                let Some(v) = it.next() else { return erro_uso(format!("argument {a}: expected one argument")) };
+                match a.as_str() {
+                    "--repo" => repo = Some(v.clone()),
+                    _ => match v.parse::<i64>() {
+                        Ok(n) if a == "--intervalo" => intervalo = n,
+                        Ok(n) => max_min = n,
+                        Err(_) => return erro_uso(format!("argument {a}: invalid int value: '{v}'")),
+                    },
+                }
+            }
+            s if s.starts_with("--") => return erro_uso(format!("unrecognized arguments: {s}")),
+            s => {
+                if pr.is_some() {
+                    return erro_uso(format!("unrecognized arguments: {s}"));
+                }
+                pr = Some(s.to_string());
+            }
+        }
+    }
+    let Some(pr) = pr else { return erro_uso("the following arguments are required: pr".into()) };
+    let r = match pr_ref(&pr) {
+        Ok(r) => r,
+        Err(e) => return (String::new(), format!("{e}\n"), 64),
+    };
+    let o = Opcoes {
+        interval: Duration::from_secs(intervalo.max(10) as u64),
+        max_seconds: (max_min * 60).max(0) as u64,
+        max_falhas: 5,
+        uma_vez,
+    };
+    let t0 = Instant::now();
+    let rc = watch(
+        &r,
+        repo.as_deref(),
+        &o,
+        &mut |p, rp| fetch(p, rp),
+        &mut |d| std::thread::sleep(d),
+        &mut || t0.elapsed(),
+        &mut |l| println!("{l}"),
+    );
+    (String::new(), String::new(), rc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn ref_valida() {
+        assert!(pr_ref("12").is_ok());
+        assert!(pr_ref("https://github.com/a/b/pull/3/").is_ok());
+        assert!(pr_ref("--admin").is_err());
+        assert!(pr_ref("").is_err());
+    }
+
+    #[test]
+    fn classes() {
+        assert_eq!(classify(&json!({"state": "MERGED"})).0, "merged");
+        assert_eq!(classify(&json!({"state": "closed"})).0, "closed");
+        let e = classify(&json!({"state":"OPEN","statusCheckRollup":[{"name":"ci","status":"COMPLETED","conclusion":"FAILURE","detailsUrl":"u"}]}));
+        assert_eq!(e, ("erro", "ci (u)".to_string()));
+        assert_eq!(classify(&json!({"state":"OPEN","mergeable":"CONFLICTING"})).0, "conflito");
+        assert_eq!(classify(&json!({"state":"OPEN","mergeable":"UNKNOWN"})).0, "pendente");
+        assert_eq!(classify(&json!({"state":"OPEN","statusCheckRollup":[{"status":"IN_PROGRESS"}]})).0, "pendente");
+        assert_eq!(classify(&json!({"state":"OPEN","reviewDecision":"REVIEW_REQUIRED"})), ("aguarda-review", "review_required".to_string()));
+        assert_eq!(classify(&json!({"state":"OPEN","statusCheckRollup":[{"__typename":"StatusContext","context":"x","state":"SUCCESS"}]})).0, "pronto");
+        let ctx = classify(&json!({"state":"OPEN","statusCheckRollup":[{"context":"x","state":"FAILURE","targetUrl":"t"}]}));
+        assert_eq!(ctx.1, "x (t)");
+    }
+
+    fn corre(respostas: Vec<Result<Value, GhError>>, o: Opcoes) -> (i32, Vec<String>) {
+        let mut it = respostas.into_iter();
+        let mut linhas = vec![];
+        let t = std::cell::Cell::new(Duration::ZERO);
+        let rc = watch(
+            "1",
+            None,
+            &o,
+            &mut |_, _| it.next().unwrap_or(Err(GhError("fim".into()))),
+            &mut |d| t.set(t.get() + d),
+            &mut || t.get(),
+            &mut |l| linhas.push(l),
+        );
+        (rc, linhas)
+    }
+
+    fn opc() -> Opcoes {
+        Opcoes { interval: Duration::from_secs(60), max_seconds: 7200, max_falhas: 5, uma_vez: false }
+    }
+
+    #[test]
+    fn pendente_depois_pronto_sem_repetir() {
+        let p = json!({"state":"OPEN","mergeable":"UNKNOWN"});
+        let r = json!({"state":"OPEN","mergeable":"MERGEABLE"});
+        let (rc, l) = corre(vec![Ok(p.clone()), Ok(p), Ok(r)], opc());
+        assert_eq!(rc, 0);
+        assert_eq!(l, vec!["PR 1: pendente", "PR 1: pronto - checks verdes, sem conflitos"]);
+    }
+
+    #[test]
+    fn gh_falha_seguido_rc4() {
+        let rs = (0..5).map(|_| Err(GhError("x".into()))).collect();
+        let (rc, l) = corre(rs, opc());
+        assert_eq!(rc, 4);
+        assert_eq!(l, vec!["PR 1: gh falhou 5x seguidas (x); a parar"]);
+    }
+
+    #[test]
+    fn limite_de_duracao_rc3() {
+        let p = json!({"state":"OPEN","mergeable":"UNKNOWN"});
+        let rs = (0..10).map(|_| Ok(p.clone())).collect();
+        let o = Opcoes { max_seconds: 120, ..opc() };
+        let (rc, l) = corre(rs, o);
+        assert_eq!(rc, 3);
+        assert_eq!(l.last().unwrap(), "PR 1: limite de duração atingido (120s); a parar (último: pendente)");
+    }
+
+    #[test]
+    fn uma_vez_nao_para_em_pendente() {
+        let p = json!({"state":"OPEN","mergeable":"UNKNOWN"});
+        let (rc, _) = corre(vec![Ok(p)], Opcoes { uma_vez: true, ..opc() });
+        assert_eq!(rc, 0);
+    }
+
+    #[test]
+    fn cli_erros() {
+        assert_eq!(run(&[]).2, 2);
+        assert_eq!(run(&["--x".into()]).2, 2);
+        assert_eq!(run(&["--admin".into()]).2, 2);
+        assert_eq!(run(&["abc".into()]).2, 64);
+    }
+}
