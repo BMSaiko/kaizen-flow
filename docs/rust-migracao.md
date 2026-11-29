@@ -32,7 +32,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `conftest.py` | python |  |  |
 | `context-budget.py` | python |  |  |
 | `context-guard.py` | em-migração |  | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
-| `da-stop.py` | em-migração |  | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
+| `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
 | `doc-list.py` | python |  |  |
 | `doc-move.py` | python |  |  |
 | `doc_ops.py` | python |  |  |
