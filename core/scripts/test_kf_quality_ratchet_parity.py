@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 import parity
-from test_kf_ds_parity import _correr
 from test_parity import ROOT, _kf_bin
 
 HERE = Path(__file__).resolve().parent
@@ -24,6 +23,6 @@ def test_py_vs_kf_real():
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([FIX]):
         c = {**c, "env": {**c.get("env", {}), "KF_PYTHON": sys.executable}}
-        py = _correr([sys.executable, "-I", str(HERE / "quality-ratchet.py")], c)
-        rs = _correr([kf, "quality-ratchet"], c)
+        py = parity.correr_conteudo([sys.executable, "-I", str(HERE / "quality-ratchet.py")], c)
+        rs = parity.correr_conteudo([kf, "quality-ratchet"], c)
         assert py == rs, c["name"]

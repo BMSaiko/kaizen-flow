@@ -87,5 +87,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 1 if bad else 0
 
 
+def correr_conteudo(cmd: Sequence[str], case: dict[str, Any]) -> tuple[int, str, dict[str, bytes]]:
+    """Corre `cmd` no caso e devolve (rc, stdout normalizado, {ficheiro: bytes}): compara conteúdo, não só nomes."""
+    with tempfile.TemporaryDirectory(prefix="kf-par-") as tmp:
+        raiz = Path(tmp)
+        for rel, texto in case.get("files", {}).items():
+            f = raiz / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(texto.encode("utf-8"))
+        env = {**os.environ, **case.get("env", {})}
+        r = subprocess.run([*cmd, *case["args"]], cwd=raiz, capture_output=True, env=env)
+        ficheiros = {p.relative_to(raiz).as_posix(): p.read_bytes() for p in sorted(raiz.rglob("*")) if p.is_file()}
+        saida = r.stdout.decode("utf-8", "replace").replace(str(raiz), "<raiz>")
+        return r.returncode, saida, ficheiros
+
+
 if __name__ == "__main__":
     sys.exit(main())
