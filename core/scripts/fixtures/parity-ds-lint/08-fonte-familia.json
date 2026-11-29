@@ -1,0 +1,13 @@
+{
+ "name": "08-fonte-familia",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{font-family:Arial,sans-serif}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

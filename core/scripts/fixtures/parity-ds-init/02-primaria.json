@@ -1,0 +1,12 @@
+{
+ "name": "02-primaria",
+ "args": [
+  "Demo",
+  "--primaria",
+  "#ff0000"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

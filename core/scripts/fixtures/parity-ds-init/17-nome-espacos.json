@@ -1,0 +1,10 @@
+{
+ "name": "17-nome-espacos",
+ "args": [
+  "O Meu Projeto"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

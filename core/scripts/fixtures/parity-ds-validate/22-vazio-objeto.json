@@ -1,0 +1,13 @@
+{
+ "name": "22-vazio-objeto",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "design/tokens.json": "{}"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

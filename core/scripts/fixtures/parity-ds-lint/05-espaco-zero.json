@@ -1,0 +1,13 @@
+{
+ "name": "05-espaco-zero",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{margin:0px;padding:0}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

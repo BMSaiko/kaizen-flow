@@ -1,0 +1,12 @@
+{
+ "name": "06-hex-invalido",
+ "args": [
+  "Demo",
+  "--primaria",
+  "vermelho"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

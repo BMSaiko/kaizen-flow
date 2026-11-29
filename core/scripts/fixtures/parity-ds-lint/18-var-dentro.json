@@ -1,0 +1,13 @@
+{
+ "name": "18-var-dentro",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{margin:var(--space-2) 8px}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

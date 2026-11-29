@@ -1,0 +1,12 @@
+{
+ "name": "05-rgb-curto",
+ "args": [
+  "Demo",
+  "--primaria",
+  "#f00"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

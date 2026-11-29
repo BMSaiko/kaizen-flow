@@ -1,0 +1,12 @@
+{
+ "name": "08-sem-hash",
+ "args": [
+  "Demo",
+  "--primaria",
+  "2563eb"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

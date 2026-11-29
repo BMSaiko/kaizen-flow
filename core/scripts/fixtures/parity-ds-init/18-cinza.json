@@ -1,0 +1,14 @@
+{
+ "name": "18-cinza",
+ "args": [
+  "Demo",
+  "--primaria",
+  "#808080",
+  "--neutra",
+  "#808080"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

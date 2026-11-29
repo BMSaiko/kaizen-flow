@@ -1,0 +1,12 @@
+{
+ "name": "03-neutra",
+ "args": [
+  "Demo",
+  "--neutra",
+  "#112233"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

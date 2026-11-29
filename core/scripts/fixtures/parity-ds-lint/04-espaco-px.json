@@ -1,0 +1,13 @@
+{
+ "name": "04-espaco-px",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{margin:12px}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "name": "16-dir",
+ "args": [
+  "Demo",
+  "--dir",
+  "sub"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

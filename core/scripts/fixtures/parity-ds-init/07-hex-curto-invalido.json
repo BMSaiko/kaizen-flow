@@ -1,0 +1,12 @@
+{
+ "name": "07-hex-curto-invalido",
+ "args": [
+  "Demo",
+  "--primaria",
+  "#ff"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

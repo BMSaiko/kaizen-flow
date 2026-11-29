@@ -1,0 +1,13 @@
+{
+ "name": "11-camel",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.tsx": "const s={fontFamily:'Arial'}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "name": "14-tokens-css",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "tokens.css": ":root{--a:#fff}\n",
+  "b/tokens.css": "a{color:#fff}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

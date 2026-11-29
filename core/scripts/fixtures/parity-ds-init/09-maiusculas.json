@@ -1,0 +1,12 @@
+{
+ "name": "09-maiusculas",
+ "args": [
+  "Demo",
+  "--primaria",
+  "#2563EB"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

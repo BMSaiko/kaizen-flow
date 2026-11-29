@@ -1,0 +1,13 @@
+{
+ "name": "20-utf8",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "/* ção */ a{color:#fff}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

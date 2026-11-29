@@ -37,12 +37,12 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `doc-move.py` | em-migração |  | portado em `kf doc-move` (crate `kf-doc`, paridade 18 casos); `KF_RS=doc-move`; só com `--root`; `.py` fica como fallback |
 | `doc_ops.py` | em-migração |  | biblioteca de sp-list/sp-move `--tipo dr|dp`; coberta por `kf-doc` (`doc-list`/`doc-move`); fica em Python como biblioteca |
 | `dr-check.py` | rust | 8f20268766a2f5b1dcf21461d617f1f5d9b39c70db792c0b7d1a09268f16df06 | portado em `kf dr-check` (paridade 17 casos); `KF_RS=dr-check`; `.py` fica como fallback |
-| `ds-export.py` | python |  |  |
-| `ds-init.py` | python |  |  |
-| `ds-lint.py` | python |  |  |
-| `ds-validate.py` | python |  |  |
-| `ds-verify.py` | python |  |  |
-| `ds_core.py` | python |  |  |
+| `ds-export.py` | em-migração |  | portado em `kf ds-export` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-export`; `.py` fica como fallback |
+| `ds-init.py` | em-migração |  | portado em `kf ds-init` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-init`; `.py` fica como fallback |
+| `ds-lint.py` | em-migração |  | portado em `kf ds-lint` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-lint`; `.py` fica como fallback |
+| `ds-validate.py` | em-migração |  | portado em `kf ds-validate` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-validate`; `.py` fica como fallback |
+| `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): fica Python, listado para orquestração |
+| `ds_core.py` | em-migração |  | biblioteca dos `ds-*`; coberta por `kf-ds` (`core`); fica em Python como biblioteca |
 | `handoff.py` | python |  |  |
 | `handoff_pane.py` | python |  |  |
 | `handoff_resume.py` | python |  |  |

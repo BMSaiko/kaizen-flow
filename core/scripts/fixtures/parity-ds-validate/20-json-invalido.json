@@ -1,0 +1,13 @@
+{
+ "name": "20-json-invalido",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "design/tokens.json": "{"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}
