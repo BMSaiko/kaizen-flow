@@ -158,6 +158,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("pr-fechar") => {
+            let (out, err, rc) = kf_orq::pr_fechar::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("pr-watch") => {
             let (out, err, rc) = kf_orq::pr_watch::run(&args[1..]);
             print!("{out}");
