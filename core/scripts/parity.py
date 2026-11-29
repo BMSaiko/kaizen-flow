@@ -38,7 +38,7 @@ def _run(cmd: Sequence[str], case: dict[str, Any]) -> dict[str, Any]:
             (root / rel).write_bytes(bytes.fromhex(hexa.replace(" ", "")))
         before = _snapshot(root)
         env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in case.get("env", {}).items()}}
-        r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, env=env)
+        r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, encoding="utf-8", env=env)
         after = _snapshot(root)
     touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
     res = {"rc": r.returncode, "stdout": r.stdout, "touched": touched}
