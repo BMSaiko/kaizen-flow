@@ -65,3 +65,11 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 - A lógica pura da fila já é Rust (`kf sp-fila plano|limite|relatorio|estado-migrar`, `docs/sp-fila-contrato.md`). `sp_fila_execucao|paineis|vigiar|nucleo` e `sp-fila.py` orquestram painéis, git e ficheiros através de `painel_backend`, `sp_painel_estado`, `sp_vigia`, `kaizen_engine`, `kf_git`, `kf_orcamento`, `herdr_ops` (Python); portar exige primeiro `painel_backend`/`sp_vigia` (ADR 0001, 0003).
 - `kf_factory.py` (611 linhas): ADR 0004, fica em Python.
 - Candidatos reais a porte (dependências pequenas): `kf_release.py` (só `run_hidden`: git/gh por processo), `sp-resume.py` (`kf_erros`, `sp_disco`, `sp_journal`) e, com mais pontes, `sp-fechar.py`.
+
+## `kf_release.py` → `kf release` (`kf-orq/src/release.rs`)
+
+- argv: `plan [--repo D] [--data AAAA-MM-DD]` · `prepare [--repo D] [--gate CMD]... [--data D] [--base B]` · `publish [--repo D] [--base B] --confirmo`; uso inválido rc 2.
+- git/gh por processo (`git -C <repo>`, `gh pr create` com cwd = repo); gates com split estilo shlex (posix), sem shell.
+- stdout igual ao `.py` (versão, secção do CHANGELOG, prova dos gates, URL do PR); rc 0 ok, 1 gate vermelho, 2 nada a lançar, 3 sem `--confirmo`, 4 recusado, 5 git/gh falhou.
+- Ficheiros tocados: `package.json` (primeira ocorrência de `"version"`), `CHANGELOG.md`; ramo `agent/release-x-y-z`; tag `vX.Y.Z` só em `publish`.
+- Paridade: `core/scripts/test_orq_release_paridade.py` (repos git reais em tmp, origem bare, `gh` falso): 15 casos.
