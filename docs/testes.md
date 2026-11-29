@@ -60,6 +60,12 @@ Além da cobertura de linhas, o workflow mede a cobertura de casos: `docs/catalo
 
 Correr só estes: `node --test tests/e2e-use-cases.test.js` (cerca de 15 s); um caso: `node --test --test-name-pattern "UC-015" tests/e2e-use-cases.test.js`.
 
+**Flake do sandbox no Windows** (runs 46193642379 e 46209576336, `not ok 67 - UC-022` + `EBUSY`): no Windows, um filho morto pelo `timeout` deixa a pasta do sandbox bloqueada uns segundos e o `rmSync` da limpeza falha com `EBUSY` — a limpeza subia por cima do `assert` e tapava a causa real (o filho ter estourado a verba). Não é defeito do produto: o UC-022 são 2 `git` e 163 ms medidos (`auditar.py` conta 2 subprocessos), 822 ms com 8 `pytest` em paralelo; a verba é trava anti-bloqueio, não orçamento de desempenho, e o `node --test` em paralelo com `pytest -n auto` por cima é que esticou o arranque do filho. Tratado no harness desde `1689bba` (`tests/helpers/sandbox.js`, regressão em `tests/sandbox-harness.test.js`):
+
+- verba por chamada 60 s e teto do teste 3× para ser o `correr()` a falar primeiro e dizer o quê;
+- `correr()` e `lancarPy()` prefixam `out` com `TIMEOUT <ms> <cmd> <args>` (ou `MORTO <sinal>`) quando o filho não saiu por si — nunca fica só o `null`;
+- `limpar()` tenta 3× com `maxRetries: 10, retryDelay: 200` e só engole transitórios (`EBUSY`, `EPERM`, `ENOTEMPTY`, `EMFILE`, `ENFILE`), com aviso (o tmpdir é apagado à saída por `bin/run-tests.js`); qualquer outro erro — caminho, permissões — continua a aparecer.
+
 ## `kaizen quality` e branch protection
 
 `kaizen quality` (`core/scripts/kf_quality.py`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (com cobertura e limiares de `package.json`), protegidos e cobertura-diff; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. A matriz `test` (Windows/Linux/macOS, Node 18/22, Python 3.10/3.13) continua a correr só os testes.

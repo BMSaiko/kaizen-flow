@@ -51,7 +51,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `herdr-spike-agent.py` | python |  |  |
 | `herdr_fake.py` | python |  |  |
 | `herdr_ops.py` | python |  |  |
-| `kaizen_config.py` | python |  |  |
+| `kaizen_config.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-config` serve os comandos `kf`; leitores em caminho quente |
 | `kaizen_engine.py` | python |  |  |
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
 | `kaizen_hooks.py` | python |  | subprocess: orquestração, fica em Python |
@@ -79,7 +79,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `loop_estado.py` | python |  |  |
 | `michi-checkpoint.py` | python |  |  |
 | `michi_handoff_auto.py` | python |  |  |
-| `modelos.py` | python |  |  |
+| `modelos.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-modelos`; só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  |  |
 | `parity.py` | python |  |  |
@@ -120,7 +120,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-visao.py` | python |  |  |
 | `sp_aprovacao.py` | python |  |  |
 | `sp_carregar.py` | python |  |  |
-| `sp_disco.py` | python |  |  |
+| `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
 | `sp_escalada.py` | python |  |  |
 | `sp_estado_base.py` | python |  |  |
 | `sp_estado_migracao.py` | python |  |  |
@@ -148,3 +148,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 ## Decisão final da orquestração
 
 As famílias `painel_backend`, `wez`, `sp_vigia`, `kf_factory`, `handoff*`, `herdr_*` e `kf_term_*` **ficam em Python** (ADRs em `docs/adr/0001`-`0007`). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
+
+## Decisão final das bibliotecas
+
+As bibliotecas `kaizen_config`, `modelos` e `sp_disco` **ficam em Python** (ADR 0008): a paridade existe só na fronteira CLI (`kf config|modelos|disco --json`), não na API dos módulos, e os importadores Python estão em caminho quente. Nenhum `.py` portado é marcado `rust`, convertido em shim ou apagado sem autorização explícita do BMS (`docs/rust-migracao-relatorio.md`, §Em aberto).

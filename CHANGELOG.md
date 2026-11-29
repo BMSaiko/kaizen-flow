@@ -5,7 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed
+- Bibliotecas `kaizen_config`, `modelos` e `sp_disco` ficam em Python por decisão registada (ADR 0008): a paridade dos crates `kf-config`/`kf-modelos`/`kf-disco` existe na fronteira CLI (`kf config|modelos|disco --json`, 12 casos), não na API dos módulos, e os ~31 importadores Python estão em caminho quente. Nenhuma linha da tabela de `docs/rust-migracao.md` passa a `rust`, nenhum `.py` vira shim do dispatcher e nenhuma remoção é feita sem autorização do BMS; `KF_RS=modelos` continua a delegar só `cli_args`.
+
 ### Fixed
+- Testes e2e no Windows deixaram de ver a causa tapada pela limpeza do sandbox: `limpar()` tenta 3× com `maxRetries: 10, retryDelay: 200` e só engole transitórios (`EBUSY`, `EPERM`, `ENOTEMPTY`, `EMFILE`, `ENFILE`), com aviso; `correr()`/`lancarPy()` escrevem `TIMEOUT <ms> <cmd> <args>` (ou `MORTO <sinal>`) na saída quando o filho não saiu por si; verba por chamada 30 s → 60 s e teto do teste 3× para o harness falar primeiro. O flake está registado em `docs/testes.md` e os três comportamentos têm regressão em `tests/sandbox-harness.test.js`.
 - `kaizen sync --from-vault` já não apaga peças de `core/` que o vault não tem nem deixa dados pessoais em `core/`: atualiza só peças existentes nos dois lados (novas com `--only <caminho>`), recusa dados pessoais, árvore suja e o checkout principal, e `--dry-run` lista o que mudaria e as remoções evitadas.
 
 ### Added
