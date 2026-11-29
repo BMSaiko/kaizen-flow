@@ -54,5 +54,10 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    import kf_shim
+    _rc = kf_shim.delegar("sp-escalao")
+    if _rc is not None:
+        sys.exit(_rc)
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
     import kf_errlog
     sys.exit(kf_errlog.executar("sp-escalao", main))

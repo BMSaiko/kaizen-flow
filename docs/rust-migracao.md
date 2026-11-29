@@ -95,7 +95,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-cobertura-diff.py` | python |  |  |
 | `sp-decompor.py` | python |  |  |
 | `sp-envelhecer.py` | python |  |  |
-| `sp-escalao.py` | em-migração |  | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
+| `sp-escalao.py` | rust | e8161746151a139e0af8d3a32e6344874f09e48d7de60b52119efa4dbb4fcf80 | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
 | `sp-estado.py` | python |  |  |
 | `sp-execucao.py` | python |  |  |
 | `sp-fechar.py` | python |  |  |
