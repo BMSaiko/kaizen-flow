@@ -47,7 +47,9 @@ Critérios verificados.
 """
 
 
-def sp(slug, extra="", corpo=CORPO, folder="TODO", parent=None, kind=None, proj="proj", crlf=False, nome=None):
+def sp(slug, extra="", corpo=CORPO, **o):
+    folder, parent, kind = o.get("folder", "TODO"), o.get("parent"), o.get("kind")
+    proj, crlf, nome = o.get("proj", "proj"), o.get("crlf", False), o.get("nome")
     fm = ["---", f"status: {folder}", "created: 2026-11-13T00:00:00Z", "updated: 2026-11-13T00:00:00Z", "phase: SP",
           f"slug: {slug}", "date: 2026-11-13", f"project: {proj}", "priority: P1", "modo: auto",
           "commit: auto", "push: auto", "pr: auto", "gates:", "  - cmd: python -m pytest -q"]
