@@ -1,10 +1,12 @@
 """Testes de kf_demo_factory: a demo da factory corre de ponta a ponta num repo temporário (gate vermelho, orçamento, release, publish)."""
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import kf_demo_factory as demo
+import kf_ponte
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -18,8 +20,9 @@ def _projeto(tmp_path):
 
 def test_demo_completa_rc0(tmp_path):
     dirp = _projeto(tmp_path)
+    env = {**os.environ, "KF_BIN": kf_ponte.kf_bin() or ""}
     r = subprocess.run([sys.executable, "-I", str(dirp / "scripts" / "kf_demo_factory.py"), "--dir", str(dirp)],
-                       capture_output=True, text=True, encoding="utf-8", timeout=300)
+                       env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)
     out = r.stdout
     assert r.returncode == 0, r.stdout + r.stderr
     assert "factory demo concluída" in out

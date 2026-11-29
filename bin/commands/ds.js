@@ -1,17 +1,24 @@
 "use strict";
-// `kaizen ds init|validate|export`: design system do projeto atual (core/scripts/ds-*.py, stdlib, sem rede).
+// `kaizen ds init|validate|export|lint|verify`: design system do projeto atual.
+// init|validate|export|lint correm no binário `kf` (`kf ds-<sub>`); verify (orquestração Playwright) fica em core/scripts/ds-verify.py.
 const path = require("path");
+const { spawnSync } = require("child_process");
 const { py } = require("./python.js");
+const { findBinary } = require("../kf-dispatch.js");
 
-const SCRIPTS = { init: "ds-init.py", validate: "ds-validate.py", export: "ds-export.py", lint: "ds-lint.py", verify: "ds-verify.py" };
+const KF = ["init", "validate", "export", "lint"];
 
 function run(args) {
   const [sub, ...rest] = args;
-  if (!Object.hasOwn(SCRIPTS, sub)) {
+  if (!KF.includes(sub) && sub !== "verify") {
     console.error("uso: kaizen ds <init <projeto> [--primaria #hex] [--neutra #hex] [--force] | validate [--dir D] | export [--dir D] [--out D] | lint [--dir D] | verify [--dir D] [--atualizar-baselines]>");
     return sub ? 1 : 0;
   }
-  return py([path.join(__dirname, "..", "..", "core", "scripts", SCRIPTS[sub]), ...rest], process.cwd());
+  if (sub === "verify") return py([path.join(__dirname, "..", "..", "core", "scripts", "ds-verify.py"), ...rest], process.cwd());
+  const bin = findBinary();
+  if (!bin) { console.error("erro: binário kf ausente (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)"); return 1; }
+  const r = spawnSync(bin, [`ds-${sub}`, ...rest], { stdio: "inherit", cwd: process.cwd() });
+  return r.status === null ? 1 : r.status;
 }
 
 module.exports = { run };

@@ -14,6 +14,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+
+def _kf():
+    """Binário `kf`: KF_BIN, rust/target/{release,debug} do repo ou `kf` no PATH."""
+    exe = "kf.exe" if os.name == "nt" else "kf"
+    raiz = Path(__file__).resolve().parent.parent.parent
+    cands = [os.environ.get("KF_BIN", ""), *(str(raiz / "rust" / "target" / t / exe) for t in ("release", "debug"))]
+    return next((c for c in cands if c and Path(c).is_file()), "kf")
+
+
 VISION = """---
 projeto: mini
 ui: sim
@@ -67,8 +76,9 @@ def mostrar(r):
 
 def gates_design(dirp):
     """Gates reais de design (tokens válidos, sem literais fora dos tokens) mais os simulados; devolve (ok, motivo)."""
-    for nome, script, args in (("ds-validate", "ds-validate.py", ["--dir", "."]), ("ds-lint", "ds-lint.py", ["--dir", "."])):
-        r = py(dirp, script, *args)
+    kf = _kf()
+    for nome in ("ds-validate", "ds-lint"):
+        r = subprocess.run([kf, nome, "--dir", "."], cwd=str(dirp), capture_output=True, text=True, encoding="utf-8", errors="replace")
         say("gates", f"{nome}: rc {r.returncode}")
         mostrar(r)
         if r.returncode:
@@ -185,7 +195,7 @@ def preparar(dirp):
     (dirp / "VISION.md").write_text(VISION, encoding="utf-8")
     for s in ("TODO", "Doing", "Done"):
         (dirp / "knowledge" / "projects" / "kaizen" / "mini" / "sp" / s).mkdir(parents=True, exist_ok=True)
-    mostrar(py(dirp, "ds-init.py", "mini"))
+    mostrar(subprocess.run([_kf(), "ds-init", "mini"], cwd=str(dirp), capture_output=True, text=True, encoding="utf-8", errors="replace"))
     (dirp / "index.html").write_text(HTML, encoding="utf-8")
     (dirp / "styles.css").write_text(CSS_OK, encoding="utf-8")
     say("visao", "VISION.md validado por máquina")

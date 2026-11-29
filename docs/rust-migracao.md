@@ -37,12 +37,12 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `doc-move.py` | em-migração |  | portado em `kf doc-move` (crate `kf-doc`, paridade 18 casos); `KF_RS=doc-move`; só com `--root`; `.py` fica como fallback |
 | `doc_ops.py` | em-migração |  | biblioteca de sp-list/sp-move `--tipo dr|dp`; coberta por `kf-doc` (`doc-list`/`doc-move`); fica em Python como biblioteca |
 | `dr-check.py` | rust | 8f20268766a2f5b1dcf21461d617f1f5d9b39c70db792c0b7d1a09268f16df06 | portado em `kf dr-check` (paridade 17 casos); `KF_RS=dr-check`; `.py` fica como fallback |
-| `ds-export.py` | em-migração |  | portado em `kf ds-export` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-export`; `.py` fica como fallback |
-| `ds-init.py` | em-migração |  | portado em `kf ds-init` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-init`; `.py` fica como fallback |
-| `ds-lint.py` | em-migração |  | portado em `kf ds-lint` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-lint`; `.py` fica como fallback |
-| `ds-validate.py` | em-migração |  | portado em `kf ds-validate` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-validate`; `.py` fica como fallback |
+| `ds-export.py` | rust | 02d9ae2ff7f510b845381090a628d4990958fba92ec1940506f93ba0a36aa826 | portado em `kf ds-export` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
+| `ds-init.py` | rust | 05d41804827bd19ec92fe9c265e07ed0d83aac9cf803e001048d6761b6016127 | portado em `kf ds-init` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
+| `ds-lint.py` | rust | 1fc613478104f2b5609e5ebad1104015bec851077694a20f9b8837321dcca572 | portado em `kf ds-lint` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
+| `ds-validate.py` | rust | f16210a32e5bc95b90cf6630a45c9e7c0e852edc6aec7e7ceb679ce8aa0f9001 | portado em `kf ds-validate` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
 | `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): fica Python, listado para orquestração |
-| `ds_core.py` | em-migração |  | biblioteca dos `ds-*`; coberta por `kf-ds` (`core`); fica em Python como biblioteca |
+| `ds_core.py` | python |  | biblioteca importada por `ds-verify.py` (`_valores`, `px`); o `kf-ds` tem a sua cópia em Rust; fica em Python enquanto o `ds-verify.py` existir |
 | `handoff.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`, `sp_fila_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`, `sp_fila_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_resume.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`, `sp_fila_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |

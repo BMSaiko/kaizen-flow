@@ -1,4 +1,4 @@
-"""Paridade `skill-cut.py` vs `kf skill-cut`: rc, stdout e conteúdo dos ficheiros."""
+"""Paridade `skill-cut` (golden do antigo .py) vs `kf skill-cut`: rc, stdout e conteúdo dos ficheiros."""
 from pathlib import Path
 
 import pytest

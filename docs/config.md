@@ -148,7 +148,7 @@ A profile exists when `bloqueantes` or `consultivos` is a list; without it nothi
             "lighthouse": {"cmd": "npx lighthouse {url} --output=json --quiet --chrome-flags=--headless", "minPerformance": 0.8}}}
 ```
 
-- `ds-lint.py [--dir D]`: colour, spacing and typography literals outside the tokens (CSS/SCSS/TSX/JSX/HTML/Vue/Svelte), `file:line`; rc 1 on any. `ds-lint-ignore` on a line skips it.
+- `kf ds-lint [--dir D]`: colour, spacing and typography literals outside the tokens (CSS/SCSS/TSX/JSX/HTML/Vue/Svelte), `file:line`; rc 1 on any. `ds-lint-ignore` on a line skips it.
 - `ds-verify.py [--dir D]`: starts the app (`startCmd`), runs axe (WCAG 2.2 AA) and screenshots at 3 breakpoints against `design/baselines/`; rc 1 on serious/critical violations, diff above `limiarDiff`, a missing baseline or a failed performance budget; writes `design/relatorio.json`. rc 3 = no browser/Playwright/axe (never green). Baselines change only with `--atualizar-baselines` (logged in the SP with `--sp`).
 - Playwright and `@axe-core/playwright` are dev tools of the target project, never dependencies of this package.
 - `sp-gates.py <SP> --repo R` injects both only when the SP frontmatter has `ui: sim`: `ds-lint` blocking; `ds-verify` blocking when Playwright is installed in the repo, otherwise advisory with a warning.

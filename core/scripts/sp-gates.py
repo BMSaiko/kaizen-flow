@@ -142,7 +142,8 @@ def gates_ui(repo):
     aqui = Path(__file__).resolve().parent
     py = f'"{sys.executable}"'
     verify = f'{py} -I "{aqui / "ds-verify.py"}" --dir .'
-    return [(f'{py} -I "{aqui / "ds-lint.py"}" --dir .', "bloqueante"),
+    import kf_ponte
+    return [(f'"{kf_ponte.kf_bin() or "kf"}" ds-lint --dir .', "bloqueante"),
             (verify, "bloqueante" if _browser_disponivel(repo) else "consultivo")]
 
 

@@ -8,11 +8,9 @@ import struct
 import zlib
 from pathlib import Path
 
-import pytest
 from sp_carregar import carregar
 
 AQUI = Path(__file__).resolve().parent
-ds_lint = carregar(AQUI / "ds-lint.py")
 ds_verify = carregar(AQUI / "ds-verify.py")
 sp_gates = carregar(AQUI / "sp-gates.py", "sp_gates", fresco=True)
 
@@ -25,61 +23,6 @@ def _png(w, h, cor):
     raw = b"".join(b"\x00" + bytes(cor) * w for _ in range(h))
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) \
         + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
-
-
-# --- ds-lint -----------------------------------------------------------------
-
-def _proj(tmp_path, css):
-    (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "app.css").write_text(css, encoding="utf-8")
-    return tmp_path
-
-
-def test_lint_literal_de_cor_rc1_com_ficheiro_linha(tmp_path, capsys):
-    p = _proj(tmp_path, ".a {\n  color: #ff0000;\n}\n")
-    assert ds_lint.main(["--dir", str(p)]) == 1
-    assert "src/app.css:2" in capsys.readouterr().out.replace("\\", "/")
-
-
-def test_lint_token_aceite_rc0(tmp_path):
-    p = _proj(tmp_path, ".a { color: var(--color-primary); padding: var(--space-4); margin: 0; }\n")
-    assert ds_lint.main(["--dir", str(p)]) == 0
-
-
-@pytest.mark.parametrize("linha", [
-    "background: rgb(1, 2, 3);",
-    "background: hsl(10 20% 30%);",
-    "padding: 13px;",
-    "gap: 1.5rem;",
-    "font-size: 17px;",
-    "font-family: Arial, sans-serif;",
-])
-def test_lint_deteta_literais(tmp_path, linha):
-    p = _proj(tmp_path, f".a {{ {linha} }}\n")
-    assert ds_lint.main(["--dir", str(p)]) == 1
-
-
-def test_lint_tsx_e_html_inline(tmp_path):
-    (tmp_path / "a.tsx").write_text('const x = <div style={{ color: "#abc" }} />;\n', encoding="utf-8")
-    (tmp_path / "b.html").write_text('<p style="margin: 8px">x</p>\n', encoding="utf-8")
-    achados = ds_lint.lint(tmp_path)
-    assert {a[0] for a in achados} == {"a.tsx", "b.html"}
-
-
-def test_lint_ignora_tokens_node_modules_e_marca_ignore(tmp_path):
-    (tmp_path / "design").mkdir()
-    (tmp_path / "design" / "tokens.css").write_text(":root { --c: #fff; }\n", encoding="utf-8")
-    (tmp_path / "node_modules").mkdir()
-    (tmp_path / "node_modules" / "x.css").write_text("a { color: #fff }\n", encoding="utf-8")
-    (tmp_path / "ok.css").write_text("a { color: #fff } /* ds-lint-ignore */\n", encoding="utf-8")
-    assert ds_lint.main(["--dir", str(tmp_path)]) == 0
-
-
-def test_lint_corrigido_para_token_passa(tmp_path):
-    p = _proj(tmp_path, ".a { color: #ff0000; }\n")
-    assert ds_lint.main(["--dir", str(p)]) == 1
-    (p / "src" / "app.css").write_text(".a { color: var(--color-danger); }\n", encoding="utf-8")
-    assert ds_lint.main(["--dir", str(p)]) == 0
 
 
 # --- ds-verify ---------------------------------------------------------------

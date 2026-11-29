@@ -11,12 +11,12 @@ O design system é do projeto-alvo: `DESIGN.md` (porquê e como) e `design/token
 
 | Passo | Comando |
 |---|---|
-| Criar | `python -I scripts/ds-init.py <projeto> [--primaria #hex] [--neutra #hex]` (nunca sobrescreve sem `--force`) |
-| Validar | `python -I scripts/ds-validate.py [--dir D]`: schema DTCG, `{alias}` resolúveis, contraste, escalas; rc 1 lista as falhas |
-| Exportar | `python -I scripts/ds-export.py [--dir D] [--out D]`: `tokens.css` (claro/escuro) e `tailwind.preset.js`; recusa tokens inválidos |
-| Lint | `python -I scripts/ds-lint.py [--dir D]`: literais de cor/espaçamento/tipografia fora dos tokens; rc 1 |
+| Criar | `kf ds-init <projeto> [--primaria #hex] [--neutra #hex]` (nunca sobrescreve sem `--force`) |
+| Validar | `kf ds-validate [--dir D]`: schema DTCG, `{alias}` resolúveis, contraste, escalas; rc 1 lista as falhas |
+| Exportar | `kf ds-export [--dir D] [--out D]`: `tokens.css` (claro/escuro) e `tailwind.preset.js`; recusa tokens inválidos |
+| Lint | `kf ds-lint [--dir D]`: literais de cor/espaçamento/tipografia fora dos tokens; rc 1 |
 | Verificar UI | `python -I scripts/ds-verify.py [--dir D] [--atualizar-baselines]`: axe, screenshots vs baselines; rc 3 sem browser |
-| Linting | `python -I scripts/ds-lint.py [--dir D]`: literais fora dos tokens; rc 1 |
+| Linting | `kf ds-lint [--dir D]`: literais fora dos tokens; rc 1 |
 | Verificar UI | `python -I scripts/ds-verify.py [--dir D] [--atualizar-baselines]`: axe, screenshots vs baselines; rc 3 sem browser |
 
 CLI equivalente: `kaizen ds init|validate|export|lint|verify`.
