@@ -51,8 +51,8 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `herdr-spike-agent.py` | python |  |  |
 | `herdr_fake.py` | python |  |  |
 | `herdr_ops.py` | python |  |  |
-| `kaizen_config.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-config` serve os comandos `kf`; leitores em caminho quente |
-| `kaizen_engine.py` | python |  |  |
+| `kaizen_config.py` | python |  | biblioteca: fica em Python (ADR 0008, emendado pelo 0009); crate `kf-config` serve os comandos `kf`; leitores em caminho quente |
+| `kaizen_engine.py` | python |  | biblioteca: fica em Python (ADR 0009, caminho quente ~0,02 ms vs ~1,5-2 ms/chamada `kf`); crate `kf-engine` + `kf engine`, paridade em `test_kf_engine_paridade.py` |
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
 | `kaizen_hooks.py` | python |  | subprocess: orquestração, fica em Python |
 | `kf_demo_factory.py` | python |  |  |
@@ -80,7 +80,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard, handoff e handoff_resume (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
 | `michi-checkpoint.py` | em-migração |  | portado em `kf michi-checkpoint` (crate `kf-michi`, paridade 24 cenários em repos git reais: rc, stdout, store e árvore); `KF_RS=michi-checkpoint`; `.py` fica como fallback |
 | `michi_handoff_auto.py` | python |  |  |
-| `modelos.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-modelos`; só `cli_args` delega (`KF_RS=modelos`) |
+| `modelos.py` | python |  | biblioteca: fica em Python (ADR 0009); crate `kf-modelos` (`pi_cmd`, `endpoint_env`, `contexto_efetivo`); só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  |  |
 | `parity.py` | python |  |  |
@@ -135,7 +135,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_fila_vigiar.py` | python |  |  |
 | `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |
 | `sp_journal.py` | python |  |  |
-| `sp_leitura.py` | python |  |  |
+| `sp_leitura.py` | python |  | biblioteca: fica em Python (ADR 0009); `kf engine frontmatter` tem paridade |
 | `sp_list_mod.py` | python |  |  |
 | `sp_painel_estado.py` | python |  |  |
 | `sp_progresso.py` | python |  |  |
@@ -161,7 +161,7 @@ Autorização do BMS: SP `kaizenflow-fechar-portados-2026-11-29` (programa `kaiz
 
 ## Decisão final das bibliotecas
 
-As bibliotecas `kaizen_config`, `modelos` e `sp_disco` **ficam em Python** (ADR 0008): a paridade existe só na fronteira CLI (`kf config|modelos|disco --json`), não na API dos módulos, e os importadores Python estão em caminho quente. Nenhum `.py` de biblioteca é marcado `rust`, convertido em shim ou apagado sem autorização explícita do BMS (`docs/rust-migracao-relatorio.md`, §Em aberto).
+As bibliotecas `kaizen_config`, `modelos`, `sp_disco` e `kaizen_engine` **ficam em Python** (ADR 0008, emendado pelo 0009: API completa em Rust, módulos quentes ficam `python`): a paridade existe só na fronteira CLI (`kf config|modelos|disco --json`), não na API dos módulos, e os importadores Python estão em caminho quente. Nenhum `.py` de biblioteca é marcado `rust`, convertido em shim ou apagado sem autorização explícita do BMS (`docs/rust-migracao-relatorio.md`, §Em aberto).
 
 ## Binário `kf` fresco nos testes de paridade
 

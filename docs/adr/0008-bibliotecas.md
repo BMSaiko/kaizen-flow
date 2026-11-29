@@ -1,5 +1,7 @@
 # ADR 0008: bibliotecas `kaizen_config`, `modelos`, `sp_disco`: ficam em Python
 
+> **Emendado pelo [ADR 0009](0009-bibliotecas-rust.md)** (2026-11-29): API completa em Rust, medição renovada; módulos in-process mantidos.
+
 **Estado:** aceite (2026-11-29) · **Contexto:** SP `kaizenflow-rust-remocao-py-bibliotecas-2026-11-28`, fecho da frente das bibliotecas do programa de migração por fronteira de processo (filho de `kaizenflow-rust-migracao-2026-11-27`, decisão final em `docs/rust-migracao-relatorio.md`).
 
 ## Decisão

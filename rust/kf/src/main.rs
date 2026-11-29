@@ -98,6 +98,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("engine") => {
+            let (out, err, rc) = kf_engine::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("modelos") => {
             let (out, err, rc) = kf_modelos::run(&args[1..]);
             print!("{out}");
@@ -187,7 +193,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-resumo|sp-visao|sp-prova|plan-validate|sp-fila|config|modelos|disco|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-resumo|sp-visao|sp-prova|plan-validate|sp-fila|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init>");
             ExitCode::from(2)
         }
     }
