@@ -56,7 +56,7 @@ def test_main_devolve_1_e_imprime_o_diff(tmp_path, capsys):
     assert "DIFF m" in capsys.readouterr().out
 
 
-_COMPILADO = set()
+_COMPILADO: set[tuple[str, str]] = set()
 
 
 def _kf_bin():
