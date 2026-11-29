@@ -5,7 +5,7 @@ Programa: migração gradual para o binário `kf` (Rust), por fronteira de proce
 ## Features novas
 
 1. **Folha pura** (0 `subprocess`, 0 terminal/WezTerm, só entrada → saída): escrever em Rust (`rust/`).
-2. **Orquestração** (subprocess, painéis, terminal): fica em Python, com contrato escrito: argv, stdout (JSON onde existir), rc e ficheiros tocados.
+2. **Orquestração** (subprocess, painéis, terminal): portada só quando não depende de bibliotecas Python (`kf pr-watch`, `kf pr-fechar`, `kf hooks fire`, `kf release`, crate `kf-orq`); o resto fica em Python, com contrato escrito em `docs/contratos-orquestracao.md`: argv, stdout (JSON onde existir), rc e ficheiros tocados.
 3. Em dúvida: é orquestração.
 
 ## Congelamento
@@ -99,7 +99,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-escalao.py` | rust | 2fd67e11eb55afb2d479ef84da6ef4b6da4109ae4752ca15d73ba7339d06bcb0 | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
 | `sp-estado.py` | python |  |  |
 | `sp-execucao.py` | python |  |  |
-| `sp-fechar.py` | python |  |  |
+| `sp-fechar.py` | python |  | orquestra painéis/estado via bibliotecas Python (`painel_backend`, `sp_painel_estado`, `kaizen_engine`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `sp-fila-vigiar.py` | python |  | orquestra painéis/git via bibliotecas Python (`painel_backend`, `sp_painel_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `sp-fila.py` | python |  | orquestrador: fica em Python; delega a lógica pura nos módulos `sp_fila_*` |
 | `sp-gates.py` | python |  |  |
@@ -113,7 +113,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-prova.py` | rust | 11d6e617142595b6331852ffddf697bef52796443e3edccbd7f0a4c6ad773871 | portado em `kf sp-prova` (paridade 25 casos; raiz por defeito = cwd); `KF_RS=sp-prova`; `.py` fica como fallback |
 | `sp-provas.py` | python |  |  |
 | `sp-report.py` | python |  |  |
-| `sp-resume.py` | python |  |  |
+| `sp-resume.py` | python |  | orquestra painéis/estado via bibliotecas Python (`painel_backend`, `sp_painel_estado`, `kaizen_engine`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `sp-resumo.py` | em-migração |  | portado em `kf sp-resumo` (paridade 22 casos, `test_kf_sp_resumo_parity.py`; exige `--root`); `KF_RS=sp-resumo`; shim e `rust`+sha256 no fecho |
 | `sp-revisor.py` | python |  |  |
 | `sp-validate-hook.py` | rust | a427bd89ea95168a6c5d1f6a244bb96584fb015204c8d401cc01035b0ba11cf1 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |

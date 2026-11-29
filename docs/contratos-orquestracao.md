@@ -73,3 +73,10 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 - stdout igual ao `.py` (versão, secção do CHANGELOG, prova dos gates, URL do PR); rc 0 ok, 1 gate vermelho, 2 nada a lançar, 3 sem `--confirmo`, 4 recusado, 5 git/gh falhou.
 - Ficheiros tocados: `package.json` (primeira ocorrência de `"version"`), `CHANGELOG.md`; ramo `agent/release-x-y-z`; tag `vX.Y.Z` só em `publish`.
 - Paridade: `core/scripts/test_orq_release_paridade.py` (repos git reais em tmp, origem bare, `gh` falso): 15 casos.
+
+## `sp-resume.py` e `sp-fechar.py` (decisão: ficam `python`)
+
+- `sp-resume.py` (297 linhas): além de `kf_erros`/`sp_disco`/`sp_journal`, usa `sp_painel_estado` (pausa por quota/rede) e `sp-preflight.py` (pré-voo, carregado por `sp_carregar`); `--restart` e `--lock` mexem em estado partilhado com o resto do michi (Python).
+- `sp-fechar.py` (486 linhas): `painel_backend`, `kaizen_engine`, `kf_ligados`, `wt_redirect`, `sp_fila_estado`, `sp_painel_estado`; fecha painéis e grava estado da fila.
+- Régua «só portar o que não depende de bibliotecas Python»: nenhum cumpre sem reimplementar ou chamar o Python por processo em cada passo (ADR 0001, 0007, 0008). Reabrir quando `painel_backend` e `sp_painel_estado` tiverem porte Rust.
+- Superfície a preservar: `sp-resume [<slug>] [--from F] [--restart [--sim]] [--lock|--unlock]`, rc 0/1/2 (EC-043, EC-016/017, EC-067); `sp-fechar <slug>`.
