@@ -103,7 +103,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-fila.py` | python |  | orquestrador: fica em Python; delega a lógica pura nos módulos `sp_fila_*` |
 | `sp-gates.py` | python |  |  |
 | `sp-handoff.py` | python |  |  |
-| `sp-list.py` | em-migração |  | portado em `kf sp-list` (paridade 16 casos; `KF_HOJE` fixa a data); o dispatcher só entrega ao `kf` com `--root`, `--tipo sp` e `--repo` em `--tree-closed`; aviso do `sp-envelhecer` fica no Python; `KF_RS=sp-list`; `.py` fica como fallback |
+| `sp-list.py` | rust | 44f5099bc2199d164381f5198ba1f03cd51e90b54ea3d19721bb5e0a8af302e8 | portado em `kf sp-list` (paridade 16 casos; `KF_HOJE` fixa a data); o dispatcher só entrega ao `kf` com `--root`, `--tipo sp` e `--repo` em `--tree-closed`; aviso do `sp-envelhecer` fica no Python; `KF_RS=sp-list`; `.py` fica como fallback |
 | `sp-metricas.py` | python |  |  |
 | `sp-move.py` | python |  |  |
 | `sp-new.py` | python |  |  |

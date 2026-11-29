@@ -38,6 +38,24 @@ def delegar(cmd: str, args: list[str] | None = None, so_se: Callable[[list[str]]
         return None
 
 
+def _tem(args: list[str], flag: str) -> bool:
+    return any(a == flag or a.startswith(f"{flag}=") for a in args)
+
+
+def sp_list_cobre(args: list[str]) -> bool:
+    """Argv que o `kf sp-list` cobre (espelha `RUST_SO_SE` de `bin/kf-dispatch.js`): com `--root`, `--tipo sp`, e
+    `--tree-closed` só com `--repo`. O resto fica no Python (raiz por omissão, aviso do sp-envelhecer)."""
+    valor = "sp"
+    for i, a in enumerate(args):
+        if a == "--tipo":
+            valor = args[i + 1] if i + 1 < len(args) else ""
+            break
+        if a.startswith("--tipo="):
+            valor = a.split("=", 1)[1]
+            break
+    return _tem(args, "--root") and valor == "sp" and (not _tem(args, "--tree-closed") or _tem(args, "--repo"))
+
+
 if __name__ == "__main__":
     print("módulo importado; sem execução direta", file=sys.stderr)
     sys.exit(2)

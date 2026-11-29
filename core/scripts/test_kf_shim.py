@@ -52,3 +52,15 @@ def test_oserror_devolve_none(com_bin):
     def falha(cmd):
         raise OSError("sem exec")
     assert kf_shim.delegar("da-stop", [], run=falha) is None
+
+
+@pytest.mark.parametrize("args,esperado", [
+    (["--root", "x"], True),
+    ([], False),
+    (["--root", "x", "--tipo", "dr"], False),
+    (["--root", "x", "--tipo=sp"], True),
+    (["--root", "x", "--tree-closed"], False),
+    (["--root", "x", "--tree-closed", "--repo", "r"], True),
+])
+def test_sp_list_cobre(args, esperado):
+    assert kf_shim.sp_list_cobre(args) is esperado
