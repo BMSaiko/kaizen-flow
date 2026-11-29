@@ -169,7 +169,8 @@ def test_guardar_python_e_kf_escrevem_os_mesmos_bytes(tmp_path):
     assert py.read_bytes() == rs.read_bytes()
 
 
-def test_concorrencia_cruzada_python_x_kf_um_so_ganha(tmp_path):
+@pytest.mark.parametrize("rep", [1, 2, 3])  # repetição 3×: a corrida não pode ser instável
+def test_concorrencia_cruzada_python_x_kf_um_so_ganha(tmp_path, rep):
     """Processos Python e `kf` disputam o mesmo lock de SP; exatamente um ganha, os outros recebem LockOcupado (rc 3)."""
     import subprocess
     kf = _kf()
