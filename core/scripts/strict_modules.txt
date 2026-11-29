@@ -60,3 +60,6 @@ core/scripts/sp-list.py
 core/scripts/sp_indice.py
 core/scripts/kf_rust_latencia.py
 core/scripts/kf_rust_metricas.py
+core/scripts/kf_shim.py
+~core/scripts/plan-validate.py
+~core/scripts/sp-validate.py

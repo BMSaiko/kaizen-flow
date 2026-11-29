@@ -11,6 +11,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -21,29 +22,34 @@ def kf_bin() -> str | None:
     return next((c for c in cands if c and Path(c).is_file()), None)
 
 
+def _binario(args: list[str], so_se: Callable[[list[str]], bool] | None) -> str | None:
+    """Caminho do `kf` se a delegação está ativa para este argv; senão None."""
+    if os.environ.get("KF_RS", "").strip().lower() in {"0", "off"}:
+        return None
+    if so_se is not None and not so_se(args):
+        return None
+    return kf_bin()
+
+
 def delegar(cmd: str, args: list[str] | None = None, so_se: Callable[[list[str]], bool] | None = None,
-            run: Callable[..., object] = subprocess.run, recuar_se_erro: bool = False) -> int | None:
+            run: Callable[..., Any] = subprocess.run, recuar_se_erro: bool = False) -> int | None:
     """rc de `kf <cmd> <args>` ou None (desligado por `KF_RS`, argv fora do que o `kf` cobre, binário ausente).
 
     `recuar_se_erro`: o `kf` corre com a saída capturada e só um rc 0 é emitido; com rc≠0 devolve None e o Python
     repete (para scripts com registo de erros em `kf_errlog`, que o `kf` não faz). Só para scripts sem stdin."""
     args = sys.argv[1:] if args is None else args
-    if os.environ.get("KF_RS", "").strip().lower() in {"0", "off"}:
-        return None
-    if so_se is not None and not so_se(args):
-        return None
-    kf = kf_bin()
+    kf = _binario(args, so_se)
     if not kf:
         return None
     try:
-        if not recuar_se_erro:
-            return run([kf, cmd, *args]).returncode  # type: ignore[attr-defined]
-        r = run([kf, cmd, *args], capture_output=True)
+        r = run([kf, cmd, *args], **({"capture_output": True} if recuar_se_erro else {}))
     except OSError:
         return None
-    if r.returncode != 0:  # type: ignore[attr-defined]
+    if not recuar_se_erro:
+        return int(r.returncode)
+    if r.returncode != 0:
         return None
-    for fluxo, dados in ((sys.stdout, r.stdout), (sys.stderr, r.stderr)):  # type: ignore[attr-defined]
+    for fluxo, dados in ((sys.stdout, r.stdout), (sys.stderr, r.stderr)):
         fluxo.flush()
         fluxo.buffer.write(dados)
         fluxo.flush()

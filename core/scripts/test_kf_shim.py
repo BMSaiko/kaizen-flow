@@ -85,3 +85,25 @@ def test_recuar_se_erro_rc_zero_emite_saida(com_bin, capfdbinary):
 def test_recuar_se_erro_rc_nao_zero_devolve_none(com_bin, capfdbinary):
     assert kf_shim.delegar("sp-validate", [], run=lambda cmd, **kw: RC(2, b"x", b"y"), recuar_se_erro=True) is None
     assert capfdbinary.readouterr() == (b"", b"")
+
+
+SHIMS = ["context-guard", "da-stop", "dr-check", "plan-validate", "sp-escalao", "sp-list", "sp-prova",
+         "sp-validate-hook", "sp-validate"]
+
+
+@pytest.mark.parametrize("nome", SHIMS)
+def test_main_do_script_sai_com_o_rc_do_kf(nome, monkeypatch):
+    import runpy
+    monkeypatch.setattr(kf_shim, "delegar", lambda *a, **k: 7)
+    monkeypatch.setattr(sys, "argv", [nome])
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(str(Path(__file__).resolve().parent / f"{nome}.py"), run_name="__main__")
+    assert e.value.code == 7
+
+
+def test_main_do_kf_shim_nao_executa(capsys):
+    import runpy
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(str(Path(__file__).resolve().parent / "kf_shim.py"), run_name="__main__")
+    assert e.value.code == 2
+    assert "sem execução direta" in capsys.readouterr().err
