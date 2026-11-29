@@ -78,7 +78,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_term_orq.py` | python |  |  |
 | `kf_version.py` | em-migração |  | portado em `kf version` (`kf-core`); paridade pelo canário `test_parity.py::test_caso_version_py_vs_kf_real` (1 caso: a função só lê `package.json`); `KF_RS=version`; `.py` fica como fallback |
 | `loop_estado.py` | python |  |  |
-| `michi-checkpoint.py` | python |  |  |
+| `michi-checkpoint.py` | em-migração |  | portado em `kf michi-checkpoint` (crate `kf-michi`, paridade 24 cenários em repos git reais: rc, stdout, store e árvore); `KF_RS=michi-checkpoint`; `.py` fica como fallback |
 | `michi_handoff_auto.py` | python |  |  |
 | `modelos.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-modelos`; só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
