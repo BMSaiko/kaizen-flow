@@ -471,3 +471,11 @@ def test_cmd_resolve_model_imprime_texto_json_e_aviso(capsys, monkeypatch):
     monkeypatch.setattr(modelos, "resolve_model", lambda d, n: (["x"], "aviso!"))
     assert modelos._cmd_resolve_model(ns, data) == 0
     assert "aviso!" in capsys.readouterr().err
+
+
+def test_modelos_free_reais_usam_sufixo_free():
+    """Sem o sufixo `:free` o OpenRouter cobra (403 com chave a 0 USD)."""
+    data = json.loads((Path(__file__).resolve().parent.parent / ".claude" / "modelos.json").read_text(encoding="utf-8"))
+    free = {k: m for k, m in data["modelos"].items() if m.get("free")}
+    assert free
+    assert all(m["model"].endswith(":free") for m in free.values()), free
