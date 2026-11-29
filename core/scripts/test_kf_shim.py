@@ -64,3 +64,24 @@ def test_oserror_devolve_none(com_bin):
 ])
 def test_sp_list_cobre(args, esperado):
     assert kf_shim.sp_list_cobre(args) is esperado
+
+
+def test_sem_args():
+    assert kf_shim.sem_args([]) is True
+    assert kf_shim.sem_args(["--local"]) is False
+
+
+class RC:
+    def __init__(self, rc, out=b"", err=b""):
+        self.returncode, self.stdout, self.stderr = rc, out, err
+
+
+def test_recuar_se_erro_rc_zero_emite_saida(com_bin, capfdbinary):
+    assert kf_shim.delegar("sp-validate", [], run=lambda cmd, **kw: RC(0, b"ok\n", b"w\n"), recuar_se_erro=True) == 0
+    out, err = capfdbinary.readouterr()
+    assert out == b"ok\n" and err == b"w\n"
+
+
+def test_recuar_se_erro_rc_nao_zero_devolve_none(com_bin, capfdbinary):
+    assert kf_shim.delegar("sp-validate", [], run=lambda cmd, **kw: RC(2, b"x", b"y"), recuar_se_erro=True) is None
+    assert capfdbinary.readouterr() == (b"", b"")

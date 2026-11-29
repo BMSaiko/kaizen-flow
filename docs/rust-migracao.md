@@ -31,7 +31,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `avisos_caixa.py` | python |  |  |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | python |  |  |
-| `context-guard.py` | rust | 9c2255dc57c36c2af77c62e763a7c195af7c5a1efd930856da2ffdd01c9dd270 | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
+| `context-guard.py` | rust | 4d71e6a8c2e9c3ccdf73752f04bbc915bd814fc96fbfbd607d7efd7d8724eada | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
 | `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
 | `doc-list.py` | python |  |  |
 | `doc-move.py` | python |  |  |
@@ -95,7 +95,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-cobertura-diff.py` | python |  |  |
 | `sp-decompor.py` | python |  |  |
 | `sp-envelhecer.py` | python |  |  |
-| `sp-escalao.py` | rust | e8161746151a139e0af8d3a32e6344874f09e48d7de60b52119efa4dbb4fcf80 | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
+| `sp-escalao.py` | rust | 2fd67e11eb55afb2d479ef84da6ef4b6da4109ae4752ca15d73ba7339d06bcb0 | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
 | `sp-estado.py` | python |  |  |
 | `sp-execucao.py` | python |  |  |
 | `sp-fechar.py` | python |  |  |
@@ -109,14 +109,14 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-new.py` | python |  |  |
 | `sp-organize.py` | python |  |  |
 | `sp-preflight.py` | python |  |  |
-| `sp-prova.py` | rust | 2b4b74eb8ac4c6d329d66c70453e2c2cb6edf20e2b9288d2e92e29678f732f9f | portado em `kf sp-prova` (paridade 25 casos; raiz por defeito = cwd); `KF_RS=sp-prova`; `.py` fica como fallback |
+| `sp-prova.py` | rust | 11d6e617142595b6331852ffddf697bef52796443e3edccbd7f0a4c6ad773871 | portado em `kf sp-prova` (paridade 25 casos; raiz por defeito = cwd); `KF_RS=sp-prova`; `.py` fica como fallback |
 | `sp-provas.py` | python |  |  |
 | `sp-report.py` | python |  |  |
 | `sp-resume.py` | python |  |  |
 | `sp-resumo.py` | python |  |  |
 | `sp-revisor.py` | python |  |  |
 | `sp-validate-hook.py` | rust | a427bd89ea95168a6c5d1f6a244bb96584fb015204c8d401cc01035b0ba11cf1 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
-| `sp-validate.py` | rust | b0361fbf1fc04c580c8573a6ec3d8dd306344b178abe61dba720e6ba69b87ee1 | portado em `kf sp-validate` (paridade 133 casos, crate `kf-sp`); `KF_RS=sp-validate`; `.py` fica como fallback |
+| `sp-validate.py` | rust | 14b6beb528fe2f45283bda585234f8920cc80001ccb48220db081edad7fad7af | portado em `kf sp-validate` (paridade 133 casos, crate `kf-sp`); `KF_RS=sp-validate`; `.py` fica como fallback |
 | `sp-vigia.py` | python |  |  |
 | `sp-visao.py` | python |  |  |
 | `sp_aprovacao.py` | python |  |  |

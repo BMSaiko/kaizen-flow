@@ -22,8 +22,11 @@ def kf_bin() -> str | None:
 
 
 def delegar(cmd: str, args: list[str] | None = None, so_se: Callable[[list[str]], bool] | None = None,
-            run: Callable[..., object] = subprocess.run) -> int | None:
-    """rc de `kf <cmd> <args>` ou None (desligado por `KF_RS`, argv fora do que o `kf` cobre, binário ausente)."""
+            run: Callable[..., object] = subprocess.run, recuar_se_erro: bool = False) -> int | None:
+    """rc de `kf <cmd> <args>` ou None (desligado por `KF_RS`, argv fora do que o `kf` cobre, binário ausente).
+
+    `recuar_se_erro`: o `kf` corre com a saída capturada e só um rc 0 é emitido; com rc≠0 devolve None e o Python
+    repete (para scripts com registo de erros em `kf_errlog`, que o `kf` não faz). Só para scripts sem stdin."""
     args = sys.argv[1:] if args is None else args
     if os.environ.get("KF_RS", "").strip().lower() in {"0", "off"}:
         return None
@@ -33,9 +36,23 @@ def delegar(cmd: str, args: list[str] | None = None, so_se: Callable[[list[str]]
     if not kf:
         return None
     try:
-        return run([kf, cmd, *args]).returncode  # type: ignore[attr-defined]
+        if not recuar_se_erro:
+            return run([kf, cmd, *args]).returncode  # type: ignore[attr-defined]
+        r = run([kf, cmd, *args], capture_output=True)
     except OSError:
         return None
+    if r.returncode != 0:  # type: ignore[attr-defined]
+        return None
+    for fluxo, dados in ((sys.stdout, r.stdout), (sys.stderr, r.stderr)):  # type: ignore[attr-defined]
+        fluxo.flush()
+        fluxo.buffer.write(dados)
+        fluxo.flush()
+    return 0
+
+
+def sem_args(args: list[str]) -> bool:
+    """Só o modo sem argumentos (ex.: hook que lê o JSON do stdin); com opções fica no Python."""
+    return not args
 
 
 def _tem(args: list[str], flag: str) -> bool:
