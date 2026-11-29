@@ -8,6 +8,7 @@ import pytest
 DOC = Path(__file__).resolve().parents[2] / "docs" / "rust-migracao.md"
 SCRIPTS = Path(__file__).resolve().parent
 ESTADOS = {"python", "em-migração", "rust"}
+LEGADO = SCRIPTS / "python_legado.txt"
 
 # o doc só existe no kaizen-flow; no vault (sync --to-vault) o teste não se aplica
 if not DOC.exists():
@@ -31,9 +32,18 @@ def scripts_nao_teste(scripts_dir):
     return {p.name for p in Path(scripts_dir).glob("*.py") if not p.name.startswith("test_")}
 
 
-def verificar(tabela, scripts_dir):
-    """Lista de erros; vazia se a tabela está coerente com `scripts_dir`."""
+def ler_legado(path):
+    return {l.strip() for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")}
+
+
+def verificar(tabela, scripts_dir, legado=None):
+    """Lista de erros; vazia se a tabela está coerente com `scripts_dir`.
+
+    Com `legado`, só os `.py` dessa lista podem estar em `python`: código novo do kf é Rust."""
     erros = []
+    if legado is not None:
+        erros += [f"{n}: .py novo em `python`; código novo do kf é Rust (ver docs/rust-migracao.md)"
+                  for n, (estado, _) in sorted(tabela.items()) if estado == "python" and n not in legado]
     existentes = scripts_nao_teste(scripts_dir)
     erros += [f"{n}: script sem entrada na tabela" for n in sorted(existentes - tabela.keys())]
     for nome, (estado, sha) in sorted(tabela.items()):
@@ -49,7 +59,7 @@ def verificar(tabela, scripts_dir):
 
 
 def test_tabela_coerente_com_scripts():
-    assert verificar(ler_tabela(DOC), SCRIPTS) == []
+    assert verificar(ler_tabela(DOC), SCRIPTS, ler_legado(LEGADO)) == []
 
 
 def test_estado_invalido_falha(tmp_path):
@@ -83,3 +93,14 @@ def test_rust_editado_falha(tmp_path):
 
 def test_rust_sem_py_passa(tmp_path):
     assert verificar({"a.py": ("rust", "0" * 64)}, tmp_path) == []
+
+
+def test_py_novo_em_python_falha(tmp_path):
+    (tmp_path / "novo.py").write_text("x = 1\n")
+    erros = verificar({"novo.py": ("python", "")}, tmp_path, legado={"velho.py"})
+    assert any("código novo do kf é Rust" in e for e in erros)
+
+
+def test_py_legado_em_python_passa(tmp_path):
+    (tmp_path / "velho.py").write_text("x = 1\n")
+    assert verificar({"velho.py": ("python", "")}, tmp_path, legado={"velho.py"}) == []
