@@ -1,4 +1,6 @@
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,10 +56,31 @@ def test_main_devolve_1_e_imprime_o_diff(tmp_path, capsys):
     assert "DIFF m" in capsys.readouterr().out
 
 
+_COMPILADO = set()
+
+
 def _kf_bin():
+    """`kf` fresco: `KF_BIN` tal e qual; senão `cargo build --release` (incremental, no-op se fresco) uma vez por sessão.
+
+    Sem `cargo`: falha com a instrução (não salta); None só sem fontes Rust nem binário.
+    """
+    explicito = os.environ.get("KF_BIN", "")
+    if explicito and Path(explicito).is_file():
+        return explicito
     exe = "kf.exe" if os.name == "nt" else "kf"
-    cands = [os.environ.get("KF_BIN", ""), *(str(ROOT / "rust" / "target" / t / exe) for t in ("release", "debug"))]
-    return next((c for c in cands if c and Path(c).is_file()), None)
+    rust = ROOT / "rust"
+    release = rust / "target" / "release" / exe
+    if not (rust / "Cargo.toml").is_file():
+        return str(release) if release.is_file() else None
+    if str(rust) not in _COMPILADO:
+        cargo = shutil.which("cargo")
+        if not cargo:
+            pytest.fail("binário kf não verificável sem `cargo`: corre `cargo build --release --manifest-path rust/Cargo.toml` ou define KF_BIN", pytrace=False)
+        r = subprocess.run([cargo, "build", "--release", "--manifest-path", str(rust / "Cargo.toml")], capture_output=True, text=True)
+        if r.returncode:
+            pytest.fail(f"cargo build falhou (rc {r.returncode}): {(r.stderr or r.stdout).strip()[-500:]}", pytrace=False)
+        _COMPILADO.add(str(rust))
+    return str(release)
 
 
 def test_caso_version_py_vs_kf_real():
