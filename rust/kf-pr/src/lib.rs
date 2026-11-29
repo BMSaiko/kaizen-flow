@@ -181,7 +181,7 @@ pub fn corpo(sp: &str, review: &Value, auditoria: Option<&str>, pacote: &str, ur
         partes.push(format!("Review: {} ao fim de {} iteração(ões)", g("veredicto"), g("iteracao")));
     }
     let prova = partes.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n");
-    let mut tpl = TEMPLATE.to_string();
+    let mut tpl = TEMPLATE.replace("\r\n", "\n");
     for (k, v) in [("feito", feito.as_str()), ("decisoes", if decisoes.is_empty() { "Sem decisões registadas." } else { &decisoes }), ("por_fazer", &por_fazer), ("prova", &prova)] {
         tpl = tpl.replace(&format!("{{{k}}}"), v);
     }
