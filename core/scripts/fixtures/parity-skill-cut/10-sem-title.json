@@ -1,0 +1,14 @@
+{
+ "name": "10-sem-title",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- a\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

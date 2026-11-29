@@ -1,0 +1,16 @@
+{
+ "name": "04-cabecalhos",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n\n### Um\ntexto\n### Dois: x.\ncorpo\n\n## Q\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

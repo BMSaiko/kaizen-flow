@@ -1,0 +1,16 @@
+{
+ "name": "08-sem-heading",
+ "args": [
+  "S/SKILL.md",
+  "## Nada",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- a\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

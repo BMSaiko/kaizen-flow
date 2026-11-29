@@ -1,0 +1,16 @@
+{
+ "name": "16-unicode",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "Título"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- **Ação já** é útil.\n- ção não\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

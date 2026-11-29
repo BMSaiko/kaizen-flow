@@ -1,0 +1,16 @@
+{
+ "name": "15-crlf",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\r\n- a\r\n- b\r\n\r\n## Q\r\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

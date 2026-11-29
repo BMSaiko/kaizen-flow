@@ -1,0 +1,16 @@
+{
+ "name": "18-label-espacos",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n-   muitos    espaços   aqui:\n- **negrito**\n  - sub-item\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

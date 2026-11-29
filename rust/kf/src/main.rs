@@ -112,6 +112,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("skill-cut") => {
+            let (out, err, rc) = kf_doc::skill_cut::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("ds-validate") => {
             let (out, err, rc) = kf_ds::run_validate(&args[1..]);
             print!("{out}");
@@ -141,7 +147,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco|doc-list|doc-move|ds-validate|ds-lint|ds-export|ds-init>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco|doc-list|doc-move|skill-cut|ds-validate|ds-lint|ds-export|ds-init>");
             ExitCode::from(2)
         }
     }

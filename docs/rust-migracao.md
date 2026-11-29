@@ -89,7 +89,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `pr_fechar.py` | python |  |  |
 | `pr_watch.py` | python |  |  |
 | `quality-ratchet.py` | python |  |  |
-| `skill-cut.py` | python |  |  |
+| `skill-cut.py` | em-migração |  | portado em `kf skill-cut` (módulo `kf-doc::skill_cut`, paridade 21 casos com conteúdo dos ficheiros); `KF_RS=skill-cut`; `.py` fica como fallback |
 | `sp-aprovar.py` | python |  |  |
 | `sp-autor.py` | python |  |  |
 | `sp-cobertura-diff.py` | python |  |  |

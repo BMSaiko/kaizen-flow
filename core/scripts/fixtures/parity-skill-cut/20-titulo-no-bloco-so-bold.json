@@ -1,0 +1,16 @@
+{
+ "name": "20-titulo-no-bloco-so-bold",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- sem **depois** bold\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

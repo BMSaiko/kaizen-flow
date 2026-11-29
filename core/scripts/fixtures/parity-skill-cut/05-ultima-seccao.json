@@ -1,0 +1,16 @@
+{
+ "name": "05-ultima-seccao",
+ "args": [
+  "S/SKILL.md",
+  "## Fim",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "# S\n\n## Fim\n- a\n- b"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

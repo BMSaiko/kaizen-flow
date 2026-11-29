@@ -1,0 +1,17 @@
+{
+ "name": "02-numbered",
+ "args": [
+  "S/SKILL.md",
+  "## Passos",
+  "S/references/p.md",
+  "--title",
+  "T",
+  "--numbered"
+ ],
+ "files": {
+  "S/SKILL.md": "# S\n\n## Passos\n\n1. **A** um\n2. B dois\n   mais\n3. C\n\n## Fim\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

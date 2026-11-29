@@ -1,6 +1,7 @@
 //! Porte de `doc_ops.py` + `doc-list.py` + `doc-move.py`: listar e mover DRs/DPs entre TODO/Doing/Done.
 //! Só com `--root` explícito (a raiz por omissão, via `kaizen_config`, fica no Python).
 
+pub mod skill_cut;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
