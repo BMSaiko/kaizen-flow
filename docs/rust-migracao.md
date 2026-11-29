@@ -33,9 +33,9 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `context-budget.py` | python |  |  |
 | `context-guard.py` | rust | 4d71e6a8c2e9c3ccdf73752f04bbc915bd814fc96fbfbd607d7efd7d8724eada | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
 | `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
-| `doc-list.py` | python |  |  |
-| `doc-move.py` | python |  |  |
-| `doc_ops.py` | python |  |  |
+| `doc-list.py` | em-migração |  | portado em `kf doc-list` (crate `kf-doc`, paridade 17 casos); `KF_RS=doc-list`; só com `--root`; `.py` fica como fallback |
+| `doc-move.py` | em-migração |  | portado em `kf doc-move` (crate `kf-doc`, paridade 18 casos); `KF_RS=doc-move`; só com `--root`; `.py` fica como fallback |
+| `doc_ops.py` | em-migração |  | biblioteca de sp-list/sp-move `--tipo dr|dp`; coberta por `kf-doc` (`doc-list`/`doc-move`); fica em Python como biblioteca |
 | `dr-check.py` | rust | 8f20268766a2f5b1dcf21461d617f1f5d9b39c70db792c0b7d1a09268f16df06 | portado em `kf dr-check` (paridade 17 casos); `KF_RS=dr-check`; `.py` fica como fallback |
 | `ds-export.py` | python |  |  |
 | `ds-init.py` | python |  |  |

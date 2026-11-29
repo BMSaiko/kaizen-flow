@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "done",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/Doing/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+ },
+ "name": "02-doing-para-done",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "args": [
+  "dp",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "x",
+  "p/dp/TODO/d.md": "x"
+ },
+ "name": "06-outro-tipo",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

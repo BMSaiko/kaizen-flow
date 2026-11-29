@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "doing",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": ""
+ },
+ "name": "16-ficheiro-vazio",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

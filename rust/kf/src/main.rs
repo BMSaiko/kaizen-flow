@@ -100,12 +100,24 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("doc-list") => {
+            let (out, err, rc) = kf_doc::run_list(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("doc-move") => {
+            let (out, err, rc) = kf_doc::run_move(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco|doc-list|doc-move>");
             ExitCode::from(2)
         }
     }

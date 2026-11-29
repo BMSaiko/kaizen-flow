@@ -1,0 +1,15 @@
+{
+ "args": [
+  "dp",
+  "--all",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dp/Doing/a.md": "x"
+ },
+ "name": "17-all-so-doing",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/são.md": "x",
+  "p/dr/TODO/zé.md": "x"
+ },
+ "name": "11-unicode",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

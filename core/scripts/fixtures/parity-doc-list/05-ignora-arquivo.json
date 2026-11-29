@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "--all",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/arquivo/TODO/z.md": "x",
+  "p/dr/TODO/y.md": "x"
+ },
+ "name": "05-ignora-arquivo",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "x",
+  "q/dr/TODO/a.md": "x",
+  "q/dr/Doing/b.md": "x"
+ },
+ "name": "07-dois-projetos",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "args": [
+  "xx",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "x"
+ },
+ "name": "15-tipo-invalido",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

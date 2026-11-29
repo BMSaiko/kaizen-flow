@@ -1,0 +1,12 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {},
+ "name": "01-vazio",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

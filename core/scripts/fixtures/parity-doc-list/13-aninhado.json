@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dp",
+  "--all",
+  "--root",
+  "."
+ ],
+ "files": {
+  "a/b/dp/Doing/x.md": "x",
+  "a/b/dp/Done/y.md": "x"
+ },
+ "name": "13-aninhado",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

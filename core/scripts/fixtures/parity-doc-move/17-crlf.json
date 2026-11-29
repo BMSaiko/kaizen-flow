@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "doing",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "---\r\nstatus: TODO\r\n---\r\nx\r\n"
+ },
+ "name": "17-crlf",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

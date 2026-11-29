@@ -52,6 +52,7 @@ dependencies = [
  "kf-config",
  "kf-core",
  "kf-disco",
+ "kf-doc",
  "kf-modelos",
  "kf-sp",
 ]
@@ -76,6 +77,10 @@ version = "0.4.0"
 dependencies = [
  "serde_json",
 ]
+
+[[package]]
+name = "kf-doc"
+version = "0.4.0"
 
 [[package]]
 name = "kf-modelos"

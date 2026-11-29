@@ -1,0 +1,15 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {
+  "dr/TODO/a.md": "x",
+  "p/dr/TODO/b.md": "x"
+ },
+ "name": "10-profundidade-curta",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

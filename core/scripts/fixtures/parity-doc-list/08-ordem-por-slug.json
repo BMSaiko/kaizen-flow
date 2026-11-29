@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/zeta.md": "x",
+  "p/dr/TODO/alfa.md": "x",
+  "p/dr/TODO/meio.md": "x"
+ },
+ "name": "08-ordem-por-slug",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

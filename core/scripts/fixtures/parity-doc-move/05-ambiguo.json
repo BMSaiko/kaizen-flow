@@ -1,0 +1,17 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "done",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n",
+  "q/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+ },
+ "name": "05-ambiguo",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

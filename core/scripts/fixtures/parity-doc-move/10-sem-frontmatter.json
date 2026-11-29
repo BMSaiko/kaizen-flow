@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "doing",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "so corpo\n"
+ },
+ "name": "10-sem-frontmatter",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

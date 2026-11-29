@@ -1,0 +1,14 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "doing"
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+ },
+ "name": "18-sem-root-rc2",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}
