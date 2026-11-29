@@ -1,0 +1,12 @@
+{
+ "name": "11-branco",
+ "args": [
+  "Demo",
+  "--primaria",
+  "#ffffff"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

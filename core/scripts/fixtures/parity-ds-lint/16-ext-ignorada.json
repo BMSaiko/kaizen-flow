@@ -1,0 +1,14 @@
+{
+ "name": "16-ext-ignorada",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.txt": "a{color:#fff}\n",
+  "b.md": "#fff\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

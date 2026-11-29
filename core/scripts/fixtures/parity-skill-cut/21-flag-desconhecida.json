@@ -1,0 +1,17 @@
+{
+ "name": "21-flag-desconhecida",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T",
+  "--x"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- a\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "--all",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/Outro/a.md": "x",
+  "p/dr/TODO/b.md": "x"
+ },
+ "name": "12-estado-invalido",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

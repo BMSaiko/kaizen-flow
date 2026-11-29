@@ -100,12 +100,60 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("doc-list") => {
+            let (out, err, rc) = kf_doc::run_list(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("doc-move") => {
+            let (out, err, rc) = kf_doc::run_move(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("quality-ratchet") => {
+            let (out, err, rc) = kf_quality::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("skill-cut") => {
+            let (out, err, rc) = kf_doc::skill_cut::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-validate") => {
+            let (out, err, rc) = kf_ds::run_validate(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-lint") => {
+            let (out, err, rc) = kf_ds::run_lint(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-export") => {
+            let (out, err, rc) = kf_ds::run_export(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-init") => {
+            let (out, err, rc) = kf_ds::run_init(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco|doc-list|doc-move|skill-cut|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init>");
             ExitCode::from(2)
         }
     }

@@ -1,0 +1,13 @@
+{
+ "name": "06-espaco-lado",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.scss": "a{margin-top:8px;padding-left:1rem}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

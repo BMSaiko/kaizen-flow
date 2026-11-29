@@ -1,0 +1,13 @@
+{
+ "name": "12-ignore",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{color:#fff} /* ds-lint-ignore */\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

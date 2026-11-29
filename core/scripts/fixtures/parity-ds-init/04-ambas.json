@@ -1,0 +1,14 @@
+{
+ "name": "04-ambas",
+ "args": [
+  "Demo",
+  "--primaria",
+  "#10b981",
+  "--neutra",
+  "#6b7280"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "args": [
+  "DP",
+  "a",
+  "doing",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dp/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+ },
+ "name": "08-tipo-maiusculas",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "name": "09-fonte-var",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{font-family:var(--font-sans);font-size:var(--font-size-sm)}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

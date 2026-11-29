@@ -1,0 +1,14 @@
+{
+ "name": "07-atualizar-inicial-limpo",
+ "args": [
+  "--so",
+  "ruff",
+  "--atualizar"
+ ],
+ "files": {
+  "a.py": "x = 1\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

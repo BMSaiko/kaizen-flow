@@ -1,0 +1,15 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.txt": "x",
+  "p/dr/TODO/b.md": "x"
+ },
+ "name": "09-nao-md",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

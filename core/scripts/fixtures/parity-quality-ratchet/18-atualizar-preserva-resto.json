@@ -1,0 +1,15 @@
+{
+ "name": "18-atualizar-preserva-resto",
+ "args": [
+  "--so",
+  "ruff",
+  "--atualizar"
+ ],
+ "files": {
+  "a.py": "def f(a, b, c, d, e, g):\n    pass\n",
+  "quality-baseline.json": "{\n \"a.py\": {\n  \"PLR0913\": 2,\n  \"mypy\": 4\n },\n \"x.js\": {\n  \"eqeqeq\": 1\n }\n}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

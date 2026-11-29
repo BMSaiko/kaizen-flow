@@ -1,0 +1,12 @@
+{
+ "name": "12-existe",
+ "args": [
+  "Demo"
+ ],
+ "files": {
+  "DESIGN.md": "velho\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

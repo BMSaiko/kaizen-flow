@@ -1,0 +1,10 @@
+{
+ "args": [
+  "dr"
+ ],
+ "files": {},
+ "name": "16-sem-root-rc2",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

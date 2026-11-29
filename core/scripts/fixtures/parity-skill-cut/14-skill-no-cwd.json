@@ -1,0 +1,16 @@
+{
+ "name": "14-skill-no-cwd",
+ "args": [
+  "SKILL.md",
+  "## P",
+  "references/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "SKILL.md": "## P\n- a\n- b\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

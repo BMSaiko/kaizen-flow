@@ -1,0 +1,16 @@
+{
+ "name": "01-basico",
+ "args": [
+  "S/SKILL.md",
+  "## Pitfalls",
+  "S/references/p.md",
+  "--title",
+  "Pitfalls"
+ ],
+ "files": {
+  "S/SKILL.md": "---\nname: x\n---\n# Skill\n\n## Pitfalls\n\n- **Um** primeiro bloco.\n  continuação\n- Segundo sem negrito: texto.\n- **Terceiro (com `código`)**: resto\n\n## Outra\n\ntexto\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "name": "07-fonte-tam",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{font-size:14px}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

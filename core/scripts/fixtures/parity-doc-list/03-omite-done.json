@@ -1,0 +1,15 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/Done/c.md": "x",
+  "p/dr/TODO/b.md": "x"
+ },
+ "name": "03-omite-done",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

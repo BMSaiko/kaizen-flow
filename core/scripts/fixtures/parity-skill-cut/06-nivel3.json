@@ -1,0 +1,16 @@
+{
+ "name": "06-nivel3",
+ "args": [
+  "S/SKILL.md",
+  "### Sub",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## A\n\n### Sub\n\n- a\n- b\n\n#### Fundo\n- c\n\n### Outra\n- d\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

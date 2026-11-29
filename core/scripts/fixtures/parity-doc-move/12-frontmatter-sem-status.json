@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "doing",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "---\ntitulo: x\n---\nc\n"
+ },
+ "name": "12-frontmatter-sem-status",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

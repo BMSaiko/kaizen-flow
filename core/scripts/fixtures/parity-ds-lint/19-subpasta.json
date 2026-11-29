@@ -1,0 +1,14 @@
+{
+ "name": "19-subpasta",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "src/c/a.vue": "<style>a{gap:10px}</style>\n",
+  "src/b.html": "<p style=\"color:#abc\">\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

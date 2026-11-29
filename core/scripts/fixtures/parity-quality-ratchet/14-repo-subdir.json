@@ -1,0 +1,16 @@
+{
+ "name": "14-repo-subdir",
+ "args": [
+  "--so",
+  "ruff",
+  "--repo",
+  "sub"
+ ],
+ "files": {
+  "sub/a.py": "def f(a, b, c, d, e, g):\n    pass\n",
+  "sub/quality-baseline.json": "{\n \"a.py\": {\n  \"PLR0913\": 1\n }\n}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

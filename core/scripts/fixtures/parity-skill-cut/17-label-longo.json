@@ -1,0 +1,16 @@
+{
+ "name": "17-label-longo",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra palavra fim.\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

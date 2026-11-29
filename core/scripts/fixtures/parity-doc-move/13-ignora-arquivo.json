@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "done",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/arquivo/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+ },
+ "name": "13-ignora-arquivo",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

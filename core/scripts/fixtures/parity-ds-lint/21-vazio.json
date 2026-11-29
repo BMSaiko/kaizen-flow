@@ -1,0 +1,11 @@
+{
+ "name": "21-vazio",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

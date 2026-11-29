@@ -1,0 +1,16 @@
+{
+ "name": "12-ref-fora",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "Z/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- a\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -30,19 +30,19 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `auto_commit.py` | python |  |  |
 | `avisos_caixa.py` | python |  |  |
 | `conftest.py` | python |  |  |
-| `context-budget.py` | python |  |  |
+| `context-budget.py` | em-migração |  | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` fica como fallback |
 | `context-guard.py` | rust | 4d71e6a8c2e9c3ccdf73752f04bbc915bd814fc96fbfbd607d7efd7d8724eada | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
 | `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
-| `doc-list.py` | python |  |  |
-| `doc-move.py` | python |  |  |
-| `doc_ops.py` | python |  |  |
+| `doc-list.py` | em-migração |  | portado em `kf doc-list` (crate `kf-doc`, paridade 17 casos); `KF_RS=doc-list`; só com `--root`; `.py` fica como fallback |
+| `doc-move.py` | em-migração |  | portado em `kf doc-move` (crate `kf-doc`, paridade 18 casos); `KF_RS=doc-move`; só com `--root`; `.py` fica como fallback |
+| `doc_ops.py` | em-migração |  | biblioteca de sp-list/sp-move `--tipo dr|dp`; coberta por `kf-doc` (`doc-list`/`doc-move`); fica em Python como biblioteca |
 | `dr-check.py` | rust | 8f20268766a2f5b1dcf21461d617f1f5d9b39c70db792c0b7d1a09268f16df06 | portado em `kf dr-check` (paridade 17 casos); `KF_RS=dr-check`; `.py` fica como fallback |
-| `ds-export.py` | python |  |  |
-| `ds-init.py` | python |  |  |
-| `ds-lint.py` | python |  |  |
-| `ds-validate.py` | python |  |  |
-| `ds-verify.py` | python |  |  |
-| `ds_core.py` | python |  |  |
+| `ds-export.py` | em-migração |  | portado em `kf ds-export` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-export`; `.py` fica como fallback |
+| `ds-init.py` | em-migração |  | portado em `kf ds-init` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-init`; `.py` fica como fallback |
+| `ds-lint.py` | em-migração |  | portado em `kf ds-lint` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-lint`; `.py` fica como fallback |
+| `ds-validate.py` | em-migração |  | portado em `kf ds-validate` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-validate`; `.py` fica como fallback |
+| `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): fica Python, listado para orquestração |
+| `ds_core.py` | em-migração |  | biblioteca dos `ds-*`; coberta por `kf-ds` (`core`); fica em Python como biblioteca |
 | `handoff.py` | python |  |  |
 | `handoff_pane.py` | python |  |  |
 | `handoff_resume.py` | python |  |  |
@@ -88,8 +88,8 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `pr_corpo.py` | python |  |  |
 | `pr_fechar.py` | python |  |  |
 | `pr_watch.py` | python |  |  |
-| `quality-ratchet.py` | python |  |  |
-| `skill-cut.py` | python |  |  |
+| `quality-ratchet.py` | em-migração |  | portado em `kf quality-ratchet` (crate `kf-quality`, paridade 25 casos com ruff real); `KF_RS=quality-ratchet`; ruff/mypy/eslint/tsc/git por subprocess (`KF_PYTHON` escolhe o Python), listados para orquestração; `.py` fica como fallback |
+| `skill-cut.py` | em-migração |  | portado em `kf skill-cut` (módulo `kf-doc::skill_cut`, paridade 21 casos com conteúdo dos ficheiros); `KF_RS=skill-cut`; `.py` fica como fallback |
 | `sp-aprovar.py` | python |  |  |
 | `sp-autor.py` | python |  |  |
 | `sp-cobertura-diff.py` | python |  |  |

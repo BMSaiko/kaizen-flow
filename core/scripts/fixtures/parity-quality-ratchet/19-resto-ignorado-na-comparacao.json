@@ -1,0 +1,14 @@
+{
+ "name": "19-resto-ignorado-na-comparacao",
+ "args": [
+  "--so",
+  "ruff"
+ ],
+ "files": {
+  "a.py": "def f(a, b, c, d, e, g):\n    pass\n",
+  "quality-baseline.json": "{\n \"a.py\": {\n  \"PLR0913\": 1,\n  \"mypy\": 4\n }\n}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

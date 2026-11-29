@@ -1,0 +1,14 @@
+{
+ "name": "05-baseline-desce",
+ "args": [
+  "--so",
+  "ruff"
+ ],
+ "files": {
+  "a.py": "x = 1\n",
+  "quality-baseline.json": "{\n \"a.py\": {\n  \"PLR0913\": 2\n }\n}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

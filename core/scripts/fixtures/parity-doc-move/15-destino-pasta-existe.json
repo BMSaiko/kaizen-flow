@@ -1,0 +1,17 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "done",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n",
+  "p/dr/Done/b.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+ },
+ "name": "15-destino-pasta-existe",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "args": [
+  "dr",
+  "--all",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/Done/c.md": "x",
+  "p/dr/TODO/b.md": "x",
+  "p/dr/Doing/a.md": "x"
+ },
+ "name": "04-all-inclui-done",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

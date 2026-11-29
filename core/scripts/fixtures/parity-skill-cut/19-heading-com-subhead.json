@@ -1,0 +1,16 @@
+{
+ "name": "19-heading-com-subhead",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- a\n### Sub\nx\n- b\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

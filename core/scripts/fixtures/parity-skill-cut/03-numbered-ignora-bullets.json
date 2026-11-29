@@ -1,0 +1,17 @@
+{
+ "name": "03-numbered-ignora-bullets",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T",
+  "--numbered"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n- x\n1. a\n2. b\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

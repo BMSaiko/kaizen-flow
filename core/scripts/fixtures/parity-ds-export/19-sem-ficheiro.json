@@ -1,0 +1,11 @@
+{
+ "name": "19-sem-ficheiro",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

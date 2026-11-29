@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "a",
+  "feito",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+ },
+ "name": "06-destino-invalido",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

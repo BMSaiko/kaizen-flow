@@ -1,0 +1,13 @@
+{
+ "name": "17-crlf",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{color:#fff}\r\nb{margin:8px}\r\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "name": "10-fonte-inherit",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{font-family:inherit}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

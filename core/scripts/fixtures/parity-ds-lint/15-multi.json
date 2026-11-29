@@ -1,0 +1,13 @@
+{
+ "name": "15-multi",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{color:#fff;margin:4px;font-size:12px;font-family:X}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

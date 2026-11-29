@@ -1,0 +1,15 @@
+{
+ "name": "13-pasta-ignorada",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "node_modules/x.css": "a{color:#fff}\n",
+  "dist/y.css": "a{color:#000}\n",
+  "design/z.css": "a{color:#111}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

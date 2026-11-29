@@ -1,0 +1,10 @@
+{
+ "name": "15-nome-unicode",
+ "args": [
+  "Ção & Co"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

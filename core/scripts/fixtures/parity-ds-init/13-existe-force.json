@@ -1,0 +1,14 @@
+{
+ "name": "13-existe-force",
+ "args": [
+  "Demo",
+  "--force"
+ ],
+ "files": {
+  "DESIGN.md": "velho\n",
+  "design/tokens.json": "{}"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

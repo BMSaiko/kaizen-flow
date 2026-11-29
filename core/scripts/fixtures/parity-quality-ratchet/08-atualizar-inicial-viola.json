@@ -1,0 +1,14 @@
+{
+ "name": "08-atualizar-inicial-viola",
+ "args": [
+  "--so",
+  "ruff",
+  "--atualizar"
+ ],
+ "files": {
+  "a.py": "def f(a, b, c, d, e, g):\n    pass\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

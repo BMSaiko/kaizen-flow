@@ -1,0 +1,13 @@
+{
+ "name": "23-strict-lista-ficheiro",
+ "args": [
+  "--strict-lista"
+ ],
+ "files": {
+  "core/scripts/strict_modules.txt": "# c\n~core/scripts/x.py\ncore/scripts/y.py\n",
+  "core/scripts/y.py": "x: int = 1\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

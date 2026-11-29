@@ -1,0 +1,15 @@
+{
+ "name": "20-ficheiro-novo-viola",
+ "args": [
+  "--so",
+  "ruff"
+ ],
+ "files": {
+  "a.py": "x=1\n",
+  "b.py": "def f(a, b, c, d, e, g):\n    pass\n",
+  "quality-baseline.json": "{\n \"a.py\": {}\n}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

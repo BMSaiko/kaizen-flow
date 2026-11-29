@@ -1,0 +1,16 @@
+{
+ "args": [
+  "sp",
+  "a",
+  "done",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+ },
+ "name": "07-tipo-invalido",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

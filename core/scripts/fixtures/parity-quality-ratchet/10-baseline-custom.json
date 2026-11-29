@@ -1,0 +1,16 @@
+{
+ "name": "10-baseline-custom",
+ "args": [
+  "--so",
+  "ruff",
+  "--baseline",
+  "bl/x.json"
+ ],
+ "files": {
+  "a.py": "def f(a, b, c, d, e, g):\n    pass\n",
+  "bl/x.json": "{\n \"a.py\": {\n  \"PLR0913\": 1\n }\n}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

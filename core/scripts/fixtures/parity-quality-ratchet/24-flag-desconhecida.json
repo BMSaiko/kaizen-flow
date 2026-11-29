@@ -1,0 +1,10 @@
+{
+ "name": "24-flag-desconhecida",
+ "args": [
+  "--xpto"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

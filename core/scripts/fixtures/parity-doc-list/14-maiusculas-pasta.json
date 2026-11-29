@@ -1,0 +1,16 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/DR/TODO/a.md": "x",
+  "p/dr/todo/b.md": "x",
+  "p/dr/TODO/c.md": "x"
+ },
+ "name": "14-maiusculas-pasta",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

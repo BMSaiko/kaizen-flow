@@ -1,0 +1,13 @@
+{
+ "name": "02-cor-hex",
+ "args": [
+  "--dir",
+  "."
+ ],
+ "files": {
+  "a.css": "a{color:#fff}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

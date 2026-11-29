@@ -1,0 +1,16 @@
+{
+ "name": "09-sem-blocos",
+ "args": [
+  "S/SKILL.md",
+  "## P",
+  "S/r.md",
+  "--title",
+  "T"
+ ],
+ "files": {
+  "S/SKILL.md": "## P\n\ntexto solto\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

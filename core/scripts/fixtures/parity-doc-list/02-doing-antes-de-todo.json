@@ -1,0 +1,15 @@
+{
+ "args": [
+  "dr",
+  "--root",
+  "."
+ ],
+ "files": {
+  "p/dr/TODO/b.md": "x",
+  "p/dr/Doing/a.md": "x"
+ },
+ "name": "02-doing-antes-de-todo",
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "name": "01-default",
+ "args": [
+  "Demo"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}
