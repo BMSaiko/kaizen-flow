@@ -100,7 +100,7 @@ pub fn frontmatter(texto: &str) -> Map<String, Value> {
 }
 
 pub fn parse_list(valor: Option<&str>) -> Vec<String> {
-    py_strip(valor.unwrap_or("")).trim_matches(|c| c == '[' || c == ']').split(',')
+    valor.unwrap_or("").trim_matches(|c| c == '[' || c == ']').split(',')
         .map(py_strip).filter(|s| !s.is_empty()).map(String::from).collect()
 }
 
