@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- Os 12 scripts `em-migração` passam a `rust` (sha256 na tabela de `docs/rust-migracao.md`): o `.py` delega no `kf` por `core/scripts/kf_shim.py` e cai no corpo Python sem binário, com `KF_RS=0|off` ou argv não coberto; `sp_fila_*` (bibliotecas) só mudam de estado. O fallback Python sai no SP `remocao-fallback`.
 - Bibliotecas `kaizen_config`, `modelos` e `sp_disco` ficam em Python por decisão registada (ADR 0008): a paridade dos crates `kf-config`/`kf-modelos`/`kf-disco` existe na fronteira CLI (`kf config|modelos|disco --json`, 12 casos), não na API dos módulos, e os ~31 importadores Python estão em caminho quente. Nenhuma linha da tabela de `docs/rust-migracao.md` passa a `rust`, nenhum `.py` vira shim do dispatcher e nenhuma remoção é feita sem autorização do BMS; `KF_RS=modelos` continua a delegar só `cli_args`.
 
 ### Fixed
