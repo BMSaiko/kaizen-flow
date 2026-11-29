@@ -32,3 +32,11 @@ dry-run de uma fila de 3 SPs; `--seguinte` com slug fechado; pausa e retoma por 
 
 ### Por escrever
 Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo em `core/scripts/fixtures/orquestracao/` no início do porte.
+
+## Grupo hooks: `kaizen_hooks.py` → `kf hooks fire`
+
+- argv: `fire <evento> [--slug S] [--project P] [--de X] [--para Y] [--path P] [--phase all|pre|post]`; repo = `KAIZEN_REPO` (Rust: ou o diretório atual).
+- Contexto: env `KAIZEN_EVENT` + `KAIZEN_<CHAVE>` e JSON no stdin (`{"event": …, chaves por ordem slug, project, de, para, path}`, só as dadas).
+- Execução: `/bin/sh -c cmd` com cwd = repo; `pre` = bloqueantes, `post` = informativos, `all` = ambos; condição `if` compara `str()`.
+- stdout vazio; stderr `aviso: <msg>` (informativo falhou) ou `bloqueado: <msg>`; rc 0 ok, 1 bloqueou, 2 uso.
+- Ficheiro tocado: `~/.claude/kaizen-hooks.log` (`<UTC> <evento> <modo> ok|FALHOU <repr cmd> <detalhe>`).

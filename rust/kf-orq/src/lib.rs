@@ -4,3 +4,4 @@
 pub mod proc;
 pub mod pr_watch;
 pub mod pr_fechar;
+pub mod hooks;

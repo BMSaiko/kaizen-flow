@@ -12,13 +12,35 @@ pub struct Saida {
 
 /// Corre `argv` (com `cwd` opcional). `Err` = não arrancou ou excedeu `timeout` (o filho é morto).
 pub fn run(argv: &[&str], cwd: Option<&str>, timeout: Duration) -> Result<Saida, String> {
+    run_ex(argv, cwd, &[], None, timeout)
+}
+
+/// Como `run`, com variáveis de ambiente extra (`env`) e texto para o `stdin` (`input`).
+pub fn run_ex(
+    argv: &[&str],
+    cwd: Option<&str>,
+    env: &[(String, String)],
+    input: Option<&str>,
+    timeout: Duration,
+) -> Result<Saida, String> {
     let (prog, resto) = argv.split_first().ok_or("argv vazio")?;
     let mut cmd = Command::new(prog);
-    cmd.args(resto).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.args(resto).stdout(Stdio::piped()).stderr(Stdio::piped());
+    cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
     if let Some(c) = cwd {
         cmd.current_dir(c);
     }
     let mut filho = cmd.spawn().map_err(|e| format!("{prog}: {e}"))?;
+    if let (Some(texto), Some(mut si)) = (input, filho.stdin.take()) {
+        let texto = texto.to_string();
+        std::thread::spawn(move || {
+            use std::io::Write;
+            let _ = si.write_all(texto.as_bytes());
+        });
+    }
     let mut so = filho.stdout.take().ok_or("sem stdout")?;
     let mut se = filho.stderr.take().ok_or("sem stderr")?;
     let t_so = std::thread::spawn(move || {
@@ -65,6 +87,13 @@ mod tests {
     fn timeout_mata() {
         let e = run(&["sleep", "5"], None, Duration::from_millis(100)).err().unwrap();
         assert!(e.contains("timeout"));
+    }
+
+    #[test]
+    fn env_e_stdin() {
+        let env = vec![("KX".to_string(), "v1".to_string())];
+        let s = run_ex(&["sh", "-c", "printf %s \"$KX\"; cat"], None, &env, Some("-dentro"), Duration::from_secs(5)).unwrap();
+        assert_eq!(s.stdout, "v1-dentro");
     }
 
     #[test]
