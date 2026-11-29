@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 import parity
-from test_kf_ds_parity import _correr
 from test_parity import ROOT, _kf_bin
 
 HERE = Path(__file__).resolve().parent
@@ -23,6 +22,6 @@ def test_py_vs_kf_real():
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([FIX]):
-        py = _correr([sys.executable, "-I", str(HERE / "skill-cut.py")], c)
-        rs = _correr([kf, "skill-cut"], c)
+        py = parity.correr_conteudo([sys.executable, "-I", str(HERE / "skill-cut.py")], c)
+        rs = parity.correr_conteudo([kf, "skill-cut"], c)
         assert py == rs, c["name"]
