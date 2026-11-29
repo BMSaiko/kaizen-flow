@@ -109,7 +109,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-new.py` | python |  |  |
 | `sp-organize.py` | python |  |  |
 | `sp-preflight.py` | python |  |  |
-| `sp-prova.py` | em-migração |  | portado em `kf sp-prova` (paridade 25 casos; raiz por defeito = cwd); `KF_RS=sp-prova`; `.py` fica como fallback |
+| `sp-prova.py` | rust | 2b4b74eb8ac4c6d329d66c70453e2c2cb6edf20e2b9288d2e92e29678f732f9f | portado em `kf sp-prova` (paridade 25 casos; raiz por defeito = cwd); `KF_RS=sp-prova`; `.py` fica como fallback |
 | `sp-provas.py` | python |  |  |
 | `sp-report.py` | python |  |  |
 | `sp-resume.py` | python |  |  |
