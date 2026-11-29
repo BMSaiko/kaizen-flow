@@ -7,7 +7,9 @@ const fs = require("fs");
 const path = require("path");
 const { ROOT, kaizen, sandbox, caminhoSp, preencherSp, matar, lancarPy, esperarSaida, TIMEOUT } = require("./helpers/sandbox.js");
 
-const T = { timeout: TIMEOUT * 2 };
+// o teto do teste tem de ficar acima da verba por chamada: se o `correr()` estoirar primeiro, a mensagem
+// diz `TIMEOUT <ms> <cmd>`; se estoirar o teto, só se vê que o teste demorou demais.
+const T = { timeout: TIMEOUT * 3 };
 const comSandbox = (opts, fn) => async () => {
   const sb = sandbox(opts);
   try { await fn(sb); } finally { sb.limpar(); }

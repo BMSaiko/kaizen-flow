@@ -8,7 +8,10 @@ const { spawn, spawnSync } = require("child_process");
 const ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(ROOT, "bin", "kaizen.js");
 const PY = process.env.KAIZEN_PYTHON || (process.platform === "win32" ? "python" : "python3");
-const TIMEOUT = 30_000;
+// Verba por chamada: trava anti-bloqueio, não orçamento de desempenho. O trabalho real é na ordem das centenas
+// de ms (UC-022: 2 `git` + arranque do Python = 163 ms medidos), mas no CI do Windows com `node --test` em
+// paralelo e `pytest -n auto` por cima, o arranque de um filho passou dos 30 s originais (run 46209576336).
+const TIMEOUT = 60_000;
 
 // corre o CLI sem variáveis de painel herdadas (herdr, WezTerm, tmux)
 const kaizen = (args, opts = {}) => spawnSync("node", [BIN, ...args], { encoding: "utf8", ...opts, env: { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "" } });
@@ -22,9 +25,44 @@ function envIsolado(dir) {
   return env;
 }
 
-function correr(cmd, args, cwd, env, extra = {}) {
-  const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8", timeout: TIMEOUT, ...extra });
-  return { status: r.status, stdout: r.stdout || "", stderr: r.stderr || "", out: (r.stdout || "") + (r.stderr || "") };
+/** `code` (ETIMEDOUT, EBUSY, ...) vem nos erros dos filhos, fora do tipo base do `Error`. */
+const codigoErro = (/** @type {Error | undefined} */ e) => (e ? /** @type {NodeJS.ErrnoException} */ (e).code : undefined);
+
+/** Corre um filho no sandbox; `extra` sobrepõe o que for preciso (`timeout`, `stdio`, ...). */
+function correr(cmd, args, cwd, env, /** @type {{timeout?: number}} */ extra = {}) {
+  const timeout = extra.timeout || TIMEOUT;
+  const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8", timeout, ...extra });
+  let cabecalho = "";
+  // `status === null` = o filho não saiu por si (timeout ou sinal). Sem dizer o quê, o `assert` seguinte
+  // só mostrava o `null` e a causa ficava escondida debaixo do erro da limpeza (UC-022, windows-node18).
+  if (r.status === null) {
+    const motivo = codigoErro(r.error);
+    const porque = motivo === "ETIMEDOUT" ? `TIMEOUT ${timeout}ms` : `MORTO ${r.signal || motivo || "sinal desconhecido"}`;
+    cabecalho = `${porque}: ${cmd} ${args.join(" ")}\n`;
+  }
+  const stdout = r.stdout || "", stderr = r.stderr || "";
+  return { status: r.status, signal: r.signal, stdout, stderr, out: cabecalho + stdout + stderr };
+}
+
+// Transitórios de Windows: um filho morto pelo `timeout` do `correr()` deixa a pasta bloqueada uns segundos.
+const TRANSITORIOS = new Set(["EBUSY", "EPERM", "ENOTEMPTY", "EMFILE", "ENFILE"]);
+const LIMPAR_TENTATIVAS = 3;
+
+/** Apaga o sandbox; uma limpeza nunca pode falhar um teste nem mascarar a causa da falha dele. */
+function limpar(base) {
+  for (let n = 1; ; n++) {
+    try {
+      fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      return;
+    } catch (e) {
+      if (!TRANSITORIOS.has(e.code)) throw e; // um erro nosso (caminho, permissões) há de aparecer
+      if (n >= LIMPAR_TENTATIVAS) {
+        // filho morto pelo `timeout` ainda segura a pasta: avisar e deixar, `bin/run-tests.js` apaga o tmpdir à saída
+        console.warn(`aviso: limpar sandbox falhou (${e.code} após ${n} tentativa(s)): ${base}`);
+        return;
+      }
+    }
+  }
 }
 
 /** Cria o sandbox; `init: false` deixa só o tmpdir com `git init`. */
@@ -42,7 +80,7 @@ function sandbox({ init = true, harness = "claude" } = {}) {
     escrever: (rel, texto) => { const p = path.join(dir, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, texto); return p; },
     ler: (rel) => fs.readFileSync(path.join(dir, rel), "utf8"),
     existe: (rel) => fs.existsSync(path.join(dir, rel)),
-    limpar: () => fs.rmSync(base, { recursive: true, force: true }),
+    limpar: () => limpar(base),
   };
   sb.git("init", "-q");
   if (init) {
@@ -79,7 +117,7 @@ function lancarPy(sb, codigo) {
   const child = spawn(PY, ["-c", codigo], { cwd: sb.dir, env: sb.env, stdio: ["ignore", "pipe", "pipe"] });
   return new Promise((res, rej) => {
     let buf = "";
-    const t = setTimeout(() => { matar(child); rej(new Error("processo filho não ficou pronto")); }, TIMEOUT);
+    const t = setTimeout(() => { matar(child); rej(new Error(`TIMEOUT ${TIMEOUT}ms: processo filho não ficou pronto`)); }, TIMEOUT);
     child.stdout.on("data", (d) => { buf += d; if (buf.includes("pronto")) { clearTimeout(t); res(child); } });
     child.on("exit", (c) => { clearTimeout(t); rej(new Error(`filho saiu cedo rc ${c}: ${buf}`)); });
   });
@@ -89,4 +127,4 @@ function esperarSaida(child) {
   return new Promise((res) => { if (child.exitCode !== null || child.signalCode) res(); else child.on("exit", () => res()); });
 }
 
-module.exports = { ROOT, BIN, kaizen, TIMEOUT, sandbox, caminhoSp, preencherSp, matar, lancarPy, esperarSaida };
+module.exports = { ROOT, BIN, kaizen, TIMEOUT, sandbox, caminhoSp, preencherSp, matar, lancarPy, esperarSaida, correr };
