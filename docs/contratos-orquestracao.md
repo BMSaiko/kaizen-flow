@@ -53,3 +53,9 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 - `kf_term_ls|limpar|arranque|orq` são cola interativa (`input()`, confirmações) sobre `painel_backend`, `sp_painel_estado`, `kaizen_engine` e `kf_nomes`, todos Python (ADR 0001, 0007, 0008). Portar sem essas bibliotecas obrigava a reimplementá-las ou a chamar o Python por processo em cada passo: custo sem ganho.
 - Contrato de superfície (a preservar): `ls [--json] [--fila F]`, `limpar|retomar [--apply] [--sim] [--slug S]`, `arranque fila|michi [--slug S] [--programa P] [--sim]`, `orq <acao> [painel] [alvo]`; rc 0 ok, 1 falha de backend/estado, 2 uso.
 - Reabrir quando `painel_backend` tiver porte Rust (SP próprio); até lá `KF_RS` não tem entrada para estes.
+
+## Grupo handoff: `handoff*.py` (decisão: fica `python`)
+
+- `handoff.py` (CLI `write|consume|launch|enviar`), `handoff_resume.py` (hook de retoma) e `handoff_spawn.py` (`spawn` de SPs em painéis) importam `loop_estado` (ADR 0008, caminho quente), `kaizen_engine`, `modelos`, `sp_progresso`, `painel_backend`, `sp_leitura`, `kf_nomes` e `sp_fila_estado`: bibliotecas Python.
+- `handoff_pane.py` é biblioteca sem CLI (`send_*`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend): só tem consumidores Python; sem consumidor Rust não há paridade `.py` vs `kf` a provar (regra do `herdr_ops`).
+- Só `handoff_spawn` poderia usar `kf-orq::herdr` já portado; reabrir quando `painel_backend` e `sp_fila_estado` forem consumidos pelo Rust. Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1.

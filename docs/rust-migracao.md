@@ -43,10 +43,10 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `ds-validate.py` | em-migração |  | portado em `kf ds-validate` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `KF_RS=ds-validate`; `.py` fica como fallback |
 | `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): fica Python, listado para orquestração |
 | `ds_core.py` | em-migração |  | biblioteca dos `ds-*`; coberta por `kf-ds` (`core`); fica em Python como biblioteca |
-| `handoff.py` | python |  |  |
-| `handoff_pane.py` | python |  |  |
-| `handoff_resume.py` | python |  |  |
-| `handoff_spawn.py` | python |  |  |
+| `handoff.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`, `sp_fila_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
+| `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`, `sp_fila_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
+| `handoff_resume.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`, `sp_fila_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
+| `handoff_spawn.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`, `sp_fila_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `herdr-e2e-multiprojeto.py` | python |  |  |
 | `herdr-spike-agent.py` | python |  |  |
 | `herdr_fake.py` | python |  |  |
