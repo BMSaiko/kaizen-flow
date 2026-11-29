@@ -81,3 +81,17 @@ def test_entrypoint_script(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as e:
         runpy.run_path(str(Path(parity.__file__)), run_name="__main__")
     assert e.value.code == 0
+
+
+def test_correr_conteudo_devolve_rc_stdout_normalizado_e_ficheiros():
+    cmd = [sys.executable, "-c", "import os,sys;open('o.txt','w').write('x');print(os.getcwd());sys.exit(3)"]
+    rc, out, ficheiros = parity.correr_conteudo(cmd, {"args": [], "files": {"d/a.txt": "ola"}})
+    assert rc == 3
+    assert out.strip() == "<raiz>"
+    assert ficheiros == {"d/a.txt": b"ola", "o.txt": b"x"}
+
+
+def test_correr_conteudo_env_e_args():
+    cmd = [sys.executable, "-c", "import os,sys;print(os.environ['KF_T'],sys.argv[1])"]
+    rc, out, _ = parity.correr_conteudo(cmd, {"args": ["z"], "env": {"KF_T": "v"}})
+    assert (rc, out.strip()) == (0, "v z")
