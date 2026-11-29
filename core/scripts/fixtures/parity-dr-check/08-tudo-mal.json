@@ -8,5 +8,10 @@
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"
+ },
+ "golden": {
+  "rc": 1,
+  "stdout": "ERRO: Scope Gate em falta ou inválido (Full/Delta/Skipped)\nERRO: Orçamento em falta (nº de leituras/greps e porque parou)\nERRO: secção ## Síntese em falta\n",
+  "touched": []
  }
 }

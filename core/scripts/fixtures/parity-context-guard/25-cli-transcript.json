@@ -11,5 +11,10 @@
   "PYTHONIOENCODING": "utf-8",
   "TMPDIR": "{root}/tmp",
   "SB_LOOPS_DIR": "{root}/loops"
+ },
+ "golden": {
+  "rc": 0,
+  "stdout": "90000 aviso\n",
+  "touched": []
  }
 }

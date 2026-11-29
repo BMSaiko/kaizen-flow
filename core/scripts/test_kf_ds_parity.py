@@ -1,5 +1,4 @@
 """Paridade `ds-validate|lint|export|init.py` vs `kf ds-*`: rc, stdout e CONTEÚDO dos ficheiros (o `parity.py` só compara nomes)."""
-import sys
 from pathlib import Path
 
 import pytest
@@ -27,6 +26,4 @@ def test_py_vs_kf_real(script):
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([FIX / f"parity-ds-{script}"]):
-        py = parity.correr_conteudo([sys.executable, "-I", str(HERE / f"ds-{script}.py")], c)
-        rs = parity.correr_conteudo([kf, f"ds-{script}"], c)
-        assert py == rs, c["name"]
+        assert parity.run_golden_conteudo(c, [kf, f"ds-{script}"]) == "", c["name"]

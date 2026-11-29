@@ -20,7 +20,7 @@ COMANDOS = {
     "sp-escalao": "sp-escalao.py",
     "sp-prova": "sp-prova.py",
     "plan-validate": "plan-validate.py",
-    "sp-list": "sp-list.py",
+    "sp-list": "sp-list.py",  # sem golden: o kf só cobre --root; o .py serve a raiz por omissão
 }
 
 # só no repo kaizen-flow (package.json + rust/); no vault, sincronizado, não há este layout
@@ -42,4 +42,7 @@ def test_py_vs_kf_real(nome, caso):
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
-    assert parity.run_parity(caso, [sys.executable, str(HERE / COMANDOS[nome])], [kf, nome]) == "", caso["name"]
+    if "golden" in caso:
+        assert parity.run_golden(caso, [kf, nome]) == "", caso["name"]
+    else:
+        assert parity.run_parity(caso, [sys.executable, str(HERE / COMANDOS[nome])], [kf, nome]) == "", caso["name"]

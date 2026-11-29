@@ -7,5 +7,10 @@
  "files": {},
  "env": {
   "PYTHONIOENCODING": "utf-8"
+ },
+ "golden": {
+  "rc": 0,
+  "stdout": "ok: sem literais fora dos tokens\n",
+  "ficheiros": {}
  }
 }

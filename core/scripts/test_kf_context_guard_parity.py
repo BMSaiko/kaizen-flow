@@ -1,5 +1,4 @@
-"""Paridade `context-guard.py` vs `kf context-guard` sobre os casos de fixtures/parity-context-guard."""
-import sys
+"""Casos congelados (golden, gerados do `context-guard.py` antes da sua remoção) vs `kf context-guard` sobre os casos de fixtures/parity-context-guard."""
 from pathlib import Path
 
 import pytest
@@ -20,9 +19,9 @@ def test_casos_cobrem_eventos_e_estados():
     assert any("stop" in n for n in nomes) and any("loop" in n for n in nomes) and any("cli" in n for n in nomes)
 
 
-def test_context_guard_py_vs_kf_real():
+def test_context_guard_kf_vs_golden():
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([CASOS]):
-        assert parity.run_parity(c, [sys.executable, str(HERE / "context-guard.py")], [kf, "context-guard"]) == "", c["name"]
+        assert parity.run_golden(c, [kf, "context-guard"]) == "", c["name"]

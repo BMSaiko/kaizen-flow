@@ -10,5 +10,12 @@
   "PYTHONIOENCODING": "utf-8",
   "TMPDIR": "{root}/tmp",
   "SB_LOOPS_DIR": "{root}/loops"
+ },
+ "golden": {
+  "rc": 0,
+  "stdout": "{\"systemMessage\": \"[context-guard] contexto em 90K de 100K: handoff perto.\"}\n",
+  "touched": [
+   "tmp/claude-context-guard/s1.aviso"
+  ]
  }
 }

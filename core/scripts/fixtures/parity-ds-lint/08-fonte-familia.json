@@ -9,5 +9,12 @@
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"
+ },
+ "golden": {
+  "rc": 1,
+  "stdout": "a.css:1: font-family literal: usar `var(--font-*)`\n1 literal(is) fora dos tokens\n",
+  "ficheiros": {
+   "a.css": "617b666f6e742d66616d696c793a417269616c2c73616e732d73657269667d0a"
+  }
  }
 }

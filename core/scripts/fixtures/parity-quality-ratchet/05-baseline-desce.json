@@ -10,5 +10,13 @@
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"
+ },
+ "golden": {
+  "rc": 0,
+  "stdout": "DESCE a.py PLR0913: 2 -> 0\ndívida desceu: correr com --atualizar para fixar a baseline\n",
+  "ficheiros": {
+   "a.py": "78203d20310a",
+   "quality-baseline.json": "7b0a2022612e7079223a207b0a202022504c5230393133223a20320a207d0a7d0a"
+  }
  }
 }

@@ -14,5 +14,10 @@
  ],
  "env": {
   "PYTHONIOENCODING": "utf-8"
+ },
+ "golden": {
+  "rc": 0,
+  "stdout": "escalão: grande (override; proposto: pequena)\npython -I scripts/sp-new.py --project p --priority P2 --program x --children x-a,x-b:x-a,x-c:x-a+x-b\n",
+  "touched": []
  }
 }

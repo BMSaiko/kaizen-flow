@@ -1,5 +1,4 @@
 """Paridade `skill-cut.py` vs `kf skill-cut`: rc, stdout e conteúdo dos ficheiros."""
-import sys
 from pathlib import Path
 
 import pytest
@@ -22,6 +21,4 @@ def test_py_vs_kf_real():
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([FIX]):
-        py = parity.correr_conteudo([sys.executable, "-I", str(HERE / "skill-cut.py")], c)
-        rs = parity.correr_conteudo([kf, "skill-cut"], c)
-        assert py == rs, c["name"]
+        assert parity.run_golden_conteudo(c, [kf, "skill-cut"]) == "", c["name"]

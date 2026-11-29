@@ -23,6 +23,4 @@ def test_py_vs_kf_real():
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([FIX]):
         c = {**c, "env": {**c.get("env", {}), "KF_PYTHON": sys.executable}}
-        py = parity.correr_conteudo([sys.executable, "-I", str(HERE / "quality-ratchet.py")], c)
-        rs = parity.correr_conteudo([kf, "quality-ratchet"], c)
-        assert py == rs, c["name"]
+        assert parity.run_golden_conteudo(c, [kf, "quality-ratchet"]) == "", c["name"]
