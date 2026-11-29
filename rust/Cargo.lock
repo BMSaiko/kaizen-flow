@@ -134,6 +134,7 @@ dependencies = [
  "kf-disco",
  "kf-doc",
  "kf-ds",
+ "kf-guard",
  "kf-michi",
  "kf-modelos",
  "kf-pr",
@@ -174,6 +175,15 @@ name = "kf-ds"
 version = "0.4.0"
 dependencies = [
  "fancy-regex",
+ "regex",
+ "serde_json",
+]
+
+[[package]]
+name = "kf-guard"
+version = "0.4.0"
+dependencies = [
+ "kf-config",
  "regex",
  "serde_json",
 ]
