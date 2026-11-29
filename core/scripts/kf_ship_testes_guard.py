@@ -28,14 +28,33 @@ def contar_asserts(texto):
     return sum(1 for linha in texto.splitlines() if PADRAO_ASSERT.search(linha))
 
 
-def verificar(antes, depois):
-    """`antes`/`depois`: {caminho: texto} dos testes. Devolve a lista de violações (vazia = ok)."""
+APOSENTADOS = "core/scripts/testes_aposentados.txt"
+
+
+def ler_aposentados(texto):
+    """`caminho` (pode ser apagado) ou `caminho = N` (mínimo de asserts); `#` comenta. Lista revista no PR."""
+    out = {}
+    for linha in texto.splitlines():
+        linha = linha.split("#", 1)[0].strip()
+        if not linha:
+            continue
+        caminho, _, minimo = linha.partition("=")
+        out[caminho.strip()] = int(minimo) if minimo.strip().isdigit() else None
+    return out
+
+
+def verificar(antes, depois, aposentados=None):
+    """`antes`/`depois`: {caminho: texto} dos testes; `aposentados`: exceções de `ler_aposentados`. Devolve as violações (vazia = ok)."""
     out = []
+    aposentados = aposentados or {}
     for path in sorted(p for p in antes if is_teste(p)):
         if path not in depois:
-            out.append(f"{path}: teste apagado")
+            if path not in aposentados:
+                out.append(f"{path}: teste apagado")
             continue
         a, d = contar_asserts(antes[path]), contar_asserts(depois[path])
+        if path in aposentados:
+            a = min(a, aposentados[path]) if aposentados[path] is not None else 0
         if d < a:
             out.append(f"{path}: asserts {a} → {d}")
     return out
@@ -83,7 +102,11 @@ def main(argv=None):
     except GitErro as e:
         print(f"git falhou: {e}")
         return 4
-    violacoes = verificar(antes, depois)
+    try:
+        aposentados = ler_aposentados(_git(a.repo, "show", f"{head}:{APOSENTADOS}"))
+    except GitErro:
+        aposentados = {}
+    violacoes = verificar(antes, depois, aposentados)
     for v in violacoes:
         print(v)
     if violacoes:

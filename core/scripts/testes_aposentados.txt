@@ -1,0 +1,7 @@
+# Testes aposentados com o .py que cobriam (migração para o kf): isentos da guarda de testes-contrato.
+# `caminho` = pode ser apagado; `caminho = N` = mínimo de asserts que tem de ficar. Cada entrada é revista no PR.
+core/scripts/test_quality_ratchet.py
+core/scripts/test_skill_cut.py
+core/scripts/test_ds.py = 4
+core/scripts/test_ds_gates.py = 21
+core/scripts/test_kf_guard.py = 46
