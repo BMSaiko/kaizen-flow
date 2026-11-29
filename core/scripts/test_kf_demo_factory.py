@@ -47,3 +47,23 @@ def test_criar_correcao_poe_data_no_fim():
 def test_sem_dir_e_erro_de_uso():
     r = subprocess.run([sys.executable, "-I", str(SCRIPTS / "kf_demo_factory.py")], capture_output=True, text=True)
     assert r.returncode == 2
+
+
+def test_kf_resolve_env_e_fallback(tmp_path, monkeypatch):
+    exe = tmp_path / "kf-falso"
+    exe.write_text("", encoding="utf-8")
+    monkeypatch.setenv("KF_BIN", str(exe))
+    assert demo._kf() == str(exe)
+    monkeypatch.setenv("KF_BIN", str(tmp_path / "nao-existe"))
+    assert demo._kf().endswith("kf") or demo._kf().endswith("kf.exe") or Path(demo._kf()).is_file()
+
+
+def test_gates_design_vermelho(tmp_path, monkeypatch):
+    class R:
+        returncode = 2
+        stdout = "erro de tokens\n"
+        stderr = ""
+
+    monkeypatch.setattr(demo.subprocess, "run", lambda *a, **k: R())
+    ok, motivo = demo.gates_design(tmp_path)
+    assert not ok and "ds-validate vermelho: erro de tokens" in motivo

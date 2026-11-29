@@ -8,6 +8,8 @@ rc: 0 ok, 1 violação (uma linha por ficheiro), 3 sem testes no <head>, 4 git f
 """
 import argparse
 import re
+from typing import Any
+from collections.abc import Sequence
 from pathlib import Path as _P
 import sys as _s
 _s.path.insert(0, str(_P(__file__).resolve().parent))
@@ -18,12 +20,12 @@ PADRAO_TESTE = re.compile(
 PADRAO_ASSERT = re.compile(r"\bassert\w*\b|\bexpect\s*\(|\bassert\.\w+\s*\(")
 
 
-def is_teste(path):
+def is_teste(path: str) -> bool:
     """True se `path` é um ficheiro de teste (convenções pytest, jest/vitest, go)."""
     return bool(PADRAO_TESTE.search(path))
 
 
-def contar_asserts(texto):
+def contar_asserts(texto: str) -> int:
     """Conta linhas com pelo menos um assert/expect."""
     return sum(1 for linha in texto.splitlines() if PADRAO_ASSERT.search(linha))
 
@@ -31,9 +33,9 @@ def contar_asserts(texto):
 APOSENTADOS = "core/scripts/testes_aposentados.txt"
 
 
-def ler_aposentados(texto):
+def ler_aposentados(texto: str) -> dict[str, int | None]:
     """`caminho` (pode ser apagado) ou `caminho = N` (mínimo de asserts); `#` comenta. Lista revista no PR."""
-    out = {}
+    out: dict[str, int | None] = {}
     for linha in texto.splitlines():
         linha = linha.split("#", 1)[0].strip()
         if not linha:
@@ -43,9 +45,9 @@ def ler_aposentados(texto):
     return out
 
 
-def verificar(antes, depois, aposentados=None):
+def verificar(antes: dict[str, str], depois: dict[str, str], aposentados: dict[str, int | None] | None = None) -> list[str]:
     """`antes`/`depois`: {caminho: texto} dos testes; `aposentados`: exceções de `ler_aposentados`. Devolve as violações (vazia = ok)."""
-    out = []
+    out: list[str] = []
     aposentados = aposentados or {}
     for path in sorted(p for p in antes if is_teste(p)):
         if path not in depois:
@@ -54,7 +56,8 @@ def verificar(antes, depois, aposentados=None):
             continue
         a, d = contar_asserts(antes[path]), contar_asserts(depois[path])
         if path in aposentados:
-            a = min(a, aposentados[path]) if aposentados[path] is not None else 0
+            minimo = aposentados[path]
+            a = min(a, minimo) if minimo is not None else 0
         if d < a:
             out.append(f"{path}: asserts {a} → {d}")
     return out
@@ -64,24 +67,24 @@ class GitErro(Exception):
     pass
 
 
-def _git(repo, *args):
+def _git(repo: Any, *args: str) -> str:
     r = run_hidden(["git", "-C", str(repo), *args], capture_output=True, text=True)
     if r.returncode != 0:
         raise GitErro(r.stderr.strip() or "git falhou")
-    return r.stdout
+    return str(r.stdout)
 
 
-def _testes(repo, ref):
+def _testes(repo: Any, ref: str) -> list[str]:
     nomes = _git(repo, "ls-tree", "-r", "--name-only", ref).splitlines()
     return [n for n in nomes if is_teste(n)]
 
 
-def _conteudos(repo, ref, paths):
+def _conteudos(repo: Any, ref: str, paths: Sequence[str]) -> dict[str, str]:
     return {p: _git(repo, "show", f"{ref}:{p}") for p in paths}
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("intervalo")
     ap.add_argument("--repo", default=".")
     a = ap.parse_args(argv)

@@ -13,9 +13,11 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
+from collections.abc import Sequence
 
 
-def _kf():
+def _kf() -> str:
     """Binário `kf`: KF_BIN, rust/target/{release,debug} do repo ou `kf` no PATH."""
     exe = "kf.exe" if os.name == "nt" else "kf"
     raiz = Path(__file__).resolve().parent.parent.parent
@@ -59,22 +61,22 @@ CSS_BUG = "body { color: var(--color-text); background: #ff0000; }\n"  # literal
 CSS_FIX = "body { color: var(--color-text); background: var(--color-bg); }\n"
 
 
-def say(fase, msg):
+def say(fase: str, msg: str) -> None:
     print(f"[{fase}] {msg}", flush=True)
 
 
-def py(dirp, script, *args):
+def py(dirp: Path, script: str, *args: str) -> "subprocess.CompletedProcess[str]":
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}  # Windows: sem isto a consola cp1252 estraga os acentos
     return subprocess.run([sys.executable, "-I", "-B", str(dirp / "scripts" / script), *args], cwd=str(dirp), capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 
 
-def mostrar(r):
+def mostrar(r: "subprocess.CompletedProcess[str]") -> None:
     for linha in ((r.stdout or "") + (r.stderr or "")).splitlines():
         if linha.strip():
             print(f"    {linha}")
 
 
-def gates_design(dirp):
+def gates_design(dirp: Path) -> tuple[bool, str]:
     """Gates reais de design (tokens válidos, sem literais fora dos tokens) mais os simulados; devolve (ok, motivo)."""
     kf = _kf()
     for nome in ("ds-validate", "ds-lint"):
@@ -87,7 +89,7 @@ def gates_design(dirp):
     return True, ""
 
 
-def lancar_agente(dirp, agente, slug):
+def lancar_agente(dirp: Path, agente: dict[str, dict[str, str]], slug: str) -> None:
     py(dirp, "sp-move.py", slug, "doing")
     for prefixo, ficheiros in agente.items():
         if slug.startswith(prefixo):
@@ -96,7 +98,7 @@ def lancar_agente(dirp, agente, slug):
     say("factory", f"agente simulado trabalhou em {slug}")
 
 
-def resultado_demo(dirp, slug):
+def resultado_demo(dirp: Path, slug: str) -> dict[str, Any]:
     if "correcao" in slug:
         (dirp / "styles.css").write_text(CSS_FIX, encoding="utf-8")
     ok, motivo = gates_design(dirp)
@@ -105,91 +107,91 @@ def resultado_demo(dirp, slug):
     return {"estado": "done", "pr": f"{slug}#1", "gates_ok": True, "motivo": ""}
 
 
-def criar_correcao(dirp, slug):
+def criar_correcao(dirp: Path, slug: str) -> str:
     novo = f"{slug[:-11]}-correcao-{slug[-10:]}"  # sp-new só acrescenta a data se o slug não acabar já numa
     r = py(dirp, "sp-new.py", "--project", "mini", "--slug", novo, "--priority", "P2", "--gate", "node --version")
     say("gate-vermelho", f"gate vermelho em {slug}: criado o SP de correção {novo} (rc {r.returncode})")
     return novo
 
 
-def classe_demo(kf):
+def classe_demo(kf: Any) -> Any:
     """Portos da demo: backlog e decomposição reais; agente, PR e CI são fakes (o agente escreve `agente[slug]` e os gates correm a sério)."""
 
-    class Demo(kf.PortosReais):
-        def __init__(self, dirp, agente):
+    class Demo(kf.PortosReais):  # type: ignore[misc]
+        def __init__(self, dirp: Path, agente: dict[str, dict[str, str]]) -> None:
             super().__init__("mini", dirp / "VISION.md", dirp)
             self.dirp, self.agente = dirp, agente
 
-        def backlog(self, projeto):
-            itens = super().backlog(projeto)
+        def backlog(self, projeto: str) -> list[dict[str, Any]]:
+            itens: list[dict[str, Any]] = super().backlog(projeto)
             for b in itens:
                 b["release"] = "-m3-" in b["slug"]
             return itens
 
-        def lancar(self, slug):
+        def lancar(self, slug: str) -> None:
             lancar_agente(self.dirp, self.agente, slug)
 
-        def resultado(self, slug):
+        def resultado(self, slug: str) -> dict[str, Any]:
             return resultado_demo(self.dirp, slug)
 
-        def merge(self, pr, slug):
+        def merge(self, pr: str, slug: str) -> tuple[int, str]:
             r = py(self.dirp, "sp-move.py", slug, "done")
             say("factory", f"PR simulado {pr}: CI verde, merge de {slug}")
             return r.returncode, "merged"
 
-        def corrigir(self, slug, motivo):
+        def corrigir(self, slug: str, motivo: str) -> str:
             return criar_correcao(self.dirp, slug)
 
-        def custo(self, slug):
+        def custo(self, slug: str) -> float:
             return 0.5
 
-        def orcamento(self):
+        def orcamento(self) -> dict[str, int]:
             return {"spUsd": 5, "diaUsd": 20}
 
-        def esperar(self, segundos):
+        def esperar(self, segundos: float) -> None:
             pass
 
     return Demo
 
 
-def fazer_portos(kf, dirp, agente):
+def fazer_portos(kf: Any, dirp: Path, agente: dict[str, dict[str, str]]) -> Any:
     return classe_demo(kf)(dirp, agente)
 
 
 
-def fabrica(kf, portos, pasta):
+def fabrica(kf: Any, portos: Any, pasta: Path) -> Any:
     f = kf.Fabrica("mini", portos, pasta, intervalo=0)
     f.max_voltas = 400
     return f
 
 
-def cenario_orcamento(kf, pasta):
+def cenario_orcamento(kf: Any, pasta: Path) -> tuple[int, list[str]]:
     """Backlog em memória de um SP cujo custo já passa o teto: a factory tem de parar antes de o lançar."""
 
-    class Caro(kf.Portos):
-        lancados = []
+    class Caro(kf.Portos):  # type: ignore[misc]
+        lancados: list[str] = []
 
-        def backlog(self, projeto):
+        def backlog(self, projeto: str) -> list[dict[str, Any]]:
             return [{"slug": "mini-visao-m1-x", "marco": 1, "estado": "todo", "depende": [], "release": False}]
 
-        def lancar(self, slug):
+        def lancar(self, slug: str) -> None:
             self.lancados.append(slug)
 
-        def custo(self, slug):
+        def custo(self, slug: str) -> float:
             return 6.0
 
-        def orcamento(self):
+        def orcamento(self) -> dict[str, int]:
             return {"spUsd": 5}
 
-        def esperar(self, segundos):
+        def esperar(self, segundos: float) -> None:
             pass
 
     caro = Caro()
-    rc = fabrica(kf, caro, pasta).run()
+    rc: int = fabrica(kf, caro, pasta).run()
     return rc, caro.lancados
 
 
-def preparar(dirp):
+def preparar(dirp: Path) -> int:
     """Projeto de exemplo: VISION.md, design system, página e CSS limpo."""
     say("projeto", f"projeto de exemplo `mini` (UI) em {dirp}")
     (dirp / "VISION.md").write_text(VISION, encoding="utf-8")
@@ -201,10 +203,10 @@ def preparar(dirp):
     say("visao", "VISION.md validado por máquina")
     r = py(dirp, "sp-visao.py", "validate", "VISION.md")
     mostrar(r)
-    return r.returncode
+    return int(r.returncode)
 
 
-def etapa_release(kf, dirp):
+def etapa_release(kf: Any, dirp: Path) -> str:
     """Marcos 1-3: gate vermelho -> correção, pausa `release` e retoma. Devolve a mensagem de erro ou ''."""
     say("decompor", "a factory decompõe os marcos em SPs (sem grill humano)")
     agente = {
@@ -229,7 +231,7 @@ def etapa_release(kf, dirp):
     return ""
 
 
-def etapa_orcamento(kf, dirp):
+def etapa_orcamento(kf: Any, dirp: Path) -> str:
     say("orcamento", "um SP já acima do teto de custo: a factory pára antes de o lançar")
     rc, lancados = cenario_orcamento(kf, dirp / ".kaizen" / "factory-orcamento")
     e2 = kf.Fabrica("mini", kf.Portos(), dirp / ".kaizen" / "factory-orcamento").ler()
@@ -239,7 +241,7 @@ def etapa_orcamento(kf, dirp):
     return ""
 
 
-def etapa_publish(dirp):
+def etapa_publish(dirp: Path) -> str:
     say("publish-recusado", "publish sem confirmação humana")
     subprocess.run(["git", "init", "-q"], cwd=str(dirp), capture_output=True)
     r = py(dirp, "kf_release.py", "publish", "--repo", ".")
@@ -250,18 +252,19 @@ def etapa_publish(dirp):
     return ""
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__ or "", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", required=True)
     dirp = Path(ap.parse_args(argv).dir).resolve()
     for fluxo in (sys.stdout, sys.stderr):
-        fluxo.reconfigure(encoding="utf-8")
+        fluxo.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     sys.path.insert(0, str(dirp / "scripts"))
     import kf_factory as kf  # noqa: E402 — a cópia instalada no projeto de exemplo
 
     if preparar(dirp):
         return 1
-    for etapa in (lambda: etapa_release(kf, dirp), lambda: etapa_orcamento(kf, dirp), lambda: etapa_publish(dirp)):
+    etapas: list[Any] = [lambda: etapa_release(kf, dirp), lambda: etapa_orcamento(kf, dirp), lambda: etapa_publish(dirp)]
+    for etapa in etapas:
         erro = etapa()
         if erro:
             print(erro, file=sys.stderr)

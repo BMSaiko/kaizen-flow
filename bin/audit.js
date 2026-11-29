@@ -13,7 +13,7 @@ const PATTERNS = [
   { name: "token", re: /\b(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,})/ },
   { name: "private-key", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
 ];
-const SKIP_DIRS = new Set([".git", "node_modules"]);
+const SKIP_DIRS = new Set([".git", "node_modules", "target"]);
 // o próprio auditor e o seu teste contêm os padrões por definição; Cargo.lock usa [[package]] (TOML)
 const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "bin/commands/sync.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock"]);
 

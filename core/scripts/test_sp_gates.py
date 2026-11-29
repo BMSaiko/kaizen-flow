@@ -455,3 +455,10 @@ def test_perfil_sugerido_json_por_tipo(tmp_path):
     (tmp_path / "package.json").write_text(json.dumps({"scripts": {"test": "x"}}))
     q = json.loads(sp_gates.perfil_sugerido(tmp_path))["qualidade"]
     assert q["bloqueantes"] == ["npm test"] and q["consultivos"] == []
+
+
+def test_perfil_sugerido_com_ratchet(tmp_path):
+    (tmp_path / "quality-baseline.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "rust" / "kf-quality").mkdir(parents=True)
+    out = json.loads(sp_gates.perfil_sugerido(str(tmp_path)))
+    assert "kf quality-ratchet --repo ." in out["qualidade"]["bloqueantes"]

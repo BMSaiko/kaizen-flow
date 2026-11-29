@@ -121,3 +121,11 @@ def test_correr_conteudo_env_e_args():
     cmd = [sys.executable, "-c", "import os,sys;print(os.environ['KF_T'],sys.argv[1])"]
     rc, out, _ = parity.correr_conteudo(cmd, {"args": ["z"], "env": {"KF_T": "v"}})
     assert (rc, out.strip()) == (0, "v z")
+
+
+def test_run_golden_diverge_devolve_diff(monkeypatch):
+    import parity
+
+    monkeypatch.setattr(parity, "_run", lambda cmd, case: {"rc": 0, "touched": [], "stdout": "b\n"})
+    out = parity.run_golden({"name": "c", "golden": {"rc": 0, "touched": [], "stdout": "a\n"}}, ["x"])
+    assert "golden (c)" in out and "-a" in out and "+b" in out
