@@ -112,12 +112,36 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("ds-validate") => {
+            let (out, err, rc) = kf_ds::run_validate(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-lint") => {
+            let (out, err, rc) = kf_ds::run_lint(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-export") => {
+            let (out, err, rc) = kf_ds::run_export(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-init") => {
+            let (out, err, rc) = kf_ds::run_init(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco|doc-list|doc-move>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-prova|plan-validate|sp-fila|config|modelos|disco|doc-list|doc-move|ds-validate|ds-lint|ds-export|ds-init>");
             ExitCode::from(2)
         }
     }
