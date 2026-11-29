@@ -1,5 +1,4 @@
-"""Paridade `context-budget.py` vs `kf context-budget` sobre os casos de fixtures/parity-context-budget."""
-import sys
+"""Casos congelados (golden, gerados do `context-budget.py` antes da sua remoção) vs `kf context-budget` sobre os casos de fixtures/parity-context-budget."""
 from pathlib import Path
 
 import pytest
@@ -20,9 +19,9 @@ def test_casos_cobrem_dentro_total_ficheiro_e_skills_especiais():
     assert all(c["env"]["KF_BUDGET_ROOT"] == "{root}" for c in parity.load_cases([CASOS]))
 
 
-def test_context_budget_py_vs_kf_real():
+def test_context_budget_kf_vs_golden():
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([CASOS]):
-        assert parity.run_parity(c, [sys.executable, str(HERE / "context-budget.py")], [kf, "context-budget"]) == "", c["name"]
+        assert parity.run_golden(c, [kf, "context-budget"]) == "", c["name"]

@@ -123,8 +123,8 @@ def perfil_sugerido(repo):
     """Bloco JSON `qualidade` com os gates do tipo de repo como bloqueantes e o ratchet/cobertura de diff se existirem."""
     r = Path(repo)
     bloq = detect_gates(repo)
-    if (r / "quality-baseline.json").exists() and (r / "core" / "scripts" / "quality-ratchet.py").exists():
-        bloq.append("python core/scripts/quality-ratchet.py --repo .")
+    if (r / "quality-baseline.json").exists() and (r / "rust" / "kf-quality").exists():
+        bloq.append("kf quality-ratchet --repo .")
     return json.dumps({"qualidade": {"bloqueantes": bloq, "consultivos": []}}, indent=2, ensure_ascii=False)
 
 
@@ -142,7 +142,8 @@ def gates_ui(repo):
     aqui = Path(__file__).resolve().parent
     py = f'"{sys.executable}"'
     verify = f'{py} -I "{aqui / "ds-verify.py"}" --dir .'
-    return [(f'{py} -I "{aqui / "ds-lint.py"}" --dir .', "bloqueante"),
+    import kf_ponte
+    return [(f'"{kf_ponte.kf_bin() or "kf"}" ds-lint --dir .', "bloqueante"),
             (verify, "bloqueante" if _browser_disponivel(repo) else "consultivo")]
 
 

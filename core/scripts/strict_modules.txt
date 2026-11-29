@@ -1,4 +1,4 @@
-# Módulos de core/scripts em mypy --strict (um por linha). Módulo tocado ou novo tem de constar aqui (quality-ratchet.py --diff).
+# Módulos de core/scripts em mypy --strict (um por linha). Módulo tocado ou novo tem de constar aqui (kf quality-ratchet --diff).
 core/scripts/avisos_caixa.py
 core/scripts/da-stop.py
 core/scripts/doc-list.py
@@ -12,8 +12,6 @@ core/scripts/kf_ligados.py
 core/scripts/kf_orcamento.py
 core/scripts/open-doc.py
 core/scripts/pr_fechar_ponte.py
-core/scripts/quality-ratchet.py
-core/scripts/skill-cut.py
 core/scripts/sp-escalao.py
 core/scripts/sp-execucao.py
 core/scripts/sp-prova.py
@@ -66,3 +64,5 @@ core/scripts/kf_rust_metricas.py
 core/scripts/kf_shim.py
 ~core/scripts/plan-validate.py
 ~core/scripts/sp-validate.py
+core/scripts/kf_demo_factory.py
+core/scripts/kf_ship_testes_guard.py

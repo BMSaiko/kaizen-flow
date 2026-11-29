@@ -1,8 +1,7 @@
 """Ponte Python → `kf`: chama um subcomando Rust com JSON v1 em stdin e devolve o JSON de stdout.
 
-Canário: só delega quando `KF_RS` (lista separada por vírgulas) inclui a chave pedida. Binário ausente, rc≠0,
-timeout, JSON inválido ou versão errada → devolve None e o chamador corre o Python puro (fallback sempre disponível).
-Remover a chave de `KF_RS` volta ao Python sem outra alteração.
+Delega por defeito no `kf`; `KF_RS=0|off` força o Python. Binário ausente, rc≠0, timeout, JSON inválido ou
+versão errada → devolve None e o chamador corre o Python puro.
 
 Uso: módulo importado (sp_fila_plano, sp_fila_relatorio, sp_fila_estado); sem execução direta
 rc: n/a
@@ -21,8 +20,8 @@ TIMEOUT_S = 10
 
 
 def ativo(chave: str) -> bool:
-    """True se `KF_RS` inclui `chave`."""
-    return chave in {c.strip() for c in os.environ.get("KF_RS", "").split(",") if c.strip()}
+    """True salvo `KF_RS=0|off`; `chave` mantém-se na assinatura dos chamadores."""
+    return os.environ.get("KF_RS", "").strip().lower() not in {"0", "off"}
 
 
 def kf_bin() -> str | None:

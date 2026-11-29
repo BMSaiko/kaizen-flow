@@ -1,5 +1,4 @@
-"""Paridade `da-stop.py` vs `kf da-stop` sobre os casos de fixtures/parity-da-stop."""
-import sys
+"""Casos congelados (golden, gerados do `da-stop.py` antes da sua remoção) vs `kf da-stop` sobre os casos de fixtures/parity-da-stop."""
 from pathlib import Path
 
 import pytest
@@ -20,9 +19,9 @@ def test_casos_cobrem_perfis_overrides_e_erros():
     assert any("parar" in n for n in nomes) and any("tentar" in n for n in nomes)
 
 
-def test_da_stop_py_vs_kf_real():
+def test_da_stop_kf_vs_golden():
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([CASOS]):
-        assert parity.run_parity(c, [sys.executable, str(HERE / "da-stop.py")], [kf, "da-stop"]) == "", c["name"]
+        assert parity.run_golden(c, [kf, "da-stop"]) == "", c["name"]

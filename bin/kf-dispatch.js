@@ -1,6 +1,6 @@
 "use strict";
-// Dispatcher strangler: cada comando corre no binário Rust `kf` só se estiver em KF_RS
-// (lista separada por vírgulas) e o binário existir; senão corre o .py. Reverter = tirar o nome de KF_RS.
+// Dispatcher: cada comando corre no binário Rust `kf` por defeito se o binário existir; senão corre o .py.
+// KF_RS=0|off força o .py (reversão); outros valores de KF_RS são ignorados (já não é preciso listar comandos).
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -21,7 +21,8 @@ const RUST_SO_SE = {
 };
 
 function rustEnabled(cmd, env) {
-  return String(env.KF_RS || "").split(",").map((s) => s.trim()).filter(Boolean).includes(cmd);
+  void cmd;
+  return !["0", "off"].includes(String(env.KF_RS || "").trim().toLowerCase());
 }
 
 // KF_BIN (caminho explícito) ou rust/target/{release,debug}/kf; null se não existir

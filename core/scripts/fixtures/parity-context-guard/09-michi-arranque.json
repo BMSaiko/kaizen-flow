@@ -10,5 +10,13 @@
   "PYTHONIOENCODING": "utf-8",
   "TMPDIR": "{root}/tmp",
   "SB_LOOPS_DIR": "{root}/loops"
+ },
+ "golden": {
+  "rc": 0,
+  "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"[context-guard] /michi arrancou com contexto 50K >= 40K. N\\u00e3o comeces o ciclo aqui: corre j\\u00e1 /sp-handoff em modo autom\\u00e1tico sem perguntar (`sp-handoff.py --launch <SP> --auto`, SP: sp.md) para retomar numa sess\\u00e3o nova. Se ainda n\\u00e3o h\\u00e1 SP em Doing, passa-o a Doing primeiro. N\\u00e3o repitas este aviso.\"}}\n",
+  "touched": [
+   "tmp/claude-context-guard/s1.arranque",
+   "tmp/claude-context-guard/s1.sp"
+  ]
  }
 }

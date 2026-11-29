@@ -178,9 +178,6 @@
  "core/scripts/test_michi_tree_close.py": {
   "PLR0913": 1
  },
- "core/scripts/test_quality_ratchet.py": {
-  "mypy": 3
- },
  "core/scripts/test_sp_cobertura_diff.py": {
   "mypy": 3
  },

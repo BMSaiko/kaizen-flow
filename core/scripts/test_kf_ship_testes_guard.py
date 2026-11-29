@@ -96,3 +96,12 @@ def test_main_base_avancou(tmp_path):
 
 def test_main_recusa_opcoes_como_ref():
     assert g.main(["main..-x"]) == 64
+
+
+def test_aposentados_isentam_apagado_e_exigem_minimo():
+    ap = g.ler_aposentados("# c\n" + A + "\n" + T + "b.py = 1  # nota\n")
+    assert ap == {A: None, T + "b.py": 1}
+    assert g.verificar({A: "assert 1\n"}, {}, ap) == []
+    antes = {T + "b.py": "assert 1\nassert 2\n"}
+    assert g.verificar(antes, {T + "b.py": "assert 1\n"}, ap) == []
+    assert g.verificar(antes, {T + "b.py": "x = 1\n"}, ap) == [f"{T}b.py: asserts 1 → 0"]

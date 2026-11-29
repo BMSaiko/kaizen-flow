@@ -38,7 +38,7 @@ def _run(cmd: Sequence[str], case: dict[str, Any]) -> dict[str, Any]:
             (root / rel).write_bytes(bytes.fromhex(hexa.replace(" ", "")))
         before = _snapshot(root)
         env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in case.get("env", {}).items()}}
-        r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, env=env)
+        r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, encoding="utf-8", env=env)
         after = _snapshot(root)
     touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
     res = {"rc": r.returncode, "stdout": r.stdout, "touched": touched}
@@ -58,6 +58,26 @@ def run_parity(case: dict[str, Any], py_cmd: Sequence[str], rs_cmd: Sequence[str
     if py == rs:
         return ""
     return "\n".join(difflib.unified_diff(_lines(py), _lines(rs), f"py ({case.get('name', '?')})", f"rs ({case.get('name', '?')})", lineterm=""))
+
+
+def run_golden(case: dict[str, Any], rs_cmd: Sequence[str]) -> str:
+    """'' se o `kf` reproduz o resultado congelado em `case["golden"]` (rc, stdout, ficheiros tocados); senão um diff."""
+    rs, exp = _run(rs_cmd, case), case["golden"]
+    exp = {k: exp[k] for k in rs}
+    if rs == exp:
+        return ""
+    return "\n".join(difflib.unified_diff(_lines(exp), _lines(rs), f"golden ({case.get('name', '?')})", f"rs ({case.get('name', '?')})", lineterm=""))
+
+
+def conteudo_golden(cmd: Sequence[str], case: dict[str, Any]) -> dict[str, Any]:
+    """Resultado de `correr_conteudo` em forma serializável (ficheiros em hex): o formato de `case["golden"]`."""
+    rc, out, ficheiros = correr_conteudo(cmd, case)
+    return {"rc": rc, "stdout": out, "ficheiros": {k: v.hex() for k, v in ficheiros.items()}}
+
+
+def run_golden_conteudo(case: dict[str, Any], rs_cmd: Sequence[str]) -> str:
+    """'' se o `kf` reproduz `case["golden"]` ao nível do conteúdo dos ficheiros; senão o nome do caso."""
+    return "" if conteudo_golden(rs_cmd, case) == case["golden"] else f"diverge do golden: {case.get('name', '?')}"
 
 
 def _split(cmd: str) -> list[str]:

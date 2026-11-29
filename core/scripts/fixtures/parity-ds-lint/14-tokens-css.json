@@ -10,5 +10,13 @@
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"
+ },
+ "golden": {
+  "rc": 0,
+  "stdout": "ok: sem literais fora dos tokens\n",
+  "ficheiros": {
+   "b/tokens.css": "617b636f6c6f723a236666667d0a",
+   "tokens.css": "3a726f6f747b2d2d613a236666667d0a"
+  }
  }
 }

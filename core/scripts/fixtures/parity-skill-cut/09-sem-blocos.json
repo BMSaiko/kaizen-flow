@@ -12,5 +12,12 @@
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"
+ },
+ "golden": {
+  "rc": 1,
+  "stdout": "",
+  "ficheiros": {
+   "S/SKILL.md": "232320500a0a746578746f20736f6c746f0a"
+  }
  }
 }

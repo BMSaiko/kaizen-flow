@@ -42,7 +42,7 @@
     "test": "node bin/run-tests.js",
     "lint": "eslint .",
     "typecheck": "tsc -p .",
-    "quality:js": "python core/scripts/quality-ratchet.py --so eslint && python core/scripts/quality-ratchet.py --so tsc"
+    "quality:js": "kf quality-ratchet --so eslint && kf quality-ratchet --so tsc"
   },
   "engines": {
     "node": ">=18"

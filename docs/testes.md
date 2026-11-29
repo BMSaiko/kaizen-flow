@@ -82,7 +82,7 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `python cor
 
 ## Tipos e complexidade (ratchet)
 
-`python core/scripts/quality-ratchet.py` mede `ruff` (C901 com `max-complexity = 12` em `ruff.toml`, PLR0911/0912/0913/0915) e `mypy` (`mypy.ini`) e compara com `quality-baseline.json` (`{ficheiro: {regra: n}}`). Dívida antiga passa; subir num ficheiro/regra falha (rc 1). `--atualizar` só grava quando desce (ou cria a baseline). Módulos novos: `mypy --strict` (etapas `strict` e `strict-diff` do `kaizen quality`); a etapa `ratchet` corre o ratchet. `ruff`/`mypy` são ferramentas de dev, sem dependência de runtime. `sp-gates.py --sugerir` passa a incluir `ruff`, `mypy` (Python) e `npx tsc --noEmit --strict` (repo TS com `tsconfig.json` sem script `typecheck`).
+`kf quality-ratchet` mede `ruff` (C901 com `max-complexity = 12` em `ruff.toml`, PLR0911/0912/0913/0915) e `mypy` (`mypy.ini`) e compara com `quality-baseline.json` (`{ficheiro: {regra: n}}`). Dívida antiga passa; subir num ficheiro/regra falha (rc 1). `--atualizar` só grava quando desce (ou cria a baseline). Módulos novos: `mypy --strict` (etapas `strict` e `strict-diff` do `kaizen quality`); a etapa `ratchet` corre o ratchet. `ruff`/`mypy` são ferramentas de dev, sem dependência de runtime. `sp-gates.py --sugerir` passa a incluir `ruff`, `mypy` (Python) e `npx tsc --noEmit --strict` (repo TS com `tsconfig.json` sem script `typecheck`).
 
 ## Testes de falha e propriedades
 
@@ -108,7 +108,6 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 
 | Script | Situação |
 |---|---|
-| `skill-cut.py` | `test_skill_cut.py` |
 | `doc-list.py` | `test_doc_list.py` |
 | `sp-validate-hook.py` | `test_sp_validate_hook.py` |
 | `sp_progresso.py` | `test_sp_progresso.py` |

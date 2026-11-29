@@ -11,5 +11,10 @@
   "KF_BUDGET_ROOT": "{root}",
   "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
   "PYTHONIOENCODING": "utf-8"
+ },
+ "golden": {
+  "rc": 1,
+  "stdout": "fonte | bytes | carregado\nCLAUDE.md | 1000 | sempre\nAGENTS.md | 7000 | sempre\nMEMORY.md | 3500 | sempre\ndescrições das skills | 4006 | sempre\nTOTAL | 15506 | limite 15360\nFALHA: total 15506 B > limite 15360 B\n",
+  "touched": []
  }
 }
