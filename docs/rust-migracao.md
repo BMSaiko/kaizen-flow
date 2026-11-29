@@ -84,7 +84,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `michi_handoff_auto.py` | python |  |  |
 | `modelos.py` | python |  | biblioteca: fica em Python (ADR 0009); crate `kf-modelos` (`pi_cmd`, `endpoint_env`, `contexto_efetivo`); só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
-| `painel_backend.py` | python |  |  |
+| `painel_backend.py` | python |  | orquestração de painéis (subprocess/WezTerm/tmux/herdr/background, ADR 0001); 40+ importadores em caminho quente; fica Python, ver `docs/contratos-orquestracao.md` |
 | `parity.py` | python |  |  |
 | `plan-validate.py` | rust | 016e54b3f9ed4c57f935e653d36b4b2dd03d7f4b3c4afafafc12c090bce8f78e | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
 | `pr_corpo.py` | em-migração |  | portado em `kf pr-corpo` (crate `kf-pr`, paridade 23 casos: corpo, rc, stderr, `gh`/`node` falsos no PATH); `KF_RS=pr-corpo`; template embutido; `.py` fica como fallback |
@@ -126,7 +126,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_carregar.py` | python |  |  |
 | `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
 | `sp_escalada.py` | python |  |  |
-| `sp_estado_base.py` | python |  |  |
+| `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado`, `kf_painel_hook` e `sp_fila_vigiar` (caminho quente, sem fronteira de processo); fica Python (ADR 0009 §2) |
 | `sp_estado_migracao.py` | python |  |  |
 | `sp_fila_estado.py` | rust | beeb3178a0048848789038a9847d327357682335485df4a9a6d03ccd9dce9be9 | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
 | `sp_fila_execucao.py` | python |  | painéis/terminal/subprocess: fica em Python |
@@ -140,7 +140,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_journal.py` | python |  |  |
 | `sp_leitura.py` | python |  | biblioteca: fica em Python (ADR 0009); `kf engine frontmatter` tem paridade |
 | `sp_list_mod.py` | python |  |  |
-| `sp_painel_estado.py` | python |  |  |
+| `sp_painel_estado.py` | python |  | biblioteca de leitura/escrita do estado de painel de SP, ~30 importadores em caminho quente e apoia-se nos locks de `sp_disco`; fica Python (ADR 0009 §2) |
 | `sp_progresso.py` | python |  |  |
 | `sp_validate_casos.py` | python |  | casos de contrato partilhados (.py / `kf`) de `sp-validate*` |
 | `sp_vigia.py` | python |  |  |
