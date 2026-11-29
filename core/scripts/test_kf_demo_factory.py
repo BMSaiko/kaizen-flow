@@ -7,6 +7,7 @@ from pathlib import Path
 
 import kf_demo_factory as demo
 import kf_ponte
+import pytest
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -18,6 +19,7 @@ def _projeto(tmp_path):
     return tmp_path
 
 
+@pytest.mark.skipif(not kf_ponte.kf_bin(), reason="kf nao compilado")
 def test_demo_completa_rc0(tmp_path):
     dirp = _projeto(tmp_path)
     env = {**os.environ, "KF_BIN": kf_ponte.kf_bin() or ""}
