@@ -118,7 +118,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-validate-hook.py` | rust | a427bd89ea95168a6c5d1f6a244bb96584fb015204c8d401cc01035b0ba11cf1 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
 | `sp-validate.py` | rust | 14b6beb528fe2f45283bda585234f8920cc80001ccb48220db081edad7fad7af | portado em `kf sp-validate` (paridade 133 casos, crate `kf-sp`); `KF_RS=sp-validate`; `.py` fica como fallback |
 | `sp-vigia.py` | python |  |  |
-| `sp-visao.py` | python |  |  |
+| `sp-visao.py` | em-migração |  | portado em `kf sp-visao` (paridade 28 casos, `test_kf_sp_visao_parity.py`; erro de UTF-8 inválido tem texto próprio); `KF_RS=sp-visao`; shim e `rust`+sha256 no fecho |
 | `sp_aprovacao.py` | python |  |  |
 | `sp_carregar.py` | python |  |  |
 | `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
