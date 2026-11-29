@@ -87,15 +87,27 @@ def _spawn_pane(backend, wt, run, cmd=("claude",)):
     return painel_backend.por_nome(backend, run).abrir(list(cmd), wt)
 
 
+def _pronto(screen):
+    """Ecrã pronto a receber o prompt: `❯` (Claude Code) ou rodapé/extensões do pi."""
+    if "[Extensions]" in screen or "(openrouter)" in screen:
+        return True
+    return any(ln.lstrip().startswith("❯") for ln in screen.splitlines())
+
+
 def _wait_prompt(backend, pane, run, sleep):
-    """Espera que o prompt `❯` apareça (o Claude Code descarta teclas enviadas durante o arranque)."""
+    """Espera o ecrã pronto (`❯` do Claude, ou rodapé do pi); «Trust project folder?» do pi: Enter (→ Trust)."""
+    confirmou = False
     for _ in range(SPAWN_READY_S):
         screen = read_screen(backend, pane, run)
-        if any(ln.lstrip().startswith("❯") for ln in screen.splitlines()):
+        if "Trust project folder?" in screen:
+            if not confirmou:
+                run(_argvs(backend, pane)[1](pane), check=True)
+                confirmou = True
+        elif _pronto(screen):
             sleep(1)
             return
         sleep(1)
-    raise HandoffError(f"painel {pane}: o Claude Code não ficou pronto em {SPAWN_READY_S}s")
+    raise HandoffError(f"painel {pane}: o agente não ficou pronto em {SPAWN_READY_S}s")
 
 
 def _send_line(backend, pane, text, run, sleep):

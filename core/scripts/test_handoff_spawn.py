@@ -162,6 +162,19 @@ def test_wait_prompt_desiste_sem_prompt(monkeypatch):
         hs._wait_prompt("tmux", "%1", lambda argv, **kw: _Res("a carregar"), lambda s: None)
 
 
+def test_wait_prompt_pi_trust_e_rodape():
+    ecras = iter(["Trust project folder?\n→ Trust", "a carregar", "0.0%/1.0M (openrouter) x"])
+    chamadas = []
+
+    def run(argv, **kw):
+        if "read" in argv or "capture-pane" in argv or "get-text" in argv:
+            return _Res(next(ecras))
+        chamadas.append(argv)
+        return _Res("")
+    hs._wait_prompt("tmux", "%1", run, lambda s: None)
+    assert len(chamadas) == 1
+
+
 def _sp(raiz, pasta, slug, nivel):
     d = raiz / "knowledge" / "projects" / "p" / "x" / "sp" / pasta
     d.mkdir(parents=True, exist_ok=True)
