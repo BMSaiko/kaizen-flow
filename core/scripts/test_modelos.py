@@ -1,4 +1,5 @@
 """Testes de scripts/modelos.py (config de modelo/effort por papel)."""
+import argparse
 import contextlib
 import io
 import json
@@ -449,3 +450,24 @@ def test_uso_free_e_aviso_95(tmp_path, monkeypatch):
     monkeypatch.setattr(modelos, "uso_free", lambda *a: 0.96)
     cmd, aviso = modelos.resolve_model(data, "o")
     assert cmd[0] == "pi" and "96%" in aviso
+
+
+def test_pi_sem_provider_falha():
+    modelos = carregar(SCRIPT, "modelos_sem_provider", registar=False, fresco=True)
+    data = {"modelos": {"o": {"harness": "pi", "model": "m"}}}
+    with pytest.raises(modelos.ModelosError, match="provider"):
+        modelos.resolve_model(data, "o")
+
+
+def test_cmd_resolve_model_imprime_texto_json_e_aviso(capsys, monkeypatch):
+    modelos = carregar(SCRIPT, "modelos_cli_resolve", registar=False, fresco=True)
+    data = {"modelos": {"c": {"harness": "claude", "model": "claude-sonnet-5-5"}}}
+    ns = argparse.Namespace(modelo="c", json=False)
+    assert modelos._cmd_resolve_model(ns, data) == 0
+    assert capsys.readouterr().out.strip() == "claude --model claude-sonnet-5-5 --effort low"
+    ns.json = True
+    assert modelos._cmd_resolve_model(ns, data) == 0
+    assert json.loads(capsys.readouterr().out)[0] == "claude"
+    monkeypatch.setattr(modelos, "resolve_model", lambda d, n: (["x"], "aviso!"))
+    assert modelos._cmd_resolve_model(ns, data) == 0
+    assert "aviso!" in capsys.readouterr().err

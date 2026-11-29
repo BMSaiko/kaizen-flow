@@ -238,3 +238,64 @@ def test_plano_dry_run_respeita_o_teto_e_marca_o_resto_pendente(ambiente):
     assert [p.get("pendente", False) for p in plano] == [False, False, True]
     linhas = fp.render_dry_run(plano).splitlines()
     assert linhas[2] == "c · pendente (sem vaga)" and "pendente" not in linhas[0]
+
+
+def _modelos_nomeados(tmp_path, monkeypatch, free=False, extra=None):
+    f = tmp_path / "modelos.json"
+    entrada = {"harness": "claude", "model": "claude-sonnet-5-5"}
+    if free:
+        entrada = {"harness": "pi", "provider": "openrouter", "model": "m", "free": True}
+    f.write_text(json.dumps({"papeis": {}, "modelos": {"x": entrada, **(extra or {})}}), encoding="utf-8")
+    monkeypatch.setattr(fp, "MODELOS", f)
+
+
+def test_resolver_modelo_sp_sem_modulo_modelos_falha(monkeypatch):
+    monkeypatch.setattr(fp, "modelos", None)
+    with pytest.raises(RuntimeError, match="modelos.py em falta"):
+        fp.resolver_modelo_sp("x")
+
+
+def test_resolver_modelo_sp_devolve_comando_e_escreve_aviso(tmp_path, monkeypatch, capsys):
+    _modelos_nomeados(tmp_path, monkeypatch)
+    assert fp.comando_painel_por_modelo("x")[:3] == ["claude", "--model", "claude-sonnet-5-5"]
+    monkeypatch.setattr(fp.modelos, "resolve_model", lambda d, n: (["c"], "cuidado"))
+    assert fp.resolver_modelo_sp("x") == ["c"]
+    assert "cuidado" in capsys.readouterr().err
+
+
+def test_resolver_modelo_sp_free_acima_do_aviso_pára(tmp_path, monkeypatch):
+    _modelos_nomeados(tmp_path, monkeypatch, free=True)
+    monkeypatch.setattr(fp.modelos, "uso_free", lambda *a: 0.99)
+    with pytest.raises(RuntimeError, match="quota free"):
+        fp.resolver_modelo_sp("x")
+
+
+def test_modelo_sp_direto_le_campo_e_tolera_ficheiro_em_falta(ambiente):
+    path = make_sp(ambiente.root, "m", extra={"modelo": "x"})
+    assert fp.modelo_sp_direto(path) == "x"
+    assert fp.modelo_sp_direto(ambiente.root / "nao-existe.md") is None
+
+
+def test_sp_com_modelo_invalido_falha_so_esse_sp(ambiente, tmp_path, monkeypatch):
+    _modelos_nomeados(tmp_path, monkeypatch)
+    fila = fp.garantir_fila({"programa": None})
+    path = make_sp(ambiente.root, "m", extra={"modelo": "inexistente"})
+    alvo = SimpleNamespace(slug="m", path=path, project="p")
+    b = PainelFalso()
+    res = _lancar([alvo], fila, b, _run([]))
+    assert res[0]["estado"] == "falhou" and "inválido" in res[0]["msg"] and b.abertos == []
+
+
+def test_sp_sem_modelo_e_config_invalida_falha_so_esse_sp(ambiente, tmp_path, monkeypatch):
+    monkeypatch.setattr(fp, "MODELOS", tmp_path / "nao-existe.json")
+    fila = fp.garantir_fila({"programa": None})
+    res = _lancar([_alvo(ambiente.root, "a")], fila, PainelFalso(), _run([]))
+    assert res[0]["estado"] == "falhou" and "sem modelo" in res[0]["msg"]
+
+
+def test_plano_dry_run_usa_modelo_do_sp_e_mostra_erro(ambiente, tmp_path, monkeypatch):
+    _modelos_nomeados(tmp_path, monkeypatch)
+    ok = make_sp(ambiente.root, "ok", extra={"modelo": "x"})
+    mau = make_sp(ambiente.root, "mau", extra={"modelo": "inexistente"})
+    plano = fp.plano_dry_run([SimpleNamespace(slug="ok", path=ok, project="p"), SimpleNamespace(slug="mau", path=mau, project="p")])
+    assert plano[0]["modelo"] == "claude-sonnet-5-5" and plano[1]["modelo"].startswith("? (")
