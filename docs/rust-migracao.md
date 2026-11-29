@@ -28,7 +28,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 |---|---|---|---|
 | `auditar.py` | python |  |  |
 | `auto_commit.py` | python |  |  |
-| `avisos_caixa.py` | python |  |  |
+| `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor, avisos-hook e sp-fila (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | em-migração |  | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` fica como fallback |
 | `context-guard.py` | rust | 4d71e6a8c2e9c3ccdf73752f04bbc915bd814fc96fbfbd607d7efd7d8724eada | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
@@ -56,15 +56,15 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
 | `kaizen_hooks.py` | python |  | subprocess: orquestração, fica em Python |
 | `kf_demo_factory.py` | python |  |  |
-| `kf_errlog.py` | python |  |  |
-| `kf_erros.py` | python |  |  |
+| `kf_errlog.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 22 scripts (`kf_errlog.instalar`) (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `kf_erros.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 6 módulos (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_factory.py` | python |  |  |
 | `kf_git.py` | python |  |  |
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | python |  |  |
-| `kf_ligados.py` | python |  |  |
-| `kf_nomes.py` | python |  |  |
-| `kf_orcamento.py` | python |  |  |
+| `kf_ligados.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-fechar e teste de fonte (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `kf_nomes.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 4 módulos de painéis (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `kf_orcamento.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp_fila_execucao (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_painel_hook.py` | python |  |  |
 | `kf_quality.py` | python |  |  |
 | `kf_shim.py` | python |  | delegação `.py` → `kf` com fallback Python (usada pelos scripts `rust`) |
@@ -76,7 +76,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_term_limpar.py` | python |  |  |
 | `kf_term_ls.py` | python |  |  |
 | `kf_term_orq.py` | python |  |  |
-| `kf_version.py` | python |  |  |
+| `kf_version.py` | em-migração |  | portado em `kf version` (`kf-core`); paridade pelo canário `test_parity.py::test_caso_version_py_vs_kf_real` (1 caso: a função só lê `package.json`); `KF_RS=version`; `.py` fica como fallback |
 | `loop_estado.py` | python |  |  |
 | `michi-checkpoint.py` | python |  |  |
 | `michi_handoff_auto.py` | python |  |  |
