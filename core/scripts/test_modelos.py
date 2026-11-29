@@ -291,19 +291,61 @@ def test_json_real_do_repo():
     assert d["papeis"]["sp-autor"]["effort"] == "low"
 
 
-def test_proximo_nivel_ordem_da_config():
-    mod = carregar(SCRIPT, "modelos_nivel", registar=False, fresco=True)
-    data = mod.load(mod.DEFAULT)
-    assert [mod.proximo_nivel(n, data) for n in ("simples", "default", "complexo", "critico")] == [
-        "default", "complexo", "critico", None]
-    assert mod.proximo_nivel("", data) == "complexo" and mod.proximo_nivel(None) == "complexo"
-    assert mod.proximo_nivel("inexistente", data) is None
+# --- resolve-model ---
+
+MODELOS_CFG = {
+    "papeis": {"michi-exec": {"model": "claude-sonnet-5-5", "effort": "low"}},
+    "modelos": {
+        "claude-sonnet-5-5": {"harness": "claude", "model": "claude-sonnet-5-5", "effort": "low"},
+        "claude-opus-5-5": {"harness": "claude", "model": "claude-opus-5-5", "effort": "low"},
+        "openrouter:free:test": {"harness": "pi", "provider": "openrouter", "model": "test", "free": True},
+        "basalt:kf-qualidade": {"harness": "pi", "provider": "basalt", "model": "kf-qualidade"},
+    },
+}
+
+@pytest.fixture
+def cfg_modelos(tmp_path):
+    p = tmp_path / "modelos.json"
+    p.write_bytes(json.dumps(MODELOS_CFG, indent=2).encode() + b"\r\n")
+    return p
 
 
-def test_proximo_nivel_segue_a_ordem_de_michi_modelo():
-    mod = carregar(SCRIPT, "modelos_nivel2", registar=False, fresco=True)
-    data = {"michi_modelo": {"default": "michi-exec", "simples": "michi-leve"}}
-    assert mod.proximo_nivel("default", data) == "simples" and mod.proximo_nivel("simples", data) is None
+def test_resolve_model_claude(cfg_modelos):
+    mod = carregar(SCRIPT, "modelos_resolve", registar=False, fresco=True)
+    data = mod.load(cfg_modelos)
+    cmd, aviso = mod.resolve_model(data, "claude-sonnet-5-5")
+    assert cmd == ["claude", "--model", "claude-sonnet-5-5", "--effort", "low"]
+    assert aviso is None
+
+
+def test_resolve_model_openrouter_free(cfg_modelos):
+    mod = carregar(SCRIPT, "modelos_resolve2", registar=False, fresco=True)
+    data = mod.load(cfg_modelos)
+    cmd, aviso = mod.resolve_model(data, "openrouter:free:test")
+    assert cmd == ["pi", "--provider", "openrouter", "--model", "test"]
+    assert "aviso: modelo free" in aviso
+
+
+def test_resolve_model_basalt(cfg_modelos):
+    mod = carregar(SCRIPT, "modelos_resolve3", registar=False, fresco=True)
+    data = mod.load(cfg_modelos)
+    cmd, aviso = mod.resolve_model(data, "basalt:kf-qualidade")
+    assert cmd == ["pi", "--provider", "basalt", "--model", "kf-qualidade"]
+    assert aviso is None
+
+
+def test_resolve_model_desconhecido_falha(cfg_modelos):
+    mod = carregar(SCRIPT, "modelos_resolve4", registar=False, fresco=True)
+    data = mod.load(cfg_modelos)
+    with pytest.raises(mod.ModelosError, match="modelo desconhecido"):
+        mod.resolve_model(data, "invalido")
+
+
+def test_resolve_model_harness_desconhecido_falha(cfg_modelos):
+    mod = carregar(SCRIPT, "modelos_resolve5", registar=False, fresco=True)
+    data = {**mod.load(cfg_modelos), "modelos": {"foo:bar": {"harness": "x", "provider": "p", "model": "m"}}}
+    with pytest.raises(mod.ModelosError, match="harness desconhecido"):
+        mod.resolve_model(data, "foo:bar")
 
 
 # --- endpoint local (base_url + modelo por perfil) ---
@@ -393,3 +435,17 @@ def test_contexto_efetivo_invalido(valor):
     m = _mod_pi()
     with pytest.raises(m.ModelosError, match="contexto_efetivo"):
         m.contexto_efetivo({**BASE, "pi": {**PI, "contexto_efetivo": valor}})
+
+
+def test_uso_free_e_aviso_95(tmp_path, monkeypatch):
+    import json as _j
+    modelos = carregar(SCRIPT, "modelos_free", registar=False, fresco=True)
+    f = tmp_path / "f.json"
+    f.write_text(_j.dumps({"limits": [{"percent": 0.96}]}))
+    monkeypatch.setattr(modelos, "FREE_ESTADO", f)
+    assert modelos.uso_free(f) == 0.96
+    assert modelos.uso_free(tmp_path / "x.json") is None
+    data = {"modelos": {"o": {"harness": "pi", "provider": "openrouter", "model": "m", "free": True}}}
+    monkeypatch.setattr(modelos, "uso_free", lambda *a: 0.96)
+    cmd, aviso = modelos.resolve_model(data, "o")
+    assert cmd[0] == "pi" and "96%" in aviso
