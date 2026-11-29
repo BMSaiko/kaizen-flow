@@ -1,0 +1,2 @@
+# sha256 dos .py marcados rust (docs/rust-migracao.md) tem de ser igual em todos os SO
+core/scripts/*.py text eol=lf
