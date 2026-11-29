@@ -67,6 +67,8 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_orcamento.py` | python |  |  |
 | `kf_painel_hook.py` | python |  |  |
 | `kf_quality.py` | python |  |  |
+| `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |
+| `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
 | `kf_release.py` | python |  |  |
 | `kf_ship_testes_guard.py` | python |  |  |
 | `kf_term_arranque.py` | python |  |  |
@@ -142,3 +144,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `tab-title.py` | python |  |  |
 | `wez.py` | python |  |  |
 | `wt_redirect.py` | python |  |  |
+
+## Decisão final da orquestração
+
+As famílias `painel_backend`, `wez`, `sp_vigia`, `kf_factory`, `handoff*`, `herdr_*` e `kf_term_*` **ficam em Python** (ADRs em `docs/adr/0001`-`0007`). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).

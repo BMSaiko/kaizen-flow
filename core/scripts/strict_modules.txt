@@ -58,3 +58,5 @@ core/scripts/kf_ponte.py
 ~core/scripts/context-guard.py
 core/scripts/sp-list.py
 core/scripts/sp_indice.py
+core/scripts/kf_rust_latencia.py
+core/scripts/kf_rust_metricas.py
