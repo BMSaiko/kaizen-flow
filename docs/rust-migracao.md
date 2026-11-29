@@ -4,6 +4,8 @@ Programa: migração gradual para o binário `kf` (Rust), por fronteira de proce
 
 ## Features novas
 
+**Regra: todo o código novo do kf é Rust.** Um `.py` novo em `core/scripts` não pode ficar `python`: o teste `test_rust_migracao.py` falha se um `python` não estiver em `core/scripts/python_legado.txt` (lista congelada; só muda com decisão do BMS).
+
 1. **Folha pura** (0 `subprocess`, 0 terminal/WezTerm, só entrada → saída): escrever em Rust (`rust/`).
 2. **Orquestração** (subprocess, painéis, terminal): portada só quando não depende de bibliotecas Python (`kf pr-watch`, `kf pr-fechar`, `kf hooks fire`, `kf release`, crate `kf-orq`); o resto fica em Python, com contrato escrito em `docs/contratos-orquestracao.md`: argv, stdout (JSON onde existir), rc e ficheiros tocados.
 3. Em dúvida: é orquestração.
