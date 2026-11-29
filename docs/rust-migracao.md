@@ -162,3 +162,7 @@ Autorização do BMS: SP `kaizenflow-fechar-portados-2026-11-29` (programa `kaiz
 ## Decisão final das bibliotecas
 
 As bibliotecas `kaizen_config`, `modelos` e `sp_disco` **ficam em Python** (ADR 0008): a paridade existe só na fronteira CLI (`kf config|modelos|disco --json`), não na API dos módulos, e os importadores Python estão em caminho quente. Nenhum `.py` de biblioteca é marcado `rust`, convertido em shim ou apagado sem autorização explícita do BMS (`docs/rust-migracao-relatorio.md`, §Em aberto).
+
+## Binário `kf` fresco nos testes de paridade
+
+`test_parity._kf_bin()`: se já há binário (`release`, senão `debug`), corre `cargo build` desse perfil uma vez por sessão (incremental: no-op se fresco, recompila se mudou algum `.rs`/`Cargo.*`), por isso não há módulo Python a migrar. Sem `cargo` ou com build falhado, falha com a instrução. `KF_BIN` explícito é respeitado sem recompilar. Sem binário: skip, como antes (CI sem Rust não compila).

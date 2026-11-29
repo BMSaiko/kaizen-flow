@@ -1,4 +1,6 @@
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,10 +56,34 @@ def test_main_devolve_1_e_imprime_o_diff(tmp_path, capsys):
     assert "DIFF m" in capsys.readouterr().out
 
 
+_COMPILADO: set[tuple[str, str]] = set()
+
+
 def _kf_bin():
+    """`kf` fresco: `KF_BIN` tal e qual; se já há binário (release, senão debug), `cargo build` do mesmo perfil
+    (incremental, no-op se fresco) uma vez por sessão. Sem binário: None (skip). Sem `cargo`: falha com a instrução."""
+    explicito = os.environ.get("KF_BIN", "")
+    if explicito and Path(explicito).is_file():
+        return explicito
     exe = "kf.exe" if os.name == "nt" else "kf"
-    cands = [os.environ.get("KF_BIN", ""), *(str(ROOT / "rust" / "target" / t / exe) for t in ("release", "debug"))]
-    return next((c for c in cands if c and Path(c).is_file()), None)
+    rust = ROOT / "rust"
+    for perfil in ("release", "debug"):
+        bin_ = rust / "target" / perfil / exe
+        if bin_.is_file():
+            break
+    else:
+        return None
+    if (rust / "Cargo.toml").is_file() and (str(rust), perfil) not in _COMPILADO:
+        instrucao = f"cargo build {'--release ' if perfil == 'release' else ''}--manifest-path rust/Cargo.toml"
+        cargo = shutil.which("cargo")
+        if not cargo:
+            pytest.fail(f"binário kf pode estar velho e `cargo` não está no PATH: corre `{instrucao}` ou define KF_BIN", pytrace=False)
+        cmd = [cargo, "build", *(["--release"] if perfil == "release" else []), "--manifest-path", str(rust / "Cargo.toml")]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            pytest.fail(f"cargo build falhou (rc {r.returncode}): {(r.stderr or r.stdout).strip()[-500:]}", pytrace=False)
+        _COMPILADO.add((str(rust), perfil))
+    return str(bin_)
 
 
 def test_caso_version_py_vs_kf_real():
