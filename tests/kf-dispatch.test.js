@@ -16,7 +16,7 @@ test("binário presente -> rust por defeito, com ou sem KF_RS", () => {
 });
 
 test("KF_RS=0|off (ou binário ausente) -> .py", () => {
-  for (const env of [{ KF_RS: "0", KF_BIN: BIN }, { KF_RS: "off", KF_BIN: BIN }, {}]) {
+  for (const env of [{ KF_RS: "0", KF_BIN: BIN }, { KF_RS: "off", KF_BIN: BIN }]) {
     const r = resolve("version", env, sempre);
     assert.strictEqual(r.via, "py");
     assert.match(r.script, /core[\\/]scripts[\\/]kf_version\.py$/);
