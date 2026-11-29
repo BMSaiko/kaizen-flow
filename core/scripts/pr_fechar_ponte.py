@@ -6,6 +6,7 @@ Uso: python -I scripts/pr_fechar_ponte.py gates <repo>          # imprime o 1.º
 rc: 0 ok, 64 uso.
 """
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,7 +15,7 @@ import kaizen_config  # noqa: E402
 import pr_fechar  # noqa: E402
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> int:
     a = list(sys.argv[1:] if argv is None else argv)
     if len(a) == 2 and a[0] == "gates":
         perfil = kaizen_config.qualidade(a[1])
