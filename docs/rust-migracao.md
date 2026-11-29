@@ -50,7 +50,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `herdr-e2e-multiprojeto.py` | python |  |  |
 | `herdr-spike-agent.py` | python |  |  |
 | `herdr_fake.py` | python |  |  |
-| `herdr_ops.py` | python |  |  |
+| `herdr_ops.py` | python |  | biblioteca sem CLI: núcleo portado em `kf-orq::herdr` (`HerdrOps<Exec>`, 10 testes com herdr falso); fica `python` até os consumidores (fila, handoff, painéis) usarem o Rust |
 | `kaizen_config.py` | python |  | biblioteca: fica em Python (ADR 0008, emendado pelo 0009); crate `kf-config` serve os comandos `kf`; leitores em caminho quente |
 | `kaizen_engine.py` | python |  | biblioteca: fica em Python (ADR 0009, caminho quente ~0,02 ms vs ~1,5-2 ms/chamada `kf`); crate `kf-engine` + `kf engine`, paridade em `test_kf_engine_paridade.py` |
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |

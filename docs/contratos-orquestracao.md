@@ -40,3 +40,10 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 - Execução: `/bin/sh -c cmd` com cwd = repo; `pre` = bloqueantes, `post` = informativos, `all` = ambos; condição `if` compara `str()`.
 - stdout vazio; stderr `aviso: <msg>` (informativo falhou) ou `bloqueado: <msg>`; rc 0 ok, 1 bloqueou, 2 uso.
 - Ficheiro tocado: `~/.claude/kaizen-hooks.log` (`<UTC> <evento> <modo> ok|FALHOU <repr cmd> <detalhe>`).
+
+## `herdr_ops.py` → `kf_orq::herdr`
+
+- Biblioteca sem CLI: `HerdrOps<E: Exec>` (executor injetável, como o `run` do Python); `Real` corre `herdr <argv>` com timeout de 120 s.
+- Mesmas operações e argv do `.py` (`pane list|run|split|rename|close|read`, `workspace list|create`, `tab create|focus`, `agent list|wait|prompt|rename`, `report-metadata`).
+- Erros: `HerdrErro{code,msg}` (`sem_herdr`, `resposta_vazia` ou o `code` do herdr); `json` devolve `{}` em falha; `out` falha com rc≠0.
+- Paridade: testes Rust com herdr falso espelham `test_herdr_ops.py`; só passa a `em-migração` quando um consumidor Rust a usar.
