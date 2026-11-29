@@ -74,7 +74,7 @@
     "claude-opus-5-5": {"harness": "claude", "model": "claude-opus-5-5", "effort": "low"},
     "claude-haiku-5-5": {"harness": "claude", "model": "claude-haiku-5-5", "effort": "low"},
     "claude-fable-5-2": {"harness": "claude", "model": "claude-fable-5-2", "effort": "low"},
-    "openrouter:free:nvidia/nemotron-3-ultra-550b-a55b": {"harness": "pi", "provider": "openrouter", "model": "nvidia/nemotron-3-ultra-550b-a55b", "free": true},
+    "openrouter:free:nvidia/nemotron-3-ultra-550b-a55b": {"harness": "pi", "provider": "openrouter", "model": "nvidia/nemotron-3-ultra-550b-a55b:free", "free": true},
     "basalt:kf-qualidade": {"harness": "pi", "provider": "basalt", "model": "kf-qualidade"},
     "basalt:kf-medio": {"harness": "pi", "provider": "basalt", "model": "kf-medio"},
     "basalt:kf-rapido": {"harness": "pi", "provider": "basalt", "model": "kf-rapido"}
