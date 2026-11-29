@@ -165,4 +165,4 @@ As bibliotecas `kaizen_config`, `modelos` e `sp_disco` **ficam em Python** (ADR 
 
 ## Binário `kf` fresco nos testes de paridade
 
-`test_parity._kf_bin()` corre `cargo build --release --manifest-path rust/Cargo.toml` uma vez por sessão: o cargo é incremental (no-op se fresco, recompila se mudou algum `.rs`/`Cargo.*`), por isso não há módulo Python a migrar. Sem `cargo` falha (não salta) com essa instrução; build falhado também falha. `KF_BIN` explícito é respeitado sem recompilar (CI). Só devolve `None` (skip) sem `rust/Cargo.toml` nem binário.
+`test_parity._kf_bin()`: se já há binário (`release`, senão `debug`), corre `cargo build` desse perfil uma vez por sessão (incremental: no-op se fresco, recompila se mudou algum `.rs`/`Cargo.*`), por isso não há módulo Python a migrar. Sem `cargo` ou com build falhado, falha com a instrução. `KF_BIN` explícito é respeitado sem recompilar. Sem binário: skip, como antes (CI sem Rust não compila).
