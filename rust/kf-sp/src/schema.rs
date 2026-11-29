@@ -38,7 +38,7 @@ fn heading() -> &'static Regex {
 }
 
 /// Mapa número da secção → corpo (texto até ao próximo `## `).
-fn sections(texto: &str) -> HashMap<usize, String> {
+pub(crate) fn sections(texto: &str) -> HashMap<usize, String> {
     let mut found: HashMap<usize, Vec<&str>> = HashMap::new();
     let mut current: Option<usize> = None;
     for line in splitlines(texto) {
@@ -60,7 +60,7 @@ fn sections(texto: &str) -> HashMap<usize, String> {
 }
 
 /// Corpo da secção `## <titulo>` (sem numeração).
-fn extra(texto: &str, titulo: &str) -> String {
+pub(crate) fn extra(texto: &str, titulo: &str) -> String {
     let mut corpo = Vec::new();
     let mut dentro = false;
     for line in splitlines(texto) {

@@ -92,6 +92,7 @@ pub struct Sp {
     pub parent: String,
     pub depends_on: Vec<String>,
     pub kind: String,
+    pub path: PathBuf,
 }
 
 const FOLDERS: [&str; 3] = ["TODO", "Doing", "Done"];
@@ -179,6 +180,7 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
             parent: fm.texto("parent").to_string(),
             depends_on: parse_list(fm.get("depends_on")),
             kind: fm.texto("kind").to_string(),
+            path: path.clone(),
         });
     }
     sps
@@ -614,7 +616,7 @@ mod tests {
     const HOJE: Data = Data(2026, 11, 28);
 
     fn sp(slug: &str, status: &str, prio: &str, criado: Option<Data>) -> Sp {
-        Sp { slug: slug.into(), status: status.into(), priority: prio.into(), created: criado, project: "p".into(), warning: String::new(), parent: String::new(), depends_on: vec![], kind: String::new() }
+        Sp { slug: slug.into(), status: status.into(), priority: prio.into(), created: criado, project: "p".into(), warning: String::new(), parent: String::new(), depends_on: vec![], kind: String::new(), path: PathBuf::new() }
     }
 
     fn escreve(raiz: &Path, rel: &str, texto: &str) {
