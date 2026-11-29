@@ -13,7 +13,6 @@ core/scripts/kf_orcamento.py
 core/scripts/open-doc.py
 core/scripts/pr_fechar_ponte.py
 core/scripts/quality-ratchet.py
-core/scripts/skill-cut.py
 core/scripts/sp-escalao.py
 core/scripts/sp-execucao.py
 core/scripts/sp-prova.py

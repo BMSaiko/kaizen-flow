@@ -108,7 +108,6 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 
 | Script | Situação |
 |---|---|
-| `skill-cut.py` | `test_skill_cut.py` |
 | `doc-list.py` | `test_doc_list.py` |
 | `sp-validate-hook.py` | `test_sp_validate_hook.py` |
 | `sp_progresso.py` | `test_sp_progresso.py` |

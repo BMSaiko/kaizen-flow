@@ -90,7 +90,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `pr_fechar_ponte.py` | python |  | ponte do `kf pr-fechar`: gates do perfil e `bloqueado` do SP (depende de `kaizen_engine`/`sp_painel_estado`, ainda Python) |
 | `pr_watch.py` | em-migração |  | portado em `kf pr-watch` (crate `kf-orq`, paridade 15 casos com `gh` falso no PATH: `core/scripts/test_orq_pr_watch_paridade.py`); `.py` fica como fallback; `rust` quando o CI estiver verde |
 | `quality-ratchet.py` | em-migração |  | portado em `kf quality-ratchet` (crate `kf-quality`, paridade 25 casos com ruff real); `KF_RS=quality-ratchet`; ruff/mypy/eslint/tsc/git por subprocess (`KF_PYTHON` escolhe o Python), listados para orquestração; `.py` fica como fallback |
-| `skill-cut.py` | em-migração |  | portado em `kf skill-cut` (módulo `kf-doc::skill_cut`, paridade 21 casos com conteúdo dos ficheiros); `KF_RS=skill-cut`; `.py` fica como fallback |
+| `skill-cut.py` | rust | 4c44198aaa82f3da1500458c66470e1408de1e9102453776a896b293c2fecbc5 | portado em `kf skill-cut` (módulo `kf-doc::skill_cut`, paridade 21 casos congelados com conteúdo dos ficheiros); `.py` removido |
 | `sp-aprovar.py` | python |  |  |
 | `sp-autor.py` | python |  |  |
 | `sp-cobertura-diff.py` | python |  |  |

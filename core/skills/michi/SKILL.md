@@ -59,4 +59,4 @@ Hooks, sessão suja, handoff, painéis: `michi-orquestracao.md`.
 
 ## See also
 
-`reflect` · `michi-skip-grill-play.md` · `skill-cut.py`
+`reflect` · `michi-skip-grill-play.md` · `kf skill-cut`
