@@ -50,6 +50,7 @@ core/scripts/parity.py
 core/scripts/sp_validate_casos.py
 core/scripts/context-budget.py
 ~core/scripts/kf_ponte.py
+~core/scripts/sp_fila_paineis.py
 ~core/scripts/sp_fila_estado.py
 ~core/scripts/sp_fila_plano.py
 ~core/scripts/sp_fila_relatorio.py

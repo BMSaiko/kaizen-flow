@@ -19,7 +19,7 @@ Já em Rust (`docs/sp-fila-contrato.md`): lógica pura (`plano`, `limite`, `rela
 `motor_defeito()` = `herdr` se `shutil.which("herdr")`, senão `antigo`. `retomar(estado, ops, root)` reconcilia com os painéis vivos: re-adota vivos, marca mortos `falhou`, nunca relança worktrees; devolve `{adotados, mortos, vigia}`.
 
 ### `sp_fila_paineis.py`
-`lancar(alvos, fila, backend, ...)` por alvo: `_ensure` (worktree) → título livre (`titulo_livre`) → painel com `comando_painel` (modelo de `michi_modelo` do frontmatter, `modelos.json`) e `prompt_painel(slug, worktree)` → `sp_move_na_worktree`. `plano_dry_run`/`render_dry_run` imprimem a ordem sem lançar. `_em_master` verifica `git rev-parse --abbrev-ref HEAD` antes de agir.
+`lancar(alvos, fila, backend, ...)` por alvo: `_ensure` (worktree) → título livre (`titulo_livre`) → painel com o comando do modelo (campo `modelo` do frontmatter resolvido por `modelos.resolve_model`, p.ex. `claude-*`, `openrouter:free:<id>`, `basalt:kf-*`; sem `modelo`, cai no `michi_modelo` de `modelos.json`; quota free ≥95% pára o painel) e `prompt_painel(slug, worktree)` → `sp_move_na_worktree`. `plano_dry_run`/`render_dry_run` imprimem a ordem sem lançar. `_em_master` verifica `git rev-parse --abbrev-ref HEAD` antes de agir.
 
 ### `sp_fila_execucao.py`
 `seguinte(root, estado_path, rel_dir, run, agora, custo_fn, slug, backend, ...)`: regista fechadas (`_registar_fechadas`, `_done_so_na_worktree`), verifica orçamento (`_verificar_orcamento`, pausa com `_pausar`), lança o seguinte (`_spawn`/`_desfecho`), fecha a fila (`_fim`: relatório em `rel_dir`). Pausa por orçamento retoma-se com `--seguinte --retomar`.

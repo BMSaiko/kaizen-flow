@@ -94,7 +94,8 @@ NIVEIS = ("simples", "default", "complexo", "critico")
 
 def proximo_nivel(nivel: str, data: dict[str, Any] | None = None) -> str | None:
     """Nível michi seguinte (ordem das chaves de `michi_modelo` em modelos.json; sem config, `NIVEIS`).
-    Vazio = default; último nível ou nível desconhecido -> None."""
+    Vazio = default; último nível ou nível desconhecido -> None.
+    Só para SPs antigos com `michi_modelo`; os novos usam o campo `modelo`."""
     ordem = list((data or {}).get("michi_modelo") or NIVEIS)
     nivel = nivel or "default"
     if nivel not in ordem:
@@ -176,6 +177,44 @@ def resolve(data: dict[str, Any], modelo: str) -> tuple[str, str | None]:
     return modelo, f"aviso: '{modelo}' não é alias ({', '.join(aliases)}) nem ID claude-*; gravado tal como está"
 
 
+FREE_ESTADO = Path.home() / ".local/state/omarchy/agents/usage/openrouter-free.json"
+FREE_AVISO = 0.95
+
+
+def uso_free(path: str | Path = FREE_ESTADO) -> float | None:
+    """Fração (0-1) do limite diário free do OpenRouter; None se o coletor não tem registo."""
+    try:
+        return float(json.loads(Path(path).read_text())["limits"][0]["percent"])
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def resolve_model(data: dict[str, Any], modelo: str) -> tuple[list[str], str | None]:
+    """Resolve um nome de modelo (ex.: 'claude-sonnet-5-5', 'openrouter:free:nvidia/nemotron-3-ultra-550b-a55b', 'basalt:kf-qualidade')
+    para o comando de lançamento: ['claude', '--model', M, '--effort', E] ou ['pi', '--provider', P, '--model', M].
+    Devolve (comando, aviso|None). Modelo desconhecido falha com ModelosError."""
+    modelos = data.get("modelos", {})
+    if modelo not in modelos:
+        raise ModelosError(f"modelo desconhecido: {modelo} (conhecidos: {', '.join(modelos)})")
+    m = modelos[modelo]
+    harness = m.get("harness")
+    if harness == "claude":
+        effort = m.get("effort", "low")
+        return ["claude", "--model", m["model"], "--effort", effort], None
+    if harness == "pi":
+        provider = m.get("provider")
+        if not provider:
+            raise ModelosError(f"modelo '{modelo}': harness 'pi' requer 'provider'")
+        aviso = None
+        if m.get("free"):
+            uso = uso_free()
+            aviso = "aviso: modelo free (OpenRouter)"
+            if uso is not None and uso >= FREE_AVISO:
+                aviso = f"aviso: quota free do OpenRouter a {uso:.0%} (limite diário perto)"
+        return ["pi", "--provider", provider, "--model", m["model"]], aviso
+    raise ModelosError(f"modelo '{modelo}': harness desconhecido '{harness}' (esperado: claude|pi)")
+
+
 def save(path: str | Path, data: dict[str, Any]) -> None:
     raw = Path(path).read_bytes()
     eol = b"\r\n" if b"\r\n" in raw else b"\n"
@@ -250,6 +289,9 @@ def _parser() -> argparse.ArgumentParser:
     m.add_argument("--json", action="store_true")
     a = sub.add_parser("args")
     a.add_argument("papel")
+    r = sub.add_parser("resolve-model")
+    r.add_argument("modelo")
+    r.add_argument("--json", action="store_true")
     s = sub.add_parser("set")
     s.add_argument("papel")
     s.add_argument("modelo")
@@ -314,11 +356,20 @@ def _cmd_sync(ns: argparse.Namespace, data: dict[str, Any]) -> int:
     return 0
 
 
+def _cmd_resolve_model(ns: argparse.Namespace, data: dict[str, Any]) -> int:
+    cmd, aviso = resolve_model(data, ns.modelo)
+    if aviso:
+        print(aviso, file=sys.stderr)
+    print(json.dumps(cmd) if ns.json else " ".join(cmd))
+    return 0
+
+
 _COMANDOS = {
     "list": _cmd_list,
     "get": _cmd_get,
     "michi": _cmd_michi,
     "args": _cmd_args,
+    "resolve-model": _cmd_resolve_model,
     "set": _cmd_set,
     "sync": _cmd_sync,
 }

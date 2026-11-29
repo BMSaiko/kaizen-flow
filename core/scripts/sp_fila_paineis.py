@@ -27,8 +27,25 @@ except ImportError:  # kaizen-flow sem modelos.py
     modelos = None
 
 MODELOS = modelos.DEFAULT if modelos else None  # .claude/modelos.json; os testes trocam-no
+
+
+def resolver_modelo_sp(modelo_nome):
+    """Resolve o nome do modelo (ex.: 'claude-sonnet-5-5', 'openrouter:free:...', 'basalt:kf-qualidade')
+    para o comando de lançamento. Usa modelos.resolve_model.
+    Devolve o comando (lista). Lança RuntimeError se modelos.py não estiver disponível ou modelo desconhecido."""
+    if modelos is None:
+        raise RuntimeError("modelos.py em falta: sem modelo para o painel")
+    data = modelos.load(MODELOS)
+    cmd, aviso = modelos.resolve_model(data, modelo_nome)
+    if aviso:
+        print(aviso, file=sys.stderr)
+    uso = modelos.uso_free() if data.get("modelos", {}).get(modelo_nome, {}).get("free") else None
+    if uso is not None and uso >= modelos.FREE_AVISO:  # fila/auto não pergunta: pára com a razão
+        raise RuntimeError(f"quota free a {uso:.0%}: escolhe outro modelo (fallback pergunta sempre)")
+    return cmd
 _FM = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.S)
 _MICHI_MODELO = re.compile(r"^michi_modelo:\s*(\S+)\s*$", re.M)
+_MODELO = re.compile(r"^modelo:\s*(\S+)\s*$", re.M)
 
 
 def nome_worktree(slug):
@@ -44,6 +61,18 @@ def nivel_sp(path):
         return None
     m = _FM.search(texto)
     n = m and _MICHI_MODELO.search(m.group(1))
+    return n.group(1) if n else None
+
+
+def modelo_sp_direto(path):
+    """`modelo` do frontmatter do SP (ex.: 'claude-sonnet-5-5', 'openrouter:free:...', 'basalt:kf-qualidade');
+    None se faltar o campo ou o ficheiro. Este campo substitui `michi_modelo` nos SPs novos."""
+    try:
+        texto = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = _FM.search(texto)
+    n = m and _MODELO.search(m.group(1))
     return n.group(1) if n else None
 
 
@@ -68,6 +97,11 @@ def comando_nivel(nivel):
 def comando_painel(path):
     """Comando do painel: `claude --model <M> --effort <E>` com o modelo do SP."""
     return comando_nivel(nivel_sp(path))
+
+
+def comando_painel_por_modelo(modelo_nome):
+    """Comando do painel resolvido a partir do nome do modelo (ex.: 'claude-sonnet-5-5', 'openrouter:free:...', 'basalt:kf-qualidade')."""
+    return resolver_modelo_sp(modelo_nome)
 
 
 def prompt_painel(slug, worktree):
@@ -181,14 +215,26 @@ def _lancar_um(alvo, fila, backend, run, sleep, verificar, root, estado_root):
         pe.registar(fila, alvo.slug, root=estado_root)
         pe.transitar(alvo.slug, "falhou", msg=msg, fila=fila, root=estado_root)
         return {**res, "estado": "falhou", "msg": msg}
-    try:
-        cmd = comando_painel(alvo.path)
-    except Exception as e:  # noqa: BLE001 — config de modelos inválida: falha só este SP
-        msg = f"sem modelo para {alvo.slug}: {e}"
-        pe.registar(fila, alvo.slug, root=estado_root)
-        pe.transitar(alvo.slug, "falhou", msg=msg, fila=fila, root=estado_root)
-        return {**res, "estado": "falhou", "msg": msg}
-    modelo = cmd[2]
+    # Prioridade: campo `modelo` direto no SP; se não houver, cai no nível `michi_modelo` (compatibilidade)
+    modelo_nome = modelo_sp_direto(alvo.path)
+    if modelo_nome:
+        try:
+            cmd = comando_painel_por_modelo(modelo_nome)
+        except Exception as e:  # noqa: BLE001 — modelo desconhecido ou inválido
+            msg = f"modelo '{modelo_nome}' inválido para {alvo.slug}: {e}"
+            pe.registar(fila, alvo.slug, root=estado_root)
+            pe.transitar(alvo.slug, "falhou", msg=msg, fila=fila, root=estado_root)
+            return {**res, "estado": "falhou", "msg": msg}
+    else:
+        try:
+            cmd = comando_painel(alvo.path)
+        except Exception as e:  # noqa: BLE001 — config de modelos inválida: falha só este SP
+            msg = f"sem modelo para {alvo.slug}: {e}"
+            pe.registar(fila, alvo.slug, root=estado_root)
+            pe.transitar(alvo.slug, "falhou", msg=msg, fila=fila, root=estado_root)
+            return {**res, "estado": "falhou", "msg": msg}
+    # Extrair o modelo para registo (claude: cmd[2]; pi: cmd[4])
+    modelo = cmd[2] if cmd[0] == "claude" else cmd[4]
     res["modelo"] = modelo
     pe.registar(fila, alvo.slug, root=estado_root, modelo=modelo)
     if not pe.reclamar_vaga(alvo.slug, fila=fila, root=estado_root, modelo=modelo):
@@ -264,7 +310,12 @@ def plano_dry_run(alvos, maximo=None):
             plano.append({"slug": alvo.slug, "pendente": True})
             continue
         try:
-            modelo = modelo_sp(alvo.path)["model"]
+            modelo_nome = modelo_sp_direto(alvo.path)
+            if modelo_nome:
+                cmd = comando_painel_por_modelo(modelo_nome)
+                modelo = cmd[2] if cmd[0] == "claude" else cmd[4]
+            else:
+                modelo = modelo_sp(alvo.path)["model"]
         except Exception as e:  # noqa: BLE001
             modelo = f"? ({e})"
         plano.append({"slug": alvo.slug, "modelo": modelo, "worktree": worktree_prevista(alvo.slug),
