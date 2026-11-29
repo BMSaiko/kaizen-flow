@@ -14,3 +14,4 @@ kf-doc = { path = "../kf-doc" }
 kf-quality = { path = "../kf-quality" }
 kf-ds = { path = "../kf-ds" }
 kf-michi = { path = "../kf-michi" }
+kf-pr = { path = "../kf-pr" }

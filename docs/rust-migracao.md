@@ -85,7 +85,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `painel_backend.py` | python |  |  |
 | `parity.py` | python |  |  |
 | `plan-validate.py` | rust | 016e54b3f9ed4c57f935e653d36b4b2dd03d7f4b3c4afafafc12c090bce8f78e | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
-| `pr_corpo.py` | python |  |  |
+| `pr_corpo.py` | em-migração |  | portado em `kf pr-corpo` (crate `kf-pr`, paridade 23 casos: corpo, rc, stderr, `gh`/`node` falsos no PATH); `KF_RS=pr-corpo`; template embutido; `.py` fica como fallback |
 | `pr_fechar.py` | python |  |  |
 | `pr_watch.py` | python |  |  |
 | `quality-ratchet.py` | em-migração |  | portado em `kf quality-ratchet` (crate `kf-quality`, paridade 25 casos com ruff real); `KF_RS=quality-ratchet`; ruff/mypy/eslint/tsc/git por subprocess (`KF_PYTHON` escolhe o Python), listados para orquestração; `.py` fica como fallback |
