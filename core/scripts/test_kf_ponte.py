@@ -28,13 +28,13 @@ def com_bin(monkeypatch, tmp_path):
     return exe
 
 
-def test_sem_canario_nao_chama(monkeypatch, com_bin):
-    monkeypatch.setenv("KF_RS", "outro,sp-validate")
+def test_kf_rs_off_nao_chama(monkeypatch, com_bin):
+    monkeypatch.setenv("KF_RS", "off")
     assert kf_ponte.chamar(["sp-fila", "plano"], {}, run=lambda *a, **k: pytest.fail("chamou")) is None
 
 
-def test_canario_aceita_lista_com_espacos(monkeypatch, com_bin):
-    monkeypatch.setenv("KF_RS", "outro, sp-fila")
+def test_defeito_chama_sem_kf_rs(monkeypatch, com_bin):
+    monkeypatch.delenv("KF_RS", raising=False)
     assert kf_ponte.chamar(["sp-fila", "x"], {}, run=lambda *a, **k: R(0, '{"v": 1, "ok": 1}')) == {"v": 1, "ok": 1}
 
 
