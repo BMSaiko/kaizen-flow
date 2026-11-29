@@ -57,3 +57,9 @@ def test_local_corre_com_python_isolado(tmp_path):
     r = subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("context-guard.py")), "--tokens", "90000", "--local"],
                        capture_output=True, text=True, env={**os.environ, "KF_MODELOS_JSON": str(p)})
     assert r.returncode == 0 and r.stdout.strip() == "90000 aviso", r.stderr
+
+
+@pytest.mark.parametrize("tokens,esperado", [(72_499, "ok"), (72_500, "handoff"), (95_000, "handoff")])
+def test_handoff_a_72_5_por_cento(tokens, esperado, capsys):
+    assert cg.main(["--tokens", str(tokens), "--limit", "100000", "--handoff"]) == 0
+    assert capsys.readouterr().out.strip() == f"{tokens} {esperado}"

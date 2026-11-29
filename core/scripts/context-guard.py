@@ -32,6 +32,7 @@ from pathlib import Path
 
 DEFAULT_LIMIT = 100_000
 WARN_RATIO = 0.85
+HANDOFF_RATIO = 0.725  # pi: handoff automático a 72,5 % do contexto efetivo, antes de o limite do servidor cortar a sessão
 TAIL_SIZES = (64 * 1024, 1024 * 1024, 16 * 1024 * 1024)
 USAGE_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
@@ -310,7 +311,11 @@ def _medir_tokens(args):
         except modelos.ModelosError as exc:
             print(f"erro: {exc}", file=sys.stderr)
             return 2
-    print(f"{args.tokens} {state(args.tokens, limit or limit_from_env())}")
+    limit = limit or limit_from_env()
+    if args.handoff:
+        print(f"{args.tokens} {'handoff' if args.tokens >= limit * HANDOFF_RATIO else 'ok'}")
+        return 0
+    print(f"{args.tokens} {state(args.tokens, limit)}")
     return 0
 
 
@@ -326,6 +331,7 @@ def main(argv=None):
         ap.add_argument("--limit", type=int, help="limiar em tokens (omissão: CLAUDE_CONTEXT_LIMIT ou 100000)")
         ap.add_argument("--tokens", type=int, help="tokens já medidos (pi): dispensa o transcript")
         ap.add_argument("--local", action="store_true", help="limiar = pi.contexto_efetivo de modelos.json (KF_MODELOS_JSON)")
+        ap.add_argument("--handoff", action="store_true", help="com --tokens: devolve `handoff` a partir de 72,5 %% do limite (pi), senão `ok`")
         args = ap.parse_args(argv)
     if args and args.tokens is not None:
         return _medir_tokens(args)
