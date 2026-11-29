@@ -11,6 +11,13 @@ import json
 import sys
 from pathlib import Path
 
+if __name__ == "__main__":  # `kf` por defeito (stdin herdado); sem binário segue o Python
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import kf_shim
+    _rc = kf_shim.delegar("sp-validate-hook")
+    if _rc is not None:
+        sys.exit(_rc)
+
 try:
     data = json.load(sys.stdin)
     path = Path(data.get("tool_input", {}).get("file_path", ""))

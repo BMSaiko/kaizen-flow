@@ -115,7 +115,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-resume.py` | python |  |  |
 | `sp-resumo.py` | python |  |  |
 | `sp-revisor.py` | python |  |  |
-| `sp-validate-hook.py` | em-migração |  | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
+| `sp-validate-hook.py` | rust | a427bd89ea95168a6c5d1f6a244bb96584fb015204c8d401cc01035b0ba11cf1 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
 | `sp-validate.py` | rust | b0361fbf1fc04c580c8573a6ec3d8dd306344b178abe61dba720e6ba69b87ee1 | portado em `kf sp-validate` (paridade 133 casos, crate `kf-sp`); `KF_RS=sp-validate`; `.py` fica como fallback |
 | `sp-vigia.py` | python |  |  |
 | `sp-visao.py` | python |  |  |
