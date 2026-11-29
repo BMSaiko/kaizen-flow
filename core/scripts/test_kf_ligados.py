@@ -94,7 +94,7 @@ def test_marcadores_sao_renderizados_antes_de_comparar(tmp_path):
     scripts = tmp_path / "vault" / "scripts"
     core.mkdir(parents=True)
     scripts.mkdir(parents=True)
-    (core / "a.py").write_text("# texto do {{userName}} e {{agentSlug}}\n", encoding="utf-8")
+    (core / "a.py").write_text("# texto do " + "{" + "{userName}} e " + "{" + "{agentSlug}}\n", encoding="utf-8")
     (scripts / "a.py").write_text("# texto do Ana e demo-agent\n", encoding="utf-8")
     assert kf_ligados.fora_de_sincronia(scripts, core) == ["a.py"]  # sem config: defeitos neutros
     (tmp_path / "vault" / "kaizen.config.json").write_text('{"userName": "Ana", "agentSlug": "demo-agent"}', encoding="utf-8")
