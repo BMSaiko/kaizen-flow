@@ -425,7 +425,7 @@ test("UC-034 sp-fila --programa retoma o filho já em Doing", T, comSandbox({}, 
   assert.match(r.stdout, new RegExp(ui));
 }));
 
-test("UC-035 kaizen ds gera e valida o design system do projeto", T, comSandbox({}, (sb) => {
+test("UC-035 kaizen ds gera e valida o design system do projeto", { ...T, skip: require("../bin/kf-dispatch.js").findBinary() ? false : "kf não compilado" }, comSandbox({}, (sb) => {
   const ds = (...a) => kaizen(["ds", ...a], { cwd: sb.dir, env: sb.env, encoding: "utf8" });
   assert.strictEqual(ds("init", "demo").status, 0, "ds init");
   assert.ok(fs.existsSync(path.join(sb.dir, "DESIGN.md")), "DESIGN.md");

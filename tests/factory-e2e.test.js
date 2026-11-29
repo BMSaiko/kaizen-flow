@@ -7,9 +7,11 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const KZ = path.join(__dirname, "..", "bin", "kaizen.js");
+// o job de testes em Windows não compila kf (ver test.yml): a demo usa `kf ds-*`, que só existe em Rust
+const SEM_KF = !require("../bin/kf-dispatch.js").findBinary() ? "kf não compilado" : false;
 const demo = (...a) => spawnSync("node", [KZ, "demo", ...a], { encoding: "utf8", timeout: 110000 });
 
-test("demo --factory prova o ciclo da factory e as três paragens esperadas", () => {
+test("demo --factory prova o ciclo da factory e as três paragens esperadas", { skip: SEM_KF }, () => {
   const t0 = Date.now();
   const r = demo("--factory", "--keep");
   assert.strictEqual(r.status, 0, r.stderr + r.stdout);
@@ -34,7 +36,7 @@ test("demo --factory prova o ciclo da factory e as três paragens esperadas", ()
   }
 });
 
-test("demo --factory sem --keep apaga o diretório e recusa combinações inválidas", () => {
+test("demo --factory sem --keep apaga o diretório e recusa combinações inválidas", { skip: SEM_KF }, () => {
   const r = demo("--factory");
   assert.strictEqual(r.status, 0, r.stderr + r.stdout);
   const m = /^demo: (.+)$/m.exec(r.stdout);
