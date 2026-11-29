@@ -27,7 +27,7 @@ fn achados_linha(linha: &str) -> Vec<String> {
     }
     if let Ok(Some(c)) = ESPACO.captures(&l2) {
         let n = c.get(1).map_or("", |m| m.as_str());
-        if n.parse::<f64>().map_or(true, |f| f != 0.0) {
+        if n.parse::<f64>() != Ok(0.0) {
             a.push(format!("espaçamento literal ({n}{}): usar `var(--space-*)`", c.get(2).map_or("", |m| m.as_str())));
         }
     }
