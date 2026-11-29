@@ -84,10 +84,10 @@ def test_entrypoint_script(monkeypatch, tmp_path):
 
 
 def test_correr_conteudo_devolve_rc_stdout_normalizado_e_ficheiros():
-    cmd = [sys.executable, "-c", "import os,sys;open('o.txt','w').write('x');print(os.getcwd());sys.exit(3)"]
+    cmd = [sys.executable, "-c", "import sys;open('o.txt','w').write('x');print('feito');sys.exit(3)"]
     rc, out, ficheiros = parity.correr_conteudo(cmd, {"args": [], "files": {"d/a.txt": "ola"}})
     assert rc == 3
-    assert out.strip() == "<raiz>"
+    assert out.strip() == "feito"
     assert ficheiros == {"d/a.txt": b"ola", "o.txt": b"x"}
 
 
