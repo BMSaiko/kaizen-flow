@@ -212,12 +212,18 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("parity") => {
+            let (out, err, rc) = kf_parity::run_cli(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-resumo|sp-visao|sp-prova|plan-validate|sp-fila|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-resumo|sp-visao|sp-prova|plan-validate|sp-fila|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init|parity>");
             ExitCode::from(2)
         }
     }

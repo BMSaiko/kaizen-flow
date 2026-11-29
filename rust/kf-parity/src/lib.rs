@@ -1,0 +1,440 @@
+//! Harness de paridade Python/Rust: o mesmo caso corre contra o .py e contra o `kf`.
+//!
+//! Contrato comparado: rc, stdout e ficheiros tocados (criados/alterados/apagados) numa cópia
+//! temporária do diretório do caso.
+//!
+//! Caso = {"name", "args", "files": {rel: texto}, "files_bytes": {rel: hex}, "stdin", "env": {VAR: valor}, "compare_stderr": bool}
+//! (`compare_stderr: true` compara também o stderr; omitido, só rc, stdout e ficheiros)
+//! (`{root}` nos valores de `env` = a pasta temporária do caso; fundido sobre o ambiente atual).
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::env;
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+use sha2::{Digest, Sha256};
+
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct Caso {
+    pub name: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub files: HashMap<String, String>,
+    #[serde(default, rename = "files_bytes")]
+    pub files_bytes: HashMap<String, String>,
+    #[serde(default)]
+    pub stdin: String,
+    #[serde(default)]
+    pub env: HashMap<String, String>,
+    #[serde(default)]
+    pub compare_stderr: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Resultado {
+    pub rc: i32,
+    pub stdout: String,
+    pub touched: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stderr: Option<String>,
+}
+
+impl Resultado {
+    fn from_output(output: std::process::Output, before: &HashMap<String, String>, after: &HashMap<String, String>, case_files: &[String], compare_stderr: bool) -> Self {
+        let mut touched: Vec<String> = before.keys().chain(after.keys())
+            .filter(|k| before.get(*k) != after.get(*k))
+            .cloned()
+            .collect();
+        touched.extend(case_files.iter().cloned());
+        touched.sort();
+        touched.dedup();
+        let res = Self {
+            rc: output.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&output.stdout).to_string(),
+            touched,
+            stderr: if compare_stderr { Some(String::from_utf8_lossy(&output.stderr).to_string()) } else { None },
+        };
+        res
+    }
+}
+
+fn snapshot(root: &Path) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for entry in walkdir::WalkDir::new(root) {
+        let entry = match entry { Ok(e) => e, Err(_) => continue };
+        let ft = entry.file_type();
+        if !ft.is_file() { continue; }
+        let path = entry.path();
+        let rel = path.strip_prefix(root).unwrap().to_string_lossy().to_string();
+        let hash = match fs::read(path) {
+            Ok(bytes) => format!("{:x}", Sha256::digest(&bytes)),
+            Err(_) => continue,
+        };
+        out.insert(rel, hash);
+    }
+    out
+}
+
+fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
+    let tmp = tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))?;
+    let root = tmp.path();
+
+    for (rel, text) in &case.files {
+        let f = root.join(rel);
+        fs::create_dir_all(f.parent().unwrap()).map_err(|e| format!("mkdir: {e}"))?;
+        fs::write(&f, text).map_err(|e| format!("write {rel}: {e}"))?;
+    }
+    for (rel, hexa) in &case.files_bytes {
+        let f = root.join(rel);
+        fs::create_dir_all(f.parent().unwrap()).map_err(|e| format!("mkdir: {e}"))?;
+        let bytes = hex::decode(hexa.replace(' ', "")).map_err(|e| format!("hex {rel}: {e}"))?;
+        fs::write(&f, bytes).map_err(|e| format!("write {rel}: {e}"))?;
+    }
+
+    let case_files: Vec<String> = case.files.keys().chain(case.files_bytes.keys()).cloned().collect();
+    let before = snapshot(root);
+
+    let mut env_vars: HashMap<String, String> = env::vars().collect();
+    for (k, v) in &case.env {
+        let val = v.replace("{root}", &root.to_string_lossy());
+        env_vars.insert(k.clone(), val);
+    }
+
+    let mut child = Command::new(&cmd[0])
+        .args(&cmd[1..])
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .envs(&env_vars)
+        .spawn()
+        .map_err(|e| format!("spawn {}: {e}", cmd[0]))?;
+
+    if !case.stdin.is_empty() {
+        use std::io::Write;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(case.stdin.as_bytes()).map_err(|e| format!("stdin: {e}"))?;
+        }
+    }
+
+    let output = child.wait_with_output().map_err(|e| format!("wait: {e}"))?;
+
+    let after = snapshot(root);
+
+    Ok(Resultado::from_output(output, &before, &after, &case_files, case.compare_stderr))
+}
+
+fn lines(res: &Resultado) -> Vec<String> {
+    let mut out = vec![
+        format!("rc: {}", res.rc),
+        format!("touched: {}", res.touched.join(", ")),
+        "stdout:".to_string(),
+    ];
+    out.extend(res.stdout.lines().map(String::from));
+    if let Some(stderr) = &res.stderr {
+        out.push("stderr:".to_string());
+        out.extend(stderr.lines().map(String::from));
+    }
+    out
+}
+
+fn diff_lines(old: &[String], new: &[String]) -> Vec<String> {
+    let n = old.len();
+    let m = new.len();
+    let mut dp = vec![vec![0; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            if old[i] == new[j] {
+                dp[i][j] = 1 + dp[i + 1][j + 1];
+            } else {
+                dp[i][j] = dp[i + 1][j].max(dp[i][j + 1]);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let mut i = 0;
+    let mut j = 0;
+    while i < n || j < m {
+        if i < n && j < m && old[i] == new[j] {
+            out.push(format!(" {}", old[i]));
+            i += 1;
+            j += 1;
+        } else if j < m && (i == n || dp[i][j + 1] >= dp[i + 1][j]) {
+            out.push(format!("+{}", new[j]));
+            j += 1;
+        } else {
+            out.push(format!("-{}", old[i]));
+            i += 1;
+        }
+    }
+    out
+}
+
+pub fn run_parity(case: &Caso, py_cmd: &[String], rs_cmd: &[String]) -> String {
+    let py = run(py_cmd, case);
+    let rs = run(rs_cmd, case);
+
+    match (py, rs) {
+        (Ok(py_res), Ok(rs_res)) => {
+            if py_res.rc == rs_res.rc
+                && py_res.stdout == rs_res.stdout
+                && py_res.touched == rs_res.touched
+                && py_res.stderr == rs_res.stderr
+            {
+                String::new()
+            } else {
+                let py_lines = lines(&py_res);
+                let rs_lines = lines(&rs_res);
+                let mut out = vec![format!("--- py ({})", case.name), format!("+++ rs ({})", case.name)];
+                for line in diff_lines(&py_lines, &rs_lines) {
+                    out.push(line);
+                }
+                out.join("\n")
+            }
+        }
+        (Err(e), Ok(_)) => format!("py error: {e}"),
+        (Ok(_), Err(e)) => format!("rs error: {e}"),
+        (Err(py_e), Err(rs_e)) => format!("py error: {py_e}\nrs error: {rs_e}"),
+    }
+}
+
+pub fn load_cases(paths: &[impl AsRef<Path>]) -> Result<Vec<Caso>, String> {
+    let mut out = Vec::new();
+    for p in paths {
+        let path = p.as_ref();
+        if path.is_dir() {
+            let mut files: Vec<_> = fs::read_dir(path).map_err(|e| format!("read_dir {}: {e}", path.display()))?
+                .filter_map(|e| e.ok())
+                .filter(|e| e.path().extension().is_some_and(|ext| ext == "json"))
+                .map(|e| e.path())
+                .collect();
+            files.sort();
+            for f in files {
+                let text = fs::read_to_string(&f).map_err(|e| format!("read {}: {e}", f.display()))?;
+                let caso: Caso = serde_json::from_str(&text).map_err(|e| format!("json {}: {e}", f.display()))?;
+                out.push(caso);
+            }
+        } else {
+            let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+            let caso: Caso = serde_json::from_str(&text).map_err(|e| format!("json {}: {e}", path.display()))?;
+            out.push(caso);
+        }
+    }
+    Ok(out)
+}
+
+fn split_cmd(cmd: &str) -> Vec<String> {
+    if cfg!(windows) {
+        // Windows: simple split respecting quotes
+        let mut out = Vec::new();
+        let mut current = String::new();
+        let mut in_quote = false;
+        for c in cmd.chars() {
+            match c {
+                '"' => in_quote = !in_quote,
+                ' ' | '\t' if !in_quote => {
+                    if !current.is_empty() {
+                        out.push(current);
+                        current = String::new();
+                    }
+                }
+                _ => current.push(c),
+            }
+        }
+        if !current.is_empty() {
+            out.push(current);
+        }
+        out
+    } else {
+        // Unix: use shell-like splitting
+        shlex::split(cmd).unwrap_or_else(|| vec![cmd.to_string()])
+    }
+}
+
+pub fn run_cli(args: &[String]) -> (String, String, i32) {
+    let mut py_cmd = None;
+    let mut rs_cmd = None;
+    let mut cases = Vec::new();
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--py" => {
+                i += 1;
+                if i < args.len() {
+                    py_cmd = Some(split_cmd(&args[i]));
+                }
+            }
+            "--rs" => {
+                i += 1;
+                if i < args.len() {
+                    rs_cmd = Some(split_cmd(&args[i]));
+                }
+            }
+            a if !a.starts_with('-') => cases.push(args[i].clone()),
+            _ => {}
+        }
+        i += 1;
+    }
+
+    let py_cmd = match py_cmd {
+        Some(c) => c,
+        None => return (String::new(), "falta --py\n".to_string(), 2),
+    };
+    let rs_cmd = match rs_cmd {
+        Some(c) => c,
+        None => return (String::new(), "falta --rs\n".to_string(), 2),
+    };
+    if cases.is_empty() {
+        return (String::new(), "falta <caso.json|pasta>...\n".to_string(), 2);
+    }
+
+    let casos = match load_cases(&cases) {
+        Ok(c) => c,
+        Err(e) => return (String::new(), format!("{e}\n"), 2),
+    };
+
+    let mut bad = 0;
+    let mut out = String::new();
+
+    for caso in casos {
+        let d = run_parity(&caso, &py_cmd, &rs_cmd);
+        if d.is_empty() {
+            out.push_str(&format!("OK    {}\n", caso.name));
+        } else {
+            bad += 1;
+            out.push_str(&format!("DIFF  {}\n", caso.name));
+            out.push_str(&d);
+            out.push('\n');
+        }
+    }
+
+    (out, String::new(), if bad > 0 { 1 } else { 0 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_caso_igual_passa() {
+        let code = "import sys; print('olá'); open('out.txt','w').write('x'); sys.exit(3)";
+        let py = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            code.to_string(),
+        ];
+        let caso = Caso { name: "igual".into(), args: vec![], ..Default::default() };
+        assert_eq!(run_parity(&caso, &py, &py), "");
+    }
+
+    #[test]
+    fn test_rc_stdout_e_ficheiros_divergentes_falham_com_diff() {
+        let a = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            "print('a'); open('f.txt','w').write('1')".to_string(),
+        ];
+        let b = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            "import sys; print('b'); open('g.txt','w').write('1'); sys.exit(1)".to_string(),
+        ];
+        let caso = Caso { name: "diverge".into(), args: vec![], ..Default::default() };
+        let d = run_parity(&caso, &a, &b);
+        assert!(d.starts_with("--- py (diverge)"));
+        for esperado in ["-rc: 0", "+rc: 1", "-a", "+b", "-touched: f.txt", "+touched: g.txt"] {
+            assert!(d.contains(esperado), "falta '{}' em:\n{}", esperado, d);
+        }
+    }
+
+    #[test]
+    fn test_ficheiros_do_caso_e_args_chegam_aos_dois_lados() {
+        let code = "import sys; print(open('in.txt').read(), sys.argv[1:])";
+        let py = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            code.to_string(),
+        ];
+        let mut files = HashMap::new();
+        files.insert("in.txt".to_string(), "dados".to_string());
+        let caso = Caso { name: "in".into(), args: vec!["x".into()], files, ..Default::default() };
+        assert_eq!(run_parity(&caso, &py, &py), "");
+    }
+
+    #[test]
+    fn test_env_do_caso_chega_aos_dois_lados_e_resolve_o_diretorio_do_caso() {
+        let code = "import os; print(os.environ['KF_X'].endswith('/a'), os.path.samefile(os.environ['KF_X'][:-2], os.getcwd()), os.environ.get('PATH') is not None)";
+        let py = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            code.to_string(),
+        ];
+        let mut env_map = HashMap::new();
+        env_map.insert("KF_X".to_string(), "{root}/a".to_string());
+        let caso = Caso { name: "env".into(), args: vec![], env: env_map, ..Default::default() };
+        let res = run(&py, &caso).unwrap();
+        let parts: Vec<&str> = res.stdout.split_whitespace().collect();
+        assert_eq!(parts, vec!["True", "True", "True"]);
+        assert_eq!(run_parity(&caso, &py, &py), "");
+    }
+
+    #[test]
+    fn test_main_devolve_1_e_imprime_o_diff() {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("c.json");
+        fs::write(&f, r#"{"name": "m", "args": []}"#).unwrap();
+        let um = tmp.path().join("um.py");
+        let dois = tmp.path().join("dois.py");
+        fs::write(&um, "print(1)").unwrap();
+        fs::write(&dois, "print(2)").unwrap();
+        let py = format!(r#""python3" "{}""#, um.display());
+        let args = vec!["--py".into(), py.clone(), "--rs".into(), py.clone(), f.to_string_lossy().into()];
+        let (out, _, rc) = run_cli(&args);
+        assert_eq!(rc, 0);
+        assert!(out.contains("OK    m"));
+        let rs = format!(r#""python3" "{}""#, dois.display());
+        let args = vec!["--py".into(), py, "--rs".into(), rs, f.to_string_lossy().into()];
+        let (out, _, rc) = run_cli(&args);
+        assert_eq!(rc, 1);
+        assert!(out.contains("DIFF  m"));
+    }
+
+    #[test]
+    fn test_correr_conteudo_devolve_rc_stdout_normalizado_e_ficheiros() {
+        let code = "import sys;open('o.txt','w').write('x');print('feito');sys.exit(3)";
+        let py = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            code.to_string(),
+        ];
+        let mut files = HashMap::new();
+        files.insert("d/a.txt".to_string(), "ola".to_string());
+        let caso = Caso { args: vec![], files, ..Default::default() };
+        let res = run(&py, &caso).unwrap();
+        assert_eq!(res.rc, 3);
+        assert_eq!(res.stdout.trim(), "feito");
+        let mut touched_sorted = res.touched.clone();
+        touched_sorted.sort();
+        assert_eq!(touched_sorted, vec!["d/a.txt", "o.txt"]);
+    }
+
+    #[test]
+    fn test_correr_conteudo_env_e_args() {
+        let code = "import os,sys;print(os.environ['KF_T'],sys.argv[1])";
+        let py = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            code.to_string(),
+            "z".to_string(),
+        ];
+        let mut env_map = HashMap::new();
+        env_map.insert("KF_T".to_string(), "v".to_string());
+        let caso = Caso { args: vec![], env: env_map, ..Default::default() };
+        let res = run(&py, &caso).unwrap();
+        assert_eq!((res.rc, res.stdout.trim()), (0, "v z"));
+    }
+}

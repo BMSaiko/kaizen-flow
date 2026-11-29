@@ -190,7 +190,7 @@ def uso_free(path: str | Path = FREE_ESTADO) -> float | None:
 
 
 def resolve_model(data: dict[str, Any], modelo: str) -> tuple[list[str], str | None]:
-    """Resolve um nome de modelo (ex.: 'claude-sonnet-5-5', 'openrouter:free:nvidia/nemotron-3-ultra-550b-a55b', 'basalt:kf-qualidade')
+    """Resolve um nome de modelo (ex.: 'claude-sonnet-5-5', 'openrouter:free:baidu/ernie-5.5-flash-preview:free', 'basalt:kf-qualidade')
     para o comando de lançamento: ['claude', '--model', M, '--effort', E] ou ['pi', '--provider', P, '--model', M].
     Devolve (comando, aviso|None). Modelo desconhecido falha com ModelosError."""
     modelos = data.get("modelos", {})

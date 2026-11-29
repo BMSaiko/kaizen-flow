@@ -18,3 +18,4 @@ kf-ds = { path = "../kf-ds" }
 kf-michi = { path = "../kf-michi" }
 kf-pr = { path = "../kf-pr" }
 kf-guard = { path = "../kf-guard" }
+kf-parity = { path = "../kf-parity" }
