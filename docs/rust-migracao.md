@@ -125,12 +125,12 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_escalada.py` | python |  |  |
 | `sp_estado_base.py` | python |  |  |
 | `sp_estado_migracao.py` | python |  |  |
-| `sp_fila_estado.py` | em-migração |  | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
+| `sp_fila_estado.py` | rust | beeb3178a0048848789038a9847d327357682335485df4a9a6d03ccd9dce9be9 | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
 | `sp_fila_execucao.py` | python |  | painéis/terminal/subprocess: fica em Python |
 | `sp_fila_nucleo.py` | python |  | painéis/terminal/subprocess: fica em Python |
 | `sp_fila_paineis.py` | python |  | painéis/terminal/subprocess: fica em Python |
-| `sp_fila_plano.py` | em-migração |  | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
-| `sp_fila_relatorio.py` | em-migração |  | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
+| `sp_fila_plano.py` | rust | 9d9f0ee9b086d2e529f8a16c9cfd5e94e5bd8de8609d2efa777061ef6dcd1311 | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
+| `sp_fila_relatorio.py` | rust | 4a5dc589cb5e40926a3d83bf06d00e973ba49073ea438fd964a7312866c40bae | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
 | `sp_fila_testlib.py` | python |  |  |
 | `sp_fila_vigiar.py` | python |  |  |
 | `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |
