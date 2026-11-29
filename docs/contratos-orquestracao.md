@@ -59,3 +59,9 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 - `handoff.py` (CLI `write|consume|launch|enviar`), `handoff_resume.py` (hook de retoma) e `handoff_spawn.py` (`spawn` de SPs em painéis) importam `loop_estado` (ADR 0008, caminho quente), `kaizen_engine`, `modelos`, `sp_progresso`, `painel_backend`, `sp_leitura`, `kf_nomes` e `sp_fila_estado`: bibliotecas Python.
 - `handoff_pane.py` é biblioteca sem CLI (`send_*`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend): só tem consumidores Python; sem consumidor Rust não há paridade `.py` vs `kf` a provar (regra do `herdr_ops`).
 - Só `handoff_spawn` poderia usar `kf-orq::herdr` já portado; reabrir quando `painel_backend` e `sp_fila_estado` forem consumidos pelo Rust. Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1.
+
+## Grupo fila (execução) e factory (decisão: ficam `python`)
+
+- A lógica pura da fila já é Rust (`kf sp-fila plano|limite|relatorio|estado-migrar`, `docs/sp-fila-contrato.md`). `sp_fila_execucao|paineis|vigiar|nucleo` e `sp-fila.py` orquestram painéis, git e ficheiros através de `painel_backend`, `sp_painel_estado`, `sp_vigia`, `kaizen_engine`, `kf_git`, `kf_orcamento`, `herdr_ops` (Python); portar exige primeiro `painel_backend`/`sp_vigia` (ADR 0001, 0003).
+- `kf_factory.py` (611 linhas): ADR 0004, fica em Python.
+- Candidatos reais a porte (dependências pequenas): `kf_release.py` (só `run_hidden`: git/gh por processo), `sp-resume.py` (`kf_erros`, `sp_disco`, `sp_journal`) e, com mais pontes, `sp-fechar.py`.

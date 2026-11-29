@@ -58,7 +58,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_demo_factory.py` | python |  |  |
 | `kf_errlog.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 22 scripts (`kf_errlog.instalar`) (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_erros.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 6 módulos (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_factory.py` | python |  |  |
+| `kf_factory.py` | python |  | orquestra painéis/git via bibliotecas Python (`painel_backend`, `sp_painel_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `kf_git.py` | python |  |  |
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | em-migração |  | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `KF_RS=guard`; shlex posix e realpath à mão; `.py` fica como fallback |
@@ -100,7 +100,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-estado.py` | python |  |  |
 | `sp-execucao.py` | python |  |  |
 | `sp-fechar.py` | python |  |  |
-| `sp-fila-vigiar.py` | python |  |  |
+| `sp-fila-vigiar.py` | python |  | orquestra painéis/git via bibliotecas Python (`painel_backend`, `sp_painel_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `sp-fila.py` | python |  | orquestrador: fica em Python; delega a lógica pura nos módulos `sp_fila_*` |
 | `sp-gates.py` | python |  |  |
 | `sp-handoff.py` | python |  |  |
@@ -133,7 +133,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_fila_plano.py` | rust | 9d9f0ee9b086d2e529f8a16c9cfd5e94e5bd8de8609d2efa777061ef6dcd1311 | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
 | `sp_fila_relatorio.py` | rust | 4a5dc589cb5e40926a3d83bf06d00e973ba49073ea438fd964a7312866c40bae | lógica pura em `kf sp-fila plano|limite|relatorio|estado-migrar` (contrato `docs/sp-fila-contrato.md`, paridade 16 fixtures); `KF_RS=sp-fila` via `kf_ponte`; o `.py` fica como fallback |
 | `sp_fila_testlib.py` | python |  |  |
-| `sp_fila_vigiar.py` | python |  |  |
+| `sp_fila_vigiar.py` | python |  | orquestra painéis/git via bibliotecas Python (`painel_backend`, `sp_painel_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |
 | `sp_journal.py` | python |  |  |
 | `sp_leitura.py` | python |  | biblioteca: fica em Python (ADR 0009); `kf engine frontmatter` tem paridade |
