@@ -1,14 +1,16 @@
-// kaizen-flow para o pi: (1) o /new repõe o último modelo escolhido; (2) avisa perto do limite efetivo do contexto.
+// kaizen-flow para o pi: (1) o /new repõe o último modelo escolhido; (2) avisa perto do limite efetivo do contexto; (3) a 72,5 % pede ao modelo o handoff e a retoma com /new.
 // Instalar: `pi -e <kaizen>/core/pi/extensions/kf-context.ts` (ou copiar para ~/.pi/agent/extensions/). Ver docs/pi.md.
 // @ts-nocheck
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const GUARD = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts", "context-guard.py");
+const GUARD = join(dirname(realpathSync(fileURLToPath(import.meta.url))), "..", "..", "scripts", "context-guard.py");
 
 export default function (pi) {
   let ultimo = "";
+  let handoffPedido = false;
 
   // O módulo é recarregado no /new: o modelo escolhido a meio da sessão vive em process.env.
   pi.on("model_select", (e) => {
@@ -17,6 +19,7 @@ export default function (pi) {
 
   pi.on("session_start", async (e, ctx) => {
     ultimo = "";
+    handoffPedido = false;
     if (e.reason === "startup" && ctx.model) {
       process.env.KF_PI_LAST_MODEL = `${ctx.model.provider}/${ctx.model.id}`;
     }
@@ -31,6 +34,24 @@ export default function (pi) {
     const tokens = ctx.getContextUsage?.()?.tokens;
     if (!tokens) return;
     let estado = "";
+    if (!handoffPedido) {
+      try {
+        const h = execFileSync("python3", ["-I", GUARD, "--tokens", String(Math.round(tokens)), "--local", "--handoff"], {
+          encoding: "utf-8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"],
+        }).trim().split(" ")[1];
+        if (h === "handoff") {
+          handoffPedido = true;
+          pi.sendUserMessage(
+            "[kf-context] Contexto a 72,5 %: faz já o handoff, sem mais trabalho novo. 1) Escreve o corpo (## Estado, ## Último passo, ## Próximo passo, ## Ficheiros tocados, ## Gates por correr, ## Decisões) num ficheiro temporário; " +
+              "2) `python -I scripts/handoff.py --write --slug <slug> --file <corpo>`; 3) `python -I scripts/handoff.py --launch <ficheiro> --agent pi --auto`. Comandos curtos, sem output grande. Depois pára.",
+            { deliverAs: "steer" },
+          );
+          return;
+        }
+      } catch {
+        // o guard nunca pode estragar uma sessão
+      }
+    }
     try {
       estado = execFileSync("python3", ["-I", GUARD, "--tokens", String(Math.round(tokens)), "--local"], {
         encoding: "utf-8",
