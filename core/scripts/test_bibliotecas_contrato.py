@@ -67,6 +67,12 @@ def modelos_python(raiz):
            "proximo_nivel": {n or "(vazio)": mo.proximo_nivel(n, data) for n in NIVEIS},
            "proximo_nivel_sem_config": {n or "(vazio)": mo.proximo_nivel(n) for n in NIVEIS},
            "resolve": {m: list(mo.resolve(data, m)) for m in ("sonnet", "claude-x", "coisa")}}
+    out["contexto_efetivo"] = _erro(lambda: mo.contexto_efetivo(data))
+    out["pi_cmd"] = {n: _erro(lambda n=n: mo.pi_cmd(data, n, env={})) for n in papeis}
+    out["pi_cmd_env"] = _erro(lambda: mo.pi_cmd(data, "inexistente", env={"KF_PI_PROVIDER": "p-env", "KF_PI_MODEL": "m-env"}))
+    perfis = list(data.get("endpoints") or {})
+    out["endpoint_env"] = {f"{n}|{m}": _erro(lambda n=n, m=m: mo.endpoint_env(data, n, m))
+                           for n in perfis + ["inexistente", ""] for m in ("sonnet", "coisa")}
     out["sync_check"] = _erro(lambda: mo.sync(cfg, check=True))
     return out
 

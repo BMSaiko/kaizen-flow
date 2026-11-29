@@ -1,0 +1,231 @@
+{
+  "v": 1,
+  "avisos_ids": [],
+  "papel": {
+    "michi-exec": {
+      "valor": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "erro": null
+    },
+    "inexistente": {
+      "valor": null,
+      "erro": "papel desconhecido: inexistente (há: michi-exec)"
+    }
+  },
+  "cadeia": {
+    "michi-exec": {
+      "valor": [
+        "claude-sonnet-5-5"
+      ],
+      "erro": null
+    },
+    "inexistente": {
+      "valor": null,
+      "erro": "papel desconhecido: inexistente (há: michi-exec)"
+    }
+  },
+  "cli_args": {
+    "michi-exec": {
+      "valor": [
+        "--model",
+        "claude-sonnet-5-5",
+        "--effort",
+        "medium"
+      ],
+      "erro": null
+    },
+    "inexistente": {
+      "valor": null,
+      "erro": "papel desconhecido: inexistente (há: michi-exec)"
+    }
+  },
+  "michi": {
+    "(vazio)": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: nível michi '' desconhecido (simples, default, complexo); a usar default"
+    ],
+    "simples": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: papel 'michi-leve' em falta em modelos.json; a usar michi-exec"
+    ],
+    "default": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      null
+    ],
+    "complexo": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: papel 'michi-complexo' em falta em modelos.json; a usar michi-exec"
+    ],
+    "critico": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: nível michi 'critico' desconhecido (simples, default, complexo); a usar default"
+    ],
+    "inventado": [
+      {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
+      },
+      "aviso: nível michi 'inventado' desconhecido (simples, default, complexo); a usar default"
+    ]
+  },
+  "proximo_nivel": {
+    "(vazio)": "complexo",
+    "simples": "default",
+    "default": "complexo",
+    "complexo": "critico",
+    "critico": null,
+    "inventado": null
+  },
+  "proximo_nivel_sem_config": {
+    "(vazio)": "complexo",
+    "simples": "default",
+    "default": "complexo",
+    "complexo": "critico",
+    "critico": null,
+    "inventado": null
+  },
+  "resolve": {
+    "sonnet": [
+      "claude-sonnet-5-5",
+      null
+    ],
+    "claude-x": [
+      "claude-x",
+      null
+    ],
+    "coisa": [
+      "coisa",
+      "aviso: 'coisa' não é alias (sonnet) nem ID claude-*; gravado tal como está"
+    ]
+  },
+  "contexto_efetivo": {
+    "valor": 32768,
+    "erro": null
+  },
+  "pi_cmd": {
+    "michi-exec": {
+      "valor": [
+        "pi",
+        "--provider",
+        "local",
+        "--model",
+        "qwen-coder"
+      ],
+      "erro": null
+    },
+    "inexistente": {
+      "valor": null,
+      "erro": "perfil do pi em falta para 'inexistente': definir pi.provider e pi.papeis.inexistente em modelos.json ou KF_PI_PROVIDER/KF_PI_MODEL"
+    }
+  },
+  "pi_cmd_env": {
+    "valor": [
+      "pi",
+      "--provider",
+      "p-env",
+      "--model",
+      "m-env"
+    ],
+    "erro": null
+  },
+  "endpoint_env": {
+    "local|sonnet": {
+      "valor": {
+        "ANTHROPIC_BASE_URL": "http://127.0.0.1:8080",
+        "ANTHROPIC_MODEL": "qwen-local"
+      },
+      "erro": null
+    },
+    "local|coisa": {
+      "valor": {
+        "ANTHROPIC_BASE_URL": "http://127.0.0.1:8080"
+      },
+      "erro": null
+    },
+    "v6|sonnet": {
+      "valor": {
+        "ANTHROPIC_BASE_URL": "http://[::1]:9000/x"
+      },
+      "erro": null
+    },
+    "v6|coisa": {
+      "valor": {
+        "ANTHROPIC_BASE_URL": "http://[::1]:9000/x"
+      },
+      "erro": null
+    },
+    "remoto|sonnet": {
+      "valor": null,
+      "erro": "endpoint 'remoto': base_url tem de ser loopback (127.0.0.1/localhost/::1), não https://exemplo.com"
+    },
+    "remoto|coisa": {
+      "valor": null,
+      "erro": "endpoint 'remoto': base_url tem de ser loopback (127.0.0.1/localhost/::1), não https://exemplo.com"
+    },
+    "sem-url|sonnet": {
+      "valor": null,
+      "erro": "endpoint desconhecido: sem-url (há: local, v6, remoto, sem-url, ftp, userinfo)"
+    },
+    "sem-url|coisa": {
+      "valor": null,
+      "erro": "endpoint desconhecido: sem-url (há: local, v6, remoto, sem-url, ftp, userinfo)"
+    },
+    "ftp|sonnet": {
+      "valor": null,
+      "erro": "endpoint 'ftp': base_url tem de ser loopback (127.0.0.1/localhost/::1), não ftp://localhost"
+    },
+    "ftp|coisa": {
+      "valor": null,
+      "erro": "endpoint 'ftp': base_url tem de ser loopback (127.0.0.1/localhost/::1), não ftp://localhost"
+    },
+    "userinfo|sonnet": {
+      "valor": {
+        "ANTHROPIC_BASE_URL": "http://evil@LOCALHOST:1/"
+      },
+      "erro": null
+    },
+    "userinfo|coisa": {
+      "valor": {
+        "ANTHROPIC_BASE_URL": "http://evil@LOCALHOST:1/"
+      },
+      "erro": null
+    },
+    "inexistente|sonnet": {
+      "valor": null,
+      "erro": "endpoint desconhecido: inexistente (há: local, v6, remoto, sem-url, ftp, userinfo)"
+    },
+    "inexistente|coisa": {
+      "valor": null,
+      "erro": "endpoint desconhecido: inexistente (há: local, v6, remoto, sem-url, ftp, userinfo)"
+    },
+    "|sonnet": {
+      "valor": {},
+      "erro": null
+    },
+    "|coisa": {
+      "valor": {},
+      "erro": null
+    }
+  },
+  "sync_check": {
+    "valor": [],
+    "erro": null
+  }
+}

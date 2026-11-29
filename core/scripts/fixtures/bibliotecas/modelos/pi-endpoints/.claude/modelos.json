@@ -1,0 +1,19 @@
+{
+  "aliases": {"sonnet": "claude-sonnet-5-5"},
+  "papeis": {
+    "michi-exec": {"model": "claude-sonnet-5-5", "effort": "medium"}
+  },
+  "pi": {
+    "provider": "local",
+    "contexto_efetivo": 32768,
+    "papeis": {"michi-exec": "qwen-coder", "revisor": "qwen-revisor"}
+  },
+  "endpoints": {
+    "local": {"base_url": "http://127.0.0.1:8080", "models": {"sonnet": "qwen-local"}},
+    "v6": {"base_url": "http://[::1]:9000/x", "models": {}},
+    "remoto": {"base_url": "https://exemplo.com"},
+    "sem-url": {},
+    "ftp": {"base_url": "ftp://localhost"},
+    "userinfo": {"base_url": "http://evil@LOCALHOST:1/"}
+  }
+}

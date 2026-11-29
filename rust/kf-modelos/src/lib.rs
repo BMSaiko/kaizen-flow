@@ -126,6 +126,85 @@ pub fn cli_args(data: &Value, nome: &str) -> Res<Vec<String>> {
 }
 
 /// Alias -> ID; ID desconhecido devolve-se igual, com aviso se não parecer um ID.
+/// Limite de contexto real do pi (`pi.contexto_efetivo`); `None` se ausente.
+pub fn contexto_efetivo(data: &Value) -> Res<Option<i64>> {
+    let Some(v) = data.get("pi").and_then(Value::as_object).and_then(|pi| pi.get("contexto_efetivo")) else { return Ok(None) };
+    match v.as_i64() {
+        Some(n) if n > 0 && !v.is_boolean() => Ok(Some(n)),
+        _ => Err(format!("pi.contexto_efetivo tem de ser um inteiro > 0 (tokens), não {}", py_repr(v))),
+    }
+}
+
+fn py_repr(v: &Value) -> String {
+    match v {
+        Value::Null => "None".into(),
+        Value::Bool(b) => if *b { "True".into() } else { "False".into() },
+        Value::String(s) => format!("'{s}'"),
+        outro => outro.to_string(),
+    }
+}
+
+fn verdadeiro(v: Option<&Value>) -> Option<String> {
+    match v? {
+        Value::String(s) if !s.is_empty() => Some(s.clone()),
+        Value::Number(n) if n.as_f64() != Some(0.0) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
+/// Comando base do `pi`; `env` sobrepõe (`KF_PI_PROVIDER`/`KF_PI_MODEL`), vazio conta como ausente.
+pub fn pi_cmd(data: &Value, nome: &str, env: &dyn Fn(&str) -> Option<String>) -> Res<Vec<String>> {
+    let pi = data.get("pi").and_then(Value::as_object);
+    let provider = env("KF_PI_PROVIDER").filter(|s| !s.is_empty()).or_else(|| verdadeiro(pi.and_then(|p| p.get("provider"))));
+    let modelo = env("KF_PI_MODEL").filter(|s| !s.is_empty())
+        .or_else(|| verdadeiro(pi.and_then(|p| p.get("papeis")).and_then(Value::as_object).and_then(|m| m.get(nome))));
+    match (provider, modelo) {
+        (Some(p), Some(m)) => Ok(vec!["pi".into(), "--provider".into(), p, "--model".into(), m]),
+        _ => Err(format!("perfil do pi em falta para '{nome}': definir pi.provider e pi.papeis.{nome} em modelos.json ou KF_PI_PROVIDER/KF_PI_MODEL")),
+    }
+}
+
+const LOOPBACK: [&str; 3] = ["127.0.0.1", "localhost", "::1"];
+
+/// Equivalente a `urlparse(url)`: (scheme, hostname minúsculo) — o suficiente para o teste de loopback.
+fn esquema_e_host(url: &str) -> (String, Option<String>) {
+    let url = url.trim_start_matches(|c: char| c.is_ascii_control() || c == ' ');
+    let Some((esq, resto)) = url.split_once(':') else { return (String::new(), None) };
+    let ok = esq.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) && esq.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c));
+    if !ok { return (String::new(), None) }
+    let esq = esq.to_ascii_lowercase();
+    let Some(r) = resto.strip_prefix("//") else { return (esq, None) };
+    let fim = r.find(['/', '?', '#']).unwrap_or(r.len());
+    let auth = &r[..fim];
+    let auth = auth.rsplit_once('@').map_or(auth, |(_, h)| h);
+    let host = if let Some(i) = auth.strip_prefix('[').and_then(|a| a.find(']')) {
+        auth[1..=i].to_string()
+    } else {
+        auth.split(':').next().unwrap_or("").to_string()
+    };
+    (esq, if host.is_empty() { None } else { Some(host.to_ascii_lowercase()) })
+}
+
+/// Variáveis de ambiente do `claude` para o perfil `endpoints.<nome>` (só loopback).
+pub fn endpoint_env(data: &Value, nome: Option<&str>, modelo: Option<&str>) -> Res<Map<String, Value>> {
+    let mut env = Map::new();
+    let Some(nome) = nome.filter(|n| !n.is_empty()) else { return Ok(env) };
+    let Some(perfis) = data.get("endpoints").and_then(Value::as_object).filter(|m| !m.is_empty()) else { return Ok(env) };
+    let url = perfis.get(nome).and_then(Value::as_object).and_then(|p| p.get("base_url")).and_then(Value::as_str).filter(|u| !u.is_empty());
+    let Some(url) = url else {
+        let ha: Vec<&str> = perfis.keys().map(String::as_str).collect();
+        return Err(format!("endpoint desconhecido: {nome} (há: {})", ha.join(", ")));
+    };
+    let (esq, host) = esquema_e_host(url);
+    if !(esq == "http" || esq == "https") || !host.as_deref().is_some_and(|h| LOOPBACK.contains(&h)) {
+        return Err(format!("endpoint '{nome}': base_url tem de ser loopback (127.0.0.1/localhost/::1), não {url}"));
+    }
+    env.insert("ANTHROPIC_BASE_URL".into(), json!(url));
+    let alvo = modelo.and_then(|m| perfis[nome].get("models").and_then(Value::as_object).and_then(|ms| ms.get(m))).and_then(Value::as_str).filter(|a| !a.is_empty());
+    if let Some(a) = alvo { env.insert("ANTHROPIC_MODEL".into(), json!(a)); }
+    Ok(env)
+}
+
 pub fn resolve(data: &Value, modelo: &str) -> (String, Option<String>) {
     let aliases = data.get("aliases").and_then(Value::as_object);
     if let Some(v) = aliases.and_then(|a| a.get(modelo)).and_then(Value::as_str) {
@@ -277,6 +356,19 @@ pub fn all(raiz: &Path) -> Res<Value> {
     out.insert("proximo_nivel_sem_config".into(), por_nivel(&|n| json!(proximo_nivel(n, None))));
     let res: Map<String, Value> = ["sonnet", "claude-x", "coisa"].iter().map(|m| (m.to_string(), { let (a, b) = resolve(&data, m); json!([a, b]) })).collect();
     out.insert("resolve".into(), Value::Object(res));
+    let sem_env = |_: &str| None;
+    let ambiente = |k: &str| match k { "KF_PI_PROVIDER" => Some("p-env".to_string()), "KF_PI_MODEL" => Some("m-env".to_string()), _ => None };
+    out.insert("contexto_efetivo".into(), erro_json(contexto_efetivo(&data).map(|c| json!(c))));
+    out.insert("pi_cmd".into(), por_nome(&|n| erro_json(pi_cmd(&data, n, &sem_env).map(Value::from))));
+    out.insert("pi_cmd_env".into(), erro_json(pi_cmd(&data, "inexistente", &ambiente).map(Value::from)));
+    let perfis: Vec<String> = data.get("endpoints").and_then(Value::as_object).map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    let mut ep = Map::new();
+    for n in perfis.iter().map(String::as_str).chain(["inexistente", ""]) {
+        for m in ["sonnet", "coisa"] {
+            ep.insert(format!("{n}|{m}"), erro_json(endpoint_env(&data, Some(n), Some(m)).map(Value::Object)));
+        }
+    }
+    out.insert("endpoint_env".into(), Value::Object(ep));
     out.insert("sync_check".into(), erro_json(sync(&cfg, true).map(Value::from)));
     Ok(Value::Object(out))
 }
@@ -334,6 +426,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         "cadeia" => pos.map_or(Err(falta().1), |p| cadeia(&data, p).map(|v| (json!(v), vec![]))),
         "args" => pos.map_or(Err(falta().1), |p| cli_args(&data, p).map(|v| (json!(v), vec![]))),
         "michi" => michi(&data, pos.unwrap_or("")).map(|(v, a)| (v, a.into_iter().collect())),
+        "contexto" => contexto_efetivo(&data).map(|c| (json!(c), vec![])),
+        "pi-cmd" => pi_cmd(&data, pos.unwrap_or("michi-exec"), &|k| std::env::var(k).ok()).map(|v| (json!(v), vec![])),
+        "endpoint" => endpoint_env(&data, pos, opcao(args, "--modelo")).map(|m| (Value::Object(m), vec![])),
         "proximo" => Ok((json!(proximo_nivel(pos.unwrap_or(""), Some(&data))), vec![])),
         "resolve" => pos.map_or(Err(falta().1), |m| { let (v, a) = resolve(&data, m); Ok((json!(v), a.into_iter().collect())) }),
         "set" => match (pos, args.iter().filter(|a| !a.starts_with("--")).nth(2)) {
@@ -390,7 +485,7 @@ mod tests {
             assert_eq!(all(&dir).unwrap(), esperado, "caso {}", dir.display());
             vistas += 1;
         }
-        assert_eq!(vistas, 2);
+        assert_eq!(vistas, 4);
     }
 
     #[test]

@@ -134,6 +134,52 @@
       "aviso: 'coisa' não é alias () nem ID claude-*; gravado tal como está"
     ]
   },
+  "contexto_efetivo": {
+    "valor": null,
+    "erro": null
+  },
+  "pi_cmd": {
+    "michi-exec": {
+      "valor": null,
+      "erro": "perfil do pi em falta para 'michi-exec': definir pi.provider e pi.papeis.michi-exec em modelos.json ou KF_PI_PROVIDER/KF_PI_MODEL"
+    },
+    "revisor": {
+      "valor": null,
+      "erro": "perfil do pi em falta para 'revisor': definir pi.provider e pi.papeis.revisor em modelos.json ou KF_PI_PROVIDER/KF_PI_MODEL"
+    },
+    "inexistente": {
+      "valor": null,
+      "erro": "perfil do pi em falta para 'inexistente': definir pi.provider e pi.papeis.inexistente em modelos.json ou KF_PI_PROVIDER/KF_PI_MODEL"
+    }
+  },
+  "pi_cmd_env": {
+    "valor": [
+      "pi",
+      "--provider",
+      "p-env",
+      "--model",
+      "m-env"
+    ],
+    "erro": null
+  },
+  "endpoint_env": {
+    "inexistente|sonnet": {
+      "valor": {},
+      "erro": null
+    },
+    "inexistente|coisa": {
+      "valor": {},
+      "erro": null
+    },
+    "|sonnet": {
+      "valor": {},
+      "erro": null
+    },
+    "|coisa": {
+      "valor": {},
+      "erro": null
+    }
+  },
   "sync_check": {
     "valor": [],
     "erro": null

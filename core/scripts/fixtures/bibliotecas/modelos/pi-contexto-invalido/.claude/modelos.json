@@ -1,0 +1,4 @@
+{
+  "papeis": {"michi-exec": {"model": "claude-sonnet-5-5"}},
+  "pi": {"contexto_efetivo": 0}
+}
