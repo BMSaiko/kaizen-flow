@@ -1,0 +1,34 @@
+# Contratos da orquestração (SP `kaizenflow-orquestracao-2026-11-29`)
+
+Contrato de cada grupo antes do porte para o binário `kf`: argv, stdout, rc, ficheiros tocados, processos lançados. Fronteira de processo; os `.py` ficam como fallback. Paridade = mesmos casos contra `.py` e `kf`, com `herdr_fake` no lugar do CLI `herdr`.
+
+Estado dos grupos: fila (contrato escrito; porte por fazer) · hooks · terminal · handoff · PR (por escrever).
+
+## Grupo 1 — fila
+
+Já em Rust (`docs/sp-fila-contrato.md`): lógica pura (`plano`, `limite`, `relatorio`, `estado-migrar`). Este SP porta o resto: o orquestrador, o `seguinte`, o lançamento de painéis e o vigia.
+
+### `sp-fila.py` (CLI)
+- argv: `--dry-run`, `--seguinte [--slug S] [--retomar]`, `--parar`, `--gastos`, `--ajuda`, `--max N`, `--ate HH:MM`, `--concorrencia N`, `--orcamento N`, `--max-falhas N` (defeito `MAX_FALHAS_DEFEITO`), `--projeto P`, `--motor herdr|antigo`, `--programa SLUG`, `--abandonar-obsoleta` (no-op), ocultos `--root`, `--estado`, `--relatorios`.
+- Subcomandos que traduzem para flags (`sp_fila_nucleo.SUBCOMANDOS`): `run`, `status`, `watch`, `stop` (= `--parar`), `resume`, `gastos` (= `--gastos`).
+- Erros: bloco de 5 campos via `_erro(ec, oque, porque, estado, proximo)`; rc≠0 em erro; exceções registadas por `kf_errlog.executar("sp-fila", main)`.
+- Ficheiros tocados: estado da fila (`--estado`), relatórios (`--relatorios`), `obsoletas/` (arquivo de filas obsoletas: sem data legível ou arrancada há mais de 60 min, sem SP em Doing nem vigia vivo), pidfile do vigia, SPs (`sp-move`).
+- Processos: `sp-move.py`, `sb-worktree.py ensure`, `git`, o vigia (`sp-fila-vigiar.py`, em segundo plano), o CLI `herdr` ou o backend antigo (WezTerm/tmux/background).
+
+### `sp_fila_nucleo.py`
+`motor_defeito()` = `herdr` se `shutil.which("herdr")`, senão `antigo`. `retomar(estado, ops, root)` reconcilia com os painéis vivos: re-adota vivos, marca mortos `falhou`, nunca relança worktrees; devolve `{adotados, mortos, vigia}`.
+
+### `sp_fila_paineis.py`
+`lancar(alvos, fila, backend, ...)` por alvo: `_ensure` (worktree) → título livre (`titulo_livre`) → painel com `comando_painel` (modelo de `michi_modelo` do frontmatter, `modelos.json`) e `prompt_painel(slug, worktree)` → `sp_move_na_worktree`. `plano_dry_run`/`render_dry_run` imprimem a ordem sem lançar. `_em_master` verifica `git rev-parse --abbrev-ref HEAD` antes de agir.
+
+### `sp_fila_execucao.py`
+`seguinte(root, estado_path, rel_dir, run, agora, custo_fn, slug, backend, ...)`: regista fechadas (`_registar_fechadas`, `_done_so_na_worktree`), verifica orçamento (`_verificar_orcamento`, pausa com `_pausar`), lança o seguinte (`_spawn`/`_desfecho`), fecha a fila (`_fim`: relatório em `rel_dir`). Pausa por orçamento retoma-se com `--seguinte --retomar`.
+
+### `sp-fila-vigiar.py` / `sp_fila_vigiar.py`
+Ciclo a cada `INTERVALO` = 10 s; lê o estado da fila e o log; emite linhas para `merge`, `seguinte`, `fila terminada` (regex `RE_MERGE`, `RE_SEGUINTE`, `RE_FIM`) e avisos `ATENÇÃO` (bloqueado, falhou) ou `DECISÃO DO UTILIZADOR` (pergunta). Pidfile para `vigia_vivo`.
+
+### Casos de paridade a fixar (antes do porte)
+dry-run de uma fila de 3 SPs; `--seguinte` com slug fechado; pausa e retoma por orçamento; fila obsoleta arquivada; `retomar` com painel vivo e morto (`herdr_fake`); rc de `--concorrencia` inválido.
+
+### Por escrever
+Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo em `core/scripts/fixtures/orquestracao/` no início do porte.
