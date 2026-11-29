@@ -1,0 +1,13 @@
+{
+ "name": "21-diff-sem-git",
+ "args": [
+  "--diff",
+  "master"
+ ],
+ "files": {
+  "a.py": "x=1\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

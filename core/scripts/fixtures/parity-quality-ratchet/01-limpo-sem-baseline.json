@@ -1,0 +1,13 @@
+{
+ "name": "01-limpo-sem-baseline",
+ "args": [
+  "--so",
+  "ruff"
+ ],
+ "files": {
+  "a.py": "x = 1\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

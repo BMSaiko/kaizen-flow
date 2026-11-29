@@ -1,0 +1,14 @@
+{
+ "name": "12-baseline-invalida",
+ "args": [
+  "--so",
+  "ruff"
+ ],
+ "files": {
+  "a.py": "def f(a, b, c, d, e, g):\n    pass\n",
+  "quality-baseline.json": "{"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

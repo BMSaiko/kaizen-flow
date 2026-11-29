@@ -1,0 +1,13 @@
+{
+ "name": "02-viola-sem-baseline",
+ "args": [
+  "--so",
+  "ruff"
+ ],
+ "files": {
+  "a.py": "def f(a, b, c, d, e, g):\n    pass\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

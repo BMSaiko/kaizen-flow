@@ -1,0 +1,11 @@
+{
+ "name": "13-so-invalido",
+ "args": [
+  "--so",
+  "xpto"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

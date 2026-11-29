@@ -1,0 +1,17 @@
+{
+ "name": "15-repo-subdir-atualizar",
+ "args": [
+  "--so",
+  "ruff",
+  "--repo",
+  "sub",
+  "--atualizar"
+ ],
+ "files": {
+  "sub/a.py": "x = 1\n",
+  "sub/quality-baseline.json": "{\n \"a.py\": {\n  \"PLR0913\": 1\n }\n}\n"
+ },
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "name": "22-strict-lista-vazia",
+ "args": [
+  "--strict-lista"
+ ],
+ "files": {},
+ "env": {
+  "PYTHONIOENCODING": "utf-8"
+ }
+}

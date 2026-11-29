@@ -30,7 +30,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `auto_commit.py` | python |  |  |
 | `avisos_caixa.py` | python |  |  |
 | `conftest.py` | python |  |  |
-| `context-budget.py` | python |  |  |
+| `context-budget.py` | em-migração |  | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` fica como fallback |
 | `context-guard.py` | rust | 4d71e6a8c2e9c3ccdf73752f04bbc915bd814fc96fbfbd607d7efd7d8724eada | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
 | `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
 | `doc-list.py` | em-migração |  | portado em `kf doc-list` (crate `kf-doc`, paridade 17 casos); `KF_RS=doc-list`; só com `--root`; `.py` fica como fallback |
@@ -88,7 +88,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `pr_corpo.py` | python |  |  |
 | `pr_fechar.py` | python |  |  |
 | `pr_watch.py` | python |  |  |
-| `quality-ratchet.py` | python |  |  |
+| `quality-ratchet.py` | em-migração |  | portado em `kf quality-ratchet` (crate `kf-quality`, paridade 25 casos com ruff real); `KF_RS=quality-ratchet`; ruff/mypy/eslint/tsc/git por subprocess (`KF_PYTHON` escolhe o Python), listados para orquestração; `.py` fica como fallback |
 | `skill-cut.py` | em-migração |  | portado em `kf skill-cut` (módulo `kf-doc::skill_cut`, paridade 21 casos com conteúdo dos ficheiros); `KF_RS=skill-cut`; `.py` fica como fallback |
 | `sp-aprovar.py` | python |  |  |
 | `sp-autor.py` | python |  |  |
