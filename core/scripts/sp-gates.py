@@ -123,8 +123,8 @@ def perfil_sugerido(repo):
     """Bloco JSON `qualidade` com os gates do tipo de repo como bloqueantes e o ratchet/cobertura de diff se existirem."""
     r = Path(repo)
     bloq = detect_gates(repo)
-    if (r / "quality-baseline.json").exists() and (r / "core" / "scripts" / "quality-ratchet.py").exists():
-        bloq.append("python core/scripts/quality-ratchet.py --repo .")
+    if (r / "quality-baseline.json").exists() and (r / "rust" / "kf-quality").exists():
+        bloq.append("kf quality-ratchet --repo .")
     return json.dumps({"qualidade": {"bloqueantes": bloq, "consultivos": []}}, indent=2, ensure_ascii=False)
 
 

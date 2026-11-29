@@ -49,8 +49,6 @@
     "test_auditar.py",
     "sp-cobertura-diff.py",
     "test_sp_cobertura_diff.py",
-    "quality-ratchet.py",
-    "test_quality_ratchet.py",
     "pr_corpo.py",
     "test_pr_corpo.py",
     "pr_watch.py",

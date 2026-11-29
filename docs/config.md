@@ -125,7 +125,7 @@ End-to-end check of the herdr engine (isolated herdr session, 2 projects, 3 pane
 ## Quality profile (`qualidade`)
 
 ```json
-{"qualidade": {"bloqueantes": ["npm test", "python core/scripts/quality-ratchet.py --repo ."],
+{"qualidade": {"bloqueantes": ["npm test", "kf quality-ratchet --repo ."],
                "consultivos": ["npm run lint"],
                "fases": ["auditar", "review"]}}
 ```

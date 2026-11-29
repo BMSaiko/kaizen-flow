@@ -193,13 +193,6 @@ def test_hook_permite_e_tolera_lixo(tmp_path):
     assert r.returncode == 0
 
 
-# --- regressão de gates (ratchet)
-def test_ratchet_falha_com_regressao(tmp_path):
-    ratchet = carregar(HERE / "quality-ratchet.py", "quality_ratchet", fresco=True)
-    pior, _ = ratchet.comparar({"a.py": {"C901": 2}}, {"a.py": {"C901": 1}})
-    assert pior == ["a.py C901: 1 -> 2"]
-
-
 # --- cobertura: ramos auxiliares e CLI
 def test_log_tolera_erro_de_disco(tmp_path, monkeypatch):
     monkeypatch.setattr(guard, "LOG", tmp_path / "ficheiro" / "x" / "g.log")

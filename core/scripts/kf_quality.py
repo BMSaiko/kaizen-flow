@@ -25,10 +25,17 @@ ETAPAS_DIFF = ("strict-diff", "protegidos", "cobertura-diff")
 ETAPAS = ("lint", "ratchet", "strict", "strict-diff", "testes", "protegidos", "cobertura-diff")
 
 
+def _kf_bin() -> str:
+    """`KF_BIN`, o `kf` compilado em rust/target ou `kf` no PATH."""
+    exe = "kf.exe" if os.name == "nt" else "kf"
+    cands = [os.environ.get("KF_BIN", ""), *(str(AQUI.parents[1] / "rust" / "target" / t / exe) for t in ("release", "debug"))]
+    return next((c for c in cands if c and Path(c).is_file()), "kf")
+
+
 def comando(etapa: str, repo: Path, base: str | None) -> tuple[list[str], dict[str, str]]:
     """Linha de comando (e ambiente extra) de uma etapa."""
     py = sys.executable
-    ratchet = [py, str(AQUI / "quality-ratchet.py"), "--repo", str(repo)]
+    ratchet = [_kf_bin(), "quality-ratchet", "--repo", str(repo)]
     por_etapa: dict[str, tuple[list[str], dict[str, str]]] = {
         "lint": ([py, "-m", "ruff", "check", "."], {}),
         "ratchet": (ratchet, {}),
