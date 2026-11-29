@@ -26,9 +26,9 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 | script | estado | sha256 | nota |
 |---|---|---|---|
-| `auditar.py` | python |  |  |
+| `auditar.py` | python |  | fica `python`: valida sintaxe Python com `ast.parse` (sem equivalente em Rust sem dependência de parser), 8 chamadas `git` e lança `sp-new`; não está em caminho quente; vai para a lista de orquestração |
 | `auto_commit.py` | python |  |  |
-| `avisos_caixa.py` | python |  |  |
+| `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor, avisos-hook e sp-fila (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | em-migração |  | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` fica como fallback |
 | `context-guard.py` | rust | 4d71e6a8c2e9c3ccdf73752f04bbc915bd814fc96fbfbd607d7efd7d8724eada | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
@@ -56,15 +56,15 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
 | `kaizen_hooks.py` | python |  | subprocess: orquestração, fica em Python |
 | `kf_demo_factory.py` | python |  |  |
-| `kf_errlog.py` | python |  |  |
-| `kf_erros.py` | python |  |  |
+| `kf_errlog.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 22 scripts (`kf_errlog.instalar`) (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `kf_erros.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 6 módulos (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_factory.py` | python |  |  |
 | `kf_git.py` | python |  |  |
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
-| `kf_guard.py` | python |  |  |
-| `kf_ligados.py` | python |  |  |
-| `kf_nomes.py` | python |  |  |
-| `kf_orcamento.py` | python |  |  |
+| `kf_guard.py` | em-migração |  | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `KF_RS=guard`; shlex posix e realpath à mão; `.py` fica como fallback |
+| `kf_ligados.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-fechar e teste de fonte (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `kf_nomes.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 4 módulos de painéis (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `kf_orcamento.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp_fila_execucao (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_painel_hook.py` | python |  |  |
 | `kf_quality.py` | python |  |  |
 | `kf_shim.py` | python |  | delegação `.py` → `kf` com fallback Python (usada pelos scripts `rust`) |
@@ -76,16 +76,16 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_term_limpar.py` | python |  |  |
 | `kf_term_ls.py` | python |  |  |
 | `kf_term_orq.py` | python |  |  |
-| `kf_version.py` | python |  |  |
-| `loop_estado.py` | python |  |  |
-| `michi-checkpoint.py` | python |  |  |
+| `kf_version.py` | em-migração |  | portado em `kf version` (`kf-core`); paridade pelo canário `test_parity.py::test_caso_version_py_vs_kf_real` (1 caso: a função só lê `package.json`); `KF_RS=version`; `.py` fica como fallback |
+| `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard, handoff e handoff_resume (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
+| `michi-checkpoint.py` | em-migração |  | portado em `kf michi-checkpoint` (crate `kf-michi`, paridade 24 cenários em repos git reais: rc, stdout, store e árvore); `KF_RS=michi-checkpoint`; `.py` fica como fallback |
 | `michi_handoff_auto.py` | python |  |  |
 | `modelos.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-modelos`; só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  |  |
 | `parity.py` | python |  |  |
 | `plan-validate.py` | rust | 016e54b3f9ed4c57f935e653d36b4b2dd03d7f4b3c4afafafc12c090bce8f78e | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
-| `pr_corpo.py` | python |  |  |
+| `pr_corpo.py` | em-migração |  | portado em `kf pr-corpo` (crate `kf-pr`, paridade 23 casos: corpo, rc, stderr, `gh`/`node` falsos no PATH); `KF_RS=pr-corpo`; template embutido; `.py` fica como fallback |
 | `pr_fechar.py` | python |  |  |
 | `pr_watch.py` | python |  |  |
 | `quality-ratchet.py` | em-migração |  | portado em `kf quality-ratchet` (crate `kf-quality`, paridade 25 casos com ruff real); `KF_RS=quality-ratchet`; ruff/mypy/eslint/tsc/git por subprocess (`KF_PYTHON` escolhe o Python), listados para orquestração; `.py` fica como fallback |
