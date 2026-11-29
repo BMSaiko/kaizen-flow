@@ -26,7 +26,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 | script | estado | sha256 | nota |
 |---|---|---|---|
-| `auditar.py` | python |  |  |
+| `auditar.py` | python |  | fica `python`: valida sintaxe Python com `ast.parse` (sem equivalente em Rust sem dependência de parser), 8 chamadas `git` e lança `sp-new`; não está em caminho quente; vai para a lista de orquestração |
 | `auto_commit.py` | python |  |  |
 | `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor, avisos-hook e sp-fila (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `conftest.py` | python |  |  |
