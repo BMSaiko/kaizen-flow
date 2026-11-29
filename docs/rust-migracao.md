@@ -67,6 +67,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_orcamento.py` | python |  |  |
 | `kf_painel_hook.py` | python |  |  |
 | `kf_quality.py` | python |  |  |
+| `kf_shim.py` | python |  | delegação `.py` → `kf` com fallback Python (usada pelos scripts `rust`) |
 | `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |
 | `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
 | `kf_release.py` | python |  |  |
