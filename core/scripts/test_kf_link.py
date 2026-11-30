@@ -167,3 +167,30 @@ def test_plano_ignora_caches_de_teste(tmp_path):
         (core / d).mkdir(parents=True)
         (core / d / "x").write_text("c", encoding="utf-8")
     assert not any(any(c in r for c in (".hypothesis", ".pytest_cache", ".ruff_cache")) for r in _itens(core, vault))
+
+
+def test_main_check_apply_e_core_inexistente(tmp_path, capsys):
+    core, vault = _vault_completo(tmp_path)
+    assert kf_link.main(["--check", "--core", str(core), "--vault", str(vault)]) == 1
+    assert "ausente: scripts/a.py" in capsys.readouterr().out
+    assert kf_link.main(["--apply", "--core", str(core), "--vault", str(vault)]) == 0
+    assert "alterados:" in capsys.readouterr().out
+    assert kf_link.main(["--check", "--core", str(core), "--vault", str(vault)]) == 0
+    assert kf_link.main(["--check", "--core", str(tmp_path / "nao"), "--vault", str(vault)]) == 2
+
+
+def test_main_apply_devolve_1_com_divergente(tmp_path, capsys):
+    core, vault = _vault_completo(tmp_path)
+    (vault / ".claude" / "skills" / "michi").mkdir(parents=True)
+    (vault / ".claude" / "skills" / "michi" / "SKILL.md").write_text("mexido\n", encoding="utf-8")
+    assert kf_link.main(["--apply", "--core", str(core), "--vault", str(vault)]) == 1
+    assert "divergente (editado no vault" in capsys.readouterr().out
+
+
+def test_render_substituido_por_symlink_e_divergente(tmp_path):
+    core, vault = _vault_completo(tmp_path)
+    kf_link.aplicar(core, vault)
+    d = vault / ".claude" / "commands" / "sp.md"
+    d.unlink()
+    d.symlink_to(core / "commands" / "sp.md")
+    assert kf_link.estado(core, vault)[".claude/commands/sp.md"] == "divergente"
