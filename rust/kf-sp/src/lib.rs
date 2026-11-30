@@ -11,6 +11,7 @@
 
 pub mod cli;
 pub mod dr_check;
+pub mod encadeamento;
 pub mod fila;
 pub mod fila_relatorio;
 pub mod frontmatter;
