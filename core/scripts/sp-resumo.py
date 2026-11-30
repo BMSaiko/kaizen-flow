@@ -120,4 +120,8 @@ def main(argv=None):
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import kf_errlog
+    import kf_shim
+    _rc = kf_shim.delegar("sp-resumo", recuar_se_erro=True)
+    if _rc is not None:
+        sys.exit(_rc)
     sys.exit(kf_errlog.executar("sp-resumo", main))

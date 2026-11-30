@@ -186,4 +186,9 @@ if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    import kf_shim
+    _rc = kf_shim.delegar("michi-checkpoint")
+    if _rc is not None:
+        sys.exit(_rc)
     sys.exit(main())
