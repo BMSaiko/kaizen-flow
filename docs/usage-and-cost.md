@@ -22,10 +22,8 @@ Known limit: the Codex parser follows the rollout format (`event_msg` / `token_c
 {"orcamento": {"spUsd": 10, "diaUsd": 50, "falhasSeguidas": 3}}
 ```
 
-Safety brake of the autonomous queue (`core/scripts/kf_orcamento.py`). Without the key nothing changes. Each ceiling is optional (`spUsd`, `diaUsd` > 0; `falhasSeguidas` integer >= 1, default 3).
+Legacy configuration contract. The key is still parsed and normalised (`kaizen_config.orcamento()` in Python, `orcamento` in the `kf-config` crate) and has **no consumer**: the autonomous queue and its brake (`core/scripts/kf_orcamento.py`) were removed in [ADR 0010](adr/0010-remover-factory-orquestracao.md). Without the key nothing changes; with it, nothing happens either.
 
-- `spUsd`: cost of the SP that just closed (from `sp-metricas`, when available); `diaUsd`: API-equivalent cost of today's Claude Code transcripts (`usage/kaizen_usage.py`); `falhasSeguidas`: consecutive SPs that did not reach Done. With the key set, this replaces `--max-falhas` (the queue pauses instead of ending).
-- The queue checks before launching each SP and after each close: `ok` below 80 % of every ceiling, `aviso` (stderr line) at 80 %, `parar` at 100 %.
-- `parar` pauses between SPs (a running panel is never killed): `estado.pausa = {estado: "orcamento", razao, desde}` in `fila.json`, nothing more is launched and no report is written, so no state is lost.
-- Resume after raising the ceiling in `kaizen.config.json`: re-reads the config on the next SP; still over = stays paused.
+Ceilings as they were read, for any future consumer: `spUsd` — cost of the SP that just closed (from `sp-metricas`, when available); `diaUsd` — API-equivalent cost of today's Claude Code transcripts (`usage/kaizen_usage.py`); `falhasSeguidas` — consecutive SPs that did not reach Done. Each ceiling is optional (`spUsd`, `diaUsd` > 0; `falhasSeguidas` integer >= 1, default 3).
+
 - Metrics only (tokens and USD), never conversation content.

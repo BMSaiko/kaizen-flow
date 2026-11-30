@@ -38,18 +38,18 @@ A contract test (`test_kf_erros_formato.py`) checks that every `EC-NNN` used by 
 | EC | Situation | Next command |
 |---|---|---|
 | EC-010 | unexpected exception in a script | rerun with `KF_DEBUG=1`, report with the log line |
-| EC-016 | model quota / rate limit / overloaded | wait for `retoma_em`; the queue resumes a live pane, else `kaizen resume <slug>` |
+| EC-016 | model quota / rate limit / overloaded | `kaizen resume <slug>` (`retoma_em` is legacy: no writer since [ADR 0010](adr/0010-remover-factory-orquestracao.md)) |
 | EC-017 | network down (DNS, reset, timeout) | same as EC-016 (default pause `KF_RETOMA_MIN`) |
 | EC-056 | model login/session expired | log in to the harness, then `kaizen resume <slug>` |
 | EC-025 | branch behind the main branch | `git merge <main>` in the worktree |
 | EC-027 | story orphaned (no live owner) | `kaizen resume <slug>` |
 | EC-031 | main checkout off the main branch | `git -C <main checkout> checkout <main>` |
-| EC-033 | no free pane slot | wait; the queue reuses the slot |
+| EC-033 | no free pane slot | wait for a pane to close; `kaizen term limpar` (dry-run, `--apply`) prunes dead panes |
 | EC-036 | no terminal multiplexer | open WezTerm/tmux/herdr or run without `--concorrencia` |
-| EC-038 | stale queue to abandon | `--abandonar-obsoleta` or `--parar` |
+| EC-038 | stale SP state to abandon | `sp-resume.py <slug> --restart` (archives, never deletes) |
 | EC-042 | lock held by a live process | retry in a few seconds |
 | EC-043 | story already running in another pane | wait, or `sp-resume.py <slug> --unlock` if the pane is gone |
-| EC-045 / EC-047 | queue or pane state unreadable | `sp-fila.py --parar` |
+| EC-045 / EC-047 | `git`/Python missing from PATH, or kaizen pieces missing in a project | `kaizen preflight` (EC-045) / `kaizen doctor --fix` (EC-047) |
 | EC-050 | no state to resume | `/michi <slug>` from the start |
 | EC-060 | dirty worktree at start | commit, or `git stash push -u -m <tag>` (`kaizen preflight --fix`) |
 | EC-061 | worktree on the wrong branch | `git checkout agent/<slug>` |

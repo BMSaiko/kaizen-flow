@@ -37,8 +37,8 @@ Leitura: o ganho (6× a 57×) vem do arranque do interpretador e dos imports, po
 |---|---|---|
 | `painel_backend` | fica | 23 subprocess, 45 importadores Python, interface in-process |
 | `wez` | fica | CLI interativa; ganho de ~99 ms irrelevante |
-| `sp_vigia` | fica | processo longo; depende dos backends |
-| `kf_factory` | fica | loop de horas com merge autónomo; risco > ganho |
+| `sp_vigia` | removido | removido com a fila que vigiava ([ADR 0010](adr/0010-remover-factory-orquestracao.md)) |
+| `kf_factory` | removido | fábrica removida; sem fábrica não há loop ([ADR 0010](adr/0010-remover-factory-orquestracao.md)) |
 | `handoff*` | fica | evento raro; terminal |
 | `herdr_*` | fica | contrato é a CLI externa; migrar só após `painel_backend` |
 | `kf_term_*` | fica | finos sobre `wez`/`herdr` |
