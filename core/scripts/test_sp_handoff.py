@@ -347,6 +347,20 @@ def test_harness_retoma_claude_e_codex():
         sp_handoff.resume_commands("vim", "x.md")
 
 
+def test_harness_pi_retoma_com_michi_do_sp_e_nivel_falha():
+    cmds = sp_handoff.resume_commands("pi", "x.md")
+    assert cmds[0] == "/new" and "x.md" in cmds[1] and "michi/SKILL.md" in cmds[1] and not cmds[1].startswith("/")
+    with pytest.raises(sp_handoff.HandoffError, match="--nivel"):
+        sp_handoff.resume_commands("pi", "x.md", "complexo")
+
+
+def test_agente_painel_deteta_pi_e_explicito_ganha(monkeypatch):
+    assert sp_handoff.agente_painel({"PI_CODING_AGENT": "true"}) == "pi"
+    assert sp_handoff.agente_painel({}) == "claude"
+    assert sp_handoff._harness_defeito(None, {"PI_CODING_AGENT": "true"}) == "pi"
+    assert sp_handoff._harness_defeito("codex", {"PI_CODING_AGENT": "true"}) == "codex"
+
+
 def test_send_tmux_ordem_clear_michi():
     eventos = []
     sp_handoff.send("x.md", "%1", backend="tmux", run=lambda argv, **kw: eventos.append(argv), sleep=lambda s: None)

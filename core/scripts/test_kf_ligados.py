@@ -1,4 +1,4 @@
-"""Fecho vs kaizen-flow: um SP que altera ficheiros ligados ao pacote não fecha com a cópia desatualizada."""
+"""Fecho vs kaizen-flow: um SP que altera ficheiros ligados ao pacote só fecha com o link feito e o clone limpo."""
 import re
 import subprocess
 import sys
@@ -58,19 +58,50 @@ def test_sem_ficheiros_kf_fecha(cenario):
     assert done(cenario)
 
 
-def test_ficheiro_kf_em_sincronia_fecha(cenario):
+def _ligar(base):
+    """Substitui a cópia do repo por um symlink para o pacote (estado final do `kf_link.py --apply`)."""
+    alvo = base / "repo" / "scripts" / "wt_redirect.py"
+    alvo.unlink()
+    alvo.symlink_to(base / "pkg" / "core" / "scripts" / "wt_redirect.py")
+
+
+def test_ficheiro_kf_ligado_fecha(cenario):
+    _ligar(cenario)
     rc, out, err = fechar(cenario)
     assert rc == 0, out + err
     assert done(cenario)
 
 
-def test_ficheiro_kf_fora_de_sincronia_bloqueia(cenario):
-    (cenario / "pkg" / "core" / "scripts" / "wt_redirect.py").write_text("# desatualizado\n", encoding="utf-8")
+def test_link_pendente_bloqueia(cenario):
+    """Cópia regular idêntica (ainda não ligada) ou divergente: bloqueia e aponta o pull + --apply."""
     rc, out, _err = fechar(cenario)
     assert rc == 1
-    assert "/kaizen-sync" in out and "wt_redirect.py" in out
+    assert "kf_link.py --apply" in out and "wt_redirect.py" in out and "/kaizen-sync" not in out
     assert not done(cenario)
     assert not list((cenario / "repo").glob("COMMIT_*.md"))
+    (cenario / "pkg" / "core" / "scripts" / "wt_redirect.py").write_text("# outra\n", encoding="utf-8")
+    assert fechar(cenario)[0] == 1
+
+
+def test_clone_sujo_bloqueia(cenario):
+    _ligar(cenario)
+    pkg = cenario / "pkg"
+    subprocess.run(["git", "init", "-q", str(pkg)], check=True)
+    (pkg / "novo.txt").write_text("x", encoding="utf-8")
+    rc, out, _err = fechar(cenario)
+    assert rc == 1
+    assert "sujo" in out and "git pull --ff-only" in out
+    assert not done(cenario)
+
+
+def test_clone_limpo_fecha(cenario):
+    _ligar(cenario)
+    pkg = cenario / "pkg"
+    subprocess.run(["git", "init", "-q", str(pkg)], check=True)
+    subprocess.run(["git", "-C", str(pkg), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(pkg), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], check=True)
+    rc, out, err = fechar(cenario)
+    assert rc == 0, out + err
 
 
 def test_sem_pacote_no_disco_nao_bloqueia(cenario):
@@ -78,26 +109,8 @@ def test_sem_pacote_no_disco_nao_bloqueia(cenario):
     assert rc == 0, out + err
 
 
-def test_ligados_e_fora_de_sincronia(cenario):
+def test_ligados_e_core_dir(cenario):
     core = cenario / "pkg" / "core" / "scripts"
     assert kf_ligados.core_dir(cenario / "pkg") == core
     assert kf_ligados.ligados(core) == ["wt_redirect.py"]
-    assert kf_ligados.fora_de_sincronia(cenario / "repo" / "scripts", core) == []
-    (core / "wt_redirect.py").write_text("# x\n", encoding="utf-8")
-    assert kf_ligados.fora_de_sincronia(cenario / "repo" / "scripts", core) == ["wt_redirect.py"]
-    assert kf_ligados.fora_de_sincronia(cenario / "repo" / "scripts", core, ["outro.py"]) == []
     assert kf_ligados.core_dir(cenario / "nada") is None
-
-
-def test_marcadores_sao_renderizados_antes_de_comparar(tmp_path):
-    core = tmp_path / "pkg" / "core" / "scripts"
-    scripts = tmp_path / "vault" / "scripts"
-    core.mkdir(parents=True)
-    scripts.mkdir(parents=True)
-    (core / "a.py").write_text("# texto do " + "{" + "{userName}} e " + "{" + "{agentSlug}}\n", encoding="utf-8")
-    (scripts / "a.py").write_text("# texto do Ana e demo-agent\n", encoding="utf-8")
-    assert kf_ligados.fora_de_sincronia(scripts, core) == ["a.py"]  # sem config: defeitos neutros
-    (tmp_path / "vault" / "kaizen.config.json").write_text('{"userName": "Ana", "agentSlug": "demo-agent"}', encoding="utf-8")
-    assert kf_ligados.fora_de_sincronia(scripts, core) == []
-    (scripts / "a.py").write_text("# texto do Ana e outro\n", encoding="utf-8")
-    assert kf_ligados.fora_de_sincronia(scripts, core) == ["a.py"]

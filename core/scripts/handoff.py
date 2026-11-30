@@ -134,8 +134,10 @@ def _enviar_tarefa(args):
     if args.socket:
         os.environ["WEZTERM_UNIX_SOCKET"] = args.socket
     backend = args.backend or "wezterm"
-    send(continuation_prompt(args.send), args.pane or pane_lib.pane_id(), confirm=True, backend=backend, agent=args.agent,
-         inspect=pane_lib.check_prompt if backend == "wezterm" else None)
+    pane = args.pane or pane_lib.pane_id()
+    # herdr/tmux: o launch pré-escreve o prompt no input; sem Ctrl+U o /new junta-se a ele e a sessão antiga corre o --consume
+    inspect = pane_lib.check_prompt if backend == "wezterm" else (lambda p: pane_lib.limpar_prompt(p, backend))
+    send(continuation_prompt(args.send), pane, confirm=True, backend=backend, agent=args.agent, inspect=inspect)
 
 
 def _dry_run(args):
@@ -175,12 +177,13 @@ def main(argv=None):
     ap.add_argument("--file", help="ficheiro com o corpo do handoff (com --write)")
     ap.add_argument("--pane", help="painel (default: o atual, detetado)")
     ap.add_argument("--backend", choices=("wezterm", "tmux", "herdr", "clipboard"), help="default: deteção automática")
-    ap.add_argument("--agent", choices=("claude", "pi"), default="claude", help="agente do painel (pi: /new em vez de /clear)")
+    ap.add_argument("--agent", choices=("claude", "pi"), help="agente do painel (pi: /new em vez de /clear; default: deteção)")
     ap.add_argument("--socket", help=argparse.SUPPRESS)
     ap.add_argument("--dry-run", action="store_true", help="com --launch: só mostra os comandos")
     ap.add_argument("--auto", action="store_true", help="com --launch: modo do context-guard")
     ap.add_argument("--dir", default=str(HANDOFFS_DIR), help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+    args.agent = args.agent or pane_lib.agente_painel()
     try:
         if args.auto and not args.launch:
             raise HandoffError("--auto só com --launch")
