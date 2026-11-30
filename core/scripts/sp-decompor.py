@@ -255,7 +255,7 @@ def decompor(args):
         raise DecomporErro(str(exc)) from exc
     for p in criados:
         print(p)
-    print(f"{len(criados)} SP(s) criados em TODO (programa {mae}); correr `sp-fila` para os executar")
+    print(f"{len(criados)} SP(s) criados em TODO (programa {mae}); o kf encadeia a execução")
     return 0
 
 

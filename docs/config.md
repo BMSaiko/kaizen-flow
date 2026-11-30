@@ -97,7 +97,7 @@ python scripts/sp-new.py --project app --slug login --priority P2
 
 ### `painelBackend`
 
-Where `sp-handoff --spawn` opens the new session (`sp-fila --concorrencia N` and `sp-autor.py` open their panes through the same backend):
+Where `sp-handoff --spawn` opens the new session (`sp-autor.py` opens its panes through the same backend):
 
 | Value | Behaviour |
 |---|---|
@@ -105,7 +105,7 @@ Where `sp-handoff --spawn` opens the new session (`sp-fila --concorrencia N` and
 | `wezterm`, `tmux` | forces that multiplexer (the executable must be on `PATH`) |
 | `background` | no terminal: each session is a detached `claude -p "/michi --auto <slug>"` process with its log in `~/.claude/sp-fila-paineis/<pid>.log`; the state is the PID |
 
-`background` is never picked by `auto`; set it explicitly. With no usable backend, `sp-fila --concorrencia` prints a one-line warning saying what is missing and runs the queue sequentially. Any other value falls back to `auto`.
+`background` is never picked by `auto`; set it explicitly. Any other value falls back to `auto`.
 
 ### `herdr`
 
@@ -118,7 +118,7 @@ Layout of the herdr backend (herdr is also picked by `auto`, before WezTerm and 
 
 Invalid values (non-integer or below 1, non-boolean) fall back to the defaults.
 
-The queue (`/sp-fila`) and the handoff (`handoff --spawn`) share one herdr layer, `core/scripts/herdr_ops.py`: new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping).
+The handoff (`handoff --spawn`) shares one herdr layer, `core/scripts/herdr_ops.py`: new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping).
 
 End-to-end check of the herdr engine (isolated herdr session, 2 projects, 3 panes, cap and resume; never touches the default session): `python -I core/scripts/herdr-e2e-multiprojeto.py --isolado`.
 
@@ -138,7 +138,7 @@ A profile exists when `bloqueantes` or `consultivos` is a list; without it nothi
 
 ## Queue budget (`orcamento`)
 
-`{"orcamento": {"spUsd": 10, "diaUsd": 50, "falhasSeguidas": 3}}` pauses `/sp-fila` between SPs when a cost or failure ceiling is hit; resume with `sp-fila.py --seguinte --retomar`. Details in [usage and cost](usage-and-cost.md#queue-budget-orcamento).
+`{"orcamento": {"spUsd": 10, "diaUsd": 50, "falhasSeguidas": 3}}` defines the cost and failure ceilings; details in [usage and cost](usage-and-cost.md#queue-budget-orcamento).
 
 ## Design gates (`design`, `ui: sim` SPs only)
 

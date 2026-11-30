@@ -59,7 +59,7 @@ More detail in [Install](#install) and the [documentation](#documentation).
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/sp-workflow.svg" alt="SP workflow: brainstorm, swot, grill-me and dr build an 8-section Super Prompt that moves TODO, Doing, Done, closes with sp-fechar and runs through sp-fila, sequential or parallel" width="100%">
+  <img src="docs/assets/sp-workflow.svg" alt="SP workflow: brainstorm, swot, grill-me and dr build an 8-section Super Prompt that moves TODO, Doing, Done, closes with sp-fechar and runs in parallel through sp-handoff --spawn" width="100%">
 </p>
 
 <p align="center">
@@ -70,11 +70,7 @@ More detail in [Install](#install) and the [documentation](#documentation).
   <img src="docs/assets/architecture.svg" alt="Architecture: one core of skills, commands and scripts is rendered by the claude, codex and agents-md adapters into your project" width="100%">
 </p>
 
-<p align="center">
-  <img src="docs/assets/sp-fila-parallel.svg" alt="sp-fila parallel: up to N panes, one worktree each, a watcher that brings blocked panes to you" width="100%">
-</p>
-
-In parallel mode each story runs in its own terminal pane (up to 3 in total) with its own worktree and a status file; a watcher merges, brings questions and permission requests to you, and launches the next. No `Agent` subagents are used.
+In parallel mode each story runs in its own terminal pane (up to 3 in total) with its own worktree and a status file; the state file brings questions and permission requests to you. No `Agent` subagents are used.
 
 ## Software factory
 
@@ -148,7 +144,7 @@ If you prefer to do it by hand, read `AGENTS.md` after `init` and follow the blo
 | [Edge cases](docs/edge-cases.md) | numbered `EC-NNN` catalog of interruptions, crashes and broken state, each linked to its test; coverage with `kaizen catalog` |
 | [Term keys](docs/term.md) | Optional WezTerm shortcuts for `kaizen term` (menu and F2 table) |
 | [Commands](docs/commands.md) | every `kaizen` command, option and workflow script |
-| [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/sp-fila`, `/auditar`, `/pr-fase`, `/kf-ship` and the michi cycle |
+| [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/auditar`, `/pr-fase`, `/kf-ship` and the michi cycle |
 | [Tests](docs/testes.md) | `npm test`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |
 | [Usage and cost](docs/usage-and-cost.md) | transcripts read, prices file, reports |
 | [Software factory](docs/factory.md) | architecture, configuration, autonomy limits, troubleshooting, the `demo --factory` proof |

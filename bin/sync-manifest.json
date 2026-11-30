@@ -41,7 +41,6 @@
     "test_kf_git.py",
     "kf_ponte.py",
     "test_kf_ponte.py",
-    "test_sp_fila_contrato.py",
     "test_bibliotecas_contrato.py",
     "kf_erros.py",
     "test_kf_erros_formato.py",
@@ -92,8 +91,7 @@
     "scripts/fixtures/parity-context-guard",
     "scripts/fixtures/parity-da-stop",
     "scripts/fixtures/parity-sp-validate",
-    "scripts/fixtures/bibliotecas",
-    "scripts/fixtures/sp-fila"
+    "scripts/fixtures/bibliotecas"
   ],
   "skip": [
     "test_michi_nucleo.py",

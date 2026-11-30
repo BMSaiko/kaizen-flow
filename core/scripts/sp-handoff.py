@@ -12,14 +12,11 @@ Uso:
 `--launch` não abre janelas: em segundo plano, passados ~5 s (para o turno atual acabar), escreve
 `/clear` e depois `/michi <caminho>` no painel onde o Claude Code já corre (herdr $HERDR_PANE_ID, WezTerm
 $WEZTERM_PANE ou tmux $TMUX_PANE), com o prompt vazio confirmado antes. Não faz nada fora desse painel.
-Num painel de uma fila (`sp-fila`: o estado do SP regista este painel), o `/michi` enviado é o prompt
-da fila (`/michi --auto <slug>` com a worktree, as proibições e o `sp-estado` no fim), para a sessão
-nova continuar em auto e o vigia manter o SP `a-correr` (EC-059). `--auto` (usado após o aviso do
-context-guard) recusa lançar se o SP estiver em Done; em TODO lança sem o mover (o michi da sessão nova faz `sp-move doing`).
+`--auto` (usado após o aviso do context-guard) recusa lançar se o SP estiver em Done; em TODO lança sem o mover (o michi da sessão nova faz `sp-move doing`).
 `--nivel` (escalada de modelo, harness claude): entre o `/clear` e o `/michi` envia `/model <modelo do nível>` (modelos.json).
 
 `--spawn` abre um painel novo por SP (worktree própria via `sb-worktree ensure`, `claude`, `/michi --auto <slug>`)
-e regista-o em `sessoes` do estado do `sp-fila`; a falha de um SP não afeta os outros (rc 1 se algum falhou).
+e regista-o em `sessoes` do estado dos painéis; a falha de um SP não afeta os outros (rc 1 se algum falhou).
 
 Se o SP tem `parent:`, `--write` atualiza o `state` desse filho no SP-mãe (cache; a pasta manda) e
 imprime o próximo filho elegível (TODO com todas as dependências em Done). Dependências por cumprir só avisam.
@@ -81,30 +78,13 @@ def modelo_nivel(nivel):
     return modelos.michi(data, nivel)[0]["model"]
 
 
-def prompt_da_fila(sp_path, pane, root=None):
-    """Prompt da fila se `pane` é o painel registado do SP numa fila por acabar; senão None (nunca levanta)."""
-    if not pane:
-        return None
-    try:
-        import sp_painel_estado as pe
-        slug = Path(sp_path).stem
-        sp = pe.ler(pe.procurar(slug, root), slug, root)
-        if sp.get("estado") in pe.FINAIS or str(sp.get("pane") or "") != str(pane):
-            return None
-        import sp_fila_paineis
-        return sp_fila_paineis.prompt_painel(slug, sp.get("worktree") or str(Path.cwd()))
-    except Exception:  # noqa: BLE001 — sem fila (ou estado ilegível): handoff normal
-        return None
-
-
-def resume_commands(harness, sp_path, nivel=None, pane=None):
+def resume_commands(harness, sp_path, nivel=None):
     if harness not in HARNESSES:
         raise HandoffError(f"harness desconhecido '{harness}' (válidos: {', '.join(HARNESSES)})")
     clear, resume = HARNESSES[harness]
     if nivel and harness != "claude":
         raise HandoffError("--nivel só com o harness claude")
-    fila = prompt_da_fila(sp_path, pane) if harness == "claude" else None
-    return [clear, *([f"/model {modelo_nivel(nivel)}"] if nivel else []), fila or resume.format(sp=sp_path)]
+    return [clear, *([f"/model {modelo_nivel(nivel)}"] if nivel else []), resume.format(sp=sp_path)]
 
 
 def _inspect(backend, limpar=False):
@@ -128,7 +108,7 @@ def deliver_clipboard(harness, sp_path, copy=None):
 
 def send(sp_path, pane, delay=SEND_DELAY, gap=SEND_GAP, enter_gap=ENTER_GAP, run=run_hidden, sleep=time.sleep,
          inspect=None, backend="wezterm", harness="claude", confirm=False, nivel=None):
-    send_comandos(resume_commands(harness, sp_path, nivel, pane), pane, backend, delay, gap, enter_gap, run, sleep, inspect, confirm)
+    send_comandos(resume_commands(harness, sp_path, nivel), pane, backend, delay, gap, enter_gap, run, sleep, inspect, confirm)
 
 
 def launch(sp_path, pane=None, backend=None, harness="claude", nivel=None):
@@ -140,7 +120,7 @@ def launch(sp_path, pane=None, backend=None, harness="claude", nivel=None):
         deliver_clipboard(harness, sp_path)
         return None
     pane = pane or pane_id(backend=backend)
-    resume = resume_commands(harness, sp_path, nivel, pane)[-1]
+    resume = resume_commands(harness, sp_path, nivel)[-1]
     _argvs(backend, pane)[0](pane, resume)
     if backend == "wezterm":
         pane_exists(pane)
@@ -156,8 +136,8 @@ def _parser():
     group.add_argument("--launch", metavar="CAMINHO")
     group.add_argument("--send", metavar="CAMINHO", help=argparse.SUPPRESS)
     group.add_argument("--spawn", nargs="+", metavar="SLUG", help="painel novo + worktree por SP, a correr /michi --auto")
-    ap.add_argument("--sem-registo", action="store_true", help="com --spawn: não escreve no estado (quem chama, o sp-fila, já o faz)")
-    ap.add_argument("--json", action="store_true", help="com --spawn: imprime o resultado como JSON (uma lista de {slug, ok, painel, worktree}) para o sp-fila")
+    ap.add_argument("--sem-registo", action="store_true", help="com --spawn: não escreve no estado (quem chama já o faz)")
+    ap.add_argument("--json", action="store_true", help="com --spawn: imprime o resultado como JSON (uma lista de {slug, ok, painel, worktree})")
     ap.add_argument("--max", type=int, default=MAX_SPAWN, help=f"com --spawn: painéis em simultâneo (default {MAX_SPAWN})")
     ap.add_argument("--file", help="ficheiro com o corpo do progresso (com --write)")
     ap.add_argument("--pane", help="painel do multiplexer (default: $HERDR_PANE_ID, $WEZTERM_PANE ou $TMUX_PANE)")
@@ -212,7 +192,7 @@ def _cmd_dry_run(args):
         return
     pane = pane or pane_id(backend=backend)
     text_argv, key_argv = _argvs(backend, pane)
-    for text in resume_commands(args.harness, args.launch, args.nivel, pane):
+    for text in resume_commands(args.harness, args.launch, args.nivel):
         print(subprocess.list2cmdline(text_argv(pane, text)))
         print(subprocess.list2cmdline(key_argv(pane)))
 
@@ -221,7 +201,7 @@ def _cmd_launch(args):
     argv_send = launch(args.launch, args.pane, args.backend, args.harness, args.nivel)
     if argv_send:
         pane = argv_send[argv_send.index("--pane") + 1]
-        print(f"a continuar neste painel em {SEND_DELAY:.0f}s: {' e '.join(resume_commands(args.harness, args.launch, args.nivel, pane))}")
+        print(f"a continuar neste painel em {SEND_DELAY:.0f}s: {' e '.join(resume_commands(args.harness, args.launch, args.nivel))}")
 
 
 def _verificar_reflect(args):
@@ -261,7 +241,7 @@ def main(argv=None):
         elif args.send:
             backend = args.backend or "wezterm"
             send(args.send, args.pane or pane_id(backend=backend), backend=backend, harness=args.harness,
-                 inspect=_inspect(backend, limpar=prompt_da_fila(args.send, args.pane) is not None), confirm=True, nivel=args.nivel)
+                 inspect=_inspect(backend), confirm=True, nivel=args.nivel)
         elif args.dry_run:
             _cmd_dry_run(args)
         else:

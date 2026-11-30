@@ -6,7 +6,7 @@ Estado dos grupos: fila (contrato escrito; porte por fazer) · hooks · terminal
 
 ## Grupo 1 — fila
 
-Já em Rust (`docs/sp-fila-contrato.md`): lógica pura (`plano`, `limite`, `relatorio`, `estado-migrar`). Este SP porta o resto: o orquestrador, o `seguinte`, o lançamento de painéis e o vigia.
+Já em Rust: lógica pura (`plano`, `limite`, `relatorio`, `estado-migrar`). Este SP porta o resto: o orquestrador, o `seguinte`, o lançamento de painéis e o vigia.
 
 ### `sp-fila.py` (CLI)
 - argv: `--dry-run`, `--seguinte [--slug S] [--retomar]`, `--parar`, `--gastos`, `--ajuda`, `--max N`, `--ate HH:MM`, `--concorrencia N`, `--orcamento N`, `--max-falhas N` (defeito `MAX_FALHAS_DEFEITO`), `--projeto P`, `--motor herdr|antigo`, `--programa SLUG`, `--abandonar-obsoleta` (no-op), ocultos `--root`, `--estado`, `--relatorios`.
@@ -62,7 +62,7 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 
 ## Grupo fila (execução) e factory (decisão: ficam `python`)
 
-- A lógica pura da fila já é Rust (`kf sp-fila plano|limite|relatorio|estado-migrar`, `docs/sp-fila-contrato.md`). `sp_fila_execucao|paineis|vigiar|nucleo` e `sp-fila.py` orquestram painéis, git e ficheiros através de `painel_backend`, `sp_painel_estado`, `sp_vigia`, `kaizen_engine`, `kf_git`, `kf_orcamento`, `herdr_ops` (Python); portar exige primeiro `painel_backend`/`sp_vigia` (ADR 0001, 0003).
+- A lógica pura da fila já é Rust (`kf sp-fila plano|limite|relatorio|estado-migrar`). `sp_fila_execucao|paineis|vigiar|nucleo` e `sp-fila.py` orquestram painéis, git e ficheiros através de `painel_backend`, `sp_painel_estado`, `sp_vigia`, `kaizen_engine`, `kf_git`, `kf_orcamento`, `herdr_ops` (Python); portar exige primeiro `painel_backend`/`sp_vigia` (ADR 0001, 0003).
 - `kf_factory.py` (611 linhas): ADR 0004, fica em Python.
 - Candidatos reais a porte (dependências pequenas): `kf_release.py` (só `run_hidden`: git/gh por processo), `sp-resume.py` (`kf_erros`, `sp_disco`, `sp_journal`) e, com mais pontes, `sp-fechar.py`.
 

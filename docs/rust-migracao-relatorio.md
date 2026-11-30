@@ -11,7 +11,7 @@ Programa `kaizenflow-rust-migracao-2026-11-27`, fecho pelo SP `kaizenflow-rust-o
 Comandos de métricas: `python -I core/scripts/kf_rust_metricas.py` (JSON, reprodutível).
 
 ## Comandos no dispatcher Rust
-Scripts com equivalente `kf` (tabela de `docs/rust-migracao.md`): `context-guard`, `da-stop`, `dr-check`, `plan-validate`, `sp-escalao`, `sp-list`, `sp-prova`, `sp-validate-hook`, `sp-validate`, `sp_fila_estado`, `sp_fila_plano`, `sp_fila_relatorio`. Canário `KF_RS=<comando>`; sem binário ou sem `KF_RS`, corre o `.py`.
+Scripts com equivalente `kf` (tabela de `docs/rust-migracao.md`): `context-guard`, `da-stop`, `dr-check`, `plan-validate`, `sp-escalao`, `sp-list`, `sp-prova`, `sp-validate-hook`, `sp-validate`. Canário `KF_RS=<comando>`; sem binário ou sem `KF_RS`, corre o `.py`.
 
 ## Latências (mesma máquina, Python vs `kf`)
 Comando: `cargo build --release --manifest-path rust/Cargo.toml` e `python -I core/scripts/kf_rust_latencia.py -n 20 --warmup 3 --json`. Tempo de parede (ms), mediana de 20 corridas após 3 de aquecimento, sobre o 1.º caso de `fixtures/parity-<cmd>` (ficheiros materializados numa pasta temporária por corrida).
@@ -37,7 +37,7 @@ Leitura: o ganho (6× a 57×) vem do arranque do interpretador e dos imports, po
 |---|---|---|
 | `painel_backend` | fica | 23 subprocess, 45 importadores Python, interface in-process |
 | `wez` | fica | CLI interativa; ganho de ~99 ms irrelevante |
-| `sp_vigia` | fica | processo longo; depende da fila e dos backends |
+| `sp_vigia` | fica | processo longo; depende dos backends |
 | `kf_factory` | fica | loop de horas com merge autónomo; risco > ganho |
 | `handoff*` | fica | evento raro; terminal |
 | `herdr_*` | fica | contrato é a CLI externa; migrar só após `painel_backend` |

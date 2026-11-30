@@ -143,7 +143,7 @@ test("sync --check imprime a fonte e sai 1 com ficheiros rastreados de core/ que
 test("owns(rel) é verdadeiro exatamente para as origens que plan() devolve", () => {
   const { owns } = require("../bin/sync.js");
   const v = fakeVault();
-  put(v, "scripts/test_sp_fila_tema.py");
+  put(v, "scripts/test_kf_tema.py");
   put(v, "scripts/test_michi_nucleo.py"); // SKIP
   put(v, "scripts/ficheiro-solto.py"); // fora das regras
   const { parts } = plan(v);

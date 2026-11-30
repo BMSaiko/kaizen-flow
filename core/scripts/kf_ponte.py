@@ -3,7 +3,7 @@
 Delega por defeito no `kf`; `KF_RS=0|off` força o Python. Binário ausente, rc≠0, timeout, JSON inválido ou
 versão errada → devolve None e o chamador corre o Python puro.
 
-Uso: módulo importado (sp_fila_plano, sp_fila_relatorio, sp_fila_estado); sem execução direta
+Uso: módulo importado (modelos, sp-gates); sem execução direta
 rc: n/a
 """
 import json
@@ -30,11 +30,11 @@ def kf_bin() -> str | None:
     return next((c for c in cands if c and Path(c).is_file()), None)
 
 
-def chamar(cmd: list[str], dados: dict[str, Any], chave: str = "sp-fila",
+def chamar(cmd: list[str], dados: dict[str, Any], chave: str = "kf",
            run: Callable[..., Any] = subprocess.run) -> dict[str, Any] | None:
     """Resposta JSON de `kf <cmd...>` ou None (canário inativo, binário ausente, rc≠0, JSON inválido, versão errada).
 
-    `cmd` é o argv depois de `kf` (ex.: ["sp-fila", "plano"]); `dados` é um dict, ao qual se junta `"v": 1`."""
+    `cmd` é o argv depois de `kf` (ex.: ["sp", "list"]); `dados` é um dict, ao qual se junta `"v": 1`."""
     if not ativo(chave):
         return None
     kf = kf_bin()

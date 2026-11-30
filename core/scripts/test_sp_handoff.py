@@ -573,29 +573,7 @@ def test_sem_reflect_no_write_mantem_o_progresso_e_a_excecao(tmp_path):
     assert "- feito: x" in texto and "exceção: handoff sem Reflect de fase" in texto
 
 
-# --- handoff num painel herdr de uma fila (EC-059) -----------------------------------------
-
-def _fila(root, slug="sp-x", pane="w3:p17", estado="a-correr", wt="/wt/sb-sp-x"):
-    import sp_painel_estado as pe
-    pe.criar_fila("mae", root=root, ordem=[slug])
-    pe.registar("mae", slug, root=root, pane=pane, worktree=wt)
-    pe.transitar(slug, "a-correr", fila="mae", root=root)
-    if estado != "a-correr":
-        pe.transitar(slug, estado, fila="mae", root=root)
-
-
-@pytest.mark.parametrize("pane,estado", [("w3:p99", "a-correr"), (None, "a-correr"), ("w3:p17", "done")])
-def test_fora_do_painel_da_fila_retoma_normal(tmp_path, monkeypatch, pane, estado):
-    monkeypatch.setenv("SP_FILA_ROOT", str(tmp_path))
-    _fila(tmp_path, estado=estado)
-    cmds = sp_handoff.resume_commands("claude", "k/sp/Doing/sp-x.md", pane=pane)
-    assert cmds[-1] == "/michi k/sp/Doing/sp-x.md"
-
-
-def test_sem_fila_retoma_normal(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP_FILA_ROOT", str(tmp_path / "nada"))
-    assert sp_handoff.resume_commands("claude", "k/sp-y.md", pane="w3:p17")[-1] == "/michi k/sp-y.md"
-
+# --- handoff num painel herdr --------------------------------------------------------------
 
 def test_send_herdr_confere_o_prompt_antes_de_escrever(monkeypatch):
     vistos = []

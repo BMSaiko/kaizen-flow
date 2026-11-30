@@ -82,7 +82,7 @@ save("michi-cycle.svg", s)
 
 # ---------- sp-workflow
 s = head(1200, 720, "SP workflow",
-         "Super Prompt workflow: brainstorm, swot, grill-me and dr feed an 8-section SP that moves TODO, Doing, Done, closes with sp-fechar, and can be run by sp-fila sequentially or in parallel.",
+         "Super Prompt workflow: brainstorm, swot, grill-me and dr feed an 8-section SP that moves TODO, Doing, Done, closes with sp-fechar, and can be run by sp-handoff --spawn in parallel.",
          "SP workflow", "From an idea to a Super Prompt, then through its lifecycle")
 s += txt(85, 138, "1. BUILD  (/sp, outside michi)", 16, "#94a3b8", "start", 600)
 for i, (t, sub) in enumerate([("brainstorm", "ideas"), ("swot", "stress-test"), ("grill-me", "align what, why, how"), ("dr", "real code paths")]):
@@ -98,16 +98,16 @@ for i, (t, c, sub) in enumerate([("TODO", "grey", "sp-new"), ("Doing", "violet",
         s += arrow(xs[i] + W + 2, 472, xs[i + 1] - 2)
 s += txt(870, 462, "gates + done + COMMIT file in one step", 15, "#cbd5e1", "start")
 s += txt(870, 486, "handoff appends ## Progresso, fresh context", 15, "#cbd5e1", "start")
-s += txt(85, 552, "3. RUN MANY  (/sp-fila)", 16, "#94a3b8", "start", 600)
-s += box(85, 564, 500, 110, "amber", "sequential", "one clean session per eligible SP, stops on first failure")
-s += box(615, 564, 500, 110, "amber", "parallel  --concorrencia N", "N panes, one worktree each, watcher, nothing pushed")
+s += txt(85, 552, "3. RUN MANY  (sp-handoff --spawn)", 16, "#94a3b8", "start", 600)
+s += box(85, 564, 500, 110, "amber", "one pane per SP", "own worktree, /michi --auto, nothing pushed")
+s += box(615, 564, 500, 110, "amber", "parallel  --max N", "N panes at once, each isolated")
 save("sp-workflow.svg", s)
 
 # ---------- architecture
 s = head(1200, 640, "Architecture",
          "kaizen-flow architecture: the core (skills, commands, scripts) is rendered by the claude, codex and agents-md adapters into the target project.",
          "Architecture", "One core, rendered per harness into your project")
-s += panel(200, 130, 800, 110, "violet", "core", ["skills (michi, dp, da, dr, auditar, pr-fase…) · commands (/sp, /sp-fila, /handoff…)", "scripts (sp-*.py on kaizen_engine) · CLI: bin/kaizen.js routes to bin/commands/*"])
+s += panel(200, 130, 800, 110, "violet", "core", ["skills (michi, dp, da, dr, auditar, pr-fase…) · commands (/sp, /sp-handoff, /handoff…)", "scripts (sp-*.py on kaizen_engine) · CLI: bin/kaizen.js routes to bin/commands/*"])
 for x, (t, sub) in zip(ax, [("adapter claude", ".claude/skills, commands + hooks"), ("adapter codex", "Codex CLI layout"), ("adapter agents-md", "AGENTS.md for any harness")]):
     s += box(x, 320, aw, 90, "blue", t, sub)
     s += varrow(600, 242, 320) if x == 455 else elbow(600, 242, 282, x + aw // 2, 320)
@@ -116,18 +116,3 @@ for x in ax:
     s += varrow(x + aw // 2, 412, 500)
 save("architecture.svg", s)
 
-# ---------- sp-fila parallel
-s = head(1200, 680, "sp-fila parallel",
-         "sp-fila parallel mode: the orchestrator opens up to N panes, each running one SP in its own worktree, while a watcher reports state changes and brings blocked panes to the user.",
-         "sp-fila --concorrencia N", "Up to N stories at once, each isolated")
-s += box(400, 120, 400, 84, "amber", "sp-fila.py", "picks eligible SPs (auto, gates, deps met)")
-for i, x in enumerate(ax):
-    s += box(x, 290, aw, 90, "violet", f"pane {i + 1} · /michi SP-{i + 1}", "own session")
-    s += varrow(600, 206, 290) if i == 1 else elbow(600, 206, 248, x + aw // 2, 290)
-    s += box(x, 430, aw, 70, "grey", f"worktree {i + 1}", "own branch, no clashes")
-    s += varrow(x + aw // 2, 382, 430)
-s += box(85, 560, 640, 84, "blue", "watcher  --vigiar --destacado", "reports each state change: running, closed, blocked, dead")
-s += box(755, 560, 360, 84, "red", "blocked pane", "brought to you, never auto-approved")
-s += arrow(727, 602, 753)
-s += txt(600, 534, "each branch merges via its own PR; the queue pushes nothing", 15, "#94a3b8")
-save("sp-fila-parallel.svg", s)

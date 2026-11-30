@@ -4,7 +4,7 @@ Teclas enviadas a um Claude Code ocupado (turno a correr ou diálogo aberto) per
 Um ficheiro JSONL por painel em `~/.claude/avisos/` (ou `AVISOS_DIR`). Nunca levanta em `recolher`.
 
 Uso:
-  python -I scripts/avisos_caixa.py   # módulo importado por sp-autor, avisos-hook e sp-fila
+  python -I scripts/avisos_caixa.py   # módulo importado por sp-autor e avisos-hook
 rc: 0 sempre (biblioteca; erros de escrita/leitura são engolidos)
 """
 import contextlib

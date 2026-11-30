@@ -51,8 +51,6 @@ sp-envelhecer.py
 sp-estado.py
 sp-execucao.py
 sp-fechar.py
-sp-fila-vigiar.py
-sp-fila.py
 sp-gates.py
 sp-handoff.py
 sp-metricas.py
@@ -68,14 +66,9 @@ sp-vigia.py
 sp_aprovacao.py
 sp_carregar.py
 sp_disco.py
-sp_escalada.py
 sp_estado_base.py
 sp_estado_migracao.py
-sp_fila_execucao.py
-sp_fila_nucleo.py
-sp_fila_paineis.py
 sp_fila_testlib.py
-sp_fila_vigiar.py
 sp_indice.py
 sp_journal.py
 sp_leitura.py

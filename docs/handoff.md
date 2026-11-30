@@ -12,11 +12,9 @@ python scripts/sp-handoff.py --write PATH --fase FASE    # refuses (rc 1) unless
 python scripts/sp-handoff.py --write PATH --sem-reflect  # explicit exception, logged in `## Progresso`
 ```
 
-`--spawn` is what `sp-fila.py --concorrencia N` uses: one pane per story (at most `--max` at once), with `--dry-run` to preview and `--sem-registo` to skip writing the queue state, and `--json` to print the result as data for `sp-fila.py`.
+`--spawn` opens one pane per story (at most `--max` at once), with `--dry-run` to preview and `--json` to print the result as data.
 
 Each spawned session starts as `claude --model <id> --effort <level>` for the `michi-exec` role when a `modelos.py` and its config are present (the `--dry-run` output shows the command); without them it warns on stderr and starts plain `claude`.
-
-![sp-fila parallel: up to N panes, one worktree each, a watcher that brings blocked panes to you](assets/sp-fila-parallel.svg)
 
 `--write` only accepts the delta: at most 25 lines and no copied story sections (Role, Context, Objective…); longer bodies are rejected. The same limit applies to `handoff.py --write`.
 
@@ -35,10 +33,6 @@ python scripts/handoff.py --consume PATH                     # print the handoff
 Codex context guard: wire `python -I scripts/context-guard.py` as a hook in your Codex `config.toml` (syntax to verify on your version); `kaizen doctor --harness codex` reports `ligado` or `degradado`. Test it by hand with `--transcript <rollout.jsonl>`.
 
 Extra options: `--harness claude|codex`, `--backend wezterm|tmux|herdr|clipboard`, `--pane ID`, `--dry-run` (print the commands, execute nothing), `--auto` (no questions; needs a story in Doing).
-
-## Inside a queue pane
-
-`[context-guard]` in a pane started by `/sp-fila` does not block the story: the pane runs `/sp-handoff --launch <story> --auto` itself (reflect, `## Progresso`, `/clear`, then `/michi --auto <story>` with the queue prompt). The story stays `a-correr`; the pane, the slot and the lock are kept and no new pane opens. If the handoff fails and the pane ends up `bloqueado` for context, the watcher re-launches it in the same pane (at most 2 automatic reactions per story, then it escalates to you).
 
 ## Backends
 

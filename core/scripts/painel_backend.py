@@ -1,11 +1,11 @@
-"""Backends de painéis do modo paralelo (sp-fila `--concorrencia`, `sp-handoff --spawn`).
+"""Backends de painéis do modo paralelo (`sp-handoff --spawn`).
 
 Interface única (`Backend`): `abrir(cmd, cwd) -> id`, `estado(id)`, `fechar(id)`; a fila e o handoff só falam com ela.
 Três backends: `wezterm`, `tmux` (painéis interativos) e `background` (processo com log em ficheiro, sem terminal gráfico).
 `escolher` decide por `painelBackend` do `kaizen.config.json` ou por deteção; sem backend utilizável devolve None e
 `falta` explica o que falta (a fila cai para o modo sequencial).
 
-Uso: módulo importado por sp_fila_*.py e sp-handoff.py; sem execução direta
+Uso: módulo importado por sp-handoff.py; sem execução direta
 rc: n/a
 """
 import abc
