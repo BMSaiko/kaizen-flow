@@ -9,10 +9,11 @@ const { spawnSync } = require("child_process");
 const { BIN, kaizen } = require("./helpers/sandbox");
 const run = (...a) => kaizen(a);
 
-test("term --help lista ls|michi|limpar|retomar|orq", () => {
+test("term --help lista ls|michi|limpar|retomar", () => {
   const r = run("term", "--help");
   assert.strictEqual(r.status, 0);
-  for (const s of ["ls", "michi", "limpar", "retomar", "orq"]) assert.match(r.stdout, new RegExp(`^  ${s}\\b`, "m"));
+  for (const s of ["ls", "michi", "limpar", "retomar"]) assert.match(r.stdout, new RegExp(`^  ${s}\\b`, "m"));
+  assert.doesNotMatch(r.stdout, new RegExp("^ {2}orq\\b", "m"));
 });
 
 test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => {
@@ -25,7 +26,7 @@ test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => 
 test("init instala os scripts de term (wez, painel_backend, open-doc)", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-term-"));
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
-  for (const f of ["wez.py", "painel_backend.py", "open-doc.py", "kf_term_ls.py", "kf_term_arranque.py", "kf_term_limpar.py", "kf_term_orq.py", "wez-layouts/dev.json"]) {
+  for (const f of ["wez.py", "painel_backend.py", "open-doc.py", "kf_term_ls.py", "kf_term_arranque.py", "kf_term_limpar.py", "wez-layouts/dev.json"]) {
     assert.ok(fs.existsSync(path.join(d, "scripts", f)), f);
   }
 });

@@ -138,7 +138,7 @@ A profile exists when `bloqueantes` or `consultivos` is a list; without it nothi
 
 ## Queue budget (`orcamento`)
 
-`{"orcamento": {"spUsd": 10, "diaUsd": 50, "falhasSeguidas": 3}}` defines the cost and failure ceilings; details in [usage and cost](usage-and-cost.md#queue-budget-orcamento).
+`{"orcamento": {"spUsd": 10, "diaUsd": 50, "falhasSeguidas": 3}}` is parsed and normalised but has no consumer since the autonomous queue was removed ([ADR 0010](adr/0010-remover-factory-orquestracao.md)); the ceiling meanings are in [usage and cost](usage-and-cost.md#queue-budget-orcamento).
 
 ## Design gates (`design`, `ui: sim` SPs only)
 

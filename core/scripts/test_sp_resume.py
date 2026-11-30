@@ -276,7 +276,7 @@ def test_pausa_de_rede_usa_ec017(tmp_path):
 
 def test_sessao_expirada_sem_retoma_em_deixa_retomar(tmp_path):
     _passos(tmp_path, SLUG, [("dp", "p1", "inicio")])
-    _pausado(tmp_path / "filas", motivo="EC-066 sessão/login do modelo expirado", retoma=None)
+    _pausado(tmp_path / "filas", motivo="EC-056 sessão/login do modelo expirado", retoma=None)
     rc, _ = SR.resume(tmp_path, SLUG, agora=_dt(2026, 11, 18, 14, 0), painel_root=tmp_path / "filas")
     assert rc == 0
 

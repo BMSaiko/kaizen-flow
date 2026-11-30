@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const SKILLS = ["michi", "super-prompt", "grill-me", "dr", "dp", "da", "brainstorm", "swot", "auditar", "pr-fase", "orq", "design-system", "kf-ship", "vision", "release", "resume", "preflight"];
+const SKILLS = ["michi", "super-prompt", "grill-me", "dr", "dp", "da", "brainstorm", "swot", "auditar", "pr-fase", "design-system", "kf-ship", "release", "resume", "preflight"];
 const COMMAND_RE = /^(sp(-[a-z]+)*|handoff)\.md$/;
 const SCRIPT_RE = /^(sp|doc)[-_][a-z_-]+\.py$/;
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(__dirname, "sync-manifest.json"), "utf8"));
@@ -17,8 +17,11 @@ const RELATED_RE = /^(test_)?(sp|doc|handoff|kaizen|michi)[-_.]/;
 const DIRS = MANIFEST.dirs || [];
 // peças nativas (Rust): vivem só no repo, vão no pacote tal como estão e nunca passam pelo sync do vault
 const NATIVE = MANIFEST.native || [];
-// config lida pelos scripts em ../.claude/ (modelos.py): fica em core/.claude/
+// config lida pelos scripts em ../.claude/ (modelos.py): fica em core/.claude/ como template neutro
 const CONFIGS = [".claude/modelos.json"];
+// peças em core/ que nunca entram no sync em nenhum sentido: no vault são pessoais
+// (IPs da LAN, modelos locais); em core/ são o template da instalação (vaultSkip no manifesto)
+const VAULT_SKIP = new Set(MANIFEST.vaultSkip || []);
 
 const ls = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);
 
@@ -44,6 +47,7 @@ function plan(vault) {
   for (const n of commands) parts.push([`.claude/commands/${n}`, `.claude/commands/${n}`]);
   for (const need of ["sp.md", "sp-list.md", "sp-handoff.md"]) if (!commands.includes(need)) missing.push(`.claude/commands/${need}`);
   for (const c of CONFIGS) {
+    if (VAULT_SKIP.has(c)) continue;
     if (fs.existsSync(path.join(vault, c))) parts.push([c, c]);
     else missing.push(c);
   }
@@ -104,4 +108,4 @@ function overlay(core, tdir, stamp) {
   return { stale, orphans };
 }
 
-module.exports = { plan, overlay, owns, files, sha, SKILLS, MANIFEST, NATIVE };
+module.exports = { plan, overlay, owns, files, sha, SKILLS, MANIFEST, NATIVE, VAULT_SKIP };

@@ -112,7 +112,7 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 | `sp-validate-hook.py` | `test_sp_validate_hook.py` |
 | `sp_progresso.py` | `test_sp_progresso.py` |
 | `handoff_pane.py` | `test_handoff_pane.py` (argv, backend, prompt; sem painéis reais) |
-| `sp_fila_testlib.py` | módulo auxiliar de testes de SP (mantido) |
+| `sp_testlib.py` | módulo auxiliar de testes de SP (mantido) |
 | `handoff_spawn.py` | `test_handoff_spawn.py` (`run`/`sleep`/`copy` falsos) |
 | `sp_painel_estado.py` | `test_sp_painel_estado.py` (estado por fila e por SP, `sp-estado.py` com estado, `--listar`, `--migrar`) |
 | `sp-autor.py` | `test_sp_autor_painel.py` |

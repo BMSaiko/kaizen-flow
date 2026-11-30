@@ -64,11 +64,6 @@
   "PLR0913": 3,
   "mypy": 1
  },
- "core/scripts/kf_term_orq.py": {
-  "PLR0911": 1,
-  "PLR0913": 1,
-  "mypy": 1
- },
  "core/scripts/loop_estado.py": {
   "C901": 1,
   "PLR0912": 1,
@@ -132,24 +127,12 @@
   "PLR0913": 4,
   "mypy": 1
  },
- "core/scripts/sp_fila_testlib.py": {
-  "PLR0913": 1
- },
- "core/scripts/sp_indice.py": {
-  "mypy": 2
- },
  "core/scripts/sp_journal.py": {
   "PLR0913": 1,
   "mypy": 5
  },
  "core/scripts/sp_painel_estado.py": {
   "PLR0913": 2
- },
- "core/scripts/sp_vigia.py": {
-  "PLR0913": 1
- },
- "core/scripts/sp_vigia_reacao.py": {
-  "PLR0913": 1
  },
  "core/scripts/test_herdr_spike_agent.py": {
   "mypy": 3
@@ -169,16 +152,10 @@
  "core/scripts/test_sp_organize.py": {
   "PLR0913": 1
  },
- "core/scripts/test_sp_painel_estado.py": {
-  "mypy": 1
- },
  "core/scripts/test_sp_resumo.py": {
   "PLR0913": 1
  },
  "core/scripts/test_sp_validate.py": {
-  "PLR0913": 1
- },
- "core/scripts/test_sp_vigia.py": {
   "PLR0913": 1
  },
  "tests/cli-hardening.test.js": {

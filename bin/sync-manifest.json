@@ -33,8 +33,6 @@
     "test_kf_term_arranque.py",
     "kf_term_limpar.py",
     "test_kf_term_limpar.py",
-    "kf_term_orq.py",
-    "test_kf_term_orq.py",
     "kf_errlog.py",
     "test_kf_errlog.py",
     "kf_git.py",
@@ -108,13 +106,12 @@
     "test_kf_erros.py",
     "ds-verify.py",
     "ds_verify_driver.js",
-    "test_ds_gates.py",
-    "sp-visao.py",
-    "test_sp_visao.py",
-    "sp-decompor.py",
-    "test_sp_decompor.py"
+    "test_ds_gates.py"
   ],
   "native": [
     "rust"
+  ],
+  "vaultSkip": [
+    ".claude/modelos.json"
   ]
 }

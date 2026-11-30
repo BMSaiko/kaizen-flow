@@ -242,10 +242,15 @@ test("UC-018 kaizen audit falha com dados pessoais", T, comSandbox({}, (sb) => {
 test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, comSandbox({}, (sb) => {
   const { rel } = novoSp(sb);
   const antes = sb.ler(rel);
-  const r = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9");
-  ok(r, "dry-run");
-  assert.match(r.stdout, /\/clear/);
-  assert.match(r.stdout, /michi/);
+  const claude = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "claude");
+  ok(claude, "dry-run claude");
+  assert.match(claude.stdout, /\/clear/);
+  assert.match(claude.stdout, /michi/);
+  const pi = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "pi");
+  ok(pi, "dry-run pi");
+  assert.match(pi.stdout, /\/new/);
+  assert.match(pi.stdout, /michi\/SKILL\.md/);
+  assert.doesNotMatch(pi.stdout, /\/clear/);
   assert.strictEqual(sb.ler(rel), antes, "SP intacto");
 }));
 
@@ -395,46 +400,3 @@ test("UC-031 kaizen ds gera e valida o design system do projeto", { ...T, skip: 
   assert.match(css, /:root\s*\{[^}]*--/);
 }));
 
-test("UC-033 kaizen vision gera e valida o VISION.md do projeto", T, comSandbox({}, (sb) => {
-  const vision = (...a) => kaizen(["vision", ...a], { cwd: sb.dir, env: sb.env, encoding: "utf8" });
-  assert.strictEqual(vision("init", "demo").status, 0, "vision init");
-  const f = path.join("demo", "VISION.md");
-  assert.ok(fs.existsSync(path.join(sb.dir, f)), "VISION.md");
-  const falha = vision("validate", f);
-  assert.strictEqual(falha.status, 1, "esqueleto com TBD não valida");
-  assert.match(falha.stderr, /Goal/);
-  const texto = fs.readFileSync(path.join(sb.dir, f), "utf8")
-    .replace("stack: TBD", "stack: node").replace("orcamento: TBD", "orcamento: 5 USD por SP, 20 USD por dia")
-    .replace("## Goal\nTBD", "## Goal\nPlanear refeições sem desperdício.")
-    .replace("## Users\n- TBD", "## Users\n- Famílias.")
-    .replace(/- \[ \] TBD[^\n]*/, "- [ ] `npm test` passa.")
-    .replace("## Constraints\n- TBD", "## Constraints\n- Sem telemetria.")
-    .replace("## Non-goals\n- TBD", "## Non-goals\n- Sem contas.")
-    .replace("1. TBD", "1. Lista de compras.");
-  fs.writeFileSync(path.join(sb.dir, f), texto, "utf8");
-  assert.strictEqual(vision("validate", f).status, 0, "vision validate");
-  const r = vision("resumo", f);
-  assert.strictEqual(r.status, 0, "vision resumo");
-  assert.match(r.stdout, /demo/);
-}));
-
-test("UC-034 kaizen vision decompor cria o programa de SPs", T, comSandbox({}, (sb) => {
-  const vision = (...a) => kaizen(["vision", ...a], { cwd: sb.dir, env: sb.env, encoding: "utf8" });
-  const f = path.join(sb.dir, "VISION.md");
-  fs.writeFileSync(f, [
-    "---", "projeto: demo", "ui: nao", "stack: node", "design_system: nenhum", "orcamento: 5 USD por SP, 20 USD por dia", "---",
-    "# demo", "", "## Goal", "Planear refeições.", "", "## Users", "- Famílias.", "", "## Success criteria", "- [ ] `npm test` passa", "",
-    "## Constraints", "- Só stdlib.", "", "## Non-goals", "- Sem contas.", "", "## Milestones",
-    "1. Modelo [ficheiros 2, horas 1] `node --version`", "2. API (depende: 1) `node --version`", "",
-  ].join("\n"), "utf8");
-  const root = path.join(sb.dir, "sp-root");
-  fs.mkdirSync(path.join(root, "demo"), { recursive: true });
-  const args = ["decompor", f, "--root", root, "--data", "2026-11-23"];
-  assert.strictEqual(vision(...args).status, 0, "decompor");
-  const todo = path.join(root, "demo", "sp", "TODO");
-  assert.strictEqual(fs.readdirSync(todo).length, 3, "mãe + 2 filhos");
-  const outra = vision(...args);
-  assert.strictEqual(outra.status, 0, "segunda execução");
-  assert.match(outra.stdout, /nada a criar/);
-  assert.strictEqual(fs.readdirSync(todo).length, 3, "idempotente");
-}));

@@ -5,3 +5,15 @@ core/scripts/test_skill_cut.py
 core/scripts/test_ds.py = 4
 core/scripts/test_ds_gates.py = 21
 core/scripts/test_kf_guard.py = 46
+# factory, vision e orq removidos (SP kaizenflow-remover-factory-orquestracao-2026-11-30, ADR 0010)
+core/scripts/test_kf_factory.py
+core/scripts/test_kf_demo_factory.py
+core/scripts/test_kf_orcamento.py
+core/scripts/test_kf_sp_visao_parity.py
+core/scripts/test_kf_term_orq.py
+core/scripts/test_sp_decompor.py
+core/scripts/test_sp_visao.py
+tests/factory-e2e.test.js
+# podas deste PR: mínimo de asserts que fica
+core/scripts/test_herdr_ops.py = 18
+tests/e2e-use-cases.test.js = 86

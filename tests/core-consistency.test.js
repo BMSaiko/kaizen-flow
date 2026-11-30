@@ -37,7 +37,7 @@ const VAULT_SCRIPTS = new Set(["sb-worktree.py", "sb.py", "test-fast.py"]);
 // skills e comandos do vault, opcionais no pacote (o michi diz o que fazer sem eles)
 const VAULT_SKILLS = new Set(["reflect", "report", "commit-msg", "commit"]);
 // comandos do harness (Claude Code) e do vault que o pacote cita sem os trazer
-const HARNESS = new Set(["clear", "usage", "compact", "model", "kaizen-sync", "quit", "help", "stop", "rename", "resume", "new"]);
+const HARNESS = new Set(["clear", "new", "usage", "compact", "model", "kaizen-sync", "quit", "help", "stop", "rename", "resume"]);
 // falsos positivos: caminhos e exemplos em prosa, não comandos
 const NOT_COMMANDS = new Set(["ausente", "reflog", "tmp", "login"]);
 

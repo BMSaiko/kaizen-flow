@@ -13,7 +13,7 @@ Regras que saíram do `SKILL.md` sem alteração de contrato. Prova, reflect por
 - **Perfil:** ler `perfil`/`max_tentativas`/`parar_se` no arranque e na paragem (`michi-perfis.md`).
 - **Worktree:** com `scripts/sb-worktree.py` (só no vault; noutro projeto, `git worktree add` num ramo próprio): `python -I scripts/sb-worktree.py ensure <slug>` e editar pelo caminho absoluto da worktree (o guard bloqueia o checkout principal); `sp-move`/`sp-fechar` saltam sozinhos para ela; commits por fase lá; `merge` (recusa SP fora de Done, `--force` explícito) + `clean` só no fecho.
 - **Tab:** `python -I scripts/tab-title.py <slug>` (best-effort, rc 0; imprime `/rename <slug>`). Vale para a sessão nova do `/sp-handoff`.
-- **Fila:** SP-mãe com filhos, ou filho com `parent:`: em manual `AskUserQuestion` «Iniciar os painéis do programa?»; Sim → `python -I scripts/sp-handoff.py --spawn <slug>...`. Em auto ou fila não pergunta.
+- **Programa (SP-mãe com filhos):** SP-mãe com filhos, ou filho com `parent:`: em manual `AskUserQuestion` «Iniciar os painéis do programa?»; Sim → `python -I scripts/sp-handoff.py --spawn <slug>...`. Em auto não pergunta.
 - **Lock do SP:** depois do `--start`, `python -I scripts/sp-resume.py <slug> --lock --painel <painel>`; rc 1 = EC-029 (outro painel é dono): recusar e mostrar a mensagem. No fecho, na paragem final ou no handoff: `python -I scripts/sp-resume.py <slug> --unlock --painel <painel>`. Painel morto: `kaizen resume <slug>` ou `--unlock`.
 - **Checkpoint/rollback:** `scripts/michi-checkpoint.py save|restore` antes da DA e na paragem por gate (`michi-modo-auto.md` §Paragem).
 - **Sessão suja:** se o contexto já tem conversa anterior (não veio de `/clear` nem de handoff), um só AskUserQuestion: «Limpar e iniciar o SP em sessão nova?» + modo; com «sim», `python -I scripts/sp-handoff.py --launch <caminho>` (`--auto` se escolhido) e terminar o turno. Conta como suja qualquer sessão onde já correu trabalho (SP criado ou `/michi` anterior). SP com secções vazias (sem objetivo/passos) não é «nada a fazer»: entra no Grill (fase 1), nunca parar nem saltar o Arranque (passos 2-5, incluindo esta verificação).
@@ -50,7 +50,7 @@ Não há sub-agentes (`Agent`; sítio único da regra no michi, os outros fichei
 - `python -I scripts/sp-estado.py <slug> done|pergunta|bloqueado|falhou --msg "<texto>"` (o `sp-autor` usa a chave `sp-autor-<slug>` na fila `sp-autor`); antes de parar a meio, gravar `## Progresso` no SP.
 - O principal (ou o {{userName}}) lê com `python -I scripts/sp-estado.py --listar`: `pergunta` → `AskUserQuestion` e a resposta vai ao painel pelo {{userName}}; `done` → propor `sb-worktree.py merge <slug>` (automático com `commit: auto`); `bloqueado`/`falhou` → resumo ao {{userName}}.
 
-Num painel de fila: sem merge nem `clean` (faz o vigia) e quem encadeia o SP seguinte é o driver (`kaizen-flow.md` §Orquestrador).
+Num painel lançado com `--spawn`: sem merge nem `clean` (faz quem lança o programa, ou o {{userName}} no terminal); o SP seguinte abre com novo `sp-handoff.py --spawn` e o fecho em auto segue `michi-modo-auto.md` §Fecho.
 
 ## Contexto (context-guard)
 
@@ -62,7 +62,7 @@ Se aparecer `[context-guard] Contexto … >= limite`: acabar o passo em curso (n
 |---|---|---|
 | Fim de fase com verificação verde, SP em Doing | `/sp-handoff` manual: regista `## Progresso`, pergunta sim/não | um por fase, não por passo; nunca a meio de edição/teste; não repetir se o guard já o fez nessa fase |
 | `[context-guard]` ≥ limite | `--launch --auto`, sem perguntar | acabar o passo em curso primeiro |
-| `[context-guard]` dentro de um painel de fila | `/sp-handoff --launch <SP> --auto` no próprio painel (reflect, `## Progresso`, `/clear`, retoma): estado `a-correr`, painel, vaga e lock mantidos | nunca `bloqueado` por contexto nem painel novo; se o handoff falhar, o vigia retoma-o (máx. 2 por SP) |
+| `[context-guard]` dentro de um painel de SP | `/sp-handoff --launch <SP> --auto` no próprio painel (reflect, `## Progresso`, `/clear`, retoma): estado `a-correr`, painel, vaga e lock mantidos | nunca `bloqueado` por contexto nem painel novo; se o handoff falhar, `kaizen resume <slug>` retoma-o |
 | Modo auto (`--auto`) | `--launch --auto` por fase | sem `AskUserQuestion` |
 | Sem SP em Doing | nada (`/handoff` só em conversa livre) | |
 | `/michi` com contexto ≥ 40K (`CLAUDE_MICHI_START_LIMIT`) | `[context-guard]` no arranque: `/sp-handoff --launch --auto`, sem perguntar | uma vez por sessão; não começar o ciclo na sessão cheia |
