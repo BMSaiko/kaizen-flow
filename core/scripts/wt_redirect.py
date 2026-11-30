@@ -14,6 +14,7 @@ from painel_backend import run_hidden, run_visivel  # noqa: E402
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
@@ -69,7 +70,7 @@ def _repo_declarado(wt: Path, slug: str) -> bool:
     return len(partes) > 2 and re.search(r"^repo:\s*\S", partes[1], re.M) is not None
 
 
-def _git(repo: Path, *args: str):
+def _git(repo: Path, *args: str) -> Any:
     return run_hidden(["git", "-C", str(repo), *args], capture_output=True, text=True)
 
 
@@ -78,7 +79,7 @@ def _estado_sps(root: Path) -> dict[str, tuple[Path, str]]:
     return {s.slug: (Path(s.path).resolve(), s.status) for s in sp_list.collect(root, include_done=True)}
 
 
-def doing_em_master(script: str, slug: str, argv: list[str], mover, root: Path | None = None) -> int | None:
+def doing_em_master(script: str, slug: str, argv: list[str], mover: Any, root: Path | None = None) -> int | None:
     """`--start` no checkout principal: o SP (e as mães) passa a Doing em `master`, comitado e enviado, ANTES de a worktree existir.
 
     Sem isto o SP só ficava em Doing na branch `agent/<slug>` e em `master` parecia parado em TODO.
@@ -98,7 +99,11 @@ def doing_em_master(script: str, slug: str, argv: list[str], mover, root: Path |
     except Exception as e:  # SpMoveError ou imprevisto: nada escrito em master
         print(f"erro: não foi possível mover '{slug}' para Doing em master: {e}", file=sys.stderr)
         return 2
-    depois = _estado_sps(root)
+    return _comitar_e_enviar(repo, slug, antes, _estado_sps(root))
+
+
+def _comitar_e_enviar(repo: Path, slug: str, antes: dict[str, tuple[Path, str]], depois: dict[str, tuple[Path, str]]) -> int | None:
+    """Commit só dos ficheiros movidos e push; 2 = falhou (mensagem em stderr), None = ok."""
     base = repo.resolve()
     movidos = [(old, depois[k][0]) for k, (old, _) in antes.items() if k in depois and depois[k][0] != old]
     novos = sorted(n.relative_to(base).as_posix() for _, n in movidos)

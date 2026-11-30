@@ -11,6 +11,8 @@ Uso:
   python -I scripts/sp-move.py --tipo dr|dp <slug> <todo|doing|done>   # move um DR/DP (substitui doc-move.py)
 rc: 0 movido, 1 erro
 """
+from __future__ import annotations
+
 import contextlib
 import argparse
 import re
@@ -18,6 +20,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import doc_ops  # noqa: E402
@@ -44,11 +47,11 @@ class SpMoveError(Exception):
     pass
 
 
-def _rewrite_frontmatter(raw, status, updated):
+def _rewrite_frontmatter(raw: bytes, status: str, updated: str) -> bytes:
     return kaizen_engine.rewrite_fields(raw, {"status": status, "updated": updated}, SpMoveError)
 
 
-def _move_proofs(sp, dst):
+def _move_proofs(sp: Any, dst: Path) -> int:
     """Leva as provas `proofs/<slug>-*` do SP para a pasta de destino."""
     src_dir = sp.path.parent / "proofs"
     files = sorted(src_dir.glob(f"{sp.slug}-*")) if src_dir.is_dir() else []
@@ -59,7 +62,7 @@ def _move_proofs(sp, dst):
     return len(files)
 
 
-def _agent_claim(slug, target):
+def _agent_claim(slug: str, target: str) -> None:
     """Num worktree de agente: `doing` exige o claim do SP (reclama-o se livre); `done` liberta-o."""
     if sb_agent is None:
         return
@@ -75,7 +78,7 @@ def _agent_claim(slug, target):
             raise SpMoveError(str(exc))
 
 
-def _resolver(root, slug, target, project):
+def _resolver(root: Any, slug: str, target: str, project: str | None) -> tuple[Any, list[Any]]:
     """O SP a mover e as cópias duplicadas em TODO (só ao fechar)."""
     matches = [sp for sp in sp_list.collect(root, include_done=True) if sp.slug == slug]
     if project:
@@ -94,7 +97,7 @@ def _resolver(root, slug, target, project):
     return matches[0], dups
 
 
-def _remover_dups(sp, dups):
+def _remover_dups(sp: Any, dups: list[Any]) -> None:
     """A cópia desatualizada sai sempre, mesmo que o SP já esteja no destino."""
     for d in dups:
         if d.path != sp.path and d.path.exists():
@@ -102,7 +105,7 @@ def _remover_dups(sp, dups):
             d.path.with_suffix(".md.dup").unlink()
 
 
-def _registar_metricas(root, dst, project):
+def _registar_metricas(root: Any, dst: Path, project: str | None) -> str:
     """Sufixo do resumo; métricas nunca bloqueiam o fecho."""
     if not sp_metricas:
         return ""
@@ -112,7 +115,7 @@ def _registar_metricas(root, dst, project):
         return f" (métricas falharam: {exc})"
 
 
-def move(root, slug, dest, project=None):
+def move(root: Any, slug: str, dest: str, project: str | None = None) -> str:
     if dest.lower() not in DESTS:
         raise SpMoveError(f"destino inválido '{dest}' (todo|doing|done)")
     target = DESTS[dest.lower()]
@@ -148,11 +151,11 @@ def move(root, slug, dest, project=None):
     return f"{slug}: {sp.status} → {target} ({dst}){extra}{avisos}"
 
 
-def _find(root, slug, project):
+def _find(root: Any, slug: str, project: str | None) -> Any:
     return next(sp for sp in sp_list.collect(root, include_done=True) if sp.slug == slug and sp.project == project)
 
 
-def advance(root, slug, project=None):
+def advance(root: Any, slug: str, project: str | None = None) -> str:
     """Fecha o filho e, se pertence a um programa, abre o próximo elegível (um só em Doing). Nunca move a mãe."""
     sps = sp_list.collect(root, include_done=True)
     kid = next((sp for sp in sps if sp.slug == slug and (not project or sp.project == project)), None)
@@ -177,7 +180,7 @@ def advance(root, slug, project=None):
     return "\n".join(out)
 
 
-def start(root, slug, project=None):
+def start(root: Any, slug: str, project: str | None = None) -> str:
     """Arranque: move o SP e a cadeia `parent` (só os que estão em TODO) para Doing. Nunca toca em irmãos nem filhos."""
     sps = sp_list.collect(root, include_done=True)
     kid = next((sp for sp in sps if sp.slug == slug and (not project or sp.project == project)), None)
@@ -197,7 +200,7 @@ def start(root, slug, project=None):
     return "\n".join(out)
 
 
-def avisos_fecho(root, slug, project=None):
+def avisos_fecho(root: Any, slug: str, project: str | None = None) -> list[str]:
     """Linhas de aviso com o que o `sp-fechar` vai exigir e o SP ainda não tem (`gates:`, `## Decisões`); [] se estiver tudo."""
     achados = sp_list.encontrar(sp_list.collect(root, include_done=True), slug, project)
     if len(achados) != 1:
@@ -212,7 +215,7 @@ def avisos_fecho(root, slug, project=None):
     return [f"aviso: o sp-fechar vai exigir {x}" for x in falta]
 
 
-def aviso_diff(root, slug, project=None, run=subprocess.run):
+def aviso_diff(root: Any, slug: str, project: str | None = None, run: Any = subprocess.run) -> list[str]:
     """Aviso se o SP tem diff por commitar (a worktree do michi nasce do HEAD e herdaria o SP vazio); [] se limpo, sem git ou sem SP."""
     achados = sp_list.encontrar(sp_list.collect(root, include_done=True), slug, project)
     if len(achados) != 1:
@@ -232,7 +235,7 @@ def aviso_diff(root, slug, project=None, run=subprocess.run):
             f"git add \"{rel}\" && git commit -m 'vault: SP {slug}'"]
 
 
-def _mover_doc(ap, args):
+def _mover_doc(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     """`--tipo dr|dp`: move um DR/DP."""
     if not args.slug or not args.dest or args.start or args.next or args.project:
         ap.error("--tipo dr|dp exige <slug> <todo|doing|done> e não aceita --start, --next nem --project")
@@ -244,7 +247,7 @@ def _mover_doc(ap, args):
     return 0
 
 
-def _executar(args):
+def _executar(args: argparse.Namespace) -> None:
     if args.start:
         if args.dest.lower() != "doing" or args.next:
             raise SpMoveError("--start não se combina com outro destino nem com --next")
@@ -262,7 +265,7 @@ def _executar(args):
         print(move(args.root, args.slug, args.dest, args.project))
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Move um SP entre TODO, Doing e Done")
     ap.add_argument("slug", nargs="?")
     ap.add_argument("--slug", dest="slug_opt", help="alias de slug posicional")

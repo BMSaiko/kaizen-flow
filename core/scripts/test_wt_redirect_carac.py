@@ -124,3 +124,25 @@ def test_doing_em_master_push_falhado_bloqueia(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
     assert _chamar(repo) == 2
     assert "push" in capsys.readouterr().err
+
+
+def test_doing_em_master_mover_falhado_bloqueia_sem_escrever(tmp_path, monkeypatch, capsys):
+    repo, _ = _repo_com_remoto(tmp_path)
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
+
+    def falha(root, slug):
+        raise RuntimeError("boom")
+
+    assert _chamar(repo, mover=falha) == 2
+    assert "boom" in capsys.readouterr().err
+    assert (repo / "atlas/sp/TODO/abc.md").exists()
+
+
+def test_doing_em_master_commit_falhado_bloqueia(tmp_path, monkeypatch, capsys):
+    repo, _ = _repo_com_remoto(tmp_path)
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    assert _chamar(repo) == 2
+    assert "commit" in capsys.readouterr().err

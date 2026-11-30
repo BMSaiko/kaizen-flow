@@ -70,3 +70,4 @@ core/scripts/kf_nomes.py
 core/scripts/sp_testlib.py
 ~core/scripts/sp_disco.py
 core/scripts/kf_link.py
+~core/scripts/sp-move.py
