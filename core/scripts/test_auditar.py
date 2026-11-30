@@ -72,6 +72,10 @@ class PlantadosTest(unittest.TestCase):
         self.assertEqual(auditar.main(["--repo", str(d), "--no-baseline"]), 0)
         self.assertEqual(tipos(d), [])
 
+    def test_json_truncado_com_newline_final(self):
+        d = repo({"x.json": '{"a": \n'})
+        self.assertEqual(tipos(d), [("bug", "x.json")])
+
     def test_ficheiro_env_nunca_lido(self):
         d = repo({".env": "SEGREDO_NAO_LER=abc\n"})
         _c, conf, _s = auditar.auditar(d)
