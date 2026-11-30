@@ -4,7 +4,7 @@ Registo JSON atómico nome→pane em `<estado>/nomes.json` (mesma pasta do estad
 Entradas cujo pane já não está vivo são podadas na leitura quando se passa `vivos`. Sem registo, ids opacos
 e títulos antigos continuam válidos (`ref_a_pane` devolve a referência tal e qual).
 
-Uso: módulo importado por handoff_spawn, kf_term_orq e kf_term_ls; sem execução direta
+Uso: módulo importado por handoff_spawn e kf_term_ls; sem execução direta
 rc: n/a
 """
 import contextlib

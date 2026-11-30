@@ -64,11 +64,6 @@
   "PLR0913": 3,
   "mypy": 1
  },
- "core/scripts/kf_term_orq.py": {
-  "PLR0911": 1,
-  "PLR0913": 1,
-  "mypy": 1
- },
  "core/scripts/loop_estado.py": {
   "C901": 1,
   "PLR0912": 1,

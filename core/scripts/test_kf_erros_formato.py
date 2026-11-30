@@ -153,7 +153,7 @@ def test_rede(texto):
 ])
 def test_sessao_expirada_sem_retoma_automatica(texto):
     ec, motivo, retoma = _cls(texto)
-    assert ec == "EC-057" and "login" in motivo and retoma is None
+    assert ec == "EC-056" and "login" in motivo and retoma is None
 
 
 @pytest.mark.parametrize("texto", [

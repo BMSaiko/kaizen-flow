@@ -39,7 +39,7 @@ const cmds = {
   preflight: () => process.exit(py([path.join(__dirname, "..", "core", "scripts", "sp-preflight.py"), ...argv.slice(1), ...(fix ? ["--fix"] : [])], process.cwd())),
 };
 if (!Object.hasOwn(cmds, cmd)) {
-  console.log(`kaizen <init [repo] [--metodo worktree-pr|worktree-merge|direto] [--harness ${Object.keys(ADAPTERS).join("|")}] | doctor [repo] [--harness h] [--fix] | status [repo] | usage [flags] | report [--week YYYY-WNN] [flags] | audit [dir] | catalog [render|--check|--json|--no-run] | sync [--check|--stamp] | term <ls|michi|limpar|retomar|orq> | resume [slug] [--from <passo>] [--restart] | quality [--base REF] [--so etapa...] [--lista] | version | preflight [slug] [--repo dir] [--fix] [--json] | ds <init|validate|export> | demo [--keep]>`);
+  console.log(`kaizen <init [repo] [--metodo worktree-pr|worktree-merge|direto] [--harness ${Object.keys(ADAPTERS).join("|")}] | doctor [repo] [--harness h] [--fix] | status [repo] | usage [flags] | report [--week YYYY-WNN] [flags] | audit [dir] | catalog [render|--check|--json|--no-run] | sync [--check|--stamp] | term <ls|michi|limpar|retomar> | resume [slug] [--from <passo>] [--restart] | quality [--base REF] [--so etapa...] [--lista] | version | preflight [slug] [--repo dir] [--fix] [--json] | ds <init|validate|export> | demo [--keep]>`);
   process.exit(cmd ? 1 : 0);
 }
 try {

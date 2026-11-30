@@ -21,7 +21,6 @@ local ITEMS = {
   { sub = 'michi',   key = 'm', label = 'michi: pick a SP and launch its michi' },
   { sub = 'limpar',  key = 'x', label = 'limpar: orphan panes (dry-run)' },
   { sub = 'retomar', key = 'r', label = 'retomar: reopen the pane of a Doing SP' },
-  { sub = 'orq',     key = 'o', label = 'orq: orchestrator pane' },
 }
 
 -- new tab running `kaizen term <sub>`; -NoExit keeps the output readable

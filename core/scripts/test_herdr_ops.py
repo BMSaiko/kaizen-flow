@@ -81,9 +81,8 @@ def test_workspace_metadata_e_workspace_do_pane():
 
 
 def test_criar_enviar_fechar_por_nome_com_herdr(tmp_path, monkeypatch):
-    """Nome canónico ponta a ponta no herdr: abrir→registar→enviar→fechar por nome; kaizen recusado."""
+    """Nome canónico ponta a ponta no herdr: abrir→registar→resolver→enviar→fechar por nome."""
     import kf_nomes as kn
-    import kf_term_orq as orq
     import painel_backend as pb
     monkeypatch.setenv("SP_FILA_ROOT", str(tmp_path / "estado"))
     monkeypatch.delenv("HERDR_PANE_ID", raising=False)
@@ -97,12 +96,11 @@ def test_criar_enviar_fechar_por_nome_com_herdr(tmp_path, monkeypatch):
     sb.mkdir()
     heim = b.abrir(["claude"], str(sb))
     kn.registar("kaizen", "herdr", heim, str(sb), "livre", "kaizen", raiz_sb=str(sb))
-    saidas = []
-    assert orq.acao(type("A", (), {"acao": "enviar", "painel": "sp-x", "alvo": "olá", "linhas": 0})(), b,
-                    entrada=lambda _: "s", saida=saidas.append) == 0
+    assert kn.ref_a_pane("sp-x") == str(pane) and kn.ref_a_pane("kaizen") == str(heim)
+    b.enviar(kn.ref_a_pane("sp-x"), "olá")
     assert enviados == [(pane, "olá")]
-    assert orq.acao(type("A", (), {"acao": "matar", "painel": "kaizen", "alvo": None, "linhas": 0})(), b,
-                    entrada=lambda _: "s", saida=saidas.append) == 2 and heim in b.listar()
-    assert orq.acao(type("A", (), {"acao": "matar", "painel": "sp-x", "alvo": None, "linhas": 0})(), b,
-                    entrada=lambda _: "s", saida=saidas.append) == 0
-    assert pane not in b.listar() and kn.resolver("sp-x") is None and kn.resolver("kaizen")
+    with pytest.raises(PermissionError):
+        kn.remover("kaizen")  # o painel do Second Brain nunca se fecha
+    b.fechar(kn.ref_a_pane("sp-x"))
+    kn.remover("sp-x")
+    assert pane not in b.listar() and kn.resolver("sp-x") is None and kn.resolver("kaizen") is not None
