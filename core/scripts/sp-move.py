@@ -284,6 +284,10 @@ def main(argv=None):
         ap.error("falta o slug (posicional ou --slug); ver scripts/sp-list.py")
     args.slug = sp_list.normalize_ref(args.root, args.slug)
     if argv is None and args.root == str(sp_list.DEFAULT_ROOT):
+        if args.start and not args.next:
+            rc = wt_redirect.doing_em_master(__file__, args.slug, sys.argv[1:], start)
+            if rc is not None:
+                return rc
         rc = wt_redirect.redirect(__file__, args.slug, sys.argv[1:])
         if rc is not None:
             return rc
