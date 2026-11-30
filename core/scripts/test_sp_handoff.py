@@ -1,5 +1,4 @@
 """Testes de scripts/sp-handoff.py (fixtures em ficheiros temporários)."""
-import json
 from pathlib import Path
 
 import pytest

@@ -13,7 +13,7 @@ test("term --help lista ls|michi|limpar|retomar", () => {
   const r = run("term", "--help");
   assert.strictEqual(r.status, 0);
   for (const s of ["ls", "michi", "limpar", "retomar"]) assert.match(r.stdout, new RegExp(`^  ${s}\\b`, "m"));
-  assert.doesNotMatch(r.stdout, /^  orq\b/m);
+  assert.doesNotMatch(r.stdout, new RegExp("^  orq\\b", "m"));
 });
 
 test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => {
