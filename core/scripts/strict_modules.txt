@@ -34,7 +34,6 @@ core/scripts/wt_redirect.py
 ~core/scripts/sp-handoff.py
 core/scripts/kf_guard.py
 ~core/scripts/kaizen_config.py
-core/scripts/sp_vigia.py
 core/scripts/kf_quality.py
 core/scripts/sp-fechar.py
 ~core/scripts/sp-autor.py
@@ -65,3 +64,5 @@ core/scripts/kf_shim.py
 ~core/scripts/plan-validate.py
 ~core/scripts/sp-validate.py
 core/scripts/kf_ship_testes_guard.py
+core/scripts/kf_erros.py
+core/scripts/kf_nomes.py

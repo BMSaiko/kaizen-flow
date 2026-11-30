@@ -16,12 +16,15 @@ Não confundir com o script `kf-erros.py` (agrupa erros recorrentes do log).
 Uso: módulo (`import kf_erros`); sem execução direta
 rc: n/a
 """
+from __future__ import annotations
+
 import json
 import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 EC_RE = re.compile(r"^EC-\d{3}$")
@@ -33,7 +36,7 @@ RETOMA_MIN = 30  # retoma sem hora no texto: agora + este intervalo (KF_RETOMA_M
 CAUDA = 40  # só as últimas linhas contam: um limite antigo no histórico do ecrã não bloqueia
 
 
-def _uma_linha(texto):
+def _uma_linha(texto: Any) -> str:
     return " ".join(str(texto).splitlines()).strip()
 
 
@@ -45,7 +48,7 @@ class Erro:
     estado: str
     proximo: str
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not isinstance(self.ec, str) or not EC_RE.match(self.ec):
             raise ValueError(f"código EC inválido: {self.ec!r} (forma EC-NNN)")
         for nome in ("oque", "porque", "estado", "proximo"):
@@ -54,18 +57,18 @@ class Erro:
                 raise ValueError(f"parte vazia na mensagem {self.ec}: {nome}")
 
 
-def formatar(erro):
+def formatar(erro: Erro) -> str:
     """As 4 partes, uma por linha, com o EC no início da primeira."""
     oque, porque, estado, proximo = (_uma_linha(getattr(erro, n)) for n in ("oque", "porque", "estado", "proximo"))
     return f"{erro.ec} O quê: {oque}\n  Porquê: {porque}\n  Estado guardado: {estado}\n  Próximo: {proximo}"
 
 
-def erro(ec, oque, porque, estado, proximo):
+def erro(ec: str, oque: str, porque: str, estado: str, proximo: str) -> str:
     """Atalho: `formatar(Erro(...))`."""
     return formatar(Erro(ec, oque, porque, estado, proximo))
 
 
-def ler(texto):
+def ler(texto: Any) -> Erro | None:
     """Lê de volta uma mensagem no formato (Erro) ou None se o texto não o tem."""
     linhas = str(texto).split("\n")
     if len(linhas) != 4:
@@ -85,16 +88,16 @@ def ler(texto):
         return None
 
 
-def ecs_em(texto):
+def ecs_em(texto: Any) -> list[str]:
     """Códigos EC-NNN que aparecem no texto, pela ordem e sem repetidos."""
-    vistos = []
+    vistos: list[str] = []
     for ec in _EC_EM.findall(str(texto)):
         if ec not in vistos:
             vistos.append(ec)
     return vistos
 
 
-def caminho_catalogo():
+def caminho_catalogo() -> Path | None:
     """`docs/catalogo.json`: $KF_CATALOGO se existir, senão o do repo (core/scripts → ../../docs). None fora do repo."""
     env = os.environ.get("KF_CATALOGO")
     if env and Path(env).is_file():
@@ -103,9 +106,9 @@ def caminho_catalogo():
     return p if p.is_file() else None
 
 
-def ecs_do_catalogo(path=None):
+def ecs_do_catalogo(path: Path | str | None = None) -> set[str]:
     """Ids EC do catálogo (vazio se não houver ou estiver ilegível)."""
-    p = path or caminho_catalogo()
+    p = Path(path) if path else caminho_catalogo()
     if p is None:
         return set()
     try:
@@ -140,7 +143,7 @@ _DURACAO = re.compile(r"try again in\s+((?:\d+\s*(?:days?|hours?|hrs?|h|minutes?
 _UNIDADE = re.compile(r"(\d+)\s*(days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b", re.I)
 
 
-def _intervalo(intervalo_min):
+def _intervalo(intervalo_min: int | str | None) -> int:
     if intervalo_min is not None:
         return int(intervalo_min)
     try:
@@ -149,16 +152,16 @@ def _intervalo(intervalo_min):
         return RETOMA_MIN
 
 
-def _iso(dt):
+def _iso(dt: datetime) -> str:
     return dt.replace(microsecond=0).isoformat(timespec="seconds")
 
 
-def retoma_padrao(agora=None, intervalo_min=None):
+def retoma_padrao(agora: datetime | None = None, intervalo_min: int | str | None = None) -> str:
     """Hora de retoma quando o texto não a dá: agora + intervalo (KF_RETOMA_MIN, defeito 30 min)."""
     return _iso((agora or datetime.now()) + timedelta(minutes=_intervalo(intervalo_min)))
 
 
-def _hora_epoch(texto):
+def _hora_epoch(texto: str) -> datetime | None:
     m = _EPOCH.search(texto)
     if m:
         try:
@@ -168,21 +171,26 @@ def _hora_epoch(texto):
     return None
 
 
-def _hora_duracao(texto, agora):
+def _hora_duracao(texto: str, agora: datetime) -> datetime | None:
     m = _DURACAO.search(texto)
     if not m:
         return None
     total = timedelta()
     for n, u in _UNIDADE.findall(m.group(1)):
         u = u.lower()
-        mult = {"d": "days", "h": "hours", "m": "minutes", "s": "seconds"}[u[0]]
-        if u.startswith("mi") or u == "m":
-            mult = "minutes"
-        total += timedelta(**{mult: int(n)})
+        unid = "m" if u.startswith("mi") or u == "m" else u[0]
+        if unid == "d":
+            total += timedelta(days=int(n))
+        elif unid == "h":
+            total += timedelta(hours=int(n))
+        elif unid == "m":
+            total += timedelta(minutes=int(n))
+        else:
+            total += timedelta(seconds=int(n))
     return agora + total if total else None
 
 
-def _hora_relogio(texto, agora):
+def _hora_relogio(texto: str, agora: datetime) -> datetime | None:
     m = _HORA.search(texto)
     if not m:
         return None
@@ -197,11 +205,12 @@ def _hora_relogio(texto, agora):
     return None
 
 
-def _hora_no_texto(texto, agora):
+def _hora_no_texto(texto: str, agora: datetime) -> datetime | None:
     return _hora_epoch(texto) or _hora_duracao(texto, agora) or _hora_relogio(texto, agora)
 
 
-def classificar_falha(texto, rc=None, agora=None, intervalo_min=None):
+def classificar_falha(texto: Any, rc: int | None = None, agora: datetime | None = None,
+                      intervalo_min: int | str | None = None) -> tuple[str, str, str | None] | None:
     """(ec, motivo, retoma_em ISO local | None) para quota/rede/sessão; None numa falha genérica. Nunca levanta."""
     try:
         linhas = [l for l in str(texto or "").splitlines() if l.strip()][-CAUDA:]
@@ -226,7 +235,7 @@ def classificar_falha(texto, rc=None, agora=None, intervalo_min=None):
         return None
 
 
-def ja_passou(retoma_em, agora=None):
+def ja_passou(retoma_em: str | None, agora: datetime | None = None) -> bool:
     """True se `retoma_em` (ISO) já passou, falta ou é ilegível (não bloqueia por um valor estragado)."""
     if not retoma_em:
         return True
