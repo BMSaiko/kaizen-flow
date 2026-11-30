@@ -479,3 +479,53 @@ def test_modelos_free_reais_usam_sufixo_free():
     free = {k: m for k, m in data["modelos"].items() if m.get("free")}
     assert free
     assert all(m["model"].endswith(":free") for m in free.values()), free
+
+
+# --- perfis locais (Basalt do pai) ---
+LOCAIS = {"servidor": "http://x:1234/v1", "ativo": "kaizen",
+          "perfis": {"kaizen": {"kf-rapido": "Gemma 26B"}, "pai": {}}}
+
+
+def test_local_alias_traduz_no_perfil_kaizen_e_nao_no_pai():
+    import modelos as m
+    assert m.local_alias({"locais": LOCAIS}, "kf-rapido") == "Gemma 26B"
+    assert m.local_alias({"locais": {**LOCAIS, "ativo": "pai"}}, "kf-rapido") == "kf-rapido"
+    assert m.local_alias({}, "kf-rapido") == "kf-rapido"
+
+
+def test_pi_cmd_basalt_usa_alias_real():
+    import modelos as m
+    d = {"locais": LOCAIS, "pi": {"provider": "basalt", "papeis": {"michi-exec": "kf-rapido"}}}
+    assert m.pi_cmd(d, "michi-exec", env={})[-1] == "Gemma 26B"
+
+
+def test_resolve_model_basalt_livre_e_traduzido():
+    import modelos as m
+    d = {"locais": LOCAIS, "modelos": {}}
+    assert m.resolve_model(d, "basalt:kf-rapido")[0][-1] == "Gemma 26B"
+    assert m.resolve_model(d, "basalt:Hy4 Flash NVFP4")[0][-1] == "Hy4 Flash NVFP4"
+
+
+def test_local_use_reescreve_so_o_provider_basalt(tmp_path, monkeypatch):
+    import modelos as m
+    cfg = tmp_path / "modelos.json"
+    cfg.write_text(json.dumps({"papeis": {}, "locais": LOCAIS}))
+    pim = tmp_path / "models.json"
+    pim.write_text(json.dumps({"providers": {"outro": {"x": 1}}}))
+    monkeypatch.setattr(m, "PI_MODELS", pim)
+    monkeypatch.setattr(m, "local_listar", lambda url, timeout=5.0: ["A", "B"])
+    assert m.main(["--config", str(cfg), "local", "use", "pai"]) == 0
+    out = json.loads(pim.read_text())
+    assert out["providers"]["outro"] == {"x": 1}
+    assert [x["id"] for x in out["providers"]["basalt"]["models"]] == ["A", "B"]
+    assert json.loads(cfg.read_text())["locais"]["ativo"] == "pai"
+    assert m.main(["--config", str(cfg), "local", "use", "kaizen"]) == 0
+    assert json.loads(pim.read_text())["providers"]["basalt"]["models"] == [{"id": "Gemma 26B", "name": "kf-rapido"}]
+
+
+def test_local_use_perfil_desconhecido_rc2(tmp_path, monkeypatch):
+    import modelos as m
+    cfg = tmp_path / "modelos.json"
+    cfg.write_text(json.dumps({"papeis": {}, "locais": LOCAIS}))
+    monkeypatch.setattr(m, "local_listar", lambda url, timeout=5.0: [])
+    assert m.main(["--config", str(cfg), "local", "use", "zzz"]) == 2

@@ -2,7 +2,7 @@
 const fs = require("fs");
 const { spawnSync } = require("child_process");
 const path = require("path");
-const { plan, overlay, files, sha } = require("../sync.js");
+const { plan, overlay, files, sha, VAULT_SKIP } = require("../sync.js");
 const { homedir } = require("../env.js");
 const { loadCore } = require("../core.js");
 
@@ -174,7 +174,7 @@ function syncCheck() {
     const b = files(CORE_DIR);
     const diff = [...new Set([...a, ...b])].filter((f) => !/__pycache__\/|\.pyc$/.test(f)).filter((f) => !a.includes(f) || !b.includes(f) || sha(fs.readFileSync(path.join(fresh, f))) !== sha(fs.readFileSync(path.join(CORE_DIR, f))));
     for (const f of diff) console.log(`desatualizado: core/${f}`);
-    const removed = trackedCore().filter((f) => !a.includes(f) && !/__pycache__\/|\.pyc$/.test(f));
+    const removed = trackedCore().filter((f) => !a.includes(f) && !VAULT_SKIP.has(f) && !/__pycache__\/|\.pyc$/.test(f));
     for (const f of removed) console.log(`removeria rastreado: core/${f}`);
     console.log(`sync --check: ${diff.length} diferenças, ${removed.length} remoções de ficheiros rastreados`);
     process.exit(diff.length || removed.length ? 1 : 0);
@@ -190,7 +190,9 @@ const vaultRel = (rel) => rel.replace(/^(skills|commands)\//, ".claude/$1/");
 // [{ rel, data }] das peças do vault tal como o --to-vault as escreveria
 function renderVault(vault) {
   const cfg = vaultConfig(vault);
-  return loadCore(CORE_DIR, cfg).map(({ rel, data }) => ({ rel: vaultRel(rel), data }));
+  return loadCore(CORE_DIR, cfg)
+    .map(({ rel, data }) => ({ rel: vaultRel(rel), data }))
+    .filter(({ rel }) => !VAULT_SKIP.has(rel));
 }
 
 function readManifest(vault) {
@@ -213,7 +215,7 @@ function vaultOrphans(vault, manifest, pieces) {
   const root = path.resolve(vault);
   const out = [];
   for (const [rel, hash] of Object.entries(manifest || {})) {
-    if (current.has(rel)) continue;
+    if (current.has(rel) || VAULT_SKIP.has(rel)) continue; // pessoal: nunca é órfã nem é apagada
     const f = path.resolve(root, rel);
     if (typeof rel !== "string" || !rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes("..") || !f.startsWith(root + path.sep)) {
       console.error(`aviso: entrada inválida no manifesto ignorada: ${rel}`);

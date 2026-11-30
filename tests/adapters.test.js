@@ -160,12 +160,12 @@ test("gemini: frontmatter com aspas, sem frontmatter e $ARGUMENTS", () => {
   assert.ok(c.includes('description = "aspas simples"'));
 });
 
-test("init instala as skills vision e release em todos os harnesses", () => {
+test("init instala a skill release em todos os harnesses", () => {
   for (const h of ["claude", "codex", "opencode", "cursor", "gemini"]) {
     const d = tmp();
     assert.strictEqual(kz("init", d, "--harness", h).status, 0);
     const keys = Object.keys(tree(d));
-    for (const s of ["vision", "release"]) assert.ok(keys.some((k) => k.endsWith(`skills/${s}/SKILL.md`)), `${h}: falta ${s}`);
+    for (const s of ["release"]) assert.ok(keys.some((k) => k.endsWith(`skills/${s}/SKILL.md`)), `${h}: falta ${s}`);
   }
 });
 

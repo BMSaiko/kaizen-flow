@@ -22,7 +22,7 @@
 - The Claude Code hooks `PreToolUse`, `SessionStart` and `Stop` (file guards, ask-guard, context-guard as a hook): pi does not run them. The context warning is informational and does not block the end of a turn.
 - `/clear`: on pi it is sent to the model as a message and clears nothing.
 - Local models go through pi only, never through `claude`.
-- **Painéis paralelos (`sp_fila_paineis`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
+- **Painéis paralelos (`painel_backend`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
 - **Painéis interativos (`sp-autor`, `sp-revisor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
 - **Hooks de painel (`kf_painel_hook.py` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
 - **`handoff_pane.py` (escrita via WezTerm/tmux)**: pi não tem painéis multiplexados.

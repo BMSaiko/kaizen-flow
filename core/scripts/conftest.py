@@ -50,7 +50,7 @@ def _sem_cor_do_terminal(monkeypatch):
 @pytest.fixture(autouse=True)
 def _sem_painel_do_terminal(monkeypatch):
     """O painel onde a suite corre (herdr/WezTerm/tmux) não entra nos testes; quem testa a deteção usa `monkeypatch.setenv`."""
-    for var in ("HERDR_PANE_ID", "WEZTERM_PANE", "TMUX_PANE"):
+    for var in ("HERDR_PANE_ID", "WEZTERM_PANE", "TMUX_PANE", "PI_CODING_AGENT"):
         monkeypatch.delenv(var, raising=False)
 
 

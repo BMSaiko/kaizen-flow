@@ -1,4 +1,5 @@
 """Testes de scripts/handoff.py (ficheiros temporários; nada fala com o WezTerm)."""
+import argparse
 import os
 import time
 from datetime import datetime
@@ -245,3 +246,29 @@ def test_launch_agent_pi_anuncia_new_no_painel(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(handoff, "launch", lambda *a, **k: ["--send"])
     assert handoff.main(["--launch", str(tmp_path / "h.md"), "--agent", "pi"]) == 0
     assert "/new" in capsys.readouterr().out
+
+
+def test_agent_defeito_pi_quando_painel_corre_pi(tmp_path, capsys, monkeypatch):
+    _sem_painel(monkeypatch)
+    monkeypatch.setenv("HERDR_PANE_ID", "w3:p1")
+    monkeypatch.setenv("PI_CODING_AGENT", "true")
+    monkeypatch.setenv("KF_PI_PROVIDER", "basalt")
+    monkeypatch.setenv("KF_PI_MODEL", "kf-medio")
+    path = handoff.write(tmp_path / "handoffs", BODY, "z", now=datetime(2026, 10, 18, 9, 5))
+    assert handoff.main(["--launch", str(path), "--dry-run"]) == 0
+    assert "/new" in capsys.readouterr().out
+
+
+def test_continuation_prompt_manda_consume():
+    assert "--consume" in handoff.continuation_prompt("/x/h.md") and "/x/h.md" in handoff.continuation_prompt("/x/h.md")
+
+
+def test_enviar_tarefa_herdr_limpa_o_prompt_pre_escrito_antes_do_new(monkeypatch):
+    ordem = []
+    monkeypatch.setattr(handoff.pane_lib, "limpar_prompt", lambda pane, backend, run=None: ordem.append(("limpar", backend)))
+    monkeypatch.setattr(handoff.pane_lib, "send_comandos",
+                        lambda linhas, pane, backend, delay, gap, enter_gap, run, sleep, inspect, confirm:
+                        (inspect(pane), ordem.append(("envio", linhas[0]))))
+    args = argparse.Namespace(send="h.md", pane="w3:p1", backend="herdr", socket=None, agent="pi")
+    handoff._enviar_tarefa(args)
+    assert ordem == [("limpar", "herdr"), ("envio", "/new")]

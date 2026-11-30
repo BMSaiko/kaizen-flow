@@ -8,14 +8,12 @@ Cada SP numa fila tem `<raiz>/<fila>/<slug>.json` (raiz: `~/.claude/sp-fila`, `S
 | `pergunta` | `null`, `notification` (o harness pediu atenção) ou `stop` (o turno acabou à espera do BMS) |
 | `fase` | fase do michi em curso ou `null` |
 | `modelo`, `worktree`, `pane`, `inicio`, `fim`, `msg`, `atualizado` | como em `sp-estado.py` |
-| `motivo` | `null` ou a pausa gravada pelo vigia: `EC-016` quota/limite de uso, `EC-014` rede, `EC-066` sessão/login expirado, com a linha do ecrã |
-| `retoma_em` | `null` ou hora local ISO em que a pausa acaba (a do texto do harness, senão agora + `KF_RETOMA_MIN`, defeito 30 min); `EC-066` não tem retoma automática |
+| `motivo` | legado (sem escritor — era a pausa gravada pelo vigia, removido com a fila, [ADR 0010](adr/0010-remover-factory-orquestracao.md)): `null` ou `EC-016` quota/limite de uso, `EC-014` rede, `EC-056` sessão/login expirado, com a linha do ecrã |
+| `retoma_em` | legado: `null` ou hora local ISO em que a pausa acabava; `sp-resume.py` continua a recusar retomas antes dela e `sp-estado.py --listar` mostra `retoma <hora>` |
 
 Ficheiros antigos sem `fase`/`pergunta`/`motivo`/`retoma_em` continuam a ler-se.
 
-Pausa por quota/rede/sessão: o vigia lê a cauda do ecrã de cada SP `a-correr`; se ficar parada em dois ticks e `kf_erros.classificar_falha` a reconhecer, o SP passa a `bloqueado` com `motivo` e `retoma_em` (sem escalada de modelo, checkpoint intacto). Passada a hora, com o painel vivo, volta a `a-correr` e recebe «continua»; com o painel morto, `kaizen resume <slug>` retoma (antes da hora recusa com o EC e a hora). `sp-estado.py --listar` mostra `retoma <hora>`.
-
-Turn parado: SP `a-correr` com o agente herdr `idle`/`done` há ≥ 2 ticks (sem estado final nem pausa) recebe «continua» (intervalo ≥ 60 s); ao 5.º envio sem voltar a `working` passa a `bloqueado`.
+Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — eram comportamento do vigia, removido com a fila ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). O que resta do contrato: `sp-resume.py` recusa retomar um SP `bloqueado` com `motivo`+`retoma_em` antes da hora (EC-016/017), `kaizen resume <slug>` retoma-o depois, e `sp-resume.py <slug> --unlock` larga um lock órfão de painel morto. `kf_erros.classificar_falha` continua a produzir a classificação (`ec`, `motivo`, `retoma_em`) para quem a quiser usar.
 
 ## Nomes dos painéis
 

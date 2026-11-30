@@ -186,6 +186,12 @@ def check_prompt(pane, run=run_hidden, backend="wezterm", espera=PROMPT_ESPERA, 
         waited += PROMPT_PASSO
 
 
+def agente_painel(env=None):
+    """«pi» se o agente do painel é o pi (`PI_CODING_AGENT`, definido pelo pi nos filhos); senão «claude»."""
+    env = os.environ if env is None else env
+    return "pi" if env.get("PI_CODING_AGENT") else "claude"
+
+
 def detect_backend(env=None):
     """(backend, painel): herdr, wezterm ou tmux se o agente corre num painel; senão clipboard (apps desktop)."""
     env = os.environ if env is None else env

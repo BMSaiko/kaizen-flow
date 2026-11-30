@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
 import sp_indice  # noqa: E402
-from sp_fila_testlib import make_sp  # noqa: E402
+from sp_testlib import make_sp  # noqa: E402
 
 sp_aprovar = kaizen_engine.load("sp-aprovar")
 sp_validate = kaizen_engine.load("sp-validate")
