@@ -3,7 +3,7 @@
 --   local kt = require 'lib.kaizen_term'
 --   config.keys = config.keys or {}
 --   for _, k in ipairs(kt.apply(config)) do table.insert(config.keys, k) end
--- Keys: Ctrl+Shift+E opens a menu; F2 then l/f/m/x/r/o runs a sub-command directly
+-- Keys: Ctrl+Shift+E opens a menu; F2 then l/m/x/r runs a sub-command directly
 -- (? inside F2 opens the menu, Esc cancels). Win+Space and Ctrl+Alt are reserved on Windows.
 local wezterm = require 'wezterm'
 local act = wezterm.action
@@ -17,7 +17,6 @@ local PROJECT_DIR = nil
 -- sub-command -> { key, label }
 local ITEMS = {
   { sub = 'ls',      key = 'l', label = 'ls: list SPs and panes' },
-  { sub = 'fila',    key = 'f', label = 'fila: pick a program and run its queue' },
   { sub = 'michi',   key = 'm', label = 'michi: pick a SP and launch its michi' },
   { sub = 'limpar',  key = 'x', label = 'limpar: orphan panes (dry-run)' },
   { sub = 'retomar', key = 'r', label = 'retomar: reopen the pane of a Doing SP' },

@@ -21,7 +21,6 @@ for _, k in ipairs(kt.apply(config)) do table.insert(config.keys, k) end
 |---|---|
 | `Ctrl+Shift+E` | Menu (fuzzy search) with all sub-commands |
 | `F2`, then `l` | `kaizen term ls` |
-| `F2`, then `f` | `kaizen term fila` |
 | `F2`, then `m` | `kaizen term michi` |
 | `F2`, then `x` | `kaizen term limpar` (dry-run) |
 | `F2`, then `r` | `kaizen term retomar` |
@@ -41,4 +40,4 @@ Each action opens a new tab with `-NoExit`, so the output stays readable. The `F
 `kaizen term ls` shows a NAME column. Queue and handoff panes get a canonical name (`sp-<slug>`, `handoff-<slug>`; `-2`, `-3` on collision) kept in `<SP_FILA_ROOT>/nomes.json` and pruned when the pane no longer exists. The pane whose cwd is the Second Brain root is always `kaizen`.
 ## Safety
 
-The keys only start `kaizen term <sub>`; the confirmations of `fila`, `michi`, `limpar` and `retomar` still apply (see [commands](commands.md)).
+The keys only start `kaizen term <sub>`; the confirmations of `michi`, `limpar` and `retomar` still apply (see [commands](commands.md)).
