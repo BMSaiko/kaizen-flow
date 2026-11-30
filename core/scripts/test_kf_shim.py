@@ -87,8 +87,9 @@ def test_recuar_se_erro_rc_nao_zero_devolve_none(com_bin, capfdbinary):
     assert capfdbinary.readouterr() == (b"", b"")
 
 
-SHIMS = ["context-guard", "da-stop", "dr-check", "plan-validate", "sp-escalao", "sp-list", "sp-prova",
-         "sp-validate-hook", "sp-validate"]
+SHIMS = ["context-budget", "context-guard", "da-stop", "doc-list", "doc-move", "dr-check", "kaizen_hooks",
+         "kf_guard", "kf_release", "michi-checkpoint", "plan-validate", "pr_corpo", "pr_fechar", "pr_watch",
+         "sp-escalao", "sp-list", "sp-prova", "sp-resumo", "sp-validate-hook", "sp-validate", "sp-visao"]
 
 
 @pytest.mark.parametrize("nome", SHIMS)

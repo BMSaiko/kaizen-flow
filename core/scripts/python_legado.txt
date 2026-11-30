@@ -3,6 +3,7 @@ auditar.py
 auto_commit.py
 avisos_caixa.py
 conftest.py
+doc_ops.py
 ds-verify.py
 ds_core.py
 handoff.py

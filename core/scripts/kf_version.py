@@ -21,4 +21,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    import kf_shim
+    _rc = kf_shim.delegar("version")
+    if _rc is not None:
+        sys.exit(_rc)
     sys.exit(main())

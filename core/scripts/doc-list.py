@@ -29,4 +29,9 @@ if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(encoding="utf-8")
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    import kf_shim
+    _rc = kf_shim.delegar("doc-list")
+    if _rc is not None:
+        sys.exit(_rc)
     sys.exit(main())

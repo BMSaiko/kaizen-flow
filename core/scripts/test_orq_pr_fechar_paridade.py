@@ -40,7 +40,7 @@ def _cenario(tmp_path, pr, cfg, merge_rc=0):
         encoding="utf-8",
     )
     gh.chmod(0o755)
-    return repo, {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "KF_PR_FECHAR_PONTE": str(PONTE)}
+    return repo, {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}"}
 
 
 def _corre(cmd, env, args):

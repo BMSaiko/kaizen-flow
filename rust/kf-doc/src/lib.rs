@@ -238,15 +238,22 @@ fn uso(msg: &str) -> (String, String, i32) {
     (String::new(), format!("kf doc: {msg}\n"), 2)
 }
 
+/// Raiz por omissão: `cwd` + `docsRoot` de `kaizen.config.json` (paridade com `doc_ops.default_root` quando cwd=raiz do repo).
+fn raiz_omissao() -> PathBuf {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let cfg = kf_config::ler(&cwd);
+    norm(&cwd.join(kf_config::docs_root(&cfg)))
+}
+
 /// `kf doc-list <dr|dp> [--all] --root R`.
 pub fn run_list(args: &[String]) -> (String, String, i32) {
     let a = match parse(args) {
         Ok(a) => a,
         Err(e) => return uso(&e),
     };
-    let Some(root) = a.root else { return uso("sem --root (a raiz por omissão fica no Python)") };
+    let root = a.root.unwrap_or_else(|| raiz_omissao().to_string_lossy().into_owned());
     if a.pos.len() != 1 || !TYPES.contains(&a.pos[0].as_str()) {
-        return uso("uso: doc-list <dr|dp> [--all] --root R");
+        return uso("uso: doc-list <dr|dp> [--all] [--root R]");
     }
     (listar(&norm(Path::new(&root)), &a.pos[0], a.all), String::new(), 0)
 }
@@ -257,9 +264,9 @@ pub fn run_move(args: &[String]) -> (String, String, i32) {
         Ok(a) => a,
         Err(e) => return uso(&e),
     };
-    let Some(root) = a.root else { return uso("sem --root (a raiz por omissão fica no Python)") };
+    let root = a.root.unwrap_or_else(|| raiz_omissao().to_string_lossy().into_owned());
     if a.pos.len() != 3 || a.all {
-        return uso("uso: doc-move <dr|dp> <slug> <todo|doing|done> --root R");
+        return uso("uso: doc-move <dr|dp> <slug> <todo|doing|done> [--root R]");
     }
     match move_doc(&norm(Path::new(&root)), &a.pos[0].to_lowercase(), &a.pos[1], &a.pos[2]) {
         Ok(m) => (format!("{m}\n"), String::new(), 0),

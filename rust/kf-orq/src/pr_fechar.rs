@@ -1,11 +1,11 @@
 //! `kf pr-fechar`: porte de `pr_fechar.py` (vigia o PR e faz merge só com checks verdes).
-//! Os gates do perfil e o estado `bloqueado` do SP vivem em Python: chamados por processo via
-//! `pr_fechar_ponte.py` (env `KF_PR_FECHAR_PONTE`, senão `<repo>/core/scripts` ou `<repo>/scripts`).
+//! Os gates do perfil (`kf-config` + `kf-sp`) e o estado `bloqueado` do SP correm em processo
+//! nativo, sem ponte Python: `gates_nativos` e `bloquear_nativo`.
 
 use crate::pr_watch::{classify, fetch, pr_ref, watch, FetchFn, GhError, Opcoes};
 use crate::proc;
 use serde_json::{Map, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 pub struct Opts<'a> {
@@ -132,28 +132,78 @@ pub fn fechar(pr: &str, repo: &str, cfg: &Map<String, Value>, o: &Opts, ef: &mut
     (0, format!("merged ({est})"))
 }
 
-fn ponte(repo: &str) -> Option<String> {
-    if let Ok(p) = std::env::var("KF_PR_FECHAR_PONTE") {
-        return Some(p);
+/// Timeout de um gate (`sp-gates.DEFAULT_TIMEOUT`).
+const GATE_TIMEOUT: Duration = Duration::from_secs(300);
+
+/// Porte de `pr_fechar._gates_bloqueantes` com os gates do SP vazios: problemas (inline, `kf_sp::gates`)
+/// e depois cada comando bloqueante do perfil em `repo` (`sh -c`, como `shell=True`); devolve o 1.º vermelho.
+fn gates_nativos(repo: &str, cfg: &Map<String, Value>) -> Option<String> {
+    let perfil = kf_config::qualidade(cfg);
+    let gates: Vec<kf_sp::gates::Gate> =
+        lista(&perfil, "bloqueantes").into_iter().map(|cmd| kf_sp::gates::Gate { cmd }).collect();
+    if let Some(m) = kf_sp::gates::problems(&gates).into_iter().next() {
+        return Some(m);
     }
-    ["core/scripts", "scripts"].iter().map(|d| Path::new(repo).join(d).join("pr_fechar_ponte.py")).find(|p| p.exists()).map(|p| p.to_string_lossy().into_owned())
+    gates.into_iter().find(|g| match proc::run(&["sh", "-c", &g.cmd], Some(repo), GATE_TIMEOUT) {
+        Ok(r) => r.rc != 0,
+        Err(_) => true, // não arrancou: conta como vermelho, como o `subprocess` do Python
+    }).map(|g| g.cmd)
 }
 
-fn gates_ponte(repo: &str) -> Option<String> {
-    let Some(p) = ponte(repo) else { return Some("ponte pr_fechar_ponte.py não encontrada".into()) };
-    match proc::run(&["python3", "-I", &p, "gates", repo], None, Duration::from_secs(3600)) {
-        Ok(r) if r.rc == 0 => Some(r.stdout.trim().to_string()).filter(|x| !x.is_empty()),
-        Ok(r) => Some(format!("ponte gates rc={}: {}", r.rc, r.stderr.trim())),
-        Err(e) => Some(format!("ponte gates: {e}")),
-    }
+/// Raiz do estado da fila (`sp_painel_estado.raiz`).
+fn raiz_sp() -> PathBuf {
+    std::env::var("SP_FILA_ROOT").ok().filter(|s| !s.is_empty()).map(PathBuf::from).unwrap_or_else(|| {
+        std::env::var("HOME")
+            .or_else(|_| std::env::var("USERPROFILE"))
+            .map(|h| Path::new(&h).join(".claude").join("sp-fila"))
+            .unwrap_or_default()
+    })
 }
 
-fn bloquear_ponte(repo: &str, slug: &str, motivo: &str) {
-    let Some(p) = ponte(repo) else { return };
-    match proc::run(&["python3", "-I", &p, "bloquear", slug, motivo], None, Duration::from_secs(60)) {
-        Ok(r) if r.rc == 0 => {}
-        Ok(r) => eprintln!("aviso: bloqueado não registado ({})", r.stderr.trim()),
-        Err(e) => eprintln!("aviso: bloqueado não registado ({e})"),
+/// Caminho do `<slug>.json` na 1.ª fila (por nome) que o regista.
+fn procurar_sp(raiz: &Path, slug: &str) -> Option<PathBuf> {
+    let mut filas: Vec<PathBuf> = std::fs::read_dir(raiz)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.is_dir() && p.join("fila.json").is_file())
+        .collect();
+    filas.sort();
+    filas.into_iter().map(|d| d.join(format!("{slug}.json"))).find(|p| p.is_file())
+}
+
+/// `AAAA-MM-DDTHH:MM:SS` em UTC (o Python usa hora local; o campo é informativo e o registo é best-effort).
+fn iso_agora() -> String {
+    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let d = kf_sp::sp_list::Data::de_epoca(s);
+    let r = s % 86_400;
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", d.0, d.1, d.2, r / 3600, r % 3600 / 60, r % 60)
+}
+
+/// Porte de `pr_fechar._bloquear` (via `sp_painel_estado.transitar`): põe `bloqueado` + motivo no estado
+/// do SP, escrita atómica. Best-effort: sem transição completa (locking/teto), falha só avisa — o rc 11 trava o merge.
+fn bloquear_nativo(slug: &str, motivo: &str) {
+    if slug.is_empty() {
+        return;
+    }
+    let aviso = |e: &str| eprintln!("aviso: bloqueado não registado ({e})");
+    let Some(p) = procurar_sp(&raiz_sp(), slug) else {
+        aviso(&format!("slug desconhecido: {slug}"));
+        return;
+    };
+    let Ok(txt) = std::fs::read_to_string(&p) else { return aviso("estado ilegível") };
+    let Ok(mut v) = serde_json::from_str::<Value>(&txt) else { return aviso("estado ilegível") };
+    let Some(o) = v.as_object_mut() else { return aviso("estado ilegível") };
+    o.insert("estado".into(), Value::String("bloqueado".into()));
+    o.insert("msg".into(), Value::String(motivo.into()));
+    o.insert("fim".into(), Value::Null); // `bloqueado` não é estado final
+    o.insert("atualizado".into(), Value::String(iso_agora()));
+    // `guardar`: temporário com o pid + replace (indent=1 no Python; aqui 2 espaços, só cosmético)
+    let tmp = p.with_file_name(format!("{}.{}.tmp", p.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+    let write = std::fs::write(&tmp, serde_json::to_string_pretty(&v).unwrap_or_default()).and_then(|()| std::fs::rename(&tmp, &p));
+    if let Err(e) = write {
+        let _ = std::fs::remove_file(&tmp);
+        aviso(&e.to_string());
     }
 }
 
@@ -220,9 +270,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let mut vigia = |p: &str, rp: &str| {
         watch(p, Some(rp), &wo, &mut f2, &mut |d| std::thread::sleep(d), &mut || t0.elapsed(), &mut |l| println!("{l}"))
     };
-    let mut gates = |rp: &str| gates_ponte(rp);
-    let repo2 = repo.clone();
-    let mut bloq = move |slug: &str, m: &str| bloquear_ponte(&repo2, slug, m);
+    let cfg_g = cfg.clone();
+    let mut gates = |rp: &str| gates_nativos(rp, &cfg_g);
+    let mut bloq = |slug: &str, m: &str| bloquear_nativo(slug, m);
     let mut merge = |p: &str, e: &str, rp: &str| gh_merge(p, e, rp);
     let mut ef = Efeitos { fetch: &mut f1, watch: &mut vigia, gates: &mut gates, bloquear: &mut bloq, merge: &mut merge };
     let (rc, msg) = fechar(&r, &repo, &cfg, &o, &mut ef);
