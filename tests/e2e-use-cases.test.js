@@ -64,8 +64,15 @@ function transcripts(sb) {
 }
 
 function commitTudo(sb) {
-  sb.git("add", "-A");
-  ok(sb.git("commit", "-qm", "base"), "git commit");
+  // No Windows o git falha às vezes com 128 (`index.lock` apanhado por antivírus/indexador): repetir.
+  let r;
+  for (let i = 0; i < 5; i++) {
+    sb.git("add", "-A");
+    r = sb.git("commit", "-qm", "base");
+    if (r.status !== 128) break;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200 * (i + 1));
+  }
+  ok(r, "git commit");
 }
 
 // ---------- fluxo normal ----------
