@@ -23,6 +23,7 @@ kf_erros.py
 kf_factory.py
 kf_git.py
 kf_ligados.py
+kf_link.py
 kf_nomes.py
 kf_orcamento.py
 kf_painel_hook.py

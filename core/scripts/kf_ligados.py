@@ -1,6 +1,6 @@
 """Ficheiros do motor ligados ao pacote kaizen-flow (fonte única: `core/scripts` do pacote).
 
-Localiza o pacote e a config do vault (usado por `kf_link.py`, `sp-fechar.py` e `skill-refs.py`).
+Localiza o pacote e a config do vault (usado por `kf_link.py` e `sp-fechar.py`).
 Sem o pacote no disco, nada é exigido.
 
 Uso: módulo importado por sp-fechar.py e pelo teste de fonte do vault; sem execução direta
