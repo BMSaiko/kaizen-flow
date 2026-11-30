@@ -137,7 +137,7 @@ def test_copia_identica_ao_clone_vira_link_e_divergente_fica(tmp_path):
 def test_copia_antiga_do_manifesto_legado_e_substituida(tmp_path):
     import hashlib
     core, vault = _vault_completo(tmp_path)
-    (vault / "scripts" / "a.py").write_text("A antigo\n", encoding="utf-8")
+    (vault / "scripts" / "a.py").write_bytes(b"A antigo\n")
     h = hashlib.sha256(b"A antigo\n").hexdigest()
     (vault / ".kaizen-sync.json").write_text(json.dumps({"scripts/a.py": h}), encoding="utf-8")
     assert kf_link.aplicar(core, vault).divergentes == []
