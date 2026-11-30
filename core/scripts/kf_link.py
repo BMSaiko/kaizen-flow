@@ -186,9 +186,14 @@ def aplicar(core: str | Path, vault: str | Path) -> Resultado:
     return r
 
 
-def _vault_do_script():
+def _vault_do_script() -> Path:
     """Raiz do vault pelo caminho do script SEM seguir symlinks (o script é um link para o clone)."""
     return Path(os.path.abspath(__file__)).parent.parent
+
+
+def _com_vault(args: list[str]) -> list[str]:
+    """Acrescenta `--vault` (o do script, sem seguir symlinks) se não vier nos argumentos."""
+    return list(args) if "--vault" in args else [*args, "--vault", str(_vault_do_script())]
 
 
 def main(argv: list[str]) -> int:
@@ -216,11 +221,9 @@ def main(argv: list[str]) -> int:
     return 1 if r.divergentes else 0
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     import kf_shim
-    _args = sys.argv[1:]
-    if "--vault" not in _args:
-        _args += ["--vault", str(_vault_do_script())]
+    _args = _com_vault(sys.argv[1:])
     _rc = kf_shim.delegar("link", _args)
     if _rc is not None:
         sys.exit(_rc)
