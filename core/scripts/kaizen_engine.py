@@ -23,7 +23,14 @@ from sp_carregar import carregar  # noqa: E402
 
 def load(name: str) -> ModuleType:
     """Carrega `scripts/<name>.py` (nome com hífen incluído) uma só vez por processo."""
-    return carregar(HERE / f"{name}.py", name.replace("-", "_"))
+    alvo = HERE / f"{name}.py"
+    if not alvo.is_file():
+        # peça só do repo ligado (symlink do motor): procurar no `sys.path` o irmão que HERE não tem
+        for d in sys.path:
+            if d and (Path(d) / f"{name}.py").is_file():
+                alvo = Path(d) / f"{name}.py"
+                break
+    return carregar(alvo, name.replace("-", "_"))
 
 
 def relocate(src: str | PathLike[str], dst: str | PathLike[str]) -> None:
