@@ -42,7 +42,7 @@ import kaizen_engine  # noqa: E402
 import sp_indice  # noqa: E402
 
 _kc = kaizen_engine.load("kaizen_config")
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(os.path.abspath(__file__)).parent.parent
 
 
 def default_root(repo: Path = REPO) -> Path:
@@ -437,7 +437,7 @@ def envelhecer_aviso(args: argparse.Namespace, explicit_root: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Lista SPs pendentes (TODO e Doing)")
     ap.add_argument("--tree-closed", metavar="SLUG", help="checklist de fecho da árvore a que o SP pertence (rc 0 fechada, 1 falhas, 2 slug desconhecido)")
-    ap.add_argument("--repo", default=str(Path(__file__).resolve().parent.parent), help=argparse.SUPPRESS)
+    ap.add_argument("--repo", default=str(Path(os.path.abspath(__file__)).parent.parent), help=argparse.SUPPRESS)
     ap.add_argument("--sort", choices=("priority", "created", "status"), default="status")
     ap.add_argument("--reverse", action="store_true")
     ap.add_argument("--project")

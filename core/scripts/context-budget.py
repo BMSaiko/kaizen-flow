@@ -15,7 +15,7 @@ from pathlib import Path
 
 TOTAL_LIMIT = 15 * 1024
 FILE_LIMITS = {"CLAUDE.md": 1024, "AGENTS.md": 7 * 1024, "MEMORY.md": 3584}
-ROOT = Path(os.environ.get("KF_BUDGET_ROOT") or Path(__file__).resolve().parent.parent)
+ROOT = Path(os.environ.get("KF_BUDGET_ROOT") or Path(os.path.abspath(__file__)).parent.parent)
 WORKTREE_GITDIR = re.compile(r"gitdir:\s*(.+?)[/\\]\.git[/\\]worktrees[/\\]")
 DESCRIPTION = re.compile(r"^description:\s*(.*)$", re.MULTILINE)
 

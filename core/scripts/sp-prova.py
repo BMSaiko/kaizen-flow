@@ -8,6 +8,7 @@ este script; assim não há `$` nem crases numa linha de comando que peça aprov
 Copia bytes (preserva CRLF); recusa nomes com separadores e não sobrescreve sem --forcar.
 rc: 0 ok, 1 erro
 """
+import os
 import argparse
 import re
 import shutil
@@ -48,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("nome")
     ap.add_argument("--arquivo", required=True, help="ficheiro com o texto")
     ap.add_argument("--project", default="kaizenflow")
-    ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
+    ap.add_argument("--root", default=str(Path(os.path.abspath(__file__)).parent.parent))
     ap.add_argument("--forcar", action="store_true")
     args = ap.parse_args(argv)
     try:

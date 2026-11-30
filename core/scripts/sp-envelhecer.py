@@ -10,6 +10,7 @@ Uso:
   python -I scripts/sp-envelhecer.py --hook       # SessionStart: --apply + commit/push autónomo, 1x/dia (selo)
 rc: 0
 """
+import os
 import argparse
 import re
 import sys
@@ -20,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sp_indice  # noqa: E402
 import sp_list_mod  # noqa: E402  (carrega sp-list.py)
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(os.path.abspath(__file__)).parent.parent
 STEP_DAYS = 14
 ORDER = ["P3", "P2", "P1"]
 

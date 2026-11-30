@@ -23,6 +23,7 @@ SP `ui: sim` com `--repo`: junta `ds-lint` (bloqueante) e `ds-verify` (bloqueant
 Perfil `qualidade`: gates `bloqueantes` juntam-se aos do SP (sem duplicar) e travam; `consultivos` correm no fim, só registam.
 rc: 0 gates verdes (consultivos à parte), 1 gate bloqueante falhou, 2 erro de uso ou gates inválidos
 """
+import os
 import argparse
 import hashlib
 import json
@@ -45,8 +46,8 @@ DEFAULT_TIMEOUT = 300
 RC_SEM_COMANDO = 3  # fase de testes sem `test.cmd` na config
 RC_LIMITE = 4  # fase de testes: max_tentativas atingido com `gate-falha` em parar_se
 TESTES_HEADING = "## Testes"
-HERE_REPO = Path(__file__).resolve().parent.parent
-CACHE_PATH = Path(__file__).resolve().parent.parent / ".sp-gates-cache.json"
+HERE_REPO = Path(os.path.abspath(__file__)).parent.parent
+CACHE_PATH = Path(os.path.abspath(__file__)).parent.parent / ".sp-gates-cache.json"
 FORBIDDEN = (
     (re.compile(r"(?<![\w-])--force(?![\w-])|\bgit\s+push\b.*\s-f\b"), "--force"),
     (re.compile(r"\bgit\s+reset\s+--hard\b"), "git reset --hard"),

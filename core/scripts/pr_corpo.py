@@ -9,6 +9,7 @@ rc 0 ok, 1 `kaizen audit` com hits (só repos com bin/kaizen.js), 2 review não 
 Nunca acrescenta atribuição a agentes.
 rc: 0 ok, 2 review não aprovado, 3 política `pergunta`, 4 política não é `auto`, 5 corpo sem feito/prova, 6 base ambígua
 """
+import os
 import argparse
 import json
 import re
@@ -22,7 +23,7 @@ from pathlib import Path
 import kf_git  # noqa: E402
 import sp_leitura  # noqa: E402
 
-RAIZ = Path(__file__).resolve().parent.parent
+RAIZ = Path(os.path.abspath(__file__)).parent.parent
 TEMPLATE = next((p for p in (RAIZ / ".claude" / "skills" / "pr-fase" / "PR_TEMPLATE.md", RAIZ / "skills" / "pr-fase" / "PR_TEMPLATE.md") if p.exists()), None)
 TEMPLATE_FALLBACK = "## O que foi feito\n{feito}\n\n## Decisões tomadas\n{decisoes}\n\n## O que ficou por fazer\n{por_fazer}\n\n## Prova\n{prova}\n"
 

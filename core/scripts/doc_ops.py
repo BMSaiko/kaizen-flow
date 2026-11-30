@@ -6,6 +6,7 @@ são aliases finos obsoletos que reexportam este módulo.
 Uso: módulo importado por sp-list.py e sp-move.py (`--tipo dr|dp`); sem execução direta
 rc: n/a (listar devolve 0; erros por exceção)
 """
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -15,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
 
 _kc = kaizen_engine.load("kaizen_config")
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(os.path.abspath(__file__)).parent.parent
 
 TYPES = ("dr", "dp")
 ORDER = ("Doing", "TODO", "Done")
