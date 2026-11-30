@@ -2,8 +2,9 @@
 
 Uso: python -I scripts/modelos.py [--config F] list | get <papel> [--json|--cadeia] | michi <nivel> [--json] | args <papel>
                                   | set <papel> <modelo|alias> [--effort low|medium|high|xhigh|max]
-                                  | sync [--check]
+                                  | sync [--check] | local status | local use <kaizen|pai>
 `sync` escreve model:/effort: no frontmatter dos ficheiros em "alvos" (por papel); `set` corre-o no fim.
+`local use` escolhe o perfil dos modelos locais (`locais` em modelos.json): kaizen = kf-* mapeados para os aliases do servidor do pai; pai = todos os que ele serve. Reescreve o provider `basalt` do pi.
 rc: 0 ok; 1 sync --check com drift; 2 papel/effort inválido, config ou alvo em falta/ilegível
 """
 import argparse
@@ -127,6 +128,14 @@ def contexto_efetivo(data: dict[str, Any]) -> int | None:
     return v
 
 
+def local_alias(data: dict[str, Any], nome: str) -> str:
+    """Traduz um nome kaizen (kf-rapido...) para o alias real do servidor no perfil local ativo (`locais.ativo`).
+    Sem `locais`, nome fora do perfil ou perfil sem mapa (`pai`): devolve o nome tal como veio."""
+    locais = data.get("locais") or {}
+    perfil = (locais.get("perfis") or {}).get(locais.get("ativo")) or {}
+    return str(perfil.get(nome, nome)) if isinstance(perfil, dict) else nome
+
+
 def pi_cmd(data: dict[str, Any], nome: str = "michi-exec", env: Mapping[str, str] | None = None) -> list[str]:
     """Comando base do `pi` para o papel: `pi.provider` + `pi.papeis.<nome>`; KF_PI_PROVIDER/KF_PI_MODEL sobrepõem.
     Sem perfil falha (nunca cai no modelo por defeito do pi)."""
@@ -139,6 +148,8 @@ def pi_cmd(data: dict[str, Any], nome: str = "michi-exec", env: Mapping[str, str
     if not provider or not modelo:
         raise ModelosError(f"perfil do pi em falta para '{nome}': definir pi.provider e pi.papeis.{nome} em modelos.json "
                            "ou KF_PI_PROVIDER/KF_PI_MODEL")
+    if provider == "basalt":
+        modelo = local_alias(data, str(modelo))
     return ["pi", "--provider", str(provider), "--model", str(modelo)]
 
 
@@ -194,6 +205,8 @@ def resolve_model(data: dict[str, Any], modelo: str) -> tuple[list[str], str | N
     para o comando de lançamento: ['claude', '--model', M, '--effort', E] ou ['pi', '--provider', P, '--model', M].
     Devolve (comando, aviso|None). Modelo desconhecido falha com ModelosError."""
     modelos = data.get("modelos", {})
+    if modelo not in modelos and modelo.startswith("basalt:"):
+        modelos = {**modelos, modelo: {"harness": "pi", "provider": "basalt", "model": modelo.split(":", 1)[1]}}
     if modelo not in modelos:
         raise ModelosError(f"modelo desconhecido: {modelo} (conhecidos: {', '.join(modelos)})")
     m = modelos[modelo]
@@ -211,7 +224,8 @@ def resolve_model(data: dict[str, Any], modelo: str) -> tuple[list[str], str | N
             aviso = "aviso: modelo free (OpenRouter)"
             if uso is not None and uso >= FREE_AVISO:
                 aviso = f"aviso: quota free do OpenRouter a {uso:.0%} (limite diário perto)"
-        return ["pi", "--provider", provider, "--model", m["model"]], aviso
+        alvo = local_alias(data, m["model"]) if provider == "basalt" else m["model"]
+        return ["pi", "--provider", provider, "--model", alvo], aviso
     raise ModelosError(f"modelo '{modelo}': harness desconhecido '{harness}' (esperado: claude|pi)")
 
 
@@ -275,6 +289,65 @@ def sync(path: str | Path, check: bool = False) -> list[str]:
     return diff
 
 
+PI_MODELS = Path(os.environ.get("PI_MODELS") or Path.home() / ".pi" / "agent" / "models.json")
+
+
+def local_servidor(data: dict[str, Any]) -> dict[str, Any]:
+    locais = data.get("locais")
+    if not isinstance(locais, dict) or not locais.get("servidor") or not isinstance(locais.get("perfis"), dict):
+        raise ModelosError("modelos.json sem `locais` (servidor + perfis)")
+    return locais
+
+
+def local_listar(url: str, timeout: float = 5.0) -> list[str]:
+    """Aliases que o servidor (Basalt, OpenAI-compatível) serve agora; [] se não responde."""
+    from urllib.request import urlopen
+    try:
+        with urlopen(url.rstrip("/") + "/models", timeout=timeout) as r:  # noqa: S310 (LAN, http)
+            return [m["id"] for m in json.load(r)["data"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def local_pi_provider(locais: dict[str, Any], perfil: str, servidos: list[str]) -> dict[str, Any]:
+    """Provider `basalt` do pi para o perfil: kaizen expõe só os kf-* mapeados; `pai` (sem mapa) expõe tudo o que o servidor serve."""
+    mapa = locais["perfis"][perfil]
+    if isinstance(mapa, dict) and mapa:
+        modelos = [{"id": alias, "name": kf} for kf, alias in mapa.items()]
+    else:
+        modelos = [{"id": a} for a in servidos]
+    return {"baseUrl": locais["servidor"], "api": "openai-completions", "apiKey": "local", "models": modelos}
+
+
+def _cmd_local(ns: argparse.Namespace, data: dict[str, Any]) -> int:
+    locais = local_servidor(data)
+    perfis = locais["perfis"]
+    servidos = local_listar(locais["servidor"])
+    if ns.acao == "status":
+        print(f"servidor {locais['servidor']}: {'a responder, ' + str(len(servidos)) + ' modelos' if servidos else 'SEM resposta'}")
+        for nome, mapa in perfis.items():
+            print(f"{'*' if nome == locais.get('ativo') else ' '} {nome}: " + (", ".join(f"{k}={v}" for k, v in mapa.items()) if mapa else "todos os do servidor"))
+        falta = [a for mapa in perfis.values() if mapa for a in mapa.values() if servidos and a not in servidos]
+        for a in sorted(set(falta)):
+            print(f"aviso: alias '{a}' do perfil não existe no servidor", file=sys.stderr)
+        return 0
+    if ns.perfil not in perfis:
+        raise ModelosError(f"perfil desconhecido: {ns.perfil} (há: {', '.join(perfis)})")
+    if not servidos and not perfis[ns.perfil]:
+        raise ModelosError("perfil sem mapa e servidor sem resposta: não há lista de modelos para o pi")
+    locais["ativo"] = ns.perfil
+    save(ns.config, data)
+    try:
+        pim = json.loads(PI_MODELS.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        pim = {}
+    pim.setdefault("providers", {})["basalt"] = local_pi_provider(locais, ns.perfil, servidos)
+    PI_MODELS.parent.mkdir(parents=True, exist_ok=True)
+    PI_MODELS.write_text(json.dumps(pim, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"perfil local: {ns.perfil} ({len(pim['providers']['basalt']['models'])} modelos no pi, {PI_MODELS})")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Modelo/effort por papel")
     ap.add_argument("--config", default=str(DEFAULT))
@@ -296,6 +369,9 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("papel")
     s.add_argument("modelo")
     s.add_argument("--effort")
+    lo = sub.add_parser("local", help="perfil dos modelos locais (Basalt): status | use <perfil>")
+    lo.add_argument("acao", choices=("status", "use"))
+    lo.add_argument("perfil", nargs="?", default="")
     y = sub.add_parser("sync")
     y.add_argument("--check", action="store_true")
     return ap
@@ -372,6 +448,7 @@ _COMANDOS = {
     "resolve-model": _cmd_resolve_model,
     "set": _cmd_set,
     "sync": _cmd_sync,
+    "local": _cmd_local,
 }
 
 

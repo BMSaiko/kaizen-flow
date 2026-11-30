@@ -110,5 +110,8 @@
   ],
   "native": [
     "rust"
+  ],
+  "vaultSkip": [
+    ".claude/modelos.json"
   ]
 }

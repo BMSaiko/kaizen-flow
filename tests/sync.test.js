@@ -51,11 +51,10 @@ test("plan lista peças em falta e avisa de scripts relacionados fora do pacote"
   const v = fakeVault();
   fs.rmSync(path.join(v, "scripts", "handoff.py"));
   fs.rmSync(path.join(v, ".claude", "skills", "swot"), { recursive: true });
-  fs.rmSync(path.join(v, ".claude", "modelos.json"));
   put(v, "scripts/handoff-extra.py");
   put(v, "scripts/limpa-cache.py");
   const { missing, unlisted } = plan(v);
-  assert.deepStrictEqual(missing.sort(), [".claude/modelos.json", ".claude/skills/swot", "scripts/handoff.py"]);
+  assert.deepStrictEqual(missing.sort(), [".claude/skills/swot", "scripts/handoff.py"]);
   assert.deepStrictEqual(unlisted, ["scripts/handoff-extra.py"]);
 });
 
@@ -234,6 +233,27 @@ test("--to-vault --check: 0 com o vault igual, 1 com a lista quando difere; não
   assert.strictEqual(bad.status, 1);
   assert.match(bad.stdout, /difere: \.claude\/skills\/michi\/SKILL\.md/);
   assert.strictEqual(fs.readFileSync(path.join(v, ".claude/skills/michi/SKILL.md"), "utf8"), "outra coisa");
+});
+
+test("vaultSkip: a config pessoal não entra no plan, não é escrita pelo --to-vault e nunca é apagada como órfã", () => {
+  const { parts, missing } = plan(fakeVault());
+  assert.ok(!parts.some(([, to]) => to === ".claude/modelos.json"), "plan não copia .claude/modelos.json");
+  assert.ok(!missing.includes(".claude/modelos.json"), "plan não exige .claude/modelos.json");
+
+  const { v, kzr } = synced();
+  assert.strictEqual(kzr("--to-vault").status, 0); // cria o manifesto do vault
+  put(v, ".claude/modelos.json", JSON.stringify({ locais: { servidor: "http://192.168.1.237:1234/v1" } }));
+  const man = JSON.parse(fs.readFileSync(path.join(v, ".kaizen-sync.json"), "utf8"));
+  man[".claude/modelos.json"] = "hash-de-sync-antigo"; // legado: a peça já esteve no manifesto
+  fs.writeFileSync(path.join(v, ".kaizen-sync.json"), JSON.stringify(man));
+
+  const check = kzr("--to-vault", "--check");
+  assert.strictEqual(check.status, 0, check.stdout + check.stderr);
+  const r = kzr("--to-vault");
+  assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  assert.match(fs.readFileSync(path.join(v, ".claude/modelos.json"), "utf8"), /192\.168\.1\.237/, "dados pessoais intactos");
+  const after = JSON.parse(fs.readFileSync(path.join(v, ".kaizen-sync.json"), "utf8"));
+  assert.ok(!(".claude/modelos.json" in after), "fica fora do manifesto");
 });
 
 test("--to-vault recusa peça editada no vault desde o último sync e --force sobrescreve", () => {

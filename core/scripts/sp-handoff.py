@@ -38,7 +38,7 @@ from pathlib import Path
 import kaizen_engine  # noqa: E402
 import painel_backend  # noqa: E402
 from handoff_pane import (ENTER_GAP, SEND_DELAY, SEND_GAP, HandoffError, _argvs, _copy, check_prompt,  # noqa: E402,F401
-                          detect_backend, enter_argv, launch_detached, pane_exists, pane_id, prompt_has_text, read_screen, run_hidden,
+                          agente_painel, detect_backend, enter_argv, launch_detached, pane_exists, pane_id, prompt_has_text, read_screen, run_hidden,
                           send_argv, send_comandos, send_lines, tmux_enter_argv, tmux_send_argv)
 from handoff_spawn import MAX_SPAWN, spawn  # noqa: E402,F401
 from sp_progresso import (MAX_BODY_LINES, SP_SECTION_RE, _agent_claims, check_delta, exigir_reflect, fase_corrente,  # noqa: E402,F401
@@ -63,7 +63,13 @@ def sp_root_for(agent, cwd=None, run=run_hidden):
 HARNESSES = {
     "claude": ("/clear ", "/michi {sp}"),  # espaço final fecha o menu de sugestões
     "codex": ("/new", "Follow .agents/skills/michi/SKILL.md on {sp}"),
+    # pi: sem slash do michi; lê a skill e corre-a; a extensão kf-context repõe o modelo no /new
+    "pi": ("/new", "Lê .claude/skills/michi/SKILL.md e executa o michi sobre {sp}, a partir da secção ## Progresso."),
 }
+
+
+def _harness_defeito(explicito, env=None):
+    return explicito or agente_painel(env)
 
 
 def modelo_nivel(nivel):
@@ -142,7 +148,7 @@ def _parser():
     ap.add_argument("--file", help="ficheiro com o corpo do progresso (com --write)")
     ap.add_argument("--pane", help="painel do multiplexer (default: $HERDR_PANE_ID, $WEZTERM_PANE ou $TMUX_PANE)")
     ap.add_argument("--backend", choices=BACKENDS, help="default: deteção automática; sem painel, clipboard")
-    ap.add_argument("--harness", choices=tuple(HARNESSES), default="claude", help="comando de retoma (default: claude)")
+    ap.add_argument("--harness", choices=tuple(HARNESSES), help="comando de retoma (default: pi se o painel corre pi, senão claude)")
     ap.add_argument("--dry-run", action="store_true", help="com --launch ou --spawn: só mostra, sem efeitos")
     ap.add_argument("--auto", action="store_true", help="com --launch: modo do context-guard, exige SP em TODO ou Doing")
     ap.add_argument("--nivel", help="com --launch: escalada de modelo, `/model` do nível (simples|default|complexo|critico) antes do /michi")
@@ -223,6 +229,7 @@ def _verificar_reflect(args):
 
 def main(argv=None):
     args = _parser().parse_args(argv)
+    args.harness = _harness_defeito(args.harness)
     try:
         args.root = args.root or str(sp_root_for(worktree_agent()))
         if args.auto:
