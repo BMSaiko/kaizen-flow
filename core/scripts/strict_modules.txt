@@ -67,3 +67,4 @@ core/scripts/kf_ship_testes_guard.py
 core/scripts/kf_erros.py
 core/scripts/kf_nomes.py
 core/scripts/sp_testlib.py
+~core/scripts/sp_disco.py
