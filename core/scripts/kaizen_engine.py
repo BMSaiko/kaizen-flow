@@ -9,6 +9,7 @@ from pathlib import Path as _P
 import sys as _s
 _s.path.insert(0, str(_P(__file__).resolve().parent))
 from painel_backend import run_hidden  # noqa: E402
+import os
 import sys
 from collections.abc import Callable, Mapping
 from os import PathLike
@@ -26,7 +27,9 @@ def load(name: str) -> ModuleType:
     alvo = HERE / f"{name}.py"
     if not alvo.is_file():
         # peça só do repo ligado (symlink do motor): procurar no `sys.path` o irmão que HERE não tem
-        for d in sys.path:
+        # (com `-I` o sys.path não tem a pasta do script: usar também a de `sys.argv[0]`, sem seguir symlinks)
+        pastas = [*sys.path, os.path.dirname(os.path.abspath(sys.argv[0])) if sys.argv and sys.argv[0] else ""]
+        for d in pastas:
             if d and (Path(d) / f"{name}.py").is_file():
                 alvo = Path(d) / f"{name}.py"
                 break
