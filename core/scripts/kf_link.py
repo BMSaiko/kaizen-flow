@@ -1,7 +1,7 @@
 """Liga peças do kaizen-flow ao vault por symlink (substitui o /kaizen-sync).
 
 `ligar` cria o link; `verificar` devolve ok|ausente|divergente. `plano`/`estado`/`aplicar` tratam o `core/` inteiro:
-peças sem marcadores viram symlinks; as com `{{userName}}`... são geradas com render (hash em `.kf-link.json`).
+peças sem marcadores viram symlinks; as com marcadores de nome são geradas com render (hash em `.kf-link.json`).
 Nunca apaga nem pisa um ficheiro editado no vault.
 """
 from __future__ import annotations

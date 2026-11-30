@@ -62,7 +62,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | rust | 81b36e4c14f454beb1da5892e3197ae93a92325a3c09265429b5f67e896e0545 | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `KF_RS=guard`; shlex posix e realpath à mão; `.py` é shim `kf_shim` |
 | `kf_ligados.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-fechar e teste de fonte (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_link.py` | rust | 0759b044e67b004e160500eaffa3db4dd06e376921927f363f948b34ec7fbf53 | portado em `kf link` (crate `kf-link`: `--check`/`--apply`; paridade em `test_kf_link_parity.py`); `KF_RS=link`; a lib Python fica para `sp-fechar`; `.py` é shim no `__main__` |
+| `kf_link.py` | rust | 1f8728991e25a2ace4470f7471e6c70569227e7cd660f3d6d1ff3b069c05b09c | portado em `kf link` (crate `kf-link`: `--check`/`--apply`; paridade em `test_kf_link_parity.py`); `KF_RS=link`; a lib Python fica para `sp-fechar`; `.py` é shim no `__main__` |
 | `kf_nomes.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 4 módulos de painéis (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_painel_hook.py` | python |  |  |
 | `kf_quality.py` | python |  |  |

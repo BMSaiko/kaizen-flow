@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
+_U = "{{" + "userName}}"  # sem literal: o vault renderizaria este ficheiro
+_A = "{{" + "agentName}}"
 sys.path.insert(0, str(SCRIPTS))
 import kf_link  # noqa: E402
 
@@ -69,7 +71,7 @@ def _vault_completo(tmp_path):
     for rel, txt in {
         "scripts/a.py": "A\n",
         "scripts/__pycache__/x.pyc": "lixo",
-        "commands/sp.md": "Olá {{userName}}, sou {{agentName}}\n",
+        "commands/sp.md": "Olá " + _U + ", sou " + _A + "\n",
         "skills/michi/SKILL.md": "michi\n",
         "pi/ext.ts": "ext\n",
         ".claude/modelos.json": "{}\n",
@@ -113,7 +115,7 @@ def test_aplicar_liga_renderiza_e_preserva_so_vault(tmp_path):
 def test_render_regenera_depois_do_pull_mas_nao_pisa_edicao_do_vault(tmp_path):
     core, vault = _vault_completo(tmp_path)
     kf_link.aplicar(core, vault)
-    (core / "commands" / "sp.md").write_text("v2 {{userName}}\n", encoding="utf-8")
+    (core / "commands" / "sp.md").write_text("v2 " + _U + "\n", encoding="utf-8")
     assert kf_link.estado(core, vault) == {".claude/commands/sp.md": "desatualizado"}
     assert kf_link.aplicar(core, vault).divergentes == []
     sp = vault / ".claude" / "commands" / "sp.md"

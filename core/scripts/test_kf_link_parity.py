@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 from test_parity import ROOT, _kf_bin
+_U = "{{" + "userName}}"  # sem literal: o vault renderizaria este ficheiro
+_S = "{{" + "agentSlug}}"
 
 HERE = Path(__file__).resolve().parent
 PY = [sys.executable, "-I", str(HERE / "kf_link.py")]
@@ -19,7 +21,7 @@ def cenario(base: Path) -> tuple[Path, Path]:
     core, vault = base / "core", base / "vault"
     for rel, t in {
         "scripts/a.py": "a", "scripts/b.py": "b", "scripts/c.py": "c",
-        "commands/c.md": "olá {{userName}} ({{agentSlug}})", "skills/s/SKILL.md": "x",
+        "commands/c.md": "olá " + _U + " (" + _S + ")", "skills/s/SKILL.md": "x",
         "scripts/__pycache__/x.pyc": "x",
     }.items():
         (core / rel).parent.mkdir(parents=True, exist_ok=True)
