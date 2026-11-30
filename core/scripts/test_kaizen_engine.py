@@ -115,3 +115,10 @@ def test_load_procura_irmao_no_sys_path(tmp_path, monkeypatch):
     assert ke.load("so_do_repo").VALOR == 7
     with pytest.raises(FileNotFoundError):
         ke.load("nao_existe_em_lado_nenhum")
+
+
+def test_load_usa_pasta_do_argv0(tmp_path, monkeypatch):
+    """Com `-I` o sys.path não tem a pasta do script ligado: sys.argv[0] (sem resolver) serve."""
+    (tmp_path / "so_do_argv.py").write_text("VALOR = 9\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", [str(tmp_path / "script-ligado")])
+    assert ke.load("so_do_argv").VALOR == 9
