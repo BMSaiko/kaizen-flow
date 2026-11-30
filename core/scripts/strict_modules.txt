@@ -22,6 +22,7 @@ core/scripts/sp_list_mod.py
 core/scripts/test_pr_fechar_ponte.py
 core/scripts/wt_redirect.py
 # dívida declarada (tocado sem ser strict; remover quando passar a strict)
+~core/scripts/conftest.py
 ~core/scripts/kaizen_hooks.py
 ~core/scripts/kf_release.py
 ~core/scripts/michi-checkpoint.py

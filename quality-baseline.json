@@ -127,9 +127,6 @@
   "PLR0913": 4,
   "mypy": 1
  },
- "core/scripts/sp_indice.py": {
-  "mypy": 2
- },
  "core/scripts/sp_journal.py": {
   "PLR0913": 1,
   "mypy": 5
@@ -154,9 +151,6 @@
  },
  "core/scripts/test_sp_organize.py": {
   "PLR0913": 1
- },
- "core/scripts/test_sp_painel_estado.py": {
-  "mypy": 1
  },
  "core/scripts/test_sp_resumo.py": {
   "PLR0913": 1
@@ -184,9 +178,6 @@
   "PLR0913": 1
  },
  "usage/kaizen_usage.py": {
-  "PLR0913": 1
- },
- "core/scripts/sp_testlib.py": {
   "PLR0913": 1
  }
 }

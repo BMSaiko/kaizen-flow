@@ -242,10 +242,15 @@ test("UC-018 kaizen audit falha com dados pessoais", T, comSandbox({}, (sb) => {
 test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, comSandbox({}, (sb) => {
   const { rel } = novoSp(sb);
   const antes = sb.ler(rel);
-  const r = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9");
-  ok(r, "dry-run");
-  assert.match(r.stdout, /\/clear/);
-  assert.match(r.stdout, /michi/);
+  const claude = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "claude");
+  ok(claude, "dry-run claude");
+  assert.match(claude.stdout, /\/clear/);
+  assert.match(claude.stdout, /michi/);
+  const pi = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "pi");
+  ok(pi, "dry-run pi");
+  assert.match(pi.stdout, /\/new/);
+  assert.match(pi.stdout, /michi\/SKILL\.md/);
+  assert.doesNotMatch(pi.stdout, /\/clear/);
   assert.strictEqual(sb.ler(rel), antes, "SP intacto");
 }));
 
