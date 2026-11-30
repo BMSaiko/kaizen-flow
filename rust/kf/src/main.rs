@@ -144,6 +144,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("link") => {
+            let (out, err, rc) = kf_link::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("pr-corpo") => {
             let (out, err, rc) = kf_pr::run(&args[1..]);
             print!("{out}");
@@ -215,7 +221,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-resumo|sp-prova|plan-validate|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init|parity>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-resumo|sp-prova|plan-validate|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|link|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init|parity>");
             ExitCode::from(2)
         }
     }

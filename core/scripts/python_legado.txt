@@ -20,7 +20,6 @@ kf_errlog.py
 kf_erros.py
 kf_git.py
 kf_ligados.py
-kf_link.py
 kf_nomes.py
 kf_painel_hook.py
 kf_ponte.py

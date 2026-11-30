@@ -213,4 +213,11 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    import kf_shim
+    _args = sys.argv[1:]
+    if "--vault" not in _args:
+        _args += ["--vault", str(Path(__file__).resolve().parent.parent)]
+    _rc = kf_shim.delegar("link", _args)
+    if _rc is not None:
+        sys.exit(_rc)
     sys.exit(main(sys.argv[1:]))
