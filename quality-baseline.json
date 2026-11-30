@@ -127,9 +127,6 @@
   "PLR0913": 4,
   "mypy": 1
  },
- "core/scripts/sp_fila_testlib.py": {
-  "PLR0913": 1
- },
  "core/scripts/sp_indice.py": {
   "mypy": 2
  },
@@ -196,6 +193,9 @@
   "PLR0913": 1
  },
  "usage/kaizen_usage.py": {
+  "PLR0913": 1
+ },
+ "core/scripts/sp_testlib.py": {
   "PLR0913": 1
  }
 }

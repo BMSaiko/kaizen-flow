@@ -63,7 +63,7 @@ sp_carregar.py
 sp_disco.py
 sp_estado_base.py
 sp_estado_migracao.py
-sp_fila_testlib.py
+sp_testlib.py
 sp_indice.py
 sp_journal.py
 sp_leitura.py
