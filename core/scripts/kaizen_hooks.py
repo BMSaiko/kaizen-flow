@@ -27,7 +27,7 @@ class HookBlocked(Exception):
 
 
 def default_repo():
-    return Path(os.environ.get("KAIZEN_REPO") or Path(__file__).resolve().parent.parent)
+    return Path(os.environ.get("KAIZEN_REPO") or Path(os.path.abspath(__file__)).parent.parent)
 
 
 def _log(line):

@@ -14,6 +14,7 @@ rc: 0 ok, 1 erro, 3 secção «Dificuldades» vazia
 """
 from __future__ import annotations
 
+import os
 import argparse
 import re
 from pathlib import Path as _P
@@ -95,7 +96,7 @@ def gerar(text: str, slug: str, diff_stat: list[str] | None = None, gates: list[
 def _git_stat(base: str, cwd=None, desde_merge_base: bool = False) -> list[str]:
     """`git diff --stat <base>` (inclui a árvore de trabalho); repo externo: `<base>...HEAD`, só os commits do ramo."""
     ref = f"{base}...HEAD" if desde_merge_base else base
-    r = kf_git.run(cwd or HERE.parent, "diff", "--stat", ref, run=run_hidden)
+    r = kf_git.run(cwd or Path(os.path.abspath(__file__)).parent.parent, "diff", "--stat", ref, run=run_hidden)
     return r.stdout.splitlines() if r.returncode == 0 else []
 
 
@@ -130,7 +131,7 @@ def resolver(ref: str, project: str | None, roots, sp_list) -> tuple[Path | None
     if p.suffix == ".md":
         if not p.is_file():
             return None, f"SP não encontrado: {ref}", None
-        return p, sp_list.parse_frontmatter(p.read_text(encoding="utf-8")).get("slug") or p.stem, HERE.parent
+        return p, sp_list.parse_frontmatter(p.read_text(encoding="utf-8")).get("slug") or p.stem, Path(os.path.abspath(__file__)).parent.parent
     for root in roots:
         achados = sp_list.encontrar(sp_list.collect(sp_list.default_root(Path(root)), include_done=True), ref, project)
         if len(achados) > 1:
@@ -170,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     res = None
     if a.gates:
         res = sp_gates.run(sp_gates.parse_gates(text))
-    ext = repo_alvo(sp_gates.parse_gates(text), HERE.parent)
+    ext = repo_alvo(sp_gates.parse_gates(text), Path(os.path.abspath(__file__)).parent.parent)
     if ext:
         base = base_de(ext, a.base)
         print(gerar(text, slug, _git_stat(base, ext, desde_merge_base=True), res, 0, f"{ext} (base {base}...HEAD)"))

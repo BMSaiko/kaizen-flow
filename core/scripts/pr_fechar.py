@@ -16,6 +16,7 @@ tentativa < --max-tentativas: corrigir, commit+push e repetir com --tentativa n+
 Esgotadas as tentativas, conflito ou review pedida: SP `bloqueado` (motivo com o URL do PR), sem merge.
 Em rc≠0 não há merge; a linha final diz o motivo.
 """
+import os
 import argparse
 from pathlib import Path as _P
 import sys as _s
@@ -169,7 +170,7 @@ def fechar(pr, repo, watch_fn=None, fetch_fn=pr_watch.fetch, merge_fn=_gh_merge,
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pr")
-    ap.add_argument("--repo", default=str(HERE.parent))
+    ap.add_argument("--repo", default=str(Path(os.path.abspath(__file__)).parent.parent))
     ap.add_argument("--intervalo", type=int, default=60)
     ap.add_argument("--max-min", type=int, default=120)
     ap.add_argument("--sp", help="slug do SP onde registar `bloqueado` com o motivo")

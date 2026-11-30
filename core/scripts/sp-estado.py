@@ -16,6 +16,7 @@ Uso:
   python -I scripts/sp-estado.py --migrar [--antigo FICHEIRO] [--root DIR]
 rc: 0 ok, 1 SP não encontrado, transição inválida, sem vaga, slug desconhecido ou estado ilegível
 """
+import os
 import argparse
 import json
 import re
@@ -45,7 +46,7 @@ def section(text, prefix):
 
 def git_state():
     def run(*a):
-        r = kf_git.run(HERE.parent, *a, run=run_hidden)
+        r = kf_git.run(Path(os.path.abspath(__file__)).parent.parent, *a, run=run_hidden)
         return r.stdout.splitlines()
     return run("rev-parse", "--abbrev-ref", "HEAD")[:1] + run("status", "--short")
 
@@ -91,7 +92,7 @@ def estado(ref, root=None, project=None, git_lines=None, atras=None):
     if prog:
         out.append("progresso:")
         out += [f"  {l.strip()}" for l in prog]
-    n = atras if atras is not None else kf_git.atras_de(HERE.parent)
+    n = atras if atras is not None else kf_git.atras_de(Path(os.path.abspath(__file__)).parent.parent)
     if n:
         out.append(f"⚠ ramo {n} commits atrás de master: git merge master antes de criar SP")
     out.append(f"git: {ramo} · {len(ficheiros)} alterados")

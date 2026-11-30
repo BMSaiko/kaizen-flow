@@ -14,6 +14,7 @@ Uso:
   python -I scripts/sp-autor.py --avisar <slug> [--sp <SP.md>] [--backend auto|herdr|wezterm|tmux|background]
 rc: 0 painel aberto (ou dry-run / consume ok) · 1 erro · 2 sem vaga (pendente)
 """
+import os
 import argparse
 import contextlib
 import sys
@@ -251,7 +252,7 @@ def main(argv=None):
     ap.add_argument("--fechar", metavar="SLUG", help="fecha o painel do papel pelo backend ativo (usado pelo painel no fim)")
     ap.add_argument("--atual", action="store_true", help="com --fechar: sem pane no estado, fecha o painel atual")
     ap.add_argument("--papel", default=PAPEL, help="papel do painel a fechar (sp-autor|revisor)")
-    ap.add_argument("--cwd", default=str(Path(__file__).resolve().parent.parent), help="pasta do painel (defeito: o repo)")
+    ap.add_argument("--cwd", default=str(Path(os.path.abspath(__file__)).parent.parent), help="pasta do painel (defeito: o repo)")
     ap.add_argument("--backend", default="auto", help="auto (usa painelBackend)|herdr|wezterm|tmux|background")
     ap.add_argument("--modelos", help="modelos.json alternativo")
     ap.add_argument("--lote", metavar="MANIFESTO", help="ficheiro com linhas `sp|semente`: preenche-os um de cada vez, lançando o seguinte quando o painel termina")

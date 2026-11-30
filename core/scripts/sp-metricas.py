@@ -10,6 +10,7 @@ Uso: python -I scripts/sp-metricas.py <ficheiro-sp-em-Done>
      python -I scripts/sp-metricas.py --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)
 rc: 0 ok, 2 erro de uso
 """
+import os
 import re
 import statistics
 import sys
@@ -118,7 +119,7 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     if len(argv) == 2 and argv[0] == "--reflect":
-        root = Path(__file__).resolve().parent.parent
+        root = Path(os.path.abspath(__file__)).parent.parent
         table = root / REL
         text = table.read_text(encoding="utf-8") if table.exists() else ""
         print("\n".join(reflect(argv[1], custo_por_slug(), text)))
@@ -126,7 +127,7 @@ def main(argv=None):
     if len(argv) != 1:
         print(__doc__)
         return 2
-    root = Path(__file__).resolve().parent.parent
+    root = Path(os.path.abspath(__file__)).parent.parent
     dest = registar(root, argv[0])
     print(f"métricas: {dest}" if dest else "métricas: sem pasta de relatórios, ignorado")
     return 0

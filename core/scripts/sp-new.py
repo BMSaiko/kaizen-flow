@@ -14,6 +14,7 @@ Uso:
 Em `--children`, `b@complexo` fixa o `michi_modelo` do filho (simples|default|complexo|critico); `b:a` = b depende de a; `c:a+b` = c depende de a e b. Valida tudo antes de escrever.
 rc: 0 criado, 1 erro
 """
+import os
 import argparse
 import re
 import sys
@@ -27,7 +28,7 @@ import kf_git  # noqa: E402
 
 
 NIVEIS = ("simples", "default", "complexo", "critico")
-CONFIG_REPO = Path(__file__).resolve().parent.parent  # raiz com kaizen.config.json (testes fazem monkeypatch)
+CONFIG_REPO = Path(os.path.abspath(__file__)).parent.parent  # raiz com kaizen.config.json (testes fazem monkeypatch)
 
 
 def _modelo_sp_autor():
@@ -197,7 +198,7 @@ def check_master(project, slug, master_paths):
 
 
 def git_master():
-    root = Path(__file__).resolve().parent.parent
+    root = Path(os.path.abspath(__file__)).parent.parent
     return kf_git.atras_de(root), kf_git.ficheiros_em(root)
 
 

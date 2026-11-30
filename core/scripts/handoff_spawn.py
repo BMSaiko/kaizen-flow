@@ -26,7 +26,7 @@ except ImportError:  # kaizen-flow sem modelos.py: lança só `claude`
 MAX_SPAWN = 3
 MODELOS = modelos.DEFAULT if modelos else None  # .claude/modelos.json; os testes trocam-no
 PAPEL = "michi-exec"  # defeito quando o SP não tem nível
-RAIZ = Path(__file__).resolve().parent.parent  # vault; os testes trocam-no
+RAIZ = Path(os.path.abspath(__file__)).parent.parent  # vault; os testes trocam-no
 SPAWN_READY_S = 40  # espera máxima pelo prompt do Claude Code num painel novo
 SPAWN_ENTER_TRIES = ENTER_TRIES
 SPAWN_SETTLE = ENTER_SETTLE

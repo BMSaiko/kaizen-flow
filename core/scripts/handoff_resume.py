@@ -8,6 +8,7 @@ Qualquer erro: rc 0 sem saída (nunca falha o arranque).
 Uso: python -I scripts/handoff_resume.py   (hook SessionStart em settings.json; JSON do hook no stdin)
 rc: 0 sempre
 """
+import os
 import json
 import sys
 import time
@@ -61,7 +62,7 @@ def hook(stdin_text: str, folder: str | Path, now: float | None = None) -> str:
 def _default_dir() -> Path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import kaizen_engine  # noqa: E402
-    return Path(kaizen_engine.load("kaizen_config").sp_root(Path(__file__).resolve().parent.parent)) / "handoffs"
+    return Path(kaizen_engine.load("kaizen_config").sp_root(Path(os.path.abspath(__file__)).parent.parent)) / "handoffs"
 
 
 def main() -> int:

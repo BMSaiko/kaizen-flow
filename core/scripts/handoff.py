@@ -34,7 +34,7 @@ from sp_progresso import check_delta  # noqa: E402
 
 _cfg = kaizen_engine.load("kaizen_config")
 
-HANDOFFS_DIR = _cfg.sp_root(Path(__file__).resolve().parent.parent) / "handoffs"
+HANDOFFS_DIR = _cfg.sp_root(Path(os.path.abspath(__file__)).parent.parent) / "handoffs"
 MAX_AGE_DAYS = 7
 MODELOS_JSON = modelos.DEFAULT
 DEFAULT_SLUG = "conversa"

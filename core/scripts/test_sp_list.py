@@ -429,3 +429,16 @@ def test_normalize_ref_fragmento_so_se_unico(tmp_path):
     make_sp(tmp_path, "atlas/sp/TODO", "atlas-terminal-limpar-2026-11-19", project="atlas")
     assert sp_list.normalize_ref(tmp_path, "terminal-default") == "atlas-terminal-default-2026-11-19"
     assert sp_list.normalize_ref(tmp_path, "terminal") == "terminal"
+
+
+def test_repo_nao_segue_symlink(tmp_path):
+    """Ligado por symlink ao clone, o sp-list.py continua a tratar o vault como raiz."""
+    import importlib.util
+    import os
+    (tmp_path / "scripts").mkdir()
+    link = tmp_path / "scripts" / "sp-list.py"
+    os.symlink(Path(__file__).with_name("sp-list.py"), link)
+    spec = importlib.util.spec_from_file_location("sp_list_link", link)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert Path(mod.REPO) == tmp_path
