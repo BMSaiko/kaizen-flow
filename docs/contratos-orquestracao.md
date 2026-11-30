@@ -79,4 +79,4 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 - `sp-resume.py` (297 linhas): além de `kf_erros`/`sp_disco`/`sp_journal`, usa `sp_painel_estado` (pausa por quota/rede) e `sp-preflight.py` (pré-voo, carregado por `sp_carregar`); `--restart` e `--lock` mexem em estado partilhado com o resto do michi (Python).
 - `sp-fechar.py` (486 linhas): `painel_backend`, `kaizen_engine`, `kf_ligados`, `wt_redirect`, `sp_fila_estado`, `sp_painel_estado`; fecha painéis e grava estado da fila.
 - Régua «só portar o que não depende de bibliotecas Python»: nenhum cumpre sem reimplementar ou chamar o Python por processo em cada passo (ADR 0001, 0007, 0008). Reabrir quando `painel_backend` e `sp_painel_estado` tiverem porte Rust.
-- Superfície a preservar: `sp-resume [<slug>] [--from F] [--restart [--sim]] [--lock|--unlock]`, rc 0/1/2 (EC-043, EC-016/017, EC-067); `sp-fechar <slug>`.
+- Superfície a preservar: `sp-resume [<slug>] [--from F] [--restart [--sim]] [--lock|--unlock]`, rc 0/1/2 (EC-029, EC-016/017, EC-046); `sp-fechar <slug>`.

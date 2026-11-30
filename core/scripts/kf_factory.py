@@ -14,7 +14,7 @@ Modo manual (a autonomia desliga-se, os gates e o orçamento não):
 Com a factory viva o comando fica em `<projeto>.cmd.jsonl` e a volta seguinte aplica-o; sem factory aplica-se logo.
 Estado em `<dir>/<projeto>.json` (defeito `.kaizen/factory/`), registo em `<dir>/factory.log.jsonl`, lock `<dir>/<projeto>.lock`.
 A máquina (`Fabrica`) só fala com `Portos` (decompor, backlog, lançar, resultado, merge, reflect, correção, custo): os testes
-trocam-nos por fakes; `PortosReais` liga-os a sp-decompor, sp-fila, pr_fechar e sp-metricas.
+trocam-nos por fakes; `PortosReais` liga-os a sp-decompor, sp-handoff, pr_fechar e sp-metricas.
 Pausa limpa (`pausada`, com `paragem`): orcamento · gate-bloqueado · release · visao-invalida · parado; `run` retoma onde ficou.
 Nunca tag/publish; o registo guarda só slugs, fases e números (sem segredos nem conteúdo de conversas).
 rc: 0 concluída · 3 pausada (ver `paragem`) · 1 erro · 2 uso · 4 outra factory já corre neste projeto
@@ -484,7 +484,7 @@ class Fabrica:
 
 
 class PortosReais(Portos):
-    """Liga os portos aos scripts do núcleo (sp-decompor, sp-fila, pr_fechar, sp-metricas) por subprocesso, sem rede própria."""
+    """Liga os portos aos scripts do núcleo (sp-decompor, sp-handoff, pr_fechar, sp-metricas) por subprocesso, sem rede própria."""
 
     def __init__(self, projeto, visao, repo, root=None, run=None):
         import subprocess
@@ -496,10 +496,14 @@ class PortosReais(Portos):
         return self.run([sys.executable, "-I", str(HERE / script), *args], capture_output=True, text=True, cwd=str(self.repo))
 
     def _itens(self, projeto):
-        import sp_fila_plano
+        import sp_indice
+        import sp_list_mod
         from sp_list_mod import DEFAULT_ROOT
         out = []
-        for sp, fm in sp_fila_plano.load(self.root or DEFAULT_ROOT, projeto):
+        itens = [(sp, sp_indice.frontmatter(sp.path))
+                 for sp in sp_list_mod.collect(self.root or DEFAULT_ROOT, include_done=True)
+                 if not projeto or sp.project == projeto]
+        for sp, fm in itens:
             dep = fm.get("depends_on") or []
             dep = re.findall(r"[a-z0-9][a-z0-9-]*", dep) if isinstance(dep, str) else list(dep)
             titulo = str(fm.get("title", "")) + str(fm.get("release", ""))
@@ -520,7 +524,7 @@ class PortosReais(Portos):
         return r.returncode, (r.stderr or r.stdout or "").strip()[-300:]
 
     def lancar(self, slug):
-        self._py("sp-fila.py", "--seguinte", "--slug", slug)
+        self._py("sp-handoff.py", "--spawn", slug)
 
     def resultado(self, slug):
         r = self._py("sp-estado.py", slug)

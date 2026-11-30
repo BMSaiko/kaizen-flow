@@ -60,21 +60,21 @@ test("formatar dá 4 partes numa linha cada e recusa EC inválido ou parte vazia
   assert.strictEqual(t.split("\n").length, 4);
   assert.ok(t.includes("limite de uso"));
   assert.throws(() => formatar("EC-1", "a", "b", "c", "d"));
-  assert.throws(() => formatar("EC-010", "a", " ", "c", "d"));
+  assert.throws(() => formatar("EC-009", "a", " ", "c", "d"));
 });
 
-test("doctor numa pasta que não existe sai rc 1 no formato EC-067", () => {
+test("doctor numa pasta que não existe sai rc 1 no formato EC-046", () => {
   const r = run("doctor", path.join(tmp(), "nao-existe"));
   assert.strictEqual(r.status, 1);
   assert.match(r.stderr, EC4);
-  assert.match(r.stderr, /^EC-067 O quê: .*não é um diretório/m);
+  assert.match(r.stderr, /^EC-046 O quê: .*não é um diretório/m);
 });
 
-test("doctor com peças em falta lista-as numa mensagem EC-068 e propõe --fix", () => {
+test("doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix", () => {
   const d = tmp();
   const r = run("doctor", d, "--harness", "codex");
   assert.notStrictEqual(r.status, 0);
-  assert.match(r.stderr, /^EC-068 O quê: faltam \d+ peça\(s\) do kaizen: /m);
+  assert.match(r.stderr, /^EC-047 O quê: faltam \d+ peça\(s\) do kaizen: /m);
   assert.match(r.stderr, /Próximo: `kaizen doctor .* --fix`/);
 });
 
@@ -98,8 +98,8 @@ test("preflight propaga rc 1 e lista cada problema com EC sem alterar nada", { s
   fs.writeFileSync(path.join(d, "sujo.txt"), "x");
   const r = run("preflight", "--repo", d);
   assert.strictEqual(r.status, 1);
-  assert.match(r.stdout, /^EC-031 O quê: /m);
-  assert.match(r.stdout, /^EC-060 O quê: .*sujo\.txt/m);
+  assert.match(r.stdout, /^EC-024 O quê: /m);
+  assert.match(r.stdout, /^EC-040 O quê: .*sujo\.txt/m);
   assert.ok(fs.existsSync(path.join(d, "sujo.txt")));
   assert.strictEqual(g("rev-parse", "--abbrev-ref", "HEAD").stdout.trim(), "outro");
 });

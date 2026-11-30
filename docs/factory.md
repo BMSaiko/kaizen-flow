@@ -33,7 +33,7 @@ VISION.md -> decompose -> SPs (sp/TODO) -> launch -> gates -> PR -> CI green -> 
 
 ## The proof: `kaizen demo --factory`
 
-`kaizen demo --factory [--keep]` builds a sample UI project with a `VISION.md` in a temp folder and runs the factory with deterministic fakes for the agent, `gh` and the browser: no network, under 2 minutes, rc 0. It shows each gate and each expected stop: a clean milestone, a red `ds-lint` that becomes a correction story, the release pause and resume, the budget stop and the refused publish. Covered by EC-102..EC-105 and UC-043 (`tests/factory-e2e.test.js`); CI runs it in the smoke job.
+`kaizen demo --factory [--keep]` builds a sample UI project with a `VISION.md` in a temp folder and runs the factory with deterministic fakes for the agent, `gh` and the browser: no network, under 2 minutes, rc 0. It shows each gate and each expected stop: a clean milestone, a red `ds-lint` that becomes a correction story, the release pause and resume, the budget stop and the refused publish. Covered by EC-077..EC-080 and UC-038 (`tests/factory-e2e.test.js`); CI runs it in the smoke job.
 
 ### Real end-to-end (opt-in, not in CI)
 

@@ -4,7 +4,6 @@ from datetime import datetime
 
 import kaizen_config
 import kf_orcamento as orc
-from sp_fila_testlib import PainelFalso, _estado, _runner, make_sp, sp_fila
 
 AGORA = datetime(2026, 11, 23, 12, 0)
 CFG = {"spUsd": 10.0, "diaUsd": 50.0, "falhasSeguidas": 3}
@@ -37,51 +36,6 @@ def test_parar_por_dia_sp_e_falhas():
 def test_sem_config_ou_campo_ausente_nunca_para():
     assert orc.decidir(None, sp_usd=999, dia_usd=999, seguidas=99)["estado"] == "ok"
     assert orc.decidir({"spUsd": None, "diaUsd": None, "falhasSeguidas": None}, dia_usd=999)["estado"] == "ok"
-
-
-def _fila(tmp_path, **over):
-    root = tmp_path / "sps"
-    make_sp(root, "a")
-    return root, _estado(tmp_path, concorrencia=1, **over)
-
-
-def test_fila_pausa_com_dia_acima_do_teto_e_regista_razao(tmp_path):
-    root, st = _fila(tmp_path, orcamento_cfg={"spUsd": None, "diaUsd": 5.0, "falhasSeguidas": 3})
-    painel = PainelFalso()
-    out = sp_fila.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, backend=painel, gasto_dia_fn=lambda _a: 9.0)
-    estado = json.loads(st.read_text(encoding="utf-8"))
-    assert out["acao"] == "pausa" and "diaUsd" in out["razao"]
-    assert estado["pausa"]["estado"] == "orcamento" and not painel.abertos and not estado["sessoes"]
-
-
-def test_fila_pausada_nao_lanca_e_retomar_apos_subir_teto(tmp_path):
-    root, st = _fila(tmp_path, orcamento_cfg={"spUsd": None, "diaUsd": 5.0, "falhasSeguidas": 3})
-    kw = {"backend": PainelFalso(), "gasto_dia_fn": lambda _a: 9.0}
-    sp_fila.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, **kw)
-    assert sp_fila.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, **kw)["acao"] == "pausa"
-    kw["retomar"] = True  # teto ainda baixo: continua pausada
-    assert sp_fila.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, **kw)["acao"] == "pausa"
-    estado = json.loads(st.read_text(encoding="utf-8"))
-    estado["orcamento_cfg"]["diaUsd"] = 100.0  # o humano sobe o teto
-    st.write_text(json.dumps(estado), encoding="utf-8")
-    out = sp_fila.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, **kw)
-    assert out["acao"] == "lancou" and "pausa" not in json.loads(st.read_text(encoding="utf-8"))
-
-
-def test_falhas_seguidas_do_orcamento_pausam_em_vez_de_fechar(tmp_path):
-    root = tmp_path / "sps"
-    make_sp(root, "b", folder="Doing")
-    make_sp(root, "c")
-    st = _estado(tmp_path, concorrencia=2, sessoes={"b": {}}, seguidas=2, orcamento_cfg={"spUsd": None, "diaUsd": None, "falhasSeguidas": 3})
-    out = sp_fila.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, slug="b", backend=PainelFalso(), gasto_dia_fn=lambda _a: 0.0)
-    assert out["acao"] == "pausa" and "falhasSeguidas" in out["razao"]
-    assert json.loads(st.read_text(encoding="utf-8"))["falhados"] == ["b"]
-
-
-def test_sem_orcamento_cfg_comportamento_atual(tmp_path):
-    root, st = _fila(tmp_path)
-    out = sp_fila.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, backend=PainelFalso(), gasto_dia_fn=lambda _a: 1e9)
-    assert out["acao"] == "lancou"
 
 
 # usage/kaizen_usage.py não pode ser lido do repo: a cópia do vault sincroniza só core/
@@ -153,13 +107,3 @@ def test_gasto_dia_soma_so_o_dia_de_hoje(tmp_path):
     linha = lambda ts, n: json.dumps({"type": "assistant", "timestamp": ts, "message": {"model": "m", "id": f"i{n}", "usage": {"input_tokens": 1, "output_tokens": 0}}})  # noqa: E731
     (proj / "s1.jsonl").write_text("\n".join([linha("2026-11-23T10:00:00Z", 1), linha("2026-11-22T10:00:00Z", 2)]), encoding="utf-8")
     assert orc.gasto_dia(AGORA, usage_dir=usage, claude_root=str(tmp_path / "proj")) == 1.0
-
-
-def test_fila_pausa_apos_fecho_de_sp_acima_do_spusd(tmp_path):
-    root = tmp_path / "sps"
-    make_sp(root, "b", folder="Done")
-    make_sp(root, "c")
-    st = _estado(tmp_path, concorrencia=2, sessoes={"b": {}}, orcamento_cfg={"spUsd": 10.0, "diaUsd": None, "falhasSeguidas": 3})
-    out = sp_fila.seguinte(root, st, tmp_path / "rel", _runner([]), AGORA, slug="b", backend=PainelFalso(), custo_fn=lambda: {"b": 12.0})
-    assert out["acao"] == "pausa" and "spUsd" in out["razao"]
-    assert json.loads(st.read_text(encoding="utf-8"))["feitos"] == ["b"]

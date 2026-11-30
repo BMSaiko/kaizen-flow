@@ -300,7 +300,7 @@ def instalar_sinais(raiz, slug):
             raise KeyboardInterrupt
         sys.exit(128 + int(signum))
 
-    for nome in ("SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"):  # EC-069: SIGHUP = painel fechado (Linux/macOS)
+    for nome in ("SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"):  # EC-048: SIGHUP = painel fechado (Linux/macOS)
         sig = getattr(signal, nome, None)
         if sig is not None:
             anteriores[sig] = signal.signal(sig, handler)

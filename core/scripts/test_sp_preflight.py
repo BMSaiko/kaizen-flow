@@ -72,7 +72,7 @@ def test_arvore_suja_ec060_lista_ficheiros_sem_alterar(repo):
     (w / "a.txt").write_text("mudado\n", encoding="utf-8")
     antes = g(w, "status", "--porcelain").stdout
     (p,) = diag(w, "x")
-    assert p.ec == "EC-060" and p.nivel == "aviso" and "novo.txt" in p.oque and "a.txt" in p.oque
+    assert p.ec == "EC-040" and p.nivel == "aviso" and "novo.txt" in p.oque and "a.txt" in p.oque
     assert "stash push -u -m" in p.proximo
     assert g(w, "status", "--porcelain").stdout == antes
 
@@ -87,25 +87,25 @@ def test_estado_do_kf_nao_conta_como_arvore_suja(repo):
 def test_ramo_errado_ec061(repo):
     w = wt(repo, "x", branch="outro")
     (p,) = diag(w, "x")
-    assert p.ec == "EC-061" and p.nivel == "erro" and "outro" in p.oque and "agent/x" in p.proximo
+    assert p.ec == "EC-041" and p.nivel == "erro" and "outro" in p.oque and "agent/x" in p.proximo
 
 
 def test_checkout_principal_fora_do_ramo_principal_ec031(repo):
     g(repo, "checkout", "-q", "-b", "feature")
     (p,) = diag(repo)
-    assert p.ec == "EC-031" and p.nivel == "erro" and "checkout main" in p.proximo
+    assert p.ec == "EC-024" and p.nivel == "erro" and "checkout main" in p.proximo
 
 
 def test_worktree_em_falta_ec062(repo):
     (p,) = diag(repo, "y")
-    assert p.ec == "EC-062" and p.nivel == "erro" and "worktree add" in p.proximo and "agent/y" in p.proximo
+    assert p.ec == "EC-042" and p.nivel == "erro" and "worktree add" in p.proximo and "agent/y" in p.proximo
 
 
 def test_worktree_por_limpar_ec063(repo):
     w = wt(repo, "z")
     shutil.rmtree(w)
     probs = diag(repo)
-    assert ecs(probs) == ["EC-063"] and probs[0].nivel == "aviso"
+    assert ecs(probs) == ["EC-043"] and probs[0].nivel == "aviso"
     assert probs[0].fix == ["git", "-C", str(repo), "worktree", "prune"]
 
 
@@ -118,7 +118,7 @@ def test_merge_a_meio_ec064_so_sugere(repo):
     g(repo, "commit", "-q", "-am", "main")
     g(repo, "merge", "lado", check=False)
     probs = diag(repo)
-    p = next(p for p in probs if p.ec == "EC-064")
+    p = next(p for p in probs if p.ec == "EC-044")
     assert p.nivel == "erro" and "merge" in p.oque and p.fix is None and "--abort" in p.proximo
 
 
@@ -131,7 +131,7 @@ def test_rebase_a_meio_ec064(repo):
     g(repo, "commit", "-q", "-am", "main")
     g(repo, "checkout", "-q", "lado")
     g(repo, "rebase", "main", check=False)
-    p = next(p for p in diag(repo) if p.ec == "EC-064")
+    p = next(p for p in diag(repo) if p.ec == "EC-044")
     assert "rebase" in p.oque
 
 
@@ -141,7 +141,7 @@ def test_atras_do_principal_ec025(repo):
     g(repo, "add", "b.txt")
     g(repo, "commit", "-q", "-m", "mais")
     (p,) = diag(w, "x")
-    assert p.ec == "EC-025" and p.nivel == "aviso" and "1 commit" in p.oque and p.fix is None
+    assert p.ec == "EC-020" and p.nivel == "aviso" and "1 commit" in p.oque and p.fix is None
 
 
 def test_orfao_ec027_via_api_do_resume(repo):
@@ -153,18 +153,18 @@ def test_orfao_ec027_via_api_do_resume(repo):
     g(w, "add", ".gitignore")
     g(w, "commit", "-q", "-m", "ign")
     (p,) = diag(w, "x")
-    assert p.ec == "EC-027" and "kaizen resume x" in p.proximo
+    assert p.ec == "EC-021" and "kaizen resume x" in p.proximo
     assert diag(w, "x", ignorar_orfao=True) == []
 
 
 def test_git_ausente_ec065(repo):
     probs = pf.diagnosticar(None, repo=repo, which=lambda n: None if n == "git" else "/usr/bin/" + n)
-    assert ecs(probs) == ["EC-065"] and "git" in probs[0].oque
+    assert ecs(probs) == ["EC-045"] and "git" in probs[0].oque
 
 
 def test_python_ausente_ec065(repo):
     probs = diag(repo, which=lambda n: "/usr/bin/git" if n == "git" else None)
-    assert ecs(probs) == ["EC-065"] and "Python" in probs[0].oque
+    assert ecs(probs) == ["EC-045"] and "Python" in probs[0].oque
 
 
 def test_nao_e_repo_git_erro_de_uso(tmp_path):
@@ -180,7 +180,7 @@ def test_slug_invalido_erro_de_uso(repo):
 def test_slug_invalido_cli_no_formato_ec067(repo, capsys):
     assert pf.main(["../x", "--repo", str(repo)]) == 2
     err = capsys.readouterr().err
-    assert err.startswith("EC-067 O quê: slug inválido") and "  Próximo: " in err
+    assert err.startswith("EC-046 O quê: slug inválido") and "  Próximo: " in err
 
 
 # --- correção -----------------------------------------------------------------
@@ -205,14 +205,14 @@ def test_corrigir_com_confirmacao_guarda_em_stash_sem_perder(repo):
 
 
 def test_corrigir_sem_fix_so_sugere(repo):
-    p = pf.Problema("EC-064", "erro", "merge a meio", "x", "git merge --abort", fix=None)
+    p = pf.Problema("EC-044", "erro", "merge a meio", "x", "git merge --abort", fix=None)
     rc, msg = pf.corrigir(p, confirmar=lambda: True)
     assert rc == 1 and "à mão" in msg
 
 
 @pytest.mark.parametrize("fix", [["git", "push"], ["rm", "-rf", "x"], ["git", "-C", "r", "stash", "drop"], ["git"]])
 def test_corrigir_recusa_comando_fora_da_lista_segura(fix):
-    p = pf.Problema("EC-060", "aviso", "a", "b", "c", fix=fix)
+    p = pf.Problema("EC-040", "aviso", "a", "b", "c", fix=fix)
     rc, msg = pf.corrigir(p, confirmar=lambda: True)
     assert rc == 2 and "recusada" in msg
 
@@ -250,13 +250,13 @@ def test_cli_limpo_rc0(repo, capsys):
 def test_cli_problemas_rc1_no_formato(repo, capsys):
     assert pf.main(["y", "--repo", str(repo)]) == 1
     out = capsys.readouterr().out
-    assert re.search(r"^EC-062 O quê: ", out, re.M) and "  Porquê: " in out and "  Estado guardado: nada alterado" in out
+    assert re.search(r"^EC-042 O quê: ", out, re.M) and "  Porquê: " in out and "  Estado guardado: nada alterado" in out
 
 
 def test_cli_json(repo, capsys):
     assert pf.main(["y", "--repo", str(repo), "--json"]) == 1
     d = json.loads(capsys.readouterr().out)
-    assert d["problemas"][0]["ec"] == "EC-062" and d["problemas"][0]["nivel"] == "erro" and "ms" in d
+    assert d["problemas"][0]["ec"] == "EC-042" and d["problemas"][0]["nivel"] == "erro" and "ms" in d
 
 
 def test_cli_nao_repo_rc2(tmp_path, capsys):
@@ -282,17 +282,17 @@ def test_desempenho_menos_de_2s_com_worktrees_reais(repo):
     assert time.perf_counter() - t < 2.0 * (3 if sys.platform == "win32" else 1)
 
 
-def test_ec_055_worktree_com_caminho_longo_erro_claro_sem_criar(repo, monkeypatch):
-    """EC-055: destino da worktree acima do limite → erro com o caminho; o pré-voo não cria nada."""
+def test_ec_036_worktree_com_caminho_longo_erro_claro_sem_criar(repo, monkeypatch):
+    """EC-036: destino da worktree acima do limite → erro com o caminho; o pré-voo não cria nada."""
     monkeypatch.setattr(pf, "LIMITE_CAMINHO", 10)
     antes = sorted(p.name for p in repo.parent.iterdir())
     probs = diag(repo, "y")
-    assert ecs(probs) == ["EC-062", "EC-055"]
+    assert ecs(probs) == ["EC-042", "EC-036"]
     longo = probs[1]
     assert longo.nivel == "erro" and f"{repo.name}-y" in longo.oque and "core.longpaths" in longo.proximo
     assert sorted(p.name for p in repo.parent.iterdir()) == antes
 
 
-def test_ec_055_caminho_curto_sem_aviso(repo, monkeypatch):
+def test_ec_036_caminho_curto_sem_aviso(repo, monkeypatch):
     monkeypatch.setattr(pf, "LIMITE_CAMINHO", 10_000)
-    assert ecs(diag(repo, "y")) == ["EC-062"]
+    assert ecs(diag(repo, "y")) == ["EC-042"]

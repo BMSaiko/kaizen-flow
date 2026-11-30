@@ -252,7 +252,7 @@ def test_base_nao_e_mutada_pelos_testes():
     assert a == b
 
 
-def test_ec_057_teste_com_outro_ec_no_nome_e_recusado(repo):
+def test_ec_038_teste_com_outro_ec_no_nome_e_recusado(repo):
     (repo / "tests" / "test_a.py").write_text(
         "def test_um():\n    pass\n\ndef test_ec_002_x():\n    pass\n\ndef test_ec_001_y():\n    pass\n", encoding="utf-8")
     cat = base()

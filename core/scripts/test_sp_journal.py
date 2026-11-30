@@ -73,16 +73,16 @@ def test_ec_001_passo_repetido_fecha_com_o_ultimo_fim(tmp_path):
     assert sp_journal.estado(tmp_path, SLUG).interrompidos == []
 
 
-def test_ec_019_fase_gravada_antes_do_handoff(tmp_path):
-    """EC-019: a fase fica no checkpoint para a sessão nova retomar dela."""
+def test_ec_016_fase_gravada_antes_do_handoff(tmp_path):
+    """EC-016: a fase fica no checkpoint para a sessão nova retomar dela."""
     sp_journal.gravar_checkpoint(tmp_path, SLUG, "dp", "plano", extra={"nota": "contexto cheio"})
     dados = json.loads(_estado_path(tmp_path).read_text(encoding="utf-8"))
     assert dados["fase"] == "dp" and dados["passo"] == "plano" and dados["nota"] == "contexto cheio"
     assert dados["interrompido"] is False
 
 
-def test_ec_004_gravacao_atomica_leitor_nunca_ve_json_parcial(tmp_path):
-    """EC-004: escrever o estado durante leituras concorrentes nunca expõe JSON truncado."""
+def test_ec_003_gravacao_atomica_leitor_nunca_ve_json_parcial(tmp_path):
+    """EC-003: escrever o estado durante leituras concorrentes nunca expõe JSON truncado."""
     alvo = _estado_path(tmp_path)
     sp_journal.gravar_checkpoint(tmp_path, SLUG, "da", "0", extra={"lixo": "x" * 20000})
     parar = threading.Event()
@@ -110,8 +110,8 @@ def test_ec_004_gravacao_atomica_leitor_nunca_ve_json_parcial(tmp_path):
     assert maus == []
 
 
-def test_ec_004_permission_error_transitorio_recuperado(tmp_path, monkeypatch):
-    """EC-004: antivírus/leitor com o destino aberto (PermissionError no rename) recupera."""
+def test_ec_003_permission_error_transitorio_recuperado(tmp_path, monkeypatch):
+    """EC-003: antivírus/leitor com o destino aberto (PermissionError no rename) recupera."""
     real = os.replace
     falhas = {"n": 0}
 
@@ -127,7 +127,7 @@ def test_ec_004_permission_error_transitorio_recuperado(tmp_path, monkeypatch):
     assert json.loads(_estado_path(tmp_path).read_text(encoding="utf-8"))["passo"] == "p"
 
 
-def test_ec_004_permission_error_permanente_levanta_em_2s(tmp_path, monkeypatch):
+def test_ec_003_permission_error_permanente_levanta_em_2s(tmp_path, monkeypatch):
     def replace(a, b):
         raise PermissionError("bloqueado")
 
@@ -164,8 +164,8 @@ def test_guardar_sem_retry_s_mantem_o_defeito(tmp_path, monkeypatch):
     assert sp_disco.ler_json(tmp_path / "x.json") == {"a": 1}
 
 
-def test_ec_050_linha_final_truncada_e_tolerada(tmp_path):
-    """EC-050: linha final cortada é ignorada com aviso; as válidas anteriores contam."""
+def test_ec_032_linha_final_truncada_e_tolerada(tmp_path):
+    """EC-032: linha final cortada é ignorada com aviso; as válidas anteriores contam."""
     sp_journal.inicio(tmp_path, SLUG, "da", "a", idempotente=True)
     sp_journal.fim(tmp_path, SLUG, "da", "a")
     with open(_journal_path(tmp_path), "ab") as f:
@@ -176,8 +176,8 @@ def test_ec_050_linha_final_truncada_e_tolerada(tmp_path):
     assert not list(_journal_path(tmp_path).parent.glob("*.corrupt-*"))
 
 
-def test_ec_050_append_depois_de_cauda_truncada_nao_cola_linhas(tmp_path):
-    """EC-050: depois de um crash a meio da linha, o próximo evento não corrompe o journal."""
+def test_ec_032_append_depois_de_cauda_truncada_nao_cola_linhas(tmp_path):
+    """EC-032: depois de um crash a meio da linha, o próximo evento não corrompe o journal."""
     sp_journal.inicio(tmp_path, SLUG, "da", "a", idempotente=True)
     with open(_journal_path(tmp_path), "ab") as f:
         f.write(b'{"ts": "2026-01-01", "pid": 1, "fase": "da", "pas')
@@ -188,8 +188,8 @@ def test_ec_050_append_depois_de_cauda_truncada_nao_cola_linhas(tmp_path):
     assert len(restos) == 1 and restos[0].read_bytes().startswith(b'{"ts"')
 
 
-def test_ec_050_linha_do_meio_invalida_vai_para_quarentena(tmp_path):
-    """EC-050: journal corrompido: quarentena .corrupt-<ts> + reconstrução, nunca apaga."""
+def test_ec_032_linha_do_meio_invalida_vai_para_quarentena(tmp_path):
+    """EC-032: journal corrompido: quarentena .corrupt-<ts> + reconstrução, nunca apaga."""
     sp_journal.inicio(tmp_path, SLUG, "da", "a", idempotente=True)
     sp_journal.fim(tmp_path, SLUG, "da", "a")
     original = _journal_path(tmp_path).read_bytes()
@@ -203,7 +203,7 @@ def test_ec_050_linha_do_meio_invalida_vai_para_quarentena(tmp_path):
     assert not _journal_path(tmp_path).exists()
 
 
-def test_ec_050_checkpoint_corrompido_quarentena_e_reconstrucao_do_journal(tmp_path):
+def test_ec_032_checkpoint_corrompido_quarentena_e_reconstrucao_do_journal(tmp_path):
     sp_journal.inicio(tmp_path, SLUG, "da", "a", idempotente=True)
     sp_journal.fim(tmp_path, SLUG, "da", "a")
     sp_journal.inicio(tmp_path, SLUG, "da", "b", idempotente=True)
@@ -214,7 +214,7 @@ def test_ec_050_checkpoint_corrompido_quarentena_e_reconstrucao_do_journal(tmp_p
     assert est.reconstruido.interrompidos == ["b"]
 
 
-def test_ec_050_reconstruir_do_frontmatter_e_git(tmp_path):
+def test_ec_032_reconstruir_do_frontmatter_e_git(tmp_path):
     sp = tmp_path / "sp.md"
     sp.write_text("---\nstatus: Doing\nphase: dp\nslug: x\n---\n# SP\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q", "-b", "agent/x"], cwd=tmp_path, check=True)
@@ -229,12 +229,12 @@ def test_ec_050_reconstruir_do_frontmatter_e_git(tmp_path):
     assert est.interrompidos == [] and est.acao == "nada"
 
 
-def test_ec_050_reconstruir_sem_git_nem_sp_nao_levanta(tmp_path):
+def test_ec_032_reconstruir_sem_git_nem_sp_nao_levanta(tmp_path):
     est = sp_journal.reconstruir(tmp_path, SLUG, None)
     assert est.fase is None and est.reconstruido is True
 
 
-def test_ec_050_quarentena_nunca_sobrescreve(tmp_path):
+def test_ec_032_quarentena_nunca_sobrescreve(tmp_path):
     sp_journal.inicio(tmp_path, SLUG, "da", "a", idempotente=True)
     for i in range(2):
         _journal_path(tmp_path).write_bytes(b"lixo\n" + f"{i}\n".encode() + b'{"x":1}\n')
@@ -251,7 +251,7 @@ def test_caminho_com_espacos_e_acentos(tmp_path):
 
 
 @pytest.mark.skipif(os.name != "nt", reason="caminhos > 260 só limitam no Windows")
-def test_ec_055_journal_caminho_maior_que_260(tmp_path):
+def test_ec_036_journal_caminho_maior_que_260(tmp_path):
     raiz = tmp_path
     for _ in range(12):
         raiz /= "d" * 30
@@ -289,8 +289,8 @@ def test_evento_tem_os_campos_do_contrato(tmp_path):
     corte=st.floats(min_value=0.0, max_value=1.0),
 )
 @settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
-def test_ec_050_truncagem_arbitraria_nunca_deixa_estado_ilegivel(tmp_path_factory, eventos, corte):
-    """EC-050: journal truncado num byte qualquer dá sempre Estado ou Corrompido com quarentena feita."""
+def test_ec_032_truncagem_arbitraria_nunca_deixa_estado_ilegivel(tmp_path_factory, eventos, corte):
+    """EC-032: journal truncado num byte qualquer dá sempre Estado ou Corrompido com quarentena feita."""
     raiz = tmp_path_factory.mktemp("hyp")
     for ev, passo, idem in eventos:
         getattr(sp_journal, ev)(raiz, SLUG, "da", passo, *([idem] if ev == "inicio" else []))
@@ -351,21 +351,21 @@ def test_ec_001_sinal_de_interrupcao_grava_checkpoint(tmp_path):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="SIGTERM não é entregável a um filho no Windows")
-def test_ec_057_sigterm_grava_checkpoint(tmp_path):
+def test_ec_038_sigterm_grava_checkpoint(tmp_path):
     p = _correr_e_sinalizar(tmp_path, lambda proc: proc.send_signal(signal.SIGTERM))
     assert p.returncode != 0
     assert json.loads(_estado_path(tmp_path).read_text(encoding="utf-8"))["interrompido"] is True
 
 
-def test_ec_057_handler_de_fecho_de_consola_grava_checkpoint(tmp_path):
-    """EC-057: CTRL_CLOSE_EVENT é tratado como Ctrl+C: o handler grava o checkpoint."""
+def test_ec_038_handler_de_fecho_de_consola_grava_checkpoint(tmp_path):
+    """EC-038: CTRL_CLOSE_EVENT é tratado como Ctrl+C: o handler grava o checkpoint."""
     sp_journal.inicio(tmp_path, SLUG, "da", "longo", idempotente=True)
     sp_journal._ATUAL[sp_journal._chave(tmp_path, SLUG)] = ("da", "longo")
     assert sp_journal._ao_interromper(tmp_path, SLUG) is True
     assert json.loads(_estado_path(tmp_path).read_text(encoding="utf-8"))["interrompido"] is True
 
 
-def test_ec_057_instalar_sinais_sem_thread_principal_nao_levanta(tmp_path):
+def test_ec_038_instalar_sinais_sem_thread_principal_nao_levanta(tmp_path):
     erros = []
 
     def alvo():

@@ -22,7 +22,7 @@ PID_MAX = 2**31 - 1  # maior pid aceite por `os.kill` (C int) e pelos pids reais
 
 def pid_vivo(pid):
     """True se o processo `pid` existe. Windows: OpenProcess + GetExitCodeProcess (259 = ainda ativo); nunca `os.kill(pid, 0)`, que lá termina o processo."""
-    if pid <= 0 or pid > PID_MAX:  # EC-041: pid fora do intervalo do SO (lock adulterado) não existe; `os.kill` daria OverflowError
+    if pid <= 0 or pid > PID_MAX:  # EC-027: pid fora do intervalo do SO (lock adulterado) não existe; `os.kill` daria OverflowError
         return False
     if os.name != "nt":
         try:

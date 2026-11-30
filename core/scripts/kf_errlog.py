@@ -9,7 +9,7 @@ Uso nos scripts (no fim do ficheiro):
 Cada falha (exceção ou rc != 0) vira uma linha JSON: ts, script, args, tipo, mensagem,
 branch, rc (+ contexto, + ec quando há código EC-NNN). Best effort: falhar a gravar nunca
 parte o script, e a mensagem, o stdout e o rc do script não mudam. Nunca grava valores de segredos.
-Exceção não tratada: sai no formato de `kf_erros` (EC-010, rc 1, sem stack); `KF_DEBUG=1`
+Exceção não tratada: sai no formato de `kf_erros` (EC-009, rc 1, sem stack); `KF_DEBUG=1`
 ou `--debug` nos argumentos re-levanta a exceção (stack completo).
 
 Local: $KF_ERRLOG, senão %LOCALAPPDATA%\\kaizen-flow\\errors.jsonl, senão

@@ -1,6 +1,6 @@
 "use strict";
 // O próprio harness dos e2e: a limpeza nunca pode falhar um teste nem mascarar a causa dele, e um filho morto
-// pelo `timeout` tem de se anunciar. Motivo: UC-022 no CI windows-node18 (run 46209576336) falhou com `EBUSY`
+// pelo `timeout` tem de se anunciar. Motivo: UC-020 no CI windows-node18 (run 46209576336) falhou com `EBUSY`
 // do `rmSync` do `finally`, e por baixo ia um `assert` que dizia só `null` porque o `spawnSync` estourou a verba.
 const test = require("node:test");
 const assert = require("node:assert");

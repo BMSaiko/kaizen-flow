@@ -9,10 +9,10 @@ const { spawnSync } = require("child_process");
 const { BIN, kaizen } = require("./helpers/sandbox");
 const run = (...a) => kaizen(a);
 
-test("term --help lista ls|fila|michi|limpar|retomar|orq", () => {
+test("term --help lista ls|michi|limpar|retomar|orq", () => {
   const r = run("term", "--help");
   assert.strictEqual(r.status, 0);
-  for (const s of ["ls", "fila", "michi", "limpar", "retomar", "orq"]) assert.match(r.stdout, new RegExp(`^  ${s}\\b`, "m"));
+  for (const s of ["ls", "michi", "limpar", "retomar", "orq"]) assert.match(r.stdout, new RegExp(`^  ${s}\\b`, "m"));
 });
 
 test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => {
@@ -44,7 +44,7 @@ test("term ls num projeto limpo: rc 0, sem SPs, --json devolve []", () => {
   assert.deepStrictEqual(JSON.parse(j.stdout), []);
 });
 
-test("term michi/fila num projeto limpo: sem elegíveis rc 0; SP inexistente rc 2 sem lançar nada", () => {
+test("term michi num projeto limpo: sem elegíveis rc 0; SP inexistente rc 2 sem lançar nada", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-arranque-"));
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
   const env = { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "" };
@@ -52,9 +52,6 @@ test("term michi/fila num projeto limpo: sem elegíveis rc 0; SP inexistente rc 
   const m = t("michi");
   assert.strictEqual(m.status, 0, m.stderr);
   assert.match(m.stdout, /sem SPs elegíveis/);
-  const f = t("fila");
-  assert.strictEqual(f.status, 0, f.stderr);
-  assert.match(f.stdout, /sem programas/);
   const x = t("michi", "--slug", "nao-existe", "--sim");
   assert.strictEqual(x.status, 2);
   assert.match(x.stderr, /não elegível/);

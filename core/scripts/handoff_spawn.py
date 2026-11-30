@@ -18,7 +18,6 @@ import sp_leitura  # noqa: E402
 from handoff_pane import (ENTER_SETTLE, ENTER_TRIES, HandoffError, _argvs, _copy, detect_backend, herdr_enter_argv,  # noqa: E402
                           prompt_has_text, read_screen, run_hidden, send_confirmed)
 
-from sp_fila_estado import ESTADO, atualizar, guardar, registar_sessao  # noqa: E402
 import contextlib
 try:
     import modelos  # noqa: E402
@@ -198,12 +197,8 @@ def spawn(slugs, backend=None, maximo=MAX_SPAWN, run=run_hidden, sleep=time.slee
     Sem multiplexer (clipboard) imprime, por SP, o `cd` e o comando de retoma.
     """
     backend = backend or detect_backend()[0]
-    if dry_run:  # sem efeitos: nem worktree, nem painel, nem estado
+    if dry_run:  # sem efeitos: nem worktree, nem painel
         return [{"slug": s, "ok": True, "painel": None, "worktree": None, "dry_run": True, "cmd": " ".join(_claude_cmd(s))} for s in slugs[:maximo]] + [_adiado(s, maximo) for s in slugs[maximo:]]
-    estado_path = Path(estado_path or ESTADO)
-    estado_path.parent.mkdir(parents=True, exist_ok=True)
-    if registar and not estado_path.exists():
-        guardar(estado_path, {"sessoes": {}})
     results = []
     for n, slug in enumerate(slugs):
         res = {"slug": slug, "ok": False, "painel": None, "worktree": None}
@@ -217,10 +212,6 @@ def spawn(slugs, backend=None, maximo=MAX_SPAWN, run=run_hidden, sleep=time.slee
             res["erro"] = (getattr(exc, "stderr", None) or str(exc)).strip() or type(exc).__name__
             continue
         _nomear(slug, backend, res, run)
-        if not registar:
-            continue
-        inicio = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        atualizar(estado_path, lambda e, s=slug, i=inicio, r=res: registar_sessao(e, s, i, worktree=r["worktree"], painel=r["painel"], estado="lancado"))
     if backend == "clipboard":
         ok = [r["slug"] for r in results if r["ok"]]
         if ok:

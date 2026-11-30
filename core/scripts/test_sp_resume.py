@@ -1,4 +1,4 @@
-"""Testes de sp-resume: retoma de SPs interrompidos (EC-001, EC-027, EC-043, UC-031, UC-032)."""
+"""Testes de sp-resume: retoma de SPs interrompidos (EC-001, EC-021, EC-029, UC-029, UC-030)."""
 import os
 import subprocess
 import sys
@@ -110,14 +110,14 @@ def test_segundo_painel_recebe_ec043_com_dono(tmp_path):
         rc, texto = SR.resume(tmp_path, SLUG)
     finally:
         sp_disco.libertar_lock(tmp_path, SLUG)
-    assert rc == 1 and "EC-043" in texto and "painel-7" in texto and texto.startswith("EC-043 O quê: ") and "\n  Próximo: " in texto
+    assert rc == 1 and "EC-029" in texto and "painel-7" in texto and texto.startswith("EC-029 O quê: ") and "\n  Próximo: " in texto
 
 
 def test_lock_unlock_cli_ec043(tmp_path, capsys):
     assert SR.main(["--raiz", str(tmp_path), SLUG, "--lock", "--painel", "p1"]) == 0
     assert sp_disco.dono(tmp_path, SLUG)["estado"] == "vivo"
     assert SR.main(["--raiz", str(tmp_path), SLUG, "--lock"]) == 1
-    assert "EC-043" in capsys.readouterr().err
+    assert "EC-029" in capsys.readouterr().err
     assert SR.main(["--raiz", str(tmp_path), SLUG, "--unlock"]) == 0
     assert sp_disco.dono(tmp_path, SLUG)["estado"] == "livre"
 
@@ -269,9 +269,9 @@ def test_pausa_por_quota_recusa_antes_de_retoma_em_ec016(tmp_path):
 
 def test_pausa_de_rede_usa_ec017(tmp_path):
     _passos(tmp_path, SLUG, [("dp", "p1", "inicio")])
-    _pausado(tmp_path / "filas", motivo="EC-017 rede indisponível: ECONNRESET")
+    _pausado(tmp_path / "filas", motivo="EC-014 rede indisponível: ECONNRESET")
     rc, texto = SR.resume(tmp_path, SLUG, agora=_dt(2026, 11, 18, 14, 0), painel_root=tmp_path / "filas")
-    assert rc == 1 and texto.startswith("EC-017 ")
+    assert rc == 1 and texto.startswith("EC-014 ")
 
 
 def test_sessao_expirada_sem_retoma_em_deixa_retomar(tmp_path):
@@ -289,9 +289,9 @@ def test_bloqueio_que_nao_e_pausa_nao_trava_o_resume(tmp_path):
 
 
 @pytest.mark.parametrize("args,ec", [
-    ({"slug": "a/b"}, "EC-067"), ({"slug": SLUG, "from_fase": "x"}, "EC-067"),
-    ({"slug": SLUG, "restart": True, "from_fase": "dp"}, "EC-067"), ({"slug": SLUG}, "EC-050"),
-    ({"slug": SLUG, "restart": True, "confirmar": lambda: False}, "EC-006"),
+    ({"slug": "a/b"}, "EC-046"), ({"slug": SLUG, "from_fase": "x"}, "EC-046"),
+    ({"slug": SLUG, "restart": True, "from_fase": "dp"}, "EC-046"), ({"slug": SLUG}, "EC-032"),
+    ({"slug": SLUG, "restart": True, "confirmar": lambda: False}, "EC-005"),
 ])
 def test_recusas_no_formato_de_4_partes(tmp_path, args, ec):
     import kf_erros
@@ -312,11 +312,11 @@ def test_main_corre_o_pre_voo_so_como_aviso(tmp_path, capsys, monkeypatch):
 
             class P:
                 def texto(self):
-                    return kf_erros.erro("EC-060", "árvore suja", "x", "nada alterado", "y")
+                    return kf_erros.erro("EC-040", "árvore suja", "x", "nada alterado", "y")
             return [P()]
 
     import sp_carregar
     monkeypatch.setattr(sp_carregar, "carregar", lambda *a, **k: PF)
     assert SR.main([SLUG, "--raiz", str(tmp_path)]) == 0
     err = capsys.readouterr().err
-    assert chamado == {"slug": SLUG, "ignorar": True} and "aviso do pré-voo:\nEC-060 O quê: árvore suja" in err
+    assert chamado == {"slug": SLUG, "ignorar": True} and "aviso do pré-voo:\nEC-040 O quê: árvore suja" in err

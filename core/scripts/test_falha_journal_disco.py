@@ -54,8 +54,8 @@ def test_ec_001_handler_sigint_grava_checkpoint_e_levanta_keyboardinterrupt(tmp_
     assert sp_journal.estado(tmp_path, SLUG).interrompidos == ["p1"]
 
 
-def test_ec_057_handler_sigterm_grava_checkpoint_e_sai_com_128_mais_sinal(tmp_path, sinais_repostos):
-    """EC-057: pedido de fecho (SIGTERM) grava o checkpoint e sai com 128+15."""
+def test_ec_038_handler_sigterm_grava_checkpoint_e_sai_com_128_mais_sinal(tmp_path, sinais_repostos):
+    """EC-038: pedido de fecho (SIGTERM) grava o checkpoint e sai com 128+15."""
     sp_journal.instalar_sinais(tmp_path, SLUG)
     sp_journal.inicio(tmp_path, SLUG, "gates", "g2")
     with pytest.raises(SystemExit) as e:
@@ -64,9 +64,9 @@ def test_ec_057_handler_sigterm_grava_checkpoint_e_sai_com_128_mais_sinal(tmp_pa
     assert _checkpoint(tmp_path)["interrompido"] is True
 
 
-@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="SIGHUP não existe no Windows (lá é CTRL_CLOSE_EVENT, EC-057)")
-def test_ec_069_handler_sighup_grava_checkpoint(tmp_path, sinais_repostos):
-    """EC-069: fechar o painel no Linux/macOS manda SIGHUP; sem handler o processo morria sem checkpoint."""
+@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="SIGHUP não existe no Windows (lá é CTRL_CLOSE_EVENT, EC-038)")
+def test_ec_048_handler_sighup_grava_checkpoint(tmp_path, sinais_repostos):
+    """EC-048: fechar o painel no Linux/macOS manda SIGHUP; sem handler o processo morria sem checkpoint."""
     sp_journal.instalar_sinais(tmp_path, SLUG)
     sp_journal.inicio(tmp_path, SLUG, "da", "p3")
     with pytest.raises(SystemExit) as e:
@@ -75,9 +75,9 @@ def test_ec_069_handler_sighup_grava_checkpoint(tmp_path, sinais_repostos):
     assert _checkpoint(tmp_path)["interrompido"] is True
 
 
-@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="SIGHUP não existe no Windows (lá é CTRL_CLOSE_EVENT, EC-057)")
-def test_ec_069_sighup_num_processo_real_grava_checkpoint(tmp_path):
-    """EC-069: processo filho real que recebe SIGHUP (painel fechado) deixa o checkpoint `interrompido`."""
+@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="SIGHUP não existe no Windows (lá é CTRL_CLOSE_EVENT, EC-038)")
+def test_ec_048_sighup_num_processo_real_grava_checkpoint(tmp_path):
+    """EC-048: processo filho real que recebe SIGHUP (painel fechado) deixa o checkpoint `interrompido`."""
     script = tmp_path / "filho.py"
     script.write_bytes((
         "import sys, time\n"
@@ -103,8 +103,8 @@ def test_ec_069_sighup_num_processo_real_grava_checkpoint(tmp_path):
     assert sp_journal.estado(tmp_path, SLUG).interrompidos == ["longo"]
 
 
-def test_ec_057_ao_interromper_com_disco_a_falhar_devolve_false(tmp_path, monkeypatch):
-    """EC-057: sem conseguir gravar (disco cheio, permissões) o handler não rebenta: devolve False e deixa o sinal seguir."""
+def test_ec_038_ao_interromper_com_disco_a_falhar_devolve_false(tmp_path, monkeypatch):
+    """EC-038: sem conseguir gravar (disco cheio, permissões) o handler não rebenta: devolve False e deixa o sinal seguir."""
     def sem_disco(*a, **k):
         raise OSError(28, "No space left on device")
 
@@ -112,8 +112,8 @@ def test_ec_057_ao_interromper_com_disco_a_falhar_devolve_false(tmp_path, monkey
     assert sp_journal._ao_interromper(tmp_path, SLUG) is False
 
 
-def test_ec_042_ao_interromper_com_lock_preso_grava_na_mesma(tmp_path, monkeypatch):
-    """EC-042: lock preso por outro processo na saída não impede o checkpoint."""
+def test_ec_028_ao_interromper_com_lock_preso_grava_na_mesma(tmp_path, monkeypatch):
+    """EC-028: lock preso por outro processo na saída não impede o checkpoint."""
     def preso(*a, **k):
         raise TimeoutError("estado bloqueado")
 
@@ -131,8 +131,8 @@ class _RelogioParado(datetime):
         return datetime(2026, 1, 2, 3, 4, 5, 6, tzinfo=timezone.utc)
 
 
-def test_ec_050_quarentena_com_o_mesmo_carimbo_nunca_sobrescreve(tmp_path, monkeypatch):
-    """EC-050: duas quarentenas no mesmo microssegundo ganham sufixo -1, -2; nenhuma cópia anterior se perde."""
+def test_ec_032_quarentena_com_o_mesmo_carimbo_nunca_sobrescreve(tmp_path, monkeypatch):
+    """EC-032: duas quarentenas no mesmo microssegundo ganham sufixo -1, -2; nenhuma cópia anterior se perde."""
     monkeypatch.setattr(sp_journal, "datetime", _RelogioParado)
     p = tmp_path / "x.json"
     destinos = []
@@ -145,8 +145,8 @@ def test_ec_050_quarentena_com_o_mesmo_carimbo_nunca_sobrescreve(tmp_path, monke
     assert b[0] != b[1] and [d.read_bytes() for d in b] == [b"c0", b"c1"]
 
 
-def test_ec_050_cauda_invalida_sem_newline_vai_para_quarentena_e_o_resto_fica(tmp_path):
-    """EC-050: crash a meio da última linha deixa lixo sem `\\n`; o próximo evento isola-o e não perde os anteriores."""
+def test_ec_032_cauda_invalida_sem_newline_vai_para_quarentena_e_o_resto_fica(tmp_path):
+    """EC-032: crash a meio da última linha deixa lixo sem `\\n`; o próximo evento isola-o e não perde os anteriores."""
     sp_journal.inicio(tmp_path, SLUG, "da", "p1")
     jp = sp_journal.caminhos(tmp_path, SLUG)[1]
     with open(jp, "ab") as f:
@@ -158,7 +158,7 @@ def test_ec_050_cauda_invalida_sem_newline_vai_para_quarentena_e_o_resto_fica(tm
     assert est.interrompidos == [] and est.acao == "nada"
 
 
-def test_ec_050_cauda_valida_sem_newline_e_fechada_sem_quarentena(tmp_path):
+def test_ec_032_cauda_valida_sem_newline_e_fechada_sem_quarentena(tmp_path):
     sp_journal.inicio(tmp_path, SLUG, "da", "p1")
     jp = sp_journal.caminhos(tmp_path, SLUG)[1]
     jp.write_bytes(jp.read_bytes().rstrip(b"\n"))
@@ -169,11 +169,11 @@ def test_ec_050_cauda_valida_sem_newline_e_fechada_sem_quarentena(tmp_path):
 
 @pytest.mark.parametrize("linha", [b"[1, 2]", b'"inicio"', b'{"evento": "inicio", "fase": 1, "passo": "x"}',
                                    b'{"evento": "inicio", "fase": "da", "passo": null}', b'{"evento": "outro", "fase": "a", "passo": "b"}'])
-def test_ec_050_evento_com_forma_errada_e_rejeitado(linha):
+def test_ec_032_evento_com_forma_errada_e_rejeitado(linha):
     assert sp_journal._evento(linha) is None
 
 
-def test_ec_050_journal_com_linha_de_forma_errada_vai_para_quarentena_e_reconstroi(tmp_path):
+def test_ec_032_journal_com_linha_de_forma_errada_vai_para_quarentena_e_reconstroi(tmp_path):
     jp = sp_journal.caminhos(tmp_path, SLUG)[1]
     jp.parent.mkdir(parents=True)
     jp.write_bytes(b'[1]\n{"evento": "inicio", "fase": "da", "passo": "a"}\n')
@@ -184,8 +184,8 @@ def test_ec_050_journal_com_linha_de_forma_errada_vai_para_quarentena_e_reconstr
     assert est.reconstruido.reconstruido is True and est.reconstruido.fase == "DA"
 
 
-def test_ec_050_reconstruir_sem_sp_legivel_nem_git_nao_rebenta(tmp_path, monkeypatch):
-    """EC-050: SP inexistente, SP sem frontmatter e git ausente dão Estado com fase/origem vazias, nunca exceção."""
+def test_ec_032_reconstruir_sem_sp_legivel_nem_git_nao_rebenta(tmp_path, monkeypatch):
+    """EC-032: SP inexistente, SP sem frontmatter e git ausente dão Estado com fase/origem vazias, nunca exceção."""
     def sem_git(*a, **k):
         raise FileNotFoundError("git")
 
@@ -224,7 +224,7 @@ def test_cli_sem_fase_ou_passo_e_erro_de_uso(tmp_path, capsys):
     assert not sp_journal.caminhos(tmp_path, SLUG)[1].exists()
 
 
-def test_ec_050_cli_estado_corrompido_avisa_e_devolve_json(tmp_path, capsys):
+def test_ec_032_cli_estado_corrompido_avisa_e_devolve_json(tmp_path, capsys):
     cp = sp_journal.caminhos(tmp_path, SLUG)[0]
     cp.parent.mkdir(parents=True)
     cp.write_bytes(b"\x00\xff nao e json")
@@ -252,8 +252,8 @@ def _pid_morto():
     return p.pid
 
 
-def test_ec_041_recuperacao_que_morreu_a_meio_e_limpa_por_idade(tmp_path):
-    """EC-041: `.rec` de uma recuperação morta a meio bloqueia só até LOCK_VELHO_S; depois é limpa e o lock recupera."""
+def test_ec_027_recuperacao_que_morreu_a_meio_e_limpa_por_idade(tmp_path):
+    """EC-027: `.rec` de uma recuperação morta a meio bloqueia só até LOCK_VELHO_S; depois é limpa e o lock recupera."""
     lock = tmp_path / "x.lock"
     lock.write_bytes(str(_pid_morto()).encode())
     guarda = Path(f"{lock}.rec")
@@ -265,7 +265,7 @@ def test_ec_041_recuperacao_que_morreu_a_meio_e_limpa_por_idade(tmp_path):
     assert sp_disco._recuperar(lock) is True and not lock.exists()
 
 
-def test_ec_041_guarda_impossivel_de_apagar_nao_impede_a_recuperacao(tmp_path, monkeypatch):
+def test_ec_027_guarda_impossivel_de_apagar_nao_impede_a_recuperacao(tmp_path, monkeypatch):
     lock = tmp_path / "x.lock"
     lock.write_bytes(str(_pid_morto()).encode())
     real = pathlib.Path.unlink
@@ -312,8 +312,8 @@ def test_ec_051_unlink_do_lock_sempre_preso_acaba_por_levantar(tmp_path, monkeyp
         pass
 
 
-def test_ec_043_heartbeat_em_thread_renova_e_sobrevive_a_erros_de_disco(tmp_path, monkeypatch):
-    """EC-043: o heartbeat em thread renova o lock; um OSError numa renovação não mata a thread."""
+def test_ec_029_heartbeat_em_thread_renova_e_sobrevive_a_erros_de_disco(tmp_path, monkeypatch):
+    """EC-029: o heartbeat em thread renova o lock; um OSError numa renovação não mata a thread."""
     lk = sp_disco.tomar_lock(tmp_path, SLUG, painel="p1")
     hb0 = sp_disco.dono(tmp_path, SLUG)["hb"]
     real = lk.heartbeat
@@ -337,7 +337,7 @@ def test_ec_043_heartbeat_em_thread_renova_e_sobrevive_a_erros_de_disco(tmp_path
     assert sp_disco.libertar_lock(tmp_path, SLUG) is True
 
 
-def test_ec_043_lock_sp_com_heartbeat_liberta_a_saida(tmp_path):
+def test_ec_029_lock_sp_com_heartbeat_liberta_a_saida(tmp_path):
     with sp_disco.lock_sp(tmp_path, SLUG, painel="p1", heartbeat=True) as lk:
         assert lk._thread.is_alive()
         assert sp_disco.dono(tmp_path, SLUG)["estado"] == "vivo"
@@ -345,8 +345,8 @@ def test_ec_043_lock_sp_com_heartbeat_liberta_a_saida(tmp_path):
     assert sp_disco.dono(tmp_path, SLUG) == {"estado": "livre"}
 
 
-def test_ec_043_libertar_lock_que_desaparece_entretanto_devolve_false(tmp_path, monkeypatch):
-    """EC-043: outro processo larga o lock entre o `exists()` e a leitura: False, sem exceção."""
+def test_ec_029_libertar_lock_que_desaparece_entretanto_devolve_false(tmp_path, monkeypatch):
+    """EC-029: outro processo larga o lock entre o `exists()` e a leitura: False, sem exceção."""
     sp_disco.tomar_lock(tmp_path, SLUG, painel="p1")
     p = sp_disco.caminho_lock_sp(tmp_path, SLUG)
 
@@ -358,8 +358,8 @@ def test_ec_043_libertar_lock_que_desaparece_entretanto_devolve_false(tmp_path, 
     assert sp_disco.libertar_lock(tmp_path, SLUG) is False and not p.exists()
 
 
-def test_ec_043_renovar_lock_de_outro_processo_vivo_nao_mexe(tmp_path):
-    """EC-043: o lock vivo de outro pid (outro painel) não é renovado por este processo."""
+def test_ec_029_renovar_lock_de_outro_processo_vivo_nao_mexe(tmp_path):
+    """EC-029: o lock vivo de outro pid (outro painel) não é renovado por este processo."""
     sp_disco.escrever_lock_sp(tmp_path, SLUG, {"pid": os.getppid(), "painel": "outro", "ts": 1.0, "hb": time.time()})
     antes = sp_disco.caminho_lock_sp(tmp_path, SLUG).read_bytes()
     assert sp_disco.renovar_lock(tmp_path, SLUG) is False

@@ -5,8 +5,7 @@ const { py } = require("./python.js");
 // subcomando -> { ajuda, script (relativo ao projeto), args fixos } ou { ajuda, pendente } quando o script ainda não existe
 const SUBS = {
   ls: { ajuda: "painéis com SP, fase, estado e fila (--json, --fila X)", script: "scripts/kf_term_ls.py", args: [] },
-  fila: { ajuda: "escolher um programa (preview) e lançar a fila num painel", script: "scripts/kf_term_arranque.py", args: ["fila"] },
-  michi: { ajuda: "escolher um SP (preview) e lançar o michi num painel", script: "scripts/kf_term_arranque.py", args: ["michi"] },
+  michi: { ajuda: "escolher um SP (preview) e lançar o michi num painel", script: "scripts/kf_term_arranque.py", args: [] },
   limpar: { ajuda: "limpar painéis e estado órfãos (dry-run; --apply executa)", script: "scripts/kf_term_limpar.py", args: ["limpar"] },
   retomar: { ajuda: "reabrir o painel de um SP em Doing sem painel", script: "scripts/kf_term_limpar.py", args: ["retomar"] },
   orq: { ajuda: "orquestrador de painéis: abre o ORQ (ou `orq acao ls|ler|enviar|lancar|matar`)", script: "scripts/kf_term_orq.py", args: [] },

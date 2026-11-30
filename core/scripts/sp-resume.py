@@ -3,11 +3,11 @@
 
 Uso: python -I scripts/sp-resume.py [<slug>] [--from <fase>] [--restart [--sim]] [--raiz R]
      python -I scripts/sp-resume.py <slug> --lock|--unlock [--painel P]   (michi por CLI)
-rc: 0 ok / nada a retomar · 1 recusado (EC-043 lock vivo, EC-016/017 pausa antes de `retoma_em`, --restart sem confirmação) · 2 uso inválido (fase, escolha pendente)
+rc: 0 ok / nada a retomar · 1 recusado (EC-029 lock vivo, EC-016/017 pausa antes de `retoma_em`, --restart sem confirmação) · 2 uso inválido (fase, escolha pendente)
 
-Candidato = SP com checkpoint em `<raiz>/.kaizen/estado/` sem lock vivo e fora de Done (EC-027, UC-031).
+Candidato = SP com checkpoint em `<raiz>/.kaizen/estado/` sem lock vivo e fora de Done (EC-021, UC-029).
 Ponto de retoma = passo seguinte ao último «fim» do journal (EC-001); passos abertos repetem (idempotentes)
-ou revertem (plano do `michi-checkpoint.py restore`, sem --apply). `--restart` arquiva (nunca apaga) o estado (UC-032).
+ou revertem (plano do `michi-checkpoint.py restore`, sem --apply). `--restart` arquiva (nunca apaga) o estado (UC-030).
 SP pausado pela fila por quota/rede (`motivo` + `retoma_em` no estado do painel) só retoma depois dessa hora.
 Antes de retomar corre o pré-voo (`sp-preflight.py`) e mostra os problemas como aviso. Erros no formato de `kf_erros`.
 """
@@ -135,7 +135,7 @@ def _msg_ocupado(slug, d):
         "um SP só admite um dono vivo",
         "intacto",
         f"esperar, ou se o painel já não existe `python -I scripts/sp-resume.py {slug} --unlock` e `kaizen resume {slug}`",
-        "EC-043",
+        "EC-029",
     )
 
 
@@ -147,13 +147,13 @@ def _pedido_invalido(slug, from_fase, restart):
     """(2, mensagem) se o pedido é inválido; None se pode seguir."""
     if not _slug_valido(slug):
         return 2, _msg(f"slug inválido «{slug}»", "o slug é um nome de ficheiro (sem /, \\ nem :)", "nada alterado",
-                       "`kaizen resume` sem argumentos lista os SPs interrompidos", "EC-067")
+                       "`kaizen resume` sem argumentos lista os SPs interrompidos", "EC-046")
     if from_fase is not None and from_fase not in FASES:
         return 2, _msg(f"fase inválida «{from_fase}»", f"fases válidas: {', '.join(FASES)}", "nada alterado",
-                       f"`kaizen resume {slug} --from <fase>`", "EC-067")
+                       f"`kaizen resume {slug} --from <fase>`", "EC-046")
     if restart and from_fase is not None:
         return 2, _msg("--restart e --from não se combinam", "--restart recomeça sempre em grill", "nada alterado",
-                       f"`kaizen resume {slug} --restart` ou `kaizen resume {slug} --from <fase>`", "EC-067")
+                       f"`kaizen resume {slug} --restart` ou `kaizen resume {slug} --from <fase>`", "EC-046")
     return None
 
 
@@ -178,12 +178,12 @@ def _recomecar(raiz, slug, confirmar):
     """--restart: arquiva o estado e recomeça do início (pede confirmação)."""
     if confirmar is None or not confirmar():
         return 1, _msg("--restart não confirmado", "arquivar o estado pede confirmação explícita (EOF vale não)",
-                       "nada alterado (EC-001)", f"`kaizen resume {slug} --restart --sim`", "EC-006")
+                       "nada alterado (EC-001)", f"`kaizen resume {slug} --restart --sim`", "EC-005")
     destino = _arquivar(raiz, slug)
     if destino is None:
         return 1, _msg(f"SP {slug} sem estado a arquivar", "não há checkpoint nem journal em .kaizen/estado",
-                       "nada alterado (EC-001)", "`kaizen resume` lista os SPs com estado", "EC-050")
-    return 0, f"recomeçado do início em {FASES[0]}; estado anterior arquivado em {destino} (UC-032)"
+                       "nada alterado (EC-001)", "`kaizen resume` lista os SPs com estado", "EC-032")
+    return 0, f"recomeçado do início em {FASES[0]}; estado anterior arquivado em {destino} (UC-030)"
 
 
 def resume(raiz, slug, from_fase=None, restart=False, confirmar=None, agora=None, painel_root=None):
@@ -204,10 +204,10 @@ def resume(raiz, slug, from_fase=None, restart=False, confirmar=None, agora=None
     estado_p, jp = sp_journal.caminhos(raiz, slug)
     if not estado_p.exists() and not jp.exists():
         return 1, _msg(f"SP {slug} sem estado a retomar", "não há checkpoint nem journal em .kaizen/estado",
-                       "nada alterado (EC-001)", f"`/michi {slug}` arranca-o do início", "EC-050")
+                       "nada alterado (EC-001)", f"`/michi {slug}` arranca-o do início", "EC-032")
     if _em_done(raiz, slug):
         return 1, _msg(f"SP {slug} já está em Done", "um SP fechado não se retoma", "nada alterado (EC-001)",
-                       "`kaizen resume` lista os SPs interrompidos", "EC-067")
+                       "`kaizen resume` lista os SPs interrompidos", "EC-046")
     ponto = ponto_de_retoma(raiz, slug)
     fase = ponto["fase"]
     antes = []
@@ -219,7 +219,7 @@ def resume(raiz, slug, from_fase=None, restart=False, confirmar=None, agora=None
         fase = from_fase
         antes = [f"{a['fase']}/{a['passo']}" for a in ponto["abertos"] if a["fase"] in FASES and FASES.index(a["fase"]) < idx]
         ponto = ponto_de_retoma(raiz, slug)
-    return 0, _texto_retoma(slug, ponto, fase, from_fase, antes) + " (EC-001, EC-027, UC-031)"
+    return 0, _texto_retoma(slug, ponto, fase, from_fase, antes) + " (EC-001, EC-021, UC-029)"
 
 
 def _perguntar():

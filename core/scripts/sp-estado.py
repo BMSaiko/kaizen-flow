@@ -107,7 +107,7 @@ def _uma_linha(texto):
 
 
 def interrompidos(raiz=None):
-    """SPs órfãos (estado em disco sem lock vivo, fora de Done) da worktree `raiz` (cwd), com o comando de retoma (EC-027)."""
+    """SPs órfãos (estado em disco sem lock vivo, fora de Done) da worktree `raiz` (cwd), com o comando de retoma (EC-021)."""
     sr = kaizen_engine.load("sp-resume")
     raiz = raiz or "."
     return [{"slug": s, "estado": "interrompido", "proximo": f"kaizen resume {s}"} for s in sr.candidatos(raiz)]
@@ -146,15 +146,15 @@ def _msg_erro(e):
     """Recusa do estado no formato único (kf_erros), com o EC do catálogo."""
     import kf_erros
     if isinstance(e, TimeoutError):
-        return kf_erros.erro("EC-042", f"sp-estado: {e}", "outro processo tem o lock do estado das filas",
+        return kf_erros.erro("EC-028", f"sp-estado: {e}", "outro processo tem o lock do estado das filas",
                              "nada escrito", "repetir daqui a uns segundos")
     if isinstance(e, sp_painel_estado.SemVaga):
         return kf_erros.erro("EC-033", f"sp-estado: {e}", "o teto global de painéis ativos está atingido",
                              "o SP fica no estado em que estava", "esperar que um painel acabe; a fila reaproveita a vaga")
     if sp_painel_estado.ILEGIVEL in str(e):
-        return kf_erros.erro("EC-047", f"sp-estado: {e}", "o JSON do estado do painel está corrompido",
-                             "ficheiro intacto (nada adivinhado)", "`sp-estado.py --listar` e, se preciso, `sp-fila.py --parar`")
-    return kf_erros.erro("EC-067", f"sp-estado: {e}", "pedido inválido ao estado da fila", "nada escrito",
+        return kf_erros.erro("EC-031", f"sp-estado: {e}", "o JSON do estado do painel está corrompido",
+                             "ficheiro intacto (nada adivinhado)", "`sp-estado.py --listar`")
+    return kf_erros.erro("EC-046", f"sp-estado: {e}", "pedido inválido ao estado da fila", "nada escrito",
                          "`sp-estado.py --listar` mostra slugs e estados válidos")
 
 

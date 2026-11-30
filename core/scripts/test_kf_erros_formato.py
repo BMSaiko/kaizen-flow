@@ -31,11 +31,11 @@ def test_formatar_tem_as_quatro_partes_e_o_ec_no_inicio():
 
 
 def test_erro_atalho_igual_a_formatar():
-    a = kf_erros.erro("EC-010", "a", "b", "c", "d")
-    assert a == kf_erros.formatar(kf_erros.Erro("EC-010", "a", "b", "c", "d"))
+    a = kf_erros.erro("EC-009", "a", "b", "c", "d")
+    assert a == kf_erros.formatar(kf_erros.Erro("EC-009", "a", "b", "c", "d"))
 
 
-@pytest.mark.parametrize("ec", ["", "EC-1", "ec-010", "EC-0100", "UC-001", None, 16])
+@pytest.mark.parametrize("ec", ["", "EC-1", "ec-009", "EC-0100", "UC-001", None, 16])
 def test_ec_obrigatorio_e_bem_formado(ec):
     with pytest.raises(ValueError):
         kf_erros.Erro(ec, "a", "b", "c", "d")
@@ -47,16 +47,16 @@ def test_partes_nao_vazias(vazio):
         partes = ["a", "b", "c", "d"]
         partes[i] = vazio
         with pytest.raises(ValueError):
-            kf_erros.Erro("EC-010", *partes)
+            kf_erros.Erro("EC-009", *partes)
 
 
 def test_partes_multilinha_ficam_numa_linha():
-    txt = kf_erros.erro("EC-010", "linha1\nlinha2", "x\r\ny", "z", "w")
+    txt = kf_erros.erro("EC-009", "linha1\nlinha2", "x\r\ny", "z", "w")
     assert len(txt.splitlines()) == 4 and "linha1 linha2" in txt and "x y" in txt
 
 
 def test_ecs_em_texto():
-    assert kf_erros.ecs_em("a EC-016 e EC-060; UC-001 não; EC-1 não") == ["EC-016", "EC-060"]
+    assert kf_erros.ecs_em("a EC-016 e EC-040; UC-001 não; EC-1 não") == ["EC-016", "EC-040"]
 
 
 texto_pt = st.text(alphabet=st.characters(blacklist_categories=["Cs"]), min_size=1, max_size=80).filter(lambda s: s.strip())
@@ -76,7 +76,7 @@ def test_hypothesis_formatar_sempre_quatro_linhas_e_reversivel(oque, porque, est
 
 
 def test_hypothesis_acentos_preservados():
-    txt = kf_erros.erro("EC-061", "ramo «agent/ação» não é o do SP", "çãõéà", "nada alterado", "git checkout agent/ação")
+    txt = kf_erros.erro("EC-041", "ramo «agent/ação» não é o do SP", "çãõéà", "nada alterado", "git checkout agent/ação")
     assert "«agent/ação»" in txt and "çãõéà" in txt
 
 
@@ -142,7 +142,7 @@ def test_quota_sem_hora_usa_intervalo(texto):
 ])
 def test_rede(texto):
     ec, motivo, retoma = _cls(texto)
-    assert ec == "EC-017" and "rede" in motivo and retoma is not None
+    assert ec == "EC-014" and "rede" in motivo and retoma is not None
 
 
 @pytest.mark.parametrize("texto", [
@@ -198,7 +198,7 @@ def test_classificar_mede_menos_de_50ms():
 
 # --- contrato com o catálogo -------------------------------------------------
 
-SCRIPTS_COM_EC = ("kf_erros.py", "kf_errlog.py", "sp-preflight.py", "sp-resume.py", "sp-fila.py", "sp-estado.py", "sp_vigia.py")
+SCRIPTS_COM_EC = ("kf_erros.py", "kf_errlog.py", "sp-preflight.py", "sp-resume.py", "sp-estado.py")
 
 
 def _catalogo():

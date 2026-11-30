@@ -5,7 +5,7 @@ Disposição: `<raiz>/<fila-id>/fila.json` (programa, modo, limites, ordem) e `<
 ou o argumento `root`. Todas as escritas correm sob um bloqueio global (`<raiz>/estado.lock`, O_CREAT|O_EXCL),
 por isso a contagem do teto e a ocupação da vaga são um só passo. Só stdlib.
 
-Uso: módulo importado por sp-estado.py e sp_fila_estado.py; sem execução direta
+Uso: módulo importado por sp-estado.py; sem execução direta
 rc: n/a
 """
 import os
@@ -213,7 +213,7 @@ def filas(root=None):
 
 
 def remover_fila(fila, root=None):
-    """Apaga `<fila-id>/` (fila abandonada com `sp-fila.py --parar`): as vagas dos seus SPs ficam livres. True se existia."""
+    """Apaga `<fila-id>/` (fila abandonada): as vagas dos seus SPs ficam livres. True se existia."""
     fid = _nome(fila, "fila")
     with _exclusivo(root) as r:
         d = r / fid

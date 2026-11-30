@@ -431,20 +431,6 @@ def test_spawn_abre_um_painel_por_sp_com_worktree_e_michi_auto(tmp_path):
     assert "/michi --auto a" in sent and "/michi --auto b" in sent
 
 
-def test_spawn_regista_cada_painel_no_estado(tmp_path):
-    spawn(["a", "b"], tmp_path, FakeRun())
-    sessoes = json.loads((tmp_path / "estado.json").read_text(encoding="utf-8"))["sessoes"]
-    assert sessoes["a"]["painel"] == "11" and sessoes["b"]["worktree"] == WT + "b"
-    assert sessoes["a"]["estado"] == "lancado" and "inicio" in sessoes["a"]
-
-
-def test_spawn_falha_num_sp_nao_afeta_os_outros(tmp_path):
-    res = spawn(["a", "b", "c"], tmp_path, FakeRun(falha={"b"}))
-    assert [(r["slug"], r["ok"]) for r in res] == [("a", True), ("b", False), ("c", True)]
-    assert "sem worktree" in res[1]["erro"]
-    assert set(json.loads((tmp_path / "estado.json").read_text(encoding="utf-8"))["sessoes"]) == {"a", "c"}
-
-
 def test_spawn_respeita_concorrencia_maxima(tmp_path):
     res = spawn(["a", "b", "c", "d"], tmp_path, FakeRun(), maximo=2)
     assert [r["slug"] for r in res if r["ok"]] == ["a", "b"]
@@ -497,25 +483,6 @@ def test_cli_spawn_dry_run_nao_lanca_nada(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(sp_handoff, "detect_backend", lambda env=None: ("wezterm", None))
     assert sp_handoff.main(["--spawn", "a", "--dry-run"]) == 0
     assert run.calls == [] and "a: dry-run" in capsys.readouterr().out
-
-
-def test_registar_sessao_e_o_unico_formato_de_entrada():
-    import sp_fila_estado as fe
-    dados = {"sessoes": {}}
-    fe.registar_sessao(dados, "a", "2026-11-07T10:00:00", worktree="wt", painel="7", estado="lancado")
-    assert dados["sessoes"]["a"] == {"inicio": "2026-11-07T10:00:00", "worktree": "wt", "painel": "7", "estado": "lancado"}
-
-
-def test_dois_registos_em_simultaneo_nao_perdem_sessoes(tmp_path):
-    import threading
-    import sp_fila_estado as fe
-    path = tmp_path / "estado.json"
-    fe.guardar(path, {"sessoes": {}})
-    ts = [threading.Thread(target=fe.atualizar, args=(path, lambda e, s=s: fe.registar_sessao(e, s, "t", painel=s)))
-          for s in ("a", "b", "c", "d")]
-    [t.start() for t in ts]
-    [t.join() for t in ts]
-    assert sorted(json.loads(path.read_text(encoding="utf-8"))["sessoes"]) == ["a", "b", "c", "d"]
 
 
 def test_resume_commands_com_nivel_muda_o_modelo_antes_do_michi():
@@ -617,26 +584,6 @@ def _fila(root, slug="sp-x", pane="w3:p17", estado="a-correr", wt="/wt/sb-sp-x")
         pe.transitar(slug, estado, fila="mae", root=root)
 
 
-def test_ec_059_retoma_num_painel_da_fila_repete_o_prompt_da_fila(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP_FILA_ROOT", str(tmp_path))
-    _fila(tmp_path)
-    cmds = sp_handoff.resume_commands("claude", "knowledge/p/sp/Doing/sp-x.md", pane="w3:p17")
-    assert cmds[0] == "/clear " and cmds[-1].startswith("/michi --auto sp-x (painel da fila /sp-fila) Worktree já criada: /wt/sb-sp-x")
-    assert "sp-estado.py sp-x" in cmds[-1] and "\n" not in cmds[-1]
-
-
-def test_handoff_no_painel_da_fila_mantem_a_correr_e_a_vaga(tmp_path, monkeypatch):
-    import sp_painel_estado as pe
-    monkeypatch.setenv("SP_FILA_ROOT", str(tmp_path))
-    _fila(tmp_path)
-    antes = pe.ler("mae", "sp-x", root=tmp_path)
-    cmds = sp_handoff.resume_commands("claude", "knowledge/p/sp/Doing/sp-x.md", pane="w3:p17")
-    depois = pe.ler("mae", "sp-x", root=tmp_path)
-    assert cmds[-1].startswith("/michi --auto sp-x")
-    assert depois["estado"] == "a-correr" and depois.get("pane") == antes.get("pane")
-    assert pe.vagas_livres(tmp_path) == 2 and (pe.ler("mae", root=tmp_path) is not None)
-
-
 @pytest.mark.parametrize("pane,estado", [("w3:p99", "a-correr"), (None, "a-correr"), ("w3:p17", "done")])
 def test_fora_do_painel_da_fila_retoma_normal(tmp_path, monkeypatch, pane, estado):
     monkeypatch.setenv("SP_FILA_ROOT", str(tmp_path))
@@ -650,28 +597,9 @@ def test_sem_fila_retoma_normal(tmp_path, monkeypatch):
     assert sp_handoff.resume_commands("claude", "k/sp-y.md", pane="w3:p17")[-1] == "/michi k/sp-y.md"
 
 
-def test_dry_run_herdr_na_fila_mostra_o_prompt_da_fila(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("SP_FILA_ROOT", str(tmp_path))
-    for v in ("WEZTERM_PANE", "TMUX_PANE"):
-        monkeypatch.delenv(v, raising=False)
-    monkeypatch.setenv("HERDR_PANE_ID", "w3:p17")
-    _fila(tmp_path)
-    sp = tmp_path / "sp-x.md"
-    sp.write_text("---\nstatus: Doing\n---\n## Reflect\n- Reflect da: x\n", encoding="utf-8")
-    assert sp_handoff.main(["--launch", str(sp), "--dry-run", "--fase", "da"]) == 0
-    out = capsys.readouterr().out
-    assert "herdr pane send-text w3:p17" in out and "/michi --auto sp-x (painel da fila" in out
-
-
 def test_send_herdr_confere_o_prompt_antes_de_escrever(monkeypatch):
     vistos = []
     monkeypatch.setattr(sp_handoff, "check_prompt", lambda p, backend, limpar=False: vistos.append((p, backend)))
     insp = sp_handoff._inspect("herdr")
     insp("w3:p17")
     assert vistos == [("w3:p17", "herdr")] and sp_handoff._inspect("clipboard") is None
-
-
-def test_prompt_da_fila_permite_o_handoff_e_proibe_o_resto():
-    import sp_fila_paineis as fp
-    p = fp.prompt_painel("s", "/wt")
-    assert "sp-handoff.py --launch <SP> --auto" in p and "abrir painéis" in p and "/handoff" in p

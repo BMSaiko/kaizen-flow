@@ -111,8 +111,8 @@ def test_ec_001_passo_nao_idempotente_aberto_pede_reverter(tmp_path_factory, pas
 
 @given(lixo=st.binary(max_size=300))
 @settings(max_examples=80, suppress_health_check=_FIXTURE)
-def test_ec_050_checkpoint_com_bytes_arbitrarios_vai_para_quarentena(tmp_path_factory, lixo):
-    """EC-050: checkpoint com bytes quaisquer: `estado` nunca lança; se não for um objeto JSON vai para `.corrupt-*`
+def test_ec_032_checkpoint_com_bytes_arbitrarios_vai_para_quarentena(tmp_path_factory, lixo):
+    """EC-032: checkpoint com bytes quaisquer: `estado` nunca lança; se não for um objeto JSON vai para `.corrupt-*`
     (nunca apagado, bytes intactos) e o estado é reconstruído dos eventos."""
     raiz = tmp_path_factory.mktemp("b")
     sp_journal.inicio(raiz, SLUG, "da", "p1")
@@ -133,7 +133,7 @@ def test_ec_050_checkpoint_com_bytes_arbitrarios_vai_para_quarentena(tmp_path_fa
 
 @given(lixo=st.binary(min_size=1, max_size=300), prefixo=st.integers(min_value=0, max_value=3))
 @settings(max_examples=80, suppress_health_check=_FIXTURE)
-def test_ec_050_journal_com_bytes_arbitrarios_nunca_lanca(tmp_path_factory, lixo, prefixo):
+def test_ec_032_journal_com_bytes_arbitrarios_nunca_lanca(tmp_path_factory, lixo, prefixo):
     raiz = tmp_path_factory.mktemp("j")
     for i in range(prefixo):
         sp_journal.inicio(raiz, SLUG, "da", f"p{i}")
@@ -152,8 +152,8 @@ def test_ec_050_journal_com_bytes_arbitrarios_nunca_lanca(tmp_path_factory, lixo
 
 @given(lixo=st.binary(max_size=200))
 @settings(max_examples=60, suppress_health_check=_FIXTURE)
-def test_ec_043_lock_com_bytes_arbitrarios_nunca_lanca_nem_se_perde(tmp_path_factory, lixo):
-    """EC-043: lock de SP ilegível: `dono` nunca lança; tomar o lock põe o ilegível em `.corrupt-*` (nunca apagado)."""
+def test_ec_029_lock_com_bytes_arbitrarios_nunca_lanca_nem_se_perde(tmp_path_factory, lixo):
+    """EC-029: lock de SP ilegível: `dono` nunca lança; tomar o lock põe o ilegível em `.corrupt-*` (nunca apagado)."""
     raiz = tmp_path_factory.mktemp("l")
     p = sp_disco.caminho_lock_sp(raiz, SLUG)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -176,8 +176,8 @@ def test_ec_043_lock_com_bytes_arbitrarios_nunca_lanca_nem_se_perde(tmp_path_fac
     idade=st.floats(min_value=0, max_value=10_000, allow_nan=False),
 )
 @settings(max_examples=120, suppress_health_check=_FIXTURE)
-def test_ec_041_dono_decide_por_pid_e_heartbeat_de_forma_deterministica(tmp_path_factory, monkeypatch, pid, vivo, idade):
-    """EC-041: `vivo` só com pid vivo e heartbeat ≤ 90 s (sem pid: ≤ 1800 s); caso contrário `orfao`; igual em cada leitura."""
+def test_ec_027_dono_decide_por_pid_e_heartbeat_de_forma_deterministica(tmp_path_factory, monkeypatch, pid, vivo, idade):
+    """EC-027: `vivo` só com pid vivo e heartbeat ≤ 90 s (sem pid: ≤ 1800 s); caso contrário `orfao`; igual em cada leitura."""
     raiz = tmp_path_factory.mktemp("c")
     monkeypatch.setattr(sp_disco, "pid_vivo", lambda p: vivo)
     agora = time.time()  # `tomar_lock`/`renovar_lock` leem a hora real
@@ -200,8 +200,8 @@ def test_ec_041_dono_decide_por_pid_e_heartbeat_de_forma_deterministica(tmp_path
 @given(pid=st.one_of(st.integers(), st.booleans(), st.floats(allow_nan=True), st.text(max_size=5)),
        hb=st.one_of(st.integers(), st.floats(allow_nan=True, allow_infinity=True), st.none(), st.text(max_size=5)))
 @settings(max_examples=120, suppress_health_check=_FIXTURE)
-def test_ec_041_dono_com_pid_ou_heartbeat_absurdos_nunca_lanca(tmp_path_factory, pid, hb):
-    """EC-041: pid/heartbeat fora do intervalo (negativo, enorme, bool, texto, NaN) dão um estado, nunca uma exceção."""
+def test_ec_027_dono_com_pid_ou_heartbeat_absurdos_nunca_lanca(tmp_path_factory, pid, hb):
+    """EC-027: pid/heartbeat fora do intervalo (negativo, enorme, bool, texto, NaN) dão um estado, nunca uma exceção."""
     raiz = tmp_path_factory.mktemp("x")
     p = sp_disco.caminho_lock_sp(raiz, SLUG)
     p.parent.mkdir(parents=True, exist_ok=True)

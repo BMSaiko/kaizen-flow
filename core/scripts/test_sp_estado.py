@@ -168,7 +168,7 @@ def test_recusas_do_estado_no_formato_ec(tmp_path, capsys):
     import kf_erros
     assert sp_estado.main(["nao-existe", "done", "--root", str(tmp_path)]) == 1
     lido = kf_erros.ler(capsys.readouterr().err.rstrip("\n"))
-    assert lido is not None and lido.ec == "EC-067" and "slug desconhecido" in lido.oque
+    assert lido is not None and lido.ec == "EC-046" and "slug desconhecido" in lido.oque
 
 
 def _painel_bloqueado(tmp_path):

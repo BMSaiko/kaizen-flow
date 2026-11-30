@@ -249,27 +249,7 @@ test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, 
   assert.strictEqual(sb.ler(rel), antes, "SP intacto");
 }));
 
-test("UC-020 sp-fila --dry-run mostra a ordem e as exclusões", T, comSandbox({}, (sb) => {
-  const a = novoSp(sb, "pronta");
-  preencherSp(sb, a.rel);
-  ok(sb.py("sp-aprovar.py", a.slug, "--rondas", "1"), "aprovar");
-  const b = novoSp(sb, "vazia");
-  const r = sb.py("sp-fila.py", "--dry-run");
-  ok(r, "fila --dry-run");
-  assert.match(r.stdout, new RegExp(a.slug));
-  assert.match(r.out, new RegExp(b.slug));
-  assert.ok(r.stdout.indexOf(a.slug) >= 0);
-}));
-
-test("UC-021 sp-fila --concorrencia planeia vários sem abrir painéis", T, comSandbox({}, (sb) => {
-  const slugs = ["um", "dois"].map((s) => { const x = novoSp(sb, s); preencherSp(sb, x.rel); ok(sb.py("sp-aprovar.py", x.slug, "--rondas", "1")); return x.slug; });
-  const r = sb.py("sp-fila.py", "--dry-run", "--concorrencia", "3");
-  ok(r, "fila --concorrencia --dry-run");
-  for (const s of slugs) assert.match(r.stdout, new RegExp(s));
-  assert.ok(!sb.existe(".kaizen/fila-paineis.json"), "nenhum painel registado");
-}));
-
-test("UC-022 auditar deteta uma falha plantada no diff", T, comSandbox({}, (sb) => {
+test("UC-020 auditar deteta uma falha plantada no diff", T, comSandbox({}, (sb) => {
   commitTudo(sb);
   sb.escrever("app.py", "import subprocess\nsubprocess.run(cmd, shell=True)\n");
   const r = sb.py("auditar.py", "--repo", ".", "--no-baseline");
@@ -278,7 +258,7 @@ test("UC-022 auditar deteta uma falha plantada no diff", T, comSandbox({}, (sb) 
   assert.match(r.out, /app\.py/);
 }));
 
-test("UC-023 auditar ciclo corrige e repete até aprovar", T, comSandbox({}, (sb) => {
+test("UC-021 auditar ciclo corrige e repete até aprovar", T, comSandbox({}, (sb) => {
   const ach = sb.escrever("achados.txt", "[bloqueante] x.py:3 divide por zero\n");
   const est = path.join(sb.dir, "review.json");
   assert.strictEqual(sb.py("auditar.py", "ciclo", est, "--achados", ach).status, 1);
@@ -290,7 +270,7 @@ test("UC-023 auditar ciclo corrige e repete até aprovar", T, comSandbox({}, (sb
   assert.strictEqual(e.iteracao, 2);
 }));
 
-test("UC-024 pr_corpo monta o corpo do PR sem o abrir", T, comSandbox({}, (sb) => {
+test("UC-022 pr_corpo monta o corpo do PR sem o abrir", T, comSandbox({}, (sb) => {
   const sp = sb.escrever("sp.md", "---\nslug: demo\npr: auto\n---\n# Super Prompt\n## 3. Objective (single sentence)\nFazer a coisa.\n## Decisões\n- Usar X.\n## Progresso\n- feito Y.\n## Prova de done\n- teste 4/4.\n");
   const rev = sb.escrever("review.json", JSON.stringify({ veredicto: "APROVADO", iteracao: 2 }));
   const r = sb.py("pr_corpo.py", sp, "--review", rev, "--base", "main", "--dry-run");
@@ -299,7 +279,7 @@ test("UC-024 pr_corpo monta o corpo do PR sem o abrir", T, comSandbox({}, (sb) =
   assert.match(r.stdout, /Fazer a coisa/);
 }));
 
-test("UC-025 handoff sem história escreve, retoma e apaga", T, comSandbox({}, (sb) => {
+test("UC-023 handoff sem história escreve, retoma e apaga", T, comSandbox({}, (sb) => {
   const campos = ["Estado", "Último passo", "Próximo passo", "Ficheiros tocados", "Gates por correr"];
   const corpo = sb.escrever("corpo.md", campos.map((c) => `**${c}**\n- x\n`).join("\n"));
   const dir = path.join(sb.dir, "handoffs");
@@ -313,7 +293,7 @@ test("UC-025 handoff sem história escreve, retoma e apaga", T, comSandbox({}, (
   assert.ok(!fs.existsSync(f), "handoff apagado depois de lido");
 }));
 
-test("UC-026 kaizen-hooks.json corre um comando num evento", T, comSandbox({}, (sb) => {
+test("UC-024 kaizen-hooks.json corre um comando num evento", T, comSandbox({}, (sb) => {
   const out = path.join(sb.dir, "evento.txt");
   const code = `import os,sys;open(r'${out}','w',encoding='utf-8').write(os.environ['KAIZEN_SLUG']+sys.stdin.read())`;
   sb.escrever("kaizen-hooks.json", JSON.stringify({ hooks: [{ event: "sp.created", cmd: `"${process.platform === "win32" ? "python" : "python3"}" -c "${code}"` }] }));
@@ -323,7 +303,7 @@ test("UC-026 kaizen-hooks.json corre um comando num evento", T, comSandbox({}, (
   assert.match(t, /"event": "sp.created"/);
 }));
 
-test("UC-027 sp-handoff regista o progresso e prepara a retoma", T, comSandbox({}, (sb) => {
+test("UC-025 sp-handoff regista o progresso e prepara a retoma", T, comSandbox({}, (sb) => {
   const { rel, slug } = novoSp(sb);
   preencherSp(sb, rel);
   ok(sb.py("sp-move.py", slug, "doing"), "doing");
@@ -333,7 +313,7 @@ test("UC-027 sp-handoff regista o progresso e prepara a retoma", T, comSandbox({
   assert.match(r.stdout, new RegExp(`michi[^\\n]*${slug}`));
 }));
 
-test("UC-028 sp-execucao grava sequencial ou paralelo na mãe", T, comSandbox({}, (sb) => {
+test("UC-026 sp-execucao grava sequencial ou paralelo na mãe", T, comSandbox({}, (sb) => {
   const { mae, dir } = programa(sb);
   assert.match(sb.py("sp-execucao.py", mae).out, /por escolher/);
   ok(sb.py("sp-execucao.py", mae, "paralelo"), "gravar");
@@ -341,7 +321,7 @@ test("UC-028 sp-execucao grava sequencial ou paralelo na mãe", T, comSandbox({}
   assert.match(sb.py("sp-execucao.py", mae).out, /paralelo/);
 }));
 
-test("UC-029 kaizen catalog mede EC e UC", T, comSandbox({ init: false }, (sb) => {
+test("UC-027 kaizen catalog mede EC e UC", T, comSandbox({ init: false }, (sb) => {
   const r = sb.kz("catalog", "report", "--json", "--no-run", "--root", ROOT);
   assert.ok([0, 1].includes(r.status), r.out);
   const j = JSON.parse(r.stdout);
@@ -361,14 +341,14 @@ function codigoLock(sb, slug) {
     `sp_disco.tomar_lock(${JSON.stringify(raiz)},${JSON.stringify(slug)},"painel-e2e");print("pronto",flush=True);time.sleep(60)`;
 }
 
-test("UC-030 kaizen resume retoma após o processo morrer a meio", T, comSandbox({}, async (sb) => {
+test("UC-028 kaizen resume retoma após o processo morrer a meio", T, comSandbox({}, async (sb) => {
   const slug = "retoma-e2e";
   journal(sb, slug, [["inicio", "dp", "p1"], ["fim", "dp", "p1"]]);
   const filho = await lancarPy(sb, codigoLock(sb, slug));
   try {
     const vivo = sb.kz("resume", slug);
     assert.strictEqual(vivo.status, 1, `2.º processo devia ser recusado: ${vivo.out}`);
-    assert.match(vivo.out, /EC-043/);
+    assert.match(vivo.out, /EC-029/);
     assert.match(vivo.out, /painel-e2e/);
   } finally {
     matar(filho);
@@ -380,7 +360,7 @@ test("UC-030 kaizen resume retoma após o processo morrer a meio", T, comSandbox
   assert.doesNotMatch(r.out, /em dp/);
 }));
 
-test("UC-031 kaizen resume --from começa na fase pedida", T, comSandbox({}, (sb) => {
+test("UC-029 kaizen resume --from começa na fase pedida", T, comSandbox({}, (sb) => {
   const slug = "from-e2e";
   journal(sb, slug, [["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"], ["fim", "da", "p2"], ["inicio", "gates", "p3"]]);
   const r = sb.kz("resume", slug, "--from", "da");
@@ -389,14 +369,14 @@ test("UC-031 kaizen resume --from começa na fase pedida", T, comSandbox({}, (sb
   assert.doesNotMatch(r.out, /em gates/);
 }));
 
-test("UC-032 kaizen resume --restart pede confirmação e arquiva o checkpoint", T, comSandbox({}, (sb) => {
+test("UC-030 kaizen resume --restart pede confirmação e arquiva o checkpoint", T, comSandbox({}, (sb) => {
   const slug = "restart-e2e";
   journal(sb, slug, [["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"]]);
   const estado = path.join(sb.dir, ".kaizen", "estado");
   const antes = fs.readdirSync(estado, { recursive: true }).length;
   const sem = sb.kz("resume", slug, "--restart");
   assert.strictEqual(sem.status, 1, sem.out);
-  assert.match(sem.out, /EC-006/);
+  assert.match(sem.out, /EC-005/);
   const com = sb.kz("resume", slug, "--restart", "--sim");
   ok(com, "restart --sim");
   const depois = fs.readdirSync(estado, { recursive: true }).map(String);
@@ -404,28 +384,7 @@ test("UC-032 kaizen resume --restart pede confirmação e arquiva o checkpoint",
   assert.ok(depois.some((f) => /arquiv|restart|\.bak|-\d{8}/i.test(f)), `checkpoint arquivado: ${depois}`);
 }));
 
-test("UC-033 sp-fila --programa corre os filhos pela ordem da mãe", T, comSandbox({}, (sb) => {
-  const { mae, api, ui } = programa(sb);
-  ok(sb.py("sp-execucao.py", mae, "sequencial"), "execucao");
-  const r = sb.py("sp-fila.py", "--programa", mae, "--dry-run");
-  ok(r, "fila --programa --dry-run");
-  const ia = r.stdout.indexOf(api);
-  const iu = r.stdout.indexOf(ui);
-  assert.ok(ia >= 0 && iu >= 0 && ia < iu, `api antes de ui: ${r.stdout}`);
-  assert.strictEqual(sb.py("sp-fila.py", "--programa", "billing", "--dry-run").status, 1, "slug sem data recusado");
-}));
-
-test("UC-034 sp-fila --programa retoma o filho já em Doing", T, comSandbox({}, (sb) => {
-  const { mae, api, ui } = programa(sb);
-  ok(sb.py("sp-execucao.py", mae, "sequencial"), "execucao");
-  ok(sb.py("sp-move.py", api, "doing"), "api em Doing");
-  const r = sb.py("sp-fila.py", "--programa", mae, "--dry-run");
-  ok(r, "fila --programa --dry-run");
-  assert.match(r.out, new RegExp(`${api}[^\\n]*já em Doing|já em Doing[^\\n]*${api}`));
-  assert.match(r.stdout, new RegExp(ui));
-}));
-
-test("UC-035 kaizen ds gera e valida o design system do projeto", { ...T, skip: require("../bin/kf-dispatch.js").findBinary() ? false : "kf não compilado" }, comSandbox({}, (sb) => {
+test("UC-031 kaizen ds gera e valida o design system do projeto", { ...T, skip: require("../bin/kf-dispatch.js").findBinary() ? false : "kf não compilado" }, comSandbox({}, (sb) => {
   const ds = (...a) => kaizen(["ds", ...a], { cwd: sb.dir, env: sb.env, encoding: "utf8" });
   assert.strictEqual(ds("init", "demo").status, 0, "ds init");
   assert.ok(fs.existsSync(path.join(sb.dir, "DESIGN.md")), "DESIGN.md");
@@ -436,7 +395,7 @@ test("UC-035 kaizen ds gera e valida o design system do projeto", { ...T, skip: 
   assert.match(css, /:root\s*\{[^}]*--/);
 }));
 
-test("UC-038 kaizen vision gera e valida o VISION.md do projeto", T, comSandbox({}, (sb) => {
+test("UC-033 kaizen vision gera e valida o VISION.md do projeto", T, comSandbox({}, (sb) => {
   const vision = (...a) => kaizen(["vision", ...a], { cwd: sb.dir, env: sb.env, encoding: "utf8" });
   assert.strictEqual(vision("init", "demo").status, 0, "vision init");
   const f = path.join("demo", "VISION.md");
@@ -459,7 +418,7 @@ test("UC-038 kaizen vision gera e valida o VISION.md do projeto", T, comSandbox(
   assert.match(r.stdout, /demo/);
 }));
 
-test("UC-039 kaizen vision decompor cria o programa de SPs", T, comSandbox({}, (sb) => {
+test("UC-034 kaizen vision decompor cria o programa de SPs", T, comSandbox({}, (sb) => {
   const vision = (...a) => kaizen(["vision", ...a], { cwd: sb.dir, env: sb.env, encoding: "utf8" });
   const f = path.join(sb.dir, "VISION.md");
   fs.writeFileSync(f, [

@@ -6,7 +6,7 @@ paragem DA por gate), `escalar: sim` (defeito por perfil: `normal`/`autonomo` si
 foi escalado (linha `- escalado:` no SP) e há nível acima. O relançamento usa a vaga do painel que falhou.
 Regras: `.claude/skills/michi/references/michi-perfis.md` (coluna «Escalada»).
 
-Uso: módulo importado por sp_vigia.py; sem execução direta
+Uso: módulo de suporte herdado do antigo vigia; sem execução direta
 rc: n/a
 """
 import contextlib

@@ -87,7 +87,7 @@ def log(tmp_path):
     return [json.loads(x) for x in f.read_text().splitlines()]
 
 
-def test_ec_086_feliz_decompoe_corre_marcos_ate_ao_merge_e_conclui(tmp_path):
+def test_ec_061_feliz_decompoe_corre_marcos_ate_ao_merge_e_conclui(tmp_path):
     f = Falso()
     assert fab(tmp_path, f).run() == kf.RC_OK
     assert f.chamadas == ["decompor", f"lancar:{P}-visao-m1-x", f"merge:{P}-visao-m1-x", "reflect:1",
@@ -103,7 +103,7 @@ def test_backlog_existente_nao_volta_a_decompor(tmp_path):
     assert "decompor" not in f.chamadas
 
 
-def test_ec_087_visao_invalida_pausa_sem_lancar(tmp_path):
+def test_ec_062_visao_invalida_pausa_sem_lancar(tmp_path):
     f = Falso()
     f.decompor_rc = 1
     assert fab(tmp_path, f).run() == kf.RC_PAUSA
@@ -111,7 +111,7 @@ def test_ec_087_visao_invalida_pausa_sem_lancar(tmp_path):
     assert e["paragem"] == "visao-invalida" and not any(c.startswith("lancar") for c in f.chamadas)
 
 
-def test_ec_088_orcamento_excedido_pausa_antes_de_lancar(tmp_path):
+def test_ec_063_orcamento_excedido_pausa_antes_de_lancar(tmp_path):
     f = Falso(cfg={"spUsd": 5.0, "diaUsd": 10.0, "falhasSeguidas": 3}, dia=10.0)
     assert fab(tmp_path, f).run() == kf.RC_PAUSA
     e = json.loads((tmp_path / "f" / f"{P}.json").read_text())
@@ -119,7 +119,7 @@ def test_ec_088_orcamento_excedido_pausa_antes_de_lancar(tmp_path):
     assert not any(c.startswith("lancar") for c in f.chamadas)
 
 
-def test_ec_089_gate_vermelho_cria_correcao_e_continua(tmp_path):
+def test_ec_064_gate_vermelho_cria_correcao_e_continua(tmp_path):
     m1 = f"{P}-visao-m1-x"
     f = Falso(marcos=1, resultados={m1: [{"estado": "falhou", "pr": None, "gates_ok": False, "motivo": "ruff vermelho"}]})
     assert fab(tmp_path, f).run() == kf.RC_OK
@@ -128,7 +128,7 @@ def test_ec_089_gate_vermelho_cria_correcao_e_continua(tmp_path):
     assert [x["evento"] for x in log(tmp_path)].count("correcao") == 1
 
 
-def test_ec_089_segundo_gate_vermelho_do_mesmo_sp_pausa(tmp_path):
+def test_ec_064_segundo_gate_vermelho_do_mesmo_sp_pausa(tmp_path):
     m1 = f"{P}-visao-m1-x"
     verm = {"estado": "falhou", "pr": None, "gates_ok": False, "motivo": "tipos vermelhos"}
     f = Falso(marcos=1, resultados={m1: [dict(verm)], f"{m1}-correcao": [dict(verm)]})
@@ -152,7 +152,7 @@ def test_merge_recusado_por_ci_nao_marca_done(tmp_path):
     assert f.sps[m1]["estado"] == "todo" and f.sps[f"{m1}-correcao"]["estado"] == "done"
 
 
-def test_ec_090_release_pausa_no_marco_e_retoma_com_release_feito(tmp_path):
+def test_ec_065_release_pausa_no_marco_e_retoma_com_release_feito(tmp_path):
     f = Falso(release=(1,))
     assert fab(tmp_path, f).run() == kf.RC_PAUSA
     e = json.loads((tmp_path / "f" / f"{P}.json").read_text())
@@ -161,7 +161,7 @@ def test_ec_090_release_pausa_no_marco_e_retoma_com_release_feito(tmp_path):
     assert f.chamadas.count("reflect:1") == 1  # o reflect do marco 1 não se repete
 
 
-def test_ec_091_retoma_apos_crash_nao_relanca_nem_remerge(tmp_path):
+def test_ec_066_retoma_apos_crash_nao_relanca_nem_remerge(tmp_path):
     f = Falso(marcos=1)
     m1 = f"{P}-visao-m1-x"
     fa = fab(tmp_path, f)
@@ -173,7 +173,7 @@ def test_ec_091_retoma_apos_crash_nao_relanca_nem_remerge(tmp_path):
     assert [x["evento"] for x in log(tmp_path)][0] == "retoma"
 
 
-def test_ec_092_lock_recusa_segunda_factory_viva_e_toma_o_de_pid_morto(tmp_path):
+def test_ec_067_lock_recusa_segunda_factory_viva_e_toma_o_de_pid_morto(tmp_path):
     pasta = tmp_path / "f"
     pasta.mkdir()
     (pasta / f"{P}.lock").write_text("999999")
@@ -205,7 +205,7 @@ def test_stop_durante_a_corrida_para_na_volta_seguinte(tmp_path):
     assert json.loads((tmp_path / "f" / f"{P}.json").read_text())["paragem"] == "parado"
 
 
-def test_ec_093_log_so_tem_campos_simples_sem_segredos(tmp_path):
+def test_ec_068_log_so_tem_campos_simples_sem_segredos(tmp_path):
     f = Falso()
     fab(tmp_path, f).run()
     campos = {k for x in log(tmp_path) for k in x}
@@ -309,7 +309,7 @@ def estado(tmp_path):
     return json.loads((tmp_path / "f" / f"{P}.json").read_text())
 
 
-def test_ec_094_manual_decompoe_e_para_em_aguarda_aprovacao(tmp_path):
+def test_ec_069_manual_decompoe_e_para_em_aguarda_aprovacao(tmp_path):
     f = Falso()
     assert fab(tmp_path, f).run(manual=True) == kf.RC_PAUSA
     e = estado(tmp_path)
@@ -317,7 +317,7 @@ def test_ec_094_manual_decompoe_e_para_em_aguarda_aprovacao(tmp_path):
     assert f.chamadas == ["decompor"]
 
 
-def test_ec_095_approve_so_liberta_os_sps_escolhidos(tmp_path):
+def test_ec_070_approve_so_liberta_os_sps_escolhidos(tmp_path):
     f = Falso(marcos=1)
     f.sps[f"{P}-b"] = {"slug": f"{P}-b", "marco": 1, "estado": "todo", "depende": [], "release": False}
     fab(tmp_path, f).run(manual=True)
@@ -342,7 +342,7 @@ def test_approve_slug_desconhecido_e_rc_2_e_nao_grava(tmp_path):
     assert estado(tmp_path).get("aprovados", []) == []
 
 
-def test_ec_096_step_executa_um_sp_e_para(tmp_path):
+def test_ec_071_step_executa_um_sp_e_para(tmp_path):
     f = Falso()
     fab(tmp_path, f).run(manual=True)
     fab(tmp_path, f).comando("approve")
@@ -360,7 +360,7 @@ def test_step_sem_aprovacao_em_manual_nao_lanca(tmp_path):
     assert estado(tmp_path)["paragem"] == "aguarda-aprovacao" and not any(c.startswith("lancar") for c in f.chamadas)
 
 
-def test_ec_097_pause_e_resume_de_um_sp(tmp_path):
+def test_ec_072_pause_e_resume_de_um_sp(tmp_path):
     f = Falso(marcos=1)
     f.sps[f"{P}-b"] = {"slug": f"{P}-b", "marco": 1, "estado": "todo", "depende": [], "release": False}
     fab(tmp_path, f).run(manual=True)
@@ -373,7 +373,7 @@ def test_ec_097_pause_e_resume_de_um_sp(tmp_path):
     assert fab(tmp_path, f).run() == kf.RC_OK and f"merge:{M1}" in f.chamadas
 
 
-def test_ec_098_skip_cumpre_a_dependencia_sem_lancar(tmp_path):
+def test_ec_073_skip_cumpre_a_dependencia_sem_lancar(tmp_path):
     f = Falso()
     fab(tmp_path, f).run(manual=True)
     fab(tmp_path, f).comando("approve")
@@ -383,7 +383,7 @@ def test_ec_098_skip_cumpre_a_dependencia_sem_lancar(tmp_path):
     assert f.chamadas.count("reflect:1") == 1
 
 
-def test_ec_099_takeover_a_factory_nao_toca_e_fecha_com_os_mesmos_gates(tmp_path):
+def test_ec_074_takeover_a_factory_nao_toca_e_fecha_com_os_mesmos_gates(tmp_path):
     f = Falso(marcos=1, resultados={M1: [{"estado": "a-correr", "pr": None, "gates_ok": False, "motivo": ""}]})
     fab(tmp_path, f).run(manual=True)
     fab(tmp_path, f).comando("approve")
@@ -416,7 +416,7 @@ def test_comando_com_factory_viva_fica_em_fila_e_a_volta_aplica(tmp_path):
     assert not (pasta / f"{P}.cmd.jsonl").exists()
 
 
-def test_ec_100_retoma_apos_crash_em_modo_manual_mantem_aprovacoes(tmp_path):
+def test_ec_075_retoma_apos_crash_em_modo_manual_mantem_aprovacoes(tmp_path):
     f = Falso(marcos=1)
     fa = fab(tmp_path, f)
     fa.guardar({"projeto": P, "estado": "a-correr", "marco": 1, "manual": True, "aprovados": [M1], "sps": {M1: {"fase": "lancado", "correcoes": 0, "pr": None}},
@@ -426,7 +426,7 @@ def test_ec_100_retoma_apos_crash_em_modo_manual_mantem_aprovacoes(tmp_path):
     assert not any(c.startswith("lancar") for c in f.chamadas) and f.chamadas.count(f"merge:{M1}") == 1
 
 
-def test_ec_101_sp_feito_a_mao_entra_no_mesmo_estado_e_exige_aprovacao(tmp_path):
+def test_ec_076_sp_feito_a_mao_entra_no_mesmo_estado_e_exige_aprovacao(tmp_path):
     f = Falso(marcos=1)
     f.avulsos_l = [{"slug": "meu-sp", "marco": 0, "estado": "todo", "depende": [], "release": False}]
     fab(tmp_path, f).run(manual=True)

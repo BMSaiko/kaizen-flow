@@ -301,8 +301,8 @@ def test_prompts_fecham_com_atual():
     assert "--fechar x --atual" in p
 
 
-def test_ec_022_prompt_nao_submetido_mantem_a_semente_e_permite_relancar(modelos_json, sp_vazio, tmp_path):
-    """EC-022: o painel falha antes de ler a semente (`falhou`): a semente fica e o relançamento passa."""
+def test_ec_018_prompt_nao_submetido_mantem_a_semente_e_permite_relancar(modelos_json, sp_vazio, tmp_path):
+    """EC-018: o painel falha antes de ler a semente (`falhou`): a semente fica e o relançamento passa."""
     root = tmp_path / "estado"
     s = _semente(tmp_path, "decisões por ler")
     falha = sa.lancar(sp_vazio, s, FakeBackend(enviar_ok=False), cwd=tmp_path, estado_root=root, sleep=lambda x: None)
