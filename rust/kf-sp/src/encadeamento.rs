@@ -128,7 +128,11 @@ fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
     let nome = src.file_name().unwrap_or_default();
     let tracked = std::process::Command::new("git").arg("-C").arg(pai).args(["ls-files", "--error-unmatch"]).arg(nome).output().is_ok_and(|o| o.status.success());
     if tracked {
-        let o = std::process::Command::new("git").arg("-C").arg(pai).arg("mv").arg(src).arg(dst).output().map_err(|e| e.to_string())?;
+        // `git -C pai` reinterpreta paths relativos a partir de `pai`; usar absolutos evita duplicar o prefixo.
+        let abs = |p: &Path| if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
+        let src_abs = abs(src);
+        let dst_abs = abs(dst);
+        let o = std::process::Command::new("git").arg("-C").arg(pai).arg("mv").arg(&src_abs).arg(&dst_abs).output().map_err(|e| e.to_string())?;
         if !o.status.success() {
             return Err(String::from_utf8_lossy(&o.stderr).into_owned());
         }
@@ -272,5 +276,33 @@ mod tests {
     fn claim_recusa_sp_nao_todo() {
         let sp = sp("A", "Doing", "P", &[]);
         assert!(claim(&sp).is_err());
+    }
+
+    #[test]
+    fn relocate_relativo_nao_duplica_prefixo() {
+        // Regressão: `git -C <pai> mv <src relativo ao cwd>` duplicava o prefixo e falhava.
+        use std::sync::{Mutex, OnceLock};
+        static GUARD: OnceLock<Mutex<()>> = OnceLock::new();
+        let _g = GUARD.get_or_init(|| Mutex::new(())).lock().unwrap();
+
+        let tmp = std::env::temp_dir().join(format!("kf-relocate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("sp/TODO")).unwrap();
+        std::fs::create_dir_all(tmp.join("sp/Doing")).unwrap();
+        std::fs::write(tmp.join("sp/TODO/A.md"), b"x").unwrap();
+        let cmds: Vec<Vec<&str>> = vec![vec!["init"], vec!["add", "-A"], vec!["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"]];
+        for a in cmds {
+            std::process::Command::new("git").arg("-C").arg(&tmp).args(a).output().unwrap();
+        }
+
+        let orig = std::env::current_dir().unwrap();
+        std::env::set_current_dir(&tmp).unwrap();
+        let r = relocate(Path::new("sp/TODO/A.md"), Path::new("sp/Doing/A.md"));
+        std::env::set_current_dir(&orig).unwrap();
+
+        assert!(r.is_ok(), "relocate falhou: {r:?}");
+        assert!(!tmp.join("sp/TODO/A.md").exists());
+        assert!(tmp.join("sp/Doing/A.md").exists());
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
