@@ -206,6 +206,7 @@ def _cmd_dry_run(args):
 def _cmd_launch(args):
     argv_send = launch(args.launch, args.pane, args.backend, args.harness, args.nivel)
     if argv_send:
+        pane = argv_send[argv_send.index("--pane") + 1]
         print(f"a continuar neste painel em {SEND_DELAY:.0f}s: {' e '.join(resume_commands(args.harness, args.launch, args.nivel))}")
 
 
