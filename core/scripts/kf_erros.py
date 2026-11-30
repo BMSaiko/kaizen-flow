@@ -9,7 +9,7 @@ Formato (PT, 4 linhas, código do catálogo `docs/catalogo.json` no início):
 
 `classificar_falha(texto, rc)` lê a saída de um harness (Claude Code, Codex) e devolve
 `(ec, motivo, retoma_em|None)` para quota/limite de uso (EC-016), rede (EC-014) e sessão/login
-expirado (EC-066), ou None numa falha genérica. Deteção só pelo texto: nunca chama a API.
+expirado (EC-057), ou None numa falha genérica. Deteção só pelo texto: nunca chama a API.
 
 Não confundir com o script `kf-erros.py` (agrupa erros recorrentes do log).
 
@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 EC_RE = re.compile(r"^EC-\d{3}$")
 _EC_EM = re.compile(r"\bEC-\d{3}\b")
 ROTULOS = ("O quê", "Porquê", "Estado guardado", "Próximo")
-EC_INESPERADO, EC_QUOTA, EC_REDE, EC_SESSAO = "EC-009", "EC-016", "EC-014", "EC-066"
+EC_INESPERADO, EC_QUOTA, EC_REDE, EC_SESSAO = "EC-009", "EC-016", "EC-014", "EC-057"
 ECS_USADOS = (EC_INESPERADO, EC_QUOTA, EC_REDE, EC_SESSAO)
 RETOMA_MIN = 30  # retoma sem hora no texto: agora + este intervalo (KF_RETOMA_MIN muda-o)
 CAUDA = 40  # só as últimas linhas contam: um limite antigo no histórico do ecrã não bloqueia

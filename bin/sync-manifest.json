@@ -108,11 +108,7 @@
     "test_kf_erros.py",
     "ds-verify.py",
     "ds_verify_driver.js",
-    "test_ds_gates.py",
-    "sp-visao.py",
-    "test_sp_visao.py",
-    "sp-decompor.py",
-    "test_sp_decompor.py"
+    "test_ds_gates.py"
   ],
   "native": [
     "rust"

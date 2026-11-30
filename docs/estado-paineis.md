@@ -8,8 +8,8 @@ Cada SP numa fila tem `<raiz>/<fila>/<slug>.json` (raiz: `~/.claude/sp-fila`, `S
 | `pergunta` | `null`, `notification` (o harness pediu atenção) ou `stop` (o turno acabou à espera do BMS) |
 | `fase` | fase do michi em curso ou `null` |
 | `modelo`, `worktree`, `pane`, `inicio`, `fim`, `msg`, `atualizado` | como em `sp-estado.py` |
-| `motivo` | `null` ou a pausa gravada pelo vigia: `EC-016` quota/limite de uso, `EC-014` rede, `EC-066` sessão/login expirado, com a linha do ecrã |
-| `retoma_em` | `null` ou hora local ISO em que a pausa acaba (a do texto do harness, senão agora + `KF_RETOMA_MIN`, defeito 30 min); `EC-066` não tem retoma automática |
+| `motivo` | `null` ou a pausa gravada pelo vigia: `EC-016` quota/limite de uso, `EC-014` rede, `EC-057` sessão/login expirado, com a linha do ecrã |
+| `retoma_em` | `null` ou hora local ISO em que a pausa acaba (a do texto do harness, senão agora + `KF_RETOMA_MIN`, defeito 30 min); `EC-057` não tem retoma automática |
 
 Ficheiros antigos sem `fase`/`pergunta`/`motivo`/`retoma_em` continuam a ler-se.
 

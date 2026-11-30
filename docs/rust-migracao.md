@@ -56,16 +56,13 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kaizen_engine.py` | python |  | biblioteca: fica em Python (ADR 0009, caminho quente ~0,02 ms vs ~1,5-2 ms/chamada `kf`); crate `kf-engine` + `kf engine`, paridade em `test_kf_engine_paridade.py` |
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
 | `kaizen_hooks.py` | rust | 911b30372f1af0319c091c6806852edaef5889bb67044429e33c584ec071332a | portado em `kf hooks fire` (crate `kf-orq`, paridade 13 casos: `core/scripts/test_orq_hooks_paridade.py`; o bloco `usage:` do argparse não é replicado, só a linha `error:`); `.py` é shim `kf_shim` |
-| `kf_demo_factory.py` | python |  |  |
 | `kf_errlog.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 22 scripts (`kf_errlog.instalar`) (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_erros.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 6 módulos (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_factory.py` | python |  | orquestra painéis/git via bibliotecas Python (`painel_backend`, `sp_painel_estado`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `kf_git.py` | python |  |  |
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | rust | 81b36e4c14f454beb1da5892e3197ae93a92325a3c09265429b5f67e896e0545 | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `KF_RS=guard`; shlex posix e realpath à mão; `.py` é shim `kf_shim` |
 | `kf_ligados.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-fechar e teste de fonte (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_nomes.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 4 módulos de painéis (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_orcamento.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_painel_hook.py` | python |  |  |
 | `kf_quality.py` | python |  |  |
 | `kf_shim.py` | python |  | delegação `.py` → `kf` com fallback Python (usada pelos scripts `rust`) |
@@ -95,7 +92,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-aprovar.py` | python |  |  |
 | `sp-autor.py` | python |  |  |
 | `sp-cobertura-diff.py` | python |  |  |
-| `sp-decompor.py` | python |  |  |
 | `sp-envelhecer.py` | python |  |  |
 | `sp-escalao.py` | rust | 2fd67e11eb55afb2d479ef84da6ef4b6da4109ae4752ca15d73ba7339d06bcb0 | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
 | `sp-estado.py` | python |  |  |
@@ -117,7 +113,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-revisor.py` | python |  |  |
 | `sp-validate-hook.py` | rust | a427bd89ea95168a6c5d1f6a244bb96584fb015204c8d401cc01035b0ba11cf1 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
 | `sp-validate.py` | rust | 14b6beb528fe2f45283bda585234f8920cc80001ccb48220db081edad7fad7af | portado em `kf sp-validate` (paridade 133 casos, crate `kf-sp`); `KF_RS=sp-validate`; `.py` fica como fallback |
-| `sp-visao.py` | rust | 34d78e90195109712b8992e8a7fd0a1cef5b5e1c0b8006dfbb6d77c69fb9f24d | portado em `kf sp-visao` (paridade 28 casos, `test_kf_sp_visao_parity.py`; erro de UTF-8 inválido tem texto próprio); `KF_RS=sp-visao`; shim `kf_shim` |
 | `sp_aprovacao.py` | python |  |  |
 | `sp_carregar.py` | python |  |  |
 | `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
@@ -137,7 +132,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 ## Decisão final da orquestração
 
-As famílias `painel_backend`, `wez`, `sp_vigia`, `kf_factory`, `handoff*`, `herdr_*` e `kf_term_*` **ficam em Python** (ADRs em `docs/adr/0001`-`0007`). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
+As famílias `painel_backend`, `wez`, `sp_vigia`, `handoff*`, `herdr_*` e `kf_term_*` **ficam em Python** (ADRs em `docs/adr/0001`-`0007`). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
 
 ## Shim `kf_shim` (12 scripts `rust`, 2026-11-29)
 

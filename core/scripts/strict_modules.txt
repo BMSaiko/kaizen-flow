@@ -9,7 +9,6 @@ core/scripts/handoff_resume.py
 core/scripts/kaizen_engine.py
 core/scripts/kf-bench.py
 core/scripts/kf_ligados.py
-core/scripts/kf_orcamento.py
 core/scripts/open-doc.py
 core/scripts/pr_fechar_ponte.py
 core/scripts/sp-escalao.py
@@ -28,7 +27,6 @@ core/scripts/wt_redirect.py
 ~core/scripts/michi-checkpoint.py
 ~core/scripts/pr_watch.py
 ~core/scripts/sp-resumo.py
-~core/scripts/sp-visao.py
 ~core/scripts/painel_backend.py
 ~core/scripts/loop_estado.py
 ~core/scripts/kf_errlog.py
@@ -66,5 +64,4 @@ core/scripts/kf_rust_metricas.py
 core/scripts/kf_shim.py
 ~core/scripts/plan-validate.py
 ~core/scripts/sp-validate.py
-core/scripts/kf_demo_factory.py
 core/scripts/kf_ship_testes_guard.py

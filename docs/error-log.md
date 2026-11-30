@@ -40,7 +40,7 @@ A contract test (`test_kf_erros_formato.py`) checks that every `EC-NNN` used by 
 | EC-010 | unexpected exception in a script | rerun with `KF_DEBUG=1`, report with the log line |
 | EC-016 | model quota / rate limit / overloaded | wait for `retoma_em`; the queue resumes a live pane, else `kaizen resume <slug>` |
 | EC-017 | network down (DNS, reset, timeout) | same as EC-016 (default pause `KF_RETOMA_MIN`) |
-| EC-066 | model login/session expired | log in to the harness, then `kaizen resume <slug>` |
+| EC-057 | model login/session expired | log in to the harness, then `kaizen resume <slug>` |
 | EC-025 | branch behind the main branch | `git merge <main>` in the worktree |
 | EC-027 | story orphaned (no live owner) | `kaizen resume <slug>` |
 | EC-031 | main checkout off the main branch | `git -C <main checkout> checkout <main>` |

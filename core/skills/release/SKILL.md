@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release assistida do repo (semver pelos commits convencionais, CHANGELOG, PR com prova dos gates) com a tag só por decisão humana. Usar com «/release», ao fechar um marco ou quando a factory pára com `release`.
+description: Release assistida do repo (semver pelos commits convencionais, CHANGELOG, PR com prova dos gates) com a tag só por decisão humana. Usar com «/release», ao fechar um marco.
 version: 1.0.0
 ---
 # release
@@ -16,7 +16,6 @@ Automatiza o reversível (versão, CHANGELOG, PR) e isola a decisão humana (a t
 | 3. Merge | skill `kf-ship` (ou `pr_fechar.py <nº>`) | merge só com CI verde e o método a permitir |
 | 4. Confirmar | mostrar ao {{userName}} versão, PR mergeado e notas; pedir «sim» explícito | sem «sim» parar aqui |
 | 5. Publicar | `python -I scripts/kf_release.py publish --confirmo` | tag anotada `vX.Y.Z` empurrada; o workflow `publish.yml` publica com provenance |
-| 6. Retomar | factory parada com `release`: `kaizen factory run <projeto> --release-feito` | a factory segue para o marco seguinte |
 
 ## Códigos
 
