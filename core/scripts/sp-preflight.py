@@ -2,9 +2,9 @@
 """Pré-voo do kf (`kaizen preflight`): diagnostica git/worktree e ferramentas antes de arrancar ou retomar um SP.
 
 Deteta, cada um com o seu EC do catálogo e o comando de correção segura:
-  EC-065 git/Python ausentes · EC-031 checkout principal fora do ramo principal · EC-061 ramo errado
-  EC-062 worktree do SP em falta · EC-060 árvore suja · EC-064 merge/rebase/cherry-pick a meio
-  EC-025 ramo atrás do principal · EC-063 worktree por limpar (prunable) · EC-027 SP órfão (lock morto)
+  EC-045 git/Python ausentes · EC-024 checkout principal fora do ramo principal · EC-041 ramo errado
+  EC-042 worktree do SP em falta · EC-040 árvore suja · EC-044 merge/rebase/cherry-pick a meio
+  EC-020 ramo atrás do principal · EC-043 worktree por limpar (prunable) · EC-021 SP órfão (lock morto)
 Nunca altera nada por defeito. `--fix` executa só as correções da lista segura (stash com etiqueta,
 `worktree prune`, `checkout`), uma a uma e só com confirmação no terminal (EOF = não).
 Nível: `erro` impede arrancar (o michi em auto pára como `bloqueado`); `aviso` informa.
@@ -30,7 +30,7 @@ import kf_git  # noqa: E402
 from painel_backend import run_hidden  # noqa: E402
 
 NADA = "nada alterado"
-# EC-055: margem para os ficheiros dentro da worktree caberem nos 260 do Windows (sem limite noutros SO)
+# EC-036: margem para os ficheiros dentro da worktree caberem nos 260 do Windows (sem limite noutros SO)
 LIMITE_CAMINHO = 200 if os.name == "nt" else None
 _DATA = re.compile(r"-\d{4}-\d{2}-\d{2}$")
 _ESTADOS_GIT = (("MERGE_HEAD", "merge"), ("rebase-merge", "rebase"), ("rebase-apply", "rebase"),
@@ -116,10 +116,10 @@ def ramo_principal(repo, principal, dado=None):
 def _ferramentas(which):
     probs = []
     if which("git") is None:
-        probs.append(Problema("EC-065", "erro", "git não está no PATH", "o pré-voo e o fluxo de worktrees precisam do git",
+        probs.append(Problema("EC-045", "erro", "git não está no PATH", "o pré-voo e o fluxo de worktrees precisam do git",
                               "instalar o git (https://git-scm.com) e abrir um terminal novo"))
     if not any(which(n) for n in ("python3", "python", "py")):
-        probs.append(Problema("EC-065", "erro", "Python não está no PATH", "os scripts do kaizen-flow correm em Python 3",
+        probs.append(Problema("EC-045", "erro", "Python não está no PATH", "os scripts do kaizen-flow correm em Python 3",
                               "instalar o Python 3 (https://python.org) e abrir um terminal novo"))
     return probs
 
@@ -145,26 +145,26 @@ def _problemas_do_sp(slug, ramo, repo, top, principal, atual, wts, no_principal)
             alvo = do_sp
         else:
             probs.append(Problema(
-                "EC-061", "erro", f"worktree {top} está em «{atual.get('ramo')}», não no ramo do SP «{do_sp['ramo']}»",
+                "EC-041", "erro", f"worktree {top} está em «{atual.get('ramo')}», não no ramo do SP «{do_sp['ramo']}»",
                 "cada SP trabalha só na sua worktree", f"cd \"{do_sp['path']}\" (a worktree do SP)"))
             alvo = do_sp
     elif no_principal:
         criar = "" if _existe_ramo(repo, esperado) else "-b "
         destino = Path(principal).parent / f"{Path(principal).name}-{_base(slug)}"
         probs.append(Problema(
-            "EC-062", "erro", f"o SP {slug} não tem worktree (ramo «{esperado}»)",
+            "EC-042", "erro", f"o SP {slug} não tem worktree (ramo «{esperado}»)",
             "o SP corre numa worktree própria, fora do checkout principal",
             f"git -C \"{principal}\" worktree add \"{destino}\" {criar}{esperado}"))
         if LIMITE_CAMINHO and len(str(destino)) > LIMITE_CAMINHO:
             probs.append(Problema(
-                "EC-055", "erro", f"o caminho da worktree tem {len(str(destino))} caracteres: {destino}",
+                "EC-036", "erro", f"o caminho da worktree tem {len(str(destino))} caracteres: {destino}",
                 "no Windows os ficheiros dentro dela passam dos 260 caracteres e o git deixa-a a meio",
                 "git config --global core.longpaths true, ou um repo num caminho mais curto"))
         alvo = None
     else:
         fix = ["git", "-C", top, "checkout", esperado] if _existe_ramo(repo, esperado) else None
         probs.append(Problema(
-            "EC-061", "erro", f"worktree {top} está em «{atual.get('ramo') or 'HEAD destacado'}», não em «{esperado}»",
+            "EC-041", "erro", f"worktree {top} está em «{atual.get('ramo') or 'HEAD destacado'}», não em «{esperado}»",
             "cada SP trabalha no seu ramo `agent/<slug>`",
             f"git -C \"{top}\" checkout {esperado}" if fix else f"git -C \"{top}\" switch -c {esperado}", fix=fix))
     return probs, alvo
@@ -173,7 +173,7 @@ def _problemas_do_sp(slug, ramo, repo, top, principal, atual, wts, no_principal)
 def diagnosticar(slug=None, repo=".", ramo=None, ignorar_orfao=False, which=shutil.which):
     """Lista de Problema (vazia = limpo). Só lê: nenhum comando que altere o repo corre aqui."""
     if slug is not None and not _slug_valido(slug):
-        raise ErroUso(f"slug inválido «{slug}»", "EC-067", "o slug é o nome do SP, sem `/`, `\\`, `:` nem espaços",
+        raise ErroUso(f"slug inválido «{slug}»", "EC-046", "o slug é o nome do SP, sem `/`, `\\`, `:` nem espaços",
                       "`kaizen preflight <slug>` com o slug do SP (`sp-list.py`)")
     probs = _ferramentas(which)
     if any("git" in p.oque for p in probs):
@@ -181,7 +181,7 @@ def diagnosticar(slug=None, repo=".", ramo=None, ignorar_orfao=False, which=shut
     repo = Path(repo)
     top = _git(repo, "rev-parse", "--show-toplevel") if repo.is_dir() else None
     if top is None or top.returncode != 0:
-        raise ErroUso(f"{repo} não é um repositório git", "EC-062", "o pré-voo corre dentro de um repositório ou worktree git",
+        raise ErroUso(f"{repo} não é um repositório git", "EC-042", "o pré-voo corre dentro de um repositório ou worktree git",
                       "correr na pasta do projeto ou passar `--repo <pasta>`")
     top = top.stdout.strip()
     wts = worktrees(repo)
@@ -192,7 +192,7 @@ def diagnosticar(slug=None, repo=".", ramo=None, ignorar_orfao=False, which=shut
     alvo = atual
     if no_principal and rp and atual.get("ramo") != rp and not (slug and ramo_do_sp(slug, atual.get("ramo"))):
         probs.append(Problema(
-            "EC-031", "erro", f"checkout principal {principal} está em «{atual.get('ramo') or 'HEAD destacado'}», não em «{rp}»",
+            "EC-024", "erro", f"checkout principal {principal} está em «{atual.get('ramo') or 'HEAD destacado'}», não em «{rp}»",
             "o checkout principal fica no ramo principal; o trabalho faz-se numa worktree",
             f"git -C \"{principal}\" checkout {rp}", fix=["git", "-C", principal, "checkout", rp]))
     if slug:
@@ -202,11 +202,11 @@ def diagnosticar(slug=None, repo=".", ramo=None, ignorar_orfao=False, which=shut
         probs += _estado_da_arvore(alvo["path"], alvo.get("ramo"), rp, slug)
         orfaos = [] if ignorar_orfao else _orfaos(alvo["path"])
         for o in orfaos if not slug else [s for s in orfaos if s == slug]:
-            probs.append(Problema("EC-027", "aviso", f"SP {o} ficou a meio sem dono vivo (órfão)",
+            probs.append(Problema("EC-021", "aviso", f"SP {o} ficou a meio sem dono vivo (órfão)",
                                   "o painel que o corria fechou ou morreu", f"kaizen resume {o}"))
     for w in wts:
         if w["prunable"]:
-            probs.append(Problema("EC-063", "aviso", f"worktree registada sem pasta: {w['path']}",
+            probs.append(Problema("EC-043", "aviso", f"worktree registada sem pasta: {w['path']}",
                                   "a pasta foi apagada sem `git worktree prune`",
                                   f"git -C \"{repo}\" worktree prune  (corrigível com --fix)",
                                   fix=["git", "-C", str(repo), "worktree", "prune"]))
@@ -219,7 +219,7 @@ def _estado_da_arvore(path, ramo, rp, slug):
     for (_nome, oper), p in zip(_ESTADOS_GIT, paths):
         if (Path(p) if Path(p).is_absolute() else Path(path) / p).exists():
             probs.append(Problema(
-                "EC-064", "erro", f"{oper} a meio em {path}", f"um `git {oper}` parou (conflito ou interrupção)",
+                "EC-044", "erro", f"{oper} a meio em {path}", f"um `git {oper}` parou (conflito ou interrupção)",
                 f"resolver e `git -C \"{path}\" {oper} --continue`, ou `git -C \"{path}\" {oper} --abort` (à mão)"))
             break
     sujos = [l[3:].strip().strip('"') for l in _git(path, "status", "--porcelain", "-uall").stdout.splitlines() if l.strip()]
@@ -228,7 +228,7 @@ def _estado_da_arvore(path, ramo, rp, slug):
         lista = ", ".join(sujos[:5]) + (f" (+{len(sujos) - 5})" if len(sujos) > 5 else "")
         etiqueta = f"preflight-{_base(slug) if slug else 'wt'}-{time.strftime('%Y%m%d-%H%M%S')}"
         probs.append(Problema(
-            "EC-060", "aviso", f"árvore suja em {path}: {lista}", "há alterações por commitar no arranque",
+            "EC-040", "aviso", f"árvore suja em {path}: {lista}", "há alterações por commitar no arranque",
             f"commitar o trabalho, ou `git -C \"{path}\" stash push -u -m {etiqueta}` (corrigível com --fix)",
             fix=["git", "-C", path, "stash", "push", "-u", "-m", etiqueta]))
     if rp and ramo and ramo != rp:
@@ -236,7 +236,7 @@ def _estado_da_arvore(path, ramo, rp, slug):
         n = int(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip().isdigit() else 0
         if n:
             probs.append(Problema(
-                "EC-025", "aviso", f"ramo «{ramo}» está {n} commit(s) atrás de «{rp}»",
+                "EC-020", "aviso", f"ramo «{ramo}» está {n} commit(s) atrás de «{rp}»",
                 "o ramo principal avançou depois de a worktree ser criada", f"git -C \"{path}\" merge {rp}"))
     return probs
 
@@ -269,7 +269,7 @@ def _fix_seguro(argv):
 def _perguntar(cmd):
     try:
         return input(f"Executar `{cmd}`? [s/N] ").strip().lower() in ("s", "sim", "y", "yes")
-    except EOFError:  # EC-006: EOF vale não
+    except EOFError:  # EC-005: EOF vale não
         return False
 
 

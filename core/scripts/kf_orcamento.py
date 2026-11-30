@@ -3,7 +3,7 @@
 `decidir` devolve `ok` (abaixo de 80 % de todos os tetos), `aviso` (>= 80 % de algum) ou `parar` (algum atingido).
 Só métricas (tokens e USD equivalentes à API), nunca conteúdo de conversas. Sem config ou sem teto: sempre `ok`.
 
-Uso: módulo importado por sp_fila_execucao; sem execução direta
+Uso: módulo importado por kf_factory; sem execução direta
 rc: n/a
 """
 import importlib.util

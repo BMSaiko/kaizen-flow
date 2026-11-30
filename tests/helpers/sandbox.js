@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(ROOT, "bin", "kaizen.js");
 const PY = process.env.KAIZEN_PYTHON || (process.platform === "win32" ? "python" : "python3");
 // Verba por chamada: trava anti-bloqueio, não orçamento de desempenho. O trabalho real é na ordem das centenas
-// de ms (UC-022: 2 `git` + arranque do Python = 163 ms medidos), mas no CI do Windows com `node --test` em
+// de ms (UC-020: 2 `git` + arranque do Python = 163 ms medidos), mas no CI do Windows com `node --test` em
 // paralelo e `pytest -n auto` por cima, o arranque de um filho passou dos 30 s originais (run 46209576336).
 const TIMEOUT = 60_000;
 
@@ -34,7 +34,7 @@ function correr(cmd, args, cwd, env, /** @type {{timeout?: number}} */ extra = {
   const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8", timeout, ...extra });
   let cabecalho = "";
   // `status === null` = o filho não saiu por si (timeout ou sinal). Sem dizer o quê, o `assert` seguinte
-  // só mostrava o `null` e a causa ficava escondida debaixo do erro da limpeza (UC-022, windows-node18).
+  // só mostrava o `null` e a causa ficava escondida debaixo do erro da limpeza (UC-020, windows-node18).
   if (r.status === null) {
     const motivo = codigoErro(r.error);
     const porque = motivo === "ETIMEDOUT" ? `TIMEOUT ${timeout}ms` : `MORTO ${r.signal || motivo || "sinal desconhecido"}`;

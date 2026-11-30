@@ -368,8 +368,8 @@ def test_avisos_suite_completa_sem_timeout():
     assert sp_gates.avisos(com) == [] and sp_gates.avisos(um) == []
 
 
-def test_ec_003_ctrl_c_num_gate_nao_o_deixa_verde_na_cache(tmp_path, monkeypatch):
-    """EC-003: Ctrl+C a meio de um gate não o põe na cache; a corrida seguinte volta a corrê-lo."""
+def test_ec_002_ctrl_c_num_gate_nao_o_deixa_verde_na_cache(tmp_path, monkeypatch):
+    """EC-002: Ctrl+C a meio de um gate não o põe na cache; a corrida seguinte volta a corrê-lo."""
     (tmp_path / "f.txt").write_text("1", encoding="utf-8")
     cache = tmp_path / "c.json"
     g = [_gate(tmp_path, 'python -c "print(1)"', ["f.txt"]), _gate(tmp_path, 'python -c "print(2)"', ["f.txt"])]

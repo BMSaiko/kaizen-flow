@@ -90,14 +90,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("sp-fila") => {
-            let mut buf = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
-            let (out, err, rc) = kf_sp::fila::run(&args[1..], &buf);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("config") => {
             let (out, err, rc) = kf_config::run(&args[1..]);
             print!("{out}");
@@ -229,7 +221,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-resumo|sp-visao|sp-prova|plan-validate|sp-fila|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init|parity>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-resumo|sp-visao|sp-prova|plan-validate|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|quality-ratchet|ds-validate|ds-lint|ds-export|ds-init|parity>");
             ExitCode::from(2)
         }
     }

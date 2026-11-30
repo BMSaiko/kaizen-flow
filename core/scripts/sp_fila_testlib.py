@@ -1,15 +1,12 @@
-"""Fixtures e auxiliares partilhados pelos test_sp_fila_*.py (carrega sp-fila.py como `sp_fila`).
+"""Fixtures e auxiliares partilhados pelos testes que criam SPs falsos.
 
-Uso: importado pelos test_sp_fila_*.py; sem execução direta
+Uso: importado pelos testes (make_sp, PainelFalso, _estado, _runner); sem execução direta
 rc: n/a
 """
 import json
 import sys
 from pathlib import Path
 sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
-from sp_carregar import carregar  # noqa: E402
-
-sp_fila = carregar(Path(__file__).with_name("sp-fila.py"), "sp_fila", fresco=True)
 
 
 def make_sp(root, slug, folder="TODO", project="p", priority="P2", created="2026-10-01T10:00:00Z", modo="auto",
@@ -31,18 +28,6 @@ def make_sp(root, slug, folder="TODO", project="p", priority="P2", created="2026
     lines += ["---", "# corpo"]
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
-
-
-def plan(root, **kw):
-    return sp_fila.plan(sp_fila.load(root, kw.pop("project", None)), **kw)
-
-
-def slugs(result):
-    return [sp.slug for sp in result[0]]
-
-
-def reasons(result):
-    return dict(result[1])
 
 
 def _runner(calls):

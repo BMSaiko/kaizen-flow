@@ -420,7 +420,7 @@ def _criar_programa(args, auth, fs, today):
     paths = create_program(args.root, args.project, fs(args.program), args.priority, today, children, args.modo, auth, niveis, args.gate, args.michi)
     print("\n".join(str(p) for p in paths))
     if args.modo != "auto":
-        print("aviso: programa em modo: manual; sp-fila para a cada pergunta/commit. "
+        print("aviso: programa em modo: manual; o SP avança a cada pergunta/commit. "
               "Para uma fila sem paragens: --modo auto --commit auto", file=sys.stderr)
 
 

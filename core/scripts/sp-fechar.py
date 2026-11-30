@@ -242,34 +242,7 @@ def _gravar_estado(slug: str, caminhos: "CaminhosFila | None" = None) -> tuple[l
     """Grava `done` na fila do SP (mãe: `sessoes` → `feitos`; painéis: `done`, também vindo de `bloqueado`).
 
     Devolve (linhas, pane a fechar ou None); fora da fila: ([], None)."""
-    import sp_fila_estado as _fe
-    import sp_painel_estado as _pe
-    fe: Any = _fe
-    pe: Any = _pe
-    c = caminhos or CaminhosFila()
-    estado_root = c.estado_root
-    caminho = fe.localizar(slug, base=c.base, legado=c.legado)
-    if caminho is None:
-        return [], None
-    dados = {}
-
-    def _mover(estado: dict[str, Any]) -> None:
-        dados["fila"] = estado.get("fila_paineis")
-        if estado["sessoes"].pop(slug, None) is not None and slug not in estado["feitos"]:
-            estado["feitos"].append(slug)
-
-    fe.atualizar(caminho, _mover)
-    linhas, pane = [f"{slug}: fila — sessão passa a feita"], None
-    fila = dados["fila"]
-    if not fila:
-        return linhas, None
-    try:
-        pane = pe.ler(fila, slug, root=estado_root).get("pane")
-        pe.transitar(slug, "done", fila=fila, root=estado_root, forcar_done=True)
-        linhas[0] = f"{slug}: fila {fila} gravada em done"
-    except pe.ErroEstado as exc:
-        linhas.append(f"aviso: estado da fila não gravado ({exc})")
-    return linhas, pane
+    return [], None
 
 
 def limpar_estado(slug: str, *raizes: str | Path | None) -> list[str]:
@@ -322,9 +295,9 @@ def filhos_da_mae(sps: Sequence[Any], kid: Any) -> list[str]:
 def seguinte(root: str | Path, slug: str, project: str | None = None, fila: bool = False) -> str:
     """Linha com o passo seguinte de um filho fechado: próximo elegível, fecho da mãe, ou '' (SP sem mãe).
 
-    Em fila só o driver lança o seguinte: a sessão regista e reporta (`sp-fila.py --seguinte --slug`)."""
+    Em fila só o driver lança o seguinte: a sessão regista e reporta (`sp-estado.py <slug> done`)."""
     if fila:
-        return f"FILA: {slug} feito; só reportar e fechar, o driver lança o seguinte (sp-fila.py --seguinte --slug {slug})"
+        return f"FILA: {slug} feito; só reportar e fechar, o driver lança o seguinte"
     sps = sp_list.collect(root, include_done=True)
     kid = next((s for s in sps if s.slug == slug and (not project or s.project == project)), None)
     if not kid or not kid.parent:

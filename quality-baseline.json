@@ -104,10 +104,6 @@
  "core/scripts/sp-fechar.py": {
   "PLR0913": 1
  },
- "core/scripts/sp-fila.py": {
-  "C901": 1,
-  "PLR0911": 1
- },
  "core/scripts/sp-handoff.py": {
   "PLR0913": 1
  },
@@ -135,20 +131,6 @@
  "core/scripts/sp-revisor.py": {
   "PLR0913": 4,
   "mypy": 1
- },
- "core/scripts/sp_escalada.py": {
-  "PLR0913": 1
- },
- "core/scripts/sp_fila_execucao.py": {
-  "C901": 1,
-  "PLR0913": 4
- },
- "core/scripts/sp_fila_paineis.py": {
-  "PLR0913": 2,
-  "mypy": 1
- },
- "core/scripts/sp_fila_relatorio.py": {
-  "PLR0913": 1
  },
  "core/scripts/sp_fila_testlib.py": {
   "PLR0913": 1

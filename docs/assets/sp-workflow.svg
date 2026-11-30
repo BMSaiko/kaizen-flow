@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="t d">
   <title id="t">SP workflow</title>
-  <desc id="d">Super Prompt workflow: brainstorm, swot, grill-me and dr feed an 8-section SP that moves TODO, Doing, Done, closes with sp-fechar, and can be run by sp-fila sequentially or in parallel.</desc>
+  <desc id="d">Super Prompt workflow: brainstorm, swot, grill-me and dr feed an 8-section SP that moves TODO, Doing, Done, closes with sp-fechar, and can be run by sp-handoff --spawn in parallel.</desc>
   <rect width="1200" height="720" rx="24" fill="#0f172a"/>
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
 <text x="600.0" y="62" text-anchor="middle" font-size="40" font-weight="700" fill="#f8fafc">SP workflow</text>
@@ -23,8 +23,8 @@
 <rect x="625" y="432" width="220" height="80" rx="18" fill="#1e293b" stroke="#34d399" stroke-width="2"/><text x="735.0" y="470.0" text-anchor="middle" font-size="22" font-weight="600" fill="#34d399">Done</text><text x="735.0" y="494.0" text-anchor="middle" font-size="15" fill="#cbd5e1">sp-fechar</text>
 <text x="870" y="462" text-anchor="start" font-size="15" fill="#cbd5e1">gates + done + COMMIT file in one step</text>
 <text x="870" y="486" text-anchor="start" font-size="15" fill="#cbd5e1">handoff appends ## Progresso, fresh context</text>
-<text x="85" y="552" text-anchor="start" font-size="16" font-weight="600" fill="#94a3b8">3. RUN MANY  (/sp-fila)</text>
-<rect x="85" y="564" width="500" height="110" rx="18" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/><text x="335.0" y="617.0" text-anchor="middle" font-size="22" font-weight="600" fill="#fbbf24">sequential</text><text x="335.0" y="641.0" text-anchor="middle" font-size="15" fill="#cbd5e1">one clean session per eligible SP, stops on first failure</text>
-<rect x="615" y="564" width="500" height="110" rx="18" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/><text x="865.0" y="617.0" text-anchor="middle" font-size="22" font-weight="600" fill="#fbbf24">parallel  --concorrencia N</text><text x="865.0" y="641.0" text-anchor="middle" font-size="15" fill="#cbd5e1">N panes, one worktree each, watcher, nothing pushed</text>
+<text x="85" y="552" text-anchor="start" font-size="16" font-weight="600" fill="#94a3b8">3. RUN MANY  (sp-handoff --spawn)</text>
+<rect x="85" y="564" width="500" height="110" rx="18" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/><text x="335.0" y="617.0" text-anchor="middle" font-size="22" font-weight="600" fill="#fbbf24">one pane per SP</text><text x="335.0" y="641.0" text-anchor="middle" font-size="15" fill="#cbd5e1">own worktree, /michi --auto, nothing pushed</text>
+<rect x="615" y="564" width="500" height="110" rx="18" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/><text x="865.0" y="617.0" text-anchor="middle" font-size="22" font-weight="600" fill="#fbbf24">parallel  --max N</text><text x="865.0" y="641.0" text-anchor="middle" font-size="15" fill="#cbd5e1">N panes at once, each isolated</text>
   </g>
 </svg>

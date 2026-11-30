@@ -1,6 +1,6 @@
 # Factory by hand (manual mode)
 
-The manual mode drops the autonomy, never the guarantees: every story still goes through the `qualidade` gates, the budget (`orcamento`) and the log. State lives in `.kaizen/factory/<project>.json`; use cases: UC-042, edge cases EC-094..EC-101 (`docs/catalogo.json`).
+The manual mode drops the autonomy, never the guarantees: every story still goes through the `qualidade` gates, the budget (`orcamento`) and the log. State lives in `.kaizen/factory/<project>.json`; use cases: UC-037, edge cases EC-069..EC-076 (`docs/catalogo.json`).
 
 ## Pauses
 

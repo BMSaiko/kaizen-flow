@@ -96,7 +96,7 @@ def test_validate_ficheiro_inexistente(tmp_path, capsys):
 
 
 @pytest.mark.parametrize("marca", ["TBD", "tbd", "TODO", "(preencher)", "<preencher>"])
-def test_ec_079_validate_rejeita_placeholders(tmp_path, capsys, marca):
+def test_ec_054_validate_rejeita_placeholders(tmp_path, capsys, marca):
     texto = VALIDO.replace("Ajudar equipas pequenas a planear refeições sem desperdício.", marca)
     assert visao.main(["validate", str(_escrever(tmp_path, texto))]) == 1
     assert "Goal" in capsys.readouterr().err
@@ -143,7 +143,7 @@ def test_validate_orcamento_sem_numero(tmp_path, capsys):
     assert "orcamento" in capsys.readouterr().err
 
 
-def test_ec_080_validate_utf8_com_acentos_e_bom(tmp_path):
+def test_ec_055_validate_utf8_com_acentos_e_bom(tmp_path):
     f = tmp_path / "VISION.md"
     f.write_bytes(b"\xef\xbb\xbf" + VALIDO.replace("demo", "ação").encode("utf-8"))
     assert visao.main(["validate", str(f)]) == 0

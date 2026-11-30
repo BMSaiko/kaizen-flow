@@ -13,7 +13,7 @@ const SKIP = new Set(MANIFEST.skip);
 // ficheiros do vault com nomes de kaizen que ainda assim não entram no pacote vão para SKIP; o resto avisa
 const RELATED_RE = /^(test_)?(sp|doc|handoff|kaizen|michi)[-_.]/;
 
-// pastas copiadas inteiras (fixtures do sp-fila, layouts do wez.py): vêm do manifesto
+// pastas copiadas inteiras (layouts do wez.py): vêm do manifesto
 const DIRS = MANIFEST.dirs || [];
 // peças nativas (Rust): vivem só no repo, vão no pacote tal como estão e nunca passam pelo sync do vault
 const NATIVE = MANIFEST.native || [];

@@ -68,7 +68,7 @@ def test_pid_vivo():
     assert not sp_disco.pid_vivo(0)
 
 
-# --- lock exclusivo por SP com heartbeat (EC-041/042/043, EC-027) ---
+# --- lock exclusivo por SP com heartbeat (EC-027/042/043, EC-021) ---
 
 def _pid_morto():
     p = subprocess.Popen([sys.executable, "-c", "pass"])
@@ -77,7 +77,7 @@ def _pid_morto():
 
 
 def test_lock_sp_livre_cria_e_liberta(tmp_path):
-    """EC-043: o dono grava pid, painel e heartbeat; libertar apaga o lock."""
+    """EC-029: o dono grava pid, painel e heartbeat; libertar apaga o lock."""
     with sp_disco.lock_sp(tmp_path, "sp-a", painel="p1"):
         d = sp_disco.dono(tmp_path, "sp-a")
         assert d["estado"] == "vivo" and d["pid"] == os.getpid() and d["painel"] == "p1"
@@ -85,7 +85,7 @@ def test_lock_sp_livre_cria_e_liberta(tmp_path):
 
 
 def test_lock_sp_segundo_painel_e_recusado_com_o_dono(tmp_path):
-    """EC-043 / EC-042: lock vivo nunca é roubado; o erro indica o painel dono."""
+    """EC-029 / EC-028: lock vivo nunca é roubado; o erro indica o painel dono."""
     with sp_disco.lock_sp(tmp_path, "sp-a", painel="p1"):
         with pytest.raises(sp_disco.LockOcupado) as e, sp_disco.lock_sp(tmp_path, "sp-a", painel="p2"):
             pass
@@ -94,7 +94,7 @@ def test_lock_sp_segundo_painel_e_recusado_com_o_dono(tmp_path):
 
 
 def test_lock_sp_pid_morto_e_orfao_e_recuperado(tmp_path):
-    """EC-027 / EC-041: dono morto = órfão; o lock é recuperado por quem retoma."""
+    """EC-021 / EC-027: dono morto = órfão; o lock é recuperado por quem retoma."""
     sp_disco.escrever_lock_sp(tmp_path, "sp-a", {"pid": _pid_morto(), "painel": "p0", "hb": time.time()})
     assert sp_disco.dono(tmp_path, "sp-a")["estado"] == "orfao"
     with sp_disco.lock_sp(tmp_path, "sp-a", painel="p2"):
@@ -102,7 +102,7 @@ def test_lock_sp_pid_morto_e_orfao_e_recuperado(tmp_path):
 
 
 def test_lock_sp_heartbeat_antigo_e_orfao_mesmo_com_pid_vivo(tmp_path):
-    """EC-027: pid vivo mas heartbeat parado (processo preso/pid reutilizado) = órfão."""
+    """EC-021: pid vivo mas heartbeat parado (processo preso/pid reutilizado) = órfão."""
     sp_disco.escrever_lock_sp(tmp_path, "sp-a", {"pid": os.getpid(), "painel": "p0", "hb": time.time() - sp_disco.HEARTBEAT_VELHO_S - 5})
     assert sp_disco.dono(tmp_path, "sp-a")["estado"] == "orfao"
 
@@ -116,7 +116,7 @@ def test_heartbeat_renova_o_lock(tmp_path):
 
 
 def test_lock_sp_corrompido_vai_para_quarentena(tmp_path):
-    """EC-041: lock ilegível é movido para `.corrupt-*` (nunca apagado) e o SP fica livre."""
+    """EC-027: lock ilegível é movido para `.corrupt-*` (nunca apagado) e o SP fica livre."""
     p = sp_disco.caminho_lock_sp(tmp_path, "sp-a")
     p.parent.mkdir(parents=True)
     p.write_text("{a meio", encoding="utf-8")
@@ -128,7 +128,7 @@ def test_lock_sp_corrompido_vai_para_quarentena(tmp_path):
 
 
 def test_lock_sp_corrida_de_dois_processos_so_um_ganha(tmp_path):
-    """EC-043: duas tentativas simultâneas, exatamente uma entra."""
+    """EC-029: duas tentativas simultâneas, exatamente uma entra."""
     codigo = (
         "import sys, time, pathlib, sp_disco\n"
         "sinal = pathlib.Path(sys.argv[1], 'recusou.flag')\n"
@@ -149,7 +149,7 @@ def test_lock_sp_corrida_de_dois_processos_so_um_ganha(tmp_path):
 
 
 def test_lock_sem_pid_so_expira_pelo_silencio_do_heartbeat(tmp_path):
-    """EC-027: dono sem processo (michi por CLI): vivo com heartbeat recente, órfão depois de HEARTBEAT_SEM_PID_S."""
+    """EC-021: dono sem processo (michi por CLI): vivo com heartbeat recente, órfão depois de HEARTBEAT_SEM_PID_S."""
     lk = sp_disco.tomar_lock(tmp_path, "sp-a", painel="p1", pid=None)
     assert sp_disco.dono(tmp_path, "sp-a")["estado"] == "vivo"
     assert sp_disco.dono(tmp_path, "sp-a", agora=time.time() + sp_disco.HEARTBEAT_SEM_PID_S + 5)["estado"] == "orfao"

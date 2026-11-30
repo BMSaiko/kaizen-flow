@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
 import sp_indice  # noqa: E402
-from sp_fila_testlib import make_sp, plan, reasons, slugs  # noqa: E402
+from sp_fila_testlib import make_sp  # noqa: E402
 
 sp_aprovar = kaizen_engine.load("sp-aprovar")
 sp_validate = kaizen_engine.load("sp-validate")
@@ -60,20 +60,6 @@ def test_verificar_recusa_sp_por_aprovar(tmp_path):
     assert rc == 1 and "sp-resumo.py" in msg
     sp_aprovar.aprovar(tmp_path, "x", rondas=1)
     assert sp_aprovar.verificar(tmp_path, "x")[0] == 0
-
-
-def test_fila_ignora_sp_por_aprovar(tmp_path):
-    make_sp(tmp_path, "novo", extra={"date": "2026-11-13"})
-    make_sp(tmp_path, "velho", extra={"date": "2026-11-12"})
-    r = plan(tmp_path)
-    assert slugs(r) == ["velho"]
-    assert "por aprovar" in reasons(r)["novo"]
-
-
-def test_fila_aceita_aprovado_e_origem(tmp_path):
-    make_sp(tmp_path, "ok", extra={"date": "2026-11-13", "aprovado": "2026-11-13T10:00:00Z", "grill": "1"})
-    make_sp(tmp_path, "corr", extra={"date": "2026-11-13", "origem": "veredicto:abc"})
-    assert sorted(slugs(plan(tmp_path))) == ["corr", "ok"]
 
 
 def _texto(extra=""):

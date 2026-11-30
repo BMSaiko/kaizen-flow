@@ -7,7 +7,7 @@ só indica o id. `acao <ls|ler|enviar|lancar|matar>` é a lista branca que a ski
 e nunca é comando.
 
 Uso: python -I scripts/kf_term_orq.py [abrir] | acao ls | acao ler PAINEL [--linhas N] | acao enviar PAINEL TEXTO
-     | acao lancar michi|fila ALVO | acao matar PAINEL
+     | acao lancar michi ALVO | acao matar PAINEL
 rc: 0 ok ou cancelado, 1 falha do backend, 2 pedido inválido (painel inexistente, texto com controlo, ação fora da lista)
 """
 import argparse
@@ -108,11 +108,10 @@ def acao(a, backend, entrada=input, saida=print, correr=run_hidden):
     if a.acao == "ls":
         return correr([sys.executable, "-I", _script("kf_term_ls.py"), "--json"], check=False).returncode
     if a.acao == "lancar":
-        if a.painel not in ("michi", "fila") or not a.alvo:
-            print("erro: lancar precisa de michi|fila e do alvo", file=sys.stderr)
+        if a.painel != "michi" or not a.alvo:
+            print("erro: lancar precisa de michi e do alvo", file=sys.stderr)
             return 2
-        flag = "--slug" if a.painel == "michi" else "--programa"
-        return correr([sys.executable, "-I", _script("kf_term_arranque.py"), a.painel, flag, a.alvo], check=False).returncode
+        return correr([sys.executable, "-I", _script("kf_term_arranque.py"), "--slug", a.alvo], check=False).returncode
     vivos = set(backend.listar())
     nome = a.painel if kf_nomes.resolver(a.painel, vivos=vivos) else None  # nome canónico primeiro, id opaco continua válido
     a.painel = kf_nomes.ref_a_pane(a.painel, vivos=vivos)
@@ -138,7 +137,7 @@ def main(argv=None, backend="auto", entrada=input, saida=print, correr=run_hidde
     sub.add_parser("abrir")
     ac = sub.add_parser("acao")
     ac.add_argument("acao", choices=ACOES)
-    ac.add_argument("painel", nargs="?", default=None, help="painel (ler/enviar/matar) ou michi|fila (lancar)")
+    ac.add_argument("painel", nargs="?", default=None, help="painel (ler/enviar/matar) ou michi (lancar)")
     ac.add_argument("alvo", nargs="?", default=None, help="texto (enviar) ou SP/programa (lancar)")
     ac.add_argument("--linhas", type=int, default=0, help="ler: só as últimas N linhas")
     a = ap.parse_args(argv)

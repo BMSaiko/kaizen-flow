@@ -63,9 +63,9 @@ What counts as a piece is defined once, in `bin/sync.js`. Project SPs stay in th
 
 - `bin/kaizen.js` only routes; each command lives in `bin/commands/<name>.js` (`adapters`, `audit`, `doctor`, `init`, `python`, `sync`).
 - `adapters/` renders the core per harness (`claude`, `codex`, `agents-md`); the last two share `agentsAdapter()` in `adapters/util.js`.
-- `core/scripts/` shares helpers through `kaizen_engine.py` (`load`, `relocate`, frontmatter). `sp-fila.py` and `sp-handoff.py` are thin entry points over `sp_fila_*.py`, `handoff_pane.py`, `handoff_spawn.py` and `sp_progresso.py`; no module is above 300 lines.
+- `core/scripts/` shares helpers through `kaizen_engine.py` (`load`, `relocate`, frontmatter). `sp-handoff.py` is a thin entry point over `handoff_pane.py`, `handoff_spawn.py` and `sp_progresso.py`; no module is above 300 lines.
 - Dead imports and exports were removed; public behaviour (CLI, commands, skills) is unchanged.
-- Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg`, `sp-fila-parallel.svg` in `docs/assets/`): regenerate from the repo root with `python -I docs/assets/build-diagrams.py docs/assets`.
+- Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): regenerate from the repo root with `python -I docs/assets/build-diagrams.py docs/assets`.
 
 ### Before / after the cleanup (non-test `.py`/`.js`)
 
@@ -73,7 +73,6 @@ What counts as a piece is defined once, in `bin/sync.js`. Project SPs stay in th
 |---|---|---|
 | files | 38 | 52 |
 | lines | 9722 | 10206 |
-| `sp-fila.py` | 784 | 187 |
 | `sp-handoff.py` | 549 | 162 |
 | `bin/kaizen.js` | 268 | 37 |
 

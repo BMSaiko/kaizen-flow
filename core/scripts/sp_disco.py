@@ -1,9 +1,9 @@
-"""Disco partilhado do sp-fila: bloqueio entre processos, escrita atómica e leitura tolerante de JSON. Só stdlib.
+"""Disco partilhado: bloqueio entre processos, escrita atómica e leitura tolerante de JSON. Só stdlib.
 
 Nasceu em `sp_painel_estado.py`; a lógica de `_recuperar` (lock de dono morto) mudou de sítio, não de forma.
 `bloqueio(path)` cria `<path>.lock` (pid do dono, O_CREAT|O_EXCL) e a recuperação usa `<lock>.rec`.
 
-Uso: módulo importado por sp_painel_estado, sp_fila_estado, sp_vigia, kf_errlog e painel_backend; sem execução direta
+Uso: módulo importado por sp_painel_estado, sp_vigia, kf_errlog e painel_backend; sem execução direta
 rc: n/a
 """
 import json
@@ -22,7 +22,7 @@ PID_MAX = 2**31 - 1  # maior pid aceite por `os.kill` (C int) e pelos pids reais
 
 def pid_vivo(pid):
     """True se o processo `pid` existe. Windows: OpenProcess + GetExitCodeProcess (259 = ainda ativo); nunca `os.kill(pid, 0)`, que lá termina o processo."""
-    if pid <= 0 or pid > PID_MAX:  # EC-041: pid fora do intervalo do SO (lock adulterado) não existe; `os.kill` daria OverflowError
+    if pid <= 0 or pid > PID_MAX:  # EC-027: pid fora do intervalo do SO (lock adulterado) não existe; `os.kill` daria OverflowError
         return False
     if os.name != "nt":
         try:

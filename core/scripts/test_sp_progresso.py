@@ -72,8 +72,8 @@ def test_require_doing(tmp_path):
         sp_progresso.require_doing(p)
 
 
-def test_ec_056_titulo_e_caminho_acentuados_lidos_e_escritos_em_utf8(tmp_path):
-    """EC-056: título e pasta com acentos; o SP é lido e reescrito em UTF-8 por bytes, sem mutilar."""
+def test_ec_037_titulo_e_caminho_acentuados_lidos_e_escritos_em_utf8(tmp_path):
+    """EC-037: título e pasta com acentos; o SP é lido e reescrito em UTF-8 por bytes, sem mutilar."""
     import sp_leitura
 
     pasta = tmp_path / "histórias ação" / "çãé"

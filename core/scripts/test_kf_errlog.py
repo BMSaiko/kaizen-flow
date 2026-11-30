@@ -106,10 +106,10 @@ def test_wrapper_excecao_regista_e_sai_no_formato_ec010(log, capsys, monkeypatch
         kf_errlog.executar("s", main, argv=[])
     assert e.value.code == 1
     err = capsys.readouterr().err
-    assert err.startswith("EC-010 O quê: s falhou com um erro inesperado (KeyError: 'k')")
+    assert err.startswith("EC-009 O quê: s falhou com um erro inesperado (KeyError: 'k')")
     assert "Porquê:" in err and "Estado guardado:" in err and "Próximo:" in err and "Traceback" not in err
     (l,) = linhas(log)
-    assert l["tipo"] == "KeyError" and l["rc"] == 1 and l["ec"] == "EC-010"
+    assert l["tipo"] == "KeyError" and l["rc"] == 1 and l["ec"] == "EC-009"
 
 
 def test_wrapper_excecao_com_kf_debug_repropaga(log, monkeypatch):
@@ -121,7 +121,7 @@ def test_wrapper_excecao_com_kf_debug_repropaga(log, monkeypatch):
     with pytest.raises(KeyError):
         kf_errlog.executar("s", main, argv=[])
     (l,) = linhas(log)
-    assert l["ec"] == "EC-010"
+    assert l["ec"] == "EC-009"
 
 
 def test_wrapper_excecao_com_flag_debug_repropaga(log, monkeypatch):
@@ -142,17 +142,17 @@ def test_wrapper_excecao_com_log_inacessivel_diz_que_nao_gravou(tmp_path, monkey
 
 def test_registar_grava_ec_dado_ou_tirado_da_mensagem(log):
     kf_errlog.registar("s", "x", ec="EC-016")
-    kf_errlog.registar("s", "EC-043 O quê: SP em curso")
+    kf_errlog.registar("s", "EC-029 O quê: SP em curso")
     kf_errlog.registar("s", "sem código")
     a, b, c = linhas(log)
-    assert a["ec"] == "EC-016" and b["ec"] == "EC-043" and "ec" not in c
+    assert a["ec"] == "EC-016" and b["ec"] == "EC-029" and "ec" not in c
 
 
 def test_wrapper_systemexit_com_mensagem_ec_grava_ec(log):
     with pytest.raises(SystemExit):
-        kf_errlog.executar("s", lambda: sys.exit("EC-061 O quê: ramo errado"), argv=[])
+        kf_errlog.executar("s", lambda: sys.exit("EC-041 O quê: ramo errado"), argv=[])
     (l,) = linhas(log)
-    assert l["ec"] == "EC-061"
+    assert l["ec"] == "EC-041"
 
 
 def test_wrapper_systemexit_texto_e_codigo(log):

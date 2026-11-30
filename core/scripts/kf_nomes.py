@@ -1,10 +1,10 @@
 """Nomes canónicos de painéis: `kaizen` (principal, no path do Second Brain) e `<papel>-<slug>` para os restantes.
 
-Registo JSON atómico nome→pane em `<estado>/nomes.json` (mesma pasta do estado das filas, `SP_FILA_ROOT`).
+Registo JSON atómico nome→pane em `<estado>/nomes.json` (mesma pasta do estado dos painéis, `SP_FILA_ROOT`).
 Entradas cujo pane já não está vivo são podadas na leitura quando se passa `vivos`. Sem registo, ids opacos
 e títulos antigos continuam válidos (`ref_a_pane` devolve a referência tal e qual).
 
-Uso: módulo importado por sp_fila_paineis, handoff_spawn, kf_term_orq e kf_term_ls; sem execução direta
+Uso: módulo importado por handoff_spawn, kf_term_orq e kf_term_ls; sem execução direta
 rc: n/a
 """
 import contextlib

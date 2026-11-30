@@ -22,7 +22,7 @@
 - The Claude Code hooks `PreToolUse`, `SessionStart` and `Stop` (file guards, ask-guard, context-guard as a hook): pi does not run them. The context warning is informational and does not block the end of a turn.
 - `/clear`: on pi it is sent to the model as a message and clears nothing.
 - Local models go through pi only, never through `claude`.
-- **Painéis paralelos (`sp-fila`, `sp_fila_paineis`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
+- **Painéis paralelos (`sp_fila_paineis`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
 - **Painéis interativos (`sp-autor`, `sp-revisor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
 - **Hooks de painel (`kf_painel_hook.py` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
 - **`handoff_pane.py` (escrita via WezTerm/tmux)**: pi não tem painéis multiplexados.
@@ -63,7 +63,7 @@ Manual proof (herdr): `pi --provider basalt --model kf-medio`, `ctrl+p` to anoth
 
 | Lacuna | Tipo | Próxima ação |
 |---|---|---|
-| `sp-fila` / painéis paralelos | Grande | SP filho: jobs sequenciais + `handoff --launch` em série |
+| painéis paralelos | Grande | SP filho: jobs sequenciais + `handoff --launch` em série |
 | `sp-autor` / `sp-revisor` (painéis interativos) | Grande | SP filho: versão CLI `--cli` com prompts texto |
 | Hooks `Stop`/`SessionStart`/`PreToolUse` nativos | Média | TDD: wrappers Python que pi extension chama explicitamente |
 | `ask-guard` (bloquear fim de turno sem `AskUserQuestion`) | Pequena | TDD: extensão pi verifica `state` do SP antes de deixar turno acabar |
