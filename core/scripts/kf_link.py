@@ -105,24 +105,23 @@ def _render(i: Item, cfg: dict[str, object]) -> bytes:
 def _avaliar(i: Item, vault: Path, cfg: dict[str, object], conhecidos: dict[str, str]) -> str:
     """ok | ausente | desatualizado (seguro de refazer) | divergente (editado no vault)."""
     d = vault / i.rel
-    if i.tipo == "link":
-        if d.is_symlink():
-            return "ok" if d.resolve() == i.origem.resolve() else "divergente"
-        if not d.exists():
-            return "ausente"
+    if i.tipo == "link" and d.is_symlink():
+        estado = "ok" if d.resolve() == i.origem.resolve() else "divergente"
+    elif i.tipo != "link" and d.is_symlink():
+        estado = "divergente"
+    elif not d.exists():
+        estado = "ausente"
+    elif i.tipo == "link":
         h = _sha(d.read_bytes())
-        return "desatualizado" if h in (_sha(i.origem.read_bytes()), conhecidos.get(i.rel)) else "divergente"
-    if d.is_symlink():
-        return "divergente"
-    if not d.exists():
-        return "ausente"
-    atual, novo = d.read_bytes(), _render(i, cfg)
-    if atual == novo:
-        return "ok"
-    return "desatualizado" if _sha(atual) == conhecidos.get(i.rel) else "divergente"
+        estado = "desatualizado" if h in (_sha(i.origem.read_bytes()), conhecidos.get(i.rel)) else "divergente"
+    elif d.read_bytes() == _render(i, cfg):
+        estado = "ok"
+    else:
+        estado = "desatualizado" if _sha(d.read_bytes()) == conhecidos.get(i.rel) else "divergente"
+    return estado
 
 
-def _contexto(core: Path, vault: Path):
+def _contexto(core: Path, vault: Path) -> tuple[dict[str, object], dict[str, str], list[Item], set[str]]:
     cfg = kf_ligados._config(vault / "scripts")
     conhecidos = {**_json(vault / LEGADO), **_json(vault / ESTADO)}
     itens = plano(core, vault)

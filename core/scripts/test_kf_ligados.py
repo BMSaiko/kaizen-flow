@@ -67,6 +67,7 @@ def _ligar(base):
 
 def test_ficheiro_kf_ligado_fecha(cenario):
     _ligar(cenario)
+    assert (cenario / "repo" / "scripts" / "wt_redirect.py").is_symlink()
     rc, out, err = fechar(cenario)
     assert rc == 0, out + err
     assert done(cenario)
@@ -102,6 +103,7 @@ def test_clone_limpo_fecha(cenario):
     subprocess.run(["git", "-C", str(pkg), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], check=True)
     rc, out, err = fechar(cenario)
     assert rc == 0, out + err
+    assert done(cenario)
 
 
 def test_sem_pacote_no_disco_nao_bloqueia(cenario):
