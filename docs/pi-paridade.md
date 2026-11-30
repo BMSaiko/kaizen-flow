@@ -10,7 +10,6 @@ Matriz de fluxos do kaizen-flow × harness (claude vs pi). Estado: `ok`, `parcia
 | `commit` | ok | falta | `auto_commit.py` corre; hooks `PreToolUse` (guards) não correm no pi |
 | `pr` | ok | falta | `pr_fechar.py`/`pr_corpo.py` correm; sem hooks de validação |
 | `release` | ok | falta | `kf_release.py` corre; sem hooks de validação |
-| `factory` | ok | falta | `kf_demo_factory.py` corre; sem validação de hooks |
 | `resume` | ok | falta | `handoff_spawn.py`/`handoff.py` correm; `Stop` hook não corre |
 | `hooks` | ok | falta | Hooks `PreToolUse`, `SessionStart`, `Stop` **não existem** no pi; `context-guard.py` só avisos (não bloqueia) |
 | `handoff` | ok | ok | `handoff.py --agent pi` envia `/new` + prompt; modelo mantido via `kf-context.ts` |
