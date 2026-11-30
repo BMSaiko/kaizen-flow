@@ -186,6 +186,11 @@ def aplicar(core: str | Path, vault: str | Path) -> Resultado:
     return r
 
 
+def _vault_do_script():
+    """Raiz do vault pelo caminho do script SEM seguir symlinks (o script é um link para o clone)."""
+    return Path(os.path.abspath(__file__)).parent.parent
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="Liga o vault ao clone do kaizen-flow (symlinks + render dos marcadores)")
     g = ap.add_mutually_exclusive_group(required=True)
@@ -195,7 +200,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--vault", default=None, help="defeito: raiz do vault deste script")
     a = ap.parse_args(argv)
     core = Path(a.core) if a.core else kf_ligados.pacote() / "core"
-    vault = Path(a.vault) if a.vault else Path(__file__).resolve().parent.parent
+    vault = Path(a.vault) if a.vault else _vault_do_script()
     if not core.is_dir():
         print(f"kf_link: core não existe: {core}", file=sys.stderr)
         return 2
@@ -215,7 +220,7 @@ if __name__ == "__main__":
     import kf_shim
     _args = sys.argv[1:]
     if "--vault" not in _args:
-        _args += ["--vault", str(Path(__file__).resolve().parent.parent)]
+        _args += ["--vault", str(_vault_do_script())]
     _rc = kf_shim.delegar("link", _args)
     if _rc is not None:
         sys.exit(_rc)
