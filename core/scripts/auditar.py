@@ -170,6 +170,12 @@ def ler(repo, f):
         return None
 
 
+def _linha(texto, n):
+    """Linha `n` (1-based) do texto; vazia se fora do intervalo."""
+    ls = texto.splitlines()
+    return ls[n - 1].strip() if 0 < n <= len(ls) else ""
+
+
 def checks_ficheiro(f, p, texto):
     """Erros do ficheiro por inteiro (sintaxe, JSON, conflitos de merge)."""
     out = []
@@ -182,7 +188,7 @@ def checks_ficheiro(f, p, texto):
         try:
             json.loads(texto)
         except json.JSONDecodeError as e:
-            out.append(achado("alto", "bug", f"{f}:{e.lineno}", f"JSON inválido: {e.msg}", "corrigir o JSON", texto.splitlines()[e.lineno - 1].strip() if texto.splitlines() else ""))
+            out.append(achado("alto", "bug", f"{f}:{e.lineno}", f"JSON inválido: {e.msg}", "corrigir o JSON", _linha(texto, e.lineno)))
     for i, t in enumerate(texto.splitlines(), 1):
         if re.match(r"^<{7}( |$)", t):
             out.append(achado("alto", "bug", f"{f}:{i}", "marcador de conflito de merge por resolver", "resolver o conflito", t.strip()))
