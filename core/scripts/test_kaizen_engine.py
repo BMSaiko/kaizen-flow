@@ -106,3 +106,12 @@ def test_precedencia_sp_metodo_pergunta(tmp_path):
     assert ke.precisa_perguntar({"pr": "auto"}, "pr", tmp_path, "main") is False
     assert ke.precisa_perguntar({}, "commit") is True
     assert ke.precisa_perguntar({}, "merge", tmp_path, "agent/x") is True
+
+
+def test_load_procura_irmao_no_sys_path(tmp_path, monkeypatch):
+    """Peça só do repo ligado (sb-agent.py) não está ao lado do motor (symlink): load acha-a no sys.path."""
+    (tmp_path / "so_do_repo.py").write_text("VALOR = 7\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    assert ke.load("so_do_repo").VALOR == 7
+    with pytest.raises(FileNotFoundError):
+        ke.load("nao_existe_em_lado_nenhum")
