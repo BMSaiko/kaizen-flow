@@ -196,3 +196,19 @@ def test_render_substituido_por_symlink_e_divergente(tmp_path):
     d.unlink()
     d.symlink_to(core / "commands" / "sp.md")
     assert kf_link.estado(core, vault)[".claude/commands/sp.md"] == "divergente"
+
+
+def test_vault_do_script_nao_segue_symlink(tmp_path, monkeypatch):
+    """Ligado por symlink ao clone, o script tem de achar o vault pelo caminho do link, não pelo destino."""
+    vault = tmp_path / "vault"
+    (vault / "scripts").mkdir(parents=True)
+    link = vault / "scripts" / "kf_link.py"
+    link.symlink_to(SCRIPTS / "kf_link.py")
+    monkeypatch.setattr(kf_link, "__file__", str(link))
+    assert kf_link._vault_do_script() == vault
+
+
+def test_com_vault_acrescenta_so_se_faltar(monkeypatch, tmp_path):
+    monkeypatch.setattr(kf_link, "_vault_do_script", lambda: tmp_path)
+    assert kf_link._com_vault(["--check"]) == ["--check", "--vault", str(tmp_path)]
+    assert kf_link._com_vault(["--check", "--vault", "x"]) == ["--check", "--vault", "x"]
