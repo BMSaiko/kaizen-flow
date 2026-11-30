@@ -10,7 +10,6 @@ handoff.py
 handoff_pane.py
 handoff_resume.py
 handoff_spawn.py
-herdr-e2e-multiprojeto.py
 herdr-spike-agent.py
 herdr_fake.py
 herdr_ops.py
@@ -57,7 +56,6 @@ sp-provas.py
 sp-report.py
 sp-resume.py
 sp-revisor.py
-sp-vigia.py
 sp_aprovacao.py
 sp_carregar.py
 sp_disco.py
@@ -71,8 +69,6 @@ sp_list_mod.py
 sp_painel_estado.py
 sp_progresso.py
 sp_validate_casos.py
-sp_vigia.py
-sp_vigia_reacao.py
 tab-title.py
 wez.py
 wt_redirect.py

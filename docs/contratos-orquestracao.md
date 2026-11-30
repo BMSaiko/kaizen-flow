@@ -2,36 +2,7 @@
 
 Contrato de cada grupo antes do porte para o binário `kf`: argv, stdout, rc, ficheiros tocados, processos lançados. Fronteira de processo; os `.py` ficam como fallback. Paridade = mesmos casos contra `.py` e `kf`, com `herdr_fake` no lugar do CLI `herdr`.
 
-Estado dos grupos: fila (contrato escrito; porte por fazer) · hooks · terminal · handoff · PR (por escrever).
-
-## Grupo 1 — fila
-
-Já em Rust: lógica pura (`plano`, `limite`, `relatorio`, `estado-migrar`). Este SP porta o resto: o orquestrador, o `seguinte`, o lançamento de painéis e o vigia.
-
-### `sp-fila.py` (CLI)
-- argv: `--dry-run`, `--seguinte [--slug S] [--retomar]`, `--parar`, `--gastos`, `--ajuda`, `--max N`, `--ate HH:MM`, `--concorrencia N`, `--orcamento N`, `--max-falhas N` (defeito `MAX_FALHAS_DEFEITO`), `--projeto P`, `--motor herdr|antigo`, `--programa SLUG`, `--abandonar-obsoleta` (no-op), ocultos `--root`, `--estado`, `--relatorios`.
-- Subcomandos que traduzem para flags (`sp_fila_nucleo.SUBCOMANDOS`): `run`, `status`, `watch`, `stop` (= `--parar`), `resume`, `gastos` (= `--gastos`).
-- Erros: bloco de 5 campos via `_erro(ec, oque, porque, estado, proximo)`; rc≠0 em erro; exceções registadas por `kf_errlog.executar("sp-fila", main)`.
-- Ficheiros tocados: estado da fila (`--estado`), relatórios (`--relatorios`), `obsoletas/` (arquivo de filas obsoletas: sem data legível ou arrancada há mais de 60 min, sem SP em Doing nem vigia vivo), pidfile do vigia, SPs (`sp-move`).
-- Processos: `sp-move.py`, `sb-worktree.py ensure`, `git`, o vigia (`sp-fila-vigiar.py`, em segundo plano), o CLI `herdr` ou o backend antigo (WezTerm/tmux/background).
-
-### `sp_fila_nucleo.py`
-`motor_defeito()` = `herdr` se `shutil.which("herdr")`, senão `antigo`. `retomar(estado, ops, root)` reconcilia com os painéis vivos: re-adota vivos, marca mortos `falhou`, nunca relança worktrees; devolve `{adotados, mortos, vigia}`.
-
-### `sp_fila_paineis.py`
-`lancar(alvos, fila, backend, ...)` por alvo: `_ensure` (worktree) → título livre (`titulo_livre`) → painel com o comando do modelo (campo `modelo` do frontmatter resolvido por `modelos.resolve_model`, p.ex. `claude-*`, `openrouter:free:<id>`, `basalt:kf-*`; sem `modelo`, cai no `michi_modelo` de `modelos.json`; quota free ≥95% pára o painel) e `prompt_painel(slug, worktree)` → `sp_move_na_worktree`. `plano_dry_run`/`render_dry_run` imprimem a ordem sem lançar. `_em_master` verifica `git rev-parse --abbrev-ref HEAD` antes de agir.
-
-### `sp_fila_execucao.py`
-`seguinte(root, estado_path, rel_dir, run, agora, custo_fn, slug, backend, ...)`: regista fechadas (`_registar_fechadas`, `_done_so_na_worktree`), verifica orçamento (`_verificar_orcamento`, pausa com `_pausar`), lança o seguinte (`_spawn`/`_desfecho`), fecha a fila (`_fim`: relatório em `rel_dir`). Pausa por orçamento retoma-se com `--seguinte --retomar`.
-
-### `sp-fila-vigiar.py` / `sp_fila_vigiar.py`
-Ciclo a cada `INTERVALO` = 10 s; lê o estado da fila e o log; emite linhas para `merge`, `seguinte`, `fila terminada` (regex `RE_MERGE`, `RE_SEGUINTE`, `RE_FIM`) e avisos `ATENÇÃO` (bloqueado, falhou) ou `DECISÃO DO UTILIZADOR` (pergunta). Pidfile para `vigia_vivo`.
-
-### Casos de paridade a fixar (antes do porte)
-dry-run de uma fila de 3 SPs; `--seguinte` com slug fechado; pausa e retoma por orçamento; fila obsoleta arquivada; `retomar` com painel vivo e morto (`herdr_fake`); rc de `--concorrencia` inválido.
-
-### Por escrever
-Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo em `core/scripts/fixtures/orquestracao/` no início do porte.
+Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
 ## Grupo hooks: `kaizen_hooks.py` → `kf hooks fire`
 
@@ -50,21 +21,15 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 
 ## Grupo terminal: `kf_term_*` (decisão: fica `python`)
 
-- `kf_term_ls|limpar|arranque|orq` são cola interativa (`input()`, confirmações) sobre `painel_backend`, `sp_painel_estado`, `kaizen_engine` e `kf_nomes`, todos Python (ADR 0001, 0007, 0008). Portar sem essas bibliotecas obrigava a reimplementá-las ou a chamar o Python por processo em cada passo: custo sem ganho.
-- Contrato de superfície (a preservar): `ls [--json] [--fila F]`, `limpar|retomar [--apply] [--sim] [--slug S]`, `arranque fila|michi [--slug S] [--programa P] [--sim]`, `orq <acao> [painel] [alvo]`; rc 0 ok, 1 falha de backend/estado, 2 uso.
+- `kf_term_ls|limpar|arranque` são cola interativa (`input()`, confirmações) sobre `painel_backend`, `sp_painel_estado`, `kaizen_engine` e `kf_nomes`, todos Python (ADR 0001, 0007, 0008). Portar sem essas bibliotecas obrigava a reimplementá-las ou a chamar o Python por processo em cada passo: custo sem ganho.
+- Contrato de superfície (a preservar): `ls [--json] [--fila F]`, `limpar|retomar [--apply] [--sim] [--slug S]`, `arranque [--slug S] [--sim]`; rc 0 ok, 1 falha de backend/estado, 2 uso.
 - Reabrir quando `painel_backend` tiver porte Rust (SP próprio); até lá `KF_RS` não tem entrada para estes.
 
 ## Grupo handoff: `handoff*.py` (decisão: fica `python`)
 
-- `handoff.py` (CLI `write|consume|launch|enviar`), `handoff_resume.py` (hook de retoma) e `handoff_spawn.py` (`spawn` de SPs em painéis) importam `loop_estado` (ADR 0008, caminho quente), `kaizen_engine`, `modelos`, `sp_progresso`, `painel_backend`, `sp_leitura`, `kf_nomes` e `sp_fila_estado`: bibliotecas Python.
+- `handoff.py` (CLI `write|consume|launch|enviar`), `handoff_resume.py` (hook de retoma) e `handoff_spawn.py` (`spawn` de SPs em painéis) importam `loop_estado` (ADR 0008, caminho quente), `kaizen_engine`, `modelos`, `sp_progresso`, `painel_backend`, `sp_leitura` e `kf_nomes`: bibliotecas Python.
 - `handoff_pane.py` é biblioteca sem CLI (`send_*`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend): só tem consumidores Python; sem consumidor Rust não há paridade `.py` vs `kf` a provar (regra do `herdr_ops`).
-- Só `handoff_spawn` poderia usar `kf-orq::herdr` já portado; reabrir quando `painel_backend` e `sp_fila_estado` forem consumidos pelo Rust. Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1.
-
-## Grupo fila (execução) e factory (decisão: ficam `python`)
-
-- A lógica pura da fila já é Rust (`kf sp-fila plano|limite|relatorio|estado-migrar`). `sp_fila_execucao|paineis|vigiar|nucleo` e `sp-fila.py` orquestram painéis, git e ficheiros através de `painel_backend`, `sp_painel_estado`, `sp_vigia`, `kaizen_engine`, `kf_git`, `kf_orcamento`, `herdr_ops` (Python); portar exige primeiro `painel_backend`/`sp_vigia` (ADR 0001, 0003).
-- `kf_factory.py` (611 linhas): ADR 0004, fica em Python.
-- Candidatos reais a porte (dependências pequenas): `kf_release.py` (só `run_hidden`: git/gh por processo), `sp-resume.py` (`kf_erros`, `sp_disco`, `sp_journal`) e, com mais pontes, `sp-fechar.py`.
+- Só `handoff_spawn` poderia usar `kf-orq::herdr` já portado; reabrir quando `painel_backend` for consumido pelo Rust. Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1.
 
 ## `kf_release.py` → `kf release` (`kf-orq/src/release.rs`)
 
@@ -77,6 +42,6 @@ Valores exatos de stdout/rc de cada caso: gravar com o `.py` atual como oráculo
 ## `sp-resume.py` e `sp-fechar.py` (decisão: ficam `python`)
 
 - `sp-resume.py` (297 linhas): além de `kf_erros`/`sp_disco`/`sp_journal`, usa `sp_painel_estado` (pausa por quota/rede) e `sp-preflight.py` (pré-voo, carregado por `sp_carregar`); `--restart` e `--lock` mexem em estado partilhado com o resto do michi (Python).
-- `sp-fechar.py` (486 linhas): `painel_backend`, `kaizen_engine`, `kf_ligados`, `wt_redirect`, `sp_fila_estado`, `sp_painel_estado`; fecha painéis e grava estado da fila.
+- `sp-fechar.py` (486 linhas): `painel_backend`, `kaizen_engine`, `kf_ligados`, `wt_redirect`; fecha painéis e grava estado.
 - Régua «só portar o que não depende de bibliotecas Python»: nenhum cumpre sem reimplementar ou chamar o Python por processo em cada passo (ADR 0001, 0007, 0008). Reabrir quando `painel_backend` e `sp_painel_estado` tiverem porte Rust.
 - Superfície a preservar: `sp-resume [<slug>] [--from F] [--restart [--sim]] [--lock|--unlock]`, rc 0/1/2 (EC-029, EC-016/017, EC-046); `sp-fechar <slug>`.
