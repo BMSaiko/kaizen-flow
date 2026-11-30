@@ -1,6 +1,8 @@
 """Testes de scripts/sp-list.py (fixtures em ficheiros temporários)."""
 import dataclasses
 from pathlib import Path
+
+import pytest
 from sp_carregar import carregar  # noqa: E402
 
 sp_list = carregar(Path(__file__).with_name("sp-list.py"), "sp_list", fresco=True)
@@ -435,10 +437,15 @@ def test_repo_nao_segue_symlink(tmp_path):
     """Ligado por symlink ao clone, o sp-list.py continua a tratar o vault como raiz."""
     import importlib.util
     import os
+    import sys
     (tmp_path / "scripts").mkdir()
     link = tmp_path / "scripts" / "sp-list.py"
-    os.symlink(Path(__file__).with_name("sp-list.py"), link)
+    try:
+        os.symlink(Path(__file__).with_name("sp-list.py"), link)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks indisponíveis")
     spec = importlib.util.spec_from_file_location("sp_list_link", link)
     mod = importlib.util.module_from_spec(spec)
+    sys.modules["sp_list_link"] = mod
     spec.loader.exec_module(mod)
     assert Path(mod.REPO) == tmp_path
