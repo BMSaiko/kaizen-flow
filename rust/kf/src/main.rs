@@ -60,6 +60,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-close") => {
+            let (out, err, rc) = kf_sp::encadeamento::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-resumo") => {
             let (out, err, rc) = kf_sp::sp_resumo::run(&args[1..]);
             print!("{out}");
