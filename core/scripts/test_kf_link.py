@@ -81,7 +81,7 @@ def _vault_completo(tmp_path):
     vault = tmp_path / "vault"
     (vault / "scripts").mkdir(parents=True)
     (vault / "scripts" / "so_vault.py").write_text("V\n", encoding="utf-8")
-    (vault / "kaizen.config.json").write_text(json.dumps({"userName": "Bruno", "agentName": "HEIMDALL"}), encoding="utf-8")
+    (vault / "kaizen.config.json").write_text(json.dumps({"userName": "Ana", "agentName": "Atlas"}), encoding="utf-8")
     return core, vault
 
 
@@ -105,7 +105,7 @@ def test_aplicar_liga_renderiza_e_preserva_so_vault(tmp_path):
     assert r.divergentes == []
     assert (vault / "scripts" / "a.py").is_symlink()
     sp = vault / ".claude" / "commands" / "sp.md"
-    assert not sp.is_symlink() and sp.read_text(encoding="utf-8") == "Olá Bruno, sou HEIMDALL\n"
+    assert not sp.is_symlink() and sp.read_text(encoding="utf-8") == "Olá Ana, sou Atlas\n"
     assert (vault / "scripts" / "so_vault.py").read_text(encoding="utf-8") == "V\n"
     assert kf_link.estado(core, vault) == {}
 
@@ -117,7 +117,7 @@ def test_render_regenera_depois_do_pull_mas_nao_pisa_edicao_do_vault(tmp_path):
     assert kf_link.estado(core, vault) == {".claude/commands/sp.md": "desatualizado"}
     assert kf_link.aplicar(core, vault).divergentes == []
     sp = vault / ".claude" / "commands" / "sp.md"
-    assert sp.read_text(encoding="utf-8") == "v2 Bruno\n"
+    assert sp.read_text(encoding="utf-8") == "v2 Ana\n"
     sp.write_text("editado à mão\n", encoding="utf-8")
     (core / "commands" / "sp.md").write_text("v3\n", encoding="utf-8")
     assert kf_link.aplicar(core, vault).divergentes == [".claude/commands/sp.md"]
