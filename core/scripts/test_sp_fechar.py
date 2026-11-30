@@ -363,15 +363,15 @@ def test_fecha_com_slug_sem_data(root):
     assert list((root / "vault" / PROJECT / "sp" / "Done").glob(f"{fs('curto')}.md"))
 
 
-def test_kaizenflow_exige_sync_total_antes_de_fechar(tmp_path, monkeypatch):
+def test_kaizenflow_exige_link_total_antes_de_fechar(tmp_path, monkeypatch):
     mod = carregar(SCRIPTS / "sp-fechar.py", "sp_fechar_kf", registar=False, fresco=True)
-    core, scripts = tmp_path / "core", tmp_path / "repo" / "scripts"
-    core.mkdir()
+    pkg = tmp_path / "pkg"
+    core, scripts = pkg / "core" / "scripts", tmp_path / "repo" / "scripts"
+    core.mkdir(parents=True)
     scripts.mkdir(parents=True)
     (core / "a.py").write_text("novo")
     (scripts / "a.py").write_text("velho")
-    monkeypatch.setattr(mod.kf_ligados, "core_dir", lambda: core)
-    monkeypatch.setattr(mod.kf_ligados, "ligados", lambda c: ["a.py"])
+    monkeypatch.setenv("KAIZEN_FLOW_HOME", str(pkg))
     monkeypatch.setattr(mod, "changed_paths", lambda cwd: [])  # o diff não toca no motor
     repo = str(tmp_path / "repo")
     assert mod.kf_por_sincronizar(repo) == ""
@@ -380,9 +380,9 @@ def test_kaizenflow_exige_sync_total_antes_de_fechar(tmp_path, monkeypatch):
     sp_kf = SimpleNamespace(slug="s", project="kaizenflow")
     assert mod._bloqueado(sp_kf, lines, True, False, repo) is True
     assert mod._bloqueado(SimpleNamespace(slug="s", project="demo"), [], True, False, repo) is False
-    (scripts / "a.py").write_text("novo")
+    (scripts / "a.py").unlink()
+    (scripts / "a.py").symlink_to(core / "a.py")
     assert mod._bloqueado(sp_kf, [], True, False, repo) is False
-
 
 def test_limpar_estado_in_process(tmp_path, monkeypatch):
     mod = _mod()

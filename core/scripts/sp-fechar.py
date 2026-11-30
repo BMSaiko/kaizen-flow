@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kf_git as _kf_git  # noqa: E402
 import kaizen_engine  # noqa: E402
 import kf_ligados  # noqa: E402
+import kf_link  # noqa: E402
 import sp_journal as _sp_journal  # noqa: E402
 import wt_redirect  # noqa: E402
 from sp_disco import ler_json as _ler_json  # noqa: E402
@@ -179,16 +180,23 @@ PROJETO_KF = "kaizenflow"
 
 
 def kf_por_sincronizar(cwd: str | Path, tudo: bool = False) -> str:
-    """Mensagem de bloqueio se o diff altera ficheiros do motor cuja cópia no pacote kaizen-flow difere; senão ''.
-    `tudo` (SP do projeto kaizenflow): o sync é obrigatório, compara todos os ficheiros ligados e não só os tocados."""
+    """Mensagem de bloqueio se o clone do kaizen-flow está sujo ou o diff toca peças do motor ainda não ligadas; senão ''.
+    `tudo` (SP do projeto kaizenflow): verifica todas as peças e não só as tocadas."""
     core = kf_ligados.core_dir()
     if core is None:
         return ""
-    nomes = None if tudo else kf_ligados.tocados(changed_paths(cwd), core)
-    difs = kf_ligados.fora_de_sincronia(Path(cwd) / "scripts", core, nomes)
-    if not difs:
+    pkg = kf_ligados.pacote()
+    suj = kf_git.run(pkg, "status", "--porcelain", run=run_hidden)
+    if suj.returncode == 0 and suj.stdout.strip():
+        return f"clone kaizen-flow sujo ({pkg}): commitar ou limpar, `git pull --ff-only` e repetir o fecho"
+    pend = kf_link.estado(core.parent, cwd)
+    if not tudo:
+        tocados = {str(c).replace("\\", "/") for c in changed_paths(cwd)}
+        pend = {k: v for k, v in pend.items() if k in tocados}
+    if not pend:
         return ""
-    return f"kaizen-flow fora de sincronia ({', '.join(difs)}): correr /kaizen-sync e repetir o fecho"
+    return (f"kaizen-flow por ligar ({', '.join(sorted(pend))}): `git pull --ff-only` no clone, "
+            "`python -I scripts/kf_link.py --apply` e repetir o fecho")
 
 
 def write_commit(cwd: str | Path, slug: str, subject: str, paths: Sequence[str]) -> Path:

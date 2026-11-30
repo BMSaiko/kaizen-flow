@@ -175,6 +175,7 @@ dependencies = [
  "kf-ds",
  "kf-engine",
  "kf-guard",
+ "kf-link",
  "kf-michi",
  "kf-modelos",
  "kf-orq",
@@ -236,6 +237,15 @@ dependencies = [
  "kf-config",
  "regex",
  "serde_json",
+]
+
+[[package]]
+name = "kf-link"
+version = "0.4.0"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]
