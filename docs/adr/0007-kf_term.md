@@ -1,6 +1,8 @@
 # ADR 0007: família `kf_term_*`: fica em Python
 
-**Estado:** aceite (2026-11-28) · **Contexto:** SP `kaizenflow-rust-orquestracao-decisao-2026-11-27`, fecho do programa de migração por fronteira de processo.
+**Estado:** aceite (2026-11-28), parcial por [ADR 0010](0010-remover-factory-orquestracao.md) (2026-11-30) · **Contexto:** SP `kaizenflow-rust-orquestracao-decisao-2026-11-27`, fecho do programa de migração por fronteira de processo.
+
+> `kf_term_orq.py` e o subcomando `kaizen term orq` foram removidos (ADR 0010). A decisão mantém-se para `kf_term_arranque.py`, `kf_term_limpar.py` e `kf_term_ls.py`.
 
 ## Decisão
 **Fica em Python** (estado `python` em `docs/rust-migracao.md`). Sem spike: nenhum critério dá ganho real. Revisitar só se mudar a premissa indicada em «Rever quando».

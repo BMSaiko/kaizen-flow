@@ -1,6 +1,8 @@
 # ADR 0004: família `kf_factory`: fica em Python
 
-**Estado:** aceite (2026-11-28) · **Contexto:** SP `kaizenflow-rust-orquestracao-decisao-2026-11-27`, fecho do programa de migração por fronteira de processo.
+**Estado:** substituído por [ADR 0010](0010-remover-factory-orquestracao.md) (2026-11-30) · **Aceite:** 2026-11-28 · **Contexto:** SP `kaizenflow-rust-orquestracao-decisao-2026-11-27`, fecho do programa de migração por fronteira de processo.
+
+> A fábrica foi removida (pouco usada, e sem fila desde o SP `kaizenflow-remover-sp-fila-2026-11-30`). O ADR fica como registo da decisão de não migrar; o código não existe.
 
 ## Decisão
 **Fica em Python** (estado `python` em `docs/rust-migracao.md`). Sem spike: nenhum critério dá ganho real. Revisitar só se mudar a premissa indicada em «Rever quando».
