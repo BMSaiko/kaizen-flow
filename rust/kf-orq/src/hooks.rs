@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const USO: &str = "usage: kaizen_hooks.py fire [-h] [--slug SLUG] [--project PROJECT] [--de DE] [--para PARA] [--path PATH] [--phase {all,pre,post}] event\n";
+const USO: &str = "usage: kaizen_hooks.py fire [-h] [--slug SLUG] [--project PROJECT] [--de DE]\n                            [--para PARA] [--path PATH]\n                            [--phase {all,pre,post}]\n                            event\n";
 
 pub struct Bloqueado(pub String);
 

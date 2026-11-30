@@ -55,9 +55,7 @@ def _corre(cmd, tmp, hooks, args):
     out = repo / "out.txt"
     log = home / ".claude" / "kaizen-hooks.log"
     log_txt = re.sub(r"^\S+ ", "", log.read_text(), flags=re.M) if log.exists() else ""
-    # o bloco `usage:` (quebrado em linhas pelo argparse) não é replicado: compara-se só a linha `error:`
-    erro = r.stderr.strip().splitlines()[-1] if "usage:" in r.stderr else r.stderr
-    return r.returncode, r.stdout, erro, out.read_text() if out.exists() else "", log_txt
+    return r.returncode, r.stdout, r.stderr, out.read_text() if out.exists() else "", log_txt
 
 
 @pytest.mark.skipif(not KF, reason="binário kf ausente")
