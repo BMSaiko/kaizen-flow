@@ -61,7 +61,7 @@ Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, n
 
 ## 14. Pós-processamento do filho
 
-- Trabalho depois de um processo filho sair corre destacado e grava o estado em disco, para sobreviver a um reinício do orquestrador.
+- Trabalho depois de um processo filho sair corre destacado e grava o estado em disco, para sobreviver a um reinício da sessão.
 
 ## 15. Ajuste a um plano aprovado
 
