@@ -41,3 +41,108 @@ def test_corre_o_script_da_worktree_com_o_cwd_certo(tmp_path, monkeypatch, decla
     cmd, cwd = chamadas[0]
     assert cmd == [sys.executable, "-I", str(wt / "scripts" / "alvo"), "--a"]
     assert cwd == (wt if cwd_esperado == "wt" else None)
+
+
+# --- doing_em_master: o SP passa a Doing em master (commit + push) antes de a worktree existir ---
+import subprocess  # noqa: E402
+
+from conftest import criar_sp  # noqa: E402
+
+
+def _git(cwd, *a):
+    return subprocess.run(["git", "-C", str(cwd), *a], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _repo_com_remoto(tmp_path):
+    remoto = tmp_path / "remoto.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remoto)], check=True)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "master")
+    _git(repo, "config", "user.email", "t@t")
+    _git(repo, "config", "user.name", "t")
+    _git(repo, "remote", "add", "origin", str(remoto))
+    criar_sp(repo, "atlas/sp/TODO", "abc", project="atlas")
+    (repo / "outro.txt").write_text("x", encoding="utf-8")
+    _git(repo, "add", "atlas", "outro.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "push", "-q", "-u", "origin", "master")
+    return repo, remoto
+
+
+def _mover(root, slug):
+    import sp_carregar
+    sp_move = sp_carregar.carregar(Path(__file__).with_name("sp-move.py"), "sp_move", fresco=True)
+    return sp_move.start(root, slug)
+
+
+def _chamar(repo, argv=("--start",), mover=_mover):
+    script = repo / "scripts" / "sp-move.py"
+    script.parent.mkdir(exist_ok=True)
+    script.write_text("", encoding="utf-8")
+    return wr.doing_em_master(str(script), "abc", list(argv), mover, root=repo)
+
+
+def test_doing_em_master_move_comita_e_faz_push(tmp_path, monkeypatch):
+    repo, remoto = _repo_com_remoto(tmp_path)
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
+    assert _chamar(repo) is None
+    assert (repo / "atlas/sp/Doing/abc.md").exists() and not (repo / "atlas/sp/TODO/abc.md").exists()
+    assert _git(repo, "show", "--stat", "--format=%s", "HEAD").count("atlas/sp/") >= 1
+    assert "scripts/sp-move.py" not in _git(repo, "show", "--name-only", "--format=", "HEAD")
+    assert _git(repo, "rev-parse", "HEAD") == _git(remoto, "rev-parse", "master")
+
+
+def test_doing_em_master_so_comita_o_sp(tmp_path, monkeypatch):
+    repo, _ = _repo_com_remoto(tmp_path)
+    (repo / "outro.txt").write_text("sujo", encoding="utf-8")
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
+    _chamar(repo)
+    assert "M outro.txt" in _git(repo, "status", "--short")
+
+
+def test_doing_em_master_sp_ja_em_doing_e_no_op(tmp_path, monkeypatch):
+    repo, _ = _repo_com_remoto(tmp_path)
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
+    _chamar(repo)
+    antes = _git(repo, "rev-parse", "HEAD")
+    assert _chamar(repo) is None
+    assert _git(repo, "rev-parse", "HEAD") == antes
+
+
+@pytest.mark.parametrize("principal, argv", [(False, ["--start"]), (True, ["doing"])])
+def test_doing_em_master_fora_do_principal_ou_sem_start_nao_toca(tmp_path, monkeypatch, principal, argv):
+    repo, _ = _repo_com_remoto(tmp_path)
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, principal))
+    assert _chamar(repo, argv) is None
+    assert (repo / "atlas/sp/TODO/abc.md").exists()
+
+
+def test_doing_em_master_push_falhado_bloqueia(tmp_path, monkeypatch, capsys):
+    repo, remoto = _repo_com_remoto(tmp_path)
+    _git(repo, "remote", "set-url", "origin", str(tmp_path / "inexistente.git"))
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
+    assert _chamar(repo) == 2
+    assert "push" in capsys.readouterr().err
+
+
+def test_doing_em_master_mover_falhado_bloqueia_sem_escrever(tmp_path, monkeypatch, capsys):
+    repo, _ = _repo_com_remoto(tmp_path)
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
+
+    def falha(root, slug):
+        raise RuntimeError("boom")
+
+    assert _chamar(repo, mover=falha) == 2
+    assert "boom" in capsys.readouterr().err
+    assert (repo / "atlas/sp/TODO/abc.md").exists()
+
+
+def test_doing_em_master_commit_falhado_bloqueia(tmp_path, monkeypatch, capsys):
+    repo, _ = _repo_com_remoto(tmp_path)
+    monkeypatch.setattr(wr, "_worktree_of", lambda r, s: (None, True))
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    assert _chamar(repo) == 2
+    assert "commit" in capsys.readouterr().err

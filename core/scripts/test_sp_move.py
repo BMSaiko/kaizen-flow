@@ -1,4 +1,5 @@
 """Testes de scripts/sp-move.py (fixtures em ficheiros temporários)."""
+import sys
 from pathlib import Path
 
 import pytest
@@ -388,3 +389,23 @@ def test_start_avisa_do_diff_em_stderr_antes_de_mover(tmp_path, capsys):
     rc = sp_move.main(["abc", "doing", "--start", "--root", str(tmp_path), "--project", "atlas"])
     err = capsys.readouterr().err
     assert rc == 0 and "git add" in err and "atlas/sp/TODO/abc.md" in err
+
+
+def test_main_start_chama_doing_em_master_e_depois_redirect(tmp_path, monkeypatch):
+    criar_sp(tmp_path, "atlas/sp/TODO", "abc", project="atlas")
+    chamadas = []
+    monkeypatch.setattr(sp_move.sp_list, "DEFAULT_ROOT", tmp_path)
+    monkeypatch.setattr(sp_move.wt_redirect, "doing_em_master", lambda *a, **k: chamadas.append("master") or None)
+    monkeypatch.setattr(sp_move.wt_redirect, "redirect", lambda *a, **k: chamadas.append("redirect") or None)
+    monkeypatch.setattr(sys, "argv", ["sp-move.py", "abc", "--start"])
+    assert sp_move.main() == 0
+    assert chamadas == ["master", "redirect"]
+
+
+def test_main_start_aborta_se_doing_em_master_falha(tmp_path, monkeypatch):
+    criar_sp(tmp_path, "atlas/sp/TODO", "abc", project="atlas")
+    monkeypatch.setattr(sp_move.sp_list, "DEFAULT_ROOT", tmp_path)
+    monkeypatch.setattr(sp_move.wt_redirect, "doing_em_master", lambda *a, **k: 2)
+    monkeypatch.setattr(sys, "argv", ["sp-move.py", "abc", "--start"])
+    assert sp_move.main() == 2
+    assert (tmp_path / "atlas/sp/TODO/abc.md").exists()

@@ -14,6 +14,7 @@ from painel_backend import run_hidden, run_visivel  # noqa: E402
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
@@ -67,6 +68,56 @@ def _repo_declarado(wt: Path, slug: str) -> bool:
         return False
     partes = sp.path.read_text(encoding="utf-8").split("---", 2)
     return len(partes) > 2 and re.search(r"^repo:\s*\S", partes[1], re.M) is not None
+
+
+def _git(repo: Path, *args: str) -> Any:
+    return run_hidden(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+
+def _estado_sps(root: Path) -> dict[str, tuple[Path, str]]:
+    sp_list = kaizen_engine.load("sp-list")
+    return {s.slug: (Path(s.path).resolve(), s.status) for s in sp_list.collect(root, include_done=True)}
+
+
+def doing_em_master(script: str, slug: str, argv: list[str], mover: Any, root: Path | None = None) -> int | None:
+    """`--start` no checkout principal: o SP (e as mães) passa a Doing em `master`, comitado e enviado, ANTES de a worktree existir.
+
+    Sem isto o SP só ficava em Doing na branch `agent/<slug>` e em `master` parecia parado em TODO.
+    None = nada a fazer ou feito (o chamador segue para `redirect`); 2 = falhou (sem worktree, mensagem em stderr).
+    """
+    if "--start" not in argv:
+        return None
+    repo = Path(script).resolve().parent.parent
+    if not _worktree_of(repo, slug)[1]:
+        return None
+    root = Path(root or kaizen_engine.load("sp-list").default_root(repo))
+    antes = _estado_sps(root)
+    if slug not in antes or antes[slug][1] != "TODO":
+        return None
+    try:
+        mover(root, slug)
+    except Exception as e:  # SpMoveError ou imprevisto: nada escrito em master
+        print(f"erro: não foi possível mover '{slug}' para Doing em master: {e}", file=sys.stderr)
+        return 2
+    return _comitar_e_enviar(repo, slug, antes, _estado_sps(root))
+
+
+def _comitar_e_enviar(repo: Path, slug: str, antes: dict[str, tuple[Path, str]], depois: dict[str, tuple[Path, str]]) -> int | None:
+    """Commit só dos ficheiros movidos e push; 2 = falhou (mensagem em stderr), None = ok."""
+    base = repo.resolve()
+    movidos = [(old, depois[k][0]) for k, (old, _) in antes.items() if k in depois and depois[k][0] != old]
+    novos = sorted(n.relative_to(base).as_posix() for _, n in movidos)
+    rels = sorted(set(novos) | {o.relative_to(base).as_posix() for o, _ in movidos})
+    ok = (_git(repo, "add", "-A", "--", *novos).returncode == 0
+          and _git(repo, "commit", "-q", "-m", f"vault: SP {slug} para Doing", "--", *rels).returncode == 0)
+    if not ok:
+        print(f"erro: commit do SP '{slug}' em Doing falhou em master; worktree não criada (SP movido, por commitar)", file=sys.stderr)
+        return 2
+    r = _git(repo, "push", "-q")
+    if r.returncode != 0:
+        print(f"erro: push do SP '{slug}' em Doing falhou ({(r.stderr or '').strip()[:200]}); commit local em master; worktree não criada", file=sys.stderr)
+        return 2
+    return None
 
 
 def redirect(script: str, slug: str, argv: list[str]) -> int | None:
