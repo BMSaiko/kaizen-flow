@@ -219,8 +219,8 @@ def worktree_hint(cwd: str | Path, slug: str) -> str | None:
     gd, common = git("rev-parse", "--path-format=absolute", "--git-dir"), git("rev-parse", "--path-format=absolute", "--git-common-dir")
     if not gd or not common or gd == common:
         return None
-    return (f"WORKTREE: depois do commit: python -I scripts/sb-worktree.py merge {slug} && "
-            f"python -I scripts/sb-worktree.py clean {slug}")
+    return (f"WORKTREE: depois do commit: kf sb-worktree merge {slug} && "
+            f"kf sb-worktree clean {slug}")
 
 
 FILA_ESTADO = Path.home() / ".claude" / "sp-fila-estado.json"
@@ -323,7 +323,7 @@ def seguinte(root: str | Path, slug: str, project: str | None = None, fila: bool
                 f"`git merge master` e repetir antes de fechar a mãe")
     if all(s.status == "Done" for s in irmaos):
         return (f"ÚLTIMO FILHO: fechar a mãe {kid.parent} numa worktree, nunca no checkout principal: "
-                f"sb-worktree.py ensure {kid.parent} → sp-move.py {kid.parent} done → commit → sb-worktree.py merge {kid.parent} "
+                f"kf sb-worktree ensure {kid.parent} → sp-move.py {kid.parent} done → commit → kf sb-worktree merge {kid.parent} "
                 f"(manual: AskUserQuestion «fechar?»; auto: fechar sozinho)")
     return f"SEGUINTE: nenhum filho elegível de {kid.parent} (os restantes dependem de SPs por fechar)"
 

@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import herdr_ops  # noqa: E402
 import kf_nomes  # noqa: E402
+import kf_shim  # noqa: E402
 import painel_backend  # noqa: E402
 import sp_leitura  # noqa: E402
 from handoff_pane import (ENTER_SETTLE, ENTER_TRIES, HandoffError, _argvs, _copy, detect_backend, herdr_enter_argv,  # noqa: E402
@@ -171,7 +172,7 @@ def _adiado(slug, maximo):
 
 def _spawn_um(slug, backend, run, sleep, res):
     """Cria a worktree e o painel de um SP e envia o `/michi --auto`; preenche `res` e levanta se algo falhar."""
-    wt = run([sys.executable, "-I", str(Path(__file__).with_name("sb-worktree.py")), "ensure", slug],
+    wt = run([kf_shim.kf_bin() or "kf", "sb-worktree", "ensure", slug],
              check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip().splitlines()[-1]
     res["worktree"] = wt
     cmd = f"/michi --auto {slug}"
@@ -190,7 +191,7 @@ def _spawn_um(slug, backend, run, sleep, res):
 
 
 def spawn(slugs, backend=None, maximo=MAX_SPAWN, run=run_hidden, sleep=time.sleep, estado_path=None, copy=None, registar=True, dry_run=False):
-    """Um painel e uma worktree por SP: `sb-worktree ensure`, painel novo, `/michi --auto <slug>`, registo no estado.
+    """Um painel e uma worktree por SP: `kf sb-worktree ensure`, painel novo, `/michi --auto <slug>`, registo no estado.
 
     Cada SP é independente: a falha de um fica em `erro` e não pára os outros. Acima de `maximo` os SPs ficam adiados.
     Sem multiplexer (clipboard) imprime, por SP, o `cd` e o comando de retoma.

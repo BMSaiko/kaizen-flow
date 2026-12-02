@@ -43,7 +43,7 @@ def _agent_claims(agent=None):
 
 
 def _of_agent(sps, agent):
-    """SPs em Doing/TODO da worktree: o slug do `sb-worktree` é o do SP, truncado (≤31 caracteres)."""
+    """SPs em Doing/TODO da worktree: o slug do `kf sb-worktree` é o do SP, truncado (≤31 caracteres)."""
     if not agent:
         return []
     return [sp for sp in sps if sp.status in ("Doing", "TODO") and sp.slug.startswith(agent)]
@@ -78,7 +78,7 @@ def resolve(root, slug=None, mine=None, agent=None):
     doing = [sp for sp in sps if sp.status == "Doing" and (mine is None or sp.slug in mine)]
     if doing:
         return _unique(doing, "em Doing")
-    own = _of_agent(sps, agent)  # worktree do sb-worktree: sem claims, o SP vem do nome da branch
+    own = _of_agent(sps, agent)  # worktree do kf sb-worktree: sem claims, o SP vem do nome da branch
     if own:
         return _unique([sp for sp in own if sp.status == "Doing"] or own, f"da worktree '{agent}'")
     raise HandoffError("nenhum SP em Doing" + (f" reclamado por este agente nem com slug '{agent}*'" if agent

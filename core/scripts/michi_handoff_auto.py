@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import handoff_spawn  # noqa: E402
+import kf_shim  # noqa: E402
 import painel_backend  # noqa: E402
 from handoff_pane import HandoffError, detect_backend, run_hidden  # noqa: E402
 
@@ -67,7 +68,7 @@ def _origem():
 def _spawn_real(backend, run=run_hidden):
     """Spawn de um painel novo na worktree de `slug` (reutiliza o handoff_spawn); devolve o id."""
     def spawn(slug, auto):
-        wt = run([sys.executable, "-I", str(Path(__file__).with_name("sb-worktree.py")), "ensure", slug],
+        wt = run([kf_shim.kf_bin() or "kf", "sb-worktree", "ensure", slug],
                  check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip().splitlines()[-1]
         painel = handoff_spawn._spawn_pane(backend, wt, run, handoff_spawn._claude_cmd())
         handoff_spawn._wait_prompt(backend, painel, run, time.sleep)

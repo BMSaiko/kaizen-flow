@@ -13,7 +13,7 @@ import sp_painel_estado as pe
 SCRIPTS = Path(__file__).resolve().parent
 T0 = datetime(2026, 11, 12, 10, 0, 0)
 SLUG = "kaizenflow-term-estado-2026-11-12"
-BRANCH = "agent/kaizenflow-term-estado-2026-11"  # ramo truncado, como o sb-worktree faz
+BRANCH = "agent/kaizenflow-term-estado-2026-11"  # ramo truncado, como o kf sb-worktree faz
 
 
 @pytest.fixture

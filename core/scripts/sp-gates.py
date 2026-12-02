@@ -62,8 +62,7 @@ def sp_roots(slug, repo=None):
     repo = Path(repo or HERE_REPO)
     roots = []
     try:
-        wt_mod = kaizen_engine.load("sb-worktree")
-        wt = wt_mod._find(wt_mod.agent.main_root(repo), wt_mod.name_of(slug))
+        wt = kaizen_engine.load("wt_redirect").worktree_do_sp(repo, slug)
         if wt:
             roots.append(Path(wt))
     except Exception:  # sem git/worktree: cai para `repo`

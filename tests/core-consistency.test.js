@@ -32,8 +32,8 @@ const docs = core.filter((f) => /^(skills|commands)\//.test(f.rel) && /\.md$/.te
 const skillNames = new Set(core.filter((f) => /^skills\/[^/]+\/SKILL\.md$/.test(f.rel)).map((f) => f.rel.split("/")[1]));
 const commandNames = new Set(core.filter((f) => /^commands\/[^/]+\.md$/.test(f.rel)).map((f) => f.rel.slice("commands/".length, -3)));
 
-// scripts do vault, fora do pacote (sb-worktree.py e o guard de worktree são específicos do vault)
-const VAULT_SCRIPTS = new Set(["sb-worktree.py", "sb.py", "test-fast.py"]);
+// scripts do vault, fora do pacote (o sb.py e o guard de worktree são específicos do vault)
+const VAULT_SCRIPTS = new Set(["sb.py", "test-fast.py"]);
 // skills e comandos do vault, opcionais no pacote (o michi diz o que fazer sem eles)
 const VAULT_SKILLS = new Set(["reflect", "report", "commit-msg", "commit"]);
 // comandos do harness (Claude Code) e do vault que o pacote cita sem os trazer

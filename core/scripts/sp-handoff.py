@@ -15,7 +15,7 @@ $WEZTERM_PANE ou tmux $TMUX_PANE), com o prompt vazio confirmado antes. Não faz
 `--auto` (usado após o aviso do context-guard) recusa lançar se o SP estiver em Done; em TODO lança sem o mover (o michi da sessão nova faz `sp-move doing`).
 `--nivel` (escalada de modelo, harness claude): entre o `/clear` e o `/michi` envia `/model <modelo do nível>` (modelos.json).
 
-`--spawn` abre um painel novo por SP (worktree própria via `sb-worktree ensure`, `claude`, `/michi --auto <slug>`)
+`--spawn` abre um painel novo por SP (worktree própria via `kf sb-worktree ensure`, `claude`, `/michi --auto <slug>`)
 e regista-o em `sessoes` do estado dos painéis; a falha de um SP não afeta os outros (rc 1 se algum falhou).
 
 Se o SP tem `parent:`, `--write` atualiza o `state` desse filho no SP-mãe (cache; a pasta manda) e

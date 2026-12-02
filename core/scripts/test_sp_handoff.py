@@ -418,7 +418,7 @@ class FakeRun:
         if "get-text" in argv or "capture-pane" in argv:
             out = self.screens.pop(0) if self.screens else "❯ " + self.typed + "\n"
             return sp_handoff.subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
-        if "sb-worktree.py" in " ".join(map(str, argv)):
+        if "sb-worktree" in " ".join(map(str, argv)):
             slug = argv[-1]
             if slug in self.falha:
                 raise sp_handoff.subprocess.CalledProcessError(1, argv, stderr="sem worktree")

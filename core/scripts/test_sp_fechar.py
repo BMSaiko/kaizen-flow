@@ -133,7 +133,7 @@ def test_worktree_hint_so_em_worktree(tmp_path):
     wt = tmp_path / "wt"
     g("worktree", "add", "-q", "-b", "agent/x", str(wt))
     assert mod.worktree_hint(repo, "x") is None
-    assert "sb-worktree.py merge x" in mod.worktree_hint(wt, "x")
+    assert "kf sb-worktree merge x" in mod.worktree_hint(wt, "x")
     assert mod.worktree_hint(tmp_path, "x") is None
 
 
@@ -190,7 +190,7 @@ def test_seguinte_ultimo_filho_fecha_mae(tmp_path):
     out = _mod().seguinte(tmp_path, "c", PROJECT)
     assert out.startswith("ÚLTIMO FILHO:") and "mae" in out
     # o fecho da mãe passa por worktree + commit + merge, nunca pelo checkout principal
-    assert "sb-worktree.py ensure mae" in out and "merge" in out and "checkout principal" in out
+    assert "kf sb-worktree ensure mae" in out and "merge" in out and "checkout principal" in out
 
 
 def test_seguinte_ultimo_filho_nao_com_irmaos_invisiveis(tmp_path):

@@ -118,7 +118,7 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 | `sp-autor.py` | `test_sp_autor_painel.py` |
 | `handoff_pane.py` (socket) | `test_handoff_socket.py` (socket do WezTerm morto, painel inexistente; `run` injetado) |
 | `context-guard.py` | hook do vault; o teste (`test_context_guard.py`; a caracterização em K é `test_context_guard_carac.py`) fica no vault porque afirma textos em português (ver `SKIP` em `bin/sync.js`) |
-| `wt_redirect.py` | depende de `sb-worktree.py` do vault; o teste (`test_wt_redirect.py`) fica no vault (`SKIP`) |
+| `wt_redirect.py` | depende de `kf sb-worktree` e de `sb-agent.py` do vault; o teste (`test_wt_redirect.py`) fica no vault (`SKIP`) |
 
 ## Gates de design (`ui: sim`)
 

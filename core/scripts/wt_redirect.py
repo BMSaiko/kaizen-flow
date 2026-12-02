@@ -2,7 +2,7 @@
 
 Os scripts `sp-move` e `sp-fechar` escrevem em `Path(__file__)/..`; chamados do checkout principal
 sujavam `master`. `redirect` volta a lançar a cópia da worktree (raiz, gates, orçamento e COMMIT_*.md
-ficam lá); sem worktree cria-a primeiro com `sb-worktree ensure`.
+ficam lá); sem worktree cria-a primeiro com `kf sb-worktree ensure`.
 
 Uso: módulo importado por sp-move.py e sp-fechar.py (`redirect`); sem execução direta
 rc: 2 se não for possível criar a worktree do SP
@@ -18,20 +18,68 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine  # noqa: E402
+from sp_carregar import carregar  # noqa: E402
+
+MAX_NAME = 31
+
+
+_AGENT: Any = None
+
+
+def _agent():
+    global _AGENT
+    if _AGENT is None:
+        _AGENT = carregar(Path(__file__).with_name("sb-agent.py"), "sb_agent", registar=False)
+    return _AGENT
+
+
+def _kf_bin():
+    import kf_shim
+
+    return kf_shim.kf_bin() or "kf"
+
+
+def _name_of(slug: str) -> str:
+    n = re.sub(r"[^a-z0-9-]+", "-", slug.lower()).strip("-")[:MAX_NAME].rstrip("-")
+    if not _agent().NAME_RE.match(n):
+        raise _agent().SbAgentError(f"slug inválido '{slug}'")
+    return n
+
+
+def _find(repo: str | Path, name: str) -> Path | None:
+    for path, branch in _agent().worktrees(repo):
+        if branch == f"agent/{name}":
+            return Path(path)
+    return None
+
+
+def _ensure(repo: str | Path, slug: str) -> Path:
+    import subprocess
+
+    r = subprocess.run([_kf_bin(), "sb-worktree", "ensure", slug, "--repo", str(repo)],
+                       capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        raise _agent().SbAgentError(r.stderr.strip() or r.stdout.strip() or "kf sb-worktree ensure falhou")
+    return Path(r.stdout.strip())
 
 
 def _worktree_of(repo: str | Path, slug: str) -> tuple[Path | None, bool]:
     """(worktree, no_principal): worktree registada do SP (ou None) e se `repo` é o checkout principal."""
-    if not Path(__file__).with_name("sb-worktree.py").is_file():
-        return None, False
-    sbwt = kaizen_engine.load("sb-worktree")
     try:
-        if Path(sbwt.agent.main_root(repo)).resolve() != Path(repo).resolve():
+        if Path(_agent().main_root(repo)).resolve() != Path(repo).resolve():
             return None, False
-        found = sbwt._find(Path(repo), sbwt.name_of(slug))
+        found = _find(Path(repo), _name_of(slug))
         return (Path(found) if found else None), True
-    except sbwt.SbWorktreeError:
+    except _agent().SbAgentError:
         return None, False
+
+
+def worktree_do_sp(repo: str | Path, slug: str) -> Path | None:
+    """Worktree `agent/<nome>` do SP `slug` no repo principal de `repo` (None se não existe ou sem git)."""
+    try:
+        return _find(Path(_agent().main_root(repo)), _name_of(slug))
+    except _agent().SbAgentError:
+        return None
 
 
 def _sp_existe(repo: str | Path, slug: str) -> bool:
@@ -128,10 +176,9 @@ def redirect(script: str, slug: str, argv: list[str]) -> int | None:
     here = Path(script).resolve()
     wt, principal = _worktree_of(here.parent.parent, slug)
     if wt is None and principal and _sp_existe(here.parent.parent, slug):
-        sbwt = kaizen_engine.load("sb-worktree")
         try:
-            wt = sbwt.ensure(here.parent.parent, slug)
-        except Exception as e:  # SbWorktreeError ou imprevisto: nunca traceback, nunca escrever em master
+            wt = _ensure(here.parent.parent, slug)
+        except Exception as e:  # SbAgentError ou imprevisto: nunca traceback, nunca escrever em master
             print(f"erro: não foi possível criar a worktree de '{slug}': {e}", file=sys.stderr)
             return 2
     if wt is not None and principal:
