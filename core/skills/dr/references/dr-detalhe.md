@@ -30,7 +30,7 @@ A Fase 1 vem primeiro; as Fases 2-5 são independentes e correm em paralelo; a F
 > **Orçamento:** {N leituras, M greps; parou porque…}
 
 ## Síntese
-{≤25 linhas: onde a mudança cai, o que respeitar, o que é arriscado; cada afirmação com fonte `ficheiro:linha`; validar com `python -I scripts/dr-check.py <brief>`}
+{≤25 linhas: onde a mudança cai, o que respeitar, o que é arriscado; cada afirmação com fonte `ficheiro:linha`; validar com `kf dr-check <brief>`}
 
 ## Executive Summary
 {2-3 frases: o que se pesquisou, achados, confiança global}
