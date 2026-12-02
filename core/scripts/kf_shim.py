@@ -15,6 +15,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
+#: rc do `kf` para "comando ainda não portado": o shim recua no Python (docs/rust-migracao.md).
+NAO_PORTADO = 127
+
 
 def kf_bin() -> str | None:
     exe = "kf.exe" if os.name == "nt" else "kf"
@@ -46,6 +49,8 @@ def delegar(cmd: str, args: list[str] | None = None, so_se: Callable[[list[str]]
     except OSError:
         return None
     if not recuar_se_erro:
+        if r.returncode == NAO_PORTADO:
+            return None
         return int(r.returncode)
     if r.returncode != 0:
         return None

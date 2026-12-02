@@ -27,7 +27,7 @@ def _snapshot(root: Path) -> dict[str, str]:
     return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def _run(cmd: Sequence[str], case: dict[str, Any]) -> dict[str, Any]:
+def _run(cmd: Sequence[str], case: dict[str, Any], forca_python: bool = False) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="kf-parity-") as tmp:
         root = Path(tmp)
         for rel, text in case.get("files", {}).items():
@@ -37,7 +37,12 @@ def _run(cmd: Sequence[str], case: dict[str, Any]) -> dict[str, Any]:
         for rel, hexa in case.get("files_bytes", {}).items():
             (root / rel).write_bytes(bytes.fromhex(hexa.replace(" ", "")))
         before = _snapshot(root)
-        env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in case.get("env", {}).items()}}
+        # O lado Python tem de correr o `.py` puro: com `KF_RS=0` o `kf_shim` não delega no `kf`
+        # (senão a paridade comparava o binário consigo mesmo). O `env` do caso continua a mandar.
+        base = {**os.environ}
+        if forca_python:
+            base["KF_RS"] = "0"
+        env = {**base, **{k: v.replace("{root}", str(root)) for k, v in case.get("env", {}).items()}}
         r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, encoding="utf-8", env=env)
         after = _snapshot(root)
     touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
@@ -54,7 +59,7 @@ def _lines(res: dict[str, Any]) -> list[str]:
 
 def run_parity(case: dict[str, Any], py_cmd: Sequence[str], rs_cmd: Sequence[str]) -> str:
     """'' se o .py e o kf têm o mesmo contrato; senão um diff unificado legível."""
-    py, rs = _run(py_cmd, case), _run(rs_cmd, case)
+    py, rs = _run(py_cmd, case, forca_python=True), _run(rs_cmd, case)
     if py == rs:
         return ""
     return "\n".join(difflib.unified_diff(_lines(py), _lines(rs), f"py ({case.get('name', '?')})", f"rs ({case.get('name', '?')})", lineterm=""))

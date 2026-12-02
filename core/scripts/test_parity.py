@@ -44,6 +44,14 @@ def test_env_do_caso_chega_aos_dois_lados_e_resolve_o_diretorio_do_caso():
     assert parity.run_parity(case, _py(code), _py(code)) == ""
 
 
+def test_lado_python_forca_kf_rs_0_para_nao_delegar_no_kf():
+    code = "import os; print(os.environ.get('KF_RS'))"
+    case = {"name": "kf_rs", "args": [], "env": {"KF_RS": "da-stop"}}
+    assert parity._run(_py(code), case, forca_python=True)["stdout"] == "da-stop\n"
+    assert parity._run(_py(code), {"name": "kf_rs", "args": []}, forca_python=True)["stdout"] == "0\n"
+    assert parity._run(_py(code), {"name": "kf_rs", "args": []})["stdout"] == "None\n"
+
+
 def test_main_devolve_1_e_imprime_o_diff(tmp_path, capsys):
     f = tmp_path / "c.json"
     f.write_text('{"name": "m", "args": []}')
