@@ -178,15 +178,15 @@ def changed_paths(cwd: str | Path) -> list[str]:
 PROJETO_KF = "kaizenflow"
 
 
-def _kf_bin() -> str:
+def _kf_bin(raiz: str | Path | None = None) -> str:
     import kf_shim
 
-    return kf_shim.kf_bin() or "kf"
+    return kf_shim.kf_bin(raiz) or "kf"
 
 
 def _link_pendente(core: str | Path, vault: str | Path) -> dict[str, str]:
     """Pendências do `kf link --check` como {caminho: estado} (vazio se tudo ligado)."""
-    r = run_hidden([_kf_bin(), "link", "--check", "--core", str(core), "--vault", str(vault)],
+    r = run_hidden([_kf_bin(vault), "link", "--check", "--core", str(core), "--vault", str(vault)],
                    capture_output=True, text=True, encoding="utf-8")
     pend = {}
     for linha in r.stdout.splitlines():

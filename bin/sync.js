@@ -21,13 +21,20 @@ const NATIVE = MANIFEST.native || [];
 const CONFIGS = [".claude/modelos.json"];
 // peças em core/ que nunca entram no sync em nenhum sentido: no vault são pessoais
 // (IPs da LAN, modelos locais); em core/ são o template da instalação (vaultSkip no manifesto)
-const VAULT_SKIP = new Set(MANIFEST.vaultSkip || []);
+// + os .py portados para o `kf` (Rust) que ficam no core só como shim/fallback/paridade: o vault
+// apagou-os e não os recebe de volta (fonte única: core/scripts/python_portado.txt, o mesmo do `kf link`)
+const PORTED_FILE = path.join(__dirname, "..", "core", "scripts", "python_portado.txt");
+const PORTADO = fs.existsSync(PORTED_FILE)
+  ? fs.readFileSync(PORTED_FILE, "utf8").split(/\r?\n/).map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#")).map((n) => `scripts/${n}`)
+  : [];
+const VAULT_SKIP = new Set([...(MANIFEST.vaultSkip || []), ...PORTADO]);
 
 const ls = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);
 
 // regra única: o nome de um ficheiro de scripts/ é peça do sync? (usada por plan() e owns())
 function isScriptPiece(n) {
-  if (SKIP.has(n)) return false;
+  if (SKIP.has(n) || VAULT_SKIP.has(`scripts/${n}`)) return false;
   if (SCRIPT_RE.test(n) || SCRIPT_NAMES.includes(n)) return true;
   const t = n.match(/^test_(.+)\.py$/);
   if (!t) return false;
@@ -53,7 +60,7 @@ function plan(vault) {
   }
 
   const scripts = ls(path.join(vault, "scripts"));
-  for (const n of SCRIPT_NAMES) if (!scripts.includes(n)) missing.push(`scripts/${n}`);
+  for (const n of SCRIPT_NAMES) if (!scripts.includes(n) && !VAULT_SKIP.has(`scripts/${n}`)) missing.push(`scripts/${n}`);
   const chosen = new Set(scripts.filter(isScriptPiece));
   for (const n of [...chosen].sort()) parts.push([`scripts/${n}`, `scripts/${n}`]);
   for (const d of DIRS) if (fs.existsSync(path.join(vault, d))) parts.push([d, d]);

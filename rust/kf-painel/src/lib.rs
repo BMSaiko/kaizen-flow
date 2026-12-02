@@ -43,7 +43,7 @@ fn nome_valido(valor: &str) -> bool {
 }
 
 fn slug_valido(valor: &str) -> bool {
-    nome_valido(valor) && valor.to_ascii_lowercase() != "fila"
+    nome_valido(valor) && !valor.eq_ignore_ascii_case("fila")
 }
 
 fn raiz(root: Option<&str>) -> PathBuf {
