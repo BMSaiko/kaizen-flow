@@ -172,7 +172,7 @@ function syncCheck() {
     build(fresh, tdir, false);
     const a = files(fresh);
     const b = files(CORE_DIR);
-    const diff = [...new Set([...a, ...b])].filter((f) => !/__pycache__\/|\.pyc$/.test(f)).filter((f) => !a.includes(f) || !b.includes(f) || sha(fs.readFileSync(path.join(fresh, f))) !== sha(fs.readFileSync(path.join(CORE_DIR, f))));
+    const diff = [...new Set([...a, ...b])].filter((f) => !/__pycache__\/|\.pyc$/.test(f) && !VAULT_SKIP.has(f)).filter((f) => !a.includes(f) || !b.includes(f) || sha(fs.readFileSync(path.join(fresh, f))) !== sha(fs.readFileSync(path.join(CORE_DIR, f))));
     for (const f of diff) console.log(`desatualizado: core/${f}`);
     const removed = trackedCore().filter((f) => !a.includes(f) && !VAULT_SKIP.has(f) && !/__pycache__\/|\.pyc$/.test(f));
     for (const f of removed) console.log(`removeria rastreado: core/${f}`);

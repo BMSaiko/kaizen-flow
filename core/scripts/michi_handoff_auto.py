@@ -68,7 +68,7 @@ def _origem():
 def _spawn_real(backend, run=run_hidden):
     """Spawn de um painel novo na worktree de `slug` (reutiliza o handoff_spawn); devolve o id."""
     def spawn(slug, auto):
-        wt = run([kf_shim.kf_bin() or "kf", "sb-worktree", "ensure", slug],
+        wt = run([kf_shim.kf_bin(kf_shim.raiz_do_script(__file__)) or "kf", "sb-worktree", "ensure", slug],
                  check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip().splitlines()[-1]
         painel = handoff_spawn._spawn_pane(backend, wt, run, handoff_spawn._claude_cmd())
         handoff_spawn._wait_prompt(backend, painel, run, time.sleep)

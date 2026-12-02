@@ -20,7 +20,7 @@ test("as peças nativas existem e estão em package.json files", () => {
 
 test("o sync do vault não toca nas peças nativas", () => {
   assert.strictEqual(owns("rust/Cargo.toml"), false);
-  assert.strictEqual(owns("scripts/kf_version.py"), true);
+  assert.strictEqual(owns("scripts/kf_erros.py"), true);
   assert.strictEqual(owns("scripts/fixtures/parity/version.json"), true);
 });
 

@@ -172,7 +172,7 @@ def _adiado(slug, maximo):
 
 def _spawn_um(slug, backend, run, sleep, res):
     """Cria a worktree e o painel de um SP e envia o `/michi --auto`; preenche `res` e levanta se algo falhar."""
-    wt = run([kf_shim.kf_bin() or "kf", "sb-worktree", "ensure", slug],
+    wt = run([kf_shim.kf_bin(kf_shim.raiz_do_script(__file__)) or "kf", "sb-worktree", "ensure", slug],
              check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip().splitlines()[-1]
     res["worktree"] = wt
     cmd = f"/michi --auto {slug}"

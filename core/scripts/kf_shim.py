@@ -7,6 +7,7 @@ Uso: módulo importado; sem execução direta
 rc: n/a
 """
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -19,10 +20,20 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 NAO_PORTADO = 127
 
 
-def kf_bin() -> str | None:
+def kf_bin(raiz: Path | str | None = None) -> str | None:
+    """Caminho do `kf`: `KF_BIN`, depois `rust/target/{release,debug}/kf` de `raiz` (defeito: `ROOT`, o repo), por fim o `kf` do PATH.
+
+    `raiz` é para os comandos que só existem no `kf` de outro projeto (`sb-worktree` e `link` só estão no crate do vault).
+    """
     exe = "kf.exe" if os.name == "nt" else "kf"
-    cands = [os.environ.get("KF_BIN", ""), *(str(ROOT / "rust" / "target" / t / exe) for t in ("release", "debug"))]
-    return next((c for c in cands if c and Path(c).is_file()), None)
+    base = Path(raiz) if raiz is not None else ROOT
+    cands = [os.environ.get("KF_BIN", ""), *(str(base / "rust" / "target" / t / exe) for t in ("release", "debug"))]
+    return next((c for c in cands if c and Path(c).is_file()), None) or shutil.which(exe)
+
+
+def raiz_do_script(script: Path | str) -> Path:
+    """Raiz do projeto a partir do `__file__` de um script em `<raiz>/scripts/` — sem `.resolve()`: é o symlink do vault que diz o projeto."""
+    return Path(script).parent.parent
 
 
 def _binario(args: list[str], so_se: Callable[[list[str]], bool] | None) -> str | None:

@@ -32,10 +32,42 @@ def test_delega_e_devolve_rc(com_bin):
     assert rc == 3 and visto == [[str(com_bin), "da-stop", "a"]]
 
 
-def test_sem_binario_devolve_none(monkeypatch, tmp_path):
+@pytest.fixture
+def sem_path(monkeypatch):
+    monkeypatch.setattr(kf_shim.shutil, "which", lambda *_a, **_k: None)
+
+
+def test_sem_binario_devolve_none(monkeypatch, tmp_path, sem_path):
     monkeypatch.setenv("KF_BIN", str(tmp_path / "nao-existe"))
     monkeypatch.setattr(kf_shim, "ROOT", tmp_path)
     assert kf_shim.delegar("da-stop", [], run=lambda cmd: R(0)) is None
+
+
+def _exe(p: Path) -> Path:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("", encoding="utf-8")
+    return p
+
+
+def test_kf_bin_prefere_o_kf_bin_sobre_a_raiz_e_o_path(tmp_path, monkeypatch):
+    env, raiz = _exe(tmp_path / "env"), _exe(tmp_path / "proj" / "rust" / "target" / "release" / "kf")
+    monkeypatch.setenv("KF_BIN", str(env))
+    monkeypatch.setattr(kf_shim.shutil, "which", lambda *_a, **_k: str(_exe(tmp_path / "path")))
+    assert kf_shim.kf_bin(tmp_path / "proj") == str(env)
+
+
+def test_kf_bin_usa_a_raiz_e_so_depois_o_path(tmp_path, monkeypatch, sem_path):
+    monkeypatch.delenv("KF_BIN", raising=False)
+    monkeypatch.setattr(kf_shim.shutil, "which", lambda *_a, **_k: str(_exe(tmp_path / "path")))
+    proj = tmp_path / "proj"
+    assert kf_shim.kf_bin(proj) == str(tmp_path / "path")
+    release = _exe(proj / "rust" / "target" / "release" / "kf")
+    assert kf_shim.kf_bin(proj) == str(release)
+
+
+def test_kf_bin_sem_raiz_usa_o_repo(tmp_path, monkeypatch, sem_path):
+    monkeypatch.delenv("KF_BIN", raising=False)
+    assert kf_shim.kf_bin() == kf_shim.kf_bin(kf_shim.ROOT)
 
 
 @pytest.mark.parametrize("valor", ["0", "off", " OFF "])

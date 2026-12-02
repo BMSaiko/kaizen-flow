@@ -256,6 +256,55 @@ test("vaultSkip: a config pessoal não entra no plan, não é escrita pelo --to-
   assert.ok(!(".claude/modelos.json" in after), "fica fora do manifesto");
 });
 
+const PORTADOS = fs.readFileSync(path.join(__dirname, "..", "core", "scripts", "python_portado.txt"), "utf8")
+  .split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+
+// os .py já levados para o `kf` (Rust) vivem só em core/ como shim: o vault apagou-os e não os recebe de volta
+test("portados: o plan não os exige nem os copia e os dois sentidos do sync ignoram-nos", () => {
+  assert.ok(PORTADOS.length);
+
+  const v = fakeVault();
+  for (const n of PORTADOS) fs.rmSync(path.join(v, "scripts", n), { force: true });
+  const { parts, missing, unlisted } = plan(v);
+  const dsts = parts.map(([, to]) => to);
+  for (const n of PORTADOS) {
+    const rel = `scripts/${n}`;
+    assert.ok(!missing.includes(rel), `missing: ${rel}`);
+    assert.ok(!dsts.includes(rel), `parts: ${rel}`);
+    assert.ok(!unlisted.includes(rel), `unlisted: ${rel}`);
+  }
+
+  // migração simulada: o sync enche core/ (shims incluídos), a lista chega depois e o vault apaga-os
+  const { pkg, kz } = pkgCopy();
+  const vault = personalVault();
+  const env = { ...process.env, KAIZEN_SOURCE: vault };
+  const from0 = spawnSync("node", [kz, "sync", "--from-vault"], { encoding: "utf8", env });
+  assert.strictEqual(from0.status, 0, from0.stdout + from0.stderr);
+  fs.copyFileSync(path.join(__dirname, "..", "core", "scripts", "python_portado.txt"), path.join(pkg, "core", "scripts", "python_portado.txt"));
+  fs.copyFileSync(path.join(pkg, "core", "scripts", "python_portado.txt"), path.join(vault, "scripts", "python_portado.txt")); // o vault fica com a lista (no real é o symlink para core/)
+  for (const n of PORTADOS) fs.rmSync(path.join(vault, "scripts", n), { force: true });
+  const kzr = (...a) => spawnSync("node", [kz, "sync", ...a], { encoding: "utf8", env });
+
+  const check = kzr("--to-vault", "--check");
+  assert.strictEqual(check.status, 0, check.stdout + check.stderr);
+  const back = kzr("--to-vault");
+  assert.strictEqual(back.status, 0, back.stdout + back.stderr);
+  const from = kzr("--from-vault", "--check");
+
+  // os que são peças do sync chegaram a core/ pelo --from-vault; os outros vivem só no repo
+  const emCore = PORTADOS.filter((n) => fs.existsSync(path.join(pkg, "core", "scripts", n)));
+  assert.ok(emCore.length > 1, `shims em core/: ${emCore.length}`);
+  const manifesto = JSON.parse(fs.readFileSync(path.join(vault, ".kaizen-sync.json"), "utf8"));
+  for (const n of PORTADOS) {
+    assert.ok(!check.stdout.includes(`falta: scripts/${n}`), `--to-vault --check exige ${n} ao vault`);
+    assert.ok(!from.stdout.includes(`desatualizado: core/scripts/${n}`), `--from-vault --check queixa-se de ${n}`);
+    assert.ok(!from.stdout.includes(`removeria rastreado: core/scripts/${n}`), `--from-vault apagaria ${n}`);
+    assert.ok(!fs.existsSync(path.join(vault, "scripts", n)), `recriou ${n} no vault`);
+    assert.ok(!(`scripts/${n}` in manifesto), `manifesto com ${n}`);
+  }
+  for (const n of emCore) assert.ok(fs.existsSync(path.join(pkg, "core", "scripts", n)), `perdeu core/scripts/${n}`);
+});
+
 test("--to-vault recusa peça editada no vault desde o último sync e --force sobrescreve", () => {
   const { v, kzr } = synced();
   assert.strictEqual(kzr("--to-vault").status, 0);
