@@ -15,11 +15,12 @@
   },
   "golden": {
     "rc": 0,
-    "stdout": "",
+    "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"[context-guard] Contexto 120K >= limite 100K com o loop /ronda ativo. Acaba a a\\u00e7\\u00e3o em curso (nunca a meio de uma edi\\u00e7\\u00e3o ou teste) e passa o loop \\u00e0 sess\\u00e3o nova com a skill ronda-handoff (`ronda_handoff.py --loop ronda`, em modo autom\\u00e1tico, sem perguntar). Num loop s\\u00f3 este handoff vale. N\\u00e3o repitas este aviso.\"}}\n",
     "ficheiros": {
       "loops/ronda.json": "7b22736b696c6c223a2022726f6e6461222c202266696d223a20393939393939393939392c202273657373616f223a20227331227d",
       "t.jsonl": "7b2274797065223a2022617373697374616e74222c20226d657373616765223a207b227573616765223a207b22696e7075745f746f6b656e73223a203131393938302c202263616368655f726561645f696e7075745f746f6b656e73223a2031302c202263616368655f6372656174696f6e5f696e7075745f746f6b656e73223a2031307d7d7d0a",
-      "tmp/.keep": ""
+      "tmp/.keep": "",
+      "tmp/claude-context-guard/s1.limite": ""
     }
   }
 }

@@ -13,10 +13,12 @@
   },
   "golden": {
     "rc": 0,
-    "stdout": "",
+    "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"[context-guard] /michi arrancou com contexto 50K >= 40K. N\\u00e3o comeces o ciclo aqui: corre j\\u00e1 /sp-handoff em modo autom\\u00e1tico sem perguntar (`sp-handoff.py --launch <SP> --auto`, SP: sp.md) para retomar numa sess\\u00e3o nova. Se ainda n\\u00e3o h\\u00e1 SP em Doing, passa-o a Doing primeiro. N\\u00e3o repitas este aviso.\"}}\n",
     "ficheiros": {
       "t.jsonl": "7b2274797065223a2022617373697374616e74222c20226d657373616765223a207b227573616765223a207b22696e7075745f746f6b656e73223a2034393938302c202263616368655f726561645f696e7075745f746f6b656e73223a2031302c202263616368655f6372656174696f6e5f696e7075745f746f6b656e73223a2031307d7d7d0a",
-      "tmp/.keep": ""
+      "tmp/.keep": "",
+      "tmp/claude-context-guard/s1.arranque": "",
+      "tmp/claude-context-guard/s1.sp": "73702e6d64"
     }
   }
 }

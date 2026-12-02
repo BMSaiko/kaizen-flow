@@ -133,7 +133,9 @@ def correr_conteudo(cmd: Sequence[str], case: dict[str, Any]) -> tuple[int, str,
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_bytes(texto.encode("utf-8"))
         env = {**os.environ, **{k: v.replace("{root}", str(raiz)) for k, v in case.get("env", {}).items()}}
-        r = subprocess.run([*cmd, *case["args"]], cwd=raiz, capture_output=True, env=env)
+        stdin = case.get("stdin")
+        r = subprocess.run([*cmd, *case["args"]], cwd=raiz, capture_output=True, env=env,
+                           input=stdin.encode("utf-8") if stdin is not None else None)
         ficheiros = {p.relative_to(raiz).as_posix(): p.read_bytes() for p in sorted(raiz.rglob("*")) if p.is_file()}
         saida = r.stdout.decode("utf-8", "replace").replace(str(raiz), "<raiz>")
         return r.returncode, saida, ficheiros
