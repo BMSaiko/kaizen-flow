@@ -1,17 +1,19 @@
 {
- "name": "15-sintese-antes-de-h2-vazio",
- "args": [
-  "b.md"
- ],
- "files": {
-  "b.md": "> **Scope Gate:** Full\n> **Orçamento:** x\n## Síntese\n## Outra\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "ERRO: Síntese com 0 fontes `ficheiro:linha` (mín 3)\n",
-  "touched": []
- }
+  "name": "15-sintese-antes-de-h2-vazio",
+  "args": [
+    "b.md"
+  ],
+  "files": {
+    "b.md": "> **Scope Gate:** Full\n> **Orçamento:** x\n## Síntese\n## Outra\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "ERRO: Síntese com 0 fontes `ficheiro:linha` (mín 3)\n",
+    "ficheiros": {
+      "b.md": "3e202a2a53636f706520476174653a2a2a2046756c6c0a3e202a2a4f72c3a7616d656e746f3a2a2a20780a23232053c3ad6e746573650a2323204f757472610a"
+    }
+  }
 }

@@ -1,18 +1,21 @@
 {
- "name": "06-skill-sem-description",
- "args": [],
- "files": {
-  ".claude/skills/nua/SKILL.md": "---\nname: nua\n---\ncorpo\n",
-  ".claude/skills/outra/SKILL.md": "---\nname: outra\ndescription: curta\n---\ncorpo\n"
- },
- "env": {
-  "KF_BUDGET_ROOT": "{root}",
-  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 0,
-  "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 13 | sempre\nTOTAL | 13 | limite 15360\n",
-  "touched": []
- }
+  "name": "06-skill-sem-description",
+  "args": [],
+  "files": {
+    ".claude/skills/nua/SKILL.md": "---\nname: nua\n---\ncorpo\n",
+    ".claude/skills/outra/SKILL.md": "---\nname: outra\ndescription: curta\n---\ncorpo\n"
+  },
+  "env": {
+    "KF_BUDGET_ROOT": "{root}",
+    "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 13 | sempre\nTOTAL | 13 | limite 15360\n",
+    "ficheiros": {
+      ".claude/skills/nua/SKILL.md": "2d2d2d0a6e616d653a206e75610a2d2d2d0a636f72706f0a",
+      ".claude/skills/outra/SKILL.md": "2d2d2d0a6e616d653a206f757472610a6465736372697074696f6e3a2063757274610a2d2d2d0a636f72706f0a"
+    }
+  }
 }

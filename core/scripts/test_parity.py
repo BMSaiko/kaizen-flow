@@ -10,7 +10,6 @@ import parity
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FIXTURES = HERE / "fixtures" / "parity"
 
 
 def _py(code):
@@ -94,15 +93,15 @@ def _kf_bin():
     return str(bin_)
 
 
-def test_caso_version_py_vs_kf_real():
-    """Caso de exemplo: kaizen version (.py) igual ao `kf version`; salta se o binário não foi compilado."""
+def test_caso_version_golden_real():
+    """Caso de exemplo: `kf version` reproduz o golden congelado; salta se o binário não foi compilado."""
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
-    cases = parity.load_cases([FIXTURES])
-    assert [c["name"] for c in cases] == ["version"]
+    cases = parity.load_cases([HERE / "fixtures" / "parity-version"])
+    assert [c["name"] for c in cases] == ["01-normal", "02-args-ignorados"]
     for c in cases:
-        assert parity.run_parity(c, [sys.executable, str(HERE / "kf_version.py")], [kf]) == ""
+        assert parity.run_golden_conteudo(c, [kf, "version"]) == ""
 
 
 def test_entrypoint_script(monkeypatch, tmp_path):

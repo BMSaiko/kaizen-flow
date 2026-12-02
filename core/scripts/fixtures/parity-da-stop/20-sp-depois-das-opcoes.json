@@ -1,23 +1,25 @@
 {
- "name": "20-sp-depois-das-opcoes",
- "args": [
-  "--passo",
-  "1",
-  "--causa",
-  "x",
-  "--tentativas",
-  "2",
-  "sp.md"
- ],
- "files": {
-  "sp.md": "---\nstatus: Doing\nperfil: normal\n---\n# SP\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "## Paragem DA\n- Passo: 1\n- Tentativas: 2\n- Causa: x\n- Próximo passo: rever a causa com o user\n",
-  "touched": []
- }
+  "name": "20-sp-depois-das-opcoes",
+  "args": [
+    "--passo",
+    "1",
+    "--causa",
+    "x",
+    "--tentativas",
+    "2",
+    "sp.md"
+  ],
+  "files": {
+    "sp.md": "---\nstatus: Doing\nperfil: normal\n---\n# SP\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "## Paragem DA\n- Passo: 1\n- Tentativas: 2\n- Causa: x\n- Próximo passo: rever a causa com o user\n",
+    "ficheiros": {
+      "sp.md": "2d2d2d0a7374617475733a20446f696e670a70657266696c3a206e6f726d616c0a2d2d2d0a232053500a"
+    }
+  }
 }

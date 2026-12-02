@@ -1,23 +1,25 @@
 {
- "name": "16-tentativas-nao-inteiro",
- "args": [
-  "sp.md",
-  "--passo",
-  "4.1",
-  "--causa",
-  "gate falhou",
-  "--tentativas",
-  "x"
- ],
- "files": {
-  "sp.md": "---\nstatus: Doing\nperfil: normal\n---\n# SP\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 2,
-  "stdout": "",
-  "touched": []
- }
+  "name": "16-tentativas-nao-inteiro",
+  "args": [
+    "sp.md",
+    "--passo",
+    "4.1",
+    "--causa",
+    "gate falhou",
+    "--tentativas",
+    "x"
+  ],
+  "files": {
+    "sp.md": "---\nstatus: Doing\nperfil: normal\n---\n# SP\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 2,
+    "stdout": "",
+    "ficheiros": {
+      "sp.md": "2d2d2d0a7374617475733a20446f696e670a70657266696c3a206e6f726d616c0a2d2d2d0a232053500a"
+    }
+  }
 }

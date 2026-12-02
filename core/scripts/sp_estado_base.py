@@ -6,6 +6,7 @@ Uso: módulo importado por sp_painel_estado; sem execução direta
 rc: n/a
 """
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -50,6 +51,8 @@ def fila_id(programa=None, agora=None):
 
 
 def _ts(agora=None):
+    if agora is None and os.environ.get("KF_AGORA"):
+        return os.environ["KF_AGORA"]
     return (agora or datetime.now()).isoformat(timespec="seconds")
 
 

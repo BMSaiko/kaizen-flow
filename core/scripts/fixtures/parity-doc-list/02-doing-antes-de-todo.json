@@ -1,15 +1,23 @@
 {
- "args": [
-  "dr",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/b.md": "x",
-  "p/dr/Doing/a.md": "x"
- },
- "name": "02-doing-antes-de-todo",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/b.md": "x",
+    "p/dr/Doing/a.md": "x"
+  },
+  "name": "02-doing-antes-de-todo",
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n1 Doing a (0d)\n2 TODO b (0d)\n",
+    "ficheiros": {
+      "p/dr/Doing/a.md": "78",
+      "p/dr/TODO/b.md": "78"
+    }
+  }
 }

@@ -1,17 +1,19 @@
 {
- "name": "07-sem-sintese",
- "args": [
-  "b.md"
- ],
- "files": {
-  "b.md": "# x\n\n> **Scope Gate:** Full\n> **Orçamento:** 1\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "ERRO: secção ## Síntese em falta\n",
-  "touched": []
- }
+  "name": "07-sem-sintese",
+  "args": [
+    "b.md"
+  ],
+  "files": {
+    "b.md": "# x\n\n> **Scope Gate:** Full\n> **Orçamento:** 1\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "ERRO: secção ## Síntese em falta\n",
+    "ficheiros": {
+      "b.md": "2320780a0a3e202a2a53636f706520476174653a2a2a2046756c6c0a3e202a2a4f72c3a7616d656e746f3a2a2a20310a"
+    }
+  }
 }

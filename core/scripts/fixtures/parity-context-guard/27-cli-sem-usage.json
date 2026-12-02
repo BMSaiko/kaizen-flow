@@ -1,20 +1,22 @@
 {
- "name": "27-cli-sem-usage",
- "args": [
-  "--transcript",
-  "t.jsonl"
- ],
- "files": {
-  "t.jsonl": "{}\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8",
-  "TMPDIR": "{root}/tmp",
-  "SB_LOOPS_DIR": "{root}/loops"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "",
-  "touched": []
- }
+  "name": "27-cli-sem-usage",
+  "args": [
+    "--transcript",
+    "t.jsonl"
+  ],
+  "files": {
+    "t.jsonl": "{}\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "TMPDIR": "{root}/tmp",
+    "SB_LOOPS_DIR": "{root}/loops"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "",
+    "ficheiros": {
+      "t.jsonl": "7b7d0a"
+    }
+  }
 }

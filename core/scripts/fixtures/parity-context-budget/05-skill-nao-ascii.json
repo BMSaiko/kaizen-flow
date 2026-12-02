@@ -1,18 +1,21 @@
 {
- "name": "05-skill-nao-ascii",
- "args": [],
- "files": {
-  ".claude/skills/ação/SKILL.md": "---\nname: ação\ndescription: descrição ó ü\n---\ncorpo\n",
-  ".claude/skills/日本/SKILL.md": "---\nname: 日本\ndescription: 説明\n---\ncorpo\n"
- },
- "env": {
-  "KF_BUDGET_ROOT": "{root}",
-  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 0,
-  "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 35 | sempre\nTOTAL | 35 | limite 15360\n",
-  "touched": []
- }
+  "name": "05-skill-nao-ascii",
+  "args": [],
+  "files": {
+    ".claude/skills/ação/SKILL.md": "---\nname: ação\ndescription: descrição ó ü\n---\ncorpo\n",
+    ".claude/skills/日本/SKILL.md": "---\nname: 日本\ndescription: 説明\n---\ncorpo\n"
+  },
+  "env": {
+    "KF_BUDGET_ROOT": "{root}",
+    "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 35 | sempre\nTOTAL | 35 | limite 15360\n",
+    "ficheiros": {
+      ".claude/skills/ação/SKILL.md": "2d2d2d0a6e616d653a2061c3a7c3a36f0a6465736372697074696f6e3a20646573637269c3a7c3a36f20c3b320c3bc0a2d2d2d0a636f72706f0a",
+      ".claude/skills/日本/SKILL.md": "2d2d2d0a6e616d653a20e697a5e69cac0a6465736372697074696f6e3a20e8aaace6988e0a2d2d2d0a636f72706f0a"
+    }
+  }
 }

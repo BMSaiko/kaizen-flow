@@ -1,16 +1,25 @@
 {
- "args": [
-  "dr",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/a.md": "x",
-  "q/dr/TODO/a.md": "x",
-  "q/dr/Doing/b.md": "x"
- },
- "name": "07-dois-projetos",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/a.md": "x",
+    "q/dr/TODO/a.md": "x",
+    "q/dr/Doing/b.md": "x"
+  },
+  "name": "07-dois-projetos",
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n1 Doing b (0d)\n2 TODO a (0d)\n3 TODO a (0d)\n",
+    "ficheiros": {
+      "p/dr/TODO/a.md": "78",
+      "q/dr/Doing/b.md": "78",
+      "q/dr/TODO/a.md": "78"
+    }
+  }
 }

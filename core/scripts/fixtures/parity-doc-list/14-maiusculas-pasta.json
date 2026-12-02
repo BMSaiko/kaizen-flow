@@ -1,16 +1,25 @@
 {
- "args": [
-  "dr",
-  "--root",
-  "."
- ],
- "files": {
-  "p/DR/TODO/a.md": "x",
-  "p/dr/todo/b.md": "x",
-  "p/dr/TODO/c.md": "x"
- },
- "name": "14-maiusculas-pasta",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/DR/TODO/a.md": "x",
+    "p/dr/todo/b.md": "x",
+    "p/dr/TODO/c.md": "x"
+  },
+  "name": "14-maiusculas-pasta",
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n1 TODO c (0d)\n",
+    "ficheiros": {
+      "p/DR/TODO/a.md": "78",
+      "p/dr/TODO/c.md": "78",
+      "p/dr/todo/b.md": "78"
+    }
+  }
 }

@@ -1,15 +1,23 @@
 {
- "args": [
-  "dr",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/são.md": "x",
-  "p/dr/TODO/zé.md": "x"
- },
- "name": "11-unicode",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/são.md": "x",
+    "p/dr/TODO/zé.md": "x"
+  },
+  "name": "11-unicode",
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n1 TODO são (0d)\n2 TODO zé (0d)\n",
+    "ficheiros": {
+      "p/dr/TODO/são.md": "78",
+      "p/dr/TODO/zé.md": "78"
+    }
+  }
 }

@@ -1,21 +1,21 @@
 {
- "name": "14-ficheiro-inexistente",
- "args": [
-  "sp.md",
-  "--passo",
-  "4.1",
-  "--causa",
-  "gate falhou",
-  "--tentativas",
-  "1"
- ],
- "files": {},
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "",
-  "touched": []
- }
+  "name": "14-ficheiro-inexistente",
+  "args": [
+    "sp.md",
+    "--passo",
+    "4.1",
+    "--causa",
+    "gate falhou",
+    "--tentativas",
+    "1"
+  ],
+  "files": {},
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "",
+    "ficheiros": {}
+  }
 }

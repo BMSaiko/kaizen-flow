@@ -1,16 +1,24 @@
 {
- "args": [
-  "dr",
-  "a",
-  "doing",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/a.md": "---\r\nstatus: TODO\r\n---\r\nx\r\n"
- },
- "name": "17-crlf",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "a",
+    "doing",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/a.md": "---\r\nstatus: TODO\r\n---\r\nx\r\n"
+  },
+  "name": "17-crlf",
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_NOW": "1700000000"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "a: TODO → Doing (p/dr/Doing/a.md)\n",
+    "ficheiros": {
+      "p/dr/Doing/a.md": "2d2d2d0d0a7374617475733a20446f696e670d0a757064617465643a20323032332d31312d31345432323a31333a32305a0d0a2d2d2d0d0a780d0a"
+    }
+  }
 }

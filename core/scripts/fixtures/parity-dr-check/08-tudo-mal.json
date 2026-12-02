@@ -1,17 +1,19 @@
 {
- "name": "08-tudo-mal",
- "args": [
-  "b.md"
- ],
- "files": {
-  "b.md": "# x\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "ERRO: Scope Gate em falta ou inválido (Full/Delta/Skipped)\nERRO: Orçamento em falta (nº de leituras/greps e porque parou)\nERRO: secção ## Síntese em falta\n",
-  "touched": []
- }
+  "name": "08-tudo-mal",
+  "args": [
+    "b.md"
+  ],
+  "files": {
+    "b.md": "# x\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "ERRO: Scope Gate em falta ou inválido (Full/Delta/Skipped)\nERRO: Orçamento em falta (nº de leituras/greps e porque parou)\nERRO: secção ## Síntese em falta\n",
+    "ficheiros": {
+      "b.md": "2320780a"
+    }
+  }
 }

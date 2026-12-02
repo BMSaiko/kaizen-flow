@@ -1,18 +1,20 @@
 {
- "name": "23-stdin-invalido",
- "args": [],
- "files": {
-  "tmp/.keep": ""
- },
- "stdin": "não é json",
- "env": {
-  "PYTHONIOENCODING": "utf-8",
-  "TMPDIR": "{root}/tmp",
-  "SB_LOOPS_DIR": "{root}/loops"
- },
- "golden": {
-  "rc": 0,
-  "stdout": "",
-  "touched": []
- }
+  "name": "23-stdin-invalido",
+  "args": [],
+  "files": {
+    "tmp/.keep": ""
+  },
+  "stdin": "não é json",
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "TMPDIR": "{root}/tmp",
+    "SB_LOOPS_DIR": "{root}/loops"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "",
+    "ficheiros": {
+      "tmp/.keep": ""
+    }
+  }
 }

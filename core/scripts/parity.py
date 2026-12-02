@@ -98,10 +98,22 @@ def load_cases(paths: Iterable[str | Path]) -> list[dict[str, Any]]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--py", required=True, help="comando Python (uma string)")
+    ap.add_argument("--py", help="comando Python (uma string)")
     ap.add_argument("--rs", required=True, help="comando Rust (uma string)")
+    ap.add_argument("--golden", action="store_true", help="compara com o golden congelado em cada caso (sem Python)")
     ap.add_argument("cases", nargs="+", help="ficheiros .json ou pastas de casos")
     a = ap.parse_args(argv)
+    if a.golden:
+        bad = 0
+        for case in load_cases(a.cases):
+            d = run_golden_conteudo(case, _split(a.rs))
+            print(f"{'OK  ' if not d else 'DIFF'} {case.get('name', '?')}")
+            if d:
+                bad += 1
+                print(d)
+        return 1 if bad else 0
+    if not a.py:
+        ap.error("--py é obrigatório sem --golden")
     bad = 0
     for case in load_cases(a.cases):
         d = run_parity(case, _split(a.py), _split(a.rs))
@@ -120,7 +132,7 @@ def correr_conteudo(cmd: Sequence[str], case: dict[str, Any]) -> tuple[int, str,
             f = raiz / rel
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_bytes(texto.encode("utf-8"))
-        env = {**os.environ, **case.get("env", {})}
+        env = {**os.environ, **{k: v.replace("{root}", str(raiz)) for k, v in case.get("env", {}).items()}}
         r = subprocess.run([*cmd, *case["args"]], cwd=raiz, capture_output=True, env=env)
         ficheiros = {p.relative_to(raiz).as_posix(): p.read_bytes() for p in sorted(raiz.rglob("*")) if p.is_file()}
         saida = r.stdout.decode("utf-8", "replace").replace(str(raiz), "<raiz>")

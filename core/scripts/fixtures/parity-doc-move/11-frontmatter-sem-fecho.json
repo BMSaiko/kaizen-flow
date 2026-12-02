@@ -1,16 +1,24 @@
 {
- "args": [
-  "dr",
-  "a",
-  "doing",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/a.md": "---\nstatus: TODO\n"
- },
- "name": "11-frontmatter-sem-fecho",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "a",
+    "doing",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/a.md": "---\nstatus: TODO\n"
+  },
+  "name": "11-frontmatter-sem-fecho",
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_NOW": "1700000000"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "",
+    "ficheiros": {
+      "p/dr/TODO/a.md": "2d2d2d0a7374617475733a20544f444f0a"
+    }
+  }
 }

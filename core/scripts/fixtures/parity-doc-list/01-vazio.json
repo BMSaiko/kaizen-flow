@@ -1,12 +1,17 @@
 {
- "args": [
-  "dr",
-  "--root",
-  "."
- ],
- "files": {},
- "name": "01-vazio",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "--root",
+    "."
+  ],
+  "files": {},
+  "name": "01-vazio",
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n",
+    "ficheiros": {}
+  }
 }

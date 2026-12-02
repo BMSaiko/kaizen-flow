@@ -1,0 +1,10 @@
+{
+  "name": "01-normal",
+  "args": [],
+  "files": {},
+  "golden": {
+    "rc": 0,
+    "stdout": "{\"version\": \"0.4.0\"}\n",
+    "ficheiros": {}
+  }
+}

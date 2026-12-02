@@ -1,16 +1,24 @@
 {
- "args": [
-  "dr",
-  "a",
-  "todo",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
- },
- "name": "03-ja-esta",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "a",
+    "todo",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+  },
+  "name": "03-ja-esta",
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_NOW": "1700000000"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "a: já está em TODO (p/dr/TODO/a.md)\n",
+    "ficheiros": {
+      "p/dr/TODO/a.md": "2d2d2d0a7374617475733a20544f444f0a757064617465643a20323032302d30312d30315430303a30303a30305a0a2d2d2d0a636f72706f0a"
+    }
+  }
 }

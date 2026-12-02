@@ -1,17 +1,19 @@
 {
- "name": "07-description-vazia-e-crlf",
- "args": [],
- "files": {
-  ".claude/skills/v/SKILL.md": "---\r\nname: v\r\ndescription:\r\nproxima linha\r\n---\r\n"
- },
- "env": {
-  "KF_BUDGET_ROOT": "{root}",
-  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 0,
-  "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 14 | sempre\nTOTAL | 14 | limite 15360\n",
-  "touched": []
- }
+  "name": "07-description-vazia-e-crlf",
+  "args": [],
+  "files": {
+    ".claude/skills/v/SKILL.md": "---\r\nname: v\r\ndescription:\r\nproxima linha\r\n---\r\n"
+  },
+  "env": {
+    "KF_BUDGET_ROOT": "{root}",
+    "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 14 | sempre\nTOTAL | 14 | limite 15360\n",
+    "ficheiros": {
+      ".claude/skills/v/SKILL.md": "2d2d2d0d0a6e616d653a20760d0a6465736372697074696f6e3a0d0a70726f78696d61206c696e68610d0a2d2d2d0d0a"
+    }
+  }
 }

@@ -1,15 +1,15 @@
 {
- "name": "01-raiz-vazia",
- "args": [],
- "files": {},
- "env": {
-  "KF_BUDGET_ROOT": "{root}",
-  "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 0,
-  "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 0 | sempre\nTOTAL | 0 | limite 15360\n",
-  "touched": []
- }
+  "name": "01-raiz-vazia",
+  "args": [],
+  "files": {},
+  "env": {
+    "KF_BUDGET_ROOT": "{root}",
+    "KF_BUDGET_MEMORY": "{root}/mem/MEMORY.md",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 0 | sempre\nTOTAL | 0 | limite 15360\n",
+    "ficheiros": {}
+  }
 }

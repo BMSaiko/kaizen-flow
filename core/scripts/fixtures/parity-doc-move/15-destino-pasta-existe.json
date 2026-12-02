@@ -1,17 +1,26 @@
 {
- "args": [
-  "dr",
-  "a",
-  "done",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n",
-  "p/dr/Done/b.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
- },
- "name": "15-destino-pasta-existe",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "a",
+    "done",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n",
+    "p/dr/Done/b.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+  },
+  "name": "15-destino-pasta-existe",
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_NOW": "1700000000"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "a: TODO → Done (p/dr/Done/a.md)\n",
+    "ficheiros": {
+      "p/dr/Done/a.md": "2d2d2d0a7374617475733a20446f6e650a757064617465643a20323032332d31312d31345432323a31333a32305a0a2d2d2d0a636f72706f0a",
+      "p/dr/Done/b.md": "2d2d2d0a7374617475733a20544f444f0a757064617465643a20323032302d30312d30315430303a30303a30305a0a2d2d2d0a636f72706f0a"
+    }
+  }
 }

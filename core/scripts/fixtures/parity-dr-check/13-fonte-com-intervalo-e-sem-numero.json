@@ -1,17 +1,19 @@
 {
- "name": "13-fonte-com-intervalo-e-sem-numero",
- "args": [
-  "b.md"
- ],
- "files": {
-  "b.md": "# Research Brief — t\n\n> **Scope Gate:** Delta\n> **Orçamento:** 3 leituras, 2 greps\n\n## Síntese\n- `a.py:1-3`\n- `b.py:x`\n- `c d.py:4`\n- `e.py:5`\n- `f.py:6`\n## Lacunas\n- nenhuma\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 0,
-  "stdout": "OK\n",
-  "touched": []
- }
+  "name": "13-fonte-com-intervalo-e-sem-numero",
+  "args": [
+    "b.md"
+  ],
+  "files": {
+    "b.md": "# Research Brief — t\n\n> **Scope Gate:** Delta\n> **Orçamento:** 3 leituras, 2 greps\n\n## Síntese\n- `a.py:1-3`\n- `b.py:x`\n- `c d.py:4`\n- `e.py:5`\n- `f.py:6`\n## Lacunas\n- nenhuma\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "OK\n",
+    "ficheiros": {
+      "b.md": "2320526573656172636820427269656620e2809420740a0a3e202a2a53636f706520476174653a2a2a2044656c74610a3e202a2a4f72c3a7616d656e746f3a2a2a2033206c656974757261732c20322067726570730a0a23232053c3ad6e746573650a2d2060612e70793a312d33600a2d2060622e70793a78600a2d20606320642e70793a34600a2d2060652e70793a35600a2d2060662e70793a36600a2323204c6163756e61730a2d206e656e68756d610a"
+    }
+  }
 }

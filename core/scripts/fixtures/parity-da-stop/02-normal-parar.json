@@ -1,23 +1,25 @@
 {
- "name": "02-normal-parar",
- "args": [
-  "sp.md",
-  "--passo",
-  "4.1",
-  "--causa",
-  "gate falhou",
-  "--tentativas",
-  "2"
- ],
- "files": {
-  "sp.md": "---\nstatus: Doing\nperfil: normal\n---\n# SP\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "## Paragem DA\n- Passo: 4.1\n- Tentativas: 2\n- Causa: gate falhou\n- Próximo passo: rever a causa com o user\n",
-  "touched": []
- }
+  "name": "02-normal-parar",
+  "args": [
+    "sp.md",
+    "--passo",
+    "4.1",
+    "--causa",
+    "gate falhou",
+    "--tentativas",
+    "2"
+  ],
+  "files": {
+    "sp.md": "---\nstatus: Doing\nperfil: normal\n---\n# SP\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "## Paragem DA\n- Passo: 4.1\n- Tentativas: 2\n- Causa: gate falhou\n- Próximo passo: rever a causa com o user\n",
+    "ficheiros": {
+      "sp.md": "2d2d2d0a7374617475733a20446f696e670a70657266696c3a206e6f726d616c0a2d2d2d0a232053500a"
+    }
+  }
 }

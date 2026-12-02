@@ -1,20 +1,22 @@
 {
- "name": "25-cli-transcript",
- "args": [
-  "--transcript",
-  "t.jsonl"
- ],
- "files": {
-  "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"usage\": {\"input_tokens\": 89980, \"cache_read_input_tokens\": 10, \"cache_creation_input_tokens\": 10}}}\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8",
-  "TMPDIR": "{root}/tmp",
-  "SB_LOOPS_DIR": "{root}/loops"
- },
- "golden": {
-  "rc": 0,
-  "stdout": "90000 aviso\n",
-  "touched": []
- }
+  "name": "25-cli-transcript",
+  "args": [
+    "--transcript",
+    "t.jsonl"
+  ],
+  "files": {
+    "t.jsonl": "{\"type\": \"assistant\", \"message\": {\"usage\": {\"input_tokens\": 89980, \"cache_read_input_tokens\": 10, \"cache_creation_input_tokens\": 10}}}\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "TMPDIR": "{root}/tmp",
+    "SB_LOOPS_DIR": "{root}/loops"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "90000 aviso\n",
+    "ficheiros": {
+      "t.jsonl": "7b2274797065223a2022617373697374616e74222c20226d657373616765223a207b227573616765223a207b22696e7075745f746f6b656e73223a2038393938302c202263616368655f726561645f696e7075745f746f6b656e73223a2031302c202263616368655f6372656174696f6e5f696e7075745f746f6b656e73223a2031307d7d7d0a"
+    }
+  }
 }

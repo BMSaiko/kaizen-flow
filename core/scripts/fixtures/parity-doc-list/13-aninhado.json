@@ -1,16 +1,24 @@
 {
- "args": [
-  "dp",
-  "--all",
-  "--root",
-  "."
- ],
- "files": {
-  "a/b/dp/Doing/x.md": "x",
-  "a/b/dp/Done/y.md": "x"
- },
- "name": "13-aninhado",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dp",
+    "--all",
+    "--root",
+    "."
+  ],
+  "files": {
+    "a/b/dp/Doing/x.md": "x",
+    "a/b/dp/Done/y.md": "x"
+  },
+  "name": "13-aninhado",
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n1 Doing x (0d)\n2 Done y (0d)\n",
+    "ficheiros": {
+      "a/b/dp/Doing/x.md": "78",
+      "a/b/dp/Done/y.md": "78"
+    }
+  }
 }

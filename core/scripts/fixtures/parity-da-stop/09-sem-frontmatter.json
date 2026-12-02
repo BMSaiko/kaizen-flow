@@ -1,23 +1,25 @@
 {
- "name": "09-sem-frontmatter",
- "args": [
-  "sp.md",
-  "--passo",
-  "4.1",
-  "--causa",
-  "gate falhou",
-  "--tentativas",
-  "2"
- ],
- "files": {
-  "sp.md": "# sem frontmatter\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "## Paragem DA\n- Passo: 4.1\n- Tentativas: 2\n- Causa: gate falhou\n- Próximo passo: rever a causa com o user\n",
-  "touched": []
- }
+  "name": "09-sem-frontmatter",
+  "args": [
+    "sp.md",
+    "--passo",
+    "4.1",
+    "--causa",
+    "gate falhou",
+    "--tentativas",
+    "2"
+  ],
+  "files": {
+    "sp.md": "# sem frontmatter\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "## Paragem DA\n- Passo: 4.1\n- Tentativas: 2\n- Causa: gate falhou\n- Próximo passo: rever a causa com o user\n",
+    "ficheiros": {
+      "sp.md": "232073656d2066726f6e746d61747465720a"
+    }
+  }
 }

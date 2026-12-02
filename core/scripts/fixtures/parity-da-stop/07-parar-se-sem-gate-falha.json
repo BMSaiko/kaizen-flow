@@ -1,23 +1,25 @@
 {
- "name": "07-parar-se-sem-gate-falha",
- "args": [
-  "sp.md",
-  "--passo",
-  "4.1",
-  "--causa",
-  "gate falhou",
-  "--tentativas",
-  "9"
- ],
- "files": {
-  "sp.md": "---\nstatus: Doing\nparar_se: [ambiguidade, custo]\n---\n# SP\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 0,
-  "stdout": "tentar de novo (tentativa 10)\n",
-  "touched": []
- }
+  "name": "07-parar-se-sem-gate-falha",
+  "args": [
+    "sp.md",
+    "--passo",
+    "4.1",
+    "--causa",
+    "gate falhou",
+    "--tentativas",
+    "9"
+  ],
+  "files": {
+    "sp.md": "---\nstatus: Doing\nparar_se: [ambiguidade, custo]\n---\n# SP\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "tentar de novo (tentativa 10)\n",
+    "ficheiros": {
+      "sp.md": "2d2d2d0a7374617475733a20446f696e670a70617261725f73653a205b616d6269677569646164652c20637573746f5d0a2d2d2d0a232053500a"
+    }
+  }
 }

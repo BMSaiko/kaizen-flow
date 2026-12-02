@@ -1,15 +1,22 @@
 {
- "args": [
-  "dp",
-  "--all",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dp/Doing/a.md": "x"
- },
- "name": "17-all-so-doing",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dp",
+    "--all",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dp/Doing/a.md": "x"
+  },
+  "name": "17-all-so-doing",
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n1 Doing a (0d)\n",
+    "ficheiros": {
+      "p/dp/Doing/a.md": "78"
+    }
+  }
 }

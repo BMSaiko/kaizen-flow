@@ -1,15 +1,23 @@
 {
- "args": [
-  "dp",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/a.md": "x",
-  "p/dp/TODO/d.md": "x"
- },
- "name": "06-outro-tipo",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dp",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/a.md": "x",
+    "p/dp/TODO/d.md": "x"
+  },
+  "name": "06-outro-tipo",
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n1 TODO d (0d)\n",
+    "ficheiros": {
+      "p/dp/TODO/d.md": "78",
+      "p/dr/TODO/a.md": "78"
+    }
+  }
 }

@@ -1,16 +1,24 @@
 {
- "args": [
-  "dr",
-  "a",
-  "doing",
-  "--root",
-  "."
- ],
- "files": {
-  "p/dr/TODO/a.md": ""
- },
- "name": "16-ficheiro-vazio",
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- }
+  "args": [
+    "dr",
+    "a",
+    "doing",
+    "--root",
+    "."
+  ],
+  "files": {
+    "p/dr/TODO/a.md": ""
+  },
+  "name": "16-ficheiro-vazio",
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_NOW": "1700000000"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "a: TODO → Doing (p/dr/Doing/a.md)\n",
+    "ficheiros": {
+      "p/dr/Doing/a.md": "2d2d2d0a7374617475733a20446f696e670a757064617465643a20323032332d31312d31345432323a31333a32305a0a2d2d2d0a"
+    }
+  }
 }

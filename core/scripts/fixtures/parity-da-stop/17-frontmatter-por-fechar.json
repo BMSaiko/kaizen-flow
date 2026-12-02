@@ -1,23 +1,25 @@
 {
- "name": "17-frontmatter-por-fechar",
- "args": [
-  "sp.md",
-  "--passo",
-  "4.1",
-  "--causa",
-  "gate falhou",
-  "--tentativas",
-  "2"
- ],
- "files": {
-  "sp.md": "---\nperfil: autonomo\ncorpo sem fecho\n"
- },
- "env": {
-  "PYTHONIOENCODING": "utf-8"
- },
- "golden": {
-  "rc": 1,
-  "stdout": "## Paragem DA\n- Passo: 4.1\n- Tentativas: 2\n- Causa: gate falhou\n- Próximo passo: rever a causa com o user\n",
-  "touched": []
- }
+  "name": "17-frontmatter-por-fechar",
+  "args": [
+    "sp.md",
+    "--passo",
+    "4.1",
+    "--causa",
+    "gate falhou",
+    "--tentativas",
+    "2"
+  ],
+  "files": {
+    "sp.md": "---\nperfil: autonomo\ncorpo sem fecho\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "golden": {
+    "rc": 1,
+    "stdout": "## Paragem DA\n- Passo: 4.1\n- Tentativas: 2\n- Causa: gate falhou\n- Próximo passo: rever a causa com o user\n",
+    "ficheiros": {
+      "sp.md": "2d2d2d0a70657266696c3a206175746f6e6f6d6f0a636f72706f2073656d20666563686f0a"
+    }
+  }
 }
