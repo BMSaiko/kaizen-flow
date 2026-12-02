@@ -319,12 +319,13 @@ def test_resolve_model_claude(cfg_modelos):
     assert aviso is None
 
 
-def test_resolve_model_openrouter_free(cfg_modelos):
+def test_resolve_model_openrouter_free(cfg_modelos, monkeypatch):
     mod = carregar(SCRIPT, "modelos_resolve2", registar=False, fresco=True)
     data = mod.load(cfg_modelos)
+    monkeypatch.setattr(mod, "uso_free", lambda *a: None)
     cmd, aviso = mod.resolve_model(data, "openrouter:free:test")
     assert cmd == ["pi", "--provider", "openrouter", "--model", "test"]
-    assert "aviso: modelo free" in aviso
+    assert aviso == "aviso: modelo free (OpenRouter)"
 
 
 def test_resolve_model_basalt(cfg_modelos):

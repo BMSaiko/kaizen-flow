@@ -66,7 +66,13 @@ def run_parity(case: dict[str, Any], py_cmd: Sequence[str], rs_cmd: Sequence[str
 
 
 def run_golden(case: dict[str, Any], rs_cmd: Sequence[str]) -> str:
-    """'' se o `kf` reproduz o resultado congelado em `case["golden"]` (rc, stdout, ficheiros tocados); senão um diff."""
+    """'' se o `kf` reproduz o resultado congelado em `case["golden"]`; senão um diff.
+
+    Dois formatos de golden: `{rc, stdout, ficheiros}` (conteúdo em hex, o do `--golden`) compara
+    conteúdo; `{rc, stdout, touched}` (nomes dos ficheiros tocados) compara rc/stdout/nomes.
+    """
+    if "ficheiros" in case.get("golden", {}):
+        return run_golden_conteudo(case, rs_cmd)
     rs, exp = _run(rs_cmd, case), case["golden"]
     exp = {k: exp[k] for k in rs}
     if rs == exp:

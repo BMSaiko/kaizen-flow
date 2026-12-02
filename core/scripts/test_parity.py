@@ -130,6 +130,13 @@ def test_correr_conteudo_env_e_args():
     assert (rc, out.strip()) == (0, "v z")
 
 
+def test_run_golden_escolhe_o_formato_pela_chave_do_golden():
+    cmd = [sys.executable, "-c", "print('a')"]
+    caso = {"name": "c", "args": [], "golden": parity.conteudo_golden(cmd, {"args": []})}
+    assert parity.run_golden(caso, cmd) == ""
+    assert parity.run_golden(caso, [sys.executable, "-c", "print('b')"]) == "diverge do golden: c"
+
+
 def test_run_golden_diverge_devolve_diff(monkeypatch):
     import parity
 
