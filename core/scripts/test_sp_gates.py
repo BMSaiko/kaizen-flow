@@ -173,6 +173,12 @@ def test_detect_gates_por_tipo_de_repo(tmp_path):
     assert sp_gates.detect_gates(tmp_path) == ["cargo check --manifest-path src-tauri/Cargo.toml", "npm run lint", "npm test"]
 
 
+def test_detect_gates_vault_sem_context_budget_py(tmp_path):
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "test-fast.py").write_text("", encoding="utf-8")
+    assert sp_gates.detect_gates(tmp_path) == ["kf context-budget", "python -I scripts/test-fast.py"]
+
+
 def test_detect_gates_python_e_desconhecido(tmp_path, capsys):
     assert sp_gates.detect_gates(tmp_path) == [] and sp_gates.suggestion(tmp_path) == ""
     assert sp_gates.main(["--sugerir", str(tmp_path)]) == 1

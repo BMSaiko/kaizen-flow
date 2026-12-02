@@ -11,7 +11,7 @@ Ordem fixa: **gates → auditar → review**. Cada passo só corre se o anterior
 | Node (`package.json`) | `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (só os scripts que existem) |
 | Tauri (`src-tauri/Cargo.toml`) | `cargo check --manifest-path src-tauri/Cargo.toml` + os de Node |
 | Python (`pyproject.toml`/`pytest.ini`/`setup.cfg`) | `python -m pytest -q` |
-| Vault (`scripts/context-budget.py` + `scripts/test-fast.py`, este se existir) | `kf context-budget`, `python -I scripts/test-fast.py` |
+| Vault (`scripts/test-fast.py`) | `kf context-budget`, `python -I scripts/test-fast.py` |
 
 ## Perfil `qualidade`
 
