@@ -21,6 +21,24 @@ def test_sem_worktree_devolve_none(tmp_path, monkeypatch):
     assert wr.redirect(str(_script(tmp_path)), "s", []) is None
 
 
+# --- sem `sb-agent.py` (o pacote instalado noutro repo): nada de worktrees, nada de traceback ---
+@pytest.fixture
+def sem_agente(tmp_path, monkeypatch):
+    monkeypatch.setattr(wr, "AGENT", tmp_path / "sb-agent.py")
+
+
+def test_sem_agente_redirect_devolve_none(tmp_path, sem_agente):
+    assert wr.redirect(str(_script(tmp_path)), "s", ["--start"]) is None
+
+
+def test_sem_agente_worktree_do_sp_devolve_none(tmp_path, sem_agente):
+    assert wr.worktree_do_sp(tmp_path, "s") is None
+
+
+def test_sem_agente_doing_em_master_devolve_none(tmp_path, sem_agente):
+    assert wr.doing_em_master(str(_script(tmp_path)), "s", ["--start"], lambda *a: None) is None
+
+
 def test_worktree_sem_o_script_devolve_none(tmp_path, monkeypatch):
     wt = tmp_path / "wt"
     wt.mkdir()

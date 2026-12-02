@@ -2,7 +2,8 @@
 
 Os scripts `sp-move` e `sp-fechar` escrevem em `Path(__file__)/..`; chamados do checkout principal
 sujavam `master`. `redirect` volta a lançar a cópia da worktree (raiz, gates, orçamento e COMMIT_*.md
-ficam lá); sem worktree cria-a primeiro com `kf sb-worktree ensure`.
+ficam lá); sem worktree cria-a primeiro com `kf sb-worktree ensure`. Sem `sb-agent.py` (o pacote instalado
+noutro repo não o tem) não há worktrees: `redirect`, `doing_em_master` e `worktree_do_sp` devolvem None.
 
 Uso: módulo importado por sp-move.py e sp-fechar.py (`redirect`); sem execução direta
 rc: 2 se não for possível criar a worktree do SP
@@ -23,13 +24,19 @@ from sp_carregar import carregar  # noqa: E402
 MAX_NAME = 31
 
 
+AGENT = Path(__file__).with_name("sb-agent.py")
 _AGENT: Any = None
+
+
+def tem_agente() -> bool:
+    """`sb-agent.py` é do vault: sem ele (pacote instalado noutro repo) não há worktrees de SP para redirecionar."""
+    return AGENT.is_file()
 
 
 def _agent():
     global _AGENT
     if _AGENT is None:
-        _AGENT = carregar(Path(__file__).with_name("sb-agent.py"), "sb_agent", registar=False)
+        _AGENT = carregar(AGENT, "sb_agent", registar=False)
     return _AGENT
 
 
@@ -64,7 +71,9 @@ def _ensure(repo: str | Path, slug: str) -> Path:
 
 
 def _worktree_of(repo: str | Path, slug: str) -> tuple[Path | None, bool]:
-    """(worktree, no_principal): worktree registada do SP (ou None) e se `repo` é o checkout principal."""
+    """(worktree, no_principal): worktree registada do SP (ou None) e se `repo` é o checkout principal; sem `sb-agent.py`, (None, False)."""
+    if not tem_agente():
+        return None, False
     try:
         if Path(_agent().main_root(repo)).resolve() != Path(repo).resolve():
             return None, False
@@ -75,7 +84,9 @@ def _worktree_of(repo: str | Path, slug: str) -> tuple[Path | None, bool]:
 
 
 def worktree_do_sp(repo: str | Path, slug: str) -> Path | None:
-    """Worktree `agent/<nome>` do SP `slug` no repo principal de `repo` (None se não existe ou sem git)."""
+    """Worktree `agent/<nome>` do SP `slug` no repo principal de `repo` (None se não existe, sem git ou sem `sb-agent.py`)."""
+    if not tem_agente():
+        return None
     try:
         return _find(Path(_agent().main_root(repo)), _name_of(slug))
     except _agent().SbAgentError:
