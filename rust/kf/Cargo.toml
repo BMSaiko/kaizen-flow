@@ -19,4 +19,5 @@ kf-michi = { path = "../kf-michi" }
 kf-pr = { path = "../kf-pr" }
 kf-guard = { path = "../kf-guard" }
 kf-link = { path = "../kf-link" }
+kf-painel = { path = "../kf-painel" }
 kf-parity = { path = "../kf-parity" }

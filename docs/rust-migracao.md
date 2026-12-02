@@ -15,6 +15,10 @@ Programa: migração gradual para o binário `kf` (Rust), por fronteira de proce
 - `em-migração` e `rust`: não editar o `.py` (a migração está a decorrer ou concluída). Corrigir no Rust.
 - `rust`: o `sha256` da tabela é o do `.py` no momento da marcação; o teste `core/scripts/test_rust_migracao.py` falha se o ficheiro mudar. Sem `.py` (ou shim do dispatcher) o teste passa.
 
+## O que o vault não liga
+
+`core/scripts/python_portado.txt` lista os `.py` portados que ficam no core só como shim/fallback/paridade: `kf link` não os exige no `--check` nem os recria no `--apply` (o vault usa `kf <cmd>`). Cada leva de remoção do vault acrescenta as suas entradas; `test_rust_migracao.py` exige que existam em `core/scripts` e estejam `rust` na tabela.
+
 ## Mudar de estado
 
 1. Editar a linha do script na tabela: `python` → `em-migração` → `rust`.
@@ -60,11 +64,11 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_erros.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 6 módulos (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_git.py` | python |  |  |
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
-| `kf_guard.py` | — |  | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `.py` removido, só `kf` (adapter PreToolUse chama `kf guard` direto, sem shim nem fallback) |
+| `kf_guard.py` | rust | 81b36e4c14f454beb1da5892e3197ae93a92325a3c09265429b5f67e896e0545 | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `.py` removido, só `kf` (adapter PreToolUse chama `kf guard` direto, sem shim nem fallback) |
 | `kf_ligados.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-fechar e teste de fonte (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_link.py` | rust | aac1c29ad0a52100239ce108055364a1f90dcdc46fc6ff818d716faba13d1d7a | portado em `kf link` (crate `kf-link`: `--check`/`--apply`; paridade em `test_kf_link_parity.py`); `KF_RS=link`; a lib Python fica para `sp-fechar`; `.py` é shim no `__main__` |
+| `kf_link.py` | rust | aac1c29ad0a52100239ce108055364a1f90dcdc46fc6ff818d716faba13d1d7a | portado em `kf link` (crate `kf-link`: `--check`/`--apply`; paridade em `test_kf_link_parity.py`); `KF_RS=link`; `sp-fechar.py` chama `kf link --check` (não importa o `.py`); `.py` é shim no `__main__` |
 | `kf_nomes.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 4 módulos de painéis (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_painel_hook.py` | python |  |  |
+| `kf_painel_hook.py` | rust | adc87aa3a60c2ca809d311c89fa996cb41b6d0ffdba1e2649bf0b010c257555b | portado em `kf kf-painel-hook` (crate `kf-painel`, hook stdin sem CLI; paridade 17 casos: `test_kf_painel_parity.py`); o `.py` fica no core para `test_kf_painel_hook.py` e para o adapter (`adapters/claude/index.js` chama o `.py`, string congelada por `test_e2e_kaizen_pacote.py`); sem shim |
 | `kf_quality.py` | python |  |  |
 | `kf_shim.py` | python |  | delegação `.py` → `kf` com fallback Python (usada pelos scripts `rust`) |
 | `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |

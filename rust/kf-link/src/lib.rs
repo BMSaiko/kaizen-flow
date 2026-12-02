@@ -3,12 +3,14 @@
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const ESTADO: &str = ".kf-link.json";
 const LEGADO: &str = ".kaizen-sync.json";
+/// .py portados para o `kf` que ficam só no core (shim/fallback/paridade): o vault não os liga
+const PORTADO: &str = "scripts/python_portado.txt";
 /// pasta do core -> pasta no vault
 const PASTAS: [(&str, &str); 4] = [
     ("scripts", "scripts"),
@@ -123,6 +125,17 @@ fn ficheiros(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Nomes em `core/scripts/` que o vault não liga (ver `core/scripts/python_portado.txt`).
+fn portados(core: &Path) -> BTreeSet<String> {
+    fs::read_to_string(core.join(PORTADO))
+        .unwrap_or_default()
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| l.replace('\\', "/"))
+        .collect()
+}
+
 pub fn plano(core: &Path) -> Vec<Item> {
     let mut itens = Vec::new();
     for (pasta, destino) in PASTAS {
@@ -152,6 +165,11 @@ pub fn plano(core: &Path) -> Vec<Item> {
             });
         }
     }
+    let fora = portados(core);
+    itens.retain(|i| match i.rel.strip_prefix("scripts/") {
+        Some(nome) => !fora.contains(nome),
+        None => true,
+    });
     for i in itens.iter_mut() {
         if fs::read(&i.origem)
             .map(|b| tem_marcador(&b))
@@ -440,6 +458,38 @@ mod tests {
             String::from_utf8(o).unwrap(),
             "Ana {{userName}} kaizen {{outro}}"
         );
+    }
+
+    #[test]
+    fn plano_salta_os_portados_para_o_kf() {
+        let t = tempfile::tempdir().unwrap();
+        let core = t.path().join("core");
+        escreve(
+            &core.join(PORTADO),
+            "# comentário\nda-stop.py\n\ntest_da_stop.py\n",
+        );
+        escreve(&core.join("scripts/da-stop.py"), "x");
+        escreve(&core.join("scripts/test_da_stop.py"), "x");
+        escreve(&core.join("scripts/handoff.py"), "y");
+        let rels: Vec<String> = plano(&core).iter().map(|i| i.rel.clone()).collect();
+        assert!(rels.contains(&"scripts/handoff.py".to_string()));
+        assert!(!rels.contains(&"scripts/da-stop.py".to_string()));
+        assert!(!rels.contains(&"scripts/test_da_stop.py".to_string()));
+    }
+
+    #[test]
+    fn check_e_aplicar_ignoram_os_portados() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = (t.path().join("core"), t.path().join("vault"));
+        escreve(&core.join(PORTADO), "da-stop.py\n");
+        escreve(&core.join("scripts/da-stop.py"), "x");
+        escreve(&core.join("scripts/handoff.py"), "y");
+        assert!(estado(&core, &vault)
+            .iter()
+            .all(|(k, _)| k != "scripts/da-stop.py"));
+        aplicar(&core, &vault).unwrap();
+        assert!(!vault.join("scripts/da-stop.py").exists());
+        assert!(vault.join("scripts/handoff.py").is_symlink());
     }
 
     #[test]

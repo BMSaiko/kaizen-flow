@@ -77,7 +77,7 @@ def test_link_pendente_bloqueia(cenario):
     """Cópia regular idêntica (ainda não ligada) ou divergente: bloqueia e aponta o pull + --apply."""
     rc, out, _err = fechar(cenario)
     assert rc == 1
-    assert "kf_link.py --apply" in out and "wt_redirect.py" in out and "/kaizen-sync" not in out
+    assert "kf link --apply" in out and "wt_redirect.py" in out and "/kaizen-sync" not in out
     assert not done(cenario)
     assert not list((cenario / "repo").glob("COMMIT_*.md"))
     (cenario / "pkg" / "core" / "scripts" / "wt_redirect.py").write_text("# outra\n", encoding="utf-8")

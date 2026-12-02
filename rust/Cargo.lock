@@ -179,6 +179,7 @@ dependencies = [
  "kf-michi",
  "kf-modelos",
  "kf-orq",
+ "kf-painel",
  "kf-parity",
  "kf-pr",
  "kf-quality",
@@ -271,6 +272,15 @@ dependencies = [
  "kf-sp",
  "regex",
  "serde_json",
+]
+
+[[package]]
+name = "kf-painel"
+version = "0.4.0"
+dependencies = [
+ "kf-disco",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

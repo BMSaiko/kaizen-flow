@@ -1,0 +1,16 @@
+{
+  "name": "06-sem-fila",
+  "args": [],
+  "files": {},
+  "stdin": "{\"hook_event_name\": \"Notification\"}",
+  "env": {
+    "SP_FILA_ROOT": "{root}",
+    "KAIZEN_SLUG": "demo",
+    "KF_AGORA": "2026-06-15T12:34:56"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "",
+    "ficheiros": {}
+  }
+}

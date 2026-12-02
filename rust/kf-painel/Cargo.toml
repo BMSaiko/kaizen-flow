@@ -1,0 +1,12 @@
+[package]
+name = "kf-painel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kf-disco = { path = "../kf-disco" }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+
+[dev-dependencies]
+tempfile = "3"

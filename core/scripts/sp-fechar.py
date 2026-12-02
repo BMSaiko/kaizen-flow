@@ -30,7 +30,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kf_git as _kf_git  # noqa: E402
 import kaizen_engine  # noqa: E402
 import kf_ligados  # noqa: E402
-import kf_link  # noqa: E402
 import sp_journal as _sp_journal  # noqa: E402
 import wt_redirect  # noqa: E402
 from sp_disco import ler_json as _ler_json  # noqa: E402
@@ -179,6 +178,24 @@ def changed_paths(cwd: str | Path) -> list[str]:
 PROJETO_KF = "kaizenflow"
 
 
+def _kf_bin() -> str:
+    import kf_shim
+
+    return kf_shim.kf_bin() or "kf"
+
+
+def _link_pendente(core: str | Path, vault: str | Path) -> dict[str, str]:
+    """Pendências do `kf link --check` como {caminho: estado} (vazio se tudo ligado)."""
+    r = run_hidden([_kf_bin(), "link", "--check", "--core", str(core), "--vault", str(vault)],
+                   capture_output=True, text=True, encoding="utf-8")
+    pend = {}
+    for linha in r.stdout.splitlines():
+        estado, sep, rel = linha.partition(": ")
+        if sep:
+            pend[rel] = estado
+    return pend
+
+
 def kf_por_sincronizar(cwd: str | Path, tudo: bool = False) -> str:
     """Mensagem de bloqueio se o clone do kaizen-flow está sujo ou o diff toca peças do motor ainda não ligadas; senão ''.
     `tudo` (SP do projeto kaizenflow): verifica todas as peças e não só as tocadas."""
@@ -189,14 +206,14 @@ def kf_por_sincronizar(cwd: str | Path, tudo: bool = False) -> str:
     suj = kf_git.run(pkg, "status", "--porcelain", run=run_hidden)
     if suj.returncode == 0 and suj.stdout.strip():
         return f"clone kaizen-flow sujo ({pkg}): commitar ou limpar, `git pull --ff-only` e repetir o fecho"
-    pend = kf_link.estado(core.parent, cwd)
+    pend = _link_pendente(core.parent, cwd)
     if not tudo:
         tocados = {str(c).replace("\\", "/") for c in changed_paths(cwd)}
         pend = {k: v for k, v in pend.items() if k in tocados}
     if not pend:
         return ""
     return (f"kaizen-flow por ligar ({', '.join(sorted(pend))}): `git pull --ff-only` no clone, "
-            "`python -I scripts/kf_link.py --apply` e repetir o fecho")
+            "`kf link --apply` no vault e repetir o fecho")
 
 
 def write_commit(cwd: str | Path, slug: str, subject: str, paths: Sequence[str]) -> Path:

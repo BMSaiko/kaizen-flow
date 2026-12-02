@@ -9,6 +9,7 @@ DOC = Path(__file__).resolve().parents[2] / "docs" / "rust-migracao.md"
 SCRIPTS = Path(__file__).resolve().parent
 ESTADOS = {"python", "em-migração", "rust"}
 LEGADO = SCRIPTS / "python_legado.txt"
+PORTADO = SCRIPTS / "python_portado.txt"
 
 # o doc só existe no kaizen-flow; no vault (sync --to-vault) o teste não se aplica
 if not DOC.exists():
@@ -104,3 +105,20 @@ def test_py_novo_em_python_falha(tmp_path):
 def test_py_legado_em_python_passa(tmp_path):
     (tmp_path / "velho.py").write_text("x = 1\n")
     assert verificar({"velho.py": ("python", "")}, tmp_path, legado={"velho.py"}) == []
+
+
+def ler_portado(path):
+    return [l.strip() for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+
+
+def test_portado_coerente():
+    """Só sai do link para o vault o que existe em core/scripts e está marcado `rust` na tabela."""
+    nomes = ler_portado(PORTADO)
+    tabela = ler_tabela(DOC)
+    erros = [f"{n}: entrada repetida" for n in set(nomes) if nomes.count(n) > 1]
+    for n in nomes:
+        if not (SCRIPTS / n).exists():
+            erros.append(f"{n}: listado como portado mas não existe em core/scripts")
+        elif not n.startswith("test_") and tabela.get(n, ("", ""))[0] != "rust":
+            erros.append(f"{n}: fora do link só se estiver `rust` na tabela")
+    assert sorted(erros) == []

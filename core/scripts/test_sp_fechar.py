@@ -363,6 +363,19 @@ def test_fecha_com_slug_sem_data(root):
     assert list((root / "vault" / PROJECT / "sp" / "Done").glob(f"{fs('curto')}.md"))
 
 
+FAKE_KF_LINK_CHECK = f'''#!{sys.executable}
+import sys
+from pathlib import Path
+a = sys.argv
+core, vault = Path(a[a.index("--core") + 1]), Path(a[a.index("--vault") + 1])
+pend = [f"desatualizado: scripts/{{f.name}}" for f in sorted((vault / "scripts").glob("*.py"))
+        if not f.is_symlink() and (not (core / "scripts" / f.name).is_file()
+                                   or f.read_bytes() != (core / "scripts" / f.name).read_bytes())]
+print("\\n".join(pend))
+sys.exit(1 if pend else 0)
+'''
+
+
 def test_kaizenflow_exige_link_total_antes_de_fechar(tmp_path, monkeypatch):
     mod = carregar(SCRIPTS / "sp-fechar.py", "sp_fechar_kf", registar=False, fresco=True)
     pkg = tmp_path / "pkg"
@@ -371,6 +384,10 @@ def test_kaizenflow_exige_link_total_antes_de_fechar(tmp_path, monkeypatch):
     scripts.mkdir(parents=True)
     (core / "a.py").write_text("novo")
     (scripts / "a.py").write_text("velho")
+    fake = tmp_path / "kf"
+    fake.write_text(FAKE_KF_LINK_CHECK, encoding="utf-8")
+    fake.chmod(0o755)
+    monkeypatch.setenv("KF_BIN", str(fake))
     monkeypatch.setenv("KAIZEN_FLOW_HOME", str(pkg))
     monkeypatch.setattr(mod, "changed_paths", lambda cwd: [])  # o diff não toca no motor
     repo = str(tmp_path / "repo")
