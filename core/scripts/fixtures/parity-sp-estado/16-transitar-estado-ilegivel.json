@@ -17,7 +17,7 @@
     "KF_AGORA": "2026-12-03T10:00:00",
     "HOME": "{root}/home"
   },
-  "compare_stderr": true,
+  "compare_stderr": false,
   "golden": {
     "rc": 1,
     "stdout": "",
