@@ -51,7 +51,8 @@ def _exe(p: Path) -> Path:
 
 
 def test_kf_bin_prefere_o_kf_bin_sobre_a_raiz_e_o_path(tmp_path, monkeypatch):
-    env, raiz = _exe(tmp_path / "env"), _exe(tmp_path / "proj" / "rust" / "target" / "release" / "kf")
+    env = _exe(tmp_path / "env")
+    _exe(tmp_path / "proj" / "rust" / "target" / "release" / "kf")
     monkeypatch.setenv("KF_BIN", str(env))
     monkeypatch.setattr(kf_shim.shutil, "which", lambda *_a, **_k: str(_exe(tmp_path / "path")))
     assert kf_shim.kf_bin(tmp_path / "proj") == str(env)

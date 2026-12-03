@@ -67,7 +67,7 @@ def test_usar_raiz_aponta_o_agente_e_limpa_o_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(wr, "AGENT", tmp_path / "clone" / "scripts" / "sb-agent.py")
     monkeypatch.setattr(wr, "_AGENT", object())
     wr._usar_raiz(tmp_path / "proj")
-    assert wr.AGENT == alvo and wr._AGENT is None
+    assert alvo == wr.AGENT and wr._AGENT is None
 
 
 def test_usar_raiz_sem_o_agente_na_raiz_mantem_o_do_modulo(tmp_path, monkeypatch):
@@ -76,7 +76,7 @@ def test_usar_raiz_sem_o_agente_na_raiz_mantem_o_do_modulo(tmp_path, monkeypatch
     agente.write_text("", encoding="utf-8")
     monkeypatch.setattr(wr, "AGENT", agente)
     wr._usar_raiz(tmp_path / "proj")
-    assert wr.AGENT == agente
+    assert agente == wr.AGENT
 
 
 def test_usar_raiz_igual_mantem_o_cache(tmp_path, monkeypatch):
@@ -84,7 +84,7 @@ def test_usar_raiz_igual_mantem_o_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(wr, "AGENT", agente)
     monkeypatch.setattr(wr, "_AGENT", cache)
     wr._usar_raiz(tmp_path)
-    assert wr.AGENT == agente and wr._AGENT is cache
+    assert agente == wr.AGENT and wr._AGENT is cache
 
 
 def test_worktree_do_sp_usa_o_sb_agent_do_repo(clone_e_vault, monkeypatch):
@@ -105,7 +105,7 @@ def test_usa_a_raiz_do_chamador_e_nao_a_do_modulo(clone_e_vault, monkeypatch, ch
     vistos = []
     monkeypatch.setattr(wr, "_worktree_of", lambda repo, slug: vistos.append(Path(repo)) or (None, False))
     assert chamar(str(vault / "scripts" / "alvo")) is None
-    assert vistos == [vault] and wr.AGENT == vault / "scripts" / "sb-agent.py"
+    assert vistos == [vault] and vault / "scripts" / "sb-agent.py" == wr.AGENT
 
 
 def test_ensure_passa_o_repo_ao_kf_bin(tmp_path, monkeypatch):
