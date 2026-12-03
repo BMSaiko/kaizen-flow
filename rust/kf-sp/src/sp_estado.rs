@@ -1,4 +1,8 @@
 use crate::frontmatter::parse;
+use crate::kf_erros;
+use crate::painel_estado as pe;
+use crate::pyargs::{parse as parse_args, Opt, AJUDA};
+use crate::sp_report::{git_line, sp_root_of, toplevel};
 use crate::gates::parse_gates;
 use crate::pytext::{splitlines, strip};
 use crate::sp_list::{collect, Sp};
@@ -125,4 +129,176 @@ pub fn estado(root: &Path, reference: &str, project: Option<&str>, git_lines: &[
     }
     out.truncate(MAX_LINES);
     out.join("\n")
+}
+
+const USAGE: &str = "usage: kf sp-estado [-h] [--project PROJECT] [--msg MSG] [--fila FILA] [--root ROOT] [--listar] [--json] [--todas] [--migrar] [--antigo ANTIGO] [sp] [estado]\n";
+
+fn one_line(text: &str) -> String {
+    let cleaned: String = text.chars().map(|c| if c.is_control() || c.is_whitespace() { ' ' } else { c }).collect();
+    cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn git_state(repo: &Path) -> Vec<String> {
+    let branch = git_line(repo, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["status", "--short"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    let mut lines = Vec::new();
+    if !branch.is_empty() {
+        lines.push(branch);
+    }
+    lines.extend(splitlines(&status).into_iter().map(str::to_string));
+    lines
+}
+
+fn behind_master(repo: &Path) -> u32 {
+    git_line(repo, &["rev-list", "--count", "HEAD..master"]).parse().unwrap_or(0)
+}
+
+fn orphans() -> Vec<String> {
+    crate::sp_resume::candidates(Path::new("."))
+}
+
+fn str_field<'a>(sp: &'a serde_json::Value, key: &str) -> Option<&'a str> {
+    sp.get(key).and_then(|v| v.as_str()).filter(|s| !s.is_empty())
+}
+
+pub fn list(root: Option<&Path>, as_json: bool, all: bool) -> String {
+    let mut queues = pe::queues(root);
+    if !all {
+        queues.retain(|f| {
+            f.get("erro").is_some()
+                || f["sps"].as_array().is_none_or(|a| a.is_empty())
+                || f["sps"].as_array().unwrap().iter().any(|sp| !sp.get("estado").and_then(|v| v.as_str()).is_some_and(crate::estado_base::is_final))
+        });
+    }
+    let orphan_slugs = orphans();
+    let free = pe::free_slots(root);
+    if as_json {
+        let cleaned: Vec<serde_json::Value> = queues
+            .iter()
+            .map(|f| {
+                let mut f = f.clone();
+                if let Some(sps) = f.get_mut("sps").and_then(|v| v.as_array_mut()) {
+                    for sp in sps {
+                        if let Some(o) = sp.as_object_mut() {
+                            o.shift_remove("pane");
+                        }
+                    }
+                }
+                f
+            })
+            .collect();
+        let orphans_json: Vec<serde_json::Value> = orphan_slugs
+            .iter()
+            .map(|s| serde_json::json!({"slug": s, "estado": "interrompido", "proximo": format!("kaizen resume {s}")}))
+            .collect();
+        let doc = serde_json::json!({"vagas_livres": free, "max": pe::MAX_PARALLEL, "filas": cleaned, "interrompidos": orphans_json});
+        return kf_disco::serializar(&doc);
+    }
+    if queues.is_empty() && orphan_slugs.is_empty() {
+        return format!("sem filas · vagas livres {free}/{}", pe::MAX_PARALLEL);
+    }
+    let mut out = vec![format!("vagas livres {free}/{}", pe::MAX_PARALLEL)];
+    out.extend(orphan_slugs.iter().map(|s| format!("{s} · interrompido · kaizen resume {s}")));
+    for f in &queues {
+        let sps = f["sps"].as_array().cloned().unwrap_or_default();
+        let mode = str_field(f, "modo").unwrap_or("-");
+        let mut head = format!("{} · {mode} · {} SPs", f["fila"].as_str().unwrap_or(""), sps.len());
+        if let Some(e) = str_field(f, "erro") {
+            head.push_str(&format!(" · {e}"));
+        }
+        out.push(head);
+        for sp in &sps {
+            let mut parts = vec![sp["slug"].as_str().unwrap_or("").to_string(), sp["estado"].as_str().unwrap_or("").to_string()];
+            for k in ["modelo", "msg"] {
+                if let Some(v) = str_field(sp, k) {
+                    parts.push(one_line(v));
+                }
+            }
+            if let Some(m) = str_field(sp, "motivo") {
+                if !str_field(sp, "msg").is_some_and(|msg| msg.contains(m)) {
+                    parts.push(one_line(m));
+                }
+            }
+            if let Some(r) = str_field(sp, "retoma_em") {
+                parts.push(format!("retoma {r}"));
+            }
+            out.push(format!("  {}", parts.join(" · ")));
+        }
+    }
+    out.join("\n")
+}
+
+fn refusal(e: &crate::estado_base::StateError) -> String {
+    let (ec, what, why, state, next) = if e.msg.contains("lock") && e.msg.contains("timeout") {
+        ("EC-028", format!("sp-estado: {e}"), "outro processo tem o lock do estado das filas", "nada escrito", "repetir daqui a uns segundos")
+    } else if e.no_slot {
+        ("EC-033", format!("sp-estado: {e}"), "o teto global de painéis ativos está atingido", "o SP fica no estado em que estava", "esperar que um painel acabe; a fila reaproveita a vaga")
+    } else if e.msg.contains(crate::estado_base::UNREADABLE) {
+        ("EC-031", format!("sp-estado: {e}"), "o JSON do estado do painel está corrompido", "ficheiro intacto (nada adivinhado)", "`sp-estado.py --listar`")
+    } else {
+        ("EC-046", format!("sp-estado: {e}"), "pedido inválido ao estado da fila", "nada escrito", "`sp-estado.py --listar` mostra slugs e estados válidos")
+    };
+    kf_erros::erro(ec, &what, why, state, next).unwrap_or_else(|m| m)
+}
+
+fn usage_error(msg: &str) -> (String, String, i32) {
+    (String::new(), format!("{USAGE}kf sp-estado: error: {msg}\n"), 2)
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    crate::kf_errlog::wrap("sp-estado", args, run_inner(args))
+}
+
+fn run_inner(args: &[String]) -> (String, String, i32) {
+    let opts = [
+        Opt { nome: "project", valor: true, obrigatoria: false },
+        Opt { nome: "msg", valor: true, obrigatoria: false },
+        Opt { nome: "fila", valor: true, obrigatoria: false },
+        Opt { nome: "root", valor: true, obrigatoria: false },
+        Opt { nome: "listar", valor: false, obrigatoria: false },
+        Opt { nome: "json", valor: false, obrigatoria: false },
+        Opt { nome: "todas", valor: false, obrigatoria: false },
+        Opt { nome: "migrar", valor: false, obrigatoria: false },
+        Opt { nome: "antigo", valor: true, obrigatoria: false },
+    ];
+    let a = match parse_args(args, &opts, &["sp", "estado"], 0, 2) {
+        Ok(a) => a,
+        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
+        Err(e) => return usage_error(&e),
+    };
+    let root = a.get("root").map(std::path::PathBuf::from);
+    let new_state = a.posicionais.get(1).map(String::as_str);
+    if a.flag("listar") || a.flag("migrar") || new_state.is_some() {
+        if a.flag("listar") {
+            return (format!("{}\n", list(root.as_deref(), a.flag("json"), a.flag("todas"))), String::new(), 0);
+        }
+        if a.flag("migrar") {
+            let old = a.get("antigo").map(std::path::PathBuf::from);
+            return match crate::estado_migracao::migrate_old(old.as_deref(), root.as_deref(), None) {
+                Ok(Some(id)) => (format!("migrado para a fila {id}\n"), String::new(), 0),
+                Ok(None) => ("sem estado antigo: nada a migrar\n".to_string(), String::new(), 0),
+                Err(e) => (String::new(), format!("{}\n", refusal(&e)), 1),
+            };
+        }
+        let slug = a.posicionais.first().map_or("", String::as_str);
+        return match pe::transition(slug, new_state.unwrap_or(""), a.get("msg"), a.get("fila"), root.as_deref(), None, false, &Default::default()) {
+            Ok(sp) => (
+                format!("{} · {} · fila {}\n", sp["slug"].as_str().unwrap_or(""), sp["estado"].as_str().unwrap_or(""), sp["fila"].as_str().unwrap_or("")),
+                String::new(),
+                0,
+            ),
+            Err(e) => (String::new(), format!("{}\n", refusal(&e)), 1),
+        };
+    }
+    let Some(reference) = a.posicionais.first() else { return usage_error("falta o slug (ou --listar / --migrar)") };
+    let repo = toplevel().or_else(|| std::env::current_dir().ok()).unwrap_or_default();
+    let out = estado(&sp_root_of(&repo), reference, a.get("project"), &git_state(&repo), behind_master(&repo));
+    let rc = if out.starts_with("SP não encontrado") { 1 } else { 0 };
+    (format!("{out}\n"), String::new(), rc)
 }

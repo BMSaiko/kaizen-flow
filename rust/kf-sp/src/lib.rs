@@ -11,6 +11,7 @@
 
 pub mod estado_base;
 pub mod estado_migracao;
+pub mod kf_errlog;
 pub mod kf_erros;
 pub mod painel_estado;
 pub mod sp_estado;
@@ -28,6 +29,7 @@ pub mod sp_list;
 pub mod sp_prova;
 pub mod sp_report;
 pub mod sp_resumo;
+pub mod sp_resume;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
 pub type Aviso = String;
