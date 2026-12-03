@@ -46,9 +46,9 @@ def _run(cmd: Sequence[str], case: dict[str, Any], forca_python: bool = False) -
         r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, encoding="utf-8", env=env)
         after = _snapshot(root)
     touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
-    res = {"rc": r.returncode, "stdout": r.stdout, "touched": touched}
+    res = {"rc": r.returncode, "stdout": r.stdout.replace(str(root), "<root>"), "touched": touched}
     if case.get("compare_stderr"):
-        res["stderr"] = r.stderr
+        res["stderr"] = r.stderr.replace(str(root), "<root>")
     return res
 
 
