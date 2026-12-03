@@ -1,0 +1,314 @@
+use serde_json::{json, Map, Value};
+use std::path::Path;
+
+pub const VERSAO: i64 = 1;
+
+fn py_ws(c: char) -> bool {
+    c.is_whitespace() || ('\x1c'..='\x1f').contains(&c)
+}
+
+fn py_strip(s: &str) -> &str {
+    s.trim_matches(py_ws)
+}
+
+fn separador(c: char) -> bool {
+    matches!(
+        c,
+        '\n' | '\r'
+            | '\x0b'
+            | '\x0c'
+            | '\x1c'
+            | '\x1d'
+            | '\x1e'
+            | '\u{85}'
+            | '\u{2028}'
+            | '\u{2029}'
+    )
+}
+
+pub fn splitlines_keep(s: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut ini = 0;
+    let mut it = s.char_indices().peekable();
+    while let Some((i, c)) = it.next() {
+        if !separador(c) {
+            continue;
+        }
+        let mut fim = i + c.len_utf8();
+        if c == '\r' && it.peek().is_some_and(|&(_, n)| n == '\n') {
+            fim += 1;
+            it.next();
+        }
+        out.push(&s[ini..fim]);
+        ini = fim;
+    }
+    if ini < s.len() {
+        out.push(&s[ini..]);
+    }
+    out
+}
+
+pub fn splitlines(s: &str) -> Vec<&str> {
+    splitlines_keep(s)
+        .into_iter()
+        .map(|l| {
+            l.strip_suffix("\r\n")
+                .unwrap_or_else(|| l.strip_suffix(separador).unwrap_or(l))
+        })
+        .collect()
+}
+
+pub fn frontmatter_lines(texto: &str) -> Vec<String> {
+    let linhas = splitlines(texto);
+    if linhas.first().is_none_or(|l| py_strip(l) != "---") {
+        return vec![];
+    }
+    linhas[1..]
+        .iter()
+        .take_while(|l| py_strip(l) != "---")
+        .map(|l| l.to_string())
+        .collect()
+}
+
+fn sem_comentario(v: &str) -> &str {
+    let cs: Vec<(usize, char)> = v.char_indices().collect();
+    let mut i = 0;
+    while i < cs.len() {
+        if py_ws(cs[i].1) {
+            let mut j = i;
+            while j < cs.len() && py_ws(cs[j].1) {
+                j += 1;
+            }
+            if j < cs.len() && cs[j].1 == '#' {
+                return &v[..cs[i].0];
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    v
+}
+
+pub fn frontmatter(texto: &str) -> Map<String, Value> {
+    let mut fm = Map::new();
+    let linhas = splitlines(texto);
+    if linhas.first().is_none_or(|l| py_strip(l) != "---") {
+        return fm;
+    }
+    for linha in &linhas[1..] {
+        if py_strip(linha) == "---" {
+            break;
+        }
+        let Some((chave, valor)) = linha.split_once(':') else {
+            continue;
+        };
+        let chave = py_strip(chave);
+        if chave.is_empty() {
+            continue;
+        }
+        let v = sem_comentario(py_strip(valor)).trim_matches(|c| c == '\'' || c == '"');
+        fm.insert(chave.to_string(), json!(v));
+    }
+    fm
+}
+
+pub fn parse_list(valor: Option<&str>) -> Vec<String> {
+    valor
+        .unwrap_or("")
+        .trim_matches(|c| c == '[' || c == ']')
+        .split(',')
+        .map(py_strip)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+pub fn parse_permitir(valor: Option<&str>) -> Vec<String> {
+    valor
+        .unwrap_or("")
+        .split(';')
+        .map(py_strip)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+fn py_str(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => "None".into(),
+        Value::Bool(b) => {
+            if *b {
+                "True".into()
+            } else {
+                "False".into()
+            }
+        }
+        outro => outro.to_string(),
+    }
+}
+
+pub fn rewrite_fields(raw: &[u8], campos: &Map<String, Value>) -> Result<Vec<u8>, String> {
+    let texto = std::str::from_utf8(raw).map_err(|e| format!("utf-8: {e}"))?;
+    let mut linhas: Vec<String> = splitlines_keep(texto)
+        .into_iter()
+        .map(String::from)
+        .collect();
+    if linhas.first().is_none_or(|l| py_strip(l) != "---") {
+        return Err("SP sem frontmatter".into());
+    }
+    let mut vistos: Vec<&str> = Vec::new();
+    let mut fechou = false;
+    for i in 1..linhas.len() {
+        if py_strip(&linhas[i]) == "---" {
+            fechou = true;
+            break;
+        }
+        let nome = linhas[i].split(':').next().unwrap_or("").to_string();
+        if let Some((k, v)) = campos.get_key_value(nome.as_str()) {
+            if linhas[i].starts_with(&format!("{nome}:")) {
+                let eol = &linhas[i][sem_eol_cr_lf(&linhas[i]).len()..].to_string();
+                linhas[i] = format!("{nome}: {}{eol}", py_str(v));
+                vistos.push(k.as_str());
+            }
+        }
+    }
+    if !fechou {
+        return Err("frontmatter sem fecho".into());
+    }
+    let todos = campos.keys().all(|k| vistos.contains(&k.as_str()));
+    if !todos {
+        return Err(format!(
+            "frontmatter sem {}",
+            campos
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join("/")
+        ));
+    }
+    Ok(linhas.concat().into_bytes())
+}
+
+fn sem_eol_cr_lf(l: &str) -> &str {
+    l.trim_end_matches(['\r', '\n'])
+}
+
+fn opcao<'a>(args: &'a [String], nome: &str) -> Option<&'a str> {
+    args.iter()
+        .position(|a| a == nome)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+}
+
+fn ok(valor: Value) -> (String, String, i32) {
+    (
+        format!("{}\n", json!({"v": VERSAO, "valor": valor})),
+        String::new(),
+        0,
+    )
+}
+
+fn erro(msg: &str) -> (String, String, i32) {
+    (
+        format!("{}\n", json!({"v": VERSAO, "erro": msg})),
+        format!("{msg}\n"),
+        2,
+    )
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let Some(cmd) = args.first() else {
+        return (String::new(), "uso: kf engine <frontmatter|frontmatter-lines|list|permitir|rewrite> (--file F|--valor V) --json\n".into(), 2);
+    };
+    let bytes = opcao(args, "--file").map(|f| std::fs::read(Path::new(f)));
+    let valor = opcao(args, "--valor");
+    let texto = || -> Result<String, String> {
+        match &bytes {
+            Some(Ok(b)) => String::from_utf8(b.clone()).map_err(|e| format!("utf-8: {e}")),
+            Some(Err(e)) => Err(format!("{e}")),
+            None => Err("falta --file".into()),
+        }
+    };
+    match cmd.as_str() {
+        "frontmatter" => match texto() {
+            Ok(t) => ok(Value::Object(frontmatter(&t))),
+            Err(e) => erro(&e),
+        },
+        "frontmatter-lines" => match texto() {
+            Ok(t) => ok(json!(frontmatter_lines(&t))),
+            Err(e) => erro(&e),
+        },
+        "list" => ok(json!(parse_list(valor))),
+        "permitir" => ok(json!(parse_permitir(valor))),
+        "rewrite" => {
+            let Some(Ok(b)) = &bytes else {
+                return erro("falta --file");
+            };
+            let campos: Value = match opcao(args, "--campos").map(serde_json::from_str) {
+                Some(Ok(Value::Object(m))) => Value::Object(m),
+                _ => return erro("--campos tem de ser um objeto JSON"),
+            };
+            match rewrite_fields(b, campos.as_object().unwrap()) {
+                Ok(out) => match String::from_utf8(out) {
+                    Ok(s) => ok(json!(s)),
+                    Err(e) => erro(&format!("utf-8: {e}")),
+                },
+                Err(e) => erro(&e),
+            }
+        }
+        outro => erro(&format!("kf engine: comando desconhecido: {outro}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splitlines_como_python() {
+        assert_eq!(splitlines("a\r\nb\rc\nd"), vec!["a", "b", "c", "d"]);
+        assert_eq!(splitlines("a\n"), vec!["a"]);
+        assert_eq!(splitlines("a\x0bb\u{2028}c"), vec!["a", "b", "c"]);
+        assert_eq!(splitlines_keep("a\r\nb"), vec!["a\r\n", "b"]);
+        assert!(splitlines("").is_empty());
+    }
+
+    #[test]
+    fn frontmatter_comentarios_e_aspas() {
+        let fm = frontmatter("---\na: 'x'  # c\nb:\n: v\nlinha\nc: \"y#z\"\n---\nd: 1\n");
+        assert_eq!(Value::Object(fm), json!({"a": "x", "b": "", "c": "y#z"}));
+        assert!(frontmatter("sem").is_empty());
+    }
+
+    #[test]
+    fn listas() {
+        assert_eq!(parse_list(Some("[a, b,, c ]")), vec!["a", "b", "c"]);
+        assert!(parse_list(None).is_empty());
+        assert_eq!(parse_permitir(Some("x; y ;;")), vec!["x", "y"]);
+    }
+
+    #[test]
+    fn rewrite_preserva_eol_e_erros() {
+        let c = json!({"a": "9"});
+        let o = rewrite_fields(
+            b"---\r\na: 1\r\nb: 2\r\n---\r\ncorpo\r\n",
+            c.as_object().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(o, b"---\r\na: 9\r\nb: 2\r\n---\r\ncorpo\r\n");
+        assert_eq!(
+            rewrite_fields(b"x", c.as_object().unwrap()).unwrap_err(),
+            "SP sem frontmatter"
+        );
+        assert_eq!(
+            rewrite_fields(b"---\na: 1\n", c.as_object().unwrap()).unwrap_err(),
+            "frontmatter sem fecho"
+        );
+        assert_eq!(
+            rewrite_fields(b"---\nb: 1\n---\n", c.as_object().unwrap()).unwrap_err(),
+            "frontmatter sem a"
+        );
+    }
+}

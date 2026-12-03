@@ -1,0 +1,355 @@
+use crate::cmd::handoff;
+use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, RealIo, Res, Timing};
+use crate::json::Json;
+use crate::loop_state;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+pub const HELP: &str = "kf ronda-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D]";
+
+pub fn require_loop(skill: &str, base: Option<&Path>, now: i64) -> Res<Json> {
+    loop_state::get_state(skill, base, now).ok_or_else(|| {
+        HandoffError(format!(
+            "/{skill} não tem loop ativo: ronda-handoff é só para skills de loop (usar /handoff)"
+        ))
+    })
+}
+
+pub fn resume_prompt(skill: &str, path: &str) -> String {
+    format!(
+        "/{skill} --retoma \"{path}\": corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga), `kf loop-state adotar {skill}` (esta sessão passa a dona) e continua o loop na ação a seguir à última, com as permissões e alvos já definidos, sem grill nem perguntas."
+    )
+}
+
+type SpawnFn<'a> = dyn FnMut(&[String], &[(String, String)]) -> Res<Vec<String>> + 'a;
+
+#[allow(clippy::too_many_arguments)]
+pub fn launch(
+    skill: &str,
+    path: &str,
+    dry_run: bool,
+    backend: Option<&str>,
+    pane_arg: Option<&str>,
+    env: &HashMap<String, String>,
+    copy: &mut dyn FnMut(&str) -> std::io::Result<()>,
+    spawn: &mut SpawnFn,
+    out: &mut dyn FnMut(&str),
+) -> Res<()> {
+    let (backend, found) = match backend {
+        Some(b) => (b.to_string(), None),
+        None => pane::detect_backend(env),
+    };
+    let pane_arg = pane_arg.map(str::to_string).or(found);
+    let prompt = resume_prompt(skill, path);
+    if backend == "clipboard" {
+        match copy(&prompt) {
+            Ok(()) => out(&format!("copiado: {prompt}")),
+            Err(_) => out(&format!("colar na sessão nova: {prompt}")),
+        }
+        return Ok(());
+    }
+    if dry_run {
+        let shown = pane_arg.clone().unwrap_or_else(|| "None".into());
+        out(&format!("{backend} {shown}: /clear"));
+        out(&format!("{backend} {shown}: {prompt}"));
+        return Ok(());
+    }
+    let id = match pane_arg {
+        Some(p) => p,
+        None => pane::pane_id(env, None)?,
+    };
+    let args = vec![
+        "--send".to_string(),
+        path.to_string(),
+        "--loop".into(),
+        skill.to_string(),
+        "--pane".into(),
+        id.clone(),
+        "--backend".into(),
+        backend,
+    ];
+    spawn(&args, &[])?;
+    out(&format!(
+        "a retomar /{skill} neste painel em {:.0}s",
+        pane::SEND_DELAY
+    ));
+    Ok(())
+}
+
+pub fn send_resume(
+    io: &mut dyn Io,
+    skill: &str,
+    path: &str,
+    pane_id: &str,
+    backend: &str,
+) -> Res<()> {
+    let inspect = if backend == "wezterm" {
+        Inspect::CheckPrompt
+    } else {
+        Inspect::None
+    };
+    let lines = vec!["/clear".to_string(), resume_prompt(skill, path)];
+    pane::send_commands(
+        io,
+        &lines,
+        pane_id,
+        backend,
+        &Timing::default(),
+        &inspect,
+        true,
+    )
+}
+
+#[derive(Default)]
+struct Args {
+    skill: String,
+    slug: String,
+    file: Option<String>,
+    send: Option<String>,
+    pane: Option<String>,
+    backend: Option<String>,
+    dry_run: bool,
+    dir: Option<String>,
+}
+
+fn parse(args: &[String]) -> Result<Args, String> {
+    let mut a = Args::default();
+    let mut have_loop = false;
+    let mut i = 0;
+    let value = |i: &mut usize, flag: &str| -> Result<String, String> {
+        *i += 1;
+        args.get(*i)
+            .cloned()
+            .ok_or_else(|| format!("{flag} exige um valor"))
+    };
+    while i < args.len() {
+        match args[i].as_str() {
+            "--loop" => {
+                a.skill = value(&mut i, "--loop")?;
+                have_loop = true;
+            }
+            "--slug" => a.slug = value(&mut i, "--slug")?,
+            "--file" => a.file = Some(value(&mut i, "--file")?),
+            "--send" => a.send = Some(value(&mut i, "--send")?),
+            "--pane" => a.pane = Some(value(&mut i, "--pane")?),
+            "--backend" => {
+                let v = value(&mut i, "--backend")?;
+                if !["wezterm", "tmux", "herdr", "clipboard"].contains(&v.as_str()) {
+                    return Err(format!("--backend inválido: {v}"));
+                }
+                a.backend = Some(v);
+            }
+            "--dir" => a.dir = Some(value(&mut i, "--dir")?),
+            "--dry-run" => a.dry_run = true,
+            other => return Err(format!("argumento desconhecido: {other}")),
+        }
+        i += 1;
+    }
+    if !have_loop {
+        return Err("--loop é obrigatório".into());
+    }
+    Ok(a)
+}
+
+fn execute(a: Args) -> Res<()> {
+    let env = pane::process_env();
+    require_loop(&a.skill, None, crate::tempo::agora())?;
+    if let Some(path) = &a.send {
+        let backend = a.backend.clone().unwrap_or_else(|| "wezterm".into());
+        let id = match a.pane.clone() {
+            Some(p) => p,
+            None => pane::pane_id(&env, None)?,
+        };
+        return send_resume(&mut RealIo, &a.skill, path, &id, &backend);
+    }
+    let Some(file) = &a.file else {
+        return err("exige --file com o corpo do handoff");
+    };
+    let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+    let epoch = crate::tempo::agora();
+    let loops = loop_state::handoff_block(None, epoch, None);
+    let dir = a
+        .dir
+        .clone()
+        .map(PathBuf::from)
+        .unwrap_or_else(handoff::default_dir);
+    let slug = if a.slug.is_empty() {
+        a.skill.clone()
+    } else {
+        a.slug.clone()
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
+    let path = handoff::write(&dir, &body, &slug, &handoff::stamp(epoch), &loops, now)?;
+    println!("{}", path.display());
+    let mut copy = |t: &str| pane::copy_text(t);
+    let mut spawn = |args: &[String], env: &[(String, String)]| {
+        pane::launch_detached_sub("ronda-handoff", args, env)
+    };
+    let mut out = |t: &str| println!("{t}");
+    launch(
+        &a.skill,
+        &path.to_string_lossy(),
+        a.dry_run,
+        a.backend.as_deref(),
+        a.pane.as_deref(),
+        &env,
+        &mut copy,
+        &mut spawn,
+        &mut out,
+    )
+}
+
+pub fn run(args: &[String]) -> u8 {
+    if args.iter().any(|x| x == "--help" || x == "-h") {
+        println!("{HELP}");
+        return 0;
+    }
+    let parsed = match parse(args) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{HELP}\nerro: {e}");
+            return 2;
+        }
+    };
+    match execute(parsed) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("erro: {e}");
+            1
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("kf-ronda-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn refuses_without_active_loop() {
+        let d = dir("none");
+        assert!(require_loop("manutencao", Some(&d), 1).is_err());
+    }
+
+    #[test]
+    fn accepts_active_loop() {
+        let d = dir("active");
+        loop_state::set_state("manutencao", 4_102_444_800, Some(&d), &[]).unwrap();
+        let s = require_loop("manutencao", Some(&d), 1).unwrap();
+        assert_eq!(s.get("skill").and_then(Json::as_str), Some("manutencao"));
+    }
+
+    #[test]
+    fn prompt_starts_with_skill() {
+        let p = resume_prompt("ronda", "/x/handoffs/a.md");
+        assert!(p.starts_with("/ronda --retoma \"/x/handoffs/a.md\"") && p.contains("sem grill"));
+    }
+
+    #[test]
+    fn prompt_adopts_the_loop() {
+        assert!(resume_prompt("manutencao", "h.md").contains("loop-state adotar manutencao"));
+    }
+
+    #[test]
+    fn launch_dry_run_prints_clear_and_prompt() {
+        let env = HashMap::new();
+        let mut lines: Vec<String> = vec![];
+        let mut copy = |_: &str| Ok(());
+        let mut spawn =
+            |_: &[String], _: &[(String, String)]| -> Res<Vec<String>> { panic!("no spawn") };
+        let mut out = |t: &str| lines.push(t.to_string());
+        launch(
+            "ronda",
+            "h.md",
+            true,
+            Some("tmux"),
+            Some("%1"),
+            &env,
+            &mut copy,
+            &mut spawn,
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(lines[0], "tmux %1: /clear");
+        assert!(lines[1].starts_with("tmux %1: /ronda --retoma"));
+    }
+
+    #[test]
+    fn launch_clipboard_copies() {
+        let env = HashMap::new();
+        let mut lines: Vec<String> = vec![];
+        let mut copied = String::new();
+        let mut copy = |t: &str| {
+            copied = t.to_string();
+            Ok(())
+        };
+        let mut spawn =
+            |_: &[String], _: &[(String, String)]| -> Res<Vec<String>> { panic!("no spawn") };
+        let mut out = |t: &str| lines.push(t.to_string());
+        launch(
+            "ronda",
+            "h.md",
+            false,
+            Some("clipboard"),
+            None,
+            &env,
+            &mut copy,
+            &mut spawn,
+            &mut out,
+        )
+        .unwrap();
+        assert!(lines[0].starts_with("copiado: /ronda"));
+        assert!(copied.starts_with("/ronda"));
+    }
+
+    #[test]
+    fn launch_spawns_detached_send() {
+        let env = HashMap::new();
+        let mut got: Vec<String> = vec![];
+        let mut copy = |_: &str| Ok(());
+        let mut spawn = |a: &[String], _: &[(String, String)]| -> Res<Vec<String>> {
+            got = a.to_vec();
+            Ok(vec![])
+        };
+        let mut out = |_: &str| {};
+        launch(
+            "ronda",
+            "h.md",
+            false,
+            Some("tmux"),
+            Some("%2"),
+            &env,
+            &mut copy,
+            &mut spawn,
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(
+            got,
+            [
+                "--send",
+                "h.md",
+                "--loop",
+                "ronda",
+                "--pane",
+                "%2",
+                "--backend",
+                "tmux"
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_requires_loop() {
+        assert!(parse(&["--slug".to_string(), "x".to_string()]).is_err());
+    }
+}

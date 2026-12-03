@@ -1,0 +1,54 @@
+//! Comandos do `kf` (um módulo por script portado; `NAO_PORTADO` enquanto não houver).
+
+use crate::NAO_PORTADO;
+
+pub mod ask_guard;
+pub mod ask_loop_block;
+pub mod ask_timeout;
+pub mod avisos_hook;
+pub mod context_guard;
+pub mod doc_move;
+pub mod doc_ops;
+pub mod handoff;
+pub mod handoff_pane;
+pub mod handoff_resume;
+pub mod loop_state;
+pub mod michi_handoff_auto;
+pub mod ronda_handoff;
+pub mod skill_fase_aviso;
+pub mod sp_handoff;
+
+/// Comandos portados, para a ajuda.
+pub const LISTA: &[&str] = &[
+    "ask-guard",
+    "ask-loop-block",
+    "ask-timeout",
+    "avisos-hook",
+    "context-guard",
+    "handoff",
+    "handoff-resume",
+    "loop-state",
+    "michi-handoff-auto",
+    "ronda-handoff",
+    "skill-fase-aviso",
+    "sp-handoff",
+];
+
+/// Executa `<nome> <args>`; rc 127 se o comando não está portado.
+pub fn correr(nome: &str, args: &[String]) -> u8 {
+    match nome {
+        "ask-guard" => ask_guard::run(args),
+        "ask-loop-block" => ask_loop_block::run(args),
+        "ask-timeout" => ask_timeout::run(args),
+        "avisos-hook" => avisos_hook::run(args),
+        "context-guard" => context_guard::run(args),
+        "handoff" => handoff::run(args),
+        "handoff-resume" => handoff_resume::run(args),
+        "loop-state" => loop_state::run(args),
+        "michi-handoff-auto" => michi_handoff_auto::run(args),
+        "ronda-handoff" => ronda_handoff::run(args),
+        "skill-fase-aviso" => skill_fase_aviso::run(args),
+        "sp-handoff" => sp_handoff::run(args),
+        _ => NAO_PORTADO,
+    }
+}
