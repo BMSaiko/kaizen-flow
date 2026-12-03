@@ -329,9 +329,11 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--confirmo" => a.confirmo = true,
             "plan" | "prepare" | "publish" if a.sub.is_empty() => a.sub = k.to_string(),
             _ if k.starts_with("--") => return Err(format!("unrecognized arguments: {x}")),
-            _ if a.sub.is_empty() => return Err(format!(
+            _ if a.sub.is_empty() => {
+                return Err(format!(
                 "argument sub: invalid choice: '{x}' (choose from 'plan', 'prepare', 'publish')"
-            )),
+            ))
+            }
             _ => return Err(format!("unrecognized arguments: {x}")),
         }
         i += 1;

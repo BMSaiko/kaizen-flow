@@ -11,8 +11,8 @@ const ROOT_ONLY: &[&str] = &[
     "knowledge/periodic/daily/*",
     "*/index.md",
     "index.md",
-    "*/dashboard-heimdall.md",
-    "dashboard-heimdall.md",
+    "*/dashboard-*.md",
+    "dashboard-*.md",
 ];
 const ROOT_ONLY_EXCEPT: &[&str] = &["scripts/index.md"];
 
@@ -658,8 +658,7 @@ fn require_wt(repo: &Path, name: &str) -> R<PathBuf> {
 
 fn sp_root(repo: &Path) -> PathBuf {
     let cfg = std::fs::read_to_string(repo.join("kaizen.config.json")).unwrap_or_default();
-    let root =
-        json_str(&cfg, "spRoot").unwrap_or_else(|| "knowledge/projects/heimdall".to_string());
+    let root = json_str(&cfg, "spRoot").unwrap_or_else(|| "knowledge/projects".to_string());
     repo.join(root)
 }
 

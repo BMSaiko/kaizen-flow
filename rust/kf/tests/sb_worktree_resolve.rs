@@ -18,7 +18,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 fn sp(status: &str) -> String {
-    format!("---\nstatus: {status}\ncreated: 2026-12-03T10:00:00Z\nupdated: 2026-12-03T10:00:00Z\nslug: {SLUG}\nproject: heimdall\n---\nx\n")
+    format!("---\nstatus: {status}\ncreated: 2026-12-03T10:00:00Z\nupdated: 2026-12-03T10:00:00Z\nslug: {SLUG}\nproject: demo\n---\nx\n")
 }
 
 fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
@@ -29,7 +29,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
-    std::fs::create_dir_all(main.join("knowledge/projects/heimdall/sp/TODO")).unwrap();
+    std::fs::create_dir_all(main.join("knowledge/projects/demo/sp/TODO")).unwrap();
     std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
     git_init(&main);
     let right = base.join("right");
@@ -68,15 +68,15 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
         &main,
         &["config", "sbwt.kaizenflow-port-rust-handoff-20.slug", SLUG],
     );
-    std::fs::create_dir_all(right.join("knowledge/projects/heimdall/sp/Done")).unwrap();
+    std::fs::create_dir_all(right.join("knowledge/projects/demo/sp/Done")).unwrap();
     std::fs::write(
-        right.join(format!("knowledge/projects/heimdall/sp/Done/{SLUG}.md")),
+        right.join(format!("knowledge/projects/demo/sp/Done/{SLUG}.md")),
         sp("Done"),
     )
     .unwrap();
-    std::fs::create_dir_all(dup.join("knowledge/projects/heimdall/sp/Doing")).unwrap();
+    std::fs::create_dir_all(dup.join("knowledge/projects/demo/sp/Doing")).unwrap();
     std::fs::write(
-        dup.join(format!("knowledge/projects/heimdall/sp/Doing/{SLUG}.md")),
+        dup.join(format!("knowledge/projects/demo/sp/Doing/{SLUG}.md")),
         sp("Doing"),
     )
     .unwrap();
@@ -118,9 +118,11 @@ fn dated_slug_resolves_to_the_worktree_holding_the_done_sp() {
 #[test]
 fn dated_slug_falls_back_to_the_mapped_worktree_when_no_sp_is_done() {
     let (main, _right, dup) = setup("mapped");
-    std::fs::remove_file(dup.parent().unwrap().join(format!(
-        "right/knowledge/projects/heimdall/sp/Done/{SLUG}.md"
-    )))
+    std::fs::remove_file(
+        dup.parent()
+            .unwrap()
+            .join(format!("right/knowledge/projects/demo/sp/Done/{SLUG}.md")),
+    )
     .unwrap();
     let (out, err, rc) = kf(&main, &["sb-worktree", "ensure", SLUG]);
     assert_eq!(rc, 0, "{err}");
