@@ -15,6 +15,12 @@ def _loops_hermeticos(tmp_path_factory, monkeypatch):
     """Nunca ler o estado real dos loops do user."""
     monkeypatch.setenv("SB_LOOPS_DIR", str(tmp_path_factory.mktemp("loops")))
 
+@pytest.fixture(autouse=True)
+def _lock_isolado(monkeypatch, tmp_path_factory):
+    import handoff_pane
+    monkeypatch.setattr(handoff_pane.tempfile, "gettempdir", lambda: str(tmp_path_factory.mktemp("lock")))
+
+
 
 BODY = "**Feito**\n- a\n\n**Por fazer**\n- b\n\n**Próximo passo**\nc\n"
 
