@@ -74,3 +74,4 @@ core/scripts/kf_link.py
 ~core/scripts/auto_commit.py
 ~core/scripts/sp-envelhecer.py
 ~core/scripts/sp-metricas.py
+~core/scripts/sp_painel_estado.py
