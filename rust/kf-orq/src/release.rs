@@ -363,7 +363,7 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
         out.push_str(&format!("gh pr create falhou: {}\n", r.stderr.trim()));
         return Ok(5);
     }
-    out.push_str(&format!("PR aberto ({}); merge só com CI verde (`pr_fechar.py`), sem tag\n", r.stdout.trim()));
+    out.push_str(&format!("PR aberto ({}); merge só com CI verde (`kf pr-fechar`), sem tag\n", r.stdout.trim()));
     Ok(0)
 }
 

@@ -75,7 +75,7 @@ def qualidade(repo):
     """Perfil `qualidade` ({bloqueantes, consultivos, fases}) ou None sem perfil (repo sem a chave: comportamento antigo).
 
     Há perfil se `qualidade.bloqueantes` ou `qualidade.consultivos` for uma lista. Entradas não-string/vazias e
-    duplicados caem; `fases` (auditar|review exigidas pelo `pr_fechar`) tem defeito as duas.
+    duplicados caem; `fases` (auditar|review exigidas pelo `kf pr-fechar`) tem defeito as duas.
     """
     q = _read(repo).get("qualidade")
     if not isinstance(q, dict) or not any(isinstance(q.get(k), list) for k in ("bloqueantes", "consultivos")):

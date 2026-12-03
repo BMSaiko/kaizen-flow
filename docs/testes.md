@@ -74,7 +74,7 @@ Branch protection do `main` (GitHub: Settings → Branches → regra para `main`
 - «Require status checks to pass before merging» + «Require branches to be up to date», com os checks `quality` e a matriz `test / test (...)`;
 - «Require a pull request before merging»; «Do not allow bypassing the above settings» (inclui administradores);
 - sem force-push nem apagar o `main`.
-Com a regra ativa, o merge só é possível com `quality` verde: `pr_fechar.py` já não faz merge com CI vermelho.
+Com a regra ativa, o merge só é possível com `quality` verde: `kf pr-fechar` já não faz merge com CI vermelho.
 
 ## Cobertura do diff
 

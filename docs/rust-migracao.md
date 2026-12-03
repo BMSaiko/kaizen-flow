@@ -73,7 +73,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_shim.py` | python |  | delegação `.py` → `kf` com fallback Python (usada pelos scripts `rust`) |
 | `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |
 | `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
-| `kf_release.py` | rust | 84e6ed0996129cec743fb9dc63578cac0c98e837ee7b4f0caa4310e330ee4059 | portado em `kf release plan, prepare, publish` (crate `kf-orq`, paridade 15 casos com repos git reais e `gh` falso: `core/scripts/test_orq_release_paridade.py`); `.py` é shim `kf_shim` |
+| `kf_release.py` | rust | 3e5c3b5e5dd23ac5e30e624d86173d7fb3e370d171db98d52bb4af0d8358968d | portado em `kf release plan, prepare, publish` (crate `kf-orq`, paridade 15 casos com repos git reais e `gh` falso: `core/scripts/test_orq_release_paridade.py`); `.py` é shim `kf_shim` |
 | `kf_ship_testes_guard.py` | python |  |  |
 | `kf_term_arranque.py` | python |  | cola interativa sobre `painel_backend`/`sp_painel_estado` (Python); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `kf_term_limpar.py` | python |  | cola interativa sobre `painel_backend`/`sp_painel_estado` (Python); fica em Python, ver `docs/contratos-orquestracao.md` |
@@ -88,8 +88,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `parity.py` | python |  |  |
 | `plan-validate.py` | rust | 016e54b3f9ed4c57f935e653d36b4b2dd03d7f4b3c4afafafc12c090bce8f78e | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
 | `pr_corpo.py` | rust | fc53b9d7c554e0705ecd43a1ccaa655823ef09841ce1688fc5184555c822746f | portado em `kf pr-corpo` (crate `kf-pr`, paridade 23 casos: corpo, rc, stderr, `gh`/`node` falsos no PATH); `KF_RS=pr-corpo`; template embutido; `.py` é shim `kf_shim` |
-| `pr_fechar.py` | rust | 0c7e7dde0c3a6efd68d9bbf907faa1e996949d76375932fcf89b0e2b3ea50382 | portado em `kf pr-fechar` (crate `kf-orq`; gates do perfil e `bloqueado` via `pr_fechar_ponte.py`; paridade 16 casos com `gh` falso: `core/scripts/test_orq_pr_fechar_paridade.py`); `.py` é shim `kf_shim` |
-| `pr_fechar_ponte.py` | python |  | ponte do `kf pr-fechar`: gates do perfil e `bloqueado` do SP (depende de `kaizen_engine`/`sp_painel_estado`, ainda Python) |
+| `pr_fechar.py` | rust | 0c7e7dde0c3a6efd68d9bbf907faa1e996949d76375932fcf89b0e2b3ea50382 | portado em `kf pr-fechar` (crate `kf-orq`; gates do perfil e `bloqueado`; gates do perfil e `bloqueado` nativos; testes portados para `cargo` (19) e `core/scripts/test_pr_fechar_cli.py`; `.py` removido |
 | `pr_watch.py` | rust | e7028fcb869382a8e763d516878d65752a9dab2ded55d75bfe1f6ea6110fb48b | portado em `kf pr-watch` (crate `kf-orq`, paridade 15 casos com `gh` falso no PATH: `core/scripts/test_orq_pr_watch_paridade.py`); `.py` é shim `kf_shim` |
 | `quality-ratchet.py` | rust | 7932a6bc4783f7dbceeeb4ccf421412bc317893322f94a951ddb4289301e2181 | portado em `kf quality-ratchet` (crate `kf-quality`, paridade 25 casos com ruff real); ruff/mypy/eslint/tsc/git por subprocess (`KF_PYTHON` escolhe o Python); `.py` removido |
 | `skill-cut.py` | rust | 4c44198aaa82f3da1500458c66470e1408de1e9102453776a896b293c2fecbc5 | portado em `kf skill-cut` (módulo `kf-doc::skill_cut`, paridade 21 casos congelados com conteúdo dos ficheiros); `.py` removido |

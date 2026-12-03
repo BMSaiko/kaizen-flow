@@ -10,7 +10,6 @@ core/scripts/kaizen_engine.py
 core/scripts/kf-bench.py
 core/scripts/kf_ligados.py
 core/scripts/open-doc.py
-core/scripts/pr_fechar_ponte.py
 core/scripts/sp-escalao.py
 core/scripts/sp-execucao.py
 core/scripts/sp-prova.py
@@ -19,7 +18,6 @@ core/scripts/sp_aprovacao.py
 core/scripts/sp_carregar.py
 core/scripts/sp_leitura.py
 core/scripts/sp_list_mod.py
-core/scripts/test_pr_fechar_ponte.py
 core/scripts/wt_redirect.py
 # dívida declarada (tocado sem ser strict; remover quando passar a strict)
 ~core/scripts/conftest.py
@@ -41,7 +39,6 @@ core/scripts/sp_progresso.py
 ~core/scripts/sp-autor.py
 ~core/scripts/auditar.py
 ~core/scripts/pr_corpo.py
-~core/scripts/pr_fechar.py
 ~core/scripts/sp-cobertura-diff.py
 ~core/scripts/sp-gates.py
 ~core/scripts/sp-new.py

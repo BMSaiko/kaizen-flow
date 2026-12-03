@@ -8,7 +8,7 @@ Uso:
 
 `plan`: bump semver pelos commits convencionais desde a última tag `v*` (`!`/BREAKING CHANGE = major, feat = minor, fix/perf = patch).
 `prepare`: branch `agent/release-x-y-z`, bump do package.json, CHANGELOG `[Unreleased]` -> `[x.y.z]`, gates, commit, push e `gh pr create`
-(nunca merge: o merge é do `pr_fechar.py`, só com CI verde). `--gate` repetível (defeito: npm test, ruff, audit, catalog).
+(nunca merge: o merge é do `kf pr-fechar`, só com CI verde). `--gate` repetível (defeito: npm test, ruff, audit, catalog).
 `publish`: exige `--confirmo` (vindo do humano, mesmo em modo auto); só cria e empurra a tag (sem force, nunca reescreve tags);
 o publish no npm continua pelo workflow `publish.yml` com provenance (nunca `npm publish` local).
 rc: 0 ok, 1 gate vermelho, 2 nada a lançar, 3 sem `--confirmo`, 4 recusado (árvore suja, ramo, versão ou tag), 5 git/gh falhou, 64 uso
@@ -176,7 +176,7 @@ def cmd_prepare(a):
     if r.returncode != 0:
         print(f"gh pr create falhou: {r.stderr.strip()}")
         return 5
-    print(f"PR aberto ({r.stdout.strip()}); merge só com CI verde (`pr_fechar.py`), sem tag")
+    print(f"PR aberto ({r.stdout.strip()}); merge só com CI verde (`kf pr-fechar`), sem tag")
     return 0
 
 

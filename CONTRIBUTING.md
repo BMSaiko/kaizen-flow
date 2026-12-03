@@ -27,7 +27,7 @@ This repo uses `desenvolvimento.metodo: worktree-pr` (`kaizen.config.json`, see 
 
 - Work on a branch in its own worktree (`agent/<slug>`); never on `main`.
 - Commit, push and PR are automatic from that branch; the PR body follows the template.
-- `python scripts/pr_fechar.py <PR> --repo .` watches the PR and merges (squash) only when every check is green and there is no conflict.
+- `kf pr-fechar <PR> --repo .` watches the PR and merges (squash) only when every check is green and there is no conflict.
 - Red checks, a conflict or a requested review stop the flow with the reason; nothing is merged and `--admin` is never used.
 - On `main` the automatic permissions fall back to asking.
 
@@ -54,7 +54,7 @@ Larger changes follow the kaizen flow this project ships: write the story as an 
 ### Releasing
 
 1. `python core/scripts/kf_release.py plan` shows the version and the CHANGELOG entry (read-only).
-2. `kf_release.py prepare` opens the release PR with the gate proof; merge it only with CI green (`pr_fechar.py`).
+2. `kf_release.py prepare` opens the release PR with the gate proof; merge it only with CI green (`kf pr-fechar`).
 3. `kf_release.py publish --confirmo` (the maintainer, never an agent) tags and pushes `vX.Y.Z`; the `publish.yml` workflow publishes with provenance.
 
 What counts as a piece is defined once, in `bin/sync.js`. Project SPs stay in the vault and are never mirrored.

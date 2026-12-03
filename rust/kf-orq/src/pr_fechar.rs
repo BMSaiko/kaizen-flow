@@ -1,7 +1,3 @@
-//! `kf pr-fechar`: porte de `pr_fechar.py` (vigia o PR e faz merge só com checks verdes).
-//! Os gates do perfil (`kf-config` + `kf-sp`) e o estado `bloqueado` do SP correm em processo
-//! nativo, sem ponte Python: `gates_nativos` e `bloquear_nativo`.
-
 use crate::pr_watch::{classify, fetch, pr_ref, watch, FetchFn, GhError, Opcoes};
 use crate::proc;
 use serde_json::{Map, Value};
@@ -16,7 +12,6 @@ pub struct Opts<'a> {
     pub max_tentativas: i64,
 }
 
-/// Efeitos injetáveis (testes): vigia, gates, bloquear e merge.
 pub struct Efeitos<'a> {
     pub fetch: &'a mut FetchFn<'a>,
     pub watch: &'a mut dyn FnMut(&str, &str) -> i32,
@@ -30,10 +25,22 @@ fn s<'v>(v: &'v Value, k: &str) -> &'v str {
 }
 
 fn lista(v: &Value, k: &str) -> Vec<String> {
-    v.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default()
+    v.get(k)
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
-fn prova_fases(perfil: &Value, auditoria: Option<&str>, review: Option<&str>) -> Option<&'static str> {
+fn prova_fases(
+    perfil: &Value,
+    auditoria: Option<&str>,
+    review: Option<&str>,
+) -> Option<&'static str> {
     let fases = lista(perfil, "fases");
     if fases.iter().any(|f| f == "auditar") {
         let txt = auditoria.and_then(|p| std::fs::read_to_string(p).ok());
@@ -53,11 +60,19 @@ fn prova_fases(perfil: &Value, auditoria: Option<&str>, review: Option<&str>) ->
     None
 }
 
-fn vermelho(pr: &str, motivo: &str, o: &Opts, bloquear: &mut dyn FnMut(&str, &str)) -> (i32, String) {
+fn vermelho(
+    pr: &str,
+    motivo: &str,
+    o: &Opts,
+    bloquear: &mut dyn FnMut(&str, &str),
+) -> (i32, String) {
     if o.tentativa < o.max_tentativas {
         return (13, format!("vermelho corrigível (tentativa {}/{}): {motivo}; corrigir, push e repetir; sem merge", o.tentativa, o.max_tentativas));
     }
-    let m = format!("{motivo}; PR {pr}; {} tentativas esgotadas", o.max_tentativas);
+    let m = format!(
+        "{motivo}; PR {pr}; {} tentativas esgotadas",
+        o.max_tentativas
+    );
     if let Some(sp) = o.sp {
         bloquear(sp, &m);
     }
@@ -66,13 +81,20 @@ fn vermelho(pr: &str, motivo: &str, o: &Opts, bloquear: &mut dyn FnMut(&str, &st
 
 fn det(d: Result<Value, GhError>) -> String {
     match d {
-        Ok(v) => Some(classify(&v).1).filter(|x| !x.is_empty()).unwrap_or_else(|| "sem detalhe".into()),
+        Ok(v) => Some(classify(&v).1)
+            .filter(|x| !x.is_empty())
+            .unwrap_or_else(|| "sem detalhe".into()),
         Err(_) => "sem detalhe".into(),
     }
 }
 
-/// Devolve (rc, mensagem). `repo` serve a `gh` e à config.
-pub fn fechar(pr: &str, repo: &str, cfg: &Map<String, Value>, o: &Opts, ef: &mut Efeitos) -> (i32, String) {
+pub fn fechar(
+    pr: &str,
+    repo: &str,
+    cfg: &Map<String, Value>,
+    o: &Opts,
+    ef: &mut Efeitos,
+) -> (i32, String) {
     let d = kf_config::desenvolvimento(cfg);
     if d.is_null() || s(&d, "metodo") != "worktree-pr" {
         return (64, "projeto sem método worktree-pr".into());
@@ -89,7 +111,10 @@ pub fn fechar(pr: &str, repo: &str, cfg: &Map<String, Value>, o: &Opts, ef: &mut
                 bloq(ef, &format!("conflito com a base; PR {pr}"));
                 (12, "conflito com a base; sem merge".into())
             }
-            3 | 4 => (rc, "vigia parou (limite de duração ou gh falhou); sem merge".into()),
+            3 | 4 => (
+                rc,
+                "vigia parou (limite de duração ou gh falhou); sem merge".into(),
+            ),
             5 => {
                 let m = format!("checks vermelhos: {}", det((ef.fetch)(pr, Some(repo))));
                 vermelho(pr, &m, o, ef.bloquear)
@@ -105,19 +130,31 @@ pub fn fechar(pr: &str, repo: &str, cfg: &Map<String, Value>, o: &Opts, ef: &mut
                 return (0, "já merged".into());
             }
             if est != "pronto" {
-                let sufixo = if dt.is_empty() { String::new() } else { format!(" - {dt}") };
+                let sufixo = if dt.is_empty() {
+                    String::new()
+                } else {
+                    format!(" - {dt}")
+                };
                 bloq(ef, &format!("{est}{sufixo}; PR {pr}"));
                 return (11, format!("{est}{sufixo}; sem merge"));
             }
         }
     }
     if s(&d, "pr_merge") != "auto-se-verde" {
-        return (10, format!("pronto, mas pr_merge={}; sem merge", s(&d, "pr_merge")));
+        return (
+            10,
+            format!("pronto, mas pr_merge={}; sem merge", s(&d, "pr_merge")),
+        );
     }
     let perfil = kf_config::qualidade(cfg);
     if !perfil.is_null() {
         if let Some(g) = (ef.gates)(repo) {
-            return vermelho(pr, &format!("gate bloqueante vermelho: {g}"), o, ef.bloquear);
+            return vermelho(
+                pr,
+                &format!("gate bloqueante vermelho: {g}"),
+                o,
+                ef.bloquear,
+            );
         }
         if let Some(m) = prova_fases(&perfil, o.auditoria, o.review) {
             bloq(ef, m);
@@ -132,35 +169,41 @@ pub fn fechar(pr: &str, repo: &str, cfg: &Map<String, Value>, o: &Opts, ef: &mut
     (0, format!("merged ({est})"))
 }
 
-/// Timeout de um gate (`sp-gates.DEFAULT_TIMEOUT`).
 const GATE_TIMEOUT: Duration = Duration::from_secs(300);
 
-/// Porte de `pr_fechar._gates_bloqueantes` com os gates do SP vazios: problemas (inline, `kf_sp::gates`)
-/// e depois cada comando bloqueante do perfil em `repo` (`sh -c`, como `shell=True`); devolve o 1.º vermelho.
 fn gates_nativos(repo: &str, cfg: &Map<String, Value>) -> Option<String> {
     let perfil = kf_config::qualidade(cfg);
-    let gates: Vec<kf_sp::gates::Gate> =
-        lista(&perfil, "bloqueantes").into_iter().map(|cmd| kf_sp::gates::Gate { cmd }).collect();
+    let gates: Vec<kf_sp::gates::Gate> = lista(&perfil, "bloqueantes")
+        .into_iter()
+        .map(|cmd| kf_sp::gates::Gate { cmd })
+        .collect();
     if let Some(m) = kf_sp::gates::problems(&gates).into_iter().next() {
         return Some(m);
     }
-    gates.into_iter().find(|g| match proc::run(&["sh", "-c", &g.cmd], Some(repo), GATE_TIMEOUT) {
-        Ok(r) => r.rc != 0,
-        Err(_) => true, // não arrancou: conta como vermelho, como o `subprocess` do Python
-    }).map(|g| g.cmd)
+    gates
+        .into_iter()
+        .find(
+            |g| match proc::run(&["sh", "-c", &g.cmd], Some(repo), GATE_TIMEOUT) {
+                Ok(r) => r.rc != 0,
+                Err(_) => true,
+            },
+        )
+        .map(|g| g.cmd)
 }
 
-/// Raiz do estado da fila (`sp_painel_estado.raiz`).
 fn raiz_sp() -> PathBuf {
-    std::env::var("SP_FILA_ROOT").ok().filter(|s| !s.is_empty()).map(PathBuf::from).unwrap_or_else(|| {
-        std::env::var("HOME")
-            .or_else(|_| std::env::var("USERPROFILE"))
-            .map(|h| Path::new(&h).join(".claude").join("sp-fila"))
-            .unwrap_or_default()
-    })
+    std::env::var("SP_FILA_ROOT")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            std::env::var("HOME")
+                .or_else(|_| std::env::var("USERPROFILE"))
+                .map(|h| Path::new(&h).join(".claude").join("sp-fila"))
+                .unwrap_or_default()
+        })
 }
 
-/// Caminho do `<slug>.json` na 1.ª fila (por nome) que o regista.
 fn procurar_sp(raiz: &Path, slug: &str) -> Option<PathBuf> {
     let mut filas: Vec<PathBuf> = std::fs::read_dir(raiz)
         .ok()?
@@ -169,19 +212,30 @@ fn procurar_sp(raiz: &Path, slug: &str) -> Option<PathBuf> {
         .filter(|p| p.is_dir() && p.join("fila.json").is_file())
         .collect();
     filas.sort();
-    filas.into_iter().map(|d| d.join(format!("{slug}.json"))).find(|p| p.is_file())
+    filas
+        .into_iter()
+        .map(|d| d.join(format!("{slug}.json")))
+        .find(|p| p.is_file())
 }
 
-/// `AAAA-MM-DDTHH:MM:SS` em UTC (o Python usa hora local; o campo é informativo e o registo é best-effort).
 fn iso_agora() -> String {
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let d = kf_sp::sp_list::Data::de_epoca(s);
     let r = s % 86_400;
-    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", d.0, d.1, d.2, r / 3600, r % 3600 / 60, r % 60)
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+        d.0,
+        d.1,
+        d.2,
+        r / 3600,
+        r % 3600 / 60,
+        r % 60
+    )
 }
 
-/// Porte de `pr_fechar._bloquear` (via `sp_painel_estado.transitar`): põe `bloqueado` + motivo no estado
-/// do SP, escrita atómica. Best-effort: sem transição completa (locking/teto), falha só avisa — o rc 11 trava o merge.
 fn bloquear_nativo(slug: &str, motivo: &str) {
     if slug.is_empty() {
         return;
@@ -191,16 +245,26 @@ fn bloquear_nativo(slug: &str, motivo: &str) {
         aviso(&format!("slug desconhecido: {slug}"));
         return;
     };
-    let Ok(txt) = std::fs::read_to_string(&p) else { return aviso("estado ilegível") };
-    let Ok(mut v) = serde_json::from_str::<Value>(&txt) else { return aviso("estado ilegível") };
-    let Some(o) = v.as_object_mut() else { return aviso("estado ilegível") };
+    let Ok(txt) = std::fs::read_to_string(&p) else {
+        return aviso("estado ilegível");
+    };
+    let Ok(mut v) = serde_json::from_str::<Value>(&txt) else {
+        return aviso("estado ilegível");
+    };
+    let Some(o) = v.as_object_mut() else {
+        return aviso("estado ilegível");
+    };
     o.insert("estado".into(), Value::String("bloqueado".into()));
     o.insert("msg".into(), Value::String(motivo.into()));
-    o.insert("fim".into(), Value::Null); // `bloqueado` não é estado final
+    o.insert("fim".into(), Value::Null);
     o.insert("atualizado".into(), Value::String(iso_agora()));
-    // `guardar`: temporário com o pid + replace (indent=1 no Python; aqui 2 espaços, só cosmético)
-    let tmp = p.with_file_name(format!("{}.{}.tmp", p.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
-    let write = std::fs::write(&tmp, serde_json::to_string_pretty(&v).unwrap_or_default()).and_then(|()| std::fs::rename(&tmp, &p));
+    let tmp = p.with_file_name(format!(
+        "{}.{}.tmp",
+        p.file_name().unwrap_or_default().to_string_lossy(),
+        std::process::id()
+    ));
+    let write = std::fs::write(&tmp, serde_json::to_string_pretty(&v).unwrap_or_default())
+        .and_then(|()| std::fs::rename(&tmp, &p));
     if let Err(e) = write {
         let _ = std::fs::remove_file(&tmp);
         aviso(&e.to_string());
@@ -209,9 +273,17 @@ fn bloquear_nativo(slug: &str, motivo: &str) {
 
 fn gh_merge(pr: &str, est: &str, repo: &str) -> (i32, String) {
     let flag = format!("--{est}");
-    match proc::run(&["gh", "pr", "merge", pr, &flag, "--delete-branch"], Some(repo), Duration::from_secs(120)) {
+    match proc::run(
+        &["gh", "pr", "merge", pr, &flag, "--delete-branch"],
+        Some(repo),
+        Duration::from_secs(120),
+    ) {
         Ok(r) => {
-            let t = if r.stderr.trim().is_empty() { r.stdout.trim() } else { r.stderr.trim() };
+            let t = if r.stderr.trim().is_empty() {
+                r.stdout.trim()
+            } else {
+                r.stderr.trim()
+            };
             (r.rc, t.to_string())
         }
         Err(e) => (1, e),
@@ -220,7 +292,6 @@ fn gh_merge(pr: &str, est: &str, repo: &str) -> (i32, String) {
 
 const USO: &str = "uso: pr_fechar.py [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--sp SP] [--auditoria-relatorio AUDITORIA_RELATORIO] [--review-estado REVIEW_ESTADO] [--tentativa TENTATIVA] [--max-tentativas MAX_TENTATIVAS] pr\n";
 
-/// CLI: `kf pr-fechar <nº|URL> [--repo C] [--intervalo S] [--max-min M] [--sp SLUG] [--auditoria-relatorio F] [--review-estado F] [--tentativa N] [--max-tentativas M]`.
 pub fn run(args: &[String]) -> (String, String, i32) {
     let erro = |m: String| (String::new(), format!("{USO}pr_fechar.py: error: {m}\n"), 2);
     let (mut pr, mut repo, mut sp, mut aud, mut rev) = (None, None, None, None, None);
@@ -228,15 +299,26 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--repo" | "--sp" | "--auditoria-relatorio" | "--review-estado" | "--intervalo" | "--max-min" | "--tentativa" | "--max-tentativas" => {
-                let Some(v) = it.next() else { return erro(format!("argument {a}: expected one argument")) };
+            "--repo"
+            | "--sp"
+            | "--auditoria-relatorio"
+            | "--review-estado"
+            | "--intervalo"
+            | "--max-min"
+            | "--tentativa"
+            | "--max-tentativas" => {
+                let Some(v) = it.next() else {
+                    return erro(format!("argument {a}: expected one argument"));
+                };
                 match a.as_str() {
                     "--repo" => repo = Some(v.clone()),
                     "--sp" => sp = Some(v.clone()),
                     "--auditoria-relatorio" => aud = Some(v.clone()),
                     "--review-estado" => rev = Some(v.clone()),
                     _ => {
-                        let Ok(n) = v.parse::<i64>() else { return erro(format!("argument {a}: invalid int value: '{v}'")) };
+                        let Ok(n) = v.parse::<i64>() else {
+                            return erro(format!("argument {a}: invalid int value: '{v}'"));
+                        };
                         match a.as_str() {
                             "--intervalo" => intervalo = n,
                             "--max-min" => max_min = n,
@@ -255,27 +337,420 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         }
     }
-    let Some(pr) = pr else { return erro("the following arguments are required: pr".into()) };
+    let Some(pr) = pr else {
+        return erro("the following arguments are required: pr".into());
+    };
     let r = match pr_ref(&pr) {
         Ok(r) => r,
         Err(e) => return (String::new(), format!("{e}\n"), 64),
     };
-    let repo = repo.unwrap_or_else(|| std::env::current_dir().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| ".".into()));
+    let repo = repo.unwrap_or_else(|| {
+        std::env::current_dir()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| ".".into())
+    });
     let cfg = kf_config::ler(Path::new(&repo));
-    let o = Opts { sp: sp.as_deref(), auditoria: aud.as_deref(), review: rev.as_deref(), tentativa, max_tentativas: max_t };
-    let wo = Opcoes { interval: Duration::from_secs(intervalo.max(10) as u64), max_seconds: (max_min * 60).max(0) as u64, max_falhas: 5, uma_vez: false };
+    let o = Opts {
+        sp: sp.as_deref(),
+        auditoria: aud.as_deref(),
+        review: rev.as_deref(),
+        tentativa,
+        max_tentativas: max_t,
+    };
+    let wo = Opcoes {
+        interval: Duration::from_secs(intervalo.max(10) as u64),
+        max_seconds: (max_min * 60).max(0) as u64,
+        max_falhas: 5,
+        uma_vez: false,
+    };
     let t0 = Instant::now();
     let mut f1 = |p: &str, rp: Option<&str>| fetch(p, rp);
     let mut f2 = |p: &str, rp: Option<&str>| fetch(p, rp);
     let mut vigia = |p: &str, rp: &str| {
-        watch(p, Some(rp), &wo, &mut f2, &mut |d| std::thread::sleep(d), &mut || t0.elapsed(), &mut |l| println!("{l}"))
+        watch(
+            p,
+            Some(rp),
+            &wo,
+            &mut f2,
+            &mut |d| std::thread::sleep(d),
+            &mut || t0.elapsed(),
+            &mut |l| println!("{l}"),
+        )
     };
     let cfg_g = cfg.clone();
     let mut gates = |rp: &str| gates_nativos(rp, &cfg_g);
     let mut bloq = |slug: &str, m: &str| bloquear_nativo(slug, m);
     let mut merge = |p: &str, e: &str, rp: &str| gh_merge(p, e, rp);
-    let mut ef = Efeitos { fetch: &mut f1, watch: &mut vigia, gates: &mut gates, bloquear: &mut bloq, merge: &mut merge };
+    let mut ef = Efeitos {
+        fetch: &mut f1,
+        watch: &mut vigia,
+        gates: &mut gates,
+        bloquear: &mut bloq,
+        merge: &mut merge,
+    };
     let (rc, msg) = fechar(&r, &repo, &cfg, &o, &mut ef);
     println!("PR {r}: {msg}");
     (String::new(), String::new(), rc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::cell::RefCell;
+
+    fn pr(checks: Vec<Value>) -> Value {
+        json!({"state": "OPEN", "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "reviewDecision": "APPROVED", "statusCheckRollup": checks})
+    }
+
+    fn ok() -> Value {
+        json!({"__typename": "CheckRun", "name": "build", "status": "COMPLETED", "conclusion": "SUCCESS", "detailsUrl": "u"})
+    }
+
+    fn bad() -> Value {
+        json!({"__typename": "CheckRun", "name": "lint", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://x/run/1"})
+    }
+
+    static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    fn repo_dir(name: &str, cfg: Value) -> (PathBuf, Map<String, Value>) {
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let d =
+            std::env::temp_dir().join(format!("kf-pr-fechar-{name}-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("kaizen.config.json"), cfg.to_string()).unwrap();
+        let c = kf_config::ler(&d);
+        (d, c)
+    }
+
+    fn dev(extra: Value) -> Value {
+        let mut m = json!({"metodo": "worktree-pr"});
+        for (k, v) in extra.as_object().unwrap() {
+            m[k] = v.clone();
+        }
+        json!({"desenvolvimento": m})
+    }
+
+    struct Saida {
+        rc: i32,
+        msg: String,
+        merges: Vec<String>,
+        bloqueios: Vec<(String, String)>,
+    }
+
+    fn corre(cfg: Value, dados: Value, o: Opts, gate: Option<&str>, merge_rc: i32) -> Saida {
+        corre_com(cfg, dados, o, gate, merge_rc, false)
+    }
+
+    fn corre_com(
+        cfg: Value,
+        dados: Value,
+        o: Opts,
+        gate: Option<&str>,
+        merge_rc: i32,
+        vigia_ok: bool,
+    ) -> Saida {
+        let (d, c) = repo_dir("run", cfg);
+        let merges = RefCell::new(vec![]);
+        let bloqueios = RefCell::new(vec![]);
+        let dados2 = dados.clone();
+        let mut f1 = move |_: &str, _: Option<&str>| Ok(dados.clone());
+        let mut f2 = move |_: &str, _: Option<&str>| Ok(dados2.clone());
+        let wo = Opcoes {
+            interval: Duration::from_secs(10),
+            max_seconds: 7200,
+            max_falhas: 5,
+            uma_vez: false,
+        };
+        let t = std::cell::Cell::new(Duration::ZERO);
+        let mut vigia = |p: &str, rp: &str| {
+            if vigia_ok {
+                return 0;
+            }
+            watch(
+                p,
+                Some(rp),
+                &wo,
+                &mut f2,
+                &mut |x| t.set(t.get() + x),
+                &mut || t.get(),
+                &mut |_| {},
+            )
+        };
+        let g = gate.map(String::from);
+        let mut gates = |_: &str| g.clone();
+        let mut bloq =
+            |s: &str, m: &str| bloqueios.borrow_mut().push((s.to_string(), m.to_string()));
+        let mut merge = |_: &str, e: &str, _: &str| {
+            merges.borrow_mut().push(e.to_string());
+            (
+                merge_rc,
+                if merge_rc == 0 {
+                    String::new()
+                } else {
+                    "boom".into()
+                },
+            )
+        };
+        let mut ef = Efeitos {
+            fetch: &mut f1,
+            watch: &mut vigia,
+            gates: &mut gates,
+            bloquear: &mut bloq,
+            merge: &mut merge,
+        };
+        let (rc, msg) = fechar("7", d.to_str().unwrap(), &c, &o, &mut ef);
+        Saida {
+            rc,
+            msg,
+            merges: merges.into_inner(),
+            bloqueios: bloqueios.into_inner(),
+        }
+    }
+
+    fn opts() -> Opts<'static> {
+        Opts {
+            sp: None,
+            auditoria: None,
+            review: None,
+            tentativa: 1,
+            max_tentativas: 3,
+        }
+    }
+
+    #[test]
+    fn green_merges_with_strategy() {
+        let s = corre(
+            dev(json!({"merge_estrategia": "rebase"})),
+            pr(vec![ok()]),
+            opts(),
+            None,
+            0,
+        );
+        assert_eq!((s.rc, s.merges), (0, vec!["rebase".to_string()]));
+    }
+
+    #[test]
+    fn red_checks_are_fixable_rc13_without_merge() {
+        let s = corre(dev(json!({})), pr(vec![bad()]), opts(), None, 0);
+        assert_eq!(s.rc, 13);
+        assert!(
+            s.merges.is_empty() && s.msg.contains("corrigível") && s.msg.contains("tentativa 1/3")
+        );
+    }
+
+    #[test]
+    fn persistent_red_blocks_sp_with_url() {
+        let o = Opts {
+            sp: Some("s"),
+            tentativa: 3,
+            ..opts()
+        };
+        let s = corre(dev(json!({})), pr(vec![bad()]), o, None, 0);
+        assert_eq!(s.rc, 11);
+        assert!(s.merges.is_empty());
+        assert_eq!(s.bloqueios.len(), 1);
+        assert_eq!(s.bloqueios[0].0, "s");
+        assert!(s.bloqueios[0].1.contains("PR 7; 3 tentativas esgotadas"));
+    }
+
+    #[test]
+    fn fixed_on_next_attempt_merges() {
+        let a = corre(dev(json!({})), pr(vec![bad()]), opts(), None, 0);
+        assert_eq!(a.rc, 13);
+        let b = corre(
+            dev(json!({})),
+            pr(vec![ok()]),
+            Opts {
+                tentativa: 2,
+                ..opts()
+            },
+            None,
+            0,
+        );
+        assert_eq!((b.rc, b.merges), (0, vec!["squash".to_string()]));
+    }
+
+    #[test]
+    fn local_gate_red_with_green_ci_does_not_merge() {
+        let cfg = json!({"desenvolvimento": {"metodo": "worktree-pr"}, "qualidade": {"bloqueantes": ["x"]}});
+        let s = corre(cfg, pr(vec![ok()]), opts(), Some("npm test"), 0);
+        assert_eq!(s.rc, 13);
+        assert!(s.merges.is_empty() && s.msg.contains("npm test"));
+    }
+
+    #[test]
+    fn blocking_gate_red_blocks_sp_when_attempts_exhausted() {
+        let cfg = json!({"desenvolvimento": {"metodo": "worktree-pr"}, "qualidade": {"bloqueantes": ["x"]}});
+        let o = Opts {
+            sp: Some("meu-sp"),
+            tentativa: 3,
+            ..opts()
+        };
+        let s = corre(cfg, pr(vec![ok()]), o, Some("npm test"), 0);
+        assert_eq!(s.rc, 11);
+        assert!(s.merges.is_empty() && s.msg.contains("npm test"));
+        assert_eq!(
+            s.bloqueios,
+            vec![(
+                "meu-sp".to_string(),
+                "gate bloqueante vermelho: npm test; PR 7; 3 tentativas esgotadas".to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn conflict_is_rc12() {
+        let d = json!({"state": "OPEN", "mergeable": "CONFLICTING", "statusCheckRollup": [ok()]});
+        let s = corre(
+            dev(json!({})),
+            d,
+            Opts {
+                sp: Some("s"),
+                ..opts()
+            },
+            None,
+            0,
+        );
+        assert_eq!(s.rc, 12);
+        assert!(s.merges.is_empty());
+        assert_eq!(s.bloqueios[0].1, "conflito com a base; PR 7");
+    }
+
+    #[test]
+    fn review_required_does_not_merge() {
+        let mut d = pr(vec![ok()]);
+        d["reviewDecision"] = json!("REVIEW_REQUIRED");
+        let s = corre_com(dev(json!({})), d, opts(), None, 0, true);
+        assert_eq!(s.rc, 11);
+        assert!(s.merges.is_empty());
+    }
+
+    #[test]
+    fn pr_merge_ask_does_not_merge() {
+        let s = corre(
+            dev(json!({"pr_merge": "pergunta"})),
+            pr(vec![ok()]),
+            opts(),
+            None,
+            0,
+        );
+        assert_eq!(s.rc, 10);
+        assert!(s.merges.is_empty());
+    }
+
+    #[test]
+    fn missing_method_is_rc64() {
+        let s = corre(json!({}), pr(vec![ok()]), opts(), None, 0);
+        assert_eq!(s.rc, 64);
+    }
+
+    #[test]
+    fn gh_merge_failure_is_rc11() {
+        let s = corre(dev(json!({})), pr(vec![ok()]), opts(), None, 1);
+        assert_eq!(s.rc, 11);
+        assert!(s.msg.contains("boom"));
+    }
+
+    #[test]
+    fn already_merged_is_rc0() {
+        let s = corre(dev(json!({})), json!({"state": "MERGED"}), opts(), None, 0);
+        assert_eq!((s.rc, s.msg.as_str()), (0, "já merged"));
+        assert!(s.merges.is_empty());
+    }
+
+    fn perfil(fases: &[&str]) -> Value {
+        json!({"fases": fases})
+    }
+
+    #[test]
+    fn quality_profile_requires_audit_and_review() {
+        let d = std::env::temp_dir().join(format!("kf-pr-fechar-prova-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let pent = d.join("p.txt");
+        let rev = d.join("r.json");
+        let both = perfil(&["auditar", "review"]);
+        assert!(prova_fases(&both, None, None)
+            .unwrap()
+            .starts_with("auditar"));
+        std::fs::write(&pent, "sem achados\n").unwrap();
+        std::fs::write(&rev, r#"{"veredicto": "CORRIGIR"}"#).unwrap();
+        let (p, r) = (pent.to_str(), rev.to_str());
+        assert!(prova_fases(&both, p, r).unwrap().starts_with("review"));
+        std::fs::write(&rev, r#"{"veredicto": "APROVADO"}"#).unwrap();
+        assert_eq!(prova_fases(&both, p, r), None);
+        assert_eq!(prova_fases(&perfil(&[]), None, None), None);
+        std::fs::write(&pent, "com achados\n").unwrap();
+        assert!(prova_fases(&both, p, r).unwrap().starts_with("auditar"));
+    }
+
+    #[test]
+    fn profile_with_empty_phases_merges_on_green_gates() {
+        let cfg = json!({"desenvolvimento": {"metodo": "worktree-pr"}, "qualidade": {"bloqueantes": ["x"], "fases": []}});
+        let s = corre(cfg, pr(vec![ok()]), opts(), None, 0);
+        assert_eq!((s.rc, s.merges), (0, vec!["squash".to_string()]));
+    }
+
+    #[test]
+    fn profile_green_without_proof_blocks_sp() {
+        let cfg = json!({"desenvolvimento": {"metodo": "worktree-pr"}, "qualidade": {"bloqueantes": ["x"]}});
+        let s = corre(
+            cfg,
+            pr(vec![ok()]),
+            Opts {
+                sp: Some("s"),
+                ..opts()
+            },
+            None,
+            0,
+        );
+        assert_eq!(s.rc, 11);
+        assert!(s.merges.is_empty());
+        assert!(s.bloqueios[0].1.starts_with("auditar"));
+    }
+
+    #[test]
+    fn block_without_sp_or_unknown_sp_does_not_panic() {
+        bloquear_nativo("", "m");
+        bloquear_nativo("slug-inexistente-xyz", "m");
+    }
+
+    #[test]
+    fn native_gates_report_first_red_command() {
+        let (d, c) = repo_dir(
+            "gates",
+            json!({"qualidade": {"bloqueantes": ["true", "false", "exit 3"]}}),
+        );
+        assert_eq!(
+            gates_nativos(d.to_str().unwrap(), &c),
+            Some("false".to_string())
+        );
+        let (d2, c2) = repo_dir("gates-ok", json!({"qualidade": {"bloqueantes": ["true"]}}));
+        assert_eq!(gates_nativos(d2.to_str().unwrap(), &c2), None);
+    }
+
+    #[test]
+    fn native_gates_without_profile_are_green() {
+        let (d, c) = repo_dir(
+            "gates-none",
+            json!({"desenvolvimento": {"metodo": "worktree-pr"}}),
+        );
+        assert_eq!(gates_nativos(d.to_str().unwrap(), &c), None);
+    }
+
+    #[test]
+    fn usage_errors_are_rc2_or_64() {
+        for a in [
+            vec!["--admin"],
+            vec![],
+            vec!["7", "--tentativa", "x"],
+            vec!["7", "8"],
+        ] {
+            let v: Vec<String> = a.iter().map(|x| x.to_string()).collect();
+            assert_eq!(run(&v).2, 2, "{a:?}");
+        }
+        assert_eq!(run(&["abc".to_string()]).2, 64);
+    }
 }

@@ -13,7 +13,7 @@ Automatiza o reversível (versão, CHANGELOG, PR) e isola a decisão humana (a t
 |---|---|---|
 | 1. Plano | `python -I scripts/kf_release.py plan` | versão proposta e notas do CHANGELOG; só leitura; rc 2 = nada a lançar (parar) |
 | 2. Preparar | `python -I scripts/kf_release.py prepare [--gate CMD]...` | ramo `agent/release-x-y-z`, bump do `package.json`, `[Unreleased]` → `[x.y.z]`, gates, push e PR |
-| 3. Merge | skill `kf-ship` (ou `pr_fechar.py <nº>`) | merge só com CI verde e o método a permitir |
+| 3. Merge | skill `kf-ship` (ou `kf pr-fechar <nº>`) | merge só com CI verde e o método a permitir |
 | 4. Confirmar | mostrar ao {{userName}} versão, PR mergeado e notas; pedir «sim» explícito | sem «sim» parar aqui |
 | 5. Publicar | `python -I scripts/kf_release.py publish --confirmo` | tag anotada `vX.Y.Z` empurrada; o workflow `publish.yml` publica com provenance |
 
