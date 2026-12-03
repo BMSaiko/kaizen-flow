@@ -137,7 +137,7 @@ pub fn register(script: &str, message: &str, rc: i32, args: &[String]) -> bool {
 }
 
 fn last_line(text: &str) -> String {
-    splitlines(text).into_iter().map(strip).filter(|l| !l.is_empty()).last().unwrap_or("").to_string()
+    splitlines(text).into_iter().map(strip).rfind(|l| !l.is_empty()).unwrap_or("").to_string()
 }
 
 pub fn wrap(script: &str, args: &[String], result: (String, String, i32)) -> (String, String, i32) {
