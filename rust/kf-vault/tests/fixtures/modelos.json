@@ -1,0 +1,128 @@
+{
+  "papeis": {
+    "sp-autor": {
+      "model": "claude-opus-5-5",
+      "effort": "low",
+      "fallback": [
+        "claude-fable-5-2"
+      ]
+    },
+    "michi-exec": {
+      "model": "claude-sonnet-5-5",
+      "effort": "low"
+    },
+    "michi-leve": {
+      "model": "claude-haiku-5-5",
+      "effort": "low"
+    },
+    "sub-agente": {
+      "model": "claude-sonnet-5-5",
+      "effort": "low"
+    },
+    "michi-complexo": {
+      "model": "claude-opus-5-5",
+      "effort": "low"
+    },
+    "michi-critico": {
+      "model": "claude-fable-5-2",
+      "effort": "low"
+    },
+    "revisor": {
+      "model": "claude-fable-5-2",
+      "effort": "low"
+    }
+  },
+  "alvos": {
+    "sp-autor": [
+      ".claude/skills/super-prompt/SKILL.md",
+      ".claude/commands/sp.md"
+    ]
+  },
+  "aliases": {
+    "opus": "claude-opus-5-5",
+    "sonnet": "claude-sonnet-5-5",
+    "haiku": "claude-haiku-5-5",
+    "fable": "claude-fable-5-2"
+  },
+  "michi_modelo": {
+    "simples": "michi-leve",
+    "default": "michi-exec",
+    "complexo": "michi-complexo",
+    "critico": "michi-critico"
+  },
+  "conhecidos": [
+    "claude-fable-5-2",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5"
+  ],
+  "pi": {
+    "provider": "basalt",
+    "papeis": {
+      "michi-exec": "kf-medio"
+    },
+    "contexto_efetivo": 100000
+  },
+  "locais": {
+    "servidor": "http://192.168.1.237:1234/v1",
+    "ativo": "kaizen",
+    "perfis": {
+      "kaizen": {
+        "kf-rapido": "Gemma 4 26B A4B it NVFP4-F8",
+        "kf-qualidade": "Qwen3.8-Flash-Next UD-IQ3_XXS",
+        "kf-medio": "Inkling-2-Mini-NVFP4-MX8",
+        "kf-leve": "Gemma 4 12B it F8"
+      },
+      "pai": {}
+    }
+  },
+  "endpoints": {
+    "basalt": {
+      "base_url": "http://127.0.0.1:8080",
+      "models": {}
+    }
+  },
+  "modelos": {
+    "claude-sonnet-5-5": {
+      "harness": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "low"
+    },
+    "claude-opus-5-5": {
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "low"
+    },
+    "claude-haiku-5-5": {
+      "harness": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "low"
+    },
+    "claude-fable-5-2": {
+      "harness": "claude",
+      "model": "claude-fable-5-2",
+      "effort": "low"
+    },
+    "openrouter:free:baidu/ernie-5.5-flash-preview:free": {
+      "harness": "pi",
+      "provider": "openrouter",
+      "model": "baidu/ernie-5.5-flash-preview:free",
+      "free": true
+    },
+    "basalt:kf-qualidade": {
+      "harness": "pi",
+      "provider": "basalt",
+      "model": "kf-qualidade"
+    },
+    "basalt:kf-medio": {
+      "harness": "pi",
+      "provider": "basalt",
+      "model": "kf-medio"
+    },
+    "basalt:kf-rapido": {
+      "harness": "pi",
+      "provider": "basalt",
+      "model": "kf-rapido"
+    }
+  }
+}

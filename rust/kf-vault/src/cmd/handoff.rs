@@ -1,0 +1,947 @@
+use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, RealIo, Res, Timing};
+use crate::loop_state;
+use crate::modelos;
+use crate::root;
+use crate::spcore::{config, sp_progresso};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+pub const MAX_AGE_DAYS: f64 = 7.0;
+pub const DEFAULT_SLUG: &str = "conversa";
+pub const PI_ROLE: &str = "michi-exec";
+
+pub struct Stamp {
+    pub file: String,
+    pub iso: String,
+    pub human: String,
+}
+
+pub fn local_format(epoch: i64, fmt: &str) -> String {
+    Command::new("date")
+        .args(["-d", &format!("@{epoch}"), &format!("+{fmt}")])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+pub fn stamp(epoch: i64) -> Stamp {
+    Stamp {
+        file: local_format(epoch, "%Y-%m-%d-%H%M"),
+        iso: local_format(epoch, "%Y-%m-%dT%H:%M:%S"),
+        human: local_format(epoch, "%Y-%m-%d %H:%M"),
+    }
+}
+
+pub fn slugify(text: &str) -> String {
+    let mut out = String::new();
+    let mut pending = false;
+    for c in text.to_lowercase().chars() {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            if pending && !out.is_empty() {
+                out.push('-');
+            }
+            pending = false;
+            out.push(c);
+        } else {
+            pending = true;
+        }
+    }
+    if out.is_empty() {
+        DEFAULT_SLUG.to_string()
+    } else {
+        out
+    }
+}
+
+pub fn cleanup(folder: &Path, keep: Option<&Path>, max_age_days: f64, now: f64) {
+    let cutoff = now - max_age_days * 86400.0;
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    let keep = keep.and_then(|k| std::fs::canonicalize(k).ok());
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.extension().and_then(|x| x.to_str()) != Some("md") {
+            continue;
+        }
+        if let (Some(k), Ok(c)) = (&keep, std::fs::canonicalize(&p)) {
+            if *k == c {
+                continue;
+            }
+        }
+        let Ok(meta) = e.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        let m = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(f64::MAX);
+        if m < cutoff {
+            let _ = std::fs::remove_file(&p);
+        }
+    }
+}
+
+pub fn write(
+    folder: &Path,
+    body: &str,
+    slug: &str,
+    st: &Stamp,
+    loops: &str,
+    now: f64,
+) -> Res<PathBuf> {
+    sp_progresso::check_delta(body).map_err(HandoffError)?;
+    std::fs::create_dir_all(folder).map_err(|e| HandoffError(e.to_string()))?;
+    let slug = slugify(slug);
+    let path = folder.join(format!("{}-{slug}.md", st.file));
+    let head = format!("---\ntype: handoff\ncreated: {}\n---\n", st.iso);
+    let clean = body.replace("\r\n", "\n");
+    let mut text = format!(
+        "{head}# Handoff {} ({slug})\n\n{}\n",
+        st.human,
+        clean.trim_matches('\n')
+    );
+    if !loops.is_empty() {
+        text.push_str(&format!("\n{loops}\n"));
+    }
+    std::fs::write(&path, text.as_bytes()).map_err(|e| HandoffError(e.to_string()))?;
+    cleanup(folder, Some(&path), MAX_AGE_DAYS, now);
+    Ok(path)
+}
+
+pub fn check(path: &Path) -> Res<PathBuf> {
+    let parent = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|n| n.to_str());
+    if path.extension().and_then(|x| x.to_str()) != Some("md") || parent != Some("handoffs") {
+        return err(format!(
+            "não é um ficheiro de handoff (esperado handoffs/*.md): {}",
+            path.display()
+        ));
+    }
+    if !path.is_file() {
+        return err(format!("o handoff não existe: {}", path.display()));
+    }
+    Ok(path.to_path_buf())
+}
+
+pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
+    let path = check(path)?;
+    let bytes = std::fs::read(&path).map_err(|e| HandoffError(e.to_string()))?;
+    let text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
+    out(&text).map_err(|e| HandoffError(e.to_string()))?;
+    std::fs::remove_file(&path).map_err(|e| HandoffError(e.to_string()))
+}
+
+pub fn continuation_prompt(path: &str) -> String {
+    format!(
+        "Continua a conversa anterior: corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga) e segue o Próximo passo."
+    )
+}
+
+pub fn clear_command(agent: &str) -> &'static str {
+    if agent == "pi" {
+        "/new"
+    } else {
+        "/clear"
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn send(
+    io: &mut dyn Io,
+    text: &str,
+    pane_id: &str,
+    backend: &str,
+    agent: &str,
+    t: &Timing,
+    inspect: &Inspect,
+    confirm: bool,
+) -> Res<()> {
+    let lines = vec![clear_command(agent).to_string(), text.to_string()];
+    pane::send_commands(io, &lines, pane_id, backend, t, inspect, confirm)
+}
+
+pub type Spawn<'a> = &'a mut dyn FnMut(&[String], &[(String, String)]) -> Res<Vec<String>>;
+
+#[allow(clippy::too_many_arguments)]
+pub fn launch(
+    io: &mut dyn Io,
+    path: &str,
+    pane_arg: Option<&str>,
+    env: &HashMap<String, String>,
+    backend: Option<&str>,
+    agent: &str,
+    copy: &mut dyn FnMut(&str) -> std::io::Result<()>,
+    spawn: Spawn,
+    out: &mut dyn FnMut(&str),
+) -> Res<Option<Vec<String>>> {
+    let (backend, found) = match backend {
+        Some(b) => (b.to_string(), None),
+        None => pane::detect_backend(env),
+    };
+    let pane_arg = pane_arg.map(str::to_string).or(found);
+    let prompt = continuation_prompt(path);
+    if backend == "clipboard" {
+        match copy(&prompt) {
+            Ok(()) => out(&format!("copiado: {prompt}")),
+            Err(_) => out(&format!("colar na sessão nova: {prompt}")),
+        }
+        return Ok(None);
+    }
+    let agent_args: Vec<String> = if agent != "claude" {
+        vec!["--agent".into(), agent.into()]
+    } else {
+        vec![]
+    };
+    if backend != "wezterm" {
+        let id = pane_arg.ok_or_else(|| {
+            HandoffError(format!(
+                "{} não definido",
+                pane::pane_env_name(Some(&backend))
+            ))
+        })?;
+        pane::text_argv(&backend, &id, &prompt)?;
+        let mut args = vec![
+            "--send".to_string(),
+            path.to_string(),
+            "--pane".into(),
+            id,
+            "--backend".into(),
+            backend,
+        ];
+        args.extend(agent_args);
+        return spawn(&args, &[]).map(Some);
+    }
+    let id = match pane_arg {
+        Some(p) => p,
+        None => pane::pane_id(env, None)?,
+    };
+    pane::send_argv(&id, &prompt)?;
+    let Some(sock) = pane::live_socket(env, io, None) else {
+        return err(format!(
+            "nenhum GUI do WezTerm vivo: retoma à mão numa sessão nova com `kf handoff --consume \"{path}\"`"
+        ));
+    };
+    let new_env = pane::socket_env(&sock);
+    pane::pane_exists(io, &id, &new_env, Some(path))?;
+    let mut args = vec![
+        "--send".to_string(),
+        path.to_string(),
+        "--pane".into(),
+        id,
+        "--socket".into(),
+        sock,
+    ];
+    args.extend(agent_args);
+    spawn(&args, &new_env).map(Some)
+}
+
+pub fn dry_run(
+    path: &str,
+    pane_arg: Option<&str>,
+    backend: Option<&str>,
+    agent: &str,
+    env: &HashMap<String, String>,
+) -> Res<Vec<String>> {
+    let (backend, found) = match backend {
+        Some(b) => (b.to_string(), None),
+        None => pane::detect_backend(env),
+    };
+    if backend == "clipboard" {
+        return Ok(vec![format!("clipboard: {}", continuation_prompt(path))]);
+    }
+    let id = match pane_arg.map(str::to_string).or(found) {
+        Some(p) => p,
+        None => pane::pane_id(env, None)?,
+    };
+    let mut lines = Vec::new();
+    for text in [clear_command(agent).to_string(), continuation_prompt(path)] {
+        lines.push(pane::quote(&pane::text_argv(&backend, &id, &text)?));
+        lines.push(pane::quote(&pane::key_argv(&backend, &id)?));
+    }
+    Ok(lines)
+}
+
+pub fn default_dir() -> PathBuf {
+    let repo = root::vault_root();
+    let cfg = config::ler(&repo);
+    repo.join(config::sp_root(&cfg)).join("handoffs")
+}
+
+#[derive(Default)]
+struct Args {
+    write: bool,
+    launch: Option<String>,
+    consume: Option<String>,
+    send: Option<String>,
+    slug: String,
+    file: Option<String>,
+    pane: Option<String>,
+    backend: Option<String>,
+    agent: Option<String>,
+    socket: Option<String>,
+    dry_run: bool,
+    auto: bool,
+    dir: Option<String>,
+}
+
+fn parse(args: &[String]) -> Result<Args, String> {
+    let mut a = Args::default();
+    let mut modes = 0;
+    let mut i = 0;
+    let value = |i: &mut usize, flag: &str| -> Result<String, String> {
+        *i += 1;
+        args.get(*i)
+            .cloned()
+            .ok_or_else(|| format!("{flag} exige um valor"))
+    };
+    while i < args.len() {
+        match args[i].as_str() {
+            "--write" => {
+                a.write = true;
+                modes += 1;
+            }
+            "--launch" => {
+                a.launch = Some(value(&mut i, "--launch")?);
+                modes += 1;
+            }
+            "--consume" => {
+                a.consume = Some(value(&mut i, "--consume")?);
+                modes += 1;
+            }
+            "--send" => {
+                a.send = Some(value(&mut i, "--send")?);
+                modes += 1;
+            }
+            "--slug" => a.slug = value(&mut i, "--slug")?,
+            "--file" => a.file = Some(value(&mut i, "--file")?),
+            "--pane" => a.pane = Some(value(&mut i, "--pane")?),
+            "--backend" => {
+                let v = value(&mut i, "--backend")?;
+                if !["wezterm", "tmux", "herdr", "clipboard"].contains(&v.as_str()) {
+                    return Err(format!("--backend inválido: {v}"));
+                }
+                a.backend = Some(v);
+            }
+            "--agent" => {
+                let v = value(&mut i, "--agent")?;
+                if !["claude", "pi"].contains(&v.as_str()) {
+                    return Err(format!("--agent inválido: {v}"));
+                }
+                a.agent = Some(v);
+            }
+            "--socket" => a.socket = Some(value(&mut i, "--socket")?),
+            "--dir" => a.dir = Some(value(&mut i, "--dir")?),
+            "--dry-run" => a.dry_run = true,
+            "--auto" => a.auto = true,
+            other => return Err(format!("argumento desconhecido: {other}")),
+        }
+        i += 1;
+    }
+    if modes != 1 {
+        return Err("exactamente um de --write, --launch, --consume".into());
+    }
+    Ok(a)
+}
+
+pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file>";
+
+fn now_epoch() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+fn pi_check() -> Res<()> {
+    let data = modelos::load(&modelos::default_path()).map_err(HandoffError)?;
+    let env = |k: &str| std::env::var(k).ok();
+    modelos::pi_cmd(&data, PI_ROLE, &env)
+        .map(|_| ())
+        .map_err(HandoffError)
+}
+
+fn real_spawn(args: &[String], env: &[(String, String)]) -> Res<Vec<String>> {
+    pane::launch_detached(args, env)
+}
+
+fn execute(a: Args) -> Res<()> {
+    let env = pane::process_env();
+    let agent = a
+        .agent
+        .clone()
+        .unwrap_or_else(|| pane::pane_agent(&env).to_string());
+    if a.auto && a.launch.is_none() {
+        return err("--auto só com --launch");
+    }
+    if a.write {
+        let file = a
+            .file
+            .as_deref()
+            .ok_or_else(|| HandoffError("--write exige --file".into()))?;
+        let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+        let epoch = crate::tempo::agora();
+        let loops = loop_state::handoff_block(None, epoch, None);
+        let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
+        let path = write(&dir, &body, &a.slug, &stamp(epoch), &loops, now_epoch())?;
+        println!("{}", path.display());
+        return Ok(());
+    }
+    if let Some(p) = &a.consume {
+        let mut out = |t: &str| {
+            use std::io::Write;
+            let mut so = std::io::stdout();
+            so.write_all(t.as_bytes())?;
+            so.flush()
+        };
+        return consume(Path::new(p), &mut out);
+    }
+    if let Some(p) = &a.send {
+        if let Some(sock) = &a.socket {
+            std::env::set_var("WEZTERM_UNIX_SOCKET", sock);
+        }
+        let backend = a.backend.clone().unwrap_or_else(|| "wezterm".into());
+        let id = match a.pane.clone() {
+            Some(x) => x,
+            None => pane::pane_id(&env, None)?,
+        };
+        let inspect = if backend == "wezterm" {
+            Inspect::CheckPrompt
+        } else {
+            Inspect::ClearPrompt
+        };
+        return send(
+            &mut RealIo,
+            &continuation_prompt(p),
+            &id,
+            &backend,
+            &agent,
+            &Timing::default(),
+            &inspect,
+            true,
+        );
+    }
+    let path = a.launch.clone().unwrap_or_default();
+    if agent == "pi" {
+        pi_check()?;
+    }
+    if a.auto {
+        check(Path::new(&path))?;
+    }
+    if a.dry_run {
+        for line in dry_run(&path, a.pane.as_deref(), a.backend.as_deref(), &agent, &env)? {
+            println!("{line}");
+        }
+        return Ok(());
+    }
+    let mut copy = |t: &str| pane::copy_text(t);
+    let mut spawn = real_spawn;
+    let mut out = |t: &str| println!("{t}");
+    let launched = launch(
+        &mut RealIo,
+        &path,
+        a.pane.as_deref(),
+        &env,
+        a.backend.as_deref(),
+        &agent,
+        &mut copy,
+        &mut spawn,
+        &mut out,
+    )?;
+    if launched.is_some() {
+        println!(
+            "a continuar neste painel em {:.0}s: {} e a leitura de {path}",
+            pane::SEND_DELAY,
+            clear_command(&agent)
+        );
+    }
+    Ok(())
+}
+
+pub fn run(args: &[String]) -> u8 {
+    if args.iter().any(|x| x == "--help" || x == "-h") {
+        println!("{HELP}");
+        return 0;
+    }
+    let parsed = match parse(args) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{HELP}\nerro: {e}");
+            return 2;
+        }
+    };
+    match execute(parsed) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("erro: {e}");
+            1
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::handoff_pane::tests::Fake;
+
+    const BODY: &str = "**Feito**\n- a\n\n**Por fazer**\n- b\n\n**Próximo passo**\nc\n";
+
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("kf-ho-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn st(file: &str) -> Stamp {
+        Stamp {
+            file: file.into(),
+            iso: "2026-10-18T09:05:00".into(),
+            human: "2026-10-18 09:05".into(),
+        }
+    }
+
+    fn env(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    fn set_age(p: &Path, days: u64) {
+        let t = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86400);
+        std::fs::File::options()
+            .write(true)
+            .open(p)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+    }
+
+    #[test]
+    fn write_names_file_with_date_time_slug() {
+        let d = dir("name");
+        let p = write(
+            &d.join("handoffs"),
+            BODY,
+            "Conversa Livre!",
+            &st("2026-10-18-0905"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        assert_eq!(p.file_name().unwrap(), "2026-10-18-0905-conversa-livre.md");
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(
+            text.starts_with("---\n")
+                && text.contains("type: handoff")
+                && text.contains("**Próximo passo**")
+        );
+        assert!(text.contains("# Handoff 2026-10-18 09:05 (conversa-livre)"));
+    }
+
+    #[test]
+    fn write_empty_slug_uses_default() {
+        let d = dir("slug");
+        let p = write(
+            &d.join("handoffs"),
+            BODY,
+            "",
+            &st("2026-10-18-0905"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        assert_eq!(p.file_name().unwrap(), "2026-10-18-0905-conversa.md");
+    }
+
+    #[test]
+    fn write_keeps_new_and_recent_files() {
+        let d = dir("keep").join("handoffs");
+        let a = write(&d, BODY, "a", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let b = write(&d, BODY, "b", &st("2026-10-18-0906"), "", now_epoch()).unwrap();
+        assert!(a.exists() && b.exists());
+    }
+
+    #[test]
+    fn write_cleans_only_old_md() {
+        let d = dir("clean").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let (old, fresh, other) = (d.join("velho.md"), d.join("novo.md"), d.join("notas.txt"));
+        for f in [&old, &fresh, &other] {
+            std::fs::write(f, "x").unwrap();
+        }
+        set_age(&old, 8);
+        set_age(&other, 8);
+        write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        assert!(!old.exists() && fresh.exists() && other.exists());
+    }
+
+    #[test]
+    fn write_rejects_long_handoff() {
+        let d = dir("long");
+        let body = "linha\n".repeat(26);
+        let e = write(&d.join("handoffs"), &body, "z", &st("x"), "", now_epoch()).unwrap_err();
+        assert!(e.0.contains("linhas"));
+    }
+
+    #[test]
+    fn write_accepts_25_lines_and_rejects_copied_section() {
+        let d = dir("lines");
+        write(
+            &d.join("h"),
+            &"linha\n".repeat(25),
+            "z",
+            &st("x"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        let e = write(
+            &d.join("h"),
+            "## 3. Objective\nx\n",
+            "z",
+            &st("y"),
+            "",
+            now_epoch(),
+        )
+        .unwrap_err();
+        assert!(e.0.contains("repete uma secção do SP"));
+    }
+
+    #[test]
+    fn write_appends_loops_block_outside_limit() {
+        let d = dir("loops");
+        let p = write(
+            &d.join("h"),
+            BODY,
+            "a",
+            &st("x"),
+            "## Loops ativos\n- /ronda",
+            now_epoch(),
+        )
+        .unwrap();
+        assert!(std::fs::read_to_string(p)
+            .unwrap()
+            .contains("## Loops ativos"));
+    }
+
+    #[test]
+    fn loops_block_only_for_own_session() {
+        let base = dir("loopstate");
+        let now = crate::tempo::agora();
+        loop_state::set_state(
+            "ronda",
+            now + 3600,
+            Some(&base),
+            &[
+                ("perm", crate::json::Json::Str("SB: commit,merge".into())),
+                ("sessao", crate::json::Json::Str("dono".into())),
+                ("pid", crate::json::Json::Int(999_999_991)),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            loop_state::handoff_block(Some(&base), now, Some(Some("alheia"))),
+            ""
+        );
+        let own = loop_state::handoff_block(Some(&base), now, Some(Some("dono")));
+        assert!(
+            own.contains("## Loops ativos")
+                && own.contains("/ronda")
+                && own.contains("SB: commit,merge")
+        );
+    }
+
+    #[test]
+    fn consume_prints_then_deletes() {
+        let d = dir("consume").join("handoffs");
+        let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let mut seen = Vec::new();
+        let pc = p.clone();
+        consume(&p, &mut |t| {
+            seen.push((t.to_string(), pc.exists()));
+            Ok(())
+        })
+        .unwrap();
+        assert!(seen[0].0.contains("**Próximo passo**") && seen[0].1);
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn consume_print_failure_keeps_file() {
+        let d = dir("boom").join("handoffs");
+        let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let r = consume(&p, &mut |_| Err(std::io::Error::other("sem saída")));
+        assert!(r.is_err() && p.exists());
+    }
+
+    #[test]
+    fn consume_rejects_non_handoff_and_missing() {
+        let d = dir("reject");
+        let outside = d.join("outros").join("x.md");
+        std::fs::create_dir_all(outside.parent().unwrap()).unwrap();
+        std::fs::write(&outside, "x").unwrap();
+        assert!(check(&outside)
+            .unwrap_err()
+            .0
+            .contains("não é um ficheiro de handoff"));
+        assert!(outside.exists());
+        assert!(check(&d.join("handoffs").join("nao.md"))
+            .unwrap_err()
+            .0
+            .contains("não existe"));
+    }
+
+    #[test]
+    fn prompt_is_one_line_with_consume() {
+        let t = continuation_prompt("h/handoffs/x.md");
+        assert!(
+            t.contains("--consume") && t.contains("h/handoffs/x.md") && !t.contains(['\n', '\r'])
+        );
+    }
+
+    #[test]
+    fn dry_run_wezterm_shows_clear_and_prompt() {
+        let lines = dry_run(
+            "h/handoffs/x.md",
+            Some("7"),
+            None,
+            "claude",
+            &env(&[("WEZTERM_PANE", "7")]),
+        )
+        .unwrap();
+        assert_eq!(lines.len(), 4);
+        assert!(lines[0].contains("/clear") && lines[0].contains("--pane-id 7"));
+        assert!(lines[2].contains("--consume") && lines[2].contains("h/handoffs/x.md"));
+    }
+
+    #[test]
+    fn dry_run_herdr_uses_herdr_commands() {
+        let lines = dry_run(
+            "h/handoffs/x.md",
+            None,
+            None,
+            "claude",
+            &env(&[("HERDR_PANE_ID", "w3:p1")]),
+        )
+        .unwrap();
+        assert!(lines.len() == 4 && lines.iter().all(|l| l.starts_with("herdr ")));
+        assert!(
+            lines[0].contains("/clear")
+                && lines[0].contains("w3:p1")
+                && lines[2].contains("h/handoffs/x.md")
+        );
+    }
+
+    #[test]
+    fn dry_run_pi_sends_new_not_clear() {
+        let lines = dry_run(
+            "h/x.md",
+            None,
+            None,
+            "pi",
+            &env(&[("HERDR_PANE_ID", "w3:p1")]),
+        )
+        .unwrap();
+        assert!(lines[0].contains("/new") && !lines.join("").contains("/clear"));
+    }
+
+    #[test]
+    fn dry_run_clipboard_prints_prompt() {
+        let lines = dry_run("h/x.md", None, None, "claude", &env(&[])).unwrap();
+        assert!(lines[0].starts_with("clipboard: "));
+    }
+
+    #[test]
+    fn auto_rejects_missing_or_outside_handoffs() {
+        let d = dir("auto");
+        assert!(check(&d.join("handoffs").join("nao.md")).is_err());
+        let other = d.join("x.md");
+        std::fs::write(&other, "x").unwrap();
+        assert!(check(&other).is_err());
+    }
+
+    #[test]
+    fn send_sends_clear_then_prompt() {
+        let mut io = Fake::new(&[]);
+        let t = Timing {
+            delay: 0.0,
+            gap: 0.0,
+            enter_gap: 0.0,
+            settle: 0.0,
+            tries: 1,
+        };
+        send(
+            &mut io,
+            "continua",
+            "7",
+            "wezterm",
+            "claude",
+            &t,
+            &Inspect::None,
+            false,
+        )
+        .unwrap();
+        let texts: Vec<&str> = io
+            .calls
+            .iter()
+            .map(|c| c.last().unwrap().as_str())
+            .collect();
+        assert_eq!(texts, ["/clear", "\r", "continua", "\r"]);
+    }
+
+    #[test]
+    fn send_pi_sends_new_then_prompt() {
+        let mut io = Fake::new(&[]);
+        let t = Timing {
+            delay: 0.0,
+            gap: 0.0,
+            enter_gap: 0.0,
+            settle: 0.0,
+            tries: 1,
+        };
+        send(
+            &mut io,
+            "continua",
+            "7",
+            "wezterm",
+            "pi",
+            &t,
+            &Inspect::None,
+            false,
+        )
+        .unwrap();
+        let texts: Vec<&str> = io
+            .calls
+            .iter()
+            .map(|c| c.last().unwrap().as_str())
+            .collect();
+        assert_eq!(texts, ["/new", "\r", "continua", "\r"]);
+    }
+
+    #[test]
+    fn launch_herdr_schedules_send_with_backend() {
+        let mut io = Fake::new(&[]);
+        let mut got: Vec<Vec<String>> = Vec::new();
+        let mut spawn = |a: &[String], _e: &[(String, String)]| -> Res<Vec<String>> {
+            got.push(a.to_vec());
+            Ok(a.to_vec())
+        };
+        let r = launch(
+            &mut io,
+            "h.md",
+            None,
+            &env(&[("HERDR_PANE_ID", "w3:p1")]),
+            None,
+            "claude",
+            &mut |_| Ok(()),
+            &mut spawn,
+            &mut |_| {},
+        )
+        .unwrap();
+        let expect: Vec<String> = ["--send", "h.md", "--pane", "w3:p1", "--backend", "herdr"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(r, Some(expect.clone()));
+        assert_eq!(got, vec![expect]);
+    }
+
+    #[test]
+    fn launch_pi_propagates_agent() {
+        let mut io = Fake::new(&[]);
+        let mut spawn =
+            |a: &[String], _e: &[(String, String)]| -> Res<Vec<String>> { Ok(a.to_vec()) };
+        let r = launch(
+            &mut io,
+            "h.md",
+            None,
+            &env(&[("HERDR_PANE_ID", "w3:p1")]),
+            None,
+            "pi",
+            &mut |_| Ok(()),
+            &mut spawn,
+            &mut |_| {},
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(&r[r.len() - 2..], ["--agent", "pi"]);
+    }
+
+    #[test]
+    fn launch_without_pane_copies_prompt() {
+        let mut io = Fake::new(&[]);
+        let mut copied = Vec::new();
+        let mut printed = Vec::new();
+        let mut spawn =
+            |_: &[String], _: &[(String, String)]| -> Res<Vec<String>> { panic!("no spawn") };
+        let r = launch(
+            &mut io,
+            "h.md",
+            None,
+            &env(&[]),
+            None,
+            "claude",
+            &mut |t| {
+                copied.push(t.to_string());
+                Ok(())
+            },
+            &mut spawn,
+            &mut |t| printed.push(t.to_string()),
+        )
+        .unwrap();
+        assert!(r.is_none());
+        assert_eq!(copied, vec![continuation_prompt("h.md")]);
+        assert!(printed[0].starts_with("copiado:"));
+    }
+
+    #[test]
+    fn launch_without_live_gui_mentions_consume() {
+        let mut io = Fake::new(&[]);
+        let mut spawn =
+            |_: &[String], _: &[(String, String)]| -> Res<Vec<String>> { panic!("no spawn") };
+        let e = launch(
+            &mut io,
+            "h/x.md",
+            None,
+            &env(&[("WEZTERM_PANE", "36"), ("HOME", "/nonexistent-kf-home")]),
+            None,
+            "claude",
+            &mut |_| Ok(()),
+            &mut spawn,
+            &mut |_| {},
+        )
+        .unwrap_err();
+        assert!(e.0.contains("nenhum GUI do WezTerm vivo") && e.0.contains("--consume \"h/x.md\""));
+    }
+
+    #[test]
+    fn parse_requires_one_mode_and_validates_choices() {
+        let a = |v: &[&str]| parse(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert!(a(&[]).is_err());
+        assert!(a(&["--write", "--consume", "x"]).is_err());
+        assert!(a(&["--launch", "x", "--backend", "zzz"]).is_err());
+        assert!(a(&["--launch", "x", "--agent", "zzz"]).is_err());
+        assert!(a(&["--launch", "x", "--auto", "--dry-run"]).is_ok());
+    }
+
+    #[test]
+    fn auto_without_launch_fails() {
+        let a = parse(&["--consume".into(), "x".into(), "--auto".into()]).unwrap();
+        assert!(execute(a).unwrap_err().0.contains("--auto só com --launch"));
+    }
+
+    #[test]
+    fn write_requires_file() {
+        let a = parse(&["--write".into()]).unwrap();
+        assert!(execute(a).unwrap_err().0.contains("--write exige --file"));
+    }
+}
