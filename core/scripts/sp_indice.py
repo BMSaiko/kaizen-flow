@@ -1,6 +1,6 @@
 """Índice de SPs: listagem e frontmatter com cache por processo (nunca em disco).
 
-Uso: módulo importado por sp-list.py e sp-estado.py; sem execução direta
+Uso: módulo importado por sp-list.py e kf sp-estado; sem execução direta
 rc: n/a
 """
 import os

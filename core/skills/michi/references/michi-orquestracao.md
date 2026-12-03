@@ -8,7 +8,7 @@ Regras que saíram do `SKILL.md` sem alteração de contrato. Prova, reflect por
 
 ## Arranque
 
-- **Estado:** `python -I scripts/sp-estado.py <SP>` (≤30 linhas) em vez de ler SP, lista e git à parte. Aceita o slug (não o caminho).
+- **Estado:** `kf sp-estado <SP>` (≤30 linhas) em vez de ler SP, lista e git à parte. Aceita o slug (não o caminho).
 - **Pré-voo:** `python -I scripts/sp-preflight.py <slug> --sem-orfao` (`kaizen preflight`; <2 s, só lê). rc 0 = seguir. Problemas no formato EC (o quê · porquê · estado guardado · próximo): nível `aviso` (árvore suja EC-040, atrás do principal EC-020, worktree por limpar EC-043) segue e menciona no report; nível `erro` (EC-024/061/062/064/065): manual = mostrar a mensagem e `AskUserQuestion` (corrigir com o comando sugerido, ou parar); auto ou fila = parar como `bloqueado` com o EC no `--msg`. `--fix` só pelo {{userName}} no terminal (pede confirmação a cada comando; nunca apaga).
 - **Perfil:** ler `perfil`/`max_tentativas`/`parar_se` no arranque e na paragem (`michi-perfis.md`).
 - **Worktree:** com `kf sb-worktree` (só no vault; noutro projeto, `git worktree add` num ramo próprio): `kf sb-worktree ensure <slug>` e editar pelo caminho absoluto da worktree (o guard bloqueia o checkout principal); `sp-move`/`sp-fechar` saltam sozinhos para ela; commits por fase lá; `merge` (recusa SP fora de Done, `--force` explícito) + `clean` só no fecho.
@@ -47,8 +47,8 @@ Depois da Review e antes do PR: README, MOC e CHANGELOG atualizados, ou `Docs: s
 
 Não há sub-agentes (`Agent`; sítio único da regra no michi, os outros ficheiros só apontam): o michi e todas as fases correm na sessão principal. Outra sessão é sempre um painel WezTerm com `claude` próprio: `sp-handoff.py --spawn` (um painel por SP), `sp-autor.py` (preencher um SP) ou `--painel`. Cada painel commita na sua worktree e reporta o estado em ficheiro, nunca por mensagem:
 
-- `python -I scripts/sp-estado.py <slug> done|pergunta|bloqueado|falhou --msg "<texto>"` (o `sp-autor` usa a chave `sp-autor-<slug>` na fila `sp-autor`); antes de parar a meio, gravar `## Progresso` no SP.
-- O principal (ou o {{userName}}) lê com `python -I scripts/sp-estado.py --listar`: `pergunta` → `AskUserQuestion` e a resposta vai ao painel pelo {{userName}}; `done` → propor `kf sb-worktree merge <slug>` (automático com `commit: auto`); `bloqueado`/`falhou` → resumo ao {{userName}}.
+- `kf sp-estado <slug> done|pergunta|bloqueado|falhou --msg "<texto>"` (o `sp-autor` usa a chave `sp-autor-<slug>` na fila `sp-autor`); antes de parar a meio, gravar `## Progresso` no SP.
+- O principal (ou o {{userName}}) lê com `kf sp-estado --listar`: `pergunta` → `AskUserQuestion` e a resposta vai ao painel pelo {{userName}}; `done` → propor `kf sb-worktree merge <slug>` (automático com `commit: auto`); `bloqueado`/`falhou` → resumo ao {{userName}}.
 
 Num painel lançado com `--spawn`: sem merge nem `clean` (faz quem lança o programa, ou o {{userName}} no terminal); o SP seguinte abre com novo `sp-handoff.py --spawn` e o fecho em auto segue `michi-modo-auto.md` §Fecho.
 

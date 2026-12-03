@@ -34,7 +34,7 @@ Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carr
 
 ## Arranque
 
-1. `sp-estado.py <slug>`, pré-voo e ler `perfil`/`max_tentativas`/`parar_se`. SP vazio = Grill; correr o Arranque todo e a «sessão suja» (`michi-orquestracao.md`) antes da fase 1. «SP não encontrado»: ramo atrás de `master` → `git merge master` e repetir.
+1. `kf sp-estado <slug>`, pré-voo e ler `perfil`/`max_tentativas`/`parar_se`. SP vazio = Grill; correr o Arranque todo e a «sessão suja» (`michi-orquestracao.md`) antes da fase 1. «SP não encontrado»: ramo atrás de `master` → `git merge master` e repetir.
 2. **Obrigatório, sem `skip`:** SP em TODO: `kf sp-move <slug> --start` no checkout principal move o SP e as mães para Doing em `master`, comita (só o SP) e faz push ANTES de criar a worktree (para não ficarem «ocultos» nas worktrees); falha de commit/push = parar, sem worktree. Só depois `kf sb-worktree ensure <slug>` se existir (senão `git worktree add`); editar pelo caminho absoluto da worktree; `merge` + `clean` só no fecho com o SP em Done.
 3. `python -I scripts/tab-title.py <slug>` e seguir nesta sessão, sem `Agent`. Painel WezTerm só com `--painel`. Já dentro de um painel ou `--handed`: seguir sem relançar.
 3b. SP novo em auto: `python -I scripts/sp-aprovar.py <slug> --verificar`; rc 1 = por aprovar: recusar e dar a instrução (`sp-resumo.py`, «sim» do user, `sp-aprovar.py`).

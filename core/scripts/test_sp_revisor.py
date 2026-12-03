@@ -169,7 +169,7 @@ def test_prompt_numa_linha_com_consumo_achados_e_estado(sp, tmp_path):
     assert "\n" not in t
     assert f'sp-autor.py --consume "{s}"' in t
     assert str(ach) in t
-    assert "sp-estado.py revisor-proj-algo-2026-11-11 done" in t
+    assert "kf sp-estado revisor-proj-algo-2026-11-11 done" in t
     assert "Agent" not in t
 
 
@@ -309,14 +309,14 @@ def test_cwd_externo_prompt_e_tools_usam_caminhos_absolutos_do_vault(sp, tmp_pat
     rc = sr.main(["--sp", str(sp), "--base", "main", "--achados", str(ach), "--dry-run",
                   "--modelos", str(modelos_json), "--cwd", str(externo)], diff=diff_stub)
     out = capsys.readouterr().out
-    autor, estado = (SCRIPTS / "sp-autor.py").as_posix(), (SCRIPTS / "sp-estado.py").as_posix()
+    autor = (SCRIPTS / "sp-autor.py").as_posix()
     assert rc == 0
-    assert f"python -I {autor} --consume" in out and f"python -I {estado} revisor-" in out
+    assert f"python -I {autor} --consume" in out and "kf sp-estado revisor-" in out
     assert "python -I scripts/" not in out
     cmd, _ = sr.comando("claude-sonnet-5-5", ach, modelos_json)
     permitidas = cmd[cmd.index("--allowedTools") + 1 : cmd.index("--disallowedTools")]
     pythons = [t for t in permitidas if t.startswith("Bash(python")]
-    assert pythons == [f"Bash(python -I {autor}:*)", f"Bash(python -I {estado}:*)"]
+    assert pythons == [f"Bash(python -I {autor}:*)"] and "Bash(kf sp-estado:*)" in permitidas
     assert "Bash(python:*)" not in permitidas and "Bash(python -I:*)" not in permitidas
 
 

@@ -1,4 +1,4 @@
-"""Testes de scripts/sp_painel_estado.py e da escrita/listagem de scripts/sp-estado.py (estado por fila e por SP)."""
+"""Testes de scripts/sp_painel_estado.py (estado por fila e por SP)."""
 import json
 import subprocess
 import sys
@@ -9,10 +9,8 @@ from pathlib import Path
 import pytest
 
 import sp_painel_estado as pe
-from sp_carregar import carregar  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parent
-cli = carregar(SCRIPTS / "sp-estado.py", "sp_estado_cli", registar=False, fresco=True)
 
 T0 = datetime(2026, 11, 11, 10, 0, 0)
 
@@ -247,15 +245,6 @@ def test_corrida_de_claims_entre_processos(tmp_path):
     assert not list(tmp_path.rglob("*.tmp")) and not list(tmp_path.rglob("*.lock"))
 
 
-def test_duas_filas_criadas_em_paralelo_aparecem_na_listagem(tmp_path, capsys):
-    ts = [threading.Thread(target=pe.criar_fila, kwargs={"programa": p, "ordem": [f"{p}-sp"], "root": tmp_path}) for p in ("fila-um", "fila-dois")]
-    [t.start() for t in ts]
-    [t.join() for t in ts]
-    assert cli.main(["--listar", "--root", str(tmp_path)]) == 0
-    out = capsys.readouterr().out
-    assert "fila-um" in out and "fila-dois" in out and "fila-um-sp" in out and "fila-dois-sp" in out
-
-
 # --- JSON corrompido ---
 
 def test_json_corrompido_da_erro_claro_ocupa_vaga_e_nao_e_reescrito(tmp_path):
@@ -298,91 +287,6 @@ def test_filas_ativas_deixa_de_fora_as_acabadas(tmp_path):
     pe.transitar("a0", "done", root=tmp_path)
     assert [f["fila"] for f in pe.filas_ativas(root=tmp_path)] == [b]
     assert len(pe.filas(root=tmp_path)) == 2
-
-
-# --- CLI sp-estado.py ---
-
-def test_cli_grava_estado_e_mensagem(tmp_path, capsys):
-    a, _ = _duas_filas(tmp_path)
-    assert cli.main(["a0", "a-correr", "--root", str(tmp_path)]) == 0
-    assert cli.main(["a0", "pergunta", "--msg", "qual ramo?", "--root", str(tmp_path)]) == 0
-    sp = pe.ler(a, "a0", root=tmp_path)
-    assert (sp["estado"], sp["msg"]) == ("pergunta", "qual ramo?")
-    assert "a0" in capsys.readouterr().out
-
-
-def test_cli_usa_a_raiz_do_ambiente(tmp_path, monkeypatch):
-    a, _ = _duas_filas(tmp_path)
-    monkeypatch.setenv(pe.ENV_ROOT, str(tmp_path))
-    assert cli.main(["a0", "a-correr"]) == 0 and pe.ler(a, "a0", root=tmp_path)["estado"] == "a-correr"
-
-
-@pytest.mark.parametrize("args, pista", [
-    (["a0", "done"], "transição inválida"),
-    (["a0", "inventado"], "estado inválido"),
-    (["nao-existe", "a-correr"], "desconhecido"),
-    (["../a0", "a-correr"], "inválido"),
-])
-def test_cli_erro_da_rc1_sem_escrever(tmp_path, capsys, args, pista):
-    _duas_filas(tmp_path)
-    antes = _bytes(tmp_path)
-    assert cli.main([*args, "--root", str(tmp_path)]) == 1
-    assert pista in capsys.readouterr().err and _bytes(tmp_path) == antes
-
-
-def test_cli_sem_vaga_da_rc1(tmp_path, capsys):
-    _duas_filas(tmp_path)
-    for s in ("a0", "a1", "b0"):
-        assert cli.main([s, "a-correr", "--root", str(tmp_path)]) == 0
-    assert cli.main(["b1", "a-correr", "--root", str(tmp_path)]) == 1
-    assert "vaga" in capsys.readouterr().err
-
-
-def test_cli_listar_mostra_nomes_e_nunca_o_pane(tmp_path, capsys):
-    a, b = _duas_filas(tmp_path, n=2)
-    pe.reclamar_vaga("a0", pane="pane-4242", modelo="claude-opus-5-5", worktree="C:/wt/a0", root=tmp_path)
-    pe.transitar("a0", "pergunta", msg="sequencial ou paralelo?", root=tmp_path)
-    assert cli.main(["--listar", "--root", str(tmp_path)]) == 0
-    out = capsys.readouterr().out
-    assert all(x in out for x in (a, b, "a0", "a1", "b0", "b1", "pergunta", "sequencial ou paralelo?", "claude-opus-5-5"))
-    assert "4242" not in out and "2/3" in out
-    assert cli.main(["--listar", "--json", "--root", str(tmp_path)]) == 0
-    bruto = capsys.readouterr().out
-    dados = json.loads(bruto)
-    assert "4242" not in bruto and dados["vagas_livres"] == 2 and dados["max"] == 3
-    assert {f["fila"] for f in dados["filas"]} == {a, b}
-    assert {sp["slug"]: sp["estado"] for f in dados["filas"] for sp in f["sps"]}["a0"] == "pergunta"
-
-
-def test_cli_listar_neutraliza_caracteres_de_controlo_da_mensagem(tmp_path, capsys):
-    _duas_filas(tmp_path, n=1)
-    pe.reclamar_vaga("a0", root=tmp_path)
-    pe.transitar("a0", "bloqueado", msg="linha 1\nprog-z · falso · done\x1b[2J\x07", root=tmp_path)
-    assert cli.main(["--listar", "--root", str(tmp_path)]) == 0
-    out = capsys.readouterr().out
-    assert "\x1b" not in out and "\x07" not in out
-    assert len(out.strip().splitlines()) == 5  # vagas + 2 filas + 2 SPs: a mensagem não inventa linhas
-    assert "linha 1 prog-z" in out
-
-
-def test_cli_em_processo_escreve_a_recusa_em_utf8(tmp_path):
-    _duas_filas(tmp_path, n=1)
-    r = subprocess.run([sys.executable, "-I", str(SCRIPTS / "sp-estado.py"), "a0", "done", "--root", str(tmp_path)],
-                       capture_output=True)
-    assert r.returncode == 1 and "transição inválida" in r.stderr.decode("utf-8")
-
-
-def test_cli_listar_sem_filas(tmp_path, capsys):
-    assert cli.main(["--listar", "--root", str(tmp_path / "vazio")]) == 0
-    assert "sem filas" in capsys.readouterr().out
-    assert not (tmp_path / "vazio").exists()  # listar é só leitura
-
-
-def test_cli_listar_com_json_corrompido_nao_rebenta(tmp_path, capsys):
-    a, _ = _duas_filas(tmp_path)
-    (tmp_path / a / "a0.json").write_text("{lixo", encoding="utf-8")
-    assert cli.main(["--listar", "--root", str(tmp_path)]) == 0
-    assert "ilegível" in capsys.readouterr().out
 
 
 # --- migração do estado antigo ---
@@ -457,24 +361,3 @@ def test_migracao_repetida_e_recusada(tmp_path):
         pe.migrar_antigo(antigo, root=root)
     assert _bytes(root) == antes
 
-
-def test_cli_migrar(tmp_path, capsys):
-    antigo = _antigo(tmp_path)
-    root = tmp_path / "filas"
-    assert cli.main(["--migrar", "--antigo", str(antigo), "--root", str(root)]) == 0
-    assert "mae-antiga" in capsys.readouterr().out
-    assert cli.main(["--migrar", "--antigo", str(antigo), "--root", str(root)]) == 1
-    assert "já" in capsys.readouterr().err
-    assert cli.main(["--migrar", "--antigo", str(tmp_path / "nao-ha.json"), "--root", str(root)]) == 0
-
-
-def test_listar_omite_arvores_terminadas_e_todas_mostra(tmp_path):
-    velha = pe.criar_fila(programa="velha", ordem=["v1"], root=tmp_path, agora=T0)
-    pe.registar(velha, "v1", root=tmp_path, agora=T0)
-    pe.transitar("v1", "a-correr", root=tmp_path, agora=T0)
-    pe.transitar("v1", "done", root=tmp_path, agora=T0)
-    viva = pe.criar_fila(programa="viva", ordem=["x1"], root=tmp_path, agora=T0)
-    pe.registar(viva, "x1", root=tmp_path, agora=T0)
-    texto = cli.listar(tmp_path)
-    assert "viva" in texto and "velha" not in texto
-    assert "velha" in cli.listar(tmp_path, todas=True)

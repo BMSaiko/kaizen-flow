@@ -240,9 +240,9 @@ fn refusal(e: &crate::estado_base::StateError) -> String {
     } else if e.no_slot {
         ("EC-033", format!("sp-estado: {e}"), "o teto global de painéis ativos está atingido", "o SP fica no estado em que estava", "esperar que um painel acabe; a fila reaproveita a vaga")
     } else if e.msg.contains(crate::estado_base::UNREADABLE) {
-        ("EC-031", format!("sp-estado: {e}"), "o JSON do estado do painel está corrompido", "ficheiro intacto (nada adivinhado)", "`sp-estado.py --listar`")
+        ("EC-031", format!("sp-estado: {e}"), "o JSON do estado do painel está corrompido", "ficheiro intacto (nada adivinhado)", "`kf sp-estado --listar`")
     } else {
-        ("EC-046", format!("sp-estado: {e}"), "pedido inválido ao estado da fila", "nada escrito", "`sp-estado.py --listar` mostra slugs e estados válidos")
+        ("EC-046", format!("sp-estado: {e}"), "pedido inválido ao estado da fila", "nada escrito", "`kf sp-estado --listar` mostra slugs e estados válidos")
     };
     kf_erros::erro(ec, &what, why, state, next).unwrap_or_else(|m| m)
 }

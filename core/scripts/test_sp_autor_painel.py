@@ -77,7 +77,7 @@ def test_prompt_numa_linha_com_consumo_e_estado(sp_vazio, tmp_path):
     t = sa.prompt(sp_vazio, s)
     assert "\n" not in t
     assert f'sp-autor.py --consume "{s}"' in t
-    assert "sp-estado.py sp-autor-proj-algo-2026-11-11 done" in t
+    assert "kf sp-estado sp-autor-proj-algo-2026-11-11 done" in t
     assert str(sp_vazio) in t
     assert "Agent" not in t
 
@@ -247,7 +247,7 @@ def test_avisar_nunca_envia_ao_proprio_painel(modelos_json, sp_vazio, tmp_path):
 
 def test_prompt_manda_avisar_antes_do_done(sp_vazio, tmp_path):
     t = sa.prompt(sp_vazio, _semente(tmp_path))
-    assert f"--avisar {SLUG}" in t and t.index("--avisar") < t.index("sp-estado.py")
+    assert f"--avisar {SLUG}" in t and t.index("--avisar") < t.index("kf sp-estado")
 
 
 def test_cli_dry_run_mostra_o_avisar(modelos_json, sp_vazio, tmp_path, capsys):
@@ -357,7 +357,7 @@ def test_prompt_commita_e_envia_so_o_sp_antes_do_done(sp_vazio, tmp_path):
     assert f'git add "{sp_vazio}"' in t and "git commit" in t and "git push" in t
     assert "git add -A &&" not in t and "git add . &&" not in t
     assert "sem fazer o trabalho do SP" in t and "sem abrir outros painéis" in t
-    assert t.index("git add") < t.index("--avisar") < t.index("sp-estado.py") < t.index("--fechar")
+    assert t.index("git add") < t.index("--avisar") < t.index("kf sp-estado") < t.index("--fechar")
 
 
 def _sp(tmp_path, nome):

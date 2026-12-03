@@ -5,7 +5,7 @@ Disposição: `<raiz>/<fila-id>/fila.json` (programa, modo, limites, ordem) e `<
 ou o argumento `root`. Todas as escritas correm sob um bloqueio global (`<raiz>/estado.lock`, O_CREAT|O_EXCL),
 por isso a contagem do teto e a ocupação da vaga são um só passo. Só stdlib.
 
-Uso: módulo importado por sp-estado.py; sem execução direta
+Uso: módulo importado por kf sp-estado; sem execução direta
 rc: n/a
 """
 import os
