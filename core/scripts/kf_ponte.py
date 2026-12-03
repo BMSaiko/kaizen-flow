@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from collections.abc import Callable
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+ROOT = Path(__import__("os").path.abspath(__file__)).parent.parent.parent
 VERSAO = 1
 TIMEOUT_S = 10
 

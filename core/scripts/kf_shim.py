@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+ROOT = Path(__import__("os").path.abspath(__file__)).parent.parent.parent
 
 #: rc do `kf` para "comando ainda não portado": o shim recua no Python (docs/rust-migracao.md).
 NAO_PORTADO = 127

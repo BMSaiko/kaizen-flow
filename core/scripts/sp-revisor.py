@@ -18,7 +18,7 @@ import argparse
 import re
 from pathlib import Path as _P
 import sys as _s
-_s.path.insert(0, str(_P(__file__).resolve().parent))
+_s.path.insert(0, str(_P(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import run_hidden  # noqa: E402
 import sys
 import time
@@ -29,7 +29,7 @@ import sp_painel_estado as pe  # noqa: E402
 from auditar import CHECKLISTS, checklist  # noqa: E402
 from sp_carregar import carregar  # noqa: E402
 
-_autor = carregar(Path(__file__).resolve().parent / "sp-autor.py", "sp_autor")  # backend de lançamento comum
+_autor = carregar(Path(__import__("os").path.abspath(__file__)).parent / "sp-autor.py", "sp_autor")  # backend de lançamento comum
 
 MODELOS = modelos.DEFAULT  # os testes trocam-no
 PAPEL = "revisor"
@@ -38,7 +38,7 @@ SEM_REGISTO_GRACA = 60  # s: sem `revisor-<slug>` registado após isto, nenhum p
 HEARTBEAT = 60  # s entre linhas de progresso do --esperar
 FORMATO = "[bloqueante|menor] ficheiro:linha descrição | verificar: como confirmar a correção"
 LEITURA = ["Read", "Grep", "Glob", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git status:*)"]
-SCRIPTS = Path(__file__).resolve().parent
+SCRIPTS = Path(__import__("os").path.abspath(__file__)).parent
 
 
 def _py(script, scripts=None):

@@ -112,7 +112,7 @@ def resumo(linhas: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    raiz = Path(__file__).resolve().parents[2]
+    raiz = Path(__import__("os").path.abspath(__file__)).parents[2]
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--scripts", default=str(raiz / "core" / "scripts"))
     ap.add_argument("--rust", default=str(raiz / "rust"))

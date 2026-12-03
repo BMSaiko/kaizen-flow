@@ -32,7 +32,7 @@ import shutil
 import subprocess
 from pathlib import Path as _P
 import sys as _s
-_s.path.insert(0, str(_P(__file__).resolve().parent))
+_s.path.insert(0, str(_P(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import run_hidden  # noqa: E402
 import sys
 import time
@@ -139,7 +139,7 @@ def _browser_disponivel(repo):
 
 def gates_ui(repo):
     """Gates de design de um SP `ui: sim`: `ds-lint` bloqueante; `ds-verify` bloqueante com Playwright no repo, senão consultivo."""
-    aqui = Path(__file__).resolve().parent
+    aqui = Path(__import__("os").path.abspath(__file__)).parent
     py = f'"{sys.executable}"'
     verify = f'{py} -I "{aqui / "ds-verify.py"}" --dir .'
     import kf_ponte

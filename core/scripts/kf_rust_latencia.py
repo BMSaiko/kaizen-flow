@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__import__("os").path.abspath(__file__)).parent
 ROOT = HERE.parent.parent
 FIXTURES = HERE / "fixtures"
 COMANDOS = {

@@ -24,7 +24,7 @@ import os
 import re
 from pathlib import Path as _P
 import sys as _s
-_s.path.insert(0, str(_P(__file__).resolve().parent))
+_s.path.insert(0, str(_P(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import run_hidden  # noqa: E402
 import kf_erros  # noqa: E402
 import sys

@@ -22,7 +22,7 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__import__("os").path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import kf_errlog  # noqa: E402
 import kf_erros  # noqa: E402

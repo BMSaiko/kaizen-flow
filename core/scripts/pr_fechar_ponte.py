@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__import__("os").path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import kaizen_config  # noqa: E402
 import pr_fechar  # noqa: E402
