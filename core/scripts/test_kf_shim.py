@@ -3,6 +3,7 @@
 Uso: python -m pytest core/scripts/test_kf_shim.py -q
 rc: pytest
 """
+import os
 import sys
 from pathlib import Path
 
@@ -61,7 +62,7 @@ def test_kf_bin_usa_a_raiz_e_so_depois_o_path(tmp_path, monkeypatch, sem_path):
     monkeypatch.setattr(kf_shim.shutil, "which", lambda *_a, **_k: str(_exe(tmp_path / "path")))
     proj = tmp_path / "proj"
     assert kf_shim.kf_bin(proj) == str(tmp_path / "path")
-    release = _exe(proj / "rust" / "target" / "release" / "kf")
+    release = _exe(proj / "rust" / "target" / "release" / ("kf.exe" if os.name == "nt" else "kf"))
     assert kf_shim.kf_bin(proj) == str(release)
 
 

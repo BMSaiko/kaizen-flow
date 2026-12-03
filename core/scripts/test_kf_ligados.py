@@ -1,4 +1,5 @@
 """Fecho vs kaizen-flow: um SP que altera ficheiros ligados ao pacote só fecha com o link feito e o clone limpo."""
+import os
 import re
 import subprocess
 import sys
@@ -53,10 +54,14 @@ for nome in sorted(os.listdir(os.path.join(core, "scripts"))):
 
 
 def fechar(base, env=None):
-    fake = base / "fake-kf"
+    fake = base / ("fake-kf.bat" if os.name == "nt" else "fake-kf")
     if not fake.exists():
-        fake.write_text(FAKE_KF.format(py=sys.executable), encoding="utf-8")
-        fake.chmod(0o755)
+        if os.name == "nt":
+            (base / "fake_kf.py").write_text(FAKE_KF.split("\n", 1)[1], encoding="utf-8")
+            fake.write_text(f'@"{sys.executable}" "{base / "fake_kf.py"}" %*\r\n', encoding="utf-8")
+        else:
+            fake.write_text(FAKE_KF.format(py=sys.executable), encoding="utf-8")
+            fake.chmod(0o755)
     return run("sp-fechar.py", "--root", str(base / "vault"), "--project", PROJECT, next((base / "vault" / PROJECT / "sp" / "Doing").glob("*s1-*.md")).stem,
                "--sem-budget", "--sem-prova", "teste", "--commit-dir", str(base / "repo"),
                env={"KAIZEN_FLOW_HOME": str(base / "pkg"), "KF_BIN": str(fake), **(env or {})})
