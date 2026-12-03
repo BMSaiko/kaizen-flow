@@ -134,6 +134,17 @@ def executar_cli(script, *args, **kw):
     return r.returncode, r.stdout, r.stderr
 
 
+def kf_sp_move(*args, cwd=None):
+    """`kf sp-move` do binário compilado: `(rc, stdout, stderr)`; sem binário o teste é saltado."""
+    import subprocess
+    from test_parity import _kf_bin
+    kf = _kf_bin()
+    if not kf:
+        pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
+    r = subprocess.run([kf, "sp-move", *args], capture_output=True, text=True, encoding="utf-8", cwd=cwd)
+    return r.returncode, r.stdout, r.stderr
+
+
 @pytest.fixture
 def run_cli():
     """Fábrica `run_cli(script, *args, cwd=None, env=None)` -> `(rc, stdout, stderr)`: ver `executar_cli`."""

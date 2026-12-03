@@ -4,7 +4,7 @@
 Colunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª.
 Custo: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).
 Reflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas: 1` no frontmatter (senão n/d).
-Chamado por sp-move.py ao fechar; sem a pasta de relatórios é no-op.
+Chamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.
 
 Uso: python -I scripts/sp-metricas.py <ficheiro-sp-em-Done>
      python -I scripts/sp-metricas.py --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)

@@ -113,7 +113,7 @@ test("sync --check falha com ficheiro órfão em core/ que o vault já não gera
 test("owns() reconhece caminhos do vault que entram no sync", () => {
   const { owns } = require("../bin/sync.js");
   assert.ok(owns(".claude/skills/michi/SKILL.md"));
-  assert.ok(owns("scripts/sp-move.py"));
+  assert.ok(owns("scripts/sp-new.py"));
   assert.ok(owns(".claude/commands/sp.md"));
   assert.ok(!owns("scripts/outro-guard.py"));
   assert.ok(!owns("knowledge/projects/p/sp/TODO/x.md"));
@@ -170,7 +170,7 @@ function personalVault() {
   const v = fakeVault();
   put(v, ".claude/skills/michi/SKILL.md", PERSONAL);
   put(v, ".claude/commands/sp.md", `# sp by Ana Costa\n${PERSONAL}`);
-  put(v, "scripts/sp-move.py", `# ${PERSONAL}`);
+  put(v, "scripts/sp-new.py", `# ${PERSONAL}`);
   put(v, "kaizen.config.json", JSON.stringify(CONFIG));
   return v;
 }
@@ -309,13 +309,13 @@ test("--to-vault recusa peça editada no vault desde o último sync e --force so
   const { v, kzr } = synced();
   assert.strictEqual(kzr("--to-vault").status, 0);
   assert.ok(fs.existsSync(path.join(v, ".kaizen-sync.json")));
-  put(v, "scripts/sp-move.py", "# edição local\n");
+  put(v, "scripts/sp-new.py", "# edição local\n");
   const r = kzr("--to-vault");
   assert.notStrictEqual(r.status, 0);
-  assert.match(r.stderr, /editado no vault: scripts\/sp-move\.py/);
-  assert.strictEqual(fs.readFileSync(path.join(v, "scripts/sp-move.py"), "utf8"), "# edição local\n");
+  assert.match(r.stderr, /editado no vault: scripts\/sp-new\.py/);
+  assert.strictEqual(fs.readFileSync(path.join(v, "scripts/sp-new.py"), "utf8"), "# edição local\n");
   assert.strictEqual(kzr("--to-vault", "--force").status, 0);
-  assert.strictEqual(fs.readFileSync(path.join(v, "scripts/sp-move.py"), "utf8"), `# ${PERSONAL}`);
+  assert.strictEqual(fs.readFileSync(path.join(v, "scripts/sp-new.py"), "utf8"), `# ${PERSONAL}`);
 });
 
 test("sem manifesto, peça do vault diferente do core conta como edição local", () => {

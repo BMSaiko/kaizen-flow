@@ -166,7 +166,7 @@ def sync_program_ready(root, child_path):
     kids = next(kids for m, kids in groups if m.slug == mother.slug and m.project == mother.project)
     if kids and all(sp.status == "Done" for sp, _ in kids) and mother.status != "Done":
         return None, (f"programa completo: {mother.slug}; fechar com: "
-                      f"python -I scripts/sp-move.py --project {mother.project} {mother.slug} done")
+                      f"kf sp-move --project {mother.project} {mother.slug} done")
     todo = [(sp, unmet) for sp, unmet in kids if sp.status == "TODO"]
     ready = next((sp for sp, unmet in todo if not unmet), None)
     if ready:

@@ -43,7 +43,6 @@ ler_json: Any = _ler_json
 
 sp_list: Any = kaizen_engine.load("sp-list")
 sp_gates: Any = kaizen_engine.load("sp-gates")
-sp_move: Any = kaizen_engine.load("sp-move")
 sp_provas: Any = kaizen_engine.load("sp-provas")
 
 HERE = Path(os.path.abspath(__file__)).parent
@@ -61,7 +60,7 @@ def find_doing(root: str | Path, slug: str, project: str | None = None) -> Any:
     if len(found) > 1:
         raise FecharError(f"SP '{slug}' ambíguo; usar --project")
     if found[0].status != "Doing":
-        raise FecharError(f"SP '{slug}' está em {found[0].status}, não em Doing; corre sp-move.py {slug} doing")
+        raise FecharError(f"SP '{slug}' está em {found[0].status}, não em Doing; corre kf sp-move {slug} doing")
     return found[0]
 
 
@@ -183,6 +182,17 @@ def _kf_bin(raiz: str | Path | None = None) -> str:
     import kf_shim
 
     return kf_shim.kf_bin(raiz) or "kf"
+
+
+def _sp_move(root: str | Path, slug: str, project: str | None, nxt: bool) -> str:
+    """Fecha o SP com `kf sp-move` (raiz explícita: já corremos na worktree do SP)."""
+    cmd = [_kf_bin(), "sp-move", "--root", str(root), slug, "done", *(["--next"] if nxt else [])]
+    if project:
+        cmd += ["--project", project]
+    r = run_hidden(cmd, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        raise FecharError((r.stderr or r.stdout).strip().removeprefix("erro: ") or "kf sp-move falhou")
+    return str(r.stdout).rstrip("\n")
 
 
 def _link_pendente(core: str | Path, vault: str | Path) -> dict[str, str]:
@@ -341,7 +351,7 @@ def seguinte(root: str | Path, slug: str, project: str | None = None, fila: bool
                 f"`git merge master` e repetir antes de fechar a mãe")
     if all(s.status == "Done" for s in irmaos):
         return (f"ÚLTIMO FILHO: fechar a mãe {kid.parent} numa worktree, nunca no checkout principal: "
-                f"kf sb-worktree ensure {kid.parent} → sp-move.py {kid.parent} done → commit → kf sb-worktree merge {kid.parent} "
+                f"kf sb-worktree ensure {kid.parent} → kf sp-move {kid.parent} done → commit → kf sb-worktree merge {kid.parent} "
                 f"(manual: AskUserQuestion «fechar?»; auto: fechar sozinho)")
     return f"SEGUINTE: nenhum filho elegível de {kid.parent} (os restantes dependem de SPs por fechar)"
 
@@ -406,7 +416,7 @@ def fechar(root: str | Path, slug: str, project: str | None = None, nxt: bool = 
     """Corre o fecho. Devolve (rc, linhas). Sessão da fila: grava `done` na fila e, com `backend`, fecha o pane no fim (`emitir` imprime antes)."""
     t_total = time.monotonic()
     sp = find_doing(root, slug, project)
-    slug = sp.slug  # o resto (sp_move, seguinte, COMMIT) usa o slug completo, não o `ref` curto
+    slug = sp.slug  # o resto (sp-move, seguinte, COMMIT) usa o slug completo, não o `ref` curto
     rc, lines = _verificar(sp, slug, testes, sem_prova, commit_dir)
     if rc is not None:
         return rc, lines
@@ -417,9 +427,9 @@ def fechar(root: str | Path, slug: str, project: str | None = None, nxt: bool = 
         return 1, [*lines, f"{slug}: sessão da fila, --next não se aplica (o driver lança o seguinte)"]
     pane = None
     if nxt:
-        lines.append(sp_move.advance(root, slug, sp.project))
+        lines.append(_sp_move(root, slug, sp.project, True))
     else:
-        lines.append(sp_move.move(root, slug, "done", sp.project))
+        lines.append(_sp_move(root, slug, sp.project, False))
         lines += limpar_estado(slug, root, commit_dir)
         linhas_fila, pane = _gravar_estado(slug, CaminhosFila(estado_root)) if fila else ([], None)
         lines += linhas_fila
@@ -469,7 +479,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         rc, lines = fechar(args.root, args.slug, args.project, args.next, args.msg,
                            not args.sem_budget, not args.sem_commit, args.commit_dir,
                            not args.sem_testes, args.sem_prova, backend=backend, emitir=emitir)
-    except (FecharError, sp_move.SpMoveError) as exc:
+    except FecharError as exc:
         print(f"erro: {exc}", file=sys.stderr)
         return 2
     if impresso:  # o `emitir` já imprimiu tudo menos o que veio depois do fecho do pane

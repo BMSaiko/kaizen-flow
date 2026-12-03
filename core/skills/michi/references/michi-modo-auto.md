@@ -33,7 +33,7 @@ Frontmatter `commit`, `push`, `pr`, `merge` (`auto|pergunta|nunca`; merge só `a
 | Propor commit com `AskUserQuestion` | fecho automático (abaixo) |
 
 ## Fecho (só com gates e prova verdes)
-1. `sp-move.py <slug> done` (antes do commit).
+1. `kf sp-move <slug> done` (antes do commit).
 2. Se `commit` ≠ `nunca`: gerar `COMMIT_*.md` com stage explícito (skill `commit-msg`), executar-o (skill `commit`: commit local, autor {{userFullName}}) e apagar o `COMMIT_*.md`.
 3. Repo de código: commit local por fase (assunto ≤72). Push/PR só conforme «Autorizações do SP».
 4. **Continuar sozinho, nunca parar para perguntar «sigo?»** (2026-10-25): fechado um SP em auto, `sp-list.py --status todo` e executar já o próximo elegível (dependências em Done), até não haver nenhum; a mãe com todos os filhos Done fecha também. Parar só por paragem/gate falhado. Se foi lançado por `sp-handoff --spawn`: só reporta feito/falhado com `sp-estado.py <SP> done|falhou --msg "<texto>"` (também na paragem) e fecha o painel; sem `sp-list` nem `sp-handoff --launch`. Fora da fila, com filho seguinte: `sp-handoff --launch --auto`. Num painel `sp-autor`: nem SP seguinte nem `sp-handoff --launch`; grava `sp-estado.py <slug> done` e fecha.

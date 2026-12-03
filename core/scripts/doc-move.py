@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""OBSOLETO: alias fino de `sp-move.py --tipo dr|dp` (mantido para quem usa o nome antigo).
+"""OBSOLETO: alias fino de `kf sp-move --tipo dr|dp` (mantido para quem usa o nome antigo).
 
 Uso:
-  python -I scripts/doc-move.py <dr|dp> <slug> <todo|doing|done>   # = sp-move.py --tipo <dr|dp> <slug> <dest>
+  python -I scripts/doc-move.py <dr|dp> <slug> <todo|doing|done>   # = kf sp-move --tipo <dr|dp> <slug> <dest>
 rc: 0 movido, 1 erro
 """
 import argparse
@@ -18,7 +18,7 @@ default_root, DEFAULT_ROOT, DESTS, TYPES = doc_ops.default_root, doc_ops.DEFAULT
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="OBSOLETO: usa sp-move.py --tipo dr|dp")
+    ap = argparse.ArgumentParser(description="OBSOLETO: usa kf sp-move --tipo dr|dp")
     ap.add_argument("kind", help="dr | dp")
     ap.add_argument("slug")
     ap.add_argument("dest", help="todo | doing | done")

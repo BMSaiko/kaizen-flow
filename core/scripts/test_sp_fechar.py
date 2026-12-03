@@ -18,7 +18,7 @@ def fs(nome):
     return f"{PROJECT}-{nome}-2026-11-01"
 
 
-from conftest import executar_cli as run  # noqa: E402
+from conftest import executar_cli as run, kf_sp_move  # noqa: E402
 
 
 @pytest.fixture
@@ -43,7 +43,7 @@ def novo_doing(root, slug, gate_cmd, docs=DOCS_OK):
     f = next((vault / PROJECT / "sp" / "TODO").glob(f"{slug}.md"))
     text = re.sub(r"(## \d\. [^\n]*\n)\n+", rf"\1\n{FILL}\n\n", f.read_text(encoding="utf-8"))
     f.write_text(text + ("\n" + docs if docs else ""), encoding="utf-8")
-    assert run("sp-move.py", "--root", str(vault), "--project", PROJECT, slug, "doing")[0] == 0
+    assert kf_sp_move("--root", str(vault), "--project", PROJECT, slug, "doing")[0] == 0
 
 
 def fechar(root, slug, *extra, dispensa=True):
@@ -159,7 +159,7 @@ def test_erro_nao_encontrado_sugere_sp_list(root):
 def test_erro_fora_de_doing_sugere_sp_move(root):
     assert novo(root, fs("todo2"))[0] == 0
     rc, _, err = fechar(root, fs("todo2"))
-    assert rc == 2 and f"sp-move.py {fs('todo2')} doing" in err
+    assert rc == 2 and f"kf sp-move {fs('todo2')} doing" in err
 
 
 def test_alias_slug_flag(root):
@@ -210,7 +210,7 @@ def test_move_filho_atualiza_state_na_mae(tmp_path):
     mae.write_text(mae.read_text(encoding="utf-8").replace(
         "kind: program\n", "kind: program\nchildren:\n  - slug: a\n    state: Doing\n  - slug: b\n    state: TODO\n"),
         encoding="utf-8")
-    rc, out, err = run("sp-move.py", "--root", str(tmp_path), "--project", PROJECT, "a", "done")
+    rc, out, err = kf_sp_move("--root", str(tmp_path), "--project", PROJECT, "a", "done")
     assert rc == 0, out + err
     assert "  - slug: a\n    state: Done\n" in mae.read_text(encoding="utf-8")
 

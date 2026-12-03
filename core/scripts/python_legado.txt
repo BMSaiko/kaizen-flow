@@ -48,12 +48,10 @@ sp-fechar.py
 sp-gates.py
 sp-handoff.py
 sp-metricas.py
-sp-move.py
 sp-new.py
 sp-organize.py
 sp-preflight.py
 sp-provas.py
-sp-report.py
 sp-resume.py
 sp-revisor.py
 sp_aprovacao.py

@@ -61,9 +61,8 @@ fn doing_outside_a_worktree_needs_no_claim() {
     assert!(!main.join(".git/sb-claims/abc.lock").exists());
 }
 
-#[test]
-fn start_in_main_commits_pushes_then_redirects_to_the_worktree() {
-    let base = std::env::temp_dir().join(format!("kf-sp-move-start-{}", std::process::id()));
+fn start_scenario(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let base = std::env::temp_dir().join(format!("kf-sp-move-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let remote = base.join("remote.git");
     let main = base.join("main");
@@ -72,8 +71,11 @@ fn start_in_main_commits_pushes_then_redirects_to_the_worktree() {
     std::fs::create_dir_all(main.join("scripts")).unwrap();
     std::fs::create_dir_all(main.join("knowledge/projects/kaizen/atlas/sp/TODO")).unwrap();
     std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
-    let sp = main.join("knowledge/projects/kaizen/atlas/sp/TODO/abc.md");
-    std::fs::write(&sp, "---\nstatus: TODO\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: abc\nproject: atlas\n---\nx\n").unwrap();
+    std::fs::write(
+        main.join("knowledge/projects/kaizen/atlas/sp/TODO/abc.md"),
+        "---\nstatus: TODO\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: abc\nproject: atlas\n---\nx\n",
+    )
+    .unwrap();
     git(&main, &["init", "-q", "-b", "master"]);
     git(&main, &["config", "user.email", "t@t"]);
     git(&main, &["config", "user.name", "t"]);
@@ -93,14 +95,56 @@ fn start_in_main_commits_pushes_then_redirects_to_the_worktree() {
     )
     .unwrap();
     Command::new("chmod").arg("+x").arg(&stub).status().unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_kf")).current_dir(&main).env("KF_BIN", &stub).args(["sp-move", "abc", "--start"]).output().unwrap();
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert_eq!(out.status.code(), Some(0), "{err}");
+    (base, main, stub)
+}
+
+fn run_start(main: &Path, stub: &Path) -> (i32, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_kf")).current_dir(main).env("KF_BIN", stub).args(["sp-move", "abc", "--start"]).output().unwrap();
+    (out.status.code().unwrap(), String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
+#[test]
+fn start_in_main_commits_pushes_then_redirects_to_the_worktree() {
+    let (base, main, stub) = start_scenario("ok");
+    let remote = base.join("remote.git");
+    let (rc, err) = run_start(&main, &stub);
+    assert_eq!(rc, 0, "{err}");
     let log = Command::new("git").arg("-C").arg(&remote).args(["log", "--format=%s", "master"]).output().unwrap();
     assert!(String::from_utf8_lossy(&log.stdout).contains("vault: SP abc para Doing"));
     assert!(main.join("knowledge/projects/kaizen/atlas/sp/Doing/abc.md").exists());
     assert!(base.join("wt/knowledge/projects/kaizen/atlas/sp/Doing/abc.md").exists());
-    assert!(String::from_utf8_lossy(&out.stdout).contains("abc: "));
+}
+
+#[test]
+fn start_in_main_only_commits_the_sp() {
+    let (_, main, stub) = start_scenario("only");
+    std::fs::write(main.join("outro.txt"), "dirty").unwrap();
+    let (rc, err) = run_start(&main, &stub);
+    assert_eq!(rc, 0, "{err}");
+    let status = Command::new("git").arg("-C").arg(&main).args(["status", "--short"]).output().unwrap();
+    assert!(String::from_utf8_lossy(&status.stdout).contains("outro.txt"));
+}
+
+#[test]
+fn start_in_main_aborts_when_push_fails() {
+    let (base, main, stub) = start_scenario("push");
+    git(&main, &["remote", "set-url", "origin", base.join("missing.git").to_str().unwrap()]);
+    let (rc, err) = run_start(&main, &stub);
+    assert_eq!(rc, 2);
+    assert!(err.contains("push"), "{err}");
+    assert!(!base.join("wt").exists());
+}
+
+#[test]
+fn start_in_main_aborts_when_commit_fails() {
+    let (base, main, stub) = start_scenario("commit");
+    let hook = main.join(".git/hooks/pre-commit");
+    std::fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+    Command::new("chmod").arg("+x").arg(&hook).status().unwrap();
+    let (rc, err) = run_start(&main, &stub);
+    assert_eq!(rc, 2);
+    assert!(err.contains("commit"), "{err}");
+    assert!(!base.join("wt").exists());
 }
 
 #[test]

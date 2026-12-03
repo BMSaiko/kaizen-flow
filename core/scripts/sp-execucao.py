@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lê ou grava `execucao:` (sequencial|paralelo) no frontmatter de um SP-mãe (`kind: program`).
 
-Escreve em bytes (mantém CRLF) e, no checkout principal, na worktree do SP (como o sp-move.py).
+Escreve em bytes (mantém CRLF) e, no checkout principal, na worktree do SP (como o kf sp-move).
 Idempotente: o mesmo valor não reescreve o ficheiro. Sem valor, imprime o modo atual ou `por escolher`.
 
 Uso:
