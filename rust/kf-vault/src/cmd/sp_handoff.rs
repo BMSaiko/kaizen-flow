@@ -24,8 +24,12 @@ pub fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
 }
 
 pub fn level_model(level: &str) -> Res<String> {
-    let data = modelos::load(&modelos::default_path())
-        .map_err(|_| HandoffError("--nivel exige scripts/modelos.py".into()))?;
+    level_model_at(&modelos::default_path(), level)
+}
+
+fn level_model_at(path: &Path, level: &str) -> Res<String> {
+    let data = modelos::load(path)
+        .map_err(|_| HandoffError("--nivel exige .claude/modelos.json".into()))?;
     let (model, _, warn) = modelos::michi(&data, level).map_err(HandoffError)?;
     if warn
         .as_deref()
@@ -37,6 +41,15 @@ pub fn level_model(level: &str) -> Res<String> {
 }
 
 pub fn resume_commands(harness: &str, sp: &str, level: Option<&str>) -> Res<Vec<String>> {
+    resume_commands_at(&modelos::default_path(), harness, sp, level)
+}
+
+fn resume_commands_at(
+    models: &Path,
+    harness: &str,
+    sp: &str,
+    level: Option<&str>,
+) -> Res<Vec<String>> {
     let Some((clear, resume)) = harness_commands(harness) else {
         return err(format!(
             "harness desconhecido '{harness}' (válidos: {})",
@@ -48,7 +61,7 @@ pub fn resume_commands(harness: &str, sp: &str, level: Option<&str>) -> Res<Vec<
     }
     let mut out = vec![clear.to_string()];
     if let Some(l) = level {
-        out.push(format!("/model {}", level_model(l)?));
+        out.push(format!("/model {}", level_model_at(models, l)?));
     }
     out.push(resume.replace("{sp}", sp));
     Ok(out)
@@ -522,15 +535,18 @@ mod tests {
 
     #[test]
     fn level_changes_model_before_michi() {
-        let c = resume_commands("claude", "sp.md", Some("default")).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/modelos.json");
+        let c = resume_commands_at(&fixture, "claude", "sp.md", Some("default")).unwrap();
         assert_eq!(c.len(), 3);
         assert_eq!(c[0], "/clear ");
         assert!(c[1].starts_with("/model "));
         assert_eq!(c[2], "/michi sp.md");
-        assert!(resume_commands("claude", "sp.md", Some("inexistente"))
-            .unwrap_err()
-            .0
-            .contains("nível desconhecido"));
+        assert!(
+            resume_commands_at(&fixture, "claude", "sp.md", Some("inexistente"))
+                .unwrap_err()
+                .0
+                .contains("nível desconhecido")
+        );
     }
 
     #[test]

@@ -1,21 +1,19 @@
-//! Raiz do vault e leitura de ficheiros como o Python (UTF-8 com newlines universais).
-
 use std::path::{Path, PathBuf};
 
-/// Raiz do checkout do vault: `KF_ROOT`, senão subindo a partir do executável, senão o cwd.
+/// Raiz do checkout do vault: `KF_ROOT`, senão subindo a partir do cwd, senão o cwd.
 pub fn vault_root() -> PathBuf {
     if let Ok(v) = std::env::var("KF_ROOT") {
         if !v.is_empty() {
             return PathBuf::from(v);
         }
     }
-    if let Ok(exe) = std::env::current_exe() {
-        let mut dir = exe.as_path();
-        while let Some(p) = dir.parent() {
-            if p.join("AGENTS.md").is_file() && p.join("scripts").is_dir() {
+    if let Ok(cwd) = std::env::current_dir() {
+        let mut dir = Some(cwd.as_path());
+        while let Some(p) = dir {
+            if p.join("AGENTS.md").is_file() && p.join(".claude").is_dir() {
                 return p.to_path_buf();
             }
-            dir = p;
+            dir = p.parent();
         }
     }
     std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))

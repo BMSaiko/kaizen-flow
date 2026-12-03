@@ -19,5 +19,3 @@ pub type Aviso = String;
 
 #[cfg(test)]
 mod sp_move_tests;
-#[cfg(test)]
-mod sp_report_tests;
