@@ -8,7 +8,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_config
 import kaizen_hooks
-from sp_carregar import carregar  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -95,37 +94,3 @@ def test_cli_bloqueado_rc1(tmp_path, monkeypatch):
     monkeypatch.setenv("KAIZEN_REPO", str(tmp_path))
     assert kaizen_hooks.main(["fire", "michi.closed", "--slug", "a", "--phase", "pre"]) == 1
     assert kaizen_hooks.main(["fire", "michi.closed", "--slug", "a", "--phase", "post"]) == 0
-
-
-def _load(name):
-    return carregar(Path(__file__).with_name(f"{name}.py"), name.replace("-", "_"), fresco=True)
-
-
-def _sp(root, slug="abc"):
-    p = root / "atlas/sp/TODO" / f"{slug}.md"
-    p.parent.mkdir(parents=True)
-    p.write_text(f"---\nstatus: TODO\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: {slug}\nproject: atlas\n---\n# x\n", encoding="utf-8")
-    return p
-
-
-def test_sp_move_bloqueado_nao_move(tmp_path, monkeypatch):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    src = _sp(tmp_path / "sps")
-    cfg(repo, {"event": "sp.moved", "cmd": py("import sys;sys.exit(1)"), "modo": "bloqueante", "if": {"para": "Doing"}})
-    monkeypatch.setenv("KAIZEN_REPO", str(repo))
-    sp_move = _load("sp-move")
-    with pytest.raises(sp_move.SpMoveError, match="hook"):
-        sp_move.move(tmp_path / "sps", "abc", "doing")
-    assert src.exists()
-
-
-def test_sp_move_informativo_corre_na_post(tmp_path, monkeypatch):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _sp(tmp_path / "sps")
-    out = tmp_path / "o.txt"
-    cfg(repo, {"event": "sp.moved", "cmd": py("import os;open(r'%s','w').write(os.environ['KAIZEN_DE']+os.environ['KAIZEN_PARA'])" % out)})
-    monkeypatch.setenv("KAIZEN_REPO", str(repo))
-    _load("sp-move").move(tmp_path / "sps", "abc", "doing")
-    assert out.read_text() == "TODODoing"

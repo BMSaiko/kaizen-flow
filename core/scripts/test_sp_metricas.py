@@ -1,12 +1,10 @@
-"""Testes de scripts/sp-metricas.py e da ligação ao sp-move done (e2e em diretório temporário)."""
+"""Testes de scripts/sp-metricas.py (e2e em diretório temporário)."""
 import sys
 from pathlib import Path
 from sp_carregar import carregar  # noqa: E402
 
-_here = Path(__file__).parent
-for name, file in (("sp_metricas", "sp-metricas.py"), ("sp_move", "sp-move.py")):
-    mod = carregar(_here / file, name, fresco=True)
-sp_metricas, sp_move = sys.modules["sp_metricas"], sys.modules["sp_move"]
+carregar(Path(__file__).parent / "sp-metricas.py", "sp_metricas", fresco=True)
+sp_metricas = sys.modules["sp_metricas"]
 
 
 from functools import partial
@@ -24,12 +22,11 @@ def test_linha_tem_horas_custo_reflects_e_gates(tmp_path):
     assert row == "| 2026-10-01 | atlas | abc | 2.5 | 1.50 | 2 | sim |\n"
 
 
-def test_sp_move_done_acrescenta_linha_uma_so_vez(tmp_path, monkeypatch):
+def test_registar_acrescenta_linha_uma_so_vez(tmp_path):
     (tmp_path / "knowledge/infra/reports").mkdir(parents=True)
-    make_sp(tmp_path, slug="abc")
-    monkeypatch.setattr(sp_metricas, "custo_por_slug", lambda: {"abc": 0.25})
-    msg = sp_move.move(tmp_path, "abc", "done")
-    assert "(+métricas)" in msg
+    sp = make_sp(tmp_path, slug="abc")
+    assert sp_metricas.registar(tmp_path, sp, custos={"abc": 0.25}) is not None
+    sp_metricas.registar(tmp_path, sp, custos={"abc": 0.25})
     out = (tmp_path / sp_metricas.REL).read_text(encoding="utf-8")
     assert out.startswith("# Métricas por SP")
     assert out.count("| abc |") == 1 and "| 0.25 |" in out

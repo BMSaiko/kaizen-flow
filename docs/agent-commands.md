@@ -40,7 +40,7 @@ A Super Prompt given as input skips phases 1-2. Say "skip <phase>" or "go to DA"
 | Form | Effect |
 |---|---|
 | `/michi <idea>` | full cycle from the grill |
-| `/michi <path/to/sp.md>` | start from an existing story (moved to Doing with `sp-move.py`); with no `--auto` and no `mode:` it asks once "with or without auto?" (default: without) |
+| `/michi <path/to/sp.md>` | start from an existing story (moved to Doing with `kf sp-move`); with no `--auto` and no `mode:` it asks once "with or without auto?" (default: without) |
 | `/michi --auto <sp>` (or `mode: auto` in the front matter) | no questions (no start-up prompt): local commit, `sp-move done` on its own; never pushes |
 | `/michi help` | usage and supplementary skills |
 | `skip <phase>`, `go to DA` | jump phases (`skip auditar` skips the optional `/auditar` gate) |

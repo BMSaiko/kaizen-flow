@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -191,9 +192,16 @@ def _vault_do_script() -> Path:
     return Path(os.path.abspath(__file__)).parent.parent
 
 
+def _vault_do_cwd() -> Path:
+    """Raiz git do cwd (a worktree de quem chama); sem git, a raiz do vault do script."""
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    top = r.stdout.strip() if r.returncode == 0 else ""
+    return Path(top) if top else _vault_do_script()
+
+
 def _com_vault(args: list[str]) -> list[str]:
-    """Acrescenta `--vault` (o do script, sem seguir symlinks) se não vier nos argumentos."""
-    return list(args) if "--vault" in args else [*args, "--vault", str(_vault_do_script())]
+    """Acrescenta `--vault` (a raiz git do cwd) se não vier nos argumentos."""
+    return list(args) if "--vault" in args else [*args, "--vault", str(_vault_do_cwd())]
 
 
 def main(argv: list[str]) -> int:
@@ -202,10 +210,10 @@ def main(argv: list[str]) -> int:
     g.add_argument("--check", action="store_true", help="lista o que falta; rc 1 se houver pendentes")
     g.add_argument("--apply", action="store_true", help="liga e renderiza; rc 1 se sobrarem divergentes")
     ap.add_argument("--core", default=None, help="defeito: <KAIZEN_FLOW_HOME>/core")
-    ap.add_argument("--vault", default=None, help="defeito: raiz do vault deste script")
+    ap.add_argument("--vault", default=None, help="defeito: raiz git do cwd")
     a = ap.parse_args(argv)
     core = Path(a.core) if a.core else kf_ligados.pacote() / "core"
-    vault = Path(a.vault) if a.vault else _vault_do_script()
+    vault = Path(a.vault) if a.vault else _vault_do_cwd()
     if not core.is_dir():
         print(f"kf_link: core não existe: {core}", file=sys.stderr)
         return 2

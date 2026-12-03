@@ -17,3 +17,7 @@ tests/factory-e2e.test.js
 # podas deste PR: mínimo de asserts que fica
 core/scripts/test_herdr_ops.py = 18
 tests/e2e-use-cases.test.js = 86
+core/scripts/test_sp_move.py
+core/scripts/test_sp_report.py
+core/scripts/test_kaizen_hooks.py = 10
+core/scripts/test_wt_redirect_carac.py = 16

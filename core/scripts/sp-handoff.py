@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apoio ao /sp-handoff: resolve o SP em Doing, regista o progresso e lança a sessão seguinte.
 
-O SP nunca muda de pasta nem de `status` (para isso, `sp-move.py`). Nunca faz commit.
+O SP nunca muda de pasta nem de `status` (para isso, `kf sp-move`). Nunca faz commit.
 
 Uso:
   python -I scripts/sp-handoff.py --resolve [slug]        # slug de um programa (SP-mãe): devolve o filho em Doing

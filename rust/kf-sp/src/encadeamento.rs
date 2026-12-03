@@ -108,7 +108,7 @@ fn hoje() -> String {
 }
 
 /// `(ano, mês, dia)` a partir de dias desde a época (algoritmo de Howard Hinnant).
-fn civil_de_dias(z: i64) -> (i64, i64, i64) {
+pub fn civil_de_dias(z: i64) -> (i64, i64, i64) {
     let z = z + 719468;
     let era = z.div_euclid(146097);
     let doe = z - era * 146097;
@@ -122,7 +122,7 @@ fn civil_de_dias(z: i64) -> (i64, i64, i64) {
 }
 
 /// Move `src` para `dst` com `git mv` se tracked, senão `std::fs::rename`.
-fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
+pub fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
     let pai = src.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dst.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
     let nome = src.file_name().unwrap_or_default();

@@ -5,6 +5,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const { init } = require("./init.js");
 const { pythonCmd } = require("./python.js");
+const { findBinary } = require("../kf-dispatch.js");
 const { PY_FLAGS, pyEnv } = require("../env.js");
 
 const PROJECT = "demo";
@@ -26,6 +27,9 @@ function demo(args) {
   if (!python) throw new Error("falta: Python 3 no PATH (ou KAIZEN_PYTHON)");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-demo-"));
   console.log(`demo: ${dir}`);
+  const kf = findBinary();
+  if (!kf) throw new Error("falta: binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)");
+  const kfRun = (rest, label, okRcs) => run(kf, rest, dir, label, okRcs);
   const py = (script, rest, label, okRcs) => run(python, [...PY_FLAGS, path.join("scripts", script), ...rest], dir, label, okRcs);
   try {
     console.log("[init] repo git novo e peças do kaizen-flow (skills, comandos, scripts)");
@@ -40,16 +44,16 @@ function demo(args) {
     if (!slug) throw new Error("sp-new não devolveu o SP criado");
 
     console.log("[doing] o SP passa a Doing: o trabalho começa");
-    py("sp-move.py", [slug, "doing"], "sp-move doing");
+    kfRun(["sp-move", slug, "doing"], "sp-move doing");
 
     console.log("[gates] os gates do SP correm e cada comando mostra o seu RC");
     py("sp-gates.py", [slug], "sp-gates");
 
     console.log("[done] gates verdes: o SP fecha em Done");
-    py("sp-move.py", [slug, "done"], "sp-move done");
+    kfRun(["sp-move", slug, "done"], "sp-move done");
 
     console.log("[report] o report resume o que foi alterado, verificado e provado (rc 3 = «Dificuldades» vazia: o /reflect preenche-a num ciclo real)");
-    py("sp-report.py", [slug], "sp-report", [0, 3]);
+    kfRun(["sp-report", slug], "sp-report", [0, 3]);
 
     console.log(`demo concluída: o ciclo SP -> gates -> Done correu em ${dir}${keep ? "" : " (apagado no fim; usa --keep para o guardar)"}`);
   } finally {

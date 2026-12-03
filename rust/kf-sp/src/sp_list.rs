@@ -242,7 +242,7 @@ fn strip_py(s: &str) -> &str {
     crate::pytext::strip(s)
 }
 
-type Grupo = (usize, Vec<(usize, Vec<String>)>);
+pub type Grupo = (usize, Vec<(usize, Vec<String>)>);
 
 fn por_cumprir(feitos: &HashSet<(&str, &str)>, sp: &Sp) -> Vec<String> {
     sp.depends_on.iter().filter(|d| !feitos.contains(&(sp.project.as_str(), d.as_str()))).cloned().collect()

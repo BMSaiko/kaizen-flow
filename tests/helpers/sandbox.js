@@ -7,6 +7,12 @@ const { spawn, spawnSync } = require("child_process");
 
 const ROOT = path.join(__dirname, "..", "..");
 const BIN = path.join(ROOT, "bin", "kaizen.js");
+const { findBinary } = require("../../bin/kf-dispatch.js");
+const kfBinario = () => {
+  const bin = findBinary();
+  if (!bin) throw new Error("falta o binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)");
+  return bin;
+};
 const PY = process.env.KAIZEN_PYTHON || (process.platform === "win32" ? "python" : "python3");
 // Verba por chamada: trava anti-bloqueio, não orçamento de desempenho. O trabalho real é na ordem das centenas
 // de ms (UC-020: 2 `git` + arranque do Python = 163 ms medidos), mas no CI do Windows com `node --test` em
@@ -76,6 +82,7 @@ function sandbox({ init = true, harness = "claude" } = {}) {
     git: (...a) => correr("git", a, dir, env),
     kz: (...a) => correr("node", [BIN, ...a], dir, env),
     py: (script, ...a) => correr(PY, ["-I", path.join(dir, "scripts", script), ...a], dir, env),
+    kf: (...a) => correr(kfBinario(), a, dir, env),
     pyCore: (script, ...a) => correr(PY, ["-I", path.join(ROOT, script), ...a], dir, env),
     escrever: (rel, texto) => { const p = path.join(dir, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, texto); return p; },
     ler: (rel) => fs.readFileSync(path.join(dir, rel), "utf8"),

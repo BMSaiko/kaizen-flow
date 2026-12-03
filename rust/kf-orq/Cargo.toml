@@ -9,3 +9,5 @@ regex = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 kf-config = { path = "../kf-config" }
 kf-sp = { path = "../kf-sp" }
+kf-engine = { path = "../kf-engine" }
+kf-doc = { path = "../kf-doc" }

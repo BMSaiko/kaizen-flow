@@ -10,7 +10,7 @@ Every failure of an `sp-*.py` script (an exception or a non-zero exit code) is a
 - **Best effort:** a failed write never breaks the script; message, stdout and exit code are unchanged.
 - **Unexpected exception:** printed in the error format below as `EC-010` with rc 1 and no stack trace; `KF_DEBUG=1` or `--debug` re-raises it (full stack).
 
-Wire a script with `sys.exit(kf_errlog.executar("<name>", main))` in its `__main__` block (see `sp-move.py`).
+Wire a script with `sys.exit(kf_errlog.executar("<name>", main))` in its `__main__` block (see `kf sp-move`).
 
 ## Phase checkpoint and journal
 

@@ -82,9 +82,9 @@ test("fluxo normal: init, doctor, sp-new, sp-validate, sp-move doing e done, sta
   assert.strictEqual(sb.py("sp-validate.py", rel).status, 1, "SP vazio devia falhar a validação");
   preencherSp(sb, rel);
   ok(sb.py("sp-validate.py", rel), "sp-validate");
-  ok(sb.py("sp-move.py", slug, "doing"), "sp-move doing");
+  ok(sb.kf("sp-move", slug, "doing"), "sp-move doing");
   assert.match(sb.kz("status", ".").stdout, new RegExp(`${slug}[\\s\\S]*1 Doing|Doing[\\s\\S]*${slug}`));
-  ok(sb.py("sp-move.py", slug, "done"), "sp-move done");
+  ok(sb.kf("sp-move", slug, "done"), "sp-move done");
   assert.ok(sb.existe(`knowledge/projects/kaizen/_default/sp/Done/${slug}.md`));
   const st = sb.kz("status", ".");
   ok(st, "status");
@@ -100,23 +100,23 @@ test("UC-001 kaizen init instala o workflow e preserva ficheiros", T, comSandbox
   const agents = sb.ler("AGENTS.md");
   assert.match(agents, /regra minha/);
   assert.ok(agents.length > "# Meu projeto\nregra minha\n".length, "bloco do kaizen acrescentado");
-  for (const f of ["scripts/sp-new.py", "scripts/sp-move.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
+  for (const f of ["scripts/sp-new.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
 }));
 
 test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSandbox({ harness: "codex" }, (sb) => {
   ok(sb.kz("doctor", ".", "--harness", "codex"), "doctor ok");
-  fs.rmSync(path.join(sb.dir, "scripts", "sp-move.py"));
+  fs.rmSync(path.join(sb.dir, "scripts", "sp-gates.py"));
   const r = sb.kz("doctor", ".", "--harness", "codex");
   assert.strictEqual(r.status, 1);
-  assert.match(r.out, /sp-move/);
+  assert.match(r.out, /sp-gates/);
 }));
 
 test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({ harness: "codex" }, (sb) => {
-  fs.rmSync(path.join(sb.dir, "scripts", "sp-move.py"));
+  fs.rmSync(path.join(sb.dir, "scripts", "sp-gates.py"));
   const meu = path.join(sb.dir, "scripts", "sp-new.py");
   fs.appendFileSync(meu, "\n# alteração local\n");
   ok(sb.kz("doctor", ".", "--harness", "codex", "--fix"), "doctor --fix");
-  assert.ok(sb.existe("scripts/sp-move.py"));
+  assert.ok(sb.existe("scripts/sp-gates.py"));
   assert.match(fs.readFileSync(meu, "utf8"), /# alteração local/);
   ok(sb.kz("doctor", ".", "--harness", "codex"), "doctor depois do fix");
 }));
@@ -160,7 +160,7 @@ test("UC-007 preços em kaizen.config.json dão custo em vez de n/a", T, comSand
 test("UC-008 kaizen status lista as histórias por estado e prioridade", T, comSandbox({}, (sb) => {
   const a = novoSp(sb, "alfa");
   const b = novoSp(sb, "beta");
-  ok(sb.py("sp-move.py", b.slug, "doing"), "sp-move");
+  ok(sb.kf("sp-move", b.slug, "doing"), "sp-move");
   const r = sb.kz("status", ".");
   ok(r, "status");
   assert.match(r.stdout, new RegExp(`${a.slug}`));
@@ -223,8 +223,8 @@ test("UC-015 sp-new --program cria mãe e filhos com dependências", T, comSandb
 
 test("UC-016 sp-move leva a história a Doing e Done e --next abre o filho seguinte", T, comSandbox({}, (sb) => {
   const { api, ui } = programa(sb);
-  ok(sb.py("sp-move.py", api, "doing"), "doing");
-  const r = sb.py("sp-move.py", api, "done", "--next");
+  ok(sb.kf("sp-move", api, "doing"), "doing");
+  const r = sb.kf("sp-move", api, "done", "--next");
   ok(r, "done --next");
   assert.ok(sb.existe(`knowledge/projects/kaizen/_default/sp/Done/${api}.md`));
   assert.ok(sb.existe(`knowledge/projects/kaizen/_default/sp/Doing/${ui}.md`), r.out);
@@ -318,7 +318,7 @@ test("UC-024 kaizen-hooks.json corre um comando num evento", T, comSandbox({}, (
 test("UC-025 sp-handoff regista o progresso e prepara a retoma", T, comSandbox({}, (sb) => {
   const { rel, slug } = novoSp(sb);
   preencherSp(sb, rel);
-  ok(sb.py("sp-move.py", slug, "doing"), "doing");
+  ok(sb.kf("sp-move", slug, "doing"), "doing");
   const relDoing = rel.replace(/TODO/, "Doing");
   const r = sb.py("sp-handoff.py", "--launch", relDoing, "--dry-run", "--backend", "clipboard");
   ok(r, "sp-handoff --dry-run");

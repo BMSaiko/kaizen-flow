@@ -1,0 +1,21 @@
+# Report — fx-1
+
+## Alterado
+AVISO: a worktree está 3 commit(s) atrás de master; o diff pode mostrar remoções que não são deste SP (fazer rebase/merge de master).
+    a | 2 +-
+    1 file changed
+
+## Verificado
+- `cargo test` rc=0
+- `npm test` rc=timeout
+
+## Provas
+- proof a
+- proof b
+
+## Dificuldades
+- Reflect da: cause y
+- Reflect dp: cause x
+
+## Em aberto
+- open one

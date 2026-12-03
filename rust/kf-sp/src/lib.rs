@@ -21,6 +21,7 @@ pub mod schema;
 pub mod sp_escalao;
 pub mod sp_list;
 pub mod sp_prova;
+pub mod sp_report;
 pub mod sp_resumo;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.

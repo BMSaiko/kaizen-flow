@@ -229,7 +229,7 @@ def test_sync_program_todos_done_diz_programa_completo_sem_mover_a_mae(tmp_path)
     done_c.write_bytes(c.read_bytes().replace(b"status: TODO", b"status: Done"))
     c.unlink()
     msg = sp_handoff.sync_program(tmp_path, done_c)
-    assert msg == "programa completo: mae; fechar com: python -I scripts/sp-move.py --project atlas mae done"
+    assert msg == "programa completo: mae; fechar com: kf sp-move --project atlas mae done"
     assert mae.exists()
 
 

@@ -209,6 +209,16 @@ def test_vault_do_script_nao_segue_symlink(tmp_path, monkeypatch):
 
 
 def test_com_vault_acrescenta_so_se_faltar(monkeypatch, tmp_path):
-    monkeypatch.setattr(kf_link, "_vault_do_script", lambda: tmp_path)
+    monkeypatch.setattr(kf_link, "_vault_do_cwd", lambda: tmp_path)
     assert kf_link._com_vault(["--check"]) == ["--check", "--vault", str(tmp_path)]
     assert kf_link._com_vault(["--check", "--vault", "x"]) == ["--check", "--vault", "x"]
+
+
+def test_vault_do_cwd_e_a_raiz_git_da_worktree(tmp_path, monkeypatch):
+    """Sem --vault, o alvo é a worktree do cwd, não o checkout principal para onde o script aponta."""
+    import subprocess
+    wt = tmp_path / "wt"
+    (wt / "sub").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(wt)], check=True)
+    monkeypatch.chdir(wt / "sub")
+    assert kf_link._vault_do_cwd().resolve() == wt.resolve()

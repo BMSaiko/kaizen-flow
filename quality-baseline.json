@@ -116,9 +116,6 @@
  "core/scripts/sp-provas.py": {
   "PLR0913": 1
  },
- "core/scripts/sp-report.py": {
-  "PLR0913": 1
- },
  "core/scripts/sp-resume.py": {
   "PLR0911": 1,
   "PLR0913": 1
