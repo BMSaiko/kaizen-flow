@@ -22,6 +22,7 @@ SEND_GAP = 2.0
 ENTER_GAP = 0.5
 ENTER_TRIES = 3
 SEND_LOG = Path(tempfile.gettempdir()) / "handoff-send.log"
+LOCK_TTL = 90.0
 ENTER_SETTLE = 6.0  # o Claude Code demora a limpar o prompt (hooks UserPromptSubmit)
 
 
@@ -266,14 +267,23 @@ def read_screen(backend, pane, run=run_hidden):
     return strip_ghost(out) if backend == "herdr" else out
 
 
+def clear_argv(backend, pane):
+    return {"herdr": ["herdr", "pane", "send-keys", str(pane), "ctrl+u"],
+            "tmux": ["tmux", "send-keys", "-t", str(pane), "C-u"],
+            "wezterm": ["wezterm", "cli", "send-text", "--pane-id", str(pane), "--no-paste", "\x15"]}[backend]
+
+
 def send_confirmed(pane, text, text_argv, key_argv, screen, run=run_hidden, sleep=time.sleep, enter_gap=ENTER_GAP,
-                   tries=ENTER_TRIES, settle=ENTER_SETTLE):
+                   tries=ENTER_TRIES, settle=ENTER_SETTLE, clear=None):
     """Envia `text` e Enter e lê o ecrã (`screen(pane)`); se o texto continuar no prompt (Enter perdido), repete o Enter.
 
     Antes do Enter confirma que o texto chegou ao prompt: logo a seguir a `/clear` o Claude Code reinicia a
     sessão (hooks SessionStart) e descarta o que for escrito entretanto; nesse caso espera e reescreve.
     """
-    for _ in range(tries):
+    for attempt in range(tries):
+        if attempt and clear:
+            run(clear(pane), check=True)
+            sleep(enter_gap)
         run(text_argv(pane, text), check=True)
         sleep(enter_gap)
         if text_arrived(screen(pane), text):
@@ -306,14 +316,14 @@ def wait_idle(pane, screen, sleep=time.sleep, timeout=IDLE_TIMEOUT, step=2.0):
 
 
 def send_lines(lines, pane, text_argv, key_argv, delay=SEND_DELAY, gap=SEND_GAP, enter_gap=ENTER_GAP, run=run_hidden,
-               sleep=time.sleep, inspect=None, screen=None):
+               sleep=time.sleep, inspect=None, screen=None, clear=None):
     """Espera `delay`, confere o prompt (`inspect`) e envia cada linha de `lines` com Enter, com `gap` entre elas.
 
     Com `screen(pane)` cada linha passa por `send_confirmed` (Enter reenviado se o texto ficar no prompt).
     """
     def line(text):
         if screen:
-            send_confirmed(pane, text, text_argv, key_argv, screen, run, sleep, enter_gap)
+            send_confirmed(pane, text, text_argv, key_argv, screen, run, sleep, enter_gap, clear=clear)
             return
         run(text_argv(pane, text), check=True)
         sleep(enter_gap)
@@ -336,7 +346,8 @@ def send_comandos(linhas, pane, backend="wezterm", delay=SEND_DELAY, gap=SEND_GA
     run = run or run_hidden
     text_argv, key_argv = _argvs(backend, pane)
     screen = (lambda p: read_screen(backend, p, run)) if confirm else None
-    send_lines(linhas, pane, text_argv, key_argv, delay, gap, enter_gap, run, sleep, inspect, screen=screen)
+    send_lines(linhas, pane, text_argv, key_argv, delay, gap, enter_gap, run, sleep, inspect, screen=screen,
+               clear=(lambda p: clear_argv(backend, p)) if confirm else None)
 
 
 def consume_ficheiro(path, out=print):
@@ -349,6 +360,11 @@ def consume_ficheiro(path, out=print):
 def launch_detached(script, args, env=None):
     """Corre `script args...` num processo separado, sem janela, para o envio só chegar depois de o turno atual acabar."""
     argv = [sys.executable, "-I", str(Path(script).resolve()), *args]
+    if "--pane" in args:
+        lock = Path(tempfile.gettempdir()) / f"handoff-{re.sub(r'[^A-Za-z0-9]', '_', args[args.index('--pane') + 1])}.lock"
+        if lock.exists() and time.time() - lock.stat().st_mtime < LOCK_TTL:
+            raise HandoffError("já há um envio em curso para este painel: handoff duplicado ignorado")
+        lock.write_text(str(os.getpid()), encoding="utf-8")
     with open(SEND_LOG, "a", encoding="utf-8") as log:  # erros do envio (HandoffError) ficam aqui, não no vazio
         log.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(argv)}\n")
         log.flush()

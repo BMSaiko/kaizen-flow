@@ -6,6 +6,12 @@ from sp_carregar import carregar  # noqa: E402
 
 sp_handoff = carregar(Path(__file__).with_name("sp-handoff.py"), "sp_handoff", fresco=True)
 
+@pytest.fixture(autouse=True)
+def _lock_isolado(monkeypatch, tmp_path_factory):
+    import handoff_pane
+    monkeypatch.setattr(handoff_pane.tempfile, "gettempdir", lambda: str(tmp_path_factory.mktemp("lock")))
+
+
 
 from functools import partial
 from conftest import criar_sp

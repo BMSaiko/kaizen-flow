@@ -279,3 +279,35 @@ def test_wait_idle_espera_pelo_dialogo_askuserquestion():
     passos = []
     hp.wait_idle("p", lambda p: next(ecras), sleep=passos.append)
     assert len(passos) == 2
+
+
+def test_send_confirmed_limpa_o_prompt_antes_de_reescrever():
+    p = _Painel(textos_perdidos=1)
+    vistos = []
+    run = p.run
+
+    def registar(argv, **kw):
+        vistos.append(argv[-1])
+        return run(argv, **kw)
+
+    hp.send_confirmed(3, "/michi x", hp.send_argv, hp.enter_argv, lambda q: hp.read_screen("wezterm", q, registar),
+                      run=registar, sleep=lambda s: None, clear=lambda q: hp.clear_argv("wezterm", q))
+    assert vistos.count("\x15") == 1
+
+
+def test_clear_argv_por_backend():
+    assert hp.clear_argv("tmux", 5)[-1] == "C-u"
+    assert hp.clear_argv("herdr", "w:p1")[-1] == "ctrl+u"
+    assert hp.clear_argv("wezterm", 3)[-1] == "\x15"
+
+
+def test_launch_detached_recusa_segundo_envio_para_o_mesmo_painel(monkeypatch, tmp_path):
+    monkeypatch.setattr(hp.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(hp, "SEND_LOG", tmp_path / "log")
+    lancados = []
+    monkeypatch.setattr(hp, "popen_sem_janela", lambda *a, **k: lancados.append(a))
+    hp.launch_detached(__file__, ["--send", "x", "--pane", "wN:p1"])
+    with pytest.raises(hp.HandoffError, match="duplicado"):
+        hp.launch_detached(__file__, ["--send", "x", "--pane", "wN:p1"])
+    hp.launch_detached(__file__, ["--send", "x", "--pane", "wN:p2"])
+    assert len(lancados) == 2
