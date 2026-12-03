@@ -10,3 +10,4 @@ pub mod release;
 pub mod sp_move;
 pub mod pane_backend;
 pub mod pane_background;
+pub mod term_ls;
