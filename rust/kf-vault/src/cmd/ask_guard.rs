@@ -122,7 +122,7 @@ fn log_path() -> std::path::PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     Path::new(&home)
         .join(".claude")
-        .join("heimdall-ask-guard.log")
+        .join("kf-ask-guard.log")
 }
 
 /// `re.sub(r"```.*?```", "", t, flags=re.S)`.
