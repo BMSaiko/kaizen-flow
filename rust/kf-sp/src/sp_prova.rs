@@ -3,12 +3,16 @@
 use crate::pyargs::{parse, Opt, AJUDA};
 use std::path::Path;
 
-const USO: &str = "usage: sp-prova.py [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome\n";
+const USO: &str =
+    "usage: sp-prova.py [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome\n";
 
 /// `str(Path(s))` do Python em POSIX: sem componentes vazios nem `.`.
 pub fn normalizar(s: &str) -> String {
     let abs = s.starts_with('/');
-    let partes: Vec<&str> = s.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
+    let partes: Vec<&str> = s
+        .split('/')
+        .filter(|p| !p.is_empty() && *p != ".")
+        .collect();
     match (abs, partes.is_empty()) {
         (true, true) => "/".to_string(),
         (false, true) => ".".to_string(),
@@ -21,7 +25,8 @@ pub fn normalizar(s: &str) -> String {
 fn nome_ok(nome: &str) -> bool {
     let n = nome.strip_suffix('\n').unwrap_or(nome);
     let mut it = n.chars();
-    matches!(it.next(), Some(c) if c.is_ascii_alphanumeric()) && it.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    matches!(it.next(), Some(c) if c.is_ascii_alphanumeric())
+        && it.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
 /// `spRoot` de `kaizen.config.json` na raiz (via `kf-config`).
@@ -38,16 +43,33 @@ fn sp_root(root: &str) -> String {
 /// Caminho de destino da prova; `Err` com o texto da `ValueError`.
 pub fn destino(root: &str, nome: &str, project: &str) -> Result<String, String> {
     let project = project.replace('\\', "/");
-    let project = project.trim_end_matches('/').rsplit('/').next().unwrap_or("");
+    let project = project
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or("");
     if !nome_ok(nome) || nome.contains("..") {
         return Err(format!("nome inválido: {}", crate::pytext::repr(nome)));
     }
-    let nome = if nome.ends_with(".md") { nome.to_string() } else { format!("{nome}.md") };
-    Ok(normalizar(&format!("{}/{project}/sp/proofs/{nome}", sp_root(root))))
+    let nome = if nome.ends_with(".md") {
+        nome.to_string()
+    } else {
+        format!("{nome}.md")
+    };
+    Ok(normalizar(&format!(
+        "{}/{project}/sp/proofs/{nome}",
+        sp_root(root)
+    )))
 }
 
 /// Copia `origem` para o destino; devolve o caminho gravado ou o texto do erro.
-pub fn gravar(root: &str, nome: &str, origem: &str, project: &str, forcar: bool) -> Result<String, String> {
+pub fn gravar(
+    root: &str,
+    nome: &str,
+    origem: &str,
+    project: &str,
+    forcar: bool,
+) -> Result<String, String> {
     let src = normalizar(origem);
     if !Path::new(&src).is_file() {
         return Err(format!("origem não existe: {src}"));
@@ -67,19 +89,48 @@ pub fn gravar(root: &str, nome: &str, origem: &str, project: &str, forcar: bool)
 /// `kf sp-prova <nome> --arquivo <origem> ...` → `(stdout, stderr, rc)`.
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
-        Opt { nome: "arquivo", valor: true, obrigatoria: true },
-        Opt { nome: "project", valor: true, obrigatoria: false },
-        Opt { nome: "root", valor: true, obrigatoria: false },
-        Opt { nome: "forcar", valor: false, obrigatoria: false },
+        Opt {
+            nome: "arquivo",
+            valor: true,
+            obrigatoria: true,
+        },
+        Opt {
+            nome: "project",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "root",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "forcar",
+            valor: false,
+            obrigatoria: false,
+        },
     ];
     let a = match parse(args, &opts, &["nome"], 1, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USO.to_string(), String::new(), 0),
         Err(e) => return (String::new(), format!("{USO}sp-prova.py: error: {e}\n"), 2),
     };
-    let root = a.get("root").map_or_else(|| std::env::current_dir().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| ".".into()), str::to_string);
+    let root = a.get("root").map_or_else(
+        || {
+            std::env::current_dir()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_else(|_| ".".into())
+        },
+        str::to_string,
+    );
     let nome = a.posicionais.first().map_or("", String::as_str);
-    match gravar(&root, nome, a.get("arquivo").unwrap_or(""), a.get("project").unwrap_or("kaizenflow"), a.flag("forcar")) {
+    match gravar(
+        &root,
+        nome,
+        a.get("arquivo").unwrap_or(""),
+        a.get("project").unwrap_or("kaizenflow"),
+        a.flag("forcar"),
+    ) {
         Ok(dst) => (format!("{dst}\n"), String::new(), 0),
         Err(e) => (String::new(), format!("ERRO: {e}\n"), 1),
     }
@@ -127,7 +178,10 @@ mod tests {
         let a = destino("/r", "p", "proj/kaizenflow").unwrap();
         assert_eq!(a, "/r/knowledge/projects/kaizen/kaizenflow/sp/proofs/p.md");
         assert_eq!(a, destino("/r", "p.md", "kaizenflow").unwrap());
-        assert_eq!(destino("/r", "..", "k"), Err("nome inválido: '..'".to_string()));
+        assert_eq!(
+            destino("/r", "..", "k"),
+            Err("nome inválido: '..'".to_string())
+        );
     }
 
     #[test]
@@ -139,7 +193,9 @@ mod tests {
         let s = src.to_string_lossy().into_owned();
         let dst = gravar(&root, "a", &s, "kaizenflow", false).unwrap();
         assert_eq!(std::fs::read(&dst).unwrap(), b"# p\r\ncusto $1 `cmd`\r\n");
-        assert!(gravar(&root, "a", &s, "kaizenflow", false).unwrap_err().starts_with("já existe: "));
+        assert!(gravar(&root, "a", &s, "kaizenflow", false)
+            .unwrap_err()
+            .starts_with("já existe: "));
         std::fs::write(&src, b"b").unwrap();
         gravar(&root, "a", &s, "kaizenflow", true).unwrap();
         assert_eq!(std::fs::read(&dst).unwrap(), b"b");
@@ -150,9 +206,14 @@ mod tests {
     fn origem_inexistente_e_sp_root_do_config() {
         let d = tmp("cfg");
         let root = d.to_string_lossy().into_owned();
-        assert!(gravar(&root, "a", "nao", "k", false).unwrap_err().starts_with("origem não existe: "));
+        assert!(gravar(&root, "a", "nao", "k", false)
+            .unwrap_err()
+            .starts_with("origem não existe: "));
         std::fs::write(d.join("kaizen.config.json"), r#"{"spRoot": "sp-x"}"#).unwrap();
-        assert_eq!(destino(&root, "a", "k").unwrap(), format!("{root}/sp-x/k/sp/proofs/a.md"));
+        assert_eq!(
+            destino(&root, "a", "k").unwrap(),
+            format!("{root}/sp-x/k/sp/proofs/a.md")
+        );
         let _ = std::fs::remove_dir_all(d);
     }
 

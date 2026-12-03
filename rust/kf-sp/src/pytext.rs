@@ -16,7 +16,18 @@ pub fn universal_newlines(s: &str) -> String {
 }
 
 fn quebra(c: char) -> bool {
-    matches!(c, '\n' | '\r' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}')
+    matches!(
+        c,
+        '\n' | '\r'
+            | '\x0b'
+            | '\x0c'
+            | '\x1c'
+            | '\x1d'
+            | '\x1e'
+            | '\u{85}'
+            | '\u{2028}'
+            | '\u{2029}'
+    )
 }
 
 /// `str.splitlines()` do Python (sem terminadores; sem elemento final vazio).
@@ -45,7 +56,11 @@ pub fn splitlines(s: &str) -> Vec<&str> {
 
 /// `repr()` de uma `str` do Python (o suficiente para itens de uma lista: aspas, escapes e controlos).
 pub fn repr(s: &str) -> String {
-    let aspas = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let aspas = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::from(aspas);
     for c in s.chars() {
         match c {
@@ -57,7 +72,9 @@ pub fn repr(s: &str) -> String {
                 out.push('\\');
                 out.push(c);
             }
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                out.push_str(&format!("\\x{:02x}", c as u32))
+            }
             c => out.push(c),
         }
     }
@@ -76,7 +93,10 @@ mod tests {
 
     #[test]
     fn splitlines_como_o_python() {
-        assert_eq!(splitlines("a\nb\r\nc\rd\x0be\u{2028}f\n"), vec!["a", "b", "c", "d", "e", "f"]);
+        assert_eq!(
+            splitlines("a\nb\r\nc\rd\x0be\u{2028}f\n"),
+            vec!["a", "b", "c", "d", "e", "f"]
+        );
         assert_eq!(splitlines("a\n\nb"), vec!["a", "", "b"]);
         assert!(splitlines("").is_empty());
         assert_eq!(splitlines("\n"), vec![""]);

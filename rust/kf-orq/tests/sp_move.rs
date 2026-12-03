@@ -9,7 +9,10 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn env(dir: &Path) -> Env {
-    Env { root: dir.to_path_buf(), repo: dir.to_path_buf() }
+    Env {
+        root: dir.to_path_buf(),
+        repo: dir.to_path_buf(),
+    }
 }
 
 fn make_sp(dir: &Path, rel: &str, slug: &str, status: &str, project: &str, body: &str) -> PathBuf {
@@ -34,7 +37,11 @@ fn make_child(dir: &Path, folder: &str, slug: &str, deps: &str) -> PathBuf {
 fn make_mother(dir: &Path, folder: &str, slug: &str, parent: &str) -> PathBuf {
     let path = dir.join(format!("atlas/sp/{folder}/{slug}.md"));
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let parent_line = if parent.is_empty() { String::new() } else { format!("parent: {parent}\n") };
+    let parent_line = if parent.is_empty() {
+        String::new()
+    } else {
+        format!("parent: {parent}\n")
+    };
     std::fs::write(
         &path,
         format!("---\nstatus: {folder}\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: {slug}\nproject: atlas\n{parent_line}kind: program\nchildren:\n  - slug: a\n    depends_on: []\n    state: Doing\n  - slug: b\n    depends_on: [a]\n    state: TODO\n---\n# mother\n"),
@@ -46,7 +53,14 @@ fn make_mother(dir: &Path, folder: &str, slug: &str, parent: &str) -> PathBuf {
 #[test]
 fn move_updates_folder_status_and_updated() {
     let d = tmp("basic");
-    let src = make_sp(&d, "atlas/sp/TODO", "abc", "TODO", "atlas", "# body\r\nline 2\r\n");
+    let src = make_sp(
+        &d,
+        "atlas/sp/TODO",
+        "abc",
+        "TODO",
+        "atlas",
+        "# body\r\nline 2\r\n",
+    );
     let msg = move_sp(&env(&d), "abc", "doing", None).unwrap();
     let dst = d.join("atlas/sp/Doing/abc.md");
     assert!(!src.exists() && dst.exists());
@@ -75,7 +89,9 @@ fn errors_for_missing_invalid_and_ambiguous() {
     make_sp(&d, "kaizen/sp/TODO", "abc", "TODO", "kaizen", "x\n");
     let e = move_sp(&env(&d), "xyz", "doing", None).unwrap_err();
     assert!(e.contains("não encontrado") && e.contains("sp-list"));
-    assert!(move_sp(&env(&d), "abc", "nope", None).unwrap_err().contains("destino inválido"));
+    assert!(move_sp(&env(&d), "abc", "nope", None)
+        .unwrap_err()
+        .contains("destino inválido"));
     let amb = move_sp(&env(&d), "abc", "doing", None).unwrap_err();
     assert!(amb.contains("ambíguo") && amb.contains("atlas") && amb.contains("kaizen"));
     move_sp(&env(&d), "abc", "doing", Some("kaizen")).unwrap();
@@ -101,7 +117,9 @@ fn proofs_follow_the_sp_and_others_stay() {
     std::fs::write(proofs.join("other-1.txt"), "p").unwrap();
     let msg = move_sp(&env(&d), "abc", "done", None).unwrap();
     assert!(msg.contains("(+1 provas)"));
-    assert!(d.join("atlas/sp/Done/proofs/abc-1.txt").exists() && proofs.join("other-1.txt").exists());
+    assert!(
+        d.join("atlas/sp/Done/proofs/abc-1.txt").exists() && proofs.join("other-1.txt").exists()
+    );
 }
 
 #[test]
@@ -123,7 +141,10 @@ fn next_closes_child_and_opens_next_eligible() {
     let text = std::fs::read_to_string(&mae).unwrap();
     assert!(text.contains("  - slug: a\n    depends_on: []\n    state: Done\n"));
     assert!(text.contains("  - slug: b\n    depends_on: [a]\n    state: Doing\n"));
-    assert_eq!(out.lines().last().unwrap(), format!("/michi {}", d.join("atlas/sp/Doing/b.md").display()));
+    assert_eq!(
+        out.lines().last().unwrap(),
+        format!("/michi {}", d.join("atlas/sp/Doing/b.md").display())
+    );
 }
 
 #[test]
@@ -177,7 +198,10 @@ fn start_moves_chain_and_not_siblings() {
     make_child(&d, "TODO", "b", "");
     start(&env(&d), "a", Some("atlas")).unwrap();
     for slug in ["a", "mae", "avo"] {
-        assert!(d.join(format!("atlas/sp/Doing/{slug}.md")).exists(), "{slug}");
+        assert!(
+            d.join(format!("atlas/sp/Doing/{slug}.md")).exists(),
+            "{slug}"
+        );
     }
     assert!(d.join("atlas/sp/TODO/b.md").exists());
 }
@@ -188,9 +212,15 @@ fn start_is_idempotent() {
     make_mother(&d, "TODO", "mae", "");
     make_child(&d, "TODO", "a", "");
     start(&env(&d), "a", Some("atlas")).unwrap();
-    let snap: Vec<Vec<u8>> = ["a", "mae"].iter().map(|s| std::fs::read(d.join(format!("atlas/sp/Doing/{s}.md"))).unwrap()).collect();
+    let snap: Vec<Vec<u8>> = ["a", "mae"]
+        .iter()
+        .map(|s| std::fs::read(d.join(format!("atlas/sp/Doing/{s}.md"))).unwrap())
+        .collect();
     let out = start(&env(&d), "a", Some("atlas")).unwrap();
-    let after: Vec<Vec<u8>> = ["a", "mae"].iter().map(|s| std::fs::read(d.join(format!("atlas/sp/Doing/{s}.md"))).unwrap()).collect();
+    let after: Vec<Vec<u8>> = ["a", "mae"]
+        .iter()
+        .map(|s| std::fs::read(d.join(format!("atlas/sp/Doing/{s}.md"))).unwrap())
+        .collect();
     assert_eq!(snap, after);
     assert!(out.contains("já está"));
 }
@@ -202,7 +232,11 @@ fn close_warnings_list_what_is_missing() {
     let w = close_warnings(&d, "abc", "");
     assert!(w.iter().any(|l| l.contains("gates:")) && w.iter().any(|l| l.contains("## Decisões")));
     let path = d.join("atlas/sp/TODO/xyz.md");
-    std::fs::write(&path, "---\nstatus: TODO\nslug: xyz\nproject: atlas\ngates:\n  - cmd: true\n---\n## Decisões\n").unwrap();
+    std::fs::write(
+        &path,
+        "---\nstatus: TODO\nslug: xyz\nproject: atlas\ngates:\n  - cmd: true\n---\n## Decisões\n",
+    )
+    .unwrap();
     assert!(close_warnings(&d, "xyz", "").is_empty());
 }
 
@@ -236,8 +270,16 @@ fn tipo_dr_moves_a_doc() {
     let (_, _, rc) = run(&a(&["--root", &root, "--tipo", "dr", "x", "doing"]));
     let dst = d.join("atlas/dr/Doing/x.md");
     assert_eq!(rc, 0);
-    assert!(dst.exists() && !p.exists() && std::fs::read_to_string(&dst).unwrap().contains("status: Doing"));
-    let (_, _, rc) = run(&a(&["--root", &root, "--tipo", "dr", "x", "done", "--start"]));
+    assert!(
+        dst.exists()
+            && !p.exists()
+            && std::fs::read_to_string(&dst)
+                .unwrap()
+                .contains("status: Doing")
+    );
+    let (_, _, rc) = run(&a(&[
+        "--root", &root, "--tipo", "dr", "x", "done", "--start",
+    ]));
     assert_eq!(rc, 2);
     let (_, err, rc) = run(&a(&["--root", &root, "--tipo", "dr", "nao-existe", "done"]));
     assert_eq!(rc, 1);

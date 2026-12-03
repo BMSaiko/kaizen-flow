@@ -1,5 +1,5 @@
 use crate::pane_backend::{self, Backend, HerdrOptions, Runner, SystemRunner};
-use kf_sp::{pane_names, painel_estado};
+use kf_sp::{painel_estado, pane_names};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -7,9 +7,17 @@ use std::rc::Rc;
 use std::time::Duration;
 
 pub const TIMEOUT_S: u64 = 5;
-pub const FIELDS: [&str; 8] = ["painel", "nome", "slug", "fila", "fase", "estado", "pergunta", "vivo"];
-const COLUMNS: [(&str, &str); 6] =
-    [("PAINEL", "painel"), ("NOME", "nome"), ("SP", "slug"), ("FASE", "fase"), ("ESTADO", "estado"), ("FILA", "fila")];
+pub const FIELDS: [&str; 8] = [
+    "painel", "nome", "slug", "fila", "fase", "estado", "pergunta", "vivo",
+];
+const COLUMNS: [(&str, &str); 6] = [
+    ("PAINEL", "painel"),
+    ("NOME", "nome"),
+    ("SP", "slug"),
+    ("FASE", "fase"),
+    ("ESTADO", "estado"),
+    ("FILA", "fila"),
+];
 
 pub type Row = [Option<String>; 8];
 
@@ -29,7 +37,14 @@ pub fn pick_backend(repo: &Path) -> (Option<Box<dyn Backend>>, Option<String>) {
     let config = config_backend(repo);
     let runner: Rc<dyn Runner> = Rc::new(SystemRunner::new(Duration::from_secs(TIMEOUT_S)));
     let env = |k: &str| std::env::var(k).ok();
-    let b = pane_backend::choose(&config, &env, &pane_backend::which_path, runner, None, HerdrOptions::default());
+    let b = pane_backend::choose(
+        &config,
+        &env,
+        &pane_backend::which_path,
+        runner,
+        None,
+        HerdrOptions::default(),
+    );
     match b {
         Some(b) => (Some(b), None),
         None => (None, Some(pane_backend::missing(&config))),
@@ -37,7 +52,9 @@ pub fn pick_backend(repo: &Path) -> (Option<Box<dyn Backend>>, Option<String>) {
 }
 
 pub fn alive_ids(backend: Option<&dyn Backend>) -> (Option<Vec<String>>, Option<String>) {
-    let Some(b) = backend else { return (None, None) };
+    let Some(b) = backend else {
+        return (None, None);
+    };
     match b.list() {
         Ok(m) => (Some(m.keys().cloned().collect()), None),
         Err(e) => (None, Some(format!("backend {}: {}", b.name(), e.0))),
@@ -54,7 +71,16 @@ fn line(sp: &Value, alive: Option<&BTreeSet<String>>, names: &BTreeMap<String, S
         Some(_) => active.then(|| "morto".to_string()),
     };
     let name = pane.as_ref().and_then(|p| names.get(p).cloned());
-    [pane, name, display(sp.get("slug")), display(sp.get("fila")), display(sp.get("fase")), state, display(sp.get("pergunta")), vivo]
+    [
+        pane,
+        name,
+        display(sp.get("slug")),
+        display(sp.get("fila")),
+        display(sp.get("fase")),
+        state,
+        display(sp.get("pergunta")),
+        vivo,
+    ]
 }
 
 pub fn rows(root: Option<&Path>, queue: Option<&str>, alive: Option<&[String]>) -> Vec<Row> {
@@ -78,7 +104,16 @@ pub fn rows(root: Option<&Path>, queue: Option<&str>, alive: Option<&[String]>) 
         let main = pane_names::main_name();
         for e in &entries {
             if display(e.get("nome")).as_deref() == Some(main.as_str()) {
-                out.push([display(e.get("pane")), display(e.get("nome")), None, None, None, None, None, Some("vivo".to_string())]);
+                out.push([
+                    display(e.get("pane")),
+                    display(e.get("nome")),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    Some("vivo".to_string()),
+                ]);
             }
         }
     }
@@ -98,7 +133,12 @@ pub fn text(rows: &[Row]) -> String {
                 .map(|(_, k)| {
                     let cell = r[idx(k)].clone().unwrap_or_else(|| "-".to_string());
                     if *k == "estado" && r[idx("vivo")].as_deref() == Some("morto") {
-                        format!("{} (morto)", r[idx("estado")].clone().unwrap_or_else(|| "None".to_string()))
+                        format!(
+                            "{} (morto)",
+                            r[idx("estado")]
+                                .clone()
+                                .unwrap_or_else(|| "None".to_string())
+                        )
                     } else {
                         cell
                     }
@@ -106,11 +146,23 @@ pub fn text(rows: &[Row]) -> String {
                 .collect(),
         );
     }
-    let width: Vec<usize> = (0..COLUMNS.len()).map(|i| table.iter().map(|l| l[i].chars().count()).max().unwrap_or(0)).collect();
+    let width: Vec<usize> = (0..COLUMNS.len())
+        .map(|i| {
+            table
+                .iter()
+                .map(|l| l[i].chars().count())
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
     table
         .iter()
         .map(|l| {
-            let cells: Vec<String> = l.iter().enumerate().map(|(i, c)| format!("{c:<w$}", w = width[i])).collect();
+            let cells: Vec<String> = l
+                .iter()
+                .enumerate()
+                .map(|(i, c)| format!("{c:<w$}", w = width[i]))
+                .collect();
             cells.join("  ").trim_end().to_string()
         })
         .collect::<Vec<_>>()
@@ -128,7 +180,9 @@ pub fn json(rows: &[Row]) -> String {
                 .iter()
                 .zip(r.iter())
                 .map(|(k, v)| {
-                    let val = v.as_ref().map_or("null".to_string(), |s| Value::String(s.clone()).to_string());
+                    let val = v
+                        .as_ref()
+                        .map_or("null".to_string(), |s| Value::String(s.clone()).to_string());
                     format!("    \"{k}\": {val}")
                 })
                 .collect();
@@ -140,7 +194,12 @@ pub fn json(rows: &[Row]) -> String {
 
 const USAGE: &str = "usage: kaizen term ls [-h] [--json] [--fila FILA]\n";
 
-pub fn run_with(args: &[String], root: Option<&Path>, backend: Option<Option<Box<dyn Backend>>>, warning: Option<String>) -> (String, String, i32) {
+pub fn run_with(
+    args: &[String],
+    root: Option<&Path>,
+    backend: Option<Option<Box<dyn Backend>>>,
+    warning: Option<String>,
+) -> (String, String, i32) {
     let mut as_json = false;
     let mut queue: Option<String> = None;
     let mut i = 0;
@@ -153,9 +212,19 @@ pub fn run_with(args: &[String], root: Option<&Path>, backend: Option<Option<Box
             }
             a if a.starts_with("--fila=") => queue = Some(a["--fila=".len()..].to_string()),
             "-h" | "--help" => {
-                return (format!("{USAGE}\nPainéis com SP, fase, estado e fila (só leitura).\n"), String::new(), 0);
+                return (
+                    format!("{USAGE}\nPainéis com SP, fase, estado e fila (só leitura).\n"),
+                    String::new(),
+                    0,
+                );
             }
-            other => return (String::new(), format!("{USAGE}kaizen term ls: error: unrecognized arguments: {other}\n"), 2),
+            other => {
+                return (
+                    String::new(),
+                    format!("{USAGE}kaizen term ls: error: unrecognized arguments: {other}\n"),
+                    2,
+                )
+            }
         }
         i += 1;
     }

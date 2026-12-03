@@ -3,7 +3,9 @@ use std::path::Path;
 
 fn slugs_with_state(root: &Path) -> Vec<String> {
     let dir = root.join(".kaizen").join("estado");
-    let Ok(entries) = std::fs::read_dir(&dir) else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
     let mut slugs: Vec<String> = entries
         .filter_map(Result::ok)
         .filter(|e| e.path().is_file())
@@ -16,12 +18,18 @@ fn slugs_with_state(root: &Path) -> Vec<String> {
 }
 
 fn collect_done(dir: &Path, in_done: bool, out: &mut HashSet<String>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.filter_map(Result::ok) {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() {
-            collect_done(&path, name == "Done" && dir.file_name().is_some_and(|p| p == "sp"), out);
+            collect_done(
+                &path,
+                name == "Done" && dir.file_name().is_some_and(|p| p == "sp"),
+                out,
+            );
         } else if in_done && name.ends_with(".md") {
             out.insert(name[..name.len() - ".md".len()].to_string());
         }

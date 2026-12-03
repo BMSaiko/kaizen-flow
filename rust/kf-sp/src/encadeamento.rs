@@ -17,14 +17,24 @@ use std::path::{Path, PathBuf};
 
 /// Filhos de `kid` (mesmo projeto e `parent`, excluindo o próprio), pela ordem de `sps`.
 fn irmaos<'a>(sps: &'a [Sp], kid: &Sp) -> Vec<&'a Sp> {
-    sps.iter().filter(|s| s.project == kid.project && s.parent == kid.parent && s.slug != kid.slug).collect()
+    sps.iter()
+        .filter(|s| s.project == kid.project && s.parent == kid.parent && s.slug != kid.slug)
+        .collect()
 }
 
 /// Slugs de filhos TODO elegíveis: todas as `depends_on` em Done (o filho fechado conta como Done).
 pub fn proximos(sps: &[Sp], kid: &Sp) -> Vec<String> {
-    let mut feitos: HashSet<&str> = sps.iter().filter(|s| s.status == "Done").map(|s| s.slug.as_str()).collect();
+    let mut feitos: HashSet<&str> = sps
+        .iter()
+        .filter(|s| s.status == "Done")
+        .map(|s| s.slug.as_str())
+        .collect();
     feitos.insert(kid.slug.as_str());
-    irmaos(sps, kid).into_iter().filter(|s| s.status == "TODO" && s.depends_on.iter().all(|d| feitos.contains(d.as_str()))).map(|s| s.slug.clone()).collect()
+    irmaos(sps, kid)
+        .into_iter()
+        .filter(|s| s.status == "TODO" && s.depends_on.iter().all(|d| feitos.contains(d.as_str())))
+        .map(|s| s.slug.clone())
+        .collect()
 }
 
 /// `true` quando `kid` tem mãe e todos os filhos do programa estão Done (o próprio incluído).
@@ -38,11 +48,18 @@ pub fn fechar_mae(sps: &[Sp], kid: &Sp) -> bool {
 
 /// Slug de um filho de `programa` (mesmo projeto) envolvido num ciclo de `depends_on`, ou `None`.
 pub fn ciclo(sps: &[Sp], programa: &str) -> Option<String> {
-    let nos: Vec<&Sp> = sps.iter().filter(|s| s.parent == programa && !s.parent.is_empty()).collect();
+    let nos: Vec<&Sp> = sps
+        .iter()
+        .filter(|s| s.parent == programa && !s.parent.is_empty())
+        .collect();
     let nomes: HashSet<&str> = nos.iter().map(|s| s.slug.as_str()).collect();
     // 0 por visitar, 1 no caminho, 2 fechado.
     let mut cor: std::collections::HashMap<&str, u8> = nomes.iter().map(|&n| (n, 0)).collect();
-    fn dfs<'a>(slug: &'a str, por_slug: &std::collections::HashMap<&'a str, &'a Sp>, cor: &mut std::collections::HashMap<&'a str, u8>) -> Option<String> {
+    fn dfs<'a>(
+        slug: &'a str,
+        por_slug: &std::collections::HashMap<&'a str, &'a Sp>,
+        cor: &mut std::collections::HashMap<&'a str, u8>,
+    ) -> Option<String> {
         cor.insert(slug, 1);
         if let Some(sp) = por_slug.get(slug) {
             for d in &sp.depends_on {
@@ -63,7 +80,8 @@ pub fn ciclo(sps: &[Sp], programa: &str) -> Option<String> {
         cor.insert(slug, 2);
         None
     }
-    let por_slug: std::collections::HashMap<&str, &Sp> = nos.iter().map(|s| (s.slug.as_str(), *s)).collect();
+    let por_slug: std::collections::HashMap<&str, &Sp> =
+        nos.iter().map(|s| (s.slug.as_str(), *s)).collect();
     for s in &nos {
         if cor.get(s.slug.as_str()).copied().unwrap_or(0) == 0 {
             if let Some(c) = dfs(s.slug.as_str(), &por_slug, &mut cor) {
@@ -77,7 +95,11 @@ pub fn ciclo(sps: &[Sp], programa: &str) -> Option<String> {
 /// Avisos de um programa: ciclo de dependências e `depends_on` para slugs inexistentes.
 pub fn validate_programa(sps: &[Sp]) -> Vec<String> {
     let mut avisos = Vec::new();
-    let programas: HashSet<&str> = sps.iter().filter(|s| s.kind == "program").map(|s| s.slug.as_str()).collect();
+    let programas: HashSet<&str> = sps
+        .iter()
+        .filter(|s| s.kind == "program")
+        .map(|s| s.slug.as_str())
+        .collect();
     for &prog in &programas {
         let filhos: Vec<&Sp> = sps.iter().filter(|s| s.parent == prog).collect();
         let nomes: HashSet<&str> = filhos.iter().map(|s| s.slug.as_str()).collect();
@@ -87,7 +109,10 @@ pub fn validate_programa(sps: &[Sp]) -> Vec<String> {
         for f in &filhos {
             for d in &f.depends_on {
                 if !nomes.contains(d.as_str()) {
-                    avisos.push(format!("{prog}: depends_on de '{}' aponta slug inexistente '{d}'", f.slug));
+                    avisos.push(format!(
+                        "{prog}: depends_on de '{}' aponta slug inexistente '{d}'",
+                        f.slug
+                    ));
                 }
             }
         }
@@ -102,7 +127,10 @@ fn hoje() -> String {
             return d;
         }
     }
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0) as i64;
     let (ano, mes, dia) = civil_de_dias(secs.div_euclid(86400));
     format!("{ano:04}-{mes:02}-{dia:02}")
 }
@@ -126,13 +154,32 @@ pub fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
     let pai = src.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dst.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
     let nome = src.file_name().unwrap_or_default();
-    let tracked = std::process::Command::new("git").arg("-C").arg(pai).args(["ls-files", "--error-unmatch"]).arg(nome).output().is_ok_and(|o| o.status.success());
+    let tracked = std::process::Command::new("git")
+        .arg("-C")
+        .arg(pai)
+        .args(["ls-files", "--error-unmatch"])
+        .arg(nome)
+        .output()
+        .is_ok_and(|o| o.status.success());
     if tracked {
         // `git -C pai` reinterpreta paths relativos a partir de `pai`; usar absolutos evita duplicar o prefixo.
-        let abs = |p: &Path| if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
+        let abs = |p: &Path| {
+            if p.is_absolute() {
+                p.to_path_buf()
+            } else {
+                std::env::current_dir().unwrap_or_default().join(p)
+            }
+        };
         let src_abs = abs(src);
         let dst_abs = abs(dst);
-        let o = std::process::Command::new("git").arg("-C").arg(pai).arg("mv").arg(&src_abs).arg(&dst_abs).output().map_err(|e| e.to_string())?;
+        let o = std::process::Command::new("git")
+            .arg("-C")
+            .arg(pai)
+            .arg("mv")
+            .arg(&src_abs)
+            .arg(&dst_abs)
+            .output()
+            .map_err(|e| e.to_string())?;
         if !o.status.success() {
             return Err(String::from_utf8_lossy(&o.stderr).into_owned());
         }
@@ -146,15 +193,24 @@ pub fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
 /// `Err` se a origem já não existe (já reclamado) ou a escrita falha.
 pub fn claim(sp: &Sp) -> Result<PathBuf, String> {
     if sp.status != "TODO" {
-        return Err(format!("{} já está em {} (claim recusado)", sp.slug, sp.status));
+        return Err(format!(
+            "{} já está em {} (claim recusado)",
+            sp.slug, sp.status
+        ));
     }
     let raw = std::fs::read(&sp.path).map_err(|e| format!("{} já reclamado ({e})", sp.slug))?;
     let mut campos = Map::new();
     campos.insert("status".into(), Value::String("Doing".into()));
     campos.insert("updated".into(), Value::String(hoje()));
     let novo = rewrite_fields(&raw, &campos)?;
-    let sp_dir = sp.path.parent().and_then(|p| p.parent()).ok_or("caminho do SP sem pasta 'sp'")?;
-    let dst = sp_dir.join("Doing").join(sp.path.file_name().unwrap_or_default());
+    let sp_dir = sp
+        .path
+        .parent()
+        .and_then(|p| p.parent())
+        .ok_or("caminho do SP sem pasta 'sp'")?;
+    let dst = sp_dir
+        .join("Doing")
+        .join(sp.path.file_name().unwrap_or_default());
     std::fs::write(&sp.path, &novo).map_err(|e| e.to_string())?;
     relocate(&sp.path, &dst)?;
     Ok(dst)
@@ -171,27 +227,48 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             "--root" => root = args.get(i + 1).cloned(),
             "--slug" => slug = args.get(i + 1).cloned(),
             "--project" => project = args.get(i + 1).cloned(),
-            outro => return (String::new(), format!("{USO}sp-close.py: error: argumento desconhecido '{outro}'\n"), 2),
+            outro => {
+                return (
+                    String::new(),
+                    format!("{USO}sp-close.py: error: argumento desconhecido '{outro}'\n"),
+                    2,
+                )
+            }
         }
         i += 2;
     }
     let (Some(root), Some(slug)) = (root, slug) else {
-        return (String::new(), format!("{USO}sp-close.py: error: --root e --slug são obrigatórios\n"), 2);
+        return (
+            String::new(),
+            format!("{USO}sp-close.py: error: --root e --slug são obrigatórios\n"),
+            2,
+        );
     };
     let root = Path::new(&root);
     let mut avisos = String::new();
     let sps = collect(root, true, &mut avisos);
-    let kid = sps.iter().find(|s| s.slug == slug && project.as_ref().is_none_or(|p| s.project == *p));
+    let kid = sps
+        .iter()
+        .find(|s| s.slug == slug && project.as_ref().is_none_or(|p| s.project == *p));
     let Some(kid) = kid else {
-        return (String::new(), format!("sp-close: SP '{slug}' não encontrado\n{avisos}"), 1);
+        return (
+            String::new(),
+            format!("sp-close: SP '{slug}' não encontrado\n{avisos}"),
+            1,
+        );
     };
     if kid.parent.is_empty() {
-        return (format!("{slug}: sem mãe, nada a encadear\n"), String::new(), 0);
+        return (
+            format!("{slug}: sem mãe, nada a encadear\n"),
+            String::new(),
+            0,
+        );
     }
     let mut out = String::new();
     let next = proximos(&sps, kid);
     if !next.is_empty() {
-        let por_slug: std::collections::HashMap<&str, &Sp> = sps.iter().map(|s| (s.slug.as_str(), s)).collect();
+        let por_slug: std::collections::HashMap<&str, &Sp> =
+            sps.iter().map(|s| (s.slug.as_str(), s)).collect();
         for n in &next {
             match por_slug.get(n.as_str()) {
                 Some(sp) => match claim(sp) {
@@ -202,9 +279,15 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         }
     } else if fechar_mae(&sps, kid) {
-        out.push_str(&format!("FECHAR MÃE: {} (todos os filhos Done)\n", kid.parent));
+        out.push_str(&format!(
+            "FECHAR MÃE: {} (todos os filhos Done)\n",
+            kid.parent
+        ));
     } else {
-        out.push_str(&format!("SEGUINTE: nenhum filho elegível de {} (os restantes dependem de SPs por fechar)\n", kid.parent));
+        out.push_str(&format!(
+            "SEGUINTE: nenhum filho elegível de {} (os restantes dependem de SPs por fechar)\n",
+            kid.parent
+        ));
     }
     out.push_str(&avisos);
     for a in validate_programa(&sps) {
@@ -235,16 +318,28 @@ mod tests {
 
     #[test]
     fn cadeia_linear_proximo_unico() {
-        let sps = vec![sp("A", "Done", "P", &[]), sp("B", "TODO", "P", &["A"]), sp("C", "TODO", "P", &["B"])];
+        let sps = vec![
+            sp("A", "Done", "P", &[]),
+            sp("B", "TODO", "P", &["A"]),
+            sp("C", "TODO", "P", &["B"]),
+        ];
         let a = &sps[0];
         assert_eq!(proximos(&sps, a), vec!["B".to_string()]);
     }
 
     #[test]
     fn join_so_elegivel_com_dois_antecessores() {
-        let sps = vec![sp("A", "Done", "P", &[]), sp("B", "Done", "P", &[]), sp("C", "TODO", "P", &["A", "B"])];
+        let sps = vec![
+            sp("A", "Done", "P", &[]),
+            sp("B", "Done", "P", &[]),
+            sp("C", "TODO", "P", &["A", "B"]),
+        ];
         assert_eq!(proximos(&sps, &sps[1]), vec!["C".to_string()]);
-        let sps2 = vec![sp("A", "Done", "P", &[]), sp("B", "TODO", "P", &[]), sp("C", "TODO", "P", &["A", "B"])];
+        let sps2 = vec![
+            sp("A", "Done", "P", &[]),
+            sp("B", "TODO", "P", &[]),
+            sp("C", "TODO", "P", &["A", "B"]),
+        ];
         assert!(!proximos(&sps2, &sps2[0]).contains(&"C".to_string()));
     }
 
@@ -266,7 +361,11 @@ mod tests {
     fn validate_programa_aponta_ciclo_e_inexistente() {
         let mut a = sp("P", "TODO", "P", &["X"]);
         a.kind = "program".into();
-        let sps = vec![a, sp("B", "TODO", "P", &["C"]), sp("C", "TODO", "P", &["B"])];
+        let sps = vec![
+            a,
+            sp("B", "TODO", "P", &["C"]),
+            sp("C", "TODO", "P", &["B"]),
+        ];
         let avisos = validate_programa(&sps);
         assert!(avisos.iter().any(|w| w.contains("inexistente 'X'")));
         assert!(avisos.iter().any(|w| w.contains("ciclo")));
@@ -290,9 +389,26 @@ mod tests {
         std::fs::create_dir_all(tmp.join("sp/TODO")).unwrap();
         std::fs::create_dir_all(tmp.join("sp/Doing")).unwrap();
         std::fs::write(tmp.join("sp/TODO/A.md"), b"x").unwrap();
-        let cmds: Vec<Vec<&str>> = vec![vec!["init"], vec!["add", "-A"], vec!["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"]];
+        let cmds: Vec<Vec<&str>> = vec![
+            vec!["init"],
+            vec!["add", "-A"],
+            vec![
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "user.name=t",
+                "commit",
+                "-qm",
+                "i",
+            ],
+        ];
         for a in cmds {
-            std::process::Command::new("git").arg("-C").arg(&tmp).args(a).output().unwrap();
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(&tmp)
+                .args(a)
+                .output()
+                .unwrap();
         }
 
         let orig = std::env::current_dir().unwrap();

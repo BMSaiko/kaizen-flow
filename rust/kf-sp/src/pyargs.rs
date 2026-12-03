@@ -31,7 +31,9 @@ impl Args {
 pub const AJUDA: &str = "\0ajuda";
 
 fn numero_negativo(s: &str) -> bool {
-    let Some(r) = s.strip_prefix('-') else { return false };
+    let Some(r) = s.strip_prefix('-') else {
+        return false;
+    };
     let (i, f) = r.split_once('.').map_or((r, None), |(a, b)| (a, Some(b)));
     let dig = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
     match f {
@@ -46,7 +48,13 @@ fn parece_opcao(s: &str) -> bool {
 
 /// Analisa `args`; `posicionais` = nomes (para a mensagem de obrigatórios) e `n_pos_obrig` quantos são obrigatórios.
 /// Erro = texto depois de `<prog>: error: ` (rc 2).
-pub fn parse(args: &[String], opts: &[Opt], posicionais: &[&str], n_pos_obrig: usize, max_pos: usize) -> Result<Args, String> {
+pub fn parse(
+    args: &[String],
+    opts: &[Opt],
+    posicionais: &[&str],
+    n_pos_obrig: usize,
+    max_pos: usize,
+) -> Result<Args, String> {
     let mut r = Args::default();
     let mut i = 0;
     let mut so_pos = false;
@@ -73,11 +81,16 @@ pub fn parse(args: &[String], opts: &[Opt], posicionais: &[&str], n_pos_obrig: u
             Some((k, v)) if k.starts_with("--") => (k.to_string(), Some(v.to_string())),
             _ => (a.clone(), None),
         };
-        let exato: Vec<&Opt> = opts.iter().filter(|o| format!("--{}", o.nome) == chave).collect();
+        let exato: Vec<&Opt> = opts
+            .iter()
+            .filter(|o| format!("--{}", o.nome) == chave)
+            .collect();
         let cand: Vec<&Opt> = if !exato.is_empty() {
             exato
         } else if chave.starts_with("--") {
-            opts.iter().filter(|o| format!("--{}", o.nome).starts_with(&chave)).collect()
+            opts.iter()
+                .filter(|o| format!("--{}", o.nome).starts_with(&chave))
+                .collect()
         } else {
             Vec::new()
         };
@@ -91,12 +104,18 @@ pub fn parse(args: &[String], opts: &[Opt], posicionais: &[&str], n_pos_obrig: u
                                 i += 1;
                                 n.clone()
                             }
-                            _ => return Err(format!("argument --{}: expected one argument", o.nome)),
+                            _ => {
+                                return Err(format!("argument --{}: expected one argument", o.nome))
+                            }
                         },
                     };
                     r.valores.insert(o.nome.to_string(), v);
                 } else if inline.is_some() {
-                    return Err(format!("argument --{}: ignored explicit argument '{}'", o.nome, inline.unwrap_or_default()));
+                    return Err(format!(
+                        "argument --{}: ignored explicit argument '{}'",
+                        o.nome,
+                        inline.unwrap_or_default()
+                    ));
                 } else {
                     r.flags.insert(o.nome.to_string());
                 }
@@ -104,14 +123,29 @@ pub fn parse(args: &[String], opts: &[Opt], posicionais: &[&str], n_pos_obrig: u
             [] => sobras.push(a.clone()),
             varios => {
                 let nomes: Vec<String> = varios.iter().map(|o| format!("--{}", o.nome)).collect();
-                return Err(format!("ambiguous option: {chave} could match {}", nomes.join(", ")));
+                return Err(format!(
+                    "ambiguous option: {chave} could match {}",
+                    nomes.join(", ")
+                ));
             }
         }
     }
-    let mut em_falta: Vec<String> = posicionais.iter().take(n_pos_obrig).skip(r.posicionais.len()).map(|s| (*s).to_string()).collect();
-    em_falta.extend(opts.iter().filter(|o| o.obrigatoria && !r.valores.contains_key(o.nome)).map(|o| format!("--{}", o.nome)));
+    let mut em_falta: Vec<String> = posicionais
+        .iter()
+        .take(n_pos_obrig)
+        .skip(r.posicionais.len())
+        .map(|s| (*s).to_string())
+        .collect();
+    em_falta.extend(
+        opts.iter()
+            .filter(|o| o.obrigatoria && !r.valores.contains_key(o.nome))
+            .map(|o| format!("--{}", o.nome)),
+    );
     if !em_falta.is_empty() {
-        return Err(format!("the following arguments are required: {}", em_falta.join(", ")));
+        return Err(format!(
+            "the following arguments are required: {}",
+            em_falta.join(", ")
+        ));
     }
     if r.posicionais.len() > max_pos {
         sobras.extend(r.posicionais.split_off(max_pos));
@@ -129,7 +163,12 @@ pub fn py_int(s: &str) -> Option<i64> {
         Some(r) => (true, r),
         None => (false, t.strip_prefix('+').unwrap_or(t)),
     };
-    if d.is_empty() || d.starts_with('_') || d.ends_with('_') || d.contains("__") || !d.chars().all(|c| c.is_ascii_digit() || c == '_') {
+    if d.is_empty()
+        || d.starts_with('_')
+        || d.ends_with('_')
+        || d.contains("__")
+        || !d.chars().all(|c| c.is_ascii_digit() || c == '_')
+    {
         return None;
     }
     let n: i64 = d.replace('_', "").parse().ok()?;
@@ -139,12 +178,23 @@ pub fn py_int(s: &str) -> Option<i64> {
 /// `float(s)` do Python (espaços, `_` entre dígitos, `inf`/`nan`).
 pub fn py_float(s: &str) -> Option<f64> {
     let t = crate::pytext::strip(s);
-    if t.starts_with('_') || t.ends_with('_') || t.contains("__") || t.contains("_.") || t.contains("._") {
+    if t.starts_with('_')
+        || t.ends_with('_')
+        || t.contains("__")
+        || t.contains("_.")
+        || t.contains("._")
+    {
         return None;
     }
     let limpo = t.replace('_', "");
     let corpo = limpo.trim_start_matches(['+', '-']);
-    let ok = corpo.eq_ignore_ascii_case("inf") || corpo.eq_ignore_ascii_case("infinity") || corpo.eq_ignore_ascii_case("nan") || corpo.chars().next().is_some_and(|c| c.is_ascii_digit() || c == '.');
+    let ok = corpo.eq_ignore_ascii_case("inf")
+        || corpo.eq_ignore_ascii_case("infinity")
+        || corpo.eq_ignore_ascii_case("nan")
+        || corpo
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_digit() || c == '.');
     if !ok || limpo.len() - corpo.len() > 1 {
         return None;
     }
@@ -158,26 +208,64 @@ mod tests {
     fn v(s: &[&str]) -> Vec<String> {
         s.iter().map(|x| (*x).to_string()).collect()
     }
-    const OPTS: [Opt; 2] = [Opt { nome: "ficheiros", valor: true, obrigatoria: true }, Opt { nome: "forcar", valor: false, obrigatoria: false }];
+    const OPTS: [Opt; 2] = [
+        Opt {
+            nome: "ficheiros",
+            valor: true,
+            obrigatoria: true,
+        },
+        Opt {
+            nome: "forcar",
+            valor: false,
+            obrigatoria: false,
+        },
+    ];
 
     #[test]
     fn valor_inline_abreviatura_e_negativo() {
         let a = parse(&v(&["--fich=3", "x", "--forc"]), &OPTS, &["nome"], 1, 1).unwrap();
-        assert_eq!((a.get("ficheiros"), a.flag("forcar"), a.posicionais.clone()), (Some("3"), true, v(&["x"])));
-        assert_eq!(parse(&v(&["--ficheiros", "-2", "x"]), &OPTS, &["nome"], 1, 1).unwrap().get("ficheiros"), Some("-2"));
+        assert_eq!(
+            (a.get("ficheiros"), a.flag("forcar"), a.posicionais.clone()),
+            (Some("3"), true, v(&["x"]))
+        );
+        assert_eq!(
+            parse(&v(&["--ficheiros", "-2", "x"]), &OPTS, &["nome"], 1, 1)
+                .unwrap()
+                .get("ficheiros"),
+            Some("-2")
+        );
     }
 
     #[test]
     fn erros() {
-        assert_eq!(parse(&v(&[]), &OPTS, &["nome"], 1, 1).unwrap_err(), "the following arguments are required: nome, --ficheiros");
-        assert!(parse(&v(&["--ficheiros"]), &OPTS, &[], 0, 0).unwrap_err().contains("expected one argument"));
-        assert_eq!(parse(&v(&["--ficheiros", "1", "--zz", "y"]), &OPTS, &[], 0, 0).unwrap_err(), "unrecognized arguments: --zz y");
+        assert_eq!(
+            parse(&v(&[]), &OPTS, &["nome"], 1, 1).unwrap_err(),
+            "the following arguments are required: nome, --ficheiros"
+        );
+        assert!(parse(&v(&["--ficheiros"]), &OPTS, &[], 0, 0)
+            .unwrap_err()
+            .contains("expected one argument"));
+        assert_eq!(
+            parse(&v(&["--ficheiros", "1", "--zz", "y"]), &OPTS, &[], 0, 0).unwrap_err(),
+            "unrecognized arguments: --zz y"
+        );
     }
 
     #[test]
     fn numeros_python() {
-        assert_eq!((py_int(" +1_0 "), py_int("1__0"), py_int("1.5"), py_int("")), (Some(10), None, None, None));
-        assert_eq!((py_float("1e1"), py_float(".5"), py_float("abc"), py_float("-inf")), (Some(10.0), Some(0.5), None, Some(f64::NEG_INFINITY)));
+        assert_eq!(
+            (py_int(" +1_0 "), py_int("1__0"), py_int("1.5"), py_int("")),
+            (Some(10), None, None, None)
+        );
+        assert_eq!(
+            (
+                py_float("1e1"),
+                py_float(".5"),
+                py_float("abc"),
+                py_float("-inf")
+            ),
+            (Some(10.0), Some(0.5), None, Some(f64::NEG_INFINITY))
+        );
         assert!(py_float("nan").unwrap().is_nan());
     }
 }

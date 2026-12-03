@@ -17,7 +17,18 @@ fn py_strip(s: &str) -> &str {
 }
 
 fn separador(c: char) -> bool {
-    matches!(c, '\n' | '\r' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}')
+    matches!(
+        c,
+        '\n' | '\r'
+            | '\x0b'
+            | '\x0c'
+            | '\x1c'
+            | '\x1d'
+            | '\x1e'
+            | '\u{85}'
+            | '\u{2028}'
+            | '\u{2029}'
+    )
 }
 
 /// `str.splitlines(keepends=True)`.
@@ -45,7 +56,13 @@ pub fn splitlines_keep(s: &str) -> Vec<&str> {
 
 /// `str.splitlines()`: cada linha sem o separador.
 pub fn splitlines(s: &str) -> Vec<&str> {
-    splitlines_keep(s).into_iter().map(|l| l.strip_suffix("\r\n").unwrap_or_else(|| l.strip_suffix(separador).unwrap_or(l))).collect()
+    splitlines_keep(s)
+        .into_iter()
+        .map(|l| {
+            l.strip_suffix("\r\n")
+                .unwrap_or_else(|| l.strip_suffix(separador).unwrap_or(l))
+        })
+        .collect()
 }
 
 pub fn frontmatter_lines(texto: &str) -> Vec<String> {
@@ -53,7 +70,11 @@ pub fn frontmatter_lines(texto: &str) -> Vec<String> {
     if linhas.first().is_none_or(|l| py_strip(l) != "---") {
         return vec![];
     }
-    linhas[1..].iter().take_while(|l| py_strip(l) != "---").map(|l| l.to_string()).collect()
+    linhas[1..]
+        .iter()
+        .take_while(|l| py_strip(l) != "---")
+        .map(|l| l.to_string())
+        .collect()
 }
 
 /// `re.sub(r"\s+#.*$", "", v)` para `v` sem quebras de linha.
@@ -88,7 +109,9 @@ pub fn frontmatter(texto: &str) -> Map<String, Value> {
         if py_strip(linha) == "---" {
             break;
         }
-        let Some((chave, valor)) = linha.split_once(':') else { continue };
+        let Some((chave, valor)) = linha.split_once(':') else {
+            continue;
+        };
         let chave = py_strip(chave);
         if chave.is_empty() {
             continue;
@@ -100,19 +123,37 @@ pub fn frontmatter(texto: &str) -> Map<String, Value> {
 }
 
 pub fn parse_list(valor: Option<&str>) -> Vec<String> {
-    valor.unwrap_or("").trim_matches(|c| c == '[' || c == ']').split(',')
-        .map(py_strip).filter(|s| !s.is_empty()).map(String::from).collect()
+    valor
+        .unwrap_or("")
+        .trim_matches(|c| c == '[' || c == ']')
+        .split(',')
+        .map(py_strip)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 pub fn parse_permitir(valor: Option<&str>) -> Vec<String> {
-    valor.unwrap_or("").split(';').map(py_strip).filter(|s| !s.is_empty()).map(String::from).collect()
+    valor
+        .unwrap_or("")
+        .split(';')
+        .map(py_strip)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 fn py_str(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Null => "None".into(),
-        Value::Bool(b) => if *b { "True".into() } else { "False".into() },
+        Value::Bool(b) => {
+            if *b {
+                "True".into()
+            } else {
+                "False".into()
+            }
+        }
         outro => outro.to_string(),
     }
 }
@@ -120,7 +161,10 @@ fn py_str(v: &Value) -> String {
 /// `kaizen_engine.rewrite_fields`: devolve os bytes reescritos ou a mensagem de erro.
 pub fn rewrite_fields(raw: &[u8], campos: &Map<String, Value>) -> Result<Vec<u8>, String> {
     let texto = std::str::from_utf8(raw).map_err(|e| format!("utf-8: {e}"))?;
-    let mut linhas: Vec<String> = splitlines_keep(texto).into_iter().map(String::from).collect();
+    let mut linhas: Vec<String> = splitlines_keep(texto)
+        .into_iter()
+        .map(String::from)
+        .collect();
     if linhas.first().is_none_or(|l| py_strip(l) != "---") {
         return Err("SP sem frontmatter".into());
     }
@@ -145,7 +189,14 @@ pub fn rewrite_fields(raw: &[u8], campos: &Map<String, Value>) -> Result<Vec<u8>
     }
     let todos = campos.keys().all(|k| vistos.contains(&k.as_str()));
     if !todos {
-        return Err(format!("frontmatter sem {}", campos.keys().map(String::as_str).collect::<Vec<_>>().join("/")));
+        return Err(format!(
+            "frontmatter sem {}",
+            campos
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join("/")
+        ));
     }
     Ok(linhas.concat().into_bytes())
 }
@@ -156,15 +207,26 @@ fn sem_eol_cr_lf(l: &str) -> &str {
 }
 
 fn opcao<'a>(args: &'a [String], nome: &str) -> Option<&'a str> {
-    args.iter().position(|a| a == nome).and_then(|i| args.get(i + 1)).map(String::as_str)
+    args.iter()
+        .position(|a| a == nome)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
 }
 
 fn ok(valor: Value) -> (String, String, i32) {
-    (format!("{}\n", json!({"v": VERSAO, "valor": valor})), String::new(), 0)
+    (
+        format!("{}\n", json!({"v": VERSAO, "valor": valor})),
+        String::new(),
+        0,
+    )
 }
 
 fn erro(msg: &str) -> (String, String, i32) {
-    (format!("{}\n", json!({"v": VERSAO, "erro": msg})), format!("{msg}\n"), 2)
+    (
+        format!("{}\n", json!({"v": VERSAO, "erro": msg})),
+        format!("{msg}\n"),
+        2,
+    )
 }
 
 /// `kf engine <cmd> (--file F | --valor V) [--campos JSON] --json` -> (stdout, stderr, rc).
@@ -182,18 +244,29 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         }
     };
     match cmd.as_str() {
-        "frontmatter" => match texto() { Ok(t) => ok(Value::Object(frontmatter(&t))), Err(e) => erro(&e) },
-        "frontmatter-lines" => match texto() { Ok(t) => ok(json!(frontmatter_lines(&t))), Err(e) => erro(&e) },
+        "frontmatter" => match texto() {
+            Ok(t) => ok(Value::Object(frontmatter(&t))),
+            Err(e) => erro(&e),
+        },
+        "frontmatter-lines" => match texto() {
+            Ok(t) => ok(json!(frontmatter_lines(&t))),
+            Err(e) => erro(&e),
+        },
         "list" => ok(json!(parse_list(valor))),
         "permitir" => ok(json!(parse_permitir(valor))),
         "rewrite" => {
-            let Some(Ok(b)) = &bytes else { return erro("falta --file") };
+            let Some(Ok(b)) = &bytes else {
+                return erro("falta --file");
+            };
             let campos: Value = match opcao(args, "--campos").map(serde_json::from_str) {
                 Some(Ok(Value::Object(m))) => Value::Object(m),
                 _ => return erro("--campos tem de ser um objeto JSON"),
             };
             match rewrite_fields(b, campos.as_object().unwrap()) {
-                Ok(out) => match String::from_utf8(out) { Ok(s) => ok(json!(s)), Err(e) => erro(&format!("utf-8: {e}")) },
+                Ok(out) => match String::from_utf8(out) {
+                    Ok(s) => ok(json!(s)),
+                    Err(e) => erro(&format!("utf-8: {e}")),
+                },
                 Err(e) => erro(&e),
             }
         }
@@ -231,10 +304,23 @@ mod tests {
     #[test]
     fn rewrite_preserva_eol_e_erros() {
         let c = json!({"a": "9"});
-        let o = rewrite_fields(b"---\r\na: 1\r\nb: 2\r\n---\r\ncorpo\r\n", c.as_object().unwrap()).unwrap();
+        let o = rewrite_fields(
+            b"---\r\na: 1\r\nb: 2\r\n---\r\ncorpo\r\n",
+            c.as_object().unwrap(),
+        )
+        .unwrap();
         assert_eq!(o, b"---\r\na: 9\r\nb: 2\r\n---\r\ncorpo\r\n");
-        assert_eq!(rewrite_fields(b"x", c.as_object().unwrap()).unwrap_err(), "SP sem frontmatter");
-        assert_eq!(rewrite_fields(b"---\na: 1\n", c.as_object().unwrap()).unwrap_err(), "frontmatter sem fecho");
-        assert_eq!(rewrite_fields(b"---\nb: 1\n---\n", c.as_object().unwrap()).unwrap_err(), "frontmatter sem a");
+        assert_eq!(
+            rewrite_fields(b"x", c.as_object().unwrap()).unwrap_err(),
+            "SP sem frontmatter"
+        );
+        assert_eq!(
+            rewrite_fields(b"---\na: 1\n", c.as_object().unwrap()).unwrap_err(),
+            "frontmatter sem fecho"
+        );
+        assert_eq!(
+            rewrite_fields(b"---\nb: 1\n---\n", c.as_object().unwrap()).unwrap_err(),
+            "frontmatter sem a"
+        );
     }
 }

@@ -3,7 +3,9 @@ use regex::Regex;
 use std::path::{Component, Path};
 
 fn comps(p: &Path) -> Vec<Component<'_>> {
-    p.components().filter(|c| !matches!(c, Component::CurDir)).collect()
+    p.components()
+        .filter(|c| !matches!(c, Component::CurDir))
+        .collect()
 }
 
 fn splitlines(t: &str) -> Vec<String> {
@@ -11,7 +13,12 @@ fn splitlines(t: &str) -> Vec<String> {
 }
 
 fn split_blocks(body: &[String], numbered: bool) -> Vec<String> {
-    let start = Regex::new(if numbered { r"^(\d+\. |### )" } else { r"^(- |### )" }).unwrap();
+    let start = Regex::new(if numbered {
+        r"^(\d+\. |### )"
+    } else {
+        r"^(- |### )"
+    })
+    .unwrap();
     let mut blocks: Vec<Vec<&str>> = Vec::new();
     for line in body {
         if start.is_match(line) {
@@ -20,7 +27,10 @@ fn split_blocks(body: &[String], numbered: bool) -> Vec<String> {
             b.push(line);
         }
     }
-    blocks.into_iter().map(|b| b.join("\n").trim_end_matches('\n').to_string()).collect()
+    blocks
+        .into_iter()
+        .map(|b| b.join("\n").trim_end_matches('\n').to_string())
+        .collect()
 }
 
 fn label(block: &str) -> String {
@@ -28,21 +38,41 @@ fn label(block: &str) -> String {
     if let Some(r) = first.strip_prefix("### ") {
         return r.trim().to_string();
     }
-    let bold = Regex::new(r"\*\*(.+?)\*\*").unwrap().captures(block).map(|c| c[1].to_string());
-    let text = bold.unwrap_or_else(|| Regex::new(r"^(- |\d+\. )").unwrap().replace(first, "").to_string());
+    let bold = Regex::new(r"\*\*(.+?)\*\*")
+        .unwrap()
+        .captures(block)
+        .map(|c| c[1].to_string());
+    let text = bold.unwrap_or_else(|| {
+        Regex::new(r"^(- |\d+\. )")
+            .unwrap()
+            .replace(first, "")
+            .to_string()
+    });
     let t = Regex::new(r"\s+").unwrap().replace_all(&text, " ");
-    t.trim().trim_end_matches(['.', ':']).chars().take(110).collect()
+    t.trim()
+        .trim_end_matches(['.', ':'])
+        .chars()
+        .take(110)
+        .collect()
 }
 
 fn executar(a: &Args) -> Result<String, String> {
     let (skill, refp) = (Path::new(&a.skill), Path::new(&a.refp));
     let bruto = std::fs::read(skill).map_err(|e| format!("{}: {e}", a.skill))?;
-    let texto = String::from_utf8(bruto).map_err(|e| e.to_string())?.replace("\r\n", "\n").replace('\r', "\n");
+    let texto = String::from_utf8(bruto)
+        .map_err(|e| e.to_string())?
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
     let lines = splitlines(&texto);
     let level = a.heading.split(' ').next().unwrap_or("").chars().count();
-    let begin = lines.iter().position(|l| *l == a.heading).ok_or("heading não encontrado")?;
+    let begin = lines
+        .iter()
+        .position(|l| *l == a.heading)
+        .ok_or("heading não encontrado")?;
     let fim = Regex::new(&format!(r"^#{{1,{level}}} ")).map_err(|e| e.to_string())?;
-    let end = (begin + 1..lines.len()).find(|&i| fim.is_match(&lines[i])).unwrap_or(lines.len());
+    let end = (begin + 1..lines.len())
+        .find(|&i| fim.is_match(&lines[i]))
+        .unwrap_or(lines.len());
     let blocks = split_blocks(&lines[begin + 1..end], a.numbered);
     if blocks.is_empty() {
         return Err("nenhum bloco encontrado".into());
@@ -51,13 +81,33 @@ fn executar(a: &Args) -> Result<String, String> {
     if rc.len() < sc.len() || rc[..sc.len()] != sc[..] {
         return Err("a referência não fica sob a pasta da skill".into());
     }
-    let rel: Vec<String> = rc[sc.len()..].iter().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    let rel: Vec<String> = rc[sc.len()..]
+        .iter()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
     let rel = rel.join("/");
     let n = blocks.len();
-    let index: Vec<String> = blocks.iter().enumerate().map(|(i, b)| format!("{}. {}", i + 1, label(b))).collect();
-    let mut rt = vec![format!("# {}", a.title), String::new(), format!("Movido de `SKILL.md` ({}); texto integral, {n} entradas.", a.heading), String::new()];
+    let index: Vec<String> = blocks
+        .iter()
+        .enumerate()
+        .map(|(i, b)| format!("{}. {}", i + 1, label(b)))
+        .collect();
+    let mut rt = vec![
+        format!("# {}", a.title),
+        String::new(),
+        format!(
+            "Movido de `SKILL.md` ({}); texto integral, {n} entradas.",
+            a.heading
+        ),
+        String::new(),
+    ];
     for (i, b) in blocks.iter().enumerate() {
-        rt.extend([format!("## {}. {}", i + 1, label(b)), String::new(), b.clone(), String::new()]);
+        rt.extend([
+            format!("## {}. {}", i + 1, label(b)),
+            String::new(),
+            b.clone(),
+            String::new(),
+        ]);
     }
     let ref_out = rt.join("\n");
     if !blocks.iter().all(|b| ref_out.contains(b.as_str())) {
@@ -74,7 +124,11 @@ fn executar(a: &Args) -> Result<String, String> {
     }
     std::fs::write(refp, ref_out).map_err(|e| e.to_string())?;
     std::fs::write(skill, out.join("\n")).map_err(|e| e.to_string())?;
-    Ok(format!("blocos={n} indice={} chars_movidos={total} linhas_skill={}\n", index.len(), out.len()))
+    Ok(format!(
+        "blocos={n} indice={} chars_movidos={total} linhas_skill={}\n",
+        index.len(),
+        out.len()
+    ))
 }
 
 struct Args {
@@ -94,7 +148,11 @@ fn parse(args: &[String]) -> Result<Args, String> {
             numbered = true;
         } else if a == "--title" {
             i += 1;
-            title = Some(args.get(i).ok_or("argument --title: expected one argument")?.clone());
+            title = Some(
+                args.get(i)
+                    .ok_or("argument --title: expected one argument")?
+                    .clone(),
+            );
         } else if let Some(v) = a.strip_prefix("--title=") {
             title = Some(v.to_string());
         } else if a.starts_with("--") && a.len() > 2 {
@@ -109,7 +167,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
         return Err("uso: skill-cut SKILL \"## Secção\" REF --title TXT [--numbered]".into());
     }
     let mut it = pos.into_iter();
-    Ok(Args { skill: it.next().unwrap(), heading: it.next().unwrap(), refp: it.next().unwrap(), title, numbered })
+    Ok(Args {
+        skill: it.next().unwrap(),
+        heading: it.next().unwrap(),
+        refp: it.next().unwrap(),
+        title,
+        numbered,
+    })
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {

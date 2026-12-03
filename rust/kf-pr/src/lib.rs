@@ -27,19 +27,34 @@ fn prefixo_ci(s: &str, p: &str) -> Option<usize> {
 }
 
 fn abre_seccao(t: &str) -> bool {
-    t.strip_prefix("##").and_then(|r| r.chars().next()).is_some_and(is_space)
+    t.strip_prefix("##")
+        .and_then(|r| r.chars().next())
+        .is_some_and(is_space)
 }
 
 /// Corpo (sem `strip`) da primeira secção `## <titulo>...` até ao próximo `## `; prefixo sem distinguir maiúsculas.
 pub fn seccao_bruta(texto: &str, titulo: &str) -> String {
-    let inicios: Vec<usize> = std::iter::once(0).chain(texto.match_indices('\n').map(|(i, _)| i + 1)).collect();
+    let inicios: Vec<usize> = std::iter::once(0)
+        .chain(texto.match_indices('\n').map(|(i, _)| i + 1))
+        .collect();
     for &p in &inicios {
-        let Some(r) = texto[p..].strip_prefix("##") else { continue };
+        let Some(r) = texto[p..].strip_prefix("##") else {
+            continue;
+        };
         let r = r.trim_start_matches(is_space);
-        let Some(n) = prefixo_ci(r, titulo) else { continue };
-        let Some(nl) = r[n..].find('\n') else { continue };
+        let Some(n) = prefixo_ci(r, titulo) else {
+            continue;
+        };
+        let Some(nl) = r[n..].find('\n') else {
+            continue;
+        };
         let ini = texto.len() - r.len() + n + nl + 1;
-        let fim = inicios.iter().copied().filter(|&s| s >= ini).find(|&s| abre_seccao(&texto[s..])).unwrap_or(texto.len());
+        let fim = inicios
+            .iter()
+            .copied()
+            .filter(|&s| s >= ini)
+            .find(|&s| abre_seccao(&texto[s..]))
+            .unwrap_or(texto.len());
         return texto[ini..fim].to_string();
     }
     String::new()
@@ -56,12 +71,18 @@ fn seccao(texto: &str, titulos: &[&str]) -> String {
 }
 
 fn campo(texto: &str, chave: &str) -> String {
-    frontmatter::parse(texto).ok().and_then(|f| f.get(chave).map(str::to_string)).and_then(|v| v.split_whitespace().next().map(str::to_string)).unwrap_or_default()
+    frontmatter::parse(texto)
+        .ok()
+        .and_then(|f| f.get(chave).map(str::to_string))
+        .and_then(|v| v.split_whitespace().next().map(str::to_string))
+        .unwrap_or_default()
 }
 
 /// Texto entre as cercas `---` do frontmatter ("" se não há ou não fecha).
 fn bloco(texto: &str) -> &str {
-    let Some(resto) = texto.strip_prefix("---\n") else { return "" };
+    let Some(resto) = texto.strip_prefix("---\n") else {
+        return "";
+    };
     resto.find("\n---").map_or("", |i| &resto[..i])
 }
 
@@ -70,7 +91,14 @@ fn provas_e_gates(sp: &str) -> Vec<String> {
     let rx = Regex::new(r"[\w./\\-]*proofs[/\\][\w./\-]+").unwrap();
     let caminhos: BTreeSet<&str> = rx.find_iter(sp).map(|m| m.as_str()).collect();
     if !caminhos.is_empty() {
-        linhas.push(format!("Provas: {}", caminhos.iter().map(|c| format!("`{c}`")).collect::<Vec<_>>().join(", ")));
+        linhas.push(format!(
+            "Provas: {}",
+            caminhos
+                .iter()
+                .map(|c| format!("`{c}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
     }
     let mut cmds = Vec::new();
     let mut resto = bloco(sp);
@@ -91,33 +119,67 @@ fn provas_e_gates(sp: &str) -> Vec<String> {
 }
 
 fn git_ramos(repo: &str) -> String {
-    Command::new("git").args(["-C", repo, "branch", "-r"]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+    Command::new("git")
+        .args(["-C", repo, "branch", "-r"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default()
 }
 
 /// `(base, candidatos)`: ramos remotos main/master/dev; base só se houver exatamente um.
 pub fn base_de(saida: &str) -> (Option<String>, Vec<String>) {
-    let nomes: BTreeSet<&str> = saida.lines().filter(|l| l.contains('/') && !l.contains("->")).filter_map(|l| strip(l).split_once('/').map(|x| x.1)).collect();
-    let cand: Vec<String> = ["main", "master", "dev"].iter().filter(|b| nomes.contains(*b)).map(|b| b.to_string()).collect();
-    (if cand.len() == 1 { Some(cand[0].clone()) } else { None }, cand)
+    let nomes: BTreeSet<&str> = saida
+        .lines()
+        .filter(|l| l.contains('/') && !l.contains("->"))
+        .filter_map(|l| strip(l).split_once('/').map(|x| x.1))
+        .collect();
+    let cand: Vec<String> = ["main", "master", "dev"]
+        .iter()
+        .filter(|b| nomes.contains(*b))
+        .map(|b| b.to_string())
+        .collect();
+    (
+        if cand.len() == 1 {
+            Some(cand[0].clone())
+        } else {
+            None
+        },
+        cand,
+    )
 }
 
 fn audit_kaizen(repo: &str) -> Option<String> {
     if !Path::new(repo).join("bin").join("kaizen.js").is_file() {
         return None;
     }
-    match Command::new("node").args(["bin/kaizen.js", "audit", "."]).current_dir(repo).output() {
+    match Command::new("node")
+        .args(["bin/kaizen.js", "audit", "."])
+        .current_dir(repo)
+        .output()
+    {
         Ok(o) if o.status.success() => None,
         Ok(o) => {
-            let t = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+            let t = format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            );
             let t = strip(&t);
-            Some(if t.is_empty() { format!("rc {}", o.status.code().unwrap_or(-1)) } else { t.to_string() })
+            Some(if t.is_empty() {
+                format!("rc {}", o.status.code().unwrap_or(-1))
+            } else {
+                t.to_string()
+            })
         }
         Err(e) => Some(e.to_string()),
     }
 }
 
 fn lista(d: &Value, chave: &str) -> Vec<String> {
-    d.get(chave).and_then(Value::as_array).map(|a| a.iter().map(pystr).collect()).unwrap_or_default()
+    d.get(chave)
+        .and_then(Value::as_array)
+        .map(|a| a.iter().map(pystr).collect())
+        .unwrap_or_default()
 }
 
 /// «Como validar», «Como reverter» e as imagens do pacote `provas.json` (vazio sem pacote).
@@ -126,18 +188,31 @@ pub fn bloco_provas(pasta: &str, url_base: &str) -> Result<String, String> {
     if !f.is_file() {
         return Ok(String::new());
     }
-    let d: Value = serde_json::from_str(&std::fs::read_to_string(&f).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let d: Value = serde_json::from_str(&std::fs::read_to_string(&f).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
     let mut out: Vec<String> = vec!["## Como validar".into()];
     out.extend(lista(&d, "experimentar").iter().map(|c| format!("- `{c}`")));
     out.extend(["".into(), "## Como reverter".into()]);
     out.extend(lista(&d, "reverter").iter().map(|c| format!("- `{c}`")));
     out.push("".into());
-    if let Some(imgs) = d.get("imagens").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+    if let Some(imgs) = d
+        .get("imagens")
+        .and_then(Value::as_array)
+        .filter(|a| !a.is_empty())
+    {
         out.push("## Imagens".into());
         for im in imgs {
-            let g = |k: &str| im.get(k).map(pystr).ok_or_else(|| format!("KeyError: '{k}'"));
+            let g = |k: &str| {
+                im.get(k)
+                    .map(pystr)
+                    .ok_or_else(|| format!("KeyError: '{k}'"))
+            };
             let (fich, leg, tipo) = (g("ficheiro")?, g("legenda")?, g("tipo")?);
-            let alvo = if url_base.is_empty() { fich } else { format!("{}/{fich}?raw=true", url_base.trim_end_matches('/')) };
+            let alvo = if url_base.is_empty() {
+                fich
+            } else {
+                format!("{}/{fich}?raw=true", url_base.trim_end_matches('/'))
+            };
             out.push(format!("**{leg}** ({tipo})\n\n![{leg}]({alvo})\n"));
         }
     }
@@ -152,66 +227,161 @@ fn pystr(v: &Value) -> String {
         Value::String(s) => s.clone(),
         Value::Number(n) if n.is_f64() => {
             let f = n.as_f64().unwrap_or(0.0);
-            if f.fract() == 0.0 && f.abs() < 1e16 { format!("{f:.1}") } else { f.to_string() }
+            if f.fract() == 0.0 && f.abs() < 1e16 {
+                format!("{f:.1}")
+            } else {
+                f.to_string()
+            }
         }
         o => o.to_string(),
     }
 }
 
 /// `(corpo, completo)`.
-pub fn corpo(sp: &str, review: &Value, auditoria: Option<&str>, pacote: &str, url_base: &str) -> Result<(String, bool), String> {
+pub fn corpo(
+    sp: &str,
+    review: &Value,
+    auditoria: Option<&str>,
+    pacote: &str,
+    url_base: &str,
+) -> Result<(String, bool), String> {
     let mut feito = {
         let o = seccao(sp, &["3. Objective", "Objective"]);
-        if o.is_empty() { seccao(sp, &["Progresso"]) } else { o }
+        if o.is_empty() {
+            seccao(sp, &["Progresso"])
+        } else {
+            o
+        }
     };
     let progresso = seccao(sp, &["Progresso"]);
     if !progresso.is_empty() && !feito.contains(&progresso) {
         feito = strip(&format!("{feito}\n\n{progresso}")).to_string();
     }
     let decisoes = seccao(sp, &["Decisões", "Decisoes"]);
-    let por_fazer = Some(seccao(sp, &["Por fazer"])).filter(|s| !s.is_empty()).unwrap_or_else(|| "Nada em aberto.".into());
+    let por_fazer = Some(seccao(sp, &["Por fazer"]))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Nada em aberto.".into());
     let mut partes = vec![seccao(sp, &["Prova de done", "Prova"])];
     partes.extend(provas_e_gates(sp));
     if let Some(a) = auditoria {
         let a = strip(a);
-        partes.push(format!("Auditoria: {}", if a.is_empty() { "sem achados" } else { a }));
+        partes.push(format!(
+            "Auditoria: {}",
+            if a.is_empty() { "sem achados" } else { a }
+        ));
     }
     if review.as_object().is_some_and(|o| !o.is_empty()) {
         let g = |k: &str| review.get(k).map_or("None".to_string(), pystr);
-        partes.push(format!("Review: {} ao fim de {} iteração(ões)", g("veredicto"), g("iteracao")));
+        partes.push(format!(
+            "Review: {} ao fim de {} iteração(ões)",
+            g("veredicto"),
+            g("iteracao")
+        ));
     }
-    let prova = partes.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n");
+    let prova = partes
+        .into_iter()
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
     let mut tpl = TEMPLATE.replace("\r\n", "\n");
-    for (k, v) in [("feito", feito.as_str()), ("decisoes", if decisoes.is_empty() { "Sem decisões registadas." } else { &decisoes }), ("por_fazer", &por_fazer), ("prova", &prova)] {
+    for (k, v) in [
+        ("feito", feito.as_str()),
+        (
+            "decisoes",
+            if decisoes.is_empty() {
+                "Sem decisões registadas."
+            } else {
+                &decisoes
+            },
+        ),
+        ("por_fazer", &por_fazer),
+        ("prova", &prova),
+    ] {
         tpl = tpl.replace(&format!("{{{k}}}"), v);
     }
-    let visuais = if pacote.is_empty() { String::new() } else { bloco_provas(pacote, url_base)? };
-    tpl = if tpl.contains("{provas_visuais}") { tpl.replace("{provas_visuais}", &visuais) } else { format!("{}\n\n{visuais}", tpl.trim_end_matches(is_space)) };
+    let visuais = if pacote.is_empty() {
+        String::new()
+    } else {
+        bloco_provas(pacote, url_base)?
+    };
+    tpl = if tpl.contains("{provas_visuais}") {
+        tpl.replace("{provas_visuais}", &visuais)
+    } else {
+        format!("{}\n\n{visuais}", tpl.trim_end_matches(is_space))
+    };
     let atrib = Regex::new(r"(?im)^.*(co-authored-by|generated with).*\n?").unwrap();
     let t = atrib.replace_all(&tpl, "");
-    Ok((format!("{}\n", t.trim_end_matches(is_space)), !feito.is_empty() && !prova.is_empty()))
+    Ok((
+        format!("{}\n", t.trim_end_matches(is_space)),
+        !feito.is_empty() && !prova.is_empty(),
+    ))
 }
 
 fn py_list(v: &[String]) -> String {
-    format!("[{}]", v.iter().map(|s| kf_sp::pytext::repr(s)).collect::<Vec<_>>().join(", "))
+    format!(
+        "[{}]",
+        v.iter()
+            .map(|s| kf_sp::pytext::repr(s))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
 }
 
 fn ler(p: &str) -> Result<String, String> {
-    std::fs::read(p).map_err(|e| format!("{p}: {e}")).and_then(|b| String::from_utf8(b).map_err(|e| e.to_string())).map(|t| universal_newlines(&t))
+    std::fs::read(p)
+        .map_err(|e| format!("{p}: {e}"))
+        .and_then(|b| String::from_utf8(b).map_err(|e| e.to_string()))
+        .map(|t| universal_newlines(&t))
 }
 
 /// `kf pr-corpo <SP.md> --review <estado.json> ...` → `(stdout, stderr, rc)`.
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
-        Opt { nome: "review", valor: true, obrigatoria: true },
-        Opt { nome: "auditoria", valor: true, obrigatoria: false },
-        Opt { nome: "repo", valor: true, obrigatoria: false },
-        Opt { nome: "titulo", valor: true, obrigatoria: false },
-        Opt { nome: "base", valor: true, obrigatoria: false },
-        Opt { nome: "pacote", valor: true, obrigatoria: false },
-        Opt { nome: "url-base", valor: true, obrigatoria: false },
-        Opt { nome: "criar", valor: false, obrigatoria: false },
-        Opt { nome: "dry-run", valor: false, obrigatoria: false },
+        Opt {
+            nome: "review",
+            valor: true,
+            obrigatoria: true,
+        },
+        Opt {
+            nome: "auditoria",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "repo",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "titulo",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "base",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "pacote",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "url-base",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "criar",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "dry-run",
+            valor: false,
+            obrigatoria: false,
+        },
     ];
     let a = match parse(args, &opts, &["sp"], 1, 1) {
         Ok(a) => a,
@@ -223,7 +393,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(t) => t,
         Err(e) => return erro(e),
     };
-    let review: Value = match ler(a.get("review").unwrap_or("")).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
+    let review: Value = match ler(a.get("review").unwrap_or(""))
+        .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+    {
         Ok(v) => v,
         Err(e) => return erro(e),
     };
@@ -235,7 +407,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return erro(e),
     };
     let repo = a.get("repo").unwrap_or(".");
-    let (texto, completo) = match corpo(&sp, &review, pent.as_deref(), a.get("pacote").unwrap_or(""), a.get("url-base").unwrap_or("")) {
+    let (texto, completo) = match corpo(
+        &sp,
+        &review,
+        pent.as_deref(),
+        a.get("pacote").unwrap_or(""),
+        a.get("url-base").unwrap_or(""),
+    ) {
         Ok(x) => x,
         Err(e) => return erro(e),
     };
@@ -244,7 +422,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Some(b) => (Some(b.to_string()), vec![b.to_string()]),
         None => base_de(&git_ramos(repo)),
     };
-    let mut err = format!("Base: {}\n", base.clone().unwrap_or_else(|| format!("ambígua {}", py_list(&cand))));
+    let mut err = format!(
+        "Base: {}\n",
+        base.clone()
+            .unwrap_or_else(|| format!("ambígua {}", py_list(&cand)))
+    );
     if a.flag("dry-run") || !a.flag("criar") {
         return (out, err, 0);
     }
@@ -260,19 +442,47 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let pol = campo(&sp, "pr");
     if pol == "pergunta" {
-        return sai("PR: política `pergunta`, pedir confirmação ao utilizador\n".into(), 3);
+        return sai(
+            "PR: política `pergunta`, pedir confirmação ao utilizador\n".into(),
+            3,
+        );
     }
     if pol != "auto" {
-        return sai(format!("PR não criado: política `{}`\n", if pol.is_empty() { "em falta" } else { &pol }), 4);
+        return sai(
+            format!(
+                "PR não criado: política `{}`\n",
+                if pol.is_empty() { "em falta" } else { &pol }
+            ),
+            4,
+        );
     }
     let Some(base) = base else {
-        return sai(format!("PR não criado: base ambígua ou desconhecida {}, pedir ao user ou usar --base\n", py_list(&cand)), 6);
+        return sai(
+            format!(
+                "PR não criado: base ambígua ou desconhecida {}, pedir ao user ou usar --base\n",
+                py_list(&cand)
+            ),
+            6,
+        );
     };
     if let Some(h) = audit_kaizen(repo) {
-        return sai(format!("PR recusado: kaizen audit com hits, corrigir antes de abrir\n{h}\n"), 1);
+        return sai(
+            format!("PR recusado: kaizen audit com hits, corrigir antes de abrir\n{h}\n"),
+            1,
+        );
     }
-    let titulo = a.get("titulo").map(str::to_string).unwrap_or_else(|| Some(campo(&sp, "slug")).filter(|s| !s.is_empty()).unwrap_or_else(|| "PR".into()));
-    match Command::new("gh").args(["pr", "create", "--base", &base, "--title", &titulo, "--body", &texto]).current_dir(repo).status() {
+    let titulo = a.get("titulo").map(str::to_string).unwrap_or_else(|| {
+        Some(campo(&sp, "slug"))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "PR".into())
+    });
+    match Command::new("gh")
+        .args([
+            "pr", "create", "--base", &base, "--title", &titulo, "--body", &texto,
+        ])
+        .current_dir(repo)
+        .status()
+    {
         Ok(s) => sai(String::new(), s.code().unwrap_or(1)),
         Err(e) => sai(format!("ERRO: {e}\n"), 1),
     }
@@ -288,12 +498,20 @@ mod tests {
     fn seccao_por_prefixo_sem_caixa() {
         assert_eq!(strip(&seccao_bruta(SP, "decisões")), "- Usar X.");
         assert_eq!(seccao_bruta(SP, "Inexistente"), "");
-        assert_eq!(strip(&seccao_bruta("## A\n### sub\nx\n## B\ny", "A")), "### sub\nx");
+        assert_eq!(
+            strip(&seccao_bruta("## A\n### sub\nx\n## B\ny", "A")),
+            "### sub\nx"
+        );
     }
 
     #[test]
     fn base_unica_e_ambigua() {
-        assert_eq!(base_de("  origin/HEAD -> origin/main\n  origin/main\n  origin/feat\n").0.as_deref(), Some("main"));
+        assert_eq!(
+            base_de("  origin/HEAD -> origin/main\n  origin/main\n  origin/feat\n")
+                .0
+                .as_deref(),
+            Some("main")
+        );
         let (b, c) = base_de("  origin/main\n  origin/master\n  origin/dev\n");
         assert!(b.is_none());
         assert_eq!(c, ["main", "master", "dev"]);
@@ -303,13 +521,19 @@ mod tests {
     fn corpo_completo_sem_atribuicao() {
         let r: Value = serde_json::json!({"veredicto": "APROVADO", "iteracao": 2});
         let (t, ok) = corpo(&format!("{SP}\nCo-Authored-By: bot\n"), &r, None, "", "").unwrap();
-        assert!(ok && t.contains("Review: APROVADO ao fim de 2 iteração(ões)") && !t.contains("Co-Authored"));
+        assert!(
+            ok && t.contains("Review: APROVADO ao fim de 2 iteração(ões)")
+                && !t.contains("Co-Authored")
+        );
         assert!(t.contains("## O que ficou por fazer\nNada em aberto."));
     }
 
     #[test]
     fn gates_e_provas() {
-        let sp = format!("{}\n", SP.replace("slug: demo", "slug: demo\ngates:\n  - cmd: python -I x.py")) + "Ver proofs/a.txt\n";
+        let sp = format!(
+            "{}\n",
+            SP.replace("slug: demo", "slug: demo\ngates:\n  - cmd: python -I x.py")
+        ) + "Ver proofs/a.txt\n";
         let l = provas_e_gates(&sp);
         assert_eq!(l, ["Provas: `proofs/a.txt`", "Gates: `python -I x.py`"]);
     }

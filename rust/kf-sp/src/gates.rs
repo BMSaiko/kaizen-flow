@@ -27,7 +27,10 @@ fn proibicoes() -> &'static Proibicoes {
                 (r(r"\bgit\s+reset\s+--hard\b"), "git reset --hard"),
                 (r(r"\bgit\s+clean\b.*\s-\w*f"), "git clean -f"),
                 (r(r"\bgit\s+add\s+(-A\b|--all\b|\.(\s|$))"), "git add -A/."),
-                (r(r"\.env(\.|\b)|\.(key|pem|p12|pfx)\b|\bid_rsa|\bsecrets?\.|\.secrets"), "leitura de segredos"),
+                (
+                    r(r"\.env(\.|\b)|\.(key|pem|p12|pfx)\b|\bid_rsa|\bsecrets?\.|\.secrets"),
+                    "leitura de segredos",
+                ),
             ],
         }
     })
@@ -42,7 +45,8 @@ fn tem_force(cmd: &str) -> bool {
     cmd.match_indices("--force").any(|(i, m)| {
         let antes = cmd[..i].chars().next_back();
         let depois = cmd[i + m.len()..].chars().next();
-        !antes.is_some_and(|c| palavra(c) || c == '-') && !depois.is_some_and(|c| palavra(c) || c == '-')
+        !antes.is_some_and(|c| palavra(c) || c == '-')
+            && !depois.is_some_and(|c| palavra(c) || c == '-')
     })
 }
 
@@ -52,7 +56,10 @@ pub fn forbidden(cmd: &str) -> Option<&'static str> {
     if tem_force(cmd) || p.force_git.is_match(cmd) {
         return Some("--force");
     }
-    p.outras.iter().find(|(rx, _)| rx.is_match(cmd)).map(|(_, nome)| *nome)
+    p.outras
+        .iter()
+        .find(|(rx, _)| rx.is_match(cmd))
+        .map(|(_, nome)| *nome)
 }
 
 /// Valor de `^\s*-\s*cmd:\s*(.*?)\s*$` numa linha, se casa.
@@ -68,17 +75,24 @@ pub fn parse_gates(texto: &str) -> Vec<Gate> {
     let mut em_gates = false;
     for linha in linhas(texto) {
         if !em_gates {
-            em_gates = linha.strip_prefix("gates:").is_some_and(|r| strip(r).is_empty());
+            em_gates = linha
+                .strip_prefix("gates:")
+                .is_some_and(|r| strip(r).is_empty());
             continue;
         }
-        if linha.strip_prefix("gates:").is_some_and(|r| strip(r).is_empty()) {
+        if linha
+            .strip_prefix("gates:")
+            .is_some_and(|r| strip(r).is_empty())
+        {
             continue;
         }
         if linha.chars().next().is_some_and(|c| !is_space(c)) {
             break;
         }
         if let Some(cmd) = comando(linha) {
-            gates.push(Gate { cmd: cmd.to_string() });
+            gates.push(Gate {
+                cmd: cmd.to_string(),
+            });
         }
     }
     gates
@@ -124,7 +138,14 @@ mod tests {
 
     #[test]
     fn permitidos_parecidos() {
-        for ok in ["a --force-with-lease", "a --no-force", "git add src", "echo .environment", "echo .keyboard", "cargo test"] {
+        for ok in [
+            "a --force-with-lease",
+            "a --no-force",
+            "git add src",
+            "echo .environment",
+            "echo .keyboard",
+            "cargo test",
+        ] {
             assert_eq!(forbidden(ok), None, "{ok}");
         }
     }
@@ -141,9 +162,15 @@ mod tests {
     #[test]
     fn problemas_vazio_duplicado_proibido() {
         let g = |s: &str| Gate { cmd: s.to_string() };
-        assert_eq!(problems(&[g("npm test"), g("npm test")]), vec!["gate 2: comando duplicado 'npm test'"]);
+        assert_eq!(
+            problems(&[g("npm test"), g("npm test")]),
+            vec!["gate 2: comando duplicado 'npm test'"]
+        );
         assert_eq!(problems(&[g("")]), vec!["gate 1: comando vazio"]);
-        assert_eq!(problems(&[g("git reset --hard")]), vec!["gate 1: comando proibido (git reset --hard): git reset --hard"]);
+        assert_eq!(
+            problems(&[g("git reset --hard")]),
+            vec!["gate 1: comando proibido (git reset --hard): git reset --hard"]
+        );
         assert!(problems(&[g("cargo test")]).is_empty());
     }
 }

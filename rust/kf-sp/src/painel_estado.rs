@@ -1,6 +1,7 @@
 use crate::estado_base::{
-    apply_fields, check_fields, find, is_final, name, new_sp, queue_dirs, queue_id, read_json, read_sp, slug as check_slug,
-    sp_files, stem, ts, Fields, ReadError, StateError, STATES, UNREADABLE,
+    apply_fields, check_fields, find, is_final, name, new_sp, queue_dirs, queue_id, read_json,
+    read_sp, slug as check_slug, sp_files, stem, ts, Fields, ReadError, StateError, STATES,
+    UNREADABLE,
 };
 use chrono::NaiveDateTime;
 use serde_json::{json, Map, Value};
@@ -37,7 +38,9 @@ pub fn root(root: Option<&Path>) -> PathBuf {
             return PathBuf::from(env);
         }
     }
-    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".claude").join("sp-fila")
+    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+        .join(".claude")
+        .join("sp-fila")
 }
 
 fn io_err(e: impl std::fmt::Display) -> StateError {
@@ -45,7 +48,10 @@ fn io_err(e: impl std::fmt::Display) -> StateError {
 }
 
 fn state_of(sp: &Map<String, Value>) -> String {
-    sp.get("estado").and_then(|v| v.as_str()).unwrap_or_default().to_string()
+    sp.get("estado")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string()
 }
 
 pub fn active_count(root: &Path) -> usize {
@@ -62,7 +68,10 @@ pub fn active_count(root: &Path) -> usize {
     n
 }
 
-pub fn exclusive<T>(root_arg: Option<&Path>, f: impl FnOnce(&Path) -> Result<T, StateError>) -> Result<T, StateError> {
+pub fn exclusive<T>(
+    root_arg: Option<&Path>,
+    f: impl FnOnce(&Path) -> Result<T, StateError>,
+) -> Result<T, StateError> {
     let r = root(root_arg);
     std::fs::create_dir_all(&r).map_err(io_err)?;
     kf_disco::bloqueio(&r.join("estado"), LOCK_WAIT_S, || f(&r)).map_err(StateError::new)?
@@ -72,7 +81,10 @@ fn save(path: &Path, value: &Value) -> Result<(), StateError> {
     kf_disco::guardar(path, value).map_err(StateError::new)
 }
 
-fn read_json_or(path: &Path, not_found: impl FnOnce() -> StateError) -> Result<Map<String, Value>, StateError> {
+fn read_json_or(
+    path: &Path,
+    not_found: impl FnOnce() -> StateError,
+) -> Result<Map<String, Value>, StateError> {
     match read_json(path) {
         Ok(m) => Ok(m),
         Err(ReadError::NotFound) => Err(not_found()),
@@ -112,7 +124,10 @@ pub fn create_queue(
         let d = r.join(&fid);
         std::fs::create_dir(&d).map_err(io_err)?;
         for s in order {
-            save(&d.join(format!("{s}.json")), &Value::Object(new_sp(&fid, s, now)))?;
+            save(
+                &d.join(format!("{s}.json")),
+                &Value::Object(new_sp(&fid, s, now)),
+            )?;
         }
         let queue = json!({
             "fila": fid, "programa": program, "modo": mode, "limites": limits.unwrap_or_default(),
@@ -135,7 +150,9 @@ pub fn register(
     let fields = check_fields(fields)?;
     exclusive(root_arg, |r| {
         let d = r.join(queue);
-        let mut queue_data = read_json_or(&d.join("fila.json"), || StateError::new(format!("fila desconhecida: {queue}")))?;
+        let mut queue_data = read_json_or(&d.join("fila.json"), || {
+            StateError::new(format!("fila desconhecida: {queue}"))
+        })?;
         let p = d.join(format!("{slug}.json"));
         let mut sp = match read_sp(&p) {
             Ok(sp) => sp,
@@ -145,7 +162,9 @@ pub fn register(
         apply_fields(&mut sp, &fields);
         sp.insert("atualizado".to_string(), Value::String(ts(now)));
         save(&p, &Value::Object(sp.clone()))?;
-        let order = queue_data.entry("ordem").or_insert_with(|| Value::Array(Vec::new()));
+        let order = queue_data
+            .entry("ordem")
+            .or_insert_with(|| Value::Array(Vec::new()));
         if let Value::Array(list) = order {
             if !list.iter().any(|v| v.as_str() == Some(slug)) {
                 list.push(Value::String(slug.to_string()));
@@ -156,13 +175,19 @@ pub fn register(
     })
 }
 
-pub fn read_sp_of(queue: &str, slug: &str, root_arg: Option<&Path>) -> Result<Map<String, Value>, StateError> {
+pub fn read_sp_of(
+    queue: &str,
+    slug: &str,
+    root_arg: Option<&Path>,
+) -> Result<Map<String, Value>, StateError> {
     name(queue, "fila")?;
     check_slug(slug)?;
     let p = root(root_arg).join(queue).join(format!("{slug}.json"));
     match read_sp(&p) {
         Ok(sp) => Ok(sp),
-        Err(ReadError::NotFound) => Err(StateError::new(format!("slug desconhecido: {slug} (fila {queue})"))),
+        Err(ReadError::NotFound) => Err(StateError::new(format!(
+            "slug desconhecido: {slug} (fila {queue})"
+        ))),
         Err(ReadError::State(e)) => Err(e),
     }
 }
@@ -170,7 +195,9 @@ pub fn read_sp_of(queue: &str, slug: &str, root_arg: Option<&Path>) -> Result<Ma
 pub fn read_queue(queue: &str, root_arg: Option<&Path>) -> Result<Value, StateError> {
     name(queue, "fila")?;
     let d = root(root_arg).join(queue);
-    let data = read_json_or(&d.join("fila.json"), || StateError::new(format!("fila desconhecida: {queue}")))?;
+    let data = read_json_or(&d.join("fila.json"), || {
+        StateError::new(format!("fila desconhecida: {queue}"))
+    })?;
     let mut sps: Vec<(String, Map<String, Value>)> = Vec::new();
     for p in sp_files(&d) {
         match read_sp(&p) {
@@ -182,7 +209,11 @@ pub fn read_queue(queue: &str, root_arg: Option<&Path>) -> Result<Value, StateEr
     let order: Vec<String> = data
         .get("ordem")
         .and_then(|v| v.as_array())
-        .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
         .unwrap_or_default();
     let mut out = Map::new();
     for s in order.iter().filter(|s| sps.iter().any(|(n, _)| n == *s)) {
@@ -230,7 +261,9 @@ pub fn transition(
         name(q, "fila")?;
     }
     if !root(root_arg).is_dir() {
-        return Err(StateError::new(format!("slug desconhecido: {slug} (nenhuma fila o regista)")));
+        return Err(StateError::new(format!(
+            "slug desconhecido: {slug} (nenhuma fila o regista)"
+        )));
     }
     exclusive(root_arg, |r| {
         let fid = match queue {
@@ -241,14 +274,19 @@ pub fn transition(
         let mut sp = match read_sp(&p) {
             Ok(sp) => sp,
             Err(ReadError::NotFound) => {
-                return Err(StateError::new(format!("slug desconhecido: {slug} (fila {fid})")));
+                return Err(StateError::new(format!(
+                    "slug desconhecido: {slug} (fila {fid})"
+                )));
             }
             Err(ReadError::State(e)) => return Err(e),
         };
         let current = state_of(&sp);
-        let allowed = transitions(&current).contains(&state) || (force_done && state == "done" && current == "bloqueado");
+        let allowed = transitions(&current).contains(&state)
+            || (force_done && state == "done" && current == "bloqueado");
         if state != current && !allowed {
-            return Err(StateError::new(format!("transição inválida: {slug} {current} → {state}")));
+            return Err(StateError::new(format!(
+                "transição inválida: {slug} {current} → {state}"
+            )));
         }
         if is_active(state) && !is_active(&current) && active_count(r) >= MAX_PARALLEL {
             return Err(StateError::no_slot(format!(
@@ -258,15 +296,27 @@ pub fn transition(
         let now_ts = ts(now);
         apply_fields(&mut sp, &fields);
         if msg.is_some() || state != current {
-            sp.insert("msg".to_string(), msg.map_or(Value::Null, |m| Value::String(m.to_string())));
+            sp.insert(
+                "msg".to_string(),
+                msg.map_or(Value::Null, |m| Value::String(m.to_string())),
+            );
         }
-        let started = sp.get("inicio").is_some_and(|v| !v.is_null() && v.as_str() != Some(""));
+        let started = sp
+            .get("inicio")
+            .is_some_and(|v| !v.is_null() && v.as_str() != Some(""));
         if state == "pendente" {
             sp.insert("inicio".to_string(), Value::Null);
         } else if state == "a-correr" && !started {
             sp.insert("inicio".to_string(), Value::String(now_ts.clone()));
         }
-        sp.insert("fim".to_string(), if is_final(state) { Value::String(now_ts.clone()) } else { Value::Null });
+        sp.insert(
+            "fim".to_string(),
+            if is_final(state) {
+                Value::String(now_ts.clone())
+            } else {
+                Value::Null
+            },
+        );
         sp.insert("estado".to_string(), Value::String(state.to_string()));
         sp.insert("atualizado".to_string(), Value::String(now_ts));
         save(&p, &Value::Object(sp.clone()))?;
@@ -296,7 +346,10 @@ pub fn queues(root_arg: Option<&Path>) -> Vec<Value> {
             Ok(m) => m,
             Err(_) => {
                 let mut m = Map::new();
-                m.insert("erro".to_string(), Value::String(format!("fila.json {UNREADABLE}")));
+                m.insert(
+                    "erro".to_string(),
+                    Value::String(format!("fila.json {UNREADABLE}")),
+                );
                 m
             }
         };
@@ -308,16 +361,26 @@ pub fn queues(root_arg: Option<&Path>) -> Vec<Value> {
                 Ok(sp) => sps.push((s, Value::Object(sp))),
                 Err(ReadError::NotFound) => {}
                 Err(ReadError::State(_)) => {
-                    sps.push((s.clone(), json!({"slug": s, "fila": dir_name, "estado": UNREADABLE})));
+                    sps.push((
+                        s.clone(),
+                        json!({"slug": s, "fila": dir_name, "estado": UNREADABLE}),
+                    ));
                 }
             }
         }
         let order: Vec<String> = data
             .get("ordem")
             .and_then(|v| v.as_array())
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(String::from))
+                    .collect()
+            })
             .unwrap_or_default();
-        let ordered: Vec<String> = order.into_iter().filter(|s| sps.iter().any(|(n, _)| n == s)).collect();
+        let ordered: Vec<String> = order
+            .into_iter()
+            .filter(|s| sps.iter().any(|(n, _)| n == s))
+            .collect();
         let mut list: Vec<Value> = Vec::new();
         for s in &ordered {
             list.push(sps.iter().find(|(n, _)| n == s).unwrap().1.clone());
@@ -349,9 +412,13 @@ pub fn active_queues(root_arg: Option<&Path>) -> Vec<Value> {
     queues(root_arg)
         .into_iter()
         .filter(|f| {
-            f.get("sps")
-                .and_then(|v| v.as_array())
-                .is_some_and(|sps| sps.iter().any(|sp| !sp.get("estado").and_then(|v| v.as_str()).is_some_and(is_final)))
+            f.get("sps").and_then(|v| v.as_array()).is_some_and(|sps| {
+                sps.iter().any(|sp| {
+                    !sp.get("estado")
+                        .and_then(|v| v.as_str())
+                        .is_some_and(is_final)
+                })
+            })
         })
         .collect()
 }

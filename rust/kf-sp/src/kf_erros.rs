@@ -46,7 +46,12 @@ impl Erro {
         if !ec_exact().is_match(ec) {
             return Err(format!("invalid EC code: {ec:?} (form EC-NNN)"));
         }
-        for (name, value) in [("what", what), ("why", why), ("state", state), ("next", next)] {
+        for (name, value) in [
+            ("what", what),
+            ("why", why),
+            ("state", state),
+            ("next", next),
+        ] {
             if one_line(value).is_empty() {
                 return Err(format!("empty part in message {ec}: {name}"));
             }
@@ -115,8 +120,12 @@ pub fn catalog_path(env_catalog: Option<&str>, repo_root: Option<&Path>) -> Opti
 pub fn catalog_ecs(path: Option<&Path>) -> std::collections::BTreeSet<String> {
     let mut out = std::collections::BTreeSet::new();
     let Some(path) = path else { return out };
-    let Ok(raw) = std::fs::read_to_string(path) else { return out };
-    let Ok(data) = serde_json::from_str::<serde_json::Value>(&raw) else { return out };
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return out;
+    };
+    let Ok(data) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return out;
+    };
     if let Some(list) = data.get("edge_cases").and_then(|v| v.as_array()) {
         for item in list {
             if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
@@ -168,7 +177,10 @@ fn epoch_re() -> &'static Regex {
 
 fn clock_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
-    re(&C, r"(?i)(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\b")
+    re(
+        &C,
+        r"(?i)(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\b",
+    )
 }
 
 fn duration_re() -> &'static Regex {
@@ -181,7 +193,10 @@ fn duration_re() -> &'static Regex {
 
 fn unit_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
-    re(&C, r"(?i)(\d+)\s*(days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b")
+    re(
+        &C,
+        r"(?i)(\d+)\s*(days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b",
+    )
 }
 
 fn interval(interval_min: Option<i64>, env: Option<&str>) -> i64 {
@@ -198,7 +213,10 @@ fn interval(interval_min: Option<i64>, env: Option<&str>) -> i64 {
 }
 
 pub fn iso(dt: NaiveDateTime) -> String {
-    dt.with_nanosecond(0).unwrap_or(dt).format("%Y-%m-%dT%H:%M:%S").to_string()
+    dt.with_nanosecond(0)
+        .unwrap_or(dt)
+        .format("%Y-%m-%dT%H:%M:%S")
+        .to_string()
 }
 
 pub fn now_local() -> NaiveDateTime {
@@ -212,7 +230,10 @@ pub fn default_resume(now: NaiveDateTime, interval_min: Option<i64>, env: Option
 fn time_epoch(text: &str) -> Option<NaiveDateTime> {
     let caps = epoch_re().captures(text)?;
     let secs: i64 = caps[1].parse().ok()?;
-    Local.timestamp_opt(secs, 0).single().map(|d| d.naive_local())
+    Local
+        .timestamp_opt(secs, 0)
+        .single()
+        .map(|d| d.naive_local())
 }
 
 fn time_duration(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
@@ -221,7 +242,11 @@ fn time_duration(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     for unit in unit_re().captures_iter(&caps[1]) {
         let n: i64 = unit[1].parse().ok()?;
         let u = unit[2].to_lowercase();
-        let kind = if u.starts_with("mi") || u == "m" { 'm' } else { u.chars().next().unwrap() };
+        let kind = if u.starts_with("mi") || u == "m" {
+            'm'
+        } else {
+            u.chars().next().unwrap()
+        };
         total += match kind {
             'd' => Duration::days(n),
             'h' => Duration::hours(n),
@@ -236,7 +261,10 @@ fn time_clock(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     let caps = clock_re().captures(text)?;
     let mut h: u32 = caps[1].parse().ok()?;
     let mi: u32 = caps.get(2).map_or(Some(0), |m| m.as_str().parse().ok())?;
-    let ap = caps.get(3).map(|m| m.as_str().to_lowercase()).unwrap_or_default();
+    let ap = caps
+        .get(3)
+        .map(|m| m.as_str().to_lowercase())
+        .unwrap_or_default();
     if ap == "p" && h < 12 {
         h += 12;
     } else if ap == "a" && h == 12 {
@@ -244,13 +272,19 @@ fn time_clock(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     }
     if h < 24 && mi < 60 && (!ap.is_empty() || caps.get(2).is_some()) {
         let target = now.date().and_hms_opt(h, mi, 0)?;
-        return Some(if target > now { target } else { target + Duration::days(1) });
+        return Some(if target > now {
+            target
+        } else {
+            target + Duration::days(1)
+        });
     }
     None
 }
 
 fn time_in_text(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
-    time_epoch(text).or_else(|| time_duration(text, now)).or_else(|| time_clock(text, now))
+    time_epoch(text)
+        .or_else(|| time_duration(text, now))
+        .or_else(|| time_clock(text, now))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -266,7 +300,10 @@ pub fn classify_failure(
     interval_min: Option<i64>,
     env_interval: Option<&str>,
 ) -> Option<Failure> {
-    let all: Vec<&str> = splitlines(text).into_iter().filter(|l| !strip(l).is_empty()).collect();
+    let all: Vec<&str> = splitlines(text)
+        .into_iter()
+        .filter(|l| !strip(l).is_empty())
+        .collect();
     let lines: Vec<&str> = all[all.len().saturating_sub(TAIL)..].to_vec();
     let tail = lines.join("\n");
     if tail.is_empty() {
@@ -278,30 +315,55 @@ pub fn classify_failure(
         (EC_NETWORK, network_re(), "rede indisponível"),
     ];
     for (ec, pattern, reason) in kinds {
-        let Some(m) = pattern.find(&tail) else { continue };
-        let line = lines.iter().find(|l| pattern.is_match(l)).copied().unwrap_or(m.as_str());
+        let Some(m) = pattern.find(&tail) else {
+            continue;
+        };
+        let line = lines
+            .iter()
+            .find(|l| pattern.is_match(l))
+            .copied()
+            .unwrap_or(m.as_str());
         let detail: String = one_line(line).chars().take(DETAIL_MAX).collect();
         if ec == EC_SESSION {
-            return Some(Failure { ec, reason: format!("{reason}: {detail}"), resume_at: None });
+            return Some(Failure {
+                ec,
+                reason: format!("{reason}: {detail}"),
+                resume_at: None,
+            });
         }
-        let target = if ec == EC_QUOTA { time_in_text(&tail, now) } else { None };
+        let target = if ec == EC_QUOTA {
+            time_in_text(&tail, now)
+        } else {
+            None
+        };
         let resume_at = match target {
             Some(t) => iso(t),
             None => default_resume(now, interval_min, env_interval),
         };
-        return Some(Failure { ec, reason: format!("{reason}: {detail}"), resume_at: Some(resume_at) });
+        return Some(Failure {
+            ec,
+            reason: format!("{reason}: {detail}"),
+            resume_at: Some(resume_at),
+        });
     }
     None
 }
 
 pub fn parse_iso(raw: &str) -> Option<NaiveDateTime> {
     let raw = strip(raw);
-    for fmt in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"] {
+    for fmt in [
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%d %H:%M:%S%.f",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d %H:%M",
+    ] {
         if let Ok(d) = NaiveDateTime::parse_from_str(raw, fmt) {
             return Some(d);
         }
     }
-    chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0))
+    chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+        .ok()
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
 }
 
 pub fn already_passed(resume_at: Option<&str>, now: NaiveDateTime) -> bool {
@@ -357,7 +419,14 @@ mod tests {
 
     #[test]
     fn read_round_trips() {
-        let text = erro("EC-041", "ramo «agent/ação»", "çãõéà", "nada", "git checkout x").unwrap();
+        let text = erro(
+            "EC-041",
+            "ramo «agent/ação»",
+            "çãõéà",
+            "nada",
+            "git checkout x",
+        )
+        .unwrap();
         let back = read(&text).unwrap();
         assert_eq!(back.ec, "EC-041");
         assert_eq!(back.why, "çãõéà");
@@ -366,16 +435,21 @@ mod tests {
 
     #[test]
     fn ecs_in_text() {
-        assert_eq!(ecs_in("a EC-016 e EC-040; UC-001 não; EC-1 não; EC-016"), vec!["EC-016", "EC-040"]);
+        assert_eq!(
+            ecs_in("a EC-016 e EC-040; UC-001 não; EC-1 não; EC-016"),
+            vec!["EC-016", "EC-040"]
+        );
     }
 
     #[test]
     fn quota_with_clock() {
-        let f = cls("Claude usage limit reached. Your limit will reset at 3pm (Europe/Lisbon).").unwrap();
+        let f = cls("Claude usage limit reached. Your limit will reset at 3pm (Europe/Lisbon).")
+            .unwrap();
         assert_eq!(f.ec, "EC-016");
         assert!(f.reason.contains("quota"));
         assert_eq!(f.resume_at.as_deref(), Some("2026-11-18T15:00:00"));
-        let f = cls("5-hour limit reached ∙ resets 3:30pm\n/upgrade to increase your usage limit.").unwrap();
+        let f = cls("5-hour limit reached ∙ resets 3:30pm\n/upgrade to increase your usage limit.")
+            .unwrap();
         assert_eq!(f.resume_at.as_deref(), Some("2026-11-18T15:30:00"));
         let f = cls("limit reached · resets 9am").unwrap();
         assert_eq!(f.resume_at.as_deref(), Some("2026-11-19T09:00:00"));
@@ -383,14 +457,19 @@ mod tests {
 
     #[test]
     fn quota_with_epoch() {
-        let ts = Local.with_ymd_and_hms(2026, 11, 18, 14, 0, 0).single().unwrap().timestamp();
+        let ts = Local
+            .with_ymd_and_hms(2026, 11, 18, 14, 0, 0)
+            .single()
+            .unwrap()
+            .timestamp();
         let f = cls(&format!("Claude AI usage limit reached|{ts}")).unwrap();
         assert_eq!(f.resume_at.as_deref(), Some("2026-11-18T14:00:00"));
     }
 
     #[test]
     fn quota_with_duration_and_default() {
-        let f = cls("You've hit your usage limit. Upgrade or try again in 2 hours 5 minutes.").unwrap();
+        let f =
+            cls("You've hit your usage limit. Upgrade or try again in 2 hours 5 minutes.").unwrap();
         assert_eq!(f.resume_at.as_deref(), Some("2026-11-18T12:05:00"));
         let f = cls("You've hit your usage limit. Try again at 4:04 PM.").unwrap();
         assert_eq!(f.resume_at.as_deref(), Some("2026-11-18T16:04:00"));
@@ -404,7 +483,11 @@ mod tests {
 
     #[test]
     fn network_and_session() {
-        for t in ["Error: read ECONNRESET", "Request timed out.", "Could not resolve host: github.com"] {
+        for t in [
+            "Error: read ECONNRESET",
+            "Request timed out.",
+            "Could not resolve host: github.com",
+        ] {
             let f = cls(t).unwrap();
             assert_eq!(f.ec, "EC-014");
             assert!(f.resume_at.is_some());
@@ -444,9 +527,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kf-erros-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("catalogo.json");
-        std::fs::write(&file, r#"{"edge_cases":[{"id":"EC-001"},{"id":"EC-002"},"x",{"nome":"y"}]}"#).unwrap();
+        std::fs::write(
+            &file,
+            r#"{"edge_cases":[{"id":"EC-001"},{"id":"EC-002"},"x",{"nome":"y"}]}"#,
+        )
+        .unwrap();
         let ids = catalog_ecs(Some(&file));
-        assert_eq!(ids.into_iter().collect::<Vec<_>>(), vec!["EC-001", "EC-002"]);
+        assert_eq!(
+            ids.into_iter().collect::<Vec<_>>(),
+            vec!["EC-001", "EC-002"]
+        );
         assert!(catalog_ecs(Some(&dir.join("nope.json"))).is_empty());
         assert_eq!(catalog_path(Some(file.to_str().unwrap()), None), Some(file));
         std::fs::remove_dir_all(&dir).unwrap();

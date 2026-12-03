@@ -8,9 +8,23 @@ fn fixture(name: &str) -> PathBuf {
     std::fs::create_dir_all(&d).unwrap();
     let order: Vec<String> = ["s1", "s2", "s3"].iter().map(|s| s.to_string()).collect();
     let q = create_queue(Some("prog"), "paralelo", None, &order, Some(&d), None).unwrap();
-    register(&q, "s1", Some(&d), None, &vec![("pane".into(), Some("12".into()))]).unwrap();
+    register(
+        &q,
+        "s1",
+        Some(&d),
+        None,
+        &vec![("pane".into(), Some("12".into()))],
+    )
+    .unwrap();
     transition("s1", "a-correr", None, None, Some(&d), None, false, &vec![]).unwrap();
-    register(&q, "s2", Some(&d), None, &vec![("pane".into(), Some("13".into()))]).unwrap();
+    register(
+        &q,
+        "s2",
+        Some(&d),
+        None,
+        &vec![("pane".into(), Some("13".into()))],
+    )
+    .unwrap();
     transition("s2", "a-correr", None, None, Some(&d), None, false, &vec![]).unwrap();
     d
 }
@@ -19,7 +33,9 @@ fn fixture(name: &str) -> PathBuf {
 fn without_backend_the_alive_column_is_empty() {
     let d = fixture("none");
     let out = text(&rows(Some(&d), None, None));
-    assert!(out.starts_with("PAINEL  NOME  SP  FASE  ESTADO    FILA\n12      -     s1  -     a-correr  prog\n"));
+    assert!(out.starts_with(
+        "PAINEL  NOME  SP  FASE  ESTADO    FILA\n12      -     s1  -     a-correr  prog\n"
+    ));
     assert!(!out.contains("morto"));
 }
 

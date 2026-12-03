@@ -37,8 +37,14 @@ pub fn run_full(
 ) -> Result<Saida, String> {
     let (prog, resto) = argv.split_first().ok_or("argv vazio")?;
     let mut cmd = Command::new(prog);
-    cmd.args(resto).stdout(Stdio::piped()).stderr(Stdio::piped());
-    cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
+    cmd.args(resto)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    cmd.stdin(if input.is_some() {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    });
     for k in env_remove {
         cmd.env_remove(k);
     }
@@ -85,7 +91,11 @@ pub fn run_full(
     };
     let so = t_so.join().unwrap_or_default();
     let se = t_se.join().unwrap_or_default();
-    Ok(Saida { rc, stdout: String::from_utf8_lossy(&so).into_owned(), stderr: String::from_utf8_lossy(&se).into_owned() })
+    Ok(Saida {
+        rc,
+        stdout: String::from_utf8_lossy(&so).into_owned(),
+        stderr: String::from_utf8_lossy(&se).into_owned(),
+    })
 }
 
 #[cfg(test)]
@@ -94,20 +104,37 @@ mod tests {
 
     #[test]
     fn rc_e_saida() {
-        let s = run(&["sh", "-c", "echo ola; echo erro >&2; exit 3"], None, Duration::from_secs(5)).unwrap();
-        assert_eq!((s.rc, s.stdout.as_str(), s.stderr.as_str()), (3, "ola\n", "erro\n"));
+        let s = run(
+            &["sh", "-c", "echo ola; echo erro >&2; exit 3"],
+            None,
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        assert_eq!(
+            (s.rc, s.stdout.as_str(), s.stderr.as_str()),
+            (3, "ola\n", "erro\n")
+        );
     }
 
     #[test]
     fn timeout_mata() {
-        let e = run(&["sleep", "5"], None, Duration::from_millis(100)).err().unwrap();
+        let e = run(&["sleep", "5"], None, Duration::from_millis(100))
+            .err()
+            .unwrap();
         assert!(e.contains("timeout"));
     }
 
     #[test]
     fn env_e_stdin() {
         let env = vec![("KX".to_string(), "v1".to_string())];
-        let s = run_ex(&["sh", "-c", "printf %s \"$KX\"; cat"], None, &env, Some("-dentro"), Duration::from_secs(5)).unwrap();
+        let s = run_ex(
+            &["sh", "-c", "printf %s \"$KX\"; cat"],
+            None,
+            &env,
+            Some("-dentro"),
+            Duration::from_secs(5),
+        )
+        .unwrap();
         assert_eq!(s.stdout, "v1-dentro");
     }
 
