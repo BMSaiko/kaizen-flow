@@ -103,7 +103,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-fechar.py` | python |  | orquestra painéis/estado via bibliotecas Python (`painel_backend`, `sp_painel_estado`, `kaizen_engine`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `sp-gates.py` | python |  |  |
 | `sp-handoff.py` | python |  |  |
-| `sp-list.py` | rust | 6011910c53ba99c90e881b4ee3a14fcccbe2706ca6116e2313b272ba24931f89 | portado em `kf sp-list` (paridade 16 casos; `KF_HOJE` fixa a data); o dispatcher só entrega ao `kf` com `--root`, `--tipo sp` e `--repo` em `--tree-closed`; aviso do `sp-envelhecer` fica no Python; `KF_RS=sp-list`; `.py` fica como fallback |
+| `sp-list.py` | rust | 9833ab2836270dc79b427d5fd06540feeebb4ceec45e28fa29dd6ce76568fdda | portado em `kf sp-list` (paridade 16 casos; `KF_HOJE` fixa a data); o dispatcher só entrega ao `kf` com `--root`, `--tipo sp` e `--repo` em `--tree-closed`; aviso do `sp-envelhecer` fica no Python; `KF_RS=sp-list`; `.py` fica como fallback |
 | `sp-metricas.py` | python |  |  |
 | `sp-move.py` | rust | 0f615bdb8ca95f060168b2e3af5c56fa5689b53b3c5557eab9d678fdd217db7b | portado em `kf sp-move` (módulo `kf-orq::sp_move`; claim de agente, hooks `sp.moved`, `--next`, `--start`, `--tipo dr\|dp` e raiz pelo git toplevel do cwd; testes de integração e e2e com worktrees); `sp-metricas.py` continua chamado como script; `.py` removido |
 | `sp-new.py` | python |  |  |
