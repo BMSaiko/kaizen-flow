@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import popen_sem_janela, run_hidden as run_hidden_base  # noqa: E402
 
 SEND_DELAY = 5.0

@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import doc_ops  # noqa: E402
 import kaizen_engine  # noqa: E402
 import wt_redirect  # noqa: E402
@@ -303,6 +303,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    sys.path.insert(0, str(__import__("pathlib").Path(__import__("os").path.abspath(__file__)).parent))
     import kf_errlog
     sys.exit(kf_errlog.executar("sp-move", main))

@@ -24,7 +24,7 @@ from painel_backend import run_hidden  # noqa: E402
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import kf_git  # noqa: E402
 import sp_leitura  # noqa: E402
@@ -182,6 +182,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    sys.path.insert(0, str(__import__("pathlib").Path(__import__("os").path.abspath(__file__)).parent))
     import kf_errlog
     sys.exit(kf_errlog.executar("sp-report", main))

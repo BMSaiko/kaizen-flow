@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, cast
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import sp_painel_estado as pe  # noqa: E402
 
 _raiz = cast("Callable[[str | Path | None], Path]", pe.raiz)  # sp_painel_estado ainda não é strict

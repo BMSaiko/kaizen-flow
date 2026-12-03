@@ -18,9 +18,9 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import sp_indice  # noqa: E402
-sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
+sys.path.insert(0, str(__import__('pathlib').Path(__import__("os").path.abspath(__file__)).parent))
 from sp_carregar import carregar  # noqa: E402
 
 REL = Path("knowledge/infra/reports/sp-metricas.md")
@@ -134,6 +134,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    sys.path.insert(0, str(__import__("pathlib").Path(__import__("os").path.abspath(__file__)).parent))
     import kf_errlog
     sys.exit(kf_errlog.executar("sp-metricas", main))

@@ -16,7 +16,7 @@ from os import PathLike
 from pathlib import Path
 from types import ModuleType
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import sp_leitura  # noqa: E402
 from sp_carregar import carregar  # noqa: E402

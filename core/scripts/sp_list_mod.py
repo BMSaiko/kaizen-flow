@@ -5,7 +5,7 @@ rc: n/a
 """
 import sys
 from pathlib import Path
-sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent))
+sys.path.insert(0, str(__import__('pathlib').Path(__import__("os").path.abspath(__file__)).parent))
 from sp_carregar import carregar  # noqa: E402
 
 _m = carregar(Path(__file__).resolve().parent / "sp-list.py", "sp_list", fresco=True)

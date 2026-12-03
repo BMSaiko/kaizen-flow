@@ -9,7 +9,7 @@ rc: n/a (biblioteca; as funções devolvem uma linha de estado)
 import os
 import sys as _s
 import pathlib as _p
-_s.path.insert(0, str(_p.Path(__file__).resolve().parent))
+_s.path.insert(0, str(_p.Path(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import run_hidden  # noqa: E402
 from pathlib import Path
 
