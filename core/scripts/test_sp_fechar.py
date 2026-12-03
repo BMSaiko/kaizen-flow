@@ -439,3 +439,39 @@ def test_fechar_in_process_limpa_estado(root, monkeypatch):
     assert rc == 0, linhas
     assert any(ln.startswith("ESTADO: limpo") for ln in linhas)
     assert not (estado / f"{slug}.json").exists()
+
+
+def test_find_doing_recusa_sp_fora_de_doing(root):
+    assert novo(root, fs("todo3"))[0] == 0
+    mod = _mod()
+    with pytest.raises(mod.FecharError, match="não em Doing"):
+        mod.find_doing(root / "vault", fs("todo3"), PROJECT)
+
+
+def test_sp_move_falha_propaga_erro(tmp_path, monkeypatch):
+    mod = _mod()
+    monkeypatch.setattr(mod, "run_hidden", lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr="erro: sem raiz\n"))
+    with pytest.raises(mod.FecharError, match="sem raiz"):
+        mod._sp_move(tmp_path, "s", "p", False)
+    monkeypatch.setattr(mod, "run_hidden", lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr=""))
+    with pytest.raises(mod.FecharError, match="kf sp-move falhou"):
+        mod._sp_move(tmp_path, "s", "p", True)
+
+
+def test_sp_move_next_passa_flag(tmp_path, monkeypatch):
+    mod = _mod()
+    vistos = []
+
+    def falso(cmd, **k):
+        vistos.append(cmd)
+        return SimpleNamespace(returncode=0, stdout="ok\n", stderr="")
+    monkeypatch.setattr(mod, "run_hidden", falso)
+    assert mod._sp_move(tmp_path, "s", "p", True) == "ok"
+    assert "--next" in vistos[0] and vistos[0][-2:] == ["--project", "p"]
+
+
+def test_main_devolve_2_com_erro_de_fecho(root, capsys):
+    mod = _mod()
+    rc = mod.main(["--root", str(root / "vault"), "--project", PROJECT, "inexistente",
+                   "--sem-budget", "--commit-dir", str(root / "repo")])
+    assert rc == 2 and "erro:" in capsys.readouterr().err

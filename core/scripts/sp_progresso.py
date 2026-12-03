@@ -5,6 +5,7 @@ rc: n/a
 """
 import re
 import sys
+from typing import Any
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -19,18 +20,19 @@ MAX_BODY_LINES = 25
 SP_SECTION_RE = re.compile(r"^#{1,6}\s*(?:\d+\.\s*)?(role|context|objective|success criteria|constraints|seams|steps|done-when)", re.I)
 
 
-def worktree_agent():
+def worktree_agent() -> str | None:
     """Nome do agente (branch `agent/<nome>`) se o cwd é uma worktree; None no checkout principal."""
     if not Path(__file__).with_name("sb-agent.py").is_file():
         return None
     mod = kaizen_engine.load("sb-agent")
     try:
-        return mod.current_agent(Path.cwd())
+        agent = mod.current_agent(Path.cwd())
+        return str(agent) if agent else None
     except (mod.SbAgentError, OSError):
         return None
 
 
-def _agent_claims(agent=None):
+def _agent_claims(agent: str | None = None) -> set[str] | None:
     """Slugs reclamados pelo agente deste worktree; None fora de worktrees (comportamento original)."""
     agent = agent or worktree_agent()
     if not agent:
@@ -42,20 +44,20 @@ def _agent_claims(agent=None):
         return set()
 
 
-def _of_agent(sps, agent):
+def _of_agent(sps: Any, agent: str | None) -> list[Any]:
     """SPs em Doing/TODO da worktree: o slug do `kf sb-worktree` é o do SP, truncado (≤31 caracteres)."""
     if not agent:
         return []
     return [sp for sp in sps if sp.status in ("Doing", "TODO") and sp.slug.startswith(agent)]
 
 
-def _unique(cands, what):
+def _unique(cands: list[Any], what: str) -> Path:
     if len(cands) > 1:
         raise HandoffError(f"vários SPs {what}, indicar o slug:\n" + "\n".join(f"  {sp.slug} ({sp.project})" for sp in cands))
-    return cands[0].path.resolve()
+    return Path(cands[0].path.resolve())
 
 
-def resolve(root, slug=None, mine=None, agent=None):
+def resolve(root: Any, slug: str | None = None, mine: Any = None, agent: str | None = None) -> Path:
     sps = sp_list.collect(root, include_done=True)
     if slug:
         kids = [sp for sp in sps if sp.parent == slug]
@@ -65,7 +67,7 @@ def resolve(root, slug=None, mine=None, agent=None):
                 raise HandoffError(f"programa '{slug}': nenhum filho em Doing")
             if len(doing) > 1:
                 raise HandoffError("vários filhos em Doing, indicar o slug:\n" + "\n".join(f"  {sp.slug}" for sp in doing))
-            return doing[0].path.resolve()
+            return Path(doing[0].path.resolve())
         matches = [sp for sp in sps if sp.slug == slug]
         if not matches:
             raise HandoffError(f"SP '{slug}' não encontrado")
@@ -74,7 +76,7 @@ def resolve(root, slug=None, mine=None, agent=None):
             raise HandoffError(f"SP '{slug}' não está em TODO nem Doing (está em {matches[0].status})")
         if len(doing) > 1:
             raise HandoffError("slug em vários projetos: " + ", ".join(f"{sp.slug} ({sp.project})" for sp in doing))
-        return doing[0].path.resolve()
+        return Path(doing[0].path.resolve())
     doing = [sp for sp in sps if sp.status == "Doing" and (mine is None or sp.slug in mine)]
     if doing:
         return _unique(doing, "em Doing")
@@ -85,7 +87,7 @@ def resolve(root, slug=None, mine=None, agent=None):
                                               else " reclamado por este agente" if mine is not None else ""))
 
 
-def check_delta(body):
+def check_delta(body: str) -> None:
     """O handoff só leva o delta: ≤MAX_BODY_LINES linhas e sem repetir secções 1-8 do SP."""
     lines = body.splitlines()
     while lines and not lines[-1].strip():
@@ -97,7 +99,7 @@ def check_delta(body):
         raise HandoffError(f"handoff repete uma secção do SP ({dup.strip()!r}): apontar para o SP em vez de copiar")
 
 
-def write(path, progress, today=None):
+def write(path: Any, progress: str, today: str | None = None) -> None:
     check_delta(progress)
     path = Path(path)
     raw = path.read_bytes().decode("utf-8")
@@ -133,13 +135,13 @@ def write(path, progress, today=None):
     path.write_bytes("".join(lines).encode("utf-8"))
 
 
-def sync_program(root, child_path):
+def sync_program(root: Any, child_path: Any) -> str | None:
     """Escreve o estado (pasta) do filho no SP-mãe e devolve a linha do próximo elegível; None se não há mãe."""
     result = sync_program_ready(root, child_path)
     return result[1] if result else None
 
 
-def sync_program_ready(root, child_path):
+def sync_program_ready(root: Any, child_path: Any) -> tuple[Any, str] | None:
     """Como `sync_program`, mas devolve (próximo elegível ou None, linha); None se não há mãe."""
     child_path = Path(child_path).resolve()
     sps = sp_list.collect(root, include_done=True)
@@ -175,7 +177,7 @@ def sync_program_ready(root, child_path):
     return None, (f"próximo elegível: nenhum ({waiting})" if waiting else "próximo elegível: nenhum")
 
 
-def require_doing(path):
+def require_doing(path: Any) -> None:
     status = sp_list.parse_frontmatter(Path(path).read_text(encoding="utf-8")).get("status", "")
     if status.lower() not in ("doing", "todo"):
         raise HandoffError(f"modo automático só com SP em TODO ou Doing (este está em {status or 'estado desconhecido'})")
@@ -184,9 +186,10 @@ def require_doing(path):
 FASE_RE = re.compile(r"^\s*(?:[-*]\s*)?fase\s*:\s*([\w-]+)", re.I | re.M)
 
 
-def _seccao(texto, titulo):
+def _seccao(texto: str, titulo: str) -> str:
     """Corpo das secções `## <titulo>...` (título por prefixo, pode haver várias), sem os cabeçalhos."""
-    partes, dentro = [], False
+    partes: list[str] = []
+    dentro = False
     for linha in texto.splitlines():
         if linha.startswith("## "):
             dentro = linha[3:].strip().lower().startswith(titulo.lower())
@@ -196,22 +199,22 @@ def _seccao(texto, titulo):
     return "\n".join(partes)
 
 
-def fase_corrente(texto, extra=""):
+def fase_corrente(texto: str, extra: str = "") -> str | None:
     """Fase michi corrente: última linha `Fase: <nome>` de `extra` (corpo do progresso) ou de `## Progresso`; None se não há."""
     for fonte in (extra, _seccao(texto, "Progresso")):
         achados = FASE_RE.findall(fonte or "")
         if achados:
-            return achados[-1].lower()
+            return str(achados[-1]).lower()
     return None
 
 
-def tem_reflect(texto, fase):
+def tem_reflect(texto: str, fase: str) -> bool:
     """True se `## Reflect` tem uma linha `Reflect <fase>: ...` (patch ou «sem patch»)."""
     padrao = re.compile(rf"^\s*(?:[-*]\s*)?reflect\s+{re.escape(fase)}\s*:\s*\S", re.I | re.M)
     return bool(padrao.search(_seccao(texto, "Reflect")))
 
 
-def exigir_reflect(path, fase=None, extra=""):
+def exigir_reflect(path: Any, fase: str | None = None, extra: str = "") -> str | None:
     """Recusa (HandoffError) se a fase corrente não tem linha em `## Reflect` do SP. Sem fase conhecida não há o que exigir."""
     texto = Path(path).read_text(encoding="utf-8")
     fase = (fase or fase_corrente(texto, extra) or "").lower() or None
@@ -220,7 +223,7 @@ def exigir_reflect(path, fase=None, extra=""):
     return fase
 
 
-def registar_excecao_reflect(path, motivo="--sem-reflect pedido pelo user", today=None):
+def registar_excecao_reflect(path: Any, motivo: str = "--sem-reflect pedido pelo user", today: str | None = None) -> None:
     """Regista em `## Progresso` (sessão de hoje, sem apagar o que lá está) que o handoff avançou sem Reflect de fase."""
     path = Path(path)
     heading = f"## Progresso (sessão {today or date.today().isoformat()})"

@@ -58,3 +58,9 @@ def test_list_ordena_doing_antes_de_todo_e_omite_done(tmp_path):
     make(tmp_path, "p/dr/TODO", "outro-tipo", "x")
     assert [r[1] for r in doc_list.collect(tmp_path, "dp")] == ["d", "t"]
     assert [r[1] for r in doc_list.collect(tmp_path, "dp", True)] == ["d", "t", "z"]
+
+
+def test_main_ajuda_aponta_para_kf_sp_move(capsys):
+    with pytest.raises(SystemExit):
+        doc_move.main(["--help"])
+    assert "kf sp-move" in capsys.readouterr().out
