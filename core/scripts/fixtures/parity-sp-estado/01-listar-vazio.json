@@ -1,0 +1,23 @@
+{
+  "name": "01-listar-vazio",
+  "args": [
+    "--listar"
+  ],
+  "files": {
+    "home/.keep": ""
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/fila",
+    "KF_AGORA": "2026-12-03T10:00:00",
+    "HOME": "{root}/home"
+  },
+  "compare_stderr": true,
+  "golden": {
+    "rc": 0,
+    "stdout": "sem filas · vagas livres 3/3\n",
+    "ficheiros": {
+      "home/.keep": ""
+    }
+  }
+}

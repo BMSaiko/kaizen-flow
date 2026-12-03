@@ -1,0 +1,28 @@
+{
+  "name": "20-migrar-ilegivel",
+  "args": [
+    "--migrar",
+    "--antigo",
+    "antigo.json"
+  ],
+  "files": {
+    "antigo.json": "{",
+    "home/.keep": ""
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/fila",
+    "KF_AGORA": "2026-12-03T10:00:00",
+    "HOME": "{root}/home"
+  },
+  "compare_stderr": true,
+  "golden": {
+    "rc": 1,
+    "stdout": "",
+    "ficheiros": {
+      "antigo.json": "7b",
+      "home/.kaizen-flow/errors.jsonl": "7b227473223a2022323032362d31322d30335431343a34363a34342b30303a3030222c2022736372697074223a202273702d65737461646f222c202261726773223a205b222d2d6d6967726172222c20222d2d616e7469676f222c2022616e7469676f2e6a736f6e225d2c20227469706f223a20226d656e736167656d222c20226d656e736167656d223a20225072c3b378696d6f3a206073702d65737461646f2e7079202d2d6c697374617260222c20226272616e6368223a2022222c20227263223a20317d0a",
+      "home/.keep": ""
+    }
+  }
+}
