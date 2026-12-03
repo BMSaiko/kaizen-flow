@@ -169,12 +169,12 @@ pub fn generate(text: &str, slug: &str, diff_stat: &[String], results: &[GateRes
     format!("{}\n", parts.join("\n\n"))
 }
 
-fn git_out(cwd: &Path, args: &[&str]) -> Option<String> {
+pub fn git_out(cwd: &Path, args: &[&str]) -> Option<String> {
     let out = Command::new("git").arg("-C").arg(cwd).args(args).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn git_line(cwd: &Path, args: &[&str]) -> String {
+pub fn git_line(cwd: &Path, args: &[&str]) -> String {
     git_out(cwd, args).map(|s| strip(&s).to_string()).unwrap_or_default()
 }
 
@@ -187,7 +187,7 @@ fn behind_count(base: &str, cwd: &Path) -> u64 {
     git_out(cwd, &["rev-list", "--count", &format!("HEAD..{base}")]).and_then(|s| strip(&s).parse().ok()).unwrap_or(0)
 }
 
-fn common_dir(cwd: &Path) -> Option<PathBuf> {
+pub fn common_dir(cwd: &Path) -> Option<PathBuf> {
     let d = git_line(cwd, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     (!d.is_empty()).then(|| std::fs::canonicalize(&d).unwrap_or_else(|_| PathBuf::from(d)))
 }
@@ -247,13 +247,13 @@ pub fn find<'a>(sps: &'a [Sp], reference: &str, project: &str) -> Vec<&'a Sp> {
     ok.into_iter().filter(|s| s.slug.contains(&base)).collect()
 }
 
-fn toplevel() -> Option<PathBuf> {
+pub fn toplevel() -> Option<PathBuf> {
     let cwd = std::env::current_dir().ok()?;
     let top = git_line(&cwd, &["rev-parse", "--show-toplevel"]);
     (!top.is_empty()).then(|| PathBuf::from(top))
 }
 
-fn sp_root_of(root: &Path) -> PathBuf {
+pub fn sp_root_of(root: &Path) -> PathBuf {
     root.join(kf_config::sp_root(&kf_config::ler(root)))
 }
 

@@ -388,6 +388,20 @@ fn pacote() -> PathBuf {
     }
 }
 
+fn raiz_do_cwd() -> PathBuf {
+    let cwd = std::env::current_dir().unwrap_or_default();
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(&cwd)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(cwd)
+}
+
 /// `kf link --check|--apply [--core DIR] [--vault DIR]` -> (stdout, stderr, rc)
 pub fn run(args: &[String]) -> (String, String, i32) {
     let (mut check, mut apply, mut core, mut vault) = (false, false, None, None);
@@ -415,7 +429,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     }
     let core = core.unwrap_or_else(|| pacote().join("core"));
-    let vault = vault.unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    let vault = vault.unwrap_or_else(raiz_do_cwd);
     if !core.is_dir() {
         return (
             String::new(),
@@ -525,5 +539,23 @@ mod tests {
             .unwrap()
             .file_type()
             .is_symlink());
+    }
+}
+
+#[cfg(test)]
+mod raiz_tests {
+    use super::*;
+
+    #[test]
+    fn default_vault_is_the_git_toplevel_of_the_cwd() {
+        let base = std::env::temp_dir().join(format!("kf-link-root-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join("sub")).unwrap();
+        std::process::Command::new("git").arg("init").arg("-q").arg(&base).status().unwrap();
+        let antes = std::env::current_dir().unwrap();
+        std::env::set_current_dir(base.join("sub")).unwrap();
+        let raiz = raiz_do_cwd();
+        std::env::set_current_dir(antes).unwrap();
+        assert_eq!(fs::canonicalize(raiz).unwrap(), fs::canonicalize(&base).unwrap());
     }
 }
