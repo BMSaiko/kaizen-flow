@@ -198,7 +198,7 @@ def test_classificar_mede_menos_de_50ms():
 
 # --- contrato com o catálogo -------------------------------------------------
 
-SCRIPTS_COM_EC = ("kf_erros.py", "kf_errlog.py", "sp-preflight.py", "sp-resume.py", "sp-estado.py")
+SCRIPTS_COM_EC = ("kf_erros.py", "kf_errlog.py", "sp-preflight.py", "sp-resume.py")
 
 
 def _catalogo():

@@ -84,6 +84,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-estado") => {
+            let (out, err, rc) = kf_sp::sp_estado::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-move") => {
             let (out, err, rc) = kf_orq::sp_move::run(&args[1..]);
             print!("{out}");

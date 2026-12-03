@@ -1,0 +1,5 @@
+child-2026-12-02 · TODO · P2 · proj · modo -
+parent: mother-2026-12-01 · dependências: -
+critérios: 0/0 · gates: 0 · michi: default
+passos (0): 
+git: master · 0 alterados

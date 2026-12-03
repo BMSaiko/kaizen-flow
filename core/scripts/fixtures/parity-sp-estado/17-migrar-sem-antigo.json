@@ -1,0 +1,25 @@
+{
+  "name": "17-migrar-sem-antigo",
+  "args": [
+    "--migrar",
+    "--antigo",
+    "nao-existe.json"
+  ],
+  "files": {
+    "home/.keep": ""
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/fila",
+    "KF_AGORA": "2026-12-03T10:00:00",
+    "HOME": "{root}/home"
+  },
+  "compare_stderr": true,
+  "golden": {
+    "rc": 0,
+    "stdout": "sem estado antigo: nada a migrar\n",
+    "ficheiros": {
+      "home/.keep": ""
+    }
+  }
+}

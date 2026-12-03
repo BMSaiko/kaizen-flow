@@ -331,7 +331,7 @@ def filhos_da_mae(sps: Sequence[Any], kid: Any) -> list[str]:
 def seguinte(root: str | Path, slug: str, project: str | None = None, fila: bool = False) -> str:
     """Linha com o passo seguinte de um filho fechado: próximo elegível, fecho da mãe, ou '' (SP sem mãe).
 
-    Em fila só o driver lança o seguinte: a sessão regista e reporta (`sp-estado.py <slug> done`)."""
+    Em fila só o driver lança o seguinte: a sessão regista e reporta (`kf sp-estado <slug> done`)."""
     if fila:
         return f"FILA: {slug} feito; só reportar e fechar, o driver lança o seguinte"
     sps = sp_list.collect(root, include_done=True)

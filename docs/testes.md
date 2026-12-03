@@ -114,7 +114,7 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 | `handoff_pane.py` | `test_handoff_pane.py` (argv, backend, prompt; sem painéis reais) |
 | `sp_testlib.py` | módulo auxiliar de testes de SP (mantido) |
 | `handoff_spawn.py` | `test_handoff_spawn.py` (`run`/`sleep`/`copy` falsos) |
-| `sp_painel_estado.py` | `test_sp_painel_estado.py` (estado por fila e por SP, `sp-estado.py` com estado, `--listar`, `--migrar`) |
+| `sp_painel_estado.py` | `test_sp_painel_estado.py` (estado por fila e por SP, `kf sp-estado` com estado, `--listar`, `--migrar`) |
 | `sp-autor.py` | `test_sp_autor_painel.py` |
 | `handoff_pane.py` (socket) | `test_handoff_socket.py` (socket do WezTerm morto, painel inexistente; `run` injetado) |
 | `context-guard.py` | hook do vault; o teste (`test_context_guard.py`; a caracterização em K é `test_context_guard_carac.py`) fica no vault porque afirma textos em português (ver `SKIP` em `bin/sync.js`) |

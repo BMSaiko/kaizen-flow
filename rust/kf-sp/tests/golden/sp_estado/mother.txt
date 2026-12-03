@@ -1,0 +1,22 @@
+mother-2026-12-01 · Doing · P1 · proj · modo manual
+parent: - · dependências: ok
+critérios: 2/3 · gates: 2 · michi: default
+passos (3): First step | Second step | Third
+spike: incerto · max_requests 15 · fase 2b antes do DP
+filhos: 1 filhos
+execução: por escolher · perguntar sequencial/paralelo
+progresso:
+  - b
+  - c
+  - d
+⚠ ramo 2 commits atrás de master: git merge master antes de criar SP
+git: agent/x · 10 alterados
+   M f0.md
+   M f1.md
+   M f2.md
+   M f3.md
+   M f4.md
+   M f5.md
+   M f6.md
+   M f7.md
+  … +2

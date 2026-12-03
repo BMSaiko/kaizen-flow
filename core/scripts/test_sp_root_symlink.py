@@ -20,10 +20,10 @@ def _vault_com_symlinks(tmp_path):
     return vault
 
 
-@pytest.mark.parametrize("script", ["sp-estado.py", "sp-list.py"])
+@pytest.mark.parametrize("script", ["sp-list.py"])
 def test_symlink_root_is_the_vault(tmp_path, script):
     vault = _vault_com_symlinks(tmp_path)
-    args = ["meu-sp"] if script == "sp-estado.py" else []
+    args = []
     r = subprocess.run([sys.executable, "-I", str(vault / "scripts" / script), *args], cwd=vault, capture_output=True, text=True)
     assert "meu-sp" in r.stdout and "não encontrado" not in r.stdout, r.stdout + r.stderr
 

@@ -42,7 +42,6 @@ sp-aprovar.py
 sp-autor.py
 sp-cobertura-diff.py
 sp-envelhecer.py
-sp-estado.py
 sp-execucao.py
 sp-fechar.py
 sp-gates.py

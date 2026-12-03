@@ -1,0 +1,22 @@
+{
+  "name": "22-estado-sem-slug",
+  "args": [],
+  "files": {
+    "home/.keep": ""
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/fila",
+    "KF_AGORA": "2026-12-03T10:00:00",
+    "HOME": "{root}/home"
+  },
+  "compare_stderr": false,
+  "golden": {
+    "rc": 2,
+    "stdout": "",
+    "ficheiros": {
+      "home/.kaizen-flow/errors.jsonl": "7b227473223a2022323032362d31322d30335431343a34363a34352b30303a3030222c2022736372697074223a202273702d65737461646f222c202261726773223a205b5d2c20227469706f223a20226d656e736167656d222c20226d656e736167656d223a202273702d65737461646f2e70793a206572726f723a2066616c7461206f20736c756720286f75202d2d6c6973746172202f202d2d6d696772617229222c20226272616e6368223a2022222c20227263223a20327d0a",
+      "home/.keep": ""
+    }
+  }
+}

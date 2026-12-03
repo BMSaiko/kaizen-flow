@@ -3,7 +3,7 @@
 O painel abre `claude --model <M> --effort <E>` (papel `revisor` de `.claude/modelos.json`; se coincidir com o modelo do
 executor do SP, usa o seguinte da cadeia e avisa) com permissões só de leitura: `git diff/log/show`, `Read`, `Grep`, `Glob`
 e `Edit(<achados>)` (cobre `Write`) apenas no ficheiro de achados. A semente leva as secções 3-5 do SP, `git diff <base>...HEAD --stat`, a checklist
-do tipo e o formato dos achados que `auditar.py ciclo` consome. O painel grava `revisor-<slug> done` em `sp-estado.py`; o
+do tipo e o formato dos achados que `auditar.py ciclo` consome. O painel grava `revisor-<slug> done` em `kf sp-estado`; o
 executor espera com `--esperar` (sem polling por LLM). Conta para o teto global de painéis; sem vaga fica `pendente`.
 `--inline` mantém o review na própria sessão (SP `michi_modelo: simples` ou sem backend): imprime a semente e marca
 «review não independente» para o Report.
@@ -49,7 +49,7 @@ def _py(script, scripts=None):
 
 
 # só estes dois scripts do vault (consumir a semente, gravar o estado); o painel continua só de leitura
-SCRIPTS_PAINEL = [f"Bash({_py('sp-autor.py')}:*)", f"Bash({_py('sp-estado.py')}:*)"]
+SCRIPTS_PAINEL = [f"Bash({_py('sp-autor.py')}:*)", "Bash(kf sp-estado:*)"]
 
 
 class RevisorErro(Exception):
@@ -132,7 +132,7 @@ def prompt(sp, semente_path, achados):
     return (f"És o painel revisor de {slug}. Primeiro corre `{_py('sp-autor.py')} --consume \"{semente_path}\"` "
             "(semente: critérios, diff e formato; lida e apagada). Revê o diff só em leitura e escreve os achados, uma linha cada, "
             f"em {achados} (ficheiro vazio se não houver nenhum); não corrijas código, sem commit, sem abrir outros painéis. "
-            f"No fim corre `{_py('sp-estado.py')} {_autor.chave(slug, PAPEL)} done --msg '<N bloqueantes, M menores>'` "
+            f"No fim corre `kf sp-estado {_autor.chave(slug, PAPEL)} done --msg '<N bloqueantes, M menores>'` "
             "(ou bloqueado/falhou com o motivo) e fecha este painel com "
             f"`{_py('sp-autor.py')} --fechar {slug} --papel {PAPEL} --atual` (não uses /quit).")
 
