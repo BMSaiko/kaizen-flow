@@ -23,10 +23,25 @@ pub fn run_ex(
     input: Option<&str>,
     timeout: Duration,
 ) -> Result<Saida, String> {
+    run_full(argv, cwd, env, &[], input, timeout)
+}
+
+/// Como `run_ex`, tirando também as variáveis de ambiente de `env_remove` ao filho.
+pub fn run_full(
+    argv: &[&str],
+    cwd: Option<&str>,
+    env: &[(String, String)],
+    env_remove: &[&str],
+    input: Option<&str>,
+    timeout: Duration,
+) -> Result<Saida, String> {
     let (prog, resto) = argv.split_first().ok_or("argv vazio")?;
     let mut cmd = Command::new(prog);
     cmd.args(resto).stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
+    for k in env_remove {
+        cmd.env_remove(k);
+    }
     for (k, v) in env {
         cmd.env(k, v);
     }

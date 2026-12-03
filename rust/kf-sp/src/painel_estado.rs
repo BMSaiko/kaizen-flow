@@ -24,7 +24,7 @@ pub fn transitions(from: &str) -> &'static [&'static str] {
     }
 }
 
-fn is_active(state: &str) -> bool {
+pub fn is_active(state: &str) -> bool {
     ACTIVE.contains(&state)
 }
 

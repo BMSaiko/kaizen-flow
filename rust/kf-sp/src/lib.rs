@@ -14,6 +14,7 @@ pub mod estado_migracao;
 pub mod kf_errlog;
 pub mod kf_erros;
 pub mod painel_estado;
+pub mod pane_names;
 pub mod sp_estado;
 pub mod cli;
 pub mod dr_check;
