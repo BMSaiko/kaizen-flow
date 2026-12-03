@@ -16,6 +16,7 @@ FILL = "conteúdo de teste"
 
 
 from conftest import executar_cli as run, kf_sp_move  # noqa: E402
+from test_parity import _kf_bin  # noqa: E402
 
 
 @pytest.fixture
@@ -44,6 +45,8 @@ def cenario(tmp_path):
 FAKE_KF = """#!{py}
 import os, sys
 a = sys.argv
+if a[1] != "link":
+    os.execv(os.environ["REAL_KF"], [os.environ["REAL_KF"], *a[1:]])
 core = a[a.index("--core") + 1]
 vault = a[a.index("--vault") + 1]
 for nome in sorted(os.listdir(os.path.join(core, "scripts"))):
@@ -64,7 +67,7 @@ def fechar(base, env=None):
             fake.chmod(0o755)
     return run("sp-fechar.py", "--root", str(base / "vault"), "--project", PROJECT, next((base / "vault" / PROJECT / "sp" / "Doing").glob("*s1-*.md")).stem,
                "--sem-budget", "--sem-prova", "teste", "--commit-dir", str(base / "repo"),
-               env={"KAIZEN_FLOW_HOME": str(base / "pkg"), "KF_BIN": str(fake), **(env or {})})
+               env={"KAIZEN_FLOW_HOME": str(base / "pkg"), "KF_BIN": str(fake), "REAL_KF": _kf_bin() or "", **(env or {})})
 
 
 def done(base):
