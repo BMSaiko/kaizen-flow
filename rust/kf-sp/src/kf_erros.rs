@@ -294,7 +294,7 @@ pub fn classify_failure(
     None
 }
 
-fn parse_iso(raw: &str) -> Option<NaiveDateTime> {
+pub fn parse_iso(raw: &str) -> Option<NaiveDateTime> {
     let raw = strip(raw);
     for fmt in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"] {
         if let Ok(d) = NaiveDateTime::parse_from_str(raw, fmt) {

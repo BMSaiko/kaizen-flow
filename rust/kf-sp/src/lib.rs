@@ -9,7 +9,10 @@
 //!
 //! Semântica de texto do Python (`strip`, `splitlines`, newlines universais) fica em [`pytext`].
 
+pub mod estado_base;
+pub mod estado_migracao;
 pub mod kf_erros;
+pub mod painel_estado;
 pub mod sp_estado;
 pub mod cli;
 pub mod dr_check;
