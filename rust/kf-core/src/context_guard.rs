@@ -15,7 +15,11 @@ const START_LIMIT: i128 = 40_000;
 const LOOP_LIMIT: i128 = 100_000;
 const WARN_RATIO: f64 = 0.85;
 const TAIL_SIZES: [u64; 3] = [64 * 1024, 1024 * 1024, 16 * 1024 * 1024];
-const USAGE_FIELDS: [&str; 3] = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"];
+const USAGE_FIELDS: [&str; 3] = [
+    "input_tokens",
+    "cache_read_input_tokens",
+    "cache_creation_input_tokens",
+];
 
 /// Qualquer exceção que o `.py` deixaria subir (e o `main` engole): sem saída, rc 0.
 #[derive(Debug)]
@@ -78,7 +82,11 @@ fn py_int(v: Option<&Value>) -> R<i128> {
     }
     match v {
         Value::Bool(_) => Ok(1),
-        Value::Number(n) => Ok(n.as_i64().map(i128::from).or_else(|| n.as_u64().map(i128::from)).unwrap_or_else(|| n.as_f64().unwrap_or(0.0).trunc() as i128)),
+        Value::Number(n) => Ok(n
+            .as_i64()
+            .map(i128::from)
+            .or_else(|| n.as_u64().map(i128::from))
+            .unwrap_or_else(|| n.as_f64().unwrap_or(0.0).trunc() as i128)),
         Value::String(s) => py_parse_int(s).ok_or(Fatal),
         _ => Err(Fatal),
     }
@@ -118,7 +126,13 @@ fn dumps(v: &Value) -> String {
     match v {
         Value::String(s) => dumps_str(s),
         Value::Array(a) => format!("[{}]", a.iter().map(dumps).collect::<Vec<_>>().join(", ")),
-        Value::Object(o) => format!("{{{}}}", o.iter().map(|(k, v)| format!("{}: {}", dumps_str(k), dumps(v))).collect::<Vec<_>>().join(", ")),
+        Value::Object(o) => format!(
+            "{{{}}}",
+            o.iter()
+                .map(|(k, v)| format!("{}: {}", dumps_str(k), dumps(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
         other => other.to_string(),
     }
 }
@@ -129,7 +143,18 @@ fn splitlines(s: &str) -> Vec<&str> {
     let mut start = 0;
     let mut it = s.char_indices().peekable();
     while let Some((i, c)) = it.next() {
-        if matches!(c, '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}' | '\u{1d}' | '\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}') {
+        if matches!(
+            c,
+            '\n' | '\r'
+                | '\u{b}'
+                | '\u{c}'
+                | '\u{1c}'
+                | '\u{1d}'
+                | '\u{1e}'
+                | '\u{85}'
+                | '\u{2028}'
+                | '\u{2029}'
+        ) {
             out.push(&s[start..i]);
             start = i + c.len_utf8();
             if c == '\r' && matches!(it.peek(), Some((_, '\n'))) {
@@ -176,12 +201,20 @@ fn tail_lines(path: &str, size: u64) -> io::Result<(Vec<Vec<u8>>, bool)> {
 
 fn last_usage(lines: &[Vec<u8>]) -> R<Option<i128>> {
     for raw in lines.iter().rev() {
-        let Ok(v) = serde_json::from_slice::<Value>(raw) else { continue };
+        let Ok(v) = serde_json::from_slice::<Value>(raw) else {
+            continue;
+        };
         let Some(d) = v.as_object() else { continue };
-        if d.get("type").and_then(Value::as_str) != Some("assistant") || d.get("isSidechain").is_some_and(py_truthy) {
+        if d.get("type").and_then(Value::as_str) != Some("assistant")
+            || d.get("isSidechain").is_some_and(py_truthy)
+        {
             continue;
         }
-        let usage = d.get("message").and_then(Value::as_object).and_then(|m| m.get("usage")).and_then(Value::as_object);
+        let usage = d
+            .get("message")
+            .and_then(Value::as_object)
+            .and_then(|m| m.get("usage"))
+            .and_then(Value::as_object);
         if let Some(u) = usage {
             let mut sum = 0;
             for f in USAGE_FIELDS {
@@ -196,7 +229,9 @@ fn last_usage(lines: &[Vec<u8>]) -> R<Option<i128>> {
 /// Tokens de contexto do último pedido do assistente (input + cache lida + cache escrita).
 pub fn context_tokens(path: &str) -> R<Option<i128>> {
     for size in TAIL_SIZES {
-        let Ok((lines, whole)) = tail_lines(path, size) else { return Ok(None) };
+        let Ok((lines, whole)) = tail_lines(path, size) else {
+            return Ok(None);
+        };
         let tokens = last_usage(&lines)?;
         if tokens.is_some() || whole {
             return Ok(tokens);
@@ -229,14 +264,27 @@ fn k(n: i128) -> String {
 // ---------- marcadores ----------
 
 pub fn marker_path(dir: &Path, session: &str, level: &str) -> PathBuf {
-    let safe: String = session.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect();
+    let safe: String = session
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
     dir.join(format!("{safe}.{level}"))
 }
 
 /// `true` só na primeira chamada por sessão e nível.
 fn claim(dir: &Path, session: &str, level: &str) -> R<bool> {
     fs::create_dir_all(dir)?;
-    match OpenOptions::new().write(true).create_new(true).open(marker_path(dir, session, level)) {
+    match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(marker_path(dir, session, level))
+    {
         Ok(_) => Ok(true),
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(false),
         Err(e) => Err(e.into()),
@@ -244,7 +292,8 @@ fn claim(dir: &Path, session: &str, level: &str) -> R<bool> {
 }
 
 fn starts_with_ci(s: &str, prefix: &str) -> bool {
-    s.get(..prefix.len()).is_some_and(|h| h.eq_ignore_ascii_case(prefix))
+    s.get(..prefix.len())
+        .is_some_and(|h| h.eq_ignore_ascii_case(prefix))
 }
 
 /// `^\s*/michi\s+(\S.*\.md)\s*$` (ignore-case) sobre `prompt.strip().strip('"')`: o caminho, se casa.
@@ -260,7 +309,12 @@ fn michi_md(prompt: &str) -> Option<String> {
     }
     let group = after.trim_end_matches(py_ws);
     let n = group.chars().count();
-    if n < 4 || group.contains('\n') || !group.get(group.len().saturating_sub(3)..).is_some_and(|t| t.eq_ignore_ascii_case(".md")) {
+    if n < 4
+        || group.contains('\n')
+        || !group
+            .get(group.len().saturating_sub(3)..)
+            .is_some_and(|t| t.eq_ignore_ascii_case(".md"))
+    {
         return None;
     }
     Some(group.to_string())
@@ -268,15 +322,22 @@ fn michi_md(prompt: &str) -> Option<String> {
 
 /// Liga a sessão ao SP quando o prompt é `/michi <caminho>.md` (marcador `<session>.sp`).
 pub fn bind_sp(dir: &Path, session: &str, prompt: &Value) -> R<()> {
-    let Some(prompt) = prompt.as_str() else { return Ok(()) };
-    let Some(path) = michi_md(prompt) else { return Ok(()) };
+    let Some(prompt) = prompt.as_str() else {
+        return Ok(());
+    };
+    let Some(path) = michi_md(prompt) else {
+        return Ok(());
+    };
     fs::create_dir_all(dir)?;
     fs::write(marker_path(dir, session, "sp"), path.trim_matches('"'))?;
     Ok(())
 }
 
 fn path_stem(p: &str) -> String {
-    let name = p.split(|c| c == '/' || (cfg!(windows) && c == '\\')).rfind(|c| !c.is_empty() && *c != ".").unwrap_or("");
+    let name = p
+        .split(|c| c == '/' || (cfg!(windows) && c == '\\'))
+        .rfind(|c| !c.is_empty() && *c != ".")
+        .unwrap_or("");
     match name.rfind('.') {
         Some(i) if i > 0 && i < name.len() - 1 => name[..i].to_string(),
         _ => name.to_string(),
@@ -285,9 +346,13 @@ fn path_stem(p: &str) -> String {
 
 /// Caminho do SP desta sessão se o marcador existe e o SP continua em Doing.
 fn bound_sp_doing(dir: &Path, session: &str) -> R<Option<String>> {
-    let Some(raw) = read_text(&marker_path(dir, session, "sp").to_string_lossy())? else { return Ok(None) };
+    let Some(raw) = read_text(&marker_path(dir, session, "sp").to_string_lossy())? else {
+        return Ok(None);
+    };
     let sp = py_strip(&raw).to_string();
-    let Some(head) = read_text(&sp)? else { return Ok(None) };
+    let Some(head) = read_text(&sp)? else {
+        return Ok(None);
+    };
     let mut status = String::new();
     for line in splitlines(&head).into_iter().skip(1).take(39) {
         if py_strip(line) == "---" {
@@ -304,7 +369,8 @@ fn bound_sp_doing(dir: &Path, session: &str) -> R<Option<String>> {
 
 fn skill_ok(s: &str) -> bool {
     let mut cs = s.chars();
-    matches!(cs.next(), Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit()) && cs.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    matches!(cs.next(), Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit())
+        && cs.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 /// PIDs do processo atual e dos ancestrais (`/proc`), como `loop_estado._pids_ancestrais`.
@@ -313,7 +379,12 @@ pub fn pids_ancestrais() -> Vec<i64> {
     let mut atual = i64::from(std::process::id());
     for _ in 0..64 {
         pids.push(atual);
-        let ppid = fs::read_to_string(format!("/proc/{atual}/stat")).ok().and_then(|s| s.rsplit_once(')').and_then(|(_, r)| r.split_whitespace().nth(1).and_then(|x| x.parse().ok())));
+        let ppid = fs::read_to_string(format!("/proc/{atual}/stat"))
+            .ok()
+            .and_then(|s| {
+                s.rsplit_once(')')
+                    .and_then(|(_, r)| r.split_whitespace().nth(1).and_then(|x| x.parse().ok()))
+            });
         match ppid {
             Some(p) if p > 1 => atual = p,
             Some(_) => break,
@@ -355,15 +426,22 @@ fn e_dono(dados: &Value, session: &Value, pids: &dyn Fn() -> Vec<i64>) -> bool {
 
 /// Nomes dos loops ativos de que a sessão é dona; nunca falha (`[]` em qualquer erro).
 fn loops_ativos(ctx: &Ctx, session: &Value) -> Vec<String> {
-    let Ok(rd) = fs::read_dir(&ctx.loops_dir) else { return vec![] };
-    let mut names: Vec<String> = rd.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| n.ends_with(".json")).collect();
+    let Ok(rd) = fs::read_dir(&ctx.loops_dir) else {
+        return vec![];
+    };
+    let mut names: Vec<String> = rd
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| n.ends_with(".json"))
+        .collect();
     names.sort();
     let mut out = Vec::new();
     for name in names {
         if !skill_ok(&name[..name.len() - 5]) {
             continue;
         }
-        let Some(dados) = estado_ativo(&ctx.loops_dir.join(&name), ctx.now) else { continue };
+        let Some(dados) = estado_ativo(&ctx.loops_dir.join(&name), ctx.now) else {
+            continue;
+        };
         if !e_dono(&dados, session, &*ctx.pids) {
             continue;
         }
@@ -394,7 +472,10 @@ fn limite_texto(tokens: i128, limit: i128, sp: Option<&str>) -> String {
 }
 
 fn context_out(event: &str, text: &str) -> String {
-    format!("{{\"hookSpecificOutput\": {{\"hookEventName\": {event}, \"additionalContext\": {}}}}}", dumps_str(text))
+    format!(
+        "{{\"hookSpecificOutput\": {{\"hookEventName\": {event}, \"additionalContext\": {}}}}}",
+        dumps_str(text)
+    )
 }
 
 // ---------- hook ----------
@@ -417,12 +498,19 @@ fn michi_start_target(prompt: &str) -> Option<Option<String>> {
 }
 
 fn michi_start(ctx: &Ctx, session: &str, payload: &Value, tokens: i128) -> R<Option<String>> {
-    let Some(prompt) = payload.get("prompt").and_then(Value::as_str) else { return Ok(None) };
+    let Some(prompt) = payload.get("prompt").and_then(Value::as_str) else {
+        return Ok(None);
+    };
     if payload.get("hook_event_name").and_then(Value::as_str) != Some("UserPromptSubmit") {
         return Ok(None);
     }
-    let Some(target) = michi_start_target(prompt) else { return Ok(None) };
-    if matches!(target.as_deref().map(str::to_lowercase).as_deref(), Some("help" | "--help" | "-h" | "?")) {
+    let Some(target) = michi_start_target(prompt) else {
+        return Ok(None);
+    };
+    if matches!(
+        target.as_deref().map(str::to_lowercase).as_deref(),
+        Some("help" | "--help" | "-h" | "?")
+    ) {
         return Ok(None);
     }
     let limit = limit_of(&ctx.start_env, START_LIMIT);
@@ -440,13 +528,17 @@ fn michi_start(ctx: &Ctx, session: &str, payload: &Value, tokens: i128) -> R<Opt
 
 /// True se o fim do transcript já tem o lançamento do handoff numa chamada de ferramenta.
 fn handoff_feito(transcript: &str) -> R<bool> {
-    let Ok((lines, _)) = tail_lines(transcript, TAIL_SIZES[1]) else { return Ok(false) };
+    let Ok((lines, _)) = tail_lines(transcript, TAIL_SIZES[1]) else {
+        return Ok(false);
+    };
     let has = |raw: &[u8], needle: &[u8]| raw.windows(needle.len()).any(|w| w == needle);
     for raw in &lines {
         if !(has(raw, b"handoff.py") && has(raw, b"--launch") && has(raw, b"\"tool_use\"")) {
             continue;
         }
-        let Ok(v) = serde_json::from_slice::<Value>(raw) else { continue };
+        let Ok(v) = serde_json::from_slice::<Value>(raw) else {
+            continue;
+        };
         let Some(obj) = v.as_object() else { continue };
         let content = match obj.get("message") {
             None => continue,
@@ -455,9 +547,16 @@ fn handoff_feito(transcript: &str) -> R<bool> {
                 None => continue,
             },
         };
-        let Some(Value::Array(blocks)) = content else { continue };
+        let Some(Value::Array(blocks)) = content else {
+            continue;
+        };
         for block in blocks {
-            let Some(b) = block.as_object().filter(|b| b.get("type").and_then(Value::as_str) == Some("tool_use")) else { continue };
+            let Some(b) = block
+                .as_object()
+                .filter(|b| b.get("type").and_then(Value::as_str) == Some("tool_use"))
+            else {
+                continue;
+            };
             let input = match b.get("input") {
                 None => None,
                 Some(i) if !py_truthy(i) => None,
@@ -484,7 +583,15 @@ fn effective_limit(ctx: &Ctx, tokens: i128, limit: i128, session: &Value) -> (i1
     (limit, vec![])
 }
 
-fn stop(ctx: &Ctx, payload: &Value, session: &Value, sid: &str, tokens: i128, limit: i128, transcript: &str) -> R<Option<String>> {
+fn stop(
+    ctx: &Ctx,
+    payload: &Value,
+    session: &Value,
+    sid: &str,
+    tokens: i128,
+    limit: i128,
+    transcript: &str,
+) -> R<Option<String>> {
     if payload.get("stop_hook_active").is_some_and(py_truthy) {
         return Ok(None);
     }
@@ -494,24 +601,38 @@ fn stop(ctx: &Ctx, payload: &Value, session: &Value, sid: &str, tokens: i128, li
     }
     let text = match loops.first() {
         Some(nome) => limite_loop(tokens, limit, nome),
-        None => limite_texto(tokens, limit, bound_sp_doing(&ctx.marker_dir, sid)?.as_deref()),
+        None => limite_texto(
+            tokens,
+            limit,
+            bound_sp_doing(&ctx.marker_dir, sid)?.as_deref(),
+        ),
     };
     let reason = text.replace(" Não repitas este aviso.", "");
-    Ok(Some(format!("{{\"decision\": \"block\", \"reason\": {}}}", dumps_str(&reason))))
+    Ok(Some(format!(
+        "{{\"decision\": \"block\", \"reason\": {}}}",
+        dumps_str(&reason)
+    )))
 }
 
 /// Saída do hook (JSON de uma linha, sem `\n`) ou `None`.
 pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
     let obj = payload.as_object().ok_or(Fatal)?;
     let truthy = |key: &str| obj.get(key).filter(|v| py_truthy(v));
-    let (Some(session), Some(transcript)) = (truthy("session_id"), truthy("transcript_path")) else { return Ok(None) };
+    let (Some(session), Some(transcript)) = (truthy("session_id"), truthy("transcript_path"))
+    else {
+        return Ok(None);
+    };
     if truthy("agent_id").is_some() {
         return Ok(None); // subagente: partilha o `session_id` do principal
     }
     let sid = py_str(session);
     let event = obj.get("hook_event_name");
     if event.and_then(Value::as_str) == Some("UserPromptSubmit") {
-        bind_sp(&ctx.marker_dir, &sid, obj.get("prompt").unwrap_or(&Value::Null))?;
+        bind_sp(
+            &ctx.marker_dir,
+            &sid,
+            obj.get("prompt").unwrap_or(&Value::Null),
+        )?;
     }
     let tokens = match context_tokens(transcript.as_str().ok_or(Fatal)?)? {
         Some(t) => t,
@@ -522,7 +643,15 @@ pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
     }
     let limit = limit_of(&ctx.limit_env, DEFAULT_LIMIT);
     if event.and_then(Value::as_str) == Some("Stop") {
-        return stop(ctx, payload, session, &sid, tokens, limit, transcript.as_str().ok_or(Fatal)?);
+        return stop(
+            ctx,
+            payload,
+            session,
+            &sid,
+            tokens,
+            limit,
+            transcript.as_str().ok_or(Fatal)?,
+        );
     }
     let (limit, loops) = effective_limit(ctx, tokens, limit, session);
     match state(tokens, limit) {
@@ -531,17 +660,27 @@ pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
             if !claim(&ctx.marker_dir, &sid, "aviso")? {
                 return Ok(None);
             }
-            let msg = format!("[context-guard] contexto em {} de {}: handoff perto.", k(tokens), k(limit));
+            let msg = format!(
+                "[context-guard] contexto em {} de {}: handoff perto.",
+                k(tokens),
+                k(limit)
+            );
             Ok(Some(format!("{{\"systemMessage\": {}}}", dumps_str(&msg))))
         }
         _ => {
             if !claim(&ctx.marker_dir, &sid, "limite")? {
                 return Ok(None);
             }
-            let event = event.filter(|v| py_truthy(v)).map_or_else(|| "\"UserPromptSubmit\"".to_string(), dumps);
+            let event = event
+                .filter(|v| py_truthy(v))
+                .map_or_else(|| "\"UserPromptSubmit\"".to_string(), dumps);
             let text = match loops.first() {
                 Some(nome) => limite_loop(tokens, limit, nome),
-                None => limite_texto(tokens, limit, bound_sp_doing(&ctx.marker_dir, &sid)?.as_deref()),
+                None => limite_texto(
+                    tokens,
+                    limit,
+                    bound_sp_doing(&ctx.marker_dir, &sid)?.as_deref(),
+                ),
             };
             Ok(Some(context_out(&event, &text)))
         }
@@ -551,7 +690,11 @@ pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
 // ---------- CLI ----------
 
 fn is_negative_number(s: &str) -> bool {
-    s.strip_prefix('-').is_some_and(|r| !r.is_empty() && r.chars().all(|c| c.is_ascii_digit() || c == '.') && r.chars().any(|c| c.is_ascii_digit()))
+    s.strip_prefix('-').is_some_and(|r| {
+        !r.is_empty()
+            && r.chars().all(|c| c.is_ascii_digit() || c == '.')
+            && r.chars().any(|c| c.is_ascii_digit())
+    })
 }
 
 /// `--transcript P [--limit N]` (prefixos únicos e `=` aceites, como o argparse); `Err` = uso inválido.
@@ -569,7 +712,17 @@ fn parse_args(args: &[String]) -> Result<(Option<String>, Option<i128>), String>
             Some((n, v)) => (n, Some(v.to_string())),
             None => (a.as_str(), None),
         };
-        let cands: Vec<&str> = OPTS.iter().copied().filter(|o| *o == name).chain(OPTS.iter().copied().filter(|o| o.starts_with(name) && *o != name).take(2)).collect();
+        let cands: Vec<&str> = OPTS
+            .iter()
+            .copied()
+            .filter(|o| *o == name)
+            .chain(
+                OPTS.iter()
+                    .copied()
+                    .filter(|o| o.starts_with(name) && *o != name)
+                    .take(2),
+            )
+            .collect();
         let opt = match cands.as_slice() {
             [one] => *one,
             [exact, ..] if *exact == name => name,
@@ -588,7 +741,9 @@ fn parse_args(args: &[String]) -> Result<(Option<String>, Option<i128>), String>
         if opt == "--transcript" {
             transcript = Some(value);
         } else {
-            limit = Some(py_parse_int(&value).ok_or_else(|| format!("--limit: valor inválido: {value}"))?);
+            limit = Some(
+                py_parse_int(&value).ok_or_else(|| format!("--limit: valor inválido: {value}"))?,
+            );
         }
     }
     Ok((transcript, limit))
@@ -596,7 +751,11 @@ fn parse_args(args: &[String]) -> Result<(Option<String>, Option<i128>), String>
 
 /// Executa o comando. Devolve `(stdout, stderr, rc)`; `stdin` só se lê em modo hook.
 pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (String, String, i32) {
-    let parsed = if args.is_empty() { Ok((None, None)) } else { parse_args(args) };
+    let parsed = if args.is_empty() {
+        Ok((None, None))
+    } else {
+        parse_args(args)
+    };
     let (transcript, limit) = match parsed {
         Ok(p) => p,
         Err(e) => return (String::new(), format!("kf context-guard: {e}\n"), 2),
@@ -604,8 +763,14 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
     if let Some(t) = transcript.filter(|t| !t.is_empty()) {
         return match context_tokens(&t) {
             Ok(Some(tokens)) => {
-                let limit = limit.filter(|l| *l > 0).unwrap_or_else(|| limit_of(&ctx.limit_env, DEFAULT_LIMIT));
-                (format!("{tokens} {}\n", state(tokens, limit)), String::new(), 0)
+                let limit = limit
+                    .filter(|l| *l > 0)
+                    .unwrap_or_else(|| limit_of(&ctx.limit_env, DEFAULT_LIMIT));
+                (
+                    format!("{tokens} {}\n", state(tokens, limit)),
+                    String::new(),
+                    0,
+                )
             }
             Ok(None) => (String::new(), "sem usage no transcript\n".into(), 1),
             Err(_) => (String::new(), "erro a ler o transcript\n".into(), 1),
@@ -615,25 +780,43 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
         .ok()
         .and_then(|s| serde_json::from_str::<Value>(if s.is_empty() { "{}" } else { &s }).ok())
         .and_then(|p| hook(ctx, &p).ok().flatten());
-    (out.map(|o| format!("{o}\n")).unwrap_or_default(), String::new(), 0)
+    (
+        out.map(|o| format!("{o}\n")).unwrap_or_default(),
+        String::new(),
+        0,
+    )
 }
 
 /// `Ctx` do processo real: variáveis de ambiente, `tempfile.gettempdir()` e `~/.claude/loops`.
 pub fn ctx_from_env(env: impl Fn(&str) -> Option<String>) -> Ctx {
-    let loops_dir = env("SB_LOOPS_DIR").filter(|s| !s.is_empty()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from(env("HOME").unwrap_or_default()).join(".claude").join("loops"));
+    let loops_dir = env("SB_LOOPS_DIR")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(env("HOME").unwrap_or_default())
+                .join(".claude")
+                .join("loops")
+        });
     Ctx {
         limit_env: env("CLAUDE_CONTEXT_LIMIT"),
         start_env: env("CLAUDE_MICHI_START_LIMIT"),
         marker_dir: gettempdir(&env).join("claude-context-guard"),
         loops_dir,
-        now: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64()),
+        now: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64()),
         pids: Box::new(pids_ancestrais),
     }
 }
 
 /// Como `tempfile.gettempdir()`: `TMPDIR`/`TEMP`/`TMP`, depois `/tmp`, `/var/tmp`, `/usr/tmp`, o cwd; o 1.º onde se escreve.
 fn gettempdir(env: &impl Fn(&str) -> Option<String>) -> PathBuf {
-    let mut cands: Vec<PathBuf> = ["TMPDIR", "TEMP", "TMP"].iter().filter_map(|v| env(v)).filter(|s| !s.is_empty()).map(PathBuf::from).collect();
+    let mut cands: Vec<PathBuf> = ["TMPDIR", "TEMP", "TMP"]
+        .iter()
+        .filter_map(|v| env(v))
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .collect();
     cands.extend(["/tmp", "/var/tmp", "/usr/tmp"].map(PathBuf::from));
     if let Ok(cwd) = std::env::current_dir() {
         cands.push(cwd);
@@ -643,7 +826,12 @@ fn gettempdir(env: &impl Fn(&str) -> Option<String>) -> PathBuf {
         .into_iter()
         .find(|d| {
             let f = d.join(&probe);
-            let ok = d.is_dir() && OpenOptions::new().write(true).create_new(true).open(&f).is_ok();
+            let ok = d.is_dir()
+                && OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&f)
+                    .is_ok();
             let _ = fs::remove_file(&f);
             ok
         })
@@ -658,13 +846,24 @@ mod tests {
     static N: AtomicU32 = AtomicU32::new(0);
 
     fn tmp() -> PathBuf {
-        let p = std::env::temp_dir().join(format!("kf-cg-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+        let p = std::env::temp_dir().join(format!(
+            "kf-cg-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::SeqCst)
+        ));
         fs::create_dir_all(&p).unwrap();
         p
     }
 
     fn ctx(root: &Path) -> Ctx {
-        Ctx { limit_env: None, start_env: None, marker_dir: root.join("m"), loops_dir: root.join("loops"), now: 1_000.0, pids: Box::new(|| vec![42, 7]) }
+        Ctx {
+            limit_env: None,
+            start_env: None,
+            marker_dir: root.join("m"),
+            loops_dir: root.join("loops"),
+            now: 1_000.0,
+            pids: Box::new(|| vec![42, 7]),
+        }
     }
 
     fn usage(tokens: i64) -> String {
@@ -699,31 +898,68 @@ mod tests {
 
     #[test]
     fn limiares_e_env() {
-        for (t, e) in [(0, "ok"), (84_999, "ok"), (85_000, "aviso"), (99_999, "aviso"), (100_000, "limite")] {
+        for (t, e) in [
+            (0, "ok"),
+            (84_999, "ok"),
+            (85_000, "aviso"),
+            (99_999, "aviso"),
+            (100_000, "limite"),
+        ] {
             assert_eq!(state(t, 100_000), e);
         }
-        for (raw, e) in [(None, 100_000), (Some(""), 100_000), (Some("abc"), 100_000), (Some("0"), 100_000), (Some("-5"), 100_000), (Some("50000"), 50_000), (Some(" 7 "), 7)] {
+        for (raw, e) in [
+            (None, 100_000),
+            (Some(""), 100_000),
+            (Some("abc"), 100_000),
+            (Some("0"), 100_000),
+            (Some("-5"), 100_000),
+            (Some("50000"), 50_000),
+            (Some(" 7 "), 7),
+        ] {
             assert_eq!(limit_of(&raw.map(String::from), DEFAULT_LIMIT), e);
         }
     }
 
     #[test]
     fn marker_sanitiza_o_session_id() {
-        assert_eq!(marker_path(Path::new("/m"), "a/b c", "aviso"), PathBuf::from("/m/a_b_c.aviso"));
+        assert_eq!(
+            marker_path(Path::new("/m"), "a/b c", "aviso"),
+            PathBuf::from("/m/a_b_c.aviso")
+        );
     }
 
     #[test]
     fn aviso_e_limite_uma_vez_por_sessao() {
         let r = tmp();
         let c = ctx(&r);
-        assert_eq!(hook(&c, &payload(&r, 1000, "PostToolUse", "")).unwrap(), None);
-        let out = hook(&c, &payload(&r, 90_000, "PostToolUse", "")).unwrap().unwrap();
-        assert_eq!(out, "{\"systemMessage\": \"[context-guard] contexto em 90K de 100K: handoff perto.\"}");
-        assert_eq!(hook(&c, &payload(&r, 90_000, "PostToolUse", "")).unwrap(), None);
-        let out = hook(&c, &payload(&r, 120_000, "PostToolUse", "")).unwrap().unwrap();
-        assert!(out.contains("\"hookEventName\": \"PostToolUse\"") && out.contains("Contexto 120K >= limite 100K") && out.contains("N\\u00e3o repitas"));
+        assert_eq!(
+            hook(&c, &payload(&r, 1000, "PostToolUse", "")).unwrap(),
+            None
+        );
+        let out = hook(&c, &payload(&r, 90_000, "PostToolUse", ""))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            out,
+            "{\"systemMessage\": \"[context-guard] contexto em 90K de 100K: handoff perto.\"}"
+        );
+        assert_eq!(
+            hook(&c, &payload(&r, 90_000, "PostToolUse", "")).unwrap(),
+            None
+        );
+        let out = hook(&c, &payload(&r, 120_000, "PostToolUse", ""))
+            .unwrap()
+            .unwrap();
+        assert!(
+            out.contains("\"hookEventName\": \"PostToolUse\"")
+                && out.contains("Contexto 120K >= limite 100K")
+                && out.contains("N\\u00e3o repitas")
+        );
         assert!(out.contains("/handoff") && !out.contains("sp-handoff"));
-        assert_eq!(hook(&c, &payload(&r, 120_000, "PostToolUse", "")).unwrap(), None);
+        assert_eq!(
+            hook(&c, &payload(&r, 120_000, "PostToolUse", "")).unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -732,19 +968,37 @@ mod tests {
         let c = ctx(&r);
         let sp = r.join("meu-sp.md");
         fs::write(&sp, "---\nstatus: Doing\n---\n# x").unwrap();
-        let extra = format!(", \"prompt\": {}", dumps_str(&format!("/michi {}", sp.display())));
+        let extra = format!(
+            ", \"prompt\": {}",
+            dumps_str(&format!("/michi {}", sp.display()))
+        );
         hook(&c, &payload(&r, 1000, "UserPromptSubmit", &extra)).unwrap();
-        assert_eq!(fs::read_to_string(c.marker_dir.join("s1.sp")).unwrap(), sp.to_string_lossy());
-        let out = hook(&c, &payload(&r, 120_000, "PostToolUse", "")).unwrap().unwrap();
+        assert_eq!(
+            fs::read_to_string(c.marker_dir.join("s1.sp")).unwrap(),
+            sp.to_string_lossy()
+        );
+        let out = hook(&c, &payload(&r, 120_000, "PostToolUse", ""))
+            .unwrap()
+            .unwrap();
         let esc = dumps_str(&sp.display().to_string());
         let esc = &esc[1..esc.len() - 1];
-        assert!(out.contains("/reflect fase meu-sp") && out.contains(&format!("sp-handoff.py --launch {} --auto", esc)));
+        assert!(
+            out.contains("/reflect fase meu-sp")
+                && out.contains(&format!("sp-handoff.py --launch {} --auto", esc))
+        );
         let r2 = tmp();
         let c2 = ctx(&r2);
         let sp2 = r2.join("meu-sp.md");
         fs::write(&sp2, "---\nstatus: Done\n---\n").unwrap();
-        bind_sp(&c2.marker_dir, "s1", &Value::String(format!("/michi {}", sp2.display()))).unwrap();
-        let out = hook(&c2, &payload(&r2, 120_000, "PostToolUse", "")).unwrap().unwrap();
+        bind_sp(
+            &c2.marker_dir,
+            "s1",
+            &Value::String(format!("/michi {}", sp2.display())),
+        )
+        .unwrap();
+        let out = hook(&c2, &payload(&r2, 120_000, "PostToolUse", ""))
+            .unwrap()
+            .unwrap();
         assert!(!out.contains("sp-handoff") && out.contains("/handoff"));
     }
 
@@ -752,7 +1006,12 @@ mod tests {
     fn bind_sp_so_aceita_michi_com_md() {
         let r = tmp();
         let m = r.join("m");
-        for p in [Value::String("/michi sem-extensao".into()), Value::String("outra coisa".into()), Value::Null, Value::String("/michi .md".into())] {
+        for p in [
+            Value::String("/michi sem-extensao".into()),
+            Value::String("outra coisa".into()),
+            Value::Null,
+            Value::String("/michi .md".into()),
+        ] {
             bind_sp(&m, "s", &p).unwrap();
         }
         assert!(!m.exists());
@@ -769,7 +1028,14 @@ mod tests {
             p.as_object_mut().unwrap().remove(falta);
             assert_eq!(hook(&c, &p).unwrap(), None);
         }
-        assert_eq!(hook(&c, &payload(&r, 120_000, "PostToolUse", ", \"agent_id\": \"a1\"")).unwrap(), None);
+        assert_eq!(
+            hook(
+                &c,
+                &payload(&r, 120_000, "PostToolUse", ", \"agent_id\": \"a1\"")
+            )
+            .unwrap(),
+            None
+        );
         assert!(!c.marker_dir.exists());
         let mut p = payload(&r, 1, "PostToolUse", "");
         p["transcript_path"] = Value::String("/nao/existe".into());
@@ -783,11 +1049,28 @@ mod tests {
         let mut c = ctx(&r);
         c.limit_env = Some("300000".into());
         fs::create_dir_all(&c.loops_dir).unwrap();
-        fs::write(c.loops_dir.join("ronda.json"), "{\"skill\": \"ronda\", \"fim\": 9999999999, \"sessao\": \"s1\"}").unwrap();
-        fs::write(c.loops_dir.join("outra.json"), "{\"skill\": \"outra\", \"fim\": 9999999999, \"sessao\": \"s2\"}").unwrap();
-        fs::write(c.loops_dir.join("velha.json"), "{\"skill\": \"velha\", \"fim\": 5, \"sessao\": \"s1\"}").unwrap();
-        let out = hook(&c, &payload(&r, 150_000, "PostToolUse", "")).unwrap().unwrap();
-        assert!(out.contains("loop /ronda ativo") && out.contains("ronda_handoff.py --loop ronda"), "{out}");
+        fs::write(
+            c.loops_dir.join("ronda.json"),
+            "{\"skill\": \"ronda\", \"fim\": 9999999999, \"sessao\": \"s1\"}",
+        )
+        .unwrap();
+        fs::write(
+            c.loops_dir.join("outra.json"),
+            "{\"skill\": \"outra\", \"fim\": 9999999999, \"sessao\": \"s2\"}",
+        )
+        .unwrap();
+        fs::write(
+            c.loops_dir.join("velha.json"),
+            "{\"skill\": \"velha\", \"fim\": 5, \"sessao\": \"s1\"}",
+        )
+        .unwrap();
+        let out = hook(&c, &payload(&r, 150_000, "PostToolUse", ""))
+            .unwrap()
+            .unwrap();
+        assert!(
+            out.contains("loop /ronda ativo") && out.contains("ronda_handoff.py --loop ronda"),
+            "{out}"
+        );
     }
 
     #[test]
@@ -795,9 +1078,17 @@ mod tests {
         let r = tmp();
         let c = ctx(&r);
         fs::create_dir_all(&c.loops_dir).unwrap();
-        fs::write(c.loops_dir.join("a.json"), "{\"skill\": \"a\", \"fim\": 9999999999, \"pid\": 42}").unwrap();
+        fs::write(
+            c.loops_dir.join("a.json"),
+            "{\"skill\": \"a\", \"fim\": 9999999999, \"pid\": 42}",
+        )
+        .unwrap();
         assert_eq!(loops_ativos(&c, &Value::String("x".into())), vec!["a"]);
-        fs::write(c.loops_dir.join("b.json"), "{\"fim\": 9999999999, \"pid\": 7}").unwrap();
+        fs::write(
+            c.loops_dir.join("b.json"),
+            "{\"fim\": 9999999999, \"pid\": 7}",
+        )
+        .unwrap();
         assert!(loops_ativos(&c, &Value::String("x".into())).is_empty());
         assert!(pids_ancestrais().contains(&i64::from(std::process::id())));
     }
@@ -806,9 +1097,17 @@ mod tests {
     fn arranque_do_michi_com_contexto_alto() {
         let r = tmp();
         let c = ctx(&r);
-        let ev = |p: &str, t| hook(&c, &payload(&r, t, "UserPromptSubmit", &format!(", \"prompt\": \"{p}\""))).unwrap();
+        let ev = |p: &str, t| {
+            hook(
+                &c,
+                &payload(&r, t, "UserPromptSubmit", &format!(", \"prompt\": \"{p}\"")),
+            )
+            .unwrap()
+        };
         let out = ev("/michi meu-sp", 50_000).unwrap();
-        assert!(out.contains("/michi arrancou com contexto 50K >= 40K") && out.contains("SP: meu-sp"));
+        assert!(
+            out.contains("/michi arrancou com contexto 50K >= 40K") && out.contains("SP: meu-sp")
+        );
         assert!(c.marker_dir.join("s1.arranque").exists());
         assert_eq!(ev("/michi meu-sp", 50_000), None);
         for p in ["/michi help", "/michi -h", "/michi ?", "ola"] {
@@ -816,9 +1115,26 @@ mod tests {
         }
         let r2 = tmp();
         let c2 = ctx(&r2);
-        let out = hook(&c2, &payload(&r2, 50_000, "UserPromptSubmit", ", \"prompt\": \"/michi\"")).unwrap().unwrap();
+        let out = hook(
+            &c2,
+            &payload(&r2, 50_000, "UserPromptSubmit", ", \"prompt\": \"/michi\""),
+        )
+        .unwrap()
+        .unwrap();
         assert!(out.contains("o SP indicado"));
-        assert_eq!(hook(&ctx(&tmp()), &payload(&r2, 30_000, "UserPromptSubmit", ", \"prompt\": \"/michi x\"")).unwrap(), None);
+        assert_eq!(
+            hook(
+                &ctx(&tmp()),
+                &payload(
+                    &r2,
+                    30_000,
+                    "UserPromptSubmit",
+                    ", \"prompt\": \"/michi x\""
+                )
+            )
+            .unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -826,21 +1142,45 @@ mod tests {
         let r = tmp();
         let c = ctx(&r);
         assert_eq!(hook(&c, &payload(&r, 1000, "Stop", "")).unwrap(), None);
-        assert_eq!(hook(&c, &payload(&r, 120_000, "Stop", ", \"stop_hook_active\": true")).unwrap(), None);
-        let out = hook(&c, &payload(&r, 120_000, "Stop", "")).unwrap().unwrap();
-        assert!(out.starts_with("{\"decision\": \"block\", \"reason\": ") && out.contains("Contexto 120K") && !out.contains("repitas"));
+        assert_eq!(
+            hook(
+                &c,
+                &payload(&r, 120_000, "Stop", ", \"stop_hook_active\": true")
+            )
+            .unwrap(),
+            None
+        );
+        let out = hook(&c, &payload(&r, 120_000, "Stop", ""))
+            .unwrap()
+            .unwrap();
+        assert!(
+            out.starts_with("{\"decision\": \"block\", \"reason\": ")
+                && out.contains("Contexto 120K")
+                && !out.contains("repitas")
+        );
         let t = r.join("t.jsonl");
         let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"python -I scripts/sp-handoff.py --launch x.md --auto\"}}]}}\n";
         fs::write(&t, format!("{call}{}", usage(120_000))).unwrap();
-        let p: Value = serde_json::from_str(&format!("{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"Stop\"}}", dumps_str(&t.to_string_lossy()))).unwrap();
+        let p: Value = serde_json::from_str(&format!(
+            "{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"Stop\"}}",
+            dumps_str(&t.to_string_lossy())
+        ))
+        .unwrap();
         assert_eq!(hook(&c, &p).unwrap(), None);
-        fs::write(&t, "{\"type\": \"user\", \"message\": \"corre handoff.py --launch\"}\n").unwrap();
+        fs::write(
+            &t,
+            "{\"type\": \"user\", \"message\": \"corre handoff.py --launch\"}\n",
+        )
+        .unwrap();
         assert!(!handoff_feito(t.to_str().unwrap()).unwrap());
     }
 
     #[test]
     fn dumps_imita_o_python() {
-        assert_eq!(dumps_str("Não \"é\"\n😀\u{7f}"), "\"N\\u00e3o \\\"é\\\"\\n\\ud83d\\ude00\u{7f}\"".replace("é", "\\u00e9"));
+        assert_eq!(
+            dumps_str("Não \"é\"\n😀\u{7f}"),
+            "\"N\\u00e3o \\\"é\\\"\\n\\ud83d\\ude00\u{7f}\"".replace("é", "\\u00e9")
+        );
         assert_eq!(path_stem("/a/b/meu-sp.md"), "meu-sp");
         assert_eq!(path_stem("a.b.c"), "a.b");
         assert_eq!(splitlines("a\r\nb\u{b}c\n"), vec!["a", "b", "c"]);
@@ -854,16 +1194,32 @@ mod tests {
         fs::write(&t, usage(90_000)).unwrap();
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let tp = t.to_string_lossy().to_string();
-        assert_eq!(run(&a(&["--transcript", &tp, "--limit", "100000"]), &c, Vec::new), ("90000 aviso\n".into(), String::new(), 0));
-        assert_eq!(run(&a(&["--trans", &tp, "--limit=0"]), &c, Vec::new).0, "90000 aviso\n");
+        assert_eq!(
+            run(
+                &a(&["--transcript", &tp, "--limit", "100000"]),
+                &c,
+                Vec::new
+            ),
+            ("90000 aviso\n".into(), String::new(), 0)
+        );
+        assert_eq!(
+            run(&a(&["--trans", &tp, "--limit=0"]), &c, Vec::new).0,
+            "90000 aviso\n"
+        );
         let mut c2 = ctx(&r);
         c2.limit_env = Some("1000".into());
-        assert_eq!(run(&a(&["--transcript", &tp, "--limit", "0"]), &c2, Vec::new).0, "90000 limite\n");
+        assert_eq!(
+            run(&a(&["--transcript", &tp, "--limit", "0"]), &c2, Vec::new).0,
+            "90000 limite\n"
+        );
         fs::write(&t, "{}\n").unwrap();
         let (o, e, rc) = run(&a(&["--transcript", &tp]), &c, Vec::new);
         assert!((o.as_str(), rc) == ("", 1) && e.contains("sem usage no transcript"));
         assert_eq!(run(&a(&["--nope"]), &c, Vec::new).2, 2);
-        assert_eq!(run(&[], &c, || b"{n\xc3\xa3o json".to_vec()), (String::new(), String::new(), 0));
+        assert_eq!(
+            run(&[], &c, || b"{n\xc3\xa3o json".to_vec()),
+            (String::new(), String::new(), 0)
+        );
         assert_eq!(run(&[], &c, Vec::new).2, 0);
     }
 }

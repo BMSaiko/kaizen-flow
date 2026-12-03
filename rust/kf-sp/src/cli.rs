@@ -20,7 +20,8 @@ fn classe_erro(e: &std::io::Error) -> &'static str {
 /// `kf sp-validate <SP.md...>`: rc 0 válido, 1 problemas, 2 uso.
 pub fn sp_validate(args: &[String]) -> (String, String, i32) {
     if args.is_empty() {
-        let err = format!("{USO}sp-validate.py: error: the following arguments are required: paths\n");
+        let err =
+            format!("{USO}sp-validate.py: error: the following arguments are required: paths\n");
         return (String::new(), err, 2);
     }
     let (mut out, mut err, mut rc) = (String::new(), String::new(), 0);
@@ -42,7 +43,11 @@ pub fn sp_validate(args: &[String]) -> (String, String, i32) {
             }
         };
         let nome = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        let pasta = path.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).filter(|n| FOLDERS.contains(n));
+        let pasta = path
+            .parent()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .filter(|n| FOLDERS.contains(n));
         let sp = Sp::new(&texto, pasta);
         let errors = validate(&sp);
         for w in warnings(&sp) {
@@ -63,22 +68,40 @@ pub fn sp_validate(args: &[String]) -> (String, String, i32) {
 /// `kf sp-validate-hook`: lê o JSON do hook; rc 0 sem problemas ou fora de um SP, 2 SP inválido.
 pub fn sp_validate_hook(stdin: &[u8]) -> (String, String, i32) {
     let vazio = (String::new(), String::new(), 0);
-    let Ok(data) = serde_json::from_slice::<serde_json::Value>(stdin) else { return vazio };
-    let Some(file_path) = data.get("tool_input").and_then(|t| t.get("file_path")).and_then(|f| f.as_str()) else {
+    let Ok(data) = serde_json::from_slice::<serde_json::Value>(stdin) else {
+        return vazio;
+    };
+    let Some(file_path) = data
+        .get("tool_input")
+        .and_then(|t| t.get("file_path"))
+        .and_then(|f| f.as_str())
+    else {
         return vazio;
     };
     let path = Path::new(file_path);
-    let pasta = path.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).unwrap_or("");
+    let pasta = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
     let nome = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let tem_sp = path.components().any(|c| c.as_os_str() == "sp");
-    if path.extension().and_then(|e| e.to_str()) != Some("md") || !tem_sp || !FOLDERS.contains(&pasta) || nome.starts_with('_') {
+    if path.extension().and_then(|e| e.to_str()) != Some("md")
+        || !tem_sp
+        || !FOLDERS.contains(&pasta)
+        || nome.starts_with('_')
+    {
         return vazio;
     }
     if !path.is_file() {
         return vazio;
     }
-    let Ok(bytes) = std::fs::read(path) else { return vazio };
-    let Ok(texto) = String::from_utf8(bytes) else { return vazio };
+    let Ok(bytes) = std::fs::read(path) else {
+        return vazio;
+    };
+    let Ok(texto) = String::from_utf8(bytes) else {
+        return vazio;
+    };
     let texto = universal_newlines(&texto);
     let errors = validate(&Sp::new(&texto, Some(pasta)));
     if errors.is_empty() {

@@ -9,28 +9,28 @@
 //!
 //! Semântica de texto do Python (`strip`, `splitlines`, newlines universais) fica em [`pytext`].
 
+pub mod cli;
+pub mod dr_check;
+pub mod encadeamento;
 pub mod estado_base;
 pub mod estado_migracao;
+pub mod frontmatter;
+pub mod gates;
 pub mod kf_errlog;
 pub mod kf_erros;
 pub mod painel_estado;
 pub mod pane_names;
-pub mod sp_estado;
-pub mod cli;
-pub mod dr_check;
-pub mod encadeamento;
-pub mod frontmatter;
-pub mod gates;
 pub mod plan_validate;
 pub mod pyargs;
 pub mod pytext;
 pub mod schema;
 pub mod sp_escalao;
+pub mod sp_estado;
 pub mod sp_list;
 pub mod sp_prova;
 pub mod sp_report;
-pub mod sp_resumo;
 pub mod sp_resume;
+pub mod sp_resumo;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
 pub type Aviso = String;

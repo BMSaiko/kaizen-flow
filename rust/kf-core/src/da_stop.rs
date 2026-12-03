@@ -9,7 +9,15 @@ const PROXIMO_DEFEITO: &str = "rever a causa com o user";
 /// Tentativas e condições de paragem de um perfil (`normal` para um perfil desconhecido).
 fn perfil(nome: &str) -> (u64, Vec<String>) {
     let (n, parar): (u64, &[&str]) = match nome {
-        "cauteloso" => (1, &["gate-falha", "ambiguidade", "ficheiro-fora-de-escopo", "custo"]),
+        "cauteloso" => (
+            1,
+            &[
+                "gate-falha",
+                "ambiguidade",
+                "ficheiro-fora-de-escopo",
+                "custo",
+            ],
+        ),
         "autonomo" => (2, &["gate-falha"]),
         _ => (2, &["gate-falha", "ficheiro-fora-de-escopo"]),
     };
@@ -44,7 +52,8 @@ fn campos(texto: &str) -> HashMap<String, String> {
 /// Máximo de tentativas e `parar_se` do SP (perfil, com overrides `max_tentativas`/`parar_se`).
 pub fn limites(texto: &str) -> (u64, Vec<String>) {
     let f = campos(texto);
-    let (mut tentativas, mut parar) = perfil(f.get("perfil").map(String::as_str).unwrap_or("normal"));
+    let (mut tentativas, mut parar) =
+        perfil(f.get("perfil").map(String::as_str).unwrap_or("normal"));
     if let Some(m) = f.get("max_tentativas") {
         if !m.is_empty() && m.bytes().all(|b| b.is_ascii_digit()) {
             if let Ok(n) = m.parse() {
@@ -101,12 +110,21 @@ fn parse(argv: &[String]) -> Result<Args, String> {
                     Some(v) => v,
                     None => {
                         i += 1;
-                        argv.get(i).cloned().ok_or(format!("{nome}: falta o valor"))?
+                        argv.get(i)
+                            .cloned()
+                            .ok_or(format!("{nome}: falta o valor"))?
                     }
                 };
                 match nome {
                     "--passo" => passo = Some(valor),
-                    "--tentativas" => tent = Some(valor.trim().parse::<i64>().map_err(|_| format!("{nome}: inteiro inválido"))?),
+                    "--tentativas" => {
+                        tent = Some(
+                            valor
+                                .trim()
+                                .parse::<i64>()
+                                .map_err(|_| format!("{nome}: inteiro inválido"))?,
+                        )
+                    }
                     "--causa" => causa = Some(valor),
                     _ => proximo = valor,
                 }
@@ -147,9 +165,18 @@ pub fn run(argv: &[String]) -> (String, i32) {
         }
     };
     if !deve_parar(&texto, a.tentativas) {
-        return (format!("tentar de novo (tentativa {})\n", a.tentativas + 1), 0);
+        return (
+            format!("tentar de novo (tentativa {})\n", a.tentativas + 1),
+            0,
+        );
     }
-    (format!("{}\n", relatorio(&a.passo, a.tentativas, &a.causa, &a.proximo)), 1)
+    (
+        format!(
+            "{}\n",
+            relatorio(&a.passo, a.tentativas, &a.causa, &a.proximo)
+        ),
+        1,
+    )
 }
 
 #[cfg(test)]
@@ -172,7 +199,10 @@ mod tests {
     fn overrides_de_max_e_parar_se() {
         assert_eq!(limites(&sp("max_tentativas: 5\n")).0, 5);
         assert_eq!(limites(&sp("max_tentativas: tres\n")).0, 2);
-        assert_eq!(limites(&sp("parar_se: [ gate-falha ,  custo ]\n")).1, vec!["gate-falha", "custo"]);
+        assert_eq!(
+            limites(&sp("parar_se: [ gate-falha ,  custo ]\n")).1,
+            vec!["gate-falha", "custo"]
+        );
     }
 
     #[test]
@@ -190,15 +220,37 @@ mod tests {
 
     #[test]
     fn relatorio_tem_o_formato_fixo() {
-        assert_eq!(relatorio("1", 2, "c", "p"), "## Paragem DA\n- Passo: 1\n- Tentativas: 2\n- Causa: c\n- Próximo passo: p");
+        assert_eq!(
+            relatorio("1", 2, "c", "p"),
+            "## Paragem DA\n- Passo: 1\n- Tentativas: 2\n- Causa: c\n- Próximo passo: p"
+        );
     }
 
     #[test]
     fn parse_aceita_igual_e_posicional_no_fim() {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        let a = parse(&v(&["--passo=1", "--causa", "x", "--tentativas=2", "sp.md"])).unwrap();
-        assert_eq!((a.sp.as_str(), a.tentativas, a.proximo.as_str()), ("sp.md", 2, PROXIMO_DEFEITO));
+        let a = parse(&v(&[
+            "--passo=1",
+            "--causa",
+            "x",
+            "--tentativas=2",
+            "sp.md",
+        ]))
+        .unwrap();
+        assert_eq!(
+            (a.sp.as_str(), a.tentativas, a.proximo.as_str()),
+            ("sp.md", 2, PROXIMO_DEFEITO)
+        );
         assert!(parse(&v(&["sp.md", "--passo", "1"])).is_err());
-        assert!(parse(&v(&["sp.md", "--passo", "1", "--causa", "x", "--tentativas", "x"])).is_err());
+        assert!(parse(&v(&[
+            "sp.md",
+            "--passo",
+            "1",
+            "--causa",
+            "x",
+            "--tentativas",
+            "x"
+        ]))
+        .is_err());
     }
 }

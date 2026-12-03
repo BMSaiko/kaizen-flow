@@ -1,8 +1,8 @@
 use chrono::NaiveDate;
 use kf_sp::estado_migracao::migrate_old;
 use kf_sp::painel_estado::{
-    active_queues, claim_slot, create_queue, find_queue, free_slots, queues, read_queue, read_sp_of, register, remove_queue,
-    transition, MAX_PARALLEL,
+    active_queues, claim_slot, create_queue, find_queue, free_slots, queues, read_queue,
+    read_sp_of, register, remove_queue, transition, MAX_PARALLEL,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -16,7 +16,9 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn t0() -> Option<chrono::NaiveDateTime> {
-    NaiveDate::from_ymd_opt(2026, 11, 11).unwrap().and_hms_opt(10, 0, 0)
+    NaiveDate::from_ymd_opt(2026, 11, 11)
+        .unwrap()
+        .and_hms_opt(10, 0, 0)
 }
 
 fn order(prefix: &str, n: usize) -> Vec<String> {
@@ -24,13 +26,31 @@ fn order(prefix: &str, n: usize) -> Vec<String> {
 }
 
 fn two_queues(root: &Path, n: usize) -> (String, String) {
-    let a = create_queue(Some("prog-a"), "sequencial", None, &order("a", n), Some(root), t0()).unwrap();
-    let b = create_queue(Some("prog-b"), "sequencial", None, &order("b", n), Some(root), t0()).unwrap();
+    let a = create_queue(
+        Some("prog-a"),
+        "sequencial",
+        None,
+        &order("a", n),
+        Some(root),
+        t0(),
+    )
+    .unwrap();
+    let b = create_queue(
+        Some("prog-b"),
+        "sequencial",
+        None,
+        &order("b", n),
+        Some(root),
+        t0(),
+    )
+    .unwrap();
     (a, b)
 }
 
 fn tr(root: &Path, slug: &str, state: &str) -> Result<(), String> {
-    transition(slug, state, None, None, Some(root), t0(), false, &vec![]).map(|_| ()).map_err(|e| e.msg)
+    transition(slug, state, None, None, Some(root), t0(), false, &vec![])
+        .map(|_| ())
+        .map_err(|e| e.msg)
 }
 
 fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
@@ -41,7 +61,10 @@ fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
             if p.is_dir() {
                 walk(base, &p, out);
             } else {
-                out.insert(p.strip_prefix(base).unwrap().to_string_lossy().into_owned(), std::fs::read(&p).unwrap());
+                out.insert(
+                    p.strip_prefix(base).unwrap().to_string_lossy().into_owned(),
+                    std::fs::read(&p).unwrap(),
+                );
             }
         }
     }
@@ -50,25 +73,42 @@ fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
 }
 
 fn state_of(root: &Path, q: &str, slug: &str) -> String {
-    read_sp_of(q, slug, Some(root)).unwrap()["estado"].as_str().unwrap().to_string()
+    read_sp_of(q, slug, Some(root)).unwrap()["estado"]
+        .as_str()
+        .unwrap()
+        .to_string()
 }
 
 #[test]
 fn create_queue_writes_queue_and_one_json_per_sp() {
     let root = tmp("create");
     let limits = json!({"max": 5}).as_object().cloned();
-    let fid = create_queue(Some("prog-a"), "sequencial", limits, &order("x", 2), Some(&root), t0()).unwrap();
-    let queue: Value = serde_json::from_slice(&std::fs::read(root.join(&fid).join("fila.json")).unwrap()).unwrap();
+    let fid = create_queue(
+        Some("prog-a"),
+        "sequencial",
+        limits,
+        &order("x", 2),
+        Some(&root),
+        t0(),
+    )
+    .unwrap();
+    let queue: Value =
+        serde_json::from_slice(&std::fs::read(root.join(&fid).join("fila.json")).unwrap()).unwrap();
     assert_eq!(queue["programa"], "prog-a");
     assert_eq!(queue["modo"], "sequencial");
     assert_eq!(queue["limites"], json!({"max": 5}));
     assert_eq!(queue["ordem"], json!(["x0", "x1"]));
     let sp = read_sp_of(&fid, "x0", Some(&root)).unwrap();
     assert_eq!(sp["estado"], "pendente");
-    for key in ["estado", "modelo", "worktree", "pane", "inicio", "fim", "msg"] {
+    for key in [
+        "estado", "modelo", "worktree", "pane", "inicio", "fim", "msg",
+    ] {
         assert!(sp.contains_key(key), "{key}");
     }
-    let leftovers: Vec<String> = snapshot(&root).into_keys().filter(|k| k.ends_with(".tmp") || k.ends_with(".lock")).collect();
+    let leftovers: Vec<String> = snapshot(&root)
+        .into_keys()
+        .filter(|k| k.ends_with(".tmp") || k.ends_with(".lock"))
+        .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
 }
 
@@ -76,11 +116,27 @@ fn create_queue_writes_queue_and_one_json_per_sp() {
 fn queues_are_isolated() {
     let root = tmp("isolated");
     let (a, b) = two_queues(&root, 3);
-    register(&a, "a0", Some(&root), t0(), &vec![("modelo".into(), Some("claude-opus-5-5".into())), ("pane".into(), Some("7".into()))]).unwrap();
+    register(
+        &a,
+        "a0",
+        Some(&root),
+        t0(),
+        &vec![
+            ("modelo".into(), Some("claude-opus-5-5".into())),
+            ("pane".into(), Some("7".into())),
+        ],
+    )
+    .unwrap();
     tr(&root, "a0", "a-correr").unwrap();
-    let before: BTreeMap<_, _> = snapshot(&root).into_iter().filter(|(k, _)| k.starts_with(&b)).collect();
+    let before: BTreeMap<_, _> = snapshot(&root)
+        .into_iter()
+        .filter(|(k, _)| k.starts_with(&b))
+        .collect();
     tr(&root, "a0", "done").unwrap();
-    let after: BTreeMap<_, _> = snapshot(&root).into_iter().filter(|(k, _)| k.starts_with(&b)).collect();
+    let after: BTreeMap<_, _> = snapshot(&root)
+        .into_iter()
+        .filter(|(k, _)| k.starts_with(&b))
+        .collect();
     assert_eq!(before, after);
     assert_eq!(state_of(&root, &a, "a0"), "done");
     assert_eq!(find_queue("b1", Some(&root)).unwrap(), b);
@@ -102,16 +158,56 @@ fn repeated_program_queue_is_refused_and_unnamed_gets_suffix() {
 #[test]
 fn register_keeps_state_and_appends_to_order() {
     let root = tmp("register");
-    let fid = create_queue(Some("prog-a"), "sequencial", None, &order("x", 0).into_iter().chain(["x".to_string()]).collect::<Vec<_>>(), Some(&root), t0()).unwrap();
+    let fid = create_queue(
+        Some("prog-a"),
+        "sequencial",
+        None,
+        &order("x", 0)
+            .into_iter()
+            .chain(["x".to_string()])
+            .collect::<Vec<_>>(),
+        Some(&root),
+        t0(),
+    )
+    .unwrap();
     tr(&root, "x", "a-correr").unwrap();
-    let fields = vec![("modelo".to_string(), Some("m".to_string())), ("worktree".to_string(), Some("w".to_string())), ("pane".to_string(), Some("3".to_string()))];
+    let fields = vec![
+        ("modelo".to_string(), Some("m".to_string())),
+        ("worktree".to_string(), Some("w".to_string())),
+        ("pane".to_string(), Some("3".to_string())),
+    ];
     register(&fid, "x", Some(&root), t0(), &fields).unwrap();
-    register(&fid, "novo", Some(&root), t0(), &vec![("modelo".into(), Some("m2".into()))]).unwrap();
+    register(
+        &fid,
+        "novo",
+        Some(&root),
+        t0(),
+        &vec![("modelo".into(), Some("m2".into()))],
+    )
+    .unwrap();
     let sp = read_sp_of(&fid, "x", Some(&root)).unwrap();
-    assert_eq!((sp["estado"].as_str(), sp["modelo"].as_str(), sp["worktree"].as_str(), sp["pane"].as_str()), (Some("a-correr"), Some("m"), Some("w"), Some("3")));
-    assert_eq!(read_queue(&fid, Some(&root)).unwrap()["fila"]["ordem"], json!(["x", "novo"]));
+    assert_eq!(
+        (
+            sp["estado"].as_str(),
+            sp["modelo"].as_str(),
+            sp["worktree"].as_str(),
+            sp["pane"].as_str()
+        ),
+        (Some("a-correr"), Some("m"), Some("w"), Some("3"))
+    );
+    assert_eq!(
+        read_queue(&fid, Some(&root)).unwrap()["fila"]["ordem"],
+        json!(["x", "novo"])
+    );
     assert_eq!(state_of(&root, &fid, "novo"), "pendente");
-    let err = register(&fid, "x", Some(&root), t0(), &vec![("estado".into(), Some("done".into()))]).unwrap_err();
+    let err = register(
+        &fid,
+        "x",
+        Some(&root),
+        t0(),
+        &vec![("estado".into(), Some("done".into()))],
+    )
+    .unwrap_err();
     assert!(err.msg.contains("campo"));
 }
 
@@ -120,7 +216,23 @@ fn bad_names_are_refused() {
     let root = tmp("names");
     let fid = create_queue(Some("prog-a"), "sequencial", None, &[], Some(&root), t0()).unwrap();
     let long = "x".repeat(200);
-    for bad in ["..", "../fora", "a/b", "a\\b", "", ".oculto", "fila", "FILA", long.as_str(), "a b", "NUL", "con", "COM1", "lpt9.velho", "aux"] {
+    for bad in [
+        "..",
+        "../fora",
+        "a/b",
+        "a\\b",
+        "",
+        ".oculto",
+        "fila",
+        "FILA",
+        long.as_str(),
+        "a b",
+        "NUL",
+        "con",
+        "COM1",
+        "lpt9.velho",
+        "aux",
+    ] {
         let err = register(&fid, bad, Some(&root), t0(), &vec![]).unwrap_err();
         assert!(err.msg.contains("inválido"), "{bad}: {}", err.msg);
     }
@@ -130,19 +242,62 @@ fn bad_names_are_refused() {
 #[test]
 fn normal_path_sets_start_and_end() {
     let root = tmp("path");
-    let fid = create_queue(Some("prog-a"), "sequencial", None, &["x".to_string()], Some(&root), t0()).unwrap();
+    let fid = create_queue(
+        Some("prog-a"),
+        "sequencial",
+        None,
+        &["x".to_string()],
+        Some(&root),
+        t0(),
+    )
+    .unwrap();
     tr(&root, "x", "a-correr").unwrap();
-    transition("x", "pergunta", Some("sequencial ou paralelo?"), None, Some(&root), t0(), false, &vec![]).unwrap();
-    assert_eq!(read_sp_of(&fid, "x", Some(&root)).unwrap()["msg"], "sequencial ou paralelo?");
+    transition(
+        "x",
+        "pergunta",
+        Some("sequencial ou paralelo?"),
+        None,
+        Some(&root),
+        t0(),
+        false,
+        &vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        read_sp_of(&fid, "x", Some(&root)).unwrap()["msg"],
+        "sequencial ou paralelo?"
+    );
     tr(&root, "x", "a-correr").unwrap();
     let sp = read_sp_of(&fid, "x", Some(&root)).unwrap();
     assert!(sp["msg"].is_null() && sp["fim"].is_null());
-    let end = NaiveDate::from_ymd_opt(2026, 11, 11).unwrap().and_hms_opt(11, 0, 0);
-    transition("x", "done", Some("ok"), None, Some(&root), end, false, &vec![]).unwrap();
+    let end = NaiveDate::from_ymd_opt(2026, 11, 11)
+        .unwrap()
+        .and_hms_opt(11, 0, 0);
+    transition(
+        "x",
+        "done",
+        Some("ok"),
+        None,
+        Some(&root),
+        end,
+        false,
+        &vec![],
+    )
+    .unwrap();
     let sp = read_sp_of(&fid, "x", Some(&root)).unwrap();
     assert_eq!(
-        (sp["estado"].as_str(), sp["inicio"].as_str(), sp["fim"].as_str(), sp["msg"].as_str()),
-        (Some("done"), Some("2026-11-11T10:00:00"), Some("2026-11-11T11:00:00"), Some("ok"))
+        (
+            sp["estado"].as_str(),
+            sp["inicio"].as_str(),
+            sp["fim"].as_str(),
+            sp["msg"].as_str()
+        ),
+        (
+            Some("done"),
+            Some("2026-11-11T10:00:00"),
+            Some("2026-11-11T11:00:00"),
+            Some("ok")
+        )
     );
 }
 
@@ -160,12 +315,30 @@ fn invalid_transition_writes_nothing() {
     ];
     for (i, (path, bad)) in cases.into_iter().enumerate() {
         let root = tmp(&format!("invalid{i}"));
-        create_queue(Some("prog-a"), "sequencial", None, &["x".to_string()], Some(&root), t0()).unwrap();
+        create_queue(
+            Some("prog-a"),
+            "sequencial",
+            None,
+            &["x".to_string()],
+            Some(&root),
+            t0(),
+        )
+        .unwrap();
         for s in path {
             tr(&root, "x", s).unwrap();
         }
         let before = snapshot(&root);
-        let err = transition("x", bad, Some("não devia ficar"), None, Some(&root), t0(), false, &vec![]).unwrap_err();
+        let err = transition(
+            "x",
+            bad,
+            Some("não devia ficar"),
+            None,
+            Some(&root),
+            t0(),
+            false,
+            &vec![],
+        )
+        .unwrap_err();
         assert!(err.msg.contains("inválid"), "{bad}: {}", err.msg);
         assert_eq!(snapshot(&root), before);
     }
@@ -174,8 +347,23 @@ fn invalid_transition_writes_nothing() {
 #[test]
 fn blocked_and_failed_can_be_relaunched() {
     let root = tmp("relaunch");
-    let fid = create_queue(Some("prog-a"), "sequencial", None, &["x".to_string()], Some(&root), t0()).unwrap();
-    for s in ["a-correr", "bloqueado", "a-correr", "falhou", "pendente", "a-correr"] {
+    let fid = create_queue(
+        Some("prog-a"),
+        "sequencial",
+        None,
+        &["x".to_string()],
+        Some(&root),
+        t0(),
+    )
+    .unwrap();
+    for s in [
+        "a-correr",
+        "bloqueado",
+        "a-correr",
+        "falhou",
+        "pendente",
+        "a-correr",
+    ] {
         tr(&root, "x", s).unwrap();
     }
     assert_eq!(state_of(&root, &fid, "x"), "a-correr");
@@ -186,9 +374,24 @@ fn unknown_slug_or_queue() {
     let root = tmp("unknown");
     two_queues(&root, 3);
     let before = snapshot(&root);
-    assert!(tr(&root, "nao-existe", "a-correr").unwrap_err().contains("desconhecido"));
-    assert!(find_queue("nao-existe", Some(&root.join("vazio"))).unwrap_err().msg.contains("desconhecido"));
-    let err = transition("a0", "a-correr", None, Some("outra-fila"), Some(&root), t0(), false, &vec![]).unwrap_err();
+    assert!(tr(&root, "nao-existe", "a-correr")
+        .unwrap_err()
+        .contains("desconhecido"));
+    assert!(find_queue("nao-existe", Some(&root.join("vazio")))
+        .unwrap_err()
+        .msg
+        .contains("desconhecido"));
+    let err = transition(
+        "a0",
+        "a-correr",
+        None,
+        Some("outra-fila"),
+        Some(&root),
+        t0(),
+        false,
+        &vec![],
+    )
+    .unwrap_err();
     assert!(err.msg.contains("desconhecid"));
     assert_eq!(snapshot(&root), before);
 }
@@ -196,11 +399,29 @@ fn unknown_slug_or_queue() {
 #[test]
 fn slug_in_two_queues_picks_the_unfinished_one() {
     let root = tmp("twoqueues");
-    let old = create_queue(Some("velha"), "sequencial", None, &["x".to_string()], Some(&root), t0()).unwrap();
+    let old = create_queue(
+        Some("velha"),
+        "sequencial",
+        None,
+        &["x".to_string()],
+        Some(&root),
+        t0(),
+    )
+    .unwrap();
     tr(&root, "x", "a-correr").unwrap();
     tr(&root, "x", "falhou").unwrap();
-    let later = NaiveDate::from_ymd_opt(2026, 11, 11).unwrap().and_hms_opt(12, 0, 0);
-    let new = create_queue(Some("nova"), "sequencial", None, &["x".to_string()], Some(&root), later).unwrap();
+    let later = NaiveDate::from_ymd_opt(2026, 11, 11)
+        .unwrap()
+        .and_hms_opt(12, 0, 0);
+    let new = create_queue(
+        Some("nova"),
+        "sequencial",
+        None,
+        &["x".to_string()],
+        Some(&root),
+        later,
+    )
+    .unwrap();
     assert_eq!(find_queue("x", Some(&root)).unwrap(), new);
     tr(&root, "x", "a-correr").unwrap();
     assert_eq!(state_of(&root, &new, "x"), "a-correr");
@@ -211,12 +432,20 @@ fn slug_in_two_queues_picks_the_unfinished_one() {
 fn global_cap_sums_all_queues() {
     let root = tmp("cap");
     let (a, _) = two_queues(&root, 3);
-    let claim = |slug: &str, fields: Vec<(String, Option<String>)>| claim_slot(slug, None, Some(&root), t0(), &fields).unwrap();
+    let claim = |slug: &str, fields: Vec<(String, Option<String>)>| {
+        claim_slot(slug, None, Some(&root), t0(), &fields).unwrap()
+    };
     assert_eq!(MAX_PARALLEL, 3);
     assert_eq!(free_slots(Some(&root)), 3);
     assert!(claim("a0", vec![]) && claim("b0", vec![]));
     assert_eq!(free_slots(Some(&root)), 1);
-    assert!(claim("a1", vec![("pane".into(), Some("9".into())), ("worktree".into(), Some("w".into()))]));
+    assert!(claim(
+        "a1",
+        vec![
+            ("pane".into(), Some("9".into())),
+            ("worktree".into(), Some("w".into()))
+        ]
+    ));
     assert_eq!(free_slots(Some(&root)), 0);
     let before = snapshot(&root);
     assert!(!claim("b1", vec![("pane".into(), Some("10".into()))]));
@@ -242,7 +471,15 @@ fn free_slots_without_root_is_the_cap() {
 #[test]
 fn claiming_from_a_final_state_is_invalid() {
     let root = tmp("final");
-    create_queue(Some("prog-a"), "sequencial", None, &["x".to_string()], Some(&root), t0()).unwrap();
+    create_queue(
+        Some("prog-a"),
+        "sequencial",
+        None,
+        &["x".to_string()],
+        Some(&root),
+        t0(),
+    )
+    .unwrap();
     tr(&root, "x", "a-correr").unwrap();
     tr(&root, "x", "done").unwrap();
     let err = claim_slot("x", None, Some(&root), t0(), &vec![]).unwrap_err();
@@ -253,13 +490,18 @@ fn claiming_from_a_final_state_is_invalid() {
 fn concurrent_claims_never_exceed_the_cap() {
     let root = tmp("race");
     two_queues(&root, 6);
-    let slugs: Vec<String> = ["a", "b"].iter().flat_map(|p| (0..6).map(move |i| format!("{p}{i}"))).collect();
+    let slugs: Vec<String> = ["a", "b"]
+        .iter()
+        .flat_map(|p| (0..6).map(move |i| format!("{p}{i}")))
+        .collect();
     let handles: Vec<_> = slugs
         .iter()
         .cloned()
         .map(|s| {
             let root = root.clone();
-            std::thread::spawn(move || claim_slot(&s, None, Some(&root), t0(), &vec![]).map(|won| (s, won)))
+            std::thread::spawn(move || {
+                claim_slot(&s, None, Some(&root), t0(), &vec![]).map(|won| (s, won))
+            })
         })
         .collect();
     let mut won: Vec<String> = Vec::new();
@@ -280,7 +522,9 @@ fn concurrent_claims_never_exceed_the_cap() {
     active.sort();
     won.sort();
     assert_eq!(active, won);
-    assert!(snapshot(&root).keys().all(|k| !k.ends_with(".tmp") && !k.ends_with(".lock")));
+    assert!(snapshot(&root)
+        .keys()
+        .all(|k| !k.ends_with(".tmp") && !k.ends_with(".lock")));
 }
 
 #[test]
@@ -289,14 +533,27 @@ fn corrupt_json_is_an_error_holds_a_slot_and_is_not_rewritten() {
     let (a, _) = two_queues(&root, 3);
     let bad = root.join(&a).join("a0.json");
     std::fs::write(&bad, "{\"estado\": \"a-cor").unwrap();
-    assert!(read_sp_of(&a, "a0", Some(&root)).unwrap_err().msg.contains("ilegível"));
-    assert!(tr(&root, "a0", "a-correr").unwrap_err().contains("ilegível"));
-    assert_eq!(std::fs::read_to_string(&bad).unwrap(), "{\"estado\": \"a-cor");
+    assert!(read_sp_of(&a, "a0", Some(&root))
+        .unwrap_err()
+        .msg
+        .contains("ilegível"));
+    assert!(tr(&root, "a0", "a-correr")
+        .unwrap_err()
+        .contains("ilegível"));
+    assert_eq!(
+        std::fs::read_to_string(&bad).unwrap(),
+        "{\"estado\": \"a-cor"
+    );
     assert_eq!(free_slots(Some(&root)), 2);
     let listed: BTreeMap<String, String> = queues(Some(&root))
         .iter()
         .flat_map(|q| q["sps"].as_array().unwrap().clone())
-        .map(|sp| (sp["slug"].as_str().unwrap().to_string(), sp["estado"].as_str().unwrap().to_string()))
+        .map(|sp| {
+            (
+                sp["slug"].as_str().unwrap().to_string(),
+                sp["estado"].as_str().unwrap().to_string(),
+            )
+        })
         .collect();
     assert_eq!(listed["a0"], "ilegível");
     assert_eq!(listed["a1"], "pendente");
@@ -310,7 +567,10 @@ fn non_object_or_strange_state_is_unreadable() {
     std::fs::write(root.join(&a).join("a0.json"), "[1, 2]").unwrap();
     std::fs::write(root.join(&a).join("a1.json"), "{\"estado\": \"voando\"}").unwrap();
     for slug in ["a0", "a1"] {
-        assert!(read_sp_of(&a, slug, Some(&root)).unwrap_err().msg.contains("ilegível"));
+        assert!(read_sp_of(&a, slug, Some(&root))
+            .unwrap_err()
+            .msg
+            .contains("ilegível"));
     }
     assert_eq!(free_slots(Some(&root)), 1);
 }
@@ -320,10 +580,16 @@ fn corrupt_queue_json_shows_in_listing_without_panic() {
     let root = tmp("corruptqueue");
     let (a, b) = two_queues(&root, 3);
     std::fs::write(root.join(&a).join("fila.json"), "{lixo").unwrap();
-    let by_id: BTreeMap<String, Value> = queues(Some(&root)).into_iter().map(|q| (q["fila"].as_str().unwrap().to_string(), q)).collect();
+    let by_id: BTreeMap<String, Value> = queues(Some(&root))
+        .into_iter()
+        .map(|q| (q["fila"].as_str().unwrap().to_string(), q))
+        .collect();
     assert!(by_id[&a].get("erro").is_some());
     assert_eq!(by_id[&b]["sps"].as_array().unwrap().len(), 3);
-    assert!(read_queue(&a, Some(&root)).unwrap_err().msg.contains("ilegível"));
+    assert!(read_queue(&a, Some(&root))
+        .unwrap_err()
+        .msg
+        .contains("ilegível"));
 }
 
 #[test]
@@ -332,7 +598,10 @@ fn active_queues_leaves_out_finished_ones() {
     let (_, b) = two_queues(&root, 1);
     tr(&root, "a0", "a-correr").unwrap();
     tr(&root, "a0", "done").unwrap();
-    let active: Vec<String> = active_queues(Some(&root)).iter().map(|q| q["fila"].as_str().unwrap().to_string()).collect();
+    let active: Vec<String> = active_queues(Some(&root))
+        .iter()
+        .map(|q| q["fila"].as_str().unwrap().to_string())
+        .collect();
     assert_eq!(active, vec![b]);
     assert_eq!(queues(Some(&root)).len(), 2);
 }
@@ -372,20 +641,36 @@ fn migrates_old_state_and_keeps_the_file() {
     let data = read_queue(&fid, Some(&root)).unwrap();
     assert_eq!(data["fila"]["modo"], "paralelo");
     assert_eq!(data["fila"]["limites"]["max"], 5);
-    let states: BTreeMap<String, String> =
-        data["sps"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v["estado"].as_str().unwrap().to_string())).collect();
-    let expected: BTreeMap<String, String> =
-        [("f1", "done"), ("x1", "falhou"), ("s1", "a-correr")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+    let states: BTreeMap<String, String> = data["sps"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.clone(), v["estado"].as_str().unwrap().to_string()))
+        .collect();
+    let expected: BTreeMap<String, String> = [("f1", "done"), ("x1", "falhou"), ("s1", "a-correr")]
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
     assert_eq!(states, expected);
     let s1 = &data["sps"]["s1"];
-    assert_eq!((s1["pane"].as_str(), s1["worktree"].as_str(), s1["inicio"].as_str()), (Some("12"), Some("C:/wt/s1"), Some("2026-11-10T09:00:00")));
+    assert_eq!(
+        (
+            s1["pane"].as_str(),
+            s1["worktree"].as_str(),
+            s1["inicio"].as_str()
+        ),
+        (Some("12"), Some("C:/wt/s1"), Some("2026-11-10T09:00:00"))
+    );
     assert_eq!(free_slots(Some(&root)), 2);
 }
 
 #[test]
 fn migrates_launched_format_without_program() {
     let tmp_root = tmp("migrate-launched");
-    let old = old_state(&tmp_root, json!({"programa": null, "sessoes": {}, "lancado": "unico", "concorrencia": 1}));
+    let old = old_state(
+        &tmp_root,
+        json!({"programa": null, "sessoes": {}, "lancado": "unico", "concorrencia": 1}),
+    );
     let root = tmp_root.join("filas");
     let fid = migrate_old(Some(&old), Some(&root), None).unwrap().unwrap();
     assert_eq!(fid, "fila-20261110-083000");
@@ -398,24 +683,50 @@ fn migrates_launched_format_without_program() {
 fn migration_without_old_file_does_nothing() {
     let tmp_root = tmp("migrate-none");
     let root = tmp_root.join("filas");
-    assert_eq!(migrate_old(Some(&tmp_root.join("nao-ha.json")), Some(&root), None).unwrap(), None);
+    assert_eq!(
+        migrate_old(Some(&tmp_root.join("nao-ha.json")), Some(&root), None).unwrap(),
+        None
+    );
     assert!(!root.exists());
 }
 
 #[test]
 fn migration_refused_with_clear_message() {
-    let many: serde_json::Map<String, Value> = (0..4).map(|i| (format!("s{i}"), json!({}))).collect();
+    let many: serde_json::Map<String, Value> =
+        (0..4).map(|i| (format!("s{i}"), json!({}))).collect();
     let cases: Vec<(String, &str)> = vec![
         ("{lixo".into(), "ilegível"),
         ("[1, 2]".into(), "formato"),
         ("{\"qualquer\": 1}".into(), "formato"),
-        (json!({"sessoes": {"../fora": {}}, "inicio": "2026-11-10T08:30:00"}).to_string(), "inválido"),
-        (json!({"sessoes": many, "inicio": "2026-11-10T08:30:00"}).to_string(), "teto"),
-        (json!({"sessoes": {"s1": {}}, "concorrencia": "muitos", "programa": "mae-x"}).to_string(), "formato"),
-        (json!({"sessoes": {}, "lancado": ["a", "b"], "programa": "mae-x"}).to_string(), "formato"),
-        (json!({"sessoes": {}, "feitos": [["a"], {"b": 1}], "programa": "mae-x"}).to_string(), "formato"),
-        (json!({"sessoes": {}, "feitos": "abc", "programa": "mae-x"}).to_string(), "formato"),
-        (json!({"sessoes": {"s1": {}}, "programa": ["mae-x"]}).to_string(), "inválido"),
+        (
+            json!({"sessoes": {"../fora": {}}, "inicio": "2026-11-10T08:30:00"}).to_string(),
+            "inválido",
+        ),
+        (
+            json!({"sessoes": many, "inicio": "2026-11-10T08:30:00"}).to_string(),
+            "teto",
+        ),
+        (
+            json!({"sessoes": {"s1": {}}, "concorrencia": "muitos", "programa": "mae-x"})
+                .to_string(),
+            "formato",
+        ),
+        (
+            json!({"sessoes": {}, "lancado": ["a", "b"], "programa": "mae-x"}).to_string(),
+            "formato",
+        ),
+        (
+            json!({"sessoes": {}, "feitos": [["a"], {"b": 1}], "programa": "mae-x"}).to_string(),
+            "formato",
+        ),
+        (
+            json!({"sessoes": {}, "feitos": "abc", "programa": "mae-x"}).to_string(),
+            "formato",
+        ),
+        (
+            json!({"sessoes": {"s1": {}}, "programa": ["mae-x"]}).to_string(),
+            "inválido",
+        ),
     ];
     for (i, (content, hint)) in cases.into_iter().enumerate() {
         let tmp_root = tmp(&format!("migrate-bad{i}"));
@@ -426,7 +737,10 @@ fn migration_refused_with_clear_message() {
         assert!(err.msg.contains(hint), "{content}: {}", err.msg);
         assert_eq!(std::fs::read_to_string(&old).unwrap(), content);
         if root.exists() {
-            let stray: Vec<String> = snapshot(&root).into_keys().filter(|k| !k.ends_with("estado.lock")).collect();
+            let stray: Vec<String> = snapshot(&root)
+                .into_keys()
+                .filter(|k| !k.ends_with("estado.lock"))
+                .collect();
             assert!(stray.is_empty(), "{stray:?}");
         }
     }

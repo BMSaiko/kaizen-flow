@@ -13,8 +13,16 @@ pub fn pyfloat(f: f64) -> String {
     let sinal = if neg { "-" } else { "" };
     if !(-4..16).contains(&exp) {
         let (a, b) = digits.split_at(1);
-        let mant = if b.is_empty() { a.to_string() } else { format!("{a}.{b}") };
-        return format!("{sinal}{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
+        let mant = if b.is_empty() {
+            a.to_string()
+        } else {
+            format!("{a}.{b}")
+        };
+        return format!(
+            "{sinal}{mant}e{}{:02}",
+            if exp < 0 { '-' } else { '+' },
+            exp.abs()
+        );
     }
     if exp >= 0 {
         let n = exp as usize + 1;
@@ -29,7 +37,11 @@ pub fn pyfloat(f: f64) -> String {
 }
 
 fn aspas(s: &str) -> String {
-    let q = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let q = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut o = String::new();
     o.push(q);
     for c in s.chars() {
@@ -69,7 +81,13 @@ pub fn repr(v: &Value) -> String {
         },
         Value::String(s) => aspas(s),
         Value::Array(a) => format!("[{}]", a.iter().map(repr).collect::<Vec<_>>().join(", ")),
-        Value::Object(m) => format!("{{{}}}", m.iter().map(|(k, v)| format!("{}: {}", aspas(k), repr(v))).collect::<Vec<_>>().join(", ")),
+        Value::Object(m) => format!(
+            "{{{}}}",
+            m.iter()
+                .map(|(k, v)| format!("{}: {}", aspas(k), repr(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     }
 }
 
@@ -92,13 +110,22 @@ fn corta_zeros(s: &str) -> String {
 /// `format(x, 'g')` do Python (6 algarismos significativos).
 pub fn fmt_g(x: f64) -> String {
     if x == 0.0 {
-        return if x.is_sign_negative() { "-0".into() } else { "0".into() };
+        return if x.is_sign_negative() {
+            "-0".into()
+        } else {
+            "0".into()
+        };
     }
     let s = format!("{x:.5e}");
     let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
     let exp: i32 = e.parse().unwrap_or(0);
     if !(-4..6).contains(&exp) {
-        format!("{}e{}{:02}", corta_zeros(m), if exp < 0 { '-' } else { '+' }, exp.abs())
+        format!(
+            "{}e{}{:02}",
+            corta_zeros(m),
+            if exp < 0 { '-' } else { '+' },
+            exp.abs()
+        )
     } else {
         corta_zeros(&format!("{:.*}", (5 - exp) as usize, x))
     }
@@ -129,7 +156,18 @@ pub fn splitlines(s: &str) -> Vec<&str> {
     let mut ini = 0;
     let mut it = s.char_indices().peekable();
     while let Some((i, c)) = it.next() {
-        if matches!(c, '\n' | '\r' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}') {
+        if matches!(
+            c,
+            '\n' | '\r'
+                | '\x0b'
+                | '\x0c'
+                | '\x1c'
+                | '\x1d'
+                | '\x1e'
+                | '\u{85}'
+                | '\u{2028}'
+                | '\u{2029}'
+        ) {
             out.push(&s[ini..i]);
             ini = i + c.len_utf8();
             if c == '\r' && it.peek().is_some_and(|(_, n)| *n == '\n') {

@@ -1,5 +1,6 @@
 use crate::estado_base::{
-    is_final, new_sp, parse_created, py_str, queue_id, slug as check_slug, ts, StateError, UNREADABLE,
+    is_final, new_sp, parse_created, py_str, queue_id, slug as check_slug, ts, StateError,
+    UNREADABLE,
 };
 use crate::kf_erros::{iso, now_local};
 use crate::painel_estado::{active_count, exclusive, MAX_PARALLEL};
@@ -7,7 +8,15 @@ use chrono::NaiveDateTime;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
-const OLD_LIMITS: [&str; 7] = ["max", "ate", "horas", "usd", "orcamento", "max_falhas", "concorrencia"];
+const OLD_LIMITS: [&str; 7] = [
+    "max",
+    "ate",
+    "horas",
+    "usd",
+    "orcamento",
+    "max_falhas",
+    "concorrencia",
+];
 
 struct Old {
     data: Map<String, Value>,
@@ -38,20 +47,31 @@ fn py_int(v: &Value) -> Option<i64> {
 }
 
 fn unknown(path: &Path, what: &str) -> StateError {
-    StateError::new(format!("estado antigo em formato desconhecido: {} ({what})", path.display()))
+    StateError::new(format!(
+        "estado antigo em formato desconhecido: {} ({what})",
+        path.display()
+    ))
 }
 
 fn read_old(path: &Path) -> Result<Option<Old>, StateError> {
     let raw = match std::fs::read(path) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(StateError::new(format!("estado antigo {UNREADABLE}: {} ({e})", path.display()))),
+        Err(e) => {
+            return Err(StateError::new(format!(
+                "estado antigo {UNREADABLE}: {} ({e})",
+                path.display()
+            )))
+        }
     };
     let parsed = String::from_utf8(raw)
         .map_err(|e| e.to_string())
         .and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| e.to_string()));
     let value = parsed.map_err(|e| {
-        StateError::new(format!("estado antigo {UNREADABLE}: {} ({e}); corrigir ou apagar à mão", path.display()))
+        StateError::new(format!(
+            "estado antigo {UNREADABLE}: {} ({e}); corrigir ou apagar à mão",
+            path.display()
+        ))
     })?;
     let Value::Object(old) = value else {
         return Err(unknown(path, "sem `sessoes` nem `lancado`"));
@@ -73,11 +93,17 @@ fn read_old(path: &Path) -> Result<Option<Old>, StateError> {
         let mut list = Vec::new();
         if truthy(old.get(field)) {
             let Some(Value::Array(items)) = old.get(field) else {
-                return Err(unknown(path, &format!("`{field}` não é uma lista de slugs")));
+                return Err(unknown(
+                    path,
+                    &format!("`{field}` não é uma lista de slugs"),
+                ));
             };
             for item in items {
                 let Some(s) = item.as_str() else {
-                    return Err(unknown(path, &format!("`{field}` não é uma lista de slugs")));
+                    return Err(unknown(
+                        path,
+                        &format!("`{field}` não é uma lista de slugs"),
+                    ));
                 };
                 list.push(s.to_string());
             }
@@ -93,7 +119,9 @@ fn read_old(path: &Path) -> Result<Option<Old>, StateError> {
         }
     }
     let concurrency = match old.get("concorrencia") {
-        Some(v) if truthy(Some(v)) => py_int(v).ok_or_else(|| unknown(path, "`concorrencia` não é um número"))?,
+        Some(v) if truthy(Some(v)) => {
+            py_int(v).ok_or_else(|| unknown(path, "`concorrencia` não é um número"))?
+        }
         _ => 1,
     };
     let failed = lists.pop().unwrap();
@@ -103,7 +131,11 @@ fn read_old(path: &Path) -> Result<Option<Old>, StateError> {
         sessions,
         done,
         failed,
-        mode: if concurrency > 1 { "paralelo" } else { "sequencial" },
+        mode: if concurrency > 1 {
+            "paralelo"
+        } else {
+            "sequencial"
+        },
     }))
 }
 
@@ -124,9 +156,13 @@ pub fn migrate_old(
 ) -> Result<Option<String>, StateError> {
     let path: PathBuf = match path {
         Some(p) => p.to_path_buf(),
-        None => PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".claude").join("sp-fila-estado.json"),
+        None => PathBuf::from(std::env::var("HOME").unwrap_or_default())
+            .join(".claude")
+            .join("sp-fila-estado.json"),
     };
-    let Some(old) = read_old(&path)? else { return Ok(None) };
+    let Some(old) = read_old(&path)? else {
+        return Ok(None);
+    };
     let done = dedupe(&old.done, &[], &old.sessions);
     let failed = dedupe(&old.failed, &[&done], &old.sessions);
     for s in old.sessions.keys().chain(done.iter()).chain(failed.iter()) {
@@ -138,12 +174,18 @@ pub fn migrate_old(
         .map(py_str_or_none)
         .and_then(|raw| parse_created(&raw))
         .unwrap_or_else(|| now.unwrap_or_else(now_local));
-    let program = if truthy(old.data.get("programa")) { old.data.get("programa").cloned() } else { None };
+    let program = if truthy(old.data.get("programa")) {
+        old.data.get("programa").cloned()
+    } else {
+        None
+    };
     let fid = queue_id(program.as_ref(), Some(created))?;
     exclusive(root_arg, |r| {
         let d = r.join(&fid);
         if d.exists() {
-            return Err(StateError::new(format!("estado antigo já migrado: a fila {fid} existe")));
+            return Err(StateError::new(format!(
+                "estado antigo já migrado: a fila {fid} existe"
+            )));
         }
         if !old.sessions.is_empty() && active_count(r) + old.sessions.len() > MAX_PARALLEL {
             return Err(StateError::new(format!(
@@ -160,10 +202,17 @@ pub fn migrate_old(
         for (slug, state) in &entries {
             let mut sp = new_sp(&fid, slug, now);
             let empty = Map::new();
-            let info = old.sessions.get(slug).and_then(|v| v.as_object()).unwrap_or(&empty);
+            let info = old
+                .sessions
+                .get(slug)
+                .and_then(|v| v.as_object())
+                .unwrap_or(&empty);
             sp.insert("estado".into(), json!(state));
             sp.insert("msg".into(), json!("migrado de sp-fila-estado.json"));
-            sp.insert("worktree".into(), info.get("worktree").cloned().unwrap_or(Value::Null));
+            sp.insert(
+                "worktree".into(),
+                info.get("worktree").cloned().unwrap_or(Value::Null),
+            );
             sp.insert(
                 "pane".into(),
                 match info.get("painel") {
@@ -173,10 +222,22 @@ pub fn migrate_old(
             );
             sp.insert(
                 "inicio".into(),
-                if *state == "a-correr" { info.get("inicio").cloned().unwrap_or(Value::Null) } else { Value::Null },
+                if *state == "a-correr" {
+                    info.get("inicio").cloned().unwrap_or(Value::Null)
+                } else {
+                    Value::Null
+                },
             );
-            sp.insert("fim".into(), if is_final(state) { json!(now_ts) } else { Value::Null });
-            kf_disco::guardar(&d.join(format!("{slug}.json")), &Value::Object(sp)).map_err(StateError::new)?;
+            sp.insert(
+                "fim".into(),
+                if is_final(state) {
+                    json!(now_ts)
+                } else {
+                    Value::Null
+                },
+            );
+            kf_disco::guardar(&d.join(format!("{slug}.json")), &Value::Object(sp))
+                .map_err(StateError::new)?;
         }
         let mut limits = Map::new();
         for k in OLD_LIMITS {

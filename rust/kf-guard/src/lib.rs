@@ -8,13 +8,17 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 const LEITORES: [&str; 16] = [
-    "cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "awk", "cp", "xxd", "base64", "strings", "source", ".",
+    "cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "awk", "cp", "xxd",
+    "base64", "strings", "source", ".",
 ];
 
 fn segredos() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
-        Regex::new(r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)\n?\z").unwrap()
+        Regex::new(
+            r"(^|/)(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)\n?\z",
+        )
+        .unwrap()
     })
 }
 
@@ -42,21 +46,46 @@ fn normpath(p: &str) -> String {
         }
     }
     let j = out.join("/");
-    if abs { format!("/{j}") } else if j.is_empty() { ".".into() } else { j }
+    if abs {
+        format!("/{j}")
+    } else if j.is_empty() {
+        ".".into()
+    } else {
+        j
+    }
 }
 
 fn juntar(base: &str, p: &str) -> String {
-    if p.starts_with('/') || base.is_empty() { p.to_string() } else if base.ends_with('/') { format!("{base}{p}") } else { format!("{base}/{p}") }
+    if p.starts_with('/') || base.is_empty() {
+        p.to_string()
+    } else if base.ends_with('/') {
+        format!("{base}{p}")
+    } else {
+        format!("{base}/{p}")
+    }
 }
 
 fn abspath(p: &str) -> String {
-    let abs = if p.starts_with('/') { p.to_string() } else { juntar(&std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(), p) };
+    let abs = if p.starts_with('/') {
+        p.to_string()
+    } else {
+        juntar(
+            &std::env::current_dir()
+                .map(|d| d.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            p,
+        )
+    };
     normpath(&abs)
 }
 
 /// `os.path.realpath` (não estrito): resolve symlinks componente a componente.
 fn realpath(p: &str) -> String {
-    let mut pendentes: Vec<String> = abspath_sem_norm(p).split('/').rev().map(String::from).collect();
+    let mut pendentes: Vec<String> = abspath_sem_norm(p)
+        .split('/')
+        .rev()
+        .map(String::from)
+        .collect();
     let mut res: Vec<String> = Vec::new();
     let mut voltas = 0;
     while let Some(c) = pendentes.pop() {
@@ -88,7 +117,16 @@ fn realpath(p: &str) -> String {
 }
 
 fn abspath_sem_norm(p: &str) -> String {
-    if p.starts_with('/') { p.to_string() } else { juntar(&std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(), p) }
+    if p.starts_with('/') {
+        p.to_string()
+    } else {
+        juntar(
+            &std::env::current_dir()
+                .map(|d| d.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            p,
+        )
+    }
 }
 
 fn rel(caminho: &str, repo: &str) -> Option<String> {
@@ -97,7 +135,11 @@ fn rel(caminho: &str, repo: &str) -> Option<String> {
     if alvo == base {
         return Some(".".into());
     }
-    let pref = if base == "/" { "/".to_string() } else { format!("{base}/") };
+    let pref = if base == "/" {
+        "/".to_string()
+    } else {
+        format!("{base}/")
+    };
     alvo.strip_prefix(&pref).map(String::from)
 }
 
@@ -122,13 +164,21 @@ fn tmpdir() -> String {
 
 fn dentro(caminho: &str, repo: &str) -> bool {
     let p = realpath(&juntar(repo, caminho));
-    [realpath(repo), realpath(&tmpdir())].iter().any(|b| p == *b || p.starts_with(&format!("{b}/")))
+    [realpath(repo), realpath(&tmpdir())]
+        .iter()
+        .any(|b| p == *b || p.starts_with(&format!("{b}/")))
 }
 
 // ---- gh ----
 
 pub fn ci_verde(repo: &str) -> bool {
-    let Ok(mut filho) = Command::new("gh").args(["pr", "checks", "--json", "state"]).current_dir(repo).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else {
+    let Ok(mut filho) = Command::new("gh")
+        .args(["pr", "checks", "--json", "state"])
+        .current_dir(repo)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
         return false;
     };
     let mut saida = filho.stdout.take();
@@ -153,10 +203,23 @@ pub fn ci_verde(repo: &str) -> bool {
     };
     let bytes = leitor.join().unwrap_or_default();
     let txt = String::from_utf8_lossy(&bytes);
-    let txt = if txt.trim().is_empty() { "[]".into() } else { txt.into_owned() };
-    let Ok(Value::Array(cs)) = serde_json::from_str::<Value>(&txt) else { return false };
-    let estados: Vec<Option<&str>> = cs.iter().map(|c| c.get("state").and_then(Value::as_str)).collect();
-    rc == Some(0) && !estados.is_empty() && estados.iter().all(|e| matches!(e, Some("SUCCESS") | Some("SKIPPED")))
+    let txt = if txt.trim().is_empty() {
+        "[]".into()
+    } else {
+        txt.into_owned()
+    };
+    let Ok(Value::Array(cs)) = serde_json::from_str::<Value>(&txt) else {
+        return false;
+    };
+    let estados: Vec<Option<&str>> = cs
+        .iter()
+        .map(|c| c.get("state").and_then(Value::as_str))
+        .collect();
+    rc == Some(0)
+        && !estados.is_empty()
+        && estados
+            .iter()
+            .all(|e| matches!(e, Some("SUCCESS") | Some("SKIPPED")))
 }
 
 // ---- shlex.split(posix=True) ----
@@ -230,18 +293,40 @@ fn segmentos(cmd: &str) -> Vec<Vec<String>> {
 }
 
 fn force(a: &str) -> bool {
-    a.starts_with("--force") || a == "-f" || (a.len() > 1 && a.starts_with('-') && a[1..].chars().all(|c| c.is_ascii_alphabetic()) && a[1..].contains('f'))
+    a.starts_with("--force")
+        || a == "-f"
+        || (a.len() > 1
+            && a.starts_with('-')
+            && a[1..].chars().all(|c| c.is_ascii_alphabetic())
+            && a[1..].contains('f'))
 }
 
 fn git(s: &[String]) -> Option<String> {
-    let sub = (1..s.len()).find(|&i| !s[i].starts_with('-') && s[i - 1] != "-C" && s[i - 1] != "-c").map(|i| s[i].as_str()).unwrap_or("");
+    let sub = (1..s.len())
+        .find(|&i| !s[i].starts_with('-') && s[i - 1] != "-C" && s[i - 1] != "-c")
+        .map(|i| s[i].as_str())
+        .unwrap_or("");
     if sub == "push" && s.iter().any(|a| force(a)) {
         return Some("force-push é proibido".into());
     }
-    if sub == "push" && s.iter().skip(2).any(|a| a.starts_with('+') || a == "--tags" || a == "--follow-tags") {
-        return Some("push forçado/de tags é proibido (tag só por `kf_release.py publish --confirmo`)".into());
+    if sub == "push"
+        && s.iter()
+            .skip(2)
+            .any(|a| a.starts_with('+') || a == "--tags" || a == "--follow-tags")
+    {
+        return Some(
+            "push forçado/de tags é proibido (tag só por `kf_release.py publish --confirmo`)"
+                .into(),
+        );
     }
-    if sub == "tag" && !s.iter().any(|a| matches!(a.as_str(), "-l" | "--list" | "-d" | "--delete" | "-v" | "--verify")) {
+    if sub == "tag"
+        && !s.iter().any(|a| {
+            matches!(
+                a.as_str(),
+                "-l" | "--list" | "-d" | "--delete" | "-v" | "--verify"
+            )
+        })
+    {
         return Some("criar tag é decisão humana (`kf_release.py publish --confirmo`)".into());
     }
     None
@@ -262,7 +347,9 @@ fn gh(s: &[String], repo: &str, ci: &dyn Fn(&str) -> bool) -> Option<String> {
 
 /// `Path(p).name`.
 fn nome_base(p: &str) -> &str {
-    p.split('/').rfind(|c| !c.is_empty() && *c != ".").unwrap_or("")
+    p.split('/')
+        .rfind(|c| !c.is_empty() && *c != ".")
+        .unwrap_or("")
 }
 
 fn segmento(s: &[String], repo: &str, ci: &dyn Fn(&str) -> bool) -> Option<String> {
@@ -270,7 +357,9 @@ fn segmento(s: &[String], repo: &str, ci: &dyn Fn(&str) -> bool) -> Option<Strin
     if LEITORES.contains(&nome) && s[1..].iter().any(|a| !a.starts_with('-') && e_segredo(a)) {
         return Some("ler segredos (.env, chaves, certificados) é proibido".into());
     }
-    if matches!(nome, "npm" | "pnpm" | "yarn") && s[1..s.len().min(3)].iter().any(|a| a == "publish") {
+    if matches!(nome, "npm" | "pnpm" | "yarn")
+        && s[1..s.len().min(3)].iter().any(|a| a == "publish")
+    {
         return Some("publish é decisão humana (workflow `publish.yml` com provenance)".into());
     }
     match nome {
@@ -285,7 +374,10 @@ fn py_strip(s: &str) -> &str {
 }
 
 fn utc_agora() -> String {
-    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
     let (dias, resto) = (t.div_euclid(86400), t.rem_euclid(86400));
     let z = dias + 719468;
     let era = z.div_euclid(146097);
@@ -296,22 +388,35 @@ fn utc_agora() -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", resto / 3600, resto % 3600 / 60, resto % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        resto / 3600,
+        resto % 3600 / 60,
+        resto % 60
+    )
 }
 
 fn log(linha: &str) {
-    let Ok(home) = std::env::var("HOME") else { return };
+    let Ok(home) = std::env::var("HOME") else {
+        return;
+    };
     let f: PathBuf = Path::new(&home).join(".claude").join("kaizen-guard.log");
     if let Some(p) = f.parent() {
         let _ = std::fs::create_dir_all(p);
     }
-    if let Ok(mut fh) = std::fs::OpenOptions::new().create(true).append(true).open(&f) {
+    if let Ok(mut fh) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&f)
+    {
         let _ = std::io::Write::write_all(&mut fh, format!("{} {linha}\n", utc_agora()).as_bytes());
     }
 }
 
 fn truthy_str(v: Option<&Value>) -> Option<String> {
-    v.and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from)
+    v.and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
 }
 
 /// Razão do bloqueio ou `None`.
@@ -320,7 +425,9 @@ pub fn avaliar(tool: &str, input: &Value, repo: &str, ci: &dyn Fn(&str) -> bool)
         let cmd = input.get("command").and_then(Value::as_str).unwrap_or("");
         return segmentos(cmd).iter().find_map(|s| segmento(s, repo, ci));
     }
-    let alvo = ["file_path", "notebook_path", "path"].iter().find_map(|k| truthy_str(input.get(k)))?;
+    let alvo = ["file_path", "notebook_path", "path"]
+        .iter()
+        .find_map(|k| truthy_str(input.get(k)))?;
     if e_segredo(&alvo) {
         return Some(format!("{alvo}: segredos nunca passam pelo agente"));
     }
@@ -341,14 +448,30 @@ pub fn avaliar(tool: &str, input: &Value, repo: &str, ci: &dyn Fn(&str) -> bool)
 }
 
 fn alterados_protegidos(repo: &str, base: &str) -> Vec<String> {
-    let nomes = |args: Vec<String>| Command::new("git").args(args).current_dir(repo).output().ok();
-    let mut r = nomes(vec!["diff".into(), "--name-only".into(), format!("{base}...HEAD")]);
+    let nomes = |args: Vec<String>| {
+        Command::new("git")
+            .args(args)
+            .current_dir(repo)
+            .output()
+            .ok()
+    };
+    let mut r = nomes(vec![
+        "diff".into(),
+        "--name-only".into(),
+        format!("{base}...HEAD"),
+    ]);
     if r.as_ref().is_none_or(|o| !o.status.success()) {
         r = nomes(vec!["diff".into(), "--name-only".into(), base.into()]);
     }
     let prot: std::collections::BTreeSet<String> = protegidos(repo).into_iter().collect();
-    let saida = r.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
-    let mut v: Vec<String> = saida.split_whitespace().filter(|f| prot.contains(*f)).map(String::from).collect();
+    let saida = r
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    let mut v: Vec<String> = saida
+        .split_whitespace()
+        .filter(|f| prot.contains(*f))
+        .map(String::from)
+        .collect();
     v.sort();
     v
 }
@@ -364,7 +487,14 @@ fn cmd_diff(repo: &str, base: &str) -> (String, String, i32) {
         log(&format!("override diff {}: {razao}", tocados.join(", ")));
         return (String::new(), String::new(), 0);
     }
-    (String::new(), format!("ficheiros protegidos alterados sem autorização: {} (KAIZEN_ALLOW_PROTECTED=<razão>)\n", tocados.join(", ")), 1)
+    (
+        String::new(),
+        format!(
+            "ficheiros protegidos alterados sem autorização: {} (KAIZEN_ALLOW_PROTECTED=<razão>)\n",
+            tocados.join(", ")
+        ),
+        1,
+    )
 }
 
 /// `(stdout, stderr, rc)`; `stdin` só no modo hook.
@@ -381,10 +511,23 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         }
         return cmd_diff(&repo, &base);
     }
-    let Ok(Value::Object(data)) = serde_json::from_slice::<Value>(stdin) else { return (String::new(), String::new(), 0) };
-    let repo = std::env::var("CLAUDE_PROJECT_DIR").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default());
+    let Ok(Value::Object(data)) = serde_json::from_slice::<Value>(stdin) else {
+        return (String::new(), String::new(), 0);
+    };
+    let repo = std::env::var("CLAUDE_PROJECT_DIR")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            std::env::current_dir()
+                .map(|d| d.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        });
     let tool = data.get("tool_name").and_then(Value::as_str).unwrap_or("");
-    let input = data.get("tool_input").cloned().filter(|v| v.is_object()).unwrap_or(Value::Object(Default::default()));
+    let input = data
+        .get("tool_input")
+        .cloned()
+        .filter(|v| v.is_object())
+        .unwrap_or(Value::Object(Default::default()));
     match avaliar(tool, &input, &repo, &ci_verde) {
         Some(r) => (String::new(), format!("kf_guard: bloqueado — {r}\n"), 2),
         None => (String::new(), String::new(), 0),

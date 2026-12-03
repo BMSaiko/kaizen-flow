@@ -13,7 +13,12 @@ pub const REDACTED: &str = "***";
 
 fn secret_name() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| Regex::new(r"(?i)(token|secret|passw|pwd|api[-_]?key|apikey|auth|credential|cookie|private)").unwrap())
+    C.get_or_init(|| {
+        Regex::new(
+            r"(?i)(token|secret|passw|pwd|api[-_]?key|apikey|auth|credential|cookie|private)",
+        )
+        .unwrap()
+    })
 }
 
 fn secret_value() -> &'static Regex {
@@ -28,12 +33,22 @@ fn secret_value() -> &'static Regex {
 
 fn secret_assignment() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| Regex::new(r"(?i)\b([A-Za-z0-9_]*(?:token|secret|passw\w*|api[-_]?key|auth)[A-Za-z0-9_]*)=\S+").unwrap())
+    C.get_or_init(|| {
+        Regex::new(
+            r"(?i)\b([A-Za-z0-9_]*(?:token|secret|passw\w*|api[-_]?key|auth)[A-Za-z0-9_]*)=\S+",
+        )
+        .unwrap()
+    })
 }
 
 fn sensitive_file() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| Regex::new(r"(?i)(^|[\\/])(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)$").unwrap())
+    C.get_or_init(|| {
+        Regex::new(
+            r"(?i)(^|[\\/])(\.env(\..*)?|.*\.(key|pem|p12|pfx)|id_rsa.*|secrets\..*|\.secrets.*)$",
+        )
+        .unwrap()
+    })
 }
 
 pub fn log_path() -> PathBuf {
@@ -47,12 +62,16 @@ pub fn log_path() -> PathBuf {
             return PathBuf::from(base).join("kaizen-flow").join("errors.jsonl");
         }
     }
-    PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".kaizen-flow").join("errors.jsonl")
+    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+        .join(".kaizen-flow")
+        .join("errors.jsonl")
 }
 
 pub fn clean_text(text: &str, limit: usize) -> String {
     let text = secret_value().replace_all(text, REDACTED).into_owned();
-    let text = secret_assignment().replace_all(&text, format!("${{1}}={REDACTED}").as_str()).into_owned();
+    let text = secret_assignment()
+        .replace_all(&text, format!("${{1}}={REDACTED}").as_str())
+        .into_owned();
     if text.chars().count() <= limit {
         text
     } else {
@@ -76,7 +95,11 @@ pub fn filter_args(argv: &[String]) -> Vec<String> {
         }
         if a.starts_with('-') && a.contains('=') {
             let name = a.split('=').next().unwrap_or("");
-            out.push(if secret_name().is_match(name) { format!("{name}={REDACTED}") } else { clean_text(a, MAX_ARG) });
+            out.push(if secret_name().is_match(name) {
+                format!("{name}={REDACTED}")
+            } else {
+                clean_text(a, MAX_ARG)
+            });
             continue;
         }
         if a.starts_with('-') && secret_name().is_match(a) {
@@ -113,7 +136,11 @@ fn quote(text: &str) -> String {
 
 pub fn register(script: &str, message: &str, rc: i32, args: &[String]) -> bool {
     let ts = Utc::now().format("%Y-%m-%dT%H:%M:%S+00:00").to_string();
-    let args_json = filter_args(args).iter().map(|a| quote(a)).collect::<Vec<_>>().join(", ");
+    let args_json = filter_args(args)
+        .iter()
+        .map(|a| quote(a))
+        .collect::<Vec<_>>()
+        .join(", ");
     let mut line = format!(
         "{{\"ts\": {}, \"script\": {}, \"args\": [{}], \"tipo\": \"mensagem\", \"mensagem\": {}, \"branch\": {}, \"rc\": {rc}",
         quote(&ts),
@@ -133,18 +160,38 @@ pub fn register(script: &str, message: &str, rc: i32, args: &[String]) -> bool {
         }
     }
     rotate(&path);
-    std::fs::OpenOptions::new().create(true).append(true).open(&path).and_then(|mut f| f.write_all(line.as_bytes())).is_ok()
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .and_then(|mut f| f.write_all(line.as_bytes()))
+        .is_ok()
 }
 
 fn last_line(text: &str) -> String {
-    splitlines(text).into_iter().map(strip).rfind(|l| !l.is_empty()).unwrap_or("").to_string()
+    splitlines(text)
+        .into_iter()
+        .map(strip)
+        .rfind(|l| !l.is_empty())
+        .unwrap_or("")
+        .to_string()
 }
 
 pub fn wrap(script: &str, args: &[String], result: (String, String, i32)) -> (String, String, i32) {
     let (out, err, rc) = result;
     if rc != 0 {
         let last = last_line(&err);
-        register(script, if last.is_empty() { format!("rc={rc}") } else { last }.as_str(), rc, args);
+        register(
+            script,
+            if last.is_empty() {
+                format!("rc={rc}")
+            } else {
+                last
+            }
+            .as_str(),
+            rc,
+            args,
+        );
     }
     (out, err, rc)
 }

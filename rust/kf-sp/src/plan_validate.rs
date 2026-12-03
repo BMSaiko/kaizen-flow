@@ -3,7 +3,13 @@
 use crate::pytext::{strip, universal_newlines};
 use regex::Regex;
 
-const FM_KEYS: [&str; 5] = ["status", "project", "scope-gate", "research-brief", "created"];
+const FM_KEYS: [&str; 5] = [
+    "status",
+    "project",
+    "scope-gate",
+    "research-brief",
+    "created",
+];
 const FIELDS: [&str; 3] = ["Done when", "Gate", "Risco"];
 const PLACEHOLDER: [&str; 8] = ["", "tbd", "todo", "n/a", "na", "-", "?", "..."];
 
@@ -15,8 +21,12 @@ fn re(p: &str) -> Regex {
 
 /// Fases `### N. título` dentro de `## Phases`: `(número, corpo)`.
 fn fases(texto: &str) -> Vec<(i64, String)> {
-    let Some(cab) = re(r"(?m)^## Phases\s*$").find(texto) else { return Vec::new() };
-    let fim = re(r"(?m)^## ").find_at(texto, cab.end()).map_or(texto.len(), |m| m.start());
+    let Some(cab) = re(r"(?m)^## Phases\s*$").find(texto) else {
+        return Vec::new();
+    };
+    let fim = re(r"(?m)^## ")
+        .find_at(texto, cab.end())
+        .map_or(texto.len(), |m| m.start());
     let corpo = &texto[cab.end()..fim];
     let cabs: Vec<(i64, usize, usize)> = re(r"(?m)^### (\d+)\.[^\n]*\n")
         .captures_iter(corpo)
@@ -35,7 +45,12 @@ fn fases(texto: &str) -> Vec<(i64, String)> {
 }
 
 fn campo(corpo: &str, nome: &str) -> Option<String> {
-    re(&format!(r"(?m)^- \*\*{}:\*\*[ \t]*(.*)$", regex::escape(nome))).captures(corpo).map(|c| strip(&c[1]).to_string())
+    re(&format!(
+        r"(?m)^- \*\*{}:\*\*[ \t]*(.*)$",
+        regex::escape(nome)
+    ))
+    .captures(corpo)
+    .map(|c| strip(&c[1]).to_string())
 }
 
 fn cmd(valor: &str) -> String {
@@ -43,8 +58,14 @@ fn cmd(valor: &str) -> String {
 }
 
 fn erros_frontmatter(texto: &str) -> Vec<String> {
-    let Some(fm) = re(r"(?s)\A---\n(.*?)\n---\n").captures(texto) else { return vec!["frontmatter em falta".to_string()] };
-    FM_KEYS.iter().filter(|k| !re(&format!(r"(?m)^{k}:\s*\S")).is_match(&fm[1])).map(|k| format!("frontmatter sem {k}")).collect()
+    let Some(fm) = re(r"(?s)\A---\n(.*?)\n---\n").captures(texto) else {
+        return vec!["frontmatter em falta".to_string()];
+    };
+    FM_KEYS
+        .iter()
+        .filter(|k| !re(&format!(r"(?m)^{k}:\s*\S")).is_match(&fm[1]))
+        .map(|k| format!("frontmatter sem {k}"))
+        .collect()
 }
 
 fn erros_fase(n: i64, corpo: &str) -> Vec<String> {
@@ -52,8 +73,12 @@ fn erros_fase(n: i64, corpo: &str) -> Vec<String> {
     for nome in FIELDS {
         match campo(corpo, nome) {
             None => erros.push(format!("fase {n}: falta {nome}")),
-            Some(v) if nome == "Gate" && PLACEHOLDER.contains(&cmd(&v).to_lowercase().as_str()) => erros.push(format!("fase {n}: Gate vazio/placeholder")),
-            Some(v) if nome != "Gate" && PLACEHOLDER.contains(&v.to_lowercase().as_str()) => erros.push(format!("fase {n}: {nome} vazio")),
+            Some(v) if nome == "Gate" && PLACEHOLDER.contains(&cmd(&v).to_lowercase().as_str()) => {
+                erros.push(format!("fase {n}: Gate vazio/placeholder"))
+            }
+            Some(v) if nome != "Gate" && PLACEHOLDER.contains(&v.to_lowercase().as_str()) => {
+                erros.push(format!("fase {n}: {nome} vazio"))
+            }
             _ => {}
         }
     }
@@ -87,17 +112,24 @@ pub fn avisos(texto: &str) -> Vec<String> {
     let caminho = re(r"[\w.\-]+/[\w./\-]*");
     let codigo = fs.iter().any(|(_, corpo)| {
         let scope = campo(corpo, "Scope").unwrap_or_default();
-        caminho.find_iter(&scope).any(|m| !m.as_str().replace('\\', "/").starts_with("knowledge/"))
+        caminho
+            .find_iter(&scope)
+            .any(|m| !m.as_str().replace('\\', "/").starts_with("knowledge/"))
     });
     if !codigo {
         return Vec::new();
     }
-    let titulo = re(r"(?m)^### 1\.([^\n]*)\n").captures(texto).map_or(String::new(), |c| c[1].to_string());
+    let titulo = re(r"(?m)^### 1\.([^\n]*)\n")
+        .captures(texto)
+        .map_or(String::new(), |c| c[1].to_string());
     let fase1 = format!("{titulo}{}", fs[0].1).to_lowercase();
     if fase1.contains("skeleton") || fase1.contains("ponta a ponta") {
         return Vec::new();
     }
-    vec!["aviso: plano de código sem walking skeleton na fase 1 (fluxo mais fino ponta a ponta)".to_string()]
+    vec![
+        "aviso: plano de código sem walking skeleton na fase 1 (fluxo mais fino ponta a ponta)"
+            .to_string(),
+    ]
 }
 
 /// Gates (comandos) distintos, pela ordem das fases.
@@ -106,7 +138,10 @@ pub fn gates(texto: &str) -> Vec<String> {
     for (_, corpo) in fases(texto) {
         if let Some(g) = campo(&corpo, "Gate") {
             let c = cmd(&g);
-            if !g.is_empty() && !PLACEHOLDER.contains(&c.to_lowercase().as_str()) && !out.contains(&c) {
+            if !g.is_empty()
+                && !PLACEHOLDER.contains(&c.to_lowercase().as_str())
+                && !out.contains(&c)
+            {
                 out.push(c);
             }
         }
@@ -122,7 +157,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let texto = match std::fs::read(pos[0]).map(String::from_utf8) {
         Ok(Ok(t)) => universal_newlines(&t),
-        _ => return (String::new(), format!("plan-validate: erro de leitura de {}\n", pos[0]), 1),
+        _ => {
+            return (
+                String::new(),
+                format!("plan-validate: erro de leitura de {}\n", pos[0]),
+                1,
+            )
+        }
     };
     let erros = validate(&texto);
     let mut out: String = erros.iter().map(|e| format!("{e}\n")).collect();
@@ -155,21 +196,38 @@ mod tests {
 
     #[test]
     fn erros_de_fase_e_seccoes() {
-        let t = BOM.replace("- **Gate:** `cargo test`\n- **Risco:** r\n### 2", "- **Gate:** TBD\n### 2").replace("## Risks\n", "");
+        let t = BOM
+            .replace(
+                "- **Gate:** `cargo test`\n- **Risco:** r\n### 2",
+                "- **Gate:** TBD\n### 2",
+            )
+            .replace("## Risks\n", "");
         let e = validate(&t);
-        assert_eq!(e, vec!["fase 1: Gate vazio/placeholder", "fase 1: falta Risco", "falta a secção Risks"]);
+        assert_eq!(
+            e,
+            vec![
+                "fase 1: Gate vazio/placeholder",
+                "fase 1: falta Risco",
+                "falta a secção Risks"
+            ]
+        );
     }
 
     #[test]
     fn sem_frontmatter_e_poucas_fases() {
-        let e = validate("# x\n## Phases\n### 1. a\n- **Done when:** a\n- **Gate:** g\n- **Risco:** r\n");
+        let e = validate(
+            "# x\n## Phases\n### 1. a\n- **Done when:** a\n- **Gate:** g\n- **Risco:** r\n",
+        );
         assert_eq!(e[0], "frontmatter em falta");
         assert_eq!(e[1], "1 fases (esperado 2-7)");
     }
 
     #[test]
     fn aviso_sem_skeleton_em_plano_de_codigo() {
-        let t = BOM.replace("Skeleton", "Base").replace("- **Done when:** a", "- **Done when:** a\n- **Scope:** src/x.rs");
+        let t = BOM.replace("Skeleton", "Base").replace(
+            "- **Done when:** a",
+            "- **Done when:** a\n- **Scope:** src/x.rs",
+        );
         assert_eq!(avisos(&t).len(), 1);
         assert!(avisos(BOM).is_empty());
     }

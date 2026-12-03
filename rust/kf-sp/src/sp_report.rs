@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 const DEFAULT_TIMEOUT: u64 = 300;
 const FRAGMENT_MIN: usize = 6;
-const USAGE: &str = "usage: kf sp-report [-h] [--base BASE] [--gates] [--project PROJECT] [--root ROOT] sp\n";
+const USAGE: &str =
+    "usage: kf sp-report [-h] [--base BASE] [--gates] [--project PROJECT] [--root ROOT] sp\n";
 
 fn rx(pattern: &str) -> Regex {
     Regex::new(pattern).expect("fixed regex is valid")
@@ -62,7 +63,11 @@ fn bullets(lines: &[String], empty: &str) -> String {
     if lines.is_empty() {
         format!("- {empty}")
     } else {
-        lines.iter().map(|l| format!("- {l}")).collect::<Vec<_>>().join("\n")
+        lines
+            .iter()
+            .map(|l| format!("- {l}"))
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 
@@ -87,11 +92,19 @@ pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
         if !inside {
             continue;
         }
-        if line.chars().next().is_some_and(|c| !crate::pytext::is_space(c)) {
+        if line
+            .chars()
+            .next()
+            .is_some_and(|c| !crate::pytext::is_space(c))
+        {
             break;
         }
         if let Some(m) = cmd_rx.captures(line) {
-            gates.push(GateSpec { cmd: m[1].to_string(), cwd: ".".into(), timeout: DEFAULT_TIMEOUT });
+            gates.push(GateSpec {
+                cmd: m[1].to_string(),
+                cwd: ".".into(),
+                timeout: DEFAULT_TIMEOUT,
+            });
         } else if let (Some(m), Some(g)) = (key_rx.captures(line), gates.last_mut()) {
             match &m[1] {
                 "timeout" => g.timeout = m[2].parse().unwrap_or(DEFAULT_TIMEOUT),
@@ -106,7 +119,13 @@ pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
 pub fn run_gates(gates: &[GateSpec]) -> Vec<GateResult> {
     let mut results = Vec::new();
     for g in gates {
-        let spawned = Command::new("sh").arg("-c").arg(&g.cmd).current_dir(&g.cwd).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        let spawned = Command::new("sh")
+            .arg("-c")
+            .arg(&g.cmd)
+            .current_dir(&g.cwd)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
         let (rc, timeout) = match spawned {
             Err(_) => (127, false),
             Ok(mut child) => {
@@ -125,7 +144,11 @@ pub fn run_gates(gates: &[GateSpec]) -> Vec<GateResult> {
                 }
             }
         };
-        results.push(GateResult { cmd: g.cmd.clone(), rc, timeout });
+        results.push(GateResult {
+            cmd: g.cmd.clone(),
+            rc,
+            timeout,
+        });
         if rc != 0 || timeout {
             break;
         }
@@ -133,7 +156,14 @@ pub fn run_gates(gates: &[GateSpec]) -> Vec<GateResult> {
     results
 }
 
-pub fn generate(text: &str, slug: &str, diff_stat: &[String], results: &[GateResult], behind: u64, repo: Option<&str>) -> String {
+pub fn generate(
+    text: &str,
+    slug: &str,
+    diff_stat: &[String],
+    results: &[GateResult],
+    behind: u64,
+    repo: Option<&str>,
+) -> String {
     let by_cmd: HashMap<&str, &GateResult> = results.iter().map(|r| (r.cmd.as_str(), r)).collect();
     let verified: Vec<String> = parse_gates(text)
         .iter()
@@ -153,15 +183,37 @@ pub fn generate(text: &str, slug: &str, diff_stat: &[String], results: &[GateRes
         .map(|l| strip(l.trim_start_matches(['-', '*', ' '])).to_string())
         .collect();
     let open_rx = rx(r"(?m)^- \[ \]\s*(.+)$");
-    let open: Vec<String> = open_rx.captures_iter(&section(text, "4.")).map(|m| strip(&m[1]).to_string()).collect();
+    let open: Vec<String> = open_rx
+        .captures_iter(&section(text, "4."))
+        .map(|m| strip(&m[1]).to_string())
+        .collect();
     let diff = difficulties(text);
-    let stat = if diff_stat.is_empty() { "- sem diff contra a base".to_string() } else { diff_stat.iter().map(|l| format!("    {l}")).collect::<Vec<_>>().join("\n") };
-    let changed = format!("## Alterado\n{}{}{stat}", repo.map(|r| format!("repo: {r}\n")).unwrap_or_default(), behind_warning(behind, "master"));
-    let hard = if diff.is_empty() { "- SEM DIFICULDADES REGISTADAS: escrever «nenhuma» com a justificação ou correr `/reflect fase`".to_string() } else { bullets(&diff, "") };
+    let stat = if diff_stat.is_empty() {
+        "- sem diff contra a base".to_string()
+    } else {
+        diff_stat
+            .iter()
+            .map(|l| format!("    {l}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let changed = format!(
+        "## Alterado\n{}{}{stat}",
+        repo.map(|r| format!("repo: {r}\n")).unwrap_or_default(),
+        behind_warning(behind, "master")
+    );
+    let hard = if diff.is_empty() {
+        "- SEM DIFICULDADES REGISTADAS: escrever «nenhuma» com a justificação ou correr `/reflect fase`".to_string()
+    } else {
+        bullets(&diff, "")
+    };
     let parts = [
         format!("# Report — {slug}"),
         changed,
-        format!("## Verificado\n{}", bullets(&verified, "sem gates no frontmatter")),
+        format!(
+            "## Verificado\n{}",
+            bullets(&verified, "sem gates no frontmatter")
+        ),
         format!("## Provas\n{}", bullets(&proofs, "sem `## Prova` no SP")),
         format!("## Dificuldades\n{hard}"),
         format!("## Em aberto\n{}", bullets(&open, "nada")),
@@ -170,25 +222,45 @@ pub fn generate(text: &str, slug: &str, diff_stat: &[String], results: &[GateRes
 }
 
 pub fn git_out(cwd: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git").arg("-C").arg(cwd).args(args).output().ok()?;
-    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(cwd)
+        .args(args)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 pub fn git_line(cwd: &Path, args: &[&str]) -> String {
-    git_out(cwd, args).map(|s| strip(&s).to_string()).unwrap_or_default()
+    git_out(cwd, args)
+        .map(|s| strip(&s).to_string())
+        .unwrap_or_default()
 }
 
 fn git_stat(base: &str, cwd: &Path, from_merge_base: bool) -> Vec<String> {
-    let reference = if from_merge_base { format!("{base}...HEAD") } else { base.to_string() };
-    git_out(cwd, &["diff", "--stat", &reference]).map(|s| splitlines(&s).into_iter().map(String::from).collect()).unwrap_or_default()
+    let reference = if from_merge_base {
+        format!("{base}...HEAD")
+    } else {
+        base.to_string()
+    };
+    git_out(cwd, &["diff", "--stat", &reference])
+        .map(|s| splitlines(&s).into_iter().map(String::from).collect())
+        .unwrap_or_default()
 }
 
 fn behind_count(base: &str, cwd: &Path) -> u64 {
-    git_out(cwd, &["rev-list", "--count", &format!("HEAD..{base}")]).and_then(|s| strip(&s).parse().ok()).unwrap_or(0)
+    git_out(cwd, &["rev-list", "--count", &format!("HEAD..{base}")])
+        .and_then(|s| strip(&s).parse().ok())
+        .unwrap_or(0)
 }
 
 pub fn common_dir(cwd: &Path) -> Option<PathBuf> {
-    let d = git_line(cwd, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    let d = git_line(
+        cwd,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    );
     (!d.is_empty()).then(|| std::fs::canonicalize(&d).unwrap_or_else(|_| PathBuf::from(d)))
 }
 
@@ -212,7 +284,11 @@ fn base_of(repo: &Path, requested: Option<&str>) -> String {
     if let Some(b) = requested.filter(|b| !b.is_empty()) {
         return b.to_string();
     }
-    ["main", "master"].into_iter().find(|b| git_out(repo, &["rev-parse", "--verify", "-q", b]).is_some()).unwrap_or("master").to_string()
+    ["main", "master"]
+        .into_iter()
+        .find(|b| git_out(repo, &["rev-parse", "--verify", "-q", b]).is_some())
+        .unwrap_or("master")
+        .to_string()
 }
 
 fn project_ok(sp: &Sp, project: &str) -> bool {
@@ -221,27 +297,44 @@ fn project_ok(sp: &Sp, project: &str) -> bool {
     }
     let project = project.replace('\\', "/");
     let project = project.trim_matches('/');
-    sp.project == project || format!("/{}", sp.path.to_string_lossy()).contains(&format!("/{project}/sp/"))
+    sp.project == project
+        || format!("/{}", sp.path.to_string_lossy()).contains(&format!("/{project}/sp/"))
 }
 
 fn drop_date(s: &str) -> String {
-    rx(r"-[0-9]{4}-[0-9]{2}-[0-9]{2}$").replace(s, "").into_owned()
+    rx(r"-[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        .replace(s, "")
+        .into_owned()
 }
 
 pub fn find<'a>(sps: &'a [Sp], reference: &str, project: &str) -> Vec<&'a Sp> {
-    let name = Path::new(reference).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = Path::new(reference)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let base = name.strip_suffix(".md").unwrap_or(&name).to_string();
     let ok: Vec<&Sp> = sps.iter().filter(|s| project_ok(s, project)).collect();
-    let exact: Vec<&Sp> = ok.iter().copied().filter(|s| s.slug == reference || s.slug == base).collect();
+    let exact: Vec<&Sp> = ok
+        .iter()
+        .copied()
+        .filter(|s| s.slug == reference || s.slug == base)
+        .collect();
     if !exact.is_empty() {
         return exact;
     }
     let undated = drop_date(&base);
-    let matched: Vec<&Sp> = ok.iter().copied().filter(|s| s.slug == undated || (undated == base && drop_date(&s.slug) == base)).collect();
+    let matched: Vec<&Sp> = ok
+        .iter()
+        .copied()
+        .filter(|s| s.slug == undated || (undated == base && drop_date(&s.slug) == base))
+        .collect();
     if !matched.is_empty() {
         return matched;
     }
-    if base.chars().count() < FRAGMENT_MIN || base.contains('/') || rx(r"\d{4}-\d{2}-\d{2}").is_match(&base) {
+    if base.chars().count() < FRAGMENT_MIN
+        || base.contains('/')
+        || rx(r"\d{4}-\d{2}-\d{2}").is_match(&base)
+    {
         return Vec::new();
     }
     ok.into_iter().filter(|s| s.slug.contains(&base)).collect()
@@ -258,19 +351,42 @@ pub fn sp_root_of(root: &Path) -> PathBuf {
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
-    std::fs::read(path).map_err(|e| e.to_string()).and_then(|b| String::from_utf8(b).map_err(|e| e.to_string())).map(|t| universal_newlines(&t))
+    std::fs::read(path)
+        .map_err(|e| e.to_string())
+        .and_then(|b| String::from_utf8(b).map_err(|e| e.to_string()))
+        .map(|t| universal_newlines(&t))
 }
 
 fn error(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("{USAGE}kf sp-report: error: {msg}\n"), 2)
+    (
+        String::new(),
+        format!("{USAGE}kf sp-report: error: {msg}\n"),
+        2,
+    )
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
-        Opt { nome: "base", valor: true, obrigatoria: false },
-        Opt { nome: "gates", valor: false, obrigatoria: false },
-        Opt { nome: "project", valor: true, obrigatoria: false },
-        Opt { nome: "root", valor: true, obrigatoria: false },
+        Opt {
+            nome: "base",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "gates",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "project",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "root",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
     let a = match parse_args(args, &opts, &["sp"], 1, 1) {
         Ok(a) => a,
@@ -281,7 +397,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Some(r) => PathBuf::from(r),
         None => match toplevel() {
             Some(t) => t,
-            None => return ("kf sp-report: not inside a git repository (use --root)\n".to_string(), String::new(), 1),
+            None => {
+                return (
+                    "kf sp-report: not inside a git repository (use --root)\n".to_string(),
+                    String::new(),
+                    1,
+                )
+            }
         },
     };
     let reference = a.posicionais[0].as_str();
@@ -289,9 +411,22 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let (path, slug) = if reference.ends_with(".md") {
         let p = PathBuf::from(reference);
         if !p.is_file() {
-            return (format!("SP não encontrado: {reference}\n"), String::new(), 1);
+            return (
+                format!("SP não encontrado: {reference}\n"),
+                String::new(),
+                1,
+            );
         }
-        let slug = read_text(&p).ok().and_then(|t| parse(&t).ok()).map(|f| f.texto("slug").to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
+        let slug = read_text(&p)
+            .ok()
+            .and_then(|t| parse(&t).ok())
+            .map(|f| f.texto("slug").to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| {
+                p.file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            });
         (p, slug)
     } else {
         let mut warnings = String::new();
@@ -299,11 +434,24 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         let found = find(&sps, reference, project);
         if found.len() > 1 {
             let names: Vec<&str> = found.iter().map(|s| s.slug.as_str()).collect();
-            return (format!("SP ambíguo: {reference} ({}); usar o slug completo ou --project\n", names.join(", ")), String::new(), 1);
+            return (
+                format!(
+                    "SP ambíguo: {reference} ({}); usar o slug completo ou --project\n",
+                    names.join(", ")
+                ),
+                String::new(),
+                1,
+            );
         }
         match found.first() {
             Some(s) => (s.path.clone(), s.slug.clone()),
-            None => return (format!("SP não encontrado: {reference}\n"), String::new(), 1),
+            None => {
+                return (
+                    format!("SP não encontrado: {reference}\n"),
+                    String::new(),
+                    1,
+                )
+            }
         }
     };
     let text = match read_text(&path) {
@@ -311,18 +459,44 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return (String::new(), format!("kf sp-report: {e}\n"), 1),
     };
     let specs = parse_gate_specs(&text);
-    let results = if a.flag("gates") { run_gates(&specs) } else { Vec::new() };
+    let results = if a.flag("gates") {
+        run_gates(&specs)
+    } else {
+        Vec::new()
+    };
     let report = match target_repo(&specs, &root) {
         Some(ext) => {
             let base = base_of(&ext, a.get("base"));
-            generate(&text, &slug, &git_stat(&base, &ext, true), &results, 0, Some(&format!("{} (base {base}...HEAD)", ext.display())))
+            generate(
+                &text,
+                &slug,
+                &git_stat(&base, &ext, true),
+                &results,
+                0,
+                Some(&format!("{} (base {base}...HEAD)", ext.display())),
+            )
         }
         None => {
-            let base = a.get("base").filter(|b| !b.is_empty()).unwrap_or("master").to_string();
-            generate(&text, &slug, &git_stat(&base, &root, false), &results, behind_count(&base, &root), None)
+            let base = a
+                .get("base")
+                .filter(|b| !b.is_empty())
+                .unwrap_or("master")
+                .to_string();
+            generate(
+                &text,
+                &slug,
+                &git_stat(&base, &root, false),
+                &results,
+                behind_count(&base, &root),
+                None,
+            )
         }
     };
-    (format!("{report}\n"), String::new(), if difficulties(&text).is_empty() { 3 } else { 0 })
+    (
+        format!("{report}\n"),
+        String::new(),
+        if difficulties(&text).is_empty() { 3 } else { 0 },
+    )
 }
 
 #[cfg(test)]
@@ -334,7 +508,14 @@ mod tests {
     #[test]
     fn five_sections() {
         let r = generate(SP, "s-1", &[], &[], 0, None);
-        for h in ["# Report — s-1", "## Alterado", "## Verificado", "## Provas", "## Dificuldades", "## Em aberto"] {
+        for h in [
+            "# Report — s-1",
+            "## Alterado",
+            "## Verificado",
+            "## Provas",
+            "## Dificuldades",
+            "## Em aberto",
+        ] {
             assert!(r.contains(h), "{h}");
         }
         assert!(r.contains("- sem diff contra a base"));
@@ -353,16 +534,25 @@ mod tests {
 
     #[test]
     fn rc_and_timeout_from_results() {
-        let ok = [GateResult { cmd: "true".into(), rc: 0, timeout: false }];
+        let ok = [GateResult {
+            cmd: "true".into(),
+            rc: 0,
+            timeout: false,
+        }];
         assert!(generate(SP, "s", &[], &ok, 0, None).contains("`true` rc=0"));
-        let to = [GateResult { cmd: "true".into(), rc: 124, timeout: true }];
+        let to = [GateResult {
+            cmd: "true".into(),
+            rc: 124,
+            timeout: true,
+        }];
         assert!(generate(SP, "s", &[], &to, 0, None).contains("`true` rc=timeout"));
     }
 
     #[test]
     fn behind_only_when_missing_commits() {
         assert_eq!(behind_warning(0, "master"), "");
-        assert!(behind_warning(2, "master").starts_with("AVISO: a worktree está 2 commit(s) atrás de master"));
+        assert!(behind_warning(2, "master")
+            .starts_with("AVISO: a worktree está 2 commit(s) atrás de master"));
     }
 
     #[test]
@@ -376,8 +566,16 @@ mod tests {
     #[test]
     fn gates_stop_at_first_failure() {
         let specs = vec![
-            GateSpec { cmd: "exit 3".into(), cwd: ".".into(), timeout: 5 },
-            GateSpec { cmd: "true".into(), cwd: ".".into(), timeout: 5 },
+            GateSpec {
+                cmd: "exit 3".into(),
+                cwd: ".".into(),
+                timeout: 5,
+            },
+            GateSpec {
+                cmd: "true".into(),
+                cwd: ".".into(),
+                timeout: 5,
+            },
         ];
         let r = run_gates(&specs);
         assert_eq!(r.len(), 1);

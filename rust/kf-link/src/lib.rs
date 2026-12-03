@@ -551,11 +551,19 @@ mod raiz_tests {
         let base = std::env::temp_dir().join(format!("kf-link-root-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(base.join("sub")).unwrap();
-        std::process::Command::new("git").arg("init").arg("-q").arg(&base).status().unwrap();
+        std::process::Command::new("git")
+            .arg("init")
+            .arg("-q")
+            .arg(&base)
+            .status()
+            .unwrap();
         let antes = std::env::current_dir().unwrap();
         std::env::set_current_dir(base.join("sub")).unwrap();
         let raiz = raiz_do_cwd();
         std::env::set_current_dir(antes).unwrap();
-        assert_eq!(fs::canonicalize(raiz).unwrap(), fs::canonicalize(&base).unwrap());
+        assert_eq!(
+            fs::canonicalize(raiz).unwrap(),
+            fs::canonicalize(&base).unwrap()
+        );
     }
 }

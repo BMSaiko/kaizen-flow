@@ -26,16 +26,25 @@ fn juntar(a: &str, b: &str) -> PathBuf {
 fn relpath(f: &str, repo: &str) -> String {
     let abs = std::fs::canonicalize(repo).unwrap_or_else(|_| PathBuf::from(repo));
     let p = Path::new(f);
-    let r = p.strip_prefix(&abs).or_else(|_| p.strip_prefix(repo)).map(|r| r.to_path_buf()).unwrap_or_else(|_| p.to_path_buf());
+    let r = p
+        .strip_prefix(&abs)
+        .or_else(|_| p.strip_prefix(repo))
+        .map(|r| r.to_path_buf())
+        .unwrap_or_else(|_| p.to_path_buf());
     norm(&r.to_string_lossy())
 }
 
 fn somar(out: &mut Contagens, f: String, regra: &str) {
-    *out.entry(f).or_default().entry(regra.to_string()).or_insert(0) += 1;
+    *out.entry(f)
+        .or_default()
+        .entry(regra.to_string())
+        .or_insert(0) += 1;
 }
 
 pub fn contar_ruff(saida: &str, repo: &str) -> Result<Contagens, String> {
-    let v: serde_json::Value = serde_json::from_str(if saida.trim().is_empty() { "[]" } else { saida }).map_err(|e| e.to_string())?;
+    let v: serde_json::Value =
+        serde_json::from_str(if saida.trim().is_empty() { "[]" } else { saida })
+            .map_err(|e| e.to_string())?;
     let mut out = Contagens::new();
     for d in v.as_array().ok_or("saída ruff ilegível")? {
         let f = relpath(d["filename"].as_str().ok_or("filename")?, repo);
@@ -56,12 +65,18 @@ pub fn contar_mypy(saida: &str) -> Contagens {
 }
 
 pub fn contar_eslint(saida: &str, repo: &str) -> Result<Contagens, String> {
-    let v: serde_json::Value = serde_json::from_str(if saida.trim().is_empty() { "[]" } else { saida }).map_err(|e| e.to_string())?;
+    let v: serde_json::Value =
+        serde_json::from_str(if saida.trim().is_empty() { "[]" } else { saida })
+            .map_err(|e| e.to_string())?;
     let mut out = Contagens::new();
     for d in v.as_array().ok_or("saída eslint ilegível")? {
         let f = relpath(d["filePath"].as_str().ok_or("filePath")?, repo);
         for m in d["messages"].as_array().into_iter().flatten() {
-            somar(&mut out, f.clone(), m["ruleId"].as_str().unwrap_or("eslint-parse"));
+            somar(
+                &mut out,
+                f.clone(),
+                m["ruleId"].as_str().unwrap_or("eslint-parse"),
+            );
         }
     }
     Ok(out)
@@ -83,7 +98,10 @@ pub fn comparar(atual: &Contagens, base: &Contagens) -> (Vec<String>, Vec<String
     let fs: BTreeSet<&String> = atual.keys().chain(base.keys()).collect();
     let vazio = BTreeMap::new();
     for f in fs {
-        let (a, b) = (atual.get(f).unwrap_or(&vazio), base.get(f).unwrap_or(&vazio));
+        let (a, b) = (
+            atual.get(f).unwrap_or(&vazio),
+            base.get(f).unwrap_or(&vazio),
+        );
         let rs: BTreeSet<&String> = a.keys().chain(b.keys()).collect();
         for r in rs {
             let (x, y) = (*a.get(r).unwrap_or(&0), *b.get(r).unwrap_or(&0));
@@ -102,7 +120,11 @@ fn python() -> String {
 }
 
 fn correr(cmd: &[String], repo: &str) -> Result<String, String> {
-    let o = Command::new(&cmd[0]).args(&cmd[1..]).current_dir(repo).output().map_err(|e| format!("{}: {e}", cmd[0]))?;
+    let o = Command::new(&cmd[0])
+        .args(&cmd[1..])
+        .current_dir(repo)
+        .output()
+        .map_err(|e| format!("{}: {e}", cmd[0]))?;
     Ok(String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
@@ -137,12 +159,27 @@ fn medir(repo: &str, fs: &[String]) -> Result<Contagens, String> {
     let mut saidas = Vec::new();
     if has("ruff") {
         let mut c = vec![py.clone()];
-        c.extend(s(&["-m", "ruff", "check", "--select", REGRAS, "--output-format", "json", "--no-cache", "."]));
+        c.extend(s(&[
+            "-m",
+            "ruff",
+            "check",
+            "--select",
+            REGRAS,
+            "--output-format",
+            "json",
+            "--no-cache",
+            ".",
+        ]));
         saidas.push(contar_ruff(&correr(&c, repo)?, repo)?);
     }
     if has("mypy") {
         let mut c = vec![py.clone()];
-        c.extend(s(&["-m", "mypy", "--no-color-output", "--no-error-summary"]));
+        c.extend(s(&[
+            "-m",
+            "mypy",
+            "--no-color-output",
+            "--no-error-summary",
+        ]));
         saidas.push(contar_mypy(&correr(&c, repo)?));
     }
     if has("eslint") {
@@ -165,23 +202,49 @@ fn medir(repo: &str, fs: &[String]) -> Result<Contagens, String> {
 }
 
 fn linhas_lista(repo: &str) -> Vec<String> {
-    std::fs::read_to_string(Path::new(repo).join(STRICT_LISTA)).map(|t| t.lines().map(String::from).collect()).unwrap_or_default()
+    std::fs::read_to_string(Path::new(repo).join(STRICT_LISTA))
+        .map(|t| t.lines().map(String::from).collect())
+        .unwrap_or_default()
 }
 
 fn ler_strict(repo: &str) -> BTreeSet<String> {
-    linhas_lista(repo).iter().filter(|l| !l.trim().is_empty() && !l.starts_with(['#', '~'])).map(|l| norm(l.trim())).collect()
+    linhas_lista(repo)
+        .iter()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with(['#', '~']))
+        .map(|l| norm(l.trim()))
+        .collect()
 }
 
 fn ler_toleradas(repo: &str) -> BTreeSet<String> {
-    linhas_lista(repo).iter().filter_map(|l| l.strip_prefix('~')).map(|l| norm(l.trim())).collect()
+    linhas_lista(repo)
+        .iter()
+        .filter_map(|l| l.strip_prefix('~'))
+        .map(|l| norm(l.trim()))
+        .collect()
 }
 
 fn tocados(repo: &str, base: &str) -> Result<Vec<String>, String> {
-    let saida = correr(&s(&["git", "diff", "--name-only", "--diff-filter=AMR", &format!("{base}...HEAD"), "--", "core/scripts"]), repo)?;
+    let saida = correr(
+        &s(&[
+            "git",
+            "diff",
+            "--name-only",
+            "--diff-filter=AMR",
+            &format!("{base}...HEAD"),
+            "--",
+            "core/scripts",
+        ]),
+        repo,
+    )?;
     Ok(saida
         .lines()
         .map(norm)
-        .filter(|f| f.ends_with(".py") && !Path::new(f).file_name().is_some_and(|n| n.to_string_lossy().starts_with("test_")))
+        .filter(|f| {
+            f.ends_with(".py")
+                && !Path::new(f)
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().starts_with("test_"))
+        })
         .collect())
 }
 
@@ -195,7 +258,14 @@ struct Args {
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
-    let mut a = Args { repo: ".".into(), baseline: None, so: None, atualizar: false, diff: None, strict_lista: false };
+    let mut a = Args {
+        repo: ".".into(),
+        baseline: None,
+        so: None,
+        atualizar: false,
+        diff: None,
+        strict_lista: false,
+    };
     let mut i = 0;
     while i < args.len() {
         let (k, inline) = match args[i].split_once('=') {
@@ -207,7 +277,9 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 return Ok(v);
             }
             *i += 1;
-            args.get(*i).cloned().ok_or(format!("argument {k}: expected one argument"))
+            args.get(*i)
+                .cloned()
+                .ok_or(format!("argument {k}: expected one argument"))
         };
         match k.as_str() {
             "--repo" => a.repo = valor(&mut i)?,
@@ -232,14 +304,18 @@ fn parse(args: &[String]) -> Result<Args, String> {
 fn verificar_strict(a: &Args) -> (String, String, i32) {
     let (mut out, mut rc) = (String::new(), 0);
     if let Some(base) = &a.diff {
-        let ok: BTreeSet<String> = ler_strict(&a.repo).union(&ler_toleradas(&a.repo)).cloned().collect();
+        let ok: BTreeSet<String> = ler_strict(&a.repo)
+            .union(&ler_toleradas(&a.repo))
+            .cloned()
+            .collect();
         let t = match tocados(&a.repo, base) {
             Ok(t) => t,
             Err(e) => return (String::new(), format!("quality-ratchet: {e}\n"), 2),
         };
         let falta: Vec<String> = t.into_iter().filter(|f| !ok.contains(f)).collect();
         for f in &falta {
-            out += &format!("NAO-STRICT {f}: tocado ou novo; tipar e acrescentar a {STRICT_LISTA}\n");
+            out +=
+                &format!("NAO-STRICT {f}: tocado ou novo; tipar e acrescentar a {STRICT_LISTA}\n");
         }
         rc = i32::from(!falta.is_empty());
     }
@@ -248,7 +324,13 @@ fn verificar_strict(a: &Args) -> (String, String, i32) {
         let mut saida = String::new();
         if !lista.is_empty() {
             let mut c = vec![python()];
-            c.extend(s(&["-m", "mypy", "--strict", "--no-color-output", "--no-error-summary"]));
+            c.extend(s(&[
+                "-m",
+                "mypy",
+                "--strict",
+                "--no-color-output",
+                "--no-error-summary",
+            ]));
             c.extend(lista);
             saida = correr(&c, &a.repo).unwrap_or_default();
         }
@@ -304,17 +386,34 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let mede = |r: &str| fs.iter().any(|x| x == tool(r));
     let split = |keep: bool| -> Contagens {
-        base_all.iter().map(|(f, rs)| (f.clone(), rs.iter().filter(|(r, _)| mede(r) == keep).map(|(r, n)| (r.clone(), *n)).collect())).collect()
+        base_all
+            .iter()
+            .map(|(f, rs)| {
+                (
+                    f.clone(),
+                    rs.iter()
+                        .filter(|(r, _)| mede(r) == keep)
+                        .map(|(r, n)| (r.clone(), *n))
+                        .collect(),
+                )
+            })
+            .collect()
     };
     let (mut base, resto) = (split(true), split(false));
     let novas: Vec<&str> = ["eslint", "tsc"]
         .into_iter()
-        .filter(|t| fs.iter().any(|x| x == t) && !base.values().any(|rs| rs.keys().any(|r| tool(r) == *t)))
+        .filter(|t| {
+            fs.iter().any(|x| x == t) && !base.values().any(|rs| rs.keys().any(|r| tool(r) == *t))
+        })
         .collect();
     if a.atualizar && !novas.is_empty() {
         for (f, rs) in &atual {
             let e = base.entry(f.clone()).or_default();
-            e.extend(rs.iter().filter(|(r, _)| novas.contains(&tool(r))).map(|(r, n)| (r.clone(), *n)));
+            e.extend(
+                rs.iter()
+                    .filter(|(r, _)| novas.contains(&tool(r)))
+                    .map(|(r, n)| (r.clone(), *n)),
+            );
         }
     }
     let (pior, melhor) = comparar(&atual, &base);
@@ -326,7 +425,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         out += &format!("DESCE {l}\n");
     }
     if !pior.is_empty() {
-        return (out, format!("quality-ratchet: {} regressão(ões); corrigir (não subir a baseline)\n", pior.len()), 1);
+        return (
+            out,
+            format!(
+                "quality-ratchet: {} regressão(ões); corrigir (não subir a baseline)\n",
+                pior.len()
+            ),
+            1,
+        );
     }
     if a.atualizar {
         let mut atual = atual;

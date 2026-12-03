@@ -62,7 +62,9 @@ fn valor_limpo(bruto: &str) -> String {
             break;
         }
     }
-    v[..corte].trim_matches(|c| c == '\'' || c == '"').to_string()
+    v[..corte]
+        .trim_matches(|c| c == '\'' || c == '"')
+        .to_string()
 }
 
 /// Linhas do frontmatter (sem as cercas); vazio se o texto não abre com `---`. Um frontmatter por fechar lê até ao fim.
@@ -71,7 +73,11 @@ pub fn linhas(texto: &str) -> Vec<&str> {
     if todas.first().map(|l| strip(l)) != Some("---") {
         return Vec::new();
     }
-    todas[1..].iter().copied().take_while(|l| strip(l) != "---").collect()
+    todas[1..]
+        .iter()
+        .copied()
+        .take_while(|l| strip(l) != "---")
+        .collect()
 }
 
 /// Lê o frontmatter de `texto` (já com newlines universais).
@@ -108,7 +114,8 @@ mod tests {
 
     #[test]
     fn campos_validos_sem_aspas_nem_comentarios() {
-        let fm = parse("---\nstatus: TODO\nproject: \"atlas\" # x\npriority: 'P2'\n---\ncorpo").unwrap();
+        let fm =
+            parse("---\nstatus: TODO\nproject: \"atlas\" # x\npriority: 'P2'\n---\ncorpo").unwrap();
         assert_eq!(fm.get("status"), Some("TODO"));
         assert_eq!(fm.get("project"), Some("atlas"));
         assert_eq!(fm.get("priority"), Some("P2"));
@@ -129,7 +136,10 @@ mod tests {
     #[test]
     fn cardinal_so_conta_com_espaco_antes() {
         let fm = parse("---\na: at#las\nb: x   # c\nc: #so\n---\n").unwrap();
-        assert_eq!((fm.texto("a"), fm.texto("b"), fm.texto("c")), ("at#las", "x", "#so"));
+        assert_eq!(
+            (fm.texto("a"), fm.texto("b"), fm.texto("c")),
+            ("at#las", "x", "#so")
+        );
     }
 
     #[test]

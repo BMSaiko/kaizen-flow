@@ -11,7 +11,9 @@ type Res<T> = Result<T, String>;
 fn slug_ok(s: &str) -> bool {
     let mut cs = s.chars();
     match cs.next() {
-        Some(c) if c.is_ascii_alphanumeric() => cs.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')),
+        Some(c) if c.is_ascii_alphanumeric() => {
+            cs.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        }
         _ => false,
     }
 }
@@ -25,13 +27,19 @@ fn git(repo: &str, args: &[&str]) -> Res<Vec<u8>> {
         .output()
         .map_err(|e| format!("git {} falhou: {e}", args[0]))?;
     if !out.status.success() {
-        return Err(format!("git {} falhou: {}", args[0], String::from_utf8_lossy(&out.stderr).trim()));
+        return Err(format!(
+            "git {} falhou: {}",
+            args[0],
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
     Ok(out.stdout)
 }
 
 fn head(repo: &str) -> Res<String> {
-    Ok(String::from_utf8_lossy(&git(repo, &["rev-parse", "HEAD"])?).trim().to_string())
+    Ok(String::from_utf8_lossy(&git(repo, &["rev-parse", "HEAD"])?)
+        .trim()
+        .to_string())
 }
 
 fn dirty(repo: &str) -> Res<BTreeSet<String>> {
@@ -59,7 +67,12 @@ fn dirty(repo: &str) -> Res<BTreeSet<String>> {
 
 fn sha(path: &Path) -> Option<String> {
     let b = fs::read(path).ok()?;
-    Some(Sha256::digest(&b).iter().map(|x| format!("{x:02x}")).collect())
+    Some(
+        Sha256::digest(&b)
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect(),
+    )
 }
 
 fn slug_dir(store: &str, slug: &str) -> Res<PathBuf> {
@@ -71,7 +84,11 @@ fn slug_dir(store: &str, slug: &str) -> Res<PathBuf> {
 
 /// Equivalente a `Path.resolve()` não estrito: normaliza `.`/`..` e resolve links da parte existente.
 fn resolve(p: &Path) -> PathBuf {
-    let abs = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
+    let abs = if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        std::env::current_dir().unwrap_or_default().join(p)
+    };
     let mut norm = PathBuf::new();
     for c in abs.components() {
         match c {
@@ -115,7 +132,11 @@ fn list_checkpoints(store: &str, slug: &str) -> Res<Vec<Value>> {
             let nome = e.file_name().to_string_lossy().into_owned();
             if nome.starts_with("checkpoint-") && nome.ends_with(".json") {
                 let stem = &nome[..nome.len() - 5];
-                let n = stem.rsplit('-').next().and_then(|x| x.parse::<i64>().ok()).ok_or_else(|| format!("nome inválido: {nome}"))?;
+                let n = stem
+                    .rsplit('-')
+                    .next()
+                    .and_then(|x| x.parse::<i64>().ok())
+                    .ok_or_else(|| format!("nome inválido: {nome}"))?;
                 itens.push((n, e.path()));
             }
         }
@@ -155,14 +176,27 @@ fn jstr(s: &str) -> String {
 }
 
 /// `json.dumps(manifest, indent=1)` (ensure_ascii) com a ordem de inserção do Python.
-fn manifest_json(n: usize, slug: &str, head: &str, files: &[(String, Option<String>, Option<String>)]) -> String {
-    let mut o = format!("{{\n \"n\": {n},\n \"slug\": {},\n \"head\": {},\n \"files\": ", jstr(slug), jstr(head));
+fn manifest_json(
+    n: usize,
+    slug: &str,
+    head: &str,
+    files: &[(String, Option<String>, Option<String>)],
+) -> String {
+    let mut o = format!(
+        "{{\n \"n\": {n},\n \"slug\": {},\n \"head\": {},\n \"files\": ",
+        jstr(slug),
+        jstr(head)
+    );
     if files.is_empty() {
         o.push_str("{}");
     } else {
         o.push_str("{\n");
         for (i, (rel, sha, blob)) in files.iter().enumerate() {
-            o.push_str(&format!("  {}: {{\n   \"sha\": {}", jstr(rel), sha.as_deref().map_or("null".to_string(), jstr)));
+            o.push_str(&format!(
+                "  {}: {{\n   \"sha\": {}",
+                jstr(rel),
+                sha.as_deref().map_or("null".to_string(), jstr)
+            ));
             if let Some(b) = blob {
                 o.push_str(&format!(",\n   \"blob\": {}", jstr(b)));
             }
@@ -187,18 +221,32 @@ fn save(repo: &str, store: &str, slug: &str) -> Res<usize> {
         let mut blob = None;
         if h.is_some() {
             fs::create_dir_all(&blobs).map_err(|e| e.to_string())?;
-            fs::write(blobs.join(i.to_string()), fs::read(&src).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+            fs::write(
+                blobs.join(i.to_string()),
+                fs::read(&src).map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
             blob = Some(format!("blobs-{n}/{i}"));
         }
         files.push((rel.clone(), h, blob));
     }
-    fs::write(base.join(format!("checkpoint-{slug}-{n}.patch")), git(repo, &["diff", "HEAD"])?).map_err(|e| e.to_string())?;
+    fs::write(
+        base.join(format!("checkpoint-{slug}-{n}.patch")),
+        git(repo, &["diff", "HEAD"])?,
+    )
+    .map_err(|e| e.to_string())?;
     let m = manifest_json(n, slug, &head(repo)?, &files);
     fs::write(base.join(format!("checkpoint-{slug}-{n}.json")), m).map_err(|e| e.to_string())?;
     Ok(n)
 }
 
-fn restore_one(repo: &str, base: &Path, rel: &str, saved: Option<&Value>, apply: bool) -> Res<bool> {
+fn restore_one(
+    repo: &str,
+    base: &Path,
+    rel: &str,
+    saved: Option<&Value>,
+    apply: bool,
+) -> Res<bool> {
     let target = inside(repo, rel)?;
     if let Some(s) = saved {
         if let Some(h) = s["sha"].as_str() {
@@ -210,15 +258,28 @@ fn restore_one(repo: &str, base: &Path, rel: &str, saved: Option<&Value>, apply:
                     fs::create_dir_all(p).map_err(|e| e.to_string())?;
                 }
                 let blob = base.join(s["blob"].as_str().unwrap_or(""));
-                fs::write(&target, fs::read(blob).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+                fs::write(&target, fs::read(blob).map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?;
             }
             return Ok(true);
         }
     }
-    let in_head = !String::from_utf8_lossy(&git(repo, &["ls-tree", "HEAD", "--", rel])?).trim().is_empty();
+    let in_head = !String::from_utf8_lossy(&git(repo, &["ls-tree", "HEAD", "--", rel])?)
+        .trim()
+        .is_empty();
     if saved.is_none() && in_head {
         if apply {
-            git(repo, &["restore", "--source=HEAD", "--staged", "--worktree", "--", rel])?;
+            git(
+                repo,
+                &[
+                    "restore",
+                    "--source=HEAD",
+                    "--staged",
+                    "--worktree",
+                    "--",
+                    rel,
+                ],
+            )?;
         }
         return Ok(true);
     }
@@ -231,13 +292,23 @@ fn restore_one(repo: &str, base: &Path, rel: &str, saved: Option<&Value>, apply:
     Ok(true)
 }
 
-fn restore(repo: &str, store: &str, slug: &str, n: Option<i64>, only: &[String], apply: bool) -> Res<Vec<String>> {
+fn restore(
+    repo: &str,
+    store: &str,
+    slug: &str,
+    n: Option<i64>,
+    only: &[String],
+    apply: bool,
+) -> Res<Vec<String>> {
     let cps = list_checkpoints(store, slug)?;
     if cps.is_empty() {
         return Err(format!("sem checkpoints para '{slug}'"));
     }
     let cp = match n {
-        Some(k) if k != 0 => cps.iter().find(|c| c["n"].as_i64() == Some(k)).ok_or_else(|| format!("checkpoint {k} não existe para '{slug}'"))?,
+        Some(k) if k != 0 => cps
+            .iter()
+            .find(|c| c["n"].as_i64() == Some(k))
+            .ok_or_else(|| format!("checkpoint {k} não existe para '{slug}'"))?,
         _ => cps.last().unwrap(),
     };
     if head(repo)? != cp["head"].as_str().unwrap_or("") {
@@ -275,13 +346,22 @@ struct Args {
 }
 
 fn flag(a: &str) -> bool {
-    a.starts_with('-') && a.len() > 1 && a.trim_start_matches('-').parse::<f64>().is_err() || a == "--"
+    a.starts_with('-') && a.len() > 1 && a.trim_start_matches('-').parse::<f64>().is_err()
+        || a == "--"
 }
 
 const OPCOES: [&str; 6] = ["--slug", "--repo", "--dir", "--n", "--only", "--apply"];
 
 fn parse(args: &[String], dir_defeito: &str) -> Result<Args, String> {
-    let (mut cmd, mut slug, mut repo, mut dir, mut n, mut only, mut apply) = (None, None, ".".to_string(), dir_defeito.to_string(), None, Vec::new(), false);
+    let (mut cmd, mut slug, mut repo, mut dir, mut n, mut only, mut apply) = (
+        None,
+        None,
+        ".".to_string(),
+        dir_defeito.to_string(),
+        None,
+        Vec::new(),
+        false,
+    );
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -303,8 +383,15 @@ fn parse(args: &[String], dir_defeito: &str) -> Result<Args, String> {
         let nome = if OPCOES.contains(&nome.as_str()) {
             nome
         } else {
-            let c: Vec<&&str> = OPCOES.iter().filter(|o| o.starts_with(nome.as_str())).collect();
-            if c.len() == 1 { c[0].to_string() } else { return Err(format!("unrecognized arguments: {a}")) }
+            let c: Vec<&&str> = OPCOES
+                .iter()
+                .filter(|o| o.starts_with(nome.as_str()))
+                .collect();
+            if c.len() == 1 {
+                c[0].to_string()
+            } else {
+                return Err(format!("unrecognized arguments: {a}"));
+            }
         };
         if nome == "--apply" {
             if valor.is_some() {
@@ -335,39 +422,74 @@ fn parse(args: &[String], dir_defeito: &str) -> Result<Args, String> {
             "--slug" => slug = Some(v),
             "--repo" => repo = v,
             "--dir" => dir = v,
-            _ => n = Some(v.trim().parse::<i64>().map_err(|_| format!("invalid int value: '{v}'"))?),
+            _ => {
+                n = Some(
+                    v.trim()
+                        .parse::<i64>()
+                        .map_err(|_| format!("invalid int value: '{v}'"))?,
+                )
+            }
         }
     }
     let cmd = cmd.ok_or("the following arguments are required: cmd")?;
     if !["save", "restore", "list"].contains(&cmd.as_str()) {
         return Err(format!("invalid choice: '{cmd}'"));
     }
-    Ok(Args { cmd, slug: slug.ok_or("the following arguments are required: --slug")?, repo, dir, n, only, apply })
+    Ok(Args {
+        cmd,
+        slug: slug.ok_or("the following arguments are required: --slug")?,
+        repo,
+        dir,
+        n,
+        only,
+        apply,
+    })
 }
 
 /// (stdout, stderr, rc).
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let dir_defeito = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).map(|h| format!("{h}/.claude/michi-checkpoints")).unwrap_or_default();
+    let dir_defeito = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .map(|h| format!("{h}/.claude/michi-checkpoints"))
+        .unwrap_or_default();
     let a = match parse(args, &dir_defeito) {
         Ok(a) => a,
-        Err(e) => return (String::new(), format!("michi-checkpoint.py: error: {e}\n"), 2),
+        Err(e) => {
+            return (
+                String::new(),
+                format!("michi-checkpoint.py: error: {e}\n"),
+                2,
+            )
+        }
     };
     let r: Res<String> = (|| match a.cmd.as_str() {
         "save" => {
             let n = save(&a.repo, &a.dir, &a.slug)?;
-            Ok(format!("checkpoint {n} guardado em {}\n", slug_dir(&a.dir, &a.slug)?.display()))
+            Ok(format!(
+                "checkpoint {n} guardado em {}\n",
+                slug_dir(&a.dir, &a.slug)?.display()
+            ))
         }
         "list" => {
             let mut o = String::new();
             for c in list_checkpoints(&a.dir, &a.slug)? {
                 let h: String = c["head"].as_str().unwrap_or("").chars().take(9).collect();
-                o.push_str(&format!("{}  HEAD {}  {} ficheiros sujos\n", c["n"], h, c["files"].as_object().map_or(0, |m| m.len())));
+                o.push_str(&format!(
+                    "{}  HEAD {}  {} ficheiros sujos\n",
+                    c["n"],
+                    h,
+                    c["files"].as_object().map_or(0, |m| m.len())
+                ));
             }
             Ok(o)
         }
         _ => {
             let feitos = restore(&a.repo, &a.dir, &a.slug, a.n, &a.only, a.apply)?;
-            let verb = if a.apply { "revertidos" } else { "a reverter (use --apply)" };
+            let verb = if a.apply {
+                "revertidos"
+            } else {
+                "a reverter (use --apply)"
+            };
             let mut o = format!("{} {}", feitos.len(), verb);
             for p in &feitos {
                 o.push_str(&format!("\n- {p}"));

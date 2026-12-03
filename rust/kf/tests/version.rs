@@ -1,7 +1,10 @@
 use std::process::Command;
 
 fn kf(args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_kf")).args(args).output().expect("kf corre")
+    Command::new(env!("CARGO_BIN_EXE_kf"))
+        .args(args)
+        .output()
+        .expect("kf corre")
 }
 
 #[test]

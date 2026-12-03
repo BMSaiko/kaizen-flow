@@ -19,7 +19,11 @@ pub fn sb_root() -> String {
         Ok(v) if !v.is_empty() => v,
         _ => {
             let home = std::env::var("HOME").unwrap_or_default();
-            PathBuf::from(home).join("Documents").join("Second Brain").to_string_lossy().into_owned()
+            PathBuf::from(home)
+                .join("Documents")
+                .join("Second Brain")
+                .to_string_lossy()
+                .into_owned()
         }
     }
 }
@@ -31,7 +35,10 @@ fn same_path(a: &str, b: &str) -> bool {
 
 fn clean(text: &str) -> String {
     let lower = text.to_lowercase();
-    let a = Regex::new(r"[^a-z0-9]+").unwrap().replace_all(&lower, "-").into_owned();
+    let a = Regex::new(r"[^a-z0-9]+")
+        .unwrap()
+        .replace_all(&lower, "-")
+        .into_owned();
     let b = Regex::new(r"-+").unwrap().replace_all(&a, "-").into_owned();
     b.trim_matches('-').to_string()
 }
@@ -42,14 +49,20 @@ fn truncate_chars(s: &str, n: usize) -> String {
 
 pub fn pane_name<S: AsRef<str>>(role: &str, slug: &str, existing: &[S]) -> Result<String, String> {
     if !ROLES.contains(&role) {
-        return Err(format!("papel inválido {:?}: use {}", role, ROLES.join(", ")));
+        return Err(format!(
+            "papel inválido {:?}: use {}",
+            role,
+            ROLES.join(", ")
+        ));
     }
     let s = clean(slug);
     if s.is_empty() {
         return Err(format!("slug sem caracteres válidos: {slug:?}"));
     }
     let used: BTreeSet<&str> = existing.iter().map(|e| e.as_ref()).collect();
-    let base = truncate_chars(&format!("{role}-{s}"), MAX_NAME).trim_end_matches('-').to_string();
+    let base = truncate_chars(&format!("{role}-{s}"), MAX_NAME)
+        .trim_end_matches('-')
+        .to_string();
     if !used.contains(base.as_str()) {
         return Ok(base);
     }
@@ -57,7 +70,11 @@ pub fn pane_name<S: AsRef<str>>(role: &str, slug: &str, existing: &[S]) -> Resul
     loop {
         let suf = format!("-{n}");
         let keep = MAX_NAME - suf.len();
-        let cand = format!("{}{}", truncate_chars(&base, keep).trim_end_matches('-'), suf);
+        let cand = format!(
+            "{}{}",
+            truncate_chars(&base, keep).trim_end_matches('-'),
+            suf
+        );
         if !used.contains(cand.as_str()) {
             return Ok(cand);
         }
@@ -85,14 +102,20 @@ fn read(root: Option<&Path>) -> Entries {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Entries::new(),
         Err(_) => {
-            eprintln!("aviso: registo de nomes corrompido ({}); recriado vazio", p.display());
+            eprintln!(
+                "aviso: registo de nomes corrompido ({}); recriado vazio",
+                p.display()
+            );
             return Entries::new();
         }
     };
     match serde_json::from_str::<Value>(&text) {
         Ok(Value::Object(m)) => m.into_iter().filter(|(_, v)| v.is_object()).collect(),
         _ => {
-            eprintln!("aviso: registo de nomes corrompido ({}); recriado vazio", p.display());
+            eprintln!(
+                "aviso: registo de nomes corrompido ({}); recriado vazio",
+                p.display()
+            );
             Entries::new()
         }
     }
@@ -120,7 +143,8 @@ fn write(data: &Entries, root: Option<&Path>) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let tmp = p.with_file_name(format!("{FILE}.{}.tmp", std::process::id()));
-    let text = serde_json::to_string_pretty(&sorted(&Value::Object(data.clone()))).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&sorted(&Value::Object(data.clone())))
+        .map_err(|e| e.to_string())?;
     let res = fs::write(&tmp, text).and_then(|_| fs::rename(&tmp, &p));
     if let Err(e) = res {
         let _ = fs::remove_file(&tmp);
@@ -130,10 +154,15 @@ fn write(data: &Entries, root: Option<&Path>) -> Result<(), String> {
 }
 
 fn prune(data: Entries, alive: Option<&[String]>) -> (Entries, bool) {
-    let Some(alive) = alive else { return (data, false) };
+    let Some(alive) = alive else {
+        return (data, false);
+    };
     let set: BTreeSet<&str> = alive.iter().map(String::as_str).collect();
     let total = data.len();
-    let kept: Entries = data.into_iter().filter(|(_, e)| set.contains(str_of(e.get("pane")).as_str())).collect();
+    let kept: Entries = data
+        .into_iter()
+        .filter(|(_, e)| set.contains(str_of(e.get("pane")).as_str()))
+        .collect();
     let changed = kept.len() != total;
     (kept, changed)
 }
@@ -147,7 +176,10 @@ fn read_pruned(alive: Option<&[String]>, root: Option<&Path>) -> Result<Entries,
 }
 
 fn valid_name(name: &str) -> bool {
-    name.chars().count() <= MAX_NAME && Regex::new(r"^[a-z0-9]+(-[a-z0-9]+)*$").unwrap().is_match(name)
+    name.chars().count() <= MAX_NAME
+        && Regex::new(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+            .unwrap()
+            .is_match(name)
 }
 
 pub struct Register<'a> {
@@ -166,17 +198,30 @@ pub fn register(r: &Register) -> Result<Value, String> {
     if r.name == main {
         let sb = r.sb_root.map(str::to_string).unwrap_or_else(sb_root);
         if !same_path(r.cwd, &sb) {
-            return Err(format!("o nome {main} é reservado ao painel do Second Brain"));
+            return Err(format!(
+                "o nome {main} é reservado ao painel do Second Brain"
+            ));
         }
     } else if !valid_name(r.name) {
-        return Err(format!("nome inválido {:?}: minúsculas [a-z0-9-], ≤{MAX_NAME}", r.name));
+        return Err(format!(
+            "nome inválido {:?}: minúsculas [a-z0-9-], ≤{MAX_NAME}",
+            r.name
+        ));
     }
     let mut data = read(r.root);
     let current = data.get(r.name).cloned();
     if let Some(cur) = &current {
         if str_of(cur.get("pane")) != r.pane {
-            let extra = if r.name == main { format!(" ({main} só tem um painel)") } else { String::new() };
-            return Err(format!("o nome {} já pertence ao painel {}{extra}", r.name, str_of(cur.get("pane"))));
+            let extra = if r.name == main {
+                format!(" ({main} só tem um painel)")
+            } else {
+                String::new()
+            };
+            return Err(format!(
+                "o nome {} já pertence ao painel {}{extra}",
+                r.name,
+                str_of(cur.get("pane"))
+            ));
         }
     }
     let created = current
@@ -200,7 +245,11 @@ pub fn register(r: &Register) -> Result<Value, String> {
     Ok(entry)
 }
 
-pub fn resolve(name: &str, alive: Option<&[String]>, root: Option<&Path>) -> Result<Option<Value>, String> {
+pub fn resolve(
+    name: &str,
+    alive: Option<&[String]>,
+    root: Option<&Path>,
+) -> Result<Option<Value>, String> {
     Ok(read_pruned(alive, root)?.get(name).cloned())
 }
 
@@ -246,13 +295,26 @@ pub fn detect_main(
         let mut data = read(root);
         data.remove(&main);
         write(&data, root)?;
-        register(&Register { name: &main, backend, pane, cwd, role: "livre", slug: &main, root, sb_root: Some(&sb) })?;
+        register(&Register {
+            name: &main,
+            backend,
+            pane,
+            cwd,
+            role: "livre",
+            slug: &main,
+            root,
+            sb_root: Some(&sb),
+        })?;
         return Ok(Some(pane.clone()));
     }
     Ok(None)
 }
 
-pub fn pane_of_ref(reference: &str, alive: Option<&[String]>, root: Option<&Path>) -> Result<String, String> {
+pub fn pane_of_ref(
+    reference: &str,
+    alive: Option<&[String]>,
+    root: Option<&Path>,
+) -> Result<String, String> {
     Ok(match resolve(reference, alive, root)? {
         Some(e) => str_of(e.get("pane")),
         None => reference.to_string(),
@@ -260,7 +322,12 @@ pub fn pane_of_ref(reference: &str, alive: Option<&[String]>, root: Option<&Path
 }
 
 pub fn name_of_pane(pane: &str, root: Option<&Path>) -> Option<String> {
-    read(root).values().find(|e| str_of(e.get("pane")) == pane).and_then(|e| e.get("nome")).and_then(Value::as_str).map(str::to_string)
+    read(root)
+        .values()
+        .find(|e| str_of(e.get("pane")) == pane)
+        .and_then(|e| e.get("nome"))
+        .and_then(Value::as_str)
+        .map(str::to_string)
 }
 
 #[cfg(test)]
@@ -275,19 +342,34 @@ mod tests {
     }
 
     fn reg<'a>(name: &'a str, pane: &'a str, cwd: &'a str, root: &'a Path) -> Register<'a> {
-        Register { name, backend: "wezterm", pane, cwd, role: "sp", slug: "x", root: Some(root), sb_root: Some("/sb") }
+        Register {
+            name,
+            backend: "wezterm",
+            pane,
+            cwd,
+            role: "sp",
+            slug: "x",
+            root: Some(root),
+            sb_root: Some("/sb"),
+        }
     }
 
     #[test]
     fn names_and_collisions() {
         let none: [&str; 0] = [];
-        assert_eq!(pane_name("sp", "Meu Slug_1", &none).unwrap(), "sp-meu-slug-1");
+        assert_eq!(
+            pane_name("sp", "Meu Slug_1", &none).unwrap(),
+            "sp-meu-slug-1"
+        );
         assert_eq!(pane_name("sp", "a", &["sp-a"]).unwrap(), "sp-a-2");
         assert_eq!(pane_name("sp", "a", &["sp-a", "sp-a-2"]).unwrap(), "sp-a-3");
         assert!(pane_name("zz", "a", &none).is_err());
         assert!(pane_name("sp", "---", &none).is_err());
         let long = "x".repeat(80);
-        assert_eq!(pane_name("sp", &long, &none).unwrap().chars().count(), MAX_NAME);
+        assert_eq!(
+            pane_name("sp", &long, &none).unwrap().chars().count(),
+            MAX_NAME
+        );
         let base = pane_name("sp", &long, &none).unwrap();
         let second = pane_name("sp", &long, &[base]).unwrap();
         assert!(second.chars().count() <= MAX_NAME && second.ends_with("-2"));
@@ -298,9 +380,16 @@ mod tests {
         let d = tmp("reg");
         let e = register(&reg("sp-a", "7", "/w", &d)).unwrap();
         assert_eq!(e["pane"], "7");
-        assert_eq!(resolve("sp-a", None, Some(&d)).unwrap().unwrap()["cwd"], "/w");
-        assert!(register(&reg("sp-a", "8", "/w", &d)).unwrap_err().contains("já pertence"));
-        assert!(register(&reg("Bad Name", "9", "/w", &d)).unwrap_err().contains("inválido"));
+        assert_eq!(
+            resolve("sp-a", None, Some(&d)).unwrap().unwrap()["cwd"],
+            "/w"
+        );
+        assert!(register(&reg("sp-a", "8", "/w", &d))
+            .unwrap_err()
+            .contains("já pertence"));
+        assert!(register(&reg("Bad Name", "9", "/w", &d))
+            .unwrap_err()
+            .contains("inválido"));
         let first = register(&reg("sp-a", "7", "/w", &d)).unwrap();
         assert_eq!(first["criado"], e["criado"]);
         assert_eq!(pane_of_ref("sp-a", None, Some(&d)).unwrap(), "7");
@@ -314,9 +403,13 @@ mod tests {
     fn main_name_is_reserved() {
         let d = tmp("main");
         let main = main_name();
-        assert!(register(&reg(&main, "1", "/outro", &d)).unwrap_err().contains("reservado"));
+        assert!(register(&reg(&main, "1", "/outro", &d))
+            .unwrap_err()
+            .contains("reservado"));
         register(&reg(&main, "1", "/sb/", &d)).unwrap();
-        assert!(register(&reg(&main, "2", "/SB", &d)).unwrap_err().contains("só tem um painel"));
+        assert!(register(&reg(&main, "2", "/SB", &d))
+            .unwrap_err()
+            .contains("só tem um painel"));
         assert!(remove(&main, Some(&d)).is_err());
     }
 
@@ -346,12 +439,42 @@ mod tests {
     #[test]
     fn detect_main_registers_and_keeps_live_one() {
         let d = tmp("detect");
-        let cwds = vec![("3".to_string(), "/sb".to_string()), ("4".to_string(), "/x".to_string())];
-        assert_eq!(detect_main("wezterm", &cwds, Some(&d), Some("/sb")).unwrap().as_deref(), Some("3"));
-        let both = vec![("3".to_string(), "/x".to_string()), ("5".to_string(), "/sb".to_string())];
-        assert_eq!(detect_main("wezterm", &both, Some(&d), Some("/sb")).unwrap().as_deref(), Some("3"));
+        let cwds = vec![
+            ("3".to_string(), "/sb".to_string()),
+            ("4".to_string(), "/x".to_string()),
+        ];
+        assert_eq!(
+            detect_main("wezterm", &cwds, Some(&d), Some("/sb"))
+                .unwrap()
+                .as_deref(),
+            Some("3")
+        );
+        let both = vec![
+            ("3".to_string(), "/x".to_string()),
+            ("5".to_string(), "/sb".to_string()),
+        ];
+        assert_eq!(
+            detect_main("wezterm", &both, Some(&d), Some("/sb"))
+                .unwrap()
+                .as_deref(),
+            Some("3")
+        );
         let only = vec![("5".to_string(), "/sb".to_string())];
-        assert_eq!(detect_main("wezterm", &only, Some(&d), Some("/sb")).unwrap().as_deref(), Some("5"));
-        assert_eq!(detect_main("wezterm", &[("9".to_string(), "/none".to_string())], Some(&d), Some("/sb")).unwrap(), None);
+        assert_eq!(
+            detect_main("wezterm", &only, Some(&d), Some("/sb"))
+                .unwrap()
+                .as_deref(),
+            Some("5")
+        );
+        assert_eq!(
+            detect_main(
+                "wezterm",
+                &[("9".to_string(), "/none".to_string())],
+                Some(&d),
+                Some("/sb")
+            )
+            .unwrap(),
+            None
+        );
     }
 }

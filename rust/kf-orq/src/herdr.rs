@@ -18,13 +18,20 @@ pub struct HerdrErro {
 
 impl HerdrErro {
     fn novo(code: &str, msg: &str) -> Self {
-        Self { code: code.into(), msg: msg.into() }
+        Self {
+            code: code.into(),
+            msg: msg.into(),
+        }
     }
 }
 
 impl std::fmt::Display for HerdrErro {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.msg.is_empty() { write!(f, "{}", self.code) } else { write!(f, "{}: {}", self.code, self.msg) }
+        if self.msg.is_empty() {
+            write!(f, "{}", self.code)
+        } else {
+            write!(f, "{}: {}", self.code, self.msg)
+        }
     }
 }
 
@@ -46,7 +53,11 @@ impl Exec for Real {
         let mut v: Vec<&str> = vec!["herdr"];
         v.extend(argv.iter().map(String::as_str));
         let s = proc::run(&v, None, Duration::from_secs(120))?;
-        Ok(Resp { rc: s.rc, stdout: s.stdout, stderr: s.stderr })
+        Ok(Resp {
+            rc: s.rc,
+            stdout: s.stdout,
+            stderr: s.stderr,
+        })
     }
 }
 
@@ -55,14 +66,19 @@ pub fn shquote(s: &str) -> String {
     if s.is_empty() {
         return "''".into();
     }
-    if s.chars().all(|c| c.is_ascii_alphanumeric() || "@%+=:,./-_".contains(c)) {
+    if s.chars()
+        .all(|c| c.is_ascii_alphanumeric() || "@%+=:,./-_".contains(c))
+    {
         return s.into();
     }
     format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
 
 pub fn shjoin<S: AsRef<str>>(v: &[S]) -> String {
-    v.iter().map(|s| shquote(s.as_ref())).collect::<Vec<_>>().join(" ")
+    v.iter()
+        .map(|s| shquote(s.as_ref()))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn s(v: &[&str]) -> Vec<String> {
@@ -85,11 +101,17 @@ impl<E: Exec> HerdrOps<E> {
     // --- base -----------------------------------------------------------------------------------------
     /// `result` do JSON do herdr (objeto vazio se não responde ou devolve erro).
     pub fn json(&self, argv: &[&str]) -> Value {
-        let Ok(r) = self.exec.exec(&s(argv)) else { return Value::Object(Default::default()) };
+        let Ok(r) = self.exec.exec(&s(argv)) else {
+            return Value::Object(Default::default());
+        };
         let txt = if r.stdout.is_empty() { "{}" } else { &r.stdout };
         match serde_json::from_str::<Value>(txt) {
             Ok(d) => match d.get("result") {
-                Some(x) if !x.is_null() && x != &Value::Bool(false) && x != &serde_json::json!({}) => x.clone(),
+                Some(x)
+                    if !x.is_null() && x != &Value::Bool(false) && x != &serde_json::json!({}) =>
+                {
+                    x.clone()
+                }
                 _ => Value::Object(Default::default()),
             },
             Err(_) => Value::Object(Default::default()),
@@ -98,17 +120,29 @@ impl<E: Exec> HerdrOps<E> {
 
     /// Como `json`, mas devolve `HerdrErro` com o `code` do herdr (agent_blocked, agent_not_found, timeout...).
     pub fn json_estrito(&self, argv: &[&str]) -> Result<Value, HerdrErro> {
-        let r = self.exec.exec(&s(argv)).map_err(|e| HerdrErro::novo("sem_herdr", &e))?;
+        let r = self
+            .exec
+            .exec(&s(argv))
+            .map_err(|e| HerdrErro::novo("sem_herdr", &e))?;
         for txt in [&r.stdout, &r.stderr] {
-            let Ok(d) = serde_json::from_str::<Value>(txt) else { continue };
-            if let Some(e) = d.get("error").filter(|e| !e.is_null() && *e != &serde_json::json!({})) {
+            let Ok(d) = serde_json::from_str::<Value>(txt) else {
+                continue;
+            };
+            if let Some(e) = d
+                .get("error")
+                .filter(|e| !e.is_null() && *e != &serde_json::json!({}))
+            {
                 return Err(HerdrErro::novo(
                     e.get("code").and_then(Value::as_str).unwrap_or("erro"),
                     e.get("message").and_then(Value::as_str).unwrap_or(""),
                 ));
             }
             if let Some(res) = d.get("result") {
-                return Ok(if res.is_null() { Value::Object(Default::default()) } else { res.clone() });
+                return Ok(if res.is_null() {
+                    Value::Object(Default::default())
+                } else {
+                    res.clone()
+                });
             }
         }
         Err(HerdrErro::novo("resposta_vazia", r.stderr.trim()))
@@ -125,15 +159,24 @@ impl<E: Exec> HerdrOps<E> {
 
     // --- painéis, workspaces e tabs -----------------------------------------------------------------
     pub fn paineis(&self) -> Vec<Value> {
-        self.json(&["pane", "list"]).get("panes").and_then(Value::as_array).cloned().unwrap_or_default()
+        self.json(&["pane", "list"])
+            .get("panes")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// (nº de panes na tab do pane `origem`, workspace) ou None se a origem não aparece em `pane list`.
     pub fn panes_da_tab(&self, origem: &str) -> Option<(usize, Option<String>)> {
         let paineis = self.paineis();
-        let o = paineis.iter().find(|p| str_de(p, "pane_id") == Some(origem))?;
+        let o = paineis
+            .iter()
+            .find(|p| str_de(p, "pane_id") == Some(origem))?;
         let tab = str_de(o, "tab_id")?;
-        let n = paineis.iter().filter(|p| str_de(p, "tab_id") == Some(tab)).count();
+        let n = paineis
+            .iter()
+            .filter(|p| str_de(p, "tab_id") == Some(tab))
+            .count();
         Some((n, str_de(o, "workspace_id").map(String::from)))
     }
 
@@ -159,45 +202,112 @@ impl<E: Exec> HerdrOps<E> {
 
     /// Raiz do repo principal de `cwd` (uma worktree resolve para o checkout principal); None fora de um repo.
     pub fn raiz_repo(cwd: &str) -> Option<String> {
-        let r = proc::run(&["git", "-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], None, Duration::from_secs(10)).ok()?;
+        let r = proc::run(
+            &[
+                "git",
+                "-C",
+                cwd,
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-common-dir",
+            ],
+            None,
+            Duration::from_secs(10),
+        )
+        .ok()?;
         let comum = r.stdout.trim().to_string();
         if r.rc != 0 || comum.is_empty() {
             return None;
         }
         let c = comum.trim_end_matches('/');
-        Some(if c.rsplit('/').next() == Some(".git") { c.rsplit_once('/').map(|x| x.0).unwrap_or("").to_string() } else { comum })
+        Some(if c.rsplit('/').next() == Some(".git") {
+            c.rsplit_once('/').map(|x| x.0).unwrap_or("").to_string()
+        } else {
+            comum
+        })
     }
 
     /// (workspace_id, root_pane): reutiliza o workspace com label = nome do repo ou cria-o.
-    pub fn workspace_para(&self, cwd: &str, projeto: Option<&str>) -> (Option<String>, Option<String>) {
-        let raiz = projeto.and_then(Self::repo_do_projeto).or_else(|| Self::raiz_repo(cwd)).unwrap_or_else(|| cwd.to_string());
-        let nome = raiz.trim_end_matches('/').rsplit('/').next().filter(|x| !x.is_empty()).unwrap_or(&raiz).to_string();
+    pub fn workspace_para(
+        &self,
+        cwd: &str,
+        projeto: Option<&str>,
+    ) -> (Option<String>, Option<String>) {
+        let raiz = projeto
+            .and_then(Self::repo_do_projeto)
+            .or_else(|| Self::raiz_repo(cwd))
+            .unwrap_or_else(|| cwd.to_string());
+        let nome = raiz
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .filter(|x| !x.is_empty())
+            .unwrap_or(&raiz)
+            .to_string();
         let lista = self.json(&["workspace", "list"]);
-        let ws = lista.get("workspaces").and_then(Value::as_array).into_iter().flatten().find_map(|w| {
-            (str_de(w, "label") == Some(nome.as_str())).then(|| str_de(w, "workspace_id").map(String::from)).flatten()
-        });
+        let ws = lista
+            .get("workspaces")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .find_map(|w| {
+                (str_de(w, "label") == Some(nome.as_str()))
+                    .then(|| str_de(w, "workspace_id").map(String::from))
+                    .flatten()
+            });
         if ws.is_some() {
             return (ws, None);
         }
-        let res = self.json(&["workspace", "create", "--cwd", &raiz, "--label", &nome, "--no-focus"]);
+        let res = self.json(&[
+            "workspace",
+            "create",
+            "--cwd",
+            &raiz,
+            "--label",
+            &nome,
+            "--no-focus",
+        ]);
         let g = |a: &str, b: &str| res.get(a).and_then(|x| str_de(x, b)).map(String::from);
         (g("workspace", "workspace_id"), g("root_pane", "pane_id"))
     }
 
     /// Id de um painel novo (workspace do projeto, split ou tab); None se o herdr não devolveu id. Não corre comando.
-    pub fn painel_novo(&self, cwd: &str, projeto: Option<&str>, max_panes: usize, workspace_por_projeto: bool, origem: Option<&str>) -> Option<String> {
+    pub fn painel_novo(
+        &self,
+        cwd: &str,
+        projeto: Option<&str>,
+        max_panes: usize,
+        workspace_por_projeto: bool,
+        origem: Option<&str>,
+    ) -> Option<String> {
         let (n, ws_origem) = match origem.and_then(|o| self.panes_da_tab(o)) {
             Some((n, w)) => (Some(n), w),
             None => (None, None),
         };
-        let (ws, pane) = if workspace_por_projeto { self.workspace_para(cwd, projeto) } else { (None, None) };
+        let (ws, pane) = if workspace_por_projeto {
+            self.workspace_para(cwd, projeto)
+        } else {
+            (None, None)
+        };
         if pane.is_some() {
             return pane;
         }
         if let (Some(n), Some(o)) = (n, origem) {
             if n < max_panes && (ws.is_none() || ws == ws_origem) {
-                let res = self.json(&["pane", "split", o, "--direction", "right", "--cwd", cwd, "--no-focus"]);
-                return res.get("pane").and_then(|p| str_de(p, "pane_id")).map(String::from);
+                let res = self.json(&[
+                    "pane",
+                    "split",
+                    o,
+                    "--direction",
+                    "right",
+                    "--cwd",
+                    cwd,
+                    "--no-focus",
+                ]);
+                return res
+                    .get("pane")
+                    .and_then(|p| str_de(p, "pane_id"))
+                    .map(String::from);
             }
         }
         let ws = ws.or(ws_origem);
@@ -206,17 +316,27 @@ impl<E: Exec> HerdrOps<E> {
             argv.extend(["--workspace", w]);
         }
         argv.extend(["--cwd", cwd, "--no-focus"]);
-        self.json(&argv).get("root_pane").and_then(|p| str_de(p, "pane_id")).map(String::from)
+        self.json(&argv)
+            .get("root_pane")
+            .and_then(|p| str_de(p, "pane_id"))
+            .map(String::from)
     }
 
     /// `exec <cmd>` no painel (fecha quando o comando acaba).
     pub fn correr(&self, pane: &str, cmd: &[&str]) -> Result<(), String> {
-        self.out(&["pane", "run", pane, &format!("exec {}", shjoin(cmd))]).map(|_| ())
+        self.out(&["pane", "run", pane, &format!("exec {}", shjoin(cmd))])
+            .map(|_| ())
     }
 
     /// Lança o agente no painel com cwd certo: `cd <cwd> && command claude ...`.
     pub fn lancar_agente(&self, pane: &str, cwd: &str, cmd: &[&str]) -> Result<(), String> {
-        self.out(&["pane", "run", pane, &format!("cd {} && command {}", shquote(cwd), shjoin(cmd))]).map(|_| ())
+        self.out(&[
+            "pane",
+            "run",
+            pane,
+            &format!("cd {} && command {}", shquote(cwd), shjoin(cmd)),
+        ])
+        .map(|_| ())
     }
 
     fn ignora(&self, argv: &[&str]) {
@@ -232,15 +352,35 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     pub fn metadata(&self, pane: &str, fonte: &str, titulo: &str) {
-        self.ignora(&["pane", "report-metadata", "--source", fonte, "--title", titulo, pane]);
+        self.ignora(&[
+            "pane",
+            "report-metadata",
+            "--source",
+            fonte,
+            "--title",
+            titulo,
+            pane,
+        ]);
     }
 
     pub fn workspace_do_pane(&self, pane: &str) -> Option<String> {
-        self.paineis().iter().find(|p| str_de(p, "pane_id") == Some(pane)).and_then(|p| str_de(p, "workspace_id")).map(String::from)
+        self.paineis()
+            .iter()
+            .find(|p| str_de(p, "pane_id") == Some(pane))
+            .and_then(|p| str_de(p, "workspace_id"))
+            .map(String::from)
     }
 
     pub fn workspace_metadata(&self, workspace: &str, fonte: &str, texto: &str) {
-        self.ignora(&["workspace", "report-metadata", "--source", fonte, "--token", &format!("fila={texto}"), workspace]);
+        self.ignora(&[
+            "workspace",
+            "report-metadata",
+            "--source",
+            fonte,
+            "--token",
+            &format!("fila={texto}"),
+            workspace,
+        ]);
     }
 
     pub fn foco_tab(&self, tab: &str) {
@@ -252,19 +392,32 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     pub fn ecra(&self, pane: &str) -> String {
-        self.exec.exec(&s(&["pane", "read", pane, "--source", "visible"])).map(|r| r.stdout).unwrap_or_default()
+        self.exec
+            .exec(&s(&["pane", "read", pane, "--source", "visible"]))
+            .map(|r| r.stdout)
+            .unwrap_or_default()
     }
 
     // --- agente ---------------------------------------------------------------------------------------
     /// `agent_id` por `pane_id` do `agent list`.
     pub fn agentes(&self) -> Vec<(String, Value)> {
         let r = self.json(&["agent", "list"]);
-        r.get("agents").and_then(Value::as_array).into_iter().flatten().filter_map(|a| str_de(a, "pane_id").map(|p| (p.to_string(), a.clone()))).collect()
+        r.get("agents")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|a| str_de(a, "pane_id").map(|p| (p.to_string(), a.clone())))
+            .collect()
     }
 
     /// `agent_status` do agente no painel; `unknown` se não detetado.
     pub fn estado(&self, pane: &str) -> String {
-        self.agentes().iter().rev().find(|(p, _)| p == pane).and_then(|(_, a)| str_de(a, "agent_status").map(String::from)).unwrap_or_else(|| "unknown".into())
+        self.agentes()
+            .iter()
+            .rev()
+            .find(|(p, _)| p == pane)
+            .and_then(|(_, a)| str_de(a, "agent_status").map(String::from))
+            .unwrap_or_else(|| "unknown".into())
     }
 
     fn com_espera(base: Vec<&str>, ate: &[&str], timeout_ms: Option<u64>) -> Vec<String> {
@@ -280,17 +433,34 @@ impl<E: Exec> HerdrOps<E> {
 
     fn agente_de(&self, argv: &[String]) -> Result<Value, HerdrErro> {
         let a: Vec<&str> = argv.iter().map(String::as_str).collect();
-        Ok(self.json_estrito(&a)?.get("agent").filter(|x| !x.is_null()).cloned().unwrap_or_else(|| Value::Object(Default::default())))
+        Ok(self
+            .json_estrito(&a)?
+            .get("agent")
+            .filter(|x| !x.is_null())
+            .cloned()
+            .unwrap_or_else(|| Value::Object(Default::default())))
     }
 
     /// `agent wait`: devolve o agent no estado pedido; `HerdrErro(timeout...)` se não.
-    pub fn esperar(&self, alvo: &str, ate: &[&str], timeout_ms: Option<u64>) -> Result<Value, HerdrErro> {
+    pub fn esperar(
+        &self,
+        alvo: &str,
+        ate: &[&str],
+        timeout_ms: Option<u64>,
+    ) -> Result<Value, HerdrErro> {
         let argv = Self::com_espera(vec!["agent", "wait", alvo], ate, timeout_ms);
         self.agente_de(&argv)
     }
 
     /// `agent prompt`: envia o texto; com `esperar` bloqueia até ao estado.
-    pub fn prompt(&self, alvo: &str, texto: &str, esperar: bool, ate: &[&str], timeout_ms: Option<u64>) -> Result<Value, HerdrErro> {
+    pub fn prompt(
+        &self,
+        alvo: &str,
+        texto: &str,
+        esperar: bool,
+        ate: &[&str],
+        timeout_ms: Option<u64>,
+    ) -> Result<Value, HerdrErro> {
         let mut base = vec!["agent", "prompt", alvo, texto];
         if esperar {
             base.push("--wait");
@@ -313,7 +483,10 @@ mod tests {
 
     impl Falso {
         fn novo(respostas: Vec<(&'static str, &'static str)>) -> Self {
-            Self { respostas, chamadas: RefCell::new(vec![]) }
+            Self {
+                respostas,
+                chamadas: RefCell::new(vec![]),
+            }
         }
     }
 
@@ -321,9 +494,18 @@ mod tests {
         fn exec(&self, argv: &[String]) -> Result<Resp, String> {
             self.chamadas.borrow_mut().push(argv.to_vec());
             let chave = argv.join(" ");
-            let out = self.respostas.iter().find(|(p, _)| chave.starts_with(p)).map(|(_, r)| *r).unwrap_or("");
+            let out = self
+                .respostas
+                .iter()
+                .find(|(p, _)| chave.starts_with(p))
+                .map(|(_, r)| *r)
+                .unwrap_or("");
             let rc = i32::from(out.contains("\"error\""));
-            Ok(Resp { rc, stdout: out.into(), stderr: String::new() })
+            Ok(Resp {
+                rc,
+                stdout: out.into(),
+                stderr: String::new(),
+            })
         }
     }
 
@@ -338,65 +520,120 @@ mod tests {
     #[test]
     fn lancar_agente_usa_cd_e_command() {
         let h = HerdrOps::new(Falso::novo(vec![]));
-        h.lancar_agente("w:p1", "/tmp/a b", &["claude", "--x"]).unwrap();
-        assert_eq!(h.exec.chamadas.borrow()[0], ["pane", "run", "w:p1", "cd '/tmp/a b' && command claude --x"]);
+        h.lancar_agente("w:p1", "/tmp/a b", &["claude", "--x"])
+            .unwrap();
+        assert_eq!(
+            h.exec.chamadas.borrow()[0],
+            ["pane", "run", "w:p1", "cd '/tmp/a b' && command claude --x"]
+        );
     }
 
     #[test]
     fn estado_unknown_sem_agente() {
-        let h = HerdrOps::new(Falso::novo(vec![("agent list", r#"{"result":{"agents":[]}}"#)]));
+        let h = HerdrOps::new(Falso::novo(vec![(
+            "agent list",
+            r#"{"result":{"agents":[]}}"#,
+        )]));
         assert_eq!(h.estado("p1"), "unknown");
-        let h = HerdrOps::new(Falso::novo(vec![("agent list", r#"{"result":{"agents":[{"pane_id":"p1","agent_status":"working"}]}}"#)]));
+        let h = HerdrOps::new(Falso::novo(vec![(
+            "agent list",
+            r#"{"result":{"agents":[{"pane_id":"p1","agent_status":"working"}]}}"#,
+        )]));
         assert_eq!(h.estado("p1"), "working");
     }
 
     #[test]
     fn prompt_blocked_levanta_codigo() {
-        let h = HerdrOps::new(Falso::novo(vec![("agent prompt", r#"{"error":{"code":"agent_blocked","message":"x"}}"#)]));
-        let e = h.prompt("p1", "oi", true, &["idle"], Some(500)).unwrap_err();
-        assert_eq!((e.code.as_str(), e.to_string().as_str()), ("agent_blocked", "agent_blocked: x"));
-        assert_eq!(h.exec.chamadas.borrow()[0], ["agent", "prompt", "p1", "oi", "--wait", "--until", "idle", "--timeout", "500"]);
+        let h = HerdrOps::new(Falso::novo(vec![(
+            "agent prompt",
+            r#"{"error":{"code":"agent_blocked","message":"x"}}"#,
+        )]));
+        let e = h
+            .prompt("p1", "oi", true, &["idle"], Some(500))
+            .unwrap_err();
+        assert_eq!(
+            (e.code.as_str(), e.to_string().as_str()),
+            ("agent_blocked", "agent_blocked: x")
+        );
+        assert_eq!(
+            h.exec.chamadas.borrow()[0],
+            [
+                "agent",
+                "prompt",
+                "p1",
+                "oi",
+                "--wait",
+                "--until",
+                "idle",
+                "--timeout",
+                "500"
+            ]
+        );
     }
 
     #[test]
     fn prompt_devolve_agent() {
-        let h = HerdrOps::new(Falso::novo(vec![("agent wait", r#"{"result":{"agent":{"agent_status":"idle"}}}"#)]));
+        let h = HerdrOps::new(Falso::novo(vec![(
+            "agent wait",
+            r#"{"result":{"agent":{"agent_status":"idle"}}}"#,
+        )]));
         assert_eq!(h.esperar("p1", &[], None).unwrap()["agent_status"], "idle");
     }
 
     #[test]
     fn resposta_vazia() {
         let h = HerdrOps::new(Falso::novo(vec![]));
-        assert_eq!(h.esperar("p1", &[], None).unwrap_err().code, "resposta_vazia");
+        assert_eq!(
+            h.esperar("p1", &[], None).unwrap_err().code,
+            "resposta_vazia"
+        );
     }
 
     #[test]
     fn painel_novo_cria_workspace_e_devolve_root_pane() {
         let h = HerdrOps::new(Falso::novo(vec![
             ("workspace list", r#"{"result":{"workspaces":[]}}"#),
-            ("workspace create", r#"{"result":{"workspace":{"workspace_id":"w1"},"root_pane":{"pane_id":"w1:p1"}}}"#),
+            (
+                "workspace create",
+                r#"{"result":{"workspace":{"workspace_id":"w1"},"root_pane":{"pane_id":"w1:p1"}}}"#,
+            ),
         ]));
-        assert_eq!(h.painel_novo("/tmp/nao-repo-xyz", None, 2, true, None), Some("w1:p1".into()));
+        assert_eq!(
+            h.painel_novo("/tmp/nao-repo-xyz", None, 2, true, None),
+            Some("w1:p1".into())
+        );
     }
 
     #[test]
     fn painel_novo_sem_id_devolve_none() {
         let h = HerdrOps::new(Falso::novo(vec![]));
-        assert_eq!(h.painel_novo("/tmp/nao-repo-xyz", None, 2, false, None), None);
+        assert_eq!(
+            h.painel_novo("/tmp/nao-repo-xyz", None, 2, false, None),
+            None
+        );
     }
 
     #[test]
     fn painel_novo_split_quando_cabe() {
         let h = HerdrOps::new(Falso::novo(vec![
-            ("pane list", r#"{"result":{"panes":[{"pane_id":"w1:p1","tab_id":"t1","workspace_id":"w1"}]}}"#),
+            (
+                "pane list",
+                r#"{"result":{"panes":[{"pane_id":"w1:p1","tab_id":"t1","workspace_id":"w1"}]}}"#,
+            ),
             ("pane split", r#"{"result":{"pane":{"pane_id":"w1:p2"}}}"#),
         ]));
-        assert_eq!(h.painel_novo("/tmp/x", None, 2, false, Some("w1:p1")), Some("w1:p2".into()));
+        assert_eq!(
+            h.painel_novo("/tmp/x", None, 2, false, Some("w1:p1")),
+            Some("w1:p2".into())
+        );
     }
 
     #[test]
     fn workspace_do_pane_e_out_erro() {
-        let h = HerdrOps::new(Falso::novo(vec![("pane list", r#"{"result":{"panes":[{"pane_id":"p1","workspace_id":"w9"}]}}"#)]));
+        let h = HerdrOps::new(Falso::novo(vec![(
+            "pane list",
+            r#"{"result":{"panes":[{"pane_id":"p1","workspace_id":"w9"}]}}"#,
+        )]));
         assert_eq!(h.workspace_do_pane("p1"), Some("w9".into()));
         assert_eq!(h.workspace_do_pane("zz"), None);
     }

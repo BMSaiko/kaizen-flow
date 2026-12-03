@@ -17,7 +17,10 @@ pub fn check(texto: &str) -> Vec<String> {
         Some(c) if GATES.contains(&&c[1]) => {}
         _ => erros.push("Scope Gate em falta ou inválido (Full/Delta/Skipped)".to_string()),
     }
-    if !Regex::new(r"Orçamento:\*\*[ \t]*\S").unwrap().is_match(texto) {
+    if !Regex::new(r"Orçamento:\*\*[ \t]*\S")
+        .unwrap()
+        .is_match(texto)
+    {
         erros.push("Orçamento em falta (nº de leituras/greps e porque parou)".to_string());
     }
     let Some(cab) = Regex::new(r"(?m)^## Síntese\s*\n").unwrap().find(texto) else {
@@ -26,15 +29,26 @@ pub fn check(texto: &str) -> Vec<String> {
     };
     let resto = &texto[cab.end()..];
     // `(.*?)(?=^## |\Z)`: até ao primeiro `## ` no início de linha, ou ao fim
-    let fim = Regex::new(r"(?m)^## ").unwrap().find(resto).map_or(resto.len(), |m| m.start());
+    let fim = Regex::new(r"(?m)^## ")
+        .unwrap()
+        .find(resto)
+        .map_or(resto.len(), |m| m.start());
     let sintese = &resto[..fim];
-    let linhas = splitlines(sintese).into_iter().filter(|l| !strip(l).is_empty()).count();
+    let linhas = splitlines(sintese)
+        .into_iter()
+        .filter(|l| !strip(l).is_empty())
+        .count();
     if linhas > MAX_LINHAS {
         erros.push(format!("Síntese com {linhas} linhas (máx {MAX_LINHAS})"));
     }
-    let n = Regex::new(r"`[^`\s]+:\d+(?:-\d+)?`").unwrap().find_iter(sintese).count();
+    let n = Regex::new(r"`[^`\s]+:\d+(?:-\d+)?`")
+        .unwrap()
+        .find_iter(sintese)
+        .count();
     if n < MIN_FONTES {
-        erros.push(format!("Síntese com {n} fontes `ficheiro:linha` (mín {MIN_FONTES})"));
+        erros.push(format!(
+            "Síntese com {n} fontes `ficheiro:linha` (mín {MIN_FONTES})"
+        ));
     }
     erros
 }
@@ -46,7 +60,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let texto = match std::fs::read(&args[0]).map(String::from_utf8) {
         Ok(Ok(t)) => universal_newlines(&t),
-        _ => return (String::new(), format!("dr-check: erro de leitura de {}\n", args[0]), 1),
+        _ => {
+            return (
+                String::new(),
+                format!("dr-check: erro de leitura de {}\n", args[0]),
+                1,
+            )
+        }
     };
     let erros = check(&texto);
     let mut out = String::new();
@@ -78,14 +98,23 @@ mod tests {
     fn sem_fontes_gate_invalido_e_sem_orcamento() {
         let e = check(&brief("Talvez", "", "- vago\n"));
         assert_eq!(e.len(), 3);
-        assert!(e[0].starts_with("Scope Gate") && e[1].starts_with("Orçamento") && e[2].contains("0 fontes"));
+        assert!(
+            e[0].starts_with("Scope Gate")
+                && e[1].starts_with("Orçamento")
+                && e[2].contains("0 fontes")
+        );
     }
 
     #[test]
     fn sintese_longa_e_em_falta() {
         let longa = format!("{FONTES}{}", "- l\n".repeat(30));
-        assert!(check(&brief("Full", "x", &longa)).iter().any(|e| e.contains("33 linhas")));
-        assert_eq!(check("> **Scope Gate:** Full\n> **Orçamento:** 1\n"), vec!["secção ## Síntese em falta"]);
+        assert!(check(&brief("Full", "x", &longa))
+            .iter()
+            .any(|e| e.contains("33 linhas")));
+        assert_eq!(
+            check("> **Scope Gate:** Full\n> **Orçamento:** 1\n"),
+            vec!["secção ## Síntese em falta"]
+        );
     }
 
     #[test]

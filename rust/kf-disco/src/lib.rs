@@ -17,7 +17,10 @@ pub const HEARTBEAT_SEM_PID_S: f64 = 1800.0;
 pub const PID_MAX: i64 = 2_147_483_647;
 
 pub fn agora() -> f64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
 }
 
 pub fn pid_proprio() -> i64 {
@@ -66,7 +69,12 @@ pub fn pid_vivo(pid: i64) -> bool {
 
 fn idade_s(p: &Path) -> Option<f64> {
     let m = std::fs::metadata(p).ok()?.modified().ok()?;
-    Some(SystemTime::now().duration_since(m).map(|d| d.as_secs_f64()).unwrap_or(0.0))
+    Some(
+        SystemTime::now()
+            .duration_since(m)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0),
+    )
 }
 
 fn pid_do_lock(lock: &Path) -> Option<i64> {
@@ -76,7 +84,9 @@ fn pid_do_lock(lock: &Path) -> Option<i64> {
 fn lock_obsoleto(lock: &Path) -> Result<bool, String> {
     match pid_do_lock(lock) {
         Some(pid) => Ok(!pid_vivo(pid)),
-        None => idade_s(lock).map(|i| i > LOCK_VELHO_S).ok_or_else(|| "lock desapareceu".to_string()),
+        None => idade_s(lock)
+            .map(|i| i > LOCK_VELHO_S)
+            .ok_or_else(|| "lock desapareceu".to_string()),
     }
 }
 
@@ -92,7 +102,12 @@ fn recuperar(lock: &Path) -> bool {
         return false;
     }
     let guarda = com_sufixo(lock, ".rec");
-    if OpenOptions::new().write(true).create_new(true).open(&guarda).is_err() {
+    if OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&guarda)
+        .is_err()
+    {
         if idade_s(&guarda).is_some_and(|i| i > LOCK_VELHO_S) {
             let _ = std::fs::remove_file(&guarda);
         }
@@ -124,7 +139,10 @@ pub fn bloqueio<T>(path: &Path, espera_s: f64, f: impl FnOnce() -> T) -> Result<
                     continue;
                 }
                 if Instant::now() > limite {
-                    return Err(format!("estado bloqueado há demasiado tempo: {}", lock.display()));
+                    return Err(format!(
+                        "estado bloqueado há demasiado tempo: {}",
+                        lock.display()
+                    ));
                 }
                 std::thread::sleep(Duration::from_millis(20));
             }
@@ -175,7 +193,12 @@ pub enum LockErro {
 impl std::fmt::Display for LockErro {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LockErro::Ocupado(d) => write!(f, "SP em curso no painel {} (pid {})", d["painel"].as_str().unwrap_or("?"), d["pid"]),
+            LockErro::Ocupado(d) => write!(
+                f,
+                "SP em curso no painel {} (pid {})",
+                d["painel"].as_str().unwrap_or("?"),
+                d["pid"]
+            ),
             LockErro::Outro(e) => write!(f, "{e}"),
         }
     }
@@ -188,7 +211,9 @@ impl From<String> for LockErro {
 }
 
 pub fn caminho_lock_sp(raiz: &Path, slug: &str) -> PathBuf {
-    raiz.join(".kaizen").join("estado").join(format!("{slug}.lock.json"))
+    raiz.join(".kaizen")
+        .join("estado")
+        .join(format!("{slug}.lock.json"))
 }
 
 pub fn escrever_lock_sp(raiz: &Path, slug: &str, dados: &Value) -> Result<(), String> {
@@ -204,10 +229,18 @@ pub fn dono(raiz: &Path, slug: &str, agora_t: Option<f64>) -> Value {
         return json!({"estado": "livre"});
     }
     let corrompido = json!({"estado": "corrompido"});
-    let Some(Value::Object(d)) = ler_json(&p) else { return corrompido };
+    let Some(Value::Object(d)) = ler_json(&p) else {
+        return corrompido;
+    };
     let pid = d.get("pid");
     let pid_ok = matches!(pid, None | Some(Value::Null)) || pid.is_some_and(Value::is_i64);
-    let Some(hb) = d.get("hb").filter(|v| v.is_number()).and_then(Value::as_f64) else { return corrompido };
+    let Some(hb) = d
+        .get("hb")
+        .filter(|v| v.is_number())
+        .and_then(Value::as_f64)
+    else {
+        return corrompido;
+    };
     if !pid_ok {
         return corrompido;
     }
@@ -234,12 +267,19 @@ impl LockSp {
     pub fn heartbeat(&self, forcar: bool) -> Result<bool, String> {
         if !forcar {
             let atual = ler_json(&caminho_lock_sp(&self.raiz, &self.slug));
-            let meu = atual.as_ref().is_some_and(|a| a.get("pid").and_then(Value::as_i64) == self.pid && a.get("ts").and_then(Value::as_f64) == Some(self.ts));
+            let meu = atual.as_ref().is_some_and(|a| {
+                a.get("pid").and_then(Value::as_i64) == self.pid
+                    && a.get("ts").and_then(Value::as_f64) == Some(self.ts)
+            });
             if !meu {
                 return Ok(false);
             }
         }
-        escrever_lock_sp(&self.raiz, &self.slug, &json!({"pid": self.pid, "painel": self.painel, "ts": self.ts, "hb": agora()}))?;
+        escrever_lock_sp(
+            &self.raiz,
+            &self.slug,
+            &json!({"pid": self.pid, "painel": self.painel, "ts": self.ts, "hb": agora()}),
+        )?;
         Ok(true)
     }
 
@@ -251,11 +291,16 @@ impl LockSp {
     pub fn iniciar_heartbeat(self, intervalo_s: f64) -> Heartbeat {
         let (tx, rx) = mpsc::channel::<()>();
         let h = std::thread::spawn(move || {
-            while rx.recv_timeout(Duration::from_secs_f64(intervalo_s)) == Err(mpsc::RecvTimeoutError::Timeout) {
+            while rx.recv_timeout(Duration::from_secs_f64(intervalo_s))
+                == Err(mpsc::RecvTimeoutError::Timeout)
+            {
                 let _ = self.heartbeat(false);
             }
         });
-        Heartbeat { tx: Some(tx), h: Some(h) }
+        Heartbeat {
+            tx: Some(tx),
+            h: Some(h),
+        }
     }
 }
 
@@ -293,11 +338,19 @@ fn civil(dias: i64) -> (i64, i64, i64) {
 
 /// `YYYYmmddTHHMMSS` (UTC) + 9 dígitos de nanossegundos.
 fn carimbo() -> String {
-    let d = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let d = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     let s = d.as_secs() as i64;
     let (a, m, dia) = civil(s.div_euclid(86_400));
     let r = s.rem_euclid(86_400);
-    format!("{a:04}{m:02}{dia:02}T{:02}{:02}{:02}{:09}", r / 3600, r % 3600 / 60, r % 60, d.subsec_nanos())
+    format!(
+        "{a:04}{m:02}{dia:02}T{:02}{:02}{:02}{:09}",
+        r / 3600,
+        r % 3600 / 60,
+        r % 60,
+        d.subsec_nanos()
+    )
 }
 
 fn quarentena_lock(p: &Path) -> Result<PathBuf, String> {
@@ -310,13 +363,22 @@ fn quarentena_lock(p: &Path) -> Result<PathBuf, String> {
 pub fn painel_defeito(painel: Option<&str>) -> String {
     painel
         .map(String::from)
-        .or_else(|| ["HERDR_PANE_ID", "WEZTERM_PANE", "TMUX_PANE"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())))
+        .or_else(|| {
+            ["HERDR_PANE_ID", "WEZTERM_PANE", "TMUX_PANE"]
+                .iter()
+                .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+        })
         .unwrap_or_else(|| format!("pid{}", pid_proprio()))
 }
 
 /// Toma o lock do SP ou devolve `Ocupado` (dono vivo). Órfão é tomado; ilegível vai para `.corrupt-*`.
 /// `pid` = pid do dono (o chamador; `None` = dono sem processo próprio).
-pub fn tomar(raiz: &Path, slug: &str, painel: Option<&str>, pid: Option<i64>) -> Result<LockSp, LockErro> {
+pub fn tomar(
+    raiz: &Path,
+    slug: &str,
+    painel: Option<&str>,
+    pid: Option<i64>,
+) -> Result<LockSp, LockErro> {
     let p = caminho_lock_sp(raiz, slug);
     std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
     let painel = painel_defeito(painel);
@@ -329,14 +391,25 @@ pub fn tomar(raiz: &Path, slug: &str, painel: Option<&str>, pid: Option<i64>) ->
             }
             _ => {}
         }
-        let lk = LockSp { raiz: raiz.to_path_buf(), slug: slug.to_string(), painel, pid, ts: agora() };
+        let lk = LockSp {
+            raiz: raiz.to_path_buf(),
+            slug: slug.to_string(),
+            painel,
+            pid,
+            ts: agora(),
+        };
         lk.heartbeat(true)?;
         Ok(lk)
     })?
 }
 
 /// Apaga o lock se for do `pid` (e do `painel`, se dado); true se apagou. Ilegível vai para `.corrupt-*`.
-pub fn libertar(raiz: &Path, slug: &str, pid: Option<i64>, painel: Option<&str>) -> Result<bool, String> {
+pub fn libertar(
+    raiz: &Path,
+    slug: &str,
+    pid: Option<i64>,
+    painel: Option<&str>,
+) -> Result<bool, String> {
     let p = caminho_lock_sp(raiz, slug);
     if !p.exists() {
         return Ok(false);
@@ -346,11 +419,15 @@ pub fn libertar(raiz: &Path, slug: &str, pid: Option<i64>, painel: Option<&str>)
         if atual.is_none() && !p.exists() {
             return Ok(false);
         }
-        let Some(Value::Object(a)) = atual.filter(|v| v.as_object().is_some_and(|m| m.contains_key("pid"))) else {
+        let Some(Value::Object(a)) =
+            atual.filter(|v| v.as_object().is_some_and(|m| m.contains_key("pid")))
+        else {
             quarentena_lock(&p)?;
             return Ok(false);
         };
-        if a.get("pid").and_then(Value::as_i64) == pid && painel.is_none_or(|x| a.get("painel").and_then(Value::as_str) == Some(x)) {
+        if a.get("pid").and_then(Value::as_i64) == pid
+            && painel.is_none_or(|x| a.get("painel").and_then(Value::as_str) == Some(x))
+        {
             let _ = std::fs::remove_file(&p);
             return Ok(true);
         }
@@ -368,8 +445,12 @@ pub fn renovar(raiz: &Path, slug: &str, pid: i64) -> Result<bool, String> {
         if dono(raiz, slug, None)["estado"] != "vivo" {
             return Ok(false);
         }
-        let Some(Value::Object(mut d)) = ler_json(&p) else { return Ok(false) };
-        if !matches!(d.get("pid"), None | Some(Value::Null)) && d.get("pid").and_then(Value::as_i64) != Some(pid) {
+        let Some(Value::Object(mut d)) = ler_json(&p) else {
+            return Ok(false);
+        };
+        if !matches!(d.get("pid"), None | Some(Value::Null))
+            && d.get("pid").and_then(Value::as_i64) != Some(pid)
+        {
             return Ok(false);
         }
         d.insert("hb".into(), json!(agora()));
@@ -381,14 +462,20 @@ pub fn renovar(raiz: &Path, slug: &str, pid: i64) -> Result<bool, String> {
 // --- CLI: `kf disco ...` ---
 
 fn opcao<'a>(args: &'a [String], nome: &str) -> Option<&'a str> {
-    args.iter().position(|a| a == nome).and_then(|i| args.get(i + 1)).map(String::as_str)
+    args.iter()
+        .position(|a| a == nome)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
 }
 
 fn pid_arg(args: &[String]) -> Result<Option<i64>, String> {
     match opcao(args, "--pid") {
         None => Err("falta --pid <n>|null (o pid do kf morre logo)".into()),
         Some("null") => Ok(None),
-        Some(n) => n.parse().map(Some).map_err(|_| format!("--pid inválido: {n}")),
+        Some(n) => n
+            .parse()
+            .map(Some)
+            .map_err(|_| format!("--pid inválido: {n}")),
     }
 }
 
@@ -397,16 +484,33 @@ fn ok(v: Value) -> (String, String, i32) {
 }
 
 fn falha(msg: &str, rc: i32) -> (String, String, i32) {
-    (format!("{}\n", json!({"v": VERSAO, "erro": msg})), format!("{msg}\n"), rc)
+    (
+        format!("{}\n", json!({"v": VERSAO, "erro": msg})),
+        format!("{msg}\n"),
+        rc,
+    )
 }
 
 pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
-    const USO: &str = "uso: kf disco <dono|ler-json|guardar|lock tomar|libertar|renovar> ... --json";
-    let Some(cmd) = args.first().map(String::as_str) else { return falha(USO, 2) };
-    let (sub, resto) = if cmd == "lock" { (args.get(1).map(String::as_str).unwrap_or(""), &args[args.len().min(2)..]) } else { ("", &args[1..]) };
+    const USO: &str =
+        "uso: kf disco <dono|ler-json|guardar|lock tomar|libertar|renovar> ... --json";
+    let Some(cmd) = args.first().map(String::as_str) else {
+        return falha(USO, 2);
+    };
+    let (sub, resto) = if cmd == "lock" {
+        (
+            args.get(1).map(String::as_str).unwrap_or(""),
+            &args[args.len().min(2)..],
+        )
+    } else {
+        ("", &args[1..])
+    };
     let raiz = opcao(resto, "--raiz").map(Path::new);
     let slug = opcao(resto, "--slug");
-    let com_sp = || raiz.zip(slug).ok_or_else(|| "faltam --raiz e --slug".to_string());
+    let com_sp = || {
+        raiz.zip(slug)
+            .ok_or_else(|| "faltam --raiz e --slug".to_string())
+    };
     let r: Result<Value, (String, i32)> = (|| match (cmd, sub) {
         ("dono", _) => {
             let (r, s) = com_sp().map_err(|e| (e, 2))?;
@@ -419,7 +523,8 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         }
         ("guardar", _) => {
             let p = opcao(resto, "--path").ok_or(("falta --path".to_string(), 2))?;
-            let v: Value = serde_json::from_slice(stdin).map_err(|e| (format!("stdin não é JSON: {e}"), 2))?;
+            let v: Value =
+                serde_json::from_slice(stdin).map_err(|e| (format!("stdin não é JSON: {e}"), 2))?;
             guardar(Path::new(p), &v).map_err(|e| (e, 2))?;
             Ok(json!({"v": VERSAO, "guardado": true}))
         }
@@ -428,18 +533,25 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
             let pid = pid_arg(resto).map_err(|e| (e, 2))?;
             match tomar(r, s, opcao(resto, "--painel"), pid) {
                 Ok(lk) => Ok(json!({"v": VERSAO, "lock": lk.dados()})),
-                Err(LockErro::Ocupado(d)) => Err((json!({"v": VERSAO, "erro": "LockOcupado", "dono": d}).to_string(), 3)),
+                Err(LockErro::Ocupado(d)) => Err((
+                    json!({"v": VERSAO, "erro": "LockOcupado", "dono": d}).to_string(),
+                    3,
+                )),
                 Err(LockErro::Outro(e)) => Err((e, 2)),
             }
         }
         ("lock", "libertar") => {
             let (r, s) = com_sp().map_err(|e| (e, 2))?;
             let pid = pid_arg(resto).map_err(|e| (e, 2))?;
-            Ok(json!({"v": VERSAO, "libertado": libertar(r, s, pid, opcao(resto, "--painel")).map_err(|e| (e, 2))?}))
+            Ok(
+                json!({"v": VERSAO, "libertado": libertar(r, s, pid, opcao(resto, "--painel")).map_err(|e| (e, 2))?}),
+            )
         }
         ("lock", "renovar") => {
             let (r, s) = com_sp().map_err(|e| (e, 2))?;
-            let pid = pid_arg(resto).map_err(|e| (e, 2))?.ok_or(("renovar exige --pid numérico".to_string(), 2))?;
+            let pid = pid_arg(resto)
+                .map_err(|e| (e, 2))?
+                .ok_or(("renovar exige --pid numérico".to_string(), 2))?;
             Ok(json!({"v": VERSAO, "renovado": renovar(r, s, pid).map_err(|e| (e, 2))?}))
         }
         _ => Err((USO.to_string(), 2)),
@@ -471,8 +583,14 @@ mod tests {
         let mut vistas = 0;
         for e in std::fs::read_dir(fixtures()).unwrap() {
             let dir = e.unwrap().path();
-            let esperado: Value = serde_json::from_slice(&std::fs::read(dir.join("esperado.json")).unwrap()).unwrap();
-            assert_eq!(json!({"v": 1, "dono": dono(&dir, "sp", Some(1050.0))}), esperado, "caso {}", dir.display());
+            let esperado: Value =
+                serde_json::from_slice(&std::fs::read(dir.join("esperado.json")).unwrap()).unwrap();
+            assert_eq!(
+                json!({"v": 1, "dono": dono(&dir, "sp", Some(1050.0))}),
+                esperado,
+                "caso {}",
+                dir.display()
+            );
             vistas += 1;
         }
         assert_eq!(vistas, 5);
@@ -492,7 +610,10 @@ mod tests {
         let d = tmp("guardar");
         let p = d.join("a.json");
         guardar(&p, &json!({"a": [1, 2], "b": {"c": "é"}, "v": []})).unwrap();
-        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{\n \"a\": [\n  1,\n  2\n ],\n \"b\": {\n  \"c\": \"é\"\n },\n \"v\": []\n}");
+        assert_eq!(
+            std::fs::read_to_string(&p).unwrap(),
+            "{\n \"a\": [\n  1,\n  2\n ],\n \"b\": {\n  \"c\": \"é\"\n },\n \"v\": []\n}"
+        );
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
     }
 
@@ -513,7 +634,9 @@ mod tests {
         std::fs::write(com_sufixo(&p, ".lock"), PID_MAX.to_string()).unwrap(); // pid morto
         assert_eq!(bloqueio(&p, 1.0, || 7), Ok(7));
         std::fs::write(com_sufixo(&p, ".lock"), pid_proprio().to_string()).unwrap(); // dono vivo
-        assert!(bloqueio(&p, 0.1, || ()).unwrap_err().starts_with("estado bloqueado há demasiado tempo"));
+        assert!(bloqueio(&p, 0.1, || ())
+            .unwrap_err()
+            .starts_with("estado bloqueado há demasiado tempo"));
     }
 
     #[test]
@@ -528,13 +651,27 @@ mod tests {
         assert!(!libertar(&d, "s", lk.pid, Some("outro")).unwrap()); // painel alheio
         assert!(libertar(&d, "s", lk.pid, None).unwrap());
         // órfão (pid morto) é tomado
-        escrever_lock_sp(&d, "s", &json!({"pid": PID_MAX, "painel": "x", "ts": 1.0, "hb": agora()})).unwrap();
+        escrever_lock_sp(
+            &d,
+            "s",
+            &json!({"pid": PID_MAX, "painel": "x", "ts": 1.0, "hb": agora()}),
+        )
+        .unwrap();
         assert_eq!(dono(&d, "s", None)["estado"], "orfao");
         tomar(&d, "s", Some("p3"), None).unwrap();
         // corrompido vai para .corrupt-*
         std::fs::write(caminho_lock_sp(&d, "s"), "lixo").unwrap();
         tomar(&d, "s", Some("p4"), None).unwrap();
-        let n = std::fs::read_dir(d.join(".kaizen/estado")).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().contains(".corrupt-")).count();
+        let n = std::fs::read_dir(d.join(".kaizen/estado"))
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .contains(".corrupt-")
+            })
+            .count();
         assert_eq!(n, 1);
     }
 
@@ -551,13 +688,25 @@ mod tests {
         let d = tmp("renovar");
         assert!(!renovar(&d, "s", 1).unwrap()); // sem lock
         let lk = tomar(&d, "s", Some("p"), Some(pid_proprio())).unwrap();
-        let antes = ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"].as_f64().unwrap();
+        let antes = ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
+            .as_f64()
+            .unwrap();
         std::thread::sleep(Duration::from_millis(20));
         assert!(!renovar(&d, "s", 1).unwrap()); // pid alheio
         assert!(renovar(&d, "s", pid_proprio()).unwrap());
-        assert!(ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"].as_f64().unwrap() > antes);
+        assert!(
+            ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
+                .as_f64()
+                .unwrap()
+                > antes
+        );
         drop(lk);
-        escrever_lock_sp(&d, "s", &json!({"pid": PID_MAX, "painel": "x", "ts": 1.0, "hb": agora()})).unwrap();
+        escrever_lock_sp(
+            &d,
+            "s",
+            &json!({"pid": PID_MAX, "painel": "x", "ts": 1.0, "hb": agora()}),
+        )
+        .unwrap();
         assert!(!renovar(&d, "s", PID_MAX).unwrap()); // órfão não ressuscita
     }
 
@@ -566,13 +715,26 @@ mod tests {
         let d = tmp("hb");
         let lk = tomar(&d, "s", Some("p"), Some(pid_proprio())).unwrap();
         assert!(lk.heartbeat(false).unwrap());
-        let alheio = LockSp { raiz: d.clone(), slug: "s".into(), painel: "q".into(), pid: Some(pid_proprio()), ts: lk.ts + 1.0 };
+        let alheio = LockSp {
+            raiz: d.clone(),
+            slug: "s".into(),
+            painel: "q".into(),
+            pid: Some(pid_proprio()),
+            ts: lk.ts + 1.0,
+        };
         assert!(!alheio.heartbeat(false).unwrap());
-        let antes = ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"].as_f64().unwrap();
+        let antes = ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
+            .as_f64()
+            .unwrap();
         let mut h = lk.iniciar_heartbeat(0.02);
         std::thread::sleep(Duration::from_millis(120));
         h.parar();
-        assert!(ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"].as_f64().unwrap() > antes);
+        assert!(
+            ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
+                .as_f64()
+                .unwrap()
+                > antes
+        );
     }
 
     #[test]
@@ -588,11 +750,39 @@ mod tests {
     fn run_tomar_ocupado_rc3() {
         let d = tmp("run");
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        let base = ["lock", "tomar", "--raiz", d.to_str().unwrap(), "--slug", "s", "--pid", &pid_proprio().to_string(), "--painel", "p"];
+        let base = [
+            "lock",
+            "tomar",
+            "--raiz",
+            d.to_str().unwrap(),
+            "--slug",
+            "s",
+            "--pid",
+            &pid_proprio().to_string(),
+            "--painel",
+            "p",
+        ];
         assert_eq!(run(&a(&base), b"").2, 0);
         let (o, _, rc) = run(&a(&base), b"");
         assert_eq!(rc, 3);
-        assert_eq!(serde_json::from_str::<Value>(&o).unwrap()["erro"], "LockOcupado");
-        assert_eq!(run(&a(&["lock", "tomar", "--raiz", d.to_str().unwrap(), "--slug", "s"]), b"").2, 2); // sem --pid
+        assert_eq!(
+            serde_json::from_str::<Value>(&o).unwrap()["erro"],
+            "LockOcupado"
+        );
+        assert_eq!(
+            run(
+                &a(&[
+                    "lock",
+                    "tomar",
+                    "--raiz",
+                    d.to_str().unwrap(),
+                    "--slug",
+                    "s"
+                ]),
+                b""
+            )
+            .2,
+            2
+        ); // sem --pid
     }
 }

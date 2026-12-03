@@ -2,7 +2,10 @@ use kf_sp::sp_estado::estado;
 use std::path::PathBuf;
 
 fn dir() -> PathBuf {
-    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/sp_estado"))
+    PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/golden/sp_estado"
+    ))
 }
 
 fn expected(name: &str) -> String {
@@ -17,15 +20,30 @@ fn lines(items: &[&str]) -> Vec<String> {
 fn view_with_children_and_overflow() {
     let mut git = vec!["agent/x".to_string()];
     git.extend((0..10).map(|i| format!(" M f{i}.md")));
-    assert_eq!(estado(&dir().join("vault"), "mother-2026-12-01", None, &git, 2), expected("mother"));
+    assert_eq!(
+        estado(&dir().join("vault"), "mother-2026-12-01", None, &git, 2),
+        expected("mother")
+    );
 }
 
 #[test]
 fn view_minimal_child() {
-    assert_eq!(estado(&dir().join("vault"), "child-2026-12-02", None, &lines(&["master"]), 0), expected("child"));
+    assert_eq!(
+        estado(
+            &dir().join("vault"),
+            "child-2026-12-02",
+            None,
+            &lines(&["master"]),
+            0
+        ),
+        expected("child")
+    );
 }
 
 #[test]
 fn view_missing() {
-    assert_eq!(estado(&dir().join("vault"), "nope", None, &lines(&["master"]), 0), expected("missing"));
+    assert_eq!(
+        estado(&dir().join("vault"), "nope", None, &lines(&["master"]), 0),
+        expected("missing")
+    );
 }

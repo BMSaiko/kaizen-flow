@@ -20,7 +20,12 @@ struct Args {
 }
 
 /// Mini `argparse`: `--opt v`, `--opt=v`, prefixos únicos; `Err` = uso inválido (rc 2).
-fn parse(args: &[String], pos_max: usize, com_valor: &[&str], flags: &[&str]) -> Result<Args, String> {
+fn parse(
+    args: &[String],
+    pos_max: usize,
+    com_valor: &[&str],
+    flags: &[&str],
+) -> Result<Args, String> {
     let todas: Vec<&str> = com_valor.iter().chain(flags.iter()).copied().collect();
     let (mut pos, mut opts, mut i, mut fim) = (Vec::new(), Vec::new(), 0, false);
     while i < args.len() {
@@ -38,7 +43,10 @@ fn parse(args: &[String], pos_max: usize, com_valor: &[&str], flags: &[&str]) ->
             Some((n, v)) => (n.to_string(), Some(v.to_string())),
             None => (a.clone(), None),
         };
-        let cands: Vec<&&str> = todas.iter().filter(|o| **o == nome || (nome.starts_with("--") && o.starts_with(nome.as_str()))).collect();
+        let cands: Vec<&&str> = todas
+            .iter()
+            .filter(|o| **o == nome || (nome.starts_with("--") && o.starts_with(nome.as_str())))
+            .collect();
         let nome = match (cands.iter().find(|o| ***o == nome), cands.len()) {
             (Some(o), _) => **o,
             (None, 1) => *cands[0],
@@ -53,7 +61,9 @@ fn parse(args: &[String], pos_max: usize, com_valor: &[&str], flags: &[&str]) ->
             let v = match val {
                 Some(v) => v,
                 None => {
-                    let n = args.get(i).ok_or_else(|| format!("{nome}: falta o valor"))?;
+                    let n = args
+                        .get(i)
+                        .ok_or_else(|| format!("{nome}: falta o valor"))?;
                     if n.starts_with('-') && n.len() > 1 && n.parse::<f64>().is_err() {
                         return Err(format!("{nome}: falta o valor"));
                     }
@@ -72,7 +82,11 @@ fn parse(args: &[String], pos_max: usize, com_valor: &[&str], flags: &[&str]) ->
 
 impl Args {
     fn get(&self, k: &str) -> Option<&str> {
-        self.opts.iter().rev().find(|(n, _)| n == k).and_then(|(_, v)| v.as_deref())
+        self.opts
+            .iter()
+            .rev()
+            .find(|(n, _)| n == k)
+            .and_then(|(_, v)| v.as_deref())
     }
     fn flag(&self, k: &str) -> bool {
         self.opts.iter().any(|(n, _)| n == k)
@@ -89,8 +103,20 @@ fn strerror(e: &std::io::Error) -> String {
 }
 
 fn ler_tokens(f: &Path) -> Result<Value, Saida> {
-    let bytes = std::fs::read(f).map_err(|e| (String::new(), format!("erro: não consegui ler {}: {}\n", pypath(f), strerror(&e)), 2))?;
-    serde_json::from_slice(&bytes).map_err(|e| (String::new(), format!("erro: {} não é JSON válido: {e}\n", pypath(f)), 2))
+    let bytes = std::fs::read(f).map_err(|e| {
+        (
+            String::new(),
+            format!("erro: não consegui ler {}: {}\n", pypath(f), strerror(&e)),
+            2,
+        )
+    })?;
+    serde_json::from_slice(&bytes).map_err(|e| {
+        (
+            String::new(),
+            format!("erro: {} não é JSON válido: {e}\n", pypath(f)),
+            2,
+        )
+    })
 }
 
 pub fn run_validate(args: &[String]) -> Saida {
@@ -100,7 +126,9 @@ pub fn run_validate(args: &[String]) -> Saida {
     };
     let f: PathBuf = match a.pos.first() {
         Some(p) => PathBuf::from(p),
-        None => Path::new(a.get("--dir").unwrap_or(".")).join("design").join("tokens.json"),
+        None => Path::new(a.get("--dir").unwrap_or("."))
+            .join("design")
+            .join("tokens.json"),
     };
     let raiz = match ler_tokens(&f) {
         Ok(r) => r,
@@ -110,7 +138,11 @@ pub fn run_validate(args: &[String]) -> Saida {
     if falhas.is_empty() {
         (format!("ok: {}\n", pypath(&f)), String::new(), 0)
     } else {
-        (format!("{}\n{} falha(s)\n", falhas.join("\n"), falhas.len()), String::new(), 1)
+        (
+            format!("{}\n{} falha(s)\n", falhas.join("\n"), falhas.len()),
+            String::new(),
+            1,
+        )
     }
 }
 
@@ -138,14 +170,20 @@ pub fn run_export(args: &[String]) -> Saida {
         Ok(a) => a,
         Err(e) => return uso(e),
     };
-    let f = Path::new(a.get("--dir").unwrap_or(".")).join("design").join("tokens.json");
+    let f = Path::new(a.get("--dir").unwrap_or("."))
+        .join("design")
+        .join("tokens.json");
     let raiz = match ler_tokens(&f) {
         Ok(r) => r,
         Err(s) => return s,
     };
     let falhas = validar(&raiz);
     if !falhas.is_empty() {
-        return (format!("{}\n", falhas.join("\n")), "erro: tokens inválidos, nada exportado (corrigir com ds-validate.py)\n".into(), 1);
+        return (
+            format!("{}\n", falhas.join("\n")),
+            "erro: tokens inválidos, nada exportado (corrigir com ds-validate.py)\n".into(),
+            1,
+        );
     }
     let out: PathBuf = match a.get("--out").filter(|o| !o.is_empty()) {
         Some(o) => PathBuf::from(o),
@@ -155,12 +193,26 @@ pub fn run_export(args: &[String]) -> Saida {
         (Ok(c), Ok(t)) => (c, t),
         (Err(e), _) | (_, Err(e)) => return (String::new(), format!("erro: {e}\n"), 1),
     };
-    let alvo = if out.as_os_str().is_empty() { Path::new(".") } else { out.as_path() };
-    let r = std::fs::create_dir_all(alvo).and_then(|()| std::fs::write(alvo.join("tokens.css"), css_txt)).and_then(|()| std::fs::write(alvo.join("tailwind.preset.js"), tw));
+    let alvo = if out.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        out.as_path()
+    };
+    let r = std::fs::create_dir_all(alvo)
+        .and_then(|()| std::fs::write(alvo.join("tokens.css"), css_txt))
+        .and_then(|()| std::fs::write(alvo.join("tailwind.preset.js"), tw));
     if let Err(e) = r {
         return (String::new(), format!("erro: {}\n", strerror(&e)), 1);
     }
-    (format!("exportado {} e {}\n", pypath(&out.join("tokens.css")), pypath(&out.join("tailwind.preset.js"))), String::new(), 0)
+    (
+        format!(
+            "exportado {} e {}\n",
+            pypath(&out.join("tokens.css")),
+            pypath(&out.join("tailwind.preset.js"))
+        ),
+        String::new(),
+        0,
+    )
 }
 
 pub fn run_init(args: &[String]) -> Saida {
@@ -170,18 +222,39 @@ pub fn run_init(args: &[String]) -> Saida {
         Err(e) => return uso(e),
     };
     let base = Path::new(a.get("--dir").unwrap_or("."));
-    let alvos = [base.join("DESIGN.md"), base.join("design").join("tokens.json")];
-    let ja: Vec<String> = alvos.iter().filter(|p| p.exists()).map(|p| pypath(p)).collect();
+    let alvos = [
+        base.join("DESIGN.md"),
+        base.join("design").join("tokens.json"),
+    ];
+    let ja: Vec<String> = alvos
+        .iter()
+        .filter(|p| p.exists())
+        .map(|p| pypath(p))
+        .collect();
     if !a.flag("--force") && !ja.is_empty() {
-        return (String::new(), format!("erro: já existe {} (usar --force)\n", ja.join(", ")), 1);
+        return (
+            String::new(),
+            format!("erro: já existe {} (usar --force)\n", ja.join(", ")),
+            1,
+        );
     }
-    let tokens = match gerar(a.get("--primaria").unwrap_or("#2563eb"), a.get("--neutra").unwrap_or("#64748b")) {
+    let tokens = match gerar(
+        a.get("--primaria").unwrap_or("#2563eb"),
+        a.get("--neutra").unwrap_or("#64748b"),
+    ) {
         Ok(t) => t,
         Err(e) => return uso(e),
     };
     let falhas = validar(&tokens);
     if !falhas.is_empty() {
-        return (String::new(), format!("erro: tokens gerados inválidos para esta paleta:\n{}\n", falhas.join("\n")), 1);
+        return (
+            String::new(),
+            format!(
+                "erro: tokens gerados inválidos para esta paleta:\n{}\n",
+                falhas.join("\n")
+            ),
+            1,
+        );
     }
     let md = DESIGN_MD.replace("{projeto}", &a.pos[0]);
     let r = std::fs::create_dir_all(base.join("design"))
@@ -190,5 +263,9 @@ pub fn run_init(args: &[String]) -> Saida {
     if let Err(e) = r {
         return (String::new(), format!("erro: {}\n", strerror(&e)), 1);
     }
-    (format!("criado {} e {}\n", pypath(&alvos[0]), pypath(&alvos[1])), String::new(), 0)
+    (
+        format!("criado {} e {}\n", pypath(&alvos[0]), pypath(&alvos[1])),
+        String::new(),
+        0,
+    )
 }

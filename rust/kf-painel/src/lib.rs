@@ -6,7 +6,14 @@ use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
 const EVENTOS: [&str; 3] = ["Stop", "Notification", "UserPromptSubmit"];
-const ESTADOS: [&str; 6] = ["pendente", "a-correr", "pergunta", "done", "bloqueado", "falhou"];
+const ESTADOS: [&str; 6] = [
+    "pendente",
+    "a-correr",
+    "pergunta",
+    "done",
+    "bloqueado",
+    "falhou",
+];
 const ATIVOS: [&str; 2] = ["a-correr", "pergunta"];
 const FINAIS: [&str; 2] = ["done", "falhou"];
 const NAO_SP: [&str; 2] = ["fila.json", "vigia.json"];
@@ -30,16 +37,26 @@ fn nome_valido(valor: &str) -> bool {
     if b.is_empty() || b.len() > 150 || !b[0].is_ascii_alphanumeric() {
         return false;
     }
-    if !b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-')) {
+    if !b
+        .iter()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+    {
         return false;
     }
     if valor.contains("..") || valor.ends_with('.') {
         return false;
     }
-    let base = valor.to_ascii_lowercase().split('.').next().unwrap_or("").to_string();
+    let base = valor
+        .to_ascii_lowercase()
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .to_string();
     !matches!(base.as_str(), "con" | "prn" | "aux" | "nul")
-        && !(base.starts_with("com") && base[3..].parse::<u32>().is_ok_and(|n| (1..=9).contains(&n)))
-        && !(base.starts_with("lpt") && base[3..].parse::<u32>().is_ok_and(|n| (1..=9).contains(&n)))
+        && !(base.starts_with("com")
+            && base[3..].parse::<u32>().is_ok_and(|n| (1..=9).contains(&n)))
+        && !(base.starts_with("lpt")
+            && base[3..].parse::<u32>().is_ok_and(|n| (1..=9).contains(&n)))
 }
 
 fn slug_valido(valor: &str) -> bool {
@@ -66,7 +83,12 @@ fn ts() -> String {
     let dias = epoch.div_euclid(86_400);
     let (ano, mes, dia) = civil(dias);
     let t = epoch.rem_euclid(86_400);
-    format!("{ano:04}-{mes:02}-{dia:02}T{:02}:{:02}:{:02}", t / 3600, (t % 3600) / 60, t % 60)
+    format!(
+        "{ano:04}-{mes:02}-{dia:02}T{:02}:{:02}:{:02}",
+        t / 3600,
+        (t % 3600) / 60,
+        t % 60
+    )
 }
 
 fn civil(z: i64) -> (i64, i64, i64) {
@@ -119,7 +141,10 @@ fn ficheiros_sp(d: &Path) -> Vec<PathBuf> {
         for e in rd.flatten() {
             let nome = e.file_name().to_string_lossy().to_string();
             let p = e.path();
-            if p.is_file() && nome.to_ascii_lowercase().ends_with(".json") && !NAO_SP.contains(&nome.to_ascii_lowercase().as_str()) {
+            if p.is_file()
+                && nome.to_ascii_lowercase().ends_with(".json")
+                && !NAO_SP.contains(&nome.to_ascii_lowercase().as_str())
+            {
                 out.push(p);
             }
         }
@@ -154,12 +179,17 @@ fn procurar(r: &Path, slug: &str) -> R<String> {
         if !p.is_file() {
             continue;
         }
-        let acabado = ler_sp(&p).is_ok_and(|sp| estado_de(&sp).is_some_and(|e| FINAIS.contains(&e)));
+        let acabado =
+            ler_sp(&p).is_ok_and(|sp| estado_de(&sp).is_some_and(|e| FINAIS.contains(&e)));
         let criada = ler_json_estrito(&d.join("fila.json"))
             .ok()
             .and_then(|f| f.get("criada").and_then(Value::as_str).map(str::to_string))
             .unwrap_or_default();
-        let nome = d.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let nome = d
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         let candidata = (!acabado, criada, nome);
         if melhor.as_ref().is_none_or(|m| candidata > *m) {
             melhor = Some(candidata);
@@ -168,7 +198,13 @@ fn procurar(r: &Path, slug: &str) -> R<String> {
     melhor.map(|(_, _, nome)| nome).ok_or(())
 }
 
-fn transitar(slug: &str, estado: &str, root: Option<&str>, msg: Option<&str>, campos: &[(&str, Option<&str>)]) -> R<Sp> {
+fn transitar(
+    slug: &str,
+    estado: &str,
+    root: Option<&str>,
+    msg: Option<&str>,
+    campos: &[(&str, Option<&str>)],
+) -> R<Sp> {
     if !slug_valido(slug) || !ESTADOS.contains(&estado) {
         return Err(());
     }
@@ -176,10 +212,19 @@ fn transitar(slug: &str, estado: &str, root: Option<&str>, msg: Option<&str>, ca
     if !r.is_dir() {
         return Err(());
     }
-    kf_disco::bloqueio(&r.join("estado"), ESPERA_LOCK_S, || transitar_sem_bloqueio(&r, slug, estado, msg, campos)).map_err(|_| ())?
+    kf_disco::bloqueio(&r.join("estado"), ESPERA_LOCK_S, || {
+        transitar_sem_bloqueio(&r, slug, estado, msg, campos)
+    })
+    .map_err(|_| ())?
 }
 
-fn transitar_sem_bloqueio(r: &Path, slug: &str, estado: &str, msg: Option<&str>, campos: &[(&str, Option<&str>)]) -> R<Sp> {
+fn transitar_sem_bloqueio(
+    r: &Path,
+    slug: &str,
+    estado: &str,
+    msg: Option<&str>,
+    campos: &[(&str, Option<&str>)],
+) -> R<Sp> {
     let fid = procurar(r, slug)?;
     let p = r.join(&fid).join(format!("{slug}.json"));
     let mut sp = ler_sp(&p)?;
@@ -208,10 +253,22 @@ fn transitar_sem_bloqueio(r: &Path, slug: &str, estado: &str, msg: Option<&str>,
     }
     if estado == "pendente" {
         sp.insert("inicio".to_string(), Value::Null);
-    } else if estado == "a-correr" && sp.get("inicio").and_then(Value::as_str).is_none_or(|v| v.is_empty()) {
+    } else if estado == "a-correr"
+        && sp
+            .get("inicio")
+            .and_then(Value::as_str)
+            .is_none_or(|v| v.is_empty())
+    {
         sp.insert("inicio".to_string(), s(&agora));
     }
-    sp.insert("fim".to_string(), if FINAIS.contains(&estado) { s(&agora) } else { Value::Null });
+    sp.insert(
+        "fim".to_string(),
+        if FINAIS.contains(&estado) {
+            s(&agora)
+        } else {
+            Value::Null
+        },
+    );
     sp.insert("estado".to_string(), s(estado));
     sp.insert("atualizado".to_string(), s(&agora));
     let _ = kf_disco::guardar(&p, &Value::Object(sp.clone()));
@@ -251,16 +308,31 @@ fn resolver_slug(env_slug: Option<&str>, ramo: Option<&str>, root: Option<&str>)
         return Some(sl.to_string());
     }
     let prefixo = ramo?.strip_prefix("agent/")?;
-    filas_slugs(root).into_iter().filter(|sl| sl.starts_with(prefixo)).max()
+    filas_slugs(root)
+        .into_iter()
+        .filter(|sl| sl.starts_with(prefixo))
+        .max()
 }
 
 fn sp_feito(slug: &str, cwd: Option<&str>) -> bool {
-    let projetos = Path::new(cwd.unwrap_or(".")).join("knowledge").join("projects");
-    let Ok(a) = std::fs::read_dir(&projetos) else { return false };
+    let projetos = Path::new(cwd.unwrap_or("."))
+        .join("knowledge")
+        .join("projects");
+    let Ok(a) = std::fs::read_dir(&projetos) else {
+        return false;
+    };
     for pa in a.flatten() {
-        let Ok(b) = std::fs::read_dir(pa.path()) else { continue };
+        let Ok(b) = std::fs::read_dir(pa.path()) else {
+            continue;
+        };
         for pb in b.flatten() {
-            if pb.path().join("sp").join("Done").join(format!("{slug}.md")).is_file() {
+            if pb
+                .path()
+                .join("sp")
+                .join("Done")
+                .join(format!("{slug}.md"))
+                .is_file()
+            {
                 return true;
             }
         }
@@ -270,10 +342,22 @@ fn sp_feito(slug: &str, cwd: Option<&str>) -> bool {
 
 /// Aplica o evento ao SP; true se escreveu. Nunca falha por estado em falta, ilegível ou transição inválida.
 fn aplicar(evento: &Value, slug: Option<&str>, root: Option<&str>, sp_feito: bool) -> bool {
-    let Some(nome) = evento.get("hook_event_name").and_then(Value::as_str).filter(|n| EVENTOS.contains(n)) else { return false };
+    let Some(nome) = evento
+        .get("hook_event_name")
+        .and_then(Value::as_str)
+        .filter(|n| EVENTOS.contains(n))
+    else {
+        return false;
+    };
     let Some(slug) = slug else { return false };
     let r = match nome {
-        "Notification" => transitar(slug, "pergunta", root, None, &[("pergunta", Some("notification"))]),
+        "Notification" => transitar(
+            slug,
+            "pergunta",
+            root,
+            None,
+            &[("pergunta", Some("notification"))],
+        ),
         "Stop" if sp_feito => transitar(slug, "done", root, None, &[("pergunta", None)]),
         "Stop" => transitar(slug, "pergunta", root, None, &[("pergunta", Some("stop"))]),
         _ => transitar(slug, "a-correr", root, None, &[("pergunta", None)]),
@@ -285,7 +369,11 @@ pub fn run(_args: &[String], stdin: &[u8]) -> (String, String, i32) {
     let texto = String::from_utf8_lossy(stdin).into_owned();
     let evento = serde_json::from_str::<Value>(texto.trim()).unwrap_or(Value::Object(Map::new()));
     let cwd = evento.get("cwd").and_then(Value::as_str);
-    let slug = resolver_slug(std::env::var("KAIZEN_SLUG").ok().as_deref(), ramo(cwd).as_deref(), None);
+    let slug = resolver_slug(
+        std::env::var("KAIZEN_SLUG").ok().as_deref(),
+        ramo(cwd).as_deref(),
+        None,
+    );
     let feito = slug.as_deref().is_some_and(|sl| sp_feito(sl, cwd));
     let _ = aplicar(&evento, slug.as_deref(), None, feito);
     (String::new(), String::new(), 0)
@@ -303,7 +391,10 @@ mod tests {
     }
 
     fn fila(t: &Path, slug: &str, estado: &str) {
-        escreve(&t.join(FILA).join("fila.json"), &format!("{{\"fila\": \"{FILA}\", \"criada\": \"2026-06-15T09:00:00\"}}"));
+        escreve(
+            &t.join(FILA).join("fila.json"),
+            &format!("{{\"fila\": \"{FILA}\", \"criada\": \"2026-06-15T09:00:00\"}}"),
+        );
         escreve(&t.join(FILA).join(format!("{slug}.json")), &format!("{{\"slug\": \"{slug}\", \"estado\": \"{estado}\", \"inicio\": null, \"pergunta\": null}}"));
     }
 
@@ -320,7 +411,18 @@ mod tests {
         for bom in ["demo", "kaizenflow-term-estado-2026-11", "a.b_c-1", "com10"] {
             assert!(nome_valido(bom), "{bom}");
         }
-        for mau in ["", "..", "a..b", "a.", "/etc", "nul", "COM1", "lpt9.txt", "nul.txt", "x".repeat(151).as_str()] {
+        for mau in [
+            "",
+            "..",
+            "a..b",
+            "a.",
+            "/etc",
+            "nul",
+            "COM1",
+            "lpt9.txt",
+            "nul.txt",
+            "x".repeat(151).as_str(),
+        ] {
             assert!(!nome_valido(mau), "{mau}");
         }
         assert!(nome_valido("fila") && !slug_valido("fila") && slug_valido("FILA.json"));
@@ -331,13 +433,29 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let root = raiz_de(t.path());
         fila(t.path(), "demo", "a-correr");
-        assert!(aplicar(&serde_json::json!({"hook_event_name": "Stop"}), Some("demo"), Some(&root), false));
+        assert!(aplicar(
+            &serde_json::json!({"hook_event_name": "Stop"}),
+            Some("demo"),
+            Some(&root),
+            false
+        ));
         let sp = sp_de(t.path(), "demo");
-        assert_eq!((sp["estado"].as_str(), sp["pergunta"].as_str()), (Some("pergunta"), Some("stop")));
+        assert_eq!(
+            (sp["estado"].as_str(), sp["pergunta"].as_str()),
+            (Some("pergunta"), Some("stop"))
+        );
 
-        assert!(aplicar(&serde_json::json!({"hook_event_name": "UserPromptSubmit"}), Some("demo"), Some(&root), false));
+        assert!(aplicar(
+            &serde_json::json!({"hook_event_name": "UserPromptSubmit"}),
+            Some("demo"),
+            Some(&root),
+            false
+        ));
         let sp = sp_de(t.path(), "demo");
-        assert_eq!((sp["estado"].as_str(), sp["pergunta"].as_str()), (Some("a-correr"), None));
+        assert_eq!(
+            (sp["estado"].as_str(), sp["pergunta"].as_str()),
+            (Some("a-correr"), None)
+        );
         assert_eq!(sp["inicio"], sp["atualizado"]);
         assert!(sp["inicio"].is_string());
     }
@@ -347,7 +465,12 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let root = raiz_de(t.path());
         fila(t.path(), "demo", "a-correr");
-        assert!(aplicar(&serde_json::json!({"hook_event_name": "Stop"}), Some("demo"), Some(&root), true));
+        assert!(aplicar(
+            &serde_json::json!({"hook_event_name": "Stop"}),
+            Some("demo"),
+            Some(&root),
+            true
+        ));
         let sp = sp_de(t.path(), "demo");
         assert_eq!(sp["estado"], s("done"));
         assert!(sp["fim"].is_string());
@@ -355,7 +478,12 @@ mod tests {
         fila(t.path(), "outro", "bloqueado");
         let p = t.path().join(FILA).join("outro.json");
         let antes = std::fs::read(&p).unwrap();
-        assert!(!aplicar(&serde_json::json!({"hook_event_name": "Notification"}), Some("outro"), Some(&root), false));
+        assert!(!aplicar(
+            &serde_json::json!({"hook_event_name": "Notification"}),
+            Some("outro"),
+            Some(&root),
+            false
+        ));
         assert_eq!(std::fs::read(&p).unwrap(), antes);
     }
 
@@ -363,14 +491,34 @@ mod tests {
     fn teto_de_painis_ativos_e_slug_por_prefixo_do_ramo() {
         let t = tempfile::tempdir().unwrap();
         let root = raiz_de(t.path());
-        for (i, slug) in ["kaizenflow-a-2026-11", "kaizenflow-b-2026-11", "kaizenflow-c-2026-11"].iter().enumerate() {
+        for (i, slug) in [
+            "kaizenflow-a-2026-11",
+            "kaizenflow-b-2026-11",
+            "kaizenflow-c-2026-11",
+        ]
+        .iter()
+        .enumerate()
+        {
             fila(t.path(), slug, "a-correr");
             assert_eq!(ativos(t.path()), i as i64 + 1);
         }
         fila(t.path(), "kaizenflow-d-2026-11", "pendente");
-        assert!(transitar("kaizenflow-d-2026-11", "a-correr", Some(&root), None, &[("pergunta", None)]).is_err());
-        assert_eq!(resolver_slug(None, Some("agent/kaizenflow-a"), Some(&root)).as_deref(), Some("kaizenflow-a-2026-11"));
-        assert_eq!(resolver_slug(Some("demo"), Some("agent/kaizenflow-a"), Some(&root)).as_deref(), Some("demo"));
+        assert!(transitar(
+            "kaizenflow-d-2026-11",
+            "a-correr",
+            Some(&root),
+            None,
+            &[("pergunta", None)]
+        )
+        .is_err());
+        assert_eq!(
+            resolver_slug(None, Some("agent/kaizenflow-a"), Some(&root)).as_deref(),
+            Some("kaizenflow-a-2026-11")
+        );
+        assert_eq!(
+            resolver_slug(Some("demo"), Some("agent/kaizenflow-a"), Some(&root)).as_deref(),
+            Some("demo")
+        );
         assert_eq!(resolver_slug(None, Some("master"), Some(&root)), None);
     }
 
@@ -378,8 +526,18 @@ mod tests {
     fn sem_fila_ou_stdin_lixo_nao_escreve_e_rc_zero() {
         let t = tempfile::tempdir().unwrap();
         let root = raiz_de(t.path());
-        assert!(!aplicar(&serde_json::json!({"hook_event_name": "Stop"}), Some("demo"), Some(&root), false));
-        assert!(!aplicar(&Value::Object(Map::new()), Some("demo"), Some(&root), false));
+        assert!(!aplicar(
+            &serde_json::json!({"hook_event_name": "Stop"}),
+            Some("demo"),
+            Some(&root),
+            false
+        ));
+        assert!(!aplicar(
+            &Value::Object(Map::new()),
+            Some("demo"),
+            Some(&root),
+            false
+        ));
         assert_eq!(run(&[], b"nao \xe9 json").2, 0);
         assert_eq!(run(&[], b"").2, 0);
     }
