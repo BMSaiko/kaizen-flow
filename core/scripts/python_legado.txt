@@ -37,7 +37,6 @@ modelos.py
 open-doc.py
 painel_backend.py
 parity.py
-pr_fechar_ponte.py
 sp-aprovar.py
 sp-autor.py
 sp-cobertura-diff.py
