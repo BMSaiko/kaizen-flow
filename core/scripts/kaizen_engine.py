@@ -22,17 +22,20 @@ import sp_leitura  # noqa: E402
 from sp_carregar import carregar  # noqa: E402
 
 
+def _pastas_irmaos() -> list[Path]:
+    """Onde procurar os irmãos: primeiro o `scripts/` de quem chama, depois o `sys.path`, por último o do motor.
+
+    A pasta de `sys.argv[0]` sem `.resolve()`: num repo ligado é o `scripts/` dele (symlink do motor), e é essa
+    a raiz que os irmãos expõem (`DEFAULT_ROOT`). O `sys.path` já leva HERE, daí vir depois do chamador.
+    """
+    entrada = os.path.dirname(os.path.abspath(sys.argv[0])) if sys.argv and sys.argv[0] else ""
+    return [Path(d) for d in [entrada, *sys.path] if d] + [HERE]
+
+
 def load(name: str) -> ModuleType:
-    """Carrega `scripts/<name>.py` (nome com hífen incluído) uma só vez por processo."""
-    alvo = HERE / f"{name}.py"
-    if not alvo.is_file():
-        # peça só do repo ligado (symlink do motor): procurar no `sys.path` o irmão que HERE não tem
-        # (com `-I` o sys.path não tem a pasta do script: usar também a de `sys.argv[0]`, sem seguir symlinks)
-        pastas = [*sys.path, os.path.dirname(os.path.abspath(sys.argv[0])) if sys.argv and sys.argv[0] else ""]
-        for d in pastas:
-            if d and (Path(d) / f"{name}.py").is_file():
-                alvo = Path(d) / f"{name}.py"
-                break
+    """Carrega `scripts/<name>.py` (nome com hífen incluído) uma só vez por processo, preferindo o irmão de quem chama."""
+    ficheiro = f"{name}.py"
+    alvo = next((p / ficheiro for p in _pastas_irmaos() if (p / ficheiro).is_file()), HERE / ficheiro)
     return carregar(alvo, name.replace("-", "_"))
 
 
