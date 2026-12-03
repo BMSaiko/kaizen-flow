@@ -14,7 +14,7 @@ import sys
 from contextlib import contextmanager
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 from sp_disco import LOCK_VELHO_S, _lock_obsoleto, _pid_do_lock, _recuperar, bloqueio, guardar, ler_json, pid_vivo  # noqa: E402,F401
 from sp_estado_base import (ESTADOS, ILEGIVEL, ErroEstado, SemVaga, _ler_json, _ler_sp, _nome, _slug, _ts,  # noqa: E402,F401
                             fila_id, CAMPOS, FINAIS, NAO_SP, _campos, _dirs, _ficheiros_sp, _procurar, _sp_novo)

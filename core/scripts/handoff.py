@@ -24,7 +24,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kaizen_engine  # noqa: E402
 import handoff_pane as pane_lib  # noqa: E402
 import loop_estado  # noqa: E402

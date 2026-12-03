@@ -10,14 +10,14 @@ rc: 2 se não for possível criar a worktree do SP
 """
 import sys as _s
 import pathlib as _p
-_s.path.insert(0, str(_p.Path(__file__).resolve().parent))
+_s.path.insert(0, str(_p.Path(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import run_hidden, run_visivel  # noqa: E402
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kaizen_engine  # noqa: E402
 import kf_shim  # noqa: E402
 from sp_carregar import carregar  # noqa: E402

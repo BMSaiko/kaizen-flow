@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlparse
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kf_ponte  # noqa: E402
 
 DEFAULT = Path(__file__).resolve().parent.parent / ".claude" / "modelos.json"

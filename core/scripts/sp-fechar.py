@@ -17,16 +17,17 @@ from collections.abc import Callable, Sequence
 from typing import Any
 import sys as _s
 import pathlib as _p
-_s.path.insert(0, str(_p.Path(__file__).resolve().parent))
+_s.path.insert(0, str(_p.Path(__import__("os").path.abspath(__file__)).parent))
 import painel_backend as _painel_backend  # noqa: E402
 from painel_backend import run_hidden  # noqa: E402
+import os
 import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kf_git as _kf_git  # noqa: E402
 import kaizen_engine  # noqa: E402
 import kf_ligados  # noqa: E402
@@ -45,7 +46,7 @@ sp_gates: Any = kaizen_engine.load("sp-gates")
 sp_move: Any = kaizen_engine.load("sp-move")
 sp_provas: Any = kaizen_engine.load("sp-provas")
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(os.path.abspath(__file__)).parent
 SECRETS = (".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets")
 
 
@@ -479,6 +480,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    sys.path.insert(0, str(__import__("pathlib").Path(__import__("os").path.abspath(__file__)).parent))
     import kf_errlog
     sys.exit(kf_errlog.executar("sp-fechar", main))

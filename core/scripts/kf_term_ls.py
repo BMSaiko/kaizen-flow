@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kf_nomes  # noqa: E402
 import painel_backend as pb  # noqa: E402
 import sp_painel_estado as pe  # noqa: E402

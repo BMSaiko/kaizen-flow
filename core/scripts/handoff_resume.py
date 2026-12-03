@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import loop_estado  # noqa: E402
 
 MAX_AGE_H = 12
@@ -60,7 +60,7 @@ def hook(stdin_text: str, folder: str | Path, now: float | None = None) -> str:
 
 
 def _default_dir() -> Path:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
     import kaizen_engine  # noqa: E402
     return Path(kaizen_engine.load("kaizen_config").sp_root(Path(os.path.abspath(__file__)).parent.parent)) / "handoffs"
 

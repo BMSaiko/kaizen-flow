@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import herdr_ops  # noqa: E402
 import kf_nomes  # noqa: E402
 import kf_shim  # noqa: E402
