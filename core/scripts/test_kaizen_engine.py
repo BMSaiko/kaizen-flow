@@ -122,3 +122,25 @@ def test_load_usa_pasta_do_argv0(tmp_path, monkeypatch):
     (tmp_path / "so_do_argv.py").write_text("VALOR = 9\n", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", [str(tmp_path / "script-ligado")])
     assert ke.load("so_do_argv").VALOR == 9
+
+
+def test_load_prefere_o_irmao_de_quem_chama(tmp_path, monkeypatch):
+    """Repo ligado por symlink: o irmão do chamador ganha do do motor — a `DEFAULT_ROOT` dele é a do projeto."""
+    motor, chamador = tmp_path / "motor", tmp_path / "repo" / "scripts"
+    chamador.mkdir(parents=True)
+    motor.mkdir()
+    (motor / "irmao_do_motor.py").write_text("ORIGEM = \"motor\"\n", encoding="utf-8")
+    (chamador / "irmao_do_motor.py").write_text("ORIGEM = \"chamador\"\n", encoding="utf-8")
+    monkeypatch.setattr(ke, "HERE", motor)
+    monkeypatch.setattr(sys, "argv", [str(chamador / "script-ligado")])
+    assert ke.load("irmao_do_motor").ORIGEM == "chamador"
+
+
+def test_load_irmao_so_no_motor_continua_a_carregar_do_motor(tmp_path, monkeypatch):
+    """Sem irmão no chamador (clone a correr os seus próprios testes), o motor serve na mesma."""
+    motor = tmp_path / "motor"
+    motor.mkdir()
+    (motor / "so_do_motor.py").write_text("VALOR = 11\n", encoding="utf-8")
+    monkeypatch.setattr(ke, "HERE", motor)
+    monkeypatch.setattr(sys, "argv", [str(tmp_path / "repo" / "scripts" / "script-ligado")])
+    assert ke.load("so_do_motor").VALOR == 11
