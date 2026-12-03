@@ -15,7 +15,7 @@ from typing import Any
 
 import parity
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__import__("os").path.abspath(__file__)).parent
 ROOT = HERE.parents[1]
 CASOS = HERE / "fixtures" / "parity-sp-validate"
 SCRIPTS = {"validate": "sp-validate.py", "hook": "sp-validate-hook.py"}

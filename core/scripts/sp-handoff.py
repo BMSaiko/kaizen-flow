@@ -30,7 +30,7 @@ import json
 import subprocess
 from pathlib import Path as _P
 import sys as _s
-_s.path.insert(0, str(_P(__file__).resolve().parent))
+_s.path.insert(0, str(_P(__import__("os").path.abspath(__file__)).parent))
 import sys
 import time
 from pathlib import Path

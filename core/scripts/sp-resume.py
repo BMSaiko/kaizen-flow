@@ -284,7 +284,7 @@ def _preflight(raiz, slug):
     """Pré-voo antes de retomar: só avisa (sem o órfão do próprio SP); nunca muda o rc do resume."""
     try:
         from sp_carregar import carregar
-        pf = carregar(Path(__file__).resolve().with_name("sp-preflight.py"), "sp_preflight")
+        pf = carregar(Path(__import__("os").path.abspath(__file__)).with_name("sp-preflight.py"), "sp_preflight")
         probs = pf.diagnosticar(slug, repo=raiz, ignorar_orfao=True)
     except Exception:  # noqa: BLE001 — fora de git ou sem o pré-voo: retomar na mesma
         return

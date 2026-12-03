@@ -20,7 +20,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kf_ponte  # noqa: E402
 
-DEFAULT = Path(__file__).resolve().parent.parent / ".claude" / "modelos.json"
+DEFAULT = Path(__import__("os").path.abspath(__file__)).parent.parent / ".claude" / "modelos.json"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 

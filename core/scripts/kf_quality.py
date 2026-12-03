@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-AQUI = Path(__file__).resolve().parent
+AQUI = Path(__import__("os").path.abspath(__file__)).parent
 
 ETAPAS_DIFF = ("strict-diff", "protegidos", "cobertura-diff")
 ETAPAS = ("lint", "ratchet", "strict", "strict-diff", "testes", "protegidos", "cobertura-diff")

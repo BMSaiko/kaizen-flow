@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__import__("os").path.abspath(__file__)).parent
 EC_RE = re.compile(r"^EC-\d{3}$")
 _EC_EM = re.compile(r"\bEC-\d{3}\b")
 ROTULOS = ("O quê", "Porquê", "Estado guardado", "Próximo")
