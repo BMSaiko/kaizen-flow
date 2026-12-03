@@ -40,10 +40,26 @@ def cenario(tmp_path):
     return tmp_path
 
 
+FAKE_KF = """#!{py}
+import os, sys
+a = sys.argv
+core = a[a.index("--core") + 1]
+vault = a[a.index("--vault") + 1]
+for nome in sorted(os.listdir(os.path.join(core, "scripts"))):
+    alvo = os.path.join(vault, "scripts", nome)
+    if os.path.isfile(alvo) and not os.path.islink(alvo):
+        print("copia: scripts/" + nome)
+"""
+
+
 def fechar(base, env=None):
+    fake = base / "fake-kf"
+    if not fake.exists():
+        fake.write_text(FAKE_KF.format(py=sys.executable), encoding="utf-8")
+        fake.chmod(0o755)
     return run("sp-fechar.py", "--root", str(base / "vault"), "--project", PROJECT, next((base / "vault" / PROJECT / "sp" / "Doing").glob("*s1-*.md")).stem,
                "--sem-budget", "--sem-prova", "teste", "--commit-dir", str(base / "repo"),
-               env={"KAIZEN_FLOW_HOME": str(base / "pkg"), **(env or {})})
+               env={"KAIZEN_FLOW_HOME": str(base / "pkg"), "KF_BIN": str(fake), **(env or {})})
 
 
 def done(base):
