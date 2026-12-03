@@ -72,14 +72,22 @@ def test_write_acrescenta_seccao_e_atualiza_updated(tmp_path):
     assert "updated: 2026-10-01T10:00:00Z" not in after
 
 
-def test_write_mesma_data_substitui_so_a_seccao(tmp_path):
+def test_write_mesma_data_acumula_as_rondas(tmp_path):
     path = make_sp(tmp_path, "atlas/sp/Doing", "a")
     sp_handoff.write(path, "primeira\n", today="2026-10-17")
     sp_handoff.write(path, "segunda\n", today="2026-10-17")
+    sp_handoff.write(path, "terceira\n", today="2026-10-17")
     text = path.read_text(encoding="utf-8")
     assert text.count("## Progresso (sessão 2026-10-17)") == 1
-    assert "segunda" in text and "primeira" not in text
+    assert "primeira" in text and "### Ronda 2\n\nsegunda" in text and "### Ronda 3\n\nterceira" in text
     assert "## 1. Role\nx\n" in text
+
+
+def test_write_aceita_45_linhas_e_recusa_46(tmp_path):
+    path = make_sp(tmp_path, "atlas/sp/Doing", "a")
+    sp_handoff.write(path, "\n".join(["l"] * 45), today="2026-10-17")
+    with pytest.raises(sp_handoff.HandoffError):
+        sp_handoff.write(path, "\n".join(["l"] * 46), today="2026-10-18")
 
 
 def test_write_data_diferente_mantem_historico(tmp_path):
@@ -91,11 +99,11 @@ def test_write_data_diferente_mantem_historico(tmp_path):
     assert "## Progresso (sessão 2026-10-17)" in text and "hoje" in text
 
 
-def test_write_substituicao_nao_come_seccao_seguinte(tmp_path):
+def test_write_acumulacao_nao_come_seccao_seguinte(tmp_path):
     path = make_sp(tmp_path, "atlas/sp/Doing", "a", body="# SP\n\n## Progresso (sessão 2026-10-17)\nvelho\n\n## Notas\nficam\n")
     sp_handoff.write(path, "novo\n", today="2026-10-17")
     text = path.read_text(encoding="utf-8")
-    assert "novo" in text and "velho" not in text
+    assert "novo" in text and "velho" in text
     assert text.endswith("## Notas\nficam\n")
 
 

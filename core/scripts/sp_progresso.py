@@ -16,7 +16,7 @@ from handoff_pane import HandoffError  # noqa: E402
 sp_list = kaizen_engine.load("sp-list")
 
 UPDATED_RE = re.compile(r"^updated:.*$")
-MAX_BODY_LINES = 25
+MAX_BODY_LINES = 45
 SP_SECTION_RE = re.compile(r"^#{1,6}\s*(?:\d+\.\s*)?(role|context|objective|success criteria|constraints|seams|steps|done-when)", re.I)
 
 
@@ -131,7 +131,11 @@ def write(path: Any, progress: str, today: str | None = None) -> None:
     else:
         stop = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
         keep_gap = [eol] if stop < len(lines) else []
-        lines[start:stop] = section + keep_gap
+        previous = lines[start + 1:stop]
+        while previous and not previous[-1].strip():
+            previous.pop()
+        rounds = 2 + sum(1 for l in previous if l.startswith("### Ronda "))
+        lines[start:stop] = [f"{heading}{eol}"] + previous + [eol, f"### Ronda {rounds}{eol}", eol, f"{body}{eol}"] + keep_gap
     path.write_bytes("".join(lines).encode("utf-8"))
 
 
