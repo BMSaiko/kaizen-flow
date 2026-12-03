@@ -34,14 +34,14 @@ def test_write_acrescenta_seccao_e_atualiza_updated(tmp_path):
     assert "updated: 2020-01-01" not in t
 
 
-def test_write_substitui_a_secao_do_mesmo_dia_sem_duplicar(tmp_path):
+def test_write_acumula_as_rondas_do_mesmo_dia_sem_duplicar(tmp_path):
     p = tmp_path / "x.md"
     p.write_bytes(SP.encode())
     sp_progresso.write(p, "primeiro", today="2026-10-31")
     sp_progresso.write(p, "segundo", today="2026-10-31")
     t = p.read_bytes().decode()
     assert t.count("## Progresso (sessão 2026-10-31)") == 1
-    assert "segundo" in t and "primeiro" not in t
+    assert "primeiro" in t and "### Ronda 2\n\nsegundo" in t
 
 
 def test_write_preserva_crlf(tmp_path):
