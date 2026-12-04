@@ -16,7 +16,7 @@ Chamado pela fase 9 «Ship» do michi. Os testes são o contrato: o {{userName}}
 ## Fluxo
 
 1. **Contrato**: `python -I scripts/kf_ship_testes_guard.py <base>..HEAD --repo <repo>` (base = `origin/<ramo_principal>`). rc 1 = teste apagado ou com menos asserts: repor os testes e corrigir o código, nunca o contrário; rc 3 = sem testes: parar e pedir testes ao {{userName}}.
-2. **Gates locais**: os testes do projeto (`npm test`, `pytest`, …) verdes antes do push.
+2. **Gates locais**: os testes do projeto (`npm test`, `pytest`, …) verdes antes do push. Repo com CI: correr também o conjunto do CI (`kaizen quality --base origin/<ramo_principal>`, lint, ratchet) e, se o diff depende do ambiente (binário `kf`, `PATH`), os testes numa cópia limpa; evita rondas de CI vermelho.
 3. **Review**: `/auditar` e o ciclo (`auditar.py ciclo`) até APROVADO (ESCALAR = parar e perguntar). Cada correção volta ao passo 1.
 4. **PR**: se o ramo já tem PR (`gh pr view --json number`), reutilizar; senão `/pr-fase` (respeita `pr:` e a template). Base = `ramo_principal` do método.
 5. **Vigia e merge**: `kf pr-fechar <nº> --repo <repo>` (vigia com `pr_watch.py` e faz merge só com checks verdes e permissão do método; nunca `--admin`, nunca force).
@@ -24,7 +24,7 @@ Chamado pela fase 9 «Ship» do michi. Os testes são o contrato: o {{userName}}
 
 | rc `pr_fechar` | Desfecho | Próximo passo |
 |---|---|---|
-| 0 | merged | limpar o ramo/worktree |
+| 0 | merged | repo kaizen-flow: `kf self-update --slug kaizenflow-ship`; limpar o ramo/worktree |
 | 10 | pronto, sem permissão de merge | pedir merge ao {{userName}} |
 | 11 | bloqueado (checks vermelhos, review pedida, fechado) | corrigir e repetir do passo 1 |
 | 12 | conflito | rebase sobre a base e repetir do passo 1 |
