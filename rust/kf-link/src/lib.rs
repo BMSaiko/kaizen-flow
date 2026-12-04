@@ -26,13 +26,6 @@ const IGNORAR: [&str; 5] = [
     ".mypy_cache",
 ];
 const FICHEIROS: [&str; 1] = [".claude/modelos.json"];
-const DEFEITOS: [(&str, &str); 4] = [
-    ("userFullName", "the user"),
-    ("userName", "user"),
-    ("agentName", "the agent"),
-    ("agentSlug", "kaizen"),
-];
-
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tipo {
     Link,
@@ -56,55 +49,6 @@ fn sha(b: &[u8]) -> String {
         .iter()
         .map(|x| format!("{x:02x}"))
         .collect()
-}
-
-/// Procura `{{chave}}` em `b` a partir de `i`; devolve (fim, chave).
-fn marcador(b: &[u8], i: usize) -> Option<(usize, &'static str)> {
-    if !b[i..].starts_with(b"{{") {
-        return None;
-    }
-    DEFEITOS.iter().find_map(|(k, _)| {
-        let m = format!("{{{{{k}}}}}");
-        b[i..]
-            .starts_with(m.as_bytes())
-            .then_some((i + m.len(), *k))
-    })
-}
-
-fn tem_marcador(b: &[u8]) -> bool {
-    (0..b.len()).any(|i| marcador(b, i).is_some())
-}
-
-fn valor(cfg: &Value, k: &str, defeito: &str) -> String {
-    match cfg.get(k) {
-        Some(Value::String(s)) if !s.is_empty() => s.clone(),
-        Some(Value::Number(n)) => n.to_string(),
-        _ => defeito.to_string(),
-    }
-}
-
-/// Uma só passagem (o valor de um marcador não é re-expandido).
-pub fn render(dados: &[u8], cfg: &Value) -> Vec<u8> {
-    let mut out = Vec::with_capacity(dados.len());
-    let mut i = 0;
-    while i < dados.len() {
-        match marcador(dados, i) {
-            Some((fim, k)) => {
-                let d = DEFEITOS
-                    .iter()
-                    .find(|(c, _)| *c == k)
-                    .map(|(_, d)| *d)
-                    .unwrap_or("");
-                out.extend_from_slice(valor(cfg, k, d).as_bytes());
-                i = fim;
-            }
-            None => {
-                out.push(dados[i]);
-                i += 1;
-            }
-        }
-    }
-    out
 }
 
 fn ignorado(p: &Path) -> bool {
@@ -172,7 +116,7 @@ pub fn plano(core: &Path) -> Vec<Item> {
     });
     for i in itens.iter_mut() {
         if fs::read(&i.origem)
-            .map(|b| tem_marcador(&b))
+            .map(|b| kf_ligados::has_marker(&b))
             .unwrap_or(false)
         {
             i.tipo = Tipo::Render;
@@ -192,14 +136,6 @@ fn json_map(p: &Path) -> BTreeMap<String, String> {
             .collect(),
         _ => BTreeMap::new(),
     }
-}
-
-fn config(vault: &Path) -> Value {
-    fs::read_to_string(vault.join("kaizen.config.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .filter(|v| v.is_object())
-        .unwrap_or(Value::Object(Default::default()))
 }
 
 fn mesmo(a: &Path, b: &Path) -> bool {
@@ -244,7 +180,7 @@ fn avaliar(
         return "ausente";
     }
     let atual = fs::read(&d).unwrap_or_default();
-    if atual == render(&origem, cfg) {
+    if atual == kf_ligados::render(&origem, cfg) {
         return "ok";
     }
     if conhecidos.get(&i.rel) == Some(&sha(&atual)) {
@@ -257,7 +193,7 @@ fn avaliar(
 fn contexto(core: &Path, vault: &Path) -> (Value, BTreeMap<String, String>, Vec<Item>) {
     let mut conhecidos = json_map(&vault.join(LEGADO));
     conhecidos.extend(json_map(&vault.join(ESTADO)));
-    (config(vault), conhecidos, plano(core))
+    (kf_ligados::config(vault), conhecidos, plano(core))
 }
 
 /// Symlinks para o core que já não apontam para nada nem estão no plano.
@@ -361,7 +297,7 @@ pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
             }
             ligar_fs(&fs::canonicalize(&i.origem)?, &d)?;
         } else {
-            fs::write(&d, render(&fs::read(&i.origem)?, &cfg))?;
+            fs::write(&d, kf_ligados::render(&fs::read(&i.origem)?, &cfg))?;
             novos.insert(i.rel.clone(), sha(&fs::read(&d)?));
         }
         r.alterados.push(i.rel.clone());
@@ -376,13 +312,6 @@ pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
         fs::write(vault.join(ESTADO), t)?;
     }
     Ok(r)
-}
-
-fn pacote() -> PathBuf {
-    match std::env::var("KAIZEN_FLOW_HOME") {
-        Ok(v) if !v.is_empty() => PathBuf::from(v),
-        _ => PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".kaizen-flow"),
-    }
 }
 
 fn raiz_do_cwd() -> PathBuf {
@@ -425,7 +354,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             2,
         );
     }
-    let core = core.unwrap_or_else(|| pacote().join("core"));
+    let core = core.unwrap_or_else(|| kf_ligados::package().join("core"));
     let vault = vault.unwrap_or_else(raiz_do_cwd);
     if !core.is_dir() {
         return (
@@ -464,7 +393,7 @@ mod tests {
     fn render_uma_passagem_com_defeitos() {
         let cfg: Value =
             serde_json::from_str(r#"{"userName":"Ana","agentName":"{{userName}}"}"#).unwrap();
-        let o = render(b"{{userName}} {{agentName}} {{agentSlug}} {{outro}}", &cfg);
+        let o = kf_ligados::render(b"{{userName}} {{agentName}} {{agentSlug}} {{outro}}", &cfg);
         assert_eq!(
             String::from_utf8(o).unwrap(),
             "Ana {{userName}} kaizen {{outro}}"
