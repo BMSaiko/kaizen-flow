@@ -10,7 +10,6 @@ core/scripts/kaizen_engine.py
 core/scripts/kf-bench.py
 core/scripts/open-doc.py
 core/scripts/sp-escalao.py
-core/scripts/sp-prova.py
 core/scripts/sp-validate-hook.py
 core/scripts/sp_aprovacao.py
 core/scripts/sp_carregar.py

@@ -41,7 +41,6 @@ sp-envelhecer.py
 sp-handoff.py
 sp-metricas.py
 sp-organize.py
-sp-provas.py
 sp-revisor.py
 sp_aprovacao.py
 sp_carregar.py

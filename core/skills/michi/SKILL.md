@@ -46,7 +46,7 @@ Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carr
 Hooks, sessão suja, handoff, painéis: `michi-orquestracao.md`.
 ## Regras transversais
 
-- **Prova por fase** de entrega antes de fechar e do handoff, em `proofs/` (`sp-prova.py`) (`michi-prova.md`).
+- **Prova por fase** de entrega antes de fechar e do handoff, em `proofs/` (`kf sp-prova`) (`michi-prova.md`).
 - **Reflect por fase** em `## Reflect` do SP; **final** antes de propor o commit (skill `reflect`).
 - **Pushback do {{userName}}** («está errado»): recomeçar na fase a montante, por defeito Grill (`michi-orquestracao.md`).
 - **Commit/push/merge**: regra única em `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.

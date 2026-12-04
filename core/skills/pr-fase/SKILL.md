@@ -27,7 +27,7 @@ A «Prova» inclui os paths `proofs/...` citados no SP, os comandos das `gates:`
 
 ## Provas visuais
 
-Com `--pacote` o corpo acrescenta «Como validar», «Como reverter» e as imagens de `provas.json` (gerado por `sp-provas.py`, ver skill `report`). Repo privado: commitar as imagens no ramo e usar `--url-base https://github.com/<owner>/<repo>/blob/<sha>/<pasta>` (sha, não ramo): o link `?raw=true` renderiza para quem tem acesso ao repo.
+Com `--pacote` o corpo acrescenta «Como validar», «Como reverter» e as imagens de `provas.json` (gerado por `kf sp-provas`, ver skill `report`). Repo privado: commitar as imagens no ramo e usar `--url-base https://github.com/<owner>/<repo>/blob/<sha>/<pasta>` (sha, não ramo): o link `?raw=true` renderiza para quem tem acesso ao repo.
 
 ## Vigia do PR
 
