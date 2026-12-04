@@ -9,8 +9,11 @@ from pathlib import Path as _P
 import sys as _s
 _s.path.insert(0, str(_P(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import run_hidden  # noqa: E402
+import json
 import os
+import shutil
 import sys
+from functools import lru_cache
 from collections.abc import Callable, Mapping
 from os import PathLike
 from pathlib import Path
@@ -102,6 +105,43 @@ def parse_permitir(value: str | None) -> list[str]:
     return [c.strip() for c in (value or "").split(";") if c.strip()]
 
 
+def _kf() -> str:
+    exe = os.environ.get("KF_BIN") or shutil.which("kf")
+    if not exe:
+        raise RuntimeError("kf binary not found on PATH (set KF_BIN)")
+    return exe
+
+
+@lru_cache(maxsize=128)
+def _gates_info(text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    r = run_hidden([_kf(), "sp-gates-parse", "-"], input=text, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"kf sp-gates-parse rc={r.returncode}: {r.stderr.strip()}")
+    doc = json.loads(r.stdout)
+    return tuple(doc["cmds"]), tuple(doc["problems"])
+
+
+def gate_cmds(text: str) -> list[str]:
+    """Comandos dos gates do SP (delegado em `kf sp-gates-parse`)."""
+    return list(_gates_info(text)[0])
+
+
+def gate_problems(text: str) -> list[str]:
+    """Problemas dos gates do SP: vazio, duplicado ou proibido (delegado em `kf sp-gates-parse`)."""
+    return list(_gates_info(text)[1])
+
+
+@lru_cache(maxsize=512)
+def forbidden(cmd: str) -> str | None:
+    """Nome da proibição em que `cmd` cai, ou None (delegado em `kf sp-forbidden`)."""
+    r = run_hidden([_kf(), "sp-forbidden", cmd], capture_output=True, text=True)
+    if r.returncode == 0:
+        return None
+    if r.returncode == 1:
+        return r.stdout.strip() or None
+    raise RuntimeError(f"kf sp-forbidden rc={r.returncode}: {r.stderr.strip()}")
+
+
 def _ramo(repo: str | PathLike[str]) -> str:
     r = run_hidden(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
                        capture_output=True, text=True)
@@ -129,6 +169,6 @@ def precisa_perguntar(fm: Mapping[str, str], acao: str, repo: str | PathLike[str
     if acao == "merge":
         return fm.get("merge") != "auto"
     cmd = acao.strip()
-    if load("sp-gates").forbidden(cmd):
+    if forbidden(cmd):
         return True
     return cmd not in parse_permitir(fm.get("permitir"))

@@ -234,3 +234,17 @@ fn sp_gates_modos_cli_resolves_slug_and_reports_errors() {
     assert!(err.starts_with("sem test.cmd em "));
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn sp_gates_parse_json_lists_cmds_and_problems() {
+    let d = tmp("parsejson");
+    let f = d.join("sp.md");
+    std::fs::write(&f, "---\ngates:\n  - cmd: echo a\n  - cmd: echo a\n  - cmd: git reset --hard\n---\n").unwrap();
+    let (out, _, rc) = parse_json(&[f.display().to_string()]);
+    assert_eq!(rc, 0);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["cmds"].as_array().unwrap().len(), 3);
+    assert_eq!(v["problems"].as_array().unwrap().len(), 2);
+    assert_eq!(parse_json(&[]).2, 2);
+    assert_eq!(parse_json(&["/nonexistent/x.md".to_string()]).2, 2);
+}
