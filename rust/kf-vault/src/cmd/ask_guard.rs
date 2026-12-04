@@ -120,9 +120,7 @@ const TAIL_SIZES: &[Option<usize>] = &[Some(256 * 1024), Some(4 * 1024 * 1024), 
 
 fn log_path() -> std::path::PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
-    Path::new(&home)
-        .join(".claude")
-        .join("kf-ask-guard.log")
+    Path::new(&home).join(".claude").join("kf-ask-guard.log")
 }
 
 /// `re.sub(r"```.*?```", "", t, flags=re.S)`.

@@ -342,20 +342,19 @@ test("UC-027 kaizen catalog mede EC e UC", T, comSandbox({ init: false }, (sb) =
 
 // ---------- retoma (programa edge-cases-retoma) ----------
 function journal(sb, slug, passos) {
-  for (const [ev, fase, passo] of passos) ok(sb.py("sp_journal.py", ev, "--slug", slug, "--fase", fase, "--passo", passo, "--raiz", sb.dir), `journal ${ev} ${fase}`);
+  for (const [ev, fase, passo] of passos) ok(sb.kf("sp-journal", ev, "--slug", slug, "--fase", fase, "--passo", passo, "--raiz", sb.dir), `journal ${ev} ${fase}`);
 }
 
 function codigoLock(sb, slug) {
   const scripts = path.join(sb.dir, "scripts").replace(/\\/g, "/");
   const raiz = sb.dir.replace(/\\/g, "/");
-  return `import sys,time;sys.path.insert(0,${JSON.stringify(scripts)});import sp_disco,sp_journal;` +
-    `sp_journal.inicio(${JSON.stringify(raiz)},${JSON.stringify(slug)},"da","p2");` +
+  return `import sys,time;sys.path.insert(0,${JSON.stringify(scripts)});import sp_disco;` +
     `sp_disco.tomar_lock(${JSON.stringify(raiz)},${JSON.stringify(slug)},"painel-e2e");print("pronto",flush=True);time.sleep(60)`;
 }
 
 test("UC-028 kaizen resume retoma após o processo morrer a meio", T, comSandbox({}, async (sb) => {
   const slug = "retoma-e2e";
-  journal(sb, slug, [["inicio", "dp", "p1"], ["fim", "dp", "p1"]]);
+  journal(sb, slug, [["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"]]);
   const filho = await lancarPy(sb, codigoLock(sb, slug));
   try {
     const vivo = sb.kz("resume", slug);

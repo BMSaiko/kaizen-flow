@@ -48,9 +48,7 @@ sp-handoff.py
 sp-metricas.py
 sp-new.py
 sp-organize.py
-sp-preflight.py
 sp-provas.py
-sp-resume.py
 sp-revisor.py
 sp_aprovacao.py
 sp_carregar.py
@@ -59,7 +57,6 @@ sp_estado_base.py
 sp_estado_migracao.py
 sp_testlib.py
 sp_indice.py
-sp_journal.py
 sp_leitura.py
 sp_list_mod.py
 sp_painel_estado.py

@@ -15,7 +15,7 @@ A fábrica (`/factory`, `kf_factory.py`, `VISION.md`, `sp-visao`/`sp-decompor`) 
 ## Consequências
 - Menos uma skill de comando (`/factory`), menos um caminho de código no `demo`, menos um subcomando de terminal; `/michi` passa a ser o único ponto de entrada de um SP e `sp-handoff --spawn` o único encadeador de painéis.
 - O ADR 0004 (`kf_factory`) e o ADR 0003 (`sp_vigia`, morto com a fila) ficam no histórico marcados `Substituído por 0010`; o ADR 0007 (`kf_term_*`) mantém-se para `arranque`/`limpar`/`ls`.
-- `kf_erros.classificar_falha` e os campos `motivo`/`retoma_em` do estado do painel ficam sem escritor (eram do vigia); `sp-resume.py` continua a honrá-los se existirem. Código morto conhecido, a remover em SP próprio, tal como a leitura de `<HOME>/.claude/sp-fila/*/fila.json` em `rust/kf-orq/src/pr_fechar.rs`.
+- `kf_erros.classificar_falha` e os campos `motivo`/`retoma_em` do estado do painel ficam sem escritor (eram do vigia); `kf sp-resume` continua a honrá-los se existirem. Código morto conhecido, a remover em SP próprio, tal como a leitura de `<HOME>/.claude/sp-fila/*/fila.json` em `rust/kf-orq/src/pr_fechar.rs`.
 - O capítulo «budget» de `docs/usage-and-cost.md` passa a descrever o contrato da chave, não um loop activo.
 
 ## Rever quando

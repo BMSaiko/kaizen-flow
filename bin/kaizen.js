@@ -31,11 +31,11 @@ const cmds = {
   catalog: () => process.exit(py([path.join(__dirname, "..", "catalog", "kf_catalogo.py"), ...argv.slice(1)], process.cwd())),
   demo: () => require("./commands/demo.js").demo(argv.slice(1)),
   term: () => process.exit(require("./commands/term.js").run(argv.slice(1))),
-  resume: () => process.exit(py(["scripts/sp-resume.py", ...argv.slice(1)], process.cwd())),
+  resume: () => process.exit(require("./kf-dispatch.js").dispatchRust("sp-resume", argv.slice(1))),
   ds: () => process.exit(require("./commands/ds.js").run(argv.slice(1))),
   quality: () => process.exit(py([path.join(__dirname, "..", "core", "scripts", "kf_quality.py"), ...argv.slice(1)], process.cwd())),
   version: () => process.exit(require("./kf-dispatch.js").dispatch("version", argv.slice(1))),
-  preflight: () => process.exit(py([path.join(__dirname, "..", "core", "scripts", "sp-preflight.py"), ...argv.slice(1), ...(fix ? ["--fix"] : [])], process.cwd())),
+  preflight: () => process.exit(require("./kf-dispatch.js").dispatchRust("sp-preflight", [...argv.slice(1), ...(fix ? ["--fix"] : [])])),
 };
 if (!Object.hasOwn(cmds, cmd)) {
   console.log(`kaizen <init [repo] [--metodo worktree-pr|worktree-merge|direto] [--harness ${Object.keys(ADAPTERS).join("|")}] | doctor [repo] [--harness h] [--fix] | status [repo] | usage [flags] | report [--week YYYY-WNN] [flags] | audit [dir] | catalog [render|--check|--json|--no-run] | term <ls|michi|limpar|retomar> | resume [slug] [--from <passo>] [--restart] | quality [--base REF] [--so etapa...] [--lista] | version | preflight [slug] [--repo dir] [--fix] [--json] | ds <init|validate|export> | demo [--keep]>`);

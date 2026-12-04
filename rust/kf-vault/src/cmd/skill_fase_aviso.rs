@@ -1,15 +1,22 @@
-//! `kf skill-fase-aviso`: avisa se `sp_journal inicio --fase dr|dp|da` corre sem a skill da fase.
+//! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase dr|dp|da` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
 //! Referência: `scripts/skill-fase-aviso.py`. rc 0 sempre.
 
 use crate::json::{self, Json};
 use std::io::{Read, Write};
 
-/// `sp_journal\.py\s+inicio\b.*?--fase\s+(dr|dp|da)\b` (`.`, sem DOTALL, não passa o newline).
+const MARKERS: [&str; 2] = ["sp_journal.py", "sp-journal"];
+
 fn fase_do_comando(cmd: &str) -> Option<&'static str> {
+    MARKERS
+        .iter()
+        .find_map(|marker| fase_do_marcador(cmd, marker))
+}
+
+fn fase_do_marcador(cmd: &str, marker: &str) -> Option<&'static str> {
     let mut de = 0;
-    while let Some(i) = cmd[de..].find("sp_journal.py") {
+    while let Some(i) = cmd[de..].find(marker) {
         let i = de + i;
-        let mut j = i + "sp_journal.py".len();
+        let mut j = i + marker.len();
         let esp = cmd[j..].chars().take_while(|c| c.is_whitespace()).count();
         if esp == 0 {
             de = j;
@@ -134,4 +141,34 @@ pub fn run(_args: &[String]) -> u8 {
         let _ = writeln!(std::io::stdout(), "{}", json::dumps(&out, true));
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fase_do_comando;
+
+    #[test]
+    fn detects_the_kf_command_and_the_legacy_script() {
+        assert_eq!(
+            fase_do_comando("kf sp-journal inicio --slug x --fase dp --passo dp"),
+            Some("dp")
+        );
+        assert_eq!(
+            fase_do_comando("python -I scripts/sp_journal.py inicio --slug x --fase da --passo da"),
+            Some("da")
+        );
+    }
+
+    #[test]
+    fn ignores_other_phases_and_commands() {
+        assert_eq!(
+            fase_do_comando("kf sp-journal inicio --fase gates --passo g"),
+            None
+        );
+        assert_eq!(
+            fase_do_comando("kf sp-journal fim --fase dr --passo dr"),
+            None
+        );
+        assert_eq!(fase_do_comando("kf sp-journal-x inicio --fase dr"), None);
+    }
 }

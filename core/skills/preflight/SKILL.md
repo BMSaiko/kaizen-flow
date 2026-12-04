@@ -5,7 +5,7 @@ version: 1.0.0
 ---
 # preflight
 
-Verifica o ambiente antes de um SP. Script: `kaizen preflight` (`core/scripts/sp-preflight.py`); só lê, a menos que se peça `--fix`. Alvo: menos de 2 s.
+Verifica o ambiente antes de um SP. Script: `kaizen preflight` (`kf sp-preflight`); só lê, a menos que se peça `--fix`. Alvo: menos de 2 s.
 
 ## Fluxo
 

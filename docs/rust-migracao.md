@@ -107,11 +107,11 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-move.py` | rust | 0f615bdb8ca95f060168b2e3af5c56fa5689b53b3c5557eab9d678fdd217db7b | portado em `kf sp-move` (módulo `kf-orq::sp_move`; claim de agente, hooks `sp.moved`, `--next`, `--start`, `--tipo dr\|dp` e raiz pelo git toplevel do cwd; testes de integração e e2e com worktrees); `sp-metricas.py` continua chamado como script; `.py` removido |
 | `sp-new.py` | python |  |  |
 | `sp-organize.py` | python |  |  |
-| `sp-preflight.py` | python |  |  |
+| `sp-preflight.py` | rust | 417c4cceede7b61e6a54fc6350df7527da3fea32210f952a0fb13af1b9a01665 | portado em `kf sp-preflight` (módulo `kf-sp::sp_preflight`; 31 testes cargo com repos git reais e 18 casos CLI em `core/scripts/test_sp_resume_cli.py`); `.py` removido |
 | `sp-prova.py` | rust | 92e8bba922b8c57e17e39d4bf250d567eff9bd03247943be81405fa2db02a980 | portado em `kf sp-prova` (paridade 25 casos; raiz por defeito = cwd); `KF_RS=sp-prova`; `.py` fica como fallback |
 | `sp-provas.py` | python |  |  |
 | `sp-report.py` | rust | b2bf8ca4f888bd0850b6fdfcc61d3ec3469874d85ca62ef834a7dfdc70cc9356 | portado em `kf sp-report` (módulo `kf-sp::sp_report`; golden da saída; raiz pelo git toplevel do cwd); `.py` removido |
-| `sp-resume.py` | python |  | orquestra painéis/estado via bibliotecas Python (`painel_backend`, `sp_painel_estado`, `kaizen_engine`); fica em Python, ver `docs/contratos-orquestracao.md` |
+| `sp-resume.py` | rust | c6da891b56e3290b8e5e2d98792eac106c37a0a90ee60659ea64852c060dd462 | portado em `kf sp-resume` (módulo `kf-sp::sp_resume`; 34 testes cargo; pausa por quota/rede lê `kf-sp::painel_estado`, pré-voo via `sp_preflight`, lock via `kf-disco`); `.py` removido |
 | `sp-resumo.py` | rust | a5a6326393b60bf51875df07e1038730b4e073ca795b61d54a99639d8a8f2888 | portado em `kf sp-resumo` (paridade 22 casos, `test_kf_sp_resumo_parity.py`; exige `--root`); `KF_RS=sp-resumo`; shim `kf_shim` |
 | `sp-revisor.py` | python |  |  |
 | `sp-validate-hook.py` | rust | a427bd89ea95168a6c5d1f6a244bb96584fb015204c8d401cc01035b0ba11cf1 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
@@ -123,7 +123,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_estado_migracao.py` | python |  |  |
 | `sp_testlib.py` | python |  |  |
 | `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |
-| `sp_journal.py` | python |  |  |
+| `sp_journal.py` | rust | ecd0a962c27e3e1e3e01140cc0137296ed5846e7f8328c4579a0fab97a1154b9 | portado em `kf sp-journal` (módulo `kf-sp::sp_journal`; 35 testes cargo, paridade byte a byte de checkpoint, journal e `estado` com o Python; `hold` e `journal_signals` cobrem SIGINT/SIGTERM/SIGHUP e o fecho da consola Windows); `.py` removido |
 | `sp_leitura.py` | python |  | biblioteca: fica em Python (ADR 0009); `kf engine frontmatter` tem paridade |
 | `sp_list_mod.py` | python |  |  |
 | `sp_painel_estado.py` | python |  | biblioteca de leitura/escrita do estado de painel de SP, ~30 importadores em caminho quente e apoia-se nos locks de `sp_disco`; fica Python (ADR 0009 §2) |
@@ -152,6 +152,7 @@ Autorização do BMS: SP `kaizenflow-nativo-pendentes-2026-11-29`. Os 13 `em-mig
 - Mesmo padrão: o `.py` mantém o corpo Python e delega em `__main__` via `kf_shim.delegar(<cmd>)`, sem `so_se` (o `kf` cobre todo o argv) e sem recuo silencioso: só não delega sem binário ou com `KF_RS=0|off`.
 - `sp-resumo` é o único com `recuar_se_erro=True` (mantém o registo em `kf_errlog`); `guard` recebe o JSON do stdin no próprio `kf`.
 - `pr_fechar` deixou de usar `pr_fechar_ponte.py`: gates e `bloqueado` são nativos (`kf-config`/`kf-sp`/`proc`).
+- `sp_journal`, `sp-preflight` e `sp-resume` portados juntos (um depende dos outros); `instalar_sinais` do Python não tinha consumidor em produção e passou a `kf sp-journal hold` (processo de prova dos handlers); `KF_PATH_LIMIT` força o limite EC-036 fora do Windows.
 
 ## Decisão final das bibliotecas
 

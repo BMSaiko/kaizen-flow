@@ -78,8 +78,7 @@ test("doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix",
   assert.match(r.stderr, /Próximo: `kaizen doctor .* --fix`/);
 });
 
-const PREFLIGHT = path.join(__dirname, "..", "core", "scripts", "sp-preflight.py");
-const semPreflight = !fs.existsSync(PREFLIGHT) && "core/scripts/sp-preflight.py chega com o kaizen sync";
+const semPreflight = !require("../bin/kf-dispatch.js").findBinary() && "kf não compilado";
 
 test("preflight fora de git sai rc 2 no formato EC", { skip: semPreflight }, () => {
   const r = run("preflight", "--repo", tmp());
