@@ -1,0 +1,202 @@
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const SLUG_PREFIX: &str = "kaizenflow-";
+
+pub fn applies(slug: Option<&str>) -> bool {
+    match slug {
+        Some(s) => s.starts_with(SLUG_PREFIX),
+        None => true,
+    }
+}
+
+pub fn default_repo() -> PathBuf {
+    if let Ok(p) = std::env::var("KAIZEN_FLOW_REPO") {
+        if !p.is_empty() {
+            return PathBuf::from(p);
+        }
+    }
+    let root = std::env::var("SB_CODE_ROOT")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var("HOME").unwrap_or_default())
+                .join("Documents")
+                .join("code")
+        });
+    root.join("kaizen-flow")
+}
+
+fn git(repo: &Path, args: &[&str]) -> Option<String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(args)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+pub fn install_args(manifest_dir: &Path) -> Vec<String> {
+    vec![
+        "install".into(),
+        "--path".into(),
+        manifest_dir.display().to_string(),
+        "--force".into(),
+        "--locked".into(),
+    ]
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let mut slug: Option<String> = std::env::var("KAIZEN_SLUG").ok().filter(|s| !s.is_empty());
+    let mut repo: Option<PathBuf> = None;
+    let mut dry_run = false;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--slug" => match it.next() {
+                Some(v) => slug = Some(v.clone()),
+                None => {
+                    return (
+                        String::new(),
+                        "usage: kf self-update [--slug S] [--repo PATH] [--dry-run]\n".into(),
+                        2,
+                    )
+                }
+            },
+            "--repo" => match it.next() {
+                Some(v) => repo = Some(PathBuf::from(v)),
+                None => {
+                    return (
+                        String::new(),
+                        "usage: kf self-update [--slug S] [--repo PATH] [--dry-run]\n".into(),
+                        2,
+                    )
+                }
+            },
+            "--dry-run" => dry_run = true,
+            _ => {
+                return (
+                    String::new(),
+                    "usage: kf self-update [--slug S] [--repo PATH] [--dry-run]\n".into(),
+                    2,
+                )
+            }
+        }
+    }
+    if !applies(slug.as_deref()) {
+        return (
+            "self-update: skipped (not a kaizenflow SP)\n".into(),
+            String::new(),
+            0,
+        );
+    }
+    let repo = repo.unwrap_or_else(default_repo);
+    let manifest_dir = repo.join("rust").join("kf");
+    if !manifest_dir.join("Cargo.toml").is_file() {
+        return (
+            String::new(),
+            format!(
+                "self-update: {} has no Cargo.toml\n",
+                manifest_dir.display()
+            ),
+            1,
+        );
+    }
+    let branch = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    if branch != "main" {
+        return (
+            String::new(),
+            format!(
+                "self-update: {} is on '{}', not main; install skipped\n",
+                repo.display(),
+                branch
+            ),
+            1,
+        );
+    }
+    let cargo_args = install_args(&manifest_dir);
+    if dry_run {
+        return (
+            format!("self-update: would run cargo {}\n", cargo_args.join(" ")),
+            String::new(),
+            0,
+        );
+    }
+    let status = Command::new("cargo")
+        .args(&cargo_args)
+        .current_dir(repo.join("rust"))
+        .status();
+    match status {
+        Ok(s) if s.success() => {
+            let head = git(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
+            (
+                format!("self-update: kf installed from main@{head}\n"),
+                String::new(),
+                0,
+            )
+        }
+        Ok(s) => (
+            String::new(),
+            format!(
+                "self-update: cargo install failed (rc {})\n",
+                s.code().unwrap_or(-1)
+            ),
+            1,
+        ),
+        Err(e) => (
+            String::new(),
+            format!("self-update: cargo not runnable: {e}\n"),
+            1,
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn applies_only_to_kaizenflow_slugs_or_none() {
+        assert!(applies(Some("kaizenflow-x-2026-12-04")));
+        assert!(applies(None));
+        assert!(!applies(Some("foodlister-x")));
+    }
+
+    #[test]
+    fn install_args_are_locked_and_forced() {
+        let a = install_args(Path::new("/r/rust/kf"));
+        assert_eq!(
+            a,
+            ["install", "--path", "/r/rust/kf", "--force", "--locked"]
+        );
+    }
+
+    #[test]
+    fn skips_foreign_slug() {
+        let (out, _, rc) = run(&["--slug".into(), "foodlister-a".into()]);
+        assert_eq!(rc, 0);
+        assert!(out.contains("skipped"));
+    }
+
+    #[test]
+    fn rejects_unknown_flag() {
+        assert_eq!(run(&["--x".into()]).2, 2);
+    }
+
+    #[test]
+    fn missing_manifest_fails() {
+        let (_, err, rc) = run(&[
+            "--slug".into(),
+            "kaizenflow-a".into(),
+            "--repo".into(),
+            "/nonexistent-xyz".into(),
+        ]);
+        assert_eq!(rc, 1);
+        assert!(err.contains("Cargo.toml"));
+    }
+}

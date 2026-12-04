@@ -89,7 +89,7 @@ def consume(path, out=print):
 
 
 def continuation_prompt(path):
-    return (f'Continua a conversa anterior: corre `python -I scripts/handoff.py --consume "{path}"` '
+    return (f'Continua a conversa anterior: corre `kf handoff --consume "{path}"` '
             "(lê o handoff e só depois o apaga) e segue o Próximo passo.")
 
 

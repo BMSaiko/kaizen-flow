@@ -38,7 +38,7 @@ def build_context(files: list[Path]) -> str:
     if not files:
         return ""
     first = files[0].as_posix()
-    text = (f'[handoff] Há um handoff por retomar. Antes de tudo, corre `python -I scripts/handoff.py --consume "{first}"` '
+    text = (f'[handoff] Há um handoff por retomar. Antes de tudo, corre `kf handoff --consume "{first}"` '
             "(lê o handoff e só depois o apaga) e segue o Próximo passo.")
     if files[1:]:
         text += " Outros pendentes: " + ", ".join(f.name for f in files[1:]) + "."
