@@ -106,7 +106,9 @@ def parse_permitir(value: str | None) -> list[str]:
 
 
 def _kf() -> str:
-    exe = os.environ.get("KF_BIN") or shutil.which("kf")
+    from kf_shim import kf_bin
+
+    exe = kf_bin()
     if not exe:
         raise RuntimeError("kf binary not found on PATH (set KF_BIN)")
     return exe
