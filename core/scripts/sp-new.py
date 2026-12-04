@@ -450,7 +450,7 @@ def main(argv=None):
         return 1
     if sizing:
         escalao = sp_escalao.classificar(args.ficheiros, args.risco, args.horas)
-        print(f"escalão proposto: {escalao} (sp-escalao.py)", file=sys.stderr)
+        print(f"escalão proposto: {escalao} (sp-escalao)", file=sys.stderr)
         if escalao != "pequena" and not args.program:
             print(f"aviso: escalão {escalao}; considera --program com --children: "
                   f"{sp_escalao.comando(escalao, args.project, args.slug or 'slug', args.priority or 'P2')}", file=sys.stderr)
@@ -483,4 +483,6 @@ def main(argv=None):
 if __name__ == "__main__":
     sys.path.insert(0, str(__import__("pathlib").Path(__import__("os").path.abspath(__file__)).parent))
     import kf_errlog
-    sys.exit(kf_errlog.executar("sp-new", main))
+    import kaizen_engine as _engine
+    import subprocess
+    sys.exit(kf_errlog.executar("sp-new", lambda: subprocess.run([_engine._kf(), "sp-new", *sys.argv[1:]]).returncode))

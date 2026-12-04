@@ -79,6 +79,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-gates-parse") => {
+            let (out, err, rc) = kf_sp::sp_gates::parse_json(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-forbidden") => match args.get(1) {
             Some(cmd) if args.len() == 2 => match kf_sp::gates::forbidden(cmd) {
                 Some(reason) => {

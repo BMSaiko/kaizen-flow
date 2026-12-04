@@ -144,3 +144,8 @@ def test_load_irmao_so_no_motor_continua_a_carregar_do_motor(tmp_path, monkeypat
     monkeypatch.setattr(ke, "HERE", motor)
     monkeypatch.setattr(sys, "argv", [str(tmp_path / "repo" / "scripts" / "script-ligado")])
     assert ke.load("so_do_motor").VALOR == 11
+
+
+def test_forbidden_delegates_to_kf():
+    assert ke.forbidden("git push --force") == "--force"
+    assert ke.forbidden("ls") is None

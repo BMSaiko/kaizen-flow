@@ -12,7 +12,7 @@ const PROJECT = "demo";
 
 // corre um comando no projeto de exemplo; falha (exceção) se o rc não for 0
 function run(cmd, args, cwd, label, okRcs = [0]) {
-  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", env: pyEnv() });
+  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", env: { ...pyEnv(), KF_BIN: findBinary() || "" } });
   if (!okRcs.includes(r.status)) throw new Error(`${label} falhou (rc ${r.status}): ${(r.stderr || r.stdout || "").trim()}`);
   for (const line of (r.stdout || "").split(/\r?\n/).filter(Boolean)) console.log(`    ${line}`);
   return r.stdout || "";

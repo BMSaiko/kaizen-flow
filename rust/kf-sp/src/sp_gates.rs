@@ -747,6 +747,41 @@ fn read_sp(path: &Path) -> std::io::Result<String> {
 
 type Out = (String, String, i32);
 
+pub fn parse_json(args: &[String]) -> Out {
+    let [path] = args else {
+        return (
+            String::new(),
+            "usage: kf sp-gates-parse <sp.md>\n".to_string(),
+            2,
+        );
+    };
+    let read = if path == "-" {
+        let mut buf = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf).and_then(|_| {
+            String::from_utf8(buf)
+                .map(|t| universal_newlines(&t))
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+        })
+    } else {
+        read_sp(Path::new(path))
+    };
+    match read {
+        Ok(text) => {
+            let gates = parse_run_gates(&text);
+            let doc = serde_json::json!({
+                "cmds": gates.iter().map(|g| g.cmd.clone()).collect::<Vec<_>>(),
+                "problems": gate_problems(&gates),
+            });
+            (format!("{doc}\n"), String::new(), 0)
+        }
+        Err(e) => (
+            String::new(),
+            format!("{path}: erro de leitura ({})\n", read_error_name(&e)),
+            2,
+        ),
+    }
+}
+
 fn tests_mode(repo: &str, sp_arg: Option<&str>, timeout: u64, roots: &[PathBuf]) -> Out {
     let mut sp_path: Option<PathBuf> = None;
     if let Some(arg) = sp_arg {
