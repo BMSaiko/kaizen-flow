@@ -8,3 +8,5 @@ coverage/
 .kaizen/estado/
 .hypothesis/
 rust/target/
+errors.jsonl
+errors.jsonl.*
