@@ -401,9 +401,7 @@ fn hook(
     }
     let limit = limit_from_env(env);
     if evento == "Stop" {
-        return stop(
-            payload, marker_dir, env, session_id, tokens, limit, transcript,
-        );
+        return stop(marker_dir, env, session_id, tokens, limit, transcript);
     }
     let mut loops: Vec<String> = Vec::new();
     if tokens as f64 >= limit.min(LOOP_LIMIT) as f64 * WARN_RATIO {
@@ -425,7 +423,13 @@ fn hook(
                 tokens_k = k(tokens),
                 limit_k = k(limit)
             );
-            Some(obj(vec![("systemMessage", s(texto))]))
+            Some(obj(vec![(
+                "hookSpecificOutput",
+                obj(vec![
+                    ("hookEventName", s(evento.to_string())),
+                    ("additionalContext", s(texto)),
+                ]),
+            )]))
         }
         _ => {
             if !claim(marker_dir, session_id, "limite") {
@@ -453,7 +457,6 @@ fn hook(
 
 /// `_stop`.
 fn stop(
-    payload: &Json,
     marker_dir: &Path,
     env: Option<&[(String, String)]>,
     session_id: &str,
@@ -461,12 +464,6 @@ fn stop(
     limit: i64,
     transcript: &str,
 ) -> Option<Json> {
-    if payload
-        .get("stop_hook_active")
-        .is_some_and(|b| matches!(b, Json::Bool(true)))
-    {
-        return None;
-    }
     let mut loops: Vec<String> = Vec::new();
     if tokens as f64 >= limit.min(LOOP_LIMIT) as f64 * WARN_RATIO {
         loops = loops_ativos(marker_dir, env, Some(session_id));

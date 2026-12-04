@@ -13,7 +13,7 @@
   },
   "golden": {
     "rc": 0,
-    "stdout": "",
+    "stdout": "{\"decision\": \"block\", \"reason\": \"[context-guard] Contexto 120K >= limite 100K. Acaba o passo em curso (nunca a meio de uma edi\\u00e7\\u00e3o ou teste) e corre /handoff em modo autom\\u00e1tico:\\nsem perguntar, escreve o handoff e lan\\u00e7a-o com `kf handoff --launch <ficheiro> --auto`.\"}\n",
     "ficheiros": {
       "t.jsonl": "7b2274797065223a2022617373697374616e74222c20226d657373616765223a207b227573616765223a207b22696e7075745f746f6b656e73223a203131393938302c202263616368655f726561645f696e7075745f746f6b656e73223a2031302c202263616368655f6372656174696f6e5f696e7075745f746f6b656e73223a2031307d7d7d0a",
       "tmp/.keep": ""

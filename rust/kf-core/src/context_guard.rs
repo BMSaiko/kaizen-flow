@@ -585,16 +585,12 @@ fn effective_limit(ctx: &Ctx, tokens: i128, limit: i128, session: &Value) -> (i1
 
 fn stop(
     ctx: &Ctx,
-    payload: &Value,
     session: &Value,
     sid: &str,
     tokens: i128,
     limit: i128,
     transcript: &str,
 ) -> R<Option<String>> {
-    if payload.get("stop_hook_active").is_some_and(py_truthy) {
-        return Ok(None);
-    }
     let (limit, loops) = effective_limit(ctx, tokens, limit, session);
     if tokens < limit || handoff_feito(transcript)? {
         return Ok(None);
@@ -645,7 +641,6 @@ pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
     if event.and_then(Value::as_str) == Some("Stop") {
         return stop(
             ctx,
-            payload,
             session,
             &sid,
             tokens,
@@ -665,7 +660,10 @@ pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
                 k(tokens),
                 k(limit)
             );
-            Ok(Some(format!("{{\"systemMessage\": {}}}", dumps_str(&msg))))
+            let event = event
+                .filter(|v| py_truthy(v))
+                .map_or_else(|| "\"UserPromptSubmit\"".to_string(), dumps);
+            Ok(Some(context_out(&event, &msg)))
         }
         _ => {
             if !claim(&ctx.marker_dir, &sid, "limite")? {
@@ -877,6 +875,52 @@ mod tests {
     }
 
     #[test]
+    fn replay_de_sessao_longa_forca_handoff_ate_ao_lancamento() {
+        let r = tmp();
+        let c = ctx(&r);
+        let t = r.join("t.jsonl");
+        let mut body = String::new();
+        let mut first_warning = None;
+        let mut blocks = 0;
+        for tokens in (10..=125).step_by(5).map(|k| k * 1000) {
+            body.push_str(&usage(tokens));
+            body.push_str("{\"type\": \"user\", \"message\": {\"content\": \"continua\"}}\n");
+            fs::write(&t, &body).unwrap();
+            let mk = |event: &str, extra: &str| -> Value {
+                serde_json::from_str(&format!("{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"{event}\"{extra}}}", dumps_str(&t.to_string_lossy()))).unwrap()
+            };
+            if let Some(out) = hook(&c, &mk("PostToolUse", "")).unwrap() {
+                if tokens < 100_000 {
+                    assert!(out.contains("additionalContext") && !out.contains("systemMessage"));
+                    first_warning.get_or_insert(tokens);
+                }
+            }
+            let stop = hook(&c, &mk("Stop", ", \"stop_hook_active\": true")).unwrap();
+            if tokens < 100_000 {
+                assert_eq!(stop, None, "{tokens}");
+            } else {
+                assert!(
+                    stop.unwrap().contains("\"decision\": \"block\""),
+                    "{tokens}"
+                );
+                blocks += 1;
+            }
+        }
+        assert_eq!(first_warning, Some(85_000));
+        assert_eq!(blocks, 6);
+        let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"kf sp-handoff --launch x.md --auto\"}}]}}\n";
+        body.push_str(call);
+        body.push_str(&usage(125_000));
+        fs::write(&t, &body).unwrap();
+        let p: Value = serde_json::from_str(&format!(
+            "{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"Stop\"}}",
+            dumps_str(&t.to_string_lossy())
+        ))
+        .unwrap();
+        assert_eq!(hook(&c, &p).unwrap(), None);
+    }
+
+    #[test]
     fn tokens_somam_os_tres_campos_e_ignoram_sidechain() {
         let r = tmp();
         let t = r.join("t.jsonl");
@@ -941,7 +985,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             out,
-            "{\"systemMessage\": \"[context-guard] contexto em 90K de 100K: handoff perto.\"}"
+            "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"[context-guard] contexto em 90K de 100K: handoff perto.\"}}"
         );
         assert_eq!(
             hook(&c, &payload(&r, 90_000, "PostToolUse", "")).unwrap(),
@@ -1142,14 +1186,14 @@ mod tests {
         let r = tmp();
         let c = ctx(&r);
         assert_eq!(hook(&c, &payload(&r, 1000, "Stop", "")).unwrap(), None);
-        assert_eq!(
-            hook(
-                &c,
-                &payload(&r, 120_000, "Stop", ", \"stop_hook_active\": true")
-            )
-            .unwrap(),
-            None
-        );
+        for extra in ["", ", \"stop_hook_active\": true"] {
+            for _ in 0..3 {
+                let out = hook(&c, &payload(&r, 120_000, "Stop", extra))
+                    .unwrap()
+                    .unwrap();
+                assert!(out.starts_with("{\"decision\": \"block\""));
+            }
+        }
         let out = hook(&c, &payload(&r, 120_000, "Stop", ""))
             .unwrap()
             .unwrap();
