@@ -355,7 +355,8 @@ fn program_creates_mother_and_children() {
 
 #[test]
 fn program_refuses_bad_children_without_creating() {
-    let cases: Vec<(Vec<(&str, Vec<&str>)>, &str)> = vec![
+    type Child<'a> = (&'a str, Vec<&'a str>);
+    let cases: Vec<(Vec<Child>, &str)> = vec![
         (vec![("a", vec!["x"])], "depende de 'x'"),
         (vec![("a", vec![]), ("a", vec![])], "repetido"),
         (vec![], "filhos"),
