@@ -381,10 +381,7 @@ pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
 fn pacote() -> PathBuf {
     match std::env::var("KAIZEN_FLOW_HOME") {
         Ok(v) if !v.is_empty() => PathBuf::from(v),
-        _ => PathBuf::from(std::env::var("HOME").unwrap_or_default())
-            .join("Documents")
-            .join("code")
-            .join("kaizen-flow"),
+        _ => PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".kaizen-flow"),
     }
 }
 
