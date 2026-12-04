@@ -64,6 +64,10 @@ class PlantadosTest(unittest.TestCase):
         self.assertEqual(len(t), 6, t)
         self.assertNotIn("outra.md", [x[1] for x in t])
 
+    def test_dependencia_de_crate_irma_nao_e_achado(self):
+        self.assertTrue(auditar.IMPORT.search('kf-ligados = { path = "../kf-ligados" }'))
+        self.assertFalse(auditar.IMPORT.search('let p = open("../segredo")'))
+
     def test_rc_e_relatorio(self):
         self.assertEqual(auditar.main(["--repo", str(self.d), "--no-baseline"]), 1)
 
