@@ -13,10 +13,10 @@ Regras que saíram do `SKILL.md` sem alteração de contrato. Prova, reflect por
 - **Perfil:** ler `perfil`/`max_tentativas`/`parar_se` no arranque e na paragem (`michi-perfis.md`).
 - **Worktree:** com `kf sb-worktree` (só no vault; noutro projeto, `git worktree add` num ramo próprio): `kf sb-worktree ensure <slug>` e editar pelo caminho absoluto da worktree (o guard bloqueia o checkout principal); `sp-move`/`sp-fechar` saltam sozinhos para ela; commits por fase lá; `merge` (recusa SP fora de Done, `--force` explícito) + `clean` só no fecho.
 - **Tab:** `python -I scripts/tab-title.py <slug>` (best-effort, rc 0; imprime `/rename <slug>`). Vale para a sessão nova do `/sp-handoff`.
-- **Programa (SP-mãe com filhos):** SP-mãe com filhos, ou filho com `parent:`: em manual `AskUserQuestion` «Iniciar os painéis do programa?»; Sim → `python -I scripts/sp-handoff.py --spawn <slug>...`. Em auto não pergunta.
+- **Programa (SP-mãe com filhos):** SP-mãe com filhos, ou filho com `parent:`: em manual `AskUserQuestion` «Iniciar os painéis do programa?»; Sim → `kf sp-handoff --spawn <slug>...`. Em auto não pergunta.
 - **Lock do SP:** depois do `--start`, `python -I scripts/sp-resume.py <slug> --lock --painel <painel>`; rc 1 = EC-029 (outro painel é dono): recusar e mostrar a mensagem. No fecho, na paragem final ou no handoff: `python -I scripts/sp-resume.py <slug> --unlock --painel <painel>`. Painel morto: `kaizen resume <slug>` ou `--unlock`.
 - **Checkpoint/rollback:** `scripts/michi-checkpoint.py save|restore` antes da DA e na paragem por gate (`michi-modo-auto.md` §Paragem).
-- **Sessão suja:** se o contexto já tem conversa anterior (não veio de `/clear` nem de handoff), um só AskUserQuestion: «Limpar e iniciar o SP em sessão nova?» + modo; com «sim», `python -I scripts/sp-handoff.py --launch <caminho>` (`--auto` se escolhido) e terminar o turno. Conta como suja qualquer sessão onde já correu trabalho (SP criado ou `/michi` anterior). SP com secções vazias (sem objetivo/passos) não é «nada a fazer»: entra no Grill (fase 1), nunca parar nem saltar o Arranque (passos 2-5, incluindo esta verificação).
+- **Sessão suja:** se o contexto já tem conversa anterior (não veio de `/clear` nem de handoff), um só AskUserQuestion: «Limpar e iniciar o SP em sessão nova?» + modo; com «sim», `kf sp-handoff --launch <caminho>` (`--auto` se escolhido) e terminar o turno. Conta como suja qualquer sessão onde já correu trabalho (SP criado ou `/michi` anterior). SP com secções vazias (sem objetivo/passos) não é «nada a fazer»: entra no Grill (fase 1), nunca parar nem saltar o Arranque (passos 2-5, incluindo esta verificação).
 - O {{userName}} pode parar após qualquer passo (`/stop`) e retomar (`/resume` ou novo `/michi` no mesmo contexto).
 
 ## Fase 1 — Grill
@@ -45,18 +45,18 @@ Depois da Review e antes do PR: README, MOC e CHANGELOG atualizados, ou `Docs: s
 
 ## Painéis
 
-Não há sub-agentes (`Agent`; sítio único da regra no michi, os outros ficheiros só apontam): o michi e todas as fases correm na sessão principal. Outra sessão é sempre um painel WezTerm com `claude` próprio: `sp-handoff.py --spawn` (um painel por SP), `sp-autor.py` (preencher um SP) ou `--painel`. Cada painel commita na sua worktree e reporta o estado em ficheiro, nunca por mensagem:
+Não há sub-agentes (`Agent`; sítio único da regra no michi, os outros ficheiros só apontam): o michi e todas as fases correm na sessão principal. Outra sessão é sempre um painel WezTerm com `claude` próprio: `kf sp-handoff --spawn` (um painel por SP), `sp-autor.py` (preencher um SP) ou `--painel`. Cada painel commita na sua worktree e reporta o estado em ficheiro, nunca por mensagem:
 
 - `kf sp-estado <slug> done|pergunta|bloqueado|falhou --msg "<texto>"` (o `sp-autor` usa a chave `sp-autor-<slug>` na fila `sp-autor`); antes de parar a meio, gravar `## Progresso` no SP.
 - O principal (ou o {{userName}}) lê com `kf sp-estado --listar`: `pergunta` → `AskUserQuestion` e a resposta vai ao painel pelo {{userName}}; `done` → propor `kf sb-worktree merge <slug>` (automático com `commit: auto`); `bloqueado`/`falhou` → resumo ao {{userName}}.
 
-Num painel lançado com `--spawn`: sem merge nem `clean` (faz quem lança o programa, ou o {{userName}} no terminal); o SP seguinte abre com novo `sp-handoff.py --spawn` e o fecho em auto segue `michi-modo-auto.md` §Fecho.
+Num painel lançado com `--spawn`: sem merge nem `clean` (faz quem lança o programa, ou o {{userName}} no terminal); o SP seguinte abre com novo `kf sp-handoff --spawn` e o fecho em auto segue `michi-modo-auto.md` §Fecho.
 
 ## Contexto (context-guard)
 
 Se aparecer `[context-guard] Contexto … >= limite`: acabar o passo em curso (nunca a meio de uma edição ou teste) e correr em modo automático (`--launch --auto`, sem perguntar) o handoff que o aviso nomear: `/sp-handoff` se a sessão correu `/michi <SP>`, `/handoff` se é conversa livre.
 
-**Passagem de sessão num SP em Doing = só `sp-handoff`** (nunca `/handoff` nem `/clear` à mão). Antes dela, `/reflect fase <SP>` escreve `Reflect <fase>: ...` em `## Reflect` do SP; sem essa linha `sp-handoff.py --write|--launch` recusa («falta Reflect da fase <fase>»). A fase vem de `--fase` ou da última linha `Fase: <nome>` de `## Progresso` (sem fase conhecida não há gate; pôr sempre `Fase:` no progresso). `--sem-reflect` é só do {{userName}} e regista a exceção em `## Progresso`. `/handoff` fica para conversa livre, sem SP em Doing.
+**Passagem de sessão num SP em Doing = só `sp-handoff`** (nunca `/handoff` nem `/clear` à mão). Antes dela, `/reflect fase <SP>` escreve `Reflect <fase>: ...` em `## Reflect` do SP; sem essa linha `kf sp-handoff --write|--launch` recusa («falta Reflect da fase <fase>»). A fase vem de `--fase` ou da última linha `Fase: <nome>` de `## Progresso` (sem fase conhecida não há gate; pôr sempre `Fase:` no progresso). `--sem-reflect` é só do {{userName}} e regista a exceção em `## Progresso`. `/handoff` fica para conversa livre, sem SP em Doing.
 
 | Gatilho | Modo | Regras |
 |---|---|---|

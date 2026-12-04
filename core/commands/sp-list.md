@@ -17,7 +17,7 @@ Se houver SPs listados, a seguir à saída abrir um seletor com AskUserQuestion 
    - **Passo 1, projeto**: opções = projetos com SPs elegíveis, `description` = nº de SPs (e quantos Doing). Se houver mais de 4 projetos: 3 projetos + `Mais →`. Se houver só 1 projeto, saltar este passo.
    - **Passo 2, SP**: SPs elegíveis desse projeto, pela ordem da listagem. Cada opção: `label` = slug, `description` = `▶ Doing`/`○ TODO`, prioridade, idade (e `aguarda: …` se houver). Até 4 SPs numa página; com mais de 4: 3 SPs + `Mais →` (página seguinte; na última volta ao início).
 3. `Mais →` (em qualquer passo): repetir o AskUserQuestion com a página seguinte, sem voltar a listar. "Other" já existe por omissão para escrever um slug.
-4. SP escolhido: obter o caminho absoluto (o mesmo que a listagem usa) e seguir os passos 4 e 5 do `/sp-handoff` (bloco `/michi <caminho>` + pergunta sim/não + `sp-handoff.py --launch`), **sem escrever progresso** (a sessão atual não trabalhou nele).
+4. SP escolhido: obter o caminho absoluto (o mesmo que a listagem usa) e seguir os passos 4 e 5 do `/sp-handoff` (bloco `/michi <caminho>` + pergunta sim/não + `kf sp-handoff --launch`), **sem escrever progresso** (a sessão atual não trabalhou nele).
 5. Se o SP escolhido estiver em TODO, avisar que o `/michi` o começa a trabalhar mas não o move para Doing (isso é `kf sp-move`, só com ordem do {{userName}}).
 
 A listagem em si é só leitura: nunca mover nem editar SPs, nunca `git commit`.
