@@ -143,3 +143,7 @@ Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, n
 ## 37. git pelo PowerShell
 
 - `error: cannot spawn sh` (push pede Username; hook `cannot spawn .githooks/pre-commit`): o PATH só tem `Git\mingw64\bin`, sem pasta com `sh.exe`. Correção durável (o user corre): acrescentar `C:\Program Files\Git\bin` ao PATH do utilizador e abrir shell nova; até lá, git pelo Git Bash.
+
+## 38. Base do PR noutro repo
+
+- O código vive num repo e o SP noutro: confirmar a base com `gh repo view --json defaultBranchRef` antes do primeiro PR (o kaizen-flow usa `main`, o vault `master`); `gh pr create --base master` falha à primeira.
