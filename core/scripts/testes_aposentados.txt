@@ -34,3 +34,4 @@ core/scripts/test_sp_resume.py  # portado para kf-sp (cargo) com o sp-resume.py
 core/scripts/test_falha_journal_disco.py  # journal e quarentena portados para kf-sp (cargo); lock e heartbeat cobertos em kf-disco
 core/scripts/test_falha_performance.py  # medições de checkpoint e pré-voo portadas para kf-sp (cargo)
 tests/resume.test.js = 7  # init instala sp-resume.py removido: o script foi portado para kf sp-resume
+core/scripts/test_propriedades.py = 13  # propriedades do checkpoint/journal portadas para kf-sp (cargo, bytes arbitrários e truncagens)
