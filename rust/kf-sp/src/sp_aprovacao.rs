@@ -53,7 +53,11 @@ pub fn write_fields(path: &Path, fields: &[(&str, String)]) -> Result<bool, Stri
     let first = &lines[0];
     let eol = {
         let tail = &first[first.trim_end_matches(['\r', '\n']).len()..];
-        if tail.is_empty() { "\n".to_string() } else { tail.to_string() }
+        if tail.is_empty() {
+            "\n".to_string()
+        } else {
+            tail.to_string()
+        }
     };
     for (key, value) in fields {
         let new = format!("{key}: {value}{eol}");
@@ -91,7 +95,10 @@ mod tests {
 
     #[test]
     fn eight_sections_needs_all_bodies() {
-        let full: String = (1..=8).map(|n| format!("## {n}. S\ntexto {n}\n")).collect::<Vec<_>>().join("\n");
+        let full: String = (1..=8)
+            .map(|n| format!("## {n}. S\ntexto {n}\n"))
+            .collect::<Vec<_>>()
+            .join("\n");
         assert!(eight_sections(&full));
         assert!(!eight_sections(&full.replace("texto 5", "")));
         assert!(!eight_sections("# corpo\n"));
@@ -102,7 +109,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kf-aprov-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let p = dir.join("a.md");
-        fs::write(&p, "---\r\nslug: a\r\nupdated: 2026-01-01T00:00:00Z\r\n---\r\ncorpo\r\n").unwrap();
+        fs::write(
+            &p,
+            "---\r\nslug: a\r\nupdated: 2026-01-01T00:00:00Z\r\n---\r\ncorpo\r\n",
+        )
+        .unwrap();
         assert!(write_fields(&p, &[("grill", "2".to_string())]).unwrap());
         let raw = fs::read_to_string(&p).unwrap();
         assert!(raw.contains("grill: 2\r\n") && !raw.contains("updated: 2026-01-01"));

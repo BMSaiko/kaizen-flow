@@ -1,0 +1,303 @@
+use kf_orq::sp_fechar::{
+    avisos, changed_paths, clear_state, close, falta_docs, in_queue_at, next_step, out_of_sync,
+    register_waiver, worktree_hint, Opts,
+};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const PROOF: &str =
+    "## Prova de done\n\nok\n\n## Reflect\n\nReflect A: ok\n\n## Docs\n\nREADME atualizado\n";
+
+fn tmp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("kf-sp-fechar-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let ok = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok, "git {args:?}");
+}
+
+fn make_sp(
+    dir: &Path,
+    folder: &str,
+    slug: &str,
+    gate: &str,
+    extra_head: &str,
+    body: &str,
+) -> PathBuf {
+    let path = dir.join(format!("demo/sp/{folder}/{slug}.md"));
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let gates = if gate.is_empty() {
+        String::new()
+    } else {
+        format!("gates:\n  - cmd: {gate}\n")
+    };
+    std::fs::write(
+        &path,
+        format!("---\nstatus: {folder}\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: {slug}\nproject: demo\n{gates}{extra_head}---\n# {slug}\n\n{body}"),
+    )
+    .unwrap();
+    path
+}
+
+fn opts(dir: &Path, waiver: Option<&str>) -> Opts {
+    Opts {
+        project: Some("demo".to_string()),
+        next: false,
+        msg: None,
+        budget: false,
+        commit: false,
+        tests: false,
+        waiver: waiver.map(str::to_string),
+        commit_dir: dir.to_path_buf(),
+    }
+}
+
+fn joined(lines: &[String]) -> String {
+    lines.join("\n")
+}
+
+#[test]
+fn missing_proof_and_reflect_blocks() {
+    let d = tmp("blocks");
+    let p = make_sp(&d, "Doing", "a", "true", "", "## Docs\n\nok\n");
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 1);
+    assert!(joined(&lines).contains("sem prova/reflect"));
+    assert!(p.exists());
+}
+
+#[test]
+fn waiver_records_dispensation_and_closes() {
+    let d = tmp("waiver");
+    make_sp(&d, "Doing", "a", "true", "", "## Docs\n\nok\n");
+    let (rc, lines) = close(&d, "a", &opts(&d, Some("teste"))).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    let done = d.join("demo/sp/Done/a.md");
+    assert!(done.exists());
+    let text = std::fs::read_to_string(done).unwrap();
+    assert!(text.contains("## Dispensa de prova/reflect"));
+    assert!(text.contains(": teste"));
+}
+
+#[test]
+fn complete_sp_closes_without_waiver() {
+    let d = tmp("complete");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(d.join("demo/sp/Done/a.md").exists());
+    assert!(!d.join("demo/sp/Doing/a.md").exists());
+    assert!(!std::fs::read_to_string(d.join("demo/sp/Done/a.md"))
+        .unwrap()
+        .contains("Dispensa"));
+}
+
+#[test]
+fn red_gate_does_not_move() {
+    let d = tmp("red");
+    make_sp(&d, "Doing", "a", "false", "", PROOF);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 1);
+    assert!(joined(&lines).contains("gate vermelho"));
+    assert!(d.join("demo/sp/Doing/a.md").exists());
+}
+
+#[test]
+fn sp_outside_doing_is_error() {
+    let d = tmp("todo");
+    make_sp(&d, "TODO", "a", "true", "", PROOF);
+    let e = close(&d, "a", &opts(&d, None)).unwrap_err();
+    assert!(e.contains("não em Doing"));
+    assert!(e.contains("kf sp-move a doing"));
+}
+
+#[test]
+fn not_found_suggests_sp_list() {
+    let d = tmp("nf");
+    std::fs::create_dir_all(d.join("demo/sp/Doing")).unwrap();
+    let e = close(&d, "ghost", &opts(&d, None)).unwrap_err();
+    assert!(e.contains("não encontrado"));
+    assert!(e.contains("sp-list.py"));
+}
+
+#[test]
+fn wrong_project_is_not_found() {
+    let d = tmp("proj");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    let mut o = opts(&d, None);
+    o.project = Some("other".to_string());
+    assert!(close(&d, "a", &o).is_err());
+}
+
+#[test]
+fn docs_rules() {
+    let base = "## Prova de done\n\nok\n";
+    assert_eq!(falta_docs(base).len(), 1);
+    assert!(falta_docs(&format!("{base}\n## Docs\n\nfeito\n")).is_empty());
+    assert!(falta_docs("## Prova de done\n\nDocs: README ok\n").is_empty());
+    assert!(falta_docs("## Prova de done\n\nDocs: skip — sem mudança\n").is_empty());
+    assert_eq!(falta_docs("## Prova de done\n\nDocs: skip\n").len(), 1);
+}
+
+#[test]
+fn missing_docs_blocks_even_with_waiver() {
+    let d = tmp("docs");
+    make_sp(&d, "Doing", "a", "true", "", "");
+    let (rc, lines) = close(&d, "a", &opts(&d, Some("teste"))).unwrap();
+    assert_eq!(rc, 1);
+    assert!(joined(&lines).contains("fase Docs"));
+}
+
+#[test]
+fn warnings_proof_and_reflect() {
+    assert_eq!(avisos("").len(), 2);
+    assert!(avisos("## Prova de done\n\nx\n\n## Reflect\n\nReflect A: ok\n").is_empty());
+    assert!(avisos("## Prova de done\n\nx\n\n## Reflect\n\n- Reflect B: ok\n").is_empty());
+    assert_eq!(
+        avisos("## Prova de done\n\nx\n\n## Reflect\n\nnote: Reflect A\n").len(),
+        1
+    );
+}
+
+#[test]
+fn waiver_preserves_crlf() {
+    let d = tmp("crlf");
+    let f = d.join("x.md");
+    std::fs::write(&f, "a\r\nb\r\n").unwrap();
+    register_waiver(&f, "r").unwrap();
+    let t = std::fs::read_to_string(&f).unwrap();
+    assert!(t.contains("## Dispensa de prova/reflect\r\n"));
+}
+
+#[test]
+fn changed_paths_skips_staged_delete_commit_and_secrets() {
+    let d = tmp("paths");
+    git(&d, &["init", "-q"]);
+    git(&d, &["config", "user.email", "t@t"]);
+    git(&d, &["config", "user.name", "t"]);
+    std::fs::write(d.join("gone.txt"), "x").unwrap();
+    git(&d, &["add", "gone.txt"]);
+    git(&d, &["commit", "-qm", "i"]);
+    git(&d, &["rm", "-q", "gone.txt"]);
+    std::fs::write(d.join("keep.txt"), "x").unwrap();
+    std::fs::write(d.join("COMMIT_1.md"), "x").unwrap();
+    std::fs::write(d.join(".env"), "x").unwrap();
+    assert_eq!(changed_paths(&d), vec!["keep.txt".to_string()]);
+}
+
+#[test]
+fn worktree_hint_only_in_linked_worktree() {
+    let d = tmp("wt");
+    git(&d, &["init", "-q"]);
+    git(&d, &["config", "user.email", "t@t"]);
+    git(&d, &["config", "user.name", "t"]);
+    git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
+    assert!(worktree_hint(&d, "s").is_none());
+    let w = d.join("linked");
+    git(
+        &d,
+        &["worktree", "add", "-q", "-b", "b", w.to_str().unwrap()],
+    );
+    let h = worktree_hint(&w, "s").unwrap();
+    assert!(h.contains("kf sb-worktree merge s"));
+}
+
+#[test]
+fn clear_state_removes_files_once() {
+    let d = tmp("state");
+    let base = d.join(".kaizen/estado");
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("s.json"), "{}").unwrap();
+    std::fs::write(base.join("s.journal.jsonl"), "").unwrap();
+    let out = clear_state("s", &[d.as_path(), d.as_path()]);
+    assert_eq!(out.len(), 1);
+    assert!(out[0].contains("s.json") && out[0].contains("s.journal.jsonl"));
+    assert!(clear_state("s", &[d.as_path()]).is_empty());
+}
+
+#[test]
+fn close_clears_sp_state() {
+    let d = tmp("closestate");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    let base = d.join(".kaizen/estado");
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("a.json"), "{}").unwrap();
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0);
+    assert!(joined(&lines).contains("ESTADO: limpo a.json"));
+    assert!(!base.join("a.json").exists());
+}
+
+#[test]
+fn queue_only_with_registered_session() {
+    let d = tmp("queue");
+    assert!(!in_queue_at("s", &d));
+    let f = d.join(".claude/sp-fila/x");
+    std::fs::create_dir_all(&f).unwrap();
+    std::fs::write(f.join("fila.json"), "{\"sessoes\":{\"s\":{}}}").unwrap();
+    assert!(in_queue_at("s", &d));
+    assert!(!in_queue_at("t", &d));
+}
+
+#[test]
+fn next_step_sibling_and_last_child() {
+    let d = tmp("next");
+    make_sp(&d, "Doing", "a", "", "parent: m\n", "");
+    make_sp(&d, "TODO", "b", "", "parent: m\ndepends_on: [a]\n", "");
+    let n = next_step(&d, "a", "demo", false);
+    assert!(n.starts_with("PRÓXIMO FILHO: b"), "{n}");
+    std::fs::remove_file(d.join("demo/sp/TODO/b.md")).unwrap();
+    make_sp(&d, "Done", "b", "", "parent: m\n", "");
+    let n = next_step(&d, "a", "demo", false);
+    assert!(n.starts_with("ÚLTIMO FILHO: fechar a mãe m"), "{n}");
+}
+
+#[test]
+fn next_step_without_parent_and_in_queue() {
+    let d = tmp("nextq");
+    make_sp(&d, "Doing", "a", "", "", "");
+    assert!(next_step(&d, "a", "demo", false).is_empty());
+    assert!(next_step(&d, "a", "demo", true).starts_with("FILA:"));
+}
+
+#[test]
+fn sync_uses_kaizen_source_not_cwd_scripts() {
+    let d = tmp("sync");
+    let pkg = d.join("pkg");
+    std::fs::create_dir_all(pkg.join("core/scripts")).unwrap();
+    git(&pkg, &["init", "-q"]);
+    let vault = d.join("vault");
+    std::fs::create_dir_all(&vault).unwrap();
+    git(&vault, &["init", "-q"]);
+    assert!(!vault.join("scripts").exists());
+    std::env::set_var("KAIZEN_SOURCE", &pkg);
+    let msg = out_of_sync(&vault, true);
+    std::env::remove_var("KAIZEN_SOURCE");
+    assert!(!msg.contains("por ligar"), "{msg}");
+}
+
+#[test]
+fn sync_blocks_on_dirty_clone() {
+    let d = tmp("dirty");
+    let pkg = d.join("pkg");
+    std::fs::create_dir_all(pkg.join("core/scripts")).unwrap();
+    git(&pkg, &["init", "-q"]);
+    std::fs::write(pkg.join("dirty.txt"), "x").unwrap();
+    let vault = d.join("vault");
+    std::fs::create_dir_all(&vault).unwrap();
+    git(&vault, &["init", "-q"]);
+    std::env::set_var("KAIZEN_SOURCE", &pkg);
+    let msg = out_of_sync(&vault, true);
+    std::env::remove_var("KAIZEN_SOURCE");
+    assert!(msg.contains("clone kaizen-flow sujo"), "{msg}");
+}

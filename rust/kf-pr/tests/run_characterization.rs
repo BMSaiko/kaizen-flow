@@ -98,7 +98,10 @@ fn pr_corpo_characterization() {
     assert!(!out.contains('{') && !out.contains("Co-Authored-By"));
 
     reset_log(&env);
-    let (_, _, rc) = env.run(env.sp("auto", "APROVADO", ""), &["--criar", "--base", "main"]);
+    let (_, _, rc) = env.run(
+        env.sp("auto", "APROVADO", ""),
+        &["--criar", "--base", "main"],
+    );
     assert_eq!(rc, 0);
     let gh = env.log("gh.log");
     assert!(gh.starts_with("pr create --base main --title demo --body "));
@@ -127,9 +130,30 @@ fn pr_corpo_characterization() {
     assert!(env.log("gh.log").starts_with("pr create"));
 
     reset_log(&env);
-    assert_eq!(env.run(env.sp("pergunta", "APROVADO", ""), &["--criar", "--base", "main"]).2, 3);
-    assert_eq!(env.run(env.sp("nunca", "APROVADO", ""), &["--criar", "--base", "main"]).2, 4);
-    assert_eq!(env.run(env.sp("auto", "ESCALAR", ""), &["--criar", "--base", "main"]).2, 2);
+    assert_eq!(
+        env.run(
+            env.sp("pergunta", "APROVADO", ""),
+            &["--criar", "--base", "main"]
+        )
+        .2,
+        3
+    );
+    assert_eq!(
+        env.run(
+            env.sp("nunca", "APROVADO", ""),
+            &["--criar", "--base", "main"]
+        )
+        .2,
+        4
+    );
+    assert_eq!(
+        env.run(
+            env.sp("auto", "ESCALAR", ""),
+            &["--criar", "--base", "main"]
+        )
+        .2,
+        2
+    );
     assert!(env.log("gh.log").is_empty());
 
     let (out, err, rc) = env.run(
@@ -157,7 +181,11 @@ fn pr_corpo_characterization() {
     assert!(out.contains("`proofs/dry-run.txt`") && out.contains("`python -I x.py`"));
 
     let (out, _, _) = env.run(
-        env.sp("auto", "APROVADO", "\nCo-Authored-By: bot\nGenerated with tool\n"),
+        env.sp(
+            "auto",
+            "APROVADO",
+            "\nCo-Authored-By: bot\nGenerated with tool\n",
+        ),
         &[],
     );
     assert!(!out.contains("Co-Authored-By") && !out.contains("Generated with"));

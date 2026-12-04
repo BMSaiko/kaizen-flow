@@ -10,5 +10,6 @@ pub mod pr_watch;
 pub mod proc;
 pub mod release;
 pub mod self_update;
+pub mod sp_fechar;
 pub mod sp_move;
 pub mod term_ls;

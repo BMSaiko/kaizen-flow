@@ -14,7 +14,11 @@ fn mother<'a>(sps: &'a [Sp], slug: &str, project: &str) -> Result<(&'a Sp, Strin
         .filter(|s| s.slug == slug && (project.is_empty() || s.project == project))
         .collect();
     let sp = match found.len() {
-        0 => return Err(format!("SP '{slug}' não encontrado; ver scripts/sp-list.py")),
+        0 => {
+            return Err(format!(
+                "SP '{slug}' não encontrado; ver scripts/sp-list.py"
+            ))
+        }
         1 => found[0],
         _ => return Err(format!("SP '{slug}' ambíguo; usar --project")),
     };
@@ -31,7 +35,11 @@ fn mother<'a>(sps: &'a [Sp], slug: &str, project: &str) -> Result<(&'a Sp, Strin
 pub fn read(root: &Path, slug: &str, project: &str) -> Result<String, String> {
     let loc = locate(root, slug);
     let (_, mode) = mother(&loc.sps, slug, project)?;
-    Ok(if mode.is_empty() { "por escolher".to_string() } else { mode })
+    Ok(if mode.is_empty() {
+        "por escolher".to_string()
+    } else {
+        mode
+    })
 }
 
 pub fn write(root: &Path, slug: &str, mode: &str, project: &str) -> Result<String, String> {
@@ -49,13 +57,27 @@ pub fn write(root: &Path, slug: &str, mode: &str, project: &str) -> Result<Strin
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
-        Opt { nome: "project", valor: true, obrigatoria: false },
-        Opt { nome: "root", valor: true, obrigatoria: false },
+        Opt {
+            nome: "project",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "root",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
     let a = match parse_args(args, &opts, &["slug", "modo"], 1, 2) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
-        Err(e) => return (String::new(), format!("{USAGE}sp-execucao.py: error: {e}\n"), 2),
+        Err(e) => {
+            return (
+                String::new(),
+                format!("{USAGE}sp-execucao.py: error: {e}\n"),
+                2,
+            )
+        }
     };
     let explicit_root = a.get("root").map(PathBuf::from);
     let root = explicit_root.clone().unwrap_or_else(default_root);

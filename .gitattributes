@@ -1,4 +1,4 @@
 # sha256 dos .py marcados rust (docs/rust-migracao.md) tem de ser igual em todos os SO
 core/scripts/*.py text eol=lf
 # fixture CRLF do teste de preservação de EOL (test_bibliotecas_contrato): manter CRLF em todos os SO
-core/scripts/fixtures/bibliotecas/modelos/com-avisos/agents/rev.md text eol=crlf
+core/scripts/fixtures/bibliotecas/modelos/com-avisos/agents/rev.md -text

@@ -239,7 +239,11 @@ fn sp_gates_modos_cli_resolves_slug_and_reports_errors() {
 fn sp_gates_parse_json_lists_cmds_and_problems() {
     let d = tmp("parsejson");
     let f = d.join("sp.md");
-    std::fs::write(&f, "---\ngates:\n  - cmd: echo a\n  - cmd: echo a\n  - cmd: git reset --hard\n---\n").unwrap();
+    std::fs::write(
+        &f,
+        "---\ngates:\n  - cmd: echo a\n  - cmd: echo a\n  - cmd: git reset --hard\n---\n",
+    )
+    .unwrap();
     let (out, _, rc) = parse_json(&[f.display().to_string()]);
     assert_eq!(rc, 0);
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();

@@ -72,14 +72,32 @@ fn cleanup(e: &Env) {
 #[test]
 fn defaults_by_destination() {
     let e = env("dest", &["atlas", "kaizen", "kaizenflow"]);
-    assert_eq!(rc(&run(&e, &["--project", "atlas", "--slug", "a", "--priority", "P2"])), 0);
+    assert_eq!(
+        rc(&run(
+            &e,
+            &["--project", "atlas", "--slug", "a", "--priority", "P2"]
+        )),
+        0
+    );
     let t = only(&e, "atlas");
     assert!(t.contains("\nmodo: auto\n"));
     assert!(t.contains("commit: auto\npush: auto\npr: auto\nmerge: nunca\n"));
-    assert_eq!(rc(&run(&e, &["--project", "kaizen", "--slug", "a", "--priority", "P2"])), 0);
+    assert_eq!(
+        rc(&run(
+            &e,
+            &["--project", "kaizen", "--slug", "a", "--priority", "P2"]
+        )),
+        0
+    );
     let t = only(&e, "kaizen");
     assert!(t.contains("commit: auto\npush: auto\npr: nunca\n") && !t.contains("merge: auto"));
-    assert_eq!(rc(&run(&e, &["--project", "kaizenflow", "--slug", "a", "--priority", "P2"])), 0);
+    assert_eq!(
+        rc(&run(
+            &e,
+            &["--project", "kaizenflow", "--slug", "a", "--priority", "P2"]
+        )),
+        0
+    );
     assert!(only(&e, "kaizenflow").contains("pr: auto\nmerge: auto\n"));
     cleanup(&e);
 }
@@ -87,39 +105,119 @@ fn defaults_by_destination() {
 #[test]
 fn explicit_flags_win_and_downgrade_derived() {
     let e = env("flags", &["kaizenflow"]);
-    let o = run(&e, &["--project", "kaizenflow", "--slug", "a", "--priority", "P2", "--modo", "manual", "--commit", "pergunta", "--pr", "nunca"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "kaizenflow",
+            "--slug",
+            "a",
+            "--priority",
+            "P2",
+            "--modo",
+            "manual",
+            "--commit",
+            "pergunta",
+            "--pr",
+            "nunca",
+        ],
+    );
     assert_eq!(rc(&o), 0);
     let t = only(&e, "kaizenflow");
-    assert!(t.contains("\nmodo: manual\n") && t.contains("commit: pergunta\n") && t.contains("pr: nunca\n"));
+    assert!(
+        t.contains("\nmodo: manual\n")
+            && t.contains("commit: pergunta\n")
+            && t.contains("pr: nunca\n")
+    );
     assert!(!t.contains("merge: auto"));
     cleanup(&e);
     let e = env("push", &["kaizenflow"]);
-    assert_eq!(rc(&run(&e, &["--project", "kaizenflow", "--slug", "a", "--priority", "P2", "--push", "pergunta"])), 0);
+    assert_eq!(
+        rc(&run(
+            &e,
+            &[
+                "--project",
+                "kaizenflow",
+                "--slug",
+                "a",
+                "--priority",
+                "P2",
+                "--push",
+                "pergunta"
+            ]
+        )),
+        0
+    );
     let t = only(&e, "kaizenflow");
-    assert!(t.contains("push: pergunta\n") && t.contains("pr: nunca\n") && t.contains("merge: nunca\n"));
+    assert!(
+        t.contains("push: pergunta\n") && t.contains("pr: nunca\n") && t.contains("merge: nunca\n")
+    );
     cleanup(&e);
 }
 
 #[test]
 fn invalid_merge_and_modo_exit_nonzero() {
     let e = env("bad", &["atlas"]);
-    let o = run(&e, &["--project", "atlas", "--slug", "a", "--priority", "P2", "--merge", "talvez"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--slug",
+            "a",
+            "--priority",
+            "P2",
+            "--merge",
+            "talvez",
+        ],
+    );
     assert_ne!(rc(&o), 0);
     assert!(err(&o).contains("merge"));
-    let o = run(&e, &["--project", "atlas", "--slug", "a", "--priority", "P2", "--modo", "x"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--slug",
+            "a",
+            "--priority",
+            "P2",
+            "--modo",
+            "x",
+        ],
+    );
     assert_ne!(rc(&o), 0);
     assert!(err(&o).contains("modo"));
-    assert!(std::fs::read_dir(e.root.join("atlas/sp/TODO")).unwrap().next().is_none());
+    assert!(std::fs::read_dir(e.root.join("atlas/sp/TODO"))
+        .unwrap()
+        .next()
+        .is_none());
     cleanup(&e);
 }
 
 #[test]
 fn destinos_override_in_config_json() {
     let e = env("cfg", &["meu", "atlas"]);
-    std::fs::write(e.repo.join("kaizen.config.json"), r#"{"destinos": {"meu": "repo", "atlas": "vault"}}"#).unwrap();
-    assert_eq!(rc(&run(&e, &["--project", "meu", "--slug", "a", "--priority", "P2"])), 0);
+    std::fs::write(
+        e.repo.join("kaizen.config.json"),
+        r#"{"destinos": {"meu": "repo", "atlas": "vault"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        rc(&run(
+            &e,
+            &["--project", "meu", "--slug", "a", "--priority", "P2"]
+        )),
+        0
+    );
     assert!(only(&e, "meu").contains("pr: auto\n"));
-    assert_eq!(rc(&run(&e, &["--project", "atlas", "--slug", "a", "--priority", "P2"])), 0);
+    assert_eq!(
+        rc(&run(
+            &e,
+            &["--project", "atlas", "--slug", "a", "--priority", "P2"]
+        )),
+        0
+    );
     assert!(only(&e, "atlas").contains("pr: nunca\n"));
     cleanup(&e);
 }
@@ -127,17 +225,47 @@ fn destinos_override_in_config_json() {
 #[test]
 fn program_inherits_defaults_without_warning_and_manual_warns() {
     let e = env("prog", &["atlas"]);
-    let o = run(&e, &["--project", "atlas", "--program", "prog", "--children", "a,b:a", "--priority", "P2"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--program",
+            "prog",
+            "--children",
+            "a,b:a",
+            "--priority",
+            "P2",
+        ],
+    );
     assert_eq!(rc(&o), 0);
     assert_eq!(out(&o).lines().count(), 3);
     assert!(!err(&o).contains("aviso"));
     for f in std::fs::read_dir(e.root.join("atlas/sp/TODO")).unwrap() {
         let t = std::fs::read_to_string(f.unwrap().path()).unwrap();
-        assert!(t.contains("\nmodo: auto\n") && t.contains("commit: auto") && t.contains("merge: nunca"));
+        assert!(
+            t.contains("\nmodo: auto\n")
+                && t.contains("commit: auto")
+                && t.contains("merge: nunca")
+        );
     }
     cleanup(&e);
     let e = env("progm", &["atlas"]);
-    let o = run(&e, &["--project", "atlas", "--program", "prog", "--children", "a,b", "--priority", "P2", "--modo", "manual"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--program",
+            "prog",
+            "--children",
+            "a,b",
+            "--priority",
+            "P2",
+            "--modo",
+            "manual",
+        ],
+    );
     assert_eq!(rc(&o), 0);
     assert!(err(&o).contains("aviso") && err(&o).contains("manual"));
     cleanup(&e);
@@ -146,7 +274,17 @@ fn program_inherits_defaults_without_warning_and_manual_warns() {
 #[test]
 fn program_without_children_or_slug_fails() {
     let e = env("noargs", &["atlas"]);
-    let o = run(&e, &["--project", "atlas", "--program", "prog", "--priority", "P2"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--program",
+            "prog",
+            "--priority",
+            "P2",
+        ],
+    );
     assert_eq!(rc(&o), 1);
     assert!(err(&o).contains("--children"));
     let o = run(&e, &["--project", "atlas", "--priority", "P2"]);
@@ -158,11 +296,35 @@ fn program_without_children_or_slug_fails() {
 #[test]
 fn sizing_proposes_escalao_and_defaults_to_p2() {
     let e = env("size", &["atlas"]);
-    let o = run(&e, &["--project", "atlas", "--slug", "abc", "--ficheiros", "2", "--horas", "1"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--slug",
+            "abc",
+            "--ficheiros",
+            "2",
+            "--horas",
+            "1",
+        ],
+    );
     assert_eq!(rc(&o), 0);
     assert!(err(&o).contains("escalão proposto: pequena"));
     assert!(only(&e, "atlas").contains("priority: P2"));
-    let o = run(&e, &["--project", "atlas", "--slug", "big", "--ficheiros", "20", "--horas", "10"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--slug",
+            "big",
+            "--ficheiros",
+            "20",
+            "--horas",
+            "10",
+        ],
+    );
     assert!(err(&o).contains("escalão proposto: grande") && err(&o).contains("--program"));
     let o = run(&e, &["--project", "atlas", "--slug", "abc"]);
     assert_eq!(rc(&o), 1);
@@ -173,17 +335,33 @@ fn sizing_proposes_escalao_and_defaults_to_p2() {
 #[test]
 fn short_slug_gets_project_and_date() {
     let e = env("short", &["atlas"]);
-    let o = run(&e, &["--project", "atlas", "--slug", "abc", "--priority", "P2"]);
+    let o = run(
+        &e,
+        &["--project", "atlas", "--slug", "abc", "--priority", "P2"],
+    );
     assert_eq!(rc(&o), 0);
     let p = out(&o);
-    assert!(p.trim().ends_with("atlas/sp/TODO/atlas-abc-2026-10-18.md"), "{p}");
+    assert!(
+        p.trim().ends_with("atlas/sp/TODO/atlas-abc-2026-10-18.md"),
+        "{p}"
+    );
     cleanup(&e);
 }
 
 #[test]
 fn project_with_slash_uses_last_component() {
     let e = env("slash", &["atlas"]);
-    let o = run(&e, &["--project", "knowledge/projects/atlas", "--slug", "x", "--priority", "P2"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "knowledge/projects/atlas",
+            "--slug",
+            "x",
+            "--priority",
+            "P2",
+        ],
+    );
     assert_eq!(rc(&o), 0, "{}", err(&o));
     assert!(out(&o).contains("atlas/sp/TODO/atlas-x-2026-10-18.md"));
     cleanup(&e);
@@ -196,11 +374,17 @@ fn duplicate_in_master_is_refused_and_behind_master_warns() {
     std::fs::write(e.repo.join("x/atlas/sp/Done/atlas-dup-2026-10-18.md"), "x").unwrap();
     git(&e.repo, &["add", "."]);
     git(&e.repo, &["commit", "-q", "-m", "dup"]);
-    let o = run(&e, &["--project", "atlas", "--slug", "dup", "--priority", "P2"]);
+    let o = run(
+        &e,
+        &["--project", "atlas", "--slug", "dup", "--priority", "P2"],
+    );
     assert_eq!(rc(&o), 1);
     assert!(err(&o).contains("master"));
     git(&e.repo, &["checkout", "-q", "-b", "feature", "HEAD~1"]);
-    let o = run(&e, &["--project", "atlas", "--slug", "novo", "--priority", "P2"]);
+    let o = run(
+        &e,
+        &["--project", "atlas", "--slug", "novo", "--priority", "P2"],
+    );
     assert_eq!(rc(&o), 0);
     assert!(err(&o).contains("atrás de master"));
     cleanup(&e);
@@ -209,11 +393,23 @@ fn duplicate_in_master_is_refused_and_behind_master_warns() {
 #[test]
 fn existing_slug_and_missing_project_are_refused() {
     let e = env("dup", &["atlas"]);
-    assert_eq!(rc(&run(&e, &["--project", "atlas", "--slug", "abc", "--priority", "P2"])), 0);
-    let o = run(&e, &["--project", "atlas", "--slug", "abc", "--priority", "P2"]);
+    assert_eq!(
+        rc(&run(
+            &e,
+            &["--project", "atlas", "--slug", "abc", "--priority", "P2"]
+        )),
+        0
+    );
+    let o = run(
+        &e,
+        &["--project", "atlas", "--slug", "abc", "--priority", "P2"],
+    );
     assert_eq!(rc(&o), 1);
     assert!(err(&o).contains("já existe"));
-    let o = run(&e, &["--project", "ghost", "--slug", "abc", "--priority", "P2"]);
+    let o = run(
+        &e,
+        &["--project", "ghost", "--slug", "abc", "--priority", "P2"],
+    );
     assert_eq!(rc(&o), 1);
     assert!(!e.root.join("ghost").exists());
     cleanup(&e);
@@ -222,12 +418,52 @@ fn existing_slug_and_missing_project_are_refused() {
 #[test]
 fn gate_perfil_and_escalar_flags_reach_frontmatter() {
     let e = env("fm", &["atlas"]);
-    let o = run(&e, &["--project", "atlas", "--slug", "a", "--priority", "P2", "--gate", "cargo test", "--gate", "cargo clippy", "--prova", "cargo test", "--perfil", "autonomo", "--max-tentativas", "3", "--escalar", "sim", "--michi", "complexo"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--slug",
+            "a",
+            "--priority",
+            "P2",
+            "--gate",
+            "cargo test",
+            "--gate",
+            "cargo clippy",
+            "--prova",
+            "cargo test",
+            "--perfil",
+            "autonomo",
+            "--max-tentativas",
+            "3",
+            "--escalar",
+            "sim",
+            "--michi",
+            "complexo",
+        ],
+    );
     assert_eq!(rc(&o), 0, "{}", err(&o));
     let t = only(&e, "atlas");
-    assert!(t.contains("perfil: autonomo") && t.contains("max_tentativas: 3") && t.contains("escalar: sim"));
+    assert!(
+        t.contains("perfil: autonomo")
+            && t.contains("max_tentativas: 3")
+            && t.contains("escalar: sim")
+    );
     assert!(t.contains("michi_modelo: complexo") && t.contains("cargo clippy"));
-    let o = run(&e, &["--project", "atlas", "--slug", "b", "--priority", "P2", "--michi", "x"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--slug",
+            "b",
+            "--priority",
+            "P2",
+            "--michi",
+            "x",
+        ],
+    );
     assert_eq!(rc(&o), 1);
     cleanup(&e);
 }

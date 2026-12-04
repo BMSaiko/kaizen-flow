@@ -76,7 +76,12 @@ fn declares_repo(wt: &Path, slug: &str) -> bool {
     parts.next().is_some()
         && front.lines().any(|l| {
             l.strip_prefix("repo:")
-                .map(|v| v.trim_start().chars().next().is_some_and(|c| !c.is_whitespace()))
+                .map(|v| {
+                    v.trim_start()
+                        .chars()
+                        .next()
+                        .is_some_and(|c| !c.is_whitespace())
+                })
                 .unwrap_or(false)
         })
 }
@@ -87,10 +92,7 @@ pub fn redirect(root: &Path, slug: &str, program: &Path, args: &[String]) -> Opt
         match ensure(root, slug) {
             Ok(p) => wt = Some(p),
             Err(e) => {
-                eprintln!(
-                    "error: could not create the worktree of '{slug}': {}",
-                    e.0
-                );
+                eprintln!("error: could not create the worktree of '{slug}': {}", e.0);
                 return Some(2);
             }
         }
@@ -125,7 +127,11 @@ mod tests {
             .args(args)
             .output()
             .unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     }
 
     fn write(p: &Path, t: &str) {
@@ -186,8 +192,21 @@ mod tests {
         let root = vault(t.path(), true, "");
         let name = name_of("s").unwrap();
         let other = t.path().join("other-wt");
-        sh(&root, &["worktree", "add", "-q", other.to_str().unwrap(), "-b", &format!("agent/{name}")]);
-        sh(&root, &["config", &format!("sbwt.{name}.slug"), "another-slug"]);
+        sh(
+            &root,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                other.to_str().unwrap(),
+                "-b",
+                &format!("agent/{name}"),
+            ],
+        );
+        sh(
+            &root,
+            &["config", &format!("sbwt.{name}.slug"), "another-slug"],
+        );
         assert_eq!(worktree_of_sp(&root, "s"), None);
         assert_eq!(worktree_of(&root, "s").0, None);
     }

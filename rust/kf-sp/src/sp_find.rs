@@ -5,11 +5,16 @@ use std::path::{Path, PathBuf};
 const FRAGMENT_MIN: usize = 6;
 
 fn file_name(r: &str) -> &str {
-    r.split('/').rfind(|p| !p.is_empty() && *p != ".").unwrap_or("")
+    r.split('/')
+        .rfind(|p| !p.is_empty() && *p != ".")
+        .unwrap_or("")
 }
 
 fn strip_date(s: &str) -> String {
-    Regex::new(r"-\d{4}-\d{2}-\d{2}$").expect("valid regex").replace(s, "").into_owned()
+    Regex::new(r"-\d{4}-\d{2}-\d{2}$")
+        .expect("valid regex")
+        .replace(s, "")
+        .into_owned()
 }
 
 fn project_ok(sp: &Sp, project: &str) -> bool {
@@ -18,7 +23,9 @@ fn project_ok(sp: &Sp, project: &str) -> bool {
     }
     let p = project.replace('\\', "/");
     let p = p.trim_matches('/');
-    sp.project == p || format!("/{}", sp.path.to_string_lossy().replace('\\', "/")).contains(&format!("/{p}/sp/"))
+    sp.project == p
+        || format!("/{}", sp.path.to_string_lossy().replace('\\', "/"))
+            .contains(&format!("/{p}/sp/"))
 }
 
 fn fragment<'a>(sps: &[&'a Sp], base: &str) -> Vec<&'a Sp> {
@@ -26,14 +33,21 @@ fn fragment<'a>(sps: &[&'a Sp], base: &str) -> Vec<&'a Sp> {
     if base.chars().count() < FRAGMENT_MIN || base.contains('/') || dated.is_match(base) {
         return Vec::new();
     }
-    sps.iter().copied().filter(|s| s.slug.contains(base)).collect()
+    sps.iter()
+        .copied()
+        .filter(|s| s.slug.contains(base))
+        .collect()
 }
 
 pub fn find<'a>(sps: &'a [Sp], r: &str, project: &str) -> Vec<&'a Sp> {
     let name = file_name(r);
     let base = name.strip_suffix(".md").unwrap_or(name);
     let ok: Vec<&Sp> = sps.iter().filter(|s| project_ok(s, project)).collect();
-    let exact: Vec<&Sp> = ok.iter().copied().filter(|s| s.slug == r || s.slug == base).collect();
+    let exact: Vec<&Sp> = ok
+        .iter()
+        .copied()
+        .filter(|s| s.slug == r || s.slug == base)
+        .collect();
     if !exact.is_empty() {
         return exact;
     }

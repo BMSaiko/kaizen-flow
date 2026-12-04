@@ -12,3 +12,7 @@ kf-sp = { path = "../kf-sp" }
 kf-engine = { path = "../kf-engine" }
 kf-doc = { path = "../kf-doc" }
 kf-disco = { version = "0.4.0", path = "../kf-disco" }
+kf-ligados = { path = "../kf-ligados" }
+kf-link = { path = "../kf-link" }
+kf-core = { path = "../kf-core" }
+kf-wt = { path = "../kf-wt" }
