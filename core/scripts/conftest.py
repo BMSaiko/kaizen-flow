@@ -10,6 +10,16 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import os
+
+if not os.environ.get("KF_BIN"):
+    _exe = "kf.exe" if os.name == "nt" else "kf"
+    for _profile in ("release", "debug"):
+        _built = Path(__file__).resolve().parents[2] / "rust" / "target" / _profile / _exe
+        if _built.is_file():
+            os.environ["KF_BIN"] = str(_built)
+            break
+
 try:  # Hypothesis determinístico em todos os testes: mesma semente a cada corrida (sem flaky); `@settings` local só muda o que define
     from hypothesis import settings as _hyp_settings
 

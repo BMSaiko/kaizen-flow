@@ -17,7 +17,6 @@ import kaizen_engine  # noqa: E402
 
 sp_list = kaizen_engine.load("sp-list")
 sp_validate = kaizen_engine.load("sp-validate")
-sp_gates = kaizen_engine.load("sp-gates")
 
 LARGURA, MAX_LINHAS = 100, 40
 
@@ -63,7 +62,7 @@ def resumo(root, slug, project=None):
     fm = sp_list.parse_frontmatter(texto)
     sec = sp_validate._sections(texto)
     mae = fm.get("kind") == "program"
-    cmds = [_corta(f"- {g['cmd'].strip()}") for g in sp_gates.parse_gates(texto)]
+    cmds = [_corta(f"- {c.strip()}") for c in kaizen_engine.gate_cmds(texto)]
 
     decisoes = _seccao_extra(texto, "Decisões")
     fora = [_corta(x.strip()) for x in decisoes.splitlines() if x.strip().lstrip("- ").lower().startswith("fora de âmbito")]

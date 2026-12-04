@@ -17,7 +17,6 @@ import kaizen_engine  # noqa: E402
 import sp_aprovacao  # noqa: E402
 
 sp_list = kaizen_engine.load("sp-list")
-sp_gates = kaizen_engine.load("sp-gates")
 
 REQUIRED_FIELDS = ("status", "created", "updated", "phase", "slug", "date", "project", "priority")
 SECTION_NAMES = {
@@ -114,14 +113,14 @@ def _erros_escopo(fm):
 def _erros_gates(fm, text):
     """Exigências de gates, decisões e esboço conforme o perfil, o modo, a data e a UI."""
     errors = []
-    if fm.get("perfil") == "autonomo" and not sp_gates.parse_gates(text):
+    if fm.get("perfil") == "autonomo" and not kaizen_engine.gate_cmds(text):
         errors.append("perfil autonomo exige gates")
     if fm.get("modo") == "auto" and fm.get("kind") != "program" and str(fm.get("date", "")) >= GATES_OBRIGATORIOS_DESDE \
-            and not sp_gates.parse_gates(text):
+            and not kaizen_engine.gate_cmds(text):
         errors.append(f"modo auto exige 'gates:' executáveis (SP de {GATES_OBRIGATORIOS_DESDE} em diante)")
-    errors += sp_gates.problems(sp_gates.parse_gates(text))
+    errors += kaizen_engine.gate_problems(text)
     novo = str(fm.get("date", "")) >= sp_aprovacao.DESDE and fm.get("kind") != "program" and not fm.get("origem")
-    if novo and not sp_gates.parse_gates(text):
+    if novo and not kaizen_engine.gate_cmds(text):
         errors.append("SP novo exige 'gates:' executáveis (ponto 6 do grill: gate executável)")
     if novo and not _decisoes(text):
         errors.append("SP novo exige '## Decisões' não vazia (o grill-me fica registado)")
@@ -137,12 +136,12 @@ def _erros_comandos(fm, folder):
         cmds = kaizen_engine.parse_permitir(fm["permitir"])
         if not cmds:
             errors.append("permitir vazio")
-        errors += [f"permitir proibido ({sp_gates.forbidden(c)}): {c}" for c in cmds if sp_gates.forbidden(c)]
+        errors += [f"permitir proibido ({kaizen_engine.forbidden(c)}): {c}" for c in cmds if kaizen_engine.forbidden(c)]
     if "prova" in fm:
         if not fm["prova"]:
             errors.append("prova vazia")
-        elif sp_gates.forbidden(fm["prova"]):
-            errors.append(f"prova proibida ({sp_gates.forbidden(fm['prova'])}): {fm['prova']}")
+        elif kaizen_engine.forbidden(fm["prova"]):
+            errors.append(f"prova proibida ({kaizen_engine.forbidden(fm['prova'])}): {fm['prova']}")
     if folder and fm.get("status") and fm["status"] != folder:
         errors.append(f"status '{fm['status']}' ≠ pasta '{folder}'")
     return errors
@@ -169,7 +168,7 @@ def validate(text, folder=None):
 def warnings(text):
     """Avisos (não bloqueiam): SP `modo: auto` sem gates executáveis."""
     fm = sp_list.parse_frontmatter(text)
-    if fm.get("modo") == "auto" and not sp_gates.parse_gates(text):
+    if fm.get("modo") == "auto" and not kaizen_engine.gate_cmds(text):
         return ["modo auto sem 'gates:' (a verificação fica inferida)"]
     return []
 
