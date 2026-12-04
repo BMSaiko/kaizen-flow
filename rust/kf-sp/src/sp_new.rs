@@ -406,3 +406,91 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => (String::new(), format!("erro: {e}\n"), 1),
     }
 }
+
+pub const PERMISSOES: [&str; 4] = ["commit", "push", "pr", "merge"];
+
+pub fn permissoes_para_auth(selecao: &str) -> Res<Auth> {
+    let itens: std::collections::BTreeSet<String> = selecao
+        .split(',')
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if itens.is_empty() {
+        return Err("--permissoes vazio (all|nenhuma|commit,push,pr,merge)".into());
+    }
+    let invalidos: Vec<&String> = itens
+        .iter()
+        .filter(|i| !PERMISSOES.contains(&i.as_str()) && *i != "all" && *i != "nenhuma")
+        .collect();
+    if !invalidos.is_empty() {
+        let l: Vec<&str> = invalidos.iter().map(|s| s.as_str()).collect();
+        return Err(format!(
+            "--permissoes inválido: {} (all|nenhuma|{})",
+            l.join(", "),
+            PERMISSOES.join(",")
+        ));
+    }
+    let marcada = |k: &str| itens.contains("all") || itens.contains(k);
+    let v = |k: &str| Some(if marcada(k) { "auto" } else { "nunca" }.to_string());
+    for w in PERMISSOES.windows(2) {
+        if marcada(w[1]) && !marcada(w[0]) {
+            return Err(format!(
+                "--permissoes: {} exige {} (merge ⇒ pr ⇒ push ⇒ commit)",
+                w[1], w[0]
+            ));
+        }
+    }
+    Ok(Auth {
+        commit: v("commit"),
+        push: v("push"),
+        pr: v("pr"),
+        merge: v("merge"),
+        restricoes: None,
+    })
+}
+
+pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
+    let cfg = kf_config::ler(config_repo);
+    let mut out: std::collections::BTreeMap<&str, String> = std::collections::BTreeMap::new();
+    for v in [
+        kf_config::autorizacoes(&cfg, project),
+        kf_config::metodo_autorizacoes(&cfg, "feature"),
+    ] {
+        if let serde_json::Value::Object(m) = v {
+            for k in PERMISSOES {
+                if let Some(s) = m.get(k).and_then(|x| x.as_str()) {
+                    out.insert(k, s.to_string());
+                }
+            }
+        }
+    }
+    let explicit = [
+        ("commit", &auth.commit),
+        ("push", &auth.push),
+        ("pr", &auth.pr),
+        ("merge", &auth.merge),
+    ];
+    for (k, v) in explicit {
+        if let Some(v) = v {
+            out.insert(k, v.clone());
+        }
+    }
+    let has = |a: &Option<String>| a.is_some();
+    let get = |o: &std::collections::BTreeMap<&str, String>, k: &str| o.get(k).cloned().unwrap_or_default();
+    if !has(&auth.push) && get(&out, "commit") == "nunca" {
+        out.insert("push", "nunca".into());
+    }
+    if !has(&auth.pr) && get(&out, "push") != "auto" {
+        out.insert("pr", "nunca".into());
+    }
+    if !has(&auth.merge) && get(&out, "pr") != "auto" {
+        out.insert("merge", "nunca".into());
+    }
+    Auth {
+        commit: out.get("commit").cloned(),
+        push: out.get("push").cloned(),
+        pr: out.get("pr").cloned(),
+        merge: out.get("merge").cloned(),
+        restricoes: auth.restricoes.clone(),
+    }
+}
