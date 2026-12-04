@@ -1,0 +1,408 @@
+use crate::gates::{forbidden, problems, Gate};
+use crate::sp_list::collect;
+use chrono::NaiveDate;
+use std::path::{Path, PathBuf};
+
+pub type Res<T> = Result<T, String>;
+
+pub const NIVEIS: [&str; 4] = ["simples", "default", "complexo", "critico"];
+pub const AUTH_VALUES: [&str; 3] = ["auto", "pergunta", "nunca"];
+pub const PERFIS: [&str; 3] = ["cauteloso", "normal", "autonomo"];
+pub const PARAR_SE: [&str; 4] = ["gate-falha", "ambiguidade", "ficheiro-fora-de-escopo", "custo"];
+pub const SECTIONS: [&str; 8] = [
+    "1. Role",
+    "2. Context",
+    "3. Objective (single sentence)",
+    "4. Success criteria (verifiable)",
+    "5. Constraints / invariants",
+    "6. Seams (public interfaces to test / change)",
+    "7. Steps (numbered, ordered)",
+    "8. Done-when",
+];
+
+#[derive(Default, Clone, Debug)]
+pub struct Auth {
+    pub commit: Option<String>,
+    pub push: Option<String>,
+    pub pr: Option<String>,
+    pub merge: Option<String>,
+    pub restricoes: Option<String>,
+}
+
+#[derive(Default, Clone, Debug)]
+pub struct Perfil {
+    pub perfil: Option<String>,
+    pub max_tentativas: Option<i64>,
+    pub max_requests: Option<i64>,
+    pub escalar: Option<String>,
+    pub parar_se: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct NewSp {
+    pub root: PathBuf,
+    pub project: String,
+    pub slug: String,
+    pub priority: String,
+    pub today: NaiveDate,
+    pub parent: Option<String>,
+    pub depends_on: Vec<String>,
+    pub extra: Vec<String>,
+    pub modo: String,
+    pub auth: Auth,
+    pub gates: Vec<String>,
+    pub prova: Option<String>,
+    pub perfil: Perfil,
+    pub escopo: Vec<String>,
+    pub fora_de_escopo: Vec<String>,
+    pub permitir: Vec<String>,
+    pub decisoes: Vec<String>,
+    pub michi: String,
+    pub programa: bool,
+    pub ui: bool,
+    pub origem: Option<String>,
+}
+
+impl NewSp {
+    pub fn new(root: &Path, project: &str, slug: &str, priority: &str, today: NaiveDate) -> NewSp {
+        NewSp {
+            root: root.to_path_buf(),
+            project: project.into(),
+            slug: slug.into(),
+            priority: priority.into(),
+            today,
+            parent: None,
+            depends_on: Vec::new(),
+            extra: Vec::new(),
+            modo: "manual".into(),
+            auth: Auth::default(),
+            gates: Vec::new(),
+            prova: None,
+            perfil: Perfil::default(),
+            escopo: Vec::new(),
+            fora_de_escopo: Vec::new(),
+            permitir: Vec::new(),
+            decisoes: Vec::new(),
+            michi: "default".into(),
+            programa: false,
+            ui: false,
+            origem: None,
+        }
+    }
+}
+
+fn slug_ok(s: &str) -> bool {
+    let mut cs = s.chars();
+    matches!(cs.next(), Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit())
+        && cs.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn multiline(s: &str) -> bool {
+    s.contains('\n') || s.contains('\r')
+}
+
+pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str) -> Res<()> {
+    if !slug_ok(slug) {
+        return Err(format!("slug inválido '{slug}' (minúsculas, dígitos e hífens)"));
+    }
+    if !["P1", "P2", "P3"].contains(&priority) {
+        return Err(format!("prioridade inválida '{priority}' (P1|P2|P3)"));
+    }
+    if !["auto", "manual"].contains(&modo) {
+        return Err(format!("modo inválido '{modo}' (auto|manual)"));
+    }
+    if !root.join(project).is_dir() {
+        return Err(format!("projeto '{project}' não existe em {}", root.display()));
+    }
+    let mut avisos = String::new();
+    if collect(root, true, &mut avisos)
+        .iter()
+        .any(|s| s.slug == slug && s.project == project)
+    {
+        return Err(format!("SP '{slug}' já existe no projeto '{project}'"));
+    }
+    Ok(())
+}
+
+pub fn check_auth(a: &Auth) -> Res<()> {
+    if let Some(m) = &a.merge {
+        if m != "auto" && m != "nunca" {
+            return Err(format!("merge inválido '{m}' (auto|nunca)"));
+        }
+    }
+    for (k, v) in [("commit", &a.commit), ("push", &a.push), ("pr", &a.pr)] {
+        if let Some(v) = v {
+            if !AUTH_VALUES.contains(&v.as_str()) {
+                return Err(format!("{k} inválido '{v}' ({})", AUTH_VALUES.join("|")));
+            }
+        }
+    }
+    if a.restricoes.as_deref().is_some_and(multiline) {
+        return Err("restricoes tem de ser uma só linha".into());
+    }
+    let is = |v: &Option<String>, x: &str| v.as_deref() == Some(x);
+    if is(&a.push, "auto") && is(&a.commit, "nunca") {
+        return Err("push auto exige commit ≠ nunca".into());
+    }
+    if is(&a.pr, "auto") && !is(&a.push, "auto") {
+        return Err("pr auto exige push auto".into());
+    }
+    if is(&a.merge, "auto") && !is(&a.pr, "auto") {
+        return Err("merge auto exige pr auto".into());
+    }
+    Ok(())
+}
+
+pub fn check_perfil(p: &Perfil, gates: &[String]) -> Res<()> {
+    if let Some(v) = &p.perfil {
+        if !PERFIS.contains(&v.as_str()) {
+            return Err(format!("perfil inválido '{v}' ({})", PERFIS.join("|")));
+        }
+    }
+    for (k, v) in [("max_tentativas", p.max_tentativas), ("max_requests", p.max_requests)] {
+        if v.is_some_and(|n| n < 1) {
+            return Err(format!("{k} tem de ser um inteiro ≥ 1"));
+        }
+    }
+    if let Some(v) = &p.escalar {
+        if v != "sim" && v != "nao" {
+            return Err(format!("escalar inválido '{v}' (sim|nao)"));
+        }
+    }
+    let bad: Vec<&String> = p.parar_se.iter().filter(|x| !PARAR_SE.contains(&x.as_str())).collect();
+    if !bad.is_empty() {
+        let lista = bad.iter().map(|x| format!("'{x}'")).collect::<Vec<_>>().join(", ");
+        return Err(format!("parar_se inválido [{lista}] ({})", PARAR_SE.join("|")));
+    }
+    if p.perfil.as_deref() == Some("autonomo") && gates.is_empty() {
+        return Err("perfil autonomo exige gates".into());
+    }
+    Ok(())
+}
+
+pub fn check_escopo(escopo: &[String], fora: &[String]) -> Res<(Vec<String>, Vec<String>)> {
+    for g in escopo.iter().chain(fora) {
+        let norm = g.replace('\\', "/");
+        if g.trim().is_empty() || norm.split('/').any(|p| p == "..") || g.contains([',', '[', ']']) {
+            return Err(format!("glob de escopo inválido '{g}'"));
+        }
+    }
+    if !fora.is_empty() && escopo.is_empty() {
+        return Err("fora_de_escopo exige escopo".into());
+    }
+    let t = |v: &[String]| v.iter().map(|g| g.trim().to_string()).collect();
+    Ok((t(escopo), t(fora)))
+}
+
+pub fn check_gates(gates: &[String], prova: Option<&str>) -> Res<()> {
+    if gates.iter().map(String::as_str).chain([prova.unwrap_or("")]).any(multiline) {
+        return Err("gates e prova têm de ser uma só linha".into());
+    }
+    let gs: Vec<Gate> = gates.iter().map(|c| Gate { cmd: c.clone() }).collect();
+    let mut found = problems(&gs);
+    match prova {
+        Some(p) if p.trim().is_empty() => found.push("prova vazia".into()),
+        Some(p) if !p.is_empty() => {
+            if let Some(f) = forbidden(p) {
+                found.push(format!("prova proibida ({f}): {p}"));
+            }
+        }
+        _ => {}
+    }
+    if found.is_empty() {
+        Ok(())
+    } else {
+        Err(found.join("; "))
+    }
+}
+
+pub fn check_permitir(permitir: &[String]) -> Res<()> {
+    for cmd in permitir {
+        if cmd.trim().is_empty() || cmd.contains(['\n', '\r', ';']) {
+            return Err(format!("permitir inválido (uma linha, sem ';'): {}", crate::pytext::repr(cmd)));
+        }
+        if let Some(f) = forbidden(cmd) {
+            return Err(format!("permitir proibido ({f}): {cmd}"));
+        }
+    }
+    Ok(())
+}
+
+fn listas(campos: &[(&str, &[String])]) -> Vec<String> {
+    campos
+        .iter()
+        .filter(|(_, v)| !v.is_empty())
+        .map(|(k, v)| format!("{k}: [{}]", v.join(", ")))
+        .collect()
+}
+
+fn corpo(slug: &str, today: &str, decisoes: &[String], ui: bool) -> Vec<String> {
+    let mut b = vec![format!("# Super Prompt - {slug} ({today})"), String::new()];
+    for t in SECTIONS {
+        b.extend([format!("## {t}"), String::new(), String::new()]);
+    }
+    if !decisoes.is_empty() {
+        b.extend(["## Decisões".to_string(), String::new()]);
+        b.extend(decisoes.iter().map(|d| format!("- {}", d.trim())));
+        b.push(String::new());
+    }
+    if ui {
+        b.extend([
+            "## Esboço".to_string(),
+            String::new(),
+            "(ASCII ou mermaid do ecrã; o resumo mostra-o)".to_string(),
+            String::new(),
+        ]);
+    }
+    b
+}
+
+pub fn create(n: &NewSp) -> Res<PathBuf> {
+    check(&n.root, &n.project, &n.slug, &n.priority, &n.modo)?;
+    if !NIVEIS.contains(&n.michi.as_str()) {
+        return Err(format!("michi '{}' inválido ({})", n.michi, NIVEIS.join("|")));
+    }
+    check_auth(&n.auth)?;
+    check_gates(&n.gates, n.prova.as_deref())?;
+    check_permitir(&n.permitir)?;
+    check_perfil(&n.perfil, &n.gates)?;
+    let (escopo, fora) = check_escopo(&n.escopo, &n.fora_de_escopo)?;
+    let today = n.today.format("%Y-%m-%d").to_string();
+    let stamp = format!("{today}T00:00:00Z");
+    let mut head: Vec<String> = vec![
+        "---".into(),
+        "status: TODO".into(),
+        format!("created: {stamp}"),
+        format!("updated: {stamp}"),
+        "phase: SP".into(),
+        format!("slug: {}", n.slug),
+        format!("date: {today}"),
+        format!("project: {}", n.project),
+        format!("priority: {}", n.priority),
+        format!("modo: {}", n.modo),
+        format!("michi_modelo: {}", n.michi),
+    ];
+    if n.programa {
+        head.push("execucao:".into());
+    }
+    let a = &n.auth;
+    for (k, v) in [
+        ("commit", &a.commit),
+        ("push", &a.push),
+        ("pr", &a.pr),
+        ("merge", &a.merge),
+        ("restricoes", &a.restricoes),
+    ] {
+        if let Some(v) = v {
+            head.push(format!("{k}: {v}"));
+        }
+    }
+    let p = &n.perfil;
+    if let Some(v) = &p.perfil {
+        head.push(format!("perfil: {v}"));
+    }
+    if let Some(v) = p.max_tentativas {
+        head.push(format!("max_tentativas: {v}"));
+    }
+    if let Some(v) = p.max_requests {
+        head.push(format!("max_requests: {v}"));
+    }
+    if let Some(v) = &p.escalar {
+        head.push(format!("escalar: {v}"));
+    }
+    head.extend(listas(&[
+        ("parar_se", &p.parar_se),
+        ("escopo", &escopo),
+        ("fora_de_escopo", &fora),
+    ]));
+    if !n.gates.is_empty() {
+        head.push("gates:".into());
+        head.extend(n.gates.iter().map(|g| format!("  - cmd: {}", g.trim())));
+    }
+    if !n.permitir.is_empty() {
+        let l: Vec<&str> = n.permitir.iter().map(|c| c.trim()).collect();
+        head.push(format!("permitir: {}", l.join("; ")));
+    }
+    if let Some(p) = &n.prova {
+        head.push(format!("prova: {}", p.trim()));
+    }
+    head.extend(n.extra.iter().cloned());
+    if n.ui {
+        head.push("ui: sim".into());
+    }
+    if let Some(o) = n.origem.as_deref().filter(|o| !o.is_empty()) {
+        head.push(format!("origem: {}", o.trim()));
+    }
+    if let Some(p) = n.parent.as_deref().filter(|p| !p.is_empty()) {
+        head.push(format!("parent: {p}"));
+    }
+    head.extend(listas(&[("depends_on", &n.depends_on)]));
+    head.push("---".into());
+    head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui));
+    let path = n.root.join(&n.project).join("sp").join("TODO").join(format!("{}.md", n.slug));
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, head.join("\n")).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+fn date_tail(s: &str) -> bool {
+    let b = s.as_bytes();
+    let n = b.len();
+    if n < 11 || b[n - 11] != b'-' {
+        return false;
+    }
+    let t = &b[n - 10..];
+    t.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+}
+
+pub fn full_slug(project: &str, name: &str, today: NaiveDate) -> String {
+    if name.is_empty() {
+        return String::new();
+    }
+    let mut name = name.to_string();
+    if !date_tail(&name) {
+        name = format!("{name}-{}", today.format("%Y-%m-%d"));
+    }
+    if slug_ok(project) && !name.starts_with(&format!("{project}-")) {
+        name = format!("{project}-{name}");
+    }
+    name
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let (mut project, mut slug, mut priority, mut root) = (None, None, None, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let slot = match a.as_str() {
+            "--project" => &mut project,
+            "--slug" => &mut slug,
+            "--priority" => &mut priority,
+            "--root" => &mut root,
+            other => return (String::new(), format!("kf sp-new: argumento desconhecido {other}\n"), 2),
+        };
+        match it.next() {
+            Some(v) => *slot = Some(v.clone()),
+            None => return (String::new(), format!("kf sp-new: {a} sem valor\n"), 2),
+        }
+    }
+    let Some(root) = root else {
+        return (String::new(), "kf sp-new: sem --root\n".into(), 2);
+    };
+    let Some(project) = project else {
+        return (String::new(), "kf sp-new: falta --project\n".into(), 2);
+    };
+    let Some(priority) = priority else {
+        return (String::new(), "erro: falta --priority\n".into(), 1);
+    };
+    let Some(slug) = slug else {
+        return (String::new(), "erro: indicar --slug\n".into(), 1);
+    };
+    let today = chrono::Local::now().date_naive();
+    let slug = full_slug(&project, &slug, today);
+    match create(&NewSp::new(Path::new(&root), &project, &slug, &priority, today)) {
+        Ok(p) => (format!("{}\n", p.display()), String::new(), 0),
+        Err(e) => (String::new(), format!("erro: {e}\n"), 1),
+    }
+}
