@@ -11,7 +11,6 @@ _s.path.insert(0, str(_P(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import run_hidden  # noqa: E402
 import json
 import os
-import shutil
 import sys
 from functools import lru_cache
 from collections.abc import Callable, Mapping
