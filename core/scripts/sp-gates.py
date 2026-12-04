@@ -11,7 +11,7 @@ RC 0 = todos verdes (ou SP sem gates); 1 = gate vermelho/timeout; 2 = gate invá
 
 Uso:
   python -I scripts/sp-gates.py <caminho.md>          # incremental: salta gates verdes com inputs iguais
-  python -I scripts/sp-gates.py <caminho.md> --full   # corre todos (o fecho, sp-fechar.py, usa sempre isto)
+  python -I scripts/sp-gates.py <caminho.md> --full   # corre todos (o fecho, `kf sp-fechar`, usa sempre isto)
   python -I scripts/sp-gates.py <caminho.md> --repo R  # junta o perfil `qualidade` de R/kaizen.config.json (bloqueantes e consultivos)
   python -I scripts/sp-gates.py --perfil <repo>       # bloco `qualidade` sugerido para o tipo de repo (colar em kaizen.config.json)
   python -I scripts/sp-gates.py --sugerir <repo>      # gates por tipo de repo (Node, Python, Tauri, vault), bloco `gates:` pronto

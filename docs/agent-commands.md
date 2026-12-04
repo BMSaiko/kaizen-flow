@@ -26,7 +26,7 @@ Stop after any step, resume later.
 | 3 | Deep planning (`/dp`) | 3-7 TDD-shaped phases, audit table, risks |
 | 4 | Deep acting (`/da`) | implementation phase by phase, with a proof per phase (screenshot, real call, output) saved in `proofs/` |
 | 5 | Gates | build, tests, lint, e2e, plus the `/auditar` gate when that skill is installed (not shipped in `core/`); every command and rc recorded; proof of done before the story moves to Done |
-| 6 | Docs | README, MOC and CHANGELOG updated, or `Docs: skip — <reason>`; proof in `## Docs`; `sp-fechar.py` blocks without it |
+| 6 | Docs | README, MOC and CHANGELOG updated, or `Docs: skip — <reason>`; proof in `## Docs`; `kf sp-fechar` blocks without it |
 | 7 | Report | what changed, what was verified, real difficulties, what is open; no commit |
 | 8 | Reflect | friction found and a proposed fix to the workflow itself; you apply it |
 | 9 | Commit proposal | one conventional message; nothing is committed or pushed until you confirm |

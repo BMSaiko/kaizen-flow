@@ -1,6 +1,6 @@
 # michi — fase 8: Docs
 
-Entre a Review (7) e o PR (9): a documentação acompanha a mudança antes de ela sair. O agente decide; o gate é `sp-fechar.py` (`falta_docs`), que bloqueia o fecho do SP sem a prova (RC 1, SP fica em Doing).
+Entre a Review (7) e o PR (9): a documentação acompanha a mudança antes de ela sair. O agente decide; o gate é `kf sp-fechar` (`falta_docs`), que bloqueia o fecho do SP sem a prova (RC 1, SP fica em Doing).
 
 ## O que fazer
 

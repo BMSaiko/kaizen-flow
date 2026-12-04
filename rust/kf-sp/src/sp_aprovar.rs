@@ -141,13 +141,15 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         None => 0,
         Some(v) => match py_int(v) {
             Some(n) => n,
-            None => return (
-                String::new(),
-                format!(
+            None => {
+                return (
+                    String::new(),
+                    format!(
                     "{USAGE}sp-aprovar.py: error: argument --rondas: invalid int value: '{v}'\n"
                 ),
-                2,
-            ),
+                    2,
+                )
+            }
         },
     };
     let explicit_root = a.get("root").map(PathBuf::from);

@@ -44,3 +44,6 @@ core/scripts/test_sp_execucao.py  # portado: sp-execucao em Rust (kf-sp)
 core/scripts/test_sp_new.py  # portado para rust/kf/tests/sp_new_cli.rs e kf-sp com o sp-new.py
 core/scripts/test_kf_sp_new_parity.py  # paridade Python↔Rust sem Python: coberta por sp_new_cli.rs
 core/scripts/test_sp_provas.py = 34  # bloco_provas do corpo do PR portado para kf-pr (cargo)
+core/scripts/test_kf_git.py
+core/scripts/test_kf_ligados.py
+core/scripts/test_sp_fechar.py

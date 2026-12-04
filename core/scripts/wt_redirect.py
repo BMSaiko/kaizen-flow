@@ -5,7 +5,7 @@ sujavam `master`. `redirect` volta a lançar a cópia da worktree (raiz, gates, 
 ficam lá); sem worktree cria-a primeiro com `kf sb-worktree ensure`. Sem `sb-agent.py` (o pacote instalado
 noutro repo não o tem) não há worktrees: `redirect` e `worktree_do_sp` devolvem None.
 
-Uso: módulo importado por sp-fechar.py (`redirect`); sem execução direta
+Uso: módulo importado por sp-gates.py (`worktree_do_sp`); sem execução direta
 rc: 2 se não for possível criar a worktree do SP
 """
 import sys as _s

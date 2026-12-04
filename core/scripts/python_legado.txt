@@ -18,8 +18,6 @@ kaizen_engine.py
 kf-bench.py
 kf_errlog.py
 kf_erros.py
-kf_git.py
-kf_ligados.py
 kf_nomes.py
 kf_painel_hook.py
 kf_ponte.py
@@ -40,7 +38,6 @@ parity.py
 sp-autor.py
 sp-cobertura-diff.py
 sp-envelhecer.py
-sp-fechar.py
 sp-gates.py
 sp-handoff.py
 sp-metricas.py

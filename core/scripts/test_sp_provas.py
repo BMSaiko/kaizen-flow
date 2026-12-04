@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from sp_carregar import carregar
-from conftest import executar_cli as run
+from conftest import executar_cli as run, kf_sp_fechar
 
 SCRIPTS = Path(__file__).resolve().parent
 provas = carregar(SCRIPTS / "sp-provas.py")
@@ -135,7 +135,7 @@ def test_cli_validar(tmp_path):
 
 
 def fechar(vault, repo, slug=SLUG, *extra):
-    return run("sp-fechar.py", "--root", str(vault), "--project", PROJECT, slug, "--sem-budget", "--commit-dir", str(repo), *extra)
+    return kf_sp_fechar("--root", str(vault), "--project", PROJECT, slug, "--sem-budget", "--commit-dir", str(repo), *extra)
 
 
 def test_fecho_gera_pacote_e_fica_registado(tmp_path):

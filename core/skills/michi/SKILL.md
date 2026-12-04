@@ -30,7 +30,7 @@ effort: low
 
 Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carrega; o hook `skill-fase-aviso.py` avisa). Sem a skill, faz-se à mão; **2b Spike** (só com `spike: incerto`): `michi-orquestracao.md`, `michi-spike.md`.
 
-`skip <fase>` salta a fase (`skip auditar|review`; nunca os gates). SP completo: `sp-fechar.py <slug>` com `## Prova de done`. Nunca omitir a linha `PRÓXIMO FILHO`/`ÚLTIMO FILHO`: manual = `AskUserQuestion`, auto = sem perguntar (`sp-fechar.py --next` abre o próximo; a mãe fecha quando todos os filhos estão Done) e fechar a mãe numa worktree (`michi-lifecycle.md` §Fecho).
+`skip <fase>` salta a fase (`skip auditar|review`; nunca os gates). SP completo: `kf sp-fechar <slug>` com `## Prova de done`. Nunca omitir a linha `PRÓXIMO FILHO`/`ÚLTIMO FILHO`: manual = `AskUserQuestion`, auto = sem perguntar (`kf sp-fechar --next` abre o próximo; a mãe fecha quando todos os filhos estão Done) e fechar a mãe numa worktree (`michi-lifecycle.md` §Fecho).
 
 ## Arranque
 
