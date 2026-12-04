@@ -21,7 +21,6 @@ core/scripts/sp_list_mod.py
 ~core/scripts/kf_release.py
 ~core/scripts/michi-checkpoint.py
 ~core/scripts/pr_watch.py
-~core/scripts/sp-resumo.py
 ~core/scripts/painel_backend.py
 ~core/scripts/loop_estado.py
 ~core/scripts/kf_errlog.py

@@ -50,7 +50,7 @@ pub fn verify(root: &Path, slug: &str, project: &str) -> (i32, String) {
         return (
             1,
             format!(
-                "{slug}: por aprovar. Correr `python -I scripts/sp-resumo.py {slug}`, mostrar o resumo ao user e, com o «sim», `python -I scripts/sp-aprovar.py {slug} --rondas N`"
+                "{slug}: por aprovar. Correr `kf sp-resumo {slug}`, mostrar o resumo ao user e, com o «sim», `python -I scripts/sp-aprovar.py {slug} --rondas N`"
             ),
         );
     }

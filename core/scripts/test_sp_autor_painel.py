@@ -208,7 +208,7 @@ def test_avisar_envia_uma_linha_ao_painel_certo(modelos_json, sp_vazio, tmp_path
     assert sa.avisar(SLUG, b, sp=sp_vazio, estado_root=root) == "enviado"
     (pane, texto), = b.enviados
     assert pane == "7" and "\n" not in texto
-    assert texto == (f"[sp-autor] SP {SLUG} preenchido: {sp_vazio}. Próximo: sp-resumo.py {SLUG} e aprovação (super-prompt §Gerar 3-5).")
+    assert texto == (f"[sp-autor] SP {SLUG} preenchido: {sp_vazio}. Próximo: kf sp-resumo {SLUG} e aprovação (super-prompt §Gerar 3-5).")
     assert _estado(root)["aviso"] == "enviado"
 
 

@@ -120,9 +120,6 @@
  "core/scripts/test_sp_organize.py": {
   "PLR0913": 1
  },
- "core/scripts/test_sp_resumo.py": {
-  "PLR0913": 1
- },
  "core/scripts/test_sp_validate.py": {
   "PLR0913": 1
  },
