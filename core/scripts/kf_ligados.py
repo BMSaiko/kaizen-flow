@@ -13,8 +13,8 @@ from pathlib import Path
 
 
 def pacote() -> Path:
-    """Raiz do pacote: KAIZEN_FLOW_HOME ou ~/Documents/code/kaizen-flow."""
-    return Path(os.environ.get("KAIZEN_FLOW_HOME") or Path.home() / "Documents" / "code" / "kaizen-flow")
+    """Raiz do pacote: KAIZEN_FLOW_HOME ou ~/.kaizen-flow."""
+    return Path(os.environ.get("KAIZEN_FLOW_HOME") or Path.home() / ".kaizen-flow")
 
 
 def core_dir(pkg: str | Path | None = None) -> Path | None:
