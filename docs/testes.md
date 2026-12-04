@@ -90,7 +90,7 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `python cor
 - Propriedades Hypothesis em `core/scripts/test_propriedades.py` (checkpoint/journal, estado corrompido, locks), perfil `kaizen` determinístico (`derandomize=True`). Contraexemplo = bug: correção mínima no módulo dono + EC no catálogo.
 - Fault injection em `core/scripts/test_falha_journal_disco.py` (sinais, disco cheio, quarentena, cauda truncada, `.rec` morto, unlink preso, heartbeat) e performance em `test_falha_performance.py` (checkpoint < 200 ms, pré-voo < 2 s, mediana de 5).
 - Nome do teste com o EC que garante (`test_ec_NNN_...`); confirmar o ID no catálogo antes de o escrever.
-- Cobertura de linhas ≥ 90 % nos módulos de erro/retoma (`sp_journal`, `sp_disco`, `sp-resume`, `sp-preflight`, `kf_erros`); o bloco Windows de `sp_disco.pid_vivo` não corre no Linux.
+- Cobertura de linhas ≥ 90 % nos módulos de erro/retoma (`sp_disco`, `kf_erros` (Python) e `sp_journal`, `sp-resume`, `sp-preflight` (cargo, kf-sp)); o bloco Windows de `sp_disco.pid_vivo` não corre no Linux.
 - fast-check (Node): sem alvo. O CLI Node só copia ficheiros (`init`, `sync`) e invoca Python; o estado (journal, checkpoint, locks) vive em Python e é coberto pelo Hypothesis.
 
 ## Correr localmente

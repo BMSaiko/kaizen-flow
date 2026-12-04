@@ -101,24 +101,12 @@
   "PLR0911": 1,
   "PLR0913": 1
  },
- "core/scripts/sp-preflight.py": {
-  "PLR0913": 1,
-  "mypy": 1
- },
  "core/scripts/sp-provas.py": {
-  "PLR0913": 1
- },
- "core/scripts/sp-resume.py": {
-  "PLR0911": 1,
   "PLR0913": 1
  },
  "core/scripts/sp-revisor.py": {
   "PLR0913": 4,
   "mypy": 1
- },
- "core/scripts/sp_journal.py": {
-  "PLR0913": 1,
-  "mypy": 5
  },
  "core/scripts/sp_painel_estado.py": {
   "PLR0913": 2

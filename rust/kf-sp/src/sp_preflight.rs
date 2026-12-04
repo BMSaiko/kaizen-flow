@@ -98,7 +98,10 @@ pub fn which_in_path(name: &str) -> bool {
 }
 
 pub fn default_path_limit() -> Option<usize> {
-    cfg!(windows).then_some(200)
+    std::env::var("KF_PATH_LIMIT")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .or(cfg!(windows).then_some(200))
 }
 
 fn git(repo: &Path, args: &[&str]) -> Option<(i32, String)> {
@@ -259,8 +262,7 @@ fn sp_problems(c: &SpContext) -> (Vec<Problem>, Option<Worktree>) {
         matches && !w.prunable
     });
     let current_branch = c.current.branch.as_deref();
-    if branch_of_sp(c.slug, current_branch) || c.branch.is_some_and(|b| current_branch == Some(b))
-    {
+    if branch_of_sp(c.slug, current_branch) || c.branch.is_some_and(|b| current_branch == Some(b)) {
         return (problems, Some(c.current.clone()));
     }
     if let Some(of_sp) = of_sp {
@@ -307,7 +309,9 @@ fn sp_problems(c: &SpContext) -> (Vec<Problem>, Option<Worktree>) {
                 c.main_checkout
             ),
         ));
-        if c.path_limit.is_some_and(|l| target_text.chars().count() > l) {
+        if c.path_limit
+            .is_some_and(|l| target_text.chars().count() > l)
+        {
             problems.push(Problem::new(
                 "EC-036",
                 "erro",
@@ -348,7 +352,12 @@ fn sp_problems(c: &SpContext) -> (Vec<Problem>, Option<Worktree>) {
     (problems, Some(c.current.clone()))
 }
 
-fn tree_state(path: &str, branch: Option<&str>, main_branch: Option<&str>, slug: Option<&str>) -> Vec<Problem> {
+fn tree_state(
+    path: &str,
+    branch: Option<&str>,
+    main_branch: Option<&str>,
+    slug: Option<&str>,
+) -> Vec<Problem> {
     let mut problems = Vec::new();
     let root = Path::new(path);
     let mut args = vec!["rev-parse"];
@@ -420,9 +429,12 @@ fn tree_state(path: &str, branch: Option<&str>, main_branch: Option<&str>, slug:
     }
     if let (Some(main_branch), Some(branch)) = (main_branch, branch) {
         if branch != main_branch {
-            let behind = git_ok(root, &["rev-list", "--count", &format!("HEAD..{main_branch}")])
-                .and_then(|s| s.trim().parse::<u64>().ok())
-                .unwrap_or(0);
+            let behind = git_ok(
+                root,
+                &["rev-list", "--count", &format!("HEAD..{main_branch}")],
+            )
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .unwrap_or(0);
             if behind > 0 {
                 problems.push(Problem::new(
                     "EC-020",
@@ -482,7 +494,9 @@ pub fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
     let mut target = Some(current.clone());
     if in_main {
         if let Some(rp) = main_branch.as_deref() {
-            let on_sp = o.slug.is_some_and(|s| branch_of_sp(s, current.branch.as_deref()));
+            let on_sp = o
+                .slug
+                .is_some_and(|s| branch_of_sp(s, current.branch.as_deref()));
             if current.branch.as_deref() != Some(rp) && !on_sp {
                 problems.push(
                     Problem::new(
@@ -558,15 +572,9 @@ pub fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
                     ),
                 )
                 .with_fix(
-                    [
-                        "git",
-                        "-C",
-                        &o.repo.to_string_lossy(),
-                        "worktree",
-                        "prune",
-                    ]
-                    .map(String::from)
-                    .to_vec(),
+                    ["git", "-C", &o.repo.to_string_lossy(), "worktree", "prune"]
+                        .map(String::from)
+                        .to_vec(),
                 ),
             );
         }
@@ -626,9 +634,7 @@ pub fn fix_problem(problem: &Problem, confirm: &dyn Fn() -> bool) -> (i32, Strin
         return (1, format!("{}: não confirmado; {NOTHING}", problem.ec));
     }
     match Command::new(&fix[0]).args(&fix[1..]).output() {
-        Ok(out) if out.status.success() => {
-            (0, format!("{}: feito: {}", problem.ec, fix.join(" ")))
-        }
+        Ok(out) if out.status.success() => (0, format!("{}: feito: {}", problem.ec, fix.join(" "))),
         Ok(out) => {
             let text = format!(
                 "{}{}",
@@ -818,7 +824,14 @@ mod tests {
         let branch = branch.map_or(format!("agent/{slug}"), String::from);
         g(
             &e.repo,
-            &["worktree", "add", "-q", "-b", &branch, path.to_str().unwrap()],
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                &branch,
+                path.to_str().unwrap(),
+            ],
         );
         path
     }
@@ -1032,7 +1045,11 @@ mod tests {
     #[test]
     fn invalid_slug_cli_uses_the_ec_format() {
         let e = env("badslug-cli");
-        let (out, err, rc) = run_inner(&["../x".into(), "--repo".into(), e.repo.to_string_lossy().into()]);
+        let (out, err, rc) = run_inner(&[
+            "../x".into(),
+            "--repo".into(),
+            e.repo.to_string_lossy().into(),
+        ]);
         assert_eq!(rc, 2);
         assert!(out.is_empty());
         assert!(err.starts_with("EC-046 O quê: slug inválido") && err.contains("  Próximo: "));
@@ -1066,7 +1083,13 @@ mod tests {
 
     #[test]
     fn fix_without_command_only_suggests() {
-        let p = Problem::new("EC-044", "erro", "merge a meio".into(), "x", "git merge --abort".into());
+        let p = Problem::new(
+            "EC-044",
+            "erro",
+            "merge a meio".into(),
+            "x",
+            "git merge --abort".into(),
+        );
         let (rc, msg) = fix_problem(&p, &|| true);
         assert_eq!(rc, 1);
         assert!(msg.contains("à mão"));
@@ -1137,7 +1160,8 @@ mod tests {
     #[test]
     fn cli_problems_are_rc_1_in_the_ec_format() {
         let e = env("cli-problems");
-        let (out, _, rc) = run_inner(&["y".into(), "--repo".into(), e.repo.to_string_lossy().into()]);
+        let (out, _, rc) =
+            run_inner(&["y".into(), "--repo".into(), e.repo.to_string_lossy().into()]);
         assert_eq!(rc, 1);
         assert!(Regex::new(r"(?m)^EC-042 O quê: ").unwrap().is_match(&out));
         assert!(out.contains("  Porquê: ") && out.contains("  Estado guardado: nada alterado"));

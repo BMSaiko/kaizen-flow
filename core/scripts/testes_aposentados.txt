@@ -28,3 +28,9 @@ core/scripts/test_pr_fechar_ponte.py  # ponte removida: gates e bloqueado nativo
 core/scripts/test_orq_pr_fechar_paridade.py  # paridade Python vs Rust: o Python foi removido
 tests/sync.test.js  # kaizen sync removido
 tests/native-dist.test.js = 8  # asserts do owns() do sync removido
+core/scripts/test_sp_journal.py  # portado para kf-sp (cargo) com o sp_journal.py
+core/scripts/test_sp_preflight.py  # portado para kf-sp (cargo) com o sp-preflight.py
+core/scripts/test_sp_resume.py  # portado para kf-sp (cargo) com o sp-resume.py
+core/scripts/test_falha_journal_disco.py  # journal e quarentena portados para kf-sp (cargo); lock e heartbeat cobertos em kf-disco
+core/scripts/test_falha_performance.py  # medições de checkpoint e pré-voo portadas para kf-sp (cargo)
+tests/resume.test.js = 7  # init instala sp-resume.py removido: o script foi portado para kf sp-resume

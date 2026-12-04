@@ -1,15 +1,60 @@
-use crate::pydump::dumps;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
+use crate::pydump::dumps;
 use crate::sp_report::git_out;
 use chrono::Utc;
 use regex::Regex;
 use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 pub const EVENTS: [&str; 3] = ["inicio", "fim", "revertido"];
 
-const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--fase FASE] [--passo PASSO] [--nao-idempotente] [--sp SP] {estado,inicio,fim,revertido,reconstruir}\n";
+type StepKey = (String, String);
+type StepMap = HashMap<StepKey, (String, String)>;
+
+static CURRENT: Mutex<Option<StepMap>> = Mutex::new(None);
+
+fn remember(root: &Path, slug: &str, phase: &str, step: &str) {
+    let key = (
+        absolute(root).to_string_lossy().into_owned(),
+        slug.to_string(),
+    );
+    if let Ok(mut guard) = CURRENT.lock() {
+        guard
+            .get_or_insert_with(HashMap::new)
+            .insert(key, (phase.to_string(), step.to_string()));
+    }
+}
+
+fn recall(root: &Path, slug: &str) -> (Option<String>, Option<String>) {
+    let key = (
+        absolute(root).to_string_lossy().into_owned(),
+        slug.to_string(),
+    );
+    let found = CURRENT
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().and_then(|m| m.get(&key).cloned()));
+    match found {
+        Some((p, s)) => (Some(p), Some(s)),
+        None => (None, None),
+    }
+}
+
+pub fn on_interrupt(root: &Path, slug: &str) -> bool {
+    let (phase, step) = recall(root, slug);
+    let mut extra = Map::new();
+    extra.insert("interrompido".into(), json!(true));
+    if write_checkpoint(root, slug, phase.as_deref(), step.as_deref(), Some(&extra)).is_err() {
+        return false;
+    }
+    let _ = kf_disco::libertar(root, slug, Some(kf_disco::pid_proprio()), None);
+    true
+}
+
+const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--fase FASE] [--passo PASSO] [--nao-idempotente] [--painel PAINEL] [--sp SP] {estado,inicio,fim,revertido,reconstruir,hold}\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -49,10 +94,7 @@ impl State {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Ok(State),
-    Corrupt {
-        quarantine: PathBuf,
-        rebuilt: State,
-    },
+    Corrupt { quarantine: PathBuf, rebuilt: State },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -213,6 +255,7 @@ pub fn begin(
     idempotent: bool,
 ) -> Result<(), String> {
     append(root, slug, phase, step, "inicio", idempotent)?;
+    remember(root, slug, phase, step);
     write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
 }
 
@@ -381,6 +424,24 @@ fn status_json(status: &Status) -> Value {
     }
 }
 
+fn hold(root: &Path, slug: &str, a: &crate::pyargs::Args) -> (String, String, i32) {
+    let phase = a.get("fase").unwrap_or("da");
+    let step = a.get("passo").unwrap_or("p1");
+    if let Err(e) = begin(root, slug, phase, step, true) {
+        return (String::new(), format!("{e}\n"), 1);
+    }
+    if let Err(e) = kf_disco::tomar(root, slug, a.get("painel"), Some(kf_disco::pid_proprio())) {
+        return (String::new(), format!("{e}\n"), 1);
+    }
+    if !crate::journal_signals::install(root, slug) {
+        return (String::new(), "signals not installed\n".into(), 1);
+    }
+    println!("pronto");
+    let _ = std::io::stdout().flush();
+    std::thread::sleep(std::time::Duration::from_secs(60));
+    (String::new(), String::new(), 0)
+}
+
 fn usage_error(msg: &str) -> (String, String, i32) {
     (
         String::new(),
@@ -425,6 +486,11 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             valor: true,
             obrigatoria: false,
         },
+        Opt {
+            nome: "painel",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
     let a = match parse_args(args, &opts, &["comando"], 1, 1) {
         Ok(a) => a,
@@ -432,14 +498,26 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         Err(e) => return usage_error(&e),
     };
     let command = a.posicionais[0].as_str();
-    if !["estado", "inicio", "fim", "revertido", "reconstruir"].contains(&command) {
+    if ![
+        "estado",
+        "inicio",
+        "fim",
+        "revertido",
+        "reconstruir",
+        "hold",
+    ]
+    .contains(&command)
+    {
         return usage_error(&format!(
-            "argument comando: invalid choice: '{command}' (choose from 'estado', 'inicio', 'fim', 'revertido', 'reconstruir')"
+            "argument comando: invalid choice: '{command}' (choose from 'estado', 'inicio', 'fim', 'revertido', 'reconstruir', 'hold')"
         ));
     }
     let slug = a.get("slug").unwrap_or_default();
     let root = PathBuf::from(a.get("raiz").unwrap_or("."));
     let sp = a.get("sp").map(PathBuf::from);
+    if command == "hold" {
+        return hold(&root, slug, &a);
+    }
     if ["inicio", "fim", "revertido"].contains(&command) {
         let (Some(phase), Some(step)) = (
             a.get("fase").filter(|s| !s.is_empty()),
@@ -472,11 +550,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             quarantine.display()
         );
     }
-    (
-        format!("{}\n", dumps(&status_json(&status), false)),
-        err,
-        0,
-    )
+    (format!("{}\n", dumps(&status_json(&status), false)), err, 0)
 }
 
 #[cfg(test)]
@@ -589,7 +663,12 @@ mod tests {
         let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
         assert!(raw.is_ascii() && raw.ends_with('\n'));
         let line: Value = serde_json::from_str(raw.trim()).unwrap();
-        let keys: Vec<&str> = line.as_object().unwrap().keys().map(String::as_str).collect();
+        let keys: Vec<&str> = line
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
         assert_eq!(
             keys,
             ["ts", "pid", "fase", "passo", "evento", "idempotente"]
@@ -628,7 +707,11 @@ mod tests {
         let quarantined = std::fs::read_dir(jp.parent().unwrap())
             .unwrap()
             .filter_map(Result::ok)
-            .any(|e| e.file_name().to_string_lossy().contains(".journal.jsonl.corrupt-"));
+            .any(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .contains(".journal.jsonl.corrupt-")
+            });
         assert!(quarantined);
     }
 
@@ -815,6 +898,119 @@ mod tests {
             .as_f64()
             .unwrap();
         assert!(after > before);
+    }
+
+    fn noise(seed: &mut u64, max: usize) -> Vec<u8> {
+        let mut next = || {
+            *seed ^= *seed << 13;
+            *seed ^= *seed >> 7;
+            *seed ^= *seed << 17;
+            *seed
+        };
+        let len = (next() as usize) % (max + 1);
+        (0..len).map(|_| next() as u8).collect()
+    }
+
+    #[test]
+    fn arbitrary_checkpoint_bytes_never_fail_and_are_never_lost() {
+        let mut seed = 0x9e3779b97f4a7c15u64;
+        for i in 0..80 {
+            let d = tmp(&format!("noise-cp-{i}"));
+            begin(&d, "s", "da", "p1", true).unwrap();
+            let cp = paths(&d, "s").0;
+            let junk = noise(&mut seed, 300);
+            std::fs::write(&cp, &junk).unwrap();
+            let valid = std::str::from_utf8(&junk)
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(t).ok())
+                .is_some_and(|v| v.is_object());
+            match state(&d, "s", None).unwrap() {
+                Status::Ok(s) => {
+                    assert!(valid);
+                    assert_eq!(s.interrupted_steps, strs(&["p1"]));
+                }
+                Status::Corrupt {
+                    quarantine,
+                    rebuilt,
+                } => {
+                    assert!(!valid);
+                    assert_eq!(std::fs::read(&quarantine).unwrap(), junk);
+                    assert!(!cp.exists());
+                    assert_eq!(rebuilt.interrupted_steps, strs(&["p1"]));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn arbitrary_journal_bytes_never_fail_and_writing_afterwards_works() {
+        let mut seed = 0x2545f4914f6cdd1du64;
+        for i in 0..80 {
+            let d = tmp(&format!("noise-jl-{i}"));
+            for k in 0..(i % 4) {
+                begin(&d, "s", "da", &format!("p{k}"), true).unwrap();
+            }
+            let jp = paths(&d, "s").1;
+            std::fs::create_dir_all(jp.parent().unwrap()).unwrap();
+            let mut before = std::fs::read(&jp).unwrap_or_default();
+            let junk = noise(&mut seed, 300);
+            before.extend_from_slice(&junk);
+            std::fs::write(&jp, &before).unwrap();
+            match state(&d, "s", None).unwrap() {
+                Status::Corrupt { quarantine, .. } => {
+                    assert_eq!(std::fs::read(&quarantine).unwrap(), before);
+                    assert!(!jp.exists());
+                }
+                Status::Ok(s) => {
+                    assert!(["repetir", "reverter", "nada"].contains(&s.action.as_str()))
+                }
+            }
+            begin(&d, "s", "da", "depois", true).unwrap();
+            let after = ok(state(&d, "s", None).unwrap());
+            assert!(after.interrupted_steps.contains(&"depois".to_string()));
+        }
+    }
+
+    #[test]
+    fn checkpoint_median_is_under_200_ms() {
+        let d = tmp("perf");
+        begin(&d, "perf", "da", "0", true).unwrap();
+        let mut times: Vec<f64> = (0..5)
+            .map(|i| {
+                let started = std::time::Instant::now();
+                let mut extra = Map::new();
+                extra.insert("i".into(), json!(i));
+                write_checkpoint(&d, "perf", Some("da"), Some(&i.to_string()), Some(&extra))
+                    .unwrap();
+                started.elapsed().as_secs_f64()
+            })
+            .collect();
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert!(times[2] < 0.2);
+        assert_eq!(
+            ok(state(&d, "perf", None).unwrap()).phase.as_deref(),
+            Some("da")
+        );
+    }
+
+    #[test]
+    fn begin_remembers_the_current_step_and_interrupt_records_it() {
+        let d = tmp("interrupt");
+        begin(&d, "s", "gates", "g1", true).unwrap();
+        kf_disco::tomar(&d, "s", Some("p"), Some(kf_disco::pid_proprio())).unwrap();
+        assert!(on_interrupt(&d, "s"));
+        let cp = kf_disco::ler_json(&paths(&d, "s").0).unwrap();
+        assert_eq!(cp["interrompido"], true);
+        assert_eq!(cp["fase"], "gates");
+        assert_eq!(cp["passo"], "g1");
+        assert_eq!(kf_disco::dono(&d, "s", None)["estado"], "livre");
+    }
+
+    #[test]
+    fn interrupt_with_a_failing_disk_returns_false() {
+        let d = tmp("interrupt-fail");
+        std::fs::write(d.join(".kaizen"), "ficheiro").unwrap();
+        assert!(!on_interrupt(&d, "s"));
     }
 
     fn call(args: &[&str]) -> (String, String, i32) {

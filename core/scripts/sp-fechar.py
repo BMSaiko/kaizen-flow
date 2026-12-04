@@ -31,14 +31,12 @@ sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kf_git as _kf_git  # noqa: E402
 import kaizen_engine  # noqa: E402
 import kf_ligados  # noqa: E402
-import sp_journal as _sp_journal  # noqa: E402
 import wt_redirect  # noqa: E402
 from sp_disco import ler_json as _ler_json  # noqa: E402
 
 # Módulos de dependência ainda sem tipos: vistos como Any aqui (o ratchet não os mede).
 painel_backend: Any = _painel_backend
 kf_git: Any = _kf_git
-sp_journal: Any = _sp_journal
 ler_json: Any = _ler_json
 
 sp_list: Any = kaizen_engine.load("sp-list")
@@ -285,7 +283,8 @@ def limpar_estado(slug: str, *raizes: str | Path | None) -> list[str]:
     """Apaga o checkpoint e o journal do SP fechado (`.kaizen/estado/<slug>.*`) em cada raiz; devolve as linhas."""
     apagados = []
     for raiz in dict.fromkeys(str(r) for r in raizes if r):
-        for f in sp_journal.caminhos(raiz, slug):
+        base = Path(os.path.abspath(Path(raiz) / ".kaizen" / "estado"))
+        for f in (base / f"{slug}.json", base / f"{slug}.journal.jsonl"):
             if f.exists():
                 try:
                     f.unlink()

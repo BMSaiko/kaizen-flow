@@ -16,12 +16,12 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-001 | Ctrl+C during a michi phase (DA step half done) | the last finished phase and step are journaled; `kaizen resume` continues from the next step | checkpoint-journal | `core/scripts/test_sp_journal.py::test_ec_001_inicio_sem_fim_e_interrompido` |
+| EC-001 | Ctrl+C during a michi phase (DA step half done) | the last finished phase and step are journaled; `kaizen resume` continues from the next step | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_001_inicio_sem_fim_e_interrompido_e_repete` |
 | EC-002 | Ctrl+C while `sp-gates.py` is running a gate | the unfinished gate is not cached as green; rerunning the gates starts that gate again | testes-falha-90 | `core/scripts/test_sp_gates.py::test_ec_002_ctrl_c_num_gate_nao_o_deixa_verde_na_cache` |
-| EC-003 | Interrupted while a story file is being rewritten (move, handoff, approval) | the write is atomic: the story is either the old or the new version, never truncated | checkpoint-journal | `core/scripts/test_sp_journal.py::test_ec_003_gravacao_atomica_leitor_nunca_ve_json_parcial` |
+| EC-003 | Interrupted while a story file is being rewritten (move, handoff, approval) | the write is atomic: the story is either the old or the new version, never truncated | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_003_gravacao_atomica_leitor_nunca_ve_json_parcial` |
 | EC-004 | Fresh session fails while printing the handoff it is consuming | the handoff file is kept; `handoff.py consume` can be run again | resume-orfaos | `core/scripts/test_handoff.py::test_consume_falha_a_imprimir_nao_apaga` |
-| EC-005 | Ctrl+D (EOF) at a terminal confirmation | EOF counts as no; nothing is abandoned or deleted | preflight-erros-ux | `core/scripts/test_sp_preflight.py::test_confirmacao_eof_vale_nao` |
-| EC-048 | Terminal pane closed (SIGHUP) during a phase on Linux or macOS | the checkpoint is written with `interrompido: true` before the process ends (rc 128+SIGHUP) | testes-falha-90 | `core/scripts/test_falha_journal_disco.py::test_ec_048_sighup_num_processo_real_grava_checkpoint` |
+| EC-005 | Ctrl+D (EOF) at a terminal confirmation | EOF counts as no; nothing is abandoned or deleted | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_005_confirmacao_eof_vale_nao_e_nada_muda` |
+| EC-048 | Terminal pane closed (SIGHUP) during a phase on Linux or macOS | the checkpoint is written with `interrompido: true` before the process ends (rc 128+SIGHUP) | testes-falha-90 | `core/scripts/test_sp_resume_cli.py::test_ec_048_sighup_num_processo_real_grava_checkpoint` |
 
 ## Crash (script, gate or test: rc != 0, exception, timeout)
 
@@ -41,9 +41,9 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-014 | Network down during push or PR creation | the step is recorded as pending with the command to retry; nothing is marked done | preflight-erros-ux | `core/scripts/test_sp_resume.py::test_pausa_de_rede_usa_ec017` |
+| EC-014 | Network down during push or PR creation | the step is recorded as pending with the command to retry; nothing is marked done | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_014_pausa_de_rede_recusa_com_o_ec_da_pausa` |
 | EC-015 | A PR check errors on the hosting API | the check name and URL are shown | preflight-erros-ux | `core/scripts/test_pr_watch.py::Classify::test_erro_mostra_nome_e_url` |
-| EC-016 | Model session or context runs out mid-phase | the phase is journaled before the handoff; the fresh session resumes from it | checkpoint-journal | `core/scripts/test_sp_journal.py::test_ec_016_fase_gravada_antes_do_handoff` |
+| EC-016 | Model session or context runs out mid-phase | the phase is journaled before the handoff; the fresh session resumes from it | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_016_fase_gravada_antes_do_handoff` |
 | EC-017 | The Enter sent to a new pane is lost and the prompt is not submitted | Enter is resent a bounded number of times, then the launch is marked as error | resume-orfaos | `core/scripts/test_handoff_spawn.py::test_enter_perdido_esgota_tentativas_e_fica_em_erro` |
 | EC-018 | Author pane launched but the prompt never submits (`falhou`) after the ephemeral seed was deleted | the seed is kept until the session has read it, so the launch can be retried | resume-orfaos | `core/scripts/test_sp_autor_painel.py::test_ec_018_prompt_nao_submetido_mantem_a_semente_e_permite_relancar` |
 | EC-056 | The harness reports an expired model session or login while a phase is running | `classificar_falha` returns EC-056 with `sessão/login do modelo expirado` and no automatic `retoma_em`; the SP stays blocked until the human logs in and runs `kaizen resume <slug>` | preflight-erros-ux | `core/scripts/test_kf_erros_formato.py::test_sessao_expirada_sem_retoma_automatica` |
@@ -54,15 +54,15 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 |---|---|---|---|---|
 | EC-019 | PR merge hits a conflict | rc 12 and no merge; the conflict is reported | testes-falha-90 | `core/scripts/test_pr_fechar_cli.py::test_conflito_rc12_bloqueia_logo` |
 | EC-020 | Story branch is behind the main branch | `kf sp-estado` warns and says to merge the main branch first | preflight-erros-ux | `core/scripts/test_sp_estado_cli.py::test_avisa_ramo_atras_de_master` |
-| EC-021 | Story left in Doing with no live pane (orphan) | it is listed as a resume candidate | resume-orfaos | `core/scripts/test_sp_resume.py::test_candidatos_so_orfaos_fora_de_done_ec027` |
+| EC-021 | Story left in Doing with no live pane (orphan) | it is listed as a resume candidate | resume-orfaos | `core/scripts/test_sp_resume_cli.py::test_ec_021_orfao_e_candidato_a_retoma` |
 | EC-022 | Cleanup finds a dirty worktree | the worktree and its pane are never closed | resume-orfaos | `core/scripts/test_kf_term_limpar.py::test_planear_nunca_fecha_vivo_ativo_nem_worktree_suja_nem_proprio` |
 | EC-023 | A stale copy of the story is left in TODO after it is closed | closing removes the copy | resume-orfaos | `core/scripts/test_kf_sp_move.py::test_copia_em_todo_e_removida_ao_fechar` |
-| EC-024 | Agent starts writing while the main checkout is not on the main branch | a preflight refuses and prints the command that fixes it | preflight-erros-ux | `core/scripts/test_sp_preflight.py::test_checkout_principal_fora_do_ramo_principal_ec031` |
-| EC-040 | Story worktree has uncommitted changes when a run starts | the preflight lists the dirty files with EC-040 and proposes `git stash push -u -m <tag>`; nothing is changed without `--fix` and confirmation | preflight-erros-ux | `core/scripts/test_sp_preflight.py::test_arvore_suja_ec060_lista_ficheiros_sem_alterar` |
-| EC-041 | Worktree is on a branch that is not `agent/<slug>` (or the story's branch) | the preflight reports the current and expected branch with EC-041 and proposes `git checkout <branch>` | preflight-erros-ux | `core/scripts/test_sp_preflight.py::test_ramo_errado_ec061` |
-| EC-042 | The story's worktree is missing | the preflight reports EC-042 and proposes the command that creates it; no state is touched | preflight-erros-ux | `core/scripts/test_sp_preflight.py::test_worktree_em_falta_ec062` |
-| EC-043 | A worktree is registered but its folder is gone (prunable) | the preflight reports EC-043 and proposes `git worktree prune`; never `worktree remove --force` | preflight-erros-ux | `core/scripts/test_sp_preflight.py::test_worktree_por_limpar_ec063` |
-| EC-044 | A merge, rebase or cherry-pick is half done in the worktree | the preflight reports EC-044 and suggests `--continue`/`--abort` without running them | preflight-erros-ux | `core/scripts/test_sp_preflight.py::test_merge_a_meio_ec064_so_sugere` |
+| EC-024 | Agent starts writing while the main checkout is not on the main branch | a preflight refuses and prints the command that fixes it | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_024_checkout_principal_fora_do_ramo_principal` |
+| EC-040 | Story worktree has uncommitted changes when a run starts | the preflight lists the dirty files with EC-040 and proposes `git stash push -u -m <tag>`; nothing is changed without `--fix` and confirmation | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_040_arvore_suja_lista_ficheiros_sem_alterar` |
+| EC-041 | Worktree is on a branch that is not `agent/<slug>` (or the story's branch) | the preflight reports the current and expected branch with EC-041 and proposes `git checkout <branch>` | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_041_ramo_errado_propoe_o_checkout` |
+| EC-042 | The story's worktree is missing | the preflight reports EC-042 and proposes the command that creates it; no state is touched | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_042_worktree_em_falta_propoe_criar` |
+| EC-043 | A worktree is registered but its folder is gone (prunable) | the preflight reports EC-043 and proposes `git worktree prune`; never `worktree remove --force` | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_043_worktree_por_limpar_propoe_prune` |
+| EC-044 | A merge, rebase or cherry-pick is half done in the worktree | the preflight reports EC-044 and suggests `--continue`/`--abort` without running them | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_044_merge_a_meio_so_sugere` |
 
 ## Terminal crashed or machine off
 
@@ -70,7 +70,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 |---|---|---|---|---|
 | EC-025 | The terminal GUI socket recorded for handoff is dead | the most recent live socket is used | resume-orfaos | `core/scripts/test_handoff_socket.py::test_live_socket_morto_escolhe_o_vivo_mais_recente` |
 | EC-026 | Multiplexer times out when listing panes | a warning, and the list is shown with liveness unknown | preflight-erros-ux | `core/scripts/test_kf_term_ls.py::test_backend_timeout_avisa_e_lista` |
-| EC-045 | `git` or Python is not on PATH | the preflight reports EC-045 with what is missing and how to install it; rc 1 | preflight-erros-ux | `core/scripts/test_sp_preflight.py::test_git_ausente_ec065` |
+| EC-045 | `git` or Python is not on PATH | the preflight reports EC-045 with what is missing and how to install it; rc 1 | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_045_git_ausente_diz_como_instalar` |
 | EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kaizen doctor` reports them in one EC-047 message with rc 1 and proposes `kaizen doctor --fix`; nothing is overwritten | preflight-erros-ux | `tests/cli-hardening.test.js::doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix` |
 | EC-050 | A named pane is gone (closed or machine restarted) while its name is still registered | the name is pruned on the next read and no longer resolves; reopening the same slug gets the same name back | testes-falha-90 | `core/scripts/test_kf_nomes.py::test_poda_panes_mortos_na_leitura` |
 
@@ -80,10 +80,10 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 |---|---|---|---|---|
 | EC-027 | Lock file held by a dead process | the lock is recovered | testes-falha-90 | `core/scripts/test_sp_disco.py::test_bloqueio_recupera_lock_de_dono_morto` |
 | EC-028 | Lock file held by a live process | the lock is never stolen | testes-falha-90 | `core/scripts/test_sp_disco.py::test_bloqueio_nunca_apaga_lock_de_dono_vivo` |
-| EC-029 | Two panes or agents start the same story | the second claim is refused | resume-orfaos | `core/scripts/test_sp_resume.py::test_segundo_painel_recebe_ec043_com_dono` |
+| EC-029 | Two panes or agents start the same story | the second claim is refused | resume-orfaos | `core/scripts/test_sp_resume_cli.py::test_ec_029_segundo_dono_e_recusado_com_o_painel` |
 | EC-030 | Workflow hooks config is corrupted | the config is ignored and the action goes on | testes-falha-90 | `core/scripts/test_kaizen_hooks.py::test_config_corrompida_ignorada` |
 | EC-031 | Pane state file is corrupted or its folder is missing | the pane hook never crashes the session | testes-falha-90 | `core/scripts/test_kf_painel_hook.py::test_raiz_inexistente_ou_json_corrompido_nao_rebenta` |
-| EC-032 | Phase journal missing or corrupted at resume | resume falls back to the last valid entry and says which one | checkpoint-journal | `core/scripts/test_sp_journal.py::test_ec_032_linha_do_meio_invalida_vai_para_quarentena` |
+| EC-032 | Phase journal missing or corrupted at resume | resume falls back to the last valid entry and says which one | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_032_linha_do_meio_invalida_vai_para_quarentena_e_reconstroi` |
 | EC-046 | Invalid request to a kaizen command or to the queue state (unknown slug or folder, invalid transition or phase, wrong option) | refused without writing; the message (EC format) says what is valid and the next command | preflight-erros-ux | `core/scripts/test_sp_estado_cli.py::test_recusas_do_estado_no_formato_ec` |
 | EC-049 | Two panes are launched for the same slug | the second gets the next free name (`-2`, `-3`), never the first one's | testes-falha-90 | `core/scripts/test_kf_nomes.py::test_nome_colisao_sufixo` |
 | EC-051 | A pane is registered with an invalid name (uppercase, spaces, over 48 characters) | the registration is refused and the registry is left untouched | testes-falha-90 | `core/scripts/test_kf_nomes.py::test_registar_nome_invalido` |
@@ -98,7 +98,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-033 | Story file with CRLF line endings is rewritten by a handoff | CRLF is preserved | testes-falha-90 | `core/scripts/test_sp_handoff.py::test_write_preserva_crlf` |
 | EC-034 | Story file with CRLF line endings is approved | CRLF is preserved and approving twice changes nothing | testes-falha-90 | `core/scripts/test_sp_aprovar.py::test_aprovar_idempotente_e_preserva_crlf` |
 | EC-035 | Resume command sent to a pane with spaces in the path | the path reaches the pane intact | testes-falha-90 | `core/scripts/test_sp_handoff.py::test_send_ordem_espera_clear_espera_michi_com_espacos_no_caminho` |
-| EC-036 | Worktree path longer than 260 characters | a clear error naming the path, or long-path support, never a half-created worktree | testes-falha-90 | `core/scripts/test_sp_preflight.py::test_ec_036_worktree_com_caminho_longo_erro_claro_sem_criar` |
+| EC-036 | Worktree path longer than 260 characters | a clear error naming the path, or long-path support, never a half-created worktree | testes-falha-90 | `core/scripts/test_sp_resume_cli.py::test_ec_036_caminho_longo_da_worktree_erro_claro_sem_criar` |
 | EC-037 | Accented characters in a path or story title | files are read and written as UTF-8 without mangling | testes-falha-90 | `core/scripts/test_sp_progresso.py::test_ec_037_titulo_e_caminho_acentuados_lidos_e_escritos_em_utf8` |
-| EC-038 | Console window closed (CTRL_CLOSE_EVENT) during a phase | the phase journal is flushed before the process ends | checkpoint-journal | `core/scripts/test_sp_journal.py::test_ec_038_handler_de_fecho_de_consola_grava_checkpoint` |
+| EC-038 | Console window closed (CTRL_CLOSE_EVENT) during a phase | the phase journal is flushed before the process ends | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_038_fecho_da_sessao_grava_checkpoint_e_liberta_o_lock` |
 | EC-039 | Text with control characters sent to a pane | it is refused before anything is sent | testes-falha-90 | `core/scripts/test_sp_handoff.py::test_send_argv_recusa_caracteres_de_controlo` |

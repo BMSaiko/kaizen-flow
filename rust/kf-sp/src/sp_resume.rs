@@ -174,11 +174,15 @@ fn archive(root: &Path, slug: &str) -> Result<Option<PathBuf>, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let target = root.join(".kaizen").join("estado").join("arquivo").join(format!(
-        "{slug}-{}-{:06}",
-        chrono::Local::now().format("%Y%m%dT%H%M%S"),
-        nanos % 1_000_000
-    ));
+    let target = root
+        .join(".kaizen")
+        .join("estado")
+        .join("arquivo")
+        .join(format!(
+            "{slug}-{}-{:06}",
+            chrono::Local::now().format("%Y%m%dT%H%M%S"),
+            nanos % 1_000_000
+        ));
     std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
     for p in [state_path, journal] {
         if p.exists() {
@@ -193,7 +197,12 @@ fn busy_message(slug: &str, owner: &Value) -> String {
     let age = owner
         .get("hb")
         .and_then(Value::as_f64)
-        .map(|hb| format!(", último heartbeat há {} s", (kf_disco::agora() - hb) as i64))
+        .map(|hb| {
+            format!(
+                ", último heartbeat há {} s",
+                (kf_disco::agora() - hb) as i64
+            )
+        })
         .unwrap_or_default();
     let panel = owner
         .get("painel")
@@ -252,7 +261,9 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
                 "--restart e --from não se combinam",
                 "--restart recomeça sempre em grill",
                 "nada alterado",
-                &format!("`kaizen resume {slug} --restart` ou `kaizen resume {slug} --from <fase>`"),
+                &format!(
+                    "`kaizen resume {slug} --restart` ou `kaizen resume {slug} --from <fase>`"
+                ),
                 "EC-046",
             ),
         ));
@@ -260,7 +271,13 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
     None
 }
 
-fn retake_text(slug: &str, point: &Point, phase: &str, from: Option<&str>, before: &[String]) -> String {
+fn retake_text(
+    slug: &str,
+    point: &Point,
+    phase: &str,
+    from: Option<&str>,
+    before: &[String],
+) -> String {
     let last = point
         .last_end
         .as_ref()
@@ -446,9 +463,11 @@ fn lock_command(root: &Path, slug: &str, lock: bool, panel: Option<&str>) -> (St
     }
     match kf_disco::tomar(root, slug, panel, None) {
         Ok(_) => (format!("lock de {slug} tomado\n"), String::new(), 0),
-        Err(kf_disco::LockErro::Ocupado(owner)) => {
-            (String::new(), format!("{}\n", busy_message(slug, &owner)), 1)
-        }
+        Err(kf_disco::LockErro::Ocupado(owner)) => (
+            String::new(),
+            format!("{}\n", busy_message(slug, &owner)),
+            1,
+        ),
         Err(kf_disco::LockErro::Outro(e)) => (String::new(), format!("{e}\n"), 1),
     }
 }
@@ -459,7 +478,10 @@ fn ask_restart() -> bool {
     let mut line = String::new();
     match std::io::stdin().lock().read_line(&mut line) {
         Ok(0) | Err(_) => false,
-        Ok(_) => matches!(line.trim().to_lowercase().as_str(), "s" | "sim" | "y" | "yes"),
+        Ok(_) => matches!(
+            line.trim().to_lowercase().as_str(),
+            "s" | "sim" | "y" | "yes"
+        ),
     }
 }
 
@@ -477,13 +499,41 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 
 fn run_inner(args: &[String]) -> (String, String, i32) {
     let opts = [
-        Opt { nome: "raiz", valor: true, obrigatoria: false },
-        Opt { nome: "from", valor: true, obrigatoria: false },
-        Opt { nome: "restart", valor: false, obrigatoria: false },
-        Opt { nome: "sim", valor: false, obrigatoria: false },
-        Opt { nome: "lock", valor: false, obrigatoria: false },
-        Opt { nome: "unlock", valor: false, obrigatoria: false },
-        Opt { nome: "painel", valor: true, obrigatoria: false },
+        Opt {
+            nome: "raiz",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "from",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "restart",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "sim",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "lock",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "unlock",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "painel",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
     let a = match parse_args(args, &opts, &["slug"], 0, 1) {
         Ok(a) => a,
@@ -512,8 +562,9 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
                 0 => return ("nada a retomar\n".into(), String::new(), 0),
                 1 => found[0].clone(),
                 _ => {
-                    let mut out =
-                        String::from("vários SPs interrompidos; escolhe um com `kaizen resume <slug>`:\n");
+                    let mut out = String::from(
+                        "vários SPs interrompidos; escolhe um com `kaizen resume <slug>`:\n",
+                    );
                     for c in found {
                         out.push_str(&format!("  {c}\n"));
                     }
@@ -643,7 +694,11 @@ mod tests {
         steps(
             &d,
             SLUG,
-            &[("dp", "p1", "inicio"), ("dp", "p1", "fim"), ("da", "p2", "inicio")],
+            &[
+                ("dp", "p1", "inicio"),
+                ("dp", "p1", "fim"),
+                ("da", "p2", "inicio"),
+            ],
         );
         let (out, _, rc) = call(&["--raiz", &root_arg(&d)]);
         assert_eq!(rc, 0);
@@ -656,7 +711,11 @@ mod tests {
         steps(
             &d,
             SLUG,
-            &[("dp", "p1", "inicio"), ("dp", "p1", "fim"), ("da", "p2", "inicio")],
+            &[
+                ("dp", "p1", "inicio"),
+                ("dp", "p1", "fim"),
+                ("da", "p2", "inicio"),
+            ],
         );
         let p = resume_point(&d, SLUG);
         assert_eq!(p.last_end, Some(("dp".into(), "p1".into())));
@@ -679,7 +738,13 @@ mod tests {
     #[test]
     fn invalid_from_phase_is_rc_2_with_the_list() {
         let d = tmp("badfrom");
-        let (rc, text) = resume(&d, &Request { from: Some("nao-existe"), ..req(SLUG) });
+        let (rc, text) = resume(
+            &d,
+            &Request {
+                from: Some("nao-existe"),
+                ..req(SLUG)
+            },
+        );
         assert_eq!(rc, 2);
         assert!(PHASES.iter().all(|p| text.contains(p)));
     }
@@ -690,9 +755,19 @@ mod tests {
         steps(
             &d,
             SLUG,
-            &[("dp", "p1", "inicio"), ("dp", "p1", "fim"), ("da", "p2", "inicio")],
+            &[
+                ("dp", "p1", "inicio"),
+                ("dp", "p1", "fim"),
+                ("da", "p2", "inicio"),
+            ],
         );
-        let (rc, text) = resume(&d, &Request { from: Some("dp"), ..req(SLUG) });
+        let (rc, text) = resume(
+            &d,
+            &Request {
+                from: Some("dp"),
+                ..req(SLUG)
+            },
+        );
         assert_eq!(rc, 0);
         assert!(text.contains("em dp"));
         assert!(resume_point(&d, SLUG).open.is_empty());
@@ -702,7 +777,13 @@ mod tests {
     fn from_warns_about_open_steps_in_earlier_phases() {
         let d = tmp("from-warn");
         begin(&d, SLUG, "dp", "p1", true).unwrap();
-        let (rc, text) = resume(&d, &Request { from: Some("da"), ..req(SLUG) });
+        let (rc, text) = resume(
+            &d,
+            &Request {
+                from: Some("da"),
+                ..req(SLUG)
+            },
+        );
         assert_eq!(rc, 0);
         assert!(text.contains("dp/p1"));
     }
@@ -715,7 +796,14 @@ mod tests {
         let before = std::fs::read(&journal).unwrap();
         let no = || false;
         for confirm in [None, Some(&no as &dyn Fn() -> bool)] {
-            let (rc, _) = resume(&d, &Request { restart: true, confirm, ..req(SLUG) });
+            let (rc, _) = resume(
+                &d,
+                &Request {
+                    restart: true,
+                    confirm,
+                    ..req(SLUG)
+                },
+            );
             assert_eq!(rc, 1);
         }
         assert_eq!(std::fs::read(&journal).unwrap(), before);
@@ -726,14 +814,24 @@ mod tests {
         let d = tmp("restart-yes");
         steps(&d, SLUG, &[("dp", "p1", "inicio"), ("dp", "p1", "fim")]);
         let yes = || true;
-        let (rc, _) = resume(&d, &Request { restart: true, confirm: Some(&yes), ..req(SLUG) });
+        let (rc, _) = resume(
+            &d,
+            &Request {
+                restart: true,
+                confirm: Some(&yes),
+                ..req(SLUG)
+            },
+        );
         assert_eq!(rc, 0);
         let archived: Vec<_> = std::fs::read_dir(d.join(".kaizen/estado/arquivo"))
             .unwrap()
             .filter_map(Result::ok)
             .collect();
         assert_eq!(archived.len(), 1);
-        assert!(archived[0].path().join(format!("{SLUG}.journal.jsonl")).exists());
+        assert!(archived[0]
+            .path()
+            .join(format!("{SLUG}.journal.jsonl"))
+            .exists());
         assert!(archived[0].path().join(format!("{SLUG}.json")).exists());
         assert!(!sp_journal::paths(&d, SLUG).0.exists());
         assert!(candidates(&d).is_empty());
@@ -743,7 +841,14 @@ mod tests {
     fn restart_of_an_unknown_slug_creates_no_folders() {
         let d = tmp("restart-unknown");
         let yes = || true;
-        let (rc, _) = resume(&d, &Request { restart: true, confirm: Some(&yes), ..req("nao-existe") });
+        let (rc, _) = resume(
+            &d,
+            &Request {
+                restart: true,
+                confirm: Some(&yes),
+                ..req("nao-existe")
+            },
+        );
         assert_eq!(rc, 1);
         assert!(!d.join(".kaizen/estado/arquivo").exists());
     }
@@ -754,7 +859,12 @@ mod tests {
         let yes = || true;
         let (rc, _) = resume(
             &d,
-            &Request { from: Some("dp"), restart: true, confirm: Some(&yes), ..req(SLUG) },
+            &Request {
+                from: Some("dp"),
+                restart: true,
+                confirm: Some(&yes),
+                ..req(SLUG)
+            },
         );
         assert_eq!(rc, 2);
     }
@@ -762,7 +872,13 @@ mod tests {
     #[test]
     fn from_on_a_slug_without_state_does_not_touch_the_journal() {
         let d = tmp("from-none");
-        let (rc, _) = resume(&d, &Request { from: Some("dp"), ..req("nao-existe") });
+        let (rc, _) = resume(
+            &d,
+            &Request {
+                from: Some("dp"),
+                ..req("nao-existe")
+            },
+        );
         assert_eq!(rc, 1);
         assert!(!d.join(".kaizen").exists());
     }
@@ -774,21 +890,34 @@ mod tests {
         let (rc, text) = resume(&d, &req(SLUG));
         assert_eq!(rc, 1);
         assert!(text.starts_with("EC-029 O quê: ") && text.contains("painel-7"));
-        assert!(text.contains("\n  Próximo: ") && text.contains("heartbeat há") && text.contains("--unlock"));
+        assert!(
+            text.contains("\n  Próximo: ")
+                && text.contains("heartbeat há")
+                && text.contains("--unlock")
+        );
     }
 
     #[test]
     fn lock_and_unlock_cli() {
         let d = tmp("lock-cli");
         let root = root_arg(&d);
-        assert_eq!(call(&["--raiz", &root, SLUG, "--lock", "--painel", "p1"]).2, 0);
+        assert_eq!(
+            call(&["--raiz", &root, SLUG, "--lock", "--painel", "p1"]).2,
+            0
+        );
         assert_eq!(kf_disco::dono(&d, SLUG, None)["estado"], "vivo");
         let (_, err, rc) = call(&["--raiz", &root, SLUG, "--lock"]);
         assert_eq!(rc, 1);
         assert!(err.contains("EC-029"));
-        assert_eq!(call(&["--raiz", &root, SLUG, "--unlock", "--painel", "p2"]).2, 0);
+        assert_eq!(
+            call(&["--raiz", &root, SLUG, "--unlock", "--painel", "p2"]).2,
+            0
+        );
         assert_eq!(kf_disco::dono(&d, SLUG, None)["estado"], "vivo");
-        assert_eq!(call(&["--raiz", &root, SLUG, "--unlock", "--painel", "p1"]).2, 0);
+        assert_eq!(
+            call(&["--raiz", &root, SLUG, "--unlock", "--painel", "p1"]).2,
+            0
+        );
         assert_eq!(kf_disco::dono(&d, SLUG, None)["estado"], "livre");
     }
 
@@ -828,7 +957,11 @@ mod tests {
     #[test]
     fn a_finished_commit_is_concluded() {
         let d = tmp("commit");
-        steps(&d, SLUG, &[("commit", "commit", "inicio"), ("commit", "commit", "fim")]);
+        steps(
+            &d,
+            SLUG,
+            &[("commit", "commit", "inicio"), ("commit", "commit", "fim")],
+        );
         assert_eq!(resume_point(&d, SLUG).phase, "concluido");
     }
 
@@ -872,7 +1005,14 @@ mod tests {
     fn resume_decision_is_fast() {
         let d = tmp("perf");
         for i in 0..200 {
-            steps(&d, SLUG, &[("da", &format!("p{i}"), "inicio"), ("da", &format!("p{i}"), "fim")]);
+            steps(
+                &d,
+                SLUG,
+                &[
+                    ("da", &format!("p{i}"), "inicio"),
+                    ("da", &format!("p{i}"), "fim"),
+                ],
+            );
         }
         let started = std::time::Instant::now();
         resume_point(&d, SLUG);
@@ -886,8 +1026,16 @@ mod tests {
         let cases: [&[(&str, &str, &str)]; 4] = [
             &[],
             &[("dp", "p1", "inicio")],
-            &[("dp", "p1", "inicio"), ("da", "p1", "inicio"), ("dp", "p1", "fim")],
-            &[("da", "p2", "inicio"), ("da", "p2", "inicio"), ("da", "p3", "fim")],
+            &[
+                ("dp", "p1", "inicio"),
+                ("da", "p1", "inicio"),
+                ("dp", "p1", "fim"),
+            ],
+            &[
+                ("da", "p2", "inicio"),
+                ("da", "p2", "inicio"),
+                ("da", "p3", "fim"),
+            ],
         ];
         for (i, seq) in cases.iter().enumerate() {
             let slug = format!("prop-{i}");
@@ -908,13 +1056,42 @@ mod tests {
 
     fn paused(panel: &Path, reason: &str, resume_at: Option<&str>) {
         let order = vec![SLUG.to_string()];
-        let queue = pe::create_queue(Some("f1"), "sequencial", None, &order, Some(panel), None).unwrap();
+        let queue =
+            pe::create_queue(Some("f1"), "sequencial", None, &order, Some(panel), None).unwrap();
         let none: crate::estado_base::Fields = Vec::new();
-        pe::register(&queue, SLUG, Some(panel), None, &vec![("pane".to_string(), Some("1".to_string()))]).unwrap();
-        pe::transition(SLUG, "a-correr", None, Some(&queue), Some(panel), None, false, &none).unwrap();
-        let mut fields: crate::estado_base::Fields = vec![("motivo".to_string(), Some(reason.to_string()))];
+        pe::register(
+            &queue,
+            SLUG,
+            Some(panel),
+            None,
+            &vec![("pane".to_string(), Some("1".to_string()))],
+        )
+        .unwrap();
+        pe::transition(
+            SLUG,
+            "a-correr",
+            None,
+            Some(&queue),
+            Some(panel),
+            None,
+            false,
+            &none,
+        )
+        .unwrap();
+        let mut fields: crate::estado_base::Fields =
+            vec![("motivo".to_string(), Some(reason.to_string()))];
         fields.push(("retoma_em".to_string(), resume_at.map(String::from)));
-        pe::transition(SLUG, "bloqueado", Some("pausa"), Some(&queue), Some(panel), None, false, &fields).unwrap();
+        pe::transition(
+            SLUG,
+            "bloqueado",
+            Some("pausa"),
+            Some(&queue),
+            Some(panel),
+            None,
+            false,
+            &fields,
+        )
+        .unwrap();
     }
 
     fn at(s: &str) -> NaiveDateTime {
@@ -926,14 +1103,28 @@ mod tests {
         let d = tmp("pause");
         steps(&d, SLUG, &[("dp", "p1", "inicio"), ("dp", "p1", "fim")]);
         let panel = d.join("filas");
-        paused(&panel, "EC-016 quota/limite de uso do modelo: usage limit", Some("2026-11-18T15:00:00"));
-        let early = Request { now: Some(at("2026-11-18T14:00:00")), panel_root: Some(&panel), ..req(SLUG) };
+        paused(
+            &panel,
+            "EC-016 quota/limite de uso do modelo: usage limit",
+            Some("2026-11-18T15:00:00"),
+        );
+        let early = Request {
+            now: Some(at("2026-11-18T14:00:00")),
+            panel_root: Some(&panel),
+            ..req(SLUG)
+        };
         let (rc, text) = resume(&d, &early);
         assert_eq!(rc, 1);
-        assert!(text.starts_with(&format!("EC-016 O quê: SP {SLUG} em pausa até 2026-11-18T15:00:00")));
+        assert!(text.starts_with(&format!(
+            "EC-016 O quê: SP {SLUG} em pausa até 2026-11-18T15:00:00"
+        )));
         assert!(text.contains("Estado guardado: checkpoint e journal intactos"));
         assert!(text.contains(&format!("kaizen resume {SLUG}")));
-        let late = Request { now: Some(at("2026-11-18T15:00:01")), panel_root: Some(&panel), ..req(SLUG) };
+        let late = Request {
+            now: Some(at("2026-11-18T15:00:01")),
+            panel_root: Some(&panel),
+            ..req(SLUG)
+        };
         let (rc, text) = resume(&d, &late);
         assert_eq!(rc, 0);
         assert!(text.contains("retomar"));
@@ -944,8 +1135,16 @@ mod tests {
         let d = tmp("pause-net");
         steps(&d, SLUG, &[("dp", "p1", "inicio")]);
         let panel = d.join("filas");
-        paused(&panel, "EC-014 rede indisponível: ECONNRESET", Some("2026-11-18T15:00:00"));
-        let early = Request { now: Some(at("2026-11-18T14:00:00")), panel_root: Some(&panel), ..req(SLUG) };
+        paused(
+            &panel,
+            "EC-014 rede indisponível: ECONNRESET",
+            Some("2026-11-18T15:00:00"),
+        );
+        let early = Request {
+            now: Some(at("2026-11-18T14:00:00")),
+            panel_root: Some(&panel),
+            ..req(SLUG)
+        };
         let (rc, text) = resume(&d, &early);
         assert_eq!(rc, 1);
         assert!(text.starts_with("EC-014 "));
@@ -957,7 +1156,11 @@ mod tests {
         steps(&d, SLUG, &[("dp", "p1", "inicio")]);
         let panel = d.join("filas");
         paused(&panel, "EC-056 sessão/login do modelo expirado", None);
-        let r = Request { now: Some(at("2026-11-18T14:00:00")), panel_root: Some(&panel), ..req(SLUG) };
+        let r = Request {
+            now: Some(at("2026-11-18T14:00:00")),
+            panel_root: Some(&panel),
+            ..req(SLUG)
+        };
         assert_eq!(resume(&d, &r).0, 0);
     }
 
@@ -967,7 +1170,11 @@ mod tests {
         steps(&d, SLUG, &[("dp", "p1", "inicio")]);
         let panel = d.join("filas");
         paused(&panel, "gate vermelho", Some("2099-01-01T00:00:00"));
-        let r = Request { now: Some(at("2026-11-18T14:00:00")), panel_root: Some(&panel), ..req(SLUG) };
+        let r = Request {
+            now: Some(at("2026-11-18T14:00:00")),
+            panel_root: Some(&panel),
+            ..req(SLUG)
+        };
         assert_eq!(resume(&d, &r).0, 0);
     }
 
@@ -977,11 +1184,47 @@ mod tests {
         let panel = d.join("filas");
         let no = || false;
         let cases: Vec<(Request, &str)> = vec![
-            (Request { slug: "a/b", panel_root: Some(&panel), ..req(SLUG) }, "EC-046"),
-            (Request { from: Some("x"), panel_root: Some(&panel), ..req(SLUG) }, "EC-046"),
-            (Request { restart: true, from: Some("dp"), panel_root: Some(&panel), ..req(SLUG) }, "EC-046"),
-            (Request { panel_root: Some(&panel), ..req(SLUG) }, "EC-032"),
-            (Request { restart: true, confirm: Some(&no), panel_root: Some(&panel), ..req(SLUG) }, "EC-005"),
+            (
+                Request {
+                    slug: "a/b",
+                    panel_root: Some(&panel),
+                    ..req(SLUG)
+                },
+                "EC-046",
+            ),
+            (
+                Request {
+                    from: Some("x"),
+                    panel_root: Some(&panel),
+                    ..req(SLUG)
+                },
+                "EC-046",
+            ),
+            (
+                Request {
+                    restart: true,
+                    from: Some("dp"),
+                    panel_root: Some(&panel),
+                    ..req(SLUG)
+                },
+                "EC-046",
+            ),
+            (
+                Request {
+                    panel_root: Some(&panel),
+                    ..req(SLUG)
+                },
+                "EC-032",
+            ),
+            (
+                Request {
+                    restart: true,
+                    confirm: Some(&no),
+                    panel_root: Some(&panel),
+                    ..req(SLUG)
+                },
+                "EC-005",
+            ),
         ];
         for (r, ec) in cases {
             let (rc, text) = resume(&d, &r);

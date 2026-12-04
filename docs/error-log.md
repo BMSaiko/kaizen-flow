@@ -14,7 +14,7 @@ Wire a script with `sys.exit(kf_errlog.executar("<name>", main))` in its `__main
 
 ## Phase checkpoint and journal
 
-`core/scripts/sp_journal.py` keeps durable per-SP state so an interrupted run can resume (`kaizen resume` reads it).
+`kf sp-journal` keeps durable per-SP state so an interrupted run can resume (`kaizen resume` reads it).
 
 - **Files:** `<worktree>/.kaizen/estado/<slug>.json` (atomic checkpoint, `sp_disco.guardar`) and `<slug>.journal.jsonl` (append-only, one JSON event per line: `ts`, `pid`, `fase`, `passo`, `evento` = `inicio|fim|revertido`, `idempotente`; fsync per event). Both are git-ignored.
 - **Interrupted step:** an `inicio` without `fim` is reported by `estado` with `acao: repetir` (idempotent) or `reverter` (restore with `michi-checkpoint.py`).
@@ -46,9 +46,9 @@ A contract test (`test_kf_erros_formato.py`) checks that every `EC-NNN` used by 
 | EC-031 | main checkout off the main branch | `git -C <main checkout> checkout <main>` |
 | EC-033 | no free pane slot | wait for a pane to close; `kaizen term limpar` (dry-run, `--apply`) prunes dead panes |
 | EC-036 | no terminal multiplexer | open WezTerm/tmux/herdr or run without `--concorrencia` |
-| EC-038 | stale SP state to abandon | `sp-resume.py <slug> --restart` (archives, never deletes) |
+| EC-038 | stale SP state to abandon | `kf sp-resume <slug> --restart` (archives, never deletes) |
 | EC-042 | lock held by a live process | retry in a few seconds |
-| EC-043 | story already running in another pane | wait, or `sp-resume.py <slug> --unlock` if the pane is gone |
+| EC-043 | story already running in another pane | wait, or `kf sp-resume <slug> --unlock` if the pane is gone |
 | EC-045 / EC-047 | `git`/Python missing from PATH, or kaizen pieces missing in a project | `kaizen preflight` (EC-045) / `kaizen doctor --fix` (EC-047) |
 | EC-050 | no state to resume | `/michi <slug>` from the start |
 | EC-060 | dirty worktree at start | commit, or `git stash push -u -m <tag>` (`kaizen preflight --fix`) |
@@ -62,4 +62,4 @@ A contract test (`test_kf_erros_formato.py`) checks that every `EC-NNN` used by 
 
 ## Preflight
 
-`kaizen preflight [slug] [--repo dir] [--json] [--fix]` (`core/scripts/sp-preflight.py`) only reads: it lists each problem above (EC-025/027/031/060-065) with its level (`erro` stops a michi run in auto mode, `aviso` informs) and the safe fix. rc 0 clean, 1 problems, 2 usage error. `--fix` runs only the safe list (`stash push -u -m`, `worktree prune`, `checkout <branch>`), one by one, after a terminal confirmation (EOF counts as no). It never deletes. michi runs it at start, `kaizen resume` before resuming (warnings only). Target: under 2 s.
+`kaizen preflight [slug] [--repo dir] [--json] [--fix]` (`kf sp-preflight`) only reads: it lists each problem above (EC-025/027/031/060-065) with its level (`erro` stops a michi run in auto mode, `aviso` informs) and the safe fix. rc 0 clean, 1 problems, 2 usage error. `--fix` runs only the safe list (`stash push -u -m`, `worktree prune`, `checkout <branch>`), one by one, after a terminal confirmation (EOF counts as no). It never deletes. michi runs it at start, `kaizen resume` before resuming (warnings only). Target: under 2 s.

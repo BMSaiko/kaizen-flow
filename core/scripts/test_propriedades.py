@@ -12,11 +12,9 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 import sp_disco
-import sp_journal
 
 SLUG = "sp-prop"
 _FIXTURE = [HealthCheck.function_scoped_fixture]
-PASSOS = st.lists(st.sampled_from(["p1", "p2", "p3", "p4"]), min_size=1, max_size=8)
 
 
 # --- sentinelas das fixtures de injeção (provam que a fixture faz o que diz) ---
@@ -60,95 +58,7 @@ def test_ec_051_guardar_desiste_ao_fim_do_retry_e_nao_corrompe(tmp_path, falha_r
     assert json.loads(p.read_text(encoding="utf-8")) == {"v": 1}  # o anterior fica legível
 
 
-# --- (a) checkpoint/journal: interrupção num ponto arbitrário ---
-
-@given(passos=PASSOS, corte=st.integers(min_value=0, max_value=16), meia_linha=st.binary(max_size=40))
-@settings(max_examples=80, suppress_health_check=_FIXTURE)
-def test_ec_001_interrupcao_arbitraria_retoma_sem_repetir_nem_perder(tmp_path_factory, passos, corte, meia_linha):
-    """EC-001: corrida de passos parada no evento `corte` (e opcionalmente a meio de uma linha): o estado lê-se,
-    os passos com `fim` nunca são repetidos, o passo aberto é o único a repetir, e a retoma fecha tudo."""
-    raiz = tmp_path_factory.mktemp("a")
-    eventos = [(ev, p) for p in passos for ev in ("inicio", "fim")]
-    feitos = eventos[: min(corte, len(eventos))]
-    for ev, p in feitos:
-        getattr(sp_journal, ev)(raiz, SLUG, "da", p)
-    jp = sp_journal.caminhos(raiz, SLUG)[1]
-    if feitos and meia_linha:
-        with open(jp, "ab") as f:  # crash a meio de escrever o evento seguinte
-            f.write(meia_linha.replace(b"\n", b""))
-    est = sp_journal.estado(raiz, SLUG)
-    assert isinstance(est, sp_journal.Estado), est
-    abertos = []
-    for ev, p in feitos:
-        if ev == "inicio":
-            abertos = [x for x in abertos if x != p] + [p]
-        else:
-            abertos = [x for x in abertos if x != p]
-    assert est.interrompidos == abertos
-    assert est.acao == ("repetir" if abertos else "nada")
-    for p in est.interrompidos:  # retoma: repete só os abertos
-        sp_journal.inicio(raiz, SLUG, "da", p)
-        sp_journal.fim(raiz, SLUG, "da", p)
-    depois = sp_journal.estado(raiz, SLUG)
-    assert isinstance(depois, sp_journal.Estado) and depois.interrompidos == [] and depois.acao == "nada"
-
-
-@given(passos=PASSOS, nao_idem=st.sets(st.sampled_from(["p1", "p2", "p3", "p4"])))
-@settings(max_examples=40, suppress_health_check=_FIXTURE)
-def test_ec_001_passo_nao_idempotente_aberto_pede_reverter(tmp_path_factory, passos, nao_idem):
-    raiz = tmp_path_factory.mktemp("r")
-    for p in passos[:-1]:
-        sp_journal.inicio(raiz, SLUG, "da", p, idempotente=p not in nao_idem)
-        sp_journal.fim(raiz, SLUG, "da", p)
-    ultimo = passos[-1]
-    sp_journal.inicio(raiz, SLUG, "da", ultimo, idempotente=ultimo not in nao_idem)
-    est = sp_journal.estado(raiz, SLUG)
-    assert est.interrompidos == [ultimo]
-    assert est.acao == ("reverter" if ultimo in nao_idem else "repetir")
-
-
-# --- (b) estado corrompido: bytes arbitrários nunca lançam ---
-
-@given(lixo=st.binary(max_size=300))
-@settings(max_examples=80, suppress_health_check=_FIXTURE)
-def test_ec_032_checkpoint_com_bytes_arbitrarios_vai_para_quarentena(tmp_path_factory, lixo):
-    """EC-032: checkpoint com bytes quaisquer: `estado` nunca lança; se não for um objeto JSON vai para `.corrupt-*`
-    (nunca apagado, bytes intactos) e o estado é reconstruído dos eventos."""
-    raiz = tmp_path_factory.mktemp("b")
-    sp_journal.inicio(raiz, SLUG, "da", "p1")
-    cp = sp_journal.caminhos(raiz, SLUG)[0]
-    cp.write_bytes(lixo)
-    est = sp_journal.estado(raiz, SLUG)
-    try:
-        valido = isinstance(json.loads(lixo.decode("utf-8")), dict)
-    except (ValueError, UnicodeDecodeError):
-        valido = False
-    if valido:
-        assert isinstance(est, sp_journal.Estado) and est.interrompidos == ["p1"]
-    else:
-        assert isinstance(est, sp_journal.Corrompido)
-        assert est.quarentena.read_bytes() == lixo and not cp.exists()
-        assert est.reconstruido.interrompidos == ["p1"]
-
-
-@given(lixo=st.binary(min_size=1, max_size=300), prefixo=st.integers(min_value=0, max_value=3))
-@settings(max_examples=80, suppress_health_check=_FIXTURE)
-def test_ec_032_journal_com_bytes_arbitrarios_nunca_lanca(tmp_path_factory, lixo, prefixo):
-    raiz = tmp_path_factory.mktemp("j")
-    for i in range(prefixo):
-        sp_journal.inicio(raiz, SLUG, "da", f"p{i}")
-    jp = sp_journal.caminhos(raiz, SLUG)[1]
-    jp.parent.mkdir(parents=True, exist_ok=True)
-    antes = jp.read_bytes() if jp.exists() else b""
-    jp.write_bytes(antes + lixo)
-    est = sp_journal.estado(raiz, SLUG)
-    if isinstance(est, sp_journal.Corrompido):
-        assert est.quarentena.read_bytes() == antes + lixo and not jp.exists()
-    else:
-        assert isinstance(est, sp_journal.Estado) and est.acao in ("repetir", "reverter", "nada")
-    sp_journal.inicio(raiz, SLUG, "da", "depois")  # escrever a seguir nunca rebenta
-    assert "depois" in sp_journal.estado(raiz, SLUG).interrompidos
-
+# --- (b) lock ilegível: bytes arbitrários nunca lançam (checkpoint/journal: cargo, kf-sp::sp_journal) ---
 
 @given(lixo=st.binary(max_size=200))
 @settings(max_examples=60, suppress_health_check=_FIXTURE)

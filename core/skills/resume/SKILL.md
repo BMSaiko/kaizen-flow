@@ -5,7 +5,7 @@ version: 1.0.0
 ---
 # resume
 
-Retoma um SP onde parou, sem refazer fases já provadas. Script: `kaizen resume` (`core/scripts/sp-resume.py`); estado em `.kaizen/estado/<slug>.json` e `.journal.jsonl`.
+Retoma um SP onde parou, sem refazer fases já provadas. Script: `kaizen resume` (`kf sp-resume`); estado em `.kaizen/estado/<slug>.json` e `.journal.jsonl`.
 
 ## Fluxo
 
