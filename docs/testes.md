@@ -13,7 +13,7 @@ Os testes usam `tmp_path`; nenhum escreve no repo (a cache de `sp-gates` é redi
 
 ## Fase de testes do michi (projeto-alvo)
 
-`python -I core/scripts/sp-gates.py --testes <repo-alvo> --sp <SP>` corre o `test.cmd` de `<repo-alvo>/kaizen.config.json` (detetado por `kaizen init`, ver `docs/config.md`) como gate e regista cada tentativa na secção `## Testes` do SP.
+`kf sp-gates --testes <repo-alvo> --sp <SP>` corre o `test.cmd` de `<repo-alvo>/kaizen.config.json` (detetado por `kaizen init`, ver `docs/config.md`) como gate e regista cada tentativa na secção `## Testes` do SP.
 
 | RC | Significado |
 |---|---|
@@ -82,7 +82,7 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `python cor
 
 ## Tipos e complexidade (ratchet)
 
-`kf quality-ratchet` mede `ruff` (C901 com `max-complexity = 12` em `ruff.toml`, PLR0911/0912/0913/0915) e `mypy` (`mypy.ini`) e compara com `quality-baseline.json` (`{ficheiro: {regra: n}}`). Dívida antiga passa; subir num ficheiro/regra falha (rc 1). `--atualizar` só grava quando desce (ou cria a baseline). Módulos novos: `mypy --strict` (etapas `strict` e `strict-diff` do `kaizen quality`); a etapa `ratchet` corre o ratchet. `ruff`/`mypy` são ferramentas de dev, sem dependência de runtime. `sp-gates.py --sugerir` passa a incluir `ruff`, `mypy` (Python) e `npx tsc --noEmit --strict` (repo TS com `tsconfig.json` sem script `typecheck`).
+`kf quality-ratchet` mede `ruff` (C901 com `max-complexity = 12` em `ruff.toml`, PLR0911/0912/0913/0915) e `mypy` (`mypy.ini`) e compara com `quality-baseline.json` (`{ficheiro: {regra: n}}`). Dívida antiga passa; subir num ficheiro/regra falha (rc 1). `--atualizar` só grava quando desce (ou cria a baseline). Módulos novos: `mypy --strict` (etapas `strict` e `strict-diff` do `kaizen quality`); a etapa `ratchet` corre o ratchet. `ruff`/`mypy` são ferramentas de dev, sem dependência de runtime. `kf sp-gates --sugerir` passa a incluir `ruff`, `mypy` (Python) e `npx tsc --noEmit --strict` (repo TS com `tsconfig.json` sem script `typecheck`).
 
 ## Testes de falha e propriedades
 
@@ -118,7 +118,6 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 | `sp-autor.py` | `test_sp_autor_painel.py` |
 | `handoff_pane.py` (socket) | `test_handoff_socket.py` (socket do WezTerm morto, painel inexistente; `run` injetado) |
 | `context-guard.py` | hook do vault; o teste (`test_context_guard.py`; a caracterização em K é `test_context_guard_carac.py`) fica no vault porque afirma textos em português |
-| `wt_redirect.py` | depende de `kf sb-worktree` e de `sb-agent.py` do vault; o teste (`test_wt_redirect.py`) fica no vault (`SKIP`) |
 
 ## Gates de design (`ui: sim`)
 

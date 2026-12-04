@@ -130,9 +130,9 @@ End-to-end check of the herdr engine (isolated herdr session, 2 projects, 3 pane
                "fases": ["auditar", "review"]}}
 ```
 
-A profile exists when `bloqueantes` or `consultivos` is a list; without it nothing changes (repos with only `coberturaDiff` keep the old behaviour). `python -I scripts/sp-gates.py --perfil <repo>` prints a block with sensible defaults for the repo type.
+A profile exists when `bloqueantes` or `consultivos` is a list; without it nothing changes (repos with only `coberturaDiff` keep the old behaviour). `kf sp-gates --perfil <repo>` prints a block with sensible defaults for the repo type.
 
-- `sp-gates.py <SP> --repo R` adds the profile gates to the SP's own `gates:`, without duplicates. Blocking ones stop at the first red (rc 1); advisory ones run last, are reported as `consultivo verde|aviso` and never block.
+- `kf sp-gates <SP> --repo R` adds the profile gates to the SP's own `gates:`, without duplicates. Blocking ones stop at the first red (rc 1); advisory ones run last, are reported as `consultivo verde|aviso` and never block.
 - `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --review-estado F`: with a profile it re-runs the blocking gates before merging; a red gate, a audit report that is not `sem achados` or a review state that is not `APROVADO` (per `fases`; remove one only here, in the reviewed config) means rc 11, no merge, and the SP is set to `bloqueado` with the reason.
 - An SP cannot switch the profile off; only this file can.
 
@@ -151,4 +151,4 @@ A profile exists when `bloqueantes` or `consultivos` is a list; without it nothi
 - `kf ds-lint [--dir D]`: colour, spacing and typography literals outside the tokens (CSS/SCSS/TSX/JSX/HTML/Vue/Svelte), `file:line`; rc 1 on any. `ds-lint-ignore` on a line skips it.
 - `ds-verify.py [--dir D]`: starts the app (`startCmd`), runs axe (WCAG 2.2 AA) and screenshots at 3 breakpoints against `design/baselines/`; rc 1 on serious/critical violations, diff above `limiarDiff`, a missing baseline or a failed performance budget; writes `design/relatorio.json`. rc 3 = no browser/Playwright/axe (never green). Baselines change only with `--atualizar-baselines` (logged in the SP with `--sp`).
 - Playwright and `@axe-core/playwright` are dev tools of the target project, never dependencies of this package.
-- `sp-gates.py <SP> --repo R` injects both only when the SP frontmatter has `ui: sim`: `ds-lint` blocking; `ds-verify` blocking when Playwright is installed in the repo, otherwise advisory with a warning.
+- `kf sp-gates <SP> --repo R` injects both only when the SP frontmatter has `ui: sim`: `ds-lint` blocking; `ds-verify` blocking when Playwright is installed in the repo, otherwise advisory with a warning.

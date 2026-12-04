@@ -4,7 +4,7 @@ Ordem fixa: **gates → auditar → review**. Cada passo só corre se o anterior
 
 ## Gates por tipo de repo
 
-`python -I scripts/sp-gates.py --sugerir <repo>` imprime o bloco `gates:` para colar no frontmatter do SP (Python: `ruff`, `mypy`; TS: `tsc --noEmit --strict`; ratchet de dívida: `scripts/kf quality-ratchet`).
+`kf sp-gates --sugerir <repo>` imprime o bloco `gates:` para colar no frontmatter do SP (Python: `ruff`, `mypy`; TS: `tsc --noEmit --strict`; ratchet de dívida: `scripts/kf quality-ratchet`).
 
 | Tipo (deteção) | Comandos |
 |---|---|
@@ -15,18 +15,18 @@ Ordem fixa: **gates → auditar → review**. Cada passo só corre se o anterior
 
 ## Perfil `qualidade`
 
-Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, correr `sp-gates.py <SP> --repo <repo-alvo>`: junta os gates do perfil aos do SP (sem duplicar); `bloqueantes` travam como os do SP, `consultivos` correm no fim e só registam (`consultivo aviso` na tabela). `--perfil <repo>` sugere o bloco. O SP não desliga o perfil. No fecho, `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --review-estado F` volta a correr os bloqueantes e exige auditar «sem achados» e review `APROVADO`; falha = rc 11, sem merge, SP `bloqueado` com o motivo. Detalhe: `docs/config.md`.
+Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, correr `kf sp-gates <SP> --repo <repo-alvo>`: junta os gates do perfil aos do SP (sem duplicar); `bloqueantes` travam como os do SP, `consultivos` correm no fim e só registam (`consultivo aviso` na tabela). `--perfil <repo>` sugere o bloco. O SP não desliga o perfil. No fecho, `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --review-estado F` volta a correr os bloqueantes e exige auditar «sem achados» e review `APROVADO`; falha = rc 11, sem merge, SP `bloqueado` com o motivo. Detalhe: `docs/config.md`.
 
 ## Execução e resumo
 
-- `python -I scripts/sp-gates.py <SP> [--full]`: por ordem, pára no primeiro vermelho (rc 1) e nunca corre os seguintes.
+- `kf sp-gates <SP> [--full]`: por ordem, pára no primeiro vermelho (rc 1) e nunca corre os seguintes.
 - Saída: por gate `comando`, `rc`, tempo e últimas 10 linhas; no fim tabela `# | comando | RC | estado` (`verde`, `VERMELHO`, `TIMEOUT`, `cache`, `não correu`). Cola-se no Report.
 - Sem `|| true`, sem `--force`, sem segredos: o script recusa (rc 2) antes de correr.
 - **Retry:** falha = corrigir a causa e repetir todos com `--full`; o limite vem de `max_tentativas` do perfil (`michi-perfis.md`).
 
 ## Fase de testes (`test.cmd` da config)
 
-`python -I scripts/sp-gates.py --testes <repo-alvo> --sp <SP> [--timeout N]` corre o `test.cmd` de `<repo-alvo>/kaizen.config.json` (gravado por `kaizen init`, editável) como gate, em `<repo-alvo>`, e regista cada tentativa na secção `## Testes` do SP (`- tentativa N: comando rc=… estado`), que o Report lê.
+`kf sp-gates --testes <repo-alvo> --sp <SP> [--timeout N]` corre o `test.cmd` de `<repo-alvo>/kaizen.config.json` (gravado por `kaizen init`, editável) como gate, em `<repo-alvo>`, e regista cada tentativa na secção `## Testes` do SP (`- tentativa N: comando rc=… estado`), que o Report lê.
 
 | RC | Significado | Ação |
 |---|---|---|
@@ -45,4 +45,4 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 
 ## Gates de design (`ui: sim`)
 
-Com `ui: sim` no frontmatter, `sp-gates.py <SP> --repo <repo-alvo>` junta `ds-lint` (bloqueante) e `ds-verify` (bloqueante com Playwright no repo, senão consultivo com aviso, rc 3 nunca verde). Baselines só com `--atualizar-baselines`, registado no SP. Detalhe: `design-system/references/verificacao.md`, `docs/config.md`.
+Com `ui: sim` no frontmatter, `kf sp-gates <SP> --repo <repo-alvo>` junta `ds-lint` (bloqueante) e `ds-verify` (bloqueante com Playwright no repo, senão consultivo com aviso, rc 3 nunca verde). Baselines só com `--atualizar-baselines`, registado no SP. Detalhe: `design-system/references/verificacao.md`, `docs/config.md`.

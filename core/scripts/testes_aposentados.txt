@@ -20,7 +20,6 @@ tests/e2e-use-cases.test.js = 86
 core/scripts/test_sp_move.py
 core/scripts/test_sp_report.py
 core/scripts/test_kaizen_hooks.py = 10
-core/scripts/test_wt_redirect_carac.py = 16
 core/scripts/test_sp_painel_estado.py = 68  # 36 asserts do sp-estado portados para kf-sp (cargo)
 core/scripts/test_sp_estado.py  # portado para kf-sp (cargo) com o sp-estado.py
 core/scripts/test_pr_fechar.py  # portado para kf-orq (cargo) com o pr_fechar.py

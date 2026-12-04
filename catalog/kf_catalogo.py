@@ -37,7 +37,7 @@ def _ref(ref):
     if (not nome or p.is_absolute() or ".." in p.parts or caminho.startswith(("/", "\\")) or ":" in caminho
             or any(parte.startswith("-") for parte in p.parts)):  # "-..." chegaria ao pytest/node como opção
         return None
-    if p.suffix not in (".py", ".js"):
+    if p.suffix not in (".py", ".js", ".rs"):
         return None
     return caminho, nome
 
@@ -51,6 +51,8 @@ def _nome_existe(ficheiro, nome, classe=None):
             return re.search(r"^" + definicao, texto, re.M) is not None
         m = re.search(r"^class\s+" + re.escape(classe) + r"\b[^\n]*:\s*\n((?:[ \t]+[^\n]*\n|[ \t]*\n)*)", texto + "\n", re.M)
         return m is not None and re.search(r"^[ \t]+" + definicao, m.group(1), re.M) is not None
+    if ficheiro.suffix == ".rs":
+        return re.search(r"\bfn\s+" + re.escape(nome) + r"\s*\(", texto) is not None
     return any(q + nome + q in texto for q in ('"', "'", "`"))
 
 
@@ -70,7 +72,7 @@ def _problemas_teste(iid, teste, root):
     """Problemas da referência `teste` de um item (forma, ficheiro, nome, EC/UC trocado)."""
     r = _ref(teste)
     if r is None:
-        return [f"{iid}: teste '{teste}' fora da forma caminho/relativo.py|.js::nome"]
+        return [f"{iid}: teste '{teste}' fora da forma caminho/relativo.py|.js|.rs::nome"]
     if not (root / r[0]).is_file():
         return [f"{iid}: ficheiro de teste inexistente {r[0]}"]
     if not _nome_existe(root / r[0], r[1], (teste.split("::")[1:-1] or [None])[-1]):
@@ -207,6 +209,16 @@ def _correr_js(ref, root):
     return r.returncode == 0 and bool(m_pass) and int(m_pass.group(1)) >= 1 and bool(m_fail) and int(m_fail.group(1)) == 0
 
 
+def _correr_rs(ref, root):
+    caminho, nome = _ref(ref)
+    partes = Path(caminho).parts
+    if len(partes) != 4 or partes[0] != "rust" or partes[2] != "tests":
+        return False
+    r = subprocess.run(["cargo", "test", "--manifest-path", "rust/Cargo.toml", "-p", partes[1], "--test", Path(caminho).stem,
+                        nome, "--", "--exact"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return r.returncode == 0 and re.search(r"test result: ok\. 1 passed", r.stdout) is not None
+
+
 def correr_testes(refs, root):
     """Corre cada teste ligado e devolve {ref: passou}. Python numa só chamada ao pytest; JS um a um."""
     root = Path(root)
@@ -214,7 +226,8 @@ def correr_testes(refs, root):
     res = _correr_py(py, root)
     for r in refs:
         if r not in res:
-            res[r] = bool(_ref(r)) and _ref(r)[0].endswith(".js") and _correr_js(r, root)
+            ref = _ref(r)
+            res[r] = bool(ref) and ((ref[0].endswith(".js") and _correr_js(r, root)) or (ref[0].endswith(".rs") and _correr_rs(r, root)))
     return res
 
 

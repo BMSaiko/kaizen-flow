@@ -95,7 +95,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-escalao.py` | rust | 63100a961f631bedae6dab728927959245198a059f7228ba04fee9841147cab4 | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
 | `sp-estado.py` | rust | 0341b8bd6e360fb7e29206af78f7c1ef9082e185eb2fe82a7c93a1d658662255 | portado em `kf sp-estado` (módulo `kf-sp::sp_estado`; 24 goldens CLI em `fixtures/parity-sp-estado` e vista; usa `estado_base`, `painel_estado`, `estado_migracao`, `kf_errlog`); `.py` removido |
 | `sp-execucao.py` | rust | ee89d2a644a3c9bc3699cd6e9aba3b55828eae59da55209e5083e079c81e98a7 | portado em `kf sp-execucao` (módulo `kf-sp::sp_execucao`); `.py` removido |
-| `sp-gates.py` | em-migração |  | `kf sp-gates` (módulo `kf-sp::sp_gates`: run, cache sha256 partilhada com o Python, table, registar, `--testes`, `--sugerir`, `--perfil`, `--repo`; paridade 43 casos em `test_kf_sp_gates_parity.py`); os callers Python (sp-fechar, sp-new, `kaizen_engine`) repontam-se no SP `kaizenflow-port-rust-sp-new-callers-2026-12-04`; `.py` apaga-se no sp-fechar |
 | `sp-handoff.py` | python |  |  |
 | `sp-list.py` | rust | 9833ab2836270dc79b427d5fd06540feeebb4ceec45e28fa29dd6ce76568fdda | portado em `kf sp-list` (paridade 16 casos; `KF_HOJE` fixa a data); o dispatcher só entrega ao `kf` com `--root`, `--tipo sp` e `--repo` em `--tree-closed`; aviso do `sp-envelhecer` fica no Python; `KF_RS=sp-list`; `.py` fica como fallback |
 | `sp-metricas.py` | python |  |  |
@@ -125,7 +124,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_validate_casos.py` | python |  | casos de contrato partilhados (.py / `kf`) de `sp-validate*` |
 | `tab-title.py` | python |  |  |
 | `wez.py` | python |  |  |
-| `wt_redirect.py` | python |  |  |
 
 ## Decisão final da orquestração
 

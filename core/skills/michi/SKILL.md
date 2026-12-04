@@ -19,7 +19,7 @@ effort: low
 | 2 | Deep Research | `/dr` | síntese de 1 ecrã | agente |
 | 3 | Deep Planning (TDD) | `/dp` | auditoria por fase + pattern-fit; sign-off | {{userName}} |
 | 4 | Deep Acting | `/da` | prova por fase + `/reflect fase` | agente |
-| 5 | Gates | `sp-gates.py` | cada comando com RC; falha = corrigir e repetir tudo | agente |
+| 5 | Gates | `kf sp-gates` | cada comando com RC; falha = corrigir e repetir tudo | agente |
 | 6 | Auditoria | `/auditar` (rapido/normal) | sem achados abertos (ou decisão do {{userName}}) | agente / {{userName}} |
 | 7 | Review | `/auditar` ciclo (`sp-revisor.py`, revisor independente) | APROVADO; ESCALAR após 3 iterações | agente / {{userName}} |
 | 8 | Docs | `references/michi-docs.md` | README/MOC/CHANGELOG atualizados ou skip justificado; prova em `## Docs` | agente |

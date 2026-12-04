@@ -113,7 +113,7 @@ Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, n
 
 ## 30. Gates sobre repo externo
 
-- `sp-gates.py` corre no vault: cada gate sobre outro repo leva `cwd: <worktree externa>` (ou `cd <repo> &&` no `cmd`).
+- `kf sp-gates` corre no vault: cada gate sobre outro repo leva `cwd: <worktree externa>` (ou `cd <repo> &&` no `cmd`).
 - Com `cwd` absoluto num repo git fora do vault, o `kf sp-report` mostra o diff desse repo (base `main`/`master` dele) e o `sp-revisor.py --cwd <repo>` chama os scripts do vault por caminho absoluto.
 
 ## 31. Código com escapes

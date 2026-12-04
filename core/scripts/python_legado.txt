@@ -38,7 +38,6 @@ parity.py
 sp-autor.py
 sp-cobertura-diff.py
 sp-envelhecer.py
-sp-gates.py
 sp-handoff.py
 sp-metricas.py
 sp-organize.py
@@ -58,4 +57,3 @@ sp_progresso.py
 sp_validate_casos.py
 tab-title.py
 wez.py
-wt_redirect.py
