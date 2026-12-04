@@ -35,3 +35,12 @@ core/scripts/test_falha_journal_disco.py  # journal e quarentena portados para k
 core/scripts/test_falha_performance.py  # medições de checkpoint e pré-voo portadas para kf-sp (cargo)
 tests/resume.test.js = 7  # init instala sp-resume.py removido: o script foi portado para kf sp-resume
 core/scripts/test_propriedades.py = 13  # propriedades do checkpoint/journal portadas para kf-sp (cargo, bytes arbitrários e truncagens)
+core/scripts/test_kf_link.py  # portado para kf-link (cargo) com o kf_link.py
+core/scripts/test_kf_link_parity.py  # paridade Python↔Rust sem Python: coberta pelos testes de kf-link
+core/scripts/test_kf_pr_corpo_parity.py  # paridade Python↔Rust sem Python: coberta por kf-pr tests/run_characterization.rs
+core/scripts/test_pr_corpo.py  # portado para kf-pr (cargo) com o pr_corpo.py
+core/scripts/test_sp_aprovar.py  # portado: validate em test_sp_validate_aprovacao.py e Rust (sp-aprovar)
+core/scripts/test_sp_execucao.py  # portado: sp-execucao em Rust (kf-sp)
+core/scripts/test_sp_new.py  # portado para rust/kf/tests/sp_new_cli.rs e kf-sp com o sp-new.py
+core/scripts/test_kf_sp_new_parity.py  # paridade Python↔Rust sem Python: coberta por sp_new_cli.rs
+core/scripts/test_sp_provas.py = 34  # bloco_provas do corpo do PR portado para kf-pr (cargo)
