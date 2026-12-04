@@ -225,4 +225,4 @@ def test_ec_045_git_ausente_diz_como_instalar(repo, tmp_path):
     vazio = tmp_path / "vazio"
     vazio.mkdir()
     r = preflight(repo, env={**os.environ, "PATH": str(vazio)})
-    assert r.returncode == 1 and "EC-045 O quê: git não está no PATH" in r.stdout and "https://git-scm.com" in r.stdout
+    assert r.returncode == 1 and "EC-045 O quê: git não está no PATH" in r.stdout and "instalar o git" in r.stdout
