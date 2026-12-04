@@ -535,40 +535,284 @@ pub fn full_slug(project: &str, name: &str, today: NaiveDate) -> String {
     name
 }
 
-pub fn run(args: &[String]) -> (String, String, i32) {
-    let (mut project, mut slug, mut priority, mut root) = (None, None, None, None);
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        let slot = match a.as_str() {
-            "--project" => &mut project,
-            "--slug" => &mut slug,
-            "--priority" => &mut priority,
-            "--root" => &mut root,
-            other => return (String::new(), format!("kf sp-new: argumento desconhecido {other}\n"), 2),
+#[derive(Default)]
+struct Cli {
+    project: String,
+    slug: Option<String>,
+    program: Option<String>,
+    children: Option<String>,
+    priority: Option<String>,
+    ficheiros: Option<i64>,
+    horas: Option<f64>,
+    risco: String,
+    modo: String,
+    michi: String,
+    auth: Auth,
+    permissoes: Option<String>,
+    gates: Vec<String>,
+    prova: Option<String>,
+    permitir: Vec<String>,
+    decisoes: Vec<String>,
+    ui: bool,
+    origem: Option<String>,
+    perfil: Perfil,
+    escopo: Option<String>,
+    fora: Option<String>,
+    parent: Option<String>,
+    depends_on: Vec<String>,
+    root: Option<String>,
+}
+
+fn split(v: Option<&str>) -> Vec<String> {
+    v.map(|s| s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
+        .unwrap_or_default()
+}
+
+fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
+    let mut c = Cli { risco: "baixo".into(), modo: "auto".into(), michi: "default".into(), ..Cli::default() };
+    let mut have_project = false;
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--ui" {
+            c.ui = true;
+            i += 1;
+            continue;
+        }
+        if a == "--depends-on" {
+            i += 1;
+            while i < args.len() && !args[i].starts_with("--") {
+                c.depends_on.push(args[i].clone());
+                i += 1;
+            }
+            continue;
+        }
+        let Some(v) = args.get(i + 1).cloned() else {
+            return Err((format!("kf sp-new: {a} sem valor\n"), 2));
         };
-        match it.next() {
-            Some(v) => *slot = Some(v.clone()),
-            None => return (String::new(), format!("kf sp-new: {a} sem valor\n"), 2),
+        let bad = |a: &str| (format!("kf sp-new: valor inválido para {a}: {v}\n"), 2);
+        match a {
+            "--project" => {
+                c.project = v.replace('\\', "/").trim_end_matches('/').rsplit('/').next().unwrap_or("").to_string();
+                have_project = true;
+            }
+            "--slug" => c.slug = Some(v),
+            "--program" => c.program = Some(v),
+            "--children" => c.children = Some(v),
+            "--priority" => c.priority = Some(v),
+            "--ficheiros" => c.ficheiros = Some(v.parse().map_err(|_| bad(a))?),
+            "--horas" => c.horas = Some(v.parse().map_err(|_| bad(a))?),
+            "--risco" => {
+                if !["baixo", "medio", "alto"].contains(&v.as_str()) {
+                    return Err(bad(a));
+                }
+                c.risco = v;
+            }
+            "--modo" => c.modo = v,
+            "--michi" => c.michi = v,
+            "--commit" => c.auth.commit = Some(v),
+            "--push" => c.auth.push = Some(v),
+            "--pr" => c.auth.pr = Some(v),
+            "--merge" => c.auth.merge = Some(v),
+            "--permissoes" => c.permissoes = Some(v),
+            "--restricoes" => c.auth.restricoes = Some(v),
+            "--gate" => c.gates.push(v),
+            "--prova" => c.prova = Some(v),
+            "--permitir" => c.permitir.push(v),
+            "--decisao" => c.decisoes.push(v),
+            "--origem" => c.origem = Some(v),
+            "--perfil" => c.perfil.perfil = Some(v),
+            "--max-tentativas" => c.perfil.max_tentativas = Some(v.parse().map_err(|_| bad(a))?),
+            "--max-requests" => c.perfil.max_requests = Some(v.parse().map_err(|_| bad(a))?),
+            "--escalar" => {
+                if !["sim", "nao"].contains(&v.as_str()) {
+                    return Err(bad(a));
+                }
+                c.perfil.escalar = Some(v);
+            }
+            "--parar-se" => c.perfil.parar_se = split(Some(&v)),
+            "--escopo" => c.escopo = Some(v),
+            "--fora-de-escopo" => c.fora = Some(v),
+            "--parent" => c.parent = Some(v),
+            "--root" => c.root = Some(v),
+            other => return Err((format!("kf sp-new: argumento desconhecido {other}\n"), 2)),
+        }
+        i += 2;
+    }
+    if !have_project {
+        return Err(("kf sp-new: falta --project\n".into(), 2));
+    }
+    Ok(c)
+}
+
+fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
+    let o = std::process::Command::new("git").arg("-C").arg(repo).args(args).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+pub fn check_master(project: &str, slug: &str, master_paths: &[String]) -> Res<()> {
+    let pref = format!("/{project}/sp/");
+    for p in master_paths {
+        let name = p.rsplit('/').next().unwrap_or("");
+        let hit = name == format!("{slug}.md")
+            || name
+                .strip_prefix(&format!("{slug}-"))
+                .and_then(|r| r.strip_suffix(".md"))
+                .is_some_and(date_tail_exact);
+        if hit && format!("/{p}").contains(&pref) {
+            return Err(format!("SP '{slug}' já existe em master ({p}); git merge master"));
         }
     }
-    let Some(root) = root else {
-        return (String::new(), "kf sp-new: sem --root\n".into(), 2);
-    };
-    let Some(project) = project else {
-        return (String::new(), "kf sp-new: falta --project\n".into(), 2);
-    };
-    let Some(priority) = priority else {
-        return (String::new(), "erro: falta --priority\n".into(), 1);
-    };
-    let Some(slug) = slug else {
-        return (String::new(), "erro: indicar --slug\n".into(), 1);
-    };
-    let today = chrono::Local::now().date_naive();
-    let slug = full_slug(&project, &slug, today);
-    match create(&NewSp::new(Path::new(&root), &project, &slug, &priority, today)) {
-        Ok(p) => (format!("{}\n", p.display()), String::new(), 0),
-        Err(e) => (String::new(), format!("erro: {e}\n"), 1),
+    Ok(())
+}
+
+fn date_tail_exact(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10 && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+}
+
+fn modelo_sp_autor(repo: &Path) -> String {
+    match kf_modelos::load(&repo.join(".claude").join("modelos.json")) {
+        Ok(d) => match kf_modelos::papel(&d, "sp-autor") {
+            Ok(p) => p["model"].as_str().unwrap_or("").to_string(),
+            Err(_) => "desconhecido (KeyError)".into(),
+        },
+        Err(_) => "desconhecido (FileNotFoundError)".into(),
     }
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let c = match parse_cli(args) {
+        Ok(c) => c,
+        Err((e, rc)) => return (String::new(), e, rc),
+    };
+    let mut err = String::new();
+    let sizing = c.ficheiros.is_some() && c.horas.is_some();
+    if c.priority.is_none() && !sizing {
+        return (
+            String::new(),
+            "erro: falta --priority (ou --ficheiros e --horas, que propõem o escalão e a prioridade P2)\n".into(),
+            1,
+        );
+    }
+    if let (Some(f), Some(h)) = (c.ficheiros, c.horas) {
+        let e = crate::sp_escalao::classificar(f, &c.risco, h);
+        err.push_str(&format!("escalão proposto: {e} (sp-escalao)\n"));
+        if e != "pequena" && c.program.is_none() {
+            err.push_str(&format!(
+                "aviso: escalão {e}; considera --program com --children: {}\n",
+                crate::sp_escalao::comando(
+                    e,
+                    &c.project,
+                    c.slug.as_deref().unwrap_or("slug"),
+                    c.priority.as_deref().unwrap_or("P2")
+                )
+            ));
+        }
+    }
+    let priority = c.priority.clone().unwrap_or_else(|| "P2".into());
+    let mut auth = c.auth.clone();
+    if let Some(sel) = &c.permissoes {
+        match permissoes_para_auth(sel) {
+            Ok(a) => {
+                auth.commit = a.commit;
+                auth.push = a.push;
+                auth.pr = a.pr;
+                auth.merge = a.merge;
+            }
+            Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
+        }
+    }
+    let repo = crate::sp_report::toplevel().unwrap_or_else(|| PathBuf::from("."));
+    let root = c
+        .root
+        .clone()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| crate::sp_report::sp_root_of(&repo));
+    let today = chrono::Local::now().date_naive();
+    let fs = |n: &str| full_slug(&c.project, n, today);
+    let auth = resolver_auth(&repo, &c.project, &auth);
+    let fail = |mut err: String, e: String| {
+        err.push_str(&format!("erro: {e}\n"));
+        (String::new(), err, 1)
+    };
+    if let Some(prog) = &c.program {
+        let Some(ch) = &c.children else {
+            return fail(err, "--program exige --children".into());
+        };
+        let children: Children = parse_children(ch)
+            .into_iter()
+            .map(|(n, d)| (fs(&n), d.iter().map(|x| fs(x)).collect()))
+            .collect();
+        let niveis = match parse_niveis(ch) {
+            Ok(n) => n.into_iter().map(|(k, v)| (fs(&k), v)).collect(),
+            Err(e) => return fail(err, e),
+        };
+        let mut base = NewSp::new(&root, &c.project, &fs(prog), &priority, today);
+        base.modo = c.modo.clone();
+        base.auth = auth;
+        base.gates = c.gates.clone();
+        base.michi = c.michi.clone();
+        return match create_program(&base, &children, &niveis) {
+            Ok(paths) => {
+                if c.modo != "auto" {
+                    err.push_str("aviso: programa em modo: manual; o SP avança a cada pergunta/commit. Para uma fila sem paragens: --modo auto --commit auto\n");
+                }
+                let out: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+                (format!("{}\n", out.join("\n")), err, 0)
+            }
+            Err(e) => fail(err, e),
+        };
+    }
+    let Some(slug) = c.slug.as_deref().map(fs) else {
+        return fail(err, "indicar --slug (ou --program com --children)".into());
+    };
+    let parent = c.parent.as_deref().map(fs);
+    let deps: Vec<String> = c.depends_on.iter().map(|d| fs(d)).collect();
+    let atras = git_out(&repo, &["rev-list", "--count", "HEAD..master"])
+        .and_then(|s| s.trim().parse::<i64>().ok())
+        .unwrap_or(0);
+    if atras > 0 {
+        err.push_str(&format!("aviso: ramo {atras} commits atrás de master; git merge master\n"));
+    }
+    let master_paths: Vec<String> = git_out(&repo, &["ls-tree", "-r", "--name-only", "master"])
+        .map(|s| s.lines().map(String::from).collect())
+        .unwrap_or_default();
+    if let Err(e) = check_master(&c.project, &slug, &master_paths) {
+        return fail(err, e);
+    }
+    if let Err(e) = check_links(&root, &c.project, parent.as_deref(), &deps) {
+        return fail(err, e);
+    }
+    let mut n = NewSp::new(&root, &c.project, &slug, &priority, today);
+    n.parent = parent.clone();
+    n.depends_on = deps.clone();
+    n.modo = c.modo.clone();
+    n.auth = auth;
+    n.gates = c.gates.clone();
+    n.prova = c.prova.clone();
+    n.perfil = Perfil { parar_se: c.perfil.parar_se.clone(), ..c.perfil.clone() };
+    n.escopo = split(c.escopo.as_deref());
+    n.fora_de_escopo = split(c.fora.as_deref());
+    n.permitir = c.permitir.clone();
+    n.decisoes = c.decisoes.clone();
+    n.michi = c.michi.clone();
+    n.ui = c.ui;
+    n.origem = c.origem.clone();
+    let path = match create(&n) {
+        Ok(p) => p,
+        Err(e) => return fail(err, e),
+    };
+    if let Some(p) = &parent {
+        if let Err(e) = link_parent(&root, &c.project, p, &slug, &deps) {
+            return fail(err, e);
+        }
+    }
+    err.push_str(&format!(
+        "modelo sp-autor (painel sp-autor.py que preenche o SP): {}\n",
+        modelo_sp_autor(&repo)
+    ));
+    (format!("{}\n", path.display()), err, 0)
 }
 
 pub const PERMISSOES: [&str; 4] = ["commit", "push", "pr", "merge"];

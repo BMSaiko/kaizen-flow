@@ -448,6 +448,7 @@ dependencies = [
  "kf-core",
  "kf-disco",
  "kf-engine",
+ "kf-modelos",
  "kf-wt",
  "regex",
  "serde_json",
