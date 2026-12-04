@@ -31,7 +31,7 @@ fn erro<T>(m: impl Into<String>) -> R<T> {
     Err(SbError::novo(m))
 }
 
-fn git(repo: &Path, args: &[&str]) -> R<String> {
+pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
     let out = Command::new("git")
         .arg("-C")
         .arg(repo)
@@ -65,7 +65,7 @@ fn common_dir(repo: &Path) -> R<PathBuf> {
     )?))
 }
 
-fn main_root(repo: &Path) -> R<PathBuf> {
+pub(crate) fn main_root(repo: &Path) -> R<PathBuf> {
     Ok(common_dir(repo)?
         .parent()
         .unwrap_or(Path::new("/"))
@@ -475,7 +475,7 @@ fn toplevel(cwd: &Path) -> R<PathBuf> {
     Ok(PathBuf::from(git(cwd, &["rev-parse", "--show-toplevel"])?))
 }
 
-fn name_of(slug: &str) -> R<String> {
+pub(crate) fn name_of(slug: &str) -> R<String> {
     let mut n = String::new();
     let mut prev_dash = false;
     for c in slug.to_lowercase().chars() {
@@ -505,11 +505,11 @@ fn name_valido(n: &str) -> bool {
         && n.len() <= 31
 }
 
-fn is_vault(root: &Path) -> bool {
+pub(crate) fn is_vault(root: &Path) -> bool {
     root.join("scripts").join("sb-agent.py").exists()
 }
 
-fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {
+pub(crate) fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {
     for (path, branch) in worktrees(root)? {
         if branch.as_deref() == Some(&format!("agent/{name}")) {
             return Ok(Some(path));
@@ -597,7 +597,7 @@ fn hashed_name(base: &str, slug: &str) -> String {
     format!("{}-{}", head.trim_end_matches('-'), suffix)
 }
 
-fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
+pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
     let root = main_root(repo)?;
     let name = resolve_name(&root, slug)?;
     if let Some(found) = find(&root, &name)? {
@@ -678,7 +678,7 @@ fn sp_aberto(wt: &Path, slug: &str) -> Option<(String, PathBuf)> {
     }
 }
 
-fn sp_por_slug(root: &Path, slug: &str) -> Option<(String, PathBuf)> {
+pub(crate) fn sp_por_slug(root: &Path, slug: &str) -> Option<(String, PathBuf)> {
     let base = sp_root(root);
     let mut pilha = vec![base.clone()];
     while let Some(dir) = pilha.pop() {

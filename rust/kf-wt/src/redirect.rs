@@ -1,0 +1,231 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::sb_worktree::{ensure, find, git, is_vault, main_root, name_of, sp_por_slug};
+
+fn canon(p: &Path) -> PathBuf {
+    fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
+}
+
+fn worktree_of(repo: &Path, slug: &str) -> (Option<PathBuf>, bool) {
+    if !is_vault(repo) {
+        return (None, false);
+    }
+    let Ok(main) = main_root(repo) else {
+        return (None, false);
+    };
+    if canon(&main) != canon(repo) {
+        return (None, false);
+    }
+    match name_of(slug).and_then(|n| find(repo, &n)) {
+        Ok(found) => (found, true),
+        Err(_) => (None, false),
+    }
+}
+
+pub fn worktree_of_sp(repo: &Path, slug: &str) -> Option<PathBuf> {
+    if !is_vault(repo) {
+        return None;
+    }
+    let main = main_root(repo).ok()?;
+    let name = name_of(slug).ok()?;
+    find(&main, &name).ok().flatten()
+}
+
+fn carry_uncommitted(repo: &Path, wt: &Path, slug: &str) {
+    let Some((_, path)) = sp_por_slug(repo, slug) else {
+        return;
+    };
+    let src = canon(&path);
+    let Ok(rel) = src.strip_prefix(canon(repo)) else {
+        return;
+    };
+    let rel_str = rel.to_string_lossy().replace('\\', "/");
+    let tracked = git(repo, &["ls-files", "--error-unmatch", &rel_str]).is_ok();
+    let dst = wt.join(rel);
+    if tracked || dst.exists() {
+        return;
+    }
+    if let Some(parent) = dst.parent() {
+        if fs::create_dir_all(parent).is_err() {
+            return;
+        }
+    }
+    let Ok(data) = fs::read(&src) else {
+        return;
+    };
+    if fs::write(&dst, &data).is_err() {
+        return;
+    }
+    if fs::read(&dst).ok().as_deref() == Some(data.as_slice()) {
+        let _ = fs::remove_file(&src);
+    }
+}
+
+fn declares_repo(wt: &Path, slug: &str) -> bool {
+    let Some((_, path)) = sp_por_slug(wt, slug) else {
+        return false;
+    };
+    let text = fs::read_to_string(path).unwrap_or_default();
+    let mut parts = text.splitn(3, "---");
+    parts.next();
+    let Some(front) = parts.next() else {
+        return false;
+    };
+    parts.next().is_some()
+        && front.lines().any(|l| {
+            l.strip_prefix("repo:")
+                .map(|v| v.trim_start().chars().next().is_some_and(|c| !c.is_whitespace()))
+                .unwrap_or(false)
+        })
+}
+
+pub fn redirect(root: &Path, slug: &str, program: &Path, args: &[String]) -> Option<i32> {
+    let (mut wt, main) = worktree_of(root, slug);
+    if wt.is_none() && main && sp_por_slug(root, slug).is_some() {
+        match ensure(root, slug) {
+            Ok(p) => wt = Some(p),
+            Err(e) => {
+                eprintln!(
+                    "error: could not create the worktree of '{slug}': {}",
+                    e.0
+                );
+                return Some(2);
+            }
+        }
+    }
+    let wt = wt?;
+    if !wt.is_dir() {
+        return None;
+    }
+    if main {
+        carry_uncommitted(root, &wt, slug);
+    }
+    let mut cmd = Command::new(program);
+    cmd.args(args).env("KF_ROOT", &wt);
+    if !declares_repo(&wt, slug) {
+        cmd.current_dir(&wt);
+    }
+    let status = cmd.status().ok()?;
+    Some(status.code().unwrap_or(1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn sh(dir: &Path, args: &[&str]) {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    fn write(p: &Path, t: &str) {
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, t).unwrap();
+    }
+
+    fn sp_text(repo_line: &str) -> String {
+        format!("---\nslug: s\nstatus: Doing\n{repo_line}---\nbody\n")
+    }
+
+    fn vault(base: &Path, sp_commit: bool, repo_line: &str) -> PathBuf {
+        let root = base.join("main");
+        fs::create_dir_all(&root).unwrap();
+        sh(&root, &["init", "-q", "-b", "master"]);
+        write(&root.join("scripts/sb-agent.py"), "");
+        write(&root.join("seed.txt"), "x");
+        let sp = root.join("knowledge/projects/p/sp/Doing/s.md");
+        if sp_commit {
+            write(&sp, &sp_text(repo_line));
+        }
+        sh(&root, &["add", "-A"]);
+        sh(&root, &["commit", "-qm", "seed"]);
+        if !sp_commit {
+            write(&sp, &sp_text(repo_line));
+        }
+        root
+    }
+
+    fn fake_program(base: &Path) -> PathBuf {
+        let p = base.join("fake.sh");
+        fs::write(
+            &p,
+            "#!/bin/sh\npwd > \"$(dirname \"$0\")/out.txt\"\necho \"$KF_ROOT\" >> \"$(dirname \"$0\")/out.txt\"\nexit 7\n",
+        )
+        .unwrap();
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    }
+
+    #[test]
+    fn without_agent_script_there_is_no_redirect() {
+        let t = tempfile::tempdir().unwrap();
+        assert_eq!(redirect(t.path(), "s", Path::new("/bin/true"), &[]), None);
+        assert_eq!(worktree_of_sp(t.path(), "s"), None);
+    }
+
+    #[test]
+    fn unknown_sp_without_worktree_returns_none() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), true, "");
+        assert_eq!(redirect(&root, "other", Path::new("/bin/true"), &[]), None);
+    }
+
+    #[test]
+    fn runs_in_the_worktree_with_its_cwd_and_returns_the_rc() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), true, "");
+        let program = fake_program(t.path());
+        let out = t.path().join("out.txt");
+        let rc = redirect(&root, "s", &program, &[]);
+        assert_eq!(rc, Some(7));
+        let wt = worktree_of_sp(&root, "s").unwrap();
+        let lines: Vec<String> = fs::read_to_string(&out)
+            .unwrap()
+            .lines()
+            .map(String::from)
+            .collect();
+        assert_eq!(canon(Path::new(&lines[0])), canon(&wt));
+        assert_eq!(canon(Path::new(&lines[1])), canon(&wt));
+        assert_eq!(redirect(&wt, "s", &program, &[]), None);
+    }
+
+    #[test]
+    fn declared_repo_keeps_the_callers_cwd() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), true, "repo: other\n");
+        let program = fake_program(t.path());
+        let out = t.path().join("out.txt");
+        let here = canon(&std::env::current_dir().unwrap());
+        assert_eq!(redirect(&root, "s", &program, &[]), Some(7));
+        let first = fs::read_to_string(&out).unwrap();
+        assert_eq!(canon(Path::new(first.lines().next().unwrap())), here);
+    }
+
+    #[test]
+    fn uncommitted_sp_moves_to_the_worktree() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), false, "");
+        let program = fake_program(t.path());
+        assert_eq!(redirect(&root, "s", &program, &[]), Some(7));
+        let wt = worktree_of_sp(&root, "s").unwrap();
+        assert!(wt.join("knowledge/projects/p/sp/Doing/s.md").is_file());
+        assert!(!root.join("knowledge/projects/p/sp/Doing/s.md").exists());
+    }
+
+    #[test]
+    fn ensure_failure_returns_2_without_running() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), true, "");
+        fs::create_dir_all(t.path().join("code-wt/sb-s")).unwrap();
+        assert_eq!(redirect(&root, "s", Path::new("/bin/true"), &[]), Some(2));
+    }
+}
