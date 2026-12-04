@@ -18,14 +18,14 @@ const ok = (r, msg) => assert.strictEqual(r.status, 0, `${msg || "rc≠0"}: ${r.
 
 // ---------- fixtures ----------
 function novoSp(sb, slug = "login") {
-  const r = sb.py("sp-new.py", "--project", "_default", "--slug", slug, "--priority", "P2");
+  const r = sb.kf("sp-new", "--project", "_default", "--slug", slug, "--priority", "P2");
   ok(r, "sp-new");
   const rel = caminhoSp(sb, r.stdout);
   return { rel, slug: path.basename(rel, ".md") };
 }
 
 function programa(sb) {
-  const r = sb.py("sp-new.py", "--project", "_default", "--program", "billing", "--children", "api,ui:api",
+  const r = sb.kf("sp-new", "--project", "_default", "--program", "billing", "--children", "api,ui:api",
     "--priority", "P2", "--gate", "node --version", "--decisao", "x");
   ok(r, "sp-new --program");
   const dir = path.join(sb.dir, "knowledge", "projects", "kaizen", "_default", "sp", "TODO");
@@ -100,7 +100,7 @@ test("UC-001 kaizen init instala o workflow e preserva ficheiros", T, comSandbox
   const agents = sb.ler("AGENTS.md");
   assert.match(agents, /regra minha/);
   assert.ok(agents.length > "# Meu projeto\nregra minha\n".length, "bloco do kaizen acrescentado");
-  for (const f of ["scripts/sp-new.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
+  for (const f of ["scripts/sp-gates.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
 }));
 
 test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSandbox({ harness: "codex" }, (sb) => {
@@ -113,7 +113,7 @@ test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSand
 
 test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({ harness: "codex" }, (sb) => {
   fs.rmSync(path.join(sb.dir, "scripts", "sp-gates.py"));
-  const meu = path.join(sb.dir, "scripts", "sp-new.py");
+  const meu = path.join(sb.dir, "scripts", "sp-validate.py");
   fs.appendFileSync(meu, "\n# alteração local\n");
   ok(sb.kz("doctor", ".", "--harness", "codex", "--fix"), "doctor --fix");
   assert.ok(sb.existe("scripts/sp-gates.py"));

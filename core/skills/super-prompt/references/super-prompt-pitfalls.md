@@ -6,7 +6,7 @@ Regras gerais; os casos de origem estão no arquivo de incidentes do vault (`kno
 2. **Saltar fases.** Cada fase aperta a seguinte; o que se poupa no brainstorm paga-se em retrabalho no DP.
 3. **Escolha múltipla sobre factos já ditos.** Um facto dado no início não volta como pergunta.
 4. **Secções 4, 5 e 8 incompletas.** Sucesso sem sinal observável ou done-when sem verificação não são critérios: voltar ao grill-me nessa secção.
-5. **Caminho errado.** Criar sempre com `sp-new.py` (`SKILL.md` §Onde guardar).
+5. **Caminho errado.** Criar sempre com `kf sp-new` (`SKILL.md` §Onde guardar).
 6. **Executar o SP na mesma sessão.** O SP existe para atravessar a fronteira de sessão; `/michi` é o executor.
 7. **Pivot a meio para outra tarefa.** Abortar limpo, dizer numa frase que o SP não foi guardado e passar ao pedido real; um SP meio feito levaria a sessão seguinte a assentar em âmbito não validado.
 8. **Grill-me em várias rondas.** A primeira ronda junta todas as perguntas abertas com o default à frente de cada uma; se a resposta cobre os itens, fechar. Segunda ronda só se a resposta contradiz uma secção. Com um user a aprender o domínio, os defaults vão como factos no Spec.

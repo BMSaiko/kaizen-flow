@@ -15,7 +15,7 @@
  },
  "golden": {
   "rc": 0,
-  "stdout": "escalão: pequena\npython -I scripts/sp-new.py --project pé --priority P2 --slug ção\n",
+  "stdout": "escalão: pequena\nkf sp-new --project pé --priority P2 --slug ção\n",
   "touched": []
  }
 }

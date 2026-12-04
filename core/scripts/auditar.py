@@ -322,11 +322,10 @@ def relatorio(ctx, conf, sus):
 
 
 def criar_sps(achados, project, prefixo):
-    sp_new = Path(__file__).with_name("sp-new.py")
     res = []
     for i, a in enumerate(achados, 1):
         slug = f"{prefixo}-{i}-{a['tipo']}"
-        r = run_hidden([sys.executable, "-I", str(sp_new), "--project", project, "--slug", slug, "--priority", "P1", "--escopo", a["onde"].split(":")[0]],
+        r = run_hidden(["kf", "sp-new", "--project", project, "--slug", slug, "--priority", "P1", "--escopo", a["onde"].split(":")[0]],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
         res.append((slug, r.returncode == 0))
     return res

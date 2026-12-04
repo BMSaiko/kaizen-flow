@@ -36,7 +36,7 @@ Assunto dado após `/swot`. Por defeito modo **Decisão** («devemos fazer isto?
 Parar nos 4 quadrantes: é um quadro de decisão, não um tratado.
 
 ## Para o Super Prompt
-A Recomendação, numa frase, serve de `--decisao "<recomendação>"` do `sp-new.py`.
+A Recomendação, numa frase, serve de `--decisao "<recomendação>"` do `kf sp-new`.
 
 ## Quando não usar
 - Faltam ideias → `brainstorm`.

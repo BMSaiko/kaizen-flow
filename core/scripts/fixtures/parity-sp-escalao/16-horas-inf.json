@@ -15,7 +15,7 @@
  },
  "golden": {
   "rc": 0,
-  "stdout": "escalão: grande\npython -I scripts/sp-new.py --project p --priority P2 --program x --children x-a,x-b:x-a,x-c:x-a+x-b\n",
+  "stdout": "escalão: grande\nkf sp-new --project p --priority P2 --program x --children x-a,x-b:x-a,x-c:x-a+x-b\n",
   "touched": []
  }
 }

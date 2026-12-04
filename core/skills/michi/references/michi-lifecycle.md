@@ -10,7 +10,7 @@ SP (scripts em `scripts/`, correr com `python -I`):
 - `sp-list.py [--project P] [--status todo|doing] [--all]` — listar SPs pendentes.
 - `kf sp-move [--project P] <slug> doing` — ao iniciar a execução; `done` ao concluir.
 - `sp-validate.py <ficheiro...>` — validar o contrato das 8 secções.
-- `sp-new.py --project P --slug S --priority P2` — criar SP vazio em `sp/TODO`.
+- `kf sp-new --project P --slug S --priority P2` — criar SP vazio em `sp/TODO`.
 
 DR/DP: `doc-move.py <dr|dp> <slug> todo|doing|done` e `doc-list.py <dr|dp> [--all]` (acrescentam `status`/`updated` se faltarem).
 

@@ -15,7 +15,7 @@ PROJECT = "demo"
 FILL = "conteúdo de teste"
 
 
-from conftest import executar_cli as run, kf_sp_move  # noqa: E402
+from conftest import executar_cli as run, kf_sp_move, kf_sp_new  # noqa: E402
 from test_parity import _kf_bin  # noqa: E402
 
 
@@ -33,7 +33,7 @@ def cenario(tmp_path):
     core.mkdir(parents=True)
     (core / "wt_redirect.py").write_text("# versão nova\n", encoding="utf-8")
     gate = f'"{sys.executable}" -c "import sys; sys.exit(0)"'
-    assert run("sp-new.py", "--root", str(vault), "--project", PROJECT, "--slug", "s1",
+    assert kf_sp_new("--root", str(vault), "--project", PROJECT, "--slug", "s1",
                "--priority", "P3", "--gate", gate)[0] == 0
     f = next((vault / PROJECT / "sp" / "TODO").glob("*s1-*.md"))
     f.write_text(re.sub(r"(## \d\. [^\n]*\n)\n+", rf"\1\n{FILL}\n\n", f.read_text(encoding="utf-8")), encoding="utf-8")

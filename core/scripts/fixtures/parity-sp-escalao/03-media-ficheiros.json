@@ -15,7 +15,7 @@
  },
  "golden": {
   "rc": 0,
-  "stdout": "escalão: media\npython -I scripts/sp-new.py --project p --priority P2 --program x --children x-a,x-b:x-a\n",
+  "stdout": "escalão: media\nkf sp-new --project p --priority P2 --program x --children x-a,x-b:x-a\n",
   "touched": []
  }
 }

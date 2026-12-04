@@ -39,7 +39,6 @@ core/scripts/sp_progresso.py
 ~core/scripts/auditar.py
 ~core/scripts/sp-cobertura-diff.py
 ~core/scripts/sp-gates.py
-~core/scripts/sp-new.py
 ~core/scripts/sp-revisor.py
 ~core/scripts/strict_modules.txt
 core/scripts/kf_version.py

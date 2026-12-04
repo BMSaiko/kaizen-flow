@@ -33,6 +33,6 @@ Tema dado após `/brainstorm`. Gerar, agrupar, filtrar. Sem prosa de enchimento.
 Limites: ≤ 10 ideias, ≤ 3 Picks, 1 linha por item.
 
 ## Para o Super Prompt
-Cada Pick, numa frase, serve de `--decisao "<ideia>: <porquê>"` do `sp-new.py`.
+Cada Pick, numa frase, serve de `--decisao "<ideia>: <porquê>"` do `kf sp-new`.
 
 Exemplo e variante com clusters: `references/formato.md`.

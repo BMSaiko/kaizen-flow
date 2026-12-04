@@ -39,7 +39,7 @@ function demo(args) {
     for (const s of ["TODO", "Doing", "Done"]) fs.mkdirSync(path.join(sps, s), { recursive: true });
 
     console.log("[sp-new] um SP (super prompt = user story) nasce em TODO com um gate verificável");
-    const out = py("sp-new.py", ["--project", PROJECT, "--slug", "ola", "--priority", "P3", "--gate", "node --version"], "sp-new");
+    const out = kfRun(["sp-new", "--project", PROJECT, "--slug", "ola", "--priority", "P3", "--gate", "node --version"], "sp-new");
     const slug = path.basename(out.trim().split(/\r?\n/).pop().trim(), ".md");
     if (!slug) throw new Error("sp-new não devolveu o SP criado");
 

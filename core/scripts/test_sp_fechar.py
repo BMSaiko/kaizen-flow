@@ -18,7 +18,7 @@ def fs(nome):
     return f"{PROJECT}-{nome}-2026-11-01"
 
 
-from conftest import executar_cli as run, kf_sp_move  # noqa: E402
+from conftest import executar_cli as run, kf_sp_move, kf_sp_new  # noqa: E402
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def root(tmp_path):
 
 
 def novo(root, slug, *extra):
-    return run("sp-new.py", "--root", str(root / "vault"), "--project", PROJECT, "--slug", slug,
+    return kf_sp_new("--root", str(root / "vault"), "--project", PROJECT, "--slug", slug,
                "--priority", "P3", *extra)
 
 

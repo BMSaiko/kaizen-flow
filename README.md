@@ -36,7 +36,7 @@ Requirements: Node >= 18, Python 3.
 git clone https://github.com/BMSaiko/kaizen-flow && cd kaizen-flow && npm link
 cd your-project
 kaizen init --harness codex                                             # or: claude | agents-md | opencode | cursor | gemini
-python scripts/sp-new.py --project _default --slug login --priority P2   # write a story
+kf sp-new --project _default --slug login --priority P2   # write a story
 kaizen usage --days 30                                                  # what it cost
 ```
 

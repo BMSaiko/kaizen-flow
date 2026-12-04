@@ -44,7 +44,6 @@ sp-fechar.py
 sp-gates.py
 sp-handoff.py
 sp-metricas.py
-sp-new.py
 sp-organize.py
 sp-provas.py
 sp-revisor.py
