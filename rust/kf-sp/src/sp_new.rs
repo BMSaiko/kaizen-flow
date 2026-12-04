@@ -347,6 +347,170 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     Ok(path)
 }
 
+pub fn check_links(root: &Path, project: &str, parent: Option<&str>, depends_on: &[String]) -> Res<()> {
+    let mut avisos = String::new();
+    let all = collect(root, true, &mut avisos);
+    let known = |s: &str| all.iter().any(|x| x.project == project && x.slug == s);
+    for link in parent.into_iter().chain(depends_on.iter().map(String::as_str)).filter(|l| !l.is_empty()) {
+        if !slug_ok(link) {
+            return Err(format!("slug inválido '{link}' em --parent/--depends-on"));
+        }
+        if !known(link) {
+            return Err(format!("'{link}' não existe no projeto '{project}'"));
+        }
+    }
+    if let Some(p) = parent.filter(|p| !p.is_empty()) {
+        let mother = all.iter().find(|x| x.project == project && x.slug == p);
+        if mother.is_some_and(|m| m.kind != "program") {
+            return Err(format!("'{p}' não é um programa (falta kind: program)"));
+        }
+    }
+    Ok(())
+}
+
+pub fn link_parent(root: &Path, project: &str, parent: &str, slug: &str, depends_on: &[String]) -> Res<PathBuf> {
+    let mut avisos = String::new();
+    let all = collect(root, true, &mut avisos);
+    let mother = all
+        .iter()
+        .find(|x| x.project == project && x.slug == parent && x.kind == "program")
+        .ok_or_else(|| format!("'{parent}' não é um programa (falta kind: program)"))?;
+    let data = std::fs::read(&mother.path).map_err(|e| e.to_string())?;
+    let data = String::from_utf8(data).map_err(|e| e.to_string())?;
+    let eol = if data.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = data.split(eol).map(String::from).collect();
+    let end = lines
+        .iter()
+        .skip(1)
+        .position(|l| l == "---")
+        .map(|i| i + 1)
+        .ok_or_else(|| format!("'{parent}' sem frontmatter"))?;
+    if lines[..end].iter().any(|l| *l == format!("  - slug: {slug}")) {
+        return Ok(mother.path.clone());
+    }
+    let at = lines[..end]
+        .iter()
+        .position(|l| l == "children:")
+        .ok_or_else(|| format!("'{parent}' não tem children:"))?
+        + 1;
+    let mut at = at;
+    while at < end && lines[at].starts_with(' ') {
+        at += 1;
+    }
+    let entry = [
+        format!("  - slug: {slug}"),
+        format!("    depends_on: [{}]", depends_on.join(", ")),
+        "    state: TODO".to_string(),
+    ];
+    lines.splice(at..at, entry);
+    std::fs::write(&mother.path, lines.join(eol)).map_err(|e| e.to_string())?;
+    Ok(mother.path.clone())
+}
+
+pub type Children = Vec<(String, Vec<String>)>;
+
+pub fn parse_children(text: &str) -> Children {
+    text.split(',')
+        .map(|item| {
+            let (slug, deps) = item.trim().split_once(':').unwrap_or((item.trim(), ""));
+            let slug = slug.split('@').next().unwrap_or("").trim().to_string();
+            (slug, deps.split('+').filter(|d| !d.is_empty()).map(String::from).collect())
+        })
+        .collect()
+}
+
+pub fn parse_niveis(text: &str) -> Res<std::collections::BTreeMap<String, String>> {
+    let mut out = std::collections::BTreeMap::new();
+    for item in text.split(',') {
+        let head = item.trim().split(':').next().unwrap_or("");
+        if let Some((slug, nivel)) = head.split_once('@') {
+            let nivel = nivel.trim();
+            if !NIVEIS.contains(&nivel) {
+                return Err(format!("michi '{nivel}' inválido em --children ({})", NIVEIS.join("|")));
+            }
+            out.insert(slug.trim().to_string(), nivel.to_string());
+        }
+    }
+    Ok(out)
+}
+
+fn sem_ciclos(children: &Children) -> Res<()> {
+    let graph: std::collections::HashMap<&str, &Vec<String>> = children.iter().map(|(n, d)| (n.as_str(), d)).collect();
+    for (name, _) in children {
+        let mut seen = std::collections::HashSet::new();
+        let mut stack = vec![name.as_str()];
+        while let Some(cur) = stack.pop() {
+            for dep in graph[cur] {
+                if dep == name {
+                    return Err(format!("dependências cíclicas em '{name}'"));
+                }
+                if seen.insert(dep.as_str()) {
+                    stack.push(dep);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validar_filhos(n: &NewSp, children: &Children) -> Res<()> {
+    let names: Vec<&str> = children.iter().map(|(a, _)| a.as_str()).collect();
+    if children.is_empty() {
+        return Err("programa sem filhos (--children)".into());
+    }
+    let uniq: std::collections::HashSet<&&str> = names.iter().collect();
+    if uniq.len() != names.len() {
+        return Err("filho repetido em --children".into());
+    }
+    for (name, deps) in children {
+        for dep in deps {
+            if !names.contains(&dep.as_str()) {
+                return Err(format!("'{name}' depende de '{dep}', que não é filho do programa"));
+            }
+        }
+    }
+    if names.contains(&n.slug.as_str()) {
+        return Err(format!("o programa '{}' não pode ser filho de si próprio", n.slug));
+    }
+    for name in std::iter::once(n.slug.as_str()).chain(names.iter().copied()) {
+        check(&n.root, &n.project, name, &n.priority, &n.modo)?;
+    }
+    sem_ciclos(children)
+}
+
+pub fn create_program(
+    base: &NewSp,
+    children: &Children,
+    niveis: &std::collections::BTreeMap<String, String>,
+) -> Res<Vec<PathBuf>> {
+    check_auth(&base.auth)?;
+    validar_filhos(base, children)?;
+    let mut mother = NewSp::new(&base.root, &base.project, &base.slug, &base.priority, base.today);
+    mother.modo = base.modo.clone();
+    mother.auth = base.auth.clone();
+    mother.extra = vec!["kind: program".into(), "children:".into()];
+    for (name, deps) in children {
+        mother.extra.extend([
+            format!("  - slug: {name}"),
+            format!("    depends_on: [{}]", deps.join(", ")),
+            "    state: TODO".into(),
+        ]);
+    }
+    mother.programa = true;
+    let mut paths = vec![create(&mother)?];
+    for (name, deps) in children {
+        let mut c = NewSp::new(&base.root, &base.project, name, &base.priority, base.today);
+        c.modo = base.modo.clone();
+        c.auth = base.auth.clone();
+        c.gates = base.gates.clone();
+        c.parent = Some(base.slug.clone());
+        c.depends_on = deps.clone();
+        c.michi = niveis.get(name).cloned().unwrap_or_else(|| base.michi.clone());
+        paths.push(create(&c)?);
+    }
+    Ok(paths)
+}
+
 fn date_tail(s: &str) -> bool {
     let b = s.as_bytes();
     let n = b.len();

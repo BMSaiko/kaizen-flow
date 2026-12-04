@@ -241,3 +241,129 @@ fn ui_origem_michi_and_modo_are_validated() {
         assert!(todo_empty(&root));
     }
 }
+
+use kf_sp::sp_new::{check_links, create_program, link_parent, parse_children, parse_niveis};
+
+const PROG: &str = "atlas-prog-2026-10-18";
+const A: &str = "atlas-a-2026-10-18";
+const B: &str = "atlas-b-2026-10-18";
+
+fn kids(v: &[(&str, &[&str])]) -> Vec<(String, Vec<String>)> {
+    v.iter().map(|(n, d)| (n.to_string(), strs(d))).collect()
+}
+
+fn program(name: &str) -> PathBuf {
+    let root = tmp(name);
+    let base = NewSp::new(&root, "atlas", PROG, "P2", today());
+    create_program(&base, &kids(&[(A, &[])]), &Default::default()).unwrap();
+    root
+}
+
+fn mother_children(root: &Path) -> String {
+    let text = std::fs::read_to_string(root.join(format!("atlas/sp/TODO/{PROG}.md"))).unwrap();
+    text.split("---\n").nth(1).unwrap().split("children:\n").nth(1).unwrap().to_string()
+}
+
+#[test]
+fn parse_children_and_niveis() {
+    assert_eq!(
+        parse_children("a,b:a,c:a+b"),
+        kids(&[("a", &[]), ("b", &["a"]), ("c", &["a", "b"])])
+    );
+    assert_eq!(
+        parse_children("a,b@complexo:a,c@simples:a+b"),
+        kids(&[("a", &[]), ("b", &["a"]), ("c", &["a", "b"])])
+    );
+    let n = parse_niveis("a,b@complexo:a,c@simples:a+b").unwrap();
+    assert_eq!(n.get("b").map(String::as_str), Some("complexo"));
+    assert_eq!(n.get("c").map(String::as_str), Some("simples"));
+    assert!(parse_niveis("a@xl").is_err());
+}
+
+#[test]
+fn program_creates_mother_and_children() {
+    let root = tmp("prog");
+    let base = NewSp::new(&root, "atlas", "prog", "P2", today());
+    let paths = create_program(&base, &kids(&[("a", &[]), ("b", &["a"])]), &Default::default()).unwrap();
+    let names: Vec<_> = paths.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
+    assert_eq!(names, ["prog.md", "a.md", "b.md"]);
+    let mae = std::fs::read_to_string(&paths[0]).unwrap();
+    assert!(mae.split("---\n").nth(1).unwrap().ends_with(
+        "priority: P2\nmodo: manual\nmichi_modelo: default\nexecucao:\nkind: program\nchildren:\n  - slug: a\n    depends_on: []\n    state: TODO\n  - slug: b\n    depends_on: [a]\n    state: TODO\n"
+    ));
+    let b = std::fs::read_to_string(&paths[2]).unwrap();
+    let head_b = b.split("---\n").nth(1).unwrap();
+    assert!(head_b.contains("parent: prog\n") && head_b.contains("depends_on: [a]\n"));
+    let a = std::fs::read_to_string(&paths[1]).unwrap();
+    assert!(a.contains("parent:") && !a.contains("depends_on"));
+}
+
+#[test]
+fn program_refuses_bad_children_without_creating() {
+    let cases: Vec<(Vec<(&str, Vec<&str>)>, &str)> = vec![
+        (vec![("a", vec!["x"])], "depende de 'x'"),
+        (vec![("a", vec![]), ("a", vec![])], "repetido"),
+        (vec![], "filhos"),
+        (vec![("a", vec!["b"]), ("b", vec!["a"])], "cíclicas"),
+    ];
+    for (i, (c, msg)) in cases.into_iter().enumerate() {
+        let root = tmp(&format!("badprog{i}"));
+        let base = NewSp::new(&root, "atlas", "prog", "P2", today());
+        let children: Vec<(String, Vec<String>)> = c.iter().map(|(n, d)| (n.to_string(), strs(d))).collect();
+        let e = create_program(&base, &children, &Default::default()).unwrap_err();
+        assert!(e.contains(msg), "{e}");
+        assert!(todo_empty(&root), "case {i}");
+    }
+    let root = tmp("existing");
+    create(&NewSp::new(&root, "atlas", "b", "P2", today())).unwrap();
+    let base = NewSp::new(&root, "atlas", "prog", "P2", today());
+    let e = create_program(&base, &kids(&[("a", &[]), ("b", &[])]), &Default::default()).unwrap_err();
+    assert!(e.contains("já existe"), "{e}");
+    assert_eq!(std::fs::read_dir(root.join("atlas/sp/TODO")).unwrap().count(), 1);
+}
+
+#[test]
+fn program_children_inherit_gates_niveis_and_auth_mother_does_not() {
+    let root = tmp("inherit");
+    let mut base = NewSp::new(&root, "atlas", "prog", "P2", today());
+    base.gates = strs(&["python -m pytest -q"]);
+    base.auth.push = Some("nunca".into());
+    let niveis = parse_niveis("a,b@complexo:a").unwrap();
+    let paths = create_program(&base, &parse_children("a,b@complexo:a"), &niveis).unwrap();
+    let t: Vec<String> = paths.iter().map(|p| std::fs::read_to_string(p).unwrap()).collect();
+    assert!(!t[0].contains("gates:") && t[1].contains("gates:") && t[2].contains("gates:"));
+    assert!(t.iter().all(|x| x.contains("push: nunca")));
+    assert!(t[1].contains("michi_modelo: default") && t[2].contains("michi_modelo: complexo"));
+    assert!(t[0].contains("\nexecucao:\n") && !format!("{}{}", t[1], t[2]).contains("execucao"));
+}
+
+#[test]
+fn link_parent_appends_once_and_keeps_crlf() {
+    let root = program("link");
+    link_parent(&root, "atlas", PROG, B, &strs(&[A])).unwrap();
+    link_parent(&root, "atlas", PROG, B, &strs(&[A])).unwrap();
+    let c = mother_children(&root);
+    assert_eq!(c.matches(&format!("slug: {B}")).count(), 1);
+    assert_eq!(c, format!("  - slug: {A}\n    depends_on: []\n    state: TODO\n  - slug: {B}\n    depends_on: [{A}]\n    state: TODO\n"));
+
+    let root = program("crlf");
+    let mother = root.join(format!("atlas/sp/TODO/{PROG}.md"));
+    let crlf = std::fs::read_to_string(&mother).unwrap().replace("\r\n", "\n").replace('\n', "\r\n");
+    std::fs::write(&mother, crlf).unwrap();
+    link_parent(&root, "atlas", PROG, B, &[]).unwrap();
+    let data = std::fs::read(&mother).unwrap();
+    let text = String::from_utf8(data).unwrap();
+    assert!(!text.replace("\r\n", "").contains('\n'));
+    assert!(text.contains(&format!("  - slug: {B}\r\n    depends_on: []\r\n    state: TODO\r\n")));
+}
+
+#[test]
+fn links_to_missing_or_non_program_parent_are_refused() {
+    let root = program("badlink");
+    create(&NewSp::new(&root, "atlas", "atlas-plain-2026-10-18", "P2", today())).unwrap();
+    assert!(check_links(&root, "atlas", Some("nada"), &[]).unwrap_err().contains("não existe"));
+    assert!(check_links(&root, "atlas", Some("atlas-plain-2026-10-18"), &[]).unwrap_err().contains("kind: program"));
+    assert!(link_parent(&root, "atlas", "atlas-plain-2026-10-18", "x", &[]).is_err());
+    assert!(check_links(&root, "atlas", Some(PROG), &strs(&[A])).is_ok());
+    assert!(check_links(&root, "atlas", None, &strs(&["Bad Slug"])).unwrap_err().contains("slug inválido"));
+}
