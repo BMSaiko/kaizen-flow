@@ -1,4 +1,5 @@
 """Testes de scripts/sp-gates.py (gates executáveis do frontmatter do SP)."""
+import os
 import sys
 from pathlib import Path
 
@@ -29,6 +30,11 @@ def test_parse_gates_le_so_o_frontmatter():
         {"cmd": "echo a", "cwd": ".", "timeout": 5, "inputs": [], "timeout_declarado": True},
         {"cmd": "echo b", "cwd": ".", "timeout": 300, "inputs": [], "timeout_declarado": False},
     ]
+
+
+def test_parse_gates_expande_til_no_cwd():
+    gates = sp_gates.parse_gates(sp_text(("echo a", {"cwd": "~/x"})))
+    assert gates[0]["cwd"] == os.path.expanduser("~/x")
 
 
 def test_sem_gates_devolve_lista_vazia():

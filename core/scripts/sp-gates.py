@@ -199,7 +199,7 @@ def parse_gates(text):
             elif m.group(1) == "inputs":
                 current["inputs"] = [x.strip().strip("'\"") for x in m.group(2).split(",") if x.strip()]
             else:
-                current["cwd"] = m.group(2).strip("'\"")
+                current["cwd"] = os.path.expanduser(m.group(2).strip("'\""))
     return gates
 
 
