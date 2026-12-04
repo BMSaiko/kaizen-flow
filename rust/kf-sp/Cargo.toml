@@ -6,8 +6,12 @@ license.workspace = true
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+glob = "0.3"
 kf-config = { path = "../kf-config" }
+kf-core = { version = "0.4.0", path = "../kf-core" }
 kf-disco = { version = "0.4.0", path = "../kf-disco" }
 kf-engine = { path = "../kf-engine" }
+kf-wt = { version = "0.4.0", path = "../kf-wt" }
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"

@@ -1,0 +1,236 @@
+use kf_sp::sp_gates::*;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("kf-sp-gates-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn gate(cmd: &str, cwd: &Path, inputs: &[&str]) -> RunGate {
+    let mut g = RunGate::new(cmd, &cwd.to_string_lossy(), 30);
+    g.inputs = inputs.iter().map(|s| s.to_string()).collect();
+    g
+}
+
+#[test]
+fn sp_gates_parse_reads_attributes() {
+    let text = "---\ngates:\n  - cmd: echo a\n    cwd: '~/x'\n    timeout: 5\n    inputs: a/*.py, 'b.md'\n  - cmd: echo b\nother: 1\n  - cmd: out\n---\n";
+    let gates = parse_run_gates(text);
+    assert_eq!(gates.len(), 2);
+    assert_eq!(gates[0].timeout, 5);
+    assert!(gates[0].timeout_declared);
+    assert_eq!(gates[0].inputs, vec!["a/*.py", "b.md"]);
+    assert!(gates[0].cwd.ends_with("/x") && !gates[0].cwd.starts_with('~'));
+    assert_eq!(gates[1].timeout, DEFAULT_TIMEOUT);
+    assert_eq!(gates[1].cwd, ".");
+}
+
+#[test]
+fn sp_gates_warns_only_for_full_suite_without_timeout() {
+    let g = |cmd: &str, declared: bool| {
+        let mut g = RunGate::new(cmd, ".", 300);
+        g.timeout_declared = declared;
+        g
+    };
+    assert_eq!(warnings(&[g("pytest scripts -q", false)]).len(), 1);
+    assert!(warnings(&[g("pytest scripts -q", true)]).is_empty());
+    assert!(warnings(&[g("pytest scripts/x -q", false)]).is_empty());
+}
+
+#[test]
+fn sp_gates_stops_at_first_blocking_red_and_table_marks_rest() {
+    let d = tmp("stop");
+    let gates = vec![
+        gate("echo a", &d, &[]),
+        gate("echo b; exit 3", &d, &[]),
+        gate("echo c", &d, &[]),
+    ];
+    let results = run_gates(&gates, None);
+    assert_eq!(results.len(), 2);
+    assert!(!succeeded(&results, &gates));
+    let t = table(&results, 3);
+    assert!(t.contains("| 2 | `echo b; exit 3` | 3 | VERMELHO |"));
+    assert!(t.ends_with("| 3 | — | — | não correu |"));
+    assert!(summary(&results).contains("    b"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn sp_gates_tail_keeps_last_ten_lines() {
+    let d = tmp("tail");
+    let results = run_gates(&[gate("seq 1 30", &d, &[])], None);
+    assert_eq!(results[0].tail.lines().count(), 10);
+    assert!(results[0].tail.starts_with("21\n") && results[0].tail.ends_with("30"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn sp_gates_timeout_kills_the_group_with_rc_124() {
+    let d = tmp("timeout");
+    let mut g = gate("echo start; sleep 20", &d, &[]);
+    g.timeout = 1;
+    let start = Instant::now();
+    let results = run_gates(&[g], None);
+    assert!(start.elapsed().as_secs() < 10);
+    assert_eq!((results[0].rc, results[0].timeout), (124, true));
+    assert_eq!(results[0].tail, "start");
+    assert!(table(&results, 1).contains("TIMEOUT"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn sp_gates_cache_hash_is_stable_and_follows_content() {
+    let d = tmp("hash");
+    std::fs::create_dir_all(d.join("s")).unwrap();
+    std::fs::write(d.join("s/a.txt"), "1").unwrap();
+    std::fs::write(d.join(".hid.txt"), "h").unwrap();
+    let g = gate("echo x", &d, &["s/*.txt", "*.txt"]);
+    let h1 = input_hash(&g).unwrap();
+    assert_eq!(h1, input_hash(&g).unwrap());
+    assert_eq!(h1.len(), 64);
+    std::fs::write(d.join("s/a.txt"), "2").unwrap();
+    assert_ne!(h1, input_hash(&g).unwrap());
+    assert!(input_hash(&gate("echo x", &d, &[])).is_none());
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn sp_gates_cache_skips_green_gate_and_reruns_after_change() {
+    let d = tmp("cache");
+    std::fs::write(d.join("a.txt"), "1").unwrap();
+    let cache = d.join("cache.json");
+    let g = gate("echo c", &d, &["*.txt"]);
+    assert!(!run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached);
+    let again = run_gates(std::slice::from_ref(&g), Some(&cache));
+    assert!(again[0].cached && summary(&again).contains("(cache)"));
+    assert!(table(&again, 1).contains("| cache |"));
+    std::fs::write(d.join("a.txt"), "2").unwrap();
+    assert!(!run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached);
+    let text = std::fs::read_to_string(&cache).unwrap();
+    assert!(text.starts_with("{\n \"") && text.ends_with("\"\n}"));
+    let red = gate("exit 1", &d, &["*.txt"]);
+    run_gates(&[red], Some(&cache));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn sp_gates_cache_file_escapes_non_ascii_like_python() {
+    let d = tmp("ascii");
+    let sub = d.join("ação");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::write(sub.join("a.txt"), "1").unwrap();
+    let cache = d.join("cache.json");
+    run_gates(&[gate("echo é", &sub, &["*.txt"])], Some(&cache));
+    let text = std::fs::read_to_string(&cache).unwrap();
+    assert!(text.contains("\\u00e7") && text.contains("\\u00e3") && text.contains("\\u00e9"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn sp_gates_modos_merge_profile_orders_and_dedupes() {
+    let profile = serde_json::json!({"bloqueantes": ["b1", "own"], "consultivos": ["c1", "b1"]});
+    let own = vec![RunGate::new("own", ".", 300)];
+    let merged = merge_profile(&own, Some(&profile), "/r", false);
+    let cmds: Vec<_> = merged.iter().map(|g| (g.cmd.as_str(), g.mode)).collect();
+    assert_eq!(
+        cmds,
+        vec![
+            ("own", Mode::Blocking),
+            ("b1", Mode::Blocking),
+            ("c1", Mode::Advisory)
+        ]
+    );
+    assert_eq!(merged[1].cwd, "/r");
+    assert_eq!(merge_profile(&own, None, "", false).len(), 1);
+}
+
+#[test]
+fn sp_gates_modos_ui_adds_lint_and_verify() {
+    let d = tmp("ui");
+    let merged = merge_profile(&[], None, &d.to_string_lossy(), true);
+    assert_eq!(merged.len(), 2);
+    assert!(merged[0].cmd.contains("ds-lint --dir ."));
+    assert!(merged[1].cmd.contains("ds-verify.py"));
+    assert_eq!(merged[1].mode, Mode::Advisory);
+    assert!(sp_ui("---\nUI: Sim \n---\n") && !sp_ui("---\nui: nao\n---\nui: sim\n"));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn sp_gates_modos_attempts_count_consecutive_failures() {
+    let t = "## Testes\n- tentativa 1: `a` rc=1 VERMELHO\n- tentativa 2: `a` rc=0 verde\n- tentativa 3: `a` rc=2 x\n- tentativa 4: `a` rc=124 x\n";
+    assert_eq!(attempts(t), 2);
+    assert_eq!(attempts("nada"), 0);
+}
+
+#[test]
+fn sp_gates_modos_register_inserts_before_next_section_and_keeps_crlf() {
+    let d = tmp("reg");
+    let sp = d.join("sp.md");
+    let ok = Outcome {
+        cmd: "c".into(),
+        rc: 0,
+        timeout: false,
+        secs: 1.5,
+        tail: String::new(),
+        cached: false,
+        mode: Mode::Blocking,
+    };
+    std::fs::write(
+        &sp,
+        "a\r\n## Testes\r\n- tentativa 1: `c` rc=1\r\n\r\n## Fim\r\n",
+    )
+    .unwrap();
+    assert_eq!(
+        register(&sp, std::slice::from_ref(&ok), None, "S").unwrap(),
+        2
+    );
+    assert_eq!(
+        std::fs::read_to_string(&sp).unwrap(),
+        "a\r\n## Testes\r\n- tentativa 1: `c` rc=1\r\n- tentativa 2: `c` rc=0 verde (1.5 s) — S\r\n\r\n## Fim\r\n"
+    );
+    std::fs::write(&sp, "a\n").unwrap();
+    register(&sp, &[], Some("w"), "S").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&sp).unwrap(),
+        "a\n\n## Testes\n- aviso: w — S\n"
+    );
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn sp_gates_modos_cli_resolves_slug_and_reports_errors() {
+    let d = tmp("cli");
+    let sp_dir = d.join("knowledge/projects/kaizen/p/sp/Doing");
+    std::fs::create_dir_all(&sp_dir).unwrap();
+    std::fs::write(
+        sp_dir.join("my-slug.md"),
+        "---\nstatus: Doing\nslug: my-slug\nproject: p\ngates:\n  - cmd: echo hi\n---\nx\n",
+    )
+    .unwrap();
+    let cache = d.join("c.json");
+    let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let (out, _, rc) = run_in(
+        &args(&["my-slug", "--full"]),
+        std::slice::from_ref(&d),
+        &cache,
+    );
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("| 1 | `echo hi` | 0 | verde |"));
+    let (_, err, rc) = run_in(&args(&["nope"]), std::slice::from_ref(&d), &cache);
+    assert_eq!(rc, 2);
+    assert_eq!(err, "nope: erro de leitura (FileNotFoundError)\n");
+    let (_, err, rc) = run_in(&[], std::slice::from_ref(&d), &cache);
+    assert!(rc == 2 && err.contains("falta o caminho do SP"));
+    let (_, err, rc) = run_in(
+        &args(&["--testes", d.to_str().unwrap()]),
+        std::slice::from_ref(&d),
+        &cache,
+    );
+    assert_eq!(rc, NO_COMMAND_RC);
+    assert!(err.starts_with("sem test.cmd em "));
+    let _ = std::fs::remove_dir_all(d);
+}

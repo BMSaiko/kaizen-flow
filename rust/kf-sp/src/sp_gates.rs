@@ -1,0 +1,921 @@
+use crate::frontmatter::linhas;
+use crate::gates::{comando, forbidden, problems, Gate};
+use crate::pyargs::{parse, py_int, Opt, AJUDA};
+use crate::pydump::dumps;
+use crate::pytext::{is_space, splitlines, strip, universal_newlines};
+use crate::sp_list::collect;
+use crate::sp_report::sp_root_of;
+use regex::Regex;
+use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+use std::io::Read;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+pub const DEFAULT_TIMEOUT: u64 = 300;
+pub const NO_COMMAND_RC: i32 = 3;
+pub const LIMIT_RC: i32 = 4;
+const TESTS_HEADING: &str = "## Testes";
+const USAGE: &str = "usage: sp-gates.py [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]\n                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]\n                   [path]\n";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Blocking,
+    Advisory,
+}
+
+#[derive(Clone, Debug)]
+pub struct RunGate {
+    pub cmd: String,
+    pub cwd: String,
+    pub timeout: u64,
+    pub inputs: Vec<String>,
+    pub timeout_declared: bool,
+    pub mode: Mode,
+}
+
+impl RunGate {
+    pub fn new(cmd: &str, cwd: &str, timeout: u64) -> RunGate {
+        RunGate {
+            cmd: cmd.to_string(),
+            cwd: cwd.to_string(),
+            timeout,
+            inputs: Vec::new(),
+            timeout_declared: false,
+            mode: Mode::Blocking,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Outcome {
+    pub cmd: String,
+    pub rc: i32,
+    pub timeout: bool,
+    pub secs: f64,
+    pub tail: String,
+    pub cached: bool,
+    pub mode: Mode,
+}
+
+fn expand_user(path: &str) -> String {
+    let home = std::env::var("HOME").unwrap_or_default();
+    if home.is_empty() {
+        return path.to_string();
+    }
+    if path == "~" {
+        return home;
+    }
+    match path.strip_prefix("~/") {
+        Some(rest) => format!("{}/{rest}", home.trim_end_matches('/')),
+        None => path.to_string(),
+    }
+}
+
+fn attribute(line: &str) -> Option<(&'static str, &str)> {
+    if !line.chars().next().is_some_and(is_space) {
+        return None;
+    }
+    let rest = line.trim_start_matches(is_space);
+    ["cwd", "timeout", "inputs"].into_iter().find_map(|key| {
+        rest.strip_prefix(key)
+            .and_then(|r| r.strip_prefix(':'))
+            .map(|r| (key, strip(r)))
+    })
+}
+
+fn is_gates_header(line: &str) -> bool {
+    line.strip_prefix("gates:")
+        .is_some_and(|r| strip(r).is_empty())
+}
+
+pub fn parse_run_gates(text: &str) -> Vec<RunGate> {
+    let mut gates: Vec<RunGate> = Vec::new();
+    let mut in_gates = false;
+    for line in linhas(text) {
+        if is_gates_header(line) {
+            in_gates = true;
+            continue;
+        }
+        if !in_gates {
+            continue;
+        }
+        if line.chars().next().is_some_and(|c| !is_space(c)) {
+            break;
+        }
+        if let Some(cmd) = comando(line) {
+            gates.push(RunGate::new(cmd, ".", DEFAULT_TIMEOUT));
+            continue;
+        }
+        let (Some((key, value)), Some(current)) = (attribute(line), gates.last_mut()) else {
+            continue;
+        };
+        match key {
+            "timeout" => {
+                if let Some(n) = py_int(value) {
+                    current.timeout = n.max(0) as u64;
+                    current.timeout_declared = true;
+                }
+            }
+            "inputs" => {
+                current.inputs = value
+                    .split(',')
+                    .filter(|x| !strip(x).is_empty())
+                    .map(|x| strip(x).trim_matches(['\'', '"']).to_string())
+                    .collect();
+            }
+            _ => current.cwd = expand_user(value.trim_matches(['\'', '"'])),
+        }
+    }
+    gates
+}
+
+pub fn gate_problems(gates: &[RunGate]) -> Vec<String> {
+    let plain: Vec<Gate> = gates.iter().map(|g| Gate { cmd: g.cmd.clone() }).collect();
+    problems(&plain)
+}
+
+pub fn warnings(gates: &[RunGate]) -> Vec<String> {
+    let full_suite = Regex::new(r"\bpytest\s+scripts\b").expect("fixed regex");
+    gates
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| {
+            !g.timeout_declared
+                && full_suite
+                    .find_iter(&g.cmd)
+                    .any(|m| !g.cmd[m.end()..].starts_with('/'))
+        })
+        .map(|(i, g)| {
+            format!(
+                "aviso: gate {} parece suite completa sem `timeout:` (defeito {DEFAULT_TIMEOUT} s): declarar `timeout:` no SP ({})",
+                i + 1,
+                strip(&g.cmd)
+            )
+        })
+        .collect()
+}
+
+fn normalized(path: &str) -> String {
+    crate::sp_prova::normalizar(path)
+}
+
+fn resolved(path: &str) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| {
+        let p = PathBuf::from(normalized(path));
+        if p.is_absolute() {
+            p
+        } else {
+            std::env::current_dir().unwrap_or_default().join(p)
+        }
+    })
+}
+
+fn matched_files(gate: &RunGate) -> BTreeSet<PathBuf> {
+    let base = normalized(&gate.cwd);
+    let options = glob::MatchOptions {
+        case_sensitive: true,
+        require_literal_separator: true,
+        require_literal_leading_dot: false,
+    };
+    let mut files = BTreeSet::new();
+    for pattern in &gate.inputs {
+        let full = if base == "." {
+            pattern.clone()
+        } else {
+            format!("{}/{pattern}", glob::Pattern::escape(&base))
+        };
+        let Ok(paths) = glob::glob_with(&full, options) else {
+            continue;
+        };
+        for path in paths.flatten().filter(|p| p.is_file()) {
+            let relative = if base == "." {
+                path
+            } else {
+                path.strip_prefix(&base)
+                    .map(Path::to_path_buf)
+                    .unwrap_or(path)
+            };
+            files.insert(relative);
+        }
+    }
+    files
+}
+
+pub fn input_hash(gate: &RunGate) -> Option<String> {
+    if gate.inputs.is_empty() {
+        return None;
+    }
+    let base = normalized(&gate.cwd);
+    let mut hasher = Sha256::new();
+    hasher.update(gate.cmd.as_bytes());
+    for relative in matched_files(gate) {
+        hasher.update(relative.to_string_lossy().as_bytes());
+        let full = if base == "." {
+            relative.clone()
+        } else {
+            Path::new(&base).join(&relative)
+        };
+        hasher.update(std::fs::read(full).unwrap_or_default());
+    }
+    Some(
+        hasher
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
+}
+
+fn load_cache(path: &Path) -> Map<String, Value> {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| match v {
+            Value::Object(m) => Some(m),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+fn dump_cache(cache: &Map<String, Value>) -> String {
+    if cache.is_empty() {
+        return "{}".to_string();
+    }
+    let rows: Vec<String> = cache
+        .iter()
+        .map(|(k, v)| {
+            format!(
+                " {}: {}",
+                dumps(&Value::String(k.clone()), true),
+                dumps(v, true)
+            )
+        })
+        .collect();
+    format!("{{\n{}\n}}", rows.join(",\n"))
+}
+
+fn round1(x: f64) -> f64 {
+    (x * 10.0).round_ties_even() / 10.0
+}
+
+fn tail_of(out: &str) -> String {
+    let lines = splitlines(strip(out));
+    lines[lines.len().saturating_sub(10)..].join("\n")
+}
+
+fn drain<R: Read + Send + 'static>(
+    mut reader: R,
+    sink: Arc<Mutex<Vec<u8>>>,
+) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 8192];
+        while let Ok(n) = reader.read(&mut chunk) {
+            if n == 0 {
+                break;
+            }
+            if let Ok(mut buf) = sink.lock() {
+                buf.extend_from_slice(&chunk[..n]);
+            }
+        }
+    })
+}
+
+fn snapshot(sink: &Arc<Mutex<Vec<u8>>>) -> String {
+    let bytes = sink.lock().map(|b| b.clone()).unwrap_or_default();
+    universal_newlines(&String::from_utf8_lossy(&bytes))
+}
+
+fn execute(gate: &RunGate) -> (i32, bool, String) {
+    let mut command = Command::new("sh");
+    command
+        .arg("-c")
+        .arg(&gate.cmd)
+        .current_dir(&gate.cwd)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0);
+    let mut child = match command.spawn() {
+        Ok(c) => c,
+        Err(e) => return (127, false, e.to_string()),
+    };
+    let out_sink = Arc::new(Mutex::new(Vec::new()));
+    let err_sink = Arc::new(Mutex::new(Vec::new()));
+    let readers: Vec<_> = [
+        child.stdout.take().map(|r| drain(r, out_sink.clone())),
+        child.stderr.take().map(|r| drain(r, err_sink.clone())),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let deadline = Instant::now() + Duration::from_secs(gate.timeout);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                for r in readers {
+                    let _ = r.join();
+                }
+                let rc = status
+                    .code()
+                    .unwrap_or_else(|| -status.signal().unwrap_or(0));
+                return (rc, false, snapshot(&out_sink) + &snapshot(&err_sink));
+            }
+            Ok(None) if Instant::now() >= deadline => {
+                let _ = Command::new("kill")
+                    .args(["-KILL", &format!("-{}", child.id())])
+                    .stderr(Stdio::null())
+                    .status();
+                let _ = child.kill();
+                let _ = child.wait();
+                std::thread::sleep(Duration::from_millis(50));
+                return (124, true, snapshot(&out_sink));
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+            Err(e) => return (127, false, e.to_string()),
+        }
+    }
+}
+
+pub fn run_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
+    let mut cache = cache_path.map(load_cache).unwrap_or_default();
+    let mut results: Vec<Outcome> = Vec::new();
+    for g in gates {
+        let digest = cache_path.and_then(|_| input_hash(g));
+        let key = format!("{}::{}", resolved(&g.cwd).display(), g.cmd);
+        if digest.is_some() && cache.get(&key).and_then(Value::as_str) == digest.as_deref() {
+            results.push(Outcome {
+                cmd: g.cmd.clone(),
+                rc: 0,
+                timeout: false,
+                secs: 0.0,
+                tail: String::new(),
+                cached: true,
+                mode: g.mode,
+            });
+            continue;
+        }
+        let start = Instant::now();
+        let (rc, timed_out, out) = execute(g);
+        results.push(Outcome {
+            cmd: g.cmd.clone(),
+            rc,
+            timeout: timed_out,
+            secs: round1(start.elapsed().as_secs_f64()),
+            tail: tail_of(&out),
+            cached: false,
+            mode: g.mode,
+        });
+        if let Some(d) = digest {
+            if rc == 0 {
+                cache.insert(key, Value::String(d));
+            } else {
+                cache.shift_remove(&key);
+            }
+        }
+        if rc != 0 && g.mode == Mode::Blocking {
+            break;
+        }
+    }
+    if let Some(path) = cache_path {
+        let _ = std::fs::write(path, dump_cache(&cache));
+    }
+    results
+}
+
+pub fn summary(results: &[Outcome]) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for r in results {
+        let flag = if r.timeout { " TIMEOUT" } else { "" };
+        let when = if r.cached {
+            "cache".to_string()
+        } else {
+            format!("{:.1} s", r.secs)
+        };
+        let mode = if r.mode == Mode::Advisory {
+            " [consultivo]"
+        } else {
+            ""
+        };
+        lines.push(format!("- `{}`{mode} rc={}{flag} ({when})", r.cmd, r.rc));
+        if !r.tail.is_empty() {
+            lines.extend(splitlines(&r.tail).iter().map(|t| format!("    {t}")));
+        }
+    }
+    lines.join("\n")
+}
+
+pub fn table(results: &[Outcome], total: usize) -> String {
+    let mut rows = vec![
+        "| # | comando | RC | estado |".to_string(),
+        "|---|---|---|---|".to_string(),
+    ];
+    for (i, r) in results.iter().enumerate() {
+        let mut state = if r.timeout {
+            "TIMEOUT"
+        } else if r.cached {
+            "cache"
+        } else if r.rc == 0 {
+            "verde"
+        } else {
+            "VERMELHO"
+        }
+        .to_string();
+        if r.mode == Mode::Advisory {
+            let ok = state == "verde" || state == "cache";
+            state = format!("consultivo {}", if ok { "verde" } else { "aviso" });
+        }
+        rows.push(format!("| {} | `{}` | {} | {state} |", i + 1, r.cmd, r.rc));
+    }
+    for i in results.len() + 1..=total {
+        rows.push(format!("| {i} | — | — | não correu |"));
+    }
+    rows.join("\n")
+}
+
+pub fn succeeded(results: &[Outcome], gates: &[RunGate]) -> bool {
+    results.len() == gates.len()
+        && results
+            .iter()
+            .all(|r| r.rc == 0 || r.mode == Mode::Advisory)
+}
+
+pub fn detect_gates(repo: &Path) -> Vec<String> {
+    if repo.join("scripts").join("test-fast.py").exists() {
+        return vec![
+            "kf context-budget".to_string(),
+            "python -I scripts/test-fast.py".to_string(),
+        ];
+    }
+    let mut cmds: Vec<String> = Vec::new();
+    if repo.join("src-tauri").join("Cargo.toml").exists() {
+        cmds.push("cargo check --manifest-path src-tauri/Cargo.toml".to_string());
+    }
+    if repo.join("package.json").exists() {
+        let scripts = std::fs::read_to_string(repo.join("package.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .and_then(|v| v.get("scripts").and_then(Value::as_object).cloned())
+            .unwrap_or_default();
+        for n in ["lint", "typecheck", "build"] {
+            if scripts.contains_key(n) {
+                cmds.push(format!("npm run {n}"));
+            }
+        }
+        if repo.join("tsconfig.json").exists() && !scripts.contains_key("typecheck") {
+            cmds.push("npx tsc --noEmit --strict".to_string());
+        }
+        if scripts.contains_key("test") {
+            cmds.push("npm test".to_string());
+        }
+    }
+    let python = ["pyproject.toml", "pytest.ini", "setup.cfg"]
+        .iter()
+        .any(|f| repo.join(f).exists());
+    if python {
+        if repo.join("ruff.toml").exists() || repo.join(".ruff.toml").exists() {
+            cmds.push("python -m ruff check .".to_string());
+        }
+        if repo.join("mypy.ini").exists() {
+            cmds.push("python -m mypy .".to_string());
+        }
+        cmds.push("python -m pytest -q".to_string());
+    }
+    cmds
+}
+
+pub fn suggestion(repo: &Path) -> String {
+    let cmds = detect_gates(repo);
+    if cmds.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<String> = cmds
+        .iter()
+        .map(|c| format!("  - cmd: {c}\n    timeout: 300"))
+        .collect();
+    format!("gates:\n{}", rows.join("\n"))
+}
+
+pub fn suggested_profile(repo: &Path) -> String {
+    let mut blocking = detect_gates(repo);
+    if repo.join("quality-baseline.json").exists() && repo.join("rust").join("kf-quality").exists()
+    {
+        blocking.push("kf quality-ratchet --repo .".to_string());
+    }
+    let value = json!({"qualidade": {"bloqueantes": blocking, "consultivos": []}});
+    serde_json::to_string_pretty(&value).unwrap_or_default()
+}
+
+pub fn sp_ui(text: &str) -> bool {
+    linhas(text).iter().any(|l| {
+        l.strip_prefix("ui:")
+            .is_some_and(|r| strip(r).eq_ignore_ascii_case("sim"))
+            || (l.len() >= 3
+                && l[..3].eq_ignore_ascii_case("ui:")
+                && strip(&l[3..]).eq_ignore_ascii_case("sim"))
+    })
+}
+
+fn on_path(name: &str) -> bool {
+    std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
+        .unwrap_or(false)
+}
+
+fn browser_available(repo: &str) -> bool {
+    on_path("node")
+        && Path::new(repo)
+            .join("node_modules")
+            .join("playwright")
+            .is_dir()
+}
+
+pub fn ui_gates(repo: &str) -> Vec<(String, Mode)> {
+    let kf = std::env::current_exe()
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| "kf".to_string());
+    let verify = kf_wt::root::vault_root()
+        .join("scripts")
+        .join("ds-verify.py");
+    let mode = if browser_available(repo) {
+        Mode::Blocking
+    } else {
+        Mode::Advisory
+    };
+    vec![
+        (format!("\"{kf}\" ds-lint --dir ."), Mode::Blocking),
+        (
+            format!("\"python3\" -I \"{}\" --dir .", verify.display()),
+            mode,
+        ),
+    ]
+}
+
+fn string_list(profile: &Value, key: &str) -> Vec<String> {
+    profile
+        .get(key)
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn merge_profile(
+    gates: &[RunGate],
+    profile: Option<&Value>,
+    repo: &str,
+    ui: bool,
+) -> Vec<RunGate> {
+    let mut out: Vec<RunGate> = gates
+        .iter()
+        .map(|g| RunGate {
+            mode: Mode::Blocking,
+            ..g.clone()
+        })
+        .collect();
+    if profile.is_none() && !ui {
+        return out;
+    }
+    let mut seen: BTreeSet<String> = gates.iter().map(|g| strip(&g.cmd).to_string()).collect();
+    let mut extra: Vec<(String, Mode)> = Vec::new();
+    if let Some(p) = profile {
+        extra.extend(
+            string_list(p, "bloqueantes")
+                .into_iter()
+                .map(|c| (c, Mode::Blocking)),
+        );
+    }
+    if ui {
+        extra.extend(ui_gates(repo));
+    }
+    if let Some(p) = profile {
+        extra.extend(
+            string_list(p, "consultivos")
+                .into_iter()
+                .map(|c| (c, Mode::Advisory)),
+        );
+    }
+    extra.sort_by_key(|(_, m)| *m != Mode::Blocking);
+    for (cmd, mode) in extra {
+        if seen.insert(cmd.clone()) {
+            let mut gate = RunGate::new(&cmd, repo, DEFAULT_TIMEOUT);
+            gate.mode = mode;
+            out.push(gate);
+        }
+    }
+    out
+}
+
+pub fn test_cmd(repo: &Path) -> Option<String> {
+    let raw = std::fs::read_to_string(repo.join("kaizen.config.json")).ok()?;
+    let cfg: Value = serde_json::from_str(raw.trim_start_matches('\u{feff}')).ok()?;
+    let cmd = cfg.get("test")?.get("cmd")?.as_str()?;
+    (!strip(cmd).is_empty()).then(|| strip(cmd).to_string())
+}
+
+pub fn tests_phase(repo: &Path, timeout: u64) -> (i32, Vec<Outcome>) {
+    let Some(cmd) = test_cmd(repo) else {
+        return (NO_COMMAND_RC, Vec::new());
+    };
+    if forbidden(&cmd).is_some() {
+        return (2, Vec::new());
+    }
+    let gate = RunGate::new(&cmd, &repo.to_string_lossy(), timeout);
+    let results = run_gates(&[gate], None);
+    (if results[0].rc == 0 { 0 } else { 1 }, results)
+}
+
+pub fn attempts(text: &str) -> u32 {
+    let re = Regex::new(r"(?m)^- tentativa \d+: .*? rc=(\d+)").expect("fixed regex");
+    re.captures_iter(text)
+        .fold(0, |n, c| if &c[1] == "0" { 0 } else { n + 1 })
+}
+
+pub fn register(
+    sp_path: &Path,
+    results: &[Outcome],
+    warning: Option<&str>,
+    stamp: &str,
+) -> std::io::Result<usize> {
+    let raw = String::from_utf8(std::fs::read(sp_path)?)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+    let crlf = raw.contains("\r\n");
+    let normal = raw.replace("\r\n", "\n");
+    let mut lines: Vec<String> = normal
+        .trim_end_matches('\n')
+        .split('\n')
+        .map(str::to_string)
+        .collect();
+    let mut total = lines
+        .iter()
+        .filter(|l| l.starts_with("- tentativa "))
+        .count();
+    let new = match results.first() {
+        Some(r) => {
+            let state = if r.timeout {
+                "TIMEOUT"
+            } else if r.rc == 0 {
+                "verde"
+            } else {
+                "VERMELHO"
+            };
+            total += 1;
+            format!(
+                "- tentativa {total}: `{}` rc={} {state} ({:.1} s) — {stamp}",
+                r.cmd, r.rc, r.secs
+            )
+        }
+        None => format!(
+            "- aviso: {} — {stamp}",
+            warning.unwrap_or("testes não correram")
+        ),
+    };
+    match lines.iter().position(|l| l == TESTS_HEADING) {
+        Some(idx) => {
+            let mut i = idx + 1;
+            while i < lines.len() && !lines[i].starts_with("## ") {
+                i += 1;
+            }
+            while strip(&lines[i - 1]).is_empty() {
+                i -= 1;
+            }
+            lines.insert(i, new);
+        }
+        None => {
+            lines.push(String::new());
+            lines.push(TESTS_HEADING.to_string());
+            lines.push(new);
+        }
+    }
+    let eol = if crlf { "\r\n" } else { "\n" };
+    std::fs::write(sp_path, lines.join(eol) + eol)?;
+    Ok(total)
+}
+
+fn now_stamp() -> String {
+    chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()
+}
+
+pub fn should_stop(text: &str) -> bool {
+    kf_core::da_stop::deve_parar(text, i64::from(attempts(text)))
+}
+
+fn repo_root() -> PathBuf {
+    kf_wt::root::vault_root()
+}
+
+pub fn resolve_sp(arg: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+    let p = Path::new(arg);
+    if arg.ends_with(".md") || p.exists() {
+        return p.exists().then(|| p.to_path_buf());
+    }
+    for root in roots {
+        let mut notes = String::new();
+        let found = collect(&sp_root_of(root), true, &mut notes)
+            .into_iter()
+            .find(|s| s.slug == arg);
+        if let Some(sp) = found {
+            return Some(sp.path);
+        }
+    }
+    None
+}
+
+fn read_error_name(e: &std::io::Error) -> &'static str {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => "FileNotFoundError",
+        std::io::ErrorKind::PermissionDenied => "PermissionError",
+        std::io::ErrorKind::InvalidData => "UnicodeDecodeError",
+        _ if e.raw_os_error() == Some(21) => "IsADirectoryError",
+        _ => "OSError",
+    }
+}
+
+fn read_sp(path: &Path) -> std::io::Result<String> {
+    let bytes = std::fs::read(path)?;
+    String::from_utf8(bytes)
+        .map(|t| universal_newlines(&t))
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+}
+
+type Out = (String, String, i32);
+
+fn tests_mode(repo: &str, sp_arg: Option<&str>, timeout: u64, roots: &[PathBuf]) -> Out {
+    let mut sp_path: Option<PathBuf> = None;
+    if let Some(arg) = sp_arg {
+        let Some(found) = resolve_sp(arg, roots) else {
+            return (String::new(), format!("{arg}: SP não encontrado\n"), 2);
+        };
+        let text = read_sp(&found).unwrap_or_default();
+        if should_stop(&text) {
+            return (
+                String::new(),
+                "limite de tentativas atingido (max_tentativas + parar_se: gate-falha): parar e escalar ao user, sem correr os testes de novo\n".to_string(),
+                LIMIT_RC,
+            );
+        }
+        sp_path = Some(found);
+    }
+    let repo_path = Path::new(repo);
+    let (rc, results) = tests_phase(repo_path, timeout);
+    if rc == NO_COMMAND_RC {
+        let msg = format!(
+            "sem test.cmd em {}: nada correu. Perguntar ao user (AskUserQuestion) qual o comando de testes e gravá-lo na config, ou correr `kaizen init`\n",
+            repo_path.join("kaizen.config.json").display()
+        );
+        if let Some(p) = &sp_path {
+            let _ = register(
+                p,
+                &[],
+                Some("sem test.cmd na config, testes não correram"),
+                &now_stamp(),
+            );
+        }
+        return (String::new(), msg, rc);
+    }
+    if rc == 2 {
+        let bad = test_cmd(repo_path)
+            .and_then(|c| forbidden(&c))
+            .unwrap_or("");
+        return (
+            String::new(),
+            format!("test.cmd proibido ({bad}): nada correu\n"),
+            rc,
+        );
+    }
+    let out = format!("{}\n{}\n", summary(&results), table(&results, 1));
+    if let Some(p) = &sp_path {
+        let _ = register(p, &results, None, &now_stamp());
+    }
+    (out, String::new(), rc)
+}
+
+fn options() -> Vec<Opt> {
+    let value = |nome| Opt {
+        nome,
+        valor: true,
+        obrigatoria: false,
+    };
+    vec![
+        value("sugerir"),
+        value("repo"),
+        value("perfil"),
+        Opt {
+            nome: "full",
+            valor: false,
+            obrigatoria: false,
+        },
+        value("testes"),
+        value("sp"),
+        value("timeout"),
+    ]
+}
+
+pub fn run(args: &[String]) -> Out {
+    run_in(
+        args,
+        &[repo_root()],
+        &repo_root().join(".sp-gates-cache.json"),
+    )
+}
+
+pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
+    let parsed = match parse(args, &options(), &["path"], 0, 1) {
+        Ok(a) => a,
+        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
+        Err(e) => {
+            return (
+                String::new(),
+                format!("{USAGE}sp-gates.py: error: {e}\n"),
+                2,
+            )
+        }
+    };
+    let timeout =
+        match parsed.get("timeout") {
+            None => DEFAULT_TIMEOUT,
+            Some(t) => match py_int(t) {
+                Some(n) => n.max(0) as u64,
+                None => return (
+                    String::new(),
+                    format!(
+                        "{USAGE}sp-gates.py: error: argument --timeout: invalid int value: '{t}'\n"
+                    ),
+                    2,
+                ),
+            },
+        };
+    if let Some(repo) = parsed.get("testes") {
+        return tests_mode(repo, parsed.get("sp"), timeout, roots);
+    }
+    if let Some(repo) = parsed.get("perfil") {
+        return (
+            format!("{}\n", suggested_profile(Path::new(repo))),
+            String::new(),
+            0,
+        );
+    }
+    if let Some(repo) = parsed.get("sugerir") {
+        let block = suggestion(Path::new(repo));
+        return if block.is_empty() {
+            (
+                String::new(),
+                "tipo de repo desconhecido: declarar os gates à mão\n".to_string(),
+                1,
+            )
+        } else {
+            (format!("{block}\n"), String::new(), 0)
+        };
+    }
+    let Some(arg) = parsed.posicionais.first() else {
+        return (
+            String::new(),
+            format!("{USAGE}sp-gates.py: error: falta o caminho do SP (ou --sugerir REPO)\n"),
+            2,
+        );
+    };
+    let text = match resolve_sp(arg, roots)
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
+        .and_then(|p| read_sp(&p))
+    {
+        Ok(t) => t,
+        Err(e) => {
+            return (
+                String::new(),
+                format!("{arg}: erro de leitura ({})\n", read_error_name(&e)),
+                2,
+            )
+        }
+    };
+    let gates = parse_run_gates(&text);
+    let repo = parsed.get("repo");
+    let profile = repo
+        .map(|r| kf_config::qualidade(&kf_config::ler(Path::new(r))))
+        .filter(|v| !v.is_null());
+    let ui = repo.is_some() && sp_ui(&text);
+    if gates.is_empty() && profile.is_none() && !ui {
+        return ("sem gates declarados no SP\n".to_string(), String::new(), 0);
+    }
+    let gates = merge_profile(&gates, profile.as_ref(), repo.unwrap_or(""), ui);
+    let bad = gate_problems(&gates);
+    if !bad.is_empty() {
+        return (String::new(), format!("{}\n", bad.join("\n")), 2);
+    }
+    let mut err = String::new();
+    for w in warnings(&gates) {
+        err.push_str(&w);
+        err.push('\n');
+    }
+    let cache = (!parsed.flag("full")).then_some(cache_path);
+    let results = run_gates(&gates, cache);
+    let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
+    let rc = if succeeded(&results, &gates) { 0 } else { 1 };
+    (out, err, rc)
+}

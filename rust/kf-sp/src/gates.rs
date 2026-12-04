@@ -63,7 +63,7 @@ pub fn forbidden(cmd: &str) -> Option<&'static str> {
 }
 
 /// Valor de `^\s*-\s*cmd:\s*(.*?)\s*$` numa linha, se casa.
-fn comando(linha: &str) -> Option<&str> {
+pub(crate) fn comando(linha: &str) -> Option<&str> {
     let resto = linha.trim_start_matches(is_space).strip_prefix('-')?;
     let resto = resto.trim_start_matches(is_space).strip_prefix("cmd:")?;
     Some(strip(resto))
