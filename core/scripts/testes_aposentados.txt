@@ -26,3 +26,5 @@ core/scripts/test_sp_estado.py  # portado para kf-sp (cargo) com o sp-estado.py
 core/scripts/test_pr_fechar.py  # portado para kf-orq (cargo) com o pr_fechar.py
 core/scripts/test_pr_fechar_ponte.py  # ponte removida: gates e bloqueado nativos em kf-orq
 core/scripts/test_orq_pr_fechar_paridade.py  # paridade Python vs Rust: o Python foi removido
+tests/sync.test.js  # kaizen sync removido
+tests/native-dist.test.js = 8  # asserts do owns() do sync removido
