@@ -11,10 +11,6 @@
   "no-unused-vars": 5,
   "preserve-caught-error": 1
  },
- "bin/commands/sync.js": {
-  "no-unused-vars": 1,
-  "preserve-caught-error": 1
- },
  "bin/markers.js": {
   "eqeqeq": 1
  },
@@ -163,9 +159,6 @@
  },
  "tests/resume.test.js": {
   "no-unused-vars": 1
- },
- "tests/sync.test.js": {
-  "no-regex-spaces": 1
  },
  "tests/test_usage.py": {
   "PLR0913": 1

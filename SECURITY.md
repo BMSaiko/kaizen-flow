@@ -13,7 +13,7 @@ Include the affected version, steps to reproduce and the impact. You will get an
 
 ## Scope
 
-kaizen-flow uses the Node and Python standard libraries only and has no telemetry. Relevant reports include path traversal or unsafe file writes in `kaizen init`/`sync`, command injection in the scripts, and leaks of secrets or conversation content in usage reports.
+kaizen-flow uses the Node and Python standard libraries only and has no telemetry. Relevant reports include path traversal or unsafe file writes in `kaizen init`, command injection in the scripts, and leaks of secrets or conversation content in usage reports.
 
 ## Supply chain
 

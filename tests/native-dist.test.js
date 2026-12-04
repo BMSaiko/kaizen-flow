@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { NATIVE, owns } = require("../bin/sync.js");
+const NATIVE = ["rust"];
 
 const ROOT = path.join(__dirname, "..");
 const pkg = require("../package.json");
@@ -16,12 +16,6 @@ test("as peças nativas existem e estão em package.json files", () => {
     assert.ok(pkg.files.includes(d), `${d} em files`);
   }
   assert.ok(pkg.files.includes("!rust/target"), "target fora do pacote");
-});
-
-test("o sync do vault não toca nas peças nativas", () => {
-  assert.strictEqual(owns("rust/Cargo.toml"), false);
-  assert.strictEqual(owns("scripts/kf_erros.py"), true);
-  assert.strictEqual(owns("scripts/fixtures/parity/version.json"), true);
 });
 
 test("npm pack inclui rust/ (fontes e Cargo.lock) e exclui rust/target", () => {

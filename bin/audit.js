@@ -16,7 +16,7 @@ const PATTERNS = [
 ];
 const SKIP_DIRS = new Set([".git", "node_modules", "target"]);
 // o próprio auditor e o seu teste contêm os padrões por definição; Cargo.lock usa [[package]] (TOML)
-const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "bin/commands/sync.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock"]);
+const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock"]);
 
 function audit(root) {
   const hits = [];
