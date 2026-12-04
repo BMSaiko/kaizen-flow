@@ -838,20 +838,21 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
             )
         }
     };
-    let timeout =
-        match parsed.get("timeout") {
-            None => DEFAULT_TIMEOUT,
-            Some(t) => match py_int(t) {
-                Some(n) => n.max(0) as u64,
-                None => return (
+    let timeout = match parsed.get("timeout") {
+        None => DEFAULT_TIMEOUT,
+        Some(t) => match py_int(t) {
+            Some(n) => n.max(0) as u64,
+            None => {
+                return (
                     String::new(),
                     format!(
                         "{USAGE}sp-gates.py: error: argument --timeout: invalid int value: '{t}'\n"
                     ),
                     2,
-                ),
-            },
-        };
+                )
+            }
+        },
+    };
     if let Some(repo) = parsed.get("testes") {
         return tests_mode(repo, parsed.get("sp"), timeout, roots);
     }

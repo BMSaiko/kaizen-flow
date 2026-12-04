@@ -33,6 +33,7 @@ pub mod sp_journal;
 pub mod sp_list;
 pub mod sp_preflight;
 pub mod sp_prova;
+pub mod sp_provas;
 pub mod sp_report;
 pub mod sp_resume;
 pub mod sp_resumo;

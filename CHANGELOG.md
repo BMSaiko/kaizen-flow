@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- `sp-provas` portado para Rust (`kf sp-provas`, módulo `kf-sp::sp_provas`): pacote `provas.json`, SVG de diagrama e gates, validação, `--imagem` e `--validar`; paridade byte a byte em 28 casos; o `.py` fica até ao fecho do SP sp-fechar.
 - `sp-gates` portado para Rust (`kf sp-gates`, módulo `kf-sp::sp_gates`): gates do frontmatter com cache sha256 partilhada com o `.py`, `--repo`, `--perfil`, `--sugerir` e `--testes`; paridade byte a byte em 43 casos; o `.py` fica até ao fecho do SP sp-fechar.
 - `sp_journal`, `sp-preflight` e `sp-resume` portados para Rust (`kf sp-journal`, `kf sp-preflight`, `kf sp-resume`, crate `kf-sp`) e removidos; `kaizen resume|preflight` chamam o `kf`; os handlers de sinal (SIGINT/SIGTERM/SIGHUP, fecho da consola Windows) vivem em `kf sp-journal hold`; o hook `skill-fase-aviso` reconhece `kf sp-journal inicio`.
 - `dp`: portar um script exige ler o script completo e listar as dependências antes de dimensionar.
