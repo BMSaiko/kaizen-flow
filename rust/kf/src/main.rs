@@ -79,6 +79,19 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-forbidden") => match args.get(1) {
+            Some(cmd) if args.len() == 2 => match kf_sp::gates::forbidden(cmd) {
+                Some(reason) => {
+                    println!("{reason}");
+                    ExitCode::from(1)
+                }
+                None => ExitCode::SUCCESS,
+            },
+            _ => {
+                eprintln!("usage: kf sp-forbidden <command>");
+                ExitCode::from(2)
+            }
+        },
         Some("sp-new") => {
             let (out, err, rc) = kf_sp::sp_new::run(&args[1..]);
             print!("{out}");
@@ -301,7 +314,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|plan-validate|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|ds-validate|ds-lint|ds-export|ds-init|parity|self-update>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|sp-forbidden|plan-validate|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|ds-validate|ds-lint|ds-export|ds-init|parity|self-update>");
             ExitCode::from(2)
         }
     }
