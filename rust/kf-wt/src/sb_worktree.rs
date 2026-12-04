@@ -532,7 +532,7 @@ fn registar_slug(root: &Path, name: &str, slug: &str) -> R<()> {
     Ok(())
 }
 
-fn resolve_name(root: &Path, slug: &str) -> R<String> {
+pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
     let base = name_of(slug)?;
     let mut candidates: Vec<String> = Vec::new();
     let mapped = git(root, &["config", "--get-regexp", "^sbwt\\..*\\.slug$"]).unwrap_or_default();
