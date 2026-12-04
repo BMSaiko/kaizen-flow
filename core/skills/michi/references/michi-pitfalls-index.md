@@ -36,3 +36,4 @@ Texto em `references/michi-pitfalls.md`, com a mesma numeração. Ler só a entr
 35. Audit do kaizen-flow
 36. Testes do pacote K
 37. git pelo PowerShell
+38. Base do PR noutro repo
