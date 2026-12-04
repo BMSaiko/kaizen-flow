@@ -28,6 +28,7 @@ pub mod pytext;
 pub mod schema;
 pub mod sp_escalao;
 pub mod sp_estado;
+pub mod sp_gates;
 pub mod sp_journal;
 pub mod sp_list;
 pub mod sp_preflight;
