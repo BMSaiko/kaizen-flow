@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::sb_worktree::{ensure, find, git, is_vault, main_root, name_of, sp_por_slug};
+use crate::sb_worktree::{ensure, find, git, is_vault, main_root, resolve_name, sp_por_slug};
 
 fn canon(p: &Path) -> PathBuf {
     fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
@@ -18,7 +18,7 @@ fn worktree_of(repo: &Path, slug: &str) -> (Option<PathBuf>, bool) {
     if canon(&main) != canon(repo) {
         return (None, false);
     }
-    match name_of(slug).and_then(|n| find(repo, &n)) {
+    match resolve_name(repo, slug).and_then(|n| find(repo, &n)) {
         Ok(found) => (found, true),
         Err(_) => (None, false),
     }
@@ -29,7 +29,7 @@ pub fn worktree_of_sp(repo: &Path, slug: &str) -> Option<PathBuf> {
         return None;
     }
     let main = main_root(repo).ok()?;
-    let name = name_of(slug).ok()?;
+    let name = resolve_name(&main, slug).ok()?;
     find(&main, &name).ok().flatten()
 }
 
@@ -114,6 +114,7 @@ pub fn redirect(root: &Path, slug: &str, program: &Path, args: &[String]) -> Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sb_worktree::name_of;
     use std::os::unix::fs::PermissionsExt;
 
     fn sh(dir: &Path, args: &[&str]) {
@@ -177,6 +178,18 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let root = vault(t.path(), true, "");
         assert_eq!(redirect(&root, "other", Path::new("/bin/true"), &[]), None);
+    }
+
+    #[test]
+    fn worktree_owned_by_another_slug_is_not_reused() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), true, "");
+        let name = name_of("s").unwrap();
+        let other = t.path().join("other-wt");
+        sh(&root, &["worktree", "add", "-q", other.to_str().unwrap(), "-b", &format!("agent/{name}")]);
+        sh(&root, &["config", &format!("sbwt.{name}.slug"), "another-slug"]);
+        assert_eq!(worktree_of_sp(&root, "s"), None);
+        assert_eq!(worktree_of(&root, "s").0, None);
     }
 
     #[test]
