@@ -585,16 +585,12 @@ fn effective_limit(ctx: &Ctx, tokens: i128, limit: i128, session: &Value) -> (i1
 
 fn stop(
     ctx: &Ctx,
-    payload: &Value,
     session: &Value,
     sid: &str,
     tokens: i128,
     limit: i128,
     transcript: &str,
 ) -> R<Option<String>> {
-    if payload.get("stop_hook_active").is_some_and(py_truthy) {
-        return Ok(None);
-    }
     let (limit, loops) = effective_limit(ctx, tokens, limit, session);
     if tokens < limit || handoff_feito(transcript)? {
         return Ok(None);
@@ -645,7 +641,6 @@ pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
     if event.and_then(Value::as_str) == Some("Stop") {
         return stop(
             ctx,
-            payload,
             session,
             &sid,
             tokens,
@@ -665,7 +660,10 @@ pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
                 k(tokens),
                 k(limit)
             );
-            Ok(Some(format!("{{\"systemMessage\": {}}}", dumps_str(&msg))))
+            let event = event
+                .filter(|v| py_truthy(v))
+                .map_or_else(|| "\"UserPromptSubmit\"".to_string(), dumps);
+            Ok(Some(context_out(&event, &msg)))
         }
         _ => {
             if !claim(&ctx.marker_dir, &sid, "limite")? {
@@ -941,7 +939,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             out,
-            "{\"systemMessage\": \"[context-guard] contexto em 90K de 100K: handoff perto.\"}"
+            "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"[context-guard] contexto em 90K de 100K: handoff perto.\"}}"
         );
         assert_eq!(
             hook(&c, &payload(&r, 90_000, "PostToolUse", "")).unwrap(),
@@ -1142,14 +1140,14 @@ mod tests {
         let r = tmp();
         let c = ctx(&r);
         assert_eq!(hook(&c, &payload(&r, 1000, "Stop", "")).unwrap(), None);
-        assert_eq!(
-            hook(
-                &c,
-                &payload(&r, 120_000, "Stop", ", \"stop_hook_active\": true")
-            )
-            .unwrap(),
-            None
-        );
+        for extra in ["", ", \"stop_hook_active\": true"] {
+            for _ in 0..3 {
+                let out = hook(&c, &payload(&r, 120_000, "Stop", extra))
+                    .unwrap()
+                    .unwrap();
+                assert!(out.starts_with("{\"decision\": \"block\""));
+            }
+        }
         let out = hook(&c, &payload(&r, 120_000, "Stop", ""))
             .unwrap()
             .unwrap();
