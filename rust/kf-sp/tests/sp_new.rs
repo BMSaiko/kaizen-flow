@@ -14,7 +14,9 @@ fn today() -> NaiveDate {
 }
 
 fn golden(name: &str) -> String {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
+    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(name);
     std::fs::read_to_string(p).unwrap()
 }
 
@@ -23,7 +25,10 @@ fn minimal_sp_matches_python_bytes() {
     let root = tmp("min");
     let path = create(&NewSp::new(&root, "atlas", "abc", "P2", today())).unwrap();
     assert_eq!(path, root.join("atlas/sp/TODO/abc.md"));
-    assert_eq!(std::fs::read_to_string(path).unwrap(), golden("sp_new_minimal.md"));
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        golden("sp_new_minimal.md")
+    );
 }
 
 #[test]
@@ -55,7 +60,10 @@ fn full_frontmatter_matches_python_bytes() {
     n.ui = true;
     n.origem = Some("auditar:x".into());
     let path = create(&n).unwrap();
-    assert_eq!(std::fs::read_to_string(path).unwrap(), golden("sp_new_full.md"));
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        golden("sp_new_full.md")
+    );
 }
 
 #[test]
@@ -76,9 +84,15 @@ fn invalid_slug_priority_and_duplicate_are_refused() {
 fn permissoes_map_and_errors() {
     use kf_sp::sp_new::permissoes_para_auth;
     let a = permissoes_para_auth("all").unwrap();
-    assert_eq!((a.commit.as_deref(), a.merge.as_deref()), (Some("auto"), Some("auto")));
+    assert_eq!(
+        (a.commit.as_deref(), a.merge.as_deref()),
+        (Some("auto"), Some("auto"))
+    );
     let n = permissoes_para_auth("nenhuma").unwrap();
-    assert_eq!((n.commit.as_deref(), n.pr.as_deref()), (Some("nunca"), Some("nunca")));
+    assert_eq!(
+        (n.commit.as_deref(), n.pr.as_deref()),
+        (Some("nunca"), Some("nunca"))
+    );
     assert_eq!(
         permissoes_para_auth("merge").unwrap_err(),
         "--permissoes: merge exige pr (merge ⇒ pr ⇒ push ⇒ commit)"
@@ -97,7 +111,10 @@ fn permissoes_map_and_errors() {
 fn explicit_flags_win_and_downgrade_derived() {
     use kf_sp::sp_new::resolver_auth;
     let root = tmp("auth");
-    let explicit = Auth { commit: Some("nunca".into()), ..Auth::default() };
+    let explicit = Auth {
+        commit: Some("nunca".into()),
+        ..Auth::default()
+    };
     let out = resolver_auth(&root, "atlas", &explicit);
     assert_eq!(out.commit.as_deref(), Some("nunca"));
     assert_eq!(out.push.as_deref(), Some("nunca"));
@@ -106,7 +123,10 @@ fn explicit_flags_win_and_downgrade_derived() {
 }
 
 fn todo_empty(root: &Path) -> bool {
-    std::fs::read_dir(root.join("atlas/sp/TODO")).unwrap().next().is_none()
+    std::fs::read_dir(root.join("atlas/sp/TODO"))
+        .unwrap()
+        .next()
+        .is_none()
 }
 
 fn strs(v: &[&str]) -> Vec<String> {
@@ -157,18 +177,36 @@ fn perfil_goes_to_frontmatter() {
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
     assert!(text.contains("perfil: autonomo\nmax_tentativas: 2\nparar_se: [gate-falha, custo]\n"));
     let plain = tmp("noperfil");
-    let text = std::fs::read_to_string(create(&NewSp::new(&plain, "atlas", "abc", "P2", today())).unwrap()).unwrap();
+    let text = std::fs::read_to_string(
+        create(&NewSp::new(&plain, "atlas", "abc", "P2", today())).unwrap(),
+    )
+    .unwrap();
     assert!(!text.contains("perfil") && !text.contains("parar_se"));
 }
 
 #[test]
 fn invalid_perfil_is_refused_without_creating() {
     let cases = vec![
-        Perfil { perfil: Some("ousado".into()), ..Perfil::default() },
-        Perfil { max_tentativas: Some(0), ..Perfil::default() },
-        Perfil { max_requests: Some(-1), ..Perfil::default() },
-        Perfil { parar_se: strs(&["sempre"]), ..Perfil::default() },
-        Perfil { perfil: Some("autonomo".into()), ..Perfil::default() },
+        Perfil {
+            perfil: Some("ousado".into()),
+            ..Perfil::default()
+        },
+        Perfil {
+            max_tentativas: Some(0),
+            ..Perfil::default()
+        },
+        Perfil {
+            max_requests: Some(-1),
+            ..Perfil::default()
+        },
+        Perfil {
+            parar_se: strs(&["sempre"]),
+            ..Perfil::default()
+        },
+        Perfil {
+            perfil: Some("autonomo".into()),
+            ..Perfil::default()
+        },
     ];
     for (i, p) in cases.into_iter().enumerate() {
         let root = tmp(&format!("badperfil{i}"));
@@ -232,7 +270,10 @@ fn ui_origem_michi_and_modo_are_validated() {
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
     assert!(text.contains("modo: auto\nmichi_modelo: complexo\nui: sim\norigem: sp-x\n"));
     assert!(text.contains("## Esboço"));
-    for (i, (michi, modo)) in [("raro", "manual"), ("default", "talvez")].into_iter().enumerate() {
+    for (i, (michi, modo)) in [("raro", "manual"), ("default", "talvez")]
+        .into_iter()
+        .enumerate()
+    {
         let root = tmp(&format!("badmm{i}"));
         let mut n = NewSp::new(&root, "atlas", "abc", "P2", today());
         n.michi = michi.into();
@@ -261,7 +302,13 @@ fn program(name: &str) -> PathBuf {
 
 fn mother_children(root: &Path) -> String {
     let text = std::fs::read_to_string(root.join(format!("atlas/sp/TODO/{PROG}.md"))).unwrap();
-    text.split("---\n").nth(1).unwrap().split("children:\n").nth(1).unwrap().to_string()
+    text.split("---\n")
+        .nth(1)
+        .unwrap()
+        .split("children:\n")
+        .nth(1)
+        .unwrap()
+        .to_string()
 }
 
 #[test]
@@ -284,8 +331,16 @@ fn parse_children_and_niveis() {
 fn program_creates_mother_and_children() {
     let root = tmp("prog");
     let base = NewSp::new(&root, "atlas", "prog", "P2", today());
-    let paths = create_program(&base, &kids(&[("a", &[]), ("b", &["a"])]), &Default::default()).unwrap();
-    let names: Vec<_> = paths.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
+    let paths = create_program(
+        &base,
+        &kids(&[("a", &[]), ("b", &["a"])]),
+        &Default::default(),
+    )
+    .unwrap();
+    let names: Vec<_> = paths
+        .iter()
+        .map(|p| p.file_name().unwrap().to_str().unwrap().to_string())
+        .collect();
     assert_eq!(names, ["prog.md", "a.md", "b.md"]);
     let mae = std::fs::read_to_string(&paths[0]).unwrap();
     assert!(mae.split("---\n").nth(1).unwrap().ends_with(
@@ -309,7 +364,8 @@ fn program_refuses_bad_children_without_creating() {
     for (i, (c, msg)) in cases.into_iter().enumerate() {
         let root = tmp(&format!("badprog{i}"));
         let base = NewSp::new(&root, "atlas", "prog", "P2", today());
-        let children: Vec<(String, Vec<String>)> = c.iter().map(|(n, d)| (n.to_string(), strs(d))).collect();
+        let children: Vec<(String, Vec<String>)> =
+            c.iter().map(|(n, d)| (n.to_string(), strs(d))).collect();
         let e = create_program(&base, &children, &Default::default()).unwrap_err();
         assert!(e.contains(msg), "{e}");
         assert!(todo_empty(&root), "case {i}");
@@ -317,9 +373,15 @@ fn program_refuses_bad_children_without_creating() {
     let root = tmp("existing");
     create(&NewSp::new(&root, "atlas", "b", "P2", today())).unwrap();
     let base = NewSp::new(&root, "atlas", "prog", "P2", today());
-    let e = create_program(&base, &kids(&[("a", &[]), ("b", &[])]), &Default::default()).unwrap_err();
+    let e =
+        create_program(&base, &kids(&[("a", &[]), ("b", &[])]), &Default::default()).unwrap_err();
     assert!(e.contains("já existe"), "{e}");
-    assert_eq!(std::fs::read_dir(root.join("atlas/sp/TODO")).unwrap().count(), 1);
+    assert_eq!(
+        std::fs::read_dir(root.join("atlas/sp/TODO"))
+            .unwrap()
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -330,7 +392,10 @@ fn program_children_inherit_gates_niveis_and_auth_mother_does_not() {
     base.auth.push = Some("nunca".into());
     let niveis = parse_niveis("a,b@complexo:a").unwrap();
     let paths = create_program(&base, &parse_children("a,b@complexo:a"), &niveis).unwrap();
-    let t: Vec<String> = paths.iter().map(|p| std::fs::read_to_string(p).unwrap()).collect();
+    let t: Vec<String> = paths
+        .iter()
+        .map(|p| std::fs::read_to_string(p).unwrap())
+        .collect();
     assert!(!t[0].contains("gates:") && t[1].contains("gates:") && t[2].contains("gates:"));
     assert!(t.iter().all(|x| x.contains("push: nunca")));
     assert!(t[1].contains("michi_modelo: default") && t[2].contains("michi_modelo: complexo"));
@@ -348,22 +413,42 @@ fn link_parent_appends_once_and_keeps_crlf() {
 
     let root = program("crlf");
     let mother = root.join(format!("atlas/sp/TODO/{PROG}.md"));
-    let crlf = std::fs::read_to_string(&mother).unwrap().replace("\r\n", "\n").replace('\n', "\r\n");
+    let crlf = std::fs::read_to_string(&mother)
+        .unwrap()
+        .replace("\r\n", "\n")
+        .replace('\n', "\r\n");
     std::fs::write(&mother, crlf).unwrap();
     link_parent(&root, "atlas", PROG, B, &[]).unwrap();
     let data = std::fs::read(&mother).unwrap();
     let text = String::from_utf8(data).unwrap();
     assert!(!text.replace("\r\n", "").contains('\n'));
-    assert!(text.contains(&format!("  - slug: {B}\r\n    depends_on: []\r\n    state: TODO\r\n")));
+    assert!(text.contains(&format!(
+        "  - slug: {B}\r\n    depends_on: []\r\n    state: TODO\r\n"
+    )));
 }
 
 #[test]
 fn links_to_missing_or_non_program_parent_are_refused() {
     let root = program("badlink");
-    create(&NewSp::new(&root, "atlas", "atlas-plain-2026-10-18", "P2", today())).unwrap();
-    assert!(check_links(&root, "atlas", Some("nada"), &[]).unwrap_err().contains("não existe"));
-    assert!(check_links(&root, "atlas", Some("atlas-plain-2026-10-18"), &[]).unwrap_err().contains("kind: program"));
+    create(&NewSp::new(
+        &root,
+        "atlas",
+        "atlas-plain-2026-10-18",
+        "P2",
+        today(),
+    ))
+    .unwrap();
+    assert!(check_links(&root, "atlas", Some("nada"), &[])
+        .unwrap_err()
+        .contains("não existe"));
+    assert!(
+        check_links(&root, "atlas", Some("atlas-plain-2026-10-18"), &[])
+            .unwrap_err()
+            .contains("kind: program")
+    );
     assert!(link_parent(&root, "atlas", "atlas-plain-2026-10-18", "x", &[]).is_err());
     assert!(check_links(&root, "atlas", Some(PROG), &strs(&[A])).is_ok());
-    assert!(check_links(&root, "atlas", None, &strs(&["Bad Slug"])).unwrap_err().contains("slug inválido"));
+    assert!(check_links(&root, "atlas", None, &strs(&["Bad Slug"]))
+        .unwrap_err()
+        .contains("slug inválido"));
 }

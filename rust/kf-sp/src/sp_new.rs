@@ -8,7 +8,12 @@ pub type Res<T> = Result<T, String>;
 pub const NIVEIS: [&str; 4] = ["simples", "default", "complexo", "critico"];
 pub const AUTH_VALUES: [&str; 3] = ["auto", "pergunta", "nunca"];
 pub const PERFIS: [&str; 3] = ["cauteloso", "normal", "autonomo"];
-pub const PARAR_SE: [&str; 4] = ["gate-falha", "ambiguidade", "ficheiro-fora-de-escopo", "custo"];
+pub const PARAR_SE: [&str; 4] = [
+    "gate-falha",
+    "ambiguidade",
+    "ficheiro-fora-de-escopo",
+    "custo",
+];
 pub const SECTIONS: [&str; 8] = [
     "1. Role",
     "2. Context",
@@ -103,7 +108,9 @@ fn multiline(s: &str) -> bool {
 
 pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str) -> Res<()> {
     if !slug_ok(slug) {
-        return Err(format!("slug inválido '{slug}' (minúsculas, dígitos e hífens)"));
+        return Err(format!(
+            "slug inválido '{slug}' (minúsculas, dígitos e hífens)"
+        ));
     }
     if !["P1", "P2", "P3"].contains(&priority) {
         return Err(format!("prioridade inválida '{priority}' (P1|P2|P3)"));
@@ -112,7 +119,10 @@ pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str)
         return Err(format!("modo inválido '{modo}' (auto|manual)"));
     }
     if !root.join(project).is_dir() {
-        return Err(format!("projeto '{project}' não existe em {}", root.display()));
+        return Err(format!(
+            "projeto '{project}' não existe em {}",
+            root.display()
+        ));
     }
     let mut avisos = String::new();
     if collect(root, true, &mut avisos)
@@ -159,7 +169,10 @@ pub fn check_perfil(p: &Perfil, gates: &[String]) -> Res<()> {
             return Err(format!("perfil inválido '{v}' ({})", PERFIS.join("|")));
         }
     }
-    for (k, v) in [("max_tentativas", p.max_tentativas), ("max_requests", p.max_requests)] {
+    for (k, v) in [
+        ("max_tentativas", p.max_tentativas),
+        ("max_requests", p.max_requests),
+    ] {
         if v.is_some_and(|n| n < 1) {
             return Err(format!("{k} tem de ser um inteiro ≥ 1"));
         }
@@ -169,10 +182,21 @@ pub fn check_perfil(p: &Perfil, gates: &[String]) -> Res<()> {
             return Err(format!("escalar inválido '{v}' (sim|nao)"));
         }
     }
-    let bad: Vec<&String> = p.parar_se.iter().filter(|x| !PARAR_SE.contains(&x.as_str())).collect();
+    let bad: Vec<&String> = p
+        .parar_se
+        .iter()
+        .filter(|x| !PARAR_SE.contains(&x.as_str()))
+        .collect();
     if !bad.is_empty() {
-        let lista = bad.iter().map(|x| format!("'{x}'")).collect::<Vec<_>>().join(", ");
-        return Err(format!("parar_se inválido [{lista}] ({})", PARAR_SE.join("|")));
+        let lista = bad
+            .iter()
+            .map(|x| format!("'{x}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(format!(
+            "parar_se inválido [{lista}] ({})",
+            PARAR_SE.join("|")
+        ));
     }
     if p.perfil.as_deref() == Some("autonomo") && gates.is_empty() {
         return Err("perfil autonomo exige gates".into());
@@ -183,7 +207,8 @@ pub fn check_perfil(p: &Perfil, gates: &[String]) -> Res<()> {
 pub fn check_escopo(escopo: &[String], fora: &[String]) -> Res<(Vec<String>, Vec<String>)> {
     for g in escopo.iter().chain(fora) {
         let norm = g.replace('\\', "/");
-        if g.trim().is_empty() || norm.split('/').any(|p| p == "..") || g.contains([',', '[', ']']) {
+        if g.trim().is_empty() || norm.split('/').any(|p| p == "..") || g.contains([',', '[', ']'])
+        {
             return Err(format!("glob de escopo inválido '{g}'"));
         }
     }
@@ -195,7 +220,12 @@ pub fn check_escopo(escopo: &[String], fora: &[String]) -> Res<(Vec<String>, Vec
 }
 
 pub fn check_gates(gates: &[String], prova: Option<&str>) -> Res<()> {
-    if gates.iter().map(String::as_str).chain([prova.unwrap_or("")]).any(multiline) {
+    if gates
+        .iter()
+        .map(String::as_str)
+        .chain([prova.unwrap_or("")])
+        .any(multiline)
+    {
         return Err("gates e prova têm de ser uma só linha".into());
     }
     let gs: Vec<Gate> = gates.iter().map(|c| Gate { cmd: c.clone() }).collect();
@@ -219,7 +249,10 @@ pub fn check_gates(gates: &[String], prova: Option<&str>) -> Res<()> {
 pub fn check_permitir(permitir: &[String]) -> Res<()> {
     for cmd in permitir {
         if cmd.trim().is_empty() || cmd.contains(['\n', '\r', ';']) {
-            return Err(format!("permitir inválido (uma linha, sem ';'): {}", crate::pytext::repr(cmd)));
+            return Err(format!(
+                "permitir inválido (uma linha, sem ';'): {}",
+                crate::pytext::repr(cmd)
+            ));
         }
         if let Some(f) = forbidden(cmd) {
             return Err(format!("permitir proibido ({f}): {cmd}"));
@@ -260,7 +293,11 @@ fn corpo(slug: &str, today: &str, decisoes: &[String], ui: bool) -> Vec<String> 
 pub fn create(n: &NewSp) -> Res<PathBuf> {
     check(&n.root, &n.project, &n.slug, &n.priority, &n.modo)?;
     if !NIVEIS.contains(&n.michi.as_str()) {
-        return Err(format!("michi '{}' inválido ({})", n.michi, NIVEIS.join("|")));
+        return Err(format!(
+            "michi '{}' inválido ({})",
+            n.michi,
+            NIVEIS.join("|")
+        ));
     }
     check_auth(&n.auth)?;
     check_gates(&n.gates, n.prova.as_deref())?;
@@ -339,7 +376,12 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     head.extend(listas(&[("depends_on", &n.depends_on)]));
     head.push("---".into());
     head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui));
-    let path = n.root.join(&n.project).join("sp").join("TODO").join(format!("{}.md", n.slug));
+    let path = n
+        .root
+        .join(&n.project)
+        .join("sp")
+        .join("TODO")
+        .join(format!("{}.md", n.slug));
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
@@ -347,11 +389,20 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     Ok(path)
 }
 
-pub fn check_links(root: &Path, project: &str, parent: Option<&str>, depends_on: &[String]) -> Res<()> {
+pub fn check_links(
+    root: &Path,
+    project: &str,
+    parent: Option<&str>,
+    depends_on: &[String],
+) -> Res<()> {
     let mut avisos = String::new();
     let all = collect(root, true, &mut avisos);
     let known = |s: &str| all.iter().any(|x| x.project == project && x.slug == s);
-    for link in parent.into_iter().chain(depends_on.iter().map(String::as_str)).filter(|l| !l.is_empty()) {
+    for link in parent
+        .into_iter()
+        .chain(depends_on.iter().map(String::as_str))
+        .filter(|l| !l.is_empty())
+    {
         if !slug_ok(link) {
             return Err(format!("slug inválido '{link}' em --parent/--depends-on"));
         }
@@ -368,7 +419,13 @@ pub fn check_links(root: &Path, project: &str, parent: Option<&str>, depends_on:
     Ok(())
 }
 
-pub fn link_parent(root: &Path, project: &str, parent: &str, slug: &str, depends_on: &[String]) -> Res<PathBuf> {
+pub fn link_parent(
+    root: &Path,
+    project: &str,
+    parent: &str,
+    slug: &str,
+    depends_on: &[String],
+) -> Res<PathBuf> {
     let mut avisos = String::new();
     let all = collect(root, true, &mut avisos);
     let mother = all
@@ -385,7 +442,10 @@ pub fn link_parent(root: &Path, project: &str, parent: &str, slug: &str, depends
         .position(|l| l == "---")
         .map(|i| i + 1)
         .ok_or_else(|| format!("'{parent}' sem frontmatter"))?;
-    if lines[..end].iter().any(|l| *l == format!("  - slug: {slug}")) {
+    if lines[..end]
+        .iter()
+        .any(|l| *l == format!("  - slug: {slug}"))
+    {
         return Ok(mother.path.clone());
     }
     let at = lines[..end]
@@ -414,7 +474,13 @@ pub fn parse_children(text: &str) -> Children {
         .map(|item| {
             let (slug, deps) = item.trim().split_once(':').unwrap_or((item.trim(), ""));
             let slug = slug.split('@').next().unwrap_or("").trim().to_string();
-            (slug, deps.split('+').filter(|d| !d.is_empty()).map(String::from).collect())
+            (
+                slug,
+                deps.split('+')
+                    .filter(|d| !d.is_empty())
+                    .map(String::from)
+                    .collect(),
+            )
         })
         .collect()
 }
@@ -426,7 +492,10 @@ pub fn parse_niveis(text: &str) -> Res<std::collections::BTreeMap<String, String
         if let Some((slug, nivel)) = head.split_once('@') {
             let nivel = nivel.trim();
             if !NIVEIS.contains(&nivel) {
-                return Err(format!("michi '{nivel}' inválido em --children ({})", NIVEIS.join("|")));
+                return Err(format!(
+                    "michi '{nivel}' inválido em --children ({})",
+                    NIVEIS.join("|")
+                ));
             }
             out.insert(slug.trim().to_string(), nivel.to_string());
         }
@@ -435,7 +504,8 @@ pub fn parse_niveis(text: &str) -> Res<std::collections::BTreeMap<String, String
 }
 
 fn sem_ciclos(children: &Children) -> Res<()> {
-    let graph: std::collections::HashMap<&str, &Vec<String>> = children.iter().map(|(n, d)| (n.as_str(), d)).collect();
+    let graph: std::collections::HashMap<&str, &Vec<String>> =
+        children.iter().map(|(n, d)| (n.as_str(), d)).collect();
     for (name, _) in children {
         let mut seen = std::collections::HashSet::new();
         let mut stack = vec![name.as_str()];
@@ -465,12 +535,17 @@ fn validar_filhos(n: &NewSp, children: &Children) -> Res<()> {
     for (name, deps) in children {
         for dep in deps {
             if !names.contains(&dep.as_str()) {
-                return Err(format!("'{name}' depende de '{dep}', que não é filho do programa"));
+                return Err(format!(
+                    "'{name}' depende de '{dep}', que não é filho do programa"
+                ));
             }
         }
     }
     if names.contains(&n.slug.as_str()) {
-        return Err(format!("o programa '{}' não pode ser filho de si próprio", n.slug));
+        return Err(format!(
+            "o programa '{}' não pode ser filho de si próprio",
+            n.slug
+        ));
     }
     for name in std::iter::once(n.slug.as_str()).chain(names.iter().copied()) {
         check(&n.root, &n.project, name, &n.priority, &n.modo)?;
@@ -485,7 +560,13 @@ pub fn create_program(
 ) -> Res<Vec<PathBuf>> {
     check_auth(&base.auth)?;
     validar_filhos(base, children)?;
-    let mut mother = NewSp::new(&base.root, &base.project, &base.slug, &base.priority, base.today);
+    let mut mother = NewSp::new(
+        &base.root,
+        &base.project,
+        &base.slug,
+        &base.priority,
+        base.today,
+    );
     mother.modo = base.modo.clone();
     mother.auth = base.auth.clone();
     mother.extra = vec!["kind: program".into(), "children:".into()];
@@ -505,7 +586,10 @@ pub fn create_program(
         c.gates = base.gates.clone();
         c.parent = Some(base.slug.clone());
         c.depends_on = deps.clone();
-        c.michi = niveis.get(name).cloned().unwrap_or_else(|| base.michi.clone());
+        c.michi = niveis
+            .get(name)
+            .cloned()
+            .unwrap_or_else(|| base.michi.clone());
         paths.push(create(&c)?);
     }
     Ok(paths)
@@ -518,7 +602,13 @@ fn date_tail(s: &str) -> bool {
         return false;
     }
     let t = &b[n - 10..];
-    t.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+    t.iter().enumerate().all(|(i, c)| {
+        if i == 4 || i == 7 {
+            *c == b'-'
+        } else {
+            c.is_ascii_digit()
+        }
+    })
 }
 
 pub fn full_slug(project: &str, name: &str, today: NaiveDate) -> String {
@@ -561,15 +651,26 @@ struct Cli {
     parent: Option<String>,
     depends_on: Vec<String>,
     root: Option<String>,
+    date: Option<String>,
 }
 
 fn split(v: Option<&str>) -> Vec<String> {
-    v.map(|s| s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
-        .unwrap_or_default()
+    v.map(|s| {
+        s.split(',')
+            .map(|x| x.trim().to_string())
+            .filter(|x| !x.is_empty())
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
-    let mut c = Cli { risco: "baixo".into(), modo: "auto".into(), michi: "default".into(), ..Cli::default() };
+    let mut c = Cli {
+        risco: "baixo".into(),
+        modo: "auto".into(),
+        michi: "default".into(),
+        ..Cli::default()
+    };
     let mut have_project = false;
     let mut i = 0;
     while i < args.len() {
@@ -593,7 +694,13 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
         let bad = |a: &str| (format!("kf sp-new: valor inválido para {a}: {v}\n"), 2);
         match a {
             "--project" => {
-                c.project = v.replace('\\', "/").trim_end_matches('/').rsplit('/').next().unwrap_or("").to_string();
+                c.project = v
+                    .replace('\\', "/")
+                    .trim_end_matches('/')
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
                 have_project = true;
             }
             "--slug" => c.slug = Some(v),
@@ -635,6 +742,7 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
             "--fora-de-escopo" => c.fora = Some(v),
             "--parent" => c.parent = Some(v),
             "--root" => c.root = Some(v),
+            "--date" => c.date = Some(v),
             other => return Err((format!("kf sp-new: argumento desconhecido {other}\n"), 2)),
         }
         i += 2;
@@ -646,8 +754,15 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
 }
 
 fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
-    let o = std::process::Command::new("git").arg("-C").arg(repo).args(args).output().ok()?;
-    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+    let o = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(args)
+        .output()
+        .ok()?;
+    o.status
+        .success()
+        .then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
 pub fn check_master(project: &str, slug: &str, master_paths: &[String]) -> Res<()> {
@@ -660,7 +775,9 @@ pub fn check_master(project: &str, slug: &str, master_paths: &[String]) -> Res<(
                 .and_then(|r| r.strip_suffix(".md"))
                 .is_some_and(date_tail_exact);
         if hit && format!("/{p}").contains(&pref) {
-            return Err(format!("SP '{slug}' já existe em master ({p}); git merge master"));
+            return Err(format!(
+                "SP '{slug}' já existe em master ({p}); git merge master"
+            ));
         }
     }
     Ok(())
@@ -668,7 +785,14 @@ pub fn check_master(project: &str, slug: &str, master_paths: &[String]) -> Res<(
 
 fn date_tail_exact(s: &str) -> bool {
     let b = s.as_bytes();
-    b.len() == 10 && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+    b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                *c == b'-'
+            } else {
+                c.is_ascii_digit()
+            }
+        })
 }
 
 fn modelo_sp_autor(repo: &Path) -> String {
@@ -729,7 +853,19 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .clone()
         .map(PathBuf::from)
         .unwrap_or_else(|| crate::sp_report::sp_root_of(&repo));
-    let today = chrono::Local::now().date_naive();
+    let today = match c.date.as_deref() {
+        Some(d) => match NaiveDate::parse_from_str(d, "%Y-%m-%d") {
+            Ok(t) => t,
+            Err(_) => {
+                return (
+                    String::new(),
+                    format!("kf sp-new: --date inválido '{d}' (AAAA-MM-DD)\n"),
+                    1,
+                )
+            }
+        },
+        None => chrono::Local::now().date_naive(),
+    };
     let fs = |n: &str| full_slug(&c.project, n, today);
     let auth = resolver_auth(&repo, &c.project, &auth);
     let fail = |mut err: String, e: String| {
@@ -773,7 +909,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .and_then(|s| s.trim().parse::<i64>().ok())
         .unwrap_or(0);
     if atras > 0 {
-        err.push_str(&format!("aviso: ramo {atras} commits atrás de master; git merge master\n"));
+        err.push_str(&format!(
+            "aviso: ramo {atras} commits atrás de master; git merge master\n"
+        ));
     }
     let master_paths: Vec<String> = git_out(&repo, &["ls-tree", "-r", "--name-only", "master"])
         .map(|s| s.lines().map(String::from).collect())
@@ -791,7 +929,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     n.auth = auth;
     n.gates = c.gates.clone();
     n.prova = c.prova.clone();
-    n.perfil = Perfil { parar_se: c.perfil.parar_se.clone(), ..c.perfil.clone() };
+    n.perfil = Perfil {
+        parar_se: c.perfil.parar_se.clone(),
+        ..c.perfil.clone()
+    };
     n.escopo = split(c.escopo.as_deref());
     n.fora_de_escopo = split(c.fora.as_deref());
     n.permitir = c.permitir.clone();
@@ -884,7 +1025,9 @@ pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
         }
     }
     let has = |a: &Option<String>| a.is_some();
-    let get = |o: &std::collections::BTreeMap<&str, String>, k: &str| o.get(k).cloned().unwrap_or_default();
+    let get = |o: &std::collections::BTreeMap<&str, String>, k: &str| {
+        o.get(k).cloned().unwrap_or_default()
+    };
     if !has(&auth.push) && get(&out, "commit") == "nunca" {
         out.insert("push", "nunca".into());
     }
