@@ -1,0 +1,901 @@
+use crate::pydump::dumps;
+use crate::pyargs::{parse as parse_args, Opt, AJUDA};
+use crate::sp_report::git_out;
+use chrono::Utc;
+use regex::Regex;
+use serde_json::{json, Map, Value};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+pub const EVENTS: [&str; 3] = ["inicio", "fim", "revertido"];
+
+const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--fase FASE] [--passo PASSO] [--nao-idempotente] [--sp SP] {estado,inicio,fim,revertido,reconstruir}\n";
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct State {
+    pub phase: Option<String>,
+    pub step: Option<String>,
+    pub interrupted_steps: Vec<String>,
+    pub action: String,
+    pub warning: Option<String>,
+    pub rebuilt: bool,
+    pub origin: Option<Value>,
+    pub interrupted: bool,
+}
+
+impl State {
+    fn new() -> State {
+        State {
+            action: "nada".into(),
+            ..State::default()
+        }
+    }
+
+    pub fn to_json(&self) -> Value {
+        let opt = |o: &Option<String>| o.clone().map_or(Value::Null, Value::String);
+        json!({
+            "fase": opt(&self.phase),
+            "passo": opt(&self.step),
+            "interrompidos": self.interrupted_steps,
+            "acao": self.action,
+            "aviso": opt(&self.warning),
+            "reconstruido": self.rebuilt,
+            "origem": self.origin.clone().unwrap_or(Value::Null),
+            "interrompido": self.interrupted,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Status {
+    Ok(State),
+    Corrupt {
+        quarantine: PathBuf,
+        rebuilt: State,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Event {
+    pub phase: String,
+    pub step: String,
+    pub event: String,
+    pub idempotent: bool,
+}
+
+pub fn absolute(path: &Path) -> PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+pub fn paths(root: &Path, slug: &str) -> (PathBuf, PathBuf) {
+    let base = absolute(&root.join(".kaizen").join("estado"));
+    (
+        base.join(format!("{slug}.json")),
+        base.join(format!("{slug}.journal.jsonl")),
+    )
+}
+
+fn now_iso() -> String {
+    Utc::now().format("%Y-%m-%dT%H:%M:%S%.3f+00:00").to_string()
+}
+
+fn quarantine_target(path: &Path) -> PathBuf {
+    let stamp = Utc::now().format("%Y%m%dT%H%M%S%6f").to_string();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut target = path.with_file_name(format!("{name}.corrupt-{stamp}"));
+    let mut n = 0;
+    while target.exists() {
+        n += 1;
+        target = path.with_file_name(format!("{name}.corrupt-{stamp}-{n}"));
+    }
+    target
+}
+
+fn quarantine(path: &Path) -> Result<PathBuf, String> {
+    let target = quarantine_target(path);
+    std::fs::rename(path, &target).map_err(|e| e.to_string())?;
+    Ok(target)
+}
+
+pub fn write_checkpoint(
+    root: &Path,
+    slug: &str,
+    phase: Option<&str>,
+    step: Option<&str>,
+    extra: Option<&Map<String, Value>>,
+) -> Result<PathBuf, String> {
+    let state_path = paths(root, slug).0;
+    std::fs::create_dir_all(state_path.parent().unwrap()).map_err(|e| e.to_string())?;
+    let mut data = Map::new();
+    data.insert("slug".into(), json!(slug));
+    data.insert("fase".into(), json!(phase));
+    data.insert("passo".into(), json!(step));
+    data.insert("ts".into(), json!(now_iso()));
+    data.insert("pid".into(), json!(kf_disco::pid_proprio()));
+    data.insert("interrompido".into(), json!(false));
+    if let Some(extra) = extra {
+        for (k, v) in extra {
+            data.insert(k.clone(), v.clone());
+        }
+    }
+    kf_disco::guardar(&state_path, &Value::Object(data))?;
+    Ok(state_path)
+}
+
+fn parse_event(line: &[u8]) -> Option<Event> {
+    let text = std::str::from_utf8(line).ok()?;
+    let Value::Object(map) = serde_json::from_str::<Value>(text).ok()? else {
+        return None;
+    };
+    let event = map.get("evento")?.as_str()?;
+    if !EVENTS.contains(&event) {
+        return None;
+    }
+    Some(Event {
+        phase: map.get("fase")?.as_str()?.to_string(),
+        step: map.get("passo")?.as_str()?.to_string(),
+        event: event.to_string(),
+        idempotent: map.get("idempotente").is_none_or(|v| match v {
+            Value::Bool(b) => *b,
+            Value::Null => false,
+            Value::Number(n) => n.as_f64() != Some(0.0),
+            Value::String(s) => !s.is_empty(),
+            Value::Array(a) => !a.is_empty(),
+            Value::Object(o) => !o.is_empty(),
+        }),
+    })
+}
+
+fn repair_tail(path: &Path) -> Result<(), String> {
+    let Ok(data) = std::fs::read(path) else {
+        return Ok(());
+    };
+    if data.is_empty() || data.ends_with(b"\n") {
+        return Ok(());
+    }
+    let cut = data.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
+    if parse_event(&data[cut..]).is_some() {
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .open(path)
+            .map_err(|e| e.to_string())?;
+        return f.write_all(b"\n").map_err(|e| e.to_string());
+    }
+    let target = quarantine_target(path);
+    std::fs::write(&target, &data[cut..]).map_err(|e| e.to_string())?;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .and_then(|f| f.set_len(cut as u64))
+        .map_err(|e| e.to_string())
+}
+
+fn append(
+    root: &Path,
+    slug: &str,
+    phase: &str,
+    step: &str,
+    event: &str,
+    idempotent: bool,
+) -> Result<(), String> {
+    let journal = paths(root, slug).1;
+    std::fs::create_dir_all(journal.parent().unwrap()).map_err(|e| e.to_string())?;
+    repair_tail(&journal)?;
+    let line = json!({
+        "ts": now_iso(),
+        "pid": kf_disco::pid_proprio(),
+        "fase": phase,
+        "passo": step,
+        "evento": event,
+        "idempotente": idempotent,
+    });
+    let mut text = dumps(&line, true);
+    text.push('\n');
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&journal)
+        .map_err(|e| e.to_string())?;
+    f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+    f.sync_all().map_err(|e| e.to_string())?;
+    let _ = kf_disco::renovar(root, slug, kf_disco::pid_proprio());
+    Ok(())
+}
+
+pub fn begin(
+    root: &Path,
+    slug: &str,
+    phase: &str,
+    step: &str,
+    idempotent: bool,
+) -> Result<(), String> {
+    append(root, slug, phase, step, "inicio", idempotent)?;
+    write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
+}
+
+pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
+    append(root, slug, phase, step, "fim", true)?;
+    write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
+}
+
+pub fn reverted(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
+    append(root, slug, phase, step, "revertido", true)?;
+    write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
+}
+
+pub fn read_journal(path: &Path) -> Option<(Vec<Event>, Option<String>)> {
+    let data = std::fs::read(path).ok()?;
+    if data.is_empty() {
+        return Some((Vec::new(), None));
+    }
+    let terminated = data.ends_with(b"\n");
+    let mut parts: Vec<&[u8]> = data.split(|b| *b == b'\n').collect();
+    if terminated {
+        parts.pop();
+    }
+    let mut events = Vec::new();
+    let mut warning = None;
+    let last = parts.len().saturating_sub(1);
+    for (i, part) in parts.iter().enumerate() {
+        match parse_event(part) {
+            Some(e) => events.push(e),
+            None if !terminated && i == last => {
+                warning = Some("última linha do journal truncada: ignorada".to_string());
+            }
+            None => return None,
+        }
+    }
+    Some((events, warning))
+}
+
+pub fn open_steps(events: &[Event]) -> Vec<(String, String, bool)> {
+    let mut open: Vec<(String, String, bool)> = Vec::new();
+    for e in events {
+        open.retain(|(p, s, _)| !(*p == e.phase && *s == e.step));
+        if e.event == "inicio" {
+            open.push((e.phase.clone(), e.step.clone(), e.idempotent));
+        }
+    }
+    open
+}
+
+fn state_from_events(events: &[Event], warning: Option<String>, interrupted: bool) -> State {
+    let open = open_steps(events);
+    let action = if open.is_empty() {
+        "nada"
+    } else if open.iter().all(|(_, _, i)| *i) {
+        "repetir"
+    } else {
+        "reverter"
+    };
+    let last = events.last();
+    State {
+        phase: last.map(|e| e.phase.clone()),
+        step: last.map(|e| e.step.clone()),
+        interrupted_steps: open.into_iter().map(|(_, s, _)| s).collect(),
+        action: action.into(),
+        warning,
+        rebuilt: false,
+        origin: None,
+        interrupted,
+    }
+}
+
+fn frontmatter_phase(sp_path: &Path) -> Option<String> {
+    let bytes = std::fs::read(sp_path).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    let head = Regex::new(r"(?s)^\x{feff}?---\r?\n(.*?)\r?\n---").unwrap();
+    let block = head.captures(&text)?.get(1)?.as_str().to_string();
+    let phase = Regex::new(r"(?m)^phase:\s*(\S+)").unwrap();
+    phase.captures(&block).map(|c| c[1].to_string())
+}
+
+fn git_value(root: &Path, args: &[&str]) -> Value {
+    git_out(root, args)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map_or(Value::Null, Value::String)
+}
+
+pub fn rebuild(root: &Path, sp_path: Option<&Path>) -> State {
+    let origin = json!({
+        "branch": git_value(root, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "commit": git_value(root, &["log", "-1", "--format=%s"]),
+    });
+    State {
+        phase: sp_path.and_then(frontmatter_phase),
+        rebuilt: true,
+        origin: Some(origin),
+        warning: Some("estado reconstruído do git e do frontmatter do SP".into()),
+        ..State::new()
+    }
+}
+
+pub fn state(root: &Path, slug: &str, sp_path: Option<&Path>) -> Result<Status, String> {
+    let (state_path, journal) = paths(root, slug);
+    let mut events = Vec::new();
+    let mut warning = None;
+    if journal.exists() {
+        match read_journal(&journal) {
+            None => {
+                let q = quarantine(&journal)?;
+                return Ok(Status::Corrupt {
+                    quarantine: q,
+                    rebuilt: rebuild(root, sp_path),
+                });
+            }
+            Some((e, w)) => {
+                events = e;
+                warning = w;
+            }
+        }
+    }
+    let mut interrupted = false;
+    if state_path.exists() {
+        let parsed = std::fs::read(&state_path)
+            .ok()
+            .and_then(|b| String::from_utf8(b).ok())
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok());
+        match parsed {
+            Some(Value::Object(m)) => {
+                interrupted = m.get("interrompido").is_some_and(|v| match v {
+                    Value::Bool(b) => *b,
+                    Value::Null => false,
+                    Value::Number(n) => n.as_f64() != Some(0.0),
+                    Value::String(s) => !s.is_empty(),
+                    Value::Array(a) => !a.is_empty(),
+                    Value::Object(o) => !o.is_empty(),
+                });
+            }
+            _ => {
+                let q = quarantine(&state_path)?;
+                let rebuilt = if events.is_empty() {
+                    rebuild(root, sp_path)
+                } else {
+                    state_from_events(&events, warning, false)
+                };
+                return Ok(Status::Corrupt {
+                    quarantine: q,
+                    rebuilt,
+                });
+            }
+        }
+    }
+    Ok(Status::Ok(state_from_events(&events, warning, interrupted)))
+}
+
+fn status_json(status: &Status) -> Value {
+    match status {
+        Status::Ok(s) => s.to_json(),
+        Status::Corrupt {
+            quarantine,
+            rebuilt,
+        } => json!({
+            "corrompido": true,
+            "quarentena": quarantine.to_string_lossy(),
+            "reconstruido": rebuilt.to_json(),
+        }),
+    }
+}
+
+fn usage_error(msg: &str) -> (String, String, i32) {
+    (
+        String::new(),
+        format!("{USAGE}kf sp-journal: error: {msg}\n"),
+        2,
+    )
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    crate::kf_errlog::wrap("sp-journal", args, run_inner(args))
+}
+
+fn run_inner(args: &[String]) -> (String, String, i32) {
+    let opts = [
+        Opt {
+            nome: "slug",
+            valor: true,
+            obrigatoria: true,
+        },
+        Opt {
+            nome: "raiz",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "fase",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "passo",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "nao-idempotente",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "sp",
+            valor: true,
+            obrigatoria: false,
+        },
+    ];
+    let a = match parse_args(args, &opts, &["comando"], 1, 1) {
+        Ok(a) => a,
+        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
+        Err(e) => return usage_error(&e),
+    };
+    let command = a.posicionais[0].as_str();
+    if !["estado", "inicio", "fim", "revertido", "reconstruir"].contains(&command) {
+        return usage_error(&format!(
+            "argument comando: invalid choice: '{command}' (choose from 'estado', 'inicio', 'fim', 'revertido', 'reconstruir')"
+        ));
+    }
+    let slug = a.get("slug").unwrap_or_default();
+    let root = PathBuf::from(a.get("raiz").unwrap_or("."));
+    let sp = a.get("sp").map(PathBuf::from);
+    if ["inicio", "fim", "revertido"].contains(&command) {
+        let (Some(phase), Some(step)) = (
+            a.get("fase").filter(|s| !s.is_empty()),
+            a.get("passo").filter(|s| !s.is_empty()),
+        ) else {
+            return usage_error("--fase e --passo são obrigatórios");
+        };
+        let result = match command {
+            "inicio" => begin(&root, slug, phase, step, !a.flag("nao-idempotente")),
+            "fim" => finish(&root, slug, phase, step),
+            _ => reverted(&root, slug, phase, step),
+        };
+        return match result {
+            Ok(()) => (String::new(), String::new(), 0),
+            Err(e) => (String::new(), format!("{e}\n"), 1),
+        };
+    }
+    let status = if command == "reconstruir" {
+        Status::Ok(rebuild(&root, sp.as_deref()))
+    } else {
+        match state(&root, slug, sp.as_deref()) {
+            Ok(s) => s,
+            Err(e) => return (String::new(), format!("{e}\n"), 1),
+        }
+    };
+    let mut err = String::new();
+    if let Status::Corrupt { quarantine, .. } = &status {
+        err = format!(
+            "aviso: estado corrompido em quarentena: {}\n",
+            quarantine.display()
+        );
+    }
+    (
+        format!("{}\n", dumps(&status_json(&status), false)),
+        err,
+        0,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("kf-sp-journal-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn ok(status: Status) -> State {
+        match status {
+            Status::Ok(s) => s,
+            other => panic!("expected Ok, got {other:?}"),
+        }
+    }
+
+    fn strs(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn begin_without_finish_is_interrupted() {
+        let d = tmp("interrupted");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        begin(&d, "s", "da", "p2", true).unwrap();
+        finish(&d, "s", "da", "p1").unwrap();
+        let s = ok(state(&d, "s", None).unwrap());
+        assert_eq!(s.interrupted_steps, strs(&["p2"]));
+        assert_eq!(s.action, "repetir");
+        assert_eq!(s.phase.as_deref(), Some("da"));
+        assert_eq!(s.step.as_deref(), Some("p1"));
+    }
+
+    #[test]
+    fn no_interruption_means_nothing_to_do() {
+        let d = tmp("nothing");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        finish(&d, "s", "da", "p1").unwrap();
+        let s = ok(state(&d, "s", None).unwrap());
+        assert!(s.interrupted_steps.is_empty());
+        assert_eq!(s.action, "nada");
+    }
+
+    #[test]
+    fn state_without_files_is_empty() {
+        let d = tmp("empty");
+        let s = ok(state(&d, "s", None).unwrap());
+        assert_eq!(s, State::new());
+    }
+
+    #[test]
+    fn non_idempotent_step_reverts() {
+        let d = tmp("revert");
+        begin(&d, "s", "da", "p1", false).unwrap();
+        let s = ok(state(&d, "s", None).unwrap());
+        assert_eq!(s.action, "reverter");
+    }
+
+    #[test]
+    fn reverted_closes_the_step() {
+        let d = tmp("reverted");
+        begin(&d, "s", "da", "p1", false).unwrap();
+        reverted(&d, "s", "da", "p1").unwrap();
+        let s = ok(state(&d, "s", None).unwrap());
+        assert!(s.interrupted_steps.is_empty());
+        assert_eq!(s.action, "nada");
+    }
+
+    #[test]
+    fn repeated_step_closes_with_the_last_finish() {
+        let d = tmp("repeat");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        begin(&d, "s", "da", "p1", true).unwrap();
+        finish(&d, "s", "da", "p1").unwrap();
+        let s = ok(state(&d, "s", None).unwrap());
+        assert!(s.interrupted_steps.is_empty());
+    }
+
+    #[test]
+    fn same_step_in_another_phase_stays_open() {
+        let d = tmp("phases");
+        begin(&d, "s", "dp", "1", true).unwrap();
+        begin(&d, "s", "da", "1", true).unwrap();
+        finish(&d, "s", "dp", "1").unwrap();
+        let events = read_journal(&paths(&d, "s").1).unwrap().0;
+        let open = open_steps(&events);
+        assert_eq!(open, vec![("da".to_string(), "1".to_string(), true)]);
+    }
+
+    #[test]
+    fn checkpoint_is_written_with_the_contract_fields() {
+        let d = tmp("checkpoint");
+        begin(&d, "s", "dp", "x", true).unwrap();
+        let cp = kf_disco::ler_json(&paths(&d, "s").0).unwrap();
+        assert_eq!(cp["slug"], "s");
+        assert_eq!(cp["fase"], "dp");
+        assert_eq!(cp["passo"], "x");
+        assert_eq!(cp["interrompido"], false);
+        assert!(cp["ts"].as_str().unwrap().ends_with("+00:00"));
+    }
+
+    #[test]
+    fn event_line_has_the_contract_fields_and_is_ascii() {
+        let d = tmp("event");
+        begin(&d, "s", "da", "ação", false).unwrap();
+        let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
+        assert!(raw.is_ascii() && raw.ends_with('\n'));
+        let line: Value = serde_json::from_str(raw.trim()).unwrap();
+        let keys: Vec<&str> = line.as_object().unwrap().keys().map(String::as_str).collect();
+        assert_eq!(
+            keys,
+            ["ts", "pid", "fase", "passo", "evento", "idempotente"]
+        );
+        assert_eq!(line["passo"], "ação");
+        assert_eq!(line["idempotente"], false);
+    }
+
+    #[test]
+    fn truncated_last_line_is_tolerated() {
+        let d = tmp("truncated");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        let jp = paths(&d, "s").1;
+        let mut f = std::fs::OpenOptions::new().append(true).open(&jp).unwrap();
+        f.write_all(br#"{"ts": "x", "fase": "da", "pa"#).unwrap();
+        let s = ok(state(&d, "s", None).unwrap());
+        assert_eq!(s.interrupted_steps, strs(&["p1"]));
+        assert_eq!(
+            s.warning.as_deref(),
+            Some("última linha do journal truncada: ignorada")
+        );
+    }
+
+    #[test]
+    fn append_after_truncated_tail_does_not_glue_lines() {
+        let d = tmp("glue");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        let jp = paths(&d, "s").1;
+        let mut f = std::fs::OpenOptions::new().append(true).open(&jp).unwrap();
+        f.write_all(br#"{"fase": "da", "pa"#).unwrap();
+        drop(f);
+        finish(&d, "s", "da", "p1").unwrap();
+        let (events, warning) = read_journal(&jp).unwrap();
+        assert_eq!(events.len(), 2);
+        assert!(warning.is_none());
+        let quarantined = std::fs::read_dir(jp.parent().unwrap())
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|e| e.file_name().to_string_lossy().contains(".journal.jsonl.corrupt-"));
+        assert!(quarantined);
+    }
+
+    #[test]
+    fn valid_tail_without_newline_is_closed_without_quarantine() {
+        let d = tmp("valid-tail");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        let jp = paths(&d, "s").1;
+        let text = std::fs::read_to_string(&jp).unwrap();
+        std::fs::write(&jp, text.trim_end()).unwrap();
+        finish(&d, "s", "da", "p1").unwrap();
+        let (events, _) = read_journal(&jp).unwrap();
+        assert_eq!(events.len(), 2);
+        let count = std::fs::read_dir(jp.parent().unwrap()).unwrap().count();
+        assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn invalid_middle_line_goes_to_quarantine_and_rebuilds() {
+        let d = tmp("middle");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        let jp = paths(&d, "s").1;
+        let text = std::fs::read_to_string(&jp).unwrap();
+        std::fs::write(&jp, format!("lixo\n{text}")).unwrap();
+        match state(&d, "s", None).unwrap() {
+            Status::Corrupt {
+                quarantine,
+                rebuilt,
+            } => {
+                assert!(quarantine.exists());
+                assert!(!jp.exists());
+                assert!(rebuilt.rebuilt);
+            }
+            other => panic!("expected Corrupt, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn wrong_shaped_events_are_rejected() {
+        for line in [
+            "[]",
+            "{}",
+            r#"{"evento": "inicio"}"#,
+            r#"{"evento": "x", "fase": "a", "passo": "b"}"#,
+            r#"{"evento": "inicio", "fase": 1, "passo": "b"}"#,
+            "not json",
+        ] {
+            assert!(parse_event(line.as_bytes()).is_none(), "{line}");
+        }
+        assert!(parse_event(br#"{"evento": "fim", "fase": "a", "passo": "b"}"#).is_some());
+    }
+
+    #[test]
+    fn corrupt_checkpoint_is_quarantined_and_rebuilt_from_the_journal() {
+        let d = tmp("cp-corrupt");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        let cp = paths(&d, "s").0;
+        std::fs::write(&cp, "{nao é json").unwrap();
+        match state(&d, "s", None).unwrap() {
+            Status::Corrupt {
+                quarantine,
+                rebuilt,
+            } => {
+                assert!(quarantine.exists());
+                assert_eq!(rebuilt.interrupted_steps, strs(&["p1"]));
+            }
+            other => panic!("expected Corrupt, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn non_object_checkpoint_is_corrupt() {
+        let d = tmp("cp-list");
+        std::fs::create_dir_all(d.join(".kaizen/estado")).unwrap();
+        std::fs::write(paths(&d, "s").0, "[1]").unwrap();
+        assert!(matches!(
+            state(&d, "s", None).unwrap(),
+            Status::Corrupt { .. }
+        ));
+    }
+
+    #[test]
+    fn interrupted_flag_comes_from_the_checkpoint() {
+        let d = tmp("flag");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        let mut extra = Map::new();
+        extra.insert("interrompido".into(), json!(true));
+        write_checkpoint(&d, "s", Some("da"), Some("p1"), Some(&extra)).unwrap();
+        assert!(ok(state(&d, "s", None).unwrap()).interrupted);
+    }
+
+    #[test]
+    fn rebuild_reads_the_sp_frontmatter_phase() {
+        let d = tmp("rebuild");
+        let sp = d.join("sp.md");
+        std::fs::write(&sp, "---\nslug: x\nphase: DA\n---\n# t\n").unwrap();
+        let s = rebuild(&d, Some(&sp));
+        assert_eq!(s.phase.as_deref(), Some("DA"));
+        assert!(s.rebuilt);
+        assert_eq!(
+            s.warning.as_deref(),
+            Some("estado reconstruído do git e do frontmatter do SP")
+        );
+    }
+
+    #[test]
+    fn rebuild_without_git_or_sp_does_not_fail() {
+        let d = tmp("rebuild-none");
+        let s = rebuild(&d.join("nao-existe"), Some(&d.join("nao.md")));
+        assert!(s.rebuilt);
+        assert_eq!(s.phase, None);
+    }
+
+    #[test]
+    fn rebuild_accepts_bom_and_crlf() {
+        let d = tmp("bom");
+        let sp = d.join("sp.md");
+        std::fs::write(&sp, "\u{feff}---\r\nphase: DR\r\n---\r\n").unwrap();
+        assert_eq!(rebuild(&d, Some(&sp)).phase.as_deref(), Some("DR"));
+    }
+
+    #[test]
+    fn quarantine_never_overwrites() {
+        let d = tmp("never");
+        let f = d.join("x.json");
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..5 {
+            std::fs::write(&f, "a").unwrap();
+            assert!(seen.insert(quarantine(&f).unwrap()));
+        }
+    }
+
+    #[test]
+    fn path_with_spaces_and_accents_works() {
+        let d = tmp("espaços ção");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        assert_eq!(
+            ok(state(&d, "s", None).unwrap()).interrupted_steps,
+            strs(&["p1"])
+        );
+    }
+
+    #[test]
+    fn crlf_in_a_journal_line_is_preserved_and_parsed() {
+        let d = tmp("crlf");
+        let jp = paths(&d, "s").1;
+        std::fs::create_dir_all(jp.parent().unwrap()).unwrap();
+        std::fs::write(
+            &jp,
+            "{\"fase\": \"da\", \"passo\": \"a\\r\\nb\", \"evento\": \"inicio\"}\n",
+        )
+        .unwrap();
+        let (events, _) = read_journal(&jp).unwrap();
+        assert_eq!(events[0].step, "a\r\nb");
+    }
+
+    #[test]
+    fn every_truncation_leaves_a_readable_state() {
+        let d = tmp("truncation");
+        for i in 0..4 {
+            begin(&d, "s", "da", &format!("p{i}"), i % 2 == 0).unwrap();
+            finish(&d, "s", "da", &format!("p{i}")).unwrap();
+        }
+        begin(&d, "s", "da", "last", true).unwrap();
+        let jp = paths(&d, "s").1;
+        let full = std::fs::read(&jp).unwrap();
+        for cut in 0..=full.len() {
+            std::fs::write(&jp, &full[..cut]).unwrap();
+            let s = state(&d, "s", None).unwrap();
+            assert!(matches!(s, Status::Ok(_)), "cut {cut}");
+        }
+    }
+
+    #[test]
+    fn begin_renews_a_live_lock_without_pid() {
+        let d = tmp("lock");
+        kf_disco::tomar(&d, "s", Some("p"), None).unwrap();
+        let before = kf_disco::ler_json(&kf_disco::caminho_lock_sp(&d, "s")).unwrap()["hb"]
+            .as_f64()
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        begin(&d, "s", "da", "p1", true).unwrap();
+        let after = kf_disco::ler_json(&kf_disco::caminho_lock_sp(&d, "s")).unwrap()["hb"]
+            .as_f64()
+            .unwrap();
+        assert!(after > before);
+    }
+
+    fn call(args: &[&str]) -> (String, String, i32) {
+        let v: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        run_inner(&v)
+    }
+
+    #[test]
+    fn cli_begin_finish_and_state() {
+        let d = tmp("cli");
+        let root = d.to_string_lossy().into_owned();
+        let base = ["--slug", "s", "--raiz", root.as_str()];
+        let with = |cmd: &'static str, extra: &[&'static str]| {
+            let mut a: Vec<&str> = vec![cmd];
+            a.extend_from_slice(&base);
+            a.extend_from_slice(extra);
+            call(&a)
+        };
+        assert_eq!(with("inicio", &["--fase", "da", "--passo", "p1"]).2, 0);
+        let (out, _, rc) = with("estado", &[]);
+        assert_eq!(rc, 0);
+        let v: Value = serde_json::from_str(out.trim()).unwrap();
+        assert_eq!(v["interrompidos"], json!(["p1"]));
+        assert_eq!(v["acao"], "repetir");
+        assert!(out.contains("\"acao\": \"repetir\", \"aviso\": null"));
+        assert_eq!(with("fim", &["--fase", "da", "--passo", "p1"]).2, 0);
+        let (out, _, _) = with("estado", &[]);
+        assert!(out.contains("\"interrompidos\": []"));
+    }
+
+    #[test]
+    fn cli_without_phase_or_step_is_a_usage_error() {
+        let d = tmp("cli-usage");
+        let root = d.to_string_lossy().into_owned();
+        let (_, err, rc) = call(&["inicio", "--slug", "s", "--raiz", root.as_str()]);
+        assert_eq!(rc, 2);
+        assert!(err.contains("--fase e --passo são obrigatórios"));
+    }
+
+    #[test]
+    fn cli_requires_slug_and_a_valid_command() {
+        assert_eq!(call(&["estado"]).2, 2);
+        let (_, err, rc) = call(&["nada", "--slug", "s"]);
+        assert_eq!(rc, 2);
+        assert!(err.contains("invalid choice"));
+        assert_eq!(call(&["--help"]).2, 0);
+    }
+
+    #[test]
+    fn cli_corrupt_state_warns_and_prints_json() {
+        let d = tmp("cli-corrupt");
+        let root = d.to_string_lossy().into_owned();
+        begin(&d, "s", "da", "p1", true).unwrap();
+        std::fs::write(paths(&d, "s").0, "{").unwrap();
+        let (out, err, rc) = call(&["estado", "--slug", "s", "--raiz", root.as_str()]);
+        assert_eq!(rc, 0);
+        assert!(err.starts_with("aviso: estado corrompido em quarentena: "));
+        let v: Value = serde_json::from_str(out.trim()).unwrap();
+        assert_eq!(v["corrompido"], true);
+        assert_eq!(v["reconstruido"]["interrompidos"], json!(["p1"]));
+    }
+
+    #[test]
+    fn cli_rebuild_prints_the_rebuilt_state() {
+        let d = tmp("cli-rebuild");
+        let root = d.to_string_lossy().into_owned();
+        let sp = d.join("sp.md");
+        std::fs::write(&sp, "---\nphase: DP\n---\n").unwrap();
+        let sp = sp.to_string_lossy().into_owned();
+        let (out, _, rc) = call(&[
+            "reconstruir",
+            "--slug",
+            "s",
+            "--raiz",
+            root.as_str(),
+            "--sp",
+            sp.as_str(),
+        ]);
+        assert_eq!(rc, 0);
+        let v: Value = serde_json::from_str(out.trim()).unwrap();
+        assert_eq!(v["reconstruido"], true);
+        assert_eq!(v["fase"], "DP");
+    }
+}
