@@ -27,6 +27,8 @@ function envIsolado(dir) {
   fs.mkdirSync(home, { recursive: true });
   const env = { ...process.env, HOME: home, USERPROFILE: home, PYTHONIOENCODING: "utf-8",
     GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
+  const kf = findBinary();
+  if (kf) env.KF_BIN = kf;
   for (const k of ["HERDR_PANE_ID", "WEZTERM_PANE", "TMUX_PANE", "TMUX", "WEZTERM_UNIX_SOCKET", "KAIZEN_REPO", "SB_VAULT"]) delete env[k];
   return env;
 }
