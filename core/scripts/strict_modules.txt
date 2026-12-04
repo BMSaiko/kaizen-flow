@@ -37,7 +37,6 @@ core/scripts/sp-fechar.py
 core/scripts/sp_progresso.py
 ~core/scripts/sp-autor.py
 ~core/scripts/auditar.py
-~core/scripts/pr_corpo.py
 ~core/scripts/sp-cobertura-diff.py
 ~core/scripts/sp-gates.py
 ~core/scripts/sp-new.py
@@ -65,7 +64,6 @@ core/scripts/kf_erros.py
 core/scripts/kf_nomes.py
 core/scripts/sp_testlib.py
 ~core/scripts/sp_disco.py
-core/scripts/kf_link.py
 ~core/scripts/auto_commit.py
 ~core/scripts/sp-envelhecer.py
 ~core/scripts/sp-metricas.py

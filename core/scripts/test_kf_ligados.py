@@ -83,7 +83,7 @@ def test_sem_ficheiros_kf_fecha(cenario):
 
 
 def _ligar(base):
-    """Substitui a cópia do repo por um symlink para o pacote (estado final do `kf_link.py --apply`)."""
+    """Substitui a cópia do repo por um symlink para o pacote (estado final do `kf link --apply`)."""
     alvo = base / "repo" / "scripts" / "wt_redirect.py"
     alvo.unlink()
     alvo.symlink_to(base / "pkg" / "core" / "scripts" / "wt_redirect.py")

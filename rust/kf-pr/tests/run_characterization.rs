@@ -1,0 +1,182 @@
+#![cfg(unix)]
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+const SP: &str = "---\nslug: demo\npr: POL\n---\n# Super Prompt\n\n## 3. Objective (single sentence)\n\nFazer a coisa.\n\n## Decisões\n\n- Usar X.\n\n## Progresso\n\n- feito Y.\n\n## Prova de done\n\n- teste 4/4.\n";
+
+fn script(path: &Path, body: &str) {
+    fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+struct Env {
+    dir: tempfile::TempDir,
+}
+
+impl Env {
+    fn new() -> Env {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        script(
+            &bin.join("gh"),
+            "echo \"$@\" >> \"$FAKE_LOG/gh.log\"; exit 0",
+        );
+        script(
+            &bin.join("node"),
+            "echo \"$@\" >> \"$FAKE_LOG/node.log\"; echo hit; exit \"${FAKE_NODE_RC:-0}\"",
+        );
+        script(&bin.join("git"), "printf '%s' \"$FAKE_BRANCHES\"");
+        Env { dir }
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.dir.path().join(name)
+    }
+
+    fn log(&self, name: &str) -> String {
+        fs::read_to_string(self.path(name)).unwrap_or_default()
+    }
+
+    fn sp(&self, policy: &str, verdict: &str, extra: &str) -> Vec<String> {
+        let sp = self.path("sp.md");
+        fs::write(&sp, SP.replace("POL", policy) + extra).unwrap();
+        let review = self.path("r.json");
+        fs::write(
+            &review,
+            format!("{{\"veredicto\":\"{verdict}\",\"iteracao\":2}}"),
+        )
+        .unwrap();
+        vec![
+            sp.to_string_lossy().into_owned(),
+            "--review".into(),
+            review.to_string_lossy().into_owned(),
+        ]
+    }
+
+    fn kaizen_repo(&self) -> String {
+        let repo = self.path("repo");
+        fs::create_dir_all(repo.join("bin")).unwrap();
+        fs::write(repo.join("bin/kaizen.js"), "").unwrap();
+        repo.to_string_lossy().into_owned()
+    }
+
+    fn run(&self, mut args: Vec<String>, extra: &[&str]) -> (String, String, i32) {
+        args.extend(extra.iter().map(|s| s.to_string()));
+        kf_pr::run(&args)
+    }
+}
+
+fn reset_log(env: &Env) {
+    let _ = fs::remove_file(env.path("gh.log"));
+    let _ = fs::remove_file(env.path("node.log"));
+}
+
+#[test]
+fn pr_corpo_characterization() {
+    let env = Env::new();
+    let old = std::env::var("PATH").unwrap_or_default();
+    std::env::set_var("PATH", format!("{}:{old}", env.path("bin").display()));
+    std::env::set_var("FAKE_LOG", env.dir.path());
+    std::env::set_var("FAKE_BRANCHES", "  origin/main\n");
+
+    let (out, _, rc) = env.run(env.sp("auto", "APROVADO", ""), &[]);
+    assert_eq!(rc, 0);
+    for t in [
+        "## O que foi feito",
+        "## Decisões tomadas",
+        "## O que ficou por fazer",
+        "## Prova",
+        "Fazer a coisa",
+        "Usar X",
+        "teste 4/4",
+        "Review: APROVADO",
+    ] {
+        assert!(out.contains(t), "missing {t}");
+    }
+    assert!(!out.contains('{') && !out.contains("Co-Authored-By"));
+
+    reset_log(&env);
+    let (_, _, rc) = env.run(env.sp("auto", "APROVADO", ""), &["--criar", "--base", "main"]);
+    assert_eq!(rc, 0);
+    let gh = env.log("gh.log");
+    assert!(gh.starts_with("pr create --base main --title demo --body "));
+    assert!(!gh.contains("Co-Authored-By"));
+    assert!(env.log("node.log").is_empty());
+
+    reset_log(&env);
+    let repo = env.kaizen_repo();
+    std::env::set_var("FAKE_NODE_RC", "1");
+    let (_, err, rc) = env.run(
+        env.sp("auto", "APROVADO", ""),
+        &["--criar", "--base", "main", "--repo", &repo],
+    );
+    assert_eq!(rc, 1);
+    assert!(err.contains("audit"));
+    assert_eq!(env.log("node.log").trim(), "bin/kaizen.js audit .");
+    assert!(env.log("gh.log").is_empty());
+
+    reset_log(&env);
+    std::env::set_var("FAKE_NODE_RC", "0");
+    let (_, _, rc) = env.run(
+        env.sp("auto", "APROVADO", ""),
+        &["--criar", "--base", "main", "--repo", &repo],
+    );
+    assert_eq!(rc, 0);
+    assert!(env.log("gh.log").starts_with("pr create"));
+
+    reset_log(&env);
+    assert_eq!(env.run(env.sp("pergunta", "APROVADO", ""), &["--criar", "--base", "main"]).2, 3);
+    assert_eq!(env.run(env.sp("nunca", "APROVADO", ""), &["--criar", "--base", "main"]).2, 4);
+    assert_eq!(env.run(env.sp("auto", "ESCALAR", ""), &["--criar", "--base", "main"]).2, 2);
+    assert!(env.log("gh.log").is_empty());
+
+    let (out, err, rc) = env.run(
+        env.sp("auto", "APROVADO", ""),
+        &["--criar", "--dry-run", "--base", "main"],
+    );
+    assert_eq!(rc, 0);
+    assert!(out.contains("## Prova") && err.contains("Base: main"));
+    assert!(env.log("gh.log").is_empty());
+
+    std::env::set_var("FAKE_BRANCHES", "  origin/main\n  origin/master\n");
+    let (_, err, rc) = env.run(env.sp("auto", "APROVADO", ""), &["--criar"]);
+    assert_eq!(rc, 6);
+    assert!(err.contains("base ambígua"));
+    assert!(env.log("gh.log").is_empty());
+    std::env::set_var("FAKE_BRANCHES", "  origin/main\n");
+
+    let extra = "\nVer proofs/dry-run.txt\n";
+    let mut args = env.sp("auto", "APROVADO", extra);
+    let sp = fs::read_to_string(&args[0])
+        .unwrap()
+        .replace("slug: demo", "slug: demo\ngates:\n  - cmd: python -I x.py");
+    fs::write(&args[0], sp).unwrap();
+    let (out, _, _) = env.run(std::mem::take(&mut args), &[]);
+    assert!(out.contains("`proofs/dry-run.txt`") && out.contains("`python -I x.py`"));
+
+    let (out, _, _) = env.run(
+        env.sp("auto", "APROVADO", "\nCo-Authored-By: bot\nGenerated with tool\n"),
+        &[],
+    );
+    assert!(!out.contains("Co-Authored-By") && !out.contains("Generated with"));
+}
+
+#[test]
+fn bloco_provas_has_validate_revert_and_images() {
+    let t = tempfile::tempdir().unwrap();
+    fs::write(
+        t.path().join("provas.json"),
+        r#"{"experimentar":["kf run"],"reverter":["kf undo"],"imagens":[{"ficheiro":"d.svg","legenda":"l","tipo":"diagrama"}]}"#,
+    )
+    .unwrap();
+    let out = kf_pr::bloco_provas(
+        &t.path().to_string_lossy(),
+        "https://github.com/o/r/blob/abc123",
+    )
+    .unwrap();
+    assert!(out.contains("## Como validar") && out.contains("## Como reverter"));
+    assert!(out.contains("![l](https://github.com/o/r/blob/abc123/d.svg?raw=true)"));
+    assert!(!out.contains("git reset"));
+}

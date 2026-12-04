@@ -440,6 +440,7 @@ dependencies = [
  "kf-sp",
  "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

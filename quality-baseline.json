@@ -76,9 +76,6 @@
  "core/scripts/painel_backend.py": {
   "PLR0913": 1
  },
- "core/scripts/pr_corpo.py": {
-  "PLR0911": 1
- },
  "core/scripts/pr_watch.py": {
   "PLR0911": 1,
   "PLR0913": 1

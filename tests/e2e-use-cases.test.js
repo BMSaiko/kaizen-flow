@@ -282,11 +282,11 @@ test("UC-021 auditar ciclo corrige e repete até aprovar", T, comSandbox({}, (sb
   assert.strictEqual(e.iteracao, 2);
 }));
 
-test("UC-022 pr_corpo monta o corpo do PR sem o abrir", T, comSandbox({}, (sb) => {
+test("UC-022 pr-corpo monta o corpo do PR sem o abrir", T, comSandbox({}, (sb) => {
   const sp = sb.escrever("sp.md", "---\nslug: demo\npr: auto\n---\n# Super Prompt\n## 3. Objective (single sentence)\nFazer a coisa.\n## Decisões\n- Usar X.\n## Progresso\n- feito Y.\n## Prova de done\n- teste 4/4.\n");
   const rev = sb.escrever("review.json", JSON.stringify({ veredicto: "APROVADO", iteracao: 2 }));
-  const r = sb.py("pr_corpo.py", sp, "--review", rev, "--base", "main", "--dry-run");
-  ok(r, "pr_corpo");
+  const r = sb.kf("pr-corpo", sp, "--review", rev, "--base", "main", "--dry-run");
+  ok(r, "pr-corpo");
   assert.match(r.stdout, /## Prova/);
   assert.match(r.stdout, /Fazer a coisa/);
 }));

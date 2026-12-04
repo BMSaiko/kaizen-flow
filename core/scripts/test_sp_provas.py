@@ -9,7 +9,6 @@ from conftest import executar_cli as run
 
 SCRIPTS = Path(__file__).resolve().parent
 provas = carregar(SCRIPTS / "sp-provas.py")
-pr_corpo = carregar(SCRIPTS / "pr_corpo.py")
 PROJECT = "demo"
 SLUG = "demo-prova-2026-11-13"
 
@@ -173,16 +172,6 @@ def test_sp_antigo_fecha_como_antes(tmp_path):
     rc, out, err = fechar(vault, repo, "demo-antigo-2026-11-01")
     assert rc == 0, out + err
     assert not (vault / PROJECT / "sp" / "proofs" / "demo-antigo-2026-11-01").exists()
-
-
-def test_corpo_pr_com_validar_reverter_e_imagens(tmp_path):
-    pasta = tmp_path / "proofs" / SLUG
-    pasta.mkdir(parents=True)
-    (pasta / "provas.json").write_text(json.dumps(pacote_valido()), encoding="utf-8")
-    extra = pr_corpo.bloco_provas(pasta, "https://github.com/o/r/blob/abc123")
-    assert "## Como validar" in extra and "## Como reverter" in extra
-    assert "![l](https://github.com/o/r/blob/abc123/d.svg?raw=true)" in extra
-    assert "git reset" not in extra
 
 
 def test_limpar_nao_confunde_slug_com_chave_sk():

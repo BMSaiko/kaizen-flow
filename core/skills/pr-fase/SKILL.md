@@ -7,7 +7,7 @@ version: 1.1.0
 
 Só depois do ciclo `/auditar` APROVADO.
 
-`python -I scripts/pr_corpo.py <SP.md> --review <estado.json> [--auditoria <relatorio auditar.py>] [--repo R] [--titulo T] [--base B] [--pacote <sp/proofs/slug>] [--url-base U] [--criar] [--dry-run]`
+`kf pr-corpo <SP.md> --review <estado.json> [--auditoria <relatorio auditar.py>] [--repo R] [--titulo T] [--base B] [--pacote <sp/proofs/slug>] [--url-base U] [--criar] [--dry-run]`
 
 Sem `--criar` (ou com `--dry-run`, que nunca cria) imprime o corpo (template `PR_TEMPLATE.md`: O que foi feito, Decisões tomadas, O que ficou por fazer, Prova). O corpo vem do SP (Objective, Progresso, Decisões, Por fazer, Prova de done) mais o relatório do pen test e o veredicto do review.
 
@@ -33,4 +33,4 @@ Com `--pacote` o corpo acrescenta «Como validar», «Como reverter» e as image
 
 Depois de `gh pr create` (rc 0), armar a vigia sem perguntar: `Monitor` sobre `python -I scripts/pr_watch.py <nº|URL> --repo <repo>` (polling de 60 s, máx. 120 min, só leitura). Uma linha por mudança: `erro` (nome+URL do check), `conflito`, `pendente`, `aguarda-review`, `pronto`, `merged`. Vigia até `pronto`/`merged` (rc 0), `closed` (2), `erro` (5) ou `conflito` (6); outros rc: 3 limite, 4 gh falhou. Avisar o {{userName}} ao parar; nunca fazer merge nem push. Exceção: projeto com `desenvolvimento.metodo: worktree-pr` fecha com `kf pr-fechar <nº|URL> --repo <repo>` (merge só com checks verdes; regra em `michi-modo-auto.md` §Autorizações).
 
-Testes: `python scripts/test_pr_corpo.py` · `python scripts/test_pr_watch.py`.
+Testes: `python scripts/test_pr_watch.py`.
