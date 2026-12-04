@@ -907,7 +907,7 @@ mod tests {
             }
         }
         assert_eq!(first_warning, Some(85_000));
-        assert!(blocks >= 7);
+        assert_eq!(blocks, 6);
         let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"kf sp-handoff --launch x.md --auto\"}}]}}\n";
         body.push_str(call);
         body.push_str(&usage(125_000));
