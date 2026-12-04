@@ -2,7 +2,7 @@
 
 Liga a `michi-pitfalls.md` §3. Com `skip grill` e uma instrução grande e difusa («refactor X», «corrige os bugs de Z»), não saltar para DR/DP/DA nem fazer muitas perguntas: levantar o que existe e pedir uma decisão.
 
-`skip grill` só vale para executar um SP já aprovado; criar um SP pede pelo menos uma ronda de grill (`sp-aprovar.py --rondas`).
+`skip grill` só vale para executar um SP já aprovado; criar um SP pede pelo menos uma ronda de grill (`kf sp-aprovar --rondas`).
 
 ## Levantamento (antes de perguntar)
 

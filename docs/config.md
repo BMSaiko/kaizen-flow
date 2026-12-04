@@ -88,11 +88,11 @@ Optional, in the project root. Runs your own commands on workflow events. `pytho
 
 ## Projects
 
-`sp-new.py --project P` needs the folder `<spRoot>/P/` to exist. `kaizen init` creates `_default` (with `sp|dr|dp` × `TODO|Doing|Done`); for another project:
+`kf sp-new --project P` needs the folder `<spRoot>/P/` to exist. `kaizen init` creates `_default` (with `sp|dr|dp` × `TODO|Doing|Done`); for another project:
 
 ```sh
 mkdir -p knowledge/projects/kaizen/app/sp/TODO
-python scripts/sp-new.py --project app --slug login --priority P2
+kf sp-new --project app --slug login --priority P2
 ```
 
 ### `painelBackend`

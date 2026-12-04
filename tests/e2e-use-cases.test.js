@@ -18,14 +18,14 @@ const ok = (r, msg) => assert.strictEqual(r.status, 0, `${msg || "rc≠0"}: ${r.
 
 // ---------- fixtures ----------
 function novoSp(sb, slug = "login") {
-  const r = sb.py("sp-new.py", "--project", "_default", "--slug", slug, "--priority", "P2");
+  const r = sb.kf("sp-new", "--project", "_default", "--slug", slug, "--priority", "P2");
   ok(r, "sp-new");
   const rel = caminhoSp(sb, r.stdout);
   return { rel, slug: path.basename(rel, ".md") };
 }
 
 function programa(sb) {
-  const r = sb.py("sp-new.py", "--project", "_default", "--program", "billing", "--children", "api,ui:api",
+  const r = sb.kf("sp-new", "--project", "_default", "--program", "billing", "--children", "api,ui:api",
     "--priority", "P2", "--gate", "node --version", "--decisao", "x");
   ok(r, "sp-new --program");
   const dir = path.join(sb.dir, "knowledge", "projects", "kaizen", "_default", "sp", "TODO");
@@ -34,7 +34,7 @@ function programa(sb) {
   const api = slugs.find((s) => s.startsWith("api-"));
   const ui = slugs.find((s) => s.startsWith("ui-"));
   assert.ok(mae && api && ui, `programa incompleto: ${slugs}`);
-  for (const s of [api, ui]) ok(sb.py("sp-aprovar.py", s, "--rondas", "1"), `aprovar ${s}`);
+  for (const s of [api, ui]) ok(sb.kf("sp-aprovar", s, "--rondas", "1"), `aprovar ${s}`);
   return { mae, api, ui, dir };
 }
 
@@ -100,7 +100,7 @@ test("UC-001 kaizen init instala o workflow e preserva ficheiros", T, comSandbox
   const agents = sb.ler("AGENTS.md");
   assert.match(agents, /regra minha/);
   assert.ok(agents.length > "# Meu projeto\nregra minha\n".length, "bloco do kaizen acrescentado");
-  for (const f of ["scripts/sp-new.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
+  for (const f of ["scripts/sp-gates.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
 }));
 
 test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSandbox({ harness: "codex" }, (sb) => {
@@ -113,7 +113,7 @@ test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSand
 
 test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({ harness: "codex" }, (sb) => {
   fs.rmSync(path.join(sb.dir, "scripts", "sp-gates.py"));
-  const meu = path.join(sb.dir, "scripts", "sp-new.py");
+  const meu = path.join(sb.dir, "scripts", "sp-validate.py");
   fs.appendFileSync(meu, "\n# alteração local\n");
   ok(sb.kz("doctor", ".", "--harness", "codex", "--fix"), "doctor --fix");
   assert.ok(sb.existe("scripts/sp-gates.py"));
@@ -282,11 +282,11 @@ test("UC-021 auditar ciclo corrige e repete até aprovar", T, comSandbox({}, (sb
   assert.strictEqual(e.iteracao, 2);
 }));
 
-test("UC-022 pr_corpo monta o corpo do PR sem o abrir", T, comSandbox({}, (sb) => {
+test("UC-022 pr-corpo monta o corpo do PR sem o abrir", T, comSandbox({}, (sb) => {
   const sp = sb.escrever("sp.md", "---\nslug: demo\npr: auto\n---\n# Super Prompt\n## 3. Objective (single sentence)\nFazer a coisa.\n## Decisões\n- Usar X.\n## Progresso\n- feito Y.\n## Prova de done\n- teste 4/4.\n");
   const rev = sb.escrever("review.json", JSON.stringify({ veredicto: "APROVADO", iteracao: 2 }));
-  const r = sb.py("pr_corpo.py", sp, "--review", rev, "--base", "main", "--dry-run");
-  ok(r, "pr_corpo");
+  const r = sb.kf("pr-corpo", sp, "--review", rev, "--base", "main", "--dry-run");
+  ok(r, "pr-corpo");
   assert.match(r.stdout, /## Prova/);
   assert.match(r.stdout, /Fazer a coisa/);
 }));
@@ -327,10 +327,23 @@ test("UC-025 sp-handoff regista o progresso e prepara a retoma", T, comSandbox({
 
 test("UC-026 sp-execucao grava sequencial ou paralelo na mãe", T, comSandbox({}, (sb) => {
   const { mae, dir } = programa(sb);
-  assert.match(sb.py("sp-execucao.py", mae).out, /por escolher/);
-  ok(sb.py("sp-execucao.py", mae, "paralelo"), "gravar");
+  assert.match(sb.kf("sp-execucao", mae).out, /por escolher/);
+  ok(sb.kf("sp-execucao", mae, "paralelo"), "gravar");
   assert.match(fs.readFileSync(path.join(dir, `${mae}.md`), "utf8"), /execucao: paralelo/);
-  assert.match(sb.py("sp-execucao.py", mae).out, /paralelo/);
+  assert.match(sb.kf("sp-execucao", mae).out, /paralelo/);
+}));
+
+test("EC-034 sp-aprovar preserva CRLF e é idempotente", T, comSandbox({}, (sb) => {
+  const { rel } = novoSp(sb);
+  const abs = path.join(sb.dir, rel);
+  fs.writeFileSync(abs, fs.readFileSync(abs, "utf8").replace(/\r?\n/g, "\r\n"));
+  const slug = path.basename(rel, ".md");
+  ok(sb.kf("sp-aprovar", slug, "--rondas", "1"), "aprovar");
+  const um = fs.readFileSync(abs, "utf8");
+  ok(sb.kf("sp-aprovar", slug, "--rondas", "1"), "aprovar de novo");
+  const dois = fs.readFileSync(abs, "utf8");
+  assert.strictEqual(um, dois);
+  assert.ok(!/[^\r]\n/.test(dois), "só CRLF");
 }));
 
 test("UC-027 kaizen catalog mede EC e UC", T, comSandbox({ init: false }, (sb) => {

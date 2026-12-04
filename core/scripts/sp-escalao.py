@@ -26,7 +26,7 @@ def classificar(ficheiros: int, risco: str, horas: float) -> str:
 
 
 def comando(escalao: str, project: str, slug: str, priority: str) -> str:
-    base = f"python -I scripts/sp-new.py --project {project} --priority {priority}"
+    base = f"kf sp-new --project {project} --priority {priority}"
     if escalao == "pequena":
         return f"{base} --slug {slug}"
     if escalao == "media":

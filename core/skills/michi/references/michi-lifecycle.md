@@ -10,7 +10,7 @@ SP (scripts em `scripts/`, correr com `python -I`):
 - `sp-list.py [--project P] [--status todo|doing] [--all]` — listar SPs pendentes.
 - `kf sp-move [--project P] <slug> doing` — ao iniciar a execução; `done` ao concluir.
 - `sp-validate.py <ficheiro...>` — validar o contrato das 8 secções.
-- `sp-new.py --project P --slug S --priority P2` — criar SP vazio em `sp/TODO`.
+- `kf sp-new --project P --slug S --priority P2` — criar SP vazio em `sp/TODO`.
 
 DR/DP: `doc-move.py <dr|dp> <slug> todo|doing|done` e `doc-list.py <dr|dp> [--all]` (acrescentam `status`/`updated` se faltarem).
 
@@ -25,4 +25,4 @@ DR/DP: `doc-move.py <dr|dp> <slug> todo|doing|done` e `doc-list.py <dr|dp> [--al
 
 ## Fecho
 
-`sp-fechar.py <slug>` faz gates + context-budget + `done` + `COMMIT_*.md` (bloqueia se o diff altera scripts do motor se `kf_link.py --check` listar pendentes ou o clone do kaizen-flow estiver sujo; a fonte de verdade é o clone, o vault liga-o com `kf_link.py --apply`), antes com `## Prova de done`. Linha `PRÓXIMO FILHO`/`ÚLTIMO FILHO` no output: manual = `AskUserQuestion` «abrir o próximo?»/«fechar a mãe?»; auto = `--next` e fechar a mãe sozinho, sempre numa worktree (`kf sb-worktree ensure <mãe>` → `sp-move done` → commit → `merge`; nunca no checkout principal; fechar antes do `clean` do filho ou numa worktree nova).
+`sp-fechar.py <slug>` faz gates + context-budget + `done` + `COMMIT_*.md` (bloqueia se o diff altera scripts do motor se `kf link --check` listar pendentes ou o clone do kaizen-flow estiver sujo; a fonte de verdade é o clone, o vault liga-o com `kf link --apply`), antes com `## Prova de done`. Linha `PRÓXIMO FILHO`/`ÚLTIMO FILHO` no output: manual = `AskUserQuestion` «abrir o próximo?»/«fechar a mãe?»; auto = `--next` e fechar a mãe sozinho, sempre numa worktree (`kf sb-worktree ensure <mãe>` → `sp-move done` → commit → `merge`; nunca no checkout principal; fechar antes do `clean` do filho ou numa worktree nova).

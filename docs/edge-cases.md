@@ -96,7 +96,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
 | EC-033 | Story file with CRLF line endings is rewritten by a handoff | CRLF is preserved | testes-falha-90 | `core/scripts/test_sp_handoff.py::test_write_preserva_crlf` |
-| EC-034 | Story file with CRLF line endings is approved | CRLF is preserved and approving twice changes nothing | testes-falha-90 | `core/scripts/test_sp_aprovar.py::test_aprovar_idempotente_e_preserva_crlf` |
+| EC-034 | Story file with CRLF line endings is approved | CRLF is preserved and approving twice changes nothing | testes-falha-90 | `tests/e2e-use-cases.test.js::EC-034 sp-aprovar preserva CRLF e é idempotente` |
 | EC-035 | Resume command sent to a pane with spaces in the path | the path reaches the pane intact | testes-falha-90 | `core/scripts/test_sp_handoff.py::test_send_ordem_espera_clear_espera_michi_com_espacos_no_caminho` |
 | EC-036 | Worktree path longer than 260 characters | a clear error naming the path, or long-path support, never a half-created worktree | testes-falha-90 | `core/scripts/test_sp_resume_cli.py::test_ec_036_caminho_longo_da_worktree_erro_claro_sem_criar` |
 | EC-037 | Accented characters in a path or story title | files are read and written as UTF-8 without mangling | testes-falha-90 | `core/scripts/test_sp_progresso.py::test_ec_037_titulo_e_caminho_acentuados_lidos_e_escritos_em_utf8` |

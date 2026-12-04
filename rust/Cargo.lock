@@ -353,6 +353,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kf-git"
+version = "0.4.0"
+
+[[package]]
 name = "kf-guard"
 version = "0.4.0"
 dependencies = [
@@ -362,9 +366,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kf-ligados"
+version = "0.4.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "kf-link"
 version = "0.4.0"
 dependencies = [
+ "kf-ligados",
  "serde_json",
  "sha2",
  "tempfile",
@@ -427,6 +440,7 @@ dependencies = [
  "kf-sp",
  "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -468,6 +482,7 @@ name = "kf-wt"
 version = "0.4.0"
 dependencies = [
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

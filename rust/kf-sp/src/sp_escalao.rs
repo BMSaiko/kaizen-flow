@@ -16,7 +16,7 @@ pub fn classificar(ficheiros: i64, risco: &str, horas: f64) -> &'static str {
 }
 
 pub fn comando(escalao: &str, project: &str, slug: &str, priority: &str) -> String {
-    let base = format!("python -I scripts/sp-new.py --project {project} --priority {priority}");
+    let base = format!("kf sp-new --project {project} --priority {priority}");
     match escalao {
         "pequena" => format!("{base} --slug {slug}"),
         "media" => format!("{base} --program {slug} --children {slug}-a,{slug}-b:{slug}-a"),

@@ -64,6 +64,10 @@ class PlantadosTest(unittest.TestCase):
         self.assertEqual(len(t), 6, t)
         self.assertNotIn("outra.md", [x[1] for x in t])
 
+    def test_dependencia_de_crate_irma_nao_e_achado(self):
+        self.assertTrue(auditar.IMPORT.search('kf-ligados = { path = "../kf-ligados" }'))
+        self.assertFalse(auditar.IMPORT.search('let p = open("../segredo")'))
+
     def test_rc_e_relatorio(self):
         self.assertEqual(auditar.main(["--repo", str(self.d), "--no-baseline"]), 1)
 
@@ -167,6 +171,23 @@ class CicloTest(unittest.TestCase):
         (d / "a.py").write_text("2", encoding="utf-8")
         auditar.main(["ciclo", est, "--achados", a, "--ficheiros", "a.py", "b.py", "--raiz", str(d)])
         self.assertEqual(json.loads(Path(est).read_text())["historico"][-1]["rever"], ["a.py"])
+
+    def test_criar_sps_chama_kf_sp_new(self):
+        chamadas = []
+
+        def falso(argv, **kw):
+            chamadas.append(argv)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        original = auditar.run_hidden
+        auditar.run_hidden = falso
+        try:
+            res = auditar.criar_sps([{"tipo": "bug", "onde": "a.py:3"}], "proj", "aud")
+        finally:
+            auditar.run_hidden = original
+        self.assertEqual(res, [("aud-1-bug", True)])
+        self.assertEqual(chamadas[0][:3], ["kf", "sp-new", "--project"])
+        self.assertEqual(chamadas[0][-1], "a.py")
 
 
 if __name__ == "__main__":

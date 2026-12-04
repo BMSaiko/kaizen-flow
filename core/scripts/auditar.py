@@ -30,7 +30,7 @@ TAURI = re.compile(r"(capabilities/[^/]+\.(json|toml)|tauri\.conf\.json)$")
 CODIGO = re.compile(r"\.(py|js|jsx|ts|tsx|mjs|cjs|rs|go|java|c|cpp|h|sh|vue|svelte)$")
 UI = re.compile(r"\.(tsx|jsx|vue|svelte|html|css)$|(^|/)(src-tauri|components)/")
 TEXTO_PROSA = re.compile(r"\.(md|txt|rst)$")
-IMPORT = re.compile(r"(^|[^\w])(from|import|require)\s*\(?\s*[\"']\.\./")
+IMPORT = re.compile(r"(^|[^\w])(from|import|require)\s*\(?\s*[\"']\.\./|^\s*[\w-]+\s*=\s*\{[^}]*\bpath\s*=\s*\"\.\./[\w-]+\"")
 TESTE = re.compile(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$")
 SUPRESSAO = re.compile(r"(?:#|//|<!--|/\*)\s*auditar:\s*ok\s+(\S.*?)\s*(?:-->|\*/)?\s*$")
 SUSPEITA = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b")
@@ -322,11 +322,10 @@ def relatorio(ctx, conf, sus):
 
 
 def criar_sps(achados, project, prefixo):
-    sp_new = Path(__file__).with_name("sp-new.py")
     res = []
     for i, a in enumerate(achados, 1):
         slug = f"{prefixo}-{i}-{a['tipo']}"
-        r = run_hidden([sys.executable, "-I", str(sp_new), "--project", project, "--slug", slug, "--priority", "P1", "--escopo", a["onde"].split(":")[0]],
+        r = run_hidden(["kf", "sp-new", "--project", project, "--slug", slug, "--priority", "P1", "--escopo", a["onde"].split(":")[0]],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
         res.append((slug, r.returncode == 0))
     return res

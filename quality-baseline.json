@@ -76,9 +76,6 @@
  "core/scripts/painel_backend.py": {
   "PLR0913": 1
  },
- "core/scripts/pr_corpo.py": {
-  "PLR0911": 1
- },
  "core/scripts/pr_watch.py": {
   "PLR0911": 1,
   "PLR0913": 1
@@ -93,9 +90,6 @@
  },
  "core/scripts/sp-handoff.py": {
   "PLR0913": 1
- },
- "core/scripts/sp-new.py": {
-  "PLR0913": 3
  },
  "core/scripts/sp-organize.py": {
   "PLR0911": 1,

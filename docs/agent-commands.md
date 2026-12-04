@@ -4,13 +4,13 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 
 | Command | Arguments | What it does |
 |---|---|---|
-| `/sp [topic]` | topic of the story | Builds a **Super Prompt** (SP = one user story with 8 fixed sections: role, context, objective, success criteria, constraints, seams, steps, done-when). Chains brainstorm, SWOT, grill-me and deep research, then writes it to `sp/TODO` with `sp-new.py`. |
+| `/sp [topic]` | topic of the story | Builds a **Super Prompt** (SP = one user story with 8 fixed sections: role, context, objective, success criteria, constraints, seams, steps, done-when). Chains brainstorm, SWOT, grill-me and deep research, then writes it to `sp/TODO` with `kf sp-new`. |
 | `/michi [--auto] <idea or SP file>` | an idea, or the path of an SP | Runs the whole improvement cycle on one story. |
 | `/sp-list [flags]` | same flags as `sp-list.py` | Lists open stories, then offers a picker to start one. |
 | `/sp-handoff [slug]` | optional slug | Logs progress in the story in Doing, prints the `/michi <path>` to resume, and (if you say yes) clears the context and resumes in the same pane. |
 | `/handoff [slug]` | optional short name | Like `/sp-handoff`, for a free conversation with no story: writes an ephemeral handoff (`handoff.py --write`), and (if you say yes) clears the context; the new session runs `handoff.py --consume`, which prints and deletes it. |
 | `/auditar [rapido|normal|total]` | optional mode | Read-only audit that detects the context (vault, code, story/PR, UI) and reports what is wrong (`auditar.py`); `--criar-sps` turns findings into fix stories; `auditar.py ciclo` loops fix and re-audit until approved. |
-| `/pr-fase` | | Used by the Ship phase (`/kf-ship`): opens the PR from the story, the pen test and the review (`pr_corpo.py`), following the story's `pr:` authorization. |
+| `/pr-fase` | | Used by the Ship phase (`/kf-ship`): opens the PR from the story, the pen test and the review (`kf pr-corpo`), following the story's `pr:` authorization. |
 | `/kf-ship` | | Ships the current branch: test-contract guard (`kf_ship_testes_guard.py`), review loop, PR, CI watch and merge only when green and the project method allows it (`kf pr-fechar`). |
 | `design-system` (skill, by reference) | | Principles, component checklist and a11y rules for a project's `DESIGN.md` and DTCG tokens; pairs with `kaizen ds`. |
 | `/grill-me`, `/dr`, `/dp`, `/da`, `/brainstorm`, `/swot` | topic | The building blocks michi chains; usable alone. |

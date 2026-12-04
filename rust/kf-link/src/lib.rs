@@ -26,13 +26,6 @@ const IGNORAR: [&str; 5] = [
     ".mypy_cache",
 ];
 const FICHEIROS: [&str; 1] = [".claude/modelos.json"];
-const DEFEITOS: [(&str, &str); 4] = [
-    ("userFullName", "the user"),
-    ("userName", "user"),
-    ("agentName", "the agent"),
-    ("agentSlug", "kaizen"),
-];
-
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tipo {
     Link,
@@ -56,55 +49,6 @@ fn sha(b: &[u8]) -> String {
         .iter()
         .map(|x| format!("{x:02x}"))
         .collect()
-}
-
-/// Procura `{{chave}}` em `b` a partir de `i`; devolve (fim, chave).
-fn marcador(b: &[u8], i: usize) -> Option<(usize, &'static str)> {
-    if !b[i..].starts_with(b"{{") {
-        return None;
-    }
-    DEFEITOS.iter().find_map(|(k, _)| {
-        let m = format!("{{{{{k}}}}}");
-        b[i..]
-            .starts_with(m.as_bytes())
-            .then_some((i + m.len(), *k))
-    })
-}
-
-fn tem_marcador(b: &[u8]) -> bool {
-    (0..b.len()).any(|i| marcador(b, i).is_some())
-}
-
-fn valor(cfg: &Value, k: &str, defeito: &str) -> String {
-    match cfg.get(k) {
-        Some(Value::String(s)) if !s.is_empty() => s.clone(),
-        Some(Value::Number(n)) => n.to_string(),
-        _ => defeito.to_string(),
-    }
-}
-
-/// Uma só passagem (o valor de um marcador não é re-expandido).
-pub fn render(dados: &[u8], cfg: &Value) -> Vec<u8> {
-    let mut out = Vec::with_capacity(dados.len());
-    let mut i = 0;
-    while i < dados.len() {
-        match marcador(dados, i) {
-            Some((fim, k)) => {
-                let d = DEFEITOS
-                    .iter()
-                    .find(|(c, _)| *c == k)
-                    .map(|(_, d)| *d)
-                    .unwrap_or("");
-                out.extend_from_slice(valor(cfg, k, d).as_bytes());
-                i = fim;
-            }
-            None => {
-                out.push(dados[i]);
-                i += 1;
-            }
-        }
-    }
-    out
 }
 
 fn ignorado(p: &Path) -> bool {
@@ -172,7 +116,7 @@ pub fn plano(core: &Path) -> Vec<Item> {
     });
     for i in itens.iter_mut() {
         if fs::read(&i.origem)
-            .map(|b| tem_marcador(&b))
+            .map(|b| kf_ligados::has_marker(&b))
             .unwrap_or(false)
         {
             i.tipo = Tipo::Render;
@@ -192,14 +136,6 @@ fn json_map(p: &Path) -> BTreeMap<String, String> {
             .collect(),
         _ => BTreeMap::new(),
     }
-}
-
-fn config(vault: &Path) -> Value {
-    fs::read_to_string(vault.join("kaizen.config.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .filter(|v| v.is_object())
-        .unwrap_or(Value::Object(Default::default()))
 }
 
 fn mesmo(a: &Path, b: &Path) -> bool {
@@ -244,7 +180,7 @@ fn avaliar(
         return "ausente";
     }
     let atual = fs::read(&d).unwrap_or_default();
-    if atual == render(&origem, cfg) {
+    if atual == kf_ligados::render(&origem, cfg) {
         return "ok";
     }
     if conhecidos.get(&i.rel) == Some(&sha(&atual)) {
@@ -257,7 +193,7 @@ fn avaliar(
 fn contexto(core: &Path, vault: &Path) -> (Value, BTreeMap<String, String>, Vec<Item>) {
     let mut conhecidos = json_map(&vault.join(LEGADO));
     conhecidos.extend(json_map(&vault.join(ESTADO)));
-    (config(vault), conhecidos, plano(core))
+    (kf_ligados::config(vault), conhecidos, plano(core))
 }
 
 /// Symlinks para o core que já não apontam para nada nem estão no plano.
@@ -361,7 +297,7 @@ pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
             }
             ligar_fs(&fs::canonicalize(&i.origem)?, &d)?;
         } else {
-            fs::write(&d, render(&fs::read(&i.origem)?, &cfg))?;
+            fs::write(&d, kf_ligados::render(&fs::read(&i.origem)?, &cfg))?;
             novos.insert(i.rel.clone(), sha(&fs::read(&d)?));
         }
         r.alterados.push(i.rel.clone());
@@ -376,13 +312,6 @@ pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
         fs::write(vault.join(ESTADO), t)?;
     }
     Ok(r)
-}
-
-fn pacote() -> PathBuf {
-    match std::env::var("KAIZEN_FLOW_HOME") {
-        Ok(v) if !v.is_empty() => PathBuf::from(v),
-        _ => PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".kaizen-flow"),
-    }
 }
 
 fn raiz_do_cwd() -> PathBuf {
@@ -425,7 +354,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             2,
         );
     }
-    let core = core.unwrap_or_else(|| pacote().join("core"));
+    let core = core.unwrap_or_else(|| kf_ligados::package().join("core"));
     let vault = vault.unwrap_or_else(raiz_do_cwd);
     if !core.is_dir() {
         return (
@@ -464,7 +393,7 @@ mod tests {
     fn render_uma_passagem_com_defeitos() {
         let cfg: Value =
             serde_json::from_str(r#"{"userName":"Ana","agentName":"{{userName}}"}"#).unwrap();
-        let o = render(b"{{userName}} {{agentName}} {{agentSlug}} {{outro}}", &cfg);
+        let o = kf_ligados::render(b"{{userName}} {{agentName}} {{agentSlug}} {{outro}}", &cfg);
         assert_eq!(
             String::from_utf8(o).unwrap(),
             "Ana {{userName}} kaizen {{outro}}"
@@ -562,5 +491,231 @@ mod raiz_tests {
             fs::canonicalize(raiz).unwrap(),
             fs::canonicalize(&base).unwrap()
         );
+    }
+}
+
+#[cfg(test)]
+mod characterization_tests {
+    use super::*;
+
+    fn put(p: &Path, t: &str) {
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, t).unwrap();
+    }
+
+    fn full_vault(base: &Path) -> (PathBuf, PathBuf) {
+        let core = base.join("pkg/core");
+        put(&core.join("scripts/a.py"), "A\n");
+        put(&core.join("scripts/__pycache__/x.pyc"), "junk");
+        put(&core.join("commands/sp.md"), "Hi {{userName}}, I am {{agentName}}\n");
+        put(&core.join("skills/michi/SKILL.md"), "michi\n");
+        put(&core.join("pi/ext.ts"), "ext\n");
+        put(&core.join(".claude/modelos.json"), "{}\n");
+        put(&core.join("knowledge/projects/x.md"), "template\n");
+        let vault = base.join("vault");
+        put(&vault.join("scripts/so_vault.py"), "V\n");
+        put(
+            &vault.join("kaizen.config.json"),
+            r#"{"userName":"Ana","agentName":"Atlas"}"#,
+        );
+        (core, vault)
+    }
+
+    fn args(core: &Path, vault: &Path, flag: &str) -> Vec<String> {
+        vec![
+            flag.to_string(),
+            "--core".to_string(),
+            core.to_string_lossy().into_owned(),
+            "--vault".to_string(),
+            vault.to_string_lossy().into_owned(),
+        ]
+    }
+
+    fn is_link(p: &Path) -> bool {
+        p.symlink_metadata()
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(false)
+    }
+
+    #[test]
+    fn plan_classifies_link_render_and_skips_the_rest() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, _) = full_vault(t.path());
+        let items = plan_map(&core);
+        assert!(items["scripts/a.py"] == Tipo::Link);
+        assert!(items[".claude/commands/sp.md"] == Tipo::Render);
+        assert!(items[".claude/skills/michi/SKILL.md"] == Tipo::Link);
+        assert!(items["pi/ext.ts"] == Tipo::Link);
+        assert!(items[".claude/modelos.json"] == Tipo::Link);
+        assert!(!items
+            .keys()
+            .any(|r| r.contains("pycache") || r.starts_with("knowledge/") || r.contains("so_vault")));
+    }
+
+    fn plan_map(core: &Path) -> BTreeMap<String, Tipo> {
+        plano(core).into_iter().map(|i| (i.rel, i.tipo)).collect()
+    }
+
+    #[test]
+    fn plan_ignores_test_caches() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, _) = full_vault(t.path());
+        for d in [
+            "scripts/.hypothesis/constants",
+            "scripts/.pytest_cache/v",
+            "scripts/.ruff_cache",
+        ] {
+            put(&core.join(d).join("x"), "c");
+        }
+        assert!(!plan_map(&core).keys().any(|r| {
+            r.contains(".hypothesis") || r.contains(".pytest_cache") || r.contains(".ruff_cache")
+        }));
+    }
+
+    #[test]
+    fn apply_links_renders_and_keeps_vault_only_files() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        let r = aplicar(&core, &vault).unwrap();
+        assert!(r.divergentes.is_empty());
+        assert!(is_link(&vault.join("scripts/a.py")));
+        let sp = vault.join(".claude/commands/sp.md");
+        assert!(!is_link(&sp));
+        assert_eq!(fs::read_to_string(&sp).unwrap(), "Hi Ana, I am Atlas\n");
+        assert_eq!(
+            fs::read_to_string(vault.join("scripts/so_vault.py")).unwrap(),
+            "V\n"
+        );
+        assert!(estado(&core, &vault).is_empty());
+    }
+
+    #[test]
+    fn apply_is_idempotent() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        aplicar(&core, &vault).unwrap();
+        let again = aplicar(&core, &vault).unwrap();
+        assert!(again.alterados.is_empty() && again.divergentes.is_empty());
+        assert!(estado(&core, &vault).is_empty());
+    }
+
+    #[test]
+    fn render_regenerates_after_pull_but_never_overwrites_a_vault_edit() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        aplicar(&core, &vault).unwrap();
+        put(&core.join("commands/sp.md"), "v2 {{userName}}\n");
+        assert_eq!(
+            estado(&core, &vault),
+            vec![(".claude/commands/sp.md".to_string(), "desatualizado")]
+        );
+        assert!(aplicar(&core, &vault).unwrap().divergentes.is_empty());
+        let sp = vault.join(".claude/commands/sp.md");
+        assert_eq!(fs::read_to_string(&sp).unwrap(), "v2 Ana\n");
+        fs::write(&sp, "edited by hand\n").unwrap();
+        put(&core.join("commands/sp.md"), "v3\n");
+        assert_eq!(
+            aplicar(&core, &vault).unwrap().divergentes,
+            vec![".claude/commands/sp.md"]
+        );
+        assert_eq!(fs::read_to_string(&sp).unwrap(), "edited by hand\n");
+    }
+
+    #[test]
+    fn identical_copy_becomes_a_link_and_a_divergent_one_stays() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        put(&vault.join("scripts/a.py"), "A\n");
+        put(&vault.join(".claude/skills/michi/SKILL.md"), "changed\n");
+        let r = aplicar(&core, &vault).unwrap();
+        assert!(is_link(&vault.join("scripts/a.py")));
+        assert_eq!(r.divergentes, vec![".claude/skills/michi/SKILL.md"]);
+    }
+
+    #[test]
+    fn divergent_file_is_reported_and_left_alone() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        put(&vault.join("scripts/a.py"), "edited in the vault\n");
+        assert_eq!(
+            estado(&core, &vault)
+                .into_iter()
+                .find(|(k, _)| k == "scripts/a.py")
+                .map(|(_, v)| v),
+            Some("divergente")
+        );
+        aplicar(&core, &vault).unwrap();
+        assert!(!is_link(&vault.join("scripts/a.py")));
+    }
+
+    #[test]
+    fn old_copy_from_the_legacy_manifest_is_replaced() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        put(&vault.join("scripts/a.py"), "A old\n");
+        let h = sha(b"A old\n");
+        put(
+            &vault.join(LEGADO),
+            &format!("{{\"scripts/a.py\":\"{h}\"}}"),
+        );
+        assert!(aplicar(&core, &vault).unwrap().divergentes.is_empty());
+        assert!(is_link(&vault.join("scripts/a.py")));
+    }
+
+    #[test]
+    fn orphan_link_is_removed() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        aplicar(&core, &vault).unwrap();
+        fs::remove_file(core.join("scripts/a.py")).unwrap();
+        assert_eq!(
+            estado(&core, &vault),
+            vec![("scripts/a.py".to_string(), "orfao")]
+        );
+        aplicar(&core, &vault).unwrap();
+        assert!(vault.join("scripts/a.py").symlink_metadata().is_err());
+    }
+
+    #[test]
+    fn render_replaced_by_a_symlink_is_divergent() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        aplicar(&core, &vault).unwrap();
+        let d = vault.join(".claude/commands/sp.md");
+        fs::remove_file(&d).unwrap();
+        ligar_fs(&core.join("commands/sp.md"), &d).unwrap();
+        let state: BTreeMap<_, _> = estado(&core, &vault).into_iter().collect();
+        assert_eq!(state[".claude/commands/sp.md"], "divergente");
+    }
+
+    #[test]
+    fn cli_check_and_apply_return_the_expected_rc_and_output() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        let (out, _, rc) = run(&args(&core, &vault, "--check"));
+        assert_eq!(rc, 1);
+        assert!(out.contains("ausente: scripts/a.py"));
+        let (out, _, rc) = run(&args(&core, &vault, "--apply"));
+        assert_eq!(rc, 0);
+        assert!(out.contains("alterados:"));
+        assert_eq!(run(&args(&core, &vault, "--check")).2, 0);
+    }
+
+    #[test]
+    fn cli_missing_core_returns_2() {
+        let t = tempfile::tempdir().unwrap();
+        let (_, vault) = full_vault(t.path());
+        let missing = t.path().join("nope");
+        assert_eq!(run(&args(&missing, &vault, "--check")).2, 2);
+    }
+
+    #[test]
+    fn cli_apply_returns_1_with_a_divergent_file() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        put(&vault.join(".claude/skills/michi/SKILL.md"), "changed\n");
+        let (out, _, rc) = run(&args(&core, &vault, "--apply"));
+        assert_eq!(rc, 1);
+        assert!(out.contains("divergente (editado no vault"));
     }
 }

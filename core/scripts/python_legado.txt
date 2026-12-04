@@ -37,16 +37,13 @@ modelos.py
 open-doc.py
 painel_backend.py
 parity.py
-sp-aprovar.py
 sp-autor.py
 sp-cobertura-diff.py
 sp-envelhecer.py
-sp-execucao.py
 sp-fechar.py
 sp-gates.py
 sp-handoff.py
 sp-metricas.py
-sp-new.py
 sp-organize.py
 sp-provas.py
 sp-revisor.py

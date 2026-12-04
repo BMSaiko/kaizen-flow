@@ -1,0 +1,68 @@
+use crate::sp_list::{collect, Sp};
+use regex::Regex;
+use std::path::{Path, PathBuf};
+
+const FRAGMENT_MIN: usize = 6;
+
+fn file_name(r: &str) -> &str {
+    r.split('/').rfind(|p| !p.is_empty() && *p != ".").unwrap_or("")
+}
+
+fn strip_date(s: &str) -> String {
+    Regex::new(r"-\d{4}-\d{2}-\d{2}$").expect("valid regex").replace(s, "").into_owned()
+}
+
+fn project_ok(sp: &Sp, project: &str) -> bool {
+    if project.is_empty() {
+        return true;
+    }
+    let p = project.replace('\\', "/");
+    let p = p.trim_matches('/');
+    sp.project == p || format!("/{}", sp.path.to_string_lossy().replace('\\', "/")).contains(&format!("/{p}/sp/"))
+}
+
+fn fragment<'a>(sps: &[&'a Sp], base: &str) -> Vec<&'a Sp> {
+    let dated = Regex::new(r"\d{4}-\d{2}-\d{2}").expect("valid regex");
+    if base.chars().count() < FRAGMENT_MIN || base.contains('/') || dated.is_match(base) {
+        return Vec::new();
+    }
+    sps.iter().copied().filter(|s| s.slug.contains(base)).collect()
+}
+
+pub fn find<'a>(sps: &'a [Sp], r: &str, project: &str) -> Vec<&'a Sp> {
+    let name = file_name(r);
+    let base = name.strip_suffix(".md").unwrap_or(name);
+    let ok: Vec<&Sp> = sps.iter().filter(|s| project_ok(s, project)).collect();
+    let exact: Vec<&Sp> = ok.iter().copied().filter(|s| s.slug == r || s.slug == base).collect();
+    if !exact.is_empty() {
+        return exact;
+    }
+    let bare = strip_date(base);
+    let matched: Vec<&Sp> = ok
+        .iter()
+        .copied()
+        .filter(|s| s.slug == bare || (bare == base && strip_date(&s.slug) == base))
+        .collect();
+    if matched.is_empty() {
+        fragment(&ok, base)
+    } else {
+        matched
+    }
+}
+
+pub struct Located {
+    pub sps: Vec<Sp>,
+    pub slug: String,
+}
+
+pub fn locate(root: &Path, r: &str) -> Located {
+    let mut warnings = String::new();
+    let sps = collect(root, true, &mut warnings);
+    let slug = crate::sp_resumo::normalize_ref(&sps, r);
+    Located { sps, slug }
+}
+
+pub fn default_root() -> PathBuf {
+    let repo = crate::sp_report::toplevel().unwrap_or_else(|| PathBuf::from("."));
+    crate::sp_report::sp_root_of(&repo)
+}
