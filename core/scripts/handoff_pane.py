@@ -1,8 +1,8 @@
-"""Primitivas partilhadas pelos dois handoffs (`sp-handoff.py` e `handoff.py`): painel, teclas, envio e lançamento.
+"""Primitivas partilhadas pelo handoff Python que resta (`sp-handoff.py --spawn`, `michi_handoff_auto.py go`, `handoff_spawn.py`): painel, teclas, envio e lançamento.
 
 Sem lógica de SP nem de ficheiros de handoff: só falar com o multiplexer (wezterm, tmux) ou a área de transferência.
 
-Uso: módulo importado por handoff.py e sp-handoff.py; sem execução direta
+Uso: módulo importado por sp-handoff.py, handoff_spawn.py e michi_handoff_auto.py; sem execução direta
 rc: n/a
 """
 import json
@@ -127,7 +127,7 @@ def socket_env(sock, env=None):
 def pane_exists(pane, run=run_hidden, env=None, retoma=None):
     """Confere que o painel existe no GUI de `env`; `retoma` (ficheiro) acrescenta a retoma manual à mensagem."""
     if not any(str(p.get("pane_id")) == str(pane) for p in _lista(run, env)):
-        dica = (f': retoma à mão numa sessão nova com `python -I scripts/handoff.py --consume "{retoma}"`'
+        dica = (f': retoma à mão numa sessão nova com `kf handoff --consume "{retoma}"`'
                 if retoma else "")
         raise HandoffError(f"painel {pane} não existe no WezTerm (janela fechada?){dica}")
 

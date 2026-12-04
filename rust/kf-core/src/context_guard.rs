@@ -457,7 +457,7 @@ fn loops_ativos(ctx: &Ctx, session: &Value) -> Vec<String> {
 
 fn limite_loop(tokens: i128, limit: i128, nome: &str) -> String {
     format!(
-        "[context-guard] Contexto {} >= limite {} com o loop /{nome} ativo. Acaba a ação em curso (nunca a meio de uma edição ou teste) e passa o loop à sessão nova com a skill ronda-handoff (`ronda_handoff.py --loop {nome}`, em modo automático, sem perguntar). Num loop só este handoff vale. Não repitas este aviso.",
+        "[context-guard] Contexto {} >= limite {} com o loop /{nome} ativo. Acaba a ação em curso (nunca a meio de uma edição ou teste) e passa o loop à sessão nova com a skill ronda-handoff (`kf ronda-handoff --loop {nome}`, em modo automático, sem perguntar). Num loop só este handoff vale. Não repitas este aviso.",
         k(tokens),
         k(limit)
     )
@@ -465,8 +465,8 @@ fn limite_loop(tokens: i128, limit: i128, nome: &str) -> String {
 
 fn limite_texto(tokens: i128, limit: i128, sp: Option<&str>) -> String {
     let action = match sp {
-        Some(sp) => format!("corre `/reflect fase {}` e só depois /sp-handoff em modo automático:\nsem perguntar, com `sp-handoff.py --launch {sp} --auto` (num SP, só sp-handoff; sem a linha Reflect da fase recusa).", path_stem(sp)),
-        None => "corre /handoff em modo automático:\nsem perguntar, escreve o handoff e lança-o com `handoff.py --launch <ficheiro> --auto`.".to_string(),
+        Some(sp) => format!("corre `/reflect fase {}` e só depois /sp-handoff em modo automático:\nsem perguntar, com `kf sp-handoff --launch {sp} --auto` (num SP, só sp-handoff; sem a linha Reflect da fase recusa).", path_stem(sp)),
+        None => "corre /handoff em modo automático:\nsem perguntar, escreve o handoff e lança-o com `kf handoff --launch <ficheiro> --auto`.".to_string(),
     };
     format!("[context-guard] Contexto {} >= limite {}. Acaba o passo em curso (nunca a meio de uma edição ou teste) e {action} Não repitas este aviso.", k(tokens), k(limit))
 }
@@ -519,7 +519,7 @@ fn michi_start(ctx: &Ctx, session: &str, payload: &Value, tokens: i128) -> R<Opt
     }
     let target = target.unwrap_or_else(|| "o SP indicado".into());
     let text = format!(
-        "[context-guard] /michi arrancou com contexto {} >= {}. Não comeces o ciclo aqui: corre já /sp-handoff em modo automático sem perguntar (`sp-handoff.py --launch <SP> --auto`, SP: {target}) para retomar numa sessão nova. Se ainda não há SP em Doing, passa-o a Doing primeiro. Não repitas este aviso.",
+        "[context-guard] /michi arrancou com contexto {} >= {}. Não comeces o ciclo aqui: corre já /sp-handoff em modo automático sem perguntar (`kf sp-handoff --launch <SP> --auto`, SP: {target}) para retomar numa sessão nova. Se ainda não há SP em Doing, passa-o a Doing primeiro. Não repitas este aviso.",
         k(tokens),
         k(limit)
     );
@@ -533,7 +533,7 @@ fn handoff_feito(transcript: &str) -> R<bool> {
     };
     let has = |raw: &[u8], needle: &[u8]| raw.windows(needle.len()).any(|w| w == needle);
     for raw in &lines {
-        if !(has(raw, b"handoff.py") && has(raw, b"--launch") && has(raw, b"\"tool_use\"")) {
+        if !(has(raw, b"handoff") && has(raw, b"--launch") && has(raw, b"\"tool_use\"")) {
             continue;
         }
         let Ok(v) = serde_json::from_slice::<Value>(raw) else {
@@ -564,7 +564,7 @@ fn handoff_feito(transcript: &str) -> R<bool> {
                 Some(_) => return Err(Fatal), // `.get` num não-dict: AttributeError no `.py`
             };
             if let Some(cmd) = input.and_then(|o| o.get("command")).and_then(Value::as_str) {
-                if cmd.contains("handoff.py") && cmd.contains("--launch") {
+                if cmd.contains("handoff") && cmd.contains("--launch") {
                     return Ok(true);
                 }
             }
@@ -984,7 +984,7 @@ mod tests {
         let esc = &esc[1..esc.len() - 1];
         assert!(
             out.contains("/reflect fase meu-sp")
-                && out.contains(&format!("sp-handoff.py --launch {} --auto", esc))
+                && out.contains(&format!("kf sp-handoff --launch {} --auto", esc))
         );
         let r2 = tmp();
         let c2 = ctx(&r2);
@@ -1068,7 +1068,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(
-            out.contains("loop /ronda ativo") && out.contains("ronda_handoff.py --loop ronda"),
+            out.contains("loop /ronda ativo") && out.contains("kf ronda-handoff --loop ronda"),
             "{out}"
         );
     }

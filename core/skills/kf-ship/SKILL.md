@@ -22,7 +22,7 @@ Chamado pela fase 9 «Ship» do michi. Os testes são o contrato: o {{userName}}
 5. **Vigia e merge**: `kf pr-fechar <nº> --repo <repo>` (vigia com `pr_watch.py` e faz merge só com checks verdes e permissão do método; nunca `--admin`, nunca force).
 6. **Report** numa linha por desfecho:
 
-| rc `kf pr-fechar` | Desfecho | Próximo passo |
+| rc `pr_fechar` | Desfecho | Próximo passo |
 |---|---|---|
 | 0 | merged | limpar o ramo/worktree |
 | 10 | pronto, sem permissão de merge | pedir merge ao {{userName}} |
@@ -38,4 +38,4 @@ Merge negado pelo harness (classificador do modo auto ou permissão recusada), m
 - Nunca editar testes existentes para remover asserts ou apagar testes (a guarda falha).
 - Nunca `Co-Authored-By` nem «Generated with» em commits ou PRs.
 
-Testes: `python -m pytest scripts/test_kf_ship_testes_guard.py scripts/test_pr_fechar_cli.py -q`.
+Testes: `python -m pytest scripts/test_kf_ship_testes_guard.py core/scripts/test_pr_fechar_cli.py -q`.
