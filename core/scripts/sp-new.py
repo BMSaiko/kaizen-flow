@@ -482,6 +482,7 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.path.insert(0, str(__import__("pathlib").Path(__import__("os").path.abspath(__file__)).parent))
-    import subprocess
+    import kf_errlog
     import kaizen_engine as _engine
-    sys.exit(subprocess.run([_engine._kf(), "sp-new", *sys.argv[1:]]).returncode)
+    import subprocess
+    sys.exit(kf_errlog.executar("sp-new", lambda: subprocess.run([_engine._kf(), "sp-new", *sys.argv[1:]]).returncode))
