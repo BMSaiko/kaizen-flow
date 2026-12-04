@@ -34,7 +34,7 @@ function programa(sb) {
   const api = slugs.find((s) => s.startsWith("api-"));
   const ui = slugs.find((s) => s.startsWith("ui-"));
   assert.ok(mae && api && ui, `programa incompleto: ${slugs}`);
-  for (const s of [api, ui]) ok(sb.py("sp-aprovar.py", s, "--rondas", "1"), `aprovar ${s}`);
+  for (const s of [api, ui]) ok(sb.kf("sp-aprovar", s, "--rondas", "1"), `aprovar ${s}`);
   return { mae, api, ui, dir };
 }
 
@@ -327,10 +327,23 @@ test("UC-025 sp-handoff regista o progresso e prepara a retoma", T, comSandbox({
 
 test("UC-026 sp-execucao grava sequencial ou paralelo na mãe", T, comSandbox({}, (sb) => {
   const { mae, dir } = programa(sb);
-  assert.match(sb.py("sp-execucao.py", mae).out, /por escolher/);
-  ok(sb.py("sp-execucao.py", mae, "paralelo"), "gravar");
+  assert.match(sb.kf("sp-execucao", mae).out, /por escolher/);
+  ok(sb.kf("sp-execucao", mae, "paralelo"), "gravar");
   assert.match(fs.readFileSync(path.join(dir, `${mae}.md`), "utf8"), /execucao: paralelo/);
-  assert.match(sb.py("sp-execucao.py", mae).out, /paralelo/);
+  assert.match(sb.kf("sp-execucao", mae).out, /paralelo/);
+}));
+
+test("EC-034 sp-aprovar preserva CRLF e é idempotente", T, comSandbox({}, (sb) => {
+  const { rel } = novoSp(sb);
+  const abs = path.join(sb.dir, rel);
+  fs.writeFileSync(abs, fs.readFileSync(abs, "utf8").replace(/\r?\n/g, "\r\n"));
+  const slug = path.basename(rel, ".md");
+  ok(sb.kf("sp-aprovar", slug, "--rondas", "1"), "aprovar");
+  const um = fs.readFileSync(abs, "utf8");
+  ok(sb.kf("sp-aprovar", slug, "--rondas", "1"), "aprovar de novo");
+  const dois = fs.readFileSync(abs, "utf8");
+  assert.strictEqual(um, dois);
+  assert.ok(!/[^\r]\n/.test(dois), "só CRLF");
 }));
 
 test("UC-027 kaizen catalog mede EC e UC", T, comSandbox({ init: false }, (sb) => {

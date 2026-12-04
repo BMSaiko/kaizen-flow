@@ -11,7 +11,6 @@ core/scripts/kf-bench.py
 core/scripts/kf_ligados.py
 core/scripts/open-doc.py
 core/scripts/sp-escalao.py
-core/scripts/sp-execucao.py
 core/scripts/sp-prova.py
 core/scripts/sp-validate-hook.py
 core/scripts/sp_aprovacao.py
