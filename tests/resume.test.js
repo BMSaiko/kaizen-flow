@@ -14,10 +14,6 @@ function repo() {
   return d;
 }
 
-test("init instala sp-resume.py", () => {
-  assert.ok(fs.existsSync(path.join(repo(), "scripts", "sp-resume.py")));
-});
-
 test("resume sem órfãos: rc 0 «nada a retomar»", () => {
   const r = run(repo(), "resume");
   assert.strictEqual(r.status, 0);

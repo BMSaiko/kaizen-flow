@@ -54,4 +54,11 @@ function dispatch(cmd, args = [], env = process.env) {
   return py([r.script, ...args], process.cwd());
 }
 
-module.exports = { PY_SCRIPTS, rustEnabled, findBinary, resolve, dispatch };
+function dispatchRust(cmd, args = [], env = process.env, cwd = process.cwd()) {
+  const bin = findBinary(env);
+  if (!bin) { console.error("erro: falta o binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)"); return 1; }
+  const out = spawnSync(bin, [cmd, ...args], { stdio: "inherit", env, cwd });
+  return out.status === null ? 1 : out.status;
+}
+
+module.exports = { PY_SCRIPTS, rustEnabled, findBinary, resolve, dispatch, dispatchRust };
