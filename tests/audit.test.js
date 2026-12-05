@@ -42,3 +42,11 @@ test("ignora node_modules e .git", () => {
   fs.writeFileSync(path.join(d, "node_modules", "x.md"), "bruno");
   assert.deepStrictEqual(audit(d), []);
 });
+
+test("cabeçalho TOML [[bin]] não é wikilink, mas [[nota]] num .toml sim", () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, "Cargo.toml"), "[[bin]]\nname = \"x\"\n");
+  assert.deepStrictEqual(audit(d), []);
+  fs.writeFileSync(path.join(d, "Cargo.toml"), "note = \"see [[note]]\"\n");
+  assert.deepStrictEqual(audit(d).map((h) => h.pattern), ["wikilink"]);
+});

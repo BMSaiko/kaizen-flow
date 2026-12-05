@@ -14,6 +14,7 @@ const PATTERNS = [
   { name: "token", re: /\b(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,})/ },
   { name: "private-key", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
 ];
+const TOML_TABLE = /^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$/;
 const SKIP_DIRS = new Set([".git", "node_modules", "target"]);
 // o próprio auditor e o seu teste contêm os padrões por definição; Cargo.lock usa [[package]] (TOML)
 const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock"]);
@@ -33,7 +34,8 @@ function audit(root) {
       const buf = fs.readFileSync(p);
       if (buf.includes(0)) continue;
       buf.toString("utf8").split(/\r?\n/).forEach((line, i) => {
-        for (const { name, re } of PATTERNS) if (re.test(line)) hits.push({ file: rel, line: i + 1, pattern: name });
+        const tomlTable = rel.endsWith(".toml") && TOML_TABLE.test(line);
+        for (const { name, re } of PATTERNS) if (!(tomlTable && name === "wikilink") && re.test(line)) hits.push({ file: rel, line: i + 1, pattern: name });
       });
     }
   })(root);
