@@ -25,11 +25,7 @@ kf_rust_latencia.py
 kf_rust_metricas.py
 kf_shim.py
 kf_ship_testes_guard.py
-kf_term_arranque.py
-kf_term_limpar.py
-kf_term_ls.py
 loop_estado.py
-michi_handoff_auto.py
 modelos.py
 open-doc.py
 painel_backend.py

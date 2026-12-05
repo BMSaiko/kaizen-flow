@@ -55,7 +55,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-019 | PR merge hits a conflict | rc 12 and no merge; the conflict is reported | testes-falha-90 | `core/scripts/test_pr_fechar_cli.py::test_conflito_rc12_bloqueia_logo` |
 | EC-020 | Story branch is behind the main branch | `kf sp-estado` warns and says to merge the main branch first | preflight-erros-ux | `core/scripts/test_sp_estado_cli.py::test_avisa_ramo_atras_de_master` |
 | EC-021 | Story left in Doing with no live pane (orphan) | it is listed as a resume candidate | resume-orfaos | `core/scripts/test_sp_resume_cli.py::test_ec_021_orfao_e_candidato_a_retoma` |
-| EC-022 | Cleanup finds a dirty worktree | the worktree and its pane are never closed | resume-orfaos | `core/scripts/test_kf_term_limpar.py::test_planear_nunca_fecha_vivo_ativo_nem_worktree_suja_nem_proprio` |
+| EC-022 | Cleanup finds a dirty worktree | the worktree and its pane are never closed | resume-orfaos | `rust/kf-vault/src/cmd/term.rs::own_active_dirty_and_unreadable_are_protected` |
 | EC-023 | A stale copy of the story is left in TODO after it is closed | closing removes the copy | resume-orfaos | `core/scripts/test_kf_sp_move.py::test_copia_em_todo_e_removida_ao_fechar` |
 | EC-024 | Agent starts writing while the main checkout is not on the main branch | a preflight refuses and prints the command that fixes it | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_024_checkout_principal_fora_do_ramo_principal` |
 | EC-040 | Story worktree has uncommitted changes when a run starts | the preflight lists the dirty files with EC-040 and proposes `git stash push -u -m <tag>`; nothing is changed without `--fix` and confirmation | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_040_arvore_suja_lista_ficheiros_sem_alterar` |
@@ -69,7 +69,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
 | EC-025 | The terminal GUI socket recorded for handoff is dead | the most recent live socket is used | resume-orfaos | `rust/kf-vault/src/cmd/handoff_pane.rs::live_socket_dead_current_picks_most_recent_live` |
-| EC-026 | Multiplexer times out when listing panes | a warning, and the list is shown with liveness unknown | preflight-erros-ux | `core/scripts/test_kf_term_ls.py::test_backend_timeout_avisa_e_lista` |
+| EC-026 | Multiplexer times out when listing panes | a warning, and the list is shown with liveness unknown | preflight-erros-ux | `rust/kf-orq/tests/term_ls.rs::backend_error_and_timeout_warn_and_still_list` |
 | EC-045 | `git` or Python is not on PATH | the preflight reports EC-045 with what is missing and how to install it; rc 1 | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_045_git_ausente_diz_como_instalar` |
 | EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kaizen doctor` reports them in one EC-047 message with rc 1 and proposes `kaizen doctor --fix`; nothing is overwritten | preflight-erros-ux | `tests/cli-hardening.test.js::doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix` |
 | EC-050 | A named pane is gone (closed or machine restarted) while its name is still registered | the name is pruned on the next read and no longer resolves; reopening the same slug gets the same name back | testes-falha-90 | `core/scripts/test_kf_nomes.py::test_poda_panes_mortos_na_leitura` |

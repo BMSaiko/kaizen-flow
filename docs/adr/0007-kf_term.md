@@ -1,4 +1,4 @@
-# ADR 0007: família `kf_term_*`: fica em Python
+# ADR 0007: família `kf_term_*`: fica em Python (superado pelo ADR 0011: portado para `kf term`)
 
 **Estado:** aceite (2026-11-28), parcial por [ADR 0010](0010-remover-factory-orquestracao.md) (2026-11-30) · **Contexto:** SP `kaizenflow-rust-orquestracao-decisao-2026-11-27`, fecho do programa de migração por fronteira de processo.
 

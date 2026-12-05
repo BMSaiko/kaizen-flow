@@ -71,13 +71,9 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
 | `kf_release.py` | rust | 3e5c3b5e5dd23ac5e30e624d86173d7fb3e370d171db98d52bb4af0d8358968d | portado em `kf release plan, prepare, publish` (crate `kf-orq`, paridade 15 casos com repos git reais e `gh` falso: `core/scripts/test_orq_release_paridade.py`); `.py` é shim `kf_shim` |
 | `kf_ship_testes_guard.py` | python |  |  |
-| `kf_term_arranque.py` | python |  | cola interativa sobre `painel_backend`/`sp_painel_estado` (Python); fica em Python, ver `docs/contratos-orquestracao.md` |
-| `kf_term_limpar.py` | python |  | cola interativa sobre `painel_backend`/`sp_painel_estado` (Python); fica em Python, ver `docs/contratos-orquestracao.md` |
-| `kf_term_ls.py` | python |  | cola interativa sobre `painel_backend`/`sp_painel_estado` (Python); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `kf_version.py` | rust | cce2e4bcd9bbe32de9037ae931345100665f5446d7f268b1a9c637912652b83a | portado em `kf version` (`kf-core`); paridade pelo canário `test_parity.py::test_caso_version_py_vs_kf_real` (1 caso: a função só lê `package.json`); `KF_RS=version`; `.py` é shim `kf_shim` |
 | `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard, handoff e handoff_resume (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
 | `michi-checkpoint.py` | rust | 1b4004ab9884405ebaa8c6b2a19e04684a794348f43e7465c31332d20c750ff7 | portado em `kf michi-checkpoint` (crate `kf-michi`, paridade 24 cenários em repos git reais: rc, stdout, store e árvore); `KF_RS=michi-checkpoint`; `.py` é shim `kf_shim` |
-| `michi_handoff_auto.py` | python |  |  |
 | `modelos.py` | python |  | biblioteca: fica em Python (ADR 0009); crate `kf-modelos` (`pi_cmd`, `endpoint_env`, `contexto_efetivo`); só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  | orquestração de painéis (subprocess/WezTerm/tmux/herdr/background, ADR 0001); 40+ importadores em caminho quente; fica Python, ver `docs/contratos-orquestracao.md` |
@@ -123,7 +119,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 ## Decisão final da orquestração
 
-As famílias `painel_backend`, `wez`, `handoff*`, `herdr_*` e `kf_term_*` **ficam em Python** (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
+As famílias `painel_backend`, `wez`, `handoff*` e `herdr_*` **ficam em Python**; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
 
 ## Shim `kf_shim` (12 scripts `rust`, 2026-11-29)
 

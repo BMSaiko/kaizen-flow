@@ -26,7 +26,7 @@ test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => 
 test("init instala os scripts de term (wez, painel_backend, open-doc)", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-term-"));
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
-  for (const f of ["wez.py", "painel_backend.py", "open-doc.py", "kf_term_ls.py", "kf_term_arranque.py", "kf_term_limpar.py", "wez-layouts/dev.json"]) {
+  for (const f of ["wez.py", "painel_backend.py", "open-doc.py", "wez-layouts/dev.json"]) {
     assert.ok(fs.existsSync(path.join(d, "scripts", f)), f);
   }
 });

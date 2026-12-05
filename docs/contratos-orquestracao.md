@@ -19,7 +19,7 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 - Erros: `HerdrErro{code,msg}` (`sem_herdr`, `resposta_vazia` ou o `code` do herdr); `json` devolve `{}` em falha; `out` falha com rc≠0.
 - Paridade: testes Rust com herdr falso espelham `test_herdr_ops.py`; só passa a `em-migração` quando um consumidor Rust a usar.
 
-## Grupo terminal: `kf_term_*` (decisão: fica `python`)
+## Grupo terminal: `kf_term_*` (portado para `kf term`, ADR 0011)
 
 - `kf_term_ls|limpar|arranque` são cola interativa (`input()`, confirmações) sobre `painel_backend`, `sp_painel_estado`, `kaizen_engine` e `kf_nomes`, todos Python (ADR 0001, 0007, 0008). Portar sem essas bibliotecas obrigava a reimplementá-las ou a chamar o Python por processo em cada passo: custo sem ganho.
 - Contrato de superfície (a preservar): `ls [--json] [--fila F]`, `limpar|retomar [--apply] [--sim] [--slug S]`, `arranque [--slug S] [--sim]`; rc 0 ok, 1 falha de backend/estado, 2 uso.
