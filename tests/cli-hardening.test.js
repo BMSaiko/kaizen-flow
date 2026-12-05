@@ -2,13 +2,13 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
+const { mkTmp } = require("./helpers/tmpdirs");
 const { spawnSync } = require("child_process");
 
 const { BIN, kaizen } = require("./helpers/sandbox");
 const run = (...a) => kaizen(a);
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-hard-"));
+const tmp = () => mkTmp("kaizen-hard-");
 
 test("harness inválido ou em falta aborta sem escrever", () => {
   const d = tmp();

@@ -2,12 +2,12 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
+const { mkTmp } = require("./helpers/tmpdirs");
 const { spawnSync } = require("child_process");
 
 const KZ = path.join(__dirname, "..", "bin", "kaizen.js");
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-cfg-"));
+const tmp = () => mkTmp("kaizen-cfg-");
 const init = (d) => spawnSync("node", [KZ, "init", d, "--harness", "agents-md"], { encoding: "utf8" });
 const has = (d, rel) => fs.existsSync(path.join(d, rel));
 

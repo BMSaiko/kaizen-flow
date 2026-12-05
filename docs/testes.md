@@ -1,6 +1,6 @@
 # Testes
 
-`npm test` corre tudo num só comando (`bin/run-tests.js`):
+`npm test` corre tudo num só comando (`rust/kf-testrun`):
 
 1. JS: `node --test tests/*.test.js`
 2. Python: `python -m pytest -q tests core/scripts` (pytest tem de estar instalado; sem ele o comando falha com mensagem clara)
@@ -31,7 +31,7 @@ O workflow reutilizável `.github/workflows/test.yml` corre `kaizen audit .` e `
 
 ## Limiar de cobertura
 
-O limiar vive em `package.json` (`coverageThreshold`): `js.lines` (linhas, `--experimental-test-coverage`) e `python.lines` (`--cov-fail-under` do `pytest-cov`). Valores iniciais = cobertura medida em 2026-11-09, arredondada para baixo: JS 70 % (70,38), Python 90 % (90,74). `bin/run-tests.js` aplica-os só com `KAIZEN_COVERAGE=1`, por isso falha no job `coverage` e não nos testes locais normais.
+O limiar vive em `package.json` (`coverageThreshold`): `js.lines` (linhas, `--experimental-test-coverage`) e `python.lines` (`--cov-fail-under` do `pytest-cov`). Valores iniciais = cobertura medida em 2026-11-09, arredondada para baixo: JS 70 % (70,38), Python 90 % (90,74). `rust/kf-testrun` aplica-os só com `KAIZEN_COVERAGE=1`, por isso falha no job `coverage` e não nos testes locais normais.
 
 Regra de subida:
 
@@ -64,7 +64,7 @@ Correr só estes: `node --test tests/e2e-use-cases.test.js` (cerca de 15 s); um 
 
 - verba por chamada 60 s e teto do teste 3× para ser o `correr()` a falar primeiro e dizer o quê;
 - `correr()` e `lancarPy()` prefixam `out` com `TIMEOUT <ms> <cmd> <args>` (ou `MORTO <sinal>`) quando o filho não saiu por si — nunca fica só o `null`;
-- `limpar()` tenta 3× com `maxRetries: 10, retryDelay: 200` e só engole transitórios (`EBUSY`, `EPERM`, `ENOTEMPTY`, `EMFILE`, `ENFILE`), com aviso (o tmpdir é apagado à saída por `bin/run-tests.js`); qualquer outro erro — caminho, permissões — continua a aparecer.
+- `limpar()` tenta 3× com `maxRetries: 10, retryDelay: 200` e só engole transitórios (`EBUSY`, `EPERM`, `ENOTEMPTY`, `EMFILE`, `ENFILE`), com aviso (o tmpdir é apagado à saída por `rust/kf-testrun`); qualquer outro erro — caminho, permissões — continua a aparecer.
 
 ## `kaizen quality` e branch protection
 

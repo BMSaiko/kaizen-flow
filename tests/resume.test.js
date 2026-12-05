@@ -1,15 +1,14 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const fs = require("fs");
 const os = require("os");
-const path = require("path");
+const { mkTmp } = require("./helpers/tmpdirs");
 
 const { BIN, kaizen } = require("./helpers/sandbox");
 const run = (cwd, ...a) => kaizen(a, { cwd });
 
 function repo() {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-resume-"));
+  const d = mkTmp("kaizen-resume-");
   assert.strictEqual(run(d, "init", d, "--harness", "claude").status, 0);
   return d;
 }

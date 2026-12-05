@@ -2,8 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
+const { mkTmp } = require("./helpers/tmpdirs");
 const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -20,14 +20,14 @@ test("kaizen catalog --check valida o catálogo do repo", () => {
 });
 
 test("kaizen catalog --check falha com catálogo inexistente", () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-catalog-"));
+  const d = mkTmp("kaizen-catalog-");
   const r = kaizen(["--check", "--file", path.join(d, "nao-existe.json")]);
   assert.strictEqual(r.status, 1);
   assert.match(r.stderr, /catálogo não encontrado/);
 });
 
 test("kaizen catalog --check falha com ID duplicado", () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-catalog-"));
+  const d = mkTmp("kaizen-catalog-");
   const f = path.join(d, "catalogo.json");
   const cat = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "catalogo.json"), "utf8"));
   cat.edge_cases.push({ ...cat.edge_cases[0] });
