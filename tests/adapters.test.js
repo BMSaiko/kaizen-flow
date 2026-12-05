@@ -76,7 +76,7 @@ test("harness desconhecido dá erro", () => {
 test("codex e agents-md avisam como fazer handoff sem hook de contexto", () => {
   for (const h of ["codex", "agents-md"]) {
     const { agents } = require(`../adapters/${h}`).render(loadCore());
-    assert.ok(agents.includes("sp-handoff.py --launch"));
+    assert.ok(agents.includes("sp-handoff --launch"));
   }
 });
 
@@ -86,7 +86,7 @@ test("opencode: skills em .opencode/skills, comandos em .opencode/commands, bloc
   assert.ok(files.some((f) => f.path === ".opencode/commands/sp.md"));
   assert.ok(files.some((f) => f.path === "scripts/sp-list.py"));
   assert.ok(agents.includes(".opencode/skills/michi/SKILL.md"));
-  assert.ok(agents.includes("sp-handoff.py --launch"));
+  assert.ok(agents.includes("sp-handoff --launch"));
 });
 
 test("cursor: skills em .cursor/skills, regra .mdc sempre aplicada, sem AGENTS.md", () => {
@@ -100,7 +100,7 @@ test("cursor: skills em .cursor/skills, regra .mdc sempre aplicada, sem AGENTS.m
   assert.ok(t.startsWith("---" + String.fromCharCode(10)));
   assert.ok(t.includes("alwaysApply: true"));
   assert.ok(t.includes(".cursor/skills/michi/SKILL.md"));
-  assert.ok(t.includes("sp-handoff.py --launch"));
+  assert.ok(t.includes("sp-handoff --launch"));
   assert.strictEqual(agents, undefined);
 });
 

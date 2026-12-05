@@ -1,15 +1,15 @@
 # Handoff
 
-`sp-handoff.py` moves a story to a fresh context without losing the thread. `kaizen init` installs the script and the `/sp-handoff` command (or prompt) for each harness.
+`kf sp-handoff` moves a story to a fresh context without losing the thread. `kaizen init` installs the command and the `/sp-handoff` command (or prompt) for each harness.
 
 ```sh
-python scripts/sp-handoff.py --resolve [SLUG]            # find the story in Doing
-python scripts/sp-handoff.py --write PATH [--file BODY]  # log progress in the story
-python scripts/sp-handoff.py --launch PATH               # clear context and resume
-python scripts/sp-handoff.py --launch PATH --nivel complexo   # same, switching to the next model level first (/model)
-python scripts/sp-handoff.py --spawn SLUG [SLUG...]      # new pane + worktree per story, running /michi --auto
-python scripts/sp-handoff.py --write PATH --fase FASE    # refuses (rc 1) unless `## Reflect` has a `Reflect <fase>: ...` line
-python scripts/sp-handoff.py --write PATH --sem-reflect  # explicit exception, logged in `## Progresso`
+kf sp-handoff --resolve [SLUG]            # find the story in Doing
+kf sp-handoff --write PATH [--file BODY]  # log progress in the story
+kf sp-handoff --launch PATH               # clear context and resume
+kf sp-handoff --launch PATH --nivel complexo   # same, switching to the next model level first (/model)
+kf sp-handoff --spawn SLUG [SLUG...]      # new pane + worktree per story, running /michi --auto
+kf sp-handoff --write PATH --fase FASE    # refuses (rc 1) unless `## Reflect` has a `Reflect <fase>: ...` line
+kf sp-handoff --write PATH --sem-reflect  # explicit exception, logged in `## Progresso`
 ```
 
 `--spawn` opens one pane per story (at most `--max` at once), with `--dry-run` to preview and `--json` to print the result as data.
@@ -46,7 +46,7 @@ The handoff reuses the terminal where the agent already runs and opens no new wi
 
 Resume command per harness: `/clear` then `/michi <story path>` in Claude Code; the Codex equivalent (`/new`, assumed; verify on your version) then a text instruction to run michi on the story.
 
-**Codex: the handoff must work before the install counts as complete.** If the handoff does not work in Codex (`/new` missing or different, no tmux/WezTerm/herdr, resume prompt not pasted), Codex must fix it first: find the new-conversation command of the installed version, adjust the setup (prompts, config, or the clipboard backend) and re-test with `python -I scripts/sp-handoff.py --launch <sp.md> --harness codex --dry-run`. Only then confirm the install as complete (`kaizen doctor --harness codex` exits 0 and the handoff works).
+**Codex: the handoff must work before the install counts as complete.** If the handoff does not work in Codex (`/new` missing or different, no tmux/WezTerm/herdr, resume prompt not pasted), Codex must fix it first: find the new-conversation command of the installed version, adjust the setup (prompts, config, or the clipboard backend) and re-test with `kf sp-handoff --launch <sp.md> --harness codex --dry-run`. Only then confirm the install as complete (`kaizen doctor --harness codex` exits 0 and the handoff works).
 
 `kaizen doctor` prints the detected mode: `handoff: cli (herdr|wezterm|tmux)` or `handoff: app (clipboard)`.
 

@@ -68,7 +68,7 @@ Run with `python scripts/<name>.py`. Roots come from [`kaizen.config.json`](conf
 | `sp-metricas.py` | `<done-file.md>` | Appends one line per closed story (date, project, slug, hours, cost, reflects, gates on first try) to `knowledge/infra/reports/sp-metricas.md`; called by `kf sp-move` on `done`, no-op without that folder |
 | `sp-validate.py` | `<file>...` | checks the 8-section contract (every section non-empty), rc 1 on failure |
 | `sp-organize.py` | tidy stories into program folders | `--project P`, `--apply` (default is a dry run) |
-| `sp-handoff.py` | move the story to a fresh context | `--resolve`, `--write`, `--launch [--nivel N]` (`--nivel`: sends `/model` of that michi level before `/michi`), `--spawn SLUG...` (one pane + worktree per story); see [handoff](handoff.md) |
+| `kf sp-handoff` | move the story to a fresh context | `--resolve`, `--write`, `--launch [--nivel N]` (`--nivel`: sends `/model` of that michi level before `/michi`), `--spawn SLUG...` (one pane + worktree per story); see [handoff](handoff.md) |
 | `handoff.py` | same for a free conversation | `--write`, `--launch`, `--consume`; see [handoff](handoff.md) |
 | `handoff_resume.py` | SessionStart hook: after a manual `/clear`, resumes the pending handoff | run by the hook, no flags |
 | `sp-autor.py` | `--sp SP.md --semente F` or `--lote MANIFESTO` | writes a story in its own pane (`sp-autor` model from `modelos.py`): reads and deletes the seed, then notifies the origin pane with the SP path. `--lote`: manifest with `sp\|seed` lines; fills them one at a time (the next pane starts when the previous ends; a failed pane or one over `--max-espera` seconds, default 3600, does not stop the batch); run in the background |

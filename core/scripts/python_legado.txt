@@ -37,7 +37,6 @@ parity.py
 sp-autor.py
 sp-cobertura-diff.py
 sp-envelhecer.py
-sp-handoff.py
 sp-metricas.py
 sp-organize.py
 sp-revisor.py

@@ -249,11 +249,11 @@ test("UC-018 kaizen audit falha com dados pessoais", T, comSandbox({}, (sb) => {
 test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, comSandbox({}, (sb) => {
   const { rel } = novoSp(sb);
   const antes = sb.ler(rel);
-  const claude = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "claude");
+  const claude = sb.kf("sp-handoff", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "claude");
   ok(claude, "dry-run claude");
   assert.match(claude.stdout, /\/clear/);
   assert.match(claude.stdout, /michi/);
-  const pi = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "pi");
+  const pi = sb.kf("sp-handoff", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "pi");
   ok(pi, "dry-run pi");
   assert.match(pi.stdout, /\/new/);
   assert.match(pi.stdout, /michi\/SKILL\.md/);
@@ -320,7 +320,7 @@ test("UC-025 sp-handoff regista o progresso e prepara a retoma", T, comSandbox({
   preencherSp(sb, rel);
   ok(sb.kf("sp-move", slug, "doing"), "doing");
   const relDoing = rel.replace(/TODO/, "Doing");
-  const r = sb.py("sp-handoff.py", "--launch", relDoing, "--dry-run", "--backend", "clipboard");
+  const r = sb.kf("sp-handoff", "--launch", relDoing, "--dry-run", "--backend", "clipboard");
   ok(r, "sp-handoff --dry-run");
   assert.match(r.stdout, new RegExp(`michi[^\\n]*${slug}`));
 }));

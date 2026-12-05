@@ -46,3 +46,4 @@ core/scripts/test_sp_provas.py = 34  # bloco_provas do corpo do PR portado para 
 core/scripts/test_kf_git.py
 core/scripts/test_kf_ligados.py
 core/scripts/test_sp_fechar.py
+core/scripts/test_sp_handoff.py
