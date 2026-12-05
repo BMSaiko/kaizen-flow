@@ -61,6 +61,9 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
 
 fn kf(dir: &Path, args: &[&str]) -> (String, i32) {
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN")
         .current_dir(dir)
         .args(args)
         .output()
@@ -139,6 +142,8 @@ fn start_scenario(name: &str) -> (PathBuf, PathBuf, PathBuf) {
 
 fn run_start(main: &Path, stub: &Path) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
         .current_dir(main)
         .env("KF_BIN", stub)
         .args(["sp-move", "abc", "--start"])
