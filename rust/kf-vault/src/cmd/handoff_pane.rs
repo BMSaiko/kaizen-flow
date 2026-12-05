@@ -511,7 +511,7 @@ pub fn quote(argv: &[String]) -> String {
         .join(" ")
 }
 
-pub const LOCK_TTL: f64 = 90.0;
+pub const LOCK_TTL: f64 = 30.0;
 
 pub fn socket_dir(env: &HashMap<String, String>) -> std::path::PathBuf {
     let home = env

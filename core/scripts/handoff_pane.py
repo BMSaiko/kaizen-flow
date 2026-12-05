@@ -22,7 +22,7 @@ SEND_GAP = 2.0
 ENTER_GAP = 0.5
 ENTER_TRIES = 3
 SEND_LOG = Path(tempfile.gettempdir()) / "handoff-send.log"
-LOCK_TTL = 90.0
+LOCK_TTL = 30.0
 ENTER_SETTLE = 6.0  # o Claude Code demora a limpar o prompt (hooks UserPromptSubmit)
 
 
