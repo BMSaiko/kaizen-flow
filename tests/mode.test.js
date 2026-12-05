@@ -1,7 +1,6 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const fs = require("fs");
 const path = require("path");
 const { mkTmp } = require("./helpers/tmpdirs");
 const { spawnSync } = require("child_process");
