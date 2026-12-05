@@ -1,7 +1,6 @@
 """Testes de `kf sp-validate-hook` (hook PostToolUse): corre o binário como o harness, com JSON no stdin."""
 import json
 import subprocess
-from pathlib import Path
 
 import pytest
 import sp_validate_casos as casos_sp
