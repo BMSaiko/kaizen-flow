@@ -79,7 +79,7 @@ Autorizações `commit`/`push`/`pr`/`restricoes` do frontmatter mandam (`michi-m
 
 ## Ciclo de vida
 
-DR/DP/SP movem-se TODO → Doing → Done com `kf sp-move`/`doc-move.py`; `/michi status` lista o estado. Scripts, tabela de eventos e `status`: `michi-lifecycle.md`.
+DR/DP/SP movem-se TODO → Doing → Done com `kf sp-move`/`kf doc-move`; `/michi status` lista o estado. Scripts, tabela de eventos e `status`: `michi-lifecycle.md`.
 
 ## Fases sem skill e Spike
 

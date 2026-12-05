@@ -12,16 +12,16 @@ SP (scripts em `scripts/`, correr com `python -I`):
 - `sp-validate.py <ficheiro...>` — validar o contrato das 8 secções.
 - `kf sp-new --project P --slug S --priority P2` — criar SP vazio em `sp/TODO`.
 
-DR/DP: `doc-move.py <dr|dp> <slug> todo|doing|done` e `doc-list.py <dr|dp> [--all]` (acrescentam `status`/`updated` se faltarem).
+DR/DP: `kf doc-move <dr|dp> <slug> todo|doing|done` e `kf doc-list <dr|dp> [--all]` (acrescentam `status`/`updated` se faltarem).
 
 | Evento | Ação |
 |--------|------|
-| DR/DP start | `doc-move.py <tipo> <slug> doing` |
-| DR/DP complete | `doc-move.py <tipo> <slug> done` |
+| DR/DP start | `kf doc-move <tipo> <slug> doing` |
+| DR/DP complete | `kf doc-move <tipo> <slug> done` |
 | SP execution start | `kf sp-move <slug> doing` |
 | SP complete | `kf sp-move <slug> done` |
 
-`/michi status` = `sp-list.py --all` + `doc-list.py dr` + `doc-list.py dp`; mostrar as pastas `Doing` com a hora da última modificação para destacar trabalho parado.
+`/michi status` = `sp-list.py --all` + `kf doc-list dr` + `kf doc-list dp`; mostrar as pastas `Doing` com a hora da última modificação para destacar trabalho parado.
 
 ## Fecho
 

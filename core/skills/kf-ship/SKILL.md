@@ -24,7 +24,7 @@ Chamado pela fase 9 «Ship» do michi. Os testes são o contrato: o {{userName}}
 
 | rc `pr_fechar` | Desfecho | Próximo passo |
 |---|---|---|
-| 0 | merged | repo kaizen-flow: `kf self-update --slug kaizenflow-ship`; limpar o ramo/worktree |
+| 0 | merged | repo kaizen-flow: `git pull --ff-only` no checkout principal e só depois `kf self-update --slug kaizenflow-ship`; limpar o ramo/worktree |
 | 10 | pronto, sem permissão de merge | pedir merge ao {{userName}} |
 | 11 | bloqueado (checks vermelhos, review pedida, fechado) | corrigir e repetir do passo 1 |
 | 12 | conflito | rebase sobre a base e repetir do passo 1 |
