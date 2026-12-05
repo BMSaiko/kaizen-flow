@@ -1248,7 +1248,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1266,7 +1268,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1341,7 +1345,9 @@
     "err": ""
    }
   ],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1418,7 +1424,9 @@
     "err": ""
    }
   ],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1477,7 +1485,9 @@
     "err": ""
    }
   ],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1504,7 +1514,9 @@
    "nope"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1523,7 +1535,9 @@
    "a/b"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1542,7 +1556,9 @@
    "x"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1562,7 +1578,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {},
@@ -1578,7 +1596,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1598,7 +1618,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1618,7 +1640,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1638,7 +1662,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1658,7 +1684,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1678,7 +1706,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1698,7 +1728,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1718,7 +1750,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1738,7 +1772,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1758,7 +1794,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1778,7 +1816,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1798,7 +1838,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1818,7 +1860,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1838,7 +1882,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1858,7 +1904,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1878,7 +1926,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1898,7 +1948,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1918,7 +1970,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1938,7 +1992,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -1958,7 +2014,9 @@
    "ls"
   ],
   "replies": [],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
@@ -2000,7 +2058,9 @@
     "err": ""
    }
   ],
-  "env": {},
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
   "stdin": "",
   "lines": [],
   "files": {
