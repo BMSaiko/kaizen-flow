@@ -161,7 +161,10 @@ impl<'a> Parser<'a> {
                                 return err("Invalid \\uXXXX escape", j);
                             };
                             i = j + 6;
-                            if (0xd800..0xdc00).contains(&cp) && self.b.get(i) == Some(&b'\\') && self.b.get(i + 1) == Some(&b'u') {
+                            if (0xd800..0xdc00).contains(&cp)
+                                && self.b.get(i) == Some(&b'\\')
+                                && self.b.get(i + 1) == Some(&b'u')
+                            {
                                 if let Some(lo) = self.hex4(i + 2) {
                                     if (0xdc00..0xe000).contains(&lo) {
                                         cp = 0x10000 + ((cp - 0xd800) << 10) + (lo - 0xdc00);
@@ -241,11 +244,26 @@ impl<'a> Parser<'a> {
 }
 
 pub fn parse(text: &str) -> Result<J, JsonError> {
-    let p = Parser { s: text, b: text.as_bytes() };
-    let line = |pos: usize| text.as_bytes()[..pos.min(text.len())].iter().filter(|&&c| c == b'\n').count() + 1;
-    let fail = |(msg, pos): (String, usize)| JsonError { msg, lineno: line(pos) };
+    let p = Parser {
+        s: text,
+        b: text.as_bytes(),
+    };
+    let line = |pos: usize| {
+        text.as_bytes()[..pos.min(text.len())]
+            .iter()
+            .filter(|&&c| c == b'\n')
+            .count()
+            + 1
+    };
+    let fail = |(msg, pos): (String, usize)| JsonError {
+        msg,
+        lineno: line(pos),
+    };
     if text.starts_with('\u{feff}') {
-        return Err(fail(("Unexpected UTF-8 BOM (decode using utf-8-sig)".into(), 0)));
+        return Err(fail((
+            "Unexpected UTF-8 BOM (decode using utf-8-sig)".into(),
+            0,
+        )));
     }
     let start = p.ws(0);
     let (v, e) = p.value(start).map_err(fail)?;

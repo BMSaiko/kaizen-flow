@@ -6,7 +6,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn dir() -> PathBuf {
-    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/auditar"))
+    PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/auditar"
+    ))
 }
 
 fn write_all(root: &Path, files: &Value) {
@@ -31,7 +34,9 @@ fn git(root: &Path, args: &[&str]) {
 }
 
 fn run_case(name: &str) {
-    let spec: Value = serde_json::from_str(&std::fs::read_to_string(dir().join(format!("{name}.json"))).unwrap()).unwrap();
+    let spec: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir().join(format!("{name}.json"))).unwrap())
+            .unwrap();
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path().join("r");
     std::fs::create_dir_all(&repo).unwrap();
@@ -44,15 +49,28 @@ fn run_case(name: &str) {
     let repo_s = repo.to_string_lossy().to_string();
     for (n, run) in spec["runs"].as_array().unwrap().iter().enumerate() {
         write_all(&repo, &run["write"]);
-        let args: Vec<String> = run["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().replace("{repo}", &repo_s)).collect();
+        let args: Vec<String> = run["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a.as_str().unwrap().replace("{repo}", &repo_s))
+            .collect();
         let (out, err, rc) = auditar::run(&args);
         let out = out.replace(&repo_s, "{repo}");
         let ctx = format!("{name} run {n}");
         assert_eq!(rc as i64, run["rc"].as_i64().unwrap(), "{ctx} rc");
         assert_eq!(out, run["stdout"].as_str().unwrap(), "{ctx} stdout");
-        assert_eq!(!err.trim().is_empty(), run["stderr_has_error"].as_bool().unwrap(), "{ctx} stderr");
+        assert_eq!(
+            !err.trim().is_empty(),
+            run["stderr_has_error"].as_bool().unwrap(),
+            "{ctx} stderr"
+        );
         for (rel, expected) in run["read"].as_object().unwrap() {
-            assert_eq!(std::fs::read_to_string(repo.join(rel)).unwrap(), expected.as_str().unwrap(), "{ctx} file {rel}");
+            assert_eq!(
+                std::fs::read_to_string(repo.join(rel)).unwrap(),
+                expected.as_str().unwrap(),
+                "{ctx} file {rel}"
+            );
         }
     }
 }
@@ -74,7 +92,9 @@ fn golden_cases() {
 
 #[test]
 fn json_corpus_matches_python() {
-    let corpus: Value = serde_json::from_str(&std::fs::read_to_string(dir().join("json_corpus.json.txt")).unwrap()).unwrap();
+    let corpus: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir().join("json_corpus.json.txt")).unwrap())
+            .unwrap();
     let mut seen: HashMap<bool, usize> = HashMap::new();
     for item in corpus.as_array().unwrap() {
         let text = item["text"].as_str().unwrap();
@@ -84,10 +104,17 @@ fn json_corpus_matches_python() {
         } else {
             let e = got.expect_err(text);
             assert_eq!(e.msg, item["msg"].as_str().unwrap(), "{text:?}");
-            assert_eq!(e.lineno as i64, item["lineno"].as_i64().unwrap(), "{text:?}");
+            assert_eq!(
+                e.lineno as i64,
+                item["lineno"].as_i64().unwrap(),
+                "{text:?}"
+            );
         }
         *seen.entry(item["ok"].as_bool().unwrap()).or_default() += 1;
     }
     assert!(seen[&true] > 5 && seen[&false] > 30);
-    assert_eq!(pyjson::dump(&J::Obj(vec![("a".into(), J::Arr(vec![]))])), "{\n \"a\": []\n}");
+    assert_eq!(
+        pyjson::dump(&J::Obj(vec![("a".into(), J::Arr(vec![]))])),
+        "{\n \"a\": []\n}"
+    );
 }

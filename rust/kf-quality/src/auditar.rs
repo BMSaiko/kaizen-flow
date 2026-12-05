@@ -26,27 +26,25 @@ static TAURI: LazyLock<Regex> =
     LazyLock::new(|| rx(r"(capabilities/[^/]+\.(json|toml)|tauri\.conf\.json)$"));
 static CODIGO: LazyLock<Regex> =
     LazyLock::new(|| rx(r"\.(py|js|jsx|ts|tsx|mjs|cjs|rs|go|java|c|cpp|h|sh|vue|svelte)$"));
-static UI: LazyLock<Regex> = LazyLock::new(|| {
-    rx(r"\.(tsx|jsx|vue|svelte|html|css)$|(^|/)(src-tauri|components)/")
-});
+static UI: LazyLock<Regex> =
+    LazyLock::new(|| rx(r"\.(tsx|jsx|vue|svelte|html|css)$|(^|/)(src-tauri|components)/"));
 static TEXTO_PROSA: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(md|txt|rst)$"));
 static IMPORT: LazyLock<Regex> = LazyLock::new(|| {
-    rx(r#"(^|[^\w])(from|import|require)\s*\(?\s*["']\.\./|^\s*[\w-]+\s*=\s*\{[^}]*\bpath\s*=\s*"\.\./[\w-]+""#)
+    rx(
+        r#"(^|[^\w])(from|import|require)\s*\(?\s*["']\.\./|^\s*[\w-]+\s*=\s*\{[^}]*\bpath\s*=\s*"\.\./[\w-]+""#,
+    )
 });
-static TESTE: LazyLock<Regex> = LazyLock::new(|| {
-    rx(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$")
-});
-static SUPRESSAO: LazyLock<Regex> = LazyLock::new(|| {
-    rx(r"(?:#|//|<!--|/\*)\s*auditar:\s*ok\s+(\S.*?)\s*(?:-->|\*/)?\s*$")
-});
+static TESTE: LazyLock<Regex> =
+    LazyLock::new(|| rx(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$"));
+static SUPRESSAO: LazyLock<Regex> =
+    LazyLock::new(|| rx(r"(?:#|//|<!--|/\*)\s*auditar:\s*ok\s+(\S.*?)\s*(?:-->|\*/)?\s*$"));
 static SUSPEITA: LazyLock<Regex> = LazyLock::new(|| rx(r"\b(TODO|FIXME|XXX|HACK)\b"));
 static WIKILINK: LazyLock<Regex> = LazyLock::new(|| rx(r"\[\[([^\]\n]+?)\]\]"));
 static CONFLICT: LazyLock<Regex> = LazyLock::new(|| rx(r"^<{7}( |$)"));
 static HUNK: LazyLock<Regex> = LazyLock::new(|| rx(r"\+(\d+)"));
 static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| rx(r"(?s)^---\n(.*?)\n---"));
 static SECTION: LazyLock<Regex> = LazyLock::new(|| rx(r"(?m)^## "));
-static LINHA: LazyLock<Regex> =
-    LazyLock::new(|| rx(r"^\[(bloqueante|menor)\]\s+(\S+)\s+(.*)$"));
+static LINHA: LazyLock<Regex> = LazyLock::new(|| rx(r"^\[(bloqueante|menor)\]\s+(\S+)\s+(.*)$"));
 static VERIFICAR: LazyLock<Regex> = LazyLock::new(|| rx(r"\s*\|\s*verificar:\s*(.*)$"));
 
 #[derive(Clone, Copy)]
@@ -89,32 +87,172 @@ fn check(
     pat: &str,
     filtro: Filter,
 ) -> Check {
-    Check { tipo, cat, sev, desc, rx: fx(pat), filtro }
+    Check {
+        tipo,
+        cat,
+        sev,
+        desc,
+        rx: fx(pat),
+        filtro,
+    }
 }
 
 static CHECKS: LazyLock<Vec<Check>> = LazyLock::new(|| {
     use Filter::*;
     let sql = r#"(?i)(?=.*\b(select|insert|update|delete|drop)\b)\.(execute\w*|query|raw)\s*\(\s*(f["'][^"']*\{|`[^`]*\$\{|["'][^"']*["']\s*(\+|%|\.format))"#;
     vec![
-        check("seguranca", "injecao", "alta", "shell=True ou os.system", r"shell\s*=\s*True|os\.system\s*\(", Any),
-        check("seguranca", "injecao", "alta", "eval/exec dinâmico", r"(?<![\w.])(eval|exec)\s*\(", Any),
-        check("seguranca", "injecao", "alta", "new Function com código dinâmico", r"\bnew\s+Function\s*\(", Jsts),
-        check("seguranca", "injecao", "alta", "child_process.exec com string", r#"child_process\.exec\s*\(|(?<![\w.])execSync\s*\(\s*[`"']"#, Any),
-        check("seguranca", "desserializacao", "alta", "desserialização insegura (pickle/marshal)", r"\b(pickle|marshal|cPickle)\.loads?\s*\(", Py),
-        check("seguranca", "desserializacao", "alta", "yaml.load sem Loader seguro", r"\byaml\.(unsafe_load\s*\(|load\s*\((?![^)]*Loader\s*=\s*(yaml\.)?(Safe|CSafe)Loader))", Py),
-        check("seguranca", "sql", "alta", "SQL montado por concatenação/interpolação", sql, Any),
-        check("seguranca", "xss", "media", "escrita de HTML não escapado (innerHTML/document.write)", r"\.(inner|outer)HTML\s*=|dangerouslySetInnerHTML|document\.write(ln)?\s*\(|insertAdjacentHTML\s*\(|\bv-html\b", Web),
-        check("seguranca", "paths", "media", "extração de arquivo sem validar caminhos", r"\.extractall\s*\(", Any),
-        check("seguranca", "paths", "media", "caminho com ../ literal", r#"["']\.\./"#, Any),
-        check("seguranca", "rust", "media", "bloco ou função unsafe", r"\bunsafe\s*(\{|fn\b|impl\b|trait\b)", Rust),
-        check("seguranca", "tauri", "media", "âmbito Tauri com glob total (**)", r#""(path|url)"\s*:\s*"([^"]*/)?\*\*""#, Tauri),
-        check("seguranca", "tauri", "alta", "permissão Tauri shell:allow-execute", r#""shell:allow-execute""#, Tauri),
-        check("seguranca", "tauri", "alta", "CSP Tauri desligada", r#""csp"\s*:\s*null|"dangerousDisableAssetCspModification"\s*:\s*true"#, Tauri),
-        check("seguranca", "segredos", "critica", "chave privada no código", r"-----BEGIN [A-Z ]*PRIVATE KEY-----", Any),
-        check("seguranca", "segredos", "alta", "token/credencial literal", r#"(?i)(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*["'][^"'\s]{8,}["']"#, Any),
-        check("seguranca", "segredos", "alta", "id de acesso AWS", r"AKIA[0-9A-Z]{16}", Any),
-        check("seguranca", "segredos", "alta", "leitura de ficheiro de segredos", r"(open|readFile\w*|read_text)\s*\([^)]*\.env\b", Any),
-        check("robustez", "robustez", "baixa", "except nu a engolir erros", r"^\s*except\s*:\s*(pass)?\s*$", Any),
+        check(
+            "seguranca",
+            "injecao",
+            "alta",
+            "shell=True ou os.system",
+            r"shell\s*=\s*True|os\.system\s*\(",
+            Any,
+        ),
+        check(
+            "seguranca",
+            "injecao",
+            "alta",
+            "eval/exec dinâmico",
+            r"(?<![\w.])(eval|exec)\s*\(",
+            Any,
+        ),
+        check(
+            "seguranca",
+            "injecao",
+            "alta",
+            "new Function com código dinâmico",
+            r"\bnew\s+Function\s*\(",
+            Jsts,
+        ),
+        check(
+            "seguranca",
+            "injecao",
+            "alta",
+            "child_process.exec com string",
+            r#"child_process\.exec\s*\(|(?<![\w.])execSync\s*\(\s*[`"']"#,
+            Any,
+        ),
+        check(
+            "seguranca",
+            "desserializacao",
+            "alta",
+            "desserialização insegura (pickle/marshal)",
+            r"\b(pickle|marshal|cPickle)\.loads?\s*\(",
+            Py,
+        ),
+        check(
+            "seguranca",
+            "desserializacao",
+            "alta",
+            "yaml.load sem Loader seguro",
+            r"\byaml\.(unsafe_load\s*\(|load\s*\((?![^)]*Loader\s*=\s*(yaml\.)?(Safe|CSafe)Loader))",
+            Py,
+        ),
+        check(
+            "seguranca",
+            "sql",
+            "alta",
+            "SQL montado por concatenação/interpolação",
+            sql,
+            Any,
+        ),
+        check(
+            "seguranca",
+            "xss",
+            "media",
+            "escrita de HTML não escapado (innerHTML/document.write)",
+            r"\.(inner|outer)HTML\s*=|dangerouslySetInnerHTML|document\.write(ln)?\s*\(|insertAdjacentHTML\s*\(|\bv-html\b",
+            Web,
+        ),
+        check(
+            "seguranca",
+            "paths",
+            "media",
+            "extração de arquivo sem validar caminhos",
+            r"\.extractall\s*\(",
+            Any,
+        ),
+        check(
+            "seguranca",
+            "paths",
+            "media",
+            "caminho com ../ literal",
+            r#"["']\.\./"#,
+            Any,
+        ),
+        check(
+            "seguranca",
+            "rust",
+            "media",
+            "bloco ou função unsafe",
+            r"\bunsafe\s*(\{|fn\b|impl\b|trait\b)",
+            Rust,
+        ),
+        check(
+            "seguranca",
+            "tauri",
+            "media",
+            "âmbito Tauri com glob total (**)",
+            r#""(path|url)"\s*:\s*"([^"]*/)?\*\*""#,
+            Tauri,
+        ),
+        check(
+            "seguranca",
+            "tauri",
+            "alta",
+            "permissão Tauri shell:allow-execute",
+            r#""shell:allow-execute""#,
+            Tauri,
+        ),
+        check(
+            "seguranca",
+            "tauri",
+            "alta",
+            "CSP Tauri desligada",
+            r#""csp"\s*:\s*null|"dangerousDisableAssetCspModification"\s*:\s*true"#,
+            Tauri,
+        ),
+        check(
+            "seguranca",
+            "segredos",
+            "critica",
+            "chave privada no código",
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+            Any,
+        ),
+        check(
+            "seguranca",
+            "segredos",
+            "alta",
+            "token/credencial literal",
+            r#"(?i)(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*["'][^"'\s]{8,}["']"#,
+            Any,
+        ),
+        check(
+            "seguranca",
+            "segredos",
+            "alta",
+            "id de acesso AWS",
+            r"AKIA[0-9A-Z]{16}",
+            Any,
+        ),
+        check(
+            "seguranca",
+            "segredos",
+            "alta",
+            "leitura de ficheiro de segredos",
+            r"(open|readFile\w*|read_text)\s*\([^)]*\.env\b",
+            Any,
+        ),
+        check(
+            "robustez",
+            "robustez",
+            "baixa",
+            "except nu a engolir erros",
+            r"^\s*except\s*:\s*(pass)?\s*$",
+            Any,
+        ),
     ]
 });
 
@@ -164,7 +302,10 @@ pub fn checklist_items(tipo: &str) -> Option<&'static [&'static str]> {
 
 pub fn checklist(tipo: &str) -> Option<String> {
     checklist_items(tipo).map(|i| {
-        i.iter().map(|x| format!("- [ ] {x}")).collect::<Vec<_>>().join("\n")
+        i.iter()
+            .map(|x| format!("- [ ] {x}"))
+            .collect::<Vec<_>>()
+            .join("\n")
     })
 }
 
@@ -178,7 +319,14 @@ pub struct Achado {
     pub evidencia: String,
 }
 
-fn achado(sev: &str, tipo: &str, onde: String, problema: String, correcao: &str, ev: String) -> Achado {
+fn achado(
+    sev: &str,
+    tipo: &str,
+    onde: String,
+    problema: String,
+    correcao: &str,
+    ev: String,
+) -> Achado {
     Achado {
         sev: sev.into(),
         tipo: tipo.into(),
@@ -200,7 +348,15 @@ pub fn py_splitlines(s: &str) -> Vec<&str> {
     while let Some((i, c)) = it.next() {
         let is_break = matches!(
             c,
-            '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}' | '\u{1d}' | '\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+            '\n' | '\r'
+                | '\u{b}'
+                | '\u{c}'
+                | '\u{1c}'
+                | '\u{1d}'
+                | '\u{1e}'
+                | '\u{85}'
+                | '\u{2028}'
+                | '\u{2029}'
         );
         if is_break {
             out.push(&s[start..i]);
@@ -254,7 +410,9 @@ fn git(repo: &str, args: &[&str]) -> Result<String, String> {
 
 fn ler(repo: &str, f: &str) -> Option<String> {
     let bytes = std::fs::read(Path::new(repo).join(f)).ok()?;
-    String::from_utf8(bytes).ok().map(|s| universal_newlines(&s))
+    String::from_utf8(bytes)
+        .ok()
+        .map(|s| universal_newlines(&s))
 }
 
 fn is_file(repo: &str, f: &str) -> bool {
@@ -273,7 +431,14 @@ pub enum Modo {
 fn diff_lines(repo: &str, base: &str) -> Result<Vec<(String, usize, String)>, String> {
     let diff = git(
         repo,
-        &["diff", "-U0", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", base],
+        &[
+            "diff",
+            "-U0",
+            "--no-color",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            base,
+        ],
     )?;
     let mut out = Vec::new();
     let mut cur: Option<String> = None;
@@ -291,7 +456,11 @@ fn diff_lines(repo: &str, base: &str) -> Result<Vec<(String, usize, String)>, St
                 .unwrap_or(0);
         } else if raw.starts_with('+') {
             if let Some(c) = &cur {
-                out.push((c.clone(), ln, raw.strip_prefix('+').unwrap_or_default().to_string()));
+                out.push((
+                    c.clone(),
+                    ln,
+                    raw.strip_prefix('+').unwrap_or_default().to_string(),
+                ));
                 ln += 1;
             }
         }
@@ -321,7 +490,10 @@ impl Acc {
 }
 
 pub fn ambito(repo: &str, modo: Modo, base: &str) -> Result<Escopo, String> {
-    let mut acc = Acc { out: Vec::new(), idx: HashMap::new() };
+    let mut acc = Acc {
+        out: Vec::new(),
+        idx: HashMap::new(),
+    };
     if modo == Modo::Total {
         for f in py_splitlines(&git(repo, &["ls-files"])?) {
             acc.put(f.to_string(), None, true);
@@ -329,7 +501,11 @@ pub fn ambito(repo: &str, modo: Modo, base: &str) -> Result<Escopo, String> {
     } else {
         for (f, ln, text) in diff_lines(repo, base)? {
             if text == "\u{0}file" && ln == 0 {
-                let init = if modo == Modo::Rapido { Some(BTreeSet::new()) } else { None };
+                let init = if modo == Modo::Rapido {
+                    Some(BTreeSet::new())
+                } else {
+                    None
+                };
                 acc.put(f, init, false);
             } else if modo == Modo::Rapido {
                 if let Some(&i) = acc.idx.get(&f) {
@@ -399,7 +575,10 @@ fn linha(texto: &str, n: usize) -> String {
 
 fn line_of_offset(texto: &str, offset: usize) -> usize {
     let cut = offset.min(texto.len());
-    let cut = (0..=cut).rev().find(|&i| texto.is_char_boundary(i)).unwrap_or(0);
+    let cut = (0..=cut)
+        .rev()
+        .find(|&i| texto.is_char_boundary(i))
+        .unwrap_or(0);
     texto[..cut].bytes().filter(|&b| b == b'\n').count() + 1
 }
 
@@ -461,7 +640,10 @@ fn checks_ficheiro(f: &str, p: &str, texto: &str) -> Vec<Achado> {
 
 fn stems(repo: &str) -> Result<HashSet<String>, String> {
     let mut s = HashSet::new();
-    let mut all: Vec<String> = py_splitlines(&git(repo, &["ls-files"])?).iter().map(|x| x.to_string()).collect();
+    let mut all: Vec<String> = py_splitlines(&git(repo, &["ls-files"])?)
+        .iter()
+        .map(|x| x.to_string())
+        .collect();
     all.extend(
         py_splitlines(&git(repo, &["ls-files", "--others", "--exclude-standard"])?)
             .iter()
@@ -491,7 +673,12 @@ fn py_stem(p: &str) -> String {
     }
 }
 
-fn checks_links(f: &str, texto: &str, linhas: Option<&BTreeSet<usize>>, existentes: &HashSet<String>) -> Vec<Achado> {
+fn checks_links(
+    f: &str,
+    texto: &str,
+    linhas: Option<&BTreeSet<usize>>,
+    existentes: &HashSet<String>,
+) -> Vec<Achado> {
     let mut out = Vec::new();
     let mut fence = false;
     for (i, t) in py_splitlines(texto).into_iter().enumerate() {
@@ -504,7 +691,12 @@ fn checks_links(f: &str, texto: &str, linhas: Option<&BTreeSet<usize>>, existent
             continue;
         }
         for m in WIKILINK.captures_iter(t) {
-            let alvo = m[1].split(['|', '#']).next().unwrap_or("").trim().to_lowercase();
+            let alvo = m[1]
+                .split(['|', '#'])
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_lowercase();
             if !alvo.is_empty()
                 && !existentes.contains(&alvo)
                 && !existentes.contains(&py_name(&alvo))
@@ -524,7 +716,12 @@ fn checks_links(f: &str, texto: &str, linhas: Option<&BTreeSet<usize>>, existent
     out
 }
 
-fn checks_linhas(f: &str, p: &str, texto: &str, linhas: Option<&BTreeSet<usize>>) -> (Vec<Achado>, Vec<Achado>) {
+fn checks_linhas(
+    f: &str,
+    p: &str,
+    texto: &str,
+    linhas: Option<&BTreeSet<usize>>,
+) -> (Vec<Achado>, Vec<Achado>) {
     let (mut conf, mut sus) = (Vec::new(), Vec::new());
     let prosa = TEXTO_PROSA.is_match(p);
     for (i, t) in py_splitlines(texto).into_iter().enumerate() {
@@ -535,21 +732,42 @@ fn checks_linhas(f: &str, p: &str, texto: &str, linhas: Option<&BTreeSet<usize>>
         let motivo = SUPRESSAO.is_match(t);
         let comentario = e_comentario(t);
         if SUSPEITA.is_match(t) {
-            sus.push(achado("baixo", "bug", format!("{f}:{i}"), "marca de trabalho pendente".into(), "resolver ou registar", t.trim().to_string()));
+            sus.push(achado(
+                "baixo",
+                "bug",
+                format!("{f}:{i}"),
+                "marca de trabalho pendente".into(),
+                "resolver ou registar",
+                t.trim().to_string(),
+            ));
         }
         if motivo {
             continue;
         }
         for c in CHECKS.iter() {
-            if !c.filtro.ok(p) || (comentario && c.cat != "segredos") || (prosa && c.cat != "segredos") {
+            if !c.filtro.ok(p)
+                || (comentario && c.cat != "segredos")
+                || (prosa && c.cat != "segredos")
+            {
                 continue;
             }
             if c.desc.starts_with("caminho com ../") && IMPORT.is_match(t) {
                 continue;
             }
             if c.rx.is_match(t).unwrap_or(false) {
-                let ev = if c.cat == "segredos" { "[redigido]".to_string() } else { t.trim().to_string() };
-                conf.push(achado(sev_name(c.sev), c.tipo, format!("{f}:{i}"), c.desc.to_string(), "remover ou validar a entrada", ev));
+                let ev = if c.cat == "segredos" {
+                    "[redigido]".to_string()
+                } else {
+                    t.trim().to_string()
+                };
+                conf.push(achado(
+                    sev_name(c.sev),
+                    c.tipo,
+                    format!("{f}:{i}"),
+                    c.desc.to_string(),
+                    "remover ou validar a entrada",
+                    ev,
+                ));
             }
         }
     }
@@ -561,7 +779,9 @@ fn checks_vault(repo: &str, ficheiros: &[String]) -> Vec<Achado> {
     for f in ficheiros {
         if norm(f) == ".claude/settings.json" {
             let texto = ler(repo, f).unwrap_or_default();
-            let Ok(d) = pyjson::parse(&texto) else { continue };
+            let Ok(d) = pyjson::parse(&texto) else {
+                continue;
+            };
             let deny = match &d {
                 J::Obj(_) => match d.get("permissions") {
                     Some(perm) if perm.truthy() => perm.get("deny"),
@@ -570,8 +790,19 @@ fn checks_vault(repo: &str, ficheiros: &[String]) -> Vec<Achado> {
                 _ => None,
             };
             if !deny.is_some_and(|v| v.truthy()) {
-                let ev = if texto.chars().count() < 40 { "{}".to_string() } else { texto.chars().take(40).collect() };
-                out.push(achado("alto", "regra", format!("{f}:1"), "settings sem permissions.deny para segredos (.env, chaves)".into(), "negar a leitura de .env, *.key, *.pem", ev));
+                let ev = if texto.chars().count() < 40 {
+                    "{}".to_string()
+                } else {
+                    texto.chars().take(40).collect()
+                };
+                out.push(achado(
+                    "alto",
+                    "regra",
+                    format!("{f}:1"),
+                    "settings sem permissions.deny para segredos (.env, chaves)".into(),
+                    "negar a leitura de .env, *.key, *.pem",
+                    ev,
+                ));
             }
         }
     }
@@ -580,7 +811,10 @@ fn checks_vault(repo: &str, ficheiros: &[String]) -> Vec<Achado> {
 
 fn py_path_str(p: &str) -> String {
     let abs = p.starts_with('/');
-    let parts: Vec<&str> = p.split('/').filter(|c| !c.is_empty() && *c != ".").collect();
+    let parts: Vec<&str> = p
+        .split('/')
+        .filter(|c| !c.is_empty() && *c != ".")
+        .collect();
     let joined = parts.join("/");
     match (abs, joined.is_empty()) {
         (true, _) => format!("/{joined}"),
@@ -591,16 +825,35 @@ fn py_path_str(p: &str) -> String {
 
 fn checks_sp(sp: &str) -> Result<Vec<Achado>, String> {
     let bytes = std::fs::read(sp).map_err(|e| format!("auditar: {sp}: {e}"))?;
-    let texto = universal_newlines(&String::from_utf8(bytes).map_err(|e| format!("auditar: {sp}: {e}"))?);
+    let texto =
+        universal_newlines(&String::from_utf8(bytes).map_err(|e| format!("auditar: {sp}: {e}"))?);
     let mut out = Vec::new();
     let fm = FRONTMATTER.captures(&texto);
-    if fm.as_ref().map(|c| !c[1].contains("gates:")).unwrap_or(true) {
-        out.push(achado("alto", "regra", format!("{sp}:1"), "SP sem gates no frontmatter".into(), "definir os gates executáveis", String::new()));
+    if fm
+        .as_ref()
+        .map(|c| !c[1].contains("gates:"))
+        .unwrap_or(true)
+    {
+        out.push(achado(
+            "alto",
+            "regra",
+            format!("{sp}:1"),
+            "SP sem gates no frontmatter".into(),
+            "definir os gates executáveis",
+            String::new(),
+        ));
     }
     for p in SECTION.split(&texto).skip(1) {
         let (titulo, corpo) = p.split_once('\n').unwrap_or((p, ""));
         if corpo.trim().is_empty() {
-            out.push(achado("medio", "regra", format!("{sp}:1"), format!("SP com secção vazia: {}", titulo.trim()), "preencher a secção", titulo.trim().to_string()));
+            out.push(achado(
+                "medio",
+                "regra",
+                format!("{sp}:1"),
+                format!("SP com secção vazia: {}", titulo.trim()),
+                "preencher a secção",
+                titulo.trim().to_string(),
+            ));
         }
     }
     Ok(out)
@@ -623,7 +876,14 @@ pub fn auditar(
     for (f, linhas) in sorted {
         let p = norm(f);
         if SECRET_FILES.is_match(&p) {
-            conf.push(achado("alto", "seguranca", format!("{f}:1"), "ficheiro de segredos no âmbito (conteúdo não lido)".into(), "remover do repo e rodar o segredo", "[não lido]".into()));
+            conf.push(achado(
+                "alto",
+                "seguranca",
+                format!("{f}:1"),
+                "ficheiro de segredos no âmbito (conteúdo não lido)".into(),
+                "remover do repo e rodar o segredo",
+                "[não lido]".into(),
+            ));
             continue;
         }
         let Some(texto) = ler(repo, f) else { continue };
@@ -632,7 +892,12 @@ pub fn auditar(
             if existentes.is_none() {
                 existentes = Some(stems(repo)?);
             }
-            conf.extend(checks_links(f, &texto, linhas.as_ref(), existentes.as_ref().unwrap()));
+            conf.extend(checks_links(
+                f,
+                &texto,
+                linhas.as_ref(),
+                existentes.as_ref().unwrap(),
+            ));
         }
         if e_teste(&p) {
             continue;
@@ -663,7 +928,10 @@ pub fn relatorio(ctx: &[&str], conf: &[Achado], sus: &[Achado]) -> String {
         l.push("| sev | tipo | onde | problema | correção | evidência |".into());
         l.push("|---|---|---|---|---|---|".into());
         for a in conf {
-            l.push(format!("| {} | {} | {} | {} | {} | `{}` |", a.sev, a.tipo, a.onde, a.problema, a.correcao, a.evidencia));
+            l.push(format!(
+                "| {} | {} | {} | {} | {} | `{}` |",
+                a.sev, a.tipo, a.onde, a.problema, a.correcao, a.evidencia
+            ));
         }
     } else {
         l.push("sem achados".into());
@@ -686,7 +954,17 @@ fn criar_sps(achados: &[(String, String)], project: &str, prefixo: &str) -> Vec<
             let slug = format!("{prefixo}-{}-{tipo}", i + 1);
             let escopo = onde.split(':').next().unwrap_or("").to_string();
             let ok = Command::new("kf")
-                .args(["sp-new", "--project", project, "--slug", &slug, "--priority", "P1", "--escopo", &escopo])
+                .args([
+                    "sp-new",
+                    "--project",
+                    project,
+                    "--slug",
+                    &slug,
+                    "--priority",
+                    "P1",
+                    "--escopo",
+                    &escopo,
+                ])
                 .output()
                 .map(|o| o.status.success())
                 .unwrap_or(false);
@@ -705,12 +983,16 @@ pub struct Pendente {
 
 pub fn ler_achados(path: &str) -> Result<Vec<Pendente>, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("auditar: {path}: {e}"))?;
-    let texto = universal_newlines(&String::from_utf8(bytes).map_err(|e| format!("auditar: {path}: {e}"))?);
+    let texto =
+        universal_newlines(&String::from_utf8(bytes).map_err(|e| format!("auditar: {path}: {e}"))?);
     let mut out = Vec::new();
     for raw in py_splitlines(&texto) {
         if let Some(m) = LINHA.captures(raw.trim()) {
             let desc = m[3].to_string();
-            let verificar = VERIFICAR.captures(&desc).map(|v| v[1].to_string()).unwrap_or_default();
+            let verificar = VERIFICAR
+                .captures(&desc)
+                .map(|v| v[1].to_string())
+                .unwrap_or_default();
             out.push(Pendente {
                 sev: m[1].to_string(),
                 onde: m[2].to_string(),
@@ -727,7 +1009,9 @@ pub fn hashes(raiz: &str, ficheiros: &[String]) -> Vec<(String, String)> {
     for f in ficheiros {
         let p = Path::new(raiz).join(f);
         let h = if p.is_file() {
-            std::fs::read(&p).map(|b| format!("{:x}", Sha1::digest(&b))).unwrap_or_default()
+            std::fs::read(&p)
+                .map(|b| format!("{:x}", Sha1::digest(&b)))
+                .unwrap_or_default()
         } else {
             String::new()
         };
@@ -740,7 +1024,11 @@ pub fn hashes(raiz: &str, ficheiros: &[String]) -> Vec<(String, String)> {
 }
 
 pub fn decidir(estado: &mut J, achados: &[Pendente], maximo: i64) -> (&'static str, Vec<Pendente>) {
-    let bloq: Vec<Pendente> = achados.iter().filter(|a| a.sev == "bloqueante").cloned().collect();
+    let bloq: Vec<Pendente> = achados
+        .iter()
+        .filter(|a| a.sev == "bloqueante")
+        .cloned()
+        .collect();
     let anterior = match estado.get("iteracao") {
         Some(J::Num(n)) => n.parse::<i64>().unwrap_or(0),
         _ => 0,
@@ -761,7 +1049,10 @@ pub fn decidir(estado: &mut J, achados: &[Pendente], maximo: i64) -> (&'static s
     let entrada = J::Obj(vec![
         ("iteracao".into(), J::Num(iteracao.to_string())),
         ("bloqueantes".into(), J::Num(bloq.len().to_string())),
-        ("menores".into(), J::Num((achados.len() - bloq.len()).to_string())),
+        (
+            "menores".into(),
+            J::Num((achados.len() - bloq.len()).to_string()),
+        ),
         ("achados".into(), J::Arr(lista)),
     ]);
     let mut hist = match estado.get("historico") {
@@ -793,7 +1084,12 @@ fn parse_args(
     multi: &[&str],
     booleans: &[&str],
 ) -> Result<Args, String> {
-    let names: Vec<&str> = with_value.iter().chain(multi).chain(booleans).copied().collect();
+    let names: Vec<&str> = with_value
+        .iter()
+        .chain(multi)
+        .chain(booleans)
+        .copied()
+        .collect();
     let resolve = |opt: &str| -> Result<String, String> {
         let full = format!("--{opt}");
         if names.contains(&opt) {
@@ -806,7 +1102,11 @@ fn parse_args(
             _ => Err(format!("ambiguous option: {full}")),
         }
     };
-    let mut a = Args { vals: HashMap::new(), flags: HashSet::new(), positional: Vec::new() };
+    let mut a = Args {
+        vals: HashMap::new(),
+        flags: HashSet::new(),
+        positional: Vec::new(),
+    };
     let mut i = 0;
     while i < argv.len() {
         let arg = &argv[i];
@@ -861,7 +1161,11 @@ impl Args {
 const USAGE: &str = "uso: kf auditar [--repo R] [--modo rapido|normal|total] [--base REF] [--sp SP.md] [--no-baseline | --baseline F] [--criar-sps --project P [--prefixo S]] [--relatorio F]\n     kf auditar ciclo <estado.json> --achados F [--max 3] [--criar-sps --project P] [--prefixo S] [--ficheiros F... [--raiz D]]\n     kf auditar checklist <codigo|ui|docs>\nModos: rapido = linhas adicionadas; normal = ficheiros alterados por inteiro; total = todo o repo.\nrc: 0 sem achados confirmados (suspeitas não contam), 1 com achados.\n";
 
 fn usage_error(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("{USAGE}kf auditar: error: {msg}\n"), 2)
+    (
+        String::new(),
+        format!("{USAGE}kf auditar: error: {msg}\n"),
+        2,
+    )
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
@@ -874,7 +1178,16 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let a = match parse_args(
         args,
-        &["repo", "modo", "base", "sp", "baseline", "project", "prefixo", "relatorio"],
+        &[
+            "repo",
+            "modo",
+            "base",
+            "sp",
+            "baseline",
+            "project",
+            "prefixo",
+            "relatorio",
+        ],
         &[],
         &["no-baseline", "criar-sps"],
     ) {
@@ -882,14 +1195,20 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return usage_error(&e),
     };
     if !a.positional.is_empty() {
-        return usage_error(&format!("unrecognized arguments: {}", a.positional.join(" ")));
+        return usage_error(&format!(
+            "unrecognized arguments: {}",
+            a.positional.join(" ")
+        ));
     }
-    let modo = match a.one("modo").map(String::as_str).unwrap_or("normal") {
-        "rapido" => Modo::Rapido,
-        "normal" => Modo::Normal,
-        "total" => Modo::Total,
-        o => return usage_error(&format!("argument --modo: invalid choice: '{o}' (choose from 'rapido', 'normal', 'total')")),
-    };
+    let modo =
+        match a.one("modo").map(String::as_str).unwrap_or("normal") {
+            "rapido" => Modo::Rapido,
+            "normal" => Modo::Normal,
+            "total" => Modo::Total,
+            o => return usage_error(&format!(
+                "argument --modo: invalid choice: '{o}' (choose from 'rapido', 'normal', 'total')"
+            )),
+        };
     let criar = a.flags.contains("criar-sps");
     let project = a.one("project").cloned();
     if criar && project.is_none() {
@@ -904,9 +1223,18 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let mut baseline = HashSet::new();
     if !a.flags.contains("no-baseline") && bp.is_file() {
-        let texto = match std::fs::read(&bp).ok().and_then(|b| String::from_utf8(b).ok()) {
+        let texto = match std::fs::read(&bp)
+            .ok()
+            .and_then(|b| String::from_utf8(b).ok())
+        {
             Some(t) => t,
-            None => return (String::new(), format!("auditar: {}: ilegível\n", bp.display()), 1),
+            None => {
+                return (
+                    String::new(),
+                    format!("auditar: {}: ilegível\n", bp.display()),
+                    1,
+                )
+            }
         };
         match pyjson::parse(&universal_newlines(&texto)) {
             Ok(J::Arr(items)) => {
@@ -919,7 +1247,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             Ok(J::Obj(items)) => baseline.extend(items.into_iter().map(|(k, _)| k)),
             Ok(_) => {}
             Err(e) => {
-                return (String::new(), format!("auditar: {}: JSON inválido: {}\n", bp.display(), e.msg), 1)
+                return (
+                    String::new(),
+                    format!("auditar: {}: JSON inválido: {}\n", bp.display(), e.msg),
+                    1,
+                )
             }
         }
     }
@@ -935,8 +1267,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         }
     }
     if !conf.is_empty() && criar {
-        let prefixo = a.one("prefixo").cloned().unwrap_or_else(|| "auditar".into());
-        let itens: Vec<(String, String)> = conf.iter().map(|c| (c.tipo.clone(), c.onde.clone())).collect();
+        let prefixo = a
+            .one("prefixo")
+            .cloned()
+            .unwrap_or_else(|| "auditar".into());
+        let itens: Vec<(String, String)> = conf
+            .iter()
+            .map(|c| (c.tipo.clone(), c.onde.clone()))
+            .collect();
         for (slug, ok) in criar_sps(&itens, project.as_deref().unwrap_or(""), &prefixo) {
             out += &format!("SP {slug}: {}\n", if ok { "criado" } else { "falhou" });
         }
@@ -957,7 +1295,11 @@ fn run_added_lines(args: &[String]) -> (String, String, i32) {
                 .into_iter()
                 .map(|(f, n, t)| serde_json::json!([f, n, t]))
                 .collect();
-            (format!("{}\n", serde_json::Value::Array(rows)), String::new(), 0)
+            (
+                format!("{}\n", serde_json::Value::Array(rows)),
+                String::new(),
+                0,
+            )
         }
         Err(e) => (String::new(), format!("{e}\n"), 2),
     }
@@ -984,7 +1326,10 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
         return usage_error("the following arguments are required: estado");
     };
     if a.positional.len() > 1 {
-        return usage_error(&format!("unrecognized arguments: {}", a.positional[1..].join(" ")));
+        return usage_error(&format!(
+            "unrecognized arguments: {}",
+            a.positional[1..].join(" ")
+        ));
     }
     let Some(achados_path) = a.one("achados").cloned() else {
         return usage_error("the following arguments are required: --achados");
@@ -992,34 +1337,64 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
     let maximo: i64 = match a.one("max").map(|m| m.parse()) {
         None => 3,
         Some(Ok(n)) => n,
-        Some(Err(_)) => return usage_error(&format!("argument --max: invalid int value: '{}'", a.one("max").unwrap())),
+        Some(Err(_)) => {
+            return usage_error(&format!(
+                "argument --max: invalid int value: '{}'",
+                a.one("max").unwrap()
+            ))
+        }
     };
     let criar = a.flags.contains("criar-sps");
     let project = a.one("project").cloned();
     if criar && project.is_none() {
         return usage_error("--criar-sps exige --project");
     }
-    let prefixo = a.one("prefixo").cloned().unwrap_or_else(|| "auditar".into());
+    let prefixo = a
+        .one("prefixo")
+        .cloned()
+        .unwrap_or_else(|| "auditar".into());
     let raiz = a.one("raiz").cloned().unwrap_or_else(|| ".".into());
     let ep = Path::new(&estado_path);
     let mut estado = if ep.exists() {
-        let texto = match std::fs::read(ep).ok().and_then(|b| String::from_utf8(b).ok()) {
+        let texto = match std::fs::read(ep)
+            .ok()
+            .and_then(|b| String::from_utf8(b).ok())
+        {
             Some(t) => t,
-            None => return (String::new(), format!("auditar: {estado_path}: ilegível\n"), 1),
+            None => {
+                return (
+                    String::new(),
+                    format!("auditar: {estado_path}: ilegível\n"),
+                    1,
+                )
+            }
         };
         match pyjson::parse(&universal_newlines(&texto)) {
             Ok(j @ J::Obj(_)) => j,
             Ok(_) => J::Obj(Vec::new()),
-            Err(e) => return (String::new(), format!("auditar: {estado_path}: JSON inválido: {}\n", e.msg), 1),
+            Err(e) => {
+                return (
+                    String::new(),
+                    format!("auditar: {estado_path}: JSON inválido: {}\n", e.msg),
+                    1,
+                )
+            }
         }
     } else {
         J::Obj(Vec::new())
     };
     if let Some(J::Str(v)) = estado.get("veredicto") {
         if v == "APROVADO" || v == "ESCALAR" {
-            let nome = ep.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let nome = ep
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
             let rc = if v == "APROVADO" { 0 } else { 2 };
-            return (format!("{v} (ciclo já terminado; apagar {nome} para recomeçar)\n"), String::new(), rc);
+            return (
+                format!("{v} (ciclo já terminado; apagar {nome} para recomeçar)\n"),
+                String::new(),
+                rc,
+            );
         }
     }
     let mut rever: Option<Vec<String>> = None;
@@ -1036,7 +1411,10 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
         };
         lista.sort();
         rever = Some(lista);
-        estado.set("hashes", J::Obj(novos.into_iter().map(|(f, h)| (f, J::Str(h))).collect()));
+        estado.set(
+            "hashes",
+            J::Obj(novos.into_iter().map(|(f, h)| (f, J::Str(h))).collect()),
+        );
     }
     let pend = match ler_achados(&achados_path) {
         Ok(p) => p,
@@ -1047,7 +1425,10 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
         if let Some(J::Arr(h)) = estado.get("historico").cloned() {
             let mut h = h;
             if let Some(J::Obj(last)) = h.last_mut() {
-                last.push(("rever".into(), J::Arr(r.iter().map(|x| J::Str(x.clone())).collect())));
+                last.push((
+                    "rever".into(),
+                    J::Arr(r.iter().map(|x| J::Str(x.clone())).collect()),
+                ));
             }
             estado.set("historico", J::Arr(h));
         }
@@ -1059,7 +1440,10 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
         Some(J::Num(n)) => n.clone(),
         _ => "0".into(),
     };
-    let mut out = format!("{ver} (iteração {iteracao}/{maximo}, {} bloqueantes)\n", bloq.len());
+    let mut out = format!(
+        "{ver} (iteração {iteracao}/{maximo}, {} bloqueantes)\n",
+        bloq.len()
+    );
     for b in &bloq {
         out += &format!("[bloqueante] {} {}", b.onde, b.desc);
         if !b.verificar.is_empty() {
@@ -1068,12 +1452,23 @@ fn run_ciclo(args: &[String]) -> (String, String, i32) {
         out.push('\n');
     }
     if let Some(r) = &rever {
-        let txt = if r.is_empty() { "(nada alterado)".to_string() } else { r.join(", ") };
+        let txt = if r.is_empty() {
+            "(nada alterado)".to_string()
+        } else {
+            r.join(", ")
+        };
         out += &format!("Rever só: {txt}\n");
     }
     if ver == "CORRIGIR" && criar {
-        let itens: Vec<(String, String)> = bloq.iter().map(|b| ("ciclo".to_string(), b.onde.clone())).collect();
-        for (slug, ok) in criar_sps(&itens, project.as_deref().unwrap_or(""), &format!("{prefixo}-{iteracao}")) {
+        let itens: Vec<(String, String)> = bloq
+            .iter()
+            .map(|b| ("ciclo".to_string(), b.onde.clone()))
+            .collect();
+        for (slug, ok) in criar_sps(
+            &itens,
+            project.as_deref().unwrap_or(""),
+            &format!("{prefixo}-{iteracao}"),
+        ) {
             out += &format!("SP {slug}: {}\n", if ok { "criado" } else { "falhou" });
         }
     }
