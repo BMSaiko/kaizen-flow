@@ -23,10 +23,10 @@ test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => 
   assert.match(r.stderr, /desconhecido/);
 });
 
-test("init instala os scripts de term (wez, painel_backend, open-doc)", () => {
+test("init instala os scripts de term (painel_backend, open-doc, wez-layouts)", () => {
   const d = mkTmp("kaizen-term-");
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
-  for (const f of ["wez.py", "painel_backend.py", "open-doc.py", "wez-layouts/dev.json"]) {
+  for (const f of ["painel_backend.py", "open-doc.py", "wez-layouts/dev.json"]) {
     assert.ok(fs.existsSync(path.join(d, "scripts", f)), f);
   }
 });

@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- `wez` portado para Rust (`kf wez`, módulo `kf-vault::cmd::wez`): paridade com golden do Python (94 casos: pane, send, read, layout, cfg) e `wez.py` e `test_wez.py` removidos.
 - `sp-revisor` portado para Rust (`kf sp-revisor`, módulo `kf-vault::cmd::sp_revisor`): paridade com golden do Python (21 casos, rc 0/1/2/3) e `.py` e `test_sp_revisor.py` removidos.
 - `sp-new.py`, `sp-validate.py`, `sp-resumo.py` e `kaizen_engine.forbidden` delegam no `kf` (`kf sp-new`, `kf sp-gates-parse`, `kf sp-forbidden`); `kf sp-new --date` para slugs reproduzíveis; paridade Python↔Rust em 28 casos; `sp-new.py` e `sp-fechar.py` mantêm `load("sp-gates")` até ao SP sp-fechar.
 - `sp-provas` portado para Rust (`kf sp-provas`, módulo `kf-sp::sp_provas`): pacote `provas.json`, SVG de diagrama e gates, validação, `--imagem` e `--validar`; paridade byte a byte em 28 casos; o `.py` fica até ao fecho do SP sp-fechar.

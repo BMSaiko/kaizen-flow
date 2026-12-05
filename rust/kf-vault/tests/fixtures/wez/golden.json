@@ -1,0 +1,3367 @@
+[
+ {
+  "name": "help_no_args",
+  "args": [],
+  "replies": [],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "usage: wez [-h] <subcomando> ...\n\nCLI do vault sobre `wezterm cli`.\n\npositional arguments:\n  <subcomando>\n    pane        Painéis pelo nome: ls, open, focus, kill\n    send        Mandar texto a um painel pelo nome\n    read        Ler o texto de um painel pelo nome\n    layout      Layouts guardados: ls, open\n    cfg         Config: check, diff, sync com wezterm-config\n\noptions:\n  -h, --help    show this help message and exit\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "help_flag",
+  "args": [
+   "--help"
+  ],
+  "replies": [],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "usage: wez [-h] <subcomando> ...\n\nCLI do vault sobre `wezterm cli`.\n\npositional arguments:\n  <subcomando>\n    pane        Painéis pelo nome: ls, open, focus, kill\n    send        Mandar texto a um painel pelo nome\n    read        Ler o texto de um painel pelo nome\n    layout      Layouts guardados: ls, open\n    cfg         Config: check, diff, sync com wezterm-config\n\noptions:\n  -h, --help    show this help message and exit\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "unknown_cmd",
+  "args": [
+   "nope"
+  ],
+  "replies": [],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 2,
+  "stdout": "",
+  "stderr": "usage: wez [-h] <subcomando> ...\nwez: error: argument <subcomando>: invalid choice: 'nope' (choose from 'pane', 'send', 'read', 'layout', 'cfg')\n",
+  "calls": []
+ },
+ {
+  "name": "pane_ls_table",
+  "args": [
+   "pane",
+   "ls"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "  id  *  separador               título                                cwd\n   0                             ⠐ Kf-bugs-motor                       C:/sb/\n   2  *  wezterm-wez-pane        ◐ CLI tools para WezTerm              C:/sb/\n   3                             pwsh.exe                              /home/u/x\n   7                             ✳ Claude Code                         \n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_ls_json",
+  "args": [
+   "pane",
+   "ls",
+   "--json"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "[\n  {\n    \"id\": 0,\n    \"tab\": \"\",\n    \"titulo\": \"⠐ Kf-bugs-motor\",\n    \"cwd\": \"C:/sb/\",\n    \"ativo\": false\n  },\n  {\n    \"id\": 2,\n    \"tab\": \"wezterm-wez-pane\",\n    \"titulo\": \"◐ CLI tools para WezTerm\",\n    \"cwd\": \"C:/sb/\",\n    \"ativo\": true\n  },\n  {\n    \"id\": 3,\n    \"tab\": \"\",\n    \"titulo\": \"pwsh.exe\",\n    \"cwd\": \"/home/u/x\",\n    \"ativo\": false\n  },\n  {\n    \"id\": 7,\n    \"tab\": \"\",\n    \"titulo\": \"✳ Claude Code\",\n    \"cwd\": \"\",\n    \"ativo\": false\n  }\n]\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_ls_bad_json",
+  "args": [
+   "pane",
+   "ls"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "nao-json",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: output de list não é JSON válido: Expecting value: line 1 column 1 (char 0)\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_ls_not_list",
+  "args": [
+   "pane",
+   "ls"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "{}",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: output de list não é uma lista JSON\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_ls_wez_rc",
+  "args": [
+   "pane",
+   "ls"
+  ],
+  "replies": [
+   {
+    "rc": 3,
+    "out": "",
+    "err": "boom"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: wezterm cli list --format json (rc 3): boom\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_ls_notfound",
+  "args": [
+   "pane",
+   "ls"
+  ],
+  "replies": [
+   {
+    "raise": "notfound"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: wezterm não encontrado no PATH\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_ls_timeout",
+  "args": [
+   "pane",
+   "ls"
+  ],
+  "replies": [
+   {
+    "raise": "timeout"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: wezterm cli list --format json: sem resposta (tempo > 10s)\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_open",
+  "args": [
+   "pane",
+   "open",
+   "dev"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "5\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "5\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "spawn"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "set-tab-title",
+    "--pane-id",
+    "5",
+    "dev"
+   ]
+  ]
+ },
+ {
+  "name": "pane_open_cwd_prog",
+  "args": [
+   "pane",
+   "open",
+   "dev",
+   "--cwd",
+   "/tmp/x",
+   "--",
+   "nvim",
+   "-R"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "6\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "6\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "spawn",
+    "--cwd",
+    "/tmp/x",
+    "--",
+    "nvim",
+    "-R"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "set-tab-title",
+    "--pane-id",
+    "6",
+    "dev"
+   ]
+  ]
+ },
+ {
+  "name": "pane_open_new_window",
+  "args": [
+   "pane",
+   "open",
+   "dev",
+   "--new-window"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "7\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "7\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "spawn",
+    "--new-window"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "set-tab-title",
+    "--pane-id",
+    "7",
+    "dev"
+   ]
+  ]
+ },
+ {
+  "name": "pane_open_bad_id",
+  "args": [
+   "pane",
+   "open",
+   "dev"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "oops\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: spawn não devolveu um id: 'oops'\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "spawn"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus",
+  "args": [
+   "pane",
+   "focus",
+   "pwsh"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "activate-pane",
+    "--pane-id",
+    "3"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus_id",
+  "args": [
+   "pane",
+   "focus",
+   "3"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "activate-pane",
+    "--pane-id",
+    "3"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus_missing_id",
+  "args": [
+   "pane",
+   "focus",
+   "99"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: painel 99 não encontrado\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus_missing_name",
+  "args": [
+   "pane",
+   "focus",
+   "zzz"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: painel 'zzz' não encontrado (ver `wez pane ls`)\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus_ambiguous",
+  "args": [
+   "pane",
+   "focus",
+   "kf"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 1, \"title\": \"kf-a\", \"tab_title\": \"\"}, {\"pane_id\": 9, \"title\": \"kf-b\", \"tab_title\": \"\"}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: nome 'kf' ambíguo: 1=kf-a, 9=kf-b\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus_empty_name",
+  "args": [
+   "pane",
+   "focus",
+   "✳"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: nome de painel vazio\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus_shared_title",
+  "args": [
+   "pane",
+   "focus",
+   "michi"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 1, \"title\": \"michi\", \"tab_title\": \"shared\"}, {\"pane_id\": 4, \"title\": \"michi-2\", \"tab_title\": \"shared\"}, {\"pane_id\": 5, \"title\": \"other\", \"tab_title\": \"shared\"}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "activate-pane",
+    "--pane-id",
+    "1"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus_tab_title",
+  "args": [
+   "pane",
+   "focus",
+   "wezterm-wez"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "activate-pane",
+    "--pane-id",
+    "2"
+   ]
+  ]
+ },
+ {
+  "name": "pane_focus_contains_accent",
+  "args": [
+   "pane",
+   "focus",
+   "tools para"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "activate-pane",
+    "--pane-id",
+    "2"
+   ]
+  ]
+ },
+ {
+  "name": "pane_kill",
+  "args": [
+   "pane",
+   "kill",
+   "pwsh"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "kill-pane",
+    "--pane-id",
+    "3"
+   ]
+  ]
+ },
+ {
+  "name": "pane_kill_self_refused",
+  "args": [
+   "pane",
+   "kill",
+   "pwsh"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {
+   "WEZTERM_PANE": "3"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez pane: o painel 3 é este; usar --force para o fechar\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "pane_kill_self_force",
+  "args": [
+   "pane",
+   "kill",
+   "pwsh",
+   "--force"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {
+   "WEZTERM_PANE": "3"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "kill-pane",
+    "--pane-id",
+    "3"
+   ]
+  ]
+ },
+ {
+  "name": "send_plain",
+  "args": [
+   "send",
+   "pwsh",
+   "echo",
+   "hi"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "send-text",
+    "--no-paste",
+    "--pane-id",
+    "3",
+    "echo hi"
+   ]
+  ]
+ },
+ {
+  "name": "send_enter",
+  "args": [
+   "send",
+   "pwsh",
+   "--enter",
+   "ls"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "send-text",
+    "--no-paste",
+    "--pane-id",
+    "3",
+    "ls\r"
+   ]
+  ]
+ },
+ {
+  "name": "send_stdin",
+  "args": [
+   "send",
+   "pwsh",
+   "-"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "from stdin\nline2",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "send-text",
+    "--no-paste",
+    "--pane-id",
+    "3",
+    "from stdin\nline2"
+   ]
+  ]
+ },
+ {
+  "name": "send_missing",
+  "args": [
+   "send",
+   "zzz",
+   "x"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez send: painel 'zzz' não encontrado (ver `wez pane ls`)\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "read_default",
+  "args": [
+   "read",
+   "pwsh"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "a  \n\nb\n\n\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "a\n\nb\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "get-text",
+    "--pane-id",
+    "3",
+    "--start-line",
+    "-50"
+   ]
+  ]
+ },
+ {
+  "name": "read_lines",
+  "args": [
+   "read",
+   "pwsh",
+   "--lines",
+   "2"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "a\nb\nc\nd\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "c\nd\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "get-text",
+    "--pane-id",
+    "3",
+    "--start-line",
+    "-2"
+   ]
+  ]
+ },
+ {
+  "name": "read_lines_zero",
+  "args": [
+   "read",
+   "pwsh",
+   "--lines",
+   "0"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez read: --lines tem de ser >= 1\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "read_missing",
+  "args": [
+   "read",
+   "zzz"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez read: painel 'zzz' não encontrado (ver `wez pane ls`)\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ]
+  ]
+ },
+ {
+  "name": "read_empty",
+  "args": [
+   "read",
+   "pwsh"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "[{\"pane_id\": 0, \"title\": \"\\u2810 Kf-bugs-motor\", \"tab_title\": \"\", \"cwd\": \"file:///C:/sb/\", \"is_active\": false}, {\"pane_id\": 2, \"title\": \"\\u25d0 CLI tools para WezTerm\", \"tab_title\": \"wezterm-wez-pane\", \"cwd\": \"file:///C:/sb/\", \"is_active\": true}, {\"pane_id\": 3, \"title\": \"pwsh.exe\", \"tab_title\": \"\", \"cwd\": \"file:///home/u/x\", \"is_active\": false}, {\"pane_id\": 7, \"title\": \"\\u2733 Claude Code\", \"tab_title\": \"\", \"cwd\": \"\", \"is_active\": false}]",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "list",
+    "--format",
+    "json"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "get-text",
+    "--pane-id",
+    "3",
+    "--start-line",
+    "-50"
+   ]
+  ]
+ },
+ {
+  "name": "layout_ls_empty",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {}
+  },
+  "rc": 0,
+  "stdout": "sem layouts em {layouts}\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_ls_mixed",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "dev.json": "{\n  \"titulo\": \"dev\",\n  \"descricao\": \"vault à esquerda, atlas-desktop à direita, michi por baixo do vault\",\n  \"janela_nova\": false,\n  \"paineis\": [\n    {\"nome\": \"vault\", \"cwd\": \"~/Documents/Second-Brain\"},\n    {\"nome\": \"atlas\", \"cwd\": \"~/Documents/code/atlas-desktop\", \"split\": {\"de\": \"vault\", \"dir\": \"right\", \"percent\": 50}},\n    {\"nome\": \"michi\", \"cwd\": \"~/Documents/Second-Brain\", \"split\": {\"de\": \"vault\", \"dir\": \"bottom\", \"percent\": 40}}\n  ]\n}\n",
+    "bad.json": "{",
+    "empty.json": "{\"paineis\": []}",
+    "note.txt": "x"
+   }
+  },
+  "rc": 0,
+  "stdout": "bad               INVÁLIDO: {layouts}/bad.json: JSON inválido: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\ndev               3 painéis  vault à esquerda, atlas-desktop à direita, michi por baixo do vault\nempty             INVÁLIDO: empty: 'paineis' tem de ser uma lista não vazia\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_open_dev",
+  "args": [
+   "layout",
+   "open",
+   "dev"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "10\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "11\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "12\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "13\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "14\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "15\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "16\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "17\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "18\n",
+    "err": ""
+   }
+  ],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "dev.json": "{\n  \"titulo\": \"dev\",\n  \"descricao\": \"vault à esquerda, atlas-desktop à direita, michi por baixo do vault\",\n  \"janela_nova\": false,\n  \"paineis\": [\n    {\"nome\": \"vault\", \"cwd\": \"~/Documents/Second-Brain\"},\n    {\"nome\": \"atlas\", \"cwd\": \"~/Documents/code/atlas-desktop\", \"split\": {\"de\": \"vault\", \"dir\": \"right\", \"percent\": 50}},\n    {\"nome\": \"michi\", \"cwd\": \"~/Documents/Second-Brain\", \"split\": {\"de\": \"vault\", \"dir\": \"bottom\", \"percent\": 40}}\n  ]\n}\n"
+   }
+  },
+  "rc": 0,
+  "stdout": "  10  vault\n  11  atlas\n  12  michi\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "spawn",
+    "--cwd",
+    "/home/bms/Documents/Second-Brain"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "set-tab-title",
+    "--pane-id",
+    "10",
+    "dev"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "split-pane",
+    "--pane-id",
+    "10",
+    "--right",
+    "--percent",
+    "50",
+    "--cwd",
+    "/home/bms/Documents/code/atlas-desktop"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "split-pane",
+    "--pane-id",
+    "10",
+    "--bottom",
+    "--percent",
+    "40",
+    "--cwd",
+    "/home/bms/Documents/Second-Brain"
+   ]
+  ]
+ },
+ {
+  "name": "layout_open_new_window",
+  "args": [
+   "layout",
+   "open",
+   "w"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "1\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "2\n",
+    "err": ""
+   }
+  ],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "w.json": "{\"titulo\": \"T\", \"janela_nova\": true, \"paineis\": [{\"nome\": \"a\", \"cwd\": \"/tmp\", \"cmd\": \"htop\"}, {\"nome\": \"b\", \"split\": {\"de\": \"a\", \"dir\": \"bottom\", \"percent\": 30}, \"cmd\": [\"x\", \"y\"]}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "   1  a\n   2  b\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "spawn",
+    "--new-window",
+    "--cwd",
+    "/tmp",
+    "--",
+    "htop"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "set-tab-title",
+    "--pane-id",
+    "1",
+    "T"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "split-pane",
+    "--pane-id",
+    "1",
+    "--bottom",
+    "--percent",
+    "30",
+    "--",
+    "x",
+    "y"
+   ]
+  ]
+ },
+ {
+  "name": "layout_open_bad_id",
+  "args": [
+   "layout",
+   "open",
+   "w"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "zz\n",
+    "err": ""
+   }
+  ],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "w.json": "{\"paineis\": [{\"nome\": \"a\"}]}"
+   }
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez layout: spawn não devolveu um id: 'zz'\n",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "spawn"
+   ]
+  ]
+ },
+ {
+  "name": "layout_open_missing",
+  "args": [
+   "layout",
+   "open",
+   "nope"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {}
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez layout: layout 'nope' não existe em {layouts} (ver `wez layout ls`)\n",
+  "calls": []
+ },
+ {
+  "name": "layout_open_bad_name",
+  "args": [
+   "layout",
+   "open",
+   "a/b"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {}
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez layout: nome de layout inválido: 'a/b'\n",
+  "calls": []
+ },
+ {
+  "name": "layout_open_bad_json",
+  "args": [
+   "layout",
+   "open",
+   "x"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "x.json": "{nope"
+   }
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez layout: {layouts}/x.json: JSON inválido: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n",
+  "calls": []
+ },
+ {
+  "name": "layout_open_no_dir",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 0,
+  "stdout": "sem layouts em {layouts}\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_not_object",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "[1]"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: o layout tem de ser um objeto JSON\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_no_panes",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: 'paineis' tem de ser uma lista não vazia\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_empty_panes",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": []}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: 'paineis' tem de ser uma lista não vazia\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_panes_not_list",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": \"x\"}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: 'paineis' tem de ser uma lista não vazia\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_pane_not_dict",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [1]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 1: falta 'nome'\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_no_name",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"cmd\": \"x\"}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 1: falta 'nome'\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_blank_name",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"  \"}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 1: falta 'nome'\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_dup_name",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\"}, {\"nome\": \"a\"}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 2: nome repetido 'a'\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_bad_cmd",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\", \"cmd\": 3}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 1: 'cmd' tem de ser texto ou lista de textos\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_bad_cmd_item",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\", \"cmd\": [\"x\", 1]}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 1: 'cmd' tem de ser texto ou lista de textos\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_bad_cwd",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\", \"cwd\": 1}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 1: 'cwd' tem de ser texto\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_first_split",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\", \"split\": {\"dir\": \"left\"}}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 1: o primeiro painel não leva 'split'\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_bad_de",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\"}, {\"nome\": \"b\", \"split\": {\"de\": \"z\"}}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 2: 'de' = 'z' não é um painel anterior\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_bad_dir",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\"}, {\"nome\": \"b\", \"split\": {\"dir\": \"up\"}}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 2: 'dir' tem de ser um de right, left, top, bottom\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_percent_zero",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\"}, {\"nome\": \"b\", \"split\": {\"percent\": 0}}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 2: 'percent' tem de ser inteiro entre 1 e 99\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_percent_100",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\"}, {\"nome\": \"b\", \"split\": {\"percent\": 100}}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 2: 'percent' tem de ser inteiro entre 1 e 99\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_percent_bool",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\"}, {\"nome\": \"b\", \"split\": {\"percent\": true}}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 2: 'percent' tem de ser inteiro entre 1 e 99\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_percent_str",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\"}, {\"nome\": \"b\", \"split\": {\"percent\": \"50\"}}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 2: 'percent' tem de ser inteiro entre 1 e 99\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_percent_float",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \"a\"}, {\"nome\": \"b\", \"split\": {\"percent\": 50.0}}]}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 INVÁLIDO: v: painel 2: 'percent' tem de ser inteiro entre 1 e 99\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_validate_defaults",
+  "args": [
+   "layout",
+   "ls"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \" a \"}, {\"nome\": \"b\"}, {\"nome\": \"c\", \"split\": {\"de\": \"a\", \"dir\": \"left\", \"percent\": 70}}], \"descricao\": \"d\", \"titulo\": \"TT\"}"
+   }
+  },
+  "rc": 0,
+  "stdout": "v                 3 painéis  d\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "layout_open_defaults",
+  "args": [
+   "layout",
+   "open",
+   "v"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "1\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "2\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "3\n",
+    "err": ""
+   }
+  ],
+  "env": {
+   "WEZ_LAYOUTS_DIR": "{layouts}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "layouts": {
+    "v.json": "{\"paineis\": [{\"nome\": \" a \"}, {\"nome\": \"b\"}, {\"nome\": \"c\", \"split\": {\"de\": \"a\", \"dir\": \"left\", \"percent\": 70}}], \"titulo\": \"TT\"}"
+   }
+  },
+  "rc": 0,
+  "stdout": "   1  a\n   2  b\n   3  c\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "cli",
+    "spawn"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "set-tab-title",
+    "--pane-id",
+    "1",
+    "TT"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "split-pane",
+    "--pane-id",
+    "1",
+    "--right",
+    "--percent",
+    "50"
+   ],
+   [
+    "wezterm",
+    "cli",
+    "split-pane",
+    "--pane-id",
+    "1",
+    "--left",
+    "--percent",
+    "70"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_check_ok",
+  "args": [
+   "cfg",
+   "check",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "wezterm.lua": "return {}"
+   }
+  },
+  "rc": 0,
+  "stdout": "config ok: {cfg}/wezterm.lua\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "--config-file",
+    "{cfg}/wezterm.lua",
+    "ls-fonts"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_check_error",
+  "args": [
+   "cfg",
+   "check",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": "x\nERROR bad config\ny\n"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "wezterm.lua": "x"
+   }
+  },
+  "rc": 1,
+  "stdout": "config partida: {cfg}/wezterm.lua\n  ERROR bad config\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "--config-file",
+    "{cfg}/wezterm.lua",
+    "ls-fonts"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_check_rc_no_error",
+  "args": [
+   "cfg",
+   "check",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 2,
+    "out": "o",
+    "err": "e"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "wezterm.lua": "x"
+   }
+  },
+  "rc": 1,
+  "stdout": "config partida: {cfg}/wezterm.lua\n  wezterm ls-fonts rc 2: e\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "--config-file",
+    "{cfg}/wezterm.lua",
+    "ls-fonts"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_check_missing",
+  "args": [
+   "cfg",
+   "check",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {}
+  },
+  "rc": 1,
+  "stdout": "config partida: {cfg}/wezterm.lua\n  config não existe: {cfg}/wezterm.lua\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "cfg_check_file",
+  "args": [
+   "cfg",
+   "check",
+   "--config-dir",
+   "{cfg}",
+   "--config-file",
+   "{cfg}/other.lua"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "other.lua": "x"
+   }
+  },
+  "rc": 0,
+  "stdout": "config ok: {cfg}/other.lua\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "--config-file",
+    "{cfg}/other.lua",
+    "ls-fonts"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_check_notfound",
+  "args": [
+   "cfg",
+   "check",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "raise": "notfound"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "wezterm.lua": "x"
+   }
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez cfg: wezterm não encontrado no PATH\n",
+  "calls": [
+   [
+    "wezterm",
+    "--config-file",
+    "{cfg}/wezterm.lua",
+    "ls-fonts"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_check_timeout",
+  "args": [
+   "cfg",
+   "check",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "raise": "timeout"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "wezterm.lua": "x"
+   }
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez cfg: wezterm ls-fonts: sem resposta\n",
+  "calls": [
+   [
+    "wezterm",
+    "--config-file",
+    "{cfg}/wezterm.lua",
+    "ls-fonts"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_check_env_dir",
+  "args": [
+   "cfg",
+   "check"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {
+   "WEZ_CFG_DIR": "{cfg}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "wezterm.lua": "x"
+   }
+  },
+  "rc": 0,
+  "stdout": "config ok: {cfg}/wezterm.lua\n",
+  "stderr": "",
+  "calls": [
+   [
+    "wezterm",
+    "--config-file",
+    "{cfg}/wezterm.lua",
+    "ls-fonts"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_diff_equal",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}",
+   "--repo",
+   "{repo}"
+  ],
+  "replies": [],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a.lua": "1",
+    "sub/b.lua": "2"
+   },
+   "repo": {
+    "a.lua": "1",
+    "sub/b.lua": "2",
+    ".git/HEAD": "x"
+   }
+  },
+  "rc": 0,
+  "stdout": "config e repo iguais\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "cfg_diff_different",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}",
+   "--repo",
+   "{repo}"
+  ],
+  "replies": [],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a.lua": "1\r\n",
+    "new.lua": "n",
+    "z/c.lua": "c"
+   },
+   "repo": {
+    "a.lua": "1\n",
+    "old.lua": "o",
+    ".git/x": "y"
+   }
+  },
+  "rc": 1,
+  "stdout": "+ new.lua\n+ z/c.lua\n- old.lua\n~ a.lua\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "cfg_diff_same_dir_clean",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "0\t0\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 0,
+  "stdout": "git: 0 alterado(s), 0 commit(s) à frente, 0 atrás da origem\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_diff_same_dir_dirty",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": " M a.lua\n?? b.lua\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "2\t1\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 1,
+  "stdout": "   M a.lua\n  ?? b.lua\ngit: 2 alterado(s), 2 commit(s) à frente, 1 atrás da origem\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_diff_same_dir_no_upstream",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 128,
+    "out": "",
+    "err": "no upstream"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 0,
+  "stdout": "git: 0 alterado(s), 0 commit(s) à frente, 0 atrás da origem\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_diff_same_dir_bad_count",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "x\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 0,
+  "stdout": "git: 0 alterado(s), 0 commit(s) à frente, 0 atrás da origem\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_diff_git_fail",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 128,
+    "out": "",
+    "err": "fatal"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez cfg: git status --porcelain (rc 128): fatal\n",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_diff_git_notfound",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "raise": "notfound"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez cfg: git não encontrado no PATH\n",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_diff_git_timeout",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "raise": "timeout"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 1,
+  "stdout": "",
+  "stderr": "wez cfg: git status --porcelain: sem resposta\n",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_diff_env_repo",
+  "args": [
+   "cfg",
+   "diff",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [],
+  "env": {
+   "WEZ_CFG_REPO": "{repo}"
+  },
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a.lua": "1"
+   },
+   "repo": {
+    "a.lua": "1"
+   }
+  },
+  "rc": 0,
+  "stdout": "config e repo iguais\n",
+  "stderr": "",
+  "calls": []
+ },
+ {
+  "name": "cfg_sync_copy",
+  "args": [
+   "cfg",
+   "sync",
+   "--config-dir",
+   "{cfg}",
+   "--repo",
+   "{repo}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": " M a.lua\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "0\t0\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a.lua": "1\r\n",
+    "sub/n.lua": "n",
+    "same": "s"
+   },
+   "repo": {
+    "a.lua": "0",
+    "same": "s",
+    "keep": "k"
+   }
+  },
+  "rc": 0,
+  "stdout": "copiado a.lua\ncopiado sub/n.lua\n2 ficheiro(s) copiado(s) para {repo}\n   M a.lua\ngit: 1 alterado(s), 0 commit(s) à frente, 0 atrás da origem\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{repo}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{repo}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_sync_push_dirty",
+  "args": [
+   "cfg",
+   "sync",
+   "--push",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": " M a\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "0\t0\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 1,
+  "stdout": "   M a\ngit: 1 alterado(s), 0 commit(s) à frente, 0 atrás da origem\n",
+  "stderr": "há alterações por commitar: commit no repo antes do push\n",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_sync_push_nothing",
+  "args": [
+   "cfg",
+   "sync",
+   "--push",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "0\t0\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 0,
+  "stdout": "git: 0 alterado(s), 0 commit(s) à frente, 0 atrás da origem\nnada para enviar\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_sync_push_confirmed",
+  "args": [
+   "cfg",
+   "sync",
+   "--push",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "2\t0\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "abc one\ndef two\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [
+   "s"
+  ],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 0,
+  "stdout": "git: 0 alterado(s), 2 commit(s) à frente, 0 atrás da origem\nabc one\ndef two\npush feito\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "log",
+    "--oneline",
+    "@{u}..HEAD"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "push"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_sync_push_yes",
+  "args": [
+   "cfg",
+   "sync",
+   "--push",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "1\t0\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "abc one\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [
+   " YES "
+  ],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 0,
+  "stdout": "git: 0 alterado(s), 1 commit(s) à frente, 0 atrás da origem\nabc one\npush feito\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "log",
+    "--oneline",
+    "@{u}..HEAD"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "push"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_sync_push_declined",
+  "args": [
+   "cfg",
+   "sync",
+   "--push",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "1\t0\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "abc one\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [
+   "n"
+  ],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 1,
+  "stdout": "git: 0 alterado(s), 1 commit(s) à frente, 0 atrás da origem\nabc one\npush cancelado\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "log",
+    "--oneline",
+    "@{u}..HEAD"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_sync_push_eof",
+  "args": [
+   "cfg",
+   "sync",
+   "--push",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "1\t0\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "abc one\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 1,
+  "stdout": "git: 0 alterado(s), 1 commit(s) à frente, 0 atrás da origem\nabc one\npush cancelado\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "log",
+    "--oneline",
+    "@{u}..HEAD"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_sync_push_fails",
+  "args": [
+   "cfg",
+   "sync",
+   "--push",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "1\t0\n",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "abc one\n",
+    "err": ""
+   },
+   {
+    "rc": 1,
+    "out": "",
+    "err": "rejected"
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [
+   "y"
+  ],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 1,
+  "stdout": "git: 0 alterado(s), 1 commit(s) à frente, 0 atrás da origem\nabc one\n",
+  "stderr": "wez cfg: git push (rc 1): rejected\n",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "log",
+    "--oneline",
+    "@{u}..HEAD"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "push"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_sync_no_push",
+  "args": [
+   "cfg",
+   "sync",
+   "--config-dir",
+   "{cfg}"
+  ],
+  "replies": [
+   {
+    "rc": 0,
+    "out": "",
+    "err": ""
+   },
+   {
+    "rc": 0,
+    "out": "3\t1\n",
+    "err": ""
+   }
+  ],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {
+   "cfg": {
+    "a": "1"
+   }
+  },
+  "rc": 0,
+  "stdout": "git: 0 alterado(s), 3 commit(s) à frente, 1 atrás da origem\n",
+  "stderr": "",
+  "calls": [
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "status",
+    "--porcelain"
+   ],
+   [
+    "git",
+    "-C",
+    "{cfg}",
+    "rev-list",
+    "--left-right",
+    "--count",
+    "HEAD...@{u}"
+   ]
+  ]
+ },
+ {
+  "name": "cfg_no_action",
+  "args": [
+   "cfg"
+  ],
+  "replies": [],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 2,
+  "stdout": "",
+  "stderr": "usage: wez cfg [-h] <ação> ...\nwez cfg: error: the following arguments are required: <ação>\n",
+  "calls": []
+ },
+ {
+  "name": "pane_no_action",
+  "args": [
+   "pane"
+  ],
+  "replies": [],
+  "env": {},
+  "stdin": "",
+  "lines": [],
+  "files": {},
+  "rc": 2,
+  "stdout": "",
+  "stderr": "usage: wez pane [-h] <ação> ...\nwez pane: error: the following arguments are required: <ação>\n",
+  "calls": []
+ }
+]

@@ -1,7 +1,7 @@
 # Layouts do `wez layout`
 
 Um ficheiro `<nome>.json` por layout nesta pasta (ou em `$WEZ_LAYOUTS_DIR`).
-`python -I scripts/wez.py layout ls` lista; `layout open <nome>` abre.
+`kf wez layout ls` lista; `layout open <nome>` abre.
 
 ```json
 {

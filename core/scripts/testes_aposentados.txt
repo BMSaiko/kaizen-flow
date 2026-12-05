@@ -77,3 +77,4 @@ core/scripts/test_michi_checkpoint.py  # portado para kf-michi (cargo, tests/che
 core/scripts/test_kf_michi_checkpoint_parity.py  # paridade Python vs Rust: o Python foi removido
 core/scripts/test_auditar.py
 core/scripts/test_sp_revisor.py
+core/scripts/test_wez.py
