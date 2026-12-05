@@ -80,7 +80,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `parity.py` | python |  |  |
 | `plan-validate.py` | rust | 016e54b3f9ed4c57f935e653d36b4b2dd03d7f4b3c4afafafc12c090bce8f78e | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
 | `pr_fechar.py` | rust | 0c7e7dde0c3a6efd68d9bbf907faa1e996949d76375932fcf89b0e2b3ea50382 | portado em `kf pr-fechar` (crate `kf-orq`; gates do perfil e `bloqueado`; gates do perfil e `bloqueado` nativos; testes portados para `cargo` (19) e `core/scripts/test_pr_fechar_cli.py`; `.py` removido |
-| `pr_watch.py` | rust | e7028fcb869382a8e763d516878d65752a9dab2ded55d75bfe1f6ea6110fb48b | portado em `kf pr-watch` (crate `kf-orq`, paridade 15 casos com `gh` falso no PATH: `core/scripts/test_orq_pr_watch_paridade.py`); `.py` é shim `kf_shim` |
 | `quality-ratchet.py` | rust | 7932a6bc4783f7dbceeeb4ccf421412bc317893322f94a951ddb4289301e2181 | portado em `kf quality-ratchet` (crate `kf-quality`, paridade 25 casos com ruff real); ruff/mypy/eslint/tsc/git por subprocess (`KF_PYTHON` escolhe o Python); `.py` removido |
 | `skill-cut.py` | rust | 4c44198aaa82f3da1500458c66470e1408de1e9102453776a896b293c2fecbc5 | portado em `kf skill-cut` (módulo `kf-doc::skill_cut`, paridade 21 casos congelados com conteúdo dos ficheiros); `.py` removido |
 | `sp-aprovar.py` | rust | 4548d5c072c5faf500a2d31fa74f100fc6b41fe6ea8167f9d449eb3c93bb120b | portado em `kf sp-aprovar` (módulo `kf-sp::sp_aprovar`; testes em `rust/kf/tests/sp_aprovar_execucao.rs`); `.py` removido |

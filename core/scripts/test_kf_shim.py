@@ -122,7 +122,7 @@ def test_recuar_se_erro_rc_nao_zero_devolve_none(com_bin, capfdbinary):
 
 
 SHIMS = ["context-budget", "context-guard", "da-stop", "doc-list", "doc-move", "dr-check", "kaizen_hooks",
-         "kf_release", "michi-checkpoint", "plan-validate", "pr_watch",
+         "kf_release", "michi-checkpoint", "plan-validate",
          "sp-escalao", "sp-list", "sp-validate-hook", "sp-validate"]
 
 

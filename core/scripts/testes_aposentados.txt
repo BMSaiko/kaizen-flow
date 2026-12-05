@@ -65,3 +65,5 @@ core/scripts/test_ds_gates.py = 16
 core/scripts/test_sp_root_symlink.py = 1
 tests/core-consistency.test.js = 6
 tests/demo.test.js = 12
+core/scripts/test_pr_watch.py  # portado para kf-orq (cargo, golden do pr_watch.py removido) com o pr_watch.py
+core/scripts/test_orq_pr_watch_paridade.py  # paridade Python vs Rust: o Python foi removido

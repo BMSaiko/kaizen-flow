@@ -19,7 +19,7 @@ Chamado pela fase 9 «Ship» do michi. Os testes são o contrato: o {{userName}}
 2. **Gates locais**: os testes do projeto (`npm test`, `pytest`, …) verdes antes do push. Repo com CI: correr também o conjunto do CI (`kaizen quality --base origin/<ramo_principal>`, lint, ratchet) e, se o diff depende do ambiente (binário `kf`, `PATH`), os testes numa cópia limpa; evita rondas de CI vermelho.
 3. **Review**: `/auditar` e o ciclo (`auditar.py ciclo`) até APROVADO (ESCALAR = parar e perguntar). Cada correção volta ao passo 1.
 4. **PR**: se o ramo já tem PR (`gh pr view --json number`), reutilizar; senão `/pr-fase` (respeita `pr:` e a template). Base = `ramo_principal` do método.
-5. **Vigia e merge**: `kf pr-fechar <nº> --repo <repo>` (vigia com `pr_watch.py` e faz merge só com checks verdes e permissão do método; nunca `--admin`, nunca force).
+5. **Vigia e merge**: `kf pr-fechar <nº> --repo <repo>` (vigia com `kf pr-watch` e faz merge só com checks verdes e permissão do método; nunca `--admin`, nunca force).
 6. **Report** numa linha por desfecho:
 
 | rc `pr_fechar` | Desfecho | Próximo passo |

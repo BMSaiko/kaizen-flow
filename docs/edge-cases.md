@@ -42,7 +42,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
 | EC-014 | Network down during push or PR creation | the step is recorded as pending with the command to retry; nothing is marked done | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_014_pausa_de_rede_recusa_com_o_ec_da_pausa` |
-| EC-015 | A PR check errors on the hosting API | the check name and URL are shown | preflight-erros-ux | `core/scripts/test_pr_watch.py::Classify::test_erro_mostra_nome_e_url` |
+| EC-015 | A PR check errors on the hosting API | the check name and URL are shown | preflight-erros-ux | `rust/kf-orq/src/pr_watch.rs::golden_do_python_removido` |
 | EC-016 | Model session or context runs out mid-phase | the phase is journaled before the handoff; the fresh session resumes from it | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_016_fase_gravada_antes_do_handoff` |
 | EC-017 | The Enter sent to a new pane is lost and the prompt is not submitted | Enter is resent a bounded number of times, then the launch is marked as error | resume-orfaos | `core/scripts/test_handoff_spawn.py::test_enter_perdido_esgota_tentativas_e_fica_em_erro` |
 | EC-018 | Author pane launched but the prompt never submits (`falhou`) after the ephemeral seed was deleted | the seed is kept until the session has read it, so the launch can be retried | resume-orfaos | `core/scripts/test_sp_autor_painel.py::test_ec_018_prompt_nao_submetido_mantem_a_semente_e_permite_relancar` |

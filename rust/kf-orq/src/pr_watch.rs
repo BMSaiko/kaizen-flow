@@ -425,6 +425,88 @@ mod tests {
     }
 
     #[test]
+    fn golden_do_python_removido() {
+        let c = |s: &str, k: &str| json!({"status":"COMPLETED","conclusion":k,"name":s});
+        let casos: Vec<(Value, i32, &str)> = vec![
+            (json!({"state":"MERGED"}), 0, "PR 7: merged"),
+            (json!({"state":"CLOSED"}), 2, "PR 7: closed"),
+            (
+                json!({"state":"OPEN","mergeable":"MERGEABLE","statusCheckRollup":[c("a","SUCCESS")]}),
+                0,
+                "PR 7: pronto - checks verdes, sem conflitos",
+            ),
+            (
+                json!({"state":"OPEN","mergeable":"MERGEABLE","statusCheckRollup":[{"status":"COMPLETED","conclusion":"FAILURE","name":"ci","detailsUrl":"http://x/1"},c("b","TIMED_OUT")]}),
+                5,
+                "PR 7: erro - ci (http://x/1); b (sem url)",
+            ),
+            (
+                json!({"state":"OPEN","statusCheckRollup":[{"__typename":"StatusContext","context":"ctx","state":"ERROR","targetUrl":"http://t"}]}),
+                5,
+                "PR 7: erro - ctx (http://t)",
+            ),
+            (
+                json!({"state":"OPEN","statusCheckRollup":[{"status":"COMPLETED","conclusion":"CANCELLED"}]}),
+                5,
+                "PR 7: erro - ? (sem url)",
+            ),
+            (
+                json!({"state":"OPEN","mergeable":"CONFLICTING"}),
+                6,
+                "PR 7: conflito - o ramo tem conflitos com a base",
+            ),
+            (
+                json!({"state":"OPEN","mergeable":"MERGEABLE","statusCheckRollup":[{"status":"IN_PROGRESS"}]}),
+                0,
+                "PR 7: pendente",
+            ),
+            (
+                json!({"state":"OPEN","mergeable":"UNKNOWN"}),
+                0,
+                "PR 7: pendente",
+            ),
+            (
+                json!({"state":"OPEN","mergeable":"MERGEABLE","reviewDecision":"REVIEW_REQUIRED"}),
+                0,
+                "PR 7: aguarda-review - review_required",
+            ),
+            (
+                json!({"state":"OPEN","mergeable":"MERGEABLE","reviewDecision":"CHANGES_REQUESTED"}),
+                0,
+                "PR 7: aguarda-review - changes_requested",
+            ),
+            (
+                json!({"state":"OPEN","mergeable":"MERGEABLE","statusCheckRollup":[{"status":"COMPLETED","conclusion":"NEUTRAL"},{"status":"COMPLETED","conclusion":"SKIPPED"}]}),
+                0,
+                "PR 7: pronto - checks verdes, sem conflitos",
+            ),
+            (
+                json!({"state":"OPEN","mergeable":null,"statusCheckRollup":null,"reviewDecision":null}),
+                0,
+                "PR 7: pronto - checks verdes, sem conflitos",
+            ),
+        ];
+        for (d, rc_esp, linha) in casos {
+            let o = Opcoes {
+                uma_vez: true,
+                ..opc()
+            };
+            let mut fetch_fn = |_: &str, _: Option<&str>| Ok(d.clone());
+            let mut linhas: Vec<String> = Vec::new();
+            let rc = watch(
+                "7",
+                None,
+                &o,
+                &mut fetch_fn,
+                &mut |_| {},
+                &mut || Duration::ZERO,
+                &mut |l| linhas.push(l),
+            );
+            assert_eq!((rc, linhas), (rc_esp, vec![linha.to_string()]), "{d}");
+        }
+    }
+
+    #[test]
     fn cli_erros() {
         assert_eq!(run(&[]).2, 2);
         assert_eq!(run(&["--x".into()]).2, 2);
