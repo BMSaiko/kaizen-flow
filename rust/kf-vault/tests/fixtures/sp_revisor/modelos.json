@@ -1,0 +1,23 @@
+{
+ "papeis": {
+  "revisor": {
+   "model": "claude-fable-5-2",
+   "effort": "low",
+   "fallback": [
+    "claude-opus-5-5"
+   ]
+  },
+  "michi-exec": {
+   "model": "claude-sonnet-5-5",
+   "effort": "medium"
+  },
+  "michi-critico": {
+   "model": "claude-fable-5-2",
+   "effort": "low"
+  }
+ },
+ "michi_modelo": {
+  "default": "michi-exec",
+  "critico": "michi-critico"
+ }
+}

@@ -1,0 +1,484 @@
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use kf_orq::pane_backend::{Backend, Result as BResult};
+use kf_sp::painel_estado as pe;
+use kf_vault::cmd::handoff_pane::{Io, Res};
+use kf_vault::cmd::sp_revisor as sr;
+
+const SCRIPTS: &str = "/v/scripts";
+
+fn fx(name: &str) -> String {
+    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/sp_revisor")
+        .join(name);
+    std::fs::read_to_string(p).unwrap()
+}
+
+fn golden(name: &str) -> String {
+    fx(name).replace("<SCRIPTS>", SCRIPTS)
+}
+
+fn stat(_: &str, _: &str) -> std::result::Result<String, String> {
+    Ok(" a.py | 2 +-\n 1 file changed".into())
+}
+
+struct Env {
+    dir: tempfile::TempDir,
+}
+
+impl Env {
+    fn new() -> Env {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("proj-algo-2026-11-11.md"), fx("sp.md")).unwrap();
+        std::fs::write(dir.path().join("modelos.json"), fx("modelos.json")).unwrap();
+        Env { dir }
+    }
+    fn sp(&self) -> PathBuf {
+        self.dir.path().join("proj-algo-2026-11-11.md")
+    }
+    fn models(&self) -> PathBuf {
+        self.dir.path().join("modelos.json")
+    }
+    fn root(&self) -> PathBuf {
+        self.dir.path().join("estado")
+    }
+}
+
+#[derive(Default)]
+struct Fake {
+    opened: RefCell<Vec<(Vec<String>, String)>>,
+    titles: RefCell<BTreeMap<String, String>>,
+    sent: RefCell<Vec<String>>,
+    send_ok: bool,
+}
+
+impl Backend for Fake {
+    fn name(&self) -> &'static str {
+        "fake"
+    }
+    fn open(&self, cmd: &[String], cwd: &str, _: Option<&str>) -> BResult<String> {
+        self.opened
+            .borrow_mut()
+            .push((cmd.to_vec(), cwd.to_string()));
+        Ok("p1".into())
+    }
+    fn list(&self) -> BResult<BTreeMap<String, Option<String>>> {
+        Ok(BTreeMap::new())
+    }
+    fn close(&self, _: &str) -> BResult<bool> {
+        Ok(true)
+    }
+    fn screen(&self, _: &str) -> String {
+        String::new()
+    }
+    fn send(&self, _: &str, text: &str) -> BResult<bool> {
+        self.sent.borrow_mut().push(text.to_string());
+        Ok(self.send_ok)
+    }
+    fn title(&self, id: &str, text: &str) -> BResult<bool> {
+        self.titles.borrow_mut().insert(id.into(), text.into());
+        Ok(true)
+    }
+}
+
+struct NoIo;
+impl Io for NoIo {
+    fn run(&mut self, _: &[String], _: &[(String, String)]) -> Res<String> {
+        Ok(String::new())
+    }
+    fn sleep(&mut self, _: f64) {}
+}
+
+fn review(
+    e: &Env,
+    b: &Fake,
+    root: &Path,
+    only: &[String],
+) -> (kf_vault::cmd::pane_launch::Launched, Option<String>) {
+    let models = e.models();
+    let achados = e.dir.path().join("ach.md");
+    let sp = e.sp();
+    let cwd = e.dir.path().to_string_lossy().into_owned();
+    let a = sr::ReviewArgs {
+        sp: &sp,
+        base: "master",
+        achados: &achados,
+        cwd: &cwd,
+        kind: "codigo",
+        only,
+        models: &models,
+        scripts: SCRIPTS,
+        root: Some(root),
+        stat: &stat,
+        origin: (None, None),
+    };
+    sr::launch(&a, b, &mut NoIo).unwrap()
+}
+
+fn fake_ok() -> Fake {
+    Fake {
+        send_ok: true,
+        ..Fake::default()
+    }
+}
+
+#[test]
+fn golden_seed_codigo() {
+    let e = Env::new();
+    assert_eq!(
+        sr::seed(
+            &e.sp(),
+            "master",
+            " a.py | 2 +-\n 1 file changed",
+            "codigo",
+            &[]
+        )
+        .unwrap(),
+        fx("semente.txt")
+    );
+}
+
+#[test]
+fn golden_seed_rever() {
+    let e = Env::new();
+    let got = sr::seed(
+        &e.sp(),
+        "main",
+        " a.py | 2 +-\n 1 file changed",
+        "ui",
+        &["a.py".into(), "b.py".into()],
+    )
+    .unwrap();
+    assert_eq!(got, fx("semente_rever.txt"));
+}
+
+#[test]
+fn golden_prompt() {
+    let got = sr::prompt(
+        Path::new("proj-algo-2026-11-11.md"),
+        "/g/s.md",
+        "/g/a.md",
+        SCRIPTS,
+    );
+    assert_eq!(got, golden("prompt.txt"));
+}
+
+#[test]
+fn golden_command_and_warning() {
+    let e = Env::new();
+    let (cmd, warn) = sr::command(
+        "claude-sonnet-5-5",
+        Path::new("/nonexistent-golden/ach.md"),
+        &e.models(),
+        SCRIPTS,
+    )
+    .unwrap();
+    let want: serde_json::Value = serde_json::from_str(&golden("comando.json")).unwrap();
+    assert_eq!(serde_json::json!(cmd), want["cmd"]);
+    assert!(warn.is_none());
+    let (cmd, warn) = sr::command(
+        "claude-fable-5-2",
+        Path::new("/nonexistent-golden/ach.md"),
+        &e.models(),
+        SCRIPTS,
+    )
+    .unwrap();
+    let want: serde_json::Value = serde_json::from_str(&golden("comando_igual.json")).unwrap();
+    assert_eq!(serde_json::json!(cmd), want["cmd"]);
+    assert_eq!(warn.as_deref(), want["aviso"].as_str());
+}
+
+#[test]
+fn executor_from_front_matter_and_default() {
+    let e = Env::new();
+    let data = kf_modelos::load(&e.models()).unwrap();
+    assert_eq!(sr::executor(&e.sp(), &data).unwrap(), "claude-sonnet-5-5");
+    let p = e.dir.path().join("x.md");
+    std::fs::write(&p, "---\nslug: x\n---\n# SP\n").unwrap();
+    assert_eq!(sr::executor(&p, &data).unwrap(), "claude-sonnet-5-5");
+}
+
+#[test]
+fn command_exhausted_chain_warns_not_independent() {
+    let e = Env::new();
+    let p = e.dir.path().join("m.json");
+    std::fs::write(
+        &p,
+        r#"{"papeis":{"revisor":{"model":"claude-fable-5-2","effort":"low"}}}"#,
+    )
+    .unwrap();
+    let (cmd, warn) = sr::command("claude-fable-5-2", Path::new("/x/a.md"), &p, SCRIPTS).unwrap();
+    assert_eq!(cmd[2], "claude-fable-5-2");
+    assert!(warn.unwrap().contains("não independente"));
+}
+
+#[test]
+fn command_is_read_only_except_achados() {
+    let e = Env::new();
+    let (cmd, _) = sr::command(
+        "claude-sonnet-5-5",
+        Path::new("/x/ach.md"),
+        &e.models(),
+        SCRIPTS,
+    )
+    .unwrap();
+    let from = cmd.iter().position(|c| c == "--allowedTools").unwrap();
+    let to = cmd.iter().position(|c| c == "--disallowedTools").unwrap();
+    let allowed = &cmd[from + 1..to];
+    assert_eq!(allowed.iter().filter(|t| t.starts_with("Edit")).count(), 1);
+    assert!(!cmd.join(" ").contains("Write("));
+    assert!(!allowed.iter().any(|t| t.starts_with("Bash(git commit")
+        || t.starts_with("Bash(git add")
+        || *t == "Bash"));
+}
+
+#[test]
+fn seed_has_sections_and_no_others() {
+    let e = Env::new();
+    let t = sr::seed(&e.sp(), "master", "a.py | 2 +-", "codigo", &[]).unwrap();
+    assert!(t.contains("Fazer X.") && t.contains("X funciona.") && t.contains("só lê."));
+    assert!(!t.contains("## 1. Role") && !t.contains("## 6. Seams"));
+    assert!(t.contains("Só lês") && t.contains("nunca corrijas"));
+}
+
+#[test]
+fn prompt_is_one_line_and_closes_with_atual() {
+    let t = sr::prompt(Path::new("sp/x.md"), "s.md", "a.md", SCRIPTS);
+    assert!(!t.contains('\n') && !t.contains("Agent"));
+    assert!(t.contains("--papel revisor --atual") && t.contains("kf sp-estado revisor-x done"));
+}
+
+#[test]
+fn py_script_quotes_spaces() {
+    assert_eq!(
+        sr::py_script("sp-autor.py", "C:/Meu Vault/scripts"),
+        "python -I \"C:/Meu Vault/scripts/sp-autor.py\""
+    );
+    assert_eq!(
+        sr::py_script("sp-autor.py", "C:/vault/scripts"),
+        "python -I C:/vault/scripts/sp-autor.py"
+    );
+}
+
+#[test]
+fn launch_opens_pane_and_registers() {
+    let e = Env::new();
+    let b = fake_ok();
+    let (res, _) = review(&e, &b, &e.root(), &[]);
+    assert_eq!(res.state, "a-correr");
+    assert_eq!(b.opened.borrow()[0].0[2], "claude-fable-5-2");
+    assert_eq!(b.titles.borrow()["p1"], "revisor proj-algo-2026-11-11");
+    let k = "revisor-proj-algo-2026-11-11";
+    let q = pe::find_queue(k, Some(&e.root())).unwrap();
+    let st = pe::read_sp_of(&q, k, Some(&e.root())).unwrap();
+    assert_eq!(st["estado"], "a-correr");
+    assert_eq!(st["modelo"], "claude-fable-5-2");
+}
+
+#[test]
+fn launch_without_slot_stays_pending() {
+    let e = Env::new();
+    let root = e.root();
+    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
+    for i in 0..pe::MAX_PARALLEL {
+        let s = format!("s{i}");
+        pe::register(&q, &s, Some(&root), None, &vec![]).unwrap();
+        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
+    }
+    let b = fake_ok();
+    let (res, _) = review(&e, &b, &root, &[]);
+    assert_eq!(res.state, "pendente");
+    assert!(b.opened.borrow().is_empty());
+}
+
+#[test]
+fn launch_deletes_old_achados() {
+    let e = Env::new();
+    let ach = e.dir.path().join("ach.md");
+    std::fs::write(&ach, "[bloqueante] velho:1 x | verificar: y\n").unwrap();
+    review(&e, &fake_ok(), &e.root(), &[]);
+    assert!(!ach.exists());
+}
+
+#[test]
+fn launch_send_failure_marks_failed() {
+    let e = Env::new();
+    let b = Fake::default();
+    let (res, _) = review(&e, &b, &e.root(), &[]);
+    assert_eq!(res.state, "falhou");
+    assert!(!e.dir.path().join("ach.semente.md").exists());
+}
+
+#[test]
+fn second_iteration_reopens() {
+    for prev in ["done", "falhou", "bloqueado"] {
+        let e = Env::new();
+        let root = e.root();
+        review(&e, &fake_ok(), &root, &[]);
+        let k = "revisor-proj-algo-2026-11-11";
+        pe::transition(
+            k,
+            prev,
+            Some("iteração 1"),
+            None,
+            Some(&root),
+            None,
+            false,
+            &vec![],
+        )
+        .unwrap();
+        let b = fake_ok();
+        let (res, _) = review(&e, &b, &root, &[]);
+        assert_eq!(res.state, "a-correr", "{prev}");
+        assert_eq!(b.opened.borrow().len(), 1);
+    }
+}
+
+fn state(e: &Env, st: &str) {
+    let root = e.root();
+    let q = pe::create_queue(Some("revisor"), "sequencial", None, &[], Some(&root), None).unwrap();
+    pe::register(&q, "revisor-x", Some(&root), None, &vec![]).unwrap();
+    assert!(pe::claim_slot("revisor-x", Some(&q), Some(&root), None, &vec![]).unwrap());
+    if st != "a-correr" {
+        pe::transition(
+            "revisor-x",
+            st,
+            None,
+            Some(&q),
+            Some(&root),
+            None,
+            false,
+            &vec![],
+        )
+        .unwrap();
+    }
+}
+
+fn wait(
+    e: &Env,
+    timeout: f64,
+    grace: f64,
+    heartbeat: f64,
+    log: &mut Vec<String>,
+) -> (i32, Option<String>) {
+    let root = e.root();
+    let w = sr::Wait {
+        timeout,
+        interval: 5.0,
+        root: Some(&root),
+        grace,
+        heartbeat,
+    };
+    let mut t = -10.0;
+    let mut now = || {
+        t += 10.0;
+        t
+    };
+    sr::wait_state("x", &w, &mut |_| {}, &mut now, &mut |m| log.push(m.into()))
+}
+
+#[test]
+fn wait_done_blocked_timeout() {
+    for (st, rc) in [("done", 0), ("bloqueado", 1), ("a-correr", sr::RC_TIMEOUT)] {
+        let e = Env::new();
+        state(&e, st);
+        let (got, last) = wait(&e, 30.0, 60.0, 60.0, &mut vec![]);
+        assert_eq!(got, rc, "{st}");
+        assert_eq!(last.as_deref(), Some(st));
+    }
+}
+
+#[test]
+fn wait_timeout_without_record_and_grace() {
+    let e = Env::new();
+    assert_eq!(
+        wait(&e, 30.0, 60.0, 60.0, &mut vec![]),
+        (sr::RC_TIMEOUT, None)
+    );
+    assert_eq!(wait(&e, 900.0, 60.0, 60.0, &mut vec![]), (1, None));
+}
+
+#[test]
+fn wait_heartbeat_logs_progress() {
+    let e = Env::new();
+    state(&e, "a-correr");
+    let mut log = vec![];
+    wait(&e, 130.0, 60.0, 50.0, &mut log);
+    assert!(log.len() >= 2 && log[0].contains("a-correr"));
+}
+
+fn run_cli(e: &Env, args: &[&str]) -> (i32, String, String) {
+    let models = e.models();
+    let ctx = sr::Ctx {
+        scripts: SCRIPTS.into(),
+        models: models.clone(),
+        stat: &stat,
+        root: Some(e.root()),
+    };
+    let argv: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+    let (mut o, mut er) = (String::new(), String::new());
+    let rc = sr::execute(&argv, &ctx, &mut o, &mut er);
+    (rc, o, er)
+}
+
+#[test]
+fn cli_inline_and_simples() {
+    let e = Env::new();
+    let sp = e.sp();
+    let ach = e.dir.path().join("a.md");
+    let (rc, out, _) = run_cli(
+        &e,
+        &[
+            "--sp",
+            sp.to_str().unwrap(),
+            "--achados",
+            ach.to_str().unwrap(),
+            "--inline",
+            "--cwd",
+            "/c",
+        ],
+    );
+    assert_eq!(rc, 0);
+    assert!(out.contains("review não independente") && out.contains("Fazer X."));
+    let s = e.dir.path().join("s.md");
+    std::fs::write(
+        &s,
+        fx("sp.md").replace("michi_modelo: default", "michi_modelo: simples"),
+    )
+    .unwrap();
+    assert!(sr::should_inline(&s).unwrap());
+    assert!(!sr::should_inline(&sp).unwrap());
+}
+
+#[test]
+fn cli_dry_run_golden() {
+    let e = Env::new();
+    let sp = e.sp();
+    let (rc, out, _) = run_cli(
+        &e,
+        &[
+            "--sp",
+            sp.to_str().unwrap(),
+            "--base",
+            "master",
+            "--achados",
+            "/nonexistent-golden/a.md",
+            "--dry-run",
+            "--cwd",
+            "/work/dir",
+        ],
+    );
+    assert_eq!(rc, 0);
+    assert_eq!(out, golden("dry_run.txt"));
+}
+
+#[test]
+fn cli_requires_achados_or_wait_and_rejects_bad_flags() {
+    let e = Env::new();
+    let sp = e.sp();
+    assert_eq!(run_cli(&e, &["--sp", sp.to_str().unwrap()]).0, 2);
+    assert_eq!(run_cli(&e, &["--sp", "x", "--checklist", "zz"]).0, 2);
+    assert_eq!(run_cli(&e, &[]).0, 2);
+}

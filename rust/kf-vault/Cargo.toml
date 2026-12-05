@@ -11,3 +11,7 @@ kf-orq = { path = "../kf-orq" }
 kf-sp = { path = "../kf-sp" }
 kf-modelos = { path = "../kf-modelos" }
 kf-config = { path = "../kf-config" }
+kf-quality = { path = "../kf-quality" }
+
+[dev-dependencies]
+tempfile = "3"

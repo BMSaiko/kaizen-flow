@@ -603,9 +603,11 @@ dependencies = [
  "kf-config",
  "kf-modelos",
  "kf-orq",
+ "kf-quality",
  "kf-sp",
  "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

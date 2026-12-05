@@ -1,0 +1,23 @@
+{
+ "cmd": [
+  "claude",
+  "--model",
+  "claude-opus-5-5",
+  "--effort",
+  "low",
+  "--allowedTools",
+  "Read",
+  "Grep",
+  "Glob",
+  "Bash(git diff:*)",
+  "Bash(git log:*)",
+  "Bash(git show:*)",
+  "Bash(git status:*)",
+  "Bash(python -I <SCRIPTS>/sp-autor.py:*)",
+  "Bash(kf sp-estado:*)",
+  "Edit(/nonexistent-golden/ach.md)",
+  "--disallowedTools",
+  "NotebookEdit"
+ ],
+ "aviso": "aviso: revisor claude-fable-5-2 coincide com o executor; a usar claude-opus-5-5"
+}
