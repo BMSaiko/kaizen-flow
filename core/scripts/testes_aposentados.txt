@@ -47,3 +47,21 @@ core/scripts/test_kf_git.py
 core/scripts/test_kf_ligados.py
 core/scripts/test_sp_fechar.py
 core/scripts/test_sp_handoff.py
+core/scripts/test_handoff.py
+core/scripts/test_handoff_socket.py
+core/scripts/test_kf_sp_gates_parity.py
+core/scripts/test_kf_sp_provas_parity.py
+core/scripts/test_kf_sp_resumo_parity.py
+core/scripts/test_kf_term_arranque.py
+core/scripts/test_kf_term_limpar.py
+core/scripts/test_kf_term_ls.py
+core/scripts/test_michi_handoff_auto.py
+core/scripts/test_sp_gates.py
+core/scripts/test_sp_progresso.py
+core/scripts/test_sp_prova.py
+core/scripts/test_sp_resumo.py
+core/scripts/test_wt_redirect_carac.py
+core/scripts/test_ds_gates.py = 16
+core/scripts/test_sp_root_symlink.py = 1
+tests/core-consistency.test.js = 6
+tests/demo.test.js = 12
