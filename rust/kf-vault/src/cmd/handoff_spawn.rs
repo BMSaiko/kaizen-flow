@@ -6,8 +6,8 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::handoff_pane::{
-    detect_backend, herdr_enter_argv, key_argv, prompt_has_text, read_screen, send_confirmed,
-    Io, RealIo, Timing, ENTER_SETTLE, ENTER_TRIES,
+    detect_backend, herdr_enter_argv, key_argv, prompt_has_text, read_screen, send_confirmed, Io,
+    RealIo, Timing, ENTER_SETTLE, ENTER_TRIES,
 };
 use crate::herdr_ops::{real_exec, HerdrError, HerdrOps};
 
@@ -154,13 +154,21 @@ fn spawn_herdr<P: Ports>(
     Ok(())
 }
 
-fn spawn_one<P: Ports>(p: &mut P, slug: &str, backend: &str, res: &mut Outcome) -> Result<(), String> {
+fn spawn_one<P: Ports>(
+    p: &mut P,
+    slug: &str,
+    backend: &str,
+    res: &mut Outcome,
+) -> Result<(), String> {
     let wt = p.ensure_worktree(slug)?;
     res.worktree = Some(wt.clone());
     let cmd = format!("/michi --auto {slug}");
     let claude = p.claude_cmd(slug);
     match backend {
-        "clipboard" => p.say(&format!("{slug}: cd {wt} && {}  →  {cmd}", claude.join(" "))),
+        "clipboard" => p.say(&format!(
+            "{slug}: cd {wt} && {}  →  {cmd}",
+            claude.join(" ")
+        )),
         "background" => {
             let mut argv = claude.clone();
             argv.push("-p".to_string());
@@ -263,7 +271,11 @@ pub fn report(results: &[Outcome], json_out: bool) -> (String, u8) {
                     r.worktree.clone().unwrap_or_default()
                 )
             } else {
-                format!("{}: FALHOU ({})", r.slug, r.error.clone().unwrap_or_default())
+                format!(
+                    "{}: FALHOU ({})",
+                    r.slug,
+                    r.error.clone().unwrap_or_default()
+                )
             }
         })
         .collect();
@@ -285,7 +297,11 @@ pub fn sp_level(root: &Path, slug: &str) -> Option<String> {
             let mut subs: Vec<_> = subs.flatten().collect();
             subs.sort_by_key(|e| e.file_name());
             for sub in subs {
-                let f = sub.path().join("sp").join(folder).join(format!("{slug}.md"));
+                let f = sub
+                    .path()
+                    .join("sp")
+                    .join(folder)
+                    .join(format!("{slug}.md"));
                 let Ok(text) = std::fs::read_to_string(&f) else {
                     continue;
                 };
@@ -318,7 +334,11 @@ pub struct RealPorts {
 }
 
 impl Io for RealPorts {
-    fn run(&mut self, argv: &[String], env: &[(String, String)]) -> super::handoff_pane::Res<String> {
+    fn run(
+        &mut self,
+        argv: &[String],
+        env: &[(String, String)],
+    ) -> super::handoff_pane::Res<String> {
         self.io.run(argv, env)
     }
     fn sleep(&mut self, secs: f64) {
@@ -425,9 +445,9 @@ impl Ports for RealPorts {
     }
 
     fn open_pane(&mut self, backend: &str, cmd: &[String], cwd: &str) -> Result<String, String> {
-        let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(Duration::from_secs(
-            10,
-        )));
+        let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(
+            Duration::from_secs(10),
+        ));
         let opts = kf_orq::pane_backend::HerdrOptions {
             max_panes: self.max_panes,
             workspace_per_project: self.per_project,
@@ -458,9 +478,9 @@ impl Ports for RealPorts {
     }
 
     fn register(&mut self, backend: &str, slug: &str, pane: &str, cwd: &str) -> Option<String> {
-        let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(Duration::from_secs(
-            10,
-        )));
+        let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(
+            Duration::from_secs(10),
+        ));
         let opts = kf_orq::pane_backend::HerdrOptions {
             max_panes: self.max_panes,
             workspace_per_project: self.per_project,
@@ -542,12 +562,16 @@ mod tests {
         fail_wt: Vec<String>,
         said: Vec<String>,
         copied: Vec<String>,
+        prompt_errs: Vec<String>,
     }
 
     impl Io for Fake {
         fn run(&mut self, argv: &[String], _e: &[(String, String)]) -> Res<String> {
             self.calls.push(argv.join(" "));
-            if argv.iter().any(|a| a == "get-text" || a == "capture-pane" || a == "read") {
+            if argv
+                .iter()
+                .any(|a| a == "get-text" || a == "capture-pane" || a == "read")
+            {
                 if self.screens.len() > 1 {
                     return Ok(self.screens.remove(0));
                 }
@@ -568,8 +592,14 @@ mod tests {
         fn claude_cmd(&mut self, _slug: &str) -> Vec<String> {
             vec!["claude".to_string()]
         }
-        fn open_pane(&mut self, backend: &str, cmd: &[String], cwd: &str) -> Result<String, String> {
-            self.calls.push(format!("open {backend} {} @ {cwd}", cmd.join(" ")));
+        fn open_pane(
+            &mut self,
+            backend: &str,
+            cmd: &[String],
+            cwd: &str,
+        ) -> Result<String, String> {
+            self.calls
+                .push(format!("open {backend} {} @ {cwd}", cmd.join(" ")));
             Ok("p1".to_string())
         }
         fn herdr_new_pane(&mut self, _c: &str) -> Option<String> {
@@ -581,6 +611,10 @@ mod tests {
         }
         fn herdr_prompt(&mut self, p: &str, t: &str) -> Result<(), HerdrError> {
             self.calls.push(format!("prompt {p} {t}"));
+            if !self.prompt_errs.is_empty() {
+                let code = self.prompt_errs.remove(0);
+                return Err(HerdrError { code });
+            }
             Ok(())
         }
         fn register(&mut self, _b: &str, slug: &str, _p: &str, _c: &str) -> Option<String> {
@@ -601,7 +635,14 @@ mod tests {
     #[test]
     fn max_defers_the_rest() {
         let mut f = Fake::default();
-        let r = spawn(&mut f, &slugs(&["a", "b", "c", "d"]), "herdr", 3, false, true);
+        let r = spawn(
+            &mut f,
+            &slugs(&["a", "b", "c", "d"]),
+            "herdr",
+            3,
+            false,
+            true,
+        );
         assert_eq!(r.iter().filter(|x| x.ok).count(), 3);
         assert_eq!(
             r[3].error.as_deref(),
@@ -645,14 +686,18 @@ mod tests {
     fn background_runs_claude_dash_p() {
         let mut f = Fake::default();
         spawn(&mut f, &slugs(&["a"]), "background", 3, false, false);
-        assert!(f.calls.contains(&"open background claude -p /michi --auto a @ /wt/a".to_string()));
+        assert!(f
+            .calls
+            .contains(&"open background claude -p /michi --auto a @ /wt/a".to_string()));
     }
 
     #[test]
     fn clipboard_prints_and_copies_last() {
         let mut f = Fake::default();
         let r = spawn(&mut f, &slugs(&["a", "b"]), "clipboard", 3, false, true);
-        assert!(r.iter().all(|x| x.ok && x.pane.is_none() && x.name.is_none()));
+        assert!(r
+            .iter()
+            .all(|x| x.ok && x.pane.is_none() && x.name.is_none()));
         assert_eq!(f.said[0], "a: cd /wt/a && claude  →  /michi --auto a");
         assert_eq!(f.copied, vec!["/michi --auto b".to_string()]);
     }
@@ -662,5 +707,107 @@ mod tests {
         assert!(is_ready("  ❯ "));
         assert!(is_ready("[Extensions]"));
         assert!(!is_ready("loading"));
+    }
+
+    #[test]
+    fn herdr_retries_until_agent_is_detected() {
+        let mut f = Fake {
+            screens: vec!["❯ ".to_string()],
+            prompt_errs: vec![
+                "agent_not_found".to_string(),
+                "agent_not_found: x".to_string(),
+            ],
+            ..Fake::default()
+        };
+        let r = spawn(&mut f, &slugs(&["a"]), "herdr", 3, false, false);
+        assert!(r[0].ok);
+        assert_eq!(
+            f.calls.iter().filter(|c| c.starts_with("prompt")).count(),
+            3
+        );
+    }
+
+    #[test]
+    fn herdr_other_error_fails_without_retry() {
+        let mut f = Fake {
+            prompt_errs: vec!["boom: bad".to_string()],
+            ..Fake::default()
+        };
+        let r = spawn(&mut f, &slugs(&["a"]), "herdr", 3, false, true);
+        assert!(!r[0].ok);
+        assert!(r[0].error.as_deref().unwrap().contains("boom: bad"));
+        assert!(r[0].name.is_none());
+        assert_eq!(
+            f.calls.iter().filter(|c| c.starts_with("prompt")).count(),
+            1
+        );
+    }
+
+    #[test]
+    fn herdr_repeats_enter_while_prompt_has_text() {
+        let mut f = Fake {
+            screens: vec![
+                "❯ /michi --auto a".to_string(),
+                "❯ /michi --auto a".to_string(),
+                "❯ ".to_string(),
+            ],
+            ..Fake::default()
+        };
+        let r = spawn(&mut f, &slugs(&["a"]), "herdr", 3, false, false);
+        assert!(r[0].ok);
+        assert!(f
+            .calls
+            .iter()
+            .any(|c| c.contains("send-keys") || c.contains("Enter")));
+    }
+
+    #[test]
+    fn herdr_fails_when_enter_never_submits() {
+        let mut f = Fake {
+            screens: vec!["❯ /michi --auto a".to_string()],
+            ..Fake::default()
+        };
+        let r = spawn(&mut f, &slugs(&["a"]), "herdr", 3, false, true);
+        assert!(!r[0].ok);
+        assert!(r[0]
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("o Enter não submeteu"));
+        assert!(r[0].name.is_none());
+    }
+
+    #[test]
+    fn wait_prompt_gives_up_without_prompt() {
+        let mut f = Fake {
+            screens: vec!["loading".to_string()],
+            ..Fake::default()
+        };
+        let e = wait_prompt(&mut f, "tmux", "%1").unwrap_err();
+        assert!(e.contains("não ficou pronto"));
+    }
+
+    #[test]
+    fn wait_prompt_confirms_trust_folder_once() {
+        let mut f = Fake {
+            screens: vec![
+                "Trust project folder?".to_string(),
+                "Trust project folder?".to_string(),
+                "❯ ".to_string(),
+            ],
+            ..Fake::default()
+        };
+        wait_prompt(&mut f, "tmux", "%1").unwrap();
+        let keys = f.calls.iter().filter(|c| c.contains("send-keys")).count();
+        assert_eq!(keys, 1);
+    }
+
+    #[test]
+    fn wait_prompt_accepts_pi_footer() {
+        let mut f = Fake {
+            screens: vec!["x [Extensions] y".to_string()],
+            ..Fake::default()
+        };
+        assert!(wait_prompt(&mut f, "tmux", "%1").is_ok());
     }
 }
