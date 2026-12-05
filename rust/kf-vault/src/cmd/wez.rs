@@ -1,4 +1,6 @@
+use std::collections::BTreeSet;
 use std::io::{Read, Write};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -25,6 +27,7 @@ pub trait Sys {
     fn stdin_line(&self) -> Option<String>;
     fn out(&self, s: &str);
     fn err(&self, s: &str);
+    fn prompt(&self, _s: &str) {}
 }
 
 pub struct RealSys;
@@ -102,6 +105,10 @@ impl Sys for RealSys {
         let mut o = std::io::stderr();
         let _ = o.write_all(s.as_bytes());
         let _ = o.flush();
+    }
+
+    fn prompt(&self, s: &str) {
+        self.out(s);
     }
 }
 
@@ -483,6 +490,322 @@ fn read(sys: &dyn Sys, args: &[String]) -> Res<i32> {
     Ok(0)
 }
 
+pub fn abspath(p: &str) -> String {
+    let path = Path::new(p);
+    let full: PathBuf = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().unwrap_or_default().join(path)
+    };
+    let mut parts: Vec<String> = vec![];
+    for c in full.components() {
+        match c {
+            Component::Normal(n) => parts.push(n.to_string_lossy().into_owned()),
+            Component::ParentDir => {
+                parts.pop();
+            }
+            _ => {}
+        }
+    }
+    format!("/{}", parts.join("/"))
+}
+
+fn cfg_dir(sys: &dyn Sys) -> String {
+    match sys.env("WEZ_CFG_DIR").filter(|v| !v.is_empty()) {
+        Some(d) => abspath(&d),
+        None => {
+            let home = sys.env("HOME").unwrap_or_else(|| "~".into());
+            abspath(&format!("{home}/.config/wezterm"))
+        }
+    }
+}
+
+pub fn config_errors(sys: &dyn Sys, config_file: &str) -> Res<Vec<String>> {
+    if !Path::new(config_file).is_file() {
+        return Ok(vec![format!("config não existe: {config_file}")]);
+    }
+    let argv = vec![
+        binary(),
+        "--config-file".to_string(),
+        config_file.to_string(),
+        "ls-fonts".to_string(),
+    ];
+    let r = match sys.run(&argv, TIMEOUT_S * 3) {
+        Err(RunErr::NotFound) => return Err("wezterm não encontrado no PATH".into()),
+        Err(RunErr::Timeout) => return Err("wezterm ls-fonts: sem resposta".into()),
+        Ok(r) => r,
+    };
+    let re = Regex::new(r"\bERROR\b").expect("regex");
+    let mut erros: Vec<String> = r
+        .stderr
+        .lines()
+        .filter(|l| re.is_match(l))
+        .map(|l| l.trim().to_string())
+        .collect();
+    if r.code != 0 && erros.is_empty() {
+        let msg = if r.stderr.is_empty() { &r.stdout } else { &r.stderr };
+        erros.push(format!("wezterm ls-fonts rc {}: {}", r.code, msg.trim()));
+    }
+    Ok(erros)
+}
+
+fn walk(root: &Path, dir: &Path, out: &mut BTreeSet<String>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let path = e.path();
+        let Ok(ft) = e.file_type() else {
+            continue;
+        };
+        let is_dir = if ft.is_symlink() { path.is_dir() } else { ft.is_dir() };
+        if is_dir {
+            if ft.is_symlink() || e.file_name() == ".git" {
+                continue;
+            }
+            walk(root, &path, out);
+        } else if let Ok(rel) = path.strip_prefix(root) {
+            out.insert(rel.to_string_lossy().replace('\\', "/"));
+        }
+    }
+}
+
+fn files_of(root: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    walk(Path::new(root), Path::new(root), &mut out);
+    out
+}
+
+pub type Diff = (Vec<String>, Vec<String>, Vec<String>);
+
+pub fn files_diff(src: &str, dst: &str) -> Diff {
+    let a = files_of(src);
+    let b = files_of(dst);
+    let dif = a
+        .intersection(&b)
+        .filter(|rel| {
+            std::fs::read(Path::new(src).join(rel)).ok() != std::fs::read(Path::new(dst).join(rel)).ok()
+        })
+        .cloned()
+        .collect();
+    (
+        a.difference(&b).cloned().collect(),
+        b.difference(&a).cloned().collect(),
+        dif,
+    )
+}
+
+pub fn sync_copy(src: &str, dst: &str) -> Res<Vec<String>> {
+    let (so_src, _, dif) = files_diff(src, dst);
+    let mut copiados: Vec<String> = so_src.into_iter().chain(dif).collect();
+    copiados.sort();
+    for rel in &copiados {
+        let alvo = Path::new(dst).join(rel);
+        if let Some(parent) = alvo.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::copy(Path::new(src).join(rel), &alvo).map_err(|e| e.to_string())?;
+    }
+    Ok(copiados)
+}
+
+fn git(sys: &dyn Sys, repo: &str, args: &[&str]) -> Res<String> {
+    let mut argv = vec!["git".to_string(), "-C".to_string(), repo.to_string()];
+    argv.extend(args.iter().map(|s| s.to_string()));
+    let joined = args.join(" ");
+    match sys.run(&argv, TIMEOUT_S * 6) {
+        Err(RunErr::NotFound) => Err("git não encontrado no PATH".into()),
+        Err(RunErr::Timeout) => Err(format!("git {joined}: sem resposta")),
+        Ok(r) if r.code != 0 => {
+            let msg = if r.stderr.is_empty() { &r.stdout } else { &r.stderr };
+            Err(format!("git {joined} (rc {}): {}", r.code, msg.trim()))
+        }
+        Ok(r) => Ok(r.stdout),
+    }
+}
+
+pub struct GitState {
+    pub sujos: Vec<String>,
+    pub frente: i64,
+    pub atras: i64,
+}
+
+pub fn git_state(sys: &dyn Sys, repo: &str) -> Res<GitState> {
+    let sujos: Vec<String> = git(sys, repo, &["status", "--porcelain"])?
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(String::from)
+        .collect();
+    let (mut frente, mut atras) = (0, 0);
+    if let Ok(out) = git(sys, repo, &["rev-list", "--left-right", "--count", "HEAD...@{u}"]) {
+        let parts: Vec<&str> = out.split_whitespace().collect();
+        if let [f, t] = parts[..] {
+            if let (Ok(f), Ok(t)) = (f.parse(), t.parse()) {
+                frente = f;
+                atras = t;
+            }
+        }
+    }
+    Ok(GitState { sujos, frente, atras })
+}
+
+fn confirm(sys: &dyn Sys, pergunta: &str) -> bool {
+    sys.prompt(&format!("{pergunta} [s/N] "));
+    match sys.stdin_line() {
+        None => false,
+        Some(l) => matches!(
+            l.trim().to_lowercase().as_str(),
+            "s" | "sim" | "y" | "yes"
+        ),
+    }
+}
+
+fn print_state(sys: &dyn Sys, st: &GitState) {
+    for l in &st.sujos {
+        sys.out(&format!("  {l}\n"));
+    }
+    sys.out(&format!(
+        "git: {} alterado(s), {} commit(s) à frente, {} atrás da origem\n",
+        st.sujos.len(),
+        st.frente,
+        st.atras
+    ));
+}
+
+struct CfgArgs {
+    config_dir: String,
+    repo: String,
+    config_file: Option<String>,
+    push: bool,
+}
+
+fn cfg_parse(sys: &dyn Sys, action: &str, args: &[String]) -> Res<CfgArgs> {
+    let (mut dir, mut repo, mut file, mut push) = (None, None, None, false);
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let (key, inline) = match a.split_once('=') {
+            Some((k, v)) if k.starts_with("--") => (k, Some(v.to_string())),
+            _ => (a, None),
+        };
+        let value = |i: &mut usize| -> Res<String> {
+            if let Some(v) = inline.clone() {
+                return Ok(v);
+            }
+            *i += 1;
+            args.get(*i).cloned().ok_or_else(usage_marker)
+        };
+        match key {
+            "--config-dir" => dir = Some(value(&mut i)?),
+            "--repo" => repo = Some(value(&mut i)?),
+            "--config-file" if action == "check" => file = Some(value(&mut i)?),
+            "--push" if action == "sync" && inline.is_none() => push = true,
+            _ => return Err(usage_marker()),
+        }
+        i += 1;
+    }
+    let config_dir = match dir.filter(|d| !d.is_empty()) {
+        Some(d) => abspath(&d),
+        None => cfg_dir(sys),
+    };
+    let repo_raw = repo
+        .filter(|r| !r.is_empty())
+        .or_else(|| sys.env("WEZ_CFG_REPO").filter(|r| !r.is_empty()))
+        .unwrap_or_else(|| config_dir.clone());
+    Ok(CfgArgs {
+        config_dir,
+        repo: abspath(&repo_raw),
+        config_file: file,
+        push,
+    })
+}
+
+fn cfg_check(sys: &dyn Sys, a: &CfgArgs) -> Res<i32> {
+    let f = a
+        .config_file
+        .clone()
+        .filter(|f| !f.is_empty())
+        .unwrap_or_else(|| format!("{}/wezterm.lua", a.config_dir));
+    let erros = config_errors(sys, &f)?;
+    if !erros.is_empty() {
+        sys.out(&format!("config partida: {f}\n"));
+        for e in erros {
+            sys.out(&format!("  {e}\n"));
+        }
+        return Ok(1);
+    }
+    sys.out(&format!("config ok: {f}\n"));
+    Ok(0)
+}
+
+fn cfg_diff(sys: &dyn Sys, a: &CfgArgs) -> Res<i32> {
+    if a.config_dir == a.repo {
+        let st = git_state(sys, &a.repo)?;
+        print_state(sys, &st);
+        return Ok(i32::from(!st.sujos.is_empty() || st.frente != 0 || st.atras != 0));
+    }
+    let (so_cfg, so_repo, dif) = files_diff(&a.config_dir, &a.repo);
+    for (marca, lista) in [("+", &so_cfg), ("-", &so_repo), ("~", &dif)] {
+        for rel in lista {
+            sys.out(&format!("{marca} {rel}\n"));
+        }
+    }
+    if so_cfg.is_empty() && so_repo.is_empty() && dif.is_empty() {
+        sys.out("config e repo iguais\n");
+        return Ok(0);
+    }
+    Ok(1)
+}
+
+fn cfg_sync(sys: &dyn Sys, a: &CfgArgs) -> Res<i32> {
+    if a.config_dir != a.repo {
+        let copiados = sync_copy(&a.config_dir, &a.repo)?;
+        for rel in &copiados {
+            sys.out(&format!("copiado {rel}\n"));
+        }
+        sys.out(&format!(
+            "{} ficheiro(s) copiado(s) para {}\n",
+            copiados.len(),
+            a.repo
+        ));
+    }
+    let st = git_state(sys, &a.repo)?;
+    print_state(sys, &st);
+    if !a.push {
+        return Ok(0);
+    }
+    if !st.sujos.is_empty() {
+        sys.err("há alterações por commitar: commit no repo antes do push\n");
+        return Ok(1);
+    }
+    if st.frente == 0 {
+        sys.out("nada para enviar\n");
+        return Ok(0);
+    }
+    let log = git(sys, &a.repo, &["log", "--oneline", "@{u}..HEAD"])?;
+    sys.out(&format!("{}\n", log.trim_end()));
+    if !confirm(sys, &format!("git push de {} commit(s) em {}?", st.frente, a.repo)) {
+        sys.out("push cancelado\n");
+        return Ok(1);
+    }
+    git(sys, &a.repo, &["push"])?;
+    sys.out("push feito\n");
+    Ok(0)
+}
+
+fn cfg(sys: &dyn Sys, args: &[String]) -> Res<i32> {
+    let action = args.first().map(String::as_str).ok_or_else(usage_marker)?;
+    if !matches!(action, "check" | "diff" | "sync") {
+        return Err(usage_marker());
+    }
+    let a = cfg_parse(sys, action, &args[1..])?;
+    match action {
+        "check" => cfg_check(sys, &a),
+        "diff" => cfg_diff(sys, &a),
+        _ => cfg_sync(sys, &a),
+    }
+}
+
 pub fn run_with(sys: &dyn Sys, args: &[String]) -> i32 {
     let Some(cmd) = args.first().map(String::as_str) else {
         sys.out(HELP);
@@ -497,6 +820,7 @@ pub fn run_with(sys: &dyn Sys, args: &[String]) -> i32 {
         "pane" => pane(sys, rest),
         "send" => send(sys, rest),
         "read" => read(sys, rest),
+        "cfg" => cfg(sys, rest),
         _ => Err(usage_marker()),
     };
     match res {
