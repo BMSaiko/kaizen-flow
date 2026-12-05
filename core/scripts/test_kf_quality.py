@@ -88,7 +88,7 @@ def test_ferramenta_em_falta_falha_a_etapa(monkeypatch, repo):
     def sem_ferramenta(*_a, **_k):
         raise FileNotFoundError("node")
 
-    monkeypatch.setattr(kq.subprocess, "run", sem_ferramenta)
+    monkeypatch.setattr(kq, "run_visivel", sem_ferramenta)
     assert kq.correr("testes", repo, "main") == 1
 
 
