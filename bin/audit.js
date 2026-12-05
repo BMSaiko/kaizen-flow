@@ -16,8 +16,8 @@ const PATTERNS = [
 ];
 const TOML_TABLE = /^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$/;
 const SKIP_DIRS = new Set([".git", "node_modules", "target"]);
-// o próprio auditor e o seu teste contêm os padrões por definição; Cargo.lock usa [[package]] (TOML)
-const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock"]);
+// o próprio auditor e o seu teste contêm os padrões por definição; Cargo.lock usa [[package]] (TOML); os golden de kf auditar contêm de propósito segredos e wikilinks falsos que o detetor tem de achar
+const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock", "rust/kf-quality/tests/fixtures/auditar/checks_py.json", "rust/kf-quality/tests/fixtures/auditar/vault_links.json"]);
 
 function audit(root) {
   const hits = [];
