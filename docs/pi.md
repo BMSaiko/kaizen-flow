@@ -26,7 +26,7 @@
 - **Painéis interativos (`sp-autor`, `sp-revisor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
 - **Hooks de painel (`kf kf-painel-hook` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
 - **`handoff_pane.py` (escrita via WezTerm/tmux)**: pi não tem painéis multiplexados.
-- **`ask-guard.py` / `tab-title.py` (hooks Stop/SessionStart)**: não correm em pi.
+- **`ask-guard.py` / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.
 - **`context-guard.py` bloqueante**: em pi só avisa, não bloqueia fim de turno.
 
 ## Profile
@@ -69,4 +69,4 @@ Manual proof (herdr): `pi --provider basalt --model kf-medio`, `ctrl+p` to anoth
 | `ask-guard` (bloquear fim de turno sem `AskUserQuestion`) | Pequena | TDD: extensão pi verifica `state` do SP antes de deixar turno acabar |
 | `context-guard` bloqueante | Pequena | TDD: extensão pi retorna erro se >100% (pi permite?) |
 | `kf-painel-hook` → sem herdr | Média | SP filho: estado do painel em ficheiro JSON; pi extension lê/escreve |
-| `tab-title.py` | Trivial | TDD: renomear tab via WezTerm CLI se disponível, senão ignorar |
+| `kf tab-title` | Trivial | TDD: renomear tab via WezTerm CLI se disponível, senão ignorar |

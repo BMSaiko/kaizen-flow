@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const CL: &str = "# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-01-01\n\n- velho\n";
-const CL_ENTRADAS: &str = "# Changelog\n\n## [Unreleased]\n\n### Added\n- coisa\n\n## [1.0.0] - 2026-01-01\n\n- velho\n";
+const CL_ENTRADAS: &str =
+    "# Changelog\n\n## [Unreleased]\n\n### Added\n- coisa\n\n## [1.0.0] - 2026-01-01\n\n- velho\n";
 
 struct Opts {
     changelog: &'static str,
@@ -31,9 +32,19 @@ fn repo(base: &Path, commits: &[(&str, &str)], o: &Opts) -> PathBuf {
     let init = |args: &[&str]| {
         assert!(Command::new("git").args(args).status().unwrap().success());
     };
-    init(&["init", "-q", "--bare", "-b", "main", origin.to_str().unwrap()]);
+    init(&[
+        "init",
+        "-q",
+        "--bare",
+        "-b",
+        "main",
+        origin.to_str().unwrap(),
+    ]);
     init(&["init", "-q", "-b", "main", repo.to_str().unwrap()]);
-    git(&repo, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    git(
+        &repo,
+        &["remote", "add", "origin", origin.to_str().unwrap()],
+    );
     fs::write(
         repo.join("package.json"),
         "{\n  \"name\": \"x\",\n  \"version\": \"1.0.0\"\n}\n",
@@ -68,7 +79,11 @@ fn run(base: &Path, repo: &Path, args: &[&str]) -> (i32, String) {
 
 fn commit_pronto(repo: &Path) {
     let pkg = repo.join("package.json");
-    fs::write(&pkg, fs::read_to_string(&pkg).unwrap().replace("1.0.0", "1.0.1")).unwrap();
+    fs::write(
+        &pkg,
+        fs::read_to_string(&pkg).unwrap().replace("1.0.0", "1.0.1"),
+    )
+    .unwrap();
     fs::write(
         repo.join("CHANGELOG.md"),
         CL.replace("## [1.0.0]", "## [1.0.1] - d\n\n- n\n\n## [1.0.0]"),
@@ -105,8 +120,7 @@ fn release_golden_do_python_removido() {
     std::env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");
     std::env::set_var("GIT_CONFIG_SYSTEM", "/dev/null");
 
-    let golden: Value =
-        serde_json::from_str(include_str!("fixtures/release_golden.json")).unwrap();
+    let golden: Value = serde_json::from_str(include_str!("fixtures/release_golden.json")).unwrap();
     let mut n = 0;
     let mut caso = |nome: &str,
                     commits: &[(&str, &str)],
@@ -187,14 +201,30 @@ fn release_golden_do_python_removido() {
         "prepare_ok",
         &feat,
         std_o(),
-        &["prepare", "--data", "2026-02-02", "--gate", "true", "--gate", "echo ola"],
+        &[
+            "prepare",
+            "--data",
+            "2026-02-02",
+            "--gate",
+            "true",
+            "--gate",
+            "echo ola",
+        ],
         &nada,
     );
     caso(
         "prepare_vermelho",
         &fix,
         std_o(),
-        &["prepare", "--data", "2026-02-02", "--gate", "true", "--gate", "false"],
+        &[
+            "prepare",
+            "--data",
+            "2026-02-02",
+            "--gate",
+            "true",
+            "--gate",
+            "false",
+        ],
         &nada,
     );
     caso(
@@ -205,14 +235,16 @@ fn release_golden_do_python_removido() {
         &|_, _| fs::write(root.join("gh-falha"), "").unwrap(),
     );
     fs::remove_file(root.join("gh-falha")).unwrap();
+    caso("prepare_suja", &fix, std_o(), &["prepare"], &|r, _| {
+        fs::write(r.join("sujo.txt"), "x").unwrap()
+    });
     caso(
-        "prepare_suja",
-        &fix,
+        "prepare_nada",
+        &[("docs: x", "")],
         std_o(),
         &["prepare"],
-        &|r, _| fs::write(r.join("sujo.txt"), "x").unwrap(),
+        &nada,
     );
-    caso("prepare_nada", &[("docs: x", "")], std_o(), &["prepare"], &nada);
     caso("publish_sem_confirmo", &fix, std_o(), &["publish"], &nada);
     caso(
         "publish_ok",

@@ -31,7 +31,7 @@ Comando do hook (opt-in, `.py` como fallback; sem Node):
 if [ "$KF_RS" = 1 ] && command -v kf >/dev/null 2>&1; then exec kf context-guard; else exec python -I "$CLAUDE_PROJECT_DIR/scripts/context-guard.py"; fi
 ```
 
-Fica em Python: `tab-title` (subprocess).
+`tab-title` está em `kf tab-title`.
 
 ## Reproduzir
 
