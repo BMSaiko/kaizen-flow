@@ -55,7 +55,11 @@ fn write(root: &Path, slug: &str, extra: &str, text: &str, folder: &str, parent:
 }
 
 fn summarize(root: &Path, slug: &str) -> (i32, String) {
-    let args = vec![slug.to_string(), "--root".into(), root.display().to_string()];
+    let args = vec![
+        slug.to_string(),
+        "--root".into(),
+        root.display().to_string(),
+    ];
     let (out, _, rc) = run(&args);
     (rc, out)
 }
@@ -66,7 +70,14 @@ fn simple_summary_has_fixed_sections() {
     write(&r, "x", "", &body(GOAL), "TODO", "", "");
     let (rc, text) = summarize(&r, "x");
     assert_eq!(rc, 0);
-    for title in ["Quê", "Porquê", "Forma", "Limites", "Prova", "Destino e autorizações"] {
+    for title in [
+        "Quê",
+        "Porquê",
+        "Forma",
+        "Limites",
+        "Prova",
+        "Destino e autorizações",
+    ] {
         assert!(text.contains(title), "{title}");
     }
     assert!(text.contains("único portão humano"));
