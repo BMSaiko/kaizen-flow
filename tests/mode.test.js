@@ -2,8 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
+const { mkTmp } = require("./helpers/tmpdirs");
 const { spawnSync } = require("child_process");
 const { detectMode } = require("../bin/mode.js");
 
@@ -18,7 +18,7 @@ test("detectMode: sem painel = app/terminal simples, handoff por clipboard", () 
 });
 
 test("doctor imprime o modo detetado", () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-mode-"));
+  const d = mkTmp("kaizen-mode-");
   const run = (...a) => spawnSync("node", [path.join(__dirname, "..", "bin", "kaizen.js"), ...a], { encoding: "utf8", env: { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "" } });
   run("init", d, "--harness", "codex");
   const r = run("doctor", d, "--harness", "codex");

@@ -2,8 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
+const { mkTmp } = require("./helpers/tmpdirs");
 const { spawnSync } = require("child_process");
 
 const { BIN, kaizen } = require("./helpers/sandbox");
@@ -24,7 +24,7 @@ test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => 
 });
 
 test("init instala os scripts de term (wez, painel_backend, open-doc)", () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-term-"));
+  const d = mkTmp("kaizen-term-");
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
   for (const f of ["wez.py", "painel_backend.py", "open-doc.py", "kf_term_ls.py", "kf_term_arranque.py", "kf_term_limpar.py", "wez-layouts/dev.json"]) {
     assert.ok(fs.existsSync(path.join(d, "scripts", f)), f);
@@ -32,9 +32,9 @@ test("init instala os scripts de term (wez, painel_backend, open-doc)", () => {
 });
 
 test("term ls num projeto limpo: rc 0, sem SPs, --json devolve []", () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-ls-"));
+  const d = mkTmp("kaizen-ls-");
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
-  const vazio = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-ls-estado-"));
+  const vazio = mkTmp("kaizen-ls-estado-");
   const env = { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "", SP_FILA_ROOT: vazio };
   const t = spawnSync("node", [BIN, "term", "ls"], { encoding: "utf8", env, cwd: d });
   assert.strictEqual(t.status, 0, t.stderr);
@@ -46,7 +46,7 @@ test("term ls num projeto limpo: rc 0, sem SPs, --json devolve []", () => {
 });
 
 test("term michi num projeto limpo: sem elegíveis rc 0; SP inexistente rc 2 sem lançar nada", () => {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-arranque-"));
+  const d = mkTmp("kaizen-arranque-");
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
   const env = { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "" };
   const t = (...a) => spawnSync("node", [BIN, "term", ...a], { encoding: "utf8", env, cwd: d, input: "" });

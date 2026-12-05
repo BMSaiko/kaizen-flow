@@ -2,12 +2,12 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
+const { mkTmp } = require("./helpers/tmpdirs");
 const { audit, PATTERNS } = require("../bin/audit.js");
 
 function tmp() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-audit-"));
+  return mkTmp("kaizen-audit-");
 }
 
 test("repo limpo passa", () => {

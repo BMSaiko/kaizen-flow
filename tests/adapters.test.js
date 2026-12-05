@@ -2,13 +2,13 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
+const { mkTmp } = require("./helpers/tmpdirs");
 const { spawnSync } = require("child_process");
 const { loadCore } = require("../bin/core.js");
 
 const KZ = path.join(__dirname, "..", "bin", "kaizen.js");
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-init-"));
+const tmp = () => mkTmp("kaizen-init-");
 const kz = (...a) => spawnSync("node", [KZ, ...a], { encoding: "utf8" });
 const tree = (d) => {
   const out = {};
