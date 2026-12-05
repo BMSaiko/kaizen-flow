@@ -121,12 +121,11 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
+    type Calls = std::rc::Rc<RefCell<Vec<Vec<String>>>>;
+
     fn fake(
         outputs: Vec<&'static str>,
-    ) -> (
-        impl Fn(&[String]) -> std::io::Result<Output>,
-        std::rc::Rc<RefCell<Vec<Vec<String>>>>,
-    ) {
+    ) -> (impl Fn(&[String]) -> std::io::Result<Output>, Calls) {
         let calls = std::rc::Rc::new(RefCell::new(Vec::new()));
         let queue = RefCell::new(outputs);
         let c = calls.clone();
