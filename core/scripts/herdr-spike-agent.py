@@ -2,7 +2,8 @@
 """Spike F1: ciclo start -> prompt -> wait -> list/get -> close de um agente herdr 0.9.5 numa sessão isolada.
 
 Uso: herdr-spike-agent.py [--dry-run] [--session NOME] [--kind claude] [--prompt TEXTO] [--model M] [--timeout-ms N]
-`--dry-run` imprime os comandos sem executar nada. Só stdlib + CLI `herdr`."""
+`--dry-run` imprime os comandos sem executar nada. Só stdlib + CLI `herdr`.
+rc: 0 todos os passos ok, 1 algum falhou"""
 import argparse
 import json
 import os
