@@ -618,12 +618,39 @@ fn lancado(block: &Json) -> bool {
 }
 
 const LAUNCH_NEEDLES: [&str; 3] = ["handoff.py", "kf handoff", "kf sp-handoff"];
+const SPAWN_NEEDLES: [&str; 2] = ["kf sp-handoff", "kf ronda-handoff"];
 
 fn tem_launch(cmd: &str) -> bool {
     let low = cmd.to_lowercase();
     LAUNCH_NEEDLES
         .iter()
         .any(|needle| tem_launch_de(&low, needle))
+        || SPAWN_NEEDLES
+            .iter()
+            .any(|needle| tem_spawn_de(&low, needle))
+}
+
+fn tem_spawn_de(low: &str, needle: &str) -> bool {
+    let mut de = 0;
+    while let Some(i) = low[de..].find(needle) {
+        let i = de + i;
+        let resto = &low[i + needle.len()..];
+        let flag = if needle.ends_with("ronda-handoff") {
+            ""
+        } else {
+            "--spawn"
+        };
+        let limite = resto
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '-'));
+        let tem_flag = flag.is_empty() || resto.split_whitespace().any(|w| w == flag);
+        if limite && tem_flag && !resto.contains("--dry-run") {
+            return true;
+        }
+        de = i + 1;
+    }
+    false
 }
 
 fn tem_launch_de(low: &str, needle: &str) -> bool {
@@ -997,4 +1024,39 @@ pub fn run(_args: &[String]) -> u8 {
         let _ = writeln!(std::io::stdout(), "{}", json::dumps(&v, false));
     }
     0
+}
+
+#[cfg(test)]
+mod launch_tests {
+    use super::tem_launch;
+
+    #[test]
+    fn spawn_counts_as_launch() {
+        assert!(tem_launch("kf sp-handoff --spawn a b --max 2"));
+    }
+
+    #[test]
+    fn spawn_dry_run_is_not_launch() {
+        assert!(!tem_launch("kf sp-handoff --spawn a --dry-run"));
+    }
+
+    #[test]
+    fn ronda_handoff_counts_as_launch() {
+        assert!(tem_launch("kf ronda-handoff --loop ronda --slug x"));
+    }
+
+    #[test]
+    fn ronda_handoff_dry_run_is_not_launch() {
+        assert!(!tem_launch("kf ronda-handoff --loop ronda --dry-run"));
+    }
+
+    #[test]
+    fn resolve_is_not_launch() {
+        assert!(!tem_launch("kf sp-handoff --resolve x"));
+    }
+
+    #[test]
+    fn plain_launch_still_works() {
+        assert!(tem_launch("kf sp-handoff --launch /tmp/h.md"));
+    }
 }
