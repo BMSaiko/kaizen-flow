@@ -1,7 +1,3 @@
-//! Funções puras de `kaizen_engine.py`/`sp_leitura.py` (frontmatter, listas, `rewrite_fields`, `permitir`).
-//! Semântica de `str.splitlines`/`strip` do Python reproduzida à letra (CRLF, `\x0b`, `\x85`, ` `...).
-//! Contrato: `kf engine <frontmatter|frontmatter-lines|list|permitir|rewrite> ... --json` -> `{"v":1,"valor":...}`.
-//! `load` e a cache de `sp_indice` ficam em Python (ADR 0009); `autorizacoes`, `precisa` e `relocate` em `auth`.
 
 pub mod auth;
 
