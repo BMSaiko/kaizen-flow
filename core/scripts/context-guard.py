@@ -9,7 +9,7 @@ Uso:
   python -I scripts/context-guard.py                                      # modo hook: JSON no stdin
 
 Modo hook (eventos UserPromptSubmit, PostToolUse e Stop): recebe `session_id`, `transcript_path` e
-`hook_event_name`. Limiar em `CLAUDE_CONTEXT_LIMIT` (omissão 100000); aviso a 85%.
+`hook_event_name`. Limiar em `CLAUDE_CONTEXT_LIMIT` (omissão 125000); aviso a 80%.
 - `aviso`: uma `systemMessage` ao utilizador, uma vez por sessão.
 - `limite`: `additionalContext` curto a mandar correr, em modo automático e uma vez por sessão,
   `/sp-handoff` se a sessão trabalha num SP (correu `/michi <SP>` nela e o SP está em Doing) ou
@@ -30,8 +30,8 @@ from pathlib import Path
 
 # argparse, re e tempfile custam ~190 ms de import: carregados só quando precisos (hook a cada tool call).
 
-DEFAULT_LIMIT = 100_000
-WARN_RATIO = 0.85
+DEFAULT_LIMIT = 125_000
+WARN_RATIO = 0.8
 HANDOFF_RATIO = 0.725  # pi: handoff automático a 72,5 % do contexto efetivo, antes de o limite do servidor cortar a sessão
 TAIL_SIZES = (64 * 1024, 1024 * 1024, 16 * 1024 * 1024)
 USAGE_FIELDS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
@@ -262,7 +262,7 @@ def _stop(payload, marker_dir, env, session_id, medida):
     return {"decision": "block", "reason": text.replace(" Não repitas este aviso.", "")}
 
 
-LOOP_LIMIT = 100_000  # teto de contexto dos loops (ronda, manutencao, derivadas); a partir daqui o loop passa à sessão nova
+LOOP_LIMIT = 125_000  # teto de contexto dos loops (ronda, manutencao, derivadas); a partir daqui o loop passa à sessão nova
 
 
 def _loops_ativos(marker_dir, env=None, session_id=None):
@@ -328,7 +328,7 @@ def main(argv=None):
 
         ap = argparse.ArgumentParser(description="Guarda de contexto do Claude Code")
         ap.add_argument("--transcript", help="transcript (.jsonl) a medir")
-        ap.add_argument("--limit", type=int, help="limiar em tokens (omissão: CLAUDE_CONTEXT_LIMIT ou 100000)")
+        ap.add_argument("--limit", type=int, help="limiar em tokens (omissão: CLAUDE_CONTEXT_LIMIT ou 125000)")
         ap.add_argument("--tokens", type=int, help="tokens já medidos (pi): dispensa o transcript")
         ap.add_argument("--local", action="store_true", help="limiar = pi.contexto_efetivo de modelos.json (KF_MODELOS_JSON)")
         ap.add_argument("--handoff", action="store_true", help="com --tokens: devolve `handoff` a partir de 72,5 %% do limite (pi), senão `ok`")
