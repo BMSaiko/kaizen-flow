@@ -1,7 +1,5 @@
-//! Funções puras de `kaizen_engine.py`/`sp_leitura.py` (frontmatter, listas, `rewrite_fields`, `permitir`).
-//! Semântica de `str.splitlines`/`strip` do Python reproduzida à letra (CRLF, `\x0b`, `\x85`, ` `...).
-//! Contrato: `kf engine <frontmatter|frontmatter-lines|list|permitir|rewrite> ... --json` -> `{"v":1,"valor":...}`.
-//! `load`, `relocate`, `autorizacoes` e a cache de `sp_indice` ficam em Python (ADR 0009).
+
+pub mod auth;
 
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -230,7 +228,7 @@ fn erro(msg: &str) -> (String, String, i32) {
 }
 
 /// `kf engine <cmd> (--file F | --valor V) [--campos JSON] --json` -> (stdout, stderr, rc).
-pub fn run(args: &[String]) -> (String, String, i32) {
+pub fn run(args: &[String], forbidden: auth::Forbidden) -> (String, String, i32) {
     let Some(cmd) = args.first() else {
         return (String::new(), "uso: kf engine <frontmatter|frontmatter-lines|list|permitir|rewrite> (--file F|--valor V) --json\n".into(), 2);
     };
@@ -254,6 +252,28 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         },
         "list" => ok(json!(parse_list(valor))),
         "permitir" => ok(json!(parse_permitir(valor))),
+        "autorizacoes" | "precisa" => {
+            let fm = match texto() {
+                Ok(t) => frontmatter(&t),
+                Err(e) => return erro(&e),
+            };
+            let repo = opcao(args, "--repo").map(Path::new);
+            let branch = opcao(args, "--ramo");
+            if cmd == "autorizacoes" {
+                return ok(Value::Object(auth::authorizations(&fm, repo, branch)));
+            }
+            let Some(action) = opcao(args, "--acao") else {
+                return erro("falta --acao");
+            };
+            ok(json!(auth::needs_question(&fm, action, repo, branch, forbidden)))
+        }
+        "relocate" => match (opcao(args, "--src"), opcao(args, "--dst")) {
+            (Some(s), Some(d)) => match auth::relocate(Path::new(s), Path::new(d)) {
+                Ok(()) => ok(Value::Null),
+                Err(e) => erro(&e),
+            },
+            _ => erro("falta --src/--dst"),
+        },
         "rewrite" => {
             let Some(Ok(b)) = &bytes else {
                 return erro("falta --file");

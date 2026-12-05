@@ -63,3 +63,59 @@ def test_list(valor, tmp_path):
 @pytest.mark.parametrize("valor", ["a; b", "", ";;", " x ;y; ", "solo"])
 def test_permitir(valor, tmp_path):
     assert _kf("permitir", "", tmp_path, valor) == kaizen_engine.parse_permitir(valor)
+
+
+METODOS_CFG = ["worktree-pr", "worktree-merge", "direto", None]
+SPS = {
+    "vazio": "---\nslug: x\n---\n",
+    "commit_nunca": "---\ncommit: nunca\nmerge: auto\n---\n",
+    "tudo_auto": "---\ncommit: auto\npush: auto\npr: auto\nmerge: auto\npermitir: ls; cargo test\n---\n",
+}
+
+
+def _repo(tmp_path, metodo):
+    repo = tmp_path / "repo"
+    repo.mkdir(exist_ok=True)
+    cfg = repo / "kaizen.config.json"
+    if metodo:
+        cfg.write_text(json.dumps({"desenvolvimento": {"metodo": metodo}}))
+    elif cfg.exists():
+        cfg.unlink()
+    return repo
+
+
+def _kf_args(cmd, sp, tmp_path, extra):
+    kf = _kf_bin()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    f = tmp_path / "sp.md"
+    f.write_bytes(sp.encode("utf-8"))
+    r = subprocess.run([kf, "engine", cmd, "--file", str(f), *extra, "--json"], capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)["valor"]
+
+
+@pytest.mark.parametrize("metodo", METODOS_CFG)
+@pytest.mark.parametrize("ramo", ["main", "agent/x"])
+@pytest.mark.parametrize("nome", sorted(SPS))
+def test_autorizacoes(nome, ramo, metodo, tmp_path):
+    repo = _repo(tmp_path, metodo)
+    fm = kaizen_engine.parse_frontmatter(SPS[nome])
+    esperado = kaizen_engine.autorizacoes(fm, repo, ramo)
+    assert _kf_args("autorizacoes", SPS[nome], tmp_path, ["--repo", str(repo), "--ramo", ramo]) == esperado
+
+
+@pytest.mark.parametrize("acao", ["commit", "push", "pr", "merge", "ls", " cargo test ", "rm -rf x", "git push --force"])
+@pytest.mark.parametrize("nome", sorted(SPS))
+def test_precisa(nome, acao, tmp_path):
+    fm = kaizen_engine.parse_frontmatter(SPS[nome])
+    assert _kf_args("precisa", SPS[nome], tmp_path, ["--acao", acao]) == kaizen_engine.precisa_perguntar(fm, acao)
+
+
+def test_relocate(tmp_path):
+    kf = _kf_bin()
+    if not kf:
+        pytest.skip("binário kf não compilado")
+    a, b = tmp_path / "a.md", tmp_path / "x" / "b.md"
+    a.write_text("t")
+    subprocess.run([kf, "engine", "relocate", "--src", str(a), "--dst", str(b), "--json"], check=True, capture_output=True)
+    assert b.read_text() == "t" and not a.exists()
