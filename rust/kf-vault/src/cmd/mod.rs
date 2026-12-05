@@ -21,6 +21,7 @@ pub mod skill_fase_aviso;
 pub mod sp_handoff;
 pub mod sp_revisor;
 pub mod term;
+pub mod wez;
 
 /// Comandos portados, para a ajuda.
 pub const LISTA: &[&str] = &[
@@ -38,6 +39,7 @@ pub const LISTA: &[&str] = &[
     "sp-handoff",
     "sp-revisor",
     "term",
+    "wez",
 ];
 
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
@@ -57,6 +59,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "sp-handoff" => sp_handoff::run(args),
         "sp-revisor" => sp_revisor::run(args),
         "term" => term::run(args),
+        "wez" => wez::run(args),
         _ => NAO_PORTADO,
     }
 }
