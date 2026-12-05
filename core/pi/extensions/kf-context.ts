@@ -2,11 +2,8 @@
 // Instalar: `pi -e <kaizen>/core/pi/extensions/kf-context.ts` (ou copiar para ~/.pi/agent/extensions/). Ver docs/pi.md.
 // @ts-nocheck
 import { execFileSync } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const GUARD = join(dirname(realpathSync(fileURLToPath(import.meta.url))), "..", "..", "scripts", "context-guard.py");
+const KF = process.env.KF_BIN || "kf";
 
 export default function (pi) {
   let ultimo = "";
@@ -36,7 +33,7 @@ export default function (pi) {
     let estado = "";
     if (!handoffPedido) {
       try {
-        const h = execFileSync("python3", ["-I", GUARD, "--tokens", String(Math.round(tokens)), "--local", "--handoff"], {
+        const h = execFileSync(KF, ["context-guard", "--tokens", String(Math.round(tokens)), "--local", "--handoff"], {
           encoding: "utf-8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"],
         }).trim().split(" ")[1];
         if (h === "handoff") {
@@ -54,7 +51,7 @@ export default function (pi) {
       }
     }
     try {
-      estado = execFileSync("python3", ["-I", GUARD, "--tokens", String(Math.round(tokens)), "--local"], {
+      estado = execFileSync(KF, ["context-guard", "--tokens", String(Math.round(tokens)), "--local"], {
         encoding: "utf-8",
         timeout: 5000,
         stdio: ["ignore", "pipe", "ignore"], // nada do guard pode sujar o ecrã do pi

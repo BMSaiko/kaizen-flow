@@ -32,18 +32,11 @@ test("kaizen version sem binário falha com erro explícito", () => {
   assert.match(r.stderr, /precisa do binário kf/);
 });
 
-test("context-budget: com KF_RS chama o Rust, sem KF_RS o .py", () => {
-  assert.deepStrictEqual(resolve("context-budget", { KF_RS: "context-budget", KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
-  const r = resolve("context-budget", { KF_RS: "0", KF_BIN: BIN }, sempre);
-  assert.strictEqual(r.via, "py");
-  assert.match(r.script, /core[\\/]scripts[\\/]context-budget\.py$/);
-});
-
-test("da-stop: com KF_RS chama o Rust, sem KF_RS o .py", () => {
-  assert.deepStrictEqual(resolve("da-stop", { KF_RS: "da-stop", KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
-  const r = resolve("da-stop", { KF_RS: "0", KF_BIN: BIN }, sempre);
-  assert.strictEqual(r.via, "py");
-  assert.match(r.script, /core[\\/]scripts[\\/]da-stop\.py$/);
+test("context-budget e da-stop: só Rust, sem .py", () => {
+  for (const c of ["context-budget", "da-stop"]) {
+    assert.deepStrictEqual(resolve(c, { KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
+    assert.deepStrictEqual(resolve(c, { KF_RS: "0", KF_BIN: BIN }, sempre), { via: "missing" });
+  }
 });
 
 test("sp-list: o kf só com --root, --tipo sp e --repo para --tree-closed", () => {

@@ -21,12 +21,6 @@ HERE = Path(__import__("os").path.abspath(__file__)).parent
 ROOT = HERE.parent.parent
 FIXTURES = HERE / "fixtures"
 COMANDOS = {
-    "context-budget": "context-budget.py",
-    "context-guard": "context-guard.py",
-    "da-stop": "da-stop.py",
-    "dr-check": "dr-check.py",
-    "plan-validate": "plan-validate.py",
-    "sp-escalao": "sp-escalao.py",
     "sp-list": "sp-list.py",
 }
 

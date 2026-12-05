@@ -20,7 +20,7 @@
 
 `kf sp-validate` recusa os comandos irreversíveis (lista em `michi-modo-auto.md`).
 
-**Escalão:** `python -I scripts/sp-escalao.py` propõe (pequena = 1 SP; média = pai+filhos; grande = árvore); override numa linha; critérios no playbook `kaizen-flow` §Escalões.
+**Escalão:** `kf sp-escalao` propõe (pequena = 1 SP; média = pai+filhos; grande = árvore); override numa linha; critérios no playbook `kaizen-flow` §Escalões.
 
 ## Template das 8 secções (contrato)
 

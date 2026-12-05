@@ -1,4 +1,4 @@
-"""Casos congelados (golden, gerados do `context-guard.py` antes da sua remoção) vs `kf context-guard` sobre os casos de fixtures/parity-context-guard."""
+"""Casos congelados (golden, gerados do `kf context-guard` antes da sua remoção) vs `kf context-guard` sobre os casos de fixtures/parity-context-guard."""
 from pathlib import Path
 
 import pytest

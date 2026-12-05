@@ -7,8 +7,8 @@ const { spawnSync } = require("child_process");
 
 const PKG = path.resolve(__dirname, "..");
 // comando -> script Python equivalente (relativo a core/scripts); um nome novo = uma linha aqui
-const RUST_ONLY = new Set(["version", "sp-validate-hook"]);
-const PY_SCRIPTS = { "context-budget": "context-budget.py", "da-stop": "da-stop.py", "sp-list": "sp-list.py" };
+const RUST_ONLY = new Set(["version", "sp-validate-hook", "context-budget", "da-stop"]);
+const PY_SCRIPTS = { "sp-list": "sp-list.py" };
 
 // comandos que o `kf` só cobre para certos argv; sem predicado = sempre
 const RUST_SO_SE = {

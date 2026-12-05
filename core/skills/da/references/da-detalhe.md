@@ -52,13 +52,13 @@ Anunciar → escolher ferramenta → executar → checkpoint → OK: marcar, ver
 
 ## Escalada de falhas
 
-Cada nível acaba por um sinal observável, não por tempo. `da-stop.py` conta as tentativas contra `max_tentativas` do perfil e decide pelo rc.
+Cada nível acaba por um sinal observável, não por tempo. `kf da-stop` conta as tentativas contra `max_tentativas` do perfil e decide pelo rc.
 
 | Nível | Gatilho | Ação | Passa ao seguinte quando |
 |---|---|---|---|
 | L1 | Ferramenta falha | Repetir uma vez (erro transitório) | a repetição dá o mesmo rc ou erro |
 | L2 | Repetição falha | Depurar: ler o erro, formular uma hipótese, testá-la | a hipótese testada não muda o resultado |
-| L3 | Debug sem solução | Mudar de ferramenta ou de abordagem | `da-stop.py` dá rc 1 |
+| L3 | Debug sem solução | Mudar de ferramenta ou de abordagem | `kf da-stop` dá rc 1 |
 | L4 | Tudo falhou | Parar com `## Paragem DA`; no manual, perguntar (saltar, mudar, abortar) | sem resposta: passo BLOCKED |
 | L5 | Bloqueio em vários passos | Plano BLOCKED e mistake log | n/a |
 
@@ -112,7 +112,7 @@ Todos: cada fase com `[OK]` em cada passo; relatório final com tudo verde; inte
 
 ## Referência rápida
 
-Loop: anunciar, escolher, executar, checkpoint, verificar, reportar. Escalada por tentativas e rc (`da-stop.py`). Código em `<code_root>/<projeto>/`. No fim: plano `DONE`, checkpoint apagado, LFS feito.
+Loop: anunciar, escolher, executar, checkpoint, verificar, reportar. Escalada por tentativas e rc (`kf da-stop`). Código em `<code_root>/<projeto>/`. No fim: plano `DONE`, checkpoint apagado, LFS feito.
 
 ## Adaptação Claude Code ({{agentName}})
 

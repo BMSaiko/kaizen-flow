@@ -122,7 +122,7 @@ test("doctor --harness codex: hook ligado, ausente e sem config", () => {
   assert.match(out(), /context hook: none, degradado \(sem config/);
   fs.writeFileSync(cfg, "model = \"x\"\n");
   assert.match(out(), /context hook: none, degradado \(context-guard ausente/);
-  fs.writeFileSync(cfg, "[hooks]\ncommand = \"python -I scripts/context-guard.py\"\n");
+  fs.writeFileSync(cfg, "[hooks]\ncommand = \"kf context-guard\"\n");
   assert.match(out(), /context hook: ligado/);
 });
 

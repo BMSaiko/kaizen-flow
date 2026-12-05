@@ -82,7 +82,7 @@ function doctor(target, harness = "claude", fix = false, codexConfig) {
   if (harness === "codex") {
     const st = codexHookState(codexConfig);
     if (st === "ligado") console.log("context hook: ligado (context-guard em config.toml do Codex; a verificar na tua versão)");
-    else console.log(`context hook: none, degradado (${st === "sem-config" ? "sem config.toml do Codex" : "context-guard ausente de config.toml"}); liga scripts/context-guard.py como hook do Codex (ver docs/handoff.md) ou corre o handoff à mão, ver o bloco AGENTS.md`);
+    else console.log(`context hook: none, degradado (${st === "sem-config" ? "sem config.toml do Codex" : "context-guard ausente de config.toml"}); liga kf context-guard como hook do Codex (ver docs/handoff.md) ou corre o handoff à mão, ver o bloco AGENTS.md`);
   } else if (harness !== "claude") console.log("context hook: none for this harness (degraded); run the handoff by hand when the context gets long, see the AGENTS.md block");
   console.log(rc === 0 ? `doctor: ok (${sps.length} SPs)` : "doctor: problemas");
   return rc;

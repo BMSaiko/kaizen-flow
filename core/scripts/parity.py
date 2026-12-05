@@ -37,8 +37,6 @@ def _run(cmd: Sequence[str], case: dict[str, Any], forca_python: bool = False) -
         for rel, hexa in case.get("files_bytes", {}).items():
             (root / rel).write_bytes(bytes.fromhex(hexa.replace(" ", "")))
         before = _snapshot(root)
-        # O lado Python tem de correr o `.py` puro: com `KF_RS=0` o `kf_shim` não delega no `kf`
-        # (senão a paridade comparava o binário consigo mesmo). O `env` do caso continua a mandar.
         base = {**os.environ}
         if forca_python:
             base["KF_RS"] = "0"

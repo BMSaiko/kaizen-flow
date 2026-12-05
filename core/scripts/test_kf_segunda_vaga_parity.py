@@ -1,7 +1,7 @@
 """Paridade `.py` vs `kf <nome>` dos scripts da segunda vaga (casos em fixtures/parity-<nome>/*.json).
 
 Cada comando migrado é uma linha de COMANDOS; sem a pasta de casos ou sem o binário o teste salta.
-Remover uma linha (e o nome de `KF_RS`) volta ao `.py` sem outra alteração.
+Comandos sem `.py` (valor None) correm só contra o golden congelado.
 """
 import sys
 from pathlib import Path
@@ -16,9 +16,9 @@ FIXTURES = HERE / "fixtures"
 
 # nome do subcomando `kf` -> script Python equivalente
 COMANDOS = {
-    "dr-check": "dr-check.py",
-    "sp-escalao": "sp-escalao.py",
-    "plan-validate": "plan-validate.py",
+    "dr-check": None,
+    "sp-escalao": None,
+    "plan-validate": None,
     "sp-list": "sp-list.py",  # sem golden: o kf só cobre --root; o .py serve a raiz por omissão
 }
 
@@ -37,7 +37,7 @@ def test_casos_existem_e_estao_ordenados(nome):
 
 
 @pytest.mark.parametrize(("nome", "caso"), _casos(), ids=lambda v: v if isinstance(v, str) else v["name"])
-def test_py_vs_kf_real(nome, caso):
+def test_golden_e_py_vs_kf_real(nome, caso):
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
