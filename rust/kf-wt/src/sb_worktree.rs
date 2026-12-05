@@ -716,17 +716,18 @@ pub(crate) fn sp_por_slug(root: &Path, slug: &str) -> Option<(String, PathBuf)> 
     None
 }
 
+fn gates_command(sp: &Path, wt: &Path) -> Command {
+    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("kf"));
+    let mut c = Command::new(exe);
+    c.arg("sp-gates").arg(sp).arg("--full").current_dir(wt);
+    c
+}
+
 fn gates_check<'a>(wt: &'a Path, slug: &'a str) -> Box<GateCheck<'a>> {
     Box::new(move |_wt: &Path| {
         let sp = sp_por_slug(wt, slug);
         let Some((_, path)) = sp else { return Ok(()) };
-        let scripts = vault_root().join("scripts");
-        let out = Command::new("python")
-            .arg("-I")
-            .arg(scripts.join("sp-gates.py"))
-            .arg(&path)
-            .arg("--full")
-            .current_dir(wt)
+        let out = gates_command(&path, wt)
             .output()
             .map_err(|e| SbError::novo(e.to_string()))?;
         if !out.status.success() {
@@ -1491,6 +1492,14 @@ pub fn run(args: &[String]) -> u8 {
 }
 #[cfg(test)]
 mod hashed_name_tests {
+    #[test]
+    fn gates_command_uses_kf_sp_gates() {
+        let c = gates_command(Path::new("/x/sp.md"), Path::new("/w"));
+        let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args, ["sp-gates", "/x/sp.md", "--full"]);
+        assert_eq!(c.get_current_dir(), Some(Path::new("/w")));
+    }
+
     use super::*;
 
     #[test]
