@@ -6,7 +6,7 @@ use regex::Regex;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub const MAX_BODY_LINES: usize = 25;
+pub const MAX_BODY_LINES: usize = 45;
 
 type Res<T> = Result<T, String>;
 
@@ -238,7 +238,17 @@ pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<(
             let stop = (start + 1..lines.len())
                 .find(|&i| lines[i].starts_with("## "))
                 .unwrap_or(lines.len());
-            let mut repl = section;
+            let mut previous: Vec<String> = lines[start + 1..stop].to_vec();
+            while previous.last().is_some_and(|l| l.trim().is_empty()) {
+                previous.pop();
+            }
+            let rounds = 2 + previous.iter().filter(|l| l.starts_with("### Ronda ")).count();
+            let mut repl = vec![format!("{heading}{eol}")];
+            repl.extend(previous);
+            repl.push(eol.to_string());
+            repl.push(format!("### Ronda {rounds}{eol}"));
+            repl.push(eol.to_string());
+            repl.push(format!("{body}{eol}"));
             if stop < lines.len() {
                 repl.push(eol.to_string());
             }
@@ -391,14 +401,14 @@ mod tests {
     }
 
     #[test]
-    fn progresso_write_replaces_same_day_section() {
+    fn progresso_write_accumulates_same_day_rounds() {
         let p = tmp("replace").join("x.md");
         std::fs::write(&p, SP).unwrap();
         write(&p, "primeiro", Some("2026-10-31")).unwrap();
         write(&p, "segundo", Some("2026-10-31")).unwrap();
         let t = std::fs::read_to_string(&p).unwrap();
         assert_eq!(t.matches("## Progresso (sessão 2026-10-31)").count(), 1);
-        assert!(t.contains("segundo") && !t.contains("primeiro"));
+        assert!(t.contains("primeiro") && t.contains("### Ronda 2\n\nsegundo"));
     }
 
     #[test]

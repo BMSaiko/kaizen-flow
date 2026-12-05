@@ -146,11 +146,8 @@ pub fn continuation_prompt(path: &str) -> String {
 }
 
 pub fn clear_command(agent: &str) -> &'static str {
-    if agent == "pi" {
-        "/new"
-    } else {
-        "/clear"
-    }
+    let _ = agent;
+    "/new"
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -587,17 +584,17 @@ mod tests {
     #[test]
     fn write_rejects_long_handoff() {
         let d = dir("long");
-        let body = "linha\n".repeat(26);
+        let body = "linha\n".repeat(46);
         let e = write(&d.join("handoffs"), &body, "z", &st("x"), "", now_epoch()).unwrap_err();
         assert!(e.0.contains("linhas"));
     }
 
     #[test]
-    fn write_accepts_25_lines_and_rejects_copied_section() {
+    fn write_accepts_45_lines_and_rejects_copied_section() {
         let d = dir("lines");
         write(
             &d.join("h"),
-            &"linha\n".repeat(25),
+            &"linha\n".repeat(45),
             "z",
             &st("x"),
             "",
@@ -719,7 +716,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lines.len(), 4);
-        assert!(lines[0].contains("/clear") && lines[0].contains("--pane-id 7"));
+        assert!(lines[0].contains("/new") && lines[0].contains("--pane-id 7"));
         assert!(lines[2].contains("--consume") && lines[2].contains("h/handoffs/x.md"));
     }
 
@@ -735,7 +732,7 @@ mod tests {
         .unwrap();
         assert!(lines.len() == 4 && lines.iter().all(|l| l.starts_with("herdr ")));
         assert!(
-            lines[0].contains("/clear")
+            lines[0].contains("/new")
                 && lines[0].contains("w3:p1")
                 && lines[2].contains("h/handoffs/x.md")
         );
@@ -795,7 +792,7 @@ mod tests {
             .iter()
             .map(|c| c.last().unwrap().as_str())
             .collect();
-        assert_eq!(texts, ["/clear", "\r", "continua", "\r"]);
+        assert_eq!(texts, ["/new", "\r", "continua", "\r"]);
     }
 
     #[test]
