@@ -196,6 +196,16 @@ mod tests {
                     let pane = Self::new_pane(&mut st, &ws, &tab);
                     Ok(json!({"root_pane": {"pane_id": pane}}))
                 }
+                ("pane", "split") => {
+                    let (ws, tab) = st
+                        .panes
+                        .iter()
+                        .find(|(p, _, _)| p == &a[2])
+                        .map(|(_, w, t)| (w.clone(), t.clone()))
+                        .ok_or("pane_not_found")?;
+                    let pane = Self::new_pane(&mut st, &ws, &tab);
+                    Ok(json!({"pane": {"pane_id": pane}}))
+                }
                 ("pane", "list") => Ok(json!({"panes": st.panes.iter()
                     .map(|(p, w, t)| json!({"pane_id": p, "workspace_id": w, "tab_id": t})).collect::<Vec<_>>()})),
                 ("pane", "run") => {
@@ -388,5 +398,194 @@ mod tests {
         );
         let v: Value = serde_json::from_str(&out).unwrap();
         assert_eq!((rc, v["result"]["pane"].is_string()), (0, true));
+    }
+
+    fn seeded(workspaces: &[(&str, &str)], panes: &[(&str, &str, &str)]) -> HerdrOps<Fake> {
+        let f = Fake::new("idle");
+        {
+            let mut st = f.state.borrow_mut();
+            st.workspaces = workspaces
+                .iter()
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect();
+            st.panes = panes
+                .iter()
+                .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+                .collect();
+            st.counter = 8;
+        }
+        HerdrOps::new(f)
+    }
+
+    fn git_repo(dir: &std::path::Path) -> String {
+        let root = dir.join("projx");
+        std::fs::create_dir_all(&root).unwrap();
+        let git = |args: &[&str]| {
+            let st = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&root)
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(st.status.success());
+        };
+        git(&["init", "-q"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "i"]);
+        root.to_string_lossy().into_owned()
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("kf-herdr-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn created(o: &HerdrOps<Fake>, kind: &str) -> usize {
+        o.exec
+            .calls()
+            .iter()
+            .filter(|c| c[..2] == [kind, "create"] || c[..2] == [kind, "split"])
+            .count()
+    }
+
+    #[test]
+    fn new_workspace_for_repo_without_one() {
+        let dir = scratch("new-ws");
+        let root = git_repo(&dir);
+        let o = seeded(&[], &[]);
+        let pane = o.painel_novo(&root, None, 2, true, None).unwrap();
+        assert!(pane.starts_with("w1:"));
+        let calls = o.exec.calls();
+        let create = calls
+            .iter()
+            .find(|c| c[..2] == ["workspace", "create"])
+            .unwrap();
+        assert_eq!(
+            create[create.len() - 3..],
+            ["--label", "projx", "--no-focus"]
+        );
+    }
+
+    #[test]
+    fn existing_workspace_is_reused_with_tab_create() {
+        let dir = scratch("reuse");
+        let root = git_repo(&dir);
+        let o = seeded(&[("w5", "projx")], &[]);
+        let pane = o.painel_novo(&root, None, 2, true, None).unwrap();
+        assert!(pane.starts_with("w5:"));
+        assert_eq!(created(&o, "workspace"), 0);
+        assert!(o
+            .exec
+            .calls()
+            .iter()
+            .any(|c| c.starts_with(&["tab", "create", "--workspace", "w5"].map(String::from))));
+    }
+
+    #[test]
+    fn worktree_uses_main_repo_workspace() {
+        let dir = scratch("wt");
+        let root = git_repo(&dir);
+        let wt = dir.join("wt-projx");
+        let st = std::process::Command::new("git")
+            .args(["-C", &root, "worktree", "add", "-q", "-b", "agent/x"])
+            .arg(&wt)
+            .output()
+            .unwrap();
+        assert!(st.status.success());
+        let o = seeded(&[("w5", "projx")], &[]);
+        let pane = o
+            .painel_novo(&wt.to_string_lossy(), None, 2, true, None)
+            .unwrap();
+        assert!(pane.starts_with("w5:"));
+        assert_eq!(created(&o, "workspace"), 0);
+    }
+
+    #[test]
+    fn origin_in_other_workspace_never_splits() {
+        let dir = scratch("other");
+        let root = git_repo(&dir);
+        let o = seeded(&[("w5", "projx")], &[("w1:p1", "w1", "w1:t1")]);
+        o.painel_novo(&root, None, 2, true, Some("w1:p1")).unwrap();
+        assert_eq!(created(&o, "pane"), 0);
+    }
+
+    #[test]
+    fn origin_in_project_workspace_splits_until_full() {
+        let dir = scratch("split");
+        let root = git_repo(&dir);
+        let o = seeded(&[("w5", "projx")], &[("w5:p1", "w5", "w5:t1")]);
+        let pane = o.painel_novo(&root, None, 2, true, Some("w5:p1")).unwrap();
+        assert!(pane.starts_with("w5:"));
+        assert!(o.exec.calls().iter().any(|c| c[..2] == ["pane", "split"]));
+        let full = seeded(
+            &[("w5", "projx")],
+            &[("w5:p1", "w5", "w5:t1"), ("w5:p2", "w5", "w5:t1")],
+        );
+        full.painel_novo(&root, None, 2, true, Some("w5:p1"))
+            .unwrap();
+        assert!(!full
+            .exec
+            .calls()
+            .iter()
+            .any(|c| c[..2] == ["pane", "split"]));
+    }
+
+    #[test]
+    fn full_tab_creates_tab_in_origin_workspace() {
+        let o = seeded(
+            &[],
+            &[
+                ("w1:p1", "w1", "w1:t1"),
+                ("w1:p3", "w1", "w1:t1"),
+                ("w1:p2", "w1", "w1:t2"),
+            ],
+        );
+        o.painel_novo("/w", None, 2, false, Some("w1:p1")).unwrap();
+        let calls = o.exec.calls();
+        assert!(calls
+            .iter()
+            .any(|c| c.starts_with(&["tab", "create", "--workspace", "w1"].map(String::from))));
+        assert_eq!(created(&o, "pane"), 0);
+    }
+
+    #[test]
+    fn max_panes_is_configurable() {
+        let o = seeded(&[], &[("w1:p1", "w1", "w1:t1"), ("w1:p3", "w1", "w1:t1")]);
+        o.painel_novo("/w", None, 3, false, Some("w1:p1")).unwrap();
+        assert!(o.exec.calls().iter().any(|c| c[..2] == ["pane", "split"]));
+        assert!(!o
+            .exec
+            .calls()
+            .iter()
+            .any(|c| c[..2] == ["workspace", "list"]));
+    }
+
+    #[test]
+    fn empty_pane_list_creates_tab_without_split() {
+        let o = seeded(&[], &[]);
+        o.painel_novo("/w", None, 2, false, Some("w1:p1")).unwrap();
+        assert!(o.exec.calls().iter().any(|c| c[..2] == ["tab", "create"]));
+        assert_eq!(created(&o, "pane"), 0);
+    }
+
+    #[test]
+    fn code_repo_of_project_names_the_workspace() {
+        let dir = scratch("code-root");
+        std::fs::create_dir_all(dir.join("meuproj")).unwrap();
+        std::env::set_var("SB_CODE_ROOT", &dir);
+        let o = seeded(&[], &[]);
+        o.painel_novo("/wt/x", Some("meuproj"), 2, true, None)
+            .unwrap();
+        let calls = o.exec.calls();
+        let create = calls
+            .iter()
+            .find(|c| c[..2] == ["workspace", "create"])
+            .unwrap();
+        assert_eq!(create[3], dir.join("meuproj").to_string_lossy());
+        assert_eq!(HerdrOps::<Fake>::repo_do_projeto("inexistente"), None);
+        assert_eq!(HerdrOps::<Fake>::repo_do_projeto("../x"), None);
+        std::env::remove_var("SB_CODE_ROOT");
     }
 }
