@@ -569,10 +569,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         if paths.is_empty() {
             lines.push("COMMIT: nada para stage (sem alterações ou fora de repo git)".to_string());
         } else {
-            let subject = o
-                .msg
-                .clone()
-                .unwrap_or_else(|| format!("vault: fecha {slug}"));
+            let subject = o.msg.clone().unwrap_or_else(|| default_subject(&slug));
             let f =
                 write_commit(&o.commit_dir, &slug, &subject, &paths).map_err(|e| e.to_string())?;
             lines.push(format!("COMMIT: {}", f.display()));
@@ -582,6 +579,13 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         lines.push(h);
     }
     Ok((0, lines))
+}
+
+fn default_subject(slug: &str) -> String {
+    let prefix = "vault: fecha ";
+    let room = 72 - prefix.chars().count();
+    let short: String = slug.chars().take(room).collect();
+    format!("{prefix}{short}")
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
@@ -650,5 +654,31 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     match close(&root, &slug, &o) {
         Ok((rc, lines)) => (format!("{}\n", lines.join("\n")), String::new(), rc),
         Err(e) => (String::new(), format!("erro: {e}\n"), 2),
+    }
+}
+
+#[cfg(test)]
+mod subject_tests {
+    use super::default_subject;
+
+    #[test]
+    fn short_slug_is_kept() {
+        assert_eq!(
+            default_subject("abc-2026-12-05"),
+            "vault: fecha abc-2026-12-05"
+        );
+    }
+
+    #[test]
+    fn long_slug_fits_72_chars() {
+        let s = default_subject(&"a".repeat(120));
+        assert_eq!(s.chars().count(), 72);
+        assert!(s.starts_with("vault: fecha a"));
+    }
+
+    #[test]
+    fn multibyte_slug_is_cut_on_char_boundary() {
+        let s = default_subject(&"ã".repeat(100));
+        assert_eq!(s.chars().count(), 72);
     }
 }
