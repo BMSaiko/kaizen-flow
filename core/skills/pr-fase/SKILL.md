@@ -7,7 +7,7 @@ version: 1.1.0
 
 Só depois do ciclo `/auditar` APROVADO.
 
-`kf pr-corpo <SP.md> --review <estado.json> [--auditoria <relatorio auditar.py>] [--repo R] [--titulo T] [--base B] [--pacote <sp/proofs/slug>] [--url-base U] [--criar] [--dry-run]`
+`kf pr-corpo <SP.md> --review <estado.json> [--auditoria <relatorio kf auditar>] [--repo R] [--titulo T] [--base B] [--pacote <sp/proofs/slug>] [--url-base U] [--criar] [--dry-run]`
 
 Sem `--criar` (ou com `--dry-run`, que nunca cria) imprime o corpo (template `PR_TEMPLATE.md`: O que foi feito, Decisões tomadas, O que ficou por fazer, Prova). O corpo vem do SP (Objective, Progresso, Decisões, Por fazer, Prova de done) mais o relatório do pen test e o veredicto do review.
 

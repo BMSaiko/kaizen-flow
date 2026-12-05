@@ -1,0 +1,28 @@
+{
+ "name": "checks_js_and_ui",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "app.js": "el.innerHTML = x\ndocument.write(a)\ndangerouslySetInnerHTML={{__html: a}}\nel.insertAdjacentHTML('beforeend', a)\n<div v-html=\"a\"></div>\nnew Function('a', 'return a')\nchild_process.exec(cmd)\nimport x from '../x'\nconst p = '../secret'\n// eval(x)\n",
+  "page.html": "<p id=a></p>\n<script>el.innerHTML = a</script>\n",
+  "c.css": "a{}\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: codigo, ui\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | app.js:6 | new Function com código dinâmico | remover ou validar a entrada | `new Function('a', 'return a')` |\n| alto | seguranca | app.js:7 | child_process.exec com string | remover ou validar a entrada | `child_process.exec(cmd)` |\n| medio | seguranca | app.js:1 | escrita de HTML não escapado (innerHTML/document.write) | remover ou validar a entrada | `el.innerHTML = x` |\n| medio | seguranca | app.js:2 | escrita de HTML não escapado (innerHTML/document.write) | remover ou validar a entrada | `document.write(a)` |\n| medio | seguranca | app.js:3 | escrita de HTML não escapado (innerHTML/document.write) | remover ou validar a entrada | `dangerouslySetInnerHTML={{__html: a}}` |\n| medio | seguranca | app.js:4 | escrita de HTML não escapado (innerHTML/document.write) | remover ou validar a entrada | `el.insertAdjacentHTML('beforeend', a)` |\n| medio | seguranca | app.js:5 | escrita de HTML não escapado (innerHTML/document.write) | remover ou validar a entrada | `<div v-html=\"a\"></div>` |\n| medio | seguranca | app.js:9 | caminho com ../ literal | remover ou validar a entrada | `const p = '../secret'` |\n| medio | seguranca | page.html:2 | escrita de HTML não escapado (innerHTML/document.write) | remover ou validar a entrada | `<script>el.innerHTML = a</script>` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

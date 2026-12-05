@@ -1,0 +1,74 @@
+{
+ "name": "ciclo_two_rounds",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "achados1.txt": "[bloqueante] a.py:1 problema grave | verificar: pytest x\n[menor] b.py:2 detalhe\nlinha solta\n[bloqueante] c.py:3 outro\n",
+  "achados2.txt": "[menor] b.py:2 detalhe\n",
+  "a.py": "v1\n",
+  "b.py": "v1\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "ciclo",
+    "{repo}/estado.json",
+    "--achados",
+    "{repo}/achados1.txt",
+    "--ficheiros",
+    "a.py",
+    "b.py",
+    "missing.py",
+    "--raiz",
+    "{repo}"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "CORRIGIR (iteração 1/3, 2 bloqueantes)\n[bloqueante] a.py:1 problema grave | verificar: pytest x\n[bloqueante] c.py:3 outro\nRever só: a.py, b.py, missing.py\n",
+   "stderr_has_error": false,
+   "read": {
+    "estado.json": "{\n \"hashes\": {\n  \"a.py\": \"e1d35a6f7182bfbac1c45f6bfdc12419e06e8d59\",\n  \"b.py\": \"e1d35a6f7182bfbac1c45f6bfdc12419e06e8d59\",\n  \"missing.py\": \"\"\n },\n \"iteracao\": 1,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 2,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"problema grave\",\n     \"verificar\": \"pytest x\"\n    },\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b.py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    },\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"c.py:3\",\n     \"desc\": \"outro\",\n     \"verificar\": \"\"\n    }\n   ],\n   \"rever\": [\n    \"a.py\",\n    \"b.py\",\n    \"missing.py\"\n   ]\n  }\n ],\n \"veredicto\": \"CORRIGIR\"\n}"
+   }
+  },
+  {
+   "args": [
+    "ciclo",
+    "{repo}/estado.json",
+    "--achados",
+    "{repo}/achados2.txt",
+    "--ficheiros",
+    "a.py",
+    "b.py",
+    "missing.py",
+    "--raiz",
+    "{repo}"
+   ],
+   "write": {
+    "a.py": "v2\n"
+   },
+   "rc": 0,
+   "stdout": "APROVADO (iteração 2/3, 0 bloqueantes)\nRever só: a.py\n",
+   "stderr_has_error": false,
+   "read": {
+    "estado.json": "{\n \"hashes\": {\n  \"a.py\": \"870efcb9bdd84669a49ddd7a0b434a83bd44a935\",\n  \"b.py\": \"e1d35a6f7182bfbac1c45f6bfdc12419e06e8d59\",\n  \"missing.py\": \"\"\n },\n \"iteracao\": 2,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 2,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"problema grave\",\n     \"verificar\": \"pytest x\"\n    },\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b.py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    },\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"c.py:3\",\n     \"desc\": \"outro\",\n     \"verificar\": \"\"\n    }\n   ],\n   \"rever\": [\n    \"a.py\",\n    \"b.py\",\n    \"missing.py\"\n   ]\n  },\n  {\n   \"iteracao\": 2,\n   \"bloqueantes\": 0,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b.py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    }\n   ],\n   \"rever\": [\n    \"a.py\"\n   ]\n  }\n ],\n \"veredicto\": \"APROVADO\"\n}"
+   }
+  },
+  {
+   "args": [
+    "ciclo",
+    "{repo}/estado.json",
+    "--achados",
+    "{repo}/achados2.txt"
+   ],
+   "write": {},
+   "rc": 0,
+   "stdout": "APROVADO (ciclo já terminado; apagar estado.json para recomeçar)\n",
+   "stderr_has_error": false,
+   "read": {
+    "estado.json": "{\n \"hashes\": {\n  \"a.py\": \"870efcb9bdd84669a49ddd7a0b434a83bd44a935\",\n  \"b.py\": \"e1d35a6f7182bfbac1c45f6bfdc12419e06e8d59\",\n  \"missing.py\": \"\"\n },\n \"iteracao\": 2,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 2,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"problema grave\",\n     \"verificar\": \"pytest x\"\n    },\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b.py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    },\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"c.py:3\",\n     \"desc\": \"outro\",\n     \"verificar\": \"\"\n    }\n   ],\n   \"rever\": [\n    \"a.py\",\n    \"b.py\",\n    \"missing.py\"\n   ]\n  },\n  {\n   \"iteracao\": 2,\n   \"bloqueantes\": 0,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b.py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    }\n   ],\n   \"rever\": [\n    \"a.py\"\n   ]\n  }\n ],\n \"veredicto\": \"APROVADO\"\n}"
+   }
+  }
+ ]
+}

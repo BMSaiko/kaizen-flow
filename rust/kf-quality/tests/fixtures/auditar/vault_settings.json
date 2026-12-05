@@ -1,0 +1,27 @@
+{
+ "name": "vault_settings",
+ "commit": {
+  ".claude/settings.json": "{}",
+  "knowledge/n.md": "n\n"
+ },
+ "modified": {
+  ".claude/settings.json": "{\"permissions\": {\"allow\": []}}"
+ },
+ "untracked": {},
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: vault\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | regra | .claude/settings.json:1 | settings sem permissions.deny para segredos (.env, chaves) | negar a leitura de .env, *.key, *.pem | `{}` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

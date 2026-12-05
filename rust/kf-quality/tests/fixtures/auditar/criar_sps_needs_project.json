@@ -1,0 +1,24 @@
+{
+ "name": "criar_sps_needs_project",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "a.py": "eval(x)\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--criar-sps"
+   ],
+   "write": {},
+   "rc": 2,
+   "stdout": "",
+   "stderr_has_error": true,
+   "read": {}
+  }
+ ]
+}

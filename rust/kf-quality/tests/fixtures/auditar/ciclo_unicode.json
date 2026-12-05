@@ -1,0 +1,32 @@
+{
+ "name": "ciclo_unicode",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "achados.txt": "[bloqueante] a.py:1 acentuação errada çã\n",
+  "f.py": "x\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "ciclo",
+    "{repo}/e.json",
+    "--achados",
+    "{repo}/achados.txt",
+    "--ficheiros",
+    "f.py",
+    "--raiz",
+    "{repo}"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "CORRIGIR (iteração 1/3, 1 bloqueantes)\n[bloqueante] a.py:1 acentuação errada çã\nRever só: f.py\n",
+   "stderr_has_error": false,
+   "read": {
+    "e.json": "{\n \"hashes\": {\n  \"f.py\": \"6fcf9dfbd479ed82697fee719b9f8c610a11ff2a\"\n },\n \"iteracao\": 1,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 1,\n   \"menores\": 0,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"acentuação errada çã\",\n     \"verificar\": \"\"\n    }\n   ],\n   \"rever\": [\n    \"f.py\"\n   ]\n  }\n ],\n \"veredicto\": \"CORRIGIR\"\n}"
+   }
+  }
+ ]
+}

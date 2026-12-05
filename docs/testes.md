@@ -60,7 +60,7 @@ Além da cobertura de linhas, o workflow mede a cobertura de casos: `docs/catalo
 
 Correr só estes: `node --test tests/e2e-use-cases.test.js` (cerca de 15 s); um caso: `node --test --test-name-pattern "UC-015" tests/e2e-use-cases.test.js`.
 
-**Flake do sandbox no Windows** (runs 46193642379 e 46209576336, `not ok 67 - UC-020` + `EBUSY`): no Windows, um filho morto pelo `timeout` deixa a pasta do sandbox bloqueada uns segundos e o `rmSync` da limpeza falha com `EBUSY` — a limpeza subia por cima do `assert` e tapava a causa real (o filho ter estourado a verba). Não é defeito do produto: o UC-020 são 2 `git` e 163 ms medidos (`auditar.py` conta 2 subprocessos), 822 ms com 8 `pytest` em paralelo; a verba é trava anti-bloqueio, não orçamento de desempenho, e o `node --test` em paralelo com `pytest -n auto` por cima é que esticou o arranque do filho. Tratado no harness desde `1689bba` (`tests/helpers/sandbox.js`, regressão em `tests/sandbox-harness.test.js`):
+**Flake do sandbox no Windows** (runs 46193642379 e 46209576336, `not ok 67 - UC-020` + `EBUSY`): no Windows, um filho morto pelo `timeout` deixa a pasta do sandbox bloqueada uns segundos e o `rmSync` da limpeza falha com `EBUSY` — a limpeza subia por cima do `assert` e tapava a causa real (o filho ter estourado a verba). Não é defeito do produto: o UC-020 são 2 `git` e 163 ms medidos (`kf auditar`: 2 subprocessos), 822 ms com 8 `pytest` em paralelo; a verba é trava anti-bloqueio, não orçamento de desempenho, e o `node --test` em paralelo com `pytest -n auto` por cima é que esticou o arranque do filho. Tratado no harness desde `1689bba` (`tests/helpers/sandbox.js`, regressão em `tests/sandbox-harness.test.js`):
 
 - verba por chamada 60 s e teto do teste 3× para ser o `correr()` a falar primeiro e dizer o quê;
 - `correr()` e `lancarPy()` prefixam `out` com `TIMEOUT <ms> <cmd> <args>` (ou `MORTO <sinal>`) quando o filho não saiu por si — nunca fica só o `null`;
@@ -78,7 +78,7 @@ Com a regra ativa, o merge só é possível com `quality` verde: `kf pr-fechar` 
 
 ## Cobertura do diff
 
-O limiar global não diz se as linhas **alteradas** estão testadas. `python core/scripts/sp-cobertura-diff.py --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `auditar.py`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage.py ou `coverage/python.xml` do CI) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam. Não altera os limiares globais.
+O limiar global não diz se as linhas **alteradas** estão testadas. `python core/scripts/sp-cobertura-diff.py --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `kf auditar added-lines`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage.py ou `coverage/python.xml` do CI) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam. Não altera os limiares globais.
 
 ## Tipos e complexidade (ratchet)
 

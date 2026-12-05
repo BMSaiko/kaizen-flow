@@ -1,0 +1,29 @@
+{
+ "name": "json_and_conflict",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "bad.json": "{\"a\": 1,\n \"b\": }\n",
+  "good.json": "{\"a\": 1}\n",
+  "c.txt": "a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> b\n",
+  "trunc.json": "{\"a\": [1, 2,\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | bug | bad.json:2 | JSON inválido: Expecting value | corrigir o JSON | `\"b\": }` |\n| alto | bug | c.txt:2 | marcador de conflito de merge por resolver | resolver o conflito | `<<<<<<< HEAD` |\n| alto | bug | trunc.json:2 | JSON inválido: Expecting value | corrigir o JSON | `` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

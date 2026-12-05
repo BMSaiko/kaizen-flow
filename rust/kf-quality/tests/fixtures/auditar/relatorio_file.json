@@ -1,0 +1,30 @@
+{
+ "name": "relatorio_file",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "a.py": "eval(x)\n# TODO later\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline",
+    "--relatorio",
+    "{repo}/out.md"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n\nsuspeitas (não contam para o rc):\n- a.py:2 marca de trabalho pendente: `# TODO later`\n",
+   "stderr_has_error": false,
+   "read": {
+    "out.md": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n\nsuspeitas (não contam para o rc):\n- a.py:2 marca de trabalho pendente: `# TODO later`\n"
+   }
+  }
+ ]
+}

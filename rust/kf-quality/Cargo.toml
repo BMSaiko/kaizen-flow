@@ -8,3 +8,9 @@ license.workspace = true
 regex = "1"
 serde = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
+fancy-regex = "0.20"
+sha1 = "0.10"
+rustpython-parser = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

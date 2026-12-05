@@ -1,0 +1,63 @@
+{
+ "name": "ciclo_escalar",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "achados.txt": "[bloqueante] a.py:1 persiste\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "ciclo",
+    "{repo}/e.json",
+    "--achados",
+    "{repo}/achados.txt",
+    "--max",
+    "2"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "CORRIGIR (iteração 1/2, 1 bloqueantes)\n[bloqueante] a.py:1 persiste\n",
+   "stderr_has_error": false,
+   "read": {
+    "e.json": "{\n \"iteracao\": 1,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 1,\n   \"menores\": 0,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"persiste\",\n     \"verificar\": \"\"\n    }\n   ]\n  }\n ],\n \"veredicto\": \"CORRIGIR\"\n}"
+   }
+  },
+  {
+   "args": [
+    "ciclo",
+    "{repo}/e.json",
+    "--achados",
+    "{repo}/achados.txt",
+    "--max",
+    "2"
+   ],
+   "write": {},
+   "rc": 2,
+   "stdout": "ESCALAR (iteração 2/2, 1 bloqueantes)\n[bloqueante] a.py:1 persiste\n",
+   "stderr_has_error": false,
+   "read": {
+    "e.json": "{\n \"iteracao\": 2,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 1,\n   \"menores\": 0,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"persiste\",\n     \"verificar\": \"\"\n    }\n   ]\n  },\n  {\n   \"iteracao\": 2,\n   \"bloqueantes\": 1,\n   \"menores\": 0,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"persiste\",\n     \"verificar\": \"\"\n    }\n   ]\n  }\n ],\n \"veredicto\": \"ESCALAR\"\n}"
+   }
+  },
+  {
+   "args": [
+    "ciclo",
+    "{repo}/e.json",
+    "--achados",
+    "{repo}/achados.txt",
+    "--max",
+    "2"
+   ],
+   "write": {},
+   "rc": 2,
+   "stdout": "ESCALAR (ciclo já terminado; apagar e.json para recomeçar)\n",
+   "stderr_has_error": false,
+   "read": {
+    "e.json": "{\n \"iteracao\": 2,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 1,\n   \"menores\": 0,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"persiste\",\n     \"verificar\": \"\"\n    }\n   ]\n  },\n  {\n   \"iteracao\": 2,\n   \"bloqueantes\": 1,\n   \"menores\": 0,\n   \"achados\": [\n    {\n     \"sev\": \"bloqueante\",\n     \"onde\": \"a.py:1\",\n     \"desc\": \"persiste\",\n     \"verificar\": \"\"\n    }\n   ]\n  }\n ],\n \"veredicto\": \"ESCALAR\"\n}"
+   }
+  }
+ ]
+}

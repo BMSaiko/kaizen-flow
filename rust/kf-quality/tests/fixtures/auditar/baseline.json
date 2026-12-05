@@ -1,0 +1,56 @@
+{
+ "name": "baseline",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "a.py": "eval(x)\nos.system('x')\n",
+  ".auditar-baseline.json": "[\"seguranca|a.py:1|eval/exec din\\u00e2mico\"]",
+  "outra.json": "[\"seguranca|a.py:2|shell=True ou os.system\"]"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py:2|shell=True ou os.system\"]` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  },
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n| alto | seguranca | a.py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py:2|shell=True ou os.system\"]` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  },
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--baseline",
+    "{repo}/outra.json"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py:2|shell=True ou os.system\"]` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

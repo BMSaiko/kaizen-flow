@@ -1,0 +1,31 @@
+{
+ "name": "tests_are_skipped",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "test_a.py": "eval(x)\n",
+  "tests/b.py": "eval(x)\n",
+  "src/__tests__/c.js": "eval(x)\n",
+  "d.test.ts": "eval(x)\n",
+  "e_test.go": "eval(x)\n",
+  "src/real.py": "eval(x)\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | src/real.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

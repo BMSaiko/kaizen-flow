@@ -5,7 +5,7 @@ version: 1.0.0
 ---
 # auditar
 
-`/auditar [rapido|normal|total] [alvo]` corre `python -I scripts/auditar.py --repo <repo> [--modo M] [--base REF] [--sp SP.md]` (stdlib, local, sem rede, nunca abre segredos). **Nunca altera o alvo**: só escreve com `--criar-sps`, `--relatorio` e o estado do `ciclo`.
+`/auditar [rapido|normal|total] [alvo]` corre `kf auditar --repo <repo> [--modo M] [--base REF] [--sp SP.md]` (binário Rust, local, sem rede, nunca abre segredos). **Nunca altera o alvo**: só escreve com `--criar-sps`, `--relatorio` e o estado do `ciclo`.
 
 **Contexto** (auto-deteção por cwd, diff, SP em Doing): `codigo`, `vault`, `ui`, `sp`. Se ambíguo, declarar o assumido numa linha e seguir; nunca perguntar em loop/auto.
 
@@ -29,6 +29,6 @@ version: 1.0.0
 
 **Achados → SPs:** `--criar-sps --project <p> [--prefixo s]` cria um SP P1 por achado em `sp/TODO` (`kf sp-new`).
 
-**Ciclo corrigir→reauditar (fase 7 do michi):** revisor independente `sp-revisor.py` escreve os achados (`[bloqueante|menor] ficheiro:linha descrição | verificar: …`); depois `python -I scripts/auditar.py ciclo <estado.json> --achados <f> [--max 3] [--ficheiros F... --raiz D] [--criar-sps --project P]`. APROVADO rc 0, CORRIGIR rc 1, ESCALAR rc 2 (pedir decisão ao {{userName}}). `skip` das fases 5-7 = decisão do {{userName}}.
+**Ciclo corrigir→reauditar (fase 7 do michi):** revisor independente `sp-revisor.py` escreve os achados (`[bloqueante|menor] ficheiro:linha descrição | verificar: …`); depois `kf auditar ciclo <estado.json> --achados <f> [--max 3] [--ficheiros F... --raiz D] [--criar-sps --project P]`. APROVADO rc 0, CORRIGIR rc 1, ESCALAR rc 2 (pedir decisão ao {{userName}}). `skip` das fases 5-7 = decisão do {{userName}}.
 
-Testes: `python -m pytest scripts/test_auditar.py -q`.
+Testes: `cargo test -p kf-quality`.

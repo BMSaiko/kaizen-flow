@@ -264,7 +264,7 @@ test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, 
 test("UC-020 auditar deteta uma falha plantada no diff", T, comSandbox({}, (sb) => {
   commitTudo(sb);
   sb.escrever("app.py", "import subprocess\nsubprocess.run(cmd, shell=True)\n");
-  const r = sb.py("auditar.py", "--repo", ".", "--no-baseline");
+  const r = sb.kf("auditar", "--repo", ".", "--no-baseline");
   assert.strictEqual(r.status, 1, r.out);
   assert.match(r.out, /shell=True/);
   assert.match(r.out, /app\.py/);
@@ -273,10 +273,10 @@ test("UC-020 auditar deteta uma falha plantada no diff", T, comSandbox({}, (sb) 
 test("UC-021 auditar ciclo corrige e repete até aprovar", T, comSandbox({}, (sb) => {
   const ach = sb.escrever("achados.txt", "[bloqueante] x.py:3 divide por zero\n");
   const est = path.join(sb.dir, "review.json");
-  assert.strictEqual(sb.py("auditar.py", "ciclo", est, "--achados", ach).status, 1);
+  assert.strictEqual(sb.kf("auditar", "ciclo", est, "--achados", ach).status, 1);
   assert.strictEqual(JSON.parse(fs.readFileSync(est, "utf8")).veredicto, "CORRIGIR");
   fs.writeFileSync(ach, "[menor] x.py:3 comentário\n");
-  ok(sb.py("auditar.py", "ciclo", est, "--achados", ach), "segunda ronda");
+  ok(sb.kf("auditar", "ciclo", est, "--achados", ach), "segunda ronda");
   const e = JSON.parse(fs.readFileSync(est, "utf8"));
   assert.strictEqual(e.veredicto, "APROVADO");
   assert.strictEqual(e.iteracao, 2);

@@ -1,0 +1,28 @@
+{
+ "name": "checks_rust_tauri",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "src/main.rs": "unsafe { x }\nunsafe fn f() {}\nunsafe impl T for U {}\n#[derive(Debug)]\nlet a = 1;\n",
+  "src-tauri/tauri.conf.json": "{\"app\": {\"security\": {\"csp\": null}}}\n",
+  "src-tauri/capabilities/default.json": "{\"permissions\": [\"shell:allow-execute\", {\"path\": \"**\"}]}\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: codigo, ui\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | src-tauri/capabilities/default.json:1 | permissão Tauri shell:allow-execute | remover ou validar a entrada | `{\"permissions\": [\"shell:allow-execute\", {\"path\": \"**\"}]}` |\n| alto | seguranca | src-tauri/tauri.conf.json:1 | CSP Tauri desligada | remover ou validar a entrada | `{\"app\": {\"security\": {\"csp\": null}}}` |\n| medio | seguranca | src-tauri/capabilities/default.json:1 | âmbito Tauri com glob total (**) | remover ou validar a entrada | `{\"permissions\": [\"shell:allow-execute\", {\"path\": \"**\"}]}` |\n| medio | seguranca | src/main.rs:1 | bloco ou função unsafe | remover ou validar a entrada | `unsafe { x }` |\n| medio | seguranca | src/main.rs:2 | bloco ou função unsafe | remover ou validar a entrada | `unsafe fn f() {}` |\n| medio | seguranca | src/main.rs:3 | bloco ou função unsafe | remover ou validar a entrada | `unsafe impl T for U {}` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}
