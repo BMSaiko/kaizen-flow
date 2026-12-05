@@ -889,8 +889,13 @@ fn layouts_dir(sys: &dyn Sys) -> String {
     match sys.env("WEZ_LAYOUTS_DIR").filter(|v| !v.is_empty()) {
         Some(d) => abspath(&d),
         None => {
-            let base = sys.exe_dir().unwrap_or_else(|| ".".into());
-            abspath(&format!("{base}/wez-layouts"))
+            let local = abspath("scripts/wez-layouts");
+            if Path::new(&local).is_dir() {
+                local
+            } else {
+                let base = sys.exe_dir().unwrap_or_else(|| ".".into());
+                abspath(&format!("{base}/wez-layouts"))
+            }
         }
     }
 }

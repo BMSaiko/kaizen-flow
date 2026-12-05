@@ -28,7 +28,7 @@ Comando: `cargo build --release --manifest-path rust/Cargo.toml` e `python -I co
 | `sp-prova` | 104.69 | 1.93 | 54.2× |
 | `sp-validate` | 114.83 | 2.49 | 46.1× |
 
-Arranque (`core/scripts/kf-bench.py -n 30 --warmup 3`): `python -I -c pass` 17,6 ms · `kf --version` 1,4 ms · `python -I core/scripts/wez.py --help` 100,4 ms.
+Arranque (`core/scripts/kf-bench.py -n 30 --warmup 3`): `python -I -c pass` 17,6 ms · `kf --version` 1,4 ms · `python -I core/scripts/wez.py --help` 100,4 ms (medição histórica; `wez.py` já foi portado para `kf wez`).
 
 Leitura: o ganho (6× a 57×) vem do arranque do interpretador e dos imports, por isso só compensa em comandos curtos e frequentes (hooks, gates, `sp-*`). Em orquestração o tempo é do multiplexer, do `herdr`, do `gh` ou do `claude`.
 
