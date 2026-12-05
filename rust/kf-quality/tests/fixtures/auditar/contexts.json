@@ -1,0 +1,27 @@
+{
+ "name": "contexts",
+ "commit": {
+  "a.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "comp.tsx": "const a = 1\n",
+  "doc.md": "x\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 0,
+   "stdout": "contexto: codigo, ui\nsem achados\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

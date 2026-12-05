@@ -1,0 +1,25 @@
+{
+ "name": "clean_repo",
+ "commit": {
+  "ok.py": "x = 1\n",
+  "README.md": "texto\n"
+ },
+ "modified": {},
+ "untracked": {},
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "total",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 0,
+   "stdout": "contexto: codigo\nsem achados\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

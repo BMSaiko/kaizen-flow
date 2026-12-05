@@ -232,6 +232,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("auditar") => {
+            let (out, err, rc) = kf_quality::auditar::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("michi-checkpoint") => {
             let (out, err, rc) = kf_michi::run(&args[1..]);
             print!("{out}");

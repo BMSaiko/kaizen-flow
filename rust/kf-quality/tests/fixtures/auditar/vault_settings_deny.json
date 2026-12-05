@@ -1,0 +1,26 @@
+{
+ "name": "vault_settings_deny",
+ "commit": {
+  ".claude/settings.json": "{}"
+ },
+ "modified": {
+  ".claude/settings.json": "{\"permissions\": {\"deny\": [\"Read(.env)\"]}}"
+ },
+ "untracked": {},
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 0,
+   "stdout": "contexto: vault\nsem achados\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

@@ -17,7 +17,7 @@ Chamado pela fase 9 «Ship» do michi. Os testes são o contrato: o {{userName}}
 
 1. **Contrato**: `python -I scripts/kf_ship_testes_guard.py <base>..HEAD --repo <repo>` (base = `origin/<ramo_principal>`). rc 1 = teste apagado ou com menos asserts: repor os testes e corrigir o código, nunca o contrário; rc 3 = sem testes: parar e pedir testes ao {{userName}}.
 2. **Gates locais**: os testes do projeto (`npm test`, `pytest`, …) verdes antes do push. Repo com CI: correr também o conjunto do CI (`kaizen quality --base origin/<ramo_principal>`, lint, ratchet) e, se o diff depende do ambiente (binário `kf`, `PATH`), os testes numa cópia limpa; evita rondas de CI vermelho.
-3. **Review**: `/auditar` e o ciclo (`auditar.py ciclo`) até APROVADO (ESCALAR = parar e perguntar). Cada correção volta ao passo 1.
+3. **Review**: `/auditar` e o ciclo (`kf auditar ciclo`) até APROVADO (ESCALAR = parar e perguntar). Cada correção volta ao passo 1.
 4. **PR**: se o ramo já tem PR (`gh pr view --json number`), reutilizar; senão `/pr-fase` (respeita `pr:` e a template). Base = `ramo_principal` do método.
 5. **Vigia e merge**: `kf pr-fechar <nº> --repo <repo>` (vigia com `kf pr-watch` e faz merge só com checks verdes e permissão do método; nunca `--admin`, nunca force).
 6. **Report** numa linha por desfecho:

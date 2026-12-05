@@ -2,13 +2,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Stdio};
 
-const PYTEST_BASE: [&str; 5] = [
-    "-m",
-    "pytest",
-    "-q",
-    "-o",
-    "tmp_path_retention_count=0",
-];
+const PYTEST_BASE: [&str; 5] = ["-m", "pytest", "-q", "-o", "tmp_path_retention_count=0"];
 
 fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
@@ -87,7 +81,10 @@ fn run() -> i32 {
         eprintln!("cannot create {}", base.display());
         return 1;
     }
-    let run_tmp = match tempfile::Builder::new().prefix("kaizen-run-").tempdir_in(&base) {
+    let run_tmp = match tempfile::Builder::new()
+        .prefix("kaizen-run-")
+        .tempdir_in(&base)
+    {
         Ok(d) => d,
         Err(e) => {
             eprintln!("cannot create run dir: {e}");
@@ -101,7 +98,11 @@ fn run() -> i32 {
         }
     };
 
-    let xdist: Vec<&str> = if has_xdist() { vec!["-n", "auto"] } else { vec![] };
+    let xdist: Vec<&str> = if has_xdist() {
+        vec!["-n", "auto"]
+    } else {
+        vec![]
+    };
     let mut background: Option<(Child, PathBuf)> = None;
     if !cov {
         let out = tmp.join(format!("kaizen-pytest-{}.txt", std::process::id()));
@@ -111,7 +112,11 @@ fn run() -> i32 {
                 .args(&xdist)
                 .args(["tests", "core/scripts"])
                 .stdin(Stdio::null())
-                .stdout(file.try_clone().map(Stdio::from).unwrap_or_else(|_| Stdio::null()))
+                .stdout(
+                    file.try_clone()
+                        .map(Stdio::from)
+                        .unwrap_or_else(|_| Stdio::null()),
+                )
                 .stderr(Stdio::from(file));
             with_tmp(&mut c);
             if let Ok(child) = c.spawn() {
@@ -209,7 +214,10 @@ mod tests {
 
     #[test]
     fn parses_all_files_line() {
-        assert_eq!(coverage_lines("ℹ all files          |  70.38 | 80 | 90 |"), 70.38);
+        assert_eq!(
+            coverage_lines("ℹ all files          |  70.38 | 80 | 90 |"),
+            70.38
+        );
     }
 
     #[test]

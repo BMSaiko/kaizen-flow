@@ -1,0 +1,45 @@
+{
+ "name": "sp_checks",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "sp-bad.md": "---\nslug: x\n---\n## 1. Role\n\n## 2. Context\ntexto\n## 3. Vazio\n   \n",
+  "sp-ok.md": "---\nslug: x\ngates:\n  - cmd: true\n---\n## 1. Role\ntexto\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline",
+    "--sp",
+    "{repo}/sp-bad.md"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: sp\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | regra | {repo}/sp-bad.md:1 | SP sem gates no frontmatter | definir os gates executáveis | `` |\n| medio | regra | {repo}/sp-bad.md:1 | SP com secção vazia: 1. Role | preencher a secção | `1. Role` |\n| medio | regra | {repo}/sp-bad.md:1 | SP com secção vazia: 3. Vazio | preencher a secção | `3. Vazio` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  },
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline",
+    "--sp",
+    "{repo}/sp-ok.md"
+   ],
+   "write": {},
+   "rc": 0,
+   "stdout": "contexto: sp\nsem achados\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

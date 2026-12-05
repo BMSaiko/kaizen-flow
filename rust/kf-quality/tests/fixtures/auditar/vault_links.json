@@ -1,0 +1,42 @@
+{
+ "name": "vault_links",
+ "commit": {
+  "knowledge/a.md": "[[b]] e [[knowledge/c]] e [[nada]] e [[b|alias]] e [[b#sec]] e [[x.md]]\n```\n[[fence]]\n```\n[[depois]]\n",
+  "knowledge/b.md": "b\n",
+  "knowledge/c.md": "c\n"
+ },
+ "modified": {
+  "knowledge/a.md": "[[b]] e [[knowledge/c]] e [[nada]] e [[b|alias]] e [[b#sec]] e [[x.md]]\n```\n[[fence]]\n```\n[[depois]]\n[[novo-partido]]\n"
+ },
+ "untracked": {},
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "rapido",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: vault\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| medio | docs | knowledge/a.md:6 | wikilink partido: [[novo-partido]] | corrigir o alvo ou criar a nota | `[[novo-partido]]` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  },
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 1,
+   "stdout": "contexto: vault\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| medio | docs | knowledge/a.md:1 | wikilink partido: [[nada]] | corrigir o alvo ou criar a nota | `[[b]] e [[knowledge/c]] e [[nada]] e [[b|alias]] e [[b#sec]] e [[x.md]]` |\n| medio | docs | knowledge/a.md:5 | wikilink partido: [[depois]] | corrigir o alvo ou criar a nota | `[[depois]]` |\n| medio | docs | knowledge/a.md:6 | wikilink partido: [[novo-partido]] | corrigir o alvo ou criar a nota | `[[novo-partido]]` |\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

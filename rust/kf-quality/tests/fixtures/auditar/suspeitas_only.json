@@ -1,0 +1,26 @@
+{
+ "name": "suspeitas_only",
+ "commit": {
+  "base.txt": "x\n"
+ },
+ "modified": {},
+ "untracked": {
+  "a.py": "# TODO later\nx = 1  # FIXME\nHACK = 1\n"
+ },
+ "runs": [
+  {
+   "args": [
+    "--repo",
+    "{repo}",
+    "--modo",
+    "normal",
+    "--no-baseline"
+   ],
+   "write": {},
+   "rc": 0,
+   "stdout": "contexto: codigo\nsem achados\n\nsuspeitas (não contam para o rc):\n- a.py:1 marca de trabalho pendente: `# TODO later`\n- a.py:2 marca de trabalho pendente: `x = 1  # FIXME`\n- a.py:3 marca de trabalho pendente: `HACK = 1`\n",
+   "stderr_has_error": false,
+   "read": {}
+  }
+ ]
+}

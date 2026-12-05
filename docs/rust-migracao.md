@@ -32,7 +32,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 | script | estado | sha256 | nota |
 |---|---|---|---|
-| `auditar.py` | python |  | fica `python`: valida sintaxe Python com `ast.parse` (sem equivalente em Rust sem dependência de parser), 8 chamadas `git` e lança `sp-new`; não está em caminho quente; vai para a lista de orquestração |
+| `auditar.py` | rust | 3ff83c9a3e3433ab432cef2a45e0b3f45f1f9e7f1045e6a1577a2a090ccadc56 | portado em `kf auditar` (crate `kf-quality`, paridade com golden congelado do Python: 23 casos com rc, stdout, relatório e estado do `ciclo`; os 20 casos de `test_auditar.py` cobertos; sintaxe Python via `rustpython-parser`; lookaround via `fancy-regex`); subcomandos `ciclo`, `checklist` e `added-lines` (consumido por `sp-cobertura-diff.py` e `test_kf_quality.py`); `sp-revisor.py` chama `kf auditar checklist`; `.py` removido |
 | `auto_commit.py` | python |  |  |
 | `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor e avisos-hook (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `conftest.py` | python |  |  |

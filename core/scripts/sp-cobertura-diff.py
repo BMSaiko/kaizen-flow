@@ -17,7 +17,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kaizen_config  # noqa: E402
-import auditar  # noqa: E402
+from kf_shim import kf_bin  # noqa: E402
+from painel_backend import run_hidden  # noqa: E402
+
+TESTE = re.compile(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$")
+
+
+def added_lines(repo, base):
+    r = run_hidden([kf_bin() or "kf", "auditar", "added-lines", "--repo", str(repo), "--base", base], capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip())
+    return [(f, n, t) for f, n, t in json.loads(r.stdout)]
 
 CODIGO = re.compile(r"\.(py|js|jsx|ts|tsx|mjs|cjs|vue|svelte)$")
 RELATORIOS = ("coverage/lcov.info", "coverage/coverage.json", "coverage/python.xml")
@@ -106,7 +116,7 @@ def _procurar(dados, ficheiro):
 
 def e_codigo(p):
     p = _norm(p)
-    return bool(CODIGO.search(p)) and not auditar.TESTE.search(p) and "/tests/" not in "/" + p \
+    return bool(CODIGO.search(p)) and not TESTE.search(p) and "/tests/" not in "/" + p \
         and "/__tests__/" not in "/" + p and not p.endswith("conftest.py")
 
 
@@ -114,7 +124,7 @@ def calcular(repo, base, dados):
     """(cobertas, total, por_ficheiro{f: [linhas por cobrir]}, sem_dados[f]) sobre as linhas adicionadas."""
     cobertas = total = 0
     por_cobrir, sem_dados = {}, []
-    for f, ln, _t in auditar.added_lines(repo, base):
+    for f, ln, _t in added_lines(repo, base):
         if not e_codigo(f):
             continue
         linhas = _procurar(dados, _norm(f))
