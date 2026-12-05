@@ -77,7 +77,13 @@ pub fn changed_files(repo: &str, runner: Runner) -> Vec<String> {
 }
 
 pub fn files_in_head(dir: &str, runner: Runner, use_cache: bool) -> Option<BTreeSet<String>> {
-    let out = run_with(dir, &["ls-tree", "--name-only", "HEAD", "./"], runner, use_cache).ok()?;
+    let out = run_with(
+        dir,
+        &["ls-tree", "--name-only", "HEAD", "./"],
+        runner,
+        use_cache,
+    )
+    .ok()?;
     if out.code != 0 {
         return None;
     }
@@ -99,7 +105,12 @@ pub fn behind(repo: &str, reference: &str, runner: Runner) -> u64 {
 }
 
 pub fn files_in(repo: &str, reference: &str, runner: Runner) -> Vec<String> {
-    match run_with(repo, &["ls-tree", "-r", "--name-only", reference], runner, false) {
+    match run_with(
+        repo,
+        &["ls-tree", "-r", "--name-only", reference],
+        runner,
+        false,
+    ) {
         Ok(o) if o.code == 0 => o.stdout.lines().map(|l| l.to_string()).collect(),
         _ => Vec::new(),
     }
@@ -110,7 +121,12 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    fn fake(outputs: Vec<&'static str>) -> (impl Fn(&[String]) -> std::io::Result<Output>, std::rc::Rc<RefCell<Vec<Vec<String>>>>) {
+    fn fake(
+        outputs: Vec<&'static str>,
+    ) -> (
+        impl Fn(&[String]) -> std::io::Result<Output>,
+        std::rc::Rc<RefCell<Vec<Vec<String>>>>,
+    ) {
         let calls = std::rc::Rc::new(RefCell::new(Vec::new()));
         let queue = RefCell::new(outputs);
         let c = calls.clone();
@@ -118,14 +134,20 @@ mod tests {
             c.borrow_mut().push(a.to_vec());
             let mut q = queue.borrow_mut();
             let out = if q.is_empty() { "" } else { q.remove(0) };
-            Ok(Output { code: 0, stdout: out.to_string(), stderr: String::new() })
+            Ok(Output {
+                code: 0,
+                stdout: out.to_string(),
+                stderr: String::new(),
+            })
         };
         (f, calls)
     }
 
     fn lock() -> std::sync::MutexGuard<'static, ()> {
         static L: OnceLock<Mutex<()>> = OnceLock::new();
-        L.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|e| e.into_inner())
+        L.get_or_init(|| Mutex::new(()))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
     }
 
     #[test]
@@ -142,8 +164,18 @@ mod tests {
         let _g = lock();
         invalidate();
         let (f, calls) = fake(vec!["a", "b"]);
-        assert_eq!(run_with("/r", &["rev-parse", "HEAD"], &f, true).unwrap().stdout, "a");
-        assert_eq!(run_with("/r", &["rev-parse", "HEAD"], &f, true).unwrap().stdout, "a");
+        assert_eq!(
+            run_with("/r", &["rev-parse", "HEAD"], &f, true)
+                .unwrap()
+                .stdout,
+            "a"
+        );
+        assert_eq!(
+            run_with("/r", &["rev-parse", "HEAD"], &f, true)
+                .unwrap()
+                .stdout,
+            "a"
+        );
         assert_eq!(calls.borrow().len(), 1);
     }
 
@@ -164,7 +196,12 @@ mod tests {
         let (f, _) = fake(vec!["a", "b"]);
         run_with("/r", &["rev-parse", "HEAD"], &f, true).unwrap();
         invalidate();
-        assert_eq!(run_with("/r", &["rev-parse", "HEAD"], &f, true).unwrap().stdout, "b");
+        assert_eq!(
+            run_with("/r", &["rev-parse", "HEAD"], &f, true)
+                .unwrap()
+                .stdout,
+            "b"
+        );
     }
 
     #[test]
@@ -190,7 +227,13 @@ mod tests {
     fn files_in_head_none_on_error() {
         let _g = lock();
         invalidate();
-        let f = |a: &[String]| Ok(Output { code: 128, stdout: String::new(), stderr: a.join(" ") });
+        let f = |a: &[String]| {
+            Ok(Output {
+                code: 128,
+                stdout: String::new(),
+                stderr: a.join(" "),
+            })
+        };
         assert_eq!(files_in_head("/d", &f, false), None);
         let g = |_: &[String]| Err(std::io::Error::other("no git"));
         assert_eq!(files_in_head("/d", &g, false), None);
@@ -202,10 +245,22 @@ mod tests {
         let (f, _) = fake(vec!["3\n", "a\nb\n"]);
         assert_eq!(behind("/r", "master", &f), 3);
         assert_eq!(files_in("/r", "master", &f), vec!["a", "b"]);
-        let bad = |_: &[String]| Ok(Output { code: 1, stdout: "9".into(), stderr: String::new() });
+        let bad = |_: &[String]| {
+            Ok(Output {
+                code: 1,
+                stdout: "9".into(),
+                stderr: String::new(),
+            })
+        };
         assert_eq!(behind("/r", "master", &bad), 0);
         assert!(files_in("/r", "master", &bad).is_empty());
-        let junk = |_: &[String]| Ok(Output { code: 0, stdout: "x".into(), stderr: String::new() });
+        let junk = |_: &[String]| {
+            Ok(Output {
+                code: 0,
+                stdout: "x".into(),
+                stderr: String::new(),
+            })
+        };
         assert_eq!(behind("/r", "master", &junk), 0);
     }
 }

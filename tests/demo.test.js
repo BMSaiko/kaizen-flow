@@ -18,7 +18,6 @@ test("kaizen demo percorre o ciclo e deixa os artefactos num diretório temporá
     assert.ok(dir.startsWith(fs.realpathSync(require("os").tmpdir())) || dir.startsWith(require("os").tmpdir()), "fora do tmp");
     for (const fase of ["init", "sp-new", "doing", "gates", "done", "report"]) assert.match(r.stdout, new RegExp(`\\[${fase}\\]`), `falta a fase ${fase}`);
     assert.ok(fs.existsSync(path.join(dir, ".git")));
-    assert.ok(fs.existsSync(path.join(dir, "scripts", "sp-gates.py")));
     const done = path.join(dir, "knowledge", "projects", "kaizen", "demo", "sp", "Done");
     const sps = fs.readdirSync(done).filter((f) => f.endsWith(".md"));
     assert.strictEqual(sps.length, 1);

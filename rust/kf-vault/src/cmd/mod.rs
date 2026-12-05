@@ -12,11 +12,13 @@ pub mod doc_ops;
 pub mod handoff;
 pub mod handoff_pane;
 pub mod handoff_resume;
+pub mod handoff_spawn;
 pub mod loop_state;
 pub mod michi_handoff_auto;
 pub mod ronda_handoff;
 pub mod skill_fase_aviso;
 pub mod sp_handoff;
+pub mod term;
 
 /// Comandos portados, para a ajuda.
 pub const LISTA: &[&str] = &[
@@ -32,6 +34,7 @@ pub const LISTA: &[&str] = &[
     "ronda-handoff",
     "skill-fase-aviso",
     "sp-handoff",
+    "term",
 ];
 
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
@@ -49,6 +52,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "ronda-handoff" => ronda_handoff::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),
         "sp-handoff" => sp_handoff::run(args),
+        "term" => term::run(args),
         _ => NAO_PORTADO,
     }
 }

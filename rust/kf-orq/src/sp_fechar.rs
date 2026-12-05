@@ -1,0 +1,654 @@
+use crate::sp_move::{advance, move_sp, Env};
+use kf_sp::encadeamento::civil_de_dias;
+use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
+use kf_sp::sp_gates::{
+    gate_problems, parse_run_gates, run_gates as run_sp_gates, succeeded, summary,
+};
+use kf_sp::sp_list::{collect, Sp};
+use kf_sp::sp_provas::{requires_package, validate, write_package, GateRes};
+use kf_sp::sp_report::{sp_root_of, toplevel};
+use regex::Regex;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-prova MOTIVO] [--commit-dir DIR] [slug]\n";
+const SECRETS: [&str; 10] = [
+    ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
+];
+const KF_PROJECT: &str = "kaizenflow";
+
+fn rx(p: &str) -> Regex {
+    Regex::new(p).expect("fixed regex is valid")
+}
+
+fn body(text: &str, title: &str) -> String {
+    rx(&format!(
+        r"(?ms)^## {}[^\n]*\n(.*?)(?:^## |\z)",
+        regex::escape(title)
+    ))
+    .captures(text)
+    .map(|c| c[1].to_string())
+    .unwrap_or_default()
+}
+
+pub fn avisos(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if body(text, "Prova de done").trim().is_empty() {
+        out.push(
+            "FALTA: sem '## Prova de done' no SP (registar a prova como cliente final)".to_string(),
+        );
+    }
+    if !rx(r"(?m)^[ \t]*(?:[-*][ \t]+)?Reflect \S").is_match(&body(text, "Reflect")) {
+        out.push(
+            "FALTA: sem linhas 'Reflect <fase>:' no SP (correr /reflect fase|final)".to_string(),
+        );
+    }
+    out
+}
+
+pub fn falta_docs(text: &str) -> Vec<String> {
+    let proof = body(text, "Prova de done");
+    if let Some(c) = rx(r"(?mi)^Docs:\s*skip\b(.*)$").captures(&proof) {
+        let reason = c[1].trim_matches(|ch: char| " \t—–-:".contains(ch));
+        return if reason.is_empty() {
+            vec!["FALTA: 'Docs: skip' sem motivo (escrever 'Docs: skip — <motivo>')".to_string()]
+        } else {
+            Vec::new()
+        };
+    }
+    if !body(text, "Docs").trim().is_empty() || rx(r"(?m)^Docs:\s*\S").is_match(&proof) {
+        return Vec::new();
+    }
+    vec![
+        "FALTA: sem prova da fase Docs (registar '## Docs' ou 'Docs: skip — <motivo>')".to_string(),
+    ]
+}
+
+fn today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0) as i64;
+    let (y, m, d) = civil_de_dias(secs.div_euclid(86400));
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn stamp() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0) as i64;
+    let (y, m, d) = civil_de_dias(secs.div_euclid(86400));
+    let r = secs.rem_euclid(86400);
+    format!(
+        "{y:04}{m:02}{d:02}_{:02}{:02}{:02}",
+        r / 3600,
+        r % 3600 / 60,
+        r % 60
+    )
+}
+
+pub fn register_waiver(path: &Path, reason: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let nl = if std::fs::read(path)?.windows(2).any(|w| w == b"\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let line = format!(
+        "{nl}## Dispensa de prova/reflect{nl}{nl}{}: {reason}{nl}",
+        today()
+    );
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(path)?
+        .write_all(line.as_bytes())
+}
+
+pub fn changed_paths(cwd: &Path) -> Vec<String> {
+    let Ok(out) = Command::new("git")
+        .arg("-C")
+        .arg(cwd)
+        .args(["status", "--porcelain", "-uall"])
+        .output()
+    else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    let mut paths: Vec<String> = Vec::new();
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        if line.starts_with("D ") {
+            continue;
+        }
+        let raw = line.get(3..).unwrap_or("");
+        let p = raw
+            .rsplit(" -> ")
+            .next()
+            .unwrap_or("")
+            .trim()
+            .trim_matches('"')
+            .to_string();
+        let name = Path::new(&p)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if name.starts_with("COMMIT_") || SECRETS.iter().any(|s| name.contains(s)) {
+            continue;
+        }
+        paths.push(p);
+    }
+    paths.sort();
+    paths.dedup();
+    paths
+}
+
+pub fn write_commit(
+    cwd: &Path,
+    slug: &str,
+    subject: &str,
+    paths: &[String],
+) -> std::io::Result<PathBuf> {
+    let out = cwd.join(format!("COMMIT_{}.md", stamp()));
+    let stage: Vec<String> = paths.iter().map(|p| format!("git add {p}")).collect();
+    std::fs::write(
+        &out,
+        format!(
+            "## Mensagem\n\n```\n{subject}\n\nFecha o SP {slug} (gates verdes, kf sp-fechar).\n```\n\n## Stage\n\n```\n{}\n```\n\n## Fora do commit\n\nNada além do que o git status mostrava; rever antes de confirmar.\n",
+            stage.join("\n")
+        ),
+    )?;
+    Ok(out)
+}
+
+fn git_text(cwd: &Path, args: &[&str]) -> Option<String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(cwd)
+        .args(args)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+pub fn worktree_hint(cwd: &Path, slug: &str) -> Option<String> {
+    let gd = git_text(cwd, &["rev-parse", "--path-format=absolute", "--git-dir"])?;
+    let common = git_text(
+        cwd,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )?;
+    (gd != common).then(|| {
+        format!("WORKTREE: depois do commit: kf sb-worktree merge {slug} && kf sb-worktree clean {slug}")
+    })
+}
+
+pub fn clear_state(slug: &str, roots: &[&Path]) -> Vec<String> {
+    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut gone: Vec<String> = Vec::new();
+    for r in roots {
+        let base = r.join(".kaizen").join("estado");
+        if seen.contains(&base) {
+            continue;
+        }
+        seen.push(base.clone());
+        for name in [format!("{slug}.json"), format!("{slug}.journal.jsonl")] {
+            let f = base.join(&name);
+            if f.exists() {
+                match std::fs::remove_file(&f) {
+                    Ok(()) => gone.push(name),
+                    Err(e) => gone.push(format!("{name} (falhou: {e})")),
+                }
+            }
+        }
+    }
+    if gone.is_empty() {
+        Vec::new()
+    } else {
+        vec![format!("ESTADO: limpo {}", gone.join(", "))]
+    }
+}
+
+fn home() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+}
+
+pub fn in_queue_at(slug: &str, home: &Path) -> bool {
+    let base = home.join(".claude").join("sp-fila");
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&base)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path().join("fila.json"))
+        .collect();
+    files.push(home.join(".claude").join("sp-fila-estado.json"));
+    files.iter().any(|f| {
+        std::fs::read_to_string(f)
+            .ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|v| v.get("sessoes").and_then(|s| s.get(slug)).map(|_| true))
+            .unwrap_or(false)
+    })
+}
+
+pub fn mother_children(sps: &[Sp], kid: &Sp) -> Vec<String> {
+    let Some(mother) = sps
+        .iter()
+        .find(|s| s.slug == kid.parent && s.project == kid.project)
+    else {
+        return Vec::new();
+    };
+    let text = std::fs::read_to_string(&mother.path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    let head = match text.get(4..).and_then(|t| t.find("\n---")) {
+        Some(i) => &text[..i + 4],
+        None => &text[..],
+    };
+    rx(r"(?m)^\s+- slug:\s*(\S+)")
+        .captures_iter(head)
+        .map(|c| c[1].to_string())
+        .collect()
+}
+
+pub fn next_step(root: &Path, slug: &str, project: &str, queue: bool) -> String {
+    if queue {
+        return format!("FILA: {slug} feito; só reportar e fechar, o driver lança o seguinte");
+    }
+    let mut w = String::new();
+    let sps = collect(root, true, &mut w);
+    let Some(kid) = sps
+        .iter()
+        .find(|s| s.slug == slug && (project.is_empty() || s.project == project))
+    else {
+        return String::new();
+    };
+    if kid.parent.is_empty() {
+        return String::new();
+    }
+    let siblings: Vec<&Sp> = sps
+        .iter()
+        .filter(|s| s.project == kid.project && s.parent == kid.parent && s.slug != slug)
+        .collect();
+    let done =
+        |d: &String| d == slug || siblings.iter().any(|s| &s.slug == d && s.status == "Done");
+    if let Some(p) = siblings
+        .iter()
+        .find(|s| s.status == "TODO" && s.depends_on.iter().all(done))
+    {
+        return format!(
+            "PRÓXIMO FILHO: {} (manual: AskUserQuestion «abrir?»; auto: sp-fechar --next)",
+            p.slug
+        );
+    }
+    let unseen: Vec<String> = mother_children(&sps, kid)
+        .into_iter()
+        .filter(|c| c != slug && !siblings.iter().any(|s| &s.slug == c))
+        .collect();
+    if !unseen.is_empty() {
+        return format!(
+            "SEGUINTE: {} lista filhos que este ramo não vê ({}); `git merge master` e repetir antes de fechar a mãe",
+            kid.parent,
+            unseen.join(", ")
+        );
+    }
+    if siblings.iter().all(|s| s.status == "Done") {
+        return format!(
+            "ÚLTIMO FILHO: fechar a mãe {p} numa worktree, nunca no checkout principal: kf sb-worktree ensure {p} → kf sp-move {p} done → commit → kf sb-worktree merge {p} (manual: AskUserQuestion «fechar?»; auto: fechar sozinho)",
+            p = kid.parent
+        );
+    }
+    format!(
+        "SEGUINTE: nenhum filho elegível de {} (os restantes dependem de SPs por fechar)",
+        kid.parent
+    )
+}
+
+pub fn source_dirs() -> (PathBuf, PathBuf) {
+    let pkg = match std::env::var("KAIZEN_SOURCE") {
+        Ok(v) if !v.is_empty() => PathBuf::from(v),
+        _ => kf_ligados::package(),
+    };
+    (pkg.clone(), pkg.join("core"))
+}
+
+pub fn pending_links(core: &Path, vault: &Path) -> Vec<(String, &'static str)> {
+    kf_link::estado(core, vault)
+}
+
+pub fn out_of_sync(commit_dir: &Path, all: bool) -> String {
+    let (pkg, core) = source_dirs();
+    if !core.join("scripts").is_dir() {
+        return String::new();
+    }
+    let dirty = Command::new("git")
+        .arg("-C")
+        .arg(&pkg)
+        .args(["status", "--porcelain"])
+        .output();
+    if let Ok(o) = dirty {
+        if o.status.success() && !String::from_utf8_lossy(&o.stdout).trim().is_empty() {
+            return format!(
+                "clone kaizen-flow sujo ({}): commitar ou limpar, `git pull --ff-only` e repetir o fecho",
+                pkg.display()
+            );
+        }
+    }
+    let vault = git_text(commit_dir, &["rev-parse", "--show-toplevel"])
+        .map(PathBuf::from)
+        .unwrap_or_else(|| commit_dir.to_path_buf());
+    let mut pend = pending_links(&core, &vault);
+    if !all {
+        let touched = changed_paths(commit_dir);
+        pend.retain(|(p, _)| touched.contains(p));
+    }
+    if pend.is_empty() {
+        return String::new();
+    }
+    let mut names: Vec<String> = pend.into_iter().map(|(p, _)| p).collect();
+    names.sort();
+    format!(
+        "kaizen-flow por ligar ({}): `git pull --ff-only` no clone, `kf link --apply` no vault e repetir o fecho",
+        names.join(", ")
+    )
+}
+
+fn step<T>(name: &str, f: impl FnOnce() -> T) -> T {
+    eprintln!("[sp-fechar] > {name} ...");
+    let t0 = std::time::Instant::now();
+    let r = f();
+    eprintln!("[sp-fechar] {name} {:.1}s", t0.elapsed().as_secs_f64());
+    r
+}
+
+fn tail(text: &str, n: usize) -> String {
+    let lines: Vec<&str> = text.trim().lines().collect();
+    lines[lines.len().saturating_sub(n)..].join("\n")
+}
+
+fn run_budget() -> (i32, String) {
+    let (text, rc) = kf_core::context_budget::run(|k| std::env::var(k).ok());
+    (rc, format!("context-budget rc={rc}\n{}", tail(&text, 3)))
+}
+
+fn run_fast(dir: &Path) -> (i32, String) {
+    let script = dir.join("scripts").join("test-fast.py");
+    if !script.is_file() {
+        return (0, "test-fast: ausente (ignorado)".to_string());
+    }
+    match Command::new("python3")
+        .arg("-I")
+        .arg(&script)
+        .arg("fast")
+        .current_dir(dir)
+        .output()
+    {
+        Ok(o) => {
+            let rc = o.status.code().unwrap_or(1);
+            let text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            );
+            (rc, format!("test-fast rc={rc}\n{}", tail(&text, 8)))
+        }
+        Err(e) => (1, format!("test-fast rc=1\n{e}")),
+    }
+}
+
+fn verify(
+    sp: &Sp,
+    slug: &str,
+    tests: bool,
+    waiver: Option<&str>,
+    dir: &Path,
+) -> Result<Vec<String>, (i32, Vec<String>)> {
+    let text = std::fs::read_to_string(&sp.path).unwrap_or_default();
+    let gates = parse_run_gates(&text);
+    let mut lines: Vec<String> = Vec::new();
+    let mut results = Vec::new();
+    if gates.is_empty() {
+        lines.push("gates: nenhum declarado".to_string());
+    } else {
+        let bad = gate_problems(&gates);
+        if !bad.is_empty() {
+            lines.push(bad.join("\n"));
+            lines.push(format!("{slug}: gate vermelho, SP continua em Doing"));
+            return Err((2, lines));
+        }
+        let out = step("gates", || run_sp_gates(&gates, None));
+        lines.push(summary(&out));
+        if !succeeded(&out, &gates) {
+            lines.push(format!("{slug}: gate vermelho, SP continua em Doing"));
+            return Err((1, lines));
+        }
+        results = out;
+    }
+    if tests && gates.is_empty() {
+        let (rc, t) = step("test-fast", || run_fast(dir));
+        lines.push(t);
+        if rc != 0 {
+            lines.push(format!("{slug}: test-fast vermelho, SP continua em Doing"));
+            return Err((1, lines));
+        }
+    }
+    let docs = falta_docs(&text);
+    if !docs.is_empty() {
+        lines.extend(docs);
+        lines.push(format!(
+            "{slug}: SP continua em Doing (registar a fase Docs; --sem-prova não a dispensa)"
+        ));
+        return Err((1, lines));
+    }
+    let missing = avisos(&text);
+    if !missing.is_empty() && waiver.is_none() {
+        lines.extend(missing);
+        lines.push(format!(
+            "{slug}: sem prova/reflect, SP continua em Doing (registar, ou --sem-prova \"motivo\")"
+        ));
+        return Err((1, lines));
+    }
+    if !missing.is_empty() {
+        let _ = register_waiver(&sp.path, waiver.unwrap_or(""));
+        lines.extend(missing.iter().map(|f| f.replace("AVISO", "DISPENSADO")));
+    }
+    if waiver.is_none() && requires_package(sp) {
+        let gate_res: Vec<GateRes> = results
+            .iter()
+            .map(|r| GateRes {
+                cmd: r.cmd.clone(),
+                rc: r.rc as i64,
+                tail: r.tail.clone(),
+            })
+            .collect();
+        match step("pacote de provas", || {
+            write_package(sp, Some(dir), None, &gate_res, "")
+        }) {
+            Ok((folder, d)) => {
+                let probs = validate(&d, kf_sp::sp_provas::has_ui(sp), Some(&folder));
+                if probs.is_empty() {
+                    lines.push(format!("PROVAS: {}", folder.join("provas.json").display()));
+                } else {
+                    lines.extend(probs.iter().map(|p| format!("PACOTE: {p}")));
+                    lines.push(format!("{}: pacote de provas inválido (anexar com sp-provas.py --imagem, ou --sem-prova \"motivo\")", sp.slug));
+                    return Err((1, lines));
+                }
+            }
+            Err(e) => {
+                lines.push(format!("PACOTE: {e}"));
+                return Err((1, lines));
+            }
+        }
+    }
+    Ok(lines)
+}
+
+pub struct Opts {
+    pub project: Option<String>,
+    pub next: bool,
+    pub msg: Option<String>,
+    pub budget: bool,
+    pub commit: bool,
+    pub tests: bool,
+    pub waiver: Option<String>,
+    pub commit_dir: PathBuf,
+}
+
+pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
+    let mut w = String::new();
+    let sps = collect(root, true, &mut w);
+    let found = kf_sp::sp_find::find(&sps, slug, o.project.as_deref().unwrap_or(""));
+    let sp = match found.len() {
+        0 => {
+            return Err(format!(
+                "SP '{slug}' não encontrado; ver scripts/sp-list.py"
+            ))
+        }
+        1 => found[0].clone(),
+        _ => return Err(format!("SP '{slug}' ambíguo; usar --project")),
+    };
+    if sp.status != "Doing" {
+        return Err(format!(
+            "SP '{slug}' está em {}, não em Doing; corre kf sp-move {slug} doing",
+            sp.status
+        ));
+    }
+    let slug = sp.slug.clone();
+    let mut lines = match verify(&sp, &slug, o.tests, o.waiver.as_deref(), &o.commit_dir) {
+        Ok(l) => l,
+        Err((rc, l)) => return Ok((rc, l)),
+    };
+    if o.commit {
+        let block = out_of_sync(&o.commit_dir, sp.project == KF_PROJECT);
+        if !block.is_empty() {
+            lines.push(block);
+            lines.push(format!(
+                "{slug}: kaizen-flow por sincronizar, SP continua em Doing"
+            ));
+            return Ok((1, lines));
+        }
+    }
+    if o.budget {
+        let (rc, text) = step("context-budget", run_budget);
+        lines.push(text);
+        if rc != 0 {
+            lines.push(format!(
+                "{slug}: orçamento de contexto excedido, SP continua em Doing"
+            ));
+            return Ok((1, lines));
+        }
+    }
+    let queue = in_queue_at(&slug, &home());
+    if o.next && queue {
+        lines.push(format!(
+            "{slug}: sessão da fila, --next não se aplica (o driver lança o seguinte)"
+        ));
+        return Ok((1, lines));
+    }
+    let env = Env {
+        root: root.to_path_buf(),
+        repo: o.commit_dir.clone(),
+    };
+    let proj = Some(sp.project.as_str());
+    if o.next {
+        lines.push(advance(&env, &slug, proj)?);
+    } else {
+        lines.push(move_sp(&env, &slug, "done", proj)?);
+        lines.extend(clear_state(&slug, &[root, &o.commit_dir]));
+    }
+    if !o.next {
+        let n = next_step(root, &slug, &sp.project, queue);
+        if !n.is_empty() {
+            lines.push(n);
+        }
+    }
+    if o.commit {
+        let paths = changed_paths(&o.commit_dir);
+        if paths.is_empty() {
+            lines.push("COMMIT: nada para stage (sem alterações ou fora de repo git)".to_string());
+        } else {
+            let subject = o
+                .msg
+                .clone()
+                .unwrap_or_else(|| format!("vault: fecha {slug}"));
+            let f =
+                write_commit(&o.commit_dir, &slug, &subject, &paths).map_err(|e| e.to_string())?;
+            lines.push(format!("COMMIT: {}", f.display()));
+        }
+    }
+    if let Some(h) = worktree_hint(&o.commit_dir, &slug) {
+        lines.push(h);
+    }
+    Ok((0, lines))
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let flag = |n: &'static str| Opt {
+        nome: n,
+        valor: false,
+        obrigatoria: false,
+    };
+    let val = |n: &'static str| Opt {
+        nome: n,
+        valor: true,
+        obrigatoria: false,
+    };
+    let opts = [
+        val("slug"),
+        val("project"),
+        flag("next"),
+        val("msg"),
+        flag("sem-budget"),
+        flag("sem-testes"),
+        flag("sem-commit"),
+        val("sem-prova"),
+        val("commit-dir"),
+        val("root"),
+    ];
+    let a = match parse_args(args, &opts, &["slug"], 0, 1) {
+        Ok(a) => a,
+        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
+        Err(e) => {
+            return (
+                String::new(),
+                format!("{USAGE}kf sp-fechar: error: {e}\n"),
+                2,
+            )
+        }
+    };
+    let Some(raw) = a
+        .get("slug")
+        .map(str::to_string)
+        .or_else(|| a.posicionais.first().cloned())
+    else {
+        return (String::new(), format!("{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver scripts/sp-list.py\n"), 2);
+    };
+    let explicit = a.get("root").map(PathBuf::from);
+    let repo = toplevel().unwrap_or_else(|| PathBuf::from("."));
+    let root = explicit.clone().unwrap_or_else(|| sp_root_of(&repo));
+    let slug = kf_sp::sp_find::locate(&root, &raw).slug;
+    if explicit.is_none() {
+        let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("kf"));
+        let mut fwd = vec!["sp-fechar".to_string()];
+        fwd.extend(args.iter().cloned());
+        if let Some(rc) = kf_wt::redirect::redirect(&repo, &slug, &program, &fwd) {
+            return (String::new(), String::new(), rc);
+        }
+    }
+    let o = Opts {
+        project: a.get("project").map(str::to_string),
+        next: a.flag("next"),
+        msg: a.get("msg").map(str::to_string),
+        budget: !a.flag("sem-budget"),
+        commit: !a.flag("sem-commit"),
+        tests: !a.flag("sem-testes"),
+        waiver: a.get("sem-prova").map(str::to_string),
+        commit_dir: PathBuf::from(a.get("commit-dir").unwrap_or(".")),
+    };
+    match close(&root, &slug, &o) {
+        Ok((rc, lines)) => (format!("{}\n", lines.join("\n")), String::new(), rc),
+        Err(e) => (String::new(), format!("erro: {e}\n"), 2),
+    }
+}

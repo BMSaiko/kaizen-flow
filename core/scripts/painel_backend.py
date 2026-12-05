@@ -5,7 +5,7 @@ Três backends: `wezterm`, `tmux` (painéis interativos) e `background` (process
 `escolher` decide por `painelBackend` do `kaizen.config.json` ou por deteção; sem backend utilizável devolve None e
 `falta` explica o que falta (a fila cai para o modo sequencial).
 
-Uso: módulo importado por sp-handoff.py; sem execução direta
+Uso: módulo importado pelo handoff Python que resta; sem execução direta
 rc: n/a
 """
 import abc

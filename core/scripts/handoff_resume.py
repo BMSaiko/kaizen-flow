@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hook SessionStart: depois de /clear (ou arranque), aponta a sessão nova ao handoff pendente.
 
-Não apaga nada: só injeta `additionalContext` a mandar correr `handoff.py --consume`.
+Não apaga nada: só injeta `additionalContext` a mandar correr `kf handoff --consume`.
 Ignora `*-pendentes.md` (gerados no fim de sessão) e handoffs com mais de `MAX_AGE_H` horas.
 Qualquer erro: rc 0 sem saída (nunca falha o arranque).
 

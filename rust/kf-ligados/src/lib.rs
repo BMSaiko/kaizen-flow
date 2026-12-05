@@ -135,7 +135,10 @@ mod tests {
     #[test]
     fn render_single_pass_with_defaults() {
         let cfg = json!({"userName": "Ana", "agentName": ""});
-        let out = render(b"{{userName}} {{agentName}} {{userFullName}} {{other}}", &cfg);
+        let out = render(
+            b"{{userName}} {{agentName}} {{userFullName}} {{other}}",
+            &cfg,
+        );
         assert_eq!(out, b"Ana the agent the user {{other}}");
         let cfg = json!({"userName": "{{agentSlug}}"});
         assert_eq!(render(b"{{userName}}", &cfg), b"{{agentSlug}}");

@@ -100,23 +100,23 @@ test("UC-001 kaizen init instala o workflow e preserva ficheiros", T, comSandbox
   const agents = sb.ler("AGENTS.md");
   assert.match(agents, /regra minha/);
   assert.ok(agents.length > "# Meu projeto\nregra minha\n".length, "bloco do kaizen acrescentado");
-  for (const f of ["scripts/sp-gates.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
+  for (const f of ["scripts/sp-list.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
 }));
 
 test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSandbox({ harness: "codex" }, (sb) => {
   ok(sb.kz("doctor", ".", "--harness", "codex"), "doctor ok");
-  fs.rmSync(path.join(sb.dir, "scripts", "sp-gates.py"));
+  fs.rmSync(path.join(sb.dir, "scripts", "sp-list.py"));
   const r = sb.kz("doctor", ".", "--harness", "codex");
   assert.strictEqual(r.status, 1);
-  assert.match(r.out, /sp-gates/);
+  assert.match(r.out, /sp-list/);
 }));
 
 test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({ harness: "codex" }, (sb) => {
-  fs.rmSync(path.join(sb.dir, "scripts", "sp-gates.py"));
+  fs.rmSync(path.join(sb.dir, "scripts", "sp-list.py"));
   const meu = path.join(sb.dir, "scripts", "sp-validate.py");
   fs.appendFileSync(meu, "\n# alteração local\n");
   ok(sb.kz("doctor", ".", "--harness", "codex", "--fix"), "doctor --fix");
-  assert.ok(sb.existe("scripts/sp-gates.py"));
+  assert.ok(sb.existe("scripts/sp-list.py"));
   assert.match(fs.readFileSync(meu, "utf8"), /# alteração local/);
   ok(sb.kz("doctor", ".", "--harness", "codex"), "doctor depois do fix");
 }));
@@ -249,11 +249,11 @@ test("UC-018 kaizen audit falha com dados pessoais", T, comSandbox({}, (sb) => {
 test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, comSandbox({}, (sb) => {
   const { rel } = novoSp(sb);
   const antes = sb.ler(rel);
-  const claude = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "claude");
+  const claude = sb.kf("sp-handoff", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "claude");
   ok(claude, "dry-run claude");
   assert.match(claude.stdout, /\/clear/);
   assert.match(claude.stdout, /michi/);
-  const pi = sb.py("sp-handoff.py", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "pi");
+  const pi = sb.kf("sp-handoff", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "pi");
   ok(pi, "dry-run pi");
   assert.match(pi.stdout, /\/new/);
   assert.match(pi.stdout, /michi\/SKILL\.md/);
@@ -295,11 +295,11 @@ test("UC-023 handoff sem história escreve, retoma e apaga", T, comSandbox({}, (
   const campos = ["Estado", "Último passo", "Próximo passo", "Ficheiros tocados", "Gates por correr"];
   const corpo = sb.escrever("corpo.md", campos.map((c) => `**${c}**\n- x\n`).join("\n"));
   const dir = path.join(sb.dir, "handoffs");
-  const w = sb.py("handoff.py", "--write", "--file", corpo, "--slug", "conversa", "--dir", dir);
+  const w = sb.kf("handoff", "--write", "--file", corpo, "--slug", "conversa", "--dir", dir);
   ok(w, "write");
   const f = w.stdout.trim().split(/\r?\n/).pop();
   assert.ok(fs.existsSync(f), w.out);
-  const c = sb.py("handoff.py", "--consume", f);
+  const c = sb.kf("handoff", "--consume", f);
   ok(c, "consume");
   for (const k of campos) assert.ok(c.stdout.includes(`**${k}**`), k);
   assert.ok(!fs.existsSync(f), "handoff apagado depois de lido");
@@ -320,7 +320,7 @@ test("UC-025 sp-handoff regista o progresso e prepara a retoma", T, comSandbox({
   preencherSp(sb, rel);
   ok(sb.kf("sp-move", slug, "doing"), "doing");
   const relDoing = rel.replace(/TODO/, "Doing");
-  const r = sb.py("sp-handoff.py", "--launch", relDoing, "--dry-run", "--backend", "clipboard");
+  const r = sb.kf("sp-handoff", "--launch", relDoing, "--dry-run", "--backend", "clipboard");
   ok(r, "sp-handoff --dry-run");
   assert.match(r.stdout, new RegExp(`michi[^\\n]*${slug}`));
 }));

@@ -19,12 +19,6 @@ test("todo o script .py referido em core/ existe em core/scripts", () => {
   assert.deepStrictEqual([...new Set(missing)], []);
 });
 
-test("o guard de contexto para conversa livre aponta para um script que existe", () => {
-  const guard = core.find((f) => f.rel === "scripts/context-guard.py").data.toString("utf8");
-  assert.ok(guard.includes("handoff.py"));
-  assert.ok(scripts.has("handoff.py"));
-});
-
 // Referências pendentes: todo o `scripts/<nome>.py` e toda a skill/comando `/<nome>` citados nas
 // skills e comandos do pacote existem em core/, salvo as exceções abaixo (cada uma é citada com
 // formulação condicional «se existir» / «só no vault» nos ficheiros de origem).

@@ -1,13 +1,12 @@
 "use strict";
-const path = require("path");
-const { py } = require("./python.js");
+const { spawnSync } = require("child_process");
+const { findBinary } = require("../kf-dispatch.js");
 
-// subcomando -> { ajuda, script (relativo ao projeto), args fixos } ou { ajuda, pendente } quando o script ainda não existe
 const SUBS = {
-  ls: { ajuda: "painéis com SP, fase, estado e fila (--json, --fila X)", script: "scripts/kf_term_ls.py", args: [] },
-  michi: { ajuda: "escolher um SP (preview) e lançar o michi num painel", script: "scripts/kf_term_arranque.py", args: [] },
-  limpar: { ajuda: "limpar painéis e estado órfãos (dry-run; --apply executa)", script: "scripts/kf_term_limpar.py", args: ["limpar"] },
-  retomar: { ajuda: "reabrir o painel de um SP em Doing sem painel", script: "scripts/kf_term_limpar.py", args: ["retomar"] },
+  ls: { ajuda: "painéis com SP, fase, estado e fila (--json, --fila X)", argv: ["term-ls"] },
+  michi: { ajuda: "escolher um SP (preview) e lançar o michi num painel", argv: ["term", "michi"] },
+  limpar: { ajuda: "limpar painéis e estado órfãos (dry-run; --apply executa)", argv: ["term", "limpar"] },
+  retomar: { ajuda: "reabrir o painel de um SP em Doing sem painel", argv: ["term", "retomar"] },
 };
 
 function help() {
@@ -15,14 +14,16 @@ function help() {
   return `kaizen term <${Object.keys(SUBS).join("|")}> [args...]\n${linhas.join("\n")}`;
 }
 
-// devolve o código de saída; `cwd` é a raiz do projeto onde `kaizen init` instalou scripts/
 function run(argv, cwd = process.cwd()) {
   const [sub, ...rest] = argv;
   if (!sub || sub === "--help" || sub === "-h" || sub === "help") { console.log(help()); return 0; }
   if (!Object.hasOwn(SUBS, sub)) { console.error(`erro: subcomando desconhecido: ${sub}\n${help()}`); return 1; }
   const s = SUBS[sub];
   if (s.pendente) { console.error(`kaizen term ${sub}: por implementar (${s.pendente})`); return 2; }
-  return py([s.script, ...s.args, ...rest], path.resolve(cwd));
+  const bin = findBinary();
+  if (!bin) { console.error("erro: binário kf ausente (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)"); return 1; }
+  const r = spawnSync(bin, [...s.argv, ...rest], { stdio: "inherit", cwd });
+  return r.status ?? 1;
 }
 
 module.exports = { run };

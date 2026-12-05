@@ -26,10 +26,3 @@ def test_symlink_root_is_the_vault(tmp_path, script):
     args = []
     r = subprocess.run([sys.executable, "-I", str(vault / "scripts" / script), *args], cwd=vault, capture_output=True, text=True)
     assert "meu-sp" in r.stdout and "não encontrado" not in r.stdout, r.stdout + r.stderr
-
-
-def test_symlink_root_sp_handoff_resolve(tmp_path):
-    vault = _vault_com_symlinks(tmp_path)
-    criar_sp(vault, "knowledge/projects/kaizen/p/sp/Doing", "em-curso", status="Doing", project="p")
-    r = subprocess.run([sys.executable, "-I", str(vault / "scripts" / "sp-handoff.py"), "--resolve"], cwd=vault, capture_output=True, text=True)
-    assert "em-curso" in r.stdout and r.returncode == 0, r.stdout + r.stderr

@@ -507,7 +507,10 @@ mod characterization_tests {
         let core = base.join("pkg/core");
         put(&core.join("scripts/a.py"), "A\n");
         put(&core.join("scripts/__pycache__/x.pyc"), "junk");
-        put(&core.join("commands/sp.md"), "Hi {{userName}}, I am {{agentName}}\n");
+        put(
+            &core.join("commands/sp.md"),
+            "Hi {{userName}}, I am {{agentName}}\n",
+        );
         put(&core.join("skills/michi/SKILL.md"), "michi\n");
         put(&core.join("pi/ext.ts"), "ext\n");
         put(&core.join(".claude/modelos.json"), "{}\n");
@@ -547,9 +550,9 @@ mod characterization_tests {
         assert!(items[".claude/skills/michi/SKILL.md"] == Tipo::Link);
         assert!(items["pi/ext.ts"] == Tipo::Link);
         assert!(items[".claude/modelos.json"] == Tipo::Link);
-        assert!(!items
-            .keys()
-            .any(|r| r.contains("pycache") || r.starts_with("knowledge/") || r.contains("so_vault")));
+        assert!(!items.keys().any(|r| r.contains("pycache")
+            || r.starts_with("knowledge/")
+            || r.contains("so_vault")));
     }
 
     fn plan_map(core: &Path) -> BTreeMap<String, Tipo> {

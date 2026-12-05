@@ -158,8 +158,20 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("pane") => {
+            let (out, err, rc) = kf_orq::pane_cli::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("term-ls") => {
             let (out, err, rc) = kf_orq::term_ls::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("sp-fechar") => {
+            let (out, err, rc) = kf_orq::sp_fechar::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -325,7 +337,7 @@ fn main() -> ExitCode {
         Some(
             "ask-guard" | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
-            | "loop-state",
+            | "loop-state" | "term",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

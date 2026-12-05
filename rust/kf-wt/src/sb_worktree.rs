@@ -935,7 +935,7 @@ fn _merge(root: &Path, wt: &Path, name: &str, slug: &str, force: bool) -> R<Stri
     if let Some((estado, _)) = &estado {
         if !force && !so_sp_novos_em_todo(root, wt) {
             return erro(format!(
-                "SP '{slug}' não está em Done (está em {estado}); fechar com sp-fechar.py ou usar --force"
+                "SP '{slug}' não está em Done (está em {estado}); fechar com kf sp-fechar ou usar --force"
             ));
         }
     }

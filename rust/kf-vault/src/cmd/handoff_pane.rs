@@ -511,7 +511,7 @@ pub fn quote(argv: &[String]) -> String {
         .join(" ")
 }
 
-pub const LOCK_TTL: f64 = 90.0;
+pub const LOCK_TTL: f64 = 30.0;
 
 pub fn socket_dir(env: &HashMap<String, String>) -> std::path::PathBuf {
     let home = env
@@ -762,6 +762,49 @@ pub mod tests {
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect()
+    }
+
+    struct SockIo {
+        alive: Vec<String>,
+    }
+
+    impl Io for SockIo {
+        fn run(&mut self, _argv: &[String], env: &[(String, String)]) -> Res<String> {
+            let sock = env
+                .iter()
+                .find(|(k, _)| k == "WEZTERM_UNIX_SOCKET")
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default();
+            if self.alive.contains(&sock) {
+                Ok("[{\"pane_id\": 0}]".to_string())
+            } else {
+                Err(HandoffError("inacessível".into()))
+            }
+        }
+        fn sleep(&mut self, _secs: f64) {}
+    }
+
+    #[test]
+    fn live_socket_dead_current_picks_most_recent_live() {
+        let dead = "/s/gui-sock-1".to_string();
+        let older = "/s/gui-sock-2".to_string();
+        let newer = "/s/gui-sock-3".to_string();
+        let e = env(&[("WEZTERM_UNIX_SOCKET", &dead)]);
+        let mut io = SockIo {
+            alive: vec![older.clone(), newer.clone()],
+        };
+        let got = live_socket(
+            &e,
+            &mut io,
+            Some(vec![newer.clone(), older.clone(), dead.clone()]),
+        );
+        assert_eq!(got, Some(newer));
+        let mut none = SockIo { alive: vec![] };
+        assert_eq!(live_socket(&e, &mut none, Some(vec![older])), None);
+        let mut cur = SockIo {
+            alive: vec![dead.clone()],
+        };
+        assert_eq!(live_socket(&e, &mut cur, Some(vec![])), Some(dead));
     }
 
     #[test]

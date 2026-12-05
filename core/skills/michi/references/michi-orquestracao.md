@@ -37,11 +37,11 @@ Chamar `Skill` (`skill=da`): `/da <plano assinado>`: fase a fase pelo plano TDD,
 
 ## Fase 5 — Gates
 
-Build/tests/lint/typecheck/e2e aplicáveis; cada comando e RC vão para o report; falha = corrigir a causa e repetir todos, sem `|| true`. Ordem: gates → `/auditar` → ciclo `/auditar` (`michi-gates.md`). SP com `gates:`: `python -I scripts/sp-gates.py <SP>` (rc≠0 = não fecha). **Fecho num só passo:** `python -I scripts/sp-fechar.py <slug> [--next]` = gates + context-budget + `done` + `COMMIT_*.md` (pára sem mover se falhar). Antes de `kf sp-move ... done` e do `COMMIT_*.md`: prova de done como cliente final, em `## Prova de done` (se falhar, o SP não passa a Done); E2E de fecho de árvore só quando este SP fecha mãe+filhos+netos (`sp-list.py --tree-closed <slug>`). Detalhe: `michi-fases-detalhe.md` §Fase 5.
+Build/tests/lint/typecheck/e2e aplicáveis; cada comando e RC vão para o report; falha = corrigir a causa e repetir todos, sem `|| true`. Ordem: gates → `/auditar` → ciclo `/auditar` (`michi-gates.md`). SP com `gates:`: `kf sp-gates <SP>` (rc≠0 = não fecha). **Fecho num só passo:** `python -I scripts/kf sp-fechar <slug> [--next]` = gates + context-budget + `done` + `COMMIT_*.md` (pára sem mover se falhar). Antes de `kf sp-move ... done` e do `COMMIT_*.md`: prova de done como cliente final, em `## Prova de done` (se falhar, o SP não passa a Done); E2E de fecho de árvore só quando este SP fecha mãe+filhos+netos (`sp-list.py --tree-closed <slug>`). Detalhe: `michi-fases-detalhe.md` §Fase 5.
 
 ## Fase 8 — Docs
 
-Depois da Review e antes do PR: README, MOC e CHANGELOG atualizados, ou `Docs: skip — <motivo>`; prova em `## Docs` (ou linha `Docs:` na prova de done). `sp-fechar.py` bloqueia sem ela e `--sem-prova` não a dispensa. Detalhe: `michi-docs.md`.
+Depois da Review e antes do PR: README, MOC e CHANGELOG atualizados, ou `Docs: skip — <motivo>`; prova em `## Docs` (ou linha `Docs:` na prova de done). `kf sp-fechar` bloqueia sem ela e `--sem-prova` não a dispensa. Detalhe: `michi-docs.md`.
 
 ## Painéis
 

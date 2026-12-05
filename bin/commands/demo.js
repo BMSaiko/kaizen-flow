@@ -4,9 +4,8 @@ const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { init } = require("./init.js");
-const { pythonCmd } = require("./python.js");
 const { findBinary } = require("../kf-dispatch.js");
-const { PY_FLAGS, pyEnv } = require("../env.js");
+const { pyEnv } = require("../env.js");
 
 const PROJECT = "demo";
 
@@ -23,14 +22,11 @@ function demo(args) {
   const unknown = args.filter((a) => a !== "--keep");
   if (unknown.length) throw new Error(`argumentos desconhecidos: ${unknown.join(" ")} (uso: kaizen demo [--keep])`);
   const keep = args.includes("--keep");
-  const python = pythonCmd();
-  if (!python) throw new Error("falta: Python 3 no PATH (ou KAIZEN_PYTHON)");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kaizen-demo-"));
   console.log(`demo: ${dir}`);
   const kf = findBinary();
   if (!kf) throw new Error("falta: binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)");
   const kfRun = (rest, label, okRcs) => run(kf, rest, dir, label, okRcs);
-  const py = (script, rest, label, okRcs) => run(python, [...PY_FLAGS, path.join("scripts", script), ...rest], dir, label, okRcs);
   try {
     console.log("[init] repo git novo e peças do kaizen-flow (skills, comandos, scripts)");
     run("git", ["init", "-q"], dir, "git init");
@@ -47,7 +43,7 @@ function demo(args) {
     kfRun(["sp-move", slug, "doing"], "sp-move doing");
 
     console.log("[gates] os gates do SP correm e cada comando mostra o seu RC");
-    py("sp-gates.py", [slug], "sp-gates");
+    kfRun(["sp-gates", slug], "sp-gates");
 
     console.log("[done] gates verdes: o SP fecha em Done");
     kfRun(["sp-move", slug, "done"], "sp-move done");

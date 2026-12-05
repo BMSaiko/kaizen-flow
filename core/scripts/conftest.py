@@ -155,6 +155,21 @@ def kf_sp_move(*args, cwd=None):
     return r.returncode, r.stdout, r.stderr
 
 
+def kf_sp_fechar(*args, cwd=None, env=None):
+    import subprocess
+    from test_parity import _kf_bin
+    kf = _kf_bin()
+    if not kf:
+        pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
+    import os
+    import tempfile
+    with tempfile.TemporaryDirectory() as home:
+        base = {k: v for k, v in os.environ.items() if k != "KAIZEN_SOURCE"}
+        r = subprocess.run([kf, "sp-fechar", *args], capture_output=True, text=True, encoding="utf-8", cwd=cwd,
+                           env={**base, "KAIZEN_FLOW_HOME": home, **(env or {})})
+    return r.returncode, r.stdout, r.stderr
+
+
 def kf_sp_new(*args, cwd=None):
     import subprocess
     from test_parity import _kf_bin

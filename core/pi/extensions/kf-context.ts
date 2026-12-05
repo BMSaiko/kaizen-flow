@@ -42,9 +42,9 @@ export default function (pi) {
         if (h === "handoff") {
           handoffPedido = true;
           pi.sendUserMessage(
-            "[kf-context] Contexto a 72,5 %: faz já o handoff, sem mais trabalho novo. Se estás a trabalhar num SP (michi, SP em Doing; `python -I scripts/sp-handoff.py --resolve` devolve o caminho), corre /sp-handoff (nunca o handoff genérico): " +
-              "escreve o corpo (## Estado, ## Último passo, ## Próximo passo, ## Ficheiros tocados, ## Gates por correr, ## Decisões) num ficheiro temporário, `python -I scripts/sp-handoff.py --write <sp> --file <corpo>` e `python -I scripts/sp-handoff.py --launch <sp> --harness pi`. " +
-              "Sem SP: o mesmo corpo, `python -I scripts/handoff.py --write --slug <slug> --file <corpo>` e `python -I scripts/handoff.py --launch <ficheiro> --agent pi --auto`. Comandos curtos, sem output grande. Depois pára.",
+            "[kf-context] Contexto a 72,5 %: faz já o handoff, sem mais trabalho novo. Se estás a trabalhar num SP (michi, SP em Doing; `kf sp-handoff --resolve` devolve o caminho), corre /sp-handoff (nunca o handoff genérico): " +
+              "escreve o corpo (## Estado, ## Último passo, ## Próximo passo, ## Ficheiros tocados, ## Gates por correr, ## Decisões) num ficheiro temporário, `kf sp-handoff --write <sp> --file <corpo>` e `kf sp-handoff --launch <sp> --harness pi`. " +
+              "Sem SP: o mesmo corpo, `kf handoff --write --slug <slug> --file <corpo>` e `kf handoff --launch <ficheiro> --agent pi --auto`. Comandos curtos, sem output grande. Depois pára.",
             { deliverAs: "steer" },
           );
           return;

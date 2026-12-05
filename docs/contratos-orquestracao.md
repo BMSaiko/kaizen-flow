@@ -19,7 +19,7 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 - Erros: `HerdrErro{code,msg}` (`sem_herdr`, `resposta_vazia` ou o `code` do herdr); `json` devolve `{}` em falha; `out` falha com rc≠0.
 - Paridade: testes Rust com herdr falso espelham `test_herdr_ops.py`; só passa a `em-migração` quando um consumidor Rust a usar.
 
-## Grupo terminal: `kf_term_*` (decisão: fica `python`)
+## Grupo terminal: `kf_term_*` (portado para `kf term`, ADR 0011)
 
 - `kf_term_ls|limpar|arranque` são cola interativa (`input()`, confirmações) sobre `painel_backend`, `sp_painel_estado`, `kaizen_engine` e `kf_nomes`, todos Python (ADR 0001, 0007, 0008). Portar sem essas bibliotecas obrigava a reimplementá-las ou a chamar o Python por processo em cada passo: custo sem ganho.
 - Contrato de superfície (a preservar): `ls [--json] [--fila F]`, `limpar|retomar [--apply] [--sim] [--slug S]`, `arranque [--slug S] [--sim]`; rc 0 ok, 1 falha de backend/estado, 2 uso.
@@ -27,7 +27,7 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
 ## Grupo handoff: `handoff*.py` (decisão: fica `python`)
 
-- `handoff.py` (CLI `write|consume|launch|enviar`), `handoff_resume.py` (hook de retoma) e `handoff_spawn.py` (`spawn` de SPs em painéis) importam `loop_estado` (ADR 0008, caminho quente), `kaizen_engine`, `modelos`, `sp_progresso`, `painel_backend`, `sp_leitura` e `kf_nomes`: bibliotecas Python.
+- `handoff_resume.py` (hook de retoma) e `handoff_spawn.py` (`spawn` de SPs em painéis) importam `loop_estado` (ADR 0008, caminho quente), `kaizen_engine`, `modelos`, `painel_backend`, `sp_leitura` e `kf_nomes`: bibliotecas Python.
 - `handoff_pane.py` é biblioteca sem CLI (`send_*`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend): só tem consumidores Python; sem consumidor Rust não há paridade `.py` vs `kf` a provar (regra do `herdr_ops`).
 - Só `handoff_spawn` poderia usar `kf-orq::herdr` já portado; reabrir quando `painel_backend` for consumido pelo Rust. Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1.
 
@@ -39,9 +39,9 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 - Ficheiros tocados: `package.json` (primeira ocorrência de `"version"`), `CHANGELOG.md`; ramo `agent/release-x-y-z`; tag `vX.Y.Z` só em `publish`.
 - Paridade: `core/scripts/test_orq_release_paridade.py` (repos git reais em tmp, origem bare, `gh` falso): 15 casos.
 
-## `sp-fechar.py` (decisão: fica `python`); `kf sp-resume`, `kf sp-preflight` e `kf sp-journal` portados
+## `kf sp-fechar` (portado, ADR 0011); `kf sp-resume`, `kf sp-preflight` e `kf sp-journal` portados
 
 - `kf sp-resume`, `kf sp-preflight` e `kf sp-journal` são Rust (`kf-sp`): lock via `kf-disco`, pausa por quota/rede via `kf-sp::painel_estado`, formato EC via `kf_erros`. Os `.py` foram removidos.
-- `sp-fechar.py` (486 linhas): `painel_backend`, `kaizen_engine`, `kf_ligados`, `wt_redirect`; fecha painéis e grava estado.
+- `kf sp-fechar` (Rust, `kf-orq::sp_fechar`): gates, context-budget, `done`, `COMMIT_*.md`; sincronia vault↔`core/` por `KAIZEN_SOURCE` ou `kf_ligados::package()`; o estado de painéis é stub, como no Python.
 - Régua «só portar o que não depende de bibliotecas Python»: `sp-fechar` não cumpre sem reimplementar ou chamar o Python por processo em cada passo (ADR 0001, 0007, 0008). Reabrir quando `painel_backend` e `sp_painel_estado` tiverem porte Rust.
 - Superfície a preservar: `kf sp-resume [<slug>] [--from F] [--restart [--sim]] [--lock|--unlock]`, rc 0/1/2 (EC-029, EC-016/017, EC-046); `sp-fechar <slug>`.

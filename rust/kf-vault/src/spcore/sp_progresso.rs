@@ -411,6 +411,26 @@ mod tests {
     }
 
     #[test]
+    fn progresso_ec_037_accented_title_and_path_written_as_utf8() {
+        let dir = tmp("utf8").join("histórias ação").join("çãé");
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("coração-é.md");
+        let title = "# Super Prompt - Configuração de ação: «Ñandú» já é ótimo";
+        let original = format!(
+            "---\r\nstatus: Doing\r\nupdated: 2020-01-01T00:00:00Z\r\nslug: coração-é\r\ntítulo: Ação\r\n---\r\n{title}\r\n\r\n## Notas\r\n\r\nçãõ\r\n"
+        );
+        std::fs::write(&p, original.as_bytes()).unwrap();
+        write(&p, "passo «ação» feito: ç ã é", Some("2026-11-19")).unwrap();
+        let bytes = std::fs::read(&p).unwrap();
+        let text = String::from_utf8(bytes.clone()).unwrap();
+        assert!(text.contains(title) && text.contains("çãõ\r\n"));
+        assert!(text.contains("passo «ação» feito: ç ã é\r\n"));
+        assert!(!text.contains('\u{fffd}'));
+        assert!(!text.contains("\r\r\n"));
+        assert_eq!(text.matches("\r\n").count(), text.matches('\n').count());
+    }
+
+    #[test]
     fn progresso_write_rejects_missing_frontmatter_or_updated() {
         let p = tmp("nofm").join("x.md");
         std::fs::write(&p, "# sem fm\n").unwrap();

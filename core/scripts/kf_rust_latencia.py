@@ -28,7 +28,6 @@ COMANDOS = {
     "plan-validate": "plan-validate.py",
     "sp-escalao": "sp-escalao.py",
     "sp-list": "sp-list.py",
-    "sp-prova": "sp-prova.py",
     "sp-validate": "sp-validate.py",
 }
 

@@ -116,7 +116,7 @@ def avisar(slug, backend, sp=None, estado_root=None, rotulo=PAPEL):
         pista = st.get("origem_pane")
         destino = pista if pista in cand else (cand[0] if cand else None)
     caminho = _linha(sp) if sp else f"vault, SP {slug}"
-    msg = f"[sp-autor] SP {_linha(slug)} preenchido: {caminho}. Próximo: sp-resumo.py {_linha(slug)} e aprovação (super-prompt §Gerar 3-5)."
+    msg = f"[sp-autor] SP {_linha(slug)} preenchido: {caminho}. Próximo: kf sp-resumo {_linha(slug)} e aprovação (super-prompt §Gerar 3-5)."
     if destino is not None and _livre(backend, destino) and backend.enviar(destino, msg):
         pe.registar(fila, k, root=estado_root, aviso="enviado")
         return "enviado"

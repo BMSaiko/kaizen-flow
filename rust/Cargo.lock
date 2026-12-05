@@ -403,10 +403,14 @@ name = "kf-orq"
 version = "0.4.0"
 dependencies = [
  "kf-config",
+ "kf-core",
  "kf-disco",
  "kf-doc",
  "kf-engine",
+ "kf-ligados",
+ "kf-link",
  "kf-sp",
+ "kf-wt",
  "regex",
  "serde_json",
 ]
@@ -473,6 +477,10 @@ dependencies = [
 name = "kf-vault"
 version = "0.4.0"
 dependencies = [
+ "kf-config",
+ "kf-modelos",
+ "kf-orq",
+ "kf-sp",
  "regex",
  "serde_json",
 ]

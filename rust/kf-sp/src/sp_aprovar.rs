@@ -16,11 +16,17 @@ fn read(sp: &Sp) -> Result<String, String> {
 fn pick<'a>(sps: &'a [Sp], slug: &str, project: &str) -> Result<&'a Sp, String> {
     let found = find(sps, slug, project);
     match found.len() {
-        0 => Err(format!("SP '{slug}' não encontrado; ver scripts/sp-list.py")),
+        0 => Err(format!(
+            "SP '{slug}' não encontrado; ver scripts/sp-list.py"
+        )),
         1 => Ok(found[0]),
         _ => Err(format!(
             "SP '{slug}' ambíguo ({}); usar o slug completo ou --project",
-            found.iter().map(|s| s.slug.as_str()).collect::<Vec<_>>().join(", ")
+            found
+                .iter()
+                .map(|s| s.slug.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
         )),
     }
 }
@@ -36,18 +42,28 @@ pub fn verify(root: &Path, slug: &str, project: &str) -> (i32, String) {
         Err(e) => return (1, format!("erro: {e}")),
     };
     let text = read(sp).unwrap_or_default();
-    if pending(&field(&text, "date"), &field(&text, "aprovado"), &field(&text, "origem")) {
+    if pending(
+        &field(&text, "date"),
+        &field(&text, "aprovado"),
+        &field(&text, "origem"),
+    ) {
         return (
             1,
             format!(
-                "{slug}: por aprovar. Correr `python -I scripts/sp-resumo.py {slug}`, mostrar o resumo ao user e, com o «sim», `python -I scripts/sp-aprovar.py {slug} --rondas N`"
+                "{slug}: por aprovar. Correr `kf sp-resumo {slug}`, mostrar o resumo ao user e, com o «sim», `python -I scripts/sp-aprovar.py {slug} --rondas N`"
             ),
         );
     }
     (0, format!("{slug}: aprovado"))
 }
 
-pub fn approve(root: &Path, slug: &str, rounds: i64, program: bool, project: &str) -> Result<String, String> {
+pub fn approve(
+    root: &Path,
+    slug: &str,
+    rounds: i64,
+    program: bool,
+    project: &str,
+) -> Result<String, String> {
     let loc = locate(root, slug);
     let sp = pick(&loc.sps, slug, project)?;
     let slug = sp.slug.clone();
@@ -59,7 +75,11 @@ pub fn approve(root: &Path, slug: &str, rounds: i64, program: bool, project: &st
     }
     let mut targets: Vec<&Sp> = vec![sp];
     if program {
-        targets.extend(loc.sps.iter().filter(|s| s.project == sp.project && s.parent == slug));
+        targets.extend(
+            loc.sps
+                .iter()
+                .filter(|s| s.project == sp.project && s.parent == slug),
+        );
     }
     let mut done = 0;
     for s in targets {
@@ -67,24 +87,55 @@ pub fn approve(root: &Path, slug: &str, rounds: i64, program: bool, project: &st
         if !field(&t, "aprovado").is_empty() && field(&t, "grill") == rounds.to_string() {
             continue;
         }
-        write_fields(&s.path, &[("aprovado", now()), ("grill", rounds.to_string())])?;
+        write_fields(
+            &s.path,
+            &[("aprovado", now()), ("grill", rounds.to_string())],
+        )?;
         done += 1;
     }
-    Ok(format!("{slug}: aprovado ({done} SP gravados, grill {rounds})"))
+    Ok(format!(
+        "{slug}: aprovado ({done} SP gravados, grill {rounds})"
+    ))
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
-        Opt { nome: "programa", valor: false, obrigatoria: false },
-        Opt { nome: "rondas", valor: true, obrigatoria: false },
-        Opt { nome: "verificar", valor: false, obrigatoria: false },
-        Opt { nome: "project", valor: true, obrigatoria: false },
-        Opt { nome: "root", valor: true, obrigatoria: false },
+        Opt {
+            nome: "programa",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "rondas",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "verificar",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "project",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "root",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
     let a = match parse_args(args, &opts, &["slug"], 1, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
-        Err(e) => return (String::new(), format!("{USAGE}sp-aprovar.py: error: {e}\n"), 2),
+        Err(e) => {
+            return (
+                String::new(),
+                format!("{USAGE}sp-aprovar.py: error: {e}\n"),
+                2,
+            )
+        }
     };
     let rounds = match a.get("rondas") {
         None => 0,
@@ -93,7 +144,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             None => {
                 return (
                     String::new(),
-                    format!("{USAGE}sp-aprovar.py: error: argument --rondas: invalid int value: '{v}'\n"),
+                    format!(
+                    "{USAGE}sp-aprovar.py: error: argument --rondas: invalid int value: '{v}'\n"
+                ),
                     2,
                 )
             }
@@ -105,7 +158,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let slug = locate(&root, &a.posicionais[0]).slug;
     if a.flag("verificar") {
         let (rc, msg) = verify(&root, &slug, project);
-        return if rc == 0 { (format!("{msg}\n"), String::new(), 0) } else { (String::new(), format!("{msg}\n"), rc) };
+        return if rc == 0 {
+            (format!("{msg}\n"), String::new(), 0)
+        } else {
+            (String::new(), format!("{msg}\n"), rc)
+        };
     }
     if explicit_root.is_none() {
         let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("kf"));

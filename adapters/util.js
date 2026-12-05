@@ -27,7 +27,7 @@ function agentsBlock(core, skillsDir, commandsDir) {
   const lines = [MARKER, "## Kaizen flow", "", "Workflow: SP (super prompt = user story) + michi (improvement cycle).", "", "Skills (read the SKILL.md before using one):"];
   for (const n of skillNames(core)) lines.push(`- \`${skillsDir}/${n}/SKILL.md\``);
   lines.push("", `Command prompts live in \`${commandsDir}/\`. Helper scripts live in \`scripts/\` (run with \`python -I\`).`,
-    "", "No context hook in this harness: when the context gets long, run `python -I scripts/sp-handoff.py --launch <sp.md> --harness <claude|codex>` (uses tmux/WezTerm if present, otherwise copies the resume prompt).", MARKER, "");
+    "", "No context hook in this harness: when the context gets long, run `kf sp-handoff --launch <sp.md> --harness <claude|codex>` (uses tmux/WezTerm if present, otherwise copies the resume prompt).", MARKER, "");
   return lines.join("\n");
 }
 

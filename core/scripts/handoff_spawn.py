@@ -1,6 +1,6 @@
-"""`sp-handoff.py --spawn`: um painel e uma worktree por SP, a correr `/michi --auto <slug>`.
+"""`kf sp-handoff --spawn`: um painel e uma worktree por SP, a correr `/michi --auto <slug>`.
 
-Uso: módulo importado por sp-handoff.py (`--spawn`); sem execução direta
+Uso: módulo importado pelo handoff Python que resta (`--spawn`); sem execução direta
 rc: n/a
 """
 import os

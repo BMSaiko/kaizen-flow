@@ -12,7 +12,6 @@ from sp_carregar import carregar
 
 AQUI = Path(__file__).resolve().parent
 ds_verify = carregar(AQUI / "ds-verify.py")
-sp_gates = carregar(AQUI / "sp-gates.py", "sp_gates", fresco=True)
 
 
 def _png(w, h, cor):
@@ -99,21 +98,3 @@ def test_png_diff_tamanhos_diferentes_e_rgba():
     a, b = _png(2, 2, (1, 2, 3)), _png(3, 2, (1, 2, 3))
     assert ds_verify.diff_png(a, a) == 0.0
     assert ds_verify.diff_png(a, b) == 1.0
-
-
-# --- perfil: só com ui: sim ----------------------------------------------------
-
-def test_perfil_ui_injeta_gates_de_design_so_com_ui_sim(tmp_path):
-    base = [{"cmd": "npm test", "cwd": ".", "timeout": 300, "inputs": []}]
-    perfil = {"bloqueantes": [], "consultivos": [], "fases": []}
-    sem = sp_gates.juntar_perfil(base, perfil, tmp_path, ui=False)
-    com = sp_gates.juntar_perfil(base, perfil, tmp_path, ui=True)
-    assert [g["cmd"] for g in sem] == ["npm test"]
-    cmds = [g["cmd"] for g in com]
-    assert any("ds-lint" in c for c in cmds) and any("ds-verify" in c for c in cmds)
-    assert next(g for g in com if "ds-lint" in g["cmd"])["modo"] == "bloqueante"
-
-
-def test_ui_sp_le_frontmatter():
-    assert sp_gates.sp_ui("---\nui: sim\n---\n# x") is True
-    assert sp_gates.sp_ui("---\nstatus: Doing\n---\n# x\nui: sim") is False

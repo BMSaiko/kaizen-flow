@@ -18,7 +18,6 @@ FIXTURES = HERE / "fixtures"
 COMANDOS = {
     "dr-check": "dr-check.py",
     "sp-escalao": "sp-escalao.py",
-    "sp-prova": "sp-prova.py",
     "plan-validate": "plan-validate.py",
     "sp-list": "sp-list.py",  # sem golden: o kf só cobre --root; o .py serve a raiz por omissão
 }

@@ -121,7 +121,7 @@ def test_hook_limite_com_sp_em_doing_manda_sp_handoff(tmp_path):
     assert (m / "s1.sp").read_text(encoding="utf-8") == str(sp)
     out = cg.hook(payload(tmp_path, 130_000), env=ENV, marker_dir=m)
     txt = out["hookSpecificOutput"]["additionalContext"]
-    assert "/reflect fase meu-sp" in txt and f"sp-handoff.py --launch {sp} --auto" in txt
+    assert "/reflect fase meu-sp" in txt and f"kf sp-handoff --launch {sp} --auto" in txt
 
 
 def test_hook_limite_com_sp_fora_de_doing_cai_para_handoff(tmp_path):
@@ -220,7 +220,7 @@ def test_stop_hook_active_nao_bloqueia(tmp_path):
 def test_stop_com_handoff_ja_lancado_nao_bloqueia(tmp_path):
     p = tmp_path / "t.jsonl"
     call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {
-        "command": "python -I scripts/sp-handoff.py --launch x.md --auto"}}]}}
+        "command": "kf sp-handoff --launch x.md --auto"}}]}}
     p.write_text(json.dumps(call) + "\n" + usage_line(130_000) + "\n", encoding="utf-8")
     pl = {"session_id": "s1", "transcript_path": str(p), "hook_event_name": "Stop"}
     assert cg.hook(pl, env=ENV, marker_dir=tmp_path / "m") is None
@@ -228,7 +228,7 @@ def test_stop_com_handoff_ja_lancado_nao_bloqueia(tmp_path):
 
 def test_handoff_feito_ignora_texto_que_nao_e_tool_use(tmp_path):
     p = tmp_path / "t.jsonl"
-    p.write_text(json.dumps({"type": "user", "message": "corre handoff.py --launch"}) + "\n")
+    p.write_text(json.dumps({"type": "user", "message": "corre kf handoff --launch"}) + "\n")
     assert cg._handoff_feito(p) is False
     assert cg._handoff_feito(tmp_path / "nao-existe") is False
 

@@ -1,8 +1,8 @@
-"""Primitivas partilhadas pelo handoff Python que resta (`sp-handoff.py --spawn`, `michi_handoff_auto.py go`, `handoff_spawn.py`): painel, teclas, envio e lançamento.
+"""Primitivas partilhadas pelo handoff Python que resta (`kf sp-handoff --spawn`, `michi_handoff_auto.py go`, `handoff_spawn.py`): painel, teclas, envio e lançamento.
 
 Sem lógica de SP nem de ficheiros de handoff: só falar com o multiplexer (wezterm, tmux) ou a área de transferência.
 
-Uso: módulo importado por sp-handoff.py, handoff_spawn.py e michi_handoff_auto.py; sem execução direta
+Uso: módulo importado pelo handoff Python que resta, handoff_spawn.py e michi_handoff_auto.py; sem execução direta
 rc: n/a
 """
 import json
@@ -22,7 +22,7 @@ SEND_GAP = 2.0
 ENTER_GAP = 0.5
 ENTER_TRIES = 3
 SEND_LOG = Path(tempfile.gettempdir()) / "handoff-send.log"
-LOCK_TTL = 90.0
+LOCK_TTL = 30.0
 ENTER_SETTLE = 6.0  # o Claude Code demora a limpar o prompt (hooks UserPromptSubmit)
 
 
