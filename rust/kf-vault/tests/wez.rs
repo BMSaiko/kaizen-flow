@@ -100,7 +100,7 @@ fn args(a: &[&str]) -> Vec<String> {
 
 const PANES: &str = r#"[
  {"pane_id":1,"tab_title":"Dev","title":"nvim","cwd":"file:///home/u/code","is_active":true},
- {"pane_id":2,"tab_title":"Dev","title":"cargo watch","cwd":"file:///C:/Users/u","is_active":false},
+ {"pane_id":2,"tab_title":"Dev","title":"cargo watch","cwd":"file:///D:/work/u","is_active":false},
  {"pane_id":3,"tab_title":"Notas","title":"🐙 Notas Diarias","cwd":"","is_active":false}
 ]"#;
 
@@ -183,7 +183,7 @@ fn pane_ls_table() {
         lines[2],
         format!(
             "{:>4}  {}  {:22}  {:36}  {}",
-            2, " ", "Dev", "cargo watch", "C:/Users/u"
+            2, " ", "Dev", "cargo watch", "D:/work/u"
         )
     );
 }
@@ -195,7 +195,7 @@ fn pane_ls_json() {
     let v: serde_json::Value = serde_json::from_str(&f.out()).unwrap();
     assert_eq!(v[0]["id"], 1);
     assert_eq!(v[0]["ativo"], true);
-    assert_eq!(v[1]["cwd"], "C:/Users/u");
+    assert_eq!(v[1]["cwd"], "D:/work/u");
     assert!(f.out().contains("\n  {\n    \"id\": 1,"));
 }
 
