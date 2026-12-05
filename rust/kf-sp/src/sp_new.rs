@@ -615,6 +615,9 @@ pub fn full_slug(project: &str, name: &str, today: NaiveDate) -> String {
     if name.is_empty() {
         return String::new();
     }
+    if !slug_ok(name) {
+        return name.to_string();
+    }
     let mut name = name.to_string();
     if !date_tail(&name) {
         name = format!("{name}-{}", today.format("%Y-%m-%d"));
