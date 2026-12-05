@@ -40,7 +40,7 @@ Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carr
 3b. SP novo em auto: `kf sp-aprovar <slug> --verificar`; rc 1 = por aprovar: recusar e dar a instrução (`kf sp-resumo`, «sim» do user, `kf sp-aprovar`).
 4. Modo: `--auto` ou `modo: auto` no frontmatter = sem `AskUserQuestion` (`modo: manual` = sem auto, sem pergunta); sem nenhum, perguntar «com/sem auto».
    Se o `sp-estado` diz `execução: por escolher` (SP-mãe com filhos), mesmo em `modo: manual`, `AskUserQuestion` «sequencial ou paralelo?» (caso a caso, sem defeito) e gravar antes de lançar: `kf sp-execucao <slug> sequencial|paralelo`; com `execucao:` preenchido não perguntar. Depois `kf sp-handoff --spawn <slug>...` (um painel por SP, máx. `--max`).
-5. Checkpoint: `michi-checkpoint.py save|restore` antes da DA e na paragem por gate.
+5. Checkpoint: `kf michi-checkpoint save|restore` antes da DA e na paragem por gate.
 6. Journal: em cada fase `kf sp-journal inicio --slug <slug> --fase <fase> --passo <fase>` e no fim `fim` (`estado` só lê; a retoma é do resume-orfaos).
 
 Hooks, sessão suja, handoff, painéis: `michi-orquestracao.md`.

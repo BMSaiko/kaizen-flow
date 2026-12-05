@@ -21,7 +21,7 @@ Plano existe e tem `status: APPROVED`; ficheiros/sistemas do plano acessíveis; 
 
 ## Checkpoint/Resume (plano avulso, sem SP)
 
-Para um SP usa-se `scripts/michi-checkpoint.py` (ver SKILL.md); o ficheiro abaixo só vale sem SP.
+Para um SP usa-se `kf michi-checkpoint` (ver SKILL.md); o ficheiro abaixo só vale sem SP.
 
 Progresso persistido após cada passo concluído, em `knowledge/projects/<projeto>/plans/_checkpoints/<plano>_checkpoint.md`:
 

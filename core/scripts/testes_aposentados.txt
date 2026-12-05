@@ -73,3 +73,5 @@ core/scripts/test_kf_release.py  # portado para kf-orq (cargo, golden do kf_rele
 core/scripts/test_orq_release_paridade.py  # paridade Python vs Rust: o Python foi removido
 core/scripts/test_kf_painel_hook.py  # portado para kf-painel (cargo, testes unitários e golden test_kf_painel_parity.py) com o kf_painel_hook.py
 core/scripts/test_tab_title.py  # portado para kf-orq (cargo, tab_title::tests) com o tab-title.py
+core/scripts/test_michi_checkpoint.py  # portado para kf-michi (cargo, tests/checkpoint.rs) com o michi-checkpoint.py
+core/scripts/test_kf_michi_checkpoint_parity.py  # paridade Python vs Rust: o Python foi removido
