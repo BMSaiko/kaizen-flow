@@ -10,10 +10,10 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-const DEFAULT_LIMIT: i128 = 100_000;
+const DEFAULT_LIMIT: i128 = 125_000;
 const START_LIMIT: i128 = 40_000;
-const LOOP_LIMIT: i128 = 100_000;
-const WARN_RATIO: f64 = 0.85;
+const LOOP_LIMIT: i128 = 125_000;
+const WARN_RATIO: f64 = 0.8;
 const TAIL_SIZES: [u64; 3] = [64 * 1024, 1024 * 1024, 16 * 1024 * 1024];
 const USAGE_FIELDS: [&str; 3] = [
     "input_tokens",
@@ -882,7 +882,7 @@ mod tests {
         let mut body = String::new();
         let mut first_warning = None;
         let mut blocks = 0;
-        for tokens in (10..=125).step_by(5).map(|k| k * 1000) {
+        for tokens in (10..=150).step_by(5).map(|k| k * 1000) {
             body.push_str(&usage(tokens));
             body.push_str("{\"type\": \"user\", \"message\": {\"content\": \"continua\"}}\n");
             fs::write(&t, &body).unwrap();
@@ -890,13 +890,13 @@ mod tests {
                 serde_json::from_str(&format!("{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"{event}\"{extra}}}", dumps_str(&t.to_string_lossy()))).unwrap()
             };
             if let Some(out) = hook(&c, &mk("PostToolUse", "")).unwrap() {
-                if tokens < 100_000 {
+                if tokens < 125_000 {
                     assert!(out.contains("additionalContext") && !out.contains("systemMessage"));
                     first_warning.get_or_insert(tokens);
                 }
             }
             let stop = hook(&c, &mk("Stop", ", \"stop_hook_active\": true")).unwrap();
-            if tokens < 100_000 {
+            if tokens < 125_000 {
                 assert_eq!(stop, None, "{tokens}");
             } else {
                 assert!(
@@ -906,11 +906,11 @@ mod tests {
                 blocks += 1;
             }
         }
-        assert_eq!(first_warning, Some(85_000));
+        assert_eq!(first_warning, Some(100_000));
         assert_eq!(blocks, 6);
         let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"kf sp-handoff --launch x.md --auto\"}}]}}\n";
         body.push_str(call);
-        body.push_str(&usage(125_000));
+        body.push_str(&usage(150_000));
         fs::write(&t, &body).unwrap();
         let p: Value = serde_json::from_str(&format!(
             "{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"Stop\"}}",
@@ -944,19 +944,19 @@ mod tests {
     fn limiares_e_env() {
         for (t, e) in [
             (0, "ok"),
-            (84_999, "ok"),
-            (85_000, "aviso"),
-            (99_999, "aviso"),
-            (100_000, "limite"),
+            (99_999, "ok"),
+            (100_000, "aviso"),
+            (124_999, "aviso"),
+            (125_000, "limite"),
         ] {
-            assert_eq!(state(t, 100_000), e);
+            assert_eq!(state(t, 125_000), e);
         }
         for (raw, e) in [
-            (None, 100_000),
-            (Some(""), 100_000),
-            (Some("abc"), 100_000),
-            (Some("0"), 100_000),
-            (Some("-5"), 100_000),
+            (None, 125_000),
+            (Some(""), 125_000),
+            (Some("abc"), 125_000),
+            (Some("0"), 125_000),
+            (Some("-5"), 125_000),
             (Some("50000"), 50_000),
             (Some(" 7 "), 7),
         ] {
@@ -980,28 +980,28 @@ mod tests {
             hook(&c, &payload(&r, 1000, "PostToolUse", "")).unwrap(),
             None
         );
-        let out = hook(&c, &payload(&r, 90_000, "PostToolUse", ""))
+        let out = hook(&c, &payload(&r, 110_000, "PostToolUse", ""))
             .unwrap()
             .unwrap();
         assert_eq!(
             out,
-            "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"[context-guard] contexto em 90K de 100K: handoff perto.\"}}"
+            "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"[context-guard] contexto em 110K de 125K: handoff perto.\"}}"
         );
         assert_eq!(
-            hook(&c, &payload(&r, 90_000, "PostToolUse", "")).unwrap(),
+            hook(&c, &payload(&r, 110_000, "PostToolUse", "")).unwrap(),
             None
         );
-        let out = hook(&c, &payload(&r, 120_000, "PostToolUse", ""))
+        let out = hook(&c, &payload(&r, 130_000, "PostToolUse", ""))
             .unwrap()
             .unwrap();
         assert!(
             out.contains("\"hookEventName\": \"PostToolUse\"")
-                && out.contains("Contexto 120K >= limite 100K")
+                && out.contains("Contexto 130K >= limite 125K")
                 && out.contains("N\\u00e3o repitas")
         );
         assert!(out.contains("/handoff") && !out.contains("sp-handoff"));
         assert_eq!(
-            hook(&c, &payload(&r, 120_000, "PostToolUse", "")).unwrap(),
+            hook(&c, &payload(&r, 130_000, "PostToolUse", "")).unwrap(),
             None
         );
     }
@@ -1021,7 +1021,7 @@ mod tests {
             fs::read_to_string(c.marker_dir.join("s1.sp")).unwrap(),
             sp.to_string_lossy()
         );
-        let out = hook(&c, &payload(&r, 120_000, "PostToolUse", ""))
+        let out = hook(&c, &payload(&r, 130_000, "PostToolUse", ""))
             .unwrap()
             .unwrap();
         let esc = dumps_str(&sp.display().to_string());
@@ -1040,7 +1040,7 @@ mod tests {
             &Value::String(format!("/michi {}", sp2.display())),
         )
         .unwrap();
-        let out = hook(&c2, &payload(&r2, 120_000, "PostToolUse", ""))
+        let out = hook(&c2, &payload(&r2, 130_000, "PostToolUse", ""))
             .unwrap()
             .unwrap();
         assert!(!out.contains("sp-handoff") && out.contains("/handoff"));
@@ -1068,14 +1068,14 @@ mod tests {
         let r = tmp();
         let c = ctx(&r);
         for falta in ["session_id", "transcript_path"] {
-            let mut p = payload(&r, 120_000, "PostToolUse", "");
+            let mut p = payload(&r, 130_000, "PostToolUse", "");
             p.as_object_mut().unwrap().remove(falta);
             assert_eq!(hook(&c, &p).unwrap(), None);
         }
         assert_eq!(
             hook(
                 &c,
-                &payload(&r, 120_000, "PostToolUse", ", \"agent_id\": \"a1\"")
+                &payload(&r, 130_000, "PostToolUse", ", \"agent_id\": \"a1\"")
             )
             .unwrap(),
             None
@@ -1188,23 +1188,23 @@ mod tests {
         assert_eq!(hook(&c, &payload(&r, 1000, "Stop", "")).unwrap(), None);
         for extra in ["", ", \"stop_hook_active\": true"] {
             for _ in 0..3 {
-                let out = hook(&c, &payload(&r, 120_000, "Stop", extra))
+                let out = hook(&c, &payload(&r, 130_000, "Stop", extra))
                     .unwrap()
                     .unwrap();
                 assert!(out.starts_with("{\"decision\": \"block\""));
             }
         }
-        let out = hook(&c, &payload(&r, 120_000, "Stop", ""))
+        let out = hook(&c, &payload(&r, 130_000, "Stop", ""))
             .unwrap()
             .unwrap();
         assert!(
             out.starts_with("{\"decision\": \"block\", \"reason\": ")
-                && out.contains("Contexto 120K")
+                && out.contains("Contexto 130K")
                 && !out.contains("repitas")
         );
         let t = r.join("t.jsonl");
         let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"python -I scripts/sp-handoff.py --launch x.md --auto\"}}]}}\n";
-        fs::write(&t, format!("{call}{}", usage(120_000))).unwrap();
+        fs::write(&t, format!("{call}{}", usage(130_000))).unwrap();
         let p: Value = serde_json::from_str(&format!(
             "{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"Stop\"}}",
             dumps_str(&t.to_string_lossy())
@@ -1235,26 +1235,26 @@ mod tests {
         let r = tmp();
         let c = ctx(&r);
         let t = r.join("t.jsonl");
-        fs::write(&t, usage(90_000)).unwrap();
+        fs::write(&t, usage(110_000)).unwrap();
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let tp = t.to_string_lossy().to_string();
         assert_eq!(
             run(
-                &a(&["--transcript", &tp, "--limit", "100000"]),
+                &a(&["--transcript", &tp, "--limit", "125000"]),
                 &c,
                 Vec::new
             ),
-            ("90000 aviso\n".into(), String::new(), 0)
+            ("110000 aviso\n".into(), String::new(), 0)
         );
         assert_eq!(
             run(&a(&["--trans", &tp, "--limit=0"]), &c, Vec::new).0,
-            "90000 aviso\n"
+            "110000 aviso\n"
         );
         let mut c2 = ctx(&r);
         c2.limit_env = Some("1000".into());
         assert_eq!(
             run(&a(&["--transcript", &tp, "--limit", "0"]), &c2, Vec::new).0,
-            "90000 limite\n"
+            "110000 limite\n"
         );
         fs::write(&t, "{}\n").unwrap();
         let (o, e, rc) = run(&a(&["--transcript", &tp]), &c, Vec::new);

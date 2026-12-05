@@ -10,7 +10,7 @@
 |---|---|
 | Handoff between sessions | `python -I scripts/handoff.py --launch <file> --agent pi` sends `/new` (pi has no `/clear`) and the continuation prompt to the same pane (herdr, WezTerm, tmux). `--dry-run` prints the commands. |
 | Model kept across `/new` | The `kf-context.ts` extension restores the last model you picked; without it, a model switched mid-session (`ctrl+p`, `/model`) falls back to pi's default. |
-| Context warning | The extension measures context at the end of each turn and warns at 85 % and 100 % of the effective limit (`pi.contexto_efetivo`, 100000 for Basalt), using `context-guard.py --tokens N --local`. |
+| Context warning | The extension measures context at the end of each turn and warns at 80 % and 100 % of the effective limit (`pi.contexto_efetivo`, 100000 for Basalt), using `context-guard.py --tokens N --local`. |
 | Skills | `pi --skill <folder>` (for example `.claude/skills/michi`). |
 | SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks Python (`kaizen_hooks.py`) |
 | Modelos / perfis (`modelos.py`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
