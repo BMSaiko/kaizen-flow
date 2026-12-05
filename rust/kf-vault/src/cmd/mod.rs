@@ -18,6 +18,7 @@ pub mod michi_handoff_auto;
 pub mod ronda_handoff;
 pub mod skill_fase_aviso;
 pub mod sp_handoff;
+pub mod term;
 
 /// Comandos portados, para a ajuda.
 pub const LISTA: &[&str] = &[
