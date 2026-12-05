@@ -100,7 +100,7 @@ test("UC-001 kaizen init instala o workflow e preserva ficheiros", T, comSandbox
   const agents = sb.ler("AGENTS.md");
   assert.match(agents, /regra minha/);
   assert.ok(agents.length > "# Meu projeto\nregra minha\n".length, "bloco do kaizen acrescentado");
-  for (const f of ["scripts/sp-list.py", "scripts/da-stop.py"]) assert.ok(sb.existe(f), f);
+  for (const f of ["scripts/sp-list.py", "scripts/kf_errlog.py"]) assert.ok(sb.existe(f), f);
 }));
 
 test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSandbox({ harness: "codex" }, (sb) => {

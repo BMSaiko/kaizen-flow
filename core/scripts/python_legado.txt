@@ -43,3 +43,4 @@ sp_leitura.py
 sp_list_mod.py
 sp_painel_estado.py
 sp_validate_casos.py
+sp-list.py

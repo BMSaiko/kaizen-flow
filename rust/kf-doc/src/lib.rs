@@ -97,6 +97,12 @@ pub fn collect(
 }
 
 fn agora() -> f64 {
+    if let Some(n) = std::env::var("KF_NOW")
+        .ok()
+        .and_then(|v| v.trim().parse::<i64>().ok())
+    {
+        return n as f64;
+    }
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64())
