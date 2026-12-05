@@ -29,6 +29,6 @@ version: 1.0.0
 
 **Achados → SPs:** `--criar-sps --project <p> [--prefixo s]` cria um SP P1 por achado em `sp/TODO` (`kf sp-new`).
 
-**Ciclo corrigir→reauditar (fase 7 do michi):** revisor independente `sp-revisor.py` escreve os achados (`[bloqueante|menor] ficheiro:linha descrição | verificar: …`); depois `kf auditar ciclo <estado.json> --achados <f> [--max 3] [--ficheiros F... --raiz D] [--criar-sps --project P]`. APROVADO rc 0, CORRIGIR rc 1, ESCALAR rc 2 (pedir decisão ao {{userName}}). `skip` das fases 5-7 = decisão do {{userName}}.
+**Ciclo corrigir→reauditar (fase 7 do michi):** revisor independente `kf sp-revisor` escreve os achados (`[bloqueante|menor] ficheiro:linha descrição | verificar: …`); depois `kf auditar ciclo <estado.json> --achados <f> [--max 3] [--ficheiros F... --raiz D] [--criar-sps --project P]`. APROVADO rc 0, CORRIGIR rc 1, ESCALAR rc 2 (pedir decisão ao {{userName}}). `skip` das fases 5-7 = decisão do {{userName}}.
 
 Testes: `cargo test -p kf-quality`.
