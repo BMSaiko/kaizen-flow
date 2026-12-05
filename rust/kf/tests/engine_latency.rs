@@ -25,18 +25,28 @@ fn engine_calls_stay_within_budget() {
     let dir = std::env::temp_dir().join(format!("kf-latency-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let sp = dir.join("sp.md");
-    std::fs::write(&sp, "---\ncommit: auto\nmerge: auto\npermitir: ls\n---\nbody\n").unwrap();
+    std::fs::write(
+        &sp,
+        "---\ncommit: auto\nmerge: auto\npermitir: ls\n---\nbody\n",
+    )
+    .unwrap();
     let f = sp.to_str().unwrap();
     let cases: Vec<Vec<&str>> = vec![
         vec!["engine", "frontmatter", "--file", f, "--json"],
         vec!["engine", "list", "--valor", "[a, b]", "--json"],
         vec!["engine", "autorizacoes", "--file", f, "--json"],
-        vec!["engine", "precisa", "--file", f, "--acao", "commit", "--json"],
+        vec![
+            "engine", "precisa", "--file", f, "--acao", "commit", "--json",
+        ],
     ];
     for args in cases {
         let m = median_ms(&args);
         eprintln!("{} median {m:.2} ms", args[1]);
-        assert!(m <= BUDGET_MS, "{} median {m:.2} ms > {BUDGET_MS} ms", args[1]);
+        assert!(
+            m <= BUDGET_MS,
+            "{} median {m:.2} ms > {BUDGET_MS} ms",
+            args[1]
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

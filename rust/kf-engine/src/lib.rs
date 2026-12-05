@@ -1,4 +1,3 @@
-
 pub mod auth;
 
 use serde_json::{json, Map, Value};
@@ -118,6 +117,68 @@ pub fn frontmatter(texto: &str) -> Map<String, Value> {
         fm.insert(chave.to_string(), json!(v));
     }
     fm
+}
+
+fn lf(texto: &str) -> String {
+    texto.replace("\r\n", "\n")
+}
+
+pub fn bloco(texto: &str) -> String {
+    let t = lf(texto);
+    let Some(resto) = t.strip_prefix("---\n") else {
+        return String::new();
+    };
+    resto
+        .find("\n---")
+        .map_or_else(String::new, |i| resto[..i].to_string())
+}
+
+pub fn campos(texto: &str) -> Map<String, Value> {
+    let mut out = Map::new();
+    let b = bloco(texto);
+    for linha in splitlines(&b) {
+        if let Some((chave, valor)) = linha.split_once(':') {
+            if !chave.starts_with(' ') {
+                out.insert(py_strip(chave).to_string(), json!(py_strip(valor)));
+            }
+        }
+    }
+    out
+}
+
+fn cabecalho(linha: &str) -> Option<&str> {
+    let resto = linha.strip_prefix("##")?;
+    let mut it = resto.chars();
+    it.next().filter(|c| py_ws(*c))?;
+    Some(resto.trim_start_matches(py_ws))
+}
+
+pub fn seccao(texto: &str, titulo: &str, maiusculas: bool) -> String {
+    let alvo = if maiusculas {
+        titulo.to_string()
+    } else {
+        titulo.to_lowercase()
+    };
+    let mut corpo = String::new();
+    let mut dentro = false;
+    for linha in texto.split_inclusive('\n') {
+        if dentro {
+            if cabecalho(linha).is_some() {
+                break;
+            }
+            corpo.push_str(linha);
+        } else if linha.ends_with('\n') {
+            if let Some(t) = cabecalho(linha) {
+                let t = if maiusculas {
+                    t.to_string()
+                } else {
+                    t.to_lowercase()
+                };
+                dentro = t.starts_with(&alvo);
+            }
+        }
+    }
+    corpo
 }
 
 pub fn parse_list(valor: Option<&str>) -> Vec<String> {
@@ -250,6 +311,23 @@ pub fn run(args: &[String], forbidden: auth::Forbidden) -> (String, String, i32)
             Ok(t) => ok(json!(frontmatter_lines(&t))),
             Err(e) => erro(&e),
         },
+        "bloco" => match texto() {
+            Ok(t) => ok(json!(bloco(&t))),
+            Err(e) => erro(&e),
+        },
+        "campos" => match texto() {
+            Ok(t) => ok(Value::Object(campos(&t))),
+            Err(e) => erro(&e),
+        },
+        "seccao" => match (texto(), opcao(args, "--titulo")) {
+            (Ok(t), Some(ti)) => ok(json!(seccao(
+                &t,
+                ti,
+                !args.iter().any(|a| a == "--ignorar-caixa")
+            ))),
+            (Err(e), _) => erro(&e),
+            _ => erro("falta --titulo"),
+        },
         "list" => ok(json!(parse_list(valor))),
         "permitir" => ok(json!(parse_permitir(valor))),
         "autorizacoes" | "precisa" => {
@@ -265,7 +343,9 @@ pub fn run(args: &[String], forbidden: auth::Forbidden) -> (String, String, i32)
             let Some(action) = opcao(args, "--acao") else {
                 return erro("falta --acao");
             };
-            ok(json!(auth::needs_question(&fm, action, repo, branch, forbidden)))
+            ok(json!(auth::needs_question(
+                &fm, action, repo, branch, forbidden
+            )))
         }
         "relocate" => match (opcao(args, "--src"), opcao(args, "--dst")) {
             (Some(s), Some(d)) => match auth::relocate(Path::new(s), Path::new(d)) {
@@ -312,6 +392,53 @@ mod tests {
         let fm = frontmatter("---\na: 'x'  # c\nb:\n: v\nlinha\nc: \"y#z\"\n---\nd: 1\n");
         assert_eq!(Value::Object(fm), json!({"a": "x", "b": "", "c": "y#z"}));
         assert!(frontmatter("sem").is_empty());
+    }
+
+    const LF: &str = "---\nslug: x\nmodo: 'auto'  # nota\ngates:\n  - cmd: pytest\n---\n# T\n\n## 4. Criterios\n- a\n\n## Progresso\nfeito\n";
+
+    #[test]
+    fn bloco_campos_lf_e_crlf() {
+        for t in [LF.to_string(), LF.replace('\n', "\r\n")] {
+            assert!(bloco(&t).starts_with("slug: x\n"));
+            let c = campos(&t);
+            assert_eq!(c["slug"], "x");
+            assert_eq!(c["modo"], "'auto'  # nota");
+            assert!(!c.contains_key("- cmd") && !c.contains_key("cmd"));
+        }
+    }
+
+    #[test]
+    fn bloco_sem_frontmatter_ou_por_fechar() {
+        assert_eq!(bloco("# so corpo\n"), "");
+        assert!(campos("# so corpo\n").is_empty());
+        assert_eq!(bloco("---\nslug: x\nmodo: auto\n"), "");
+        assert!(campos("---\nslug: x\nmodo: auto\n").is_empty());
+    }
+
+    #[test]
+    fn seccao_como_python() {
+        assert_eq!(seccao(LF, "4.", true).trim(), "- a");
+        assert_eq!(seccao(LF, "Progresso", true).trim(), "feito");
+        assert_eq!(seccao(LF, "Reflect", true), "");
+        assert_eq!(seccao(LF, "progresso", true), "");
+        assert_eq!(seccao(LF, "progresso", false).trim(), "feito");
+    }
+
+    #[test]
+    fn comando_campos_bloco_seccao() {
+        let d = std::env::temp_dir().join(format!("kf-engine-leitura-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("sp.md");
+        std::fs::write(&f, LF).unwrap();
+        let a = |c: &str, extra: &[&str]| {
+            let mut v = vec![c.to_string(), "--file".into(), f.to_string_lossy().into()];
+            v.extend(extra.iter().map(|s| s.to_string()));
+            run(&v, |_| None).0
+        };
+        assert!(a("campos", &[]).contains("\"slug\":\"x\""));
+        assert!(a("bloco", &[]).contains("slug: x"));
+        assert!(a("seccao", &["--titulo", "Progresso"]).contains("feito"));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
