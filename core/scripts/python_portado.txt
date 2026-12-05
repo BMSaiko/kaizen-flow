@@ -7,9 +7,7 @@ da-stop.py
 doc-list.py
 doc-move.py
 dr-check.py
-kf_version.py
 sp-organize.py
-sp-validate-hook.py
 test_context_budget.py
 test_context_guard_carac.py
 test_context_guard_pi.py

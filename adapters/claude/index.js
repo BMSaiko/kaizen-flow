@@ -11,7 +11,7 @@ const HOOKS = {
   Notification: [{ hooks: [{ type: "command", command: PAINEL }] }],
   PostToolUse: [
     { hooks: [{ type: "command", command: GUARD }] },
-    { matcher: "Write|Edit", hooks: [{ type: "command", command: 'python -I "$CLAUDE_PROJECT_DIR/scripts/sp-validate-hook.py"' }] },
+    { matcher: "Write|Edit", hooks: [{ type: "command", command: "\"${KF_BIN:-kf}\" sp-validate-hook" }] },
   ],
 };
 
