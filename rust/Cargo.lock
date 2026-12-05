@@ -477,6 +477,10 @@ dependencies = [
 name = "kf-vault"
 version = "0.4.0"
 dependencies = [
+ "kf-config",
+ "kf-modelos",
+ "kf-orq",
+ "kf-sp",
  "regex",
  "serde_json",
 ]

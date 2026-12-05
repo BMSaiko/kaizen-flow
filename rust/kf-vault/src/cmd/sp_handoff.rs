@@ -228,6 +228,10 @@ pub struct Args {
     pub fase: Option<String>,
     pub sem_reflect: bool,
     pub root: Option<String>,
+    pub max: Option<usize>,
+    pub slugs: Vec<String>,
+    pub json: bool,
+    pub sem_registo: bool,
 }
 
 pub fn parse(args: &[String]) -> Result<Args, String> {
@@ -270,6 +274,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 modes += 1;
                 while args.get(i + 1).is_some_and(|n| !n.starts_with("--")) {
                     i += 1;
+                    a.slugs.push(args[i].clone());
                 }
             }
             "--file" => a.file = Some(value(&mut i, "--file")?),
@@ -293,12 +298,14 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--fase" => a.fase = Some(value(&mut i, "--fase")?),
             "--root" => a.root = Some(value(&mut i, "--root")?),
             "--max" => {
-                value(&mut i, "--max")?;
+                let v = value(&mut i, "--max")?;
+                a.max = Some(v.parse().map_err(|_| format!("--max inválido: {v}"))?);
             }
             "--dry-run" => a.dry_run = true,
             "--auto" => a.auto = true,
             "--sem-reflect" => a.sem_reflect = true,
-            "--sem-registo" | "--json" => {}
+            "--sem-registo" => a.sem_registo = true,
+            "--json" => a.json = true,
             other => return Err(format!("argumento desconhecido: {other}")),
         }
         i += 1;
@@ -339,23 +346,21 @@ fn check_reflect(a: &Args) -> Res<bool> {
     }
 }
 
-fn run_spawn_bridge(args: &[String]) -> u8 {
-    let script = root::vault_root().join("scripts").join("sp-handoff.py");
-    match Command::new("python")
-        .arg("-I")
-        .arg(script)
-        .args(args)
-        .status()
-    {
-        Ok(s) => s.code().unwrap_or(1) as u8,
-        Err(e) => {
-            eprintln!("erro: python: {e}");
-            1
-        }
-    }
+fn run_spawn(a: &Args) -> u8 {
+    super::handoff_spawn::run(
+        &super::handoff_spawn::SpawnArgs {
+            slugs: a.slugs.clone(),
+            backend: a.backend.clone(),
+            max: a.max.unwrap_or(super::handoff_spawn::MAX_SPAWN),
+            dry_run: a.dry_run,
+            register: !a.sem_registo,
+            json: a.json,
+        },
+        &root::vault_root(),
+    )
 }
 
-fn execute(a: Args, raw: &[String]) -> Res<u8> {
+fn execute(a: Args) -> Res<u8> {
     let env = pane::process_env();
     let harness = a
         .harness
@@ -375,7 +380,7 @@ fn execute(a: Args, raw: &[String]) -> Res<u8> {
         sp_progresso::require_doing(Path::new(target)).map_err(string_err)?;
     }
     if a.spawn {
-        return Ok(run_spawn_bridge(raw));
+        return Ok(run_spawn(&a));
     }
     let exception = check_reflect(&a)?;
     if let Some(slug) = &a.resolve {
@@ -480,7 +485,7 @@ pub fn run(args: &[String]) -> u8 {
             return 2;
         }
     };
-    match execute(parsed, args) {
+    match execute(parsed) {
         Ok(rc) => rc,
         Err(e) => {
             eprintln!("erro: {e}");

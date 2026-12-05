@@ -12,6 +12,7 @@ pub mod doc_ops;
 pub mod handoff;
 pub mod handoff_pane;
 pub mod handoff_resume;
+pub mod handoff_spawn;
 pub mod loop_state;
 pub mod michi_handoff_auto;
 pub mod ronda_handoff;
