@@ -3,9 +3,9 @@ import os
 import sys
 from pathlib import Path
 
-from sp_carregar import carregar
+from kaizen_engine import load_path
 
-od = carregar(Path(__file__).resolve().parent / "open-doc.py", "open_doc", fresco=True)
+od = load_path(Path(__file__).resolve().parent / "open-doc.py", "open_doc", fresh=True)
 
 
 def _md(raiz, rel, mtime):

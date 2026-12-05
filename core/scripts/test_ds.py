@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from sp_carregar import carregar
+from kaizen_engine import load_path
 
 AQUI = Path(__file__).resolve().parent
-ds_core = carregar(AQUI / "ds_core.py", "ds_core")
+ds_core = load_path(AQUI / "ds_core.py", "ds_core")
 
 
 # --- contraste -----------------------------------------------------------------

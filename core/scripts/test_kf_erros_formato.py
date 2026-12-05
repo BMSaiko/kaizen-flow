@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from sp_carregar import carregar
+from kaizen_engine import load_path
 
-kf_erros = carregar(Path(__file__).with_name("kf_erros.py"), "kf_erros", fresco=True)
+kf_erros = load_path(Path(__file__).with_name("kf_erros.py"), "kf_erros", fresh=True)
 
 AGORA = datetime(2026, 11, 18, 10, 0, 0)
 

@@ -3,9 +3,9 @@ import dataclasses
 from pathlib import Path
 
 import pytest
-from sp_carregar import carregar  # noqa: E402
+from kaizen_engine import load_path  # noqa: E402
 
-sp_list = carregar(Path(__file__).with_name("sp-list.py"), "sp_list", fresco=True)
+sp_list = load_path(Path(__file__).with_name("sp-list.py"), "sp_list", fresh=True)
 
 
 from functools import partial

@@ -2,10 +2,10 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
-from sp_carregar import carregar  # noqa: E402
+from kaizen_engine import load_path  # noqa: E402
 
 _p = Path(__file__).resolve().parent / "sp-envelhecer.py"
-env = carregar(_p, "sp_env", registar=False, fresco=True)
+env = load_path(_p, "sp_env", register=False, fresh=True)
 
 
 def mk(root, name, prio, updated, status="TODO", extra=""):

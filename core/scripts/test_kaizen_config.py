@@ -1,12 +1,12 @@
 import json
 from pathlib import Path
-from sp_carregar import carregar  # noqa: E402
+from kaizen_engine import load_path  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
 
 def load(name, file):
-    return carregar(HERE / file, name, fresco=True)
+    return load_path(HERE / file, name, fresh=True)
 
 
 cfg = load("kaizen_config", "kaizen_config.py")

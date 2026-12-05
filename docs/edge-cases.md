@@ -34,7 +34,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-010 | The error log cannot be written (read-only or missing folder) | logging fails silently and the script keeps its own rc | preflight-erros-ux | `core/scripts/test_kf_errlog.py::test_falha_de_escrita_e_silenciosa` |
 | EC-011 | A blocking workflow hook times out | the action is aborted before it changes anything | testes-falha-90 | `rust/kf-orq/tests/hooks.rs::hooks_golden_do_python_removido` |
 | EC-012 | The same gate keeps failing | after `max_tentativas` the run stops and asks instead of looping | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::sp_gates_modos_attempts_count_consecutive_failures` |
-| EC-013 | A script module fails while being imported by another | the half-loaded module is not left registered; the next import retries cleanly | testes-falha-90 | `core/scripts/test_sp_carregar.py::test_erro_no_modulo_nao_deixa_nome_registado` |
+| EC-013 | A script module fails while being imported by another | the half-loaded module is not left registered; the next import retries cleanly | testes-falha-90 | `core/scripts/test_kaizen_engine.py::test_erro_no_modulo_nao_deixa_nome_registado` |
 | EC-052 | The name registry file is corrupted | it is recreated empty with a warning; panes keep working by id | testes-falha-90 | `core/scripts/test_kf_nomes.py::test_ficheiro_corrompido_recria_e_avisa` |
 
 ## Quota, network, API and model session

@@ -1,8 +1,8 @@
 """Testes de scripts/sp-organize.py (FS em diretório temporário)."""
 from pathlib import Path
-from sp_carregar import carregar  # noqa: E402
+from kaizen_engine import load_path  # noqa: E402
 
-sp_organize = carregar(Path(__file__).with_name("sp-organize.py"), "sp_organize", fresco=True)
+sp_organize = load_path(Path(__file__).with_name("sp-organize.py"), "sp_organize", fresh=True)
 
 
 def sp(root, rel, slug="abc", status="TODO", project="atlas", date="2026-10-18"):

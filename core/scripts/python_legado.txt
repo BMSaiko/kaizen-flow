@@ -33,7 +33,6 @@ sp-envelhecer.py
 sp-metricas.py
 sp-organize.py
 sp_aprovacao.py
-sp_carregar.py
 sp_disco.py
 sp_estado_base.py
 sp_estado_migracao.py
