@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub mod organize;
+
 const TYPES: [&str; 2] = ["dr", "dp"];
 const ORDER: [&str; 3] = ["Doing", "TODO", "Done"];
 

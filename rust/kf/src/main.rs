@@ -226,6 +226,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-organize") => {
+            let (out, err, rc) = kf_doc::organize::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("quality-ratchet") => {
             let (out, err, rc) = kf_quality::run(&args[1..]);
             print!("{out}");
@@ -356,7 +362,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|sp-aprovar|sp-execucao|sp-forbidden|plan-validate|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|sp-revisor|wez|ds-validate|ds-lint|ds-export|ds-init|parity|self-update>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|sp-aprovar|sp-execucao|sp-forbidden|plan-validate|config|modelos|disco|engine|doc-list|doc-move|sp-organize|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|sp-revisor|wez|ds-validate|ds-lint|ds-export|ds-init|parity|self-update>");
             ExitCode::from(2)
         }
     }
