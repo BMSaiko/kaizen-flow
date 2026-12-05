@@ -50,6 +50,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): fica Python, listado para orquestração |
 | `ds_core.py` | python |  | biblioteca importada por `ds-verify.py` (`_valores`, `px`); o `kf-ds` tem a sua cópia em Rust; fica em Python enquanto o `ds-verify.py` existir |
 | `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
+| `handoff_resume.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_spawn.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `herdr-spike-agent.py` | python |  |  |
 | `herdr_fake.py` | python |  |  |
@@ -68,7 +69,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
 | `kf_ship_testes_guard.py` | python |  |  |
 | `kf_version.py` | rust | cce2e4bcd9bbe32de9037ae931345100665f5446d7f268b1a9c637912652b83a | portado em `kf version` (`kf-core`); paridade pelo canário `test_parity.py::test_caso_version_py_vs_kf_real` (1 caso: a função só lê `package.json`); `KF_RS=version`; `.py` é shim `kf_shim` |
-| `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard, handoff (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
+| `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard, handoff e handoff_resume (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
 | `modelos.py` | python |  | biblioteca: fica em Python (ADR 0009); crate `kf-modelos` (`pi_cmd`, `endpoint_env`, `contexto_efetivo`); só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  | orquestração de painéis (subprocess/WezTerm/tmux/herdr/background, ADR 0001); 40+ importadores em caminho quente; fica Python, ver `docs/contratos-orquestracao.md` |
