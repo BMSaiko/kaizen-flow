@@ -8,6 +8,7 @@ doc-list.py
 doc-move.py
 dr-check.py
 kf_version.py
+sp-organize.py
 sp-validate-hook.py
 test_context_budget.py
 test_context_guard_carac.py
@@ -18,4 +19,5 @@ test_doc_move.py
 test_dr_check.py
 test_kf_context_guard_parity.py
 test_kf_version.py
+test_sp_organize.py
 test_sp_validate_hook.py

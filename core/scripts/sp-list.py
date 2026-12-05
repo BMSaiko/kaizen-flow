@@ -13,7 +13,6 @@ Uso:
   python -I scripts/sp-list.py --all                # inclui Done
   python -I scripts/sp-list.py --flat               # tabela plana (sem agrupar programas)
   python -I scripts/sp-list.py --tudo               # sem limite de 40 linhas (predefinido)
-  python -I scripts/sp-list.py --tipo dr|dp [--all] # lista DRs/DPs por estado (substitui doc-list.py)
   # por omissão: programas agrupados (filhos sob o SP-mãe, com dependências por cumprir); --tree é sinónimo
 
 Um programa é um SP-mãe (`kind: program`) com filhos que têm `parent: <slug-mãe>` e, opcionalmente,
@@ -22,7 +21,7 @@ Um programa é um SP-mãe (`kind: program`) com filhos que têm `parent: <slug-m
 Cabeçalho `Próximo:`/`Bloqueados` (`eligibility`) e limite de 40 linhas (`--tudo` levanta-o).
 
 Fronteira com os vizinhos (não duplicar): `sp-list` = visão do conjunto de SPs (todos os projetos, árvore,
-próximo elegível); `kf sp-estado` = um SP (passos, gates, git); `sp-organize.py` =
+próximo elegível); `kf sp-estado` = um SP (passos, gates, git); `kf sp-organize` =
 detetar/corrigir SPs fora do padrão; `sp-metricas.py` = linha de métricas por SP fechado. Aqui só leitura.
 rc: 0 ok, 2 slug desconhecido
 """
@@ -37,7 +36,6 @@ from pathlib import Path
 from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import doc_ops  # noqa: E402
 import kaizen_engine  # noqa: E402
 import sp_indice  # noqa: E402
 
@@ -446,13 +444,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--flat", action="store_true", help="tabela plana (sem agrupar programas)")
     ap.add_argument("--tudo", action="store_true", help="sem limite de 40 linhas (nem de bloqueados)")
     ap.add_argument("--tree", action="store_true", help="(predefinido) agrupa os filhos sob o SP-mãe")
-    ap.add_argument("--tipo", choices=("sp", *doc_ops.TYPES), default="sp", help="sp (predefinido) | dr | dp: lista DRs/DPs por estado")
     ap.add_argument("--sem-envelhecer", action="store_true", help="não mostra as subidas de prioridade pendentes (sp-envelhecer em dry-run)")
     ap.add_argument("--root", default=None, help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     explicit_root = args.root is not None
-    if args.tipo != "sp":
-        return doc_ops.listar(args.root or doc_ops.DEFAULT_ROOT, args.tipo, args.all)
     args.root = args.root or str(DEFAULT_ROOT)
 
     if args.tree_closed:
