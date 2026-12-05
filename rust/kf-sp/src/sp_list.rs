@@ -861,6 +861,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         f("tree"),
         v("tipo"),
         f("sem-envelhecer"),
+        f("json"),
         v("root"),
     ];
     let a = match parse_args(args, &opts, &[], 0, 0) {
@@ -912,6 +913,16 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         all: a.flag("all"),
         tudo: a.flag("tudo"),
     };
+    if a.flag("json") {
+        let mut sps = collect(root, o.all, &mut avisos);
+        if !o.project.is_empty() {
+            sps.retain(|s| s.project == o.project);
+        }
+        if !o.status.is_empty() {
+            sps.retain(|s| s.status.to_lowercase() == o.status);
+        }
+        return (sps_json(&sps), avisos, 0);
+    }
     if !a.flag("flat") {
         let out = main_tree(root, &o, ctx, &mut avisos);
         return (out, avisos, 0);
@@ -931,6 +942,27 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         summary(&ordenados, &todos(&ordenados))
     );
     (out, avisos, 0)
+}
+
+fn sps_json(sps: &[Sp]) -> String {
+    let itens: Vec<serde_json::Value> = sps
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "slug": s.slug,
+                "status": s.status,
+                "priority": s.priority,
+                "created": s.created.map(|d| format!("{:04}-{:02}-{:02}", d.0, d.1, d.2)),
+                "project": s.project,
+                "warning": s.warning,
+                "parent": s.parent,
+                "depends_on": s.depends_on,
+                "kind": s.kind,
+                "path": s.path.to_string_lossy(),
+            })
+        })
+        .collect();
+    format!("{}\n", serde_json::Value::Array(itens))
 }
 
 /// Hoje: `KF_HOJE`, senão a data local (`date +%F`), senão UTC.
@@ -1016,6 +1048,26 @@ mod tests {
 
     fn fm(extra: &str) -> String {
         format!("---\n{extra}---\n# corpo\n")
+    }
+
+    #[test]
+    fn json_lista_sps_com_done_so_com_all() {
+        let raiz = tmp("json");
+        escreve(&raiz, "g/p/sp/Doing/a.md", &fm("slug: a\nstatus: Doing\npriority: p1\ncreated: 2026-11-27\nproject: p\nparent: m\ndepends_on: [x, y]\n"));
+        escreve(&raiz, "g/p/sp/Done/b.md", &fm("slug: b\nstatus: Done\n"));
+        let (o, rc) = corre(&raiz, &["--json"]);
+        assert_eq!(rc, 0);
+        let v: serde_json::Value = serde_json::from_str(&o).unwrap();
+        assert_eq!(v.as_array().unwrap().len(), 1);
+        assert_eq!(v[0]["slug"], "a");
+        assert_eq!(v[0]["priority"], "P1");
+        assert_eq!(v[0]["created"], "2026-11-27");
+        assert_eq!(v[0]["parent"], "m");
+        assert_eq!(v[0]["depends_on"], serde_json::json!(["x", "y"]));
+        let (o, _) = corre(&raiz, &["--json", "--all"]);
+        let v: serde_json::Value = serde_json::from_str(&o).unwrap();
+        assert_eq!(v.as_array().unwrap().len(), 2);
+        let _ = fs::remove_dir_all(&raiz);
     }
 
     #[test]
