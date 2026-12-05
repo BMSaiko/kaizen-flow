@@ -71,3 +71,4 @@ core/scripts/test_kaizen_hooks.py  # portado para kf-orq (rust/kf-orq/tests/hook
 core/scripts/test_orq_hooks_paridade.py  # paridade Python vs Rust: o Python foi removido
 core/scripts/test_kf_release.py  # portado para kf-orq (cargo, golden do kf_release.py removido) com o kf_release.py
 core/scripts/test_orq_release_paridade.py  # paridade Python vs Rust: o Python foi removido
+core/scripts/test_kf_painel_hook.py  # portado para kf-painel (cargo, testes unitários e golden test_kf_painel_parity.py) com o kf_painel_hook.py

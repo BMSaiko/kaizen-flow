@@ -63,7 +63,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | rust | 81b36e4c14f454beb1da5892e3197ae93a92325a3c09265429b5f67e896e0545 | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `.py` removido, só `kf` (adapter PreToolUse chama `kf guard` direto, sem shim nem fallback) |
 | `kf_nomes.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 4 módulos de painéis (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_painel_hook.py` | rust | adc87aa3a60c2ca809d311c89fa996cb41b6d0ffdba1e2649bf0b010c257555b | portado em `kf kf-painel-hook` (crate `kf-painel`, hook stdin sem CLI; paridade 17 casos: `test_kf_painel_parity.py`); o `.py` fica no core para `test_kf_painel_hook.py` e para o adapter (`adapters/claude/index.js` chama o `.py`, string congelada por `test_e2e_kaizen_pacote.py`); sem shim |
 | `kf_quality.py` | python |  |  |
 | `kf_shim.py` | python |  | delegação `.py` → `kf` com fallback Python (usada pelos scripts `rust`) |
 | `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |
@@ -101,7 +100,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_aprovacao.py` | python |  |  |
 | `sp_carregar.py` | python |  |  |
 | `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
-| `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado` e `kf_painel_hook` (caminho quente, sem fronteira de processo); fica Python (ADR 0009 §2) |
+| `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado` (caminho quente, sem fronteira de processo); fica Python (ADR 0009 §2) |
 | `sp_estado_migracao.py` | python |  |  |
 | `sp_testlib.py` | python |  |  |
 | `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |

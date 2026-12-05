@@ -4,7 +4,7 @@ Contrato de cada grupo antes do porte para o binário `kf`: argv, stdout, rc, fi
 
 Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
-## Grupo hooks: `kaizen_hooks.py` → `kf hooks fire`
+## Grupo hooks: `kf hooks fire` (antes `kaizen_hooks.py`)
 
 - argv: `fire <evento> [--slug S] [--project P] [--de X] [--para Y] [--path P] [--phase all|pre|post]`; repo = `KAIZEN_REPO` (Rust: ou o diretório atual).
 - Contexto: env `KAIZEN_EVENT` + `KAIZEN_<CHAVE>` e JSON no stdin (`{"event": …, chaves por ordem slug, project, de, para, path}`, só as dadas).

@@ -12,10 +12,10 @@
 | Model kept across `/new` | The `kf-context.ts` extension restores the last model you picked; without it, a model switched mid-session (`ctrl+p`, `/model`) falls back to pi's default. |
 | Context warning | The extension measures context at the end of each turn and warns at 80 % and 100 % of the effective limit (`pi.contexto_efetivo`, 100000 for Basalt), using `context-guard.py --tokens N --local`. |
 | Skills | `pi --skill <folder>` (for example `.claude/skills/michi`). |
-| SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks Python (`kaizen_hooks.py`) |
+| SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks (`kf hooks`) |
 | Modelos / perfis (`modelos.py`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
 | Extensão pi (`kf-context.ts`) | OK — mede contexto, avisa 85%/100%, restaura modelo |
-| Testes de paridade | `pytest test_modelos.py test_handoff.py test_context_guard_pi.py test_kaizen_hooks.py -q` PASS |
+| Testes de paridade | `pytest test_modelos.py test_handoff.py test_context_guard_pi.py -q` PASS |
 
 ## What does not work
 
@@ -24,7 +24,7 @@
 - Local models go through pi only, never through `claude`.
 - **Painéis paralelos (`painel_backend`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
 - **Painéis interativos (`sp-autor`, `sp-revisor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
-- **Hooks de painel (`kf_painel_hook.py` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
+- **Hooks de painel (`kf kf-painel-hook` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
 - **`handoff_pane.py` (escrita via WezTerm/tmux)**: pi não tem painéis multiplexados.
 - **`ask-guard.py` / `tab-title.py` (hooks Stop/SessionStart)**: não correm em pi.
 - **`context-guard.py` bloqueante**: em pi só avisa, não bloqueia fim de turno.
@@ -52,7 +52,7 @@ pi -e <project>/pi/extensions/kf-context.ts --provider basalt --model kf-medio
 ## Verify
 
 ```sh
-python -m pytest core/scripts/test_handoff.py core/scripts/test_modelos.py core/scripts/test_context_guard_pi.py core/scripts/test_kaizen_hooks.py -q
+python -m pytest core/scripts/test_handoff.py core/scripts/test_modelos.py core/scripts/test_context_guard_pi.py -q
 npm test
 cargo test -p kf-core -p kf-sp -p kf-modelos -p kf-orq  # no workspace rust/
 ```
@@ -68,5 +68,5 @@ Manual proof (herdr): `pi --provider basalt --model kf-medio`, `ctrl+p` to anoth
 | Hooks `Stop`/`SessionStart`/`PreToolUse` nativos | Média | TDD: wrappers Python que pi extension chama explicitamente |
 | `ask-guard` (bloquear fim de turno sem `AskUserQuestion`) | Pequena | TDD: extensão pi verifica `state` do SP antes de deixar turno acabar |
 | `context-guard` bloqueante | Pequena | TDD: extensão pi retorna erro se >100% (pi permite?) |
-| `kf_painel_hook` → sem herdr | Média | SP filho: estado do painel em ficheiro JSON; pi extension lê/escreve |
+| `kf-painel-hook` → sem herdr | Média | SP filho: estado do painel em ficheiro JSON; pi extension lê/escreve |
 | `tab-title.py` | Trivial | TDD: renomear tab via WezTerm CLI se disponível, senão ignorar |
