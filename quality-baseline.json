@@ -30,8 +30,7 @@
   "PLR0913": 3
  },
  "core/scripts/handoff_spawn.py": {
-  "PLR0913": 2,
-  "mypy": 1
+  "PLR0913": 2
  },
  "core/scripts/herdr_fake.py": {
   "C901": 1,
@@ -40,9 +39,6 @@
  },
  "core/scripts/kf_errlog.py": {
   "PLR0913": 1
- },
- "core/scripts/kf_git.py": {
-  "mypy": 1
  },
  "core/scripts/loop_estado.py": {
   "C901": 1,
@@ -54,14 +50,7 @@
  },
  "core/scripts/sp-autor.py": {
   "PLR0911": 1,
-  "PLR0913": 2,
-  "mypy": 1
- },
- "core/scripts/sp-fechar.py": {
-  "PLR0913": 1
- },
- "core/scripts/sp-handoff.py": {
-  "PLR0913": 1
+  "PLR0913": 2
  },
  "core/scripts/sp-organize.py": {
   "PLR0911": 1,
@@ -70,14 +59,8 @@
  "core/scripts/sp_painel_estado.py": {
   "PLR0913": 2
  },
- "core/scripts/test_herdr_spike_agent.py": {
-  "mypy": 3
- },
  "core/scripts/test_michi_tree_close.py": {
   "PLR0913": 1
- },
- "core/scripts/test_sp_cobertura_diff.py": {
-  "mypy": 3
  },
  "core/scripts/test_sp_envelhecer.py": {
   "PLR0913": 1

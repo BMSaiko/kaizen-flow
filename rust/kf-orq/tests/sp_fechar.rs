@@ -4,6 +4,9 @@ use kf_orq::sp_fechar::{
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+
+static SOURCE_ENV: Mutex<()> = Mutex::new(());
 
 const PROOF: &str =
     "## Prova de done\n\nok\n\n## Reflect\n\nReflect A: ok\n\n## Docs\n\nREADME atualizado\n";
@@ -272,6 +275,7 @@ fn next_step_without_parent_and_in_queue() {
 
 #[test]
 fn sync_uses_kaizen_source_not_cwd_scripts() {
+    let _guard = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("sync");
     let pkg = d.join("pkg");
     std::fs::create_dir_all(pkg.join("core/scripts")).unwrap();
@@ -288,6 +292,7 @@ fn sync_uses_kaizen_source_not_cwd_scripts() {
 
 #[test]
 fn sync_blocks_on_dirty_clone() {
+    let _guard = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("dirty");
     let pkg = d.join("pkg");
     std::fs::create_dir_all(pkg.join("core/scripts")).unwrap();
