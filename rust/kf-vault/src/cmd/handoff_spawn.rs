@@ -331,6 +331,7 @@ pub struct RealPorts {
     pub io: RealIo,
     pub max_panes: usize,
     pub per_project: bool,
+    pub endpoint: Option<String>,
 }
 
 impl Io for RealPorts {
@@ -355,6 +356,7 @@ impl RealPorts {
             io: RealIo,
             max_panes: h["maxPanesPorTab"].as_u64().unwrap_or(2) as usize,
             per_project: h["workspacePorProjeto"].as_bool().unwrap_or(true),
+            endpoint: std::env::var("KF_ENDPOINT").ok().filter(|n| !n.is_empty()),
         }
     }
 
@@ -416,7 +418,7 @@ impl Ports for RealPorts {
 
     fn claude_cmd(&mut self, slug: &str) -> Vec<String> {
         let cmd = self.base_cmd(slug);
-        let Some(name) = std::env::var("KF_ENDPOINT").ok().filter(|n| !n.is_empty()) else {
+        let Some(name) = self.endpoint.clone() else {
             return cmd;
         };
         let path = self.root.join(".claude").join("modelos.json");
@@ -809,5 +811,90 @@ mod tests {
             ..Fake::default()
         };
         assert!(wait_prompt(&mut f, "tmux", "%1").is_ok());
+    }
+
+    const CFG: &str = r#"{"papeis":{"michi-exec":{"model":"claude-haiku-5-5","effort":"low"},"michi-complexo":{"model":"claude-opus-5-5","effort":"medium"}},"michi_modelo":{"default":"michi-exec","complexo":"michi-complexo"},"endpoints":{"local":{"base_url":"http://127.0.0.1:9000","models":{"claude-haiku-5-5":"modelo-local"}},"mau":{"base_url":"http://0.0.0.0:9000"}}}"#;
+    const FLAGS: [&str; 5] = ["claude", "--model", "claude-haiku-5-5", "--effort", "low"];
+
+    fn ports(cfg: Option<&str>, endpoint: Option<&str>) -> (RealPorts, std::path::PathBuf) {
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let root = std::env::temp_dir().join(format!(
+            "kf-spawn-test-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join(".claude")).unwrap();
+        if let Some(c) = cfg {
+            std::fs::write(root.join(".claude/modelos.json"), c).unwrap();
+        }
+        let p = RealPorts {
+            root: root.clone(),
+            io: RealIo,
+            max_panes: 2,
+            per_project: true,
+            endpoint: endpoint.map(str::to_string),
+        };
+        (p, root)
+    }
+
+    fn strs(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn claude_cmd_uses_role_model_and_effort() {
+        let (mut p, root) = ports(Some(CFG), None);
+        assert_eq!(p.claude_cmd("x"), strs(&FLAGS));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn claude_cmd_with_endpoint_prefixes_env() {
+        let (mut p, root) = ports(Some(CFG), Some("local"));
+        let mut want = strs(&[
+            "env",
+            "ANTHROPIC_BASE_URL=http://127.0.0.1:9000",
+            "ANTHROPIC_MODEL=modelo-local",
+        ]);
+        want.extend(strs(&FLAGS));
+        assert_eq!(p.claude_cmd("x"), want);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn claude_cmd_invalid_endpoint_is_ignored() {
+        for name in ["mau", "inexistente"] {
+            let (mut p, root) = ports(Some(CFG), Some(name));
+            assert_eq!(p.claude_cmd("x"), strs(&FLAGS));
+            std::fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[test]
+    fn claude_cmd_without_valid_config_is_plain_claude() {
+        for cfg in [None, Some("{nao json"), Some(r#"{"papeis":{}}"#)] {
+            let (mut p, root) = ports(cfg, None);
+            assert_eq!(p.claude_cmd("x"), strs(&["claude"]));
+            std::fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[test]
+    fn claude_cmd_uses_sp_level() {
+        let (mut p, root) = ports(Some(CFG), None);
+        let d = root.join("knowledge/projects/p/x/sp/Doing");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("sp-c.md"),
+            "---\nstatus: Doing\nmichi_modelo: complexo\n---\n# x\n",
+        )
+        .unwrap();
+        assert_eq!(
+            p.claude_cmd("sp-c"),
+            strs(&["claude", "--model", "claude-opus-5-5", "--effort", "medium"])
+        );
+        assert_eq!(p.claude_cmd("sem-sp"), strs(&FLAGS));
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
