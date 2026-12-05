@@ -21,7 +21,7 @@ effort: low
 | 4 | Deep Acting | `/da` | prova por fase + `/reflect fase` | agente |
 | 5 | Gates | `kf sp-gates` | cada comando com RC; falha = corrigir e repetir tudo | agente |
 | 6 | Auditoria | `/auditar` (rapido/normal) | sem achados abertos (ou decisão do {{userName}}) | agente / {{userName}} |
-| 7 | Review | `/auditar` ciclo (`sp-revisor.py`, revisor independente) | APROVADO; ESCALAR após 3 iterações | agente / {{userName}} |
+| 7 | Review | `/auditar` ciclo (`kf sp-revisor`, revisor independente) | APROVADO; ESCALAR após 3 iterações | agente / {{userName}} |
 | 8 | Docs | `references/michi-docs.md` | README/MOC/CHANGELOG atualizados ou skip justificado; prova em `## Docs` | agente |
 | 9 | Ship | `/kf-ship` (inclui `/pr-fase`) | PR + CI verde; merge só se o método e `merge:` permitirem | agente |
 | 10 | Report | `/report` (`kf sp-report`) | 5 secções, «Dificuldades» não vazia | agente |

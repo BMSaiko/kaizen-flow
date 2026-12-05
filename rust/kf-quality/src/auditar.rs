@@ -1200,15 +1200,16 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             a.positional.join(" ")
         ));
     }
-    let modo =
-        match a.one("modo").map(String::as_str).unwrap_or("normal") {
-            "rapido" => Modo::Rapido,
-            "normal" => Modo::Normal,
-            "total" => Modo::Total,
-            o => return usage_error(&format!(
+    let modo = match a.one("modo").map(String::as_str).unwrap_or("normal") {
+        "rapido" => Modo::Rapido,
+        "normal" => Modo::Normal,
+        "total" => Modo::Total,
+        o => {
+            return usage_error(&format!(
                 "argument --modo: invalid choice: '{o}' (choose from 'rapido', 'normal', 'total')"
-            )),
-        };
+            ))
+        }
+    };
     let criar = a.flags.contains("criar-sps");
     let project = a.one("project").cloned();
     if criar && project.is_none() {

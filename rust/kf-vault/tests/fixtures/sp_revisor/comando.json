@@ -1,0 +1,23 @@
+{
+ "cmd": [
+  "claude",
+  "--model",
+  "claude-fable-5-2",
+  "--effort",
+  "low",
+  "--allowedTools",
+  "Read",
+  "Grep",
+  "Glob",
+  "Bash(git diff:*)",
+  "Bash(git log:*)",
+  "Bash(git show:*)",
+  "Bash(git status:*)",
+  "Bash(python -I <SCRIPTS>/sp-autor.py:*)",
+  "Bash(kf sp-estado:*)",
+  "Edit(/nonexistent-golden/ach.md)",
+  "--disallowedTools",
+  "NotebookEdit"
+ ],
+ "aviso": null
+}

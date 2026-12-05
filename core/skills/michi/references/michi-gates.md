@@ -41,7 +41,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 
 ## Passos seguintes
 
-`/auditar` (só leitura; achados viram SPs com `--criar-sps`) → ciclo `/auditar` fase 7 (`kf auditar ciclo`; painel `revisor` independente via `sp-revisor.py`, `--inline` só se simples/sem painéis; 3 iterações, depois escalada). Detalhe: `michi-fases-detalhe.md` §Fase 5.
+`/auditar` (só leitura; achados viram SPs com `--criar-sps`) → ciclo `/auditar` fase 7 (`kf auditar ciclo`; painel `revisor` independente via `kf sp-revisor`, `--inline` só se simples/sem painéis; 3 iterações, depois escalada). Detalhe: `michi-fases-detalhe.md` §Fase 5.
 
 ## Gates de design (`ui: sim`)
 

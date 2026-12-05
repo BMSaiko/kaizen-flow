@@ -1,0 +1,28 @@
+# Review independente de proj-algo-2026-11-11
+
+Só lês: nunca corrijas, não faças commit, não edites nada. As correções são do executor.
+Critérios: bloqueante = bug, regressão, falha de segurança ou teste em falta; menor = estilo e nomes.
+
+## 3. Objective (single sentence)
+Fazer X.
+
+## 4. Success criteria (verifiable)
+1. X funciona.
+
+## 5. Constraints / invariants
+- só lê.
+
+## Diff (`git diff master...HEAD --stat`)
+ a.py | 2 +-
+ 1 file changed
+
+Rever o diff todo.
+
+## Checklist (codigo)
+- [ ] testes cobrem o comportamento novo e os casos limite
+- [ ] erros e entradas inválidas tratados
+- [ ] sem segredos, injeção ou caminhos não validados
+- [ ] sem regressão nas interfaces públicas
+
+## Formato dos achados (uma linha cada; ficheiro vazio = sem achados)
+[bloqueante|menor] ficheiro:linha descrição | verificar: como confirmar a correção

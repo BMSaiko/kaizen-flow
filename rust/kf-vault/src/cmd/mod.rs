@@ -15,9 +15,11 @@ pub mod handoff_resume;
 pub mod handoff_spawn;
 pub mod loop_state;
 pub mod michi_handoff_auto;
+pub mod pane_launch;
 pub mod ronda_handoff;
 pub mod skill_fase_aviso;
 pub mod sp_handoff;
+pub mod sp_revisor;
 pub mod term;
 
 /// Comandos portados, para a ajuda.
@@ -34,6 +36,7 @@ pub const LISTA: &[&str] = &[
     "ronda-handoff",
     "skill-fase-aviso",
     "sp-handoff",
+    "sp-revisor",
     "term",
 ];
 
@@ -52,6 +55,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "ronda-handoff" => ronda_handoff::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),
         "sp-handoff" => sp_handoff::run(args),
+        "sp-revisor" => sp_revisor::run(args),
         "term" => term::run(args),
         _ => NAO_PORTADO,
     }

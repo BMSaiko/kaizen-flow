@@ -89,6 +89,10 @@ fn is_ready(screen: &str) -> bool {
 }
 
 fn wait_prompt<P: Ports>(p: &mut P, backend: &str, pane: &str) -> Result<(), String> {
+    wait_prompt_io(p, backend, pane)
+}
+
+pub(crate) fn wait_prompt_io(p: &mut dyn Io, backend: &str, pane: &str) -> Result<(), String> {
     let mut confirmed = false;
     for _ in 0..READY_SECS {
         let screen = read_screen(p, backend, pane).map_err(|e| e.0)?;

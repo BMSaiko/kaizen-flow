@@ -349,14 +349,14 @@ fn main() -> ExitCode {
         Some(
             "ask-guard" | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
-            | "loop-state" | "term",
+            | "loop-state" | "term" | "sp-revisor",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|sp-aprovar|sp-execucao|sp-forbidden|plan-validate|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|ds-validate|ds-lint|ds-export|ds-init|parity|self-update>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|sp-aprovar|sp-execucao|sp-forbidden|plan-validate|config|modelos|disco|engine|doc-list|doc-move|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|sp-revisor|ds-validate|ds-lint|ds-export|ds-init|parity|self-update>");
             ExitCode::from(2)
         }
     }

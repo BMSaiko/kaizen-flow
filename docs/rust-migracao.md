@@ -32,7 +32,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 | script | estado | sha256 | nota |
 |---|---|---|---|
-| `auditar.py` | rust | 3ff83c9a3e3433ab432cef2a45e0b3f45f1f9e7f1045e6a1577a2a090ccadc56 | portado em `kf auditar` (crate `kf-quality`, paridade com golden congelado do Python: 23 casos com rc, stdout, relatório e estado do `ciclo`; os 20 casos de `test_auditar.py` cobertos; sintaxe Python via `rustpython-parser`; lookaround via `fancy-regex`); subcomandos `ciclo`, `checklist` e `added-lines` (consumido por `sp-cobertura-diff.py` e `test_kf_quality.py`); `sp-revisor.py` chama `kf auditar checklist`; `.py` removido |
+| `auditar.py` | rust | 3ff83c9a3e3433ab432cef2a45e0b3f45f1f9e7f1045e6a1577a2a090ccadc56 | portado em `kf auditar` (crate `kf-quality`, paridade com golden congelado do Python: 23 casos com rc, stdout, relatório e estado do `ciclo`; os 20 casos de `test_auditar.py` cobertos; sintaxe Python via `rustpython-parser`; lookaround via `fancy-regex`); subcomandos `ciclo`, `checklist` e `added-lines` (consumido por `sp-cobertura-diff.py` e `test_kf_quality.py`); `.py` removido |
 | `auto_commit.py` | python |  |  |
 | `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor e avisos-hook (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `conftest.py` | python |  |  |
@@ -93,7 +93,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-preflight.py` | rust | 417c4cceede7b61e6a54fc6350df7527da3fea32210f952a0fb13af1b9a01665 | portado em `kf sp-preflight` (módulo `kf-sp::sp_preflight`; 31 testes cargo com repos git reais e 18 casos CLI em `core/scripts/test_sp_resume_cli.py`); `.py` removido |
 | `sp-report.py` | rust | b2bf8ca4f888bd0850b6fdfcc61d3ec3469874d85ca62ef834a7dfdc70cc9356 | portado em `kf sp-report` (módulo `kf-sp::sp_report`; golden da saída; raiz pelo git toplevel do cwd); `.py` removido |
 | `sp-resume.py` | rust | c6da891b56e3290b8e5e2d98792eac106c37a0a90ee60659ea64852c060dd462 | portado em `kf sp-resume` (módulo `kf-sp::sp_resume`; 34 testes cargo; pausa por quota/rede lê `kf-sp::painel_estado`, pré-voo via `sp_preflight`, lock via `kf-disco`); `.py` removido |
-| `sp-revisor.py` | python |  |  |
+| `sp-revisor.py` | rust | 509c160b9b1abd817915645d4b5ea074451eba1d3849a5edd713e599b567823d | portado em `kf sp-revisor` (módulo `kf-vault::cmd::sp_revisor`; golden congelado do Python em 21 testes cargo: `--dry-run`, `--inline`, rc 0/1/2/3 do `--esperar`; só leitura, modelo ≠ executor); `.py` removido |
 | `sp-validate-hook.py` | rust | a427bd89ea95168a6c5d1f6a244bb96584fb015204c8d401cc01035b0ba11cf1 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
 | `sp-validate.py` | rust | 6b9eef9f103a26dfcb040f43290cf98aa1c0358e4613f1f30641740e9d3f1e32 | portado em `kf sp-validate` (paridade 133 casos, crate `kf-sp`); `KF_RS=sp-validate`; `.py` fica como fallback |
 | `sp_aprovacao.py` | python |  |  |

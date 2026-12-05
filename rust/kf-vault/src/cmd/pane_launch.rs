@@ -1,0 +1,159 @@
+use std::path::Path;
+
+use kf_orq::pane_backend::Backend;
+use kf_sp::estado_base::Fields;
+use kf_sp::painel_estado as pe;
+
+use super::handoff_pane::{send_confirmed, Io, Timing, ENTER_SETTLE, ENTER_TRIES};
+use super::handoff_spawn::wait_prompt_io;
+
+pub const QUEUE: &str = "sp-autor";
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Launched {
+    pub state: String,
+    pub key: String,
+    pub pane: Option<String>,
+    pub model: String,
+    pub msg: Option<String>,
+}
+
+pub struct Request<'a> {
+    pub slug: &'a str,
+    pub label: &'a str,
+    pub cmd: &'a [String],
+    pub cwd: &'a str,
+    pub prompt: &'a str,
+    pub root: Option<&'a Path>,
+    pub origin: (Option<String>, Option<String>),
+}
+
+pub fn key(slug: &str, label: &str) -> String {
+    format!("{label}-{slug}")
+}
+
+pub fn title(slug: &str, label: &str) -> String {
+    format!("{label} {slug}")
+}
+
+pub fn queue(root: Option<&Path>) -> Result<String, String> {
+    if pe::root(root).join(QUEUE).exists() {
+        return Ok(QUEUE.to_string());
+    }
+    pe::create_queue(Some(QUEUE), "sequencial", None, &[], root, None).map_err(|e| e.msg)
+}
+
+pub fn origin_of(
+    backend: &dyn Backend,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> (Option<String>, Option<String>) {
+    match kf_orq::pane_backend::current_pane(env) {
+        None => (None, None),
+        Some((_, pane)) => (backend.titles().get(&pane).cloned(), Some(pane)),
+    }
+}
+
+pub fn send_prompt(
+    backend: &dyn Backend,
+    pane: &str,
+    text: &str,
+    io: &mut dyn Io,
+) -> Result<(), String> {
+    let name = backend.name();
+    if matches!(name, "wezterm" | "tmux" | "herdr") {
+        wait_prompt_io(io, name, pane)?;
+        let t = Timing {
+            settle: ENTER_SETTLE,
+            tries: ENTER_TRIES,
+            ..Timing::default()
+        };
+        return send_confirmed(io, name, pane, text, &t, false).map_err(|e| e.0);
+    }
+    match backend.send(pane, text) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(format!("painel {pane}: o envio do prompt falhou")),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+pub fn launch(req: &Request, backend: &dyn Backend, io: &mut dyn Io) -> Result<Launched, String> {
+    let k = key(req.slug, req.label);
+    let model = req.cmd.get(2).cloned().unwrap_or_default();
+    let res = |state: &str, pane: Option<String>, msg: Option<String>| Launched {
+        state: state.to_string(),
+        key: k.clone(),
+        pane,
+        model: model.clone(),
+        msg,
+    };
+    let q = queue(req.root)?;
+    let fields: Fields = vec![
+        ("modelo".into(), Some(model.clone())),
+        ("worktree".into(), Some(req.cwd.to_string())),
+        ("origem_titulo".into(), req.origin.0.clone()),
+        ("origem_pane".into(), req.origin.1.clone()),
+    ];
+    let reg = pe::register(&q, &k, req.root, None, &fields).map_err(|e| e.msg)?;
+    if reg.get("estado").and_then(|v| v.as_str()) == Some("falhou") {
+        pe::transition(
+            &k,
+            "pendente",
+            None,
+            Some(&q),
+            req.root,
+            None,
+            false,
+            &vec![],
+        )
+        .map_err(|e| e.msg)?;
+    }
+    let claim: Fields = vec![("modelo".into(), Some(model.clone()))];
+    if !pe::claim_slot(&k, Some(&q), req.root, None, &claim).map_err(|e| e.msg)? {
+        return Ok(res(
+            "pendente",
+            None,
+            Some(format!(
+                "sem vaga: {} painéis ativos no total",
+                pe::MAX_PARALLEL
+            )),
+        ));
+    }
+    let mut pane: Option<String> = None;
+    let attempt = (|| -> Result<String, String> {
+        let p = backend
+            .open(req.cmd, req.cwd, None)
+            .map_err(|e| e.to_string())?;
+        pane = Some(p.clone());
+        let _ = backend.title(&p, &title(req.slug, req.label));
+        send_prompt(backend, &p, req.prompt, io)?;
+        pe::register(
+            &q,
+            &k,
+            req.root,
+            None,
+            &vec![("pane".to_string(), Some(p.clone()))],
+        )
+        .map_err(|e| e.msg)?;
+        Ok(p)
+    })();
+    match attempt {
+        Ok(p) => Ok(res("a-correr", Some(p), None)),
+        Err(e) => {
+            let msg = format!("erro a lançar {k}: {e}");
+            let _ = pe::transition(
+                &k,
+                "falhou",
+                Some(&msg),
+                Some(&q),
+                req.root,
+                None,
+                false,
+                &vec![],
+            );
+            if let Some(p) = &pane {
+                let _ = backend.close(p);
+            }
+            Ok(res("falhou", pane, Some(msg)))
+        }
+    }
+}
