@@ -1,0 +1,74 @@
+{
+ "plan_nada": [
+  2,
+  "nada a lançar: sem feat/fix/breaking desde a última tag\n"
+ ],
+ "plan_fix": [
+  0,
+  "versão: 1.0.0 -> 1.0.1 (1 commits desde v1.0.0)\n## [1.0.1] - 2026-02-02\n\n### Fixed\n- a\n"
+ ],
+ "plan_feat": [
+  0,
+  "versão: 1.0.0 -> 1.1.0 (2 commits desde v1.0.0)\n## [1.1.0] - 2026-02-02\n\n### Added\n- b\n\n### Fixed\n- a\n"
+ ],
+ "plan_breaking": [
+  0,
+  "versão: 1.0.0 -> 2.0.0 (1 commits desde v1.0.0)\n## [2.0.0] - 2026-02-02\n\n### Added\n- c\n"
+ ],
+ "plan_breaking-corpo": [
+  4,
+  "recusado: CHANGELOG sem entradas e commits sem feat/fix\n"
+ ],
+ "plan_entradas": [
+  0,
+  "versão: 1.0.0 -> 1.1.0 (2 commits desde v1.0.0)\n## [1.1.0] - 2026-02-02\n\n### Added\n- coisa\n"
+ ],
+ "plan_sem-unreleased": [
+  4,
+  "recusado: CHANGELOG sem secção `## [Unreleased]`\n"
+ ],
+ "plan_sem-tag": [
+  0,
+  "versão: 1.0.0 -> 1.0.1 (2 commits desde o início)\n## [1.0.1] - 2026-02-02\n\n### Fixed\n- a\n"
+ ],
+ "plan_so-docs-vazio": [
+  0,
+  "versão: 1.0.0 -> 1.1.0 (1 commits desde v1.0.0)\n## [1.1.0] - 2026-02-02\n\n### Added\n- z\n"
+ ],
+ "prepare_ok": [
+  0,
+  "PR aberto (https://github.com/a/b/pull/9); merge só com CI verde (`kf pr-fechar`), sem tag\n"
+ ],
+ "prepare_vermelho": [
+  1,
+  "gates vermelhos, sem PR (ramo agent/release-1-0-1 com as edições por commitar):\n- `true` -> rc 0\n- `false` -> rc 1\n"
+ ],
+ "prepare_gh": [
+  5,
+  "gh pr create falhou: boom\n"
+ ],
+ "prepare_suja": [
+  4,
+  "recusado: árvore de trabalho suja\n"
+ ],
+ "prepare_nada": [
+  2,
+  "nada a lançar: sem feat/fix/breaking desde a última tag\n"
+ ],
+ "publish_sem_confirmo": [
+  3,
+  "recusado: tag e publish pedem confirmação humana explícita (`--confirmo`)\n"
+ ],
+ "publish_ok": [
+  0,
+  "tag v1.0.1 empurrada; o publish segue pelo workflow `publish.yml` (provenance)\n"
+ ],
+ "publish_tag_existe": [
+  4,
+  "recusado: a tag v1.0.0 já existe (nunca se reescreve)\n"
+ ],
+ "publish_outro_ramo": [
+  4,
+  "recusado: tag só a partir de `main`\n"
+ ]
+}

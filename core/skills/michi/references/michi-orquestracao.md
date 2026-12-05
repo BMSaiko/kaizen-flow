@@ -4,7 +4,7 @@ Regras que saíram do `SKILL.md` sem alteração de contrato. Prova, reflect por
 
 ## Kaizen hooks
 
-`kaizen-hooks.json` (ref. `kaizen-hooks.md` do vault, se existir): em cada início/fim de fase, gate falhado, commit e fecho correr `python -I scripts/kaizen_hooks.py fire michi.<phase.start|phase.end|gate.failed|commit|closed> --slug <SP> --project <p>`. rc≠0 de hook bloqueante = parar e reportar. Sem config é no-op.
+`kaizen-hooks.json` (ref. `kaizen-hooks.md` do vault, se existir): em cada início/fim de fase, gate falhado, commit e fecho correr `kf hooks fire michi.<phase.start|phase.end|gate.failed|commit|closed> --slug <SP> --project <p>`. rc≠0 de hook bloqueante = parar e reportar. Sem config é no-op.
 
 ## Arranque
 
@@ -12,10 +12,10 @@ Regras que saíram do `SKILL.md` sem alteração de contrato. Prova, reflect por
 - **Pré-voo:** `kf sp-preflight <slug> --sem-orfao` (`kaizen preflight`; <2 s, só lê). rc 0 = seguir. Problemas no formato EC (o quê · porquê · estado guardado · próximo): nível `aviso` (árvore suja EC-040, atrás do principal EC-020, worktree por limpar EC-043) segue e menciona no report; nível `erro` (EC-024/061/062/064/065): manual = mostrar a mensagem e `AskUserQuestion` (corrigir com o comando sugerido, ou parar); auto ou fila = parar como `bloqueado` com o EC no `--msg`. `--fix` só pelo {{userName}} no terminal (pede confirmação a cada comando; nunca apaga).
 - **Perfil:** ler `perfil`/`max_tentativas`/`parar_se` no arranque e na paragem (`michi-perfis.md`).
 - **Worktree:** com `kf sb-worktree` (só no vault; noutro projeto, `git worktree add` num ramo próprio): `kf sb-worktree ensure <slug>` e editar pelo caminho absoluto da worktree (o guard bloqueia o checkout principal); `sp-move`/`sp-fechar` saltam sozinhos para ela; commits por fase lá; `merge` (recusa SP fora de Done, `--force` explícito) + `clean` só no fecho.
-- **Tab:** `python -I scripts/tab-title.py <slug>` (best-effort, rc 0; imprime `/rename <slug>`). Vale para a sessão nova do `/sp-handoff`.
+- **Tab:** `kf tab-title <slug>` (best-effort, rc 0; imprime `/rename <slug>`). Vale para a sessão nova do `/sp-handoff`.
 - **Programa (SP-mãe com filhos):** SP-mãe com filhos, ou filho com `parent:`: em manual `AskUserQuestion` «Iniciar os painéis do programa?»; Sim → `kf sp-handoff --spawn <slug>...`. Em auto não pergunta.
 - **Lock do SP:** depois do `--start`, `kf sp-resume <slug> --lock --painel <painel>`; rc 1 = EC-029 (outro painel é dono): recusar e mostrar a mensagem. No fecho, na paragem final ou no handoff: `kf sp-resume <slug> --unlock --painel <painel>`. Painel morto: `kaizen resume <slug>` ou `--unlock`.
-- **Checkpoint/rollback:** `scripts/michi-checkpoint.py save|restore` antes da DA e na paragem por gate (`michi-modo-auto.md` §Paragem).
+- **Checkpoint/rollback:** `kf michi-checkpoint save|restore` antes da DA e na paragem por gate (`michi-modo-auto.md` §Paragem).
 - **Sessão suja:** se o contexto já tem conversa anterior (não veio de `/clear` nem de handoff), um só AskUserQuestion: «Limpar e iniciar o SP em sessão nova?» + modo; com «sim», `kf sp-handoff --launch <caminho>` (`--auto` se escolhido) e terminar o turno. Conta como suja qualquer sessão onde já correu trabalho (SP criado ou `/michi` anterior). SP com secções vazias (sem objetivo/passos) não é «nada a fazer»: entra no Grill (fase 1), nunca parar nem saltar o Arranque (passos 2-5, incluindo esta verificação).
 - O {{userName}} pode parar após qualquer passo (`/stop`) e retomar (`/resume` ou novo `/michi` no mesmo contexto).
 

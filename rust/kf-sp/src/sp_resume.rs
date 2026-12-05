@@ -294,7 +294,7 @@ fn retake_text(
             text.push_str(&format!("; repetir (idempotente): {names}"));
         } else {
             text.push_str(&format!(
-                "; reverter antes de repetir: {names} — plano: `python -I scripts/michi-checkpoint.py restore --slug {slug}` (sem --apply só mostra)"
+                "; reverter antes de repetir: {names} — plano: `kf michi-checkpoint restore --slug {slug}` (sem --apply só mostra)"
             ));
         }
     }
@@ -732,7 +732,7 @@ mod tests {
         assert_eq!(resume_point(&d, SLUG).action, "reverter");
         let (rc, text) = resume(&d, &req(SLUG));
         assert_eq!(rc, 0);
-        assert!(text.contains("michi-checkpoint.py restore") && text.contains("--apply"));
+        assert!(text.contains("kf michi-checkpoint restore") && text.contains("--apply"));
     }
 
     #[test]

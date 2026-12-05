@@ -18,7 +18,7 @@ Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — era
 ## Nomes dos painéis
 
 `<SP_FILA_ROOT>/nomes.json` guarda nome→pane (`nome`, `backend`, `pane`, `cwd`, `papel`, `slug`, `criado`), escrita atómica; entradas cujo pane já não está em `backend.listar()` são podadas na leitura e um ficheiro corrompido é recriado com aviso. O campo `nome` do estado de cada SP guarda o nome do seu painel. `kaizen` só se regista para o cwd da raiz do Second Brain (`SB_ROOT`).
-## Hook `scripts/kf_painel_hook.py`
+## Hook `kf kf-painel-hook`
 
 | Evento | Efeito |
 |---|---|
@@ -29,7 +29,7 @@ Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — era
 O slug vem de `KAIZEN_SLUG` ou do ramo `agent/<slug>` (casa por prefixo, o ramo vem truncado). Sem fila, JSON ilegível ou transição inválida: ignora e sai com 0, nunca bloqueia o painel. A escrita é atómica (`sp_disco.guardar`).
 
 - Claude Code: `kaizen init` regista os três hooks (`adapters/claude`).
-- Outros harness: sem hooks equivalentes verificados; ligar `kf_painel_hook.py` ao evento de fim de turno e de notificação, com o mesmo JSON no stdin (`hook_event_name`), e usar `get-text` do WezTerm só como apoio.
+- Outros harness: sem hooks equivalentes verificados; ligar `kf kf-painel-hook` ao evento de fim de turno e de notificação, com o mesmo JSON no stdin (`hook_event_name`), e usar `get-text` do WezTerm só como apoio.
 
 Um SP em Doing sem painel vivo e com `fim` em falta no journal aparece em `kf sp-estado --listar` como `interrompido`, com o comando `kaizen resume <slug>`; o lock por SP (`sp_disco.tomar_lock`, heartbeat) recusa um segundo painel e põe lock corrompido em quarentena `.corrupt-<ts>`.
 

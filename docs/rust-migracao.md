@@ -58,29 +58,24 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kaizen_config.py` | python |  | biblioteca: fica em Python (ADR 0008, emendado pelo 0009); crate `kf-config` serve os comandos `kf`; leitores em caminho quente |
 | `kaizen_engine.py` | python |  | biblioteca: fica em Python (ADR 0009, caminho quente ~0,02 ms vs ~1,5-2 ms/chamada `kf`); crate `kf-engine` + `kf engine`, paridade em `test_kf_engine_paridade.py` |
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
-| `kaizen_hooks.py` | rust | 63721dbaca991fa20aac41423c07b6a2a3fdc255a3022f3749f5e4c89ab250e1 | portado em `kf hooks fire` (crate `kf-orq`, paridade 13 casos: `core/scripts/test_orq_hooks_paridade.py`; o bloco `usage:` do argparse não é replicado, só a linha `error:`); `.py` é shim `kf_shim` |
 | `kf_errlog.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 22 scripts (`kf_errlog.instalar`) (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_erros.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 6 módulos (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | rust | 81b36e4c14f454beb1da5892e3197ae93a92325a3c09265429b5f67e896e0545 | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `.py` removido, só `kf` (adapter PreToolUse chama `kf guard` direto, sem shim nem fallback) |
 | `kf_nomes.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 4 módulos de painéis (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_painel_hook.py` | rust | adc87aa3a60c2ca809d311c89fa996cb41b6d0ffdba1e2649bf0b010c257555b | portado em `kf kf-painel-hook` (crate `kf-painel`, hook stdin sem CLI; paridade 17 casos: `test_kf_painel_parity.py`); o `.py` fica no core para `test_kf_painel_hook.py` e para o adapter (`adapters/claude/index.js` chama o `.py`, string congelada por `test_e2e_kaizen_pacote.py`); sem shim |
 | `kf_quality.py` | python |  |  |
 | `kf_shim.py` | python |  | delegação `.py` → `kf` com fallback Python (usada pelos scripts `rust`) |
 | `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |
 | `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
-| `kf_release.py` | rust | 3e5c3b5e5dd23ac5e30e624d86173d7fb3e370d171db98d52bb4af0d8358968d | portado em `kf release plan, prepare, publish` (crate `kf-orq`, paridade 15 casos com repos git reais e `gh` falso: `core/scripts/test_orq_release_paridade.py`); `.py` é shim `kf_shim` |
 | `kf_ship_testes_guard.py` | python |  |  |
 | `kf_version.py` | rust | cce2e4bcd9bbe32de9037ae931345100665f5446d7f268b1a9c637912652b83a | portado em `kf version` (`kf-core`); paridade pelo canário `test_parity.py::test_caso_version_py_vs_kf_real` (1 caso: a função só lê `package.json`); `KF_RS=version`; `.py` é shim `kf_shim` |
 | `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard, handoff e handoff_resume (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
-| `michi-checkpoint.py` | rust | 1b4004ab9884405ebaa8c6b2a19e04684a794348f43e7465c31332d20c750ff7 | portado em `kf michi-checkpoint` (crate `kf-michi`, paridade 24 cenários em repos git reais: rc, stdout, store e árvore); `KF_RS=michi-checkpoint`; `.py` é shim `kf_shim` |
 | `modelos.py` | python |  | biblioteca: fica em Python (ADR 0009); crate `kf-modelos` (`pi_cmd`, `endpoint_env`, `contexto_efetivo`); só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  | orquestração de painéis (subprocess/WezTerm/tmux/herdr/background, ADR 0001); 40+ importadores em caminho quente; fica Python, ver `docs/contratos-orquestracao.md` |
 | `parity.py` | python |  |  |
 | `plan-validate.py` | rust | 016e54b3f9ed4c57f935e653d36b4b2dd03d7f4b3c4afafafc12c090bce8f78e | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
 | `pr_fechar.py` | rust | 0c7e7dde0c3a6efd68d9bbf907faa1e996949d76375932fcf89b0e2b3ea50382 | portado em `kf pr-fechar` (crate `kf-orq`; gates do perfil e `bloqueado`; gates do perfil e `bloqueado` nativos; testes portados para `cargo` (19) e `core/scripts/test_pr_fechar_cli.py`; `.py` removido |
-| `pr_watch.py` | rust | e7028fcb869382a8e763d516878d65752a9dab2ded55d75bfe1f6ea6110fb48b | portado em `kf pr-watch` (crate `kf-orq`, paridade 15 casos com `gh` falso no PATH: `core/scripts/test_orq_pr_watch_paridade.py`); `.py` é shim `kf_shim` |
 | `quality-ratchet.py` | rust | 7932a6bc4783f7dbceeeb4ccf421412bc317893322f94a951ddb4289301e2181 | portado em `kf quality-ratchet` (crate `kf-quality`, paridade 25 casos com ruff real); ruff/mypy/eslint/tsc/git por subprocess (`KF_PYTHON` escolhe o Python); `.py` removido |
 | `skill-cut.py` | rust | 4c44198aaa82f3da1500458c66470e1408de1e9102453776a896b293c2fecbc5 | portado em `kf skill-cut` (módulo `kf-doc::skill_cut`, paridade 21 casos congelados com conteúdo dos ficheiros); `.py` removido |
 | `sp-aprovar.py` | rust | 4548d5c072c5faf500a2d31fa74f100fc6b41fe6ea8167f9d449eb3c93bb120b | portado em `kf sp-aprovar` (módulo `kf-sp::sp_aprovar`; testes em `rust/kf/tests/sp_aprovar_execucao.rs`); `.py` removido |
@@ -104,7 +99,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_aprovacao.py` | python |  |  |
 | `sp_carregar.py` | python |  |  |
 | `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
-| `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado` e `kf_painel_hook` (caminho quente, sem fronteira de processo); fica Python (ADR 0009 §2) |
+| `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado` (caminho quente, sem fronteira de processo); fica Python (ADR 0009 §2) |
 | `sp_estado_migracao.py` | python |  |  |
 | `sp_testlib.py` | python |  |  |
 | `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |
@@ -114,7 +109,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_painel_estado.py` | python |  | biblioteca de leitura/escrita do estado de painel de SP, ~30 importadores em caminho quente e apoia-se nos locks de `sp_disco`; fica Python (ADR 0009 §2) |
 | `sp_progresso.py` | rust | 1582fa27a421f2de3e48a698929d29485293373724f1149fdb9aed2645e3f16d | portado em `kf-vault::spcore::sp_progresso` (10 testes + EC-037 UTF-8); `.py` removido |
 | `sp_validate_casos.py` | python |  | casos de contrato partilhados (.py / `kf`) de `sp-validate*` |
-| `tab-title.py` | python |  |  |
 | `wez.py` | python |  |  |
 
 ## Decisão final da orquestração

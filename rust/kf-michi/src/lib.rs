@@ -1,4 +1,4 @@
-//! `kf michi-checkpoint`: paridade com `core/scripts/michi-checkpoint.py` (save | restore | list).
+//! `kf michi-checkpoint`: checkpoint e rollback seguro do michi (save | restore | list).
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -457,7 +457,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => {
             return (
                 String::new(),
-                format!("michi-checkpoint.py: error: {e}\n"),
+                format!("kf michi-checkpoint: error: {e}\n"),
                 2,
             )
         }

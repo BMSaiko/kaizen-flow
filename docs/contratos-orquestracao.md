@@ -4,7 +4,7 @@ Contrato de cada grupo antes do porte para o binário `kf`: argv, stdout, rc, fi
 
 Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
-## Grupo hooks: `kaizen_hooks.py` → `kf hooks fire`
+## Grupo hooks: `kf hooks fire` (antes `kaizen_hooks.py`)
 
 - argv: `fire <evento> [--slug S] [--project P] [--de X] [--para Y] [--path P] [--phase all|pre|post]`; repo = `KAIZEN_REPO` (Rust: ou o diretório atual).
 - Contexto: env `KAIZEN_EVENT` + `KAIZEN_<CHAVE>` e JSON no stdin (`{"event": …, chaves por ordem slug, project, de, para, path}`, só as dadas).
@@ -31,7 +31,7 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 - `handoff_pane.py` é biblioteca sem CLI (`send_*`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend): só tem consumidores Python; sem consumidor Rust não há paridade `.py` vs `kf` a provar (regra do `herdr_ops`).
 - Só `handoff_spawn` poderia usar `kf-orq::herdr` já portado; reabrir quando `painel_backend` for consumido pelo Rust. Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1.
 
-## `kf_release.py` → `kf release` (`kf-orq/src/release.rs`)
+## `kf release` (antes `kf_release.py`) (`kf-orq/src/release.rs`)
 
 - argv: `plan [--repo D] [--data AAAA-MM-DD]` · `prepare [--repo D] [--gate CMD]... [--data D] [--base B]` · `publish [--repo D] [--base B] --confirmo`; uso inválido rc 2.
 - git/gh por processo (`git -C <repo>`, `gh pr create` com cwd = repo); gates com split estilo shlex (posix), sem shell.

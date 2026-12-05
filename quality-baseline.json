@@ -49,14 +49,7 @@
   "PLR0912": 1,
   "PLR0915": 1
  },
- "core/scripts/michi-checkpoint.py": {
-  "PLR0913": 1
- },
  "core/scripts/painel_backend.py": {
-  "PLR0913": 1
- },
- "core/scripts/pr_watch.py": {
-  "PLR0911": 1,
   "PLR0913": 1
  },
  "core/scripts/sp-autor.py": {

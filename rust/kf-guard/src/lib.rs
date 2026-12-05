@@ -315,8 +315,7 @@ fn git(s: &[String]) -> Option<String> {
             .any(|a| a.starts_with('+') || a == "--tags" || a == "--follow-tags")
     {
         return Some(
-            "push forçado/de tags é proibido (tag só por `kf_release.py publish --confirmo`)"
-                .into(),
+            "push forçado/de tags é proibido (tag só por `kf release publish --confirmo`)".into(),
         );
     }
     if sub == "tag"
@@ -327,7 +326,7 @@ fn git(s: &[String]) -> Option<String> {
             )
         })
     {
-        return Some("criar tag é decisão humana (`kf_release.py publish --confirmo`)".into());
+        return Some("criar tag é decisão humana (`kf release publish --confirmo`)".into());
     }
     None
 }

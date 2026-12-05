@@ -18,7 +18,6 @@ kf-bench.py
 kf_errlog.py
 kf_erros.py
 kf_nomes.py
-kf_painel_hook.py
 kf_ponte.py
 kf_quality.py
 kf_rust_latencia.py
@@ -47,5 +46,4 @@ sp_leitura.py
 sp_list_mod.py
 sp_painel_estado.py
 sp_validate_casos.py
-tab-title.py
 wez.py

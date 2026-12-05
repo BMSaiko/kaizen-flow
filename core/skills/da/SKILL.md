@@ -17,7 +17,7 @@ Executa um plano DP aprovado fase a fase. **Sem «feito» sem evidência (RC/out
 
 1. Plano com `status: APPROVED` e fases com `Done when`/`Gate`/`Risco` (`python -I scripts/plan-validate.py <plano>`, formato do `dp`).
 2. Ler do SP `perfil`, `max_tentativas`, `parar_se` (regras em `.claude/skills/michi/references/michi-perfis.md`; não copiar). Sem campos: `normal`.
-3. Worktree do SP e `python -I scripts/michi-checkpoint.py save --slug <SP>` **antes de cada fase com escrita**.
+3. Worktree do SP e `kf michi-checkpoint save --slug <SP>` **antes de cada fase com escrita**.
 
 ## Loop por passo
 
@@ -28,7 +28,7 @@ Anunciar → executar → verificar (reler o ficheiro alterado, menor teste) →
 `python -I scripts/da-stop.py <SP> --passo N.M --tentativas K --causa "<texto>" --proximo "<texto>"`:
 
 - rc 0: nova tentativa com outra hipótese, registada na `--causa`; repetir o mesmo comando sem mudar nada não conta como tentativa.
-- rc 1: **parar**. O relatório fixo `## Paragem DA` (Passo, Tentativas, Causa, Próximo passo) vai para `## Report modo auto` do SP. Reverter: `michi-checkpoint.py restore` (`michi-modo-auto.md` §Paragem). Não commita nem move para Done (`michi-modo-auto.md` §Paragem).
+- rc 1: **parar**. O relatório fixo `## Paragem DA` (Passo, Tentativas, Causa, Próximo passo) vai para `## Report modo auto` do SP. Reverter: `kf michi-checkpoint restore` (`michi-modo-auto.md` §Paragem). Não commita nem move para Done (`michi-modo-auto.md` §Paragem).
 
 Outros `parar_se` do perfil (ambiguidade, ficheiro fora de escopo, custo) também param, com o mesmo relatório.
 

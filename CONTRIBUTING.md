@@ -50,9 +50,9 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 
 ### Releasing
 
-1. `python core/scripts/kf_release.py plan` shows the version and the CHANGELOG entry (read-only).
-2. `kf_release.py prepare` opens the release PR with the gate proof; merge it only with CI green (`kf pr-fechar`).
-3. `kf_release.py publish --confirmo` (the maintainer, never an agent) tags and pushes `vX.Y.Z`; the `publish.yml` workflow publishes with provenance.
+1. `kf release plan` shows the version and the CHANGELOG entry (read-only).
+2. `kf release prepare` opens the release PR with the gate proof; merge it only with CI green (`kf pr-fechar`).
+3. `kf release publish --confirmo` (the maintainer, never an agent) tags and pushes `vX.Y.Z`; the `publish.yml` workflow publishes with provenance.
 
 ## Code layout
 

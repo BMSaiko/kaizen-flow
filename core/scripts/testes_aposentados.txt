@@ -65,3 +65,13 @@ core/scripts/test_ds_gates.py = 16
 core/scripts/test_sp_root_symlink.py = 1
 tests/core-consistency.test.js = 6
 tests/demo.test.js = 12
+core/scripts/test_pr_watch.py  # portado para kf-orq (cargo, golden do pr_watch.py removido) com o pr_watch.py
+core/scripts/test_orq_pr_watch_paridade.py  # paridade Python vs Rust: o Python foi removido
+core/scripts/test_kaizen_hooks.py  # portado para kf-orq (rust/kf-orq/tests/hooks.rs, golden do kaizen_hooks.py removido)
+core/scripts/test_orq_hooks_paridade.py  # paridade Python vs Rust: o Python foi removido
+core/scripts/test_kf_release.py  # portado para kf-orq (cargo, golden do kf_release.py removido) com o kf_release.py
+core/scripts/test_orq_release_paridade.py  # paridade Python vs Rust: o Python foi removido
+core/scripts/test_kf_painel_hook.py  # portado para kf-painel (cargo, testes unitários e golden test_kf_painel_parity.py) com o kf_painel_hook.py
+core/scripts/test_tab_title.py  # portado para kf-orq (cargo, tab_title::tests) com o tab-title.py
+core/scripts/test_michi_checkpoint.py  # portado para kf-michi (cargo, tests/checkpoint.rs) com o michi-checkpoint.py
+core/scripts/test_kf_michi_checkpoint_parity.py  # paridade Python vs Rust: o Python foi removido
