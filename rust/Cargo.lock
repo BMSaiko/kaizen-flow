@@ -413,6 +413,7 @@ dependencies = [
  "kf-pr",
  "kf-quality",
  "kf-sp",
+ "kf-test",
  "kf-vault",
  "kf-wt",
 ]
@@ -590,6 +591,14 @@ dependencies = [
  "regex",
  "serde_json",
  "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-test"
+version = "0.4.0"
+dependencies = [
+ "libc",
  "tempfile",
 ]
 
