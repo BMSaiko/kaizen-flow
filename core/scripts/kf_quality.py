@@ -41,7 +41,7 @@ def comando(etapa: str, repo: Path, base: str | None) -> tuple[list[str], dict[s
         "ratchet": (ratchet, {}),
         "strict": ([*ratchet, "--strict-lista"], {}),
         "strict-diff": ([*ratchet, "--diff", str(base)], {}),
-        "testes": ([shutil.which("node") or "node", str(repo / "bin" / "run-tests.js")], {"KAIZEN_COVERAGE": "1"}),
+        "testes": ([shutil.which("cargo") or "cargo", "run", "-q", "--manifest-path", str(repo / "rust" / "Cargo.toml"), "-p", "kf-testrun"], {"KAIZEN_COVERAGE": "1"}),
         "protegidos": ([py, str(AQUI / "kf_ship_testes_guard.py"), f"{base}..HEAD", "--repo", str(repo)], {}),
         "cobertura-diff": ([py, str(AQUI / "sp-cobertura-diff.py"), "--repo", str(repo), "--base", str(base)], {}),
     }

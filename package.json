@@ -39,7 +39,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node bin/run-tests.js",
+    "test": "cargo run -q --manifest-path rust/Cargo.toml -p kf-testrun",
     "lint": "eslint .",
     "typecheck": "tsc -p .",
     "quality:js": "kf quality-ratchet --so eslint && kf quality-ratchet --so tsc"

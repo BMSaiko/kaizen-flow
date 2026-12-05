@@ -94,7 +94,7 @@ def test_ferramenta_em_falta_falha_a_etapa(monkeypatch, repo):
 
 def test_comando_testes_liga_cobertura(repo):
     cmd, env = kq.comando("testes", repo, None)
-    assert cmd[-1].endswith("run-tests.js") and env == {"KAIZEN_COVERAGE": "1"}
+    assert cmd[-1] == "kf-testrun" and env == {"KAIZEN_COVERAGE": "1"}
 
 
 def test_added_lines_ignora_mnemonicprefix(repo):

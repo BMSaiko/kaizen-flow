@@ -14,10 +14,6 @@
  "bin/markers.js": {
   "eqeqeq": 1
  },
- "bin/run-tests.js": {
-  "no-empty": 1,
-  "tsc": 2
- },
  "catalog/kf_catalogo.py": {
   "PLR0913": 2
  },

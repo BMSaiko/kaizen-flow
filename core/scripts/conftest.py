@@ -90,6 +90,12 @@ def _sem_wezterm_real(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _sem_clone_real(monkeypatch, tmp_path_factory):
+    """O clone real `~/.kaizen-flow` (possivelmente sujo) não entra nos testes: `KAIZEN_FLOW_HOME` aponta para uma pasta vazia; quem testa o clone redefine-o com `monkeypatch.setenv`."""
+    monkeypatch.setenv("KAIZEN_FLOW_HOME", str(tmp_path_factory.mktemp("kf-home")))
+
+
+@pytest.fixture(autouse=True)
 def _cwd_isolado(monkeypatch, tmp_path_factory):
     """Fora de worktree de agente `sp-move` ignora claims: os testes nunca tocam em `.git/sb-claims` real."""
     monkeypatch.chdir(tmp_path_factory.mktemp("cwd"))
