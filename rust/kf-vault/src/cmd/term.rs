@@ -167,6 +167,64 @@ pub fn describe(a: &Action) -> String {
     )
 }
 
+pub fn execute(
+    actions: &[Action],
+    backend: &dyn kf_orq::pane_backend::Backend,
+    root: Option<&std::path::Path>,
+) -> (Vec<Action>, Vec<(Action, String)>) {
+    let rank = |k: &str| match k {
+        "fechar-painel" => 0,
+        "estado-orfao" => 1,
+        _ => 2,
+    };
+    let mut ordered: Vec<&Action> = actions.iter().collect();
+    ordered.sort_by_key(|a| rank(a.kind));
+    let (mut done, mut failed) = (Vec::new(), Vec::new());
+    for a in ordered {
+        let result: Result<(), String> = match a.kind {
+            "fechar-painel" => backend
+                .close(a.target.as_deref().unwrap_or(""))
+                .map(|_| ())
+                .map_err(|e| e.to_string()),
+            "estado-orfao" => kf_sp::painel_estado::transition(
+                a.slug.as_deref().unwrap_or(""),
+                "bloqueado",
+                Some("painel morto (kaizen term limpar)"),
+                Some(&a.queue),
+                root,
+                None,
+                false,
+                &Vec::new(),
+            )
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
+            _ => kf_sp::painel_estado::remove_queue(&a.queue, root)
+                .map(|_| ())
+                .map_err(|e| e.to_string()),
+        };
+        match result {
+            Ok(()) => done.push(a.clone()),
+            Err(e) => failed.push((a.clone(), e)),
+        }
+    }
+    (done, failed)
+}
+
+pub fn dirty(worktree: Option<&str>) -> Option<bool> {
+    let wt = worktree?;
+    if !std::path::Path::new(wt).is_dir() {
+        return Some(false);
+    }
+    let out = std::process::Command::new("git")
+        .args(["-C", wt, "status", "--porcelain"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(!out.stdout.iter().all(u8::is_ascii_whitespace))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,5 +303,71 @@ mod tests {
         let (acts, prot) = plan(&q, &alive(&["1"]), None, &unknown);
         assert!(acts.is_empty());
         assert_eq!(prot[0].reason, "worktree não verificada");
+    }
+
+    struct Fake {
+        closed: std::cell::RefCell<Vec<String>>,
+    }
+
+    impl kf_orq::pane_backend::Backend for Fake {
+        fn name(&self) -> &'static str {
+            "fake"
+        }
+        fn open(
+            &self,
+            _: &[String],
+            _: &str,
+            _: Option<&str>,
+        ) -> kf_orq::pane_backend::Result<String> {
+            Ok(String::new())
+        }
+        fn list(
+            &self,
+        ) -> kf_orq::pane_backend::Result<std::collections::BTreeMap<String, Option<String>>>
+        {
+            Ok(Default::default())
+        }
+        fn close(&self, id: &str) -> kf_orq::pane_backend::Result<bool> {
+            self.closed.borrow_mut().push(id.to_string());
+            Ok(true)
+        }
+        fn screen(&self, _: &str) -> String {
+            String::new()
+        }
+    }
+
+    #[test]
+    fn execute_closes_panes_first_and_reports_failures() {
+        let fake = Fake {
+            closed: Default::default(),
+        };
+        let acts = vec![
+            Action {
+                kind: "remover-fila",
+                slug: None,
+                queue: "".into(),
+                target: None,
+                reason: String::new(),
+            },
+            Action {
+                kind: "fechar-painel",
+                slug: Some("a".into()),
+                queue: "q".into(),
+                target: Some("7".into()),
+                reason: String::new(),
+            },
+        ];
+        let (done, failed) = execute(&acts, &fake, None);
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].kind, "fechar-painel");
+        assert_eq!(fake.closed.borrow().as_slice(), ["7"]);
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].0.kind, "remover-fila");
+    }
+
+    #[test]
+    fn dirty_missing_dir_is_clean_and_none_is_unknown() {
+        assert_eq!(dirty(Some("/nonexistent-kf-wt")), Some(false));
+        assert_eq!(dirty(None), None);
     }
 }
