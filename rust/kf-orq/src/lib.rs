@@ -5,6 +5,7 @@ pub mod herdr;
 pub mod hooks;
 pub mod pane_backend;
 pub mod pane_background;
+pub mod pane_cli;
 pub mod pr_fechar;
 pub mod pr_watch;
 pub mod proc;

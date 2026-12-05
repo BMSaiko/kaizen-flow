@@ -158,6 +158,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("pane") => {
+            let (out, err, rc) = kf_orq::pane_cli::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("term-ls") => {
             let (out, err, rc) = kf_orq::term_ls::run(&args[1..]);
             print!("{out}");
