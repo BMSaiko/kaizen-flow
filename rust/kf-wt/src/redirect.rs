@@ -238,7 +238,7 @@ mod tests {
         let root = vault(t.path(), true, "");
         let program = fake_program(t.path());
         let out = t.path().join("out.txt");
-        let rc = redirect(&root, "s", &program, &[]);
+        let rc = redirect_in(&root, "s", &program, &[], false);
         assert_eq!(rc, Some(7));
         let wt = worktree_of_sp(&root, "s").unwrap();
         let lines: Vec<String> = fs::read_to_string(&out)
@@ -264,7 +264,7 @@ mod tests {
         let root = vault(t.path(), true, "repo: other\n");
         let program = fake_program(t.path());
         let out = t.path().join("out.txt");
-        assert_eq!(redirect(&root, "s", &program, &[]), Some(7));
+        assert_eq!(redirect_in(&root, "s", &program, &[], false), Some(7));
         let lines: Vec<String> = fs::read_to_string(&out)
             .unwrap()
             .lines()
@@ -283,7 +283,7 @@ mod tests {
         let program = fake_program(t.path());
         let out = t.path().join("out.txt");
         let here = canon(&std::env::current_dir().unwrap());
-        assert_eq!(redirect(&root, "s", &program, &[]), Some(7));
+        assert_eq!(redirect_in(&root, "s", &program, &[], false), Some(7));
         let first = fs::read_to_string(&out).unwrap();
         assert_eq!(canon(Path::new(first.lines().next().unwrap())), here);
     }
@@ -293,7 +293,7 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let root = vault(t.path(), false, "");
         let program = fake_program(t.path());
-        assert_eq!(redirect(&root, "s", &program, &[]), Some(7));
+        assert_eq!(redirect_in(&root, "s", &program, &[], false), Some(7));
         let wt = worktree_of_sp(&root, "s").unwrap();
         assert!(wt.join("knowledge/projects/p/sp/Doing/s.md").is_file());
         assert!(!root.join("knowledge/projects/p/sp/Doing/s.md").exists());
@@ -304,6 +304,6 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let root = vault(t.path(), true, "");
         fs::create_dir_all(t.path().join("code-wt/sb-s")).unwrap();
-        assert_eq!(redirect(&root, "s", Path::new("/bin/true"), &[]), Some(2));
+        assert_eq!(redirect_in(&root, "s", Path::new("/bin/true"), &[], false), Some(2));
     }
 }

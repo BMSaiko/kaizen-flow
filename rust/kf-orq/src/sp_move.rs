@@ -881,10 +881,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return kf_doc::run_move(&doc_args);
     }
     let explicit_root = a.get("root").map(PathBuf::from);
-    let repo = match repo_root() {
-        Some(t) => t,
-        None => match &explicit_root {
-            Some(r) => r.clone(),
+    let repo = match &explicit_root {
+        Some(r) => Some(PathBuf::from(git_line(r, &["rev-parse", "--show-toplevel"])))
+            .filter(|t| !t.as_os_str().is_empty())
+            .unwrap_or_else(|| r.clone()),
+        None => match repo_root() {
+            Some(t) => t,
             None => {
                 return (
                     "kf sp-move: not inside a git repository (use --root)\n".to_string(),

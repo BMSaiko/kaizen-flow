@@ -92,6 +92,52 @@ fn doing_claims_done_releases_and_other_agent_is_refused() {
 }
 
 #[test]
+fn explicit_root_ignores_kf_root_when_deciding_claims() {
+    let base = std::env::temp_dir().join(format!("kf-sp-move-envroot-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let main = base.join("main");
+    std::fs::create_dir_all(main.join("vault/atlas/sp/TODO")).unwrap();
+    std::fs::write(
+        main.join("vault/atlas/sp/TODO/abc.md"),
+        "---\nstatus: TODO\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: abc\nproject: atlas\n---\nx\n",
+    )
+    .unwrap();
+    git(&main, &["init", "-q", "-b", "master"]);
+    git(&main, &["config", "user.email", "t@t"]);
+    git(&main, &["config", "user.name", "t"]);
+    git(&main, &["add", "-A"]);
+    git(&main, &["commit", "-q", "-m", "init"]);
+    let wt = base.join("wt");
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/env",
+            wt.to_str().unwrap(),
+        ],
+    );
+    let decoy = base.join("decoy");
+    std::fs::create_dir_all(decoy.join("scripts")).unwrap();
+    std::fs::write(decoy.join("scripts/sb-agent.py"), "").unwrap();
+    let root = wt.join("vault").display().to_string();
+    let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN")
+        .env("KF_ROOT", &decoy)
+        .current_dir(&wt)
+        .args(["sp-move", "--root", &root, "abc", "doing"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert_eq!(out.status.code().unwrap(), 0, "{err}");
+    assert!(wt.join("vault/atlas/sp/Doing/abc.md").exists(), "{err}");
+    assert!(!main.join(".git/sb-claims/abc.lock").exists(), "{err}");
+}
+
+#[test]
 fn doing_outside_a_worktree_needs_no_claim() {
     let (main, _, _) = setup("main");
     let root = main.join("vault").display().to_string();
