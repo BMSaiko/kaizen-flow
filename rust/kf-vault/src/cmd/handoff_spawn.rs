@@ -816,7 +816,7 @@ mod tests {
     const CFG: &str = r#"{"papeis":{"michi-exec":{"model":"claude-haiku-5-5","effort":"low"},"michi-complexo":{"model":"claude-opus-5-5","effort":"medium"}},"michi_modelo":{"default":"michi-exec","complexo":"michi-complexo"},"endpoints":{"local":{"base_url":"http://127.0.0.1:9000","models":{"claude-haiku-5-5":"modelo-local"}},"mau":{"base_url":"http://0.0.0.0:9000"}}}"#;
     const FLAGS: [&str; 5] = ["claude", "--model", "claude-haiku-5-5", "--effort", "low"];
 
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    fn ports(cfg: Option<&str>, endpoint: Option<&str>) -> (RealPorts, std::path::PathBuf) {
         let root = std::env::temp_dir().join(format!(
             "kf-spawn-test-{}-{:?}",
             std::process::id(),
