@@ -1,4 +1,4 @@
-//! `kf ask-timeout pre|post|watch`: sem resposta em `ASK_TIMEOUT_S`, escolhe a opção recomendada.
+//! `kf ask-timeout pre|post|watch|guard|reset`: sem resposta em `ASK_TIMEOUT_S`, escolhe a opção recomendada.
 //! Referência: `scripts/ask-timeout.py`. rc 0 sempre.
 
 use std::io::{Read, Write};
@@ -10,6 +10,9 @@ use crate::json::{self, Json};
 use crate::loops;
 
 const DEFEITO_S: i64 = 60;
+const AUTO_DEFAULT_S: i64 = 1;
+const GUARD_MAX_S: u64 = 21600;
+const INTERRUPT_MARKERS: &[&str] = &["Interrupted"];
 const PASSO_S: i64 = 1;
 const RODAPE: &[&str] = &["Enter to select", "Esc to cancel"];
 const REVISAO: &[&str] = &["Review your answers", "Submit answers"];
@@ -27,6 +30,67 @@ fn prazo() -> i64 {
         .and_then(|v| v.parse::<i64>().ok())
         .map(|v| v.max(0))
         .unwrap_or(DEFEITO_S)
+}
+
+fn auto_seconds() -> i64 {
+    std::env::var("ASK_AUTO_S")
+        .ok()
+        .and_then(|v| v.parse::<i64>().ok())
+        .map(|v| v.max(0))
+        .unwrap_or(AUTO_DEFAULT_S)
+}
+
+fn effective_deadline(base: i64, auto_on: bool, auto_s: i64) -> i64 {
+    if base == 0 {
+        0
+    } else if auto_on {
+        auto_s
+    } else {
+        base
+    }
+}
+
+fn safe_name(raw: &str) -> String {
+    raw.chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+fn auto_flag_path(dir: &std::path::Path, pane: &str) -> PathBuf {
+    dir.join(format!("auto-{}", safe_name(pane)))
+}
+
+fn auto_flag_on(dir: &std::path::Path, pane: &str) -> bool {
+    auto_flag_path(dir, pane).exists()
+}
+
+fn auto_flag_set(dir: &std::path::Path, pane: &str, on: bool) {
+    let path = auto_flag_path(dir, pane);
+    if on {
+        let _ = std::fs::create_dir_all(dir);
+        let _ = std::fs::write(path, "");
+    } else {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+fn interrupt_count(screen: &str) -> usize {
+    INTERRUPT_MARKERS
+        .iter()
+        .map(|m| screen.matches(m).count())
+        .sum()
+}
+
+enum Outcome {
+    Elapsed,
+    Answered,
+    Escaped,
 }
 
 /// `(tipo, painel)` do terminal atual, ou `None`.
@@ -115,17 +179,7 @@ fn cmd_titulo(tipo: &str, painel: &str, texto: Option<&str>) -> Option<Vec<Strin
 
 /// `marca(tool_use_id)`.
 fn marca(tool_use_id: &str) -> PathBuf {
-    let safe: String = tool_use_id
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    marcas_dir().join(format!("{safe}.done"))
+    marcas_dir().join(format!("{}.done", safe_name(tool_use_id)))
 }
 
 /// Corre um comando sem janela; `None` se falha.
@@ -146,6 +200,7 @@ struct Plano {
     textos: Vec<String>,
     rec: String,
     enters: usize,
+    auto: bool,
 }
 
 impl Plano {
@@ -161,6 +216,7 @@ impl Plano {
             ),
             ("rec", Json::Str(self.rec.clone())),
             ("enters", Json::Int(self.enters as i64)),
+            ("auto", Json::Bool(self.auto)),
         ])
     }
 }
@@ -176,10 +232,12 @@ fn plano(payload: &Json) -> Option<Plano> {
         .and_then(Json::as_str)
         .unwrap_or("");
     let (tipo, painel) = terminal()?;
-    let prazo = prazo();
-    if perguntas.is_empty() || tid.is_empty() || prazo == 0 {
+    let base = prazo();
+    if perguntas.is_empty() || tid.is_empty() || base == 0 {
         return None;
     }
+    let auto = auto_flag_on(&marcas_dir(), &painel);
+    let prazo = effective_deadline(base, auto, auto_seconds());
     if perguntas.iter().any(|q| {
         q.get("multiSelect")
             .is_some_and(|b| matches!(b, Json::Bool(true)))
@@ -219,6 +277,7 @@ fn plano(payload: &Json) -> Option<Plano> {
         textos,
         rec,
         enters,
+        auto,
     })
 }
 
@@ -239,7 +298,7 @@ fn no_ecra(ecra: &str, textos: &[String]) -> bool {
 }
 
 /// `com_contador()`: cópia do input com «⏱ N s → <recomendada>» no fim de cada pergunta.
-fn com_contador(tool_input: &Json, prazo_s: i64) -> Json {
+fn com_contador(tool_input: &Json, prazo_s: i64, auto: bool) -> Json {
     let mut novo = match tool_input.clone() {
         Json::Obj(p) => p,
         _ => Vec::new(),
@@ -260,8 +319,13 @@ fn com_contador(tool_input: &Json, prazo_s: i64) -> Json {
                 .and_then(|o| o.get("label"))
                 .and_then(Json::as_str)
                 .unwrap_or("1.ª opção");
+            let tag = if auto {
+                format!("⚡ auto → {rec}")
+            } else {
+                format!("⏱ {prazo_s} s → {rec}")
+            };
             let texto = format!(
-                "{} ⏱ {prazo_s} s → {rec}",
+                "{} {tag}",
                 q.get("question").and_then(Json::as_str).unwrap_or("")
             );
             let mut campos = match q.clone() {
@@ -280,29 +344,33 @@ fn com_contador(tool_input: &Json, prazo_s: i64) -> Json {
 }
 
 /// `contar()`: espera o prazo a atualizar o título; para cedo se a pergunta for respondida.
-fn contar(p: &Plano) -> bool {
+fn contar(p: &Plano) -> Outcome {
     let mut resta = p.prazo;
     let mut visto = false;
     while resta > 0 {
         if marca(&p.id).exists() {
-            return false;
+            return Outcome::Answered;
         }
         if let Some(ecra) = correr(&cmd_ler(p.tipo, &p.painel)) {
             if no_ecra(&ecra, &p.textos) {
                 visto = true;
             } else if visto {
-                return false; // Esc no diálogo não dispara o `post`
+                return Outcome::Escaped;
             }
         }
-        if let Some(cmd) = cmd_titulo(p.tipo, &p.painel, Some(&format!("⏱ {resta} s → {}", p.rec)))
-        {
+        let label = if p.auto {
+            format!("⚡ auto → {}", p.rec)
+        } else {
+            format!("⏱ {resta} s → {}", p.rec)
+        };
+        if let Some(cmd) = cmd_titulo(p.tipo, &p.painel, Some(&label)) {
             let _ = correr(&cmd);
         }
         let passo = PASSO_S.min(resta);
         std::thread::sleep(Duration::from_secs(passo as u64));
         resta -= passo;
     }
-    true
+    Outcome::Elapsed
 }
 
 fn enviar_teclas(p: &Plano) -> i32 {
@@ -323,8 +391,26 @@ fn enviar_teclas(p: &Plano) -> i32 {
 }
 
 fn vigiar(p: &Plano) {
-    if contar(p) {
-        let _ = enviar_teclas(p);
+    let dir = marcas_dir();
+    match contar(p) {
+        Outcome::Elapsed => {
+            if !p.auto {
+                auto_flag_set(&dir, &p.painel, true);
+                launch(
+                    "guard",
+                    &json::dumps(
+                        &crate::cmd::context_guard::obj(vec![
+                            ("tipo", Json::Str(p.tipo.into())),
+                            ("painel", Json::Str(p.painel.clone())),
+                        ]),
+                        false,
+                    ),
+                );
+            }
+            let _ = enviar_teclas(p);
+        }
+        Outcome::Escaped => auto_flag_set(&dir, &p.painel, false),
+        Outcome::Answered => {}
     }
     if let Some(cmd) = cmd_titulo(p.tipo, &p.painel, None) {
         let _ = correr(&cmd);
@@ -344,10 +430,38 @@ fn ler_stdin() -> Json {
     .unwrap_or(Json::Obj(Vec::new()))
 }
 
-/// Lança o vigia destacado (sobrevive ao hook); `setsid` no Unix, spawn direto no resto.
-fn lancar_vigia(json: &str) {
+fn guard(tipo: &str, painel: &str) {
+    let dir = marcas_dir();
+    let read = |t: &str, p: &str| correr(&cmd_ler(t, p));
+    let mut baseline = read(tipo, painel).map(|s| interrupt_count(&s)).unwrap_or(0);
+    let started = std::time::Instant::now();
+    while auto_flag_on(&dir, painel) {
+        if started.elapsed().as_secs() > GUARD_MAX_S {
+            auto_flag_set(&dir, painel, false);
+            return;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        match read(tipo, painel) {
+            None => {
+                auto_flag_set(&dir, painel, false);
+                return;
+            }
+            Some(screen) => {
+                let n = interrupt_count(&screen);
+                if n > baseline {
+                    auto_flag_set(&dir, painel, false);
+                    return;
+                }
+                baseline = n;
+            }
+        }
+    }
+}
+
+/// Lança um modo destacado (sobrevive ao hook); `setsid` no Unix, spawn direto no resto.
+fn launch(mode: &str, json: &str) {
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("kf"));
-    let args = ["ask-timeout", "watch", json];
+    let args = ["ask-timeout", mode, json];
     let base = || {
         let mut c = Command::new(&exe);
         c.args(args)
@@ -409,8 +523,25 @@ pub fn run(args: &[String]) -> u8 {
                     .unwrap_or("1.ª opção")
                     .to_string(),
                 enters: p.get("enters").and_then(Json::as_i64).unwrap_or(0) as usize,
+                auto: matches!(p.get("auto"), Some(Json::Bool(true))),
             };
             vigiar(&plano);
+        }
+        return 0;
+    }
+    if modo == "guard" {
+        if let Some(p) = args.get(1).and_then(|j| json::parse(j).ok()) {
+            let tipo = p.get("tipo").and_then(Json::as_str).unwrap_or("herdr");
+            let painel = p.get("painel").and_then(Json::as_str).unwrap_or("");
+            if !painel.is_empty() {
+                guard(tipo, painel);
+            }
+        }
+        return 0;
+    }
+    if modo == "reset" {
+        if let Some((_, painel)) = terminal() {
+            auto_flag_set(&marcas_dir(), &painel, false);
         }
         return 0;
     }
@@ -426,10 +557,11 @@ pub fn run(args: &[String]) -> u8 {
     }
     if modo == "pre" {
         if let Some(p) = plano(&payload) {
-            lancar_vigia(&json::dumps(&p.json(), false));
+            launch("watch", &json::dumps(&p.json(), false));
             let novo = com_contador(
                 payload.get("tool_input").unwrap_or(&Json::Obj(Vec::new())),
                 p.prazo,
+                p.auto,
             );
             let out = crate::cmd::context_guard::obj(vec![(
                 "hookSpecificOutput",
@@ -443,4 +575,68 @@ pub fn run(args: &[String]) -> u8 {
         }
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ask-timeout-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn deadline_uses_auto_seconds_when_flag_on() {
+        assert_eq!(effective_deadline(60, false, 1), 60);
+        assert_eq!(effective_deadline(60, true, 1), 1);
+        assert_eq!(effective_deadline(60, true, 0), 0);
+    }
+
+    #[test]
+    fn deadline_zero_disables_everything() {
+        assert_eq!(effective_deadline(0, true, 1), 0);
+        assert_eq!(effective_deadline(0, false, 1), 0);
+    }
+
+    #[test]
+    fn flag_roundtrip_and_pane_isolation() {
+        let dir = temp_dir("flag");
+        assert!(!auto_flag_on(&dir, "p1"));
+        auto_flag_set(&dir, "p1", true);
+        assert!(auto_flag_on(&dir, "p1"));
+        assert!(!auto_flag_on(&dir, "p2"));
+        auto_flag_set(&dir, "p1", false);
+        assert!(!auto_flag_on(&dir, "p1"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn flag_path_sanitizes_pane_id() {
+        let dir = PathBuf::from("/x");
+        assert_eq!(auto_flag_path(&dir, "%12"), PathBuf::from("/x/auto-_12"));
+    }
+
+    #[test]
+    fn interrupt_count_counts_markers() {
+        assert_eq!(interrupt_count("nothing here"), 0);
+        assert_eq!(
+            interrupt_count("Interrupted · What should Claude do instead?\n... Interrupted"),
+            2
+        );
+    }
+
+    #[test]
+    fn counter_label_switches_in_auto_mode() {
+        let input = json::parse(
+            r#"{"questions":[{"question":"Q?","options":[{"label":"Yes"},{"label":"No"}]}]}"#,
+        )
+        .unwrap();
+        let normal = json::dumps(&com_contador(&input, 60, false), false);
+        let auto = json::dumps(&com_contador(&input, 1, true), false);
+        assert!(normal.contains("⏱ 60 s → Yes"));
+        assert!(auto.contains("⚡ auto → Yes"));
+        assert!(!auto.contains("⏱"));
+    }
 }
