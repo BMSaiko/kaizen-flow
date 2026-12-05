@@ -299,11 +299,188 @@ fn usage_marker() -> String {
     USAGE_MARK.to_string()
 }
 
+fn pane_open(sys: &dyn Sys, args: &[String]) -> Res<i32> {
+    let (head, prog): (&[String], &[String]) = match args.iter().position(|a| a == "--") {
+        Some(i) => (&args[..i], &args[i + 1..]),
+        None => (args, &[]),
+    };
+    let mut nome: Option<&str> = None;
+    let mut cwd: Option<&str> = None;
+    let mut new_window = false;
+    let mut i = 0;
+    while i < head.len() {
+        match head[i].as_str() {
+            "--new-window" => new_window = true,
+            "--cwd" => {
+                i += 1;
+                cwd = Some(head.get(i).ok_or_else(usage_marker)?);
+            }
+            a if a.starts_with('-') && a.len() > 1 => return Err(usage_marker()),
+            a => {
+                if nome.is_some() {
+                    return Err(usage_marker());
+                }
+                nome = Some(a);
+            }
+        }
+        i += 1;
+    }
+    let nome = nome.ok_or_else(usage_marker)?;
+    let mut cmd: Vec<&str> = vec!["spawn"];
+    if new_window {
+        cmd.push("--new-window");
+    }
+    if let Some(c) = cwd.filter(|c| !c.is_empty()) {
+        cmd.push("--cwd");
+        cmd.push(c);
+    }
+    if !prog.is_empty() {
+        cmd.push("--");
+        cmd.extend(prog.iter().map(String::as_str));
+    }
+    let out = run_cli(sys, &cmd)?;
+    let pid = out.trim();
+    if pid.is_empty() || !pid.chars().all(|c| c.is_ascii_digit()) {
+        return Err(format!("spawn não devolveu um id: {}", py_repr(pid)));
+    }
+    run_cli(sys, &["set-tab-title", "--pane-id", pid, nome])?;
+    sys.out(&format!("{pid}\n"));
+    Ok(0)
+}
+
+fn py_repr(s: &str) -> String {
+    if s.contains('\'') && !s.contains('"') {
+        format!("\"{s}\"")
+    } else {
+        format!("'{}'", s.replace('\'', "\\'"))
+    }
+}
+
+fn resolve(sys: &dyn Sys, nome: &str) -> Res<i64> {
+    let panes = list_panes(sys)?;
+    resolve_pane(nome, &panes)
+}
+
+fn pane_focus(sys: &dyn Sys, args: &[String]) -> Res<i32> {
+    let [nome] = args else {
+        return Err(usage_marker());
+    };
+    if nome.starts_with('-') && nome.len() > 1 {
+        return Err(usage_marker());
+    }
+    let id = resolve(sys, nome)?;
+    run_cli(sys, &["activate-pane", "--pane-id", &id.to_string()])?;
+    Ok(0)
+}
+
+fn pane_kill(sys: &dyn Sys, args: &[String]) -> Res<i32> {
+    let mut nome: Option<&str> = None;
+    let mut force = false;
+    for a in args {
+        match a.as_str() {
+            "--force" => force = true,
+            x if x.starts_with('-') && x.len() > 1 => return Err(usage_marker()),
+            x => {
+                if nome.is_some() {
+                    return Err(usage_marker());
+                }
+                nome = Some(x);
+            }
+        }
+    }
+    let nome = nome.ok_or_else(usage_marker)?;
+    let id = resolve(sys, nome)?;
+    if !force && sys.env("WEZTERM_PANE").as_deref() == Some(id.to_string().as_str()) {
+        return Err(format!("o painel {id} é este; usar --force para o fechar"));
+    }
+    run_cli(sys, &["kill-pane", "--pane-id", &id.to_string()])?;
+    Ok(0)
+}
+
 fn pane(sys: &dyn Sys, args: &[String]) -> Res<i32> {
     match args.first().map(String::as_str) {
         Some("ls") => pane_ls(sys, &args[1..]),
+        Some("open") => pane_open(sys, &args[1..]),
+        Some("focus") => pane_focus(sys, &args[1..]),
+        Some("kill") => pane_kill(sys, &args[1..]),
         _ => Err(usage_marker()),
     }
+}
+
+fn send(sys: &dyn Sys, args: &[String]) -> Res<i32> {
+    let mut nome: Option<&str> = None;
+    let mut enter = false;
+    let mut texto: Vec<&str> = vec![];
+    for a in args {
+        if a == "--enter" {
+            enter = true;
+        } else if nome.is_none() {
+            if a.starts_with('-') && a.len() > 1 {
+                return Err(usage_marker());
+            }
+            nome = Some(a);
+        } else {
+            texto.push(a);
+        }
+    }
+    let nome = nome.ok_or_else(usage_marker)?;
+    if texto.is_empty() {
+        return Err(usage_marker());
+    }
+    let mut t = if texto == ["-"] {
+        sys.stdin_all()
+    } else {
+        texto.join(" ")
+    };
+    let id = resolve(sys, nome)?;
+    if enter {
+        t.push('\r');
+    }
+    run_cli(sys, &["send-text", "--no-paste", "--pane-id", &id.to_string(), &t])?;
+    Ok(0)
+}
+
+fn read(sys: &dyn Sys, args: &[String]) -> Res<i32> {
+    let mut nome: Option<&str> = None;
+    let mut lines: i64 = 50;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--lines" => {
+                i += 1;
+                lines = args
+                    .get(i)
+                    .and_then(|v| v.parse().ok())
+                    .ok_or_else(usage_marker)?;
+            }
+            x if x.starts_with('-') && x.len() > 1 && x.parse::<i64>().is_err() => {
+                return Err(usage_marker())
+            }
+            x => {
+                if nome.is_some() {
+                    return Err(usage_marker());
+                }
+                nome = Some(x);
+            }
+        }
+        i += 1;
+    }
+    let nome = nome.ok_or_else(usage_marker)?;
+    let id = resolve(sys, nome)?;
+    if lines < 1 {
+        return Err("--lines tem de ser >= 1".into());
+    }
+    let out = run_cli(
+        sys,
+        &["get-text", "--pane-id", &id.to_string(), "--start-line", &(-lines).to_string()],
+    )?;
+    let mut ls: Vec<&str> = out.lines().map(str::trim_end).collect();
+    while ls.last().is_some_and(|l| l.is_empty()) {
+        ls.pop();
+    }
+    let keep = ls.len().saturating_sub(lines as usize);
+    sys.out(&format!("{}\n", ls[keep..].join("\n")));
+    Ok(0)
 }
 
 pub fn run_with(sys: &dyn Sys, args: &[String]) -> i32 {
@@ -318,6 +495,8 @@ pub fn run_with(sys: &dyn Sys, args: &[String]) -> i32 {
     let rest = &args[1..];
     let res = match cmd {
         "pane" => pane(sys, rest),
+        "send" => send(sys, rest),
+        "read" => read(sys, rest),
         _ => Err(usage_marker()),
     };
     match res {
