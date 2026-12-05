@@ -67,3 +67,5 @@ tests/core-consistency.test.js = 6
 tests/demo.test.js = 12
 core/scripts/test_pr_watch.py  # portado para kf-orq (cargo, golden do pr_watch.py removido) com o pr_watch.py
 core/scripts/test_orq_pr_watch_paridade.py  # paridade Python vs Rust: o Python foi removido
+core/scripts/test_kaizen_hooks.py  # portado para kf-orq (rust/kf-orq/tests/hooks.rs, golden do kaizen_hooks.py removido)
+core/scripts/test_orq_hooks_paridade.py  # paridade Python vs Rust: o Python foi removido

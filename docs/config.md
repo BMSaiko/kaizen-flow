@@ -66,7 +66,7 @@ The value is saved in `kaizen.config.json` (the file is created if missing) and 
 
 ## `kaizen-hooks.json`
 
-Optional, in the project root. Runs your own commands on workflow events. `python scripts/kaizen_hooks.py fire <event> --slug S --project P` reads the `hooks` list; invalid entries are dropped silently, and without the file nothing happens.
+Optional, in the project root. Runs your own commands on workflow events. `kf hooks fire <event> --slug S --project P` reads the `hooks` list; invalid entries are dropped silently, and without the file nothing happens.
 
 ```json
 {

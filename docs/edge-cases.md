@@ -32,7 +32,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-008 | The test phase command hangs | timeout recorded as a failed attempt in the story | testes-falha-90 | `por cobrir` |
 | EC-009 | An `sp-*` script raises an unexpected exception | the failure is appended to the local error log with script and type; rc != 0 | preflight-erros-ux | `core/scripts/test_kf_errlog.py::test_script_ligado_regista_erro_simulado` |
 | EC-010 | The error log cannot be written (read-only or missing folder) | logging fails silently and the script keeps its own rc | preflight-erros-ux | `core/scripts/test_kf_errlog.py::test_falha_de_escrita_e_silenciosa` |
-| EC-011 | A blocking workflow hook times out | the action is aborted before it changes anything | testes-falha-90 | `core/scripts/test_kaizen_hooks.py::test_timeout_bloqueante_aborta` |
+| EC-011 | A blocking workflow hook times out | the action is aborted before it changes anything | testes-falha-90 | `rust/kf-orq/tests/hooks.rs::hooks_golden_do_python_removido` |
 | EC-012 | The same gate keeps failing | after `max_tentativas` the run stops and asks instead of looping | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::sp_gates_modos_attempts_count_consecutive_failures` |
 | EC-013 | A script module fails while being imported by another | the half-loaded module is not left registered; the next import retries cleanly | testes-falha-90 | `core/scripts/test_sp_carregar.py::test_erro_no_modulo_nao_deixa_nome_registado` |
 | EC-052 | The name registry file is corrupted | it is recreated empty with a warning; panes keep working by id | testes-falha-90 | `core/scripts/test_kf_nomes.py::test_ficheiro_corrompido_recria_e_avisa` |
@@ -81,7 +81,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-027 | Lock file held by a dead process | the lock is recovered | testes-falha-90 | `core/scripts/test_sp_disco.py::test_bloqueio_recupera_lock_de_dono_morto` |
 | EC-028 | Lock file held by a live process | the lock is never stolen | testes-falha-90 | `core/scripts/test_sp_disco.py::test_bloqueio_nunca_apaga_lock_de_dono_vivo` |
 | EC-029 | Two panes or agents start the same story | the second claim is refused | resume-orfaos | `core/scripts/test_sp_resume_cli.py::test_ec_029_segundo_dono_e_recusado_com_o_painel` |
-| EC-030 | Workflow hooks config is corrupted | the config is ignored and the action goes on | testes-falha-90 | `core/scripts/test_kaizen_hooks.py::test_config_corrompida_ignorada` |
+| EC-030 | Workflow hooks config is corrupted | the config is ignored and the action goes on | testes-falha-90 | `rust/kf-orq/tests/hooks.rs::hooks_golden_do_python_removido` |
 | EC-031 | Pane state file is corrupted or its folder is missing | the pane hook never crashes the session | testes-falha-90 | `core/scripts/test_kf_painel_hook.py::test_raiz_inexistente_ou_json_corrompido_nao_rebenta` |
 | EC-032 | Phase journal missing or corrupted at resume | resume falls back to the last valid entry and says which one | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_032_linha_do_meio_invalida_vai_para_quarentena_e_reconstroi` |
 | EC-046 | Invalid request to a kaizen command or to the queue state (unknown slug or folder, invalid transition or phase, wrong option) | refused without writing; the message (EC format) says what is valid and the next command | preflight-erros-ux | `core/scripts/test_sp_estado_cli.py::test_recusas_do_estado_no_formato_ec` |

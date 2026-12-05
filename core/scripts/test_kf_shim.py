@@ -121,7 +121,7 @@ def test_recuar_se_erro_rc_nao_zero_devolve_none(com_bin, capfdbinary):
     assert capfdbinary.readouterr() == (b"", b"")
 
 
-SHIMS = ["context-budget", "context-guard", "da-stop", "doc-list", "doc-move", "dr-check", "kaizen_hooks",
+SHIMS = ["context-budget", "context-guard", "da-stop", "doc-list", "doc-move", "dr-check",
          "kf_release", "michi-checkpoint", "plan-validate",
          "sp-escalao", "sp-list", "sp-validate-hook", "sp-validate"]
 

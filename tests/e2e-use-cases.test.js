@@ -309,7 +309,7 @@ test("UC-024 kaizen-hooks.json corre um comando num evento", T, comSandbox({}, (
   const out = path.join(sb.dir, "evento.txt");
   const code = `import os,sys;open(r'${out}','w',encoding='utf-8').write(os.environ['KAIZEN_SLUG']+sys.stdin.read())`;
   sb.escrever("kaizen-hooks.json", JSON.stringify({ hooks: [{ event: "sp.created", cmd: `"${process.platform === "win32" ? "python" : "python3"}" -c "${code}"` }] }));
-  ok(sb.py("kaizen_hooks.py", "fire", "sp.created", "--slug", "abc"), "fire");
+  ok(sb.kf("hooks", "fire", "sp.created", "--slug", "abc"), "fire");
   const t = fs.readFileSync(out, "utf8");
   assert.ok(t.startsWith("abc"), t);
   assert.match(t, /"event": "sp.created"/);
