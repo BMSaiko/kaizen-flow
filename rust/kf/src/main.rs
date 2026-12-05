@@ -4,6 +4,11 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("sb-worktree") => ExitCode::from(kf_wt::sb_worktree::run(&args[1..])),
+        Some("herdr") => {
+            let (out, rc) = kf_orq::herdr_cli::run(&args[1..]);
+            println!("{out}");
+            ExitCode::from(rc as u8)
+        }
         Some("version") => {
             println!("{}", kf_core::version_json());
             ExitCode::SUCCESS
