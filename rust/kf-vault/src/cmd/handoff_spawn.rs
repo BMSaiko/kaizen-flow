@@ -71,6 +71,7 @@ pub trait Ports: Io {
     fn herdr_prompt(&mut self, pane: &str, text: &str) -> Result<(), HerdrError>;
     fn register(&mut self, backend: &str, slug: &str, pane: &str, cwd: &str) -> Option<String>;
     fn copy(&mut self, text: &str);
+    fn close_pane(&mut self, backend: &str, pane: &str) -> Result<(), String>;
     fn say(&mut self, line: &str);
 }
 
@@ -158,11 +159,12 @@ fn spawn_one<P: Ports>(
     p: &mut P,
     slug: &str,
     backend: &str,
+    cmd: &str,
     res: &mut Outcome,
 ) -> Result<(), String> {
     let wt = p.ensure_worktree(slug)?;
     res.worktree = Some(wt.clone());
-    let cmd = format!("/michi --auto {slug}");
+    let cmd = cmd.to_string();
     let claude = p.claude_cmd(slug);
     match backend {
         "clipboard" => p.say(&format!(
@@ -190,6 +192,17 @@ fn spawn_one<P: Ports>(
     }
     res.ok = true;
     Ok(())
+}
+
+pub fn spawn_command<P: Ports>(
+    p: &mut P,
+    slug: &str,
+    backend: &str,
+    cmd: &str,
+) -> Result<Outcome, String> {
+    let mut res = Outcome::new(slug);
+    spawn_one(p, slug, backend, cmd, &mut res)?;
+    Ok(res)
 }
 
 pub fn spawn<P: Ports>(
@@ -222,7 +235,7 @@ pub fn spawn<P: Ports>(
             continue;
         }
         let mut res = Outcome::new(slug);
-        match spawn_one(p, slug, backend, &mut res) {
+        match spawn_one(p, slug, backend, &format!("/michi --auto {slug}"), &mut res) {
             Ok(()) => {
                 if register && backend != "clipboard" {
                     if let Some(pane) = res.pane.clone() {
@@ -523,6 +536,18 @@ impl Ports for RealPorts {
         let _ = super::handoff_pane::copy_text(text);
     }
 
+    fn close_pane(&mut self, backend: &str, pane: &str) -> Result<(), String> {
+        let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(
+            Duration::from_secs(10),
+        ));
+        let opts = kf_orq::pane_backend::HerdrOptions {
+            max_panes: self.max_panes,
+            workspace_per_project: self.per_project,
+        };
+        let b = kf_orq::pane_backend::by_name(backend, runner, None, opts).map_err(|e| e.0)?;
+        b.close(pane).map(|_| ()).map_err(|e| e.0)
+    }
+
     fn say(&mut self, line: &str) {
         println!("{line}");
     }
@@ -627,6 +652,10 @@ mod tests {
         }
         fn copy(&mut self, t: &str) {
             self.copied.push(t.to_string());
+        }
+        fn close_pane(&mut self, b: &str, p: &str) -> Result<(), String> {
+            self.calls.push(format!("close {b} {p}"));
+            Ok(())
         }
         fn say(&mut self, l: &str) {
             self.said.push(l.to_string());

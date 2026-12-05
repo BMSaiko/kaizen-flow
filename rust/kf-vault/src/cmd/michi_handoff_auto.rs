@@ -1,5 +1,5 @@
+use crate::cmd::{handoff_pane, handoff_spawn};
 use crate::modelos;
-use std::process::Command;
 
 pub const HELP: &str = "kf michi-handoff-auto decide --sessao <model> [--contexto] [--handed] [--painel] [--em-subagent] | go <slug> [--auto]";
 pub const ROLE: &str = "michi-exec";
@@ -98,22 +98,57 @@ fn parse_decide(args: &[String]) -> Result<Decide, String> {
     Ok(d)
 }
 
-fn go_bridge(args: &[String]) -> u8 {
-    let script = crate::root::vault_root()
-        .join("scripts")
-        .join("michi_handoff_auto.py");
-    match Command::new("python")
-        .arg("-I")
-        .arg(script)
-        .arg("go")
-        .args(args)
-        .status()
-    {
-        Ok(s) => s.code().unwrap_or(1) as u8,
-        Err(e) => {
-            eprintln!("erro: python: {e}");
-            1
+pub struct GoResult {
+    pub ok: bool,
+    pub pane: Option<String>,
+    pub error: Option<String>,
+}
+
+pub fn go<P: handoff_spawn::Ports>(
+    p: &mut P,
+    slug: &str,
+    origin: Option<&str>,
+    backend: &str,
+    auto: bool,
+) -> GoResult {
+    match handoff_spawn::spawn_command(p, slug, backend, &command(slug, auto)) {
+        Ok(res) => {
+            if let Some(o) = origin {
+                let _ = p.close_pane(backend, o);
+            }
+            GoResult {
+                ok: true,
+                pane: res.pane,
+                error: None,
+            }
         }
+        Err(e) => {
+            let e = e.trim().to_string();
+            GoResult {
+                ok: false,
+                pane: None,
+                error: Some(if e.is_empty() { "error".into() } else { e }),
+            }
+        }
+    }
+}
+
+fn go_real(slug: &str, auto: bool) -> u8 {
+    let env = std::env::vars().collect::<std::collections::HashMap<_, _>>();
+    let backend = handoff_pane::detect_backend(&env).0;
+    if !["wezterm", "tmux", "herdr"].contains(&backend.as_str()) {
+        eprintln!("sem painel interativo ({backend}): ficar nesta sessão");
+        return 1;
+    }
+    let origin = kf_orq::pane_backend::current_pane(&|k| std::env::var(k).ok()).map(|x| x.1);
+    let mut p = handoff_spawn::RealPorts::new(&crate::root::vault_root());
+    let r = go(&mut p, slug, origin.as_deref(), &backend, auto);
+    if r.ok {
+        println!("{}", r.pane.unwrap_or_default());
+        0
+    } else {
+        eprintln!("falhou: {}", r.error.unwrap_or_default());
+        1
     }
 }
 
@@ -141,7 +176,16 @@ pub fn run(args: &[String]) -> u8 {
                 2
             }
         },
-        Some("go") if args.len() > 1 => go_bridge(&args[1..]),
+        Some("go") if args.len() > 1 => {
+            let auto = args[1..].iter().any(|a| a == "--auto");
+            match args[1..].iter().find(|a| !a.starts_with("--")) {
+                Some(slug) => go_real(slug, auto),
+                None => {
+                    eprintln!("{HELP}");
+                    2
+                }
+            }
+        }
         _ => {
             eprintln!("{HELP}");
             2
@@ -227,5 +271,89 @@ mod tests {
         let d = parse_decide(&a(&["--sessao", OPUS, "--painel", "--em-subagent"])).unwrap();
         assert!(d.panel && d.in_subagent && !d.handed && d.session == OPUS);
         assert!(parse_decide(&a(&["--painel"])).is_err());
+    }
+
+    struct Fake {
+        calls: Vec<String>,
+        fail: bool,
+    }
+
+    impl handoff_pane::Io for Fake {
+        fn run(&mut self, argv: &[String], _e: &[(String, String)]) -> handoff_pane::Res<String> {
+            self.calls.push(argv.join(" "));
+            Ok(String::new())
+        }
+        fn sleep(&mut self, _s: f64) {}
+    }
+
+    impl handoff_spawn::Ports for Fake {
+        fn ensure_worktree(&mut self, slug: &str) -> Result<String, String> {
+            if self.fail {
+                return Err("boom".into());
+            }
+            Ok(format!("/wt/{slug}"))
+        }
+        fn claude_cmd(&mut self, _s: &str) -> Vec<String> {
+            vec!["claude".into()]
+        }
+        fn open_pane(&mut self, _b: &str, _c: &[String], _w: &str) -> Result<String, String> {
+            Ok("p1".into())
+        }
+        fn herdr_new_pane(&mut self, _c: &str) -> Option<String> {
+            Some("h1".into())
+        }
+        fn herdr_launch(&mut self, _p: &str, _c: &str, _cl: &[String]) -> Result<(), String> {
+            Ok(())
+        }
+        fn herdr_prompt(&mut self, p: &str, t: &str) -> Result<(), crate::herdr_ops::HerdrError> {
+            self.calls.push(format!("prompt {p} {t}"));
+            Ok(())
+        }
+        fn register(&mut self, _b: &str, _s: &str, _p: &str, _c: &str) -> Option<String> {
+            None
+        }
+        fn copy(&mut self, _t: &str) {}
+        fn close_pane(&mut self, b: &str, p: &str) -> Result<(), String> {
+            self.calls.push(format!("close {b} {p}"));
+            Ok(())
+        }
+        fn say(&mut self, _l: &str) {}
+    }
+
+    #[test]
+    fn go_ok_closes_origin_after_prompt() {
+        let mut f = Fake {
+            calls: vec![],
+            fail: false,
+        };
+        let r = go(&mut f, "abc", Some("o1"), "herdr", true);
+        assert!(r.ok && r.pane.as_deref() == Some("h1"));
+        let p = f
+            .calls
+            .iter()
+            .position(|c| c == "prompt h1 /michi --auto abc --handed");
+        let c = f.calls.iter().position(|c| c == "close herdr o1");
+        assert!(p.is_some() && c.is_some() && p < c);
+    }
+
+    #[test]
+    fn go_failure_keeps_origin() {
+        let mut f = Fake {
+            calls: vec![],
+            fail: true,
+        };
+        let r = go(&mut f, "abc", Some("o1"), "herdr", false);
+        assert!(!r.ok && r.error.as_deref() == Some("boom"));
+        assert!(!f.calls.iter().any(|c| c.starts_with("close")));
+    }
+
+    #[test]
+    fn go_without_origin_closes_nothing() {
+        let mut f = Fake {
+            calls: vec![],
+            fail: false,
+        };
+        assert!(go(&mut f, "abc", None, "herdr", false).ok);
+        assert!(!f.calls.iter().any(|c| c.starts_with("close")));
     }
 }
