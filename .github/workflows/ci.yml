@@ -87,6 +87,8 @@ jobs:
         run: npm install --no-audit --no-fund --no-package-lock
       - name: "kaizen quality (PR: etapas de diff contra a base)"
         shell: bash
+        env:
+          KF_BIN: ${{ github.workspace }}/rust/target/release/kf
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             node bin/kaizen.js quality --base "origin/${{ github.base_ref }}"
