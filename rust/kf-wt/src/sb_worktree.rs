@@ -1495,10 +1495,7 @@ mod hashed_name_tests {
     #[test]
     fn gates_command_uses_kf_sp_gates() {
         let c = gates_command(Path::new("/x/sp.md"), Path::new("/w"));
-        let args: Vec<_> = c
-            .get_args()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
+        let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert_eq!(args, ["sp-gates", "/x/sp.md", "--full"]);
         assert_eq!(c.get_current_dir(), Some(Path::new("/w")));
     }

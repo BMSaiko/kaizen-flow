@@ -242,10 +242,7 @@ pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<(
             while previous.last().is_some_and(|l| l.trim().is_empty()) {
                 previous.pop();
             }
-            let rounds = 2 + previous
-                .iter()
-                .filter(|l| l.starts_with("### Ronda "))
-                .count();
+            let rounds = 2 + previous.iter().filter(|l| l.starts_with("### Ronda ")).count();
             let mut repl = vec![format!("{heading}{eol}")];
             repl.extend(previous);
             repl.push(eol.to_string());
