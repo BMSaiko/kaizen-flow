@@ -103,7 +103,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_testlib.py` | python |  |  |
 | `sp_indice.py` | python |  | fica em Python: módulo importado (sp-list, sp-estado, sp-metricas, …) com cache só em processo, sem CLI nem contrato `kf`; o equivalente Rust (listar + frontmatter) nasce dentro dos comandos que o usam |
 | `sp_journal.py` | rust | ecd0a962c27e3e1e3e01140cc0137296ed5846e7f8328c4579a0fab97a1154b9 | portado em `kf sp-journal` (módulo `kf-sp::sp_journal`; 35 testes cargo, paridade byte a byte de checkpoint, journal e `estado` com o Python; `hold` e `journal_signals` cobrem SIGINT/SIGTERM/SIGHUP e o fecho da consola Windows); `.py` removido |
-| `sp_leitura.py` | python |  | biblioteca: fica em Python (ADR 0009); `kf engine frontmatter` tem paridade |
+| `sp_leitura.py` | python |  | biblioteca: fica em Python (ADR 0009) até os callers Python (`da-stop.py`, `handoff_spawn.py`) saírem; `kf engine frontmatter/campos/bloco/seccao` têm paridade |
 | `sp_list_mod.py` | python |  |  |
 | `sp_painel_estado.py` | python |  | biblioteca de leitura/escrita do estado de painel de SP, ~30 importadores em caminho quente e apoia-se nos locks de `sp_disco`; fica Python (ADR 0009 §2) |
 | `sp_progresso.py` | rust | 1582fa27a421f2de3e48a698929d29485293373724f1149fdb9aed2645e3f16d | portado em `kf-vault::spcore::sp_progresso` (10 testes + EC-037 UTF-8); `.py` removido |
