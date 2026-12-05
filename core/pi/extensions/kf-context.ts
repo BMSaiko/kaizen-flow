@@ -29,7 +29,7 @@ export default function (pi) {
     if (model) await pi.setModel(model);
   });
 
-  // No fim de cada turno: mede o contexto e avisa uma vez por nível (aviso 85 %, limite 100 %).
+  // No fim de cada turno: mede o contexto e avisa uma vez por nível (aviso 80 %, limite 125K).
   pi.on("turn_end", (_e, ctx) => {
     const tokens = ctx.getContextUsage?.()?.tokens;
     if (!tokens) return;

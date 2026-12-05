@@ -3,7 +3,7 @@
 Inventário (CLI e hook):
 - `--transcript <p> [--limit N]`: stdout `<tokens> <ok|aviso|limite>`, rc 0; sem usage: stderr «sem usage no transcript», rc 1.
 - sem argv (hook): JSON no stdin; stdout JSON ou vazio; rc 0 sempre (JSON inválido engolido).
-- eventos: UserPromptSubmit/PostToolUse (aviso 85%, limite uma vez por sessão), Stop (block uma vez por turno).
+- eventos: UserPromptSubmit/PostToolUse (aviso 80%, limite uma vez por sessão), Stop (block uma vez por turno).
 - efeitos: marcadores `<session>.<nível>` e `<session>.sp` no diretório de marcadores (isolado em tmp_path).
 Sem rede, sem esperas, sem subprocess.
 """
@@ -66,14 +66,14 @@ def test_context_tokens_le_so_o_fim_de_ficheiros_grandes(tmp_path):
     assert cg.context_tokens(p) == 777  # cresce a janela até encontrar
 
 
-@pytest.mark.parametrize("tokens,esperado", [(0, "ok"), (84_999, "ok"), (85_000, "aviso"), (99_999, "aviso"),
-                                             (100_000, "limite")])
+@pytest.mark.parametrize("tokens,esperado", [(0, "ok"), (99_999, "ok"), (100_000, "aviso"), (124_999, "aviso"),
+                                             (125_000, "limite")])
 def test_state_limiares(tokens, esperado):
-    assert cg.state(tokens, 100_000) == esperado
+    assert cg.state(tokens, 125_000) == esperado
 
 
-@pytest.mark.parametrize("raw,esperado", [(None, 100_000), ("", 100_000), ("abc", 100_000), ("0", 100_000),
-                                          ("-5", 100_000), ("50000", 50_000)])
+@pytest.mark.parametrize("raw,esperado", [(None, 125_000), ("", 125_000), ("abc", 125_000), ("0", 125_000),
+                                          ("-5", 125_000), ("50000", 50_000)])
 def test_limit_from_env(raw, esperado):
     env = {} if raw is None else {"CLAUDE_CONTEXT_LIMIT": raw}
     assert cg.limit_from_env(env) == esperado
@@ -97,20 +97,20 @@ def test_hook_ok_sem_saida(tmp_path):
 
 def test_hook_aviso_uma_vez_por_sessao(tmp_path):
     m = tmp_path / "m"
-    out = cg.hook(payload(tmp_path, 90_000), env=ENV, marker_dir=m)
-    assert out == {"systemMessage": "[context-guard] contexto em 90K de 100K: handoff perto."}
+    out = cg.hook(payload(tmp_path, 110_000), env=ENV, marker_dir=m)
+    assert out == {"systemMessage": "[context-guard] contexto em 110K de 125K: handoff perto."}
     assert (m / "s1.aviso").exists()
-    assert cg.hook(payload(tmp_path, 90_000), env=ENV, marker_dir=m) is None
+    assert cg.hook(payload(tmp_path, 110_000), env=ENV, marker_dir=m) is None
 
 
 def test_hook_limite_conversa_livre_manda_handoff(tmp_path):
     m = tmp_path / "m"
-    out = cg.hook(payload(tmp_path, 120_000), env=ENV, marker_dir=m)
+    out = cg.hook(payload(tmp_path, 130_000), env=ENV, marker_dir=m)
     h = out["hookSpecificOutput"]
     assert h["hookEventName"] == "PostToolUse"
     assert "/handoff" in h["additionalContext"] and "sp-handoff" not in h["additionalContext"]
-    assert "Contexto 120K >= limite 100K" in h["additionalContext"]
-    assert cg.hook(payload(tmp_path, 120_000), env=ENV, marker_dir=m) is None  # só uma vez
+    assert "Contexto 130K >= limite 125K" in h["additionalContext"]
+    assert cg.hook(payload(tmp_path, 130_000), env=ENV, marker_dir=m) is None  # só uma vez
 
 
 def test_hook_limite_com_sp_em_doing_manda_sp_handoff(tmp_path):
@@ -119,7 +119,7 @@ def test_hook_limite_com_sp_em_doing_manda_sp_handoff(tmp_path):
     sp.write_text("---\nstatus: Doing\n---\n# x", encoding="utf-8")
     cg.hook(payload(tmp_path, 1000, event="UserPromptSubmit", prompt=f"/michi {sp}"), env=ENV, marker_dir=m)
     assert (m / "s1.sp").read_text(encoding="utf-8") == str(sp)
-    out = cg.hook(payload(tmp_path, 120_000), env=ENV, marker_dir=m)
+    out = cg.hook(payload(tmp_path, 130_000), env=ENV, marker_dir=m)
     txt = out["hookSpecificOutput"]["additionalContext"]
     assert "/reflect fase meu-sp" in txt and f"kf sp-handoff --launch {sp} --auto" in txt
 
@@ -129,7 +129,7 @@ def test_hook_limite_com_sp_fora_de_doing_cai_para_handoff(tmp_path):
     sp = tmp_path / "meu-sp.md"
     sp.write_text("---\nstatus: Done\n---\n", encoding="utf-8")
     cg.bind_sp(m, "s1", f"/michi {sp}")
-    txt = cg.hook(payload(tmp_path, 120_000), env=ENV, marker_dir=m)["hookSpecificOutput"]["additionalContext"]
+    txt = cg.hook(payload(tmp_path, 130_000), env=ENV, marker_dir=m)["hookSpecificOutput"]["additionalContext"]
     assert "sp-handoff" not in txt and "/handoff" in txt
 
 
@@ -140,14 +140,14 @@ def test_hook_respeita_limite_do_env(tmp_path):
 
 @pytest.mark.parametrize("falta", ["session_id", "transcript_path"])
 def test_hook_ignora_payload_incompleto(tmp_path, falta):
-    p = payload(tmp_path, 120_000)
+    p = payload(tmp_path, 130_000)
     del p[falta]
     assert cg.hook(p, env=ENV, marker_dir=tmp_path / "m") is None
 
 
 def test_hook_ignora_subagentes(tmp_path):
     m = tmp_path / "m"
-    assert cg.hook(payload(tmp_path, 120_000, agent_id="a1"), env=ENV, marker_dir=m) is None
+    assert cg.hook(payload(tmp_path, 130_000, agent_id="a1"), env=ENV, marker_dir=m) is None
     assert not m.exists()
 
 
@@ -207,13 +207,13 @@ def test_stop_abaixo_do_limite_nao_bloqueia(tmp_path):
 
 
 def test_stop_acima_do_limite_bloqueia_sem_repetir_aviso(tmp_path):
-    out = cg.hook(payload(tmp_path, 120_000, event="Stop"), env=ENV, marker_dir=tmp_path / "m")
+    out = cg.hook(payload(tmp_path, 130_000, event="Stop"), env=ENV, marker_dir=tmp_path / "m")
     assert out["decision"] == "block"
-    assert "Não repitas este aviso" not in out["reason"] and "Contexto 120K" in out["reason"]
+    assert "Não repitas este aviso" not in out["reason"] and "Contexto 130K" in out["reason"]
 
 
 def test_stop_hook_active_nao_bloqueia(tmp_path):
-    assert cg.hook(payload(tmp_path, 120_000, event="Stop", stop_hook_active=True), env=ENV,
+    assert cg.hook(payload(tmp_path, 130_000, event="Stop", stop_hook_active=True), env=ENV,
                    marker_dir=tmp_path / "m") is None
 
 
@@ -221,7 +221,7 @@ def test_stop_com_handoff_ja_lancado_nao_bloqueia(tmp_path):
     p = tmp_path / "t.jsonl"
     call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {
         "command": "kf sp-handoff --launch x.md --auto"}}]}}
-    p.write_text(json.dumps(call) + "\n" + usage_line(120_000) + "\n", encoding="utf-8")
+    p.write_text(json.dumps(call) + "\n" + usage_line(130_000) + "\n", encoding="utf-8")
     pl = {"session_id": "s1", "transcript_path": str(p), "hook_event_name": "Stop"}
     assert cg.hook(pl, env=ENV, marker_dir=tmp_path / "m") is None
 
@@ -236,8 +236,8 @@ def test_handoff_feito_ignora_texto_que_nao_e_tool_use(tmp_path):
 # --- CLI ---
 
 def test_main_transcript_imprime_tokens_e_estado(tmp_path, capsys):
-    assert cg.main(["--transcript", str(transcript(tmp_path, 90_000)), "--limit", "100000"]) == 0
-    assert capsys.readouterr().out == "90000 aviso\n"
+    assert cg.main(["--transcript", str(transcript(tmp_path, 110_000)), "--limit", "125000"]) == 0
+    assert capsys.readouterr().out == "110000 aviso\n"
 
 
 def test_main_transcript_limite_do_env_quando_limit_invalido(tmp_path, capsys, monkeypatch):
@@ -264,7 +264,7 @@ def test_main_hook_imprime_json_do_aviso(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cg, "_default_marker_dir", lambda: tmp_path / "m")
     monkeypatch.delenv("CLAUDE_CONTEXT_LIMIT", raising=False)
     monkeypatch.setattr(cg, "_loops_ativos", lambda *a, **k: [])
-    pl = payload(tmp_path, 90_000)
+    pl = payload(tmp_path, 110_000)
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO(json.dumps(pl)))
     assert cg.main([]) == 0
-    assert json.loads(capsys.readouterr().out) == {"systemMessage": "[context-guard] contexto em 90K de 100K: handoff perto."}
+    assert json.loads(capsys.readouterr().out) == {"systemMessage": "[context-guard] contexto em 110K de 125K: handoff perto."}
