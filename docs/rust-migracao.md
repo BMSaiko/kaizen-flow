@@ -116,7 +116,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_leitura.py` | python |  | biblioteca: fica em Python (ADR 0009); `kf engine frontmatter` tem paridade |
 | `sp_list_mod.py` | python |  |  |
 | `sp_painel_estado.py` | python |  | biblioteca de leitura/escrita do estado de painel de SP, ~30 importadores em caminho quente e apoia-se nos locks de `sp_disco`; fica Python (ADR 0009 §2) |
-| `sp_progresso.py` | python |  |  |
+| `sp_progresso.py` | rust | 1582fa27a421f2de3e48a698929d29485293373724f1149fdb9aed2645e3f16d | portado em `kf-vault::spcore::sp_progresso` (10 testes + EC-037 UTF-8); `.py` removido |
 | `sp_validate_casos.py` | python |  | casos de contrato partilhados (.py / `kf`) de `sp-validate*` |
 | `tab-title.py` | python |  |  |
 | `wez.py` | python |  |  |

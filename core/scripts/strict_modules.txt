@@ -28,7 +28,6 @@ core/scripts/sp_list_mod.py
 core/scripts/kf_guard.py
 ~core/scripts/kaizen_config.py
 core/scripts/kf_quality.py
-core/scripts/sp_progresso.py
 ~core/scripts/sp-autor.py
 ~core/scripts/auditar.py
 ~core/scripts/sp-cobertura-diff.py
