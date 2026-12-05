@@ -154,7 +154,7 @@ def limpar(a, root, backend, aviso, entrada, escrever, proprio, suja):
 
 
 def _handoffs(slug, pasta):
-    """Handoffs pendentes do SP: `<pasta>/*-<slug>.md` (o handoff.py grava `<data>-<HHMM>-<slug>.md`)."""
+    """Handoffs pendentes do SP: `<pasta>/*-<slug>.md` (`kf handoff` grava `<data>-<HHMM>-<slug>.md`)."""
     if not pasta or not Path(pasta).is_dir():
         return []
     return sorted(str(p) for p in Path(pasta).glob(f"*-{slug}.md") if p.is_file())
@@ -244,8 +244,8 @@ def main(argv=None, root=None, root_sp=None, backend="auto", aviso=None, entrada
         return limpar(a, root, backend, aviso, entrada, escrever, proprio, suja)
     if pasta_handoffs is None:
         try:
-            import handoff
-            pasta_handoffs = handoff.HANDOFFS_DIR
+            cfg = kaizen_engine.load("kaizen_config")
+            pasta_handoffs = cfg.sp_root(Path(__file__).resolve().parent.parent) / "handoffs"
         except Exception:  # noqa: BLE001 - sem handoffs configurados: só não os mostra
             pasta_handoffs = None
     return retomar(a, root_sp or sp_list.DEFAULT_ROOT, root, backend, aviso, entrada, escrever, pasta_handoffs, spawn)

@@ -6,7 +6,6 @@ conftest.py
 doc_ops.py
 ds-verify.py
 ds_core.py
-handoff.py
 handoff_pane.py
 handoff_resume.py
 handoff_spawn.py

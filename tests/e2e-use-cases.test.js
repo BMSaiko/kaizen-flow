@@ -295,11 +295,11 @@ test("UC-023 handoff sem história escreve, retoma e apaga", T, comSandbox({}, (
   const campos = ["Estado", "Último passo", "Próximo passo", "Ficheiros tocados", "Gates por correr"];
   const corpo = sb.escrever("corpo.md", campos.map((c) => `**${c}**\n- x\n`).join("\n"));
   const dir = path.join(sb.dir, "handoffs");
-  const w = sb.py("handoff.py", "--write", "--file", corpo, "--slug", "conversa", "--dir", dir);
+  const w = sb.kf("handoff", "--write", "--file", corpo, "--slug", "conversa", "--dir", dir);
   ok(w, "write");
   const f = w.stdout.trim().split(/\r?\n/).pop();
   assert.ok(fs.existsSync(f), w.out);
-  const c = sb.py("handoff.py", "--consume", f);
+  const c = sb.kf("handoff", "--consume", f);
   ok(c, "consume");
   for (const k of campos) assert.ok(c.stdout.includes(`**${k}**`), k);
   assert.ok(!fs.existsSync(f), "handoff apagado depois de lido");

@@ -37,7 +37,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor e avisos-hook (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | rust | 196174c5a363fbde02d8bf7d34d9b23fc786b8cc23b26a18c5088a24f332182b | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` é shim `kf_shim` |
-| `context-guard.py` | rust | 4d71e6a8c2e9c3ccdf73752f04bbc915bd814fc96fbfbd607d7efd7d8724eada | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
+| `context-guard.py` | rust | bbdeb49f3bc1d075c466a3ba364fc28d18d4692477bcef060f0a9d2909d60d6c | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
 | `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
 | `doc-list.py` | rust | 97a16ff8324e3b5831b9d8fcd1c5a58f919f3966413572ab75037cb2fb5867c3 | portado em `kf doc-list` (crate `kf-doc`, paridade 17 casos); `KF_RS=doc-list`; só com `--root`; `.py` é shim `kf_shim` |
 | `doc-move.py` | rust | acf17d45dcaab74411bb4d3b1f3bdd21b2c975f86f25344e7f6a6508f0c82ba8 | portado em `kf doc-move` (crate `kf-doc`, paridade 18 casos); `KF_RS=doc-move`; só com `--root`; `.py` é shim `kf_shim` |
@@ -49,7 +49,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `ds-validate.py` | rust | f16210a32e5bc95b90cf6630a45c9e7c0e852edc6aec7e7ceb679ce8aa0f9001 | portado em `kf ds-validate` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
 | `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): fica Python, listado para orquestração |
 | `ds_core.py` | python |  | biblioteca importada por `ds-verify.py` (`_valores`, `px`); o `kf-ds` tem a sua cópia em Rust; fica em Python enquanto o `ds-verify.py` existir |
-| `handoff.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_resume.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_spawn.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |

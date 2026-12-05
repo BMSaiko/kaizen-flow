@@ -177,7 +177,7 @@ def michi_start(marker_dir, session_id, payload, tokens, env=None):
         return None
     target = match.group(1) or "o SP indicado"
     text = (f"[context-guard] /michi arrancou com contexto {_k(tokens)} >= {_k(limit)}. Não comeces o ciclo aqui: "
-            f"corre já /sp-handoff em modo automático sem perguntar (`sp-handoff.py --launch <SP> --auto`, SP: "
+            f"corre já /sp-handoff em modo automático sem perguntar (`kf sp-handoff --launch <SP> --auto`, SP: "
             f"{target}) para retomar numa sessão nova. Se ainda não há SP em Doing, passa-o a Doing primeiro. "
             "Não repitas este aviso.")
     return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}
@@ -225,17 +225,17 @@ def hook(payload, env=None, marker_dir=None):
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
-HANDOFF_FEITO = ("handoff.py", "--launch")
+HANDOFF_FEITO = ("handoff", "--launch")
 
 
 def _handoff_feito(transcript):
-    """True se o fim do transcript já tem o lançamento do handoff (`handoff.py`/`sp-handoff.py ... --launch`)."""
+    """True se o fim do transcript já tem o lançamento do handoff (`kf handoff`/`kf sp-handoff ... --launch`)."""
     try:
         lines, _ = _tail_lines(transcript, TAIL_SIZES[1])
     except OSError:
         return False
     for raw in lines:
-        if b"handoff.py" not in raw or b"--launch" not in raw or b'"tool_use"' not in raw:
+        if b"handoff" not in raw or b"--launch" not in raw or b'"tool_use"' not in raw:
             continue  # o texto injetado pelo guard também cita o comando: só conta uma chamada de ferramenta
         try:
             content = json.loads(raw).get("message", {}).get("content")
@@ -243,7 +243,7 @@ def _handoff_feito(transcript):
             continue
         for block in content if isinstance(content, list) else []:
             cmd = (block.get("input") or {}).get("command") if isinstance(block, dict) and block.get("type") == "tool_use" else None
-            if isinstance(cmd, str) and "handoff.py" in cmd and "--launch" in cmd:
+            if isinstance(cmd, str) and "handoff" in cmd and "--launch" in cmd:
                 return True
     return False
 
@@ -290,10 +290,10 @@ def _limite_loop(tokens, limit, loops):
 def _limite_texto(tokens, limit, sp):
     if sp:
         action = (f"corre `/reflect fase {Path(sp).stem}` e só depois /sp-handoff em modo automático:\n"
-                  f"sem perguntar, com `sp-handoff.py --launch {sp} --auto` (num SP, só sp-handoff; sem a linha Reflect da fase recusa).")
+                  f"sem perguntar, com `kf sp-handoff --launch {sp} --auto` (num SP, só sp-handoff; sem a linha Reflect da fase recusa).")
     else:
         action = ("corre /handoff em modo automático:\nsem perguntar, escreve o handoff e lança-o com "
-                  "`handoff.py --launch <ficheiro> --auto`.")
+                  "`kf handoff --launch <ficheiro> --auto`.")
     return (f"[context-guard] Contexto {_k(tokens)} >= limite {_k(limit)}. Acaba o passo em curso (nunca a meio de "
             f"uma edição ou teste) e {action} Não repitas este aviso.")
 

@@ -30,9 +30,6 @@
  "core/scripts/ds_core.py": {
   "PLR0911": 1
  },
- "core/scripts/handoff.py": {
-  "PLR0913": 2
- },
  "core/scripts/handoff_pane.py": {
   "PLR0913": 3
  },
