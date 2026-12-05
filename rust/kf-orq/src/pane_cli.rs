@@ -42,11 +42,7 @@ fn flag(rest: &[String], name: &str) -> Option<String> {
 fn need_backend(repo: &std::path::Path) -> Result<Box<dyn Backend>, (String, String, i32)> {
     match term_ls::pick_backend(repo) {
         (Some(b), _) => Ok(b),
-        (None, msg) => Err((
-            String::new(),
-            format!("{}\n", msg.unwrap_or_default()),
-            1,
-        )),
+        (None, msg) => Err((String::new(), format!("{}\n", msg.unwrap_or_default()), 1)),
     }
 }
 
