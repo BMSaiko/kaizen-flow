@@ -35,7 +35,7 @@ Fases 2-5 são independentes: chamadas paralelas na mesma resposta. Falha de uma
 
 ## Paragem
 
-Parar quando (a) as 3 perguntas da Síntese têm resposta com fonte ou (b) duas pesquisas seguidas não trazem nada novo. Salvaguarda: com Delta acima de ~15 leituras ou Full acima de ~50, parar e passar o resto para Lacunas, porque o âmbito provavelmente está mal escolhido. Ler a parte relevante (`offset`/`limit`) quando o ficheiro é grande; pesquisas independentes vão em paralelo. Registar no Brief `Orçamento: N leituras, M greps; parou porque…` (campo lido pelo `dr-check.py`).
+Parar quando (a) as 3 perguntas da Síntese têm resposta com fonte ou (b) duas pesquisas seguidas não trazem nada novo. Salvaguarda: com Delta acima de ~15 leituras ou Full acima de ~50, parar e passar o resto para Lacunas, porque o âmbito provavelmente está mal escolhido. Ler a parte relevante (`offset`/`limit`) quando o ficheiro é grande; pesquisas independentes vão em paralelo. Registar no Brief `Orçamento: N leituras, M greps; parou porque…` (campo lido pelo `kf dr-check`).
 
 ## Saída (fixa)
 
@@ -43,7 +43,7 @@ Brief com cabeçalho `Scope Gate` + `Orçamento`, secção **`## Síntese` ≤25
 onde a mudança cai · o que tem de respeitar · o que é arriscado.
 Depois: Padrões de erro, Contexto temporal, Perguntas abertas, Lacunas, Confiança (high ≥3 fontes concordam; medium 1-2; low sem fonte ou fase com erro) e Tool Audit. Template completo em `references/dr-detalhe.md`.
 
-Validar: `python -I scripts/dr-check.py <brief>` (rc 0). Sem Brief gravado, «não documentado = não aconteceu».
+Validar: `kf dr-check <brief>` (rc 0). Sem Brief gravado, «não documentado = não aconteceu».
 
 ## Handoff DR → DP
 

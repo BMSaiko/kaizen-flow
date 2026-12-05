@@ -15,7 +15,7 @@ Executa um plano DP aprovado fase a fase. **Sem «feito» sem evidência (RC/out
 
 ## Arranque
 
-1. Plano com `status: APPROVED` e fases com `Done when`/`Gate`/`Risco` (`python -I scripts/plan-validate.py <plano>`, formato do `dp`).
+1. Plano com `status: APPROVED` e fases com `Done when`/`Gate`/`Risco` (`kf plan-validate <plano>`, formato do `dp`).
 2. Ler do SP `perfil`, `max_tentativas`, `parar_se` (regras em `.claude/skills/michi/references/michi-perfis.md`; não copiar). Sem campos: `normal`.
 3. Worktree do SP e `kf michi-checkpoint save --slug <SP>` **antes de cada fase com escrita**.
 
@@ -25,7 +25,7 @@ Anunciar → executar → verificar (reler o ficheiro alterado, menor teste) →
 
 ## Falha de gate
 
-`python -I scripts/da-stop.py <SP> --passo N.M --tentativas K --causa "<texto>" --proximo "<texto>"`:
+`kf da-stop <SP> --passo N.M --tentativas K --causa "<texto>" --proximo "<texto>"`:
 
 - rc 0: nova tentativa com outra hipótese, registada na `--causa`; repetir o mesmo comando sem mudar nada não conta como tentativa.
 - rc 1: **parar**. O relatório fixo `## Paragem DA` (Passo, Tentativas, Causa, Próximo passo) vai para `## Report modo auto` do SP. Reverter: `kf michi-checkpoint restore` (`michi-modo-auto.md` §Paragem). Não commita nem move para Done (`michi-modo-auto.md` §Paragem).

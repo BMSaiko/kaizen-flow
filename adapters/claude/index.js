@@ -1,7 +1,7 @@
 "use strict";
 const { remap } = require("../util");
 
-const GUARD = 'python -I "$CLAUDE_PROJECT_DIR/scripts/context-guard.py"';
+const GUARD = 'kf context-guard';
 const PAINEL = 'if [ -x "${KF_BIN:-$CLAUDE_PROJECT_DIR/rust/target/release/kf}" ]; then exec "${KF_BIN:-$CLAUDE_PROJECT_DIR/rust/target/release/kf}" kf-painel-hook; fi';
 const FGUARD = 'if [ -x "${KF_BIN:-$CLAUDE_PROJECT_DIR/rust/target/release/kf}" ] && [ "${KF_RS:-1}" != 0 ] && [ "${KF_RS:-1}" != off ]; then exec "${KF_BIN:-$CLAUDE_PROJECT_DIR/rust/target/release/kf}" guard; fi';
 const HOOKS = {
@@ -11,7 +11,7 @@ const HOOKS = {
   Notification: [{ hooks: [{ type: "command", command: PAINEL }] }],
   PostToolUse: [
     { hooks: [{ type: "command", command: GUARD }] },
-    { matcher: "Write|Edit", hooks: [{ type: "command", command: 'python -I "$CLAUDE_PROJECT_DIR/scripts/sp-validate-hook.py"' }] },
+    { matcher: "Write|Edit", hooks: [{ type: "command", command: "\"${KF_BIN:-kf}\" sp-validate-hook" }] },
   ],
 };
 

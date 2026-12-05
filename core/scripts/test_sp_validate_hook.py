@@ -1,17 +1,16 @@
-"""Testes de sp-validate-hook.py (hook PostToolUse): corre o script como o harness, com JSON no stdin."""
+"""Testes de `kf sp-validate-hook` (hook PostToolUse): corre o binário como o harness, com JSON no stdin."""
 import json
 import subprocess
-import sys
-from pathlib import Path
 
 import pytest
 import sp_validate_casos as casos_sp
 
-HOOK = Path(__file__).with_name("sp-validate-hook.py")
+KF = casos_sp.kf_bin()
+pytestmark = pytest.mark.skipif(KF is None, reason="binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
 
 
 def _run(payload):
-    return subprocess.run([sys.executable, "-I", str(HOOK)], input=payload, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return subprocess.run([KF, "sp-validate-hook"], input=payload, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def _ev(path):
@@ -48,24 +47,15 @@ def test_sp_invalido_devolve_2_com_problemas_no_stderr(tmp_path):
     assert r.stderr.startswith("x.md: ")
 
 
-# --- contrato do hook por implementação (.py / kf): fixtures partilhadas em fixtures/parity-sp-validate ---
-
-@pytest.mark.parametrize("impl", casos_sp.IMPLS)
 @pytest.mark.parametrize("caso", casos_sp.casos("hook"), ids=lambda c: c["name"])
-def test_contrato_hook_por_implementacao(impl, caso):
-    cmd = casos_sp.comando("hook", impl)
-    if cmd is None:
-        pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
-    rc, out, err = casos_sp.executar(caso, cmd)
+def test_contrato_hook(caso):
+    rc, out, err = casos_sp.executar(caso, [KF, "sp-validate-hook"])
     esperado = caso["expect"]
     assert (rc, out, err) == (esperado["rc"], esperado["stdout"], esperado["stderr"])
 
 
-def test_sem_binario_kf_sai_com_zero(monkeypatch):
-    import runpy
-    import kf_shim
-
-    monkeypatch.setattr(kf_shim, "delegar", lambda *a, **k: None)
-    with pytest.raises(SystemExit) as e:
-        runpy.run_path(str(HOOK), run_name="__main__")
-    assert e.value.code == 0
+def test_sem_binario_kf_falha_com_erro_explicito(tmp_path):
+    import os
+    env = {**os.environ, "KF_BIN": str(tmp_path / "nao-existe")}
+    r = subprocess.run(["sh", "-c", '"${KF_BIN:-kf}" sp-validate-hook'], input="{}", capture_output=True, text=True, env=env)
+    assert r.returncode != 0 and r.stderr.strip()

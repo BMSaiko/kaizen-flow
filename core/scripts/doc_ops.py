@@ -1,6 +1,6 @@
 """Operações sobre DRs/DPs (listar e mover entre TODO/Doing/Done), partilhadas por sp-list e sp-move.
 
-Chamado por `sp-list.py --tipo dr|dp` e `kf sp-move --tipo dr|dp`; `doc-list.py` e `doc-move.py`
+Chamado por `sp-list.py --tipo dr|dp` e `kf sp-move --tipo dr|dp`; `kf doc-list` e `kf doc-move`
 são aliases finos obsoletos que reexportam este módulo.
 
 Uso: módulo importado por sp-list.py e kf sp-move (`--tipo dr|dp`); sem execução direta

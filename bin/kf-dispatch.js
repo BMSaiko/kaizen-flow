@@ -7,7 +7,8 @@ const { spawnSync } = require("child_process");
 
 const PKG = path.resolve(__dirname, "..");
 // comando -> script Python equivalente (relativo a core/scripts); um nome novo = uma linha aqui
-const PY_SCRIPTS = { version: "kf_version.py", "context-budget": "context-budget.py", "da-stop": "da-stop.py", "sp-validate-hook": "sp-validate-hook.py", "sp-list": "sp-list.py" };
+const RUST_ONLY = new Set(["version", "sp-validate-hook", "context-budget", "da-stop"]);
+const PY_SCRIPTS = { "sp-list": "sp-list.py" };
 
 // comandos que o `kf` só cobre para certos argv; sem predicado = sempre
 const RUST_SO_SE = {
@@ -34,6 +35,10 @@ function findBinary(env = process.env, exists = fs.existsSync) {
 
 // { via: "rust", bin } | { via: "py", script } | null (comando desconhecido)
 function resolve(cmd, env = process.env, exists = fs.existsSync, args = []) {
+  if (RUST_ONLY.has(cmd)) {
+    const bin = rustEnabled(cmd, env) ? findBinary(env, exists) : null;
+    return bin ? { via: "rust", bin } : { via: "missing" };
+  }
   if (!Object.hasOwn(PY_SCRIPTS, cmd)) return null;
   if (rustEnabled(cmd, env) && (RUST_SO_SE[cmd] || (() => true))(args)) {
     const bin = findBinary(env, exists);
@@ -46,6 +51,7 @@ function resolve(cmd, env = process.env, exists = fs.existsSync, args = []) {
 function dispatch(cmd, args = [], env = process.env) {
   const r = resolve(cmd, env, fs.existsSync, args);
   if (!r) { console.error(`erro: comando sem equivalente: ${cmd}`); return 1; }
+  if (r.via === "missing") { console.error(`erro: ${cmd} precisa do binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)`); return 1; }
   if (r.via === "rust") {
     const out = spawnSync(r.bin, [cmd, ...args], { stdio: "inherit", env });
     return out.status === null ? 1 : out.status;
@@ -61,4 +67,4 @@ function dispatchRust(cmd, args = [], env = process.env, cwd = process.cwd()) {
   return out.status === null ? 1 : out.status;
 }
 
-module.exports = { PY_SCRIPTS, rustEnabled, findBinary, resolve, dispatch, dispatchRust };
+module.exports = { PY_SCRIPTS, RUST_ONLY, rustEnabled, findBinary, resolve, dispatch, dispatchRust };

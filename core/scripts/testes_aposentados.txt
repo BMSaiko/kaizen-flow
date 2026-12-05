@@ -80,3 +80,17 @@ core/scripts/test_sp_revisor.py
 core/scripts/test_wez.py
 core/scripts/test_sp_validate.py  # portado: casos em rust/kf-sp/tests/sp_validate_casos.rs e testes unitários em rust/kf-sp/src/schema.rs
 core/scripts/test_sp_validate_aprovacao.py  # portado: decisoes_e_esboco em rust/kf-sp/src/schema.rs
+core/scripts/test_context_budget.py  # kf_shim removido: script .py apagado, coberto por kf context-budget (cargo)
+core/scripts/test_context_guard_carac.py  # kf_shim removido: script .py apagado, coberto por kf context-guard (cargo)
+core/scripts/test_context_guard_pi.py  # kf_shim removido: script .py apagado, coberto por kf context-guard (cargo)
+core/scripts/test_da_stop.py  # kf_shim removido: script .py apagado, coberto por kf da-stop (cargo)
+core/scripts/test_doc_list.py  # kf_shim removido: script .py apagado, golden em test_kf_doc_parity
+core/scripts/test_doc_move.py  # kf_shim removido: script .py apagado, golden em test_kf_doc_parity
+core/scripts/test_dr_check.py  # kf_shim removido: script .py apagado, coberto por kf dr-check (cargo)
+core/scripts/test_kf_shim.py  # kf_shim.py apagado
+core/scripts/test_plan_validate.py  # kf_shim removido: script .py apagado, coberto por kf plan-validate (cargo)
+core/scripts/test_sp_escalao.py  # kf_shim removido: script .py apagado, coberto por kf sp-escalao (cargo)
+core/scripts/test_kaizen_config.py = 28  # casos do kf_shim removidos
+core/scripts/test_kf_doc_parity.py = 2  # caso Python-vs-Rust removido com os .py
+core/scripts/test_kf_version.py = 3  # kf_version.py apagado
+tests/kf-dispatch.test.js = 18  # ramos de fallback Python removidos com o kf_shim

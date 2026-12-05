@@ -32,11 +32,9 @@ def test_partial_and_invalid_config(tmp_path):
 
 def test_scripts_use_config_root(tmp_path, monkeypatch):
     sp_list = load("sp_list_t", "sp-list.py")
-    doc_list = load("doc_list_t", "doc-list.py")
     assert sp_list.default_root(tmp_path) == tmp_path / "knowledge/projects/kaizen"
     (tmp_path / "kaizen.config.json").write_text(json.dumps({"spRoot": "a/b", "docsRoot": "a/c"}))
     assert sp_list.default_root(tmp_path) == tmp_path / "a/b"
-    assert doc_list.default_root(tmp_path) == tmp_path / "a/c"
 
 
 def _dev(tmp_path, **kw):

@@ -12,7 +12,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import herdr_ops  # noqa: E402
 import kf_nomes  # noqa: E402
-import kf_shim  # noqa: E402
 import painel_backend  # noqa: E402
 import sp_leitura  # noqa: E402
 from handoff_pane import (ENTER_SETTLE, ENTER_TRIES, HandoffError, _argvs, _copy, detect_backend, herdr_enter_argv,  # noqa: E402
@@ -172,7 +171,7 @@ def _adiado(slug, maximo):
 
 def _spawn_um(slug, backend, run, sleep, res):
     """Cria a worktree e o painel de um SP e envia o `/michi --auto`; preenche `res` e levanta se algo falhar."""
-    wt = run([kf_shim.kf_bin(kf_shim.raiz_do_script(__file__)) or "kf", "sb-worktree", "ensure", slug],
+    wt = run([os.environ.get("KF_BIN") or "kf", "sb-worktree", "ensure", slug],
              check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip().splitlines()[-1]
     res["worktree"] = wt
     cmd = f"/michi --auto {slug}"

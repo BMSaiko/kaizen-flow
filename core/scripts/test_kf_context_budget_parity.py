@@ -1,4 +1,4 @@
-"""Casos congelados (golden, gerados do `context-budget.py` antes da sua remoção) vs `kf context-budget` sobre os casos de fixtures/parity-context-budget."""
+"""Casos congelados (golden, gerados do `kf context-budget` antes da sua remoção) vs `kf context-budget` sobre os casos de fixtures/parity-context-budget."""
 from pathlib import Path
 
 import pytest

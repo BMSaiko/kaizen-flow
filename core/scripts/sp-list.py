@@ -469,11 +469,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
-    import kf_shim
-    _rc = kf_shim.delegar("sp-list", so_se=kf_shim.sp_list_cobre)
-    if _rc is not None:
-        sys.exit(_rc)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))

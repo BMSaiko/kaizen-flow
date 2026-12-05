@@ -99,10 +99,11 @@ def test_comando_testes_liga_cobertura(repo):
 
 def test_added_lines_ignora_mnemonicprefix(repo):
     import json
-    from kf_shim import kf_bin
+    import os
+    import shutil
     _git(repo, "config", "diff.mnemonicPrefix", "true")
     (repo / "m.js").write_text("a\nb\n")
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "m")
-    r = subprocess.run([kf_bin(), "auditar", "added-lines", "--repo", str(repo), "--base", "main"], capture_output=True, text=True, check=True)
+    r = subprocess.run([os.environ.get("KF_BIN") or shutil.which("kf"), "auditar", "added-lines", "--repo", str(repo), "--base", "main"], capture_output=True, text=True, check=True)
     assert [f for f, _n, _t in json.loads(r.stdout)] == ["m.js", "m.js"]

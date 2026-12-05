@@ -1,6 +1,6 @@
 # Template do `_PLAN_*.md` (contrato DP → DA)
 
-Caminho: `knowledge/projects/<projeto>/plans/_draft/_PLAN_YYYYMMDD_HHMMSS.md`. Validar: `python -I scripts/plan-validate.py <plano>`; `--gates` imprime o bloco `gates:` para o SP.
+Caminho: `knowledge/projects/<projeto>/plans/_draft/_PLAN_YYYYMMDD_HHMMSS.md`. Validar: `kf plan-validate <plano>`; `--gates` imprime o bloco `gates:` para o SP.
 
 ```markdown
 ---

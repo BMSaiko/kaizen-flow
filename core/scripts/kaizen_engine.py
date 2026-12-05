@@ -11,6 +11,7 @@ _s.path.insert(0, str(_P(__import__("os").path.abspath(__file__)).parent))
 from painel_backend import run_hidden  # noqa: E402
 import json
 import os
+import shutil
 import sys
 from functools import lru_cache
 from collections.abc import Callable, Mapping
@@ -105,9 +106,7 @@ def parse_permitir(value: str | None) -> list[str]:
 
 
 def _kf() -> str:
-    from kf_shim import kf_bin
-
-    exe = kf_bin()
+    exe = os.environ.get("KF_BIN") or shutil.which("kf")
     if not exe:
         raise RuntimeError("kf binary not found on PATH (set KF_BIN)")
     return exe
