@@ -78,3 +78,5 @@ core/scripts/test_kf_michi_checkpoint_parity.py  # paridade Python vs Rust: o Py
 core/scripts/test_auditar.py
 core/scripts/test_sp_revisor.py
 core/scripts/test_wez.py
+core/scripts/test_sp_validate.py  # portado: casos em rust/kf-sp/tests/sp_validate_casos.rs e testes unitários em rust/kf-sp/src/schema.rs
+core/scripts/test_sp_validate_aprovacao.py  # portado: decisoes_e_esboco em rust/kf-sp/src/schema.rs

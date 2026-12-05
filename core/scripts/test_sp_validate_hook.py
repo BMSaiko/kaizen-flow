@@ -59,3 +59,13 @@ def test_contrato_hook_por_implementacao(impl, caso):
     rc, out, err = casos_sp.executar(caso, cmd)
     esperado = caso["expect"]
     assert (rc, out, err) == (esperado["rc"], esperado["stdout"], esperado["stderr"])
+
+
+def test_sem_binario_kf_sai_com_zero(monkeypatch):
+    import runpy
+    import kf_shim
+
+    monkeypatch.setattr(kf_shim, "delegar", lambda *a, **k: None)
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(str(HOOK), run_name="__main__")
+    assert e.value.code == 0
