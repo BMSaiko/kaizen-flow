@@ -8,10 +8,10 @@ import struct
 import zlib
 from pathlib import Path
 
-from sp_carregar import carregar
+from kaizen_engine import load_path
 
 AQUI = Path(__file__).resolve().parent
-ds_verify = carregar(AQUI / "ds-verify.py")
+ds_verify = load_path(AQUI / "ds-verify.py")
 
 
 def _png(w, h, cor):

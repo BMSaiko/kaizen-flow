@@ -93,7 +93,6 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-resume.py` | rust | c6da891b56e3290b8e5e2d98792eac106c37a0a90ee60659ea64852c060dd462 | portado em `kf sp-resume` (módulo `kf-sp::sp_resume`; 34 testes cargo; pausa por quota/rede lê `kf-sp::painel_estado`, pré-voo via `sp_preflight`, lock via `kf-disco`); `.py` removido |
 | `sp-revisor.py` | rust | 509c160b9b1abd817915645d4b5ea074451eba1d3849a5edd713e599b567823d | portado em `kf sp-revisor` (módulo `kf-vault::cmd::sp_revisor`; golden congelado do Python em 21 testes cargo: `--dry-run`, `--inline`, rc 0/1/2/3 do `--esperar`; só leitura, modelo ≠ executor); `.py` removido |
 | `sp_aprovacao.py` | python |  |  |
-| `sp_carregar.py` | python |  |  |
 | `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
 | `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado` (caminho quente, sem fronteira de processo); fica Python (ADR 0009 §2) |
 | `sp_estado_migracao.py` | python |  |  |

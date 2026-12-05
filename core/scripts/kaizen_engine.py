@@ -22,7 +22,7 @@ from types import ModuleType
 HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import sp_leitura  # noqa: E402
-from sp_carregar import carregar  # noqa: E402
+import importlib.util  # noqa: E402
 
 
 def _pastas_irmaos() -> list[Path]:
@@ -39,7 +39,39 @@ def load(name: str) -> ModuleType:
     """Carrega `scripts/<name>.py` (nome com hífen incluído) uma só vez por processo, preferindo o irmão de quem chama."""
     ficheiro = f"{name}.py"
     alvo = next((p / ficheiro for p in _pastas_irmaos() if (p / ficheiro).is_file()), HERE / ficheiro)
-    return carregar(alvo, name.replace("-", "_"))
+    return load_path(alvo, name.replace("-", "_"))
+
+
+def load_path(path: str | PathLike[str], name: str | None = None, *, register: bool = True, fresh: bool = False) -> ModuleType:
+    """Carrega o ficheiro `path` como módulo (nomes com hífen não se importam).
+
+    `name`: nome em `sys.modules` (omissão: o nome do ficheiro com `-` trocado por `_`).
+    `register`: põe o módulo em `sys.modules` antes de o executar; se falhar, o nome volta ao que era (EC-013).
+    `fresh`: volta a executar mesmo que o nome já esteja registado; sem isto, o módulo registado é reutilizado.
+    """
+    target = Path(path)
+    if not target.is_file():
+        raise FileNotFoundError(f"script não encontrado: {target}")
+    name = name or target.stem.replace("-", "_")
+    if register and not fresh and name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, target)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"não é um módulo Python: {target}")
+    mod = importlib.util.module_from_spec(spec)
+    previous = sys.modules.get(name)
+    if register:
+        sys.modules[name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        if register:
+            if previous is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = previous
+        raise
+    return mod
 
 
 def relocate(src: str | PathLike[str], dst: str | PathLike[str]) -> None:

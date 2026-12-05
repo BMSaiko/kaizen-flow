@@ -6,7 +6,6 @@ core/scripts/kaizen_engine.py
 core/scripts/kf-bench.py
 core/scripts/open-doc.py
 core/scripts/sp_aprovacao.py
-core/scripts/sp_carregar.py
 core/scripts/sp_leitura.py
 core/scripts/sp_list_mod.py
 # dívida declarada (tocado sem ser strict; remover quando passar a strict)

@@ -149,3 +149,67 @@ def test_load_irmao_so_no_motor_continua_a_carregar_do_motor(tmp_path, monkeypat
 def test_forbidden_delegates_to_kf():
     assert ke.forbidden("git push --force") == "--force"
     assert ke.forbidden("ls") is None
+
+
+
+def _script_file(tmp_path, nome="meu-script.py", corpo="VALOR = 1\n"):
+    p = tmp_path / nome
+    p.write_text(corpo, encoding="utf-8")
+    return p
+
+
+def test_carrega_script_com_hifen_e_regista(tmp_path):
+    p = _script_file(tmp_path)
+    try:
+        m = ke.load_path(p)
+        assert m.VALOR == 1
+        assert sys.modules["meu_script"] is m
+    finally:
+        sys.modules.pop("meu_script", None)
+
+
+def test_segunda_chamada_devolve_o_mesmo_objeto(tmp_path):
+    p = _script_file(tmp_path)
+    try:
+        assert ke.load_path(p) is ke.load_path(p)
+    finally:
+        sys.modules.pop("meu_script", None)
+
+
+def test_nome_explicito(tmp_path):
+    p = _script_file(tmp_path)
+    try:
+        m = ke.load_path(p, "outro_nome")
+        assert sys.modules["outro_nome"] is m
+    finally:
+        sys.modules.pop("outro_nome", None)
+
+
+def test_sem_registar_nao_toca_em_sys_modules(tmp_path):
+    p = _script_file(tmp_path)
+    m = ke.load_path(p, register=False)
+    assert m.VALOR == 1
+    assert "meu_script" not in sys.modules
+
+
+def test_fresco_reexecuta(tmp_path):
+    p = _script_file(tmp_path)
+    try:
+        a = ke.load_path(p)
+        b = ke.load_path(p, fresh=True)
+        assert a is not b
+        assert sys.modules["meu_script"] is b
+    finally:
+        sys.modules.pop("meu_script", None)
+
+
+def test_caminho_inexistente_da_mensagem_clara(tmp_path):
+    with pytest.raises(FileNotFoundError, match="nao-existe.py"):
+        ke.load_path(tmp_path / "nao-existe.py")
+
+
+def test_erro_no_modulo_nao_deixa_nome_registado(tmp_path):
+    p = _script_file(tmp_path, "parte-se.py", "raise RuntimeError('x')\n")
+    with pytest.raises(RuntimeError):
+        ke.load_path(p)
+    assert "parte_se" not in sys.modules

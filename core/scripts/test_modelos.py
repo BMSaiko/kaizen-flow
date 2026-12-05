@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from sp_carregar import carregar  # noqa: E402
+from kaizen_engine import load_path  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent / "modelos.py"
 
@@ -32,7 +32,7 @@ def cfg(tmp_path):
 
 def run(cfg, *args):
     """Corre modelos.main em-processo (a cobertura do pacote kf so mede o que corre aqui)."""
-    mod = carregar(SCRIPT, "modelos_sob_teste", registar=False, fresco=True)
+    mod = load_path(SCRIPT, "modelos_sob_teste", register=False, fresh=True)
     out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
     err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -312,7 +312,7 @@ def cfg_modelos(tmp_path):
 
 
 def test_resolve_model_claude(cfg_modelos):
-    mod = carregar(SCRIPT, "modelos_resolve", registar=False, fresco=True)
+    mod = load_path(SCRIPT, "modelos_resolve", register=False, fresh=True)
     data = mod.load(cfg_modelos)
     cmd, aviso = mod.resolve_model(data, "claude-sonnet-5-5")
     assert cmd == ["claude", "--model", "claude-sonnet-5-5", "--effort", "low"]
@@ -320,7 +320,7 @@ def test_resolve_model_claude(cfg_modelos):
 
 
 def test_resolve_model_openrouter_free(cfg_modelos, monkeypatch):
-    mod = carregar(SCRIPT, "modelos_resolve2", registar=False, fresco=True)
+    mod = load_path(SCRIPT, "modelos_resolve2", register=False, fresh=True)
     data = mod.load(cfg_modelos)
     monkeypatch.setattr(mod, "uso_free", lambda *a: None)
     cmd, aviso = mod.resolve_model(data, "openrouter:free:test")
@@ -329,7 +329,7 @@ def test_resolve_model_openrouter_free(cfg_modelos, monkeypatch):
 
 
 def test_resolve_model_basalt(cfg_modelos):
-    mod = carregar(SCRIPT, "modelos_resolve3", registar=False, fresco=True)
+    mod = load_path(SCRIPT, "modelos_resolve3", register=False, fresh=True)
     data = mod.load(cfg_modelos)
     cmd, aviso = mod.resolve_model(data, "basalt:kf-qualidade")
     assert cmd == ["pi", "--provider", "basalt", "--model", "kf-qualidade"]
@@ -337,14 +337,14 @@ def test_resolve_model_basalt(cfg_modelos):
 
 
 def test_resolve_model_desconhecido_falha(cfg_modelos):
-    mod = carregar(SCRIPT, "modelos_resolve4", registar=False, fresco=True)
+    mod = load_path(SCRIPT, "modelos_resolve4", register=False, fresh=True)
     data = mod.load(cfg_modelos)
     with pytest.raises(mod.ModelosError, match="modelo desconhecido"):
         mod.resolve_model(data, "invalido")
 
 
 def test_resolve_model_harness_desconhecido_falha(cfg_modelos):
-    mod = carregar(SCRIPT, "modelos_resolve5", registar=False, fresco=True)
+    mod = load_path(SCRIPT, "modelos_resolve5", register=False, fresh=True)
     data = {**mod.load(cfg_modelos), "modelos": {"foo:bar": {"harness": "x", "provider": "p", "model": "m"}}}
     with pytest.raises(mod.ModelosError, match="harness desconhecido"):
         mod.resolve_model(data, "foo:bar")
@@ -356,7 +356,7 @@ EP = {"endpoints": {"local": {"base_url": "http://127.0.0.1:9000", "models": {"c
 
 
 def _mod():
-    return carregar(SCRIPT, "modelos_endpoint", registar=False, fresco=True)
+    return load_path(SCRIPT, "modelos_endpoint", register=False, fresh=True)
 
 
 def test_endpoint_env_sem_perfil_nao_muda_nada():
@@ -398,7 +398,7 @@ PI = {"provider": "basalt", "papeis": {"michi-exec": "kf-medio"}, "contexto_efet
 
 
 def _mod_pi():
-    return carregar(SCRIPT, "modelos_pi", registar=False, fresco=True)
+    return load_path(SCRIPT, "modelos_pi", register=False, fresh=True)
 
 
 def test_pi_cmd_vem_do_perfil_do_json():
@@ -441,7 +441,7 @@ def test_contexto_efetivo_invalido(valor):
 
 def test_uso_free_e_aviso_95(tmp_path, monkeypatch):
     import json as _j
-    modelos = carregar(SCRIPT, "modelos_free", registar=False, fresco=True)
+    modelos = load_path(SCRIPT, "modelos_free", register=False, fresh=True)
     f = tmp_path / "f.json"
     f.write_text(_j.dumps({"limits": [{"percent": 0.96}]}))
     monkeypatch.setattr(modelos, "FREE_ESTADO", f)
@@ -454,14 +454,14 @@ def test_uso_free_e_aviso_95(tmp_path, monkeypatch):
 
 
 def test_pi_sem_provider_falha():
-    modelos = carregar(SCRIPT, "modelos_sem_provider", registar=False, fresco=True)
+    modelos = load_path(SCRIPT, "modelos_sem_provider", register=False, fresh=True)
     data = {"modelos": {"o": {"harness": "pi", "model": "m"}}}
     with pytest.raises(modelos.ModelosError, match="provider"):
         modelos.resolve_model(data, "o")
 
 
 def test_cmd_resolve_model_imprime_texto_json_e_aviso(capsys, monkeypatch):
-    modelos = carregar(SCRIPT, "modelos_cli_resolve", registar=False, fresco=True)
+    modelos = load_path(SCRIPT, "modelos_cli_resolve", register=False, fresh=True)
     data = {"modelos": {"c": {"harness": "claude", "model": "claude-sonnet-5-5"}}}
     ns = argparse.Namespace(modelo="c", json=False)
     assert modelos._cmd_resolve_model(ns, data) == 0
