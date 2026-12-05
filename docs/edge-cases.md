@@ -19,7 +19,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-001 | Ctrl+C during a michi phase (DA step half done) | the last finished phase and step are journaled; `kaizen resume` continues from the next step | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_001_inicio_sem_fim_e_interrompido_e_repete` |
 | EC-002 | Ctrl+C while `sp-gates.py` is running a gate | the unfinished gate is not cached as green; rerunning the gates starts that gate again | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::sp_gates_cache_skips_green_gate_and_reruns_after_change` |
 | EC-003 | Interrupted while a story file is being rewritten (move, handoff, approval) | the write is atomic: the story is either the old or the new version, never truncated | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_003_gravacao_atomica_leitor_nunca_ve_json_parcial` |
-| EC-004 | Fresh session fails while printing the handoff it is consuming | the handoff file is kept; `handoff.py consume` can be run again | resume-orfaos | `core/scripts/test_handoff.py::test_consume_falha_a_imprimir_nao_apaga` |
+| EC-004 | Fresh session fails while printing the handoff it is consuming | the handoff file is kept; `kf handoff --consume` can be run again | resume-orfaos | `rust/kf-vault/src/cmd/handoff.rs::consume_print_failure_keeps_file` |
 | EC-005 | Ctrl+D (EOF) at a terminal confirmation | EOF counts as no; nothing is abandoned or deleted | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_005_confirmacao_eof_vale_nao_e_nada_muda` |
 | EC-048 | Terminal pane closed (SIGHUP) during a phase on Linux or macOS | the checkpoint is written with `interrompido: true` before the process ends (rc 128+SIGHUP) | testes-falha-90 | `core/scripts/test_sp_resume_cli.py::test_ec_048_sighup_num_processo_real_grava_checkpoint` |
 
@@ -68,7 +68,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-025 | The terminal GUI socket recorded for handoff is dead | the most recent live socket is used | resume-orfaos | `core/scripts/test_handoff_socket.py::test_live_socket_morto_escolhe_o_vivo_mais_recente` |
+| EC-025 | The terminal GUI socket recorded for handoff is dead | the most recent live socket is used | resume-orfaos | `rust/kf-vault/src/cmd/handoff_pane.rs::live_socket_dead_current_picks_most_recent_live` |
 | EC-026 | Multiplexer times out when listing panes | a warning, and the list is shown with liveness unknown | preflight-erros-ux | `core/scripts/test_kf_term_ls.py::test_backend_timeout_avisa_e_lista` |
 | EC-045 | `git` or Python is not on PATH | the preflight reports EC-045 with what is missing and how to install it; rc 1 | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_045_git_ausente_diz_como_instalar` |
 | EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kaizen doctor` reports them in one EC-047 message with rc 1 and proposes `kaizen doctor --fix`; nothing is overwritten | preflight-erros-ux | `tests/cli-hardening.test.js::doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix` |
