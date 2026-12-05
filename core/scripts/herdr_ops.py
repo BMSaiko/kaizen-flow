@@ -26,7 +26,8 @@ class HerdrErro(Exception):
 
 
 def _run_defeito(*args, **kwargs):
-    return subprocess.run(*args, **kwargs)
+    from painel_backend import run_hidden
+    return run_hidden(*args, **kwargs)
 
 
 class HerdrOps:
@@ -92,8 +93,9 @@ class HerdrOps:
     @staticmethod
     def raiz_repo(cwd):
         """Raiz do repo principal de `cwd` (uma worktree resolve para o checkout principal); None fora de um repo."""
+        from painel_backend import run_hidden
         try:
-            r = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            r = run_hidden(["git", "-C", str(cwd), "rev-parse", "--path-format=absolute", "--git-common-dir"],
                                capture_output=True, text=True, encoding="utf-8", timeout=10)
         except (OSError, subprocess.SubprocessError):
             return None

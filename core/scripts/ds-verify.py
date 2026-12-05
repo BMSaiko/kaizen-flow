@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import ds_core  # noqa: E402
-from painel_backend import run_hidden  # noqa: E402
+from painel_backend import popen_sem_janela, run_hidden  # noqa: E402
 
 GRAVES = ("serious", "critical")
 LIMIAR_DEFEITO = 0.01
@@ -143,7 +143,7 @@ def _arrancar(cfg, repo):
     if _no_ar(cfg["url"]) or not cfg.get("startCmd"):
         return None
     kw = {"start_new_session": True} if os.name != "nt" else {}
-    proc = subprocess.Popen(cfg["startCmd"], shell=True, cwd=repo, stdout=subprocess.DEVNULL,  # noqa: S602
+    proc = popen_sem_janela(cfg["startCmd"], "grupo", shell=True, cwd=repo, stdout=subprocess.DEVNULL,  # noqa: S602
                             stderr=subprocess.DEVNULL, **kw)
     fim = time.monotonic() + int(cfg.get("startTimeout", 60))
     while time.monotonic() < fim and proc.poll() is None:
@@ -158,7 +158,7 @@ def _parar(proc):
     if proc is None or proc.poll() is not None:
         return
     try:
-        os.killpg(proc.pid, signal.SIGTERM) if os.name != "nt" else subprocess.run(
+        os.killpg(proc.pid, signal.SIGTERM) if os.name != "nt" else run_hidden(
             ["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)  # noqa: S603,S607
     except (OSError, ProcessLookupError):
         proc.terminate()
@@ -176,7 +176,7 @@ def executar_browser(cfg, repo, destino, bps):
     try:
         entrada = json.dumps({"url": cfg["url"], "rotas": cfg["rotas"], "breakpoints": bps, "destino": str(destino),
                               "slugs": {r: slug(r) for r in cfg["rotas"]}})
-        r = subprocess.run([node, str(DRIVER)], input=entrada, cwd=repo, capture_output=True, text=True,  # noqa: S603
+        r = run_hidden([node, str(DRIVER)], input=entrada, cwd=repo, capture_output=True, text=True,  # noqa: S603
                            encoding="utf-8", errors="replace", timeout=int(cfg.get("timeout", 300)), check=False)
     except subprocess.TimeoutExpired:
         return {"semBrowser": True, "motivo": "driver excedeu o tempo"}

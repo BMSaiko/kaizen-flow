@@ -15,7 +15,10 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
+import os as _os  # noqa: E402
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from painel_backend import run_hidden, run_visivel  # noqa: E402
 import sys
 from pathlib import Path
 
@@ -62,7 +65,7 @@ def base_por_defeito(repo: Path) -> str | None:
     """`origin/<ramo_principal>` ou `<ramo_principal>` se existirem; senão None."""
     ramo = ramo_principal(repo)
     for ref in (f"origin/{ramo}", ramo):
-        r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=repo, capture_output=True)
+        r = run_hidden(["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=repo, capture_output=True)
         if r.returncode == 0:
             return ref
     return None
@@ -71,7 +74,7 @@ def base_por_defeito(repo: Path) -> str | None:
 def correr(etapa: str, repo: Path, base: str | None) -> int:
     cmd, extra = comando(etapa, repo, base)
     try:
-        return subprocess.run(cmd, cwd=repo, env={**os.environ, **extra}).returncode
+        return run_visivel(cmd, cwd=repo, env={**os.environ, **extra}).returncode
     except OSError as e:
         print(f"quality: {etapa}: ferramenta em falta ({e})", file=sys.stderr)
         return 1

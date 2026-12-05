@@ -8,6 +8,10 @@ import argparse
 import json
 import os
 import subprocess
+import os as _os  # noqa: E402
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from painel_backend import popen_sem_janela, run_hidden  # noqa: E402
 import sys
 import tempfile
 import time
@@ -15,7 +19,7 @@ import time
 
 def herdr(sessao, *argv, timeout=330):
     cmd = ["herdr", "--session", sessao, *argv]
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
+    r = run_hidden(cmd, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
     try:
         saida = json.loads(r.stdout) if r.stdout.strip() else None
     except ValueError:
@@ -36,7 +40,7 @@ def plano(a):
 def correr(a):
     s = a.session
     passos = []
-    srv = subprocess.Popen(["herdr", "--session", s, "server"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    srv = popen_sem_janela(["herdr", "--session", s, "server"], "janela", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
             if herdr(s, "status", "server")["rc"] == 0 and "running" in str(herdr(s, "status", "server")["saida"]):

@@ -9,7 +9,10 @@ import argparse
 import json
 import os
 import statistics
-import subprocess
+import os as _os  # noqa: E402
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from painel_backend import run_hidden  # noqa: E402
 import sys
 import tempfile
 import time
@@ -47,7 +50,7 @@ def _corrida(cmd: Sequence[str], caso: dict[str, Any]) -> float:
             (root / rel).write_bytes(bytes.fromhex(hexa.replace(" ", "")))
         env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in caso.get("env", {}).items()}}
         t0 = time.perf_counter()
-        subprocess.run([*cmd, *caso.get("args", [])], cwd=root, input=caso.get("stdin", ""), capture_output=True, text=True, env=env)
+        run_hidden([*cmd, *caso.get("args", [])], cwd=root, input=caso.get("stdin", ""), capture_output=True, text=True, env=env)
         return (time.perf_counter() - t0) * 1000
 
 
