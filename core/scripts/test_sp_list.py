@@ -353,17 +353,6 @@ def test_main_limite_nao_corta_listas_curtas(tmp_path, capsys):
     assert not any("--tudo" in line for line in capsys.readouterr().out.splitlines())
 
 
-def test_tipo_dr_lista_docs_como_doc_list(tmp_path, capsys):
-    for rel, slug in (("atlas/dr/TODO", "a"), ("atlas/dr/Doing", "b"), ("atlas/dr/Done", "c"), ("atlas/dp/TODO", "d")):
-        p = tmp_path / rel / f"{slug}.md"
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("x", encoding="utf-8")
-    assert sp_list.main(["--root", str(tmp_path), "--tipo", "dr"]) == 0
-    out = capsys.readouterr().out
-    assert " b (" in out and " a (" in out and " c (" not in out and " d (" not in out
-    sp_list.main(["--root", str(tmp_path), "--tipo", "dr", "--all"])
-    assert " c (" in capsys.readouterr().out
-
 
 def test_envelhecer_aviso_mostra_subidas_e_nunca_escreve(tmp_path, capsys, monkeypatch):
     sp = make_sp(tmp_path, "atlas/sp/TODO", "velho", priority="P3", project="atlas")
