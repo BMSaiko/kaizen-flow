@@ -37,6 +37,9 @@ fn env(name: &str, projects: &[&str]) -> Env {
 
 fn run(e: &Env, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN")
         .current_dir(&e.repo)
         .arg("sp-new")
         .args(args)

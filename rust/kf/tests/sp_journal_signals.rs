@@ -12,6 +12,9 @@ fn tmp(tag: &str) -> std::path::PathBuf {
 
 fn kf(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN")
         .args(args)
         .output()
         .unwrap()
@@ -21,6 +24,9 @@ fn interrupt_with(signal: &str, expected_rc: i32, tag: &str) {
     let root = tmp(tag);
     let root_text = root.to_string_lossy().into_owned();
     let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN")
         .args([
             "sp-journal",
             "hold",

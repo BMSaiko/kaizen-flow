@@ -4,6 +4,9 @@ use std::process::{Command, Output};
 
 fn kf(args: &[&str], root: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN")
         .args(args)
         .arg("--root")
         .arg(root)

@@ -2,6 +2,9 @@ use std::process::Command;
 
 fn run(args: &[&str]) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN")
         .arg("sp-forbidden")
         .args(args)
         .output()

@@ -9,6 +9,9 @@ fn median_ms(args: &[&str]) -> f64 {
         .map(|_| {
             let start = Instant::now();
             let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+                .env_remove("KF_ROOT")
+                .env_remove("KF_WT_REDIRECT")
+                .env_remove("KF_BIN")
                 .args(args)
                 .output()
                 .unwrap();

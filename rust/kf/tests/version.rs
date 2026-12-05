@@ -2,6 +2,9 @@ use std::process::Command;
 
 fn kf(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN")
         .args(args)
         .output()
         .expect("kf corre")
