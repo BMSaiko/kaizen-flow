@@ -459,6 +459,7 @@ dependencies = [
 name = "kf-engine"
 version = "0.4.0"
 dependencies = [
+ "kf-config",
  "serde_json",
 ]
 

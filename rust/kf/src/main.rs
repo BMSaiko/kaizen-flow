@@ -195,7 +195,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("engine") => {
-            let (out, err, rc) = kf_engine::run(&args[1..]);
+            let (out, err, rc) = kf_engine::run(&args[1..], kf_sp::gates::forbidden);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
