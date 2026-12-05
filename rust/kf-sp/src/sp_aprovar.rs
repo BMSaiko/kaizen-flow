@@ -168,7 +168,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("kf"));
         let mut fwd = vec!["sp-aprovar".to_string()];
         fwd.extend(args.iter().cloned());
-        let repo = crate::sp_report::toplevel().unwrap_or_else(|| PathBuf::from("."));
+        let repo = crate::sp_report::repo_root().unwrap_or_else(|| PathBuf::from("."));
         if let Some(rc) = kf_wt::redirect::redirect(&repo, &slug, &program, &fwd) {
             return (String::new(), String::new(), rc);
         }

@@ -346,6 +346,10 @@ pub fn toplevel() -> Option<PathBuf> {
     (!top.is_empty()).then(|| PathBuf::from(top))
 }
 
+pub fn repo_root() -> Option<PathBuf> {
+    crate::root::kf_root().or_else(toplevel)
+}
+
 pub fn sp_root_of(root: &Path) -> PathBuf {
     root.join(crate::spcore::config::sp_root(&crate::spcore::config::ler(
         root,

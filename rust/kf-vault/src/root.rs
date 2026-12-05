@@ -1,5 +1,11 @@
 use std::path::{Path, PathBuf};
 
+pub fn kf_root() -> Option<PathBuf> {
+    let v = std::env::var_os("KF_ROOT").filter(|v| !v.is_empty())?;
+    let p = PathBuf::from(v);
+    p.is_dir().then_some(p)
+}
+
 /// Raiz do checkout do vault: `KF_ROOT`, senão subindo a partir do cwd, senão o cwd.
 pub fn vault_root() -> PathBuf {
     if let Ok(v) = std::env::var("KF_ROOT") {
