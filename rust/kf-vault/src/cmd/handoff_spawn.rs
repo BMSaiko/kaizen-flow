@@ -332,6 +332,7 @@ pub struct RealPorts {
     pub max_panes: usize,
     pub per_project: bool,
     pub endpoint: Option<String>,
+    pub names_root: Option<std::path::PathBuf>,
 }
 
 impl Io for RealPorts {
@@ -357,6 +358,7 @@ impl RealPorts {
             max_panes: h["maxPanesPorTab"].as_u64().unwrap_or(2) as usize,
             per_project: h["workspacePorProjeto"].as_bool().unwrap_or(true),
             endpoint: std::env::var("KF_ENDPOINT").ok().filter(|n| !n.is_empty()),
+            names_root: None,
         }
     }
 
@@ -493,11 +495,12 @@ impl Ports for RealPorts {
             .and_then(|b| b.list().ok())
             .map(|m| m.keys().cloned().collect())
             .filter(|v: &Vec<String>| !v.is_empty());
-        let existing: Vec<String> = kf_sp::pane_names::list(alive.as_deref(), None)
-            .ok()?
-            .iter()
-            .filter_map(|e| e["nome"].as_str().map(str::to_string))
-            .collect();
+        let existing: Vec<String> =
+            kf_sp::pane_names::list(alive.as_deref(), self.names_root.as_deref())
+                .ok()?
+                .iter()
+                .filter_map(|e| e["nome"].as_str().map(str::to_string))
+                .collect();
         let name = kf_sp::pane_names::pane_name("handoff", slug, &existing).ok()?;
         kf_sp::pane_names::register(&kf_sp::pane_names::Register {
             name: &name,
@@ -506,7 +509,7 @@ impl Ports for RealPorts {
             cwd,
             role: "handoff",
             slug,
-            root: None,
+            root: self.names_root.as_deref(),
             sb_root: None,
         })
         .ok()?;
@@ -833,6 +836,7 @@ mod tests {
             max_panes: 2,
             per_project: true,
             endpoint: endpoint.map(str::to_string),
+            names_root: None,
         };
         (p, root)
     }
@@ -895,5 +899,18 @@ mod tests {
         );
         assert_eq!(p.claude_cmd("sem-sp"), strs(&FLAGS));
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn register_gives_distinct_names_without_collision() {
+        let dir = std::env::temp_dir().join(format!("kf-spawn-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut p = RealPorts::new(&dir);
+        p.names_root = Some(dir.join("state"));
+        let a = p.register("none", "alpha", "p1", "/tmp").unwrap();
+        let b = p.register("none", "alpha", "p2", "/tmp").unwrap();
+        assert_ne!(a, b);
+        assert!(a.contains("alpha"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
