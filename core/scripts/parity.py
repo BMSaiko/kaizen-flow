@@ -16,6 +16,7 @@ import json
 import os
 import shlex
 import subprocess
+from painel_backend import run_hidden
 import sys
 import tempfile
 from collections.abc import Iterable, Sequence
@@ -41,7 +42,7 @@ def _run(cmd: Sequence[str], case: dict[str, Any], forca_python: bool = False) -
         if forca_python:
             base["KF_RS"] = "0"
         env = {**base, **{k: v.replace("{root}", str(root)) for k, v in case.get("env", {}).items()}}
-        r = subprocess.run([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, encoding="utf-8", env=env)
+        r = run_hidden([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, encoding="utf-8", env=env)
         after = _snapshot(root)
     touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
     res = {"rc": r.returncode, "stdout": r.stdout.replace(str(root), "<root>"), "touched": touched}
@@ -138,7 +139,7 @@ def correr_conteudo(cmd: Sequence[str], case: dict[str, Any]) -> tuple[int, str,
             f.write_bytes(texto.encode("utf-8"))
         env = {**os.environ, **{k: v.replace("{root}", str(raiz)) for k, v in case.get("env", {}).items()}}
         stdin = case.get("stdin")
-        r = subprocess.run([*cmd, *case["args"]], cwd=raiz, capture_output=True, env=env,
+        r = run_hidden([*cmd, *case["args"]], cwd=raiz, capture_output=True, env=env,
                            input=stdin.encode("utf-8") if stdin is not None else None)
         ficheiros = {p.relative_to(raiz).as_posix(): p.read_bytes() for p in sorted(raiz.rglob("*")) if p.is_file()}
         saida = r.stdout.decode("utf-8", "replace").replace(str(raiz), "<raiz>")

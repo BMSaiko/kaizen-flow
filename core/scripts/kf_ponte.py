@@ -9,6 +9,7 @@ rc: n/a
 import json
 import os
 import subprocess
+from painel_backend import run_hidden
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,7 +32,7 @@ def kf_bin() -> str | None:
 
 
 def chamar(cmd: list[str], dados: dict[str, Any], chave: str = "kf",
-           run: Callable[..., Any] = subprocess.run) -> dict[str, Any] | None:
+           run: Callable[..., Any] = run_hidden) -> dict[str, Any] | None:
     """Resposta JSON de `kf <cmd...>` ou None (canário inativo, binário ausente, rc≠0, JSON inválido, versão errada).
 
     `cmd` é o argv depois de `kf` (ex.: ["sp", "list"]); `dados` é um dict, ao qual se junta `"v": 1`."""

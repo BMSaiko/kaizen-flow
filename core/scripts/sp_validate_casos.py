@@ -9,6 +9,7 @@ rc: n/a
 import os
 import shutil
 import subprocess
+from painel_backend import run_hidden
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -43,7 +44,7 @@ def executar(caso: dict[str, Any], cmd: list[str]) -> tuple[int, str, str]:
         for rel, hexa in caso.get("files_bytes", {}).items():
             (root / rel).write_bytes(bytes.fromhex(hexa.replace(" ", "")))
         env = {**os.environ, **{k: v.replace("{root}", str(root)) for k, v in caso.get("env", {}).items()}}
-        r = subprocess.run([*cmd, *caso.get("args", [])], cwd=root, input=caso.get("stdin", ""), capture_output=True, text=True,
+        r = run_hidden([*cmd, *caso.get("args", [])], cwd=root, input=caso.get("stdin", ""), capture_output=True, text=True,
                            encoding="utf-8", env=env)
     err = r.stderr
     if os.name == "nt":  # o .py imprime o caminho com `\` ao falhar a leitura; o contrato usa `/`

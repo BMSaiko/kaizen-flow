@@ -1,4 +1,4 @@
-"""Fake determinístico da CLI `herdr` para testes: `FakeHerdr()` serve de `run` (mesma assinatura que subprocess.run).
+"""Fake determinístico da CLI `herdr` para testes: `FakeHerdr()` serve de `run` (mesma assinatura que `run_hidden`).
 
 Guarda workspaces/tabs/panes/agentes em memória, regista `chamadas` e responde no formato do herdr 0.9.5.
 `pane run` com `command claude` cria um agente (estado inicial `agente_estado`, defeito idle); `agent prompt` passa-o a idle

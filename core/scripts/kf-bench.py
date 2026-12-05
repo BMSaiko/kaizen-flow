@@ -11,6 +11,7 @@ import math
 import shlex
 import statistics
 import subprocess
+from painel_backend import run_hidden
 import sys
 import time
 from collections.abc import Sequence
@@ -30,7 +31,7 @@ def medir(cmd: Sequence[str], n: int, stdin: str = "", warmup: int = 3, cwd: str
     tempos: list[float] = []
     for i in range(warmup + n):
         t0 = time.perf_counter()
-        subprocess.run(cmd, input=stdin, capture_output=True, text=True, cwd=cwd)
+        run_hidden(cmd, input=stdin, capture_output=True, text=True, cwd=cwd)
         dt = (time.perf_counter() - t0) * 1000
         if i >= warmup:
             tempos.append(dt)
