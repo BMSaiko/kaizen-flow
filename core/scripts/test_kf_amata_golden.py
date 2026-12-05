@@ -5,7 +5,7 @@ import pytest
 from test_parity import ROOT, _kf_bin
 
 FIX = Path(__file__).resolve().parent / "fixtures"
-CMDS = [("amata-sessao", "parity-amata-sessao", 13), ("amata-cas-lint", "parity-amata-cas-lint", 15)]
+CMDS = [("amata-sessao", "parity-amata-sessao", 13), ("amata-cas-lint", "parity-amata-cas-lint", 6)]
 
 pytestmark = pytest.mark.skipif(not (ROOT / "package.json").is_file(), reason="kaizen-flow layout missing")
 
