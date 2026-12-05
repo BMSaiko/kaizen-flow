@@ -438,3 +438,11 @@ def test_repo_nao_segue_symlink(tmp_path):
     sys.modules["sp_list_link"] = mod
     spec.loader.exec_module(mod)
     assert Path(mod.REPO) == tmp_path
+
+
+def test_tipo_flag_is_rejected(tmp_path, capsys):
+    with pytest.raises(SystemExit) as exc:
+        sp_list.main(["--root", str(tmp_path), "--tipo", "dr"])
+    assert exc.value.code == 2
+    assert "--tipo" in capsys.readouterr().err
+    assert not hasattr(sp_list, "doc_ops")
