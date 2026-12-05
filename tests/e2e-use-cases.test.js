@@ -79,9 +79,9 @@ function commitTudo(sb) {
 test("fluxo normal: init, doctor, sp-new, sp-validate, sp-move doing e done, status", T, comSandbox({}, (sb) => {
   ok(sb.kz("doctor", ".", "--harness", "claude"), "doctor");
   const { rel, slug } = novoSp(sb);
-  assert.strictEqual(sb.py("sp-validate.py", rel).status, 1, "SP vazio devia falhar a validação");
+  assert.strictEqual(sb.kf("sp-validate", rel).status, 1, "SP vazio devia falhar a validação");
   preencherSp(sb, rel);
-  ok(sb.py("sp-validate.py", rel), "sp-validate");
+  ok(sb.kf("sp-validate", rel), "sp-validate");
   ok(sb.kf("sp-move", slug, "doing"), "sp-move doing");
   assert.match(sb.kz("status", ".").stdout, new RegExp(`${slug}[\\s\\S]*1 Doing|Doing[\\s\\S]*${slug}`));
   ok(sb.kf("sp-move", slug, "done"), "sp-move done");
@@ -100,7 +100,7 @@ test("UC-001 kaizen init instala o workflow e preserva ficheiros", T, comSandbox
   const agents = sb.ler("AGENTS.md");
   assert.match(agents, /regra minha/);
   assert.ok(agents.length > "# Meu projeto\nregra minha\n".length, "bloco do kaizen acrescentado");
-  for (const f of ["scripts/sp-list.py", "scripts/sp-validate.py"]) assert.ok(sb.existe(f), f);
+  for (const f of ["scripts/sp-list.py", "scripts/da-stop.py"]) assert.ok(sb.existe(f), f);
 }));
 
 test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSandbox({ harness: "codex" }, (sb) => {
@@ -113,7 +113,7 @@ test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSand
 
 test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({ harness: "codex" }, (sb) => {
   fs.rmSync(path.join(sb.dir, "scripts", "sp-list.py"));
-  const meu = path.join(sb.dir, "scripts", "sp-validate.py");
+  const meu = path.join(sb.dir, "scripts", "da-stop.py");
   fs.appendFileSync(meu, "\n# alteração local\n");
   ok(sb.kz("doctor", ".", "--harness", "codex", "--fix"), "doctor --fix");
   assert.ok(sb.existe("scripts/sp-list.py"));
@@ -232,11 +232,11 @@ test("UC-016 sp-move leva a história a Doing e Done e --next abre o filho segui
 
 test("UC-017 sp-validate falha com secção vazia e passa completa", T, comSandbox({}, (sb) => {
   const { rel } = novoSp(sb);
-  const r = sb.py("sp-validate.py", rel);
+  const r = sb.kf("sp-validate", rel);
   assert.strictEqual(r.status, 1);
   assert.match(r.out, /secção vazia: 1\. Role/);
   preencherSp(sb, rel);
-  ok(sb.py("sp-validate.py", rel), "validate");
+  ok(sb.kf("sp-validate", rel), "validate");
 }));
 
 test("UC-018 kaizen audit falha com dados pessoais", T, comSandbox({}, (sb) => {

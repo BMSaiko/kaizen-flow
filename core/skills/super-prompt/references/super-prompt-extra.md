@@ -18,7 +18,7 @@ Lotes de 2-3 perguntas por domínio, com o default no texto (pitfall 8).
 ## Helpers de persistência
 
 Sem código de referência; usar os scripts (`python -I scripts/...`):
-`kf sp-new --project P --slug S --priority P2 [--parent X] [--depends-on Y]` (cria `sp/TODO/<projeto>-<slug>-<data>.md`; `--slug`/`--parent`/`--depends-on` aceitam o nome curto e completam projeto e data); `sp-validate.py <ficheiro>` (antes de entregar); `kf sp-move [--project P] <slug> todo|doing|done`; `sp-list.py`; `kf sp-organize [--project P] [--apply]` (dry-run por defeito).
+`kf sp-new --project P --slug S --priority P2 [--parent X] [--depends-on Y]` (cria `sp/TODO/<projeto>-<slug>-<data>.md`; `--slug`/`--parent`/`--depends-on` aceitam o nome curto e completam projeto e data); `kf sp-validate <ficheiro>` (antes de entregar); `kf sp-move [--project P] <slug> todo|doing|done`; `sp-list.py`; `kf sp-organize [--project P] [--apply]` (dry-run por defeito).
 
 ## Regras de estilo (desta skill)
 
@@ -35,7 +35,7 @@ Sem código de referência; usar os scripts (`python -I scripts/...`):
 - [ ] §5 nomeia pelo menos um «must keep» e um «must avoid»; §8 nomeia um único sinal concreto.
 - [ ] DR mini (se aplicável) cita pelo menos um caminho ou URL.
 - [ ] Caminho impresso ao user com a dica «Reuse».
-- [ ] `python -I scripts/sp-validate.py <ficheiro>` devolve ok (rc=0).
+- [ ] `kf sp-validate <ficheiro>` devolve ok (rc=0).
 - [ ] Com `--quick`: 8 secções, cada ≤3 linhas.
 - [ ] Com template de grill: as perguntas aparecem no Spec ou os defaults ficam anotados.
 

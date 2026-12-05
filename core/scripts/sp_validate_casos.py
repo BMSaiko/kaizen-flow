@@ -1,7 +1,7 @@
 """Casos de contrato de `sp-validate` e `sp-validate-hook` (fixtures partilhadas .py / kf).
 
 Cada caso em `fixtures/parity-sp-validate/*.json` leva argv, ficheiros, stdin e o `expect` (rc, stdout, stderr)
-gravado a partir do .py; os testes correm-no contra o .py e contra o binário `kf`.
+gravado a partir do .py; o hook corre-o contra o .py (shim) e o binário `kf`; o CLI `validate` corre em Rust (`kf-sp/tests/sp_validate_casos.rs`).
 
 Uso: módulo importado pelos testes (`casos(kind)`, `executar(caso, impl)`, `kf_bin()`)
 rc: n/a
@@ -18,7 +18,7 @@ import parity
 HERE = Path(__import__("os").path.abspath(__file__)).parent
 ROOT = HERE.parents[1]
 CASOS = HERE / "fixtures" / "parity-sp-validate"
-SCRIPTS = {"validate": "sp-validate.py", "hook": "sp-validate-hook.py"}
+SCRIPTS = {"hook": "sp-validate-hook.py"}
 KF_CMD = {"validate": "sp-validate", "hook": "sp-validate-hook"}
 IMPLS = ("py", "kf")
 

@@ -1,5 +1,5 @@
 # Perfis de execução do SP (único sítio)
-Frontmatter `perfil: cauteloso|normal|autonomo` (defeito `normal`) e overrides `max_tentativas`, `max_requests`, `parar_se: [...]`; gravados pelo `/super-prompt` (`kf sp-new --perfil/--max-tentativas/--max-requests/--parar-se`) e validados por `sp-validate.py` (`autonomo` exige `gates:`). O michi lê-os no arranque e na paragem. O perfil só afina; nunca relaxa as proibições do michi nem as «Autorizações do SP» (`michi-modo-auto.md`).
+Frontmatter `perfil: cauteloso|normal|autonomo` (defeito `normal`) e overrides `max_tentativas`, `max_requests`, `parar_se: [...]`; gravados pelo `/super-prompt` (`kf sp-new --perfil/--max-tentativas/--max-requests/--parar-se`) e validados por `kf sp-validate` (`autonomo` exige `gates:`). O michi lê-os no arranque e na paragem. O perfil só afina; nunca relaxa as proibições do michi nem as «Autorizações do SP» (`michi-modo-auto.md`).
 
 | Perfil | Tentativas por gate | `parar_se` por defeito | Em ambiguidade | Antes de apagar | Escalada |
 |---|---|---|---|---|---|

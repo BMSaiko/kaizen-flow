@@ -85,9 +85,6 @@
  "core/scripts/test_sp_organize.py": {
   "PLR0913": 1
  },
- "core/scripts/test_sp_validate.py": {
-  "PLR0913": 1
- },
  "tests/cli-hardening.test.js": {
   "no-regex-spaces": 1,
   "no-unused-vars": 1

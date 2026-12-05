@@ -9,6 +9,8 @@ const { init, readSettings, configDir } = require("./init.js");
 const { pythonCmd, py } = require("./python.js");
 const { homedir } = require("../env.js");
 const { formatar } = require("./erros.js");
+const { findBinary } = require("../kf-dispatch.js");
+const { spawnSync } = require("child_process");
 
 function checkInstall(dir, harness) {
   const problems = [];
@@ -70,7 +72,11 @@ function doctor(target, harness = "claude", fix = false, codexConfig) {
       else if (e.name.endsWith(".md") && /\/sp\/(TODO|Doing|Done)\//.test(p.replace(/\\/g, "/")) && !e.name.startsWith("_")) sps.push(p);
     }
   })(root);
-  if (sps.length && pythonCmd()) rc = py(["scripts/sp-validate.py", ...sps], dir) || rc;
+  if (sps.length) {
+    const kf = findBinary();
+    if (!kf) { console.error("falta: binário kf (KF_BIN ou rust/target/release/kf) para validar os SPs"); rc = 1; }
+    else rc = (spawnSync(kf, ["sp-validate", ...sps], { cwd: dir, stdio: "inherit" }).status || 0) || rc;
+  }
   const m = detectMode();
   console.log(`handoff: ${m.mode} (${m.backend})`);
   if (harness === "codex") {
