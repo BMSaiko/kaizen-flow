@@ -444,7 +444,7 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
     let tag = ultima_tag(repo)?;
     let desde = if tag.is_empty() { "o início" } else { &tag };
     let corpo = format!(
-        "## Release v{nova}\n\nBump {atual} -> {nova} e CHANGELOG pelos commits convencionais desde {desde}.\n\n## Prova (gates)\n\n{prova}\n\n## Depois do merge\n\nTag e publish são decisão humana: `kf_release.py publish --confirmo`.\n"
+        "## Release v{nova}\n\nBump {atual} -> {nova} e CHANGELOG pelos commits convencionais desde {desde}.\n\n## Prova (gates)\n\n{prova}\n\n## Depois do merge\n\nTag e publish são decisão humana: `kf release publish --confirmo`.\n"
     );
     let titulo = format!("chore: release v{nova}");
     let r = run(

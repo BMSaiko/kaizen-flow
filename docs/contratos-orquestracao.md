@@ -31,7 +31,7 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 - `handoff_pane.py` é biblioteca sem CLI (`send_*`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend): só tem consumidores Python; sem consumidor Rust não há paridade `.py` vs `kf` a provar (regra do `herdr_ops`).
 - Só `handoff_spawn` poderia usar `kf-orq::herdr` já portado; reabrir quando `painel_backend` for consumido pelo Rust. Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1.
 
-## `kf_release.py` → `kf release` (`kf-orq/src/release.rs`)
+## `kf release` (antes `kf_release.py`) (`kf-orq/src/release.rs`)
 
 - argv: `plan [--repo D] [--data AAAA-MM-DD]` · `prepare [--repo D] [--gate CMD]... [--data D] [--base B]` · `publish [--repo D] [--base B] --confirmo`; uso inválido rc 2.
 - git/gh por processo (`git -C <repo>`, `gh pr create` com cwd = repo); gates com split estilo shlex (posix), sem shell.

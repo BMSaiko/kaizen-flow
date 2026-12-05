@@ -30,7 +30,7 @@ Commands the vault hooks, skills and scripts call, and whether the PATH `kf` ans
 
 ## Python scripts still called by skills (no kf equivalent)
 
-sp-gates, sp-new, sp-resume, sp-aprovar, sp-execucao, sp-preflight, sp-provas, sp-organize, sp-metricas, sp-fechar, sp_journal, tab-title, auditar, kf_release, reflect-gaps, test-fast, loop_estado.
+sp-gates, sp-new, sp-resume, sp-aprovar, sp-execucao, sp-preflight, sp-provas, sp-organize, sp-metricas, sp-fechar, sp_journal, tab-title, auditar, reflect-gaps, test-fast, loop_estado.
 
 ## Seven broken symlinks in vault `scripts/`
 

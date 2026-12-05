@@ -17,7 +17,6 @@ core/scripts/sp_leitura.py
 core/scripts/sp_list_mod.py
 # dívida declarada (tocado sem ser strict; remover quando passar a strict)
 ~core/scripts/conftest.py
-~core/scripts/kf_release.py
 ~core/scripts/michi-checkpoint.py
 ~core/scripts/painel_backend.py
 ~core/scripts/loop_estado.py
