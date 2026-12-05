@@ -20,7 +20,6 @@ import shutil
 import signal
 import struct
 import subprocess
-from painel_backend import popen_sem_janela, run_hidden
 import sys
 import time
 import urllib.request
@@ -29,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import ds_core  # noqa: E402
-from painel_backend import run_hidden  # noqa: E402
+from painel_backend import popen_sem_janela, run_hidden  # noqa: E402
 
 GRAVES = ("serious", "critical")
 LIMIAR_DEFEITO = 0.01

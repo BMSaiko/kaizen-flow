@@ -8,7 +8,10 @@ import argparse
 import json
 import os
 import subprocess
-from painel_backend import popen_sem_janela, run_hidden
+import os as _os  # noqa: E402
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from painel_backend import popen_sem_janela, run_hidden  # noqa: E402
 import sys
 import tempfile
 import time

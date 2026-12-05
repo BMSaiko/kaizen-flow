@@ -9,7 +9,10 @@ rc: n/a
 import json
 import os
 import subprocess
-from painel_backend import run_hidden
+import os as _os  # noqa: E402
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from painel_backend import run_hidden  # noqa: E402
 import sys
 from pathlib import Path
 from typing import Any

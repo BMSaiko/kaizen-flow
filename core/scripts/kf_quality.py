@@ -15,8 +15,10 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
-from painel_backend import run_hidden, run_visivel
+import os as _os  # noqa: E402
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from painel_backend import run_hidden, run_visivel  # noqa: E402
 import sys
 from pathlib import Path
 
