@@ -251,7 +251,7 @@ test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, 
   const antes = sb.ler(rel);
   const claude = sb.kf("sp-handoff", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "claude");
   ok(claude, "dry-run claude");
-  assert.match(claude.stdout, /\/clear/);
+  assert.match(claude.stdout, /\/new/);
   assert.match(claude.stdout, /michi/);
   const pi = sb.kf("sp-handoff", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "pi");
   ok(pi, "dry-run pi");
