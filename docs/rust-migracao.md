@@ -94,8 +94,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-report.py` | rust | b2bf8ca4f888bd0850b6fdfcc61d3ec3469874d85ca62ef834a7dfdc70cc9356 | portado em `kf sp-report` (módulo `kf-sp::sp_report`; golden da saída; raiz pelo git toplevel do cwd); `.py` removido |
 | `sp-resume.py` | rust | c6da891b56e3290b8e5e2d98792eac106c37a0a90ee60659ea64852c060dd462 | portado em `kf sp-resume` (módulo `kf-sp::sp_resume`; 34 testes cargo; pausa por quota/rede lê `kf-sp::painel_estado`, pré-voo via `sp_preflight`, lock via `kf-disco`); `.py` removido |
 | `sp-revisor.py` | rust | 509c160b9b1abd817915645d4b5ea074451eba1d3849a5edd713e599b567823d | portado em `kf sp-revisor` (módulo `kf-vault::cmd::sp_revisor`; golden congelado do Python em 21 testes cargo: `--dry-run`, `--inline`, rc 0/1/2/3 do `--esperar`; só leitura, modelo ≠ executor); `.py` removido |
-| `sp-validate-hook.py` | rust | a427bd89ea95168a6c5d1f6a244bb96584fb015204c8d401cc01035b0ba11cf1 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
-| `sp-validate.py` | rust | 6b9eef9f103a26dfcb040f43290cf98aa1c0358e4613f1f30641740e9d3f1e32 | portado em `kf sp-validate` (paridade 133 casos, crate `kf-sp`); `KF_RS=sp-validate`; `.py` fica como fallback |
+| `sp-validate-hook.py` | rust | 19b1e8f3e8ca64603c2a41cc1353e3ac688b9c77dd69925588d8bc501a3ecbb0 | portado em `kf sp-validate-hook` (paridade nos mesmos fixtures); `KF_RS=sp-validate-hook`; `.py` fica como fallback |
 | `sp_aprovacao.py` | python |  |  |
 | `sp_carregar.py` | python |  |  |
 | `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
@@ -120,7 +119,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 Autorização do BMS: SP `kaizenflow-fechar-portados-2026-11-29` (programa `kaizenflow-rust-completa-2026-11-29`). Os 12 `em-migração` passaram a `rust` com o sha256 do `.py` atual.
 
 - O `.py` mantém o corpo Python (os testes importam-no) e, em `__main__`, delega primeiro em `kf <cmd>` via `core/scripts/kf_shim.py` (stdio herdado). Sem binário, `KF_RS=0|off` ou argv que o `kf` não cobre: corre o Python (fallback até ao SP `remocao-fallback`).
-- `context-guard`: só sem argumentos (hook). `sp-list`: só os argv de `sp_list_cobre` (espelha o dispatcher JS). `sp-escalao`, `sp-prova`, `sp-validate`: saída capturada, e rc≠0 recua para o Python (que regista o erro em `kf_errlog`).
+- `context-guard`: só sem argumentos (hook). `sp-list`: só os argv de `sp_list_cobre` (espelha o dispatcher JS). `sp-escalao`, `sp-prova`: saída capturada, e rc≠0 recua para o Python (que regista o erro em `kf_errlog`).
 - O dispatcher JS e o `kf_ponte` mantêm `KF_RS` explícito; passar a «kf por defeito» é do SP `remocao-fallback`.
 
 ## Shim `kf_shim` (13 scripts `rust`, 2026-11-30)

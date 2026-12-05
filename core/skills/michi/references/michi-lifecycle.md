@@ -9,7 +9,7 @@ DR/DP/SP vivem em `knowledge/projects/{{agentSlug}}/<project>/{dr,dp,sp}/{TODO,D
 SP (scripts em `scripts/`, correr com `python -I`):
 - `sp-list.py [--project P] [--status todo|doing] [--all]` — listar SPs pendentes.
 - `kf sp-move [--project P] <slug> doing` — ao iniciar a execução; `done` ao concluir.
-- `sp-validate.py <ficheiro...>` — validar o contrato das 8 secções.
+- `kf sp-validate <ficheiro...>` — validar o contrato das 8 secções.
 - `kf sp-new --project P --slug S --priority P2` — criar SP vazio em `sp/TODO`.
 
 DR/DP: `kf doc-move <dr|dp> <slug> todo|doing|done` e `kf doc-list <dr|dp> [--all]` (acrescentam `status`/`updated` se faltarem).

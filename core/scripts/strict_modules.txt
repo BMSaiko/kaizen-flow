@@ -42,7 +42,6 @@ core/scripts/kf_rust_latencia.py
 core/scripts/kf_rust_metricas.py
 core/scripts/kf_shim.py
 ~core/scripts/plan-validate.py
-~core/scripts/sp-validate.py
 core/scripts/kf_ship_testes_guard.py
 core/scripts/kf_erros.py
 core/scripts/kf_nomes.py

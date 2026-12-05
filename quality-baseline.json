@@ -41,9 +41,6 @@
  "core/scripts/kf_errlog.py": {
   "PLR0913": 1
  },
- "core/scripts/kf_git.py": {
-  "mypy": 1
- },
  "core/scripts/loop_estado.py": {
   "C901": 1,
   "PLR0912": 1,
@@ -56,12 +53,6 @@
   "PLR0911": 1,
   "PLR0913": 2,
   "mypy": 1
- },
- "core/scripts/sp-fechar.py": {
-  "PLR0913": 1
- },
- "core/scripts/sp-handoff.py": {
-  "PLR0913": 1
  },
  "core/scripts/sp-organize.py": {
   "PLR0911": 1,
@@ -83,9 +74,6 @@
   "PLR0913": 1
  },
  "core/scripts/test_sp_organize.py": {
-  "PLR0913": 1
- },
- "core/scripts/test_sp_validate.py": {
   "PLR0913": 1
  },
  "tests/cli-hardening.test.js": {

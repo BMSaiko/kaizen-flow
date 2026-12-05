@@ -397,4 +397,230 @@ mod tests {
         let antigo = sp_base("modo: auto\n", "");
         assert!(erros(&antigo, None).is_empty());
     }
+
+    fn has(e: &[Aviso], frag: &str) -> bool {
+        e.iter().any(|m| m.contains(frag))
+    }
+
+    const GATES: &str =
+        "gates:\n  - cmd: python -I scripts/test_sp_list.py\n    timeout: 60\n  - cmd: npm test\n";
+
+    fn novo(modo: &str, extra: &str, data: &str, decisoes: bool) -> String {
+        let t = sp_base(&format!("modo: {modo}\n{extra}"), "").replace("2026-10-18", data);
+        if decisoes && data >= "2026-11-13" {
+            t + "\n## Decisões\n- decisão do grill\n"
+        } else {
+            t
+        }
+    }
+
+    #[test]
+    fn modo_valido_e_folder_none() {
+        assert!(erros(&sp_base("modo: auto\n", ""), Some("TODO")).is_empty());
+        assert!(erros(&sp_base("modo: manual\n", ""), Some("TODO")).is_empty());
+        assert!(erros(&sp_base("", "").replace("TODO", "Doing"), None).is_empty());
+    }
+
+    #[test]
+    fn autorizacoes() {
+        for extra in [
+            "commit: auto\npush: nunca\npr: nunca\n",
+            "commit: pergunta\npush: auto\npr: auto\n",
+            "restricoes: pasta X intocável\n",
+        ] {
+            assert!(
+                erros(&sp_base(extra, ""), Some("TODO")).is_empty(),
+                "{extra}"
+            );
+        }
+        for (extra, frag) in [
+            ("push: sim\n", "push"),
+            ("commit: nunca\npush: auto\n", "commit"),
+            ("commit: auto\npush: pergunta\npr: auto\n", "push"),
+        ] {
+            let e = erros(&sp_base(extra, ""), Some("TODO"));
+            assert!(e.len() == 1 && e[0].contains(frag), "{extra}: {e:?}");
+        }
+    }
+
+    #[test]
+    fn gates_validos_e_invalidos() {
+        assert!(erros(
+            &sp_base(&format!("{GATES}prova: python -I scripts/x.py\n"), ""),
+            Some("TODO")
+        )
+        .is_empty());
+        for (gates, msg) in [
+            ("gates:\n  - cmd:\n", "vazio"),
+            (
+                "gates:\n  - cmd: npm test\n  - cmd: npm test\n",
+                "duplicado",
+            ),
+            ("gates:\n  - cmd: git reset --hard\n", "proibido"),
+            ("gates:\n  - cmd: cat .env.local\n", "proibido"),
+        ] {
+            assert!(
+                has(&erros(&sp_base(gates, ""), Some("TODO")), msg),
+                "{gates}"
+            );
+        }
+    }
+
+    #[test]
+    fn prova_vazia_e_proibida() {
+        assert!(has(&erros(&sp_base("prova:\n", ""), Some("TODO")), "prova"));
+        assert!(has(
+            &erros(&sp_base("prova: type .env\n", ""), Some("TODO")),
+            "prova proibida"
+        ));
+    }
+
+    #[test]
+    fn aviso_modo_auto_sem_gates() {
+        assert!(!warnings(&Sp::new(&sp_base("modo: auto\n", ""), None)).is_empty());
+        assert!(warnings(&Sp::new(
+            &sp_base(&format!("modo: auto\n{GATES}"), ""),
+            None
+        ))
+        .is_empty());
+        assert!(warnings(&Sp::new(&sp_base("modo: manual\n", ""), None)).is_empty());
+        assert!(erros(&sp_base("modo: auto\n", ""), Some("TODO")).is_empty());
+    }
+
+    #[test]
+    fn perfil() {
+        for extra in [
+            "perfil: cauteloso\n".to_string(),
+            "perfil: normal\nmax_tentativas: 3\nmax_requests: 40\nparar_se: [gate-falha, custo]\n"
+                .to_string(),
+            format!("perfil: autonomo\n{GATES}"),
+        ] {
+            assert!(
+                erros(&sp_base(&extra, ""), Some("TODO")).is_empty(),
+                "{extra}"
+            );
+        }
+        for (extra, frag) in [
+            ("perfil: ousado\n", "perfil"),
+            ("max_tentativas: 0\n", "max_tentativas"),
+            ("max_requests: muitos\n", "max_requests"),
+            ("parar_se: [gate-falha, sempre]\n", "parar_se"),
+            ("perfil: autonomo\n", "gates"),
+        ] {
+            let e = erros(&sp_base(extra, ""), Some("TODO"));
+            assert!(e.len() == 1 && e[0].contains(frag), "{extra}: {e:?}");
+        }
+    }
+
+    #[test]
+    fn permitir_proibido_ou_vazio() {
+        let e = erros(&sp_base("permitir: git reset --hard\n", ""), None);
+        assert!(e
+            .iter()
+            .any(|m| m.contains("permitir") && m.contains("git reset --hard")));
+        assert!(has(
+            &erros(&sp_base("permitir:\n", ""), None),
+            "permitir vazio"
+        ));
+        assert!(!has(
+            &erros(&sp_base("permitir: npm test\n", ""), None),
+            "permitir"
+        ));
+    }
+
+    #[test]
+    fn michi_modelo_e_execucao() {
+        for (extra, frag) in [
+            ("michi_modelo: xl\n", "michi_modelo"),
+            ("kind: program\nexecucao: aos-saltos\n", "execucao"),
+            ("execucao: paralelo\n", "só se aplica a SP-mãe"),
+        ] {
+            assert!(
+                has(&erros(&sp_base(extra, ""), Some("TODO")), frag),
+                "{extra}"
+            );
+        }
+        for extra in [
+            "",
+            "michi_modelo: simples\n",
+            "michi_modelo: complexo\n",
+            "michi_modelo: critico\n",
+            "kind: program\nexecucao:\n",
+            "kind: program\nexecucao: sequencial\n",
+        ] {
+            assert!(
+                erros(&sp_base(extra, ""), Some("TODO")).is_empty(),
+                "{extra}"
+            );
+        }
+    }
+
+    #[test]
+    fn merge_valores_e_exige_pr_auto() {
+        let ok = "commit: auto\npush: auto\npr: auto\nmerge: auto\n";
+        assert!(erros(&sp_base(ok, ""), Some("TODO")).is_empty());
+        assert!(erros(&sp_base("merge: nunca\n", ""), Some("TODO")).is_empty());
+        assert!(has(
+            &erros(&sp_base("merge: talvez\n", ""), Some("TODO")),
+            "merge"
+        ));
+        let e = erros(
+            &sp_base("commit: auto\npush: auto\npr: nunca\nmerge: auto\n", ""),
+            Some("TODO"),
+        );
+        assert!(has(&e, "merge auto exige pr auto"));
+    }
+
+    #[test]
+    fn gates_obrigatorios_por_data() {
+        assert!(has(
+            &erros(&novo("auto", "", "2026-11-13", true), Some("TODO")),
+            "gates"
+        ));
+        assert!(erros(&novo("auto", GATES, "2026-11-13", true), Some("TODO")).is_empty());
+        let antigo = novo("auto", "", "2026-11-12", true);
+        assert!(erros(&antigo, Some("TODO")).is_empty());
+        assert!(!warnings(&Sp::new(&antigo, None)).is_empty());
+        assert!(has(
+            &erros(&novo("manual", "", "2026-11-13", true), Some("TODO")),
+            "gates"
+        ));
+        assert!(erros(&novo("manual", "", "2026-11-12", true), Some("TODO")).is_empty());
+        let prog = novo(
+            "auto",
+            "kind: program\nchildren:\n  - slug: a\n    depends_on: []\n    state: TODO\n",
+            "2026-11-13",
+            true,
+        );
+        assert!(!has(&erros(&prog, Some("TODO")), "gates"));
+    }
+
+    #[test]
+    fn decisoes_e_esboco() {
+        let base = novo("auto", GATES, "2026-11-13", false);
+        assert!(has(&erros(&base, None), "Decisões"));
+        assert!(!has(
+            &erros(&(base.clone() + "## Decisões\n- uma decisão\n"), None),
+            "Decisões"
+        ));
+        let origem = novo(
+            "auto",
+            &format!("{GATES}origem: auditar:x\n"),
+            "2026-11-13",
+            false,
+        );
+        assert!(!has(&erros(&origem, None), "Decisões"));
+        let antigo = novo("auto", GATES, "2026-11-12", false);
+        assert!(!has(&erros(&antigo, None), "Decisões"));
+        let ui = novo("auto", &format!("{GATES}ui: sim\n"), "2026-11-13", true);
+        assert!(has(&erros(&ui, None), "Esboço"));
+        assert!(!has(&erros(&(ui + "## Esboço\n+--+\n"), None), "Esboço"));
+    }
+
+    #[test]
+    fn escalar() {
+        assert!(erros(&sp_base("escalar: sim\n", ""), Some("TODO")).is_empty());
+        let e = erros(&sp_base("escalar: talvez\n", ""), Some("TODO"));
+        assert!(e.len() == 1 && e[0].contains("escalar"), "{e:?}");
+    }
 }

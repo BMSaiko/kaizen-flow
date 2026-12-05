@@ -66,7 +66,7 @@ Run with `python scripts/<name>.py`. Roots come from [`kaizen.config.json`](conf
 | `sp-escalao.py` | propose the size of a task | `--project P --slug S --ficheiros N --horas H` (required), `--priority`, `--risco`, `--escalao` (override); prints the size (pequena, media, grande) and the matching `kf sp-new` command |
 | `sp-envelhecer.py` | `[--apply] [--hook]` | Raises the priority of TODO/Doing stories idle for 14 days (P3 to P2) and 28 days (P2 to P1); never lowers it; skips stories blocked by unmet `depends_on`. Dry-run by default; `--hook` applies at most once a day (SessionStart) |
 | `sp-metricas.py` | `<done-file.md>` | Appends one line per closed story (date, project, slug, hours, cost, reflects, gates on first try) to `knowledge/infra/reports/sp-metricas.md`; called by `kf sp-move` on `done`, no-op without that folder |
-| `sp-validate.py` | `<file>...` | checks the 8-section contract (every section non-empty), rc 1 on failure |
+| `kf sp-validate` | `<file>...` | checks the 8-section contract (every section non-empty), rc 1 on failure |
 | `sp-organize.py` | tidy stories into program folders | `--project P`, `--apply` (default is a dry run) |
 | `kf sp-handoff` | move the story to a fresh context | `--resolve`, `--write`, `--launch [--nivel N]` (`--nivel`: sends `/model` of that michi level before `/michi`), `--spawn SLUG...` (one pane + worktree per story); see [handoff](handoff.md) |
 | `handoff.py` | same for a free conversation | `--write`, `--launch`, `--consume`; see [handoff](handoff.md) |

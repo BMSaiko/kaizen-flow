@@ -31,7 +31,7 @@ Ler a fase em que se está a entrar.
    ler o resultado como leitor: links resolvem, instruções reproduzem; em
    regras de agente, um cenário que a regra deve mudar). Não repetir
    testes/lint de `da`. Registar comando + output/caminho numa secção
-   extra `## Prova de done` no SP (fora das 8; `sp-validate.py` tolera).
+   extra `## Prova de done` no SP (fora das 8; `kf sp-validate` tolera).
    Se a prova falhar, o SP não passa a Done: reportar a falha como é.
 
    **SP com `gates:` no frontmatter:** correr `kf sp-gates <SP>` em vez de inferir os comandos; rc 0 = verde, 1 = gate vermelho (corrigir a causa e repetir), 2 = gate inválido/proibido (nada corre). O resumo (comando, rc, duração, últimas linhas) vai para o Report. Vermelho impede `kf sp-move ... done`. Incremental: um gate com `inputs:` (globs relativos a `cwd`, vírgulas) é saltado («cache») se comando e ficheiros não mudaram desde a última corrida verde (`.sp-gates-cache.json`, ignorado pelo git); gate sem `inputs:` corre sempre; `--full` ignora a cache, e `kf sp-fechar` corre sempre tudo. `prova:` (comando ou critério) é a prova de done. Sem `gates:`, mantém-se o comportamento acima.

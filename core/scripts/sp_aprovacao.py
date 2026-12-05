@@ -1,6 +1,6 @@
 """Portão de criação de SPs: regra «por aprovar» e escrita de campos no frontmatter (em bytes, mantém CRLF).
 
-Uso: módulo importado por kf sp-aprovar (Rust) e sp-validate.py; sem execução direta
+Uso: módulo importado por kf sp-aprovar (Rust); sem execução direta
 rc: n/a
 
 Exceções (único sítio): SPs com `origem:` (correção nascida de um veredicto `ajustar`, SP de `auditar --criar-sps`)
