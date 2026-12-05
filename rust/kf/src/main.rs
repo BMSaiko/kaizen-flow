@@ -331,7 +331,7 @@ fn main() -> ExitCode {
         Some(
             "ask-guard" | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
-            | "loop-state",
+            | "loop-state" | "term",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

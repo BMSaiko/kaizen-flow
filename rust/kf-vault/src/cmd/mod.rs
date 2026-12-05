@@ -34,6 +34,7 @@ pub const LISTA: &[&str] = &[
     "ronda-handoff",
     "skill-fase-aviso",
     "sp-handoff",
+    "term",
 ];
 
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
@@ -51,6 +52,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "ronda-handoff" => ronda_handoff::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),
         "sp-handoff" => sp_handoff::run(args),
+        "term" => term::run(args),
         _ => NAO_PORTADO,
     }
 }
