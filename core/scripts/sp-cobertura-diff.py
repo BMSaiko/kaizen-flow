@@ -10,6 +10,7 @@ rc: 0 cobertura >= limiar (ou sem linhas de código), 1 abaixo, 2 relatórios em
 """
 import argparse
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -17,14 +18,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kaizen_config  # noqa: E402
-from kf_shim import kf_bin  # noqa: E402
 from painel_backend import run_hidden  # noqa: E402
 
 TESTE = re.compile(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$")
 
 
 def added_lines(repo, base):
-    r = run_hidden([kf_bin() or "kf", "auditar", "added-lines", "--repo", str(repo), "--base", base], capture_output=True, text=True, encoding="utf-8")
+    r = run_hidden([os.environ.get("KF_BIN") or "kf", "auditar", "added-lines", "--repo", str(repo), "--base", base], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip())
     return [(f, n, t) for f, n, t in json.loads(r.stdout)]
