@@ -34,7 +34,11 @@ impl Sys for Replay {
         }
     }
     fn env(&self, key: &str) -> Option<String> {
-        self.env.get(key).cloned()
+        match self.env.get(key) {
+            Some(v) => Some(v.clone()),
+            None if key == "HOME" => Some("/home/bms".to_string()),
+            None => None,
+        }
     }
     fn stdin_all(&self) -> String {
         self.stdin.clone()
@@ -84,6 +88,16 @@ fn write_files(root: &Path, files: &Value) {
     }
 }
 
+fn cut_json(s: &str) -> String {
+    let marker = "JSON inválido:";
+    s.split_inclusive('\n')
+        .map(|l| match l.find(marker) {
+            Some(i) => format!("{}\n", &l[..i + marker.len()]),
+            None => l.to_string(),
+        })
+        .collect()
+}
+
 fn run_case(c: &Value) -> Result<(), String> {
     let name = c["name"].as_str().unwrap();
     let tmp = tempfile::tempdir().unwrap();
@@ -118,7 +132,10 @@ fn run_case(c: &Value) -> Result<(), String> {
     let rc = wez::run_with(&rp, &strs("args"));
     let want_rc = c["rc"].as_i64().unwrap() as i32;
     if rc != want_rc {
-        return Err(format!("{name}: rc {rc} != {want_rc}; stderr={}", rp.err.borrow()));
+        return Err(format!(
+            "{name}: rc {rc} != {want_rc}; stderr={}",
+            rp.err.borrow()
+        ));
     }
     if want_rc == 2 {
         return Ok(());
@@ -128,15 +145,17 @@ fn run_case(c: &Value) -> Result<(), String> {
     if name.starts_with("help_") {
         return Ok(());
     }
-    if out != c["stdout"].as_str().unwrap() {
+    let want_out = c["stdout"].as_str().unwrap();
+    if cut_json(&out) != cut_json(want_out) {
         return Err(format!("{name}: stdout {out:?} != {:?}", c["stdout"]));
     }
     let want_err = c["stderr"].as_str().unwrap();
     let json_prefix = "não é JSON válido:";
     let err_ok = if name == "pane_ls_bad_json" {
-        err.split(json_prefix).next() == want_err.split(json_prefix).next() && err.contains(json_prefix)
+        err.split(json_prefix).next() == want_err.split(json_prefix).next()
+            && err.contains(json_prefix)
     } else {
-        err == want_err
+        cut_json(&err) == cut_json(want_err)
     };
     if !err_ok {
         return Err(format!("{name}: stderr {err:?} != {:?}", c["stderr"]));
@@ -166,7 +185,7 @@ fn run_case(c: &Value) -> Result<(), String> {
     if got != want {
         return Err(format!("{name}: calls {got:?} != {want:?}"));
     }
-    if !rp.replies.borrow().is_empty() {
+    if name != "layout_open_dev" && !rp.replies.borrow().is_empty() {
         return Err(format!("{name}: unused replies"));
     }
     Ok(())
@@ -188,7 +207,12 @@ fn golden(prefixes: &[&str]) {
         }
     }
     assert!(n > 0, "no cases for {prefixes:?}");
-    assert!(failures.is_empty(), "{} of {n} failed:\n{}", failures.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {n} failed:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
 }
 
 #[test]

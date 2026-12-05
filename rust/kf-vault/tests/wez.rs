@@ -140,7 +140,10 @@ fn resolve_errors() {
         wez::resolve_pane("zzz", &p),
         Err("painel 'zzz' não encontrado (ver `wez pane ls`)".into())
     );
-    assert_eq!(wez::resolve_pane("🐙", &p), Err("nome de painel vazio".into()));
+    assert_eq!(
+        wez::resolve_pane("🐙", &p),
+        Err("nome de painel vazio".into())
+    );
     let amb = wez::resolve_pane("dev", &p).unwrap_err();
     assert_eq!(amb, "nome 'dev' ambíguo: 1=Dev, 2=Dev");
 }
@@ -164,15 +167,24 @@ fn pane_ls_table() {
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(
         lines[0],
-        format!("{:>4}  {:1}  {:22}  {:36}  cwd", "id", "*", "separador", "título")
+        format!(
+            "{:>4}  {:1}  {:22}  {:36}  cwd",
+            "id", "*", "separador", "título"
+        )
     );
     assert_eq!(
         lines[1],
-        format!("{:>4}  {}  {:22}  {:36}  {}", 1, "*", "Dev", "nvim", "/home/u/code")
+        format!(
+            "{:>4}  {}  {:22}  {:36}  {}",
+            1, "*", "Dev", "nvim", "/home/u/code"
+        )
     );
     assert_eq!(
         lines[2],
-        format!("{:>4}  {}  {:22}  {:36}  {}", 2, " ", "Dev", "cargo watch", "C:/Users/u")
+        format!(
+            "{:>4}  {}  {:22}  {:36}  {}",
+            2, " ", "Dev", "cargo watch", "C:/Users/u"
+        )
     );
 }
 
@@ -218,7 +230,9 @@ fn wezterm_errors_become_rc_1() {
 
     let f = Fake::new().reply("not json");
     assert_eq!(run(&f, &["pane", "ls"]), 1);
-    assert!(f.err().starts_with("wez pane: output de list não é JSON válido: "));
+    assert!(f
+        .err()
+        .starts_with("wez pane: output de list não é JSON válido: "));
 
     let f = Fake::new().reply("{}");
     assert_eq!(run(&f, &["pane", "ls"]), 1);

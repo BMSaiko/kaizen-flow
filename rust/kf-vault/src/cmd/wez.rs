@@ -28,6 +28,9 @@ pub trait Sys {
     fn out(&self, s: &str);
     fn err(&self, s: &str);
     fn prompt(&self, _s: &str) {}
+    fn exe_dir(&self) -> Option<String> {
+        None
+    }
 }
 
 pub struct RealSys;
@@ -79,6 +82,12 @@ impl Sys for RealSys {
 
     fn env(&self, key: &str) -> Option<String> {
         std::env::var(key).ok()
+    }
+
+    fn exe_dir(&self) -> Option<String> {
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_string_lossy().into_owned()))
     }
 
     fn stdin_all(&self) -> String {
@@ -137,7 +146,11 @@ pub fn run_cli(sys: &dyn Sys, args: &[&str]) -> Res<String> {
             "wezterm cli {joined}: sem resposta (tempo > {TIMEOUT_S}s)"
         )),
         Ok(r) if r.code != 0 => {
-            let msg = if r.stderr.is_empty() { &r.stdout } else { &r.stderr };
+            let msg = if r.stderr.is_empty() {
+                &r.stdout
+            } else {
+                &r.stderr
+            };
             Err(format!(
                 "wezterm cli {joined} (rc {}): {}",
                 r.code,
@@ -150,8 +163,8 @@ pub fn run_cli(sys: &dyn Sys, args: &[&str]) -> Res<String> {
 
 pub fn list_panes(sys: &dyn Sys) -> Res<Vec<Value>> {
     let out = run_cli(sys, &["list", "--format", "json"])?;
-    let data: Value = serde_json::from_str(&out)
-        .map_err(|e| format!("output de list não é JSON válido: {e}"))?;
+    let data: Value =
+        serde_json::from_str(&out).map_err(|e| format!("output de list não é JSON válido: {e}"))?;
     match data {
         Value::Array(v) => Ok(v),
         _ => Err("output de list não é uma lista JSON".into()),
@@ -193,11 +206,8 @@ pub fn resolve_pane(nome: &str, panes: &[Value]) -> Res<i64> {
     if n.is_empty() {
         return Err("nome de painel vazio".into());
     }
-    let tests: [fn(&str, &str) -> bool; 3] = [
-        |x, n| x == n,
-        |x, n| x.starts_with(n),
-        |x, n| x.contains(n),
-    ];
+    let tests: [fn(&str, &str) -> bool; 3] =
+        [|x, n| x == n, |x, n| x.starts_with(n), |x, n| x.contains(n)];
     for test in tests {
         for campo in ["title", "tab_title"] {
             let hits: Vec<i64> = panes
@@ -216,14 +226,17 @@ pub fn resolve_pane(nome: &str, panes: &[Value]) -> Res<i64> {
                     .iter()
                     .filter_map(|p| {
                         let id = pane_id(p)?;
-                        hits.contains(&id).then(|| format!("{id}={}", field(p, campo)))
+                        hits.contains(&id)
+                            .then(|| format!("{id}={}", field(p, campo)))
                     })
                     .collect();
                 return Err(format!("nome '{alvo}' ambíguo: {}", cand.join(", ")));
             }
         }
     }
-    Err(format!("painel '{alvo}' não encontrado (ver `wez pane ls`)"))
+    Err(format!(
+        "painel '{alvo}' não encontrado (ver `wez pane ls`)"
+    ))
 }
 
 fn pane_cwd(p: &Value) -> String {
@@ -287,7 +300,11 @@ fn pane_ls(sys: &dyn Sys, args: &[String]) -> Res<i32> {
             Value::Null => "None".to_string(),
             v => v.to_string(),
         };
-        let ativo = if r["ativo"] == Value::Bool(true) { "*" } else { " " };
+        let ativo = if r["ativo"] == Value::Bool(true) {
+            "*"
+        } else {
+            " "
+        };
         sys.out(&format!(
             "{:>4}  {}  {}  {}  {}\n",
             id,
@@ -443,7 +460,10 @@ fn send(sys: &dyn Sys, args: &[String]) -> Res<i32> {
     if enter {
         t.push('\r');
     }
-    run_cli(sys, &["send-text", "--no-paste", "--pane-id", &id.to_string(), &t])?;
+    run_cli(
+        sys,
+        &["send-text", "--no-paste", "--pane-id", &id.to_string(), &t],
+    )?;
     Ok(0)
 }
 
@@ -479,7 +499,13 @@ fn read(sys: &dyn Sys, args: &[String]) -> Res<i32> {
     }
     let out = run_cli(
         sys,
-        &["get-text", "--pane-id", &id.to_string(), "--start-line", &(-lines).to_string()],
+        &[
+            "get-text",
+            "--pane-id",
+            &id.to_string(),
+            "--start-line",
+            &(-lines).to_string(),
+        ],
     )?;
     let mut ls: Vec<&str> = out.lines().map(str::trim_end).collect();
     while ls.last().is_some_and(|l| l.is_empty()) {
@@ -543,7 +569,11 @@ pub fn config_errors(sys: &dyn Sys, config_file: &str) -> Res<Vec<String>> {
         .map(|l| l.trim().to_string())
         .collect();
     if r.code != 0 && erros.is_empty() {
-        let msg = if r.stderr.is_empty() { &r.stdout } else { &r.stderr };
+        let msg = if r.stderr.is_empty() {
+            &r.stdout
+        } else {
+            &r.stderr
+        };
         erros.push(format!("wezterm ls-fonts rc {}: {}", r.code, msg.trim()));
     }
     Ok(erros)
@@ -558,7 +588,11 @@ fn walk(root: &Path, dir: &Path, out: &mut BTreeSet<String>) {
         let Ok(ft) = e.file_type() else {
             continue;
         };
-        let is_dir = if ft.is_symlink() { path.is_dir() } else { ft.is_dir() };
+        let is_dir = if ft.is_symlink() {
+            path.is_dir()
+        } else {
+            ft.is_dir()
+        };
         if is_dir {
             if ft.is_symlink() || e.file_name() == ".git" {
                 continue;
@@ -584,7 +618,8 @@ pub fn files_diff(src: &str, dst: &str) -> Diff {
     let dif = a
         .intersection(&b)
         .filter(|rel| {
-            std::fs::read(Path::new(src).join(rel)).ok() != std::fs::read(Path::new(dst).join(rel)).ok()
+            std::fs::read(Path::new(src).join(rel)).ok()
+                != std::fs::read(Path::new(dst).join(rel)).ok()
         })
         .cloned()
         .collect();
@@ -617,7 +652,11 @@ fn git(sys: &dyn Sys, repo: &str, args: &[&str]) -> Res<String> {
         Err(RunErr::NotFound) => Err("git não encontrado no PATH".into()),
         Err(RunErr::Timeout) => Err(format!("git {joined}: sem resposta")),
         Ok(r) if r.code != 0 => {
-            let msg = if r.stderr.is_empty() { &r.stdout } else { &r.stderr };
+            let msg = if r.stderr.is_empty() {
+                &r.stdout
+            } else {
+                &r.stderr
+            };
             Err(format!("git {joined} (rc {}): {}", r.code, msg.trim()))
         }
         Ok(r) => Ok(r.stdout),
@@ -637,7 +676,11 @@ pub fn git_state(sys: &dyn Sys, repo: &str) -> Res<GitState> {
         .map(String::from)
         .collect();
     let (mut frente, mut atras) = (0, 0);
-    if let Ok(out) = git(sys, repo, &["rev-list", "--left-right", "--count", "HEAD...@{u}"]) {
+    if let Ok(out) = git(
+        sys,
+        repo,
+        &["rev-list", "--left-right", "--count", "HEAD...@{u}"],
+    ) {
         let parts: Vec<&str> = out.split_whitespace().collect();
         if let [f, t] = parts[..] {
             if let (Ok(f), Ok(t)) = (f.parse(), t.parse()) {
@@ -646,17 +689,18 @@ pub fn git_state(sys: &dyn Sys, repo: &str) -> Res<GitState> {
             }
         }
     }
-    Ok(GitState { sujos, frente, atras })
+    Ok(GitState {
+        sujos,
+        frente,
+        atras,
+    })
 }
 
 fn confirm(sys: &dyn Sys, pergunta: &str) -> bool {
     sys.prompt(&format!("{pergunta} [s/N] "));
     match sys.stdin_line() {
         None => false,
-        Some(l) => matches!(
-            l.trim().to_lowercase().as_str(),
-            "s" | "sim" | "y" | "yes"
-        ),
+        Some(l) => matches!(l.trim().to_lowercase().as_str(), "s" | "sim" | "y" | "yes"),
     }
 }
 
@@ -742,7 +786,9 @@ fn cfg_diff(sys: &dyn Sys, a: &CfgArgs) -> Res<i32> {
     if a.config_dir == a.repo {
         let st = git_state(sys, &a.repo)?;
         print_state(sys, &st);
-        return Ok(i32::from(!st.sujos.is_empty() || st.frente != 0 || st.atras != 0));
+        return Ok(i32::from(
+            !st.sujos.is_empty() || st.frente != 0 || st.atras != 0,
+        ));
     }
     let (so_cfg, so_repo, dif) = files_diff(&a.config_dir, &a.repo);
     for (marca, lista) in [("+", &so_cfg), ("-", &so_repo), ("~", &dif)] {
@@ -784,13 +830,321 @@ fn cfg_sync(sys: &dyn Sys, a: &CfgArgs) -> Res<i32> {
     }
     let log = git(sys, &a.repo, &["log", "--oneline", "@{u}..HEAD"])?;
     sys.out(&format!("{}\n", log.trim_end()));
-    if !confirm(sys, &format!("git push de {} commit(s) em {}?", st.frente, a.repo)) {
+    if !confirm(
+        sys,
+        &format!("git push de {} commit(s) em {}?", st.frente, a.repo),
+    ) {
         sys.out("push cancelado\n");
         return Ok(1);
     }
     git(sys, &a.repo, &["push"])?;
     sys.out("push feito\n");
     Ok(0)
+}
+
+const LAYOUT_DIRS: [&str; 4] = ["right", "left", "top", "bottom"];
+
+struct Split {
+    de: String,
+    dir: String,
+    percent: i64,
+}
+
+struct LayoutPane {
+    nome: String,
+    cwd: Option<String>,
+    cmd: Vec<String>,
+    split: Option<Split>,
+}
+
+pub struct Layout {
+    titulo: String,
+    descricao: String,
+    janela_nova: bool,
+    paineis: Vec<LayoutPane>,
+}
+
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().map(|f| f != 0.0).unwrap_or(true),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
+    }
+}
+
+fn py_str(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => "None".into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        other => other.to_string(),
+    }
+}
+
+fn layouts_dir(sys: &dyn Sys) -> String {
+    match sys.env("WEZ_LAYOUTS_DIR").filter(|v| !v.is_empty()) {
+        Some(d) => abspath(&d),
+        None => {
+            let base = sys.exe_dir().unwrap_or_else(|| ".".into());
+            abspath(&format!("{base}/wez-layouts"))
+        }
+    }
+}
+
+fn validate_split(split: Option<&Value>, vistos: &[String], onde: &str) -> Res<Option<Split>> {
+    let given = split.filter(|v| truthy(v));
+    if vistos.is_empty() {
+        if given.is_some() {
+            return Err(format!("{onde}: o primeiro painel não leva 'split'"));
+        }
+        return Ok(None);
+    }
+    let empty = serde_json::Map::new();
+    let obj = given.and_then(Value::as_object).unwrap_or(&empty);
+    let de_v = obj.get("de");
+    let de = match de_v {
+        None => vistos[vistos.len() - 1].clone(),
+        Some(Value::String(s)) => s.clone(),
+        Some(other) => {
+            return Err(format!(
+                "{onde}: 'de' = '{}' não é um painel anterior",
+                py_str(other)
+            ))
+        }
+    };
+    if !vistos.contains(&de) {
+        return Err(format!("{onde}: 'de' = '{de}' não é um painel anterior"));
+    }
+    let dir = match obj.get("dir") {
+        None => "right".to_string(),
+        Some(Value::String(s)) if LAYOUT_DIRS.contains(&s.as_str()) => s.clone(),
+        Some(_) => {
+            return Err(format!(
+                "{onde}: 'dir' tem de ser um de {}",
+                LAYOUT_DIRS.join(", ")
+            ))
+        }
+    };
+    let percent = match obj.get("percent") {
+        None => 50,
+        Some(v) => match v.as_i64() {
+            Some(n) if (1..=99).contains(&n) && !v.is_boolean() => n,
+            _ => return Err(format!("{onde}: 'percent' tem de ser inteiro entre 1 e 99")),
+        },
+    };
+    Ok(Some(Split { de, dir, percent }))
+}
+
+pub fn validate_layout(data: &Value, nome: &str) -> Res<Layout> {
+    let Some(obj) = data.as_object() else {
+        return Err(format!("{nome}: o layout tem de ser um objeto JSON"));
+    };
+    let list = match obj.get("paineis").and_then(Value::as_array) {
+        Some(l) if !l.is_empty() => l,
+        _ => return Err(format!("{nome}: 'paineis' tem de ser uma lista não vazia")),
+    };
+    let mut vistos: Vec<String> = vec![];
+    let mut out = vec![];
+    for (i, p) in list.iter().enumerate() {
+        let onde = format!("{nome}: painel {}", i + 1);
+        let pn = p
+            .get("nome")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("{onde}: falta 'nome'"))?
+            .to_string();
+        if vistos.contains(&pn) {
+            return Err(format!("{onde}: nome repetido '{pn}'"));
+        }
+        let cmd_err = || format!("{onde}: 'cmd' tem de ser texto ou lista de textos");
+        let cmd: Vec<String> = match p.get("cmd") {
+            None => vec![],
+            Some(v) if !truthy(v) => vec![],
+            Some(Value::String(s)) => vec![s.clone()],
+            Some(Value::Array(a)) => a
+                .iter()
+                .map(|x| x.as_str().map(str::to_string).ok_or_else(cmd_err))
+                .collect::<Res<Vec<_>>>()?,
+            Some(_) => return Err(cmd_err()),
+        };
+        let cwd = match p.get("cwd") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) => Some(s.clone()),
+            Some(_) => return Err(format!("{onde}: 'cwd' tem de ser texto")),
+        };
+        let split = validate_split(p.get("split"), &vistos, &onde)?;
+        vistos.push(pn.clone());
+        out.push(LayoutPane {
+            nome: pn,
+            cwd,
+            cmd,
+            split,
+        });
+    }
+    let titulo = obj
+        .get("titulo")
+        .filter(|v| truthy(v))
+        .map(py_str)
+        .unwrap_or_else(|| nome.to_string());
+    let descricao = obj.get("descricao").map(py_str).unwrap_or_default();
+    let janela_nova = obj.get("janela_nova").map(truthy).unwrap_or(false);
+    Ok(Layout {
+        titulo,
+        descricao,
+        janela_nova,
+        paineis: out,
+    })
+}
+
+fn load_layout(sys: &dyn Sys, nome: &str) -> Res<Layout> {
+    let pasta = layouts_dir(sys);
+    let re = Regex::new(r"^[\w.-]+$").expect("static regex");
+    if !re.is_match(nome) {
+        return Err(format!("nome de layout inválido: {}", py_repr(nome)));
+    }
+    let f = format!("{pasta}/{nome}.json");
+    let raw = match std::fs::read(&f) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(format!(
+                "layout '{nome}' não existe em {pasta} (ver `wez layout ls`)"
+            ))
+        }
+        Err(e) => return Err(format!("{f}: {e}")),
+    };
+    let data: Value =
+        serde_json::from_slice(&raw).map_err(|e| format!("{f}: JSON inválido: {e}"))?;
+    validate_layout(&data, nome)
+}
+
+fn list_layouts(sys: &dyn Sys) -> Vec<String> {
+    let pasta = layouts_dir(sys);
+    let Ok(rd) = std::fs::read_dir(&pasta) else {
+        return vec![];
+    };
+    let mut names: Vec<String> = rd
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .filter_map(|f| f.strip_suffix(".json").map(str::to_string))
+        .collect();
+    names.sort();
+    names
+}
+
+fn expand(sys: &dyn Sys, c: &str) -> String {
+    let mut s = c.to_string();
+    if s == "~" || s.starts_with("~/") {
+        if let Some(home) = sys.env("HOME") {
+            s = format!("{home}{}", &s[1..]);
+        }
+    }
+    let re = Regex::new(r"\$(\w+|\{[^}]*\})").expect("static regex");
+    re.replace_all(&s, |c: &regex::Captures| {
+        let raw = &c[1];
+        let key = raw.trim_start_matches('{').trim_end_matches('}');
+        sys.env(key).unwrap_or_else(|| c[0].to_string())
+    })
+    .into_owned()
+}
+
+fn pane_id_out(out: &str, acao: &str) -> Res<String> {
+    let pid = out.trim();
+    if pid.is_empty() || !pid.chars().all(|c| c.is_ascii_digit()) {
+        return Err(format!("{acao} não devolveu um id: {}", py_repr(pid)));
+    }
+    Ok(pid.to_string())
+}
+
+fn open_layout(sys: &dyn Sys, lay: &Layout) -> Res<Vec<(String, String)>> {
+    let mut ids: Vec<(String, String)> = vec![];
+    for p in &lay.paineis {
+        let mut extra: Vec<String> = vec![];
+        if let Some(cwd) = p.cwd.as_ref().filter(|c| !c.is_empty()) {
+            extra.push("--cwd".into());
+            extra.push(expand(sys, cwd));
+        }
+        if !p.cmd.is_empty() {
+            extra.push("--".into());
+            extra.extend(p.cmd.iter().cloned());
+        }
+        let mut cmd: Vec<String> = vec![];
+        let (acao, nome) = match &p.split {
+            None => {
+                cmd.push("spawn".into());
+                if lay.janela_nova {
+                    cmd.push("--new-window".into());
+                }
+                cmd.extend(extra);
+                ("spawn", &p.nome)
+            }
+            Some(s) => {
+                let target = ids
+                    .iter()
+                    .find(|(n, _)| *n == s.de)
+                    .map(|(_, id)| id.clone())
+                    .ok_or_else(|| format!("'de' = '{}' não é um painel anterior", s.de))?;
+                cmd.extend(
+                    ["split-pane", "--pane-id", &target]
+                        .iter()
+                        .map(|x| x.to_string()),
+                );
+                cmd.push(format!("--{}", s.dir));
+                cmd.push("--percent".into());
+                cmd.push(s.percent.to_string());
+                cmd.extend(extra);
+                ("split-pane", &p.nome)
+            }
+        };
+        let refs: Vec<&str> = cmd.iter().map(String::as_str).collect();
+        let id = pane_id_out(&run_cli(sys, &refs)?, acao)?;
+        if p.split.is_none() {
+            run_cli(sys, &["set-tab-title", "--pane-id", &id, &lay.titulo])?;
+        }
+        ids.push((nome.clone(), id));
+    }
+    Ok(ids)
+}
+
+fn layout_ls(sys: &dyn Sys) -> Res<i32> {
+    let nomes = list_layouts(sys);
+    if nomes.is_empty() {
+        sys.out(&format!("sem layouts em {}\n", layouts_dir(sys)));
+    }
+    for n in nomes {
+        match load_layout(sys, &n) {
+            Ok(lay) => sys.out(&format!(
+                "{}  {} painéis  {}\n",
+                pad(&n, 16),
+                lay.paineis.len(),
+                lay.descricao
+            )),
+            Err(e) => sys.out(&format!("{}  INVÁLIDO: {e}\n", pad(&n, 16))),
+        }
+    }
+    Ok(0)
+}
+
+fn layout_open(sys: &dyn Sys, nome: &str) -> Res<i32> {
+    let ids = open_layout(sys, &load_layout(sys, nome)?)?;
+    for (n, pid) in ids {
+        sys.out(&format!("{pid:>4}  {n}\n"));
+    }
+    Ok(0)
+}
+
+fn layout(sys: &dyn Sys, args: &[String]) -> Res<i32> {
+    match args {
+        [a] if a == "ls" => layout_ls(sys),
+        [a, nome] if a == "open" && !(nome.starts_with('-') && nome.len() > 1) => {
+            layout_open(sys, nome)
+        }
+        _ => Err(usage_marker()),
+    }
 }
 
 fn cfg(sys: &dyn Sys, args: &[String]) -> Res<i32> {
@@ -820,6 +1174,7 @@ pub fn run_with(sys: &dyn Sys, args: &[String]) -> i32 {
         "pane" => pane(sys, rest),
         "send" => send(sys, rest),
         "read" => read(sys, rest),
+        "layout" => layout(sys, rest),
         "cfg" => cfg(sys, rest),
         _ => Err(usage_marker()),
     };
