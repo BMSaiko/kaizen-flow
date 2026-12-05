@@ -1,0 +1,32 @@
+{
+  "name": "08-invalid-et-skipped",
+  "args": [
+    "abc",
+    "--sem-fixture",
+    "--data",
+    "03/12/2026"
+  ],
+  "files": {
+    "_templates/amata-sessao.md": "# 🧮 ET {et} — Sessão {n}: {titulo}\n\n> **Data:** {data} · **Nível:** 🟡 · **Ver:** [`README.md`](./README.md) · [`formulas.md`](../../formularios/et-{et}/formulas.md)\n> Resolução em formato de trabalho prático, **sem passos omitidos**.\n\n> **Leitura do enunciado:** (transcrever funções, limites e dados lidos; marcar o que é ambíguo)\n\n---\n\n# Pergunta 1\n\n## 1. (título da alínea)\n\n**Fórmulas utilizadas:** (fórmula com nome, antes de a aplicar)\n\n(resolução passo a passo em LaTeX)\n\n**Verificação:** (derivar a primitiva / conferir valor ou desenho) ✓\n\n**Resposta (Moodle):**\n```cas\n(resposta em CAS: `*` explícito, `log(abs(...))` quando pedido, forma exata)\n```\n\n---\n\n## 📝 Notas de Sessão\n\n- Exercícios ET resolvidos: \n- Nível: 🟡\n- Tempo estimado: \n- Pontos de atenção: \n- Próximo passo: \n",
+    "scripts/amata_solver/fixtures/et-3.4.jsonl": "{}\n",
+    "scripts/amata_solver/fixtures/pi-1.jsonl": "{}\n",
+    "scripts/amata_solver/fixtures/ai-1.jsonl": "{}\n",
+    "scripts/amata_solver/fixtures/et-5.2.jsonl": "{}\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "AMATA_ROOT": "{root}"
+  },
+  "compare_stderr": false,
+  "golden": {
+    "rc": 1,
+    "stdout": "erro: ET inválido: 'abc' (esperado 3.4, pi-1 ou ai-1)\n",
+    "ficheiros": {
+      "_templates/amata-sessao.md": "2320f09fa7ae204554207b65747d20e280942053657373c3a36f207b6e7d3a207b746974756c6f7d0a0a3e202a2a446174613a2a2a207b646174617d20c2b7202a2a4ec3ad76656c3a2a2a20f09f9fa120c2b7202a2a5665723a2a2a205b60524541444d452e6d64605d282e2f524541444d452e6d642920c2b7205b60666f726d756c61732e6d64605d282e2e2f2e2e2f666f726d756c6172696f732f65742d7b65747d2f666f726d756c61732e6d64290a3e205265736f6c75c3a7c3a36f20656d20666f726d61746f2064652074726162616c686f207072c3a17469636f2c202a2a73656d20706173736f73206f6d697469646f732a2a2e0a0a3e202a2a4c65697475726120646f20656e756e636961646f3a2a2a20287472616e736372657665722066756ec3a7c3b565732c206c696d697465732065206461646f73206c69646f733b206d6172636172206f2071756520c3a920616d62c3ad67756f290a0a2d2d2d0a0a232050657267756e746120310a0a232320312e202874c3ad74756c6f20646120616cc3ad6e6561290a0a2a2a46c3b3726d756c6173207574696c697a616461733a2a2a202866c3b3726d756c6120636f6d206e6f6d652c20616e74657320646520612061706c69636172290a0a287265736f6c75c3a7c3a36f20706173736f206120706173736f20656d204c61546558290a0a2a2a5665726966696361c3a7c3a36f3a2a2a2028646572697661722061207072696d6974697661202f20636f6e66657269722076616c6f72206f7520646573656e686f2920e29c930a0a2a2a526573706f73746120284d6f6f646c65293a2a2a0a6060606361730a28726573706f73746120656d204341533a20602a60206578706cc3ad6369746f2c20606c6f6728616273282e2e2e292960207175616e646f2070656469646f2c20666f726d61206578617461290a6060600a0a2d2d2d0a0a232320f09f939d204e6f7461732064652053657373c3a36f0a0a2d204578657263c3ad63696f73204554207265736f6c7669646f733a200a2d204ec3ad76656c3a20f09f9fa10a2d2054656d706f20657374696d61646f3a200a2d20506f6e746f73206465206174656ec3a7c3a36f3a200a2d205072c3b378696d6f20706173736f3a200a",
+      "scripts/amata_solver/fixtures/ai-1.jsonl": "7b7d0a",
+      "scripts/amata_solver/fixtures/et-3.4.jsonl": "7b7d0a",
+      "scripts/amata_solver/fixtures/et-5.2.jsonl": "7b7d0a",
+      "scripts/amata_solver/fixtures/pi-1.jsonl": "7b7d0a"
+    }
+  }
+}

@@ -2,6 +2,10 @@
 
 use crate::NAO_PORTADO;
 
+pub mod amata_cas_lint;
+pub mod amata_forward;
+pub mod amata_pytext;
+pub mod amata_sessao;
 pub mod ask_guard;
 pub mod ask_loop_block;
 pub mod ask_timeout;
@@ -25,6 +29,11 @@ pub mod wez;
 
 /// Comandos portados, para a ajuda.
 pub const LISTA: &[&str] = &[
+    "amata-ai",
+    "amata-cas-lint",
+    "amata-et",
+    "amata-pi",
+    "amata-sessao",
     "ask-guard",
     "ask-loop-block",
     "ask-timeout",
@@ -45,6 +54,11 @@ pub const LISTA: &[&str] = &[
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
 pub fn correr(nome: &str, args: &[String]) -> u8 {
     match nome {
+        "amata-ai" => amata_forward::ai(args),
+        "amata-cas-lint" => amata_cas_lint::run(args),
+        "amata-et" => amata_forward::et(args),
+        "amata-pi" => amata_forward::pi(args),
+        "amata-sessao" => amata_sessao::run(args),
         "ask-guard" => ask_guard::run(args),
         "ask-loop-block" => ask_loop_block::run(args),
         "ask-timeout" => ask_timeout::run(args),

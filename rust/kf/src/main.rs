@@ -354,7 +354,8 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some(
-            "ask-guard" | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
+            "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
+            | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
             | "loop-state" | "term" | "sp-revisor" | "wez",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),

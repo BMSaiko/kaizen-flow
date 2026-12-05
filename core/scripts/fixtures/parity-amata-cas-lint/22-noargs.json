@@ -1,0 +1,14 @@
+{
+  "name": "22-noargs",
+  "args": [],
+  "files": {},
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "compare_stderr": true,
+  "golden": {
+    "rc": 2,
+    "stdout": "Lint pré-resposta dos blocos ```cas de um ficheiro de sessão AMATA.\n",
+    "ficheiros": {}
+  }
+}

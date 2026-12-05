@@ -1,0 +1,23 @@
+{
+  "name": "24-multi",
+  "args": [
+    "a.md",
+    "b.md"
+  ],
+  "files": {
+    "a.md": "# P\n**Resposta**\n```cas\n6x+lg(x)\n2(x+1)\nlog(x^2+1)\n```\nfacilmente $a=b=c=d$\n```cas\nsqrt(1-(x)^2)\nlog(abs(x))^2\n\\frac{1}{2}\n```\n",
+    "b.md": "ok\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "compare_stderr": true,
+  "golden": {
+    "rc": 1,
+    "stdout": "a.md:4: `lg(` — usar `log(...)` (natural)\na.md:4: falta `*` explícito (multiplicação implícita)\na.md:5: falta `*` explícito (multiplicação implícita)\na.md:3: bloco cas com 3 linhas — uma caixa do Moodle por bloco ```cas\na.md:10: `sqrt(1-(…)^2)` por expandir — usar o radicando expandido\na.md:12: barra invertida — o CAS não aceita LaTeX\na.md:9: bloco cas com 3 linhas — uma caixa do Moodle por bloco ```cas\n7 aviso(s)\n",
+    "ficheiros": {
+      "a.md": "2320500a2a2a526573706f7374612a2a0a6060606361730a36782b6c672878290a3228782b31290a6c6f6728785e322b31290a6060600a666163696c6d656e74652024613d623d633d64240a6060606361730a7371727428312d2878295e32290a6c6f6728616273287829295e320a5c667261637b317d7b327d0a6060600a",
+      "b.md": "6f6b0a"
+    }
+  }
+}
