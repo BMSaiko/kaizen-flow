@@ -1,0 +1,20 @@
+{
+  "name": "25-crlf-unicode",
+  "args": [
+    "s.md"
+  ],
+  "files": {
+    "s.md": "**Resposta**\r\n```cas\r\nlog(é+1)\r\n```\r\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "compare_stderr": true,
+  "golden": {
+    "rc": 0,
+    "stdout": "0 aviso(s)\n",
+    "ficheiros": {
+      "s.md": "2a2a526573706f7374612a2a0d0a6060606361730d0a6c6f6728c3a92b31290d0a6060600d0a"
+    }
+  }
+}

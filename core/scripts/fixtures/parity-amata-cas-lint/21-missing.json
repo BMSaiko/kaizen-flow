@@ -1,0 +1,16 @@
+{
+  "name": "21-missing",
+  "args": [
+    "nope.md"
+  ],
+  "files": {},
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "compare_stderr": true,
+  "golden": {
+    "rc": 2,
+    "stdout": "nope.md: ficheiro não existe\n",
+    "ficheiros": {}
+  }
+}

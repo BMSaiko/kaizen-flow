@@ -1,0 +1,23 @@
+{
+  "name": "09-missing-template",
+  "args": [
+    "3.4",
+    "--data",
+    "03/12/2026"
+  ],
+  "files": {
+    "scripts/amata_solver/fixtures/et-3.4.jsonl": "{}\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "AMATA_ROOT": "{root}"
+  },
+  "compare_stderr": false,
+  "golden": {
+    "rc": 1,
+    "stdout": "erro: [Errno 2] No such file or directory: '<raiz>/_templates/amata-sessao.md'\n",
+    "ficheiros": {
+      "scripts/amata_solver/fixtures/et-3.4.jsonl": "7b7d0a"
+    }
+  }
+}

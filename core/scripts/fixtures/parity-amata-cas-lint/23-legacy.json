@@ -1,0 +1,24 @@
+{
+  "name": "23-legacy",
+  "args": [
+    "--estrutura",
+    "--legado=l.txt",
+    "s.md"
+  ],
+  "files": {
+    "s.md": "x\n",
+    "l.txt": "# c\ns.md\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "compare_stderr": true,
+  "golden": {
+    "rc": 0,
+    "stdout": "0 aviso(s)\n",
+    "ficheiros": {
+      "l.txt": "2320630a732e6d640a",
+      "s.md": "780a"
+    }
+  }
+}
