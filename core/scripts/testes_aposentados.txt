@@ -94,3 +94,4 @@ core/scripts/test_kaizen_config.py = 28  # casos do kf_shim removidos
 core/scripts/test_kf_doc_parity.py = 2  # caso Python-vs-Rust removido com os .py
 core/scripts/test_kf_version.py = 3  # kf_version.py apagado
 tests/kf-dispatch.test.js = 18  # ramos de fallback Python removidos com o kf_shim
+core/scripts/test_sp_carregar.py  # sp_carregar apagado: os 7 testes vivem em test_kaizen_engine.py (load_path)
