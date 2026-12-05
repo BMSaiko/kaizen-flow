@@ -3,7 +3,7 @@ use kf_engine::{frontmatter_lines, rewrite_fields, splitlines_keep};
 use kf_sp::encadeamento::{civil_de_dias, relocate};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{build_tree, collect, Sp};
-use kf_sp::sp_report::{common_dir, find, git_line, git_out, sp_root_of, toplevel};
+use kf_sp::sp_report::{common_dir, find, git_line, git_out, repo_root, sp_root_of};
 use regex::Regex;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -881,7 +881,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return kf_doc::run_move(&doc_args);
     }
     let explicit_root = a.get("root").map(PathBuf::from);
-    let repo = match toplevel() {
+    let repo = match repo_root() {
         Some(t) => t,
         None => match &explicit_root {
             Some(r) => r.clone(),

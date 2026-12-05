@@ -3,7 +3,7 @@ use crate::spcore::engine::{frontmatter_lines, rewrite_fields, splitlines_keep};
 use crate::spcore::hooks;
 use crate::spcore::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::spcore::sp_list::{build_tree, collect, Sp};
-use crate::spcore::sp_report::{common_dir, find, git_line, git_out, sp_root_of, toplevel};
+use crate::spcore::sp_report::{common_dir, find, git_line, git_out, repo_root, sp_root_of};
 use regex::Regex;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -888,7 +888,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 .filter(|t| !t.as_os_str().is_empty())
                 .unwrap_or_else(|| r.clone())
         }
-        None => match toplevel() {
+        None => match repo_root() {
             Some(t) => t,
             None => {
                 return (

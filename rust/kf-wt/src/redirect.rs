@@ -1,6 +1,13 @@
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+pub const REDIRECTED: &str = "KF_WT_REDIRECT";
+
+fn redirected_from_env(value: Option<&OsStr>) -> bool {
+    value.is_some_and(|v| !v.is_empty())
+}
 
 use crate::sb_worktree::{ensure, find, git, is_vault, main_root, resolve_name, sp_por_slug};
 
@@ -87,6 +94,20 @@ fn declares_repo(wt: &Path, slug: &str) -> bool {
 }
 
 pub fn redirect(root: &Path, slug: &str, program: &Path, args: &[String]) -> Option<i32> {
+    let already = redirected_from_env(std::env::var_os(REDIRECTED).as_deref());
+    redirect_in(root, slug, program, args, already)
+}
+
+fn redirect_in(
+    root: &Path,
+    slug: &str,
+    program: &Path,
+    args: &[String],
+    already: bool,
+) -> Option<i32> {
+    if already {
+        return None;
+    }
     let (mut wt, main) = worktree_of(root, slug);
     if wt.is_none() && main && sp_por_slug(root, slug).is_some() {
         match ensure(root, slug) {
@@ -105,7 +126,7 @@ pub fn redirect(root: &Path, slug: &str, program: &Path, args: &[String]) -> Opt
         carry_uncommitted(root, &wt, slug);
     }
     let mut cmd = Command::new(program);
-    cmd.args(args).env("KF_ROOT", &wt);
+    cmd.args(args).env("KF_ROOT", &wt).env(REDIRECTED, "1");
     if !declares_repo(&wt, slug) {
         cmd.current_dir(&wt);
     }
@@ -165,7 +186,7 @@ mod tests {
         let p = base.join("fake.sh");
         fs::write(
             &p,
-            "#!/bin/sh\npwd > \"$(dirname \"$0\")/out.txt\"\necho \"$KF_ROOT\" >> \"$(dirname \"$0\")/out.txt\"\nexit 7\n",
+            "#!/bin/sh\npwd > \"$(dirname \"$0\")/out.txt\"\necho \"$KF_ROOT\" >> \"$(dirname \"$0\")/out.txt\"\necho \"$KF_WT_REDIRECT\" >> \"$(dirname \"$0\")/out.txt\"\nexit 7\n",
         )
         .unwrap();
         fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
@@ -228,6 +249,31 @@ mod tests {
         assert_eq!(canon(Path::new(&lines[0])), canon(&wt));
         assert_eq!(canon(Path::new(&lines[1])), canon(&wt));
         assert_eq!(redirect(&wt, "s", &program, &[]), None);
+    }
+
+    #[test]
+    fn only_a_non_empty_flag_counts_as_redirected() {
+        assert!(!redirected_from_env(None));
+        assert!(!redirected_from_env(Some(OsStr::new(""))));
+        assert!(redirected_from_env(Some(OsStr::new("1"))));
+    }
+
+    #[test]
+    fn the_child_is_told_it_was_redirected_and_does_not_redirect_again() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), true, "repo: other\n");
+        let program = fake_program(t.path());
+        let out = t.path().join("out.txt");
+        assert_eq!(redirect(&root, "s", &program, &[]), Some(7));
+        let lines: Vec<String> = fs::read_to_string(&out)
+            .unwrap()
+            .lines()
+            .map(String::from)
+            .collect();
+        assert_eq!(lines[2], "1");
+        fs::remove_file(&out).unwrap();
+        assert_eq!(redirect_in(&root, "s", &program, &[], true), None);
+        assert!(!out.exists());
     }
 
     #[test]

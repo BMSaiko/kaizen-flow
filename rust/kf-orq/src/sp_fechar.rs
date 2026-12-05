@@ -6,7 +6,7 @@ use kf_sp::sp_gates::{
 };
 use kf_sp::sp_list::{collect, Sp};
 use kf_sp::sp_provas::{requires_package, validate, write_package, GateRes};
-use kf_sp::sp_report::{sp_root_of, toplevel};
+use kf_sp::sp_report::{repo_root, sp_root_of};
 use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -630,7 +630,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return (String::new(), format!("{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver scripts/sp-list.py\n"), 2);
     };
     let explicit = a.get("root").map(PathBuf::from);
-    let repo = toplevel().unwrap_or_else(|| PathBuf::from("."));
+    let repo = repo_root().unwrap_or_else(|| PathBuf::from("."));
     let root = explicit.clone().unwrap_or_else(|| sp_root_of(&repo));
     let slug = kf_sp::sp_find::locate(&root, &raw).slug;
     if explicit.is_none() {
