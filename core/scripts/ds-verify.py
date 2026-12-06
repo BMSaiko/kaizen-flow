@@ -49,7 +49,8 @@ def _decodificar(dados: bytes) -> tuple[int, int, int, list[bytes]]:
     """(largura, altura, bytes por pixel, linhas desfiltradas) de um PNG 8-bit sem interlace."""
     if dados[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("não é PNG")
-    pos, idat, ihdr = 8, b"", None
+    pos, idat = 8, b""
+    ihdr: tuple[int, ...] = ()
     while pos < len(dados):
         n, t = struct.unpack(">I4s", dados[pos:pos + 8])
         corpo = dados[pos + 8:pos + 8 + n]
@@ -58,8 +59,6 @@ def _decodificar(dados: bytes) -> tuple[int, int, int, list[bytes]]:
         elif t == b"IDAT":
             idat += corpo
         pos += 12 + n
-    if ihdr is None:
-        raise ValueError("PNG sem IHDR")
     w, h, prof, tipo, _c, _f, inter = ihdr
     bpp = {0: 1, 2: 3, 4: 2, 6: 4}.get(tipo)
     if prof != 8 or inter or bpp is None:
