@@ -20,7 +20,15 @@ struct EnvDump {
 }
 
 #[derive(Deserialize)]
+struct DockerRule {
+    name: String,
+    markers: Vec<String>,
+}
+
+#[derive(Deserialize)]
 struct Rules {
+    #[serde(default)]
+    docker_rule: Vec<DockerRule>,
     allow: Vec<String>,
     path_rule: Vec<PathRule>,
     readers: Readers,
@@ -57,7 +65,7 @@ fn path_hit(text: &str) -> Option<String> {
     let cleaned = clean(text);
     let candidates: Vec<&str> = cleaned
         .split(|c: char| {
-            c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | '=')
+            c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | '=' | '@')
         })
         .filter(|t| !t.is_empty())
         .collect();
@@ -126,7 +134,27 @@ fn decoded_hit(command: &str) -> Option<String> {
     None
 }
 
+fn docker_hit(command: &str) -> Option<String> {
+    let r = rules();
+    let cleaned = clean(command);
+    for seg in segments(&cleaned) {
+        if base_name(&seg[0]) != "docker" && base_name(&seg[0]) != "podman" {
+            continue;
+        }
+        let joined = seg.join(" ");
+        for rule in &r.docker_rule {
+            if rule.markers.iter().any(|m| joined.contains(m.as_str())) {
+                return Some(rule.name.clone());
+            }
+        }
+    }
+    None
+}
+
 fn bash_hit(command: &str) -> Option<Hit> {
+    if let Some(rule) = docker_hit(command) {
+        return Some(Hit { rule });
+    }
     if let Some(rule) = path_hit(command) {
         return Some(Hit { rule });
     }

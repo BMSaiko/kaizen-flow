@@ -126,3 +126,25 @@ fn rules_ask_in_manual_and_allow_with_log_in_auto() {
     assert!(content.contains("env-dump"));
     std::env::remove_var("KF_GUARD_CONTEXT");
 }
+
+#[test]
+fn rules_flag_docker_escalation() {
+    let cases = [
+        ("docker run --privileged alpine sh", "docker-privileged"),
+        ("docker run --pid=host alpine", "docker-privileged"),
+        ("docker run -v /:/host alpine", "docker-host-mount"),
+        (
+            "docker run -v /var/run/docker.sock:/var/run/docker.sock x",
+            "docker-host-mount",
+        ),
+        (
+            "echo hi && docker run --network=host x",
+            "docker-privileged",
+        ),
+    ];
+    for (command, rule) in cases {
+        assert_eq!(bash(command).as_deref(), Some(rule), "{command}");
+    }
+    assert_eq!(bash("docker compose up -d"), None);
+    assert_eq!(bash("docker ps"), None);
+}

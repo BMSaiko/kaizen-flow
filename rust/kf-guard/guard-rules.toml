@@ -34,3 +34,11 @@ programs = ["cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "
 [env_dump]
 always = ["printenv"]
 bare = ["env", "set", "export", "declare"]
+
+[[docker_rule]]
+name = "docker-privileged"
+markers = ["--privileged", "--pid=host", "--pid host", "--net=host", "--network=host", "--cap-add=ALL", "--cap-add ALL"]
+
+[[docker_rule]]
+name = "docker-host-mount"
+markers = ["-v /:", "--volume /:", "-v /etc", "-v /root", "-v /home:", "--mount type=bind,source=/,", "-v /var/run/docker.sock", "docker.sock"]
