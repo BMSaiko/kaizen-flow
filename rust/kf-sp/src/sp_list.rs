@@ -981,23 +981,14 @@ fn sps_json(sps: &[Sp]) -> String {
     format!("{}\n", serde_json::Value::Array(itens))
 }
 
-/// Hoje: `KF_HOJE`, senão a data local (`date +%F`), senão UTC.
+/// Hoje: `KF_HOJE`, senão a data local.
 fn hoje(env: &dyn Fn(&str) -> Option<String>) -> Data {
     if let Some(d) = env("KF_HOJE").as_deref().and_then(Data::iso) {
         return d;
     }
-    let local = std::process::Command::new("date")
-        .arg("+%F")
-        .output()
-        .ok()
-        .and_then(|o| Data::iso(String::from_utf8_lossy(&o.stdout).trim()));
-    local.unwrap_or_else(|| {
-        Data::de_epoca(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs()),
-        )
-    })
+    use chrono::Datelike;
+    let n = chrono::Local::now();
+    Data(n.year(), n.month(), n.day())
 }
 
 pub fn hoje_real() -> Data {
