@@ -147,3 +147,7 @@ Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, n
 ## 38. Base do PR noutro repo
 
 - O código vive num repo e o SP noutro: confirmar a base com `gh repo view --json defaultBranchRef` antes do primeiro PR (o kaizen-flow usa `main`, o vault `master`); `gh pr create --base master` falha à primeira.
+
+## 39. SP de segurança
+
+- Gate `red_team` obrigatório (ataques conhecidos apanhados e fluxo normal livre) e teste e2e com repo real e a config do user (ex.: `diff.mnemonicprefix` cegou o secret-scan). Um gate que depende de ações do user fica «verde condicionado», listado em Pendente do user.
