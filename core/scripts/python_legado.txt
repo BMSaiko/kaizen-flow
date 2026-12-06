@@ -9,8 +9,6 @@ handoff_pane.py
 handoff_resume.py
 handoff_spawn.py
 herdr-spike-agent.py
-herdr_fake.py
-herdr_ops.py
 kaizen_config.py
 kaizen_engine.py
 kf-bench.py

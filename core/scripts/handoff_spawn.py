@@ -10,7 +10,6 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
-import herdr_ops  # noqa: E402
 import kf_nomes  # noqa: E402
 import painel_backend  # noqa: E402
 import sp_leitura  # noqa: E402
@@ -130,18 +129,20 @@ def _confirmar_submissao(pane, cmd, run, sleep):
 def _spawn_herdr(wt, claude, cmd, run, res, sleep=time.sleep):
     """herdr: painel novo (layout do HerdrBackend), `claude` como agente e `agent prompt` com o comando; id em `res`."""
     backend = painel_backend.por_nome("herdr", run)
-    ops = backend._ops
-    pane = ops.painel_novo(wt, None, backend.max_panes, backend.workspace_por_projeto, os.environ.get("HERDR_PANE_ID"))
+    args = {"cwd": wt, "max_panes": backend.max_panes, "workspace_por_projeto": backend.workspace_por_projeto}
+    if os.environ.get("HERDR_PANE_ID"):
+        args["origem"] = os.environ["HERDR_PANE_ID"]
+    pane = (painel_backend.herdr_cli(run, "painel_novo", **args) or {}).get("pane")
     if not pane:
         raise painel_backend.BackendError("herdr não devolveu o id do painel novo (o servidor está a correr? `herdr status`)")
     res["painel"] = pane
-    ops.lancar_agente(pane, wt, claude)
+    painel_backend.herdr_cli(run, "lancar_agente", pane=pane, cwd=wt, cmd=list(claude))
     for i in range(SPAWN_READY_S):  # o herdr só deteta o agente uns segundos depois de o `claude` arrancar
         try:
-            ops.prompt(pane, cmd)
+            painel_backend.herdr_cli(run, "prompt", alvo=pane, texto=cmd)
             _confirmar_submissao(pane, cmd, run, sleep)
             return
-        except herdr_ops.HerdrErro as exc:
+        except painel_backend.HerdrErro as exc:
             if exc.code != "agent_not_found" or i == SPAWN_READY_S - 1:
                 raise HandoffError(f"painel {pane}: {exc}") from exc
         sleep(1)
@@ -180,7 +181,7 @@ def _spawn_um(slug, backend, run, sleep, res):
         print(f"{slug}: cd {wt} && {' '.join(claude)}  →  {cmd}")
     elif backend == "background":  # sem terminal: não há prompt a esperar, o comando corre direto em `claude -p`
         res["painel"] = _spawn_pane(backend, wt, run, (*claude, "-p", cmd))
-    elif backend == "herdr":  # herdr_ops único: painel, agente e prompt sem ler o ecrã
+    elif backend == "herdr":  # kf herdr: painel, agente e prompt sem ler o ecrã
         _spawn_herdr(wt, claude, cmd, run, res, sleep)
     else:
         res["painel"] = _spawn_pane(backend, wt, run, claude)
