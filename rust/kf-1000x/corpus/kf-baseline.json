@@ -1,0 +1,230 @@
+[
+  {
+    "name": "version",
+    "rc": 0,
+    "stdout": "{\"version\": \"0.4.0\"}\n",
+    "stderr": ""
+  },
+  {
+    "name": "config-all",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "kf config: falta --repo\n"
+  },
+  {
+    "name": "context-budget",
+    "rc": 0,
+    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 0 | sempre\nAGENTS.md | 0 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 0 | sempre\nTOTAL | 0 | limite 15360\n",
+    "stderr": ""
+  },
+  {
+    "name": "unknown",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "kf: comando desconhecido: nope-command\n"
+  },
+  {
+    "name": "config-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "uso: kf config <leitor|all> --repo <dir> [--project P] [--ramo R] --json\n"
+  },
+  {
+    "name": "modelos-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "uso: kf modelos <list|get|cadeia|michi|proximo|args|resolve|set|sync|all> --config <f> --json\n"
+  },
+  {
+    "name": "modelos-list",
+    "rc": 0,
+    "stdout": "{\"v\":1,\"valor\":{\"sp-autor\":{\"model\":\"claude-opus-5-5\",\"effort\":\"low\",\"fallback\":[\"claude-fable-5-2\"]},\"michi-exec\":{\"model\":\"claude-sonnet-5-5\",\"effort\":\"low\"},\"michi-leve\":{\"model\":\"claude-haiku-5-5\",\"effort\":\"low\"},\"sub-agente\":{\"model\":\"claude-sonnet-5-5\",\"effort\":\"low\"},\"michi-complexo\":{\"model\":\"claude-opus-5-5\",\"effort\":\"low\"},\"michi-critico\":{\"model\":\"claude-fable-5-2\",\"effort\":\"low\"},\"revisor\":{\"model\":\"claude-fable-5-2\",\"effort\":\"low\"}},\"avisos\":[]}\n",
+    "stderr": ""
+  },
+  {
+    "name": "modelos-cadeia-missing",
+    "rc": 2,
+    "stdout": "{\"v\":1,\"erro\":\"kf modelos cadeia: falta o argumento\"}\n",
+    "stderr": "kf modelos cadeia: falta o argumento\n"
+  },
+  {
+    "name": "forbidden-force",
+    "rc": 1,
+    "stdout": "--force\n",
+    "stderr": ""
+  },
+  {
+    "name": "forbidden-ok",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "forbidden-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "usage: kf sp-forbidden <command>\n"
+  },
+  {
+    "name": "engine-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "uso: kf engine <frontmatter|frontmatter-lines|list|permitir|rewrite> (--file F|--valor V) --json\n"
+  },
+  {
+    "name": "engine-list",
+    "rc": 0,
+    "stdout": "{\"v\":1,\"valor\":[\"a\",\"b\"]}\n",
+    "stderr": ""
+  },
+  {
+    "name": "engine-frontmatter",
+    "rc": 0,
+    "stdout": "{\"v\":1,\"valor\":{\"status\":\"Doing\",\"created\":\"<ts>\",\"updated\":\"<ts>\",\"phase\":\"SP\",\"slug\":\"kaizenflow-1000x-2026-12-02\",\"date\":\"2026-12-02\",\"project\":\"kaizenflow\",\"priority\":\"P3\",\"modo\":\"manual\",\"michi_modelo\":\"simples\",\"commit\":\"pergunta\",\"push\":\"nunca\",\"pr\":\"nunca\",\"merge\":\"nunca\",\"parent\":\"kaizenflow-program-01-kaizenflow-2026-12-02\",\"grill\":\"1\",\"origem\":\"future-sps/01-kaizenflow/1000x.md\"}}\n",
+    "stderr": ""
+  },
+  {
+    "name": "engine-frontmatter-lines",
+    "rc": 0,
+    "stdout": "{\"v\":1,\"valor\":[\"status: Doing\",\"created: <ts>\",\"updated: <ts>\",\"phase: SP\",\"slug: kaizenflow-1000x-2026-12-02\",\"date: 2026-12-02\",\"project: kaizenflow\",\"priority: P3\",\"modo: manual\",\"michi_modelo: simples\",\"commit: pergunta\",\"push: nunca\",\"pr: nunca\",\"merge: nunca\",\"parent: kaizenflow-program-01-kaizenflow-2026-12-02\",\"grill: 1\",\"origem: future-sps/01-kaizenflow/1000x.md\"]}\n",
+    "stderr": ""
+  },
+  {
+    "name": "engine-frontmatter-missing",
+    "rc": 2,
+    "stdout": "{\"v\":1,\"erro\":\"No such file or directory (os error 2)\"}\n",
+    "stderr": "No such file or directory (os error 2)\n"
+  },
+  {
+    "name": "plan-validate-ok",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "plan-validate-missing",
+    "rc": 1,
+    "stdout": "",
+    "stderr": "plan-validate: erro de leitura de none.md\n"
+  },
+  {
+    "name": "dr-check-ok",
+    "rc": 0,
+    "stdout": "OK\n",
+    "stderr": ""
+  },
+  {
+    "name": "dr-check-missing",
+    "rc": 1,
+    "stdout": "",
+    "stderr": "dr-check: erro de leitura de none.md\n"
+  },
+  {
+    "name": "sp-validate-ok",
+    "rc": 0,
+    "stdout": "sp.md: ok\n",
+    "stderr": ""
+  },
+  {
+    "name": "sp-escalao",
+    "rc": 0,
+    "stdout": "escalão: pequena\nkf sp-new --project p --priority P2 --slug s\n",
+    "stderr": ""
+  },
+  {
+    "name": "link-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "kf link: usar --check ou --apply (exclusivos)\n"
+  },
+  {
+    "name": "sp-list-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "kf sp-list: sem --root (a raiz por omissão fica no Python)\n"
+  },
+  {
+    "name": "doc-list-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "kf doc: uso: doc-list <dr|dp> [--all] [--root R]\n"
+  },
+  {
+    "name": "skill-cut-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "kf skill-cut: uso: skill-cut SKILL \"## Secção\" REF --title TXT [--numbered]\n"
+  },
+  {
+    "name": "loop-state-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "usage: kf loop-state {set,get,clear,adotar,ativos,log,tentativa,lock,unlock} ...\n"
+  },
+  {
+    "name": "loop-state-get-missing",
+    "rc": 1,
+    "stdout": "",
+    "stderr": "erro: the following arguments are required: skill\n"
+  },
+  {
+    "name": "parity-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "falta --py\n"
+  },
+  {
+    "name": "1000x-status",
+    "rc": 0,
+    "stdout": "{\"mode\":\"idle\",\"iterations\":0}\n",
+    "stderr": ""
+  },
+  {
+    "name": "1000x-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "usage: kf 1000x <status|step <speed|prune|prop|prove>> [--json] [--state-dir DIR]\n"
+  },
+  {
+    "name": "context-guard-empty",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "ask-guard-empty",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "avisos-hook-empty",
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "sp-resumo-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "usage: sp-resumo.py [-h] [--project PROJECT] slug\nsp-resumo.py: error: the following arguments are required: slug\n"
+  },
+  {
+    "name": "sp-prova-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "usage: sp-prova.py [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome\nsp-prova.py: error: the following arguments are required: nome, --arquivo\n"
+  },
+  {
+    "name": "sp-gates-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "usage: sp-gates.py [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]\n                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]\n                   [path]\nsp-gates.py: error: falta o caminho do SP (ou --sugerir REPO)\n"
+  },
+  {
+    "name": "pr-corpo-usage",
+    "rc": 2,
+    "stdout": "",
+    "stderr": "usage: pr_corpo.py [-h] --review REVIEW [--auditoria AUDITORIA] [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\npr_corpo.py: error: the following arguments are required: sp, --review\n"
+  }
+]
