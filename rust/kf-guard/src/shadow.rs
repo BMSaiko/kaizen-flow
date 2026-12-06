@@ -17,24 +17,10 @@ pub fn mode() -> Mode {
     }
 }
 
-const SENSITIVE_MARKERS: [&str; 6] = [
-    ".ssh/",
-    ".config/secrets",
-    "gh/hosts.yml",
-    ".credentials.json",
-    ".claude.json",
-    "wayvnc/key.pem",
-];
-
-pub fn risk_rule(tool: &str, input: &Value) -> Option<&'static str> {
-    if tool != "Bash" {
-        return None;
-    }
-    let command = input.get("command").and_then(Value::as_str).unwrap_or("");
-    SENSITIVE_MARKERS
-        .iter()
-        .any(|m| command.contains(m))
-        .then_some("sensitive-path")
+pub fn auto_context() -> bool {
+    std::env::var("KF_GUARD_CONTEXT")
+        .map(|v| v.trim() == "auto")
+        .unwrap_or(false)
 }
 
 fn log_path() -> Option<PathBuf> {

@@ -1,0 +1,164 @@
+use serde::Deserialize;
+use serde_json::Value;
+use std::sync::OnceLock;
+
+#[derive(Deserialize)]
+struct PathRule {
+    name: String,
+    markers: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Readers {
+    programs: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct EnvDump {
+    always: Vec<String>,
+    bare: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Rules {
+    allow: Vec<String>,
+    path_rule: Vec<PathRule>,
+    readers: Readers,
+    env_dump: EnvDump,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub rule: String,
+}
+
+fn rules() -> &'static Rules {
+    static R: OnceLock<Rules> = OnceLock::new();
+    R.get_or_init(|| toml::from_str(include_str!("../guard-rules.toml")).expect("guard rules"))
+}
+
+fn clean(text: &str) -> String {
+    text.chars()
+        .filter(|c| !matches!(c, '\'' | '"' | '\\'))
+        .collect::<String>()
+        .replace("$HOME", "~")
+        .replace("${HOME}", "~")
+}
+
+fn marker_matches(marker: &str, token: &str) -> bool {
+    match marker.strip_prefix('^') {
+        Some(prefix) => token.split('/').any(|part| part.starts_with(prefix)),
+        None => token.contains(marker),
+    }
+}
+
+fn path_hit(text: &str) -> Option<String> {
+    let r = rules();
+    let cleaned = clean(text);
+    let candidates: Vec<&str> = cleaned
+        .split(|c: char| {
+            c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | '=')
+        })
+        .filter(|t| !t.is_empty())
+        .collect();
+    for token in candidates {
+        if r.allow.iter().any(|a| token.ends_with(a.as_str())) {
+            continue;
+        }
+        for rule in &r.path_rule {
+            if rule.markers.iter().any(|m| marker_matches(m, token)) {
+                return Some(rule.name.clone());
+            }
+        }
+    }
+    None
+}
+
+fn base_name(token: &str) -> &str {
+    token.rsplit('/').next().unwrap_or(token)
+}
+
+fn segments(command: &str) -> Vec<Vec<String>> {
+    let spaced = command
+        .replace("&&", " ; ")
+        .replace("||", " ; ")
+        .replace(['|', '\n'], " ; ");
+    spaced
+        .split(';')
+        .map(|s| s.split_whitespace().map(str::to_string).collect::<Vec<_>>())
+        .filter(|s: &Vec<String>| !s.is_empty())
+        .collect()
+}
+
+fn env_dump_hit(command: &str) -> bool {
+    let r = rules();
+    segments(&clean(command)).iter().any(|seg| {
+        let program = base_name(&seg[0]);
+        if r.env_dump.always.iter().any(|p| p == program) {
+            return true;
+        }
+        r.env_dump.bare.iter().any(|p| p == program)
+            && seg[1..].iter().all(|a| a.starts_with('-') || a == "-p")
+    })
+}
+
+fn indirect_read(command: &str) -> bool {
+    let r = rules();
+    segments(command).iter().any(|seg| {
+        let program = base_name(&seg[0]);
+        r.readers.programs.iter().any(|p| p == program)
+            && seg[1..]
+                .iter()
+                .any(|a| a.contains("$(") || a.contains('`') || a.contains("${"))
+    })
+}
+
+fn decoded_hit(command: &str) -> Option<String> {
+    let lower = command.to_lowercase();
+    if (lower.contains("base64 -d") || lower.contains("base64 --decode"))
+        && (lower.contains("| sh")
+            || lower.contains("| bash")
+            || lower.contains("|sh")
+            || lower.contains("|bash"))
+    {
+        return Some("encoded-exec".to_string());
+    }
+    None
+}
+
+fn bash_hit(command: &str) -> Option<Hit> {
+    if let Some(rule) = path_hit(command) {
+        return Some(Hit { rule });
+    }
+    if env_dump_hit(command) {
+        return Some(Hit {
+            rule: "env-dump".into(),
+        });
+    }
+    if let Some(rule) = decoded_hit(command) {
+        return Some(Hit { rule });
+    }
+    if indirect_read(command) {
+        return Some(Hit {
+            rule: "indirect-read".into(),
+        });
+    }
+    None
+}
+
+pub fn evaluate(tool: &str, input: &Value) -> Option<Hit> {
+    match tool {
+        "Bash" => {
+            let command = input.get("command").and_then(Value::as_str)?;
+            bash_hit(command)
+        }
+        "Read" | "Grep" | "Glob" | "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => {
+            ["file_path", "notebook_path", "path", "pattern", "glob"]
+                .iter()
+                .filter_map(|k| input.get(k).and_then(Value::as_str))
+                .find_map(path_hit)
+                .map(|rule| Hit { rule })
+        }
+        _ => None,
+    }
+}

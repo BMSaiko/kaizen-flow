@@ -24,7 +24,7 @@ fn shadow_mode_logs_without_blocking_and_off_and_enforce_behave() {
     assert!(err.is_empty());
     let content = std::fs::read_to_string(&log).unwrap();
     assert!(content.contains("shadow"));
-    assert!(content.contains("sensitive-path"));
+    assert!(content.contains(" ssh "));
     assert!(content.contains("Bash"));
     assert!(!content.contains("id_ed25519"));
 

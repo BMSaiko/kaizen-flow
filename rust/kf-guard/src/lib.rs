@@ -1,4 +1,5 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
+pub mod rules;
 pub mod shadow;
 use regex::Regex;
 use serde_json::Value;
@@ -533,18 +534,28 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         return (String::new(), String::new(), 0);
     }
     let verdict = avaliar(tool, &input, &repo, &ci_verde);
+    let hit = rules::evaluate(tool, &input);
     if mode == shadow::Mode::Shadow {
         let rule = verdict
             .as_ref()
-            .map(|_| "existing-block")
-            .or_else(|| shadow::risk_rule(tool, &input));
+            .map(|_| "existing-block".to_string())
+            .or_else(|| hit.map(|h| h.rule));
         if let Some(rule) = rule {
-            shadow::record(mode, tool, rule, &input);
+            shadow::record(mode, tool, &rule, &input);
         }
         return (String::new(), String::new(), 0);
     }
-    match verdict {
-        Some(r) => (String::new(), format!("kf_guard: bloqueado — {r}\n"), 2),
-        None => (String::new(), String::new(), 0),
+    if let Some(r) = verdict {
+        return (String::new(), format!("kf_guard: bloqueado — {r}\n"), 2);
     }
+    let Some(hit) = hit else {
+        return (String::new(), String::new(), 0);
+    };
+    shadow::record(mode, tool, &hit.rule, &input);
+    if shadow::auto_context() {
+        return (String::new(), String::new(), 0);
+    }
+    let reason = format!("kf_guard: {} requires confirmation", hit.rule);
+    let out = serde_json::json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": reason}});
+    (format!("{out}\n"), String::new(), 0)
 }
