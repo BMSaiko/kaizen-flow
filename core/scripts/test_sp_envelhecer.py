@@ -17,12 +17,6 @@ def mk(root, name, prio, updated, status="TODO", extra=""):
 
 
 class T(unittest.TestCase):
-    def test_target(self):
-        self.assertEqual(env.target("P3", 13), "P3")
-        self.assertEqual(env.target("P3", 14), "P2")
-        self.assertEqual(env.target("P3", 28), "P1")
-        self.assertEqual(env.target("P1", 99), "P1")
-
     def test_apply_idempotente(self):
         with tempfile.TemporaryDirectory() as r:
             f = mk(r, "a", "P3", "2026-10-01")

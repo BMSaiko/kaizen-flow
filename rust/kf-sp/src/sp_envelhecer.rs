@@ -106,10 +106,20 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             other => return (String::new(), format!("kf sp-envelhecer-plan: argumento inesperado: {other}\n"), 2),
         }
     }
-    let Some(root) = root else {
-        return (String::new(), "kf sp-envelhecer-plan: falta --root\n".into(), 2);
+    let root = match root {
+        Some(r) => PathBuf::from(r),
+        None => match crate::sp_report::repo_root() {
+            Some(r) => crate::sp_report::sp_root_of(&r),
+            None => {
+                return (
+                    String::new(),
+                    "kf sp-envelhecer-plan: sem --root e fora de um repositório\n".into(),
+                    2,
+                )
+            }
+        },
     };
-    let rows = plan(Path::new(&root), crate::sp_list::hoje_real());
+    let rows = plan(&root, crate::sp_list::hoje_real());
     if json {
         let items: Vec<serde_json::Value> = rows
             .iter()
@@ -154,6 +164,14 @@ mod tests {
         assert!(got.contains(&("velho".into(), "P3".into(), "P1".into(), 58)));
         assert!(got.contains(&("base".into(), "P2".into(), "P1".into(), 39)));
         assert!(got.iter().all(|g| g.0 != "novo" && g.0 != "topo"));
+    }
+
+    #[test]
+    fn target_sobe_a_cada_14_dias_e_para_em_p1() {
+        assert_eq!(target("P3", 13), "P3");
+        assert_eq!(target("P3", 14), "P2");
+        assert_eq!(target("P3", 28), "P1");
+        assert_eq!(target("P1", 99), "P1");
     }
 
     #[test]

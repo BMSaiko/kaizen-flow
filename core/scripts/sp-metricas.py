@@ -10,20 +10,33 @@ Uso: python -I scripts/sp-metricas.py <ficheiro-sp-em-Done>
      python -I scripts/sp-metricas.py --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)
 rc: 0 ok, 2 erro de uso
 """
+import json
 import os
 import re
+import shutil
 import statistics
+import subprocess
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
-import sp_indice  # noqa: E402
 sys.path.insert(0, str(__import__('pathlib').Path(__import__("os").path.abspath(__file__)).parent))
 from kaizen_engine import load_path  # noqa: E402
 
 REL = Path("knowledge/infra/reports/sp-metricas.md")
+
+
+def _frontmatter(path):
+    exe = os.environ.get("KF_BIN") or shutil.which("kf")
+    if not exe:
+        raise RuntimeError("kf binary not found on PATH (set KF_BIN)")
+    r = subprocess.run([exe, "engine", "frontmatter", "--file", str(path), "--json"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"kf engine frontmatter rc={r.returncode}: {r.stderr.strip()}")
+    return json.loads(r.stdout)["valor"]
+
 HEADER = (
     "# Métricas por SP\n\n"
     "| data | projeto | slug | horas | custo USD | reflects | gates à 1ª |\n"
@@ -52,7 +65,7 @@ def _parse(value):
 
 def linha(sp_path, custos, project=None, now=None):
     text = Path(sp_path).read_text(encoding="utf-8")
-    fm = sp_indice.frontmatter(sp_path)
+    fm = _frontmatter(sp_path)
     slug = fm.get("slug") or re.sub(r"-\d{4}-\d{2}-\d{2}$", "", Path(sp_path).stem)
     fim = _parse(fm.get("updated")) or now or datetime.now(timezone.utc)
     ini = _parse(str(fm.get("created", "")))
@@ -99,7 +112,7 @@ def reflect(sp_arg, custos, table_text):
     """Linhas para o /reflect: custo do SP, mediana dos anteriores e aviso se >= 2x a mediana."""
     p = Path(sp_arg)
     if p.is_file():
-        fm = sp_indice.frontmatter(p)
+        fm = _frontmatter(p)
         slug = fm.get("slug") or re.sub(r"-\d{4}-\d{2}-\d{2}$", "", p.stem)
     else:
         slug = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", p.stem)
