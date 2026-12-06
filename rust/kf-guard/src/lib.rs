@@ -1,4 +1,5 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
+pub mod audit;
 pub mod rules;
 pub mod shadow;
 use regex::Regex;
@@ -500,6 +501,9 @@ fn cmd_diff(repo: &str, base: &str) -> (String, String, i32) {
 
 /// `(stdout, stderr, rc)`; `stdin` só no modo hook.
 pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
+    if args.first().map(String::as_str) == Some("audit") {
+        return audit::run(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("diff") {
         let (mut repo, mut base) = (".".to_string(), "origin/main".to_string());
         for (i, a) in args.iter().enumerate() {

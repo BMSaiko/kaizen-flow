@@ -264,7 +264,10 @@ fn main() -> ExitCode {
         }
         Some("guard") => {
             let mut buf = Vec::new();
-            if args.get(1).map(String::as_str) != Some("diff") {
+            if !matches!(
+                args.get(1).map(String::as_str),
+                Some("diff") | Some("audit")
+            ) {
                 let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
             }
             let (out, err, rc) = kf_guard::run(&args[1..], &buf);
