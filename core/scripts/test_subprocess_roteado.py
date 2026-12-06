@@ -33,6 +33,7 @@ def test_herdr_cli_usa_o_run_recebido_com_kf_herdr(monkeypatch):
     run = _fake_run(chamadas, '{"ok": true, "result": []}')
     assert painel_backend.herdr_cli(run, "paineis") == []
     assert chamadas[0][0][0][:3] == ["kf", "herdr", "paineis"]
+    assert chamadas[0][0][0][3] == "{}"
 
 
 def test_spike_herdr_e_servidor_usam_o_ponto_unico(monkeypatch, capsys):
