@@ -89,13 +89,13 @@ fn load(path: &str) -> Result<Vec<Sample>, String> {
 fn measure(name: &str, command: &str, runs: &str) -> Result<Sample, String> {
     let tmp = std::env::temp_dir().join(format!("kf-speed-{}-{name}.json", std::process::id()));
     let status = Command::new("hyperfine")
-        .args(["-N", "--warmup", "5", "--runs", runs, "--ignore-failure", "--export-json"])
+        .args(["-N", "--warmup", "5", "--runs", runs, "--export-json"])
         .arg(&tmp)
         .arg(command)
         .output()
         .map_err(|e| format!("hyperfine: {e}"))?;
     if !status.status.success() {
-        return Err(String::from_utf8_lossy(&status.stderr).to_string());
+        return Err(format!("{name}: command failed: {}", String::from_utf8_lossy(&status.stderr).trim()));
     }
     let json = fs::read_to_string(&tmp).map_err(|e| e.to_string())?;
     let _ = fs::remove_file(&tmp);

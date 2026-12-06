@@ -72,3 +72,14 @@ fn usage_errors() {
     assert_eq!(run(&args(&["speed", "record", "--out", "x"])).2, 2);
     assert_eq!(run(&args(&["speed", "compare"])).2, 2);
 }
+
+#[test]
+fn record_refuses_a_command_that_exits_nonzero() {
+    let d = tempfile::tempdir().unwrap();
+    let out = d.path().join("base.json");
+    let out = out.to_str().unwrap();
+    let (text, err, rc) = run(&args(&["speed", "record", "--runs", "5", "--out", out, "--cmd", "bad=false"]));
+    assert_eq!(rc, 1, "{text}{err}");
+    assert!(err.contains("bad"), "{err}");
+    assert!(!std::path::Path::new(out).exists());
+}
