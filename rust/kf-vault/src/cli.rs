@@ -14,12 +14,6 @@ pub fn valor(args: &[String], flag: &str) -> Option<String> {
     None
 }
 
-/// `true` se `--flag` aparece (qualquer forma).
-pub fn tem(args: &[String], flag: &str) -> bool {
-    let igual = format!("{flag}=");
-    args.iter().any(|a| a == flag || a.starts_with(&igual))
-}
-
 /// Posicionais: tudo o que não é `--flag` nem o valor imediatamente seguinte a um `--flag`.
 pub fn posicionais(args: &[String]) -> Vec<String> {
     let mut out = Vec::new();

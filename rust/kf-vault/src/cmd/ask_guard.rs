@@ -991,7 +991,7 @@ fn hook(payload: &Json) -> Option<Json> {
     }
     if e_pergunta_sim_nao(&texto) {
         escrever_log(&log_path(), &texto, "sim-nao", sinais.as_ref());
-        return Some(crate::cmd::context_guard::obj(vec![
+        return Some(crate::json::obj(vec![
             ("decision", Json::Str("block".into())),
             ("reason", Json::Str(REASON.into())),
         ]));
@@ -1001,7 +1001,7 @@ fn hook(payload: &Json) -> Option<Json> {
     }
     escrever_log(&log_path(), &texto, "followup", sinais.as_ref());
     let passos = passos_sugeridos(sinais.as_ref()).join("; ");
-    Some(crate::cmd::context_guard::obj(vec![
+    Some(crate::json::obj(vec![
         ("decision", Json::Str("block".into())),
         (
             "reason",

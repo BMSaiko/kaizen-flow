@@ -76,14 +76,14 @@ fn saida(modo: &str, msgs: &[String]) -> Option<Json> {
             .join("\n")
     );
     Some(if modo == "stop" {
-        crate::cmd::context_guard::obj(vec![
+        crate::json::obj(vec![
             ("decision", Json::Str("block".into())),
             ("reason", Json::Str(texto)),
         ])
     } else {
-        crate::cmd::context_guard::obj(vec![(
+        crate::json::obj(vec![(
             "hookSpecificOutput",
-            crate::cmd::context_guard::obj(vec![
+            crate::json::obj(vec![
                 ("hookEventName", Json::Str("PostToolUse".into())),
                 ("additionalContext", Json::Str(texto)),
             ]),

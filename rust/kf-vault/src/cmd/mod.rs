@@ -10,7 +10,6 @@ pub mod ask_guard;
 pub mod ask_loop_block;
 pub mod ask_timeout;
 pub mod avisos_hook;
-pub mod context_guard;
 pub mod doc_move;
 pub mod doc_ops;
 pub mod handoff;

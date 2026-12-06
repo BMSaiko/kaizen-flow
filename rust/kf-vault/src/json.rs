@@ -58,6 +58,11 @@ impl Json {
     }
 }
 
+/// `obj` com `&str` nas chaves, para não repetir `to_string` em cada campo.
+pub fn obj(pares: Vec<(&str, Json)>) -> Json {
+    Json::Obj(pares.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
 /// `json.loads(s)`; `Err` com a posição quando o texto não é JSON válido.
 pub fn parse(texto: &str) -> Result<Json, String> {
     let b: Vec<char> = texto.chars().collect();
