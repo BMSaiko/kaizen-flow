@@ -29,6 +29,7 @@ pub mod schema;
 pub mod sp_aprovacao;
 pub mod sp_aprovar;
 pub mod sp_escalao;
+pub mod sp_envelhecer;
 pub mod sp_estado;
 pub mod sp_execucao;
 pub mod sp_find;

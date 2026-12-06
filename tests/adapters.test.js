@@ -33,7 +33,7 @@ test("adaptador claude reproduz o layout .claude/ sem diferenças", () => {
     assert.ok(src.data.equals(f.data));
   }
   assert.ok(files.some((f) => f.path === ".claude/skills/michi/SKILL.md"));
-  assert.ok(files.some((f) => f.path === "scripts/sp-list.py"));
+  assert.ok(files.some((f) => f.path === "scripts/kf_errlog.py"));
   assert.ok(files.some((f) => f.path === ".claude/modelos.json"));
 });
 
@@ -84,7 +84,7 @@ test("opencode: skills em .opencode/skills, comandos em .opencode/commands, bloc
   const { files, agents } = require("../adapters/opencode").render(loadCore());
   assert.ok(files.some((f) => f.path === ".opencode/skills/michi/SKILL.md"));
   assert.ok(files.some((f) => f.path === ".opencode/commands/sp.md"));
-  assert.ok(files.some((f) => f.path === "scripts/sp-list.py"));
+  assert.ok(files.some((f) => f.path === "scripts/kf_errlog.py"));
   assert.ok(agents.includes(".opencode/skills/michi/SKILL.md"));
   assert.ok(agents.includes("sp-handoff --launch"));
 });
@@ -93,7 +93,7 @@ test("cursor: skills em .cursor/skills, regra .mdc sempre aplicada, sem AGENTS.m
   const { files, agents } = require("../adapters/cursor").render(loadCore());
   assert.ok(files.some((f) => f.path === ".cursor/skills/michi/SKILL.md"));
   assert.ok(files.some((f) => f.path === ".kaizen/commands/sp.md"));
-  assert.ok(files.some((f) => f.path === "scripts/sp-list.py"));
+  assert.ok(files.some((f) => f.path === "scripts/kf_errlog.py"));
   const rule = files.find((f) => f.path === ".cursor/rules/kaizen-flow.mdc");
   assert.ok(rule);
   const t = rule.data.toString();
@@ -109,7 +109,7 @@ test("gemini: skills em .gemini/skills, comandos TOML em .gemini/commands, bloco
   const { files, agents, agentsFile } = require("../adapters/gemini").render(core);
   assert.strictEqual(agentsFile, "GEMINI.md");
   assert.ok(files.some((f) => f.path === ".gemini/skills/michi/SKILL.md"));
-  assert.ok(files.some((f) => f.path === "scripts/sp-list.py"));
+  assert.ok(files.some((f) => f.path === "scripts/kf_errlog.py"));
   assert.ok(!files.some((f) => f.path.startsWith(".gemini/commands/") && !f.path.endsWith(".toml")));
   const cmd = files.find((f) => f.path === ".gemini/commands/sp.toml");
   assert.ok(cmd);

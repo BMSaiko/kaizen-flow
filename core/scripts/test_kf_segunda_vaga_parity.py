@@ -19,7 +19,6 @@ COMANDOS = {
     "dr-check": None,
     "sp-escalao": None,
     "plan-validate": None,
-    "sp-list": "sp-list.py",  # sem golden: o kf só cobre --root; o .py serve a raiz por omissão
 }
 
 # só no repo kaizen-flow (package.json + rust/); no vault, sincronizado, não há este layout

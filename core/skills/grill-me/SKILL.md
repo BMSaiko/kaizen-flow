@@ -34,7 +34,7 @@ Parar quando a fronteira está vazia **e** estão fechados os cinco pontos: **qu
 Terminar com a lista de decisões, uma linha cada, afirmativas e com o porquê, pronta para colar em `## Decisões` do SP ou para o `kf sp-new --decisao "<texto>"` (repetível; o script gera `- <texto>`):
 
 ```
-- Flag `--json` em `sp-list.py`: só leitura, sem alterar o formato de texto (retrocompatível)
+- Flag `--json` em `kf sp-list`: só leitura, sem alterar o formato de texto (retrocompatível)
 - Fora de âmbito: ordenação nova; prova: output parseável por `python -m json.tool`
 - Assunção: sem dependências novas
 ```

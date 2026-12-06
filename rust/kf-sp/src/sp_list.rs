@@ -1,7 +1,6 @@
 //! `kf sp-list`: porte de `core/scripts/sp-list.py` (lista de SPs pendentes, vista agrupada, `--flat`, `--tree-closed`).
 //!
-//! Só `--tipo sp`; `--tipo dr|dp` e o aviso do `sp-envelhecer` ficam no Python (o dispatcher só entrega
-//! ao `kf` quando há `--root`). A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
+//! Só `--tipo sp`. Sem `--root` usa a raiz do repositório e mostra o aviso do `sp-envelhecer`. A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
 
 use crate::frontmatter::{parse, parse_list};
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
@@ -30,7 +29,7 @@ impl Data {
     }
 
     /// Dias desde 1970-01-01.
-    fn dias(self) -> i64 {
+    pub(crate) fn dias(self) -> i64 {
         let Data(y, m, d) = self;
         let y = i64::from(y) - i64::from(m <= 2);
         let era = y.div_euclid(400);
@@ -110,7 +109,7 @@ fn ordem_estado(s: &str) -> u8 {
 }
 
 /// Primeira data `AAAA-MM-DD` válida do texto (a primeira ocorrência, como `DATE_RE.search`).
-fn parse_date(valor: &str) -> Option<Data> {
+pub(crate) fn parse_date(valor: &str) -> Option<Data> {
     let b = valor.as_bytes();
     let dig = |i: usize| b.get(i).is_some_and(u8::is_ascii_digit);
     (0..b.len())
@@ -884,25 +883,41 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
             2,
         );
     }
-    let Some(root) = a.get("root") else {
-        return (
-            String::new(),
-            "kf sp-list: sem --root (a raiz por omissão fica no Python)\n".to_string(),
-            2,
-        );
+    let explicit_root = a.get("root").is_some();
+    let default_repo = if explicit_root && a.get("tree-closed").is_none_or(str::is_empty) {
+        None
+    } else {
+        crate::sp_report::repo_root()
     };
-    let root = Path::new(root);
+    let root_buf = match a.get("root") {
+        Some(r) => PathBuf::from(r),
+        None => match &default_repo {
+            Some(r) => crate::sp_report::sp_root_of(r),
+            None => {
+                return (
+                    String::new(),
+                    "kf sp-list: sem --root e fora de um repositório\n".to_string(),
+                    2,
+                )
+            }
+        },
+    };
+    let root = root_buf.as_path();
     let mut avisos = String::new();
     let project = a.get("project").unwrap_or("");
     if let Some(slug) = a.get("tree-closed").filter(|s| !s.is_empty()) {
-        let Some(repo) = a.get("repo") else {
-            return (
-                String::new(),
-                "kf sp-list: --tree-closed sem --repo (fica no Python)\n".to_string(),
-                2,
-            );
+        let repo = match (a.get("repo"), &default_repo) {
+            (Some(r), _) => PathBuf::from(r),
+            (None, Some(r)) => r.clone(),
+            (None, None) => {
+                return (
+                    String::new(),
+                    "kf sp-list: --tree-closed sem --repo e fora de um repositório\n".to_string(),
+                    2,
+                )
+            }
         };
-        let (rc, out) = tree_closed(root, slug, Path::new(repo), project, &mut avisos);
+        let (rc, out) = tree_closed(root, slug, &repo, project, &mut avisos);
         return (out, avisos, rc);
     }
     let o = Opcoes {
@@ -923,9 +938,14 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         }
         return (sps_json(&sps), avisos, 0);
     }
+    let aviso = if a.flag("sem-envelhecer") || explicit_root {
+        String::new()
+    } else {
+        crate::sp_envelhecer::warning(&crate::sp_envelhecer::plan(root, ctx.hoje))
+    };
     if !a.flag("flat") {
         let out = main_tree(root, &o, ctx, &mut avisos);
-        return (out, avisos, 0);
+        return (format!("{out}{aviso}"), avisos, 0);
     }
     let mut sps = collect(root, o.all, &mut avisos);
     if !o.project.is_empty() {
@@ -941,7 +961,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         render(&ordenados, &todos(&ordenados), ctx.hoje),
         summary(&ordenados, &todos(&ordenados))
     );
-    (out, avisos, 0)
+    (format!("{out}{aviso}"), avisos, 0)
 }
 
 fn sps_json(sps: &[Sp]) -> String {
@@ -965,23 +985,18 @@ fn sps_json(sps: &[Sp]) -> String {
     format!("{}\n", serde_json::Value::Array(itens))
 }
 
-/// Hoje: `KF_HOJE`, senão a data local (`date +%F`), senão UTC.
+/// Hoje: `KF_HOJE`, senão a data local.
 fn hoje(env: &dyn Fn(&str) -> Option<String>) -> Data {
     if let Some(d) = env("KF_HOJE").as_deref().and_then(Data::iso) {
         return d;
     }
-    let local = std::process::Command::new("date")
-        .arg("+%F")
-        .output()
-        .ok()
-        .and_then(|o| Data::iso(String::from_utf8_lossy(&o.stdout).trim()));
-    local.unwrap_or_else(|| {
-        Data::de_epoca(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs()),
-        )
-    })
+    use chrono::Datelike;
+    let n = chrono::Local::now();
+    Data(n.year(), n.month(), n.day())
+}
+
+pub fn hoje_real() -> Data {
+    hoje(&|k| std::env::var(k).ok())
 }
 
 /// `kf sp-list ...` com o ambiente real (`KF_HOJE`, `NO_COLOR`, `FORCE_COLOR`, tty).
@@ -1175,17 +1190,6 @@ mod tests {
 
     #[test]
     fn sem_root_e_flags_invalidas() {
-        assert_eq!(
-            run_com(
-                &[],
-                Ctx {
-                    hoje: HOJE,
-                    cor: false
-                }
-            )
-            .2,
-            2
-        );
         assert_eq!(
             run_com(
                 &["--sort".into(), "x".into()],

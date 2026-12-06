@@ -49,10 +49,6 @@
   "PLR0913": 2,
   "mypy": 1
  },
- "core/scripts/sp-organize.py": {
-  "PLR0911": 1,
-  "PLR0913": 1
- },
  "core/scripts/sp_painel_estado.py": {
   "PLR0913": 2
  },
@@ -66,9 +62,6 @@
   "mypy": 3
  },
  "core/scripts/test_sp_envelhecer.py": {
-  "PLR0913": 1
- },
- "core/scripts/test_sp_organize.py": {
   "PLR0913": 1
  },
  "tests/cli-hardening.test.js": {

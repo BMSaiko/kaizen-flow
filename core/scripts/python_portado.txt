@@ -1,8 +1,6 @@
 # .py portados para o `kf` (Rust) que ficam no core só como shim/fallback/paridade: o vault usa `kf <cmd>` e não liga estes ficheiros.
 # `kf link` não os exige no --check nem os recria no --apply. Cada leva de remoção do vault acrescenta aqui as suas entradas.
 # Nomes de ficheiros em core/scripts/. Coerência: core/scripts/test_rust_migracao.py (existir em core/scripts e estar `rust` na tabela de docs/rust-migracao.md).
-sp-organize.py
 test_kf_context_guard_parity.py
 test_kf_version.py
-test_sp_organize.py
 test_sp_validate_hook.py

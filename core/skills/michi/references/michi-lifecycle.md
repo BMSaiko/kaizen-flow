@@ -7,7 +7,7 @@ Movido de `SKILL.md`; texto integral.
 DR/DP/SP vivem em `knowledge/projects/{{agentSlug}}/<project>/{dr,dp,sp}/{TODO,Doing,Done}/` e movem-se TODO → Doing → Done. O campo `status`/`updated` do frontmatter acompanha a pasta. O arranque do michi move o SP para Doing em `master` (commit + push) antes de criar a worktree: passo obrigatório (`kf sp-move --start` no checkout principal), para que os SPs em Doing sejam visíveis em `master`.
 
 SP (scripts em `scripts/`, correr com `python -I`):
-- `sp-list.py [--project P] [--status todo|doing] [--all]` — listar SPs pendentes.
+- `kf sp-list [--project P] [--status todo|doing] [--all]` — listar SPs pendentes.
 - `kf sp-move [--project P] <slug> doing` — ao iniciar a execução; `done` ao concluir.
 - `kf sp-validate <ficheiro...>` — validar o contrato das 8 secções.
 - `kf sp-new --project P --slug S --priority P2` — criar SP vazio em `sp/TODO`.
@@ -21,7 +21,7 @@ DR/DP: `kf doc-move <dr|dp> <slug> todo|doing|done` e `kf doc-list <dr|dp> [--al
 | SP execution start | `kf sp-move <slug> doing` |
 | SP complete | `kf sp-move <slug> done` |
 
-`/michi status` = `sp-list.py --all` + `kf doc-list dr` + `kf doc-list dp`; mostrar as pastas `Doing` com a hora da última modificação para destacar trabalho parado.
+`/michi status` = `kf sp-list --all` + `kf doc-list dr` + `kf doc-list dp`; mostrar as pastas `Doing` com a hora da última modificação para destacar trabalho parado.
 
 ## Fecho
 
