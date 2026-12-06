@@ -2,7 +2,7 @@ use crate::sp_move::{advance, move_sp, Env};
 use kf_sp::encadeamento::civil_de_dias;
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_gates::{
-    gate_problems, parse_run_gates, run_gates as run_sp_gates, succeeded, summary,
+    gate_problems, parse_run_gates, run_gates as run_sp_gates, succeeded, summary, RunGate,
 };
 use kf_sp::sp_list::{collect, Sp};
 use kf_sp::sp_provas::{requires_package, validate, write_package, GateRes};
@@ -16,6 +16,87 @@ const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
 const KF_PROJECT: &str = "kaizenflow";
+
+const KF_REPO: &str = "kaizen-flow";
+
+fn front_value(text: &str, key: &str) -> String {
+    let head = text.split("---").nth(1).unwrap_or("");
+    head.lines()
+        .find_map(|l| l.strip_prefix(&format!("{key}:")))
+        .and_then(|v| v.split_whitespace().next())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn code_root() -> PathBuf {
+    let env = std::env::var("SB_CODE_ROOT").unwrap_or_default();
+    let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    let t = env.trim();
+    if t.is_empty() {
+        home.join("Documents/code")
+    } else {
+        match t.strip_prefix("~/") {
+            Some(r) => home.join(r),
+            None => PathBuf::from(t),
+        }
+    }
+}
+
+pub fn gates_repo(project: &str, declared: &str) -> Option<PathBuf> {
+    let name = if !declared.is_empty() {
+        declared
+    } else if project == KF_PROJECT {
+        KF_REPO
+    } else {
+        project
+    };
+    if name.is_empty() || name.starts_with('.') {
+        return None;
+    }
+    let direct = PathBuf::from(name);
+    let dir = if direct.is_absolute() {
+        direct
+    } else if name.contains('/') {
+        return None;
+    } else {
+        code_root().join(name)
+    };
+    dir.is_dir().then_some(dir)
+}
+
+fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
+    gates
+        .into_iter()
+        .map(|mut g| {
+            if let (Some(r), ".") = (repo, g.cwd.as_str()) {
+                g.cwd = r.to_string_lossy().into_owned();
+            }
+            g
+        })
+        .collect()
+}
+
+pub fn sp_root_with(repo: &Path, root: &Path, slug: &str, project: &str) -> PathBuf {
+    let mut w = String::new();
+    let here = collect(root, true, &mut w);
+    if !kf_sp::sp_find::find(&here, slug, project).is_empty() {
+        return root.to_path_buf();
+    }
+    let listing = git_text(repo, &["worktree", "list", "--porcelain"]).unwrap_or_default();
+    for path in listing
+        .lines()
+        .filter_map(|l| l.strip_prefix("worktree "))
+        .map(PathBuf::from)
+    {
+        let candidate = sp_root_of(&path);
+        let mut w = String::new();
+        let sps = collect(&candidate, true, &mut w);
+        if !kf_sp::sp_find::find(&sps, slug, project).is_empty() {
+            return candidate;
+        }
+    }
+    root.to_path_buf()
+}
 
 fn rx(p: &str) -> Regex {
     Regex::new(p).expect("fixed regex is valid")
@@ -406,7 +487,11 @@ fn verify(
     dir: &Path,
 ) -> Result<Vec<String>, (i32, Vec<String>)> {
     let text = std::fs::read_to_string(&sp.path).unwrap_or_default();
-    let gates = parse_run_gates(&text);
+    let declared = front_value(&text, "repo");
+    let gates = in_repo(
+        parse_run_gates(&text),
+        gates_repo(&sp.project, &declared).as_deref(),
+    );
     let mut lines: Vec<String> = Vec::new();
     let mut results = Vec::new();
     if gates.is_empty() {
@@ -497,6 +582,13 @@ pub struct Opts {
 }
 
 pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
+    let root = sp_root_with(
+        &o.commit_dir,
+        root,
+        slug,
+        o.project.as_deref().unwrap_or(""),
+    );
+    let root = root.as_path();
     let mut w = String::new();
     let sps = collect(root, true, &mut w);
     let found = kf_sp::sp_find::find(&sps, slug, o.project.as_deref().unwrap_or(""));

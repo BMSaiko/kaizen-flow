@@ -1,6 +1,6 @@
 use kf_orq::sp_fechar::{
-    avisos, changed_paths, clear_state, close, falta_docs, in_queue_at, next_step, out_of_sync,
-    register_waiver, worktree_hint, Opts,
+    avisos, changed_paths, clear_state, close, falta_docs, gates_repo, in_queue_at, next_step,
+    out_of_sync, register_waiver, sp_root_with, worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -305,4 +305,91 @@ fn sync_blocks_on_dirty_clone() {
     let msg = out_of_sync(&vault, true);
     std::env::remove_var("KAIZEN_SOURCE");
     assert!(msg.contains("clone kaizen-flow sujo"), "{msg}");
+}
+
+fn code_root_env(value: &Path) {
+    std::env::set_var("SB_CODE_ROOT", value);
+}
+
+#[test]
+fn gates_repo_resolves_project_under_code_root() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let cr = tmp("cr-project");
+    std::fs::create_dir_all(cr.join("demo")).unwrap();
+    code_root_env(&cr);
+    assert_eq!(gates_repo("demo", ""), Some(cr.join("demo")));
+    assert_eq!(gates_repo("ghost", ""), None);
+}
+
+#[test]
+fn gates_repo_prefers_declared_repo_and_maps_kaizenflow() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let cr = tmp("cr-declared");
+    std::fs::create_dir_all(cr.join("kaizen-flow")).unwrap();
+    std::fs::create_dir_all(cr.join("other")).unwrap();
+    code_root_env(&cr);
+    assert_eq!(gates_repo("kaizenflow", ""), Some(cr.join("kaizen-flow")));
+    assert_eq!(gates_repo("kaizenflow", "other"), Some(cr.join("other")));
+    assert_eq!(
+        gates_repo("kaizenflow", "kaizen-flow"),
+        Some(cr.join("kaizen-flow"))
+    );
+}
+
+#[test]
+fn gate_manifest_only_in_project_repo_closes() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let cr = tmp("cr-close");
+    std::fs::create_dir_all(cr.join("demo")).unwrap();
+    std::fs::write(cr.join("demo/marker.txt"), "x").unwrap();
+    code_root_env(&cr);
+    let d = tmp("sb-close");
+    make_sp(&d, "Doing", "a", "test -f marker.txt", "", PROOF);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(d.join("demo/sp/Done/a.md").exists());
+}
+
+#[test]
+fn gate_still_fails_when_manifest_is_missing_everywhere() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let cr = tmp("cr-missing");
+    std::fs::create_dir_all(cr.join("demo")).unwrap();
+    code_root_env(&cr);
+    let d = tmp("sb-missing");
+    make_sp(&d, "Doing", "a", "test -f marker.txt", "", PROOF);
+    let (rc, _) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 1);
+    assert!(d.join("demo/sp/Doing/a.md").exists());
+}
+
+#[test]
+fn sp_root_with_finds_sp_that_only_exists_in_a_worktree() {
+    let d = tmp("wt-main");
+    git(&d, &["init", "-q", "-b", "master"]);
+    git(&d, &["config", "user.email", "t@t"]);
+    git(&d, &["config", "user.name", "t"]);
+    std::fs::write(d.join("README.md"), "x").unwrap();
+    git(&d, &["add", "."]);
+    git(&d, &["commit", "-q", "-m", "init"]);
+    let wt = tmp("wt-linked").join("linked");
+    git(
+        &d,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/x",
+            wt.to_str().unwrap(),
+        ],
+    );
+    std::fs::write(wt.join("kaizen.config.json"), "{\"spRoot\": \".\"}").unwrap();
+    make_sp(&wt, "Doing", "only-here", "true", "", PROOF);
+    let root = sp_root_with(&d, &d, "only-here", "demo");
+    assert_eq!(
+        std::fs::canonicalize(root).unwrap(),
+        std::fs::canonicalize(&wt).unwrap()
+    );
+    assert_eq!(sp_root_with(&d, &d, "ghost", "demo"), d);
 }
