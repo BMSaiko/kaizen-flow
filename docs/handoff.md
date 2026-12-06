@@ -1,59 +1,52 @@
 # Handoff
 
-`kf sp-handoff` moves a story to a fresh context without losing the thread. `kaizen init` installs the command and the `/sp-handoff` command (or prompt) for each harness.
+Two `kf` commands move work to a fresh context without losing the thread: `kf sp-handoff` for a story, `kf handoff` for a free conversation with no story. `kaizen init` installs `/sp-handoff` and `/handoff` for each harness.
+
+## Story (`kf sp-handoff`)
 
 ```sh
-kf sp-handoff --resolve [SLUG]            # find the story in Doing
-kf sp-handoff --write PATH [--file BODY]  # log progress in the story
-kf sp-handoff --launch PATH               # clear context and resume
-kf sp-handoff --launch PATH --nivel complexo   # same, switching to the next model level first (/model)
-kf sp-handoff --spawn SLUG [SLUG...]      # new pane + worktree per story, running /michi --auto
-kf sp-handoff --write PATH --fase FASE    # refuses (rc 1) unless `## Reflect` has a `Reflect <fase>: ...` line
-kf sp-handoff --write PATH --sem-reflect  # explicit exception, logged in `## Progresso`
+kf sp-handoff --resolve [SLUG]              # find the story in Doing
+kf sp-handoff --write PATH --file BODY      # log progress in the story
+kf sp-handoff --launch PATH [--nivel L] [--auto] [--dry-run]
+kf sp-handoff --spawn SLUG... [--max N] [--backend B] [--harness H] [--pane P] [--json] [--dry-run] [--fase F] [--sem-reflect] [--sem-registo]
 ```
 
-`--spawn` opens one pane per story (at most `--max` at once), with `--dry-run` to preview and `--json` to print the result as data.
+- `--resolve` returns the absolute path of the story in Doing (a program slug resolves to its Doing child). Several stories in Doing: rc 1 with the slugs listed, so the agent can ask and retry with the chosen one.
+- `--write PATH --file BODY` appends or replaces `## Progresso (sessão <date>)` and bumps `updated`. It refuses (rc 1) unless `## Reflect` has a `Reflect <fase>: ...` line for `--fase F`; `--sem-reflect` is the explicit exception and is logged in `## Progresso`. When the story has `parent:`, it also updates that child's `state` in the parent story and prints the next eligible child; when it prints `programa completo: <mother>`, ask the user before running the printed `kf sp-move --project <P> <mother> done`.
+- `--launch` reuses the pane and keeps the model (michi warns when the model is not `michi-exec`) and sends `/michi <path>`. `--nivel L` sends `/model` for that michi level first (claude harness only, needs `.claude/modelos.json`). `--auto` is the context-guard mode: no questions, it accepts a story in TODO (it does not move it; the new `/michi` runs `sp-move doing`) or Doing, and refuses Done.
+- `--spawn` opens one pane and one worktree per story (at most `--max` at once), starting `claude --model <id> --effort <level>` for the `michi-exec` role when `modelos.py` and its config are present (`--dry-run` prints the command; without them it warns on stderr and starts plain `claude`). The pane is named by the story slug.
+- In a pi pane (detected by `PI_CODING_AGENT`, or `--harness pi`) it writes `/new` and a prompt telling the session to read `.claude/skills/michi/SKILL.md` and run michi on the story (pi has no `/michi`). `--nivel` and `--spawn` do not apply there; the context warning comes from `pi/extensions/kf-context.ts`.
 
-Each spawned session starts as `claude --model <id> --effort <level>` for the `michi-exec` role when a `modelos.py` and its config are present (the `--dry-run` output shows the command); without them it warns on stderr and starts plain `claude`.
-
-`--write` only accepts the delta: at most 25 lines and no copied story sections (Role, Context, Objective…); longer bodies are rejected. The same limit applies to `handoff.py --write`.
-
-## Free conversation (`/handoff`)
-
-`handoff.py` does the same for a conversation with no story. The handoff is an ephemeral file in `knowledge/projects/kaizen/handoffs/<date>-<HHMM>-<slug>.md`, never committed.
+## Free conversation (`kf handoff`)
 
 ```sh
-python scripts/handoff.py --write [--slug NAME] --file BODY  # prints the handoff path
-python scripts/handoff.py --launch PATH [--auto]             # clear context and resume
-python scripts/handoff.py --consume PATH                     # print the handoff, then delete it
+kf handoff --write --slug SLUG --file BODY   # prints the handoff path
+kf handoff --launch PATH [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi]
+kf handoff --consume PATH                     # print the handoff, then delete it
 ```
 
-`--write` also deletes `handoffs/*.md` older than 7 days. Options: `--pane ID`, `--dry-run`, `--auto` (context-guard mode, no questions).
+- `--write` prints the path `<spRoot>/handoffs/<date>-<HHMM>-<slug>.md` (default slug `conversa`). The file is ephemeral: never commit it. Every `--write` also deletes `handoffs/*.md` older than 7 days, keeping the one just written.
+- `--launch` reuses the terminal the agent already runs in and opens no new window: it types the clear command and then the continuation prompt. `--consume` prints the handoff and only then deletes it; the new session renames its tab with `kf tab-title <slug>`. Never delete the file by hand before that.
+- `--agent` defaults to the pane: `pi` when `PI_CODING_AGENT` is set, otherwise `claude`. claude sends `/clear`, pi sends `/new` (pi has no `/clear`); the continuation prompt with `--consume` is the same. `--launch --agent pi` needs the pi profile in `.claude/modelos.json` (`KF_PI_PROVIDER`/`KF_PI_MODEL` override it) and fails with `perfil do pi em falta` rather than falling back to pi's default model.
+- `--dry-run` prints the pane commands and runs nothing. `--auto` is only valid with `--launch` and checks the path first.
+- `--send`, `--socket` and `--dir` are internal: `--launch` re-enters `kf handoff --send` detached to do the typing.
 
-Codex context guard: wire `python -I scripts/context-guard.py` as a hook in your Codex `config.toml` (syntax to verify on your version); `kaizen doctor --harness codex` reports `ligado` or `degradado`. Test it by hand with `--transcript <rollout.jsonl>`.
+## Body: only the delta
 
-Extra options: `--harness claude|codex`, `--backend wezterm|tmux|herdr|clipboard`, `--pane ID`, `--dry-run` (print the commands, execute nothing), `--auto` (no questions; needs a story in Doing).
+Fields: Estado, Último passo, Próximo passo, Ficheiros tocados, Gates por correr, Decisões. At most 45 lines, and no copied story sections (Role, Context, Objective, Success criteria, Constraints, Seams, Steps, Done-when): point at the story instead of copying it. Longer bodies and copied sections are rejected with rc 1.
 
 ## Backends
 
-The handoff reuses the terminal where the agent already runs and opens no new window.
+The backend is detected from the environment and `--backend` overrides it: `herdr` (`HERDR_PANE_ID`), `wezterm` (`WEZTERM_PANE`), `tmux` (`TMUX_PANE`), otherwise `clipboard`, which copies the prompt to paste by hand. A missing pane variable is an error naming the variable. Each Enter is resent a bounded number of times before the launch is marked as failed. With no live WezTerm GUI the launch fails and asks for a manual `kf handoff --consume <path>` in a new session. The detached send logs to `$TMPDIR/handoff-send.log` and takes a per-pane lock so two handoffs never type into the same pane.
 
-| Where you run | Backend | What happens |
-|---|---|---|
-| CLI in WezTerm (`$WEZTERM_PANE`) | `wezterm` | clear-context and resume command injected into the pane |
-| CLI in tmux (`$TMUX_PANE`) | `tmux` | same, via `tmux send-keys` |
-| Desktop app, or no multiplexer | `clipboard` | the resume command is copied to the clipboard and printed |
+## Resume hook
 
-Resume command per harness: `/clear` then `/michi <story path>` in Claude Code; the Codex equivalent (`/new`, assumed; verify on your version) then a text instruction to run michi on the story.
+The SessionStart hook (`handoff_resume.py`, ported to `kf handoff-resume`) reads the hook JSON on stdin and injects a note pointing the new session at the pending handoff. It ignores `*-pendentes.md` (written at the end of a session) and handoffs older than 12 hours, never deletes anything, and always exits 0 so it cannot break the start of a session.
 
-**Codex: the handoff must work before the install counts as complete.** If the handoff does not work in Codex (`/new` missing or different, no tmux/WezTerm/herdr, resume prompt not pasted), Codex must fix it first: find the new-conversation command of the installed version, adjust the setup (prompts, config, or the clipboard backend) and re-test with `kf sp-handoff --launch <sp.md> --harness codex --dry-run`. Only then confirm the install as complete (`kaizen doctor --harness codex` exits 0 and the handoff works).
+## Codex
 
-`kaizen doctor` prints the detected mode: `handoff: cli (herdr|wezterm|tmux)` or `handoff: app (clipboard)`.
+Codex has no pane integration: the install tells the agent to run `kf sp-handoff --launch <sp.md> --harness codex`, which uses tmux or WezTerm when present and otherwise copies the resume prompt. Wire `python -I scripts/context-guard.py` as a hook in the Codex `config.toml` (syntax to verify on your version); `kaizen doctor --harness codex` reports `ligado` or `degradado`. Test it by hand with `--transcript <rollout.jsonl>`.
 
-## CLI vs desktop app
+## Related commands
 
-| | CLI | Desktop app |
-|---|---|---|
-| Install | `kaizen init` writes project files | same files; the apps read the project (`.claude/`, `AGENTS.md`, Codex config) |
-| Handoff | injected into the current herdr/WezTerm/tmux pane | resume command copied to the clipboard and printed |
-| `kaizen doctor` | `handoff: cli (herdr\|wezterm\|tmux)` | `handoff: app (clipboard)` |
+`kf ronda-handoff --loop <skill> --slug <slug> --file BODY` hands an automatic loop over to a fresh context; `kf michi-handoff-auto decide|go` is what michi calls to decide and start the handoff.
