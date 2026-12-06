@@ -181,7 +181,18 @@ def test_wrapper_com_log_inacessivel_nao_muda_rc(tmp_path, monkeypatch):
 
 # --- scripts ligados -----------------------------------------------------------
 
-LIGADOS = sorted(p.name for p in Path(__file__).parent.glob("sp-*.py") if "kf_errlog.executar" in p.read_text(encoding="utf-8"))
+def _ligados():
+    nomes = []
+    for p in sorted(Path(__file__).parent.glob("sp-*.py")):
+        try:
+            if "kf_errlog.executar" in p.read_text(encoding="utf-8"):
+                nomes.append(p.name)
+        except OSError:
+            continue
+    return nomes
+
+
+LIGADOS = _ligados()
 
 
 def test_ha_scripts_ligados():
