@@ -355,9 +355,7 @@ mod tests {
 
     #[test]
     fn relocate_relativo_nao_duplica_prefixo() {
-        use std::sync::{Mutex, OnceLock};
-        static GUARD: OnceLock<Mutex<()>> = OnceLock::new();
-        let _g = GUARD.get_or_init(|| Mutex::new(())).lock().unwrap();
+        let _g = crate::spcore::cwd_lock();
 
         let tmp = std::env::temp_dir().join(format!("kf-relocate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);

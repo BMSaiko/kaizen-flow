@@ -1,17 +1,17 @@
 # Vault exit inventory
 
-Commands the vault hooks, skills and scripts call, and whether the PATH `kf` answers them (checked with `kf <cmd> --help`, 2026-12-03).
+Commands the vault hooks, skills and scripts call, and whether the PATH `kf` answers them (checked with `kf <cmd> --help` plus the `kf` usage list, 2026-12-06).
 
 ## Hook commands (`.claude/settings.json`, guarded by `KF_BIN`)
 
 | command | in PATH kf |
 |---|---|
-| ask-guard | no |
-| ask-loop-block | no |
-| ask-timeout | no |
-| avisos-hook | no |
-| skill-fase-aviso | no |
-| handoff-resume | no |
+| ask-guard | yes |
+| ask-loop-block | yes |
+| ask-timeout | yes |
+| avisos-hook | yes |
+| skill-fase-aviso | yes |
+| handoff-resume | yes |
 | context-guard | yes |
 | kf-painel-hook | yes |
 | sp-validate-hook | yes |
@@ -20,24 +20,26 @@ Commands the vault hooks, skills and scripts call, and whether the PATH `kf` ans
 
 | command | in PATH kf |
 |---|---|
-| handoff | no |
-| sp-handoff | no |
-| ronda-handoff | no |
-| michi-handoff-auto | no |
-| doc-ops | no |
-| loop-state | no |
+| handoff | yes |
+| sp-handoff | yes |
+| ronda-handoff | yes |
+| michi-handoff-auto | yes |
+| loop-state | yes |
 | da-stop, context-budget, dr-check, sp-report, sp-move, sb-worktree, link, modelos, sp-escalao, sp-list, pr-watch, pr-corpo, michi-checkpoint, doc-list, doc-move | yes |
+| doc-ops | no — and the vault no longer calls it (no skill, command, hook or script references it) |
 
-## Python scripts still called by skills (no kf equivalent)
+## Python scripts still called by skills
 
-sp-gates, sp-new, sp-resume, sp-aprovar, sp-execucao, sp-preflight, sp-provas, sp-organize, sp-metricas, sp-fechar, sp_journal, tab-title, auditar, reflect-gaps, test-fast, loop_estado.
+`sp-metricas` (core `sp-metricas.py`), `reflect-gaps` and `test-fast` (vault-only, no core copy). Everything else previously listed here — `sp-gates`, `sp-new`, `sp-resume`, `sp-aprovar`, `sp-execucao`, `sp-preflight`, `sp-provas`, `sp-organize`, `sp-fechar`, `sp_journal`, `tab-title`, `auditar`, `loop_estado` — is answered by a `kf` command.
 
-## Seven broken symlinks in vault `scripts/`
+## Broken symlinks in vault `scripts/`
 
-pr_fechar.py, pr_fechar_ponte.py, sp-estado.py and four test files point to removed files in the clone; `kf pr-fechar` and `kf sp-estado` replace them.
+Seven links pointed at files removed from the clone: `sp-list.py`, `sp_indice.py`, `sp_list_mod.py`, `test_sp_list.py`, `test_sp_indice.py`, `test_michi_tree_close.py`, `test_sp_root_symlink.py`. `kf link --apply` removes them; `kf sp-list` replaces them.
 
-## Phase 2 and 3 port list
+## Dead pieces removed from the vault
 
-Hooks: ask-guard, ask-loop-block, ask-timeout, avisos-hook, skill-fase-aviso, handoff-resume.
-Handoff and docs: handoff, sp-handoff, ronda-handoff, michi-handoff-auto, doc-ops, loop-state.
-Out of the SP list but still Python and called by skills: the script list above.
+`.claude/hooks/kaizen-drift.js` (it `require`d `bin/sync.js`, removed in #305) and its PostToolUse registration; four `Bash(python -I scripts/sp-{fechar,gates,prova,list}.py:*)` allow-list entries, all replaced by `kf` commands.
+
+## Remaining port list
+
+`doc-ops` and `sp-metricas` (python in `core/`, no `kf` command), `reflect-gaps` and `test-fast` (python only in the vault).
