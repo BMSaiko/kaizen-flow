@@ -1267,3 +1267,18 @@ mod tests {
         assert_eq!(run(&[], &c, Vec::new).2, 0);
     }
 }
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::state;
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn state_limit_dominates() {
+        let limit: i128 = kani::any();
+        let tokens: i128 = kani::any();
+        kani::assume(limit > 0);
+        kani::assume(tokens >= limit);
+        assert!(state(tokens, limit) == "limite");
+    }
+}
