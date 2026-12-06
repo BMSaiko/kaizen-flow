@@ -30,7 +30,7 @@ impl Data {
     }
 
     /// Dias desde 1970-01-01.
-    fn dias(self) -> i64 {
+    pub(crate) fn dias(self) -> i64 {
         let Data(y, m, d) = self;
         let y = i64::from(y) - i64::from(m <= 2);
         let era = y.div_euclid(400);
@@ -110,7 +110,7 @@ fn ordem_estado(s: &str) -> u8 {
 }
 
 /// Primeira data `AAAA-MM-DD` válida do texto (a primeira ocorrência, como `DATE_RE.search`).
-fn parse_date(valor: &str) -> Option<Data> {
+pub(crate) fn parse_date(valor: &str) -> Option<Data> {
     let b = valor.as_bytes();
     let dig = |i: usize| b.get(i).is_some_and(u8::is_ascii_digit);
     (0..b.len())
@@ -982,6 +982,10 @@ fn hoje(env: &dyn Fn(&str) -> Option<String>) -> Data {
                 .map_or(0, |d| d.as_secs()),
         )
     })
+}
+
+pub fn hoje_real() -> Data {
+    hoje(&|k| std::env::var(k).ok())
 }
 
 /// `kf sp-list ...` com o ambiente real (`KF_HOJE`, `NO_COLOR`, `FORCE_COLOR`, tty).
