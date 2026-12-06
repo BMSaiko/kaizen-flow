@@ -462,7 +462,7 @@ mod tests {
 
     #[test]
     fn progresso_utf8_crlf_bytes_preserved() {
-        let dir = tmp("utf8").join("histórias ação").join("çãé");
+        let dir = tmp("utf8-crlf").join("histórias ação").join("çãé");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("coração-é.md");
         let titulo = "# Super Prompt - Configuração de ação: «Ñandú» já é ótimo";
