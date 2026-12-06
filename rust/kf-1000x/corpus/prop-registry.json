@@ -1,0 +1,6 @@
+[
+  {"bug": "context-guard-state-monotonic", "file": "kf-core/tests/props.rs", "test": "state_is_monotonic_in_tokens"},
+  {"bug": "context-guard-limit-dominates", "file": "kf-core/tests/props.rs", "test": "state_limit_dominates"},
+  {"bug": "env-scrub-sensitive-suffix", "file": "kf-core/tests/props.rs", "test": "sensitive_suffix_is_always_sensitive"},
+  {"bug": "env-scrub-always-keep", "file": "kf-core/tests/props.rs", "test": "always_keep_names_are_never_removed"}
+]
