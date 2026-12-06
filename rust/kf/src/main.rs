@@ -24,7 +24,12 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("context-guard") => {
-            let ctx = kf_core::context_guard::ctx_from_env(|k| std::env::var(k).ok());
+            let mut ctx = kf_core::context_guard::ctx_from_env(|k| std::env::var(k).ok());
+            if ctx.modelos_path.as_os_str().is_empty() {
+                ctx.modelos_path = kf_vault::root::vault_root()
+                    .join(".claude")
+                    .join("modelos.json");
+            }
             let (out, err, rc) = kf_core::context_guard::run(&args[1..], &ctx, || {
                 let mut buf = Vec::new();
                 let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);

@@ -10,11 +10,11 @@
 |---|---|
 | Handoff between sessions | `kf handoff --launch <file> --agent pi` sends `/new` (pi has no `/clear`) and the continuation prompt to the same pane (herdr, WezTerm, tmux). `--dry-run` prints the commands. |
 | Model kept across `/new` | The `kf-context.ts` extension restores the last model you picked; without it, a model switched mid-session (`ctrl+p`, `/model`) falls back to pi's default. |
-| Context warning | The extension measures context at the end of each turn and warns at 80 % and 100 % of the effective limit (`pi.contexto_efetivo`, 100000 for Basalt), using `context-guard.py --tokens N --local`. |
+| Context warning | The extension measures context at the end of each turn with `kf context-guard --tokens N --local [--handoff]`: the limit is `pi.contexto_efetivo` (100000 for Basalt), `--handoff` steers the model into the handoff at 72.5 % of it (72500) and the warning fires at `max(80 %, limit − 15000)` (85000). A failing `kf` is reported once and disables the warning for the session. |
 | Skills | `pi --skill <folder>` (for example `.claude/skills/michi`). |
 | SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks (`kf hooks`) |
 | Modelos / perfis (`modelos.py`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
-| Extensão pi (`kf-context.ts`) | OK — mede contexto, avisa 85%/100%, restaura modelo |
+| Extensão pi (`kf-context.ts`) | OK — mede contexto, handoff aos 72,5 %, aviso 85 %, limite 100 % de `pi.contexto_efetivo`, restaura modelo |
 | Testes de paridade | `cargo test -p kf-vault handoff` e `pytest test_modelos.py -q` PASS |
 
 ## What does not work
@@ -27,7 +27,7 @@
 - **Hooks de painel (`kf kf-painel-hook` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
 - **`handoff_pane.py` (escrita via WezTerm/tmux)**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
 - **`ask-guard.py` / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.
-- **`context-guard.py` bloqueante**: em pi só avisa, não bloqueia fim de turno.
+- **`kf context-guard` bloqueante**: em pi só avisa e faz steer do handoff, não bloqueia fim de turno.
 
 ## Profile
 
@@ -47,7 +47,7 @@
 pi -e <project>/pi/extensions/kf-context.ts --provider basalt --model kf-medio
 ```
 
-`kaizen init` installs it in the project's `pi/extensions/`, next to `scripts/`: the extension calls `../../scripts/context-guard.py`, so load it from there (`-e`) or through a symlink, not a loose copy.
+`kaizen init` installs it in the project's `pi/extensions/`. The extension shells out to `kf context-guard` on `PATH` (override the binary with `KF_BIN`), so any copy works: `pi -e <file>` or a copy into `~/.pi/agent/extensions/` (the install is a copy, not a symlink).
 
 ## Verify
 

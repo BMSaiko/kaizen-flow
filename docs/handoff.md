@@ -45,7 +45,7 @@ The SessionStart hook (`handoff_resume.py`, ported to `kf handoff-resume`) reads
 
 ## Codex
 
-Codex has no pane integration: the install tells the agent to run `kf sp-handoff --launch <sp.md> --harness codex`, which uses tmux or WezTerm when present and otherwise copies the resume prompt. Wire `python -I scripts/context-guard.py` as a hook in the Codex `config.toml` (syntax to verify on your version); `kaizen doctor --harness codex` reports `ligado` or `degradado`. Test it by hand with `--transcript <rollout.jsonl>`.
+Codex has no pane integration: the install tells the agent to run `kf sp-handoff --launch <sp.md> --harness codex`, which uses tmux or WezTerm when present and otherwise copies the resume prompt. Wire `kf context-guard` as a hook in the Codex `config.toml` (syntax to verify on your version); `kaizen doctor --harness codex` reports `ligado` or `degradado`. Test it by hand with `--transcript <rollout.jsonl>`.
 
 ## Related commands
 

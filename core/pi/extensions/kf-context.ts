@@ -8,6 +8,22 @@ const KF = process.env.KF_BIN || "kf";
 export default function (pi) {
   let ultimo = "";
   let handoffPedido = false;
+  let guardFalhou = false;
+
+  // `kf context-guard <args>`: o estado vem no 2.º campo ("<tokens> <estado>"). Uma falha desliga o
+  // aviso da sessão e é mostrada uma única vez; o guard nunca pode estragar uma sessão.
+  const guard = (args, ctx) => {
+    if (guardFalhou) return "";
+    try {
+      return execFileSync(KF, ["context-guard", ...args], {
+        encoding: "utf-8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"], // nada do guard pode sujar o ecrã do pi
+      }).trim().split(" ")[1] ?? "";
+    } catch {
+      guardFalhou = true;
+      ctx.ui.notify("[kf-context] kf context-guard falhou: aviso de contexto desligado", "error");
+      return "";
+    }
+  };
 
   // O módulo é recarregado no /new: o modelo escolhido a meio da sessão vive em process.env.
   pi.on("model_select", (e) => {
@@ -26,40 +42,26 @@ export default function (pi) {
     if (model) await pi.setModel(model);
   });
 
-  // No fim de cada turno: mede o contexto e avisa uma vez por nível (aviso 80 %, limite 125K).
+  // No fim de cada turno: mede o contexto e avisa uma vez por nível. Perfil pi: limite =
+  // `pi.contexto_efetivo` do modelos.json, handoff obrigatório aos 72,5 %, aviso a max(80 %, limite-15K).
   pi.on("turn_end", (_e, ctx) => {
     const tokens = ctx.getContextUsage?.()?.tokens;
     if (!tokens) return;
-    let estado = "";
+    const medido = String(Math.round(tokens));
     if (!handoffPedido) {
-      try {
-        const h = execFileSync(KF, ["context-guard", "--tokens", String(Math.round(tokens)), "--local", "--handoff"], {
-          encoding: "utf-8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"],
-        }).trim().split(" ")[1];
-        if (h === "handoff") {
-          handoffPedido = true;
-          pi.sendUserMessage(
+      if (guard(["--tokens", medido, "--local", "--handoff"], ctx) === "handoff") {
+        handoffPedido = true;
+        pi.sendUserMessage(
             "[kf-context] Contexto a 72,5 %: faz já o handoff, sem mais trabalho novo. Se estás a trabalhar num SP (michi, SP em Doing; `kf sp-handoff --resolve` devolve o caminho), corre /sp-handoff (nunca o handoff genérico): " +
               "escreve o corpo (## Estado, ## Último passo, ## Próximo passo, ## Ficheiros tocados, ## Gates por correr, ## Decisões) num ficheiro temporário, `kf sp-handoff --write <sp> --file <corpo>` e `kf sp-handoff --launch <sp> --harness pi`. " +
               "Sem SP: o mesmo corpo, `kf handoff --write --slug <slug> --file <corpo>` e `kf handoff --launch <ficheiro> --agent pi --auto`. Comandos curtos, sem output grande. Depois pára.",
             { deliverAs: "steer" },
           );
-          return;
-        }
-      } catch {
-        // o guard nunca pode estragar uma sessão
+        return;
       }
     }
-    try {
-      estado = execFileSync(KF, ["context-guard", "--tokens", String(Math.round(tokens)), "--local"], {
-        encoding: "utf-8",
-        timeout: 5000,
-        stdio: ["ignore", "pipe", "ignore"], // nada do guard pode sujar o ecrã do pi
-      }).trim().split(" ")[1];
-    } catch {
-      return; // o guard nunca pode estragar uma sessão
-    }
-    if (estado === "ok" || estado === ultimo) return;
+    const estado = guard(["--tokens", medido, "--local"], ctx);
+    if (!estado || estado === "ok" || estado === ultimo) return;
     ultimo = estado;
     ctx.ui.notify(
       `[kf-context] contexto em ${Math.round(tokens / 1000)}k (${estado}): com SP em Doing corre /sp-handoff (--harness pi); sem SP, /handoff (--agent pi).`,

@@ -15,7 +15,7 @@
   },
   "golden": {
     "rc": 0,
-    "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"[context-guard] contexto em 110K de 125K: handoff perto.\"}}\n",
+    "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"[context-guard] contexto em 110K de 115K: handoff perto.\"}}\n",
     "ficheiros": {
       "loops/ronda.json": "7b22736b696c6c223a2022726f6e6461222c202266696d223a20393939393939393939392c202273657373616f223a20227331227d",
       "t.jsonl": "7b2274797065223a2022617373697374616e74222c20226d657373616765223a207b227573616765223a207b22696e7075745f746f6b656e73223a203130393938302c202263616368655f726561645f696e7075745f746f6b656e73223a2031302c202263616368655f6372656174696f6e5f696e7075745f746f6b656e73223a2031307d7d7d0a",
