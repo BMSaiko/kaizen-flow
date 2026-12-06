@@ -14,3 +14,7 @@ After a `fix:` commit run `kf 1000x prop guard --root . --rev HEAD`: rc 1 means 
 ## Prune gate
 
 `kf 1000x prune plan --crate C --bin B --spec S --baseline F` prints the three standard steps (coverage without `engine_latency`, mutants, corpus diff). `kf 1000x prune gate --before-lines N --after-lines M --step NAME=CMD ...` runs them and approves a cut only if every step has rc 0, reporting the percent of lines removed; any failing step refuses it (rc 1). Target: at least 50% removed; if less, repeat with stronger equivalence tests, never with fewer cuts.
+
+## Speed
+
+`kf 1000x speed record --out F --cmd NAME=COMMAND ...` measures each command with hyperfine (`-N`, 5 warmups, 100 runs) and stores median and min. `kf 1000x speed compare --baseline F --current F [--tolerance 20]` reports gain, regression (rc 1) and the bottleneck. `cargo test -p kf --test engine_latency` stays the gate; process startup is attacked too, never accepted as the limit.
