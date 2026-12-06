@@ -1,4 +1,4 @@
-"""Fake determinístico da CLI `herdr` para testes: `FakeHerdr()` serve de `run` (mesma assinatura que subprocess.run).
+"""Fake determinístico da CLI `herdr` para testes: `FakeHerdr()` serve de `run` (mesma assinatura que `run_hidden`).
 
 Guarda workspaces/tabs/panes/agentes em memória, regista `chamadas` e responde no formato do herdr 0.9.5.
 `pane run` com `command claude` cria um agente (estado inicial `agente_estado`, defeito idle); `agent prompt` passa-o a idle
@@ -9,18 +9,19 @@ rc: n/a
 """
 import json
 from types import SimpleNamespace
+from typing import Any
 
 
 class FakeHerdr:
-    def __init__(self, agente_estado="idle"):
-        self.chamadas = []
-        self.workspaces = {}  # id -> label
-        self.panes = {}  # pane_id -> {workspace_id, tab_id, cwd, label}
-        self.agentes = {}  # pane_id -> agent dict
+    def __init__(self, agente_estado: str = "idle") -> None:
+        self.chamadas: list[list[str]] = []
+        self.workspaces: dict[str, Any] = {}  # id -> label
+        self.panes: dict[str, dict[str, Any]] = {}  # pane_id -> {workspace_id, tab_id, cwd, label}
+        self.agentes: dict[str, dict[str, Any]] = {}  # pane_id -> agent dict
         self.agente_estado = agente_estado
         self._ws = self._tab = self._pane = 0
 
-    def __call__(self, argv, **kw):
+    def __call__(self, argv: list[str], **kw: Any) -> SimpleNamespace:
         self.chamadas.append(list(argv))
         a = argv[1:]
         try:
@@ -31,15 +32,16 @@ class FakeHerdr:
         rc = 1 if "error" in corpo else 0
         return SimpleNamespace(returncode=rc, stdout=json.dumps(corpo), stderr="")
 
-    def _novo_pane(self, ws, tab, cwd):
+    def _novo_pane(self, ws: str, tab: str, cwd: str | None) -> str:
         self._pane += 1
         pid = f"{ws}:p{self._pane}"
         self.panes[pid] = {"pane_id": pid, "workspace_id": ws, "tab_id": tab, "cwd": cwd}
         return pid
 
-    def _tratar(self, a):
+    def _tratar(self, a: list[str]) -> dict[str, Any]:
         g, c = a[0], a[1] if len(a) > 1 else ""
-        flag = lambda n: a[a.index(n) + 1] if n in a else None  # noqa: E731
+        def flag(n: str) -> str | None:
+            return a[a.index(n) + 1] if n in a else None
         if (g, c) == ("workspace", "list"):
             return {"workspaces": [{"workspace_id": i, "label": l} for i, l in self.workspaces.items()]}
         if (g, c) == ("workspace", "create"):

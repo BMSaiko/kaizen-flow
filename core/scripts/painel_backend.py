@@ -69,7 +69,7 @@ def enviar_prompt(backend, pane, texto, run, sleep):
         raise RuntimeError(f"painel {pane}: o envio do prompt falhou")
 
 
-def popen_sem_janela(argv, modo="janela", run=None, **kwargs):
+def popen_sem_janela(argv: Any, modo: str = "janela", run: Any = None, **kwargs: Any) -> Any:
     """Único sítio que lança `Popen` sem janela; `modo`: `janela`, `grupo` ou `destacado`; `run` substitui o Popen (testes)."""
     return (run or subprocess.Popen)(argv, creationflags=_FLAGS[modo], **kwargs)
 

@@ -11,11 +11,15 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import Any
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from painel_backend import popen_sem_janela, run_hidden  # noqa: E402
 
 
-def herdr(sessao, *argv, timeout=330):
+def herdr(sessao: str, *argv: str, timeout: int = 330) -> dict[str, Any]:
     cmd = ["herdr", "--session", sessao, *argv]
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
+    r = run_hidden(cmd, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
     try:
         saida = json.loads(r.stdout) if r.stdout.strip() else None
     except ValueError:
@@ -23,7 +27,7 @@ def herdr(sessao, *argv, timeout=330):
     return {"cmd": cmd[3:], "rc": r.returncode, "saida": saida, "stderr": r.stderr.strip()}
 
 
-def plano(a):
+def plano(a: argparse.Namespace) -> list[list[str]]:
     s = a.session
     ag = ["agent", "start", "spike", "--kind", a.kind, "--pane", "<PANE>", "--timeout", str(a.timeout_ms)]
     if a.model:
@@ -33,10 +37,10 @@ def plano(a):
             ["agent", "list"], ["agent", "get", "spike"], ["pane", "close", "<PANE>"], ["server", "stop"], ["session", "delete", s]]
 
 
-def correr(a):
+def correr(a: argparse.Namespace) -> list[dict[str, Any]]:
     s = a.session
-    passos = []
-    srv = subprocess.Popen(["herdr", "--session", s, "server"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    passos: list[dict[str, Any]] = []
+    srv = popen_sem_janela(["herdr", "--session", s, "server"], "janela", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
             if herdr(s, "status", "server")["rc"] == 0 and "running" in str(herdr(s, "status", "server")["saida"]):
@@ -66,7 +70,7 @@ def correr(a):
     return passos
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--session", default=f"f1spike-{os.getpid()}")
