@@ -1,0 +1,6 @@
+[
+  {"name": "version", "args": ["version"]},
+  {"name": "config-all", "args": ["config", "all"]},
+  {"name": "context-budget", "args": ["context-budget"]},
+  {"name": "unknown", "args": ["nope-command"]}
+]
