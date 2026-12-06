@@ -7,19 +7,8 @@ const { spawnSync } = require("child_process");
 
 const PKG = path.resolve(__dirname, "..");
 // comando -> script Python equivalente (relativo a core/scripts); um nome novo = uma linha aqui
-const RUST_ONLY = new Set(["version", "sp-validate-hook", "context-budget", "da-stop"]);
-const PY_SCRIPTS = { "sp-list": "sp-list.py" };
-
-// comandos que o `kf` só cobre para certos argv; sem predicado = sempre
-const RUST_SO_SE = {
-  // sem --root a raiz por omissão e o aviso do sp-envelhecer ficam no Python; --tipo dr|dp e --tree-closed sem --repo também
-  "sp-list": (args) => {
-    const tem = (f) => args.some((a) => a === f || a.startsWith(`${f}=`));
-    const tipo = args.findIndex((a) => a === "--tipo" || a.startsWith("--tipo="));
-    const valor = tipo < 0 ? "sp" : args[tipo].includes("=") ? args[tipo].split("=")[1] : args[tipo + 1];
-    return tem("--root") && valor === "sp" && (!tem("--tree-closed") || tem("--repo"));
-  },
-};
+const RUST_ONLY = new Set(["version", "sp-validate-hook", "context-budget", "da-stop", "sp-list"]);
+const PY_SCRIPTS = {};
 
 function rustEnabled(cmd, env) {
   void cmd;

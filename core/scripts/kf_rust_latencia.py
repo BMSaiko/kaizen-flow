@@ -23,9 +23,7 @@ from typing import Any
 HERE = Path(__import__("os").path.abspath(__file__)).parent
 ROOT = HERE.parent.parent
 FIXTURES = HERE / "fixtures"
-COMANDOS = {
-    "sp-list": "sp-list.py",
-}
+COMANDOS: dict[str, str] = {}
 
 
 def kf_bin() -> str | None:

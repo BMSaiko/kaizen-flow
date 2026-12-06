@@ -7,7 +7,6 @@ core/scripts/kf-bench.py
 core/scripts/open-doc.py
 core/scripts/sp_aprovacao.py
 core/scripts/sp_leitura.py
-core/scripts/sp_list_mod.py
 # dívida declarada (tocado sem ser strict; remover quando passar a strict)
 ~core/scripts/conftest.py
 ~core/scripts/painel_backend.py
@@ -26,8 +25,6 @@ core/scripts/sp_validate_casos.py
 core/scripts/modelos.py
 core/scripts/kf_ponte.py
 ~core/scripts/handoff_spawn.py
-core/scripts/sp-list.py
-core/scripts/sp_indice.py
 core/scripts/kf_rust_latencia.py
 core/scripts/kf_rust_metricas.py
 core/scripts/kf_ship_testes_guard.py

@@ -61,7 +61,7 @@ function doctor(target, harness = "claude", fix = false, codexConfig) {
     console.error(formatar("EC-045", "Python 3 não está no PATH (nem em KAIZEN_PYTHON)", "os scripts do kaizen-flow correm em Python 3", "nada alterado", "instalar o Python 3 (https://python.org) ou definir KAIZEN_PYTHON, e abrir um terminal novo"));
     rc = 1;
   }
-  else if (!problems.some((p) => p.includes("scripts/"))) rc = py(["scripts/sp-list.py", "--all"], dir) || rc; // os scripts arrancam
+  else if (!problems.some((p) => p.includes("scripts/"))) rc = py(["scripts/kf_errlog.py", "--help"], dir) || rc; // os scripts arrancam
   const root = path.join(dir, configDir(dir, "spRoot", "knowledge/projects/kaizen"));
   const sps = [];
   (function walk(d) {

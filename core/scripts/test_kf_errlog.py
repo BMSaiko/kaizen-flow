@@ -185,7 +185,7 @@ LIGADOS = sorted(p.name for p in Path(__file__).parent.glob("sp-*.py") if "kf_er
 
 
 def test_ha_scripts_ligados():
-    assert len(LIGADOS) >= 3
+    assert len(LIGADOS) >= 2
 
 
 @pytest.mark.parametrize("nome", LIGADOS)
