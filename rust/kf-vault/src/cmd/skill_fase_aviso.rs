@@ -131,9 +131,9 @@ pub fn run(_args: &[String]) -> u8 {
     .ok()
     .and_then(|p| avisar(&p));
     if let Some(m) = msg {
-        let out = crate::cmd::context_guard::obj(vec![(
+        let out = crate::json::obj(vec![(
             "hookSpecificOutput",
-            crate::cmd::context_guard::obj(vec![
+            crate::json::obj(vec![
                 ("hookEventName", Json::Str("PostToolUse".into())),
                 ("additionalContext", Json::Str(m)),
             ]),

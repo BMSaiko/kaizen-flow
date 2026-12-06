@@ -205,7 +205,7 @@ struct Plano {
 
 impl Plano {
     fn json(&self) -> Json {
-        crate::cmd::context_guard::obj(vec![
+        crate::json::obj(vec![
             ("id", Json::Str(self.id.clone())),
             ("tipo", Json::Str(self.tipo.into())),
             ("painel", Json::Str(self.painel.clone())),
@@ -399,7 +399,7 @@ fn vigiar(p: &Plano) {
                 launch(
                     "guard",
                     &json::dumps(
-                        &crate::cmd::context_guard::obj(vec![
+                        &crate::json::obj(vec![
                             ("tipo", Json::Str(p.tipo.into())),
                             ("painel", Json::Str(p.painel.clone())),
                         ]),
@@ -563,9 +563,9 @@ pub fn run(args: &[String]) -> u8 {
                 p.prazo,
                 p.auto,
             );
-            let out = crate::cmd::context_guard::obj(vec![(
+            let out = crate::json::obj(vec![(
                 "hookSpecificOutput",
-                crate::cmd::context_guard::obj(vec![
+                crate::json::obj(vec![
                     ("hookEventName", Json::Str("PreToolUse".into())),
                     ("permissionDecision", Json::Str("ask".into())),
                     ("updatedInput", novo),

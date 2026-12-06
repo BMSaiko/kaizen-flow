@@ -37,7 +37,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor e avisos-hook (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | rust | 196174c5a363fbde02d8bf7d34d9b23fc786b8cc23b26a18c5088a24f332182b | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` é shim `kf_shim` |
-| `context-guard.py` | rust | 451b37e0eaa60ca1b3cc05a2d0f42a9ed1927894727ae0fe51d7517857c3217e | portado em `kf context-guard` (paridade 28 casos, ~40× mais rápido); `KF_RS=1` no comando do hook; `.py` fica como fallback |
+| `context-guard.py` | rust | 451b37e0eaa60ca1b3cc05a2d0f42a9ed1927894727ae0fe51d7517857c3217e | portado em `kf context-guard` (`kf-core::context_guard`, paridade 28 casos, ~40× mais rápido); `.py` removido, só `kf` |
 | `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
 | `doc-list.py` | rust | 97a16ff8324e3b5831b9d8fcd1c5a58f919f3966413572ab75037cb2fb5867c3 | portado em `kf doc-list` (crate `kf-doc`, paridade 17 casos); `KF_RS=doc-list`; só com `--root`; `.py` é shim `kf_shim` |
 | `doc-move.py` | rust | acf17d45dcaab74411bb4d3b1f3bdd21b2c975f86f25344e7f6a6508f0c82ba8 | portado em `kf doc-move` (crate `kf-doc`, paridade 18 casos); `KF_RS=doc-move`; só com `--root`; `.py` é shim `kf_shim` |

@@ -16,9 +16,9 @@ pub fn decidir(payload: &Json) -> Option<Json> {
     if loops::ativos(None, sid).is_empty() {
         return None;
     }
-    Some(crate::cmd::context_guard::obj(vec![(
+    Some(crate::json::obj(vec![(
         "hookSpecificOutput",
-        crate::cmd::context_guard::obj(vec![
+        crate::json::obj(vec![
             ("hookEventName", Json::Str("PreToolUse".into())),
             ("permissionDecision", Json::Str("deny".into())),
             ("permissionDecisionReason", Json::Str(REASON.into())),

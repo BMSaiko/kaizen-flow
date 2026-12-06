@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- `kf-vault::cmd::context_guard` removido (o duplicado inalcançável do `kf context-guard`, fora da `LISTA` e do dispatch desde o PR #364): o `obj` dos hooks passa para `kf-vault::json` e `ask-guard`, `ask-loop-block`, `ask-timeout`, `avisos-hook` e `skill-fase-aviso` passam a `crate::json::obj`; a linha de `context-guard.py` em `docs/rust-migracao.md` deixa de anunciar um fallback `.py` removido em `659c8ab`.
 - `kf herdr <method> [json]` expõe o `HerdrOps` do `kf-orq` (protocolo JSON `{ok,result}`/`{ok:false,code,message}`); `painel_backend.py` e `handoff_spawn.py` chamam-no por `run_hidden`, e `herdr_ops.py`, `herdr_fake.py` e `test_herdr_ops.py` foram removidos (casos portados para Rust).
 - `wez` portado para Rust (`kf wez`, módulo `kf-vault::cmd::wez`): paridade com golden do Python (94 casos: pane, send, read, layout, cfg) e `wez.py` e `test_wez.py` removidos.
 - `sp-revisor` portado para Rust (`kf sp-revisor`, módulo `kf-vault::cmd::sp_revisor`): paridade com golden do Python (21 casos, rc 0/1/2/3) e `.py` e `test_sp_revisor.py` removidos.
