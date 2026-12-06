@@ -23,7 +23,7 @@ function findBinary(env = process.env, exists = fs.existsSync) {
 }
 
 // { via: "rust", bin } | { via: "py", script } | null (comando desconhecido)
-function resolve(cmd, env = process.env, exists = fs.existsSync, args = []) {
+function resolve(cmd, env = process.env, exists = fs.existsSync) {
   if (RUST_ONLY.has(cmd)) {
     const bin = rustEnabled(cmd, env) ? findBinary(env, exists) : null;
     return bin ? { via: "rust", bin } : { via: "missing" };
@@ -38,7 +38,7 @@ function resolve(cmd, env = process.env, exists = fs.existsSync, args = []) {
 
 // corre o comando e devolve o rc
 function dispatch(cmd, args = [], env = process.env) {
-  const r = resolve(cmd, env, fs.existsSync, args);
+  const r = resolve(cmd, env, fs.existsSync);
   if (!r) { console.error(`erro: comando sem equivalente: ${cmd}`); return 1; }
   if (r.via === "missing") { console.error(`erro: ${cmd} precisa do binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)`); return 1; }
   if (r.via === "rust") {

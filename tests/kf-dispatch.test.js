@@ -40,6 +40,6 @@ test("context-budget e da-stop: só Rust, sem .py", () => {
 });
 
 test("sp-list corre sempre no kf", () => {
-  assert.deepStrictEqual(resolve("sp-list", { KF_BIN: BIN }, sempre, []), { via: "rust", bin: BIN });
-  assert.deepStrictEqual(resolve("sp-list", { KF_RS: "0", KF_BIN: BIN }, sempre, []), { via: "missing" });
+  assert.deepStrictEqual(resolve("sp-list", { KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
+  assert.deepStrictEqual(resolve("sp-list", { KF_RS: "0", KF_BIN: BIN }, sempre), { via: "missing" });
 });
