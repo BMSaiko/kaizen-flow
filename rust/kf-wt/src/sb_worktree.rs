@@ -719,7 +719,13 @@ pub(crate) fn sp_por_slug(root: &Path, slug: &str) -> Option<(String, PathBuf)> 
 fn gates_command(sp: &Path, wt: &Path) -> Command {
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("kf"));
     let mut c = Command::new(exe);
-    c.arg("sp-gates").arg(sp).arg("--full").current_dir(wt);
+    let text = std::fs::read_to_string(sp).unwrap_or_default();
+    let dir = crate::gates_repo::gates_repo(
+        &crate::gates_repo::front_value(&text, "project"),
+        &crate::gates_repo::front_value(&text, "repo"),
+    )
+    .unwrap_or_else(|| wt.to_path_buf());
+    c.arg("sp-gates").arg(sp).arg("--full").current_dir(dir);
     c
 }
 
@@ -1495,12 +1501,29 @@ mod hashed_name_tests {
     #[test]
     fn gates_command_uses_kf_sp_gates() {
         let c = gates_command(Path::new("/x/sp.md"), Path::new("/w"));
-        let args: Vec<_> = c.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        let args: Vec<_> = c
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
         assert_eq!(args, ["sp-gates", "/x/sp.md", "--full"]);
         assert_eq!(c.get_current_dir(), Some(Path::new("/w")));
     }
 
     use super::*;
+
+    #[test]
+    fn gates_command_runs_in_project_repo() {
+        let tmp = tempfile::tempdir().unwrap();
+        let code = tmp.path().join("code");
+        std::fs::create_dir_all(code.join("demo")).unwrap();
+        let sp = tmp.path().join("sp.md");
+        std::fs::write(&sp, "---\nproject: demo\n---\n# SP\n").unwrap();
+        std::env::set_var("SB_CODE_ROOT", &code);
+        let wt = tmp.path().join("wt");
+        let c = gates_command(&sp, &wt);
+        std::env::remove_var("SB_CODE_ROOT");
+        assert_eq!(c.get_current_dir(), Some(code.join("demo").as_path()));
+    }
 
     #[test]
     fn distinct_slugs_get_distinct_valid_names() {
