@@ -3,6 +3,7 @@
 pub mod context_budget;
 pub mod context_guard;
 pub mod da_stop;
+pub mod env_scrub;
 
 /// Versão do pacote (igual a `package.json`).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

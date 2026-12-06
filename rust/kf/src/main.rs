@@ -250,6 +250,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("env-scrub") => {
+            let (out, err, rc) = kf_core::env_scrub::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("guard") => {
             let mut buf = Vec::new();
             if args.get(1).map(String::as_str) != Some("diff") {
