@@ -5,6 +5,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Added
+- Skill `/1000x` e crate `kf-1000x` (`kf 1000x status|step|corpus|prop|prune|speed|prove`): loop de melhoria com 4 modos decididos por gates. `corpus record|diff` (38 casos, diff 0 obrigatório); `prop check|guard` (registo bug→property test e hook pós-fix); `prune plan|gate` (corte só com cobertura, mutação e diff do corpus a rc 0); `speed record|compare` (hyperfine, ganho/regressão/gargalo); `prove check` (invariantes proven/refuted/property-tested/unproven, harness Kani `state_limit_dominates` em `kf-core` com `#[kani::unwind]`). `proptest` em `kf-core` (5 propriedades). `/auditar` documenta o encaixe.
+
 ### Changed
 - `kf herdr <method> [json]` expõe o `HerdrOps` do `kf-orq` (protocolo JSON `{ok,result}`/`{ok:false,code,message}`); `painel_backend.py` e `handoff_spawn.py` chamam-no por `run_hidden`, e `herdr_ops.py`, `herdr_fake.py` e `test_herdr_ops.py` foram removidos (casos portados para Rust).
 - `wez` portado para Rust (`kf wez`, módulo `kf-vault::cmd::wez`): paridade com golden do Python (94 casos: pane, send, read, layout, cfg) e `wez.py` e `test_wez.py` removidos.
