@@ -8,7 +8,7 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 | `/michi [--auto] <idea or SP file>` | an idea, or the path of an SP | Runs the whole improvement cycle on one story. |
 | `/sp-list [flags]` | same flags as `kf sp-list` | Lists open stories, then offers a picker to start one. |
 | `/sp-handoff [slug]` | optional slug | Logs progress in the story in Doing, prints the `/michi <path>` to resume, and (if you say yes) clears the context and resumes in the same pane. |
-| `/handoff [slug]` | optional short name | Like `/sp-handoff`, for a free conversation with no story: writes an ephemeral handoff (`handoff.py --write`), and (if you say yes) clears the context; the new session runs `handoff.py --consume`, which prints and deletes it. |
+| `/handoff [slug]` | optional short name | Like `/sp-handoff`, for a free conversation with no story: writes an ephemeral handoff (`kf handoff --write`), and (if you say yes) clears the context; the new session runs `kf handoff --consume`, which prints and deletes it. |
 | `/auditar [rapido|normal|total]` | optional mode | Read-only audit that detects the context (vault, code, story/PR, UI) and reports what is wrong (`kf auditar`); `--criar-sps` turns findings into fix stories; `auditar.py ciclo` loops fix and re-audit until approved. |
 | `/pr-fase` | | Used by the Ship phase (`/kf-ship`): opens the PR from the story, the pen test and the review (`kf pr-corpo`), following the story's `pr:` authorization. |
 | `/kf-ship` | | Ships the current branch: test-contract guard (`kf_ship_testes_guard.py`), review loop, PR, CI watch and merge only when green and the project method allows it (`kf pr-fechar`). |

@@ -49,6 +49,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `ds-validate.py` | rust | f16210a32e5bc95b90cf6630a45c9e7c0e852edc6aec7e7ceb679ce8aa0f9001 | portado em `kf ds-validate` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
 | `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): fica Python, listado para orquestração |
 | `ds_core.py` | python |  | biblioteca importada por `ds-verify.py` (`_valores`, `px`); o `kf-ds` tem a sua cópia em Rust; fica em Python enquanto o `ds-verify.py` existir |
+| `handoff.py` | rust | - | portado em `kf handoff` (módulo `kf-vault::cmd::handoff`, envio ao painel em `handoff_pane.rs`); `.py` removido; ver `docs/handoff.md` |
 | `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_resume.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_spawn.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
@@ -102,7 +103,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 ## Decisão final da orquestração
 
-`wez` passou a `kf wez` ([ADR 0002](adr/0002-wez.md)). As famílias `painel_backend`, `handoff*` e `herdr_*` ficam em Python; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
+`wez` passou a `kf wez` ([ADR 0002](adr/0002-wez.md)). As famílias `painel_backend`, `herdr_*` e o resto de `handoff*` (`handoff_pane`, `handoff_resume`, `handoff_spawn`) ficam em Python; `handoff.py` e `sp-handoff.py` passaram a `kf handoff` e `kf sp-handoff`, o que deixa o [ADR 0005](adr/0005-handoff.md) ultrapassado nessa fronteira; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
 
 ## Remoção do `kf_shim` (2026-12-05)
 
