@@ -11,10 +11,10 @@ Matriz de fluxos do kaizen-flow × harness (claude vs pi). Estado: `ok`, `parcia
 | `pr` | ok | falta | `kf pr-fechar`/`kf pr-corpo` correm; sem hooks de validação |
 | `release` | ok | falta | `kf release` corre; sem hooks de validação |
 | `resume` | ok | falta | `handoff_spawn.py`/`kf handoff` correm; `Stop` hook não corre |
-| `hooks` | ok | falta | Hooks `PreToolUse`, `SessionStart`, `Stop` **não existem** no pi; `context-guard.py` só avisos (não bloqueia) |
+| `hooks` | ok | falta | Hooks `PreToolUse`, `SessionStart`, `Stop` **não existem** no pi; `kf context-guard` só avisos + steer do handoff (não bloqueia) |
 | `handoff` | ok | ok | `kf handoff --agent pi` envia `/new` + prompt; modelo mantido via `kf-context.ts` |
 | `modelos` | ok | ok | `modelos.resolve_model` suporta `openrouter:free:<id>`, `basalt:kf-*`; `pi_cmd` devolve `["pi","--provider",p,"--model",m]` |
-| `context-guard` | ok | parcial | Extensão `kf-context.ts` mede contexto e avisa 85%/100%; não bloqueia fim de turno |
+| `context-guard` | ok | parcial | Extensão `kf-context.ts` mede contexto com `kf context-guard --tokens N --local`: handoff obrigatório aos 72,5 % de `pi.contexto_efetivo`, aviso 85 %, limite 100 %; não bloqueia fim de turno |
 
 ## Legenda
 - **ok**: fluxo completo, testes verdes, sem regressões conhecidas

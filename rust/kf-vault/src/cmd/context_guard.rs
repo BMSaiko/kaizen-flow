@@ -1,5 +1,6 @@
-//! `kf context-guard`: mede o contexto da sessão e pede o handoff do /michi perto do limiar.
-//! Referência: `scripts/context-guard.py`.
+//! Auxiliares de JSON (`obj`, `s`) partilhados pelos hooks e o porte do `context-guard.py`.
+//! O `kf context-guard` que corre é o de `kf_core::context_guard` (roteado em `kf/src/main.rs`);
+//! o `run` deste módulo não está na dispatch e não é alcançável a partir do binário.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};

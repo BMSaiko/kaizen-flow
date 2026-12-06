@@ -5,7 +5,7 @@ mod json;
 mod loop_state;
 mod loops;
 mod modelos;
-mod root;
+pub mod root;
 mod spcore;
 mod tempo;
 

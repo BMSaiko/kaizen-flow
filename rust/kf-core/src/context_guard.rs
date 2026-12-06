@@ -1,7 +1,11 @@
 //! `kf context-guard`: porte de `core/scripts/context-guard.py` (mesmo stdout, rc e marcadores).
 //!
-//! Modo hook (sem argv): JSON no stdin, `systemMessage`/`additionalContext`/`block` no stdout, rc 0 sempre
-//! (qualquer erro é engolido, como no `.py`). Modo CLI: `--transcript <p> [--limit N]`.
+//! Modo hook (sem argv) — perfil Claude Code: JSON no stdin, `systemMessage`/`additionalContext`/`block` no
+//! stdout, rc 0 sempre (qualquer erro é engolido, como no `.py`). Aviso aos 100K, limite aos 115K
+//! (`CLAUDE_CONTEXT_LIMIT` sobrepõe-se ao limite, com pelo menos `WARN_SLACK` de folga até ao aviso).
+//! Modo CLI: `--transcript <p> [--limit N]` imprime `<tokens> <ok|aviso|limite>`; medição
+//! `--tokens N [--limit N | --local] [--handoff]` — perfil pi, `--local` lê `pi.contexto_efetivo` do
+//! `modelos.json` e `--handoff` marca `handoff` a `HANDOFF_RATIO` (72,5 %) desse contexto efetivo.
 //! Fora do porte (o `.py` serve): `-h/--help` e a mensagem de erro do argparse (rc 2, só stderr).
 //! A saída imita `json.dumps` (separadores `, ` e `: `, `ensure_ascii`).
 
@@ -10,10 +14,16 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-const DEFAULT_LIMIT: i128 = 125_000;
+/// Perfil Claude Code (hook): limite aos 115K.
+const DEFAULT_LIMIT: i128 = 115_000;
+/// Folga mínima entre o aviso e o limite: 100K de aviso para os 115K de limite.
+const WARN_SLACK: i128 = 15_000;
 const START_LIMIT: i128 = 40_000;
-const LOOP_LIMIT: i128 = 125_000;
+/// Com um loop ativo o teto é o limite do Claude Code, mesmo com `CLAUDE_CONTEXT_LIMIT` subido.
+const LOOP_LIMIT: i128 = 115_000;
 const WARN_RATIO: f64 = 0.8;
+/// Perfil pi (medição `--tokens --local`): aos 72,5 % do contexto efetivo o handoff é obrigatório.
+const HANDOFF_RATIO: f64 = 0.725;
 const TAIL_SIZES: [u64; 3] = [64 * 1024, 1024 * 1024, 16 * 1024 * 1024];
 const USAGE_FIELDS: [&str; 3] = [
     "input_tokens",
@@ -37,6 +47,7 @@ type R<T> = Result<T, Fatal>;
 pub struct Ctx {
     pub limit_env: Option<String>,
     pub start_env: Option<String>,
+    pub modelos_path: PathBuf,
     pub marker_dir: PathBuf,
     pub loops_dir: PathBuf,
     pub now: f64,
@@ -240,10 +251,18 @@ pub fn context_tokens(path: &str) -> R<Option<i128>> {
     Ok(None)
 }
 
+/// Limiar do aviso: 80 % do limite ou a `WARN_SLACK` tokens do limite, o que ficar mais perto dele.
+fn warn_de(limit: i128) -> f64 {
+    let folga = limit.saturating_sub(WARN_SLACK);
+    (limit as f64 * WARN_RATIO)
+        .max(folga as f64)
+        .min(limit as f64)
+}
+
 pub fn state(tokens: i128, limit: i128) -> &'static str {
     if tokens >= limit {
         "limite"
-    } else if tokens as f64 >= limit as f64 * WARN_RATIO {
+    } else if tokens as f64 >= warn_de(limit) {
         "aviso"
     } else {
         "ok"
@@ -695,10 +714,27 @@ fn is_negative_number(s: &str) -> bool {
     })
 }
 
-/// `--transcript P [--limit N]` (prefixos únicos e `=` aceites, como o argparse); `Err` = uso inválido.
-fn parse_args(args: &[String]) -> Result<(Option<String>, Option<i128>), String> {
-    const OPTS: [&str; 2] = ["--transcript", "--limit"];
-    let (mut transcript, mut limit) = (None, None);
+/// Opções do modo CLI; `--tokens` liga a medição directa (sem transcript).
+#[derive(Default)]
+struct Opcoes {
+    transcript: Option<String>,
+    limit: Option<i128>,
+    tokens: Option<i128>,
+    local: bool,
+    handoff: bool,
+}
+
+/// `--transcript P [--limit N]` e `--tokens N [--limit N | --local] [--handoff]`
+/// (prefixos únicos e `=` aceites, como o argparse); `Err` = uso inválido.
+fn parse_args(args: &[String]) -> Result<Opcoes, String> {
+    const OPTS: [(&str, bool); 5] = [
+        ("--transcript", true),
+        ("--limit", true),
+        ("--tokens", true),
+        ("--local", false),
+        ("--handoff", false),
+    ];
+    let mut o = Opcoes::default();
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
@@ -710,22 +746,32 @@ fn parse_args(args: &[String]) -> Result<(Option<String>, Option<i128>), String>
             Some((n, v)) => (n, Some(v.to_string())),
             None => (a.as_str(), None),
         };
-        let cands: Vec<&str> = OPTS
+        let cands: Vec<(&str, bool)> = OPTS
             .iter()
             .copied()
-            .filter(|o| *o == name)
+            .filter(|(o, _)| *o == name)
             .chain(
                 OPTS.iter()
                     .copied()
-                    .filter(|o| o.starts_with(name) && *o != name)
+                    .filter(|(o, _)| o.starts_with(name) && *o != name)
                     .take(2),
             )
             .collect();
-        let opt = match cands.as_slice() {
+        let (opt, com_valor) = match cands.as_slice() {
             [one] => *one,
-            [exact, ..] if *exact == name => name,
+            [(exact, p), ..] if *exact == name => (name, *p),
             _ => return Err(format!("opção não suportada: {name}")),
         };
+        if !com_valor {
+            if inline.is_some() {
+                return Err(format!("{opt}: não leva valor"));
+            }
+            match opt {
+                "--local" => o.local = true,
+                _ => o.handoff = true,
+            }
+            continue;
+        }
         let value = match inline {
             Some(v) => v,
             None => match args.get(i) {
@@ -736,32 +782,91 @@ fn parse_args(args: &[String]) -> Result<(Option<String>, Option<i128>), String>
                 _ => return Err(format!("{opt}: falta o valor")),
             },
         };
-        if opt == "--transcript" {
-            transcript = Some(value);
-        } else {
-            limit = Some(
-                py_parse_int(&value).ok_or_else(|| format!("--limit: valor inválido: {value}"))?,
-            );
+        match opt {
+            "--transcript" => o.transcript = Some(value),
+            "--limit" => {
+                o.limit = Some(
+                    py_parse_int(&value)
+                        .ok_or_else(|| format!("--limit: valor inválido: {value}"))?,
+                )
+            }
+            _ => {
+                o.tokens = Some(
+                    py_parse_int(&value)
+                        .ok_or_else(|| format!("--tokens: valor inválido: {value}"))?,
+                )
+            }
         }
     }
-    Ok((transcript, limit))
+    Ok(o)
+}
+
+/// `contexto_efetivo`: `pi.contexto_efetivo` do `modelos.json` (`Ok(None)` = sem chave).
+fn contexto_efetivo(path: &Path) -> Result<Option<i128>, String> {
+    let raw = fs::read(path).map_err(|_| "config não encontrada".to_string())?;
+    let data: Value = serde_json::from_slice(&raw).map_err(|e| format!("config inválida: {e}"))?;
+    let Some(pi) = data.get("pi").filter(|p| p.is_object()) else {
+        return Ok(None);
+    };
+    match pi.get("contexto_efetivo") {
+        None => Ok(None),
+        Some(v) => match v.as_i64() {
+            Some(n) if n > 0 => Ok(Some(n as i128)),
+            _ => Err(format!(
+                "pi.contexto_efetivo tem de ser um inteiro > 0 (tokens), não {v}"
+            )),
+        },
+    }
+}
+
+/// Limite do modo de medição: `--limit`, senão `--local` (o `modelos.json`), senão o ambiente.
+fn limite_medicao(o: &Opcoes, ctx: &Ctx) -> Result<i128, String> {
+    if let Some(l) = o.limit.filter(|l| *l > 0) {
+        return Ok(l);
+    }
+    if o.local {
+        return match contexto_efetivo(&ctx.modelos_path) {
+            Ok(Some(v)) => Ok(v),
+            Ok(None) => Ok(limit_of(&ctx.limit_env, DEFAULT_LIMIT)),
+            Err(e) => Err(e),
+        };
+    }
+    Ok(limit_of(&ctx.limit_env, DEFAULT_LIMIT))
 }
 
 /// Executa o comando. Devolve `(stdout, stderr, rc)`; `stdin` só se lê em modo hook.
 pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (String, String, i32) {
     let parsed = if args.is_empty() {
-        Ok((None, None))
+        Ok(Opcoes::default())
     } else {
         parse_args(args)
     };
-    let (transcript, limit) = match parsed {
+    let o = match parsed {
         Ok(p) => p,
         Err(e) => return (String::new(), format!("kf context-guard: {e}\n"), 2),
     };
-    if let Some(t) = transcript.filter(|t| !t.is_empty()) {
+    if let Some(tokens) = o.tokens {
+        return match limite_medicao(&o, ctx) {
+            Ok(limite) => {
+                let estado = if o.handoff {
+                    if tokens as f64 >= limite as f64 * HANDOFF_RATIO {
+                        "handoff"
+                    } else {
+                        "ok"
+                    }
+                } else {
+                    state(tokens, limite)
+                };
+                (format!("{tokens} {estado}\n"), String::new(), 0)
+            }
+            Err(e) => (String::new(), format!("erro: {e}\n"), 2),
+        };
+    }
+    if let Some(t) = o.transcript.filter(|t| !t.is_empty()) {
         return match context_tokens(&t) {
             Ok(Some(tokens)) => {
-                let limit = limit
+                let limit = o
+                    .limit
                     .filter(|l| *l > 0)
                     .unwrap_or_else(|| limit_of(&ctx.limit_env, DEFAULT_LIMIT));
                 (
@@ -798,6 +903,9 @@ pub fn ctx_from_env(env: impl Fn(&str) -> Option<String>) -> Ctx {
     Ctx {
         limit_env: env("CLAUDE_CONTEXT_LIMIT"),
         start_env: env("CLAUDE_MICHI_START_LIMIT"),
+        modelos_path: env("KF_MODELOS_JSON")
+            .filter(|s| !s.is_empty())
+            .map_or_else(PathBuf::new, PathBuf::from),
         marker_dir: gettempdir(&env).join("claude-context-guard"),
         loops_dir,
         now: std::time::SystemTime::now()
@@ -857,6 +965,7 @@ mod tests {
         Ctx {
             limit_env: None,
             start_env: None,
+            modelos_path: root.join("modelos.json"),
             marker_dir: root.join("m"),
             loops_dir: root.join("loops"),
             now: 1_000.0,
@@ -876,6 +985,7 @@ mod tests {
 
     #[test]
     fn replay_de_sessao_longa_forca_handoff_ate_ao_lancamento() {
+        const LIMITE: i64 = DEFAULT_LIMIT as i64;
         let r = tmp();
         let c = ctx(&r);
         let t = r.join("t.jsonl");
@@ -890,13 +1000,13 @@ mod tests {
                 serde_json::from_str(&format!("{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"{event}\"{extra}}}", dumps_str(&t.to_string_lossy()))).unwrap()
             };
             if let Some(out) = hook(&c, &mk("PostToolUse", "")).unwrap() {
-                if tokens < 125_000 {
+                if tokens < LIMITE {
                     assert!(out.contains("additionalContext") && !out.contains("systemMessage"));
                     first_warning.get_or_insert(tokens);
                 }
             }
             let stop = hook(&c, &mk("Stop", ", \"stop_hook_active\": true")).unwrap();
-            if tokens < 125_000 {
+            if tokens < LIMITE {
                 assert_eq!(stop, None, "{tokens}");
             } else {
                 assert!(
@@ -907,10 +1017,10 @@ mod tests {
             }
         }
         assert_eq!(first_warning, Some(100_000));
-        assert_eq!(blocks, 6);
+        assert_eq!(blocks, 8);
         let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"kf sp-handoff --launch x.md --auto\"}}]}}\n";
         body.push_str(call);
-        body.push_str(&usage(150_000));
+        body.push_str(&usage(LIMITE + 35_000));
         fs::write(&t, &body).unwrap();
         let p: Value = serde_json::from_str(&format!(
             "{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"Stop\"}}",
@@ -941,22 +1051,38 @@ mod tests {
     }
 
     #[test]
+    fn perfis_pi_e_claude_code_tem_valores_diferentes() {
+        assert_eq!((DEFAULT_LIMIT, LOOP_LIMIT), (115_000, 115_000));
+        assert_eq!(warn_de(DEFAULT_LIMIT) as i128, 100_000);
+        assert_eq!(
+            (state(99_999, DEFAULT_LIMIT), state(100_000, DEFAULT_LIMIT)),
+            ("ok", "aviso")
+        );
+        let efetivo = 100_000;
+        assert_eq!(state(99_999, efetivo), "aviso");
+        assert_eq!(state(efetivo, efetivo), "limite");
+        assert_eq!((efetivo as f64 * HANDOFF_RATIO) as i128, 72_500);
+        assert_eq!(warn_de(200_000) as i128, 185_000);
+        assert_eq!(warn_de(20_000) as i128, 16_000);
+    }
+
+    #[test]
     fn limiares_e_env() {
         for (t, e) in [
             (0, "ok"),
             (99_999, "ok"),
             (100_000, "aviso"),
-            (124_999, "aviso"),
-            (125_000, "limite"),
+            (114_999, "aviso"),
+            (115_000, "limite"),
         ] {
-            assert_eq!(state(t, 125_000), e);
+            assert_eq!(state(t, DEFAULT_LIMIT), e);
         }
         for (raw, e) in [
-            (None, 125_000),
-            (Some(""), 125_000),
-            (Some("abc"), 125_000),
-            (Some("0"), 125_000),
-            (Some("-5"), 125_000),
+            (None, 115_000),
+            (Some(""), 115_000),
+            (Some("abc"), 115_000),
+            (Some("0"), 115_000),
+            (Some("-5"), 115_000),
             (Some("50000"), 50_000),
             (Some(" 7 "), 7),
         ] {
@@ -985,7 +1111,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             out,
-            "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"[context-guard] contexto em 110K de 125K: handoff perto.\"}}"
+            "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"[context-guard] contexto em 110K de 115K: handoff perto.\"}}"
         );
         assert_eq!(
             hook(&c, &payload(&r, 110_000, "PostToolUse", "")).unwrap(),
@@ -996,7 +1122,7 @@ mod tests {
             .unwrap();
         assert!(
             out.contains("\"hookEventName\": \"PostToolUse\"")
-                && out.contains("Contexto 130K >= limite 125K")
+                && out.contains("Contexto 130K >= limite 115K")
                 && out.contains("N\\u00e3o repitas")
         );
         assert!(out.contains("/handoff") && !out.contains("sp-handoff"));
@@ -1088,7 +1214,7 @@ mod tests {
     }
 
     #[test]
-    fn loop_ativo_baixa_o_teto_para_100k() {
+    fn loop_ativo_baixa_o_teto_para_o_limite_do_claude_code() {
         let r = tmp();
         let mut c = ctx(&r);
         c.limit_env = Some("300000".into());
@@ -1265,5 +1391,65 @@ mod tests {
             (String::new(), String::new(), 0)
         );
         assert_eq!(run(&[], &c, Vec::new).2, 0);
+    }
+
+    #[test]
+    fn cli_tokens_medicao_local_handoff_e_limites() {
+        let r = tmp();
+        let mut c = ctx(&r);
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mede = |args: &[&str], c: &Ctx| run(&a(args), c, Vec::new);
+        fs::write(&c.modelos_path, "{\"pi\": {\"contexto_efetivo\": 100000}}").unwrap();
+        assert_eq!(
+            mede(&["--tokens", "72000", "--local", "--handoff"], &c),
+            ("72000 ok\n".into(), String::new(), 0)
+        );
+        assert_eq!(
+            mede(&["--tokens", "73000", "--local", "--handoff"], &c),
+            ("73000 handoff\n".into(), String::new(), 0)
+        );
+        assert_eq!(
+            mede(&["--tokens", "80000", "--local"], &c),
+            ("80000 ok\n".into(), String::new(), 0)
+        );
+        assert_eq!(
+            mede(&["--tokens", "85000", "--local"], &c),
+            ("85000 aviso\n".into(), String::new(), 0)
+        );
+        assert_eq!(
+            mede(&["--tokens", "100000", "--local"], &c),
+            ("100000 limite\n".into(), String::new(), 0)
+        );
+        assert_eq!(
+            mede(&["--tokens", "90000", "--limit", "100000"], &c),
+            ("90000 aviso\n".into(), String::new(), 0)
+        );
+        assert_eq!(
+            mede(&["--tok=50000", "--local"], &c),
+            ("50000 ok\n".into(), String::new(), 0)
+        );
+        fs::write(&c.modelos_path, "{}").unwrap();
+        assert_eq!(
+            mede(&["--tokens", "100000", "--local"], &c),
+            ("100000 aviso\n".into(), String::new(), 0)
+        );
+        assert_eq!(
+            mede(&["--tokens", "115000", "--local"], &c),
+            ("115000 limite\n".into(), String::new(), 0)
+        );
+        fs::write(&c.modelos_path, "{\"pi\": {\"contexto_efetivo\": 0}}").unwrap();
+        let (o, e, rc) = mede(&["--tokens", "1", "--local"], &c);
+        assert_eq!((o.as_str(), rc), ("", 2));
+        assert!(
+            e.contains("pi.contexto_efetivo tem de ser um inteiro > 0"),
+            "{e}"
+        );
+        c.modelos_path = r.join("inexistente.json");
+        let (o, e, rc) = mede(&["--tokens", "90000", "--local"], &c);
+        assert_eq!((o.as_str(), rc), ("", 2));
+        assert!(e.contains("config não encontrada"), "{e}");
+        assert_eq!(mede(&["--tokens", "90000", "--local", "x"], &c).2, 2);
+        assert_eq!(mede(&["--tokens", "90000", "--local=1"], &c).2, 2);
+        assert_eq!(mede(&["--tokens"], &c).2, 2);
     }
 }
