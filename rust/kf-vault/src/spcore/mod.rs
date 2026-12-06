@@ -18,4 +18,15 @@ pub mod sp_resumo;
 pub type Aviso = String;
 
 #[cfg(test)]
+static CWD_GUARD: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+
+#[cfg(test)]
+pub(crate) fn cwd_lock() -> std::sync::MutexGuard<'static, ()> {
+    CWD_GUARD
+        .get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(test)]
 mod sp_move_tests;

@@ -85,9 +85,11 @@ mod tests {
 
     #[test]
     fn rc_e_saida() {
+        let _g = crate::spcore::cwd_lock();
+        let casa = std::env::temp_dir();
         let s = run(
             &["sh", "-c", "echo ola; echo erro >&2; exit 3"],
-            None,
+            Some(casa.to_str().unwrap_or(".")),
             Duration::from_secs(5),
         )
         .unwrap();
@@ -99,7 +101,13 @@ mod tests {
 
     #[test]
     fn timeout_mata() {
-        let e = run(&["sleep", "5"], None, Duration::from_millis(100))
+        let _g = crate::spcore::cwd_lock();
+        let casa = std::env::temp_dir();
+        let e = run(
+            &["sleep", "5"],
+            Some(casa.to_str().unwrap_or(".")),
+            Duration::from_millis(100),
+        )
             .err()
             .unwrap();
         assert!(e.contains("timeout"));
@@ -107,10 +115,12 @@ mod tests {
 
     #[test]
     fn env_e_stdin() {
+        let _g = crate::spcore::cwd_lock();
+        let casa = std::env::temp_dir();
         let env = vec![("KX".to_string(), "v1".to_string())];
         let s = run_ex(
             &["sh", "-c", "printf %s \"$KX\"; cat"],
-            None,
+            Some(casa.to_str().unwrap_or(".")),
             &env,
             Some("-dentro"),
             Duration::from_secs(5),
