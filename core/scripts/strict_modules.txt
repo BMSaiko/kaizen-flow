@@ -39,3 +39,5 @@ core/scripts/sp_testlib.py
 ~core/scripts/sp-envelhecer.py
 ~core/scripts/sp-metricas.py
 ~core/scripts/sp_painel_estado.py
+core/scripts/ds-verify.py
+core/scripts/herdr-spike-agent.py
