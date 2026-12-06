@@ -17,7 +17,7 @@ Ser delirante: fazer de tudo e tornar o impossível real. Proibido «não é rea
 
 ## Modo speed
 
-`kf 1000x speed record --out F --cmd NAME=COMMAND ...` mede cada comando com hyperfine (`-N`, 5 warmups, 100 corridas) e grava mediana e mínimo. `kf 1000x speed compare --baseline F --current F [--tolerance 20]` dá ganho, regressão (rc 1) e o gargalo. Meta 1000x por comando, medida; os ~4 ms de arranque também se atacam (daemon residente, binário único, cache). `cargo test -p kf --test engine_latency` é o gate (sensível à carga: máquina livre ou mínimo em vez de mediana). Comandos pesados (`sp-list`, `sb health`, ship) ainda sem baseline: gravar na primeira corrida.
+`kf 1000x speed record --out F --cmd NAME=COMMAND ...` mede cada comando com hyperfine (`-N`, 5 warmups, 100 corridas) e grava mediana e mínimo; um comando com saída ≠ 0 é recusado (rc 1), nunca medido. `kf 1000x speed compare --baseline F --current F [--tolerance 20]` dá ganho, regressão (rc 1) e o gargalo. Meta 1000x por comando, medida; os ~4 ms de arranque também se atacam (daemon residente, binário único, cache). `cargo test -p kf --test engine_latency` é o gate (sensível à carga: máquina livre ou mínimo em vez de mediana). Comandos pesados (`sp-list`, `sb health`, ship) ainda sem baseline: gravar na primeira corrida.
 
 ## Modo prune
 
