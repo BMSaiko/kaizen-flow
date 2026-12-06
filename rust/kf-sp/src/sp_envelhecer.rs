@@ -157,6 +157,18 @@ mod tests {
     }
 
     #[test]
+    fn aviso_lista_subidas_e_e_vazio_sem_nada() {
+        let r = tmp("c");
+        sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
+        let w = warning(&plan(&r, Data(2026, 11, 28)));
+        assert_eq!(
+            w,
+            "A subir de prioridade (sp-envelhecer.py --apply):\n  velho: P3 -> P1 (58d parado)\n"
+        );
+        assert_eq!(warning(&[]), "");
+    }
+
+    #[test]
     fn envelhecer_ignora_bloqueados() {
         let r = tmp("b");
         sp(&r, "dep", "TODO", "priority: P3\ncreated: 2026-01-01\n");

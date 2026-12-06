@@ -1,7 +1,6 @@
 //! `kf sp-list`: porte de `core/scripts/sp-list.py` (lista de SPs pendentes, vista agrupada, `--flat`, `--tree-closed`).
 //!
-//! Só `--tipo sp`; `--tipo dr|dp` e o aviso do `sp-envelhecer` ficam no Python (o dispatcher só entrega
-//! ao `kf` quando há `--root`). A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
+//! Só `--tipo sp`. Sem `--root` usa a raiz do repositório e mostra o aviso do `sp-envelhecer`. A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
 
 use crate::frontmatter::{parse, parse_list};
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
@@ -884,25 +883,37 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
             2,
         );
     }
-    let Some(root) = a.get("root") else {
-        return (
-            String::new(),
-            "kf sp-list: sem --root (a raiz por omissão fica no Python)\n".to_string(),
-            2,
-        );
+    let explicit_root = a.get("root").is_some();
+    let default_repo = crate::sp_report::repo_root();
+    let root_buf = match a.get("root") {
+        Some(r) => PathBuf::from(r),
+        None => match &default_repo {
+            Some(r) => crate::sp_report::sp_root_of(r),
+            None => {
+                return (
+                    String::new(),
+                    "kf sp-list: sem --root e fora de um repositório\n".to_string(),
+                    2,
+                )
+            }
+        },
     };
-    let root = Path::new(root);
+    let root = root_buf.as_path();
     let mut avisos = String::new();
     let project = a.get("project").unwrap_or("");
     if let Some(slug) = a.get("tree-closed").filter(|s| !s.is_empty()) {
-        let Some(repo) = a.get("repo") else {
-            return (
-                String::new(),
-                "kf sp-list: --tree-closed sem --repo (fica no Python)\n".to_string(),
-                2,
-            );
+        let repo = match (a.get("repo"), &default_repo) {
+            (Some(r), _) => PathBuf::from(r),
+            (None, Some(r)) => r.clone(),
+            (None, None) => {
+                return (
+                    String::new(),
+                    "kf sp-list: --tree-closed sem --repo e fora de um repositório\n".to_string(),
+                    2,
+                )
+            }
         };
-        let (rc, out) = tree_closed(root, slug, Path::new(repo), project, &mut avisos);
+        let (rc, out) = tree_closed(root, slug, &repo, project, &mut avisos);
         return (out, avisos, rc);
     }
     let o = Opcoes {
@@ -923,9 +934,14 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         }
         return (sps_json(&sps), avisos, 0);
     }
+    let aviso = if a.flag("sem-envelhecer") || explicit_root {
+        String::new()
+    } else {
+        crate::sp_envelhecer::warning(&crate::sp_envelhecer::plan(root, ctx.hoje))
+    };
     if !a.flag("flat") {
         let out = main_tree(root, &o, ctx, &mut avisos);
-        return (out, avisos, 0);
+        return (format!("{out}{aviso}"), avisos, 0);
     }
     let mut sps = collect(root, o.all, &mut avisos);
     if !o.project.is_empty() {
@@ -941,7 +957,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         render(&ordenados, &todos(&ordenados), ctx.hoje),
         summary(&ordenados, &todos(&ordenados))
     );
-    (out, avisos, 0)
+    (format!("{out}{aviso}"), avisos, 0)
 }
 
 fn sps_json(sps: &[Sp]) -> String {
@@ -1179,17 +1195,6 @@ mod tests {
 
     #[test]
     fn sem_root_e_flags_invalidas() {
-        assert_eq!(
-            run_com(
-                &[],
-                Ctx {
-                    hoje: HOJE,
-                    cor: false
-                }
-            )
-            .2,
-            2
-        );
         assert_eq!(
             run_com(
                 &["--sort".into(), "x".into()],
