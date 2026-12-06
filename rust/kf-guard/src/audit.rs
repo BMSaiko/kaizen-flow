@@ -114,7 +114,33 @@ fn hook_wired(home: &Path) -> Check {
     check("guard-hook-wired", ok, if ok { "wired" } else { "missing" })
 }
 
+fn accepted(home: &Path) -> Vec<String> {
+    std::fs::read_to_string(home.join(".config/kf-guard/accepted"))
+        .map(|t| {
+            t.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn audit(home: &Path, code_root: &Path) -> Vec<Check> {
+    let accepted = accepted(home);
+    raw_audit(home, code_root)
+        .into_iter()
+        .map(|mut c| {
+            if !c.ok && accepted.contains(&c.name) {
+                c.ok = true;
+                c.detail = format!("accepted risk: {}", c.detail);
+            }
+            c
+        })
+        .collect()
+}
+
+fn raw_audit(home: &Path, code_root: &Path) -> Vec<Check> {
     vec![
         secrets_dir(home),
         env_files(code_root),
@@ -288,5 +314,31 @@ mod tests {
         assert_eq!(rc, 1);
         assert!(out.contains("FAIL guard-hook-wired"));
         let _ = fs::remove_dir_all(&home);
+    }
+}
+
+#[cfg(test)]
+mod accepted_tests {
+    use super::*;
+
+    #[test]
+    fn accepted_checks_pass_with_marker_and_others_still_fail() {
+        let dir = std::env::temp_dir().join(format!("kf-guard-acc-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(".config/kf-guard")).unwrap();
+        std::fs::write(
+            dir.join(".config/kf-guard/accepted"),
+            "ssh-agent\nssh-keys-passphrase\n",
+        )
+        .unwrap();
+        let checks = audit(&dir, &dir.join("code"));
+        let agent = checks.iter().find(|c| c.name == "ssh-agent").unwrap();
+        assert!(agent.ok);
+        assert!(agent.detail.starts_with("accepted risk"));
+        let hook = checks
+            .iter()
+            .find(|c| c.name == "guard-hook-wired")
+            .unwrap();
+        assert!(!hook.ok);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
