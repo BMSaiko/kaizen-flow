@@ -7,19 +7,8 @@ const { spawnSync } = require("child_process");
 
 const PKG = path.resolve(__dirname, "..");
 // comando -> script Python equivalente (relativo a core/scripts); um nome novo = uma linha aqui
-const RUST_ONLY = new Set(["version", "sp-validate-hook", "context-budget", "da-stop"]);
-const PY_SCRIPTS = { "sp-list": "sp-list.py" };
-
-// comandos que o `kf` só cobre para certos argv; sem predicado = sempre
-const RUST_SO_SE = {
-  // sem --root a raiz por omissão e o aviso do sp-envelhecer ficam no Python; --tipo dr|dp e --tree-closed sem --repo também
-  "sp-list": (args) => {
-    const tem = (f) => args.some((a) => a === f || a.startsWith(`${f}=`));
-    const tipo = args.findIndex((a) => a === "--tipo" || a.startsWith("--tipo="));
-    const valor = tipo < 0 ? "sp" : args[tipo].includes("=") ? args[tipo].split("=")[1] : args[tipo + 1];
-    return tem("--root") && valor === "sp" && (!tem("--tree-closed") || tem("--repo"));
-  },
-};
+const RUST_ONLY = new Set(["version", "sp-validate-hook", "context-budget", "da-stop", "sp-list"]);
+const PY_SCRIPTS = {};
 
 function rustEnabled(cmd, env) {
   void cmd;
@@ -34,13 +23,13 @@ function findBinary(env = process.env, exists = fs.existsSync) {
 }
 
 // { via: "rust", bin } | { via: "py", script } | null (comando desconhecido)
-function resolve(cmd, env = process.env, exists = fs.existsSync, args = []) {
+function resolve(cmd, env = process.env, exists = fs.existsSync) {
   if (RUST_ONLY.has(cmd)) {
     const bin = rustEnabled(cmd, env) ? findBinary(env, exists) : null;
     return bin ? { via: "rust", bin } : { via: "missing" };
   }
   if (!Object.hasOwn(PY_SCRIPTS, cmd)) return null;
-  if (rustEnabled(cmd, env) && (RUST_SO_SE[cmd] || (() => true))(args)) {
+  if (rustEnabled(cmd, env)) {
     const bin = findBinary(env, exists);
     if (bin) return { via: "rust", bin };
   }
@@ -49,7 +38,7 @@ function resolve(cmd, env = process.env, exists = fs.existsSync, args = []) {
 
 // corre o comando e devolve o rc
 function dispatch(cmd, args = [], env = process.env) {
-  const r = resolve(cmd, env, fs.existsSync, args);
+  const r = resolve(cmd, env, fs.existsSync);
   if (!r) { console.error(`erro: comando sem equivalente: ${cmd}`); return 1; }
   if (r.via === "missing") { console.error(`erro: ${cmd} precisa do binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)`); return 1; }
   if (r.via === "rust") {

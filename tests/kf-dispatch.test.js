@@ -39,14 +39,7 @@ test("context-budget e da-stop: só Rust, sem .py", () => {
   }
 });
 
-test("sp-list: o kf só com --root, --tipo sp e --repo para --tree-closed", () => {
-  const env = { KF_RS: "sp-list", KF_BIN: BIN };
-  const via = (args) => resolve("sp-list", env, sempre, args).via;
-  assert.strictEqual(via(["--root", "x"]), "rust");
-  assert.strictEqual(via(["--root=x", "--tipo=sp"]), "rust");
-  assert.strictEqual(via([]), "py");
-  assert.strictEqual(via(["--root", "x", "--tipo", "dr"]), "py");
-  assert.strictEqual(via(["--root", "x", "--tree-closed", "a"]), "py");
-  assert.strictEqual(via(["--root", "x", "--tree-closed", "a", "--repo", "r"]), "rust");
-  assert.strictEqual(resolve("sp-list", { KF_RS: "0", KF_BIN: BIN }, sempre, ["--root", "x"]).via, "py");
+test("sp-list corre sempre no kf", () => {
+  assert.deepStrictEqual(resolve("sp-list", { KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
+  assert.deepStrictEqual(resolve("sp-list", { KF_RS: "0", KF_BIN: BIN }, sempre), { via: "missing" });
 });

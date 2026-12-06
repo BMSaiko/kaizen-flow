@@ -42,11 +42,6 @@ def test_rewrite_fields_errors(raw, msg):
         ke.rewrite_fields(raw.encode(), {"status": "x", "updated": "y"}, ValueError)
 
 
-def test_load_sibling_script_is_cached():
-    mod = ke.load("sp-list")
-    assert mod is ke.load("sp-list") and hasattr(mod, "collect")
-
-
 def test_precisa_perguntar_acoes_seguem_o_frontmatter():
     assert ke.precisa_perguntar({"commit": "auto"}, "commit") is False
     assert ke.precisa_perguntar({"commit": "pergunta"}, "commit") is True

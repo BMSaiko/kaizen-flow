@@ -4,7 +4,7 @@
 
 | Cenário | Entrada | Perguntas esperadas | Saída esperada |
 |---|---|---|---|
-| Claro | «Adiciona `--json` ao `sp-list.py`, só leitura, prova: output parseável» | 0-1 (só o que o código não diz, p.ex. nome da flag) | 2-4 decisões, paragem na 1ª ronda |
+| Claro | «Adiciona `--json` ao `kf sp-list`, só leitura, prova: output parseável» | 0-1 (só o que o código não diz, p.ex. nome da flag) | 2-4 decisões, paragem na 1ª ronda |
 | Vago | «Melhorar o michi» | 2-3 na ronda 1 (quê, porquê, limites); 2 rondas no máximo | decisões + `Fora de âmbito` |
 | Contraditório | «Sem tocar em scripts, mas o gate novo tem de correr no `kf sp-gates`» | 1 (a contradição, com as 2 leituras como opções) | decisão que resolve a contradição |
 | Semente vazia | `TBD` / `<descreve o plano>` | 0 (bloqueio, nenhuma ronda) | 1 linha de bloqueio + o que colar |

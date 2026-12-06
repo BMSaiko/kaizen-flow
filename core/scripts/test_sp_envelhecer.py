@@ -17,12 +17,6 @@ def mk(root, name, prio, updated, status="TODO", extra=""):
 
 
 class T(unittest.TestCase):
-    def test_target(self):
-        self.assertEqual(env.target("P3", 13), "P3")
-        self.assertEqual(env.target("P3", 14), "P2")
-        self.assertEqual(env.target("P3", 28), "P1")
-        self.assertEqual(env.target("P1", 99), "P1")
-
     def test_apply_idempotente(self):
         with tempfile.TemporaryDirectory() as r:
             f = mk(r, "a", "P3", "2026-10-01")
@@ -66,3 +60,20 @@ class T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KfErrors(unittest.TestCase):
+    def test_sem_binario_falha(self):
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(env.shutil, "which", return_value=None):
+            os.environ.pop("KF_BIN", None)
+            with self.assertRaises(RuntimeError):
+                env.plan(None, date(2026, 11, 1))
+
+    def test_rc_nao_zero_falha(self):
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"KF_BIN": "/bin/false"}):
+            with self.assertRaises(RuntimeError):
+                env.plan(None, date(2026, 11, 1))

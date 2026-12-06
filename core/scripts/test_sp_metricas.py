@@ -62,3 +62,32 @@ def test_reflect_avisa_a_2x_e_custo_sem_transcripts_e_traco(tmp_path):
     assert any(l.startswith("AVISO") for l in sp_metricas.reflect("novo", {"novo": 4.0}, TABELA))
     out = sp_metricas.reflect("novo", {}, TABELA)
     assert out[0].startswith("custo novo: -") and len(out) == 2
+
+
+def test_frontmatter_sem_binario_falha(monkeypatch):
+    monkeypatch.delenv("KF_BIN", raising=False)
+    monkeypatch.setattr(sp_metricas.shutil, "which", lambda _n: None)
+    try:
+        sp_metricas._frontmatter("x.md")
+    except RuntimeError as e:
+        assert "kf binary not found" in str(e)
+    else:
+        raise AssertionError("expected RuntimeError")
+
+
+def test_frontmatter_rc_nao_zero_falha(monkeypatch, tmp_path):
+    monkeypatch.setenv("KF_BIN", "/bin/false")
+    try:
+        sp_metricas._frontmatter(tmp_path / "x.md")
+    except RuntimeError as e:
+        assert "rc=1" in str(e)
+    else:
+        raise AssertionError("expected RuntimeError")
+
+
+def test_reflect_com_ficheiro_usa_slug_do_frontmatter(monkeypatch, tmp_path):
+    f = tmp_path / "novo-2026-01-01.md"
+    f.write_text("---\nslug: novo\n---\n", encoding="utf-8")
+    monkeypatch.setattr(sp_metricas, "_frontmatter", lambda _p: {"slug": "novo"})
+    out = sp_metricas.reflect(str(f), {"novo": 2.0}, TABELA)
+    assert out[0].startswith("custo novo: 2.00 USD")

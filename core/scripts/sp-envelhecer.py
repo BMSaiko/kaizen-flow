@@ -10,46 +10,34 @@ Uso:
   python -I scripts/sp-envelhecer.py --hook       # SessionStart: --apply + commit/push autónomo, 1x/dia (selo)
 rc: 0
 """
-import os
 import argparse
+import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
-import sp_indice  # noqa: E402
-import sp_list_mod  # noqa: E402  (carrega sp-list.py)
+from types import SimpleNamespace
 
 REPO = Path(os.path.abspath(__file__)).parent.parent
-STEP_DAYS = 14
-ORDER = ["P3", "P2", "P1"]
 
 
-def target(base, age):
-    steps = max(age, 0) // STEP_DAYS
-    return ORDER[min(ORDER.index(base) + steps, 2)]
-
-
-def age_days(path, sp, today):
-    fm = sp_indice.frontmatter(path)
-    d = sp_list_mod.parse_date(fm["updated"]) if fm.get("updated") else None
-    d = d or sp.created
-    return (today - d).days if d else 0, fm
+def _kf():
+    exe = os.environ.get("KF_BIN") or shutil.which("kf")
+    if not exe:
+        raise RuntimeError("kf binary not found on PATH (set KF_BIN)")
+    return exe
 
 
 def plan(root, today):
-    out = []
-    bloqueados = {(sp.project, sp.slug) for sp, _ in sp_list_mod.eligibility(sp_list_mod.collect(root, include_done=True))[1]}
-    for sp in sp_list_mod.collect(root):
-        if (sp.project, sp.slug) in bloqueados:
-            continue
-        age, fm = age_days(sp.path, sp, today)
-        base = fm["priority_base"] if re.fullmatch(r"P[123]", fm.get("priority_base", "")) else sp.priority
-        new = target(base, age)
-        if ORDER.index(new) > ORDER.index(sp.priority):
-            out.append((sp, sp.priority, new, base, age))
-    return out
+    cmd = [_kf(), "sp-envelhecer-plan", "--json"] + (["--root", str(root)] if root else [])
+    r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "KF_HOJE": today.isoformat()})
+    if r.returncode != 0:
+        raise RuntimeError(f"kf sp-envelhecer-plan rc={r.returncode}: {r.stderr.strip()}")
+    return [(SimpleNamespace(slug=x["slug"], path=Path(x["path"])), x["old"], x["new"], x["base"], x["age"])
+            for x in json.loads(r.stdout)]
 
 
 def apply(sp, new, base):
@@ -58,7 +46,6 @@ def apply(sp, new, base):
     if not re.search(r"^priority_base:", raw, re.M):
         raw = re.sub(r"^(priority: .*)$", rf"\1\npriority_base: {base}", raw, count=1, flags=re.M)
     sp.path.write_bytes(raw.encode("utf-8"))
-    sp_indice.invalidar()
 
 
 def _auto_commit():
@@ -74,7 +61,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--hook", action="store_true")
-    ap.add_argument("--root", default=str(sp_list_mod.DEFAULT_ROOT))
+    ap.add_argument("--root", default=None)
     ap.add_argument("--stamp", default=str(REPO / ".sp-envelhecer.stamp"))
     args = ap.parse_args(argv)
     today = date.today()
