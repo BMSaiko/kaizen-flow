@@ -1,5 +1,6 @@
 pub mod corpus;
 pub mod prop;
+pub mod prune;
 
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -61,6 +62,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             (out, String::new(), 0)
         }
         Some("prop") => prop::run(&args[1..]),
+        Some("prune") => prune::run(&args[1..]),
         Some("corpus") => corpus::run(&args[1..]),
         Some("step") => match args.get(1).map(String::as_str) {
             Some(mode) if MODES.contains(&mode) => {
