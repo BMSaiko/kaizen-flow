@@ -1,5 +1,6 @@
 pub mod corpus;
 pub mod prop;
+pub mod prove;
 pub mod prune;
 pub mod speed;
 
@@ -64,6 +65,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         }
         Some("prop") => prop::run(&args[1..]),
         Some("prune") => prune::run(&args[1..]),
+        Some("prove") => prove::run(&args[1..]),
         Some("speed") => speed::run(&args[1..]),
         Some("corpus") => corpus::run(&args[1..]),
         Some("step") => match args.get(1).map(String::as_str) {
