@@ -1,0 +1,49 @@
+use std::path::PathBuf;
+
+const KF_PROJECT: &str = "kaizenflow";
+const KF_REPO: &str = "kaizen-flow";
+
+pub fn front_value(text: &str, key: &str) -> String {
+    let head = text.split("---").nth(1).unwrap_or("");
+    head.lines()
+        .find_map(|l| l.strip_prefix(&format!("{key}:")))
+        .and_then(|v| v.split_whitespace().next())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn code_root() -> PathBuf {
+    let env = std::env::var("SB_CODE_ROOT").unwrap_or_default();
+    let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    let t = env.trim();
+    if t.is_empty() {
+        home.join("Documents/code")
+    } else {
+        match t.strip_prefix("~/") {
+            Some(r) => home.join(r),
+            None => PathBuf::from(t),
+        }
+    }
+}
+
+pub fn gates_repo(project: &str, declared: &str) -> Option<PathBuf> {
+    let name = if !declared.is_empty() {
+        declared
+    } else if project == KF_PROJECT {
+        KF_REPO
+    } else {
+        project
+    };
+    if name.is_empty() || name.starts_with('.') {
+        return None;
+    }
+    let direct = PathBuf::from(name);
+    let dir = if direct.is_absolute() {
+        direct
+    } else if name.contains('/') {
+        return None;
+    } else {
+        code_root().join(name)
+    };
+    dir.is_dir().then_some(dir)
+}
