@@ -1,4 +1,5 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
+pub mod shadow;
 use regex::Regex;
 use serde_json::Value;
 use std::io::Read;
@@ -527,7 +528,22 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         .cloned()
         .filter(|v| v.is_object())
         .unwrap_or(Value::Object(Default::default()));
-    match avaliar(tool, &input, &repo, &ci_verde) {
+    let mode = shadow::mode();
+    if mode == shadow::Mode::Off {
+        return (String::new(), String::new(), 0);
+    }
+    let verdict = avaliar(tool, &input, &repo, &ci_verde);
+    if mode == shadow::Mode::Shadow {
+        let rule = verdict
+            .as_ref()
+            .map(|_| "existing-block")
+            .or_else(|| shadow::risk_rule(tool, &input));
+        if let Some(rule) = rule {
+            shadow::record(mode, tool, rule, &input);
+        }
+        return (String::new(), String::new(), 0);
+    }
+    match verdict {
         Some(r) => (String::new(), format!("kf_guard: bloqueado — {r}\n"), 2),
         None => (String::new(), String::new(), 0),
     }
