@@ -29,7 +29,7 @@ function resolve(cmd, env = process.env, exists = fs.existsSync, args = []) {
     return bin ? { via: "rust", bin } : { via: "missing" };
   }
   if (!Object.hasOwn(PY_SCRIPTS, cmd)) return null;
-  if (rustEnabled(cmd, env) && (RUST_SO_SE[cmd] || (() => true))(args)) {
+  if (rustEnabled(cmd, env)) {
     const bin = findBinary(env, exists);
     if (bin) return { via: "rust", bin };
   }
