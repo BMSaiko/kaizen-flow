@@ -68,3 +68,23 @@ fn missing_registry_is_usage_error() {
     let (_, _, rc) = run(&args(&["prove", "check"]));
     assert_eq!(rc, 2);
 }
+
+#[test]
+fn inconclusive_kani_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = dir.path().join("fakecargo");
+    fs::write(&fake, "#!/bin/sh\necho timeout\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let reg = dir.path().join("inv.json");
+    fs::write(&reg, serde_json::json!([{"name": "x", "package": "p", "kani": "h"}]).to_string()).unwrap();
+    let (out, _, rc) = run(&args(&[
+        "prove", "check", "--registry", reg.to_str().unwrap(), "--root", dir.path().to_str().unwrap(),
+        "--run-kani", "--cargo", fake.to_str().unwrap(),
+    ]));
+    assert_eq!(rc, 0);
+    assert!(out.contains("x: unproven (kani inconclusive)"));
+}

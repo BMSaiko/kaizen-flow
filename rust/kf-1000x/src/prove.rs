@@ -109,7 +109,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             Verdict::PropertyTested => 2,
             Verdict::Unproven => 3,
         }] += 1;
-        out.push_str(&format!("{}: {}\n", item.name, verdict.label()));
+        let note = if run_kani_flag && item.kani.is_some() && kani.is_none() { " (kani inconclusive)" } else { "" };
+        out.push_str(&format!("{}: {}{note}\n", item.name, verdict.label()));
     }
     out.push_str(&format!(
         "{} proven, {} refuted, {} property-tested, {} unproven\n",
