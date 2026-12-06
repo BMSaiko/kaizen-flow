@@ -53,3 +53,50 @@ fn missing_registry_fails() {
     assert_eq!(rc, 1);
     assert!(!err.is_empty());
 }
+
+fn guard_repo(subject: &str, files: &[(&str, &str)]) -> (tempfile::TempDir, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap().to_string();
+    let git = |a: &[&str]| {
+        let s = std::process::Command::new("git").args(a).current_dir(dir.path()).output().unwrap();
+        assert!(s.status.success(), "{a:?}: {}", String::from_utf8_lossy(&s.stderr));
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.email", "t@t"]);
+    git(&["config", "user.name", "t"]);
+    fs::write(dir.path().join("base.txt"), "x").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-qm", "chore: base"]);
+    for (name, body) in files {
+        fs::write(dir.path().join(name), body).unwrap();
+    }
+    git(&["add", "."]);
+    git(&["commit", "-qm", subject]);
+    (dir, root)
+}
+
+#[test]
+fn guard_fails_when_fix_has_no_property_test() {
+    let (_d, root) = guard_repo("fix: handle limit", &[("lib.rs", "fn a() {}")]);
+    let (out, _, rc) = run(&args(&["prop", "guard", "--root", &root, "--rev", "HEAD"]));
+    assert_eq!(rc, 1);
+    assert!(out.contains("no property test"));
+}
+
+#[test]
+fn guard_passes_when_fix_touches_property_test() {
+    let (_d, root) = guard_repo(
+        "fix: handle limit",
+        &[("lib.rs", "fn a() {}"), ("props.rs", "proptest! { #[test] fn p(x in 0..1) {} }")],
+    );
+    let (_, _, rc) = run(&args(&["prop", "guard", "--root", &root, "--rev", "HEAD"]));
+    assert_eq!(rc, 0);
+}
+
+#[test]
+fn guard_ignores_non_fix_commits() {
+    let (_d, root) = guard_repo("feat: add thing", &[("lib.rs", "fn a() {}")]);
+    let (out, _, rc) = run(&args(&["prop", "guard", "--root", &root, "--rev", "HEAD"]));
+    assert_eq!(rc, 0);
+    assert!(out.contains("not a fix"));
+}
