@@ -884,7 +884,11 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         );
     }
     let explicit_root = a.get("root").is_some();
-    let default_repo = crate::sp_report::repo_root();
+    let default_repo = if explicit_root && a.get("tree-closed").is_none_or(str::is_empty) {
+        None
+    } else {
+        crate::sp_report::repo_root()
+    };
     let root_buf = match a.get("root") {
         Some(r) => PathBuf::from(r),
         None => match &default_repo {
