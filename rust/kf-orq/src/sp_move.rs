@@ -882,9 +882,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let explicit_root = a.get("root").map(PathBuf::from);
     let repo = match &explicit_root {
-        Some(r) => Some(PathBuf::from(git_line(r, &["rev-parse", "--show-toplevel"])))
-            .filter(|t| !t.as_os_str().is_empty())
-            .unwrap_or_else(|| r.clone()),
+        Some(r) => Some(PathBuf::from(git_line(
+            r,
+            &["rev-parse", "--show-toplevel"],
+        )))
+        .filter(|t| !t.as_os_str().is_empty())
+        .unwrap_or_else(|| r.clone()),
         None => match repo_root() {
             Some(t) => t,
             None => {

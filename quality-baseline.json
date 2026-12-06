@@ -33,11 +33,6 @@
   "PLR0913": 2,
   "mypy": 1
  },
- "core/scripts/herdr_fake.py": {
-  "C901": 1,
-  "PLR0911": 1,
-  "PLR0912": 1
- },
  "core/scripts/kf_errlog.py": {
   "PLR0913": 1
  },

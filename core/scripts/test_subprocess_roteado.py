@@ -6,7 +6,6 @@ from types import SimpleNamespace
 
 
 sys.path.insert(0, str(Path(__file__).parent))
-import herdr_ops  # noqa: E402
 import painel_backend  # noqa: E402
 
 
@@ -24,18 +23,17 @@ def _fake_run(chamadas, stdout="", rc=0):
     return run
 
 
-def test_herdr_ops_run_defeito_usa_run_hidden(monkeypatch):
-    chamadas = []
-    monkeypatch.setattr(painel_backend, "run_hidden", _fake_run(chamadas, '{"result": {"panes": []}}'))
-    assert herdr_ops.HerdrOps().paineis() == []
-    assert chamadas[0][0][0][0] == "herdr"
+def test_herdr_backend_run_defeito_e_run_hidden():
+    assert painel_backend.HerdrBackend().run is painel_backend.run_hidden
 
 
-def test_herdr_ops_raiz_repo_usa_run_hidden(monkeypatch, tmp_path):
+def test_herdr_cli_usa_o_run_recebido_com_kf_herdr(monkeypatch):
     chamadas = []
-    monkeypatch.setattr(painel_backend, "run_hidden", _fake_run(chamadas, str(tmp_path / ".git") + "\n"))
-    assert herdr_ops.HerdrOps.raiz_repo(tmp_path) == str(tmp_path)
-    assert chamadas[0][0][0][:3] == ["git", "-C", str(tmp_path)]
+    monkeypatch.delenv("KF_BIN", raising=False)
+    run = _fake_run(chamadas, '{"ok": true, "result": []}')
+    assert painel_backend.herdr_cli(run, "paineis") == []
+    assert chamadas[0][0][0][:3] == ["kf", "herdr", "paineis"]
+    assert chamadas[0][0][0][3] == "{}"
 
 
 def test_spike_herdr_e_servidor_usam_o_ponto_unico(monkeypatch, capsys):

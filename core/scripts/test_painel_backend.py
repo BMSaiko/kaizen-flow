@@ -279,68 +279,59 @@ def test_tmux_foco_so_em_painel_existente():
     assert b.foco("%1") is False
 
 
-def _herdr(argv):
-    lista = {"result": {"panes": [{"pane_id": "w1:p1", "cwd": "/work/wt", "tab_id": "w1:t1", "workspace_id": "w1", "label": "sb"},
-                                  {"pane_id": "w1:p2", "cwd": "/work/outro", "tab_id": "w1:t2", "workspace_id": "w1"}]}}
-    if argv[1:3] == ["pane", "split"]:
-        return json.dumps({"result": {"pane": {"pane_id": "w1:p9"}}})
-    if argv[1:3] == ["tab", "create"]:
-        return json.dumps({"result": {"root_pane": {"pane_id": "w2:p1"}}})
-    return json.dumps(lista)
+_PANES = [{"pane_id": "w1:p1", "cwd": "/work/wt", "tab_id": "w1:t1", "workspace_id": "w1", "label": "sb"},
+          {"pane_id": "w1:p2", "cwd": "/work/outro", "tab_id": "w1:t2", "workspace_id": "w1"}]
 
 
-def test_herdr_abrir_divide_o_painel_de_origem(monkeypatch):
-    monkeypatch.setenv("HERDR_PANE_ID", "w1:p1")
-    chamadas = []
-    b = pb.HerdrBackend(_run(_herdr, chamadas))
-    assert b.abrir(["claude", "/michi x y"], "/work/wt") == "w1:p9"
-    assert chamadas[-2] == ["herdr", "pane", "split", "w1:p1", "--direction", "right", "--cwd", "/work/wt", "--no-focus"]
-    assert chamadas[-1] == ["herdr", "pane", "run", "w1:p9", "exec claude '/michi x y'"]
-
-
-def _herdr_com(panes):
+def _kf(pane="w2:p1", paineis=_PANES):
     def f(argv):
-        if argv[1:3] == ["pane", "list"]:
-            return json.dumps({"result": {"panes": panes}})
-        return _herdr(argv)
+        if argv[1] == "herdr":
+            met = argv[2]
+            if met == "paineis":
+                return json.dumps({"ok": True, "result": paineis})
+            if met == "painel_novo":
+                return json.dumps({"ok": True, "result": {"pane": pane}})
+            return json.dumps({"ok": True, "result": {}})
+        return "{}"
     return f
 
 
-def test_herdr_abrir_tab_cheia_cria_tab_no_workspace_da_origem(monkeypatch):
-    monkeypatch.setenv("HERDR_PANE_ID", "w1:p1")
-    panes = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "workspace_id": "w1"},
-             {"pane_id": "w1:p3", "tab_id": "w1:t1", "workspace_id": "w1"},
-             {"pane_id": "w1:p2", "tab_id": "w1:t2", "workspace_id": "w1"}]
-    chamadas = []
-    b = pb.HerdrBackend(_run(_herdr_com(panes), chamadas))
-    assert b.abrir(["claude"], "/w") == "w2:p1"
-    assert chamadas[-2] == ["herdr", "tab", "create", "--workspace", "w1", "--cwd", "/w", "--no-focus"]
-    assert not any(c[1:3] == ["pane", "split"] for c in chamadas)
+def _args(chamadas, met):
+    return next(json.loads(c[3]) for c in chamadas if c[1:3] == ["herdr", met])
 
 
-def test_herdr_abrir_lista_vazia_cria_tab_sem_split(monkeypatch):
+def test_herdr_abrir_pede_painel_novo_e_corre_o_comando(monkeypatch):
     monkeypatch.setenv("HERDR_PANE_ID", "w1:p1")
     chamadas = []
-    b = pb.HerdrBackend(_run(_herdr_com([]), chamadas))
-    assert b.abrir(["claude"], "/w") == "w2:p1"
-    assert ["herdr", "tab", "create", "--cwd", "/w", "--no-focus"] in chamadas
-    assert not any(c[1:3] == ["pane", "split"] for c in chamadas)
+    b = pb.HerdrBackend(_run(_kf("w1:p9"), chamadas), max_panes=3, workspace_por_projeto=False)
+    assert b.abrir(["claude", "/michi x y"], "/work/wt", "proj") == "w1:p9"
+    assert _args(chamadas, "painel_novo") == {"cwd": "/work/wt", "max_panes": 3, "workspace_por_projeto": False, "projeto": "proj", "origem": "w1:p1"}
+    assert _args(chamadas, "correr") == {"pane": "w1:p9", "cmd": ["claude", "/michi x y"]}
 
 
-def test_herdr_abrir_fora_do_herdr_cria_tab(monkeypatch):
+def test_herdr_abrir_fora_do_herdr_sem_origem(monkeypatch):
     monkeypatch.delenv("HERDR_PANE_ID", raising=False)
     chamadas = []
-    b = pb.HerdrBackend(_run(_herdr, chamadas))
+    b = pb.HerdrBackend(_run(_kf(), chamadas))
     assert b.abrir(["claude"], "/w") == "w2:p1"
-    assert ["herdr", "tab", "create", "--cwd", "/w", "--no-focus"] in chamadas  # herdr sem workspace utilizável: comportamento anterior
-    assert not any(c[1:3] == ["pane", "list"] for c in chamadas)  # sem origem não consulta os panes
+    assert _args(chamadas, "painel_novo") == {"cwd": "/w", "max_panes": 2, "workspace_por_projeto": True}
 
 
 def test_herdr_sem_id_levanta(monkeypatch):
     monkeypatch.setenv("HERDR_PANE_ID", "w1:p1")
-    b = pb.HerdrBackend(_run("{}", []))
+    b = pb.HerdrBackend(_run(_kf(pane=None), []))
     with pytest.raises(pb.BackendError):
         b.abrir(["claude"], "/w")
+
+
+def test_herdr_cli_erro_levanta_herdr_erro():
+    erro = json.dumps({"ok": False, "code": "agent_blocked", "message": "x"})
+    with pytest.raises(pb.HerdrErro) as e:
+        pb.herdr_cli(_run(erro, []), "prompt", alvo="p", texto="t")
+    assert e.value.code == "agent_blocked"
+    with pytest.raises(pb.HerdrErro) as e:
+        pb.herdr_cli(_run("", []), "paineis")
+    assert e.value.code == "resposta_vazia"
 
 
 def test_herdr_listar_titulos_foco_enviar_fechar(monkeypatch):
@@ -354,7 +345,7 @@ def test_herdr_listar_titulos_foco_enviar_fechar(monkeypatch):
             ecra["txt"] = "❯ "
         elif argv[1:3] == ["pane", "read"]:
             return ecra["txt"]
-        return _herdr(argv)
+        return _kf()(argv)
     b = pb.HerdrBackend(_run(herdr, chamadas))
     assert b.listar() == {"w1:p1": "/work/wt", "w1:p2": "/work/outro"}
     assert b.titulos() == {"w1:p1": "sb"}
@@ -396,135 +387,9 @@ def test_tmux_abrir_divide_o_painel_de_origem(monkeypatch):
     assert chamadas[0] == ["tmux", "split-window", "-d", "-P", "-F", "#{pane_id}", "-t", "%3", "-c", "/w", "claude"]
 
 
-# --- workspace herdr por projeto ---------------------------------------------------------------
-
-def _repo_git(tmp_path):
-    import subprocess as sp
-    raiz = tmp_path / "projx"
-    raiz.mkdir()
-    sp.run(["git", "init", "-q", str(raiz)], check=True)
-    sp.run(["git", "-C", str(raiz), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i"], check=True)
-    return raiz
-
-
-def _herdr_ws(workspaces, panes):
-    def f(argv):
-        if argv[1:3] == ["workspace", "list"]:
-            return json.dumps({"result": {"workspaces": workspaces}})
-        if argv[1:3] == ["workspace", "create"]:
-            return json.dumps({"result": {"workspace": {"workspace_id": "w7"}, "root_pane": {"pane_id": "w7:p1"}}})
-        if argv[1:3] == ["pane", "list"]:
-            return json.dumps({"result": {"panes": panes}})
-        if argv[1:3] == ["tab", "create"]:
-            return json.dumps({"result": {"root_pane": {"pane_id": "w5:p8"}}})
-        if argv[1:3] == ["pane", "split"]:
-            return json.dumps({"result": {"pane": {"pane_id": "w5:p9"}}})
-        return "{}"
-    return f
-
-
-def test_herdr_workspace_novo_para_repo_sem_workspace(monkeypatch, tmp_path):
-    raiz = _repo_git(tmp_path)
-    monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    chamadas = []
-    b = pb.HerdrBackend(_run(_herdr_ws([], []), chamadas))
-    assert b.abrir(["claude"], str(raiz)) == "w7:p1"
-    # a raiz vem do `git rev-parse` (no Windows com `/`): comparar sem depender do separador
-    criar = [c for c in chamadas if c[1:3] == ["workspace", "create"]]
-    assert len(criar) == 1 and criar[0][3] == "--cwd" and Path(criar[0][4]) == Path(raiz)
-    assert criar[0][5:] == ["--label", "projx", "--no-focus"]
-    assert chamadas[-1] == ["herdr", "pane", "run", "w7:p1", "exec claude"]
-
-
-def test_herdr_workspace_existente_e_reutilizado(monkeypatch, tmp_path):
-    raiz = _repo_git(tmp_path)
-    monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    chamadas = []
-    b = pb.HerdrBackend(_run(_herdr_ws([{"workspace_id": "w5", "label": "projx"}], []), chamadas))
-    assert b.abrir(["claude"], str(raiz)) == "w5:p8"
-    assert not any(c[1:3] == ["workspace", "create"] for c in chamadas)
-    assert ["herdr", "tab", "create", "--workspace", "w5", "--cwd", str(raiz), "--no-focus"] in chamadas
-
-
-def test_herdr_worktree_usa_o_workspace_do_repo_principal(monkeypatch, tmp_path):
-    import subprocess as sp
-    raiz = _repo_git(tmp_path)
-    wt = tmp_path / "wt-projx"
-    sp.run(["git", "-C", str(raiz), "worktree", "add", "-q", "-b", "agent/x", str(wt)], check=True)
-    monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    chamadas = []
-    b = pb.HerdrBackend(_run(_herdr_ws([{"workspace_id": "w5", "label": "projx"}], []), chamadas))
-    assert b.abrir(["claude"], str(wt)) == "w5:p8"
-    assert not any(c[1:3] == ["workspace", "create"] for c in chamadas)
-    assert ["herdr", "tab", "create", "--workspace", "w5", "--cwd", str(wt), "--no-focus"] in chamadas
-
-
-def test_herdr_origem_noutro_workspace_nunca_divide(monkeypatch, tmp_path):
-    raiz = _repo_git(tmp_path)
-    monkeypatch.setenv("HERDR_PANE_ID", "w1:p1")
-    panes = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "workspace_id": "w1"}]  # origem sozinha na tab, mas noutro workspace
-    chamadas = []
-    b = pb.HerdrBackend(_run(_herdr_ws([{"workspace_id": "w5", "label": "projx"}], panes), chamadas))
-    assert b.abrir(["claude"], str(raiz)) == "w5:p8"
-    assert not any(c[1:3] == ["pane", "split"] for c in chamadas)
-
-
-def test_herdr_origem_no_workspace_do_projeto_divide(monkeypatch, tmp_path):
-    raiz = _repo_git(tmp_path)
-    monkeypatch.setenv("HERDR_PANE_ID", "w5:p1")
-    panes = [{"pane_id": "w5:p1", "tab_id": "w5:t1", "workspace_id": "w5"}]
-    chamadas = []
-    b = pb.HerdrBackend(_run(_herdr_ws([{"workspace_id": "w5", "label": "projx"}], panes), chamadas))
-    assert b.abrir(["claude"], str(raiz)) == "w5:p9"
-
-
-def test_herdr_origem_no_workspace_do_projeto_tab_cheia_cria_tab(monkeypatch, tmp_path):
-    raiz = _repo_git(tmp_path)
-    monkeypatch.setenv("HERDR_PANE_ID", "w5:p1")
-    panes = [{"pane_id": "w5:p1", "tab_id": "w5:t1", "workspace_id": "w5"}, {"pane_id": "w5:p2", "tab_id": "w5:t1", "workspace_id": "w5"}]
-    chamadas = []
-    b = pb.HerdrBackend(_run(_herdr_ws([{"workspace_id": "w5", "label": "projx"}], panes), chamadas))
-    assert b.abrir(["claude"], str(raiz)) == "w5:p8"
-    assert not any(c[1:3] == ["pane", "split"] for c in chamadas)
-
-
-def test_herdr_max_panes_configuravel(monkeypatch):
-    monkeypatch.setenv("HERDR_PANE_ID", "w1:p1")
-    panes = [{"pane_id": "w1:p1", "tab_id": "w1:t1", "workspace_id": "w1"},
-             {"pane_id": "w1:p3", "tab_id": "w1:t1", "workspace_id": "w1"}]
-    chamadas = []
-    b = pb.por_nome("herdr", _run(_herdr_com(panes), chamadas), herdr={"maxPanesPorTab": 3, "workspacePorProjeto": False})
-    assert (b.max_panes, b.workspace_por_projeto) == (3, False)
-    assert b.abrir(["claude"], "/w") == "w1:p9"  # 2 panes < 3: divide
-    assert not any(c[1:3] == ["workspace", "list"] for c in chamadas)  # sem workspace por projeto
-
-
 def test_herdr_defeitos_sem_config():
     b = pb.por_nome("herdr", _run("{}", []))
     assert (b.max_panes, b.workspace_por_projeto) == (2, True)
-
-
-def test_herdr_workspace_do_projeto_usa_repo_de_codigo(monkeypatch, tmp_path):
-    (tmp_path / "meuproj").mkdir()
-    monkeypatch.setenv("SB_CODE_ROOT", str(tmp_path))
-    monkeypatch.setenv("HERDR_PANE_ID", "w1:p1")
-    chamadas = []
-
-    def f(argv):
-        if argv[1:3] == ["workspace", "list"]:
-            return json.dumps({"result": {"workspaces": []}})
-        if argv[1:3] == ["workspace", "create"]:
-            return json.dumps({"result": {"workspace": {"workspace_id": "w7"}, "root_pane": {"pane_id": "w7:p1"}}})
-        return _herdr(argv)
-    b = pb.HerdrBackend(_run(f, chamadas))
-    assert pb.abrir_painel(b, ["claude"], "/wt/x", "meuproj") == "w7:p1"
-    assert ["herdr", "workspace", "create", "--cwd", str(tmp_path / "meuproj"), "--label", "meuproj", "--no-focus"] in chamadas
-
-
-def test_herdr_projeto_sem_repo_de_codigo_cai_no_vault(monkeypatch, tmp_path):
-    monkeypatch.setenv("SB_CODE_ROOT", str(tmp_path))
-    assert pb.HerdrBackend._repo_do_projeto("inexistente") is None
-    assert pb.HerdrBackend._repo_do_projeto("../x") is None
 
 
 def test_config_efetiva_explicito_manda(tmp_path):

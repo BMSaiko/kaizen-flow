@@ -21,8 +21,32 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 from sp_disco import ler_json  # noqa: E402
-import herdr_ops  # noqa: E402
 import contextlib
+
+
+
+class HerdrErro(Exception):
+    def __init__(self, code, msg=""):
+        super().__init__(f"{code}: {msg}" if msg else code)
+        self.code = code
+        self.msg = msg
+
+
+def herdr_cli(run, method, **args):
+    """Chama `kf herdr <method> <json>` (único sítio que fala com o HerdrOps em Rust); levanta HerdrErro com o `code` do herdr."""
+    argv = [os.environ.get("KF_BIN") or "kf", "herdr", method, json.dumps(args)]
+    try:
+        r = run(argv, capture_output=True, text=True, encoding="utf-8")
+    except OSError as e:
+        raise HerdrErro("sem_kf", str(e)) from e
+    try:
+        d = json.loads(getattr(r, "stdout", "") or "")
+    except ValueError:
+        raise HerdrErro("resposta_vazia", (getattr(r, "stderr", "") or "").strip()) from None
+    if not d.get("ok"):
+        raise HerdrErro(d.get("code", "erro"), d.get("message", ""))
+    return d.get("result")
+
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 try:
@@ -253,34 +277,22 @@ class HerdrBackend(_Multiplexer):
         self.max_panes = max_panes
         self.workspace_por_projeto = workspace_por_projeto
 
-    @property
-    def _ops(self):
-        """HerdrOps sobre o `run` atual (o único sítio que fala com a CLI herdr)."""
-        return herdr_ops.HerdrOps(run=self.run)
-
-    def _json(self, argv):
-        return self._ops.json(argv)
-
     def _paineis(self):
-        return self._ops.paineis()
-
-    def _panes_da_tab(self, origem):
-        """(nº de panes na tab do pane `origem`, workspace) ou (None, None) se a origem não aparece em `pane list`."""
-        return self._ops.panes_da_tab(origem)
-
-    _repo_do_projeto = staticmethod(herdr_ops.HerdrOps.repo_do_projeto)
-    _raiz_repo = staticmethod(herdr_ops.HerdrOps.raiz_repo)
-
-    def _workspace_para(self, cwd, projeto=None):
-        """(workspace_id, root_pane ou None) do projeto de `cwd`; ver `HerdrOps.workspace_para`."""
-        return self._ops.workspace_para(cwd, projeto)
+        try:
+            return herdr_cli(self.run, "paineis") or []
+        except HerdrErro:
+            return []
 
     def abrir(self, cmd, cwd, projeto=None):
-        ops = self._ops
-        pane = ops.painel_novo(cwd, projeto, self.max_panes, self.workspace_por_projeto, os.environ.get("HERDR_PANE_ID"))
+        args = {"cwd": str(cwd), "max_panes": self.max_panes, "workspace_por_projeto": self.workspace_por_projeto}
+        if projeto:
+            args["projeto"] = projeto
+        if os.environ.get("HERDR_PANE_ID"):
+            args["origem"] = os.environ["HERDR_PANE_ID"]
+        pane = (herdr_cli(self.run, "painel_novo", **args) or {}).get("pane")
         if not pane:
             raise BackendError("herdr não devolveu o id do painel novo (o servidor está a correr? `herdr status`)")
-        ops.correr(pane, cmd)
+        herdr_cli(self.run, "correr", pane=pane, cmd=list(cmd))
         return pane
 
     def listar(self):

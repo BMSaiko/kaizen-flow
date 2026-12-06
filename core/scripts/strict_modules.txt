@@ -41,5 +41,3 @@ core/scripts/sp_testlib.py
 ~core/scripts/sp_painel_estado.py
 core/scripts/ds-verify.py
 core/scripts/herdr-spike-agent.py
-core/scripts/herdr_fake.py
-core/scripts/herdr_ops.py

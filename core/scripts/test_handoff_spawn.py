@@ -2,6 +2,7 @@
 import sys
 from pathlib import Path
 
+import json
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -206,83 +207,79 @@ def test_spawn_dry_run_leva_o_modelo_do_nivel_de_cada_sp(tmp_path, monkeypatch):
     assert "claude-opus-5-5" in res[0]["cmd"] and "claude-sonnet-5-5" in res[1]["cmd"]
 
 
-def test_herdr_lanca_agente_e_envia_o_michi_por_herdr_ops(monkeypatch):
-    """No herdr o handoff fala só por `herdr_ops`: painel novo, agente `claude`, prompt `agent prompt` (sem ler o ecrã)."""
-    from herdr_fake import FakeHerdr
-    fake = FakeHerdr()
+class _KfHerdr:
+    def __init__(self, prompt_erros=()):
+        self.chamadas = []
+        self.prompt_erros = list(prompt_erros)
 
-    def run(argv, **kw):
+    def __call__(self, argv, **kw):
+        self.chamadas.append(list(argv))
         if "ensure" in argv:
             return _Res("aviso\n/wt/meu-sp\n")
-        return fake(argv, **kw)
+        if argv[1] != "herdr":
+            return self.outro(argv)
+        met = argv[2]
+        if met == "painel_novo":
+            return _Res(json.dumps({"ok": True, "result": {"pane": "w1:p1"}}))
+        if met == "prompt" and self.prompt_erros:
+            return _Res(json.dumps({"ok": False, "code": self.prompt_erros.pop(0), "message": "x"}), 1)
+        return _Res(json.dumps({"ok": True, "result": {}}))
 
+    def outro(self, argv):
+        if argv[1:3] == ["pane", "read"]:
+            return _Res("\u276f \n")
+        return _Res("")
+
+    def kf(self, met):
+        return [json.loads(c[3]) for c in self.chamadas if c[1:3] == ["herdr", met]]
+
+
+def test_herdr_lanca_agente_e_envia_o_michi_por_kf_herdr(monkeypatch):
+    """No herdr o handoff fala só por `kf herdr`: painel novo, agente `claude`, prompt `agent prompt` (sem ler o ecrã)."""
+    fake = _KfHerdr()
     monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    res = _spawn(["meu-sp"], backend="herdr", run=run)
-    assert res[0]["ok"] and res[0]["worktree"] == "/wt/meu-sp"
-    pane = res[0]["painel"]
-    assert ["herdr", "agent", "prompt", pane, "/michi --auto meu-sp"] in fake.chamadas
-    assert not any(c[:3] == ["herdr", "pane", "send-text"] for c in fake.chamadas)
-    assert any(c[:3] == ["herdr", "pane", "run"] and "command claude" in c[4] for c in fake.chamadas)
+    res = _spawn(["meu-sp"], backend="herdr", run=fake)
+    assert res[0]["ok"] and res[0]["worktree"] == "/wt/meu-sp" and res[0]["painel"] == "w1:p1"
+    assert fake.kf("prompt") == [{"alvo": "w1:p1", "texto": "/michi --auto meu-sp"}]
+    assert fake.kf("lancar_agente")[0]["cwd"] == "/wt/meu-sp" and "claude" in fake.kf("lancar_agente")[0]["cmd"][0]
+    assert not any(c[1:3] == ["pane", "send-text"] for c in fake.chamadas)
 
 
 def test_herdr_espera_pela_deteccao_do_agente_antes_do_prompt(monkeypatch):
     """Corrida real: `agent prompt` logo após o `claude` arrancar dá agent_not_found; repete até o agente ser detetado."""
-    import json
-    from herdr_fake import FakeHerdr
-    fake = FakeHerdr()
-    falhas = {"n": 2}
-
-    def run(argv, **kw):
-        if "ensure" in argv:
-            return _Res("/wt/meu-sp\n")
-        if argv[1:3] == ["agent", "prompt"] and falhas["n"]:
-            falhas["n"] -= 1
-            fake.chamadas.append(list(argv))
-            return _Res(json.dumps({"error": {"code": "agent_not_found", "message": "x"}}), 1)
-        return fake(argv, **kw)
-
+    fake = _KfHerdr(["agent_not_found", "agent_not_found"])
     monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    res = _spawn(["meu-sp"], backend="herdr", run=run, sleep=lambda s: None)
-    assert res[0]["ok"] and falhas["n"] == 0
+    res = _spawn(["meu-sp"], backend="herdr", run=fake, sleep=lambda s: None)
+    assert res[0]["ok"] and len(fake.kf("prompt")) == 3
 
 
 def test_herdr_repete_o_enter_se_o_prompt_ficou_com_texto(monkeypatch):
     """Falha real (2026-11-23): `agent prompt` escreveu o `/michi` mas o Enter perdeu-se; o spawn repete o Enter até o prompt esvaziar."""
-    from herdr_fake import FakeHerdr
-    fake = FakeHerdr()
     ecras = ["\u276f /michi --auto meu-sp\n", "\u276f /michi --auto meu-sp\n", "\u276f \n"]
     enters = []
 
-    def run(argv, **kw):
-        if "ensure" in argv:
-            return _Res("/wt/meu-sp\n")
-        if argv[1:3] == ["pane", "read"]:
-            return _Res(ecras.pop(0) if ecras else "\u276f \n")
-        if argv[1:3] == ["pane", "send-keys"]:
-            enters.append(list(argv))
+    class F(_KfHerdr):
+        def outro(self, argv):
+            if argv[1:3] == ["pane", "read"]:
+                return _Res(ecras.pop(0) if ecras else "\u276f \n")
+            if argv[1:3] == ["pane", "send-keys"]:
+                enters.append(list(argv))
             return _Res("")
-        return fake(argv, **kw)
 
     monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    res = _spawn(["meu-sp"], backend="herdr", run=run, sleep=lambda s: None)
+    res = _spawn(["meu-sp"], backend="herdr", run=F(), sleep=lambda s: None)
     assert res[0]["ok"] and len(enters) == 2
 
 
 def test_herdr_falha_se_o_enter_nunca_submete(monkeypatch):
-    from herdr_fake import FakeHerdr
-    fake = FakeHerdr()
-
-    def run(argv, **kw):
-        if "ensure" in argv:
-            return _Res("/wt/meu-sp\n")
-        if argv[1:3] == ["pane", "read"]:
-            return _Res("\u276f /michi --auto meu-sp\n")
-        if argv[1:3] == ["pane", "send-keys"]:
+    class F(_KfHerdr):
+        def outro(self, argv):
+            if argv[1:3] == ["pane", "read"]:
+                return _Res("\u276f /michi --auto meu-sp\n")
             return _Res("")
-        return fake(argv, **kw)
 
     monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    res = _spawn(["meu-sp"], backend="herdr", run=run, sleep=lambda s: None)
+    res = _spawn(["meu-sp"], backend="herdr", run=F(), sleep=lambda s: None)
     assert not res[0]["ok"] and "Enter" in res[0]["erro"]
 
 

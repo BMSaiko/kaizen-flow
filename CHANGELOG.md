@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- `kf herdr <method> [json]` expõe o `HerdrOps` do `kf-orq` (protocolo JSON `{ok,result}`/`{ok:false,code,message}`); `painel_backend.py` e `handoff_spawn.py` chamam-no por `run_hidden`, e `herdr_ops.py`, `herdr_fake.py` e `test_herdr_ops.py` foram removidos (casos portados para Rust).
 - `wez` portado para Rust (`kf wez`, módulo `kf-vault::cmd::wez`): paridade com golden do Python (94 casos: pane, send, read, layout, cfg) e `wez.py` e `test_wez.py` removidos.
 - `sp-revisor` portado para Rust (`kf sp-revisor`, módulo `kf-vault::cmd::sp_revisor`): paridade com golden do Python (21 casos, rc 0/1/2/3) e `.py` e `test_sp_revisor.py` removidos.
 - `sp-new.py`, `sp-validate.py`, `sp-resumo.py` e `kaizen_engine.forbidden` delegam no `kf` (`kf sp-new`, `kf sp-gates-parse`, `kf sp-forbidden`); `kf sp-new --date` para slugs reproduzíveis; paridade Python↔Rust em 28 casos; `sp-new.py` e `sp-fechar.py` mantêm `load("sp-gates")` até ao SP sp-fechar.
