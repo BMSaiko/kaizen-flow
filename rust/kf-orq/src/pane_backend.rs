@@ -53,7 +53,10 @@ impl SystemRunner {
 
 impl Runner for SystemRunner {
     fn run(&self, argv: &[&str], env_remove: &[&str]) -> std::result::Result<Output, String> {
-        let s = proc::run_full(argv, None, &[], env_remove, None, self.timeout)?;
+        let scrubbed = kf_core::env_scrub::scrubbed_names();
+        let mut remove: Vec<&str> = env_remove.to_vec();
+        remove.extend(scrubbed.iter().map(String::as_str));
+        let s = proc::run_full(argv, None, &[], &remove, None, self.timeout)?;
         Ok(Output {
             rc: s.rc,
             stdout: s.stdout,

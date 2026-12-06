@@ -1,4 +1,7 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
+pub mod audit;
+pub mod rules;
+pub mod shadow;
 use regex::Regex;
 use serde_json::Value;
 use std::io::Read;
@@ -498,6 +501,9 @@ fn cmd_diff(repo: &str, base: &str) -> (String, String, i32) {
 
 /// `(stdout, stderr, rc)`; `stdin` só no modo hook.
 pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
+    if args.first().map(String::as_str) == Some("audit") {
+        return audit::run(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("diff") {
         let (mut repo, mut base) = (".".to_string(), "origin/main".to_string());
         for (i, a) in args.iter().enumerate() {
@@ -527,8 +533,33 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         .cloned()
         .filter(|v| v.is_object())
         .unwrap_or(Value::Object(Default::default()));
-    match avaliar(tool, &input, &repo, &ci_verde) {
-        Some(r) => (String::new(), format!("kf_guard: bloqueado — {r}\n"), 2),
-        None => (String::new(), String::new(), 0),
+    let mode = shadow::mode();
+    if mode == shadow::Mode::Off {
+        return (String::new(), String::new(), 0);
     }
+    let verdict = avaliar(tool, &input, &repo, &ci_verde);
+    let hit = rules::evaluate(tool, &input);
+    if mode == shadow::Mode::Shadow {
+        let rule = verdict
+            .as_ref()
+            .map(|_| "existing-block".to_string())
+            .or_else(|| hit.map(|h| h.rule));
+        if let Some(rule) = rule {
+            shadow::record(mode, tool, &rule, &input);
+        }
+        return (String::new(), String::new(), 0);
+    }
+    if let Some(r) = verdict {
+        return (String::new(), format!("kf_guard: bloqueado — {r}\n"), 2);
+    }
+    let Some(hit) = hit else {
+        return (String::new(), String::new(), 0);
+    };
+    shadow::record(mode, tool, &hit.rule, &input);
+    if shadow::auto_context() {
+        return (String::new(), String::new(), 0);
+    }
+    let reason = format!("kf_guard: {} requires confirmation", hit.rule);
+    let out = serde_json::json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": reason}});
+    (format!("{out}\n"), String::new(), 0)
 }

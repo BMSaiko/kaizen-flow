@@ -42,14 +42,6 @@ fn rx(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(pat).unwrap())
 }
 
-fn secret_rx() -> &'static Regex {
-    static R: OnceLock<Regex> = OnceLock::new();
-    rx(
-        &R,
-        r"(?i)(ghp_\w{10,}|github_pat_\w+|(?:^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{12,}|xox[abprs]-[\w-]+|eyJ[\w-]{15,}\.[\w-]{10,}\.[\w-]+|Bearer\s+[\w.-]{16,}|(password|passwd|secret|token|api[_-]?key)\s*[=:]\s*\S{6,})",
-    )
-}
-
 fn dangerous_rx() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     rx(
@@ -62,7 +54,7 @@ pub fn clean(text: &str) -> String {
     splitlines(text)
         .iter()
         .map(|l| {
-            if secret_rx().is_match(l) {
+            if kf_core::secret_scan::scan_line(l).is_some() {
                 "[linha cortada: possível segredo]"
             } else {
                 l
@@ -437,7 +429,7 @@ fn package_problems(d: &Value, ui: bool, dir: Option<&Path>) -> Vec<String> {
     if !ui && !(has("diagrama") || has("terminal")) {
         p.push("SP sem UI exige pelo menos uma imagem diagrama ou terminal".to_string());
     }
-    if secret_rx().is_match(&dumps(d, false)) {
+    if kf_core::secret_scan::scan_line(&dumps(d, false)).is_some() {
         p.push("possível segredo no pacote".to_string());
     }
     if let Some(dir) = dir {

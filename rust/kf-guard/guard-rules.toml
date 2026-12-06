@@ -1,0 +1,44 @@
+allow = [".env.example", ".env.sample", ".env.template", "openrouter.env"]
+
+[[path_rule]]
+name = "ssh"
+markers = [".ssh/", ".ssh"]
+
+[[path_rule]]
+name = "secrets-dir"
+markers = [".config/secrets"]
+
+[[path_rule]]
+name = "gh-credentials"
+markers = ["gh/hosts.yml"]
+
+[[path_rule]]
+name = "claude-credentials"
+markers = [".credentials.json", ".claude.json", ".claude/sessions/"]
+
+[[path_rule]]
+name = "sunshine-wayvnc"
+markers = ["sunshine/credentials", "wayvnc/key.pem"]
+
+[[path_rule]]
+name = "dotenv"
+markers = ["^.env"]
+
+[[path_rule]]
+name = "key-material"
+markers = [".pem", ".p12", ".pfx", "id_rsa", "id_ed25519"]
+
+[readers]
+programs = ["cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "awk", "cp", "mv", "xxd", "base64", "strings", "source", ".", "od", "hexdump", "tac", "nl", "cut", "sort", "uniq", "diff", "tee", "scp", "rsync", "python", "python3", "node", "perl", "ruby", "curl", "wget"]
+
+[env_dump]
+always = ["printenv"]
+bare = ["env", "set", "export", "declare"]
+
+[[docker_rule]]
+name = "docker-privileged"
+markers = ["--privileged", "--pid=host", "--pid host", "--net=host", "--network=host", "--cap-add=ALL", "--cap-add ALL"]
+
+[[docker_rule]]
+name = "docker-host-mount"
+markers = ["-v /:", "--volume /:", "-v /etc", "-v /root", "-v /home:", "--mount type=bind,source=/,", "-v /var/run/docker.sock", "docker.sock"]

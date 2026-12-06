@@ -52,7 +52,9 @@ impl Exec for Real {
     fn exec(&self, argv: &[String]) -> Result<Resp, String> {
         let mut v: Vec<&str> = vec!["herdr"];
         v.extend(argv.iter().map(String::as_str));
-        let s = proc::run(&v, None, Duration::from_secs(120))?;
+        let scrubbed = kf_core::env_scrub::scrubbed_names();
+        let remove: Vec<&str> = scrubbed.iter().map(String::as_str).collect();
+        let s = proc::run_full(&v, None, &[], &remove, None, Duration::from_secs(120))?;
         Ok(Resp {
             rc: s.rc,
             stdout: s.stdout,
