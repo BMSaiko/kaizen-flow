@@ -25,25 +25,27 @@ import time
 import urllib.request
 import zlib
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import ds_core  # noqa: E402
 from painel_backend import popen_sem_janela, run_hidden  # noqa: E402
 
+_ds: Any = ds_core
 GRAVES = ("serious", "critical")
 LIMIAR_DEFEITO = 0.01
 BP_FALLBACK = {"sm": 640, "md": 768, "xl": 1280}
 DRIVER = Path(__file__).with_name("ds_verify_driver.js")
 
 
-def slug(rota):
+def slug(rota: str) -> str:
     s = re.sub(r"[^a-zA-Z0-9]+", "-", rota).strip("-").lower()
     return s or "home"
 
 
 # --- PNG (stdlib) -------------------------------------------------------------
 
-def _decodificar(dados):
+def _decodificar(dados: bytes) -> tuple[int, int, int, list[bytes]]:
     """(largura, altura, bytes por pixel, linhas desfiltradas) de um PNG 8-bit sem interlace."""
     if dados[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("não é PNG")
@@ -56,6 +58,8 @@ def _decodificar(dados):
         elif t == b"IDAT":
             idat += corpo
         pos += 12 + n
+    if ihdr is None:
+        raise ValueError("PNG sem IHDR")
     w, h, prof, tipo, _c, _f, inter = ihdr
     bpp = {0: 1, 2: 3, 4: 2, 6: 4}.get(tipo)
     if prof != 8 or inter or bpp is None:
@@ -81,7 +85,7 @@ def _decodificar(dados):
     return w, h, bpp, linhas
 
 
-def diff_png(a, b, tolerancia=2):
+def diff_png(a: bytes, b: bytes, tolerancia: int = 2) -> float:
     """Fração de pixels diferentes entre dois PNG (1.0 se os tamanhos diferem)."""
     if a == b:
         return 0.0
@@ -101,7 +105,7 @@ def diff_png(a, b, tolerancia=2):
 
 # --- config e browser ---------------------------------------------------------
 
-def carregar_config(repo):
+def carregar_config(repo: Any) -> dict[str, Any] | None:
     try:
         cfg = json.loads((Path(repo) / "kaizen.config.json").read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
@@ -114,15 +118,15 @@ def carregar_config(repo):
     return d
 
 
-def breakpoints(repo, cfg):
+def breakpoints(repo: Any, cfg: dict[str, Any]) -> dict[str, int]:
     """3 breakpoints {nome: largura px}: `design.breakpoints`, senão sm/md/xl de `design/tokens.json`, senão fallback."""
     bp = cfg.get("breakpoints")
     if isinstance(bp, dict) and bp:
         return {k: int(v) for k, v in list(bp.items())[:3] if isinstance(v, int) and v > 0}
     try:
         raiz = json.loads((Path(repo) / "design" / "tokens.json").read_text(encoding="utf-8"))
-        vals = dict(ds_core._valores(raiz, "breakpoint"))
-        px = {k.split(".")[-1]: int(ds_core.px(v)) for k, v in vals.items()}
+        vals = dict(_ds._valores(raiz, "breakpoint"))
+        px = {k.split(".")[-1]: int(_ds.px(v)) for k, v in vals.items()}
         escolha = {k: px[k] for k in BP_FALLBACK if k in px}
         if len(escolha) == 3:
             return escolha
@@ -131,7 +135,7 @@ def breakpoints(repo, cfg):
     return dict(BP_FALLBACK)
 
 
-def _no_ar(url):
+def _no_ar(url: str) -> bool:
     try:
         urllib.request.urlopen(url, timeout=2).close()  # noqa: S310 (URL local da config do projeto)
         return True
@@ -139,7 +143,7 @@ def _no_ar(url):
         return False
 
 
-def _arrancar(cfg, repo):
+def _arrancar(cfg: dict[str, Any], repo: Any) -> Any:
     if _no_ar(cfg["url"]) or not cfg.get("startCmd"):
         return None
     kw = {"start_new_session": True} if os.name != "nt" else {}
@@ -154,7 +158,7 @@ def _arrancar(cfg, repo):
     raise RuntimeError("o app não respondeu em `design.url` a tempo")
 
 
-def _parar(proc):
+def _parar(proc: Any) -> None:
     if proc is None or proc.poll() is not None:
         return
     try:
@@ -164,7 +168,7 @@ def _parar(proc):
         proc.terminate()
 
 
-def executar_browser(cfg, repo, destino, bps):
+def executar_browser(cfg: dict[str, Any], repo: Any, destino: Any, bps: dict[str, int]) -> dict[str, Any]:
     """Corre o driver Node/Playwright do projeto-alvo; devolve {violacoes, screenshots} ou {semBrowser: True, motivo}."""
     node = shutil.which("node")
     if not node:
@@ -183,18 +187,18 @@ def executar_browser(cfg, repo, destino, bps):
     finally:
         _parar(proc)
     try:
-        saida = json.loads(r.stdout.strip().splitlines()[-1])
+        saida: dict[str, Any] = json.loads(r.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
         return {"semBrowser": True, "motivo": (r.stderr or "driver sem saída").strip()[-200:]}
     return saida
 
 
-def lighthouse(cfg):
+def lighthouse(cfg: dict[str, Any]) -> list[tuple[str, float]]:
     """[(rota, score)] do orçamento Lighthouse (`design.lighthouse`); [] sem config; avisos em stderr se falhar."""
     lh = cfg.get("lighthouse")
     if not isinstance(lh, dict) or not lh.get("cmd"):
         return []
-    saida = []
+    saida: list[tuple[str, float]] = []
     for rota in cfg["rotas"]:
         try:
             r = run_hidden(lh["cmd"].replace("{url}", cfg["url"].rstrip("/") + rota), shell=True, capture_output=True,
@@ -208,10 +212,11 @@ def lighthouse(cfg):
 
 # --- verificação --------------------------------------------------------------
 
-def verificar(repo, cfg, res, atualizar, limiar):
+def verificar(repo: Any, cfg: dict[str, Any], res: dict[str, Any], atualizar: bool, limiar: float) -> tuple[list[str], dict[str, Any]]:
     """Compara `res` (saída do browser) com as baselines; devolve (problemas, relatório)."""
     base = Path(repo) / "design" / "baselines"
-    problemas, diffs = [], []
+    problemas: list[str] = []
+    diffs: list[dict[str, Any]] = []
     for v in res.get("violacoes", []):
         if v.get("impact") in GRAVES:
             problemas.append(f"a11y {v['impact']} {v['id']} em {v['rota']} ({v.get('nodes', '?')} nós)")
@@ -242,7 +247,7 @@ def verificar(repo, cfg, res, atualizar, limiar):
     return problemas, rel
 
 
-def _registar_sp(sp, atualizar, rel):
+def _registar_sp(sp: Any, atualizar: bool, rel: dict[str, Any]) -> None:
     linha = f"- ds-verify {time.strftime('%Y-%m-%d %H:%M')}: " + (
         f"baselines atualizadas ({len(rel['screenshots'])} screenshots) por flag explícita" if atualizar
         else ("verde" if rel["ok"] else f"vermelho ({len(rel['problemas'])} problema(s))"))
@@ -253,7 +258,7 @@ def _registar_sp(sp, atualizar, rel):
     p.write_text(texto.rstrip("\n") + "\n" + linha + "\n", encoding="utf-8")
 
 
-def main(argv=None, runner=None):
+def main(argv: list[str] | None = None, runner: Any = None) -> int:
     ap = argparse.ArgumentParser(description="a11y + screenshots + performance contra o design system")
     ap.add_argument("--dir", default=".")
     ap.add_argument("--atualizar-baselines", action="store_true", help="grava as screenshots atuais como baselines (explícito)")
@@ -266,7 +271,8 @@ def main(argv=None, runner=None):
         print("erro: falta `design` {url, rotas[]} em kaizen.config.json", file=sys.stderr)
         return 2
     bps = breakpoints(repo, cfg)
-    limiar = cfg.get("limiarDiff") if isinstance(cfg.get("limiarDiff"), (int, float)) else LIMIAR_DEFEITO
+    bruto = cfg.get("limiarDiff")
+    limiar = float(bruto) if isinstance(bruto, (int, float)) else LIMIAR_DEFEITO
     destino = repo / "design" / ".verify"
     destino.mkdir(parents=True, exist_ok=True)
     res = (runner or executar_browser)(cfg, repo, destino, bps)
