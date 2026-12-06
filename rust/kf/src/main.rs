@@ -250,6 +250,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("secret-scan") => {
+            let (out, err, rc) = kf_core::secret_scan::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("env-scrub") => {
             let (out, err, rc) = kf_core::env_scrub::run(&args[1..]);
             print!("{out}");

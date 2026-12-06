@@ -21,16 +21,6 @@ fn secret_name() -> &'static Regex {
     })
 }
 
-fn secret_value() -> &'static Regex {
-    static C: OnceLock<Regex> = OnceLock::new();
-    C.get_or_init(|| {
-        Regex::new(
-            r"(sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[abp]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)",
-        )
-        .unwrap()
-    })
-}
-
 fn secret_assignment() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     C.get_or_init(|| {
@@ -68,7 +58,7 @@ pub fn log_path() -> PathBuf {
 }
 
 pub fn clean_text(text: &str, limit: usize) -> String {
-    let text = secret_value().replace_all(text, REDACTED).into_owned();
+    let text = kf_core::secret_scan::redact(text, REDACTED);
     let text = secret_assignment()
         .replace_all(&text, format!("${{1}}={REDACTED}").as_str())
         .into_owned();
