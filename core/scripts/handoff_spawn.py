@@ -10,9 +10,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
+import kaizen_engine  # noqa: E402
 import kf_nomes  # noqa: E402
 import painel_backend  # noqa: E402
-import sp_leitura  # noqa: E402
 from handoff_pane import (ENTER_SETTLE, ENTER_TRIES, HandoffError, _argvs, _copy, detect_backend, herdr_enter_argv,  # noqa: E402
                           prompt_has_text, read_screen, run_hidden, send_confirmed)
 
@@ -32,13 +32,13 @@ SPAWN_SETTLE = ENTER_SETTLE
 
 
 def _nivel_sp(slug):
-    """`michi_modelo` do SP em Doing (ou TODO) com esse slug, via `sp_leitura`; None se não houver SP ou campo."""
+    """`michi_modelo` do SP em Doing (ou TODO) com esse slug, via `kaizen_engine`; None se não houver SP ou campo."""
     if not slug:
         return None
     for pasta in ("Doing", "TODO"):
         for f in sorted((RAIZ / "knowledge" / "projects").glob(f"*/*/sp/{pasta}/{slug}.md")):
             try:
-                return sp_leitura.ler(f)[0].get("michi_modelo") or None
+                return kaizen_engine.ler(f)[0].get("michi_modelo") or None
             except OSError:
                 continue
     return None

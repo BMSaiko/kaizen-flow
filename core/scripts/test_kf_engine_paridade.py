@@ -1,4 +1,4 @@
-"""Paridade `kaizen_engine`/`sp_leitura.frontmatter` vs `kf engine` em casos de borda."""
+"""Paridade `kaizen_engine` vs `kf engine` em casos de borda."""
 import json
 import subprocess
 import sys
@@ -10,7 +10,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import kaizen_engine  # noqa: E402
-import sp_leitura  # noqa: E402
 from test_parity import ROOT, _kf_bin  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not (ROOT / "package.json").is_file(), reason="layout do kaizen-flow ausente")
@@ -59,13 +58,13 @@ def test_frontmatter_lines(nome, tmp_path):
 @pytest.mark.parametrize("nome", sorted(TEXTOS))
 def test_campos(nome, tmp_path):
     t = TEXTOS[nome]
-    assert _kf("campos", t, tmp_path) == sp_leitura.campos(t)
+    assert _kf("campos", t, tmp_path) == kaizen_engine.campos(t)
 
 
 @pytest.mark.parametrize("nome", sorted(TEXTOS))
 def test_bloco(nome, tmp_path):
     t = TEXTOS[nome]
-    assert _kf("bloco", t, tmp_path) == sp_leitura.bloco(t)
+    assert _kf("bloco", t, tmp_path) == kaizen_engine.bloco(t)
 
 
 SECCOES = "# T\n\n## 4. Criterios\n- a\n\n## Progresso\nfeito\n##x\n## Fim"
@@ -81,7 +80,7 @@ def test_seccao(titulo, caixa, tmp_path):
     f.write_text(SECCOES, encoding="utf-8")
     args = [kf, "engine", "seccao", "--file", str(f), "--titulo", titulo, "--json"] + ([] if caixa else ["--ignorar-caixa"])
     got = json.loads(subprocess.run(args, capture_output=True, text=True, check=True).stdout)["valor"]
-    assert got == sp_leitura.seccao(SECCOES, titulo, maiusculas=caixa)
+    assert got == kaizen_engine.seccao(SECCOES, titulo, maiusculas=caixa)
 
 
 @pytest.mark.parametrize("valor", ["[a, b]", "[]", "", "a,b", " [ , a,, b ] ", "x"])
