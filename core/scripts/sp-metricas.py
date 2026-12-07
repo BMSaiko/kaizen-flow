@@ -15,7 +15,6 @@ import os
 import re
 import shutil
 import statistics
-import subprocess
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -24,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 sys.path.insert(0, str(__import__('pathlib').Path(__import__("os").path.abspath(__file__)).parent))
 from kaizen_engine import load_path  # noqa: E402
+from painel_backend import run_hidden  # noqa: E402
 
 REL = Path("knowledge/infra/reports/sp-metricas.md")
 
@@ -32,7 +32,7 @@ def _frontmatter(path):
     exe = os.environ.get("KF_BIN") or shutil.which("kf")
     if not exe:
         raise RuntimeError("kf binary not found on PATH (set KF_BIN)")
-    r = subprocess.run([exe, "engine", "frontmatter", "--file", str(path), "--json"], capture_output=True, text=True)
+    r = run_hidden([exe, "engine", "frontmatter", "--file", str(path), "--json"], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"kf engine frontmatter rc={r.returncode}: {r.stderr.strip()}")
     return json.loads(r.stdout)["valor"]
