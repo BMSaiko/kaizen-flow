@@ -419,3 +419,21 @@ test("UC-031 kaizen ds gera e valida o design system do projeto", { ...T, skip: 
   assert.match(css, /:root\s*\{[^}]*--/);
 }));
 
+
+// ---------- alvo sem o kaizen instalado (programa edge-cases-retoma) ----------
+test("EC-057 kaizen status exige o kaizen instalado no alvo", T, comSandbox({ init: false }, (sb) => {
+  const r = sb.kz("status", ".");
+  assert.notStrictEqual(r.status, 0, `status num alvo sem kaizen: ${r.out}`);
+  assert.match(r.out, /^EC-057 O quê: /m);
+}));
+
+test("EC-057 kaizen status funciona num alvo sem git", T, comSandbox({}, (sb) => {
+  const alvo = path.join(sb.dir, "sem-git");
+  fs.mkdirSync(alvo);
+  ok(sb.kz("init", alvo), "init no alvo sem git");
+  ok(sb.kf("sp-new", "--root", path.join(alvo, "knowledge", "projects", "kaizen"), "--project", "_default",
+    "--slug", "alfa", "--priority", "P2"), "sp-new no alvo");
+  const r = sb.kz("status", alvo);
+  ok(r, "status no alvo sem git");
+  assert.match(r.stdout, /alfa/);
+}));
