@@ -14,6 +14,7 @@ kf-config = { path = "../kf-config" }
 kf-modelos = { path = "../kf-modelos" }
 kf-disco = { path = "../kf-disco" }
 kf-engine = { path = "../kf-engine" }
+kf-git = { path = "../kf-git" }
 kf-doc = { path = "../kf-doc" }
 kf-quality = { path = "../kf-quality" }
 kf-ds = { path = "../kf-ds" }

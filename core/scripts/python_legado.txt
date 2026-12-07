@@ -1,5 +1,4 @@
 # Scripts Python legados (justificados na tabela de docs/rust-migracao.md). Código novo do kf é Rust: não acrescentar linhas sem decisão do BMS.
-auto_commit.py
 avisos_caixa.py
 conftest.py
 doc_ops.py
@@ -27,7 +26,6 @@ painel_backend.py
 parity.py
 sp-autor.py
 sp-cobertura-diff.py
-sp-envelhecer.py
 sp-metricas.py
 sp_aprovacao.py
 sp_disco.py

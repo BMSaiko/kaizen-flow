@@ -33,7 +33,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | script | estado | sha256 | nota |
 |---|---|---|---|
 | `auditar.py` | rust | 3ff83c9a3e3433ab432cef2a45e0b3f45f1f9e7f1045e6a1577a2a090ccadc56 | portado em `kf auditar` (crate `kf-quality`, paridade com golden congelado do Python: 23 casos com rc, stdout, relatório e estado do `ciclo`; os 20 casos de `test_auditar.py` cobertos; sintaxe Python via `rustpython-parser`; lookaround via `fancy-regex`); subcomandos `ciclo`, `checklist` e `added-lines` (consumido por `sp-cobertura-diff.py` e `test_kf_quality.py`); `.py` removido |
-| `auto_commit.py` | python |  |  |
+| `auto_commit.py` | rust | - | portado em `kf auto-commit` (crate `kf-git`: `auto_commit` com `Runner` injetável, `changed_under` e `system_runner_timed` com prazo de 120 s no push); `.py` removido |
 | `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor e avisos-hook (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | rust | 196174c5a363fbde02d8bf7d34d9b23fc786b8cc23b26a18c5088a24f332182b | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` é shim `kf_shim` |
@@ -78,7 +78,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-aprovar.py` | rust | 4548d5c072c5faf500a2d31fa74f100fc6b41fe6ea8167f9d449eb3c93bb120b | portado em `kf sp-aprovar` (módulo `kf-sp::sp_aprovar`; testes em `rust/kf/tests/sp_aprovar_execucao.rs`); `.py` removido |
 | `sp-autor.py` | python |  |  |
 | `sp-cobertura-diff.py` | python |  |  |
-| `sp-envelhecer.py` | python |  |  |
+| `sp-envelhecer.py` | rust | - | portado em `kf sp-envelhecer` (crate `kf-sp`, módulo `sp_envelhecer`: `plan`, `aplicar_texto`, selo diário do `--hook` e commit automático por `kf_git::auto_commit`); `.py` removido |
 | `sp-escalao.py` | rust | 63100a961f631bedae6dab728927959245198a059f7228ba04fee9841147cab4 | portado em `kf sp-escalao` (paridade 28 casos, mini-argparse `kf-sp::pyargs`); `KF_RS=sp-escalao`; `.py` fica como fallback |
 | `sp-estado.py` | rust | 0341b8bd6e360fb7e29206af78f7c1ef9082e185eb2fe82a7c93a1d658662255 | portado em `kf sp-estado` (módulo `kf-sp::sp_estado`; 24 goldens CLI em `fixtures/parity-sp-estado` e vista; usa `estado_base`, `painel_estado`, `estado_migracao`, `kf_errlog`); `.py` removido |
 | `sp-execucao.py` | rust | ee89d2a644a3c9bc3699cd6e9aba3b55828eae59da55209e5083e079c81e98a7 | portado em `kf sp-execucao` (módulo `kf-sp::sp_execucao`); `.py` removido |

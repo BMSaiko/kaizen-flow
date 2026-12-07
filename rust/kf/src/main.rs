@@ -65,8 +65,14 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("sp-envelhecer-plan") => {
+        Some("sp-envelhecer-plan") | Some("sp-envelhecer") => {
             let (out, err, rc) = kf_sp::sp_envelhecer::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("auto-commit") => {
+            let (out, err, rc) = kf_git::run_cli(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -395,7 +401,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-envelhecer-plan|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|sp-aprovar|sp-execucao|sp-forbidden|plan-validate|config|modelos|disco|engine|doc-list|doc-move|sp-organize|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|sp-revisor|wez|ds-validate|ds-lint|ds-export|ds-init|parity|test|self-update>");
+            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-envelhecer|sp-envelhecer-plan|auto-commit|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|sp-aprovar|sp-execucao|sp-forbidden|plan-validate|config|modelos|disco|engine|doc-list|doc-move|sp-organize|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|sp-revisor|wez|ds-validate|ds-lint|ds-export|ds-init|parity|test|self-update>");
             ExitCode::from(2)
         }
     }
