@@ -73,6 +73,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-045 | `git` or Python is not on PATH | the preflight reports EC-045 with what is missing and how to install it; rc 1 | preflight-erros-ux | `core/scripts/test_sp_resume_cli.py::test_ec_045_git_ausente_diz_como_instalar` |
 | EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kaizen doctor` reports them in one EC-047 message with rc 1 and proposes `kaizen doctor --fix`; nothing is overwritten | preflight-erros-ux | `tests/cli-hardening.test.js::doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix` |
 | EC-050 | A named pane is gone (closed or machine restarted) while its name is still registered | the name is pruned on the next read and no longer resolves; reopening the same slug gets the same name back | testes-falha-90 | `core/scripts/test_kf_nomes.py::test_poda_panes_mortos_na_leitura` |
+| EC-057 | `kaizen status` runs in a directory that never had `kaizen init`, or in a target with no git anywhere above it | EC-057 on stderr with rc 1 when the target has no kaizen install; rc 0 and the SP list when it does, `sp-list` reached with `--root` so a gitless target still lists its own SPs | preflight-erros-ux | `tests/e2e-use-cases.test.js::EC-057 kaizen status exige o kaizen instalado no alvo` |
 
 ## Concurrency and corrupted state
 

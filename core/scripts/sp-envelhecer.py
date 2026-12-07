@@ -15,11 +15,13 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+from painel_backend import run_hidden  # noqa: E402
 
 REPO = Path(os.path.abspath(__file__)).parent.parent
 
@@ -33,7 +35,7 @@ def _kf():
 
 def plan(root, today):
     cmd = [_kf(), "sp-envelhecer-plan", "--json"] + (["--root", str(root)] if root else [])
-    r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "KF_HOJE": today.isoformat()})
+    r = run_hidden(cmd, capture_output=True, text=True, env={**os.environ, "KF_HOJE": today.isoformat()})
     if r.returncode != 0:
         raise RuntimeError(f"kf sp-envelhecer-plan rc={r.returncode}: {r.stderr.strip()}")
     return [(SimpleNamespace(slug=x["slug"], path=Path(x["path"])), x["old"], x["new"], x["base"], x["age"])
