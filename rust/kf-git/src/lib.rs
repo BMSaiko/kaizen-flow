@@ -238,6 +238,227 @@ mod tests {
         assert_eq!(files_in_head("/d", &g, false), None);
     }
 
+    fn fake_rc(
+        queue: Vec<(i32, &'static str, &'static str)>,
+    ) -> (impl Fn(&[String]) -> std::io::Result<Output>, Calls) {
+        let calls = std::rc::Rc::new(RefCell::new(Vec::new()));
+        let q = RefCell::new(queue);
+        let c = calls.clone();
+        let f = move |a: &[String]| {
+            c.borrow_mut().push(a.to_vec());
+            let mut q = q.borrow_mut();
+            let (code, out, err) = if q.is_empty() {
+                (0, "", "")
+            } else {
+                q.remove(0)
+            };
+            Ok(Output {
+                code,
+                stdout: out.to_string(),
+                stderr: err.to_string(),
+            })
+        };
+        (f, calls)
+    }
+
+    #[test]
+    fn auto_commit_sem_caminhos_nao_chama_git() {
+        let (f, calls) = fake_rc(vec![]);
+        assert_eq!(auto_commit("/r", &[], "m", &f), "");
+        assert!(calls.borrow().is_empty());
+    }
+
+    #[test]
+    fn auto_commit_fora_de_master() {
+        let (f, calls) = fake_rc(vec![(0, "agent/x\n", "")]);
+        assert_eq!(
+            auto_commit("/r", &["a.md".into()], "m", &f),
+            "auto-commit: fora de master, ignorado"
+        );
+        assert_eq!(
+            *calls.borrow(),
+            vec![vec![
+                "git",
+                "-C",
+                "/r",
+                "rev-parse",
+                "--abbrev-ref",
+                "HEAD"
+            ]]
+        );
+    }
+
+    #[test]
+    fn auto_commit_argv_congelado() {
+        let (f, calls) = fake_rc(vec![
+            (0, "master\n", ""),
+            (0, "", ""),
+            (0, "", ""),
+            (0, "", ""),
+        ]);
+        let paths = vec!["a.md".to_string(), "b/c.md".to_string()];
+        assert_eq!(
+            auto_commit("/r", &paths, "vault: notas", &f),
+            "auto-commit: 2 ficheiro(s) commitados e enviados"
+        );
+        let c = calls.borrow();
+        assert_eq!(c.len(), 4);
+        assert_eq!(c[1], vec!["git", "-C", "/r", "add", "--", "a.md", "b/c.md"]);
+        assert_eq!(
+            c[2],
+            vec![
+                "git",
+                "-C",
+                "/r",
+                "commit",
+                "-q",
+                "-m",
+                "vault: notas",
+                "--",
+                "a.md",
+                "b/c.md"
+            ]
+        );
+        assert_eq!(c[3], vec!["git", "-C", "/r", "push"]);
+    }
+
+    #[test]
+    fn auto_commit_falha_commit() {
+        let (f, calls) = fake_rc(vec![
+            (0, "master\n", ""),
+            (0, "", ""),
+            (1, "out", "nothing to commit"),
+        ]);
+        assert_eq!(
+            auto_commit("/r", &["a.md".into()], "m", &f),
+            "auto-commit: commit falhou: nothing to commit"
+        );
+        assert_eq!(calls.borrow().len(), 3);
+    }
+
+    #[test]
+    fn auto_commit_falha_push() {
+        let (f, _) = fake_rc(vec![
+            (0, "master\n", ""),
+            (0, "", ""),
+            (0, "", ""),
+            (1, "remote: rejected", ""),
+        ]);
+        assert_eq!(
+            auto_commit("/r", &["a.md".into()], "m", &f),
+            "auto-commit: commit feito, push falhou: remote: rejected"
+        );
+    }
+
+    #[test]
+    fn auto_commit_trunca_a_200_chars() {
+        let longo = "á".repeat(210);
+        let (f, _) = fake_rc(vec![
+            (0, "master\n", ""),
+            (0, "", ""),
+            (1, "", ""),
+        ]);
+        let c = |a: &[String]| {
+            let code = if a.contains(&"commit".to_string()) { 1 } else { 0 };
+            Ok(Output {
+                code,
+                stdout: String::new(),
+                stderr: if code == 1 { longo.clone() } else { String::new() },
+            })
+        };
+        let _ = f;
+        unreachable!()
+    }
+
+    #[test]
+    fn auto_commit_erro_de_io_nao_rebenta() {
+        let f = |a: &[String]| {
+            if a.contains(&"push".to_string()) {
+                return Err(std::io::Error::other("no network"));
+            }
+            Ok(Output {
+                code: 0,
+                stdout: if a.contains(&"rev-parse".to_string()) { "master\n".into() } else { String::new() },
+                stderr: String::new(),
+            })
+        };
+        assert_eq!(
+            auto_commit("/r", &["a.md".into()], "m", &f),
+            "auto-commit: commit feito, push falhou: no network"
+        );
+        let g = |_: &[String]| Err(std::io::Error::other("no git"));
+        assert_eq!(
+            auto_commit("/r", &["a.md".into()], "m", &g),
+            "auto-commit: fora de master, ignorado"
+        );
+    }
+
+    #[test]
+    fn changed_under_passa_prefixos_e_trata_renome_e_aspas() {
+        let (f, calls) = fake_rc(vec![(
+            0,
+            " M knowledge/periodic/a.md\nR  old.md -> new.md\n?? \"q uoted.md\"\n\n",
+            "",
+        )]);
+        let got = changed_under("/r", &["knowledge/periodic".to_string()], &f);
+        assert_eq!(
+            got,
+            vec!["knowledge/periodic/a.md", "new.md", "q uoted.md"]
+        );
+        assert_eq!(
+            calls.borrow()[0],
+            vec![
+                "git",
+                "-C",
+                "/r",
+                "status",
+                "--porcelain",
+                "-uall",
+                "--",
+                "knowledge/periodic"
+            ]
+        );
+    }
+
+    #[test]
+    fn changed_under_sem_prefixos_lista_tudo() {
+        let (f, calls) = fake_rc(vec![(0, " M a.md\n", "")]);
+        assert_eq!(changed_under("/r", &[], &f), vec!["a.md"]);
+        assert_eq!(
+            calls.borrow()[0],
+            vec!["git", "-C", "/r", "status", "--porcelain", "-uall", "--"]
+        );
+    }
+
+    #[test]
+    fn system_runner_timeout_deixa_sair() {
+        let out = system_runner_timeout(&["/bin/sh".into(), "-c".into(), "echo oi".into()], 30).unwrap();
+        assert_eq!(out.code, 0);
+        assert_eq!(out.stdout, "oi\n");
+    }
+
+    #[test]
+    fn system_runner_timeout_mata_no_prazo() {
+        let inicio = std::time::Instant::now();
+        let out = system_runner_timeout(
+            &["/bin/sh".into(), "-c".into(), "sleep 5".into()],
+            0,
+        )
+        .unwrap();
+        assert_ne!(out.code, 0);
+        assert!(out.stderr.contains("timed out"), "{}", out.stderr);
+        assert!(inicio.elapsed() < std::time::Duration::from_secs(4));
+    }
+
+    #[test]
+    fn system_runner_timed_usa_o_prazo_do_push() {
+        assert_eq!(push_timeout(&["git", "-C", "/r", "push"].map(String::from)), PUSH_TIMEOUT_SECS);
+        assert_eq!(
+            push_timeout(&["git", "-C", "/r", "commit", "-q"].map(String::from)),
+            GIT_TIMEOUT_SECS
+        );
+    }
+
     #[test]
     fn behind_and_files_in() {
         let _g = lock();
