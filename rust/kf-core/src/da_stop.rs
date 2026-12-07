@@ -36,7 +36,7 @@ fn bloco(texto: &str) -> String {
     }
 }
 
-/// Campos de topo do frontmatter (valor só com trim), como `sp_leitura.campos`.
+/// Campos de topo do frontmatter (valor só com trim), como `kaizen_engine.campos`.
 fn campos(texto: &str) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for linha in bloco(texto).lines() {

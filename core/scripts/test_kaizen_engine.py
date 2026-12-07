@@ -8,6 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_engine as ke  # noqa: E402
 
 RAW = "---\nstatus: TODO\nupdated: 2026-01-01T00:00:00Z\nslug: x  # c\ndepends_on: [a, b]\n---\ncorpo\nstatus: fica\n"
+LEITURA = "---\nslug: x\nmodo: 'auto'  # nota\ngates:\n  - cmd: pytest\n---\n# T\n\n## 4. Criterios\n- a\n\n## Progresso\nfeito\n"
+LEITURA_CRLF = LEITURA.replace("\n", "\r\n")
 
 
 def test_parse_frontmatter_strips_comments_and_quotes():
@@ -23,6 +25,64 @@ def test_parse_frontmatter_without_block():
 def test_frontmatter_lines_stops_at_close():
     assert ke.frontmatter_lines(RAW)[-1] == "depends_on: [a, b]"
     assert ke.frontmatter_lines("x") == []
+
+
+def test_frontmatter_lf_e_crlf_iguais():
+    esperado = {"slug": "x", "modo": "auto", "gates": "", "- cmd": "pytest"}
+    assert ke.frontmatter(LEITURA) == esperado
+    assert ke.frontmatter(LEITURA_CRLF) == esperado
+
+
+def test_campos_so_topo_sem_limpar_aspas_nem_comentarios():
+    for t in (LEITURA, LEITURA_CRLF):
+        c = ke.campos(t)
+        assert c["slug"] == "x"
+        assert c["modo"] == "'auto'  # nota"
+        assert "- cmd" not in c and "cmd" not in c
+
+
+def test_sem_frontmatter():
+    assert ke.frontmatter("# so corpo\n") == {}
+    assert ke.campos("# so corpo\n") == {}
+    assert ke.bloco("# so corpo\n") == ""
+
+
+def test_frontmatter_por_fechar():
+    t = "---\nslug: x\nmodo: auto\n"
+    assert ke.frontmatter(t) == {"slug": "x", "modo": "auto"}
+    assert ke.campos(t) == {}
+    assert ke.bloco(t) == ""
+
+
+def test_frontmatter_invalido_ignora_linhas_sem_chave():
+    assert ke.frontmatter("---\nsem-dois-pontos\n: vazio\nok: 1\n---\n") == {"ok": "1"}
+
+
+def test_bloco_crlf():
+    assert ke.bloco(LEITURA_CRLF).splitlines()[0] == "slug: x"
+
+
+def test_seccao_meio_e_fim_do_ficheiro():
+    for t in (LEITURA, LEITURA_CRLF):
+        assert ke.seccao(t, "4.").strip() == "- a"
+        assert ke.seccao(t, "Progresso").strip() == "feito"
+
+
+def test_seccao_inexistente():
+    assert ke.seccao(LEITURA, "Reflect") == ""
+
+
+def test_seccao_caixa():
+    assert ke.seccao(LEITURA, "progresso") == ""
+    assert ke.seccao(LEITURA, "progresso", maiusculas=False).strip() == "feito"
+
+
+def test_ler(tmp_path):
+    p = tmp_path / "sp.md"
+    p.write_bytes(LEITURA_CRLF.encode())
+    fm, texto = ke.ler(p)
+    assert fm["slug"] == "x"
+    assert texto == LEITURA
 
 
 def test_rewrite_fields_only_touches_frontmatter_and_keeps_eol():
