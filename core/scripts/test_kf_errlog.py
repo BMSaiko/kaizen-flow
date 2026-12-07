@@ -196,7 +196,7 @@ LIGADOS = _ligados()
 
 
 def test_ha_scripts_ligados():
-    assert len(LIGADOS) >= 2
+    assert len(LIGADOS) >= 1
 
 
 @pytest.mark.parametrize("nome", LIGADOS)

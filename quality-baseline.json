@@ -55,9 +55,6 @@
  "core/scripts/test_sp_cobertura_diff.py": {
   "mypy": 3
  },
- "core/scripts/test_sp_envelhecer.py": {
-  "PLR0913": 1
- },
  "tests/cli-hardening.test.js": {
   "no-regex-spaces": 1,
   "no-unused-vars": 1

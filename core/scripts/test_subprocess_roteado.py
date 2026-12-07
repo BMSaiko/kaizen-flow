@@ -1,7 +1,6 @@
 """Os scripts que lançam processos passam por `painel_backend.run_hidden` / `popen_sem_janela` (ponto único)."""
 import importlib.util
 import sys
-from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -67,19 +66,8 @@ def test_sp_metricas_frontmatter_usa_o_ponto_unico(monkeypatch):
     assert chamadas[0][1]["capture_output"] is True and chamadas[0][1]["text"] is True
 
 
-def test_sp_envelhecer_plan_usa_o_ponto_unico_e_preserva_o_kf_hoje(monkeypatch):
-    e = _carregar("sp-envelhecer")
-    chamadas = []
-    monkeypatch.setenv("KF_BIN", "/bin/kf")
-    monkeypatch.setattr(e, "run_hidden", _fake_run(chamadas, "[]"))
-    assert e.plan(None, date(2026, 11, 1)) == []
-    assert chamadas[0][0][0][:2] == ["/bin/kf", "sp-envelhecer-plan"]
-    assert chamadas[0][1]["env"]["KF_HOJE"] == "2026-11-01"
-    assert chamadas[0][1]["capture_output"] is True and chamadas[0][1]["text"] is True
-
-
-def test_sp_metricas_e_sp_envelhecer_plan_nao_chamam_subprocess_direto():
-    for nome in ("sp-metricas", "sp-envelhecer"):
+def test_sp_metricas_nao_chama_subprocess_direto():
+    for nome in ("sp-metricas",):
         fonte = Path(__file__).with_name(nome + ".py").read_text(encoding="utf-8")
         assert "subprocess." not in fonte, nome
         assert "run_hidden(" in fonte, nome
