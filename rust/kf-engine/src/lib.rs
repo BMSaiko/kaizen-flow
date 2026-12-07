@@ -95,7 +95,7 @@ fn sem_comentario(v: &str) -> &str {
     v
 }
 
-/// `sp_leitura.frontmatter`: campos sem comentários `# ...` nem aspas; sem frontmatter `{}`.
+/// `kaizen_engine.frontmatter`: campos sem comentários `# ...` nem aspas; sem frontmatter `{}`.
 pub fn frontmatter(texto: &str) -> Map<String, Value> {
     let mut fm = Map::new();
     let linhas = splitlines(texto);
