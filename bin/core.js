@@ -5,7 +5,7 @@ const { render } = require("./markers.js");
 
 const TEXT_EXT = /\.(md|py|json|txt|js|toml)$/i;
 
-const CACHES = new Set(["__pycache__", ".pytest_cache", ".ruff_cache", ".hypothesis"]);
+const CACHES = new Set(["__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".hypothesis"]);
 const CORE = path.resolve(__dirname, "..", "core");
 
 // devolve [{ rel, data }] com rel relativo a core/ e separador "/"; os marcadores {{chave}}

@@ -1,6 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { loadCore } = require("../bin/core.js");
 
 const core = loadCore();
@@ -59,4 +62,28 @@ test("toda a skill ou comando /<nome> citado existe em core/ ou é do vault/harn
 test("as exceções do vault não escondem scripts que o pacote já traz", () => {
   for (const s of VAULT_SCRIPTS) if (s !== "test-fast.py") assert.ok(!scripts.has(s), `${s} já está em core/scripts`);
   for (const s of VAULT_SKILLS) assert.ok(!skillNames.has(s) && !commandNames.has(s), `/${s} já está em core/`);
+});
+
+test("loadCore não recolhe caches de ferramentas", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kf-core-cache-"));
+  try {
+    fs.mkdirSync(path.join(dir, "scripts"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "scripts", "sp-real.py"), "ok");
+    const caches = {
+      ".mypy_cache/3.10/cache.0.db": "lixo",
+      ".mypy_cache/CACHEDIR.TAG": "lixo",
+      ".pytest_cache/v/cache/lastfailed": "{}",
+      ".ruff_cache/0.9.0/x": "lixo",
+      ".hypothesis/examples/x": "lixo",
+      "__pycache__/sp-real.pyc": "lixo",
+    };
+    for (const [rel, data] of Object.entries(caches)) {
+      const p = path.join(dir, rel);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, data);
+    }
+    assert.deepStrictEqual(loadCore(dir).map((f) => f.rel), ["scripts/sp-real.py"]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
