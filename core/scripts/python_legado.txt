@@ -5,7 +5,6 @@ doc_ops.py
 ds-verify.py
 ds_core.py
 handoff_pane.py
-handoff_resume.py
 handoff_spawn.py
 herdr-spike-agent.py
 kaizen_config.py

@@ -41,7 +41,7 @@ The backend is detected from the environment and `--backend` overrides it: `herd
 
 ## Resume hook
 
-The SessionStart hook (`handoff_resume.py`, ported to `kf handoff-resume`) reads the hook JSON on stdin and injects a note pointing the new session at the pending handoff. It ignores `*-pendentes.md` (written at the end of a session) and handoffs older than 12 hours, never deletes anything, and always exits 0 so it cannot break the start of a session.
+The SessionStart hook (`kf handoff-resume`, module `kf-vault::cmd::handoff_resume`) reads the hook JSON on stdin and injects a note pointing the new session at the pending handoff. It ignores `*-pendentes.md` (written at the end of a session) and handoffs older than 12 hours, never deletes anything, and always exits 0 so it cannot break the start of a session.
 
 ## Codex
 

@@ -1,6 +1,6 @@
 # ADR 0005: família `handoff*`: fica em Python
 
-**Estado:** aceite em 2026-11-28, **substituído em parte** pelo [ADR 0012](0012-handoff-rust-emenda-0005.md) (2026-12-06): `handoff` e `sp-handoff` passaram a `kf handoff`/`kf sp-handoff` em Rust; o resto da família (`handoff_pane`, `handoff_resume`, `handoff_spawn`) continua Python. · **Contexto:** SP `kaizenflow-rust-orquestracao-decisao-2026-11-27`, fecho do programa de migração por fronteira de processo.
+**Estado:** aceite em 2026-11-28, **substituído em parte** pelo [ADR 0012](0012-handoff-rust-emenda-0005.md) (2026-12-06): `handoff` e `sp-handoff` passaram a `kf handoff`/`kf sp-handoff` em Rust; `handoff_resume` seguiu o mesmo caminho (`kf handoff-resume`, `.py` removido em 2026-12-08); `handoff_pane` e `handoff_spawn` continuam Python. · **Contexto:** SP `kaizenflow-rust-orquestracao-decisao-2026-11-27`, fecho do programa de migração por fronteira de processo.
 
 ## Decisão
 **Fica em Python** (estado `python` em `docs/rust-migracao.md`). Sem spike: nenhum critério dá ganho real. Revisitar só se mudar a premissa indicada em «Rever quando».
