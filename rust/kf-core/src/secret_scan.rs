@@ -18,7 +18,7 @@ const RULES: [(&str, &str); 11] = [
     ("pem-private-key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     (
         "secret-assignment",
-        r#"(?i)\b[A-Za-z0-9_]*(?:token|secret|passw\w*|api[_-]?key)[A-Za-z0-9_]*\s*[=:]\s*["']?[A-Za-z0-9/+_.-]{12,}"#,
+        r#"(?i)\b[A-Za-z0-9_]*(?:token|secret|passw\w*|api[_-]?key)[A-Za-z0-9_]*\s*[=:]\s*["']?[A-Za-z0-9/+_.-]{12,}(?:[^(A-Za-z0-9/+_.-]|$)"#,
     ),
     ("anthropic-key", r"\bsk-ant-[A-Za-z0-9_-]{16,}"),
     ("google-api-key", r"\bAIza[0-9A-Za-z_-]{35}"),
@@ -312,6 +312,19 @@ mod tests {
 
     fn fake(prefix: &str, tail: &str) -> String {
         format!("{prefix}{tail}")
+    }
+
+    #[test]
+    fn secret_assignment_ignores_function_calls_but_keeps_literals() {
+        assert_eq!(scan_line("let tokens = context_tokens(path)?;"), None);
+        assert_eq!(
+            scan_line(&fake("api_key = \"", "abcdefghijkl1234\"")),
+            Some("secret-assignment")
+        );
+        assert_eq!(
+            scan_line(&fake("MY_TOKEN=", "abcdefghijkl1234")),
+            Some("secret-assignment")
+        );
     }
 
     #[test]
