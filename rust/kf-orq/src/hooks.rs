@@ -1,4 +1,4 @@
-//! `kf hooks fire`: porte de `core/scripts/kaizen_hooks.py` (contrato em `docs/contratos-orquestracao.md`).
+//! `kf hooks fire`: porte do `kaizen_hooks.py` (removido; contrato em `docs/contratos-orquestracao.md`).
 //!
 //! rc: 0 ok (avisos em stderr), 1 hook bloqueante falhou, 2 uso. Repo: `KAIZEN_REPO` ou o diretório atual.
 
@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const USO: &str = "usage: kaizen_hooks.py fire [-h] [--slug SLUG] [--project PROJECT] [--de DE]\n                            [--para PARA] [--path PATH]\n                            [--phase {all,pre,post}]\n                            event\n";
+const USO: &str = "usage: kf hooks fire [-h] [--slug SLUG] [--project PROJECT] [--de DE]\n                     [--para PARA] [--path PATH]\n                     [--phase {all,pre,post}]\n                     event\n";
 
 pub struct Bloqueado(pub String);
 
@@ -196,7 +196,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let erro_uso = |m: String| {
         (
             String::new(),
-            format!("{USO}kaizen_hooks.py fire: error: {m}\n"),
+            format!("{USO}kf hooks fire: error: {m}\n"),
             2,
         )
     };
@@ -256,6 +256,15 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn uso_e_erro_apontam_para_kf_hooks_fire() {
+        let (_, err, rc) = run(&[]);
+        assert_eq!(rc, 2);
+        assert!(err.starts_with("usage: kf hooks fire "), "{err}");
+        assert!(err.contains("kf hooks fire: error:"), "{err}");
+        assert!(!err.contains("kaizen_hooks.py"), "{err}");
+    }
 
     #[test]
     fn payload_como_python() {

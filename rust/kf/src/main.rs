@@ -1,5 +1,90 @@
 use std::process::ExitCode;
 
+const COMANDOS: &[&str] = &[
+    "sb-worktree",
+    "herdr",
+    "version",
+    "context-budget",
+    "da-stop",
+    "context-guard",
+    "sp-validate",
+    "sp-validate-hook",
+    "dr-check",
+    "sp-escalao",
+    "sp-envelhecer-plan",
+    "sp-envelhecer",
+    "auto-commit",
+    "sp-list",
+    "sp-close",
+    "sp-resumo",
+    "sp-gates",
+    "sp-gates-parse",
+    "sp-forbidden",
+    "sp-aprovar",
+    "sp-execucao",
+    "sp-new",
+    "sp-provas",
+    "sp-prova",
+    "sp-report",
+    "sp-estado",
+    "sp-journal",
+    "sp-preflight",
+    "sp-resume",
+    "pane",
+    "term-ls",
+    "sp-fechar",
+    "sp-move",
+    "plan-validate",
+    "config",
+    "engine",
+    "modelos",
+    "disco",
+    "doc-list",
+    "doc-move",
+    "sp-organize",
+    "quality-ratchet",
+    "auditar",
+    "michi-checkpoint",
+    "secret-scan",
+    "env-scrub",
+    "guard",
+    "link",
+    "kf-painel-hook",
+    "pr-corpo",
+    "pr-fechar",
+    "hooks",
+    "release",
+    "self-update",
+    "tab-title",
+    "pr-watch",
+    "skill-cut",
+    "ds-validate",
+    "ds-lint",
+    "ds-export",
+    "ds-init",
+    "test",
+    "parity",
+    "amata-ai",
+    "amata-cas-lint",
+    "amata-et",
+    "amata-pi",
+    "amata-sessao",
+    "ask-guard",
+    "ask-loop-block",
+    "ask-timeout",
+    "avisos-hook",
+    "skill-fase-aviso",
+    "handoff-resume",
+    "handoff",
+    "sp-handoff",
+    "ronda-handoff",
+    "michi-handoff-auto",
+    "loop-state",
+    "term",
+    "sp-revisor",
+    "wez",
+];
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -287,8 +372,8 @@ fn main() -> ExitCode {
         Some("guard") => {
             let mut buf = Vec::new();
             if !matches!(
-                args.get(1).map(String::as_str),
-                Some("diff") | Some("audit")
+                args.get(1).map(String::as_str).unwrap_or_default(),
+                "diff" | "audit"
             ) {
                 let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
             }
@@ -401,7 +486,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            eprintln!("uso: kf <version|context-budget|da-stop|context-guard|sp-validate|sp-validate-hook|dr-check|sp-escalao|sp-list|sp-envelhecer|sp-envelhecer-plan|auto-commit|sp-journal|sp-preflight|sp-resume|sp-resumo|sp-gates|sp-prova|sp-provas|sp-new|sp-aprovar|sp-execucao|sp-forbidden|plan-validate|config|modelos|disco|engine|doc-list|doc-move|sp-organize|skill-cut|michi-checkpoint|pr-corpo|guard|link|kf-painel-hook|quality-ratchet|ask-guard|ask-loop-block|ask-timeout|avisos-hook|skill-fase-aviso|handoff-resume|handoff|sp-handoff|ronda-handoff|michi-handoff-auto|loop-state|sp-revisor|wez|ds-validate|ds-lint|ds-export|ds-init|parity|test|self-update>");
+            eprintln!("uso: kf <{}>", COMANDOS.join("|"));
             ExitCode::from(2)
         }
     }
