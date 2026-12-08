@@ -37,7 +37,7 @@ Chamar `Skill` (`skill=da`): `/da <plano assinado>`: fase a fase pelo plano TDD,
 
 ## Fase 5 — Gates
 
-Build/tests/lint/typecheck/e2e aplicáveis; cada comando e RC vão para o report; falha = corrigir a causa e repetir todos, sem `|| true`. Ordem: gates → `/auditar` → ciclo `/auditar` (`michi-gates.md`). SP com `gates:`: `kf sp-gates <SP>` (rc≠0 = não fecha). **Fecho num só passo:** `python -I scripts/kf sp-fechar <slug> [--next]` = gates + context-budget + `done` + `COMMIT_*.md` (pára sem mover se falhar). Antes de `kf sp-move ... done` e do `COMMIT_*.md`: prova de done como cliente final, em `## Prova de done` (se falhar, o SP não passa a Done); E2E de fecho de árvore só quando este SP fecha mãe+filhos+netos (`kf sp-list --tree-closed <slug>`). Detalhe: `michi-fases-detalhe.md` §Fase 5.
+Build/tests/lint/typecheck/e2e aplicáveis; cada comando e RC vão para o report; falha = corrigir a causa e repetir todos, sem `|| true`. Ordem: gates → `/auditar` → ciclo `/auditar` (`michi-gates.md`). SP com `gates:`: `kf sp-gates <SP>` (rc≠0 = não fecha). **Fecho num só passo:** `kf sp-fechar <slug> [--next]` = gates + context-budget + `done` + `COMMIT_*.md` (pára sem mover se falhar). Antes de `kf sp-move ... done` e do `COMMIT_*.md`: prova de done como cliente final, em `## Prova de done` (se falhar, o SP não passa a Done); E2E de fecho de árvore só quando este SP fecha mãe+filhos+netos (`kf sp-list --tree-closed <slug>`). Detalhe: `michi-fases-detalhe.md` §Fase 5.
 
 ## Fase 8 — Docs
 

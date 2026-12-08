@@ -4,7 +4,7 @@ Ordem fixa: **gates → auditar → review**. Cada passo só corre se o anterior
 
 ## Gates por tipo de repo
 
-`kf sp-gates --sugerir <repo>` imprime o bloco `gates:` para colar no frontmatter do SP (Python: `ruff`, `mypy`; TS: `tsc --noEmit --strict`; ratchet de dívida: `scripts/kf quality-ratchet`).
+`kf sp-gates --sugerir <repo>` imprime o bloco `gates:` para colar no frontmatter do SP (Python: `ruff`, `mypy`; TS: `tsc --noEmit --strict`; ratchet de dívida: `kf quality-ratchet`).
 
 | Tipo (deteção) | Comandos |
 |---|---|

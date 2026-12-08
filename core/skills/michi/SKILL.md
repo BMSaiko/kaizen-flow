@@ -28,7 +28,7 @@ effort: low
 | 11 | Reflect | `/reflect final` | A/B/C proposto; o {{userName}} aplica | {{userName}} |
 | 12 | Commit | `/commit-msg` → `/commit` | `COMMIT_*.md` aprovado | {{userName}} |
 
-Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carrega; o hook `skill-fase-aviso.py` avisa). **2b Spike** (só com `spike: incerto`): `michi-orquestracao.md`, `michi-spike.md`.
+Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carrega; o hook `kf skill-fase-aviso` avisa). **2b Spike** (só com `spike: incerto`): `michi-orquestracao.md`, `michi-spike.md`.
 
 `skip <fase>` salta a fase (`skip auditar|review`; nunca os gates). SP completo: `kf sp-fechar <slug>` com `## Prova de done`. Nunca omitir `PRÓXIMO FILHO`/`ÚLTIMO FILHO`: manual = `AskUserQuestion`, auto = sem perguntar (`kf sp-fechar --next` abre o próximo; a mãe fecha com todos os filhos Done, numa worktree `michi-lifecycle.md` §Fecho).
 
