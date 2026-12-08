@@ -1,4 +1,4 @@
-"""Motor único do SP: parse/rewrite do frontmatter e carregamento dos scripts com hífen."""
+"""Motor único do SP: parse/rewrite do frontmatter, leitura e `relocate`."""
 import sys
 from pathlib import Path
 
@@ -163,108 +163,23 @@ def test_precedencia_sp_metodo_pergunta(tmp_path):
     assert ke.precisa_perguntar({}, "merge", tmp_path, "agent/x") is True
 
 
-def test_load_procura_irmao_no_sys_path(tmp_path, monkeypatch):
-    """Peça só do repo ligado (sb-agent.py) não está ao lado do motor (symlink): load acha-a no sys.path."""
-    (tmp_path / "so_do_repo.py").write_text("VALOR = 7\n", encoding="utf-8")
-    monkeypatch.syspath_prepend(str(tmp_path))
-    assert ke.load("so_do_repo").VALOR == 7
-    with pytest.raises(FileNotFoundError):
-        ke.load("nao_existe_em_lado_nenhum")
-
-
-def test_load_usa_pasta_do_argv0(tmp_path, monkeypatch):
-    """Com `-I` o sys.path não tem a pasta do script ligado: sys.argv[0] (sem resolver) serve."""
-    (tmp_path / "so_do_argv.py").write_text("VALOR = 9\n", encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", [str(tmp_path / "script-ligado")])
-    assert ke.load("so_do_argv").VALOR == 9
-
-
-def test_load_prefere_o_irmao_de_quem_chama(tmp_path, monkeypatch):
-    """Repo ligado por symlink: o irmão do chamador ganha do do motor — a `DEFAULT_ROOT` dele é a do projeto."""
-    motor, chamador = tmp_path / "motor", tmp_path / "repo" / "scripts"
-    chamador.mkdir(parents=True)
-    motor.mkdir()
-    (motor / "irmao_do_motor.py").write_text("ORIGEM = \"motor\"\n", encoding="utf-8")
-    (chamador / "irmao_do_motor.py").write_text("ORIGEM = \"chamador\"\n", encoding="utf-8")
-    monkeypatch.setattr(ke, "HERE", motor)
-    monkeypatch.setattr(sys, "argv", [str(chamador / "script-ligado")])
-    assert ke.load("irmao_do_motor").ORIGEM == "chamador"
-
-
-def test_load_irmao_so_no_motor_continua_a_carregar_do_motor(tmp_path, monkeypatch):
-    """Sem irmão no chamador (clone a correr os seus próprios testes), o motor serve na mesma."""
-    motor = tmp_path / "motor"
-    motor.mkdir()
-    (motor / "so_do_motor.py").write_text("VALOR = 11\n", encoding="utf-8")
-    monkeypatch.setattr(ke, "HERE", motor)
-    monkeypatch.setattr(sys, "argv", [str(tmp_path / "repo" / "scripts" / "script-ligado")])
-    assert ke.load("so_do_motor").VALOR == 11
-
-
 def test_forbidden_delegates_to_kf():
     assert ke.forbidden("git push --force") == "--force"
     assert ke.forbidden("ls") is None
 
 
+def test_autorizacoes_usam_o_carregador(tmp_path, monkeypatch):
+    """`autorizacoes` deixa de depender do `load` do motor: vai buscá-lo ao `kaizen_loader`."""
+    import kaizen_loader
 
-def _script_file(tmp_path, nome="meu-script.py", corpo="VALOR = 1\n"):
-    p = tmp_path / nome
-    p.write_text(corpo, encoding="utf-8")
-    return p
+    chamado: list[str] = []
+    carregar_original = kaizen_loader.load
 
+    def falso_carregar(nome: str):
+        chamado.append(nome)
+        return carregar_original(nome)
 
-def test_carrega_script_com_hifen_e_regista(tmp_path):
-    p = _script_file(tmp_path)
-    try:
-        m = ke.load_path(p)
-        assert m.VALOR == 1
-        assert sys.modules["meu_script"] is m
-    finally:
-        sys.modules.pop("meu_script", None)
-
-
-def test_segunda_chamada_devolve_o_mesmo_objeto(tmp_path):
-    p = _script_file(tmp_path)
-    try:
-        assert ke.load_path(p) is ke.load_path(p)
-    finally:
-        sys.modules.pop("meu_script", None)
-
-
-def test_nome_explicito(tmp_path):
-    p = _script_file(tmp_path)
-    try:
-        m = ke.load_path(p, "outro_nome")
-        assert sys.modules["outro_nome"] is m
-    finally:
-        sys.modules.pop("outro_nome", None)
-
-
-def test_sem_registar_nao_toca_em_sys_modules(tmp_path):
-    p = _script_file(tmp_path)
-    m = ke.load_path(p, register=False)
-    assert m.VALOR == 1
-    assert "meu_script" not in sys.modules
-
-
-def test_fresco_reexecuta(tmp_path):
-    p = _script_file(tmp_path)
-    try:
-        a = ke.load_path(p)
-        b = ke.load_path(p, fresh=True)
-        assert a is not b
-        assert sys.modules["meu_script"] is b
-    finally:
-        sys.modules.pop("meu_script", None)
-
-
-def test_caminho_inexistente_da_mensagem_clara(tmp_path):
-    with pytest.raises(FileNotFoundError, match="nao-existe.py"):
-        ke.load_path(tmp_path / "nao-existe.py")
-
-
-def test_erro_no_modulo_nao_deixa_nome_registado(tmp_path):
-    p = _script_file(tmp_path, "parte-se.py", "raise RuntimeError('x')\n")
-    with pytest.raises(RuntimeError):
-        ke.load_path(p)
-    assert "parte_se" not in sys.modules
+    monkeypatch.setattr(kaizen_loader, "load", falso_carregar)
+    fm = {"commit": "auto", "push": "auto", "pr": "auto"}
+    assert ke.autorizacoes(fm, tmp_path, "agent/x")["commit"] == "auto"
+    assert chamado == ["kaizen_config"]

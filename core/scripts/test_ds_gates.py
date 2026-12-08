@@ -8,7 +8,7 @@ import struct
 import zlib
 from pathlib import Path
 
-from kaizen_engine import load_path
+from kaizen_loader import load_path
 
 AQUI = Path(__file__).resolve().parent
 ds_verify = load_path(AQUI / "ds-verify.py")

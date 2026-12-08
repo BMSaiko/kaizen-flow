@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from kaizen_engine import load_path
+from kaizen_loader import load_path
 
 AQUI = Path(__file__).resolve().parent
 ds_core = load_path(AQUI / "ds_core.py", "ds_core")

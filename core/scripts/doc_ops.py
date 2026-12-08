@@ -14,8 +14,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 import kaizen_engine  # noqa: E402
+import kaizen_loader  # noqa: E402
 
-_kc = kaizen_engine.load("kaizen_config")
+_kc = kaizen_loader.load("kaizen_config")
 REPO = Path(os.path.abspath(__file__)).parent.parent
 
 TYPES = ("dr", "dp")

@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
 sys.path.insert(0, str(__import__('pathlib').Path(__import__("os").path.abspath(__file__)).parent))
-from kaizen_engine import load_path  # noqa: E402
+from kaizen_loader import load_path  # noqa: E402
 from painel_backend import run_hidden  # noqa: E402
 
 REL = Path("knowledge/infra/reports/sp-metricas.md")

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from kaizen_engine import load_path  # noqa: E402
+from kaizen_loader import load_path  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parent / "modelos.py"
 

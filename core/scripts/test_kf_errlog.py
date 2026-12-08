@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from kaizen_engine import load_path  # noqa: E402
+from kaizen_loader import load_path  # noqa: E402
 
 kf_errlog = load_path(Path(__file__).with_name("kf_errlog.py"), "kf_errlog", fresh=True)
 

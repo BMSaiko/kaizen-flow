@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from kaizen_engine import load_path  # noqa: E402
+from kaizen_loader import load_path  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 

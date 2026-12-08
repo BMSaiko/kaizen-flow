@@ -10,6 +10,7 @@ handoff_spawn.py
 herdr-spike-agent.py
 kaizen_config.py
 kaizen_engine.py
+kaizen_loader.py
 kf-bench.py
 kf_errlog.py
 kf_erros.py

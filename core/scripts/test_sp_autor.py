@@ -20,7 +20,7 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 import sp_painel_estado as pe  # noqa: E402
-from kaizen_engine import load_path  # noqa: E402
+from kaizen_loader import load_path  # noqa: E402
 
 sa = load_path(SCRIPTS / "sp-autor.py", "sp_autor_carac", register=False, fresh=True)
 

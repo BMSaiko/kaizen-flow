@@ -61,8 +61,8 @@ def hook(stdin_text: str, folder: str | Path, now: float | None = None) -> str:
 
 def _default_dir() -> Path:
     sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
-    import kaizen_engine  # noqa: E402
-    return Path(kaizen_engine.load("kaizen_config").sp_root(Path(os.path.abspath(__file__)).parent.parent)) / "handoffs"
+    import kaizen_loader  # noqa: E402
+    return Path(kaizen_loader.load("kaizen_config").sp_root(Path(os.path.abspath(__file__)).parent.parent)) / "handoffs"
 
 
 def main() -> int:

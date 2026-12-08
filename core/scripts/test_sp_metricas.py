@@ -1,7 +1,7 @@
 """Testes de scripts/sp-metricas.py (e2e em diretório temporário)."""
 import sys
 from pathlib import Path
-from kaizen_engine import load_path  # noqa: E402
+from kaizen_loader import load_path  # noqa: E402
 
 load_path(Path(__file__).parent / "sp-metricas.py", "sp_metricas", fresh=True)
 sp_metricas = sys.modules["sp_metricas"]

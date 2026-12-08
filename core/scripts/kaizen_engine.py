@@ -1,8 +1,8 @@
-"""Motor único do SP: frontmatter (parse/rewrite), leitura do SP (`bloco`/`campos`/`seccao`/`ler`) e carregamento dos scripts com hífen.
+"""Motor único do SP: frontmatter (parse/rewrite), leitura do SP (`bloco`/`campos`/`seccao`/`ler`) e `relocate`.
 
-Os scripts `sp-*` importam isto em vez de repetirem parsers e `importlib`.
+Os scripts `sp-*` importam isto em vez de repetirem parsers. O carregamento dos `.py` com hífen vive no `kaizen_loader`.
 
-Uso: módulo importado pelos scripts sp-* (`kaizen_engine.load(nome)`); sem execução direta
+Uso: módulo importado pelos scripts sp-* (`kaizen_engine.ler(caminho)`); sem execução direta
 rc: n/a
 """
 from pathlib import Path as _P
@@ -18,60 +18,10 @@ from functools import lru_cache
 from collections.abc import Callable, Mapping
 from os import PathLike
 from pathlib import Path
-from types import ModuleType
 
 HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
-import importlib.util  # noqa: E402
-
-
-def _pastas_irmaos() -> list[Path]:
-    """Onde procurar os irmãos: primeiro o `scripts/` de quem chama, depois o `sys.path`, por último o do motor.
-
-    A pasta de `sys.argv[0]` sem `.resolve()`: num repo ligado é o `scripts/` dele (symlink do motor), e é essa
-    a raiz que os irmãos expõem (`DEFAULT_ROOT`). O `sys.path` já leva HERE, daí vir depois do chamador.
-    """
-    entrada = os.path.dirname(os.path.abspath(sys.argv[0])) if sys.argv and sys.argv[0] else ""
-    return [Path(d) for d in [entrada, *sys.path] if d] + [HERE]
-
-
-def load(name: str) -> ModuleType:
-    """Carrega `scripts/<name>.py` (nome com hífen incluído) uma só vez por processo, preferindo o irmão de quem chama."""
-    ficheiro = f"{name}.py"
-    alvo = next((p / ficheiro for p in _pastas_irmaos() if (p / ficheiro).is_file()), HERE / ficheiro)
-    return load_path(alvo, name.replace("-", "_"))
-
-
-def load_path(path: str | PathLike[str], name: str | None = None, *, register: bool = True, fresh: bool = False) -> ModuleType:
-    """Carrega o ficheiro `path` como módulo (nomes com hífen não se importam).
-
-    `name`: nome em `sys.modules` (omissão: o nome do ficheiro com `-` trocado por `_`).
-    `register`: põe o módulo em `sys.modules` antes de o executar; se falhar, o nome volta ao que era (EC-013).
-    `fresh`: volta a executar mesmo que o nome já esteja registado; sem isto, o módulo registado é reutilizado.
-    """
-    target = Path(path)
-    if not target.is_file():
-        raise FileNotFoundError(f"script não encontrado: {target}")
-    name = name or target.stem.replace("-", "_")
-    if register and not fresh and name in sys.modules:
-        return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, target)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"não é um módulo Python: {target}")
-    mod = importlib.util.module_from_spec(spec)
-    previous = sys.modules.get(name)
-    if register:
-        sys.modules[name] = mod
-    try:
-        spec.loader.exec_module(mod)
-    except BaseException:
-        if register:
-            if previous is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = previous
-        raise
-    return mod
+import kaizen_loader  # noqa: E402
 
 
 def relocate(src: str | PathLike[str], dst: str | PathLike[str]) -> None:
@@ -237,7 +187,7 @@ def autorizacoes(fm: Mapping[str, str], repo: str | PathLike[str] | None = None,
     """Autorizações commit/push/pr efetivas: frontmatter do SP > método do projeto (com guarda do ramo principal) > `pergunta`."""
     base: Mapping[str, str] = {}
     if repo is not None:
-        cfg = load("kaizen_config")
+        cfg = kaizen_loader.load("kaizen_config")
         base = cfg.metodo_autorizacoes(repo, _ramo(repo) if ramo is None else ramo) or {}
     return {k: fm.get(k) or base.get(k, "pergunta") for k in ("commit", "push", "pr")}
 
