@@ -1363,12 +1363,30 @@ fn erro_uso(msg: &str) -> u8 {
 pub fn run(args: &[String]) -> u8 {
     let Some(cmd) = args.first() else {
         eprintln!(
-            "uso: kf sb-worktree <ensure|merge|finish|clean|clean-all|report|needs|slug-of> ..."
+            "uso: kf sb-worktree <ensure|merge|finish|clean|clean-all|target-prune|report|needs|slug-of> ..."
         );
         return 2;
     };
     let rest = &args[1..];
     match cmd.as_str() {
+        "target-prune" => {
+            let repo = match cli::valor(rest, "--repo") {
+                Some(r) => PathBuf::from(r),
+                None => {
+                    match toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+                    {
+                        Ok(r) => r,
+                        Err(e) => return erro_uso(&e.0),
+                    }
+                }
+            };
+            let days = cli::valor(rest, "--days")
+                .and_then(|d| d.parse::<u64>().ok())
+                .unwrap_or(3);
+            let report = crate::target_prune::prune(&repo, days, cli::tem(rest, "--yes"));
+            println!("{}", report.lines.join("\n"));
+            0
+        }
         "needs" => {
             let falta = needs(&cli::posicionais(rest));
             println!("{}", falta.join("\n"));
