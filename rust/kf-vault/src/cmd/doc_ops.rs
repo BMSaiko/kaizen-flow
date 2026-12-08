@@ -1,5 +1,4 @@
 //! Operações sobre DRs/DPs (listar e mover entre TODO/Doing/Done).
-//! Porta do `doc_ops.py` apagado (ADR 0013).
 
 use std::path::{Path, PathBuf};
 
