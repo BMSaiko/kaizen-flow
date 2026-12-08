@@ -13,7 +13,7 @@ from test_parity import ROOT, _kf_bin
 HERE = Path(__file__).resolve().parent
 FIX = HERE / "fixtures" / "golden-kf-engine"
 GRUPOS = ["frontmatter-lines", "frontmatter", "campos", "bloco", "seccao", "list", "permitir", "autorizacoes", "precisa", "relocate"]
-MINIMOS = {"frontmatter": 12, "frontmatter-lines": 12, "campos": 12, "bloco": 12, "seccao": 10, "list": 6,
+CONTAGENS = {"frontmatter": 12, "frontmatter-lines": 12, "campos": 12, "bloco": 12, "seccao": 10, "list": 6,
            "permitir": 5, "autorizacoes": 24, "precisa": 24, "relocate": 1}
 
 pytestmark = pytest.mark.skipif(not (ROOT / "package.json").is_file(), reason="layout do kaizen-flow ausente")
@@ -38,7 +38,7 @@ def test_matriz_completa_e_sem_nomes_repetidos():
 @pytest.mark.parametrize("grupo", GRUPOS)
 def test_grupo_congela_a_matriz(grupo):
     nomes = [c["name"] for c in _casos() if _grupo(c["name"]) == grupo]
-    assert len(nomes) == MINIMOS[grupo], nomes
+    assert len(nomes) == CONTAGENS[grupo], nomes
     assert len(set(nomes)) == len(nomes), nomes
 
 

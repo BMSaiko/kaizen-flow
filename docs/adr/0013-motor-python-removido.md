@@ -16,6 +16,7 @@ Estado: aceite (2026-12-08, autorização explícita do BMS no SP `kaizenflow-po
 
 ## Consequências
 - `docs/rust-migracao.md`: `kaizen_engine.py` e `doc_ops.py` passam a `rust` (sha `-`, precedente `handoff.py`/`handoff_resume.py`); `python_legado.txt` e `strict_modules.txt` perdem as duas linhas.
+- `core/scripts/python_portado.txt` não lista ficheiros apagados (`test_portado_coerente` exige que o `.py` exista em `core/scripts`): a remoção fica registada em `testes_aposentados.txt` e na tabela de `docs/rust-migracao.md`.
 - `docs/contratos-orquestracao.md` e `CONTRIBUTING.md`: as referências ao motor passam ao `kf engine`/`kaizen_loader`; `architecture.svg` regenerado.
 - O ADR 0009 e o 0011 não são reescritos (históricos): a emenda é esta entrada.
 - `kaizen_loader.py` é agora o único ponto de import partilhado em `core/scripts`; `test_kaizen_loader.py::test_motor_apagado_sem_importadores` nega a existência do motor e a ausência de importadores.
