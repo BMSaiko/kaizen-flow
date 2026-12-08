@@ -1,0 +1,19 @@
+{
+ "args": [
+  "bloco",
+  "--file",
+  "{root}/in.md",
+  "--json"
+ ],
+ "files": {
+  "in.md": "---\na: \"x\" # c\nb: 'y'\nc: #so comentario\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "in.md": "2d2d2d0a613a20227822202320630a623a202779270a633a2023736f20636f6d656e746172696f0a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":\"a: \\\"x\\\" # c\\nb: 'y'\\nc: #so comentario\"}\n"
+ },
+ "name": "038-bloco-comentario_aspas"
+}

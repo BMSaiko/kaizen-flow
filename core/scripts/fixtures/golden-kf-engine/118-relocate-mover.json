@@ -1,0 +1,21 @@
+{
+ "args": [
+  "relocate",
+  "--src",
+  "{root}/a.md",
+  "--dst",
+  "{root}/x/b.md",
+  "--json"
+ ],
+ "files": {
+  "a.md": "t"
+ },
+ "golden": {
+  "ficheiros": {
+   "x/b.md": "74"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":null}\n"
+ },
+ "name": "118-relocate-mover"
+}

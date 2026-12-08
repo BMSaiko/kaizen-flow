@@ -1,0 +1,21 @@
+{
+ "args": [
+  "precisa",
+  "--file",
+  "{root}/sp.md",
+  "--acao",
+  "merge",
+  "--json"
+ ],
+ "files": {
+  "sp.md": "---\nslug: x\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "sp.md": "2d2d2d0a736c75673a20780a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":true}\n"
+ },
+ "name": "113-precisa-vazio-merge"
+}

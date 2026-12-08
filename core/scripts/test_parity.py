@@ -130,6 +130,13 @@ def test_correr_conteudo_env_e_args():
     assert (rc, out.strip()) == (0, "v z")
 
 
+def test_args_substituem_o_diretorio_do_caso_em_ambos_os_lados():
+    cmd = [sys.executable, "-c", "import sys;print(open(sys.argv[1]).read(), end='')"]
+    caso = {"args": ["{root}/in.txt"], "files": {"in.txt": "dados"}}
+    assert parity._run(cmd, caso)["stdout"] == "dados"
+    assert parity.correr_conteudo(cmd, caso)[1] == "dados"
+
+
 def test_run_golden_escolhe_o_formato_pela_chave_do_golden():
     cmd = [sys.executable, "-c", "print('a')"]
     caso = {"name": "c", "args": [], "golden": parity.conteudo_golden(cmd, {"args": []})}

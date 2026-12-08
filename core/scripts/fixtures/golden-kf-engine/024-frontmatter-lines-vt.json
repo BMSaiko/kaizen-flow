@@ -1,0 +1,19 @@
+{
+ "args": [
+  "frontmatter-lines",
+  "--file",
+  "{root}/in.md",
+  "--json"
+ ],
+ "files": {
+  "in.md": "---\na: x\u000by: 2\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "in.md": "2d2d2d0a613a20780b793a20320a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":[\"a: x\",\"y: 2\"]}\n"
+ },
+ "name": "024-frontmatter-lines-vt"
+}

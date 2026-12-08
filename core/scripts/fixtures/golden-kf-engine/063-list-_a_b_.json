@@ -1,0 +1,15 @@
+{
+ "args": [
+  "list",
+  "--valor",
+  " [ , a,, b ] ",
+  "--json"
+ ],
+ "files": {},
+ "golden": {
+  "ficheiros": {},
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":[\"[\",\"a\",\"b ]\"]}\n"
+ },
+ "name": "063-list-_a_b_"
+}

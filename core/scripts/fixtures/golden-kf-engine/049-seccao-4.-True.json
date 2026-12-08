@@ -1,0 +1,21 @@
+{
+ "args": [
+  "seccao",
+  "--file",
+  "{root}/s.md",
+  "--titulo",
+  "4.",
+  "--json"
+ ],
+ "files": {
+  "s.md": "# T\n\n## 4. Criterios\n- a\n\n## Progresso\nfeito\n##x\n## Fim"
+ },
+ "golden": {
+  "ficheiros": {
+   "s.md": "2320540a0a232320342e20437269746572696f730a2d20610a0a23232050726f67726573736f0a666569746f0a2323780a23232046696d"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":\"- a\\n\\n\"}\n"
+ },
+ "name": "049-seccao-4.-True"
+}

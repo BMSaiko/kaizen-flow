@@ -1,0 +1,25 @@
+{
+ "args": [
+  "autorizacoes",
+  "--file",
+  "{root}/sp.md",
+  "--repo",
+  "{root}/repo",
+  "--ramo",
+  "agent/x",
+  "--json"
+ ],
+ "files": {
+  "repo/kaizen.config.json": "{\"desenvolvimento\": {\"metodo\": \"direto\"}}",
+  "sp.md": "---\ncommit: nunca\nmerge: auto\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "repo/kaizen.config.json": "7b22646573656e766f6c76696d656e746f223a207b226d65746f646f223a202264697265746f227d7d",
+   "sp.md": "2d2d2d0a636f6d6d69743a206e756e63610a6d657267653a206175746f0a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":{\"commit\":\"nunca\",\"push\":\"pergunta\",\"pr\":\"pergunta\"}}\n"
+ },
+ "name": "085-autorizacoes-commit_nunca-agent_x-direto"
+}

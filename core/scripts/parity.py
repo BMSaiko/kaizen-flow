@@ -4,7 +4,7 @@
 Contrato comparado: rc, stdout e ficheiros tocados (criados/alterados/apagados) numa cópia
 temporária do diretório do caso. Caso = {"name", "args", "files": {rel: texto}, "files_bytes": {rel: hex}, "stdin", "env": {VAR: valor}, "compare_stderr": bool}
 (`compare_stderr: true` compara também o stderr; omitido, só rc, stdout e ficheiros)
-(`{root}` nos valores de `env` = a pasta temporária do caso; fundido sobre o ambiente atual).
+(`{root}` nos valores de `env` e em `args` = a pasta temporária do caso; fundido sobre o ambiente atual).
 Uso:
   python -I core/scripts/parity.py --py "<cmd>" --rs "<cmd>" <caso.json|pasta>...
 rc: 0 todos iguais, 1 algum diverge (com o diff)
@@ -44,7 +44,8 @@ def _run(cmd: Sequence[str], case: dict[str, Any], forca_python: bool = False) -
         if forca_python:
             base["KF_RS"] = "0"
         env = {**base, **{k: v.replace("{root}", str(root)) for k, v in case.get("env", {}).items()}}
-        r = run_hidden([*cmd, *case.get("args", [])], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, encoding="utf-8", env=env)
+        args = [a.replace("{root}", str(root)) for a in case.get("args", [])]
+        r = run_hidden([*cmd, *args], cwd=root, input=case.get("stdin", ""), capture_output=True, text=True, encoding="utf-8", env=env)
         after = _snapshot(root)
     touched = sorted(k for k in {*before, *after} if before.get(k) != after.get(k))
     res = {"rc": r.returncode, "stdout": r.stdout.replace(str(root), "<root>"), "touched": touched}
@@ -140,8 +141,9 @@ def correr_conteudo(cmd: Sequence[str], case: dict[str, Any]) -> tuple[int, str,
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_bytes(texto.encode("utf-8"))
         env = {**os.environ, **{k: v.replace("{root}", str(raiz)) for k, v in case.get("env", {}).items()}}
+        args = [a.replace("{root}", str(raiz)) for a in case["args"]]
         stdin = case.get("stdin")
-        r = run_hidden([*cmd, *case["args"]], cwd=raiz, capture_output=True, env=env,
+        r = run_hidden([*cmd, *args], cwd=raiz, capture_output=True, env=env,
                            input=stdin.encode("utf-8") if stdin is not None else None)
         ficheiros = {p.relative_to(raiz).as_posix(): p.read_bytes() for p in sorted(raiz.rglob("*")) if p.is_file()}
         saida = r.stdout.decode("utf-8", "replace").replace(str(raiz), "<raiz>")

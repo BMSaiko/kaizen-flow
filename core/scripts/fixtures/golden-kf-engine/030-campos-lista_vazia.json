@@ -1,0 +1,19 @@
+{
+ "args": [
+  "campos",
+  "--file",
+  "{root}/in.md",
+  "--json"
+ ],
+ "files": {
+  "in.md": "---\nl: []\nm: [ , a,, b ]\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "in.md": "2d2d2d0a6c3a205b5d0a6d3a205b202c20612c2c2062205d0a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":{\"l\":\"[]\",\"m\":\"[ , a,, b ]\"}}\n"
+ },
+ "name": "030-campos-lista_vazia"
+}
