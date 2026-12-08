@@ -1,0 +1,15 @@
+{
+ "args": [
+  "list",
+  "--valor",
+  "x",
+  "--json"
+ ],
+ "files": {},
+ "golden": {
+  "ficheiros": {},
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":[\"x\"]}\n"
+ },
+ "name": "064-list-x"
+}

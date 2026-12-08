@@ -1,0 +1,25 @@
+{
+ "args": [
+  "autorizacoes",
+  "--file",
+  "{root}/sp.md",
+  "--repo",
+  "{root}/repo",
+  "--ramo",
+  "agent/x",
+  "--json"
+ ],
+ "files": {
+  "repo/kaizen.config.json": "{\"desenvolvimento\": {\"metodo\": \"worktree-merge\"}}",
+  "sp.md": "---\nslug: x\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "repo/kaizen.config.json": "7b22646573656e766f6c76696d656e746f223a207b226d65746f646f223a2022776f726b747265652d6d65726765227d7d",
+   "sp.md": "2d2d2d0a736c75673a20780a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":{\"commit\":\"auto\",\"push\":\"nunca\",\"pr\":\"nunca\"}}\n"
+ },
+ "name": "081-autorizacoes-vazio-agent_x-worktree-merge"
+}

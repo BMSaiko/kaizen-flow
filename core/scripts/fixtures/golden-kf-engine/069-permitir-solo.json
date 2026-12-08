@@ -1,0 +1,15 @@
+{
+ "args": [
+  "permitir",
+  "--valor",
+  "solo",
+  "--json"
+ ],
+ "files": {},
+ "golden": {
+  "ficheiros": {},
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":[\"solo\"]}\n"
+ },
+ "name": "069-permitir-solo"
+}

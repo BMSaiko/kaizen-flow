@@ -1,0 +1,21 @@
+{
+ "args": [
+  "precisa",
+  "--file",
+  "{root}/sp.md",
+  "--acao",
+  "git push --force",
+  "--json"
+ ],
+ "files": {
+  "sp.md": "---\ncommit: auto\npush: auto\npr: auto\nmerge: auto\npermitir: ls; cargo test\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "sp.md": "2d2d2d0a636f6d6d69743a206175746f0a707573683a206175746f0a70723a206175746f0a6d657267653a206175746f0a7065726d697469723a206c733b20636172676f20746573740a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":true}\n"
+ },
+ "name": "109-precisa-tudo_auto-git_push_--force"
+}

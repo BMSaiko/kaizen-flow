@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-from kaizen_engine import load_path
+from kaizen_loader import load_path
 
 od = load_path(Path(__file__).resolve().parent / "open-doc.py", "open_doc", fresh=True)
 

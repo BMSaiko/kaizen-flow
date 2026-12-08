@@ -5,12 +5,12 @@ Matriz de fluxos do kaizen-flow × harness (claude vs pi). Estado: `ok`, `parcia
 | Fluxo | claude | pi | Causa / evidência |
 |---|---|---|---|
 | `michi` | ok | parcial | pi tem skill `michi`; hooks `Stop`/`SessionStart` não correm no pi (sem `ask-guard`, `context-guard`); `michi --auto` testa OK |
-| painéis paralelos | ok | parcial | Painéis abertos por `handoff_spawn.py` sobre os backends de `painel_backend.py` (estado em `sp_painel_estado.py`); falta integração nativa de painel WezTerm/tmux |
+| painéis paralelos | ok | parcial | Painéis por SP abertos por `kf sp-handoff --spawn` (`handoff_spawn.rs`) sobre os backends de `painel_backend.py` (estado em `sp_painel_estado.py`); falta integração nativa de painel WezTerm/tmux |
 | `kaizen-sync` | ok | falta | Script `kaizen-sync` usa `git` e `rsync`; corre no pi mas sem hooks de validação |
 | `commit` | ok | falta | `kf auto-commit` corre; hooks `PreToolUse` (guards) não correm no pi |
 | `pr` | ok | falta | `kf pr-fechar`/`kf pr-corpo` correm; sem hooks de validação |
 | `release` | ok | falta | `kf release` corre; sem hooks de validação |
-| `resume` | ok | falta | `handoff_spawn.py`/`kf handoff` correm; `Stop` hook não corre |
+| `resume` | ok | falta | `kf sp-handoff --spawn`/`kf handoff` correm; `Stop` hook não corre |
 | `hooks` | ok | falta | Hooks `PreToolUse`, `SessionStart`, `Stop` **não existem** no pi; `kf context-guard` só avisos + steer do handoff (não bloqueia) |
 | `handoff` | ok | ok | `kf handoff --agent pi` envia `/new` + prompt; modelo mantido via `kf-context.ts` |
 | `modelos` | ok | ok | `modelos.resolve_model` suporta `openrouter:free:<id>`, `basalt:kf-*`; `pi_cmd` devolve `["pi","--provider",p,"--model",m]` |

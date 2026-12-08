@@ -1,0 +1,19 @@
+{
+ "args": [
+  "bloco",
+  "--file",
+  "{root}/in.md",
+  "--json"
+ ],
+ "files": {
+  "in.md": ""
+ },
+ "golden": {
+  "ficheiros": {
+   "in.md": ""
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":\"\"}\n"
+ },
+ "name": "047-bloco-vazio"
+}

@@ -1,5 +1,4 @@
 //! Operações sobre DRs/DPs (listar e mover entre TODO/Doing/Done).
-//! Referência: `scripts/doc_ops.py`.
 
 use std::path::{Path, PathBuf};
 
@@ -237,7 +236,7 @@ pub fn move_doc(root: &Path, kind: &str, slug: &str, dest: &str) -> Result<Strin
     Ok(format!("{slug}: {atual} → {target} ({dst_rel})"))
 }
 
-/// `kaizen_engine.relocate`: `git mv` se rastreado, senão `rename`.
+/// Relocalizar um documento: `git mv` se rastreado, senão `rename`.
 fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
     if let Some(parent) = dst.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;

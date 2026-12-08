@@ -95,7 +95,7 @@ fn sem_comentario(v: &str) -> &str {
     v
 }
 
-/// `kaizen_engine.frontmatter`: campos sem comentários `# ...` nem aspas; sem frontmatter `{}`.
+/// Frontmatter: campos sem comentários `# ...` nem aspas; sem frontmatter `{}`.
 pub fn frontmatter(texto: &str) -> Map<String, Value> {
     let mut fm = Map::new();
     let linhas = splitlines(texto);
@@ -217,7 +217,7 @@ fn py_str(v: &Value) -> String {
     }
 }
 
-/// `kaizen_engine.rewrite_fields`: devolve os bytes reescritos ou a mensagem de erro.
+/// Reescreve campos do frontmatter: devolve os bytes reescritos ou a mensagem de erro.
 pub fn rewrite_fields(raw: &[u8], campos: &Map<String, Value>) -> Result<Vec<u8>, String> {
     let texto = std::str::from_utf8(raw).map_err(|e| format!("utf-8: {e}"))?;
     let mut linhas: Vec<String> = splitlines_keep(texto)

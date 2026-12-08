@@ -95,12 +95,15 @@ core/scripts/test_kaizen_config.py = 26  # casos do kf_shim e do sp-list.py remo
 core/scripts/test_kf_doc_parity.py = 2  # caso Python-vs-Rust removido com os .py
 core/scripts/test_kf_version.py = 3  # kf_version.py apagado
 tests/kf-dispatch.test.js = 13  # fallback Python e sp-list.py removidos
-core/scripts/test_sp_carregar.py  # sp_carregar apagado: os 7 testes vivem em test_kaizen_engine.py (load_path)
-core/scripts/test_kaizen_engine.py = 42  # sp_indice removido
+core/scripts/test_sp_carregar.py  # sp_carregar apagado: os 7 testes vivem em test_kaizen_loader.py (load_path)
+core/scripts/test_kaizen_engine.py  # kaizen_engine.py apagado (ADR 0013): contrato congelado em test_kf_engine_golden.py + fixtures/golden-kf-engine/, load_path em test_kaizen_loader.py
 core/scripts/test_sp_envelhecer.py = 8  # plano em Rust (kf sp-envelhecer-plan)
 core/scripts/test_sp_list.py  # sp-list.py apagado: paridade em rust/kf/tests/sp_list_parity.rs e sp_list.rs
 core/scripts/test_sp_indice.py  # sp_indice apagado
 core/scripts/test_sp_organize.py  # sp-organize.py apagado: 10 testes Rust
 core/scripts/test_michi_tree_close.py  # coberto por sp_list_parity.rs (tree-closed)
-core/scripts/test_sp_leitura.py  # sp_leitura apagado: a leitura vive no kaizen_engine e os testes estão em test_kaizen_engine.py
+core/scripts/test_sp_leitura.py  # sp_leitura apagado: a leitura vive no `kf engine` e a matriz está congelada em test_kf_engine_golden.py
 core/scripts/test_subprocess_roteado.py = 16  # teste do sp-envelhecer-plan saiu com o .py (kf sp-envelhecer, 16 testes Rust)
+core/scripts/test_handoff_autoconsumo.py  # handoff_resume.py apagado: coberto por rust/kf-vault/src/cmd/handoff_resume.rs (7 testes) e loop_state.rs (resume_order)
+core/scripts/test_handoff_spawn.py = 11  # spawn podado: coberto por rust/kf-vault/src/cmd/handoff_spawn.rs (20 testes); ficam as primitivas de painel e o EC-017
+core/scripts/test_kf_engine_paridade.py  # kaizen_engine.py apagado (ADR 0013): a paridade py-vs-kf passa a contrato congelado em test_kf_engine_golden.py + fixtures/golden-kf-engine/ (118 casos)

@@ -1,0 +1,15 @@
+{
+ "args": [
+  "permitir",
+  "--valor",
+  "a; b",
+  "--json"
+ ],
+ "files": {},
+ "golden": {
+  "ficheiros": {},
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":[\"a\",\"b\"]}\n"
+ },
+ "name": "065-permitir-a_b"
+}

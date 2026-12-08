@@ -1,0 +1,19 @@
+{
+ "args": [
+  "bloco",
+  "--file",
+  "{root}/in.md",
+  "--json"
+ ],
+ "files": {
+  "in.md": "---\nurl: http://x:80/y\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "in.md": "2d2d2d0a75726c3a20687474703a2f2f783a38302f790a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":\"url: http://x:80/y\"}\n"
+ },
+ "name": "040-bloco-dois_pontos"
+}

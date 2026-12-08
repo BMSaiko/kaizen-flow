@@ -41,7 +41,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
 | `doc-list.py` | rust | 97a16ff8324e3b5831b9d8fcd1c5a58f919f3966413572ab75037cb2fb5867c3 | portado em `kf doc-list` (crate `kf-doc`, paridade 17 casos); `KF_RS=doc-list`; só com `--root`; `.py` é shim `kf_shim` |
 | `doc-move.py` | rust | acf17d45dcaab74411bb4d3b1f3bdd21b2c975f86f25344e7f6a6508f0c82ba8 | portado em `kf doc-move` (crate `kf-doc`, paridade 18 casos); `KF_RS=doc-move`; só com `--root`; `.py` é shim `kf_shim` |
-| `doc_ops.py` | python |  | biblioteca de sp-list/sp-move `--tipo dr|dp`; coberta por `kf-doc` (`doc-list`/`doc-move`); fica em Python como biblioteca (ADR 0009 §2: módulos quentes importados por Python não se migram) |
+| `doc_ops.py` | rust | - | portado em `kf-doc` (`kf doc-list`/`kf doc-move`) e `kf-vault::cmd::doc_ops` (`relocate`); sem importadores no repo nem no vault, `.py` removido (ADR 0013) |
 | `dr-check.py` | rust | 8f20268766a2f5b1dcf21461d617f1f5d9b39c70db792c0b7d1a09268f16df06 | portado em `kf dr-check` (paridade 17 casos); `KF_RS=dr-check`; `.py` fica como fallback |
 | `ds-export.py` | rust | 02d9ae2ff7f510b845381090a628d4990958fba92ec1940506f93ba0a36aa826 | portado em `kf ds-export` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
 | `ds-init.py` | rust | 05d41804827bd19ec92fe9c265e07ed0d83aac9cf803e001048d6761b6016127 | portado em `kf ds-init` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
@@ -51,11 +51,12 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `ds_core.py` | python |  | biblioteca importada por `ds-verify.py` (`_valores`, `px`); o `kf-ds` tem a sua cópia em Rust; fica em Python enquanto o `ds-verify.py` existir |
 | `handoff.py` | rust | - | portado em `kf handoff` (módulo `kf-vault::cmd::handoff`, envio ao painel em `handoff_pane.rs`); `.py` removido; ver `docs/handoff.md` |
 | `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
-| `handoff_resume.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
-| `handoff_spawn.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
+| `handoff_resume.py` | rust | - | portado em `kf handoff-resume` (módulo `kf-vault::cmd::handoff_resume`, retoma de loop em `loop_state::resume_order`); `.py` removido, o hook chama `kf handoff-resume`; ver `docs/handoff.md` e ADR 0012 |
+| `handoff_spawn.py` | python |  | só primitivas de painel (`_spawn_pane`, `_wait_prompt`, `_send_line`) para `painel_backend` e para o vault; o `spawn` de SPs é do `kf sp-handoff --spawn` (`handoff_spawn.rs`), ver `docs/contratos-orquestracao.md` |
 | `herdr-spike-agent.py` | python |  |  |
 | `kaizen_config.py` | python |  | biblioteca: fica em Python (ADR 0008, emendado pelo 0009); crate `kf-config` serve os comandos `kf`; leitores em caminho quente |
-| `kaizen_engine.py` | python |  | biblioteca: fica em Python (ADR 0009, caminho quente ~0,02 ms vs ~1,5-2 ms/chamada `kf`); crate `kf-engine` + `kf engine` cobre frontmatter, list, permitir, rewrite, autorizacoes, precisa e relocate (paridade em `test_kf_engine_paridade.py`); latência mediana ~1,3 ms por chamada (100 chamadas, `rust/kf/tests/engine_latency.rs`, orçamento ≤5 ms); remoção após os callers saírem de Python; inclui a leitura do SP (`bloco`/`frontmatter`/`campos`/`seccao`/`ler`) do `sp_leitura.py` apagado |
+| `kaizen_engine.py` | rust | - | portado em `kf engine` (crate `kf-engine`: `frontmatter`, `frontmatter-lines`, `campos`, `bloco`, `seccao`, `list`, `permitir`, `rewrite`, `autorizacoes`, `precisa`, `relocate`); `.py` removido (ADR 0013, autorização explícita do BMS 2026-12-08); contrato congelado em `test_kf_engine_golden.py` + `fixtures/golden-kf-engine/` (118 casos); latência mediana ~1,3 ms por chamada (100 chamadas, `rust/kf/tests/engine_latency.rs`, orçamento ≤5 ms); inclui a leitura do SP (`bloco`/`frontmatter`/`campos`/`seccao`/`ler`) do `sp_leitura.py` apagado; o carregador (`load`/`load_path`) vive em `kaizen_loader.py` |
+| `kaizen_loader.py` | python |  | carregador dinâmico de `.py` irmãos (`load`/`load_path`), sem porta Rust possível; morava no `kaizen_engine`, que foi apagado (ADR 0013); partilhado pelo repo ligado e pelo vault (ADR 0009) |
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
 | `kf_errlog.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 22 scripts (`kf_errlog.instalar`) (caminho quente, sem fronteira de processo); sem `KF_RS` |
 | `kf_erros.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 6 módulos (caminho quente, sem fronteira de processo); sem `KF_RS` |
@@ -66,7 +67,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |
 | `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
 | `kf_ship_testes_guard.py` | python |  |  |
-| `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard, handoff e handoff_resume (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
+| `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard e handoff (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
 | `modelos.py` | python |  | biblioteca: fica em Python (ADR 0009); crate `kf-modelos` (`pi_cmd`, `endpoint_env`, `contexto_efetivo`); só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
 | `painel_backend.py` | python |  | orquestração de painéis (subprocess/WezTerm/tmux/herdr/background, ADR 0001); 40+ importadores em caminho quente; fica Python, ver `docs/contratos-orquestracao.md` |
@@ -102,7 +103,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 ## Decisão final da orquestração
 
-`wez` passou a `kf wez` ([ADR 0002](adr/0002-wez.md)). As famílias `painel_backend`, `herdr_*` e o resto de `handoff*` (`handoff_pane`, `handoff_resume`, `handoff_spawn`) ficam em Python; `handoff.py` e `sp-handoff.py` passaram a `kf handoff` e `kf sp-handoff`, o que deixa o [ADR 0005](adr/0005-handoff.md) ultrapassado nessa fronteira; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
+`wez` passou a `kf wez` ([ADR 0002](adr/0002-wez.md)). As famílias `painel_backend`, `herdr_*` e o resto de `handoff*` (`handoff_pane`, `handoff_spawn` reduzido às primitivas de painel) ficam em Python; `handoff_resume.py` passou a `kf handoff-resume` e foi removido (ADR 0012); `handoff.py` e `sp-handoff.py` passaram a `kf handoff` e `kf sp-handoff`, o que deixa o [ADR 0005](adr/0005-handoff.md) ultrapassado nessa fronteira; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
 
 ## Remoção do `kf_shim` (2026-12-05)
 
@@ -110,7 +111,9 @@ SP `kaizenflow-port-rust-kf-shim-remocao-2026-12-04`: `kf_shim.py` e `test_kf_sh
 
 ## Decisão final das bibliotecas
 
-As bibliotecas `kaizen_config`, `modelos`, `sp_disco` e `kaizen_engine` **ficam em Python** (ADR 0008, emendado pelo 0009: API completa em Rust, módulos quentes ficam `python`): a paridade existe só na fronteira CLI (`kf config|modelos|disco --json`), não na API dos módulos, e os importadores Python estão em caminho quente. Nenhum `.py` de biblioteca é marcado `rust`, convertido em shim ou apagado sem autorização explícita do BMS (`docs/rust-migracao-relatorio.md`, §Em aberto).
+As bibliotecas `kaizen_config`, `modelos` e `sp_disco` **ficam em Python** (ADR 0008, emendado pelo 0009: API completa em Rust, módulos quentes ficam `python`): a paridade existe só na fronteira CLI (`kf config|modelos|disco --json`), não na API dos módulos, e os importadores Python estão em caminho quente. Nenhum `.py` de biblioteca é marcado `rust`, convertido em shim ou apagado sem autorização explícita do BMS (`docs/rust-migracao-relatorio.md`, §Em aberto).
+
+Exercício dessa autorização (2026-12-08, BMS «o mais completo e correto, full rust no py»): o `kaizen_engine.py` saiu de Python e foi apagado — a sua API já tinha porta completa em `kf engine` e o contrato ficou congelado nos golden `test_kf_engine_golden.py`; só o carregador dinâmico (`kaizen_loader.py`) ficou Python por natureza, sem porta Rust possível ([ADR 0013](adr/0013-motor-python-removido.md)).
 
 ## Binário `kf` fresco nos testes de paridade
 

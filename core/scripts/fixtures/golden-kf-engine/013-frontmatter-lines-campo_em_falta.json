@@ -1,0 +1,19 @@
+{
+ "args": [
+  "frontmatter-lines",
+  "--file",
+  "{root}/in.md",
+  "--json"
+ ],
+ "files": {
+  "in.md": "---\na:\nb\n: v\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "in.md": "2d2d2d0a613a0a620a3a20760a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":[\"a:\",\"b\",\": v\"]}\n"
+ },
+ "name": "013-frontmatter-lines-campo_em_falta"
+}

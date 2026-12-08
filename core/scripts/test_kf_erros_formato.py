@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from kaizen_engine import load_path
+from kaizen_loader import load_path
 
 kf_erros = load_path(Path(__file__).with_name("kf_erros.py"), "kf_erros", fresh=True)
 

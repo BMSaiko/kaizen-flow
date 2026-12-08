@@ -1,0 +1,19 @@
+{
+ "args": [
+  "campos",
+  "--file",
+  "{root}/in.md",
+  "--json"
+ ],
+ "files": {
+  "in.md": "corpo\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "in.md": "636f72706f0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":{}}\n"
+ },
+ "name": "032-campos-sem_frontmatter"
+}

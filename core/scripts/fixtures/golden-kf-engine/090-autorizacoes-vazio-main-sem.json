@@ -1,0 +1,25 @@
+{
+ "args": [
+  "autorizacoes",
+  "--file",
+  "{root}/sp.md",
+  "--repo",
+  "{root}/repo",
+  "--ramo",
+  "main",
+  "--json"
+ ],
+ "files": {
+  "repo/.keep": "",
+  "sp.md": "---\nslug: x\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "repo/.keep": "",
+   "sp.md": "2d2d2d0a736c75673a20780a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":{\"commit\":\"pergunta\",\"push\":\"pergunta\",\"pr\":\"pergunta\"}}\n"
+ },
+ "name": "090-autorizacoes-vazio-main-sem"
+}

@@ -1,15 +1,13 @@
 # Scripts Python legados (justificados na tabela de docs/rust-migracao.md). Código novo do kf é Rust: não acrescentar linhas sem decisão do BMS.
 avisos_caixa.py
 conftest.py
-doc_ops.py
 ds-verify.py
 ds_core.py
 handoff_pane.py
-handoff_resume.py
 handoff_spawn.py
 herdr-spike-agent.py
 kaizen_config.py
-kaizen_engine.py
+kaizen_loader.py
 kf-bench.py
 kf_errlog.py
 kf_erros.py

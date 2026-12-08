@@ -1,0 +1,21 @@
+{
+ "args": [
+  "precisa",
+  "--file",
+  "{root}/sp.md",
+  "--acao",
+  "ls",
+  "--json"
+ ],
+ "files": {
+  "sp.md": "---\ncommit: nunca\nmerge: auto\n---\n"
+ },
+ "golden": {
+  "ficheiros": {
+   "sp.md": "2d2d2d0a636f6d6d69743a206e756e63610a6d657267653a206175746f0a2d2d2d0a"
+  },
+  "rc": 0,
+  "stdout": "{\"v\":1,\"valor\":true}\n"
+ },
+ "name": "098-precisa-commit_nunca-ls"
+}
