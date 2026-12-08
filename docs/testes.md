@@ -111,7 +111,7 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 | `doc-list.py` | `test_doc_list.py` |
 | `handoff_pane.py` | `test_handoff_pane.py` (argv, backend, prompt; sem painéis reais) |
 | `sp_testlib.py` | módulo auxiliar de testes de SP (mantido) |
-| `handoff_spawn.py` | `test_handoff_spawn.py` (`run`/`sleep`/`copy` falsos) |
+| `handoff_spawn.py` | `test_handoff_spawn.py` (`run`/`sleep` falsos; só primitivas de painel — o `spawn` de SPs é coberto por `rust/kf-vault/src/cmd/handoff_spawn.rs`) |
 | `sp_painel_estado.py` | `test_sp_painel_estado.py` (estado por fila e por SP, `kf sp-estado` com estado, `--listar`, `--migrar`) |
 | `sp-autor.py` | `test_sp_autor_painel.py` |
 | `handoff_pane.py` (socket) | `test_handoff_socket.py` (socket do WezTerm morto, painel inexistente; `run` injetado) |

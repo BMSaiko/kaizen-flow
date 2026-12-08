@@ -52,7 +52,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `handoff.py` | rust | - | portado em `kf handoff` (módulo `kf-vault::cmd::handoff`, envio ao painel em `handoff_pane.rs`); `.py` removido; ver `docs/handoff.md` |
 | `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
 | `handoff_resume.py` | rust | - | portado em `kf handoff-resume` (módulo `kf-vault::cmd::handoff_resume`, retoma de loop em `loop_state::resume_order`); `.py` removido, o hook chama `kf handoff-resume`; ver `docs/handoff.md` e ADR 0012 |
-| `handoff_spawn.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
+| `handoff_spawn.py` | python |  | só primitivas de painel (`_spawn_pane`, `_wait_prompt`, `_send_line`) para `painel_backend` e para o vault; o `spawn` de SPs é do `kf sp-handoff --spawn` (`handoff_spawn.rs`), ver `docs/contratos-orquestracao.md` |
 | `herdr-spike-agent.py` | python |  |  |
 | `kaizen_config.py` | python |  | biblioteca: fica em Python (ADR 0008, emendado pelo 0009); crate `kf-config` serve os comandos `kf`; leitores em caminho quente |
 | `kaizen_engine.py` | python |  | biblioteca: fica em Python (ADR 0009, caminho quente ~0,02 ms vs ~1,5-2 ms/chamada `kf`); crate `kf-engine` + `kf engine` cobre frontmatter, list, permitir, rewrite, autorizacoes, precisa e relocate (paridade em `test_kf_engine_paridade.py`); latência mediana ~1,3 ms por chamada (100 chamadas, `rust/kf/tests/engine_latency.rs`, orçamento ≤5 ms); remoção após os callers saírem de Python; inclui a leitura do SP (`bloco`/`frontmatter`/`campos`/`seccao`/`ler`) do `sp_leitura.py` apagado; o carregador (`load`/`load_path`) saiu para `kaizen_loader.py` |
@@ -103,7 +103,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 ## Decisão final da orquestração
 
-`wez` passou a `kf wez` ([ADR 0002](adr/0002-wez.md)). As famílias `painel_backend`, `herdr_*` e o resto de `handoff*` (`handoff_pane`, `handoff_spawn`) ficam em Python; `handoff_resume.py` passou a `kf handoff-resume` e foi removido (ADR 0012); `handoff.py` e `sp-handoff.py` passaram a `kf handoff` e `kf sp-handoff`, o que deixa o [ADR 0005](adr/0005-handoff.md) ultrapassado nessa fronteira; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
+`wez` passou a `kf wez` ([ADR 0002](adr/0002-wez.md)). As famílias `painel_backend`, `herdr_*` e o resto de `handoff*` (`handoff_pane`, `handoff_spawn` reduzido às primitivas de painel) ficam em Python; `handoff_resume.py` passou a `kf handoff-resume` e foi removido (ADR 0012); `handoff.py` e `sp-handoff.py` passaram a `kf handoff` e `kf sp-handoff`, o que deixa o [ADR 0005](adr/0005-handoff.md) ultrapassado nessa fronteira; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
 
 ## Remoção do `kf_shim` (2026-12-05)
 

@@ -27,9 +27,9 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
 ## Grupo handoff: `handoff*.py` (decisão: fica `python`, menos `handoff_resume` → `kf handoff-resume`)
 
-- `handoff_spawn.py` (`spawn` de SPs em painéis) importa `loop_estado` (ADR 0008, caminho quente), `kaizen_engine`, `modelos`, `painel_backend` e `kf_nomes`: bibliotecas Python.
+- `handoff_spawn.py` ficou só com as primitivas de painel (`_spawn_pane`, `_pronto`, `_wait_prompt`, `_send_line`) que `painel_backend.py` e o `pendentes.py` do vault consomem, e re-exporta `HandoffError`/`detect_backend`/`run_hidden` do `handoff_pane`; o `spawn` de SPs em painéis é do `kf sp-handoff --spawn` (`rust/kf-vault/src/cmd/handoff_spawn.rs`). Já não importa `loop_estado`, `kaizen_engine`, `modelos` nem `kf_nomes`.
 - `handoff_pane.py` é biblioteca sem CLI (`send_*`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend): só tem consumidores Python; sem consumidor Rust não há paridade `.py` vs `kf` a provar (regra do `herdr_ops`).
-- Só `handoff_spawn` poderia usar `kf-orq::herdr` já portado; reabrir quando `painel_backend` for consumido pelo Rust. Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1.
+- Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1; nas primitivas, abrir painel, esperar o prompt e submeter uma linha com Enter confirmado.
 
 ## `kf release` (antes `kf_release.py`) (`kf-orq/src/release.rs`)
 
