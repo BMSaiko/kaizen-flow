@@ -2,7 +2,7 @@
 
 Chaves: `spRoot` (raiz dos SPs) e `docsRoot` (raiz dos DR/DP), relativas à raiz do repo; `desenvolvimento` (método do projeto); `herdr` ({maxPanesPorTab, workspacePorProjeto}); `qualidade.coberturaDiff` (limiar % da cobertura do diff, defeito 85); `qualidade.{bloqueantes,consultivos,fases}` (perfil de gates, ver `qualidade`); `orcamento` ({spUsd, diaUsd, falhasSeguidas}, ver `orcamento`).
 
-Uso: módulo importado pelos scripts sp-* e doc_ops; sem execução direta
+Uso: módulo importado pelos scripts sp-*; sem execução direta
 rc: n/a
 """
 import json

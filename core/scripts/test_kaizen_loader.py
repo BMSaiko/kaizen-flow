@@ -1,4 +1,5 @@
 """Carregador partilhado: `load`/`load_path` dos scripts irmãos (repo ligado vs motor)."""
+import re
 import sys
 from pathlib import Path
 
@@ -127,10 +128,14 @@ def test_erro_no_modulo_nao_deixa_nome_registado(tmp_path):
     assert "parte_se" not in sys.modules
 
 
-def test_engine_nao_expoe_o_carregador():
-    """O motor deixou de ser o carregador: `load`/`load_path` só vivem no `kaizen_loader`."""
-    import kaizen_engine as ke
+IMPORTA_MOTOR = re.compile(r"^\s*(?:from|import)\s+kaizen_engine\b|\bload(?:_path)?\(\s*['\"]kaizen_engine")
 
-    assert not hasattr(ke, "load")
-    assert not hasattr(ke, "load_path")
-    assert not hasattr(ke, "_pastas_irmaos")
+
+def test_motor_apagado_sem_importadores():
+    """O `kaizen_engine` foi apagado (ADR 0013): o carregador só vive no `kaizen_loader` e ninguém o importa."""
+    aqui = Path(__file__).resolve()
+    importadores = [p.name for p in sorted(kl.HERE.glob("*.py"))
+                    if p.resolve() != aqui and IMPORTA_MOTOR.search(p.read_text(encoding="utf-8"))]
+    assert importadores == []
+    assert "kaizen_engine" not in {p.stem for p in kl.HERE.glob("*.py")}
+    assert hasattr(kl, "load") and hasattr(kl, "load_path")

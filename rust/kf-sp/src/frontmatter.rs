@@ -1,4 +1,4 @@
-//! Frontmatter de um SP: campos de topo como texto (sem comentários `# ...` nem aspas), como `kaizen_engine.frontmatter`.
+//! Frontmatter de um SP: campos de topo como texto (sem comentários `# ...` nem aspas).
 
 use crate::pytext::{is_space, splitlines, strip};
 use std::collections::HashMap;

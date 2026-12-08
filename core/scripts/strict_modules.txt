@@ -1,7 +1,5 @@
 # Módulos de core/scripts em mypy --strict (um por linha). Módulo tocado ou novo tem de constar aqui (kf quality-ratchet --diff).
 core/scripts/avisos_caixa.py
-core/scripts/doc_ops.py
-core/scripts/kaizen_engine.py
 core/scripts/kf-bench.py
 core/scripts/open-doc.py
 core/scripts/sp_aprovacao.py

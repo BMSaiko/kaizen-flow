@@ -2,7 +2,7 @@
 
 Os 118 casos em `fixtures/golden-kf-engine/` foram gerados com o `kaizen_engine` vivo e verificados
 contra `kf engine` no gerador. Para recongelar: reconstruir os casos e congelar
-`parity.conteudo_golden([kf, "engine"], caso)` por caso; a matriz de entrada está no git (`test_kf_engine_paridade.py`).
+`parity.conteudo_golden([kf, "engine"], caso)` por caso; a matriz de entrada está no histórico do git, no teste de paridade py-vs-`kf` que a definia e saiu com o motor.
 """
 from pathlib import Path
 

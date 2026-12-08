@@ -1,4 +1,4 @@
-//! Porte de `doc_ops.py` + `doc-list.py` + `doc-move.py`: listar e mover DRs/DPs entre TODO/Doing/Done.
+//! Listar e mover DRs/DPs entre TODO/Doing/Done (`kf doc-list`, `kf doc-move`).
 //! Só com `--root` explícito (a raiz por omissão, via `kaizen_config`, fica no Python).
 
 pub mod skill_cut;
@@ -338,7 +338,7 @@ fn uso(msg: &str) -> (String, String, i32) {
     (String::new(), format!("kf doc: {msg}\n"), 2)
 }
 
-/// Raiz por omissão: `cwd` + `docsRoot` de `kaizen.config.json` (paridade com `doc_ops.default_root` quando cwd=raiz do repo).
+/// Raiz por omissão: `cwd` + `docsRoot` de `kaizen.config.json`.
 fn raiz_omissao() -> PathBuf {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let cfg = kf_config::ler(&cwd);

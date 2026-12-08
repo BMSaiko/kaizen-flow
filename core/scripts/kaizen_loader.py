@@ -1,7 +1,7 @@
 """Carregador partilhado dos scripts irmãos: `load` (por nome) e `load_path` (por caminho).
 
-Vive separado do motor `kaizen_engine` porque é um importador dinâmico de Python, sem porta Rust:
-fica no repo e é o que o vault e os testes importam para carregar os `.py` com hífen.
+É um importador dinâmico de Python, sem porta Rust: fica no repo e é o que o vault e os testes
+importam para carregar os `.py` com hífen. O motor `kaizen_engine` que o alojava foi apagado (ADR 0013).
 
 Uso: `kaizen_loader.load("kaizen_config")`, `kaizen_loader.load_path(caminho)`; sem execução direta
 rc: n/a
