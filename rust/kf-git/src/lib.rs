@@ -37,12 +37,33 @@ pub fn push_timeout(argv: &[String]) -> u64 {
     }
 }
 
+#[cfg(unix)]
+fn kill_tree(child: &mut std::process::Child) {
+    let group = format!("-{}", child.id());
+    let _ = Command::new("kill")
+        .args(["-KILL", "--", &group])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+#[cfg(not(unix))]
+fn kill_tree(child: &mut std::process::Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 pub fn system_runner_timeout(argv: &[String], secs: u64) -> std::io::Result<Output> {
-    let mut child = Command::new(&argv[0])
+    let mut command = Command::new(&argv[0]);
+    command
         .args(&argv[1..])
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()?;
+        .stderr(std::process::Stdio::piped());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut child = command.spawn()?;
     let mut out = child.stdout.take();
     let mut err = child.stderr.take();
     let oh = std::thread::spawn(move || {
@@ -66,16 +87,14 @@ pub fn system_runner_timeout(argv: &[String], secs: u64) -> std::io::Result<Outp
             Ok(Some(status)) => break status.code().unwrap_or(-1),
             Ok(None) => {
                 if std::time::Instant::now() >= fim {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    kill_tree(&mut child);
                     esgotado = true;
                     break -1;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
             Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                kill_tree(&mut child);
                 esgotado = true;
                 break -1;
             }
@@ -643,7 +662,7 @@ mod tests {
     fn system_runner_timeout_mata_no_prazo() {
         let inicio = std::time::Instant::now();
         let out = system_runner_timeout(
-            &["/bin/sh".into(), "-c".into(), "sleep 5".into()],
+            &["/bin/sh".into(), "-c".into(), "sleep 5; sleep 5".into()],
             0,
         )
         .unwrap();
