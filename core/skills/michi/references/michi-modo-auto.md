@@ -33,11 +33,11 @@ Frontmatter `commit`, `push`, `pr`, `merge` (`auto|pergunta|nunca`; merge só `a
 | Propor commit com `AskUserQuestion` | fecho automático (abaixo) |
 
 ## Fecho (só com gates e prova verdes)
-1. `kf sp-move <slug> done` (antes do commit).
-2. Se `commit` ≠ `nunca`: gerar `COMMIT_*.md` com stage explícito (skill `commit-msg`), executar-o (skill `commit`: commit local, autor {{userFullName}}) e apagar o `COMMIT_*.md`.
+1. `kf sp-fechar <slug>` (antes do commit) — comando canónico, num só passo: gates (ou `test-fast` se o SP não declara gates) → docs → prova/pacote de provas → `context-budget` → move para Done → limpa `.kaizen/estado/<slug>` → gera `COMMIT_*.md` com stage explícito (não executa). Falha = não move e deixa o SP em Doing; recusa SP fora de Doing e clone/`kf link` dessincronizado. Opções: `--next` (avança a mãe em vez de fechar), `--sem-commit` (com `commit: nunca`), `--sem-testes`, `--sem-prova "motivo"`, `--msg "<assunto>"`, `--commit-dir <repo>` (repo de código). `kf sp-move <slug> done` é a alternativa parcial — só move, sem gates, prova nem commit.
+2. Se `commit` ≠ `nunca`: executar o `COMMIT_*.md` gerado no passo 1 (skill `commit`: stage explícito, commit local, autor {{userFullName}}) e apagar o `COMMIT_*.md`.
 3. Repo de código: commit local por fase (assunto ≤72). Push/PR só conforme «Autorizações do SP».
 4. **Continuar sozinho, nunca parar para perguntar «sigo?»** (2026-10-25): fechado um SP em auto, `kf sp-list --status todo` e executar já o próximo elegível (dependências em Done), até não haver nenhum; a mãe com todos os filhos Done fecha também. Parar só por paragem/gate falhado. Se foi lançado por `sp-handoff --spawn`: só reporta feito/falhado com `kf sp-estado <SP> done|falhou --msg "<texto>"` (também na paragem) e fecha o painel; sem `sp-list` nem `sp-handoff --launch`. Fora da fila, com filho seguinte: `sp-handoff --launch --auto`. Num painel `sp-autor`: nem SP seguinte nem `sp-handoff --launch`; grava `kf sp-estado <slug> done` e fecha.
-4b. **Obrigatório: fechar o painel do SP fechado** (2026-11-23): se foi lançado com `sp-handoff --spawn`, fechar o seu painel e gravar `done` no estado (`sp-fechar` fá-lo; confirmar). Painel aberto de SP já fechado ocupa vaga e aparece como ativo em `kf sp-estado --listar`.
+4b. **Obrigatório: fechar o painel do SP fechado** (2026-11-23): se foi lançado com `sp-handoff --spawn`, fechar o seu painel (`kf pane close <ID>`) e gravar `done` no estado (`sp-fechar` limpa `.kaizen/estado/<slug>`, não fecha painéis). Painel aberto de SP já fechado ocupa vaga e aparece como ativo em `kf sp-estado --listar`.
 5. `git rev-parse --abbrev-ref HEAD` = `master` (SB-VERIFY).
 
 ## Paragem
