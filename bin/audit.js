@@ -15,7 +15,7 @@ const PATTERNS = [
   { name: "private-key", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
 ];
 const TOML_TABLE = /^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$/;
-const SKIP_DIRS = new Set([".git", "node_modules", "target"]);
+const SKIP_DIRS = new Set([".git", "node_modules", "target", "coverage"]);
 // o próprio auditor e o seu teste contêm os padrões por definição; Cargo.lock usa [[package]] (TOML); os golden de kf auditar contêm de propósito segredos e wikilinks falsos que o detetor tem de achar
 const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock", "rust/kf-vault/src/cmd/amata_sessao.rs", "rust/kf-quality/tests/fixtures/auditar/checks_py.json", "rust/kf-quality/tests/fixtures/auditar/vault_links.json"]);
 
