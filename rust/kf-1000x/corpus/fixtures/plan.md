@@ -1,9 +1,9 @@
 ---
 status: APPROVED
 approved: 2026-12-06
-project: heimdall
+project: kaizenflow
 scope-gate: Delta
-research-brief: knowledge/projects/heimdall/kaizenflow/dr/2026-12-06-1000x-skill-brief.md
+research-brief: knowledge/projects/kaizenflow/kaizenflow/dr/2026-12-06-1000x-skill-brief.md
 created: 2026-12-06T12:00:00
 ---
 
