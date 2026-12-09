@@ -27,7 +27,9 @@ fn mother<'a>(sps: &'a [Sp], slug: &str, project: &str) -> Result<(&'a Sp, Strin
         .and_then(|b| String::from_utf8(b).map_err(|e| e.to_string()))?;
     let fm = parse(&text).unwrap_or_default();
     if fm.get("kind") != Some("program") {
-        return Err(format!("'{slug}' não é um programa (falta kind: program)"));
+        return Err(format!(
+            "'{slug}' não é um programa (falta kind: program): a execução (sequencial|paralelo) só existe em SP-mãe com filhos; para mudar o estado usa kf sp-move {slug} todo|doing|done"
+        ));
     }
     Ok((sp, fm.texto("execucao").to_string()))
 }
