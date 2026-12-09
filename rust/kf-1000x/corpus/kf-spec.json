@@ -1,0 +1,277 @@
+[
+ {
+  "name": "version",
+  "args": [
+   "version"
+  ]
+ },
+ {
+  "name": "config-all",
+  "args": [
+   "config",
+   "all"
+  ]
+ },
+ {
+  "name": "context-budget",
+  "args": [
+   "context-budget"
+  ]
+ },
+ {
+  "name": "unknown",
+  "args": [
+   "nope-command"
+  ]
+ },
+ {
+  "name": "config-usage",
+  "args": [
+   "config"
+  ]
+ },
+ {
+  "name": "modelos-usage",
+  "args": [
+   "modelos"
+  ]
+ },
+ {
+  "name": "modelos-list",
+  "args": [
+   "modelos",
+   "list",
+   "--config",
+   "core/.claude/modelos.json",
+   "--json"
+  ]
+ },
+ {
+  "name": "modelos-cadeia-missing",
+  "args": [
+   "modelos",
+   "cadeia",
+   "--config",
+   "core/.claude/modelos.json",
+   "--json"
+  ]
+ },
+ {
+  "name": "forbidden-force",
+  "args": [
+   "sp-forbidden",
+   "git push --force"
+  ]
+ },
+ {
+  "name": "forbidden-ok",
+  "args": [
+   "sp-forbidden",
+   "ls"
+  ]
+ },
+ {
+  "name": "forbidden-usage",
+  "args": [
+   "sp-forbidden"
+  ]
+ },
+ {
+  "name": "engine-usage",
+  "args": [
+   "engine"
+  ]
+ },
+ {
+  "name": "engine-list",
+  "args": [
+   "engine",
+   "list",
+   "--valor",
+   "[a, b]",
+   "--json"
+  ]
+ },
+ {
+  "name": "engine-frontmatter",
+  "args": [
+   "engine",
+   "frontmatter",
+   "--file",
+   "rust/kf-1000x/corpus/fixtures/sp.md",
+   "--json"
+  ]
+ },
+ {
+  "name": "engine-frontmatter-lines",
+  "args": [
+   "engine",
+   "frontmatter-lines",
+   "--file",
+   "rust/kf-1000x/corpus/fixtures/sp.md",
+   "--json"
+  ]
+ },
+ {
+  "name": "engine-frontmatter-missing",
+  "args": [
+   "engine",
+   "frontmatter",
+   "--file",
+   "rust/kf-1000x/corpus/fixtures/none.md",
+   "--json"
+  ]
+ },
+ {
+  "name": "plan-validate-ok",
+  "args": [
+   "plan-validate",
+   "rust/kf-1000x/corpus/fixtures/plan.md"
+  ]
+ },
+ {
+  "name": "plan-validate-missing",
+  "args": [
+   "plan-validate",
+   "none.md"
+  ]
+ },
+ {
+  "name": "dr-check-ok",
+  "args": [
+   "dr-check",
+   "rust/kf-1000x/corpus/fixtures/dr.md"
+  ]
+ },
+ {
+  "name": "dr-check-missing",
+  "args": [
+   "dr-check",
+   "none.md"
+  ]
+ },
+ {
+  "name": "sp-validate-ok",
+  "args": [
+   "sp-validate",
+   "rust/kf-1000x/corpus/fixtures/sp.md"
+  ]
+ },
+ {
+  "name": "sp-escalao",
+  "args": [
+   "sp-escalao",
+   "--project",
+   "p",
+   "--slug",
+   "s",
+   "--ficheiros",
+   "1",
+   "--horas",
+   "1"
+  ]
+ },
+ {
+  "name": "link-usage",
+  "args": [
+   "link"
+  ]
+ },
+ {
+  "name": "sp-list-usage",
+  "args": [
+   "sp-list"
+  ]
+ },
+ {
+  "name": "doc-list-usage",
+  "args": [
+   "doc-list"
+  ]
+ },
+ {
+  "name": "skill-cut-usage",
+  "args": [
+   "skill-cut",
+   "--title",
+   "x"
+  ]
+ },
+ {
+  "name": "loop-state-usage",
+  "args": [
+   "loop-state"
+  ]
+ },
+ {
+  "name": "loop-state-get-missing",
+  "args": [
+   "loop-state",
+   "get"
+  ]
+ },
+ {
+  "name": "parity-usage",
+  "args": [
+   "parity"
+  ]
+ },
+ {
+  "name": "1000x-status",
+  "args": [
+   "1000x",
+   "status",
+   "--json",
+   "--state-dir",
+   "/nonexistent"
+  ]
+ },
+ {
+  "name": "1000x-usage",
+  "args": [
+   "1000x"
+  ]
+ },
+ {
+  "name": "context-guard-empty",
+  "args": [
+   "context-guard"
+  ]
+ },
+ {
+  "name": "ask-guard-empty",
+  "args": [
+   "ask-guard"
+  ]
+ },
+ {
+  "name": "avisos-hook-empty",
+  "args": [
+   "avisos-hook"
+  ]
+ },
+ {
+  "name": "sp-resumo-usage",
+  "args": [
+   "sp-resumo"
+  ]
+ },
+ {
+  "name": "sp-prova-usage",
+  "args": [
+   "sp-prova"
+  ]
+ },
+ {
+  "name": "sp-gates-usage",
+  "args": [
+   "sp-gates"
+  ]
+ },
+ {
+  "name": "pr-corpo-usage",
+  "args": [
+   "pr-corpo"
+  ]
+ }
+]

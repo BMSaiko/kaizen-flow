@@ -1,0 +1,27 @@
+[
+  {
+    "name": "sp-list",
+    "median_ms": 147.66647650000002,
+    "min_ms": 138.807704
+  },
+  {
+    "name": "link-check",
+    "median_ms": 79.1978475,
+    "min_ms": 73.19453200000001
+  },
+  {
+    "name": "context-budget",
+    "median_ms": 2.4037135,
+    "min_ms": 1.7038490000000002
+  },
+  {
+    "name": "doc-list-dp",
+    "median_ms": 13.268254,
+    "min_ms": 9.882909
+  },
+  {
+    "name": "sb-health",
+    "median_ms": 3794.670266,
+    "min_ms": 3722.468813
+  }
+]

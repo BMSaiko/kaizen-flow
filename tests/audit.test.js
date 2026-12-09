@@ -36,10 +36,13 @@ test("cada padrão proibido plantado é detetado", () => {
   assert.strictEqual(PATTERNS.length, 8);
 });
 
-test("ignora node_modules e .git", () => {
+test("ignora node_modules, target e coverage", () => {
   const d = tmp();
-  fs.mkdirSync(path.join(d, "node_modules"));
-  fs.writeFileSync(path.join(d, "node_modules", "x.md"), "bruno");
+  for (const dir of ["node_modules", "target", "coverage"]) {
+    fs.mkdirSync(path.join(d, dir), { recursive: true });
+    fs.writeFileSync(path.join(d, dir, "x.md"), "bruno");
+    fs.writeFileSync(path.join(d, dir, "y.txt"), "[[bin]] nota [[nota]]");
+  }
   assert.deepStrictEqual(audit(d), []);
 });
 

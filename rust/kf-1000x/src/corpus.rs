@@ -1,0 +1,132 @@
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::process::Command;
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct Case {
+    pub name: String,
+    pub args: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Record {
+    pub name: String,
+    pub rc: i32,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+pub fn normalize(text: &str) -> String {
+    let stamp = Regex::new(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?").unwrap();
+    stamp.replace_all(text, "<ts>").into_owned()
+}
+
+pub fn load_spec(path: &str) -> Result<Vec<Case>, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
+}
+
+pub fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> {
+    cases
+        .iter()
+        .map(|case| {
+            let output = Command::new(bin)
+                .args(&case.args)
+                .output()
+                .map_err(|e| format!("{bin}: {e}"))?;
+            Ok(Record {
+                name: case.name.clone(),
+                rc: output.status.code().unwrap_or(-1),
+                stdout: normalize(&String::from_utf8_lossy(&output.stdout)),
+                stderr: normalize(&String::from_utf8_lossy(&output.stderr)),
+            })
+        })
+        .collect()
+}
+
+pub fn compare(baseline: &[Record], current: &[Record]) -> Vec<String> {
+    let mut diffs = Vec::new();
+    if baseline.len() != current.len() {
+        diffs.push(format!("count: {} != {}", baseline.len(), current.len()));
+    }
+    for (base, now) in baseline.iter().zip(current.iter()) {
+        if base.name != now.name {
+            diffs.push(format!("{}: name changed to {}", base.name, now.name));
+            continue;
+        }
+        if base.rc != now.rc {
+            diffs.push(format!("{}: rc {} != {}", base.name, base.rc, now.rc));
+        }
+        if base.stdout != now.stdout {
+            diffs.push(format!("{}: stdout differs", base.name));
+        }
+        if base.stderr != now.stderr {
+            diffs.push(format!("{}: stderr differs", base.name));
+        }
+    }
+    diffs
+}
+
+fn flag(args: &[String], name: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let bin = flag(args, "--bin").unwrap_or_else(|| "kf".to_string());
+    let Some(spec) = flag(args, "--spec") else {
+        return (String::new(), "missing --spec\n".to_string(), 2);
+    };
+    let cases = match load_spec(&spec) {
+        Ok(cases) => cases,
+        Err(e) => return (String::new(), format!("{e}\n"), 1),
+    };
+    let records = match execute(&bin, &cases) {
+        Ok(records) => records,
+        Err(e) => return (String::new(), format!("{e}\n"), 1),
+    };
+    match args.first().map(String::as_str) {
+        Some("record") => {
+            let Some(out) = flag(args, "--out") else {
+                return (String::new(), "missing --out\n".to_string(), 2);
+            };
+            let text = serde_json::to_string_pretty(&records).unwrap();
+            match fs::write(&out, text) {
+                Ok(()) => (
+                    format!("recorded {} cases\n", records.len()),
+                    String::new(),
+                    0,
+                ),
+                Err(e) => (String::new(), format!("{out}: {e}\n"), 1),
+            }
+        }
+        Some("diff") => {
+            let Some(path) = flag(args, "--baseline") else {
+                return (String::new(), "missing --baseline\n".to_string(), 2);
+            };
+            let baseline: Vec<Record> = match fs::read_to_string(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+            {
+                Ok(b) => b,
+                Err(e) => return (String::new(), format!("{path}: {e}\n"), 1),
+            };
+            let diffs = compare(&baseline, &records);
+            let mut out = String::new();
+            for d in &diffs {
+                out.push_str(d);
+                out.push('\n');
+            }
+            out.push_str(&format!("{} differences\n", diffs.len()));
+            (out, String::new(), if diffs.is_empty() { 0 } else { 1 })
+        }
+        _ => (
+            String::new(),
+            "usage: kf 1000x corpus <record|diff>\n".to_string(),
+            2,
+        ),
+    }
+}

@@ -1,0 +1,6 @@
+[
+  {"name": "context-state-limit-dominates", "package": "kf-core", "proptest_file": "kf-core/tests/props.rs", "proptest": "state_limit_dominates", "kani": "state_limit_dominates"},
+  {"name": "context-state-monotonic", "package": "kf-core", "proptest_file": "kf-core/tests/props.rs", "proptest": "state_is_monotonic_in_tokens"},
+  {"name": "env-scrub-sensitive-suffix", "package": "kf-core", "proptest_file": "kf-core/tests/props.rs", "proptest": "sensitive_suffix_is_always_sensitive"},
+  {"name": "env-scrub-always-keep", "package": "kf-core", "proptest_file": "kf-core/tests/props.rs", "proptest": "always_keep_names_are_never_removed"}
+]

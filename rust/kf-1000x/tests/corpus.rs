@@ -1,0 +1,125 @@
+use kf_1000x::run;
+use std::fs;
+
+fn args(items: &[&str]) -> Vec<String> {
+    items.iter().map(|s| s.to_string()).collect()
+}
+
+fn write_spec(dir: &std::path::Path, script: &str) -> String {
+    let path = dir.join("spec.json");
+    let spec = serde_json::json!([{"name": "echo", "args": ["-c", script]}]);
+    fs::write(&path, spec.to_string()).unwrap();
+    path.to_str().unwrap().to_string()
+}
+
+#[test]
+fn record_then_diff_is_empty() {
+    let dir = tempfile::tempdir().unwrap();
+    let spec = write_spec(dir.path(), "echo hello; exit 3");
+    let base = dir.path().join("base.json");
+    let base = base.to_str().unwrap();
+    let (_, err, rc) = run(&args(&[
+        "corpus", "record", "--bin", "sh", "--spec", &spec, "--out", base,
+    ]));
+    assert_eq!(rc, 0, "{err}");
+    let (out, _, rc) = run(&args(&[
+        "corpus",
+        "diff",
+        "--bin",
+        "sh",
+        "--spec",
+        &spec,
+        "--baseline",
+        base,
+    ]));
+    assert_eq!(rc, 0);
+    assert!(out.contains("0 differences"));
+}
+
+#[test]
+fn changed_output_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let spec = write_spec(dir.path(), "echo hello");
+    let base = dir.path().join("base.json");
+    let base = base.to_str().unwrap();
+    run(&args(&[
+        "corpus", "record", "--bin", "sh", "--spec", &spec, "--out", base,
+    ]));
+    let changed = write_spec(dir.path(), "echo goodbye");
+    let (out, _, rc) = run(&args(&[
+        "corpus",
+        "diff",
+        "--bin",
+        "sh",
+        "--spec",
+        &changed,
+        "--baseline",
+        base,
+    ]));
+    assert_eq!(rc, 1);
+    assert!(out.contains("echo"));
+    assert!(out.contains("stdout"));
+}
+
+#[test]
+fn changed_exit_code_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let spec = write_spec(dir.path(), "exit 0");
+    let base = dir.path().join("base.json");
+    let base = base.to_str().unwrap();
+    run(&args(&[
+        "corpus", "record", "--bin", "sh", "--spec", &spec, "--out", base,
+    ]));
+    let changed = write_spec(dir.path(), "exit 4");
+    let (out, _, rc) = run(&args(&[
+        "corpus",
+        "diff",
+        "--bin",
+        "sh",
+        "--spec",
+        &changed,
+        "--baseline",
+        base,
+    ]));
+    assert_eq!(rc, 1);
+    assert!(out.contains("rc"));
+}
+
+#[test]
+fn timestamps_are_normalized() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = write_spec(dir.path(), "echo at 2026-01-01T10:00:00");
+    let base = dir.path().join("base.json");
+    let base = base.to_str().unwrap();
+    run(&args(&[
+        "corpus", "record", "--bin", "sh", "--spec", &first, "--out", base,
+    ]));
+    let second = write_spec(dir.path(), "echo at 2027-05-05T23:59:59");
+    let (_, _, rc) = run(&args(&[
+        "corpus",
+        "diff",
+        "--bin",
+        "sh",
+        "--spec",
+        &second,
+        "--baseline",
+        base,
+    ]));
+    assert_eq!(rc, 0);
+}
+
+#[test]
+fn missing_spec_fails() {
+    let (_, err, rc) = run(&args(&[
+        "corpus",
+        "record",
+        "--bin",
+        "sh",
+        "--spec",
+        "/nonexistent/x.json",
+        "--out",
+        "/tmp/claude-1000/s/none.json",
+    ]));
+    assert_eq!(rc, 1);
+    assert!(!err.is_empty());
+}
