@@ -1,10 +1,9 @@
-use kf_1000x::prove::{Verdict, classify, parse_kani};
+mod common;
+
+use common::{args, write_script};
+use kf_1000x::prove::{classify, parse_kani, Verdict};
 use kf_1000x::run;
 use std::fs;
-
-fn args(items: &[&str]) -> Vec<String> {
-    items.iter().map(|s| s.to_string()).collect()
-}
 
 #[test]
 fn kani_output_is_parsed() {
@@ -57,13 +56,11 @@ fn inventory_lists_each_invariant() {
 #[test]
 fn refuted_kani_fails_the_run() {
     let dir = tempfile::tempdir().unwrap();
-    let fake = dir.path().join("fakecargo");
-    fs::write(&fake, "#!/bin/sh\necho 'VERIFICATION:- FAILED'\n").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    let fake = write_script(
+        dir.path(),
+        "fakecargo",
+        "#!/bin/sh\necho 'VERIFICATION:- FAILED'\n",
+    );
     let reg = dir.path().join("inv.json");
     fs::write(
         &reg,
@@ -79,7 +76,7 @@ fn refuted_kani_fails_the_run() {
         dir.path().to_str().unwrap(),
         "--run-kani",
         "--cargo",
-        fake.to_str().unwrap(),
+        &fake,
     ]));
     assert_eq!(rc, 1);
     assert!(out.contains("x: refuted"));
@@ -94,13 +91,7 @@ fn missing_registry_is_usage_error() {
 #[test]
 fn inconclusive_kani_is_reported() {
     let dir = tempfile::tempdir().unwrap();
-    let fake = dir.path().join("fakecargo");
-    fs::write(&fake, "#!/bin/sh\necho timeout\n").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    let fake = write_script(dir.path(), "fakecargo", "#!/bin/sh\necho timeout\n");
     let reg = dir.path().join("inv.json");
     fs::write(
         &reg,
@@ -116,7 +107,7 @@ fn inconclusive_kani_is_reported() {
         dir.path().to_str().unwrap(),
         "--run-kani",
         "--cargo",
-        fake.to_str().unwrap(),
+        &fake,
     ]));
     assert_eq!(rc, 0);
     assert!(out.contains("x: unproven (kani inconclusive)"));

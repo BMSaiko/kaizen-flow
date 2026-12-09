@@ -107,14 +107,14 @@ fn load(path: &str) -> Result<Vec<Sample>, String> {
     serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
 }
 
-fn measure(name: &str, command: &str, runs: &str) -> Result<Sample, String> {
+fn measure(name: &str, command: &str, runs: &str, bin: &str) -> Result<Sample, String> {
     let tmp = std::env::temp_dir().join(format!("kf-speed-{}-{name}.json", std::process::id()));
-    let status = Command::new("hyperfine")
+    let status = Command::new(bin)
         .args(["-N", "--warmup", "5", "--runs", runs, "--export-json"])
         .arg(&tmp)
         .arg(command)
         .output()
-        .map_err(|e| format!("hyperfine: {e}"))?;
+        .map_err(|e| format!("{bin}: {e}"))?;
     if !status.status.success() {
         return Err(format!(
             "{name}: command failed: {}",
@@ -126,14 +126,20 @@ fn measure(name: &str, command: &str, runs: &str) -> Result<Sample, String> {
     parse_hyperfine(name, &json)
 }
 
+const RECORD_USAGE: &str =
+    "usage: kf 1000x speed record --out F [--runs N] [--hyperfine CMD] --cmd NAME=COMMAND ...\n";
+const COMPARE_USAGE: &str =
+    "usage: kf 1000x speed compare --baseline F --current F [--tolerance PCT]\n";
+
 fn record(args: &[String]) -> (String, String, i32) {
     let Some(out_path) = flag(args, "--out") else {
-        return (String::new(), "missing --out\n".to_string(), 2);
+        return (String::new(), RECORD_USAGE.to_string(), 2);
     };
     let runs = flag(args, "--runs").unwrap_or_else(|| "100".to_string());
+    let bin = flag(args, "--hyperfine").unwrap_or_else(|| "hyperfine".to_string());
     let cmds = flags(args, "--cmd");
     if cmds.is_empty() {
-        return (String::new(), "missing --cmd NAME=COMMAND\n".to_string(), 2);
+        return (String::new(), RECORD_USAGE.to_string(), 2);
     }
     let mut samples = Vec::new();
     let mut out = String::new();
@@ -141,7 +147,7 @@ fn record(args: &[String]) -> (String, String, i32) {
         let Some((name, command)) = cmd.split_once('=') else {
             return (String::new(), format!("bad --cmd: {cmd}\n"), 2);
         };
-        match measure(name, command, &runs) {
+        match measure(name, command, &runs, &bin) {
             Ok(s) => {
                 out.push_str(&format!(
                     "{}: median {:.2} ms, min {:.2} ms\n",
@@ -163,12 +169,7 @@ fn record(args: &[String]) -> (String, String, i32) {
 
 fn compare_cmd(args: &[String]) -> (String, String, i32) {
     let (Some(base), Some(current)) = (flag(args, "--baseline"), flag(args, "--current")) else {
-        return (
-            String::new(),
-            "usage: kf 1000x speed compare --baseline F --current F [--tolerance PCT]\n"
-                .to_string(),
-            2,
-        );
+        return (String::new(), COMPARE_USAGE.to_string(), 2);
     };
     let tolerance = flag(args, "--tolerance")
         .and_then(|t| t.parse::<f64>().ok())
@@ -188,7 +189,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Some("compare") => compare_cmd(&args[1..]),
         _ => (
             String::new(),
-            "usage: kf 1000x speed <record|compare>\n".to_string(),
+            format!("usage: kf 1000x speed <record|compare>\n{RECORD_USAGE}{COMPARE_USAGE}"),
             2,
         ),
     }

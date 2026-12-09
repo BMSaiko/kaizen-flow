@@ -1,9 +1,21 @@
+mod common;
+
+use common::{args, write_script};
 use kf_1000x::run;
-use kf_1000x::speed::{Change, classify, parse_hyperfine};
+use kf_1000x::speed::{classify, parse_hyperfine, Change};
 use std::fs;
 
-fn args(items: &[&str]) -> Vec<String> {
-    items.iter().map(|s| s.to_string()).collect()
+const FAKE_HYPERFINE: &str = r#"#!/bin/sh
+while [ $# -gt 0 ]; do
+  if [ "$1" = "--export-json" ]; then
+    printf '%s' '{"results":[{"summary":{"time_wall_clock":{"median":0.004,"min":0.002}}}]}' > "$2"
+  fi
+  shift
+done
+"#;
+
+fn fake_hyperfine(dir: &std::path::Path, name: &str) -> String {
+    write_script(dir, name, FAKE_HYPERFINE)
 }
 
 fn write_samples(dir: &std::path::Path, file: &str, items: &[(&str, f64)]) -> String {
@@ -75,6 +87,7 @@ fn compare_passes_when_only_gains() {
 #[test]
 fn record_measures_with_hyperfine_and_compare_roundtrips() {
     let d = tempfile::tempdir().unwrap();
+    let fake = fake_hyperfine(d.path(), "fakehyperfine");
     let out = d.path().join("base.json");
     let out = out.to_str().unwrap();
     let (text, err, rc) = run(&args(&[
@@ -84,6 +97,8 @@ fn record_measures_with_hyperfine_and_compare_roundtrips() {
         "10",
         "--out",
         out,
+        "--hyperfine",
+        &fake,
         "--cmd",
         "true=true",
     ]));
@@ -102,7 +117,10 @@ fn record_measures_with_hyperfine_and_compare_roundtrips() {
 
 #[test]
 fn usage_errors() {
-    assert_eq!(run(&args(&["speed"])).2, 2);
+    let (_, err, rc) = run(&args(&["speed"]));
+    assert_eq!(rc, 2);
+    assert!(err.contains("--hyperfine"), "{err}");
+    assert!(err.contains("--tolerance"), "{err}");
     assert_eq!(run(&args(&["speed", "record", "--out", "x"])).2, 2);
     assert_eq!(run(&args(&["speed", "compare"])).2, 2);
 }
@@ -110,6 +128,11 @@ fn usage_errors() {
 #[test]
 fn record_refuses_a_command_that_exits_nonzero() {
     let d = tempfile::tempdir().unwrap();
+    let fake = write_script(
+        d.path(),
+        "fakehyperfinefail",
+        "#!/bin/sh\necho 'boom' >&2\nexit 3\n",
+    );
     let out = d.path().join("base.json");
     let out = out.to_str().unwrap();
     let (text, err, rc) = run(&args(&[
@@ -119,10 +142,65 @@ fn record_refuses_a_command_that_exits_nonzero() {
         "5",
         "--out",
         out,
+        "--hyperfine",
+        &fake,
         "--cmd",
         "bad=false",
     ]));
     assert_eq!(rc, 1, "{text}{err}");
     assert!(err.contains("bad"), "{err}");
+    assert!(err.contains("boom"), "{err}");
+    assert!(!std::path::Path::new(out).exists());
+}
+
+#[test]
+fn record_measures_through_the_hyperfine_seam() {
+    let d = tempfile::tempdir().unwrap();
+    let fake = fake_hyperfine(d.path(), "fakehyperfineseam");
+    let out = d.path().join("base.json");
+    let out = out.to_str().unwrap();
+    let (text, err, rc) = run(&args(&[
+        "speed",
+        "record",
+        "--runs",
+        "3",
+        "--out",
+        out,
+        "--hyperfine",
+        &fake,
+        "--cmd",
+        "one=true",
+        "--cmd",
+        "two=true",
+    ]));
+    assert_eq!(rc, 0, "{err}");
+    assert!(text.contains("one: median 4.00 ms, min 2.00 ms"), "{text}");
+    assert!(text.contains("two: median 4.00 ms, min 2.00 ms"), "{text}");
+    let samples: Vec<serde_json::Value> =
+        serde_json::from_str(&fs::read_to_string(out).unwrap()).unwrap();
+    assert_eq!(samples.len(), 2);
+    assert_eq!(samples[0]["name"], "one");
+    assert_eq!(samples[0]["median_ms"], 4.0);
+    assert_eq!(samples[0]["min_ms"], 2.0);
+    assert_eq!(samples[1]["name"], "two");
+}
+
+#[test]
+fn record_fails_when_the_hyperfine_binary_is_missing() {
+    let d = tempfile::tempdir().unwrap();
+    let out = d.path().join("base.json");
+    let out = out.to_str().unwrap();
+    let (_, err, rc) = run(&args(&[
+        "speed",
+        "record",
+        "--out",
+        out,
+        "--hyperfine",
+        d.path().join("no-such-binary").to_str().unwrap(),
+        "--cmd",
+        "a=true",
+    ]));
+    assert_eq!(rc, 1, "{err}");
+    assert!(err.contains("a:"), "{err}");
     assert!(!std::path::Path::new(out).exists());
 }
