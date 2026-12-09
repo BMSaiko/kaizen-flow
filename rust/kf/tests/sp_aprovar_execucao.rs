@@ -135,10 +135,11 @@ fn execution_refuses_non_program_and_invalid_mode() {
     let r = tmp("execucao2");
     sp(&r, "filho", "TODO", "", "");
     sp(&r, "mae", "TODO", MAE, "");
-    assert_eq!(
-        kf(&["sp-execucao", "filho", "paralelo"], &r).status.code(),
-        Some(1)
-    );
+    let filho = kf(&["sp-execucao", "filho", "paralelo"], &r);
+    assert_eq!(filho.status.code(), Some(1));
+    let msg = text(&filho);
+    assert!(msg.contains("kind: program"), "{msg}");
+    assert!(msg.contains("kf sp-move filho"), "{msg}");
     assert_eq!(
         kf(&["sp-execucao", "mae", "aos-saltos"], &r).status.code(),
         Some(1)
