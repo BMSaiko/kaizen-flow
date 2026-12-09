@@ -1,4 +1,4 @@
-use kf_1000x::prove::{classify, parse_kani, Verdict};
+use kf_1000x::prove::{Verdict, classify, parse_kani};
 use kf_1000x::run;
 use std::fs;
 
@@ -24,7 +24,11 @@ fn verdicts_follow_evidence() {
 #[test]
 fn inventory_lists_each_invariant() {
     let dir = tempfile::tempdir().unwrap();
-    fs::write(dir.path().join("props.rs"), "proptest! { fn a(x in 0..1) {} }").unwrap();
+    fs::write(
+        dir.path().join("props.rs"),
+        "proptest! { fn a(x in 0..1) {} }",
+    )
+    .unwrap();
     let reg = dir.path().join("inv.json");
     fs::write(
         &reg,
@@ -36,7 +40,14 @@ fn inventory_lists_each_invariant() {
     )
     .unwrap();
     let root = dir.path().to_str().unwrap();
-    let (out, _, rc) = run(&args(&["prove", "check", "--registry", reg.to_str().unwrap(), "--root", root]));
+    let (out, _, rc) = run(&args(&[
+        "prove",
+        "check",
+        "--registry",
+        reg.to_str().unwrap(),
+        "--root",
+        root,
+    ]));
     assert_eq!(rc, 0);
     assert!(out.contains("one: property-tested"));
     assert!(out.contains("two: unproven"));
@@ -54,10 +65,21 @@ fn refuted_kani_fails_the_run() {
         fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
     }
     let reg = dir.path().join("inv.json");
-    fs::write(&reg, serde_json::json!([{"name": "x", "package": "p", "kani": "h"}]).to_string()).unwrap();
+    fs::write(
+        &reg,
+        serde_json::json!([{"name": "x", "package": "p", "kani": "h"}]).to_string(),
+    )
+    .unwrap();
     let (out, _, rc) = run(&args(&[
-        "prove", "check", "--registry", reg.to_str().unwrap(), "--root", dir.path().to_str().unwrap(),
-        "--run-kani", "--cargo", fake.to_str().unwrap(),
+        "prove",
+        "check",
+        "--registry",
+        reg.to_str().unwrap(),
+        "--root",
+        dir.path().to_str().unwrap(),
+        "--run-kani",
+        "--cargo",
+        fake.to_str().unwrap(),
     ]));
     assert_eq!(rc, 1);
     assert!(out.contains("x: refuted"));
@@ -80,10 +102,21 @@ fn inconclusive_kani_is_reported() {
         fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
     }
     let reg = dir.path().join("inv.json");
-    fs::write(&reg, serde_json::json!([{"name": "x", "package": "p", "kani": "h"}]).to_string()).unwrap();
+    fs::write(
+        &reg,
+        serde_json::json!([{"name": "x", "package": "p", "kani": "h"}]).to_string(),
+    )
+    .unwrap();
     let (out, _, rc) = run(&args(&[
-        "prove", "check", "--registry", reg.to_str().unwrap(), "--root", dir.path().to_str().unwrap(),
-        "--run-kani", "--cargo", fake.to_str().unwrap(),
+        "prove",
+        "check",
+        "--registry",
+        reg.to_str().unwrap(),
+        "--root",
+        dir.path().to_str().unwrap(),
+        "--run-kani",
+        "--cargo",
+        fake.to_str().unwrap(),
     ]));
     assert_eq!(rc, 0);
     assert!(out.contains("x: unproven (kani inconclusive)"));

@@ -15,7 +15,10 @@ pub fn parse_step(text: &str) -> Option<Step> {
     if name.is_empty() || command.is_empty() {
         return None;
     }
-    Some(Step { name: name.to_string(), command: command.to_string() })
+    Some(Step {
+        name: name.to_string(),
+        command: command.to_string(),
+    })
 }
 
 pub fn removed_percent(before: u64, after: u64) -> f64 {
@@ -38,7 +41,10 @@ pub fn standard_steps(crate_name: &str, bin: &str, spec: &str, baseline: &str) -
 }
 
 fn flags(args: &[String], name: &str) -> Vec<String> {
-    args.windows(2).filter(|w| w[0] == name).map(|w| w[1].clone()).collect()
+    args.windows(2)
+        .filter(|w| w[0] == name)
+        .map(|w| w[1].clone())
+        .collect()
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
@@ -59,7 +65,11 @@ fn plan(args: &[String]) -> (String, String, i32) {
         flag(args, "--spec"),
         flag(args, "--baseline"),
     ) else {
-        return (String::new(), "usage: kf 1000x prune plan --crate C --bin B --spec S --baseline F\n".to_string(), 2);
+        return (
+            String::new(),
+            "usage: kf 1000x prune plan --crate C --bin B --spec S --baseline F\n".to_string(),
+            2,
+        );
     };
     let mut out = String::new();
     for step in standard_steps(&crate_name, &bin, &spec, &baseline) {
@@ -70,12 +80,20 @@ fn plan(args: &[String]) -> (String, String, i32) {
 }
 
 fn gate(args: &[String]) -> (String, String, i32) {
-    let steps: Vec<Step> = match flags(args, "--step").iter().map(|s| parse_step(s).ok_or(s)).collect() {
+    let steps: Vec<Step> = match flags(args, "--step")
+        .iter()
+        .map(|s| parse_step(s).ok_or(s))
+        .collect()
+    {
         Ok(steps) => steps,
         Err(bad) => return (String::new(), format!("bad --step: {bad}\n"), 2),
     };
     if steps.is_empty() {
-        return (String::new(), "missing --step NAME=COMMAND\n".to_string(), 2);
+        return (
+            String::new(),
+            "missing --step NAME=COMMAND\n".to_string(),
+            2,
+        );
     }
     let (before, after) = match (lines(args, "--before-lines"), lines(args, "--after-lines")) {
         (Ok(b), Ok(a)) => (b, a),
@@ -93,15 +111,24 @@ fn gate(args: &[String]) -> (String, String, i32) {
             .map(|s| s.code().unwrap_or(-1))
             .unwrap_or(-1);
         out.push_str(&format!("{}: rc {rc}\n", step.name));
-        outcomes.push(Outcome { name: step.name.clone(), rc });
+        outcomes.push(Outcome {
+            name: step.name.clone(),
+            rc,
+        });
     }
     let approved = verdict(&outcomes);
     let percent = removed_percent(before, after);
     if approved {
-        out.push_str(&format!("approved: {before} -> {after} lines, {percent:.1}% removed\n"));
+        out.push_str(&format!(
+            "approved: {before} -> {after} lines, {percent:.1}% removed\n"
+        ));
         (out, String::new(), 0)
     } else {
-        let failed: Vec<&str> = outcomes.iter().filter(|o| o.rc != 0).map(|o| o.name.as_str()).collect();
+        let failed: Vec<&str> = outcomes
+            .iter()
+            .filter(|o| o.rc != 0)
+            .map(|o| o.name.as_str())
+            .collect();
         out.push_str(&format!("refused: failed {}\n", failed.join(", ")));
         (out, String::new(), 1)
     }
@@ -111,6 +138,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     match args.first().map(String::as_str) {
         Some("plan") => plan(&args[1..]),
         Some("gate") => gate(&args[1..]),
-        _ => (String::new(), "usage: kf 1000x prune <plan|gate>\n".to_string(), 2),
+        _ => (
+            String::new(),
+            "usage: kf 1000x prune <plan|gate>\n".to_string(),
+            2,
+        ),
     }
 }

@@ -21,7 +21,14 @@ fn registered_property_test_is_found() {
         "proptest! { #[test] fn state_is_monotonic(x in 0..1) {} }",
         serde_json::json!([{"bug": "context-state", "file": "props.rs", "test": "state_is_monotonic"}]),
     );
-    let (out, _, rc) = run(&args(&["prop", "check", "--registry", &reg, "--root", &root]));
+    let (out, _, rc) = run(&args(&[
+        "prop",
+        "check",
+        "--registry",
+        &reg,
+        "--root",
+        &root,
+    ]));
     assert_eq!(rc, 0);
     assert!(out.contains("1 covered"));
 }
@@ -32,7 +39,14 @@ fn missing_test_fails() {
         "fn other() {}",
         serde_json::json!([{"bug": "context-state", "file": "props.rs", "test": "state_is_monotonic"}]),
     );
-    let (out, _, rc) = run(&args(&["prop", "check", "--registry", &reg, "--root", &root]));
+    let (out, _, rc) = run(&args(&[
+        "prop",
+        "check",
+        "--registry",
+        &reg,
+        "--root",
+        &root,
+    ]));
     assert_eq!(rc, 1);
     assert!(out.contains("context-state"));
 }
@@ -43,13 +57,27 @@ fn plain_test_without_proptest_does_not_count() {
         "#[test] fn state_is_monotonic() {}",
         serde_json::json!([{"bug": "context-state", "file": "props.rs", "test": "state_is_monotonic"}]),
     );
-    let (_, _, rc) = run(&args(&["prop", "check", "--registry", &reg, "--root", &root]));
+    let (_, _, rc) = run(&args(&[
+        "prop",
+        "check",
+        "--registry",
+        &reg,
+        "--root",
+        &root,
+    ]));
     assert_eq!(rc, 1);
 }
 
 #[test]
 fn missing_registry_fails() {
-    let (_, err, rc) = run(&args(&["prop", "check", "--registry", "/nonexistent/r.json", "--root", "."]));
+    let (_, err, rc) = run(&args(&[
+        "prop",
+        "check",
+        "--registry",
+        "/nonexistent/r.json",
+        "--root",
+        ".",
+    ]));
     assert_eq!(rc, 1);
     assert!(!err.is_empty());
 }
@@ -58,8 +86,16 @@ fn guard_repo(subject: &str, files: &[(&str, &str)]) -> (tempfile::TempDir, Stri
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().to_str().unwrap().to_string();
     let git = |a: &[&str]| {
-        let s = std::process::Command::new("git").args(a).current_dir(dir.path()).output().unwrap();
-        assert!(s.status.success(), "{a:?}: {}", String::from_utf8_lossy(&s.stderr));
+        let s = std::process::Command::new("git")
+            .args(a)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        assert!(
+            s.status.success(),
+            "{a:?}: {}",
+            String::from_utf8_lossy(&s.stderr)
+        );
     };
     git(&["init", "-q"]);
     git(&["config", "user.email", "t@t"]);
@@ -87,7 +123,10 @@ fn guard_fails_when_fix_has_no_property_test() {
 fn guard_passes_when_fix_touches_property_test() {
     let (_d, root) = guard_repo(
         "fix: handle limit",
-        &[("lib.rs", "fn a() {}"), ("props.rs", "proptest! { #[test] fn p(x in 0..1) {} }")],
+        &[
+            ("lib.rs", "fn a() {}"),
+            ("props.rs", "proptest! { #[test] fn p(x in 0..1) {} }"),
+        ],
     );
     let (_, _, rc) = run(&args(&["prop", "guard", "--root", &root, "--rev", "HEAD"]));
     assert_eq!(rc, 0);

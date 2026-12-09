@@ -10,7 +10,10 @@ pub struct Entry {
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
 pub fn is_property_test(source: &str, name: &str) -> bool {
@@ -46,17 +49,30 @@ fn guard(args: &[String]) -> (String, String, i32) {
     if !is_fix_subject(&subject) {
         return (format!("not a fix: {subject}\n"), String::new(), 0);
     }
-    let files = match git(&root, &["diff-tree", "--no-commit-id", "--name-only", "-r", &rev]) {
+    let files = match git(
+        &root,
+        &["diff-tree", "--no-commit-id", "--name-only", "-r", &rev],
+    ) {
         Ok(f) => f,
         Err(e) => return (String::new(), e, 1),
     };
     let touched = files.lines().any(|f| {
-        fs::read_to_string(Path::new(&root).join(f)).map(|t| t.contains("proptest!")).unwrap_or(false)
+        fs::read_to_string(Path::new(&root).join(f))
+            .map(|t| t.contains("proptest!"))
+            .unwrap_or(false)
     });
     if touched {
-        (format!("fix has a property test: {subject}\n"), String::new(), 0)
+        (
+            format!("fix has a property test: {subject}\n"),
+            String::new(),
+            0,
+        )
     } else {
-        (format!("no property test in fix: {subject}\n"), String::new(), 1)
+        (
+            format!("no property test in fix: {subject}\n"),
+            String::new(),
+            1,
+        )
     }
 }
 
@@ -67,7 +83,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     if args.first().map(String::as_str) != Some("check") {
         return (
             String::new(),
-            "usage: kf 1000x prop <check --registry FILE --root DIR|guard --root DIR --rev REV>\n".to_string(),
+            "usage: kf 1000x prop <check --registry FILE --root DIR|guard --root DIR --rev REV>\n"
+                .to_string(),
             2,
         );
     }
@@ -91,7 +108,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             covered += 1;
         } else {
             missing += 1;
-            out.push_str(&format!("missing: {} ({}::{})\n", entry.bug, entry.file, entry.test));
+            out.push_str(&format!(
+                "missing: {} ({}::{})\n",
+                entry.bug, entry.file, entry.test
+            ));
         }
     }
     out.push_str(&format!("{covered} covered, {missing} missing\n"));

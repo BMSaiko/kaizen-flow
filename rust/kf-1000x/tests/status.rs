@@ -7,7 +7,12 @@ fn args(items: &[&str]) -> Vec<String> {
 #[test]
 fn status_without_state_reports_idle() {
     let dir = tempfile::tempdir().unwrap();
-    let (out, _, rc) = run(&args(&["status", "--json", "--state-dir", dir.path().to_str().unwrap()]));
+    let (out, _, rc) = run(&args(&[
+        "status",
+        "--json",
+        "--state-dir",
+        dir.path().to_str().unwrap(),
+    ]));
     assert_eq!(rc, 0);
     let value: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(value["mode"], "idle");
@@ -30,7 +35,12 @@ fn step_persists_state_across_calls() {
 #[test]
 fn unknown_mode_is_rejected() {
     let dir = tempfile::tempdir().unwrap();
-    let (_, err, rc) = run(&args(&["step", "bogus", "--state-dir", dir.path().to_str().unwrap()]));
+    let (_, err, rc) = run(&args(&[
+        "step",
+        "bogus",
+        "--state-dir",
+        dir.path().to_str().unwrap(),
+    ]));
     assert_eq!(rc, 2);
     assert!(err.contains("bogus"));
 }

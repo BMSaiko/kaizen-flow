@@ -32,7 +32,10 @@ impl Verdict {
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
 pub fn parse_kani(output: &str) -> Option<bool> {
@@ -71,7 +74,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     if args.first().map(String::as_str) != Some("check") {
         return (
             String::new(),
-            "usage: kf 1000x prove check --registry FILE --root DIR [--run-kani] [--cargo CMD]\n".to_string(),
+            "usage: kf 1000x prove check --registry FILE --root DIR [--run-kani] [--cargo CMD]\n"
+                .to_string(),
             2,
         );
     }
@@ -109,7 +113,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             Verdict::PropertyTested => 2,
             Verdict::Unproven => 3,
         }] += 1;
-        let note = if run_kani_flag && item.kani.is_some() && kani.is_none() { " (kani inconclusive)" } else { "" };
+        let note = if run_kani_flag && item.kani.is_some() && kani.is_none() {
+            " (kani inconclusive)"
+        } else {
+            ""
+        };
         out.push_str(&format!("{}: {}{note}\n", item.name, verdict.label()));
     }
     out.push_str(&format!(

@@ -26,7 +26,11 @@ pub fn parse_hyperfine(name: &str, json: &str) -> Result<Sample, String> {
             .map(|s| s * 1000.0)
             .ok_or_else(|| format!("missing {key}"))
     };
-    Ok(Sample { name: name.to_string(), median_ms: field("median")?, min_ms: field("min")? })
+    Ok(Sample {
+        name: name.to_string(),
+        median_ms: field("median")?,
+        min_ms: field("min")?,
+    })
 }
 
 #[derive(Debug, PartialEq)]
@@ -61,20 +65,37 @@ pub fn compare(base: &[Sample], current: &[Sample], tolerance: f64) -> (String, 
         match classify(old.median_ms, cur.median_ms, tolerance) {
             Change::Regression(r) => {
                 regressed = true;
-                out.push_str(&format!("{}: regression x{r:.2} ({:.2} -> {:.2} ms)\n", cur.name, old.median_ms, cur.median_ms));
+                out.push_str(&format!(
+                    "{}: regression x{r:.2} ({:.2} -> {:.2} ms)\n",
+                    cur.name, old.median_ms, cur.median_ms
+                ));
             }
-            Change::Gain(g) => out.push_str(&format!("{}: gain x{g:.2} ({:.2} -> {:.2} ms)\n", cur.name, old.median_ms, cur.median_ms)),
-            Change::Same => out.push_str(&format!("{}: same ({:.2} ms)\n", cur.name, cur.median_ms)),
+            Change::Gain(g) => out.push_str(&format!(
+                "{}: gain x{g:.2} ({:.2} -> {:.2} ms)\n",
+                cur.name, old.median_ms, cur.median_ms
+            )),
+            Change::Same => {
+                out.push_str(&format!("{}: same ({:.2} ms)\n", cur.name, cur.median_ms))
+            }
         }
     }
-    if let Some(slow) = current.iter().max_by(|a, b| a.median_ms.partial_cmp(&b.median_ms).unwrap()) {
-        out.push_str(&format!("bottleneck: {} ({:.2} ms)\n", slow.name, slow.median_ms));
+    if let Some(slow) = current
+        .iter()
+        .max_by(|a, b| a.median_ms.partial_cmp(&b.median_ms).unwrap())
+    {
+        out.push_str(&format!(
+            "bottleneck: {} ({:.2} ms)\n",
+            slow.name, slow.median_ms
+        ));
     }
     (out, regressed)
 }
 
 fn flags(args: &[String], name: &str) -> Vec<String> {
-    args.windows(2).filter(|w| w[0] == name).map(|w| w[1].clone()).collect()
+    args.windows(2)
+        .filter(|w| w[0] == name)
+        .map(|w| w[1].clone())
+        .collect()
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
@@ -95,7 +116,10 @@ fn measure(name: &str, command: &str, runs: &str) -> Result<Sample, String> {
         .output()
         .map_err(|e| format!("hyperfine: {e}"))?;
     if !status.status.success() {
-        return Err(format!("{name}: command failed: {}", String::from_utf8_lossy(&status.stderr).trim()));
+        return Err(format!(
+            "{name}: command failed: {}",
+            String::from_utf8_lossy(&status.stderr).trim()
+        ));
     }
     let json = fs::read_to_string(&tmp).map_err(|e| e.to_string())?;
     let _ = fs::remove_file(&tmp);
@@ -119,13 +143,19 @@ fn record(args: &[String]) -> (String, String, i32) {
         };
         match measure(name, command, &runs) {
             Ok(s) => {
-                out.push_str(&format!("{}: median {:.2} ms, min {:.2} ms\n", s.name, s.median_ms, s.min_ms));
+                out.push_str(&format!(
+                    "{}: median {:.2} ms, min {:.2} ms\n",
+                    s.name, s.median_ms, s.min_ms
+                ));
                 samples.push(s);
             }
             Err(e) => return (out, format!("{name}: {e}\n"), 1),
         }
     }
-    match serde_json::to_string_pretty(&samples).map_err(|e| e.to_string()).and_then(|t| fs::write(&out_path, t).map_err(|e| e.to_string())) {
+    match serde_json::to_string_pretty(&samples)
+        .map_err(|e| e.to_string())
+        .and_then(|t| fs::write(&out_path, t).map_err(|e| e.to_string()))
+    {
         Ok(()) => (out, String::new(), 0),
         Err(e) => (out, format!("{out_path}: {e}\n"), 1),
     }
@@ -133,9 +163,16 @@ fn record(args: &[String]) -> (String, String, i32) {
 
 fn compare_cmd(args: &[String]) -> (String, String, i32) {
     let (Some(base), Some(current)) = (flag(args, "--baseline"), flag(args, "--current")) else {
-        return (String::new(), "usage: kf 1000x speed compare --baseline F --current F [--tolerance PCT]\n".to_string(), 2);
+        return (
+            String::new(),
+            "usage: kf 1000x speed compare --baseline F --current F [--tolerance PCT]\n"
+                .to_string(),
+            2,
+        );
     };
-    let tolerance = flag(args, "--tolerance").and_then(|t| t.parse::<f64>().ok()).unwrap_or(20.0);
+    let tolerance = flag(args, "--tolerance")
+        .and_then(|t| t.parse::<f64>().ok())
+        .unwrap_or(20.0);
     match (load(&base), load(&current)) {
         (Ok(b), Ok(c)) => {
             let (out, regressed) = compare(&b, &c, tolerance);
@@ -149,6 +186,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     match args.first().map(String::as_str) {
         Some("record") => record(&args[1..]),
         Some("compare") => compare_cmd(&args[1..]),
-        _ => (String::new(), "usage: kf 1000x speed <record|compare>\n".to_string(), 2),
+        _ => (
+            String::new(),
+            "usage: kf 1000x speed <record|compare>\n".to_string(),
+            2,
+        ),
     }
 }

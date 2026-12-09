@@ -18,7 +18,10 @@ pub struct State {
 
 impl Default for State {
     fn default() -> Self {
-        State { mode: "idle".to_string(), iterations: 0 }
+        State {
+            mode: "idle".to_string(),
+            iterations: 0,
+        }
     }
 }
 
@@ -40,7 +43,10 @@ pub fn save(dir: &Path, state: &State) -> Result<(), String> {
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
 fn state_dir(args: &[String]) -> PathBuf {
@@ -49,7 +55,8 @@ fn state_dir(args: &[String]) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(".kaizen/estado"))
 }
 
-const USAGE: &str = "usage: kf 1000x <status|step <speed|prune|prop|prove>> [--json] [--state-dir DIR]\n";
+const USAGE: &str =
+    "usage: kf 1000x <status|step <speed|prune|prop|prove>> [--json] [--state-dir DIR]\n";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let dir = state_dir(args);
@@ -74,7 +81,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 state.mode = mode.to_string();
                 state.iterations += 1;
                 match save(&dir, &state) {
-                    Ok(()) => (format!("{mode} iteration {}\n", state.iterations), String::new(), 0),
+                    Ok(()) => (
+                        format!("{mode} iteration {}\n", state.iterations),
+                        String::new(),
+                        0,
+                    ),
                     Err(e) => (String::new(), format!("{e}\n"), 1),
                 }
             }

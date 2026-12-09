@@ -69,7 +69,10 @@ pub fn compare(baseline: &[Record], current: &[Record]) -> Vec<String> {
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
@@ -92,7 +95,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             };
             let text = serde_json::to_string_pretty(&records).unwrap();
             match fs::write(&out, text) {
-                Ok(()) => (format!("recorded {} cases\n", records.len()), String::new(), 0),
+                Ok(()) => (
+                    format!("recorded {} cases\n", records.len()),
+                    String::new(),
+                    0,
+                ),
                 Err(e) => (String::new(), format!("{out}: {e}\n"), 1),
             }
         }
@@ -116,6 +123,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             out.push_str(&format!("{} differences\n", diffs.len()));
             (out, String::new(), if diffs.is_empty() { 0 } else { 1 })
         }
-        _ => (String::new(), "usage: kf 1000x corpus <record|diff>\n".to_string(), 2),
+        _ => (
+            String::new(),
+            "usage: kf 1000x corpus <record|diff>\n".to_string(),
+            2,
+        ),
     }
 }
