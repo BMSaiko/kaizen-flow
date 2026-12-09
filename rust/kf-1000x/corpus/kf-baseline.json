@@ -139,9 +139,9 @@
   },
   {
     "name": "sp-list-usage",
-    "rc": 2,
-    "stdout": "",
-    "stderr": "kf sp-list: sem --root (a raiz por omissão fica no Python)\n"
+    "rc": 0,
+    "stdout": "\n0 TODO, 0 Doing, 0 avisos\n",
+    "stderr": ""
   },
   {
     "name": "doc-list-usage",
