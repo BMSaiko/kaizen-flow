@@ -290,3 +290,26 @@ fn ec_053_failing_advisory_gate_warns_and_sp_gates_succeeds() {
     assert!(succeeded(&results, &gates));
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn sp_gates_do_not_inherit_redirect_env() {
+    let _lock = kf_test::env_guard::lock();
+    let d = tmp("redirect");
+    let prev_root = std::env::var_os("KF_ROOT");
+    let prev_redirect = std::env::var_os(kf_wt::redirect::REDIRECTED);
+    std::env::set_var("KF_ROOT", &d);
+    std::env::set_var(kf_wt::redirect::REDIRECTED, "1");
+    let out = run_gates(&[gate("printf '%s' \"$KF_ROOT$KF_WT_REDIRECT\"", &d, &[])], None);
+    match prev_root {
+        Some(v) => std::env::set_var("KF_ROOT", v),
+        None => std::env::remove_var("KF_ROOT"),
+    }
+    match prev_redirect {
+        Some(v) => std::env::set_var(kf_wt::redirect::REDIRECTED, v),
+        None => std::env::remove_var(kf_wt::redirect::REDIRECTED),
+    }
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].rc, 0);
+    assert!(out[0].tail.trim().is_empty());
+    let _ = std::fs::remove_dir_all(d);
+}

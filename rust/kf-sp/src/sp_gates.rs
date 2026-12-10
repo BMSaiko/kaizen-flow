@@ -296,6 +296,8 @@ fn execute(gate: &RunGate) -> (i32, bool, String) {
         .arg("-c")
         .arg(&gate.cmd)
         .current_dir(&gate.cwd)
+        .env_remove("KF_ROOT")
+        .env_remove(kf_wt::redirect::REDIRECTED)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .process_group(0);
