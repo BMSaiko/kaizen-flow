@@ -1,4 +1,4 @@
-// kaizen-flow para o pi: (1) o /new repõe o último modelo escolhido; (2) avisa perto do limite efetivo do contexto; (3) a 72,5 % pede ao modelo o handoff e a retoma com /new.
+// kaizen-flow para o pi: (1) o /new repõe o último modelo escolhido; (2) avisa perto do limite efetivo do contexto; (3) ao limiar de handoff pede ao modelo o handoff e a retoma com /new.
 // Instalar: `pi -e <kaizen>/core/pi/extensions/kf-context.ts` (ou copiar para ~/.pi/agent/extensions/). Ver docs/pi.md.
 // @ts-nocheck
 import { execFileSync } from "node:child_process";
@@ -43,7 +43,7 @@ export default function (pi) {
   });
 
   // No fim de cada turno: mede o contexto e avisa uma vez por nível. Perfil pi: limite =
-  // `pi.contexto_efetivo` do modelos.json, handoff obrigatório aos 72,5 %, aviso a max(80 %, limite-15K).
+  // `pi.contexto_efetivo` do modelos.json, `pi.aviso` e `pi.handoff` (tokens) fixam o aviso e o handoff obrigatório; sem eles, 72,5 % e max(80 %, limite-15K).
   pi.on("turn_end", (_e, ctx) => {
     const tokens = ctx.getContextUsage?.()?.tokens;
     if (!tokens) return;
@@ -52,7 +52,7 @@ export default function (pi) {
       if (guard(["--tokens", medido, "--local", "--handoff"], ctx) === "handoff") {
         handoffPedido = true;
         pi.sendUserMessage(
-            "[kf-context] Contexto a 72,5 %: faz já o handoff, sem mais trabalho novo. Se estás a trabalhar num SP (michi, SP em Doing; `kf sp-handoff --resolve` devolve o caminho), corre /sp-handoff (nunca o handoff genérico): " +
+            "[kf-context] Contexto no limiar de handoff: faz já o handoff, sem mais trabalho novo. Se estás a trabalhar num SP (michi, SP em Doing; `kf sp-handoff --resolve` devolve o caminho), corre /sp-handoff (nunca o handoff genérico): " +
               "escreve o corpo (## Estado, ## Último passo, ## Próximo passo, ## Ficheiros tocados, ## Gates por correr, ## Decisões) num ficheiro temporário, `kf sp-handoff --write <sp> --file <corpo>` e `kf sp-handoff --launch <sp> --harness pi`. " +
               "Sem SP: o mesmo corpo, `kf handoff --write --slug <slug> --file <corpo>` e `kf handoff --launch <ficheiro> --agent pi --auto`. Comandos curtos, sem output grande. Depois pára.",
             { deliverAs: "steer" },

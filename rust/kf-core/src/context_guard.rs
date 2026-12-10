@@ -5,7 +5,8 @@
 //! (`CLAUDE_CONTEXT_LIMIT` sobrepõe-se ao limite, com pelo menos `WARN_SLACK` de folga até ao aviso).
 //! Modo CLI: `--transcript <p> [--limit N]` imprime `<tokens> <ok|aviso|limite>`; medição
 //! `--tokens N [--limit N | --local] [--handoff]` — perfil pi, `--local` lê `pi.contexto_efetivo` do
-//! `modelos.json` e `--handoff` marca `handoff` a `HANDOFF_RATIO` (72,5 %) desse contexto efetivo.
+//! `modelos.json` e `--handoff` marca `handoff` a `pi.handoff` (tokens) ou, sem essa chave, a `HANDOFF_RATIO` (72,5 %)
+//! desse contexto efetivo; `pi.aviso` (tokens) fixa o aviso, senão `max(80 %, limite-15K)`.
 //! Fora do porte (o `.py` serve): `-h/--help` e a mensagem de erro do argparse (rc 2, só stderr).
 //! A saída imita `json.dumps` (separadores `, ` e `: `, `ensure_ascii`).
 
@@ -801,22 +802,44 @@ fn parse_args(args: &[String]) -> Result<Opcoes, String> {
     Ok(o)
 }
 
-/// `contexto_efetivo`: `pi.contexto_efetivo` do `modelos.json` (`Ok(None)` = sem chave).
-fn contexto_efetivo(path: &Path) -> Result<Option<i128>, String> {
+fn pi_tokens(path: &Path, key: &str) -> Result<Option<i128>, String> {
     let raw = fs::read(path).map_err(|_| "config não encontrada".to_string())?;
     let data: Value = serde_json::from_slice(&raw).map_err(|e| format!("config inválida: {e}"))?;
     let Some(pi) = data.get("pi").filter(|p| p.is_object()) else {
         return Ok(None);
     };
-    match pi.get("contexto_efetivo") {
+    match pi.get(key) {
         None => Ok(None),
         Some(v) => match v.as_i64() {
             Some(n) if n > 0 => Ok(Some(n as i128)),
-            _ => Err(format!(
-                "pi.contexto_efetivo tem de ser um inteiro > 0 (tokens), não {v}"
-            )),
+            _ => Err(format!("pi.{key} tem de ser um inteiro > 0 (tokens), não {v}")),
         },
     }
+}
+
+/// `contexto_efetivo`: `pi.contexto_efetivo` do `modelos.json` (`Ok(None)` = sem chave).
+fn contexto_efetivo(path: &Path) -> Result<Option<i128>, String> {
+    pi_tokens(path, "contexto_efetivo")
+}
+
+fn limiares_pi(path: &Path, limite: i128) -> Result<(Option<i128>, Option<i128>), String> {
+    let aviso = pi_tokens(path, "aviso")?;
+    let handoff = pi_tokens(path, "handoff")?;
+    if let Some(h) = handoff {
+        if h > limite {
+            return Err(format!("pi.handoff ({h}) acima de pi.contexto_efetivo ({limite})"));
+        }
+        if let Some(a) = aviso {
+            if a >= h {
+                return Err(format!("pi.aviso ({a}) tem de ser menor que pi.handoff ({h})"));
+            }
+        }
+    } else if let Some(a) = aviso {
+        if a >= limite {
+            return Err(format!("pi.aviso ({a}) tem de ser menor que pi.contexto_efetivo ({limite})"));
+        }
+    }
+    Ok((aviso, handoff))
 }
 
 /// Limite do modo de medição: `--limit`, senão `--local` (o `modelos.json`), senão o ambiente.
@@ -848,9 +871,26 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
     if let Some(tokens) = o.tokens {
         return match limite_medicao(&o, ctx) {
             Ok(limite) => {
+                let (aviso, handoff) = if o.local && o.limit.filter(|l| *l > 0).is_none() {
+                    match limiares_pi(&ctx.modelos_path, limite) {
+                        Ok(v) => v,
+                        Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
+                    }
+                } else {
+                    (None, None)
+                };
                 let estado = if o.handoff {
-                    if tokens as f64 >= limite as f64 * HANDOFF_RATIO {
+                    let alvo = handoff.map_or(limite as f64 * HANDOFF_RATIO, |h| h as f64);
+                    if tokens as f64 >= alvo {
                         "handoff"
+                    } else {
+                        "ok"
+                    }
+                } else if let Some(a) = aviso {
+                    if tokens >= limite {
+                        "limite"
+                    } else if tokens >= a {
+                        "aviso"
                     } else {
                         "ok"
                     }
@@ -1354,6 +1394,42 @@ mod tests {
         assert_eq!(path_stem("/a/b/meu-sp.md"), "meu-sp");
         assert_eq!(path_stem("a.b.c"), "a.b");
         assert_eq!(splitlines("a\r\nb\u{b}c\n"), vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn pi_aviso_e_handoff_absolutos() {
+        let r = tmp();
+        let c = ctx(&r);
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        fs::write(
+            &c.modelos_path,
+            "{\"pi\": {\"contexto_efetivo\": 125000, \"aviso\": 90000, \"handoff\": 115000}}",
+        )
+        .unwrap();
+        for (t, aviso, handoff) in [
+            ("89999", "ok", "ok"),
+            ("90000", "aviso", "ok"),
+            ("114999", "aviso", "ok"),
+            ("115000", "aviso", "handoff"),
+            ("125000", "limite", "handoff"),
+        ] {
+            let m = run(&a(&["--tokens", t, "--local"]), &c, Vec::new).0;
+            assert_eq!(m, format!("{t} {aviso}\n"));
+            let h = run(&a(&["--tokens", t, "--local", "--handoff"]), &c, Vec::new).0;
+            assert_eq!(h, format!("{t} {handoff}\n"));
+        }
+        fs::write(
+            &c.modelos_path,
+            "{\"pi\": {\"contexto_efetivo\": 125000, \"aviso\": 120000, \"handoff\": 115000}}",
+        )
+        .unwrap();
+        assert_eq!(run(&a(&["--tokens", "1", "--local"]), &c, Vec::new).2, 2);
+        fs::write(
+            &c.modelos_path,
+            "{\"pi\": {\"contexto_efetivo\": 100000, \"handoff\": 115000}}",
+        )
+        .unwrap();
+        assert_eq!(run(&a(&["--tokens", "1", "--local"]), &c, Vec::new).2, 2);
     }
 
     #[test]
