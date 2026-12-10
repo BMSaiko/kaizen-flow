@@ -10,6 +10,8 @@ fn git(dir: &Path, args: &[&str]) -> String {
 
 #[test]
 fn start_commits_an_sp_that_was_never_committed() {
+    std::env::remove_var("KF_ROOT");
+    std::env::remove_var("KF_WT_REDIRECT");
     let base = std::env::temp_dir().join(format!("kf-sp-move-untracked-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let repo = base.join("repo");
