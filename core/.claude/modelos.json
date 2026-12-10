@@ -61,9 +61,8 @@
     "papeis": {
       "michi-exec": "kf-medio"
     },
-    "contexto_efetivo": 125000,
-    "aviso": 75000,
-    "handoff": 90000
+    "contexto_efetivo": 150000,
+    "handoff": 100000
   },
   "locais": {
     "servidor": "http://192.168.1.237:1234/v1",

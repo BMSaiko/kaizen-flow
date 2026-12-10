@@ -10,11 +10,11 @@
 |---|---|
 | Handoff between sessions | `kf handoff --launch <file> --agent pi` sends `/new` (pi has no `/clear`) and the continuation prompt to the same pane (herdr, WezTerm, tmux). `--dry-run` prints the commands. |
 | Model kept across `/new` | The `kf-context.ts` extension restores the last model you picked; without it, a model switched mid-session (`ctrl+p`, `/model`) falls back to pi's default. |
-| Context warning | The extension measures context at the end of each turn with `kf context-guard --tokens N --local [--handoff]`: the limit is `pi.contexto_efetivo` (125000 for kz-basalt), `--handoff` steers the model into the handoff at `pi.handoff` (90000; without it 72.5 % of the limit) and the warning fires at `pi.aviso` (75000; without it `max(80 %, limit − 15000)`). A failing `kf` is reported once and disables the warning for the session. |
+| Context warning | The extension measures context at the end of each turn with `kf context-guard --tokens N --local [--handoff]`: the limit is `pi.contexto_efetivo` (150000 for kz-basalt), `--handoff` steers the model into the handoff at `pi.handoff` (100000; without it 72.5 % of the limit); there are no warnings, only the mandatory handoff. A failing `kf` is reported once and disables the warning for the session. |
 | Skills | `pi --skill <folder>` (for example `.claude/skills/michi`). |
 | SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks (`kf hooks`) |
 | Modelos / perfis (`modelos.py`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
-| Extensão pi (`kf-context.ts`) | OK — mede contexto, handoff a `pi.handoff` (115k), aviso a `pi.aviso` (90k), limite `pi.contexto_efetivo` (125k), restaura modelo |
+| Extensão pi (`kf-context.ts`) | OK — mede contexto, handoff a `pi.handoff` (100k), sem avisos, limite `pi.contexto_efetivo` (150k), restaura modelo |
 | Testes de paridade | `cargo test -p kf-vault handoff` e `pytest test_modelos.py -q` PASS |
 
 ## What does not work
