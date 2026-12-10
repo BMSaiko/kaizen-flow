@@ -82,9 +82,44 @@ pub fn repr(s: &str) -> String {
     out
 }
 
+/// Like `repr`, but leaves control characters other than `\\`, `\n`, `\r`, `\t` unescaped.
+pub fn repr_laxo(s: &str) -> String {
+    let aspas = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::from(aspas);
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c == aspas => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push(aspas);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repr_laxo_golden() {
+        assert_eq!(repr_laxo("a\\b"), "'a\\\\b'");
+        assert_eq!(repr_laxo("a\nb\tc\rd"), "'a\\nb\\tc\\rd'");
+        assert_eq!(repr_laxo("it's"), "\"it's\"");
+        assert_eq!(repr_laxo("it's \"x\""), "'it\\'s \"x\"'");
+        assert_eq!(repr_laxo("a\x01b\x7f"), "'a\x01b\x7f'");
+        assert_eq!(repr("a\x01b\x7f"), "'a\\x01b\\x7f'");
+    }
 
     #[test]
     fn strip_inclui_separadores_de_ficheiro() {

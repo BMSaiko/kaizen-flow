@@ -1,7 +1,10 @@
-use crate::spcore::frontmatter;
-use crate::spcore::sp_list::{Data, Sp};
-use crate::spcore::sp_move::{all_sps, current_agent, sync_program_ready};
-use crate::spcore::sp_report::common_dir;
+use crate::sp_move::{all_sps, current_agent, sync_program_ready};
+use kf_engine::splitlines_keep;
+use kf_sp::encadeamento::civil_de_dias;
+use kf_sp::frontmatter;
+use kf_sp::pytext::repr_laxo;
+use kf_sp::sp_list::Sp;
+use kf_sp::sp_report::common_dir;
 use regex::Regex;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -14,8 +17,32 @@ fn rx(pattern: &str) -> Regex {
     Regex::new(pattern).expect("fixed regex is valid")
 }
 
+fn agora() -> i64 {
+    if let Some(n) = std::env::var("KF_NOW")
+        .ok()
+        .and_then(|v| v.trim().parse::<i64>().ok())
+    {
+        return n;
+    }
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn iso_z(epoch: i64) -> String {
+    let (y, m, d) = civil_de_dias(epoch.div_euclid(86_400));
+    let s = epoch.rem_euclid(86_400);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        s / 3600,
+        (s % 3600) / 60,
+        s % 60
+    )
+}
+
 pub fn today() -> String {
-    let Data(y, m, d) = Data::de_epoca(crate::tempo::agora().max(0) as u64);
+    let (y, m, d) = civil_de_dias(agora().max(0).div_euclid(86_400));
     format!("{y:04}-{m:02}-{d:02}")
 }
 
@@ -177,14 +204,14 @@ pub fn check_delta(body: &str) -> Res<()> {
     if let Some(dup) = lines.iter().find(|l| section.is_match(l)) {
         return Err(format!(
             "handoff repete uma secção do SP ({}): apontar para o SP em vez de copiar",
-            crate::spcore::hooks::py_repr(dup.trim())
+            repr_laxo(dup.trim())
         ));
     }
     Ok(())
 }
 
 fn split_keep(raw: &str) -> Vec<String> {
-    crate::spcore::engine::splitlines_keep(raw)
+    splitlines_keep(raw)
         .into_iter()
         .map(String::from)
         .collect()
@@ -202,7 +229,7 @@ pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<(
     let end = (1..lines.len())
         .find(|&i| lines[i].trim() == "---")
         .ok_or("frontmatter sem fecho")?;
-    let stamp = crate::tempo::iso_z(crate::tempo::agora());
+    let stamp = iso_z(agora());
     let updated = rx(r"^updated:.*$");
     let slot = (1..end).find(|&i| updated.is_match(lines[i].trim_end_matches(['\r', '\n'])));
     match slot {

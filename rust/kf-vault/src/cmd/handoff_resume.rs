@@ -1,7 +1,7 @@
 use crate::json::{self, Json};
 use crate::loop_state;
 use crate::root;
-use crate::spcore::config;
+use kf_config as config;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
