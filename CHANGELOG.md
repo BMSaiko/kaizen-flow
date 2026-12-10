@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Added
+- `kf links-check [--root DIR] [--json]`: broken-wikilink scan of a vault in Rust (port of `_links_partidos` from `sb health`, same 33 results on the real vault, 178 ms against several seconds in Python).
 - `kf phase-guard`: hook PreToolUse (`Write`/`Edit`/`MultiEdit`) que impede escrever código nas fases `dr`, `dp`, `report` e `reflect` do SP da worktree (estado em `.kaizen/estado/<slug>.json`); modo sombra por omissão (`KF_PHASE_GUARD=shadow` regista em `phase-guard.log`), `enforce` devolve rc 2 com a fase na mensagem, `off` desliga; falha de leitura, ambiguidade e ramos fora de `agent/` permitem. SP, `proofs/`, `plans/` e `.kaizen/` nunca são bloqueados.
 - `kf context-budget --hook`: hook PostToolUse que, após `Write`/`Edit` de `CLAUDE.md`, `AGENTS.md` ou `MEMORY.md`, avisa o agente (ficheiro e excesso em bytes) quando o limite de arranque é ultrapassado; nunca bloqueia e fica calado fora destes ficheiros.
 - `pi.aviso` e `pi.handoff` (tokens absolutos) no `modelos.json`: `kf context-guard --tokens N --local` avisa a `pi.aviso` e marca `handoff` a `pi.handoff`; sem as chaves mantém 72,5 % e `max(80 %, limite-15K)`. Valores incoerentes (aviso >= handoff, handoff > contexto_efetivo) saem com rc 2. Perfil kz-basalt: `contexto_efetivo` 125000, aviso 90000, handoff 115000.
