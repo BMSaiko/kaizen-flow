@@ -62,8 +62,8 @@
       "michi-exec": "kf-medio"
     },
     "contexto_efetivo": 125000,
-    "aviso": 90000,
-    "handoff": 115000
+    "aviso": 75000,
+    "handoff": 90000
   },
   "locais": {
     "servidor": "http://192.168.1.237:1234/v1",
