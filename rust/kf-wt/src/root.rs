@@ -56,7 +56,7 @@ pub fn vault_root() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kf_test::env_guard::{lock, KfRootGuard, tempdir_isolada};
+    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard, tempdir_isolada};
 
     #[test]
     fn kf_root_only_accepts_an_existing_directory() {
@@ -79,16 +79,29 @@ mod tests {
             .status()
             .unwrap();
         assert_eq!(git_toplevel(repo.path()), Some(repo.path().to_path_buf()));
-        let plain = tempfile::tempdir().unwrap();
+        let plain = tempdir_isolada();
         assert_eq!(git_toplevel(plain.path()), None);
     }
 
     #[test]
     fn repo_root_prefers_kf_root_over_git_and_marker() {
         let _guard = lock();
-        let base = tempfile::tempdir().unwrap();
-        let _kf = KfRootGuard::set(base.path());
-        assert_eq!(repo_root(), Some(base.path().to_path_buf()));
+        let repo = tempfile::tempdir().unwrap();
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo.path())
+            .status()
+            .unwrap();
+        std::fs::write(repo.path().join("AGENTS.md"), "x").unwrap();
+        std::fs::create_dir(repo.path().join(".claude")).unwrap();
+        let kf = tempfile::tempdir().unwrap();
+        let _k = KfRootGuard::set(kf.path());
+        let got;
+        {
+            let _cwd = CwdGuard::new(repo.path());
+            got = repo_root();
+        }
+        assert_eq!(got, Some(kf.path().to_path_buf()));
     }
 
     #[test]

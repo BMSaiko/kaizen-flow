@@ -1071,17 +1071,21 @@ mod tests {
         Ctx { hoje: HOJE, cor: false }
     }
 
+    fn sp_files(base: &Path) {
+        escreve(
+            base,
+            "knowledge/projects/kaizen/sp/TODO/a.md",
+            &fm("slug: a\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n"),
+        );
+    }
+
     fn sp_repo(base: &Path) {
         std::process::Command::new("git")
             .args(["init", "-q"])
             .current_dir(base)
             .status()
             .unwrap();
-        escreve(
-            base,
-            "knowledge/projects/kaizen/sp/TODO/a.md",
-            &fm("slug: a\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n"),
-        );
+        sp_files(base);
     }
 
     #[test]
@@ -1123,7 +1127,7 @@ mod tests {
         let base = kf_test::env_guard::tempdir_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
         std::fs::create_dir(base.path().join(".claude")).unwrap();
-        sp_repo(base.path());
+        sp_files(base.path());
         let sub = base.path().join("x");
         std::fs::create_dir_all(&sub).unwrap();
         let sem;
