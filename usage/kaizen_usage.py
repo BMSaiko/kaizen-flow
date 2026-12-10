@@ -10,6 +10,7 @@ Cost is the equivalent at API prices (a relative measure, not what a subscriptio
 import argparse
 import glob
 import json
+import math
 import os
 import sys
 from collections import defaultdict
@@ -24,7 +25,7 @@ DEFAULTS = {"reportsDir": "reports/usage", "sources": ["claude", "codex"], "pric
 
 def num(v):
     """Non-negative int from a token field; anything else counts as 0."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v < 0 or v == float("inf"):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or math.isnan(v) or v < 0 or v == math.inf:
         return 0
     return int(v)
 

@@ -20,7 +20,7 @@ const PY = process.env.KAIZEN_PYTHON || (process.platform === "win32" ? "python"
 const TIMEOUT = 60_000;
 
 // corre o CLI sem variáveis de painel herdadas (herdr, WezTerm, tmux)
-const kaizen = (args, opts = {}) => spawnSync("node", [BIN, ...args], { encoding: "utf8", ...opts, env: { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "" } });
+const kaizen = (args, opts = {}) => spawnSync(process.execPath, [BIN, ...args], { encoding: "utf8", ...opts, env: { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "" } });
 
 function envIsolado(dir) {
   const home = path.join(dir, ".home");
@@ -115,7 +115,7 @@ function preencherSp(sb, rel) {
 
 /** Mata um processo filho (Windows: taskkill da árvore; resto: SIGKILL). */
 function matar(child) {
-  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
+  if (process.platform === "win32") spawnSync(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "taskkill.exe"), ["/pid", String(child.pid), "/T", "/F"]);
   else child.kill("SIGKILL");
 }
 
