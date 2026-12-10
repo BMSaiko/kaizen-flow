@@ -1488,8 +1488,9 @@ pub fn run(args: &[String]) -> u8 {
                     }
                 }
             };
-            let map = cli::valor(rest, "--map");
-            let pos = cli::posicionais(rest);
+            let tem_map = cli::tem(rest, "--map");
+            let (map_vals, rest_sem_map) = cli::extrair_multi(rest, "--map");
+            let pos = cli::posicionais(&rest_sem_map);
             if pos.len() != 1 {
                 eprintln!("erro: slug obrigatório");
                 return 2;
@@ -1497,14 +1498,14 @@ pub fn run(args: &[String]) -> u8 {
             let slug = &pos[0];
             let force = cli::tem(rest, "--force");
             let res: R<String> = match cmd.as_str() {
-                "ensure" => match map {
-                    Some(m) => {
-                        let mapvals: Vec<String> =
-                            m.split_whitespace().map(|s| s.to_string()).collect();
-                        ensure(&repo, slug).map(|wt| map_paths(&repo, &wt, &mapvals).join("\n"))
-                    }
-                    None => ensure(&repo, slug).map(|wt| wt.to_string_lossy().into_owned()),
-                },
+                "ensure" if tem_map => {
+                    let mapvals: Vec<String> = map_vals
+                        .iter()
+                        .flat_map(|m| m.split_whitespace().map(|s| s.to_string()))
+                        .collect();
+                    ensure(&repo, slug).map(|wt| map_paths(&repo, &wt, &mapvals).join("\n"))
+                }
+                "ensure" => ensure(&repo, slug).map(|wt| wt.to_string_lossy().into_owned()),
                 "merge" => merge(&repo, slug, force),
                 "finish" => finish(&repo, slug, force),
                 "clean" => clean(&repo, slug),
