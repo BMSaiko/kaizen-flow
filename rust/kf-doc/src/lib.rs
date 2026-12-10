@@ -1,5 +1,5 @@
 //! Listar e mover DRs/DPs entre TODO/Doing/Done (`kf doc-list`, `kf doc-move`).
-//! Só com `--root` explícito (a raiz por omissão, via `kaizen_config`, fica no Python).
+//! Sem `--root`, a raiz vem de `kf_wt::root::repo_root` (`KF_ROOT`, git toplevel, marcador do repo).
 
 pub mod skill_cut;
 use std::path::{Path, PathBuf};
@@ -338,46 +338,46 @@ fn uso(msg: &str) -> (String, String, i32) {
     (String::new(), format!("kf doc: {msg}\n"), 2)
 }
 
-/// Raiz por omissão: `cwd` + `docsRoot` de `kaizen.config.json`.
-fn raiz_omissao() -> PathBuf {
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let cfg = kf_config::ler(&cwd);
-    norm(&cwd.join(kf_config::docs_root(&cfg)))
+fn raiz(a: &Args, resolver: impl FnOnce() -> Option<PathBuf>) -> Result<PathBuf, String> {
+    match &a.root {
+        Some(r) => Ok(norm(Path::new(r))),
+        None => resolver()
+            .map(|p| norm(&p))
+            .ok_or_else(|| "sem --root e fora de um repositório".to_string()),
+    }
 }
 
-/// `kf doc-list <dr|dp> [--all] --root R`.
+/// `kf doc-list <dr|dp> [--all] [--root R]`.
 pub fn run_list(args: &[String]) -> (String, String, i32) {
     let a = match parse(args) {
         Ok(a) => a,
         Err(e) => return uso(&e),
     };
-    let root = a
-        .root
-        .unwrap_or_else(|| raiz_omissao().to_string_lossy().into_owned());
     if a.pos.len() != 1 || !TYPES.contains(&a.pos[0].as_str()) {
         return uso("uso: doc-list <dr|dp> [--all] [--root R]");
     }
-    (
-        listar(&norm(Path::new(&root)), &a.pos[0], a.all),
-        String::new(),
-        0,
-    )
+    let root = match raiz(&a, kf_wt::root::repo_root) {
+        Ok(r) => r,
+        Err(e) => return uso(&e),
+    };
+    (listar(&root, &a.pos[0], a.all), String::new(), 0)
 }
 
-/// `kf doc-move <dr|dp> <slug> <todo|doing|done> --root R`.
+/// `kf doc-move <dr|dp> <slug> <todo|doing|done> [--root R]`.
 pub fn run_move(args: &[String]) -> (String, String, i32) {
     let a = match parse(args) {
         Ok(a) => a,
         Err(e) => return uso(&e),
     };
-    let root = a
-        .root
-        .unwrap_or_else(|| raiz_omissao().to_string_lossy().into_owned());
     if a.pos.len() != 3 || a.all {
         return uso("uso: doc-move <dr|dp> <slug> <todo|doing|done> [--root R]");
     }
+    let root = match raiz(&a, kf_wt::root::repo_root) {
+        Ok(r) => r,
+        Err(e) => return uso(&e),
+    };
     match move_doc(
-        &norm(Path::new(&root)),
+        &root,
         &a.pos[0].to_lowercase(),
         &a.pos[1],
         &a.pos[2],
@@ -390,6 +390,67 @@ pub fn run_move(args: &[String]) -> (String, String, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn trava() -> std::sync::MutexGuard<'static, ()> {
+        ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn arvore(base: &Path) {
+        let doc = base.join("knowledge/projects/p/dr/TODO/a.md");
+        std::fs::create_dir_all(doc.parent().unwrap()).unwrap();
+        std::fs::write(&doc, "---\nstatus: TODO\n---\nc\n").unwrap();
+    }
+
+    #[test]
+    fn raiz_sem_root_e_sem_repo_da_erro() {
+        let a = Args { pos: vec![], all: false, root: None };
+        assert!(raiz(&a, || None).is_err());
+    }
+
+    #[test]
+    fn raiz_explicita_tem_precedencia() {
+        let a = Args { pos: vec![], all: false, root: Some("/tmp/raiz-x".into()) };
+        assert_eq!(
+            raiz(&a, || Some(PathBuf::from("/tmp/outra"))).unwrap(),
+            PathBuf::from("/tmp/raiz-x")
+        );
+    }
+
+    #[test]
+    fn run_list_sem_root_default_da_mesma_saida_que_root_explicita() {
+        let _g = trava();
+        let base = tempfile::tempdir().unwrap();
+        arvore(base.path());
+        std::env::set_var("KF_ROOT", base.path());
+        let sem = run_list(&["dr".to_string()]);
+        let com = run_list(&[
+            "dr".to_string(),
+            "--root".to_string(),
+            base.path().to_string_lossy().into_owned(),
+        ]);
+        std::env::remove_var("KF_ROOT");
+        assert_eq!(sem.2, 0);
+        assert_eq!(sem.0, com.0);
+        assert!(sem.0.contains("a"));
+    }
+
+    #[test]
+    fn run_move_sem_root_default_move_na_raiz_resolvida() {
+        let _g = trava();
+        let base = tempfile::tempdir().unwrap();
+        arvore(base.path());
+        std::env::set_var("KF_ROOT", base.path());
+        let r = run_move(&[
+            "dr".to_string(),
+            "a".to_string(),
+            "doing".to_string(),
+        ]);
+        std::env::remove_var("KF_ROOT");
+        assert_eq!(r.2, 0, "stderr: {}", r.1);
+        assert!(base.path().join("knowledge/projects/p/dr/Doing/a.md").is_file());
+    }
 
     #[test]
     fn rewrite_cria_frontmatter() {
