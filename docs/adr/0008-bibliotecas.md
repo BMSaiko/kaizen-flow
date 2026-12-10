@@ -2,7 +2,7 @@
 
 > **Emendado pelo [ADR 0009](0009-bibliotecas-rust.md)** (2026-11-29): API completa em Rust, medição renovada; módulos in-process mantidos.
 
-**Estado:** aceite (2026-11-29) · **Contexto:** SP `kaizenflow-rust-remocao-py-bibliotecas-2026-11-28`, fecho da frente das bibliotecas do programa de migração por fronteira de processo (filho de `kaizenflow-rust-migracao-2026-11-27`, decisão final em `docs/rust-migracao-relatorio.md`).
+**Estado:** aceite (2026-11-29) · **Substituído por [ADR 0014](0014-tudo-para-rust.md)** (2026-12-10: a exceção de caminho quente fica revogada; texto original intacto) · **Contexto:** SP `kaizenflow-rust-remocao-py-bibliotecas-2026-11-28`, fecho da frente das bibliotecas do programa de migração por fronteira de processo (filho de `kaizenflow-rust-migracao-2026-11-27`, decisão final em `docs/rust-migracao-relatorio.md`).
 
 ## Decisão
 **Ficam em Python** (estado `python` em `docs/rust-migracao.md`). Nada feito nesta frente: **não** marcadas `rust`, **não** convertidas em shim do dispatcher, **não** apagadas. Os crates `kf-config`, `kf-modelos` e `kf-disco` (1451 loc) continuam a servir os comandos `kf` e a fronteira CLI documentada; o `.py` continua a implementação dos importadores Python.

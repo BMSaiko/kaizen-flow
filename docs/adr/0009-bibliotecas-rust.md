@@ -1,6 +1,6 @@
 # ADR 0009: bibliotecas Python: API completa em Rust, módulos in-process mantidos
 
-**Estado:** aceite (2026-11-29) · **Emenda:** [ADR 0008](0008-bibliotecas.md) · **Contexto:** SP `kaizenflow-bibliotecas-2026-11-29` (programa `kaizenflow-rust-completa-2026-11-29`: migração completa pedida pelo BMS).
+**Estado:** aceite (2026-11-29) · **Substituído por [ADR 0014](0014-tudo-para-rust.md)** (2026-12-10: a exceção de caminho quente fica revogada; texto original intacto) · **Emenda:** [ADR 0008](0008-bibliotecas.md) · **Contexto:** SP `kaizenflow-bibliotecas-2026-11-29` (programa `kaizenflow-rust-completa-2026-11-29`: migração completa pedida pelo BMS).
 
 ## Medição (mediana de 20, binário `kf` release, fixtures `core/scripts/fixtures/bibliotecas`)
 | Chamada | Processo `kf` | In-process (`json.load`, piso) | Razão |

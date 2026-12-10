@@ -7,7 +7,7 @@ Programa: migração gradual para o binário `kf` (Rust), por fronteira de proce
 **Regra: todo o código novo do kf é Rust.** Um `.py` novo em `core/scripts` não pode ficar `python`: o teste `test_rust_migracao.py` falha se um `python` não estiver em `core/scripts/python_legado.txt` (lista congelada; só muda com decisão do BMS).
 
 1. **Folha pura** (0 `subprocess`, 0 terminal/WezTerm, só entrada → saída): escrever em Rust (`rust/`).
-2. **Orquestração** (subprocess, painéis, terminal): portada só quando não depende de bibliotecas Python (`kf pr-watch`, `kf pr-fechar`, `kf hooks fire`, `kf release`, crate `kf-orq`); o resto fica em Python, com contrato escrito em `docs/contratos-orquestracao.md`: argv, stdout (JSON onde existir), rc e ficheiros tocados.
+2. **Orquestração** (subprocess, painéis, terminal): portada só quando não depende de bibliotecas Python (`kf pr-watch`, `kf pr-fechar`, `kf hooks fire`, `kf release`, crate `kf-orq`); o resto também é Rust ([ADR 0014](adr/0014-tudo-para-rust.md)), com contrato escrito em `docs/contratos-orquestracao.md`: argv, stdout (JSON onde existir), rc e ficheiros tocados.
 3. Em dúvida: é orquestração.
 
 ## Congelamento
@@ -34,7 +34,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 |---|---|---|---|
 | `auditar.py` | rust | 3ff83c9a3e3433ab432cef2a45e0b3f45f1f9e7f1045e6a1577a2a090ccadc56 | portado em `kf auditar` (crate `kf-quality`, paridade com golden congelado do Python: 23 casos com rc, stdout, relatório e estado do `ciclo`; os 20 casos de `test_auditar.py` cobertos; sintaxe Python via `rustpython-parser`; lookaround via `fancy-regex`); subcomandos `ciclo`, `checklist` e `added-lines` (consumido por `sp-cobertura-diff.py` e `test_kf_quality.py`); `.py` removido |
 | `auto_commit.py` | rust | - | portado em `kf auto-commit` (crate `kf-git`: `auto_commit` com `Runner` injetável, `changed_under` e `system_runner_timed` com prazo de 120 s no push); `.py` removido |
-| `avisos_caixa.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por sp-autor e avisos-hook (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `avisos_caixa.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-libs-quentes-2026-11-30` (ADR 0014); sem CLI, importada por sp-autor e avisos-hook; sem `KF_RS` |
 | `conftest.py` | python |  |  |
 | `context-budget.py` | rust | 196174c5a363fbde02d8bf7d34d9b23fc786b8cc23b26a18c5088a24f332182b | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` é shim `kf_shim` |
 | `context-guard.py` | rust | 451b37e0eaa60ca1b3cc05a2d0f42a9ed1927894727ae0fe51d7517857c3217e | portado em `kf context-guard` (`kf-core::context_guard`, paridade 28 casos, ~40× mais rápido); `.py` removido, só `kf` |
@@ -47,30 +47,30 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `ds-init.py` | rust | 05d41804827bd19ec92fe9c265e07ed0d83aac9cf803e001048d6761b6016127 | portado em `kf ds-init` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
 | `ds-lint.py` | rust | 1fc613478104f2b5609e5ebad1104015bec851077694a20f9b8837321dcca572 | portado em `kf ds-lint` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
 | `ds-validate.py` | rust | f16210a32e5bc95b90cf6630a45c9e7c0e852edc6aec7e7ceb679ce8aa0f9001 | portado em `kf ds-validate` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
-| `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): fica Python, listado para orquestração |
-| `ds_core.py` | python |  | biblioteca importada por `ds-verify.py` (`_valores`, `px`); o `kf-ds` tem a sua cópia em Rust; fica em Python enquanto o `ds-verify.py` existir |
+| `ds-verify.py` | python |  | orquestração (Popen/urllib/Node/Playwright/Lighthouse): a portar — SP `kaizenflow-rust-ferramentas-2026-11-30` (ADR 0014) |
+| `ds_core.py` | python |  | biblioteca importada por `ds-verify.py` (`_valores`, `px`); o `kf-ds` tem a sua cópia em Rust; a portar — SP `kaizenflow-rust-ferramentas-2026-11-30` (ADR 0014) |
 | `handoff.py` | rust | - | portado em `kf handoff` (módulo `kf-vault::cmd::handoff`, envio ao painel em `handoff_pane.rs`); `.py` removido; ver `docs/handoff.md` |
-| `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); fica em Python, ver `docs/contratos-orquestracao.md` |
+| `handoff_pane.py` | python |  | depende de bibliotecas Python (`loop_estado`, `painel_backend`); a portar — SP `kaizenflow-rust-paineis-handoff-2026-11-30` (ADR 0014), ver `docs/contratos-orquestracao.md` |
 | `handoff_resume.py` | rust | - | portado em `kf handoff-resume` (módulo `kf-vault::cmd::handoff_resume`, retoma de loop em `loop_state::resume_order`); `.py` removido, o hook chama `kf handoff-resume`; ver `docs/handoff.md` e ADR 0012 |
 | `handoff_spawn.py` | python |  | só primitivas de painel (`_spawn_pane`, `_wait_prompt`, `_send_line`) para `painel_backend` e para o vault; o `spawn` de SPs é do `kf sp-handoff --spawn` (`handoff_spawn.rs`), ver `docs/contratos-orquestracao.md` |
 | `herdr-spike-agent.py` | python |  |  |
-| `kaizen_config.py` | python |  | biblioteca: fica em Python (ADR 0008, emendado pelo 0009); crate `kf-config` serve os comandos `kf`; leitores em caminho quente |
+| `kaizen_config.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-libs-quentes-2026-11-30` (ADR 0014); crate `kf-config` serve os comandos `kf` |
 | `kaizen_engine.py` | rust | - | portado em `kf engine` (crate `kf-engine`: `frontmatter`, `frontmatter-lines`, `campos`, `bloco`, `seccao`, `list`, `permitir`, `rewrite`, `autorizacoes`, `precisa`, `relocate`); `.py` removido (ADR 0013, autorização explícita do BMS 2026-12-08); contrato congelado em `test_kf_engine_golden.py` + `fixtures/golden-kf-engine/` (118 casos); latência mediana ~1,3 ms por chamada (100 chamadas, `rust/kf/tests/engine_latency.rs`, orçamento ≤5 ms); inclui a leitura do SP (`bloco`/`frontmatter`/`campos`/`seccao`/`ler`) do `sp_leitura.py` apagado; o carregador (`load`/`load_path`) vive em `kaizen_loader.py` |
 | `kaizen_loader.py` | python |  | carregador dinâmico de `.py` irmãos (`load`/`load_path`), sem porta Rust possível; morava no `kaizen_engine`, que foi apagado (ADR 0013); partilhado pelo repo ligado e pelo vault (ADR 0009) |
 | `kf-bench.py` | python |  | ferramenta de medição (p50/p95), fica em Python |
-| `kf_errlog.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 22 scripts (`kf_errlog.instalar`) (caminho quente, sem fronteira de processo); sem `KF_RS` |
-| `kf_erros.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 6 módulos (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `kf_errlog.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-libs-quentes-2026-11-30` (ADR 0014); sem CLI, importada por 22 scripts (`kf_errlog.instalar`); sem `KF_RS` |
+| `kf_erros.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-libs-quentes-2026-11-30` (ADR 0014); sem CLI, importada por 6 módulos; sem `KF_RS` |
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | rust | 81b36e4c14f454beb1da5892e3197ae93a92325a3c09265429b5f67e896e0545 | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `.py` removido, só `kf` (adapter PreToolUse chama `kf guard` direto, sem shim nem fallback) |
-| `kf_nomes.py` | python |  | biblioteca: fica em Python (ADR 0008); sem CLI, importada por 4 módulos de painéis (caminho quente, sem fronteira de processo); sem `KF_RS` |
+| `kf_nomes.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-paineis-handoff-2026-11-30` (ADR 0014); sem CLI, importada por 4 módulos de painéis; sem `KF_RS` |
 | `kf_quality.py` | python |  |  |
 | `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |
 | `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
 | `kf_ship_testes_guard.py` | python |  |  |
-| `loop_estado.py` | python |  | biblioteca com CLI auxiliar: fica em Python (ADR 0008); importada por context-guard e handoff (caminho quente) e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
-| `modelos.py` | python |  | biblioteca: fica em Python (ADR 0009); crate `kf-modelos` (`pi_cmd`, `endpoint_env`, `contexto_efetivo`); só `cli_args` delega (`KF_RS=modelos`) |
+| `loop_estado.py` | python |  | biblioteca com CLI auxiliar: a portar — SP `kaizenflow-rust-paineis-handoff-2026-11-30` (ADR 0014); importada por context-guard e handoff e depende de hora local (`HH:MM` do `--fim`, log), sem suporte de fuso no workspace Rust; sem `KF_RS` |
+| `modelos.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-libs-quentes-2026-11-30` (ADR 0014); crate `kf-modelos` (`pi_cmd`, `endpoint_env`, `contexto_efetivo`); só `cli_args` delega (`KF_RS=modelos`) |
 | `open-doc.py` | python |  |  |
-| `painel_backend.py` | python |  | orquestração de painéis (subprocess/WezTerm/tmux/herdr/background, ADR 0001); 40+ importadores em caminho quente; fica Python, ver `docs/contratos-orquestracao.md` |
+| `painel_backend.py` | python |  | orquestração de painéis (subprocess/WezTerm/tmux/herdr/background, ADR 0001); a portar — SP `kaizenflow-rust-paineis-handoff-2026-11-30` (ADR 0014), ver `docs/contratos-orquestracao.md` |
 | `parity.py` | python |  |  |
 | `plan-validate.py` | rust | 016e54b3f9ed4c57f935e653d36b4b2dd03d7f4b3c4afafafc12c090bce8f78e | portado em `kf plan-validate` (paridade 27 casos); `KF_RS=plan-validate`; `.py` fica como fallback |
 | `pr_fechar.py` | rust | 0c7e7dde0c3a6efd68d9bbf907faa1e996949d76375932fcf89b0e2b3ea50382 | portado em `kf pr-fechar` (crate `kf-orq`; gates do perfil e `bloqueado`; gates do perfil e `bloqueado` nativos; testes portados para `cargo` (19) e `core/scripts/test_pr_fechar_cli.py`; `.py` removido |
@@ -92,19 +92,19 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-resume.py` | rust | c6da891b56e3290b8e5e2d98792eac106c37a0a90ee60659ea64852c060dd462 | portado em `kf sp-resume` (módulo `kf-sp::sp_resume`; 34 testes cargo; pausa por quota/rede lê `kf-sp::painel_estado`, pré-voo via `sp_preflight`, lock via `kf-disco`); `.py` removido |
 | `sp-revisor.py` | rust | 509c160b9b1abd817915645d4b5ea074451eba1d3849a5edd713e599b567823d | portado em `kf sp-revisor` (módulo `kf-vault::cmd::sp_revisor`; golden congelado do Python em 21 testes cargo: `--dry-run`, `--inline`, rc 0/1/2/3 do `--esperar`; só leitura, modelo ≠ executor); `.py` removido |
 | `sp_aprovacao.py` | python |  |  |
-| `sp_disco.py` | python |  | biblioteca: fica em Python (ADR 0008); crate `kf-disco` serve os comandos `kf`; locks em caminho quente |
-| `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado` (caminho quente, sem fronteira de processo); fica Python (ADR 0009 §2) |
+| `sp_disco.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-ciclo-sp-2026-11-30` (ADR 0014); crate `kf-disco` serve os comandos `kf`; locks partilhados com `sp_painel_estado` |
+| `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado`; a portar — SP `kaizenflow-rust-ciclo-sp-2026-11-30` (ADR 0014) |
 | `sp_estado_migracao.py` | python |  |  |
 | `sp_testlib.py` | python |  |  |
 | `sp_journal.py` | rust | ecd0a962c27e3e1e3e01140cc0137296ed5846e7f8328c4579a0fab97a1154b9 | portado em `kf sp-journal` (módulo `kf-sp::sp_journal`; 35 testes cargo, paridade byte a byte de checkpoint, journal e `estado` com o Python; `hold` e `journal_signals` cobrem SIGINT/SIGTERM/SIGHUP e o fecho da consola Windows); `.py` removido |
-| `sp_painel_estado.py` | python |  | biblioteca de leitura/escrita do estado de painel de SP, ~30 importadores em caminho quente e apoia-se nos locks de `sp_disco`; fica Python (ADR 0009 §2) |
+| `sp_painel_estado.py` | python |  | biblioteca de leitura/escrita do estado de painel de SP, apoia-se nos locks de `sp_disco`; a portar — SP `kaizenflow-rust-ciclo-sp-2026-11-30` (ADR 0014) |
 | `sp_progresso.py` | rust | 1582fa27a421f2de3e48a698929d29485293373724f1149fdb9aed2645e3f16d | portado em `kf-orq::sp_progresso` (10 testes + EC-037 UTF-8); `.py` removido |
 | `sp_validate_casos.py` | python |  | casos de contrato partilhados (.py / `kf`) de `sp-validate*` |
 | `wez.py` | rust | 2bbf6a7d23d1820389db9d4413179a62951e906c38fab67e2c2e84bc8daebc1b | portado em `kf wez` (módulo `kf-vault::cmd::wez`; runner `Sys` injetável; golden congelado do Python em 94 casos cargo: pane, send, read, layout, cfg; os 63 testes de `test_wez.py` cobertos); `.py` removido; layouts em `core/scripts/wez-layouts/` |
 
 ## Decisão final da orquestração
 
-`wez` passou a `kf wez` ([ADR 0002](adr/0002-wez.md)). As famílias `painel_backend`, `herdr_*` e o resto de `handoff*` (`handoff_pane`, `handoff_spawn` reduzido às primitivas de painel) ficam em Python; `handoff_resume.py` passou a `kf handoff-resume` e foi removido (ADR 0012); `handoff.py` e `sp-handoff.py` passaram a `kf handoff` e `kf sp-handoff`, o que deixa o [ADR 0005](adr/0005-handoff.md) ultrapassado nessa fronteira; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
+`wez` passou a `kf wez` ([ADR 0002](adr/0002-wez.md)). As famílias `painel_backend`, `herdr_*` e o resto de `handoff*` (`handoff_pane`, `handoff_spawn` reduzido às primitivas de painel) vão a portar — SP `kaizenflow-rust-paineis-handoff-2026-11-30` ([ADR 0014](adr/0014-tudo-para-rust.md)); `handoff_resume.py` passou a `kf handoff-resume` e foi removido (ADR 0012); `handoff.py` e `sp-handoff.py` passaram a `kf handoff` e `kf sp-handoff`, o que deixa o [ADR 0005](adr/0005-handoff.md) ultrapassado nessa fronteira; `kf_term_*` e `michi_handoff_auto` passaram a `kf term`/`kf michi-handoff-auto` (ADR 0011) (ADRs em `docs/adr/0001`-`0007`). `sp_vigia` e `kf_factory` saíram da tabela: removidos ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). Medições e % migrada: [`rust-migracao-relatorio.md`](rust-migracao-relatorio.md).
 
 ## Remoção do `kf_shim` (2026-12-05)
 
@@ -112,9 +112,9 @@ SP `kaizenflow-port-rust-kf-shim-remocao-2026-12-04`: `kf_shim.py` e `test_kf_sh
 
 ## Decisão final das bibliotecas
 
-As bibliotecas `kaizen_config`, `modelos` e `sp_disco` **ficam em Python** (ADR 0008, emendado pelo 0009: API completa em Rust, módulos quentes ficam `python`): a paridade existe só na fronteira CLI (`kf config|modelos|disco --json`), não na API dos módulos, e os importadores Python estão em caminho quente. Nenhum `.py` de biblioteca é marcado `rust`, convertido em shim ou apagado sem autorização explícita do BMS (`docs/rust-migracao-relatorio.md`, §Em aberto).
+A exceção de caminho quente dos ADR 0008/0009 está **revogada** ([ADR 0014](adr/0014-tudo-para-rust.md), 2026-12-10): com os consumidores em Rust (hooks chamam `kf` direto, `kaizen_engine` apagado, ciclo de SPs em Rust) já não há importador Python em ciclo. As bibliotecas `kaizen_config`, `modelos`, `kf_errlog`, `kf_erros` e `avisos_caixa` vão a portar — SP `kaizenflow-rust-libs-quentes-2026-11-30`; as do ciclo de SPs (`sp_disco`, `sp_estado_base`, `sp_painel_estado`) — SP `kaizenflow-rust-ciclo-sp-2026-11-30`. Paridade provada antes de marcar `rust`; a paridade que existia era só na fronteira CLI (`kf config|modelos|disco --json`), não na API dos módulos.
 
-Exercício dessa autorização (2026-12-08, BMS «o mais completo e correto, full rust no py»): o `kaizen_engine.py` saiu de Python e foi apagado — a sua API já tinha porta completa em `kf engine` e o contrato ficou congelado nos golden `test_kf_engine_golden.py`; só o carregador dinâmico (`kaizen_loader.py`) ficou Python por natureza, sem porta Rust possível ([ADR 0013](adr/0013-motor-python-removido.md)).
+Exercício da autorização do BMS de 2026-12-08 («o mais completo e correto, full rust no py», registada no [ADR 0013](adr/0013-motor-python-removido.md)): o `kaizen_engine.py` saiu de Python e foi apagado — a sua API já tinha porta completa em `kf engine` e o contrato ficou congelado nos golden `test_kf_engine_golden.py`; só o carregador dinâmico (`kaizen_loader.py`) ficou Python por natureza, sem porta Rust possível.
 
 ## Binário `kf` fresco nos testes de paridade
 
