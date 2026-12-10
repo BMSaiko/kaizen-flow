@@ -16,6 +16,7 @@ const COMANDOS: &[&str] = &[
     "auto-commit",
     "sp-list",
     "sp-close",
+    "catalog",
     "sp-resumo",
     "sp-gates",
     "sp-gates-parse",
@@ -175,6 +176,12 @@ fn main() -> ExitCode {
         }
         Some("sp-list") => {
             let (out, err, rc) = kf_sp::sp_list::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("catalog") => {
+            let (out, err, rc) = kf_catalog::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

@@ -212,10 +212,13 @@ def _correr_js(ref, root):
 def _correr_rs(ref, root):
     caminho, nome = _ref(ref)
     partes = Path(caminho).parts
-    if len(partes) != 4 or partes[0] != "rust" or partes[2] != "tests":
+    if len(partes) == 4 and partes[0] == "rust" and partes[2] == "tests":
+        cmd = ["cargo", "test", "--manifest-path", "rust/Cargo.toml", "-p", partes[1], "--test", Path(caminho).stem, nome, "--", "--exact"]
+    elif len(partes) >= 4 and partes[0] == "rust" and partes[2] == "src":
+        cmd = ["cargo", "test", "--manifest-path", "rust/Cargo.toml", "-p", partes[1], "--lib", nome]
+    else:
         return False
-    r = subprocess.run(["cargo", "test", "--manifest-path", "rust/Cargo.toml", "-p", partes[1], "--test", Path(caminho).stem,
-                        nome, "--", "--exact"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = subprocess.run(cmd, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.returncode == 0 and re.search(r"test result: ok\. 1 passed", r.stdout) is not None
 
 

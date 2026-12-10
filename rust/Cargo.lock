@@ -486,6 +486,7 @@ name = "kf"
 version = "0.4.0"
 dependencies = [
  "kf-1000x",
+ "kf-catalog",
  "kf-config",
  "kf-core",
  "kf-disco",
@@ -514,6 +515,15 @@ version = "0.4.0"
 dependencies = [
  "regex",
  "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-catalog"
+version = "0.4.0"
+dependencies = [
+ "regex",
  "serde_json",
  "tempfile",
 ]

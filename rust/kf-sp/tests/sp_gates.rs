@@ -252,3 +252,41 @@ fn sp_gates_parse_json_lists_cmds_and_problems() {
     assert_eq!(parse_json(&[]).2, 2);
     assert_eq!(parse_json(&["/nonexistent/x.md".to_string()]).2, 2);
 }
+
+#[test]
+fn ec_008_hanging_test_phase_is_recorded_as_failed_timeout_attempt() {
+    let d = tmp("ec008");
+    std::fs::write(
+        d.join("kaizen.config.json"),
+        r#"{"test": {"cmd": "echo start; sleep 20"}}"#,
+    )
+    .unwrap();
+    let sp = d.join("sp.md");
+    std::fs::write(&sp, "# SP\n\n## Testes\n- tentativa 1: `a` rc=1 VERMELHO\n").unwrap();
+    let start = Instant::now();
+    let (rc, results) = tests_phase(&d, 1);
+    assert!(start.elapsed().as_secs() < 10);
+    assert_eq!(rc, 1);
+    assert_eq!((results[0].rc, results[0].timeout), (124, true));
+    let total = register(&sp, &results, None, "2026-12-10 12:00").unwrap();
+    assert_eq!(total, 2);
+    let text = std::fs::read_to_string(&sp).unwrap();
+    assert!(text.contains("- tentativa 2: `echo start; sleep 20` rc=124 TIMEOUT"));
+    assert_eq!(attempts(&text), 2);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn ec_053_failing_advisory_gate_warns_and_sp_gates_succeeds() {
+    let d = tmp("ec053");
+    let mut advisory = gate("echo lint-warning; exit 3", &d, &[]);
+    advisory.mode = Mode::Advisory;
+    let gates = vec![gate("true", &d, &[]), advisory, gate("true", &d, &[])];
+    let results = run_gates(&gates, None);
+    assert_eq!(results.len(), 3);
+    assert_eq!(results[1].rc, 3);
+    assert!(table(&results, 3).contains("consultivo aviso"));
+    assert!(summary(&results).contains("[consultivo] rc=3"));
+    assert!(succeeded(&results, &gates));
+    let _ = std::fs::remove_dir_all(d);
+}
