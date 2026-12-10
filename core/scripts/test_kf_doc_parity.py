@@ -23,6 +23,4 @@ def test_golden_vs_kf_real(script, cmd):
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
     for c in parity.load_cases([FIX / cmd]):
-        if "--root" not in c["args"]:  # sem --root o Python ancora a raiz em __file__ (repo), não em cwd; coberto por test_default_root_real
-            continue
         assert parity.run_golden(c, [kf, script]) == "", c["name"]

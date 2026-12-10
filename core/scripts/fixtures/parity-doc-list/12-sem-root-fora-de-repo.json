@@ -1,0 +1,20 @@
+{
+  "args": [
+    "dr"
+  ],
+  "files": {
+    "p/dr/TODO/b.md": "x"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_ROOT": ""
+  },
+  "name": "12-sem-root-fora-de-repo",
+  "golden": {
+    "rc": 2,
+    "stdout": "",
+    "ficheiros": {
+      "p/dr/TODO/b.md": "78"
+    }
+  }
+}

@@ -10,10 +10,11 @@
   "name": "18-sem-root-rc2",
   "env": {
     "PYTHONIOENCODING": "utf-8",
-    "KF_NOW": "1700000000"
+    "KF_NOW": "1700000000",
+    "KF_ROOT": ""
   },
   "golden": {
-    "rc": 1,
+    "rc": 2,
     "stdout": "",
     "ficheiros": {
       "p/dr/TODO/a.md": "2d2d2d0a7374617475733a20544f444f0a757064617465643a20323032302d30312d30315430303a30303a30305a0a2d2d2d0a636f72706f0a"

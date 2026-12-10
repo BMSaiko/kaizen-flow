@@ -1,0 +1,26 @@
+{
+  "args": [
+    "dr"
+  ],
+  "files": {
+    "AGENTS.md": "x",
+    ".claude/keep.md": "x",
+    "p/dr/TODO/b.md": "x",
+    "p/dr/Doing/a.md": "x"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_ROOT": ""
+  },
+  "name": "11-sem-root-marcador",
+  "golden": {
+    "rc": 0,
+    "stdout": "# Estado Slug (idade)\n1 Doing a (0d)\n2 TODO b (0d)\n",
+    "ficheiros": {
+      ".claude/keep.md": "78",
+      "AGENTS.md": "78",
+      "p/dr/Doing/a.md": "78",
+      "p/dr/TODO/b.md": "78"
+    }
+  }
+}
