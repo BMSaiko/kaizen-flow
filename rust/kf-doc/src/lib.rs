@@ -398,26 +398,28 @@ pub fn run_move(args: &[String]) -> (String, String, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
 
     fn trava() -> std::sync::MutexGuard<'static, ()> {
-        ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+        lock()
     }
 
-    struct KfRootFake;
-
-    impl KfRootFake {
-        fn new(path: &Path) -> Self {
-            std::env::set_var("KF_ROOT", path);
-            KfRootFake
+    fn base_isolada() -> tempfile::TempDir {
+        for cand in ["/tmp", "/var/tmp"] {
+            let p = Path::new(cand);
+            if !p.is_dir() {
+                continue;
+            }
+            if kf_wt::root::git_toplevel(p).is_some() {
+                continue;
+            }
+            if p.ancestors().any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
+            {
+                continue;
+            }
+            return tempfile::tempdir_in(p).unwrap();
         }
-    }
-
-    impl Drop for KfRootFake {
-        fn drop(&mut self) {
-            std::env::remove_var("KF_ROOT");
-        }
+        tempfile::tempdir().unwrap()
     }
 
     fn arvore(base: &Path) {
@@ -440,14 +442,6 @@ mod tests {
             .unwrap();
     }
 
-    fn sem_kf_root() {
-        std::env::remove_var("KF_ROOT");
-    }
-
-    fn dentro_repo_git(base: &Path) -> bool {
-        kf_wt::root::git_toplevel(base).is_some()
-    }
-
     #[test]
     fn raiz_sem_root_e_sem_repo_da_erro() {
         let a = Args { pos: vec![], all: false, root: None };
@@ -468,14 +462,13 @@ mod tests {
         let _g = trava();
         let base = tempfile::tempdir().unwrap();
         arvore(base.path());
-        std::env::set_var("KF_ROOT", base.path());
+        let _kf = KfRootGuard::set(base.path());
         let sem = run_list(&["dr".to_string()]);
         let com = run_list(&[
             "dr".to_string(),
             "--root".to_string(),
             base.path().to_string_lossy().into_owned(),
         ]);
-        std::env::remove_var("KF_ROOT");
         assert_eq!(sem.2, 0);
         assert_eq!(sem.0, com.0);
         assert!(sem.0.contains("1 TODO a ("));
@@ -484,16 +477,17 @@ mod tests {
     #[test]
     fn run_list_de_subdir_do_repo_git_igual_root_explicita() {
         let _g = trava();
-        sem_kf_root();
+        let _kf = KfRootGuard::remove();
         let repo = tempfile::tempdir().unwrap();
         arvore(repo.path());
         init_git(repo.path());
         let sub = repo.path().join("x").join("y");
         std::fs::create_dir_all(&sub).unwrap();
-        let cwd = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&sub).unwrap();
-        let sem = run_list(&["dr".to_string()]);
-        std::env::set_current_dir(&cwd).unwrap();
+        let sem;
+        {
+            let _cwd = CwdGuard::new(&sub);
+            sem = run_list(&["dr".to_string()]);
+        }
         let com = run_list(&[
             "dr".to_string(),
             "--root".to_string(),
@@ -507,20 +501,18 @@ mod tests {
     #[test]
     fn run_list_de_subdir_pelo_marcador_igual_root_explicita() {
         let _g = trava();
-        sem_kf_root();
-        let base = tempfile::tempdir().unwrap();
-        if dentro_repo_git(base.path()) {
-            return;
-        }
+        let _kf = KfRootGuard::remove();
+        let base = base_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
         std::fs::create_dir(base.path().join(".claude")).unwrap();
         arvore(base.path());
         let sub = base.path().join("x").join("y");
         std::fs::create_dir_all(&sub).unwrap();
-        let cwd = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&sub).unwrap();
-        let sem = run_list(&["dr".to_string()]);
-        std::env::set_current_dir(&cwd).unwrap();
+        let sem;
+        {
+            let _cwd = CwdGuard::new(&sub);
+            sem = run_list(&["dr".to_string()]);
+        }
         let com = run_list(&[
             "dr".to_string(),
             "--root".to_string(),
@@ -533,16 +525,17 @@ mod tests {
     #[test]
     fn run_move_de_subdir_do_repo_git_move_na_raiz_resolvida() {
         let _g = trava();
-        sem_kf_root();
+        let _kf = KfRootGuard::remove();
         let repo = tempfile::tempdir().unwrap();
         arvore(repo.path());
         init_git(repo.path());
         let sub = repo.path().join("x");
         std::fs::create_dir_all(&sub).unwrap();
-        let cwd = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&sub).unwrap();
-        let r = run_move(&["dr".to_string(), "a".to_string(), "doing".to_string()]);
-        std::env::set_current_dir(&cwd).unwrap();
+        let r;
+        {
+            let _cwd = CwdGuard::new(&sub);
+            r = run_move(&["dr".to_string(), "a".to_string(), "doing".to_string()]);
+        }
         assert_eq!(r.2, 0, "stderr: {}", r.1);
         assert!(repo
             .path()
@@ -561,7 +554,7 @@ mod tests {
         .unwrap();
         escreve_doc(base.path(), "sub/p/dr/TODO/dentro.md");
         escreve_doc(base.path(), "p/dr/TODO/fora.md");
-        let _kf = KfRootFake::new(base.path());
+        let _kf = KfRootGuard::set(base.path());
         let r = run_list(&["dr".to_string()]);
         assert_eq!(r.2, 0, "stderr: {}", r.1);
         assert!(r.0.contains("1 TODO dentro ("));
@@ -573,13 +566,12 @@ mod tests {
         let _g = trava();
         let base = tempfile::tempdir().unwrap();
         arvore(base.path());
-        std::env::set_var("KF_ROOT", base.path());
+        let _kf = KfRootGuard::set(base.path());
         let r = run_move(&[
             "dr".to_string(),
             "a".to_string(),
             "doing".to_string(),
         ]);
-        std::env::remove_var("KF_ROOT");
         assert_eq!(r.2, 0, "stderr: {}", r.1);
         assert!(base.path().join("knowledge/projects/p/dr/Doing/a.md").is_file());
     }

@@ -1065,10 +1065,28 @@ mod tests {
         format!("---\n{extra}---\n# corpo\n")
     }
 
-    static AMBIENTE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
 
     fn trava_ambiente() -> std::sync::MutexGuard<'static, ()> {
-        AMBIENTE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+        lock()
+    }
+
+    fn base_isolada() -> tempfile::TempDir {
+        for cand in ["/tmp", "/var/tmp"] {
+            let p = Path::new(cand);
+            if !p.is_dir() {
+                continue;
+            }
+            if kf_wt::root::git_toplevel(p).is_some() {
+                continue;
+            }
+            if p.ancestors().any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
+            {
+                continue;
+            }
+            return tempfile::tempdir_in(p).unwrap();
+        }
+        tempfile::tempdir().unwrap()
     }
 
     fn ctx_fixo() -> Ctx {
@@ -1091,15 +1109,16 @@ mod tests {
     #[test]
     fn sem_root_de_subdir_do_repo_git_igual_root_explicita() {
         let _g = trava_ambiente();
-        std::env::remove_var("KF_ROOT");
+        let _kf = KfRootGuard::remove();
         let repo = tempfile::tempdir().unwrap();
         sp_repo(repo.path());
         let sub = repo.path().join("x").join("y");
         std::fs::create_dir_all(&sub).unwrap();
-        let cwd = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&sub).unwrap();
-        let sem = run_com(&[], ctx_fixo());
-        std::env::set_current_dir(&cwd).unwrap();
+        let sem;
+        {
+            let _cwd = CwdGuard::new(&sub);
+            sem = run_com(&[], ctx_fixo());
+        }
         let com = run_com(
             &[
                 "--root".into(),
@@ -1118,20 +1137,18 @@ mod tests {
     #[test]
     fn sem_root_pelo_marcador_fora_git_igual_root_explicita() {
         let _g = trava_ambiente();
-        std::env::remove_var("KF_ROOT");
-        let base = tempfile::tempdir().unwrap();
-        if kf_wt::root::git_toplevel(base.path()).is_some() {
-            return;
-        }
+        let _kf = KfRootGuard::remove();
+        let base = base_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
         std::fs::create_dir(base.path().join(".claude")).unwrap();
         sp_repo(base.path());
         let sub = base.path().join("x");
         std::fs::create_dir_all(&sub).unwrap();
-        let cwd = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&sub).unwrap();
-        let sem = run_com(&[], ctx_fixo());
-        std::env::set_current_dir(&cwd).unwrap();
+        let sem;
+        {
+            let _cwd = CwdGuard::new(&sub);
+            sem = run_com(&[], ctx_fixo());
+        }
         let com = run_com(
             &[
                 "--root".into(),

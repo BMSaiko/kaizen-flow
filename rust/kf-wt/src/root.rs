@@ -52,26 +52,28 @@ pub fn vault_root() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    static KF_ROOT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    use kf_test::env_guard::{lock, KfRootGuard};
 
     fn lock_kf_root() -> std::sync::MutexGuard<'static, ()> {
-        KF_ROOT_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+        lock()
     }
 
-    struct KfRootGuard;
-
-    impl KfRootGuard {
-        fn new(path: &Path) -> Self {
-            std::env::set_var("KF_ROOT", path);
-            KfRootGuard
+    fn base_isolada() -> tempfile::TempDir {
+        for cand in ["/tmp", "/var/tmp"] {
+            let p = Path::new(cand);
+            if !p.is_dir() {
+                continue;
+            }
+            if git_toplevel(p).is_some() {
+                continue;
+            }
+            if p.ancestors().any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
+            {
+                continue;
+            }
+            return tempfile::tempdir_in(p).unwrap();
         }
-    }
-
-    impl Drop for KfRootGuard {
-        fn drop(&mut self) {
-            std::env::remove_var("KF_ROOT");
-        }
+        tempfile::tempdir().unwrap()
     }
 
     #[test]
@@ -103,18 +105,15 @@ mod tests {
     fn repo_root_prefers_kf_root_over_git_and_marker() {
         let _guard = lock_kf_root();
         let base = tempfile::tempdir().unwrap();
-        let _kf = KfRootGuard::new(base.path());
+        let _kf = KfRootGuard::set(base.path());
         assert_eq!(repo_root(), Some(base.path().to_path_buf()));
     }
 
     #[test]
     fn repo_root_falls_back_to_the_marker_outside_git() {
         let _guard = lock_kf_root();
-        std::env::remove_var("KF_ROOT");
-        let base = tempfile::tempdir().unwrap();
-        if git_toplevel(base.path()).is_some() {
-            return;
-        }
+        let _kf = KfRootGuard::remove();
+        let base = base_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
         std::fs::create_dir(base.path().join(".claude")).unwrap();
         assert_eq!(repo_root_at(base.path()), Some(base.path().to_path_buf()));

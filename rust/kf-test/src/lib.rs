@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+pub mod env_guard;
+
 pub const PREFIX: &str = "pytest-";
 pub const ENV_BASETEMP: &str = "KF_PYTEST_BASETEMP";
 

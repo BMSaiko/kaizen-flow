@@ -411,10 +411,11 @@ mod tests {
                 .unwrap();
         }
 
-        let orig = std::env::current_dir().unwrap();
-        std::env::set_current_dir(&tmp).unwrap();
-        let r = relocate(Path::new("sp/TODO/A.md"), Path::new("sp/Doing/A.md"));
-        std::env::set_current_dir(&orig).unwrap();
+        let r = {
+            let _g = kf_test::env_guard::lock();
+            let _cwd = kf_test::env_guard::CwdGuard::new(&tmp);
+            relocate(Path::new("sp/TODO/A.md"), Path::new("sp/Doing/A.md"))
+        };
 
         assert!(r.is_ok(), "relocate falhou: {r:?}");
         assert!(!tmp.join("sp/TODO/A.md").exists());

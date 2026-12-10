@@ -1,0 +1,113 @@
+//! Guards de ambiente partilhados pelos testes que mudam cwd ou `KF_ROOT`.
+//!
+//! `cargo test` corre os testes de um crate em paralelo e os de crates diferentes
+//! em processos separados; qualquer teste que faça `set_current_dir` ou toque em
+//! `KF_ROOT` tem de segurar `lock()` para serializar com os restantes.
+
+use std::env;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, OnceLock};
+
+static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+pub fn lock() -> MutexGuard<'static, ()> {
+    LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub struct CwdGuard {
+    prev: PathBuf,
+}
+
+impl CwdGuard {
+    pub fn new(path: &Path) -> Self {
+        let prev = env::current_dir().expect("cwd anterior");
+        env::set_current_dir(path).expect("set_current_dir");
+        CwdGuard { prev }
+    }
+}
+
+impl Drop for CwdGuard {
+    fn drop(&mut self) {
+        let _ = env::set_current_dir(&self.prev);
+    }
+}
+
+pub struct KfRootGuard {
+    prev: Option<std::ffi::OsString>,
+}
+
+impl KfRootGuard {
+    pub fn set(path: &Path) -> Self {
+        let prev = env::var_os("KF_ROOT");
+        env::set_var("KF_ROOT", path);
+        KfRootGuard { prev }
+    }
+
+    pub fn remove() -> Self {
+        let prev = env::var_os("KF_ROOT");
+        env::remove_var("KF_ROOT");
+        KfRootGuard { prev }
+    }
+}
+
+impl Drop for KfRootGuard {
+    fn drop(&mut self) {
+        match &self.prev {
+            Some(v) => env::set_var("KF_ROOT", v),
+            None => env::remove_var("KF_ROOT"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cwd_guard_restores_the_previous_directory() {
+        let _g = lock();
+        let tmp = tempfile::tempdir().unwrap();
+        let before = env::current_dir().unwrap();
+        {
+            let _c = CwdGuard::new(tmp.path());
+            assert_eq!(env::current_dir().unwrap(), tmp.path());
+        }
+        assert_eq!(env::current_dir().unwrap(), before);
+    }
+
+    #[test]
+    fn kf_root_guard_restores_the_previous_value() {
+        let _g = lock();
+        let tmp = tempfile::tempdir().unwrap();
+        env::remove_var("KF_ROOT");
+        {
+            let _k = KfRootGuard::set(tmp.path());
+            assert_eq!(env::var_os("KF_ROOT"), Some(tmp.path().as_os_str().to_owned()));
+        }
+        assert_eq!(env::var_os("KF_ROOT"), None);
+        env::set_var("KF_ROOT", "/tmp/valor-x");
+        {
+            let _k = KfRootGuard::remove();
+            assert_eq!(env::var_os("KF_ROOT"), None);
+        }
+        assert_eq!(env::var_os("KF_ROOT"), Some(std::ffi::OsString::from("/tmp/valor-x")));
+        env::remove_var("KF_ROOT");
+    }
+
+    #[test]
+    fn lock_serializes_between_threads() {
+        let a = lock();
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let d = std::sync::Arc::clone(&done);
+        let t = std::thread::spawn(move || {
+            let _g = lock();
+            d.store(true, std::sync::atomic::Ordering::SeqCst);
+        });
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert!(!done.load(std::sync::atomic::Ordering::SeqCst));
+        drop(a);
+        t.join().unwrap();
+        assert!(done.load(std::sync::atomic::Ordering::SeqCst));
+        let _c = lock();
+    }
+}
