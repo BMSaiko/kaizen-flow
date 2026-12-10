@@ -97,7 +97,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_testlib.py` | python |  |  |
 | `sp_journal.py` | rust | ecd0a962c27e3e1e3e01140cc0137296ed5846e7f8328c4579a0fab97a1154b9 | portado em `kf sp-journal` (módulo `kf-sp::sp_journal`; 35 testes cargo, paridade byte a byte de checkpoint, journal e `estado` com o Python; `hold` e `journal_signals` cobrem SIGINT/SIGTERM/SIGHUP e o fecho da consola Windows); `.py` removido |
 | `sp_painel_estado.py` | python |  | biblioteca de leitura/escrita do estado de painel de SP, ~30 importadores em caminho quente e apoia-se nos locks de `sp_disco`; fica Python (ADR 0009 §2) |
-| `sp_progresso.py` | rust | 1582fa27a421f2de3e48a698929d29485293373724f1149fdb9aed2645e3f16d | portado em `kf-vault::spcore::sp_progresso` (10 testes + EC-037 UTF-8); `.py` removido |
+| `sp_progresso.py` | rust | 1582fa27a421f2de3e48a698929d29485293373724f1149fdb9aed2645e3f16d | portado em `kf-orq::sp_progresso` (10 testes + EC-037 UTF-8); `.py` removido |
 | `sp_validate_casos.py` | python |  | casos de contrato partilhados (.py / `kf`) de `sp-validate*` |
 | `wez.py` | rust | 2bbf6a7d23d1820389db9d4413179a62951e906c38fab67e2c2e84bc8daebc1b | portado em `kf wez` (módulo `kf-vault::cmd::wez`; runner `Sys` injetável; golden congelado do Python em 94 casos cargo: pane, send, read, layout, cfg; os 63 testes de `test_wez.py` cobertos); `.py` removido; layouts em `core/scripts/wez-layouts/` |
 
