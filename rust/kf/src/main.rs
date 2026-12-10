@@ -330,9 +330,13 @@ fn main() -> ExitCode {
         Some("modelos") => {
             let args = &args[1..];
             let stdin_data = if args.iter().any(|a| a == "--json") && !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
-                let mut buf = String::new();
-                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf);
-                Some(buf)
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let mut buf = String::new();
+                    let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf);
+                    let _ = tx.send(buf);
+                });
+                rx.recv_timeout(std::time::Duration::from_secs(2)).ok()
             } else {
                 None
             };

@@ -873,7 +873,7 @@ pub fn local_pi_provider(locais: &Value, perfil: &str, servidos: &[String]) -> R
 pub fn local_listar(url: &str) -> Vec<String> {
     use std::io::{Read, Write};
     use std::net::{SocketAddr, TcpStream};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
     let Some(rest) = url.strip_prefix("http://") else {
         return Vec::new();
     };
@@ -891,11 +891,11 @@ pub fn local_listar(url: &str) -> Vec<String> {
     let Ok(addr) = format!("{host}:{porta}").parse::<SocketAddr>() else {
         return Vec::new();
     };
-    // Timeout de 5 s como o `timeout=5.0` do Python: connect e leitura com prazo.
-    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_secs(5)) else {
+    // Prazo total de 5 s como o `timeout=5.0` do Python: connect + leitura partilham o prazo.
+    let prazo = Instant::now() + Duration::from_secs(5);
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, prazo.saturating_duration_since(Instant::now())) else {
         return Vec::new();
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let req = format!(
         "GET {caminho} HTTP/1.1\r\nHost: {authority}\r\nAccept: */*\r\nConnection: close\r\n\r\n"
     );
@@ -903,16 +903,41 @@ pub fn local_listar(url: &str) -> Vec<String> {
         return Vec::new();
     }
     let mut resp = Vec::new();
-    if stream.read_to_end(&mut resp).is_err() {
-        return Vec::new();
+    let mut buf = [0u8; 4096];
+    loop {
+        let restante = prazo.saturating_duration_since(Instant::now());
+        if restante.is_zero() {
+            return Vec::new();
+        }
+        let _ = stream.set_read_timeout(Some(restante));
+        match stream.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => resp.extend_from_slice(&buf[..n]),
+            Err(_) => return Vec::new(),
+        }
     }
     let Ok(texto) = String::from_utf8(resp) else {
         return Vec::new();
     };
-    let Some((_, corpo)) = texto.split_once("\r\n\r\n") else {
+    let Some((cab, corpo)) = texto.split_once("\r\n\r\n") else {
         return Vec::new();
     };
-    let Ok(v) = serde_json::from_str::<Value>(corpo) else {
+    // `urlopen` levanta HTTPError em estado != 200 -> [] como o Python.
+    if cab.lines().next().and_then(|l| l.split_whitespace().nth(1)) != Some("200") {
+        return Vec::new();
+    }
+    let chunked = cab.lines().skip(1).any(|l| {
+        l.split_once(':').is_some_and(|(k, v)| {
+            k.trim().eq_ignore_ascii_case("transfer-encoding")
+                && v.trim().eq_ignore_ascii_case("chunked")
+        })
+    });
+    let corpo = if chunked {
+        deschunkar(corpo)
+    } else {
+        corpo.to_string()
+    };
+    let Ok(v) = serde_json::from_str::<Value>(&corpo) else {
         return Vec::new();
     };
     v.get("data")
@@ -924,6 +949,28 @@ pub fn local_listar(url: &str) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+fn deschunkar(corpo: &str) -> String {
+    let mut out = String::new();
+    let mut resto = corpo;
+    loop {
+        let Some(fim) = resto.find("\r\n") else { return out };
+        let tam = resto[..fim].split(';').next().unwrap_or("").trim();
+        let Ok(tam) = usize::from_str_radix(tam, 16) else { return out };
+        if tam == 0 {
+            return out;
+        }
+        let ini = fim + 2;
+        if resto.len() < ini + tam {
+            return out;
+        }
+        out.push_str(&resto[ini..ini + tam]);
+        resto = &resto[ini + tam..];
+        if resto.starts_with("\r\n") {
+            resto = &resto[2..];
+        }
+    }
 }
 
 /// `json.dumps` do Python por defeito (ensure_ascii=True, separadores `, ` e `: `).
@@ -1328,6 +1375,95 @@ mod tests {
         let t0 = std::time::Instant::now();
         assert!(local_listar(&format!("http://{addr}")).is_empty());
         assert!(t0.elapsed() < std::time::Duration::from_secs(12), "sem timeout de 5 s como o Python");
+    }
+
+    fn responder_http(s: &mut std::net::TcpStream, estado: &str, extra: &str, corpo: &str) {
+        use std::io::Write;
+        let _ = write!(
+            s,
+            "HTTP/1.1 {estado}\r\nContent-Type: application/json\r\n{extra}Connection: close\r\n\r\n{corpo}"
+        );
+    }
+
+    #[test]
+    fn local_listar_estado_erro_devolve_vazio() {
+        use std::io::Read;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { continue };
+                let mut buf = [0u8; 1024];
+                while let Ok(n) = s.read(&mut buf) {
+                    if n == 0 || String::from_utf8_lossy(&buf[..n]).contains("\r\n\r\n") {
+                        break;
+                    }
+                }
+                responder_http(&mut s, "500 Internal Server Error", "", r#"{"data":[{"id":"x"}]}"#);
+            }
+        });
+        assert!(
+            local_listar(&format!("http://{addr}")).is_empty(),
+            "estado != 200 -> [] como o urlopen do Python"
+        );
+    }
+
+    #[test]
+    fn local_listar_chunked_devolve_ids() {
+        use std::io::Read;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { continue };
+                let mut buf = [0u8; 1024];
+                while let Ok(n) = s.read(&mut buf) {
+                    if n == 0 || String::from_utf8_lossy(&buf[..n]).contains("\r\n\r\n") {
+                        break;
+                    }
+                }
+                responder_http(
+                    &mut s,
+                    "200 OK",
+                    "Transfer-Encoding: chunked\r\n",
+                    "14\r\n{\"data\":[{\"id\":\"a\"},\r\nc\r\n{\"id\":\"b\"}]}\r\n0\r\n\r\n",
+                );
+            }
+        });
+        assert_eq!(
+            local_listar(&format!("http://{addr}")),
+            vec!["a".to_string(), "b".to_string()]
+        );
+    }
+
+    #[test]
+    fn local_listar_servidor_lento_termina_no_prazo_total() {
+        use std::io::Read;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { continue };
+                let mut buf = [0u8; 1024];
+                while let Ok(n) = s.read(&mut buf) {
+                    if n == 0 || String::from_utf8_lossy(&buf[..n]).contains("\r\n\r\n") {
+                        break;
+                    }
+                }
+                use std::io::Write;
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+                for b in b"0123456789abcdef" {
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    let _ = s.write_all(&[*b]);
+                }
+            }
+        });
+        let t0 = std::time::Instant::now();
+        assert!(local_listar(&format!("http://{addr}")).is_empty());
+        assert!(
+            t0.elapsed() < std::time::Duration::from_secs(8),
+            "prazo total 5 s mesmo com 1 byte a cada 2 s"
+        );
     }
 
     #[test]

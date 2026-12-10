@@ -56,12 +56,28 @@ pub fn ficheiro_em(pane: &str, root: Option<&Path>) -> PathBuf {
 
 /// `avisos_caixa.depositar`: acrescenta uma linha JSONL `{t, msg}` à caixa do painel.
 /// `msg` é normalizado (espaços corridos colapsados); erros de escrita são engolidos (rc 0 sempre).
+fn junta_espacos(msg: &str) -> String {
+    let mut out = String::new();
+    let mut pend = false;
+    for c in msg.chars() {
+        if c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}' | '\u{85}') {
+            pend = !out.is_empty();
+        } else {
+            if pend {
+                out.push(' ');
+                pend = false;
+            }
+            out.push(c);
+        }
+    }
+    out
+}
 pub fn depositar(pane: &str, msg: &str, root: Option<&Path>) {
     let f = ficheiro_em(pane, root);
     if let Some(p) = f.parent() {
         let _ = std::fs::create_dir_all(p);
     }
-    let msg = msg.split_whitespace().collect::<Vec<_>>().join(" ");
+    let msg = junta_espacos(msg);
     let t = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64())
