@@ -226,7 +226,10 @@ pub fn pi_cmd(data: &Value, nome: &str, env: &dyn Fn(&str) -> Option<String>) ->
         )
     });
     match (provider, modelo) {
-        (Some(p), Some(m)) => Ok(vec!["pi".into(), "--provider".into(), p, "--model".into(), m]),
+        (Some(p), Some(m)) => {
+            let m = if p == "basalt" { local_alias(data, &m) } else { m };
+            Ok(vec!["pi".into(), "--provider".into(), p, "--model".into(), m])
+        }
         _ => Err(format!("perfil do pi em falta para '{nome}': definir pi.provider e pi.papeis.{nome} em modelos.json ou KF_PI_PROVIDER/KF_PI_MODEL")),
     }
 }
@@ -626,7 +629,27 @@ fn falha(msg: String) -> (String, String, i32) {
 }
 
 /// `kf modelos <list|get|cadeia|michi|proximo|args|resolve|set|sync|all> --config <f> --json` -> (stdout, stderr, rc).
+/// Modo CLI (saída idêntica ao `modelos.py`); sem stdin.
 pub fn run(args: &[String]) -> (String, String, i32) {
+    run_stdin(args, None)
+}
+
+/// Envelope JSON (contrato das delegates Python via `kf_ponte`) só com `--json` e stdin com JSON v1;
+/// qualquer outro caso é o modo CLI, com saída idêntica ao `modelos.py`.
+pub fn run_stdin(args: &[String], stdin: Option<&str>) -> (String, String, i32) {
+    let envelope = args.iter().any(|a| a == "--json")
+        && stdin
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+            .and_then(|v| v.get("v").and_then(Value::as_i64))
+            == Some(1);
+    if envelope {
+        run_json(args)
+    } else {
+        run_cli(args)
+    }
+}
+
+fn run_json(args: &[String]) -> (String, String, i32) {
     let Some(cmd) = args.first().filter(|a| !a.starts_with("--")) else {
         return (String::new(), "uso: kf modelos <list|get|cadeia|michi|proximo|args|resolve|set|sync|all> --config <f> --json\n".into(), 2);
     };
@@ -719,6 +742,491 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             (o, e, rc)
         }
         Err(e) => falha(e.trim_end().to_string()),
+    }
+}
+
+/// `modelos.local_alias`: traduz um nome kaizen para o alias do servidor no perfil local ativo.
+pub fn local_alias(data: &Value, nome: &str) -> String {
+    let locais = data.get("locais").and_then(Value::as_object);
+    let perfis = locais.and_then(|l| l.get("perfis")).and_then(Value::as_object);
+    let ativo = locais.and_then(|l| l.get("ativo")).and_then(Value::as_str).unwrap_or("");
+    match perfis.and_then(|ps| ps.get(ativo)).and_then(Value::as_object) {
+        Some(mapa) => mapa
+            .get(nome)
+            .and_then(Value::as_str)
+            .map(String::from)
+            .unwrap_or_else(|| nome.to_string()),
+        None => nome.to_string(),
+    }
+}
+
+fn free_estado() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    PathBuf::from(home)
+        .join(".local/state/omarchy/agents/usage/openrouter-free.json")
+}
+
+/// `modelos.uso_free`: fração (0-1) do limite diário free do OpenRouter; None sem registo.
+pub fn uso_free(path: &Path) -> Option<f64> {
+    let raw = std::fs::read(path).ok()?;
+    let v: Value = serde_json::from_slice(&raw).ok()?;
+    v.get("limits")?.get(0)?.get("percent")?.as_f64()
+}
+
+/// `modelos.resolve_model`: nome de modelo -> comando de lançamento (claude|pi) + aviso.
+pub fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Option<String>)> {
+    let mut modelos = data.get("modelos").and_then(Value::as_object).cloned().unwrap_or_default();
+    if !modelos.contains_key(modelo) && modelo.starts_with("basalt:") {
+        let alias = modelo.split_once(':').map(|x| x.1).unwrap_or("");
+        modelos.insert(
+            modelo.to_string(),
+            json!({"harness": "pi", "provider": "basalt", "model": alias}),
+        );
+    }
+    let m = modelos.get(modelo).ok_or_else(|| {
+        format!(
+            "modelo desconhecido: {modelo} (conhecidos: {})",
+            modelos.keys().cloned().collect::<Vec<_>>().join(", ")
+        )
+    })?;
+    let harness = m.get("harness").and_then(Value::as_str);
+    let model = m.get("model").and_then(Value::as_str).unwrap_or("");
+    match harness {
+        Some("claude") => {
+            let effort = m.get("effort").and_then(Value::as_str).unwrap_or("low");
+            Ok((
+                vec!["claude".into(), "--model".into(), model.into(), "--effort".into(), effort.into()],
+                None,
+            ))
+        }
+        Some("pi") => {
+            let provider = m
+                .get("provider")
+                .and_then(Value::as_str)
+                .ok_or_else(|| format!("modelo '{modelo}': harness 'pi' requer 'provider'"))?;
+            let mut aviso = None;
+            let livre = m.get("free").map(|v| match v {
+                Value::Bool(b) => *b,
+                outro => verdadeiro(Some(outro)).is_some(),
+            });
+            if livre.unwrap_or(false) {
+                aviso = Some("aviso: modelo free (OpenRouter)".to_string());
+                if let Some(uso) = uso_free(&free_estado()) {
+                    if uso >= 0.95 {
+                        aviso = Some(format!(
+                            "aviso: quota free do OpenRouter a {:.0}% (limite diário perto)",
+                            uso * 100.0
+                        ));
+                    }
+                }
+            }
+            let alvo = if provider == "basalt" { local_alias(data, model) } else { model.to_string() };
+            Ok((
+                vec!["pi".into(), "--provider".into(), provider.into(), "--model".into(), alvo],
+                aviso,
+            ))
+        }
+        outro => Err(format!(
+            "modelo '{modelo}': harness desconhecido '{}' (esperado: claude|pi)",
+            outro.unwrap_or("None")
+        )),
+    }
+}
+
+/// `modelos.local_servidor`: o bloco `locais` (servidor + perfis) ou erro.
+pub fn local_servidor(data: &Value) -> Res<&Value> {
+    let locais = data.get("locais");
+    let ok = locais.and_then(Value::as_object).is_some_and(|l| {
+        l.get("servidor").and_then(Value::as_str).is_some_and(|s| !s.is_empty())
+            && l.get("perfis").and_then(Value::as_object).is_some()
+    });
+    match (ok, locais) {
+        (true, Some(l)) => Ok(l),
+        _ => Err("modelos.json sem `locais` (servidor + perfis)".into()),
+    }
+}
+
+/// `modelos.local_pi_provider`: provider `basalt` do pi para o perfil.
+pub fn local_pi_provider(locais: &Value, perfil: &str, servidos: &[String]) -> Res<Value> {
+    let mapa = locais
+        .get("perfis")
+        .and_then(Value::as_object)
+        .and_then(|ps| ps.get(perfil))
+        .ok_or_else(|| format!("perfil desconhecido: {perfil}"))?;
+    let modelos: Vec<Value> = match mapa.as_object() {
+        Some(m) if !m.is_empty() => m
+            .iter()
+            .map(|(kf, alias)| json!({"id": alias, "name": kf}))
+            .collect(),
+        _ => servidos.iter().map(|a| json!({"id": a})).collect(),
+    };
+    Ok(json!({
+        "baseUrl": locais.get("servidor").cloned().unwrap_or(Value::Null),
+        "api": "openai-completions",
+        "apiKey": "local",
+        "models": modelos,
+    }))
+}
+
+/// `modelos.local_listar`: aliases que o servidor (OpenAI-compatível) serve; [] se não responde.
+/// Só http (Basalt é LAN); https/erro -> [] como no Python.
+pub fn local_listar(url: &str) -> Vec<String> {
+    use std::io::{Read, Write};
+    let Some(rest) = url.strip_prefix("http://") else {
+        return Vec::new();
+    };
+    let (authority, caminho) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let (host, porta) = match authority.rsplit_once(':') {
+        Some((h, p)) => (h, p.parse::<u16>().unwrap_or(80)),
+        None => (authority, 80),
+    };
+    let host = host.trim_matches(|c| c == '[' || c == ']');
+    let Ok(mut stream) = std::net::TcpStream::connect((host, porta)) else {
+        return Vec::new();
+    };
+    let req = format!(
+        "GET {caminho} HTTP/1.1\r\nHost: {authority}\r\nAccept: */*\r\nConnection: close\r\n\r\n"
+    );
+    if stream.write_all(req.as_bytes()).is_err() {
+        return Vec::new();
+    }
+    let mut resp = Vec::new();
+    if stream.read_to_end(&mut resp).is_err() {
+        return Vec::new();
+    }
+    let Ok(texto) = String::from_utf8(resp) else {
+        return Vec::new();
+    };
+    let Some((_, corpo)) = texto.split_once("\r\n\r\n") else {
+        return Vec::new();
+    };
+    let Ok(v) = serde_json::from_str::<Value>(corpo) else {
+        return Vec::new();
+    };
+    v.get("data")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|m| m.get("id").and_then(Value::as_str))
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// `json.dumps` do Python por defeito (ensure_ascii=True, separadores `, ` e `: `).
+fn dumps_py(v: &Value) -> String {
+    match v {
+        Value::Null => "null".into(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => py_str(s),
+        Value::Array(a) => format!("[{}]", a.iter().map(dumps_py).collect::<Vec<_>>().join(", ")),
+        Value::Object(m) => format!(
+            "{{{}}}",
+            m.iter()
+                .map(|(k, v)| format!("{}: {}", py_str(k), dumps_py(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
+fn py_str(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if (c as u32) > 0x7e => {
+                let n = c as u32;
+                if n > 0xffff {
+                    let n = n - 0x10000;
+                    out.push_str(&format!("\\u{:04x}\\u{:04x}", 0xd800 + (n >> 10), 0xdc00 + (n & 0x3ff)));
+                } else {
+                    out.push_str(&format!("\\u{:04x}", n));
+                }
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn posicao(rest: &[String], saltar: usize) -> Option<&str> {
+    rest.iter().skip(saltar).find(|a| !a.starts_with("--")).map(String::as_str)
+}
+
+fn opcao_valor<'a>(args: &'a [String], nome: &str) -> Option<&'a str> {
+    args.iter().position(|a| a == nome).and_then(|i| args.get(i + 1)).map(String::as_str)
+}
+
+fn cli_list(data: &Value) -> Res<(String, String, i32)> {
+    let mut out = String::new();
+    if let Some(papeis) = data.get("papeis").and_then(Value::as_object) {
+        for (nome, p) in papeis {
+            let model = p.get("model").and_then(Value::as_str).unwrap_or("");
+            let effort = p.get("effort").and_then(Value::as_str).unwrap_or("");
+            out.push_str(&format!("{nome:<12} {model:<22} {effort}\n"));
+        }
+    }
+    Ok((out, String::new(), 0))
+}
+
+fn cli_get(data: &Value, rest: &[String]) -> Res<(String, String, i32)> {
+    let nome = posicao(rest, 0).ok_or("falta o argumento: papel".to_string())?;
+    let p = papel(data, nome)?;
+    if rest.iter().any(|a| a == "--cadeia") {
+        return Ok((format!("{}\n", cadeia(data, nome)?.join("\n")), String::new(), 0));
+    }
+    if rest.iter().any(|a| a == "--json") {
+        return Ok((format!("{}\n", dumps_py(p)), String::new(), 0));
+    }
+    Ok((
+        format!("{}\n", p.get("model").and_then(Value::as_str).unwrap_or("")),
+        String::new(),
+        0,
+    ))
+}
+
+fn cli_michi(data: &Value, rest: &[String]) -> Res<(String, String, i32)> {
+    let nivel = posicao(rest, 0).unwrap_or("");
+    let (r, aviso) = michi(data, nivel)?;
+    let mut err = String::new();
+    if let Some(a) = aviso {
+        err.push_str(&format!("{a}\n"));
+    }
+    let out = if rest.iter().any(|a| a == "--json") {
+        format!("{}\n", dumps_py(&r))
+    } else {
+        format!("{}\n", r.get("model").and_then(Value::as_str).unwrap_or(""))
+    };
+    Ok((out, err, 0))
+}
+
+fn cli_args_cmd(data: &Value, rest: &[String]) -> Res<(String, String, i32)> {
+    let papel = posicao(rest, 0).ok_or("falta o argumento: papel".to_string())?;
+    Ok((
+        format!("{}\n", cli_args(data, papel)?.join(" ")),
+        String::new(),
+        0,
+    ))
+}
+
+fn cli_resolve_model(data: &Value, rest: &[String]) -> Res<(String, String, i32)> {
+    let modelo = posicao(rest, 0).ok_or("falta o argumento: modelo".to_string())?;
+    let (cmd, aviso) = resolve_model(data, modelo)?;
+    let mut err = String::new();
+    if let Some(a) = aviso {
+        err.push_str(&format!("{a}\n"));
+    }
+    let out = if rest.iter().any(|a| a == "--json") {
+        format!("{}\n", dumps_py(&Value::Array(cmd.into_iter().map(Value::from).collect())))
+    } else {
+        format!("{}\n", cmd.join(" "))
+    };
+    Ok((out, err, 0))
+}
+
+fn cli_set(_data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
+    let effort = opcao_valor(rest, "--effort");
+    let sem_effort: Vec<String> = rest
+        .iter()
+        .enumerate()
+        .filter(|(i, a)| {
+            let anterior = *i > 0 && rest[*i - 1] == "--effort";
+            !(a.as_str() == "--effort" || anterior)
+        })
+        .map(|(_, a)| a.clone())
+        .collect();
+    let papel = posicao(&sem_effort, 0).ok_or("falta o argumento: papel".to_string())?;
+    let modelo = posicao(&sem_effort, 1).ok_or("falta o argumento: modelo".to_string())?;
+    let (linha, avisos, diffs) = set(cfg, papel, modelo, effort)?;
+    let mut err = String::new();
+    for a in avisos {
+        err.push_str(&format!("{a}\n"));
+    }
+    let mut out = format!("{linha}\n");
+    for rel in diffs {
+        out.push_str(&format!("sync: {rel}\n"));
+    }
+    Ok((out, err, 0))
+}
+
+fn cli_sync(cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
+    let check = rest.iter().any(|a| a == "--check");
+    let diff = sync(cfg, check)?;
+    let mut out = String::new();
+    for rel in &diff {
+        out.push_str(&format!("{}: {rel}\n", if check { "difere" } else { "sync" }));
+    }
+    if check && !diff.is_empty() {
+        return Ok((
+            out,
+            "frontmatter diverge de modelos.json: correr `modelos.py sync`\n".into(),
+            1,
+        ));
+    }
+    Ok((out, String::new(), 0))
+}
+
+fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
+    let locais = local_servidor(data)?;
+    let perfis = locais.get("perfis").and_then(Value::as_object).cloned().unwrap_or_default();
+    let servidor = locais.get("servidor").and_then(Value::as_str).unwrap_or("");
+    let servidos = local_listar(servidor);
+    let acao = posicao(rest, 0).unwrap_or("");
+    if acao == "status" {
+        let cab = if servidos.is_empty() {
+            format!("servidor {servidor}: SEM resposta\n")
+        } else {
+            format!("servidor {servidor}: a responder, {} modelos\n", servidos.len())
+        };
+        let ativo = locais.get("ativo").and_then(Value::as_str);
+        let mut out = cab;
+        for (nome, mapa) in &perfis {
+            let marca = if Some(nome.as_str()) == ativo { "*" } else { " " };
+            let conteudo = match mapa.as_object() {
+                Some(m) if !m.is_empty() => m
+                    .iter()
+                    .map(|(k, v)| format!("{k}={}", v.as_str().unwrap_or("")))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                _ => "todos os do servidor".to_string(),
+            };
+            out.push_str(&format!("{marca} {nome}: {conteudo}\n"));
+        }
+        let mut falta: Vec<String> = vec![];
+        if !servidos.is_empty() {
+            for mapa in perfis.values() {
+                if let Some(m) = mapa.as_object() {
+                    for v in m.values() {
+                        if let Some(a) = v.as_str() {
+                            if !servidos.iter().any(|s| s == a) && !falta.contains(&a.to_string()) {
+                                falta.push(a.to_string());
+                            }
+                        }
+                    }
+                }
+            }
+            falta.sort();
+        }
+        let mut err = String::new();
+        for a in falta {
+            err.push_str(&format!("aviso: alias '{a}' do perfil não existe no servidor\n"));
+        }
+        return Ok((out, err, 0));
+    }
+    if acao == "use" {
+        let perfil = posicao(rest, 1).unwrap_or("");
+        let mapa = perfis.get(perfil).cloned();
+        let Some(mapa) = mapa else {
+            return Err(format!(
+                "perfil desconhecido: {perfil} (há: {})",
+                perfis.keys().cloned().collect::<Vec<_>>().join(", ")
+            ));
+        };
+        let mapa_vazio = match &mapa {
+            Value::Null => true,
+            Value::Bool(b) => !*b,
+            Value::Number(n) => n.as_f64() == Some(0.0),
+            Value::String(s) => s.is_empty(),
+            Value::Array(a) => a.is_empty(),
+            Value::Object(m) => m.is_empty(),
+        };
+        if servidos.is_empty() && mapa_vazio {
+            return Err("perfil sem mapa e servidor sem resposta: não há lista de modelos para o pi".into());
+        }
+        let mut data2 = data.clone();
+        data2["locais"]["ativo"] = json!(perfil);
+        save(cfg, &data2)?;
+        let pi_models = match std::env::var("PI_MODELS") {
+            Ok(v) if !v.is_empty() => PathBuf::from(v),
+            _ => {
+                let home = std::env::var("HOME").unwrap_or_default();
+                PathBuf::from(home).join(".pi").join("agent").join("models.json")
+            }
+        };
+        let mut pim: Value = std::fs::read(&pi_models)
+            .ok()
+            .and_then(|raw| serde_json::from_slice(&raw).ok())
+            .unwrap_or_else(|| json!({}));
+        let provider = local_pi_provider(locais, perfil, &servidos)?;
+        pim["providers"]["basalt"] = provider;
+        if let Some(p) = pi_models.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        let n = pim["providers"]["basalt"]["models"]
+            .as_array()
+            .map(|a| a.len())
+            .unwrap_or(0);
+        std::fs::write(&pi_models, format!("{}\n", serde_json::to_string_pretty(&pim).unwrap_or_default()))
+            .map_err(|e| e.to_string())?;
+        return Ok((
+            format!("perfil local: {perfil} ({n} modelos no pi, {})", pi_models.display()),
+            String::new(),
+            0,
+        ));
+    }
+    Err(format!("acao inválida: '{acao}' (esperado: status|use)"))
+}
+
+/// Modo CLI: saída idêntica ao `python modelos.py` (mesmos args, rc, stdout, stderr).
+fn run_cli(args: &[String]) -> (String, String, i32) {
+    let mut argv: Vec<String> = Vec::new();
+    let mut cfg: Option<PathBuf> = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a == "--config" {
+            cfg = it.next().map(PathBuf::from);
+        } else {
+            argv.push(a.clone());
+        }
+    }
+    let Some(cmd) = argv.first() else {
+        return (
+            String::new(),
+            "uso: kf modelos [--config F] <list|get|michi|args|resolve-model|set|sync|local>\n".into(),
+            2,
+        );
+    };
+    let cfg = cfg.unwrap_or_else(|| {
+        std::env::current_dir()
+            .unwrap_or_default()
+            .join(".claude")
+            .join("modelos.json")
+    });
+    let data = match load(&cfg) {
+        Ok(d) => d,
+        Err(e) => return (String::new(), format!("{e}\n"), 2),
+    };
+    let mut avisos_err = String::new();
+    for a in avisos_ids(&data) {
+        avisos_err.push_str(&format!("{a}\n"));
+    }
+    let rest = &argv[1..];
+    let r: Res<(String, String, i32)> = match cmd.as_str() {
+        "list" => cli_list(&data),
+        "get" => cli_get(&data, rest),
+        "michi" => cli_michi(&data, rest),
+        "args" => cli_args_cmd(&data, rest),
+        "resolve-model" => cli_resolve_model(&data, rest),
+        "set" => cli_set(&data, &cfg, rest),
+        "sync" => cli_sync(&cfg, rest),
+        "local" => cli_local(&data, &cfg, rest),
+        outro => Err(format!("comando desconhecido: {outro}")),
+    };
+    match r {
+        Ok((out, err, rc)) => (out, format!("{avisos_err}{err}"), rc),
+        Err(e) => (String::new(), format!("{avisos_err}{e}\n"), 2),
     }
 }
 
@@ -852,25 +1360,25 @@ mod tests {
     fn run_michi_e_erro() {
         let cfg = fixtures().join("com-avisos/.claude/modelos.json");
         let c = cfg.to_str().unwrap().to_string();
-        let (o, _, rc) = run(&[
+        let (o, _, rc) = run_stdin(&[
             "michi".into(),
             "simples".into(),
             "--config".into(),
             c.clone(),
             "--json".into(),
-        ]);
+        ], Some(r#"{"v": 1}"#));
         assert_eq!(rc, 0);
         assert_eq!(
             serde_json::from_str::<Value>(&o).unwrap()["valor"]["model"],
             "claude-haiku-5-5"
         );
-        let (o, _, rc) = run(&[
+        let (o, _, rc) = run_stdin(&[
             "get".into(),
             "nada".into(),
             "--config".into(),
             c,
             "--json".into(),
-        ]);
+        ], Some(r#"{"v": 1}"#));
         assert_eq!(rc, 2);
         assert!(serde_json::from_str::<Value>(&o).unwrap()["erro"]
             .as_str()

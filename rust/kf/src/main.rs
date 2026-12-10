@@ -328,7 +328,14 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("modelos") => {
-            let (out, err, rc) = kf_modelos::run(&args[1..]);
+            let stdin_data = if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+                None
+            } else {
+                let mut buf = String::new();
+                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf);
+                Some(buf)
+            };
+            let (out, err, rc) = kf_modelos::run_stdin(&args[1..], stdin_data.as_deref());
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

@@ -132,7 +132,7 @@ def test_kf_modelos_all_cumpre_o_esperado(caso):
     if not kf:
         pytest.skip("binário kf não compilado")
     origem = FIX / "modelos" / caso
-    r = subprocess.run([kf, "modelos", "all", "--raiz", str(origem), "--json"], capture_output=True, text=True, encoding="utf-8")
+    r = subprocess.run([kf, "modelos", "all", "--raiz", str(origem), "--json"], input='{"v": 1}', capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == json.loads((origem / "esperado.json").read_text(encoding="utf-8"))
 
