@@ -1,0 +1,13 @@
+{
+  "name": "02-get",
+  "args": [
+    "--config",
+    "{root}/.claude/modelos.json",
+    "get",
+    "revisor"
+  ],
+  "files": {
+    ".claude/modelos.json": "{\n  \"papeis\": {\n    \"michi-exec\": {\n      \"model\": \"claude-sonnet-5-5\",\n      \"effort\": \"medium\"\n    },\n    \"michi-leve\": {\n      \"model\": \"claude-haiku-5\",\n      \"effort\": \"low\"\n    },\n    \"revisor\": {\n      \"model\": \"claude-sonnet-5-5\",\n      \"fallback\": [\n        \"claude-haiku-5\"\n      ]\n    }\n  },\n  \"aliases\": {\n    \"rapido\": \"claude-haiku-5\",\n    \"qualidade\": \"claude-sonnet-5-5\"\n  },\n  \"conhecidos\": [\n    \"claude-sonnet-5-5\",\n    \"claude-haiku-5\"\n  ],\n  \"michi_modelo\": {\n    \"simples\": \"michi-leve\",\n    \"default\": \"michi-exec\",\n    \"complexo\": \"michi-complexo\"\n  },\n  \"alvos\": {\n    \"michi-exec\": [\n      \"docs/nota.md\"\n    ]\n  },\n  \"locais\": {\n    \"servidor\": \"http://127.0.0.1:1\",\n    \"ativo\": \"kaizen\",\n    \"perfis\": {\n      \"kaizen\": {\n        \"kf-qualidade\": \"qualidade\"\n      },\n      \"pai\": {}\n    }\n  }\n}\n"
+  },
+  "compare_stderr": true
+}

@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "***",
+    "***",
+    "ok"
+  ],
+  "linha": {
+    "script": "sp-x",
+    "args": [
+      "***",
+      "***",
+      "ok"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "falhou com *** e *** e ***",
+    "rc": 1
+  }
+}

@@ -15,20 +15,30 @@ fn secret_name() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     C.get_or_init(|| {
         Regex::new(
-            r"(?i)(token|secret|passw|pwd|api[-_]?key|apikey|auth|credential|cookie|private)",
+            r"(?i)(token|secret|passw|pwd|api[-_]?key|auth|credential|cookie|private)",
         )
         .unwrap()
     })
 }
 
-fn secret_assignment() -> &'static Regex {
+fn secret_value() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     C.get_or_init(|| {
         Regex::new(
-            r"(?i)\b([A-Za-z0-9_]*(?:token|secret|passw\w*|api[-_]?key|auth)[A-Za-z0-9_]*)=\S+",
+            r"sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[abp]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----",
         )
         .unwrap()
     })
+}
+
+fn credential_name() -> &'static Regex {
+    static C: OnceLock<Regex> = OnceLock::new();
+    C.get_or_init(|| Regex::new(r"(?i)(token|secret|passw|api[-_]?key|auth)").unwrap())
+}
+
+fn assignment() -> &'static Regex {
+    static C: OnceLock<Regex> = OnceLock::new();
+    C.get_or_init(|| Regex::new(r"\b([A-Za-z0-9_]+)=\S+").unwrap())
 }
 
 fn sensitive_file() -> &'static Regex {
@@ -59,8 +69,16 @@ pub fn log_path() -> PathBuf {
 
 pub fn clean_text(text: &str, limit: usize) -> String {
     let text = kf_core::secret_scan::redact(text, REDACTED);
-    let text = secret_assignment()
-        .replace_all(&text, format!("${{1}}={REDACTED}").as_str())
+    let text = secret_value().replace_all(&text, REDACTED).into_owned();
+    let text = assignment()
+        .replace_all(&text, |caps: &regex::Captures| {
+            let name = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+            if credential_name().is_match(name) {
+                format!("{name}={REDACTED}")
+            } else {
+                caps[0].to_string()
+            }
+        })
         .into_owned();
     if text.chars().count() <= limit {
         text
@@ -124,36 +142,55 @@ fn quote(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_else(|_| "\"\"".to_string())
 }
 
-pub fn register(script: &str, message: &str, rc: i32, args: &[String]) -> bool {
+pub fn register(script: &str, message: &str, rc: Option<i32>, args: &[String]) -> bool {
+    register_at(&log_path(), script, message, rc, args, None, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn register_at(
+    path: &std::path::Path,
+    script: &str,
+    message: &str,
+    rc: Option<i32>,
+    args: &[String],
+    ec: Option<&str>,
+    contexto: Option<&str>,
+) -> bool {
     let ts = Utc::now().format("%Y-%m-%dT%H:%M:%S+00:00").to_string();
     let args_json = filter_args(args)
         .iter()
         .map(|a| quote(a))
         .collect::<Vec<_>>()
         .join(", ");
+    let rc_json = rc.map(|v| v.to_string()).unwrap_or_else(|| "null".to_string());
     let mut line = format!(
-        "{{\"ts\": {}, \"script\": {}, \"args\": [{}], \"tipo\": \"mensagem\", \"mensagem\": {}, \"branch\": {}, \"rc\": {rc}",
+        "{{\"ts\": {}, \"script\": {}, \"args\": [{}], \"tipo\": \"mensagem\", \"mensagem\": {}, \"branch\": {}, \"rc\": {rc_json}",
         quote(&ts),
         quote(script),
         args_json,
         quote(&clean_text(message, MAX_MSG)),
         quote(&branch())
     );
-    if let Some(ec) = kf_erros::ecs_in(message).into_iter().next() {
+    let ec = ec
+        .map(str::to_string)
+        .or_else(|| kf_erros::ecs_in(message).into_iter().next());
+    if let Some(ec) = ec {
         line.push_str(&format!(", \"ec\": {}", quote(&ec)));
     }
+    if let Some(contexto) = contexto {
+        line.push_str(&format!(", \"contexto\": {}", quote(&clean_text(contexto, MAX_MSG))));
+    }
     line.push_str("}\n");
-    let path = log_path();
     if let Some(parent) = path.parent() {
         if std::fs::create_dir_all(parent).is_err() {
             return false;
         }
     }
-    rotate(&path);
+    rotate(path);
     std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(&path)
+        .open(path)
         .and_then(|mut f| f.write_all(line.as_bytes()))
         .is_ok()
 }
@@ -179,9 +216,61 @@ pub fn wrap(script: &str, args: &[String], result: (String, String, i32)) -> (St
                 last
             }
             .as_str(),
-            rc,
+            Some(rc),
             args,
         );
     }
     (out, err, rc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+    use std::path::Path;
+
+    #[test]
+    fn fixtures_iguais_ao_esperado_do_python() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../core/scripts/fixtures/bibliotecas/errlog");
+        let mut vistas = 0;
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let caso = e.unwrap().path();
+            if !caso.is_dir() {
+                continue;
+            }
+            let ent: Value =
+                serde_json::from_slice(&std::fs::read(caso.join("entrada.json")).unwrap()).unwrap();
+            let esperado: Value =
+                serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap()).unwrap();
+            let argv: Vec<String> = ent["argv"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect();
+            let script = ent["script"].as_str().unwrap();
+            let mensagem = ent["mensagem"].as_str().unwrap();
+            let rc = ent.get("rc").and_then(|v| v.as_i64()).map(|v| v as i32);
+            let ec = ent.get("ec").and_then(|v| v.as_str());
+            let contexto = ent.get("contexto").and_then(|v| v.as_str());
+            assert_eq!(
+                json!(filter_args(&argv)),
+                esperado["filtrar_args"],
+                "caso {}",
+                caso.display()
+            );
+            let log = std::env::temp_dir().join(format!("kf-errlog-{}-{vistas}", std::process::id()));
+            let _ = std::fs::remove_file(&log);
+            assert!(register_at(&log, script, mensagem, rc, &argv, ec, contexto));
+            let texto = std::fs::read_to_string(&log).unwrap();
+            let mut linha: Value = serde_json::from_str(texto.lines().next().unwrap()).unwrap();
+            linha.as_object_mut().unwrap().remove("ts");
+            linha.as_object_mut().unwrap().remove("branch");
+            assert_eq!(linha, esperado["linha"], "caso {}", caso.display());
+            let _ = std::fs::remove_file(&log);
+            vistas += 1;
+        }
+        assert!(vistas >= 10, "só {vistas} fixtures vistas");
+    }
 }

@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "GITHUB_TOKEN=xyz",
+    "PATH=/usr/bin",
+    "MY_SECRET=a",
+    "abc_TOKEN=b"
+  ],
+  "script": "sp-estado",
+  "mensagem": "boom",
+  "rc": 1
+}

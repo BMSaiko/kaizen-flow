@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "GITHUB_TOKEN=***",
+    "PATH=/usr/bin",
+    "MY_SECRET=***",
+    "abc_TOKEN=***"
+  ],
+  "linha": {
+    "script": "sp-estado",
+    "args": [
+      "GITHUB_TOKEN=***",
+      "PATH=/usr/bin",
+      "MY_SECRET=***",
+      "abc_TOKEN=***"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "boom",
+    "rc": 1
+  }
+}

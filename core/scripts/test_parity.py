@@ -30,6 +30,14 @@ def test_rc_stdout_e_ficheiros_divergentes_falham_com_diff():
         assert esperado in d
 
 
+def test_newline_final_divergente_apanhado_pelo_fallback():
+    a = _py("import sys; sys.stdout.write('x')")
+    b = _py("print('x')")
+    d = parity.run_parity({"name": "newline", "args": []}, a, b)
+    assert d.startswith("py != rs mas _lines coincide")
+    assert "'x'" in d and "'x\\n'" in d
+
+
 def test_ficheiros_do_caso_e_args_chegam_aos_dois_lados():
     code = "import sys; print(open('in.txt').read(), sys.argv[1:])"
     case = {"name": "in", "args": ["x"], "files": {"in.txt": "dados"}}

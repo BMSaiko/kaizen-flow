@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "api-key=x",
+    "--apikey=***",
+    "--note=token=abc",
+    "--password",
+    "***"
+  ],
+  "linha": {
+    "script": "sp-x",
+    "args": [
+      "api-key=x",
+      "--apikey=***",
+      "--note=token=abc",
+      "--password",
+      "***"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "boom",
+    "rc": 1
+  }
+}

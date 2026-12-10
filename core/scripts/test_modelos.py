@@ -530,3 +530,30 @@ def test_local_use_perfil_desconhecido_rc2(tmp_path, monkeypatch):
     cfg.write_text(json.dumps({"papeis": {}, "locais": LOCAIS}))
     monkeypatch.setattr(m, "local_listar", lambda url, timeout=5.0: [])
     assert m.main(["--config", str(cfg), "local", "use", "zzz"]) == 2
+
+
+def test_local_listar_estado_erro_devolve_vazio():
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    import modelos as m
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            corpo = json.dumps({"data": [{"id": "x"}]}).encode()
+            self.send_response(500)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+
+        def log_message(self, *args):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        assert m.local_listar(f"http://127.0.0.1:{srv.server_port}") == []
+    finally:
+        srv.shutdown()
+        srv.server_close()

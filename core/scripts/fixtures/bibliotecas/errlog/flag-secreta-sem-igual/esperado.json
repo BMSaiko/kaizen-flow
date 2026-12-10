@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "--password",
+    "***",
+    "--cookie",
+    "***"
+  ],
+  "linha": {
+    "script": "sp-x",
+    "args": [
+      "--password",
+      "***",
+      "--cookie",
+      "***"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "boom",
+    "rc": 1
+  }
+}

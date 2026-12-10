@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "filtrar_args": [],
+  "linha": {
+    "script": "sp-x",
+    "args": [],
+    "tipo": "mensagem",
+    "mensagem": "EC-001 falhou",
+    "rc": 1,
+    "ec": "EC-009"
+  }
+}

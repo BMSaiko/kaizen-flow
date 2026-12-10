@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "sp-move",
+    "slug-x",
+    "--json",
+    "/caminho/normal"
+  ],
+  "linha": {
+    "script": "sp-move",
+    "args": [
+      "sp-move",
+      "slug-x",
+      "--json",
+      "/caminho/normal"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "nada",
+    "rc": 0
+  }
+}

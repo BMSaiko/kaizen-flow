@@ -523,6 +523,43 @@ mod tests {
     }
 
     #[test]
+    fn fixtures_iguais_ao_esperado_do_python() {
+        use serde_json::{json, Value};
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../core/scripts/fixtures/bibliotecas/erros");
+        let mut vistas = 0;
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let caso = e.unwrap().path();
+            if !caso.is_dir() {
+                continue;
+            }
+            let ent: Value =
+                serde_json::from_slice(&std::fs::read(caso.join("entrada.json")).unwrap()).unwrap();
+            let esperado: Value =
+                serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap()).unwrap();
+            let agora =
+                NaiveDateTime::parse_from_str(ent["agora"].as_str().unwrap(), "%Y-%m-%dT%H:%M:%S")
+                    .unwrap();
+            let intervalo = ent.get("intervalo_min").and_then(|v| v.as_i64());
+            let retoma = ent.get("retoma_em").and_then(|v| v.as_str());
+            let texto = ent["texto"].as_str().unwrap();
+            let ler = read(texto).map(|e| {
+                json!({"ec": e.ec, "oque": e.what, "porque": e.why, "estado": e.state, "proximo": e.next})
+            });
+            let cls = classify_failure(texto, agora, intervalo, None)
+                .map(|f| json!({"ec": f.ec, "motivo": f.reason, "retoma_em": f.resume_at}));
+            let obtido = json!({"v": 1,
+                "ler": ler,
+                "ecs_em": ecs_in(texto),
+                "classificar_falha": cls,
+                "ja_passou": already_passed(retoma, agora)});
+            assert_eq!(obtido, esperado, "caso {}", caso.display());
+            vistas += 1;
+        }
+        assert!(vistas >= 10, "só {vistas} fixtures vistas");
+    }
+
+    #[test]
     fn catalog_reads_ids() {
         let dir = std::env::temp_dir().join(format!("kf-erros-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

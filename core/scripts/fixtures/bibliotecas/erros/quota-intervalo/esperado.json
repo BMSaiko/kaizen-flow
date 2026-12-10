@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "ler": null,
+  "ecs_em": [],
+  "classificar_falha": {
+    "ec": "EC-016",
+    "motivo": "quota/limite de uso do modelo: API Error: 429 rate_limit_error",
+    "retoma_em": "2026-11-18T10:20:00"
+  },
+  "ja_passou": true
+}

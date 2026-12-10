@@ -105,7 +105,11 @@ def run_parity(case: dict[str, Any], py_cmd: Sequence[str], rs_cmd: Sequence[str
     py, rs = _run(py_cmd, case, forca_python=True), _run(rs_cmd, case)
     if py == rs:
         return ""
-    return "\n".join(difflib.unified_diff(_lines(py), _lines(rs), f"py ({case.get('name', '?')})", f"rs ({case.get('name', '?')})", lineterm=""))
+    diff = "\n".join(difflib.unified_diff(_lines(py), _lines(rs), f"py ({case.get('name', '?')})", f"rs ({case.get('name', '?')})", lineterm=""))
+    if diff:
+        return diff
+    return (f"py != rs mas _lines coincide (splitlines apaga o newline final?): "
+            f"py={py['stdout']!r} rs={rs['stdout']!r}")
 
 
 def run_golden(case: dict[str, Any], rs_cmd: Sequence[str]) -> str:

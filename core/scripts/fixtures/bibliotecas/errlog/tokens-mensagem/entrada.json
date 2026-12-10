@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "sk-ABCDEFGH12345678",
+    "ghp_aaaaaaaaaaaaaaaaaaaa",
+    "ok"
+  ],
+  "script": "sp-x",
+  "mensagem": "falhou com AKIA123456789012 e eyJabcdefghij.klmnopqrstuv e -----BEGIN RSA PRIVATE KEY-----",
+  "rc": 1
+}

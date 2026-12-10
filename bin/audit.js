@@ -16,8 +16,8 @@ const PATTERNS = [
 ];
 const TOML_TABLE = /^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$/;
 const SKIP_DIRS = new Set([".git", "node_modules", "target", "coverage"]);
-// o próprio auditor e o seu teste contêm os padrões por definição; Cargo.lock usa [[package]] (TOML); os golden de kf auditar contêm de propósito segredos e wikilinks falsos que o detetor tem de achar
-const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock", "rust/kf-vault/src/cmd/amata_sessao.rs", "rust/kf-quality/tests/fixtures/auditar/checks_py.json", "rust/kf-quality/tests/fixtures/auditar/vault_links.json"]);
+// o próprio auditor e o seu teste contêm os padrões por definição; Cargo.lock usa [[package]] (TOML); os golden de kf auditar contêm de propósito segredos e wikilinks falsos que o detetor tem de achar; as fixtures de paridade do errlog contêm tokens falsos para testar a redação (no repo em core/scripts/...; no sandbox e2e o init remapeia core/scripts -> scripts/)
+const SKIP_FILES = new Set(["LICENSE", "bin/audit.js", "docs/privacy-audit.md", "tests/audit.test.js", "rust/Cargo.lock", "rust/kf-vault/src/cmd/amata_sessao.rs", "rust/kf-quality/tests/fixtures/auditar/checks_py.json", "rust/kf-quality/tests/fixtures/auditar/vault_links.json", "core/scripts/fixtures/bibliotecas/errlog/contexto/entrada.json", "core/scripts/fixtures/bibliotecas/errlog/tokens-mensagem/entrada.json", "scripts/fixtures/bibliotecas/errlog/contexto/entrada.json", "scripts/fixtures/bibliotecas/errlog/tokens-mensagem/entrada.json"]);
 
 function audit(root) {
   const hits = [];

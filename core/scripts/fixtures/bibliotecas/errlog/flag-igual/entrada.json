@@ -1,0 +1,9 @@
+{
+  "argv": [
+    "--api-key=zzz",
+    "--model=x"
+  ],
+  "script": "sp-gates",
+  "mensagem": "boom",
+  "rc": 1
+}

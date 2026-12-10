@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "api-key=x",
+    "--apikey=y",
+    "--note=token=abc",
+    "--password",
+    "hunter2"
+  ],
+  "script": "sp-x",
+  "mensagem": "boom",
+  "rc": 1
+}

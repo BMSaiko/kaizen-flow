@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "--api-key=***",
+    "--model=x"
+  ],
+  "linha": {
+    "script": "sp-gates",
+    "args": [
+      "--api-key=***",
+      "--model=x"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "boom",
+    "rc": 1
+  }
+}

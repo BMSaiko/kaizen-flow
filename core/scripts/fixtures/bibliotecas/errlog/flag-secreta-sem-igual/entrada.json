@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "--password",
+    "hunter2",
+    "--cookie",
+    "sessao=1"
+  ],
+  "script": "sp-x",
+  "mensagem": "boom",
+  "rc": 1
+}

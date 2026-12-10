@@ -15,7 +15,10 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import avisos_caixa as ac  # noqa: E402
 import kaizen_config as kc  # noqa: E402
+import kf_errlog as kfl  # noqa: E402
+import kf_erros as ke  # noqa: E402
 import modelos as mo  # noqa: E402
 import sp_disco as sd  # noqa: E402
 
@@ -129,7 +132,7 @@ def test_kf_modelos_all_cumpre_o_esperado(caso):
     if not kf:
         pytest.skip("binário kf não compilado")
     origem = FIX / "modelos" / caso
-    r = subprocess.run([kf, "modelos", "all", "--raiz", str(origem), "--json"], capture_output=True, text=True, encoding="utf-8")
+    r = subprocess.run([kf, "modelos", "all", "--raiz", str(origem), "--json"], input='{"v": 1}', capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == json.loads((origem / "esperado.json").read_text(encoding="utf-8"))
 
@@ -210,3 +213,94 @@ def test_cli_args_usa_valor_do_kf(monkeypatch):
     cfg = FIX / "modelos" / "sem-avisos" / ".claude" / "modelos.json"
     monkeypatch.setattr(kf_ponte, "chamar", lambda *a, **k: {"v": 1, "valor": ["--model", "x"]})
     assert mo.cli_args("michi-exec", cfg) == ["--model", "x"]
+
+
+def erros_python(ent):
+    """As quatro funções públicas de `kf_erros` sobre uma entrada de fixture (agora fixo, determinístico)."""
+    from datetime import datetime
+
+    agora = datetime.fromisoformat(ent["agora"]) if ent.get("agora") else None
+    texto = ent["texto"]
+    ler = ke.ler(texto)
+    cls = ke.classificar_falha(texto, None, agora, ent.get("intervalo_min"))
+    return {"v": 1,
+            "ler": None if ler is None else {"ec": ler.ec, "oque": ler.oque, "porque": ler.porque,
+                                             "estado": ler.estado, "proximo": ler.proximo},
+            "ecs_em": ke.ecs_em(texto),
+            "classificar_falha": None if cls is None else {"ec": cls[0], "motivo": cls[1], "retoma_em": cls[2]},
+            "ja_passou": ke.ja_passou(ent.get("retoma_em"), agora)}
+
+
+ERROS_CASOS = sorted(p.name for p in (FIX / "erros").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("caso", ERROS_CASOS)
+def test_python_cumpre_o_esperado_erros(caso):
+    origem = FIX / "erros" / caso
+    ent = json.loads((origem / "entrada.json").read_text(encoding="utf-8"))
+    obtido = erros_python(ent)
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def test_erros_tem_fixtures():
+    assert len(ERROS_CASOS) >= 10
+
+
+def errlog_python(ent, log):
+    """`filtrar_args` e os campos determinísticos da linha JSONL de `registar` (ts/branch fora)."""
+    assert kfl.registar(ent["script"], ent["mensagem"], contexto=ent.get("contexto"),
+                        rc=ent.get("rc"), args=ent["argv"], ec=ent.get("ec"))
+    linha = json.loads(log.read_text(encoding="utf-8").splitlines()[0])
+    linha.pop("ts")
+    linha.pop("branch")
+    return {"v": 1, "filtrar_args": kfl.filtrar_args(ent["argv"]), "linha": linha}
+
+
+ERRLOG_CASOS = sorted(p.name for p in (FIX / "errlog").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("caso", ERRLOG_CASOS)
+def test_python_cumpre_o_esperado_errlog(caso, tmp_path, monkeypatch):
+    origem = FIX / "errlog" / caso
+    ent = json.loads((origem / "entrada.json").read_text(encoding="utf-8"))
+    log = tmp_path / "errors.jsonl"
+    monkeypatch.setenv("KF_ERRLOG", str(log))
+    obtido = errlog_python(ent, log)
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def test_errlog_tem_fixtures():
+    assert len(ERRLOG_CASOS) >= 10
+
+
+def avisos_python(ent, root):
+    """`depositar` + campos determinísticos da linha JSONL (`t` fora) + `livre`."""
+    ac.depositar(ent["pane"], ent["msg"], root=root)
+    f = ac._ficheiro(ent["pane"], root)
+    linha = json.loads(f.read_text(encoding="utf-8").splitlines()[0])
+    linha.pop("t")
+    return {"v": 1, "ficheiro": f.name, "msg": linha["msg"], "livre": ac.livre(ent.get("ecra"))}
+
+
+AVISOS_CASOS = sorted(p.name for p in (FIX / "avisos").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("caso", AVISOS_CASOS)
+def test_python_cumpre_o_esperado_avisos(caso, tmp_path):
+    origem = FIX / "avisos" / caso
+    ent = json.loads((origem / "entrada.json").read_text(encoding="utf-8"))
+    obtido = avisos_python(ent, tmp_path)
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def test_avisos_tem_fixtures():
+    assert len(AVISOS_CASOS) >= 10
