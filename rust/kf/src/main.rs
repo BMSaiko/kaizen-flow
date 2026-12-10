@@ -81,6 +81,7 @@ const COMANDOS: &[&str] = &[
     "sp-handoff",
     "ronda-handoff",
     "michi-handoff-auto",
+    "phase-guard",
     "loop-state",
     "term",
     "sp-revisor",
@@ -503,7 +504,7 @@ fn main() -> ExitCode {
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
-            | "loop-state" | "term" | "sp-revisor" | "wez",
+            | "phase-guard" | "loop-state" | "term" | "sp-revisor" | "wez",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
