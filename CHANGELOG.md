@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Added
+- `kf context-budget --hook`: hook PostToolUse que, após `Write`/`Edit` de `CLAUDE.md`, `AGENTS.md` ou `MEMORY.md`, avisa o agente (ficheiro e excesso em bytes) quando o limite de arranque é ultrapassado; nunca bloqueia e fica calado fora destes ficheiros.
 - `pi.aviso` e `pi.handoff` (tokens absolutos) no `modelos.json`: `kf context-guard --tokens N --local` avisa a `pi.aviso` e marca `handoff` a `pi.handoff`; sem as chaves mantém 72,5 % e `max(80 %, limite-15K)`. Valores incoerentes (aviso >= handoff, handoff > contexto_efetivo) saem com rc 2. Perfil kz-basalt: `contexto_efetivo` 125000, aviso 90000, handoff 115000.
 - Skill `/1000x` e crate `kf-1000x` (`kf 1000x status|step|corpus|prop|prune|speed|prove`): loop de melhoria com 4 modos decididos por gates. `corpus record|diff` (38 casos, diff 0 obrigatório); `prop check|guard` (registo bug→property test e hook pós-fix); `prune plan|gate` (corte só com cobertura, mutação e diff do corpus a rc 0); `speed record|compare` (hyperfine, ganho/regressão/gargalo); `prove check` (invariantes proven/refuted/property-tested/unproven, harness Kani `state_limit_dominates` em `kf-core` com `#[kani::unwind]`). `proptest` em `kf-core` (5 propriedades). `/auditar` documenta o encaixe.
 

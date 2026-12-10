@@ -1,4 +1,4 @@
-// kaizen-flow para o pi: (1) o /new repõe o último modelo escolhido; (2) avisa perto do limite efetivo do contexto; (3) ao limiar de handoff pede ao modelo o handoff e a retoma com /new.
+// kaizen-flow para o pi: (1) o /new repõe o último modelo escolhido; (2) ao limiar de handoff pede ao modelo o handoff e a retoma com /new.
 // Instalar: `pi -e <kaizen>/core/pi/extensions/kf-context.ts` (ou copiar para ~/.pi/agent/extensions/). Ver docs/pi.md.
 // @ts-nocheck
 import { execFileSync } from "node:child_process";
@@ -42,8 +42,7 @@ export default function (pi) {
     if (model) await pi.setModel(model);
   });
 
-  // No fim de cada turno: mede o contexto e avisa uma vez por nível. Perfil pi: limite =
-  // `pi.contexto_efetivo` do modelos.json, `pi.aviso` e `pi.handoff` (tokens) fixam o aviso e o handoff obrigatório; sem eles, 72,5 % e max(80 %, limite-15K).
+  // No fim de cada turno: mede o contexto; sem avisos, só o handoff obrigatório em `pi.handoff` (tokens) do modelos.json.
   pi.on("turn_end", (_e, ctx) => {
     const tokens = ctx.getContextUsage?.()?.tokens;
     if (!tokens) return;
@@ -60,12 +59,5 @@ export default function (pi) {
         return;
       }
     }
-    const estado = guard(["--tokens", medido, "--local"], ctx);
-    if (!estado || estado === "ok" || estado === ultimo) return;
-    ultimo = estado;
-    ctx.ui.notify(
-      `[kf-context] contexto em ${Math.round(tokens / 1000)}k (${estado}): com SP em Doing corre /sp-handoff (--harness pi); sem SP, /handoff (--agent pi).`,
-      estado === "limite" ? "error" : "warning",
-    );
   });
 }

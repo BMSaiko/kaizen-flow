@@ -175,6 +175,76 @@ pub fn run(env: impl Fn(&str) -> Option<String>) -> (String, i32) {
     report(&root, &memory)
 }
 
+pub fn edited_budget_file(input: &serde_json::Value) -> Option<&'static str> {
+    let tool = input.get("tool_name")?.as_str()?;
+    if tool != "Write" && tool != "Edit" {
+        return None;
+    }
+    let path = input.get("tool_input")?.get("file_path")?.as_str()?;
+    let base = path.rsplit(['/', '\\']).next()?;
+    FILE_LIMITS.iter().map(|(n, _)| *n).find(|n| *n == base)
+}
+
+pub fn hook_message(input: &str, env: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(input).ok()?;
+    let edited = edited_budget_file(&value)?;
+    let root = env("KF_BUDGET_ROOT")
+        .filter(|s| !s.is_empty())
+        .or_else(|| value.get("cwd").and_then(|c| c.as_str()).map(String::from))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let memory = match env("KF_BUDGET_MEMORY").filter(|s| !s.is_empty()) {
+        Some(m) => PathBuf::from(m),
+        None => {
+            let home = env("HOME")
+                .or_else(|| env("USERPROFILE"))
+                .unwrap_or_default();
+            memory_index(&root, Path::new(&home))
+        }
+    };
+    let rows = collect(&root, &memory);
+    let (total, failures) = check(&rows, TOTAL_LIMIT, &FILE_LIMITS);
+    if failures.is_empty() {
+        return None;
+    }
+    let mut lines = vec![format!(
+        "context-budget: limite de arranque ultrapassado após editar {edited}"
+    )];
+    for (name, n, _) in &rows {
+        if let Some((_, limit)) = FILE_LIMITS.iter().find(|(f, _)| f == name) {
+            if n > limit {
+                lines.push(format!(
+                    "{name}: {n} B, excesso {} B (limite {limit} B)",
+                    n - limit
+                ));
+            }
+        }
+    }
+    if total > TOTAL_LIMIT {
+        lines.push(format!(
+            "total: {total} B, excesso {} B (limite {TOTAL_LIMIT} B)",
+            total - TOTAL_LIMIT
+        ));
+    }
+    Some(lines.join("\n"))
+}
+
+pub fn run_hook(input: &str, env: impl Fn(&str) -> Option<String>) -> String {
+    match hook_message(input, env) {
+        Some(m) => {
+            serde_json::json!({
+                "hookSpecificOutput": {
+                    "hookEventName": "PostToolUse",
+                    "additionalContext": m
+                }
+            })
+            .to_string()
+                + "\n"
+        }
+        None => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,5 +363,81 @@ mod tests {
         let (out, rc) = report(&d, &d.join("nao-existe"));
         assert_eq!(rc, 1);
         assert!(out.ends_with("FALHA: CLAUDE.md 2000 B > limite 1024 B\n"));
+    }
+
+    fn hook_input(tool: &str, path: &str, cwd: &str) -> String {
+        serde_json::json!({"tool_name": tool, "tool_input": {"file_path": path}, "cwd": cwd})
+            .to_string()
+    }
+
+    #[test]
+    fn hook_casa_so_os_tres_ficheiros_em_write_e_edit() {
+        for p in [
+            "/a/CLAUDE.md",
+            "/wt/x/AGENTS.md",
+            "/h/.claude/projects/p/memory/MEMORY.md",
+            "C:\\a\\CLAUDE.md",
+        ] {
+            assert!(
+                edited_budget_file(&serde_json::from_str(&hook_input("Edit", p, "/")).unwrap())
+                    .is_some(),
+                "{p}"
+            );
+        }
+        for (t, p) in [
+            ("Edit", "/a/README.md"),
+            ("Edit", "/a/CLAUDE.md.bak"),
+            ("Read", "/a/CLAUDE.md"),
+            ("Bash", "/a/AGENTS.md"),
+        ] {
+            assert!(
+                edited_budget_file(&serde_json::from_str(&hook_input(t, p, "/")).unwrap())
+                    .is_none(),
+                "{t} {p}"
+            );
+        }
+    }
+
+    #[test]
+    fn hook_avisa_com_ficheiro_e_excesso() {
+        let d = tmp("hook");
+        fs::write(d.join("CLAUDE.md"), vec![b'x'; 1524]).unwrap();
+        let env = |k: &str| match k {
+            "KF_BUDGET_MEMORY" => Some(d.join("nada").to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let input = hook_input("Write", "/q/CLAUDE.md", &d.to_string_lossy());
+        let msg = hook_message(&input, env).unwrap();
+        assert!(msg.contains("CLAUDE.md: 1524 B, excesso 500 B (limite 1024 B)"));
+        let out: serde_json::Value = serde_json::from_str(run_hook(&input, env).trim()).unwrap();
+        assert_eq!(out["hookSpecificOutput"]["hookEventName"], "PostToolUse");
+        assert_eq!(out["hookSpecificOutput"]["additionalContext"], msg);
+    }
+
+    #[test]
+    fn hook_silencioso_dentro_do_limite_fora_de_ambito_e_com_json_invalido() {
+        let d = tmp("hook2");
+        fs::write(d.join("CLAUDE.md"), "ok").unwrap();
+        let env = |k: &str| match k {
+            "KF_BUDGET_MEMORY" => Some(d.join("nada").to_string_lossy().into_owned()),
+            _ => None,
+        };
+        assert_eq!(
+            run_hook(
+                &hook_input("Edit", "/q/CLAUDE.md", &d.to_string_lossy()),
+                env
+            ),
+            ""
+        );
+        fs::write(d.join("CLAUDE.md"), vec![b'x'; 5000]).unwrap();
+        assert_eq!(
+            run_hook(
+                &hook_input("Edit", "/q/outro.md", &d.to_string_lossy()),
+                env
+            ),
+            ""
+        );
+        assert_eq!(run_hook("não é json", env), "");
+        assert_eq!(run_hook("", env), "");
     }
 }
