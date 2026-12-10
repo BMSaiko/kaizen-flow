@@ -20,7 +20,7 @@ fn start_commits_an_sp_that_was_never_committed() {
     git(&remote, &["init", "-q", "--bare"]);
     git(&repo, &["init", "-q", "-b", "main"]);
     git(&repo, &["config", "user.name", "t"]);
-    git(&repo, &["config", "user.email", "t@example.com"]);
+    git(&repo, &["config", "user.email", "t@t"]);
     git(&repo, &["config", "commit.gpgsign", "false"]);
     std::fs::write(repo.join("scripts/sb-agent.py"), "").unwrap();
     git(&repo, &["add", "-A"]);
