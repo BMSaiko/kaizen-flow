@@ -150,3 +150,116 @@ def test_run_golden_diverge_devolve_diff(monkeypatch):
     monkeypatch.setattr(parity, "_run", lambda cmd, case: {"rc": 0, "touched": [], "stdout": "b\n"})
     out = parity.run_golden({"name": "c", "golden": {"rc": 0, "touched": [], "stdout": "a\n"}}, ["x"])
     assert "golden (c)" in out and "-a" in out and "+b" in out
+
+
+class _FakeChild:
+    def __init__(self, is_file, is_dir):
+        self._is_file = is_file
+        self._is_dir = is_dir
+
+    def is_file(self):
+        return self._is_file
+
+    def is_dir(self):
+        return self._is_dir
+
+
+class _FakePath:
+    def __init__(self, spec):
+        self._spec = spec
+        self._s = spec.get("name", "")
+
+    def is_dir(self):
+        return self._spec.get("is_dir", True)
+
+    @property
+    def parents(self):
+        return []
+
+    def __truediv__(self, other):
+        marker = self._spec.get("marker", False)
+        if other == "AGENTS.md":
+            return _FakeChild(is_file=marker, is_dir=False)
+        if other == ".claude":
+            return _FakeChild(is_file=False, is_dir=marker)
+        return _FakeChild(False, False)
+
+    def __str__(self):
+        return self._s
+
+
+class _FakeResult:
+    def __init__(self, rc):
+        self.returncode = rc
+
+
+class _FakeSubprocess:
+    def __init__(self, run_fn):
+        self.run = run_fn
+
+
+class _FakeTempfile:
+    def __init__(self, tmp):
+        self._tmp = tmp
+
+    def gettempdir(self):
+        return self._tmp
+
+
+def _fake_base_isolada(monkeypatch, specs, tmp="/var/tmp"):
+    def factory(cand):
+        return _FakePath(specs.get(cand, {"is_dir": False, "name": cand}))
+
+    def run_fn(cmd, cwd=None, capture_output=True):
+        rc = specs.get(str(cwd), {}).get("git_rc", 1)
+        return _FakeResult(rc)
+
+    monkeypatch.setattr(parity, "Path", factory)
+    monkeypatch.setattr(parity, "subprocess", _FakeSubprocess(run_fn))
+    monkeypatch.setattr(parity, "tempfile", _FakeTempfile(tmp))
+
+
+def test_base_isolada_salta_candidato_nao_diretorio(monkeypatch):
+    _fake_base_isolada(monkeypatch, {
+        "/tmp": {"is_dir": False, "name": "/tmp"},
+        "/var/tmp": {"is_dir": True, "git_rc": 1, "marker": False, "name": "/var/tmp"},
+    })
+    assert parity._base_isolada() == "/var/tmp"
+
+
+def test_base_isolada_salta_candidato_em_repo_git(monkeypatch):
+    _fake_base_isolada(monkeypatch, {
+        "/tmp": {"is_dir": True, "git_rc": 0, "name": "/tmp"},
+        "/var/tmp": {"is_dir": True, "git_rc": 1, "marker": False, "name": "/var/tmp"},
+    })
+    assert parity._base_isolada() == "/var/tmp"
+
+
+def test_base_isolada_salta_candidato_com_marcador(monkeypatch):
+    _fake_base_isolada(monkeypatch, {
+        "/tmp": {"is_dir": True, "git_rc": 1, "marker": True, "name": "/tmp"},
+        "/var/tmp": {"is_dir": True, "git_rc": 1, "marker": False, "name": "/var/tmp"},
+    })
+    assert parity._base_isolada() == "/var/tmp"
+
+
+def test_base_isolada_devolve_none_sem_candidata_valida(monkeypatch):
+    _fake_base_isolada(monkeypatch, {
+        "/tmp": {"is_dir": True, "git_rc": 0, "name": "/tmp"},
+        "/var/tmp": {"is_dir": True, "git_rc": 0, "name": "/var/tmp"},
+    })
+    assert parity._base_isolada() is None
+
+
+def test_tmp_dir_isolar_sem_base_levanta_runtime_error(monkeypatch):
+    monkeypatch.setattr(parity, "_base_isolada", lambda: None)
+    with pytest.raises(RuntimeError) as exc:
+        parity._tmp_dir({"isolar": True, "name": "caso-x"}, "kf-parity-")
+    assert "caso-x" in str(exc.value)
+
+
+def test_cwd_do_caso_invalido_levanta_value_error(tmp_path):
+    with pytest.raises(ValueError):
+        parity._cwd_do_caso(tmp_path, {"name": "c", "cwd": "../fora"})
+    with pytest.raises(ValueError):
+        parity._cwd_do_caso(tmp_path, {"name": "c", "cwd": "/absoluto"})
