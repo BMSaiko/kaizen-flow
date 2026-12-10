@@ -11,9 +11,14 @@ import kaizen_usage as ku  # noqa: E402
 from test_usage import claude_row, codex_session, jl  # noqa: E402
 
 
+ERR = io.StringIO()
+
+
 def run(*argv):
+    ERR.seek(0)
+    ERR.truncate()
     buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(ERR):
         try:
             rc = ku.main(list(argv))
         except SystemExit as e:
@@ -75,7 +80,8 @@ class HardeningTest(unittest.TestCase):
         for args in (["usage", "--since", "foo"], ["usage", "--days", "0"], ["usage", "--days", "-2"],
                      ["report", "--week", "2026-W99", "--print"], ["report", "--week", "x", "--print"]):
             rc, _ = run(*args, "--repo", str(self.tmp), "--claude-root", str(self.tmp), "--codex-root", str(self.tmp))
-            self.assertIsInstance(rc, str, args)  # sys.exit(message), never a traceback
+            self.assertEqual(rc, 2, args)
+            self.assertRegex(ERR.getvalue(), r"^invalid --(since|week)|^--days must", args)  # message on stderr, never a traceback
 
     def test_prices_without_out_or_malformed(self):
         for body in ('{"models": {"m": {"in": 1}}}', '{"models": []}', "[]", "not json",

@@ -275,7 +275,7 @@ def week_bounds(label):
             y, w = label.split("-W")
             mon = date.fromisocalendar(int(y), int(w), 1)
         except ValueError:
-            sys.exit(f"invalid --week '{label}' (expected YYYY-WNN, e.g. 2026-W42)")
+            raise ValueError(f"invalid --week '{label}' (expected YYYY-WNN, e.g. 2026-W42)") from None
     else:
         today = date.today()
         mon = today - timedelta(days=today.weekday() + 7)
@@ -311,6 +311,11 @@ def setup(a):
     return cfg, names, Pricing.load(prices), {"claude": a.claude_root, "codex": a.codex_root}
 
 
+def fail(message):
+    print(message, file=sys.stderr)
+    return 2
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -335,16 +340,19 @@ def main(argv=None):
             try:
                 since = datetime.fromisoformat(a.since).astimezone()
             except ValueError:
-                sys.exit(f"invalid --since '{a.since}' (expected YYYY-MM-DD)")
+                return fail(f"invalid --since '{a.since}' (expected YYYY-MM-DD)")
         elif a.days is not None:
             if a.days <= 0:
-                sys.exit("--days must be a positive number")
+                return fail("--days must be a positive number")
             since = datetime.now().astimezone() - timedelta(days=a.days)
         recs = load_records(names, since, roots)
         print(render_text(aggregate(recs, pricing), a.top) if recs else "No data.")
         return 0
 
-    mon, nxt = week_bounds(a.week)
+    try:
+        mon, nxt = week_bounds(a.week)
+    except ValueError as e:
+        return fail(str(e))
     label = f"{mon.isocalendar()[0]}-W{mon.isocalendar()[1]:02d}"
     lo = datetime(mon.year, mon.month, mon.day).astimezone()
     hi = datetime(nxt.year, nxt.month, nxt.day).astimezone()
