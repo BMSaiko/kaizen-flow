@@ -1065,6 +1065,87 @@ mod tests {
         format!("---\n{extra}---\n# corpo\n")
     }
 
+    static AMBIENTE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn trava_ambiente() -> std::sync::MutexGuard<'static, ()> {
+        AMBIENTE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn ctx_fixo() -> Ctx {
+        Ctx { hoje: HOJE, cor: false }
+    }
+
+    fn sp_repo(base: &Path) {
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(base)
+            .status()
+            .unwrap();
+        escreve(
+            base,
+            "knowledge/projects/kaizen/sp/TODO/a.md",
+            &fm("slug: a\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n"),
+        );
+    }
+
+    #[test]
+    fn sem_root_de_subdir_do_repo_git_igual_root_explicita() {
+        let _g = trava_ambiente();
+        std::env::remove_var("KF_ROOT");
+        let repo = tempfile::tempdir().unwrap();
+        sp_repo(repo.path());
+        let sub = repo.path().join("x").join("y");
+        std::fs::create_dir_all(&sub).unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        std::env::set_current_dir(&sub).unwrap();
+        let sem = run_com(&[], ctx_fixo());
+        std::env::set_current_dir(&cwd).unwrap();
+        let com = run_com(
+            &[
+                "--root".into(),
+                repo.path()
+                    .join("knowledge/projects/kaizen")
+                    .to_string_lossy()
+                    .into(),
+            ],
+            ctx_fixo(),
+        );
+        assert_eq!(sem.2, 0, "stderr: {}", sem.1);
+        assert_eq!(sem.0, com.0);
+        assert!(sem.0.contains("a"));
+    }
+
+    #[test]
+    fn sem_root_pelo_marcador_fora_git_igual_root_explicita() {
+        let _g = trava_ambiente();
+        std::env::remove_var("KF_ROOT");
+        let base = tempfile::tempdir().unwrap();
+        if kf_wt::root::git_toplevel(base.path()).is_some() {
+            return;
+        }
+        std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
+        std::fs::create_dir(base.path().join(".claude")).unwrap();
+        sp_repo(base.path());
+        let sub = base.path().join("x");
+        std::fs::create_dir_all(&sub).unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        std::env::set_current_dir(&sub).unwrap();
+        let sem = run_com(&[], ctx_fixo());
+        std::env::set_current_dir(&cwd).unwrap();
+        let com = run_com(
+            &[
+                "--root".into(),
+                base.path()
+                    .join("knowledge/projects/kaizen")
+                    .to_string_lossy()
+                    .into(),
+            ],
+            ctx_fixo(),
+        );
+        assert_eq!(sem.2, 0, "stderr: {}", sem.1);
+        assert_eq!(sem.0, com.0);
+    }
+
     #[test]
     fn json_lista_sps_com_done_so_com_all() {
         let raiz = tmp("json");

@@ -347,6 +347,14 @@ fn raiz(a: &Args, resolver: impl FnOnce() -> Option<PathBuf>) -> Result<PathBuf,
     }
 }
 
+/// Raiz por omissão: raiz do repo + `docsRoot` de `kaizen.config.json` (defeito `knowledge/projects`).
+fn raiz_default() -> Option<PathBuf> {
+    kf_wt::root::repo_root().map(|r| {
+        let docs = kf_config::docs_root(&kf_config::ler(&r));
+        r.join(docs)
+    })
+}
+
 /// `kf doc-list <dr|dp> [--all] [--root R]`.
 pub fn run_list(args: &[String]) -> (String, String, i32) {
     let a = match parse(args) {
@@ -356,7 +364,7 @@ pub fn run_list(args: &[String]) -> (String, String, i32) {
     if a.pos.len() != 1 || !TYPES.contains(&a.pos[0].as_str()) {
         return uso("uso: doc-list <dr|dp> [--all] [--root R]");
     }
-    let root = match raiz(&a, kf_wt::root::repo_root) {
+    let root = match raiz(&a, raiz_default) {
         Ok(r) => r,
         Err(e) => return uso(&e),
     };
@@ -372,7 +380,7 @@ pub fn run_move(args: &[String]) -> (String, String, i32) {
     if a.pos.len() != 3 || a.all {
         return uso("uso: doc-move <dr|dp> <slug> <todo|doing|done> [--root R]");
     }
-    let root = match raiz(&a, kf_wt::root::repo_root) {
+    let root = match raiz(&a, raiz_default) {
         Ok(r) => r,
         Err(e) => return uso(&e),
     };
@@ -397,10 +405,47 @@ mod tests {
         ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    struct KfRootFake;
+
+    impl KfRootFake {
+        fn new(path: &Path) -> Self {
+            std::env::set_var("KF_ROOT", path);
+            KfRootFake
+        }
+    }
+
+    impl Drop for KfRootFake {
+        fn drop(&mut self) {
+            std::env::remove_var("KF_ROOT");
+        }
+    }
+
     fn arvore(base: &Path) {
         let doc = base.join("knowledge/projects/p/dr/TODO/a.md");
         std::fs::create_dir_all(doc.parent().unwrap()).unwrap();
         std::fs::write(&doc, "---\nstatus: TODO\n---\nc\n").unwrap();
+    }
+
+    fn escreve_doc(base: &Path, rel: &str) {
+        let doc = base.join(rel);
+        std::fs::create_dir_all(doc.parent().unwrap()).unwrap();
+        std::fs::write(&doc, "---\nstatus: TODO\n---\nc\n").unwrap();
+    }
+
+    fn init_git(base: &Path) {
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(base)
+            .status()
+            .unwrap();
+    }
+
+    fn sem_kf_root() {
+        std::env::remove_var("KF_ROOT");
+    }
+
+    fn dentro_repo_git(base: &Path) -> bool {
+        kf_wt::root::git_toplevel(base).is_some()
     }
 
     #[test]
@@ -433,7 +478,94 @@ mod tests {
         std::env::remove_var("KF_ROOT");
         assert_eq!(sem.2, 0);
         assert_eq!(sem.0, com.0);
-        assert!(sem.0.contains("a"));
+        assert!(sem.0.contains("1 TODO a ("));
+    }
+
+    #[test]
+    fn run_list_de_subdir_do_repo_git_igual_root_explicita() {
+        let _g = trava();
+        sem_kf_root();
+        let repo = tempfile::tempdir().unwrap();
+        arvore(repo.path());
+        init_git(repo.path());
+        let sub = repo.path().join("x").join("y");
+        std::fs::create_dir_all(&sub).unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        std::env::set_current_dir(&sub).unwrap();
+        let sem = run_list(&["dr".to_string()]);
+        std::env::set_current_dir(&cwd).unwrap();
+        let com = run_list(&[
+            "dr".to_string(),
+            "--root".to_string(),
+            repo.path().to_string_lossy().into_owned(),
+        ]);
+        assert_eq!(sem.2, 0, "stderr: {}", sem.1);
+        assert_eq!(sem, com);
+        assert!(sem.0.contains("1 TODO a ("));
+    }
+
+    #[test]
+    fn run_list_de_subdir_pelo_marcador_igual_root_explicita() {
+        let _g = trava();
+        sem_kf_root();
+        let base = tempfile::tempdir().unwrap();
+        if dentro_repo_git(base.path()) {
+            return;
+        }
+        std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
+        std::fs::create_dir(base.path().join(".claude")).unwrap();
+        arvore(base.path());
+        let sub = base.path().join("x").join("y");
+        std::fs::create_dir_all(&sub).unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        std::env::set_current_dir(&sub).unwrap();
+        let sem = run_list(&["dr".to_string()]);
+        std::env::set_current_dir(&cwd).unwrap();
+        let com = run_list(&[
+            "dr".to_string(),
+            "--root".to_string(),
+            base.path().to_string_lossy().into_owned(),
+        ]);
+        assert_eq!(sem.2, 0, "stderr: {}", sem.1);
+        assert_eq!(sem, com);
+    }
+
+    #[test]
+    fn run_move_de_subdir_do_repo_git_move_na_raiz_resolvida() {
+        let _g = trava();
+        sem_kf_root();
+        let repo = tempfile::tempdir().unwrap();
+        arvore(repo.path());
+        init_git(repo.path());
+        let sub = repo.path().join("x");
+        std::fs::create_dir_all(&sub).unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        std::env::set_current_dir(&sub).unwrap();
+        let r = run_move(&["dr".to_string(), "a".to_string(), "doing".to_string()]);
+        std::env::set_current_dir(&cwd).unwrap();
+        assert_eq!(r.2, 0, "stderr: {}", r.1);
+        assert!(repo
+            .path()
+            .join("knowledge/projects/p/dr/Doing/a.md")
+            .is_file());
+    }
+
+    #[test]
+    fn raiz_default_respeita_docs_root_do_config() {
+        let _g = trava();
+        let base = tempfile::tempdir().unwrap();
+        std::fs::write(
+            base.path().join("kaizen.config.json"),
+            "{\"docsRoot\": \"sub\"}",
+        )
+        .unwrap();
+        escreve_doc(base.path(), "sub/p/dr/TODO/dentro.md");
+        escreve_doc(base.path(), "p/dr/TODO/fora.md");
+        let _kf = KfRootFake::new(base.path());
+        let r = run_list(&["dr".to_string()]);
+        assert_eq!(r.2, 0, "stderr: {}", r.1);
+        assert!(r.0.contains("1 TODO dentro ("));
+        assert!(!r.0.contains("fora"));
     }
 
     #[test]
