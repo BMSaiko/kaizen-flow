@@ -10,6 +10,7 @@ kf-sp = { path = "../kf-sp" }
 kf-orq = { path = "../kf-orq" }
 kf-wt = { path = "../kf-wt" }
 kf-vault = { path = "../kf-vault" }
+kf-catalog = { path = "../kf-catalog" }
 kf-config = { path = "../kf-config" }
 kf-modelos = { path = "../kf-modelos" }
 kf-disco = { path = "../kf-disco" }
