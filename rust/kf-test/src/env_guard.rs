@@ -87,13 +87,12 @@ pub fn base_isolada() -> Option<PathBuf> {
     None
 }
 
-/// Tempdir numa base isolada de preferencia; cai em `tempfile::tempdir()` se
-/// nenhuma candidata servir.
+/// Tempdir numa base isolada; falha com mensagem explícita se nenhuma
+/// candidata (/tmp, /var/tmp) servir — sem fallback silencioso.
 pub fn tempdir_isolada() -> tempfile::TempDir {
-    match base_isolada() {
-        Some(base) => tempfile::tempdir_in(base).expect("tempdir na base isolada"),
-        None => tempfile::tempdir().expect("tempdir"),
-    }
+    let base = base_isolada()
+        .expect("tempdir_isolada: nenhuma base isolada (/tmp, /var/tmp) fora de repo git e sem marcador acima");
+    tempfile::tempdir_in(base).expect("tempdir na base isolada")
 }
 
 #[cfg(test)]

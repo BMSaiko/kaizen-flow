@@ -50,8 +50,12 @@ def _base_isolada() -> str | None:
 def _tmp_dir(case: dict[str, Any], prefix: str) -> tempfile.TemporaryDirectory:
     if case.get("isolar"):
         base = _base_isolada()
-        if base:
-            return tempfile.TemporaryDirectory(prefix=prefix, dir=base)
+        if base is None:
+            raise RuntimeError(
+                f"caso '{case.get('name', '?')}' com isolar:true sem base isolada "
+                "(candidatas /tmp, /var/tmp, gettempdir: todas em repo git ou com marcador acima)"
+            )
+        return tempfile.TemporaryDirectory(prefix=prefix, dir=base)
     return tempfile.TemporaryDirectory(prefix=prefix)
 
 
