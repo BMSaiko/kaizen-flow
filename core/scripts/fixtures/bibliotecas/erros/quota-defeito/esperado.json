@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "ler": null,
+  "ecs_em": [],
+  "classificar_falha": {
+    "ec": "EC-016",
+    "motivo": "quota/limite de uso do modelo: Too Many Requests",
+    "retoma_em": "2026-11-18T10:30:00"
+  },
+  "ja_passou": true
+}

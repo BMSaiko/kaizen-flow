@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "ler": {
+    "ec": "EC-041",
+    "oque": "ramo «agent/ação»",
+    "porque": "çãõéà",
+    "estado": "nada",
+    "proximo": "git checkout x"
+  },
+  "ecs_em": [
+    "EC-041"
+  ],
+  "classificar_falha": null,
+  "ja_passou": true
+}

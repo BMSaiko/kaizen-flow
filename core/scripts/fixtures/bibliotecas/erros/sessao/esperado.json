@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "ler": null,
+  "ecs_em": [],
+  "classificar_falha": {
+    "ec": "EC-056",
+    "motivo": "sessão/login do modelo expirado: Invalid API key · Please run /login",
+    "retoma_em": null
+  },
+  "ja_passou": true
+}

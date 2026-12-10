@@ -16,6 +16,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_config as kc  # noqa: E402
+import kf_erros as ke  # noqa: E402
 import modelos as mo  # noqa: E402
 import sp_disco as sd  # noqa: E402
 
@@ -210,3 +211,37 @@ def test_cli_args_usa_valor_do_kf(monkeypatch):
     cfg = FIX / "modelos" / "sem-avisos" / ".claude" / "modelos.json"
     monkeypatch.setattr(kf_ponte, "chamar", lambda *a, **k: {"v": 1, "valor": ["--model", "x"]})
     assert mo.cli_args("michi-exec", cfg) == ["--model", "x"]
+
+
+def erros_python(ent):
+    """As quatro funções públicas de `kf_erros` sobre uma entrada de fixture (agora fixo, determinístico)."""
+    from datetime import datetime
+
+    agora = datetime.fromisoformat(ent["agora"]) if ent.get("agora") else None
+    texto = ent["texto"]
+    ler = ke.ler(texto)
+    cls = ke.classificar_falha(texto, None, agora, ent.get("intervalo_min"))
+    return {"v": 1,
+            "ler": None if ler is None else {"ec": ler.ec, "oque": ler.oque, "porque": ler.porque,
+                                             "estado": ler.estado, "proximo": ler.proximo},
+            "ecs_em": ke.ecs_em(texto),
+            "classificar_falha": None if cls is None else {"ec": cls[0], "motivo": cls[1], "retoma_em": cls[2]},
+            "ja_passou": ke.ja_passou(ent.get("retoma_em"), agora)}
+
+
+ERROS_CASOS = sorted(p.name for p in (FIX / "erros").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("caso", ERROS_CASOS)
+def test_python_cumpre_o_esperado_erros(caso):
+    origem = FIX / "erros" / caso
+    ent = json.loads((origem / "entrada.json").read_text(encoding="utf-8"))
+    obtido = erros_python(ent)
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def test_erros_tem_fixtures():
+    assert len(ERROS_CASOS) >= 10
