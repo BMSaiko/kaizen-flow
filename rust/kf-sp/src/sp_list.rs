@@ -1109,7 +1109,11 @@ mod tests {
         );
         assert_eq!(sem.2, 0, "stderr: {}", sem.1);
         assert_eq!(sem.0, com.0);
-        assert!(sem.0.contains("a"));
+        assert!(
+            sem.0.contains("○ TODO   P1  a  2026-11-27 (1d)  -"),
+            "linha do SP ausente em: {}",
+            sem.0
+        );
     }
 
     #[test]

@@ -594,6 +594,13 @@ mod tests {
         let base = kf_test::env_guard::tempdir_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
         std::fs::create_dir(base.path().join(".claude")).unwrap();
-        assert_eq!(kf_wt::root::repo_root_at(base.path()), Some(base.path().to_path_buf()));
+        let sub = base.path().join("x");
+        std::fs::create_dir_all(&sub).unwrap();
+        let got;
+        {
+            let _cwd = kf_test::env_guard::CwdGuard::new(&sub);
+            got = repo_root();
+        }
+        assert_eq!(got, Some(base.path().to_path_buf()));
     }
 }
