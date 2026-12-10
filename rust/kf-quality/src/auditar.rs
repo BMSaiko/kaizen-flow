@@ -114,7 +114,7 @@ static CHECKS: LazyLock<Vec<Check>> = LazyLock::new(|| {
             "injecao",
             "alta",
             "eval/exec dinâmico",
-            r"(?<![\w.])(eval|exec)\s*\(",
+            r"(?<![\w.])(?<!fn )(eval|exec)\s*\(",
             Any,
         ),
         check(
