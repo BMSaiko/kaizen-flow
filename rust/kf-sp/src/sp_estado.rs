@@ -528,9 +528,8 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     let Some(reference) = a.posicionais.first() else {
         return usage_error("falta o slug (ou --listar / --migrar)");
     };
-    let repo = std::env::current_dir()
-        .ok()
-        .and_then(|cwd| kf_wt::root::git_toplevel(&cwd))
+    let repo = kf_wt::root::git_toplevel_cwd()
+        .or_else(|| std::env::current_dir().ok())
         .unwrap_or_default();
     let out = estado(
         &sp_root_of(&repo),

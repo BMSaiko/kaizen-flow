@@ -104,32 +104,6 @@ fn snapshot(root: &Path) -> HashMap<String, String> {
     out
 }
 
-fn base_isolada() -> Option<std::path::PathBuf> {
-    for cand in ["/tmp", "/var/tmp"] {
-        let p = std::path::Path::new(cand);
-        if !p.is_dir() {
-            continue;
-        }
-        if std::process::Command::new("git")
-            .args(["rev-parse", "--show-toplevel"])
-            .current_dir(p)
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false)
-        {
-            continue;
-        }
-        if p
-            .ancestors()
-            .any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
-        {
-            continue;
-        }
-        return Some(p.to_path_buf());
-    }
-    None
-}
-
 fn cwd_do_caso(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
     if case.cwd.is_empty() {
         return Ok(root.to_path_buf());
@@ -145,10 +119,7 @@ fn cwd_do_caso(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
 
 fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
     let tmp = if case.isolar {
-        match base_isolada() {
-            Some(base) => tempfile::tempdir_in(base).map_err(|e| format!("tempdir: {e}"))?,
-            None => tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))?,
-        }
+        kf_test::env_guard::tempdir_isolada()
     } else {
         tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))?
     };

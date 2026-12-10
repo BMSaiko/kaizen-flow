@@ -77,9 +77,6 @@ pub fn locate(root: &Path, r: &str) -> Located {
 }
 
 pub fn default_root() -> PathBuf {
-    let repo = std::env::current_dir()
-        .ok()
-        .and_then(|cwd| kf_wt::root::git_toplevel(&cwd))
-        .unwrap_or_else(|| PathBuf::from("."));
+    let repo = kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from("."));
     crate::sp_report::sp_root_of(&repo)
 }
