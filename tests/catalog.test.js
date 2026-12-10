@@ -43,3 +43,17 @@ test("kaizen catalog report --no-run imprime EC e UC", () => {
   assert.match(r.stdout, /^UC: \d+\/\d+ cobertos/m);
   assert.ok(r.status === 0 || r.status === 1, `rc inesperado: ${r.status}`);
 });
+
+function fakeKf(body) {
+  const d = mkTmp("kaizen-catalog-kf-");
+  const bin = path.join(d, "kf");
+  fs.writeFileSync(bin, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  return bin;
+}
+
+test("kaizen catalog delega no kf catalog com os argumentos e o rc", { skip: process.platform === "win32" }, () => {
+  const bin = fakeKf('echo "argv:$*"; exit 7');
+  const r = spawnSync(process.execPath, [CLI, "catalog", "render", "--no-run"], { cwd: ROOT, encoding: "utf8", env: { ...process.env, KF_BIN: bin } });
+  assert.strictEqual(r.status, 7);
+  assert.strictEqual(r.stdout.trim(), "argv:catalog render --no-run");
+});
