@@ -59,6 +59,9 @@ def _cwd_do_caso(root: Path, case: dict[str, Any]) -> Path:
     rel = case.get("cwd")
     if not rel:
         return root
+    p = Path(rel)
+    if p.is_absolute() or ".." in p.parts:
+        raise ValueError(f"cwd inválido no caso '{case.get('name', '?')}': {rel}")
     cwd = root / rel
     cwd.mkdir(parents=True, exist_ok=True)
     return cwd
