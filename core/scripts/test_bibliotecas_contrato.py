@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import avisos_caixa as ac  # noqa: E402
 import kaizen_config as kc  # noqa: E402
 import kf_errlog as kfl  # noqa: E402
 import kf_erros as ke  # noqa: E402
@@ -276,3 +277,30 @@ def test_python_cumpre_o_esperado_errlog(caso, tmp_path, monkeypatch):
 
 def test_errlog_tem_fixtures():
     assert len(ERRLOG_CASOS) >= 10
+
+
+def avisos_python(ent, root):
+    """`depositar` + campos determinísticos da linha JSONL (`t` fora) + `livre`."""
+    ac.depositar(ent["pane"], ent["msg"], root=root)
+    f = ac._ficheiro(ent["pane"], root)
+    linha = json.loads(f.read_text(encoding="utf-8").splitlines()[0])
+    linha.pop("t")
+    return {"v": 1, "ficheiro": f.name, "msg": linha["msg"], "livre": ac.livre(ent.get("ecra"))}
+
+
+AVISOS_CASOS = sorted(p.name for p in (FIX / "avisos").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("caso", AVISOS_CASOS)
+def test_python_cumpre_o_esperado_avisos(caso, tmp_path):
+    origem = FIX / "avisos" / caso
+    ent = json.loads((origem / "entrada.json").read_text(encoding="utf-8"))
+    obtido = avisos_python(ent, tmp_path)
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def test_avisos_tem_fixtures():
+    assert len(AVISOS_CASOS) >= 10
