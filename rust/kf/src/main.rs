@@ -99,16 +99,17 @@ fn main() -> ExitCode {
             println!("{}", kf_core::version_json());
             ExitCode::SUCCESS
         }
-        Some("context-budget") if args.get(1).map(String::as_str) == Some("--hook") => {
-            let mut input = String::new();
-            let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input);
-            print!(
-                "{}",
-                kf_core::context_budget::run_hook(&input, |k| std::env::var(k).ok())
-            );
-            ExitCode::SUCCESS
-        }
         Some("context-budget") => {
+            let hook = args.get(1).is_some_and(|a| a == "--hook");
+            if hook {
+                let mut input = String::new();
+                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input);
+                print!(
+                    "{}",
+                    kf_core::context_budget::run_hook(&input, |k| std::env::var(k).ok())
+                );
+                return ExitCode::SUCCESS;
+            }
             let (out, rc) = kf_core::context_budget::run(|k| std::env::var(k).ok());
             print!("{out}");
             ExitCode::from(rc as u8)
