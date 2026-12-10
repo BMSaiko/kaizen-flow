@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::spcore::proc;
+use kf_orq::proc;
 
 pub const STATES: [&str; 5] = ["idle", "working", "blocked", "done", "unknown"];
 

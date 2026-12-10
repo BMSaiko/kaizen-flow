@@ -114,7 +114,7 @@ static CHECKS: LazyLock<Vec<Check>> = LazyLock::new(|| {
             "injecao",
             "alta",
             "eval/exec dinâmico",
-            r"(?<![\w.])(eval|exec)\s*\(",
+            r"(?<![\w.])(?<!fn )(eval|exec)\s*\(",
             Any,
         ),
         check(
@@ -754,7 +754,7 @@ fn checks_linhas(
             if c.desc.starts_with("caminho com ../") && IMPORT.is_match(t) {
                 continue;
             }
-            if c.rx.is_match(t).unwrap_or(false) {
+            if matches_code(c, p, t) {
                 let ev = if c.cat == "segredos" {
                     "[redigido]".to_string()
                 } else {
@@ -772,6 +772,34 @@ fn checks_linhas(
         }
     }
     (conf, sus)
+}
+
+fn in_rust_string(line: &str, pos: usize) -> bool {
+    let mut open = false;
+    let mut escaped = false;
+    for (i, ch) in line.char_indices() {
+        if i >= pos {
+            break;
+        }
+        if escaped {
+            escaped = false;
+        } else if open && ch == '\\' {
+            escaped = true;
+        } else if ch == '"' {
+            open = !open;
+        }
+    }
+    open
+}
+
+fn matches_code(c: &Check, path: &str, line: &str) -> bool {
+    let skip_strings = c.cat == "injecao" && RUST.is_match(path);
+    for m in c.rx.find_iter(line).flatten() {
+        if !skip_strings || !in_rust_string(line, m.start()) {
+            return true;
+        }
+    }
+    false
 }
 
 fn checks_vault(repo: &str, ficheiros: &[String]) -> Vec<Achado> {

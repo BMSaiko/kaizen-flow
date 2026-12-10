@@ -1,7 +1,8 @@
 use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, RealIo, Res, Timing};
 use crate::modelos;
 use crate::root;
-use crate::spcore::{config, sp_progresso};
+use kf_config as config;
+use kf_orq::sp_progresso;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;

@@ -47,7 +47,7 @@ fn now_iso() -> String {
     )
 }
 
-fn all_sps(root: &Path) -> Vec<Sp> {
+pub fn all_sps(root: &Path) -> Vec<Sp> {
     let mut warnings = String::new();
     collect(root, true, &mut warnings)
 }
@@ -65,7 +65,7 @@ fn main_root(cwd: &Path) -> Option<PathBuf> {
     common_dir(cwd).and_then(|d| d.parent().map(Path::to_path_buf))
 }
 
-fn current_agent(cwd: &Path) -> Option<String> {
+pub fn current_agent(cwd: &Path) -> Option<String> {
     let branch = git_line(cwd, &["symbolic-ref", "--short", "-q", "HEAD"]);
     let name = branch.strip_prefix("agent/")?.to_string();
     let top = PathBuf::from(git_line(cwd, &["rev-parse", "--show-toplevel"]));
