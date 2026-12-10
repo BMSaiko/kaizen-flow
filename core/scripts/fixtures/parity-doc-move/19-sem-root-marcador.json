@@ -7,7 +7,8 @@
   "files": {
     "AGENTS.md": "x",
     ".claude/keep.md": "x",
-    "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n"
+    "p/dr/TODO/a.md": "---\nstatus: TODO\nupdated: 2020-01-01T00:00:00Z\n---\ncorpo\n",
+    "kaizen.config.json": "{\"docsRoot\": \".\"}"
   },
   "env": {
     "PYTHONIOENCODING": "utf-8",
@@ -21,7 +22,8 @@
     "ficheiros": {
       ".claude/keep.md": "78",
       "AGENTS.md": "78",
-      "p/dr/Doing/a.md": "2d2d2d0a7374617475733a20446f696e670a757064617465643a20323032332d31312d31345432323a31333a32305a0a2d2d2d0a636f72706f0a"
+      "p/dr/Doing/a.md": "2d2d2d0a7374617475733a20446f696e670a757064617465643a20323032332d31312d31345432323a31333a32305a0a2d2d2d0a636f72706f0a",
+      "kaizen.config.json": "7b22646f6373526f6f74223a20222e227d"
     }
   }
 }

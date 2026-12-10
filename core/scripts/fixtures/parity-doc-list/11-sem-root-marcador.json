@@ -6,7 +6,8 @@
     "AGENTS.md": "x",
     ".claude/keep.md": "x",
     "p/dr/TODO/b.md": "x",
-    "p/dr/Doing/a.md": "x"
+    "p/dr/Doing/a.md": "x",
+    "kaizen.config.json": "{\"docsRoot\": \".\"}"
   },
   "env": {
     "PYTHONIOENCODING": "utf-8",
@@ -20,7 +21,8 @@
       ".claude/keep.md": "78",
       "AGENTS.md": "78",
       "p/dr/Doing/a.md": "78",
-      "p/dr/TODO/b.md": "78"
+      "p/dr/TODO/b.md": "78",
+      "kaizen.config.json": "7b22646f6373526f6f74223a20222e227d"
     }
   }
 }

@@ -31,6 +31,8 @@ pub struct Caso {
     pub env: HashMap<String, String>,
     #[serde(default)]
     pub compare_stderr: bool,
+    #[serde(default)]
+    pub cwd: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -129,9 +131,16 @@ fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
         env_vars.insert(k.clone(), val);
     }
 
+    let cwd = if case.cwd.is_empty() {
+        root.to_path_buf()
+    } else {
+        let c = root.join(&case.cwd);
+        fs::create_dir_all(&c).map_err(|e| format!("mkdir cwd: {e}"))?;
+        c
+    };
     let mut child = Command::new(&cmd[0])
         .args(&cmd[1..])
-        .current_dir(root)
+        .current_dir(&cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

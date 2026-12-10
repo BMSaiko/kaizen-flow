@@ -12,5 +12,6 @@
     "rc": 2,
     "stdout": "",
     "ficheiros": {}
-  }
+  },
+  "isolar": true
 }
