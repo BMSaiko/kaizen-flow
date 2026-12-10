@@ -347,7 +347,7 @@ pub fn toplevel() -> Option<PathBuf> {
 }
 
 pub fn repo_root() -> Option<PathBuf> {
-    kf_wt::root::kf_root().or_else(toplevel)
+    kf_wt::root::repo_root()
 }
 
 pub fn sp_root_of(root: &Path) -> PathBuf {

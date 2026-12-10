@@ -16,6 +16,26 @@ pub fn kf_root() -> Option<PathBuf> {
     from_kf_root(std::env::var_os("KF_ROOT"))
 }
 
+pub fn git_toplevel(cwd: &Path) -> Option<PathBuf> {
+    let out = std::process::Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(cwd)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let top = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!top.is_empty()).then(|| PathBuf::from(top))
+}
+
+pub fn repo_root() -> Option<PathBuf> {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    from_kf_root(std::env::var_os("KF_ROOT"))
+        .or_else(|| git_toplevel(&cwd))
+        .or_else(|| find_up(&cwd))
+}
+
 pub fn vault_root() -> PathBuf {
     if let Ok(v) = std::env::var("KF_ROOT") {
         if !v.is_empty() {
@@ -39,6 +59,29 @@ mod tests {
         assert_eq!(from_kf_root(Some(base.join("nope").into())), None);
         assert_eq!(from_kf_root(Some(base.clone().into())), Some(base.clone()));
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn git_toplevel_resolves_a_git_repo_and_fails_elsewhere() {
+        let repo = tempfile::tempdir().unwrap();
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo.path())
+            .status()
+            .unwrap();
+        assert_eq!(git_toplevel(repo.path()), Some(repo.path().to_path_buf()));
+        let plain = tempfile::tempdir().unwrap();
+        assert_eq!(git_toplevel(plain.path()), None);
+    }
+
+    #[test]
+    fn repo_root_prefers_kf_root_over_git_and_marker() {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let base = tempfile::tempdir().unwrap();
+        std::env::set_var("KF_ROOT", base.path());
+        assert_eq!(repo_root(), Some(base.path().to_path_buf()));
+        std::env::remove_var("KF_ROOT");
     }
 
     #[test]
