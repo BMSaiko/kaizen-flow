@@ -5,6 +5,6 @@ const MARKER_KEYS = ["userFullName", "userName", "agentName", "agentSlug"];
 const DEFAULTS = { userFullName: "the user", userName: "user", agentName: "the agent", agentSlug: "kaizen" };
 const RE = new RegExp(`\\{\\{(${MARKER_KEYS.join("|")})\\}\\}`, "g");
 
-const render = (text, cfg = {}) => text.replace(RE, (_, k) => (cfg[k] != null && cfg[k] !== "" ? cfg[k] : DEFAULTS[k]));
+const render = (text, cfg = {}) => text.replace(RE, (_, k) => (cfg[k] !== null && cfg[k] !== undefined && cfg[k] !== "" ? cfg[k] : DEFAULTS[k]));
 
 module.exports = { MARKER_KEYS, render };

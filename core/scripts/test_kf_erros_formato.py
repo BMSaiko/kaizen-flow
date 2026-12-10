@@ -253,3 +253,14 @@ def test_env_inexistente_cai_no_defeito(monkeypatch, tmp_path):
 ])
 def test_ja_passou(valor, esperado):
     assert kf_erros.ja_passou(valor, agora=AGORA) is esperado
+
+
+def test_unidade_linear_em_digitos_longos():
+    import time
+
+    from kf_erros import _UNIDADE
+
+    inicio = time.perf_counter()
+    assert _UNIDADE.search("9" * 100000 + "x") is None
+    assert time.perf_counter() - inicio < 2
+    assert _UNIDADE.search("retoma em 30 min").group(2) == "min"

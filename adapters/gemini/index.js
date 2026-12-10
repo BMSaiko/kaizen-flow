@@ -10,7 +10,7 @@ function splitFront(text) {
   if (!m) return { front: {}, body: text };
   const front = {};
   for (const line of m[1].split(/\r?\n/)) {
-    const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
+    const kv = /^([A-Za-z0-9_-]+):(.*)$/.exec(line);
     if (!kv) continue;
     let v = kv[2].trim();
     if (v.length >= 2 && ((v[0] === '"' && v.endsWith('"')) || (v[0] === "'" && v.endsWith("'")))) v = v.slice(1, -1);
@@ -24,7 +24,7 @@ function toToml(data) {
   const { front, body } = splitFront(data.toString("utf8"));
   const lines = [];
   if (front.description) lines.push(`description = ${JSON.stringify(front.description)}`);
-  lines.push(`prompt = ${JSON.stringify(body.replace(/\s*$/, "").replace(/\$ARGUMENTS/g, "{{args}}"))}`, "");
+  lines.push(`prompt = ${JSON.stringify(body.trimEnd().replace(/\$ARGUMENTS/g, "{{args}}"))}`, "");
   return Buffer.from(lines.join("\n"));
 }
 

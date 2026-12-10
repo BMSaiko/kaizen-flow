@@ -140,7 +140,7 @@ _REDE = re.compile(
 _EPOCH = re.compile(r"limit reached\|(\d{9,11})", re.I)
 _HORA = re.compile(r"(?:resets?|try again at)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\b", re.I)
 _DURACAO = re.compile(r"try again in\s+((?:\d+\s*(?:days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b[\s,]*(?:and\s+)?)+)", re.I)
-_UNIDADE = re.compile(r"(\d+)\s*(days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b", re.I)
+_UNIDADE = re.compile(r"(?<!\d)(\d+)\s*(days?|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b", re.I)
 
 
 def _intervalo(intervalo_min: int | str | None) -> int:

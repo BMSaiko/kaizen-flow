@@ -214,3 +214,17 @@ def test_script_ligado_regista_erro_simulado(nome, log):
     assert l["script"] == nome[:-3] and l["rc"] == r.returncode
     assert l["args"] == ["--opcao-que-nao-existe-xyz", "--outra-xyz"]
     assert l["mensagem"]
+
+
+def test_redige_valores_por_nome_de_credencial():
+    texto = kf_errlog._limpar_texto("my_api_key=abc other=ok AUTH_TOKEN=zzz plain=1", 500)
+    assert "abc" not in texto and "zzz" not in texto
+    assert "other=ok" in texto and "plain=1" in texto
+
+
+def test_limpar_texto_linear_em_palavra_longa():
+    import time
+
+    inicio = time.perf_counter()
+    kf_errlog._limpar_texto("a" * 200000 + " token", 10**7)
+    assert time.perf_counter() - inicio < 2

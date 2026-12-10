@@ -6,7 +6,7 @@ const path = require("path");
 const { mkTmp } = require("./helpers/tmpdirs");
 const { spawnSync } = require("child_process");
 
-const { BIN, kaizen } = require("./helpers/sandbox");
+const { kaizen } = require("./helpers/sandbox");
 const run = (...a) => kaizen(a);
 const tmp = () => mkTmp("kaizen-hard-");
 
@@ -52,7 +52,7 @@ test("doctor falha numa instalação em falta e --fix repõe sem sobrescrever", 
 
 // --- formato único de erro (EC-NNN) e kaizen preflight (preflight-erros-ux) ---
 const { formatar } = require("../bin/commands/erros.js");
-const EC4 = /^EC-\d{3} O quê: .+\n  Porquê: .+\n  Estado guardado: .+\n  Próximo: .+$/m;
+const EC4 = /^EC-\d{3} O quê: .+\n {2}Porquê: .+\n {2}Estado guardado: .+\n {2}Próximo: .+$/m;
 
 test("formatar dá 4 partes numa linha cada e recusa EC inválido ou parte vazia", () => {
   const t = formatar("EC-016", "limite\nde uso", "quota", "checkpoint intacto", "kaizen resume x");
