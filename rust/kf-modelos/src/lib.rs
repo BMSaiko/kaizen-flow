@@ -872,7 +872,7 @@ pub fn local_pi_provider(locais: &Value, perfil: &str, servidos: &[String]) -> R
 /// Só http (Basalt é LAN); https/erro -> [] como no Python.
 pub fn local_listar(url: &str) -> Vec<String> {
     use std::io::{Read, Write};
-    use std::net::{SocketAddr, TcpStream};
+    use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
     use std::time::{Duration, Instant};
     let Some(rest) = url.strip_prefix("http://") else {
         return Vec::new();
@@ -888,12 +888,28 @@ pub fn local_listar(url: &str) -> Vec<String> {
         None => (authority, 80),
     };
     let host = host.trim_matches(|c| c == '[' || c == ']');
-    let Ok(addr) = format!("{host}:{porta}").parse::<SocketAddr>() else {
-        return Vec::new();
+    // `urlopen` resolve DNS: tentar cada endereço devolvido por `to_socket_addrs` dentro do prazo.
+    let addrs: Vec<SocketAddr> = match (host, porta).to_socket_addrs() {
+        Ok(it) => it.collect(),
+        Err(_) => return Vec::new(),
     };
+    if addrs.is_empty() {
+        return Vec::new();
+    }
     // Prazo total de 5 s como o `timeout=5.0` do Python: connect + leitura partilham o prazo.
     let prazo = Instant::now() + Duration::from_secs(5);
-    let Ok(mut stream) = TcpStream::connect_timeout(&addr, prazo.saturating_duration_since(Instant::now())) else {
+    let mut ligado: Option<TcpStream> = None;
+    for addr in &addrs {
+        let restante = prazo.saturating_duration_since(Instant::now());
+        if restante.is_zero() {
+            break;
+        }
+        if let Ok(s) = TcpStream::connect_timeout(addr, restante) {
+            ligado = Some(s);
+            break;
+        }
+    }
+    let Some(mut stream) = ligado else {
         return Vec::new();
     };
     let req = format!(
@@ -1357,6 +1373,11 @@ mod tests {
         });
         assert_eq!(local_listar(&format!("http://{addr}")), vec!["a".to_string(), "b".to_string()]);
         assert_eq!(local_listar(&format!("http://{addr}/")), vec!["a".to_string(), "b".to_string()]);
+        // hostname (não IP literal) como o `urlopen` do Python resolve via DNS.
+        assert_eq!(
+            local_listar(&format!("http://localhost:{}", addr.port())),
+            vec!["a".to_string(), "b".to_string()]
+        );
     }
 
     #[test]

@@ -328,7 +328,15 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("modelos") => {
-            let args = &args[1..];
+            let mut args = args[1..].to_vec();
+            // Sem --config: mesmo default dos outros `kf` (raiz do vault) e do modelos.py do vault.
+            // Injectado no fim: o modo envelope lê `args.first()` como comando.
+            if !args.iter().any(|a| a == "--config") {
+                let padrao = kf_vault::root::vault_root().join(".claude").join("modelos.json");
+                args.push("--config".to_string());
+                args.push(padrao.to_string_lossy().into_owned());
+            }
+            let args = &args[..];
             let stdin_data = if args.iter().any(|a| a == "--json") && !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
                 let (tx, rx) = std::sync::mpsc::channel();
                 std::thread::spawn(move || {
