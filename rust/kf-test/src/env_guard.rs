@@ -59,6 +59,43 @@ impl Drop for KfRootGuard {
     }
 }
 
+/// Base de tempdirs fora de qualquer repo git e sem marcador do repo acima
+/// (`/tmp` → `/var/tmp`); `None` se nenhuma candidata servir.
+pub fn base_isolada() -> Option<PathBuf> {
+    for cand in ["/tmp", "/var/tmp"] {
+        let p = Path::new(cand);
+        if !p.is_dir() {
+            continue;
+        }
+        let em_repo = std::process::Command::new("git")
+            .args(["rev-parse", "--show-toplevel"])
+            .current_dir(p)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        if em_repo {
+            continue;
+        }
+        if p
+            .ancestors()
+            .any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
+        {
+            continue;
+        }
+        return Some(p.to_path_buf());
+    }
+    None
+}
+
+/// Tempdir numa base isolada de preferencia; cai em `tempfile::tempdir()` se
+/// nenhuma candidata servir.
+pub fn tempdir_isolada() -> tempfile::TempDir {
+    match base_isolada() {
+        Some(base) => tempfile::tempdir_in(base).expect("tempdir na base isolada"),
+        None => tempfile::tempdir().expect("tempdir"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

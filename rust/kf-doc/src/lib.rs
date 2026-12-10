@@ -400,28 +400,6 @@ mod tests {
     use super::*;
     use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
 
-    fn trava() -> std::sync::MutexGuard<'static, ()> {
-        lock()
-    }
-
-    fn base_isolada() -> tempfile::TempDir {
-        for cand in ["/tmp", "/var/tmp"] {
-            let p = Path::new(cand);
-            if !p.is_dir() {
-                continue;
-            }
-            if kf_wt::root::git_toplevel(p).is_some() {
-                continue;
-            }
-            if p.ancestors().any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
-            {
-                continue;
-            }
-            return tempfile::tempdir_in(p).unwrap();
-        }
-        tempfile::tempdir().unwrap()
-    }
-
     fn arvore(base: &Path) {
         let doc = base.join("knowledge/projects/p/dr/TODO/a.md");
         std::fs::create_dir_all(doc.parent().unwrap()).unwrap();
@@ -459,7 +437,7 @@ mod tests {
 
     #[test]
     fn run_list_sem_root_default_da_mesma_saida_que_root_explicita() {
-        let _g = trava();
+        let _g = lock();
         let base = tempfile::tempdir().unwrap();
         arvore(base.path());
         let _kf = KfRootGuard::set(base.path());
@@ -476,7 +454,7 @@ mod tests {
 
     #[test]
     fn run_list_de_subdir_do_repo_git_igual_root_explicita() {
-        let _g = trava();
+        let _g = lock();
         let _kf = KfRootGuard::remove();
         let repo = tempfile::tempdir().unwrap();
         arvore(repo.path());
@@ -500,9 +478,9 @@ mod tests {
 
     #[test]
     fn run_list_de_subdir_pelo_marcador_igual_root_explicita() {
-        let _g = trava();
+        let _g = lock();
         let _kf = KfRootGuard::remove();
-        let base = base_isolada();
+        let base = kf_test::env_guard::tempdir_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
         std::fs::create_dir(base.path().join(".claude")).unwrap();
         arvore(base.path());
@@ -524,7 +502,7 @@ mod tests {
 
     #[test]
     fn run_move_de_subdir_do_repo_git_move_na_raiz_resolvida() {
-        let _g = trava();
+        let _g = lock();
         let _kf = KfRootGuard::remove();
         let repo = tempfile::tempdir().unwrap();
         arvore(repo.path());
@@ -545,7 +523,7 @@ mod tests {
 
     #[test]
     fn raiz_default_respeita_docs_root_do_config() {
-        let _g = trava();
+        let _g = lock();
         let base = tempfile::tempdir().unwrap();
         std::fs::write(
             base.path().join("kaizen.config.json"),
@@ -563,7 +541,7 @@ mod tests {
 
     #[test]
     fn run_move_sem_root_default_move_na_raiz_resolvida() {
-        let _g = trava();
+        let _g = lock();
         let base = tempfile::tempdir().unwrap();
         arvore(base.path());
         let _kf = KfRootGuard::set(base.path());

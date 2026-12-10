@@ -1067,28 +1067,6 @@ mod tests {
 
     use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
 
-    fn trava_ambiente() -> std::sync::MutexGuard<'static, ()> {
-        lock()
-    }
-
-    fn base_isolada() -> tempfile::TempDir {
-        for cand in ["/tmp", "/var/tmp"] {
-            let p = Path::new(cand);
-            if !p.is_dir() {
-                continue;
-            }
-            if kf_wt::root::git_toplevel(p).is_some() {
-                continue;
-            }
-            if p.ancestors().any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
-            {
-                continue;
-            }
-            return tempfile::tempdir_in(p).unwrap();
-        }
-        tempfile::tempdir().unwrap()
-    }
-
     fn ctx_fixo() -> Ctx {
         Ctx { hoje: HOJE, cor: false }
     }
@@ -1108,7 +1086,7 @@ mod tests {
 
     #[test]
     fn sem_root_de_subdir_do_repo_git_igual_root_explicita() {
-        let _g = trava_ambiente();
+        let _g = lock();
         let _kf = KfRootGuard::remove();
         let repo = tempfile::tempdir().unwrap();
         sp_repo(repo.path());
@@ -1136,9 +1114,9 @@ mod tests {
 
     #[test]
     fn sem_root_pelo_marcador_fora_git_igual_root_explicita() {
-        let _g = trava_ambiente();
+        let _g = lock();
         let _kf = KfRootGuard::remove();
-        let base = base_isolada();
+        let base = kf_test::env_guard::tempdir_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
         std::fs::create_dir(base.path().join(".claude")).unwrap();
         sp_repo(base.path());

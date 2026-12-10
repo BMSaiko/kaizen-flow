@@ -393,7 +393,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let root = match a.get("root") {
         Some(r) => PathBuf::from(r),
-        None => match std::env::current_dir().ok().and_then(|cwd| kf_wt::root::git_toplevel(&cwd)) {
+        None => match kf_wt::root::git_toplevel_cwd() {
             Some(t) => t,
             None => {
                 return (
@@ -591,20 +591,7 @@ mod tests {
     fn repo_root_falls_back_to_the_marker_outside_git() {
         let _g = kf_test::env_guard::lock();
         let _kf = kf_test::env_guard::KfRootGuard::remove();
-        let mut base: Option<tempfile::TempDir> = None;
-        for cand in ["/tmp", "/var/tmp"] {
-            let p = Path::new(cand);
-            if !p.is_dir() || kf_wt::root::git_toplevel(p).is_some() {
-                continue;
-            }
-            if p.ancestors().any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
-            {
-                continue;
-            }
-            base = Some(tempfile::tempdir_in(p).unwrap());
-            break;
-        }
-        let base = base.unwrap_or_else(|| tempfile::tempdir().unwrap());
+        let base = kf_test::env_guard::tempdir_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
         std::fs::create_dir(base.path().join(".claude")).unwrap();
         assert_eq!(kf_wt::root::repo_root_at(base.path()), Some(base.path().to_path_buf()));
