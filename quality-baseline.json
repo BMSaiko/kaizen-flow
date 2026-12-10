@@ -14,9 +14,6 @@
  "bin/markers.js": {
   "eqeqeq": 1
  },
- "catalog/kf_catalogo.py": {
-  "PLR0913": 2
- },
  "core/scripts/conftest.py": {
   "PLR0913": 1
  },
