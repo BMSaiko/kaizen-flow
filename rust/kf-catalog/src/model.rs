@@ -145,17 +145,28 @@ fn test_problems(id: &str, test: &Value, root: &Path) -> Vec<String> {
     Vec::new()
 }
 
+#[derive(Clone, Copy)]
+struct Lookup<'a> {
+    fields: &'a [&'a str; 6],
+    category_ids: &'a [Value],
+    children: &'a [Value],
+    root: &'a Path,
+}
+
 fn item_problems(
     section: &str,
     n: usize,
     id: &Value,
     item: &Map<String, Value>,
-    fields: &[&str; 6],
     seen: &HashSet<String>,
-    category_ids: &[Value],
-    children: &[Value],
-    root: &Path,
+    lookup: &Lookup,
 ) -> Vec<String> {
+    let Lookup {
+        fields,
+        category_ids,
+        children,
+        root,
+    } = *lookup;
     let prefix = if section == "edge_cases" { "EC" } else { "UC" };
     let mut problems = id_problems(prefix, n, id, seen);
     let id_text = disp(id);
@@ -196,6 +207,12 @@ fn section_problems(
         Some(Value::Array(a)) if !a.is_empty() => a,
         _ => return vec![format!("{section}: lista não vazia em falta")],
     };
+    let lookup = Lookup {
+        fields,
+        category_ids,
+        children,
+        root,
+    };
     let mut problems = Vec::new();
     let mut seen = HashSet::new();
     for (index, item) in list.iter().enumerate() {
@@ -208,17 +225,7 @@ fn section_problems(
             .get("id")
             .cloned()
             .unwrap_or_else(|| Value::String(format!("{section}[{n}]")));
-        problems.extend(item_problems(
-            section,
-            n,
-            &id,
-            object,
-            fields,
-            &seen,
-            category_ids,
-            children,
-            root,
-        ));
+        problems.extend(item_problems(section, n, &id, object, &seen, &lookup));
         seen.insert(disp(&id));
     }
     problems

@@ -71,10 +71,10 @@ printf '<testsuite><testcase classname="t.test_x" name="test_a"/></testsuite>' >
         "rust/kf-sp/benches/x.rs::some_test",
     ]);
     let got = kf_catalog::run_tests(&list, dir.path());
-    assert_eq!(got["t/test_x.py::test_a"], true);
-    assert_eq!(got["t/test_x.py::test_b"], false);
-    assert_eq!(got["t/x.js::name"], true);
-    assert_eq!(got["rust/kf-sp/tests/sp_gates.rs::some_test"], true);
-    assert_eq!(got["rust/kf-sp/src/lib.rs::some_test"], true);
-    assert_eq!(got["rust/kf-sp/benches/x.rs::some_test"], false);
+    assert!(got["t/test_x.py::test_a"]);
+    assert!(!got["t/test_x.py::test_b"]);
+    assert!(got["t/x.js::name"]);
+    assert!(got["rust/kf-sp/tests/sp_gates.rs::some_test"]);
+    assert!(got["rust/kf-sp/src/lib.rs::some_test"]);
+    assert!(!got["rust/kf-sp/benches/x.rs::some_test"]);
 }
