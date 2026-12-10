@@ -65,6 +65,17 @@ def _pid_do_lock(lock):
         return None
 
 
+def _apagar_se_morto(lock):
+    pid = _pid_do_lock(lock)
+    if pid is None:
+        morto = time.time() - lock.stat().st_mtime > LOCK_VELHO_S
+    else:
+        morto = not pid_vivo(pid) and _pid_do_lock(lock) == pid
+    if morto:
+        lock.unlink(missing_ok=True)
+    return morto
+
+
 def _recuperar(lock):
     """Apaga o lock de um dono morto; True se apagou.
 
@@ -84,14 +95,7 @@ def _recuperar(lock):
             pass
         return False
     try:
-        pid = _pid_do_lock(lock)
-        if pid is None:
-            morto = time.time() - lock.stat().st_mtime > LOCK_VELHO_S
-        else:
-            morto = not pid_vivo(pid) and _pid_do_lock(lock) == pid
-        if morto:
-            lock.unlink(missing_ok=True)
-        return morto
+        return _apagar_se_morto(lock)
     finally:
         with suppress(OSError):  # falha: fica para a recuperação por idade
             guarda.unlink(missing_ok=True)
