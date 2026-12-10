@@ -252,7 +252,7 @@ mod tests {
         for (rel, texto) in ficheiros {
             let p = d.path().join(rel);
             fs::create_dir_all(p.parent().unwrap()).unwrap();
-            fs::write(p, texto).unwrap();
+            fs::write(p, texto.replace("@(", "[[").replace(")@", "]]")).unwrap();
         }
         d
     }
@@ -264,44 +264,44 @@ mod tests {
 
     #[test]
     fn link_valido_por_stem_nao_e_partido() {
-        assert!(partidos(&[("a.md", "[[b]]"), ("x/b.md", "")]).is_empty());
+        assert!(partidos(&[("a.md", "@(b)@"), ("x/b.md", "")]).is_empty());
     }
 
     #[test]
     fn link_inexistente_e_partido() {
-        let r = partidos(&[("a.md", "[[nada]]")]);
+        let r = partidos(&[("a.md", "@(nada)@")]);
         assert_eq!(r, vec![("a.md".into(), "nada".into(), None)]);
     }
 
     #[test]
     fn alias_e_ancora_ignorados() {
-        assert!(partidos(&[("a.md", "[[b#sec|texto]] [[b.md]]"), ("b.md", "")]).is_empty());
+        assert!(partidos(&[("a.md", "@(b#sec|texto)@ @(b.md)@"), ("b.md", "")]).is_empty());
     }
 
     #[test]
     fn maiusculas_resolvem() {
-        assert!(partidos(&[("a.md", "[[B]]"), ("b.md", "")]).is_empty());
+        assert!(partidos(&[("a.md", "@(B)@"), ("b.md", "")]).is_empty());
     }
 
     #[test]
     fn codigo_e_ignorado() {
-        let r = partidos(&[("a.md", "`[[x]]`\n```\n[[y]]\n```\n[[z]]")]);
+        let r = partidos(&[("a.md", "`@(x)@`\n```\n@(y)@\n```\n@(z)@")]);
         assert_eq!(r, vec![("a.md".into(), "z".into(), None)]);
     }
 
     #[test]
     fn caminho_relativo_ao_ficheiro() {
-        assert!(partidos(&[("p/a.md", "[[../q/b]]"), ("q/b.md", "")]).is_empty());
+        assert!(partidos(&[("p/a.md", "@(../q/b)@"), ("q/b.md", "")]).is_empty());
     }
 
     #[test]
     fn caminho_parcial_por_sufixo() {
-        assert!(partidos(&[("a.md", "[[q/b]]"), ("x/q/b.md", "")]).is_empty());
+        assert!(partidos(&[("a.md", "@(q/b)@"), ("x/q/b.md", "")]).is_empty());
     }
 
     #[test]
     fn correcao_trivial_com_stem_unico() {
-        let r = partidos(&[("a.md", "[[errado/b]]"), ("x/b.md", "")]);
+        let r = partidos(&[("a.md", "@(errado/b)@"), ("x/b.md", "")]);
         assert_eq!(
             r,
             vec![("a.md".into(), "errado/b".into(), Some("x/b".into()))]
@@ -310,33 +310,33 @@ mod tests {
 
     #[test]
     fn sem_correcao_com_stems_repetidos() {
-        let r = partidos(&[("a.md", "[[errado/b]]"), ("x/b.md", ""), ("y/b.md", "")]);
+        let r = partidos(&[("a.md", "@(errado/b)@"), ("x/b.md", ""), ("y/b.md", "")]);
         assert_eq!(r, vec![("a.md".into(), "errado/b".into(), None)]);
     }
 
     #[test]
     fn placeholders_ignorados() {
-        assert!(partidos(&[("a.md", "[[{x}]] [[<y>]] [[etc...]] [[o-nome]]")]).is_empty());
+        assert!(partidos(&[("a.md", "@({x})@ @(<y>)@ @(etc...)@ @(o-nome)@")]).is_empty());
     }
 
     #[test]
     fn pastas_ignoradas_nao_contam() {
-        assert!(partidos(&[(".claude/a.md", "[[nada]]"), ("arquivo/b.md", "[[nada]]")]).is_empty());
+        assert!(partidos(&[(".claude/a.md", "@(nada)@"), ("arquivo/b.md", "@(nada)@")]).is_empty());
     }
 
     #[test]
     fn alvo_repetido_conta_uma_vez() {
-        assert_eq!(partidos(&[("a.md", "[[n]] [[n]]")]).len(), 1);
+        assert_eq!(partidos(&[("a.md", "@(n)@ @(n)@")]).len(), 1);
     }
 
     #[test]
     fn barra_final_do_alias_em_tabela() {
-        assert!(partidos(&[("a.md", "[[b\\|x]]"), ("b.md", "")]).is_empty());
+        assert!(partidos(&[("a.md", "@(b\\|x)@"), ("b.md", "")]).is_empty());
     }
 
     #[test]
     fn ficheiro_nao_md_existente_resolve() {
-        assert!(partidos(&[("a.md", "[[img.png]]"), ("img.png", "")]).is_empty());
+        assert!(partidos(&[("a.md", "@(img.png)@"), ("img.png", "")]).is_empty());
     }
 
     #[test]
