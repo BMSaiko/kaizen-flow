@@ -36,7 +36,7 @@ function checkInstall(dir, harness) {
 function codexHookState(configPath) {
   const p = configPath || path.join(process.env.CODEX_HOME || path.join(homedir(), ".codex"), "config.toml");
   if (!fs.existsSync(p)) return "sem-config";
-  try { return fs.readFileSync(p, "utf8").includes("context-guard") ? "ligado" : "ausente"; } catch (e) { return "sem-config"; }
+  try { return fs.readFileSync(p, "utf8").includes("context-guard") ? "ligado" : "ausente"; } catch { return "sem-config"; }
 }
 
 function doctor(target, harness = "claude", fix = false, codexConfig) {

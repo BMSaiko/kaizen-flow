@@ -128,7 +128,7 @@ def test_erro_no_modulo_nao_deixa_nome_registado(tmp_path):
     assert "parte_se" not in sys.modules
 
 
-IMPORTA_MOTOR = re.compile(r"^\s*(?:from|import)\s+kaizen_engine\b|\bload(?:_path)?\(\s*['\"]kaizen_engine")
+IMPORTA_MOTOR = re.compile(r"(?:^\s*(?:from|import)\s+kaizen_engine\b)|(?:\bload(?:_path)?\(\s*['\"]kaizen_engine)")
 
 
 def test_motor_apagado_sem_importadores():

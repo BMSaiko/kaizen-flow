@@ -36,7 +36,8 @@ MAX_MSG = 500
 MAX_ARG = 200
 REDACTED = "***"
 
-_SECRET_NAME = re.compile(r"(token|secret|passw|pwd|api[-_]?key|apikey|auth|credential|cookie|private)", re.I)
+_CREDENTIAL_NAME = re.compile(r"token|secret|passw|api[-_]?key|auth", re.I)
+_SECRET_NAME = re.compile(r"(token|secret|passw|pwd|api[-_]?key|auth|credential|cookie|private)", re.I)
 _SECRET_VALUE = re.compile(
     r"(sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|xox[abp]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{12,}"
     r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
@@ -56,7 +57,7 @@ def caminho_log():
 
 def _limpar_texto(texto, limite):
     texto = _SECRET_VALUE.sub(REDACTED, str(texto))
-    texto = re.sub(r"(?i)\b([A-Za-z0-9_]*(?:token|secret|passw\w*|api[-_]?key|auth)[A-Za-z0-9_]*)=\S+", r"\1=" + REDACTED, texto)
+    texto = re.sub(r"\b([A-Za-z0-9_]+)=\S+", lambda m: m.group(1) + "=" + REDACTED if _CREDENTIAL_NAME.search(m.group(1)) else m.group(0), texto)
     return texto if len(texto) <= limite else texto[:limite] + "…"
 
 

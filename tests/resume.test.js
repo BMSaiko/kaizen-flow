@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const os = require("os");
 const { mkTmp } = require("./helpers/tmpdirs");
 
-const { BIN, kaizen } = require("./helpers/sandbox");
+const { kaizen } = require("./helpers/sandbox");
 const run = (cwd, ...a) => kaizen(a, { cwd });
 
 function repo() {
