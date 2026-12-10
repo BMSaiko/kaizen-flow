@@ -220,9 +220,26 @@ pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<(
         eol.to_string(),
         format!("{body}{eol}"),
     ];
-    let start =
-        (end + 1..lines.len()).find(|&i| lines[i].trim_end_matches(['\r', '\n']) == heading);
-    match start {
+    let is_progress = |l: &str| {
+        l.trim_end_matches(['\r', '\n'])
+            .starts_with("## Progresso (sessão ")
+    };
+    let mut insert_at: Option<usize> = None;
+    let mut i = end + 1;
+    while i < lines.len() {
+        if is_progress(&lines[i]) {
+            let stop = (i + 1..lines.len())
+                .find(|&k| lines[k].starts_with("## "))
+                .unwrap_or(lines.len());
+            lines.drain(i..stop);
+            if insert_at.is_none() {
+                insert_at = Some(i);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    match insert_at {
         None => {
             if let Some(last) = lines.last_mut() {
                 if !last.ends_with('\n') {
@@ -234,25 +251,12 @@ pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<(
             }
             lines.extend(section);
         }
-        Some(start) => {
-            let stop = (start + 1..lines.len())
-                .find(|&i| lines[i].starts_with("## "))
-                .unwrap_or(lines.len());
-            let mut previous: Vec<String> = lines[start + 1..stop].to_vec();
-            while previous.last().is_some_and(|l| l.trim().is_empty()) {
-                previous.pop();
-            }
-            let rounds = 2 + previous.iter().filter(|l| l.starts_with("### Ronda ")).count();
-            let mut repl = vec![format!("{heading}{eol}")];
-            repl.extend(previous);
-            repl.push(eol.to_string());
-            repl.push(format!("### Ronda {rounds}{eol}"));
-            repl.push(eol.to_string());
-            repl.push(format!("{body}{eol}"));
-            if stop < lines.len() {
+        Some(at) => {
+            let mut repl = section;
+            if at < lines.len() {
                 repl.push(eol.to_string());
             }
-            lines.splice(start..stop, repl);
+            lines.splice(at..at, repl);
         }
     }
     std::fs::write(path, lines.concat()).map_err(|e| e.to_string())
@@ -368,10 +372,8 @@ mod tests {
     fn tmp(name: &str) -> PathBuf {
         static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "kf-progresso-{name}-{}-{seq}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("kf-progresso-{name}-{}-{seq}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -406,14 +408,26 @@ mod tests {
     }
 
     #[test]
-    fn progresso_write_accumulates_same_day_rounds() {
+    fn progresso_write_replaces_previous_handoff_same_day() {
         let p = tmp("replace").join("x.md");
         std::fs::write(&p, SP).unwrap();
         write(&p, "primeiro", Some("2026-10-31")).unwrap();
         write(&p, "segundo", Some("2026-10-31")).unwrap();
         let t = std::fs::read_to_string(&p).unwrap();
-        assert_eq!(t.matches("## Progresso (sessão 2026-10-31)").count(), 1);
-        assert!(t.contains("primeiro") && t.contains("### Ronda 2\n\nsegundo"));
+        assert_eq!(t.matches("## Progresso (sessão").count(), 1);
+        assert!(t.contains("segundo") && !t.contains("primeiro") && !t.contains("Ronda"));
+    }
+
+    #[test]
+    fn progresso_write_replaces_previous_handoff_other_day_in_place() {
+        let p = tmp("otherday").join("x.md");
+        let sp = format!("{SP}\n## Progresso (sessão 2026-10-30)\n\nvelho\n\n## Reflect\n\nr\n");
+        std::fs::write(&p, sp).unwrap();
+        write(&p, "novo", Some("2026-10-31")).unwrap();
+        let t = std::fs::read_to_string(&p).unwrap();
+        assert!(!t.contains("velho") && !t.contains("2026-10-30"));
+        assert!(t.contains("## Progresso (sessão 2026-10-31)\n\nnovo\n\n## Reflect\n\nr\n"));
+        assert!(t.contains("## Outra\n\ntexto\n"));
     }
 
     #[test]
