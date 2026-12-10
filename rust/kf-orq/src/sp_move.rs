@@ -770,7 +770,12 @@ fn doing_in_master(env: &Env, slug: &str, args: &[String]) -> Option<i32> {
     let mut all: Vec<String> = news
         .iter()
         .cloned()
-        .chain(moved.iter().map(|(o, _)| rel(o)))
+        .chain(
+            moved
+                .iter()
+                .map(|(o, _)| rel(o))
+                .filter(|p| git_ok(&env.repo, &["ls-files", "--error-unmatch", "--", p])),
+        )
         .collect();
     all.sort();
     all.dedup();
