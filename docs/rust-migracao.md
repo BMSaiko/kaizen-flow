@@ -39,8 +39,8 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `context-budget.py` | rust | 196174c5a363fbde02d8bf7d34d9b23fc786b8cc23b26a18c5088a24f332182b | portado em `kf context-budget` (`kf-core`, PR #233, paridade `test_kf_context_budget_parity.py`); `KF_RS=context-budget`; `.py` é shim `kf_shim` |
 | `context-guard.py` | rust | 451b37e0eaa60ca1b3cc05a2d0f42a9ed1927894727ae0fe51d7517857c3217e | portado em `kf context-guard` (`kf-core::context_guard`, paridade 28 casos, ~40× mais rápido); `.py` removido, só `kf` |
 | `da-stop.py` | rust | be5cc84634d7ddccb0d93062ae2b94ea902e9bfcb695c36c01bc5836ad28b014 | portado em `kf da-stop` (paridade 20 casos); `KF_RS=da-stop`; `.py` fica como fallback |
-| `doc-list.py` | rust | 97a16ff8324e3b5831b9d8fcd1c5a58f919f3966413572ab75037cb2fb5867c3 | portado em `kf doc-list` (crate `kf-doc`, paridade 17 casos); `KF_RS=doc-list`; só com `--root`; `.py` é shim `kf_shim` |
-| `doc-move.py` | rust | acf17d45dcaab74411bb4d3b1f3bdd21b2c975f86f25344e7f6a6508f0c82ba8 | portado em `kf doc-move` (crate `kf-doc`, paridade 18 casos); `KF_RS=doc-move`; só com `--root`; `.py` é shim `kf_shim` |
+| `doc-list.py` | rust | - | portado em `kf doc-list` (crate `kf-doc`, paridade 19 casos); raiz por omissão via `kf_wt::root::repo_root` (`KF_ROOT`, git toplevel, marcador do repo), `--root` tem precedência; fora de repo rc 2; `.py` removido |
+| `doc-move.py` | rust | - | portado em `kf doc-move` (crate `kf-doc`, paridade 19 casos); mesma resolução de raiz que `doc-list`; `.py` removido |
 | `doc_ops.py` | rust | - | portado em `kf-doc` (`kf doc-list`/`kf doc-move`) e `kf-vault::cmd::doc_ops` (`relocate`); sem importadores no repo nem no vault, `.py` removido (ADR 0013) |
 | `dr-check.py` | rust | 8f20268766a2f5b1dcf21461d617f1f5d9b39c70db792c0b7d1a09268f16df06 | portado em `kf dr-check` (paridade 17 casos); `KF_RS=dr-check`; `.py` fica como fallback |
 | `ds-export.py` | rust | 02d9ae2ff7f510b845381090a628d4990958fba92ec1940506f93ba0a36aa826 | portado em `kf ds-export` (crate `kf-ds`, paridade ≥18 casos com conteúdo dos ficheiros); `.py` removido |
