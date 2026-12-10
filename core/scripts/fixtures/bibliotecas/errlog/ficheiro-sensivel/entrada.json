@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "C:\\p\\.env",
+    ".env.local",
+    "secrets.yaml",
+    "id_rsa",
+    "chave.pem",
+    "ok.txt"
+  ],
+  "script": "sp-resume",
+  "mensagem": "boom",
+  "rc": 1
+}

@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "filtrar_args": [],
+  "linha": {
+    "script": "sp-x",
+    "args": [],
+    "tipo": "mensagem",
+    "mensagem": "boom",
+    "rc": 1,
+    "contexto": "detalhe extra com ***"
+  }
+}

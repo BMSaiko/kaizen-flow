@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "sp-move",
+    "slug-x",
+    "--json",
+    "/caminho/normal"
+  ],
+  "script": "sp-move",
+  "mensagem": "nada",
+  "rc": 0
+}

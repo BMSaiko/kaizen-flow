@@ -1,0 +1,7 @@
+{
+  "argv": [],
+  "script": "sp-x",
+  "mensagem": "EC-001 falhou",
+  "rc": 1,
+  "ec": "EC-009"
+}

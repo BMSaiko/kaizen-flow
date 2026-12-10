@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "--token",
+    "abc123xyz",
+    "ok"
+  ],
+  "script": "sp-journal",
+  "mensagem": "boom",
+  "rc": 1
+}

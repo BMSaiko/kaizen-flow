@@ -16,6 +16,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaizen_config as kc  # noqa: E402
+import kf_errlog as kfl  # noqa: E402
 import kf_erros as ke  # noqa: E402
 import modelos as mo  # noqa: E402
 import sp_disco as sd  # noqa: E402
@@ -245,3 +246,33 @@ def test_python_cumpre_o_esperado_erros(caso):
 
 def test_erros_tem_fixtures():
     assert len(ERROS_CASOS) >= 10
+
+
+def errlog_python(ent, log):
+    """`filtrar_args` e os campos determinísticos da linha JSONL de `registar` (ts/branch fora)."""
+    assert kfl.registar(ent["script"], ent["mensagem"], contexto=ent.get("contexto"),
+                        rc=ent.get("rc"), args=ent["argv"], ec=ent.get("ec"))
+    linha = json.loads(log.read_text(encoding="utf-8").splitlines()[0])
+    linha.pop("ts")
+    linha.pop("branch")
+    return {"v": 1, "filtrar_args": kfl.filtrar_args(ent["argv"]), "linha": linha}
+
+
+ERRLOG_CASOS = sorted(p.name for p in (FIX / "errlog").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("caso", ERRLOG_CASOS)
+def test_python_cumpre_o_esperado_errlog(caso, tmp_path, monkeypatch):
+    origem = FIX / "errlog" / caso
+    ent = json.loads((origem / "entrada.json").read_text(encoding="utf-8"))
+    log = tmp_path / "errors.jsonl"
+    monkeypatch.setenv("KF_ERRLOG", str(log))
+    obtido = errlog_python(ent, log)
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def test_errlog_tem_fixtures():
+    assert len(ERRLOG_CASOS) >= 10

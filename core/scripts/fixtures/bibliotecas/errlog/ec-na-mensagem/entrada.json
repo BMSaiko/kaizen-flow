@@ -1,0 +1,8 @@
+{
+  "argv": [
+    "slug-y"
+  ],
+  "script": "sp-move",
+  "mensagem": "EC-001: o slug não existe",
+  "rc": 1
+}

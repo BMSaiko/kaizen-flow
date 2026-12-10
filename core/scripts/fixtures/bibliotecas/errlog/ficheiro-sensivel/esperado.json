@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "***",
+    "***",
+    "***",
+    "***",
+    "***",
+    "ok.txt"
+  ],
+  "linha": {
+    "script": "sp-resume",
+    "args": [
+      "***",
+      "***",
+      "***",
+      "***",
+      "***",
+      "ok.txt"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "boom",
+    "rc": 1
+  }
+}

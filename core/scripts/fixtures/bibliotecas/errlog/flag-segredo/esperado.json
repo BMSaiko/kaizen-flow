@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "--token",
+    "***",
+    "ok"
+  ],
+  "linha": {
+    "script": "sp-journal",
+    "args": [
+      "--token",
+      "***",
+      "ok"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "boom",
+    "rc": 1
+  }
+}

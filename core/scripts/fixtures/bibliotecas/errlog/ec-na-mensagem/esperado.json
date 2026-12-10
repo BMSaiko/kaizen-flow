@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "filtrar_args": [
+    "slug-y"
+  ],
+  "linha": {
+    "script": "sp-move",
+    "args": [
+      "slug-y"
+    ],
+    "tipo": "mensagem",
+    "mensagem": "EC-001: o slug não existe",
+    "rc": 1,
+    "ec": "EC-001"
+  }
+}
