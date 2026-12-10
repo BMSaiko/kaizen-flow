@@ -16,6 +16,33 @@ pub fn kf_root() -> Option<PathBuf> {
     from_kf_root(std::env::var_os("KF_ROOT"))
 }
 
+pub fn git_toplevel(cwd: &Path) -> Option<PathBuf> {
+    let out = std::process::Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(cwd)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let top = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!top.is_empty()).then(|| PathBuf::from(top))
+}
+
+pub fn git_toplevel_cwd() -> Option<PathBuf> {
+    git_toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+pub fn repo_root_at(cwd: &Path) -> Option<PathBuf> {
+    from_kf_root(std::env::var_os("KF_ROOT"))
+        .or_else(|| git_toplevel(cwd))
+        .or_else(|| find_up(cwd))
+}
+
+pub fn repo_root() -> Option<PathBuf> {
+    repo_root_at(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
 pub fn vault_root() -> PathBuf {
     if let Ok(v) = std::env::var("KF_ROOT") {
         if !v.is_empty() {
@@ -29,6 +56,7 @@ pub fn vault_root() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard, tempdir_isolada};
 
     #[test]
     fn kf_root_only_accepts_an_existing_directory() {
@@ -39,6 +67,51 @@ mod tests {
         assert_eq!(from_kf_root(Some(base.join("nope").into())), None);
         assert_eq!(from_kf_root(Some(base.clone().into())), Some(base.clone()));
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn git_toplevel_resolves_a_git_repo_and_fails_elsewhere() {
+        let _guard = lock();
+        let repo = tempfile::tempdir().unwrap();
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo.path())
+            .status()
+            .unwrap();
+        assert_eq!(git_toplevel(repo.path()), Some(repo.path().to_path_buf()));
+        let plain = tempdir_isolada();
+        assert_eq!(git_toplevel(plain.path()), None);
+    }
+
+    #[test]
+    fn repo_root_prefers_kf_root_over_git_and_marker() {
+        let _guard = lock();
+        let repo = tempfile::tempdir().unwrap();
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo.path())
+            .status()
+            .unwrap();
+        std::fs::write(repo.path().join("AGENTS.md"), "x").unwrap();
+        std::fs::create_dir(repo.path().join(".claude")).unwrap();
+        let kf = tempfile::tempdir().unwrap();
+        let _k = KfRootGuard::set(kf.path());
+        let got;
+        {
+            let _cwd = CwdGuard::new(repo.path());
+            got = repo_root();
+        }
+        assert_eq!(got, Some(kf.path().to_path_buf()));
+    }
+
+    #[test]
+    fn repo_root_falls_back_to_the_marker_outside_git() {
+        let _guard = lock();
+        let _kf = KfRootGuard::remove();
+        let base = tempdir_isolada();
+        std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
+        std::fs::create_dir(base.path().join(".claude")).unwrap();
+        assert_eq!(repo_root_at(base.path()), Some(base.path().to_path_buf()));
     }
 
     #[test]

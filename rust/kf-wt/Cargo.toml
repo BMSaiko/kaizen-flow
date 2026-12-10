@@ -8,4 +8,5 @@ license.workspace = true
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 
 [dev-dependencies]
+kf-test = { path = "../kf-test" }
 tempfile = "3"

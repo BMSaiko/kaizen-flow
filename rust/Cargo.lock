@@ -557,6 +557,8 @@ version = "0.4.0"
 dependencies = [
  "kf-config",
  "kf-engine",
+ "kf-test",
+ "kf-wt",
  "regex",
  "serde_json",
  "tempfile",
@@ -660,6 +662,7 @@ name = "kf-parity"
 version = "0.4.0"
 dependencies = [
  "hex",
+ "kf-test",
  "serde",
  "serde_json",
  "sha2",
@@ -703,6 +706,7 @@ dependencies = [
  "kf-engine",
  "kf-git",
  "kf-modelos",
+ "kf-test",
  "kf-wt",
  "regex",
  "serde_json",
@@ -745,6 +749,7 @@ dependencies = [
 name = "kf-wt"
 version = "0.4.0"
 dependencies = [
+ "kf-test",
  "serde_json",
  "tempfile",
 ]

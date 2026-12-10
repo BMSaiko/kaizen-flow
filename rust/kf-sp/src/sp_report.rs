@@ -340,14 +340,8 @@ pub fn find<'a>(sps: &'a [Sp], reference: &str, project: &str) -> Vec<&'a Sp> {
     ok.into_iter().filter(|s| s.slug.contains(&base)).collect()
 }
 
-pub fn toplevel() -> Option<PathBuf> {
-    let cwd = std::env::current_dir().ok()?;
-    let top = git_line(&cwd, &["rev-parse", "--show-toplevel"]);
-    (!top.is_empty()).then(|| PathBuf::from(top))
-}
-
 pub fn repo_root() -> Option<PathBuf> {
-    kf_wt::root::kf_root().or_else(toplevel)
+    kf_wt::root::repo_root()
 }
 
 pub fn sp_root_of(root: &Path) -> PathBuf {
@@ -399,7 +393,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let root = match a.get("root") {
         Some(r) => PathBuf::from(r),
-        None => match toplevel() {
+        None => match kf_wt::root::git_toplevel_cwd() {
             Some(t) => t,
             None => {
                 return (
@@ -591,5 +585,22 @@ mod tests {
         let t = "## 4. A\nx\n### sub\ny\n## 5. B\nz\n";
         assert_eq!(section(t, "4."), "x\n### sub\ny\n");
         assert_eq!(section(t, "9."), "");
+    }
+
+    #[test]
+    fn repo_root_falls_back_to_the_marker_outside_git() {
+        let _g = kf_test::env_guard::lock();
+        let _kf = kf_test::env_guard::KfRootGuard::remove();
+        let base = kf_test::env_guard::tempdir_isolada();
+        std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
+        std::fs::create_dir(base.path().join(".claude")).unwrap();
+        let sub = base.path().join("x");
+        std::fs::create_dir_all(&sub).unwrap();
+        let got;
+        {
+            let _cwd = kf_test::env_guard::CwdGuard::new(&sub);
+            got = repo_root();
+        }
+        assert_eq!(got, Some(base.path().to_path_buf()));
     }
 }

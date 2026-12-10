@@ -1,0 +1,21 @@
+{
+ "name": "018-cwd-subdir",
+ "args": [],
+ "files": {
+  "AGENTS.md": "x",
+  ".claude/keep.md": "x",
+  "knowledge/projects/kaizen/sp/TODO/a.md": "---\nslug: a\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n---\n# corpo\n"
+ },
+ "env": {
+  "KF_HOJE": "2026-11-28",
+  "KF_ROOT": ""
+ },
+ "compare_stderr": true,
+ "cwd": "knowledge",
+ "golden": {
+  "rc": 0,
+  "stdout": "Próximo: a (○ TODO, P1, -)\n\n○ TODO   P1  a  2026-11-27 (1d)  -\n1 TODO, 0 Doing, 0 avisos\n",
+  "touched": [],
+  "stderr": ""
+ }
+}

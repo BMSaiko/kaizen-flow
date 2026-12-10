@@ -850,7 +850,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
         }
     }
-    let repo = crate::sp_report::toplevel().unwrap_or_else(|| PathBuf::from("."));
+    let repo = kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from("."));
     let root = c
         .root
         .clone()

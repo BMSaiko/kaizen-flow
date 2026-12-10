@@ -1065,6 +1065,90 @@ mod tests {
         format!("---\n{extra}---\n# corpo\n")
     }
 
+    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
+
+    fn ctx_fixo() -> Ctx {
+        Ctx { hoje: HOJE, cor: false }
+    }
+
+    fn sp_files(base: &Path) {
+        escreve(
+            base,
+            "knowledge/projects/kaizen/sp/TODO/a.md",
+            &fm("slug: a\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n"),
+        );
+    }
+
+    fn sp_repo(base: &Path) {
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(base)
+            .status()
+            .unwrap();
+        sp_files(base);
+    }
+
+    #[test]
+    fn sem_root_de_subdir_do_repo_git_igual_root_explicita() {
+        let _g = lock();
+        let _kf = KfRootGuard::remove();
+        let repo = tempfile::tempdir().unwrap();
+        sp_repo(repo.path());
+        let sub = repo.path().join("x").join("y");
+        std::fs::create_dir_all(&sub).unwrap();
+        let sem;
+        {
+            let _cwd = CwdGuard::new(&sub);
+            sem = run_com(&[], ctx_fixo());
+        }
+        let com = run_com(
+            &[
+                "--root".into(),
+                repo.path()
+                    .join("knowledge/projects/kaizen")
+                    .to_string_lossy()
+                    .into(),
+            ],
+            ctx_fixo(),
+        );
+        assert_eq!(sem.2, 0, "stderr: {}", sem.1);
+        assert_eq!(sem.0, com.0);
+        assert!(
+            sem.0.contains("○ TODO   P1  a  2026-11-27 (1d)  -"),
+            "linha do SP ausente em: {}",
+            sem.0
+        );
+    }
+
+    #[test]
+    fn sem_root_pelo_marcador_fora_git_igual_root_explicita() {
+        let _g = lock();
+        let _kf = KfRootGuard::remove();
+        let base = kf_test::env_guard::tempdir_isolada();
+        std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
+        std::fs::create_dir(base.path().join(".claude")).unwrap();
+        sp_files(base.path());
+        let sub = base.path().join("x");
+        std::fs::create_dir_all(&sub).unwrap();
+        let sem;
+        {
+            let _cwd = CwdGuard::new(&sub);
+            sem = run_com(&[], ctx_fixo());
+        }
+        let com = run_com(
+            &[
+                "--root".into(),
+                base.path()
+                    .join("knowledge/projects/kaizen")
+                    .to_string_lossy()
+                    .into(),
+            ],
+            ctx_fixo(),
+        );
+        assert_eq!(sem.2, 0, "stderr: {}", sem.1);
+        assert_eq!(sem.0, com.0);
+    }
+
     #[test]
     fn json_lista_sps_com_done_so_com_all() {
         let raiz = tmp("json");

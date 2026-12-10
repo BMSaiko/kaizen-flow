@@ -3,8 +3,9 @@
 //! Contrato comparado: rc, stdout e ficheiros tocados (criados/alterados/apagados) numa cópia
 //! temporária do diretório do caso.
 //!
-//! Caso = {"name", "args", "files": {rel: texto}, "files_bytes": {rel: hex}, "stdin", "env": {VAR: valor}, "compare_stderr": bool}
+//! Caso = {"name", "args", "files": {rel: texto}, "files_bytes": {rel: hex}, "stdin", "env": {VAR: valor}, "compare_stderr": bool, "cwd": rel, "isolar": bool}
 //! (`compare_stderr: true` compara também o stderr; omitido, só rc, stdout e ficheiros)
+//! (`cwd`: corre o comando num subdiretório do caso em vez da raiz; `isolar: true` cria a pasta temporária fora de qualquer repo git e sem marcador acima)
 //! (`{root}` nos valores de `env` = a pasta temporária do caso; fundido sobre o ambiente atual).
 
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,10 @@ pub struct Caso {
     pub env: HashMap<String, String>,
     #[serde(default)]
     pub compare_stderr: bool,
+    #[serde(default)]
+    pub cwd: String,
+    #[serde(default)]
+    pub isolar: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -99,8 +104,32 @@ fn snapshot(root: &Path) -> HashMap<String, String> {
     out
 }
 
+fn tempdir_isolado(base: Option<std::path::PathBuf>, caso: &str) -> Result<tempfile::TempDir, String> {
+    let base = base.ok_or_else(|| {
+        format!("caso '{caso}' com isolar:true sem base isolada (/tmp, /var/tmp)")
+    })?;
+    tempfile::tempdir_in(base).map_err(|e| format!("tempdir isolado: {e}"))
+}
+
+fn cwd_do_caso(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
+    if case.cwd.is_empty() {
+        return Ok(root.to_path_buf());
+    }
+    let rel = Path::new(&case.cwd);
+    if rel.is_absolute() || rel.components().any(|c| c == std::path::Component::ParentDir) {
+        return Err(format!("cwd inválido no caso '{}': {}", case.name, case.cwd));
+    }
+    let c = root.join(rel);
+    fs::create_dir_all(&c).map_err(|e| format!("mkdir cwd: {e}"))?;
+    Ok(c)
+}
+
 fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
-    let tmp = tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))?;
+    let tmp = if case.isolar {
+        tempdir_isolado(kf_test::env_guard::base_isolada(), &case.name)?
+    } else {
+        tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))? 
+    };
     let root = tmp.path();
 
     for (rel, text) in &case.files {
@@ -129,9 +158,10 @@ fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
         env_vars.insert(k.clone(), val);
     }
 
+    let cwd = cwd_do_caso(root, case)?;
     let mut child = Command::new(&cmd[0])
         .args(&cmd[1..])
-        .current_dir(root)
+        .current_dir(&cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -362,6 +392,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn test_tempdir_isolado_sem_base_devolve_erro_nomeado() {
+        let e = tempdir_isolado(None, "caso-x").unwrap_err();
+        assert!(e.contains("caso-x"), "{e}");
+    }
+
+    #[test]
     fn test_caso_igual_passa() {
         let code = "import sys; print('olá'); open('out.txt','w').write('x'); sys.exit(3)";
         let py = vec!["python3".to_string(), "-c".to_string(), code.to_string()];
@@ -487,6 +523,63 @@ mod tests {
         let mut touched_sorted = res.touched.clone();
         touched_sorted.sort();
         assert_eq!(touched_sorted, vec!["d/a.txt", "o.txt"]);
+    }
+
+    #[test]
+    fn test_isolar_cria_a_pasta_fora_de_repo_git_com_tmpdir_dentro_de_repo() {
+        let repo = tempfile::tempdir().unwrap();
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo.path())
+            .status()
+            .unwrap();
+        let tmpdir = repo.path().join("tmp");
+        fs::create_dir_all(&tmpdir).unwrap();
+        let code = "import os, subprocess, pathlib; cwd = os.getcwd(); r = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True); p = pathlib.Path(cwd); marker = any((a / 'AGENTS.md').is_file() and (a / '.claude').is_dir() for a in [p, *p.parents]); print(os.path.realpath(cwd), os.path.realpath(os.environ['TMPDIR']), r.returncode, int(marker))";
+        let py = vec!["python3".to_string(), "-c".to_string(), code.to_string()];
+        let mut env_map = HashMap::new();
+        env_map.insert("TMPDIR".to_string(), tmpdir.to_string_lossy().into_owned());
+        let caso = Caso {
+            name: "isolar".into(),
+            args: vec![],
+            env: env_map,
+            isolar: true,
+            ..Default::default()
+        };
+        let res = run(&py, &caso).unwrap();
+        let (cwd, tmpd, git_rc, marker) = {
+            let mut it = res.stdout.split_whitespace();
+            (
+                it.next().unwrap().to_string(),
+                it.next().unwrap().to_string(),
+                it.next().unwrap().to_string(),
+                it.next().unwrap().to_string(),
+            )
+        };
+        assert!(
+            !Path::new(&cwd).starts_with(&tmpdir),
+            "isolar deve ignorar TMPDIR: cwd={cwd} tmpd={tmpd}"
+        );
+        assert_ne!(git_rc, "0", "cwd do filho deve estar fora de qualquer repo git: cwd={cwd}");
+        assert_eq!(marker, "0", "cwd do filho não deve ter marcador acima: cwd={cwd}");
+    }
+
+    #[test]
+    fn test_cwd_absoluto_ou_com_pontos_pai_e_rejeitado() {
+        let py = vec!["python3".to_string(), "-c".to_string(), "print(1)".to_string()];
+        for mau in ["/tmp/fora", "../fora", "a/../../fora"] {
+            let mut files = HashMap::new();
+            files.insert("x.txt".to_string(), "1".to_string());
+            let caso = Caso {
+                name: format!("cwd-{mau}"),
+                args: vec![],
+                files,
+                cwd: mau.to_string(),
+                ..Default::default()
+            };
+            let d = run_parity(&caso, &py, &py);
+            assert!(d.contains(&format!("cwd inválido no caso 'cwd-{mau}'")), "falta erro para {mau}: {d}");
+        }
     }
 
     #[test]
