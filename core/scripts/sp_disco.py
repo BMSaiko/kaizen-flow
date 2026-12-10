@@ -76,15 +76,7 @@ def _apagar_se_morto(lock):
     return morto
 
 
-def _recuperar(lock):
-    """Apaga o lock de um dono morto; True se apagou.
-
-    Entre ler o pid e saber que morreu, o dono pode ter largado o lock e outro processo criado um novo: apagar aí
-    tirava o bloqueio a um dono vivo. Por isso a recuperação corre uma de cada vez (`<lock>.rec`, O_CREAT|O_EXCL)
-    e só apaga se o lock ainda tem o mesmo pid morto (um lock com pid morto já ninguém larga nem recria)."""
-    if not _lock_obsoleto(lock):
-        return False
-    guarda = Path(f"{lock}.rec")
+def _tomar_guarda(guarda):
     try:
         os.close(os.open(guarda, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
     except (FileExistsError, PermissionError):
@@ -94,11 +86,24 @@ def _recuperar(lock):
         except OSError:
             pass
         return False
-    try:
-        return _apagar_se_morto(lock)
-    finally:
-        with suppress(OSError):  # falha: fica para a recuperação por idade
-            guarda.unlink(missing_ok=True)
+    return True
+
+
+def _recuperar(lock):
+    """Apaga o lock de um dono morto; True se apagou.
+
+    Entre ler o pid e saber que morreu, o dono pode ter largado o lock e outro processo criado um novo: apagar aí
+    tirava o bloqueio a um dono vivo. Por isso a recuperação corre uma de cada vez (`<lock>.rec`, O_CREAT|O_EXCL)
+    e só apaga se o lock ainda tem o mesmo pid morto (um lock com pid morto já ninguém larga nem recria)."""
+    guarda = Path(f"{lock}.rec")
+    apagado = False
+    if _lock_obsoleto(lock) and _tomar_guarda(guarda):
+        try:
+            apagado = _apagar_se_morto(lock)
+        finally:
+            with suppress(OSError):  # falha: fica para a recuperação por idade
+                guarda.unlink(missing_ok=True)
+    return apagado
 
 
 @contextmanager
