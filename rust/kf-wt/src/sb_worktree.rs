@@ -980,6 +980,12 @@ fn gates_check_opt<'a>(wt: &'a Path, slug: &'a str) -> Option<Box<GateCheck<'a>>
 fn clean(repo: &Path, slug: &str) -> R<String> {
     let root = main_root(repo)?;
     let name = resolve_name(&root, slug)?;
+    clean_name(&root, &name)
+}
+
+fn clean_name(root: &Path, name: &str) -> R<String> {
+    let root = root.to_path_buf();
+    let name = name.to_string();
     let wt = require_wt(&root, &name)?;
     if !git(&wt, &["status", "--porcelain"])?.is_empty() {
         return erro(format!("worktree sujo: {}; nada removido", wt.display()));
@@ -1122,7 +1128,7 @@ fn clean_all(repo: &Path, yes: bool, atual: Option<&Path>) -> R<Vec<String>> {
         ));
     } else if yes {
         for slug in alvo {
-            match clean(repo, &slug) {
+            match main_root(repo).and_then(|root| clean_name(&root, &slug)) {
                 Ok(s) => out.push(format!("{slug}: {s}")),
                 Err(e) => out.push(format!("{slug}: erro: {}", e.0)),
             }

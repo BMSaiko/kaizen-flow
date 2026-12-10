@@ -134,3 +134,41 @@ fn dated_slug_falls_back_to_the_mapped_worktree_when_no_sp_is_done() {
         dup.canonicalize().unwrap()
     );
 }
+
+#[test]
+fn clean_all_removes_worktree_whose_name_differs_from_its_dated_slug() {
+    let base = std::env::temp_dir().join(format!("kf-sb-worktree-cleanall-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let main = base.join("main");
+    std::fs::create_dir_all(main.join("scripts")).unwrap();
+    std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
+    git_init(&main);
+    let name = "infra-tokyo-horizon-theme-2026";
+    let wt = base.join("wt");
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            &format!("agent/{name}"),
+            wt.to_str().unwrap(),
+        ],
+    );
+    git(
+        &main,
+        &[
+            "config",
+            &format!("sbwt.{name}.slug"),
+            "infra-tokyo-horizon-theme-2026-12-06",
+        ],
+    );
+    let (out, err, rc) = kf(&main, &["sb-worktree", "clean-all", "--yes"]);
+    assert_eq!(rc, 0, "{err}");
+    assert!(
+        out.contains(&format!("{name}: agente '{name}' removido")),
+        "{out}"
+    );
+    assert!(!wt.exists());
+}
