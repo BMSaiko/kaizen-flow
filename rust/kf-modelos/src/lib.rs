@@ -872,21 +872,30 @@ pub fn local_pi_provider(locais: &Value, perfil: &str, servidos: &[String]) -> R
 /// Só http (Basalt é LAN); https/erro -> [] como no Python.
 pub fn local_listar(url: &str) -> Vec<String> {
     use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream};
+    use std::time::Duration;
     let Some(rest) = url.strip_prefix("http://") else {
         return Vec::new();
     };
+    // Python: `url.rstrip("/") + "/models"` — o caminho pedido é sempre o da URL + `/models`.
+    let rest = rest.trim_end_matches('/');
     let (authority, caminho) = match rest.find('/') {
-        Some(i) => (&rest[..i], &rest[i..]),
-        None => (rest, "/"),
+        Some(i) => (&rest[..i], format!("{}{}", &rest[i..], "/models")),
+        None => (rest, "/models".to_string()),
     };
     let (host, porta) = match authority.rsplit_once(':') {
         Some((h, p)) => (h, p.parse::<u16>().unwrap_or(80)),
         None => (authority, 80),
     };
     let host = host.trim_matches(|c| c == '[' || c == ']');
-    let Ok(mut stream) = std::net::TcpStream::connect((host, porta)) else {
+    let Ok(addr) = format!("{host}:{porta}").parse::<SocketAddr>() else {
         return Vec::new();
     };
+    // Timeout de 5 s como o `timeout=5.0` do Python: connect e leitura com prazo.
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_secs(5)) else {
+        return Vec::new();
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let req = format!(
         "GET {caminho} HTTP/1.1\r\nHost: {authority}\r\nAccept: */*\r\nConnection: close\r\n\r\n"
     );
@@ -1171,7 +1180,7 @@ fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, 
         std::fs::write(&pi_models, format!("{}\n", serde_json::to_string_pretty(&pim).unwrap_or_default()))
             .map_err(|e| e.to_string())?;
         return Ok((
-            format!("perfil local: {perfil} ({n} modelos no pi, {})", pi_models.display()),
+            format!("perfil local: {perfil} ({n} modelos no pi, {})\n", pi_models.display()),
             String::new(),
             0,
         ));
@@ -1269,6 +1278,56 @@ mod tests {
             vistas += 1;
         }
         assert_eq!(vistas, 4);
+    }
+
+    #[test]
+    fn local_listar_pedir_caminho_models() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { continue };
+                let mut req = Vec::new();
+                let mut buf = [0u8; 1024];
+                while let Ok(n) = s.read(&mut buf) {
+                    if n == 0 {
+                        break;
+                    }
+                    req.extend_from_slice(&buf[..n]);
+                    if req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        break;
+                    }
+                }
+                let req = String::from_utf8_lossy(&req);
+                let corpo = if req.starts_with("GET /models ") {
+                    r#"{"data":[{"id":"a"},{"id":"b"}]}"#
+                } else {
+                    r#"{"erro":"aqui so responde em /models"}"#
+                };
+                let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corpo}", corpo.len());
+            }
+        });
+        assert_eq!(local_listar(&format!("http://{addr}")), vec!["a".to_string(), "b".to_string()]);
+        assert_eq!(local_listar(&format!("http://{addr}/")), vec!["a".to_string(), "b".to_string()]);
+    }
+
+    #[test]
+    fn local_listar_sem_resposta_devolve_vazio_com_timeout() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { continue };
+                let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(30)));
+                let mut buf = [0u8; 1024];
+                let _ = std::io::Read::read(&mut s, &mut buf);
+                std::thread::sleep(std::time::Duration::from_secs(20));
+            }
+        });
+        let t0 = std::time::Instant::now();
+        assert!(local_listar(&format!("http://{addr}")).is_empty());
+        assert!(t0.elapsed() < std::time::Duration::from_secs(12), "sem timeout de 5 s como o Python");
     }
 
     #[test]

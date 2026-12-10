@@ -68,7 +68,11 @@ pub fn log_path() -> PathBuf {
 }
 
 pub fn clean_text(text: &str, limit: usize) -> String {
-    let text = secret_value().replace_all(text, REDACTED).into_owned();
+    // Superset de segurança: regras do secret_scan (github_pat_, bearer, AIza…, xoxs/xoxr) além das
+    // regexes de paridade Python `_SECRET_VALUE`; o Python não muda (restrição do SP: comportamento
+    // observável dos importadores), e as fixtures de paridade não disparam as regras extras.
+    let text = kf_core::secret_scan::redact(text, REDACTED);
+    let text = secret_value().replace_all(&text, REDACTED).into_owned();
     let text = assignment()
         .replace_all(&text, |caps: &regex::Captures| {
             let name = caps.get(1).map(|m| m.as_str()).unwrap_or("");
