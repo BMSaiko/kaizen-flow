@@ -104,6 +104,13 @@ fn snapshot(root: &Path) -> HashMap<String, String> {
     out
 }
 
+fn tempdir_isolado(base: Option<std::path::PathBuf>, caso: &str) -> Result<tempfile::TempDir, String> {
+    let base = base.ok_or_else(|| {
+        format!("caso '{caso}' com isolar:true sem base isolada (/tmp, /var/tmp)")
+    })?;
+    tempfile::tempdir_in(base).map_err(|e| format!("tempdir isolado: {e}"))
+}
+
 fn cwd_do_caso(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
     if case.cwd.is_empty() {
         return Ok(root.to_path_buf());
@@ -119,9 +126,9 @@ fn cwd_do_caso(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
 
 fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
     let tmp = if case.isolar {
-        kf_test::env_guard::tempdir_isolada()
+        tempdir_isolado(kf_test::env_guard::base_isolada(), &case.name)?
     } else {
-        tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))?
+        tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))? 
     };
     let root = tmp.path();
 
@@ -383,6 +390,12 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_tempdir_isolado_sem_base_devolve_erro_nomeado() {
+        let e = tempdir_isolado(None, "caso-x").unwrap_err();
+        assert!(e.contains("caso-x"), "{e}");
+    }
 
     #[test]
     fn test_caso_igual_passa() {
