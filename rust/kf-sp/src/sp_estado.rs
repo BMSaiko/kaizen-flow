@@ -5,7 +5,7 @@ use crate::painel_estado as pe;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip};
 use crate::sp_list::{collect, Sp};
-use crate::sp_report::{git_line, sp_root_of, toplevel};
+use crate::sp_report::{git_line, sp_root_of};
 use regex::Regex;
 use std::collections::HashSet;
 use std::path::Path;
@@ -528,8 +528,9 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     let Some(reference) = a.posicionais.first() else {
         return usage_error("falta o slug (ou --listar / --migrar)");
     };
-    let repo = toplevel()
-        .or_else(|| std::env::current_dir().ok())
+    let repo = std::env::current_dir()
+        .ok()
+        .and_then(|cwd| kf_wt::root::git_toplevel(&cwd))
         .unwrap_or_default();
     let out = estado(
         &sp_root_of(&repo),

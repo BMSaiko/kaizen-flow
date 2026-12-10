@@ -340,12 +340,6 @@ pub fn find<'a>(sps: &'a [Sp], reference: &str, project: &str) -> Vec<&'a Sp> {
     ok.into_iter().filter(|s| s.slug.contains(&base)).collect()
 }
 
-pub fn toplevel() -> Option<PathBuf> {
-    let cwd = std::env::current_dir().ok()?;
-    let top = git_line(&cwd, &["rev-parse", "--show-toplevel"]);
-    (!top.is_empty()).then(|| PathBuf::from(top))
-}
-
 pub fn repo_root() -> Option<PathBuf> {
     kf_wt::root::repo_root()
 }
@@ -399,7 +393,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let root = match a.get("root") {
         Some(r) => PathBuf::from(r),
-        None => match toplevel() {
+        None => match std::env::current_dir().ok().and_then(|cwd| kf_wt::root::git_toplevel(&cwd)) {
             Some(t) => t,
             None => {
                 return (
