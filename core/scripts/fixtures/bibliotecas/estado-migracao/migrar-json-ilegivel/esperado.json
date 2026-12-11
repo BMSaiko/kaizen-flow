@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado antigo ilegível: <raiz>/antigo.json (<det>); corrigir ou apagar à mão"
+    }
+  ],
+  "arvore": {
+    "antigo.json": "{ broken json"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "migração recusada: 2 sessões em curso passam o teto de 3 painéis"
+    }
+  ],
+  "arvore": {
+    "antigo.json": {
+      "sessoes": {
+        "sp-a": {},
+        "sp-b": {}
+      },
+      "inicio": "2026-12-01T09:00:00"
+    },
+    "fila-1/fila.json": {
+      "fila": "fila-1",
+      "programa": null,
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [
+        "sp-1"
+      ],
+      "criada": "2026-12-01T09:00:00"
+    },
+    "fila-1/sp-1.json": {
+      "slug": "sp-1",
+      "fila": "fila-1",
+      "estado": "a-correr",
+      "modelo": null,
+      "worktree": null,
+      "pane": null,
+      "inicio": "2026-12-10T08:00:00",
+      "fim": null,
+      "msg": null,
+      "atualizado": "2026-12-01T09:00:00",
+      "fase": null,
+      "pergunta": null
+    },
+    "fila-2/fila.json": {
+      "fila": "fila-2",
+      "programa": null,
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [
+        "sp-2"
+      ],
+      "criada": "2026-12-01T09:00:00"
+    },
+    "fila-2/sp-2.json": {
+      "slug": "sp-2",
+      "fila": "fila-2",
+      "estado": "a-correr",
+      "modelo": null,
+      "worktree": null,
+      "pane": null,
+      "inicio": "2026-12-10T08:00:00",
+      "fim": null,
+      "msg": null,
+      "atualizado": "2026-12-01T09:00:00",
+      "fase": null,
+      "pergunta": null
+    }
+  }
+}

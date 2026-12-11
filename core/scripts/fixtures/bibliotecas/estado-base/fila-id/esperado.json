@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": true,
+      "valor": "prog-x"
+    },
+    {
+      "ok": true,
+      "valor": "fila-20261211-100000"
+    },
+    {
+      "ok": true,
+      "valor": "fila-20261211-100000"
+    }
+  ],
+  "arvore": {}
+}

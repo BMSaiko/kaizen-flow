@@ -1,0 +1,19 @@
+{
+  "name": "01-consume-ok-apaga",
+  "args": ["--consume", "{root}/semente.txt"],
+  "files": {
+    "semente.txt": "s1\ns2\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/estado",
+    "HERDR_PANE_ID": "",
+    "WEZTERM_PANE": "",
+    "TMUX_PANE": ""
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "s1\ns2\n\n",
+    "touched": ["semente.txt"]
+  }
+}

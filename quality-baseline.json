@@ -23,10 +23,6 @@
  "core/scripts/handoff_pane.py": {
   "PLR0913": 3
  },
- "core/scripts/handoff_spawn.py": {
-  "PLR0913": 2,
-  "mypy": 1
- },
  "core/scripts/kf_errlog.py": {
   "PLR0913": 1
  },
@@ -37,20 +33,6 @@
  },
  "core/scripts/painel_backend.py": {
   "PLR0913": 1
- },
- "core/scripts/sp-autor.py": {
-  "PLR0911": 1,
-  "PLR0913": 2,
-  "mypy": 1
- },
- "core/scripts/sp_painel_estado.py": {
-  "PLR0913": 2
- },
- "core/scripts/test_herdr_spike_agent.py": {
-  "mypy": 3
- },
- "core/scripts/test_sp_cobertura_diff.py": {
-  "mypy": 3
  },
  "tests/cli-hardening.test.js": {
   "no-regex-spaces": 1,

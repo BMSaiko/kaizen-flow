@@ -1,0 +1,41 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "slug desconhecido: sp-z (nenhuma fila o regista)"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "slug desconhecido: sp-z (nenhuma fila o regista)"
+    }
+  ],
+  "arvore": {
+    "fila-a/fila.json": {
+      "fila": "fila-a",
+      "programa": null,
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [
+        "sp-x"
+      ],
+      "criada": "2026-12-01T09:00:00"
+    },
+    "fila-a/sp-x.json": {
+      "slug": "sp-x",
+      "fila": "fila-a",
+      "estado": "pendente",
+      "modelo": null,
+      "worktree": null,
+      "pane": null,
+      "inicio": null,
+      "fim": null,
+      "msg": null,
+      "atualizado": "2026-12-01T09:00:00",
+      "fase": null,
+      "pergunta": null
+    }
+  }
+}

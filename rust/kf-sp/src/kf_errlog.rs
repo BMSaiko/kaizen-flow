@@ -205,10 +205,20 @@ fn last_line(text: &str) -> String {
 }
 
 pub fn wrap(script: &str, args: &[String], result: (String, String, i32)) -> (String, String, i32) {
+    wrap_at(&log_path(), script, args, result)
+}
+
+pub fn wrap_at(
+    path: &std::path::Path,
+    script: &str,
+    args: &[String],
+    result: (String, String, i32),
+) -> (String, String, i32) {
     let (out, err, rc) = result;
     if rc != 0 {
         let last = last_line(&err);
-        register(
+        register_at(
+            path,
             script,
             if last.is_empty() {
                 format!("rc={rc}")
@@ -218,6 +228,8 @@ pub fn wrap(script: &str, args: &[String], result: (String, String, i32)) -> (St
             .as_str(),
             Some(rc),
             args,
+            None,
+            None,
         );
     }
     (out, err, rc)
@@ -272,5 +284,26 @@ mod tests {
             vistas += 1;
         }
         assert!(vistas >= 10, "só {vistas} fixtures vistas");
+    }
+
+    #[test]
+    fn wrap_regista_falha_e_preserva_rc() {
+        let log = std::env::temp_dir().join(format!("kf-errlog-wrap-{}.jsonl", std::process::id()));
+        let _ = std::fs::remove_file(&log);
+        let args = vec!["--x".to_string()];
+        let (out, err, rc) =
+            wrap_at(&log, "sp-teste", &args, ("o".to_string(), "erro: boom".to_string(), 2));
+        assert_eq!((out.as_str(), err.as_str(), rc), ("o", "erro: boom", 2));
+        let texto = std::fs::read_to_string(&log).unwrap();
+        let linha: Value = serde_json::from_str(texto.lines().next().unwrap()).unwrap();
+        assert_eq!(linha["script"], "sp-teste");
+        assert_eq!(linha["rc"], json!(2));
+        assert_eq!(linha["args"], json!(["--x"]));
+        assert_eq!(linha["mensagem"], "erro: boom");
+        let (_, _, rc0) =
+            wrap_at(&log, "sp-teste", &args, ("o".to_string(), String::new(), 0));
+        assert_eq!(rc0, 0);
+        assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 1);
+        let _ = std::fs::remove_file(&log);
     }
 }

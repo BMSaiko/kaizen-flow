@@ -1,0 +1,19 @@
+{
+  "name": "09-fechar-sem-estado-nada",
+  "args": ["--fechar", "proj-x-2026-11-11"],
+  "files": {
+    "home/.keep": ""
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/estado",
+    "HERDR_PANE_ID": "",
+    "WEZTERM_PANE": "",
+    "TMUX_PANE": ""
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "sp-autor-proj-x-2026-11-11 · fechar · nada\n",
+    "touched": []
+  }
+}

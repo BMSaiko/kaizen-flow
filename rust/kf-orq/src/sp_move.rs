@@ -247,13 +247,8 @@ fn move_proofs(sp: &Sp, dst: &Path) -> Res<usize> {
 }
 
 fn record_metrics(env: &Env, dst: &Path) -> String {
-    let script = env.repo.join("scripts").join("sp-metricas.py");
-    if !script.is_file() {
-        return String::new();
-    }
-    match Command::new("python3")
-        .arg("-I")
-        .arg(&script)
+    match Command::new(kf_bin())
+        .arg("sp-metricas")
         .arg(dst)
         .current_dir(&env.repo)
         .output()

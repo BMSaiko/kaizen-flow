@@ -88,3 +88,83 @@ def test_qualidade_perfil_limpa_e_defeitos(tmp_path):
     assert cfg.qualidade(tmp_path) == {"bloqueantes": ["a", "b"], "consultivos": ["c"], "fases": ["review"]}
     (tmp_path / "kaizen.config.json").write_text(json.dumps({"qualidade": {"consultivos": ["c"]}}))
     assert cfg.qualidade(tmp_path) == {"bloqueantes": [], "consultivos": ["c"], "fases": ["auditar", "review"]}
+
+
+def test_user_name_defeito_e_config(tmp_path):
+    assert cfg.user_name(tmp_path) == "user"
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"userName": " BMS "}))
+    assert cfg.user_name(tmp_path) == " BMS "
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"userName": "  "}))
+    assert cfg.user_name(tmp_path) == "user"
+
+
+def test_cobertura_diff_valido_ou_defeito(tmp_path):
+    assert cfg.cobertura_diff(tmp_path) == 85
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"qualidade": {"coberturaDiff": 90}}))
+    assert cfg.cobertura_diff(tmp_path) == 90.0
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"qualidade": {"coberturaDiff": "x"}}))
+    assert cfg.cobertura_diff(tmp_path) == 85
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"qualidade": "x"}))
+    assert cfg.cobertura_diff(tmp_path) == 85
+
+
+def test_orcamento_ausente_e_valores(tmp_path):
+    assert cfg.orcamento(tmp_path) is None
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"orcamento": "x"}))
+    assert cfg.orcamento(tmp_path) is None
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"orcamento": {"spUsd": 2.5, "diaUsd": 10, "falhasSeguidas": 5}}))
+    assert cfg.orcamento(tmp_path) == {"spUsd": 2.5, "diaUsd": 10.0, "falhasSeguidas": 5}
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"orcamento": {"spUsd": "x", "diaUsd": -1, "falhasSeguidas": 0}}))
+    assert cfg.orcamento(tmp_path) == {"spUsd": None, "diaUsd": None, "falhasSeguidas": 3}
+
+
+def test_protected_files_defeito_e_lista(tmp_path):
+    assert cfg.protected_files(tmp_path) == list(cfg.PROTEGIDOS_DEFEITO)
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"protectedFiles": ["A.md", " B.md ", "c\\d.md", "", 3]}))
+    assert cfg.protected_files(tmp_path) == ["A.md", "B.md", "c/d.md"]
+
+
+def test_hooks_sem_ficheiro_ou_ilegivel(tmp_path):
+    assert cfg.hooks(tmp_path) == []
+    (tmp_path / "kaizen-hooks.json").write_text("{not json")
+    assert cfg.hooks(tmp_path) == []
+    (tmp_path / "kaizen-hooks.json").write_text("[]")
+    assert cfg.hooks(tmp_path) == []
+    (tmp_path / "kaizen-hooks.json").write_text(json.dumps({"hooks": "x"}))
+    assert cfg.hooks(tmp_path) == []
+
+
+def test_hooks_validos_e_descarte(tmp_path):
+    hooks = [
+        {"event": "michi.commit", "cmd": "kf hooks fire"},
+        {"event": "evento-desconhecido", "cmd": "x"},
+        {"event": "michi.closed", "cmd": "  "},
+        {"event": "sp.created", "cmd": "x", "modo": "alien"},
+        {"event": "sp.created", "cmd": "x", "timeout": True},
+        {"event": "sp.created", "cmd": "x", "timeout": 0},
+        {"event": "sp.created", "cmd": "x", "if": "x"},
+        {"event": "sp.created", "cmd": "x", "enabled": False},
+        "lixo",
+        {"event": "michi.phase.end", "cmd": "kf hooks fire michi", "modo": "bloqueante", "timeout": 5, "if": {"fase": "da"}},
+    ]
+    (tmp_path / "kaizen-hooks.json").write_text(json.dumps({"hooks": hooks}))
+    assert cfg.hooks(tmp_path) == [
+        {"event": "michi.commit", "cmd": "kf hooks fire", "modo": "informativo", "timeout": 10, "if": {}},
+        {"event": "michi.phase.end", "cmd": "kf hooks fire michi", "modo": "bloqueante", "timeout": 5, "if": {"fase": "da"}},
+    ]
+
+
+def test_destino_e_autorizacoes_por_projeto(tmp_path):
+    assert cfg.destino(tmp_path, "kaizenflow") == "kaizen-flow"
+    assert cfg.destino(tmp_path, "desconhecido") == "vault"
+    assert cfg.autorizacoes(tmp_path, "atlas") == {"commit": "auto", "push": "auto", "pr": "auto", "merge": "nunca"}
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"destinos": {"atlas": "vault", "x": "lixo"}}))
+    assert cfg.destino(tmp_path, "atlas") == "vault"
+    assert cfg.destino(tmp_path, "x") == "vault"
+
+
+def test_desenvolvimento_sobreposicoes_validas(tmp_path):
+    _dev(tmp_path, metodo="worktree-pr", ramo_principal="trunk", pr_vigia=False, pr_merge="pergunta", merge_estrategia="merge")
+    d = cfg.desenvolvimento(tmp_path)
+    assert d["ramo_principal"] == "trunk" and d["pr_vigia"] is False
+    assert d["pr_merge"] == "pergunta" and d["merge_estrategia"] == "merge"

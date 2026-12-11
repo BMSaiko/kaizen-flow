@@ -109,7 +109,6 @@ fn review(
         kind: "codigo",
         only,
         models: &models,
-        scripts: SCRIPTS,
         root: Some(root),
         stat: &stat,
         origin: (None, None),
@@ -160,7 +159,6 @@ fn golden_prompt() {
         Path::new("proj-algo-2026-11-11.md"),
         "/g/s.md",
         "/g/a.md",
-        SCRIPTS,
     );
     assert_eq!(got, golden("prompt.txt"));
 }
@@ -172,7 +170,6 @@ fn golden_command_and_warning() {
         "claude-sonnet-5-5",
         Path::new("/nonexistent-golden/ach.md"),
         &e.models(),
-        SCRIPTS,
     )
     .unwrap();
     let want: serde_json::Value = serde_json::from_str(&golden("comando.json")).unwrap();
@@ -182,7 +179,6 @@ fn golden_command_and_warning() {
         "claude-fable-5-2",
         Path::new("/nonexistent-golden/ach.md"),
         &e.models(),
-        SCRIPTS,
     )
     .unwrap();
     let want: serde_json::Value = serde_json::from_str(&golden("comando_igual.json")).unwrap();
@@ -209,7 +205,7 @@ fn command_exhausted_chain_warns_not_independent() {
         r#"{"papeis":{"revisor":{"model":"claude-fable-5-2","effort":"low"}}}"#,
     )
     .unwrap();
-    let (cmd, warn) = sr::command("claude-fable-5-2", Path::new("/x/a.md"), &p, SCRIPTS).unwrap();
+    let (cmd, warn) = sr::command("claude-fable-5-2", Path::new("/x/a.md"), &p).unwrap();
     assert_eq!(cmd[2], "claude-fable-5-2");
     assert!(warn.unwrap().contains("não independente"));
 }
@@ -221,7 +217,6 @@ fn command_is_read_only_except_achados() {
         "claude-sonnet-5-5",
         Path::new("/x/ach.md"),
         &e.models(),
-        SCRIPTS,
     )
     .unwrap();
     let from = cmd.iter().position(|c| c == "--allowedTools").unwrap();
@@ -245,21 +240,9 @@ fn seed_has_sections_and_no_others() {
 
 #[test]
 fn prompt_is_one_line_and_closes_with_atual() {
-    let t = sr::prompt(Path::new("sp/x.md"), "s.md", "a.md", SCRIPTS);
+    let t = sr::prompt(Path::new("sp/x.md"), "s.md", "a.md");
     assert!(!t.contains('\n') && !t.contains("Agent"));
     assert!(t.contains("--papel revisor --atual") && t.contains("kf sp-estado revisor-x done"));
-}
-
-#[test]
-fn py_script_quotes_spaces() {
-    assert_eq!(
-        sr::py_script("sp-autor.py", "C:/Meu Vault/scripts"),
-        "python -I \"C:/Meu Vault/scripts/sp-autor.py\""
-    );
-    assert_eq!(
-        sr::py_script("sp-autor.py", "C:/vault/scripts"),
-        "python -I C:/vault/scripts/sp-autor.py"
-    );
 }
 
 #[test]
@@ -412,7 +395,6 @@ fn wait_heartbeat_logs_progress() {
 fn run_cli(e: &Env, args: &[&str]) -> (i32, String, String) {
     let models = e.models();
     let ctx = sr::Ctx {
-        scripts: SCRIPTS.into(),
         models: models.clone(),
         stat: &stat,
         root: Some(e.root()),

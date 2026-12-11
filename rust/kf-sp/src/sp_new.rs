@@ -953,7 +953,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         }
     }
     err.push_str(&format!(
-        "modelo sp-autor (painel sp-autor.py que preenche o SP): {}\n",
+        "modelo sp-autor (painel kf sp-autor que preenche o SP): {}\n",
         modelo_sp_autor(&repo)
     ));
     (format!("{}\n", path.display()), err, 0)

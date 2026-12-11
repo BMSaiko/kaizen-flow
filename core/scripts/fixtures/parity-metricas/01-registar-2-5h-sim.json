@@ -1,0 +1,23 @@
+{
+  "name": "01-registar-2-5h-sim",
+  "args": [
+    "vault/sp/Doing/abc-2026-10-01.md"
+  ],
+  "files": {
+    "knowledge/infra/reports/.keep": "",
+    "vault/sp/Doing/abc-2026-10-01.md": "---\nslug: abc\nproject: atlas\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T12:30:00Z\ngates_tentativas: 1\n---\n# Super Prompt - abc\n\n## 1. Role\nÉs o agente.\n\n- reflect: sem patch\n- reflect: patch x\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_ERRLOG": "/tmp/kf-parity-metricas-errlog.jsonl"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "métricas: <raiz>/knowledge/infra/reports/sp-metricas.md\n",
+    "ficheiros": {
+      "knowledge/infra/reports/.keep": "",
+      "knowledge/infra/reports/sp-metricas.md": "23204dc3a974726963617320706f722053500a0a7c2064617461207c2070726f6a65746f207c20736c7567207c20686f726173207c20637573746f20555344207c207265666c65637473207c20676174657320c3a02031c2aa207c0a7c2d2d2d7c2d2d2d7c2d2d2d7c2d2d2d7c2d2d2d7c2d2d2d7c2d2d2d7c0a7c20323032362d31302d3031207c2061746c6173207c20616263207c20322e35207c20302e3030207c2032207c2073696d207c0a",
+      "vault/sp/Doing/abc-2026-10-01.md": "2d2d2d0a736c75673a206162630a70726f6a6563743a2061746c61730a637265617465643a20323032362d31302d30315431303a30303a30305a0a757064617465643a20323032362d31302d30315431323a33303a30305a0a67617465735f74656e746174697661733a20310a2d2d2d0a232053757065722050726f6d7074202d206162630a0a232320312e20526f6c650ac38973206f206167656e74652e0a0a2d207265666c6563743a2073656d2070617463680a2d207265666c6563743a20706174636820780a"
+    }
+  }
+}

@@ -414,3 +414,19 @@ def test_escolher_por_config_explicito_ignora_a_chave(tmp_path):
     (tmp_path / "kaizen.config.json").write_text(json.dumps({"painelBackend": "tmux"}), encoding="utf-8")
     b = pb.escolher_por_config("herdr", tmp_path, env={}, which=lambda n: "/bin/" + n)
     assert b.nome == "herdr"
+
+
+def test_ler_json_le_ficheiro_valido(tmp_path):
+    f = tmp_path / "x.json"
+    f.write_text(json.dumps({"a": 1}), encoding="utf-8")
+    assert pb.ler_json(f) == {"a": 1}
+
+
+def test_ler_json_em_falta_devolve_defeito(tmp_path):
+    assert pb.ler_json(tmp_path / "nao-existe.json", defeito={}) == {}
+
+
+def test_ler_json_invalido_devolve_defeito(tmp_path):
+    f = tmp_path / "ruim.json"
+    f.write_text("{lixo", encoding="utf-8")
+    assert pb.ler_json(f, defeito=None) is None

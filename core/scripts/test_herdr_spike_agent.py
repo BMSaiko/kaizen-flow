@@ -3,6 +3,7 @@ import pathlib
 
 _p = pathlib.Path(__file__).with_name("herdr-spike-agent.py")
 _s = importlib.util.spec_from_file_location("herdr_spike_agent", _p)
+assert _s is not None and _s.loader is not None
 m = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(m)
 

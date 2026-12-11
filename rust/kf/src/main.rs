@@ -31,6 +31,8 @@ const COMANDOS: &[&str] = &[
     "sp-journal",
     "sp-preflight",
     "sp-resume",
+    "sp-metricas",
+    "sp-cobertura-diff",
     "pane",
     "term-ls",
     "sp-fechar",
@@ -79,6 +81,7 @@ const COMANDOS: &[&str] = &[
     "handoff-resume",
     "handoff",
     "sp-handoff",
+    "sp-autor",
     "ronda-handoff",
     "michi-handoff-auto",
     "phase-guard",
@@ -281,6 +284,18 @@ fn main() -> ExitCode {
         }
         Some("sp-resume") => {
             let (out, err, rc) = kf_sp::sp_resume::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("sp-metricas") => {
+            let (out, err, rc) = kf_sp::sp_metricas::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("sp-cobertura-diff") => {
+            let (out, err, rc) = kf_sp::sp_cobertura_diff::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -525,7 +540,7 @@ fn main() -> ExitCode {
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
-            | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "wez",
+            | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wez",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

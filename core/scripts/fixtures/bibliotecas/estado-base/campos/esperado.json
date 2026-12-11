@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": true,
+      "valor": {
+        "modelo": "sonnet",
+        "retoma_em": null
+      }
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "campo desconhecido: mau (válidos: modelo, worktree, pane, nome, fase, pergunta, origem_titulo, origem_pane, aviso, motivo, retoma_em)"
+    }
+  ],
+  "arvore": {}
+}

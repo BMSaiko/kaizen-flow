@@ -1,0 +1,19 @@
+{
+  "name": "05-lote-dry-run",
+  "args": ["--lote", "{root}/m.txt", "--dry-run"],
+  "files": {
+    "m.txt": "a-1.md|s1.txt\n# comentario\nb-2.md|s2.txt\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/estado",
+    "HERDR_PANE_ID": "",
+    "WEZTERM_PANE": "",
+    "TMUX_PANE": ""
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "1. sp-autor a-1\n2. sp-autor b-2\n",
+    "touched": []
+  }
+}

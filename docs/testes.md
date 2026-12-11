@@ -78,7 +78,7 @@ Com a regra ativa, o merge só é possível com `quality` verde: `kf pr-fechar` 
 
 ## Cobertura do diff
 
-O limiar global não diz se as linhas **alteradas** estão testadas. `python core/scripts/sp-cobertura-diff.py --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `kf auditar added-lines`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage.py ou `coverage/python.xml` do CI) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam. Não altera os limiares globais.
+O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobertura-diff --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `kf auditar added-lines`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage.py ou `coverage/python.xml` do CI) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam. Não altera os limiares globais.
 
 ## Tipos e complexidade (ratchet)
 
@@ -87,10 +87,10 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `python cor
 ## Testes de falha e propriedades
 
 - Fixtures de injeção em `core/scripts/conftest.py`: `relogio` e `tempo_falso` (relógio controlado), `falha_replace` (`os.replace` falha N vezes e depois passa); cada uma tem teste-sentinela.
-- Propriedades Hypothesis em `core/scripts/test_propriedades.py` (checkpoint/journal, estado corrompido, locks), perfil `kaizen` determinístico (`derandomize=True`). Contraexemplo = bug: correção mínima no módulo dono + EC no catálogo.
-- Fault injection em `core/scripts/test_falha_journal_disco.py` (sinais, disco cheio, quarentena, cauda truncada, `.rec` morto, unlink preso, heartbeat) e performance em `test_falha_performance.py` (checkpoint < 200 ms, pré-voo < 2 s, mediana de 5).
+- Propriedades Hypothesis (checkpoint/journal, estado corrompido, locks) portadas para `kf-sp` (cargo, bytes arbitrários e truncagens); contraexemplo = bug: correção mínima no módulo dono + EC no catálogo.
+- Fault injection (sinais, disco cheio, quarentena, cauda truncada, `.rec` morto, unlink preso, heartbeat) e medições de checkpoint/pré-voo portadas para `kf-sp` (cargo).
 - Nome do teste com o EC que garante (`test_ec_NNN_...`); confirmar o ID no catálogo antes de o escrever.
-- Cobertura de linhas ≥ 90 % nos módulos de erro/retoma (`sp_disco`, `kf_erros` (Python) e `sp_journal`, `sp-resume`, `sp-preflight` (cargo, kf-sp)); o bloco Windows de `sp_disco.pid_vivo` não corre no Linux.
+- Cobertura de linhas ≥ 90 % nos módulos de erro/retoma (`kf-disco`, `kf_erros` (Python) e `sp_journal`, `sp-resume`, `sp-preflight` (cargo, kf-sp)); o bloco Windows de `pid_vivo` do `kf-disco` não corre no Linux.
 - fast-check (Node): sem alvo. O CLI Node só copia ficheiros (`init`, `sync`) e invoca Python; o estado (journal, checkpoint, locks) vive em Python e é coberto pelo Hypothesis.
 
 ## Correr localmente
@@ -110,10 +110,7 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 |---|---|
 | `doc-list.py` | `test_doc_list.py` |
 | `handoff_pane.py` | `test_handoff_pane.py` (argv, backend, prompt; sem painéis reais) |
-| `sp_testlib.py` | módulo auxiliar de testes de SP (mantido) |
 | `handoff_spawn.py` | `test_handoff_spawn.py` (`run`/`sleep` falsos; só primitivas de painel — o `spawn` de SPs é coberto por `rust/kf-vault/src/cmd/handoff_spawn.rs`) |
-| `sp_painel_estado.py` | `test_sp_painel_estado.py` (estado por fila e por SP, `kf sp-estado` com estado, `--listar`, `--migrar`) |
-| `sp-autor.py` | `test_sp_autor_painel.py` |
 | `handoff_pane.py` (socket) | `test_handoff_socket.py` (socket do WezTerm morto, painel inexistente; `run` injetado) |
 | `context-guard.py` | hook do vault; o teste (`test_context_guard.py`; a caracterização em K é `test_context_guard_carac.py`) fica no vault porque afirma textos em português |
 

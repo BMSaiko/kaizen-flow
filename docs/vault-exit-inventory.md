@@ -30,7 +30,7 @@ Commands the vault hooks, skills and scripts call, and whether the PATH `kf` ans
 
 ## Python scripts still called by skills
 
-`sp-metricas` (core `sp-metricas.py`), `reflect-gaps` and `test-fast` (vault-only, no core copy). Everything else previously listed here — `sp-gates`, `sp-new`, `sp-resume`, `sp-aprovar`, `sp-execucao`, `sp-preflight`, `sp-provas`, `sp-organize`, `sp-fechar`, `sp_journal`, `tab-title`, `auditar`, `loop_estado` — is answered by a `kf` command.
+`reflect-gaps` and `test-fast` (vault-only, no core copy). Everything else previously listed here — `sp-gates`, `sp-new`, `sp-resume`, `sp-aprovar`, `sp-execucao`, `sp-preflight`, `sp-provas`, `sp-organize`, `sp-fechar`, `sp_journal`, `tab-title`, `auditar`, `loop_estado`, `sp-metricas` — is answered by a `kf` command.
 
 ## Broken symlinks in vault `scripts/`
 
@@ -42,4 +42,4 @@ Seven links pointed at files removed from the clone: `sp-list.py`, `sp_indice.py
 
 ## Remaining port list
 
-`doc-ops` and `sp-metricas` (python in `core/`, no `kf` command), `reflect-gaps` and `test-fast` (python only in the vault).
+`doc-ops` (python in `core/`, no `kf` command), `reflect-gaps` and `test-fast` (python only in the vault).

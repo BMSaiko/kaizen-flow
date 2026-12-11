@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado antigo já migrado: a fila prog-m existe"
+    }
+  ],
+  "arvore": {
+    "antigo.json": {
+      "sessoes": {},
+      "programa": "prog-m",
+      "inicio": "2026-12-01T09:00:00"
+    },
+    "prog-m/fila.json": {
+      "fila": "prog-m",
+      "programa": "prog-m",
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [],
+      "criada": "2026-12-01T09:00:00"
+    }
+  }
+}

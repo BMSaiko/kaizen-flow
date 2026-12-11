@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "slug inválido: 'NUL' (nome reservado no Windows)"
+    }
+  ],
+  "arvore": {
+    "antigo.json": {
+      "sessoes": {
+        "NUL": {}
+      }
+    }
+  }
+}

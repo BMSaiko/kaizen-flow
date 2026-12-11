@@ -1,0 +1,23 @@
+{
+  "agora": "2026-12-11T10:00:00",
+  "ops": [
+    {
+      "fn": "slug",
+      "args": {
+        "valor": "fila"
+      }
+    },
+    {
+      "fn": "slug",
+      "args": {
+        "valor": "FILA"
+      }
+    },
+    {
+      "fn": "slug",
+      "args": {
+        "valor": "sp-x"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "04-uso-sem-args",
+  "args": [],
+  "files": {
+    "home/.keep": ""
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_ERRLOG": "/tmp/kf-parity-metricas-errlog.jsonl"
+  },
+  "golden": {
+    "rc": 2,
+    "stdout": "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª.\nCusto: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas: 1` no frontmatter (senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\nrc: 0 ok, 2 erro de uso\n\n",
+    "ficheiros": {
+      "home/.keep": ""
+    }
+  }
+}

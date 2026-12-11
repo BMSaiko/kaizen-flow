@@ -20,3 +20,5 @@ A fábrica (`/factory`, `kf_factory.py`, `VISION.md`, `sp-visao`/`sp-decompor`) 
 
 ## Rever quando
 Volver a haver mais SPs em paralelo do que o BMS lança à mão, ou um modo «fila» voltar a ser pedido explicitamente — então reabrir como decisão nova (o histórico está no ADR 0004 e no git), não como restauro.
+
+> Nota posterior (SP `kaizenflow-rust-ciclo-sp`): `sp_painel_estado.py` foi portado para Rust (crate `kf-sp`) e removido; os itens 4 e 5 ficam históricos quanto a esse ficheiro.

@@ -56,23 +56,6 @@ def test_spike_herdr_e_servidor_usam_o_ponto_unico(monkeypatch, capsys):
     capsys.readouterr()
 
 
-def test_sp_metricas_frontmatter_usa_o_ponto_unico(monkeypatch):
-    m = _carregar("sp-metricas")
-    chamadas = []
-    monkeypatch.setenv("KF_BIN", "/bin/kf")
-    monkeypatch.setattr(m, "run_hidden", _fake_run(chamadas, '{"valor": {"slug": "abc"}}'))
-    assert m._frontmatter("/tmp/abc.md") == {"slug": "abc"}
-    assert chamadas[0][0][0][:3] == ["/bin/kf", "engine", "frontmatter"]
-    assert chamadas[0][1]["capture_output"] is True and chamadas[0][1]["text"] is True
-
-
-def test_sp_metricas_nao_chama_subprocess_direto():
-    for nome in ("sp-metricas",):
-        fonte = Path(__file__).with_name(nome + ".py").read_text(encoding="utf-8")
-        assert "subprocess." not in fonte, nome
-        assert "run_hidden(" in fonte, nome
-
-
 def test_ds_verify_arrancar_parar_e_executar_usam_o_ponto_unico(monkeypatch, tmp_path):
     dsv = _carregar("ds-verify")
     chamadas, pops = [], []
