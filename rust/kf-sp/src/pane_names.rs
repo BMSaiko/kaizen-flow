@@ -437,6 +437,34 @@ mod tests {
     }
 
     #[test]
+    fn atomic_write_leaves_only_the_file() {
+        let d = tmp("atomic");
+        register(&reg("sp-a", "1", "/wt", &d)).unwrap();
+        let files: Vec<String> = fs::read_dir(&d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(files, vec![FILE.to_string()]);
+        serde_json::from_str::<Value>(&fs::read_to_string(d.join(FILE)).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn dead_ref_does_not_resolve() {
+        let d = tmp("deadref");
+        register(&reg("sp-a", "7", "/wt", &d)).unwrap();
+        let alive = vec!["8".to_string()];
+        assert_eq!(pane_of_ref("sp-a", Some(&alive), Some(&d)).unwrap(), "sp-a");
+    }
+
+    #[test]
+    fn reregister_same_pane_is_idempotent() {
+        let d = tmp("idem");
+        register(&reg("sp-a", "1", "/wt", &d)).unwrap();
+        register(&reg("sp-a", "1", "/wt", &d)).unwrap();
+        assert_eq!(list(None, Some(&d)).unwrap().len(), 1);
+    }
+
+    #[test]
     fn detect_main_registers_and_keeps_live_one() {
         let d = tmp("detect");
         let cwds = vec![

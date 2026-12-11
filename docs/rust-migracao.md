@@ -62,7 +62,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `kf_erros.py` | rust | d832145bf5180e1ee345cd313398e86306e2b165f169a13dda57f8a8619b3cef | portado em `kf-sp::kf_erros`; paridade: fixtures `bibliotecas/erros/` (14 casos) + `fixtures_iguais_ao_esperado_do_python`; `.py` mantido até CI verde |
 | `kf_ponte.py` | python |  | ponte Python → `kf` (JSON v1, fallback); fica em Python |
 | `kf_guard.py` | rust | 81b36e4c14f454beb1da5892e3197ae93a92325a3c09265429b5f67e896e0545 | portado em `kf guard` (crate `kf-guard`, hook stdin + `diff`; paridade 42 casos de hook e 6 de diff: rc, stderr, log; `gh` falso no PATH); `.py` removido, só `kf` (adapter PreToolUse chama `kf guard` direto, sem shim nem fallback) |
-| `kf_nomes.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-paineis-handoff-2026-11-30` (ADR 0014); sem CLI, importada por 4 módulos de painéis; sem `KF_RS` |
+| `kf_nomes.py` | rust | 1dfa2f5ebdcfe0d5ef170ca9ac22a90799065f8f4caf62b1b7ba1476c53049b4 | portado em `kf-sp::pane_names` (SP `kaizenflow-rust-paineis-handoff-2026-11-30`, ADR 0014); paridade: 9 testes cargo cobrem os 24 do `test_kf_nomes.py` (nomes/colisões, registo/resolução/remoção, `kaizen` reservado, poda, ficheiro corrompido, `detect_main`, escrita atómica, ref morta, idempotência); sem importadores `.py` restantes; `.py` removido após CI verde |
 | `kf_quality.py` | python |  |  |
 | `kf_rust_latencia.py` | python |  | ferramenta de medição (py vs kf), fica em Python |
 | `kf_rust_metricas.py` | python |  | ferramenta de medição da migração, fica em Python |
