@@ -5,7 +5,6 @@ core/scripts/open-doc.py
 # dívida declarada (tocado sem ser strict; remover quando passar a strict)
 ~core/scripts/conftest.py
 ~core/scripts/painel_backend.py
-~core/scripts/loop_estado.py
 ~core/scripts/kf_errlog.py
 ~core/scripts/handoff_pane.py
 core/scripts/kf_guard.py
@@ -21,7 +20,6 @@ core/scripts/kf_rust_latencia.py
 core/scripts/kf_rust_metricas.py
 core/scripts/kf_ship_testes_guard.py
 core/scripts/kf_erros.py
-core/scripts/kf_nomes.py
 core/scripts/ds-verify.py
 core/scripts/herdr-spike-agent.py
 core/scripts/kaizen_loader.py
