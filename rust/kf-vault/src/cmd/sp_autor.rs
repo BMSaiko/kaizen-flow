@@ -1,7 +1,3 @@
-//! `kf sp-autor`: preenche um SP vazio num painel `sp-autor` (sem `Agent`): modelo do papel,
-//! semente efémera, estado em ficheiro. Referência: `scripts/sp-autor.py`.
-//! rc 0 painel aberto (ou dry-run / consume ok) · 1 erro · 2 sem vaga (pendente).
-
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
@@ -281,7 +277,6 @@ pub fn lote(
     models: &Path,
     cwd: &str,
     root: Option<&Path>,
-    _caixa: Option<&Path>,
     io: &mut dyn Io,
     sleep: &mut dyn FnMut(f64),
     out: &mut dyn FnMut(String),
@@ -490,7 +485,7 @@ pub fn execute(argv: &[String], ctx: &mut Ctx, out: &mut String, err: &mut Strin
         return 0;
     }
 
-    match run_inner(&a, &models, &cwd, ctx, root, caixa, &env, out, err) {
+    match run_inner(&a, &models, &cwd, ctx, root, &env, out, err) {
         Ok(rc) => rc,
         Err(e) => {
             err.push_str(&format!("erro: {e}\n"));
@@ -536,7 +531,6 @@ fn run_inner(
     cwd: &str,
     ctx: &mut Ctx,
     root: Option<&Path>,
-    caixa: Option<&Path>,
     env: &dyn Fn(&str) -> Option<String>,
     out: &mut String,
     err: &mut String,
@@ -576,10 +570,9 @@ fn run_inner(
             models,
             cwd,
             root,
-            caixa,
             io,
             &mut sleep_fn,
-            &mut |l| out.push_str(&l),
+            &mut |l| out.push_str(&format!("{l}\n")),
             INTERVALO,
             a.max_espera,
         )?;

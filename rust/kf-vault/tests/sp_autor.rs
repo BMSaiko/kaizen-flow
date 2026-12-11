@@ -684,7 +684,6 @@ fn lote_um_de_cada_vez_e_espera_pelo_fim() {
         &e.models(),
         &e.cwd(),
         Some(&root),
-        None,
         &mut io,
         &mut sleep,
         &mut |l| saidas.push(l),
@@ -723,7 +722,6 @@ fn lote_painel_falhado_nao_para_o_lote() {
         &e.models(),
         &e.cwd(),
         Some(&e.root()),
-        None,
         &mut io,
         &mut |_| {},
         &mut |_| {},
@@ -749,7 +747,6 @@ fn lote_tempo_esgotado() {
         &e.models(),
         &e.cwd(),
         Some(&e.root()),
-        None,
         &mut io,
         &mut |_| {},
         &mut |_| {},
@@ -786,7 +783,6 @@ fn lote_sem_vaga_volta_a_tentar_ate_lancar() {
         &e.models(),
         &e.cwd(),
         Some(&root),
-        None,
         &mut io,
         &mut sleep,
         &mut |_| {},
@@ -814,7 +810,6 @@ fn lote_sem_vaga_desiste_no_max_espera() {
         &e.models(),
         &e.cwd(),
         Some(&root),
-        None,
         &mut io,
         &mut |_: f64| esperas.push(0.0),
         &mut |l| assert!(l.contains("pendente")),
@@ -1036,6 +1031,8 @@ fn cli_lote_tempo_esgotado_rc1() {
         &["--lote", m.to_str().unwrap(), "--max-espera", "0"],
     );
     assert_eq!(rc, 1);
-    assert!(out.contains("sp-autor-a-2026 · a-correr"));
-    assert!(out.contains("sp-autor-a-2026 · tempo-esgotado"));
+    assert_eq!(
+        out,
+        "sp-autor-a-2026 · a-correr\nsp-autor-a-2026 · tempo-esgotado\n"
+    );
 }
