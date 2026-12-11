@@ -1,0 +1,52 @@
+{
+  "agora": "2026-12-11T10:00:00",
+  "ops": [
+    {
+      "fn": "migrar_antigo",
+      "args": {
+        "path": "antigo"
+      },
+      "antigo": {
+        "outro": 1
+      }
+    },
+    {
+      "fn": "migrar_antigo",
+      "args": {
+        "path": "antigo"
+      },
+      "antigo": {
+        "sessoes": 5
+      }
+    },
+    {
+      "fn": "migrar_antigo",
+      "args": {
+        "path": "antigo"
+      },
+      "antigo": {
+        "lancado": "s",
+        "feitos": "x"
+      }
+    },
+    {
+      "fn": "migrar_antigo",
+      "args": {
+        "path": "antigo"
+      },
+      "antigo": {
+        "lancado": 3
+      }
+    },
+    {
+      "fn": "migrar_antigo",
+      "args": {
+        "path": "antigo"
+      },
+      "antigo": {
+        "sessoes": {},
+        "concorrencia": "x"
+      }
+    }
+  ]
+}

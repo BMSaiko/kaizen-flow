@@ -1,0 +1,70 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": true,
+      "valor": true
+    },
+    {
+      "ok": true,
+      "valor": false
+    },
+    {
+      "ok": true,
+      "valor": [
+        {
+          "fila": "fila-b",
+          "programa": null,
+          "modo": "paralelo",
+          "limites": {},
+          "ordem": [
+            "sp-y"
+          ],
+          "criada": "2026-12-01T09:00:00",
+          "sps": [
+            {
+              "slug": "sp-y",
+              "fila": "fila-b",
+              "estado": "pendente",
+              "modelo": null,
+              "worktree": null,
+              "pane": null,
+              "inicio": null,
+              "fim": null,
+              "msg": null,
+              "atualizado": "2026-12-01T09:00:00",
+              "fase": null,
+              "pergunta": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "arvore": {
+    "fila-b/fila.json": {
+      "fila": "fila-b",
+      "programa": null,
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [
+        "sp-y"
+      ],
+      "criada": "2026-12-01T09:00:00"
+    },
+    "fila-b/sp-y.json": {
+      "slug": "sp-y",
+      "fila": "fila-b",
+      "estado": "pendente",
+      "modelo": null,
+      "worktree": null,
+      "pane": null,
+      "inicio": null,
+      "fim": null,
+      "msg": null,
+      "atualizado": "2026-12-01T09:00:00",
+      "fase": null,
+      "pergunta": null
+    }
+  }
+}

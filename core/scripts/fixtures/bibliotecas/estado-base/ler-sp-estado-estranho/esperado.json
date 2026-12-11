@@ -1,0 +1,36 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado ilegível: <raiz>/fila-a/sp-ruim.json (estado 'x')"
+    }
+  ],
+  "arvore": {
+    "fila-a/fila.json": {
+      "fila": "fila-a",
+      "programa": null,
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [
+        "sp-ruim"
+      ],
+      "criada": "2026-12-01T09:00:00"
+    },
+    "fila-a/sp-ruim.json": {
+      "slug": "sp-ruim",
+      "fila": "fila-a",
+      "estado": "x",
+      "modelo": null,
+      "worktree": null,
+      "pane": null,
+      "inicio": null,
+      "fim": null,
+      "msg": null,
+      "atualizado": "2026-12-01T09:00:00",
+      "fase": null,
+      "pergunta": null
+    }
+  }
+}

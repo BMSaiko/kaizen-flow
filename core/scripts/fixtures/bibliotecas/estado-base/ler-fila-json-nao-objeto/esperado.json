@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado ilegível: <raiz>/fila-a/fila.json (não é um objeto JSON)"
+    }
+  ],
+  "arvore": {
+    "fila-a/fila.json": [
+      1,
+      2
+    ]
+  }
+}

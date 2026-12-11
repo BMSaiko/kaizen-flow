@@ -1,0 +1,34 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": true,
+      "valor": "sp-x"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "fila inválido: '../escape'"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "fila inválido: 'termina.'"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "fila inválido: 'NUL' (nome reservado no Windows)"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "fila inválido: ''"
+    },
+    {
+      "ok": true,
+      "valor": "com.ponto"
+    }
+  ],
+  "arvore": {}
+}

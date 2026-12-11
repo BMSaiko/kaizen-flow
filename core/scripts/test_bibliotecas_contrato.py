@@ -8,6 +8,7 @@ rc: n/a
 """
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -347,3 +348,136 @@ def test_python_cumpre_o_esperado_aprovacao(caso, tmp_path):
 
 def test_aprovacao_tem_fixtures():
     assert len(APROVACAO_CASOS) >= 10
+
+
+DETALHES_ESTAVEIS = ("não é um objeto JSON",)
+_ILEGIVEL_RE = re.compile(r"^(estado(?: antigo)? ilegível: .*?) \((.*)\)(; corrigir ou apagar à mão)?$", re.S)
+
+
+def _norm_msg_estado(msg, root, antigo):
+    """Mensagem de erro determinística: caminhos normalizados e detalhe de parser JSON trocado por `<det>`."""
+    msg = msg.replace(str(root), "<raiz>")
+    if antigo is not None:
+        msg = msg.replace(str(antigo), "<antigo>")
+    m = _ILEGIVEL_RE.match(msg)
+    if m:
+        detalhe = m.group(2)
+        if detalhe in DETALHES_ESTAVEIS or detalhe.startswith("estado "):
+            return f"{m.group(1)} ({detalhe})"
+        return f"{m.group(1)} (<det>){m.group(3) or ''}"
+    return msg
+
+
+def _estado_escrever(root, rel, valor):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(valor if isinstance(valor, str) else json.dumps(valor, ensure_ascii=False), encoding="utf-8")
+
+
+def estado_python(ent, root):
+    """Ops da API de estado (`sp_painel_estado`/`sp_estado_base`/`sp_estado_migracao`) sobre uma raiz temporária."""
+    from datetime import datetime
+
+    import sp_estado_base as sb
+    import sp_painel_estado as pe
+
+    root = Path(root)
+    agora = datetime.fromisoformat(ent["agora"]) if ent.get("agora") else None
+    antigo = root / "antigo.json"
+    for rel, valor in (ent.get("files") or {}).items():
+        _estado_escrever(root, rel, valor)
+    if "antigo" in ent:
+        _estado_escrever(root, "antigo.json", ent["antigo"])
+    ops = []
+    for op in ent.get("ops", []):
+        if "antigo" in op:
+            _estado_escrever(root, "antigo.json", op["antigo"])
+        fn, args = op["fn"], op.get("args") or {}
+        try:
+            if fn == "criar_fila":
+                valor = pe.criar_fila(programa=args.get("programa"), modo=args.get("modo", "paralelo"),
+                                      limites=args.get("limites"), ordem=args.get("ordem") or (), root=root, agora=agora)
+            elif fn == "registar":
+                valor = pe.registar(args["fila"], args["slug"], root=root, agora=agora, **(args.get("campos") or {}))
+            elif fn == "ler":
+                valor = pe.ler(args["fila"], args.get("slug"), root=root)
+            elif fn == "procurar":
+                valor = pe.procurar(args["slug"], root=root)
+            elif fn == "vagas_livres":
+                valor = pe.vagas_livres(root=root)
+            elif fn == "transitar":
+                valor = pe.transitar(args["slug"], args["estado"], msg=args.get("msg"), fila=args.get("fila"),
+                                     root=root, agora=agora, forcar_done=args.get("forcar_done", False),
+                                     **(args.get("campos") or {}))
+            elif fn == "reclamar_vaga":
+                valor = pe.reclamar_vaga(args["slug"], fila=args.get("fila"), root=root, agora=agora,
+                                         **(args.get("campos") or {}))
+            elif fn == "filas":
+                valor = pe.filas(root=root)
+            elif fn == "remover_fila":
+                valor = pe.remover_fila(args["fila"], root=root)
+            elif fn == "filas_ativas":
+                valor = pe.filas_ativas(root=root)
+            elif fn == "migrar_antigo":
+                valor = pe.migrar_antigo(path=antigo if args.get("path") == "antigo" else None, root=root, agora=agora)
+            elif fn == "nome":
+                valor = sb._nome(args["valor"], args.get("que", "fila"))
+            elif fn == "slug":
+                valor = sb._slug(args["valor"])
+            elif fn == "fila_id":
+                valor = sb.fila_id(args.get("programa"), agora)
+            elif fn == "campos":
+                valor = sb._campos(args.get("campos") or {})
+            else:
+                raise AssertionError(f"fn desconhecida: {fn}")
+            ops.append({"ok": True, "valor": valor})
+        except Exception as e:
+            tipo = "SemVaga" if isinstance(e, pe.SemVaga) else (
+                "ErroEstado" if isinstance(e, sb.ErroEstado) else type(e).__name__)
+            ops.append({"ok": False, "tipo": tipo, "erro": _norm_msg_estado(str(e), root, antigo)})
+    arvore = {}
+    for p in sorted(root.rglob("*.json")):
+        bruto = p.read_text(encoding="utf-8")
+        try:
+            arvore[p.relative_to(root).as_posix()] = json.loads(bruto)
+        except ValueError:
+            arvore[p.relative_to(root).as_posix()] = bruto
+    bruto = json.dumps(arvore, ensure_ascii=False)
+    bruto = bruto.replace(str(root), "<raiz>").replace(str(antigo), "<antigo>")
+    return {"v": 1, "ops": ops, "arvore": json.loads(bruto)}
+
+
+def _run_estado(caso, diretorio, tmp_path):
+    origem = FIX / diretorio / caso
+    ent = json.loads((origem / "entrada.json").read_text(encoding="utf-8"))
+    obtido = estado_python(ent, tmp_path)
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+ESTADO_BASE_CASOS = sorted(p.name for p in (FIX / "estado-base").iterdir() if p.is_dir())
+PAINEL_ESTADO_CASOS = sorted(p.name for p in (FIX / "painel-estado").iterdir() if p.is_dir())
+ESTADO_MIGRACAO_CASOS = sorted(p.name for p in (FIX / "estado-migracao").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("caso", ESTADO_BASE_CASOS)
+def test_python_cumpre_o_esperado_estado_base(caso, tmp_path):
+    _run_estado(caso, "estado-base", tmp_path)
+
+
+@pytest.mark.parametrize("caso", PAINEL_ESTADO_CASOS)
+def test_python_cumpre_o_esperado_painel_estado(caso, tmp_path):
+    _run_estado(caso, "painel-estado", tmp_path)
+
+
+@pytest.mark.parametrize("caso", ESTADO_MIGRACAO_CASOS)
+def test_python_cumpre_o_esperado_estado_migracao(caso, tmp_path):
+    _run_estado(caso, "estado-migracao", tmp_path)
+
+
+def test_estado_tem_fixtures():
+    assert len(ESTADO_BASE_CASOS) >= 5
+    assert len(PAINEL_ESTADO_CASOS) >= 10
+    assert len(ESTADO_MIGRACAO_CASOS) >= 5

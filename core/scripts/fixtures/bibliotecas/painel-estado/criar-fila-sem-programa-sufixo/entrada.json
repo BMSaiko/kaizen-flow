@@ -1,0 +1,23 @@
+{
+  "agora": "2026-12-11T10:00:00",
+  "files": {
+    "fila-20261211-100000/fila.json": {
+      "fila": "fila-20261211-100000",
+      "programa": null,
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [],
+      "criada": "2026-12-01T09:00:00"
+    }
+  },
+  "ops": [
+    {
+      "fn": "criar_fila",
+      "args": {
+        "ordem": [
+          "sp-a"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "fila já existe: prog-x"
+    }
+  ],
+  "arvore": {
+    "prog-x/fila.json": {
+      "fila": "prog-x",
+      "programa": "prog-x",
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [],
+      "criada": "2026-12-01T09:00:00"
+    }
+  }
+}

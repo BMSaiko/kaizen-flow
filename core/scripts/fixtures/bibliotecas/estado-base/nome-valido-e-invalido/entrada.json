@@ -1,0 +1,42 @@
+{
+  "agora": "2026-12-11T10:00:00",
+  "ops": [
+    {
+      "fn": "nome",
+      "args": {
+        "valor": "sp-x"
+      }
+    },
+    {
+      "fn": "nome",
+      "args": {
+        "valor": "../escape"
+      }
+    },
+    {
+      "fn": "nome",
+      "args": {
+        "valor": "termina."
+      }
+    },
+    {
+      "fn": "nome",
+      "args": {
+        "valor": "NUL"
+      }
+    },
+    {
+      "fn": "nome",
+      "args": {
+        "valor": ""
+      }
+    },
+    {
+      "fn": "nome",
+      "args": {
+        "valor": "com.ponto",
+        "que": "programa"
+      }
+    }
+  ]
+}

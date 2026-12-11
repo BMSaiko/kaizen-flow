@@ -1,0 +1,36 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado antigo em formato desconhecido: <raiz>/antigo.json (sem `sessoes` nem `lancado`)"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado antigo em formato desconhecido: <raiz>/antigo.json (`sessoes` não é um objeto)"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado antigo em formato desconhecido: <raiz>/antigo.json (`feitos` não é uma lista de slugs)"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado antigo em formato desconhecido: <raiz>/antigo.json (`lancado` não é um slug)"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "estado antigo em formato desconhecido: <raiz>/antigo.json (`concorrencia` não é um número)"
+    }
+  ],
+  "arvore": {
+    "antigo.json": {
+      "sessoes": {},
+      "concorrencia": "x"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "agora": "2026-12-11T10:00:00",
+  "files": {
+    "prog-x/fila.json": {
+      "fila": "prog-x",
+      "programa": "prog-x",
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [],
+      "criada": "2026-12-01T09:00:00"
+    }
+  },
+  "ops": [
+    {
+      "fn": "criar_fila",
+      "args": {
+        "programa": "prog-x"
+      }
+    }
+  ]
+}

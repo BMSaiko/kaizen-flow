@@ -1,0 +1,15 @@
+{
+  "agora": "2026-12-11T10:00:00",
+  "antigo": {
+    "lancado": "sp-x",
+    "inicio": "2026-12-05T10:00:00"
+  },
+  "ops": [
+    {
+      "fn": "migrar_antigo",
+      "args": {
+        "path": "antigo"
+      }
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": true,
+      "valor": {
+        "slug": "sp-x",
+        "fila": "fila-a",
+        "estado": "pendente",
+        "modelo": "sonnet",
+        "worktree": null,
+        "pane": null,
+        "inicio": null,
+        "fim": null,
+        "msg": null,
+        "atualizado": "2026-12-11T10:00:00",
+        "fase": "DA",
+        "pergunta": null
+      }
+    },
+    {
+      "ok": true,
+      "valor": {
+        "slug": "sp-y",
+        "fila": "fila-a",
+        "estado": "pendente",
+        "modelo": null,
+        "worktree": "wt-y",
+        "pane": null,
+        "inicio": null,
+        "fim": null,
+        "msg": null,
+        "atualizado": "2026-12-11T10:00:00",
+        "fase": null,
+        "pergunta": null
+      }
+    }
+  ],
+  "arvore": {
+    "fila-a/fila.json": {
+      "fila": "fila-a",
+      "programa": null,
+      "modo": "paralelo",
+      "limites": {},
+      "ordem": [
+        "sp-x",
+        "sp-y"
+      ],
+      "criada": "2026-12-01T09:00:00"
+    },
+    "fila-a/sp-x.json": {
+      "slug": "sp-x",
+      "fila": "fila-a",
+      "estado": "pendente",
+      "modelo": "sonnet",
+      "worktree": null,
+      "pane": null,
+      "inicio": null,
+      "fim": null,
+      "msg": null,
+      "atualizado": "2026-12-11T10:00:00",
+      "fase": "DA",
+      "pergunta": null
+    },
+    "fila-a/sp-y.json": {
+      "slug": "sp-y",
+      "fila": "fila-a",
+      "estado": "pendente",
+      "modelo": null,
+      "worktree": "wt-y",
+      "pane": null,
+      "inicio": null,
+      "fim": null,
+      "msg": null,
+      "atualizado": "2026-12-11T10:00:00",
+      "fase": null,
+      "pergunta": null
+    }
+  }
+}

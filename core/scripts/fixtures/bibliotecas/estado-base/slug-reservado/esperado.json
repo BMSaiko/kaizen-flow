@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "slug inválido: 'fila' (reservado)"
+    },
+    {
+      "ok": false,
+      "tipo": "ErroEstado",
+      "erro": "slug inválido: 'FILA' (reservado)"
+    },
+    {
+      "ok": true,
+      "valor": "sp-x"
+    }
+  ],
+  "arvore": {}
+}
