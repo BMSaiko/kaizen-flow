@@ -359,10 +359,13 @@ function journal(sb, slug, passos) {
 }
 
 function codigoLock(sb, slug) {
-  const scripts = path.join(sb.dir, "scripts").replace(/\\/g, "/");
   const raiz = sb.dir.replace(/\\/g, "/");
-  return `import sys,time;sys.path.insert(0,${JSON.stringify(scripts)});import sp_disco;` +
-    `sp_disco.tomar_lock(${JSON.stringify(raiz)},${JSON.stringify(slug)},"painel-e2e");print("pronto",flush=True);time.sleep(60)`;
+  return `import json,os,time;` +
+    `d={"pid":os.getpid(),"painel":"painel-e2e","ts":time.time(),"hb":time.time()};` +
+    `p=os.path.join(${JSON.stringify(raiz)},".kaizen","estado",${JSON.stringify(slug + ".lock.json")});` +
+    `os.makedirs(os.path.dirname(p),exist_ok=True);` +
+    `open(p,"w",encoding="utf-8").write(json.dumps(d));` +
+    `print("pronto",flush=True);time.sleep(60)`;
 }
 
 test("UC-028 kaizen resume retoma após o processo morrer a meio", T, comSandbox({}, async (sb) => {
