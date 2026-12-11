@@ -50,14 +50,18 @@ fn truthy(v: &Json) -> bool {
 }
 
 fn run_set(args: &[String]) -> Result<u8, String> {
-    let pos = without_flags(args, &["--fim", "--perm", "--acao", "--alvos", "--acoes"]);
+    let pos = without_flags(
+        args,
+        &["--fim", "--perm", "--acao", "--alvos", "--acoes", "--tz"],
+    );
     let skill = pos
         .first()
         .ok_or("the following arguments are required: skill")?;
     let end_text =
         cli::valor(args, "--fim").ok_or("the following arguments are required: --fim")?;
+    let tz = cli::valor(args, "--tz");
     let now = tempo::agora();
-    let end = ls::parse_end(&end_text, now)?;
+    let end = ls::parse_end(&end_text, now, tz.as_deref())?;
     let previous = ls::get_state(skill, None, now).unwrap_or(Json::Obj(vec![]));
     let mut owner: Vec<(&str, Json)> = ls::env_owner()
         .into_iter()

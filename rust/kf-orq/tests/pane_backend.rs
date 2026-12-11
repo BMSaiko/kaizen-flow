@@ -245,6 +245,263 @@ fn by_name_unknown() {
 }
 
 #[test]
+fn current_pane_prefers_herdr_and_skips_empty() {
+    let full = |k: &str| match k {
+        "HERDR_PANE_ID" => Some("h1".to_string()),
+        "WEZTERM_PANE" => Some("4".to_string()),
+        "TMUX_PANE" => Some("%1".to_string()),
+        _ => None,
+    };
+    assert_eq!(current_pane(&full), Some(("herdr", "h1".to_string())));
+    let empty = |k: &str| match k {
+        "HERDR_PANE_ID" => Some(String::new()),
+        "WEZTERM_PANE" => Some(String::new()),
+        "TMUX_PANE" => Some("%1".to_string()),
+        _ => None,
+    };
+    assert_eq!(current_pane(&empty), Some(("tmux", "%1".to_string())));
+}
+
+#[test]
+fn herdr_options_defaults() {
+    let o = HerdrOptions::default();
+    assert_eq!(o.max_panes, 2);
+    assert!(o.workspace_per_project);
+}
+
+#[test]
+fn choose_auto_detects_herdr() {
+    let env_h = |k: &str| (k == "HERDR_PANE_ID").then(|| "h1".to_string());
+    let all = |_: &str| true;
+    let b = choose(
+        "auto",
+        &env_h,
+        &all,
+        dummy(),
+        None,
+        HerdrOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(b.name(), "herdr");
+}
+
+struct ErrRunner;
+
+impl Runner for ErrRunner {
+    fn run(&self, _: &[&str], _: &[&str]) -> std::result::Result<Output, String> {
+        Err("sem binário".into())
+    }
+}
+
+#[test]
+fn runner_error_gives_empty_list_and_dead_state() {
+    let r: Rc<dyn Runner> = Rc::new(ErrRunner);
+    let w = Wezterm::new(r.clone());
+    assert!(w.list().unwrap().is_empty());
+    assert!(w.titles().is_empty());
+    assert_eq!(w.state("3").unwrap(), "dead");
+    let t = Tmux::new(r.clone());
+    assert!(t.list().unwrap().is_empty());
+    let h = Herdr::new(r, 2, true);
+    assert!(h.list().unwrap().is_empty());
+}
+
+#[test]
+fn tmux_focus_only_on_existing_pane() {
+    let f = Fake::new(&[("tmux list-panes", 0, "%1\t/x\n", "")]);
+    let b = Tmux::new(f.clone());
+    assert!(b.focus("%1").unwrap());
+    assert!(!b.focus("%9").unwrap());
+    assert!(!f.argvs().iter().any(|a| a.contains("select-pane -t %9")));
+    assert!(f.argvs().contains(&"tmux select-pane -t %1".to_string()));
+}
+
+#[test]
+fn herdr_open_creates_workspace_and_runs() {
+    let f = Fake::new(&[
+        ("herdr workspace list", 0, r#"{"result":{"workspaces":[]}}"#, ""),
+        (
+            "herdr workspace create",
+            0,
+            r#"{"result":{"workspace":{"workspace_id":"w1"},"root_pane":{"pane_id":"w1:p1"}}}"#,
+            "",
+        ),
+        ("herdr pane run", 0, "{}", ""),
+    ]);
+    let b = Herdr::new(f.clone(), 2, true);
+    let id = b
+        .open(&["claude".into(), "-p".into()], "/tmp/nao-repo-xyz", None)
+        .unwrap();
+    assert_eq!(id, "w1:p1");
+    let a = f.argvs();
+    assert!(a.iter().any(|x| x
+        == "herdr workspace create --cwd /tmp/nao-repo-xyz --label nao-repo-xyz --no-focus"));
+    assert!(a.contains(&"herdr pane run w1:p1 exec claude -p".to_string()));
+}
+
+#[test]
+fn herdr_open_without_workspace_uses_tab_create() {
+    let f = Fake::new(&[
+        (
+            "herdr tab create",
+            0,
+            r#"{"result":{"root_pane":{"pane_id":"t1:p1"}}}"#,
+            "",
+        ),
+        ("herdr pane run", 0, "{}", ""),
+    ]);
+    let b = Herdr::new(f.clone(), 2, false);
+    assert_eq!(
+        b.open(&["x".into()], "/tmp/nao-repo-xyz", None).unwrap(),
+        "t1:p1"
+    );
+    assert!(f
+        .argvs()
+        .contains(&"herdr tab create --cwd /tmp/nao-repo-xyz --no-focus".to_string()));
+}
+
+#[test]
+fn herdr_open_without_id_errors() {
+    let b = Herdr::new(dummy(), 2, false);
+    let e = b
+        .open(&["x".into()], "/tmp/nao-repo-xyz", None)
+        .err()
+        .unwrap();
+    assert!(e.0.contains("herdr did not return the new pane id"));
+}
+
+struct Minimal;
+
+impl Backend for Minimal {
+    fn name(&self) -> &'static str {
+        "minimal"
+    }
+    fn open(&self, _: &[String], _: &str, _: Option<&str>) -> Result<String> {
+        Ok("x".into())
+    }
+    fn list(&self) -> Result<BTreeMap<String, Option<String>>> {
+        Ok(BTreeMap::new())
+    }
+    fn close(&self, _: &str) -> Result<bool> {
+        Ok(false)
+    }
+    fn screen(&self, _: &str) -> String {
+        String::new()
+    }
+}
+
+#[test]
+fn trait_defaults_are_falsey() {
+    let m = Minimal;
+    assert!(!m.send("x", "y").unwrap());
+    assert!(!m.title("x", "y").unwrap());
+    assert!(!m.focus("x").unwrap());
+    assert!(m.titles().is_empty());
+    assert!(m.interactive());
+}
+
+struct SeqRunner {
+    calls: RefCell<usize>,
+    replies: RefCell<Vec<(i32, String, String)>>,
+}
+
+impl SeqRunner {
+    fn new(replies: Vec<(i32, String, String)>) -> Rc<Self> {
+        Rc::new(Self {
+            calls: RefCell::new(0),
+            replies: RefCell::new(replies),
+        })
+    }
+}
+
+impl Runner for SeqRunner {
+    fn run(&self, _: &[&str], _: &[&str]) -> std::result::Result<Output, String> {
+        let i = {
+            let mut c = self.calls.borrow_mut();
+            let i = *c;
+            *c += 1;
+            i
+        };
+        match self.replies.borrow().get(i) {
+            Some((rc, o, e)) => Ok(Output {
+                rc: *rc,
+                stdout: o.clone(),
+                stderr: e.clone(),
+            }),
+            None => Ok(Output {
+                rc: 0,
+                stdout: String::new(),
+                stderr: String::new(),
+            }),
+        }
+    }
+}
+
+/// Único teste que toca o env do processo: corre serialmente dentro do teste
+/// (set → assert → remove/repor no fim). Os restantes testes que chamam open
+/// não afirmam a ausência destas vars.
+#[test]
+fn open_env_dependent_behaviour() {
+    // wezterm devolve o foco ao painel de origem (WEZTERM_PANE)
+    std::env::set_var("WEZTERM_PANE", "4");
+    let f = Fake::new(&[("wezterm cli spawn", 0, "12\n", "")]);
+    let b = Wezterm::new(f.clone());
+    assert_eq!(b.open(&["x".into()], "/w", None).unwrap(), "12");
+    assert!(f
+        .argvs()
+        .contains(&"wezterm cli activate-pane --pane-id 4".to_string()));
+
+    // sem WEZTERM_UNIX_SOCKET herdado: erro imediato no primeiro rc≠0
+    std::env::remove_var("WEZTERM_UNIX_SOCKET");
+    let f = Fake::new(&[("wezterm cli spawn", 1, "", "e1")]);
+    let e = Wezterm::new(f)
+        .open(&["x".into()], "/w", None)
+        .err()
+        .unwrap();
+    assert!(e.0.contains("e1"));
+
+    // com socket herdado: repete sem WEZTERM_UNIX_SOCKET e devolve o id do segundo
+    std::env::set_var("WEZTERM_UNIX_SOCKET", "/sock");
+    let seq = SeqRunner::new(vec![
+        (1, String::new(), "e1".into()),
+        (0, "13\n".into(), String::new()),
+    ]);
+    assert_eq!(Wezterm::new(seq).open(&["x".into()], "/w", None).unwrap(), "13");
+
+    // ambos falham: o erro final junta os stderrs
+    let seq = SeqRunner::new(vec![
+        (1, String::new(), "e1".into()),
+        (1, String::new(), "e2".into()),
+    ]);
+    let e = Wezterm::new(seq)
+        .open(&["x".into()], "/w", None)
+        .err()
+        .unwrap();
+    assert!(e.0.contains("e1") && e.0.contains("e2"));
+    std::env::remove_var("WEZTERM_UNIX_SOCKET");
+
+    // tmux: -t só quando TMUX_PANE está definido
+    std::env::remove_var("TMUX_PANE");
+    let f = Fake::new(&[("tmux split-window", 0, "%5\n", "")]);
+    assert_eq!(Tmux::new(f.clone()).open(&["x".into()], "/w", None).unwrap(), "%5");
+    assert_eq!(
+        f.argvs()[0],
+        "tmux split-window -d -P -F #{pane_id} -c /w x"
+    );
+    std::env::set_var("TMUX_PANE", "%9");
+    let f = Fake::new(&[("tmux split-window", 0, "%5\n", "")]);
+    assert_eq!(Tmux::new(f.clone()).open(&["x".into()], "/w", None).unwrap(), "%5");
+    assert_eq!(
+        f.argvs()[0],
+        "tmux split-window -d -P -F #{pane_id} -t %9 -c /w x"
+    );
+
+    // repõe o env
+    std::env::remove_var("TMUX_PANE");
+    std::env::remove_var("WEZTERM_PANE");
+}
+
+#[test]
 fn background_open_list_screen_close() {
     let dir = std::env::temp_dir().join(format!("kf-bg-{}", std::process::id()));
     let work = std::env::temp_dir();

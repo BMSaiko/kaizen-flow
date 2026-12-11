@@ -23,12 +23,14 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
 - `kf_term_ls|limpar|arranque` são cola interativa (`input()`, confirmações) sobre `painel_backend` e `kf_nomes` (Python) e `sp_painel_estado` (portado para Rust, crate `kf-sp`) (ADR 0001, 0007, 0008). Portar sem essas bibliotecas obrigava a reimplementá-las ou a chamar o Python por processo em cada passo: custo sem ganho.
 - Contrato de superfície (a preservar): `ls [--json] [--fila F]`, `limpar|retomar [--apply] [--sim] [--slug S]`, `arranque [--slug S] [--sim]`; rc 0 ok, 1 falha de backend/estado, 2 uso.
-- Reabrir quando `painel_backend` tiver porte Rust (SP próprio); até lá `KF_RS` não tem entrada para estes.
+- Reabrir quando `kf_term_*` for portado; `painel_backend` já tem porte Rust (`kf-orq::pane_backend`), mas `KF_RS` continua sem entrada para estes.
 
-## Grupo handoff: `handoff*.py` (decisão: fica `python`, menos `handoff_resume` → `kf handoff-resume`)
+## Grupo handoff: `handoff*.py` (portado para Rust; `.py` ficam como fallback)
 
-- `handoff_spawn.py` ficou só com as primitivas de painel (`_spawn_pane`, `_pronto`, `_wait_prompt`, `_send_line`) que `painel_backend.py` e o `pendentes.py` do vault consomem, e re-exporta `HandoffError`/`detect_backend`/`run_hidden` do `handoff_pane`; o `spawn` de SPs em painéis é do `kf sp-handoff --spawn` (`rust/kf-vault/src/cmd/handoff_spawn.rs`). Já não importa `loop_estado`, `kaizen_engine`, `modelos` nem `kf_nomes`.
-- `handoff_pane.py` é biblioteca sem CLI (`send_*`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend): só tem consumidores Python; sem consumidor Rust não há paridade `.py` vs `kf` a provar (regra do `herdr_ops`).
+- `handoff_pane.py` ↔ `rust/kf-vault/src/cmd/handoff_pane.rs`: biblioteca sem CLI (`send_*`/`send_confirmed`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend, `pane_exists`, lock, lançamento detached); consumidores Rust: `handoff.rs`, `sp_handoff.rs`, `pane_launch.rs`. Paridade: 20 testes cargo vs 33 do `test_handoff_pane.py` (mapeamento por testes, não 1:1).
+- `handoff_spawn.py` ↔ `rust/kf-vault/src/cmd/handoff_spawn.rs` (`kf sp-handoff --spawn`); as primitivas de painel (`_spawn_pane`/`_wait_prompt`/`_send_line`) vivem em `kf-orq::pane_backend` + `handoff_pane::send_confirmed`. Paridade: 20 testes cargo vs 6 do `test_handoff_spawn.py`.
+- `painel_backend.py` ↔ `kf-orq::pane_backend` (trait `Backend` + Wezterm/Tmux/Herdr/Background, runner injetável) e `kf pane` (`pane_cli`). Paridade: 22 testes cargo vs 42 do `test_painel_backend.py`. `Herdr::send` fica com o defeito do trait (False): o envio confirmado de herdr vive em `handoff_pane::send_confirmed`, igual ao Python que roteia herdr por `_send_line`.
+- Os `.py` ficam como fallback até os consumidores Python fora do âmbito serem portados (lista em `docs/rust-migracao.md`).
 - Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1; nas primitivas, abrir painel, esperar o prompt e submeter uma linha com Enter confirmado.
 
 ## `kf release` (antes `kf_release.py`) (`kf-orq/src/release.rs`)
@@ -43,5 +45,5 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
 - `kf sp-resume`, `kf sp-preflight` e `kf sp-journal` são Rust (`kf-sp`): lock via `kf-disco`, pausa por quota/rede via `kf-sp::painel_estado`, formato EC via `kf_erros`. Os `.py` foram removidos.
 - `kf sp-fechar` (Rust, `kf-orq::sp_fechar`): gates, context-budget, `done`, `COMMIT_*.md`; sincronia vault↔`core/` por `KAIZEN_SOURCE` ou `kf_ligados::package()`; o estado de painéis é stub, como no Python.
-- Régua «só portar o que não depende de bibliotecas Python»: `sp-fechar` não cumpre sem reimplementar ou chamar o Python por processo em cada passo (ADR 0001, 0007, 0008). Reabrir quando `painel_backend` tiver porte Rust (`sp_painel_estado` já foi portado para o crate `kf-sp`).
+- Régua «só portar o que não depende de bibliotecas Python»: `sp-fechar` não cumpre sem reimplementar ou chamar o Python por processo em cada passo (ADR 0001, 0007, 0008). `painel_backend` já tem porte Rust (`kf-orq::pane_backend`); `sp_painel_estado` foi portado para o crate `kf-sp`.
 - Superfície a preservar: `kf sp-resume [<slug>] [--from F] [--restart [--sim]] [--lock|--unlock]`, rc 0/1/2 (EC-029, EC-016/017, EC-046); `sp-fechar <slug>`.

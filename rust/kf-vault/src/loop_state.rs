@@ -22,12 +22,42 @@ pub fn local_clock(epoch: i64) -> String {
         .unwrap_or_default()
 }
 
-fn local_epoch(spec: &str) -> Option<i64> {
-    let out = Command::new("date")
-        .args(["-d", spec, "+%s"])
-        .output()
-        .ok()?;
-    String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+fn date_out(args: &[&str], tz: Option<&str>) -> Option<String> {
+    let mut cmd = Command::new("date");
+    if let Some(tz) = tz {
+        cmd.env("TZ", tz);
+    }
+    let out = cmd.args(args).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn offset_segundos(z: &str) -> i64 {
+    let z = z.trim();
+    let sinal = if z.starts_with('-') { -1 } else { 1 };
+    let digitos: String = z.chars().skip(1).filter(|c| c.is_ascii_digit()).collect();
+    if digitos.len() < 4 {
+        return 0;
+    }
+    let h: i64 = digitos[..2].parse().unwrap_or(0);
+    let m: i64 = digitos[2..4].parse().unwrap_or(0);
+    sinal * (h * 3600 + m * 60)
+}
+
+/// Hora de parede local -> epoch. Hora inexistente (salto de primavera) segue o Python
+/// (`fold=0`): interpreta com o offset anterior à transição, estimado 3 h antes da hora lida.
+fn wall_to_epoch(spec: &str, tz: Option<&str>) -> Result<i64, String> {
+    if let Some(e) = date_out(&["-d", spec, "+%s"], tz) {
+        return e.parse().map_err(|_| "fim inválido".to_string());
+    }
+    let utc: i64 = date_out(&["-u", "-d", spec, "+%s"], tz)
+        .and_then(|e| e.parse().ok())
+        .ok_or("fim inválido")?;
+    let off = date_out(&["-d", &format!("@{}", utc - 3 * 3600), "+%z"], tz)
+        .ok_or("fim inválido")?;
+    Ok(utc - offset_segundos(&off))
 }
 
 fn state_path(skill: &str, base: Option<&Path>) -> Result<PathBuf, String> {
@@ -37,7 +67,7 @@ fn state_path(skill: &str, base: Option<&Path>) -> Result<PathBuf, String> {
     Ok(loops::base_dir(base).join(format!("{skill}.json")))
 }
 
-pub fn parse_end(text: &str, now: i64) -> Result<i64, String> {
+pub fn parse_end(text: &str, now: i64, tz: Option<&str>) -> Result<i64, String> {
     let original = text.to_lowercase();
     let mut t = text.trim().to_lowercase();
     let prefix = Regex::new(r"^at[eé]\s+[aà]s\s+").unwrap();
@@ -72,11 +102,22 @@ pub fn parse_end(text: &str, now: i64) -> Result<i64, String> {
         if m > 59 {
             return Err("minute must be in 0..59".to_string());
         }
-        let mut target = local_epoch(&format!("today {h:02}:{m:02}:00")).ok_or("fim inválido")?;
-        if target <= now {
-            target = local_epoch(&format!("tomorrow {h:02}:{m:02}:00")).ok_or("fim inválido")?;
-        }
-        return Ok(target);
+        // Como no Python: o dia-alvo vem de `now` e a comparação é de hora de parede
+        // (naive), não de epoch; `+1 dia` é calendário (meio-dia + 1 dia), não 86400 s.
+        let parede = date_out(&["-d", &format!("@{now}"), "+%H %M"], tz)
+            .ok_or("fim inválido")?;
+        let mut campos = parede.split_whitespace();
+        let (nh, nm): (u32, u32) = (
+            campos.next().and_then(|s| s.parse().ok()).ok_or("fim inválido")?,
+            campos.next().and_then(|s| s.parse().ok()).ok_or("fim inválido")?,
+        );
+        let dia = date_out(&["-d", &format!("@{now}"), "+%F"], tz).ok_or("fim inválido")?;
+        let dia = if (h, m) <= (nh, nm) {
+            date_out(&["-d", &format!("{dia} 12:00:00 +1 day"), "+%F"], tz).ok_or("fim inválido")?
+        } else {
+            dia
+        };
+        return wall_to_epoch(&format!("{dia} {h:02}:{m:02}:00"), tz);
     }
     Err(format!("fim inválido: '{text}'"))
 }
@@ -357,18 +398,40 @@ mod tests {
 
     #[test]
     fn parse_end_forms() {
-        assert_eq!(parse_end("1800000000", 5).unwrap(), 1_800_000_000);
-        assert_eq!(parse_end("2h", 1000).unwrap(), 8200);
-        assert_eq!(parse_end("30m", 1000).unwrap(), 2800);
-        assert_eq!(parse_end("1.5h", 0).unwrap(), 5400);
-        assert!(parse_end("lixo", 0).is_err());
-        let t = parse_end("10:30", 0).unwrap();
+        assert_eq!(parse_end("1800000000", 5, None).unwrap(), 1_800_000_000);
+        assert_eq!(parse_end("2h", 1000, None).unwrap(), 8200);
+        assert_eq!(parse_end("30m", 1000, None).unwrap(), 2800);
+        assert_eq!(parse_end("1.5h", 0, None).unwrap(), 5400);
+        assert!(parse_end("lixo", 0, None).is_err());
+        let t = parse_end("10:30", 0, None).unwrap();
         assert!(t > 0);
-        assert_eq!(parse_end("10h30", 0).unwrap(), t);
+        assert_eq!(parse_end("10h30", 0, None).unwrap(), t);
         assert_eq!(
-            parse_end("até às 10", 0).unwrap(),
-            parse_end("10:00", 0).unwrap()
+            parse_end("até às 10", 0, None).unwrap(),
+            parse_end("10:00", 0, None).unwrap()
         );
+    }
+
+    #[test]
+    fn parse_end_fuso_mudanca_de_dia_e_dst() {
+        let ny = Some("America/New_York");
+        // 2026-03-08 01:00 EST (spring forward às 02:00): 02:30 não existe nesse dia.
+        // O Python (fold=0) dá 07:30 UTC; o Rust segue o mesmo via offset pré-transição.
+        let primavera = 1_772_949_600;
+        assert_eq!(parse_end("02:30", primavera, ny).unwrap(), 1_772_955_000);
+        assert_eq!(parse_end("03:30", primavera, ny).unwrap(), 1_772_955_000);
+        // 2026-11-01 00:30 EDT (fall back às 02:00): 01:30 é ambígua -> 1ª ocorrência (EDT).
+        let outono = 1_793_507_400;
+        assert_eq!(parse_end("01:30", outono, ny).unwrap(), 1_793_511_000);
+        // Mudança de dia através do fall-back: amanhã 00:15 é EST (calendário, não 86400 s).
+        assert_eq!(parse_end("00:15", outono, ny).unwrap(), 1_793_596_500);
+        // Sensibilidade ao fuso: 10:00 de amanhã em UTC vs Tóquio (2026-12-11 12:00 UTC).
+        let meio_dia_utc = 1_796_990_400;
+        let utc = parse_end("10:00", meio_dia_utc, Some("UTC0")).unwrap();
+        let toquio = parse_end("10:00", meio_dia_utc, Some("Asia/Tokyo")).unwrap();
+        assert_eq!(utc, 1_797_069_600);
+        assert_eq!(toquio, 1_797_037_200);
+        assert_ne!(utc, toquio);
     }
 
     #[test]
@@ -394,6 +457,18 @@ mod tests {
         clear("ronda", Some(&d)).unwrap();
         assert!(get_state("ronda", Some(&d), 1).is_none());
         assert!(set_state("Bad Name", 1, Some(&d), &[]).is_err());
+    }
+
+    #[test]
+    fn corrompido_conta_como_inativo_e_clear_idempotente() {
+        let d = temp("cor");
+        set_state("ronda", 4_000_000_000, Some(&d), &[]).unwrap();
+        fs::write(d.join("lixo.json"), "{lixo").unwrap();
+        assert!(get_state("lixo", Some(&d), 1).is_none());
+        assert_eq!(active(Some(&d), 1, None).len(), 1);
+        clear("ronda", Some(&d)).unwrap();
+        clear("ronda", Some(&d)).unwrap();
+        assert!(active(Some(&d), 1, None).is_empty());
     }
 
     #[test]

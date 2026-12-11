@@ -36,22 +36,48 @@ pub trait Io {
     fn sleep(&mut self, secs: f64);
 }
 
+pub fn with_no_auto_start(argv: &[String]) -> Vec<String> {
+    let mut argv = argv.to_vec();
+    if argv.len() >= 2
+        && argv[0] == "wezterm"
+        && argv[1] == "cli"
+        && !argv.iter().any(|a| a == "--no-auto-start")
+    {
+        argv.insert(2, "--no-auto-start".to_string());
+    }
+    argv
+}
+
+pub fn timeout_msg(argv: &[String]) -> String {
+    format!(
+        "{} não respondeu em {}s",
+        argv[..argv.len().min(3)].join(" "),
+        CLI_TIMEOUT
+    )
+}
+
+pub fn inaccessible_msg(argv: &[String], rc: i32) -> String {
+    format!(
+        "{} inacessível ({}, rc={}): abre a sessão nova à mão com o /michi impresso",
+        argv[0],
+        argv[..argv.len().min(4)].join(" "),
+        rc
+    )
+}
+
+pub fn failure_msg(prog: &str, rc: i32) -> String {
+    format!("{prog} falhou (rc={rc})")
+}
+
 pub struct RealIo;
 
 impl Io for RealIo {
     fn run(&mut self, argv: &[String], env: &[(String, String)]) -> Res<String> {
-        let mut argv = argv.to_vec();
         let cli = matches!(
             argv.first().map(String::as_str),
             Some("wezterm" | "tmux" | "herdr")
         );
-        if argv.len() >= 2
-            && argv[0] == "wezterm"
-            && argv[1] == "cli"
-            && !argv.iter().any(|a| a == "--no-auto-start")
-        {
-            argv.insert(2, "--no-auto-start".to_string());
-        }
+        let argv = with_no_auto_start(argv);
         let mut cmd = Command::new(&argv[0]);
         cmd.args(&argv[1..])
             .stdin(Stdio::null())
@@ -84,11 +110,7 @@ impl Io for RealIo {
                     if cli && start.elapsed() > limit {
                         let _ = child.kill();
                         let _ = child.wait();
-                        return err(format!(
-                            "{} não respondeu em {}s",
-                            argv[..argv.len().min(3)].join(" "),
-                            CLI_TIMEOUT
-                        ));
+                        return err(timeout_msg(&argv));
                     }
                     std::thread::sleep(Duration::from_millis(20));
                 }
@@ -98,18 +120,9 @@ impl Io for RealIo {
         let out = reader.join().unwrap_or_default();
         if !status.success() {
             if !cli {
-                return err(format!(
-                    "{} falhou (rc={})",
-                    argv[0],
-                    status.code().unwrap_or(-1)
-                ));
+                return err(failure_msg(&argv[0], status.code().unwrap_or(-1)));
             }
-            return err(format!(
-                "{} inacessível ({}, rc={}): abre a sessão nova à mão com o /michi impresso",
-                argv[0],
-                argv[..argv.len().min(4)].join(" "),
-                status.code().unwrap_or(-1)
-            ));
+            return err(inaccessible_msg(&argv, status.code().unwrap_or(-1)));
         }
         Ok(String::from_utf8_lossy(&out).into_owned())
     }
@@ -972,6 +985,74 @@ pub mod tests {
         let mut f = Fake::new(&["working (esc to interrupt)", "idle"]);
         wait_idle(&mut f, "wezterm", "1", 10.0).unwrap();
         assert_eq!(f.sleeps, vec![PROMPT_STEP]);
+    }
+
+    #[test]
+    fn with_no_auto_start_policy() {
+        let base: Vec<String> = ["wezterm", "cli", "list", "--format", "json"].map(s).to_vec();
+        assert_eq!(
+            with_no_auto_start(&base),
+            ["wezterm", "cli", "--no-auto-start", "list", "--format", "json"]
+        );
+        let already: Vec<String> = ["wezterm", "cli", "--no-auto-start", "list"].map(s).to_vec();
+        assert_eq!(with_no_auto_start(&already), already);
+        let tmux: Vec<String> = ["tmux", "list-panes"].map(s).to_vec();
+        assert_eq!(with_no_auto_start(&tmux), tmux);
+        let short: Vec<String> = ["wezterm"].map(s).to_vec();
+        assert_eq!(with_no_auto_start(&short), short);
+        let other: Vec<String> = ["wezterm", "show", "--key", "x"].map(s).to_vec();
+        assert_eq!(with_no_auto_start(&other), other);
+    }
+
+    #[test]
+    fn cli_message_formatters() {
+        let argv: Vec<String> = ["wezterm", "cli", "list", "--format", "json"].map(s).to_vec();
+        assert_eq!(timeout_msg(&argv), "wezterm cli list não respondeu em 10s");
+        let t: Vec<String> = ["tmux", "list-panes", "-a", "-F", "x"].map(s).to_vec();
+        assert_eq!(
+            inaccessible_msg(&t, 1),
+            "tmux inacessível (tmux list-panes -a -F, rc=1): abre a sessão nova à mão com o /michi impresso"
+        );
+        assert_eq!(failure_msg("sh", 127), "sh falhou (rc=127)");
+    }
+
+    #[test]
+    fn read_screen_argv_and_ghost_stripping_per_backend() {
+        let mut f = Fake::new(&["plain"]);
+        read_screen(&mut f, "wezterm", "3").unwrap();
+        assert_eq!(f.calls[0], ["wezterm", "cli", "get-text", "--pane-id", "3"]);
+        let mut f2 = Fake::new(&["plain"]);
+        read_screen(&mut f2, "tmux", "%1").unwrap();
+        assert_eq!(f2.calls[0], ["tmux", "capture-pane", "-p", "-t", "%1"]);
+        let mut f3 = Fake::new(&["a\x1b[2mghost\x1b[0mb\x1b[31mc\x1b[0m"]);
+        assert_eq!(read_screen(&mut f3, "herdr", "p1").unwrap(), "abc");
+        assert_eq!(
+            f3.calls[0],
+            ["herdr", "pane", "read", "p1", "--source", "visible", "--ansi"]
+        );
+    }
+
+    struct ListIo {
+        json: String,
+    }
+
+    impl Io for ListIo {
+        fn run(&mut self, _argv: &[String], _env: &[(String, String)]) -> Res<String> {
+            Ok(self.json.clone())
+        }
+        fn sleep(&mut self, _secs: f64) {}
+    }
+
+    #[test]
+    fn pane_exists_ok_missing_and_resume_hint() {
+        let mut ok = ListIo {
+            json: r#"[{"pane_id": 4}]"#.into(),
+        };
+        pane_exists(&mut ok, "4", &[], None).unwrap();
+        let e = pane_exists(&mut ok, "9", &[], None).unwrap_err();
+        assert!(e.0.contains("painel 9 não existe"));
+        let e2 = pane_exists(&mut ok, "9", &[], Some("handoff.md")).unwrap_err();
+        assert!(e2.0.contains("kf handoff --consume \"handoff.md\""));
     }
 
     #[test]
