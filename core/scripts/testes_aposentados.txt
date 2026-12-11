@@ -109,3 +109,4 @@ core/scripts/test_handoff_spawn.py = 11  # spawn podado: coberto por rust/kf-vau
 core/scripts/test_kf_engine_paridade.py  # kaizen_engine.py apagado (ADR 0013): a paridade py-vs-kf passa a contrato congelado em test_kf_engine_golden.py + fixtures/golden-kf-engine/ (118 casos)
 tests/test_kf_catalogo.py  # kf_catalogo.py apagado: coberto por rust/kf-catalog/tests/catalog_model.rs (26 testes) e repo_catalog.rs (5), kaizen catalog delega no kf (tests/catalog.test.js)
 rust/kf-catalog/tests/parity.rs  # paridade py-vs-rs deixou de existir com kf_catalogo.py apagado: substituída por rust/kf-catalog/tests/repo_catalog.rs (check, no-run texto e json, render) sobre o docs/catalogo.json real
+rust/kf-vault/tests/sp_revisor.rs = 47  # teste py_script_quotes_spaces saiu com o py_script do sp_revisor (sp-autor portado para kf sp-autor)
