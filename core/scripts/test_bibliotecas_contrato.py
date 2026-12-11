@@ -304,3 +304,46 @@ def test_python_cumpre_o_esperado_avisos(caso, tmp_path):
 
 def test_avisos_tem_fixtures():
     assert len(AVISOS_CASOS) >= 10
+
+
+def _norm_updated(bruto):
+    """Conteúdo com o valor de `updated:` trocado por `TS` (não determinístico)."""
+    linhas = bruto.decode("utf-8").splitlines(keepends=True)
+    for i, ln in enumerate(linhas):
+        if ln.startswith("updated:"):
+            linhas[i] = "updated: TS" + ln[len(ln.rstrip("\r\n")):]
+    return "".join(linhas)
+
+
+def aprovacao_python(ent, tmp_path):
+    """`por_aprovar`/`oito_secoes` sobre a entrada e efeito de `gravar_campos` em bytes (com `updated:` normalizado)."""
+    import sp_aprovacao as sa
+    out = {"v": 1, "por_aprovar": sa.por_aprovar(ent.get("fm", {}))}
+    if ent.get("texto") is not None:
+        out["oito_secoes"] = sa.oito_secoes(ent["texto"])
+    if ent.get("content") is not None:
+        f = tmp_path / "sp.md"
+        f.write_bytes(ent["content"].encode("utf-8"))
+        out["gravou"] = sa.gravar_campos(f, {k: str(v) for k, v in ent.get("campos", {}).items()})
+        if "campos2" in ent:
+            out["gravou2"] = sa.gravar_campos(f, {k: str(v) for k, v in ent["campos2"].items()})
+        out["contepois"] = _norm_updated(f.read_bytes())
+    return out
+
+
+APROVACAO_CASOS = sorted(p.name for p in (FIX / "aprovacao").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("caso", APROVACAO_CASOS)
+def test_python_cumpre_o_esperado_aprovacao(caso, tmp_path):
+    origem = FIX / "aprovacao" / caso
+    ent = json.loads((origem / "entrada.json").read_text(encoding="utf-8"))
+    obtido = aprovacao_python(ent, tmp_path)
+    esperado = origem / "esperado.json"
+    if os.environ.get("KF_REGEN") == "1":
+        esperado.write_text(json.dumps(obtido, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert json.loads(esperado.read_text(encoding="utf-8")) == obtido
+
+
+def test_aprovacao_tem_fixtures():
+    assert len(APROVACAO_CASOS) >= 10

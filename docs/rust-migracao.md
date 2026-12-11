@@ -91,7 +91,7 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp-report.py` | rust | b2bf8ca4f888bd0850b6fdfcc61d3ec3469874d85ca62ef834a7dfdc70cc9356 | portado em `kf sp-report` (módulo `kf-sp::sp_report`; golden da saída; raiz pelo git toplevel do cwd); `.py` removido |
 | `sp-resume.py` | rust | c6da891b56e3290b8e5e2d98792eac106c37a0a90ee60659ea64852c060dd462 | portado em `kf sp-resume` (módulo `kf-sp::sp_resume`; 34 testes cargo; pausa por quota/rede lê `kf-sp::painel_estado`, pré-voo via `sp_preflight`, lock via `kf-disco`); `.py` removido |
 | `sp-revisor.py` | rust | 509c160b9b1abd817915645d4b5ea074451eba1d3849a5edd713e599b567823d | portado em `kf sp-revisor` (módulo `kf-vault::cmd::sp_revisor`; golden congelado do Python em 21 testes cargo: `--dry-run`, `--inline`, rc 0/1/2/3 do `--esperar`; só leitura, modelo ≠ executor); `.py` removido |
-| `sp_aprovacao.py` | python |  |  |
+| `sp_aprovacao.py` | rust | 7b8ab9a8b388fea1c64835e044a01d7e811c519f4e54d5d9d5380c62c0ec200a | portado em `kf-sp::sp_aprovacao` (`pending`/`eight_sections`/`write_fields`); paridade: fixtures `bibliotecas/aprovacao/` (14 casos) + `rust/kf-sp/tests/aprovacao_cruzado.rs` (py↔Rust idempotência, CRLF preservado); `.py` mantido até CI verde |  |
 | `sp_disco.py` | python |  | biblioteca: a portar — SP `kaizenflow-rust-ciclo-sp-2026-11-30` (ADR 0014); crate `kf-disco` serve os comandos `kf`; locks partilhados com `sp_painel_estado` |
 | `sp_estado_base.py` | python |  | biblioteca base de estado de SP, importada por `sp_painel_estado`; a portar — SP `kaizenflow-rust-ciclo-sp-2026-11-30` (ADR 0014) |
 | `sp_estado_migracao.py` | python |  |  |
