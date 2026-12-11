@@ -460,6 +460,18 @@ mod tests {
     }
 
     #[test]
+    fn corrompido_conta_como_inativo_e_clear_idempotente() {
+        let d = temp("cor");
+        set_state("ronda", 4_000_000_000, Some(&d), &[]).unwrap();
+        fs::write(d.join("lixo.json"), "{lixo").unwrap();
+        assert!(get_state("lixo", Some(&d), 1).is_none());
+        assert_eq!(active(Some(&d), 1, None).len(), 1);
+        clear("ronda", Some(&d)).unwrap();
+        clear("ronda", Some(&d)).unwrap();
+        assert!(active(Some(&d), 1, None).is_empty());
+    }
+
+    #[test]
     fn active_filters_by_owner() {
         let d = temp("act");
         set_state(
