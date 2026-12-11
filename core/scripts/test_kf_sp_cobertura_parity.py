@@ -6,6 +6,7 @@ stdout congelados (paridade py↔Rust provada na fase 4 antes da remoção).
 import json
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -113,6 +114,17 @@ def _s_sem_dados(repo):
     return ["--cobertura", lcov(repo, {1: 1})]
 
 
+def _s_xml_branch(repo):
+    x = repo / "b.xml"
+    x.write_text('<coverage><packages><package><classes><class filename="src/mod.py"><lines>'
+                 '<line number="1" hits="1" branch="true" condition-coverage="100% (2/2)"/>'
+                 '<line number="2" hits="1" branch="true" condition-coverage="100% (2/2)"/>'
+                 '<line number="3" hits="1" branch="true" condition-coverage="100% (2/2)"/>'
+                 '<line number="4" hits="1" branch="true" condition-coverage="100% (2/2)"/>'
+                 '</lines></class></classes></package></packages></coverage>', encoding="utf-8")
+    return ["--cobertura", str(x)]
+
+
 def _cenarios():
     """(nome, rc congelado, setup(repo), stdout esperado) — setup devolve args extra."""
     return [
@@ -128,6 +140,7 @@ def _cenarios():
         ("json-coverage-py-rc1", 1, _s_json, "50.0% (2/4)"),
         ("json-coverage-py-limiar-rc0", 0, _s_json_limiar, "limiar 50%"),
         ("xml-source-absoluto-rc0", 0, _s_xml_absoluto, "100.0% (4/4)"),
+        ("xml-branch-atributos-rc0", 0, _s_xml_branch, "100.0% (4/4)"),
         ("sem-dados-nao-contado-rc0", 0, _s_sem_dados, "sem dados de cobertura"),
     ]
 
@@ -146,7 +159,11 @@ def test_golden(kf, tmp_path, cenario):
     repo = repo_com_diff(tmp_path / "repo")
     args = setup(repo)
     cmd = [kf, "sp-cobertura-diff", "--repo", str(repo), "--base", "HEAD", *args]
-    env = {**os.environ, "KF_BIN": kf}
+    env = {
+        **os.environ,
+        "KF_BIN": kf,
+        "KF_ERRLOG": str(Path(tempfile.gettempdir()) / "kf-parity-cobertura-errlog.jsonl"),
+    }
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(repo))
     assert r.returncode == rc_esperado, f"{nome}: rc={r.returncode} esperado={rc_esperado}\nstdout={r.stdout!r}\nstderr={r.stderr!r}"
     if esperado:

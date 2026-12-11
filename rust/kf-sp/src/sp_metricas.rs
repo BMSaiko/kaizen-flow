@@ -1,7 +1,7 @@
 //! `kf sp-metricas`: porte de `core/scripts/sp-metricas.py` (linha de métricas por SP fechado e modo `--reflect`).
 //!
 //! `registar` acrescenta a linha do SP no 1º ancestral com `knowledge/infra/reports` (dedup pelo slug);
-//! `--reflect` lê a tabela do cwd e imprime custo/mediana. O custo é sempre vazio (sem `claude-usage.py`).
+//! `--reflect` lê a tabela do 1.º ancestral com `knowledge/infra/reports` (defeito: cwd) e imprime custo/mediana. O custo é sempre vazio (sem `claude-usage.py`).
 
 use crate::pytext::{splitlines, strip};
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
@@ -227,12 +227,22 @@ fn reflect(sp_arg: &str, custos: &HashMap<String, f64>, table_text: &str) -> Res
     Ok(linhas_reflect(&slug, cost, &prev))
 }
 
+fn tabela_reflect(desde: &Path) -> PathBuf {
+    desde
+        .ancestors()
+        .find(|b| b.join("knowledge").join("infra").join("reports").is_dir())
+        .unwrap_or(desde)
+        .join(REL)
+}
+
 /// `kf sp-metricas ...` → `(stdout, stderr, rc)`.
 pub fn run(args: &[String]) -> (String, String, i32) {
+    crate::kf_errlog::wrap("sp-metricas", args, run_inner(args))
+}
+
+fn run_inner(args: &[String]) -> (String, String, i32) {
     if args.len() == 2 && args[0] == "--reflect" {
-        let tabela = std::env::current_dir()
-            .unwrap_or_default()
-            .join(REL);
+        let tabela = tabela_reflect(&std::env::current_dir().unwrap_or_default());
         let text = std::fs::read_to_string(&tabela).unwrap_or_default();
         return match reflect(&args[1], &HashMap::new(), &text) {
             Ok(lines) => (lines.join("\n") + "\n", String::new(), 0),
@@ -262,6 +272,22 @@ mod tests {
     fn docstring_exato_do_py() {
         assert!(DOC.ends_with("rc: 0 ok, 2 erro de uso\n"));
         assert!(DOC.starts_with("Regista uma linha por SP fechado"));
+    }
+
+    #[test]
+    fn tabela_reflect_procura_o_primeiro_ancestral_com_reports() {
+        let raiz = std::env::temp_dir().join(format!("kf-metricas-tabela-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&raiz);
+        std::fs::create_dir_all(raiz.join("knowledge/infra/reports")).unwrap();
+        std::fs::create_dir_all(raiz.join("sub/profundo")).unwrap();
+        assert_eq!(tabela_reflect(&raiz.join("sub/profundo")), raiz.join(REL));
+        assert_eq!(tabela_reflect(&raiz), raiz.join(REL));
+        let sem = std::env::temp_dir().join(format!("kf-metricas-tabela-sem-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&sem);
+        std::fs::create_dir_all(&sem).unwrap();
+        assert_eq!(tabela_reflect(&sem), sem.join(REL));
+        let _ = std::fs::remove_dir_all(&raiz);
+        let _ = std::fs::remove_dir_all(&sem);
     }
 
     #[test]

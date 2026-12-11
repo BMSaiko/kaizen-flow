@@ -23,6 +23,21 @@ fn env(dir: &Path) -> Env {
     }
 }
 
+fn env_com(dir: &Path, script: &str) -> Env {
+    let fake = dir.join("kf-fake-metricas.sh");
+    std::fs::write(&fake, script).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::env::set_var("KF_BIN", &fake);
+    Env {
+        root: dir.to_path_buf(),
+        repo: dir.to_path_buf(),
+    }
+}
+
 fn make_sp(dir: &Path, rel: &str, slug: &str, status: &str, project: &str, body: &str) -> PathBuf {
     let path = dir.join(rel).join(format!("{slug}.md"));
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -78,6 +93,24 @@ fn move_updates_folder_status_and_updated() {
     assert!(text.contains("created: 2026-10-01T10:00:00Z"));
     assert!(msg.starts_with("abc: TODO → Doing"));
     assert!(text.ends_with("# body\r\nline 2\r\n"));
+}
+
+#[test]
+fn move_done_acrescenta_metricas_quando_kf_confirma() {
+    let d = tmp("metrics-ok");
+    make_sp(&d, "atlas/sp/Doing", "abc", "Doing", "atlas", "x\n");
+    let env = env_com(&d, "#!/bin/sh\necho 'métricas: /tmp/abc.md'\n");
+    let msg = move_sp(&env, "abc", "done", None).unwrap();
+    assert!(msg.contains("(+métricas)"), "{msg}");
+}
+
+#[test]
+fn move_done_reporta_falha_de_metricas() {
+    let d = tmp("metrics-fail");
+    make_sp(&d, "atlas/sp/Doing", "abc", "Doing", "atlas", "x\n");
+    let env = env_com(&d, "#!/bin/sh\necho boom >&2\nexit 1\n");
+    let msg = move_sp(&env, "abc", "done", None).unwrap();
+    assert!(msg.contains("(métricas falharam: boom)"), "{msg}");
 }
 
 #[test]

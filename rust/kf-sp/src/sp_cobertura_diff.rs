@@ -199,22 +199,66 @@ fn json_cov(texto: &str) -> Result<Dados, String> {
 fn attr(attrs: &str, nome: &str) -> Option<String> {
     let re = Regex::new(&format!(r#"{nome}\s*=\s*["']([^"']*)["']"#)).ok()?;
     re.captures(attrs)
-        .map(|c| c[1].to_string())
+        .map(|c| decode_entidades(&c[1]))
+}
+
+fn decode_entidades(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i + 1..];
+        let Some(j) = rest.find(';') else {
+            out.push('&');
+            break;
+        };
+        let ent = &rest[..j];
+        let rep = match ent {
+            "amp" => Some("&".to_string()),
+            "lt" => Some("<".to_string()),
+            "gt" => Some(">".to_string()),
+            "quot" => Some("\"".to_string()),
+            "apos" => Some("'".to_string()),
+            _ => {
+                if let Some(hex) = ent.strip_prefix("#x").or_else(|| ent.strip_prefix("#X")) {
+                    u32::from_str_radix(hex, 16).ok().and_then(char::from_u32).map(|c| c.to_string())
+                } else if let Some(dec) = ent.strip_prefix('#') {
+                    dec.parse::<u32>().ok().and_then(char::from_u32).map(|c| c.to_string())
+                } else {
+                    None
+                }
+            }
+        };
+        match rep {
+            Some(r) => {
+                out.push_str(&r);
+                rest = &rest[j + 1..];
+            }
+            None => out.push('&'),
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 fn xml_cov(texto: &str, repo: &Path) -> Result<Dados, String> {
     if !texto.contains("<coverage") || !texto.contains("</coverage>") {
         return Err("no element found: line 1, column 0".to_string());
     }
+    let abertos = Regex::new(r"<class\b").unwrap().find_iter(texto).count();
+    let fechados = Regex::new(r"</class\s*>").unwrap().find_iter(texto).count();
+    if abertos != fechados {
+        return Err("mismatched tag: line 1, column 0".to_string());
+    }
     let mut fontes: Vec<String> = vec![];
     if let Ok(re_src) = Regex::new(r"<source>\s*([^<]*?)\s*</source>") {
         for c in re_src.captures_iter(texto) {
-            fontes.push(norm(c[1].trim()));
+            fontes.push(norm(decode_entidades(&c[1]).trim()));
         }
     }
     let repo_res = std::fs::canonicalize(repo).unwrap_or_else(|_| repo.to_path_buf());
     let re_class = Regex::new(r"(?s)<class\b([^>]*)>(.*?)</class>").unwrap();
-    let re_line = Regex::new(r"<line\b([^>/]*)/?>").unwrap();
+    let re_line = Regex::new(r#"<line\b((?:[^>"']|"[^"]*"|'[^']*')*)/?>"#).unwrap();
     let mut out: Dados = vec![];
     for cap in re_class.captures_iter(texto) {
         let Some(nome) = attr(&cap[1], "filename") else {
@@ -306,8 +350,10 @@ fn procurar<'a>(dados: &'a Dados, ficheiro: &str) -> Option<&'a Linhas> {
 fn e_codigo(p: &str) -> bool {
     let p = norm(p);
     let slash = format!("/{p}");
-    let re_codigo = Regex::new(CODIGO).unwrap();
-    let re_teste = Regex::new(TESTE).unwrap();
+    static RE_CODIGO: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static RE_TESTE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re_codigo = RE_CODIGO.get_or_init(|| Regex::new(CODIGO).unwrap());
+    let re_teste = RE_TESTE.get_or_init(|| Regex::new(TESTE).unwrap());
     re_codigo.is_match(&p)
         && !re_teste.is_match(&p)
         && !slash.contains("/tests/")
@@ -508,5 +554,58 @@ mod tests {
         assert!(parse_args(&mk(&["--limiar", "abc"])).is_err());
         assert!(parse_args(&mk(&["--repo"])).is_err());
         assert!(parse_args(&mk(&["--cobertura"])).is_err());
+    }
+
+    #[test]
+    fn decode_entidades_como_o_elementtree() {
+        assert_eq!(decode_entidades("a&amp;b"), "a&b");
+        assert_eq!(decode_entidades("&lt;x&gt;"), "<x>");
+        assert_eq!(decode_entidades("&quot;=&quot;"), "\"=\"");
+        assert_eq!(decode_entidades("&apos;x"), "'x");
+        assert_eq!(decode_entidades("&#65;&#x42;"), "AB");
+        assert_eq!(decode_entidades("sem entidades"), "sem entidades");
+        assert_eq!(decode_entidades("&naoexistente;"), "&naoexistente;");
+        assert_eq!(decode_entidades("&sem punto e v\u{00ed}rgula"), "&sem punto e v\u{00ed}rgula");
+    }
+
+    #[test]
+    fn xml_line_com_atributos_com_barra_e_maior() {
+        let dir = std::env::temp_dir().join(format!("kf-cobertura-line-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let texto = "<coverage>\n<classes>\n<class filename=\"src/mod.py\">\n<lines>\n\
+<line number=\"1\" hits=\"1\" branch=\"true\" condition-coverage=\"0% (0/2)\"/>\n\
+<line number=\"2\" hits=\"0\"/>\n\
+<line number=\"3\" hits=\"1\"/>\n\
+</lines>\n</class>\n</classes>\n</coverage>\n";
+        let d = xml_cov(texto, &dir).unwrap();
+        let linhas = &d[0].1;
+        assert_eq!(linhas[&1], 1);
+        assert_eq!(linhas[&2], 0);
+        assert_eq!(linhas[&3], 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn xml_filename_com_entidades() {
+        let dir = std::env::temp_dir().join(format!("kf-cobertura-ent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let texto = "<coverage><class filename=\"src/a&amp;b.py\"><lines>\
+<line number=\"1\" hits=\"1\"/></lines></class></coverage>";
+        let d = xml_cov(texto, &dir).unwrap();
+        assert_eq!(d[0].0, "src/a&b.py");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn xml_malformado_da_erro() {
+        let dir = std::env::temp_dir().join(format!("kf-cobertura-mau-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(xml_cov("<coverage", &dir).is_err());
+        assert!(xml_cov("<coverage><class filename=\"a.py\"><lines></lines>", &dir).is_err());
+        assert!(xml_cov("<coverage><classes></classes></coverage>", &dir).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
