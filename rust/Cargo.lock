@@ -503,6 +503,7 @@ dependencies = [
  "kf-parity",
  "kf-pr",
  "kf-quality",
+ "kf-search",
  "kf-sp",
  "kf-test",
  "kf-vault",
@@ -691,6 +692,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-search"
+version = "0.4.0"
+dependencies = [
+ "serde_json",
  "tempfile",
 ]
 
