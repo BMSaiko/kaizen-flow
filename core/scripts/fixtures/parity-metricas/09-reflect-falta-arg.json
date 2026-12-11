@@ -1,0 +1,21 @@
+{
+  "name": "09-reflect-falta-arg",
+  "args": [
+    "--reflect"
+  ],
+  "files": {
+    "home/.keep": ""
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_ERRLOG": "/tmp/kf-parity-metricas-errlog.jsonl",
+    "KF_BIN": "/home/bms/Documents/code-wt/kaizen-flow-rust-ciclo-sp/rust/target/debug/kf"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "métricas: sem pasta de relatórios, ignorado\n",
+    "ficheiros": {
+      "home/.keep": ""
+    }
+  }
+}

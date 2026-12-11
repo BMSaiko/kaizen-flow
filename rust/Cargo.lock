@@ -706,6 +706,7 @@ dependencies = [
  "kf-engine",
  "kf-git",
  "kf-modelos",
+ "kf-quality",
  "kf-test",
  "kf-wt",
  "regex",

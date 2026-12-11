@@ -1,0 +1,21 @@
+{
+  "name": "03-sem-pasta-de-relatorios",
+  "args": [
+    "vault/sp/Doing/abc-2026-10-01.md"
+  ],
+  "files": {
+    "vault/sp/Doing/abc-2026-10-01.md": "---\nslug: abc\nproject: atlas\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T12:30:00Z\ngates_tentativas: 1\n---\n# Super Prompt - abc\n\n- reflect: sem patch\n"
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "KF_ERRLOG": "/tmp/kf-parity-metricas-errlog.jsonl",
+    "KF_BIN": "/home/bms/Documents/code-wt/kaizen-flow-rust-ciclo-sp/rust/target/debug/kf"
+  },
+  "golden": {
+    "rc": 0,
+    "stdout": "métricas: sem pasta de relatórios, ignorado\n",
+    "ficheiros": {
+      "vault/sp/Doing/abc-2026-10-01.md": "2d2d2d0a736c75673a206162630a70726f6a6563743a2061746c61730a637265617465643a20323032362d31302d30315431303a30303a30305a0a757064617465643a20323032362d31302d30315431323a33303a30305a0a67617465735f74656e746174697661733a20310a2d2d2d0a232053757065722050726f6d7074202d206162630a0a2d207265666c6563743a2073656d2070617463680a"
+    }
+  }
+}
