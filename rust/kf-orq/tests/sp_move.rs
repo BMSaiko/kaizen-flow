@@ -9,6 +9,14 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn env(dir: &Path) -> Env {
+    let fake = dir.join("kf-fake.sh");
+    std::fs::write(&fake, "#!/bin/sh\necho ignorado\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::env::set_var("KF_BIN", &fake);
     Env {
         root: dir.to_path_buf(),
         repo: dir.to_path_buf(),
