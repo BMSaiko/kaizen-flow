@@ -385,9 +385,13 @@ pub fn parse(args: &[String]) -> ARes<Args> {
             "--modelos" => a.modelos = Some(val(&mut i, "--modelos")?),
             "--lote" => a.lote = Some(val(&mut i, "--lote")?),
             "--max-espera" => {
-                a.max_espera = val(&mut i, "--max-espera")?
+                let v: i64 = val(&mut i, "--max-espera")?
                     .parse()
-                    .map_err(|_| "argument --max-espera: invalid int value".to_string())?
+                    .map_err(|_| "argument --max-espera: invalid int value".to_string())?;
+                if v < 0 {
+                    return Err("argument --max-espera: invalid value: expected >= 0".to_string());
+                }
+                a.max_espera = v;
             }
             "--atual" => a.atual = true,
             "--dry-run" => a.dry_run = true,
@@ -407,7 +411,7 @@ pub struct Ctx {
     pub io: Option<Box<dyn Io>>,
 }
 
-pub fn execute(argv: &[String], ctx: &mut Ctx, out: &mut String, err: &mut String) -> i32 {
+pub fn execute(argv: &[String], ctx: &mut Ctx, out: &mut dyn FnMut(String), err: &mut String) -> i32 {
     let a = match parse(argv) {
         Ok(a) => a,
         Err(e) => {
@@ -445,10 +449,7 @@ pub fn execute(argv: &[String], ctx: &mut Ctx, out: &mut String, err: &mut Strin
             .unwrap_or(&mut real);
         return match fechar(slug, backend, root, caixa, io, &a.papel, a.atual, &env) {
             Ok(id) => {
-                out.push_str(&format!(
-                    "{k} · fechar · {}\n",
-                    id.as_deref().unwrap_or("nada")
-                ));
+                out(format!("{k} · fechar · {}", id.as_deref().unwrap_or("nada")));
                 0
             }
             Err(e) => {
@@ -479,7 +480,7 @@ pub fn execute(argv: &[String], ctx: &mut Ctx, out: &mut String, err: &mut Strin
             .map(|b| b.as_mut())
             .unwrap_or(&mut real);
         match avisar(slug, backend, a.sp.as_deref(), root, caixa, io) {
-            Ok(r) => out.push_str(&format!("{} · aviso · {r}\n", chave(slug))),
+            Ok(r) => out(format!("{} · aviso · {r}", chave(slug))),
             Err(e) => err.push_str(&format!("aviso falhou (ignorado): {e}\n")),
         }
         return 0;
@@ -532,21 +533,18 @@ fn run_inner(
     ctx: &mut Ctx,
     root: Option<&Path>,
     env: &dyn Fn(&str) -> Option<String>,
-    out: &mut String,
+    out: &mut dyn FnMut(String),
     err: &mut String,
 ) -> ARes<i32> {
     if let Some(sem) = &a.consume {
-        consume(Path::new(sem), &mut |t| {
-            out.push_str(&t);
-            out.push('\n');
-        })?;
+        consume(Path::new(sem), out)?;
         return Ok(0);
     }
     if let Some(m) = &a.lote {
         let pares = ler_manifesto(Path::new(m))?;
         if a.dry_run {
             for (i, (sp, _)) in pares.iter().enumerate() {
-                out.push_str(&format!("{}. {}\n", i + 1, titulo(&slug_of(Path::new(sp)))));
+                out(format!("{}. {}", i + 1, titulo(&slug_of(Path::new(sp)))));
             }
             return Ok(0);
         }
@@ -572,7 +570,7 @@ fn run_inner(
             root,
             io,
             &mut sleep_fn,
-            &mut |l| out.push_str(&format!("{l}\n")),
+            out,
             INTERVALO,
             a.max_espera,
         )?;
@@ -590,13 +588,13 @@ fn run_inner(
     let semente = PathBuf::from(&semente);
     if a.dry_run {
         let cmd = comando(models)?;
-        out.push_str(&format!(
-            "{} · {} · {}\n{}\n",
+        out(format!(
+            "{} · {} · {}",
             titulo(&slug_of(&sp)),
             cmd.join(" "),
-            cwd,
-            prompt(&sp.to_string_lossy(), &semente.to_string_lossy())
+            cwd
         ));
+        out(prompt(&sp.to_string_lossy(), &semente.to_string_lossy()));
         return Ok(0);
     }
     if ctx.backend.is_none() {
@@ -613,11 +611,11 @@ fn run_inner(
         .map(|b| b.as_mut())
         .unwrap_or(&mut real);
     let r = lancar(&sp, &semente, models, backend, cwd, root, io, None)?;
-    out.push_str(&format!("{} · {} · {}", r.key, r.state, r.model));
+    let mut line = format!("{} · {} · {}", r.key, r.state, r.model);
     if let Some(m) = &r.msg {
-        out.push_str(&format!(" · {m}"));
+        line.push_str(&format!(" · {m}"));
     }
-    out.push('\n');
+    out(line);
     Ok(match r.state.as_str() {
         "a-correr" => 0,
         "pendente" => 2,
@@ -625,22 +623,21 @@ fn run_inner(
     })
 }
 
-pub fn run(args: &[String]) -> u8 {
-    let root = crate::root::vault_root();
-    let mut ctx = Ctx {
+pub fn ctx_padrao(root: &Path) -> Ctx {
+    Ctx {
         models: root.join(".claude").join("modelos.json"),
         root: None,
         caixa: None,
-        cwd: std::env::current_dir()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned(),
+        cwd: root.to_string_lossy().into_owned(),
         backend: None,
         io: None,
-    };
-    let (mut out, mut err) = (String::new(), String::new());
-    let rc = execute(args, &mut ctx, &mut out, &mut err);
-    print!("{out}");
+    }
+}
+
+pub fn run(args: &[String]) -> u8 {
+    let mut ctx = ctx_padrao(&crate::root::vault_root());
+    let mut err = String::new();
+    let rc = execute(args, &mut ctx, &mut |chunk: String| println!("{chunk}"), &mut err);
     eprint!("{err}");
     rc as u8
 }

@@ -9,6 +9,8 @@ use kf_vault::cmd::handoff_pane::{Io, Res};
 use kf_vault::cmd::pane_launch;
 use kf_vault::cmd::sp_autor as sa;
 
+static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 struct Env {
     dir: tempfile::TempDir,
 }
@@ -245,8 +247,44 @@ fn run_cli(
     let mut ctx = ctx;
     let argv: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     let (mut o, mut er) = (String::new(), String::new());
-    let rc = sa::execute(&argv, &mut ctx, &mut o, &mut er);
+    let rc = sa::execute(&argv, &mut ctx, &mut |l: String| {
+        o.push_str(&l);
+        o.push('\n');
+    }, &mut er);
     (rc, o, er)
+}
+
+struct LogWrap {
+    inner: Wrap,
+    log: Rc<RefCell<Vec<String>>>,
+}
+
+impl Backend for LogWrap {
+    fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+    fn open(&self, cmd: &[String], cwd: &str, p: Option<&str>) -> BResult<String> {
+        self.log.borrow_mut().push(format!("abrir {cwd}"));
+        self.inner.open(cmd, cwd, p)
+    }
+    fn list(&self) -> BResult<BTreeMap<String, Option<String>>> {
+        self.inner.list()
+    }
+    fn close(&self, id: &str) -> BResult<bool> {
+        self.inner.close(id)
+    }
+    fn screen(&self, id: &str) -> String {
+        self.inner.screen(id)
+    }
+    fn send(&self, id: &str, text: &str) -> BResult<bool> {
+        self.inner.send(id, text)
+    }
+    fn title(&self, id: &str, text: &str) -> BResult<bool> {
+        self.inner.title(id, text)
+    }
+    fn titles(&self) -> BTreeMap<String, String> {
+        self.inner.titles()
+    }
 }
 
 #[test]
@@ -1011,6 +1049,92 @@ fn cli_lote_dry_run_e_manifesto_invalido() {
     let (rc, _, er) = run_cli(&e, &f, None, &["--lote", m.to_str().unwrap()]);
     assert_eq!(rc, 1);
     assert!(er.contains("esperado `sp|semente`"));
+}
+
+#[test]
+fn cli_lote_emite_cada_linha_antes_de_lancar_o_seguinte() {
+    let e = Env::new();
+    let (sp_a, sem_a) = e.sp_pair("a-2026");
+    let (sp_b, sem_b) = e.sp_pair("b-2026");
+    let m = e.dir.path().join("m.txt");
+    std::fs::write(
+        &m,
+        format!(
+            "{}|{}\n{}|{}\n",
+            sp_a.display(),
+            sem_a.display(),
+            sp_b.display(),
+            sem_b.display()
+        ),
+    )
+    .unwrap();
+    let log = Rc::new(RefCell::new(Vec::<String>::new()));
+    let backend = LogWrap {
+        inner: Wrap(Rc::new(Fake::ok())),
+        log: Rc::clone(&log),
+    };
+    let io = io_livre();
+    let mut ctx = sa::Ctx {
+        models: e.models(),
+        root: Some(e.root()),
+        caixa: Some(e.caixa()),
+        cwd: e.cwd(),
+        backend: Some(Box::new(backend)),
+        io: Some(Box::new(io)),
+    };
+    let argv: Vec<String> = ["--lote", m.to_str().unwrap(), "--max-espera", "0"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let mut er = String::new();
+    let rc = sa::execute(
+        &argv,
+        &mut ctx,
+        &mut |l: String| log.borrow_mut().push(l),
+        &mut er,
+    );
+    assert_eq!(rc, 1);
+    let log = log.borrow();
+    assert_eq!(
+        *log,
+        vec![
+            format!("abrir {}", e.cwd()),
+            "sp-autor-a-2026 · a-correr".to_string(),
+            "sp-autor-a-2026 · tempo-esgotado".to_string(),
+            format!("abrir {}", e.cwd()),
+            "sp-autor-b-2026 · a-correr".to_string(),
+            "sp-autor-b-2026 · tempo-esgotado".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn cwd_defito_e_a_raiz_do_vault_e_nao_o_current_dir() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = dir.path().join("vault");
+    std::fs::create_dir_all(vault.join(".claude")).unwrap();
+    std::fs::write(vault.join("AGENTS.md"), "# x\n").unwrap();
+    let lock = ENV_LOCK.lock().unwrap();
+    std::env::set_var("KF_ROOT", &vault);
+    let raiz = kf_vault::root::vault_root();
+    std::env::remove_var("KF_ROOT");
+    drop(lock);
+    assert_eq!(raiz, vault);
+    let ctx = sa::ctx_padrao(&raiz);
+    assert_eq!(Path::new(&ctx.cwd), vault);
+    assert_ne!(
+        ctx.cwd,
+        std::env::current_dir().unwrap().to_string_lossy()
+    );
+}
+
+#[test]
+fn cli_max_espera_negativo_rc2() {
+    let e = Env::new();
+    let f = Wrap(Rc::new(Fake::ok()));
+    let (rc, _, er) = run_cli(&e, &f, None, &["--lote", "m.txt", "--max-espera", "-1"]);
+    assert_eq!(rc, 2);
+    assert!(er.contains("max-espera"));
 }
 
 #[test]
