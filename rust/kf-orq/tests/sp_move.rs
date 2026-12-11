@@ -8,6 +8,8 @@ fn tmp(name: &str) -> PathBuf {
     dir
 }
 
+static KF_BIN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn env(dir: &Path) -> Env {
     let fake = dir.join("kf-fake.sh");
     std::fs::write(&fake, "#!/bin/sh\necho ignorado\n").unwrap();
@@ -16,7 +18,10 @@ fn env(dir: &Path) -> Env {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    std::env::set_var("KF_BIN", &fake);
+    {
+        let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("KF_BIN", &fake);
+    }
     Env {
         root: dir.to_path_buf(),
         repo: dir.to_path_buf(),
@@ -96,21 +101,19 @@ fn move_updates_folder_status_and_updated() {
 }
 
 #[test]
-fn move_done_acrescenta_metricas_quando_kf_confirma() {
+fn move_done_metricas_ok_e_falha() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("metrics-ok");
     make_sp(&d, "atlas/sp/Doing", "abc", "Doing", "atlas", "x\n");
     let env = env_com(&d, "#!/bin/sh\necho 'métricas: /tmp/abc.md'\n");
     let msg = move_sp(&env, "abc", "done", None).unwrap();
     assert!(msg.contains("(+métricas)"), "{msg}");
-}
 
-#[test]
-fn move_done_reporta_falha_de_metricas() {
-    let d = tmp("metrics-fail");
-    make_sp(&d, "atlas/sp/Doing", "abc", "Doing", "atlas", "x\n");
-    let env = env_com(&d, "#!/bin/sh\necho boom >&2\nexit 1\n");
-    let msg = move_sp(&env, "abc", "done", None).unwrap();
-    assert!(msg.contains("(métricas falharam: boom)"), "{msg}");
+    let d2 = tmp("metrics-fail");
+    make_sp(&d2, "atlas/sp/Doing", "abc", "Doing", "atlas", "x\n");
+    let env2 = env_com(&d2, "#!/bin/sh\necho boom >&2\nexit 1\n");
+    let msg2 = move_sp(&env2, "abc", "done", None).unwrap();
+    assert!(msg2.contains("(métricas falharam: boom)"), "{msg2}");
 }
 
 #[test]
