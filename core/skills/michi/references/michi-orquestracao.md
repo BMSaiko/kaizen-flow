@@ -45,7 +45,7 @@ Depois da Review e antes do PR: README, MOC e CHANGELOG atualizados, ou `Docs: s
 
 ## Painéis
 
-Não há sub-agentes (`Agent`; sítio único da regra no michi, os outros ficheiros só apontam): o michi e todas as fases correm na sessão principal. Outra sessão é sempre um painel WezTerm com `claude` próprio: `kf sp-handoff --spawn` (um painel por SP), `sp-autor.py` (preencher um SP) ou `--painel`. Cada painel commita na sua worktree e reporta o estado em ficheiro, nunca por mensagem:
+Não há sub-agentes (`Agent`; sítio único da regra no michi, os outros ficheiros só apontam): o michi e todas as fases correm na sessão principal. Outra sessão é sempre um painel WezTerm com `claude` próprio: `kf sp-handoff --spawn` (um painel por SP), `kf sp-autor` (preencher um SP) ou `--painel`. Cada painel commita na sua worktree e reporta o estado em ficheiro, nunca por mensagem:
 
 - `kf sp-estado <slug> done|pergunta|bloqueado|falhou --msg "<texto>"` (o `sp-autor` usa a chave `sp-autor-<slug>` na fila `sp-autor`); antes de parar a meio, gravar `## Progresso` no SP.
 - O principal (ou o {{userName}}) lê com `kf sp-estado --listar`: `pergunta` → `AskUserQuestion` e a resposta vai ao painel pelo {{userName}}; `done` → propor `kf sb-worktree merge <slug>` (automático com `commit: auto`); `bloqueado`/`falhou` → resumo ao {{userName}}.

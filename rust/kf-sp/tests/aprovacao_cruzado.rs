@@ -1,18 +1,10 @@
 use kf_sp::sp_aprovacao::{eight_sections, pending, write_fields};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../core/scripts/fixtures/bibliotecas/aprovacao")
-        .canonicalize()
-        .unwrap()
-}
-
-fn scripts_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../core/scripts")
         .canonicalize()
         .unwrap()
 }
@@ -102,74 +94,5 @@ fn fixtures_esperado_contra_rust() {
         casos += 1;
     }
     assert!(casos >= 10, "esperava >= 10 casos, encontrei {casos}");
-    std::fs::remove_dir_all(&dir).ok();
-}
-
-#[test]
-fn python_escreve_rust_confere_idempotencia() {
-    let dir = std::env::temp_dir().join(format!("kf-aprovacao-cruzado-py-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let sp = dir.join("sp.md");
-    std::fs::write(
-        &sp,
-        "---\nslug: sp-x\ndate: 2026-11-30\nupdated: 2026-11-30T00:00:00Z\n---\n# corpo\n",
-    )
-    .unwrap();
-    let status = Command::new("python3")
-        .env("PYTHONPATH", scripts_dir())
-        .args([
-            "-c",
-            "import os\n\
-             import sp_aprovacao as sa\n\
-             assert sa.gravar_campos(__import__('pathlib').Path(os.environ['Sp']), {'grill': '2'})\n",
-        ])
-        .env("Sp", sp.to_string_lossy().to_string())
-        .output()
-        .expect("python3 disponível");
-    assert!(
-        status.status.success(),
-        "python falhou: {}",
-        String::from_utf8_lossy(&status.stderr)
-    );
-    let bruto_py = std::fs::read_to_string(&sp).unwrap();
-    let campos = [("grill".to_string(), "2".to_string())];
-    let campos_ref: Vec<(&str, String)> = campos.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
-    assert!(
-        !write_fields(&sp, &campos_ref).unwrap(),
-        "rust reescreveu o que python já tinha gravado"
-    );
-    assert_eq!(bruto_py, std::fs::read_to_string(&sp).unwrap());
-    std::fs::remove_dir_all(&dir).ok();
-}
-
-#[test]
-fn rust_escreve_python_confere_idempotencia() {
-    let dir = std::env::temp_dir().join(format!("kf-aprovacao-cruzado-rs-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let sp = dir.join("sp.md");
-    std::fs::write(
-        &sp,
-        "---\r\nslug: sp-x\r\ndate: 2026-11-30\r\n---\r\n# corpo\r\n",
-    )
-    .unwrap();
-    assert!(write_fields(&sp, &[("grill", "2".to_string())]).unwrap());
-    let bruto_rs = std::fs::read(&sp).unwrap();
-    let status = Command::new("python3")
-        .env("PYTHONPATH", scripts_dir())
-        .args([
-            "-c",
-            "import os\n\
-             import sp_aprovacao as sa\n\
-             assert not sa.gravar_campos(__import__('pathlib').Path(os.environ['Sp']), {'grill': '2'})\n",
-        ])
-        .env("Sp", sp.to_string_lossy().to_string())
-        .output()
-        .expect("python3 disponível");
-    assert!(
-        status.status.success(),
-        "python falhou: {}",
-        String::from_utf8_lossy(&status.stderr)
-    );
-    assert_eq!(bruto_rs, std::fs::read(&sp).unwrap());
     std::fs::remove_dir_all(&dir).ok();
 }

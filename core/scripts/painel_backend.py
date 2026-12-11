@@ -20,8 +20,15 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
-from sp_disco import ler_json  # noqa: E402
 import contextlib
+
+
+def ler_json(path, defeito=None):
+    """JSON de `path`; ficheiro em falta, ilegível ou inválido devolve `defeito` (leitura tolerante, nunca levanta)."""
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return defeito
 
 
 

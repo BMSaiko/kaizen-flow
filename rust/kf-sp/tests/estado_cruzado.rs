@@ -16,13 +16,6 @@ fn fixtures_dir() -> PathBuf {
         .unwrap()
 }
 
-fn scripts_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../core/scripts")
-        .canonicalize()
-        .unwrap()
-}
-
 const DETALHES_ESTAVEIS: [&str; 1] = ["não é um objeto JSON"];
 
 fn ilegivel_re() -> &'static Regex {
@@ -311,37 +304,4 @@ fn fixtures_painel_estado_contra_rust() {
 #[test]
 fn fixtures_estado_migracao_contra_rust() {
     correr_dir("estado-migracao", 5);
-}
-
-#[test]
-fn rust_lê_o_que_python_escreve_e_viceversa() {
-    let dir = std::env::temp_dir().join(format!("kf-estado-cruzado-troca-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let agora = Some(chrono::NaiveDateTime::parse_from_str("2026-12-11T10:00:00", "%Y-%m-%dT%H:%M:%S").unwrap());
-    let fid = create_queue(Some("prog-x"), "paralelo", None, &["sp-a".to_string()], Some(&dir), agora).unwrap();
-    let sp_path = dir.join(&fid).join("sp-a.json");
-    let lido_py = std::process::Command::new("python3")
-        .env("PYTHONPATH", scripts_dir())
-        .env("SP_FILA_ROOT", &dir)
-        .args(["-c", "import json, sp_painel_estado as pe\nprint(json.dumps(pe.ler('prog-x', 'sp-a'), ensure_ascii=False))"])
-        .output()
-        .expect("python3 disponível");
-    assert!(
-        lido_py.status.success(),
-        "python falhou: {}",
-        String::from_utf8_lossy(&lido_py.stderr)
-    );
-    let do_python: Value = serde_json::from_slice(&lido_py.stdout).unwrap();
-    let do_rust = read_sp_of("prog-x", "sp-a", Some(&dir)).unwrap();
-    assert_eq!(do_python, Value::Object(do_rust));
-    transition("sp-a", "a-correr", None, None, Some(&dir), agora, false, &Vec::new()).unwrap();
-    let bruto_rust = std::fs::read(&sp_path).unwrap();
-    let py = std::process::Command::new("python3")
-        .env("PYTHONPATH", scripts_dir())
-        .env("SP_FILA_ROOT", &dir)
-        .args(["-c", "import sp_painel_estado as pe\nsp = pe.transitar('sp-a', 'done')\nassert sp['estado'] == 'done'"])
-        .status();
-    assert!(py.unwrap().success(), "python falhou ao transitar para done");
-    assert!(std::fs::read(&sp_path).unwrap() != bruto_rust);
-    std::fs::remove_dir_all(&dir).ok();
 }

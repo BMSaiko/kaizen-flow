@@ -79,8 +79,8 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-027 | Lock file held by a dead process | the lock is recovered | testes-falha-90 | `core/scripts/test_sp_disco.py::test_bloqueio_recupera_lock_de_dono_morto` |
-| EC-028 | Lock file held by a live process | the lock is never stolen | testes-falha-90 | `core/scripts/test_sp_disco.py::test_bloqueio_nunca_apaga_lock_de_dono_vivo` |
+| EC-027 | Lock file held by a dead process | the lock is recovered | testes-falha-90 | `rust/kf-disco/src/lib.rs::bloqueio_exclui_e_recupera_dono_morto` |
+| EC-028 | Lock file held by a live process | the lock is never stolen | testes-falha-90 | `rust/kf-disco/src/lib.rs::bloqueio_exclui_e_recupera_dono_morto` |
 | EC-029 | Two panes or agents start the same story | the second claim is refused | resume-orfaos | `core/scripts/test_sp_resume_cli.py::test_ec_029_segundo_dono_e_recusado_com_o_painel` |
 | EC-030 | Workflow hooks config is corrupted | the config is ignored and the action goes on | testes-falha-90 | `rust/kf-orq/tests/hooks.rs::hooks_golden_do_python_removido` |
 | EC-031 | Pane state file is corrupted or its folder is missing | the pane hook never crashes the session | testes-falha-90 | `rust/kf-painel/src/lib.rs::sem_fila_ou_stdin_lixo_nao_escreve_e_rc_zero` |

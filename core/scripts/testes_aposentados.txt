@@ -21,7 +21,7 @@ tests/e2e-use-cases.test.js = 86
 core/scripts/test_sp_move.py
 core/scripts/test_sp_report.py
 core/scripts/test_kaizen_hooks.py = 10
-core/scripts/test_sp_painel_estado.py = 68  # 36 asserts do sp-estado portados para kf-sp (cargo)
+core/scripts/test_sp_painel_estado.py  # sp_painel_estado.py apagado: portado para kf-sp::painel_estado (17 pub fn)
 core/scripts/test_sp_estado.py  # portado para kf-sp (cargo) com o sp-estado.py
 core/scripts/test_pr_fechar.py  # portado para kf-orq (cargo) com o pr_fechar.py
 core/scripts/test_pr_fechar_ponte.py  # ponte removida: gates e bloqueado nativos em kf-orq
@@ -34,7 +34,7 @@ core/scripts/test_sp_resume.py  # portado para kf-sp (cargo) com o sp-resume.py
 core/scripts/test_falha_journal_disco.py  # journal e quarentena portados para kf-sp (cargo); lock e heartbeat cobertos em kf-disco
 core/scripts/test_falha_performance.py  # medições de checkpoint e pré-voo portadas para kf-sp (cargo)
 tests/resume.test.js = 7  # init instala sp-resume.py removido: o script foi portado para kf sp-resume
-core/scripts/test_propriedades.py = 13  # propriedades do checkpoint/journal portadas para kf-sp (cargo, bytes arbitrários e truncagens)
+core/scripts/test_propriedades.py  # propriedades do checkpoint/journal portadas para kf-sp (cargo, bytes arbitrários e truncagens)
 core/scripts/test_kf_link.py  # portado para kf-link (cargo) com o kf_link.py
 core/scripts/test_kf_link_parity.py  # paridade Python↔Rust sem Python: coberta pelos testes de kf-link
 core/scripts/test_kf_pr_corpo_parity.py  # paridade Python↔Rust sem Python: coberta por kf-pr tests/run_characterization.rs
@@ -103,10 +103,19 @@ core/scripts/test_sp_indice.py  # sp_indice apagado
 core/scripts/test_sp_organize.py  # sp-organize.py apagado: 10 testes Rust
 core/scripts/test_michi_tree_close.py  # coberto por sp_list_parity.rs (tree-closed)
 core/scripts/test_sp_leitura.py  # sp_leitura apagado: a leitura vive no `kf engine` e a matriz está congelada em test_kf_engine_golden.py
-core/scripts/test_subprocess_roteado.py = 16  # teste do sp-envelhecer-plan saiu com o .py (kf sp-envelhecer, 16 testes Rust)
+core/scripts/test_subprocess_roteado.py = 11  # teste do sp-envelhecer-plan saiu com o .py (kf sp-envelhecer, 16 testes Rust); os 2 testes do sp-metricas.py saíram com o .py (kf sp-metricas)
 core/scripts/test_handoff_autoconsumo.py  # handoff_resume.py apagado: coberto por rust/kf-vault/src/cmd/handoff_resume.rs (7 testes) e loop_state.rs (resume_order)
 core/scripts/test_handoff_spawn.py = 11  # spawn podado: coberto por rust/kf-vault/src/cmd/handoff_spawn.rs (20 testes); ficam as primitivas de painel e o EC-017
 core/scripts/test_kf_engine_paridade.py  # kaizen_engine.py apagado (ADR 0013): a paridade py-vs-kf passa a contrato congelado em test_kf_engine_golden.py + fixtures/golden-kf-engine/ (118 casos)
 tests/test_kf_catalogo.py  # kf_catalogo.py apagado: coberto por rust/kf-catalog/tests/catalog_model.rs (26 testes) e repo_catalog.rs (5), kaizen catalog delega no kf (tests/catalog.test.js)
 rust/kf-catalog/tests/parity.rs  # paridade py-vs-rs deixou de existir com kf_catalogo.py apagado: substituída por rust/kf-catalog/tests/repo_catalog.rs (check, no-run texto e json, render) sobre o docs/catalogo.json real
 rust/kf-vault/tests/sp_revisor.rs = 47  # teste py_script_quotes_spaces saiu com o py_script do sp_revisor (sp-autor portado para kf sp-autor)
+# remoção dos .py portados (SP kaizenflow-rust-ciclo-sp-2026-11-30, fase 6): casos congelados em Rust/goldens
+# core/scripts/test_kf_sp_autor_parity.py, test_kf_metricas_parity.py e test_kf_sp_cobertura_parity.py são novos neste PR e saem sem entrada
+# rust/kf-disco/tests/disco_cruzado.rs e os testes py do sp-autor são novos/branch-local; entradas só para ficheiros já em main
+core/scripts/test_sp_disco.py  # sp_disco.py apagado: lock/estado cobertos por rust/kf-disco (unitários em lib.rs)
+core/scripts/test_sp_autor.py  # sp-autor.py apagado: portado para kf sp-autor (rust/kf-vault/tests/sp_autor.rs)
+core/scripts/test_sp_autor_painel.py  # sp-autor.py apagado: portado para kf sp-autor (rust/kf-vault/tests/sp_autor.rs)
+core/scripts/test_sp_cobertura_diff.py  # sp-cobertura-diff.py apagado: portado para kf sp-cobertura-diff (rust/kf-sp)
+core/scripts/test_sp_metricas.py  # sp-metricas.py apagado: portado para kf sp-metricas (rust/kf-sp)
+core/scripts/test_bibliotecas_contrato.py  # libs sp_* apagadas: paridade congelada em rust/kf-sp/tests e rust/kf-disco (fixtures bibliotecas/)

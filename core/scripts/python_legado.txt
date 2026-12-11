@@ -22,13 +22,3 @@ modelos.py
 open-doc.py
 painel_backend.py
 parity.py
-sp-autor.py
-sp-cobertura-diff.py
-sp-metricas.py
-sp_aprovacao.py
-sp_disco.py
-sp_estado_base.py
-sp_estado_migracao.py
-sp_testlib.py
-sp_painel_estado.py
-sp_validate_casos.py

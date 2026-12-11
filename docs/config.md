@@ -23,7 +23,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | `prices` | bundled `usage/prices.json` | cost calculation |
 | `test.cmd` | detected by `init` | command that runs the target project's tests (see below) |
 | `painelBackend` | `auto` | `sp-handoff --spawn`: where the new session runs (see below) |
-| `qualidade` | `{"coberturaDiff": 85}` | `sp-cobertura-diff.py`: minimum % coverage of the lines a diff adds (0-100; invalid falls back to 85). Also the quality profile (see below) |
+| `qualidade` | `{"coberturaDiff": 85}` | `kf sp-cobertura-diff`: minimum % coverage of the lines a diff adds (0-100; invalid falls back to 85). Also the quality profile (see below) |
 | `protectedFiles` | `["MEMORY.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursor/rules/kaizen-flow.mdc"]` | Context files the agent must not change unasked: `kf guard` (PreToolUse hook and `diff` gate) blocks edits unless `KAIZEN_ALLOW_PROTECTED=<reason>` is set (logged). An empty list turns the guard off |
 | `herdr` | `{"maxPanesPorTab": 2, "workspacePorProjeto": true}` | herdr backend layout (see below) |
 | `desenvolvimento` | none | development method: default authorisations and PR closing (see below) |
@@ -97,7 +97,7 @@ kf sp-new --project app --slug login --priority P2
 
 ### `painelBackend`
 
-Where `sp-handoff --spawn` opens the new session (`sp-autor.py` opens its panes through the same backend):
+Where `sp-handoff --spawn` opens the new session (`kf sp-autor` opens its panes through the same backend):
 
 | Value | Behaviour |
 |---|---|

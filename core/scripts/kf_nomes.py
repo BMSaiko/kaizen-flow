@@ -14,15 +14,14 @@ import json
 import os
 import re
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
-sys.path.insert(0, str(Path(__import__("os").path.abspath(__file__)).parent))
-import sp_painel_estado as pe  # noqa: E402
-
-_raiz = cast("Callable[[str | Path | None], Path]", pe.raiz)  # sp_painel_estado ainda não é strict
+def _raiz(root: str | Path | None = None) -> Path:
+    """Pasta do estado: argumento, variável `SP_FILA_ROOT` ou `~/.claude/sp-fila`."""
+    return Path(root or os.environ.get("SP_FILA_ROOT") or Path.home() / ".claude" / "sp-fila")
 
 NOME_PRINCIPAL = os.environ.get("KF_NOME_PRINCIPAL", "kaizen")
 PAPEIS = ("sp", "autor", "handoff", "fila", "livre")
