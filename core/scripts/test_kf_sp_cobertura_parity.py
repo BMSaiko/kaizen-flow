@@ -52,79 +52,92 @@ def _corre(kf, repo, cmd, *args):
     return r.returncode, r.stdout, r.stderr
 
 
+def _s_100(repo):
+    return ["--cobertura", lcov(repo, {1: 1, 2: 3, 3: 1, 4: 1})]
+
+
+def _s_50(repo):
+    return ["--cobertura", lcov(repo, {1: 1, 2: 0, 3: 0, 4: 1})]
+
+
+def _s_sem_codigo(repo):
+    (repo / "tests").mkdir()
+    (repo / "README.md").write_text("# x\n", encoding="utf-8")
+    (repo / "cfg.json").write_text("{}\n", encoding="utf-8")
+    (repo / "tests" / "a.py").write_text("def t():\n    assert 1\n", encoding="utf-8")
+    (repo / "src" / "mod.py").unlink()
+    return ["--cobertura", lcov(repo, {1: 0})]
+
+
+def _s_limiar_arg(repo):
+    return ["--cobertura", lcov(repo, {1: 1, 2: 0, 3: 0, 4: 1}), "--limiar", "50"]
+
+
+def _s_limiar_config(repo):
+    (repo / "kaizen.config.json").write_text('{"qualidade": {"coberturaDiff": 40}}', encoding="utf-8")
+    return ["--cobertura", lcov(repo, {1: 1, 2: 0, 3: 0, 4: 1})]
+
+
+def _s_nao_executaveis(repo):
+    return ["--cobertura", lcov(repo, {2: 1, 3: 1})]
+
+
+def _s_sem_relatorio(repo):
+    return []
+
+
+def _s_ilegivel(repo):
+    (repo / "mau.xml").write_text("<coverage", encoding="utf-8")
+    return ["--cobertura", str(repo / "mau.xml")]
+
+
+def _s_por_defeito(repo):
+    (repo / "coverage").mkdir()
+    (repo / "coverage" / "lcov.info").write_text(Path(lcov(repo, {1: 1, 2: 1, 3: 1, 4: 1})).read_text(encoding="utf-8"), encoding="utf-8")
+    return []
+
+
+def _s_json(repo):
+    j = repo / "c.json"
+    j.write_text(json.dumps({"files": {"src/mod.py": {"executed_lines": [1, 2], "missing_lines": [3, 4]}}}), encoding="utf-8")
+    return ["--cobertura", str(j)]
+
+
+def _s_json_limiar(repo):
+    j = repo / "c.json"
+    j.write_text(json.dumps({"files": {"src/mod.py": {"executed_lines": [1, 2], "missing_lines": [3, 4]}}}), encoding="utf-8")
+    return ["--cobertura", str(j), "--limiar", "50"]
+
+
+def _s_xml_absoluto(repo):
+    x = repo / "c.xml"
+    x.write_text(f'<coverage><sources><source>{repo / "src"}</source></sources><packages><package><classes>'
+                 '<class filename="mod.py"><lines><line number="1" hits="1"/><line number="2" hits="1"/>'
+                 '<line number="3" hits="1"/><line number="4" hits="1"/></lines></class></classes></package></packages></coverage>', encoding="utf-8")
+    return ["--cobertura", str(x)]
+
+
+def _s_sem_dados(repo):
+    (repo / "src" / "mod.py").rename(repo / "src" / "outro.py")
+    return ["--cobertura", lcov(repo, {1: 1})]
+
+
 def _cenarios():
     """(nome, setup(repo), args(repo), stdout esperado em rc0/1) — setup devolve args extra ou None."""
-    def s_100(repo):
-        return ["--cobertura", lcov(repo, {1: 1, 2: 3, 3: 1, 4: 1})]
-
-    def s_50(repo):
-        return ["--cobertura", lcov(repo, {1: 1, 2: 0, 3: 0, 4: 1})]
-
-    def s_sem_codigo(repo):
-        (repo / "tests").mkdir()
-        (repo / "README.md").write_text("# x\n", encoding="utf-8")
-        (repo / "cfg.json").write_text("{}\n", encoding="utf-8")
-        (repo / "tests" / "a.py").write_text("def t():\n    assert 1\n", encoding="utf-8")
-        (repo / "src" / "mod.py").unlink()
-        return ["--cobertura", lcov(repo, {1: 0})]
-
-    def s_limiar_arg(repo):
-        return ["--cobertura", lcov(repo, {1: 1, 2: 0, 3: 0, 4: 1}), "--limiar", "50"]
-
-    def s_limiar_config(repo):
-        (repo / "kaizen.config.json").write_text('{"qualidade": {"coberturaDiff": 40}}', encoding="utf-8")
-        return ["--cobertura", lcov(repo, {1: 1, 2: 0, 3: 0, 4: 1})]
-
-    def s_nao_executaveis(repo):
-        return ["--cobertura", lcov(repo, {2: 1, 3: 1})]
-
-    def s_sem_relatorio(repo):
-        return []
-
-    def s_ilegivel(repo):
-        (repo / "mau.xml").write_text("<coverage", encoding="utf-8")
-        return ["--cobertura", str(repo / "mau.xml")]
-
-    def s_por_defeito(repo):
-        (repo / "coverage").mkdir()
-        (repo / "coverage" / "lcov.info").write_text(Path(lcov(repo, {1: 1, 2: 1, 3: 1, 4: 1})).read_text(encoding="utf-8"), encoding="utf-8")
-        return []
-
-    def s_json(repo):
-        j = repo / "c.json"
-        j.write_text(json.dumps({"files": {"src/mod.py": {"executed_lines": [1, 2], "missing_lines": [3, 4]}}}), encoding="utf-8")
-        return ["--cobertura", str(j)]
-
-    def s_json_limiar(repo):
-        j = repo / "c.json"
-        j.write_text(json.dumps({"files": {"src/mod.py": {"executed_lines": [1, 2], "missing_lines": [3, 4]}}}), encoding="utf-8")
-        return ["--cobertura", str(j), "--limiar", "50"]
-
-    def s_xml_absoluto(repo):
-        x = repo / "c.xml"
-        x.write_text(f'<coverage><sources><source>{repo / "src"}</source></sources><packages><package><classes>'
-                     '<class filename="mod.py"><lines><line number="1" hits="1"/><line number="2" hits="1"/>'
-                     '<line number="3" hits="1"/><line number="4" hits="1"/></lines></class></classes></package></packages></coverage>', encoding="utf-8")
-        return ["--cobertura", str(x)]
-
-    def s_sem_dados(repo):
-        (repo / "src" / "mod.py").rename(repo / "src" / "outro.py")
-        return ["--cobertura", lcov(repo, {1: 1})]
-
     return [
-        ("100-coberto-rc0", s_100, "100.0% (4/4)"),
-        ("50-parcial-rc1", s_50, "50.0% (2/4)"),
-        ("sem-linhas-de-codigo-rc0", s_sem_codigo, "sem linhas de código"),
-        ("limiar-por-argumento-rc0", s_limiar_arg, "limiar 50%"),
-        ("limiar-por-config-rc0", s_limiar_config, "limiar 40%"),
-        ("nao-executaveis-nao-contam-rc0", s_nao_executaveis, "(2/2)"),
-        ("sem-relatorio-rc2", s_sem_relatorio, None),
-        ("relatorio-ilegivel-rc2", s_ilegivel, None),
-        ("relatorio-por-defeito-coverage-rc0", s_por_defeito, "100.0% (4/4)"),
-        ("json-coverage-py-rc1", s_json, "50.0% (2/4)"),
-        ("json-coverage-py-limiar-rc0", s_json_limiar, "limiar 50%"),
-        ("xml-source-absoluto-rc0", s_xml_absoluto, "100.0% (4/4)"),
-        ("sem-dados-nao-contado-rc0", s_sem_dados, "sem dados de cobertura"),
+        ("100-coberto-rc0", _s_100, "100.0% (4/4)"),
+        ("50-parcial-rc1", _s_50, "50.0% (2/4)"),
+        ("sem-linhas-de-codigo-rc0", _s_sem_codigo, "sem linhas de código"),
+        ("limiar-por-argumento-rc0", _s_limiar_arg, "limiar 50%"),
+        ("limiar-por-config-rc0", _s_limiar_config, "limiar 40%"),
+        ("nao-executaveis-nao-contam-rc0", _s_nao_executaveis, "(2/2)"),
+        ("sem-relatorio-rc2", _s_sem_relatorio, None),
+        ("relatorio-ilegivel-rc2", _s_ilegivel, None),
+        ("relatorio-por-defeito-coverage-rc0", _s_por_defeito, "100.0% (4/4)"),
+        ("json-coverage-py-rc1", _s_json, "50.0% (2/4)"),
+        ("json-coverage-py-limiar-rc0", _s_json_limiar, "limiar 50%"),
+        ("xml-source-absoluto-rc0", _s_xml_absoluto, "100.0% (4/4)"),
+        ("sem-dados-nao-contado-rc0", _s_sem_dados, "sem dados de cobertura"),
     ]
 
 

@@ -374,6 +374,42 @@ def _estado_escrever(root, rel, valor):
     p.write_text(valor if isinstance(valor, str) else json.dumps(valor, ensure_ascii=False), encoding="utf-8")
 
 
+def _estado_despacho(pe, sb, root, antigo, agora):
+    return {
+        "criar_fila": lambda a: pe.criar_fila(programa=a.get("programa"), modo=a.get("modo", "paralelo"),
+                                              limites=a.get("limites"), ordem=a.get("ordem") or (), root=root, agora=agora),
+        "registar": lambda a: pe.registar(a["fila"], a["slug"], root=root, agora=agora, **(a.get("campos") or {})),
+        "ler": lambda a: pe.ler(a["fila"], a.get("slug"), root=root),
+        "procurar": lambda a: pe.procurar(a["slug"], root=root),
+        "vagas_livres": lambda a: pe.vagas_livres(root=root),
+        "transitar": lambda a: pe.transitar(a["slug"], a["estado"], msg=a.get("msg"), fila=a.get("fila"),
+                                            root=root, agora=agora, forcar_done=a.get("forcar_done", False),
+                                            **(a.get("campos") or {})),
+        "reclamar_vaga": lambda a: pe.reclamar_vaga(a["slug"], fila=a.get("fila"), root=root, agora=agora,
+                                                    **(a.get("campos") or {})),
+        "filas": lambda a: pe.filas(root=root),
+        "remover_fila": lambda a: pe.remover_fila(a["fila"], root=root),
+        "filas_ativas": lambda a: pe.filas_ativas(root=root),
+        "migrar_antigo": lambda a: pe.migrar_antigo(path=antigo if a.get("path") == "antigo" else None, root=root, agora=agora),
+        "nome": lambda a: sb._nome(a["valor"], a.get("que", "fila")),
+        "slug": lambda a: sb._slug(a["valor"]),
+        "fila_id": lambda a: sb.fila_id(a.get("programa"), agora),
+        "campos": lambda a: sb._campos(a.get("campos") or {}),
+    }
+
+
+def _estado_arvore(root, antigo):
+    arvore = {}
+    for p in sorted(root.rglob("*.json")):
+        bruto = p.read_text(encoding="utf-8")
+        try:
+            arvore[p.relative_to(root).as_posix()] = json.loads(bruto)
+        except ValueError:
+            arvore[p.relative_to(root).as_posix()] = bruto
+    bruto = json.dumps(arvore, ensure_ascii=False)
+    return json.loads(bruto.replace(str(root), "<raiz>").replace(str(antigo), "<antigo>"))
+
+
 def estado_python(ent, root):
     """Ops da API de estado (`sp_painel_estado`/`sp_estado_base`/`sp_estado_migracao`) sobre uma raiz temporária."""
     from datetime import datetime
@@ -389,62 +425,20 @@ def estado_python(ent, root):
     if "antigo" in ent:
         _estado_escrever(root, "antigo.json", ent["antigo"])
     ops = []
+    despacho = _estado_despacho(pe, sb, root, antigo, agora)
     for op in ent.get("ops", []):
         if "antigo" in op:
             _estado_escrever(root, "antigo.json", op["antigo"])
         fn, args = op["fn"], op.get("args") or {}
         try:
-            if fn == "criar_fila":
-                valor = pe.criar_fila(programa=args.get("programa"), modo=args.get("modo", "paralelo"),
-                                      limites=args.get("limites"), ordem=args.get("ordem") or (), root=root, agora=agora)
-            elif fn == "registar":
-                valor = pe.registar(args["fila"], args["slug"], root=root, agora=agora, **(args.get("campos") or {}))
-            elif fn == "ler":
-                valor = pe.ler(args["fila"], args.get("slug"), root=root)
-            elif fn == "procurar":
-                valor = pe.procurar(args["slug"], root=root)
-            elif fn == "vagas_livres":
-                valor = pe.vagas_livres(root=root)
-            elif fn == "transitar":
-                valor = pe.transitar(args["slug"], args["estado"], msg=args.get("msg"), fila=args.get("fila"),
-                                     root=root, agora=agora, forcar_done=args.get("forcar_done", False),
-                                     **(args.get("campos") or {}))
-            elif fn == "reclamar_vaga":
-                valor = pe.reclamar_vaga(args["slug"], fila=args.get("fila"), root=root, agora=agora,
-                                         **(args.get("campos") or {}))
-            elif fn == "filas":
-                valor = pe.filas(root=root)
-            elif fn == "remover_fila":
-                valor = pe.remover_fila(args["fila"], root=root)
-            elif fn == "filas_ativas":
-                valor = pe.filas_ativas(root=root)
-            elif fn == "migrar_antigo":
-                valor = pe.migrar_antigo(path=antigo if args.get("path") == "antigo" else None, root=root, agora=agora)
-            elif fn == "nome":
-                valor = sb._nome(args["valor"], args.get("que", "fila"))
-            elif fn == "slug":
-                valor = sb._slug(args["valor"])
-            elif fn == "fila_id":
-                valor = sb.fila_id(args.get("programa"), agora)
-            elif fn == "campos":
-                valor = sb._campos(args.get("campos") or {})
-            else:
+            if fn not in despacho:
                 raise AssertionError(f"fn desconhecida: {fn}")
-            ops.append({"ok": True, "valor": valor})
+            ops.append({"ok": True, "valor": despacho[fn](args)})
         except Exception as e:
             tipo = "SemVaga" if isinstance(e, pe.SemVaga) else (
                 "ErroEstado" if isinstance(e, sb.ErroEstado) else type(e).__name__)
             ops.append({"ok": False, "tipo": tipo, "erro": _norm_msg_estado(str(e), root, antigo)})
-    arvore = {}
-    for p in sorted(root.rglob("*.json")):
-        bruto = p.read_text(encoding="utf-8")
-        try:
-            arvore[p.relative_to(root).as_posix()] = json.loads(bruto)
-        except ValueError:
-            arvore[p.relative_to(root).as_posix()] = bruto
-    bruto = json.dumps(arvore, ensure_ascii=False)
-    bruto = bruto.replace(str(root), "<raiz>").replace(str(antigo), "<antigo>")
-    return {"v": 1, "ops": ops, "arvore": json.loads(bruto)}
+    return {"v": 1, "ops": ops, "arvore": _estado_arvore(root, antigo)}
 
 
 def _run_estado(caso, diretorio, tmp_path):
