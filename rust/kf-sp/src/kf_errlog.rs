@@ -273,4 +273,25 @@ mod tests {
         }
         assert!(vistas >= 10, "só {vistas} fixtures vistas");
     }
+
+    #[test]
+    fn wrap_regista_falha_e_preserva_rc() {
+        let log = std::env::temp_dir().join(format!("kf-errlog-wrap-{}.jsonl", std::process::id()));
+        let _ = std::fs::remove_file(&log);
+        std::env::set_var("KF_ERRLOG", &log);
+        let args = vec!["--x".to_string()];
+        let (out, err, rc) = wrap("sp-teste", &args, ("o".to_string(), "erro: boom".to_string(), 2));
+        assert_eq!((out.as_str(), err.as_str(), rc), ("o", "erro: boom", 2));
+        let texto = std::fs::read_to_string(&log).unwrap();
+        let linha: Value = serde_json::from_str(texto.lines().next().unwrap()).unwrap();
+        assert_eq!(linha["script"], "sp-teste");
+        assert_eq!(linha["rc"], json!(2));
+        assert_eq!(linha["args"], json!(["--x"]));
+        assert_eq!(linha["mensagem"], "erro: boom");
+        let (_, _, rc0) = wrap("sp-teste", &args, ("o".to_string(), String::new(), 0));
+        assert_eq!(rc0, 0);
+        assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 1);
+        let _ = std::fs::remove_file(&log);
+        std::env::remove_var("KF_ERRLOG");
+    }
 }

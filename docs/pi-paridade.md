@@ -5,7 +5,7 @@ Matriz de fluxos do kaizen-flow × harness (claude vs pi). Estado: `ok`, `parcia
 | Fluxo | claude | pi | Causa / evidência |
 |---|---|---|---|
 | `michi` | ok | parcial | pi tem skill `michi`; hooks `Stop`/`SessionStart` não correm no pi (sem `ask-guard`, `context-guard`); `michi --auto` testa OK |
-| painéis paralelos | ok | parcial | Painéis por SP abertos por `kf sp-handoff --spawn` (`handoff_spawn.rs`) sobre os backends de `painel_backend.py` (estado em `sp_painel_estado.py`); falta integração nativa de painel WezTerm/tmux |
+| painéis paralelos | ok | parcial | Painéis por SP abertos por `kf sp-handoff --spawn` (`handoff_spawn.rs`) sobre os backends de `painel_backend.py` (estado no módulo `painel_estado` de `kf-sp`); falta integração nativa de painel WezTerm/tmux |
 | `kaizen-sync` | ok | falta | Script `kaizen-sync` usa `git` e `rsync`; corre no pi mas sem hooks de validação |
 | `commit` | ok | falta | `kf auto-commit` corre; hooks `PreToolUse` (guards) não correm no pi |
 | `pr` | ok | falta | `kf pr-fechar`/`kf pr-corpo` correm; sem hooks de validação |

@@ -179,42 +179,6 @@ def test_wrapper_com_log_inacessivel_nao_muda_rc(tmp_path, monkeypatch):
     assert kf_errlog.executar("s", lambda: 5, argv=[]) == 5
 
 
-# --- scripts ligados -----------------------------------------------------------
-
-def _ligados():
-    nomes = []
-    for p in sorted(Path(__file__).parent.glob("sp-*.py")):
-        try:
-            if "kf_errlog.executar" in p.read_text(encoding="utf-8"):
-                nomes.append(p.name)
-        except OSError:
-            continue
-    return nomes
-
-
-LIGADOS = _ligados()
-
-
-def test_ha_scripts_ligados():
-    assert len(LIGADOS) >= 1
-
-
-@pytest.mark.parametrize("nome", LIGADOS)
-def test_script_ligado_regista_erro_simulado(nome, log):
-    import os
-    import subprocess
-
-    env = dict(os.environ, KF_ERRLOG=str(log))
-    r = subprocess.run(
-        [sys.executable, "-I", str(Path(__file__).with_name(nome)), "--opcao-que-nao-existe-xyz", "--outra-xyz"],
-        capture_output=True, text=True, env=env, timeout=60,
-    )
-    assert r.returncode != 0
-    (l,) = linhas(log)
-    assert l["script"] == nome[:-3] and l["rc"] == r.returncode
-    assert l["args"] == ["--opcao-que-nao-existe-xyz", "--outra-xyz"]
-    assert l["mensagem"]
-
 
 def test_redige_valores_por_nome_de_credencial():
     texto = kf_errlog._limpar_texto("my_api_key=abc other=ok AUTH_TOKEN=zzz plain=1", 500)
