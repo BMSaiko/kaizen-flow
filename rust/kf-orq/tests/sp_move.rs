@@ -18,10 +18,7 @@ fn env(dir: &Path) -> Env {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
-    {
-        let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        std::env::set_var("KF_BIN", &fake);
-    }
+    std::env::set_var("KF_BIN", &fake);
     Env {
         root: dir.to_path_buf(),
         repo: dir.to_path_buf(),
@@ -80,6 +77,7 @@ fn make_mother(dir: &Path, folder: &str, slug: &str, parent: &str) -> PathBuf {
 
 #[test]
 fn move_updates_folder_status_and_updated() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("basic");
     let src = make_sp(
         &d,
@@ -118,6 +116,7 @@ fn move_done_metricas_ok_e_falha() {
 
 #[test]
 fn already_in_destination_is_noop() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("noop");
     let path = make_sp(&d, "atlas/sp/Doing", "abc", "Doing", "atlas", "x\n");
     let before = std::fs::read(&path).unwrap();
@@ -128,6 +127,7 @@ fn already_in_destination_is_noop() {
 
 #[test]
 fn errors_for_missing_invalid_and_ambiguous() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("errors");
     make_sp(&d, "atlas/sp/TODO", "abc", "TODO", "atlas", "x\n");
     make_sp(&d, "kaizen/sp/TODO", "abc", "TODO", "kaizen", "x\n");
@@ -144,6 +144,7 @@ fn errors_for_missing_invalid_and_ambiguous() {
 
 #[test]
 fn duplicate_todo_copy_is_removed_on_close() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("dup");
     let todo = make_sp(&d, "atlas/sp/TODO", "mae", "TODO", "atlas", "x\n");
     make_sp(&d, "atlas/sp/Doing", "mae", "Doing", "atlas", "x\n");
@@ -153,6 +154,7 @@ fn duplicate_todo_copy_is_removed_on_close() {
 
 #[test]
 fn proofs_follow_the_sp_and_others_stay() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("proofs");
     make_sp(&d, "atlas/sp/Doing", "abc", "Doing", "atlas", "x\n");
     let proofs = d.join("atlas/sp/Doing/proofs");
@@ -168,6 +170,7 @@ fn proofs_follow_the_sp_and_others_stay() {
 
 #[test]
 fn no_proofs_dir_created_without_proofs() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("noproofs");
     make_sp(&d, "atlas/sp/Doing", "abc", "Doing", "atlas", "x\n");
     move_sp(&env(&d), "abc", "done", None).unwrap();
@@ -176,6 +179,7 @@ fn no_proofs_dir_created_without_proofs() {
 
 #[test]
 fn next_closes_child_and_opens_next_eligible() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("next");
     let mae = make_mother(&d, "TODO", "mae", "");
     make_child(&d, "Doing", "a", "");
@@ -193,6 +197,7 @@ fn next_closes_child_and_opens_next_eligible() {
 
 #[test]
 fn next_without_eligible_says_what_waits() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("wait");
     make_mother(&d, "TODO", "mae", "");
     make_child(&d, "Doing", "a", "");
@@ -205,6 +210,7 @@ fn next_without_eligible_says_what_waits() {
 
 #[test]
 fn next_does_not_open_second_child_while_one_is_doing() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("second");
     make_mother(&d, "TODO", "mae", "");
     make_child(&d, "Doing", "a", "");
@@ -217,6 +223,7 @@ fn next_does_not_open_second_child_while_one_is_doing() {
 
 #[test]
 fn next_without_parent_only_closes() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("solo");
     make_sp(&d, "atlas/sp/Doing", "solto", "Doing", "atlas", "x\n");
     let out = advance(&env(&d), "solto", Some("atlas")).unwrap();
@@ -225,6 +232,7 @@ fn next_without_parent_only_closes() {
 
 #[test]
 fn next_last_child_reports_program_complete() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("last");
     let mae = make_mother(&d, "TODO", "mae", "");
     make_child(&d, "Done", "a", "");
@@ -235,6 +243,7 @@ fn next_last_child_reports_program_complete() {
 
 #[test]
 fn start_moves_chain_and_not_siblings() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("start");
     make_mother(&d, "TODO", "avo", "");
     make_mother(&d, "TODO", "mae", "avo");
@@ -252,6 +261,7 @@ fn start_moves_chain_and_not_siblings() {
 
 #[test]
 fn start_is_idempotent() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("idem");
     make_mother(&d, "TODO", "mae", "");
     make_child(&d, "TODO", "a", "");
@@ -271,6 +281,7 @@ fn start_is_idempotent() {
 
 #[test]
 fn close_warnings_list_what_is_missing() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("warn");
     make_sp(&d, "atlas/sp/TODO", "abc", "TODO", "atlas", "x\n");
     let w = close_warnings(&d, "abc", "");
@@ -286,6 +297,7 @@ fn close_warnings_list_what_is_missing() {
 
 #[test]
 fn cli_flags() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("cli");
     make_sp(&d, "atlas/sp/TODO", "abc", "TODO", "atlas", "x\n");
     let root = d.display().to_string();
@@ -305,6 +317,7 @@ fn cli_flags() {
 
 #[test]
 fn tipo_dr_moves_a_doc() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("dr");
     let p = d.join("atlas/dr/TODO/x.md");
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
