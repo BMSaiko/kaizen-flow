@@ -13,7 +13,7 @@ pub const REL: &str = "knowledge/infra/reports/sp-metricas.md";
 
 pub const HEADER: &str = "# Métricas por SP\n\n| data | projeto | slug | horas | custo USD | reflects | gates à 1ª |\n|---|---|---|---|---|---|---|\n";
 
-pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª.\nCusto: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas: 1` no frontmatter (senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: python -I scripts/sp-metricas.py <ficheiro-sp-em-Done>\n     python -I scripts/sp-metricas.py --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\nrc: 0 ok, 2 erro de uso\n";
+pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª.\nCusto: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas: 1` no frontmatter (senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\nrc: 0 ok, 2 erro de uso\n";
 
 type Erro = String;
 

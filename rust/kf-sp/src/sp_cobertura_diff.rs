@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 const TESTE: &str = r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$";
 const CODIGO: &str = r"\.(py|js|jsx|ts|tsx|mjs|cjs|vue|svelte)$";
 const RELATORIOS: [&str; 3] = ["coverage/lcov.info", "coverage/coverage.json", "coverage/python.xml"];
-const PROG: &str = "sp-cobertura-diff.py";
-const USAGE: &str = "usage: sp-cobertura-diff.py [-h] [--repo REPO] [--base BASE] [--cobertura COBERTURA [COBERTURA ...]] [--limiar LIMIAR]";
+const PROG: &str = "kf sp-cobertura-diff";
+const USAGE: &str = "usage: kf sp-cobertura-diff [-h] [--repo REPO] [--base BASE] [--cobertura COBERTURA [COBERTURA ...]] [--limiar LIMIAR]";
 
 type Linhas = HashMap<usize, i64>;
 type Dados = Vec<(String, Linhas)>;

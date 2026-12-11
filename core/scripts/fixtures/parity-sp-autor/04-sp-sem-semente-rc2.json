@@ -1,0 +1,14 @@
+{
+  "name": "04-sp-sem-semente-rc2",
+  "args": ["--sp", "sp.md"],
+  "files": {
+    "home/.keep": ""
+  },
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/estado",
+    "HERDR_PANE_ID": "",
+    "WEZTERM_PANE": "",
+    "TMUX_PANE": ""
+  }
+}
