@@ -24,6 +24,7 @@ pub mod phase_guard;
 pub mod ronda_handoff;
 pub mod skill_fase_aviso;
 pub mod sp_handoff;
+pub mod sp_autor;
 pub mod sp_revisor;
 pub mod term;
 pub mod wez;
@@ -48,6 +49,7 @@ pub const LISTA: &[&str] = &[
     "ronda-handoff",
     "skill-fase-aviso",
     "sp-handoff",
+    "sp-autor",
     "sp-revisor",
     "term",
     "wez",
@@ -74,6 +76,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "ronda-handoff" => ronda_handoff::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),
         "sp-handoff" => sp_handoff::run(args),
+        "sp-autor" => sp_autor::run(args),
         "sp-revisor" => sp_revisor::run(args),
         "term" => term::run(args),
         "wez" => wez::run(args),

@@ -1,0 +1,15 @@
+{
+  "name": "06-lote-manifesto-invalido-rc1",
+  "args": ["--lote", "{root}/m.txt"],
+  "files": {
+    "m.txt": "a-1.md s1.txt\n"
+  },
+  "compare_stderr": true,
+  "env": {
+    "PYTHONIOENCODING": "utf-8",
+    "SP_FILA_ROOT": "{root}/estado",
+    "HERDR_PANE_ID": "",
+    "WEZTERM_PANE": "",
+    "TMUX_PANE": ""
+  }
+}

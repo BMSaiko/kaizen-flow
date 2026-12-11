@@ -61,15 +61,6 @@ pub fn executor(sp: &Path, data: &Value) -> Res<String> {
     Ok(m["model"].as_str().unwrap_or_default().to_string())
 }
 
-pub fn py_script(script: &str, scripts: &str) -> String {
-    let path = format!("{}/{script}", scripts.trim_end_matches('/'));
-    if path.contains(' ') {
-        format!("python -I \"{path}\"")
-    } else {
-        format!("python -I {path}")
-    }
-}
-
 fn resolve(p: &Path) -> String {
     if let Ok(c) = p.canonicalize() {
         return c.to_string_lossy().into_owned();
@@ -96,7 +87,6 @@ pub fn command(
     exec_model: &str,
     achados: &Path,
     models: &Path,
-    scripts: &str,
 ) -> Res<(Vec<String>, Option<String>)> {
     let data = kf_modelos::load(models)?;
     let chain = kf_modelos::cadeia(&data, ROLE)?;
@@ -132,7 +122,7 @@ pub fn command(
     cmd.push(effort);
     cmd.push("--allowedTools".into());
     cmd.extend(READ_ONLY.iter().map(|s| s.to_string()));
-    cmd.push(format!("Bash({}:*)", py_script("sp-autor.py", scripts)));
+    cmd.push("Bash(kf sp-autor:*)".into());
     cmd.push("Bash(kf sp-estado:*)".into());
     cmd.push(format!("Edit({})", resolve(achados)));
     cmd.push("--disallowedTools".into());
@@ -215,11 +205,10 @@ pub fn seed(sp: &Path, base: &str, stat: &str, kind: &str, only: &[String]) -> R
     Ok(lines.join("\n"))
 }
 
-pub fn prompt(sp: &Path, seed_path: &str, achados: &str, scripts: &str) -> String {
+pub fn prompt(sp: &Path, seed_path: &str, achados: &str) -> String {
     let slug = slug_of(sp);
-    let py = py_script("sp-autor.py", scripts);
     format!(
-        "És o painel revisor de {slug}. Primeiro corre `{py} --consume \"{seed_path}\"` (semente: critérios, diff e formato; lida e apagada). Revê o diff só em leitura e escreve os achados, uma linha cada, em {achados} (ficheiro vazio se não houver nenhum); não corrijas código, sem commit, sem abrir outros painéis. No fim corre `kf sp-estado {key} done --msg '<N bloqueantes, M menores>'` (ou bloqueado/falhou com o motivo) e fecha este painel com `{py} --fechar {slug} --papel {ROLE} --atual` (não uses /quit).",
+        "És o painel revisor de {slug}. Primeiro corre `kf sp-autor --consume \"{seed_path}\"` (semente: critérios, diff e formato; lida e apagada). Revê o diff só em leitura e escreve os achados, uma linha cada, em {achados} (ficheiro vazio se não houver nenhum); não corrijas código, sem commit, sem abrir outros painéis. No fim corre `kf sp-estado {key} done --msg '<N bloqueantes, M menores>'` (ou bloqueado/falhou com o motivo) e fecha este painel com `kf sp-autor --fechar {slug} --papel {ROLE} --atual` (não uses /quit).",
         key = pane_launch::key(&slug, ROLE)
     )
 }
@@ -281,7 +270,6 @@ pub struct ReviewArgs<'a> {
     pub kind: &'a str,
     pub only: &'a [String],
     pub models: &'a Path,
-    pub scripts: &'a str,
     pub root: Option<&'a Path>,
     pub stat: &'a dyn Fn(&str, &str) -> Res<String>,
     pub origin: (Option<String>, Option<String>),
@@ -296,7 +284,7 @@ pub fn launch(
         return Err(format!("SP inexistente: {}", a.sp.display()));
     }
     let data = kf_modelos::load(a.models)?;
-    let (cmd, warn) = command(&executor(a.sp, &data)?, a.achados, a.models, a.scripts)?;
+    let (cmd, warn) = command(&executor(a.sp, &data)?, a.achados, a.models)?;
     let sem = seed_path(a.achados);
     let stat = (a.stat)(a.base, a.cwd)?;
     std::fs::write(&sem, seed(a.sp, a.base, &stat, a.kind, a.only)?)
@@ -304,12 +292,7 @@ pub fn launch(
     let _ = std::fs::remove_file(a.achados);
     let slug = slug_of(a.sp);
     rearm(&slug, a.root);
-    let text = prompt(
-        a.sp,
-        &sem.to_string_lossy(),
-        &a.achados.to_string_lossy(),
-        a.scripts,
-    );
+    let text = prompt(a.sp, &sem.to_string_lossy(), &a.achados.to_string_lossy());
     let req = Request {
         slug: &slug,
         label: ROLE,
@@ -451,7 +434,6 @@ pub fn parse(args: &[String]) -> Res<Args> {
 }
 
 pub struct Ctx<'a> {
-    pub scripts: String,
     pub models: PathBuf,
     pub stat: &'a dyn Fn(&str, &str) -> Res<String>,
     pub root: Option<PathBuf>,
@@ -542,12 +524,7 @@ fn run_inner(
         return Ok(0);
     }
     let data = kf_modelos::load(models)?;
-    let (cmd, warn) = command(
-        &executor(sp, &data)?,
-        Path::new(&achados),
-        models,
-        &ctx.scripts,
-    )?;
+    let (cmd, warn) = command(&executor(sp, &data)?, Path::new(&achados), models)?;
     if let Some(w) = &warn {
         err.push_str(&format!("{w}\n"));
     }
@@ -558,7 +535,7 @@ fn run_inner(
             pane_launch::title(&slug, ROLE),
             cmd.join(" "),
             cwd,
-            prompt(sp, &sem.to_string_lossy(), &achados, &ctx.scripts)
+            prompt(sp, &sem.to_string_lossy(), &achados)
         ));
         return Ok(0);
     }
@@ -599,7 +576,6 @@ fn run_inner(
         kind: &a.checklist,
         only: &a.only,
         models,
-        scripts: &ctx.scripts,
         root: ctx.root.as_deref(),
         stat: ctx.stat,
         origin,
@@ -623,7 +599,6 @@ fn run_inner(
 pub fn run(args: &[String]) -> u8 {
     let root = crate::root::vault_root();
     let ctx = Ctx {
-        scripts: root.join("scripts").to_string_lossy().replace('\\', "/"),
         models: root.join(".claude").join("modelos.json"),
         stat: &git_diff,
         root: None,

@@ -13,7 +13,7 @@
   "Bash(git log:*)",
   "Bash(git show:*)",
   "Bash(git status:*)",
-  "Bash(python -I <SCRIPTS>/sp-autor.py:*)",
+  "Bash(kf sp-autor:*)",
   "Bash(kf sp-estado:*)",
   "Edit(/nonexistent-golden/ach.md)",
   "--disallowedTools",
