@@ -42,6 +42,18 @@ fn git(repo: &Path, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+fn missing_manifest(repo: &Path) -> Option<String> {
+    CRATES.iter().find_map(|name| {
+        let manifest_dir = repo.join("rust").join(name);
+        (!manifest_dir.join("Cargo.toml").is_file()).then(|| {
+            format!(
+                "self-update: {} has no Cargo.toml\n",
+                manifest_dir.display()
+            )
+        })
+    })
+}
+
 pub fn sync(repo: &Path) -> Result<(), String> {
     let run = |args: &[&str]| -> Result<(), String> {
         let out = Command::new("git")
@@ -119,17 +131,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     }
     let repo = repo.unwrap_or_else(default_repo);
-    for name in CRATES {
-        let manifest_dir = repo.join("rust").join(name);
-        if !manifest_dir.join("Cargo.toml").is_file() {
-            return (
-                String::new(),
-                format!(
-                    "self-update: {} has no Cargo.toml\n",
-                    manifest_dir.display()
-                ),
-                1,
-            );
+    let is_git = git(&repo, &["rev-parse", "--git-dir"]).is_some();
+    if !is_git {
+        if let Some(e) = missing_manifest(&repo) {
+            return (String::new(), e, 1);
         }
     }
     let branch = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
@@ -149,6 +154,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .map(|name| install_args(&repo.join("rust").join(name)))
         .collect();
     if dry_run {
+        if let Some(e) = missing_manifest(&repo) {
+            return (String::new(), e, 1);
+        }
         let lines: String = plans
             .iter()
             .map(|a| format!("self-update: would run cargo {}\n", a.join(" ")))
@@ -171,6 +179,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             ),
             1,
         );
+    }
+    if let Some(e) = missing_manifest(&repo) {
+        return (String::new(), e, 1);
     }
     for cargo_args in &plans {
         let status = Command::new("cargo")
@@ -377,5 +388,25 @@ mod tests {
         std::fs::create_dir_all(&base).unwrap();
         git_in(&base, &["init", "-q", "-b", "main"]);
         assert!(sync(&base).is_err());
+    }
+
+    #[test]
+    fn run_syncs_a_stale_clone_before_checking_manifests() {
+        let (seed, clone, _) = fixture("run-stale");
+        std::fs::create_dir_all(seed.join("rust").join("kf")).unwrap();
+        std::fs::write(seed.join("rust").join("kf").join("Cargo.toml"), "").unwrap();
+        git_in(&seed, &["add", "-A"]);
+        git_in(&seed, &["commit", "-qm", "two"]);
+        git_in(&seed, &["push", "-q", "origin", "main"]);
+        let want = git_in(&seed, &["rev-parse", "HEAD"]);
+        let (_, err, rc) = run(&[
+            "--slug".into(),
+            "kaizenflow-a".into(),
+            "--repo".into(),
+            clone.display().to_string(),
+        ]);
+        assert_eq!(rc, 1);
+        assert!(err.contains("kf-search"), "{err}");
+        assert_eq!(git_in(&clone, &["rev-parse", "HEAD"]), want);
     }
 }
