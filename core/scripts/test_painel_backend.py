@@ -1,4 +1,5 @@
 """Testes de painel_backend: contrato (abrir/estado/fechar), os três backends e a escolha/fallback."""
+import importlib
 import json
 import os
 import subprocess
@@ -550,7 +551,7 @@ def test_arranque_sistema_darwin_le_sysctl(monkeypatch):
 
 
 def test_arranque_sistema_nt_indisponivel_devolve_none(monkeypatch):
-    import ctypes  # antes de fingir "nt": o primeiro import de ctypes verifica os.name
+    importlib.import_module("ctypes")  # antes de fingir "nt": o primeiro import de ctypes verifica os.name
     monkeypatch.setattr(pb.os, "name", "nt")  # ctypes.windll não existe fora de Windows: AttributeError apanhado
     assert pb._arranque_sistema() is None
 
