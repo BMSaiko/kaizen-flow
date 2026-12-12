@@ -510,7 +510,7 @@ def abrir_painel(backend, cmd, cwd, projeto=None):
 
 
 def por_nome(nome, run=run_hidden, estado_dir=None, herdr=None):
-    """Instancia o backend `nome` (sem verificar o ambiente); `herdr` = dict {maxPanesPorTab, workspacePorProjeto} de `kaizen_config.herdr`."""
+    """Instancia o backend `nome` (sem verificar o ambiente); `herdr` = dict {maxPanesPorTab, workspacePorProjeto} de `kf config herdr`."""
     if nome == "wezterm":
         return WeztermBackend(run)
     if nome == "tmux":
@@ -538,23 +538,45 @@ def escolher(config="auto", env=None, which=shutil.which, run=run_hidden, estado
     return None
 
 
+def _kf_bin():
+    """Caminho do binário `kf`: PATH primeiro, senão o build do repo (release, senão debug); None se não existir."""
+    caminho = shutil.which("kf")
+    if caminho:
+        return caminho
+    raiz = Path(__file__).resolve().parents[2]
+    exe = "kf.exe" if os.name == "nt" else "kf"
+    for perfil in ("release", "debug"):
+        local = raiz / "rust" / "target" / perfil / exe
+        if local.is_file():
+            return str(local)
+    return None
+
+
+def _kf_config(leitor, repo):
+    """Valor de `kf config <leitor> --repo <dir> --json`; levanta se não há binário, rc≠0, timeout ou JSON inválido."""
+    caminho = _kf_bin()
+    if caminho is None:
+        raise FileNotFoundError("kf não está no PATH nem em rust/target/")
+    resultado = subprocess.run([caminho, "config", leitor, "--repo", str(repo), "--json"],
+                               capture_output=True, text=True, timeout=10, check=True)
+    return json.loads(resultado.stdout)["valor"]
+
+
 def config_efetiva(backend="auto", repo=None):
-    """Nome a passar a `escolher`/`falta`: um `--backend` explícito manda; `auto` ou vazio usa `painelBackend` da config do repo."""
+    """Nome a passar a `escolher`/`falta`: um `--backend` explícito manda; `auto` ou vazio usa `painelBackend` da config do repo (via `kf config`)."""
     if backend and backend != "auto":
         return backend
     try:
-        import kaizen_config
-        return kaizen_config.painel_backend(repo or Path.cwd())
-    except Exception:  # noqa: BLE001 - config ilegível: deteção automática
+        return _kf_config("painel_backend", repo or Path.cwd())
+    except Exception:  # noqa: BLE001 - sem kf ou config ilegível: deteção automática
         return "auto"
 
 
 def escolher_por_config(backend="auto", repo=None, **kw):
     """`escolher` com a config efetiva e as opções do herdr do repo (o ponto único para scripts com `--backend`)."""
     try:
-        import kaizen_config
-        herdr = kaizen_config.herdr(repo or Path.cwd())
-    except Exception:  # noqa: BLE001
+        herdr = _kf_config("herdr", repo or Path.cwd())
+    except Exception:  # noqa: BLE001 - sem kf ou config ilegível: sem opções de herdr
         herdr = None
     return escolher(config_efetiva(backend, repo), herdr=herdr, **kw)
 

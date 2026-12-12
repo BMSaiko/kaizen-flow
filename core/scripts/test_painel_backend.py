@@ -236,13 +236,24 @@ def test_por_nome_desconhecido_levanta():
     assert pb.por_nome("background").nome == "background"
 
 
-def test_config_painel_backend(tmp_path):
-    import kaizen_config
-    assert kaizen_config.painel_backend(tmp_path) == "auto"
+def test_config_painel_backend_sem_kf_cai_para_auto(tmp_path, monkeypatch):
+    monkeypatch.setattr(pb, "_kf_bin", lambda: None)
+    assert pb.config_efetiva("auto", repo=tmp_path) == "auto"
+
+
+def test_config_painel_backend_via_kf(tmp_path, monkeypatch):
+    from test_parity import _kf_bin
+    caminho = _kf_bin()
+    if caminho is None:
+        pytest.skip("kf não construído")
+    monkeypatch.setattr(pb, "_kf_bin", lambda: caminho)
+    assert pb.config_efetiva("auto", repo=tmp_path) == "auto"
     (tmp_path / "kaizen.config.json").write_text(json.dumps({"painelBackend": "tmux"}), encoding="utf-8")
-    assert kaizen_config.painel_backend(tmp_path) == "tmux"
+    assert pb.config_efetiva("auto", repo=tmp_path) == "tmux"
     (tmp_path / "kaizen.config.json").write_text(json.dumps({"painelBackend": "zellij"}), encoding="utf-8")
-    assert kaizen_config.painel_backend(tmp_path) == "auto"  # valor inválido: defeito
+    assert pb.config_efetiva("auto", repo=tmp_path) == "auto"  # valor inválido: defeito
+    (tmp_path / "kaizen.config.json").write_text(json.dumps({"herdr": {"maxPanesPorTab": 5}}), encoding="utf-8")
+    assert pb._kf_config("herdr", tmp_path) == {"maxPanesPorTab": 5, "workspacePorProjeto": True}
 
 
 def test_background_falha_a_lancar_da_backend_error_e_nao_deixa_log(tmp_path):
