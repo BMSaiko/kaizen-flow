@@ -3,7 +3,7 @@ on:
   workflow_call:
     inputs:
       matrix:
-        description: "JSON {os, node, python}: listas da matriz de testes"
+        description: "JSON {os, node}: listas da matriz de testes"
         type: string
         required: true
       coverage:
@@ -25,14 +25,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: package.json
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: ${{ matrix.python }}
-          cache: pip
-          cache-dependency-path: package.json
-      - run: python -m pip install pytest pytest-cov pytest-xdist hypothesis
-      # Windows fica sem kf neste job (decisão do BMS): os testes de paridade py-vs-kf comparam bytes (CRLF,
-      # shims .bat do gh) e falham lá; o kf em Windows é coberto pelos jobs `rust` e `smoke`. Dívida: portar esses testes.
+      # Windows fica sem kf neste job (decisão do BMS): o kf em Windows é coberto pelos jobs `rust` e `smoke`.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: runner.os != 'Windows'
         with:
@@ -47,5 +40,5 @@ jobs:
       - if: inputs.coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-${{ matrix.os }}-node${{ matrix.node }}-py${{ matrix.python }}
+          name: coverage-${{ matrix.os }}-node${{ matrix.node }}
           path: coverage/
