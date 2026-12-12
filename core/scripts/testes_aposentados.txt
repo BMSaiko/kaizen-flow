@@ -129,3 +129,4 @@ core/scripts/test_kf_erros_formato.py  # kf_erros.py apagado: coberto por rust/k
 core/scripts/test_kf_modelos_parity.py  # modelos.py apagado: paridade py↔kf saiu; contrato congelado em rust/kf-modelos (fixtures bibliotecas/modelos/)
 rust/kf-vault/tests/avisos_cruzado.rs  # teste cruzado py↔rs saiu com avisos_caixa.py: contrato coberto por rust/kf-vault (unitários em avisos_hook.rs + fixtures bibliotecas/avisos/)
 rust/kf-sp/tests/errlog_cruzado.rs = 8  # teste cruzado py↔rs saiu com kf_errlog.py: contrato JSONL coberto só por Rust
+core/scripts/test_kf_ponte.py  # kf_ponte.py removido: ponte JSON v1 morre no python-zero; delegação kf coberta por test_parity._kf_bin (testes CLI repontados)

@@ -3,8 +3,10 @@ use std::process::ExitCode;
 const COMANDOS: &[&str] = &[
     "sb-worktree",
     "herdr",
+    "herdr-spike-agent",
     "version",
     "context-budget",
+    "open-doc",
     "da-stop",
     "context-guard",
     "sp-validate",
@@ -45,7 +47,9 @@ const COMANDOS: &[&str] = &[
     "doc-list",
     "doc-move",
     "sp-organize",
+    "quality",
     "quality-ratchet",
+    "ship-testes-guard",
     "1000x",
     "search",
     "auditar",
@@ -67,6 +71,7 @@ const COMANDOS: &[&str] = &[
     "ds-lint",
     "ds-export",
     "ds-init",
+    "ds-verify",
     "test",
     "parity",
     "amata-ai",
@@ -103,6 +108,12 @@ fn main() -> ExitCode {
             println!("{out}");
             ExitCode::from(rc as u8)
         }
+        Some("herdr-spike-agent") => {
+            let (out, err, rc) = kf_orq::herdr_spike::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("version") => {
             println!("{}", kf_core::version_json());
             ExitCode::SUCCESS
@@ -119,6 +130,11 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             let (out, rc) = kf_core::context_budget::run(|k| std::env::var(k).ok());
+            print!("{out}");
+            ExitCode::from(rc as u8)
+        }
+        Some("open-doc") => {
+            let (out, rc) = kf_core::open_doc::run(&args[1..]);
             print!("{out}");
             ExitCode::from(rc as u8)
         }
@@ -406,6 +422,18 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("quality") => {
+            let (out, err, rc) = kf_quality::quality::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ship-testes-guard") => {
+            let (out, err, rc) = kf_quality::ship_testes_guard::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("search") => {
             let sibling = std::env::current_exe()
                 .ok()
@@ -549,6 +577,12 @@ fn main() -> ExitCode {
         }
         Some("ds-init") => {
             let (out, err, rc) = kf_ds::run_init(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-verify") => {
+            let (out, err, rc) = kf_ds::run_verify(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

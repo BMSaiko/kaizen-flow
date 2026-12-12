@@ -634,7 +634,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     run_stdin(args, None)
 }
 
-/// Envelope JSON (contrato das delegates Python via `kf_ponte`) só com `--json` e stdin com JSON v1;
+/// Envelope JSON só com `--json` e stdin com JSON v1;
 /// qualquer outro caso é o modo CLI, com saída idêntica ao `modelos.py`.
 pub fn run_stdin(args: &[String], stdin: Option<&str>) -> (String, String, i32) {
     let envelope = args.iter().any(|a| a == "--json")

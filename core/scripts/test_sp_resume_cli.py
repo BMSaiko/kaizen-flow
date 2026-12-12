@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import kf_ponte  # noqa: E402
+from test_parity import _kf_bin  # noqa: E402
 
-KF = kf_ponte.kf_bin()
+KF = _kf_bin()
 pytestmark = pytest.mark.skipif(not KF, reason="kf binary missing")
 SLUG = "sp-cli"
 ID = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"]

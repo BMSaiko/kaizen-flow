@@ -182,6 +182,54 @@ pub fn splitlines(s: &str) -> Vec<&str> {
     out
 }
 
+/// `json.dumps(v, ensure_ascii=False, indent=1)`: floats pelo `repr` do Python, ints crus.
+pub fn dumps_indent1(v: &Value) -> String {
+    dumps_valor(v, 1)
+}
+
+fn dumps_valor(v: &Value, nivel: usize) -> String {
+    let ind = " ".repeat(nivel);
+    let fecho = " ".repeat(nivel.saturating_sub(1));
+    match v {
+        Value::Null => "null".into(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => match (n.as_i64(), n.as_u64()) {
+            (Some(i), _) => i.to_string(),
+            (None, Some(u)) => u.to_string(),
+            _ => pyfloat(n.as_f64().unwrap_or(0.0)),
+        },
+        Value::String(s) => Value::String(s.clone()).to_string(),
+        Value::Array(items) => {
+            if items.is_empty() {
+                return "[]".into();
+            }
+            let mut out = format!("[\n{ind}");
+            for (i, x) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(&format!(",\n{ind}"));
+                }
+                out.push_str(&dumps_valor(x, nivel + 1));
+            }
+            out.push_str(&format!("\n{fecho}]"));
+            out
+        }
+        Value::Object(map) => {
+            if map.is_empty() {
+                return "{}".into();
+            }
+            let mut out = format!("{{\n{ind}");
+            for (i, (k, x)) in map.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(&format!(",\n{ind}"));
+                }
+                out.push_str(&format!("{}: {}", Value::String(k.clone()), dumps_valor(x, nivel + 1)));
+            }
+            out.push_str(&format!("\n{fecho}}}"));
+            out
+        }
+    }
+}
+
 /// `json.dumps(v, indent=2)`; com `ascii` escapa o que não for ASCII (`ensure_ascii=True`).
 pub fn dumps(v: &Value, ascii: bool) -> String {
     let s = serde_json::to_string_pretty(v).unwrap_or_default();

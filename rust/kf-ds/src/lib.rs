@@ -1,14 +1,16 @@
-//! Porte de `ds_core.py`, `ds-validate.py`, `ds-lint.py`, `ds-export.py` e `ds-init.py` (`ds-verify.py` fica em Python: orquestração).
+//! Porte de `ds_core.py`, `ds-validate.py`, `ds-lint.py`, `ds-export.py`, `ds-init.py` e `ds-verify.py`.
 
 mod core;
 mod lint;
 mod pyfmt;
+mod verify;
 
 use pyfmt::{dumps, pypath};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 pub use core::{contraste, css, gerar, tailwind, validar};
+pub use verify::run_verify;
 
 type Saida = (String, String, i32);
 
