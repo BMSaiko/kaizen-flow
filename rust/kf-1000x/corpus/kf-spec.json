@@ -42,18 +42,16 @@
    "modelos",
    "list",
    "--config",
-   "core/.claude/modelos.json",
-   "--json"
+   "core/.claude/modelos.json"
   ]
  },
  {
-  "name": "modelos-cadeia-missing",
+  "name": "modelos-resolve-missing",
   "args": [
    "modelos",
-   "cadeia",
+   "resolve-model",
    "--config",
-   "core/.claude/modelos.json",
-   "--json"
+   "core/.claude/modelos.json"
   ]
  },
  {
