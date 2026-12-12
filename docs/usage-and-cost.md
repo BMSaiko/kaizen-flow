@@ -2,7 +2,7 @@
 
 `kaizen usage` reads Claude Code transcripts (`~/.claude/projects`) and Codex sessions (`~/.codex/sessions`) and prints totals by day, model, session and 5 h window. `kaizen report` writes the weekly version to `reports/usage/YYYY-WNN.md`. Only metrics are read and written, never conversation content.
 
-Cost is the equivalent at API prices, a relative measure and not what a subscription charges. Prices live in `usage/prices.json` (Claude models); **add the OpenAI/GPT models you use** there, or point to your own file with `--prices` or the `prices` config key. Lookup uses the longest matching model prefix. A model with no price shows cost `n/a` and a warning; it never fails. Internal `<synthetic>` Claude entries are ignored.
+Cost is the equivalent at API prices, a relative measure and not what a subscription charges. Prices are bundled with the `kf` binary (`rust/kf-usage/prices.json`, Claude models); **add the OpenAI/GPT models you use** there, or point to your own file with `--prices` or the `prices` config key. Lookup uses the longest matching model prefix. A model with no price shows cost `n/a` and a warning; it never fails. Internal `<synthetic>` Claude entries are ignored.
 
 Prices file format:
 
@@ -24,6 +24,6 @@ Known limit: the Codex parser follows the rollout format (`event_msg` / `token_c
 
 Legacy configuration contract. The key is still parsed and normalised (`kaizen_config.orcamento()` in Python, `orcamento` in the `kf-config` crate) and has **no consumer**: the autonomous queue and its brake (`core/scripts/kf_orcamento.py`) were removed in [ADR 0010](adr/0010-remover-factory-orquestracao.md). Without the key nothing changes; with it, nothing happens either.
 
-Ceilings as they were read, for any future consumer: `spUsd` — cost of the SP that just closed (from `sp-metricas`, when available); `diaUsd` — API-equivalent cost of today's Claude Code transcripts (`usage/kaizen_usage.py`); `falhasSeguidas` — consecutive SPs that did not reach Done. Each ceiling is optional (`spUsd`, `diaUsd` > 0; `falhasSeguidas` integer >= 1, default 3).
+Ceilings as they were read, for any future consumer: `spUsd` — cost of the SP that just closed (from `sp-metricas`, when available); `diaUsd` — API-equivalent cost of today's Claude Code transcripts (`kf usage`); `falhasSeguidas` — consecutive SPs that did not reach Done. Each ceiling is optional (`spUsd`, `diaUsd` > 0; `falhasSeguidas` integer >= 1, default 3).
 
 - Metrics only (tokens and USD), never conversation content.

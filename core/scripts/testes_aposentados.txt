@@ -130,3 +130,7 @@ core/scripts/test_kf_modelos_parity.py  # modelos.py apagado: paridade py↔kf s
 rust/kf-vault/tests/avisos_cruzado.rs  # teste cruzado py↔rs saiu com avisos_caixa.py: contrato coberto por rust/kf-vault (unitários em avisos_hook.rs + fixtures bibliotecas/avisos/)
 rust/kf-sp/tests/errlog_cruzado.rs = 8  # teste cruzado py↔rs saiu com kf_errlog.py: contrato JSONL coberto só por Rust
 core/scripts/test_kf_ponte.py  # kf_ponte.py removido: ponte JSON v1 morre no python-zero; delegação kf coberta por test_parity._kf_bin (testes CLI repontados)
+# remoção dos .py fora de core/scripts (SP kaizenflow-rust-fora-de-scripts-2026-11-30): portados para Rust
+tests/test_usage.py  # kaizen_usage.py apagado: portado para rust/kf-usage/tests/usage.rs (testes cargo)
+tests/test_usage_hardening.py  # portado para rust/kf-usage/tests/hardening.rs (testes cargo)
+tests/test_orfaos.py  # portado para rust/kf-quality/tests/orfaos.rs (testes cargo)

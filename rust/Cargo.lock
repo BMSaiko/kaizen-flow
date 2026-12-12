@@ -1583,6 +1583,7 @@ dependencies = [
  "kf-quality",
  "kf-sp",
  "kf-test",
+ "kf-usage",
  "kf-vault",
  "kf-wt",
  "tempfile",
@@ -1821,6 +1822,15 @@ dependencies = [
 name = "kf-testrun"
 version = "0.4.0"
 dependencies = [
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-usage"
+version = "0.4.0"
+dependencies = [
+ "chrono",
  "serde_json",
  "tempfile",
 ]
