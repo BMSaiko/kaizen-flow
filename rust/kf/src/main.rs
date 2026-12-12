@@ -78,6 +78,7 @@ const COMANDOS: &[&str] = &[
     "ask-timeout",
     "avisos-hook",
     "skill-fase-aviso",
+    "slow-cmd",
     "handoff-resume",
     "handoff",
     "sp-handoff",
@@ -538,7 +539,7 @@ fn main() -> ExitCode {
         }
         Some(
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
-            | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
+            | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
             | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wez",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
