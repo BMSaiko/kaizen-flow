@@ -12,7 +12,7 @@ pub struct Pricing {
     models: Vec<(String, ModelPrice)>,
 }
 
-const BUNDLED: &str = include_str!("../prices.json");
+const BUNDLED: &str = include_str!("../prices.json"); // auditar: ok include_str! resolve em compilação, sem input de utilizador
 
 fn numeric(v: Option<&Value>) -> Option<f64> {
     match v {
