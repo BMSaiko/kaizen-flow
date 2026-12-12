@@ -27,9 +27,11 @@ pub fn interrupted() -> bool {
 /// Raiz do repo kaizen-flow (package.json presente); `None` fora dele (equivale ao
 /// `pytestmark skipif` dos `.py` de paridade, que só correm no layout do repo).
 pub fn layout_kaizen_flow() -> Option<PathBuf> {
-    let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let raiz = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)?;
     if raiz.join("package.json").is_file() {
-        Some(raiz)
+        Some(raiz.to_path_buf())
     } else {
         None
     }
