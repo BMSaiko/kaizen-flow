@@ -198,6 +198,10 @@ pub fn executar(
             );
             continue;
         }
+        if etapa == "lint" && !crate::tem_python(&repo.to_string_lossy()) {
+            emitir(live, &mut out, &format!("== {etapa}: saltada (zero .py)\n"));
+            continue;
+        }
         emitir(live, &mut out, &format!("== {etapa}\n"));
         let (cmd, extra) = comando(etapa, repo, base);
         let rc = match runner(&cmd, repo, &extra) {

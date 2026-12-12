@@ -146,9 +146,47 @@ fn tool(regra: &str) -> &'static str {
     }
 }
 
+/// True se há algum `.py` no repo (recursivo, sem node_modules/.git/target/__pycache__):
+/// sem `.py` as ferramentas Python (ruff/mypy) não têm o que medir (política zero `.py`).
+pub fn tem_python(repo: &str) -> bool {
+    fn varre(dir: &Path, out: &mut bool) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            let nome = p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            if p.is_dir() {
+                if ["node_modules", ".git", "target", "__pycache__"].contains(&nome.as_str()) {
+                    continue;
+                }
+                varre(&p, out);
+            } else if p.extension().is_some_and(|x| x == "py") {
+                *out = true;
+            }
+            if *out {
+                return;
+            }
+        }
+    }
+    let mut out = false;
+    varre(Path::new(repo), &mut out);
+    out
+}
+
 fn ferramentas(so: &Option<String>, repo: &str) -> Vec<String> {
     if let Some(x) = so {
         return vec![x.clone()];
+    }
+    if !tem_python(repo) {
+        let mut v = Vec::new();
+        if Path::new(repo).join("node_modules").is_dir() {
+            v.extend(s(&["eslint", "tsc"]));
+        }
+        return v;
     }
     let mut v = s(&["ruff", "mypy"]);
     if Path::new(repo).join("node_modules").is_dir() {
@@ -454,4 +492,28 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         out += "dívida desceu: correr com --atualizar para fixar a baseline\n";
     }
     (out, String::new(), 0)
+}
+
+#[cfg(test)]
+mod testes_tem_python {
+    use super::tem_python;
+    use std::fs;
+
+    #[test]
+    fn sem_py_e_falso_e_com_py_e_verdadeiro() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("sub")).unwrap();
+        assert!(!tem_python(&dir.path().to_string_lossy()));
+        fs::write(dir.path().join("sub/a.py"), "").unwrap();
+        assert!(tem_python(&dir.path().to_string_lossy()));
+    }
+
+    #[test]
+    fn node_modules_e_ignorado() {
+        let dir = tempfile::tempdir().unwrap();
+        let nm = dir.path().join("node_modules/x");
+        fs::create_dir_all(&nm).unwrap();
+        fs::write(nm.join("a.py"), "").unwrap();
+        assert!(!tem_python(&dir.path().to_string_lossy()));
+    }
 }
