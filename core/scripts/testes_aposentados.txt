@@ -151,3 +151,4 @@ core/scripts/test_kf_sp_cobertura_parity.py  # portado: rust/kf/tests/golden_sp_
 core/scripts/test_kf_sp_list_parity.py  # portado: rust/kf/tests/golden_sp_list_fixtures.rs (3 >= 3 py)
 core/scripts/test_kf_context_budget_parity.py  # portado: runner golden em kf-parity + rust/kf/tests/golden_context_budget.rs (7 fixtures)
 core/scripts/test_parity.py  # portado: kf-parity 20 testes + kf-test::env_guard 4 + rust/kf/tests/parity_entrypoint.rs (25 >= 22 py); parity.py fica como infra
+core/scripts/test_kf_rust_metricas.py  # kf_rust_metricas.py apagado (python-zero, ADR 0014 §4): instrumento de medição da migração, sem porta Rust

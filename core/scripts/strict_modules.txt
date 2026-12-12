@@ -12,7 +12,6 @@ core/scripts/parity.py
 core/scripts/kf_bin.py
 ~core/scripts/handoff_spawn.py
 core/scripts/kf_rust_latencia.py
-core/scripts/kf_rust_metricas.py
 core/scripts/kf_ship_testes_guard.py
 core/scripts/ds-verify.py
 core/scripts/herdr-spike-agent.py

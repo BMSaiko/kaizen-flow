@@ -79,7 +79,7 @@ fn rust_migracao_mapa_cobre_todos_os_estados_conhecidos() {
     let (doc, _) = exige_repo!();
     let doc = std::fs::read_to_string(&doc).expect("ler doc");
     let mapa = mapa_testes(&doc);
-    assert!(mapa.len() >= 42, "mapa com {} entradas (< 42)", mapa.len());
+    assert!(mapa.len() >= 41, "mapa com {} entradas (< 41)", mapa.len());
     assert!(mapa.contains("test_rust_migracao.py"));
     assert!(mapa.contains("test_parity.py"));
 }

@@ -5,7 +5,6 @@ handoff_spawn.py
 kaizen_loader.py
 kf-bench.py
 kf_rust_latencia.py
-kf_rust_metricas.py
 painel_backend.py
 parity.py
 kf_bin.py
