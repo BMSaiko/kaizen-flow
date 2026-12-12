@@ -84,14 +84,23 @@ impl Servidor for ServidorReal {
 
 impl SpikeBackend for BackendReal {
     fn herdr(&self, sessao: &str, argv: &[String]) -> Passo {
-        let full: Vec<String> = ["--session", sessao].iter().map(|s| s.to_string()).chain(argv.iter().cloned()).collect();
+        let full: Vec<String> = ["--session", sessao]
+            .iter()
+            .map(|s| s.to_string())
+            .chain(argv.iter().cloned())
+            .collect();
         let r = Command::new("herdr")
             .args(&full)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output();
         match r {
-            Ok(o) => passo_de(argv, o.status.code().unwrap_or(1), &String::from_utf8_lossy(&o.stdout), &String::from_utf8_lossy(&o.stderr)),
+            Ok(o) => passo_de(
+                argv,
+                o.status.code().unwrap_or(1),
+                &String::from_utf8_lossy(&o.stdout),
+                &String::from_utf8_lossy(&o.stderr),
+            ),
             Err(e) => Passo {
                 cmd: argv.to_vec(),
                 rc: 1,
@@ -187,7 +196,13 @@ pub fn dry_run(o: &Opcoes) -> String {
 }
 
 fn pane_id(w: &Passo) -> Option<String> {
-    w.saida.as_ref()?.get("result")?.get("root_pane")?.get("pane_id")?.as_str().map(String::from)
+    w.saida
+        .as_ref()?
+        .get("result")?
+        .get("root_pane")?
+        .get("pane_id")?
+        .as_str()
+        .map(String::from)
 }
 
 /// Corre o ciclo completo (como o `correr` do Python): servidor, workspace, agente, prompt, list/get,
@@ -212,7 +227,18 @@ pub fn correr<B: SpikeBackend + ?Sized>(b: &B, o: &Opcoes) -> Vec<Passo> {
     }
     let tmp = std::env::temp_dir().join(format!("herdr-spike-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp);
-    let w = b.herdr(s, &["workspace".into(), "create".into(), "--cwd".into(), tmp.to_string_lossy().into_owned(), "--label".into(), "spike".into(), "--no-focus".into()]);
+    let w = b.herdr(
+        s,
+        &[
+            "workspace".into(),
+            "create".into(),
+            "--cwd".into(),
+            tmp.to_string_lossy().into_owned(),
+            "--label".into(),
+            "spike".into(),
+            "--no-focus".into(),
+        ],
+    );
     let pane = pane_id(&w).unwrap_or_default();
     passos.push(w);
     let mut ag = vec![
@@ -230,11 +256,41 @@ pub fn correr<B: SpikeBackend + ?Sized>(b: &B, o: &Opcoes) -> Vec<Passo> {
         ag.extend(["--".to_string(), "--model".into(), o.model.clone()]);
     }
     passos.push(b.herdr(s, &ag));
-    passos.push(b.herdr(s, &["agent".into(), "prompt".into(), "spike".into(), o.prompt.clone(), "--wait".into(), "--timeout".into(), o.timeout_ms.to_string()]));
+    passos.push(b.herdr(
+        s,
+        &[
+            "agent".into(),
+            "prompt".into(),
+            "spike".into(),
+            o.prompt.clone(),
+            "--wait".into(),
+            "--timeout".into(),
+            o.timeout_ms.to_string(),
+        ],
+    ));
     passos.push(b.herdr(s, &["agent".into(), "list".into()]));
     passos.push(b.herdr(s, &["agent".into(), "get".into(), "spike".into()]));
-    passos.push(b.herdr(s, &["agent".into(), "explain".into(), "spike".into(), "--json".into()]));
-    passos.push(b.herdr(s, &["pane".into(), "read".into(), pane.clone(), "--source".into(), "visible".into(), "--lines".into(), "30".into()]));
+    passos.push(b.herdr(
+        s,
+        &[
+            "agent".into(),
+            "explain".into(),
+            "spike".into(),
+            "--json".into(),
+        ],
+    ));
+    passos.push(b.herdr(
+        s,
+        &[
+            "pane".into(),
+            "read".into(),
+            pane.clone(),
+            "--source".into(),
+            "visible".into(),
+            "--lines".into(),
+            "30".into(),
+        ],
+    ));
     passos.push(b.herdr(s, &["pane".into(), "close".into(), pane]));
     passos.push(b.herdr(s, &["server".into(), "stop".into()]));
     if let Some(mut srv) = srv.take() {
@@ -252,7 +308,13 @@ pub fn dumps_indent1(passos: &[Passo]) -> String {
     let mut out = String::from("[\n");
     for (i, p) in passos.iter().enumerate() {
         out.push_str(" {\n");
-        out.push_str(&format!("  \"cmd\": {},\n", dumps_valor(&serde_json::Value::Array(p.cmd.iter().map(|x| Value::String(x.clone())).collect()), 2)));
+        out.push_str(&format!(
+            "  \"cmd\": {},\n",
+            dumps_valor(
+                &serde_json::Value::Array(p.cmd.iter().map(|x| Value::String(x.clone())).collect()),
+                2
+            )
+        ));
         out.push_str(&format!("  \"rc\": {},\n", p.rc));
         match (&p.saida, &p.saida_crua) {
             (Some(v), _) => out.push_str(&format!("  \"saida\": {},\n", dumps_valor(v, 2))),
@@ -260,7 +322,11 @@ pub fn dumps_indent1(passos: &[Passo]) -> String {
             (None, None) => out.push_str("  \"saida\": null,\n"),
         }
         out.push_str(&format!("  \"stderr\": {}\n", dumps_string(&p.stderr, 2)));
-        out.push_str(if i + 1 < passos.len() { " },\n" } else { " }\n" });
+        out.push_str(if i + 1 < passos.len() {
+            " },\n"
+        } else {
+            " }\n"
+        });
     }
     out.push(']');
     out
@@ -297,7 +363,11 @@ fn dumps_valor(v: &Value, nivel: usize) -> String {
                 if i > 0 {
                     out.push_str(&format!(",\n{ind2}"));
                 }
-                out.push_str(&format!("{}: {}", dumps_string(k, nivel + 1), dumps_valor(x, nivel + 1)));
+                out.push_str(&format!(
+                    "{}: {}",
+                    dumps_string(k, nivel + 1),
+                    dumps_valor(x, nivel + 1)
+                ));
             }
             out.push_str(&format!("\n{ind}}}"));
             out
@@ -346,9 +416,12 @@ pub fn parse(args: &[String]) -> Result<Opcoes, (String, i32)> {
                     "--model" => o.model = v,
                     "--prompt" => o.prompt = v,
                     _ => {
-                        o.timeout_ms = v
-                            .parse()
-                            .map_err(|_| (format!("argument --timeout-ms: invalid int value: '{v}'"), 2))?
+                        o.timeout_ms = v.parse().map_err(|_| {
+                            (
+                                format!("argument --timeout-ms: invalid int value: '{v}'"),
+                                2,
+                            )
+                        })?
                     }
                 }
             }
@@ -369,5 +442,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let passos = correr(&BackendReal, &o);
     let todos_ok = passos.iter().all(|p| p.rc == 0);
-    (dumps_indent1(&passos), String::new(), if todos_ok { 0 } else { 1 })
+    (
+        dumps_indent1(&passos),
+        String::new(),
+        if todos_ok { 0 } else { 1 },
+    )
 }

@@ -190,7 +190,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             3,
         );
     }
-    let diff = match git(repo_path, &["diff", "--name-only", &format!("{base_sha}..{head}")]) {
+    let diff = match git(
+        repo_path,
+        &["diff", "--name-only", &format!("{base_sha}..{head}")],
+    ) {
         Ok(v) => v,
         Err(e) => return git_err(e),
     };

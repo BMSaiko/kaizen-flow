@@ -748,9 +748,17 @@ fn run_json(args: &[String]) -> (String, String, i32) {
 /// `modelos.local_alias`: traduz um nome kaizen para o alias do servidor no perfil local ativo.
 pub fn local_alias(data: &Value, nome: &str) -> String {
     let locais = data.get("locais").and_then(Value::as_object);
-    let perfis = locais.and_then(|l| l.get("perfis")).and_then(Value::as_object);
-    let ativo = locais.and_then(|l| l.get("ativo")).and_then(Value::as_str).unwrap_or("");
-    match perfis.and_then(|ps| ps.get(ativo)).and_then(Value::as_object) {
+    let perfis = locais
+        .and_then(|l| l.get("perfis"))
+        .and_then(Value::as_object);
+    let ativo = locais
+        .and_then(|l| l.get("ativo"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    match perfis
+        .and_then(|ps| ps.get(ativo))
+        .and_then(Value::as_object)
+    {
         Some(mapa) => mapa
             .get(nome)
             .and_then(Value::as_str)
@@ -762,8 +770,7 @@ pub fn local_alias(data: &Value, nome: &str) -> String {
 
 fn free_estado() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
-    PathBuf::from(home)
-        .join(".local/state/omarchy/agents/usage/openrouter-free.json")
+    PathBuf::from(home).join(".local/state/omarchy/agents/usage/openrouter-free.json")
 }
 
 /// `modelos.uso_free`: fração (0-1) do limite diário free do OpenRouter; None sem registo.
@@ -775,7 +782,11 @@ pub fn uso_free(path: &Path) -> Option<f64> {
 
 /// `modelos.resolve_model`: nome de modelo -> comando de lançamento (claude|pi) + aviso.
 pub fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Option<String>)> {
-    let mut modelos = data.get("modelos").and_then(Value::as_object).cloned().unwrap_or_default();
+    let mut modelos = data
+        .get("modelos")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     if !modelos.contains_key(modelo) && modelo.starts_with("basalt:") {
         let alias = modelo.split_once(':').map(|x| x.1).unwrap_or("");
         modelos.insert(
@@ -795,7 +806,13 @@ pub fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Option<Str
         Some("claude") => {
             let effort = m.get("effort").and_then(Value::as_str).unwrap_or("low");
             Ok((
-                vec!["claude".into(), "--model".into(), model.into(), "--effort".into(), effort.into()],
+                vec![
+                    "claude".into(),
+                    "--model".into(),
+                    model.into(),
+                    "--effort".into(),
+                    effort.into(),
+                ],
                 None,
             ))
         }
@@ -820,9 +837,19 @@ pub fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Option<Str
                     }
                 }
             }
-            let alvo = if provider == "basalt" { local_alias(data, model) } else { model.to_string() };
+            let alvo = if provider == "basalt" {
+                local_alias(data, model)
+            } else {
+                model.to_string()
+            };
             Ok((
-                vec!["pi".into(), "--provider".into(), provider.into(), "--model".into(), alvo],
+                vec![
+                    "pi".into(),
+                    "--provider".into(),
+                    provider.into(),
+                    "--model".into(),
+                    alvo,
+                ],
                 aviso,
             ))
         }
@@ -837,7 +864,9 @@ pub fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Option<Str
 pub fn local_servidor(data: &Value) -> Res<&Value> {
     let locais = data.get("locais");
     let ok = locais.and_then(Value::as_object).is_some_and(|l| {
-        l.get("servidor").and_then(Value::as_str).is_some_and(|s| !s.is_empty())
+        l.get("servidor")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.is_empty())
             && l.get("perfis").and_then(Value::as_object).is_some()
     });
     match (ok, locais) {
@@ -971,9 +1000,13 @@ fn deschunkar(corpo: &str) -> String {
     let mut out = String::new();
     let mut resto = corpo;
     loop {
-        let Some(fim) = resto.find("\r\n") else { return out };
+        let Some(fim) = resto.find("\r\n") else {
+            return out;
+        };
         let tam = resto[..fim].split(';').next().unwrap_or("").trim();
-        let Ok(tam) = usize::from_str_radix(tam, 16) else { return out };
+        let Ok(tam) = usize::from_str_radix(tam, 16) else {
+            return out;
+        };
         if tam == 0 {
             return out;
         }
@@ -996,7 +1029,10 @@ fn dumps_py(v: &Value) -> String {
         Value::Bool(b) => b.to_string(),
         Value::Number(n) => n.to_string(),
         Value::String(s) => py_str(s),
-        Value::Array(a) => format!("[{}]", a.iter().map(dumps_py).collect::<Vec<_>>().join(", ")),
+        Value::Array(a) => format!(
+            "[{}]",
+            a.iter().map(dumps_py).collect::<Vec<_>>().join(", ")
+        ),
         Value::Object(m) => format!(
             "{{{}}}",
             m.iter()
@@ -1021,7 +1057,11 @@ fn py_str(s: &str) -> String {
                 let n = c as u32;
                 if n > 0xffff {
                     let n = n - 0x10000;
-                    out.push_str(&format!("\\u{:04x}\\u{:04x}", 0xd800 + (n >> 10), 0xdc00 + (n & 0x3ff)));
+                    out.push_str(&format!(
+                        "\\u{:04x}\\u{:04x}",
+                        0xd800 + (n >> 10),
+                        0xdc00 + (n & 0x3ff)
+                    ));
                 } else {
                     out.push_str(&format!("\\u{:04x}", n));
                 }
@@ -1034,11 +1074,17 @@ fn py_str(s: &str) -> String {
 }
 
 fn posicao(rest: &[String], saltar: usize) -> Option<&str> {
-    rest.iter().skip(saltar).find(|a| !a.starts_with("--")).map(String::as_str)
+    rest.iter()
+        .skip(saltar)
+        .find(|a| !a.starts_with("--"))
+        .map(String::as_str)
 }
 
 fn opcao_valor<'a>(args: &'a [String], nome: &str) -> Option<&'a str> {
-    args.iter().position(|a| a == nome).and_then(|i| args.get(i + 1)).map(String::as_str)
+    args.iter()
+        .position(|a| a == nome)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
 }
 
 fn cli_list(data: &Value) -> Res<(String, String, i32)> {
@@ -1057,7 +1103,11 @@ fn cli_get(data: &Value, rest: &[String]) -> Res<(String, String, i32)> {
     let nome = posicao(rest, 0).ok_or("falta o argumento: papel".to_string())?;
     let p = papel(data, nome)?;
     if rest.iter().any(|a| a == "--cadeia") {
-        return Ok((format!("{}\n", cadeia(data, nome)?.join("\n")), String::new(), 0));
+        return Ok((
+            format!("{}\n", cadeia(data, nome)?.join("\n")),
+            String::new(),
+            0,
+        ));
     }
     if rest.iter().any(|a| a == "--json") {
         return Ok((format!("{}\n", dumps_py(p)), String::new(), 0));
@@ -1101,7 +1151,10 @@ fn cli_resolve_model(data: &Value, rest: &[String]) -> Res<(String, String, i32)
         err.push_str(&format!("{a}\n"));
     }
     let out = if rest.iter().any(|a| a == "--json") {
-        format!("{}\n", dumps_py(&Value::Array(cmd.into_iter().map(Value::from).collect())))
+        format!(
+            "{}\n",
+            dumps_py(&Value::Array(cmd.into_iter().map(Value::from).collect()))
+        )
     } else {
         format!("{}\n", cmd.join(" "))
     };
@@ -1138,7 +1191,10 @@ fn cli_sync(cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
     let diff = sync(cfg, check)?;
     let mut out = String::new();
     for rel in &diff {
-        out.push_str(&format!("{}: {rel}\n", if check { "difere" } else { "sync" }));
+        out.push_str(&format!(
+            "{}: {rel}\n",
+            if check { "difere" } else { "sync" }
+        ));
     }
     if check && !diff.is_empty() {
         return Ok((
@@ -1152,7 +1208,11 @@ fn cli_sync(cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
 
 fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
     let locais = local_servidor(data)?;
-    let perfis = locais.get("perfis").and_then(Value::as_object).cloned().unwrap_or_default();
+    let perfis = locais
+        .get("perfis")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     let servidor = locais.get("servidor").and_then(Value::as_str).unwrap_or("");
     let servidos = local_listar(servidor);
     let acao = posicao(rest, 0).unwrap_or("");
@@ -1160,12 +1220,19 @@ fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, 
         let cab = if servidos.is_empty() {
             format!("servidor {servidor}: SEM resposta\n")
         } else {
-            format!("servidor {servidor}: a responder, {} modelos\n", servidos.len())
+            format!(
+                "servidor {servidor}: a responder, {} modelos\n",
+                servidos.len()
+            )
         };
         let ativo = locais.get("ativo").and_then(Value::as_str);
         let mut out = cab;
         for (nome, mapa) in &perfis {
-            let marca = if Some(nome.as_str()) == ativo { "*" } else { " " };
+            let marca = if Some(nome.as_str()) == ativo {
+                "*"
+            } else {
+                " "
+            };
             let conteudo = match mapa.as_object() {
                 Some(m) if !m.is_empty() => m
                     .iter()
@@ -1193,7 +1260,9 @@ fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, 
         }
         let mut err = String::new();
         for a in falta {
-            err.push_str(&format!("aviso: alias '{a}' do perfil não existe no servidor\n"));
+            err.push_str(&format!(
+                "aviso: alias '{a}' do perfil não existe no servidor\n"
+            ));
         }
         return Ok((out, err, 0));
     }
@@ -1215,7 +1284,9 @@ fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, 
             Value::Object(m) => m.is_empty(),
         };
         if servidos.is_empty() && mapa_vazio {
-            return Err("perfil sem mapa e servidor sem resposta: não há lista de modelos para o pi".into());
+            return Err(
+                "perfil sem mapa e servidor sem resposta: não há lista de modelos para o pi".into(),
+            );
         }
         let mut data2 = data.clone();
         data2["locais"]["ativo"] = json!(perfil);
@@ -1224,7 +1295,10 @@ fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, 
             Ok(v) if !v.is_empty() => PathBuf::from(v),
             _ => {
                 let home = std::env::var("HOME").unwrap_or_default();
-                PathBuf::from(home).join(".pi").join("agent").join("models.json")
+                PathBuf::from(home)
+                    .join(".pi")
+                    .join("agent")
+                    .join("models.json")
             }
         };
         let mut pim: Value = std::fs::read(&pi_models)
@@ -1240,10 +1314,19 @@ fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, 
             .as_array()
             .map(|a| a.len())
             .unwrap_or(0);
-        std::fs::write(&pi_models, format!("{}\n", serde_json::to_string_pretty(&pim).unwrap_or_default()))
-            .map_err(|e| e.to_string())?;
+        std::fs::write(
+            &pi_models,
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(&pim).unwrap_or_default()
+            ),
+        )
+        .map_err(|e| e.to_string())?;
         return Ok((
-            format!("perfil local: {perfil} ({n} modelos no pi, {})\n", pi_models.display()),
+            format!(
+                "perfil local: {perfil} ({n} modelos no pi, {})\n",
+                pi_models.display()
+            ),
             String::new(),
             0,
         ));
@@ -1266,7 +1349,8 @@ fn run_cli(args: &[String]) -> (String, String, i32) {
     let Some(cmd) = argv.first() else {
         return (
             String::new(),
-            "uso: kf modelos [--config F] <list|get|michi|args|resolve-model|set|sync|local>\n".into(),
+            "uso: kf modelos [--config F] <list|get|michi|args|resolve-model|set|sync|local>\n"
+                .into(),
             2,
         );
     };
@@ -1371,8 +1455,14 @@ mod tests {
                 let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corpo}", corpo.len());
             }
         });
-        assert_eq!(local_listar(&format!("http://{addr}")), vec!["a".to_string(), "b".to_string()]);
-        assert_eq!(local_listar(&format!("http://{addr}/")), vec!["a".to_string(), "b".to_string()]);
+        assert_eq!(
+            local_listar(&format!("http://{addr}")),
+            vec!["a".to_string(), "b".to_string()]
+        );
+        assert_eq!(
+            local_listar(&format!("http://{addr}/")),
+            vec!["a".to_string(), "b".to_string()]
+        );
         // hostname (não IP literal) como o `urlopen` do Python resolve via DNS.
         assert_eq!(
             local_listar(&format!("http://localhost:{}", addr.port())),
@@ -1395,7 +1485,10 @@ mod tests {
         });
         let t0 = std::time::Instant::now();
         assert!(local_listar(&format!("http://{addr}")).is_empty());
-        assert!(t0.elapsed() < std::time::Duration::from_secs(12), "sem timeout de 5 s como o Python");
+        assert!(
+            t0.elapsed() < std::time::Duration::from_secs(12),
+            "sem timeout de 5 s como o Python"
+        );
     }
 
     fn responder_http(s: &mut std::net::TcpStream, estado: &str, extra: &str, corpo: &str) {
@@ -1420,7 +1513,12 @@ mod tests {
                         break;
                     }
                 }
-                responder_http(&mut s, "500 Internal Server Error", "", r#"{"data":[{"id":"x"}]}"#);
+                responder_http(
+                    &mut s,
+                    "500 Internal Server Error",
+                    "",
+                    r#"{"data":[{"id":"x"}]}"#,
+                );
             }
         });
         assert!(
@@ -1576,25 +1674,31 @@ mod tests {
     fn run_michi_e_erro() {
         let cfg = fixtures().join("com-avisos/.claude/modelos.json");
         let c = cfg.to_str().unwrap().to_string();
-        let (o, _, rc) = run_stdin(&[
-            "michi".into(),
-            "simples".into(),
-            "--config".into(),
-            c.clone(),
-            "--json".into(),
-        ], Some(r#"{"v": 1}"#));
+        let (o, _, rc) = run_stdin(
+            &[
+                "michi".into(),
+                "simples".into(),
+                "--config".into(),
+                c.clone(),
+                "--json".into(),
+            ],
+            Some(r#"{"v": 1}"#),
+        );
         assert_eq!(rc, 0);
         assert_eq!(
             serde_json::from_str::<Value>(&o).unwrap()["valor"]["model"],
             "claude-haiku-5-5"
         );
-        let (o, _, rc) = run_stdin(&[
-            "get".into(),
-            "nada".into(),
-            "--config".into(),
-            c,
-            "--json".into(),
-        ], Some(r#"{"v": 1}"#));
+        let (o, _, rc) = run_stdin(
+            &[
+                "get".into(),
+                "nada".into(),
+                "--config".into(),
+                c,
+                "--json".into(),
+            ],
+            Some(r#"{"v": 1}"#),
+        );
         assert_eq!(rc, 2);
         assert!(serde_json::from_str::<Value>(&o).unwrap()["erro"]
             .as_str()

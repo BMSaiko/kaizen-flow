@@ -16,12 +16,19 @@ fn put(root: &Path, status: &str, slug: &str, parent: &str, deps: &str) {
     } else {
         format!("parent: {parent}\n")
     };
-    let kind_line = if slug == "prog" { "kind: program\n" } else { "" };
+    let kind_line = if slug == "prog" {
+        "kind: program\n"
+    } else {
+        ""
+    };
     let text = format!(
         "---\nstatus: {status}\npriority: P3\nupdated: 2026-12-10\nproject: proj\nslug: {slug}\n{kind_line}{parent_line}depends_on: [{deps}]\n---\n# {slug}\n"
     );
     std::fs::write(
-        root.join("proj").join("sp").join(status).join(format!("{slug}.md")),
+        root.join("proj")
+            .join("sp")
+            .join(status)
+            .join(format!("{slug}.md")),
         text,
     )
     .unwrap();
@@ -97,7 +104,10 @@ fn uc_037_reports_cycles_unknown_dependencies_and_missing_slug() {
     let (out, _, rc) = close(&r, "a");
     assert_eq!(rc, 0);
     assert!(out.contains("aviso:") && out.contains("ghost"), "{out}");
-    assert!(out.to_lowercase().contains("ciclo") || out.contains("cycle"), "{out}");
+    assert!(
+        out.to_lowercase().contains("ciclo") || out.contains("cycle"),
+        "{out}"
+    );
     assert!(at(&r, "TODO", "x") && at(&r, "TODO", "z"));
     let (_, err, rc) = close(&r, "nope");
     assert_eq!(rc, 1);

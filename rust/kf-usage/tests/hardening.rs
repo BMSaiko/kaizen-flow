@@ -49,7 +49,13 @@ fn codex_session(path: &Path, model: &str, usages: &[(Value, Value)]) {
 fn claude_unrecognised_usage_warns() {
     let dir = tempfile::tempdir().unwrap();
     let bad = json!({"type": "assistant", "timestamp": "2026-10-20T10:00:00Z", "message": {"id": "x", "model": "m", "tokens": 5}});
-    jl(&dir.path().join("p").join("s.jsonl"), &[claude_row("2026-10-20T10:00:00Z", "a", "claude-sonnet-5-5"), bad]);
+    jl(
+        &dir.path().join("p").join("s.jsonl"),
+        &[
+            claude_row("2026-10-20T10:00:00Z", "a", "claude-sonnet-5-5"),
+            bad,
+        ],
+    );
     let result = read_claude(dir.path());
     assert_eq!(result.records.len(), 1);
     assert_eq!(result.unknown, 1);
@@ -71,7 +77,10 @@ fn codex_unrecognised_info_warns_but_null_info_does_not() {
 #[test]
 fn known_formats_stay_silent() {
     let dir = tempfile::tempdir().unwrap();
-    jl(&dir.path().join("p").join("s.jsonl"), &[claude_row("2026-10-20T10:00:00Z", "a", "claude-sonnet-5-5")]);
+    jl(
+        &dir.path().join("p").join("s.jsonl"),
+        &[claude_row("2026-10-20T10:00:00Z", "a", "claude-sonnet-5-5")],
+    );
     let result = read_claude(dir.path());
     assert_eq!(result.unknown, 0);
 }
@@ -118,11 +127,36 @@ fn bad_since_days_week_exit_with_message() {
     let dir = tempfile::tempdir().unwrap();
     let tmp = dir.path().display().to_string();
     let cases: Vec<(Vec<String>, &str)> = vec![
-        (vec!["usage".into(), "--since".into(), "foo".into()], "invalid --since"),
-        (vec!["usage".into(), "--days".into(), "0".into()], "--days must"),
-        (vec!["usage".into(), "--days".into(), "-2".into()], "--days must"),
-        (vec!["report".into(), "--week".into(), "2026-W99".into(), "--print".into()], "invalid --week"),
-        (vec!["report".into(), "--week".into(), "x".into(), "--print".into()], "invalid --week"),
+        (
+            vec!["usage".into(), "--since".into(), "foo".into()],
+            "invalid --since",
+        ),
+        (
+            vec!["usage".into(), "--days".into(), "0".into()],
+            "--days must",
+        ),
+        (
+            vec!["usage".into(), "--days".into(), "-2".into()],
+            "--days must",
+        ),
+        (
+            vec![
+                "report".into(),
+                "--week".into(),
+                "2026-W99".into(),
+                "--print".into(),
+            ],
+            "invalid --week",
+        ),
+        (
+            vec![
+                "report".into(),
+                "--week".into(),
+                "x".into(),
+                "--print".into(),
+            ],
+            "invalid --week",
+        ),
     ];
     for (mut args, expected) in cases {
         args.extend(["--repo".to_string(), tmp.clone()]);
@@ -176,11 +210,19 @@ fn bad_token_values_and_unreadable_lines() {
     let p = dir.path().join("proj").join("s1.jsonl");
     jl(&p, &[r]);
     use std::io::Write;
-    fs::OpenOptions::new().append(true).open(&p).unwrap().write_all(b"\xff\xfe not json\n[1,2]\n\"str\"\n").unwrap();
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&p)
+        .unwrap()
+        .write_all(b"\xff\xfe not json\n[1,2]\n\"str\"\n")
+        .unwrap();
     fs::create_dir(dir.path().join("proj").join("dir.jsonl")).unwrap();
     let recs = read_claude(dir.path()).records;
     assert_eq!(recs.len(), 1);
-    assert_eq!((recs[0].input, recs[0].output, recs[0].cache_read), (0, 0, 0));
+    assert_eq!(
+        (recs[0].input, recs[0].output, recs[0].cache_read),
+        (0, 0, 0)
+    );
 }
 
 #[test]
@@ -196,7 +238,10 @@ fn codex_bad_values() {
     );
     let recs = read_codex(dir.path()).records;
     assert_eq!(recs.len(), 1);
-    assert_eq!((recs[0].input, recs[0].output, recs[0].cache_read), (0, 0, 99));
+    assert_eq!(
+        (recs[0].input, recs[0].output, recs[0].cache_read),
+        (0, 0, 99)
+    );
 }
 
 #[test]

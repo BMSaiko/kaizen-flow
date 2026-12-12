@@ -273,15 +273,7 @@ fn herdr_options_defaults() {
 fn choose_auto_detects_herdr() {
     let env_h = |k: &str| (k == "HERDR_PANE_ID").then(|| "h1".to_string());
     let all = |_: &str| true;
-    let b = choose(
-        "auto",
-        &env_h,
-        &all,
-        dummy(),
-        None,
-        HerdrOptions::default(),
-    )
-    .unwrap();
+    let b = choose("auto", &env_h, &all, dummy(), None, HerdrOptions::default()).unwrap();
     assert_eq!(b.name(), "herdr");
 }
 
@@ -319,7 +311,12 @@ fn tmux_focus_only_on_existing_pane() {
 #[test]
 fn herdr_open_creates_workspace_and_runs() {
     let f = Fake::new(&[
-        ("herdr workspace list", 0, r#"{"result":{"workspaces":[]}}"#, ""),
+        (
+            "herdr workspace list",
+            0,
+            r#"{"result":{"workspaces":[]}}"#,
+            "",
+        ),
         (
             "herdr workspace create",
             0,
@@ -334,8 +331,10 @@ fn herdr_open_creates_workspace_and_runs() {
         .unwrap();
     assert_eq!(id, "w1:p1");
     let a = f.argvs();
-    assert!(a.iter().any(|x| x
-        == "herdr workspace create --cwd /tmp/nao-repo-xyz --label nao-repo-xyz --no-focus"));
+    assert!(a
+        .iter()
+        .any(|x| x
+            == "herdr workspace create --cwd /tmp/nao-repo-xyz --label nao-repo-xyz --no-focus"));
     assert!(a.contains(&"herdr pane run w1:p1 exec claude -p".to_string()));
 }
 
@@ -466,7 +465,10 @@ fn open_env_dependent_behaviour() {
         (1, String::new(), "e1".into()),
         (0, "13\n".into(), String::new()),
     ]);
-    assert_eq!(Wezterm::new(seq).open(&["x".into()], "/w", None).unwrap(), "13");
+    assert_eq!(
+        Wezterm::new(seq).open(&["x".into()], "/w", None).unwrap(),
+        "13"
+    );
 
     // ambos falham: o erro final junta os stderrs
     let seq = SeqRunner::new(vec![
@@ -483,14 +485,24 @@ fn open_env_dependent_behaviour() {
     // tmux: -t só quando TMUX_PANE está definido
     std::env::remove_var("TMUX_PANE");
     let f = Fake::new(&[("tmux split-window", 0, "%5\n", "")]);
-    assert_eq!(Tmux::new(f.clone()).open(&["x".into()], "/w", None).unwrap(), "%5");
+    assert_eq!(
+        Tmux::new(f.clone())
+            .open(&["x".into()], "/w", None)
+            .unwrap(),
+        "%5"
+    );
     assert_eq!(
         f.argvs()[0],
         "tmux split-window -d -P -F #{pane_id} -c /w x"
     );
     std::env::set_var("TMUX_PANE", "%9");
     let f = Fake::new(&[("tmux split-window", 0, "%5\n", "")]);
-    assert_eq!(Tmux::new(f.clone()).open(&["x".into()], "/w", None).unwrap(), "%5");
+    assert_eq!(
+        Tmux::new(f.clone())
+            .open(&["x".into()], "/w", None)
+            .unwrap(),
+        "%5"
+    );
     assert_eq!(
         f.argvs()[0],
         "tmux split-window -d -P -F #{pane_id} -t %9 -c /w x"

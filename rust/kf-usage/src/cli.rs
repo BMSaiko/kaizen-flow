@@ -64,12 +64,17 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, (String, i32)> {
             "--codex-root" => a.codex_root = Some(value("--codex-root", &mut i)?),
             "--days" => {
                 let v = value("--days", &mut i)?;
-                a.days = Some(v.parse().map_err(|_| (format!("invalid int value: '{v}'"), 2))?);
+                a.days = Some(
+                    v.parse()
+                        .map_err(|_| (format!("invalid int value: '{v}'"), 2))?,
+                );
             }
             "--since" => a.since = Some(value("--since", &mut i)?),
             "--top" => {
                 let v = value("--top", &mut i)?;
-                a.top = v.parse().map_err(|_| (format!("invalid int value: '{v}'"), 2))?;
+                a.top = v
+                    .parse()
+                    .map_err(|_| (format!("invalid int value: '{v}'"), 2))?;
             }
             "--week" => a.week = Some(value("--week", &mut i)?),
             "--out" => a.out = Some(value("--out", &mut i)?),
@@ -84,7 +89,15 @@ fn parse_since(value: &str) -> Option<DateTime<Local>> {
     if let Ok(dt) = DateTime::parse_from_rfc3339(value) {
         return Some(dt.with_timezone(&Local));
     }
-    for fmt in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M%.f", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"] {
+    for fmt in [
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M%.f",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d %H:%M:%S%.f",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d",
+    ] {
         if let Ok(n) = NaiveDateTime::parse_from_str(value, fmt) {
             if let Some(t) = n.and_local_timezone(Local).single() {
                 return Some(t);
@@ -101,15 +114,26 @@ fn parse_since(value: &str) -> Option<DateTime<Local>> {
     None
 }
 
-fn load_records(names: &[String], since: Option<DateTime<Local>>, roots: &[(String, Option<String>)]) -> (Vec<Record>, String) {
+fn load_records(
+    names: &[String],
+    since: Option<DateTime<Local>>,
+    roots: &[(String, Option<String>)],
+) -> (Vec<Record>, String) {
     let mut recs: Vec<Record> = Vec::new();
     let mut warnings = String::new();
     for name in names {
-        let root = roots.iter().find(|(n, _)| n == name).and_then(|(_, r)| r.clone());
+        let root = roots
+            .iter()
+            .find(|(n, _)| n == name)
+            .and_then(|(_, r)| r.clone());
         let result = if name == "claude" {
-            read_claude(&PathBuf::from(root.unwrap_or_else(|| expand_home(".claude/projects"))))
+            read_claude(&PathBuf::from(
+                root.unwrap_or_else(|| expand_home(".claude/projects")),
+            ))
         } else {
-            read_codex(&PathBuf::from(root.unwrap_or_else(|| expand_home(".codex/sessions"))))
+            read_codex(&PathBuf::from(
+                root.unwrap_or_else(|| expand_home(".codex/sessions")),
+            ))
         };
         if result.unknown > 0 {
             warnings += &format!(
@@ -144,7 +168,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 2,
             )
         }
-        None => return (String::new(), "the following arguments are required: cmd\n".to_string(), 2),
+        None => {
+            return (
+                String::new(),
+                "the following arguments are required: cmd\n".to_string(),
+                2,
+            )
+        }
     };
     let a = match parse_args(&cmd, &args[1..]) {
         Ok(a) => a,
@@ -163,7 +193,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .cloned()
         .collect();
     if !bad.is_empty() {
-        return (String::new(), format!("unknown source: {} (claude|codex)\n", bad.join(", ")), 1);
+        return (
+            String::new(),
+            format!("unknown source: {} (claude|codex)\n", bad.join(", ")),
+            1,
+        );
     }
     let prices_arg = a.prices.clone().or_else(|| cfg.prices.clone());
     let prices_path: Option<PathBuf> = prices_arg.map(|p| {
@@ -197,7 +231,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         } else if let Some(days) = a.days {
             if days <= 0 {
-                return (String::new(), "--days must be a positive number\n".to_string(), 2);
+                return (
+                    String::new(),
+                    "--days must be a positive number\n".to_string(),
+                    2,
+                );
             }
             Some(Local::now() - Duration::days(days))
         } else {
@@ -207,7 +245,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         let out = if recs.is_empty() {
             "No data.\n".to_string()
         } else {
-            format!("{}\n", render_text(&aggregate(&recs, &pricing), a.top as usize))
+            format!(
+                "{}\n",
+                render_text(&aggregate(&recs, &pricing), a.top as usize)
+            )
         };
         return (out, warnings, 0);
     }
@@ -217,8 +258,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(msg) => return (String::new(), format!("{msg}\n"), 2),
     };
     let label = week_label(mon);
-    let lo = mon.and_hms_opt(0, 0, 0).and_then(|n| n.and_local_timezone(Local).single());
-    let hi = nxt.and_hms_opt(0, 0, 0).and_then(|n| n.and_local_timezone(Local).single());
+    let lo = mon
+        .and_hms_opt(0, 0, 0)
+        .and_then(|n| n.and_local_timezone(Local).single());
+    let hi = nxt
+        .and_hms_opt(0, 0, 0)
+        .and_then(|n| n.and_local_timezone(Local).single());
     let (lo, hi) = match (lo, hi) {
         (Some(lo), Some(hi)) => (lo, hi),
         _ => return (String::new(), "invalid week bounds\n".to_string(), 2),
@@ -232,10 +277,18 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let out_dir = join_clean(&a.repo, a.out.as_deref().unwrap_or(&cfg.reports_dir));
     let file = out_dir.join(format!("{label}.md"));
     if let Err(e) = std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))) {
-        return (String::new(), format!("cannot write {}: {e}\n", file.display()), 1);
+        return (
+            String::new(),
+            format!("cannot write {}: {e}\n", file.display()),
+            1,
+        );
     }
     if let Err(e) = std::fs::write(&file, &text) {
-        return (String::new(), format!("cannot write {}: {e}\n", file.display()), 1);
+        return (
+            String::new(),
+            format!("cannot write {}: {e}\n", file.display()),
+            1,
+        );
     }
     (format!("{}\n", file.display()), warnings, 0)
 }

@@ -121,7 +121,10 @@ pub fn comando(
             "run".into(),
             "-q".into(),
             "--manifest-path".into(),
-            repo.join("rust").join("Cargo.toml").to_string_lossy().into_owned(),
+            repo.join("rust")
+                .join("Cargo.toml")
+                .to_string_lossy()
+                .into_owned(),
             "-p".into(),
             "kf-testrun".into(),
         ],
@@ -251,7 +254,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             match k {
                 "--repo" => repo = v.to_string(),
                 "--base" => base = Some(v.to_string()),
-                _ => return (String::new(), format!("error: unrecognized arguments: {a}\n"), 2),
+                _ => {
+                    return (
+                        String::new(),
+                        format!("error: unrecognized arguments: {a}\n"),
+                        2,
+                    )
+                }
             }
             i += 1;
             continue;
@@ -294,7 +303,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 i -= 1;
             }
             "--lista" => lista = true,
-            _ => return (String::new(), format!("error: unrecognized arguments: {a}\n"), 2),
+            _ => {
+                return (
+                    String::new(),
+                    format!("error: unrecognized arguments: {a}\n"),
+                    2,
+                )
+            }
         }
         i += 1;
     }
@@ -306,5 +321,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
     };
     let base = base.or_else(|| base_por_defeito(&repo_path));
-    executar(&run_visivel, &repo_path, base.as_deref(), so.as_deref(), true)
+    executar(
+        &run_visivel,
+        &repo_path,
+        base.as_deref(),
+        so.as_deref(),
+        true,
+    )
 }

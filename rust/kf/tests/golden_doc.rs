@@ -80,7 +80,8 @@ fn fora_de_repo_isola_quando_tmpdir_aponta_para_dentro_de_um_repo() {
     ] {
         let ficheiro = fixtures().join(pasta).join(format!("{nome}.json"));
         let mut caso = load_cases(&[ficheiro]).unwrap().remove(0);
-        caso.env.insert("TMPDIR".to_string(), repo.to_string_lossy().to_string());
+        caso.env
+            .insert("TMPDIR".to_string(), repo.to_string_lossy().to_string());
         assert_eq!(
             run_golden(&caso, &[kf.clone(), script.to_string()]).unwrap(),
             "",

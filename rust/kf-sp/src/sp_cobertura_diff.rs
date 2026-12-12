@@ -13,7 +13,11 @@ use std::path::{Path, PathBuf};
 
 const TESTE: &str = r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$";
 const CODIGO: &str = r"\.(py|js|jsx|ts|tsx|mjs|cjs|vue|svelte)$";
-const RELATORIOS: [&str; 3] = ["coverage/lcov.info", "coverage/coverage.json", "coverage/python.xml"];
+const RELATORIOS: [&str; 3] = [
+    "coverage/lcov.info",
+    "coverage/coverage.json",
+    "coverage/python.xml",
+];
 const PROG: &str = "kf sp-cobertura-diff";
 const USAGE: &str = "usage: kf sp-cobertura-diff [-h] [--repo REPO] [--base BASE] [--cobertura COBERTURA [COBERTURA ...]] [--limiar LIMIAR]";
 
@@ -57,7 +61,14 @@ fn resolve_opcao(nome: &str) -> Result<&'static str, String> {
     match candidatas.len() {
         1 => Ok(candidatas[0]),
         0 => Err(format!("unrecognized arguments: --{nome}")),
-        _ => Err(format!("ambiguous option: --{nome} ({})", candidatas.iter().map(|o| format!("--{o}")).collect::<Vec<_>>().join(", "))),
+        _ => Err(format!(
+            "ambiguous option: --{nome} ({})",
+            candidatas
+                .iter()
+                .map(|o| format!("--{o}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
     }
 }
 
@@ -136,7 +147,10 @@ fn parse_args(args: &[String]) -> Result<Opts, String> {
         }
     }
     if !desconhecidos.is_empty() {
-        return Err(format!("unrecognized arguments: {}", desconhecidos.join(" ")));
+        return Err(format!(
+            "unrecognized arguments: {}",
+            desconhecidos.join(" ")
+        ));
     }
     Ok(o)
 }
@@ -163,7 +177,9 @@ fn lcov(texto: &str) -> Dados {
             if let Some(idx) = cur {
                 let partes: Vec<&str> = r.split(',').collect();
                 if partes.len() >= 2 {
-                    if let (Ok(ln), Some(h)) = (partes[0].trim().parse::<usize>(), hits_de(partes[1])) {
+                    if let (Ok(ln), Some(h)) =
+                        (partes[0].trim().parse::<usize>(), hits_de(partes[1]))
+                    {
                         *out[idx].1.entry(ln).or_insert(0) += h;
                     }
                 }
@@ -198,8 +214,7 @@ fn json_cov(texto: &str) -> Result<Dados, String> {
 
 fn attr(attrs: &str, nome: &str) -> Option<String> {
     let re = Regex::new(&format!(r#"{nome}\s*=\s*["']([^"']*)["']"#)).ok()?;
-    re.captures(attrs)
-        .map(|c| decode_entidades(&c[1]))
+    re.captures(attrs).map(|c| decode_entidades(&c[1]))
 }
 
 fn decode_entidades(s: &str) -> String {
@@ -221,9 +236,15 @@ fn decode_entidades(s: &str) -> String {
             "apos" => Some("'".to_string()),
             _ => {
                 if let Some(hex) = ent.strip_prefix("#x").or_else(|| ent.strip_prefix("#X")) {
-                    u32::from_str_radix(hex, 16).ok().and_then(char::from_u32).map(|c| c.to_string())
+                    u32::from_str_radix(hex, 16)
+                        .ok()
+                        .and_then(char::from_u32)
+                        .map(|c| c.to_string())
                 } else if let Some(dec) = ent.strip_prefix('#') {
-                    dec.parse::<u32>().ok().and_then(char::from_u32).map(|c| c.to_string())
+                    dec.parse::<u32>()
+                        .ok()
+                        .and_then(char::from_u32)
+                        .map(|c| c.to_string())
                 } else {
                     None
                 }
@@ -363,11 +384,7 @@ fn e_codigo(p: &str) -> bool {
 
 type CoberturaDiff = (usize, usize, Vec<(String, Vec<usize>)>, Vec<String>);
 
-fn calcular(
-    repo: &str,
-    base: &str,
-    dados: &Dados,
-) -> Result<CoberturaDiff, String> {
+fn calcular(repo: &str, base: &str, dados: &Dados) -> Result<CoberturaDiff, String> {
     let linhas = added_lines(repo, base)?;
     let mut cobertas = 0;
     let mut total = 0;
@@ -471,17 +488,19 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         }
     }
-    let (cobertas, total, por_cobrir, sem_dados) =
-        match calcular(&o.repo, &o.base, &dados) {
-            Ok(r) => r,
-            Err(e) => return (String::new(), format!("{PROG}: {e}\n"), 1),
-        };
+    let (cobertas, total, por_cobrir, sem_dados) = match calcular(&o.repo, &o.base, &dados) {
+        Ok(r) => r,
+        Err(e) => return (String::new(), format!("{PROG}: {e}\n"), 1),
+    };
     let mut out = String::new();
     for (f, lns) in &por_cobrir {
         out += &format!(
             "sem cobertura: {}:{}\n",
             f,
-            lns.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",")
+            lns.iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(",")
         );
     }
     for f in &sem_dados {
@@ -565,7 +584,10 @@ mod tests {
         assert_eq!(decode_entidades("&#65;&#x42;"), "AB");
         assert_eq!(decode_entidades("sem entidades"), "sem entidades");
         assert_eq!(decode_entidades("&naoexistente;"), "&naoexistente;");
-        assert_eq!(decode_entidades("&sem punto e v\u{00ed}rgula"), "&sem punto e v\u{00ed}rgula");
+        assert_eq!(
+            decode_entidades("&sem punto e v\u{00ed}rgula"),
+            "&sem punto e v\u{00ed}rgula"
+        );
     }
 
     #[test]

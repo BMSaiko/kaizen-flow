@@ -299,7 +299,10 @@ fn sp_gates_do_not_inherit_redirect_env() {
     let prev_redirect = std::env::var_os(kf_wt::redirect::REDIRECTED);
     std::env::set_var("KF_ROOT", &d);
     std::env::set_var(kf_wt::redirect::REDIRECTED, "1");
-    let out = run_gates(&[gate("printf '%s' \"$KF_ROOT$KF_WT_REDIRECT\"", &d, &[])], None);
+    let out = run_gates(
+        &[gate("printf '%s' \"$KF_ROOT$KF_WT_REDIRECT\"", &d, &[])],
+        None,
+    );
     match prev_root {
         Some(v) => std::env::set_var("KF_ROOT", v),
         None => std::env::remove_var("KF_ROOT"),

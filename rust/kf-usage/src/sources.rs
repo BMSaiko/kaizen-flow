@@ -52,7 +52,16 @@ fn parse_ts(value: Option<&Value>) -> Option<DateTime<Local>> {
     if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
         return Some(dt.with_timezone(&Local));
     }
-    for fmt in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M%.f", "%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"] {
+    for fmt in [
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M%.f",
+        "%Y-%m-%dT%H:%M",
+        "%Y-%m-%d %H:%M:%S%.f",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%d",
+    ] {
         if let Ok(n) = NaiveDateTime::parse_from_str(s, fmt) {
             return n.and_local_timezone(Local).single();
         }
@@ -117,7 +126,8 @@ fn jsonl_files(root: &Path, recursive: bool) -> Vec<std::path::PathBuf> {
             if let Ok(entries) = std::fs::read_dir(&dir) {
                 for entry in entries.flatten() {
                     let path = entry.path();
-                    if path.extension().and_then(|e| e.to_str()) == Some("jsonl") && path.is_file() {
+                    if path.extension().and_then(|e| e.to_str()) == Some("jsonl") && path.is_file()
+                    {
                         files.push(path);
                     }
                 }
@@ -159,7 +169,11 @@ pub fn read_claude(root: &Path) -> SourceResult {
     let mut out = Vec::new();
     let mut unknown = 0usize;
     for path in jsonl_files(root, false) {
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
         let sid: String = name.chars().take(8).collect();
         for d in lines(&path) {
             if get_str(&d, "type") != Some("assistant") {
@@ -206,14 +220,21 @@ pub fn read_claude(root: &Path) -> SourceResult {
         }
     }
     out.sort_by_key(|a| a.ts);
-    SourceResult { records: out, unknown }
+    SourceResult {
+        records: out,
+        unknown,
+    }
 }
 
 pub fn read_codex(root: &Path) -> SourceResult {
     let mut out = Vec::new();
     let mut unknown = 0usize;
     for path in jsonl_files(root, true) {
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
         let mut sid: Option<String> = None;
         let mut model = "?".to_string();
         let mut last_total: Option<Value> = None;
@@ -240,7 +261,9 @@ pub fn read_codex(root: &Path) -> SourceResult {
                         model = m.to_string();
                     }
                 }
-            } else if dtype == "event_msg" && p.get("type").and_then(Value::as_str) == Some("token_count") {
+            } else if dtype == "event_msg"
+                && p.get("type").and_then(Value::as_str) == Some("token_count")
+            {
                 let info = p.get("info");
                 if info.map(|v| v.is_null()).unwrap_or(true) {
                     continue;
@@ -252,12 +275,18 @@ pub fn read_codex(root: &Path) -> SourceResult {
                         continue;
                     }
                 };
-                if info.get("last_token_usage").and_then(Value::as_object).is_none() {
+                if info
+                    .get("last_token_usage")
+                    .and_then(Value::as_object)
+                    .is_none()
+                {
                     unknown += 1;
                     continue;
                 }
                 let total = info.get("total_token_usage").cloned();
-                if total.as_ref().map(|t| !t.is_null()).unwrap_or(false) && last_total.as_ref() == Some(&total.clone().unwrap()) {
+                if total.as_ref().map(|t| !t.is_null()).unwrap_or(false)
+                    && last_total.as_ref() == Some(&total.clone().unwrap())
+                {
                     continue;
                 }
                 last_total = total;
@@ -265,15 +294,30 @@ pub fn read_codex(root: &Path) -> SourceResult {
                     Some(t) => t,
                     None => continue,
                 };
-                let u = info.get("last_token_usage").and_then(Value::as_object).cloned().unwrap();
+                let u = info
+                    .get("last_token_usage")
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap();
                 let cached = num(u.get("cached_input_tokens"));
                 let input = num(u.get("input_tokens")).saturating_sub(cached).max(0);
                 let output = num(u.get("output_tokens"));
                 let session = sid.clone().unwrap_or_else(|| tail_slice(&name, 14, 6));
-                out.push(Record { ts, session, model: model.clone(), input, output, cache_read: cached, cache_write: 0 });
+                out.push(Record {
+                    ts,
+                    session,
+                    model: model.clone(),
+                    input,
+                    output,
+                    cache_read: cached,
+                    cache_write: 0,
+                });
             }
         }
     }
     out.sort_by_key(|a| a.ts);
-    SourceResult { records: out, unknown }
+    SourceResult {
+        records: out,
+        unknown,
+    }
 }

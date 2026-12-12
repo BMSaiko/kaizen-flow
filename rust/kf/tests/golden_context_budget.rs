@@ -2,7 +2,8 @@ use kf_parity::{load_cases, run_golden};
 use std::path::PathBuf;
 
 fn fixtures() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../core/scripts/fixtures/parity-context-budget")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../core/scripts/fixtures/parity-context-budget")
 }
 
 #[test]
@@ -14,9 +15,11 @@ fn casos_cobrem_dentro_total_ficheiro_e_skills_especiais() {
     assert_eq!(nomes, ordenados);
     assert!(nomes.len() >= 7, "esperava >=7 casos, {}", nomes.len());
     assert!(
-        casos
-            .iter()
-            .all(|c| c.env.get("KF_BUDGET_ROOT").map(|v| v == "{root}").unwrap_or(false)),
+        casos.iter().all(|c| c
+            .env
+            .get("KF_BUDGET_ROOT")
+            .map(|v| v == "{root}")
+            .unwrap_or(false)),
         "todos os casos devem fixar KF_BUDGET_ROOT={{root}}"
     );
 }

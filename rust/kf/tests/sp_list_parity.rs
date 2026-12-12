@@ -9,11 +9,22 @@ fn base(name: &str) -> PathBuf {
     d
 }
 
-fn write_sp(root: &Path, folder: &str, slug: &str, parent: &str, depends: &str, kind: &str, status: &str) {
+fn write_sp(
+    root: &Path,
+    folder: &str,
+    slug: &str,
+    parent: &str,
+    depends: &str,
+    kind: &str,
+    status: &str,
+) {
     let dir = root.join("proj/sp").join(folder);
     fs::create_dir_all(&dir).unwrap();
     let mut fm = vec![
-        format!("status: {}", if status.is_empty() { folder } else { status }),
+        format!(
+            "status: {}",
+            if status.is_empty() { folder } else { status }
+        ),
         format!("slug: {slug}"),
         "project: proj".to_string(),
         "priority: P2".to_string(),
@@ -136,7 +147,14 @@ fn run_in(dir: &Path, args: &[&str]) -> String {
 #[test]
 fn default_root_follows_config_sp_root() {
     let b = base("config");
-    let ok = Command::new("git").arg("-C").arg(&b).arg("init").arg("-q").status().unwrap().success();
+    let ok = Command::new("git")
+        .arg("-C")
+        .arg(&b)
+        .arg("init")
+        .arg("-q")
+        .status()
+        .unwrap()
+        .success();
     assert!(ok);
     let dir = b.join("knowledge/projects/kaizen/p/sp/TODO");
     fs::create_dir_all(&dir).unwrap();

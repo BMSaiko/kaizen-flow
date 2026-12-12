@@ -155,15 +155,13 @@ pub fn run(args: &[String]) -> (String, i32) {
                 root = Some(PathBuf::from(&args[i + 1]));
                 i += 2;
             }
-            "--limit" if i + 1 < args.len() => {
-                match args[i + 1].parse::<usize>() {
-                    Ok(n) => {
-                        limit = n;
-                        i += 2;
-                    }
-                    Err(_) => return (format!("--limit: {} não é inteiro\n", args[i + 1]), 2),
+            "--limit" if i + 1 < args.len() => match args[i + 1].parse::<usize>() {
+                Ok(n) => {
+                    limit = n;
+                    i += 2;
                 }
-            }
+                Err(_) => return (format!("--limit: {} não é inteiro\n", args[i + 1]), 2),
+            },
             other => return (format!("argumento desconhecido: {other}\n"), 2),
         }
     }
@@ -210,7 +208,13 @@ mod tests {
         let out = linhas(raiz, DEFAULT_LIMIT);
         assert_eq!(
             rotulos(&out),
-            ["SP Doing · d.md", "SP TODO · t.md", "novo.md", "p/sp/Done/feito.md", "velho.md"]
+            [
+                "SP Doing · d.md",
+                "SP TODO · t.md",
+                "novo.md",
+                "p/sp/Done/feito.md",
+                "velho.md"
+            ]
         );
         let primeira = out.lines().next().unwrap();
         assert!(primeira.ends_with(&raiz.join("p/sp/Doing/d.md").to_string_lossy().to_string()));

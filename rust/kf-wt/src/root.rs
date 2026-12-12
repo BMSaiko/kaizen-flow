@@ -56,7 +56,7 @@ pub fn vault_root() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard, tempdir_isolada};
+    use kf_test::env_guard::{lock, tempdir_isolada, CwdGuard, KfRootGuard};
 
     #[test]
     fn kf_root_only_accepts_an_existing_directory() {

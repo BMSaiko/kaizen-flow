@@ -106,7 +106,10 @@ fn snapshot(root: &Path) -> HashMap<String, String> {
     out
 }
 
-fn tempdir_isolado(base: Option<std::path::PathBuf>, caso: &str) -> Result<tempfile::TempDir, String> {
+fn tempdir_isolado(
+    base: Option<std::path::PathBuf>,
+    caso: &str,
+) -> Result<tempfile::TempDir, String> {
     let base = base.ok_or_else(|| {
         format!("caso '{caso}' com isolar:true sem base isolada (/tmp, /var/tmp)")
     })?;
@@ -118,8 +121,15 @@ fn cwd_do_caso(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
         return Ok(root.to_path_buf());
     }
     let rel = Path::new(&case.cwd);
-    if rel.is_absolute() || rel.components().any(|c| c == std::path::Component::ParentDir) {
-        return Err(format!("cwd inválido no caso '{}': {}", case.name, case.cwd));
+    if rel.is_absolute()
+        || rel
+            .components()
+            .any(|c| c == std::path::Component::ParentDir)
+    {
+        return Err(format!(
+            "cwd inválido no caso '{}': {}",
+            case.name, case.cwd
+        ));
     }
     let c = root.join(rel);
     fs::create_dir_all(&c).map_err(|e| format!("mkdir cwd: {e}"))?;
@@ -171,7 +181,11 @@ fn preparar(case: &Caso, forca_python: bool) -> Result<Preparado, String> {
     })
 }
 
-fn spawn_cmd(cmd: &[String], case: &Caso, prep: &Preparado) -> Result<std::process::Output, String> {
+fn spawn_cmd(
+    cmd: &[String],
+    case: &Caso,
+    prep: &Preparado,
+) -> Result<std::process::Output, String> {
     let root = prep.root.to_string_lossy().to_string();
     let args: Vec<String> = cmd[1..]
         .iter()
@@ -307,10 +321,16 @@ pub fn run_golden(case: &Caso, rs_cmd: &[String]) -> Result<String, String> {
         None => return Ok("golden sem 'stdout'".to_string()),
     };
     let exp_touched: Vec<String> = match golden.get("touched").and_then(|v| v.as_array()) {
-        Some(arr) => arr.iter().filter_map(|v| v.as_str().map(String::from)).collect(),
+        Some(arr) => arr
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect(),
         None => return Ok("golden sem 'touched'".to_string()),
     };
-    let exp_stderr = golden.get("stderr").and_then(|v| v.as_str()).map(String::from);
+    let exp_stderr = golden
+        .get("stderr")
+        .and_then(|v| v.as_str())
+        .map(String::from);
     if exp_rc == rs.rc as i64
         && exp_stdout == rs.stdout
         && exp_touched == rs.touched
@@ -436,7 +456,11 @@ pub fn run_parity(case: &Caso, py_cmd: &[String], rs_cmd: &[String]) -> String {
 fn repr_py(s: &str) -> String {
     let tem_simples = s.contains('\'');
     let tem_duplas = s.contains('"');
-    let quote = if tem_simples && !tem_duplas { '"' } else { '\'' };
+    let quote = if tem_simples && !tem_duplas {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::new();
     out.push(quote);
     for c in s.chars() {
@@ -781,14 +805,25 @@ mod tests {
             !Path::new(&cwd).starts_with(&tmpdir),
             "isolar deve ignorar TMPDIR: cwd={cwd} tmpd={tmpd}"
         );
-        assert_ne!(git_rc, "0", "cwd do filho deve estar fora de qualquer repo git: cwd={cwd}");
-        assert_eq!(marker, "0", "cwd do filho não deve ter marcador acima: cwd={cwd}");
+        assert_ne!(
+            git_rc, "0",
+            "cwd do filho deve estar fora de qualquer repo git: cwd={cwd}"
+        );
+        assert_eq!(
+            marker, "0",
+            "cwd do filho não deve ter marcador acima: cwd={cwd}"
+        );
     }
 
     #[test]
     fn test_cwd_absoluto_ou_com_pontos_pai_e_rejeitado() {
-        let py = vec!["python3".to_string(), "-c".to_string(), "print(1)".to_string()];
-        for mau in ["/tmp/fora", "../fora", "a/../../fora"] { // auditar: ok fixture de teste: inputs maliciosos para verificar rejeição de cwd, 1:1 com test_parity.py
+        let py = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            "print(1)".to_string(),
+        ];
+        for mau in ["/tmp/fora", "../fora", "a/../../fora"] {
+            // auditar: ok fixture de teste: inputs maliciosos para verificar rejeição de cwd, 1:1 com test_parity.py
             let mut files = HashMap::new();
             files.insert("x.txt".to_string(), "1".to_string());
             let caso = Caso {
@@ -799,7 +834,10 @@ mod tests {
                 ..Default::default()
             };
             let d = run_parity(&caso, &py, &py);
-            assert!(d.contains(&format!("cwd inválido no caso 'cwd-{mau}'")), "falta erro para {mau}: {d}");
+            assert!(
+                d.contains(&format!("cwd inválido no caso 'cwd-{mau}'")),
+                "falta erro para {mau}: {d}"
+            );
         }
     }
 
@@ -837,7 +875,11 @@ mod tests {
 
     #[test]
     fn test_run_golden_formato_touched_compara_rc_stdout_e_touched() {
-        let py = vec!["python3".to_string(), "-c".to_string(), "print('oi')".to_string()];
+        let py = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            "print('oi')".to_string(),
+        ];
         let golden = serde_json::json!({ "rc": 0, "stdout": "oi\n", "touched": [] });
         let caso = Caso {
             name: "t".into(),
@@ -864,7 +906,11 @@ mod tests {
             golden: Some(golden),
             ..Default::default()
         };
-        let py = vec!["python3".to_string(), "-c".to_string(), "print('b')".to_string()];
+        let py = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            "print('b')".to_string(),
+        ];
         let out = run_golden(&caso, &py).unwrap();
         assert!(out.contains("golden (c)"), "{out}");
         assert!(out.contains("-a") && out.contains("+b"), "{out}");
@@ -872,8 +918,16 @@ mod tests {
 
     #[test]
     fn test_newline_final_divergente_apanhado_pelo_fallback() {
-        let a = vec!["python3".to_string(), "-c".to_string(), "import sys; sys.stdout.write('x')".to_string()];
-        let b = vec!["python3".to_string(), "-c".to_string(), "print('x')".to_string()];
+        let a = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            "import sys; sys.stdout.write('x')".to_string(),
+        ];
+        let b = vec![
+            "python3".to_string(),
+            "-c".to_string(),
+            "print('x')".to_string(),
+        ];
         let caso = Caso {
             name: "newline".into(),
             ..Default::default()
@@ -894,7 +948,10 @@ mod tests {
             env: env_map,
             ..Default::default()
         };
-        assert_eq!(run_com_forca(&py, &caso_env, true).unwrap().stdout, "da-stop\n");
+        assert_eq!(
+            run_com_forca(&py, &caso_env, true).unwrap().stdout,
+            "da-stop\n"
+        );
         let caso = Caso {
             name: "kf_rs".into(),
             ..Default::default()
@@ -909,16 +966,25 @@ mod tests {
         let root = manifest.parent().unwrap().parent().unwrap();
         let kf = root.join("target").join("debug").join("kf");
         if !kf.exists() {
-            eprintln!("skip: binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)");
+            eprintln!(
+                "skip: binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)"
+            );
             return;
         }
         let kf = kf.to_string_lossy().to_string();
-        let fixtures = root.join("core").join("scripts").join("fixtures").join("parity-version");
+        let fixtures = root
+            .join("core")
+            .join("scripts")
+            .join("fixtures")
+            .join("parity-version");
         let casos = load_cases(&[fixtures]).unwrap();
         let nomes: Vec<&str> = casos.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(nomes, vec!["01-normal", "02-args-ignorados"]);
         for c in &casos {
-            assert_eq!(run_golden_conteudo(c, &[kf.clone(), "version".to_string()]).unwrap(), "");
+            assert_eq!(
+                run_golden_conteudo(c, &[kf.clone(), "version".to_string()]).unwrap(),
+                ""
+            );
         }
     }
 

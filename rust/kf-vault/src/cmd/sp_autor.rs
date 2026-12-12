@@ -57,10 +57,7 @@ pub fn titulo(slug: &str) -> String {
 pub fn comando(models: &Path) -> ARes<Vec<String>> {
     let data = kf_modelos::load(models)?;
     let p = kf_modelos::papel(&data, ROLE)?;
-    let effort = p
-        .get("effort")
-        .and_then(Value::as_str)
-        .unwrap_or("medium");
+    let effort = p.get("effort").and_then(Value::as_str).unwrap_or("medium");
     Ok(vec![
         "claude".into(),
         "--model".into(),
@@ -82,8 +79,7 @@ pub fn consume(path: &Path, out: &mut dyn FnMut(String)) -> ARes<()> {
     if !path.is_file() {
         return Err(format!("semente inexistente: {}", path.display()));
     }
-    let text =
-        std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     out(text);
     std::fs::remove_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(())
@@ -242,8 +238,7 @@ pub fn lancar(
 }
 
 pub fn ler_manifesto(path: &Path) -> ARes<Vec<(String, String)>> {
-    let texto =
-        std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let texto = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut pares = Vec::new();
     for (i, crua) in texto.lines().enumerate() {
         let n = i + 1;
@@ -411,7 +406,12 @@ pub struct Ctx {
     pub io: Option<Box<dyn Io>>,
 }
 
-pub fn execute(argv: &[String], ctx: &mut Ctx, out: &mut dyn FnMut(String), err: &mut String) -> i32 {
+pub fn execute(
+    argv: &[String],
+    ctx: &mut Ctx,
+    out: &mut dyn FnMut(String),
+    err: &mut String,
+) -> i32 {
     let a = match parse(argv) {
         Ok(a) => a,
         Err(e) => {
@@ -442,14 +442,13 @@ pub fn execute(argv: &[String], ctx: &mut Ctx, out: &mut dyn FnMut(String), err:
             None => &NULO,
         };
         let mut real = RealIo;
-        let io: &mut dyn Io = ctx
-            .io
-            .as_mut()
-            .map(|b| b.as_mut())
-            .unwrap_or(&mut real);
+        let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
         return match fechar(slug, backend, root, caixa, io, &a.papel, a.atual, &env) {
             Ok(id) => {
-                out(format!("{k} · fechar · {}", id.as_deref().unwrap_or("nada")));
+                out(format!(
+                    "{k} · fechar · {}",
+                    id.as_deref().unwrap_or("nada")
+                ));
                 0
             }
             Err(e) => {
@@ -474,11 +473,7 @@ pub fn execute(argv: &[String], ctx: &mut Ctx, out: &mut dyn FnMut(String), err:
             }
         };
         let mut real = RealIo;
-        let io: &mut dyn Io = ctx
-            .io
-            .as_mut()
-            .map(|b| b.as_mut())
-            .unwrap_or(&mut real);
+        let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
         match avisar(slug, backend, a.sp.as_deref(), root, caixa, io) {
             Ok(r) => out(format!("{} · aviso · {r}", chave(slug))),
             Err(e) => err.push_str(&format!("aviso falhou (ignorado): {e}\n")),
@@ -556,11 +551,7 @@ fn run_inner(
             None => return Err(pane_backend::missing(&config_of(&a.backend, cwd))),
         };
         let mut real = RealIo;
-        let io: &mut dyn Io = ctx
-            .io
-            .as_mut()
-            .map(|b| b.as_mut())
-            .unwrap_or(&mut real);
+        let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
         let mut sleep_fn = |s: f64| std::thread::sleep(Duration::from_secs_f64(s));
         let r = lote(
             &pares,
@@ -605,11 +596,7 @@ fn run_inner(
         None => return Err(pane_backend::missing(&config_of(&a.backend, cwd))),
     };
     let mut real = RealIo;
-    let io: &mut dyn Io = ctx
-        .io
-        .as_mut()
-        .map(|b| b.as_mut())
-        .unwrap_or(&mut real);
+    let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
     let r = lancar(&sp, &semente, models, backend, cwd, root, io, None)?;
     let mut line = format!("{} · {} · {}", r.key, r.state, r.model);
     if let Some(m) = &r.msg {
@@ -637,7 +624,12 @@ pub fn ctx_padrao(root: &Path) -> Ctx {
 pub fn run(args: &[String]) -> u8 {
     let mut ctx = ctx_padrao(&crate::root::vault_root());
     let mut err = String::new();
-    let rc = execute(args, &mut ctx, &mut |chunk: String| println!("{chunk}"), &mut err);
+    let rc = execute(
+        args,
+        &mut ctx,
+        &mut |chunk: String| println!("{chunk}"),
+        &mut err,
+    );
     eprint!("{err}");
     rc as u8
 }

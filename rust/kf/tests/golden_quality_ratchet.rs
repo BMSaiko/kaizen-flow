@@ -51,9 +51,7 @@ fn golden_vs_kf_real() {
     }
     let kf = env!("CARGO_BIN_EXE_kf").to_string();
     for mut caso in load_cases(&[fixtures()]).unwrap() {
-        caso
-            .env
-            .insert("KF_PYTHON".to_string(), python());
+        caso.env.insert("KF_PYTHON".to_string(), python());
         assert_eq!(
             run_golden_conteudo(&caso, &[kf.clone(), "quality-ratchet".to_string()]).unwrap(),
             "",

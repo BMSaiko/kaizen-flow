@@ -27,7 +27,11 @@ fn candidatos(base: &Path) -> Vec<PathBuf> {
         .collect();
     paths.sort();
     for p in paths {
-        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        let name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
         if name.starts_with("test_") || name.starts_with('_') {
             continue;
         }
@@ -64,7 +68,11 @@ fn ficheiros(base: &Path) -> Vec<PathBuf> {
                         stack.push(path);
                     }
                 } else if path.is_file() {
-                    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+                    let name = path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("")
+                        .to_string();
                     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
                     if SUFIXOS.contains(&ext) && !CATALOGO.contains(&name.as_str()) {
                         out.push(path);
@@ -89,14 +97,29 @@ fn orfaos(base: &Path) -> Vec<String> {
         .collect();
     let mut res = Vec::new();
     for p in candidatos(base) {
-        let nome = p.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string();
-        let pad = Regex::new(&format!(r"(?<![\w-]){}(?:\.py)?(?![\w-])", regex::escape(&nome))).unwrap();
+        let nome = p
+            .file_stem()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let pad = Regex::new(&format!(
+            r"(?<![\w-]){}(?:\.py)?(?![\w-])",
+            regex::escape(&nome)
+        ))
+        .unwrap();
         let test_name = format!("test_{}.py", nome.replace('-', "_"));
         let encontrado = textos.iter().any(|(f, t)| {
-            *f != p && f.file_name().and_then(|n| n.to_str()) != Some(test_name.as_str()) && pad.is_match(t).unwrap_or(false)
+            *f != p
+                && f.file_name().and_then(|n| n.to_str()) != Some(test_name.as_str())
+                && pad.is_match(t).unwrap_or(false)
         });
         if !encontrado {
-            res.push(p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string());
+            res.push(
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("")
+                    .to_string(),
+            );
         }
     }
     res

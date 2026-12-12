@@ -244,7 +244,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         let src = rel(&root, &a.source);
         let dst = rel(&root, &a.target);
         if !a.blocked.is_empty() {
-            out.push_str(&format!("BLOQUEADO ({}) {src} :: {}\n", a.blocked, a.reason));
+            out.push_str(&format!(
+                "BLOQUEADO ({}) {src} :: {}\n",
+                a.blocked, a.reason
+            ));
             pending += 1;
         } else if do_apply {
             match apply(a) {
@@ -306,7 +309,11 @@ mod tests {
     #[test]
     fn nome_com_data_duplicada_e_renomeado() {
         let t = TempDir::new().unwrap();
-        let old = std_sp(t.path(), "atlas/sp/TODO/abc-2026-10-18-2026-10-18.md", "TODO");
+        let old = std_sp(
+            t.path(),
+            "atlas/sp/TODO/abc-2026-10-18-2026-10-18.md",
+            "TODO",
+        );
         let actions = plan(t.path(), None);
         apply(&actions[0]).unwrap();
         assert!(!old.exists());
@@ -326,10 +333,19 @@ mod tests {
     #[test]
     fn project_diferente_da_pasta_corrige_frontmatter() {
         let t = TempDir::new().unwrap();
-        let path = sp(t.path(), "atlas/sp/TODO/abc-2026-10-18.md", "abc", "TODO", "outro", "2026-10-18");
+        let path = sp(
+            t.path(),
+            "atlas/sp/TODO/abc-2026-10-18.md",
+            "abc",
+            "TODO",
+            "outro",
+            "2026-10-18",
+        );
         let actions = plan(t.path(), None);
         apply(&actions[0]).unwrap();
-        assert!(fs::read_to_string(&path).unwrap().contains("project: atlas"));
+        assert!(fs::read_to_string(&path)
+            .unwrap()
+            .contains("project: atlas"));
     }
 
     #[test]
@@ -344,7 +360,11 @@ mod tests {
     #[test]
     fn colisao_nao_sobrescreve() {
         let t = TempDir::new().unwrap();
-        let dup = std_sp(t.path(), "atlas/sp/TODO/abc-2026-10-18-2026-10-18.md", "TODO");
+        let dup = std_sp(
+            t.path(),
+            "atlas/sp/TODO/abc-2026-10-18-2026-10-18.md",
+            "TODO",
+        );
         std_sp(t.path(), "atlas/sp/TODO/abc-2026-10-18.md", "TODO");
         let actions = plan(t.path(), None);
         assert_eq!(actions.len(), 1);
@@ -356,8 +376,22 @@ mod tests {
     #[test]
     fn exclusoes_nao_sao_tocadas() {
         let t = TempDir::new().unwrap();
-        sp(t.path(), "atlas/sp/arquivo/x-2026-09-06.md", "y", "TODO", "atlas", "2026-10-18");
-        sp(t.path(), "pi/sp/TODO/_sessions/s.md", "z", "TODO", "atlas", "2026-10-18");
+        sp(
+            t.path(),
+            "atlas/sp/arquivo/x-2026-09-06.md",
+            "y",
+            "TODO",
+            "atlas",
+            "2026-10-18",
+        );
+        sp(
+            t.path(),
+            "pi/sp/TODO/_sessions/s.md",
+            "z",
+            "TODO",
+            "atlas",
+            "2026-10-18",
+        );
         std_sp(t.path(), "atlas/sp/TODO/abc-2026-10-18-DP.md", "TODO");
         std_sp(t.path(), "atlas/sp/TODO/abc-2026-10-18-REPORT.md", "TODO");
         fs::create_dir_all(t.path().join("plans/sp")).unwrap();
@@ -369,7 +403,14 @@ mod tests {
     fn filtro_por_projeto() {
         let t = TempDir::new().unwrap();
         std_sp(t.path(), "atlas/sp/Doing/abc-2026-10-18.md", "TODO");
-        sp(t.path(), "hermes/sp/Doing/abc-2026-10-18.md", "abc", "TODO", "hermes", "2026-10-18");
+        sp(
+            t.path(),
+            "hermes/sp/Doing/abc-2026-10-18.md",
+            "abc",
+            "TODO",
+            "hermes",
+            "2026-10-18",
+        );
         assert_eq!(plan(t.path(), Some("hermes")).len(), 1);
     }
 

@@ -1,8 +1,8 @@
 //! Porte de `quality-ratchet.py`: contagens e comparação são puras; ruff/mypy/eslint/tsc/git correm por subprocess.
 pub mod auditar;
 pub mod pyjson;
-pub mod rust_migracao;
 pub mod quality;
+pub mod rust_migracao;
 pub mod ship_testes_guard;
 use regex::Regex;
 use serde::Serialize;

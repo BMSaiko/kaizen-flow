@@ -43,11 +43,17 @@ fn lcov(repo: &Path, hits: &[(i32, i32)]) -> String {
 }
 
 fn s_100(repo: &Path) -> Vec<String> {
-    vec!["--cobertura".into(), lcov(repo, &[(1, 1), (2, 3), (3, 1), (4, 1)])]
+    vec![
+        "--cobertura".into(),
+        lcov(repo, &[(1, 1), (2, 3), (3, 1), (4, 1)]),
+    ]
 }
 
 fn s_50(repo: &Path) -> Vec<String> {
-    vec!["--cobertura".into(), lcov(repo, &[(1, 1), (2, 0), (3, 0), (4, 1)])]
+    vec![
+        "--cobertura".into(),
+        lcov(repo, &[(1, 1), (2, 0), (3, 0), (4, 1)]),
+    ]
 }
 
 fn s_sem_codigo(repo: &Path) -> Vec<String> {
@@ -72,7 +78,10 @@ fn s_limiar_config(repo: &Path) -> Vec<String> {
         &repo.join("kaizen.config.json"),
         "{\"qualidade\": {\"coberturaDiff\": 40}}\n",
     );
-    vec!["--cobertura".into(), lcov(repo, &[(1, 1), (2, 0), (3, 0), (4, 1)])]
+    vec![
+        "--cobertura".into(),
+        lcov(repo, &[(1, 1), (2, 0), (3, 0), (4, 1)]),
+    ]
 }
 
 fn s_nao_executaveis(repo: &Path) -> Vec<String> {
@@ -85,11 +94,21 @@ fn s_sem_relatorio(_repo: &Path) -> Vec<String> {
 
 fn s_ilegivel(repo: &Path) -> Vec<String> {
     escrever(&repo.join("mau.xml"), "<coverage");
-    vec!["--cobertura".into(), repo.join("mau.xml").to_string_lossy().to_string()]
+    vec![
+        "--cobertura".into(),
+        repo.join("mau.xml").to_string_lossy().to_string(),
+    ]
 }
 
 fn s_por_defeito(repo: &Path) -> Vec<String> {
-    let linhas = ["SF:src/mod.py", "DA:1,1", "DA:2,1", "DA:3,1", "DA:4,1", "end_of_record"];
+    let linhas = [
+        "SF:src/mod.py",
+        "DA:1,1",
+        "DA:2,1",
+        "DA:3,1",
+        "DA:4,1",
+        "end_of_record",
+    ];
     escrever(
         &repo.join("coverage/lcov.info"),
         &format!("{}\n", linhas.join("\n")),
@@ -202,22 +221,42 @@ fn cinquenta_parcial_rc1() {
 
 #[test]
 fn sem_linhas_de_codigo_rc0() {
-    cenario("sem-linhas-de-codigo-rc0", 0, Some("sem linhas de código"), s_sem_codigo);
+    cenario(
+        "sem-linhas-de-codigo-rc0",
+        0,
+        Some("sem linhas de código"),
+        s_sem_codigo,
+    );
 }
 
 #[test]
 fn limiar_por_argumento_rc0() {
-    cenario("limiar-por-argumento-rc0", 0, Some("limiar 50%"), s_limiar_arg);
+    cenario(
+        "limiar-por-argumento-rc0",
+        0,
+        Some("limiar 50%"),
+        s_limiar_arg,
+    );
 }
 
 #[test]
 fn limiar_por_config_rc0() {
-    cenario("limiar-por-config-rc0", 0, Some("limiar 40%"), s_limiar_config);
+    cenario(
+        "limiar-por-config-rc0",
+        0,
+        Some("limiar 40%"),
+        s_limiar_config,
+    );
 }
 
 #[test]
 fn nao_executaveis_nao_contam_rc0() {
-    cenario("nao-executaveis-nao-contam-rc0", 0, Some("(2/2)"), s_nao_executaveis);
+    cenario(
+        "nao-executaveis-nao-contam-rc0",
+        0,
+        Some("(2/2)"),
+        s_nao_executaveis,
+    );
 }
 
 #[test]
@@ -232,7 +271,12 @@ fn relatorio_ilegivel_rc2() {
 
 #[test]
 fn relatorio_por_defeito_coverage_rc0() {
-    cenario("relatorio-por-defeito-coverage-rc0", 0, Some("100.0% (4/4)"), s_por_defeito);
+    cenario(
+        "relatorio-por-defeito-coverage-rc0",
+        0,
+        Some("100.0% (4/4)"),
+        s_por_defeito,
+    );
 }
 
 #[test]
@@ -242,20 +286,40 @@ fn json_coverage_py_rc1() {
 
 #[test]
 fn json_coverage_py_limiar_rc0() {
-    cenario("json-coverage-py-limiar-rc0", 0, Some("limiar 50%"), s_json_limiar);
+    cenario(
+        "json-coverage-py-limiar-rc0",
+        0,
+        Some("limiar 50%"),
+        s_json_limiar,
+    );
 }
 
 #[test]
 fn xml_source_absoluto_rc0() {
-    cenario("xml-source-absoluto-rc0", 0, Some("100.0% (4/4)"), s_xml_absoluto);
+    cenario(
+        "xml-source-absoluto-rc0",
+        0,
+        Some("100.0% (4/4)"),
+        s_xml_absoluto,
+    );
 }
 
 #[test]
 fn xml_branch_atributos_rc0() {
-    cenario("xml-branch-atributos-rc0", 0, Some("100.0% (4/4)"), s_xml_branch);
+    cenario(
+        "xml-branch-atributos-rc0",
+        0,
+        Some("100.0% (4/4)"),
+        s_xml_branch,
+    );
 }
 
 #[test]
 fn sem_dados_nao_contado_rc0() {
-    cenario("sem-dados-nao-contado-rc0", 0, Some("sem dados de cobertura"), s_sem_dados);
+    cenario(
+        "sem-dados-nao-contado-rc0",
+        0,
+        Some("sem dados de cobertura"),
+        s_sem_dados,
+    );
 }

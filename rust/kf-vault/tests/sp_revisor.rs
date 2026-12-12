@@ -155,11 +155,7 @@ fn golden_seed_rever() {
 
 #[test]
 fn golden_prompt() {
-    let got = sr::prompt(
-        Path::new("proj-algo-2026-11-11.md"),
-        "/g/s.md",
-        "/g/a.md",
-    );
+    let got = sr::prompt(Path::new("proj-algo-2026-11-11.md"), "/g/s.md", "/g/a.md");
     assert_eq!(got, golden("prompt.txt"));
 }
 
@@ -213,12 +209,7 @@ fn command_exhausted_chain_warns_not_independent() {
 #[test]
 fn command_is_read_only_except_achados() {
     let e = Env::new();
-    let (cmd, _) = sr::command(
-        "claude-sonnet-5-5",
-        Path::new("/x/ach.md"),
-        &e.models(),
-    )
-    .unwrap();
+    let (cmd, _) = sr::command("claude-sonnet-5-5", Path::new("/x/ach.md"), &e.models()).unwrap();
     let from = cmd.iter().position(|c| c == "--allowedTools").unwrap();
     let to = cmd.iter().position(|c| c == "--disallowedTools").unwrap();
     let allowed = &cmd[from + 1..to];

@@ -222,7 +222,11 @@ fn dumps_valor(v: &Value, nivel: usize) -> String {
                 if i > 0 {
                     out.push_str(&format!(",\n{ind}"));
                 }
-                out.push_str(&format!("{}: {}", Value::String(k.clone()), dumps_valor(x, nivel + 1)));
+                out.push_str(&format!(
+                    "{}: {}",
+                    Value::String(k.clone()),
+                    dumps_valor(x, nivel + 1)
+                ));
             }
             out.push_str(&format!("\n{fecho}}}"));
             out

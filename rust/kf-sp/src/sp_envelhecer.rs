@@ -90,7 +90,10 @@ pub fn warning(rows: &[Raise]) -> String {
     }
     let mut s = String::from("A subir de prioridade (kf sp-envelhecer --apply):\n");
     for r in rows {
-        s.push_str(&format!("  {}: {} -> {} ({}d parado)\n", r.slug, r.old, r.new, r.age));
+        s.push_str(&format!(
+            "  {}: {} -> {} ({}d parado)\n",
+            r.slug, r.old, r.new, r.age
+        ));
     }
     s
 }
@@ -111,7 +114,10 @@ pub fn apply(raise: &Raise) -> std::io::Result<()> {
     let bruto = fs::read(&raise.path)?;
     let texto = String::from_utf8(bruto)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    fs::write(&raise.path, aplicar_texto(&texto, &raise.new, &raise.base).into_bytes())
+    fs::write(
+        &raise.path,
+        aplicar_texto(&texto, &raise.new, &raise.base).into_bytes(),
+    )
 }
 
 fn relativos(repo: &Path, rows: &[Raise]) -> Vec<String> {
@@ -120,7 +126,13 @@ fn relativos(repo: &Path, rows: &[Raise]) -> Vec<String> {
     };
     rows.iter()
         .filter_map(|r| {
-            let rel = r.path.canonicalize().ok()?.strip_prefix(&base).ok()?.to_owned();
+            let rel = r
+                .path
+                .canonicalize()
+                .ok()?
+                .strip_prefix(&base)
+                .ok()?
+                .to_owned();
             let texto = rel.to_string_lossy().replace('\\', "/");
             (!texto.is_empty()).then_some(texto)
         })
@@ -175,7 +187,11 @@ pub fn run_with(
                 serde_json::json!({"slug": r.slug, "old": r.old, "new": r.new, "base": r.base, "age": r.age, "path": r.path.to_string_lossy()})
             })
             .collect();
-        return (format!("{}\n", serde_json::Value::Array(items)), String::new(), 0);
+        return (
+            format!("{}\n", serde_json::Value::Array(items)),
+            String::new(),
+            0,
+        );
     }
     if hook {
         let repetido = fs::read_to_string(&stamp)
@@ -225,7 +241,11 @@ pub fn run_with(
 pub fn run(args: &[String]) -> (String, String, i32) {
     let repo = match crate::sp_report::repo_root() {
         Some(r) => r,
-        None => match args.iter().position(|a| a == "--root").and_then(|i| args.get(i + 1)) {
+        None => match args
+            .iter()
+            .position(|a| a == "--root")
+            .and_then(|i| args.get(i + 1))
+        {
             Some(r) => PathBuf::from(r),
             None => {
                 return (
@@ -236,7 +256,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         },
     };
-    run_with(args, crate::sp_list::hoje_real(), &repo, &kf_git::system_runner_timed)
+    run_with(
+        args,
+        crate::sp_list::hoje_real(),
+        &repo,
+        &kf_git::system_runner_timed,
+    )
 }
 
 #[cfg(test)]
@@ -246,7 +271,11 @@ mod tests {
     fn sp(root: &Path, name: &str, folder: &str, extra: &str) {
         let p = root.join(format!("proj/sp/{folder}/{name}.md"));
         fs::create_dir_all(p.parent().unwrap()).unwrap();
-        fs::write(p, format!("---\nstatus: {folder}\nslug: {name}\nproject: proj\n{extra}---\nx\n")).unwrap();
+        fs::write(
+            p,
+            format!("---\nstatus: {folder}\nslug: {name}\nproject: proj\n{extra}---\nx\n"),
+        )
+        .unwrap();
     }
 
     fn tmp(n: &str) -> PathBuf {
@@ -259,9 +288,19 @@ mod tests {
     #[test]
     fn envelhecer_sobe_por_idade_e_respeita_base() {
         let r = tmp("a");
-        sp(&r, "velho", "TODO", "priority: P3\nupdated: 2026-10-01\ncreated: 2026-10-01\n");
+        sp(
+            &r,
+            "velho",
+            "TODO",
+            "priority: P3\nupdated: 2026-10-01\ncreated: 2026-10-01\n",
+        );
         sp(&r, "novo", "TODO", "priority: P3\ncreated: 2026-11-25\n");
-        sp(&r, "base", "Doing", "priority: P2\npriority_base: P3\nupdated: 2026-10-20\n");
+        sp(
+            &r,
+            "base",
+            "Doing",
+            "priority: P2\npriority_base: P3\nupdated: 2026-10-20\n",
+        );
         sp(&r, "topo", "TODO", "priority: P1\ncreated: 2025-01-01\n");
         let rows = plan(&r, Data(2026, 11, 28));
         let got: Vec<(String, String, String, i64)> = rows
@@ -319,10 +358,7 @@ mod tests {
     }
 
     fn caminho<'a>(r: &'a Path, extra: &[&'a str]) -> Vec<String> {
-        let mut v = vec![
-            "--root".to_string(),
-            r.to_string_lossy().into_owned(),
-        ];
+        let mut v = vec!["--root".to_string(), r.to_string_lossy().into_owned()];
         v.extend(extra.iter().map(|s| s.to_string()));
         v
     }
@@ -360,8 +396,16 @@ mod tests {
         let r = tmp("dry");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
-        let (out, err, rc) = run_with(&caminho(&r, &[]), Data(2026, 11, 28), &r, &git_runner("master", registo.clone()));
-        assert_eq!((out.as_str(), err.as_str(), rc), ("velho: P3 -> P1 (58d parado)\n", "", 0));
+        let (out, err, rc) = run_with(
+            &caminho(&r, &[]),
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("master", registo.clone()),
+        );
+        assert_eq!(
+            (out.as_str(), err.as_str(), rc),
+            ("velho: P3 -> P1 (58d parado)\n", "", 0)
+        );
         assert!(registo.borrow().is_empty());
         assert!(texto(&r).contains("priority: P3"));
         assert!(!texto(&r).contains("priority_base"));
@@ -372,12 +416,28 @@ mod tests {
         let r = tmp("apply");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
-        let (out, err, rc) = run_with(&caminho(&r, &["--apply"]), Data(2026, 11, 28), &r, &git_runner("master", registo.clone()));
-        assert_eq!((out.as_str(), err.as_str(), rc), ("velho: P3 -> P1 (58d parado)\n", "", 0));
+        let (out, err, rc) = run_with(
+            &caminho(&r, &["--apply"]),
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("master", registo.clone()),
+        );
+        assert_eq!(
+            (out.as_str(), err.as_str(), rc),
+            ("velho: P3 -> P1 (58d parado)\n", "", 0)
+        );
         assert!(texto(&r).contains("priority: P1\npriority_base: P3\n"));
         assert!(registo.borrow().is_empty());
-        let (out2, err2, rc2) = run_with(&caminho(&r, &["--apply"]), Data(2026, 11, 28), &r, &git_runner("master", registo.clone()));
-        assert_eq!((out2.as_str(), err2.as_str(), rc2), ("nada a subir\n", "", 0));
+        let (out2, err2, rc2) = run_with(
+            &caminho(&r, &["--apply"]),
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("master", registo.clone()),
+        );
+        assert_eq!(
+            (out2.as_str(), err2.as_str(), rc2),
+            ("nada a subir\n", "", 0)
+        );
     }
 
     #[test]
@@ -385,25 +445,65 @@ mod tests {
         let r = tmp("hook");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
-        let (out, err, rc) = run_with(&caminho(&r, &["--hook"]), Data(2026, 11, 28), &r, &git_runner("master", registo.clone()));
+        let (out, err, rc) = run_with(
+            &caminho(&r, &["--hook"]),
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("master", registo.clone()),
+        );
         assert_eq!((err.as_str(), rc), ("", 0));
         assert!(out.contains("velho: P3 -> P1 (58d parado)\n"));
         assert!(out.contains("auto-commit: 1 ficheiro(s) commitados e enviados\n"));
         let c = registo.borrow();
         let repo = r.to_string_lossy().into_owned();
-        assert_eq!(c[0], ["git", "-C", repo.as_str(), "rev-parse", "--abbrev-ref", "HEAD"]);
-        assert_eq!(c[1], ["git", "-C", repo.as_str(), "add", "--", "proj/sp/TODO/velho.md"]);
+        assert_eq!(
+            c[0],
+            [
+                "git",
+                "-C",
+                repo.as_str(),
+                "rev-parse",
+                "--abbrev-ref",
+                "HEAD"
+            ]
+        );
+        assert_eq!(
+            c[1],
+            [
+                "git",
+                "-C",
+                repo.as_str(),
+                "add",
+                "--",
+                "proj/sp/TODO/velho.md"
+            ]
+        );
         assert_eq!(
             c[2],
             [
-                "git", "-C", repo.as_str(), "commit", "-q", "-m",
-                "vault: envelhece prioridade de 1 SP(s)", "--", "proj/sp/TODO/velho.md"
+                "git",
+                "-C",
+                repo.as_str(),
+                "commit",
+                "-q",
+                "-m",
+                "vault: envelhece prioridade de 1 SP(s)",
+                "--",
+                "proj/sp/TODO/velho.md"
             ]
         );
         assert_eq!(c[3], ["git", "-C", repo.as_str(), "push"]);
-        assert_eq!(fs::read_to_string(r.join(".sp-envelhecer.stamp")).unwrap(), "2026-11-28");
+        assert_eq!(
+            fs::read_to_string(r.join(".sp-envelhecer.stamp")).unwrap(),
+            "2026-11-28"
+        );
         drop(c);
-        let (out2, err2, rc2) = run_with(&caminho(&r, &["--hook"]), Data(2026, 11, 28), &r, &git_runner("master", registo.clone()));
+        let (out2, err2, rc2) = run_with(
+            &caminho(&r, &["--hook"]),
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("master", registo.clone()),
+        );
         assert_eq!((out2.as_str(), err2.as_str(), rc2), ("", "", 0));
         assert_eq!(registo.borrow().len(), 4);
     }
@@ -416,13 +516,23 @@ mod tests {
         let extra = selo.to_string_lossy().into_owned();
         let registo = calls();
         let args = caminho(&r, &["--hook", "--stamp", extra.as_str()]);
-        let (out, _, rc) = run_with(&args, Data(2026, 11, 28), &r, &git_runner("main", registo.clone()));
+        let (out, _, rc) = run_with(
+            &args,
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("main", registo.clone()),
+        );
         assert_eq!(rc, 0);
         assert!(out.contains("auto-commit: fora de master, ignorado\n"));
         assert!(texto(&r).contains("priority: P1"));
         assert_eq!(fs::read_to_string(&selo).unwrap(), "2026-11-28");
         assert!(!r.join(".sp-envelhecer.stamp").exists());
-        let (out2, err2, rc2) = run_with(&args, Data(2026, 11, 28), &r, &git_runner("main", registo.clone()));
+        let (out2, err2, rc2) = run_with(
+            &args,
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("main", registo.clone()),
+        );
         assert_eq!((out2.as_str(), err2.as_str(), rc2), ("", "", 0));
     }
 
@@ -431,10 +541,18 @@ mod tests {
         let r = tmp("hook_vazio");
         sp(&r, "novo", "TODO", "priority: P3\ncreated: 2026-11-25\n");
         let registo = calls();
-        let (out, err, rc) = run_with(&caminho(&r, &["--hook"]), Data(2026, 11, 28), &r, &git_runner("master", registo.clone()));
+        let (out, err, rc) = run_with(
+            &caminho(&r, &["--hook"]),
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("master", registo.clone()),
+        );
         assert_eq!((out.as_str(), err.as_str(), rc), ("nada a subir\n", "", 0));
         assert!(registo.borrow().is_empty());
-        assert_eq!(fs::read_to_string(r.join(".sp-envelhecer.stamp")).unwrap(), "2026-11-28");
+        assert_eq!(
+            fs::read_to_string(r.join(".sp-envelhecer.stamp")).unwrap(),
+            "2026-11-28"
+        );
     }
 
     #[test]
@@ -442,7 +560,12 @@ mod tests {
         let r = tmp("hook_ramo");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
-        let (out, _, rc) = run_with(&caminho(&r, &["--hook"]), Data(2026, 11, 28), &r, &git_runner("topic", registo.clone()));
+        let (out, _, rc) = run_with(
+            &caminho(&r, &["--hook"]),
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("topic", registo.clone()),
+        );
         assert_eq!(rc, 0);
         assert!(out.contains("auto-commit: fora de master, ignorado\n"));
         assert!(texto(&r).contains("priority: P1\npriority_base: P3\n"));
@@ -459,7 +582,12 @@ mod tests {
             let p = r.join("proj/sp/TODO/velho.md");
             fs::set_permissions(&p, fs::Permissions::from_mode(0o444)).unwrap();
             let registo = calls();
-            let (out, err, rc) = run_with(&caminho(&r, &[flag]), Data(2026, 11, 28), &r, &git_runner("master", registo.clone()));
+            let (out, err, rc) = run_with(
+                &caminho(&r, &[flag]),
+                Data(2026, 11, 28),
+                &r,
+                &git_runner("master", registo.clone()),
+            );
             assert_eq!(rc, rc_esperada, "{flag}: {err}");
             assert!(out.contains("velho: P3 -> P1 (58d parado)\n"));
             assert!(err.contains("kf sp-envelhecer: "), "{flag}: {err}");
@@ -471,7 +599,12 @@ mod tests {
     fn run_argumento_inesperado_rc_2_com_prefixo_kf_sp_envelhecer() {
         let r = tmp("args");
         let registo = calls();
-        let (out, err, rc) = run_with(&["--x".into()], Data(2026, 11, 28), &r, &git_runner("master", registo));
+        let (out, err, rc) = run_with(
+            &["--x".into()],
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("master", registo),
+        );
         assert_eq!((out.as_str(), rc), ("", 2));
         assert_eq!(err, "kf sp-envelhecer: argumento inesperado: --x\n");
     }
@@ -481,7 +614,12 @@ mod tests {
         let r = tmp("json");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
-        let (out, err, rc) = run_with(&caminho(&r, &["--json"]), Data(2026, 11, 28), &r, &git_runner("master", registo));
+        let (out, err, rc) = run_with(
+            &caminho(&r, &["--json"]),
+            Data(2026, 11, 28),
+            &r,
+            &git_runner("master", registo),
+        );
         assert_eq!((err.as_str(), rc), ("", 0));
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         let o = &v[0];
@@ -496,7 +634,12 @@ mod tests {
     fn envelhecer_ignora_bloqueados() {
         let r = tmp("b");
         sp(&r, "dep", "TODO", "priority: P3\ncreated: 2026-01-01\n");
-        sp(&r, "bloq", "TODO", "priority: P3\ncreated: 2026-01-01\ndepends_on: [dep]\n");
+        sp(
+            &r,
+            "bloq",
+            "TODO",
+            "priority: P3\ncreated: 2026-01-01\ndepends_on: [dep]\n",
+        );
         let rows = plan(&r, Data(2026, 11, 28));
         assert!(rows.iter().any(|x| x.slug == "dep"));
         assert!(rows.iter().all(|x| x.slug != "bloq"));

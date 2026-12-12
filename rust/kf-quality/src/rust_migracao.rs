@@ -64,7 +64,9 @@ pub fn ler_lista_ord(texto: &str) -> Vec<String> {
 }
 
 pub fn sha256_ficheiro(path: &Path) -> Option<String> {
-    std::fs::read(path).ok().map(|b| format!("{:x}", Sha256::digest(&b)))
+    std::fs::read(path)
+        .ok()
+        .map(|b| format!("{:x}", Sha256::digest(&b)))
 }
 
 /// Lista de erros; vazia se a tabela está coerente com `scripts_dir`.
@@ -95,7 +97,9 @@ pub fn verificar(
         } else if estado == "rust" {
             let py = scripts_dir.join(nome);
             if py.exists() && sha256_ficheiro(&py).as_deref() != Some(sha.as_str()) {
-                erros.push(format!("{nome}: marcado rust mas o .py foi editado (sha256 difere)"));
+                erros.push(format!(
+                    "{nome}: marcado rust mas o .py foi editado (sha256 difere)"
+                ));
             }
         } else if !existentes.contains(nome) {
             erros.push(format!("{nome}: entrada sem script"));
@@ -123,7 +127,9 @@ pub fn verificar_portado(
         .collect();
     for n in nomes {
         if !scripts_dir.join(n).exists() {
-            erros.push(format!("{n}: listado como portado mas não existe em core/scripts"));
+            erros.push(format!(
+                "{n}: listado como portado mas não existe em core/scripts"
+            ));
         } else if !n.starts_with("test_") && tabela.get(n).map(|(e, _)| e.as_str()) != Some("rust")
         {
             erros.push(format!("{n}: fora do link só se estiver `rust` na tabela"));
@@ -242,7 +248,8 @@ mod testes {
     #[test]
     fn py_novo_em_python_falha() {
         let dir = tmp("novo.py", "x = 1\n");
-        let tabela = BTreeMap::from([("novo.py".to_string(), ("python".to_string(), String::new()))]);
+        let tabela =
+            BTreeMap::from([("novo.py".to_string(), ("python".to_string(), String::new()))]);
         let legado = BTreeSet::from(["velho.py".to_string()]);
         assert!(verificar(&tabela, dir.path(), Some(&legado))
             .iter()
@@ -252,22 +259,32 @@ mod testes {
     #[test]
     fn py_legado_em_python_passa() {
         let dir = tmp("velho.py", "x = 1\n");
-        let tabela = BTreeMap::from([("velho.py".to_string(), ("python".to_string(), String::new()))]);
+        let tabela = BTreeMap::from([(
+            "velho.py".to_string(),
+            ("python".to_string(), String::new()),
+        )]);
         let legado = BTreeSet::from(["velho.py".to_string()]);
-        assert_eq!(verificar(&tabela, dir.path(), Some(&legado)), Vec::<String>::new());
+        assert_eq!(
+            verificar(&tabela, dir.path(), Some(&legado)),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
     fn ler_tabela_ignora_linhas_sem_py() {
         let doc = "| script | estado | sha256 | nota |\n|---|---|---|---|\n| `a.py` | rust | abc | ok |\ntexto livre\n";
         let tabela = ler_tabela(doc);
-        assert_eq!(tabela.get("a.py").map(|(e, s)| (e.as_str(), s.as_str())), Some(("rust", "abc")));
+        assert_eq!(
+            tabela.get("a.py").map(|(e, s)| (e.as_str(), s.as_str())),
+            Some(("rust", "abc"))
+        );
         assert_eq!(tabela.len(), 1);
     }
 
     #[test]
     fn mapa_testes_le_so_a_seccao() {
-        let doc = "## Testes Python → Rust\n- `test_a.py` (2) — coberto.\n## Fora\n- `test_b.py` (1)\n";
+        let doc =
+            "## Testes Python → Rust\n- `test_a.py` (2) — coberto.\n## Fora\n- `test_b.py` (1)\n";
         assert_eq!(mapa_testes(doc), BTreeSet::from(["test_a.py".to_string()]));
     }
 
@@ -277,7 +294,10 @@ mod testes {
         fs::write(dir.path().join("test_b.py"), "x = 1\n").unwrap();
         let mapa = BTreeSet::from(["test_a.py".to_string()]);
         let erros = verificar_mapa(&mapa, dir.path());
-        assert_eq!(erros, vec!["test_b.py: fora do mapa «Testes Python → Rust»".to_string()]);
+        assert_eq!(
+            erros,
+            vec!["test_b.py: fora do mapa «Testes Python → Rust»".to_string()]
+        );
     }
 
     #[test]
@@ -287,6 +307,8 @@ mod testes {
         let nomes = vec!["a.py".to_string(), "a.py".to_string()];
         let erros = verificar_portado(&nomes, &tabela, dir.path());
         assert!(erros.iter().any(|e| e.contains("entrada repetida")));
-        assert!(erros.iter().any(|e| e.contains("fora do link só se estiver `rust` na tabela")));
+        assert!(erros
+            .iter()
+            .any(|e| e.contains("fora do link só se estiver `rust` na tabela")));
     }
 }

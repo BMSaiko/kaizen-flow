@@ -46,5 +46,9 @@ pub fn read_config(repo: &Path) -> Config {
         }
     }
 
-    Config { reports_dir, sources, prices }
+    Config {
+        reports_dir,
+        sources,
+        prices,
+    }
 }

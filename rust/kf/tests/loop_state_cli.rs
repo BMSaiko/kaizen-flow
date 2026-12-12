@@ -38,7 +38,18 @@ fn stdout(o: &Output) -> String {
 #[test]
 fn set_get_clear_roundtrip() {
     let dir = loops_dir("roundtrip");
-    let set = run(&dir, &["loop-state", "set", "ronda", "--fim", "1h", "--perm", "SB: commit"]);
+    let set = run(
+        &dir,
+        &[
+            "loop-state",
+            "set",
+            "ronda",
+            "--fim",
+            "1h",
+            "--perm",
+            "SB: commit",
+        ],
+    );
     assert_eq!(set.status.code(), Some(0));
     assert!(stdout(&set).contains("\"skill\": \"ronda\""));
     assert!(stdout(&set).contains("\"perm\": \"SB: commit\""));
@@ -57,11 +68,15 @@ fn set_get_clear_roundtrip() {
 fn log_tentativa_lock_unlock() {
     let dir = loops_dir("loglock");
     assert_eq!(
-        run(&dir, &["loop-state", "set", "ronda", "--fim", "1h"]).status.code(),
+        run(&dir, &["loop-state", "set", "ronda", "--fim", "1h"])
+            .status
+            .code(),
         Some(0)
     );
     assert_eq!(
-        run(&dir, &["loop-state", "log", "ronda", "volta 1"]).status.code(),
+        run(&dir, &["loop-state", "log", "ronda", "volta 1"])
+            .status
+            .code(),
         Some(0)
     );
     let t1 = run(&dir, &["loop-state", "tentativa", "ronda", "k"]);
@@ -69,7 +84,9 @@ fn log_tentativa_lock_unlock() {
     assert_eq!(stdout(&t1), "1");
     for _ in 2..=5 {
         assert_eq!(
-            run(&dir, &["loop-state", "tentativa", "ronda", "k"]).status.code(),
+            run(&dir, &["loop-state", "tentativa", "ronda", "k"])
+                .status
+                .code(),
             Some(0)
         );
     }
@@ -77,15 +94,21 @@ fn log_tentativa_lock_unlock() {
     assert_eq!(t6.status.code(), Some(1));
     assert_eq!(stdout(&t6), "6");
     assert_eq!(
-        run(&dir, &["loop-state", "lock", "ronda", "SB"]).status.code(),
+        run(&dir, &["loop-state", "lock", "ronda", "SB"])
+            .status
+            .code(),
         Some(0)
     );
     assert_eq!(
-        run(&dir, &["loop-state", "lock", "manutencao", "SB"]).status.code(),
+        run(&dir, &["loop-state", "lock", "manutencao", "SB"])
+            .status
+            .code(),
         Some(1)
     );
     assert_eq!(
-        run(&dir, &["loop-state", "unlock", "ronda", "SB"]).status.code(),
+        run(&dir, &["loop-state", "unlock", "ronda", "SB"])
+            .status
+            .code(),
         Some(0)
     );
 }
@@ -93,17 +116,40 @@ fn log_tentativa_lock_unlock() {
 #[test]
 fn dono_do_env_e_adotar_transfere() {
     let dir = loops_dir("dono");
-    let set = run_with_owner(&dir, "s1", "999999992", &["loop-state", "set", "ronda", "--fim", "1h"]);
+    let set = run_with_owner(
+        &dir,
+        "s1",
+        "999999992",
+        &["loop-state", "set", "ronda", "--fim", "1h"],
+    );
     assert_eq!(set.status.code(), Some(0));
     assert!(stdout(&set).contains("\"sessao\": \"s1\""));
     assert!(stdout(&set).contains("\"pid\": 999999992"));
     let adotar = run_with_owner(&dir, "s2", "999999993", &["loop-state", "adotar", "ronda"]);
     assert_eq!(adotar.status.code(), Some(0));
     assert!(stdout(&adotar).contains("\"sessao\": \"s2\""));
-    let set2 = run_with_owner(&dir, "s2", "999999993", &["loop-state", "set", "ronda", "--fim", "1h", "--acao", "limpar"]);
+    let set2 = run_with_owner(
+        &dir,
+        "s2",
+        "999999993",
+        &[
+            "loop-state",
+            "set",
+            "ronda",
+            "--fim",
+            "1h",
+            "--acao",
+            "limpar",
+        ],
+    );
     assert_eq!(set2.status.code(), Some(0));
     assert!(stdout(&set2).contains("\"sessao\": \"s2\""));
-    let set3 = run_with_owner(&dir, "s3", "999999994", &["loop-state", "set", "ronda", "--fim", "1h"]);
+    let set3 = run_with_owner(
+        &dir,
+        "s3",
+        "999999994",
+        &["loop-state", "set", "ronda", "--fim", "1h"],
+    );
     assert_eq!(set3.status.code(), Some(0));
     assert!(stdout(&set3).contains("\"sessao\": \"s2\""));
 }

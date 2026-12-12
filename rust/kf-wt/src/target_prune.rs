@@ -261,11 +261,7 @@ mod tests {
         fs::create_dir_all(target.join("debug")).unwrap();
         fs::write(target.join("debug").join("blob"), vec![0u8; 4096]).unwrap();
         let gd = git_dir(&wt).unwrap();
-        for p in [
-            target.join("debug"),
-            gd.join("index"),
-            gd.join("HEAD"),
-        ] {
+        for p in [target.join("debug"), gd.join("index"), gd.join("HEAD")] {
             if p.exists() {
                 age(&p, 10);
             }

@@ -3,8 +3,17 @@ use std::path::Path;
 use std::process::Command;
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
@@ -27,9 +36,22 @@ fn start_commits_an_sp_that_was_never_committed() {
     std::fs::write(repo.join("scripts/sb-agent.py"), "").unwrap();
     git(&repo, &["add", "-A"]);
     git(&repo, &["commit", "-q", "-m", "init"]);
-    git(&repo, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(
+        &repo,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
     git(&repo, &["push", "-q", "-u", "origin", "main"]);
-    git(&repo, &["worktree", "add", "-q", "-b", "agent/abc", wt.to_str().unwrap()]);
+    git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/abc",
+            wt.to_str().unwrap(),
+        ],
+    );
     let sp = repo.join("knowledge/projects/kaizen/atlas/sp/TODO/abc.md");
     std::fs::create_dir_all(sp.parent().unwrap()).unwrap();
     std::fs::write(
@@ -42,8 +64,22 @@ fn start_commits_an_sp_that_was_never_committed() {
     let args: Vec<String> = ["abc", "--start"].iter().map(|s| s.to_string()).collect();
     let (out, err, rc) = run(&args);
     assert_eq!(rc, 0, "out={out} err={err}");
-    assert!(repo.join("knowledge/projects/kaizen/atlas/sp/Doing/abc.md").exists());
+    assert!(repo
+        .join("knowledge/projects/kaizen/atlas/sp/Doing/abc.md")
+        .exists());
     assert!(!sp.exists());
-    assert_eq!(git(&repo, &["log", "-1", "--format=%s"]), "vault: SP abc para Doing");
-    assert_eq!(git(&repo, &["ls-files", "knowledge/projects/kaizen/atlas/sp/Doing/abc.md"]), "knowledge/projects/kaizen/atlas/sp/Doing/abc.md");
+    assert_eq!(
+        git(&repo, &["log", "-1", "--format=%s"]),
+        "vault: SP abc para Doing"
+    );
+    assert_eq!(
+        git(
+            &repo,
+            &[
+                "ls-files",
+                "knowledge/projects/kaizen/atlas/sp/Doing/abc.md"
+            ]
+        ),
+        "knowledge/projects/kaizen/atlas/sp/Doing/abc.md"
+    );
 }

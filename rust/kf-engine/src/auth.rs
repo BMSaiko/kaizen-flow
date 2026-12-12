@@ -152,7 +152,11 @@ mod tests {
     #[test]
     fn sp_overrides_method_and_defaults_to_ask() {
         let r = repo_with("worktree-pr");
-        let a = authorizations(&fm(json!({"commit": "nunca"})), Some(r.path()), Some("agent/x"));
+        let a = authorizations(
+            &fm(json!({"commit": "nunca"})),
+            Some(r.path()),
+            Some("agent/x"),
+        );
         assert_eq!(a["commit"], "nunca");
         assert_eq!(a["push"], "auto");
         assert_eq!(a["pr"], "auto");
@@ -193,7 +197,14 @@ mod tests {
     fn relocate_tracked_uses_git_mv() {
         let d = tempdir::Dir::new();
         let g = |args: &[&str]| {
-            assert!(Command::new("git").arg("-C").arg(d.path()).args(args).output().unwrap().status.success());
+            assert!(Command::new("git")
+                .arg("-C")
+                .arg(d.path())
+                .args(args)
+                .output()
+                .unwrap()
+                .status
+                .success());
         };
         g(&["init", "-q"]);
         let src = d.path().join("a.md");
@@ -201,7 +212,12 @@ mod tests {
         g(&["add", "a.md"]);
         let dst = d.path().join("sub/b.md");
         relocate(&src, &dst).unwrap();
-        let out = Command::new("git").arg("-C").arg(d.path()).args(["status", "--short"]).output().unwrap();
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(d.path())
+            .args(["status", "--short"])
+            .output()
+            .unwrap();
         assert!(String::from_utf8_lossy(&out.stdout).contains("A  sub/b.md"));
     }
 }
