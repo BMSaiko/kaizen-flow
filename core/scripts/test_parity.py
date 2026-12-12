@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -271,3 +272,23 @@ def test_cwd_do_caso_invalido_levanta_value_error(tmp_path):
         parity._cwd_do_caso(tmp_path, {"name": "c", "cwd": "../fora"})
     with pytest.raises(ValueError):
         parity._cwd_do_caso(tmp_path, {"name": "c", "cwd": "/absoluto"})
+
+
+def _caso_golden(tmp_path, stdout):
+    f = tmp_path / "c.json"
+    f.write_text(json.dumps({"name": "g", "args": [], "golden": {"rc": 0, "stdout": stdout, "ficheiros": {}}}), encoding="utf-8")
+    return f
+
+
+def test_main_golden_ok_devolve_0(tmp_path, capsys):
+    f = _caso_golden(tmp_path, "42\n")
+    rc = parity.main(["--golden", "--rs", f"{sys.executable} -c print(42)", str(f)])
+    out = capsys.readouterr().out
+    assert rc == 0 and "OK" in out and "g" in out
+
+
+def test_main_golden_diverge_devolve_1(tmp_path, capsys):
+    f = _caso_golden(tmp_path, "outro\n")
+    rc = parity.main(["--golden", "--rs", f"{sys.executable} -c print(42)", str(f)])
+    out = capsys.readouterr().out
+    assert rc == 1 and "DIFF" in out

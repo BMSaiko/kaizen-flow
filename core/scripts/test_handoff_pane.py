@@ -311,3 +311,45 @@ def test_launch_detached_recusa_segundo_envio_para_o_mesmo_painel(monkeypatch, t
         hp.launch_detached(__file__, ["--send", "x", "--pane", "wN:p1"])
     hp.launch_detached(__file__, ["--send", "x", "--pane", "wN:p2"])
     assert len(lancados) == 2
+
+
+def test_live_socket_socket_atual_vivo():
+    from types import SimpleNamespace
+    def run(argv, **kw):
+        return SimpleNamespace(stdout="[]")
+    assert hp.live_socket({"WEZTERM_UNIX_SOCKET": "/s1"}, run, ["/s1", "/s2"]) == "/s1"
+
+
+def test_live_socket_socket_atual_morto_cai_para_outro():
+    from types import SimpleNamespace
+    def run(argv, **kw):
+        if kw.get("env", {}).get("WEZTERM_UNIX_SOCKET") == "/s1":
+            raise OSError("morto")
+        return SimpleNamespace(stdout="[]")
+    assert hp.live_socket({"WEZTERM_UNIX_SOCKET": "/s1"}, run, ["/s1", "/s2"]) == "/s2"
+
+
+def test_live_socket_sem_atual_tenta_primeiro_sem_socket():
+    from types import SimpleNamespace
+    vistos = []
+    def run(argv, **kw):
+        vistos.append(kw["env"].get("WEZTERM_UNIX_SOCKET"))
+        return SimpleNamespace(stdout="[]")
+    assert hp.live_socket({}, run, ["/s2", "/s1"]) == ""
+    assert vistos == [None]
+
+
+def test_live_socket_nenhum_vivo_devolve_none():
+    def run(argv, **kw):
+        raise ValueError("json mau")
+    assert hp.live_socket({"WEZTERM_UNIX_SOCKET": "/s1"}, run, ["/s1"]) is None
+
+
+def test_live_socket_socket_dir_em_falta(monkeypatch):
+    from types import SimpleNamespace
+    def socket_dir_falha(env=None):
+        raise OSError("sem dir")
+    monkeypatch.setattr(hp, "socket_dir", socket_dir_falha)
+    def run(argv, **kw):
+        return SimpleNamespace(stdout="[]")
+    assert hp.live_socket({}, run) == ""

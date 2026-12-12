@@ -1,7 +1,6 @@
 """`kf sp-estado` (CLI Rust): aviso de ramo atrás de master (EC-020) e recusas no formato EC (EC-046)."""
 import subprocess
 
-import kf_erros
 from test_parity import _kf_bin
 
 import pytest
@@ -52,5 +51,6 @@ def test_avisa_ramo_atras_de_master(tmp_path, kf):
 
 def test_recusas_do_estado_no_formato_ec(tmp_path, kf):
     r = subprocess.run([kf, "sp-estado", "nao-existe", "done", "--root", str(tmp_path)], capture_output=True, text=True)
-    lido = kf_erros.ler(r.stderr.rstrip("\n"))
-    assert r.returncode == 1 and lido is not None and lido.ec == "EC-046" and "slug desconhecido" in lido.oque
+    linhas = r.stderr.rstrip("\n").split("\n")
+    assert r.returncode == 1 and len(linhas) == 4 and linhas[0].startswith("EC-046 O quê: "), r.stderr
+    assert "slug desconhecido" in linhas[0], r.stderr

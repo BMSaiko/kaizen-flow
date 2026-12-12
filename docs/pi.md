@@ -13,9 +13,9 @@
 | Context warning | The extension measures context at the end of each turn with `kf context-guard --tokens N --local [--handoff]`: the limit is `pi.contexto_efetivo` (150000 for kz-basalt), `--handoff` steers the model into the handoff at `pi.handoff` (100000; without it 72.5 % of the limit); there are no warnings, only the mandatory handoff. A failing `kf` is reported once and disables the warning for the session. |
 | Skills | `pi --skill <folder>` (for example `.claude/skills/michi`). |
 | SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks (`kf hooks`) |
-| Modelos / perfis (`modelos.py`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
+| Modelos / perfis (`kf modelos`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
 | Extensão pi (`kf-context.ts`) | OK — mede contexto, handoff a `pi.handoff` (100k), sem avisos, limite `pi.contexto_efetivo` (150k), restaura modelo |
-| Testes de paridade | `cargo test -p kf-vault handoff` e `pytest test_modelos.py -q` PASS |
+| Testes de paridade | `cargo test -p kf-vault handoff` e `cargo test -p kf-modelos` PASS |
 
 ## What does not work
 
@@ -53,7 +53,7 @@ pi -e <project>/pi/extensions/kf-context.ts --provider basalt --model kf-medio
 
 ```sh
 cargo test -p kf-vault handoff
-python -m pytest core/scripts/test_modelos.py -q
+cargo test -p kf-modelos
 npm test
 cargo test -p kf-core -p kf-sp -p kf-modelos -p kf-orq  # no workspace rust/
 ```

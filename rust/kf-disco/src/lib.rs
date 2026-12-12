@@ -579,7 +579,7 @@ mod tests {
     }
 
     #[test]
-    fn dono_igual_ao_esperado_do_python() {
+    fn dono_igual_ao_esperado() {
         let mut vistas = 0;
         for e in std::fs::read_dir(fixtures()).unwrap() {
             let dir = e.unwrap().path();

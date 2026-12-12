@@ -523,7 +523,7 @@ mod tests {
     }
 
     #[test]
-    fn fixtures_iguais_ao_esperado_do_python() {
+    fn fixtures_iguais_ao_esperado() {
         use serde_json::{json, Value};
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../core/scripts/fixtures/bibliotecas/erros");
@@ -577,5 +577,21 @@ mod tests {
         assert!(catalog_ecs(Some(&dir.join("nope.json"))).is_empty());
         assert_eq!(catalog_path(Some(file.to_str().unwrap()), None), Some(file));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn ecs_do_codigo_estao_no_catalogo() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let catalogo = dir.join("../../docs/catalogo.json");
+        if !catalogo.is_file() {
+            return;
+        }
+        let ids = catalog_ecs(Some(&catalogo));
+        for src in ["src/kf_erros.rs", "src/kf_errlog.rs"] {
+            let texto = std::fs::read_to_string(dir.join(src)).unwrap();
+            for ec in ecs_in(&texto) {
+                assert!(ids.contains(&ec), "{src} usa {ec} fora de docs/catalogo.json");
+            }
+        }
     }
 }

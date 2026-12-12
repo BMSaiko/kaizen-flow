@@ -2,7 +2,7 @@
 
 Every failure of an `sp-*.py` script (an exception or a non-zero exit code) is appended as one JSON line, so recurring errors become visible.
 
-- **Module:** `core/scripts/kf_errlog.py`; tests in `core/scripts/test_kf_errlog.py`.
+- **Module:** `rust/kf-sp/src/kf_errlog.rs` (crate `kf-sp`); tests therein.
 - **Location:** `$KF_ERRLOG`, else `%LOCALAPPDATA%\kaizen-flow\errors.jsonl`, else `~/.kaizen-flow/errors.jsonl`. Outside git.
 - **Rotation:** at 1 MiB the file moves to `errors.jsonl.1` (one generation).
 - **Fields:** `ts` (UTC), `script`, `args` (filtered), `tipo` (exception name or `mensagem`), `mensagem` (max 500 chars), `branch`, `rc`, optional `contexto`, optional `ec` (the `EC-NNN` code given or the first one in the message).
@@ -10,7 +10,7 @@ Every failure of an `sp-*.py` script (an exception or a non-zero exit code) is a
 - **Best effort:** a failed write never breaks the script; message, stdout and exit code are unchanged.
 - **Unexpected exception:** printed in the error format below as `EC-010` with rc 1 and no stack trace; `KF_DEBUG=1` or `--debug` re-raises it (full stack).
 
-Wire a script with `sys.exit(kf_errlog.executar("<name>", main))` in its `__main__` block (see `kf sp-move`).
+Wire a Rust command with `kf_errlog::wrap` (crate `kf-sp`); the Python wiring (`kf_errlog.executar`) went with the removed `.py` scripts.
 
 ## Phase checkpoint and journal
 
@@ -24,7 +24,7 @@ Wire a script with `sys.exit(kf_errlog.executar("<name>", main))` in its `__main
 
 ## Error message format
 
-Every refusal or error of the `sp-*`/michi/kaizen scripts uses one format (module `core/scripts/kf_erros.py`, Node mirror `bin/commands/erros.js`), in European Portuguese, one line per part, with the edge-case code from [catalogo.json](catalogo.json) first:
+Every refusal or error of the `sp-*`/michi/kaizen scripts uses one format (module `rust/kf-sp/src/kf_erros.rs` (crate `kf-sp`), Node mirror `bin/commands/erros.js`), in European Portuguese, one line per part, with the edge-case code from [catalogo.json](catalogo.json) first:
 
 ```
 EC-016 O quê: SP x em pausa até 2026-11-18T15:00:00
@@ -33,7 +33,7 @@ EC-016 O quê: SP x em pausa até 2026-11-18T15:00:00
   Próximo: esperar até 2026-11-18T15:00:00 e `kaizen resume x`
 ```
 
-A contract test (`test_kf_erros_formato.py`) checks that every `EC-NNN` used by the scripts exists in the catalogue. Codes and the next command:
+A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_erros.rs`) checks that every `EC-NNN` used by the scripts exists in the catalogue. Codes and the next command:
 
 | EC | Situation | Next command |
 |---|---|---|

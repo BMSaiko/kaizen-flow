@@ -6,7 +6,7 @@ const path = require("path");
 const { dispatchRust } = require("../kf-dispatch.js");
 const { formatar } = require("./erros.js");
 
-const INSTALADO = path.join("scripts", "kf_errlog.py");
+const INSTALADO = path.join("scripts", "kaizen_loader.py");
 
 function status(target) {
   const dir = path.resolve(target || ".");

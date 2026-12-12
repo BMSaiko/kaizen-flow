@@ -31,7 +31,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-007 | A gate hangs | the gate times out and counts as red with the timeout shown | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::sp_gates_timeout_kills_the_group_with_rc_124` |
 | EC-008 | The test phase command hangs | timeout recorded as a failed attempt in the story | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::ec_008_hanging_test_phase_is_recorded_as_failed_timeout_attempt` |
 | EC-009 | An `sp-*` script raises an unexpected exception | the failure is appended to the local error log with script and type; rc != 0 | preflight-erros-ux | `rust/kf-sp/src/kf_errlog.rs::wrap_regista_falha_e_preserva_rc` |
-| EC-010 | The error log cannot be written (read-only or missing folder) | logging fails silently and the script keeps its own rc | preflight-erros-ux | `core/scripts/test_kf_errlog.py::test_falha_de_escrita_e_silenciosa` |
+| EC-010 | The error log cannot be written (read-only or missing folder) | logging fails silently and the script keeps its own rc | preflight-erros-ux | `rust/kf-sp/src/kf_errlog.rs::falha_de_escrita_e_silenciosa` |
 | EC-011 | A blocking workflow hook times out | the action is aborted before it changes anything | testes-falha-90 | `rust/kf-orq/tests/hooks.rs::hooks_golden_do_python_removido` |
 | EC-012 | The same gate keeps failing | after `max_tentativas` the run stops and asks instead of looping | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::sp_gates_modos_attempts_count_consecutive_failures` |
 | EC-013 | A script module fails while being imported by another | the half-loaded module is not left registered; the next import retries cleanly | testes-falha-90 | `core/scripts/test_kaizen_loader.py::test_erro_no_modulo_nao_deixa_nome_registado` |
@@ -46,7 +46,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-016 | Model session or context runs out mid-phase | the phase is journaled before the handoff; the fresh session resumes from it | checkpoint-journal | `core/scripts/test_sp_resume_cli.py::test_ec_016_fase_gravada_antes_do_handoff` |
 | EC-017 | The Enter sent to a new pane is lost and the prompt is not submitted | Enter is resent a bounded number of times, then the launch is marked as error | resume-orfaos | `core/scripts/test_handoff_spawn.py::test_enter_perdido_esgota_tentativas_e_fica_em_erro` |
 | EC-018 | Author pane launched but the prompt never submits (`falhou`) after the ephemeral seed was deleted | the seed is kept until the session has read it, so the launch can be retried | resume-orfaos | `rust/kf-vault/tests/sp_autor.rs::ec_018_falha_mantem_semente_e_relanca` |
-| EC-056 | The harness reports an expired model session or login while a phase is running | `classificar_falha` returns EC-056 with `sessão/login do modelo expirado` and no automatic `retoma_em`; the SP stays blocked until the human logs in and runs `kaizen resume <slug>` | preflight-erros-ux | `core/scripts/test_kf_erros_formato.py::test_sessao_expirada_sem_retoma_automatica` |
+| EC-056 | The harness reports an expired model session or login while a phase is running | `classificar_falha` returns EC-056 with `sessão/login do modelo expirado` and no automatic `retoma_em`; the SP stays blocked until the human logs in and runs `kaizen resume <slug>` | preflight-erros-ux | `rust/kf-sp/src/kf_erros.rs::network_and_session` |
 
 ## Git and worktree (conflict, wrong branch, dirty or orphan)
 
