@@ -9,7 +9,7 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
     with:
-      matrix: '{"os":["ubuntu-latest"],"node":[22],"python":["3.13"]}'
+      matrix: '{"os":["ubuntu-latest"],"node":[22]}'
   publish:
     needs: test
     runs-on: ubuntu-latest

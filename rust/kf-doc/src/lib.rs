@@ -384,12 +384,7 @@ pub fn run_move(args: &[String]) -> (String, String, i32) {
         Ok(r) => r,
         Err(e) => return uso(&e),
     };
-    match move_doc(
-        &root,
-        &a.pos[0].to_lowercase(),
-        &a.pos[1],
-        &a.pos[2],
-    ) {
+    match move_doc(&root, &a.pos[0].to_lowercase(), &a.pos[1], &a.pos[2]) {
         Ok(m) => (format!("{m}\n"), String::new(), 0),
         Err(e) => (String::new(), format!("erro: {e}\n"), 1),
     }
@@ -422,13 +417,21 @@ mod tests {
 
     #[test]
     fn raiz_sem_root_e_sem_repo_da_erro() {
-        let a = Args { pos: vec![], all: false, root: None };
+        let a = Args {
+            pos: vec![],
+            all: false,
+            root: None,
+        };
         assert!(raiz(&a, || None).is_err());
     }
 
     #[test]
     fn raiz_explicita_tem_precedencia() {
-        let a = Args { pos: vec![], all: false, root: Some("/tmp/raiz-x".into()) };
+        let a = Args {
+            pos: vec![],
+            all: false,
+            root: Some("/tmp/raiz-x".into()),
+        };
         assert_eq!(
             raiz(&a, || Some(PathBuf::from("/tmp/outra"))).unwrap(),
             PathBuf::from("/tmp/raiz-x")
@@ -545,13 +548,12 @@ mod tests {
         let base = tempfile::tempdir().unwrap();
         arvore(base.path());
         let _kf = KfRootGuard::set(base.path());
-        let r = run_move(&[
-            "dr".to_string(),
-            "a".to_string(),
-            "doing".to_string(),
-        ]);
+        let r = run_move(&["dr".to_string(), "a".to_string(), "doing".to_string()]);
         assert_eq!(r.2, 0, "stderr: {}", r.1);
-        assert!(base.path().join("knowledge/projects/p/dr/Doing/a.md").is_file());
+        assert!(base
+            .path()
+            .join("knowledge/projects/p/dr/Doing/a.md")
+            .is_file());
     }
 
     #[test]

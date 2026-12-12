@@ -55,8 +55,8 @@ fn wall_to_epoch(spec: &str, tz: Option<&str>) -> Result<i64, String> {
     let utc: i64 = date_out(&["-u", "-d", spec, "+%s"], tz)
         .and_then(|e| e.parse().ok())
         .ok_or("fim inválido")?;
-    let off = date_out(&["-d", &format!("@{}", utc - 3 * 3600), "+%z"], tz)
-        .ok_or("fim inválido")?;
+    let off =
+        date_out(&["-d", &format!("@{}", utc - 3 * 3600), "+%z"], tz).ok_or("fim inválido")?;
     Ok(utc - offset_segundos(&off))
 }
 
@@ -104,12 +104,17 @@ pub fn parse_end(text: &str, now: i64, tz: Option<&str>) -> Result<i64, String> 
         }
         // Como no Python: o dia-alvo vem de `now` e a comparação é de hora de parede
         // (naive), não de epoch; `+1 dia` é calendário (meio-dia + 1 dia), não 86400 s.
-        let parede = date_out(&["-d", &format!("@{now}"), "+%H %M"], tz)
-            .ok_or("fim inválido")?;
+        let parede = date_out(&["-d", &format!("@{now}"), "+%H %M"], tz).ok_or("fim inválido")?;
         let mut campos = parede.split_whitespace();
         let (nh, nm): (u32, u32) = (
-            campos.next().and_then(|s| s.parse().ok()).ok_or("fim inválido")?,
-            campos.next().and_then(|s| s.parse().ok()).ok_or("fim inválido")?,
+            campos
+                .next()
+                .and_then(|s| s.parse().ok())
+                .ok_or("fim inválido")?,
+            campos
+                .next()
+                .and_then(|s| s.parse().ok())
+                .ok_or("fim inválido")?,
         );
         let dia = date_out(&["-d", &format!("@{now}"), "+%F"], tz).ok_or("fim inválido")?;
         let dia = if (h, m) <= (nh, nm) {

@@ -211,10 +211,7 @@ pub fn check_delta(body: &str) -> Res<()> {
 }
 
 fn split_keep(raw: &str) -> Vec<String> {
-    splitlines_keep(raw)
-        .into_iter()
-        .map(String::from)
-        .collect()
+    splitlines_keep(raw).into_iter().map(String::from).collect()
 }
 
 pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<()> {

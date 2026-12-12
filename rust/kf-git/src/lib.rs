@@ -200,17 +200,33 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
         match a.as_str() {
             "--repo" => match it.next() {
                 Some(v) => repo = v.clone(),
-                None => return (String::new(), "kf auto-commit: falta o valor de --repo\n".into(), 2),
+                None => {
+                    return (
+                        String::new(),
+                        "kf auto-commit: falta o valor de --repo\n".into(),
+                        2,
+                    )
+                }
             },
             "--prefix" => match it.next() {
                 Some(v) => prefixes.push(v.clone()),
                 None => {
-                    return (String::new(), "kf auto-commit: falta o valor de --prefix\n".into(), 2)
+                    return (
+                        String::new(),
+                        "kf auto-commit: falta o valor de --prefix\n".into(),
+                        2,
+                    )
                 }
             },
             "-m" | "--message" => match it.next() {
                 Some(v) => message = Some(v.clone()),
-                None => return (String::new(), "kf auto-commit: falta o valor de -m\n".into(), 2),
+                None => {
+                    return (
+                        String::new(),
+                        "kf auto-commit: falta o valor de -m\n".into(),
+                        2,
+                    )
+                }
             },
             other => {
                 return (
@@ -226,7 +242,11 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
         _ => return (String::new(), "kf auto-commit: falta -m <msg>\n".into(), 2),
     };
     if prefixes.is_empty() {
-        return (String::new(), "kf auto-commit: falta --prefix <p>\n".into(), 2);
+        return (
+            String::new(),
+            "kf auto-commit: falta --prefix <p>\n".into(),
+            2,
+        );
     }
     let alterados = changed_under(&repo, &prefixes, &system_runner_timed);
     let linha = auto_commit(&repo, &alterados, &message, &system_runner_timed);
@@ -335,9 +355,7 @@ mod tests {
 
     type Calls = std::rc::Rc<RefCell<Vec<Vec<String>>>>;
 
-    fn fake(
-        outputs: Vec<&'static str>,
-    ) -> (impl Fn(&[String]) -> std::io::Result<Output>, Calls) {
+    fn fake(outputs: Vec<&'static str>) -> (impl Fn(&[String]) -> std::io::Result<Output>, Calls) {
         let calls = std::rc::Rc::new(RefCell::new(Vec::new()));
         let queue = RefCell::new(outputs);
         let c = calls.clone();
@@ -489,14 +507,7 @@ mod tests {
         );
         assert_eq!(
             *calls.borrow(),
-            vec![vec![
-                "git",
-                "-C",
-                "/r",
-                "rev-parse",
-                "--abbrev-ref",
-                "HEAD"
-            ]]
+            vec![vec!["git", "-C", "/r", "rev-parse", "--abbrev-ref", "HEAD"]]
         );
     }
 
@@ -565,11 +576,7 @@ mod tests {
     #[test]
     fn auto_commit_trunca_a_200_chars() {
         let longo = "á".repeat(210);
-        let queue = RefCell::new(vec![
-            (0, "master\n", ""),
-            (0, "", ""),
-            (0, "", ""),
-        ]);
+        let queue = RefCell::new(vec![(0, "master\n", ""), (0, "", ""), (0, "", "")]);
         let f = |a: &[String]| {
             let mut q = queue.borrow_mut();
             let (code, out, err) = if q.is_empty() {
@@ -581,11 +588,18 @@ mod tests {
             Ok(Output {
                 code: if commit { 1 } else { code },
                 stdout: out.to_string(),
-                stderr: if commit { longo.clone() } else { err.to_string() },
+                stderr: if commit {
+                    longo.clone()
+                } else {
+                    err.to_string()
+                },
             })
         };
         let linha = auto_commit("/r", &["a.md".into()], "m", &f);
-        assert_eq!(linha.chars().count(), "auto-commit: commit falhou: ".chars().count() + 200);
+        assert_eq!(
+            linha.chars().count(),
+            "auto-commit: commit falhou: ".chars().count() + 200
+        );
         assert!(linha.starts_with("auto-commit: commit falhou: "));
         assert!(linha.ends_with("á"));
     }
@@ -599,7 +613,11 @@ mod tests {
             let rev_parse = a.contains(&"rev-parse".to_string());
             Ok(Output {
                 code: 0,
-                stdout: if rev_parse { "master\n".into() } else { String::new() },
+                stdout: if rev_parse {
+                    "master\n".into()
+                } else {
+                    String::new()
+                },
                 stderr: String::new(),
             })
         };
@@ -622,10 +640,7 @@ mod tests {
             "",
         )]);
         let got = changed_under("/r", &["knowledge/periodic".to_string()], &f);
-        assert_eq!(
-            got,
-            vec!["knowledge/periodic/a.md", "new.md", "q uoted.md"]
-        );
+        assert_eq!(got, vec!["knowledge/periodic/a.md", "new.md", "q uoted.md"]);
         assert_eq!(
             calls.borrow()[0],
             vec![
@@ -653,7 +668,8 @@ mod tests {
 
     #[test]
     fn system_runner_timeout_deixa_sair() {
-        let out = system_runner_timeout(&["/bin/sh".into(), "-c".into(), "echo oi".into()], 30).unwrap();
+        let out =
+            system_runner_timeout(&["/bin/sh".into(), "-c".into(), "echo oi".into()], 30).unwrap();
         assert_eq!(out.code, 0);
         assert_eq!(out.stdout, "oi\n");
     }
@@ -673,7 +689,10 @@ mod tests {
 
     #[test]
     fn system_runner_timed_usa_o_prazo_do_push() {
-        assert_eq!(push_timeout(&["git", "-C", "/r", "push"].map(String::from)), PUSH_TIMEOUT_SECS);
+        assert_eq!(
+            push_timeout(&["git", "-C", "/r", "push"].map(String::from)),
+            PUSH_TIMEOUT_SECS
+        );
         assert_eq!(
             push_timeout(&["git", "-C", "/r", "commit", "-q"].map(String::from)),
             GIT_TIMEOUT_SECS
@@ -685,7 +704,10 @@ mod tests {
         let (_, err, rc) = run_cli(&[]);
         assert_eq!((rc, err.as_str()), (2, "kf auto-commit: falta -m <msg>\n"));
         let (_, err, rc) = run_cli(&["-m".into(), "msg".into()]);
-        assert_eq!((rc, err.as_str()), (2, "kf auto-commit: falta --prefix <p>\n"));
+        assert_eq!(
+            (rc, err.as_str()),
+            (2, "kf auto-commit: falta --prefix <p>\n")
+        );
         let (_, err, rc) = run_cli(&["--lixo".into()]);
         assert_eq!(rc, 2);
         assert!(err.starts_with("kf auto-commit: argumento inesperado: "));
@@ -703,20 +725,32 @@ mod tests {
                 .args(args)
                 .output()
                 .unwrap();
-            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
         };
         git(&["init", "-q", "-b", "master"]);
-        git(&["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base"]);
-        let (out, err, rc) = run_cli(
-            &[
-                "--repo".into(),
-                repo.to_string_lossy().to_string(),
-                "--prefix".into(),
-                "knowledge".into(),
-                "-m".into(),
-                "vault: notas".into(),
-            ],
-        );
+        git(&[
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "base",
+        ]);
+        let (out, err, rc) = run_cli(&[
+            "--repo".into(),
+            repo.to_string_lossy().to_string(),
+            "--prefix".into(),
+            "knowledge".into(),
+            "-m".into(),
+            "vault: notas".into(),
+        ]);
         assert_eq!((out.as_str(), err.as_str(), rc), ("", "", 0));
         let _ = std::fs::remove_dir_all(&repo);
     }
@@ -733,21 +767,23 @@ mod tests {
                 .args(args)
                 .output()
                 .unwrap();
-            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
         };
         git(&["init", "-q", "-b", "master"]);
         git(&["checkout", "-q", "-b", "agent/x"]);
         std::fs::write(repo.join("knowledge/a.md"), "oi\n").unwrap();
-        let (out, err, rc) = run_cli(
-            &[
-                "--repo".into(),
-                repo.to_string_lossy().to_string(),
-                "--prefix".into(),
-                "knowledge".into(),
-                "-m".into(),
-                "vault: notas".into(),
-            ],
-        );
+        let (out, err, rc) = run_cli(&[
+            "--repo".into(),
+            repo.to_string_lossy().to_string(),
+            "--prefix".into(),
+            "knowledge".into(),
+            "-m".into(),
+            "vault: notas".into(),
+        ]);
         assert_eq!(
             (out.as_str(), err.as_str(), rc),
             ("auto-commit: fora de master, ignorado\n", "", 0)

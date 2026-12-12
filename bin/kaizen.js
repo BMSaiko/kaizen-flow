@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 "use strict";
-const path = require("path");
 const { ADAPTERS } = require("./commands/adapters.js");
 const { init } = require("./commands/init.js");
 const { doctor } = require("./commands/doctor.js");
-const { py } = require("./commands/python.js");
 
 const argv = process.argv.slice(2);
 const hi = argv.indexOf("--harness");
@@ -33,7 +31,7 @@ const cmds = {
   term: () => process.exit(require("./commands/term.js").run(argv.slice(1))),
   resume: () => process.exit(require("./kf-dispatch.js").dispatchRust("sp-resume", argv.slice(1))),
   ds: () => process.exit(require("./commands/ds.js").run(argv.slice(1))),
-  quality: () => process.exit(py([path.join(__dirname, "..", "core", "scripts", "kf_quality.py"), ...argv.slice(1)], process.cwd())),
+  quality: () => process.exit(require("./kf-dispatch.js").dispatchRust("quality", argv.slice(1))),
   version: () => process.exit(require("./kf-dispatch.js").dispatch("version", argv.slice(1))),
   preflight: () => process.exit(require("./kf-dispatch.js").dispatchRust("sp-preflight", [...argv.slice(1), ...(fix ? ["--fix"] : [])])),
 };

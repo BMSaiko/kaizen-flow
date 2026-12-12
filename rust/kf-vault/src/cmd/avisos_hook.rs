@@ -83,7 +83,11 @@ pub fn depositar(pane: &str, msg: &str, root: Option<&Path>) {
         .map(|d| d.as_secs_f64())
         .unwrap_or(0.0);
     let linha = json::obj(vec![("t", Json::Float(t)), ("msg", Json::Str(msg))]);
-    if let Ok(mut fh) = std::fs::OpenOptions::new().create(true).append(true).open(&f) {
+    if let Ok(mut fh) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&f)
+    {
         let _ = writeln!(fh, "{}", json::dumps(&linha, false));
     }
 }
@@ -171,7 +175,10 @@ mod testes {
         let root = dir.join("caixa");
         depositar("wB:p1", "um\naviso", Some(&root));
         depositar("wB:p1", "dois", Some(&root));
-        assert_eq!(recolher_em(Some("wB:p1"), Some(&root)), vec!["um aviso", "dois"]);
+        assert_eq!(
+            recolher_em(Some("wB:p1"), Some(&root)),
+            vec!["um aviso", "dois"]
+        );
         assert!(recolher_em(Some("wB:p1"), Some(&root)).is_empty());
         assert!(recolher_em(None, Some(&root)).is_empty());
         assert!(recolher_em(Some("x"), Some(&root)).is_empty());
@@ -202,7 +209,8 @@ mod testes {
             let ent: Value =
                 serde_json::from_slice(&std::fs::read(caso.join("entrada.json")).unwrap()).unwrap();
             let esperado: Value =
-                serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap()).unwrap();
+                serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap())
+                    .unwrap();
             let pane = ent["pane"].as_str().unwrap();
             let msg = ent["msg"].as_str().unwrap();
             let ecra = ent.get("ecra").and_then(|v| v.as_str());

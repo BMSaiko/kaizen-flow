@@ -3,7 +3,8 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 fn dir_tempo(sufixo: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kf-errlog-formato-{}-{sufixo}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("kf-errlog-formato-{}-{sufixo}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -12,13 +13,16 @@ fn dir_tempo(sufixo: &str) -> PathBuf {
 fn registar_escreve_jsonl_com_os_campos_do_contrato() {
     let dir = dir_tempo("rs");
     let log = dir.join("errors.jsonl");
-    let args = vec!["--model".to_string(), "x".to_string()];
     assert!(register_at(
         &log,
         "sp-y",
         "boom EC-001",
         Some(1),
-        &["--token".to_string(), "segredo".to_string(), "ok".to_string()],
+        &[
+            "--token".to_string(),
+            "segredo".to_string(),
+            "ok".to_string()
+        ],
         None,
         None
     ));

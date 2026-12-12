@@ -25,7 +25,7 @@ fn casos() -> Vec<kf_parity::Caso> {
 }
 
 fn grupo(nome: &str) -> &'static str {
-    let resto = nome.splitn(2, '-').nth(1).unwrap_or("");
+    let resto = nome.split_once('-').map(|x| x.1).unwrap_or("");
     let mut melhor = "";
     for g in GRUPOS {
         if (resto == g || resto.starts_with(&format!("{g}-"))) && g.len() > melhor.len() {
@@ -56,7 +56,10 @@ fn golden_grupo(grupo_name: &str) {
         return;
     }
     let kf = env!("CARGO_BIN_EXE_kf").to_string();
-    let do_grupo: Vec<_> = casos().into_iter().filter(|c| grupo(&c.name) == grupo_name).collect();
+    let do_grupo: Vec<_> = casos()
+        .into_iter()
+        .filter(|c| grupo(&c.name) == grupo_name)
+        .collect();
     assert!(!do_grupo.is_empty(), "{grupo_name}");
     for c in do_grupo {
         assert_eq!(
@@ -65,11 +68,17 @@ fn golden_grupo(grupo_name: &str) {
             "{}",
             c.name
         );
-        let stdout = c.golden.as_ref().unwrap().get("stdout").unwrap().as_str().unwrap();
+        let stdout = c
+            .golden
+            .as_ref()
+            .unwrap()
+            .get("stdout")
+            .unwrap()
+            .as_str()
+            .unwrap();
         assert!(!stdout.is_empty(), "{}", c.name);
     }
 }
-
 
 #[test]
 fn grupo_congela_a_matriz_frontmatter_lines() {
@@ -195,7 +204,7 @@ fn golden_tem_o_envelope_completo() {
     }
     for entrada in std::fs::read_dir(fixtures()).unwrap() {
         let caminho = entrada.unwrap().path();
-        if !caminho.extension().map_or(false, |e| e == "json") {
+        if !caminho.extension().is_some_and(|e| e == "json") {
             continue;
         }
         let bruto: serde_json::Value =
@@ -226,7 +235,14 @@ fn relocate_move_o_ficheiro_no_golden() {
         .into_iter()
         .find(|c| grupo(&c.name) == "relocate")
         .expect("caso relocate");
-    let ficheiros = caso.golden.as_ref().unwrap().get("ficheiros").unwrap().as_object().unwrap();
+    let ficheiros = caso
+        .golden
+        .as_ref()
+        .unwrap()
+        .get("ficheiros")
+        .unwrap()
+        .as_object()
+        .unwrap();
     let esperado = serde_json::json!({ "x/b.md": "74" });
     let got = serde_json::json!(ficheiros);
     assert_eq!(got, esperado);

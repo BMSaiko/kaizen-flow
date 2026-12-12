@@ -536,7 +536,8 @@ mod tests {
             let ent: Value =
                 serde_json::from_slice(&std::fs::read(caso.join("entrada.json")).unwrap()).unwrap();
             let esperado: Value =
-                serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap()).unwrap();
+                serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap())
+                    .unwrap();
             let agora =
                 NaiveDateTime::parse_from_str(ent["agora"].as_str().unwrap(), "%Y-%m-%dT%H:%M:%S")
                     .unwrap();
@@ -590,7 +591,10 @@ mod tests {
         for src in ["src/kf_erros.rs", "src/kf_errlog.rs"] {
             let texto = std::fs::read_to_string(dir.join(src)).unwrap();
             for ec in ecs_in(&texto) {
-                assert!(ids.contains(&ec), "{src} usa {ec} fora de docs/catalogo.json");
+                assert!(
+                    ids.contains(&ec),
+                    "{src} usa {ec} fora de docs/catalogo.json"
+                );
             }
         }
     }

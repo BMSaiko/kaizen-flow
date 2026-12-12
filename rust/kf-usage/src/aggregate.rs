@@ -54,7 +54,13 @@ pub fn aggregate(recs: &[Record], pricing: &Pricing) -> Agg {
     let mut win: Option<Window> = None;
 
     for (idx, rec) in recs.iter().enumerate() {
-        let cost = pricing.cost(rec.input, rec.output, rec.cache_read, rec.cache_write, &rec.model);
+        let cost = pricing.cost(
+            rec.input,
+            rec.output,
+            rec.cache_read,
+            rec.cache_write,
+            &rec.model,
+        );
         if cost.is_none() {
             agg.unpriced.insert(rec.model.clone());
         }
@@ -65,7 +71,8 @@ pub fn aggregate(recs: &[Record], pricing: &Pricing) -> Agg {
         });
         bump(&mut agg.day[dp].1, rec, cost);
         let sp = *session_pos.entry(rec.session.clone()).or_insert_with(|| {
-            agg.session.push((rec.session.clone(), Bucket::default(), idx));
+            agg.session
+                .push((rec.session.clone(), Bucket::default(), idx));
             agg.session.len() - 1
         });
         bump(&mut agg.session[sp].1, rec, cost);
@@ -81,8 +88,16 @@ pub fn aggregate(recs: &[Record], pricing: &Pricing) -> Agg {
             Some(w) => rec.ts >= w.start + Duration::hours(WINDOW_HOURS),
         };
         if new_win {
-            win = Some(Window { start: rec.ts, req: 0, cost: 0.0 });
-            agg.windows.push(Window { start: rec.ts, req: 0, cost: 0.0 });
+            win = Some(Window {
+                start: rec.ts,
+                req: 0,
+                cost: 0.0,
+            });
+            agg.windows.push(Window {
+                start: rec.ts,
+                req: 0,
+                cost: 0.0,
+            });
         }
         let last = agg.windows.len() - 1;
         agg.windows[last].req += 1;

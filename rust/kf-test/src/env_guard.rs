@@ -11,7 +11,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 pub fn lock() -> MutexGuard<'static, ()> {
-    LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|e| e.into_inner())
+    LOCK.get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 pub struct CwdGuard {
@@ -80,8 +82,7 @@ pub fn base_isolada_em(candidatas: &[&Path]) -> Option<PathBuf> {
         if em_repo {
             continue;
         }
-        if p
-            .ancestors()
+        if p.ancestors()
             .any(|a| a.join("AGENTS.md").is_file() && a.join(".claude").is_dir())
         {
             continue;
@@ -123,7 +124,10 @@ mod tests {
         env::remove_var("KF_ROOT");
         {
             let _k = KfRootGuard::set(tmp.path());
-            assert_eq!(env::var_os("KF_ROOT"), Some(tmp.path().as_os_str().to_owned()));
+            assert_eq!(
+                env::var_os("KF_ROOT"),
+                Some(tmp.path().as_os_str().to_owned())
+            );
         }
         assert_eq!(env::var_os("KF_ROOT"), None);
         env::set_var("KF_ROOT", "/tmp/valor-x");
@@ -131,7 +135,10 @@ mod tests {
             let _k = KfRootGuard::remove();
             assert_eq!(env::var_os("KF_ROOT"), None);
         }
-        assert_eq!(env::var_os("KF_ROOT"), Some(std::ffi::OsString::from("/tmp/valor-x")));
+        assert_eq!(
+            env::var_os("KF_ROOT"),
+            Some(std::ffi::OsString::from("/tmp/valor-x"))
+        );
         env::remove_var("KF_ROOT");
     }
 

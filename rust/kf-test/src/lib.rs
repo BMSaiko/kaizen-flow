@@ -15,7 +15,8 @@ extern "C" fn on_sigint(_: libc::c_int) {
 }
 
 pub fn install_sigint_handler() {
-    unsafe { // auditar: ok signal(2) exige chamada unsafe a FFI; pré-existente em main, fora do âmbito deste SP
+    unsafe {
+        // auditar: ok signal(2) exige chamada unsafe a FFI; pré-existente em main, fora do âmbito deste SP
         libc::signal(libc::SIGINT, on_sigint as *const () as libc::sighandler_t);
     }
 }
@@ -51,7 +52,13 @@ pub fn slug_for(root: &Path) -> String {
         .unwrap_or_default();
     let clean: String = name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
         .collect();
     let clean = clean.trim_matches('-').to_string();
     if clean.is_empty() {
@@ -79,7 +86,11 @@ impl Basetemp {
     pub fn create(parent: &Path, slug: &str, keep: bool) -> std::io::Result<Basetemp> {
         let path = parent.join(format!("{PREFIX}{slug}-{}", std::process::id()));
         fs::create_dir_all(&path)?;
-        Ok(Basetemp { parent: parent.to_path_buf(), path, keep })
+        Ok(Basetemp {
+            parent: parent.to_path_buf(),
+            path,
+            keep,
+        })
     }
 
     pub fn path(&self) -> &Path {
@@ -143,7 +154,11 @@ pub fn run_in(
         }
     };
     let rc = runner(base.path());
-    let kept = if keep && base.exists() { Some(base.path().to_path_buf()) } else { None };
+    let kept = if keep && base.exists() {
+        Some(base.path().to_path_buf())
+    } else {
+        None
+    };
     (rc, kept)
 }
 
@@ -171,7 +186,10 @@ pub fn run(args: &[String]) -> i32 {
         .or_else(|_| std::env::current_dir())
         .unwrap_or_else(|_| PathBuf::from("."));
     let Some(root) = find_root(&start) else {
-        eprintln!("kf test: scripts/test-fast.py not found from {}", start.display());
+        eprintln!(
+            "kf test: scripts/test-fast.py not found from {}",
+            start.display()
+        );
         return 2;
     };
     install_sigint_handler();
@@ -256,7 +274,11 @@ mod tests {
         assert_eq!(rc, 0);
         let kept = kept.unwrap();
         assert!(kept.exists());
-        assert!(kept.file_name().unwrap().to_string_lossy().starts_with(PREFIX));
+        assert!(kept
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with(PREFIX));
     }
 
     #[test]
@@ -276,7 +298,10 @@ mod tests {
         assert!(is_safe_target(parent, &parent.join("pytest-vault-1")));
         assert!(!is_safe_target(parent, &parent.join("uv")));
         assert!(!is_safe_target(parent, Path::new("/home/x/pytest-vault-1")));
-        assert!(!is_safe_target(parent, &parent.join("a").join("pytest-vault-1")));
+        assert!(!is_safe_target(
+            parent,
+            &parent.join("a").join("pytest-vault-1")
+        ));
         assert!(!is_safe_target(parent, parent));
     }
 

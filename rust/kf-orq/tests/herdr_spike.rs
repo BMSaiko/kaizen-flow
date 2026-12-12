@@ -1,4 +1,6 @@
-use kf_orq::herdr_spike::{correr, dry_run, dumps_indent1, parse, plano, Opcoes, Passo, Servidor, SpikeBackend};
+use kf_orq::herdr_spike::{
+    correr, dry_run, dumps_indent1, parse, plano, Opcoes, Passo, Servidor, SpikeBackend,
+};
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -57,7 +59,14 @@ impl Servidor for SrvFalso {
 fn dry_run_imprime_oito_comandos() {
     let o = opcoes("x", "haiku");
     let out = dry_run(&o);
-    for parte in ["workspace create", "agent start", "agent prompt", "agent list", "pane close", "session delete x"] {
+    for parte in [
+        "workspace create",
+        "agent start",
+        "agent prompt",
+        "agent list",
+        "pane close",
+        "session delete x",
+    ] {
         assert!(out.contains(parte), "falta {parte}");
     }
     assert_eq!(out.matches("herdr --session x").count(), 8);
@@ -83,10 +92,20 @@ fn correr_sequencia_e_pane() {
     assert_eq!(passos.len(), 10);
     assert!(passos.iter().all(|p| p.rc == 0));
     let chamadas = f.chamadas.borrow();
-    assert!(chamadas.iter().any(|c| c[0] == "workspace" && c[1] == "create"));
-    let start = chamadas.iter().find(|c| c[0] == "agent" && c[1] == "start").unwrap();
-    assert_eq!(start[start.iter().position(|x| x == "--pane").unwrap() + 1], "p1");
-    assert!(chamadas.iter().any(|c| c[0] == "agent" && c[1] == "explain"));
+    assert!(chamadas
+        .iter()
+        .any(|c| c[0] == "workspace" && c[1] == "create"));
+    let start = chamadas
+        .iter()
+        .find(|c| c[0] == "agent" && c[1] == "start")
+        .unwrap();
+    assert_eq!(
+        start[start.iter().position(|x| x == "--pane").unwrap() + 1],
+        "p1"
+    );
+    assert!(chamadas
+        .iter()
+        .any(|c| c[0] == "agent" && c[1] == "explain"));
     assert!(chamadas.iter().any(|c| c[0] == "pane" && c[1] == "read"));
     let ultima = chamadas.last().unwrap();
     assert_eq!(&ultima[..3], ["session", "delete", "t"]);
@@ -105,10 +124,16 @@ fn correr_falha_algum_passo() {
 #[test]
 fn uso_e_rc2() {
     let args: Vec<String> = ["--bogus"].iter().map(|s| s.to_string()).collect();
-    let (_, err, rc) = parse(&args).err().map(|(m, rc)| (String::new(), format!("error: {m}\n"), rc)).unwrap();
+    let (_, err, rc) = parse(&args)
+        .err()
+        .map(|(m, rc)| (String::new(), format!("error: {m}\n"), rc))
+        .unwrap();
     assert_eq!(rc, 2);
     assert!(err.contains("unrecognized arguments: --bogus"));
-    let args: Vec<String> = ["--timeout-ms", "x"].iter().map(|s| s.to_string()).collect();
+    let args: Vec<String> = ["--timeout-ms", "x"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     let (_, rc) = parse(&args).unwrap_err();
     assert_eq!(rc, 2);
     let args: Vec<String> = ["--session"].iter().map(|s| s.to_string()).collect();

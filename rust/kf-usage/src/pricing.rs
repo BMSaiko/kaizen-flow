@@ -41,9 +41,10 @@ fn valid_price(p: &Value) -> bool {
 fn parse_models(text: &str, shown: &str) -> Result<Vec<(String, ModelPrice)>, String> {
     let data: Value = serde_json::from_str(text)
         .map_err(|_| format!("prices file {shown}: expected an object with a 'models' object"))?;
-    let models = data.get("models").and_then(Value::as_object).ok_or_else(|| {
-        format!("prices file {shown}: expected an object with a 'models' object")
-    })?;
+    let models = data
+        .get("models")
+        .and_then(Value::as_object)
+        .ok_or_else(|| format!("prices file {shown}: expected an object with a 'models' object"))?;
     let mut out = Vec::new();
     for (k, p) in models {
         if !valid_price(p) {
@@ -72,9 +73,13 @@ impl Pricing {
                 let shown = p.display().to_string();
                 let text = std::fs::read_to_string(p)
                     .map_err(|e| format!("cannot read prices file {shown}: {e}"))?;
-                Ok(Pricing { models: parse_models(&text, &shown)? })
+                Ok(Pricing {
+                    models: parse_models(&text, &shown)?,
+                })
             }
-            None => Ok(Pricing { models: parse_models(BUNDLED, "usage/prices.json")? }),
+            None => Ok(Pricing {
+                models: parse_models(BUNDLED, "usage/prices.json")?,
+            }),
         }
     }
 
@@ -96,14 +101,23 @@ impl Pricing {
         best.map(|(_, p)| p)
     }
 
-    pub fn cost(&self, input: i64, output: i64, cache_read: i64, cache_write: i64, model: &str) -> Option<f64> {
+    pub fn cost(
+        &self,
+        input: i64,
+        output: i64,
+        cache_read: i64,
+        cache_write: i64,
+        model: &str,
+    ) -> Option<f64> {
         let p = self.lookup(model)?;
         let write = p.cache_write.unwrap_or(p.input * 1.25);
         let read = p.cache_read.unwrap_or(p.input);
-        Some((input as f64 * p.input
-            + output as f64 * p.output
-            + cache_write as f64 * write
-            + cache_read as f64 * read)
-            / 1e6)
+        Some(
+            (input as f64 * p.input
+                + output as f64 * p.output
+                + cache_write as f64 * write
+                + cache_read as f64 * read)
+                / 1e6,
+        )
     }
 }

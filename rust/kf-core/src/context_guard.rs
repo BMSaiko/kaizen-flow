@@ -812,7 +812,9 @@ fn pi_tokens(path: &Path, key: &str) -> Result<Option<i128>, String> {
         None => Ok(None),
         Some(v) => match v.as_i64() {
             Some(n) if n > 0 => Ok(Some(n as i128)),
-            _ => Err(format!("pi.{key} tem de ser um inteiro > 0 (tokens), não {v}")),
+            _ => Err(format!(
+                "pi.{key} tem de ser um inteiro > 0 (tokens), não {v}"
+            )),
         },
     }
 }
@@ -827,16 +829,22 @@ fn limiares_pi(path: &Path, limite: i128) -> Result<(Option<i128>, Option<i128>)
     let handoff = pi_tokens(path, "handoff")?;
     if let Some(h) = handoff {
         if h > limite {
-            return Err(format!("pi.handoff ({h}) acima de pi.contexto_efetivo ({limite})"));
+            return Err(format!(
+                "pi.handoff ({h}) acima de pi.contexto_efetivo ({limite})"
+            ));
         }
         if let Some(a) = aviso {
             if a >= h {
-                return Err(format!("pi.aviso ({a}) tem de ser menor que pi.handoff ({h})"));
+                return Err(format!(
+                    "pi.aviso ({a}) tem de ser menor que pi.handoff ({h})"
+                ));
             }
         }
     } else if let Some(a) = aviso {
         if a >= limite {
-            return Err(format!("pi.aviso ({a}) tem de ser menor que pi.contexto_efetivo ({limite})"));
+            return Err(format!(
+                "pi.aviso ({a}) tem de ser menor que pi.contexto_efetivo ({limite})"
+            ));
         }
     }
     Ok((aviso, handoff))

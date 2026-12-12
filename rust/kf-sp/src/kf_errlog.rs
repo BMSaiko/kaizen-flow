@@ -14,10 +14,8 @@ pub const REDACTED: &str = "***";
 fn secret_name() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     C.get_or_init(|| {
-        Regex::new(
-            r"(?i)(token|secret|passw|pwd|api[-_]?key|auth|credential|cookie|private)",
-        )
-        .unwrap()
+        Regex::new(r"(?i)(token|secret|passw|pwd|api[-_]?key|auth|credential|cookie|private)")
+            .unwrap()
     })
 }
 
@@ -162,7 +160,9 @@ pub fn register_at(
         .map(|a| quote(a))
         .collect::<Vec<_>>()
         .join(", ");
-    let rc_json = rc.map(|v| v.to_string()).unwrap_or_else(|| "null".to_string());
+    let rc_json = rc
+        .map(|v| v.to_string())
+        .unwrap_or_else(|| "null".to_string());
     let mut line = format!(
         "{{\"ts\": {}, \"script\": {}, \"args\": [{}], \"tipo\": \"mensagem\", \"mensagem\": {}, \"branch\": {}, \"rc\": {rc_json}",
         quote(&ts),
@@ -178,7 +178,10 @@ pub fn register_at(
         line.push_str(&format!(", \"ec\": {}", quote(&ec)));
     }
     if let Some(contexto) = contexto {
-        line.push_str(&format!(", \"contexto\": {}", quote(&clean_text(contexto, MAX_MSG))));
+        line.push_str(&format!(
+            ", \"contexto\": {}",
+            quote(&clean_text(contexto, MAX_MSG))
+        ));
     }
     line.push_str("}\n");
     if let Some(parent) = path.parent() {
@@ -254,7 +257,8 @@ mod tests {
             let ent: Value =
                 serde_json::from_slice(&std::fs::read(caso.join("entrada.json")).unwrap()).unwrap();
             let esperado: Value =
-                serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap()).unwrap();
+                serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap())
+                    .unwrap();
             let argv: Vec<String> = ent["argv"]
                 .as_array()
                 .unwrap()
@@ -272,7 +276,8 @@ mod tests {
                 "caso {}",
                 caso.display()
             );
-            let log = std::env::temp_dir().join(format!("kf-errlog-{}-{vistas}", std::process::id()));
+            let log =
+                std::env::temp_dir().join(format!("kf-errlog-{}-{vistas}", std::process::id()));
             let _ = std::fs::remove_file(&log);
             assert!(register_at(&log, script, mensagem, rc, &argv, ec, contexto));
             let texto = std::fs::read_to_string(&log).unwrap();
@@ -291,8 +296,12 @@ mod tests {
         let log = std::env::temp_dir().join(format!("kf-errlog-wrap-{}.jsonl", std::process::id()));
         let _ = std::fs::remove_file(&log);
         let args = vec!["--x".to_string()];
-        let (out, err, rc) =
-            wrap_at(&log, "sp-teste", &args, ("o".to_string(), "erro: boom".to_string(), 2));
+        let (out, err, rc) = wrap_at(
+            &log,
+            "sp-teste",
+            &args,
+            ("o".to_string(), "erro: boom".to_string(), 2),
+        );
         assert_eq!((out.as_str(), err.as_str(), rc), ("o", "erro: boom", 2));
         let texto = std::fs::read_to_string(&log).unwrap();
         let linha: Value = serde_json::from_str(texto.lines().next().unwrap()).unwrap();
@@ -300,8 +309,7 @@ mod tests {
         assert_eq!(linha["rc"], json!(2));
         assert_eq!(linha["args"], json!(["--x"]));
         assert_eq!(linha["mensagem"], "erro: boom");
-        let (_, _, rc0) =
-            wrap_at(&log, "sp-teste", &args, ("o".to_string(), String::new(), 0));
+        let (_, _, rc0) = wrap_at(&log, "sp-teste", &args, ("o".to_string(), String::new(), 0));
         assert_eq!(rc0, 0);
         assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 1);
         let _ = std::fs::remove_file(&log);

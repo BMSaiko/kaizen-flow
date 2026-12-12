@@ -29,24 +29,50 @@ fn table(title: &str, rows: Vec<(String, Bucket)>, label: &str) -> Vec<String> {
         "|---|---|---|---|---|".to_string(),
     ];
     for (k, b) in rows {
-        lines.push(format!("| {k} | {} | {} | {} | {} |", b.req, fmt(b.out), fmt(b.cache_read), cell(&b)));
+        lines.push(format!(
+            "| {k} | {} | {} | {} | {} |",
+            b.req,
+            fmt(b.out),
+            fmt(b.cache_read),
+            cell(&b)
+        ));
     }
     lines
 }
 
 pub fn render_text(agg: &Agg, top: usize) -> String {
-    let mut day_rows: Vec<(String, Bucket)> = agg.day.iter().map(|(k, b, _)| (k.clone(), *b)).collect();
+    let mut day_rows: Vec<(String, Bucket)> =
+        agg.day.iter().map(|(k, b, _)| (k.clone(), *b)).collect();
     day_rows.sort_by(|a, b| a.0.cmp(&b.0));
 
-    let mut model_rows: Vec<(String, Bucket, usize)> = agg.model.iter().map(|(k, b, i)| (k.clone(), *b, *i)).collect();
-    model_rows.sort_by(|a, b| b.1.cost.partial_cmp(&a.1.cost).unwrap_or(std::cmp::Ordering::Equal).then(a.2.cmp(&b.2)));
-    let model_rows: Vec<(String, Bucket)> = model_rows.into_iter().map(|(k, b, _)| (k, b)).collect();
+    let mut model_rows: Vec<(String, Bucket, usize)> = agg
+        .model
+        .iter()
+        .map(|(k, b, i)| (k.clone(), *b, *i))
+        .collect();
+    model_rows.sort_by(|a, b| {
+        b.1.cost
+            .partial_cmp(&a.1.cost)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.2.cmp(&b.2))
+    });
+    let model_rows: Vec<(String, Bucket)> =
+        model_rows.into_iter().map(|(k, b, _)| (k, b)).collect();
 
-    let mut session_rows: Vec<(String, Bucket, usize)> =
-        agg.session.iter().map(|(k, b, i)| (k.clone(), *b, *i)).collect();
-    session_rows.sort_by(|a, b| b.1.cost.partial_cmp(&a.1.cost).unwrap_or(std::cmp::Ordering::Equal).then(a.2.cmp(&b.2)));
+    let mut session_rows: Vec<(String, Bucket, usize)> = agg
+        .session
+        .iter()
+        .map(|(k, b, i)| (k.clone(), *b, *i))
+        .collect();
+    session_rows.sort_by(|a, b| {
+        b.1.cost
+            .partial_cmp(&a.1.cost)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.2.cmp(&b.2))
+    });
     session_rows.truncate(top);
-    let session_rows: Vec<(String, Bucket)> = session_rows.into_iter().map(|(k, b, _)| (k, b)).collect();
+    let session_rows: Vec<(String, Bucket)> =
+        session_rows.into_iter().map(|(k, b, _)| (k, b)).collect();
 
     let mut lines = table("By day (cost = API-equivalent)", day_rows, "day");
     lines.push(String::new());
@@ -59,7 +85,11 @@ pub fn render_text(agg: &Agg, top: usize) -> String {
     lines.push(String::new());
     lines.extend(table("By model", model_rows, "model"));
     lines.push(String::new());
-    lines.extend(table(&format!("Top {top} sessions"), session_rows, "session"));
+    lines.extend(table(
+        &format!("Top {top} sessions"),
+        session_rows,
+        "session",
+    ));
     lines.push(String::new());
     lines.push("## 5 h windows (start = first request)".to_string());
     for w in agg.windows.iter().rev().take(12).rev() {
@@ -85,14 +115,18 @@ pub fn week_bounds(label: Option<&str>) -> Result<(NaiveDate, NaiveDate), String
         Some(l) => {
             let parts: Vec<&str> = l.split("-W").collect();
             if parts.len() != 2 {
-                return Err(format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"));
+                return Err(format!(
+                    "invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"
+                ));
             }
-            let y: i32 = parts[0].trim().parse().map_err(|_| {
-                format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)")
-            })?;
-            let w: i32 = parts[1].trim().parse().map_err(|_| {
-                format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)")
-            })?;
+            let y: i32 = parts[0]
+                .trim()
+                .parse()
+                .map_err(|_| format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"))?;
+            let w: i32 = parts[1]
+                .trim()
+                .parse()
+                .map_err(|_| format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"))?;
             NaiveDate::from_isoywd_opt(y, w as u32, chrono::Weekday::Mon)
                 .ok_or_else(|| format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"))?
         }

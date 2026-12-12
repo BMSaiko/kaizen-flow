@@ -22,7 +22,10 @@ const DRIVER_EMB: &str = include_str!("../../../core/scripts/ds_verify_driver.js
 static NAO_ALFA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^a-zA-Z0-9]+").unwrap());
 
 pub fn slug(rota: &str) -> String {
-    let s = NAO_ALFA.replace_all(rota, "-").trim_matches('-').to_lowercase();
+    let s = NAO_ALFA
+        .replace_all(rota, "-")
+        .trim_matches('-')
+        .to_lowercase();
     if s.is_empty() {
         "home".into()
     } else {
@@ -96,9 +99,17 @@ pub fn decodificar(dados: &[u8]) -> Result<(u32, u32, u32, Linhas), String> {
         let f = raw[ini];
         let mut cur = raw[ini + 1..ini + 1 + stride].to_vec();
         for i in 0..stride {
-            let a = if i >= bpp as usize { cur[i - bpp as usize] } else { 0 } as i32;
+            let a = if i >= bpp as usize {
+                cur[i - bpp as usize]
+            } else {
+                0
+            } as i32;
             let b = ant[i] as i32;
-            let c = if i >= bpp as usize { ant[i - bpp as usize] } else { 0 } as i32;
+            let c = if i >= bpp as usize {
+                ant[i - bpp as usize]
+            } else {
+                0
+            } as i32;
             let pred = match f {
                 1 => a,
                 2 => b,
@@ -185,7 +196,11 @@ pub fn carregar_config(repo: &Path) -> Option<Value> {
         return None;
     }
     let rotas = d.get("rotas")?.as_array()?;
-    if rotas.is_empty() || !rotas.iter().all(|r| r.as_str().is_some_and(|s| s.starts_with('/'))) {
+    if rotas.is_empty()
+        || !rotas
+            .iter()
+            .all(|r| r.as_str().is_some_and(|s| s.starts_with('/')))
+    {
         return None;
     }
     Some(Value::Object(d.clone()))
@@ -208,31 +223,50 @@ pub fn breakpoints(repo: &Path, cfg: &Value) -> Vec<(String, i64)> {
         .and_then(|b| serde_json::from_slice(&b).ok())
     {
         Some(t) => t,
-        None => return BP_FALLBACK.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+        None => {
+            return BP_FALLBACK
+                .iter()
+                .map(|(k, v)| (k.to_string(), *v))
+                .collect()
+        }
     };
-    let base = obter_grupo(&tokens, "breakpoint").cloned().unwrap_or(Value::Null);
+    let base = obter_grupo(&tokens, "breakpoint")
+        .cloned()
+        .unwrap_or(Value::Null);
     let mut folhas_out = Vec::new();
     folhas(&base, &["breakpoint".to_string()], None, &mut folhas_out);
     let mut mapa: Vec<(String, i64)> = Vec::new();
     for (caminho, _, tok) in &folhas_out {
-        let Some(valor) = tok.get("$value") else { continue };
+        let Some(valor) = tok.get("$value") else {
+            continue;
+        };
         let Ok(resolvido) = resolver(valor, &tokens, &[]) else {
             continue;
         };
         let Some(p) = px(&resolvido) else {
-            return BP_FALLBACK.iter().map(|(k, v)| (k.to_string(), *v)).collect();
+            return BP_FALLBACK
+                .iter()
+                .map(|(k, v)| (k.to_string(), *v))
+                .collect();
         };
         let chave = caminho.last().cloned().unwrap_or_default();
         mapa.push((chave, p as i64));
     }
     let escolha: Vec<(String, i64)> = BP_FALLBACK
         .iter()
-        .filter_map(|(k, _)| mapa.iter().find(|(n, _)| n == k).map(|(_, v)| (k.to_string(), *v)))
+        .filter_map(|(k, _)| {
+            mapa.iter()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| (k.to_string(), *v))
+        })
         .collect();
     if escolha.len() == 3 {
         return escolha;
     }
-    BP_FALLBACK.iter().map(|(k, v)| (k.to_string(), *v)).collect()
+    BP_FALLBACK
+        .iter()
+        .map(|(k, v)| (k.to_string(), *v))
+        .collect()
 }
 
 /// URL local alcançável (GET HTTP/1.0 com prazo de 2 s; qualquer resposta < 400 conta).
@@ -269,7 +303,11 @@ pub fn no_ar(url: &str) -> bool {
         return false;
     }
     let cab = String::from_utf8_lossy(&resp);
-    let Some(status) = cab.split_whitespace().nth(1).and_then(|s| s.parse::<u32>().ok()) else {
+    let Some(status) = cab
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse::<u32>().ok())
+    else {
         return false;
     };
     status < 400
@@ -288,11 +326,20 @@ fn arrancar(cfg: &Value, repo: &Path) -> Result<Option<Child>, String> {
     if no_ar(url) {
         return Ok(None);
     }
-    let Some(cmd) = cfg.get("startCmd").and_then(|c| c.as_str()).filter(|c| !c.is_empty()) else {
+    let Some(cmd) = cfg
+        .get("startCmd")
+        .and_then(|c| c.as_str())
+        .filter(|c| !c.is_empty())
+    else {
         return Ok(None);
     };
     let mut proc = Command::new("sh");
-    proc.arg("-c").arg(cmd).current_dir(repo).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    proc.arg("-c")
+        .arg(cmd)
+        .current_dir(repo)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -303,8 +350,13 @@ fn arrancar(cfg: &Value, repo: &Path) -> Result<Option<Child>, String> {
             });
         }
     }
-    let mut child = proc.spawn().map_err(|e| format!("falha ao lançar startCmd: {e}"))?;
-    let prazo = cfg.get("startTimeout").and_then(|t| t.as_i64()).unwrap_or(60);
+    let mut child = proc
+        .spawn()
+        .map_err(|e| format!("falha ao lançar startCmd: {e}"))?;
+    let prazo = cfg
+        .get("startTimeout")
+        .and_then(|t| t.as_i64())
+        .unwrap_or(60);
     let fim = Instant::now() + Duration::from_secs(prazo as u64);
     while Instant::now() < fim {
         if let Ok(Some(_)) = child.try_wait() {
@@ -336,7 +388,9 @@ fn parar(child: &mut Child) {
     #[cfg(unix)]
     {
         let pid = child.id() as i64;
-        let r = Command::new("kill").args(["-TERM", &format!("-{pid}")]).status();
+        let r = Command::new("kill")
+            .args(["-TERM", &format!("-{pid}")])
+            .status();
         if !r.is_ok_and(|s| s.success()) {
             let _ = child.kill();
         }
@@ -357,8 +411,12 @@ fn driver_path() -> (PathBuf, bool) {
             return (PathBuf::from(d), false);
         }
     }
-    let nano = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let tmp = std::env::temp_dir().join(format!("ds_verify_driver_{}_{nano}.js", std::process::id()));
+    let nano = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp =
+        std::env::temp_dir().join(format!("ds_verify_driver_{}_{nano}.js", std::process::id()));
     let _ = std::fs::write(&tmp, DRIVER_EMB);
     (tmp, true)
 }
@@ -382,7 +440,11 @@ pub fn executar_browser(cfg: &Value, repo: &Path, destino: &Path, bps: &[(String
     let rotas: Vec<String> = cfg
         .get("rotas")
         .and_then(|r| r.as_array())
-        .map(|rs| rs.iter().filter_map(|r| r.as_str().map(str::to_string)).collect())
+        .map(|rs| {
+            rs.iter()
+                .filter_map(|r| r.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     let mut bp_map = Map::new();
     for (k, v) in bps {
@@ -442,7 +504,11 @@ pub fn executar_browser(cfg: &Value, repo: &Path, destino: &Path, bps: &[(String
     let stdout = String::from_utf8_lossy(&so);
     let stderr = String::from_utf8_lossy(&se);
     let motivo = || {
-        let fonte = if stderr.is_empty() { "driver sem saída" } else { &*stderr };
+        let fonte = if stderr.is_empty() {
+            "driver sem saída"
+        } else {
+            &*stderr
+        };
         ultimo_200(fonte.trim())
     };
     let linhas = splitlines(stdout.trim());
@@ -466,15 +532,27 @@ pub fn lighthouse(cfg: &Value) -> (Vec<(String, f64)>, Vec<String>) {
     let Some(lh) = cfg.get("lighthouse").and_then(|l| l.as_object()) else {
         return (Vec::new(), Vec::new());
     };
-    let Some(cmd) = lh.get("cmd").and_then(|c| c.as_str()).filter(|c| !c.is_empty()) else {
+    let Some(cmd) = lh
+        .get("cmd")
+        .and_then(|c| c.as_str())
+        .filter(|c| !c.is_empty())
+    else {
         return (Vec::new(), Vec::new());
     };
-    let url = cfg.get("url").and_then(|u| u.as_str()).unwrap_or("").trim_end_matches('/');
+    let url = cfg
+        .get("url")
+        .and_then(|u| u.as_str())
+        .unwrap_or("")
+        .trim_end_matches('/');
     let timeout = lh.get("timeout").and_then(|t| t.as_i64()).unwrap_or(180);
     let rotas: Vec<String> = cfg
         .get("rotas")
         .and_then(|r| r.as_array())
-        .map(|rs| rs.iter().filter_map(|r| r.as_str().map(str::to_string)).collect())
+        .map(|rs| {
+            rs.iter()
+                .filter_map(|r| r.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     let mut saida = Vec::new();
     let mut avisos = Vec::new();
@@ -522,7 +600,9 @@ fn correr_shell(cmd: &str, timeout_s: i64) -> Option<String> {
         }
         let _ = tx.send((so, se));
     });
-    let (so, _se) = rx.recv_timeout(Duration::from_secs(timeout_s as u64)).ok()?;
+    let (so, _se) = rx
+        .recv_timeout(Duration::from_secs(timeout_s as u64))
+        .ok()?;
     let _ = child.wait();
     Some(String::from_utf8_lossy(&so).into_owned())
 }
@@ -548,7 +628,11 @@ pub fn verificar(
     let base = repo.join("design").join("baselines");
     let mut problemas: Vec<String> = Vec::new();
     let mut diffs: Vec<Value> = Vec::new();
-    let violacoes = res.get("violacoes").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let violacoes = res
+        .get("violacoes")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
     for v in &violacoes {
         let impact = v.get("impact").and_then(|i| i.as_str()).unwrap_or("");
         if GRAVES.contains(&impact) {
@@ -560,7 +644,11 @@ pub fn verificar(
             ));
         }
     }
-    let shots = res.get("screenshots").and_then(|s| s.as_array()).cloned().unwrap_or_default();
+    let shots = res
+        .get("screenshots")
+        .and_then(|s| s.as_array())
+        .cloned()
+        .unwrap_or_default();
     for s in &shots {
         let rota = s.get("rota").and_then(|i| i.as_str()).unwrap_or("");
         let bp = s.get("bp").and_then(|i| i.as_str()).unwrap_or("");
@@ -573,7 +661,9 @@ pub fn verificar(
             continue;
         }
         if !alvo.is_file() {
-            problemas.push(format!("sem baseline para {rota} @{bp} (rever e usar --atualizar-baselines)"));
+            problemas.push(format!(
+                "sem baseline para {rota} @{bp} (rever e usar --atualizar-baselines)"
+            ));
             continue;
         }
         let antigo = std::fs::read(&alvo).map_err(|e| format!("{}: {e}", alvo.display()))?;
@@ -581,7 +671,11 @@ pub fn verificar(
             Ok(d) => {
                 diffs.push(json!({"rota": rota, "bp": bp, "diff": round4(d)}));
                 if d > limiar {
-                    problemas.push(format!("diff visual {} > {} em {rota} @{bp}", pct(d), pct(limiar)));
+                    problemas.push(format!(
+                        "diff visual {} > {} em {rota} @{bp}",
+                        pct(d),
+                        pct(limiar)
+                    ));
                 }
             }
             Err(e) => problemas.push(format!("screenshot ilegível {rota} @{bp}: {e}")),
@@ -619,8 +713,16 @@ pub fn verificar(
 
 fn registar_sp(sp: &Path, atualizar: bool, rel: &Value) -> std::io::Result<()> {
     let ts = chrono::Local::now().format("%Y-%m-%d %H:%M");
-    let n_shots = rel.get("screenshots").and_then(|s| s.as_array()).map(Vec::len).unwrap_or(0);
-    let n_prob = rel.get("problemas").and_then(|s| s.as_array()).map(Vec::len).unwrap_or(0);
+    let n_shots = rel
+        .get("screenshots")
+        .and_then(|s| s.as_array())
+        .map(Vec::len)
+        .unwrap_or(0);
+    let n_prob = rel
+        .get("problemas")
+        .and_then(|s| s.as_array())
+        .map(Vec::len)
+        .unwrap_or(0);
     let corpo = if atualizar {
         format!("baselines atualizadas ({n_shots} screenshots) por flag explícita")
     } else if rel.get("ok").and_then(|o| o.as_bool()).unwrap_or(false) {
@@ -638,13 +740,22 @@ fn registar_sp(sp: &Path, atualizar: bool, rel: &Value) -> std::io::Result<()> {
 }
 
 pub fn run_verify(args: &[String]) -> Saida {
-    let a: Args = match crate::parse(args, 0, &["--dir", "--sp", "--prova"], &["--atualizar-baselines"]) {
+    let a: Args = match crate::parse(
+        args,
+        0,
+        &["--dir", "--sp", "--prova"],
+        &["--atualizar-baselines"],
+    ) {
         Ok(a) => a,
         Err(e) => return uso(e),
     };
     let repo = PathBuf::from(a.get("--dir").unwrap_or("."));
     let Some(cfg) = carregar_config(&repo) else {
-        return (String::new(), "erro: falta `design` {url, rotas[]} em kaizen.config.json\n".into(), 2);
+        return (
+            String::new(),
+            "erro: falta `design` {url, rotas[]} em kaizen.config.json\n".into(),
+            2,
+        );
     };
     let bps = breakpoints(&repo, &cfg);
     let limiar = cfg
@@ -654,10 +765,18 @@ pub fn run_verify(args: &[String]) -> Saida {
         .unwrap_or(LIMIAR_DEFEITO);
     let destino = repo.join("design").join(".verify");
     if let Err(e) = std::fs::create_dir_all(&destino) {
-        return (String::new(), format!("erro: {}: {}\n", destino.display(), crate::strerror(&e)), 2);
+        return (
+            String::new(),
+            format!("erro: {}: {}\n", destino.display(), crate::strerror(&e)),
+            2,
+        );
     }
     let res = executar_browser(&cfg, &repo, &destino, &bps);
-    if res.get("semBrowser").and_then(|b| b.as_bool()).unwrap_or(false) {
+    if res
+        .get("semBrowser")
+        .and_then(|b| b.as_bool())
+        .unwrap_or(false)
+    {
         let motivo = match res.get("motivo") {
             Some(m) => m.as_str().unwrap_or("sem browser/Playwright/axe"),
             None => "sem browser/Playwright/axe",
@@ -668,13 +787,18 @@ pub fn run_verify(args: &[String]) -> Saida {
             3,
         );
     }
-    let (problemas, rel, avisos) = match verificar(&repo, &cfg, &res, a.flag("--atualizar-baselines"), limiar) {
-        Ok(r) => r,
-        Err(e) => return (String::new(), format!("erro: {e}\n"), 1),
-    };
+    let (problemas, rel, avisos) =
+        match verificar(&repo, &cfg, &res, a.flag("--atualizar-baselines"), limiar) {
+            Ok(r) => r,
+            Err(e) => return (String::new(), format!("erro: {e}\n"), 1),
+        };
     let relatorio = repo.join("design").join("relatorio.json");
     if let Err(e) = std::fs::write(&relatorio, dumps_indent1(&rel)) {
-        return (String::new(), format!("erro: {}: {}\n", relatorio.display(), crate::strerror(&e)), 1);
+        return (
+            String::new(),
+            format!("erro: {}: {}\n", relatorio.display(), crate::strerror(&e)),
+            1,
+        );
     }
     if let Some(prova) = a.get("--prova").filter(|p| !p.is_empty()) {
         let prova = Path::new(prova);
@@ -683,9 +807,15 @@ pub fn run_verify(args: &[String]) -> Saida {
         if let Err(e) = copiar {
             return (String::new(), format!("erro: {}\n", crate::strerror(&e)), 1);
         }
-        let shots = res.get("screenshots").and_then(|s| s.as_array()).cloned().unwrap_or_default();
+        let shots = res
+            .get("screenshots")
+            .and_then(|s| s.as_array())
+            .cloned()
+            .unwrap_or_default();
         for s in &shots {
-            let Some(f) = s.get("ficheiro").and_then(|f| f.as_str()) else { continue };
+            let Some(f) = s.get("ficheiro").and_then(|f| f.as_str()) else {
+                continue;
+            };
             let f = Path::new(f);
             if let Some(nome) = f.file_name() {
                 let _ = std::fs::copy(f, prova.join(nome));
@@ -694,7 +824,11 @@ pub fn run_verify(args: &[String]) -> Saida {
     }
     if let Some(sp) = a.get("--sp") {
         if let Err(e) = registar_sp(Path::new(sp), a.flag("--atualizar-baselines"), &rel) {
-            return (String::new(), format!("erro: {}: {}\n", sp, crate::strerror(&e)), 1);
+            return (
+                String::new(),
+                format!("erro: {}: {}\n", sp, crate::strerror(&e)),
+                1,
+            );
         }
     }
     let mut out = String::new();
@@ -702,14 +836,24 @@ pub fn run_verify(args: &[String]) -> Saida {
         out.push_str(p);
         out.push('\n');
     }
-    let n_shots = rel.get("screenshots").and_then(|s| s.as_array()).map(Vec::len).unwrap_or(0);
-    let n_viol = rel.get("violacoes").and_then(|s| s.as_array()).map(Vec::len).unwrap_or(0);
+    let n_shots = rel
+        .get("screenshots")
+        .and_then(|s| s.as_array())
+        .map(Vec::len)
+        .unwrap_or(0);
+    let n_viol = rel
+        .get("violacoes")
+        .and_then(|s| s.as_array())
+        .map(Vec::len)
+        .unwrap_or(0);
     let cab = if problemas.is_empty() {
         "ok".to_string()
     } else {
         format!("{} problema(s)", problemas.len())
     };
-    out.push_str(&format!("{cab}: {n_shots} screenshots, {n_viol} violações axe\n"));
+    out.push_str(&format!(
+        "{cab}: {n_shots} screenshots, {n_viol} violações axe\n"
+    ));
     let err: String = avisos.into_iter().map(|a| format!("{a}\n")).collect();
     (out, err, i32::from(!problemas.is_empty()))
 }
@@ -744,12 +888,29 @@ mod testes {
     fn png(w: u32, h: u32, cor: [u8; 3]) -> Vec<u8> {
         let mut raw = Vec::new();
         for _ in 0..h {
-            raw.push(0);
+            raw.extend_from_slice(&[0]);
             for _ in 0..w {
                 raw.extend_from_slice(&cor);
             }
         }
         png_com_raw(w, h, &raw)
+    }
+
+    #[test]
+    fn verify_sem_browser_rc3_nunca_verde() {
+        let d = std::env::temp_dir().join(format!("kf-ds-nobrowser-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("kaizen.config.json"),
+            r#"{"design": {"url": "http://127.0.0.1:9/", "rotas": ["/"]}}"#,
+        )
+        .unwrap();
+        let (out, err, rc) = run_verify(&["--dir".into(), d.to_string_lossy().into()]);
+        assert_eq!(rc, 3, "sem browser nunca sai verde: out={out} err={err}");
+        assert!(out.is_empty(), "nunca há saída de sucesso: {out}");
+        assert!(err.contains("aviso"), "aviso esperado no stderr: {err}");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -763,7 +924,10 @@ mod testes {
         ihdr16.extend([16u8, 2, 0, 0, 0]);
         let mut p = b"\x89PNG\r\n\x1a\n".to_vec();
         chunk(&mut p, b"IHDR", &ihdr16);
-        assert_eq!(decodificar(&p).unwrap_err(), "PNG não suportado (só 8-bit, sem interlace)");
+        assert_eq!(
+            decodificar(&p).unwrap_err(),
+            "PNG não suportado (só 8-bit, sem interlace)"
+        );
     }
 
     #[test]
@@ -782,7 +946,7 @@ mod testes {
         let avg_raw = [0u8, 10, 20, 30, 5, 5, 1, 3, 3, 0, 0, 0, 0, 0];
         let avg = png_com_raw(2, 2, &avg_raw);
         let (_, _, _, linhas) = decodificar(&avg).unwrap();
-        assert_eq!(linhas[1][0], (10 + 0) / 2 + 3);
+        assert_eq!(linhas[1][0], 10 / 2 + 3);
     }
 
     #[test]
@@ -828,15 +992,35 @@ mod testes {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         assert!(carregar_config(&d).is_none());
-        std::fs::write(d.join("kaizen.config.json"), r#"{"design": {"url": "http://x", "rotas": ["/"]}}"#).unwrap();
+        std::fs::write(
+            d.join("kaizen.config.json"),
+            r#"{"design": {"url": "http://x", "rotas": ["/"]}}"#,
+        )
+        .unwrap();
         assert!(carregar_config(&d).is_some());
-        std::fs::write(d.join("kaizen.config.json"), "\u{feff}{\"design\": {\"url\": \"http://x\", \"rotas\": [\"/\"]}}").unwrap();
+        std::fs::write(
+            d.join("kaizen.config.json"),
+            "\u{feff}{\"design\": {\"url\": \"http://x\", \"rotas\": [\"/\"]}}",
+        )
+        .unwrap();
         assert!(carregar_config(&d).is_some());
-        std::fs::write(d.join("kaizen.config.json"), r#"{"design": {"url": "", "rotas": ["/"]}}"#).unwrap();
+        std::fs::write(
+            d.join("kaizen.config.json"),
+            r#"{"design": {"url": "", "rotas": ["/"]}}"#,
+        )
+        .unwrap();
         assert!(carregar_config(&d).is_none());
-        std::fs::write(d.join("kaizen.config.json"), r#"{"design": {"url": "http://x", "rotas": ["sobre"]}}"#).unwrap();
+        std::fs::write(
+            d.join("kaizen.config.json"),
+            r#"{"design": {"url": "http://x", "rotas": ["sobre"]}}"#,
+        )
+        .unwrap();
         assert!(carregar_config(&d).is_none());
-        std::fs::write(d.join("kaizen.config.json"), r#"{"design": {"url": "http://x", "rotas": []}}"#).unwrap();
+        std::fs::write(
+            d.join("kaizen.config.json"),
+            r#"{"design": {"url": "http://x", "rotas": []}}"#,
+        )
+        .unwrap();
         assert!(carregar_config(&d).is_none());
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -847,7 +1031,10 @@ mod testes {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let cfg = json!({"breakpoints": {"sm": 320, "md": 480}});
-        assert_eq!(breakpoints(&d, &cfg), vec![("sm".into(), 320), ("md".into(), 480)]);
+        assert_eq!(
+            breakpoints(&d, &cfg),
+            vec![("sm".into(), 320), ("md".into(), 480)]
+        );
         let cfg = json!({});
         assert_eq!(
             breakpoints(&d, &cfg),
@@ -866,4 +1053,3 @@ mod testes {
         let _ = std::fs::remove_dir_all(&d);
     }
 }
-

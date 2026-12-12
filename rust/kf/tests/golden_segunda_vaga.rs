@@ -43,7 +43,11 @@ fn ordenados(nome: &str) {
         o
     };
     assert_eq!(nomes, ordenados);
-    assert!(nomes.len() >= 8, "{nome}: esperava >=8 casos, {}", nomes.len());
+    assert!(
+        nomes.len() >= 8,
+        "{nome}: esperava >=8 casos, {}",
+        nomes.len()
+    );
 }
 
 #[test]

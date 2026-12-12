@@ -51,11 +51,7 @@ impl Env {
     }
     fn sp_pair(&self, nome: &str) -> (PathBuf, PathBuf) {
         let sp = self.dir.path().join(format!("{nome}.md"));
-        std::fs::write(
-            &sp,
-            format!("---\nslug: {nome}\n---\n# Super Prompt\n"),
-        )
-        .unwrap();
+        std::fs::write(&sp, format!("---\nslug: {nome}\n---\n# Super Prompt\n")).unwrap();
         let s = self.dir.path().join(format!("{nome}.semente"));
         std::fs::write(&s, "x").unwrap();
         (sp, s)
@@ -108,7 +104,9 @@ impl Backend for Fake {
         String::new()
     }
     fn send(&self, id: &str, text: &str) -> BResult<bool> {
-        self.sent.borrow_mut().push((id.to_string(), text.to_string()));
+        self.sent
+            .borrow_mut()
+            .push((id.to_string(), text.to_string()));
         Ok(self.send_ok)
     }
     fn title(&self, id: &str, text: &str) -> BResult<bool> {
@@ -229,28 +227,31 @@ fn encher_teto(root: &Path) -> String {
     q
 }
 
-fn run_cli(
-    e: &Env,
-    fake: &Wrap,
-    screen: Option<&str>,
-    args: &[&str],
-) -> (i32, String, String) {
+fn run_cli(e: &Env, fake: &Wrap, screen: Option<&str>, args: &[&str]) -> (i32, String, String) {
     let ctx = sa::Ctx {
         models: e.models(),
         root: Some(e.root()),
         caixa: Some(e.caixa()),
         cwd: e.cwd(),
         backend: Some(Box::new(Wrap(fake.0.clone()))),
-        io: screen
-            .map(|s| Box::new(FakeIo { screen: s.to_string() }) as Box<dyn Io>),
+        io: screen.map(|s| {
+            Box::new(FakeIo {
+                screen: s.to_string(),
+            }) as Box<dyn Io>
+        }),
     };
     let mut ctx = ctx;
     let argv: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     let (mut o, mut er) = (String::new(), String::new());
-    let rc = sa::execute(&argv, &mut ctx, &mut |l: String| {
-        o.push_str(&l);
-        o.push('\n');
-    }, &mut er);
+    let rc = sa::execute(
+        &argv,
+        &mut ctx,
+        &mut |l: String| {
+            o.push_str(&l);
+            o.push('\n');
+        },
+        &mut er,
+    );
     (rc, o, er)
 }
 
@@ -450,12 +451,7 @@ fn consume_inexistente_da_erro() {
 
 const SLUG: &str = "proj-x-2026-11-11";
 
-fn avisar_com(
-    e: &Env,
-    b: &Wrap,
-    io: &mut FakeIo,
-    sp: Option<&Path>,
-) -> sa::ARes<String> {
+fn avisar_com(e: &Env, b: &Wrap, io: &mut FakeIo, sp: Option<&Path>) -> sa::ARes<String> {
     sa::avisar(
         SLUG,
         b,
@@ -471,7 +467,10 @@ fn avisar_envia_uma_linha_ao_painel_certo() {
     let e = Env::new();
     let (b, _) = lancado(&e);
     let mut io = io_livre();
-    assert_eq!(avisar_com(&e, &b, &mut io, Some(&e.sp())).unwrap(), "enviado");
+    assert_eq!(
+        avisar_com(&e, &b, &mut io, Some(&e.sp())).unwrap(),
+        "enviado"
+    );
     let (pane, texto) = &b.0.sent.borrow()[0];
     assert_eq!(pane, "7");
     assert!(!texto.contains('\n'));
@@ -494,7 +493,10 @@ fn avisar_resolve_pelo_titulo_se_o_pane_mudou() {
         .borrow_mut()
         .insert("12".into(), "michi proj".into());
     let mut io = io_livre();
-    assert_eq!(avisar_com(&e, &b, &mut io, Some(&e.sp())).unwrap(), "enviado");
+    assert_eq!(
+        avisar_com(&e, &b, &mut io, Some(&e.sp())).unwrap(),
+        "enviado"
+    );
     assert_eq!(b.0.sent.borrow()[0].0, "12");
 }
 
@@ -506,7 +508,10 @@ fn avisar_pane_reaproveitado_com_outro_titulo_nao_envia() {
         .borrow_mut()
         .insert("7".into(), "outra coisa".into());
     let mut io = io_livre();
-    assert_eq!(avisar_com(&e, &b, &mut io, Some(&e.sp())).unwrap(), "origem-ausente");
+    assert_eq!(
+        avisar_com(&e, &b, &mut io, Some(&e.sp())).unwrap(),
+        "origem-ausente"
+    );
     assert!(b.0.sent.borrow().is_empty());
     assert!(estado(&e, &sa::chave(SLUG))["aviso"]
         .as_str()
@@ -598,7 +603,10 @@ fn fechar_com_aviso_nao_repete() {
     let e = Env::new();
     let (b, _) = lancado(&e);
     let mut io = io_livre();
-    assert_eq!(avisar_com(&e, &b, &mut io, Some(&e.sp())).unwrap(), "enviado");
+    assert_eq!(
+        avisar_com(&e, &b, &mut io, Some(&e.sp())).unwrap(),
+        "enviado"
+    );
     b.0.sent.borrow_mut().clear();
     sa::fechar(
         SLUG,
@@ -695,7 +703,10 @@ fn manifesto_ignora_comentarios_e_valida() {
 
 fn lote_par(e: &Env, nome: &str) -> (String, String) {
     let (sp, s) = e.sp_pair(nome);
-    (sp.to_string_lossy().into_owned(), s.to_string_lossy().into_owned())
+    (
+        sp.to_string_lossy().into_owned(),
+        s.to_string_lossy().into_owned(),
+    )
 }
 
 #[test]
@@ -709,7 +720,16 @@ fn lote_um_de_cada_vez_e_espera_pelo_fim() {
         for k in ["sp-autor-a-2026", "sp-autor-b-2026"] {
             if let Ok(st) = pe::read_sp_of(&q, k, Some(&root)) {
                 if st["estado"] == "a-correr" {
-                    let _ = pe::transition(k, "done", None, Some(&q), Some(&root), None, false, &vec![]);
+                    let _ = pe::transition(
+                        k,
+                        "done",
+                        None,
+                        Some(&q),
+                        Some(&root),
+                        None,
+                        false,
+                        &vec![],
+                    );
                 }
             }
         }
@@ -792,7 +812,10 @@ fn lote_tempo_esgotado() {
         20,
     )
     .unwrap();
-    assert_eq!(res, vec![("a-2026".to_string(), "tempo-esgotado".to_string())]);
+    assert_eq!(
+        res,
+        vec![("a-2026".to_string(), "tempo-esgotado".to_string())]
+    );
 }
 
 #[test]
@@ -810,9 +833,27 @@ fn lote_sem_vaga_volta_a_tentar_ate_lancar() {
         esperas.push(0.0);
         if primeira {
             primeira = false;
-            let _ = pe::transition("s0", "done", None, Some(&q_outra), Some(&root), None, false, &vec![]);
+            let _ = pe::transition(
+                "s0",
+                "done",
+                None,
+                Some(&q_outra),
+                Some(&root),
+                None,
+                false,
+                &vec![],
+            );
         } else {
-            let _ = pe::transition("sp-autor-a-2026", "done", None, Some(&q), Some(&root), None, false, &vec![]);
+            let _ = pe::transition(
+                "sp-autor-a-2026",
+                "done",
+                None,
+                Some(&q),
+                Some(&root),
+                None,
+                false,
+                &vec![],
+            );
         }
     };
     let res = sa::lote(
@@ -874,7 +915,12 @@ fn cli_consume_rc0_e_apaga() {
 fn cli_consume_inexistente_rc1() {
     let e = Env::new();
     let f = Wrap(Rc::new(Fake::ok()));
-    let (rc, _, er) = run_cli(&e, &f, None, &["--consume", e.dir.path().join("nao.md").to_str().unwrap()]);
+    let (rc, _, er) = run_cli(
+        &e,
+        &f,
+        None,
+        &["--consume", e.dir.path().join("nao.md").to_str().unwrap()],
+    );
     assert_eq!(rc, 1);
     assert!(er.contains("erro: semente inexistente"));
 }
@@ -889,17 +935,34 @@ fn cli_lancar_rc0_rc2_rc1() {
         &e,
         &f,
         None,
-        &["--sp", sp.to_str().unwrap(), "--semente", sem.to_str().unwrap(), "--cwd", &e.cwd()],
+        &[
+            "--sp",
+            sp.to_str().unwrap(),
+            "--semente",
+            sem.to_str().unwrap(),
+            "--cwd",
+            &e.cwd(),
+        ],
     );
     assert_eq!(rc, 0);
-    assert_eq!(out.trim(), "sp-autor-proj-x-2026-11-11 · a-correr · m-teste");
+    assert_eq!(
+        out.trim(),
+        "sp-autor-proj-x-2026-11-11 · a-correr · m-teste"
+    );
 
     let f2 = Wrap(Rc::new(Fake::falha_envio()));
     let (rc, out, _) = run_cli(
         &e,
         &f2,
         None,
-        &["--sp", sp.to_str().unwrap(), "--semente", sem.to_str().unwrap(), "--cwd", &e.cwd()],
+        &[
+            "--sp",
+            sp.to_str().unwrap(),
+            "--semente",
+            sem.to_str().unwrap(),
+            "--cwd",
+            &e.cwd(),
+        ],
     );
     assert_eq!(rc, 1);
     assert!(out.contains("falhou"));
@@ -910,7 +973,14 @@ fn cli_lancar_rc0_rc2_rc1() {
         &e,
         &f3,
         None,
-        &["--sp", sp.to_str().unwrap(), "--semente", sem.to_str().unwrap(), "--cwd", &e.cwd()],
+        &[
+            "--sp",
+            sp.to_str().unwrap(),
+            "--semente",
+            sem.to_str().unwrap(),
+            "--cwd",
+            &e.cwd(),
+        ],
     );
     assert_eq!(rc, 2);
     assert!(out.contains("pendente"));
@@ -926,7 +996,12 @@ fn cli_sp_inexistente_sem_semente_e_args_ruins() {
         &e,
         &f,
         None,
-        &["--sp", e.dir.path().join("nao.md").to_str().unwrap(), "--semente", sem.to_str().unwrap()],
+        &[
+            "--sp",
+            e.dir.path().join("nao.md").to_str().unwrap(),
+            "--semente",
+            sem.to_str().unwrap(),
+        ],
     );
     assert_eq!(rc, 1);
     assert!(er.contains("erro: SP inexistente"));
@@ -948,10 +1023,20 @@ fn cli_dry_run_nao_abre() {
         &e,
         &f,
         None,
-        &["--sp", sp.to_str().unwrap(), "--semente", sem.to_str().unwrap(), "--cwd", "/x", "--dry-run"],
+        &[
+            "--sp",
+            sp.to_str().unwrap(),
+            "--semente",
+            sem.to_str().unwrap(),
+            "--cwd",
+            "/x",
+            "--dry-run",
+        ],
     );
     assert_eq!(rc, 0);
-    assert!(out.starts_with("sp-autor proj-x-2026-11-11 · claude --model m-teste --effort low · /x\n"));
+    assert!(
+        out.starts_with("sp-autor proj-x-2026-11-11 · claude --model m-teste --effort low · /x\n")
+    );
     assert!(out.contains("--consume") && out.contains("--avisar"));
     assert!(f.0.opened.borrow().is_empty());
 }
@@ -964,7 +1049,15 @@ fn cli_modelos_inexistente_rc1() {
         &e,
         &f,
         None,
-        &["--sp", e.sp().to_str().unwrap(), "--semente", e.semente().to_str().unwrap(), "--modelos", e.dir.path().join("nao.json").to_str().unwrap(), "--dry-run"],
+        &[
+            "--sp",
+            e.sp().to_str().unwrap(),
+            "--semente",
+            e.semente().to_str().unwrap(),
+            "--modelos",
+            e.dir.path().join("nao.json").to_str().unwrap(),
+            "--dry-run",
+        ],
     );
     assert_eq!(rc, 1);
     assert!(er.starts_with("erro:"));
@@ -1003,7 +1096,14 @@ fn cli_fechar_nada_papel_e_backend_morto() {
         &e,
         &f2,
         None,
-        &["--sp", sp.to_str().unwrap(), "--semente", sem.to_str().unwrap(), "--cwd", &e.cwd()],
+        &[
+            "--sp",
+            sp.to_str().unwrap(),
+            "--semente",
+            sem.to_str().unwrap(),
+            "--cwd",
+            &e.cwd(),
+        ],
     );
     let (rc, _, er) = run_cli(&e, &f2, Some(LIVRE), &["--fechar", SLUG]);
     assert_eq!(rc, 1);
@@ -1020,7 +1120,14 @@ fn cli_fechar_depois_de_lancar_fecha_o_pane() {
         &e,
         &f,
         None,
-        &["--sp", sp.to_str().unwrap(), "--semente", sem.to_str().unwrap(), "--cwd", &e.cwd()],
+        &[
+            "--sp",
+            sp.to_str().unwrap(),
+            "--semente",
+            sem.to_str().unwrap(),
+            "--cwd",
+            &e.cwd(),
+        ],
     );
     let (rc, out, _) = run_cli(&e, &f, Some(LIVRE), &["--fechar", SLUG]);
     assert_eq!(rc, 0);
@@ -1036,7 +1143,11 @@ fn cli_lote_dry_run_e_manifesto_invalido() {
     let sem = e.semente();
     std::fs::write(
         &m,
-        format!("a-1.md|{}\n\n# x\nb-2.md|{}\n", sem.display(), sem.display()),
+        format!(
+            "a-1.md|{}\n\n# x\nb-2.md|{}\n",
+            sem.display(),
+            sem.display()
+        ),
     )
     .unwrap();
     let (rc, out, _) = run_cli(&e, &f, None, &["--lote", m.to_str().unwrap(), "--dry-run"]);
@@ -1122,10 +1233,7 @@ fn cwd_defito_e_a_raiz_do_vault_e_nao_o_current_dir() {
     assert_eq!(raiz, vault);
     let ctx = sa::ctx_padrao(&raiz);
     assert_eq!(Path::new(&ctx.cwd), vault);
-    assert_ne!(
-        ctx.cwd,
-        std::env::current_dir().unwrap().to_string_lossy()
-    );
+    assert_ne!(ctx.cwd, std::env::current_dir().unwrap().to_string_lossy());
 }
 
 #[test]
@@ -1143,11 +1251,7 @@ fn cli_lote_tempo_esgotado_rc1() {
     let f = Wrap(Rc::new(Fake::ok()));
     let (sp, s) = e.sp_pair("a-2026");
     let m = e.dir.path().join("m.txt");
-    std::fs::write(
-        &m,
-        format!("{}|{}\n", sp.display(), s.display()),
-    )
-    .unwrap();
+    std::fs::write(&m, format!("{}|{}\n", sp.display(), s.display())).unwrap();
     let (rc, out, _) = run_cli(
         &e,
         &f,

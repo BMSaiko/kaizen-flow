@@ -23,12 +23,14 @@ test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => 
   assert.match(r.stderr, /desconhecido/);
 });
 
-test("init instala os scripts de term (painel_backend, open-doc, wez-layouts)", () => {
+test("init instala os recursos de term (wez-layouts, driver) e nenhum .py", () => {
   const d = mkTmp("kaizen-term-");
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
-  for (const f of ["painel_backend.py", "open-doc.py", "wez-layouts/dev.json"]) {
+  for (const f of ["wez-layouts/dev.json", "ds_verify_driver.js"]) {
     assert.ok(fs.existsSync(path.join(d, "scripts", f)), f);
   }
+  const pys = fs.readdirSync(path.join(d, "scripts")).filter((f) => f.endsWith(".py"));
+  assert.deepStrictEqual(pys, []);
 });
 
 test("term ls num projeto limpo: rc 0, sem SPs, --json devolve []", () => {

@@ -1,5 +1,7 @@
 # Latência dos hooks: `.py` vs `kf` (baseline)
 
+> Histórico: o python-zero (SP `kaizenflow-nativo-python-zero-2026-11-29`) removeu todos os `.py`; a seleção por `KF_RS` descrita abaixo já não existe — os hooks chamam `kf` direto.
+
 Medido com `core/scripts/kf-bench.py` (N=100, 3 de aquecimento, mediana e p95 em ms, wall time do processo, Linux, Python 3.1x, `kf` em release).
 
 ## Baseline (antes de ligar o Rust)

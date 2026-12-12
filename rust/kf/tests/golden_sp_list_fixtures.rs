@@ -22,7 +22,11 @@ fn casos_golden_suficientes() {
         return;
     }
     let casos = casos_golden();
-    assert!(casos.len() >= 2, "esperava >=2 casos com golden, {}", casos.len());
+    assert!(
+        casos.len() >= 2,
+        "esperava >=2 casos com golden, {}",
+        casos.len()
+    );
 }
 
 #[test]
@@ -47,8 +51,10 @@ fn cwd_em_subdiretorio_da_mesma_saida_que_sem_cwd() {
         return;
     }
     let kf = env!("CARGO_BIN_EXE_kf").to_string();
-    let por_nome: std::collections::HashMap<String, kf_parity::Caso> =
-        casos_golden().into_iter().map(|c| (c.name.clone(), c)).collect();
+    let por_nome: std::collections::HashMap<String, kf_parity::Caso> = casos_golden()
+        .into_iter()
+        .map(|c| (c.name.clone(), c))
+        .collect();
     let sem = {
         let mut c = por_nome.get("017-sem-root-marcador").expect("017").clone();
         c.golden = None;

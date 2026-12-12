@@ -989,12 +989,23 @@ pub mod tests {
 
     #[test]
     fn with_no_auto_start_policy() {
-        let base: Vec<String> = ["wezterm", "cli", "list", "--format", "json"].map(s).to_vec();
+        let base: Vec<String> = ["wezterm", "cli", "list", "--format", "json"]
+            .map(s)
+            .to_vec();
         assert_eq!(
             with_no_auto_start(&base),
-            ["wezterm", "cli", "--no-auto-start", "list", "--format", "json"]
+            [
+                "wezterm",
+                "cli",
+                "--no-auto-start",
+                "list",
+                "--format",
+                "json"
+            ]
         );
-        let already: Vec<String> = ["wezterm", "cli", "--no-auto-start", "list"].map(s).to_vec();
+        let already: Vec<String> = ["wezterm", "cli", "--no-auto-start", "list"]
+            .map(s)
+            .to_vec();
         assert_eq!(with_no_auto_start(&already), already);
         let tmux: Vec<String> = ["tmux", "list-panes"].map(s).to_vec();
         assert_eq!(with_no_auto_start(&tmux), tmux);
@@ -1006,7 +1017,9 @@ pub mod tests {
 
     #[test]
     fn cli_message_formatters() {
-        let argv: Vec<String> = ["wezterm", "cli", "list", "--format", "json"].map(s).to_vec();
+        let argv: Vec<String> = ["wezterm", "cli", "list", "--format", "json"]
+            .map(s)
+            .to_vec();
         assert_eq!(timeout_msg(&argv), "wezterm cli list não respondeu em 10s");
         let t: Vec<String> = ["tmux", "list-panes", "-a", "-F", "x"].map(s).to_vec();
         assert_eq!(

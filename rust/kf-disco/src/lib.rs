@@ -618,6 +618,20 @@ mod tests {
     }
 
     #[test]
+    fn falha_na_escrita_nao_deixa_estado_parcial_e_retry_limpo() {
+        let d = tmp("falha-escrita");
+        let p = d.join("a.json");
+        guardar(&p, &json!({"v": 1})).unwrap();
+        std::fs::remove_file(&p).unwrap();
+        std::fs::create_dir(&p).unwrap();
+        assert!(guardar(&p, &json!({"v": 2})).is_err());
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+        std::fs::remove_dir(&p).unwrap();
+        guardar(&p, &json!({"v": 3})).unwrap();
+        assert_eq!(ler_json(&p).unwrap()["v"], json!(3));
+    }
+
+    #[test]
     fn ler_json_tolerante() {
         let d = tmp("ler");
         assert_eq!(ler_json(&d.join("nada.json")), None);

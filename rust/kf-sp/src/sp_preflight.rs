@@ -224,15 +224,6 @@ fn tool_problems(which: &dyn Fn(&str) -> bool) -> Vec<Problem> {
             "instalar o git (https://git-scm.com) e abrir um terminal novo".into(),
         ));
     }
-    if !["python3", "python", "py"].iter().any(|n| which(n)) {
-        problems.push(Problem::new(
-            "EC-045",
-            "erro",
-            "Python não está no PATH".into(),
-            "os scripts do kaizen-flow correm em Python 3",
-            "instalar o Python 3 (https://python.org) e abrir um terminal novo".into(),
-        ));
-    }
     problems
 }
 
@@ -1017,14 +1008,6 @@ mod tests {
         let p = diag_with(&e.repo, None, false, &|n| n != "git", None).unwrap();
         assert_eq!(ecs(&p), ["EC-045"]);
         assert!(p[0].what.contains("git"));
-    }
-
-    #[test]
-    fn missing_python_is_ec_045() {
-        let e = env("nopy");
-        let p = diag_with(&e.repo, None, false, &|n| n == "git", None).unwrap();
-        assert_eq!(ecs(&p), ["EC-045"]);
-        assert!(p[0].what.contains("Python"));
     }
 
     #[test]

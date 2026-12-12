@@ -39,7 +39,12 @@ fn parse_dt(valor: &str) -> Result<Option<DateTime<Utc>>, Erro> {
     if let Ok(dt) = DateTime::parse_from_rfc3339(&v) {
         return Ok(Some(dt.with_timezone(&Utc)));
     }
-    for fmt in ["%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S%.f"] {
+    for fmt in [
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M:%S%.f",
+    ] {
         if let Ok(dt) = NaiveDateTime::parse_from_str(&v, fmt) {
             return Ok(Some(dt.and_utc()));
         }
@@ -74,10 +79,7 @@ pub fn linha(
     };
     let ini = parse_dt(&campo(&fm, "created"))?;
     let horas = match ini {
-        Some(ini) => format!(
-            "{:.1}",
-            (fim - ini).num_milliseconds() as f64 / 3_600_000.0
-        ),
+        Some(ini) => format!("{:.1}", (fim - ini).num_milliseconds() as f64 / 3_600_000.0),
         None => "n/d".to_string(),
     };
     static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
@@ -118,9 +120,7 @@ pub fn registar(
         if sp_path.is_absolute() {
             sp_path.to_path_buf()
         } else {
-            std::env::current_dir()
-                .unwrap_or_default()
-                .join(sp_path)
+            std::env::current_dir().unwrap_or_default().join(sp_path)
         }
     });
     let base = resolvido
@@ -186,7 +186,8 @@ pub fn linhas_reflect(slug: &str, cost: Option<f64>, prev: &[f64]) -> Vec<String
     let mut out = vec![
         format!(
             "custo {slug}: {} (- = sem transcripts, não é zero)",
-            cost.map(|c| format!("{c:.2} USD")).unwrap_or_else(|| "-".to_string())
+            cost.map(|c| format!("{c:.2} USD"))
+                .unwrap_or_else(|| "-".to_string())
         ),
         match mediana {
             Some(m) => format!("mediana dos anteriores: {m:.2} USD (n={})", prev.len()),
@@ -203,7 +204,11 @@ pub fn linhas_reflect(slug: &str, cost: Option<f64>, prev: &[f64]) -> Vec<String
     out
 }
 
-fn reflect(sp_arg: &str, custos: &HashMap<String, f64>, table_text: &str) -> Result<Vec<String>, Erro> {
+fn reflect(
+    sp_arg: &str,
+    custos: &HashMap<String, f64>,
+    table_text: &str,
+) -> Result<Vec<String>, Erro> {
     let p = Path::new(sp_arg);
     let stem = p
         .file_stem()
@@ -282,7 +287,8 @@ mod tests {
         std::fs::create_dir_all(raiz.join("sub/profundo")).unwrap();
         assert_eq!(tabela_reflect(&raiz.join("sub/profundo")), raiz.join(REL));
         assert_eq!(tabela_reflect(&raiz), raiz.join(REL));
-        let sem = std::env::temp_dir().join(format!("kf-metricas-tabela-sem-{}", std::process::id()));
+        let sem =
+            std::env::temp_dir().join(format!("kf-metricas-tabela-sem-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&sem);
         std::fs::create_dir_all(&sem).unwrap();
         assert_eq!(tabela_reflect(&sem), sem.join(REL));
@@ -317,5 +323,4 @@ mod tests {
         let out = linhas_reflect("novo", Some(0.0), &[]);
         assert!(out[0].starts_with("custo novo: -"));
     }
-
 }

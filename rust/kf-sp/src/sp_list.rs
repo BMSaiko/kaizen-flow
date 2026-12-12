@@ -1068,7 +1068,10 @@ mod tests {
     use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
 
     fn ctx_fixo() -> Ctx {
-        Ctx { hoje: HOJE, cor: false }
+        Ctx {
+            hoje: HOJE,
+            cor: false,
+        }
     }
 
     fn sp_files(base: &Path) {
