@@ -25,7 +25,7 @@ fn casos() -> Vec<kf_parity::Caso> {
 }
 
 fn grupo(nome: &str) -> &'static str {
-    let resto = nome.splitn(2, '-').nth(1).unwrap_or("");
+    let resto = nome.split_once('-').map(|x| x.1).unwrap_or("");
     let mut melhor = "";
     for g in GRUPOS {
         if (resto == g || resto.starts_with(&format!("{g}-"))) && g.len() > melhor.len() {
@@ -204,7 +204,7 @@ fn golden_tem_o_envelope_completo() {
     }
     for entrada in std::fs::read_dir(fixtures()).unwrap() {
         let caminho = entrada.unwrap().path();
-        if !caminho.extension().map_or(false, |e| e == "json") {
+        if !caminho.extension().is_some_and(|e| e == "json") {
             continue;
         }
         let bruto: serde_json::Value =

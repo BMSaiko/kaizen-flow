@@ -8,7 +8,7 @@ use std::time::Duration;
 
 const GATES: [&str; 4] = [
     "npm test",
-    "python -m ruff check .",
+    "cargo clippy --manifest-path rust/Cargo.toml -- -D warnings",
     "node bin/kaizen.js audit",
     "node bin/kaizen.js catalog",
 ];

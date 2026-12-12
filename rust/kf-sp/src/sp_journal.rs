@@ -597,6 +597,41 @@ mod tests {
     }
 
     #[test]
+    fn checkpoint_write_is_atomic_and_never_partial() {
+        let t = tmp("atomico-checkpoint");
+        for i in 0..10 {
+            write_checkpoint(&t, "sp-a", Some("da"), Some(&i.to_string()), None).unwrap();
+            let (state, _journal) = paths(&t, "sp-a");
+            let v = kf_disco::ler_json(&state).expect("checkpoint sempre JSON válido");
+            assert_eq!(v["fase"], json!("da"));
+            assert_eq!(v["interrompido"], json!(false));
+            let dir = state.parent().unwrap();
+            for e in std::fs::read_dir(dir).unwrap() {
+                let nome = e.unwrap().file_name().to_string_lossy().into_owned();
+                assert!(!nome.ends_with(".tmp"), "tmp por limpar: {nome}");
+            }
+        }
+        assert_eq!(
+            std::fs::read_dir(t.join(".kaizen").join("estado"))
+                .unwrap()
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn begin_grava_checkpoint_com_fase_passo_e_interrompido_falso() {
+        let t = tmp("begin-checkpoint");
+        begin(&t, "sp-b", "gates", "g1", false).unwrap();
+        let (state, journal) = paths(&t, "sp-b");
+        assert!(journal.exists());
+        let v = kf_disco::ler_json(&state).unwrap();
+        assert_eq!(v["fase"], json!("gates"));
+        assert_eq!(v["passo"], json!("g1"));
+        assert_eq!(v["interrompido"], json!(false));
+    }
+
+    #[test]
     fn begin_without_finish_is_interrupted() {
         let d = tmp("interrupted");
         begin(&d, "s", "da", "p1", true).unwrap();

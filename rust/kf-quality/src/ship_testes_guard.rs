@@ -233,3 +233,72 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         0,
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mapa(pares: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pares
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn is_teste_segue_as_convencoes() {
+        for p in [
+            "tests/a.test.js",
+            "core/scripts/test_x.py",
+            "x_test.py",
+            "src/a.spec.ts",
+            "tests/helpers/h.js",
+        ] {
+            assert!(is_teste(p), "{p}");
+        }
+        for p in ["core/scripts/x.py", "README.md", "src/latest.js"] {
+            assert!(!is_teste(p), "{p}");
+        }
+    }
+
+    #[test]
+    fn contar_asserts_conta_linhas_com_assert() {
+        let txt = "assert x\n    assert y == 1\nexpect(a).toBe(1)\nassert.equal(a, b)\nself.assertEqual(a, b)\nprint(1)\n";
+        assert_eq!(contar_asserts(txt), 5);
+    }
+
+    #[test]
+    fn teste_apagado_e_violacao() {
+        let antes = mapa(&[("tests/a.test.js", "expect(1)")]);
+        let v = verificar(&antes, &mapa(&[]), None);
+        assert_eq!(v.len(), 1);
+        assert!(v[0].contains("apagado"));
+    }
+
+    #[test]
+    fn asserts_removidos_sao_violacao() {
+        let antes = mapa(&[("tests/test_a.py", "assert 1\nassert 2\n")]);
+        let depois = mapa(&[("tests/test_a.py", "assert 1\n")]);
+        let v = verificar(&antes, &depois, None);
+        assert_eq!(v.len(), 1);
+        assert!(v[0].contains("2 → 1"));
+    }
+
+    #[test]
+    fn testes_e_asserts_novos_sao_livres() {
+        assert!(verificar(&mapa(&[]), &mapa(&[("tests/test_n.py", "assert 1")]), None).is_empty());
+        let antes = mapa(&[("tests/test_a.py", "assert 1")]);
+        let depois = mapa(&[("tests/test_a.py", "assert 1\nassert 2")]);
+        assert!(verificar(&antes, &depois, None).is_empty());
+        assert!(verificar(&mapa(&[("src/a.py", "x=1")]), &mapa(&[]), None).is_empty());
+    }
+
+    #[test]
+    fn aposentados_exime_apagado_e_minimo() {
+        let antes = mapa(&[("tests/test_a.py", "assert 1\nassert 2\n")]);
+        let ap = ler_aposentados("tests/test_a.py = 1\n");
+        assert!(verificar(&antes, &mapa(&[]), Some(&ap)).is_empty());
+        let ap2 = ler_aposentados("tests/test_a.py\n");
+        assert!(verificar(&antes, &mapa(&[]), Some(&ap2)).is_empty());
+    }
+}

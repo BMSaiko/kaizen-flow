@@ -888,12 +888,29 @@ mod testes {
     fn png(w: u32, h: u32, cor: [u8; 3]) -> Vec<u8> {
         let mut raw = Vec::new();
         for _ in 0..h {
-            raw.push(0);
+            raw.extend_from_slice(&[0]);
             for _ in 0..w {
                 raw.extend_from_slice(&cor);
             }
         }
         png_com_raw(w, h, &raw)
+    }
+
+    #[test]
+    fn verify_sem_browser_rc3_nunca_verde() {
+        let d = std::env::temp_dir().join(format!("kf-ds-nobrowser-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("kaizen.config.json"),
+            r#"{"design": {"url": "http://127.0.0.1:9/", "rotas": ["/"]}}"#,
+        )
+        .unwrap();
+        let (out, err, rc) = run_verify(&["--dir".into(), d.to_string_lossy().into()]);
+        assert_eq!(rc, 3, "sem browser nunca sai verde: out={out} err={err}");
+        assert!(out.is_empty(), "nunca há saída de sucesso: {out}");
+        assert!(err.contains("aviso"), "aviso esperado no stderr: {err}");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -929,7 +946,7 @@ mod testes {
         let avg_raw = [0u8, 10, 20, 30, 5, 5, 1, 3, 3, 0, 0, 0, 0, 0];
         let avg = png_com_raw(2, 2, &avg_raw);
         let (_, _, _, linhas) = decodificar(&avg).unwrap();
-        assert_eq!(linhas[1][0], (10 + 0) / 2 + 3);
+        assert_eq!(linhas[1][0], 10 / 2 + 3);
     }
 
     #[test]

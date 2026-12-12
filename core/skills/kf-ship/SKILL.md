@@ -38,4 +38,4 @@ Merge negado pelo harness (classificador do modo auto ou permissão recusada), m
 - Nunca editar testes existentes para remover asserts ou apagar testes (a guarda falha).
 - Nunca `Co-Authored-By` nem «Generated with» em commits ou PRs.
 
-Testes: `python -m pytest scripts/test_kf_ship_testes_guard.py core/scripts/test_pr_fechar_cli.py -q`.
+Testes: `cargo test -p kf-quality ship_testes_guard` e `cargo test -p kf-pr run_characterization`.

@@ -152,3 +152,24 @@ core/scripts/test_kf_sp_list_parity.py  # portado: rust/kf/tests/golden_sp_list_
 core/scripts/test_kf_context_budget_parity.py  # portado: runner golden em kf-parity + rust/kf/tests/golden_context_budget.rs (7 fixtures)
 core/scripts/test_parity.py  # portado: kf-parity 20 testes + kf-test::env_guard 4 + rust/kf/tests/parity_entrypoint.rs (25 >= 22 py); parity.py fica como infra
 core/scripts/test_kf_rust_metricas.py  # kf_rust_metricas.py apagado (python-zero, ADR 0014 §4): instrumento de medição da migração, sem porta Rust
+# remoção python-zero (SP kaizenflow-nativo-python-zero-2026-11-29): .py apagados, cobertos pela suite Rust (cargo test)
+core/scripts/test_handoff_pane.py  # coberto por kf-orq (pane_backend.rs) e testes Rust do handoff_pane
+core/scripts/test_herdr_spike_agent.py  # coberto por kf-orq (herdr_spike.rs)
+core/scripts/test_kaizen_loader.py  # ficheiro passou a dono do vault; sem equivalente no repo
+core/scripts/test_kf_bench.py  # latência/bench cobertos pela suite Rust (kf-1000x)
+core/scripts/test_kf_bin_fresco.py  # binário fresco coberto pela suite Rust
+core/scripts/test_kf_ds_verify_parity.py  # paridade removida: política zero .py
+core/scripts/test_kf_herdr_spike_parity.py  # paridade removida: política zero .py
+core/scripts/test_kf_open_doc_parity.py  # paridade removida: política zero .py
+core/scripts/test_kf_quality.py  # coberto por kf-quality (cargo test)
+core/scripts/test_kf_quality_parity.py  # paridade removida: política zero .py
+core/scripts/test_kf_rust_latencia.py  # latência coberta por kf-1000x (cargo test)
+core/scripts/test_kf_ship_testes_guard.py  # coberto por kf-quality (ship_testes_guard.rs)
+core/scripts/test_kf_sp_move.py  # coberto por kf-orq (sp_move.rs)
+core/scripts/test_open_doc.py  # coberto por kf-core::open_doc e kf/tests/golden_doc.rs
+core/scripts/test_pr_fechar_cli.py  # coberto por kf-pr (run_characterization.rs)
+core/scripts/test_rust_migracao.py  # coberto por kf-quality (tests/rust_migracao.rs)
+core/scripts/test_sp_estado_cli.py  # coberto por kf-sp (cargo test)
+core/scripts/test_sp_resume_cli.py  # coberto por kf-sp (cargo test)
+core/scripts/test_sp_validate_hook.py  # coberto por kf-sp (cargo test)
+rust/kf-quality/tests/rust_migracao.rs = 14  # reescrita na política zero .py (SP python-zero): 15 → 14 asserts, cobertura mantida

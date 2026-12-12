@@ -13,7 +13,6 @@ fn dir_tempo(sufixo: &str) -> PathBuf {
 fn registar_escreve_jsonl_com_os_campos_do_contrato() {
     let dir = dir_tempo("rs");
     let log = dir.join("errors.jsonl");
-    let args = vec!["--model".to_string(), "x".to_string()];
     assert!(register_at(
         &log,
         "sp-y",
