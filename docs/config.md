@@ -20,7 +20,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | `docsRoot` | `knowledge/projects` | `doc-list.py`, `doc-move.py` (DR/DP documents) |
 | `reportsDir` | `reports/usage` | `kaizen report` |
 | `sources` | `["claude", "codex"]` | `kaizen usage`, `kaizen report` |
-| `prices` | bundled `usage/prices.json` | cost calculation |
+| `prices` | bundled prices file (`rust/kf-usage/prices.json`) | cost calculation |
 | `test.cmd` | detected by `init` | command that runs the target project's tests (see below) |
 | `painelBackend` | `auto` | `sp-handoff --spawn`: where the new session runs (see below) |
 | `qualidade` | `{"coberturaDiff": 85}` | `kf sp-cobertura-diff`: minimum % coverage of the lines a diff adds (0-100; invalid falls back to 85). Also the quality profile (see below) |

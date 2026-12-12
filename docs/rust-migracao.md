@@ -99,6 +99,21 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_progresso.py` | rust | 1582fa27a421f2de3e48a698929d29485293373724f1149fdb9aed2645e3f16d | portado em `kf-orq::sp_progresso` (10 testes + EC-037 UTF-8); `.py` removido |
 | `wez.py` | rust | 2bbf6a7d23d1820389db9d4413179a62951e906c38fab67e2c2e84bc8daebc1b | portado em `kf wez` (módulo `kf-vault::cmd::wez`; runner `Sys` injetável; golden congelado do Python em 94 casos cargo: pane, send, read, layout, cfg; os 63 testes de `test_wez.py` cobertos); `.py` removido; layouts em `core/scripts/wez-layouts/` |
 
+## Fora de core/scripts
+
+SP `kaizenflow-rust-fora-de-scripts-2026-11-30`: os `.py` fora de `core/scripts` (gate python-zero) com decisão por ficheiro.
+
+| Ficheiro | Decisão | Nota |
+|---|---|---|
+| `catalog/kf_catalogo.py` + `tests/test_kf_catalogo.py` | porta | `kf-catalog` (`kf catalog`), PR #384/#381; removidos antes deste SP |
+| `usage/kaizen_usage.py` | porta | crate `kf-usage` (`kf usage\|report`); paridade py↔kf byte a byte (28 casos: stdout/rc/stderr, warnings, `n/a`, rc 2); `.py` removido após CI verde |
+| `usage/prices.json` | movido | embutido no crate via `include_str!` (`rust/kf-usage/prices.json`); `--prices` e a config `prices` mantêm-se |
+| `tests/test_usage.py` + `tests/test_usage_hardening.py` | portados | `rust/kf-usage/tests/{usage,hardening}.rs` (26 testes cargo); removidos |
+| `docs/assets/build-diagrams.py` | removido | assets SVG versionados e o CI não os regenera; `CONTRIBUTING.md` passa a indicar edição direta dos SVG |
+| `tests/test_orfaos.py` | portado | `rust/kf-quality/tests/orfaos.rs` (candidatos, ficheiros, regex de chamador, isenção `OBSOLETO`); removido |
+
+Divergências aceites do `kaizen_usage.py`: textos de erro do argparse vs as mensagens do Rust (rc e prefixos iguais); formatos de timestamp exóticos que o `fromisoformat` aceita e o parser Rust não; ordenação de ficheiros glob — Python é arbitrária (ordem do `scandir`) e o Rust ordena por nome, pelo que empates de timestamp podem trocar linhas de tabelas empatadas.
+
 ## Divergências conhecidas
 
 - `sp-autor --avisar`: se o `send` do backend falhar com exceção, o `.py` propagava e o `main` imprimia «aviso falhou (ignorado)» em stderr; o Rust (`kf-vault::cmd::sp_autor`) trata o erro como send-falso e deposita na caixa (`aviso: caixa`) — comportamento novo defensável, sem exceção.
