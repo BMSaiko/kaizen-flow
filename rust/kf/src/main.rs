@@ -402,10 +402,18 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("search") => {
-            let (out, err, rc) = kf_search::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
+            let bin = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.join("kf-search")))
+                .filter(|p| p.is_file())
+                .unwrap_or_else(|| std::path::PathBuf::from("kf-search"));
+            match std::process::Command::new(bin).args(&args[1..]).status() {
+                Ok(status) => ExitCode::from(status.code().unwrap_or(1) as u8),
+                Err(e) => {
+                    eprintln!("kf search: cannot run kf-search: {e}");
+                    ExitCode::from(127)
+                }
+            }
         }
         Some("1000x") => {
             let (out, err, rc) = kf_1000x::run(&args[1..]);

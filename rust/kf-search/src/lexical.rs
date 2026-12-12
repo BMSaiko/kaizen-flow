@@ -12,6 +12,7 @@ const MIN_TERM: usize = 3;
 
 pub struct Doc {
     pub path: String,
+    pub text: String,
     pub folded: String,
     pub words: usize,
 }
@@ -22,6 +23,7 @@ impl Doc {
         let words = folded.split_whitespace().count();
         Doc {
             path: path.to_string(),
+            text: text.to_string(),
             folded,
             words,
         }

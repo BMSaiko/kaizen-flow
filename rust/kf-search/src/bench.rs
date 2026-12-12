@@ -1,10 +1,13 @@
+use crate::embed::{Bge, Embed};
 use crate::lexical::{rank, rank_bm25, stems, Doc};
+use crate::semantic::{fuse, rank_semantic};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const SKIP_DIRS: &[&str] = &["node_modules", "target"];
 const DEFAULT_K: usize = 5;
 const DEFAULT_THRESHOLD: f64 = 10.0;
+pub const DEFAULT_CHUNKS: usize = 3;
 
 #[derive(Debug, Clone)]
 pub struct Question {
@@ -18,6 +21,8 @@ pub struct Outcome {
     pub id: u64,
     pub grep_rank: Option<usize>,
     pub bm25_rank: Option<usize>,
+    pub semantic_rank: Option<usize>,
+    pub hybrid_rank: Option<usize>,
 }
 
 impl Outcome {
@@ -35,6 +40,7 @@ pub struct Report {
     pub k: usize,
     pub threshold: f64,
     pub docs: usize,
+    pub semantic: bool,
     pub outcomes: Vec<Outcome>,
 }
 
@@ -52,6 +58,36 @@ impl Report {
 
     pub fn bm25_failures(&self) -> usize {
         self.outcomes.iter().filter(|o| !o.bm25_passed()).count()
+    }
+
+    pub fn semantic_failures(&self) -> usize {
+        self.outcomes
+            .iter()
+            .filter(|o| o.semantic_rank.is_none())
+            .count()
+    }
+
+    pub fn hybrid_failures(&self) -> usize {
+        self.outcomes
+            .iter()
+            .filter(|o| o.hybrid_rank.is_none())
+            .count()
+    }
+
+    pub fn semantic_failure_rate(&self) -> f64 {
+        self.rate(self.semantic_failures())
+    }
+
+    pub fn hybrid_failure_rate(&self) -> f64 {
+        self.rate(self.hybrid_failures())
+    }
+
+    pub fn semantic_beats_bm25(&self) -> bool {
+        self.semantic && self.semantic_failures() < self.bm25_failures()
+    }
+
+    pub fn hybrid_beats_bm25(&self) -> bool {
+        self.semantic && self.hybrid_failures() < self.bm25_failures()
     }
 
     pub fn grep_failure_rate(&self) -> f64 {
@@ -73,14 +109,29 @@ impl Report {
     pub fn render(&self) -> String {
         let fmt = |r: Option<usize>| r.map_or("-".to_string(), |r| r.to_string());
         let mut out = String::new();
-        out.push_str("id  grep  bm25\n");
+        if self.semantic {
+            out.push_str("id  grep  bm25  sem   hybrid\n");
+        } else {
+            out.push_str("id  grep  bm25\n");
+        }
         for o in &self.outcomes {
-            out.push_str(&format!(
-                "{:<3} {:<5} {}\n",
-                o.id,
-                fmt(o.grep_rank),
-                fmt(o.bm25_rank)
-            ));
+            if self.semantic {
+                out.push_str(&format!(
+                    "{:<3} {:<5} {:<5} {:<5} {}\n",
+                    o.id,
+                    fmt(o.grep_rank),
+                    fmt(o.bm25_rank),
+                    fmt(o.semantic_rank),
+                    fmt(o.hybrid_rank)
+                ));
+            } else {
+                out.push_str(&format!(
+                    "{:<3} {:<5} {}\n",
+                    o.id,
+                    fmt(o.grep_rank),
+                    fmt(o.bm25_rank)
+                ));
+            }
         }
         out.push_str(&format!(
             "docs {} · questions {} · k {} · grep_failure_rate {:.1}% · bm25_failure_rate {:.1}% · threshold {:.1}% · decision {} (on bm25)\n",
@@ -92,6 +143,20 @@ impl Report {
             self.threshold,
             self.decision()
         ));
+        if self.semantic {
+            out.push_str(&format!(
+                "semantic_failure_rate {:.1}% · hybrid_failure_rate {:.1}% · recall@{} grep {:.1}% bm25 {:.1}% semantic {:.1}% hybrid {:.1}% · semantic_beats_bm25 {} · hybrid_beats_bm25 {}\n",
+                self.semantic_failure_rate(),
+                self.hybrid_failure_rate(),
+                self.k,
+                100.0 - self.grep_failure_rate(),
+                100.0 - self.bm25_failure_rate(),
+                100.0 - self.semantic_failure_rate(),
+                100.0 - self.hybrid_failure_rate(),
+                self.semantic_beats_bm25(),
+                self.hybrid_beats_bm25()
+            ));
+        }
         out
     }
 }
@@ -163,53 +228,97 @@ fn collect(dir: &Path, root: &Path, skip: &Path, docs: &mut Vec<Doc>) {
     }
 }
 
-pub fn load_docs(root: &Path, skip: &Path) -> Vec<Doc> {
+pub(crate) fn load_docs(root: &Path, skip: &Path) -> Vec<Doc> {
     let mut docs = Vec::new();
     collect(root, root, skip, &mut docs);
     docs
 }
 
-pub fn evaluate(questions: &[Question], docs: &[Doc], k: usize, threshold: f64) -> Report {
-    let outcomes = questions
-        .iter()
-        .map(|q| {
-            let terms = stems(&q.text);
-            let position = |hits: Vec<crate::lexical::Hit>| {
-                hits.iter()
-                    .position(|h| q.expected.iter().any(|e| e == &h.path))
-                    .map(|p| p + 1)
-            };
-            Outcome {
-                id: q.id,
-                grep_rank: position(rank(&terms, docs, k)),
-                bm25_rank: position(rank_bm25(&terms, docs, k)),
+pub struct Semantic<'a> {
+    pub embedder: &'a mut dyn Embed,
+    pub vectors: &'a [(String, Vec<f32>)],
+}
+
+const FUSION_DEPTH: usize = 50;
+
+pub fn evaluate(
+    questions: &[Question],
+    docs: &[Doc],
+    k: usize,
+    threshold: f64,
+    mut semantic: Option<Semantic>,
+) -> Result<Report, String> {
+    let mut outcomes = Vec::new();
+    for q in questions {
+        let terms = stems(&q.text);
+        let position = |paths: Vec<String>| {
+            paths
+                .iter()
+                .position(|p| q.expected.iter().any(|e| e == p))
+                .map(|p| p + 1)
+        };
+        let paths = |hits: Vec<crate::lexical::Hit>| -> Vec<String> {
+            hits.into_iter().map(|h| h.path).collect()
+        };
+        let (semantic_rank, hybrid_rank) = match semantic.as_mut() {
+            Some(s) => {
+                let query = s
+                    .embedder
+                    .embed(std::slice::from_ref(&q.text))?
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| "embedder returned no vector".to_string())?;
+                let sem = rank_semantic(&query, s.vectors, FUSION_DEPTH);
+                let lex = paths(rank_bm25(&terms, docs, FUSION_DEPTH));
+                let hybrid = fuse(&[lex, sem.clone()], k);
+                let mut sem_k = sem;
+                sem_k.truncate(k);
+                (position(sem_k), position(hybrid))
             }
-        })
-        .collect();
-    Report {
+            None => (None, None),
+        };
+        outcomes.push(Outcome {
+            id: q.id,
+            grep_rank: position(paths(rank(&terms, docs, k))),
+            bm25_rank: position(paths(rank_bm25(&terms, docs, k))),
+            semantic_rank,
+            hybrid_rank,
+        });
+    }
+    Ok(Report {
         k,
         threshold,
         docs: docs.len(),
+        semantic: semantic.is_some(),
         outcomes,
-    }
+    })
 }
 
-struct Options {
-    root: Option<PathBuf>,
-    questions: Option<PathBuf>,
-    k: usize,
-    threshold: f64,
+pub(crate) struct Options {
+    pub(crate) root: Option<PathBuf>,
+    pub(crate) questions: Option<PathBuf>,
+    pub(crate) k: usize,
+    pub(crate) threshold: f64,
+    pub(crate) semantic: bool,
+    pub(crate) chunks: usize,
 }
 
-fn parse_args(args: &[String]) -> Result<Options, String> {
+pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut opts = Options {
         root: None,
         questions: None,
         k: DEFAULT_K,
         threshold: DEFAULT_THRESHOLD,
+        semantic: false,
+        chunks: DEFAULT_CHUNKS,
     };
     let mut i = 0;
     while i < args.len() {
+        if args[i] == "--semantic" {
+            opts.semantic = true;
+            i += 1;
+            continue;
+        }
         let value = |i: usize| {
             args.get(i + 1)
                 .cloned()
@@ -232,6 +341,13 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
                     .filter(|t| (0.0..=100.0).contains(t))
                     .ok_or_else(|| "--threshold must be between 0 and 100".to_string())?
             }
+            "--chunks" => {
+                opts.chunks = value(i)?
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or_else(|| "--chunks must be a positive integer".to_string())?
+            }
             other => return Err(format!("unknown option {other}")),
         }
         i += 2;
@@ -239,19 +355,8 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
     Ok(opts)
 }
 
-pub fn run(args: &[String]) -> (String, String, i32) {
-    match args.first().map(String::as_str) {
-        Some("bench") => {}
-        _ => {
-            return (
-                String::new(),
-                "usage: kf search bench [--root DIR] --questions FILE [--k N] [--threshold PCT]\n"
-                    .to_string(),
-                2,
-            )
-        }
-    }
-    let opts = match parse_args(&args[1..]) {
+pub(crate) fn run_bench(args: &[String]) -> (String, String, i32) {
+    let opts = match parse_args(args) {
         Ok(o) => o,
         Err(e) => return (String::new(), format!("kf search: {e}\n"), 2),
     };
@@ -306,6 +411,30 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             2,
         );
     }
-    let report = evaluate(&questions, &docs, opts.k, opts.threshold);
-    (report.render(), String::new(), 0)
+    let report = if opts.semantic {
+        let mut embedder = match Bge::load() {
+            Ok(e) => e,
+            Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
+        };
+        let vectors = match crate::search::sync_vectors(&root, &docs, opts.chunks, &mut embedder) {
+            Ok(v) => v,
+            Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
+        };
+        evaluate(
+            &questions,
+            &docs,
+            opts.k,
+            opts.threshold,
+            Some(Semantic {
+                embedder: &mut embedder,
+                vectors: &vectors,
+            }),
+        )
+    } else {
+        evaluate(&questions, &docs, opts.k, opts.threshold, None)
+    };
+    match report {
+        Ok(r) => (r.render(), String::new(), 0),
+        Err(e) => (String::new(), format!("kf search: {e}\n"), 1),
+    }
 }
