@@ -8,8 +8,6 @@ herdr-spike-agent.py
 kaizen_config.py
 kaizen_loader.py
 kf-bench.py
-kf_errlog.py
-kf_erros.py
 kf_ponte.py
 kf_quality.py
 kf_rust_latencia.py

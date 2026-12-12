@@ -306,4 +306,15 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 1);
         let _ = std::fs::remove_file(&log);
     }
+
+    #[test]
+    fn falha_de_escrita_e_silenciosa() {
+        let dir = std::env::temp_dir().join(format!("kf-errlog-falha-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ocupado = dir.join("ocupado");
+        std::fs::write(&ocupado, "x").unwrap();
+        let log = ocupado.join("errors.jsonl");
+        assert!(!register_at(&log, "sp-x", "boom", None, &[], None, None));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

@@ -23,9 +23,6 @@
  "core/scripts/handoff_pane.py": {
   "PLR0913": 3
  },
- "core/scripts/kf_errlog.py": {
-  "PLR0913": 1
- },
  "core/scripts/painel_backend.py": {
   "PLR0913": 1
  },
