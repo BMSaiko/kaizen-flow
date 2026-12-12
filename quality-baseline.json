@@ -38,11 +38,5 @@
  },
  "tests/resume.test.js": {
   "no-unused-vars": 1
- },
- "tests/test_usage.py": {
-  "PLR0913": 1
- },
- "usage/kaizen_usage.py": {
-  "PLR0913": 1
  }
 }
