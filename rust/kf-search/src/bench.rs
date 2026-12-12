@@ -4,7 +4,6 @@ use crate::semantic::{fuse, rank_semantic};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const SKIP_DIRS: &[&str] = &["node_modules", "target"];
 const DEFAULT_K: usize = 5;
 const DEFAULT_THRESHOLD: f64 = 10.0;
 pub const DEFAULT_CHUNKS: usize = 3;
@@ -198,40 +197,15 @@ pub fn parse_questions(raw: &str) -> Result<Vec<Question>, String> {
     Ok(out)
 }
 
-fn collect(dir: &Path, root: &Path, skip: &Path, docs: &mut Vec<Doc>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    let mut paths: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
-    paths.sort();
-    for path in paths {
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if name.starts_with('.') || SKIP_DIRS.contains(&name) {
-            continue;
-        }
-        let Ok(meta) = fs::symlink_metadata(&path) else {
-            continue;
-        };
-        if meta.is_dir() {
-            collect(&path, root, skip, docs);
-        } else if meta.is_file() && path.extension().is_some_and(|e| e == "md") && path != skip {
-            let Ok(text) = fs::read_to_string(&path) else {
-                continue;
-            };
-            let rel = path
-                .strip_prefix(root)
-                .unwrap_or(&path)
-                .to_string_lossy()
-                .replace('\\', "/");
-            docs.push(Doc::new(&rel, &text));
-        }
-    }
-}
-
 pub(crate) fn load_docs(root: &Path, skip: &Path) -> Vec<Doc> {
-    let mut docs = Vec::new();
-    collect(root, root, skip, &mut docs);
-    docs
+    crate::corpus::list_files(root)
+        .into_iter()
+        .filter(|f| f.abs != skip)
+        .filter_map(|f| {
+            let text = fs::read_to_string(&f.abs).ok()?;
+            Some(Doc::new(&f.rel, &text))
+        })
+        .collect()
 }
 
 pub struct Semantic<'a> {
@@ -416,10 +390,11 @@ pub(crate) fn run_bench(args: &[String]) -> (String, String, i32) {
             Ok(e) => e,
             Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
         };
-        let vectors = match crate::search::sync_vectors(&root, &docs, opts.chunks, &mut embedder) {
-            Ok(v) => v,
-            Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
-        };
+        let vectors =
+            match crate::search::sync_vectors(&root, &docs, opts.chunks, &mut embedder, None) {
+                Ok(v) => v,
+                Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
+            };
         evaluate(
             &questions,
             &docs,
