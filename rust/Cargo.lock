@@ -1585,6 +1585,7 @@ dependencies = [
  "kf-test",
  "kf-vault",
  "kf-wt",
+ "tempfile",
 ]
 
 [[package]]

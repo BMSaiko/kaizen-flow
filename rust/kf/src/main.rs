@@ -348,12 +348,16 @@ fn main() -> ExitCode {
             // Sem --config: mesmo default dos outros `kf` (raiz do vault) e do modelos.py do vault.
             // Injectado no fim: o modo envelope lê `args.first()` como comando.
             if !args.iter().any(|a| a == "--config") {
-                let padrao = kf_vault::root::vault_root().join(".claude").join("modelos.json");
+                let padrao = kf_vault::root::vault_root()
+                    .join(".claude")
+                    .join("modelos.json");
                 args.push("--config".to_string());
                 args.push(padrao.to_string_lossy().into_owned());
             }
             let args = &args[..];
-            let stdin_data = if args.iter().any(|a| a == "--json") && !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+            let stdin_data = if args.iter().any(|a| a == "--json")
+                && !std::io::IsTerminal::is_terminal(&std::io::stdin())
+            {
                 let (tx, rx) = std::sync::mpsc::channel();
                 std::thread::spawn(move || {
                     let mut buf = String::new();
@@ -402,13 +406,17 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("search") => {
-            let bin = std::env::current_exe()
+            let sibling = std::env::current_exe()
                 .ok()
                 .and_then(|p| p.parent().map(|d| d.join("kf-search")))
-                .filter(|p| p.is_file())
-                .unwrap_or_else(|| std::path::PathBuf::from("kf-search"));
+                .filter(|p| p.is_file());
+            let bin = sibling.unwrap_or_else(|| std::path::PathBuf::from("kf-search"));
             match std::process::Command::new(bin).args(&args[1..]).status() {
                 Ok(status) => ExitCode::from(status.code().unwrap_or(1) as u8),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    eprintln!("kf search: kf-search not found next to kf or on PATH; run `kf self-update` to install it");
+                    ExitCode::from(127)
+                }
                 Err(e) => {
                     eprintln!("kf search: cannot run kf-search: {e}");
                     ExitCode::from(127)
@@ -555,7 +563,8 @@ fn main() -> ExitCode {
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
-            | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wez",
+            | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "sp-autor"
+            | "wez",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

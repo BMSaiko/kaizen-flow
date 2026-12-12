@@ -1,6 +1,6 @@
 use crate::bench::{load_docs, parse_args, Options};
 use crate::embed::{cache_root, Bge, Embed};
-use crate::index::Index;
+use crate::index::{status, Index};
 use crate::lexical::{rank_bm25, stems, Doc};
 use crate::semantic::{fuse, rank_semantic};
 use sha2::{Digest, Sha256};
@@ -73,6 +73,91 @@ pub(crate) fn run_index(args: &[String]) -> (String, String, i32) {
             0,
         ),
         Err(e) => (String::new(), format!("kf search: {e}\n"), 1),
+    }
+}
+
+pub(crate) const STATUS_MISSING_RC: i32 = 3;
+
+pub(crate) fn run_status(args: &[String]) -> (String, String, i32) {
+    let opts = match parse_args(args) {
+        Ok(o) => o,
+        Err(e) => return (String::new(), format!("kf search: {e}\n"), 2),
+    };
+    let root = match resolve(&opts) {
+        Ok(r) => r,
+        Err(e) => return (String::new(), format!("kf search: {e}\n"), 2),
+    };
+    let docs = load_docs(&root, Path::new(""));
+    match status(&index_path(&root), &docs, opts.chunks) {
+        Ok(None) => (
+            format!("missing docs={}\n", docs.len()),
+            String::new(),
+            STATUS_MISSING_RC,
+        ),
+        Ok(Some(s)) if s.pending == 0 && s.removed == 0 => {
+            (format!("fresh docs={}\n", s.docs), String::new(), 0)
+        }
+        Ok(Some(s)) => (
+            format!(
+                "stale docs={} pending={} removed={}\n",
+                s.docs, s.pending, s.removed
+            ),
+            String::new(),
+            0,
+        ),
+        Err(e) => (String::new(), format!("kf search: {e}\n"), 1),
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Mode {
+    Semantic,
+    Lexical,
+    Off,
+}
+
+pub(crate) fn choose_mode(indexed: bool, semantic_only: bool) -> Mode {
+    match (indexed, semantic_only) {
+        (true, _) => Mode::Semantic,
+        (false, false) => Mode::Lexical,
+        (false, true) => Mode::Off,
+    }
+}
+
+pub(crate) fn run_recall(args: &[String]) -> (String, String, i32) {
+    let semantic_only = args.iter().any(|a| a == "--semantic-only");
+    let rest: Vec<String> = args
+        .iter()
+        .filter(|a| a.as_str() != "--semantic-only")
+        .cloned()
+        .collect();
+    let (_, flags, _) = split_query(&rest);
+    let opts = match parse_args(&flags) {
+        Ok(o) => o,
+        Err(e) => return (String::new(), format!("kf search: {e}\n"), 2),
+    };
+    let root = match resolve(&opts) {
+        Ok(r) => r,
+        Err(e) => return (String::new(), format!("kf search: {e}\n"), 2),
+    };
+    let indexed = index_path(&root).is_file();
+    match choose_mode(indexed, semantic_only) {
+        Mode::Off => (
+            String::new(),
+            "kf search: no index; recall is off\n".to_string(),
+            STATUS_MISSING_RC,
+        ),
+        Mode::Semantic => run_query(&rest),
+        Mode::Lexical => {
+            let mut lexical = rest;
+            lexical.push("--lexical".to_string());
+            let (out, err, rc) = run_query(&lexical);
+            (
+                out,
+                format!("kf search: no index; lexical fallback\n{err}"),
+                rc,
+            )
+        }
     }
 }
 
@@ -189,6 +274,68 @@ mod tests {
         let (out, err, rc) = run_query(&args);
         assert_eq!(rc, 0, "{err}");
         assert!(out.starts_with("1. a.md"));
+    }
+
+    #[test]
+    fn status_reports_missing_without_creating_an_index() {
+        let cache = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("a.md"), "alpha").unwrap();
+        std::env::set_var("KF_SEARCH_CACHE", cache.path());
+        let args = vec![
+            "--root".to_string(),
+            root.path().to_str().unwrap().to_string(),
+        ];
+        let (out, _, rc) = run_status(&args);
+        assert_eq!(rc, STATUS_MISSING_RC);
+        assert!(out.starts_with("missing docs=1"));
+        assert_eq!(std::fs::read_dir(cache.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn choose_mode_covers_index_and_flag() {
+        assert_eq!(choose_mode(true, false), Mode::Semantic);
+        assert_eq!(choose_mode(true, true), Mode::Semantic);
+        assert_eq!(choose_mode(false, false), Mode::Lexical);
+        assert_eq!(choose_mode(false, true), Mode::Off);
+    }
+
+    #[test]
+    fn recall_without_index_falls_back_to_lexical() {
+        let cache = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("a.md"), "merge conflict resolution").unwrap();
+        std::fs::write(root.path().join("b.md"), "cooking pasta").unwrap();
+        std::env::set_var("KF_SEARCH_CACHE", cache.path());
+        let args: Vec<String> = ["merge", "conflict", "--root", root.path().to_str().unwrap()]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let (out, err, rc) = run_recall(&args);
+        assert_eq!(rc, 0, "{err}");
+        assert!(out.starts_with("1. a.md"));
+        assert!(err.contains("lexical fallback"));
+    }
+
+    #[test]
+    fn recall_semantic_only_without_index_is_off() {
+        let cache = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("a.md"), "merge conflict").unwrap();
+        std::env::set_var("KF_SEARCH_CACHE", cache.path());
+        let args: Vec<String> = [
+            "merge",
+            "--semantic-only",
+            "--root",
+            root.path().to_str().unwrap(),
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let (out, err, rc) = run_recall(&args);
+        assert_eq!(rc, STATUS_MISSING_RC);
+        assert!(out.is_empty());
+        assert!(err.contains("recall is off"));
     }
 
     #[test]

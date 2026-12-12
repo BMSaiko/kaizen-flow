@@ -48,6 +48,41 @@ pub fn decode(bytes: &[u8]) -> Vec<f32> {
         .collect()
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    pub docs: usize,
+    pub pending: usize,
+    pub removed: usize,
+}
+
+pub fn status(path: &Path, docs: &[Doc], max_chunks: usize) -> Result<Option<Status>, String> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(sql)?;
+    let known: std::collections::HashMap<String, String> = {
+        let mut stmt = conn.prepare("SELECT path, hash FROM docs").map_err(sql)?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(sql)?;
+        rows.collect::<Result<_, _>>().map_err(sql)?
+    };
+    let live: HashSet<&str> = docs.iter().map(|d| d.path.as_str()).collect();
+    let removed = known.keys().filter(|p| !live.contains(p.as_str())).count();
+    let pending = docs
+        .iter()
+        .filter(|d| {
+            known.get(&d.path).map(String::as_str) != Some(digest(&d.text, max_chunks).as_str())
+        })
+        .count();
+    Ok(Some(Status {
+        docs: docs.len(),
+        pending,
+        removed,
+    }))
+}
+
 impl Index {
     pub fn open(path: &Path, model_id: &str) -> Result<Index, String> {
         if let Some(parent) = path.parent() {
@@ -286,6 +321,44 @@ mod tests {
         assert_eq!(index.doc_count().unwrap(), 0);
         let stats = index.sync(&docs, 3, &mut fake, &mut no_progress()).unwrap();
         assert_eq!(stats.embedded, 1);
+    }
+
+    #[test]
+    fn status_is_none_without_an_index_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let docs = vec![Doc::new("a.md", "one")];
+        let path = dir.path().join("missing.sqlite");
+        assert_eq!(status(&path, &docs, 3).unwrap(), None);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn status_counts_pending_and_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("i.sqlite");
+        let mut fake = Fake { calls: 0 };
+        let v1 = vec![Doc::new("a.md", "one"), Doc::new("b.md", "two")];
+        Index::open(&path, "fake")
+            .unwrap()
+            .sync(&v1, 3, &mut fake, &mut no_progress())
+            .unwrap();
+        assert_eq!(
+            status(&path, &v1, 3).unwrap(),
+            Some(Status {
+                docs: 2,
+                pending: 0,
+                removed: 0
+            })
+        );
+        let v2 = vec![Doc::new("a.md", "one changed"), Doc::new("c.md", "new")];
+        assert_eq!(
+            status(&path, &v2, 3).unwrap(),
+            Some(Status {
+                docs: 2,
+                pending: 2,
+                removed: 1
+            })
+        );
     }
 
     #[test]

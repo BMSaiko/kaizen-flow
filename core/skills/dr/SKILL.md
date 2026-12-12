@@ -27,7 +27,7 @@ Fase 0 do DP: evidência antes de assunções. Planear sem pesquisa repete erros
 1. **Alvo:** projeto, âmbito, entidades-chave (MOC do projeto → caminho do código, nunca hardcoded).
 2. **Vault:** MOC, docs relacionados, links partidos. `Grep`/`Glob`.
 3. **Código:** estrutura, `git log --oneline -10`, TODO/FIXME, `git status --short`.
-4. **Erros:** padrões no MISTAKE_LOG por projeto, stack e tipo de tarefa (nunca bloqueia).
+4. **Erros:** `kf search recall "<tema>" --k 5 --root knowledge` e padrões no MISTAKE_LOG por projeto, stack e tipo de tarefa (sem `kf-search`, só grep; nunca bloqueia).
 5. **Temporal:** daily notes de hoje e ontem, sessões dos últimos 3 dias (feito, em curso, bloqueios).
 6. **Brief:** `knowledge/projects/<projeto>/dr/YYYY-MM-DD-<tópico>-brief.md`.
 
