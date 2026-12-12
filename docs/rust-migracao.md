@@ -152,7 +152,7 @@ Mapa dos `core/scripts/test_*.py` (SP `kaizenflow-nativo-testes-2026-11-29`). Li
 - `test_sp_validate_hook.py` (7) — coberto: `kf-sp::sp_validate` (`sp_validate_casos.rs` + fixtures `parity-sp-validate`).
 - `test_subprocess_roteado.py` (4) — fallback: roteamento de `.py` fallback (`ds-verify`, `herdr-spike-agent`).
 
-Contagens: 42 ficheiros, 4199 linhas, ~380 casos. Sem órfãos: os 14 `golden-kf` portados na fase 4 (77 testes novos em `rust/kf/tests/golden_*.rs`). Portados: `test_kf_context_budget_parity.py` (fase 1), `test_rust_migracao.py` (fase 2), `test_parity.py` (fase 3) + os 14 golden-kf (fase 4). Fica até ao python-zero: 11 `fallback` + 4 `paridade` + `test_kf_bin_fresco.py`.
+Contagens: 42 ficheiros, 4199 linhas, ~380 casos. Sem órfãos: os 14 `golden-kf` portados na fase 4 (77 testes novos em `rust/kf/tests/golden_*.rs`). Portados: `test_kf_context_budget_parity.py` (fase 1), `test_rust_migracao.py` (fase 2), `test_parity.py` (fase 3) + os 14 golden-kf (fase 4). Aposentados com CI verde (fase 6): os 14 golden-kf + `test_kf_context_budget_parity.py` + `test_parity.py` (16 ficheiros, entradas em `testes_aposentados.txt`); restam 26 `test_*.py` em `core/scripts`. Fica até ao python-zero: 11 `fallback` + 4 `paridade` + `test_kf_bin_fresco.py`.
 
 ## Fora de core/scripts
 
