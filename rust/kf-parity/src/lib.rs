@@ -143,7 +143,7 @@ struct Preparado {
     cwd: std::path::PathBuf,
 }
 
-fn preparar(case: &Caso, forca_python: bool) -> Result<Preparado, String> {
+fn preparar(case: &Caso) -> Result<Preparado, String> {
     let tmp = if case.isolar {
         tempdir_isolado(kf_test::env_guard::base_isolada(), &case.name)?
     } else {
@@ -164,9 +164,6 @@ fn preparar(case: &Caso, forca_python: bool) -> Result<Preparado, String> {
     }
 
     let mut env_vars: HashMap<String, String> = env::vars().collect();
-    if forca_python {
-        env_vars.insert("KF_RS".to_string(), "0".to_string());
-    }
     for (k, v) in &case.env {
         let val = v.replace("{root}", &root.to_string_lossy());
         env_vars.insert(k.clone(), val);
@@ -223,12 +220,7 @@ fn case_files(case: &Caso) -> Vec<String> {
 }
 
 fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
-    run_com_forca(cmd, case, false)
-}
-
-/// Como `run` mas com `forca_python` força `KF_RS=0` (o `.py` não delega no kf; o env do caso ganha).
-fn run_com_forca(cmd: &[String], case: &Caso, forca_python: bool) -> Result<Resultado, String> {
-    let prep = preparar(case, forca_python)?;
+    let prep = preparar(case)?;
     let before = snapshot(&prep.root);
     let output = spawn_cmd(cmd, case, &prep)?;
     let after = snapshot(&prep.root);
@@ -251,7 +243,7 @@ fn golden_de(case: &Caso) -> Result<&serde_json::Value, String> {
 type Conteudo = (i32, String, HashMap<String, Vec<u8>>);
 
 pub fn correr_conteudo(cmd: &[String], case: &Caso) -> Result<Conteudo, String> {
-    let prep = preparar(case, false)?;
+    let prep = preparar(case)?;
     let output = spawn_cmd(cmd, case, &prep)?;
     let mut ficheiros = HashMap::new();
     for entry in walkdir::WalkDir::new(&prep.root) {
@@ -299,7 +291,7 @@ pub fn run_golden(case: &Caso, rs_cmd: &[String]) -> Result<String, String> {
     if golden_de(case)?.get("ficheiros").is_some() {
         return run_golden_conteudo(case, rs_cmd);
     }
-    let prep = preparar(case, false)?;
+    let prep = preparar(case)?;
     let before = snapshot(&prep.root);
     let output = spawn_cmd(rs_cmd, case, &prep)?;
     let after = snapshot(&prep.root);
@@ -401,7 +393,7 @@ fn diff_lines(old: &[String], new: &[String]) -> Vec<String> {
 /// Como `parity._run` do Python: corre o caso e devolve rc/stdout (com `<root>` normalizado),
 /// touched e stderr (quando `compare_stderr`), sem golden.
 pub fn run_normalizado(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
-    let prep = preparar(case, false)?;
+    let prep = preparar(case)?;
     let before = snapshot(&prep.root);
     let output = spawn_cmd(cmd, case, &prep)?;
     let after = snapshot(&prep.root);
@@ -415,7 +407,7 @@ pub fn run_normalizado(cmd: &[String], case: &Caso) -> Result<Resultado, String>
 }
 
 pub fn run_parity(case: &Caso, py_cmd: &[String], rs_cmd: &[String]) -> String {
-    let py = run_com_forca(py_cmd, case, true);
+    let py = run(py_cmd, case);
     let rs = run(rs_cmd, case);
 
     match (py, rs) {
@@ -935,29 +927,6 @@ mod tests {
         let d = run_parity(&caso, &a, &b);
         assert!(d.starts_with("py != rs mas _lines coincide"), "{d}");
         assert!(d.contains("'x'") && d.contains("'x\\n'"), "{d}");
-    }
-
-    #[test]
-    fn test_lado_python_forca_kf_rs_0_para_nao_delegar_no_kf() {
-        let code = "import os; print(os.environ.get('KF_RS'))";
-        let py = vec!["python3".to_string(), "-c".to_string(), code.to_string()];
-        let mut env_map = HashMap::new();
-        env_map.insert("KF_RS".to_string(), "da-stop".to_string());
-        let caso_env = Caso {
-            name: "kf_rs".into(),
-            env: env_map,
-            ..Default::default()
-        };
-        assert_eq!(
-            run_com_forca(&py, &caso_env, true).unwrap().stdout,
-            "da-stop\n"
-        );
-        let caso = Caso {
-            name: "kf_rs".into(),
-            ..Default::default()
-        };
-        assert_eq!(run_com_forca(&py, &caso, true).unwrap().stdout, "0\n");
-        assert_eq!(run(&py, &caso).unwrap().stdout, "None\n");
     }
 
     #[test]
