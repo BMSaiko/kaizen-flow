@@ -1,7 +1,7 @@
 """`kf sp-estado` (CLI Rust): aviso de ramo atrás de master (EC-020) e recusas no formato EC (EC-046)."""
 import subprocess
 
-from test_parity import _kf_bin
+from kf_bin import _kf_bin
 
 import pytest
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_parity import _kf_bin  # noqa: E402
+from kf_bin import _kf_bin  # noqa: E402
 
 KF = _kf_bin()
 DEV = {"metodo": "worktree-pr", "pr_merge": "auto-se-verde"}

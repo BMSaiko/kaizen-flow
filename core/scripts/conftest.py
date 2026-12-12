@@ -153,7 +153,7 @@ def executar_cli(script, *args, **kw):
 def kf_sp_move(*args, cwd=None):
     """`kf sp-move` do binário compilado: `(rc, stdout, stderr)`; sem binário o teste é saltado."""
     import subprocess
-    from test_parity import _kf_bin
+    from kf_bin import _kf_bin
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
@@ -163,7 +163,7 @@ def kf_sp_move(*args, cwd=None):
 
 def kf_sp_fechar(*args, cwd=None, env=None):
     import subprocess
-    from test_parity import _kf_bin
+    from kf_bin import _kf_bin
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")
@@ -178,7 +178,7 @@ def kf_sp_fechar(*args, cwd=None, env=None):
 
 def kf_sp_new(*args, cwd=None):
     import subprocess
-    from test_parity import _kf_bin
+    from kf_bin import _kf_bin
     kf = _kf_bin()
     if not kf:
         pytest.skip("binário kf não compilado (cargo build --manifest-path rust/Cargo.toml)")

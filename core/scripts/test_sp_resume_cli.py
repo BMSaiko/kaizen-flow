@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_parity import _kf_bin  # noqa: E402
+from kf_bin import _kf_bin  # noqa: E402
 
 KF = _kf_bin()
 pytestmark = pytest.mark.skipif(not KF, reason="kf binary missing")

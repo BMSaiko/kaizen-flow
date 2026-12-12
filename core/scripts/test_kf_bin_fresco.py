@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-import test_parity as tp
+import kf_bin as tp
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="cargo falso com shebang; a lógica é independente do SO")
 
