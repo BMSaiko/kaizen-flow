@@ -441,3 +441,221 @@ def test_ler_json_invalido_devolve_defeito(tmp_path):
     f = tmp_path / "ruim.json"
     f.write_text("{lixo", encoding="utf-8")
     assert pb.ler_json(f, defeito=None) is None
+
+
+# --- cobertura: envio de prompt, defeitos da base, ecra/enviar/foco dos backends, caminhos de erro ---
+
+def test_enviar_prompt_painel_interativo_usa_handoff_spawn(monkeypatch):
+    import handoff_spawn
+    chamadas = []
+    monkeypatch.setattr(handoff_spawn, "_wait_prompt", lambda b, p, r, s: chamadas.append(("wait", b, p)))
+    monkeypatch.setattr(handoff_spawn, "_send_line", lambda b, p, t, r, s: chamadas.append(("send", b, p, t)))
+    b = Falso()
+    b.nome = "wezterm"
+    pb.enviar_prompt(b, "p1", "/michi x", None, None)
+    assert chamadas == [("wait", "wezterm", "p1"), ("send", "wezterm", "p1", "/michi x")]
+
+
+def test_enviar_prompt_backend_sem_terminal_falha_se_envio_falhar():
+    with pytest.raises(RuntimeError, match="envio do prompt falhou"):
+        pb.enviar_prompt(Falso(), "p1", "x", None, None)
+
+
+def test_enviar_prompt_backend_sem_terminal_ok_quando_enviar_devolve_true():
+    class Env(Falso):
+        def enviar(self, id, texto):
+            return True
+    pb.enviar_prompt(Env(), "p1", "x", None, None)
+
+
+def test_backend_base_enviar_e_foco_devolvem_defeito():
+    b = Falso()
+    assert b.enviar("x", "y") is False
+    assert b.foco("x") is False
+
+
+def test_wezterm_spawn_falha_sem_socket_herdado_propaga(monkeypatch):
+    monkeypatch.delenv("WEZTERM_UNIX_SOCKET", raising=False)
+    monkeypatch.delenv("WEZTERM_PANE", raising=False)
+    def run(argv, **kw):
+        raise subprocess.CalledProcessError(1, argv)
+    with pytest.raises(subprocess.CalledProcessError):
+        pb.WeztermBackend(run).abrir(["claude"], "C:/wt")
+
+
+def test_wezterm_foco_ecra_e_enviar():
+    chamadas = []
+    lista = json.dumps([{"pane_id": 7, "cwd": "/w"}])
+    def respostas(argv):
+        if argv[2] == "list":
+            return lista
+        if argv[2] == "get-text":
+            return "ecra aqui"
+        return ""
+    b = pb.WeztermBackend(_run(respostas, chamadas))
+    assert b.foco("7") is True and ["wezterm", "cli", "activate-pane", "--pane-id", "7"] in chamadas
+    assert b.ecra("7") == "ecra aqui"
+    assert b.enviar("7", "/michi x") is True
+    assert ["wezterm", "cli", "send-text", "--pane-id", "7", "--no-paste", "--", "/michi x"] in chamadas
+    assert ["wezterm", "cli", "send-text", "--pane-id", "7", "--no-paste", "--", chr(13)] in chamadas
+    assert b.enviar("9", "x") is False
+
+
+def test_tmux_listar_sem_executavel_devolve_vazio():
+    def run(argv, **kw):
+        raise OSError("sem tmux")
+    assert pb.TmuxBackend(run).listar() == {}
+
+
+def test_tmux_enviar_e_ecra():
+    chamadas = []
+    def respostas(argv):
+        if argv[:2] == ["tmux", "list-panes"]:
+            return "%4\t/w\n"
+        if argv[:2] == ["tmux", "capture-pane"]:
+            return "ecra tmux"
+        return ""
+    b = pb.TmuxBackend(_run(respostas, chamadas))
+    assert b.enviar("%4", "/michi x") is True
+    assert ["tmux", "send-keys", "-t", "%4", "-l", "--", "/michi x"] in chamadas
+    assert ["tmux", "send-keys", "-t", "%4", "Enter"] in chamadas
+    assert b.enviar("%9", "x") is False
+    assert b.ecra("%4") == "ecra tmux"
+
+
+def test_tmux_ecra_sem_executavel_devolve_vazio():
+    def run(argv, **kw):
+        raise subprocess.SubprocessError("x")
+    assert pb.TmuxBackend(run).ecra("%4") == ""
+
+
+def test_herdr_titulo_e_ecra():
+    chamadas = []
+    b = pb.HerdrBackend(_run(_kf(), chamadas))
+    assert b.titulo("w1:p1", "meu-sp") is True
+    assert ["herdr", "pane", "rename", "w1:p1", "meu-sp"] in chamadas
+    assert b.ecra("w1:p1") == "{}"
+
+
+def test_herdr_ecra_sem_executavel_devolve_vazio():
+    def run(argv, **kw):
+        raise OSError("sem herdr")
+    assert pb.HerdrBackend(run).ecra("w1:p1") == ""
+
+
+def test_arranque_sistema_darwin_le_sysctl(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(pb, "run_hidden", lambda *a, **kw: SimpleNamespace(stdout="{ sec = 1699999999, usec = 0 } ..."))
+    assert pb._arranque_sistema() == 1699999999.0
+
+
+def test_arranque_sistema_nt_indisponivel_devolve_none(monkeypatch):
+    import ctypes  # antes de fingir "nt": o primeiro import de ctypes verifica os.name
+    monkeypatch.setattr(pb.os, "name", "nt")  # ctypes.windll não existe fora de Windows: AttributeError apanhado
+    assert pb._arranque_sistema() is None
+
+
+def test_pid_vivo_processo_proprio():
+    assert pb._pid_vivo(os.getpid()) is True
+
+
+def test_pid_vivo_sem_processo_e_sem_permissao(monkeypatch):
+    def kill_sem_processo(pid, sig):
+        raise ProcessLookupError
+    monkeypatch.setattr(pb.os, "kill", kill_sem_processo)
+    assert pb._pid_vivo(424242) is False
+    def kill_sem_permissao(pid, sig):
+        raise PermissionError
+    monkeypatch.setattr(pb.os, "kill", kill_sem_permissao)
+    assert pb._pid_vivo(424242) is True
+
+
+def test_background_replace_falha_mantem_log_provisorio(tmp_path, monkeypatch):
+    def popen(*a, **kw):
+        return SimpleNamespace(pid=4321)
+    def replace_falha(a, b):
+        raise OSError("em uso")
+    monkeypatch.setattr(pb.os, "replace", replace_falha)
+    b = pb.BackgroundBackend(estado_dir=tmp_path / "e", popen=popen)
+    assert b.abrir([sys.executable, "-c", "pass"], str(tmp_path)) == "4321"
+    reg = json.loads((tmp_path / "e" / "4321.json").read_text(encoding="utf-8"))
+    assert "novo-" in reg["log"]
+
+
+def test_background_registo_id_nao_inteiro_devolve_none(tmp_path):
+    assert pb.BackgroundBackend(estado_dir=tmp_path)._registo("lixo") is None
+
+
+def test_background_limpar_salta_registo_irrecuperavel(tmp_path):
+    b = pb.BackgroundBackend(estado_dir=tmp_path)
+    lixo = tmp_path / "lixo.json"
+    lixo.write_text("{", encoding="utf-8")
+    os.utime(lixo, (1.0, 1.0))
+    b._limpar()
+    assert lixo.exists()  # ValueError em `_vivo`: continue, o ficheiro fica
+
+
+def test_background_vivo_via_pid_quando_registo_recente(tmp_path, monkeypatch):
+    monkeypatch.setattr(pb, "_arranque_sistema", lambda: None)
+    b = pb.BackgroundBackend(estado_dir=tmp_path)
+    pid = os.getpid()
+    (tmp_path / f"{pid}.json").write_text(json.dumps({"pid": pid, "cwd": "x", "log": "x", "inicio": time.time()}), encoding="utf-8")
+    assert b._vivo(str(pid)) is True
+
+
+def test_background_fechar_killpg_indisponivel_cai_para_kill(tmp_path, monkeypatch):
+    pid = 424242
+    (tmp_path / f"{pid}.json").write_text(json.dumps({"pid": pid, "cwd": "x", "log": "x", "inicio": time.time()}), encoding="utf-8")
+    b = pb.BackgroundBackend(estado_dir=tmp_path)
+    b._filhos[str(pid)] = SimpleNamespace(poll=lambda: None, wait=lambda timeout: None)
+    enviados = []
+    def getpgid_falha(p):
+        raise OSError("sem grupo")
+    monkeypatch.setattr(pb.os, "getpgid", getpgid_falha)
+    monkeypatch.setattr(pb.os, "kill", lambda p, sig: enviados.append((p, sig)))
+    assert b.fechar(str(pid)) is True
+    assert enviados == [(pid, pb.signal.SIGTERM)]
+
+
+def test_background_ecra_sem_registo_e_com_log_em_falta(tmp_path):
+    b = pb.BackgroundBackend(estado_dir=tmp_path)
+    assert b.ecra("999") == ""
+    (tmp_path / "999.json").write_text(json.dumps({"pid": 999, "cwd": "x", "log": str(tmp_path / "nao-existe.log")}), encoding="utf-8")
+    assert b.ecra("999") == ""
+
+
+def test_abrir_painel_herdr_recebe_projeto_outros_nao():
+    chamadas = []
+    h = pb.HerdrBackend(_run(_kf("w1:p9"), chamadas))
+    assert pb.abrir_painel(h, ["claude"], "/w", "proj") == "w1:p9"
+    assert _args(chamadas, "painel_novo")["projeto"] == "proj"
+    assert pb.abrir_painel(Falso(), ["claude"], "/w", "proj") == "1"
+
+
+def test_kf_bin_prefere_path(monkeypatch):
+    monkeypatch.setattr(pb.shutil, "which", lambda n: "/usr/local/bin/kf")
+    assert pb._kf_bin() == "/usr/local/bin/kf"
+
+
+def test_kf_bin_cai_para_build_do_repo(monkeypatch):
+    monkeypatch.setattr(pb.shutil, "which", lambda n: None)
+    caminho = pb._kf_bin()
+    assert caminho is None or caminho.endswith(("release/kf", "release/kf.exe", "debug/kf", "debug/kf.exe"))
+
+
+def test_kf_bin_sem_path_nem_build_devolve_none(monkeypatch, tmp_path):
+    monkeypatch.setattr(pb.shutil, "which", lambda n: None)
+    class _Raiz:
+        def resolve(self):
+            return self
+        @property
+        def parents(self):
+            return [tmp_path, tmp_path, tmp_path]
+    monkeypatch.setattr(pb, "Path", lambda p: _Raiz())
+    assert pb._kf_bin() is None
+
+
+def test_escolher_por_config_sem_kf_sem_opcoes_de_herdr(tmp_path, monkeypatch):
+    monkeypatch.setattr(pb, "_kf_bin", lambda: None)
+    b = pb.escolher_por_config("herdr", tmp_path, env={}, which=lambda n: "/bin/" + n)
+    assert b.nome == "herdr" and b.max_panes == pb.MAX_PANES_TAB
