@@ -289,7 +289,8 @@ pub fn run_golden(case: &Caso, rs_cmd: &[String]) -> Result<String, String> {
     let before = snapshot(&prep.root);
     let output = spawn_cmd(rs_cmd, case, &prep)?;
     let after = snapshot(&prep.root);
-    let rs = Resultado::from_output(output, &before, &after, &case_files(case), case.compare_stderr);
+    // touched segue o `parity._run` do Python: só ficheiros efetivamente alterados (sem os de entrada).
+    let rs = Resultado::from_output(output, &before, &after, &[], case.compare_stderr);
     let root = prep.root.to_string_lossy().to_string();
     let rs = Resultado {
         stdout: rs.stdout.replace(&root, "<root>"),
@@ -375,6 +376,22 @@ fn diff_lines(old: &[String], new: &[String]) -> Vec<String> {
         }
     }
     out
+}
+
+/// Como `parity._run` do Python: corre o caso e devolve rc/stdout (com `<root>` normalizado),
+/// touched e stderr (quando `compare_stderr`), sem golden.
+pub fn run_normalizado(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
+    let prep = preparar(case, false)?;
+    let before = snapshot(&prep.root);
+    let output = spawn_cmd(cmd, case, &prep)?;
+    let after = snapshot(&prep.root);
+    let mut res = Resultado::from_output(output, &before, &after, &[], case.compare_stderr);
+    let root = prep.root.to_string_lossy().to_string();
+    res.stdout = res.stdout.replace(&root, "<root>");
+    if let Some(stderr) = res.stderr {
+        res.stderr = Some(stderr.replace(&root, "<root>"));
+    }
+    Ok(res)
 }
 
 pub fn run_parity(case: &Caso, py_cmd: &[String], rs_cmd: &[String]) -> String {
