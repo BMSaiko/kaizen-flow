@@ -126,3 +126,6 @@ core/scripts/test_kf_nomes.py  # kf_nomes.py apagado: portado para kf-sp::pane_n
 core/scripts/test_avisos_caixa.py  # avisos_caixa.py apagado: coberto por rust/kf-vault (fixtures bibliotecas/avisos/)
 core/scripts/test_modelos.py  # modelos.py apagado: coberto por rust/kf-modelos (fixtures bibliotecas/modelos/)
 core/scripts/test_kf_erros_formato.py  # kf_erros.py apagado: coberto por rust/kf-sp::kf_erros (fixtures bibliotecas/erros/)
+core/scripts/test_kf_modelos_parity.py  # modelos.py apagado: paridade py↔kf saiu; contrato congelado em rust/kf-modelos (fixtures bibliotecas/modelos/)
+rust/kf-vault/tests/avisos_cruzado.rs  # teste cruzado py↔rs saiu com avisos_caixa.py: contrato coberto por rust/kf-vault (unitários em avisos_hook.rs + fixtures bibliotecas/avisos/)
+rust/kf-sp/tests/errlog_cruzado.rs = 8  # teste cruzado py↔rs saiu com kf_errlog.py: contrato JSONL coberto só por Rust
