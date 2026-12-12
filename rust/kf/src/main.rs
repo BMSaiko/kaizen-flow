@@ -3,6 +3,7 @@ use std::process::ExitCode;
 const COMANDOS: &[&str] = &[
     "sb-worktree",
     "herdr",
+    "herdr-spike-agent",
     "version",
     "context-budget",
     "open-doc",
@@ -104,6 +105,12 @@ fn main() -> ExitCode {
         Some("herdr") => {
             let (out, rc) = kf_orq::herdr_cli::run(&args[1..]);
             println!("{out}");
+            ExitCode::from(rc as u8)
+        }
+        Some("herdr-spike-agent") => {
+            let (out, err, rc) = kf_orq::herdr_spike::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
             ExitCode::from(rc as u8)
         }
         Some("version") => {

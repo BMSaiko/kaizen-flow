@@ -4,7 +4,6 @@ ds-verify.py
 ds_core.py
 handoff_pane.py
 handoff_spawn.py
-herdr-spike-agent.py
 kaizen_loader.py
 kf-bench.py
 kf_ponte.py
