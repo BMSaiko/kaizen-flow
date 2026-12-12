@@ -1,6 +1,8 @@
 //! Porte de `quality-ratchet.py`: contagens e comparação são puras; ruff/mypy/eslint/tsc/git correm por subprocess.
 pub mod auditar;
 pub mod pyjson;
+pub mod quality;
+pub mod ship_testes_guard;
 use regex::Regex;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};

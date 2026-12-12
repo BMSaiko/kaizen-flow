@@ -46,7 +46,9 @@ const COMANDOS: &[&str] = &[
     "doc-list",
     "doc-move",
     "sp-organize",
+    "quality",
     "quality-ratchet",
+    "ship-testes-guard",
     "1000x",
     "search",
     "auditar",
@@ -408,6 +410,18 @@ fn main() -> ExitCode {
         }
         Some("quality-ratchet") => {
             let (out, err, rc) = kf_quality::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("quality") => {
+            let (out, err, rc) = kf_quality::quality::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ship-testes-guard") => {
+            let (out, err, rc) = kf_quality::ship_testes_guard::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
