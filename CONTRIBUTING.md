@@ -60,7 +60,7 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 - `adapters/` renders the core per harness (`claude`, `codex`, `agents-md`); the last two share `agentsAdapter()` in `adapters/util.js`.
 - `core/scripts/` shares helpers through `kaizen_loader.py` (`load`, `load_path`); frontmatter, `relocate` and the SP reads live in the `kf engine` CLI. No module is above 300 lines.
 - Dead imports and exports were removed; public behaviour (CLI, commands, skills) is unchanged.
-- Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): regenerate from the repo root with `python -I docs/assets/build-diagrams.py docs/assets`.
+- Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): edit the SVG files directly (the old generator `build-diagrams.py` was removed).
 
 ### Before / after the cleanup (non-test `.py`/`.js`)
 
