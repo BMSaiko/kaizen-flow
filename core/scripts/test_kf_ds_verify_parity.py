@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from test_parity import _kf_bin
+from kf_bin import _kf_bin
 
 AQUI = Path(__file__).resolve().parent
 URL_MORTA = "http://127.0.0.1:9"

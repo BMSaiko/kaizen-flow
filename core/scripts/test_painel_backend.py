@@ -243,7 +243,7 @@ def test_config_painel_backend_sem_kf_cai_para_auto(tmp_path, monkeypatch):
 
 
 def test_config_painel_backend_via_kf(tmp_path, monkeypatch):
-    from test_parity import _kf_bin
+    from kf_bin import _kf_bin
     caminho = _kf_bin()
     if caminho is None:
         pytest.skip("kf não construído")

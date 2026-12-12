@@ -8,3 +8,4 @@ kf_rust_latencia.py
 kf_rust_metricas.py
 painel_backend.py
 parity.py
+kf_bin.py

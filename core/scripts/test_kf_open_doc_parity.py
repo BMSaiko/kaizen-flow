@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from test_parity import _kf_bin
+from kf_bin import _kf_bin
 
 AQUI = Path(__file__).resolve().parent
 

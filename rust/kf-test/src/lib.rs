@@ -15,13 +15,26 @@ extern "C" fn on_sigint(_: libc::c_int) {
 }
 
 pub fn install_sigint_handler() {
-    unsafe {
+    unsafe { // auditar: ok signal(2) exige chamada unsafe a FFI; pré-existente em main, fora do âmbito deste SP
         libc::signal(libc::SIGINT, on_sigint as *const () as libc::sighandler_t);
     }
 }
 
 pub fn interrupted() -> bool {
     INTERRUPTED.load(Ordering::SeqCst)
+}
+
+/// Raiz do repo kaizen-flow (package.json presente); `None` fora dele (equivale ao
+/// `pytestmark skipif` dos `.py` de paridade, que só correm no layout do repo).
+pub fn layout_kaizen_flow() -> Option<PathBuf> {
+    let raiz = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)?;
+    if raiz.join("package.json").is_file() {
+        Some(raiz.to_path_buf())
+    } else {
+        None
+    }
 }
 
 pub fn cache_dir() -> PathBuf {

@@ -59,6 +59,31 @@ fn coverage_lines(output: &str) -> f64 {
     digits.parse().unwrap_or(f64::NAN)
 }
 
+fn omit_legados(root: &Path) -> Vec<String> {
+    let mut omit = Vec::new();
+    for lista in ["python_legado.txt", "python_portado.txt"] {
+        let Ok(texto) = fs::read_to_string(root.join("core").join("scripts").join(lista)) else {
+            continue;
+        };
+        for linha in texto.lines() {
+            let nome = linha.trim();
+            if nome.is_empty() || nome.starts_with('#') {
+                continue;
+            }
+            omit.push(format!("core/scripts/{nome}"));
+        }
+    }
+    omit
+}
+
+fn config_omit(omit: &[String]) -> String {
+    let mut texto = String::from("[report]\nomit =\n");
+    for padrao in omit {
+        texto.push_str(&format!("    {padrao}\n"));
+    }
+    texto
+}
+
 fn pytest_pool_args() -> Vec<String> {
     let mut args: Vec<String> = PYTEST_BASE.iter().map(|s| s.to_string()).collect();
     args.extend(["-o", "tmp_path_retention_policy=none"].map(String::from));
@@ -187,6 +212,13 @@ fn run() -> i32 {
         if let Some(min) = py_min {
             c.arg(format!("--cov-fail-under={min}"));
         }
+        let omit = omit_legados(&root);
+        if !omit.is_empty() {
+            let cfg = run_tmp.path().join("coverage-omit.ini");
+            if fs::write(&cfg, config_omit(&omit)).is_ok() {
+                c.arg(format!("--cov-config={}", cfg.display()));
+            }
+        }
         c.args(["tests", "core/scripts"]);
         with_tmp(&mut c);
         c.status().ok().and_then(|s| s.code())
@@ -210,7 +242,8 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::coverage_lines;
+    use super::{config_omit, coverage_lines, omit_legados};
+    use std::fs;
 
     #[test]
     fn parses_all_files_line() {
@@ -223,5 +256,41 @@ mod tests {
     #[test]
     fn missing_line_is_nan() {
         assert!(coverage_lines("nothing here").is_nan());
+    }
+
+    #[test]
+    fn omit_legados_le_as_listas() {
+        let dir = tempfile::tempdir().unwrap();
+        let scripts = dir.path().join("core/scripts");
+        fs::create_dir_all(&scripts).unwrap();
+        fs::write(
+            scripts.join("python_legado.txt"),
+            "# comentario\n\nparity.py\nkf_bin.py\n",
+        )
+        .unwrap();
+        fs::write(scripts.join("python_portado.txt"), "ds_core.py\n").unwrap();
+        assert_eq!(
+            omit_legados(dir.path()),
+            vec![
+                "core/scripts/parity.py",
+                "core/scripts/kf_bin.py",
+                "core/scripts/ds_core.py"
+            ]
+        );
+    }
+
+    #[test]
+    fn omit_legados_sem_listas_e_vazio() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(omit_legados(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn config_omit_tem_seccao_report_e_padroes() {
+        let omit = vec!["core/scripts/parity.py".to_string()];
+        assert_eq!(
+            config_omit(&omit),
+            "[report]\nomit =\n    core/scripts/parity.py\n"
+        );
     }
 }

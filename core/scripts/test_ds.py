@@ -1,6 +1,6 @@
 """Testes de ds_core.py (contraste WCAG; biblioteca importada por ds-verify.py).
 
-Os comandos ds-init/validate/lint/export vivem em `kf-ds` (paridade congelada em test_kf_ds_parity.py).
+Os comandos ds-init/validate/lint/export vivem em `kf-ds` (paridade congelada em `rust/kf/tests/golden_ds.rs`).
 
 Uso: python -m pytest scripts/test_ds.py -q
 rc: o do pytest
