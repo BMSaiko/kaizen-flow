@@ -6,7 +6,6 @@ const { MARKER } = require("../../adapters/util.js");
 const { detectMode } = require("../mode.js");
 const { ADAPTERS } = require("./adapters.js");
 const { init, readSettings, configDir } = require("./init.js");
-const { pythonCmd, py } = require("./python.js");
 const { homedir } = require("../env.js");
 const { formatar } = require("./erros.js");
 const { findBinary } = require("../kf-dispatch.js");
@@ -57,11 +56,6 @@ function doctor(target, harness = "claude", fix = false, codexConfig) {
       fix ? "o --fix repôs o que pôde; nada existente foi sobrescrito" : "nada alterado", fix ? "rever as peças acima à mão" : `\`kaizen doctor ${target || "."} --fix\` repõe as que faltam`));
   }
   let rc = problems.length ? 1 : 0;
-  if (!pythonCmd()) {
-    console.error(formatar("EC-045", "Python 3 não está no PATH (nem em KAIZEN_PYTHON)", "os scripts do kaizen-flow correm em Python 3", "nada alterado", "instalar o Python 3 (https://python.org) ou definir KAIZEN_PYTHON, e abrir um terminal novo"));
-    rc = 1;
-  }
-  else if (!problems.some((p) => p.includes("scripts/"))) rc = py(["scripts/parity.py", "--help"], dir) || rc; // os scripts arrancam
   const root = path.join(dir, configDir(dir, "spRoot", "knowledge/projects/kaizen"));
   const sps = [];
   (function walk(d) {

@@ -100,23 +100,23 @@ test("UC-001 kaizen init instala o workflow e preserva ficheiros", T, comSandbox
   const agents = sb.ler("AGENTS.md");
   assert.match(agents, /regra minha/);
   assert.ok(agents.length > "# Meu projeto\nregra minha\n".length, "bloco do kaizen acrescentado");
-  for (const f of ["scripts/kaizen_loader.py", "scripts/kf_quality.py"]) assert.ok(sb.existe(f), f);
+  for (const f of ["scripts/ds_verify_driver.js", "scripts/kf_quality.py"]) assert.ok(sb.existe(f), f);
 }));
 
 test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSandbox({ harness: "codex" }, (sb) => {
   ok(sb.kz("doctor", ".", "--harness", "codex"), "doctor ok");
-  fs.rmSync(path.join(sb.dir, "scripts", "kaizen_loader.py"));
+  fs.rmSync(path.join(sb.dir, "scripts", "ds_verify_driver.js"));
   const r = sb.kz("doctor", ".", "--harness", "codex");
   assert.strictEqual(r.status, 1);
-  assert.match(r.out, /kaizen_loader/);
+  assert.match(r.out, /ds_verify_driver/);
 }));
 
 test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({ harness: "codex" }, (sb) => {
-  fs.rmSync(path.join(sb.dir, "scripts", "kaizen_loader.py"));
+  fs.rmSync(path.join(sb.dir, "scripts", "ds_verify_driver.js"));
   const meu = path.join(sb.dir, "scripts", "da-stop.py");
   fs.appendFileSync(meu, "\n# alteração local\n");
   ok(sb.kz("doctor", ".", "--harness", "codex", "--fix"), "doctor --fix");
-  assert.ok(sb.existe("scripts/kaizen_loader.py"));
+  assert.ok(sb.existe("scripts/ds_verify_driver.js"));
   assert.match(fs.readFileSync(meu, "utf8"), /# alteração local/);
   ok(sb.kz("doctor", ".", "--harness", "codex"), "doctor depois do fix");
 }));

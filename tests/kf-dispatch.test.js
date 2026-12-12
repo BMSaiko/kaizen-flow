@@ -10,19 +10,19 @@ const BIN = "/fake/kf";
 const sempre = () => true;
 const nunca = () => false;
 
-test("binário presente -> rust por defeito, com ou sem KF_RS", () => {
-  assert.deepStrictEqual(resolve("version", { KF_RS: "version", KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
+test("binário presente -> rust por defeito", () => {
+  assert.deepStrictEqual(resolve("version", { KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
   assert.strictEqual(resolve("version", { KF_BIN: BIN }, sempre).via, "rust");
 });
 
-test("version sem binário (ou KF_RS=0) -> missing, sem .py", () => {
+test("version sem binário -> missing, sem .py", () => {
   assert.deepStrictEqual(resolve("version", { KF_BIN: BIN }, nunca), { via: "missing" });
-  assert.deepStrictEqual(resolve("version", { KF_RS: "0", KF_BIN: BIN }, sempre), { via: "missing" });
+  assert.strictEqual(resolve("version", {}, nunca).via, "missing");
   assert.strictEqual(findBinary({}, nunca), null);
 });
 
 test("comando sem equivalente -> null", () => {
-  assert.strictEqual(resolve("nao-existe", { KF_RS: "nao-existe", KF_BIN: BIN }, sempre), null);
+  assert.strictEqual(resolve("nao-existe", { KF_BIN: BIN }, sempre), null);
 });
 
 test("kaizen version sem binário falha com erro explícito", () => {
@@ -32,14 +32,14 @@ test("kaizen version sem binário falha com erro explícito", () => {
   assert.match(r.stderr, /precisa do binário kf/);
 });
 
-test("context-budget e da-stop: só Rust, sem .py", () => {
+test("context-budget e da-stop: só Rust", () => {
   for (const c of ["context-budget", "da-stop"]) {
     assert.deepStrictEqual(resolve(c, { KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
-    assert.deepStrictEqual(resolve(c, { KF_RS: "0", KF_BIN: BIN }, sempre), { via: "missing" });
+    assert.strictEqual(resolve(c, { KF_BIN: BIN }, nunca).via, "missing");
   }
 });
 
 test("sp-list corre sempre no kf", () => {
   assert.deepStrictEqual(resolve("sp-list", { KF_BIN: BIN }, sempre), { via: "rust", bin: BIN });
-  assert.deepStrictEqual(resolve("sp-list", { KF_RS: "0", KF_BIN: BIN }, sempre), { via: "missing" });
+  assert.strictEqual(resolve("sp-list", { KF_BIN: BIN }, nunca).via, "missing");
 });

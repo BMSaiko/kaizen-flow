@@ -1,19 +1,12 @@
 "use strict";
-// Dispatcher: cada comando corre no binário Rust `kf` por defeito se o binário existir; senão corre o .py.
-// KF_RS=0|off força o .py (reversão); outros valores de KF_RS são ignorados (já não é preciso listar comandos).
+// Dispatcher: cada comando corre no binário Rust `kf` se o binário existir; senão falha com erro explícito.
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
 const PKG = path.resolve(__dirname, "..");
-// comando -> script Python equivalente (relativo a core/scripts); um nome novo = uma linha aqui
+// comandos que só correm no binário Rust; um nome novo = uma linha aqui
 const RUST_ONLY = new Set(["version", "sp-validate-hook", "context-budget", "da-stop", "sp-list"]);
-const PY_SCRIPTS = {};
-
-function rustEnabled(cmd, env) {
-  void cmd;
-  return !["0", "off"].includes(String(env.KF_RS || "").trim().toLowerCase());
-}
 
 // KF_BIN (caminho explícito) ou rust/target/{release,debug}/kf; null se não existir
 function findBinary(env = process.env, exists = fs.existsSync) {
@@ -22,18 +15,11 @@ function findBinary(env = process.env, exists = fs.existsSync) {
   return cands.find((c) => exists(c)) || null;
 }
 
-// { via: "rust", bin } | { via: "py", script } | null (comando desconhecido)
+// { via: "rust", bin } | { via: "missing" } | null (comando desconhecido)
 function resolve(cmd, env = process.env, exists = fs.existsSync) {
-  if (RUST_ONLY.has(cmd)) {
-    const bin = rustEnabled(cmd, env) ? findBinary(env, exists) : null;
-    return bin ? { via: "rust", bin } : { via: "missing" };
-  }
-  if (!Object.hasOwn(PY_SCRIPTS, cmd)) return null;
-  if (rustEnabled(cmd, env)) {
-    const bin = findBinary(env, exists);
-    if (bin) return { via: "rust", bin };
-  }
-  return { via: "py", script: path.join(PKG, "core", "scripts", PY_SCRIPTS[cmd]) };
+  if (!RUST_ONLY.has(cmd)) return null;
+  const bin = findBinary(env, exists);
+  return bin ? { via: "rust", bin } : { via: "missing" };
 }
 
 // corre o comando e devolve o rc
@@ -41,12 +27,8 @@ function dispatch(cmd, args = [], env = process.env) {
   const r = resolve(cmd, env, fs.existsSync);
   if (!r) { console.error(`erro: comando sem equivalente: ${cmd}`); return 1; }
   if (r.via === "missing") { console.error(`erro: ${cmd} precisa do binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)`); return 1; }
-  if (r.via === "rust") {
-    const out = spawnSync(r.bin, [cmd, ...args], { stdio: "inherit", env });
-    return out.status === null ? 1 : out.status;
-  }
-  const { py } = require("./commands/python.js");
-  return py([r.script, ...args], process.cwd());
+  const out = spawnSync(r.bin, [cmd, ...args], { stdio: "inherit", env });
+  return out.status === null ? 1 : out.status;
 }
 
 function dispatchRust(cmd, args = [], env = process.env, cwd = process.cwd()) {
@@ -56,4 +38,4 @@ function dispatchRust(cmd, args = [], env = process.env, cwd = process.cwd()) {
   return out.status === null ? 1 : out.status;
 }
 
-module.exports = { PY_SCRIPTS, RUST_ONLY, rustEnabled, findBinary, resolve, dispatch, dispatchRust };
+module.exports = { RUST_ONLY, findBinary, resolve, dispatch, dispatchRust };
