@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import kf_ponte  # noqa: E402
+from test_parity import _kf_bin  # noqa: E402
 
-KF = kf_ponte.kf_bin()
+KF = _kf_bin()
 DEV = {"metodo": "worktree-pr", "pr_merge": "auto-se-verde"}
 PRONTO = {"state": "OPEN", "mergeable": "MERGEABLE", "statusCheckRollup": [{"status": "COMPLETED", "conclusion": "SUCCESS", "name": "a"}]}
 CONFLITO = {"state": "OPEN", "mergeable": "CONFLICTING"}

@@ -9,8 +9,6 @@ core/scripts/kf_guard.py
 core/scripts/kf_quality.py
 ~core/scripts/strict_modules.txt
 core/scripts/parity.py
-~core/scripts/kf_ponte.py
-core/scripts/kf_ponte.py
 ~core/scripts/handoff_spawn.py
 core/scripts/kf_rust_latencia.py
 core/scripts/kf_rust_metricas.py
