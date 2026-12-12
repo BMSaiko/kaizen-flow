@@ -205,7 +205,7 @@ pub fn read_claude(root: &Path) -> SourceResult {
             });
         }
     }
-    out.sort_by(|a, b| a.ts.cmp(&b.ts));
+    out.sort_by_key(|a| a.ts);
     SourceResult { records: out, unknown }
 }
 
@@ -274,6 +274,6 @@ pub fn read_codex(root: &Path) -> SourceResult {
             }
         }
     }
-    out.sort_by(|a, b| a.ts.cmp(&b.ts));
+    out.sort_by_key(|a| a.ts);
     SourceResult { records: out, unknown }
 }

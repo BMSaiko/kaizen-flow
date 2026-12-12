@@ -122,7 +122,7 @@ fn load_records(names: &[String], since: Option<DateTime<Local>>, roots: &[(Stri
     if let Some(since) = since {
         recs.retain(|r| r.ts >= since);
     }
-    recs.sort_by(|a, b| a.ts.cmp(&b.ts));
+    recs.sort_by_key(|a| a.ts);
     (recs, warnings)
 }
 
