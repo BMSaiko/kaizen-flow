@@ -5,6 +5,7 @@ const COMANDOS: &[&str] = &[
     "herdr",
     "version",
     "context-budget",
+    "open-doc",
     "da-stop",
     "context-guard",
     "sp-validate",
@@ -119,6 +120,11 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             let (out, rc) = kf_core::context_budget::run(|k| std::env::var(k).ok());
+            print!("{out}");
+            ExitCode::from(rc as u8)
+        }
+        Some("open-doc") => {
+            let (out, rc) = kf_core::open_doc::run(&args[1..]);
             print!("{out}");
             ExitCode::from(rc as u8)
         }

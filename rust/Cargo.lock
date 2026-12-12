@@ -1618,9 +1618,11 @@ dependencies = [
 name = "kf-core"
 version = "0.4.0"
 dependencies = [
+ "kf-wt",
  "proptest",
  "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
