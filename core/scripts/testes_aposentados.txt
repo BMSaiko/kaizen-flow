@@ -122,3 +122,7 @@ core/scripts/test_bibliotecas_contrato.py  # libs sp_* apagadas: paridade congel
 core/scripts/test_kf_errlog.py = 33  # guard de wrappers sp-*.py saiu com todos os wrappers: EC-009 coberto por rust/kf-sp/src/kf_errlog.rs::wrap_regista_falha_e_preserva_rc
 core/scripts/test_loop_estado.py  # loop_estado.py apagado: portado para kf loop-state (rust/kf-vault/src/loop_state.rs, 9 testes cargo cobrem os 17 do teste Python)
 core/scripts/test_kf_nomes.py  # kf_nomes.py apagado: portado para kf-sp::pane_names (rust/kf-sp/src/pane_names.rs, 9 testes cargo cobrem os 24 do teste Python)
+# remoção dos .py das bibliotecas quentes (SP kaizenflow-remover-py-bibliotecas-quentes-2026-12-10): contrato congelado em Rust (fixtures bibliotecas/, golden só-Rust)
+core/scripts/test_avisos_caixa.py  # avisos_caixa.py apagado: coberto por rust/kf-vault (fixtures bibliotecas/avisos/)
+core/scripts/test_modelos.py  # modelos.py apagado: coberto por rust/kf-modelos (fixtures bibliotecas/modelos/)
+core/scripts/test_kf_erros_formato.py  # kf_erros.py apagado: coberto por rust/kf-sp::kf_erros (fixtures bibliotecas/erros/)
