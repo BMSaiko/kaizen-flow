@@ -101,16 +101,14 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 
 ## Fora de core/scripts
 
-SP `kaizenflow-rust-fora-de-scripts-2026-11-30`: os `.py` fora de `core/scripts` (gate python-zero) com decisão por ficheiro.
+SP `kaizenflow-rust-fora-de-scripts-2026-11-30`: os `.py` fora de `core/scripts` (gate python-zero) com decisão por ficheiro (lista, não tabela: o parser de `test_rust_migracao.py` lê tabelas como `script | estado | sha256 | nota`).
 
-| Ficheiro | Decisão | Nota |
-|---|---|---|
-| `catalog/kf_catalogo.py` + `tests/test_kf_catalogo.py` | porta | `kf-catalog` (`kf catalog`), PR #384/#381; removidos antes deste SP |
-| `usage/kaizen_usage.py` | porta | crate `kf-usage` (`kf usage\|report`); paridade py↔kf byte a byte (28 casos: stdout/rc/stderr, warnings, `n/a`, rc 2); `.py` removido após CI verde |
-| `usage/prices.json` | movido | embutido no crate via `include_str!` (`rust/kf-usage/prices.json`); `--prices` e a config `prices` mantêm-se |
-| `tests/test_usage.py` + `tests/test_usage_hardening.py` | portados | `rust/kf-usage/tests/{usage,hardening}.rs` (26 testes cargo); removidos |
-| `docs/assets/build-diagrams.py` | removido | assets SVG versionados e o CI não os regenera; `CONTRIBUTING.md` passa a indicar edição direta dos SVG |
-| `tests/test_orfaos.py` | portado | `rust/kf-quality/tests/orfaos.rs` (candidatos, ficheiros, regex de chamador, isenção `OBSOLETO`); removido |
+- `catalog/kf_catalogo.py` + `tests/test_kf_catalogo.py` — **porta**: `kf-catalog` (`kf catalog`), PR #384/#381; removidos antes deste SP.
+- `usage/kaizen_usage.py` — **porta**: crate `kf-usage` (`kf usage|report`); paridade py↔kf byte a byte (28 casos: stdout/rc/stderr, warnings, `n/a`, rc 2); `.py` removido após CI verde.
+- `usage/prices.json` — **movido**: embutido no crate via `include_str!` (`rust/kf-usage/prices.json`); `--prices` e a config `prices` mantêm-se.
+- `tests/test_usage.py` + `tests/test_usage_hardening.py` — **portados**: `rust/kf-usage/tests/{usage,hardening}.rs` (26 testes cargo); removidos.
+- `docs/assets/build-diagrams.py` — **removido**: assets SVG versionados e o CI não os regenera; `CONTRIBUTING.md` passa a indicar edição direta dos SVG.
+- `tests/test_orfaos.py` — **portado**: `rust/kf-quality/tests/orfaos.rs` (candidatos, ficheiros, regex de chamador, isenção `OBSOLETO`); removido.
 
 Divergências aceites do `kaizen_usage.py`: textos de erro do argparse vs as mensagens do Rust (rc e prefixos iguais); formatos de timestamp exóticos que o `fromisoformat` aceita e o parser Rust não; ordenação de ficheiros glob — Python é arbitrária (ordem do `scandir`) e o Rust ordena por nome, pelo que empates de timestamp podem trocar linhas de tabelas empatadas.
 
