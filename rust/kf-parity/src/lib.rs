@@ -36,6 +36,8 @@ pub struct Caso {
     pub cwd: String,
     #[serde(default)]
     pub isolar: bool,
+    #[serde(default)]
+    pub golden: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -124,13 +126,20 @@ fn cwd_do_caso(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
     Ok(c)
 }
 
-fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
+struct Preparado {
+    _tmp: tempfile::TempDir,
+    root: std::path::PathBuf,
+    env_vars: HashMap<String, String>,
+    cwd: std::path::PathBuf,
+}
+
+fn preparar(case: &Caso) -> Result<Preparado, String> {
     let tmp = if case.isolar {
         tempdir_isolado(kf_test::env_guard::base_isolada(), &case.name)?
     } else {
-        tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))? 
+        tempfile::tempdir().map_err(|e| format!("tempdir: {e}"))?
     };
-    let root = tmp.path();
+    let root = tmp.path().to_path_buf();
 
     for (rel, text) in &case.files {
         let f = root.join(rel);
@@ -144,28 +153,35 @@ fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
         fs::write(&f, bytes).map_err(|e| format!("write {rel}: {e}"))?;
     }
 
-    let case_files: Vec<String> = case
-        .files
-        .keys()
-        .chain(case.files_bytes.keys())
-        .cloned()
-        .collect();
-    let before = snapshot(root);
-
     let mut env_vars: HashMap<String, String> = env::vars().collect();
     for (k, v) in &case.env {
         let val = v.replace("{root}", &root.to_string_lossy());
         env_vars.insert(k.clone(), val);
     }
 
-    let cwd = cwd_do_caso(root, case)?;
+    let cwd = cwd_do_caso(&root, case)?;
+    Ok(Preparado {
+        _tmp: tmp,
+        root,
+        env_vars,
+        cwd,
+    })
+}
+
+fn spawn_cmd(cmd: &[String], case: &Caso, prep: &Preparado) -> Result<std::process::Output, String> {
+    let root = prep.root.to_string_lossy().to_string();
+    let args: Vec<String> = cmd[1..]
+        .iter()
+        .chain(case.args.iter())
+        .map(|a| a.replace("{root}", &root))
+        .collect();
     let mut child = Command::new(&cmd[0])
-        .args(&cmd[1..])
-        .current_dir(&cwd)
+        .args(&args)
+        .current_dir(&prep.cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .envs(&env_vars)
+        .envs(&prep.env_vars)
         .spawn()
         .map_err(|e| format!("spawn {}: {e}", cmd[0]))?;
 
@@ -178,17 +194,132 @@ fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
         }
     }
 
-    let output = child.wait_with_output().map_err(|e| format!("wait: {e}"))?;
+    child.wait_with_output().map_err(|e| format!("wait: {e}"))
+}
 
-    let after = snapshot(root);
+fn case_files(case: &Caso) -> Vec<String> {
+    case.files
+        .keys()
+        .chain(case.files_bytes.keys())
+        .cloned()
+        .collect()
+}
+
+fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
+    let prep = preparar(case)?;
+    let before = snapshot(&prep.root);
+    let output = spawn_cmd(cmd, case, &prep)?;
+    let after = snapshot(&prep.root);
 
     Ok(Resultado::from_output(
         output,
         &before,
         &after,
-        &case_files,
+        &case_files(case),
         case.compare_stderr,
     ))
+}
+
+fn golden_de(case: &Caso) -> Result<&serde_json::Value, String> {
+    case.golden
+        .as_ref()
+        .ok_or_else(|| format!("caso '{}' sem golden", case.name))
+}
+
+type Conteudo = (i32, String, HashMap<String, Vec<u8>>);
+
+pub fn correr_conteudo(cmd: &[String], case: &Caso) -> Result<Conteudo, String> {
+    let prep = preparar(case)?;
+    let output = spawn_cmd(cmd, case, &prep)?;
+    let mut ficheiros = HashMap::new();
+    for entry in walkdir::WalkDir::new(&prep.root) {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(_) => continue,
+        };
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let rel = entry
+            .path()
+            .strip_prefix(&prep.root)
+            .unwrap()
+            .to_string_lossy()
+            .to_string();
+        match fs::read(entry.path()) {
+            Ok(bytes) => {
+                ficheiros.insert(rel, bytes);
+            }
+            Err(_) => continue,
+        }
+    }
+    let root = prep.root.to_string_lossy().to_string();
+    let stdout = String::from_utf8_lossy(&output.stdout).replace(&root, "<raiz>");
+    Ok((output.status.code().unwrap_or(-1), stdout, ficheiros))
+}
+
+pub fn run_golden_conteudo(case: &Caso, rs_cmd: &[String]) -> Result<String, String> {
+    let golden = golden_de(case)?;
+    let (rc, stdout, ficheiros) = correr_conteudo(rs_cmd, case)?;
+    let ficheiros_hex: HashMap<String, String> = ficheiros
+        .into_iter()
+        .map(|(k, v)| (k, v.iter().map(|b| format!("{b:02x}")).collect()))
+        .collect();
+    let got = serde_json::json!({ "rc": rc, "stdout": stdout, "ficheiros": ficheiros_hex });
+    if got == *golden {
+        Ok(String::new())
+    } else {
+        Ok(format!("diverge do golden: {}", case.name))
+    }
+}
+
+pub fn run_golden(case: &Caso, rs_cmd: &[String]) -> Result<String, String> {
+    if golden_de(case)?.get("ficheiros").is_some() {
+        return run_golden_conteudo(case, rs_cmd);
+    }
+    let prep = preparar(case)?;
+    let before = snapshot(&prep.root);
+    let output = spawn_cmd(rs_cmd, case, &prep)?;
+    let after = snapshot(&prep.root);
+    let rs = Resultado::from_output(output, &before, &after, &case_files(case), case.compare_stderr);
+    let root = prep.root.to_string_lossy().to_string();
+    let rs = Resultado {
+        stdout: rs.stdout.replace(&root, "<root>"),
+        ..rs
+    };
+    let golden = golden_de(case)?;
+
+    let mut diffs: Vec<String> = Vec::new();
+    match golden.get("rc").and_then(|v| v.as_i64()) {
+        Some(exp) if exp == rs.rc as i64 => {}
+        Some(exp) => diffs.push(format!("rc: golden {exp} != rs {}", rs.rc)),
+        None => diffs.push("golden sem 'rc'".to_string()),
+    }
+    match golden.get("stdout").and_then(|v| v.as_str()) {
+        Some(exp) if exp == rs.stdout => {}
+        Some(exp) => diffs.push(format!("stdout diverge: golden {exp:?} != rs {:?}", rs.stdout)),
+        None => diffs.push("golden sem 'stdout'".to_string()),
+    }
+    match golden.get("touched").and_then(|v| v.as_array()) {
+        Some(exp) => {
+            let exp: Vec<String> = exp.iter().filter_map(|v| v.as_str().map(String::from)).collect();
+            if exp != rs.touched {
+                diffs.push(format!("touched: golden {exp:?} != rs {:?}", rs.touched));
+            }
+        }
+        None => diffs.push("golden sem 'touched'".to_string()),
+    }
+    if rs.stderr.is_some() {
+        match golden.get("stderr").and_then(|v| v.as_str()) {
+            Some(exp) if Some(exp) == rs.stderr.as_deref() => {}
+            _ => diffs.push("stderr diverge".to_string()),
+        }
+    }
+    if diffs.is_empty() {
+        Ok(String::new())
+    } else {
+        Ok(format!("diverge do golden {}: {}", case.name, diffs.join("; ")))
+    }
 }
 
 fn lines(res: &Resultado) -> Vec<String> {
@@ -580,6 +711,79 @@ mod tests {
             let d = run_parity(&caso, &py, &py);
             assert!(d.contains(&format!("cwd inválido no caso 'cwd-{mau}'")), "falta erro para {mau}: {d}");
         }
+    }
+
+    #[test]
+    fn test_run_golden_formato_conteudo_compara_rc_stdout_e_ficheiros() {
+        let code = "import sys; print('x'); open('o.txt','w').write('y'); sys.exit(2)";
+        let py = vec!["python3".to_string(), "-c".to_string(), code.to_string()];
+        let mut files = HashMap::new();
+        files.insert("a.txt".to_string(), "z".to_string());
+        let caso = Caso {
+            name: "g".into(),
+            args: vec![],
+            files,
+            ..Default::default()
+        };
+        let (rc, stdout, ficheiros) = correr_conteudo(&py, &caso).unwrap();
+        let ficheiros_hex: HashMap<String, String> = ficheiros
+            .iter()
+            .map(|(k, v)| (k.clone(), v.iter().map(|b| format!("{b:02x}")).collect()))
+            .collect();
+        let golden = serde_json::json!({ "rc": rc, "stdout": stdout, "ficheiros": ficheiros_hex });
+        let caso_ok = Caso {
+            golden: Some(golden.clone()),
+            ..caso.clone()
+        };
+        assert_eq!(run_golden(&caso_ok, &py).unwrap(), "");
+        let mut mau = golden;
+        mau["rc"] = serde_json::json!(0);
+        let caso_mau = Caso {
+            golden: Some(mau),
+            ..caso
+        };
+        assert_eq!(run_golden(&caso_mau, &py).unwrap(), "diverge do golden: g");
+    }
+
+    #[test]
+    fn test_run_golden_formato_touched_compara_rc_stdout_e_touched() {
+        let py = vec!["python3".to_string(), "-c".to_string(), "print('oi')".to_string()];
+        let golden = serde_json::json!({ "rc": 0, "stdout": "oi\n", "touched": [] });
+        let caso = Caso {
+            name: "t".into(),
+            golden: Some(golden.clone()),
+            ..Default::default()
+        };
+        assert_eq!(run_golden(&caso, &py).unwrap(), "");
+        let mau = serde_json::json!({ "rc": 1, "stdout": "oi\n", "touched": [] });
+        let caso_mau = Caso {
+            name: "t".into(),
+            golden: Some(mau),
+            ..Default::default()
+        };
+        assert!(run_golden(&caso_mau, &py).unwrap().contains("diverge do golden t"));
+    }
+
+    #[test]
+    fn test_run_golden_sem_golden_devolve_erro_nomeado() {
+        let caso = Caso {
+            name: "s".into(),
+            ..Default::default()
+        };
+        let e = run_golden(&caso, &["true".to_string()]).unwrap_err();
+        assert!(e.contains("sem golden"), "{e}");
+    }
+
+    #[test]
+    fn test_args_com_root_sao_resolvidos() {
+        let code = "import sys; print(sys.argv[1].endswith('/a'))";
+        let py = vec!["python3".to_string(), "-c".to_string(), code.to_string()];
+        let caso = Caso {
+            args: vec!["{root}/a".to_string()],
+            ..Default::default()
+        };
+        let (rc, stdout, _) = correr_conteudo(&py, &caso).unwrap();
+        assert_eq!((rc, stdout.trim()), (0, "True"));
     }
 
     #[test]

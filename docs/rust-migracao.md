@@ -99,6 +99,61 @@ Formato: `| script | estado | sha256 | nota |`. Estados: `python`, `em-migraçã
 | `sp_progresso.py` | rust | 1582fa27a421f2de3e48a698929d29485293373724f1149fdb9aed2645e3f16d | portado em `kf-orq::sp_progresso` (10 testes + EC-037 UTF-8); `.py` removido |
 | `wez.py` | rust | 2bbf6a7d23d1820389db9d4413179a62951e906c38fab67e2c2e84bc8daebc1b | portado em `kf wez` (módulo `kf-vault::cmd::wez`; runner `Sys` injetável; golden congelado do Python em 94 casos cargo: pane, send, read, layout, cfg; os 63 testes de `test_wez.py` cobertos); `.py` removido; layouts em `core/scripts/wez-layouts/` |
 
+## Testes Python → Rust
+
+Mapa dos `core/scripts/test_*.py` (SP `kaizenflow-nativo-testes-2026-11-29`). Lista, não tabela: o parser de `test_rust_migracao.py` lê tabelas como `script | estado | sha256 | nota` (mesma razão da secção «Fora de core/scripts»). Estados:
+
+- `coberto`: o módulo tem testes cargo com cobertura ≥; os casos py podem aposentar na fase 4/6 (guarda `testes_aposentados.txt` fixa o mínimo de asserts).
+- `golden-kf`: golden só-do-`kf` (fixtures `parity-*` congelados); os casos CLI vivem só no `.py` → portar para cargo na fase 4 (runner golden em `kf-parity`: `run_golden`/`run_golden_conteudo`).
+- `paridade`: paridade py↔kf com os dois lados a correr (instrumento da migração, como `parity.py`); fica até ao python-zero.
+- `fallback`: testa um `.py` que se mantém como fallback (estado `python` ou `rust` com `.py` retido na tabela acima); fica até ao python-zero.
+- `portado`: já portado para cargo neste SP; o `.py` aposenta com CI verde (fase 6).
+
+- `test_ds_gates.py` (7 casos) — fallback: `ds-verify.py`/`ds_core.py` retidos como fallback (tabela acima).
+- `test_ds.py` (3) — fallback: `ds_core.py` fallback (contraste WCAG).
+- `test_handoff_pane.py` (38) — coberto: `kf-vault::cmd::handoff_pane`, 20 testes cargo cobrem 33 (nota da tabela); `.py` fallback retido.
+- `test_handoff_spawn.py` (6) — coberto: `kf-vault::cmd::handoff_spawn`, 20 testes cargo cobrem 6 (nota da tabela).
+- `test_herdr_spike_agent.py` (2) — fallback: `herdr-spike-agent.py` fallback.
+- `test_kaizen_loader.py` (14) — fallback: `kaizen_loader.py` é `python` (sem porta Rust possível).
+- `test_kf_amata_golden.py` (2) — golden-kf: golden `amata-sessao` (13) + `amata-cas-lint` (6); portar fase 4.
+- `test_kf_bench.py` (4) — fallback: `kf-bench.py` é `python` (instrumento de medição).
+- `test_kf_bin_fresco.py` (10) — fallback: testa `_kf_bin()` do `parity.py` (harness fica até ao python-zero).
+- `test_kf_context_budget_parity.py` (2) — portado: runner golden em `kf-parity` + `rust/kf/tests/golden_context_budget.rs` (7 fixtures); `.py` aposenta com CI verde.
+- `test_kf_context_guard_parity.py` (2) — golden-kf: golden `parity-context-guard`; portar fase 4.
+- `test_kf_da_stop_parity.py` (2) — golden-kf: golden `parity-da-stop`; portar fase 4.
+- `test_kf_doc_parity.py` (3) — golden-kf: golden `parity-doc-list`/`parity-doc-move`; portar fase 4.
+- `test_kf_ds_parity.py` (2) — golden-kf: golden `parity-ds-{init,validate,lint,export}`; portar fase 4.
+- `test_kf_ds_verify_parity.py` (10) — paridade: py↔kf com driver Node falso; `ds-verify.py` fallback retido.
+- `test_kf_engine_golden.py` (5) — golden-kf: golden `golden-kf-engine` (118 casos); portar fase 4.
+- `test_kf_herdr_spike_parity.py` (3) — paridade: dry-run py↔kf; `herdr-spike-agent.py` fallback retido.
+- `test_kf_metricas_parity.py` (2) — golden-kf: golden `parity-metricas`; portar fase 4.
+- `test_kf_open_doc_parity.py` (2) — paridade: py↔kf; `open-doc.py` fallback retido.
+- `test_kf_painel_parity.py` (2) — golden-kf: golden `parity-kf-painel-hook`; portar fase 4.
+- `test_kf_quality_parity.py` (6) — paridade: py↔kf; `kf_quality.py` fallback retido.
+- `test_kf_quality.py` (12) — fallback: `kf_quality.py` fallback (12 casos registados na tabela).
+- `test_kf_quality_ratchet_parity.py` (2) — golden-kf: golden `parity-quality-ratchet` (só-do-`kf`); portar fase 4.
+- `test_kf_rust_latencia.py` (6) — fallback: `kf_rust_latencia.py` é `python` (instrumento).
+- `test_kf_rust_metricas.py` (7) — fallback: `kf_rust_metricas.py` é `python` (instrumento).
+- `test_kf_segunda_vaga_parity.py` (2) — golden-kf: comandos da segunda vaga (golden); portar fase 4.
+- `test_kf_ship_testes_guard.py` (11) — fallback: `kf_ship_testes_guard.py` fallback (11 casos registados na tabela).
+- `test_kf_skill_cut_parity.py` (2) — golden-kf: golden `parity-skill-cut`; portar fase 4.
+- `test_kf_sp_autor_parity.py` (2) — golden-kf: golden `parity-sp-autor`; portar fase 4.
+- `test_kf_sp_cobertura_parity.py` (1) — golden-kf: golden `sp-cobertura-diff` (13 cenários); portar fase 4.
+- `test_kf_sp_list_parity.py` (3) — golden-kf: golden `parity-sp-list` (incl. 017/018); `kf/tests/sp_list_parity.rs` cobre o módulo mas não os fixtures; portar fase 4.
+- `test_kf_sp_move.py` (4) — coberto: `kf-orq::sp_move` (17+1 testes) + `kf/tests/sp_move_agent.rs`; casos py aposentam com a guarda.
+- `test_kf_version.py` (2) — coberto: `kf/tests/version.rs` (3 testes).
+- `test_open_doc.py` (2) — coberto: `kf-core::open_doc` (2 testes; nota da tabela: «cobertos em cargo»).
+- `test_painel_backend.py` (69) — coberto: `kf-orq::pane_backend` (22 testes cobrem 42, nota da tabela); `.py` fallback retido.
+- `test_parity.py` (22) — órfão-parcial: `kf-parity` tem 10 testes; completar os 12 em falta na fase 3.
+- `test_pr_fechar_cli.py` (2) — coberto: `kf-pr` (19 testes cargo, nota da tabela); casos py aposentam com a guarda.
+- `test_rust_migracao.py` (10) — órfão: portar fase 2; o `.py` fica (gate 3 do SP).
+- `test_sp_estado_cli.py` (2) — coberto: `kf-sp::sp_estado` (24 goldens, nota da tabela).
+- `test_sp_resume_cli.py` (18) — coberto: `sp-preflight` (31 testes cargo, nota da tabela).
+- `test_sp_validate_hook.py` (7) — coberto: `kf-sp::sp_validate` (`sp_validate_casos.rs` + fixtures `parity-sp-validate`).
+- `test_subprocess_roteado.py` (4) — fallback: roteamento de `.py` fallback (`ds-verify`, `herdr-spike-agent`).
+
+Contagens: 42 ficheiros, 4199 linhas, ~380 casos. Órfãos a portar: `test_rust_migracao.py` (fase 2), `test_parity.py` (fase 3, 12 casos) e os 14 `golden-kf` (fase 4). Fica até ao python-zero: 11 `fallback` + 4 `paridade` + `test_kf_bin_fresco.py`.
+
 ## Fora de core/scripts
 
 SP `kaizenflow-rust-fora-de-scripts-2026-11-30`: os `.py` fora de `core/scripts` (gate python-zero) com decisão por ficheiro (lista, não tabela: o parser de `test_rust_migracao.py` lê tabelas como `script | estado | sha256 | nota`).
