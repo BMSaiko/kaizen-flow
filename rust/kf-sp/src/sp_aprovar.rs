@@ -157,7 +157,15 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let project = a.get("project").unwrap_or("");
     let slug = locate(&root, &a.posicionais[0]).slug;
     if a.flag("verificar") {
-        let (rc, msg) = verify(&root, &slug, project);
+        let verify_root = if explicit_root.is_none() {
+            crate::sp_report::repo_root()
+                .and_then(|repo| kf_wt::redirect::worktree_of_sp(&repo, &slug))
+                .map(|wt| crate::sp_report::sp_root_of(&wt))
+                .unwrap_or_else(|| root.clone())
+        } else {
+            root.clone()
+        };
+        let (rc, msg) = verify(&verify_root, &slug, project);
         return if rc == 0 {
             (format!("{msg}\n"), String::new(), 0)
         } else {
