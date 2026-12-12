@@ -1,23 +1,62 @@
 use crate::bench::{load_docs, parse_args, Options};
-use crate::embed::{cache_root, Bge, Embed};
+use crate::corpus::{list_files, FileEntry};
+use crate::embed::{cache_root, model_id, Bge, Embed};
 use crate::index::{status, Index};
-use crate::lexical::{rank_bm25, stems, Doc};
+use crate::lexical::{stems, Doc};
+use crate::lexindex::load_or_build;
 use crate::semantic::{fuse, rank_semantic};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-const FUSION_DEPTH: usize = 50;
+pub(crate) const FUSION_DEPTH: usize = 50;
 
-pub(crate) fn index_path(root: &Path) -> PathBuf {
+fn root_id(root: &Path) -> String {
     let mut hasher = Sha256::new();
     hasher.update(root.to_string_lossy().as_bytes());
-    let id: String = hasher
+    hasher
         .finalize()
         .iter()
         .take(8)
         .map(|b| format!("{b:02x}"))
-        .collect();
-    cache_root().join(format!("index-{id}.sqlite"))
+        .collect()
+}
+
+pub(crate) fn index_path(root: &Path) -> PathBuf {
+    cache_root().join(format!("index-{}.sqlite", root_id(root)))
+}
+
+pub(crate) fn lexical_path(root: &Path) -> PathBuf {
+    cache_root().join(format!("lex-{}.bin", root_id(root)))
+}
+
+pub(crate) fn fingerprint(files: &[FileEntry], chunks: usize) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(format!("{chunks}\n").as_bytes());
+    for f in files {
+        hasher.update(format!("{}\0{}\0{}\n", f.rel, f.size, f.mtime_ns).as_bytes());
+    }
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+pub(crate) fn fresh_vectors(
+    root: &Path,
+    stamp: &str,
+    chunks: usize,
+    model: &str,
+) -> Option<Vec<(String, Vec<f32>)>> {
+    let path = index_path(root);
+    if !path.is_file() {
+        return None;
+    }
+    let index = Index::open(&path, &format!("{model}:c{chunks}")).ok()?;
+    if index.stamp().as_deref() != Some(stamp) {
+        return None;
+    }
+    index.vectors().ok()
 }
 
 pub(crate) fn sync_vectors(
@@ -25,6 +64,7 @@ pub(crate) fn sync_vectors(
     docs: &[Doc],
     chunks: usize,
     embedder: &mut dyn Embed,
+    stamp: Option<&str>,
 ) -> Result<Vec<(String, Vec<f32>)>, String> {
     let mut index = Index::open(&index_path(root), &format!("{}:c{chunks}", embedder.id()))?;
     let mut last = 0usize;
@@ -38,7 +78,42 @@ pub(crate) fn sync_vectors(
         "kf search: index ready · embedded {} · reused {} · removed {} · chunks written {}",
         stats.embedded, stats.reused, stats.removed, stats.chunks
     );
+    match stamp {
+        Some(s) => index.set_stamp(s)?,
+        None => index.clear_stamp()?,
+    }
     index.vectors()
+}
+
+pub(crate) fn distinct_docs(vectors: &[(String, Vec<f32>)]) -> usize {
+    vectors
+        .iter()
+        .map(|(p, _)| p.as_str())
+        .collect::<std::collections::HashSet<_>>()
+        .len()
+}
+
+pub(crate) fn format_paths(paths: &[String]) -> String {
+    let mut out = String::new();
+    for (i, p) in paths.iter().enumerate() {
+        out.push_str(&format!("{}. {}\n", i + 1, p));
+    }
+    out
+}
+
+pub(crate) fn answer(
+    query: &str,
+    k: usize,
+    lex: Vec<String>,
+    embedder: &mut dyn Embed,
+    vectors: &[(String, Vec<f32>)],
+) -> Result<Vec<String>, String> {
+    let vector = match embedder.embed(std::slice::from_ref(&query.to_string()))? {
+        mut v if !v.is_empty() => v.remove(0),
+        _ => return Err("empty embedding".to_string()),
+    };
+    let sem = rank_semantic(&vector, vectors, FUSION_DEPTH);
+    Ok(fuse(&[lex, sem], k))
 }
 
 fn resolve(opts: &Options) -> Result<PathBuf, String> {
@@ -61,12 +136,26 @@ pub(crate) fn run_index(args: &[String]) -> (String, String, i32) {
         Ok(r) => r,
         Err(e) => return (String::new(), format!("kf search: {e}\n"), 2),
     };
+    let files = list_files(&root);
+    let stamp = fingerprint(&files, opts.chunks);
+    if let Some(v) = fresh_vectors(&root, &stamp, opts.chunks, &model_id()) {
+        eprintln!("kf search: index ready · unchanged");
+        return (
+            format!("docs {} · chunks {}\n", distinct_docs(&v), v.len()),
+            String::new(),
+            0,
+        );
+    }
+    if let Some(reply) = crate::daemon::index_remote(&root, opts.chunks) {
+        eprintln!("kf search: index ready · via server");
+        return (reply, String::new(), 0);
+    }
     let docs = load_docs(&root, Path::new(""));
     let mut embedder = match Bge::load() {
         Ok(e) => e,
         Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
     };
-    match sync_vectors(&root, &docs, opts.chunks, &mut embedder) {
+    match sync_vectors(&root, &docs, opts.chunks, &mut embedder, Some(&stamp)) {
         Ok(v) => (
             format!("docs {} · chunks {}\n", docs.len(), v.len()),
             String::new(),
@@ -201,36 +290,43 @@ pub(crate) fn run_query(args: &[String]) -> (String, String, i32) {
         Ok(r) => r,
         Err(e) => return (String::new(), format!("kf search: {e}\n"), 2),
     };
-    let docs = load_docs(&root, Path::new(""));
+    if !lexical {
+        if let Some(out) = crate::daemon::ask(&root, opts.chunks, opts.k, &query) {
+            return (out, String::new(), 0);
+        }
+    }
     let terms = stems(&query);
-    let lex: Vec<String> = rank_bm25(&terms, &docs, FUSION_DEPTH)
-        .into_iter()
-        .map(|h| h.path)
-        .collect();
+    let lex_index = match load_or_build(&root, &lexical_path(&root)) {
+        Ok(i) => i,
+        Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
+    };
+    let lex: Vec<String> = lex_index.rank_bm25(&terms, FUSION_DEPTH);
     let paths = if lexical {
         lex.into_iter().take(opts.k).collect()
     } else {
+        let stamp = fingerprint(&list_files(&root), opts.chunks);
         let mut embedder = match Bge::load() {
             Ok(e) => e,
             Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
         };
-        let vectors = match sync_vectors(&root, &docs, opts.chunks, &mut embedder) {
-            Ok(v) => v,
+        let vectors = match fresh_vectors(&root, &stamp, opts.chunks, &model_id()) {
+            Some(v) => v,
+            None => {
+                let docs = load_docs(&root, Path::new(""));
+                match sync_vectors(&root, &docs, opts.chunks, &mut embedder, Some(&stamp)) {
+                    Ok(v) => v,
+                    Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
+                }
+            }
+        };
+        let paths = match answer(&query, opts.k, lex, &mut embedder, &vectors) {
+            Ok(p) => p,
             Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
         };
-        let vector = match embedder.embed(std::slice::from_ref(&query)) {
-            Ok(mut v) if !v.is_empty() => v.remove(0),
-            Ok(_) => return (String::new(), "kf search: empty embedding\n".to_string(), 1),
-            Err(e) => return (String::new(), format!("kf search: {e}\n"), 1),
-        };
-        let sem = rank_semantic(&vector, &vectors, FUSION_DEPTH);
-        fuse(&[lex, sem], opts.k)
+        crate::daemon::ensure_running();
+        paths
     };
-    let mut out = String::new();
-    for (i, p) in paths.iter().enumerate() {
-        out.push_str(&format!("{}. {}\n", i + 1, p));
-    }
-    (out, String::new(), 0)
+    (format_paths(&paths), String::new(), 0)
 }
 
 #[cfg(test)]
@@ -281,6 +377,9 @@ mod tests {
         let cache = tempfile::tempdir().unwrap();
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join("a.md"), "alpha").unwrap();
+        let _guard = crate::embed::TEST_ENV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::env::set_var("KF_SEARCH_CACHE", cache.path());
         let args = vec![
             "--root".to_string(),
@@ -306,6 +405,9 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join("a.md"), "merge conflict resolution").unwrap();
         std::fs::write(root.path().join("b.md"), "cooking pasta").unwrap();
+        let _guard = crate::embed::TEST_ENV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::env::set_var("KF_SEARCH_CACHE", cache.path());
         let args: Vec<String> = ["merge", "conflict", "--root", root.path().to_str().unwrap()]
             .iter()
@@ -322,6 +424,9 @@ mod tests {
         let cache = tempfile::tempdir().unwrap();
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join("a.md"), "merge conflict").unwrap();
+        let _guard = crate::embed::TEST_ENV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::env::set_var("KF_SEARCH_CACHE", cache.path());
         let args: Vec<String> = [
             "merge",

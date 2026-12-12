@@ -236,6 +236,32 @@ impl Index {
         Ok(out)
     }
 
+    pub fn stamp(&self) -> Option<String> {
+        self.conn
+            .query_row("SELECT value FROM meta WHERE key = 'stamp'", [], |r| {
+                r.get(0)
+            })
+            .ok()
+    }
+
+    pub fn set_stamp(&self, stamp: &str) -> Result<(), String> {
+        self.conn
+            .execute(
+                "INSERT INTO meta (key, value) VALUES ('stamp', ?1)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![stamp],
+            )
+            .map_err(sql)?;
+        Ok(())
+    }
+
+    pub fn clear_stamp(&self) -> Result<(), String> {
+        self.conn
+            .execute("DELETE FROM meta WHERE key = 'stamp'", [])
+            .map_err(sql)?;
+        Ok(())
+    }
+
     pub fn doc_count(&self) -> Result<usize, String> {
         self.conn
             .query_row("SELECT COUNT(*) FROM docs", [], |r| r.get::<_, i64>(0))

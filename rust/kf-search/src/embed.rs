@@ -26,6 +26,9 @@ pub fn cache_root() -> PathBuf {
     }
 }
 
+#[cfg(test)]
+pub(crate) static TEST_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 impl Bge {
     pub fn load() -> Result<Bge, String> {
         let options = Bgem3InitOptions::new(Bgem3Model::BGEM3Q)
@@ -43,16 +46,39 @@ impl Embed for Bge {
         if texts.is_empty() {
             return Ok(Vec::new());
         }
+        let order = length_order(texts);
+        let sorted: Vec<&String> = order.iter().map(|&i| &texts[i]).collect();
         let out = self
             .inner
-            .embed(texts, Some(BATCH))
+            .embed(&sorted, Some(BATCH))
             .map_err(|e| format!("embedding: {e}"))?;
-        Ok(out.dense.into_iter().map(normalize).collect())
+        if out.dense.len() != texts.len() {
+            return Err(format!(
+                "embedding: {} vectors for {} texts",
+                out.dense.len(),
+                texts.len()
+            ));
+        }
+        let mut result: Vec<Vec<f32>> = vec![Vec::new(); texts.len()];
+        for (vector, &i) in out.dense.into_iter().zip(order.iter()) {
+            result[i] = normalize(vector);
+        }
+        Ok(result)
     }
 
     fn id(&self) -> String {
-        format!("bge-m3-int8:{MAX_LENGTH}")
+        model_id()
     }
+}
+
+pub fn length_order(texts: &[String]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..texts.len()).collect();
+    order.sort_by_key(|&i| (texts[i].len(), i));
+    order
+}
+
+pub fn model_id() -> String {
+    format!("bge-m3-int8:{MAX_LENGTH}")
 }
 
 pub fn normalize(mut v: Vec<f32>) -> Vec<f32> {
@@ -68,6 +94,16 @@ pub fn normalize(mut v: Vec<f32>) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn length_order_sorts_by_size_and_is_stable() {
+        let texts: Vec<String> = ["ccc", "a", "bb", "d"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(length_order(&texts), vec![1, 3, 2, 0]);
+        assert!(length_order(&[]).is_empty());
+    }
 
     #[test]
     fn normalize_gives_unit_length() {
