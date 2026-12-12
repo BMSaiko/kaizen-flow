@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const SLUG_PREFIX: &str = "kaizenflow-";
+const CRATES: [&str; 2] = ["kf", "kf-search"];
 
 pub fn applies(slug: Option<&str>) -> bool {
     match slug {
@@ -118,16 +119,18 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     }
     let repo = repo.unwrap_or_else(default_repo);
-    let manifest_dir = repo.join("rust").join("kf");
-    if !manifest_dir.join("Cargo.toml").is_file() {
-        return (
-            String::new(),
-            format!(
-                "self-update: {} has no Cargo.toml\n",
-                manifest_dir.display()
-            ),
-            1,
-        );
+    for name in CRATES {
+        let manifest_dir = repo.join("rust").join(name);
+        if !manifest_dir.join("Cargo.toml").is_file() {
+            return (
+                String::new(),
+                format!(
+                    "self-update: {} has no Cargo.toml\n",
+                    manifest_dir.display()
+                ),
+                1,
+            );
+        }
     }
     let branch = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
     if branch != "main" {
@@ -141,13 +144,19 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             1,
         );
     }
-    let cargo_args = install_args(&manifest_dir);
+    let plans: Vec<Vec<String>> = CRATES
+        .iter()
+        .map(|name| install_args(&repo.join("rust").join(name)))
+        .collect();
     if dry_run {
+        let lines: String = plans
+            .iter()
+            .map(|a| format!("self-update: would run cargo {}\n", a.join(" ")))
+            .collect();
         return (
             format!(
-                "self-update: would sync {} to origin/main, then run cargo {}\n",
-                repo.display(),
-                cargo_args.join(" ")
+                "self-update: would sync {} to origin/main\n{lines}",
+                repo.display()
             ),
             String::new(),
             0,
@@ -163,33 +172,38 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             1,
         );
     }
-    let status = Command::new("cargo")
-        .args(&cargo_args)
-        .current_dir(repo.join("rust"))
-        .status();
-    match status {
-        Ok(s) if s.success() => {
-            let head = git(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
-            (
-                format!("self-update: kf installed from main@{head}\n"),
-                String::new(),
-                0,
-            )
+    for cargo_args in &plans {
+        let status = Command::new("cargo")
+            .args(cargo_args)
+            .current_dir(repo.join("rust"))
+            .status();
+        match status {
+            Ok(s) if s.success() => {}
+            Ok(s) => {
+                return (
+                    String::new(),
+                    format!(
+                        "self-update: cargo install failed (rc {})\n",
+                        s.code().unwrap_or(-1)
+                    ),
+                    1,
+                )
+            }
+            Err(e) => {
+                return (
+                    String::new(),
+                    format!("self-update: cargo not runnable: {e}\n"),
+                    1,
+                )
+            }
         }
-        Ok(s) => (
-            String::new(),
-            format!(
-                "self-update: cargo install failed (rc {})\n",
-                s.code().unwrap_or(-1)
-            ),
-            1,
-        ),
-        Err(e) => (
-            String::new(),
-            format!("self-update: cargo not runnable: {e}\n"),
-            1,
-        ),
     }
+    let head = git(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
+    (
+        format!("self-update: kf and kf-search installed from main@{head}\n"),
+        String::new(),
+        0,
+    )
 }
 
 #[cfg(test)]
@@ -217,6 +231,64 @@ mod tests {
         let (out, _, rc) = run(&["--slug".into(), "foodlister-a".into()]);
         assert_eq!(rc, 0);
         assert!(out.contains("skipped"));
+    }
+
+    #[test]
+    fn missing_search_manifest_fails() {
+        let dir = std::env::temp_dir().join(format!("kf-su-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("rust").join("kf")).unwrap();
+        std::fs::write(dir.join("rust").join("kf").join("Cargo.toml"), "").unwrap();
+        let (_, err, rc) = run(&[
+            "--slug".into(),
+            "kaizenflow-a".into(),
+            "--repo".into(),
+            dir.display().to_string(),
+        ]);
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(rc, 1);
+        assert!(err.contains("kf-search"));
+    }
+
+    #[test]
+    fn dry_run_plans_both_installs() {
+        let dir = std::env::temp_dir().join(format!("kf-su-dry-{}", std::process::id()));
+        for name in CRATES {
+            std::fs::create_dir_all(dir.join("rust").join(name)).unwrap();
+            std::fs::write(dir.join("rust").join(name).join("Cargo.toml"), "").unwrap();
+        }
+        Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["init", "-q", "-b", "main"])
+            .status()
+            .unwrap();
+        Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t.t",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "x",
+            ])
+            .status()
+            .unwrap();
+        let (out, err, rc) = run(&[
+            "--slug".into(),
+            "kaizenflow-a".into(),
+            "--repo".into(),
+            dir.display().to_string(),
+            "--dry-run".into(),
+        ]);
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(rc, 0, "{err}");
+        assert!(out.contains("rust/kf --force"), "{out}");
+        assert!(out.contains("rust/kf-search --force"), "{out}");
     }
 
     #[test]
