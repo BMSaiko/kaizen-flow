@@ -71,6 +71,7 @@ const COMANDOS: &[&str] = &[
     "ds-lint",
     "ds-export",
     "ds-init",
+    "ds-verify",
     "test",
     "parity",
     "amata-ai",
@@ -576,6 +577,12 @@ fn main() -> ExitCode {
         }
         Some("ds-init") => {
             let (out, err, rc) = kf_ds::run_init(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ds-verify") => {
+            let (out, err, rc) = kf_ds::run_verify(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

@@ -539,9 +539,6 @@ pub fn ui_gates(repo: &str) -> Vec<(String, Mode)> {
     let kf = std::env::current_exe()
         .map(|p| p.display().to_string())
         .unwrap_or_else(|_| "kf".to_string());
-    let verify = kf_wt::root::vault_root()
-        .join("scripts")
-        .join("ds-verify.py");
     let mode = if browser_available(repo) {
         Mode::Blocking
     } else {
@@ -549,10 +546,7 @@ pub fn ui_gates(repo: &str) -> Vec<(String, Mode)> {
     };
     vec![
         (format!("\"{kf}\" ds-lint --dir ."), Mode::Blocking),
-        (
-            format!("\"python3\" -I \"{}\" --dir .", verify.display()),
-            mode,
-        ),
+        (format!("\"{kf}\" ds-verify --dir ."), mode),
     ]
 }
 

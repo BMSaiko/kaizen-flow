@@ -153,7 +153,7 @@ fn sp_gates_modos_ui_adds_lint_and_verify() {
     let merged = merge_profile(&[], None, &d.to_string_lossy(), true);
     assert_eq!(merged.len(), 2);
     assert!(merged[0].cmd.contains("ds-lint --dir ."));
-    assert!(merged[1].cmd.contains("ds-verify.py"));
+    assert!(merged[1].cmd.contains("ds-verify --dir ."));
     assert_eq!(merged[1].mode, Mode::Advisory);
     assert!(sp_ui("---\nUI: Sim \n---\n") && !sp_ui("---\nui: nao\n---\nui: sim\n"));
     let _ = std::fs::remove_dir_all(d);
