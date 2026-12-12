@@ -115,31 +115,31 @@ Mapa dos `core/scripts/test_*.py` (SP `kaizenflow-nativo-testes-2026-11-29`). Li
 - `test_handoff_spawn.py` (6) — coberto: `kf-vault::cmd::handoff_spawn`, 20 testes cargo cobrem 6 (nota da tabela).
 - `test_herdr_spike_agent.py` (2) — fallback: `herdr-spike-agent.py` fallback.
 - `test_kaizen_loader.py` (14) — fallback: `kaizen_loader.py` é `python` (sem porta Rust possível).
-- `test_kf_amata_golden.py` (2) — golden-kf: golden `amata-sessao` (13) + `amata-cas-lint` (6); portar fase 4.
+- `test_kf_amata_golden.py` (2) — portado: `rust/kf/tests/golden_amata.rs` (4 testes >= 2 py; goldens amata-sessao/amata-cas-lint); `.py` aposenta com CI verde.
 - `test_kf_bench.py` (4) — fallback: `kf-bench.py` é `python` (instrumento de medição).
 - `test_kf_bin_fresco.py` (10) — fallback: testa `_kf_bin()` do `parity.py` (harness fica até ao python-zero).
 - `test_kf_context_budget_parity.py` (2) — portado: runner golden em `kf-parity` + `rust/kf/tests/golden_context_budget.rs` (7 fixtures); `.py` aposenta com CI verde.
-- `test_kf_context_guard_parity.py` (2) — golden-kf: golden `parity-context-guard`; portar fase 4.
-- `test_kf_da_stop_parity.py` (2) — golden-kf: golden `parity-da-stop`; portar fase 4.
-- `test_kf_doc_parity.py` (3) — golden-kf: golden `parity-doc-list`/`parity-doc-move`; portar fase 4.
-- `test_kf_ds_parity.py` (2) — golden-kf: golden `parity-ds-{init,validate,lint,export}`; portar fase 4.
+- `test_kf_context_guard_parity.py` (2) — portado: `rust/kf/tests/golden_context_guard.rs` (2 testes >= 2 py; golden parity-context-guard); `.py` aposenta com CI verde.
+- `test_kf_da_stop_parity.py` (2) — portado: `rust/kf/tests/golden_da_stop.rs` (2 testes >= 2 py; golden parity-da-stop); `.py` aposenta com CI verde.
+- `test_kf_doc_parity.py` (3) — portado: `rust/kf/tests/golden_doc.rs` (5 testes >= 3 py; goldens doc-list/doc-move + fora-de-repo isola); `.py` aposenta com CI verde.
+- `test_kf_ds_parity.py` (2) — portado: `rust/kf/tests/golden_ds.rs` (8 testes >= 8 py; goldens ds-{validate,lint,export,init} com conteudo); `.py` aposenta com CI verde.
 - `test_kf_ds_verify_parity.py` (10) — paridade: py↔kf com driver Node falso; `ds-verify.py` fallback retido.
-- `test_kf_engine_golden.py` (5) — golden-kf: golden `golden-kf-engine` (118 casos); portar fase 4.
+- `test_kf_engine_golden.py` (5) — portado: `rust/kf/tests/golden_engine.rs` (23 testes >= 23 py; matriz 118 goldens engine); `.py` aposenta com CI verde.
 - `test_kf_herdr_spike_parity.py` (3) — paridade: dry-run py↔kf; `herdr-spike-agent.py` fallback retido.
-- `test_kf_metricas_parity.py` (2) — golden-kf: golden `parity-metricas`; portar fase 4.
+- `test_kf_metricas_parity.py` (2) — portado: `rust/kf/tests/golden_metricas.rs` (2 testes >= 2 py; golden parity-metricas, errlog fora do caso); `.py` aposenta com CI verde.
 - `test_kf_open_doc_parity.py` (2) — paridade: py↔kf; `open-doc.py` fallback retido.
-- `test_kf_painel_parity.py` (2) — golden-kf: golden `parity-kf-painel-hook`; portar fase 4.
+- `test_kf_painel_parity.py` (2) — portado: `rust/kf/tests/golden_painel_hook.rs` (2 testes >= 2 py; golden parity-kf-painel-hook com conteudo); `.py` aposenta com CI verde.
 - `test_kf_quality_parity.py` (6) — paridade: py↔kf; `kf_quality.py` fallback retido.
 - `test_kf_quality.py` (12) — fallback: `kf_quality.py` fallback (12 casos registados na tabela).
-- `test_kf_quality_ratchet_parity.py` (2) — golden-kf: golden `parity-quality-ratchet` (só-do-`kf`); portar fase 4.
+- `test_kf_quality_ratchet_parity.py` (2) — portado: `rust/kf/tests/golden_quality_ratchet.rs` (2 testes >= 2 py; golden parity-quality-ratchet, KF_PYTHON); `.py` aposenta com CI verde.
 - `test_kf_rust_latencia.py` (6) — fallback: `kf_rust_latencia.py` é `python` (instrumento).
 - `test_kf_rust_metricas.py` (7) — fallback: `kf_rust_metricas.py` é `python` (instrumento).
-- `test_kf_segunda_vaga_parity.py` (2) — golden-kf: comandos da segunda vaga (golden); portar fase 4.
+- `test_kf_segunda_vaga_parity.py` (2) — portado: `rust/kf/tests/golden_segunda_vaga.rs` (6 testes >= 6 py; goldens dr-check/sp-escalao/plan-validate); `.py` aposenta com CI verde.
 - `test_kf_ship_testes_guard.py` (11) — fallback: `kf_ship_testes_guard.py` fallback (11 casos registados na tabela).
-- `test_kf_skill_cut_parity.py` (2) — golden-kf: golden `parity-skill-cut`; portar fase 4.
-- `test_kf_sp_autor_parity.py` (2) — golden-kf: golden `parity-sp-autor`; portar fase 4.
-- `test_kf_sp_cobertura_parity.py` (1) — golden-kf: golden `sp-cobertura-diff` (13 cenários); portar fase 4.
-- `test_kf_sp_list_parity.py` (3) — golden-kf: golden `parity-sp-list` (incl. 017/018); `kf/tests/sp_list_parity.rs` cobre o módulo mas não os fixtures; portar fase 4.
+- `test_kf_skill_cut_parity.py` (2) — portado: `rust/kf/tests/golden_skill_cut.rs` (2 testes >= 2 py; golden parity-skill-cut com conteudo); `.py` aposenta com CI verde.
+- `test_kf_sp_autor_parity.py` (2) — portado: `rust/kf/tests/golden_sp_autor.rs` (2 testes >= 2 py; golden parity-sp-autor); `.py` aposenta com CI verde.
+- `test_kf_sp_cobertura_parity.py` (1) — portado: `rust/kf/tests/golden_sp_cobertura.rs` (14 testes >= 14 py; sp-cobertura-diff com repo git real); `.py` aposenta com CI verde.
+- `test_kf_sp_list_parity.py` (3) — portado: `rust/kf/tests/golden_sp_list_fixtures.rs` (3 testes >= 3 py; goldens parity-sp-list incl. 017/018 + cwd subdir); `.py` aposenta com CI verde.
 - `test_kf_sp_move.py` (4) — coberto: `kf-orq::sp_move` (17+1 testes) + `kf/tests/sp_move_agent.rs`; casos py aposentam com a guarda.
 - `test_kf_version.py` (2) — coberto: `kf/tests/version.rs` (3 testes).
 - `test_open_doc.py` (2) — coberto: `kf-core::open_doc` (2 testes; nota da tabela: «cobertos em cargo»).
@@ -152,7 +152,7 @@ Mapa dos `core/scripts/test_*.py` (SP `kaizenflow-nativo-testes-2026-11-29`). Li
 - `test_sp_validate_hook.py` (7) — coberto: `kf-sp::sp_validate` (`sp_validate_casos.rs` + fixtures `parity-sp-validate`).
 - `test_subprocess_roteado.py` (4) — fallback: roteamento de `.py` fallback (`ds-verify`, `herdr-spike-agent`).
 
-Contagens: 42 ficheiros, 4199 linhas, ~380 casos. Órfãos a portar: os 14 `golden-kf` (fase 4). Portados: `test_kf_context_budget_parity.py` (fase 1), `test_rust_migracao.py` (fase 2), `test_parity.py` (fase 3). Fica até ao python-zero: 11 `fallback` + 4 `paridade` + `test_kf_bin_fresco.py`.
+Contagens: 42 ficheiros, 4199 linhas, ~380 casos. Sem órfãos: os 14 `golden-kf` portados na fase 4 (77 testes novos em `rust/kf/tests/golden_*.rs`). Portados: `test_kf_context_budget_parity.py` (fase 1), `test_rust_migracao.py` (fase 2), `test_parity.py` (fase 3) + os 14 golden-kf (fase 4). Fica até ao python-zero: 11 `fallback` + 4 `paridade` + `test_kf_bin_fresco.py`.
 
 ## Fora de core/scripts
 
