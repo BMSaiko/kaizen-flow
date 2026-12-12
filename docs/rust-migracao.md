@@ -144,7 +144,7 @@ Mapa dos `core/scripts/test_*.py` (SP `kaizenflow-nativo-testes-2026-11-29`). Li
 - `test_kf_version.py` (2) — coberto: `kf/tests/version.rs` (3 testes).
 - `test_open_doc.py` (2) — coberto: `kf-core::open_doc` (2 testes; nota da tabela: «cobertos em cargo»).
 - `test_painel_backend.py` (69) — coberto: `kf-orq::pane_backend` (22 testes cobrem 42, nota da tabela); `.py` fallback retido.
-- `test_parity.py` (22) — órfão-parcial: `kf-parity` tem 10 testes; completar os 12 em falta na fase 3.
+- `test_parity.py` (22) — portado: `kf-parity` 20 testes + 4 `base_isolada` em `kf-test::env_guard` + entrypoint em `kf/tests/parity_entrypoint.rs` (25 ≥ 22); harness alignado com o `.py` (KF_RS=0 no lado py, fallback newline, diff unificado no golden touched, `--golden` no CLI).
 - `test_pr_fechar_cli.py` (2) — coberto: `kf-pr` (19 testes cargo, nota da tabela); casos py aposentam com a guarda.
 - `test_rust_migracao.py` (10) — portado: `kf-quality::rust_migracao` (12 unit + 5 integração, 17 casos ≥ 10 py, mensagens 1:1); `.py` fica (gate 3 do SP).
 - `test_sp_estado_cli.py` (2) — coberto: `kf-sp::sp_estado` (24 goldens, nota da tabela).
@@ -152,7 +152,7 @@ Mapa dos `core/scripts/test_*.py` (SP `kaizenflow-nativo-testes-2026-11-29`). Li
 - `test_sp_validate_hook.py` (7) — coberto: `kf-sp::sp_validate` (`sp_validate_casos.rs` + fixtures `parity-sp-validate`).
 - `test_subprocess_roteado.py` (4) — fallback: roteamento de `.py` fallback (`ds-verify`, `herdr-spike-agent`).
 
-Contagens: 42 ficheiros, 4199 linhas, ~380 casos. Órfãos a portar: `test_parity.py` (fase 3, 12 casos) e os 14 `golden-kf` (fase 4). Portados: `test_kf_context_budget_parity.py` (fase 1), `test_rust_migracao.py` (fase 2). Fica até ao python-zero: 11 `fallback` + 4 `paridade` + `test_kf_bin_fresco.py`.
+Contagens: 42 ficheiros, 4199 linhas, ~380 casos. Órfãos a portar: os 14 `golden-kf` (fase 4). Portados: `test_kf_context_budget_parity.py` (fase 1), `test_rust_migracao.py` (fase 2), `test_parity.py` (fase 3). Fica até ao python-zero: 11 `fallback` + 4 `paridade` + `test_kf_bin_fresco.py`.
 
 ## Fora de core/scripts
 

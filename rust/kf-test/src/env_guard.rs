@@ -62,8 +62,12 @@ impl Drop for KfRootGuard {
 /// Base de tempdirs fora de qualquer repo git e sem marcador do repo acima
 /// (`/tmp` → `/var/tmp`); `None` se nenhuma candidata servir.
 pub fn base_isolada() -> Option<PathBuf> {
-    for cand in ["/tmp", "/var/tmp"] {
-        let p = Path::new(cand);
+    base_isolada_em(&[Path::new("/tmp"), Path::new("/var/tmp")])
+}
+
+/// Como `base_isolada` mas com a lista de candidatas explícita (testável).
+pub fn base_isolada_em(candidatas: &[&Path]) -> Option<PathBuf> {
+    for &p in candidatas {
         if !p.is_dir() {
             continue;
         }
@@ -98,6 +102,7 @@ pub fn tempdir_isolada() -> tempfile::TempDir {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn cwd_guard_restores_the_previous_directory() {
@@ -145,5 +150,51 @@ mod tests {
         t.join().unwrap();
         assert!(done.load(std::sync::atomic::Ordering::SeqCst));
         let _c = lock();
+    }
+
+    fn repo_git(dir: &Path) {
+        std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(dir)
+            .status()
+            .expect("git init");
+    }
+
+    #[test]
+    fn base_isolada_salta_candidato_nao_diretorio() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ficheiro = tmp.path().join("nao-e-dir");
+        fs::write(&ficheiro, "x").unwrap();
+        let boa = tempfile::tempdir().unwrap();
+        let out = base_isolada_em(&[&ficheiro, boa.path()]);
+        assert_eq!(out.as_deref(), Some(boa.path()));
+    }
+
+    #[test]
+    fn base_isolada_salta_candidato_em_repo_git() {
+        let repo = tempfile::tempdir().unwrap();
+        repo_git(repo.path());
+        let boa = tempfile::tempdir().unwrap();
+        let out = base_isolada_em(&[repo.path(), boa.path()]);
+        assert_eq!(out.as_deref(), Some(boa.path()));
+    }
+
+    #[test]
+    fn base_isolada_salta_candidato_com_marcador() {
+        let marcado = tempfile::tempdir().unwrap();
+        fs::write(marcado.path().join("AGENTS.md"), "x").unwrap();
+        fs::create_dir(marcado.path().join(".claude")).unwrap();
+        let boa = tempfile::tempdir().unwrap();
+        let out = base_isolada_em(&[marcado.path(), boa.path()]);
+        assert_eq!(out.as_deref(), Some(boa.path()));
+    }
+
+    #[test]
+    fn base_isolada_devolve_none_sem_candidata_valida() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        repo_git(a.path());
+        repo_git(b.path());
+        assert_eq!(base_isolada_em(&[a.path(), b.path()]), None);
     }
 }
