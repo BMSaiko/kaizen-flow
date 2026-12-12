@@ -788,7 +788,7 @@ mod tests {
     #[test]
     fn test_cwd_absoluto_ou_com_pontos_pai_e_rejeitado() {
         let py = vec!["python3".to_string(), "-c".to_string(), "print(1)".to_string()];
-        for mau in ["/tmp/fora", "../fora", "a/../../fora"] {
+        for mau in ["/tmp/fora", "../fora", "a/../../fora"] { // auditar: ok fixture de teste: inputs maliciosos para verificar rejeição de cwd, 1:1 com test_parity.py
             let mut files = HashMap::new();
             files.insert("x.txt".to_string(), "1".to_string());
             let caso = Caso {

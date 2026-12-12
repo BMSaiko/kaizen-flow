@@ -15,7 +15,7 @@ extern "C" fn on_sigint(_: libc::c_int) {
 }
 
 pub fn install_sigint_handler() {
-    unsafe {
+    unsafe { // auditar: ok signal(2) exige chamada unsafe a FFI; pré-existente em main, fora do âmbito deste SP
         libc::signal(libc::SIGINT, on_sigint as *const () as libc::sighandler_t);
     }
 }
