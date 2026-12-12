@@ -40,11 +40,8 @@ pub fn worktree_of_sp(repo: &Path, slug: &str) -> Option<PathBuf> {
     find(&main, &name).ok().flatten()
 }
 
-fn carry_uncommitted(repo: &Path, wt: &Path, slug: &str) {
-    let Some((_, path)) = sp_por_slug(repo, slug) else {
-        return;
-    };
-    let src = canon(&path);
+fn carry_file(repo: &Path, wt: &Path, src: &Path) {
+    let src = canon(src);
     let Ok(rel) = src.strip_prefix(canon(repo)) else {
         return;
     };
@@ -67,6 +64,37 @@ fn carry_uncommitted(repo: &Path, wt: &Path, slug: &str) {
     }
     if fs::read(&dst).ok().as_deref() == Some(data.as_slice()) {
         let _ = fs::remove_file(&src);
+    }
+}
+
+fn has_parent(path: &Path, slug: &str) -> bool {
+    let text = fs::read_to_string(path).unwrap_or_default();
+    let mut parts = text.splitn(3, "---");
+    parts.next();
+    parts.next().is_some_and(|front| {
+        front
+            .lines()
+            .any(|l| l.strip_prefix("parent:").is_some_and(|v| v.trim() == slug))
+    })
+}
+
+fn carry_uncommitted(repo: &Path, wt: &Path, slug: &str) {
+    let Some((_, path)) = sp_por_slug(repo, slug) else {
+        return;
+    };
+    let children: Vec<PathBuf> = path
+        .parent()
+        .and_then(|d| fs::read_dir(d).ok())
+        .map(|it| {
+            it.filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|x| x == "md") && *p != path)
+                .filter(|p| has_parent(p, slug))
+                .collect()
+        })
+        .unwrap_or_default();
+    carry_file(repo, wt, &path);
+    for child in children {
+        carry_file(repo, wt, &child);
     }
 }
 
@@ -300,10 +328,36 @@ mod tests {
     }
 
     #[test]
+    fn uncommitted_children_of_the_program_move_with_the_parent() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), false, "");
+        let dir = root.join("knowledge/projects/p/sp/Doing");
+        write(
+            &dir.join("kid.md"),
+            "---\nslug: kid\nparent: s\n---\nbody\n",
+        );
+        write(
+            &dir.join("other.md"),
+            "---\nslug: other\nparent: x\n---\nbody\n",
+        );
+        let program = fake_program(t.path());
+        assert_eq!(redirect_in(&root, "s", &program, &[], false), Some(7));
+        let wt = worktree_of_sp(&root, "s").unwrap();
+        let wt_dir = wt.join("knowledge/projects/p/sp/Doing");
+        assert!(wt_dir.join("kid.md").is_file());
+        assert!(!dir.join("kid.md").exists());
+        assert!(!wt_dir.join("other.md").exists());
+        assert!(dir.join("other.md").is_file());
+    }
+
+    #[test]
     fn ensure_failure_returns_2_without_running() {
         let t = tempfile::tempdir().unwrap();
         let root = vault(t.path(), true, "");
         fs::create_dir_all(t.path().join("code-wt/sb-s")).unwrap();
-        assert_eq!(redirect_in(&root, "s", Path::new("/bin/true"), &[], false), Some(2));
+        assert_eq!(
+            redirect_in(&root, "s", Path::new("/bin/true"), &[], false),
+            Some(2)
+        );
     }
 }
