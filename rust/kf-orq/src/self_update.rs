@@ -41,6 +41,28 @@ fn git(repo: &Path, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+pub fn sync(repo: &Path) -> Result<(), String> {
+    let run = |args: &[&str]| -> Result<(), String> {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(args)
+            .output()
+            .map_err(|e| format!("git not runnable: {e}"))?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "git {} failed: {}",
+                args.join(" "),
+                String::from_utf8_lossy(&out.stderr).trim()
+            ))
+        }
+    };
+    run(&["fetch", "origin", "main"])?;
+    run(&["merge", "--ff-only", "origin/main"])
+}
+
 pub fn install_args(manifest_dir: &Path) -> Vec<String> {
     vec![
         "install".into(),
@@ -122,9 +144,23 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let cargo_args = install_args(&manifest_dir);
     if dry_run {
         return (
-            format!("self-update: would run cargo {}\n", cargo_args.join(" ")),
+            format!(
+                "self-update: would sync {} to origin/main, then run cargo {}\n",
+                repo.display(),
+                cargo_args.join(" ")
+            ),
             String::new(),
             0,
+        );
+    }
+    if let Err(e) = sync(&repo) {
+        return (
+            String::new(),
+            format!(
+                "self-update: {} is not up to date with origin/main ({e}); install skipped\n",
+                repo.display()
+            ),
+            1,
         );
     }
     let status = Command::new("cargo")
@@ -198,5 +234,76 @@ mod tests {
         ]);
         assert_eq!(rc, 1);
         assert!(err.contains("Cargo.toml"));
+    }
+
+    fn git_in(dir: &Path, args: &[&str]) -> String {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    fn fixture(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!("kf-selfupd-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let origin = base.join("origin.git");
+        let seed = base.join("seed");
+        let clone = base.join("clone");
+        git_in(&base, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
+        git_in(&base, &["clone", "-q", "origin.git", "seed"]);
+        git_in(&seed, &["checkout", "-q", "-b", "main"]);
+        std::fs::write(seed.join("a"), "1").unwrap();
+        git_in(&seed, &["add", "-A"]);
+        git_in(&seed, &["commit", "-qm", "one"]);
+        git_in(&seed, &["push", "-q", "origin", "main"]);
+        git_in(&base, &["clone", "-q", origin.to_str().unwrap(), "clone"]);
+        (seed, clone, origin)
+    }
+
+    #[test]
+    fn sync_fast_forwards_a_clone_behind_origin() {
+        let (seed, clone, _) = fixture("behind");
+        std::fs::write(seed.join("b"), "2").unwrap();
+        git_in(&seed, &["add", "-A"]);
+        git_in(&seed, &["commit", "-qm", "two"]);
+        git_in(&seed, &["push", "-q", "origin", "main"]);
+        let want = git_in(&seed, &["rev-parse", "HEAD"]);
+        assert_ne!(git_in(&clone, &["rev-parse", "HEAD"]), want);
+        sync(&clone).unwrap();
+        assert_eq!(git_in(&clone, &["rev-parse", "HEAD"]), want);
+    }
+
+    #[test]
+    fn sync_errors_when_clone_diverged_and_keeps_local_commit() {
+        let (seed, clone, _) = fixture("diverged");
+        std::fs::write(seed.join("b"), "2").unwrap();
+        git_in(&seed, &["add", "-A"]);
+        git_in(&seed, &["commit", "-qm", "two"]);
+        git_in(&seed, &["push", "-q", "origin", "main"]);
+        std::fs::write(clone.join("c"), "3").unwrap();
+        git_in(&clone, &["add", "-A"]);
+        git_in(&clone, &["commit", "-qm", "local"]);
+        let local = git_in(&clone, &["rev-parse", "HEAD"]);
+        assert!(sync(&clone).is_err());
+        assert_eq!(git_in(&clone, &["rev-parse", "HEAD"]), local);
+    }
+
+    #[test]
+    fn sync_errors_without_origin() {
+        let base = std::env::temp_dir().join(format!("kf-selfupd-noorigin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        git_in(&base, &["init", "-q", "-b", "main"]);
+        assert!(sync(&base).is_err());
     }
 }
