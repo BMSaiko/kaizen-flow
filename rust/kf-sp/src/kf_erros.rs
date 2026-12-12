@@ -523,7 +523,7 @@ mod tests {
     }
 
     #[test]
-    fn fixtures_iguais_ao_esperado_do_python() {
+    fn fixtures_iguais_ao_esperado() {
         use serde_json::{json, Value};
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../core/scripts/fixtures/bibliotecas/erros");

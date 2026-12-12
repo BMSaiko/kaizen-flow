@@ -1143,7 +1143,7 @@ fn cli_sync(cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
     if check && !diff.is_empty() {
         return Ok((
             out,
-            "frontmatter diverge de modelos.json: correr `modelos.py sync`\n".into(),
+            "frontmatter diverge de modelos.json: correr `kf modelos sync`\n".into(),
             1,
         ));
     }
@@ -1331,7 +1331,7 @@ mod tests {
     }
 
     #[test]
-    fn all_igual_ao_esperado_do_python() {
+    fn all_igual_ao_esperado() {
         let mut vistas = 0;
         for e in std::fs::read_dir(fixtures()).unwrap() {
             let dir = e.unwrap().path();

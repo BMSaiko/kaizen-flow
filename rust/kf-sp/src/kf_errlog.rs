@@ -242,7 +242,7 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn fixtures_iguais_ao_esperado_do_python() {
+    fn fixtures_iguais_ao_esperado() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../core/scripts/fixtures/bibliotecas/errlog");
         let mut vistas = 0;

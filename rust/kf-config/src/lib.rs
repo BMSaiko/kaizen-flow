@@ -500,7 +500,7 @@ mod tests {
     }
 
     #[test]
-    fn all_igual_ao_esperado_do_python_em_todas_as_fixtures() {
+    fn all_igual_ao_esperado_em_todas_as_fixtures() {
         let mut vistas = 0;
         for e in std::fs::read_dir(fixtures()).unwrap() {
             let dir = e.unwrap().path();
