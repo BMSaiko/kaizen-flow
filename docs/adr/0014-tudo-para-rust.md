@@ -28,5 +28,9 @@ Com os consumidores também em Rust, o argumento de caminho quente cai: não res
 - `kaizen_config`, `modelos`, `sp_disco`, `kf_errlog`, `kf_erros`, `avisos_caixa` e as famílias de painéis/handoff deixam de ter estado final `python`: cada uma tem SP dono de porte ou remoção.
 - A meta «zero `.py`» (`kaizenflow-nativo-python-zero-2026-11-29`) passa a ter um fundamento documental único, sem notas contraditórias na tabela.
 
+## Emenda (2026-12-13, python-zero)
+
+SP `kaizenflow-nativo-python-zero-2026-11-29` executa a meta deste ADR: todos os `.py` do repo foram removidos e a política passa a **zero `.py`** (guarda `kf-quality::rust_migracao`; tabela `docs/rust-migracao.md` fica histórica, só `rust` vale). A «única exceção remanescente» da Decisão 4 cumpriu-se: `kaizen_loader.py` saiu com os seus consumidores (o vault ficou dono de `kaizen_loader.py`, `painel_backend.py` mínimos e `conftest.py`, fora do repo) e as ferramentas de medição (`kf-bench.py`, `kf_rust_latencia.py`; `kf_rust_metricas.py` já tinha saído) foram removidas quando a migração acabou, como a Decisão 4 previa. O CI passa a correr só `cargo`.
+
 ## Rever quando
 Aparecer um consumidor **em Rust** que precise de latência in-process real (µs) que a fronteira de processo não dá — caso em que a decisão é reabrir como nova (crate partilhado in-process, não shim), não como restauro da exceção dos ADR 0008/0009.

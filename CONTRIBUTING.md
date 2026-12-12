@@ -2,8 +2,8 @@
 
 Thanks for helping. The rules are short:
 
-- Node stdlib and Python stdlib only; no heavy dependencies, no telemetry.
-- Run the tests before opening a PR: `npm test` (runs `tests/*.test.js` with `node --test`, then the Python tests in `tests/`).
+- Node stdlib only; no heavy dependencies, no telemetry.
+- Run the tests before opening a PR: `npm test` (runs `tests/*.test.js` with `node --test` via `kf-testrun`) and `cargo test --manifest-path rust/Cargo.toml`.
 - Run `kaizen audit` — it must report nothing. The public repo must not contain personal names, local paths or private notes.
 - Never commit transcripts, secrets or `.env` files. Usage reports hold metrics only, never conversation content.
 - Keep adapters pure: `Adapter.render(core, target)` returns files, it does not write them.
@@ -14,12 +14,12 @@ Thanks for helping. The rules are short:
 ```
 git clone https://github.com/BMSaiko/kaizen-flow.git
 cd kaizen-flow
-python -m pip install pytest pytest-xdist   # xdist é opcional: paraleliza o pytest (-n auto)
+cargo build --manifest-path rust/Cargo.toml
 npm test
 node bin/kaizen.js audit .
 ```
 
-Requires Node 18+ and Python 3. Use a branch per change (`feat/<slug>`, `fix/<slug>`) and open the PR against `main`; the PR template asks for done, decisions, not done and proof.
+Requires Node 18+ and Rust (for the `kf` binary and `cargo test`). Use a branch per change (`feat/<slug>`, `fix/<slug>`) and open the PR against `main`; the PR template asks for done, decisions, not done and proof.
 
 ## Development method
 
@@ -56,9 +56,9 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 
 ## Code layout
 
-- `bin/kaizen.js` only routes; each command lives in `bin/commands/<name>.js` (`adapters`, `audit`, `doctor`, `init`, `python`).
+- `bin/kaizen.js` only routes; each command lives in `bin/commands/<name>.js` (`adapters`, `audit`, `demo`, `doctor`, `ds`, `erros`, `init`, `status`, `term`); the rest goes to the `kf` binary.
 - `adapters/` renders the core per harness (`claude`, `codex`, `agents-md`); the last two share `agentsAdapter()` in `adapters/util.js`.
-- `core/scripts/` shares helpers through `kaizen_loader.py` (`load`, `load_path`); frontmatter, `relocate` and the SP reads live in the `kf engine` CLI. No module is above 300 lines.
+- `core/scripts/` is zero `.py` (python-zero): everything lives in the Rust crates under `rust/`; frontmatter, `relocate` and the SP reads live in the `kf engine` CLI. No module is above 300 lines.
 - Dead imports and exports were removed; public behaviour (CLI, commands, skills) is unchanged.
 - Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): edit the SVG files directly (the old generator `build-diagrams.py` was removed).
 
@@ -73,9 +73,9 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 
 Lines grew because the monoliths became small modules and new tests went in; the gain is in module size and shared helpers, not total lines.
 
-## Python e Rust
+## Zero `.py` (python-zero concluído)
 
-A migração para Rust é gradual. Antes de escrever ou editar um script de `core/scripts/`, ver o estado em [docs/rust-migracao.md](docs/rust-migracao.md): scripts `em-migração` ou `rust` não se editam em Python (o teste `test_rust_migracao.py` guarda isto). Features novas: folha pura em Rust, orquestração em Python com contrato.
+A migração para Rust acabou: não há nenhum `.py` no repo. A política e o histórico vivem em [docs/rust-migracao.md](docs/rust-migracao.md); a guarda `kf-quality::rust_migracao` falha com qualquer `.py` novo. Todo o código novo do kf é Rust (`rust/`), com contrato em `docs/contratos-orquestracao.md` para orquestração.
 
 ## Branch protection (ação do maintainer)
 

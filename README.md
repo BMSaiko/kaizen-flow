@@ -26,11 +26,11 @@ A small workflow for working with coding agents:
 - **Kaizen**: every cycle ends with a reflect step, so the workflow gets cheaper and sharper each time.
 - **Usage analysis**: tokens and API-equivalent cost per day, session, model and 5 h window, from your local transcripts (metrics only, never conversation content).
 
-Works with **Claude Code** and **Codex CLI** (plus any harness that reads `AGENTS.md`). Node stdlib and Python stdlib only; no telemetry.
+Works with **Claude Code** and **Codex CLI** (plus any harness that reads `AGENTS.md`). Node stdlib only; no telemetry.
 
 ## Quickstart
 
-Requirements: Node >= 18, Python 3.
+Requirements: Node >= 18.
 
 ```sh
 git clone https://github.com/BMSaiko/kaizen-flow && cd kaizen-flow && npm link
@@ -104,7 +104,7 @@ Caveat: this is one user's data with no controlled baseline (same tasks without 
 
 ## Install
 
-Requirements: Node >= 18, Python 3.
+Requirements: Node >= 18.
 
 ```sh
 git clone <this repo> && cd kaizen-flow && npm link   # or: npx kaizen-flow ... once published
