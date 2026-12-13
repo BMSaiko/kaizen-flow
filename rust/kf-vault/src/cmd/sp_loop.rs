@@ -66,6 +66,16 @@ fn arm_guard() {
     let _ = ls::set_state(LOOP_NAME, end, None, &fields);
 }
 
+fn foreign_owner() -> bool {
+    let sid = std::env::var("CLAUDE_CODE_SESSION_ID")
+        .ok()
+        .filter(|v| !v.is_empty());
+    match crate::loops::get_estado(LOOP_NAME, None, tempo::agora()) {
+        Some(data) => !crate::loops::e_dono(&data, sid.as_deref(), None),
+        None => false,
+    }
+}
+
 fn release_guard() {
     let _ = ls::clear(LOOP_NAME, None);
 }
@@ -259,6 +269,9 @@ fn check_cmd(args: &[String]) -> Result<u8, String> {
         return Ok(0);
     };
     if state.phase != Phase::Running {
+        return Ok(0);
+    }
+    if foreign_owner() {
         return Ok(0);
     }
     let sps = load_sps(args);
