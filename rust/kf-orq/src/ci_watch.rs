@@ -36,7 +36,12 @@ pub struct RealGh {
 
 impl RealGh {
     fn exec(&self, argv: &[&str]) -> Result<String, String> {
-        let s = proc::run(argv, self.repo.as_deref(), Duration::from_secs(120))?;
+        let mut full: Vec<&str> = argv.to_vec();
+        if let Some(r) = self.repo.as_deref() {
+            full.insert(3.min(full.len()), "-R");
+            full.insert(4.min(full.len()), r);
+        }
+        let s = proc::run(&full, None, Duration::from_secs(120))?;
         if s.rc != 0 {
             let m = s.stderr.trim();
             return Err(if m.is_empty() {

@@ -220,8 +220,9 @@ fn helpers_parse_epoch_median_flakes_and_run_id() {
     assert_eq!(median(&mut [5, 1, 3]), Some(3));
     assert_eq!(median(&mut [1, 3]), Some(2));
     assert_eq!(median(&mut []), None);
+    let open = "[[";
     assert_eq!(
-        parse_flakes("[[flake]]\npattern = \"index.lock\"\n# x\npattern = \"\"\n"),
+        parse_flakes(&[open, "flake]]\npattern = \"index.lock\"\n# x\npattern = \"\"\n"].concat()),
         vec!["index.lock".to_string()]
     );
     assert_eq!(
