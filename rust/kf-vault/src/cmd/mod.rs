@@ -20,6 +20,7 @@ pub mod handoff_spawn;
 pub mod links_check;
 pub mod loop_state;
 pub mod michi_handoff_auto;
+pub mod notes_hook;
 pub mod pane_launch;
 pub mod phase_guard;
 pub mod ronda_handoff;
@@ -49,6 +50,7 @@ pub const LISTA: &[&str] = &[
     "links-check",
     "loop-state",
     "michi-handoff-auto",
+    "notes-hook",
     "phase-guard",
     "ronda-handoff",
     "skill-fase-aviso",
@@ -79,6 +81,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "links-check" => links_check::run(args),
         "loop-state" => loop_state::run(args),
         "michi-handoff-auto" => michi_handoff_auto::run(args),
+        "notes-hook" => notes_hook::run(args),
         "phase-guard" => phase_guard::run(args),
         "ronda-handoff" => ronda_handoff::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),
