@@ -197,7 +197,12 @@ fn ask_block(e: &Env, session: &str) -> String {
         .spawn()
         .unwrap();
     let payload = format!("{{\"session_id\":\"{session}\"}}");
-    child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
     String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).to_string()
 }
 
