@@ -12,6 +12,7 @@ pub mod ask_timeout;
 pub mod avisos_hook;
 pub mod doc_move;
 pub mod doc_ops;
+pub mod deploy_commit_hook;
 pub mod handoff;
 pub mod handoff_pane;
 pub mod handoff_resume;
@@ -47,6 +48,7 @@ pub const LISTA: &[&str] = &[
     "ask-loop-block",
     "ask-timeout",
     "avisos-hook",
+    "deploy-commit-hook",
     "handoff",
     "handoff-resume",
     "health",
@@ -81,6 +83,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "ask-loop-block" => ask_loop_block::run(args),
         "ask-timeout" => ask_timeout::run(args),
         "avisos-hook" => avisos_hook::run(args),
+        "deploy-commit-hook" => deploy_commit_hook::run(args),
         "handoff" => handoff::run(args),
         "handoff-resume" => handoff_resume::run(args),
         "health" => health::run(args),
