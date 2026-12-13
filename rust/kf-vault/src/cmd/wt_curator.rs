@@ -151,7 +151,10 @@ fn clean(repo: &Path, slug: &str) -> R<String> {
 }
 
 fn cfg(root: &Path, chave: &str) -> String {
-    git_ok(root, &["config", "--get", chave]).1.trim().to_string()
+    git_ok(root, &["config", "--get", chave])
+        .1
+        .trim()
+        .to_string()
 }
 
 fn base_valida(root: &Path, base: &str) -> R<String> {
@@ -182,7 +185,13 @@ fn estado_na_worktree(wt: &Path, slug: &str) -> Option<String> {
     let spec = format!(":(glob)**/sp/*/{slug}-*.md");
     let (_, out) = git_ok(
         wt,
-        &["ls-files", "--cached", "--others", "--exclude-standard", &spec],
+        &[
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            &spec,
+        ],
     );
     for linha in out.lines() {
         let partes: Vec<&str> = linha.trim().split('/').collect();
@@ -257,13 +266,20 @@ fn worktree_linha(
             return mk(
                 "parada",
                 "rever",
-                format!("{} commit(s) por integrar, parada há {} dias", r.ahead, idade as i64),
+                format!(
+                    "{} commit(s) por integrar, parada há {} dias",
+                    r.ahead, idade as i64
+                ),
             );
         }
         return mk("por-integrar", "ficar", r.motivo.clone());
     }
     if estado == "Done" {
-        return mk("sp-done-viva", "limpar", "SP em Done, integrada e limpa".into());
+        return mk(
+            "sp-done-viva",
+            "limpar",
+            "SP em Done, integrada e limpa".into(),
+        );
     }
     mk("integrada", "limpar", r.motivo.clone())
 }
@@ -304,7 +320,9 @@ fn orfao(root: &Path, ramo: &str, fundidos_head: &HashSet<String>, head: &str) -
                     &name,
                     ramo,
                     "rever",
-                    format!("fundido em {base} mas à frente de {up}: push do ramo ou apagar o remoto"),
+                    format!(
+                        "fundido em {base} mas à frente de {up}: push do ramo ou apagar o remoto"
+                    ),
                 );
             }
         }
@@ -344,18 +362,28 @@ where
 }
 
 fn orfaos(root: &Path, vistos: &HashSet<String>) -> R<Vec<Linha>> {
-    let ramos: Vec<String> = git(root, &["branch", "--list", "agent/*", "--format=%(refname:short)"])?
-        .lines()
-        .map(|l| l.trim().to_string())
-        .filter(|r| !r.is_empty() && !vistos.contains(r))
-        .collect();
+    let ramos: Vec<String> = git(
+        root,
+        &["branch", "--list", "agent/*", "--format=%(refname:short)"],
+    )?
+    .lines()
+    .map(|l| l.trim().to_string())
+    .filter(|r| !r.is_empty() && !vistos.contains(r))
+    .collect();
     if ramos.is_empty() {
         return Ok(Vec::new());
     }
     let head = git(root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let fundidos: HashSet<String> = git(
         root,
-        &["branch", "--merged", "HEAD", "--list", "agent/*", "--format=%(refname:short)"],
+        &[
+            "branch",
+            "--merged",
+            "HEAD",
+            "--list",
+            "agent/*",
+            "--format=%(refname:short)",
+        ],
     )?
     .lines()
     .map(|l| l.trim().to_string())
@@ -443,12 +471,7 @@ fn texto(linhas: &[Linha]) -> Vec<String> {
     }
     linhas
         .iter()
-        .map(|l| {
-            format!(
-                "{:<13} {:<6} {} — {}",
-                l.classe, l.acao, l.slug, l.motivo
-            )
-        })
+        .map(|l| format!("{:<13} {:<6} {} — {}", l.classe, l.acao, l.slug, l.motivo))
         .collect()
 }
 
@@ -571,7 +594,11 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
         Some(v) => match v.parse::<i64>() {
             Ok(d) => d,
             Err(_) => {
-                return (String::new(), format!("wt-curator: --dias inválido: {v}\n"), 2)
+                return (
+                    String::new(),
+                    format!("wt-curator: --dias inválido: {v}\n"),
+                    2,
+                )
             }
         },
         None => DIAS_DEFEITO,
@@ -582,7 +609,11 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
         return (out, String::new(), rc);
     }
     if cli::tem(args, "--refresh") {
-        return (String::new(), String::new(), refresh(Path::new(&repo_arg.unwrap_or_else(|| ".".into())), dias));
+        return (
+            String::new(),
+            String::new(),
+            refresh(Path::new(&repo_arg.unwrap_or_else(|| ".".into())), dias),
+        );
     }
     let cwd = std::env::current_dir().unwrap_or_default();
     let repo = match &repo_arg {
@@ -668,14 +699,10 @@ mod tests {
     fn ensure(repo: &Path, slug: &str) -> PathBuf {
         let name = slug;
         let base = git_cmd(repo, &["rev-parse", "--abbrev-ref", "HEAD"]);
-        let wt = repo
-            .parent()
-            .unwrap()
-            .join("code-wt")
-            .join(format!(
-                "{}-{name}",
-                repo.file_name().unwrap().to_string_lossy()
-            ));
+        let wt = repo.parent().unwrap().join("code-wt").join(format!(
+            "{}-{name}",
+            repo.file_name().unwrap().to_string_lossy()
+        ));
         fs::create_dir_all(wt.parent().unwrap()).unwrap();
         git_cmd(
             repo,
@@ -715,13 +742,13 @@ mod tests {
         )
         .unwrap();
         for (slug, pasta) in SLUGS {
-            let d = r
-                .join("knowledge/projects/heimdall/p/sp")
-                .join(pasta);
+            let d = r.join("knowledge/projects/heimdall/p/sp").join(pasta);
             fs::create_dir_all(&d).unwrap();
             fs::write(
                 d.join(format!("{slug}-2026-10-27.md")),
-                format!("---\nstatus: {pasta}\nslug: {slug}\nproject: p\npriority: P2\n---\n# SP\n"),
+                format!(
+                    "---\nstatus: {pasta}\nslug: {slug}\nproject: p\npriority: P2\n---\n# SP\n"
+                ),
             )
             .unwrap();
         }
@@ -789,7 +816,10 @@ mod tests {
         let repo = repo_tmp(dir.path());
         ensure(&repo, "s-int");
         let l = classe(&inventario(&repo, None, 7).unwrap(), "s-int");
-        assert_eq!((l.classe.as_str(), l.acao.as_str()), ("integrada", "limpar"));
+        assert_eq!(
+            (l.classe.as_str(), l.acao.as_str()),
+            ("integrada", "limpar")
+        );
     }
 
     #[test]
@@ -798,7 +828,10 @@ mod tests {
         let repo = repo_tmp(dir.path());
         ensure(&repo, "s-done");
         let l = classe(&inventario(&repo, None, 7).unwrap(), "s-done");
-        assert_eq!((l.classe.as_str(), l.acao.as_str()), ("sp-done-viva", "limpar"));
+        assert_eq!(
+            (l.classe.as_str(), l.acao.as_str()),
+            ("sp-done-viva", "limpar")
+        );
     }
 
     #[test]
@@ -818,7 +851,10 @@ mod tests {
         let wt = ensure(&repo, "s-ahead");
         commit(&wt, "f.txt", None);
         let l = classe(&inventario(&repo, None, 7).unwrap(), "s-ahead");
-        assert_eq!((l.classe.as_str(), l.acao.as_str()), ("por-integrar", "ficar"));
+        assert_eq!(
+            (l.classe.as_str(), l.acao.as_str()),
+            ("por-integrar", "ficar")
+        );
     }
 
     #[test]
@@ -843,13 +879,22 @@ mod tests {
         git_cmd(&repo, &["branch", "agent/orf-ahead"]);
         let wt = ensure(&repo, "tmp");
         commit(&wt, "f.txt", None);
-        git_cmd(&repo, &["worktree", "remove", "--force", &wt.to_string_lossy()]);
+        git_cmd(
+            &repo,
+            &["worktree", "remove", "--force", &wt.to_string_lossy()],
+        );
         git_cmd(&repo, &["branch", "-m", "agent/tmp", "agent/orf-ahead2"]);
         let linhas = inventario(&repo, None, 7).unwrap();
         let ok = classe(&linhas, "orf-ok");
-        assert_eq!((ok.classe.as_str(), ok.acao.as_str()), ("ramo-orfao", "limpar"));
+        assert_eq!(
+            (ok.classe.as_str(), ok.acao.as_str()),
+            ("ramo-orfao", "limpar")
+        );
         let nao = classe(&linhas, "orf-ahead2");
-        assert_eq!((nao.classe.as_str(), nao.acao.as_str()), ("ramo-orfao", "rever"));
+        assert_eq!(
+            (nao.classe.as_str(), nao.acao.as_str()),
+            ("ramo-orfao", "rever")
+        );
     }
 
     #[test]
@@ -858,17 +903,28 @@ mod tests {
         let repo = repo_tmp(dir.path());
         let remoto = dir.path().join("remoto.git");
         git_cmd(dir.path(), &["init", "--bare", &remoto.to_string_lossy()]);
-        git_cmd(&repo, &["remote", "add", "origin", &remoto.to_string_lossy()]);
+        git_cmd(
+            &repo,
+            &["remote", "add", "origin", &remoto.to_string_lossy()],
+        );
         git_cmd(&repo, &["branch", "agent/orf-up"]);
         git_cmd(&repo, &["push", "-q", "-u", "origin", "agent/orf-up"]);
         commit(&repo, "up.txt", None);
         git_cmd(&repo, &["branch", "-f", "agent/orf-up", "main"]);
         git_cmd(
             &repo,
-            &["branch", "--set-upstream-to", "origin/agent/orf-up", "agent/orf-up"],
+            &[
+                "branch",
+                "--set-upstream-to",
+                "origin/agent/orf-up",
+                "agent/orf-up",
+            ],
         );
         let l = classe(&inventario(&repo, None, 7).unwrap(), "orf-up");
-        assert_eq!((l.classe.as_str(), l.acao.as_str()), ("ramo-orfao", "rever"));
+        assert_eq!(
+            (l.classe.as_str(), l.acao.as_str()),
+            ("ramo-orfao", "rever")
+        );
         assert!(l.motivo.contains("origin/agent/orf-up"));
     }
 
@@ -940,10 +996,9 @@ mod tests {
         aplicar(&repo, &inventario(&repo, None, 7).unwrap()).unwrap();
         limpar_espionagem();
         let chamadas = espiao_chamadas();
-        assert!(!chamadas.iter().any(|a| {
-            a.iter()
-                .any(|x| x == "--force" || x == "-f" || x == "-D")
-        }));
+        assert!(!chamadas
+            .iter()
+            .any(|a| { a.iter().any(|x| x == "--force" || x == "-f" || x == "-D") }));
     }
 
     #[test]
@@ -977,12 +1032,18 @@ mod tests {
     fn hook_uma_linha_ou_nada() {
         let dir = tempfile::tempdir().unwrap();
         let repo = repo_tmp(dir.path());
-        assert_eq!(executar(&args(&["--repo", &repo.to_string_lossy(), "--refresh"])).2, 0);
+        assert_eq!(
+            executar(&args(&["--repo", &repo.to_string_lossy(), "--refresh"])).2,
+            0
+        );
         let (out, _, rc) = executar(&args(&["--repo", &repo.to_string_lossy(), "--hook"]));
         assert_eq!((rc, out.as_str()), (0, ""));
         ensure(&repo, "s-int");
         git_cmd(&repo, &["branch", "agent/orf-ok"]);
-        assert_eq!(executar(&args(&["--repo", &repo.to_string_lossy(), "--refresh"])).2, 0);
+        assert_eq!(
+            executar(&args(&["--repo", &repo.to_string_lossy(), "--refresh"])).2,
+            0
+        );
         let (out, _, rc) = executar(&args(&["--repo", &repo.to_string_lossy(), "--hook"]));
         assert_eq!(rc, 0);
         let linhas: Vec<&str> = out.trim().lines().collect();

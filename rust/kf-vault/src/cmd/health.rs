@@ -99,9 +99,10 @@ fn run_kf(args: &[String], env: Option<(&str, &str)>) -> Option<(i32, String, St
 }
 
 fn contexto(raiz: &Path) -> R<Res> {
-    let Some((_, stdout, _)) =
-        run_kf(&["context-budget".into()], Some(("KF_BUDGET_ROOT", &raiz.to_string_lossy())))
-    else {
+    let Some((_, stdout, _)) = run_kf(
+        &["context-budget".into()],
+        Some(("KF_BUDGET_ROOT", &raiz.to_string_lossy())),
+    ) else {
         return Ok(res(
             "contexto",
             "aviso",
@@ -204,9 +205,7 @@ fn links_partidos(raiz: &Path) -> Vec<links_check::Partido> {
             })
             .collect(),
         _ => {
-            eprintln!(
-                "health: kf links-check devolveu saída inválida, a usar o caminho Python"
-            );
+            eprintln!("health: kf links-check devolveu saída inválida, a usar o caminho Python");
             links_check::links_partidos(raiz)
         }
     }
@@ -447,7 +446,10 @@ fn ler(p: &Path) -> String {
 }
 
 fn nome(p: &Path) -> String {
-    p.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    p.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }
 
 fn scripts(raiz: &Path) -> Vec<PathBuf> {
@@ -514,12 +516,14 @@ fn sem_teste(raiz: &Path) -> R<Res> {
         .into_iter()
         .filter(|p| {
             let n = nome(p);
-            !n.starts_with('_')
-                && !SEM_TESTE_OK.contains(&n.as_str())
-                && n != "conftest.py"
+            !n.starts_with('_') && !SEM_TESTE_OK.contains(&n.as_str()) && n != "conftest.py"
         })
         .collect();
-    let texto_testes: String = testes.iter().map(|(_, c)| c.as_str()).collect::<Vec<_>>().join("\n");
+    let texto_testes: String = testes
+        .iter()
+        .map(|(_, c)| c.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
     let testados: HashSet<String> = scripts
         .iter()
         .filter(|p| {
@@ -659,7 +663,10 @@ fn linha(resultados: &[Res]) -> String {
         .iter()
         .map(|r| format!("{} {}", r.nome, r.resumo))
         .collect();
-    format!("health {marca}: {} → sb health --detalhe", partes.join(" · "))
+    format!(
+        "health {marca}: {} → sb health --detalhe",
+        partes.join(" · ")
+    )
 }
 
 fn substituir_todos(dados: &mut Vec<u8>, de: &[u8], para: &[u8]) {
@@ -832,7 +839,13 @@ fn texto_res(resultados: &[Res], detalhe: bool) -> String {
     for r in resultados {
         saida.push_str(&format!("{:<5} {:<10} {}\n", r.nivel, r.nome, r.resumo));
         if detalhe {
-            saida.push_str(&r.detalhe.iter().map(|d| format!("      {d}")).collect::<Vec<String>>().join("\n"));
+            saida.push_str(
+                &r.detalhe
+                    .iter()
+                    .map(|d| format!("      {d}"))
+                    .collect::<Vec<String>>()
+                    .join("\n"),
+            );
             saida.push('\n');
         }
     }
@@ -843,15 +856,12 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
     let dias = match cli::valor(args, "--dias") {
         Some(v) => match v.parse::<i64>() {
             Ok(d) => d,
-            Err(_) => {
-                return (String::new(), format!("health: --dias inválido: {v}\n"), 2)
-            }
+            Err(_) => return (String::new(), format!("health: --dias inválido: {v}\n"), 2),
         },
         None => DIAS,
     };
     let repo = PathBuf::from(
-        cli::valor(args, "--repo")
-            .unwrap_or_else(|| vault_root().to_string_lossy().into_owned()),
+        cli::valor(args, "--repo").unwrap_or_else(|| vault_root().to_string_lossy().into_owned()),
     );
     if cli::tem(args, "--hook") {
         let (out, rc) = hook(&repo, dias);
@@ -931,8 +941,18 @@ mod tests {
     }
 
     fn git_cmd(repo: &Path, a: &[&str]) {
-        let o = Command::new("git").arg("-C").arg(repo).args(a).output().unwrap();
-        assert!(o.status.success(), "git {}: {}", a.join(" "), String::from_utf8_lossy(&o.stderr));
+        let o = Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(a)
+            .output()
+            .unwrap();
+        assert!(
+            o.status.success(),
+            "git {}: {}",
+            a.join(" "),
+            String::from_utf8_lossy(&o.stderr)
+        );
     }
 
     fn dia_atras(dias: i64) -> String {
@@ -979,10 +999,7 @@ mod tests {
         assert!(out.iter().any(|l| l.contains("a corrigir")));
         assert_eq!(fs::read(&b).unwrap(), b"[[velho/caminho/nota]]\r\n");
         corrigir(v.path(), true).unwrap();
-        assert_eq!(
-            fs::read(&b).unwrap(),
-            b"[[knowledge/infra/real/nota]]\r\n"
-        );
+        assert_eq!(fs::read(&b).unwrap(), b"[[knowledge/infra/real/nota]]\r\n");
     }
 
     #[test]
@@ -991,7 +1008,11 @@ mod tests {
         let s = v.path().join("scripts");
         fs::write(s.join("tem-teste.py"), "x = 1\n").unwrap();
         fs::write(s.join("test_tem_teste.py"), "").unwrap();
-        fs::write(s.join("sem.py"), "import subprocess\nsubprocess.run(['x'])\n").unwrap();
+        fs::write(
+            s.join("sem.py"),
+            "import subprocess\nsubprocess.run(['x'])\n",
+        )
+        .unwrap();
         fs::write(
             s.join("painel_backend.py"),
             "import subprocess\nsubprocess.run(['x'])\n",
@@ -1031,7 +1052,8 @@ mod tests {
     fn linha_so_com_problemas() {
         let ok = res("a", "ok", "0", vec![], 0);
         assert_eq!(linha(std::slice::from_ref(&ok)), "");
-        assert!(linha(&[ok.clone(), res("b", "aviso", "2 x", vec![], 0)]).starts_with("health aviso: b 2 x"));
+        assert!(linha(&[ok.clone(), res("b", "aviso", "2 x", vec![], 0)])
+            .starts_with("health aviso: b 2 x"));
         assert!(linha(&[res("c", "falha", "9", vec![], 0)]).starts_with("health falha:"));
     }
 
@@ -1163,20 +1185,33 @@ mod tests {
                 let caminho = dir.join(format!("{slug}.md"));
                 fs::write(
                     &caminho,
-                    format!("---\nslug: {slug}\nstatus: {status}\nupdated: {}\n---\n", dia_atras(*dias)),
+                    format!(
+                        "---\nslug: {slug}\nstatus: {status}\nupdated: {}\n---\n",
+                        dia_atras(*dias)
+                    ),
                 )
                 .unwrap();
                 json!({"slug": slug, "status": status, "path": caminho.to_string_lossy()})
             })
             .collect();
         let mut respostas = vec![(
-            vec!["config".into(), "sp_root".into(), "--repo".into(), v.to_string_lossy().into_owned()],
+            vec![
+                "config".into(),
+                "sp_root".into(),
+                "--repo".into(),
+                v.to_string_lossy().into_owned(),
+            ],
             0,
             json!({"valor": "knowledge/projects/p/sp"}).to_string(),
             "".into(),
         )];
         respostas.push((
-            vec!["sp-list".into(), "--json".into(), "--root".into(), sp_root.to_string_lossy().into_owned()],
+            vec![
+                "sp-list".into(),
+                "--json".into(),
+                "--root".into(),
+                sp_root.to_string_lossy().into_owned(),
+            ],
             0,
             Value::Array(rows).to_string(),
             "".into(),
@@ -1187,7 +1222,13 @@ mod tests {
                 continue;
             }
             respostas.push((
-                vec!["engine".into(), "frontmatter".into(), "--file".into(), caminho.to_string_lossy().into_owned(), "--json".into()],
+                vec![
+                    "engine".into(),
+                    "frontmatter".into(),
+                    "--file".into(),
+                    caminho.to_string_lossy().into_owned(),
+                    "--json".into(),
+                ],
                 0,
                 json!({"valor": {"updated": dia_atras(*dias)}}).to_string(),
                 "".into(),
@@ -1201,7 +1242,11 @@ mod tests {
         let v = vault();
         sps_setup(
             v.path(),
-            &[("velho", "Doing", 30), ("recente", "Doing", 1), ("feito", "Done", 40)],
+            &[
+                ("velho", "Doing", 30),
+                ("recente", "Doing", 1),
+                ("feito", "Done", 40),
+            ],
         );
         let r = sps_parados(v.path(), 7).unwrap();
         assert_eq!(r.nivel, "aviso");
@@ -1217,19 +1262,39 @@ mod tests {
         fs::write(&caminho, b"\xff\xfe not utf8").unwrap();
         kf_falso(vec![
             (
-                vec!["config".into(), "sp_root".into(), "--repo".into(), v.path().to_string_lossy().into_owned()],
+                vec![
+                    "config".into(),
+                    "sp_root".into(),
+                    "--repo".into(),
+                    v.path().to_string_lossy().into_owned(),
+                ],
                 0,
                 json!({"valor": "knowledge/projects/p/sp"}).to_string(),
                 "".into(),
             ),
             (
-                vec!["sp-list".into(), "--json".into(), "--root".into(), v.path().join("knowledge/projects/p/sp").to_string_lossy().into_owned()],
+                vec![
+                    "sp-list".into(),
+                    "--json".into(),
+                    "--root".into(),
+                    v.path()
+                        .join("knowledge/projects/p/sp")
+                        .to_string_lossy()
+                        .into_owned(),
+                ],
                 0,
-                json!([{"slug": "partido", "status": "Doing", "path": caminho.to_string_lossy()}]).to_string(),
+                json!([{"slug": "partido", "status": "Doing", "path": caminho.to_string_lossy()}])
+                    .to_string(),
                 "".into(),
             ),
             (
-                vec!["engine".into(), "frontmatter".into(), "--file".into(), caminho.to_string_lossy().into_owned(), "--json".into()],
+                vec![
+                    "engine".into(),
+                    "frontmatter".into(),
+                    "--file".into(),
+                    caminho.to_string_lossy().into_owned(),
+                    "--json".into(),
+                ],
                 2,
                 "".into(),
                 "".into(),
@@ -1258,7 +1323,12 @@ mod tests {
     fn links_delega_no_kf() {
         let v = vault();
         kf_falso(vec![(
-            vec!["links-check".into(), "--root".into(), v.path().to_string_lossy().into_owned(), "--json".into()],
+            vec![
+                "links-check".into(),
+                "--root".into(),
+                v.path().to_string_lossy().into_owned(),
+                "--json".into(),
+            ],
             0,
             "[[\"x.md\", \"alvo\", null], [\"y.md\", \"a/b\", \"c/b\"]]".into(),
             "".into(),
@@ -1286,7 +1356,12 @@ mod tests {
             let v = vault();
             let esperado = ordenar(vault_com_partidos(v.path()));
             kf_falso(vec![(
-                vec!["links-check".into(), "--root".into(), v.path().to_string_lossy().into_owned(), "--json".into()],
+                vec![
+                    "links-check".into(),
+                    "--root".into(),
+                    v.path().to_string_lossy().into_owned(),
+                    "--json".into(),
+                ],
                 rc,
                 saida.into(),
                 "kf: comando desconhecido".into(),
@@ -1320,7 +1395,10 @@ mod tests {
             e
         };
         assert_eq!(ordenar(links_partidos(v.path())), ordenar(esperado.clone()));
-        assert_eq!(ordenar(links_check::links_partidos(v.path())), ordenar(esperado));
+        assert_eq!(
+            ordenar(links_check::links_partidos(v.path())),
+            ordenar(esperado)
+        );
     }
 
     #[test]
@@ -1335,7 +1413,12 @@ mod tests {
             (2, "", "ok"),
         ] {
             kf_falso(vec![(
-                vec!["search".into(), "status".into(), "--root".into(), knowledge.clone()],
+                vec![
+                    "search".into(),
+                    "status".into(),
+                    "--root".into(),
+                    knowledge.clone(),
+                ],
                 rc,
                 saida.into(),
                 "".into(),
@@ -1360,7 +1443,14 @@ mod tests {
         assert_eq!(
             nomes,
             vec![
-                "contexto", "guard", "links", "sps", "worktrees", "sem-teste", "subprocess", "indice"
+                "contexto",
+                "guard",
+                "links",
+                "sps",
+                "worktrees",
+                "sem-teste",
+                "subprocess",
+                "indice"
             ]
         );
     }

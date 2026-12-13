@@ -69,9 +69,7 @@ fn run_real(argv: &[String], env: &[(String, String)]) -> R<(i32, String, String
             cmd.env(k, v);
         }
     }
-    let o = cmd
-        .output()
-        .map_err(|e| format!("OSError: {e}"))?;
+    let o = cmd.output().map_err(|e| format!("OSError: {e}"))?;
     Ok((
         o.status.code().unwrap_or(-1),
         String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -139,7 +137,11 @@ fn untracked_reports(root: &Path) -> R<Vec<String>> {
             REPORTS,
         ],
     )?;
-    let mut v: Vec<String> = out.split('\0').filter(|p| !p.is_empty()).map(String::from).collect();
+    let mut v: Vec<String> = out
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(String::from)
+        .collect();
     v.sort();
     Ok(v)
 }
@@ -148,7 +150,9 @@ fn doing_sem_painel(root: &Path, fila: Option<&Path>) -> R<Vec<String>> {
     let mut com_painel: HashSet<String> = HashSet::new();
     let base = home_dir();
     let default_fila = base.join(".claude").join("sp-fila-estado.json");
-    let fila_path = fila.map(PathBuf::from).unwrap_or_else(|| default_fila.clone());
+    let fila_path = fila
+        .map(PathBuf::from)
+        .unwrap_or_else(|| default_fila.clone());
     let mut por_mae: Vec<PathBuf> = Vec::new();
     if fila_path == default_fila {
         let dir = base.join(".claude").join("sp-fila");
@@ -317,11 +321,7 @@ fn spawn_kf(
     maximo: usize,
     runner: &Runner<'_>,
 ) -> Vec<Resultado> {
-    let mut cmd = vec![
-        kf_bin(),
-        "sp-handoff".to_string(),
-        "--spawn".to_string(),
-    ];
+    let mut cmd = vec![kf_bin(), "sp-handoff".to_string(), "--spawn".to_string()];
     cmd.extend(slugs.iter().cloned());
     if let Some(b) = backend {
         cmd.push("--backend".to_string());
@@ -386,20 +386,14 @@ fn herdr(runner: &Runner<'_>, metodo: &str, args: Value) -> R<Value> {
     if dados.get("ok").and_then(Value::as_bool).unwrap_or(false) {
         return Ok(dados.get("result").cloned().unwrap_or(Value::Null));
     }
-    let code = dados
-        .get("code")
-        .and_then(Value::as_str)
-        .unwrap_or("erro");
+    let code = dados.get("code").and_then(Value::as_str).unwrap_or("erro");
     let message = dados.get("message").and_then(Value::as_str).unwrap_or("");
-    Err(format!("herdr {metodo}: {code} {message}").trim().to_string())
+    Err(format!("herdr {metodo}: {code} {message}")
+        .trim()
+        .to_string())
 }
 
-fn spawn_pane(
-    backend: &str,
-    wt: &Path,
-    runner: &Runner<'_>,
-    cmd: &[String],
-) -> R<String> {
+fn spawn_pane(backend: &str, wt: &Path, runner: &Runner<'_>, cmd: &[String]) -> R<String> {
     let wt_s = wt.to_string_lossy().into_owned();
     match backend {
         "wezterm" => {
@@ -661,7 +655,10 @@ fn cmd_retomar(
     if !cli::tem(argv, "--yes") {
         let n = plano.iter().filter(|r| r.ok).count();
         let resp = confirmar(&format!("Abrir {n} tab(s)? [s/N] "));
-        if !matches!(resp.trim().to_lowercase().as_str(), "s" | "sim" | "y" | "yes") {
+        if !matches!(
+            resp.trim().to_lowercase().as_str(),
+            "s" | "sim" | "y" | "yes"
+        ) {
             out("cancelado".to_string());
             return Ok(1);
         }
@@ -691,13 +688,16 @@ fn cmd_retomar(
                 .unwrap_or_default()
         ));
     }
-    Ok(if res.iter().all(|r| {
-        r.ok || r.erro.as_deref().unwrap_or("").starts_with("adiado")
-    }) {
-        0
-    } else {
-        2
-    })
+    Ok(
+        if res
+            .iter()
+            .all(|r| r.ok || r.erro.as_deref().unwrap_or("").starts_with("adiado"))
+        {
+            0
+        } else {
+            2
+        },
+    )
 }
 
 pub fn executar(args: &[String]) -> (String, String, i32) {
@@ -738,8 +738,19 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
     match res {
         Ok(None) => (String::new(), String::new(), 0),
         Ok(Some(texto)) => {
-            println!("{}", if texto.is_empty() { "sem pendentes" } else { &texto });
-            (String::new(), String::new(), if texto.is_empty() { 0 } else { 1 })
+            println!(
+                "{}",
+                if texto.is_empty() {
+                    "sem pendentes"
+                } else {
+                    &texto
+                }
+            );
+            (
+                String::new(),
+                String::new(),
+                if texto.is_empty() { 0 } else { 1 },
+            )
         }
         Err(e) => {
             if stop {
@@ -960,7 +971,11 @@ mod tests {
         let dados = recolher(&r, Some(&f)).unwrap();
         let mut out = String::new();
         let rc = cmd_retomar(
-            &["--retomar".to_string(), "--backend".to_string(), "clipboard".to_string()],
+            &[
+                "--retomar".to_string(),
+                "--backend".to_string(),
+                "clipboard".to_string(),
+            ],
             &r,
             &dados,
             &|_| "n".to_string(),
@@ -984,7 +999,8 @@ mod tests {
     fn spawn_kf_monta_o_comando_e_le_o_json() {
         KF_FALSO.with(|f| *f.borrow_mut() = Some("kf-fake".to_string()));
         let chamadas: RefCell<Vec<Vec<String>>> = RefCell::new(Vec::new());
-        let saida = json!([{"slug": "b", "ok": true, "painel": "9", "worktree": "/wt"}]).to_string();
+        let saida =
+            json!([{"slug": "b", "ok": true, "painel": "9", "worktree": "/wt"}]).to_string();
         let runner: &Runner<'_> = &|argv: &[String], _: &[(String, String)]| {
             chamadas.borrow_mut().push(argv.to_vec());
             Ok((0, saida.clone(), String::new()))
@@ -1020,7 +1036,16 @@ mod tests {
         spawn_kf(&["b".to_string(), "c".to_string()], None, 3, runner);
         assert_eq!(
             chamadas.borrow()[0],
-            vec!["kf-fake", "sp-handoff", "--spawn", "b", "c", "--max", "3", "--json"]
+            vec![
+                "kf-fake",
+                "sp-handoff",
+                "--spawn",
+                "b",
+                "c",
+                "--max",
+                "3",
+                "--json"
+            ]
         );
         KF_FALSO.with(|f| *f.borrow_mut() = None);
     }
@@ -1036,7 +1061,9 @@ mod tests {
         let out = spawn_kf(&["b".to_string(), "c".to_string()], Some("tmux"), 2, runner);
         assert_eq!(out[0].slug, "b");
         assert_eq!(out[1].slug, "c");
-        assert!(out.iter().all(|r| !r.ok && r.erro.as_deref() == Some("boom")));
+        assert!(out
+            .iter()
+            .all(|r| !r.ok && r.erro.as_deref() == Some("boom")));
         KF_FALSO.with(|f| *f.borrow_mut() = None);
     }
 
@@ -1063,7 +1090,11 @@ mod tests {
         let chamadas: RefCell<Vec<Vec<String>>> = RefCell::new(Vec::new());
         let runner: &Runner<'_> = &|argv: &[String], _: &[(String, String)]| {
             chamadas.borrow_mut().push(argv.to_vec());
-            Ok((0, r#"[{"slug": "b", "ok": true}]"#.to_string(), String::new()))
+            Ok((
+                0,
+                r#"[{"slug": "b", "ok": true}]"#.to_string(),
+                String::new(),
+            ))
         };
         let tab_fn: &TabFn<'_> = &|_, _, _, _, _| Ok(Some("7".to_string()));
         let sleep_fn: &SleepFn<'_> = &|_| {};
@@ -1126,9 +1157,11 @@ mod tests {
                 (0, String::new(), String::new())
             }
             [a, b] if a == "tmux" && b == "capture-pane" => {
-                let s = run.screen.borrow().clone().unwrap_or_else(|| {
-                    format!("❯ {}", *run.typed.borrow())
-                });
+                let s = run
+                    .screen
+                    .borrow()
+                    .clone()
+                    .unwrap_or_else(|| format!("❯ {}", *run.typed.borrow()));
                 (0, s, String::new())
             }
             _ => (0, String::new(), String::new()),
@@ -1143,15 +1176,23 @@ mod tests {
         let id = spawn_pane("tmux", Path::new("/wt/x"), runner, &["claude".to_string()]).unwrap();
         assert_eq!(id, "%9");
         let calls = run.calls.borrow();
-        assert_eq!(&calls[0][..2], &["tmux".to_string(), "split-window".to_string()]);
+        assert_eq!(
+            &calls[0][..2],
+            &["tmux".to_string(), "split-window".to_string()]
+        );
     }
 
     #[test]
     fn spawn_pane_backend_desconhecido_falha() {
         let run = FakeRun::novo(None);
         let runner: &Runner<'_> = &|argv: &[String], _: &[(String, String)]| fake_call(&run, argv);
-        let e = spawn_pane("clipboard", Path::new("/wt/x"), runner, &["claude".to_string()])
-            .unwrap_err();
+        let e = spawn_pane(
+            "clipboard",
+            Path::new("/wt/x"),
+            runner,
+            &["claude".to_string()],
+        )
+        .unwrap_err();
         assert!(e.contains("não abre painéis"));
     }
 
@@ -1182,7 +1223,10 @@ mod tests {
         ]);
         let chamadas: RefCell<Vec<Vec<String>>> = RefCell::new(Vec::new());
         let runner: &Runner<'_> = &|argv: &[String], _: &[(String, String)]| {
-            if argv.iter().any(|a| a == "capture-pane" || a == "get-text" || a == "read") {
+            if argv
+                .iter()
+                .any(|a| a == "capture-pane" || a == "get-text" || a == "read")
+            {
                 let s = ecras.borrow_mut().remove(0);
                 return Ok((0, s, String::new()));
             }

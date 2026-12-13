@@ -66,8 +66,12 @@ fn run_hidden(cmd: &[String], cwd: &Path, timeout: u64) -> Result<(i32, String, 
     let limite = Instant::now() + Duration::from_secs(timeout);
     loop {
         if let Ok(Some(status)) = child.try_wait() {
-            let out = rx_out.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
-            let err = rx_err.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+            let out = rx_out
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap_or_default();
+            let err = rx_err
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap_or_default();
             return Ok((
                 status.code().unwrap_or(-1),
                 String::from_utf8_lossy(&out).into_owned(),
@@ -98,7 +102,9 @@ fn git(repo: &Path, args: &[&str]) -> R<String> {
 }
 
 fn current_branch(repo: &Path) -> R<String> {
-    Ok(git(repo, &["rev-parse", "--abbrev-ref", "HEAD"])?.trim().to_string())
+    Ok(git(repo, &["rev-parse", "--abbrev-ref", "HEAD"])?
+        .trim()
+        .to_string())
 }
 
 fn commits(repo: &Path, day: &str) -> R<Vec<(String, String)>> {
@@ -203,7 +209,11 @@ fn completar_ontem(
     for (h, s) in &rows {
         if !seen.contains(s) {
             seen.push(s.clone());
-            let n = counts.iter().find(|(k, _)| k == s).map(|(_, n)| *n).unwrap_or(1);
+            let n = counts
+                .iter()
+                .find(|(k, _)| k == s)
+                .map(|(_, n)| *n)
+                .unwrap_or(1);
             if n == 1 {
                 new.push(format!("- `{h}` {s}"));
             } else {
@@ -215,7 +225,10 @@ fn completar_ontem(
         return Ok(0);
     };
     let mut end = lines.len();
-    if let Some(p) = lines[(start + 1)..].iter().position(|l| l.starts_with("## ")) {
+    if let Some(p) = lines[(start + 1)..]
+        .iter()
+        .position(|l| l.starts_with("## "))
+    {
         end = start + 1 + p;
     }
     while end > start + 1 && lines[end - 1].trim().is_empty() {
@@ -255,8 +268,8 @@ fn run_hook(
 ) -> i32 {
     let res: R<i32> = (|| {
         if stamp.exists() {
-            let txt =
-                fs::read_to_string(stamp).map_err(|e| format!("OSError: {}: {e}", stamp.display()))?;
+            let txt = fs::read_to_string(stamp)
+                .map_err(|e| format!("OSError: {}: {e}", stamp.display()))?;
             if txt.trim() == today {
                 return Ok(0);
             }
@@ -332,14 +345,7 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
         &today,
         &|| current_branch(&repo),
         &run_hidden,
-        &|t| {
-            completar_ontem(
-                &repo,
-                t,
-                &|d| commits(&repo, d),
-                &|d| daily_path(&repo, d),
-            )
-        },
+        &|t| completar_ontem(&repo, t, &|d| commits(&repo, d), &|d| daily_path(&repo, d)),
         Some(&|t| commit_notas(&repo, t)),
     );
     (String::new(), String::new(), rc)
@@ -392,13 +398,14 @@ mod tests {
         if let Some(t) = stamp_text {
             fs::write(&stamp, t).unwrap();
         }
-        let runner = |cmd: &[String], _cwd: &Path, _timeout: u64| -> Result<(i32, String, String), String> {
-            amb.chamadas.borrow_mut().push(cmd.to_vec());
-            if let Some(e) = &amb.exc {
-                return Err(e.clone());
-            }
-            Ok((amb.rc, String::new(), String::new()))
-        };
+        let runner =
+            |cmd: &[String], _cwd: &Path, _timeout: u64| -> Result<(i32, String, String), String> {
+                amb.chamadas.borrow_mut().push(cmd.to_vec());
+                if let Some(e) = &amb.exc {
+                    return Err(e.clone());
+                }
+                Ok((amb.rc, String::new(), String::new()))
+            };
         let rc = run_hook(
             base,
             &stamp,
@@ -492,15 +499,15 @@ mod tests {
 
     fn daily(base: &Path, body: &str, eol: &str) -> PathBuf {
         let p = base.join("2026-11-02.md");
-        fs::write(&p, (HEAD.to_string() + body).replace('\n', eol).into_bytes()).unwrap();
+        fs::write(
+            &p,
+            (HEAD.to_string() + body).replace('\n', eol).into_bytes(),
+        )
+        .unwrap();
         p
     }
 
-    fn complete(
-        base: &Path,
-        rows: Vec<(&str, &str)>,
-        p: &Path,
-    ) -> R<usize> {
+    fn complete(base: &Path, rows: Vec<(&str, &str)>, p: &Path) -> R<usize> {
         let rows: Vec<(String, String)> = rows
             .into_iter()
             .map(|(h, s)| (h.to_string(), s.to_string()))
@@ -511,17 +518,8 @@ mod tests {
     #[test]
     fn acrescenta_commits_em_falta_antes_da_seccao_seguinte() {
         let base = dir_tmp("acrescenta");
-        let p = daily(
-            &base,
-            "- `a1` feat: um\n\n## Pendente\n\n- x\n",
-            "\n",
-        );
-        let n = complete(
-            &base,
-            vec![("a1", "feat: um"), ("b2", "fix: dois")],
-            &p,
-        )
-        .unwrap();
+        let p = daily(&base, "- `a1` feat: um\n\n## Pendente\n\n- x\n", "\n");
+        let n = complete(&base, vec![("a1", "feat: um"), ("b2", "fix: dois")], &p).unwrap();
         let txt = fs::read_to_string(&p).unwrap();
         assert_eq!(n, 1);
         assert!(txt.find("- `b2` fix: dois").unwrap() < txt.find("## Pendente").unwrap());
@@ -579,10 +577,7 @@ mod tests {
     fn sem_diaria_nao_cria_nada() {
         let base = dir_tmp("sem-diaria");
         let p = base.join("nao-existe.md");
-        assert_eq!(
-            complete(&base, vec![("a1", "feat: um")], &p).unwrap(),
-            0
-        );
+        assert_eq!(complete(&base, vec![("a1", "feat: um")], &p).unwrap(), 0);
         assert!(!p.exists());
     }
 
@@ -638,9 +633,18 @@ mod tests {
 
     #[test]
     fn data_para_dias_ida_e_volta() {
-        assert_eq!(tempo::data_de_dias(tempo::data_para_dias(2026, 11, 3)), (2026, 11, 3));
-        assert_eq!(tempo::data_de_dias(tempo::data_para_dias(2026, 3, 1) - 1), (2026, 2, 28));
-        assert_eq!(tempo::data_de_dias(tempo::data_para_dias(2024, 3, 1) - 1), (2024, 2, 29));
+        assert_eq!(
+            tempo::data_de_dias(tempo::data_para_dias(2026, 11, 3)),
+            (2026, 11, 3)
+        );
+        assert_eq!(
+            tempo::data_de_dias(tempo::data_para_dias(2026, 3, 1) - 1),
+            (2026, 2, 28)
+        );
+        assert_eq!(
+            tempo::data_de_dias(tempo::data_para_dias(2024, 3, 1) - 1),
+            (2024, 2, 29)
+        );
     }
 
     #[test]
