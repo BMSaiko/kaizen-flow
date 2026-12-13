@@ -100,6 +100,7 @@ const COMANDOS: &[&str] = &[
     "sp-revisor",
     "wez",
     "wt-curator",
+    "health",
 ];
 
 fn main() -> ExitCode {
@@ -608,7 +609,7 @@ fn main() -> ExitCode {
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
             | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "sp-autor"
-            | "wez" | "wt-curator",
+            | "wez" | "wt-curator" | "health",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

@@ -51,7 +51,7 @@ fn git_ok(repo: &Path, args: &[&str]) -> (bool, String) {
     (rc == 0, out)
 }
 
-fn common_dir(repo: &Path) -> R<PathBuf> {
+pub fn common_dir(repo: &Path) -> R<PathBuf> {
     Ok(PathBuf::from(
         git(
             repo,
@@ -204,13 +204,13 @@ fn idade_dias(repo: &Path, ramo: &str) -> f64 {
 }
 
 #[derive(Clone)]
-struct Linha {
-    slug: String,
-    path: String,
-    branch: String,
-    classe: String,
-    acao: String,
-    motivo: String,
+pub struct Linha {
+    pub slug: String,
+    pub path: String,
+    pub branch: String,
+    pub classe: String,
+    pub acao: String,
+    pub motivo: String,
 }
 
 fn worktree_linha(
@@ -363,7 +363,7 @@ fn orfaos(root: &Path, vistos: &HashSet<String>) -> R<Vec<Linha>> {
     Ok(paralelo(&ramos, |r| orfao(root, r, &fundidos, &head)))
 }
 
-fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<Linha>> {
+pub fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<Linha>> {
     let root = main_root(repo)?;
     let sps_root = sps(&root);
     let rows = report(repo, atual)?;
@@ -408,7 +408,7 @@ fn prune(root: &Path, name: &str) -> R<String> {
     Ok(format!("agente '{name}' limpo"))
 }
 
-fn aplicar(repo: &Path, linhas: &[Linha]) -> R<Vec<String>> {
+pub fn aplicar(repo: &Path, linhas: &[Linha]) -> R<Vec<String>> {
     let root = main_root(repo)?;
     let (ok, ramo) = ramo_principal_ok(&root);
     if !ok {
