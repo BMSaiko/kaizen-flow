@@ -115,7 +115,10 @@ mod tests {
         write(d.path(), "ronda", "/h/b.md", 1.0).unwrap();
         clear_file(d.path(), "/h/a.md");
         assert_eq!(status(d.path(), "sp-loop", 1.0), Status::None);
-        assert_eq!(status(d.path(), "ronda", 1.0), Status::Recent("/h/b.md".into()));
+        assert_eq!(
+            status(d.path(), "ronda", 1.0),
+            Status::Recent("/h/b.md".into())
+        );
     }
 
     #[test]

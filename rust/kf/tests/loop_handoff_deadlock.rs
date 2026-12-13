@@ -101,7 +101,11 @@ impl Env {
             .unwrap()
             .as_secs();
         let ts = now - age_seconds;
-        fs::write(self.marker(), format!("{{\"ts\": {ts}, \"file\": {file:?}}}")).unwrap();
+        fs::write(
+            self.marker(),
+            format!("{{\"ts\": {ts}, \"file\": {file:?}}}"),
+        )
+        .unwrap();
     }
 
     fn handoff_file(&self) -> PathBuf {
@@ -130,7 +134,11 @@ fn without_pending_handoff_both_hooks_still_block() {
     let e = Env::new();
     let guard = e.guard_stop();
     assert_eq!(rc(&guard), 0, "{}", stderr(&guard));
-    assert!(stdout(&guard).contains("\"decision\": \"block\""), "{}", stdout(&guard));
+    assert!(
+        stdout(&guard).contains("\"decision\": \"block\""),
+        "{}",
+        stdout(&guard)
+    );
     let check = e.sp_loop(&["check"]);
     assert_eq!(rc(&check), 2, "{}", stderr(&check));
 }
@@ -145,7 +153,11 @@ fn pending_handoff_lets_both_hooks_release_the_session() {
     assert_eq!(stdout(&guard).trim(), "", "guard must not block");
     let check = e.sp_loop(&["check"]);
     assert_eq!(rc(&check), 0, "{}", stderr(&check));
-    assert!(stderr(&check).contains("handoff pending"), "{}", stderr(&check));
+    assert!(
+        stderr(&check).contains("handoff pending"),
+        "{}",
+        stderr(&check)
+    );
     assert!(e.marker().exists());
 }
 
@@ -167,7 +179,11 @@ fn expired_marker_blocks_once_with_a_clear_reason_in_the_guard() {
     let file = e.handoff_file();
     e.write_marker(3600, &file.to_string_lossy());
     let guard = e.guard_stop();
-    assert!(stdout(&guard).contains("handoff n\\u00e3o consumido"), "{}", stdout(&guard));
+    assert!(
+        stdout(&guard).contains("handoff n\\u00e3o consumido"),
+        "{}",
+        stdout(&guard)
+    );
     assert!(stdout(&guard).contains("\"decision\": \"block\""));
     assert!(!e.marker().exists());
     let again = e.guard_stop();
@@ -181,7 +197,11 @@ fn expired_marker_blocks_once_with_a_clear_reason_in_sp_loop_check() {
     e.write_marker(3600, &file.to_string_lossy());
     let check = e.sp_loop(&["check"]);
     assert_eq!(rc(&check), 2, "{}", stderr(&check));
-    assert!(stderr(&check).contains("handoff not consumed"), "{}", stderr(&check));
+    assert!(
+        stderr(&check).contains("handoff not consumed"),
+        "{}",
+        stderr(&check)
+    );
     assert!(!e.marker().exists());
 }
 
