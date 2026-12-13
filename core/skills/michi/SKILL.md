@@ -51,6 +51,7 @@ Hooks, sessão suja, handoff, painéis: `michi-orquestracao.md`.
 - **Reflect por fase** em `## Reflect` do SP; **final** antes de propor o commit (skill `reflect`).
 - **Pushback do {{userName}}** («está errado»): recomeçar na fase a montante, por defeito Grill (`michi-orquestracao.md`).
 - **Commit/push/merge**: regra única em `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.
+- **Vários SPs em sequência**: `kf sp-loop start --sps a,b|--program <slug>|--count N`; o hook Stop `kf sp-loop check` mantém o loop até todos em Done (sem perguntas; falha: `kf sp-loop fail <slug> --reason`).
 - **Passagem de sessão num SP**: só `sp-handoff` (nunca `/handoff`/`/clear` à mão), com `Reflect <fase>` já em `## Reflect` do SP.
 - **Ciclo de vida** TODO → Doing → Done com `kf sp-move`; `/michi status`.
 
