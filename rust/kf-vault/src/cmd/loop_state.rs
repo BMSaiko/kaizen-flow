@@ -128,6 +128,7 @@ fn run_adopt(skill: &str) -> Result<u8, String> {
     }
     fields.extend(ls::env_owner());
     let data = ls::set_state(skill, end, None, &fields)?;
+    kf_core::pending_handoff::clear(&crate::loops::base_dir(None), skill);
     println!("{}", json::dumps(&data, false));
     Ok(0)
 }

@@ -399,7 +399,11 @@ fn execute(a: Args) -> Res<()> {
             so.write_all(t.as_bytes())?;
             so.flush()
         };
-        return consume(Path::new(p), &mut out);
+        let result = consume(Path::new(p), &mut out);
+        if result.is_ok() {
+            kf_core::pending_handoff::clear_file(&crate::loops::base_dir(None), p);
+        }
+        return result;
     }
     if let Some(p) = &a.send {
         if let Some(sock) = &a.socket {
