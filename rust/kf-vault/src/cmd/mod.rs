@@ -29,6 +29,7 @@ pub mod skill_fase_aviso;
 pub mod slow_cmd;
 pub mod sp_autor;
 pub mod sp_handoff;
+pub mod sp_loop;
 pub mod sp_revisor;
 pub mod term;
 pub mod wez;
@@ -58,6 +59,7 @@ pub const LISTA: &[&str] = &[
     "skill-fase-aviso",
     "slow-cmd",
     "sp-handoff",
+    "sp-loop",
     "sp-autor",
     "sp-revisor",
     "term",
@@ -90,6 +92,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "skill-fase-aviso" => skill_fase_aviso::run(args),
         "slow-cmd" => slow_cmd::run(args),
         "sp-handoff" => sp_handoff::run(args),
+        "sp-loop" => sp_loop::run(args),
         "sp-autor" => sp_autor::run(args),
         "sp-revisor" => sp_revisor::run(args),
         "term" => term::run(args),

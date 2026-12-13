@@ -90,6 +90,7 @@ const COMANDOS: &[&str] = &[
     "handoff-resume",
     "handoff",
     "sp-handoff",
+    "sp-loop",
     "sp-autor",
     "ronda-handoff",
     "michi-handoff-auto",
@@ -609,9 +610,10 @@ fn main() -> ExitCode {
         Some(
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
-            | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
-            | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "sp-autor"
-            | "wez" | "wt-curator" | "health" | "notes-hook" | "pendentes",
+            | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "ronda-handoff"
+            | "michi-handoff-auto" | "phase-guard" | "links-check" | "loop-state" | "term"
+            | "sp-revisor" | "sp-autor" | "wez" | "wt-curator" | "health" | "notes-hook"
+            | "pendentes",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
