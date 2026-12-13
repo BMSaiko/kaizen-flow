@@ -59,6 +59,8 @@ const COMANDOS: &[&str] = &[
     "secret-scan",
     "env-scrub",
     "guard",
+    "push-guard",
+    "gate",
     "link",
     "kf-painel-hook",
     "pr-corpo",
@@ -504,6 +506,20 @@ fn main() -> ExitCode {
                 let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
             }
             let (out, err, rc) = kf_guard::run(&args[1..], &buf);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("push-guard") => {
+            let mut buf = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            let (out, err, rc) = kf_guard::push_guard::run(&buf);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("gate") => {
+            let (out, err, rc) = kf_guard::gate::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
