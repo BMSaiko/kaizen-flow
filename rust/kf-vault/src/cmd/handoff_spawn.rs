@@ -81,7 +81,7 @@ fn adiado(slug: &str, max: usize) -> Outcome {
     o
 }
 
-fn is_ready(screen: &str) -> bool {
+pub fn is_ready(screen: &str) -> bool {
     if screen.contains("[Extensions]") || screen.contains("(openrouter)") {
         return true;
     }

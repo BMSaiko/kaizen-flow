@@ -61,7 +61,7 @@ pub fn common_dir(repo: &Path) -> R<PathBuf> {
     ))
 }
 
-fn main_root(repo: &Path) -> R<PathBuf> {
+pub fn main_root(repo: &Path) -> R<PathBuf> {
     Ok(common_dir(repo)?
         .parent()
         .unwrap_or(Path::new("/"))
