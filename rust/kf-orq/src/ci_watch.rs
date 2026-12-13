@@ -18,6 +18,7 @@ const NO_HISTORY_BASE_SECS: i64 = 1800;
 const MAX_FLAKE_RETRIES: u32 = 2;
 const MAX_GH_FAILURES: u32 = 5;
 const LOG_LINES: usize = 5;
+const MAX_LOG_WAITS: u32 = 5;
 const VIEW_FIELDS: &str = "state,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup";
 
 pub trait Gh {
@@ -313,6 +314,7 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
     let mut flake_retries: HashMap<String, u32> = HashMap::new();
     let mut medians: Option<HashMap<String, i64>> = None;
     let mut gh_failures = 0;
+    let mut log_waits = 0;
     let mut last: Option<String> = None;
     let mut emit = |env: &mut Env, line: String| {
         if last.as_deref() != Some(line.as_str()) {
@@ -372,12 +374,19 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
             }
             "erro" => {
                 let mut retried = false;
+                let mut waiting = false;
                 for f in &failing {
                     let log = f
                         .run
                         .as_deref()
                         .and_then(|r| gh.log_tail(r).ok())
                         .unwrap_or_default();
+                    if log.trim().is_empty() && log_waits < MAX_LOG_WAITS {
+                        log_waits += 1;
+                        waiting = true;
+                        emit(env, event("pending", Some(&f.job), "awaiting-log", None));
+                        break;
+                    }
                     let key = f.run.clone().unwrap_or_else(|| f.job.clone());
                     let tries = flake_retries.get(&key).copied().unwrap_or(0);
                     if is_flake(&log, &o.flakes) && tries < MAX_FLAKE_RETRIES {
@@ -397,7 +406,7 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
                     emit(env, event("failed", Some(&f.job), "none", Some(&log)));
                     return 5;
                 }
-                if !retried {
+                if !retried && !waiting {
                     emit(env, event("failed", None, "none", None));
                     return 5;
                 }

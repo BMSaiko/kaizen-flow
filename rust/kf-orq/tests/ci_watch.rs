@@ -258,3 +258,79 @@ fn lock_refuses_a_live_process_and_releases_on_drop() {
     assert!(!dir.join("kf-ci-watch-99.lock").exists());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn failure_without_log_waits_then_reports_when_log_appears() {
+    struct Late {
+        inner: Fake,
+        reads: u32,
+    }
+    impl Gh for Late {
+        fn view(&mut self, pr: &str) -> Result<Value, String> {
+            self.inner.view(pr)
+        }
+        fn history(&mut self) -> Result<Value, String> {
+            self.inner.history()
+        }
+        fn cancel(&mut self, run: &str) -> Result<(), String> {
+            self.inner.cancel(run)
+        }
+        fn rerun(&mut self, run: &str, failed_only: bool) -> Result<(), String> {
+            self.inner.rerun(run, failed_only)
+        }
+        fn log_tail(&mut self, _run: &str) -> Result<String, String> {
+            self.reads += 1;
+            if self.reads < 3 {
+                Err("run still in progress".into())
+            } else {
+                Ok("assertion failed: late".into())
+            }
+        }
+        fn worktrees(&mut self) -> Result<String, String> {
+            self.inner.worktrees()
+        }
+        fn merge(&mut self, pr: &str) -> Result<(), String> {
+            self.inner.merge(pr)
+        }
+    }
+    let mut gh = Late {
+        inner: Fake::default(),
+        reads: 0,
+    };
+    gh.inner
+        .views
+        .push_back(view(vec![check("unit", "COMPLETED", "FAILURE", "3", T0)]));
+    let mut lines = Vec::new();
+    let mut clock = parse_epoch(T0).unwrap();
+    let o = opts(false, &[]);
+    let rc = {
+        let mut sleep = |_d: Duration| {};
+        let mut now = || {
+            clock += 60;
+            clock
+        };
+        let mut out = |l: String| lines.push(l);
+        let mut env = Env {
+            sleep: &mut sleep,
+            now: &mut now,
+            out: &mut out,
+        };
+        watch("7", &mut gh, &o, &mut env)
+    };
+    assert_eq!(rc, 5);
+    assert!(lines[0].contains("awaiting-log"));
+    let last: Value = serde_json::from_str(lines.last().unwrap()).unwrap();
+    assert_eq!(last["state"], "failed");
+    assert!(last["log"].as_str().unwrap().contains("late"));
+}
+
+#[test]
+fn failure_with_permanently_empty_log_gives_up_waiting_and_fails() {
+    let mut gh = Fake::default();
+    gh.views
+        .push_back(view(vec![check("unit", "COMPLETED", "FAILURE", "3", T0)]));
+    let (rc, lines) = drive(&mut gh, &opts(false, &[]), parse_epoch(T0).unwrap());
+    assert_eq!(rc, 5);
+    let last: Value = serde_json::from_str(lines.last().unwrap()).unwrap();
+    assert_eq!(last["state"], "failed");
+}
