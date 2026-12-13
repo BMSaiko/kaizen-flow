@@ -222,7 +222,13 @@ fn helpers_parse_epoch_median_flakes_and_run_id() {
     assert_eq!(median(&mut []), None);
     let open = "[[";
     assert_eq!(
-        parse_flakes(&[open, "flake]]\npattern = \"index.lock\"\n# x\npattern = \"\"\n"].concat()),
+        parse_flakes(
+            &[
+                open,
+                "flake]]\npattern = \"index.lock\"\n# x\npattern = \"\"\n"
+            ]
+            .concat()
+        ),
         vec!["index.lock".to_string()]
     );
     assert_eq!(
