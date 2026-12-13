@@ -25,6 +25,7 @@ pub mod pane_launch;
 pub mod pendentes;
 pub mod phase_guard;
 pub mod ronda_handoff;
+pub mod selog_clean;
 pub mod skill_fase_aviso;
 pub mod slow_cmd;
 pub mod sp_autor;
@@ -55,6 +56,7 @@ pub const LISTA: &[&str] = &[
     "pendentes",
     "phase-guard",
     "ronda-handoff",
+    "selog-clean",
     "skill-fase-aviso",
     "slow-cmd",
     "sp-handoff",
@@ -87,6 +89,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "pendentes" => pendentes::run(args),
         "phase-guard" => phase_guard::run(args),
         "ronda-handoff" => ronda_handoff::run(args),
+        "selog-clean" => selog_clean::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),
         "slow-cmd" => slow_cmd::run(args),
         "sp-handoff" => sp_handoff::run(args),
