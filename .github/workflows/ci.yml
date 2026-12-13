@@ -107,11 +107,16 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
+      - name: kf (binário usado pelos testes de wt-curator)
+        run: cargo build --manifest-path rust/Cargo.toml -p kf
       - run: cargo test --manifest-path rust/Cargo.toml
+        env:
+          KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
       - run: cargo clippy --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo fmt --manifest-path rust/Cargo.toml -- --check
       - run: cargo build --manifest-path rust/Cargo.toml
-  1000x:
+  prove-1000x:
+    name: 1000x
     # harness 1000x: prop, prove e corpus diff (checks leves, sem bench)
     runs-on: ubuntu-latest
     timeout-minutes: 10
