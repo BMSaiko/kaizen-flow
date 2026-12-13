@@ -1,0 +1,5 @@
+[[flake]]
+pattern = "index.lock"
+
+[[flake]]
+pattern = "exit code 128"

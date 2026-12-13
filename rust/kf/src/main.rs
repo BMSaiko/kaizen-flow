@@ -70,6 +70,7 @@ const COMANDOS: &[&str] = &[
     "self-update",
     "tab-title",
     "pr-watch",
+    "ci-watch",
     "skill-cut",
     "ds-validate",
     "ds-lint",
@@ -570,6 +571,12 @@ fn main() -> ExitCode {
         }
         Some("tab-title") => {
             let (out, err, rc) = kf_orq::tab_title::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ci-watch") => {
+            let (out, err, rc) = kf_orq::ci_watch::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
