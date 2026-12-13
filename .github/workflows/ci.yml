@@ -111,3 +111,22 @@ jobs:
       - run: cargo clippy --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo fmt --manifest-path rust/Cargo.toml -- --check
       - run: cargo build --manifest-path rust/Cargo.toml
+  1000x:
+    # harness 1000x: prop, prove e corpus diff (checks leves, sem bench)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: toolchain Rust (stable)
+        run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+      - name: kf (binário release usado pelos checks)
+        run: cargo build --release --manifest-path rust/Cargo.toml
+      - name: prop check
+        run: rust/target/release/kf 1000x prop check --registry rust/kf-1000x/corpus/prop-registry.json --root rust
+      - name: prove check
+        run: rust/target/release/kf 1000x prove check --registry rust/kf-1000x/corpus/invariants.json --root rust
+      - name: corpus diff
+        run: rust/target/release/kf 1000x corpus diff --spec rust/kf-1000x/corpus/kf-spec.json --baseline rust/kf-1000x/corpus/kf-baseline.json --bin rust/target/release/kf

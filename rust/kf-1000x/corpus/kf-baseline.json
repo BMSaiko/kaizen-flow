@@ -171,7 +171,7 @@
     "name": "parity-usage",
     "rc": 2,
     "stdout": "",
-    "stderr": "falta --py\n"
+    "stderr": "falta --rs\n"
   },
   {
     "name": "1000x-status",
