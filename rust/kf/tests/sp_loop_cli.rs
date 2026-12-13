@@ -225,9 +225,20 @@ fn handoff_to_new_session_keeps_state_and_reclaims_the_guard() {
 }
 
 #[test]
+fn stop_in_foreign_session_is_silent_while_owner_is_kept() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_as(&["start", "--sps", "a,c"], "session-a")), 0);
+    let c = e.run_as(&["check"], "session-b");
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    assert!(!err(&c).contains("next SP is"));
+    assert_eq!(rc(&e.run_as(&["check"], "session-a")), 2);
+}
+
+#[test]
 fn stop_in_old_session_after_handoff_does_not_end_the_loop() {
     let e = Env::new();
     assert_eq!(rc(&e.run_as(&["start", "--sps", "a,c"], "session-a")), 0);
+    assert_eq!(rc(&e.run_as(&["resume"], "session-b")), 0);
     let c = e.run_as(&["check"], "session-b");
     assert_eq!(rc(&c), 2, "{}", err(&c));
     assert!(e.state.path().read_dir().unwrap().next().is_some());
