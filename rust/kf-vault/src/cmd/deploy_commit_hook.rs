@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::root::vault_root;
 
-fn find_repos(raiz: &Path) -> Vec<PathBuf> {
+pub(crate) fn find_repos(raiz: &Path) -> Vec<PathBuf> {
     let mut repos: Vec<PathBuf> = vec![];
     fn walk(dir: &Path, repos: &mut Vec<PathBuf>) {
         let Ok(rd) = std::fs::read_dir(dir) else {

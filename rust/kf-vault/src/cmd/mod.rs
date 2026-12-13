@@ -28,6 +28,7 @@ pub mod pendentes;
 pub mod phase_guard;
 pub mod ronda_handoff;
 pub mod selog_clean;
+pub mod setup_git_author;
 pub mod skill_fase_aviso;
 pub mod slow_cmd;
 pub mod sp_autor;
@@ -49,6 +50,7 @@ pub const LISTA: &[&str] = &[
     "ask-timeout",
     "avisos-hook",
     "deploy-commit-hook",
+    "setup-git-author",
     "handoff",
     "handoff-resume",
     "health",
@@ -84,6 +86,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "ask-timeout" => ask_timeout::run(args),
         "avisos-hook" => avisos_hook::run(args),
         "deploy-commit-hook" => deploy_commit_hook::run(args),
+        "setup-git-author" => setup_git_author::run(args),
         "handoff" => handoff::run(args),
         "handoff-resume" => handoff_resume::run(args),
         "health" => health::run(args),

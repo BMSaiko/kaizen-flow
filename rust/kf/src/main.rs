@@ -106,6 +106,7 @@ const COMANDOS: &[&str] = &[
     "selog-clean",
     "herdr-panes-check",
     "deploy-commit-hook",
+    "setup-git-author",
 ];
 
 fn main() -> ExitCode {
@@ -615,7 +616,7 @@ fn main() -> ExitCode {
             | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
             | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "sp-autor"
             | "wez" | "wt-curator" | "health" | "notes-hook" | "pendentes" | "selog-clean"
-            | "herdr-panes-check" | "deploy-commit-hook",
+            | "herdr-panes-check" | "deploy-commit-hook" | "setup-git-author",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
