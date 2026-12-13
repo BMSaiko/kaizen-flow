@@ -13,6 +13,7 @@ kf-sp = { path = "../kf-sp" }
 kf-modelos = { path = "../kf-modelos" }
 kf-config = { path = "../kf-config" }
 kf-quality = { path = "../kf-quality" }
+kf-core = { path = "../kf-core" }
 
 [dev-dependencies]
 tempfile = "3"

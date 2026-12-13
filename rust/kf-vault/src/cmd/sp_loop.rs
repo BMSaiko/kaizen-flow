@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use kf_core::pending_handoff;
 use kf_sp::sp_list::{collect, Sp};
 
 use crate::cli;
@@ -216,6 +217,7 @@ fn status_cmd(args: &[String]) -> Result<u8, String> {
 }
 
 fn resume_cmd(args: &[String]) -> Result<u8, String> {
+    pending_handoff::clear(&crate::loops::base_dir(None), LOOP_NAME);
     let dir = state_dir(args);
     let mut state = load_state(&dir)?;
     if matches!(state.phase, Phase::Stopped | Phase::Stuck) {
@@ -273,6 +275,18 @@ fn check_cmd(args: &[String]) -> Result<u8, String> {
     }
     if foreign_owner() {
         return Ok(0);
+    }
+    let loops_dir = crate::loops::base_dir(None);
+    match pending_handoff::status(&loops_dir, LOOP_NAME, tempo::agora() as f64) {
+        pending_handoff::Status::Recent(_) => {
+            eprintln!("sp-loop: handoff pending, waiting for /clear");
+            return Ok(0);
+        }
+        pending_handoff::Status::Expired(_) => {
+            pending_handoff::clear(&loops_dir, LOOP_NAME);
+            eprintln!("sp-loop: handoff not consumed, no /clear arrived; redo the handoff or continue the loop");
+        }
+        pending_handoff::Status::None => {}
     }
     let sps = load_sps(args);
     let done = lp::done_count(&state, &sps);
