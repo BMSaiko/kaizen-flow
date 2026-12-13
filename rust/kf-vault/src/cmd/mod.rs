@@ -17,6 +17,7 @@ pub mod handoff_pane;
 pub mod handoff_resume;
 pub mod handoff_spawn;
 pub mod health;
+pub mod herdr_panes_check;
 pub mod links_check;
 pub mod loop_state;
 pub mod michi_handoff_auto;
@@ -49,6 +50,7 @@ pub const LISTA: &[&str] = &[
     "handoff",
     "handoff-resume",
     "health",
+    "herdr-panes-check",
     "links-check",
     "loop-state",
     "michi-handoff-auto",
@@ -82,6 +84,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "handoff" => handoff::run(args),
         "handoff-resume" => handoff_resume::run(args),
         "health" => health::run(args),
+        "herdr-panes-check" => herdr_panes_check::run(args),
         "links-check" => links_check::run(args),
         "loop-state" => loop_state::run(args),
         "michi-handoff-auto" => michi_handoff_auto::run(args),
