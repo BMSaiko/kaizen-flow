@@ -62,11 +62,11 @@ pub fn forbidden(cmd: &str) -> Option<&'static str> {
         .map(|(_, nome)| *nome)
 }
 
-/// Valor de `^\s*-\s*cmd:\s*(.*?)\s*$` numa linha, se casa.
+/// Valor de `^\s*-\s*cmd:\s*(.*?)\s*$` numa linha, se casa; aspas externas removidas (coerente com `valor_limpo`).
 pub(crate) fn comando(linha: &str) -> Option<&str> {
     let resto = linha.trim_start_matches(is_space).strip_prefix('-')?;
     let resto = resto.trim_start_matches(is_space).strip_prefix("cmd:")?;
-    Some(strip(resto))
+    Some(strip(resto).trim_matches(|c| c == '\'' || c == '"'))
 }
 
 /// Gates do frontmatter, pela ordem em que aparecem (`gates:` seguido de `- cmd:` indentados).
@@ -157,6 +157,30 @@ mod tests {
         assert_eq!(cmds, vec!["cargo test", "npm test"]);
         assert!(parse_gates("---\na: 1\n---\n").is_empty());
         assert!(parse_gates("sem frontmatter").is_empty());
+    }
+
+    #[test]
+    fn comando_remove_aspas_externas() {
+        assert_eq!(comando("  - cmd: \"! foo\""), Some("! foo"));
+        assert_eq!(comando("  - cmd: '! foo'"), Some("! foo"));
+        assert_eq!(comando("  - cmd: \"cargo test\""), Some("cargo test"));
+        assert_eq!(comando("  - cmd: cargo test"), Some("cargo test"));
+        assert_eq!(comando("  - cmd: \"echo 'x' y\""), Some("echo 'x' y"));
+        assert_eq!(comando("  - cmd: \"\""), Some(""));
+        assert_eq!(
+            comando("  - cmd: \"aspas \"internas\""),
+            Some("aspas \"internas")
+        );
+    }
+
+    #[test]
+    fn parse_gates_remove_aspas_externas() {
+        let t = "---\ngates:\n  - cmd: \"! git grep -nE 'x' -- y\"\n  - cmd: 'cargo test'\n  - cmd: cargo clippy\n---\n";
+        let cmds: Vec<_> = parse_gates(t).into_iter().map(|g| g.cmd).collect();
+        assert_eq!(
+            cmds,
+            vec!["! git grep -nE 'x' -- y", "cargo test", "cargo clippy"]
+        );
     }
 
     #[test]
