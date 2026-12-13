@@ -42,7 +42,13 @@ impl Env {
     }
 
     fn run(&self, args: &[&str]) -> Output {
+        self.run_as(args, "session-a")
+    }
+
+    fn run_as(&self, args: &[&str], session: &str) -> Output {
         Command::new(env!("CARGO_BIN_EXE_kf"))
+            .env("CLAUDE_CODE_SESSION_ID", session)
+            .env_remove("CLAUDE_PID")
             .env_remove("KF_ROOT")
             .env_remove("KF_WT_REDIRECT")
             .env_remove("KF_BIN")
@@ -178,4 +184,46 @@ fn program_selection_runs_children_before_mother() {
     assert!(out(&s).contains("RUN k1"));
     close(e.root.path(), "k1");
     assert_eq!(out(&e.run(&["next"])).trim(), "RUN m");
+}
+
+fn ask_block(e: &Env, session: &str) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .arg("ask-loop-block")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let payload = format!("{{\"session_id\":\"{session}\"}}");
+    child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+    String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).to_string()
+}
+
+#[test]
+fn handoff_to_new_session_keeps_state_and_reclaims_the_guard() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_as(&["start", "--sps", "a,b,c"], "session-a")), 0);
+    assert!(ask_block(&e, "session-a").contains("deny"));
+    assert!(!ask_block(&e, "session-b").contains("deny"));
+
+    close(e.root.path(), "a");
+    let r = e.run_as(&["resume"], "session-b");
+    assert_eq!(rc(&r), 0, "{}", err(&r));
+    assert!(!out(&r).contains("RUN a"));
+    assert!(ask_block(&e, "session-b").contains("deny"));
+
+    let st = out(&e.run_as(&["status"], "session-b"));
+    assert!(st.contains("a"), "{st}");
+    assert_eq!(rc(&e.run_as(&["check"], "session-b")), 2);
+}
+
+#[test]
+fn stop_in_old_session_after_handoff_does_not_end_the_loop() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_as(&["start", "--sps", "a,c"], "session-a")), 0);
+    let c = e.run_as(&["check"], "session-b");
+    assert_eq!(rc(&c), 2, "{}", err(&c));
+    assert!(e.state.path().read_dir().unwrap().next().is_some());
 }
