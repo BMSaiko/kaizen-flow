@@ -738,11 +738,11 @@ mod tests {
         fs::write(r.join("a.txt"), "a\n").unwrap();
         fs::write(
             r.join("kaizen.config.json"),
-            "{\"spRoot\": \"knowledge/projects/heimdall\"}\n",
+            "{\"spRoot\": \"knowledge/projects/projeto-teste\"}\n",
         )
         .unwrap();
         for (slug, pasta) in SLUGS {
-            let d = r.join("knowledge/projects/heimdall/p/sp").join(pasta);
+            let d = r.join("knowledge/projects/projeto-teste/p/sp").join(pasta);
             fs::create_dir_all(&d).unwrap();
             fs::write(
                 d.join(format!("{slug}-2026-10-27.md")),
