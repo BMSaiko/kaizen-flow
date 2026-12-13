@@ -111,7 +111,8 @@ jobs:
       - run: cargo clippy --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo fmt --manifest-path rust/Cargo.toml -- --check
       - run: cargo build --manifest-path rust/Cargo.toml
-  1000x:
+  prove-1000x:
+    name: 1000x
     # harness 1000x: prop, prove e corpus diff (checks leves, sem bench)
     runs-on: ubuntu-latest
     timeout-minutes: 10
