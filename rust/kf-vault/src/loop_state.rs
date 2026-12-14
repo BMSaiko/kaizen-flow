@@ -325,9 +325,34 @@ pub fn lock(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bo
         if !owner.is_empty() && get_state(&owner, base, now).is_some() {
             return Ok(false);
         }
-        let _ = fs::remove_file(&path);
+        if !reap_stale(&path, skill, base, now) {
+            return Ok(false);
+        }
     }
     Ok(false)
+}
+
+fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64) -> bool {
+    let guard = path.with_extension("reap");
+    if let Ok(age) = fs::metadata(&guard)
+        .and_then(|m| m.modified())
+        .and_then(|t| t.elapsed().map_err(std::io::Error::other))
+    {
+        if age.as_secs() > 5 {
+            let _ = fs::remove_file(&guard);
+        }
+    }
+    if create_lock_file(&guard, skill).is_err() {
+        return false;
+    }
+    if let Ok(text) = fs::read_to_string(path) {
+        let owner = text.trim();
+        if owner.is_empty() || (owner != skill && get_state(owner, base, now).is_none()) {
+            let _ = fs::remove_file(path);
+        }
+    }
+    let _ = fs::remove_file(&guard);
+    true
 }
 
 pub fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
@@ -617,6 +642,35 @@ mod claim_tests {
             .count();
         assert_eq!(wins, 1);
         assert!(lock_owner("sp-target", Some(&path)).unwrap().starts_with('w'));
+    }
+
+    #[test]
+    fn exactly_one_thread_replaces_a_stale_lock() {
+        for round in 0..30 {
+            let dir = tempfile::tempdir().unwrap();
+            set_state("old", 100, Some(dir.path()), &[]).unwrap();
+            assert!(lock("old", "sp-r", Some(dir.path()), 1).unwrap());
+            for name in ["w0", "w1", "w2", "w3", "w4", "w5"] {
+                set_state(name, 4_102_444_800, Some(dir.path()), &[]).unwrap();
+            }
+            let path = dir.path().to_path_buf();
+            let handles: Vec<_> = (0..6)
+                .map(|i| {
+                    let p = path.clone();
+                    std::thread::spawn(move || {
+                        lock(&format!("w{i}"), "sp-r", Some(&p), 200).unwrap()
+                    })
+                })
+                .collect();
+            let wins: Vec<usize> = handles
+                .into_iter()
+                .enumerate()
+                .filter_map(|(i, h)| h.join().unwrap().then_some(i))
+                .collect();
+            assert_eq!(wins.len(), 1, "round {round}: {wins:?}");
+            let owner = lock_owner("sp-r", Some(&path)).unwrap();
+            assert_eq!(owner, format!("w{}", wins[0]));
+        }
     }
 
     #[test]
