@@ -556,14 +556,19 @@ fn tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane() {
         .unwrap();
     assert_eq!(rc(&o), 0, "{}", err(&o));
     let text = out(&o);
-    assert!(text.contains("action=sh -c 'sleep 60; herdr pane run \"$HERDR_PANE_ID\" \"/sp-loop --tick --id z\"'"));
+    assert!(text.contains(
+        "action=sh -c 'sleep 60; herdr pane run \"$HERDR_PANE_ID\" \"/sp-loop --tick --id z\"'"
+    ));
 
     let bare = e.run(&["tick-arm", "--harness", "pi", "--id", "z", "--dry-run"]);
     assert_eq!(rc(&bare), 0);
     assert!(out(&bare).contains("action=none"));
 
     let bad = Command::new(env!("CARGO_BIN_EXE_kf"))
-        .env("KF_PI_TICK_CMD", "herdr pane run \"$HERDR_PANE_ID\" '{prompt}'")
+        .env(
+            "KF_PI_TICK_CMD",
+            "herdr pane run \"$HERDR_PANE_ID\" '{prompt}'",
+        )
         .env_remove("HERDR_PANE_ID")
         .arg("sp-loop")
         .args(["tick-arm", "--harness", "pi", "--id", "z", "--dry-run"])

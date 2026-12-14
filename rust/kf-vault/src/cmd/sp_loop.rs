@@ -563,7 +563,9 @@ fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
             println!("action=ScheduleWakeup delaySeconds={delay} prompt=\"{prompt}\"");
         }
         "pi" => {
-            let pane = std::env::var("HERDR_PANE_ID").ok().filter(|s| !s.is_empty());
+            let pane = std::env::var("HERDR_PANE_ID")
+                .ok()
+                .filter(|s| !s.is_empty());
             let template = std::env::var("KF_PI_TICK_CMD")
                 .ok()
                 .filter(|s| !s.is_empty())
