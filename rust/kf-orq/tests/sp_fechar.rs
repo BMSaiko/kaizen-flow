@@ -125,6 +125,103 @@ fn sp_outside_doing_is_error() {
 }
 
 #[test]
+fn done_sp_cleans_orphan_state() {
+    let d = tmp("doneclean");
+    make_sp(&d, "Done", "a", "true", "", PROOF);
+    let base = d.join(".kaizen/estado");
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("a.json"), "{}").unwrap();
+    std::fs::write(base.join("a.journal.jsonl"), "").unwrap();
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(joined(&lines).contains("ESTADO: limpo"));
+    assert!(!base.join("a.json").exists());
+    assert!(!base.join("a.journal.jsonl").exists());
+    assert!(d.join("demo/sp/Done/a.md").exists());
+}
+
+#[test]
+fn done_sp_without_orphan_state_is_noop() {
+    let d = tmp("doneclean-noop");
+    make_sp(&d, "Done", "a", "true", "", PROOF);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(!joined(&lines).contains("ESTADO"));
+}
+
+#[test]
+fn close_done_sp_from_worktree_cleans_orphan_in_main_checkout() {
+    let d = tmp("doneclean-wt");
+    git(&d, &["init", "-q", "-b", "master"]);
+    git(&d, &["config", "user.email", "t@t"]);
+    git(&d, &["config", "user.name", "t"]);
+    git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
+    let wt = d.join("linked");
+    git(
+        &d,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/x",
+            wt.to_str().unwrap(),
+        ],
+    );
+    let sp_path = wt.join("demo/sp/Done/a.md");
+    std::fs::create_dir_all(sp_path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &sp_path,
+        format!("---\nstatus: Done\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: a\nproject: demo\n---\n# a\n\n{PROOF}"),
+    )
+    .unwrap();
+    let orphan = d.join(".kaizen/estado");
+    std::fs::create_dir_all(&orphan).unwrap();
+    std::fs::write(orphan.join("a.json"), "{}").unwrap();
+    std::fs::write(orphan.join("a.journal.jsonl"), "").unwrap();
+    let other = tmp("doneclean-wt-other");
+    let mut o = opts(&other, None);
+    o.commit_dir = other.to_path_buf();
+    let (rc, lines) = close(&wt, "a", &o).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(joined(&lines).contains("ESTADO: limpo"));
+    assert!(!orphan.join("a.json").exists());
+    assert!(!orphan.join("a.journal.jsonl").exists());
+}
+
+#[test]
+fn close_done_sp_cleans_orphan_in_slug_worktree() {
+    let d = tmp("doneclean-wt-slug");
+    git(&d, &["init", "-q", "-b", "master"]);
+    git(&d, &["config", "user.email", "t@t"]);
+    git(&d, &["config", "user.name", "t"]);
+    git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
+    make_sp(&d, "Done", "a", "true", "", PROOF);
+    let wt = d.join("linked");
+    git(
+        &d,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/a",
+            wt.to_str().unwrap(),
+        ],
+    );
+    git(&d, &["config", "sbwt.a.slug", "a"]);
+    let orphan = wt.join(".kaizen/estado");
+    std::fs::create_dir_all(&orphan).unwrap();
+    std::fs::write(orphan.join("a.json"), "{}").unwrap();
+    std::fs::write(orphan.join("a.journal.jsonl"), "").unwrap();
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(joined(&lines).contains("ESTADO: limpo"));
+    assert!(!orphan.join("a.json").exists());
+    assert!(!orphan.join("a.journal.jsonl").exists());
+}
+
+#[test]
 fn not_found_suggests_sp_list() {
     let d = tmp("nf");
     std::fs::create_dir_all(d.join("demo/sp/Doing")).unwrap();
