@@ -108,7 +108,14 @@ fn multiline(s: &str) -> bool {
     s.contains('\n') || s.contains('\r')
 }
 
-pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str, central: bool) -> Res<()> {
+pub fn check(
+    root: &Path,
+    project: &str,
+    slug: &str,
+    priority: &str,
+    modo: &str,
+    central: bool,
+) -> Res<()> {
     if !slug_ok(slug) {
         return Err(format!(
             "slug inválido '{slug}' (minúsculas, dígitos e hífens)"
@@ -292,7 +299,14 @@ fn corpo(slug: &str, today: &str, decisoes: &[String], ui: bool) -> Vec<String> 
 }
 
 pub fn create(n: &NewSp) -> Res<PathBuf> {
-    check(&n.root, &n.project, &n.slug, &n.priority, &n.modo, n.central.is_some())?;
+    check(
+        &n.root,
+        &n.project,
+        &n.slug,
+        &n.priority,
+        &n.modo,
+        n.central.is_some(),
+    )?;
     if !NIVEIS.contains(&n.michi.as_str()) {
         return Err(format!(
             "michi '{}' inválido ({})",
@@ -548,7 +562,14 @@ fn validar_filhos(n: &NewSp, children: &Children) -> Res<()> {
         ));
     }
     for name in std::iter::once(n.slug.as_str()).chain(names.iter().copied()) {
-        check(&n.root, &n.project, name, &n.priority, &n.modo, n.central.is_some())?;
+        check(
+            &n.root,
+            &n.project,
+            name,
+            &n.priority,
+            &n.modo,
+            n.central.is_some(),
+        )?;
     }
     sem_ciclos(children)
 }

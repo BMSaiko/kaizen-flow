@@ -458,8 +458,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let specs = parse_gate_specs(&text);
     let results = if a.flag("gates") {
-        let repo = kf_wt::gates_repo::repo_of_sp(&path)
-            .or_else(|| crate::sp_resolve::repo_of_path(&path));
+        let repo =
+            kf_wt::gates_repo::repo_of_sp(&path).or_else(|| crate::sp_resolve::repo_of_path(&path));
         let specs = specs
             .iter()
             .map(|g| {

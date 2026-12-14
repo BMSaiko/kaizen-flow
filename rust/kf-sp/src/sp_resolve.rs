@@ -161,7 +161,12 @@ pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
 
 pub fn repo_of_path(path: &Path) -> Option<PathBuf> {
     let rel = path.strip_prefix(sp_root()).ok()?;
-    let proj = rel.components().next()?.as_os_str().to_string_lossy().into_owned();
+    let proj = rel
+        .components()
+        .next()?
+        .as_os_str()
+        .to_string_lossy()
+        .into_owned();
     if proj.is_empty() {
         return None;
     }

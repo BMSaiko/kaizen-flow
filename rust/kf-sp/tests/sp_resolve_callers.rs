@@ -24,9 +24,7 @@ struct Fixtures {
 }
 
 fn sp_md(slug: &str, extra: &str, status: &str) -> String {
-    format!(
-        "---\nstatus: {status}\nslug: {slug}\npriority: P2\n{extra}---\n# SP\n"
-    )
+    format!("---\nstatus: {status}\nslug: {slug}\npriority: P2\n{extra}---\n# SP\n")
 }
 
 fn write_sp(path: &Path, body: &str) {
@@ -82,7 +80,11 @@ fn locate_stub_devolve_ficheiro_real() {
     write_sp(&stub, &sp_md(slug, "repo: atlas\n", "Doing"));
 
     let loc = sp_find::locate(&f.vault, slug);
-    assert_eq!(loc.sps.len(), 1, "stub + central não resolve para 1 resultado");
+    assert_eq!(
+        loc.sps.len(),
+        1,
+        "stub + central não resolve para 1 resultado"
+    );
     assert_eq!(loc.sps[0].path, real, "stub deve devolver o ficheiro real");
 }
 
@@ -101,11 +103,8 @@ fn sp_gates_corre_no_repo_do_sp() {
     );
     let cache = f.vault.join(".sp-gates-cache.json");
 
-    let (out, _err, rc) = kf_sp::sp_gates::run_in(
-        &[slug.to_string()],
-        std::slice::from_ref(&f.vault),
-        &cache,
-    );
+    let (out, _err, rc) =
+        kf_sp::sp_gates::run_in(&[slug.to_string()], std::slice::from_ref(&f.vault), &cache);
     let expected = std::fs::canonicalize(&repo).unwrap();
     assert_eq!(rc, 0, "sp-gates falhou: {out}");
     assert!(
@@ -142,5 +141,8 @@ fn sp_new_projeto_com_repo_cria_na_pasta_central() {
         out
     );
     let in_vault = f.vault.join("atlas/sp/TODO").join(format!("{slug}.md"));
-    assert!(!in_vault.exists(), "SP criado no vault em vez da pasta central");
+    assert!(
+        !in_vault.exists(),
+        "SP criado no vault em vez da pasta central"
+    );
 }
