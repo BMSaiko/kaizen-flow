@@ -138,3 +138,56 @@ fn recusa_projeto_inexistente_no_vault() {
     assert_ne!(rc, 0);
     assert!(err.contains("nao-existe"), "stderr: {err}");
 }
+
+#[test]
+fn apply_move_stub_e_arquivo() {
+    let f = fixtures(true);
+    let (out, err, rc) = run(&f, &["atlas", "--apply"]);
+    assert_eq!(rc, 0, "stderr: {err}");
+    assert!(!out.is_empty());
+    let central = f.sp_root.join("atlas");
+    assert!(central.join("TODO/atlas-coisa-2026-12-14.md").is_file());
+    assert!(central.join("Doing/atlas-outra-2026-12-13.md").is_file());
+    assert!(central.join("Done/atlas-feita-2026-12-12.md").is_file());
+    let proj_vault = f.vault.join("knowledge/projects/heimdall/atlas/sp");
+    let stub = std::fs::read_to_string(proj_vault.join("TODO/atlas-coisa-2026-12-14.md")).unwrap();
+    assert!(stub.contains("repo: atlas"), "stub: {stub}");
+    assert!(stub.contains("path: "), "stub: {stub}");
+    assert!(stub.contains("slug: atlas-coisa-2026-12-14"), "stub: {stub}");
+    assert!(
+        proj_vault.join("arquivo/atlas-feita-2026-12-12.md").is_file(),
+        "Done não copiado para o arquivo"
+    );
+    let backups = std::fs::read_dir(f.sp_root.join("_backups")).unwrap();
+    assert!(backups.flatten().count() >= 1, "sem backup em _backups");
+}
+
+#[test]
+fn apply_idempotente_segunda_execucao_sem_alteracoes() {
+    let f = fixtures(true);
+    let (_o1, e1, rc1) = run(&f, &["atlas", "--apply"]);
+    assert_eq!(rc1, 0, "stderr: {e1}");
+    let antes = read_tree(&f.vault.join("knowledge/projects/heimdall/atlas/sp"));
+    let antes_c = read_tree(&f.sp_root.join("atlas"));
+    let (out, err, rc) = run(&f, &["atlas", "--apply"]);
+    assert_eq!(rc, 0, "stderr: {err}");
+    assert!(out.contains("sem alterações"), "stdout: {out}");
+    assert_eq!(read_tree(&f.vault.join("knowledge/projects/heimdall/atlas/sp")), antes);
+    assert_eq!(read_tree(&f.sp_root.join("atlas")), antes_c);
+}
+
+#[test]
+fn stub_resolve_para_ficheiro_central() {
+    let f = fixtures(true);
+    let (_o, e, rc) = run(&f, &["atlas", "--apply"]);
+    assert_eq!(rc, 0, "stderr: {e}");
+    let stub = f
+        .vault
+        .join("knowledge/projects/heimdall/atlas/sp/Doing/atlas-outra-2026-12-13.md");
+    let real = kf_sp::sp_resolve::stub_real(&stub, "Doing", "atlas-outra-2026-12-13");
+    assert!(real.is_some(), "stub não resolveu");
+    assert_eq!(
+        real.unwrap(),
+        f.sp_root.join("atlas/Doing/atlas-outra-2026-12-13.md")
+    );
+}
