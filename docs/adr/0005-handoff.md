@@ -9,7 +9,7 @@
 | Critério | Avaliação |
 |---|---|
 | Scripts | `handoff.py` (194), `handoff_pane.py` (351), `handoff_spawn.py` (217, hoje 54 só com as primitivas de painel), `handoff_resume.py` (81); 3+6+2+0 menções a `subprocess`, 17+6+4+0 refs, todos com teste |
-| Subprocess / dependência de terminal | Alta: teclas e envio ao multiplexer, área de transferência, `/clear`. |
+| Subprocess / dependência de terminal | Alta: teclas e envio ao multiplexer, área de transferência, `/new`. |
 | Testabilidade | Boa nos ficheiros de handoff; o envio de teclas só se valida num terminal real. |
 | Ganho de latência | Passagem de sessão é um evento raro (1 por SP/fase); o custo é o do multiplexer e do `claude`. |
 

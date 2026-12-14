@@ -441,7 +441,7 @@ pub fn resume_order(base: Option<&Path>, now: i64, sid: Option<&str>) -> String 
         })
         .collect();
     format!(
-        "[loop] Loop ativo interrompido por /clear: {}. Retoma-o já: `kf loop-state get <loop>` dá fim, permissões, última ação e alvos; segue o ciclo da skill a partir da ação seguinte, sem novo grill, sem AskUserQuestion, e re-arma `ScheduleWakeup` 60 s enquanto agora < fim. Ao terminar: `kf loop-state clear <loop>`.",
+        "[loop] Loop ativo interrompido por /new: {}. Retoma-o já: `kf loop-state get <loop>` dá fim, permissões, última ação e alvos; segue o ciclo da skill a partir da ação seguinte, sem novo grill, sem AskUserQuestion, e re-arma `ScheduleWakeup` 60 s enquanto agora < fim. Ao terminar: `kf loop-state clear <loop>`.",
         names.join(", ")
     )
 }
@@ -610,7 +610,7 @@ mod tests {
         assert!(block.contains("(fim=4000000000); permissões: p; alvos: sb"));
         assert!(block.ends_with("sem grill nem perguntas."));
         assert!(resume_order(Some(&d), 1, Some("s1"))
-            .starts_with("[loop] Loop ativo interrompido por /clear: /ronda (até "));
+            .starts_with("[loop] Loop ativo interrompido por /new: /ronda (até "));
         assert_eq!(resume_order(Some(&d), 1, Some("zz")), "");
     }
 }

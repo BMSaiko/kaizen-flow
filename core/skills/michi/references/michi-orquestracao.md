@@ -16,7 +16,7 @@ Regras que saíram do `SKILL.md` sem alteração de contrato. Prova, reflect por
 - **Programa (SP-mãe com filhos):** SP-mãe com filhos, ou filho com `parent:`: em manual `AskUserQuestion` «Iniciar os painéis do programa?»; Sim → `kf sp-handoff --spawn <slug>...`. Em auto não pergunta.
 - **Lock do SP:** depois do `--start`, `kf sp-resume <slug> --lock --painel <painel>`; rc 1 = EC-029 (outro painel é dono): recusar e mostrar a mensagem. No fecho, na paragem final ou no handoff: `kf sp-resume <slug> --unlock --painel <painel>`. Painel morto: `kaizen resume <slug>` ou `--unlock`.
 - **Checkpoint/rollback:** `kf michi-checkpoint save|restore` antes da DA e na paragem por gate (`michi-modo-auto.md` §Paragem).
-- **Sessão suja:** se o contexto já tem conversa anterior (não veio de `/clear` nem de handoff), um só AskUserQuestion: «Limpar e iniciar o SP em sessão nova?» + modo; com «sim», `kf sp-handoff --launch <caminho>` (`--auto` se escolhido) e terminar o turno. Conta como suja qualquer sessão onde já correu trabalho (SP criado ou `/michi` anterior). SP com secções vazias (sem objetivo/passos) não é «nada a fazer»: entra no Grill (fase 1), nunca parar nem saltar o Arranque (passos 2-5, incluindo esta verificação).
+- **Sessão suja:** se o contexto já tem conversa anterior (não veio de `/new` nem de handoff), um só AskUserQuestion: «Limpar e iniciar o SP em sessão nova?» + modo; com «sim», `kf sp-handoff --launch <caminho>` (`--auto` se escolhido) e terminar o turno. Conta como suja qualquer sessão onde já correu trabalho (SP criado ou `/michi` anterior). SP com secções vazias (sem objetivo/passos) não é «nada a fazer»: entra no Grill (fase 1), nunca parar nem saltar o Arranque (passos 2-5, incluindo esta verificação).
 - O {{userName}} pode parar após qualquer passo (`/stop`) e retomar (`/resume` ou novo `/michi` no mesmo contexto).
 
 ## Fase 1 — Grill
@@ -56,13 +56,13 @@ Num painel lançado com `--spawn`: sem merge nem `clean` (faz quem lança o prog
 
 Se aparecer `[context-guard] Contexto … >= limite`: acabar o passo em curso (nunca a meio de uma edição ou teste) e correr em modo automático (`--launch --auto`, sem perguntar) o handoff que o aviso nomear: `/sp-handoff` se a sessão correu `/michi <SP>`, `/handoff` se é conversa livre.
 
-**Passagem de sessão num SP em Doing = só `sp-handoff`** (nunca `/handoff` nem `/clear` à mão). Antes dela, `/reflect fase <SP>` escreve `Reflect <fase>: ...` em `## Reflect` do SP; sem essa linha `kf sp-handoff --write|--launch` recusa («falta Reflect da fase <fase>»). A fase vem de `--fase` ou da última linha `Fase: <nome>` de `## Progresso` (sem fase conhecida não há gate; pôr sempre `Fase:` no progresso). `--sem-reflect` é só do {{userName}} e regista a exceção em `## Progresso`. `/handoff` fica para conversa livre, sem SP em Doing.
+**Passagem de sessão num SP em Doing = só `sp-handoff`** (nunca `/handoff` nem `/new` à mão). Antes dela, `/reflect fase <SP>` escreve `Reflect <fase>: ...` em `## Reflect` do SP; sem essa linha `kf sp-handoff --write|--launch` recusa («falta Reflect da fase <fase>»). A fase vem de `--fase` ou da última linha `Fase: <nome>` de `## Progresso` (sem fase conhecida não há gate; pôr sempre `Fase:` no progresso). `--sem-reflect` é só do {{userName}} e regista a exceção em `## Progresso`. `/handoff` fica para conversa livre, sem SP em Doing.
 
 | Gatilho | Modo | Regras |
 |---|---|---|
 | Fim de fase com verificação verde, SP em Doing | `/sp-handoff` manual: regista `## Progresso`, pergunta sim/não | um por fase, não por passo; nunca a meio de edição/teste; não repetir se o guard já o fez nessa fase |
 | `[context-guard]` ≥ limite | `--launch --auto`, sem perguntar | acabar o passo em curso primeiro |
-| `[context-guard]` dentro de um painel de SP | `/sp-handoff --launch <SP> --auto` no próprio painel (reflect, `## Progresso`, `/clear`, retoma): estado `a-correr`, painel, vaga e lock mantidos | nunca `bloqueado` por contexto nem painel novo; se o handoff falhar, `kaizen resume <slug>` retoma-o |
+| `[context-guard]` dentro de um painel de SP | `/sp-handoff --launch <SP> --auto` no próprio painel (reflect, `## Progresso`, `/new`, retoma): estado `a-correr`, painel, vaga e lock mantidos | nunca `bloqueado` por contexto nem painel novo; se o handoff falhar, `kaizen resume <slug>` retoma-o |
 | Modo auto (`--auto`) | `--launch --auto` por fase | sem `AskUserQuestion` |
 | Sem SP em Doing | nada (`/handoff` só em conversa livre) | |
 | `/michi` com contexto ≥ 40K (`CLAUDE_MICHI_START_LIMIT`) | `[context-guard]` no arranque: `/sp-handoff --launch --auto`, sem perguntar | uma vez por sessão; não começar o ciclo na sessão cheia |
