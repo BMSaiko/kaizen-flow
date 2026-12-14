@@ -264,6 +264,15 @@ fn repo_sujo_nao_e_motivo_de_recusa() {
 }
 
 #[test]
+fn repo_resolvido_por_nome_normalizado() {
+    let f = fixtures(true);
+    std::fs::remove_dir_all(f._code_root.join("atlas")).unwrap();
+    std::fs::create_dir_all(f._code_root.join("at-las").join(".git")).unwrap();
+    let repo = kf_sp::sp_migrate::project_repo("atlas");
+    assert_eq!(repo, Some(f._code_root.join("at-las")));
+}
+
+#[test]
 fn stub_resolve_para_ficheiro_central() {
     let f = fixtures(true);
     let (_o, e, rc) = run(&f, &["atlas", "--apply"]);

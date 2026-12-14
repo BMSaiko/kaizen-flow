@@ -9,9 +9,31 @@ pub fn project_dir(vault: &Path, project: &str) -> PathBuf {
     crate::sp_report::sp_root_of(vault).join(project)
 }
 
+fn normalize_name(s: &str) -> String {
+    s.chars()
+        .filter(|c| *c != '-' && *c != '_')
+        .flat_map(|c| c.to_lowercase())
+        .collect()
+}
+
 pub fn project_repo(project: &str) -> Option<PathBuf> {
     let dir = crate::sp_resolve::code_root().join(project);
-    dir.join(".git").exists().then_some(dir)
+    if dir.join(".git").exists() {
+        return Some(dir);
+    }
+    let want = normalize_name(project);
+    let rd = std::fs::read_dir(crate::sp_resolve::code_root()).ok()?;
+    for e in rd.flatten() {
+        let path = e.path();
+        if !path.join(".git").exists() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().into_owned();
+        if normalize_name(&name) == want {
+            return Some(path);
+        }
+    }
+    None
 }
 
 fn is_stub(path: &Path) -> bool {
