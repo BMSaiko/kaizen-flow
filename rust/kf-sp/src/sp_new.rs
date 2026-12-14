@@ -66,6 +66,7 @@ pub struct NewSp {
     pub programa: bool,
     pub ui: bool,
     pub origem: Option<String>,
+    pub central: Option<PathBuf>,
 }
 
 impl NewSp {
@@ -92,6 +93,7 @@ impl NewSp {
             programa: false,
             ui: false,
             origem: None,
+            central: None,
         }
     }
 }
@@ -106,7 +108,7 @@ fn multiline(s: &str) -> bool {
     s.contains('\n') || s.contains('\r')
 }
 
-pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str) -> Res<()> {
+pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str, central: bool) -> Res<()> {
     if !slug_ok(slug) {
         return Err(format!(
             "slug inválido '{slug}' (minúsculas, dígitos e hífens)"
@@ -118,14 +120,13 @@ pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str)
     if !["auto", "manual"].contains(&modo) {
         return Err(format!("modo inválido '{modo}' (auto|manual)"));
     }
-    if !root.join(project).is_dir() {
+    if !central && !root.join(project).is_dir() {
         return Err(format!(
             "projeto '{project}' não existe em {}",
             root.display()
         ));
     }
-    let mut avisos = String::new();
-    if collect(root, true, &mut avisos)
+    if crate::sp_find::collect_with_central(root)
         .iter()
         .any(|s| s.slug == slug && s.project == project)
     {
@@ -291,7 +292,7 @@ fn corpo(slug: &str, today: &str, decisoes: &[String], ui: bool) -> Vec<String> 
 }
 
 pub fn create(n: &NewSp) -> Res<PathBuf> {
-    check(&n.root, &n.project, &n.slug, &n.priority, &n.modo)?;
+    check(&n.root, &n.project, &n.slug, &n.priority, &n.modo, n.central.is_some())?;
     if !NIVEIS.contains(&n.michi.as_str()) {
         return Err(format!(
             "michi '{}' inválido ({})",
@@ -376,12 +377,11 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     head.extend(listas(&[("depends_on", &n.depends_on)]));
     head.push("---".into());
     head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui));
-    let path = n
-        .root
-        .join(&n.project)
-        .join("sp")
-        .join("TODO")
-        .join(format!("{}.md", n.slug));
+    let todo = match &n.central {
+        Some(dir) => dir.clone(),
+        None => n.root.join(&n.project).join("sp").join("TODO"),
+    };
+    let path = todo.join(format!("{}.md", n.slug));
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
@@ -548,7 +548,7 @@ fn validar_filhos(n: &NewSp, children: &Children) -> Res<()> {
         ));
     }
     for name in std::iter::once(n.slug.as_str()).chain(names.iter().copied()) {
-        check(&n.root, &n.project, name, &n.priority, &n.modo)?;
+        check(&n.root, &n.project, name, &n.priority, &n.modo, n.central.is_some())?;
     }
     sem_ciclos(children)
 }
@@ -926,6 +926,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return fail(err, e);
     }
     let mut n = NewSp::new(&root, &c.project, &slug, &priority, today);
+    n.central = kf_wt::gates_repo::gates_repo(&c.project, "")
+        .filter(|d| d.join(".git").exists())
+        .map(|_| crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
     n.parent = parent.clone();
     n.depends_on = deps.clone();
     n.modo = c.modo.clone();

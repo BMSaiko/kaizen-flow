@@ -193,7 +193,7 @@ pub fn central_sps() -> Vec<Sp> {
                 } else {
                     "P3".to_string()
                 },
-                created: crate::sp_list::parse_date(&fm.texto("created")),
+                created: crate::sp_list::parse_date(fm.texto("created")),
                 project: if fm.tem("project") {
                     fm.texto("project").to_string()
                 } else {

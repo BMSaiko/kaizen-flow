@@ -118,7 +118,7 @@ fn sp_gates_corre_no_repo_do_sp() {
 fn sp_new_projeto_com_repo_cria_na_pasta_central() {
     let f = fixtures();
     let repo = f.code_root.join("atlas");
-    std::fs::create_dir_all(&repo).unwrap();
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
     let slug = "atlas-coisa-2026-12-14";
 
     let (out, err, rc) = kf_sp::sp_new::run(&[
