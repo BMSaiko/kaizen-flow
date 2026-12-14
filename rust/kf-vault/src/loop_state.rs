@@ -296,14 +296,38 @@ fn lock_path(repo: &str, base: Option<&Path>) -> Result<PathBuf, String> {
 pub fn lock(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bool, String> {
     state_path(skill, base)?;
     let path = lock_path(repo, base)?;
-    let owner = fs::read_to_string(&path)
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default();
-    if !owner.is_empty() && owner != skill && get_state(&owner, base, now).is_some() {
-        return Ok(false);
+    for _ in 0..3 {
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut f) => {
+                use std::io::Write;
+                f.write_all(skill.as_bytes()).map_err(|e| e.to_string())?;
+                return Ok(true);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.to_string()),
+        }
+        let owner = fs::read_to_string(&path)
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default();
+        if owner == skill {
+            return Ok(true);
+        }
+        if !owner.is_empty() && get_state(&owner, base, now).is_some() {
+            return Ok(false);
+        }
+        let _ = fs::remove_file(&path);
     }
-    fs::write(path, skill).map_err(|e| e.to_string())?;
-    Ok(true)
+    Ok(false)
+}
+
+pub fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
+    let path = lock_path(repo, base).ok()?;
+    let owner = fs::read_to_string(path).ok()?.trim().to_string();
+    (!owner.is_empty()).then_some(owner)
 }
 
 pub fn unlock(skill: &str, repo: &str, base: Option<&Path>) -> Result<(), String> {
@@ -557,5 +581,46 @@ mod tests {
         assert!(resume_order(Some(&d), 1, Some("s1"))
             .starts_with("[loop] Loop ativo interrompido por /clear: /ronda (até "));
         assert_eq!(resume_order(Some(&d), 1, Some("zz")), "");
+    }
+}
+
+#[cfg(test)]
+mod claim_tests {
+    use super::*;
+
+    #[test]
+    fn exactly_one_of_many_threads_wins_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let live = 4_102_444_800;
+        for name in ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7"] {
+            set_state(name, live, Some(dir.path()), &[]).unwrap();
+        }
+        let path = dir.path().to_path_buf();
+        let handles: Vec<_> = (0..8)
+            .map(|i| {
+                let p = path.clone();
+                std::thread::spawn(move || {
+                    lock(&format!("w{i}"), "sp-target", Some(&p), 1).unwrap()
+                })
+            })
+            .collect();
+        let wins = handles
+            .into_iter()
+            .map(|h| h.join().unwrap())
+            .filter(|w| *w)
+            .count();
+        assert_eq!(wins, 1);
+        assert!(lock_owner("sp-target", Some(&path)).unwrap().starts_with('w'));
+    }
+
+    #[test]
+    fn stale_owner_is_replaced_and_owner_can_reclaim() {
+        let dir = tempfile::tempdir().unwrap();
+        set_state("a", 100, Some(dir.path()), &[]).unwrap();
+        assert!(lock("a", "sp-x", Some(dir.path()), 1).unwrap());
+        assert!(lock("a", "sp-x", Some(dir.path()), 1).unwrap());
+        assert!(!lock("b", "sp-x", Some(dir.path()), 1).unwrap());
+        assert!(lock("b", "sp-x", Some(dir.path()), 200).unwrap());
+        assert_eq!(lock_owner("sp-x", Some(dir.path())).as_deref(), Some("b"));
     }
 }

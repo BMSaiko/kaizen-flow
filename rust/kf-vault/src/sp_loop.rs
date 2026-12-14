@@ -7,7 +7,8 @@ use serde_json::{json, Value};
 
 pub const DEFAULT_MAX_ATTEMPTS: i64 = 3;
 pub const MAX_IDLE_BLOCKS: i64 = 20;
-const STATE_FILE: &str = "sp-loop.json";
+const LEGACY_FILE: &str = "sp-loop.json";
+pub const DEFAULT_ID: &str = "default";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
@@ -69,6 +70,7 @@ pub enum Next {
     Run(String),
     Complete,
     Stuck(String),
+    Busy(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -136,13 +138,27 @@ fn unmet(sp: &Sp, sps: &[Sp], done: &HashSet<(String, String)>) -> Vec<String> {
     missing
 }
 
+#[cfg(test)]
 pub fn select(sps: &[Sp], selection: &Selection) -> Result<Vec<usize>, String> {
+    select_with(sps, selection, &HashSet::new())
+}
+
+pub fn select_with(
+    sps: &[Sp],
+    selection: &Selection,
+    others: &HashSet<String>,
+) -> Result<Vec<usize>, String> {
     let picked = match selection {
-        Selection::Slugs(slugs) => select_slugs(sps, slugs)?,
+        Selection::Slugs(slugs) => {
+            if let Some(taken) = slugs.iter().find(|s| others.contains(*s)) {
+                return Err(format!("SP already in another running loop: {taken}"));
+            }
+            select_slugs(sps, slugs)?
+        }
         Selection::Program(slug) => select_program(sps, slug)?,
-        Selection::Count(n) => select_count(sps, *n)?,
+        Selection::Count(n) => select_count(sps, *n, others)?,
     };
-    validate(sps, &picked)?;
+    validate(sps, &picked, others)?;
     Ok(picked)
 }
 
@@ -205,7 +221,7 @@ fn select_program(sps: &[Sp], slug: &str) -> Result<Vec<usize>, String> {
     Ok(picked)
 }
 
-fn select_count(sps: &[Sp], n: usize) -> Result<Vec<usize>, String> {
+fn select_count(sps: &[Sp], n: usize, others: &HashSet<String>) -> Result<Vec<usize>, String> {
     if n == 0 {
         return Err("count must be at least 1".to_string());
     }
@@ -220,7 +236,11 @@ fn select_count(sps: &[Sp], n: usize) -> Result<Vec<usize>, String> {
                 break;
             }
             let sp = &sps[i];
-            if sp.status == "Done" || sp.kind == "program" || picked.contains(&i) {
+            if sp.status == "Done"
+                || sp.kind == "program"
+                || picked.contains(&i)
+                || others.contains(&sp.slug)
+            {
                 continue;
             }
             let ok = sp.depends_on.iter().all(|d| {
@@ -244,14 +264,14 @@ fn select_count(sps: &[Sp], n: usize) -> Result<Vec<usize>, String> {
     Ok(picked)
 }
 
-fn validate(sps: &[Sp], picked: &[usize]) -> Result<(), String> {
+fn validate(sps: &[Sp], picked: &[usize], others: &HashSet<String>) -> Result<(), String> {
     let done = done_set(sps);
     let chosen: HashSet<(String, String)> = picked.iter().map(|&i| key(&sps[i])).collect();
     for &i in picked {
         let sp = &sps[i];
         for d in &sp.depends_on {
             let k = dep_key(sps, sp, d);
-            if done.contains(&k) || chosen.contains(&k) {
+            if done.contains(&k) || chosen.contains(&k) || others.contains(d) {
                 continue;
             }
             return if find_sp(sps, "", d).is_some() {
@@ -365,7 +385,12 @@ pub fn done_count(state: &State, sps: &[Sp]) -> i64 {
     views(state, sps).iter().filter(|v| v.done).count() as i64
 }
 
+#[cfg(test)]
 pub fn next(state: &State, sps: &[Sp]) -> Next {
+    next_with(state, sps, &mut |_| true)
+}
+
+pub fn next_with(state: &State, sps: &[Sp], claim: &mut dyn FnMut(&str) -> bool) -> Next {
     let vs = views(state, sps);
     if !vs.is_empty() && vs.iter().all(|v| v.done) {
         return Next::Complete;
@@ -384,9 +409,14 @@ pub fn next(state: &State, sps: &[Sp]) -> Next {
         .collect();
     if !ready.is_empty() {
         let order = sort_idx(sps, &ready, "status", false);
-        if let Some(&first) = order.first() {
-            return Next::Run(sps[first].slug.clone());
+        let mut held: Vec<String> = Vec::new();
+        for &i in &order {
+            if claim(&sps[i].slug) {
+                return Next::Run(sps[i].slug.clone());
+            }
+            held.push(sps[i].slug.clone());
         }
+        return Next::Busy(format!("claimed by other loops: {}", held.join(", ")));
     }
     Next::Stuck(stuck_reason(&vs))
 }
@@ -445,7 +475,20 @@ pub fn unblock(state: &mut State, slug: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(test)]
 pub fn add_entries(state: &mut State, sps: &[Sp], slugs: &[String]) -> Result<(), String> {
+    add_entries_with(state, sps, slugs, &HashSet::new())
+}
+
+pub fn add_entries_with(
+    state: &mut State,
+    sps: &[Sp],
+    slugs: &[String],
+    others: &HashSet<String>,
+) -> Result<(), String> {
+    if let Some(taken) = slugs.iter().find(|s| others.contains(*s)) {
+        return Err(format!("SP already in another running loop: {taken}"));
+    }
     let picked = select_slugs(sps, slugs)?;
     for &i in &picked {
         if state.entries.iter().any(|e| e.slug == sps[i].slug) {
@@ -461,7 +504,7 @@ pub fn add_entries(state: &mut State, sps: &[Sp], slugs: &[String]) -> Result<()
         })
         .collect();
     combined.extend(&picked);
-    validate(sps, &combined)?;
+    validate(sps, &combined, others)?;
     for &i in &picked {
         state.entries.push(Entry {
             slug: sps[i].slug.clone(),
@@ -478,8 +521,13 @@ pub fn add_entries(state: &mut State, sps: &[Sp], slugs: &[String]) -> Result<()
     Ok(())
 }
 
+#[cfg(test)]
 pub fn settle(state: &mut State, sps: &[Sp]) -> Next {
-    let n = next(state, sps);
+    settle_with(state, sps, &mut |_| true)
+}
+
+pub fn settle_with(state: &mut State, sps: &[Sp], claim: &mut dyn FnMut(&str) -> bool) -> Next {
+    let n = next_with(state, sps, claim);
     if state.phase == Phase::Running {
         match &n {
             Next::Complete => {
@@ -490,14 +538,60 @@ pub fn settle(state: &mut State, sps: &[Sp]) -> Next {
                 state.phase = Phase::Stuck;
                 state.reason = r.clone();
             }
-            Next::Run(_) => {}
+            Next::Run(_) | Next::Busy(_) => {}
         }
     }
     n
 }
 
-pub fn state_file(dir: &Path) -> PathBuf {
-    dir.join(STATE_FILE)
+pub fn valid_id(id: &str) -> bool {
+    let mut c = id.chars();
+    match c.next() {
+        Some(a) if a.is_ascii_lowercase() || a.is_ascii_digit() => {}
+        _ => return false,
+    }
+    id.len() <= 32 && c.all(|a| a.is_ascii_lowercase() || a.is_ascii_digit() || a == '-')
+}
+
+pub fn loop_key(id: &str) -> String {
+    if id == DEFAULT_ID {
+        "sp-loop".to_string()
+    } else {
+        format!("sp-loop-{id}")
+    }
+}
+
+pub fn state_file(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("sp-loop.{id}.json"))
+}
+
+pub fn migrate_legacy(dir: &Path) -> Result<(), String> {
+    let legacy = dir.join(LEGACY_FILE);
+    let target = state_file(dir, DEFAULT_ID);
+    if legacy.exists() && !target.exists() {
+        fs::rename(&legacy, &target)
+            .map_err(|e| format!("cannot migrate {}: {e}", legacy.display()))?;
+    }
+    Ok(())
+}
+
+pub fn list_ids(dir: &Path) -> Vec<String> {
+    let _ = migrate_legacy(dir);
+    let Ok(rd) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut ids: Vec<String> = rd
+        .flatten()
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .filter_map(|f| {
+            f.strip_prefix("sp-loop.")
+                .and_then(|r| r.strip_suffix(".json"))
+                .map(str::to_string)
+        })
+        .filter(|id| valid_id(id))
+        .collect();
+    ids.sort();
+    ids
 }
 
 pub fn to_json(state: &State) -> Value {
@@ -569,8 +663,11 @@ pub fn from_json(v: &Value) -> Result<State, String> {
     })
 }
 
-pub fn load(dir: &Path) -> Result<Option<State>, String> {
-    let path = state_file(dir);
+pub fn load(dir: &Path, id: &str) -> Result<Option<State>, String> {
+    if id == DEFAULT_ID {
+        migrate_legacy(dir)?;
+    }
+    let path = state_file(dir, id);
     let text = match fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -581,10 +678,10 @@ pub fn load(dir: &Path) -> Result<Option<State>, String> {
     from_json(&v).map(Some)
 }
 
-pub fn save(dir: &Path, state: &State) -> Result<(), String> {
+pub fn save(dir: &Path, id: &str, state: &State) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
-    let path = state_file(dir);
-    let tmp = dir.join(format!("{STATE_FILE}.tmp"));
+    let path = state_file(dir, id);
+    let tmp = dir.join(format!("sp-loop.{id}.json.{}.tmp", std::process::id()));
     let mut text = serde_json::to_string_pretty(&to_json(state)).map_err(|e| e.to_string())?;
     text.push('\n');
     fs::write(&tmp, text).map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
@@ -877,11 +974,12 @@ mod tests {
         let mut st = new_state(&sps, &picked, 4, 42);
         record_failure(&mut st, "a", "why", false).unwrap();
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(load(dir.path()).unwrap(), None);
-        save(dir.path(), &st).unwrap();
-        assert_eq!(load(dir.path()).unwrap(), Some(st));
-        fs::write(state_file(dir.path()), "not json").unwrap();
-        assert!(load(dir.path()).is_err());
+        assert_eq!(load(dir.path(), "default").unwrap(), None);
+        save(dir.path(), "default", &st).unwrap();
+        assert_eq!(load(dir.path(), "default").unwrap(), Some(st.clone()));
+        assert_eq!(load(dir.path(), "other").unwrap(), None);
+        fs::write(state_file(dir.path(), "default"), "not json").unwrap();
+        assert!(load(dir.path(), "default").is_err());
     }
 
     #[test]
