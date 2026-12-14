@@ -10,9 +10,10 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::tempo;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run]\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir>";
+const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir>";
 
 const DEFAULT_TICK_DELAY: i64 = 60;
+const DEFAULT_PI_TICK_CMD: &str = "herdr pane run \"$HERDR_PANE_ID\" \"{prompt}\"";
 const LOOP_WINDOW_SECONDS: i64 = 12 * 3600;
 
 const VALUE_FLAGS: [&str; 10] = [
@@ -562,17 +563,25 @@ fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
             println!("action=ScheduleWakeup delaySeconds={delay} prompt=\"{prompt}\"");
         }
         "pi" => {
-            let template = std::env::var("KF_PI_TICK_CMD").unwrap_or_default();
+            let pane = std::env::var("HERDR_PANE_ID").ok().filter(|s| !s.is_empty());
+            let template = std::env::var("KF_PI_TICK_CMD")
+                .ok()
+                .filter(|s| !s.is_empty())
+                .or_else(|| pane.as_ref().map(|_| DEFAULT_PI_TICK_CMD.to_string()));
             println!("harness=pi");
             println!("delay={delay}");
             println!("prompt={prompt}");
-            if template.is_empty() {
-                println!("action=none (set KF_PI_TICK_CMD with a {{prompt}} placeholder to re-arm automatically)");
-            } else {
-                let command = template.replace("{prompt}", &prompt);
-                println!("action=sh -c 'sleep {delay}; {command}'");
-                if !cli::tem(args, "--dry-run") {
-                    spawn_tick(delay, &command)?;
+            match template {
+                None => println!("action=none (set KF_PI_TICK_CMD with a {{prompt}} placeholder, or run inside a herdr pane)"),
+                Some(template) => {
+                    if template.contains("HERDR_PANE_ID") && pane.is_none() {
+                        return Err("HERDR_PANE_ID not set; the tick command targets a herdr pane".to_string());
+                    }
+                    let command = template.replace("{prompt}", &prompt);
+                    println!("action=sh -c 'sleep {delay}; {command}'");
+                    if !cli::tem(args, "--dry-run") {
+                        spawn_tick(delay, &command)?;
+                    }
                 }
             }
         }
