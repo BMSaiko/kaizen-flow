@@ -513,7 +513,11 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         ));
     }
     let slug = a.get("slug").unwrap_or_default();
-    let root = PathBuf::from(a.get("raiz").unwrap_or("."));
+    let root = match a.get("raiz") {
+        Some(r) => PathBuf::from(r),
+        None => kf_wt::sb_worktree::worktree_for_slug(Path::new("."), slug)
+            .unwrap_or_else(|| PathBuf::from(".")),
+    };
     let sp = a.get("sp").map(PathBuf::from);
     if command == "hold" {
         return hold(&root, slug, &a);

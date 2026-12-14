@@ -522,6 +522,18 @@ pub(crate) fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {
     Ok(None)
 }
 
+pub fn worktree_for_slug(root: &Path, slug: &str) -> Option<PathBuf> {
+    let name = resolve_name(root, slug).ok()?;
+    find(root, &name).ok().flatten()
+}
+
+pub fn main_worktree(root: &Path) -> Option<PathBuf> {
+    let out = git(root, &["worktree", "list", "--porcelain"]).ok()?;
+    out.lines()
+        .find_map(|l| l.strip_prefix("worktree "))
+        .map(PathBuf::from)
+}
+
 fn registar_slug(root: &Path, name: &str, slug: &str) -> R<()> {
     let key = format!("sbwt.{name}.slug");
     let dono = git(root, &["config", "--get", &key]).unwrap_or_default();
