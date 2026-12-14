@@ -40,12 +40,12 @@ fn fixtures(with_repo: bool) -> Fixtures {
     std::env::set_var("SB_CODE_ROOT", code.path());
     std::fs::write(
         vault.path().join("kaizen.config.json"),
-        "{\"spRoot\": \"knowledge/projects/heimdall\"}",
+        "{\"spRoot\": \"knowledge/projects/tester\"}",
     )
     .unwrap();
     let proj_vault = vault
         .path()
-        .join("knowledge/projects/heimdall/atlas")
+        .join("knowledge/projects/tester/atlas")
         .join("sp");
     write_sp(
         &proj_vault.join("TODO/atlas-coisa-2026-12-14.md"),
@@ -118,7 +118,7 @@ fn dry_run_lista_origem_destino_sem_escrever() {
         "dry-run escreveu na pasta central"
     );
     assert_eq!(
-        read_tree(&f.vault.join("knowledge/projects/heimdall/atlas/sp")).len(),
+        read_tree(&f.vault.join("knowledge/projects/tester/atlas/sp")).len(),
         3,
         "dry-run escreveu no vault"
     );
@@ -151,7 +151,7 @@ fn apply_move_stub_e_arquivo() {
     assert!(central.join("TODO/atlas-coisa-2026-12-14.md").is_file());
     assert!(central.join("Doing/atlas-outra-2026-12-13.md").is_file());
     assert!(central.join("Done/atlas-feita-2026-12-12.md").is_file());
-    let proj_vault = f.vault.join("knowledge/projects/heimdall/atlas/sp");
+    let proj_vault = f.vault.join("knowledge/projects/tester/atlas/sp");
     let stub = std::fs::read_to_string(proj_vault.join("TODO/atlas-coisa-2026-12-14.md")).unwrap();
     assert!(stub.contains("repo: atlas"), "stub: {stub}");
     assert!(stub.contains("path: "), "stub: {stub}");
@@ -174,13 +174,13 @@ fn apply_idempotente_segunda_execucao_sem_alteracoes() {
     let f = fixtures(true);
     let (_o1, e1, rc1) = run(&f, &["atlas", "--apply"]);
     assert_eq!(rc1, 0, "stderr: {e1}");
-    let antes = read_tree(&f.vault.join("knowledge/projects/heimdall/atlas/sp"));
+    let antes = read_tree(&f.vault.join("knowledge/projects/tester/atlas/sp"));
     let antes_c = read_tree(&f.sp_root.join("atlas"));
     let (out, err, rc) = run(&f, &["atlas", "--apply"]);
     assert_eq!(rc, 0, "stderr: {err}");
     assert!(out.contains("sem alterações"), "stdout: {out}");
     assert_eq!(
-        read_tree(&f.vault.join("knowledge/projects/heimdall/atlas/sp")),
+        read_tree(&f.vault.join("knowledge/projects/tester/atlas/sp")),
         antes
     );
     assert_eq!(read_tree(&f.sp_root.join("atlas")), antes_c);
@@ -189,7 +189,7 @@ fn apply_idempotente_segunda_execucao_sem_alteracoes() {
 #[test]
 fn revert_restaura_estado_inicial_byte_a_byte() {
     let f = fixtures(true);
-    let proj_vault = f.vault.join("knowledge/projects/heimdall/atlas/sp");
+    let proj_vault = f.vault.join("knowledge/projects/tester/atlas/sp");
     let antes = read_tree(&proj_vault);
     let (_o, e, rc) = run(&f, &["atlas", "--apply"]);
     assert_eq!(rc, 0, "stderr: {e}");
@@ -279,7 +279,7 @@ fn stub_resolve_para_ficheiro_central() {
     assert_eq!(rc, 0, "stderr: {e}");
     let stub = f
         .vault
-        .join("knowledge/projects/heimdall/atlas/sp/Doing/atlas-outra-2026-12-13.md");
+        .join("knowledge/projects/tester/atlas/sp/Doing/atlas-outra-2026-12-13.md");
     let real = kf_sp::sp_resolve::stub_real(&stub, "Doing", "atlas-outra-2026-12-13");
     assert!(real.is_some(), "stub não resolveu");
     assert_eq!(
