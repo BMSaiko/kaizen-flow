@@ -149,3 +149,16 @@ fn journal_outside_git_repo_has_no_warning() {
     assert!(err.is_empty(), "aviso inesperado: {err}");
     assert!(state_file(dir.path(), slug).exists());
 }
+
+#[test]
+fn journal_warns_when_worktree_resolution_fails() {
+    let v = Vault::new();
+
+    let (rc, _, err) = kf(
+        v.dir.path(),
+        &["inicio", "--slug", "!!!", "--fase", "DR", "--passo", "DR"],
+    );
+    assert_eq!(rc, 0, "{err}");
+    assert!(err.contains("aviso"), "aviso esperado: {err}");
+    assert!(state_file(v.dir.path(), "!!!").exists());
+}

@@ -526,7 +526,8 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     };
     let sp = a.get("sp").map(PathBuf::from);
     if command == "hold" {
-        return hold(&root, slug, &a);
+        let (o, e, rc) = hold(&root, slug, &a);
+        return (o, format!("{raiz_aviso}{e}"), rc);
     }
     if ["inicio", "fim", "revertido"].contains(&command) {
         let (Some(phase), Some(step)) = (
