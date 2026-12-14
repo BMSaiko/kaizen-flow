@@ -109,8 +109,52 @@ const COMANDOS: &[&str] = &[
     "pendentes",
 ];
 
+const MOVED_TO_SB: &[&str] = &[
+    "sp-move",
+    "sp-fechar",
+    "sp-close",
+    "link",
+    "hooks",
+    "sp-organize",
+    "skill-cut",
+    "sp-prova",
+    "sp-list",
+    "sp-report",
+    "sp-envelhecer",
+    "sp-resumo",
+    "sp-validate",
+    "sp-validate-hook",
+    "dr-check",
+    "plan-validate",
+    "sp-escalao",
+    "open-doc",
+    "sp-forbidden",
+    "sp-aprovar",
+    "sp-execucao",
+    "sp-metricas",
+    "sp-provas",
+    "sp-new",
+    "sp-gates",
+    "sp-gates-parse",
+    "sp-journal",
+    "sp-preflight",
+    "sp-resume",
+    "sp-estado",
+];
+
+fn deprecation_notice(cmd: &str) -> Option<String> {
+    MOVED_TO_SB
+        .contains(&cmd)
+        .then(|| format!("kf {cmd} is deprecated: use `sb {cmd}`"))
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+        if let Some(note) = args.first().and_then(|c| deprecation_notice(c)) {
+            eprintln!("{note}");
+        }
+    }
     match args.first().map(String::as_str) {
         Some("sb-worktree") => ExitCode::from(kf_wt::sb_worktree::run(&args[1..])),
         Some("herdr") => {
@@ -646,5 +690,29 @@ fn main() -> ExitCode {
             eprintln!("uso: kf <{}>", COMANDOS.join("|"));
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn moved_command_gets_notice() {
+        let note = deprecation_notice("sp-move").unwrap_or_default();
+        assert_eq!(note, "kf sp-move is deprecated: use `sb sp-move`");
+    }
+
+    #[test]
+    fn kept_command_has_no_notice() {
+        assert!(deprecation_notice("loop-state").is_none());
+    }
+
+    #[test]
+    fn moved_commands_are_unique() {
+        let mut v = MOVED_TO_SB.to_vec();
+        v.sort_unstable();
+        v.dedup();
+        assert_eq!(v.len(), MOVED_TO_SB.len());
     }
 }
