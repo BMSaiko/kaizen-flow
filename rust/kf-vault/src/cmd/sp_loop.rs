@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use kf_core::pending_handoff;
@@ -9,12 +10,15 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::tempo;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\ncommon flags: --root <sp root> --state-dir <dir>";
+const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run]\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir>";
 
-const LOOP_NAME: &str = "sp-loop";
+const DEFAULT_TICK_DELAY: i64 = 60;
 const LOOP_WINDOW_SECONDS: i64 = 12 * 3600;
 
-const VALUE_FLAGS: [&str; 7] = [
+const VALUE_FLAGS: [&str; 10] = [
+    "--id",
+    "--harness",
+    "--delay",
     "--sps",
     "--program",
     "--count",
@@ -104,24 +108,88 @@ fn merge_worktree_sps(mut base: Vec<Sp>, extra: Vec<Sp>) -> Vec<Sp> {
     base
 }
 
-fn arm_guard() {
-    let end = tempo::agora() + LOOP_WINDOW_SECONDS;
-    let fields = ls::env_owner();
-    let _ = ls::set_state(LOOP_NAME, end, None, &fields);
+fn loop_id(args: &[String]) -> Result<String, String> {
+    let id = cli::valor(args, "--id").unwrap_or_else(|| lp::DEFAULT_ID.to_string());
+    if !lp::valid_id(&id) {
+        return Err(format!(
+            "invalid --id '{id}': use lowercase letters, digits and '-' (max 32)"
+        ));
+    }
+    Ok(id)
 }
 
-fn foreign_owner() -> bool {
-    let sid = std::env::var("CLAUDE_CODE_SESSION_ID")
+fn arm_guard(id: &str) {
+    let end = tempo::agora() + LOOP_WINDOW_SECONDS;
+    let fields = ls::env_owner();
+    let _ = ls::set_state(&lp::loop_key(id), end, None, &fields);
+}
+
+fn current_session() -> Option<String> {
+    std::env::var("CLAUDE_CODE_SESSION_ID")
         .ok()
-        .filter(|v| !v.is_empty());
-    match crate::loops::get_estado(LOOP_NAME, None, tempo::agora()) {
+        .filter(|v| !v.is_empty())
+}
+
+fn foreign_owner(id: &str) -> bool {
+    let sid = current_session();
+    match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
         Some(data) => !crate::loops::e_dono(&data, sid.as_deref(), None),
         None => false,
     }
 }
 
-fn release_guard() {
-    let _ = ls::clear(LOOP_NAME, None);
+fn owns_guard(id: &str) -> bool {
+    let sid = current_session();
+    match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
+        Some(data) => crate::loops::e_dono(&data, sid.as_deref(), None),
+        None => false,
+    }
+}
+
+fn release_guard(id: &str) {
+    let _ = ls::clear(&lp::loop_key(id), None);
+}
+
+fn claim_repo(slug: &str) -> String {
+    format!("sp-{slug}")
+}
+
+fn claim(id: &str, slug: &str) -> bool {
+    ls::lock(&lp::loop_key(id), &claim_repo(slug), None, tempo::agora()).unwrap_or(false)
+}
+
+fn unclaim(id: &str, slug: &str) {
+    let _ = ls::unlock(&lp::loop_key(id), &claim_repo(slug), None);
+}
+
+fn release_claims(id: &str, state: &State, sps: &[Sp]) {
+    let running = state.phase == Phase::Running;
+    let views = lp::views(state, sps);
+    for (e, v) in state.entries.iter().zip(&views) {
+        if !running || v.done {
+            unclaim(id, &e.slug);
+        }
+    }
+}
+
+fn others_slugs(dir: &Path, id: &str) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for other in lp::list_ids(dir) {
+        if other == id {
+            continue;
+        }
+        if let Ok(Some(st)) = lp::load(dir, &other) {
+            if st.phase == Phase::Running {
+                out.extend(st.entries.into_iter().map(|e| e.slug));
+            }
+        }
+    }
+    out
+}
+
+fn settle_claimed(id: &str, state: &mut State, sps: &[Sp]) -> Next {
+    let mut c = |slug: &str| claim(id, slug);
+    lp::settle_with(state, sps, &mut c)
 }
 
 fn parse_selection(args: &[String]) -> Result<Selection, String> {
@@ -153,8 +221,10 @@ fn parse_selection(args: &[String]) -> Result<Selection, String> {
     Ok(Selection::Count(n))
 }
 
-fn load_state(dir: &Path) -> Result<State, String> {
-    lp::load(dir)?.ok_or_else(|| "no sp-loop state; run `kf sp-loop start` first".to_string())
+fn load_state(dir: &Path, id: &str) -> Result<State, String> {
+    lp::load(dir, id)?.ok_or_else(|| {
+        format!("no sp-loop state for id '{id}'; run `kf sp-loop start --id {id}` first")
+    })
 }
 
 fn print_next(n: &Next) -> u8 {
@@ -171,22 +241,30 @@ fn print_next(n: &Next) -> u8 {
             println!("STUCK {r}");
             3
         }
+        Next::Busy(r) => {
+            println!("BUSY {r}");
+            4
+        }
     }
 }
 
-fn finish_if_settled(state: &State) {
+fn finish_if_settled(id: &str, state: &State, sps: &[Sp]) {
+    release_claims(id, state, sps);
     if state.phase != Phase::Running {
-        release_guard();
+        release_guard(id);
     } else {
-        arm_guard();
+        arm_guard(id);
     }
 }
 
 fn start(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
-    if let Some(existing) = lp::load(&dir)? {
+    let id = loop_id(args)?;
+    if let Some(existing) = lp::load(&dir, &id)? {
         if existing.phase == Phase::Running {
-            return Err("an sp-loop is already running; use `status`, `resume` or `stop`".into());
+            return Err(format!(
+                "sp-loop '{id}' is already running; use `status`, `resume` or `stop`"
+            ));
         }
     }
     let selection = parse_selection(args)?;
@@ -199,25 +277,27 @@ fn start(args: &[String]) -> Result<u8, String> {
         None => lp::DEFAULT_MAX_ATTEMPTS,
     };
     let sps = load_sps(args);
-    let picked = lp::select(&sps, &selection)?;
+    let picked = lp::select_with(&sps, &selection, &others_slugs(&dir, &id))?;
     let mut state = lp::new_state(&sps, &picked, max, tempo::agora());
-    let n = lp::settle(&mut state, &sps);
-    lp::save(&dir, &state)?;
-    finish_if_settled(&state);
+    arm_guard(&id);
+    let n = settle_claimed(&id, &mut state, &sps);
+    lp::save(&dir, &id, &state)?;
+    finish_if_settled(&id, &state, &sps);
     print!("{}", lp::render_status(&state, &sps));
     Ok(print_next(&n))
 }
 
 fn next_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
-    let mut state = load_state(&dir)?;
+    let id = loop_id(args)?;
+    let mut state = load_state(&dir, &id)?;
     if state.phase == Phase::Stopped {
         return Err("sp-loop is stopped; use `resume`".into());
     }
     let sps = load_sps(args);
-    let n = lp::settle(&mut state, &sps);
-    lp::save(&dir, &state)?;
-    finish_if_settled(&state);
+    let n = settle_claimed(&id, &mut state, &sps);
+    lp::save(&dir, &id, &state)?;
+    finish_if_settled(&id, &state, &sps);
     Ok(print_next(&n))
 }
 
@@ -225,13 +305,15 @@ fn fail_cmd(args: &[String]) -> Result<u8, String> {
     let pos = positionals(args);
     let slug = pos.first().ok_or("fail needs a slug")?;
     let dir = state_dir(args);
-    let mut state = load_state(&dir)?;
+    let id = loop_id(args)?;
+    let mut state = load_state(&dir, &id)?;
     let reason = cli::valor(args, "--reason").unwrap_or_default();
     let blocked = lp::record_failure(&mut state, slug, &reason, cli::tem(args, "--block"))?;
+    unclaim(&id, slug);
     let sps = load_sps(args);
-    let n = lp::settle(&mut state, &sps);
-    lp::save(&dir, &state)?;
-    finish_if_settled(&state);
+    let n = settle_claimed(&id, &mut state, &sps);
+    lp::save(&dir, &id, &state)?;
+    finish_if_settled(&id, &state, &sps);
     println!(
         "{slug}: failure recorded{}",
         if blocked { " (blocked)" } else { "" }
@@ -243,48 +325,62 @@ fn unblock_cmd(args: &[String]) -> Result<u8, String> {
     let pos = positionals(args);
     let slug = pos.first().ok_or("unblock needs a slug")?;
     let dir = state_dir(args);
-    let mut state = load_state(&dir)?;
+    let id = loop_id(args)?;
+    let mut state = load_state(&dir, &id)?;
     lp::unblock(&mut state, slug)?;
     let sps = load_sps(args);
-    let n = lp::settle(&mut state, &sps);
-    lp::save(&dir, &state)?;
-    finish_if_settled(&state);
+    let n = settle_claimed(&id, &mut state, &sps);
+    lp::save(&dir, &id, &state)?;
+    finish_if_settled(&id, &state, &sps);
     Ok(print_next(&n))
 }
 
 fn status_cmd(args: &[String]) -> Result<u8, String> {
-    let state = load_state(&state_dir(args))?;
+    let id = loop_id(args)?;
+    let state = load_state(&state_dir(args), &id)?;
     let sps = load_sps(args);
     print!("{}", lp::render_status(&state, &sps));
     Ok(0)
 }
 
 fn resume_cmd(args: &[String]) -> Result<u8, String> {
-    pending_handoff::clear(&crate::loops::base_dir(None), LOOP_NAME);
+    let id = loop_id(args)?;
+    pending_handoff::clear(&crate::loops::base_dir(None), &lp::loop_key(&id));
     let dir = state_dir(args);
-    let mut state = load_state(&dir)?;
+    let mut state = load_state(&dir, &id)?;
     if matches!(state.phase, Phase::Stopped | Phase::Stuck) {
         state.phase = Phase::Running;
         state.reason.clear();
         state.idle_blocks = 0;
     }
     let sps = load_sps(args);
-    let n = lp::settle(&mut state, &sps);
-    lp::save(&dir, &state)?;
-    finish_if_settled(&state);
+    arm_guard(&id);
+    let n = settle_claimed(&id, &mut state, &sps);
+    lp::save(&dir, &id, &state)?;
+    finish_if_settled(&id, &state, &sps);
     print!("{}", lp::render_status(&state, &sps));
     Ok(print_next(&n))
 }
 
 fn stop_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
-    let mut state = load_state(&dir)?;
+    let id = loop_id(args)?;
+    let mut state = load_state(&dir, &id)?;
+    let sps = load_sps(args);
+    if state.phase == Phase::Running {
+        let mut probe = state.clone();
+        lp::settle_with(&mut probe, &sps, &mut |_| false);
+        if probe.phase == Phase::Complete {
+            state = probe;
+        }
+    }
     if state.phase == Phase::Running {
         state.phase = Phase::Stopped;
         state.reason = "stopped by user".to_string();
     }
-    lp::save(&dir, &state)?;
-    release_guard();
+    lp::save(&dir, &id, &state)?;
+    release_claims(&id, &state, &sps);
+    release_guard(&id);
     println!("sp-loop {}", state.phase.as_str());
     Ok(0)
 }
@@ -298,36 +394,59 @@ fn add_cmd(args: &[String]) -> Result<u8, String> {
         .filter(|s| !s.is_empty())
         .collect();
     let dir = state_dir(args);
-    let mut state = load_state(&dir)?;
+    let id = loop_id(args)?;
+    let mut state = load_state(&dir, &id)?;
     let sps = load_sps(args);
-    lp::add_entries(&mut state, &sps, &slugs)?;
-    let n = lp::settle(&mut state, &sps);
-    lp::save(&dir, &state)?;
-    finish_if_settled(&state);
+    lp::add_entries_with(&mut state, &sps, &slugs, &others_slugs(&dir, &id))?;
+    let n = settle_claimed(&id, &mut state, &sps);
+    lp::save(&dir, &id, &state)?;
+    finish_if_settled(&id, &state, &sps);
     print!("{}", lp::render_status(&state, &sps));
     Ok(print_next(&n))
 }
 
+fn check_ids(args: &[String], dir: &Path) -> Result<Vec<String>, String> {
+    if cli::valor(args, "--id").is_some() {
+        return Ok(vec![loop_id(args)?]);
+    }
+    let ids = lp::list_ids(dir);
+    if ids.len() <= 1 {
+        return Ok(ids.into_iter().filter(|i| !foreign_owner(i)).collect());
+    }
+    Ok(ids.into_iter().filter(|i| owns_guard(i)).collect())
+}
+
 fn check_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
-    let Some(mut state) = lp::load(&dir)? else {
+    for id in check_ids(args, &dir)? {
+        let rc = check_one(args, &dir, &id)?;
+        if rc != 0 {
+            return Ok(rc);
+        }
+    }
+    Ok(0)
+}
+
+fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
+    let Some(mut state) = lp::load(dir, id)? else {
         return Ok(0);
     };
     if state.phase != Phase::Running {
         return Ok(0);
     }
-    if foreign_owner() {
+    if foreign_owner(id) {
         return Ok(0);
     }
+    let key = lp::loop_key(id);
     let loops_dir = crate::loops::base_dir(None);
-    match pending_handoff::status(&loops_dir, LOOP_NAME, tempo::agora() as f64) {
+    match pending_handoff::status(&loops_dir, &key, tempo::agora() as f64) {
         pending_handoff::Status::Recent(_) => {
-            eprintln!("sp-loop: handoff pending, waiting for /clear");
+            eprintln!("sp-loop {id}: handoff pending, waiting for /clear");
             return Ok(0);
         }
         pending_handoff::Status::Expired(_) => {
-            pending_handoff::clear(&loops_dir, LOOP_NAME);
-            eprintln!("sp-loop: handoff not consumed, no /clear arrived; redo the handoff or continue the loop");
+            pending_handoff::clear(&loops_dir, &key);
+            eprintln!("sp-loop {id}: handoff not consumed, no /clear arrived; redo the handoff or continue the loop");
         }
         pending_handoff::Status::None => {}
     }
@@ -337,7 +456,7 @@ fn check_cmd(args: &[String]) -> Result<u8, String> {
         state.last_done = done;
         state.idle_blocks = 0;
     }
-    let n = lp::settle(&mut state, &sps);
+    let n = settle_claimed(id, &mut state, &sps);
     match n {
         Next::Run(slug) => {
             state.idle_blocks += 1;
@@ -347,32 +466,132 @@ fn check_cmd(args: &[String]) -> Result<u8, String> {
                     "no progress after {} stop attempts (next was {slug})",
                     lp::MAX_IDLE_BLOCKS
                 );
-                lp::save(&dir, &state)?;
-                release_guard();
-                eprintln!("sp-loop stuck: {}", state.reason);
+                lp::save(dir, id, &state)?;
+                finish_if_settled(id, &state, &sps);
+                eprintln!("sp-loop {id} stuck: {}", state.reason);
                 return Ok(0);
             }
-            lp::save(&dir, &state)?;
-            arm_guard();
+            lp::save(dir, id, &state)?;
+            finish_if_settled(id, &state, &sps);
             eprintln!(
-                "sp-loop active: {done}/{} SPs done; next SP is {slug}. Run the michi for it now; do not stop and do not ask questions (when in doubt follow cabal). Close it with `kf sp-fechar`, or record a failure with `kf sp-loop fail {slug} --reason <text>`.",
+                "sp-loop {id} active: {done}/{} SPs done; next SP is {slug}. Run the michi for it now; do not stop and do not ask questions (when in doubt follow cabal). Close it with `kf sp-fechar`, or record a failure with `kf sp-loop fail {slug} --id {id} --reason <text>`.",
                 state.entries.len()
             );
             Ok(2)
         }
+        Next::Busy(r) => {
+            lp::save(dir, id, &state)?;
+            finish_if_settled(id, &state, &sps);
+            eprintln!("sp-loop {id} waiting: {r}; re-run `/sp-loop --tick --id {id}` later");
+            Ok(0)
+        }
         Next::Complete => {
-            lp::save(&dir, &state)?;
-            release_guard();
-            eprintln!("sp-loop complete: all {} SPs are Done", state.entries.len());
+            lp::save(dir, id, &state)?;
+            finish_if_settled(id, &state, &sps);
+            eprintln!(
+                "sp-loop {id} complete: all {} SPs are Done",
+                state.entries.len()
+            );
             Ok(0)
         }
         Next::Stuck(r) => {
-            lp::save(&dir, &state)?;
-            release_guard();
-            eprintln!("sp-loop stuck: {r}");
+            lp::save(dir, id, &state)?;
+            finish_if_settled(id, &state, &sps);
+            eprintln!("sp-loop {id} stuck: {r}");
             Ok(0)
         }
     }
+}
+
+fn list_cmd(args: &[String]) -> Result<u8, String> {
+    let dir = state_dir(args);
+    let sps = load_sps(args);
+    let ids = lp::list_ids(&dir);
+    if ids.is_empty() {
+        println!("no sp-loops");
+        return Ok(0);
+    }
+    for id in ids {
+        let Some(state) = lp::load(&dir, &id)? else {
+            continue;
+        };
+        let done = lp::done_count(&state, &sps);
+        let owner = crate::loops::get_estado(&lp::loop_key(&id), None, tempo::agora())
+            .and_then(|d| d.get("sessao").and_then(|v| v.as_str().map(str::to_string)))
+            .unwrap_or_else(|| "-".to_string());
+        let running: Vec<String> = state
+            .entries
+            .iter()
+            .filter(|e| {
+                ls::lock_owner(&claim_repo(&e.slug), None).as_deref()
+                    == Some(lp::loop_key(&id).as_str())
+            })
+            .map(|e| e.slug.clone())
+            .collect();
+        println!(
+            "{id}  {}  {done}/{}  owner={owner}  running={}",
+            state.phase.as_str(),
+            state.entries.len(),
+            if running.is_empty() {
+                "-".to_string()
+            } else {
+                running.join(",")
+            }
+        );
+    }
+    Ok(0)
+}
+
+fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
+    let id = loop_id(args)?;
+    let harness = cli::valor(args, "--harness").ok_or("tick-arm needs --harness pi|claude")?;
+    let delay: i64 = match cli::valor(args, "--delay") {
+        Some(v) => v
+            .parse::<i64>()
+            .ok()
+            .filter(|n| *n >= 1)
+            .ok_or("--delay needs an integer >= 1")?,
+        None => DEFAULT_TICK_DELAY,
+    };
+    let prompt = format!("/sp-loop --tick --id {id}");
+    match harness.as_str() {
+        "claude" => {
+            println!("harness=claude");
+            println!("delay={delay}");
+            println!("prompt={prompt}");
+            println!("action=ScheduleWakeup delaySeconds={delay} prompt=\"{prompt}\"");
+        }
+        "pi" => {
+            let template = std::env::var("KF_PI_TICK_CMD").unwrap_or_default();
+            println!("harness=pi");
+            println!("delay={delay}");
+            println!("prompt={prompt}");
+            if template.is_empty() {
+                println!("action=none (set KF_PI_TICK_CMD with a {{prompt}} placeholder to re-arm automatically)");
+            } else {
+                let command = template.replace("{prompt}", &prompt);
+                println!("action=sh -c 'sleep {delay}; {command}'");
+                if !cli::tem(args, "--dry-run") {
+                    spawn_tick(delay, &command)?;
+                }
+            }
+        }
+        other => return Err(format!("unknown harness '{other}'; use pi or claude")),
+    }
+    Ok(0)
+}
+
+fn spawn_tick(delay: i64, command: &str) -> Result<(), String> {
+    use std::process::{Command, Stdio};
+    Command::new("sh")
+        .arg("-c")
+        .arg(format!("sleep {delay}; {command}"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("cannot schedule tick: {e}"))
 }
 
 pub fn run(args: &[String]) -> u8 {
@@ -395,6 +614,8 @@ pub fn run(args: &[String]) -> u8 {
         "stop" => stop_cmd(rest),
         "add" => add_cmd(rest),
         "check" => check_cmd(rest),
+        "list" => list_cmd(rest),
+        "tick-arm" => tick_arm_cmd(rest),
         other => {
             eprintln!("{USAGE}\nkf sp-loop: error: invalid choice: '{other}'");
             return 2;
