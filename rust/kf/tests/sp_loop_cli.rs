@@ -52,6 +52,8 @@ impl Env {
             .env_remove("KF_ROOT")
             .env_remove("KF_WT_REDIRECT")
             .env_remove("KF_BIN")
+            .env_remove("KF_PI_TICK_CMD")
+            .env_remove("HERDR_PANE_ID")
             .env("SB_LOOPS_DIR", self.loops.path())
             .arg("sp-loop")
             .args(args)
@@ -522,6 +524,7 @@ fn tick_arm_prints_the_rearm_command_per_harness() {
 
     let o = Command::new(env!("CARGO_BIN_EXE_kf"))
         .env("KF_PI_TICK_CMD", "herdr pane run '{prompt}'")
+        .env_remove("HERDR_PANE_ID")
         .arg("sp-loop")
         .args(["tick-arm", "--harness", "pi", "--id", "y", "--dry-run"])
         .output()
@@ -535,4 +538,46 @@ fn tick_arm_prints_the_rearm_command_per_harness() {
         rc(&e.run(&["tick-arm", "--harness", "pi", "--delay", "0"])),
         1
     );
+}
+
+#[test]
+fn tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane() {
+    let e = Env::new();
+    let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("HERDR_PANE_ID", "wN:p9Z")
+        .env_remove("KF_PI_TICK_CMD")
+        .arg("sp-loop")
+        .args(["tick-arm", "--harness", "pi", "--id", "z", "--dry-run"])
+        .arg("--root")
+        .arg(e.root.path())
+        .arg("--state-dir")
+        .arg(e.state.path())
+        .output()
+        .unwrap();
+    assert_eq!(rc(&o), 0, "{}", err(&o));
+    let text = out(&o);
+    assert!(text.contains(
+        "action=sh -c 'sleep 60; herdr pane run \"$HERDR_PANE_ID\" \"/sp-loop --tick --id z\"'"
+    ));
+
+    let bare = e.run(&["tick-arm", "--harness", "pi", "--id", "z", "--dry-run"]);
+    assert_eq!(rc(&bare), 0);
+    assert!(out(&bare).contains("action=none"));
+
+    let bad = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_PI_TICK_CMD",
+            "herdr pane run \"$HERDR_PANE_ID\" '{prompt}'",
+        )
+        .env_remove("HERDR_PANE_ID")
+        .arg("sp-loop")
+        .args(["tick-arm", "--harness", "pi", "--id", "z", "--dry-run"])
+        .arg("--root")
+        .arg(e.root.path())
+        .arg("--state-dir")
+        .arg(e.state.path())
+        .output()
+        .unwrap();
+    assert_eq!(rc(&bad), 1);
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("HERDR_PANE_ID not set"));
 }
