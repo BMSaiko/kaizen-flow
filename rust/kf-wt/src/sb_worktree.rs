@@ -1615,7 +1615,7 @@ mod central_state_tests {
     use super::*;
 
     fn stub(dir: &Path, folder: &str, target: &Path) -> PathBuf {
-        let d = dir.join("knowledge/projects/heimdall/p/sp").join(folder);
+        let d = dir.join("knowledge/projects/p/sp").join(folder);
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("s-2026-01-01.md");
         std::fs::write(
