@@ -58,7 +58,50 @@ fn state_dir(args: &[String]) -> PathBuf {
 
 fn load_sps(args: &[String]) -> Vec<Sp> {
     let mut warnings = String::new();
-    collect(&sp_root(args), true, &mut warnings)
+    let base = collect(&sp_root(args), true, &mut warnings);
+    if cli::valor(args, "--root").is_some() {
+        return base;
+    }
+    let repo = root::vault_root();
+    let main_root = kf_sp::sp_report::sp_root_of(&repo);
+    let Ok(rel) = main_root.strip_prefix(&repo).map(Path::to_path_buf) else {
+        return base;
+    };
+    let mut extra: Vec<Sp> = Vec::new();
+    for wt in kf_sp::sp_preflight::worktrees(&repo) {
+        let path = PathBuf::from(&wt.path);
+        let is_agent = wt
+            .branch
+            .as_deref()
+            .is_some_and(|b| b.starts_with("agent/"));
+        if !is_agent || path == repo {
+            continue;
+        }
+        extra.extend(collect(&path.join(&rel), true, &mut warnings));
+    }
+    merge_worktree_sps(base, extra)
+}
+
+fn status_rank(status: &str) -> u8 {
+    match status {
+        "Done" => 3,
+        "Doing" => 2,
+        _ => 1,
+    }
+}
+
+fn merge_worktree_sps(mut base: Vec<Sp>, extra: Vec<Sp>) -> Vec<Sp> {
+    for sp in extra {
+        match base.iter().position(|b| b.slug == sp.slug) {
+            Some(i) => {
+                if status_rank(&sp.status) > status_rank(&base[i].status) {
+                    base[i] = sp;
+                }
+            }
+            None => base.push(sp),
+        }
+    }
+    base
 }
 
 fn arm_guard() {
@@ -360,5 +403,49 @@ pub fn run(args: &[String]) -> u8 {
     match result {
         Ok(rc) => rc,
         Err(e) => fail(&e),
+    }
+}
+
+#[cfg(test)]
+mod worktree_tests {
+    use super::*;
+    use std::fs;
+
+    fn write_sp(root: &Path, folder: &str, slug: &str) {
+        let dir = root.join("proj").join("sp").join(folder);
+        fs::create_dir_all(&dir).unwrap();
+        let text = format!(
+            "---\nstatus: {folder}\nslug: {slug}\nproject: proj\npriority: P2\ncreated: 2026-12-01T00:00:00Z\n---\n# {slug}\n"
+        );
+        fs::write(dir.join(format!("{slug}.md")), text).unwrap();
+    }
+
+    fn load(root: &Path) -> Vec<Sp> {
+        collect(root, true, &mut String::new())
+    }
+
+    #[test]
+    fn adds_worktree_only_sps_and_prefers_advanced_status() {
+        let main = tempfile::tempdir().unwrap();
+        let wt = tempfile::tempdir().unwrap();
+        write_sp(main.path(), "TODO", "shared");
+        write_sp(wt.path(), "Doing", "shared");
+        write_sp(wt.path(), "TODO", "only-wt");
+        let merged = merge_worktree_sps(load(main.path()), load(wt.path()));
+        assert_eq!(merged.len(), 2);
+        let shared = merged.iter().find(|s| s.slug == "shared").unwrap();
+        assert_eq!(shared.status, "Doing");
+        assert!(merged.iter().any(|s| s.slug == "only-wt"));
+    }
+
+    #[test]
+    fn keeps_main_when_worktree_is_behind() {
+        let main = tempfile::tempdir().unwrap();
+        let wt = tempfile::tempdir().unwrap();
+        write_sp(main.path(), "Done", "x");
+        write_sp(wt.path(), "TODO", "x");
+        let merged = merge_worktree_sps(load(main.path()), load(wt.path()));
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].status, "Done");
     }
 }
