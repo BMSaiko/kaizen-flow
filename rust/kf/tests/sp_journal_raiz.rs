@@ -135,3 +135,17 @@ fn journal_without_worktree_stays_in_cwd() {
     assert_eq!(rc, 0, "{err}");
     assert!(state_file(v.dir.path(), slug).exists());
 }
+
+#[test]
+fn journal_outside_git_repo_has_no_warning() {
+    let dir = tempfile::tempdir().unwrap();
+    let slug = "proj-fora-git-2026-12-14";
+
+    let (rc, _, err) = kf(
+        dir.path(),
+        &["inicio", "--slug", slug, "--fase", "DR", "--passo", "DR"],
+    );
+    assert_eq!(rc, 0, "{err}");
+    assert!(err.is_empty(), "aviso inesperado: {err}");
+    assert!(state_file(dir.path(), slug).exists());
+}

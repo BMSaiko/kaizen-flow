@@ -529,6 +529,9 @@ pub(crate) fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {
 }
 
 pub fn worktree_for_slug(root: &Path, slug: &str) -> R<Option<PathBuf>> {
+    if git(root, &["rev-parse", "--git-dir"]).is_err() {
+        return Ok(None);
+    }
     let name = resolve_name(root, slug)?;
     find(root, &name)
 }
