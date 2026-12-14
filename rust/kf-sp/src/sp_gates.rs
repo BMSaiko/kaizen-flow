@@ -960,15 +960,15 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
             g
         })
         .collect::<Vec<_>>();
-    let repo = parsed.get("repo");
-    let profile = repo
+    let profile_repo = parsed.get("repo");
+    let profile = profile_repo
         .map(|r| kf_config::qualidade(&kf_config::ler(Path::new(r))))
         .filter(|v| !v.is_null());
-    let ui = repo.is_some() && sp_ui(&text);
+    let ui = profile_repo.is_some() && sp_ui(&text);
     if gates.is_empty() && profile.is_none() && !ui {
         return ("sem gates declarados no SP\n".to_string(), String::new(), 0);
     }
-    let gates = merge_profile(&gates, profile.as_ref(), repo.unwrap_or(""), ui);
+    let gates = merge_profile(&gates, profile.as_ref(), profile_repo.unwrap_or(""), ui);
     let bad = gate_problems(&gates);
     if !bad.is_empty() {
         return (String::new(), format!("{}\n", bad.join("\n")), 2);
