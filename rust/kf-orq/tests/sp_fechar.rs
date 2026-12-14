@@ -326,6 +326,39 @@ fn clear_state_removes_files_once() {
 }
 
 #[test]
+fn clear_state_removes_orphan_lock() {
+    let d = tmp("statelock");
+    let base = d.join(".kaizen/estado");
+    std::fs::create_dir_all(&base).unwrap();
+    let hb_old = kf_disco::agora() - kf_disco::HEARTBEAT_SEM_PID_S - 60.0;
+    std::fs::write(
+        base.join("s.lock.json"),
+        format!("{{\"pid\": null, \"painel\": \"wN:p1\", \"ts\": {hb_old}, \"hb\": {hb_old}}}"),
+    )
+    .unwrap();
+    let out = clear_state("s", &[d.as_path()]);
+    assert_eq!(out.len(), 1);
+    assert!(out[0].contains("s.lock.json"));
+    assert!(!base.join("s.lock.json").exists());
+}
+
+#[test]
+fn clear_state_keeps_live_lock() {
+    let d = tmp("statelockvivo");
+    let base = d.join(".kaizen/estado");
+    std::fs::create_dir_all(&base).unwrap();
+    let hb = kf_disco::agora();
+    std::fs::write(
+        base.join("s.lock.json"),
+        format!("{{\"pid\": null, \"painel\": \"wN:p1\", \"ts\": {hb}, \"hb\": {hb}}}"),
+    )
+    .unwrap();
+    let out = clear_state("s", &[d.as_path()]);
+    assert!(out.is_empty());
+    assert!(base.join("s.lock.json").exists());
+}
+
+#[test]
 fn close_clears_sp_state() {
     let d = tmp("closestate");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
