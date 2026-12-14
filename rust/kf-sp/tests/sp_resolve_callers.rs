@@ -103,7 +103,7 @@ fn sp_gates_corre_no_repo_do_sp() {
 
     let (out, _err, rc) = kf_sp::sp_gates::run_in(
         &[slug.to_string()],
-        &[f.vault.clone()],
+        std::slice::from_ref(&f.vault),
         &cache,
     );
     let expected = std::fs::canonicalize(&repo).unwrap();
