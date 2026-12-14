@@ -159,6 +159,16 @@ pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
     Err(format!("slug n\u{e3}o encontrado: {r}"))
 }
 
+pub fn repo_of_path(path: &Path) -> Option<PathBuf> {
+    let rel = path.strip_prefix(sp_root()).ok()?;
+    let proj = rel.components().next()?.as_os_str().to_string_lossy().into_owned();
+    if proj.is_empty() {
+        return None;
+    }
+    let dir = code_root().join(proj);
+    dir.is_dir().then_some(dir)
+}
+
 pub fn stub_real(path: &Path, status: &str, slug: &str) -> Option<PathBuf> {
     let repo = repo_field(path)?;
     if repo.is_empty() {

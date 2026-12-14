@@ -727,7 +727,11 @@ pub fn resolve_sp(arg: &str, roots: &[PathBuf]) -> Option<PathBuf> {
             .into_iter()
             .find(|s| s.slug == arg);
         if let Some(sp) = found {
-            return Some(sp.path);
+            return Some(sp.path.clone());
+        }
+        let loc = crate::sp_find::locate(root, arg);
+        if let Some(sp) = loc.sps.iter().find(|s| s.slug == arg) {
+            return Some(sp.path.clone());
         }
     }
     None
@@ -922,20 +926,40 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
             2,
         );
     };
-    let text = match resolve_sp(arg, roots)
-        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
-        .and_then(|p| read_sp(&p))
-    {
-        Ok(t) => t,
-        Err(e) => {
+    let sp_path = resolve_sp(arg, roots);
+    let text = match sp_path.as_deref() {
+        Some(p) => match read_sp(p) {
+            Ok(t) => t,
+            Err(e) => {
+                return (
+                    String::new(),
+                    format!("{arg}: erro de leitura ({})\n", read_error_name(&e)),
+                    2,
+                )
+            }
+        },
+        None => {
             return (
                 String::new(),
-                format!("{arg}: erro de leitura ({})\n", read_error_name(&e)),
+                format!("{arg}: erro de leitura (FileNotFoundError)\n"),
                 2,
             )
         }
     };
-    let gates = parse_run_gates(&text);
+    let repo = sp_path
+        .as_deref()
+        .and_then(|p| {
+            kf_wt::gates_repo::repo_of_sp(p).or_else(|| crate::sp_resolve::repo_of_path(p))
+        });
+    let gates = parse_run_gates(&text)
+        .into_iter()
+        .map(|mut g| {
+            if let Some(repo) = &repo {
+                g.cwd = kf_wt::gates_repo::gate_cwd(&g.cwd, repo);
+            }
+            g
+        })
+        .collect::<Vec<_>>();
     let repo = parsed.get("repo");
     let profile = repo
         .map(|r| kf_config::qualidade(&kf_config::ler(Path::new(r))))

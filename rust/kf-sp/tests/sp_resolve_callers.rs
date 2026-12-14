@@ -96,7 +96,7 @@ fn sp_gates_corre_no_repo_do_sp() {
     write_sp(
         &real,
         &format!(
-            "---\nstatus: Doing\nslug: {slug}\npriority: P2\n---\n# SP\n\n## Progresso\n\ngates:\n  - cmd: pwd\n"
+            "---\nstatus: Doing\nslug: {slug}\npriority: P2\ngates:\n  - cmd: pwd\n---\n# SP\n"
         ),
     );
     let cache = f.vault.join(".sp-gates-cache.json");
