@@ -125,6 +125,31 @@ fn sp_outside_doing_is_error() {
 }
 
 #[test]
+fn done_sp_cleans_orphan_state() {
+    let d = tmp("doneclean");
+    make_sp(&d, "Done", "a", "true", "", PROOF);
+    let base = d.join(".kaizen/estado");
+    std::fs::create_dir_all(&base).unwrap();
+    std::fs::write(base.join("a.json"), "{}").unwrap();
+    std::fs::write(base.join("a.journal.jsonl"), "").unwrap();
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(joined(&lines).contains("ESTADO: limpo"));
+    assert!(!base.join("a.json").exists());
+    assert!(!base.join("a.journal.jsonl").exists());
+    assert!(d.join("demo/sp/Done/a.md").exists());
+}
+
+#[test]
+fn done_sp_without_orphan_state_is_noop() {
+    let d = tmp("doneclean-noop");
+    make_sp(&d, "Done", "a", "true", "", PROOF);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(!joined(&lines).contains("ESTADO"));
+}
+
+#[test]
 fn not_found_suggests_sp_list() {
     let d = tmp("nf");
     std::fs::create_dir_all(d.join("demo/sp/Doing")).unwrap();

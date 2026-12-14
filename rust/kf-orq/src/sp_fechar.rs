@@ -565,6 +565,13 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         1 => found[0].clone(),
         _ => return Err(format!("SP '{slug}' ambíguo; usar --project")),
     };
+    if sp.status == "Done" {
+        let roots = state_roots(root, &o.commit_dir);
+        let refs: Vec<&Path> = roots.iter().map(|p| p.as_path()).collect();
+        let mut lines = vec![format!("{slug}: SP já está Done; nada a fechar")];
+        lines.extend(clear_state(slug, &refs));
+        return Ok((0, lines));
+    }
     if sp.status != "Doing" {
         return Err(format!(
             "SP '{slug}' está em {}, não em Doing; corre kf sp-move {slug} doing",
