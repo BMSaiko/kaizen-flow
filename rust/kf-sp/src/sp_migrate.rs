@@ -49,13 +49,20 @@ fn inject_stub_fields(text: &str, repo: &str, path: &Path) -> String {
         .iter()
         .position(|l| l.trim() == "---")
         .map(|i| i + 1);
-    let Some(end) = end else { return text.to_string() };
+    let Some(end) = end else {
+        return text.to_string();
+    };
     let extra = format!("repo: {repo}\npath: {}", path.display());
     lines.insert(end, &extra);
     lines.join("\n")
 }
 
-fn backup(vault_sp: &Path, central: &Path, sp_root: &Path, project: &str) -> Result<PathBuf, String> {
+fn backup(
+    vault_sp: &Path,
+    central: &Path,
+    sp_root: &Path,
+    project: &str,
+) -> Result<PathBuf, String> {
     let dir = sp_root.join("_backups");
     std::fs::create_dir_all(&dir).map_err(|e| format!("_backups: {e}"))?;
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
@@ -68,7 +75,13 @@ fn backup(vault_sp: &Path, central: &Path, sp_root: &Path, project: &str) -> Res
         copy_tree(central, &stage_central)?;
     }
     let status = Command::new("tar")
-        .args(["-cf", out.to_str().unwrap_or_default(), "-C", staging.to_str().unwrap_or_default(), "."])
+        .args([
+            "-cf",
+            out.to_str().unwrap_or_default(),
+            "-C",
+            staging.to_str().unwrap_or_default(),
+            ".",
+        ])
         .status()
         .map_err(|e| format!("tar: {e}"))?;
     let _ = std::fs::remove_dir_all(staging);
@@ -101,32 +114,189 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn latest_backup(sp_root: &Path, project: &str) -> Result<PathBuf, String> {
+    let dir = sp_root.join("_backups");
+    let prefix = format!("{project}-");
+    let mut best: Option<(String, PathBuf)> = None;
+    let rd = std::fs::read_dir(&dir).map_err(|e| format!("sem backup: _backups: {e}"))?;
+    for e in rd.flatten() {
+        let p = e.path();
+        let Some(name) = p.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+            continue;
+        };
+        if !name.starts_with(&prefix) || !name.ends_with(".tar") {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(b, _)| name > *b) {
+            best = Some((name, p));
+        }
+    }
+    best.map(|(_, p)| p)
+        .ok_or_else(|| format!("sem backup para '{project}'"))
+}
+
+fn revert(vault: &Path, project: &str) -> Result<String, String> {
+    let sp_root = crate::sp_resolve::sp_root();
+    let backup_path = latest_backup(&sp_root, project)?;
+    let staging = tempfile_dir()?;
+    let status = Command::new("tar")
+        .args([
+            "-xf",
+            backup_path.to_str().unwrap_or_default(),
+            "-C",
+            staging.to_str().unwrap_or_default(),
+        ])
+        .status()
+        .map_err(|e| format!("tar: {e}"))?;
+    if !status.success() {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err("tar falhou".into());
+    }
+    let target = vault_dir(vault, project);
+    let central = sp_root.join(project);
+    let staged_vault = staging.join("vault-sp");
+    let staged_central = staging.join("central");
+    if staged_vault.is_dir() {
+        let _ = std::fs::remove_dir_all(&target);
+        copy_tree(&staged_vault, &target)?;
+    } else if target.exists() {
+        std::fs::remove_dir_all(&target).map_err(|e| e.to_string())?;
+    }
+    if staged_central.is_dir() {
+        let _ = std::fs::remove_dir_all(&central);
+        copy_tree(&staged_central, &central)?;
+    } else if central.exists() {
+        std::fs::remove_dir_all(&central).map_err(|e| e.to_string())?;
+    }
+    let _ = std::fs::remove_dir_all(&staging);
+    Ok(format!("revertido a partir de {}\n", backup_path.display()))
+}
+
+fn vault_dir(vault: &Path, project: &str) -> PathBuf {
+    project_dir(vault, project).join("sp")
+}
+
+fn check_sp_root(vault: &Path, sp_root: &Path) -> Result<(), String> {
+    let norm = |p: &Path| p.to_string_lossy().into_owned();
+    let root = norm(sp_root);
+    if root == norm(vault) || root.starts_with(&format!("{}/", norm(vault))) {
+        return Err(format!("sp_root '{root}' está dentro do vault"));
+    }
+    if let Ok(rd) = std::fs::read_dir(crate::sp_resolve::code_root()) {
+        for e in rd.flatten() {
+            let repo = e.path();
+            if !repo.join(".git").exists() {
+                continue;
+            }
+            let r = norm(&repo);
+            if root == r || root.starts_with(&format!("{r}/")) {
+                return Err(format!(
+                    "sp_root '{root}' está dentro do repo de código {}",
+                    repo.display()
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn slug_of_file(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let fm = crate::frontmatter::parse(&text).ok()?;
+    let slug = fm.texto("slug");
+    (!slug.is_empty()).then(|| slug.to_string())
+}
+
+fn check_duplicate_slugs(
+    sp_root: &Path,
+    moves: &[(PathBuf, PathBuf, String)],
+) -> Result<(), String> {
+    let mut stack = vec![sp_root.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        if d.file_name().is_some_and(|n| n == "_backups") {
+            continue;
+        }
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "md") {
+                if let Some(slug) = slug_of_file(&p) {
+                    for (_, dst, mslug) in moves {
+                        if *mslug == slug && &p != dst {
+                            return Err(format!(
+                                "slug duplicado '{slug}': {} | {}",
+                                p.display(),
+                                dst.display()
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn ensure_gitignore(sp_root: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(sp_root).map_err(|e| format!("sp_root: {e}"))?;
+    let path = sp_root.join(".gitignore");
+    if path.exists() {
+        return Ok(());
+    }
+    std::fs::write(&path, "_backups/\n").map_err(|e| e.to_string())
+}
+
 fn apply(vault: &Path, project: &str) -> Result<String, String> {
     let dir = project_dir(vault, project);
     let vault_sp = dir.join("sp");
     let sp_root = crate::sp_resolve::sp_root();
+    check_sp_root(vault, &sp_root)?;
     let central = sp_root.join(project);
-    let backup_path = backup(&vault_sp, &central, &sp_root, project)?;
-    let mut moved = Vec::new();
+    let mut plan: Vec<(PathBuf, PathBuf, String)> = Vec::new();
     for estado in ESTADOS {
         for src in sp_files(&vault_sp.join(estado)) {
             let name = src.file_name().unwrap().to_string_lossy().into_owned();
             let dst = central.join(estado).join(&name);
-            std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
-            std::fs::copy(&src, &dst).map_err(|e| e.to_string())?;
-            let text = std::fs::read_to_string(&src).map_err(|e| e.to_string())?;
-            let stub = inject_stub_fields(&text, project, &dst);
-            std::fs::write(&src, stub).map_err(|e| e.to_string())?;
-            if *estado == "Done" {
-                let arquivo = vault_sp.join("arquivo").join(&name);
-                std::fs::create_dir_all(arquivo.parent().unwrap()).map_err(|e| e.to_string())?;
-                std::fs::copy(&dst, &arquivo).map_err(|e| e.to_string())?;
-            }
-            moved.push(format!("{estado}: {name} -> {}", dst.display()));
+            let slug =
+                slug_of_file(&src).unwrap_or_else(|| name.trim_end_matches(".md").to_string());
+            plan.push((src, dst, slug));
         }
     }
-    if moved.is_empty() {
+    if plan.is_empty() {
         return Ok("sem alterações\n".into());
+    }
+    check_duplicate_slugs(&sp_root, &plan)?;
+    let backup_path = backup(&vault_sp, &central, &sp_root, project)?;
+    ensure_gitignore(&sp_root)?;
+    let mut moved = Vec::new();
+    for (src, dst, _) in &plan {
+        std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::copy(src, dst).map_err(|e| e.to_string())?;
+        let text = std::fs::read_to_string(src).map_err(|e| e.to_string())?;
+        let stub = inject_stub_fields(&text, project, dst);
+        std::fs::write(src, stub).map_err(|e| e.to_string())?;
+        if dst
+            .parent()
+            .and_then(|p| p.file_name())
+            .is_some_and(|n| n == "Done")
+        {
+            let arquivo = vault_sp.join("arquivo").join(dst.file_name().unwrap());
+            std::fs::create_dir_all(arquivo.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::copy(dst, &arquivo).map_err(|e| e.to_string())?;
+        }
+        moved.push(format!(
+            "{}: {} -> {}",
+            dst.parent()
+                .and_then(|p| p.file_name())
+                .unwrap_or_default()
+                .to_string_lossy(),
+            src.display(),
+            dst.display()
+        ));
     }
     let mut out = moved.join("\n");
     out.push('\n');
@@ -164,16 +334,19 @@ fn parse(args: &[String]) -> Result<(PathBuf, String, bool, bool), (String, i32)
         i += 1;
     }
     if apply && revert {
-        return Err((format!("erro: --apply e --revert são exclusivos\n{USAGE}"), 1));
+        return Err((
+            format!("erro: --apply e --revert são exclusivos\n{USAGE}"),
+            1,
+        ));
     }
     let project = project.ok_or_else(|| (format!("erro: falta <projeto>\n{USAGE}"), 1))?;
-    let root =
-        root.unwrap_or_else(|| kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from(".")));
+    let root = root
+        .unwrap_or_else(|| kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from(".")));
     Ok((root, project, apply, revert))
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let (root, project, apply, _revert) = match parse(args) {
+    let (root, project, do_apply, do_revert) = match parse(args) {
         Ok(v) => v,
         Err((e, rc)) => return (String::new(), e, rc),
     };
@@ -195,8 +368,17 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             1,
         );
     }
-    if apply {
+    if let Err(e) = check_sp_root(&root, &crate::sp_resolve::sp_root()) {
+        return (String::new(), format!("erro: {e}\n"), 1);
+    }
+    if do_apply {
         return match apply(&root, &project) {
+            Ok(out) => (out, String::new(), 0),
+            Err(e) => (String::new(), format!("erro: {e}\n"), 1),
+        };
+    }
+    if do_revert {
+        return match revert(&root, &project) {
             Ok(out) => (out, String::new(), 0),
             Err(e) => (String::new(), format!("erro: {e}\n"), 1),
         };

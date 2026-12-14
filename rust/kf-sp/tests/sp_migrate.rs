@@ -85,7 +85,9 @@ fn read_tree(dir: &Path) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
         for e in rd.flatten() {
             let p = e.path();
             if p.is_dir() {
@@ -153,9 +155,14 @@ fn apply_move_stub_e_arquivo() {
     let stub = std::fs::read_to_string(proj_vault.join("TODO/atlas-coisa-2026-12-14.md")).unwrap();
     assert!(stub.contains("repo: atlas"), "stub: {stub}");
     assert!(stub.contains("path: "), "stub: {stub}");
-    assert!(stub.contains("slug: atlas-coisa-2026-12-14"), "stub: {stub}");
     assert!(
-        proj_vault.join("arquivo/atlas-feita-2026-12-12.md").is_file(),
+        stub.contains("slug: atlas-coisa-2026-12-14"),
+        "stub: {stub}"
+    );
+    assert!(
+        proj_vault
+            .join("arquivo/atlas-feita-2026-12-12.md")
+            .is_file(),
         "Done não copiado para o arquivo"
     );
     let backups = std::fs::read_dir(f.sp_root.join("_backups")).unwrap();
@@ -172,8 +179,88 @@ fn apply_idempotente_segunda_execucao_sem_alteracoes() {
     let (out, err, rc) = run(&f, &["atlas", "--apply"]);
     assert_eq!(rc, 0, "stderr: {err}");
     assert!(out.contains("sem alterações"), "stdout: {out}");
-    assert_eq!(read_tree(&f.vault.join("knowledge/projects/heimdall/atlas/sp")), antes);
+    assert_eq!(
+        read_tree(&f.vault.join("knowledge/projects/heimdall/atlas/sp")),
+        antes
+    );
     assert_eq!(read_tree(&f.sp_root.join("atlas")), antes_c);
+}
+
+#[test]
+fn revert_restaura_estado_inicial_byte_a_byte() {
+    let f = fixtures(true);
+    let proj_vault = f.vault.join("knowledge/projects/heimdall/atlas/sp");
+    let antes = read_tree(&proj_vault);
+    let (_o, e, rc) = run(&f, &["atlas", "--apply"]);
+    assert_eq!(rc, 0, "stderr: {e}");
+    assert!(f
+        .sp_root
+        .join("atlas/TODO/atlas-coisa-2026-12-14.md")
+        .is_file());
+    let (out, err, rc) = run(&f, &["atlas", "--revert"]);
+    assert_eq!(rc, 0, "stderr: {err}");
+    assert!(!out.is_empty());
+    assert_eq!(
+        read_tree(&proj_vault),
+        antes,
+        "vault não restaurado byte a byte"
+    );
+    assert!(
+        !f.sp_root.join("atlas").exists(),
+        "pasta central não removida no revert"
+    );
+}
+
+#[test]
+fn revert_sem_backup_recusa() {
+    let f = fixtures(true);
+    let (_out, err, rc) = run(&f, &["atlas", "--revert"]);
+    assert_ne!(rc, 0);
+    assert!(err.contains("backup"), "stderr: {err}");
+}
+
+#[test]
+fn recusa_sp_root_dentro_do_vault() {
+    let f = fixtures(true);
+    std::env::set_var("KF_SP_ROOT", f.vault.join("knowledge"));
+    let (_out, err, rc) = run(&f, &["atlas", "--apply"]);
+    assert_ne!(rc, 0);
+    assert!(err.contains("sp_root"), "stderr: {err}");
+}
+
+#[test]
+fn recusa_sp_root_dentro_de_repo_de_codigo() {
+    let f = fixtures(true);
+    std::env::set_var("KF_SP_ROOT", f._code_root.join("atlas"));
+    let (_out, err, rc) = run(&f, &["atlas", "--apply"]);
+    assert_ne!(rc, 0);
+    assert!(err.contains("sp_root"), "stderr: {err}");
+}
+
+#[test]
+fn recusa_slug_duplicado_na_pasta_central() {
+    let f = fixtures(true);
+    write_sp(
+        &f.sp_root.join("outro/TODO/atlas-coisa-2026-12-14.md"),
+        &sp_md("atlas-coisa-2026-12-14", "TODO"),
+    );
+    let (_out, err, rc) = run(&f, &["atlas", "--apply"]);
+    assert_ne!(rc, 0);
+    assert!(err.contains("duplicado"), "stderr: {err}");
+    assert!(
+        !f.sp_root
+            .join("atlas/TODO/atlas-coisa-2026-12-14.md")
+            .exists(),
+        "moveu apesar do slug duplicado"
+    );
+}
+
+#[test]
+fn repo_sujo_nao_e_motivo_de_recusa() {
+    let f = fixtures(true);
+    std::fs::write(f._code_root.join("atlas".to_string() + "/sujo.txt"), "x").unwrap();
+    let (_out, err, rc) = run(&f, &["atlas", "--apply"]);
+    assert_eq!(rc, 0, "stderr: {err}");
 }
 
 #[test]
