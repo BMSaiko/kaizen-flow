@@ -641,7 +641,9 @@ mod claim_tests {
             .filter(|w| *w)
             .count();
         assert_eq!(wins, 1);
-        assert!(lock_owner("sp-target", Some(&path)).unwrap().starts_with('w'));
+        assert!(lock_owner("sp-target", Some(&path))
+            .unwrap()
+            .starts_with('w'));
     }
 
     #[test]
