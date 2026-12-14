@@ -219,6 +219,16 @@ pub fn worktree_hint(cwd: &Path, slug: &str) -> Option<String> {
     })
 }
 
+pub fn state_roots(root: &Path, commit_dir: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![root.to_path_buf(), commit_dir.to_path_buf()];
+    if let Some(main) = kf_wt::sb_worktree::main_worktree(root) {
+        if !roots.contains(&main) {
+            roots.push(main);
+        }
+    }
+    roots
+}
+
 pub fn clear_state(slug: &str, roots: &[&Path]) -> Vec<String> {
     let mut seen: Vec<PathBuf> = Vec::new();
     let mut gone: Vec<String> = Vec::new();
@@ -602,7 +612,9 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         lines.push(advance(&env, &slug, proj)?);
     } else {
         lines.push(move_sp(&env, &slug, "done", proj)?);
-        lines.extend(clear_state(&slug, &[root, &o.commit_dir]));
+        let roots = state_roots(root, &o.commit_dir);
+        let refs: Vec<&Path> = roots.iter().map(|p| p.as_path()).collect();
+        lines.extend(clear_state(&slug, &refs));
     }
     if !o.next {
         let n = next_step(root, &slug, &sp.project, queue);
@@ -726,5 +738,48 @@ mod subject_tests {
     fn multibyte_slug_is_cut_on_char_boundary() {
         let s = default_subject(&"ã".repeat(100));
         assert_eq!(s.chars().count(), 72);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn git(repo: &Path, args: &[&str]) {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[test]
+    fn state_roots_include_main_worktree() {
+        let dir = std::env::temp_dir().join(format!("kf-fechar-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        git(&dir, &["init", "-b", "master"]);
+        git(&dir, &["config", "user.email", "t@t"]);
+        git(&dir, &["config", "user.name", "t"]);
+        std::fs::write(dir.join("f.md"), "x").unwrap();
+        git(&dir, &["add", "f.md"]);
+        git(&dir, &["commit", "-m", "init"]);
+        let wt = dir.join("wt");
+        git(
+            &dir,
+            &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()],
+        );
+
+        let roots = state_roots(&wt, &dir);
+        assert!(roots.contains(&wt));
+        assert!(roots.contains(&dir));
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
