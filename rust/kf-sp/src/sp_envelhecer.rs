@@ -1,6 +1,6 @@
 use crate::frontmatter::parse;
 use crate::pytext::universal_newlines;
-use crate::sp_list::{collect, eligibility, parse_date, Data};
+use crate::sp_list::{eligibility, parse_date, Data};
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -32,8 +32,7 @@ fn is_priority(s: &str) -> bool {
 }
 
 pub fn plan(root: &Path, today: Data) -> Vec<Raise> {
-    let mut warnings = String::new();
-    let all = collect(root, true, &mut warnings);
+    let all = crate::sp_find::collect_with_central(root);
     let blocked: HashSet<(String, String)> = eligibility(&all)
         .1
         .iter()

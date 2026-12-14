@@ -9,7 +9,7 @@
 //! - [`claim`] — move TODO→Doing por rename (ponto de commit); falha = já reclamado;
 //! - [`run`] — `kf sp-close`: lança os next elegíveis e sinaliza o fecho da mãe.
 
-use crate::sp_list::{collect, Sp};
+use crate::sp_list::Sp;
 use kf_engine::rewrite_fields;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
@@ -245,8 +245,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     };
     let root = Path::new(&root);
-    let mut avisos = String::new();
-    let sps = collect(root, true, &mut avisos);
+    let avisos = String::new();
+    let sps = crate::sp_find::collect_with_central(root);
     let kid = sps
         .iter()
         .find(|s| s.slug == slug && project.as_ref().is_none_or(|p| s.project == *p));

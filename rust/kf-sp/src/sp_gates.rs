@@ -3,7 +3,6 @@ use crate::gates::{comando, forbidden, problems, Gate};
 use crate::pyargs::{parse, py_int, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::pytext::{is_space, splitlines, strip, universal_newlines};
-use crate::sp_list::collect;
 use crate::sp_report::sp_root_of;
 use regex::Regex;
 use serde_json::{json, Map, Value};
@@ -722,8 +721,7 @@ pub fn resolve_sp(arg: &str, roots: &[PathBuf]) -> Option<PathBuf> {
         return p.exists().then(|| p.to_path_buf());
     }
     for root in roots {
-        let mut notes = String::new();
-        let found = collect(&sp_root_of(root), true, &mut notes)
+        let found = crate::sp_find::collect_with_central(&sp_root_of(root))
             .into_iter()
             .find(|s| s.slug == arg);
         if let Some(sp) = found {

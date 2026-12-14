@@ -125,8 +125,7 @@ fn render(slug: &str, partes: Vec<Parte>) -> (i32, String) {
 }
 
 fn resumo(root: &Path, slug: &str, project: &str) -> (i32, String) {
-    let mut avisos = String::new();
-    let sps = collect(root, true, &mut avisos);
+    let sps = crate::sp_find::collect_with_central(root);
     let found: Vec<&Sp> = sps
         .iter()
         .filter(|s| s.slug == slug && (project.is_empty() || s.project == project))
