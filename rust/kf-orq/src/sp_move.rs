@@ -2,7 +2,7 @@ use crate::hooks;
 use kf_engine::{frontmatter_lines, rewrite_fields, splitlines_keep};
 use kf_sp::encadeamento::{civil_de_dias, relocate};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
-use kf_sp::sp_list::{build_tree, collect, Sp};
+use kf_sp::sp_list::{build_tree, Sp};
 use kf_sp::sp_report::{common_dir, find, git_line, git_out, repo_root, sp_root_of};
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -48,8 +48,7 @@ fn now_iso() -> String {
 }
 
 pub fn all_sps(root: &Path) -> Vec<Sp> {
-    let mut warnings = String::new();
-    collect(root, true, &mut warnings)
+    kf_sp::sp_find::collect_with_central(root)
 }
 
 fn agent_enabled(repo: &Path) -> bool {

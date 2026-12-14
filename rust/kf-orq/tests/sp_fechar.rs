@@ -393,3 +393,28 @@ fn sp_root_with_finds_sp_that_only_exists_in_a_worktree() {
     );
     assert_eq!(sp_root_with(&d, &d, "ghost", "demo"), d);
 }
+
+#[test]
+fn migrated_stub_uses_central_gates() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("stub-vault");
+    let c = tmp("stub-central");
+    let code = tmp("stub-code");
+    std::fs::create_dir_all(code.join("demo/.git")).unwrap();
+    make_sp(&d, "Doing", "a", "false", "repo: demo\n", PROOF);
+    let real = c.join("demo/Doing/a.md");
+    std::fs::create_dir_all(real.parent().unwrap()).unwrap();
+    std::fs::write(
+        &real,
+        format!("---\nstatus: Doing\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: a\nproject: demo\ngates:\n  - cmd: true\n---\n# a\n\n{PROOF}"),
+    )
+    .unwrap();
+    std::env::set_var("KF_SP_ROOT", &c);
+    std::env::set_var("SB_CODE_ROOT", &code);
+    let res = close(&d, "a", &opts(&d, None));
+    std::env::remove_var("KF_SP_ROOT");
+    std::env::remove_var("SB_CODE_ROOT");
+    let (rc, lines) = res.unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(!joined(&lines).contains("gate vermelho"));
+}

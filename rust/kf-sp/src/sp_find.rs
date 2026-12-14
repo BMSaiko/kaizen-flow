@@ -74,7 +74,13 @@ pub fn collect_with_central(base: &Path) -> Vec<Sp> {
     let mut sps = collect(base, true, &mut warnings);
     for sp in sps.iter_mut() {
         if let Some(real) = crate::sp_resolve::stub_real(&sp.path, &sp.status, &sp.slug) {
-            sp.path = real;
+            if let Some(fresh) =
+                crate::sp_resolve::sp_from_file(&real, &sp.slug, &sp.status, &sp.project)
+            {
+                *sp = fresh;
+            } else {
+                sp.path = real;
+            }
         }
     }
     let vault_slugs: std::collections::BTreeSet<String> =

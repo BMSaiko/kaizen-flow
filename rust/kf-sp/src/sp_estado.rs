@@ -4,7 +4,7 @@ use crate::kf_erros;
 use crate::painel_estado as pe;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip};
-use crate::sp_list::{collect, Sp};
+use crate::sp_list::Sp;
 use crate::sp_report::{git_line, sp_root_of};
 use regex::Regex;
 use std::collections::HashSet;
@@ -90,8 +90,7 @@ pub fn estado(
     git_lines: &[String],
     behind: u32,
 ) -> String {
-    let mut warnings = String::new();
-    let sps = collect(root, true, &mut warnings);
+    let sps = crate::sp_find::collect_with_central(root);
     let by_path: Vec<&Sp> = if reference.ends_with(".md") {
         let wanted = std::fs::canonicalize(reference).ok();
         sps.iter()
