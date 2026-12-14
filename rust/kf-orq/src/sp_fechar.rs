@@ -768,25 +768,22 @@ mod tests {
 
     #[test]
     fn state_roots_include_main_worktree() {
-        let dir = std::env::temp_dir().join(format!("kf-fechar-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir(&dir).unwrap();
-        git(&dir, &["init", "-b", "master"]);
-        git(&dir, &["config", "user.email", "t@t"]);
-        git(&dir, &["config", "user.name", "t"]);
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path();
+        git(dir, &["init", "-b", "master"]);
+        git(dir, &["config", "user.email", "t@t"]);
+        git(dir, &["config", "user.name", "t"]);
         std::fs::write(dir.join("f.md"), "x").unwrap();
-        git(&dir, &["add", "f.md"]);
-        git(&dir, &["commit", "-m", "init"]);
+        git(dir, &["add", "f.md"]);
+        git(dir, &["commit", "-m", "init"]);
         let wt = dir.join("wt");
         git(
-            &dir,
+            dir,
             &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()],
         );
 
-        let roots = state_roots(&wt, &dir);
+        let roots = state_roots(&wt, dir);
         assert!(roots.contains(&wt));
-        assert!(roots.contains(&dir));
-
-        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(roots.iter().any(|r| r == dir));
     }
 }

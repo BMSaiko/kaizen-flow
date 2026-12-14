@@ -19,6 +19,12 @@ const ROOT_ONLY_EXCEPT: &[&str] = &["scripts/index.md"];
 #[derive(Debug)]
 pub struct SbError(pub String);
 
+impl std::fmt::Display for SbError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 impl SbError {
     fn novo(m: impl Into<String>) -> SbError {
         SbError(m.into())
@@ -522,9 +528,9 @@ pub(crate) fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {
     Ok(None)
 }
 
-pub fn worktree_for_slug(root: &Path, slug: &str) -> Option<PathBuf> {
-    let name = resolve_name(root, slug).ok()?;
-    find(root, &name).ok().flatten()
+pub fn worktree_for_slug(root: &Path, slug: &str) -> R<Option<PathBuf>> {
+    let name = resolve_name(root, slug)?;
+    find(root, &name)
 }
 
 pub fn main_worktree(root: &Path) -> Option<PathBuf> {
