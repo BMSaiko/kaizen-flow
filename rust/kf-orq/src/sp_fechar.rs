@@ -423,10 +423,7 @@ fn run_fast(dir: &Path) -> (i32, String) {
     } else {
         return (0, "test-fast: ausente (ignorado)".to_string());
     };
-    match cmd
-        .current_dir(dir)
-        .output()
-    {
+    match cmd.current_dir(dir).output() {
         Ok(o) => {
             let rc = o.status.code().unwrap_or(1);
             let text = format!(

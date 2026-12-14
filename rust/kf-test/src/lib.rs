@@ -163,7 +163,10 @@ pub fn run_in(
 }
 
 fn native_marker(root: &Path) -> PathBuf {
-    root.join("rust").join("sb").join("src").join("test_fast.rs")
+    root.join("rust")
+        .join("sb")
+        .join("src")
+        .join("test_fast.rs")
 }
 
 pub fn find_root(start: &Path) -> Option<PathBuf> {
