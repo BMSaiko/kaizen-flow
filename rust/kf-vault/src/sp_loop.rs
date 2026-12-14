@@ -86,6 +86,13 @@ fn key(sp: &Sp) -> (String, String) {
     (sp.project.clone(), sp.slug.clone())
 }
 
+fn dep_key(sps: &[Sp], sp: &Sp, dep: &str) -> (String, String) {
+    if let Some(found) = find_sp(sps, &sp.project, dep).or_else(|| find_sp(sps, "", dep)) {
+        return key(found);
+    }
+    (sp.project.clone(), dep.to_string())
+}
+
 fn done_set(sps: &[Sp]) -> HashSet<(String, String)> {
     sps.iter().filter(|s| s.status == "Done").map(key).collect()
 }
@@ -116,7 +123,7 @@ fn unmet(sp: &Sp, sps: &[Sp], done: &HashSet<(String, String)>) -> Vec<String> {
     let mut missing: Vec<String> = sp
         .depends_on
         .iter()
-        .filter(|d| !done.contains(&(sp.project.clone(), (*d).clone())))
+        .filter(|d| !done.contains(&dep_key(sps, sp, d)))
         .cloned()
         .collect();
     if sp.kind == "program" {
@@ -217,10 +224,8 @@ fn select_count(sps: &[Sp], n: usize) -> Result<Vec<usize>, String> {
                 continue;
             }
             let ok = sp.depends_on.iter().all(|d| {
-                done.contains(&(sp.project.clone(), d.clone()))
-                    || picked
-                        .iter()
-                        .any(|&p| sps[p].project == sp.project && &sps[p].slug == d)
+                let k = dep_key(sps, sp, d);
+                done.contains(&k) || picked.iter().any(|&p| key(&sps[p]) == k)
             });
             if ok {
                 picked.push(i);
@@ -245,11 +250,11 @@ fn validate(sps: &[Sp], picked: &[usize]) -> Result<(), String> {
     for &i in picked {
         let sp = &sps[i];
         for d in &sp.depends_on {
-            let k = (sp.project.clone(), d.clone());
+            let k = dep_key(sps, sp, d);
             if done.contains(&k) || chosen.contains(&k) {
                 continue;
             }
-            return if find_sp(sps, &sp.project, d).is_some() {
+            return if find_sp(sps, "", d).is_some() {
                 Err(format!(
                     "{} depends on {d}, which is neither Done nor in the selection",
                     sp.slug
@@ -300,7 +305,7 @@ fn visit(
     stack.push(node);
     let sp = &sps[node];
     for d in &sp.depends_on {
-        if let Some(&next) = index.get(&(sp.project.clone(), d.clone())) {
+        if let Some(&next) = index.get(&dep_key(sps, sp, d)) {
             if let Some(c) = visit(sps, index, next, state, stack) {
                 return Some(c);
             }
@@ -693,6 +698,22 @@ mod tests {
         move_to_done(t.path(), "a");
         let sps = load_sps(t.path());
         assert_eq!(select(&sps, &slugs(&["b"])).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn select_resolves_dependency_in_another_project() {
+        let t = tempfile::tempdir().unwrap();
+        let dir = t.path().join("other").join("sp").join("TODO");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("dep.md"),
+            "---\nstatus: TODO\nslug: dep\nproject: other\npriority: P2\ncreated: 2026-12-01T00:00:00Z\n---\n# dep\n",
+        )
+        .unwrap();
+        write_sp(t.path(), "TODO", "user", "depends_on: [dep]\n");
+        let sps = load_sps(t.path());
+        assert!(select(&sps, &slugs(&["user"])).is_err());
+        assert_eq!(select(&sps, &slugs(&["dep", "user"])).unwrap().len(), 2);
     }
 
     #[test]
