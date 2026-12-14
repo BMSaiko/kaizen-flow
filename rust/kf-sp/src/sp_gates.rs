@@ -452,7 +452,13 @@ pub fn detect_gates(repo: &Path) -> Vec<String> {
             "python -I scripts/test-fast.py".to_string(),
         ];
     }
-    if repo.join("rust").join("sb").join("src").join("test_fast.rs").exists() {
+    if repo
+        .join("rust")
+        .join("sb")
+        .join("src")
+        .join("test_fast.rs")
+        .exists()
+    {
         return vec!["kf context-budget".to_string(), "sb test-fast".to_string()];
     }
     let mut cmds: Vec<String> = Vec::new();
