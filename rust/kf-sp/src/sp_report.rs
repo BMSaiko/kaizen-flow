@@ -2,7 +2,7 @@ use crate::frontmatter::{linhas, parse};
 use crate::gates::parse_gates;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip, universal_newlines};
-use crate::sp_list::{collect, Sp};
+use crate::sp_list::Sp;
 use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -18,6 +18,7 @@ fn rx(pattern: &str) -> Regex {
     Regex::new(pattern).expect("fixed regex is valid")
 }
 
+#[derive(Clone)]
 pub struct GateSpec {
     pub cmd: String,
     pub cwd: String,
@@ -427,8 +428,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             });
         (p, slug)
     } else {
-        let mut warnings = String::new();
-        let sps = collect(&sp_root_of(&root), true, &mut warnings);
+        let sps = crate::sp_find::collect_with_central(&sp_root_of(&root));
         let found = find(&sps, reference, project);
         if found.len() > 1 {
             let names: Vec<&str> = found.iter().map(|s| s.slug.as_str()).collect();
@@ -458,6 +458,18 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let specs = parse_gate_specs(&text);
     let results = if a.flag("gates") {
+        let repo =
+            kf_wt::gates_repo::repo_of_sp(&path).or_else(|| crate::sp_resolve::repo_of_path(&path));
+        let specs = specs
+            .iter()
+            .map(|g| {
+                let mut g = g.clone();
+                if let Some(repo) = &repo {
+                    g.cwd = kf_wt::gates_repo::gate_cwd(&g.cwd, repo);
+                }
+                g
+            })
+            .collect::<Vec<_>>();
         run_gates(&specs)
     } else {
         Vec::new()

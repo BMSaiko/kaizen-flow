@@ -40,6 +40,8 @@ fn run(e: &Env, args: &[&str]) -> Output {
         .env_remove("KF_ROOT")
         .env_remove("KF_WT_REDIRECT")
         .env_remove("KF_BIN")
+        .env("KF_SP_ROOT", e.root.join("_sp_root"))
+        .env("SB_CODE_ROOT", e.root.join("_code_root"))
         .current_dir(&e.repo)
         .arg("sp-new")
         .args(args)

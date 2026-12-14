@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const KF_PROJECT: &str = "kaizenflow";
 const KF_REPO: &str = "kaizen-flow";
@@ -46,4 +46,22 @@ pub fn gates_repo(project: &str, declared: &str) -> Option<PathBuf> {
         code_root().join(name)
     };
     dir.is_dir().then_some(dir)
+}
+
+pub fn repo_of_sp(sp_path: &std::path::Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(sp_path).ok()?;
+    let project = front_value(&text, "project");
+    let declared = front_value(&text, "repo");
+    gates_repo(&project, &declared)
+}
+
+pub fn gate_cwd(cwd: &str, repo: &Path) -> String {
+    let p = Path::new(cwd);
+    if p.is_absolute() {
+        return cwd.to_string();
+    }
+    if cwd == "." {
+        return repo.to_string_lossy().into_owned();
+    }
+    repo.join(p).to_string_lossy().into_owned()
 }
