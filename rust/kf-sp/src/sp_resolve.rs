@@ -183,33 +183,35 @@ pub fn stub_real(path: &Path, status: &str, slug: &str) -> Option<PathBuf> {
     target.is_file().then_some(target)
 }
 
+pub fn sp_from_file(path: &Path, slug: &str, status: &str, projeto: &str) -> Option<Sp> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let fm = frontmatter::parse(&text).ok()?;
+    let priority = fm.texto("priority").to_uppercase();
+    Some(Sp {
+        slug: slug.to_string(),
+        status: status.to_string(),
+        priority: if ["P1", "P2", "P3"].contains(&priority.as_str()) {
+            priority
+        } else {
+            "P3".to_string()
+        },
+        created: crate::sp_list::parse_date(fm.texto("created")),
+        project: if fm.tem("project") {
+            fm.texto("project").to_string()
+        } else {
+            projeto.to_string()
+        },
+        warning: String::new(),
+        parent: fm.texto("parent").to_string(),
+        depends_on: frontmatter::parse_list(fm.get("depends_on")),
+        kind: fm.texto("kind").to_string(),
+        path: path.to_path_buf(),
+    })
+}
+
 pub fn central_sps() -> Vec<Sp> {
     scan_central(&sp_root())
         .into_iter()
-        .filter_map(|c| {
-            let text = std::fs::read_to_string(&c.path).ok()?;
-            let fm = frontmatter::parse(&text).ok()?;
-            let priority = fm.texto("priority").to_uppercase();
-            Some(Sp {
-                slug: c.slug,
-                status: c.status,
-                priority: if ["P1", "P2", "P3"].contains(&priority.as_str()) {
-                    priority
-                } else {
-                    "P3".to_string()
-                },
-                created: crate::sp_list::parse_date(fm.texto("created")),
-                project: if fm.tem("project") {
-                    fm.texto("project").to_string()
-                } else {
-                    c.projeto
-                },
-                warning: String::new(),
-                parent: fm.texto("parent").to_string(),
-                depends_on: frontmatter::parse_list(fm.get("depends_on")),
-                kind: fm.texto("kind").to_string(),
-                path: c.path,
-            })
-        })
+        .filter_map(|c| sp_from_file(&c.path, &c.slug, &c.status, &c.projeto))
         .collect()
 }

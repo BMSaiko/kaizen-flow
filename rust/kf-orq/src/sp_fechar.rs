@@ -4,7 +4,7 @@ use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_gates::{
     gate_problems, parse_run_gates, run_gates as run_sp_gates, succeeded, summary, RunGate,
 };
-use kf_sp::sp_list::{collect, Sp};
+use kf_sp::sp_list::Sp;
 use kf_sp::sp_provas::{requires_package, validate, write_package, GateRes};
 use kf_sp::sp_report::{repo_root, sp_root_of};
 use regex::Regex;
@@ -32,8 +32,7 @@ fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
 }
 
 pub fn sp_root_with(repo: &Path, root: &Path, slug: &str, project: &str) -> PathBuf {
-    let mut w = String::new();
-    let here = collect(root, true, &mut w);
+    let here = kf_sp::sp_find::collect_with_central(root);
     if !kf_sp::sp_find::find(&here, slug, project).is_empty() {
         return root.to_path_buf();
     }
@@ -44,8 +43,7 @@ pub fn sp_root_with(repo: &Path, root: &Path, slug: &str, project: &str) -> Path
         .map(PathBuf::from)
     {
         let candidate = sp_root_of(&path);
-        let mut w = String::new();
-        let sps = collect(&candidate, true, &mut w);
+        let sps = kf_sp::sp_find::collect_with_central(&candidate);
         if !kf_sp::sp_find::find(&sps, slug, project).is_empty() {
             return candidate;
         }
@@ -293,8 +291,7 @@ pub fn next_step(root: &Path, slug: &str, project: &str, queue: bool) -> String 
     if queue {
         return format!("FILA: {slug} feito; só reportar e fechar, o driver lança o seguinte");
     }
-    let mut w = String::new();
-    let sps = collect(root, true, &mut w);
+    let sps = kf_sp::sp_find::collect_with_central(root);
     let Some(kid) = sps
         .iter()
         .find(|s| s.slug == slug && (project.is_empty() || s.project == project))
@@ -547,8 +544,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         o.project.as_deref().unwrap_or(""),
     );
     let root = root.as_path();
-    let mut w = String::new();
-    let sps = collect(root, true, &mut w);
+    let sps = kf_sp::sp_find::collect_with_central(root);
     let found = kf_sp::sp_find::find(&sps, slug, o.project.as_deref().unwrap_or(""));
     let sp = match found.len() {
         0 => {

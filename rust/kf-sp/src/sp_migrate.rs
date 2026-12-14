@@ -76,7 +76,11 @@ fn inject_stub_fields(text: &str, repo: &str, path: &Path) -> String {
     };
     let extra = format!("repo: {repo}\npath: {}", path.display());
     lines.insert(end, &extra);
-    lines.join("\n")
+    let mut out = lines.join("\n");
+    if text.ends_with('\n') {
+        out.push('\n');
+    }
+    out
 }
 
 fn backup(

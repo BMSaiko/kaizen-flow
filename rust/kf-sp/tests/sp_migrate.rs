@@ -287,3 +287,33 @@ fn stub_resolve_para_ficheiro_central() {
         f.sp_root.join("atlas/Doing/atlas-outra-2026-12-13.md")
     );
 }
+
+#[test]
+fn stub_keeps_trailing_newline() {
+    let f = fixtures(true);
+    let (_, err, rc) = run(&f, &["atlas", "--apply"]);
+    assert_eq!(rc, 0, "stderr: {err}");
+    let proj_vault = f.vault.join("knowledge/projects/tester/atlas/sp");
+    let stub = std::fs::read_to_string(proj_vault.join("TODO/atlas-coisa-2026-12-14.md")).unwrap();
+    assert!(stub.ends_with('\n'), "stub: {stub:?}");
+}
+
+#[test]
+fn collect_with_central_uses_real_file_fields() {
+    let f = fixtures(true);
+    let (_, err, rc) = run(&f, &["atlas", "--apply"]);
+    assert_eq!(rc, 0, "stderr: {err}");
+    let real = f.sp_root.join("atlas/TODO/atlas-coisa-2026-12-14.md");
+    let text = std::fs::read_to_string(&real)
+        .unwrap()
+        .replace("priority: P2", "priority: P1\nkind: program");
+    std::fs::write(&real, text).unwrap();
+    let sps = kf_sp::sp_find::collect_with_central(&f.vault.join("knowledge/projects/tester"));
+    let sp = sps
+        .iter()
+        .find(|s| s.slug == "atlas-coisa-2026-12-14")
+        .expect("sp present");
+    assert_eq!(sp.path, real);
+    assert_eq!(sp.priority, "P1");
+    assert_eq!(sp.kind, "program");
+}
