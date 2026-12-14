@@ -162,10 +162,14 @@ pub fn run_in(
     (rc, kept)
 }
 
+fn native_marker(root: &Path) -> PathBuf {
+    root.join("rust").join("sb").join("src").join("test_fast.rs")
+}
+
 pub fn find_root(start: &Path) -> Option<PathBuf> {
     let mut dir = Some(start);
     while let Some(p) = dir {
-        if p.join("scripts").join("test-fast.py").is_file() {
+        if p.join("scripts").join("test-fast.py").is_file() || native_marker(p).is_file() {
             return Some(p.to_path_buf());
         }
         dir = p.parent();
@@ -187,7 +191,7 @@ pub fn run(args: &[String]) -> i32 {
         .unwrap_or_else(|_| PathBuf::from("."));
     let Some(root) = find_root(&start) else {
         eprintln!(
-            "kf test: scripts/test-fast.py not found from {}",
+            "kf test: test-fast entry point not found from {}",
             start.display()
         );
         return 2;
@@ -199,10 +203,18 @@ pub fn run(args: &[String]) -> i32 {
         return 2;
     }
     let (rc, kept) = run_in(&parent, &slug_for(&root), opts.keep, |base| {
-        let python = std::env::var("KF_PYTHON").unwrap_or_else(|_| "python".to_string());
-        let status = Command::new(python)
-            .arg("-I")
-            .arg(root.join("scripts").join("test-fast.py"))
+        let script = root.join("scripts").join("test-fast.py");
+        let mut cmd = if script.is_file() {
+            let python = std::env::var("KF_PYTHON").unwrap_or_else(|_| "python".to_string());
+            let mut c = Command::new(python);
+            c.arg("-I").arg(&script);
+            c
+        } else {
+            let mut c = Command::new("sb");
+            c.arg("test-fast");
+            c
+        };
+        let status = cmd
             .arg(&opts.mode)
             .args(&opts.extra)
             .current_dir(&root)
@@ -228,6 +240,17 @@ mod tests {
 
     fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn find_root_accepts_the_native_marker() {
+        let tmp = tempfile::tempdir().unwrap();
+        let marker = native_marker(tmp.path());
+        fs::create_dir_all(marker.parent().unwrap()).unwrap();
+        fs::write(&marker, b"").unwrap();
+        let nested = tmp.path().join("a").join("b");
+        fs::create_dir_all(&nested).unwrap();
+        assert_eq!(find_root(&nested).unwrap(), tmp.path());
     }
 
     #[test]

@@ -452,6 +452,9 @@ pub fn detect_gates(repo: &Path) -> Vec<String> {
             "python -I scripts/test-fast.py".to_string(),
         ];
     }
+    if repo.join("rust").join("sb").join("src").join("test_fast.rs").exists() {
+        return vec!["kf context-budget".to_string(), "sb test-fast".to_string()];
+    }
     let mut cmds: Vec<String> = Vec::new();
     if repo.join("src-tauri").join("Cargo.toml").exists() {
         cmds.push("cargo check --manifest-path src-tauri/Cargo.toml".to_string());
@@ -950,4 +953,21 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
     let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
     let rc = if succeeded(&results, &gates) { 0 } else { 1 };
     (out, err, rc)
+}
+
+#[cfg(test)]
+mod native_gate_tests {
+    use super::detect_gates;
+
+    #[test]
+    fn native_test_fast_is_detected_without_the_python_script() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("rust").join("sb").join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("test_fast.rs"), b"").unwrap();
+        assert_eq!(
+            detect_gates(tmp.path()),
+            vec!["kf context-budget".to_string(), "sb test-fast".to_string()]
+        );
+    }
 }

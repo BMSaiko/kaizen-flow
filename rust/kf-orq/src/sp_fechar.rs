@@ -411,13 +411,19 @@ fn run_budget() -> (i32, String) {
 
 fn run_fast(dir: &Path) -> (i32, String) {
     let script = dir.join("scripts").join("test-fast.py");
-    if !script.is_file() {
+    let native = dir.join("rust").join("sb").join("src").join("test_fast.rs");
+    let mut cmd = if script.is_file() {
+        let mut c = Command::new("python3");
+        c.arg("-I").arg(&script).arg("fast");
+        c
+    } else if native.is_file() {
+        let mut c = Command::new("sb");
+        c.arg("test-fast").arg("fast");
+        c
+    } else {
         return (0, "test-fast: ausente (ignorado)".to_string());
-    }
-    match Command::new("python3")
-        .arg("-I")
-        .arg(&script)
-        .arg("fast")
+    };
+    match cmd
         .current_dir(dir)
         .output()
     {
