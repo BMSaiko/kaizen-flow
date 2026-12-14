@@ -478,7 +478,7 @@ fn loops_ativos(ctx: &Ctx, session: &Value) -> Vec<String> {
 
 fn limite_loop(tokens: i128, limit: i128, nome: &str) -> String {
     format!(
-        "[context-guard] Contexto {} >= limite {} com o loop /{nome} ativo. Acaba a ação em curso (nunca a meio de uma edição ou teste) e passa o loop à sessão nova com a skill ronda-handoff (`kf ronda-handoff --loop {nome}`, em modo automático, sem perguntar). Num loop só este handoff vale. Não repitas este aviso.",
+        "[context-guard] Contexto {} >= limite {} com o loop /{nome} ativo. Acaba a ação em curso (nunca a meio de uma edição ou teste) e passa o loop à sessão nova com a skill loop-handoff (`kf loop-handoff --loop {nome}`, em modo automático, sem perguntar). Num loop só este handoff vale. Não repitas este aviso.",
         k(tokens),
         k(limit)
     )
@@ -1303,7 +1303,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(
-            out.contains("loop /ronda ativo") && out.contains("kf ronda-handoff --loop ronda"),
+            out.contains("loop /ronda ativo") && out.contains("kf loop-handoff --loop ronda"),
             "{out}"
         );
     }

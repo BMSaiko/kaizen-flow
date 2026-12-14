@@ -618,7 +618,7 @@ fn lancado(block: &Json) -> bool {
 }
 
 const LAUNCH_NEEDLES: [&str; 3] = ["handoff.py", "kf handoff", "kf sp-handoff"];
-const SPAWN_NEEDLES: [&str; 2] = ["kf sp-handoff", "kf ronda-handoff"];
+const SPAWN_NEEDLES: [&str; 2] = ["kf sp-handoff", "kf loop-handoff"];
 
 fn tem_launch(cmd: &str) -> bool {
     let low = cmd.to_lowercase();
@@ -635,7 +635,7 @@ fn tem_spawn_de(low: &str, needle: &str) -> bool {
     while let Some(i) = low[de..].find(needle) {
         let i = de + i;
         let resto = &low[i + needle.len()..];
-        let flag = if needle.ends_with("ronda-handoff") {
+        let flag = if needle.ends_with("loop-handoff") {
             ""
         } else {
             "--spawn"
@@ -1041,13 +1041,13 @@ mod launch_tests {
     }
 
     #[test]
-    fn ronda_handoff_counts_as_launch() {
-        assert!(tem_launch("kf ronda-handoff --loop ronda --slug x"));
+    fn loop_handoff_counts_as_launch() {
+        assert!(tem_launch("kf loop-handoff --loop ronda --slug x"));
     }
 
     #[test]
-    fn ronda_handoff_dry_run_is_not_launch() {
-        assert!(!tem_launch("kf ronda-handoff --loop ronda --dry-run"));
+    fn loop_handoff_dry_run_is_not_launch() {
+        assert!(!tem_launch("kf loop-handoff --loop ronda --dry-run"));
     }
 
     #[test]

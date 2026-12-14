@@ -442,12 +442,12 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
     let loops_dir = crate::loops::base_dir(None);
     match pending_handoff::status(&loops_dir, &key, tempo::agora() as f64) {
         pending_handoff::Status::Recent(_) => {
-            eprintln!("sp-loop {id}: handoff pending, waiting for /clear");
+            eprintln!("sp-loop {id}: handoff pending, waiting for /new");
             return Ok(0);
         }
         pending_handoff::Status::Expired(_) => {
             pending_handoff::clear(&loops_dir, &key);
-            eprintln!("sp-loop {id}: handoff not consumed, no /clear arrived; redo the handoff or continue the loop");
+            eprintln!("sp-loop {id}: handoff not consumed, no /new arrived; redo the handoff or continue the loop");
         }
         pending_handoff::Status::None => {}
     }

@@ -34,7 +34,7 @@ Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carr
 
 ## Arranque
 
-0. Após handoff/`/clear`: se `kf sp-loop status` mostra um loop a correr, `kf sp-loop resume` primeiro (volta a ser dona do guard) e seguir o SP que indicar, sem perguntas.
+0. Após handoff/`/new`: se `kf sp-loop status` mostra um loop a correr, `kf sp-loop resume` primeiro (volta a ser dona do guard) e seguir o SP que indicar, sem perguntas.
 1. `kf sp-estado <slug>`, pré-voo e ler `perfil`/`max_tentativas`/`parar_se`. SP vazio = Grill; correr o Arranque todo e a «sessão suja» (`michi-orquestracao.md`) antes da fase 1. «SP não encontrado»: ramo atrás de `master` → `git merge master` e repetir.
 2. **Obrigatório, sem `skip`:** SP em TODO: `kf sp-move <slug> --start` no checkout principal move o SP e as mães para Doing em `master`, comita (só o SP) e faz push ANTES de criar a worktree (senão ficam ocultos); falha de commit/push = parar, sem worktree. Só depois `kf sb-worktree ensure <slug>` se existir (senão `git worktree add`); editar pelo caminho absoluto da worktree; `merge` + `clean` só no fecho com o SP em Done.
 3. `kf tab-title <slug>` e seguir nesta sessão, sem `Agent`. Painel só com `--painel`. Em painel ou `--handed`: não relançar.
@@ -53,7 +53,7 @@ Hooks, sessão suja, handoff, painéis: `michi-orquestracao.md`.
 - **Pushback do {{userName}}** («está errado»): recomeçar na fase a montante, por defeito Grill (`michi-orquestracao.md`).
 - **Commit/push/merge**: regra única em `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.
 - **Vários SPs em sequência**: `kf sp-loop start --sps a,b|--program <slug>|--count N`; o hook Stop `kf sp-loop check` mantém o loop até todos em Done (sem perguntas; falha: `kf sp-loop fail <slug> --reason`).
-- **Passagem de sessão num SP**: só `sp-handoff` (nunca `/handoff`/`/clear` à mão), com `Reflect <fase>` já em `## Reflect` do SP; com `sp-loop` ativo, `kf ronda-handoff --loop sp-loop` (grava o handoff pendente e liberta os hooks Stop).
+- **Passagem de sessão num SP**: só `sp-handoff` (nunca `/handoff`/`/new` à mão), com `Reflect <fase>` já em `## Reflect` do SP; com `sp-loop` ativo, `kf loop-handoff --loop sp-loop` (grava o handoff pendente e liberta os hooks Stop).
 - **Ciclo de vida** TODO → Doing → Done com `kf sp-move`; `/michi status`.
 
 ## Ver também

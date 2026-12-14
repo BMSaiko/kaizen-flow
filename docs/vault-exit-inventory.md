@@ -22,7 +22,7 @@ Commands the vault hooks, skills and scripts call, and whether the PATH `kf` ans
 |---|---|
 | handoff | yes |
 | sp-handoff | yes |
-| ronda-handoff | yes |
+| loop-handoff | yes |
 | michi-handoff-auto | yes |
 | loop-state | yes |
 | da-stop, context-budget, dr-check, sp-report, sp-move, sb-worktree, link, modelos, sp-escalao, sp-list, pr-watch, pr-corpo, michi-checkpoint, doc-list, doc-move | yes |

@@ -96,7 +96,7 @@ const COMANDOS: &[&str] = &[
     "sp-handoff",
     "sp-loop",
     "sp-autor",
-    "ronda-handoff",
+    "loop-handoff",
     "michi-handoff-auto",
     "phase-guard",
     "links-check",
@@ -684,7 +684,7 @@ fn main() -> ExitCode {
         Some(
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
-            | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "ronda-handoff"
+            | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
             | "michi-handoff-auto" | "phase-guard" | "links-check" | "loop-state" | "term"
             | "sp-revisor" | "sp-autor" | "wez" | "wt-curator" | "health" | "notes-hook"
             | "pendentes",

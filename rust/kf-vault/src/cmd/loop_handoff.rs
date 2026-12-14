@@ -5,12 +5,12 @@ use crate::loop_state;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub const HELP: &str = "kf ronda-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D]";
+pub const HELP: &str = "kf loop-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D]";
 
 pub fn require_loop(skill: &str, base: Option<&Path>, now: i64) -> Res<Json> {
     loop_state::get_state(skill, base, now).ok_or_else(|| {
         HandoffError(format!(
-            "/{skill} não tem loop ativo: ronda-handoff é só para skills de loop (usar /handoff)"
+            "/{skill} não tem loop ativo: loop-handoff é só para skills de loop (usar /handoff)"
         ))
     })
 }
@@ -52,7 +52,7 @@ pub fn launch(
     }
     if dry_run {
         let shown = pane_arg.clone().unwrap_or_else(|| "None".into());
-        out(&format!("{backend} {shown}: /clear"));
+        out(&format!("{backend} {shown}: /new"));
         out(&format!("{backend} {shown}: {prompt}"));
         return Ok(());
     }
@@ -91,7 +91,7 @@ pub fn send_resume(
     } else {
         Inspect::None
     };
-    let lines = vec!["/clear".to_string(), resume_prompt(skill, path)];
+    let lines = vec!["/new".to_string(), resume_prompt(skill, path)];
     pane::send_commands(
         io,
         &lines,
@@ -190,7 +190,7 @@ fn execute(a: Args) -> Res<()> {
     println!("{}", path.display());
     let mut copy = |t: &str| pane::copy_text(t);
     let mut spawn = |args: &[String], env: &[(String, String)]| {
-        pane::launch_detached_sub("ronda-handoff", args, env)
+        pane::launch_detached_sub("loop-handoff", args, env)
     };
     let mut out = |t: &str| println!("{t}");
     launch(
@@ -288,7 +288,7 @@ mod tests {
             &mut out,
         )
         .unwrap();
-        assert_eq!(lines[0], "tmux %1: /clear");
+        assert_eq!(lines[0], "tmux %1: /new");
         assert!(lines[1].starts_with("tmux %1: /ronda --retoma"));
     }
 

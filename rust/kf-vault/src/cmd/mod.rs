@@ -18,13 +18,13 @@ pub mod handoff_resume;
 pub mod handoff_spawn;
 pub mod health;
 pub mod links_check;
+pub mod loop_handoff;
 pub mod loop_state;
 pub mod michi_handoff_auto;
 pub mod notes_hook;
 pub mod pane_launch;
 pub mod pendentes;
 pub mod phase_guard;
-pub mod ronda_handoff;
 pub mod skill_fase_aviso;
 pub mod slow_cmd;
 pub mod sp_autor;
@@ -55,7 +55,7 @@ pub const LISTA: &[&str] = &[
     "notes-hook",
     "pendentes",
     "phase-guard",
-    "ronda-handoff",
+    "loop-handoff",
     "skill-fase-aviso",
     "slow-cmd",
     "sp-handoff",
@@ -88,7 +88,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "notes-hook" => notes_hook::run(args),
         "pendentes" => pendentes::run(args),
         "phase-guard" => phase_guard::run(args),
-        "ronda-handoff" => ronda_handoff::run(args),
+        "loop-handoff" => loop_handoff::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),
         "slow-cmd" => slow_cmd::run(args),
         "sp-handoff" => sp_handoff::run(args),

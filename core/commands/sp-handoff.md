@@ -1,5 +1,5 @@
 ---
-description: Registar o progresso no SP atual (Doing), imprimir o /michi pronto a copiar e fazer sempre, sem perguntar, /clear e continuar o michi neste painel do WezTerm
+description: Registar o progresso no SP atual (Doing), imprimir o /michi pronto a copiar e fazer sempre, sem perguntar, /new e continuar o michi neste painel do WezTerm
 version: 1.1.0
 ---
 Para um SP (sem SP: `/handoff`; ver `handoff-launch.md` §Qual usar). Passos, por esta ordem (português europeu). Núcleo comum (corpo, `--launch`, modo automático): `handoff-launch.md` do vault, se existir.
@@ -13,7 +13,7 @@ Para um SP (sem SP: `/handoff`; ver `handoff-launch.md` §Qual usar). Passos, po
    /michi <caminho absoluto do SP>
    ```
 
-5. Lançar: núcleo comum com `<script>` = `kf sp-handoff` e `<alvo>` = o caminho; `--auto` aceita SP em TODO (não o move; o michi da sessão nova faz `sp-move doing`) ou Doing e recusa Done. O script escreve `/clear` e depois `/michi <caminho>`.
+5. Lançar: núcleo comum com `<script>` = `kf sp-handoff` e `<alvo>` = o caminho; `--auto` aceita SP em TODO (não o move; o michi da sessão nova faz `sp-move doing`) ou Doing e recusa Done. O script escreve `/new` e depois `/michi <caminho>`.
 
 `--launch` reutiliza a sessão (mantém o modelo; o michi avisa se ≠ `michi-exec`); `--spawn` abre `claude --model … --effort …` do papel `michi-exec` (`kf modelos`; o `--dry-run` mostra o comando). A sessão nova arranca com `/michi`, que renomeia a tab (`kf tab-title`). Nunca mover o SP de pasta nem mudar o `status` (para isso, `kf sp-move`), nunca editar as secções 1-8 do SP.
 
