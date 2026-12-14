@@ -96,7 +96,8 @@ pub fn parse_gitdir(text: &str) -> Option<String> {
 
 /// MEMORY.md do projeto: a memória pertence ao checkout principal, não à worktree.
 pub fn memory_index(root: &Path, home: &Path) -> PathBuf {
-    let project: String = main_root(root)
+    let root = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
+    let project: String = main_root(&root)
         .to_string_lossy()
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
@@ -350,6 +351,23 @@ mod tests {
         assert_eq!(
             memory_index(&wt, home),
             home.join(".claude/projects/-p-Second-Brain/memory/MEMORY.md")
+        );
+    }
+
+    #[test]
+    fn memory_index_resolves_relative_root() {
+        let cwd = std::env::current_dir().unwrap();
+        let home = Path::new("/h");
+        let expected: String = cwd
+            .to_string_lossy()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        assert_eq!(
+            memory_index(Path::new("."), home),
+            home.join(".claude/projects")
+                .join(expected)
+                .join("memory/MEMORY.md")
         );
     }
 
