@@ -264,6 +264,10 @@ fn new_worktree(repo: &Path, name: &str, sp: Option<&str>) -> R<String> {
     ))
 }
 
+fn is_foreign_commit_note(base: &str, name: &str) -> bool {
+    base.starts_with("commit_") && base.ends_with(".md") && !base.ends_with(&format!("__{name}.md"))
+}
+
 fn check_shared(repo: &Path, name: &str) -> R<()> {
     let (_, out, _) = git_raw(
         repo,
@@ -288,7 +292,7 @@ fn check_shared(repo: &Path, name: &str) -> R<()> {
             .any(|pat| glob_match(pat, &f.to_lowercase()))
         {
             bad.push(format!("{f} (só o root/BMS edita)"));
-        } else if base.starts_with("commit_") && !base.ends_with(&format!("__{name}.md")) {
+        } else if is_foreign_commit_note(&base, name) {
             bad.push(format!("{f} (usar COMMIT_<tema>__{name}.md)"));
         }
     }
@@ -1557,5 +1561,17 @@ mod hashed_name_tests {
         let b = hashed_name(base, "kaizenflow-port-rust-sp-fechar-2026-12-03");
         assert_ne!(a, b);
         assert!(name_valido(&a) && a.len() <= MAX_NAME);
+    }
+}
+
+#[cfg(test)]
+mod commit_note_tests {
+    use super::is_foreign_commit_note;
+
+    #[test]
+    fn only_markdown_commit_notes_of_other_agents_are_flagged() {
+        assert!(is_foreign_commit_note("commit_x.md", "slug"));
+        assert!(!is_foreign_commit_note("commit_x__slug.md", "slug"));
+        assert!(!is_foreign_commit_note("commit_check.rs", "slug"));
     }
 }
