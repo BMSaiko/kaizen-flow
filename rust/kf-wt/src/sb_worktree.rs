@@ -673,8 +673,41 @@ fn json_str(text: &str, chave: &str) -> Option<String> {
     Some(text[j + 1..k].to_string())
 }
 
+fn stub_target(path: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let fm = text.split("---").nth(1)?;
+    let mut has_repo = false;
+    let mut target = None;
+    for l in fm.lines() {
+        let t = l.trim_start();
+        if let Some(v) = t.strip_prefix("repo:") {
+            has_repo = !v.trim().is_empty();
+        } else if let Some(v) = t.strip_prefix("path:") {
+            let v = v.trim().trim_matches('"').trim_matches('\'');
+            if !v.is_empty() {
+                target = Some(PathBuf::from(v));
+            }
+        }
+    }
+    if has_repo {
+        target
+    } else {
+        None
+    }
+}
+
+fn central_state(path: &Path) -> Option<String> {
+    let target = stub_target(path)?;
+    if !target.is_file() {
+        return None;
+    }
+    let folder = target.parent()?.file_name()?.to_str()?.to_string();
+    matches!(folder.as_str(), "TODO" | "Doing" | "Done").then_some(folder)
+}
+
 fn sp_aberto(wt: &Path, slug: &str) -> Option<(String, PathBuf)> {
     let (status, path) = sp_por_slug(wt, slug)?;
+    let status = central_state(&path).unwrap_or(status);
     if status != "Done" {
         Some((status, path))
     } else {
@@ -924,6 +957,7 @@ fn sp_de_outro_repo(wt: &Path, slug: &str) -> bool {
     let Some((status, path)) = sp_por_slug(wt, slug) else {
         return false;
     };
+    let status = central_state(&path).unwrap_or(status);
     if status != "Done" {
         return false;
     }
@@ -1573,5 +1607,46 @@ mod commit_note_tests {
         assert!(is_foreign_commit_note("commit_x.md", "slug"));
         assert!(!is_foreign_commit_note("commit_x__slug.md", "slug"));
         assert!(!is_foreign_commit_note("commit_check.rs", "slug"));
+    }
+}
+
+#[cfg(test)]
+mod central_state_tests {
+    use super::*;
+
+    fn stub(dir: &Path, folder: &str, target: &Path) -> PathBuf {
+        let d = dir.join("knowledge/projects/p/sp").join(folder);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("s-2026-01-01.md");
+        std::fs::write(
+            &f,
+            format!(
+                "---\nslug: s-2026-01-01\nrepo: p\npath: {}\n---\n# s\n",
+                target.display()
+            ),
+        )
+        .unwrap();
+        f
+    }
+
+    #[test]
+    fn stub_state_follows_the_central_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let done = tmp.path().join("central/p/Done");
+        std::fs::create_dir_all(&done).unwrap();
+        let target = done.join("s-2026-01-01.md");
+        std::fs::write(&target, "---\nslug: s-2026-01-01\n---\n").unwrap();
+        let f = stub(tmp.path(), "Doing", &target);
+        assert_eq!(central_state(&f).as_deref(), Some("Done"));
+        std::fs::remove_file(&target).unwrap();
+        assert_eq!(central_state(&f), None);
+    }
+
+    #[test]
+    fn plain_sp_has_no_central_state() {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("a.md");
+        std::fs::write(&f, "---\nslug: a\npath: /x/Done/a.md\n---\n").unwrap();
+        assert_eq!(central_state(&f), None);
     }
 }
