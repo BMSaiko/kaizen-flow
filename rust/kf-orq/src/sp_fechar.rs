@@ -252,6 +252,20 @@ pub fn clear_state(slug: &str, roots: &[&Path]) -> Vec<String> {
                 }
             }
         }
+        let lock = base.join(format!("{slug}.lock.json"));
+        if lock.exists() {
+            let dono = kf_disco::dono(r, slug, None);
+            let estado = dono
+                .get("estado")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            if estado != "vivo" {
+                match std::fs::remove_file(&lock) {
+                    Ok(()) => gone.push(format!("{slug}.lock.json")),
+                    Err(e) => gone.push(format!("{slug}.lock.json (falhou: {e})")),
+                }
+            }
+        }
     }
     if gone.is_empty() {
         Vec::new()
