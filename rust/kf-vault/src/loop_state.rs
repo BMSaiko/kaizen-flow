@@ -293,20 +293,26 @@ fn lock_path(repo: &str, base: Option<&Path>) -> Result<PathBuf, String> {
     Ok(sub_dir("locks", base)?.join(format!("{slug}.lock")))
 }
 
+fn create_lock_file(path: &Path, owner: &str) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let tmp = path.with_extension(format!(
+        "tmp{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::write(&tmp, owner.as_bytes())?;
+    let linked = fs::hard_link(&tmp, path);
+    let _ = fs::remove_file(&tmp);
+    linked
+}
+
 pub fn lock(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bool, String> {
     state_path(skill, base)?;
     let path = lock_path(repo, base)?;
     for _ in 0..3 {
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(mut f) => {
-                use std::io::Write;
-                f.write_all(skill.as_bytes()).map_err(|e| e.to_string())?;
-                return Ok(true);
-            }
+        match create_lock_file(&path, skill) {
+            Ok(()) => return Ok(true),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.to_string()),
         }

@@ -323,12 +323,20 @@ fn stop_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
     let id = loop_id(args)?;
     let mut state = load_state(&dir, &id)?;
+    let sps = load_sps(args);
+    if state.phase == Phase::Running {
+        let mut probe = state.clone();
+        lp::settle_with(&mut probe, &sps, &mut |_| false);
+        if probe.phase == Phase::Complete {
+            state = probe;
+        }
+    }
     if state.phase == Phase::Running {
         state.phase = Phase::Stopped;
         state.reason = "stopped by user".to_string();
     }
     lp::save(&dir, &id, &state)?;
-    release_claims(&id, &state, &load_sps(args));
+    release_claims(&id, &state, &sps);
     release_guard(&id);
     println!("sp-loop {}", state.phase.as_str());
     Ok(0)

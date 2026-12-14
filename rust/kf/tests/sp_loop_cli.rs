@@ -259,7 +259,10 @@ fn copy_state(e: &Env, from: &str, to: &str) {
 #[test]
 fn two_ids_keep_separate_state_owners_and_listing() {
     let e = Env::new();
-    assert_eq!(rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])), 0);
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
     let y = with_id(&e, "y", "session-b", &["start", "--sps", "c"]);
     assert_eq!(rc(&y), 0, "{}", err(&y));
     assert!(out(&y).contains("RUN c"));
@@ -267,12 +270,27 @@ fn two_ids_keep_separate_state_owners_and_listing() {
     assert!(e.state.path().join("sp-loop.y.json").exists());
     assert!(e.loops.path().join("sp-loop-x.json").exists());
     assert!(e.loops.path().join("sp-loop-y.json").exists());
-    assert_eq!(out(&with_id(&e, "x", "session-a", &["next"])).trim(), "RUN a");
-    assert_eq!(out(&with_id(&e, "y", "session-b", &["next"])).trim(), "RUN c");
+    assert_eq!(
+        out(&with_id(&e, "x", "session-a", &["next"])).trim(),
+        "RUN a"
+    );
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN c"
+    );
     let list = out(&e.run(&["list"]));
-    assert!(list.contains("x  running  0/1  owner=session-a  running=a"), "{list}");
-    assert!(list.contains("y  running  0/1  owner=session-b  running=c"), "{list}");
-    assert_eq!(rc(&with_id(&e, "x", "session-a", &["start", "--sps", "b"])), 1);
+    assert!(
+        list.contains("x  running  0/1  owner=session-a  running=a"),
+        "{list}"
+    );
+    assert!(
+        list.contains("y  running  0/1  owner=session-b  running=c"),
+        "{list}"
+    );
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "b"])),
+        1
+    );
     let dup = with_id(&e, "z", "session-a", &["start", "--sps", "a"]);
     assert_eq!(rc(&dup), 1);
     assert!(err(&dup).contains("already in another running loop"));
@@ -284,7 +302,10 @@ fn two_ids_keep_separate_state_owners_and_listing() {
 #[test]
 fn count_selection_skips_sps_owned_by_other_loops() {
     let e = Env::new();
-    assert_eq!(rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])), 0);
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
     let y = with_id(&e, "y", "session-b", &["start", "--count", "1"]);
     assert_eq!(rc(&y), 0, "{}", err(&y));
     assert!(out(&y).contains("RUN c"), "{}", out(&y));
@@ -293,7 +314,10 @@ fn count_selection_skips_sps_owned_by_other_loops() {
 #[test]
 fn claimed_sp_is_busy_for_the_other_loop_until_released() {
     let e = Env::new();
-    assert_eq!(rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])), 0);
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
     copy_state(&e, "x", "y");
     let busy = with_id(&e, "y", "session-b", &["resume"]);
     assert_eq!(rc(&busy), 4, "{}", out(&busy));
@@ -302,7 +326,12 @@ fn claimed_sp_is_busy_for_the_other_loop_until_released() {
     assert_eq!(rc(&c), 0);
     assert!(err(&c).contains("waiting"));
 
-    let f = with_id(&e, "x", "session-a", &["fail", "a", "--block", "--reason", "red"]);
+    let f = with_id(
+        &e,
+        "x",
+        "session-a",
+        &["fail", "a", "--block", "--reason", "red"],
+    );
     assert_eq!(rc(&f), 3, "{}", out(&f));
     let ok = with_id(&e, "y", "session-b", &["next"]);
     assert_eq!(out(&ok).trim(), "RUN a");
@@ -311,14 +340,26 @@ fn claimed_sp_is_busy_for_the_other_loop_until_released() {
 #[test]
 fn stop_and_done_release_claims() {
     let e = Env::new();
-    assert_eq!(rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a,c"])), 0);
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a,c"])),
+        0
+    );
     copy_state(&e, "x", "y");
     assert_eq!(rc(&with_id(&e, "y", "session-b", &["resume"])), 0);
-    assert_eq!(out(&with_id(&e, "y", "session-b", &["next"])).trim(), "RUN c");
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN c"
+    );
     assert_eq!(rc(&with_id(&e, "x", "session-a", &["stop"])), 0);
-    assert_eq!(out(&with_id(&e, "y", "session-b", &["next"])).trim(), "RUN a");
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN a"
+    );
     close(e.root.path(), "a");
-    assert_eq!(out(&with_id(&e, "y", "session-b", &["next"])).trim(), "RUN c");
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN c"
+    );
     let claims = fs::read_dir(e.loops.path().join("locks"))
         .map(|d| d.flatten().count())
         .unwrap_or(0);
@@ -326,9 +367,47 @@ fn stop_and_done_release_claims() {
 }
 
 #[test]
+fn stop_after_all_done_settles_to_complete() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a,c"])),
+        0
+    );
+    assert_eq!(
+        out(&with_id(&e, "x", "session-a", &["next"])).trim(),
+        "RUN a"
+    );
+    close(e.root.path(), "a");
+    assert_eq!(
+        out(&with_id(&e, "x", "session-a", &["next"])).trim(),
+        "RUN c"
+    );
+    close(e.root.path(), "c");
+    let s = with_id(&e, "x", "session-a", &["stop"]);
+    assert_eq!(rc(&s), 0);
+    assert_eq!(out(&s).trim(), "sp-loop complete");
+}
+
+#[test]
+fn stop_with_pending_sps_still_stops() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a,c"])),
+        0
+    );
+    close(e.root.path(), "a");
+    let s = with_id(&e, "x", "session-a", &["stop"]);
+    assert_eq!(rc(&s), 0);
+    assert_eq!(out(&s).trim(), "sp-loop stopped");
+}
+
+#[test]
 fn claim_expires_when_the_owner_guard_expires() {
     let e = Env::new();
-    assert_eq!(rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])), 0);
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
     copy_state(&e, "x", "y");
     assert_eq!(rc(&with_id(&e, "y", "session-b", &["resume"])), 4);
     let guard = e.loops.path().join("sp-loop-x.json");
@@ -346,7 +425,10 @@ fn claim_expires_when_the_owner_guard_expires() {
         })
         .collect::<String>();
     fs::write(&guard, expired).unwrap();
-    assert_eq!(out(&with_id(&e, "y", "session-b", &["next"])).trim(), "RUN a");
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN a"
+    );
 }
 
 #[test]
@@ -370,8 +452,14 @@ fn legacy_state_file_migrates_to_default_id() {
 #[test]
 fn check_without_id_handles_only_the_loop_of_the_session() {
     let e = Env::new();
-    assert_eq!(rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])), 0);
-    assert_eq!(rc(&with_id(&e, "y", "session-b", &["start", "--sps", "c"])), 0);
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    assert_eq!(
+        rc(&with_id(&e, "y", "session-b", &["start", "--sps", "c"])),
+        0
+    );
     let a = e.run_as(&["check"], "session-a");
     assert_eq!(rc(&a), 2, "{}", err(&a));
     assert!(err(&a).contains("sp-loop x active"));
@@ -386,8 +474,14 @@ fn check_without_id_handles_only_the_loop_of_the_session() {
 #[test]
 fn handoff_marker_and_resume_are_per_id() {
     let e = Env::new();
-    assert_eq!(rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])), 0);
-    assert_eq!(rc(&with_id(&e, "y", "session-b", &["start", "--sps", "c"])), 0);
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    assert_eq!(
+        rc(&with_id(&e, "y", "session-b", &["start", "--sps", "c"])),
+        0
+    );
     fs::write(
         e.loops.path().join("sp-loop-x.handoff"),
         format!("{{\"ts\":{},\"file\":\"/h/a.md\"}}", now()),
@@ -437,5 +531,8 @@ fn tick_arm_prints_the_rearm_command_per_harness() {
 
     assert_eq!(rc(&e.run(&["tick-arm", "--harness", "zz"])), 1);
     assert_eq!(rc(&e.run(&["tick-arm"])), 1);
-    assert_eq!(rc(&e.run(&["tick-arm", "--harness", "pi", "--delay", "0"])), 1);
+    assert_eq!(
+        rc(&e.run(&["tick-arm", "--harness", "pi", "--delay", "0"])),
+        1
+    );
 }
