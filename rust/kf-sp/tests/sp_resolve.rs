@@ -24,9 +24,7 @@ struct Fixtures {
 }
 
 fn sp_md(slug: &str, extra: &str) -> String {
-    format!(
-        "---\nstatus: TODO\nslug: {slug}\npriority: P2\n{extra}---\n# SP\n"
-    )
+    format!("---\nstatus: TODO\nslug: {slug}\npriority: P2\n{extra}---\n# SP\n")
 }
 
 fn write_sp(path: &Path, slug: &str, extra: &str, status: &str) {
@@ -55,7 +53,7 @@ fn fixtures() -> Fixtures {
 
 fn vault_sp_dir(f: &Fixtures, project: &str, state: &str) -> PathBuf {
     f.vault
-        .join("knowledge/projects/heimdall")
+        .join("knowledge/projects/tester")
         .join(project)
         .join("sp")
         .join(state)
