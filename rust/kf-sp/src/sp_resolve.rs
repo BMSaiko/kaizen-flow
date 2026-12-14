@@ -158,3 +158,43 @@ pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
 
     Err(format!("slug n\u{e3}o encontrado: {r}"))
 }
+
+pub fn stub_real(path: &Path, status: &str, slug: &str) -> Option<PathBuf> {
+    let repo = repo_field(path)?;
+    if repo.is_empty() {
+        return None;
+    }
+    let target = sp_root().join(repo).join(status).join(format!("{slug}.md"));
+    target.is_file().then_some(target)
+}
+
+pub fn central_sps() -> Vec<Sp> {
+    scan_central(&sp_root())
+        .into_iter()
+        .filter_map(|c| {
+            let text = std::fs::read_to_string(&c.path).ok()?;
+            let fm = frontmatter::parse(&text).ok()?;
+            let priority = fm.texto("priority").to_uppercase();
+            Some(Sp {
+                slug: c.slug,
+                status: c.status,
+                priority: if ["P1", "P2", "P3"].contains(&priority.as_str()) {
+                    priority
+                } else {
+                    "P3".to_string()
+                },
+                created: crate::sp_list::parse_date(&fm.texto("created")),
+                project: if fm.tem("project") {
+                    fm.texto("project").to_string()
+                } else {
+                    c.projeto
+                },
+                warning: String::new(),
+                parent: fm.texto("parent").to_string(),
+                depends_on: frontmatter::parse_list(fm.get("depends_on")),
+                kind: fm.texto("kind").to_string(),
+                path: c.path,
+            })
+        })
+        .collect()
+}

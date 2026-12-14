@@ -71,7 +71,19 @@ pub struct Located {
 
 pub fn locate(root: &Path, r: &str) -> Located {
     let mut warnings = String::new();
-    let sps = collect(root, true, &mut warnings);
+    let mut sps = collect(root, true, &mut warnings);
+    for sp in sps.iter_mut() {
+        if let Some(real) = crate::sp_resolve::stub_real(&sp.path, &sp.status, &sp.slug) {
+            sp.path = real;
+        }
+    }
+    let vault_slugs: std::collections::BTreeSet<String> =
+        sps.iter().map(|s| s.slug.clone()).collect();
+    for c in crate::sp_resolve::central_sps() {
+        if !vault_slugs.contains(&c.slug) {
+            sps.push(c);
+        }
+    }
     let slug = crate::sp_resumo::normalize_ref(&sps, r);
     Located { sps, slug }
 }
