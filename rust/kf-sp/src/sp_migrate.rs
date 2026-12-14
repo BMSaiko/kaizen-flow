@@ -115,6 +115,7 @@ fn backup(
 
 fn tempfile_dir() -> Result<PathBuf, String> {
     let base = std::env::temp_dir().join(format!("kf-sp-migrate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
     Ok(base)
 }
@@ -199,9 +200,14 @@ fn vault_dir(vault: &Path, project: &str) -> PathBuf {
 }
 
 fn check_sp_root(vault: &Path, sp_root: &Path) -> Result<(), String> {
-    let norm = |p: &Path| p.to_string_lossy().into_owned();
-    let root = norm(sp_root);
-    if root == norm(vault) || root.starts_with(&format!("{}/", norm(vault))) {
+    let canon = |p: &Path| {
+        std::fs::canonicalize(p)
+            .unwrap_or_else(|_| p.to_path_buf())
+            .to_string_lossy()
+            .into_owned()
+    };
+    let root = canon(sp_root);
+    if root == canon(vault) || root.starts_with(&format!("{}/", canon(vault))) {
         return Err(format!("sp_root '{root}' está dentro do vault"));
     }
     if let Ok(rd) = std::fs::read_dir(crate::sp_resolve::code_root()) {
@@ -210,7 +216,7 @@ fn check_sp_root(vault: &Path, sp_root: &Path) -> Result<(), String> {
             if !repo.join(".git").exists() {
                 continue;
             }
-            let r = norm(&repo);
+            let r = canon(&repo);
             if root == r || root.starts_with(&format!("{r}/")) {
                 return Err(format!(
                     "sp_root '{root}' está dentro do repo de código {}",
