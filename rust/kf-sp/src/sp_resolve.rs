@@ -35,7 +35,7 @@ fn home_share() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(".local/share/kaizen-flow/sps"))
 }
 
-fn code_root() -> PathBuf {
+pub fn code_root() -> PathBuf {
     std::env::var("SB_CODE_ROOT")
         .ok()
         .filter(|v| !v.is_empty())
