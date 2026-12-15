@@ -343,7 +343,6 @@ pub fn alert(text: &str, log: &Path) {
         use std::io::Write;
         let _ = writeln!(f, "handoff: {text}");
     }
-    let _ = Command::new("notify-send").args(["handoff", text]).output();
 }
 
 pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
