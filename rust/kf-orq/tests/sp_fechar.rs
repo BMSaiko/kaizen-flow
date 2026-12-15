@@ -71,6 +71,7 @@ fn joined(lines: &[String]) -> String {
 
 #[test]
 fn missing_proof_and_reflect_blocks() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("blocks");
     let p = make_sp(&d, "Doing", "a", "true", "", "## Docs\n\nok\n");
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
@@ -81,6 +82,7 @@ fn missing_proof_and_reflect_blocks() {
 
 #[test]
 fn waiver_records_dispensation_and_closes() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("waiver");
     make_sp(&d, "Doing", "a", "true", "", "## Docs\n\nok\n");
     let (rc, lines) = close(&d, "a", &opts(&d, Some("teste"))).unwrap();
@@ -94,6 +96,7 @@ fn waiver_records_dispensation_and_closes() {
 
 #[test]
 fn complete_sp_closes_without_waiver() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("complete");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
@@ -107,6 +110,7 @@ fn complete_sp_closes_without_waiver() {
 
 #[test]
 fn red_gate_does_not_move() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("red");
     make_sp(&d, "Doing", "a", "false", "", PROOF);
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
@@ -117,6 +121,7 @@ fn red_gate_does_not_move() {
 
 #[test]
 fn sp_outside_doing_is_error() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("todo");
     make_sp(&d, "TODO", "a", "true", "", PROOF);
     let e = close(&d, "a", &opts(&d, None)).unwrap_err();
@@ -126,6 +131,7 @@ fn sp_outside_doing_is_error() {
 
 #[test]
 fn done_sp_cleans_orphan_state() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("doneclean");
     make_sp(&d, "Done", "a", "true", "", PROOF);
     let base = d.join(".kaizen/estado");
@@ -142,6 +148,7 @@ fn done_sp_cleans_orphan_state() {
 
 #[test]
 fn done_sp_without_orphan_state_is_noop() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("doneclean-noop");
     make_sp(&d, "Done", "a", "true", "", PROOF);
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
@@ -151,6 +158,7 @@ fn done_sp_without_orphan_state_is_noop() {
 
 #[test]
 fn close_done_sp_from_worktree_cleans_orphan_in_main_checkout() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("doneclean-wt");
     git(&d, &["init", "-q", "-b", "master"]);
     git(&d, &["config", "user.email", "t@t"]);
@@ -191,6 +199,7 @@ fn close_done_sp_from_worktree_cleans_orphan_in_main_checkout() {
 
 #[test]
 fn close_done_sp_cleans_orphan_in_slug_worktree() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("doneclean-wt-slug");
     git(&d, &["init", "-q", "-b", "master"]);
     git(&d, &["config", "user.email", "t@t"]);
@@ -223,6 +232,7 @@ fn close_done_sp_cleans_orphan_in_slug_worktree() {
 
 #[test]
 fn not_found_suggests_sp_list() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("nf");
     std::fs::create_dir_all(d.join("demo/sp/Doing")).unwrap();
     let e = close(&d, "ghost", &opts(&d, None)).unwrap_err();
@@ -232,6 +242,7 @@ fn not_found_suggests_sp_list() {
 
 #[test]
 fn wrong_project_is_not_found() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("proj");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     let mut o = opts(&d, None);
@@ -251,6 +262,7 @@ fn docs_rules() {
 
 #[test]
 fn missing_docs_blocks_even_with_waiver() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("docs");
     make_sp(&d, "Doing", "a", "true", "", "");
     let (rc, lines) = close(&d, "a", &opts(&d, Some("teste"))).unwrap();
@@ -360,6 +372,7 @@ fn clear_state_keeps_live_lock() {
 
 #[test]
 fn close_clears_sp_state() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("closestate");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     let base = d.join(".kaizen/estado");
@@ -384,6 +397,7 @@ fn queue_only_with_registered_session() {
 
 #[test]
 fn next_step_sibling_and_last_child() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("next");
     make_sp(&d, "Doing", "a", "", "parent: m\n", "");
     make_sp(&d, "TODO", "b", "", "parent: m\ndepends_on: [a]\n", "");
@@ -397,6 +411,7 @@ fn next_step_sibling_and_last_child() {
 
 #[test]
 fn next_step_without_parent_and_in_queue() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("nextq");
     make_sp(&d, "Doing", "a", "", "", "");
     assert!(next_step(&d, "a", "demo", false).is_empty());
@@ -495,6 +510,7 @@ fn gate_still_fails_when_manifest_is_missing_everywhere() {
 
 #[test]
 fn sp_root_with_finds_sp_that_only_exists_in_a_worktree() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("wt-main");
     git(&d, &["init", "-q", "-b", "master"]);
     git(&d, &["config", "user.email", "t@t"]);
