@@ -31,27 +31,6 @@ fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
         .collect()
 }
 
-pub fn sp_root_with(repo: &Path, root: &Path, slug: &str, project: &str) -> PathBuf {
-    let here = kf_sp::sp_find::collect_with_central(root);
-    let hits = kf_sp::sp_find::find(&here, slug, project);
-    if !hits.is_empty() && hits.iter().all(|s| s.origin.is_empty()) {
-        return root.to_path_buf();
-    }
-    let listing = git_text(repo, &["worktree", "list", "--porcelain"]).unwrap_or_default();
-    for path in listing
-        .lines()
-        .filter_map(|l| l.strip_prefix("worktree "))
-        .map(PathBuf::from)
-    {
-        let candidate = sp_root_of(&path);
-        let sps = kf_sp::sp_find::collect_with_central(&candidate);
-        if !kf_sp::sp_find::find(&sps, slug, project).is_empty() {
-            return candidate;
-        }
-    }
-    root.to_path_buf()
-}
-
 fn rx(p: &str) -> Regex {
     Regex::new(p).expect("fixed regex is valid")
 }
@@ -317,11 +296,11 @@ pub fn mother_children(sps: &[Sp], kid: &Sp) -> Vec<String> {
         .collect()
 }
 
-pub fn next_step(root: &Path, slug: &str, project: &str, queue: bool) -> String {
+pub fn next_step(_root: &Path, slug: &str, project: &str, queue: bool) -> String {
     if queue {
         return format!("FILA: {slug} feito; só reportar e fechar, o driver lança o seguinte");
     }
-    let sps = kf_sp::sp_find::collect_with_central(root);
+    let sps = kf_sp::sp_resolve::central_sps();
     let Some(kid) = sps
         .iter()
         .find(|s| s.slug == slug && (project.is_empty() || s.project == project))
@@ -567,19 +546,12 @@ pub struct Opts {
 }
 
 pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
-    let root = sp_root_with(
-        &o.commit_dir,
-        root,
-        slug,
-        o.project.as_deref().unwrap_or(""),
-    );
-    let root = root.as_path();
-    let sps = kf_sp::sp_find::collect_with_central(root);
+    let sps = kf_sp::sp_resolve::central_sps();
     let found = kf_sp::sp_find::find(&sps, slug, o.project.as_deref().unwrap_or(""));
     let sp = match found.len() {
         0 => {
             return Err(format!(
-                "SP '{slug}' não encontrado; ver scripts/sp-list.py"
+                "SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"
             ))
         }
         1 => found[0].clone(),
@@ -716,16 +688,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let explicit = a.get("root").map(PathBuf::from);
     let repo = repo_root().unwrap_or_else(|| PathBuf::from("."));
-    let root = explicit.clone().unwrap_or_else(|| sp_root_of(&repo));
-    let slug = kf_sp::sp_find::locate(&root, &raw).slug;
-    if explicit.is_none() {
-        let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("kf"));
-        let mut fwd = vec!["sp-fechar".to_string()];
-        fwd.extend(args.iter().cloned());
-        if let Some(rc) = kf_wt::redirect::redirect(&repo, &slug, &program, &fwd) {
-            return (String::new(), String::new(), rc);
-        }
-    }
+    let root = explicit.unwrap_or_else(|| sp_root_of(&repo));
+    let slug = kf_sp::sp_resumo::normalize_ref(&kf_sp::sp_resolve::central_sps(), &raw);
     let o = Opts {
         project: a.get("project").map(str::to_string),
         next: a.flag("next"),

@@ -96,7 +96,7 @@ fn sp_list_shows_sp_that_only_exists_in_a_worktree() {
 }
 
 #[test]
-fn sp_move_moves_a_worktree_only_sp_inside_its_worktree() {
+fn sp_move_refuses_a_worktree_only_sp_and_points_to_sp_migrate() {
     let e = setup("move_wt");
     let wt = add_worktree(&e, "wt-move", "agent/ghost");
     std::fs::write(
@@ -105,19 +105,13 @@ fn sp_move_moves_a_worktree_only_sp_inside_its_worktree() {
     )
     .unwrap();
     let (out, err, rc) = kf(&e.main, &["sp-move", "ghost", "doing"]);
-    assert_eq!(rc, 0, "{out}{err}");
-    let moved = wt.join(sp_rel()).join("Doing/ghost.md");
-    assert!(moved.is_file(), "moved file missing: {}", moved.display());
+    assert_ne!(rc, 0, "{out}{err}");
+    assert!(err.contains("sp-migrate"), "erro: {err}");
     assert!(
-        !wt.join(sp_rel()).join("TODO/ghost.md").exists(),
-        "old file still present"
+        wt.join(sp_rel()).join("TODO/ghost.md").is_file(),
+        "worktree copy must be untouched"
     );
-    let body = std::fs::read_to_string(&moved).unwrap();
-    assert!(body.contains("status: Doing"), "{body}");
-    assert!(
-        !e.main.join(sp_rel()).join("Doing/ghost.md").exists(),
-        "master checkout must not receive a copy"
-    );
+    assert!(!e.main.join(sp_rel()).join("Doing/ghost.md").exists());
 }
 
 #[test]

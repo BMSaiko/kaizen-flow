@@ -91,7 +91,10 @@ fn mtime(path: &Path) -> std::time::SystemTime {
 
 fn merge_central(sps: &mut Vec<Sp>, central: Vec<Sp>) {
     for c in central {
-        match sps.iter().position(|s| s.slug == c.slug) {
+        match sps
+            .iter()
+            .position(|s| s.slug == c.slug && (s.project == c.project || s.path == c.path))
+        {
             None => sps.push(c),
             Some(i) => {
                 let existing = &sps[i];
