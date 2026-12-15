@@ -111,6 +111,8 @@ fn sp_move_refuses_a_worktree_only_sp_and_points_to_sp_migrate() {
         wt.join(sp_rel()).join("TODO/ghost.md").is_file(),
         "worktree copy must be untouched"
     );
+    let body = std::fs::read_to_string(wt.join(sp_rel()).join("TODO/ghost.md")).unwrap();
+    assert!(body.contains("status: TODO"), "{body}");
     assert!(!e.main.join(sp_rel()).join("Doing/ghost.md").exists());
 }
 
