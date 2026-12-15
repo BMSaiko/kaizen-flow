@@ -169,9 +169,7 @@ pub fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
 }
 
 pub fn env_owner() -> Vec<(&'static str, Json)> {
-    let session = std::env::var("CLAUDE_CODE_SESSION_ID")
-        .ok()
-        .filter(|s| !s.is_empty());
+    let session = loops::session_id();
     let pid = std::env::var("CLAUDE_PID")
         .ok()
         .filter(|s| crate::cli::e_inteiro(s))
@@ -382,9 +380,7 @@ fn text_of(v: Option<&Json>) -> String {
 pub fn handoff_block(base: Option<&Path>, now: i64, filter: Filter) -> String {
     let filter: Filter = match filter {
         None => {
-            let sid = std::env::var("CLAUDE_CODE_SESSION_ID")
-                .ok()
-                .filter(|s| !s.is_empty());
+            let sid = loops::session_id();
             return handoff_block_for(base, now, sid.as_deref());
         }
         other => other,

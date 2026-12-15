@@ -67,6 +67,23 @@ fn ppid_de(pid: i32) -> Option<i32> {
     resto.split_whitespace().nth(1)?.parse().ok()
 }
 
+/// Session id do ambiente: claude (`CLAUDE_CODE_SESSION_ID`) ou pi (`PI_SESSION_ID`).
+pub fn session_id() -> Option<String> {
+    ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"]
+        .iter()
+        .find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
+}
+
+/// `sem_dono`: True quando o guard não tem dono (`sessao` ausente/vazia e `pid` ausente ou <= 1).
+pub fn sem_dono(dados: &Json) -> bool {
+    let sem_sessao = dados
+        .get("sessao")
+        .and_then(Json::as_str)
+        .map(str::is_empty)
+        .unwrap_or(true);
+    sem_sessao && dados.get("pid").and_then(Json::as_i64).unwrap_or(0) <= 1
+}
+
 /// `e_dono`: True se a `session_id` ou um processo ancestral é dono do loop.
 pub fn e_dono(dados: &Json, session_id: Option<&str>, pids: Option<&[i32]>) -> bool {
     if let (Some(dono), Some(sid)) = (dados.get("sessao").and_then(Json::as_str), session_id) {
@@ -116,8 +133,6 @@ pub fn ativos(base: Option<&Path>, session_id: Option<&str>) -> Vec<String> {
 /// `ativos` com o `session_id` do ambiente (o `TODOS` do Python não é usado pelos hooks).
 #[allow(dead_code)]
 pub fn ativos_da_sessao(base: Option<&Path>) -> Vec<String> {
-    let sid = std::env::var("CLAUDE_CODE_SESSION_ID")
-        .ok()
-        .filter(|s| !s.is_empty());
+    let sid = session_id();
     ativos(base, sid.as_deref())
 }
