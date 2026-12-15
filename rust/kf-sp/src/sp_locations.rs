@@ -124,15 +124,31 @@ pub fn find_sp(root: &Path, slug: &str) -> (Vec<Location>, Vec<String>) {
 }
 
 pub fn list_all(root: &Path, avisos: &mut String) -> Vec<Sp> {
+    let mut warned: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut sps = collect(root, true, avisos);
     let mut index: std::collections::HashMap<String, usize> = sps
         .iter()
         .enumerate()
         .map(|(i, s)| (s.slug.clone(), i))
         .collect();
-    for (wt_root, branch) in agent_worktree_roots(root) {
-        let mut w_avisos = String::new();
-        for mut sp in collect(&wt_root, true, &mut w_avisos) {
+    let roots = agent_worktree_roots(root);
+    let collected: Vec<Vec<Sp>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = roots
+            .iter()
+            .map(|(wt_root, _)| {
+                scope.spawn(move || {
+                    let mut w_avisos = String::new();
+                    collect(wt_root, true, &mut w_avisos)
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().unwrap_or_default())
+            .collect()
+    });
+    for ((_, branch), wt_sps) in roots.iter().zip(collected) {
+        for mut sp in wt_sps {
             match index.get(&sp.slug).copied() {
                 None => {
                     sp.origin = format!("@{branch}");
@@ -140,15 +156,16 @@ pub fn list_all(root: &Path, avisos: &mut String) -> Vec<Sp> {
                     sps.push(sp);
                 }
                 Some(i) => {
-                    if branch_of_sp(&sps[i].slug, Some(&branch)) && same_sp(&sps[i].path, &sp.path)
+                    if branch_of_sp(&sps[i].slug, Some(branch.as_str()))
+                        && same_sp(&sps[i].path, &sp.path)
                     {
                         continue;
                     }
-                    if branch_of_sp(&sps[i].slug, Some(&branch)) {
+                    if branch_of_sp(&sps[i].slug, Some(branch.as_str())) {
                         sp.origin = format!("@{branch}");
                         avisos.push_str(&format!("aviso: {} vem da worktree {branch}\n", sp.slug));
                         sps[i] = sp;
-                    } else {
+                    } else if warned.insert(sp.slug.clone()) {
                         avisos.push_str(&format!(
                             "aviso: slug {} em {} e em {} ({branch})\n",
                             sp.slug,
@@ -371,6 +388,28 @@ mod tests {
         let only = sps.iter().find(|s| s.slug == "only").expect("only");
         assert_eq!(only.origin, "@agent/list-only");
         assert!(sps.iter().any(|s| s.slug == "keep" && s.origin.is_empty()));
+    }
+
+    #[test]
+    fn list_all_warns_once_per_duplicated_slug() {
+        let r = repo("wt_warn_once");
+        std::fs::write(
+            r.main.join("knowledge/projects/demo/sp/TODO/dupw.md"),
+            sp_md("dupw", "TODO"),
+        )
+        .unwrap();
+        for (name, branch) in [("wtw1", "agent/other-a"), ("wtw2", "agent/other-b")] {
+            let wt = add_worktree(&r, name, branch);
+            std::fs::write(
+                wt.join("knowledge/projects/demo/sp/TODO/dupw.md"),
+                sp_md("dupw", "TODO"),
+            )
+            .unwrap();
+        }
+        let mut avisos = String::new();
+        let sps = list_all(&sp_root(&r.main), &mut avisos);
+        assert_eq!(sps.iter().filter(|s| s.slug == "dupw").count(), 1);
+        assert_eq!(avisos.matches("slug dupw ").count(), 1, "{avisos}");
     }
 
     fn filetime_touch(path: &Path, when: std::time::SystemTime) {

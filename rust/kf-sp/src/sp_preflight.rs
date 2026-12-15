@@ -2,7 +2,6 @@ use crate::kf_erros;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::absolute;
 use chrono::Local;
-use regex::Regex;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -128,23 +127,41 @@ fn valid_slug(slug: &str) -> bool {
         && !slug.chars().any(|c| matches!(c, '/' | '\\' | ':' | ' '))
 }
 
-fn base(slug: &str) -> String {
-    Regex::new(r"-\d{4}-\d{2}-\d{2}$")
-        .unwrap()
-        .replace(slug, "")
-        .into_owned()
+fn base(slug: &str) -> &str {
+    let b = slug.as_bytes();
+    let n = b.len();
+    if n < 11 {
+        return slug;
+    }
+    let tail = &b[n - 11..];
+    let ok = tail.iter().enumerate().all(|(i, c)| match i {
+        0 | 5 | 8 => *c == b'-',
+        _ => c.is_ascii_digit(),
+    });
+    if ok {
+        &slug[..n - 11]
+    } else {
+        slug
+    }
 }
 
 pub fn branch_of_sp(slug: &str, branch: Option<&str>) -> bool {
-    let Some(branch) = branch.filter(|b| !b.is_empty()) else {
+    let Some(rest) = branch
+        .filter(|b| !b.is_empty())
+        .and_then(|b| b.strip_prefix("agent/"))
+    else {
         return false;
     };
-    if branch == format!("agent/{slug}") {
+    if rest == slug {
         return true;
     }
-    Regex::new(&format!(r"^agent/{}(-\d+)?$", regex::escape(&base(slug))))
-        .unwrap()
-        .is_match(branch)
+    match rest.strip_prefix(base(slug)) {
+        Some("") => true,
+        Some(n) => n
+            .strip_prefix('-')
+            .is_some_and(|d| !d.is_empty() && d.bytes().all(|c| c.is_ascii_digit())),
+        None => false,
+    }
 }
 
 pub fn worktrees(repo: &Path) -> Vec<Worktree> {
@@ -398,7 +415,7 @@ fn tree_state(
         }
         let label = format!(
             "preflight-{}-{}",
-            slug.map_or_else(|| "wt".to_string(), base),
+            slug.map_or_else(|| "wt".to_string(), |s| base(s).to_string()),
             Local::now().format("%Y%m%d-%H%M%S")
         );
         problems.push(
@@ -769,6 +786,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use regex::Regex;
 
     struct Env {
         root: PathBuf,
@@ -1192,6 +1210,28 @@ mod tests {
         let e = env("shortpath");
         let p = diag_with(&e.repo, Some("y"), false, &all_tools, Some(10_000)).unwrap();
         assert_eq!(ecs(&p), ["EC-042"]);
+    }
+
+    #[test]
+    fn branch_of_sp_cost_does_not_scale_with_worktrees_times_sps() {
+        let slugs: Vec<String> = (0..1200)
+            .map(|i| format!("project-task-{i}-2026-12-15"))
+            .collect();
+        let start = std::time::Instant::now();
+        let mut hits = 0;
+        for _ in 0..18 {
+            for slug in &slugs {
+                if branch_of_sp(slug, Some("agent/foodlister-redesign-mockups-e-i")) {
+                    hits += 1;
+                }
+            }
+        }
+        assert_eq!(hits, 0);
+        assert!(
+            start.elapsed() < std::time::Duration::from_secs(1),
+            "branch_of_sp too slow: {:?}",
+            start.elapsed()
+        );
     }
 
     #[test]
