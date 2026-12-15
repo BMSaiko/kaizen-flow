@@ -11,6 +11,7 @@ use std::process::Command;
 pub const MAX_AGE_DAYS: f64 = 7.0;
 pub const DEFAULT_SLUG: &str = "conversa";
 pub const PI_ROLE: &str = "michi-exec";
+pub const CLAIMED_SUFFIX: &str = ".claimed";
 
 pub struct Stamp {
     pub file: String,
@@ -56,6 +57,17 @@ pub fn slugify(text: &str) -> String {
     }
 }
 
+fn is_handoff_file(p: &Path) -> bool {
+    match p.extension().and_then(|x| x.to_str()) {
+        Some("md") => true,
+        Some("claimed") => p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.ends_with(&format!(".md{CLAIMED_SUFFIX}"))),
+        _ => false,
+    }
+}
+
 pub fn cleanup(folder: &Path, keep: Option<&Path>, max_age_days: f64, now: f64) {
     let cutoff = now - max_age_days * 86400.0;
     let Ok(entries) = std::fs::read_dir(folder) else {
@@ -64,7 +76,7 @@ pub fn cleanup(folder: &Path, keep: Option<&Path>, max_age_days: f64, now: f64) 
     let keep = keep.and_then(|k| std::fs::canonicalize(k).ok());
     for e in entries.flatten() {
         let p = e.path();
-        if p.extension().and_then(|x| x.to_str()) != Some("md") {
+        if !is_handoff_file(&p) {
             continue;
         }
         if let (Some(k), Ok(c)) = (&keep, std::fs::canonicalize(&p)) {
@@ -120,7 +132,7 @@ pub fn check(path: &Path) -> Res<PathBuf> {
         .parent()
         .and_then(|p| p.file_name())
         .and_then(|n| n.to_str());
-    if path.extension().and_then(|x| x.to_str()) != Some("md") || parent != Some("handoffs") {
+    if !is_handoff_file(path) || parent != Some("handoffs") {
         return err(format!(
             "não é um ficheiro de handoff (esperado handoffs/*.md): {}",
             path.display()
@@ -132,12 +144,103 @@ pub fn check(path: &Path) -> Res<PathBuf> {
     Ok(path.to_path_buf())
 }
 
-pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
+pub fn claim(path: &Path, iso: &str) -> Res<PathBuf> {
+    let path = check(path)?;
+    let claimed = PathBuf::from(format!("{}{CLAIMED_SUFFIX}", path.display()));
+    std::fs::rename(&path, &claimed).map_err(|e| {
+        HandoffError(format!("claim falhou em {}: {e}", path.display()))
+    })?;
+    let bytes = std::fs::read(&claimed).map_err(|e| HandoffError(e.to_string()))?;
+    let mut text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
+    if let Some(pos) = text.find("\n---\n") {
+        text.insert_str(pos + 1, &format!("claimed: {iso}\n"));
+        std::fs::write(&claimed, text.as_bytes()).map_err(|e| HandoffError(e.to_string()))?;
+    }
+    Ok(claimed)
+}
+
+#[derive(Default)]
+pub struct VerifyReport {
+    pub checked: usize,
+    pub failures: Vec<String>,
+}
+
+pub fn verify_assertions(text: &str) -> Vec<String> {
+    let mut in_block = false;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if line.starts_with("## Verify") {
+            in_block = true;
+            continue;
+        }
+        if in_block && line.starts_with("## ") {
+            break;
+        }
+        if let Some(rest) = line.strip_prefix("- ") {
+            if in_block {
+                out.push(rest.trim().to_string());
+            }
+        }
+    }
+    out
+}
+
+pub fn run_assertion(a: &str) -> Result<(), String> {
+    if let Some(p) = a.strip_prefix("file: ") {
+        if Path::new(p.trim()).exists() {
+            Ok(())
+        } else {
+            Err(format!("file em falta: {}", p.trim()))
+        }
+    } else {
+        Err(format!("asserção desconhecida: {a}"))
+    }
+}
+
+pub fn verify(path: &Path) -> Res<VerifyReport> {
     let path = check(path)?;
     let bytes = std::fs::read(&path).map_err(|e| HandoffError(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
-    out(&text).map_err(|e| HandoffError(e.to_string()))?;
-    std::fs::remove_file(&path).map_err(|e| HandoffError(e.to_string()))
+    let assertions = verify_assertions(&text);
+    if assertions.is_empty() {
+        eprintln!(
+            "aviso: handoff sem bloco Verify (formato v1): {}",
+            path.display()
+        );
+        return Ok(VerifyReport::default());
+    }
+    let mut report = VerifyReport {
+        checked: assertions.len(),
+        failures: Vec::new(),
+    };
+    for a in &assertions {
+        if let Err(e) = run_assertion(a) {
+            report.failures.push(e);
+        }
+    }
+    Ok(report)
+}
+
+pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
+    let path = check(path)?;
+    let epoch = crate::tempo::agora();
+    let claimed = claim(&path, &crate::tempo::iso_z(epoch))?;
+    let bytes = std::fs::read(&claimed).map_err(|e| HandoffError(e.to_string()))?;
+    let text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
+    if let Err(e) = out(&text) {
+        let _ = std::fs::rename(&claimed, &path);
+        return Err(HandoffError(e.to_string()));
+    }
+    let report = verify(&claimed)?;
+    if !report.failures.is_empty() {
+        return err(format!(
+            "verify falhou ({} de {} asserções): {}",
+            report.failures.len(),
+            report.checked,
+            report.failures.join("; ")
+        ));
+    }
+    std::fs::remove_file(&claimed).map_err(|e| HandoffError(e.to_string()))
 }
 
 pub fn continuation_prompt(path: &str) -> String {
@@ -278,6 +381,8 @@ struct Args {
     write: bool,
     launch: Option<String>,
     consume: Option<String>,
+    claim: Option<String>,
+    verify: Option<String>,
     send: Option<String>,
     slug: String,
     file: Option<String>,
@@ -314,6 +419,14 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.consume = Some(value(&mut i, "--consume")?);
                 modes += 1;
             }
+            "--claim" => {
+                a.claim = Some(value(&mut i, "--claim")?);
+                modes += 1;
+            }
+            "--verify" => {
+                a.verify = Some(value(&mut i, "--verify")?);
+                modes += 1;
+            }
             "--send" => {
                 a.send = Some(value(&mut i, "--send")?);
                 modes += 1;
@@ -344,12 +457,12 @@ fn parse(args: &[String]) -> Result<Args, String> {
         i += 1;
     }
     if modes != 1 {
-        return Err("exactamente um de --write, --launch, --consume".into());
+        return Err("exactamente um de --write, --launch, --consume, --claim, --verify".into());
     }
     Ok(a)
 }
 
-pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file>";
+pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file>";
 
 fn now_epoch() -> f64 {
     std::time::SystemTime::now()
@@ -391,6 +504,27 @@ fn execute(a: Args) -> Res<()> {
         let path = write(&dir, &body, &a.slug, &stamp(epoch), &loops, now_epoch())?;
         println!("{}", path.display());
         return Ok(());
+    }
+    if let Some(p) = &a.claim {
+        let epoch = crate::tempo::agora();
+        let claimed = claim(Path::new(p), &crate::tempo::iso_z(epoch))?;
+        println!("{}", claimed.display());
+        return Ok(());
+    }
+    if let Some(p) = &a.verify {
+        let report = verify(Path::new(p))?;
+        if report.failures.is_empty() {
+            println!("verify ok: {} asserções", report.checked);
+            return Ok(());
+        }
+        for f in &report.failures {
+            eprintln!("verify: {f}");
+        }
+        return err(format!(
+            "verify falhou: {} de {} asserções",
+            report.failures.len(),
+            report.checked
+        ));
     }
     if let Some(p) = &a.consume {
         let mut out = |t: &str| {
@@ -666,15 +800,103 @@ mod tests {
     fn consume_prints_then_deletes() {
         let d = dir("consume").join("handoffs");
         let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = p.with_extension("md.claimed");
         let mut seen = Vec::new();
-        let pc = p.clone();
         consume(&p, &mut |t| {
-            seen.push((t.to_string(), pc.exists()));
+            seen.push((t.to_string(), claimed.exists()));
             Ok(())
         })
         .unwrap();
         assert!(seen[0].0.contains("**Próximo passo**") && seen[0].1);
+        assert!(!p.exists() && !claimed.exists());
+    }
+
+    #[test]
+    fn claim_renames_to_claimed_and_records_timestamp() {
+        let d = dir("claim").join("handoffs");
+        let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = claim(&p, "2026-10-18T09:05:00").unwrap();
+        assert_eq!(claimed.file_name().unwrap(), "2026-10-18-0905-z.md.claimed");
         assert!(!p.exists());
+        let text = std::fs::read_to_string(&claimed).unwrap();
+        assert!(text.contains("claimed: 2026-10-18T09:05:00"));
+    }
+
+    #[test]
+    fn claim_twice_fails_second() {
+        let d = dir("claim2").join("handoffs");
+        let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        claim(&p, "2026-10-18T09:05:00").unwrap();
+        let e = claim(&p, "2026-10-18T09:06:00").unwrap_err();
+        assert!(e.0.contains("claim"));
+    }
+
+    #[test]
+    fn claim_missing_file_fails() {
+        let d = dir("claim3").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(claim(&d.join("handoffs").join("nao.md"), "x").is_err());
+    }
+
+    #[test]
+    fn verify_passes_on_existing_file() {
+        let d = dir("verify1").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let target = d.join("alvo.md");
+        std::fs::write(&target, "x").unwrap();
+        let body = format!("{BODY}\n## Verify\n- file: {}\n", target.display());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.checked, 1);
+        assert!(report.failures.is_empty());
+    }
+
+    #[test]
+    fn verify_fails_on_missing_file() {
+        let d = dir("verify2").join("handoffs");
+        let body = format!("{BODY}\n## Verify\n- file: {}\n", d.join("nao.md").display());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+    }
+
+    #[test]
+    fn verify_v1_without_block_warns_and_passes() {
+        let d = dir("verify3").join("handoffs");
+        let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.checked, 0);
+        assert!(report.failures.is_empty());
+    }
+
+    #[test]
+    fn consume_claims_prints_verifies_and_deletes() {
+        let d = dir("consume2").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let target = d.join("alvo.md");
+        std::fs::write(&target, "x").unwrap();
+        let body = format!("{BODY}\n## Verify\n- file: {}\n", target.display());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = p.with_extension("md.claimed");
+        let mut seen = Vec::new();
+        consume(&p, &mut |t| {
+            seen.push(t.to_string());
+            Ok(())
+        })
+        .unwrap();
+        assert!(seen[0].contains("**Próximo passo**"));
+        assert!(!p.exists() && !claimed.exists());
+    }
+
+    #[test]
+    fn consume_verify_failure_keeps_claimed() {
+        let d = dir("consume3").join("handoffs");
+        let body = format!("{BODY}\n## Verify\n- file: {}\n", d.join("nao.md").display());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = p.with_extension("md.claimed");
+        let r = consume(&p, &mut |_| Ok(())).unwrap_err();
+        assert!(r.0.contains("verify"));
+        assert!(claimed.exists());
     }
 
     #[test]
