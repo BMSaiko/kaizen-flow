@@ -37,6 +37,7 @@ pub mod sp_find;
 pub mod sp_gates;
 pub mod sp_journal;
 pub mod sp_list;
+pub mod sp_locations;
 pub mod sp_metricas;
 pub mod sp_migrate;
 pub mod sp_new;

@@ -1,5 +1,5 @@
 use crate::frontmatter;
-use crate::sp_list::{collect, Sp};
+use crate::sp_list::Sp;
 use std::path::{Path, PathBuf};
 
 const STATES: [&str; 3] = ["TODO", "Doing", "Done"];
@@ -11,6 +11,7 @@ pub struct Resolved {
     pub status: String,
     pub repo_root: PathBuf,
     pub via_stub: bool,
+    pub warnings: Vec<String>,
 }
 
 struct Candidate {
@@ -104,13 +105,12 @@ fn scan_central(sp_root: &Path) -> Vec<Candidate> {
 }
 
 pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
-    let mut warnings = String::new();
-    let sps = collect(root, true, &mut warnings);
-    let vault_matches: Vec<&Sp> = sps.iter().filter(|s| s.slug == r).collect();
+    let (locations, warnings) = crate::sp_locations::find_sp(root, r);
     let central = scan_central(&sp_root());
     let central_matches: Vec<&Candidate> = central.iter().filter(|c| c.slug == r).collect();
 
-    if let Some(sp) = vault_matches.first() {
+    if let Some(loc) = locations.first() {
+        let sp = &loc.sp;
         if let Some(projeto) = repo_field(&sp.path) {
             let target = sp_root()
                 .join(&projeto)
@@ -128,6 +128,7 @@ pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
                 status: sp.status.clone(),
                 repo_root: code_root().join(projeto),
                 via_stub: true,
+                warnings,
             });
         }
         if let Some(c) = central_matches.first() {
@@ -143,6 +144,7 @@ pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
             status: sp.status.clone(),
             repo_root: root.to_path_buf(),
             via_stub: false,
+            warnings,
         });
     }
 
@@ -153,6 +155,7 @@ pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
             status: c.status.clone(),
             repo_root: code_root().join(&c.projeto),
             via_stub: false,
+            warnings,
         });
     }
 
@@ -234,6 +237,7 @@ fn sp_from_fm(
             projeto.to_string()
         },
         warning: String::new(),
+        origin: String::new(),
         parent: fm.texto("parent").to_string(),
         depends_on: frontmatter::parse_list(fm.get("depends_on")),
         kind: fm.texto("kind").to_string(),

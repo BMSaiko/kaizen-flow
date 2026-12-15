@@ -208,6 +208,7 @@ fn sp_de_json(v: &Json) -> Option<Sp> {
         created,
         project: campo("project"),
         warning: campo("warning"),
+        origin: campo("origin"),
         parent: campo("parent"),
         depends_on,
         kind: campo("kind"),
