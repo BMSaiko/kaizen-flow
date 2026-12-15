@@ -1,6 +1,6 @@
 ---
 name: preflight
-description: Pré-voo de git, worktree e ferramentas antes de correr um SP; lista cada problema com a correção segura. Usar com «/preflight», antes de arrancar ou retomar um SP, ou quando um arranque falha por ramo, worktree suja ou órfão.
+description: "Pré-voo de git, worktree e ferramentas antes de um SP; lista cada problema com a correção segura. Usar com «/preflight», ao arrancar ou retomar um SP, ou quando o arranque falha por ramo, worktree suja ou órfão."
 version: 1.0.0
 ---
 # preflight
@@ -30,4 +30,4 @@ Opções úteis: `--json` (saída para máquinas), `--sem-orfao` (não contar o 
 ## Proibições
 
 - Nunca apagar ficheiros, ramos ou worktrees: o preflight não apaga.
-- Nunca `--fix` sem mostrar ao {{userName}} cada comando que vai correr.
+- Nunca `--fix` sem mostrar ao BMS cada comando que vai correr.

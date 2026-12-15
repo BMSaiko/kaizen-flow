@@ -5,7 +5,7 @@
 | Flag | Preenche | Pergunta do grill |
 |---|---|---|
 | `--project`, `--slug`, `--priority P1\|P2\|P3` | frontmatter | prioridade (default P3) |
-| `--modo auto\|manual` | `modo:` (michi não repete a pergunta de arranque) | não perguntar: defeito `auto`; `--modo manual` só se o {{userName}} pedir |
+| `--modo auto\|manual` | `modo:` (michi não repete a pergunta de arranque) | não perguntar: defeito `auto`; `--modo manual` só se o BMS pedir |
 | `--permissoes all\|nenhuma\|commit,push,pr,merge` | `commit:`/`push:`/`pr:`/`merge:` | `AskUserQuestion` `multiSelect: true`, opções `all (commit+push+pr+merge)`, `commit`, `push`, `pr`, `merge`; recomendado = herdado (`michi-modo-auto.md` §Autorizações do SP); marcado = `auto`, resto = `nunca`; incoerente (merge sem pr, pr sem push, push sem commit) = erro; vault: pr/merge não se aplicam (SB sem PR) |
 | `--commit`, `--push`, `--pr auto\|pergunta\|nunca` | `commit:`/`push:`/`pr:` | sem `--permissoes`: defeito por destino (`michi-modo-auto.md` §Autorizações do SP); flag para `pergunta` |
 | `--restricoes "<texto>"` | `restricoes:` | pastas intocáveis, repos, ações externas |
@@ -71,7 +71,7 @@ Colar o corpo (ou passar como objetivo do `/michi`). A sessão nova salta grill 
 
 ## Onde guardar
 
-`kf sp-new` devolve `knowledge/projects/{{agentSlug}}/<projeto>/sp/TODO/<projeto>-<nome>-<YYYY-MM-DD>.md` (o slug é o nome do ficheiro sem `.md`; o nome curto recebe projeto e data). `<nome>`: minúsculas ascii, hífens, ≤48 caracteres. Done antigos (`<nome>-<data>.md`) continuam resolúveis. SPs fora do padrão: `kf sp-organize` (dry-run; `--apply` só com aprovação).
+`kf sp-new` devolve `<sp_root>/<projeto>/TODO/<projeto>-<nome>-<YYYY-MM-DD>.md` (projeto com repo: pasta central `~/.local/share/kaizen-flow/sps/`, com stub no vault em `knowledge/projects/heimdall/<projeto>/sp/`; sem repo: o vault; [[knowledge/infra/playbooks/sp-pasta-central|playbook]]; o slug é o nome do ficheiro sem `.md`; o nome curto recebe projeto e data). `<nome>`: minúsculas ascii, hífens, ≤48 caracteres. Done antigos (`<nome>-<data>.md`) continuam resolúveis. SPs fora do padrão: `kf sp-organize` (dry-run; `--apply` só com aprovação).
 
 ## Autor
-Entradas (semente do painel `kf sp-autor`, ou o principal se escreve direto numa sessão nova): slug, projeto, grill (`## Spec`), DR mini, flags (`--michi`/`@nível`: simples = tarefa mecânica, default = normal, complexo = refactor largo ou risco alto), regra «preencher 8 secções, §4 verificável, §7 concreto, validar». Resumo: `Caminhos:` / `Ordem e dependências:` / `michi_modelo:` por SP / `Dúvidas:`. Revisão: mesmas entradas com os caminhos e os ajustes do {{userName}}.
+Entradas (semente do painel `kf sp-autor`, ou o principal se escreve direto numa sessão nova): slug, projeto, grill (`## Spec`), DR mini, flags (`--michi`/`@nível`: simples = tarefa mecânica, default = normal, complexo = refactor largo ou risco alto), regra «preencher 8 secções, §4 verificável, §7 concreto, validar». Resumo: `Caminhos:` / `Ordem e dependências:` / `michi_modelo:` por SP / `Dúvidas:`. Revisão: mesmas entradas com os caminhos e os ajustes do BMS.
