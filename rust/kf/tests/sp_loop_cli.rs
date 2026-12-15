@@ -26,6 +26,7 @@ struct Env {
     root: tempfile::TempDir,
     state: tempfile::TempDir,
     loops: tempfile::TempDir,
+    central: tempfile::TempDir,
 }
 
 impl Env {
@@ -34,6 +35,7 @@ impl Env {
             root: tempfile::tempdir().unwrap(),
             state: tempfile::tempdir().unwrap(),
             loops: tempfile::tempdir().unwrap(),
+            central: tempfile::tempdir().unwrap(),
         };
         write_sp(e.root.path(), "TODO", "a", "");
         write_sp(e.root.path(), "TODO", "b", "depends_on: [a]\n");
@@ -55,6 +57,7 @@ impl Env {
             .env_remove("KF_PI_TICK_CMD")
             .env_remove("HERDR_PANE_ID")
             .env("SB_LOOPS_DIR", self.loops.path())
+            .env("KF_SP_ROOT", self.central.path())
             .arg("sp-loop")
             .args(args)
             .arg("--root")
