@@ -59,7 +59,7 @@ fn repo_catalog_no_run_text_reports_full_coverage() {
         "{out}"
     );
     assert!(
-        out.contains("UC: 37/37 cobertos (1.00) · limiar 1.00 · ok\n"),
+        out.contains("UC: 38/38 cobertos (1.00) · limiar 1.00 · ok\n"),
         "{out}"
     );
 }
