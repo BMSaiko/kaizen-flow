@@ -133,7 +133,7 @@ fn foreign_owner(id: &str) -> bool {
     let sid = current_session();
     match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
         Some(data) => {
-            !crate::loops::sem_dono(&data)
+            !crate::loops::ownerless(&data)
                 && !crate::loops::e_dono(&data, sid.as_deref(), None)
         }
         None => false,
@@ -144,7 +144,7 @@ fn owns_guard(id: &str) -> bool {
     let sid = current_session();
     match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
         Some(data) => {
-            crate::loops::sem_dono(&data) || crate::loops::e_dono(&data, sid.as_deref(), None)
+            crate::loops::ownerless(&data) || crate::loops::e_dono(&data, sid.as_deref(), None)
         }
         None => false,
     }
@@ -686,7 +686,7 @@ mod worktree_tests {
 }
 
 #[cfg(test)]
-mod dono_tests {
+mod owner_tests {
     use super::*;
     use crate::json::Json;
     use std::sync::Mutex;
@@ -729,17 +729,7 @@ mod dono_tests {
     }
 
     #[test]
-    fn guard_sem_dono_nao_bloqueia_tick() {
-        let dir = tempfile::tempdir().unwrap();
-        with_env(dir.path(), Some("s1"), Some("p1"), || {
-            write_guard("t1", 4_000_000_000, &[]);
-            assert!(!foreign_owner("t1"));
-            assert!(owns_guard("t1"));
-        });
-    }
-
-    #[test]
-    fn guard_de_outro_sessao_continua_estrangeiro() {
+    fn other_session_guard_stays_foreign() {
         let dir = tempfile::tempdir().unwrap();
         with_env(dir.path(), Some("s1"), None, || {
             write_guard(
@@ -753,7 +743,7 @@ mod dono_tests {
     }
 
     #[test]
-    fn env_owner_fallback_para_pi_session_id() {
+    fn env_owner_falls_back_to_pi_session_id() {
         let dir = tempfile::tempdir().unwrap();
         with_env(dir.path(), None, Some("p1"), || {
             let owner = ls::env_owner();
@@ -763,7 +753,7 @@ mod dono_tests {
     }
 
     #[test]
-    fn env_owner_prefere_claude_session_id() {
+    fn env_owner_prefers_claude_session_id() {
         let dir = tempfile::tempdir().unwrap();
         with_env(dir.path(), Some("c1"), Some("p1"), || {
             let owner = ls::env_owner();
@@ -773,7 +763,7 @@ mod dono_tests {
     }
 
     #[test]
-    fn arm_guard_regista_dono_pi_sem_claude() {
+    fn arm_guard_registers_pi_owner_without_claude() {
         let dir = tempfile::tempdir().unwrap();
         with_env(dir.path(), None, Some("p1"), || {
             arm_guard("t3");
@@ -784,7 +774,7 @@ mod dono_tests {
     }
 
     #[test]
-    fn guard_sem_dono_e_tratado_por_todas_as_sessoes() {
+    fn ownerless_guard_is_treated_by_every_session() {
         let dir = tempfile::tempdir().unwrap();
         with_env(dir.path(), Some("s1"), Some("p1"), || {
             write_guard("t4", 4_000_000_000, &[]);

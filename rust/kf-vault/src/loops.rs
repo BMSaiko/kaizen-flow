@@ -73,7 +73,7 @@ pub fn session_id() -> Option<String> {
         .find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
 }
 
-pub fn sem_dono(dados: &Json) -> bool {
+pub fn ownerless(dados: &Json) -> bool {
     let sem_sessao = dados
         .get("sessao")
         .and_then(Json::as_str)
