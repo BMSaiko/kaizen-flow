@@ -15,18 +15,18 @@ effort: low
 
 | # | Fase | Skill / comando | Gate de saída | Decide |
 |---|---|---|---|---|
-| 1 | Grill (DR antes, por defeito) | `/grill-me` | decisões alinhadas; SP de 8 secções salta 1-2 | {{userName}} |
+| 1 | Grill (DR antes, por defeito) | `/grill-me` | decisões alinhadas; SP de 8 secções salta 1-2 | BMS |
 | 2 | Deep Research | `/dr` | síntese de 1 ecrã | agente |
-| 3 | Deep Planning (TDD) | `/dp` | auditoria por fase + pattern-fit; sign-off | {{userName}} |
+| 3 | Deep Planning (TDD) | `/dp` | auditoria por fase + pattern-fit; sign-off | BMS |
 | 4 | Deep Acting | `/da` | prova por fase + `/reflect fase` | agente |
 | 5 | Gates | `kf sp-gates` | cada comando com RC; falha = corrigir e repetir tudo | agente |
-| 6 | Auditoria | `/auditar` (rapido/normal) | sem achados abertos (ou decisão do {{userName}}) | agente / {{userName}} |
-| 7 | Review | `/auditar` ciclo (`kf sp-revisor`, revisor independente) | APROVADO; ESCALAR após 3 iterações | agente / {{userName}} |
+| 6 | Auditoria | `/auditar` (rapido/normal) | sem achados abertos (ou decisão do BMS) | agente / BMS |
+| 7 | Review | `/auditar` ciclo (`kf sp-revisor`, revisor independente) | APROVADO; ESCALAR após 3 iterações | agente / BMS |
 | 8 | Docs | `references/michi-docs.md` | README/MOC/CHANGELOG ou skip justificado; prova em `## Docs` | agente |
 | 9 | Ship | `/kf-ship` (inclui `/pr-fase`) | PR + CI verde; merge só se o método e `merge:` permitirem | agente |
 | 10 | Report | `/report` (`kf sp-report`) | 5 secções; «Dificuldades» preenchida | agente |
-| 11 | Reflect | `/reflect final` | A/B/C proposto; o {{userName}} aplica | {{userName}} |
-| 12 | Commit | `/commit-msg` → `/commit` | `COMMIT_*.md` aprovado | {{userName}} |
+| 11 | Reflect | `/reflect final` | A/B/C proposto; o BMS aplica | BMS |
+| 12 | Commit | `/commit-msg` → `/commit` | `COMMIT_*.md` aprovado | BMS |
 
 Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carrega; o hook `kf skill-fase-aviso` avisa). **2b Spike** (só com `spike: incerto`): `michi-orquestracao.md`, `michi-spike.md`.
 
@@ -34,23 +34,21 @@ Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carr
 
 ## Arranque
 
-0. Após handoff/`/new`: se `kf sp-loop status` mostra um loop a correr, `kf sp-loop resume` primeiro (volta a ser dona do guard) e seguir o SP que indicar, sem perguntas.
-1. `kf sp-estado <slug>`, pré-voo e ler `perfil`/`max_tentativas`/`parar_se`. SP vazio = Grill; correr o Arranque todo e a «sessão suja» (`michi-orquestracao.md`) antes da fase 1. «SP não encontrado»: ramo atrás de `master` → `git merge master` e repetir.
-2. **Obrigatório, sem `skip`:** SP em TODO: `kf sp-move <slug> --start` no checkout principal move o SP e as mães para Doing em `master`, comita (só o SP) e faz push ANTES de criar a worktree (senão ficam ocultos); falha de commit/push = parar, sem worktree. Só depois `kf sb-worktree ensure <slug>` se existir (senão `git worktree add`); editar pelo caminho absoluto da worktree; `merge` + `clean` só no fecho com o SP em Done.
-3. `kf tab-title <slug>` e seguir nesta sessão, sem `Agent`. Painel só com `--painel`. Em painel ou `--handed`: não relançar.
-3b. SP novo em auto: `kf sp-aprovar <slug> --verificar`; rc 1 = por aprovar: recusar e dar a instrução (`kf sp-resumo`, «sim» do user, `kf sp-aprovar`).
-4. Modo: `--auto` ou `modo: auto` no frontmatter = sem `AskUserQuestion` (`modo: manual` = sem auto, sem pergunta); sem nenhum, perguntar «com/sem auto».
-   Se o `sp-estado` diz `execução: por escolher` (SP-mãe com filhos), mesmo em `modo: manual`, `AskUserQuestion` «sequencial ou paralelo?» (sem defeito) e gravar antes de lançar: `kf sp-execucao <slug> sequencial|paralelo`; com `execucao:` preenchido, não perguntar. Depois `kf sp-handoff --spawn <slug>...` (um painel por SP, máx. `--max`).
+0. Após handoff/`/new`: `kf sp-loop resume` se houver loop a correr; seguir o SP que indicar, sem perguntas.
+1. `kf sp-estado <slug>` + pré-voo; ler `perfil`/`max_tentativas`/`parar_se`. SP vazio = Grill; «não encontrado»: `git merge master` e repetir.
+2. SP em TODO: `kf sp-move <slug> --start` (comita + push em `master` ANTES da worktree); só depois `kf sb-worktree ensure <slug>`; editar pelo caminho absoluto da worktree.
+3. `kf tab-title <slug>`; seguir nesta sessão, sem `Agent`; painel só com `--painel` (em painel ou `--handed`: não relançar). 3b. SP novo em auto: `kf sp-aprovar <slug> --verificar` (rc 1 = recusar e instruir).
+4. Modo: `--auto`/`modo: auto` = sem perguntas; `modo: manual` = sem auto; sem nenhum, perguntar «com/sem auto». Mãe com `execução: por escolher`: perguntar «sequencial ou paralelo?» e gravar `kf sp-execucao`; depois `kf sp-handoff --spawn` (um painel por SP).
 5. Checkpoint: `kf michi-checkpoint save|restore` antes da DA e na paragem por gate.
-6. Journal: em cada fase `kf sp-journal inicio --slug <slug> --fase <fase> --passo <fase>` e no fim `fim` (`estado` só lê; a retoma é do resume-orfaos).
+6. Journal: em cada fase `kf sp-journal inicio|fim --slug <slug> --fase <fase> --passo <fase>`.
 
-Hooks, sessão suja, handoff, painéis: `michi-orquestracao.md`.
+Hooks, sessão suja, handoff, painéis, detalhe dos passos: `michi-orquestracao.md`.
 
 ## Regras transversais
 
 - **Prova por fase** de entrega antes de fechar e do handoff, em `proofs/` (`kf sp-prova`; `michi-prova.md`).
 - **Reflect por fase** em `## Reflect` do SP; **final** antes de propor o commit (skill `reflect`).
-- **Pushback do {{userName}}** («está errado»): recomeçar na fase a montante, por defeito Grill (`michi-orquestracao.md`).
+- **Pushback do BMS** («está errado»): recomeçar na fase a montante, por defeito Grill (`michi-orquestracao.md`).
 - **Commit/push/merge**: regra única em `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.
 - **Vários SPs em sequência**: `kf sp-loop start --sps a,b|--program <slug>|--count N`; o hook Stop `kf sp-loop check` mantém o loop até todos em Done (sem perguntas; falha: `kf sp-loop fail <slug> --reason`).
 - **Passagem de sessão num SP**: só `sp-handoff` (nunca `/handoff`/`/new` à mão), com `Reflect <fase>` já em `## Reflect` do SP; com `sp-loop` ativo, `kf loop-handoff --loop sp-loop` (grava o handoff pendente e liberta os hooks Stop).
