@@ -33,7 +33,8 @@ fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
 
 pub fn sp_root_with(repo: &Path, root: &Path, slug: &str, project: &str) -> PathBuf {
     let here = kf_sp::sp_find::collect_with_central(root);
-    if !kf_sp::sp_find::find(&here, slug, project).is_empty() {
+    let hits = kf_sp::sp_find::find(&here, slug, project);
+    if !hits.is_empty() && hits.iter().all(|s| s.origin.is_empty()) {
         return root.to_path_buf();
     }
     let listing = git_text(repo, &["worktree", "list", "--porcelain"]).unwrap_or_default();
