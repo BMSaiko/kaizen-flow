@@ -164,7 +164,7 @@ fn agent_claim(env: &Env, slug: &str, target: &str) -> Res<()> {
     }
 }
 
-fn resolve(_root: &Path, slug: &str, target: &str, project: Option<&str>) -> Res<(Sp, Vec<Sp>)> {
+fn resolve(slug: &str, target: &str, project: Option<&str>) -> Res<(Sp, Vec<Sp>)> {
     let mut matches: Vec<Sp> = kf_sp::sp_resolve::central_sps()
         .into_iter()
         .filter(|s| s.slug == slug)
@@ -269,7 +269,7 @@ fn record_metrics(env: &Env, dst: &Path) -> String {
     }
 }
 
-pub fn sync_program_ready(_root: &Path, child_path: &Path) -> Res<Option<(Option<Sp>, String)>> {
+pub fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, String)>> {
     let child_path = std::fs::canonicalize(child_path).unwrap_or_else(|_| child_path.to_path_buf());
     let sps = kf_sp::sp_resolve::central_sps();
     let Some(child) = sps
@@ -358,7 +358,7 @@ pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<
     let Some(target) = dest_folder(dest) else {
         return Err(format!("destino inválido '{dest}' (todo|doing|done)"));
     };
-    let (sp, dups) = resolve(&env.root, slug, target, project)?;
+    let (sp, dups) = resolve(slug, target, project)?;
     remove_dups(&sp, &dups)?;
     if sp.status == target {
         return Ok(format!(
@@ -402,7 +402,7 @@ pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<
     std::fs::write(&dst, new_raw).map_err(|e| e.to_string())?;
     let proofs = move_proofs(&sp, &dst)?;
     if !sp.parent.is_empty() {
-        let _ = sync_program_ready(&env.root, &dst);
+        let _ = sync_program_ready(&dst);
     }
     if target == "Done" {
         agent_claim(env, slug, target)?;
@@ -428,7 +428,7 @@ pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<
     ))
 }
 
-fn find_exact(_root: &Path, slug: &str, project: &str) -> Res<Sp> {
+fn find_exact(slug: &str, project: &str) -> Res<Sp> {
     kf_sp::sp_resolve::central_sps()
         .into_iter()
         .find(|s| s.slug == slug && s.project == project)
@@ -461,7 +461,7 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
     if child.parent.is_empty() {
         return Ok(out.join("\n"));
     }
-    let (ready, line) = match sync_program_ready(&env.root, &child.path)? {
+    let (ready, line) = match sync_program_ready(&child.path)? {
         Some(r) => r,
         None => return Ok(out.join("\n")),
     };
@@ -476,8 +476,8 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
         )),
         (Some(r), None) => {
             out.push(move_sp(env, &r.slug, "doing", Some(&child.project))?);
-            let opened = find_exact(&env.root, &r.slug, &child.project)?;
-            let _ = sync_program_ready(&env.root, &opened.path)?;
+            let opened = find_exact(&r.slug, &child.project)?;
+            let _ = sync_program_ready(&opened.path)?;
             out.push(format!("/michi {}", opened.path.display()));
         }
         (None, _) => out.push(line),
@@ -522,13 +522,13 @@ pub fn start(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
         }
     }
     if !kid.parent.is_empty() {
-        let opened = find_exact(&env.root, slug, &kid.project)?;
-        let _ = sync_program_ready(&env.root, &opened.path)?;
+        let opened = find_exact(slug, &kid.project)?;
+        let _ = sync_program_ready(&opened.path)?;
     }
     Ok(out.join("\n"))
 }
 
-pub fn close_warnings(_root: &Path, slug: &str, project: &str) -> Vec<String> {
+pub fn close_warnings(slug: &str, project: &str) -> Vec<String> {
     let sps = kf_sp::sp_resolve::central_sps();
     let found = find(&sps, slug, project);
     if found.len() != 1 {
@@ -714,7 +714,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return match start(&env, &slug, project) {
             Ok(out) => {
                 let mut err: Vec<String> = diff;
-                err.extend(close_warnings(&env.root, &slug, project.unwrap_or("")));
+                err.extend(close_warnings(&slug, project.unwrap_or("")));
                 (
                     format!("{out}\n"),
                     err.iter().map(|l| format!("{l}\n")).collect(),

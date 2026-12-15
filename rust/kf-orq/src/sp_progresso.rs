@@ -286,8 +286,8 @@ pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<(
     std::fs::write(path, lines.concat()).map_err(|e| e.to_string())
 }
 
-pub fn sync_program(root: &Path, child_path: &Path) -> Res<Option<String>> {
-    Ok(sync_program_ready(root, child_path)?.map(|(_, line)| line))
+pub fn sync_program(child_path: &Path) -> Res<Option<String>> {
+    Ok(sync_program_ready(child_path)?.map(|(_, line)| line))
 }
 
 pub fn require_doing(path: &Path) -> Res<()> {

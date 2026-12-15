@@ -405,11 +405,11 @@ fn next_step_sibling_and_last_child() {
     let d = tmp("next");
     make_sp(&d, "Doing", "a", "", "parent: m\n", "");
     make_sp(&d, "TODO", "b", "", "parent: m\ndepends_on: [a]\n", "");
-    let n = next_step(&d, "a", "demo", false);
+    let n = next_step("a", "demo", false);
     assert!(n.starts_with("PRÓXIMO FILHO: b"), "{n}");
     std::fs::remove_file(d.join("central/demo/TODO/b.md")).unwrap();
     make_sp(&d, "Done", "b", "", "parent: m\n", "");
-    let n = next_step(&d, "a", "demo", false);
+    let n = next_step("a", "demo", false);
     assert!(n.starts_with("ÚLTIMO FILHO: fechar a mãe m"), "{n}");
 }
 
@@ -418,8 +418,8 @@ fn next_step_without_parent_and_in_queue() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("nextq");
     make_sp(&d, "Doing", "a", "", "", "");
-    assert!(next_step(&d, "a", "demo", false).is_empty());
-    assert!(next_step(&d, "a", "demo", true).starts_with("FILA:"));
+    assert!(next_step("a", "demo", false).is_empty());
+    assert!(next_step("a", "demo", true).starts_with("FILA:"));
 }
 
 #[test]

@@ -287,7 +287,7 @@ fn close_warnings_list_what_is_missing() {
     let d = tmp("warn");
     make_sp(&d, "atlas/TODO", "abc", "TODO", "atlas", "x\n");
     std::env::set_var("KF_SP_ROOT", d.join("central"));
-    let w = close_warnings(&d, "abc", "");
+    let w = close_warnings("abc", "");
     assert!(w.iter().any(|l| l.contains("gates:")) && w.iter().any(|l| l.contains("## Decisões")));
     let path = d.join("central/atlas/TODO/xyz.md");
     std::fs::write(
@@ -295,7 +295,7 @@ fn close_warnings_list_what_is_missing() {
         "---\nstatus: TODO\nslug: xyz\nproject: atlas\ngates:\n  - cmd: true\n---\n## Decisões\n",
     )
     .unwrap();
-    assert!(close_warnings(&d, "xyz", "").is_empty());
+    assert!(close_warnings("xyz", "").is_empty());
 }
 
 #[test]

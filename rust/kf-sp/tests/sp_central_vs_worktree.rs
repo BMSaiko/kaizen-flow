@@ -116,6 +116,30 @@ fn copia_central_mais_recente_ganha_sobre_worktree_obsoleta() {
 }
 
 #[test]
+fn slug_repetido_entre_projetos_mantem_ambas_as_copias() {
+    let f = fixtures();
+    let slug = "slug-comum-2026-12-15";
+    let local = f.base.join("sp/TODO").join(format!("{slug}.md"));
+    std::fs::write(&local, sp_md(slug, "TODO")).unwrap();
+    touch(&local, SystemTime::UNIX_EPOCH + Duration::from_secs(1000));
+
+    let central = central_dir(&f, "outro", "Doing").join(format!("{slug}.md"));
+    std::fs::write(
+        &central,
+        format!("---\nstatus: Doing\nslug: {slug}\nproject: outro\n---\n# {slug}\n"),
+    )
+    .unwrap();
+    touch(&central, SystemTime::UNIX_EPOCH + Duration::from_secs(9000));
+
+    let sps = collect_with_central(&f.base);
+    let found = find(&sps, slug, "");
+    assert_eq!(found.len(), 2);
+    let paths: Vec<&Path> = found.iter().map(|s| s.path.as_path()).collect();
+    assert!(paths.contains(&local.as_path()), "copia local perdeu-se");
+    assert!(paths.contains(&central.as_path()), "copia central perdeu-se");
+}
+
+#[test]
 fn worktree_com_ramo_do_slug_mantem_se_copia_mais_nova() {
     let f = fixtures();
     let slug = "trabalho-activo-2026-12-15";

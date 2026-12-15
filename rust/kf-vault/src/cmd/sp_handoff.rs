@@ -407,7 +407,7 @@ fn execute(a: Args) -> Res<u8> {
         }
         println!("progresso registado em {target}");
         if let Some(next) =
-            sp_progresso::sync_program(&sp_root, Path::new(target)).map_err(string_err)?
+            sp_progresso::sync_program(Path::new(target)).map_err(string_err)?
         {
             println!("{next}");
         }

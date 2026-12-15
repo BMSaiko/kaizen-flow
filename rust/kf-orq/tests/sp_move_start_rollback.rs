@@ -20,7 +20,6 @@ fn git(dir: &Path, args: &[&str]) -> String {
 }
 
 struct Setup {
-    base: PathBuf,
     repo: PathBuf,
     central: PathBuf,
 }
@@ -53,7 +52,7 @@ fn setup(name: &str) -> Setup {
         &repo,
         &["worktree", "add", "-q", "-b", "agent/abc", wt.to_str().unwrap()],
     );
-    Setup { base, repo, central }
+    Setup { repo, central }
 }
 
 fn make_central_sp(central: &Path, folder: &str) -> PathBuf {

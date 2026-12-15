@@ -296,7 +296,7 @@ pub fn mother_children(sps: &[Sp], kid: &Sp) -> Vec<String> {
         .collect()
 }
 
-pub fn next_step(_root: &Path, slug: &str, project: &str, queue: bool) -> String {
+pub fn next_step(slug: &str, project: &str, queue: bool) -> String {
     if queue {
         return format!("FILA: {slug} feito; só reportar e fechar, o driver lança o seguinte");
     }
@@ -616,7 +616,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         lines.extend(clear_state(&slug, &refs));
     }
     if !o.next {
-        let n = next_step(root, &slug, &sp.project, queue);
+        let n = next_step(&slug, &sp.project, queue);
         if !n.is_empty() {
             lines.push(n);
         }
