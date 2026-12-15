@@ -92,6 +92,7 @@ pub struct Sp {
     pub created: Option<Data>,
     pub project: String,
     pub warning: String,
+    pub origin: String,
     pub parent: String,
     pub depends_on: Vec<String>,
     pub kind: String,
@@ -215,6 +216,7 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
                 "-".to_string()
             },
             warning: warning.to_string(),
+            origin: String::new(),
             parent: fm.texto("parent").to_string(),
             depends_on: parse_list(fm.get("depends_on")),
             kind: fm.texto("kind").to_string(),
@@ -225,11 +227,10 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
 }
 
 fn collect_all(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> {
-    let mut sps = crate::sp_find::collect_with_central(root);
+    let mut sps = crate::sp_find::collect_with_central_avisos(root, avisos);
     if !incluir_done {
         sps.retain(|s| s.status != "Done");
     }
-    let _ = avisos;
     sps
 }
 
@@ -283,7 +284,7 @@ fn render(sps: &[Sp], idx: &[usize], hoje: Data) -> String {
         vec![["#", "Estado", "Prio", "Criado", "Projeto", "Slug"].map(String::from)];
     for (i, &k) in idx.iter().enumerate() {
         let sp = &sps[k];
-        let slug = format!("{} {}", sp.slug, sp.warning);
+        let slug = format!("{} {} {}", sp.slug, sp.warning, sp.origin);
         rows.push([
             (i + 1).to_string(),
             sp.status.clone(),
@@ -984,6 +985,7 @@ fn sps_json(sps: &[Sp]) -> String {
                 "created": s.created.map(|d| format!("{:04}-{:02}-{:02}", d.0, d.1, d.2)),
                 "project": s.project,
                 "warning": s.warning,
+                "origin": s.origin,
                 "parent": s.parent,
                 "depends_on": s.depends_on,
                 "kind": s.kind,
@@ -1037,6 +1039,7 @@ mod tests {
             created: criado,
             project: "p".into(),
             warning: String::new(),
+            origin: String::new(),
             parent: String::new(),
             depends_on: vec![],
             kind: String::new(),

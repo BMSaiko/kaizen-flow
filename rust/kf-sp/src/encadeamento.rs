@@ -309,6 +309,7 @@ mod tests {
             created: None,
             project: "kaizenflow".into(),
             warning: String::new(),
+            origin: String::new(),
             parent: parent.into(),
             depends_on: deps.iter().map(|s| s.to_string()).collect(),
             kind: String::new(),

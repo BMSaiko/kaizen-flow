@@ -1,4 +1,4 @@
-use crate::sp_list::{collect, Sp};
+use crate::sp_list::Sp;
 use regex::Regex;
 use std::path::{Path, PathBuf};
 
@@ -69,9 +69,7 @@ pub struct Located {
     pub slug: String,
 }
 
-pub fn collect_with_central(base: &Path) -> Vec<Sp> {
-    let mut warnings = String::new();
-    let mut sps = collect(base, true, &mut warnings);
+fn stubs_and_central(mut sps: Vec<Sp>) -> Vec<Sp> {
     for sp in sps.iter_mut() {
         if let Some(real) = crate::sp_resolve::stub_real(&sp.path, &sp.status, &sp.slug) {
             if let Some(fresh) =
@@ -91,6 +89,22 @@ pub fn collect_with_central(base: &Path) -> Vec<Sp> {
             .filter(|c| !vault_slugs.contains(&c.slug)),
     );
     sps
+}
+
+pub fn collect_with_central_avisos(base: &Path, avisos: &mut String) -> Vec<Sp> {
+    let sps = crate::sp_locations::list_all(base, avisos);
+    stubs_and_central(sps)
+}
+
+pub fn collect_local(base: &Path) -> Vec<Sp> {
+    let mut avisos = String::new();
+    let sps = crate::sp_list::collect(base, true, &mut avisos);
+    stubs_and_central(sps)
+}
+
+pub fn collect_with_central(base: &Path) -> Vec<Sp> {
+    let mut avisos = String::new();
+    collect_with_central_avisos(base, &mut avisos)
 }
 
 pub fn locate(root: &Path, r: &str) -> Located {
