@@ -486,16 +486,7 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
     Ok(out.join("\n"))
 }
 
-pub fn start(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
-    let proj = project.unwrap_or("");
-    let sps = all_sps(&env.root);
-    let Some(kid) = sps
-        .iter()
-        .find(|s| s.slug == slug && (proj.is_empty() || s.project == proj))
-        .cloned()
-    else {
-        return move_sp(env, slug, "doing", project);
-    };
+fn chain_of(sps: &[Sp], kid: &Sp) -> Vec<Sp> {
     let mut chain = vec![kid.clone()];
     let mut seen = vec![kid.slug.clone()];
     let mut cur = kid.clone();
@@ -511,6 +502,20 @@ pub fn start(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
         chain.push(next.clone());
         cur = next;
     }
+    chain
+}
+
+pub fn start(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
+    let proj = project.unwrap_or("");
+    let sps = all_sps(&env.root);
+    let Some(kid) = sps
+        .iter()
+        .find(|s| s.slug == slug && (proj.is_empty() || s.project == proj))
+        .cloned()
+    else {
+        return move_sp(env, slug, "doing", project);
+    };
+    let chain = chain_of(&sps, &kid);
     let mut out = Vec::new();
     for sp in chain.iter().rev() {
         if sp.status == "TODO" || sp.slug == kid.slug && sp.project == kid.project {
@@ -731,6 +736,84 @@ fn git_ok(repo: &Path, args: &[&str]) -> bool {
         .is_ok_and(|o| o.status.success())
 }
 
+struct SpSnap {
+    path: PathBuf,
+    bytes: Vec<u8>,
+    proofs: Vec<(PathBuf, Vec<u8>)>,
+}
+
+fn snapshot_chain(root: &Path, slug: &str) -> Vec<SpSnap> {
+    let sps = all_sps(root);
+    let Some(kid) = sps.iter().find(|s| s.slug == slug).cloned() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for sp in chain_of(&sps, &kid) {
+        let Ok(bytes) = std::fs::read(&sp.path) else {
+            continue;
+        };
+        let path = std::fs::canonicalize(&sp.path).unwrap_or_else(|_| sp.path.clone());
+        let mut proofs = Vec::new();
+        if let Some(dir) = sp.path.parent() {
+            let proofs_dir = dir.join("proofs");
+            let prefix = format!("{}-", sp.slug);
+            if let Ok(rd) = std::fs::read_dir(&proofs_dir) {
+                for e in rd.flatten() {
+                    let p = e.path();
+                    if p.file_name()
+                        .is_some_and(|n| n.to_string_lossy().starts_with(&prefix))
+                    {
+                        if let Ok(b) = std::fs::read(&p) {
+                            proofs.push((p, b));
+                        }
+                    }
+                }
+            }
+        }
+        out.push(SpSnap { path, bytes, proofs });
+    }
+    out
+}
+
+fn rollback(snaps: &[SpSnap], moved: &[(&PathBuf, &PathBuf)]) {
+    for s in snaps {
+        let new = moved
+            .iter()
+            .find(|(o, _)| *o == &s.path)
+            .map(|(_, n)| n.clone());
+        if let Some(new) = &new {
+            let _ = std::fs::remove_file(new);
+            let dst_dir = new
+                .parent()
+                .unwrap_or(Path::new("."))
+                .join("proofs");
+            for (old, _) in &s.proofs {
+                let cur = dst_dir.join(old.file_name().unwrap_or_default());
+                let _ = std::fs::remove_file(cur);
+            }
+        }
+        if let Some(parent) = s.path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(&s.path, &s.bytes);
+        for (old, bytes) in &s.proofs {
+            if let Some(parent) = old.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(old, bytes);
+        }
+    }
+}
+
+fn unstage(repo: &Path, paths: &[String]) {
+    if paths.is_empty() {
+        return;
+    }
+    let mut args: Vec<&str> = vec!["reset", "-q", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    let _ = Command::new("git").arg("-C").arg(repo).args(&args).output();
+}
+
 fn doing_in_master(env: &Env, slug: &str, args: &[String]) -> Option<i32> {
     if !args.iter().any(|a| a == "--start") || !worktree_of(&env.repo, slug).1 {
         return None;
@@ -739,10 +822,8 @@ fn doing_in_master(env: &Env, slug: &str, args: &[String]) -> Option<i32> {
     if before.get(slug).map(|(_, s)| s.as_str()) != Some("TODO") {
         return None;
     }
-    if let Err(e) = start(env, slug, None) {
-        eprintln!("erro: não foi possível mover '{slug}' para Doing em master: {e}");
-        return Some(2);
-    }
+    let snapshot = snapshot_chain(&env.root, slug);
+    let moved_result = start(env, slug, None);
     let after = state_map(&env.root);
     let base = std::fs::canonicalize(&env.repo).unwrap_or_else(|_| env.repo.clone());
     let moved: Vec<(&PathBuf, &PathBuf)> = before
@@ -754,12 +835,19 @@ fn doing_in_master(env: &Env, slug: &str, args: &[String]) -> Option<i32> {
                 .map(|(n, _)| (old, n))
         })
         .collect();
+    if let Err(e) = moved_result {
+        rollback(&snapshot, &moved);
+        eprintln!(
+            "erro: não foi possível mover '{slug}' para Doing em master: {e}; SP revertido para o estado anterior"
+        );
+        return Some(2);
+    }
     let rel = |p: &Path| {
         p.strip_prefix(&base)
+            .ok()
             .map(|r| r.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_default()
     };
-    let mut news: Vec<String> = moved.iter().map(|(_, n)| rel(n)).collect();
+    let mut news: Vec<String> = moved.iter().filter_map(|(_, n)| rel(n)).collect();
     news.sort();
     let mut all: Vec<String> = news
         .iter()
@@ -767,20 +855,31 @@ fn doing_in_master(env: &Env, slug: &str, args: &[String]) -> Option<i32> {
         .chain(
             moved
                 .iter()
-                .map(|(o, _)| rel(o))
+                .filter_map(|(o, _)| rel(o))
                 .filter(|p| git_ok(&env.repo, &["cat-file", "-e", &format!("HEAD:{p}")])),
         )
         .collect();
     all.sort();
     all.dedup();
-    let msg = format!("vault: SP {slug} para Doing");
-    let mut add: Vec<&str> = vec!["add", "-A", "--"];
-    add.extend(news.iter().map(String::as_str));
-    let mut commit: Vec<&str> = vec!["commit", "-q", "-m", &msg, "--"];
-    commit.extend(all.iter().map(String::as_str));
-    if !(git_ok(&env.repo, &add) && git_ok(&env.repo, &commit)) {
-        eprintln!("erro: commit do SP '{slug}' em Doing falhou em master; worktree não criada (SP movido, por commitar)");
-        return Some(2);
+    let mut committed = false;
+    if !news.is_empty() {
+        let msg = format!("vault: SP {slug} para Doing");
+        let mut add: Vec<&str> = vec!["add", "-A", "--"];
+        add.extend(news.iter().map(String::as_str));
+        let mut commit: Vec<&str> = vec!["commit", "-q", "-m", &msg, "--"];
+        commit.extend(all.iter().map(String::as_str));
+        if !(git_ok(&env.repo, &add) && git_ok(&env.repo, &commit)) {
+            unstage(&env.repo, &all);
+            rollback(&snapshot, &moved);
+            eprintln!(
+                "erro: commit do SP '{slug}' em Doing falhou em master; SP revertido para TODO; worktree não criada. Passo seguinte: criar a worktree primeiro (kf sb-worktree ensure {slug}) ou mover o SP para lá"
+            );
+            return Some(2);
+        }
+        committed = true;
+    }
+    if !committed {
+        return None;
     }
     let push = Command::new("git")
         .arg("-C")
