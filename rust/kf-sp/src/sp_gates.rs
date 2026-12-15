@@ -382,6 +382,9 @@ pub fn run_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
         }
     }
     if let Some(path) = cache_path {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
         let _ = std::fs::write(path, dump_cache(&cache));
     }
     results
@@ -861,11 +864,18 @@ fn options() -> Vec<Opt> {
 }
 
 pub fn run(args: &[String]) -> Out {
-    run_in(
-        args,
-        &[repo_root()],
-        &repo_root().join(".sp-gates-cache.json"),
-    )
+    run_in(args, &[repo_root()], &cache_file_for(&repo_root()))
+}
+
+pub fn cache_file_for(root: &Path) -> PathBuf {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir);
+    let digest = Sha256::digest(root.to_string_lossy().as_bytes());
+    let id: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
+    base.join("kf").join(format!("sp-gates-{id}.json"))
 }
 
 pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
@@ -995,5 +1005,18 @@ mod native_gate_tests {
             detect_gates(tmp.path()),
             vec!["kf context-budget".to_string(), "sb test-fast".to_string()]
         );
+    }
+
+    #[test]
+    fn cache_file_lives_outside_the_repo_and_is_stable_per_root() {
+        let a = super::cache_file_for(std::path::Path::new("/tmp/repo-a"));
+        let b = super::cache_file_for(std::path::Path::new("/tmp/repo-b"));
+        assert_eq!(
+            a,
+            super::cache_file_for(std::path::Path::new("/tmp/repo-a"))
+        );
+        assert_ne!(a, b);
+        assert!(!a.starts_with("/tmp/repo-a"));
+        assert!(a.to_string_lossy().contains("/kf/sp-gates-"));
     }
 }
