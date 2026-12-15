@@ -24,9 +24,7 @@ struct Fixtures {
 }
 
 fn sp_md(slug: &str, status: &str) -> String {
-    format!(
-        "---\nstatus: {status}\nslug: {slug}\nproject: demo\n---\n# {slug}\n"
-    )
+    format!("---\nstatus: {status}\nslug: {slug}\nproject: demo\n---\n# {slug}\n")
 }
 
 fn git(dir: &Path, args: &[&str]) {
@@ -86,11 +84,7 @@ fn add_worktree(f: &Fixtures, name: &str, branch: &str) -> PathBuf {
 }
 
 fn central_dir(f: &Fixtures, project: &str, state: &str) -> PathBuf {
-    let dir = f
-        ._tmp_central
-        .path()
-        .join(project)
-        .join(state);
+    let dir = f._tmp_central.path().join(project).join(state);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -138,7 +132,10 @@ fn slug_repetido_entre_projetos_mantem_ambas_as_copias() {
     assert_eq!(found.len(), 2);
     let paths: Vec<&Path> = found.iter().map(|s| s.path.as_path()).collect();
     assert!(paths.contains(&local.as_path()), "copia local perdeu-se");
-    assert!(paths.contains(&central.as_path()), "copia central perdeu-se");
+    assert!(
+        paths.contains(&central.as_path()),
+        "copia central perdeu-se"
+    );
 }
 
 #[test]

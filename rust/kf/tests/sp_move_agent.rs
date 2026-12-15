@@ -101,7 +101,17 @@ fn doing_claims_done_releases_and_other_agent_is_refused() {
     assert_eq!(std::fs::read_to_string(&lock).unwrap().trim(), "w1");
     let (err, rc) = kf(&central, &w1, &["sp-move", "--root", &r1, "abc", "todo"]);
     assert_eq!(rc, 0, "{err}");
-    let (err, rc) = kf(&central, &w2, &["sp-move", "--root", &w2.display().to_string(), "abc", "doing"]);
+    let (err, rc) = kf(
+        &central,
+        &w2,
+        &[
+            "sp-move",
+            "--root",
+            &w2.display().to_string(),
+            "abc",
+            "doing",
+        ],
+    );
     assert_eq!(rc, 1);
     assert!(err.contains("já reclamado por 'w1'"), "{err}");
     let (err, rc) = kf(&central, &w1, &["sp-move", "--root", &r1, "abc", "done"]);
@@ -132,7 +142,13 @@ fn explicit_root_is_ignored_for_resolution() {
     let (err, rc) = kf(
         &central,
         &main,
-        &["sp-move", "--root", &decoy.display().to_string(), "abc", "doing"],
+        &[
+            "sp-move",
+            "--root",
+            &decoy.display().to_string(),
+            "abc",
+            "doing",
+        ],
     );
     assert_eq!(rc, 0, "{err}");
     assert!(
@@ -148,7 +164,13 @@ fn doing_outside_a_worktree_needs_no_claim() {
     let (err, rc) = kf(
         &central,
         &main,
-        &["sp-move", "--root", &main.display().to_string(), "abc", "doing"],
+        &[
+            "sp-move",
+            "--root",
+            &main.display().to_string(),
+            "abc",
+            "doing",
+        ],
     );
     assert_eq!(rc, 0, "{err}");
     assert!(!main.join(".git/sb-claims/abc.lock").exists());
