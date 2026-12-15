@@ -1620,4 +1620,54 @@ mod tests {
         assert_eq!(report.failures.len(), 1);
         assert!(report.failures[0].contains("malformada"));
     }
+
+    const SP_FIXTURE: &str = "---\nstatus: Doing\nslug: fixture-x\n---\n# SP\n\n## Progresso (sessão 2026-12-15)\n\n- Fase: da\n\n## Último passo\n\nfez A\n\n## Reflect\n\nReflect da: ok\n";
+
+    #[test]
+    fn precompact_body_builds_v2_from_sp() {
+        let d = dir("pc1");
+        let sp = d.join("fixture-x.md");
+        std::fs::write(&sp, SP_FIXTURE).unwrap();
+        let body = precompact_body(SP_FIXTURE, &sp);
+        assert!(body.contains("**SP**: fixture-x"));
+        assert!(body.contains("**Fase**: da"));
+        assert!(body.contains("**Próximo comando**: kf sp-estado fixture-x"));
+        assert!(body.contains("**Jobs em fundo**: nenhum"));
+        assert!(body.contains("fez A"));
+        assert!(body.contains("## Verify"));
+        assert!(body.contains(&format!("- file: {}", sp.display())));
+        validate_v2(&body).unwrap();
+    }
+
+    #[test]
+    fn precompact_body_without_progresso_uses_placeholder() {
+        let d = dir("pc2");
+        let sp = d.join("fixture-y.md");
+        std::fs::write(&sp, "---\nstatus: Doing\n---\n# SP\n").unwrap();
+        let body = precompact_body("---\nstatus: Doing\n---\n# SP\n", &sp);
+        assert!(body.contains("(sem progresso registado)"));
+        validate_v2(&body).unwrap();
+    }
+
+    #[test]
+    fn precompact_run_fixture_writes_v2_handoff() {
+        let d = dir("pc3");
+        let sp_dir = d.join("x").join("sp").join("kaizenflow").join("Doing");
+        std::fs::create_dir_all(&sp_dir).unwrap();
+        let sp = sp_dir.join("fixture-x.md");
+        std::fs::write(&sp, SP_FIXTURE).unwrap();
+        let handoffs = d.join("handoffs");
+        let path = precompact_run(&d, Some("fixture-x"), &handoffs).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("format: 2"));
+        assert!(text.contains("**SP**: fixture-x"));
+        assert!(text.contains("## Verify"));
+        assert_eq!(path.file_stem().unwrap().to_string_lossy().contains("fixture-x"), true);
+    }
+
+    #[test]
+    fn parse_accepts_precompact_mode() {
+        let a = parse(&["--precompact".into()]).unwrap();
+        assert!(a.precompact);
+    }
 }
