@@ -4,6 +4,7 @@ use crate::modelos;
 use crate::root;
 use kf_config as config;
 use kf_orq::sp_progresso;
+use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,6 +13,39 @@ pub const MAX_AGE_DAYS: f64 = 7.0;
 pub const DEFAULT_SLUG: &str = "conversa";
 pub const PI_ROLE: &str = "michi-exec";
 pub const CLAIMED_SUFFIX: &str = ".claimed";
+pub const FORMAT_V2_LINE: &str = "format: 2";
+
+fn rx(pattern: &str) -> Regex {
+    Regex::new(pattern).expect("fixed regex is valid")
+}
+
+pub fn has_verify_block(body: &str) -> bool {
+    body.lines().any(|l| l.starts_with("## Verify"))
+}
+
+pub fn validate_v2(body: &str) -> Res<()> {
+    let required: [(&str, &str); 4] = [
+        ("SP", r"(?im)^\s*[-*]?\s*\**\s*SP\**\s*:\s*\S"),
+        ("Fase", r"(?im)^\s*[-*]?\s*\**\s*Fase\**\s*:\s*\S"),
+        (
+            "Próximo comando",
+            r"(?im)^\s*[-*]?\s*\**\s*Próximo (?:comando|passo)\**\s*:\s*\S",
+        ),
+        (
+            "Jobs em fundo",
+            r"(?im)^\s*[-*]?\s*\**\s*Jobs em fundo\**\s*:\s*\S",
+        ),
+    ];
+    for (name, pattern) in required {
+        if !rx(pattern).is_match(body) {
+            return err(format!("handoff v2 sem o campo obrigatório {name}"));
+        }
+    }
+    if verify_assertions(body).is_empty() {
+        return err("handoff v2 sem bloco ## Verify com asserções");
+    }
+    Ok(())
+}
 
 pub struct Stamp {
     pub file: String,
@@ -112,7 +146,12 @@ pub fn write(
     std::fs::create_dir_all(folder).map_err(|e| HandoffError(e.to_string()))?;
     let slug = slugify(slug);
     let path = folder.join(format!("{}-{slug}.md", st.file));
-    let head = format!("---\ntype: handoff\ncreated: {}\n---\n", st.iso);
+    let format = if has_verify_block(body) {
+        format!("{FORMAT_V2_LINE}\n")
+    } else {
+        String::new()
+    };
+    let head = format!("---\ntype: handoff\ncreated: {}\n{format}---\n", st.iso);
     let clean = body.replace("\r\n", "\n");
     let mut text = format!(
         "{head}# Handoff {} ({slug})\n\n{}\n",
@@ -147,9 +186,8 @@ pub fn check(path: &Path) -> Res<PathBuf> {
 pub fn claim(path: &Path, iso: &str) -> Res<PathBuf> {
     let path = check(path)?;
     let claimed = PathBuf::from(format!("{}{CLAIMED_SUFFIX}", path.display()));
-    std::fs::rename(&path, &claimed).map_err(|e| {
-        HandoffError(format!("claim falhou em {}: {e}", path.display()))
-    })?;
+    std::fs::rename(&path, &claimed)
+        .map_err(|e| HandoffError(format!("claim falhou em {}: {e}", path.display())))?;
     let bytes = std::fs::read(&claimed).map_err(|e| HandoffError(e.to_string()))?;
     let mut text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
     if let Some(pos) = text.find("\n---\n") {
@@ -498,6 +536,7 @@ fn execute(a: Args) -> Res<()> {
             .as_deref()
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+        validate_v2(&body)?;
         let epoch = crate::tempo::agora();
         let loops = loop_state::handoff_block(None, epoch, None);
         let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
@@ -629,6 +668,8 @@ mod tests {
 
     const BODY: &str = "**Feito**\n- a\n\n**Por fazer**\n- b\n\n**Próximo passo**\nc\n";
 
+    const BODY_V2: &str = "**SP**: kaizenflow-x\n**Fase**: da\n**Próximo comando**: cargo test\n**Jobs em fundo**: nenhum\n\n**Estado**\n- a\n\n## Verify\n- file: /tmp/x\n";
+
     fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("kf-ho-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -723,17 +764,17 @@ mod tests {
     #[test]
     fn write_rejects_long_handoff() {
         let d = dir("long");
-        let body = "linha\n".repeat(46);
+        let body = "linha\n".repeat(61);
         let e = write(&d.join("handoffs"), &body, "z", &st("x"), "", now_epoch()).unwrap_err();
         assert!(e.0.contains("linhas"));
     }
 
     #[test]
-    fn write_accepts_45_lines_and_rejects_copied_section() {
+    fn write_accepts_60_lines_and_rejects_copied_section() {
         let d = dir("lines");
         write(
             &d.join("h"),
-            &"linha\n".repeat(45),
+            &"linha\n".repeat(60),
             "z",
             &st("x"),
             "",
@@ -854,7 +895,10 @@ mod tests {
     #[test]
     fn verify_fails_on_missing_file() {
         let d = dir("verify2").join("handoffs");
-        let body = format!("{BODY}\n## Verify\n- file: {}\n", d.join("nao.md").display());
+        let body = format!(
+            "{BODY}\n## Verify\n- file: {}\n",
+            d.join("nao.md").display()
+        );
         let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
         let report = verify(&p).unwrap();
         assert_eq!(report.failures.len(), 1);
@@ -891,7 +935,10 @@ mod tests {
     #[test]
     fn consume_verify_failure_keeps_claimed() {
         let d = dir("consume3").join("handoffs");
-        let body = format!("{BODY}\n## Verify\n- file: {}\n", d.join("nao.md").display());
+        let body = format!(
+            "{BODY}\n## Verify\n- file: {}\n",
+            d.join("nao.md").display()
+        );
         let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
         let claimed = p.with_extension("md.claimed");
         let r = consume(&p, &mut |_| Ok(())).unwrap_err();
@@ -1167,5 +1214,113 @@ mod tests {
     fn write_requires_file() {
         let a = parse(&["--write".into()]).unwrap();
         assert!(execute(a).unwrap_err().0.contains("--write exige --file"));
+    }
+
+    #[test]
+    fn write_v2_body_emits_format_2_frontmatter() {
+        let d = dir("fmt2");
+        let p = write(
+            &d.join("handoffs"),
+            BODY_V2,
+            "z",
+            &st("2026-10-18-0905"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(text.contains("format: 2"));
+    }
+
+    #[test]
+    fn write_v1_body_has_no_format_key() {
+        let d = dir("fmt1");
+        let p = write(
+            &d.join("handoffs"),
+            BODY,
+            "z",
+            &st("2026-10-18-0905"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(&p).unwrap();
+        let head: String = text.lines().take(6).collect::<Vec<_>>().join("\n");
+        assert!(!head.contains("format:"));
+    }
+
+    #[test]
+    fn validate_v2_accepts_complete_body() {
+        validate_v2(BODY_V2).unwrap();
+    }
+
+    #[test]
+    fn validate_v2_accepts_proximo_passo_alias() {
+        let body = BODY_V2.replace("**Próximo comando**", "**Próximo passo**");
+        validate_v2(&body).unwrap();
+    }
+
+    #[test]
+    fn validate_v2_rejects_missing_fields() {
+        for (label, drop) in [
+            ("SP", "**SP**: kaizenflow-x\n"),
+            ("Fase", "**Fase**: da\n"),
+            ("Próximo", "**Próximo comando**: cargo test\n"),
+            ("Jobs", "**Jobs em fundo**: nenhum\n"),
+        ] {
+            let body = BODY_V2.replace(drop, "");
+            let e = validate_v2(&body).unwrap_err();
+            assert!(e.0.contains(label), "esperado {label}: {}", e.0);
+        }
+    }
+
+    #[test]
+    fn validate_v2_rejects_missing_verify_block() {
+        let body = BODY_V2.replace("- file: /tmp/x\n", "");
+        let e = validate_v2(&body).unwrap_err();
+        assert!(e.0.contains("Verify"));
+    }
+
+    #[test]
+    fn validate_v2_accepts_jobs_with_pid_and_log() {
+        let body = BODY_V2.replace(
+            "**Jobs em fundo**: nenhum",
+            "**Jobs em fundo**: pid=4242 log=/tmp/job.log",
+        );
+        validate_v2(&body).unwrap();
+    }
+
+    #[test]
+    fn cli_write_rejects_v1_body() {
+        let d = dir("cliwrite");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY).unwrap();
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            d.join("handoffs").display().to_string(),
+        ])
+        .unwrap();
+        let e = execute(a).unwrap_err();
+        assert!(e.0.contains("v2") || e.0.contains("obrigatório"));
+        assert!(!d.join("handoffs").join("x").exists());
+    }
+
+    #[test]
+    fn cli_write_accepts_v2_body() {
+        let d = dir("cliwrite2");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY_V2).unwrap();
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            d.join("handoffs").display().to_string(),
+        ])
+        .unwrap();
+        execute(a).unwrap();
     }
 }

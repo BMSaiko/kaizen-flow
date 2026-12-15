@@ -9,7 +9,7 @@ use regex::Regex;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub const MAX_BODY_LINES: usize = 45;
+pub const MAX_BODY_LINES: usize = 60;
 
 type Res<T> = Result<T, String>;
 
