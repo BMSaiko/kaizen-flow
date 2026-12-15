@@ -21,7 +21,7 @@ impl Env {
             loops: tempfile::tempdir().unwrap(),
             scratch: tempfile::tempdir().unwrap(),
         };
-        let dir = e.root.path().join("proj/sp/TODO");
+        let dir = e.root.path().join("proj/TODO");
         fs::create_dir_all(&dir).unwrap();
         fs::write(
             dir.join("a.md"),
@@ -41,6 +41,7 @@ impl Env {
             .env_remove("KF_WT_REDIRECT")
             .env_remove("KF_BIN")
             .env_remove("CLAUDE_CONTEXT_LIMIT")
+            .env("KF_SP_ROOT", self.root.path())
             .env("SB_LOOPS_DIR", self.loops.path())
             .env("TMPDIR", self.scratch.path())
             .arg(program);

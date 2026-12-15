@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 fn write_sp(root: &Path, folder: &str, slug: &str, extra: &str) {
-    let dir = root.join("proj").join("sp").join(folder);
+    let dir = root.join("proj").join(folder);
     fs::create_dir_all(&dir).unwrap();
     let text = format!(
         "---\nstatus: {folder}\nslug: {slug}\nproject: proj\npriority: P2\ncreated: 2026-12-01T00:00:00Z\n{extra}---\n# {slug}\n"
@@ -12,8 +12,8 @@ fn write_sp(root: &Path, folder: &str, slug: &str, extra: &str) {
 }
 
 fn close(root: &Path, slug: &str) {
-    let from = root.join("proj/sp/TODO").join(format!("{slug}.md"));
-    let dir = root.join("proj/sp/Done");
+    let from = root.join("proj/TODO").join(format!("{slug}.md"));
+    let dir = root.join("proj/Done");
     fs::create_dir_all(&dir).unwrap();
     let text = fs::read_to_string(&from)
         .unwrap()
@@ -37,9 +37,9 @@ impl Env {
             loops: tempfile::tempdir().unwrap(),
             central: tempfile::tempdir().unwrap(),
         };
-        write_sp(e.root.path(), "TODO", "a", "");
-        write_sp(e.root.path(), "TODO", "b", "depends_on: [a]\n");
-        write_sp(e.root.path(), "TODO", "c", "");
+        write_sp(e.central.path(), "TODO", "a", "");
+        write_sp(e.central.path(), "TODO", "b", "depends_on: [a]\n");
+        write_sp(e.central.path(), "TODO", "c", "");
         e
     }
 
@@ -94,14 +94,14 @@ fn loop_ends_only_when_every_selected_sp_is_done() {
     assert!(err(&c).contains("next SP is"));
     assert!(err(&c).contains("cabal"));
 
-    close(e.root.path(), "a");
-    close(e.root.path(), "c");
+    close(e.central.path(), "a");
+    close(e.central.path(), "c");
     let c = e.run(&["check"]);
     assert_eq!(rc(&c), 2);
     assert!(err(&c).contains("next SP is b"));
     assert_eq!(out(&e.run(&["next"])).trim(), "RUN b");
 
-    close(e.root.path(), "b");
+    close(e.central.path(), "b");
     let c = e.run(&["check"]);
     assert_eq!(rc(&c), 0, "{}", err(&c));
     assert!(err(&c).contains("complete"));
@@ -182,12 +182,12 @@ fn check_without_state_is_silent_and_allows_stop() {
 #[test]
 fn program_selection_runs_children_before_mother() {
     let e = Env::new();
-    write_sp(e.root.path(), "TODO", "m", "kind: program\n");
-    write_sp(e.root.path(), "TODO", "k1", "parent: m\n");
+    write_sp(e.central.path(), "TODO", "m", "kind: program\n");
+    write_sp(e.central.path(), "TODO", "k1", "parent: m\n");
     let s = e.run(&["start", "--program", "m"]);
     assert_eq!(rc(&s), 0, "{}", err(&s));
     assert!(out(&s).contains("RUN k1"));
-    close(e.root.path(), "k1");
+    close(e.central.path(), "k1");
     assert_eq!(out(&e.run(&["next"])).trim(), "RUN m");
 }
 
@@ -218,7 +218,7 @@ fn handoff_to_new_session_keeps_state_and_reclaims_the_guard() {
     assert!(ask_block(&e, "session-a").contains("deny"));
     assert!(!ask_block(&e, "session-b").contains("deny"));
 
-    close(e.root.path(), "a");
+    close(e.central.path(), "a");
     let r = e.run_as(&["resume"], "session-b");
     assert_eq!(rc(&r), 0, "{}", err(&r));
     assert!(!out(&r).contains("RUN a"));
@@ -382,7 +382,7 @@ fn stop_and_done_release_claims() {
         out(&with_id(&e, "y", "session-b", &["next"])).trim(),
         "RUN a"
     );
-    close(e.root.path(), "a");
+    close(e.central.path(), "a");
     assert_eq!(
         out(&with_id(&e, "y", "session-b", &["next"])).trim(),
         "RUN c"
@@ -404,12 +404,12 @@ fn stop_after_all_done_settles_to_complete() {
         out(&with_id(&e, "x", "session-a", &["next"])).trim(),
         "RUN a"
     );
-    close(e.root.path(), "a");
+    close(e.central.path(), "a");
     assert_eq!(
         out(&with_id(&e, "x", "session-a", &["next"])).trim(),
         "RUN c"
     );
-    close(e.root.path(), "c");
+    close(e.central.path(), "c");
     let s = with_id(&e, "x", "session-a", &["stop"]);
     assert_eq!(rc(&s), 0);
     assert_eq!(out(&s).trim(), "sp-loop complete");
@@ -422,7 +422,7 @@ fn stop_with_pending_sps_still_stops() {
         rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a,c"])),
         0
     );
-    close(e.root.path(), "a");
+    close(e.central.path(), "a");
     let s = with_id(&e, "x", "session-a", &["stop"]);
     assert_eq!(rc(&s), 0);
     assert_eq!(out(&s).trim(), "sp-loop stopped");

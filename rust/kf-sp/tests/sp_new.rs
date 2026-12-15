@@ -1,11 +1,10 @@
 use chrono::NaiveDate;
 use kf_sp::sp_new::{create, Auth, NewSp, Perfil};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("kf-sp-new-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(d.join("atlas/sp/TODO")).unwrap();
+fn tmp(name: &str) -> kf_test::env_guard::CentralRoot {
+    let d = kf_test::env_guard::CentralRoot::new(name);
+    std::fs::create_dir_all(d.join("atlas/TODO")).unwrap();
     d
 }
 
@@ -24,7 +23,7 @@ fn golden(name: &str) -> String {
 fn minimal_sp_matches_python_bytes() {
     let root = tmp("min");
     let path = create(&NewSp::new(&root, "atlas", "abc", "P2", today())).unwrap();
-    assert_eq!(path, root.join("atlas/sp/TODO/abc.md"));
+    assert_eq!(path, root.join("atlas/TODO/abc.md"));
     assert_eq!(
         std::fs::read_to_string(path).unwrap(),
         golden("sp_new_minimal.md")
@@ -123,7 +122,7 @@ fn explicit_flags_win_and_downgrade_derived() {
 }
 
 fn todo_empty(root: &Path) -> bool {
-    std::fs::read_dir(root.join("atlas/sp/TODO"))
+    std::fs::read_dir(root.join("atlas/TODO"))
         .unwrap()
         .next()
         .is_none()
@@ -176,9 +175,8 @@ fn perfil_goes_to_frontmatter() {
     n.gates = strs(&["npm test"]);
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
     assert!(text.contains("perfil: autonomo\nmax_tentativas: 2\nparar_se: [gate-falha, custo]\n"));
-    let plain = tmp("noperfil");
     let text = std::fs::read_to_string(
-        create(&NewSp::new(&plain, "atlas", "abc", "P2", today())).unwrap(),
+        create(&NewSp::new(&root, "atlas", "abd", "P2", today())).unwrap(),
     )
     .unwrap();
     assert!(!text.contains("perfil") && !text.contains("parar_se"));
@@ -225,6 +223,7 @@ fn escopo_goes_to_frontmatter_and_invalid_is_refused() {
     n.fora_de_escopo = strs(&["code/old/**"]);
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
     assert!(text.contains("escopo: [code/**, scripts/x.py]\nfora_de_escopo: [code/old/**]\n"));
+    drop(root);
     let cases: Vec<(Vec<&str>, Vec<&str>)> = vec![
         (vec!["../x"], vec![]),
         (vec![""], vec![]),
@@ -249,6 +248,7 @@ fn permitir_and_decisoes_are_written_and_forbidden_is_refused() {
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
     assert!(text.contains("\npermitir: npm test; python -I scripts/x.py\n"));
     assert!(text.contains("## Decisões\n\n- usar A\n- sem B"));
+    drop(root);
     for (i, bad) in ["git push --force", "a\nb"].into_iter().enumerate() {
         let root = tmp(&format!("badpermitir{i}"));
         let mut n = NewSp::new(&root, "atlas", "p", "P2", today());
@@ -270,6 +270,7 @@ fn ui_origem_michi_and_modo_are_validated() {
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
     assert!(text.contains("modo: auto\nmichi_modelo: complexo\nui: sim\norigem: sp-x\n"));
     assert!(text.contains("## Esboço"));
+    drop(root);
     for (i, (michi, modo)) in [("raro", "manual"), ("default", "talvez")]
         .into_iter()
         .enumerate()
@@ -293,7 +294,7 @@ fn kids(v: &[(&str, &[&str])]) -> Vec<(String, Vec<String>)> {
     v.iter().map(|(n, d)| (n.to_string(), strs(d))).collect()
 }
 
-fn program(name: &str) -> PathBuf {
+fn program(name: &str) -> kf_test::env_guard::CentralRoot {
     let root = tmp(name);
     let base = NewSp::new(&root, "atlas", PROG, "P2", today());
     create_program(&base, &kids(&[(A, &[])]), &Default::default()).unwrap();
@@ -301,7 +302,7 @@ fn program(name: &str) -> PathBuf {
 }
 
 fn mother_children(root: &Path) -> String {
-    let text = std::fs::read_to_string(root.join(format!("atlas/sp/TODO/{PROG}.md"))).unwrap();
+    let text = std::fs::read_to_string(root.join(format!("atlas/TODO/{PROG}.md"))).unwrap();
     text.split("---\n")
         .nth(1)
         .unwrap()
@@ -378,7 +379,7 @@ fn program_refuses_bad_children_without_creating() {
         create_program(&base, &kids(&[("a", &[]), ("b", &[])]), &Default::default()).unwrap_err();
     assert!(e.contains("já existe"), "{e}");
     assert_eq!(
-        std::fs::read_dir(root.join("atlas/sp/TODO"))
+        std::fs::read_dir(root.join("atlas/TODO"))
             .unwrap()
             .count(),
         1
@@ -412,8 +413,9 @@ fn link_parent_appends_once_and_keeps_crlf() {
     assert_eq!(c.matches(&format!("slug: {B}")).count(), 1);
     assert_eq!(c, format!("  - slug: {A}\n    depends_on: []\n    state: TODO\n  - slug: {B}\n    depends_on: [{A}]\n    state: TODO\n"));
 
+    drop(root);
     let root = program("crlf");
-    let mother = root.join(format!("atlas/sp/TODO/{PROG}.md"));
+    let mother = root.join(format!("atlas/TODO/{PROG}.md"));
     let crlf = std::fs::read_to_string(&mother)
         .unwrap()
         .replace("\r\n", "\n")

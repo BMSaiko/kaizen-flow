@@ -20,7 +20,7 @@ fn progresso_resolve_slug_repetido_entre_projetos_lista_ambos() {
     let dir = tmp("resolve");
     std::env::set_var("KF_SP_ROOT", dir.join("central"));
 
-    let vault = dir.join("knowledge/projects/alfa/sp/TODO");
+    let vault = dir.join("central/alfa/TODO");
     std::fs::create_dir_all(&vault).unwrap();
     std::fs::write(vault.join("dup.md"), sp_md("dup", "alfa")).unwrap();
 

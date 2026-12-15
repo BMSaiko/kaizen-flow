@@ -1,5 +1,5 @@
 use kf_sp::sp_resumo::run;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const GOAL: &str = "Fazer do nascimento do SP o único portão humano.";
 
@@ -9,15 +9,12 @@ fn body(goal: &str) -> String {
     )
 }
 
-fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("kf-sp-resumo-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn tmp(name: &str) -> kf_test::env_guard::CentralRoot {
+    kf_test::env_guard::CentralRoot::new(name)
 }
 
 fn write(root: &Path, slug: &str, extra: &str, text: &str, folder: &str, parent: &str, kind: &str) {
-    let dir = root.join("proj").join("sp").join(folder);
+    let dir = root.join("proj").join(folder);
     std::fs::create_dir_all(&dir).unwrap();
     let mut fm = vec![
         "---".to_string(),

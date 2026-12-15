@@ -1,11 +1,10 @@
 use kf_sp::encadeamento::run;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-fn root(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("kf-chain-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
+fn root(name: &str) -> kf_test::env_guard::CentralRoot {
+    let d = kf_test::env_guard::CentralRoot::new(name);
     for s in ["TODO", "Doing", "Done"] {
-        std::fs::create_dir_all(d.join("proj").join("sp").join(s)).unwrap();
+        std::fs::create_dir_all(d.join("proj").join(s)).unwrap();
     }
     d
 }
@@ -25,10 +24,7 @@ fn put(root: &Path, status: &str, slug: &str, parent: &str, deps: &str) {
         "---\nstatus: {status}\npriority: P3\nupdated: 2026-12-10\nproject: proj\nslug: {slug}\n{kind_line}{parent_line}depends_on: [{deps}]\n---\n# {slug}\n"
     );
     std::fs::write(
-        root.join("proj")
-            .join("sp")
-            .join(status)
-            .join(format!("{slug}.md")),
+        root.join("proj").join(status).join(format!("{slug}.md")),
         text,
     )
     .unwrap();
@@ -45,18 +41,17 @@ fn close(root: &Path, slug: &str) -> (String, String, i32) {
 
 fn at(root: &Path, status: &str, slug: &str) -> bool {
     root.join("proj")
-        .join("sp")
         .join(status)
         .join(format!("{slug}.md"))
         .exists()
 }
 
 fn move_to_done(root: &Path, slug: &str) {
-    let from = root.join("proj/sp/Doing").join(format!("{slug}.md"));
+    let from = root.join("proj/Doing").join(format!("{slug}.md"));
     let text = std::fs::read_to_string(&from)
         .unwrap()
         .replace("status: Doing", "status: Done");
-    std::fs::write(root.join("proj/sp/Done").join(format!("{slug}.md")), text).unwrap();
+    std::fs::write(root.join("proj/Done").join(format!("{slug}.md")), text).unwrap();
     std::fs::remove_file(from).unwrap();
 }
 
@@ -72,7 +67,7 @@ fn uc_037_chain_launches_next_child_then_closes_parent() {
     assert_eq!(rc, 0);
     assert!(out.contains("PRÓXIMO: b → Doing"), "{out}");
     assert!(at(&r, "Doing", "b") && !at(&r, "TODO", "b") && at(&r, "TODO", "c"));
-    assert!(std::fs::read_to_string(r.join("proj/sp/Doing/b.md"))
+    assert!(std::fs::read_to_string(r.join("proj/Doing/b.md"))
         .unwrap()
         .contains("status: Doing"));
 
