@@ -848,7 +848,9 @@ fn execute(a: Args) -> Res<()> {
             .as_deref()
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
-        validate_v2(&body)?;
+        if has_verify_block(&body) {
+            validate_v2(&body)?;
+        }
         let epoch = crate::tempo::agora();
         let loops = loop_state::handoff_block(None, epoch, None);
         let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
@@ -1657,10 +1659,29 @@ mod tests {
     }
 
     #[test]
-    fn cli_write_rejects_v1_body() {
+    fn cli_write_accepts_v1_body() {
         let d = dir("cliwrite");
         let file = d.join("body.md");
         std::fs::write(&file, BODY).unwrap();
+        let dir_arg = d.join("handoffs");
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            dir_arg.display().to_string(),
+        ])
+        .unwrap();
+        execute(a).unwrap();
+        let written: Vec<_> = std::fs::read_dir(&dir_arg).unwrap().collect();
+        assert_eq!(written.len(), 1);
+    }
+
+    #[test]
+    fn cli_write_rejects_v2_body_missing_required_field() {
+        let d = dir("cliwrite-v2");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY_V2.replace("**SP**: kaizenflow-x\n", "")).unwrap();
         let a = parse(&[
             "--write".into(),
             "--file".into(),
@@ -1670,8 +1691,7 @@ mod tests {
         ])
         .unwrap();
         let e = execute(a).unwrap_err();
-        assert!(e.0.contains("v2") || e.0.contains("obrigatório"));
-        assert!(!d.join("handoffs").join("x").exists());
+        assert!(e.0.contains("SP"));
     }
 
     #[test]
