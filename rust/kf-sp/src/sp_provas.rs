@@ -758,7 +758,7 @@ pub fn run(args: &[String]) -> Out {
     run_in(args, &root)
 }
 
-pub fn run_in(args: &[String], default_root: &Path) -> Out {
+pub fn run_in(args: &[String], _default_root: &Path) -> Out {
     let a = match parse(args, &options(), &["slug"], 0, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
@@ -783,11 +783,8 @@ pub fn run_in(args: &[String], default_root: &Path) -> Out {
     let Some(slug) = a.posicionais.first().filter(|s| !s.is_empty()) else {
         return usage_error("falta o slug");
     };
-    let root = a
-        .get("root")
-        .map_or_else(|| default_root.to_path_buf(), PathBuf::from);
     let project = a.get("project").filter(|p| !p.is_empty());
-    let found: Vec<Sp> = crate::sp_find::collect_with_central(&root)
+    let found: Vec<Sp> = crate::sp_resolve::central_sps()
         .into_iter()
         .filter(|s| s.slug == *slug && project.is_none_or(|p| s.project == p))
         .collect();

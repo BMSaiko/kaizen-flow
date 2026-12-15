@@ -84,13 +84,13 @@ fn find<'a>(sps: &'a [Sp], reference: &str, project: Option<&str>) -> Vec<&'a Sp
 }
 
 pub fn estado(
-    root: &Path,
+    _root: &Path,
     reference: &str,
     project: Option<&str>,
     git_lines: &[String],
     behind: u32,
 ) -> String {
-    let sps = crate::sp_find::collect_with_central(root);
+    let sps = crate::sp_resolve::central_sps();
     let by_path: Vec<&Sp> = if reference.ends_with(".md") {
         let wanted = std::fs::canonicalize(reference).ok();
         sps.iter()
@@ -115,7 +115,10 @@ pub fn estado(
         );
     }
     let Some(target) = found.first().copied() else {
-        return format!("SP não encontrado: {reference}");
+        return format!(
+            "SP não encontrado: {reference}{}",
+            crate::sp_resolve::MIGRATE_HINT
+        );
     };
     let text = crate::pytext::universal_newlines(&String::from_utf8_lossy(
         &std::fs::read(&target.path).unwrap_or_default(),

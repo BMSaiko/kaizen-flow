@@ -244,9 +244,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             2,
         );
     };
-    let root = Path::new(&root);
+    let _root = Path::new(&root);
     let avisos = String::new();
-    let sps = crate::sp_find::collect_with_central(root);
+    let sps = crate::sp_resolve::central_sps();
     let kid = sps
         .iter()
         .find(|s| s.slug == slug && project.as_ref().is_none_or(|p| s.project == *p));

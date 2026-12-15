@@ -226,8 +226,8 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
     sps
 }
 
-fn collect_all(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> {
-    let mut sps = crate::sp_find::collect_with_central_avisos(root, avisos);
+fn collect_all(_root: &Path, incluir_done: bool, _avisos: &mut String) -> Vec<Sp> {
+    let mut sps = crate::sp_resolve::central_sps();
     if !incluir_done {
         sps.retain(|s| s.status != "Done");
     }
@@ -1053,11 +1053,8 @@ mod tests {
         fs::write(p, texto).unwrap();
     }
 
-    fn tmp(nome: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-sp-list-{nome}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        d
+    fn tmp(nome: &str) -> kf_test::env_guard::CentralRoot {
+        kf_test::env_guard::CentralRoot::new(&format!("list-{nome}"))
     }
 
     fn corre(raiz: &Path, extra: &[&str]) -> (String, i32) {
@@ -1077,8 +1074,6 @@ mod tests {
         format!("---\n{extra}---\n# corpo\n")
     }
 
-    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard, SpRootGuard};
-
     fn ctx_fixo() -> Ctx {
         Ctx {
             hoje: HOJE,
@@ -1086,93 +1081,28 @@ mod tests {
         }
     }
 
-    fn sp_files(base: &Path) {
+    #[test]
+    fn sem_root_le_a_pasta_central() {
+        let raiz = tmp("central");
         escreve(
-            base,
-            "knowledge/projects/kaizen/sp/TODO/a.md",
+            &raiz,
+            "kaizen/TODO/a.md",
             &fm("slug: a\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n"),
         );
-    }
-
-    fn sp_repo(base: &Path) {
-        std::process::Command::new("git")
-            .args(["init", "-q"])
-            .current_dir(base)
-            .status()
-            .unwrap();
-        sp_files(base);
-    }
-
-    #[test]
-    fn sem_root_de_subdir_do_repo_git_igual_root_explicita() {
-        let _g = lock();
-        let _sr = SpRootGuard::empty();
-        let _kf = KfRootGuard::remove();
-        let repo = tempfile::tempdir().unwrap();
-        sp_repo(repo.path());
-        let sub = repo.path().join("x").join("y");
-        std::fs::create_dir_all(&sub).unwrap();
-        let sem;
-        {
-            let _cwd = CwdGuard::new(&sub);
-            sem = run_com(&[], ctx_fixo());
-        }
-        let com = run_com(
-            &[
-                "--root".into(),
-                repo.path()
-                    .join("knowledge/projects/kaizen")
-                    .to_string_lossy()
-                    .into(),
-            ],
-            ctx_fixo(),
-        );
+        let sem = run_com(&[], ctx_fixo());
         assert_eq!(sem.2, 0, "stderr: {}", sem.1);
-        assert_eq!(sem.0, com.0);
         assert!(
-            sem.0.contains("○ TODO   P1  a  2026-11-27 (1d)  -"),
+            sem.0.contains("○ TODO   P1  a  2026-11-27 (1d)  kaizen"),
             "linha do SP ausente em: {}",
             sem.0
         );
     }
 
     #[test]
-    fn sem_root_pelo_marcador_fora_git_igual_root_explicita() {
-        let _g = lock();
-        let _sr = SpRootGuard::empty();
-        let _kf = KfRootGuard::remove();
-        let base = kf_test::env_guard::tempdir_isolada();
-        std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
-        std::fs::create_dir(base.path().join(".claude")).unwrap();
-        sp_files(base.path());
-        let sub = base.path().join("x");
-        std::fs::create_dir_all(&sub).unwrap();
-        let sem;
-        {
-            let _cwd = CwdGuard::new(&sub);
-            sem = run_com(&[], ctx_fixo());
-        }
-        let com = run_com(
-            &[
-                "--root".into(),
-                base.path()
-                    .join("knowledge/projects/kaizen")
-                    .to_string_lossy()
-                    .into(),
-            ],
-            ctx_fixo(),
-        );
-        assert_eq!(sem.2, 0, "stderr: {}", sem.1);
-        assert_eq!(sem.0, com.0);
-    }
-
-    #[test]
     fn json_lista_sps_com_done_so_com_all() {
-        let _g = lock();
-        let _sr = SpRootGuard::empty();
         let raiz = tmp("json");
-        escreve(&raiz, "g/p/sp/Doing/a.md", &fm("slug: a\nstatus: Doing\npriority: p1\ncreated: 2026-11-27\nproject: p\nparent: m\ndepends_on: [x, y]\n"));
-        escreve(&raiz, "g/p/sp/Done/b.md", &fm("slug: b\nstatus: Done\n"));
+        escreve(&raiz, "p/Doing/a.md", &fm("slug: a\nstatus: Doing\npriority: p1\ncreated: 2026-11-27\nproject: p\nparent: m\ndepends_on: [x, y]\n"));
+        escreve(&raiz, "p/Done/b.md", &fm("slug: b\nstatus: Done\n"));
         let (o, rc) = corre(&raiz, &["--json"]);
         assert_eq!(rc, 0);
         let v: serde_json::Value = serde_json::from_str(&o).unwrap();
@@ -1185,7 +1115,6 @@ mod tests {
         let (o, _) = corre(&raiz, &["--json", "--all"]);
         let v: serde_json::Value = serde_json::from_str(&o).unwrap();
         assert_eq!(v.as_array().unwrap().len(), 2);
-        let _ = fs::remove_dir_all(&raiz);
     }
 
     #[test]
@@ -1236,13 +1165,11 @@ mod tests {
 
     #[test]
     fn tudo_levanta_o_limite_de_40_linhas() {
-        let _g = lock();
-        let _sr = SpRootGuard::empty();
         let raiz = tmp("tudo");
         for i in 0..50 {
             escreve(
                 &raiz,
-                &format!("p/sp/TODO/s{i:02}.md"),
+                &format!("p/TODO/s{i:02}.md"),
                 &fm("status: TODO\n"),
             );
         }
@@ -1255,20 +1182,18 @@ mod tests {
 
     #[test]
     fn arvore_com_mae_filhos_e_dependencias() {
-        let _g = lock();
-        let _sr = SpRootGuard::empty();
         let raiz = tmp("arvore");
         escreve(
             &raiz,
-            "p/sp/Doing/mae.md",
+            "p/Doing/mae.md",
             &fm("status: Doing\nkind: program\npriority: P1\ncreated: 2026-11-20\nproject: p\n"),
         );
         escreve(
             &raiz,
-            "p/sp/Done/a.md",
+            "p/Done/a.md",
             &fm("status: Done\nparent: mae\ncreated: 2026-11-21\nproject: p\n"),
         );
-        escreve(&raiz, "p/sp/TODO/b.md", &fm("status: TODO\nparent: mae\ndepends_on: [a, x, y, z]\ncreated: 2026-11-22\nproject: p\n"));
+        escreve(&raiz, "p/TODO/b.md", &fm("status: TODO\nparent: mae\ndepends_on: [a, x, y, z]\ncreated: 2026-11-22\nproject: p\n"));
         let (o, rc) = corre(&raiz, &[]);
         assert_eq!(rc, 0);
         assert!(o.contains("▰▰▰▰▰▱▱▱▱▱ 1/2 feitos"), "{o}");
@@ -1282,25 +1207,22 @@ mod tests {
 
     #[test]
     fn flat_pasta_manda_e_avisa() {
-        let _g = lock();
-        let _sr = SpRootGuard::empty();
         let raiz = tmp("flat");
         escreve(
             &raiz,
-            "p/sp/Doing/x.md",
+            "p/Doing/x.md",
             &fm("status: Done\ncreated: 2026-11-18\n"),
         );
-        escreve(&raiz, "p/sp/arquivo/TODO/y.md", &fm("status: TODO\n"));
-        escreve(&raiz, "p/sp/TODO/MOC.md", &fm("status: TODO\n"));
+        escreve(&raiz, "p/arquivo/TODO/y.md", &fm("status: TODO\n"));
+        escreve(&raiz, "p/TODO/MOC.md", &fm("status: TODO\n"));
         let (o, rc) = corre(&raiz, &["--flat"]);
         assert_eq!(rc, 0);
-        assert_eq!(o, "# Estado Prio Criado           Projeto Slug\n1 Doing  P3   2026-11-18 (10d) -       x ⚠ status≠pasta\n0 TODO, 1 Doing, 1 aviso\n");
+        assert_eq!(o, "# Estado Prio Criado           Projeto Slug\n1 Doing  P3   2026-11-18 (10d) p       x ⚠ status≠pasta\n0 TODO, 1 Doing, 1 aviso\n");
     }
 
     #[test]
     fn sem_root_e_flags_invalidas() {
-        let _g = lock();
-        let _sr = SpRootGuard::empty();
+        let raiz = tmp("sort");
         assert_eq!(
             run_com(
                 &["--sort".into(), "x".into()],
@@ -1312,7 +1234,6 @@ mod tests {
             .2,
             2
         );
-        let raiz = tmp("vazio");
         assert_eq!(
             corre(
                 &raiz,

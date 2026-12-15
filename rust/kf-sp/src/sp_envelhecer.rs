@@ -31,8 +31,8 @@ fn is_priority(s: &str) -> bool {
     matches!(s, "P1" | "P2" | "P3")
 }
 
-pub fn plan(root: &Path, today: Data) -> Vec<Raise> {
-    let all = crate::sp_find::collect_with_central(root);
+pub fn plan(_root: &Path, today: Data) -> Vec<Raise> {
+    let all = crate::sp_resolve::central_sps();
     let blocked: HashSet<(String, String)> = eligibility(&all)
         .1
         .iter()
@@ -268,7 +268,7 @@ mod tests {
     use super::*;
 
     fn sp(root: &Path, name: &str, folder: &str, extra: &str) {
-        let p = root.join(format!("proj/sp/{folder}/{name}.md"));
+        let p = root.join(format!("proj/{folder}/{name}.md"));
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         fs::write(
             p,
@@ -277,17 +277,12 @@ mod tests {
         .unwrap();
     }
 
-    fn tmp(n: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-envelhecer-{n}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        d
+    fn tmp(n: &str) -> kf_test::env_guard::CentralRoot {
+        kf_test::env_guard::CentralRoot::new(&format!("envelhecer-{n}"))
     }
 
     #[test]
     fn envelhecer_sobe_por_idade_e_respeita_base() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("a");
         sp(
             &r,
@@ -323,8 +318,6 @@ mod tests {
 
     #[test]
     fn aviso_lista_subidas_e_e_vazio_sem_nada() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("c");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let w = warning(&plan(&r, Data(2026, 11, 28)));
@@ -367,7 +360,7 @@ mod tests {
     }
 
     fn texto(r: &Path) -> String {
-        fs::read_to_string(r.join("proj/sp/TODO/velho.md")).unwrap()
+        fs::read_to_string(r.join("proj/TODO/velho.md")).unwrap()
     }
 
     #[test]
@@ -396,8 +389,6 @@ mod tests {
 
     #[test]
     fn run_dry_run_mostra_mas_nao_escreve_nem_chama_git() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("dry");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -418,8 +409,6 @@ mod tests {
 
     #[test]
     fn run_apply_escreve_e_a_segunda_corrida_nada_a_subir() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("apply");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -449,8 +438,6 @@ mod tests {
 
     #[test]
     fn run_hook_commita_caminho_relativo_e_poe_selo_sem_newline() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("hook");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -484,7 +471,7 @@ mod tests {
                 repo.as_str(),
                 "add",
                 "--",
-                "proj/sp/TODO/velho.md"
+                "proj/TODO/velho.md"
             ]
         );
         assert_eq!(
@@ -498,7 +485,7 @@ mod tests {
                 "-m",
                 "vault: envelhece prioridade de 1 SP(s)",
                 "--",
-                "proj/sp/TODO/velho.md"
+                "proj/TODO/velho.md"
             ]
         );
         assert_eq!(c[3], ["git", "-C", repo.as_str(), "push"]);
@@ -519,8 +506,6 @@ mod tests {
 
     #[test]
     fn run_hook_stamp_personalizado_bloca_no_mesmo_dia() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("stamp");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let selo = r.join("selo");
@@ -549,8 +534,6 @@ mod tests {
 
     #[test]
     fn run_hook_sem_subidas_nao_chama_git_mas_poe_selo() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("hook_vazio");
         sp(&r, "novo", "TODO", "priority: P3\ncreated: 2026-11-25\n");
         let registo = calls();
@@ -570,8 +553,6 @@ mod tests {
 
     #[test]
     fn run_hook_fora_de_master_escreve_mas_nao_faz_push() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("hook_ramo");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -590,13 +571,11 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn falha_de_escrita_da_rc_1_no_apply_e_aviso_no_hook() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         use std::os::unix::fs::PermissionsExt;
         for (flag, rc_esperada) in [("--apply", 1), ("--hook", 0)] {
             let r = tmp(&format!("escrita_{}", rc_esperada));
             sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
-            let p = r.join("proj/sp/TODO/velho.md");
+            let p = r.join("proj/TODO/velho.md");
             fs::set_permissions(&p, fs::Permissions::from_mode(0o444)).unwrap();
             let registo = calls();
             let (out, err, rc) = run_with(
@@ -614,8 +593,6 @@ mod tests {
 
     #[test]
     fn run_argumento_inesperado_rc_2_com_prefixo_kf_sp_envelhecer() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("args");
         let registo = calls();
         let (out, err, rc) = run_with(
@@ -630,8 +607,6 @@ mod tests {
 
     #[test]
     fn run_json_devolve_o_formato_actual() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("json");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -653,8 +628,6 @@ mod tests {
 
     #[test]
     fn envelhecer_ignora_bloqueados() {
-        let _g = kf_test::env_guard::lock();
-        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("b");
         sp(&r, "dep", "TODO", "priority: P3\ncreated: 2026-01-01\n");
         sp(

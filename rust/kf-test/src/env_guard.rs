@@ -67,6 +67,12 @@ pub struct SpRootGuard {
 
 impl SpRootGuard {
     /// Aponta `KF_SP_ROOT` para um diretório vazio e inexistente, isolando a central real.
+    pub fn at(path: &Path) -> Self {
+        let prev = env::var_os("KF_SP_ROOT");
+        env::set_var("KF_SP_ROOT", path);
+        SpRootGuard { prev }
+    }
+
     pub fn empty() -> Self {
         let prev = env::var_os("KF_SP_ROOT");
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -86,6 +92,52 @@ impl Drop for SpRootGuard {
             Some(v) => env::set_var("KF_SP_ROOT", v),
             None => env::remove_var("KF_SP_ROOT"),
         }
+    }
+}
+
+pub struct CentralRoot {
+    path: PathBuf,
+    _sp: SpRootGuard,
+    _lock: MutexGuard<'static, ()>,
+}
+
+impl CentralRoot {
+    pub fn new(name: &str) -> Self {
+        let lock = lock();
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let path = env::temp_dir().join(format!(
+            "kf-central-{name}-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("create central root");
+        let prev = env::var_os("KF_SP_ROOT");
+        env::set_var("KF_SP_ROOT", &path);
+        CentralRoot {
+            path,
+            _sp: SpRootGuard { prev },
+            _lock: lock,
+        }
+    }
+}
+
+impl std::ops::Deref for CentralRoot {
+    type Target = PathBuf;
+    fn deref(&self) -> &PathBuf {
+        &self.path
+    }
+}
+
+impl AsRef<Path> for CentralRoot {
+    fn as_ref(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for CentralRoot {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
     }
 }
 
