@@ -61,6 +61,34 @@ impl Drop for KfRootGuard {
     }
 }
 
+pub struct SpRootGuard {
+    prev: Option<std::ffi::OsString>,
+}
+
+impl SpRootGuard {
+    /// Aponta `KF_SP_ROOT` para um diretório vazio e inexistente, isolando a central real.
+    pub fn empty() -> Self {
+        let prev = env::var_os("KF_SP_ROOT");
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let path = env::temp_dir().join(format!(
+            "kf-sp-root-vazio-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        env::set_var("KF_SP_ROOT", &path);
+        SpRootGuard { prev }
+    }
+}
+
+impl Drop for SpRootGuard {
+    fn drop(&mut self) {
+        match &self.prev {
+            Some(v) => env::set_var("KF_SP_ROOT", v),
+            None => env::remove_var("KF_SP_ROOT"),
+        }
+    }
+}
+
 /// Base de tempdirs fora de qualquer repo git e sem marcador do repo acima
 /// (`/tmp` → `/var/tmp`); `None` se nenhuma candidata servir.
 pub fn base_isolada() -> Option<PathBuf> {

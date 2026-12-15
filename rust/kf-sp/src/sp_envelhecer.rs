@@ -286,6 +286,8 @@ mod tests {
 
     #[test]
     fn envelhecer_sobe_por_idade_e_respeita_base() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("a");
         sp(
             &r,
@@ -321,6 +323,8 @@ mod tests {
 
     #[test]
     fn aviso_lista_subidas_e_e_vazio_sem_nada() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("c");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let w = warning(&plan(&r, Data(2026, 11, 28)));
@@ -392,6 +396,8 @@ mod tests {
 
     #[test]
     fn run_dry_run_mostra_mas_nao_escreve_nem_chama_git() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("dry");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -412,6 +418,8 @@ mod tests {
 
     #[test]
     fn run_apply_escreve_e_a_segunda_corrida_nada_a_subir() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("apply");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -441,6 +449,8 @@ mod tests {
 
     #[test]
     fn run_hook_commita_caminho_relativo_e_poe_selo_sem_newline() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("hook");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -509,6 +519,8 @@ mod tests {
 
     #[test]
     fn run_hook_stamp_personalizado_bloca_no_mesmo_dia() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("stamp");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let selo = r.join("selo");
@@ -537,6 +549,8 @@ mod tests {
 
     #[test]
     fn run_hook_sem_subidas_nao_chama_git_mas_poe_selo() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("hook_vazio");
         sp(&r, "novo", "TODO", "priority: P3\ncreated: 2026-11-25\n");
         let registo = calls();
@@ -556,6 +570,8 @@ mod tests {
 
     #[test]
     fn run_hook_fora_de_master_escreve_mas_nao_faz_push() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("hook_ramo");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -574,6 +590,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn falha_de_escrita_da_rc_1_no_apply_e_aviso_no_hook() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         use std::os::unix::fs::PermissionsExt;
         for (flag, rc_esperada) in [("--apply", 1), ("--hook", 0)] {
             let r = tmp(&format!("escrita_{}", rc_esperada));
@@ -596,6 +614,8 @@ mod tests {
 
     #[test]
     fn run_argumento_inesperado_rc_2_com_prefixo_kf_sp_envelhecer() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("args");
         let registo = calls();
         let (out, err, rc) = run_with(
@@ -610,6 +630,8 @@ mod tests {
 
     #[test]
     fn run_json_devolve_o_formato_actual() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("json");
         sp(&r, "velho", "TODO", "priority: P3\ncreated: 2026-10-01\n");
         let registo = calls();
@@ -631,6 +653,8 @@ mod tests {
 
     #[test]
     fn envelhecer_ignora_bloqueados() {
+        let _g = kf_test::env_guard::lock();
+        let _sr = kf_test::env_guard::SpRootGuard::empty();
         let r = tmp("b");
         sp(&r, "dep", "TODO", "priority: P3\ncreated: 2026-01-01\n");
         sp(

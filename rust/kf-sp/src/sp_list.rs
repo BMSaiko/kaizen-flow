@@ -224,6 +224,15 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
     sps
 }
 
+fn collect_all(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> {
+    let mut sps = crate::sp_find::collect_with_central(root);
+    if !incluir_done {
+        sps.retain(|s| s.status != "Done");
+    }
+    let _ = avisos;
+    sps
+}
+
 fn created_key(sp: &Sp) -> (bool, Data) {
     (sp.created.is_none(), sp.created.unwrap_or(DATA_MIN))
 }
@@ -680,7 +689,7 @@ struct Opcoes {
 }
 
 fn main_tree(root: &Path, o: &Opcoes, ctx: Ctx, avisos: &mut String) -> String {
-    let todo = collect(root, true, avisos);
+    let todo = collect_all(root, true, avisos);
     let sps: Vec<Sp> = if o.project.is_empty() {
         todo
     } else {
@@ -723,7 +732,7 @@ fn tree_closed(
     project: &str,
     avisos: &mut String,
 ) -> (i32, String) {
-    let todo = collect(root, true, avisos);
+    let todo = collect_all(root, true, avisos);
     let sps: Vec<Sp> = if project.is_empty() {
         todo
     } else {
@@ -929,7 +938,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         tudo: a.flag("tudo"),
     };
     if a.flag("json") {
-        let mut sps = collect(root, o.all, &mut avisos);
+        let mut sps = collect_all(root, o.all, &mut avisos);
         if !o.project.is_empty() {
             sps.retain(|s| s.project == o.project);
         }
@@ -947,7 +956,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         let out = main_tree(root, &o, ctx, &mut avisos);
         return (format!("{out}{aviso}"), avisos, 0);
     }
-    let mut sps = collect(root, o.all, &mut avisos);
+    let mut sps = collect_all(root, o.all, &mut avisos);
     if !o.project.is_empty() {
         sps.retain(|s| s.project == o.project);
     }
@@ -1065,7 +1074,7 @@ mod tests {
         format!("---\n{extra}---\n# corpo\n")
     }
 
-    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
+    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard, SpRootGuard};
 
     fn ctx_fixo() -> Ctx {
         Ctx {
@@ -1094,6 +1103,7 @@ mod tests {
     #[test]
     fn sem_root_de_subdir_do_repo_git_igual_root_explicita() {
         let _g = lock();
+        let _sr = SpRootGuard::empty();
         let _kf = KfRootGuard::remove();
         let repo = tempfile::tempdir().unwrap();
         sp_repo(repo.path());
@@ -1126,6 +1136,7 @@ mod tests {
     #[test]
     fn sem_root_pelo_marcador_fora_git_igual_root_explicita() {
         let _g = lock();
+        let _sr = SpRootGuard::empty();
         let _kf = KfRootGuard::remove();
         let base = kf_test::env_guard::tempdir_isolada();
         std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
@@ -1154,6 +1165,8 @@ mod tests {
 
     #[test]
     fn json_lista_sps_com_done_so_com_all() {
+        let _g = lock();
+        let _sr = SpRootGuard::empty();
         let raiz = tmp("json");
         escreve(&raiz, "g/p/sp/Doing/a.md", &fm("slug: a\nstatus: Doing\npriority: p1\ncreated: 2026-11-27\nproject: p\nparent: m\ndepends_on: [x, y]\n"));
         escreve(&raiz, "g/p/sp/Done/b.md", &fm("slug: b\nstatus: Done\n"));
@@ -1220,6 +1233,8 @@ mod tests {
 
     #[test]
     fn tudo_levanta_o_limite_de_40_linhas() {
+        let _g = lock();
+        let _sr = SpRootGuard::empty();
         let raiz = tmp("tudo");
         for i in 0..50 {
             escreve(
@@ -1237,6 +1252,8 @@ mod tests {
 
     #[test]
     fn arvore_com_mae_filhos_e_dependencias() {
+        let _g = lock();
+        let _sr = SpRootGuard::empty();
         let raiz = tmp("arvore");
         escreve(
             &raiz,
@@ -1262,6 +1279,8 @@ mod tests {
 
     #[test]
     fn flat_pasta_manda_e_avisa() {
+        let _g = lock();
+        let _sr = SpRootGuard::empty();
         let raiz = tmp("flat");
         escreve(
             &raiz,
@@ -1277,6 +1296,8 @@ mod tests {
 
     #[test]
     fn sem_root_e_flags_invalidas() {
+        let _g = lock();
+        let _sr = SpRootGuard::empty();
         assert_eq!(
             run_com(
                 &["--sort".into(), "x".into()],
