@@ -141,7 +141,10 @@ fn errors_for_missing_invalid_and_ambiguous() {
     let amb = move_sp(&env(&d), "abc", "doing", None).unwrap_err();
     assert!(amb.contains("ambíguo") && amb.contains("atlas") && amb.contains("kaizen"));
     move_sp(&env(&d), "abc", "doing", Some("kaizen")).unwrap();
-    assert!(d.join("central/kaizen/Doing/abc.md").exists() && d.join("central/atlas/TODO/abc.md").exists());
+    assert!(
+        d.join("central/kaizen/Doing/abc.md").exists()
+            && d.join("central/atlas/TODO/abc.md").exists()
+    );
 }
 
 #[test]
@@ -166,7 +169,8 @@ fn proofs_follow_the_sp_and_others_stay() {
     let msg = move_sp(&env(&d), "abc", "done", None).unwrap();
     assert!(msg.contains("(+1 provas)"));
     assert!(
-        d.join("central/atlas/Done/proofs/abc-1.txt").exists() && proofs.join("other-1.txt").exists()
+        d.join("central/atlas/Done/proofs/abc-1.txt").exists()
+            && proofs.join("other-1.txt").exists()
     );
 }
 
@@ -187,7 +191,9 @@ fn next_closes_child_and_opens_next_eligible() {
     make_child(&d, "Doing", "a", "");
     make_child(&d, "TODO", "b", "depends_on: [a]\n");
     let out = advance(&env(&d), "a", Some("atlas")).unwrap();
-    assert!(d.join("central/atlas/Done/a.md").exists() && d.join("central/atlas/Doing/b.md").exists());
+    assert!(
+        d.join("central/atlas/Done/a.md").exists() && d.join("central/atlas/Doing/b.md").exists()
+    );
     let text = std::fs::read_to_string(&mae).unwrap();
     assert!(text.contains("  - slug: a\n    depends_on: []\n    state: Done\n"));
     assert!(text.contains("  - slug: b\n    depends_on: [a]\n    state: Doing\n"));
@@ -345,4 +351,14 @@ fn tipo_dr_moves_a_doc() {
     let (_, err, rc) = run(&a(&["--root", &root, "--tipo", "dr", "nao-existe", "done"]));
     assert_eq!(rc, 1);
     assert!(err.contains("não encontrado"));
+}
+
+#[test]
+fn missing_slug_points_to_sp_migrate() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("missing-central");
+    let e = env(&d);
+    std::fs::create_dir_all(d.join("central")).unwrap();
+    let err = move_sp(&e, "only-in-vault", "doing", None).unwrap_err();
+    assert!(err.contains("sp-migrate"), "{err}");
 }

@@ -432,7 +432,7 @@ fn find_exact(slug: &str, project: &str) -> Res<Sp> {
     kf_sp::sp_resolve::central_sps()
         .into_iter()
         .find(|s| s.slug == slug && s.project == project)
-        .ok_or_else(|| format!("SP '{slug}' não encontrado"))
+        .ok_or_else(|| format!("SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"))
 }
 
 pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
@@ -456,7 +456,7 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
     let child = sps
         .iter()
         .find(|s| matches(s))
-        .ok_or_else(|| format!("SP '{slug}' não encontrado"))?
+        .ok_or_else(|| format!("SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"))?
         .clone();
     if child.parent.is_empty() {
         return Ok(out.join("\n"));
@@ -703,7 +703,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         dest = Some("doing".to_string());
     }
     let (Some(slug), Some(dest)) = (slug, dest) else {
-        return usage_error("falta o slug (posicional ou --slug); ver scripts/sp-list.py");
+        return usage_error("falta o slug (posicional ou --slug); ver kf sp-list");
     };
     let slug = normalize(&kf_sp::sp_resolve::central_sps(), &slug);
     let env = Env { root, repo };

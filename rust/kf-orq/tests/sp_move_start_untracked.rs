@@ -45,7 +45,14 @@ fn start_moves_a_central_sp_and_leaves_the_vault_untouched() {
     git(&repo, &["push", "-q", "-u", "origin", "main"]);
     git(
         &repo,
-        &["worktree", "add", "-q", "-b", "agent/abc", wt.to_str().unwrap()],
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/abc",
+            wt.to_str().unwrap(),
+        ],
     );
     let sp = central.join("atlas").join("TODO").join("abc.md");
     std::fs::write(

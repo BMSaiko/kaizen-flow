@@ -50,7 +50,14 @@ fn setup(name: &str) -> Setup {
     git(&repo, &["push", "-q", "-u", "origin", "main"]);
     git(
         &repo,
-        &["worktree", "add", "-q", "-b", "agent/abc", wt.to_str().unwrap()],
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/abc",
+            wt.to_str().unwrap(),
+        ],
     );
     Setup { repo, central }
 }
