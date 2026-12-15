@@ -83,14 +83,29 @@ fn resolve_stubs(sps: &mut [Sp]) {
     }
 }
 
+fn mtime(path: &Path) -> std::time::SystemTime {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+}
+
 fn merge_central(sps: &mut Vec<Sp>, central: Vec<Sp>) {
-    let vault_slugs: std::collections::BTreeSet<String> =
-        sps.iter().map(|s| s.slug.clone()).collect();
-    sps.extend(
-        central
-            .into_iter()
-            .filter(|c| !vault_slugs.contains(&c.slug)),
-    );
+    for c in central {
+        match sps.iter().position(|s| s.slug == c.slug) {
+            None => sps.push(c),
+            Some(i) => {
+                let existing = &sps[i];
+                let ramo_do_slug = !existing.origin.is_empty()
+                    && crate::sp_preflight::branch_of_sp(
+                        &existing.slug,
+                        Some(existing.origin.trim_start_matches('@')),
+                    );
+                if !ramo_do_slug && mtime(&c.path) > mtime(&existing.path) {
+                    sps[i] = c;
+                }
+            }
+        }
+    }
 }
 
 fn stubs_and_central(mut sps: Vec<Sp>) -> Vec<Sp> {
