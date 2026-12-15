@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use kf_core::pending_handoff;
+use kf_sp::sp_find::collect_with_central;
 use kf_sp::sp_list::{collect, Sp};
 
 use crate::cli;
@@ -63,7 +64,7 @@ fn state_dir(args: &[String]) -> PathBuf {
 
 fn load_sps(args: &[String]) -> Vec<Sp> {
     let mut warnings = String::new();
-    let base = collect(&sp_root(args), true, &mut warnings);
+    let base = collect_with_central(&sp_root(args));
     if cli::valor(args, "--root").is_some() {
         return base;
     }
@@ -793,6 +794,98 @@ mod owner_tests {
         with_env(dir.path(), Some("s2"), Some("p2"), || {
             assert!(owns_guard("t4"));
             assert!(!foreign_owner("t4"));
+        });
+    }
+}
+
+#[cfg(test)]
+mod central_tests {
+    use super::*;
+    use std::fs;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    fn with_central(root: &Path, f: impl Fn()) {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let restore = std::env::var("KF_SP_ROOT").ok();
+        std::env::set_var("KF_SP_ROOT", root);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+        match restore {
+            Some(v) => std::env::set_var("KF_SP_ROOT", v),
+            None => std::env::remove_var("KF_SP_ROOT"),
+        }
+        if let Err(e) = result {
+            std::panic::panic_any(e);
+        }
+    }
+
+    fn write_central(root: &Path, project: &str, folder: &str, slug: &str) {
+        let dir = root.join(project).join(folder);
+        fs::create_dir_all(&dir).unwrap();
+        let text = format!(
+            "---\nstatus: {folder}\nslug: {slug}\nproject: {project}\npriority: P2\ncreated: 2026-12-01T00:00:00Z\n---\n# {slug}\n"
+        );
+        fs::write(dir.join(format!("{slug}.md")), text).unwrap();
+    }
+
+    fn args_with_root(root: &Path) -> Vec<String> {
+        vec!["--root".to_string(), root.display().to_string()]
+    }
+
+    #[test]
+    fn load_sps_sees_central_done_sp() {
+        let vault = tempfile::tempdir().unwrap();
+        let central = tempfile::tempdir().unwrap();
+        write_central(central.path(), "proj", "Done", "closed");
+        with_central(central.path(), || {
+            let sps = load_sps(&args_with_root(vault.path()));
+            let found = sps.iter().find(|s| s.slug == "closed");
+            assert!(found.is_some(), "central SP missing from load_sps");
+            assert_eq!(found.unwrap().status, "Done");
+        });
+    }
+
+    #[test]
+    fn load_sps_sees_central_doing_sp() {
+        let vault = tempfile::tempdir().unwrap();
+        let central = tempfile::tempdir().unwrap();
+        write_central(central.path(), "proj", "Doing", "open");
+        with_central(central.path(), || {
+            let sps = load_sps(&args_with_root(vault.path()));
+            assert!(sps.iter().any(|s| s.slug == "open" && s.status == "Doing"));
+        });
+    }
+
+    #[test]
+    fn central_done_beats_stale_worktree_copy_after_merge() {
+        let vault = tempfile::tempdir().unwrap();
+        let central = tempfile::tempdir().unwrap();
+        write_central(central.path(), "proj", "Done", "dup");
+        let wt = tempfile::tempdir().unwrap();
+        let wt_dir = wt.path().join("proj").join("sp").join("TODO");
+        fs::create_dir_all(&wt_dir).unwrap();
+        fs::write(
+            wt_dir.join("dup.md"),
+            "---\nstatus: TODO\nslug: dup\nproject: proj\npriority: P2\ncreated: 2026-12-01T00:00:00Z\n---\n# dup\n",
+        )
+        .unwrap();
+        with_central(central.path(), || {
+            let base = collect_with_central(vault.path());
+            let extra = collect(wt.path(), true, &mut String::new());
+            let merged = merge_worktree_sps(base, extra);
+            let found = merged.iter().find(|s| s.slug == "dup").unwrap();
+            assert_eq!(found.status, "Done");
+        });
+    }
+
+    #[test]
+    fn load_sps_empty_central_is_fine() {
+        let vault = tempfile::tempdir().unwrap();
+        let central = tempfile::tempdir().unwrap();
+        with_central(central.path(), || {
+            let sps = load_sps(&args_with_root(vault.path()));
+            assert!(sps.is_empty());
         });
     }
 }

@@ -87,6 +87,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - Ratchet de tipos e complexidade: `kf quality-ratchet` (ruff C901/PLR + mypy vs `quality-baseline.json`), `mypy.ini`, `max-complexity = 12`, jobs CI `quality` e `typecheck`; `sp-gates.py --sugerir` inclui `ruff`, `mypy` e `tsc --noEmit --strict`
 
 ### Fixed
+- `kf sp-loop status|resume|next` lê os SPs da pasta central (`KF_SP_ROOT`) via `collect_with_central`: um SP fechado no fecho (`sp-fechar` move-o para `Done` central) deixa de aparecer `pending` e o loop avança para o seguinte. SP `kaizenflow-sp-loop-pasta-central-2026-12-15`.
 - `handoff --spawn` (herdr) confirma a submissão: se o `agent prompt` deixar o `/michi` no prompt sem Enter, repete o Enter e falha com erro claro se nunca submeter.
 
 ## [0.4.0] - 2026-11-23
