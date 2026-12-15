@@ -83,7 +83,10 @@ pub fn find_sp(root: &Path, slug: &str) -> (Vec<Location>, Vec<String>) {
         .into_iter()
         .filter(|s| s.slug == slug)
     {
-        found.push(Location { sp, origin: String::new() });
+        found.push(Location {
+            sp,
+            origin: String::new(),
+        });
     }
     for (wt_root, branch) in agent_worktree_roots(root) {
         let mut w_avisos = String::new();
@@ -122,8 +125,11 @@ pub fn find_sp(root: &Path, slug: &str) -> (Vec<Location>, Vec<String>) {
 
 pub fn list_all(root: &Path, avisos: &mut String) -> Vec<Sp> {
     let mut sps = collect(root, true, avisos);
-    let mut index: std::collections::HashMap<String, usize> =
-        sps.iter().enumerate().map(|(i, s)| (s.slug.clone(), i)).collect();
+    let mut index: std::collections::HashMap<String, usize> = sps
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.slug.clone(), i))
+        .collect();
     for (wt_root, branch) in agent_worktree_roots(root) {
         let mut w_avisos = String::new();
         for mut sp in collect(&wt_root, true, &mut w_avisos) {
@@ -140,10 +146,7 @@ pub fn list_all(root: &Path, avisos: &mut String) -> Vec<Sp> {
                     }
                     if branch_of_sp(&sps[i].slug, Some(&branch)) {
                         sp.origin = format!("@{branch}");
-                        avisos.push_str(&format!(
-                            "aviso: {} vem da worktree {branch}\n",
-                            sp.slug
-                        ));
+                        avisos.push_str(&format!("aviso: {} vem da worktree {branch}\n", sp.slug));
                         sps[i] = sp;
                     } else {
                         avisos.push_str(&format!(
@@ -203,10 +206,7 @@ mod tests {
         .unwrap();
         git(&main, &["add", "-A"]);
         git(&main, &["commit", "-q", "-m", "init"]);
-        Repo {
-            main,
-            _tmp: tmp,
-        }
+        Repo { main, _tmp: tmp }
     }
 
     fn sp_root(main: &Path) -> PathBuf {
@@ -217,14 +217,7 @@ mod tests {
         let wt = r.main.parent().unwrap().join(name);
         git(
             &r.main,
-            &[
-                "worktree",
-                "add",
-                "-q",
-                "-b",
-                branch,
-                wt.to_str().unwrap(),
-            ],
+            &["worktree", "add", "-q", "-b", branch, wt.to_str().unwrap()],
         );
         std::fs::create_dir_all(wt.join("knowledge/projects/demo/sp/TODO")).unwrap();
         wt
@@ -241,7 +234,10 @@ mod tests {
         .unwrap();
         let (found, warnings) = find_sp(&sp_root(&r.main), "ghost");
         assert_eq!(found.len(), 1, "{warnings:?}");
-        assert_eq!(found[0].sp.path, wt.join("knowledge/projects/demo/sp/TODO/ghost.md"));
+        assert_eq!(
+            found[0].sp.path,
+            wt.join("knowledge/projects/demo/sp/TODO/ghost.md")
+        );
         assert_eq!(found[0].origin, "@agent/wt-found");
     }
 
@@ -282,12 +278,18 @@ mod tests {
         let (found, warnings) = find_sp(&sp_root(&r.main), "dup3");
         assert_eq!(found.len(), 1, "{warnings:?}");
         assert_eq!(found[0].origin, "");
-        assert_eq!(found[0].sp.path, r.main.join("knowledge/projects/demo/sp/TODO/dup3.md"));
+        assert_eq!(
+            found[0].sp.path,
+            r.main.join("knowledge/projects/demo/sp/TODO/dup3.md")
+        );
         let mut avisos = String::new();
         let sps = list_all(&sp_root(&r.main), &mut avisos);
         let dup = sps.iter().find(|s| s.slug == "dup3").expect("dup3");
         assert_eq!(dup.origin, "");
-        assert_eq!(dup.path, r.main.join("knowledge/projects/demo/sp/TODO/dup3.md"));
+        assert_eq!(
+            dup.path,
+            r.main.join("knowledge/projects/demo/sp/TODO/dup3.md")
+        );
     }
 
     #[test]
@@ -304,8 +306,7 @@ mod tests {
             sp_md("dup2", "Doing"),
         )
         .unwrap();
-        let later = std::time::SystemTime::now()
-            + std::time::Duration::from_secs(120);
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(120);
         std::fs::write(
             wt.join("knowledge/projects/demo/sp/TODO/dup2.md"),
             sp_md("dup2", "Doing"),
@@ -337,7 +338,14 @@ mod tests {
         let wt = r.main.parent().unwrap().join("wt5");
         git(
             &r.main,
-            &["worktree", "add", "-q", "-b", "fix/other", wt.to_str().unwrap()],
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "fix/other",
+                wt.to_str().unwrap(),
+            ],
         );
         std::fs::create_dir_all(wt.join("knowledge/projects/demo/sp/TODO")).unwrap();
         std::fs::write(

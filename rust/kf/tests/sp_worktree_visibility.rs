@@ -61,14 +61,7 @@ fn add_worktree(e: &Env, dir_name: &str, branch: &str) -> PathBuf {
     let wt = e.main.parent().unwrap().join(dir_name);
     git(
         &e.main,
-        &[
-            "worktree",
-            "add",
-            "-q",
-            "-b",
-            branch,
-            wt.to_str().unwrap(),
-        ],
+        &["worktree", "add", "-q", "-b", branch, wt.to_str().unwrap()],
     );
     std::fs::create_dir_all(wt.join(sp_rel()).join("TODO")).unwrap();
     wt
@@ -138,11 +131,7 @@ fn duplicate_slug_across_worktree_and_master_warns() {
     git(&e.main, &["add", "-A"]);
     git(&e.main, &["commit", "-q", "-m", "dup"]);
     let wt = add_worktree(&e, "wt-dup", "agent/other");
-    std::fs::write(
-        wt.join(sp_rel()).join("TODO/dup.md"),
-        sp_md("dup", "TODO"),
-    )
-    .unwrap();
+    std::fs::write(wt.join(sp_rel()).join("TODO/dup.md"), sp_md("dup", "TODO")).unwrap();
     let (_out, err, rc) = kf(&e.main, &["sp-list", "--flat"]);
     assert_eq!(rc, 0);
     assert!(err.contains("aviso"), "{err}");
