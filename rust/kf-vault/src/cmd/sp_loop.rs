@@ -695,6 +695,14 @@ mod dono_tests {
 
     fn with_env(dir: &Path, claude: Option<&str>, pi: Option<&str>, f: impl Fn()) {
         let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let restore = [
+            ("SB_LOOPS_DIR", std::env::var("SB_LOOPS_DIR").ok()),
+            (
+                "CLAUDE_CODE_SESSION_ID",
+                std::env::var("CLAUDE_CODE_SESSION_ID").ok(),
+            ),
+            ("PI_SESSION_ID", std::env::var("PI_SESSION_ID").ok()),
+        ];
         std::env::set_var("SB_LOOPS_DIR", dir);
         match claude {
             Some(v) => std::env::set_var("CLAUDE_CODE_SESSION_ID", v),
@@ -704,7 +712,16 @@ mod dono_tests {
             Some(v) => std::env::set_var("PI_SESSION_ID", v),
             None => std::env::remove_var("PI_SESSION_ID"),
         }
-        f();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+        for (k, v) in restore {
+            match v {
+                Some(val) => std::env::set_var(k, val),
+                None => std::env::remove_var(k),
+            }
+        }
+        if let Err(e) = result {
+            std::panic::panic_any(e);
+        }
     }
 
     fn write_guard(id: &str, end: i64, fields: &[(&str, Json)]) {
@@ -752,6 +769,31 @@ mod dono_tests {
             let owner = ls::env_owner();
             let sessao = owner.iter().find(|(k, _)| *k == "sessao").unwrap().1.clone();
             assert_eq!(sessao, Json::Str("c1".into()));
+        });
+    }
+
+    #[test]
+    fn arm_guard_regista_dono_pi_sem_claude() {
+        let dir = tempfile::tempdir().unwrap();
+        with_env(dir.path(), None, Some("p1"), || {
+            arm_guard("t3");
+            let data = ls::get_state(&lp::loop_key("t3"), None, tempo::agora()).unwrap();
+            let sessao = data.get("sessao").and_then(Json::as_str).unwrap();
+            assert_eq!(sessao, "p1");
+        });
+    }
+
+    #[test]
+    fn guard_sem_dono_e_tratado_por_todas_as_sessoes() {
+        let dir = tempfile::tempdir().unwrap();
+        with_env(dir.path(), Some("s1"), Some("p1"), || {
+            write_guard("t4", 4_000_000_000, &[]);
+            assert!(owns_guard("t4"));
+            assert!(!foreign_owner("t4"));
+        });
+        with_env(dir.path(), Some("s2"), Some("p2"), || {
+            assert!(owns_guard("t4"));
+            assert!(!foreign_owner("t4"));
         });
     }
 }

@@ -67,14 +67,12 @@ fn ppid_de(pid: i32) -> Option<i32> {
     resto.split_whitespace().nth(1)?.parse().ok()
 }
 
-/// Session id do ambiente: claude (`CLAUDE_CODE_SESSION_ID`) ou pi (`PI_SESSION_ID`).
 pub fn session_id() -> Option<String> {
     ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"]
         .iter()
         .find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
 }
 
-/// `sem_dono`: True quando o guard não tem dono (`sessao` ausente/vazia e `pid` ausente ou <= 1).
 pub fn sem_dono(dados: &Json) -> bool {
     let sem_sessao = dados
         .get("sessao")
