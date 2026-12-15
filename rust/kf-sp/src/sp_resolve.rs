@@ -313,6 +313,24 @@ pub fn central_sps() -> Vec<Sp> {
     rx.into_iter().collect()
 }
 
+pub fn central_sps_cached(cache: &Path) -> Vec<Sp> {
+    let root = sp_root();
+    let Some(hash) = crate::sp_cache::listing_hash(&root) else {
+        return central_sps();
+    };
+    let file = crate::sp_cache::cache_file(cache, &root);
+    if let Ok(texto) = std::fs::read_to_string(&file) {
+        if let Some((h, _, sps, _)) = crate::sp_cache::cache_parse(&texto) {
+            if h == hash {
+                return sps;
+            }
+        }
+    }
+    let sps = central_sps();
+    crate::sp_cache::write_cache(cache, &root, hash, "", &sps);
+    sps
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
