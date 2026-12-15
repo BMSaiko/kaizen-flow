@@ -310,7 +310,9 @@ pub fn central_sps() -> Vec<Sp> {
         }
         drop(tx);
     });
-    rx.into_iter().collect()
+    let mut sps: Vec<Sp> = rx.into_iter().collect();
+    sps.sort_by(|a, b| a.path.cmp(&b.path));
+    sps
 }
 
 pub fn central_sps_cached(cache: &Path) -> Vec<Sp> {
