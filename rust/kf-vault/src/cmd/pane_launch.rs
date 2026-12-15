@@ -7,7 +7,7 @@ use kf_sp::estado_base::Fields;
 use kf_sp::painel_estado as pe;
 
 use super::handoff_pane::{send_confirmed, Io, Timing, ENTER_SETTLE, ENTER_TRIES};
-use super::handoff_spawn::wait_prompt_io;
+use super::handoff_spawn::wait_prompt_io_dead;
 
 pub const QUEUE: &str = "sp-autor";
 
@@ -68,8 +68,10 @@ pub fn send_prompt(
             tries: ENTER_TRIES,
             ..Timing::default()
         };
-        let res = wait_prompt_io(io, name, pane)
-            .and_then(|()| send_confirmed(io, name, pane, text, &t, false).map_err(|e| e.0));
+        let res = wait_prompt_io_dead(io, name, pane, &|| {
+            backend.state(pane).map(|s| s == "dead").unwrap_or(false)
+        })
+        .and_then(|()| send_confirmed(io, name, pane, text, &t, false).map_err(|e| e.0));
         if res.is_err() && backend.state(pane).map(|s| s == "dead").unwrap_or(false) {
             return Err(format!(
                 "painel {pane} fechou: o agente saiu antes de receber o prompt"

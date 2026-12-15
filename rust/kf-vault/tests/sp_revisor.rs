@@ -54,6 +54,7 @@ struct Fake {
     send_ok: bool,
     named: &'static str,
     state_err: bool,
+    alive: bool,
 }
 
 impl Backend for Fake {
@@ -88,6 +89,8 @@ impl Backend for Fake {
             Err(kf_orq::pane_backend::BackendError(
                 "backend instável".into(),
             ))
+        } else if self.alive {
+            Ok("alive")
         } else {
             Ok(if self.list()?.contains_key(id) {
                 "alive"
@@ -186,6 +189,7 @@ fn launch_herdr_tolerates_transient_read_failures() {
     let b = Fake {
         named: "herdr",
         send_ok: true,
+        alive: true,
         ..Fake::default()
     };
     let mut io = FlakyIo::new(vec![
@@ -374,6 +378,78 @@ fn send_confirmed_read_failure_does_not_resend_text() {
         .filter(|c| c.get(2).map(String::as_str) == Some("send-text"))
         .count();
     assert_eq!(sends, 1);
+}
+
+#[test]
+fn send_confirmed_fails_when_read_failure_then_text_never_arrives() {
+    let mut io = SendRecorder {
+        calls: vec![],
+        reads: vec![
+            Err("herdr inacessível (herdr pane read p1, rc=1)".into()),
+            Ok("carregando".into()),
+            Ok("carregando".into()),
+        ]
+        .into(),
+    };
+    let e = kf_vault::cmd::handoff_pane::send_confirmed(
+        &mut io,
+        "herdr",
+        "p1",
+        "ola mundo",
+        &kf_vault::cmd::handoff_pane::Timing::default(),
+        false,
+    )
+    .unwrap_err();
+    assert!(e.0.contains("não chegou"));
+    let sends = io
+        .calls
+        .iter()
+        .filter(|c| c.get(2).map(String::as_str) == Some("send-text"))
+        .count();
+    assert_eq!(sends, 2);
+}
+
+struct SleepCountingIo {
+    sleeps: RefCell<usize>,
+}
+
+impl Io for SleepCountingIo {
+    fn run(&mut self, argv: &[String], _: &[(String, String)]) -> Res<String> {
+        if argv.iter().any(|a| a == "read") {
+            Ok("loading".into())
+        } else {
+            Ok(String::new())
+        }
+    }
+    fn sleep(&mut self, _: f64) {
+        *self.sleeps.borrow_mut() += 1;
+    }
+}
+
+#[test]
+fn wait_prompt_io_dead_exits_early_when_pane_dead() {
+    let mut io = SleepCountingIo {
+        sleeps: RefCell::new(0),
+    };
+    let e = kf_vault::cmd::handoff_spawn::wait_prompt_io_dead(&mut io, "herdr", "p1", &|| true)
+        .unwrap_err();
+    assert!(e.contains("fechou"));
+    assert!(*io.sleeps.borrow() <= 2);
+}
+
+#[test]
+fn send_prompt_reports_closed_pane_without_waiting_full_deadline() {
+    let b = Fake {
+        named: "herdr",
+        ..Fake::default()
+    };
+    let mut io = SleepCountingIo {
+        sleeps: RefCell::new(0),
+    };
+    let e =
+        kf_vault::cmd::pane_launch::send_prompt(&b, "p1", "/michi --auto x", &mut io).unwrap_err();
+    assert!(e.contains("fechou"));
+    assert!(*io.sleeps.borrow() <= 2);
 }
 
 #[test]

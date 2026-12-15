@@ -432,20 +432,25 @@ pub fn send_confirmed(
     clear: bool,
 ) -> Res<()> {
     let mut arrived = false;
+    let mut read_failed = false;
     for attempt in 0..t.tries {
-        if attempt > 0 && clear {
-            io.run(&clear_argv(backend, pane), &[])?;
+        if attempt == 0 || !read_failed {
+            if attempt > 0 && clear {
+                io.run(&clear_argv(backend, pane), &[])?;
+                io.sleep(t.enter_gap);
+            }
+            io.run(&text_argv(backend, pane, text)?, &[])?;
             io.sleep(t.enter_gap);
         }
-        io.run(&text_argv(backend, pane, text)?, &[])?;
-        io.sleep(t.enter_gap);
         let screen = match read_screen(io, backend, pane) {
             Ok(screen) => screen,
             Err(_) => {
-                arrived = true;
-                break;
+                read_failed = true;
+                io.sleep(t.settle);
+                continue;
             }
         };
+        read_failed = false;
         if text_arrived(&screen, text) {
             arrived = true;
             break;
