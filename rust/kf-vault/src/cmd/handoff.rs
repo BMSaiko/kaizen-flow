@@ -533,6 +533,15 @@ pub fn find_sp_file(dir: &Path, slug: &str) -> Option<PathBuf> {
     None
 }
 
+fn is_sp_doing(dir: &Path) -> bool {
+    let parent_sp = dir
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|n| n.to_str())
+        == Some("sp");
+    parent_sp || dir.to_string_lossy().contains("/sps/")
+}
+
 pub fn latest_doing_sp(dir: &Path) -> Option<PathBuf> {
     let mut best: Option<(PathBuf, f64)> = None;
     let mut stack = vec![dir.to_path_buf()];
@@ -550,7 +559,7 @@ pub fn latest_doing_sp(dir: &Path) -> Option<PathBuf> {
             if !walkable(name) {
                 continue;
             }
-            if name == "Doing" {
+            if name == "Doing" && is_sp_doing(&p) {
                 if let Ok(sub) = std::fs::read_dir(&p) {
                     for f in sub.flatten() {
                         let fp = f.path();
@@ -663,6 +672,18 @@ pub fn precompact_body(sp_text: &str, sp_path: &Path) -> String {
     body
 }
 
+fn resolve_stub(path: &Path) -> PathBuf {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return path.to_path_buf();
+    };
+    let slug = frontmatter_field(&text, "slug").unwrap_or_default();
+    let status = frontmatter_field(&text, "status").unwrap_or_default();
+    if slug.is_empty() || status.is_empty() {
+        return path.to_path_buf();
+    }
+    kf_sp::sp_resolve::stub_real(path, &status, &slug).unwrap_or_else(|| path.to_path_buf())
+}
+
 pub fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) -> Res<PathBuf> {
     let slug = slug.map(str::trim).filter(|s| !s.is_empty());
     let sp_path = match slug {
@@ -675,6 +696,7 @@ pub fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) -> Res<Pa
     };
     let sp_path =
         sp_path.ok_or_else(|| HandoffError("SP não encontrado para --precompact".into()))?;
+    let sp_path = resolve_stub(&sp_path);
     let text = std::fs::read_to_string(&sp_path).map_err(|e| HandoffError(e.to_string()))?;
     let body = precompact_body(&text, &sp_path);
     let slug = frontmatter_field(&text, "slug").unwrap_or_else(|| {
