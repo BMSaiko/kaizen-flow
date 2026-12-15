@@ -1,5 +1,7 @@
 use std::process::ExitCode;
 
+mod help;
+
 const COMANDOS: &[&str] = &[
     "sb-worktree",
     "herdr",
@@ -154,6 +156,16 @@ fn main() -> ExitCode {
     if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
         if let Some(note) = args.first().and_then(|c| deprecation_notice(c)) {
             eprintln!("{note}");
+        }
+    }
+    if help::wants_overview(&args) {
+        print!("{}", help::overview());
+        return ExitCode::SUCCESS;
+    }
+    if help::wants_help(&args) {
+        if let Some(entry) = help::find(&args[0]) {
+            print!("{}", help::command_help(entry));
+            return ExitCode::SUCCESS;
         }
     }
     match args.first().map(String::as_str) {
@@ -703,6 +715,24 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_command_has_help() {
+        let missing: Vec<&&str> = COMANDOS
+            .iter()
+            .filter(|c| help::find(c).is_none())
+            .collect();
+        assert!(missing.is_empty(), "commands without help: {missing:?}");
+    }
+
+    #[test]
+    fn help_table_has_no_unknown_or_duplicate_commands() {
+        let mut seen = std::collections::HashSet::new();
+        for x in help::TABLE {
+            assert!(COMANDOS.contains(&x.name), "unknown: {}", x.name);
+            assert!(seen.insert(x.name), "duplicate: {}", x.name);
+        }
+    }
 
     #[test]
     fn moved_command_gets_notice() {

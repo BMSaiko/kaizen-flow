@@ -6,6 +6,7 @@ Thanks for helping. The rules are short:
 - Run the tests before opening a PR: `npm test` (runs `tests/*.test.js` with `node --test` via `kf-testrun`) and `cargo test --manifest-path rust/Cargo.toml`.
 - Run `kaizen audit` — it must report nothing. The public repo must not contain personal names, local paths or private notes.
 - Never commit transcripts, secrets or `.env` files. Usage reports hold metrics only, never conversation content.
+- Every `kf` subcommand must answer `--help` and `-h` (rc 0, no side effects): add an entry to `rust/kf/src/help.rs` with every new command; `cargo test -p kf` fails otherwise.
 - Keep adapters pure: `Adapter.render(core, target)` returns files, it does not write them.
 - Commit messages: conventional (`feat`, `fix`, `docs`, `chore`), subject up to 72 characters.
 
