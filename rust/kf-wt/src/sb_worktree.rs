@@ -1159,11 +1159,22 @@ fn report(repo: &Path, atual: Option<&Path>) -> R<Vec<ReportRow>> {
         })
         .map(|(p, b)| (p, b.unwrap()))
         .collect();
-    let mut out = Vec::new();
-    for (p, b) in alvo {
-        out.push(report_row(&root, &p, &b, atual.as_deref())?);
-    }
-    Ok(out)
+    let root_ref = &root;
+    let atual_ref = atual.as_deref();
+    let rows: Vec<R<ReportRow>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = alvo
+            .iter()
+            .map(|(p, b)| scope.spawn(move || report_row(root_ref, p, b, atual_ref)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| erro("thread do report falhou".to_string()))
+            })
+            .collect()
+    });
+    rows.into_iter().collect()
 }
 
 fn clean_all(repo: &Path, yes: bool, atual: Option<&Path>) -> R<Vec<String>> {
