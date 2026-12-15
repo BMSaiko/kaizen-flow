@@ -84,7 +84,7 @@ pub struct Ctx {
 }
 
 /// Um SP lido do vault.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Sp {
     pub slug: String,
     pub status: String,

@@ -1,11 +1,14 @@
 use std::collections::HashSet;
+use std::fs;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use kf_core::pending_handoff;
 use kf_sp::sp_find::collect_with_central;
-use kf_sp::sp_list::{collect, Sp};
+use kf_sp::sp_list::{collect, Data, Sp};
 
 use crate::cli;
+use crate::json::{self, Json};
 use crate::loop_state as ls;
 use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
@@ -63,7 +66,6 @@ fn state_dir(args: &[String]) -> PathBuf {
 }
 
 fn load_sps(args: &[String]) -> Vec<Sp> {
-    let mut warnings = String::new();
     let base = collect_with_central(&sp_root(args));
     if cli::valor(args, "--root").is_some() {
         return base;
@@ -73,19 +75,194 @@ fn load_sps(args: &[String]) -> Vec<Sp> {
     let Ok(rel) = main_root.strip_prefix(&repo).map(Path::to_path_buf) else {
         return base;
     };
-    let mut extra: Vec<Sp> = Vec::new();
-    for wt in kf_sp::sp_preflight::worktrees(&repo) {
-        let path = PathBuf::from(&wt.path);
-        let is_agent = wt
-            .branch
-            .as_deref()
-            .is_some_and(|b| b.starts_with("agent/"));
-        if !is_agent || path == repo {
-            continue;
+    let main_rel = repo.join(&rel);
+    let jobs: Vec<PathBuf> = kf_sp::sp_preflight::worktrees(&repo)
+        .into_iter()
+        .filter(|wt| {
+            wt.branch
+                .as_deref()
+                .is_some_and(|b| b.starts_with("agent/"))
+        })
+        .map(|wt| PathBuf::from(wt.path).join(&rel))
+        .filter(|path| path != &main_rel && path.is_dir())
+        .collect();
+    let cache = cache_dir(args);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .min(jobs.len().max(1));
+    let chunk = jobs.len().div_ceil(workers);
+    std::thread::scope(|s| {
+        for chunk in jobs.chunks(chunk) {
+            let tx = tx.clone();
+            let cache = cache.clone();
+            s.spawn(move || {
+                let mut warnings = String::new();
+                for path in chunk {
+                    for sp in collect_worktree(&cache, path, &mut warnings) {
+                        let _ = tx.send(sp);
+                    }
+                }
+            });
         }
-        extra.extend(collect(&path.join(&rel), true, &mut warnings));
+        drop(tx);
+    });
+    merge_worktree_sps(base, rx.into_iter().collect())
+}
+
+fn cache_dir(args: &[String]) -> PathBuf {
+    state_dir(args).join("cache")
+}
+
+fn cache_file(dir: &Path, path: &Path) -> PathBuf {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    path.to_string_lossy().hash(&mut h);
+    dir.join(format!("sp-{:016x}.json", h.finish()))
+}
+
+fn listing_hash(dir: &Path) -> Option<u64> {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let rd = fs::read_dir(&d).ok()?;
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() && !ft.is_symlink() {
+                stack.push(e.path());
+            } else if !ft.is_dir() && e.file_name().to_string_lossy().ends_with(".md") {
+                let Ok(m) = e.metadata() else { continue };
+                let mtime = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos() as u64)
+                    .unwrap_or(0);
+                h.write(e.path().to_string_lossy().as_bytes());
+                h.write_u64(mtime);
+                h.write_u64(m.len());
+                h.write_u8(b';');
+            }
+        }
     }
-    merge_worktree_sps(base, extra)
+    Some(h.finish())
+}
+
+fn sp_para_json(sp: &Sp) -> Json {
+    let created = match sp.created {
+        Some(Data(y, m, d)) => Json::Arr(vec![
+            Json::Int(y as i64),
+            Json::Int(m as i64),
+            Json::Int(d as i64),
+        ]),
+        None => Json::Null,
+    };
+    json::obj(vec![
+        ("slug", Json::Str(sp.slug.clone())),
+        ("status", Json::Str(sp.status.clone())),
+        ("priority", Json::Str(sp.priority.clone())),
+        ("created", created),
+        ("project", Json::Str(sp.project.clone())),
+        ("warning", Json::Str(sp.warning.clone())),
+        ("parent", Json::Str(sp.parent.clone())),
+        (
+            "depends_on",
+            Json::Arr(sp.depends_on.iter().map(|s| Json::Str(s.clone())).collect()),
+        ),
+        ("kind", Json::Str(sp.kind.clone())),
+        ("path", Json::Str(sp.path.to_string_lossy().into_owned())),
+    ])
+}
+
+fn sp_de_json(v: &Json) -> Option<Sp> {
+    let created = match v.get("created") {
+        Some(Json::Arr(a)) if a.len() == 3 => {
+            let (Some(y), Some(m), Some(d)) = (a[0].as_i64(), a[1].as_i64(), a[2].as_i64()) else {
+                return None;
+            };
+            Some(Data(y as i32, m as u32, d as u32))
+        }
+        Some(Json::Null) => None,
+        _ => return None,
+    };
+    let campo = |k: &str| {
+        v.get(k)
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let depends_on = v
+        .get("depends_on")
+        .and_then(Json::as_arr)
+        .map(|a| {
+            a.iter()
+                .filter_map(Json::as_str)
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default();
+    let sp = Sp {
+        slug: campo("slug"),
+        status: campo("status"),
+        priority: campo("priority"),
+        created,
+        project: campo("project"),
+        warning: campo("warning"),
+        parent: campo("parent"),
+        depends_on,
+        kind: campo("kind"),
+        path: PathBuf::from(campo("path")),
+    };
+    (!sp.slug.is_empty()).then_some(sp)
+}
+
+fn cache_parse(texto: &str) -> Option<(u64, Vec<Sp>, String)> {
+    let v = json::parse(texto).ok()?;
+    let hash = v.get("hash")?.as_i64()? as u64;
+    let avisos = v
+        .get("avisos")
+        .and_then(Json::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let mut sps = Vec::new();
+    for item in v.get("sps")?.as_arr()? {
+        sps.push(sp_de_json(item)?);
+    }
+    Some((hash, sps, avisos))
+}
+
+fn collect_worktree(cache: &Path, path: &Path, avisos: &mut String) -> Vec<Sp> {
+    let Some(hash) = listing_hash(path) else {
+        return collect(path, true, avisos);
+    };
+    let file = cache_file(cache, path);
+    if let Ok(texto) = fs::read_to_string(&file) {
+        if let Some((h, sps, w)) = cache_parse(&texto) {
+            if h == hash {
+                *avisos = w;
+                return sps;
+            }
+        }
+    }
+    let mut warnings = String::new();
+    let sps = collect(path, true, &mut warnings);
+    let payload = json::obj(vec![
+        ("hash", Json::Int(hash as i64)),
+        ("avisos", Json::Str(warnings.clone())),
+        ("sps", Json::Arr(sps.iter().map(sp_para_json).collect())),
+    ]);
+    if fs::create_dir_all(cache).is_ok() {
+        let gitignore = cache.join(".gitignore");
+        if !gitignore.exists() {
+            let _ = fs::write(&gitignore, "*\n");
+        }
+        let tmp = file.with_added_extension("tmp");
+        if fs::write(&tmp, json::dumps(&payload, false)).is_ok() {
+            let _ = fs::rename(&tmp, &file);
+        }
+    }
+    *avisos = warnings;
+    sps
 }
 
 fn status_rank(status: &str) -> u8 {
@@ -682,6 +859,79 @@ mod worktree_tests {
         let merged = merge_worktree_sps(load(main.path()), load(wt.path()));
         assert_eq!(merged.len(), 1);
         assert_eq!(merged[0].status, "Done");
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    fn escreve_sp(root: &Path, folder: &str, slug: &str, extra: &str) {
+        let dir = root.join("proj").join("sp").join(folder);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join(format!("{slug}.md")),
+            format!("---\nstatus: {folder}\nslug: {slug}\nproject: proj\npriority: P2\ncreated: 2026-12-01T00:00:00Z\n{extra}---\n# {slug}\n"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn cache_roundtrip_matches_fresh_collect() {
+        let wt = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        escreve_sp(
+            wt.path(),
+            "TODO",
+            "a",
+            "parent: m\ndepends_on: [x, y]\nkind: feature\n",
+        );
+        let fresh = collect(wt.path(), true, &mut String::new());
+        let mut avisos = String::new();
+        let cached = collect_worktree(cache.path(), wt.path(), &mut avisos);
+        assert_eq!(cached.len(), fresh.len());
+        assert_eq!(cached[0], fresh[0]);
+        let file = cache_file(cache.path(), wt.path());
+        assert!(file.exists(), "cache file should exist");
+        let mut avisos2 = String::new();
+        let again = collect_worktree(cache.path(), wt.path(), &mut avisos2);
+        assert_eq!(again[0], fresh[0]);
+        assert_eq!(avisos, avisos2);
+    }
+
+    #[test]
+    fn cache_invalidates_when_files_change() {
+        let wt = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        escreve_sp(wt.path(), "TODO", "a", "");
+        let mut avisos = String::new();
+        let first = collect_worktree(cache.path(), wt.path(), &mut avisos);
+        assert_eq!(first[0].status, "TODO");
+        let from = wt.path().join("proj").join("sp").join("TODO");
+        let to = wt.path().join("proj").join("sp").join("Doing");
+        fs::create_dir_all(&to).unwrap();
+        fs::rename(from.join("a.md"), to.join("a.md")).unwrap();
+        let mut avisos2 = String::new();
+        let second = collect_worktree(cache.path(), wt.path(), &mut avisos2);
+        assert_eq!(second[0].status, "Doing");
+    }
+
+    #[test]
+    fn corrupt_cache_falls_back_to_collect() {
+        let wt = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        escreve_sp(wt.path(), "TODO", "a", "");
+        let mut avisos = String::new();
+        collect_worktree(cache.path(), wt.path(), &mut avisos);
+        let file = cache_file(cache.path(), wt.path());
+        fs::write(&file, "lixo {{{ não json").unwrap();
+        let mut avisos2 = String::new();
+        let sps = collect_worktree(cache.path(), wt.path(), &mut avisos2);
+        assert_eq!(sps.len(), 1);
+        assert_eq!(sps[0].slug, "a");
+        assert!(file.exists());
+        let fresh = collect(wt.path(), true, &mut String::new());
+        assert_eq!(sps[0], fresh[0]);
     }
 }
 
