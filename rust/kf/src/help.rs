@@ -159,3 +159,10 @@ pub fn overview() -> String {
 pub fn wants_help(args: &[String]) -> bool {
     matches!(args.get(1).map(String::as_str), Some("--help" | "-h"))
 }
+
+pub fn wants_overview(args: &[String]) -> bool {
+    matches!(
+        args.first().map(String::as_str),
+        Some("--help" | "-h" | "help")
+    )
+}

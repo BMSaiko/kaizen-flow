@@ -158,7 +158,7 @@ fn main() -> ExitCode {
             eprintln!("{note}");
         }
     }
-    if matches!(args.first().map(String::as_str), Some("--help" | "-h" | "help")) {
+    if help::wants_overview(&args) {
         print!("{}", help::overview());
         return ExitCode::SUCCESS;
     }

@@ -7,7 +7,12 @@ fn commands() -> Vec<String> {
     let end = body.find("];").unwrap();
     body[..end]
         .lines()
-        .filter_map(|l| l.trim().strip_prefix('"')?.strip_suffix("\",").map(str::to_string))
+        .filter_map(|l| {
+            l.trim()
+                .strip_prefix('"')?
+                .strip_suffix("\",")
+                .map(str::to_string)
+        })
         .collect()
 }
 
@@ -54,7 +59,15 @@ fn every_command_answers_short_help() {
 #[test]
 fn help_has_no_side_effects() {
     let dir = tempfile::tempdir().unwrap();
-    for c in ["health", "gate", "test", "self-update", "sp-fechar", "sp-new", "handoff"] {
+    for c in [
+        "health",
+        "gate",
+        "test",
+        "self-update",
+        "sp-fechar",
+        "sp-new",
+        "handoff",
+    ] {
         let o = Command::new(env!("CARGO_BIN_EXE_kf"))
             .args([c, "--help"])
             .current_dir(dir.path())
