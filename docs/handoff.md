@@ -33,7 +33,7 @@ kf handoff --consume PATH                     # print the handoff, then delete i
 
 ## Body: only the delta
 
-`kf handoff --write` emits a versioned handoff (`format: 2` in the frontmatter). A v2 body must carry the required fields `**SP**: <slug>`, `**Fase**: <phase>`, `**Próximo comando**: <exact command>` and `**Jobs em fundo**: <nenhum | pid=<pid> log=<path>>`, plus a `## Verify` block of machine-checkable assertions (`- file: <path>`); a body missing any of them is rejected with rc 1. At most 60 lines, and no copied story sections (Role, Context, Objective, Success criteria, Constraints, Seams, Steps, Done-when): point at the story instead of copying it. Longer bodies and copied sections are rejected with rc 1.
+`kf handoff --write` emits a versioned handoff (`format: 2` in the frontmatter). A v2 body must carry the required fields `**SP**: <slug>`, `**Fase**: <phase>`, `**Próximo comando**: <exact command>` and `**Jobs em fundo**: <nenhum | pid=<pid> log=<path>>`, plus a `## Verify` block of machine-checkable assertions (`- file: <path>` or `- job: pid=<pid> [cmd=<substring>] log=<path>`, where a job must be alive via `/proc/<pid>` and its log non-empty); a body missing any of them is rejected with rc 1. At most 60 lines, and no copied story sections (Role, Context, Objective, Success criteria, Constraints, Seams, Steps, Done-when): point at the story instead of copying it. Longer bodies and copied sections are rejected with rc 1.
 
 Handoffs written by other producers (`kf handoff` via pendentes, `kf loop-handoff`) stay v1: no verify block, `--verify` warns and runs zero assertions (rc 0), and `--consume` deletes after printing.
 

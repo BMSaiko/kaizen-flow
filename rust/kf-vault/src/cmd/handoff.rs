@@ -224,6 +224,53 @@ pub fn verify_assertions(text: &str) -> Vec<String> {
     out
 }
 
+pub fn proc_cmdline(pid: i64) -> String {
+    std::fs::read_to_string(format!("/proc/{pid}/cmdline"))
+        .unwrap_or_default()
+        .replace('\0', " ")
+        .trim()
+        .to_string()
+}
+
+pub fn run_job_assertion(a: &str) -> Result<(), String> {
+    let mut pid: Option<i64> = None;
+    let mut cmd: Option<String> = None;
+    let mut log: Option<String> = None;
+    for tok in a.split_whitespace() {
+        if let Some(v) = tok.strip_prefix("pid=") {
+            pid = v.parse::<i64>().ok();
+        } else if let Some(v) = tok.strip_prefix("cmd=") {
+            cmd = Some(v.to_string());
+        } else if let Some(v) = tok.strip_prefix("log=") {
+            log = Some(v.to_string());
+        }
+    }
+    let (Some(pid), Some(log)) = (pid, log) else {
+        return Err(format!(
+            "asserção job malformada (pid= e log= obrigatórios): job {a}"
+        ));
+    };
+    if !Path::new(&format!("/proc/{pid}")).exists() {
+        return Err(format!("job morto: pid {pid}"));
+    }
+    if let Some(c) = &cmd {
+        let cl = proc_cmdline(pid);
+        if !cl.contains(c.as_str()) {
+            return Err(format!(
+                "job pid {pid} não corresponde a '{c}' (cmdline: {cl})"
+            ));
+        }
+    }
+    let lp = Path::new(&log);
+    if !lp.exists() {
+        return Err(format!("log em falta: {log}"));
+    }
+    if std::fs::metadata(lp).map(|m| m.len()).unwrap_or(0) == 0 {
+        return Err(format!("log vazio: {log}"));
+    }
+    Ok(())
+}
+
 pub fn run_assertion(a: &str) -> Result<(), String> {
     if let Some(p) = a.strip_prefix("file: ") {
         if Path::new(p.trim()).exists() {
@@ -231,6 +278,8 @@ pub fn run_assertion(a: &str) -> Result<(), String> {
         } else {
             Err(format!("file em falta: {}", p.trim()))
         }
+    } else if let Some(rest) = a.strip_prefix("job: ") {
+        run_job_assertion(rest)
     } else {
         Err(format!("asserção desconhecida: {a}"))
     }
@@ -1470,5 +1519,105 @@ mod tests {
     fn parse_accepts_wait_mode() {
         let a = parse(&["--wait".into(), "x".into()]).unwrap();
         assert_eq!(a.wait.as_deref(), Some("x"));
+    }
+
+    fn base_v2() -> String {
+        BODY_V2.replace("## Verify\n- file: /tmp/x\n", "")
+    }
+
+    #[test]
+    fn verify_job_dead_pid_fails() {
+        let d = dir("job1").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let body = format!(
+            "{}## Verify\n- job: pid=1073741824 log=/tmp/x.log\n",
+            base_v2()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("morto"));
+    }
+
+    #[test]
+    fn verify_job_empty_log_fails() {
+        let d = dir("job2").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let log = d.join("job.log");
+        std::fs::write(&log, "").unwrap();
+        let body = format!(
+            "{}## Verify\n- job: pid={} log={}\n",
+            base_v2(),
+            std::process::id(),
+            log.display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("vazio"));
+    }
+
+    #[test]
+    fn verify_job_missing_log_fails() {
+        let d = dir("job3").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let body = format!(
+            "{}## Verify\n- job: pid={} log={}\n",
+            base_v2(),
+            std::process::id(),
+            d.join("nao-existe.log").display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("log em falta"));
+    }
+
+    #[test]
+    fn verify_job_live_with_content_passes() {
+        let d = dir("job4").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let log = d.join("job.log");
+        std::fs::write(&log, "a fazer coisas\n").unwrap();
+        let body = format!(
+            "{}## Verify\n- file: {}\n- job: pid={} log={}\n",
+            base_v2(),
+            log.display(),
+            std::process::id(),
+            log.display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.checked, 2);
+        assert!(report.failures.is_empty());
+    }
+
+    #[test]
+    fn verify_job_cmd_mismatch_fails() {
+        let d = dir("job5").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let log = d.join("job.log");
+        std::fs::write(&log, "x\n").unwrap();
+        let body = format!(
+            "{}## Verify\n- job: pid={} cmd=kf-comando-xyz-inexistente log={}\n",
+            base_v2(),
+            std::process::id(),
+            log.display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("não corresponde"));
+    }
+
+    #[test]
+    fn verify_job_malformed_fails() {
+        let d = dir("job6").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let body = format!("{}## Verify\n- job: sem campos\n", base_v2());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("malformada"));
     }
 }
