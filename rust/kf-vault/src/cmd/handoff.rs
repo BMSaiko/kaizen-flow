@@ -14,6 +14,7 @@ pub const DEFAULT_SLUG: &str = "conversa";
 pub const PI_ROLE: &str = "michi-exec";
 pub const CLAIMED_SUFFIX: &str = ".claimed";
 pub const FORMAT_V2_LINE: &str = "format: 2";
+pub const CLAIM_TIMEOUT_SECS: f64 = 60.0;
 
 fn rx(pattern: &str) -> Regex {
     Regex::new(pattern).expect("fixed regex is valid")
@@ -259,6 +260,43 @@ pub fn verify(path: &Path) -> Res<VerifyReport> {
     Ok(report)
 }
 
+pub fn wait_claim(
+    path: &Path,
+    timeout: f64,
+    sleep: &mut dyn FnMut(f64),
+    now: &dyn Fn() -> f64,
+) -> Res<()> {
+    check(path)?;
+    let claimed = PathBuf::from(format!("{}{CLAIMED_SUFFIX}", path.display()));
+    let start = now();
+    loop {
+        if claimed.exists() || !path.exists() {
+            return Ok(());
+        }
+        if now() - start >= timeout {
+            return err(format!(
+                "handoff não reclamado em {:.0}s: {}",
+                timeout,
+                path.display()
+            ));
+        }
+        sleep(1.0);
+    }
+}
+
+pub fn alert(text: &str, log: &Path) {
+    eprintln!("handoff: {text}");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log)
+    {
+        use std::io::Write;
+        let _ = writeln!(f, "handoff: {text}");
+    }
+    let _ = Command::new("notify-send").args(["handoff", text]).output();
+}
+
 pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
     let path = check(path)?;
     let epoch = crate::tempo::agora();
@@ -421,6 +459,7 @@ struct Args {
     consume: Option<String>,
     claim: Option<String>,
     verify: Option<String>,
+    wait: Option<String>,
     send: Option<String>,
     slug: String,
     file: Option<String>,
@@ -465,6 +504,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.verify = Some(value(&mut i, "--verify")?);
                 modes += 1;
             }
+            "--wait" => {
+                a.wait = Some(value(&mut i, "--wait")?);
+                modes += 1;
+            }
             "--send" => {
                 a.send = Some(value(&mut i, "--send")?);
                 modes += 1;
@@ -495,7 +538,9 @@ fn parse(args: &[String]) -> Result<Args, String> {
         i += 1;
     }
     if modes != 1 {
-        return Err("exactamente um de --write, --launch, --consume, --claim, --verify".into());
+        return Err(
+            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait".into(),
+        );
     }
     Ok(a)
 }
@@ -565,7 +610,26 @@ fn execute(a: Args) -> Res<()> {
             report.checked
         ));
     }
-    if let Some(p) = &a.consume {
+    if let Some(p) = &a.wait {
+        let path = check(Path::new(p))?;
+        let log = std::env::temp_dir().join("handoff-wait.log");
+        let result = wait_claim(
+            &path,
+            CLAIM_TIMEOUT_SECS,
+            &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
+            &now_epoch,
+        );
+        match result {
+            Ok(()) => {
+                println!("claim em tempo: {}", path.display());
+                return Ok(());
+            }
+            Err(e) => {
+                alert(&e.0, &log);
+                return Err(e);
+            }
+        }
+    } else if let Some(p) = &a.consume {
         let mut out = |t: &str| {
             use std::io::Write;
             let mut so = std::io::stdout();
@@ -630,6 +694,11 @@ fn execute(a: Args) -> Res<()> {
         &mut spawn,
         &mut out,
     )?;
+    let _ = pane::launch_detached_sub(
+        "handoff",
+        &["--wait".into(), path.clone()],
+        &pane::process_env().into_iter().collect::<Vec<_>>(),
+    );
     if launched.is_some() {
         println!(
             "a continuar neste painel em {:.0}s: {} e a leitura de {path}",
@@ -1322,5 +1391,84 @@ mod tests {
         ])
         .unwrap();
         execute(a).unwrap();
+    }
+
+    #[test]
+    fn wait_claim_times_out_without_claim() {
+        let d = dir("wait1").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("x.md");
+        std::fs::write(&p, "x").unwrap();
+        let t = std::cell::Cell::new(0.0);
+        let e = wait_claim(&p, 60.0, &mut |_| t.set(t.get() + 1.0), &|| t.get()).unwrap_err();
+        assert!(e.0.contains("não reclamado") && e.0.contains("60s"));
+        assert!(p.exists());
+    }
+
+    #[test]
+    fn wait_claim_ok_when_claimed_in_time() {
+        let d = dir("wait2").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("x.md");
+        std::fs::write(&p, "x").unwrap();
+        let claimed = PathBuf::from(format!("{}{CLAIMED_SUFFIX}", p.display()));
+        let t = std::cell::Cell::new(0.0);
+        wait_claim(
+            &p,
+            60.0,
+            &mut |_| {
+                t.set(t.get() + 5.0);
+                std::fs::rename(&p, &claimed).unwrap();
+            },
+            &|| t.get(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn wait_claim_ok_when_consumed() {
+        let d = dir("wait3").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("x.md");
+        std::fs::write(&p, "x").unwrap();
+        let t = std::cell::Cell::new(0.0);
+        wait_claim(
+            &p,
+            60.0,
+            &mut |_| {
+                t.set(t.get() + 5.0);
+                std::fs::remove_file(&p).unwrap();
+            },
+            &|| t.get(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn wait_claim_missing_file_fails() {
+        let d = dir("wait4");
+        std::fs::create_dir_all(&d).unwrap();
+        let e = wait_claim(
+            &d.join("handoffs").join("nao.md"),
+            60.0,
+            &mut |_| {},
+            &|| 0.0,
+        )
+        .unwrap_err();
+        assert!(e.0.contains("não existe"));
+    }
+
+    #[test]
+    fn alert_writes_log_line() {
+        let d = dir("alert");
+        let log = d.join("handoff-wait.log");
+        alert("boom", &log);
+        assert!(std::fs::read_to_string(&log).unwrap().contains("boom"));
+    }
+
+    #[test]
+    fn parse_accepts_wait_mode() {
+        let a = parse(&["--wait".into(), "x".into()]).unwrap();
+        assert_eq!(a.wait.as_deref(), Some("x"));
     }
 }
