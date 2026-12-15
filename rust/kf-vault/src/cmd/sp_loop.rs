@@ -133,8 +133,7 @@ fn foreign_owner(id: &str) -> bool {
     let sid = current_session();
     match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
         Some(data) => {
-            !crate::loops::ownerless(&data)
-                && !crate::loops::e_dono(&data, sid.as_deref(), None)
+            !crate::loops::ownerless(&data) && !crate::loops::e_dono(&data, sid.as_deref(), None)
         }
         None => false,
     }
@@ -747,7 +746,12 @@ mod owner_tests {
         let dir = tempfile::tempdir().unwrap();
         with_env(dir.path(), None, Some("p1"), || {
             let owner = ls::env_owner();
-            let sessao = owner.iter().find(|(k, _)| *k == "sessao").unwrap().1.clone();
+            let sessao = owner
+                .iter()
+                .find(|(k, _)| *k == "sessao")
+                .unwrap()
+                .1
+                .clone();
             assert_eq!(sessao, Json::Str("p1".into()));
         });
     }
@@ -757,7 +761,12 @@ mod owner_tests {
         let dir = tempfile::tempdir().unwrap();
         with_env(dir.path(), Some("c1"), Some("p1"), || {
             let owner = ls::env_owner();
-            let sessao = owner.iter().find(|(k, _)| *k == "sessao").unwrap().1.clone();
+            let sessao = owner
+                .iter()
+                .find(|(k, _)| *k == "sessao")
+                .unwrap()
+                .1
+                .clone();
             assert_eq!(sessao, Json::Str("c1".into()));
         });
     }
