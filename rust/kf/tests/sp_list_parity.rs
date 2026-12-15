@@ -172,6 +172,15 @@ fn default_root_is_the_central_folder() {
         "---\nstatus: TODO\nslug: so-local\nproject: p\npriority: P2\ncreated: 2026-10-20\n---\n# x\n",
     )
     .unwrap();
+    let alt = b.join("a/b/p/sp/TODO");
+    fs::create_dir_all(&alt).unwrap();
+    fs::write(
+        alt.join("outro-2026-10-20.md"),
+        "---\nstatus: TODO\nslug: outro\nproject: p\npriority: P2\ncreated: 2026-10-20\n---\n# x\n",
+    )
+    .unwrap();
+    fs::write(b.join("kaizen.config.json"), r#"{"spRoot":"a/b"}"#).unwrap();
     let out = run_in(&b, &["sp-list", "--sem-envelhecer"]);
     assert!(out.contains("meu-sp") && !out.contains("so-local"), "{out}");
+    assert!(!out.contains("outro"), "{out}");
 }

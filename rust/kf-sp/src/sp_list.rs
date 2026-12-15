@@ -1167,11 +1167,7 @@ mod tests {
     fn tudo_levanta_o_limite_de_40_linhas() {
         let raiz = tmp("tudo");
         for i in 0..50 {
-            escreve(
-                &raiz,
-                &format!("p/TODO/s{i:02}.md"),
-                &fm("status: TODO\n"),
-            );
+            escreve(&raiz, &format!("p/TODO/s{i:02}.md"), &fm("status: TODO\n"));
         }
         let (curto, _) = corre(&raiz, &[]);
         assert_eq!(curto.lines().count(), 40);

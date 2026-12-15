@@ -175,10 +175,9 @@ fn perfil_goes_to_frontmatter() {
     n.gates = strs(&["npm test"]);
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
     assert!(text.contains("perfil: autonomo\nmax_tentativas: 2\nparar_se: [gate-falha, custo]\n"));
-    let text = std::fs::read_to_string(
-        create(&NewSp::new(&root, "atlas", "abd", "P2", today())).unwrap(),
-    )
-    .unwrap();
+    let text =
+        std::fs::read_to_string(create(&NewSp::new(&root, "atlas", "abd", "P2", today())).unwrap())
+            .unwrap();
     assert!(!text.contains("perfil") && !text.contains("parar_se"));
 }
 
@@ -379,9 +378,7 @@ fn program_refuses_bad_children_without_creating() {
         create_program(&base, &kids(&[("a", &[]), ("b", &[])]), &Default::default()).unwrap_err();
     assert!(e.contains("já existe"), "{e}");
     assert_eq!(
-        std::fs::read_dir(root.join("atlas/TODO"))
-            .unwrap()
-            .count(),
+        std::fs::read_dir(root.join("atlas/TODO")).unwrap().count(),
         1
     );
 }
