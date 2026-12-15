@@ -452,6 +452,49 @@ fn send_prompt_reports_closed_pane_without_waiting_full_deadline() {
     assert!(*io.sleeps.borrow() <= 2);
 }
 
+struct AlwaysFailIo;
+
+impl Io for AlwaysFailIo {
+    fn run(&mut self, argv: &[String], _: &[(String, String)]) -> Res<String> {
+        if argv.iter().any(|a| a == "read") {
+            Err(HandoffError(
+                "herdr inacessível (herdr pane read p1, rc=1)".into(),
+            ))
+        } else {
+            Ok(String::new())
+        }
+    }
+    fn sleep(&mut self, _: f64) {}
+}
+
+#[test]
+fn wait_prompt_io_dead_reports_last_read_error() {
+    let mut io = AlwaysFailIo;
+    let e = kf_vault::cmd::handoff_spawn::wait_prompt_io_dead(&mut io, "herdr", "p1", &|| false)
+        .unwrap_err();
+    assert!(e.contains("não ficou pronto"));
+    assert!(e.contains("herdr inacessível"));
+}
+
+#[test]
+fn send_confirmed_enter_phase_reports_last_read_error() {
+    let mut io = SendRecorder {
+        calls: vec![],
+        reads: vec![Ok("❯ ola mundo".into())].into(),
+    };
+    let e = kf_vault::cmd::handoff_pane::send_confirmed(
+        &mut io,
+        "herdr",
+        "p1",
+        "ola mundo",
+        &kf_vault::cmd::handoff_pane::Timing::default(),
+        false,
+    )
+    .unwrap_err();
+    assert!(e.0.contains("o Enter não submeteu"));
+    assert!(e.0.contains("última leitura"));
+}
+
 #[test]
 fn golden_seed_codigo() {
     let e = Env::new();

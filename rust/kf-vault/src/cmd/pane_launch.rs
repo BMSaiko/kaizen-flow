@@ -55,6 +55,10 @@ pub fn origin_of(
     }
 }
 
+pub fn is_dead(backend: &dyn Backend, pane: &str) -> bool {
+    backend.state(pane).is_ok_and(|s| s == "dead")
+}
+
 pub fn send_prompt(
     backend: &dyn Backend,
     pane: &str,
@@ -68,11 +72,9 @@ pub fn send_prompt(
             tries: ENTER_TRIES,
             ..Timing::default()
         };
-        let res = wait_prompt_io_dead(io, name, pane, &|| {
-            backend.state(pane).map(|s| s == "dead").unwrap_or(false)
-        })
-        .and_then(|()| send_confirmed(io, name, pane, text, &t, false).map_err(|e| e.0));
-        if res.is_err() && backend.state(pane).map(|s| s == "dead").unwrap_or(false) {
+        let res = wait_prompt_io_dead(io, name, pane, &|| is_dead(backend, pane))
+            .and_then(|()| send_confirmed(io, name, pane, text, &t, false).map_err(|e| e.0));
+        if res.is_err() && is_dead(backend, pane) {
             return Err(format!(
                 "painel {pane} fechou: o agente saiu antes de receber o prompt"
             ));
@@ -103,7 +105,7 @@ pub fn release_dead_panes(backend: &dyn Backend, root: Option<&Path>) -> usize {
             let dead = sp
                 .get("pane")
                 .and_then(Value::as_str)
-                .is_some_and(|p| backend.state(p).is_ok_and(|s| s == "dead"));
+                .is_some_and(|p| is_dead(backend, p));
             if active && dead {
                 let slug = sp.get("slug").and_then(Value::as_str).unwrap_or_default();
                 if pe::transition(

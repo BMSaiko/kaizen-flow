@@ -103,15 +103,23 @@ pub fn wait_prompt_io_dead(
     dead: &dyn Fn() -> bool,
 ) -> Result<(), String> {
     let mut confirmed = false;
+    let mut last_err: Option<String> = None;
     for _ in 0..READY_SECS {
         if dead() {
             return Err(format!(
                 "painel {pane}: o painel fechou-se antes de ficar pronto"
             ));
         }
-        let Ok(screen) = read_screen(p, backend, pane) else {
-            p.sleep(1.0);
-            continue;
+        let screen = match read_screen(p, backend, pane) {
+            Ok(screen) => {
+                last_err = None;
+                screen
+            }
+            Err(e) => {
+                last_err = Some(e.0);
+                p.sleep(1.0);
+                continue;
+            }
         };
         if screen.contains("Trust project folder?") {
             if !confirmed {
@@ -125,9 +133,14 @@ pub fn wait_prompt_io_dead(
         }
         p.sleep(1.0);
     }
-    Err(format!(
-        "painel {pane}: o agente não ficou pronto em {READY_SECS}s"
-    ))
+    match last_err {
+        Some(e) => Err(format!(
+            "painel {pane}: o agente não ficou pronto em {READY_SECS}s (última leitura: {e})"
+        )),
+        None => Err(format!(
+            "painel {pane}: o agente não ficou pronto em {READY_SECS}s"
+        )),
+    }
 }
 
 fn confirm_submission<P: Ports>(p: &mut P, pane: &str, cmd: &str) -> Result<(), String> {
