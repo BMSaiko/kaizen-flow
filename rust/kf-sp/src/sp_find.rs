@@ -69,7 +69,7 @@ pub struct Located {
     pub slug: String,
 }
 
-fn stubs_and_central(mut sps: Vec<Sp>) -> Vec<Sp> {
+fn resolve_stubs(sps: &mut [Sp]) {
     for sp in sps.iter_mut() {
         if let Some(real) = crate::sp_resolve::stub_real(&sp.path, &sp.status, &sp.slug) {
             if let Some(fresh) =
@@ -81,13 +81,21 @@ fn stubs_and_central(mut sps: Vec<Sp>) -> Vec<Sp> {
             }
         }
     }
+}
+
+fn merge_central(sps: &mut Vec<Sp>, central: Vec<Sp>) {
     let vault_slugs: std::collections::BTreeSet<String> =
         sps.iter().map(|s| s.slug.clone()).collect();
     sps.extend(
-        crate::sp_resolve::central_sps()
+        central
             .into_iter()
             .filter(|c| !vault_slugs.contains(&c.slug)),
     );
+}
+
+fn stubs_and_central(mut sps: Vec<Sp>) -> Vec<Sp> {
+    resolve_stubs(&mut sps);
+    merge_central(&mut sps, crate::sp_resolve::central_sps());
     sps
 }
 
@@ -105,6 +113,14 @@ pub fn collect_local(base: &Path) -> Vec<Sp> {
 pub fn collect_with_central(base: &Path) -> Vec<Sp> {
     let mut avisos = String::new();
     collect_with_central_avisos(base, &mut avisos)
+}
+
+pub fn collect_with_central_cached(base: &Path, cache: &Path) -> Vec<Sp> {
+    let mut avisos = String::new();
+    let mut sps = crate::sp_locations::list_all(base, &mut avisos);
+    resolve_stubs(&mut sps);
+    merge_central(&mut sps, crate::sp_resolve::central_sps_cached(cache));
+    sps
 }
 
 pub fn locate(root: &Path, r: &str) -> Located {
