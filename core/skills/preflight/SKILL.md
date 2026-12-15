@@ -30,4 +30,4 @@ Opções úteis: `--json` (saída para máquinas), `--sem-orfao` (não contar o 
 ## Proibições
 
 - Nunca apagar ficheiros, ramos ou worktrees: o preflight não apaga.
-- Nunca `--fix` sem mostrar ao BMS cada comando que vai correr.
+- Nunca `--fix` sem mostrar ao {{userName}} cada comando que vai correr.
