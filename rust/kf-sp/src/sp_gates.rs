@@ -864,11 +864,7 @@ fn options() -> Vec<Opt> {
 }
 
 pub fn run(args: &[String]) -> Out {
-    run_in(
-        args,
-        &[repo_root()],
-        &cache_file_for(&repo_root()),
-    )
+    run_in(args, &[repo_root()], &cache_file_for(&repo_root()))
 }
 
 pub fn cache_file_for(root: &Path) -> PathBuf {
@@ -1015,7 +1011,10 @@ mod native_gate_tests {
     fn cache_file_lives_outside_the_repo_and_is_stable_per_root() {
         let a = super::cache_file_for(std::path::Path::new("/tmp/repo-a"));
         let b = super::cache_file_for(std::path::Path::new("/tmp/repo-b"));
-        assert_eq!(a, super::cache_file_for(std::path::Path::new("/tmp/repo-a")));
+        assert_eq!(
+            a,
+            super::cache_file_for(std::path::Path::new("/tmp/repo-a"))
+        );
         assert_ne!(a, b);
         assert!(!a.starts_with("/tmp/repo-a"));
         assert!(a.to_string_lossy().contains("/kf/sp-gates-"));
