@@ -22,7 +22,10 @@ kf sp-handoff --spawn SLUG... [--max N] [--backend B] [--harness H] [--pane P] [
 ```sh
 kf handoff --write --slug SLUG --file BODY   # prints the handoff path
 kf handoff --launch PATH [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi]
-kf handoff --consume PATH                     # print the handoff, then delete it
+kf handoff --consume PATH                     # claim, print, verify, then delete
+kf handoff --claim PATH                       # atomic rename to PATH.claimed
+kf handoff --verify PATH                      # run the ## Verify assertions
+kf handoff --precompact [--slug SLUG]         # write a v2 handoff from the story in Doing
 ```
 
 - `--write` prints the path `<spRoot>/handoffs/<date>-<HHMM>-<slug>.md` (default slug `conversa`). The file is ephemeral: never commit it. Every `--write` also deletes `handoffs/*.md` older than 7 days, keeping the one just written.
@@ -30,6 +33,10 @@ kf handoff --consume PATH                     # print the handoff, then delete i
 - `--agent` defaults to the pane: `pi` when `PI_CODING_AGENT` is set, otherwise `claude`. Both claude and pi send `/new` (pi has no `/clear`); the continuation prompt with `--consume` is the same. `--launch --agent pi` needs the pi profile in `.claude/modelos.json` (`KF_PI_PROVIDER`/`KF_PI_MODEL` override it) and fails with `perfil do pi em falta` rather than falling back to pi's default model.
 - `--dry-run` prints the pane commands and runs nothing. `--auto` is only valid with `--launch` and checks the path first.
 - `--send`, `--socket` and `--dir` are internal: `--launch` re-enters `kf handoff --send` detached to do the typing.
+
+## Verifiable transaction
+
+A handoff is a transaction: it completes or alerts. `--claim` renames the file to `<file>.claimed` atomically (the winner of a concurrent rename owns it; the loser gets rc 1) and records the claim timestamp. `--verify` runs every `- ` assertion in the `## Verify` block and stops at the first failure with rc 1, keeping `.claimed` for forensics. `--consume` is claim → print → verify → delete: the file is only deleted when every assertion passes, and it accepts an already-claimed file without claiming twice. `--launch` spawns a detached waiter: if nobody claims within 60 s it alerts (stderr, `$TMPDIR/handoff-wait.log`, desktop notification) with rc 1. `--precompact` writes a v2 handoff from the current story: it resolves `--slug` (or the most recently updated story in `sp/Doing` or the central `sps/*/Doing`, resolving stubs), builds the body from the story's `## Progresso` and `## Último passo` sections, and adds a `- file: <story>` assertion. It is wired as the claude `PreCompact` hook and the pi `session_before_compact` hook, so a session at the ~70 % context threshold leaves a verifiable handoff behind.
 
 ## Body: only the delta
 
