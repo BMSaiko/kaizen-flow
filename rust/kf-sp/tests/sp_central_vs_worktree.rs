@@ -100,7 +100,9 @@ fn copia_central_mais_recente_ganha_sobre_worktree_obsoleta() {
     let f = fixtures();
     let slug = "handoff-velho-2026-12-03";
     let wt = add_worktree(&f, "wt-velha", "agent/outra-coisa");
-    let stale = wt.join("knowledge/projects/demo/sp/TODO/{slug}.md");
+    let stale = wt
+        .join("knowledge/projects/demo/sp/TODO")
+        .join(format!("{slug}.md"));
     std::fs::write(&stale, sp_md(slug, "TODO")).unwrap();
     touch(&stale, SystemTime::UNIX_EPOCH + Duration::from_secs(1000));
 
@@ -144,7 +146,9 @@ fn worktree_com_ramo_do_slug_mantem_se_copia_mais_nova() {
     let f = fixtures();
     let slug = "trabalho-activo-2026-12-15";
     let wt = add_worktree(&f, "wt-activa", "agent/trabalho-activo");
-    let local = wt.join("knowledge/projects/demo/sp/Doing/{slug}.md");
+    let local = wt
+        .join("knowledge/projects/demo/sp/Doing")
+        .join(format!("{slug}.md"));
     std::fs::create_dir_all(local.parent().unwrap()).unwrap();
     std::fs::write(&local, sp_md(slug, "Doing")).unwrap();
     touch(&local, SystemTime::UNIX_EPOCH + Duration::from_secs(1000));
