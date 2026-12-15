@@ -177,3 +177,12 @@ test("init instala as skills resume e preflight em todos os harnesses", () => {
     for (const s of ["resume", "preflight"]) assert.ok(keys.some((k) => k.endsWith(`skills/${s}/SKILL.md`)), `${h}: falta ${s}`);
   }
 });
+
+test("init instala a skill cook e os aliases cozinha e cozinhar em todos os harnesses", () => {
+  for (const h of ["claude", "codex", "opencode", "cursor", "gemini"]) {
+    const d = tmp();
+    assert.strictEqual(kz("init", d, "--harness", h).status, 0);
+    const keys = Object.keys(tree(d));
+    for (const s of ["cook", "cozinha", "cozinhar"]) assert.ok(keys.some((k) => k.endsWith(`skills/${s}/SKILL.md`)), `${h}: falta ${s}`);
+  }
+});
