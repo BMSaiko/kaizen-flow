@@ -46,10 +46,6 @@ fn now_iso() -> String {
     )
 }
 
-pub fn all_sps(root: &Path) -> Vec<Sp> {
-    kf_sp::sp_find::collect_with_central(root)
-}
-
 fn agent_enabled(repo: &Path) -> bool {
     repo.join("scripts").join("sb-agent.py").is_file()
 }

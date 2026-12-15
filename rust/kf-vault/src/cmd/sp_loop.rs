@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 
 use kf_core::pending_handoff;
 use kf_sp::sp_cache as cache;
-use kf_sp::sp_find::collect_with_central_cached;
 use kf_sp::sp_list::{collect, Sp};
 
 use crate::cli;
@@ -52,12 +51,6 @@ fn positionals(args: &[String]) -> Vec<String> {
     out
 }
 
-fn sp_root(args: &[String]) -> PathBuf {
-    cli::valor(args, "--root")
-        .map(PathBuf::from)
-        .unwrap_or_else(kf_sp::sp_find::default_root)
-}
-
 fn state_dir(args: &[String]) -> PathBuf {
     cli::valor(args, "--state-dir")
         .map(PathBuf::from)
@@ -67,7 +60,7 @@ fn state_dir(args: &[String]) -> PathBuf {
 fn load_sps(args: &[String]) -> Vec<Sp> {
     let cache = cache_dir(args);
     cache::prune_orphans(&cache);
-    let base = collect_with_central_cached(&sp_root(args), &cache);
+    let base = kf_sp::sp_resolve::central_sps_cached(&cache);
     if cli::valor(args, "--root").is_some() {
         return base;
     }
@@ -927,7 +920,6 @@ mod owner_tests {
 #[cfg(test)]
 mod central_tests {
     use super::*;
-    use kf_sp::sp_find::collect_with_central;
     use std::fs;
     use std::sync::Mutex;
 
@@ -986,7 +978,7 @@ mod central_tests {
 
     #[test]
     fn central_done_beats_stale_worktree_copy_after_merge() {
-        let vault = tempfile::tempdir().unwrap();
+        let _vault = tempfile::tempdir().unwrap();
         let central = tempfile::tempdir().unwrap();
         write_central(central.path(), "proj", "Done", "dup");
         let wt = tempfile::tempdir().unwrap();
@@ -998,7 +990,7 @@ mod central_tests {
         )
         .unwrap();
         with_central(central.path(), || {
-            let base = collect_with_central(vault.path());
+            let base = kf_sp::sp_resolve::central_sps();
             let extra = collect(wt.path(), true, &mut String::new());
             let merged = merge_worktree_sps(base, extra);
             let found = merged.iter().find(|s| s.slug == "dup").unwrap();
@@ -1018,16 +1010,16 @@ mod central_tests {
 
     #[test]
     fn central_cache_is_reused_and_invalidated() {
-        let vault = tempfile::tempdir().unwrap();
+        let _vault = tempfile::tempdir().unwrap();
         let central = tempfile::tempdir().unwrap();
         let cache = tempfile::tempdir().unwrap();
         write_central(central.path(), "proj", "TODO", "c1");
         with_central(central.path(), || {
-            let first = collect_with_central_cached(vault.path(), cache.path());
+            let first = kf_sp::sp_resolve::central_sps_cached(cache.path());
             assert!(first.iter().any(|s| s.slug == "c1" && s.status == "TODO"));
             let file = cache::cache_file(cache.path(), central.path());
             assert!(file.exists(), "central cache file should exist");
-            let second = collect_with_central_cached(vault.path(), cache.path());
+            let second = kf_sp::sp_resolve::central_sps_cached(cache.path());
             assert_eq!(second.len(), first.len());
             assert_eq!(second[0].slug, "c1");
             let to = central.path().join("proj").join("Doing");
@@ -1037,7 +1029,7 @@ mod central_tests {
                 to.join("c1.md"),
             )
             .unwrap();
-            let third = collect_with_central_cached(vault.path(), cache.path());
+            let third = kf_sp::sp_resolve::central_sps_cached(cache.path());
             let c1 = third.iter().find(|s| s.slug == "c1").unwrap();
             assert_eq!(c1.status, "Doing");
         });

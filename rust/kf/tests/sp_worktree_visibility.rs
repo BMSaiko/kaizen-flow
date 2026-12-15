@@ -81,7 +81,7 @@ fn kf(dir: &Path, args: &[&str]) -> (String, String, i32) {
 }
 
 #[test]
-fn sp_list_shows_sp_that_only_exists_in_a_worktree() {
+fn sp_list_hides_sp_that_only_exists_in_a_worktree() {
     let e = setup("list_wt");
     let wt = add_worktree(&e, "wt-list", "agent/ghost");
     std::fs::write(
@@ -91,8 +91,8 @@ fn sp_list_shows_sp_that_only_exists_in_a_worktree() {
     .unwrap();
     let (out, err, rc) = kf(&e.main, &["sp-list", "--flat"]);
     assert_eq!(rc, 0, "{err}");
-    assert!(out.contains("ghost"), "{out}");
-    assert!(out.contains("@agent/ghost"), "{out}");
+    assert!(!out.contains("ghost"), "{out}");
+    assert!(!out.contains("@agent/ghost"), "{out}");
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn sp_move_refuses_a_worktree_only_sp_and_points_to_sp_migrate() {
 }
 
 #[test]
-fn duplicate_slug_across_worktree_and_master_warns() {
+fn duplicate_slug_across_worktree_and_master_is_ignored() {
     let e = setup("dup_warn");
     std::fs::write(
         e.main.join(sp_rel()).join("TODO/dup.md"),
@@ -128,8 +128,8 @@ fn duplicate_slug_across_worktree_and_master_warns() {
     git(&e.main, &["commit", "-q", "-m", "dup"]);
     let wt = add_worktree(&e, "wt-dup", "agent/other");
     std::fs::write(wt.join(sp_rel()).join("TODO/dup.md"), sp_md("dup", "TODO")).unwrap();
-    let (_out, err, rc) = kf(&e.main, &["sp-list", "--flat"]);
+    let (out, err, rc) = kf(&e.main, &["sp-list", "--flat"]);
     assert_eq!(rc, 0);
-    assert!(err.contains("aviso"), "{err}");
-    assert!(err.contains("dup"), "{err}");
+    assert!(!out.contains("dup"), "{out}");
+    assert!(!err.contains("aviso"), "{err}");
 }

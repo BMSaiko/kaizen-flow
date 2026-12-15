@@ -260,8 +260,15 @@ fn central_sp_from(path: &Path, name: &str, state: &str, projeto: &str) -> Optio
     } else {
         slug_field.to_string()
     };
-    Some(sp_from_fm(&fm, path, &slug, state, projeto))
+    let mut sp = sp_from_fm(&fm, path, &slug, state, projeto);
+    if fm.tem("status") && fm.texto("status") != state {
+        sp.warning = "⚠ status≠pasta".to_string();
+    }
+    Some(sp)
 }
+
+pub const MIGRATE_HINT: &str =
+    "; so existe na central; se vive numa worktree, correr `kf sp-migrate <projeto>`";
 
 pub fn central_sps() -> Vec<Sp> {
     let root = sp_root();

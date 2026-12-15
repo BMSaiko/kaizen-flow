@@ -3,7 +3,6 @@ use crate::gates::{comando, forbidden, problems, Gate};
 use crate::pyargs::{parse, py_int, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::pytext::{is_space, splitlines, strip, universal_newlines};
-use crate::sp_report::sp_root_of;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -718,24 +717,22 @@ fn repo_root() -> PathBuf {
     kf_wt::root::vault_root()
 }
 
-pub fn resolve_sp(arg: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+pub fn resolve_sp(arg: &str, _roots: &[PathBuf]) -> Option<PathBuf> {
     let p = Path::new(arg);
     if arg.ends_with(".md") || p.exists() {
         return p.exists().then(|| p.to_path_buf());
     }
-    for root in roots {
-        let found = crate::sp_find::collect_with_central(&sp_root_of(root))
-            .into_iter()
-            .find(|s| s.slug == arg);
-        if let Some(sp) = found {
-            return Some(sp.path.clone());
-        }
-        let loc = crate::sp_find::locate(root, arg);
-        if let Some(sp) = loc.sps.iter().find(|s| s.slug == arg) {
-            return Some(sp.path.clone());
-        }
+    if let Some(sp) = crate::sp_resolve::central_sps()
+        .into_iter()
+        .find(|s| s.slug == arg)
+    {
+        return Some(sp.path);
     }
-    None
+    let loc = crate::sp_find::locate_central(arg);
+    loc.sps
+        .iter()
+        .find(|s| s.slug == arg)
+        .map(|sp| sp.path.clone())
 }
 
 fn read_error_name(e: &std::io::Error) -> &'static str {
@@ -796,7 +793,14 @@ fn tests_mode(repo: &str, sp_arg: Option<&str>, timeout: u64, roots: &[PathBuf])
     let mut sp_path: Option<PathBuf> = None;
     if let Some(arg) = sp_arg {
         let Some(found) = resolve_sp(arg, roots) else {
-            return (String::new(), format!("{arg}: SP não encontrado\n"), 2);
+            return (
+                String::new(),
+                format!(
+                    "{arg}: SP não encontrado{}\n",
+                    crate::sp_resolve::MIGRATE_HINT
+                ),
+                2,
+            );
         };
         let text = read_sp(&found).unwrap_or_default();
         if should_stop(&text) {

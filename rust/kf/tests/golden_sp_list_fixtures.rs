@@ -13,7 +13,30 @@ fn casos_golden() -> Vec<kf_parity::Caso> {
         .unwrap()
         .into_iter()
         .filter(|c| c.golden.is_some())
+        .map(central_layout)
         .collect()
+}
+
+fn central_layout(mut caso: kf_parity::Caso) -> kf_parity::Caso {
+    let has_central = caso.env.contains_key("KF_SP_ROOT");
+    caso.files = caso
+        .files
+        .into_iter()
+        .map(|(k, v)| {
+            if has_central {
+                if let Some(rest) = k.strip_prefix("knowledge/projects/") {
+                    return (format!("central/{}", rest.replacen("/sp/", "/", 1)), v);
+                }
+                (k, v)
+            } else {
+                (k.replacen("/sp/", "/", 1), v)
+            }
+        })
+        .collect();
+    caso.env
+        .entry("KF_SP_ROOT".to_string())
+        .or_insert_with(|| "{root}".to_string());
+    caso
 }
 
 #[test]

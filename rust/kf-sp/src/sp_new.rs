@@ -1,5 +1,4 @@
 use crate::gates::{forbidden, problems, Gate};
-use crate::sp_list::collect;
 use chrono::NaiveDate;
 use std::path::{Path, PathBuf};
 
@@ -137,7 +136,7 @@ pub fn check(
             root.display()
         ));
     }
-    if crate::sp_find::collect_with_central(root)
+    if crate::sp_resolve::central_sps()
         .iter()
         .any(|s| s.slug == slug && s.project == project)
     {
@@ -397,7 +396,7 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui));
     let todo = match &n.central {
         Some(dir) => dir.clone(),
-        None => n.root.join(&n.project).join("sp").join("TODO"),
+        None => n.root.join(&n.project).join("TODO"),
     };
     let path = todo.join(format!("{}.md", n.slug));
     if let Some(d) = path.parent() {
@@ -408,13 +407,12 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
 }
 
 pub fn check_links(
-    root: &Path,
+    _root: &Path,
     project: &str,
     parent: Option<&str>,
     depends_on: &[String],
 ) -> Res<()> {
-    let mut avisos = String::new();
-    let all = collect(root, true, &mut avisos);
+    let all = crate::sp_resolve::central_sps();
     let known = |s: &str| all.iter().any(|x| x.project == project && x.slug == s);
     for link in parent
         .into_iter()
@@ -438,14 +436,13 @@ pub fn check_links(
 }
 
 pub fn link_parent(
-    root: &Path,
+    _root: &Path,
     project: &str,
     parent: &str,
     slug: &str,
     depends_on: &[String],
 ) -> Res<PathBuf> {
-    let mut avisos = String::new();
-    let all = collect(root, true, &mut avisos);
+    let all = crate::sp_resolve::central_sps();
     let mother = all
         .iter()
         .find(|x| x.project == project && x.slug == parent && x.kind == "program")

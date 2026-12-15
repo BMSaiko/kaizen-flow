@@ -133,16 +133,14 @@ pub fn collect_with_central(base: &Path) -> Vec<Sp> {
     collect_with_central_avisos(base, &mut avisos)
 }
 
-pub fn collect_with_central_cached(base: &Path, cache: &Path) -> Vec<Sp> {
-    let mut avisos = String::new();
-    let mut sps = crate::sp_locations::list_all(base, &mut avisos);
-    resolve_stubs(&mut sps);
-    merge_central(&mut sps, crate::sp_resolve::central_sps_cached(cache));
-    sps
-}
-
 pub fn locate(root: &Path, r: &str) -> Located {
     let sps = collect_with_central(root);
+    let slug = crate::sp_resumo::normalize_ref(&sps, r);
+    Located { sps, slug }
+}
+
+pub fn locate_central(r: &str) -> Located {
+    let sps = crate::sp_resolve::central_sps();
     let slug = crate::sp_resumo::normalize_ref(&sps, r);
     Located { sps, slug }
 }

@@ -159,3 +159,32 @@ fn worktree_com_ramo_do_slug_mantem_se_copia_mais_nova() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].path, local);
 }
+
+#[test]
+fn central_listing_ignores_sps_only_in_worktrees() {
+    let f = fixtures();
+    let wt = add_worktree(&f, "wt-only", "agent/wt-only");
+    std::fs::write(
+        wt.join("knowledge/projects/demo/sp/TODO/ghost-2026-12-15.md"),
+        sp_md("ghost-2026-12-15", "TODO"),
+    )
+    .unwrap();
+    std::fs::write(
+        central_dir(&f, "demo", "TODO").join("real-2026-12-15.md"),
+        sp_md("real-2026-12-15", "TODO"),
+    )
+    .unwrap();
+    let slugs: Vec<String> = kf_sp::sp_resolve::central_sps()
+        .into_iter()
+        .map(|s| s.slug)
+        .collect();
+    assert_eq!(slugs, vec!["real-2026-12-15".to_string()]);
+}
+
+#[test]
+fn missing_slug_error_suggests_sp_migrate() {
+    let _f = fixtures();
+    let out = kf_sp::sp_estado::estado(&_f.base, "ghost-2026-12-15", None, &[], 0);
+    assert!(out.starts_with("SP não encontrado"), "{out}");
+    assert!(out.contains("kf sp-migrate"), "{out}");
+}

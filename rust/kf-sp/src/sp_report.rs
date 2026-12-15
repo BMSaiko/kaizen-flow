@@ -428,7 +428,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             });
         (p, slug)
     } else {
-        let sps = crate::sp_find::collect_with_central(&sp_root_of(&root));
+        let sps = crate::sp_resolve::central_sps();
         let found = find(&sps, reference, project);
         if found.len() > 1 {
             let names: Vec<&str> = found.iter().map(|s| s.slug.as_str()).collect();
@@ -445,7 +445,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             Some(s) => (s.path.clone(), s.slug.clone()),
             None => {
                 return (
-                    format!("SP não encontrado: {reference}\n"),
+                    format!(
+                        "SP não encontrado: {reference}{}\n",
+                        crate::sp_resolve::MIGRATE_HINT
+                    ),
                     String::new(),
                     1,
                 )

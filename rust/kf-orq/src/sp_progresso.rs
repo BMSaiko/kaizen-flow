@@ -1,4 +1,4 @@
-use crate::sp_move::{all_sps, current_agent, sync_program_ready};
+use crate::sp_move::{current_agent, sync_program_ready};
 use kf_engine::splitlines_keep;
 use kf_sp::encadeamento::civil_de_dias;
 use kf_sp::frontmatter;
@@ -108,12 +108,12 @@ fn canon(path: &Path) -> PathBuf {
 }
 
 pub fn resolve(
-    root: &Path,
+    _root: &Path,
     slug: Option<&str>,
     mine: Option<&HashSet<String>>,
     agent: Option<&str>,
 ) -> Res<PathBuf> {
-    let sps = all_sps(root);
+    let sps = kf_sp::sp_resolve::central_sps();
     if let Some(slug) = slug {
         let kids: Vec<&Sp> = sps.iter().filter(|sp| sp.parent == slug).collect();
         if !kids.is_empty() && !sps.iter().any(|sp| sp.slug == slug && sp.status == "Doing") {
@@ -143,7 +143,10 @@ pub fn resolve(
         }
         let matches: Vec<&Sp> = sps.iter().filter(|sp| sp.slug == slug).collect();
         if matches.is_empty() {
-            return Err(format!("SP '{slug}' não encontrado"));
+            return Err(format!(
+                "SP '{slug}' não encontrado{}",
+                kf_sp::sp_resolve::MIGRATE_HINT
+            ));
         }
         let doing: Vec<&Sp> = matches
             .iter()
