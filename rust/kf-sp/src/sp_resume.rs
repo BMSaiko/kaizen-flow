@@ -261,9 +261,7 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
                 "--restart e --from não se combinam",
                 "--restart recomeça sempre em grill",
                 "nada alterado",
-                &format!(
-                    "`kf sp-resume {slug} --restart` ou `kf sp-resume {slug} --from <fase>`"
-                ),
+                &format!("`kf sp-resume {slug} --restart` ou `kf sp-resume {slug} --from <fase>`"),
                 "EC-046",
             ),
         ));
