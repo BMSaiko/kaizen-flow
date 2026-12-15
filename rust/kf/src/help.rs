@@ -1,0 +1,161 @@
+pub struct Entry {
+    pub name: &'static str,
+    pub group: &'static str,
+    pub summary: &'static str,
+    pub usage: &'static str,
+}
+
+const fn e(
+    name: &'static str,
+    group: &'static str,
+    summary: &'static str,
+    usage: &'static str,
+) -> Entry {
+    Entry {
+        name,
+        group,
+        summary,
+        usage,
+    }
+}
+
+pub const TABLE: &[Entry] = &[
+    e("sp-new", "sp", "Create a Super Prompt in the central SP folder", "kf sp-new --project P --slug S (--priority P1|P2|P3 | --ficheiros N --horas H) [--modo auto|manual] [--commit|--push|--pr|--merge auto|nunca] [--gate CMD]... [--escopo T] [--fora-de-escopo T] [--decisao T]... [--depends-on SLUG...] [--ui] [--program S --children a,b] [--date YYYY-MM-DD] [--root DIR]"),
+    e("sp-list", "sp", "List pending Super Prompts grouped by program", "kf sp-list [--root DIR] [--repo DIR] [--json] [--flat] [--all] [--sort KEY]"),
+    e("sp-estado", "sp", "Show state, steps and gates of one SP", "kf sp-estado SLUG [--root DIR]"),
+    e("sp-resumo", "sp", "Print the approval summary of an SP", "kf sp-resumo SLUG --root DIR"),
+    e("sp-aprovar", "sp", "Record the human approval of a new SP", "kf sp-aprovar SLUG (--rondas N | --verificar)"),
+    e("sp-validate", "sp", "Validate the structure of SP files", "kf sp-validate FILE..."),
+    e("sp-validate-hook", "hook", "PostToolUse hook that validates an edited SP (reads JSON on stdin)", "kf sp-validate-hook < event.json"),
+    e("sp-move", "sp", "Move an SP between TODO, Doing and Done", "kf sp-move SLUG (--start | --done | --todo) [--root DIR]"),
+    e("sp-fechar", "sp", "Close a finished SP with its proof of done", "kf sp-fechar SLUG [--next]"),
+    e("sp-close", "sp", "Close an SP and open the next child", "kf sp-close --project P --slug S [--root DIR]"),
+    e("sp-gates", "sp", "Run the gates of an SP and report rc per command", "kf sp-gates SLUG"),
+    e("sp-gates-parse", "sp", "Parse the gates of an SP file as JSON", "kf sp-gates-parse FILE"),
+    e("sp-forbidden", "sp", "Check a command against the forbidden-command list", "kf sp-forbidden COMMAND"),
+    e("sp-execucao", "sp", "Set or read the execution mode of a parent SP", "kf sp-execucao SLUG [sequencial|paralelo]"),
+    e("sp-provas", "sp", "List the proofs recorded for an SP", "kf sp-provas SLUG"),
+    e("sp-prova", "sp", "Record a proof (command and result) for an SP phase", "kf sp-prova SLUG --fase F -- CMD..."),
+    e("sp-report", "sp", "Build the final report of an SP from gates and git", "kf sp-report SLUG"),
+    e("sp-journal", "sp", "Write phase start and end events in the SP journal", "kf sp-journal (inicio|fim) --slug S --fase F --passo P"),
+    e("sp-preflight", "sp", "Pre-flight checks before executing an SP", "kf sp-preflight SLUG [--repo DIR] [--json]"),
+    e("sp-resume", "sp", "Resume an interrupted SP from its journal and checkpoint", "kf sp-resume SLUG [--painel] [--restart] [--lock|--unlock]"),
+    e("sp-metricas", "sp", "Metrics over closed SPs and reflects", "kf sp-metricas [--reflect]"),
+    e("sp-migrate", "sp", "Migrate a project's SPs to the central folder", "kf sp-migrate PROJECT [--apply [--sem-stubs]] [--revert] [--root DIR]"),
+    e("sp-cobertura-diff", "sp", "Check coverage of the changed lines against a threshold", "kf sp-cobertura-diff --cobertura FILE --limiar PCT [--repo DIR]"),
+    e("sp-organize", "sp", "Organize SP folders by project and state", "kf sp-organize [--project P] [--apply] [--root DIR]"),
+    e("sp-escalao", "sp", "Classify an SP size and propose a split", "kf sp-escalao --ficheiros N --horas H [--risco baixo|medio|alto]"),
+    e("sp-envelhecer", "sp", "Raise the priority of aged SPs", "kf sp-envelhecer [--apply] [--root DIR] [--json]"),
+    e("sp-envelhecer-plan", "sp", "Preview the aging plan without changing SPs", "kf sp-envelhecer-plan [--root DIR] [--json]"),
+    e("sp-handoff", "loop", "Hand an SP over to a fresh session", "kf sp-handoff SLUG [--spawn]"),
+    e("sp-loop", "loop", "Run SPs in sequence until all are Done", "kf sp-loop (start|resume|check|fail|status) [--sps a,b|--program S|--count N]"),
+    e("sp-autor", "sp", "Open a pane that writes or reviews an SP", "kf sp-autor SLUG"),
+    e("sp-revisor", "sp", "Independent reviewer for an SP change", "kf sp-revisor SLUG"),
+    e("dr-check", "sp", "Check that a Research Brief has sources", "kf dr-check FILE"),
+    e("plan-validate", "sp", "Validate a plan file and its gates", "kf plan-validate FILE [--gates]"),
+    e("michi-checkpoint", "michi", "Save or restore a work checkpoint", "kf michi-checkpoint (save|restore) --slug S [--repo DIR]"),
+    e("michi-handoff-auto", "michi", "Automatic handoff between michi sessions", "kf michi-handoff-auto"),
+    e("phase-guard", "hook", "Hook that blocks work out of phase order", "kf phase-guard < event.json"),
+    e("skill-fase-aviso", "hook", "Hook that warns when a phase skill was not loaded", "kf skill-fase-aviso < event.json"),
+    e("skill-cut", "doc", "Measure and cut the size of a skill", "kf skill-cut [PATH]"),
+    e("1000x", "quality", "Improvement loop with speed, prune, prop and prove modes", "kf 1000x MODE [--json] [--state-dir DIR]"),
+    e("auditar", "quality", "Read-only audit of an SP, PR or vault area", "kf auditar [--slug S] [--project P] [--escopo E]"),
+    e("quality", "quality", "Run the quality checks of the repo", "kf quality [--repo DIR] [--base REF] [--diff] [--quiet]"),
+    e("quality-ratchet", "quality", "Ratchet the quality baseline so it only improves", "kf quality-ratchet [--repo DIR] [--atualizar] [--strict]"),
+    e("ship-testes-guard", "quality", "Fail when the owner's tests were weakened in a diff", "kf ship-testes-guard [--repo DIR]"),
+    e("gate", "quality", "Run the full repo gate", "kf gate --full [--repo DIR]"),
+    e("test", "quality", "Run the test suites of the repo", "kf test [ARGS]"),
+    e("parity", "quality", "Check CLAUDE and AGENTS parity", "kf parity"),
+    e("context-budget", "vault", "Check the startup context size against the 15 KB limit", "kf context-budget [--hook]"),
+    e("context-guard", "hook", "Hook that guards the context window size", "kf context-guard [--limit N] [--transcript FILE]"),
+    e("open-doc", "vault", "Open a document by name or path", "kf open-doc NAME [--root DIR] [--limit N]"),
+    e("doc-list", "doc", "List tracked documents", "kf doc-list [--all] [--root DIR]"),
+    e("doc-move", "doc", "Move a document and fix its links", "kf doc-move SRC DST [--root DIR]"),
+    e("links-check", "vault", "Report broken wiki links", "kf links-check [--root DIR]"),
+    e("link", "vault", "Resolve a wiki link or list backlinks", "kf link NAME"),
+    e("search", "vault", "Search the vault index", "kf search (index|query|bench) [--root DIR] [ARGS]"),
+    e("health", "vault", "Vault health summary", "kf health [--detalhe]"),
+    e("pendentes", "vault", "List pending items of the vault", "kf pendentes"),
+    e("notes-hook", "hook", "Hook that updates the daily notes", "kf notes-hook"),
+    e("catalog", "vault", "Build or check the catalog of skills and commands", "kf catalog [--check] [--json] [--root DIR]"),
+    e("config", "vault", "Read project configuration", "kf config [--project P] [--repo DIR] [--json]"),
+    e("engine", "vault", "Edit structured fields of vault files", "kf engine --acao A --file F [--campos C] [--valor V]"),
+    e("modelos", "vault", "Show or resolve the model table", "kf modelos [NAME]"),
+    e("disco", "vault", "Disk usage and cleanup of agent sessions", "kf disco [--agora] [--path DIR]"),
+    e("usage", "vault", "Claude Code usage report", "kf usage [--json]"),
+    e("report", "vault", "Usage report by period", "kf report [--json]"),
+    e("version", "core", "Print the kf version as JSON", "kf version"),
+    e("self-update", "core", "Update the kf binary", "kf self-update"),
+    e("hooks", "core", "Install or list the Claude Code hooks", "kf hooks [list|install]"),
+    e("release", "core", "Assisted release: semver, changelog and PR", "kf release [--dry-run]"),
+    e("tab-title", "core", "Set the terminal tab title", "kf tab-title TEXT"),
+    e("sb-worktree", "git", "Manage vault worktrees", "kf sb-worktree (ensure|needs|merge|finish|clean|list) [ARGS]"),
+    e("wt-curator", "git", "Review and clean stale worktrees", "kf wt-curator"),
+    e("auto-commit", "git", "Stage and commit with an explicit message", "kf auto-commit --repo DIR --message MSG [PATHS...]"),
+    e("guard", "git", "Guard against dangerous git operations", "kf guard [--json] [--base REF]"),
+    e("push-guard", "hook", "Hook that blocks unsafe pushes", "kf push-guard < event.json"),
+    e("secret-scan", "git", "Scan staged changes or a range for secrets", "kf secret-scan [--staged|--range R] [--install]"),
+    e("env-scrub", "git", "Scrub secrets from the environment of a command", "kf env-scrub -- CMD..."),
+    e("pr-corpo", "pr", "Build the pull request body from the SP", "kf pr-corpo SLUG"),
+    e("pr-fechar", "pr", "Close out a pull request", "kf pr-fechar PR"),
+    e("pr-watch", "pr", "Watch a pull request until merged or closed", "kf pr-watch PR"),
+    e("ci-watch", "pr", "Watch the CI run of a branch", "kf ci-watch [BRANCH]"),
+    e("herdr", "term", "Drive herdr panes and workspaces", "kf herdr SUBCOMMAND [--workspace W] [--label L] [--timeout S]"),
+    e("herdr-spike-agent", "term", "Spike agent launcher for herdr", "kf herdr-spike-agent --kind K --prompt P [--dry-run] [--json]"),
+    e("pane", "term", "Open a pane for a project", "kf pane --project P [--repo DIR] [--cwd DIR]"),
+    e("term", "term", "Terminal helper commands", "kf term SUBCOMMAND"),
+    e("term-ls", "term", "List terminal panes", "kf term-ls [--json] [--fila]"),
+    e("wez", "term", "WezTerm helper commands", "kf wez SUBCOMMAND"),
+    e("kf-painel-hook", "hook", "Hook that tracks the state of the agent panel", "kf kf-painel-hook < event.json"),
+    e("da-stop", "hook", "Stop handling for the deep-acting phase", "kf da-stop --causa C --passo P [--tentativas N] [--proximo X]"),
+    e("ask-guard", "hook", "Stop hook that requires a follow-up question", "kf ask-guard < event.json"),
+    e("ask-loop-block", "hook", "Hook that blocks questions inside loops", "kf ask-loop-block < event.json"),
+    e("ask-timeout", "hook", "Hook that applies the default after a question timeout", "kf ask-timeout < event.json"),
+    e("avisos-hook", "hook", "Hook that surfaces pending warnings", "kf avisos-hook"),
+    e("slow-cmd", "hook", "Hook that flags commands slower than 90 s", "kf slow-cmd < event.json"),
+    e("handoff", "loop", "Hand a free conversation over to a new session", "kf handoff"),
+    e("handoff-resume", "loop", "Resume from a pending handoff", "kf handoff-resume"),
+    e("loop-handoff", "loop", "Hand a loop over to a new session", "kf loop-handoff --loop NAME"),
+    e("loop-state", "loop", "Read or write the state of a loop", "kf loop-state SUBCOMMAND"),
+    e("ds-init", "design", "Create a design system for a UI project", "kf ds-init [DIR]"),
+    e("ds-validate", "design", "Validate DESIGN.md and tokens", "kf ds-validate [DIR]"),
+    e("ds-lint", "design", "Lint design tokens (contrast, spacing)", "kf ds-lint [DIR]"),
+    e("ds-export", "design", "Export tokens to CSS and Tailwind", "kf ds-export [DIR]"),
+    e("ds-verify", "design", "Verify the exported tokens match the source", "kf ds-verify [DIR]"),
+    e("amata-ai", "amata", "AMATA AI exam helper", "kf amata-ai [ARGS]"),
+    e("amata-cas-lint", "amata", "Lint CAS solver output", "kf amata-cas-lint [ARGS]"),
+    e("amata-et", "amata", "AMATA ET step-by-step helper", "kf amata-et [ARGS]"),
+    e("amata-pi", "amata", "AMATA PI step-by-step helper", "kf amata-pi [ARGS]"),
+    e("amata-sessao", "amata", "AMATA study session helper", "kf amata-sessao [ARGS]"),
+];
+
+const GROUPS: &[&str] = &[
+    "sp", "michi", "loop", "quality", "vault", "doc", "core", "git", "pr", "term", "design",
+    "amata", "hook",
+];
+
+pub fn find(name: &str) -> Option<&'static Entry> {
+    TABLE.iter().find(|x| x.name == name)
+}
+
+pub fn command_help(entry: &Entry) -> String {
+    format!(
+        "{}\n\nusage: {}\n\nhelp: kf {} --help | -h\n",
+        entry.summary, entry.usage, entry.name
+    )
+}
+
+pub fn overview() -> String {
+    let mut out = String::from("usage: kf <command> [args]\n       kf <command> --help\n");
+    for g in GROUPS {
+        out.push_str(&format!("\n{g}:\n"));
+        for x in TABLE.iter().filter(|x| x.group == *g) {
+            out.push_str(&format!("  {:<20} {}\n", x.name, x.summary));
+        }
+    }
+    out
+}
+
+pub fn wants_help(args: &[String]) -> bool {
+    matches!(args.get(1).map(String::as_str), Some("--help" | "-h"))
+}
