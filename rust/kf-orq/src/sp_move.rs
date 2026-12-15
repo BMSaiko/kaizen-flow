@@ -692,6 +692,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         },
     };
     let root = explicit_root.clone().unwrap_or_else(|| sp_root_of(&repo));
+    if explicit_root.is_some() {
+        eprintln!("aviso: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta o commit_dir e os avisos de diff");
+    }
     if let Some(opt) = a.get("slug") {
         dest = dest.or(slug);
         slug = Some(opt.to_string());

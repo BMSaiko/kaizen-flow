@@ -688,6 +688,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let explicit = a.get("root").map(PathBuf::from);
     let repo = repo_root().unwrap_or_else(|| PathBuf::from("."));
+    if explicit.is_some() {
+        eprintln!("aviso: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir");
+    }
     let root = explicit.unwrap_or_else(|| sp_root_of(&repo));
     let slug = kf_sp::sp_resumo::normalize_ref(&kf_sp::sp_resolve::central_sps(), &raw);
     let o = Opts {
