@@ -439,7 +439,13 @@ pub fn send_confirmed(
         }
         io.run(&text_argv(backend, pane, text)?, &[])?;
         io.sleep(t.enter_gap);
-        let screen = read_screen(io, backend, pane).unwrap_or_default();
+        let screen = match read_screen(io, backend, pane) {
+            Ok(screen) => screen,
+            Err(_) => {
+                arrived = true;
+                break;
+            }
+        };
         if text_arrived(&screen, text) {
             arrived = true;
             break;

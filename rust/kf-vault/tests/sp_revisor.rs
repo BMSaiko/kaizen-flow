@@ -53,6 +53,7 @@ struct Fake {
     sent: RefCell<Vec<String>>,
     send_ok: bool,
     named: &'static str,
+    state_err: bool,
 }
 
 impl Backend for Fake {
@@ -81,6 +82,19 @@ impl Backend for Fake {
     fn send(&self, _: &str, text: &str) -> BResult<bool> {
         self.sent.borrow_mut().push(text.to_string());
         Ok(self.send_ok)
+    }
+    fn state(&self, id: &str) -> BResult<&'static str> {
+        if self.state_err {
+            Err(kf_orq::pane_backend::BackendError(
+                "backend instável".into(),
+            ))
+        } else {
+            Ok(if self.list()?.contains_key(id) {
+                "alive"
+            } else {
+                "dead"
+            })
+        }
     }
     fn title(&self, id: &str, text: &str) -> BResult<bool> {
         self.titles.borrow_mut().insert(id.into(), text.into());
@@ -150,7 +164,12 @@ fn review_with(
     sr::launch(&a, b, io).unwrap()
 }
 
-fn review(e: &Env, b: &Fake, root: &Path, only: &[String]) -> (kf_vault::cmd::pane_launch::Launched, Option<String>) {
+fn review(
+    e: &Env,
+    b: &Fake,
+    root: &Path,
+    only: &[String],
+) -> (kf_vault::cmd::pane_launch::Launched, Option<String>) {
     review_with(e, b, &mut NoIo, root, only)
 }
 
@@ -217,6 +236,144 @@ fn launch_reclaims_slots_from_dead_panes() {
     let (res, _) = review(&e, &b, &root, &[]);
     assert_eq!(res.state, "a-correr");
     assert_eq!(b.opened.borrow().len(), 1);
+}
+
+#[test]
+fn launch_keeps_slots_when_backend_state_fails() {
+    let e = Env::new();
+    let root = e.root();
+    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
+    for i in 0..pe::MAX_PARALLEL {
+        let s = format!("s{i}");
+        pe::register(
+            &q,
+            &s,
+            Some(&root),
+            None,
+            &vec![("pane".to_string(), Some(format!("dead{i}")))],
+        )
+        .unwrap();
+        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
+    }
+    let b = Fake {
+        state_err: true,
+        send_ok: true,
+        ..Fake::default()
+    };
+    let (res, _) = review(&e, &b, &root, &[]);
+    assert_eq!(res.state, "pendente");
+    assert!(res.msg.unwrap_or_default().contains("sem vaga"));
+    assert!(b.opened.borrow().is_empty());
+}
+
+#[test]
+fn release_dead_panes_does_not_count_failed_transitions() {
+    let e = Env::new();
+    let root = e.root();
+    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
+    for i in 0..pe::MAX_PARALLEL {
+        let s = format!("s{i}");
+        pe::register(
+            &q,
+            &s,
+            Some(&root),
+            None,
+            &vec![("pane".to_string(), Some(format!("dead{i}")))],
+        )
+        .unwrap();
+        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
+    }
+    for i in 0..pe::MAX_PARALLEL {
+        let p = root.join(&q).join(format!("s{i}.json"));
+        let mut v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        v.as_object_mut().unwrap().remove("slug");
+        std::fs::write(&p, serde_json::to_string(&v).unwrap()).unwrap();
+    }
+    let b = Fake::default();
+    assert_eq!(
+        kf_vault::cmd::pane_launch::release_dead_panes(&b, Some(&root)),
+        0
+    );
+}
+
+#[test]
+fn launch_does_not_reclaim_when_transition_fails() {
+    let e = Env::new();
+    let root = e.root();
+    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
+    for i in 0..pe::MAX_PARALLEL {
+        let s = format!("s{i}");
+        pe::register(
+            &q,
+            &s,
+            Some(&root),
+            None,
+            &vec![("pane".to_string(), Some(format!("dead{i}")))],
+        )
+        .unwrap();
+        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
+    }
+    for i in 0..pe::MAX_PARALLEL {
+        let p = root.join(&q).join(format!("s{i}.json"));
+        let mut v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        v.as_object_mut().unwrap().remove("slug");
+        std::fs::write(&p, serde_json::to_string(&v).unwrap()).unwrap();
+    }
+    let b = fake_ok();
+    let (res, _) = review(&e, &b, &root, &[]);
+    assert_eq!(res.state, "pendente");
+    assert!(b.opened.borrow().is_empty());
+}
+
+struct SendRecorder {
+    calls: Vec<Vec<String>>,
+    reads: VecDeque<Result<String, String>>,
+}
+
+impl Io for SendRecorder {
+    fn run(&mut self, argv: &[String], _: &[(String, String)]) -> Res<String> {
+        self.calls.push(argv.to_vec());
+        if argv.iter().any(|a| a == "read") {
+            match self.reads.pop_front() {
+                Some(Ok(s)) => Ok(s),
+                Some(Err(e)) => Err(HandoffError(e)),
+                None => Err(HandoffError("read esgotado".into())),
+            }
+        } else {
+            Ok(String::new())
+        }
+    }
+    fn sleep(&mut self, _: f64) {}
+}
+
+#[test]
+fn send_confirmed_read_failure_does_not_resend_text() {
+    let mut io = SendRecorder {
+        calls: vec![],
+        reads: vec![
+            Err("herdr inacessível (herdr pane read p1, rc=1)".into()),
+            Ok("❯ ola mundo".into()),
+            Ok("❯ ".into()),
+        ]
+        .into(),
+    };
+    kf_vault::cmd::handoff_pane::send_confirmed(
+        &mut io,
+        "herdr",
+        "p1",
+        "ola mundo",
+        &kf_vault::cmd::handoff_pane::Timing::default(),
+        false,
+    )
+    .unwrap();
+    let sends = io
+        .calls
+        .iter()
+        .filter(|c| c.get(2).map(String::as_str) == Some("send-text"))
+        .count();
+    assert_eq!(sends, 1);
 }
 
 #[test]

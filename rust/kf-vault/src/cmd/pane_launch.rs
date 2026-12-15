@@ -84,7 +84,7 @@ pub fn send_prompt(
     }
 }
 
-fn release_dead_panes(backend: &dyn Backend, root: Option<&Path>) -> usize {
+pub fn release_dead_panes(backend: &dyn Backend, root: Option<&Path>) -> usize {
     let mut freed = 0;
     for q in pe::queues(root) {
         let (Some(fila), Some(sps)) = (
@@ -101,14 +101,10 @@ fn release_dead_panes(backend: &dyn Backend, root: Option<&Path>) -> usize {
             let dead = sp
                 .get("pane")
                 .and_then(Value::as_str)
-                .is_some_and(|p| match backend.state(p) {
-                    Ok("dead") => true,
-                    Ok(_) => false,
-                    Err(_) => true,
-                });
+                .is_some_and(|p| backend.state(p).is_ok_and(|s| s == "dead"));
             if active && dead {
                 let slug = sp.get("slug").and_then(Value::as_str).unwrap_or_default();
-                let _ = pe::transition(
+                if pe::transition(
                     slug,
                     "falhou",
                     Some("painel morto: o painel fechou-se sem fechar o estado"),
@@ -117,8 +113,11 @@ fn release_dead_panes(backend: &dyn Backend, root: Option<&Path>) -> usize {
                     None,
                     false,
                     &vec![],
-                );
-                freed += 1;
+                )
+                .is_ok()
+                {
+                    freed += 1;
+                }
             }
         }
     }
