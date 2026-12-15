@@ -227,6 +227,28 @@ fn handoff_to_new_session_keeps_state_and_reclaims_the_guard() {
 }
 
 #[test]
+fn ownerless_guard_does_not_silently_block_check() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    fs::write(
+        e.loops.path().join("sp-loop-x.json"),
+        format!("{{\"skill\":\"sp-loop-x\",\"fim\":{}}}", now() + 3600),
+    )
+    .unwrap();
+    let c = with_id(&e, "x", "session-b", &["check"]);
+    assert_eq!(rc(&c), 2, "{}", err(&c));
+    assert!(err(&c).contains("next SP is a"));
+    let guard = fs::read_to_string(e.loops.path().join("sp-loop-x.json")).unwrap();
+    assert!(guard.contains("session-b"), "{guard}");
+    let a = with_id(&e, "x", "session-a", &["check"]);
+    assert_eq!(rc(&a), 0, "{}", err(&a));
+    assert!(!err(&a).contains("next SP is"));
+}
+
+#[test]
 fn stop_in_foreign_session_is_silent_while_owner_is_kept() {
     let e = Env::new();
     assert_eq!(rc(&e.run_as(&["start", "--sps", "a,c"], "session-a")), 0);

@@ -62,6 +62,7 @@ impl Sandbox {
         Command::new(env!("CARGO_BIN_EXE_kf"))
             .env_remove("KF_ROOT")
             .env_remove("KF_WT_REDIRECT")
+            .env("KF_SP_ROOT", self.base.join("central"))
             .current_dir(&self.base)
             .args(args)
             .output()

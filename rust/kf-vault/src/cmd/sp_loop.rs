@@ -126,15 +126,15 @@ fn arm_guard(id: &str) {
 }
 
 fn current_session() -> Option<String> {
-    std::env::var("CLAUDE_CODE_SESSION_ID")
-        .ok()
-        .filter(|v| !v.is_empty())
+    crate::loops::session_id()
 }
 
 fn foreign_owner(id: &str) -> bool {
     let sid = current_session();
     match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
-        Some(data) => !crate::loops::e_dono(&data, sid.as_deref(), None),
+        Some(data) => {
+            !crate::loops::ownerless(&data) && !crate::loops::e_dono(&data, sid.as_deref(), None)
+        }
         None => false,
     }
 }
@@ -142,7 +142,9 @@ fn foreign_owner(id: &str) -> bool {
 fn owns_guard(id: &str) -> bool {
     let sid = current_session();
     match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
-        Some(data) => crate::loops::e_dono(&data, sid.as_deref(), None),
+        Some(data) => {
+            crate::loops::ownerless(&data) || crate::loops::e_dono(&data, sid.as_deref(), None)
+        }
         None => false,
     }
 }
@@ -679,5 +681,118 @@ mod worktree_tests {
         let merged = merge_worktree_sps(load(main.path()), load(wt.path()));
         assert_eq!(merged.len(), 1);
         assert_eq!(merged[0].status, "Done");
+    }
+}
+
+#[cfg(test)]
+mod owner_tests {
+    use super::*;
+    use crate::json::Json;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    fn with_env(dir: &Path, claude: Option<&str>, pi: Option<&str>, f: impl Fn()) {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let restore = [
+            ("SB_LOOPS_DIR", std::env::var("SB_LOOPS_DIR").ok()),
+            (
+                "CLAUDE_CODE_SESSION_ID",
+                std::env::var("CLAUDE_CODE_SESSION_ID").ok(),
+            ),
+            ("PI_SESSION_ID", std::env::var("PI_SESSION_ID").ok()),
+        ];
+        std::env::set_var("SB_LOOPS_DIR", dir);
+        match claude {
+            Some(v) => std::env::set_var("CLAUDE_CODE_SESSION_ID", v),
+            None => std::env::remove_var("CLAUDE_CODE_SESSION_ID"),
+        }
+        match pi {
+            Some(v) => std::env::set_var("PI_SESSION_ID", v),
+            None => std::env::remove_var("PI_SESSION_ID"),
+        }
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+        for (k, v) in restore {
+            match v {
+                Some(val) => std::env::set_var(k, val),
+                None => std::env::remove_var(k),
+            }
+        }
+        if let Err(e) = result {
+            std::panic::panic_any(e);
+        }
+    }
+
+    fn write_guard(id: &str, end: i64, fields: &[(&str, Json)]) {
+        ls::set_state(&lp::loop_key(id), end, None, fields).unwrap();
+    }
+
+    #[test]
+    fn other_session_guard_stays_foreign() {
+        let dir = tempfile::tempdir().unwrap();
+        with_env(dir.path(), Some("s1"), None, || {
+            write_guard(
+                "t2",
+                4_000_000_000,
+                &[("sessao", Json::Str("outra".into()))],
+            );
+            assert!(foreign_owner("t2"));
+            assert!(!owns_guard("t2"));
+        });
+    }
+
+    #[test]
+    fn env_owner_falls_back_to_pi_session_id() {
+        let dir = tempfile::tempdir().unwrap();
+        with_env(dir.path(), None, Some("p1"), || {
+            let owner = ls::env_owner();
+            let sessao = owner
+                .iter()
+                .find(|(k, _)| *k == "sessao")
+                .unwrap()
+                .1
+                .clone();
+            assert_eq!(sessao, Json::Str("p1".into()));
+        });
+    }
+
+    #[test]
+    fn env_owner_prefers_claude_session_id() {
+        let dir = tempfile::tempdir().unwrap();
+        with_env(dir.path(), Some("c1"), Some("p1"), || {
+            let owner = ls::env_owner();
+            let sessao = owner
+                .iter()
+                .find(|(k, _)| *k == "sessao")
+                .unwrap()
+                .1
+                .clone();
+            assert_eq!(sessao, Json::Str("c1".into()));
+        });
+    }
+
+    #[test]
+    fn arm_guard_registers_pi_owner_without_claude() {
+        let dir = tempfile::tempdir().unwrap();
+        with_env(dir.path(), None, Some("p1"), || {
+            arm_guard("t3");
+            let data = ls::get_state(&lp::loop_key("t3"), None, tempo::agora()).unwrap();
+            let sessao = data.get("sessao").and_then(Json::as_str).unwrap();
+            assert_eq!(sessao, "p1");
+        });
+    }
+
+    #[test]
+    fn ownerless_guard_is_treated_by_every_session() {
+        let dir = tempfile::tempdir().unwrap();
+        with_env(dir.path(), Some("s1"), Some("p1"), || {
+            write_guard("t4", 4_000_000_000, &[]);
+            assert!(owns_guard("t4"));
+            assert!(!foreign_owner("t4"));
+        });
+        with_env(dir.path(), Some("s2"), Some("p2"), || {
+            assert!(owns_guard("t4"));
+            assert!(!foreign_owner("t4"));
+        });
     }
 }
