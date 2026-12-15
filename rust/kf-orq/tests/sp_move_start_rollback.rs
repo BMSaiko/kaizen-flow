@@ -29,8 +29,8 @@ fn setup(name: &str) -> Setup {
 }
 
 fn setup_with_vault_sp(name: &str, with_vault_sp: bool) -> Setup {
-    let base = std::env::temp_dir()
-        .join(format!("kf-sp-move-rollback-{name}-{}", std::process::id()));
+    let base =
+        std::env::temp_dir().join(format!("kf-sp-move-rollback-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let repo = base.join("repo");
     let remote = base.join("remote.git");
@@ -60,7 +60,14 @@ fn setup_with_vault_sp(name: &str, with_vault_sp: bool) -> Setup {
     git(&repo, &["push", "-q", "-u", "origin", "main"]);
     git(
         &repo,
-        &["worktree", "add", "-q", "-b", "agent/abc", wt.to_str().unwrap()],
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/abc",
+            wt.to_str().unwrap(),
+        ],
     );
     Setup { base, repo }
 }
@@ -93,7 +100,9 @@ fn fail_commit_hook(repo: &Path) {
 }
 
 fn sp_path(repo: &Path, folder: &str) -> PathBuf {
-    repo.join(format!("knowledge/projects/kaizen/atlas/sp/{folder}/abc.md"))
+    repo.join(format!(
+        "knowledge/projects/kaizen/atlas/sp/{folder}/abc.md"
+    ))
 }
 
 #[test]
@@ -129,7 +138,13 @@ fn retry_after_failure_finds_the_sp_and_starts_it() {
         "vault: SP abc para Doing"
     );
     assert_eq!(
-        git(&s.repo, &["ls-files", "knowledge/projects/kaizen/atlas/sp/Doing/abc.md"]),
+        git(
+            &s.repo,
+            &[
+                "ls-files",
+                "knowledge/projects/kaizen/atlas/sp/Doing/abc.md"
+            ]
+        ),
         "knowledge/projects/kaizen/atlas/sp/Doing/abc.md"
     );
 }

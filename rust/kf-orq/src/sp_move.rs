@@ -770,7 +770,11 @@ fn snapshot_chain(root: &Path, slug: &str) -> Vec<SpSnap> {
                 }
             }
         }
-        out.push(SpSnap { path, bytes, proofs });
+        out.push(SpSnap {
+            path,
+            bytes,
+            proofs,
+        });
     }
     out
 }
@@ -779,10 +783,7 @@ fn rollback(snaps: &[SpSnap], moved: &[(&PathBuf, &PathBuf)]) {
     for s in snaps {
         if let Some((_, new)) = moved.iter().find(|(o, _)| *o == &s.path) {
             let _ = std::fs::remove_file(new);
-            let dst_dir = new
-                .parent()
-                .unwrap_or(Path::new("."))
-                .join("proofs");
+            let dst_dir = new.parent().unwrap_or(Path::new(".")).join("proofs");
             for (old, _) in &s.proofs {
                 let cur = dst_dir.join(old.file_name().unwrap_or_default());
                 let _ = std::fs::remove_file(cur);
