@@ -869,19 +869,19 @@ fn slug_no_data(nome: &str) -> String {
 }
 
 fn strip_date(stem: &str) -> String {
-    let b = stem.as_bytes();
-    if b.len() >= 11 {
-        let n = b.len();
-        let tail = &stem[n - 10..];
+    let chars: Vec<char> = stem.chars().collect();
+    let n = chars.len();
+    if n >= 11 {
+        let tail: String = chars[n - 10..].iter().collect();
         let parts: Vec<&str> = tail.split('-').collect();
         if parts.len() == 3
-            && parts[0].len() == 4
-            && parts[1].len() == 2
-            && parts[2].len() == 2
-            && stem.as_bytes()[n - 11] == b'-'
-            && parts.iter().all(|p| p.bytes().all(|c| c.is_ascii_digit()))
+            && parts[0].chars().count() == 4
+            && parts[1].chars().count() == 2
+            && parts[2].chars().count() == 2
+            && chars[n - 11] == '-'
+            && parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit()))
         {
-            return stem[..n - 11].to_string();
+            return chars[..n - 11].iter().collect();
         }
     }
     stem.to_string()
@@ -1616,6 +1616,23 @@ mod hashed_name_tests {
         let b = hashed_name(base, "kaizenflow-port-rust-sp-fechar-2026-12-03");
         assert_ne!(a, b);
         assert!(name_valido(&a) && a.len() <= MAX_NAME);
+    }
+}
+
+#[cfg(test)]
+mod strip_date_tests {
+    use super::strip_date;
+
+    #[test]
+    fn strips_trailing_date_from_ascii_stem() {
+        assert_eq!(strip_date("sp-fechar-2026-12-03"), "sp-fechar");
+    }
+
+    #[test]
+    fn handles_non_ascii_stem_without_panic() {
+        assert_eq!(strip_date("sedução-2026-11-06"), "sedução");
+        assert_eq!(strip_date("sedução-2026-11"), "sedução-2026-11");
+        assert_eq!(strip_date("sedução"), "sedução");
     }
 }
 
