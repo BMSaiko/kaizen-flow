@@ -125,12 +125,36 @@ fn dry_run_lista_origem_destino_sem_escrever() {
 }
 
 #[test]
-fn recusa_projeto_sem_repo() {
+fn aceita_projeto_sem_repo() {
     let f = fixtures(false);
     let (out, err, rc) = run(&f, &["atlas"]);
-    assert_ne!(rc, 0);
-    assert!(out.is_empty());
-    assert!(err.contains("repo"), "stderr: {err}");
+    assert_eq!(rc, 0, "stderr: {err}");
+    assert!(out.contains("atlas-coisa-2026-12-14"), "stdout: {out}");
+    assert!(err.is_empty(), "stderr: {err}");
+}
+
+#[test]
+fn sem_stubs_copia_central_e_remove_sp_do_vault() {
+    let f = fixtures(false);
+    let (out, err, rc) = run(&f, &["atlas", "--apply", "--sem-stubs"]);
+    assert_eq!(rc, 0, "stderr: {err}");
+    assert!(err.is_empty(), "stderr: {err}");
+    assert!(out.contains("sp/ do vault removido"), "stdout: {out}");
+    assert!(
+        !f.vault.join("knowledge/projects/tester/atlas/sp").exists(),
+        "sp/ do vault continua lá"
+    );
+    for (estado, nome) in [
+        ("TODO", "atlas-coisa-2026-12-14.md"),
+        ("Doing", "atlas-outra-2026-12-13.md"),
+        ("Done", "atlas-feita-2026-12-12.md"),
+    ] {
+        assert!(
+            f.sp_root.join("atlas").join(estado).join(nome).exists(),
+            "falta {estado}/{nome} na central"
+        );
+    }
+    assert!(f.sp_root.join("_backups").is_dir(), "sem backup");
 }
 
 #[test]

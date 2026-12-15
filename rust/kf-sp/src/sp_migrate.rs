@@ -3,7 +3,8 @@ use std::process::Command;
 
 const ESTADOS: &[&str] = &["TODO", "Doing", "Done"];
 
-const USAGE: &str = "uso: kf sp-migrate <projeto> [--root <vault>] [--apply] [--revert]\n";
+const USAGE: &str =
+    "uso: kf sp-migrate <projeto> [--root <vault>] [--apply] [--revert] [--sem-stubs]\n";
 
 pub fn project_dir(vault: &Path, project: &str) -> PathBuf {
     crate::sp_report::sp_root_of(vault).join(project)
@@ -51,7 +52,7 @@ fn sp_files(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = rd
         .flatten()
         .map(|e| e.path())
-        .filter(|p| {
+        .filter(|p: &PathBuf| {
             p.is_file()
                 && p.extension().is_some_and(|e| e == "md")
                 && p.file_name().is_some_and(|n| n != "MOC.md")
@@ -60,6 +61,34 @@ fn sp_files(dir: &Path) -> Vec<PathBuf> {
         .collect();
     out.sort();
     out
+}
+
+fn all_md_files(dir: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "md") {
+                out.push(p);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn frontmatter_path_field(path: &Path) -> String {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| crate::frontmatter::parse(&t).ok())
+        .map(|fm| fm.texto("path").to_string())
+        .unwrap_or_default()
 }
 
 fn inject_stub_fields(text: &str, repo: &str, path: &Path) -> String {
@@ -282,7 +311,7 @@ fn ensure_gitignore(sp_root: &Path) -> Result<(), String> {
     std::fs::write(&path, "_backups/\n").map_err(|e| e.to_string())
 }
 
-fn apply(vault: &Path, project: &str) -> Result<String, String> {
+fn apply(vault: &Path, project: &str, sem_stubs: bool) -> Result<String, String> {
     let dir = project_dir(vault, project);
     let vault_sp = dir.join("sp");
     let sp_root = crate::sp_resolve::sp_root();
@@ -298,37 +327,77 @@ fn apply(vault: &Path, project: &str) -> Result<String, String> {
             plan.push((src, dst, slug));
         }
     }
-    if plan.is_empty() {
+    if plan.is_empty() && !sem_stubs {
         return Ok("sem alterações\n".into());
     }
     check_duplicate_slugs(&sp_root, &plan)?;
     let backup_path = backup(&vault_sp, &central, &sp_root, project)?;
     ensure_gitignore(&sp_root)?;
     let mut moved = Vec::new();
-    for (src, dst, _) in &plan {
-        std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::copy(src, dst).map_err(|e| e.to_string())?;
-        let text = std::fs::read_to_string(src).map_err(|e| e.to_string())?;
-        let stub = inject_stub_fields(&text, project, dst);
-        std::fs::write(src, stub).map_err(|e| e.to_string())?;
-        if dst
-            .parent()
-            .and_then(|p| p.file_name())
-            .is_some_and(|n| n == "Done")
-        {
-            let arquivo = vault_sp.join("arquivo").join(dst.file_name().unwrap());
-            std::fs::create_dir_all(arquivo.parent().unwrap()).map_err(|e| e.to_string())?;
-            std::fs::copy(dst, &arquivo).map_err(|e| e.to_string())?;
+    if sem_stubs {
+        for stub in all_md_files(&vault_sp).iter().filter(|p| is_stub(p)) {
+            let target = frontmatter_path_field(stub);
+            if target.is_empty() {
+                continue;
+            }
+            let target = PathBuf::from(target);
+            if !target.exists() {
+                if let Some(parent) = target.parent() {
+                    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                }
+                std::fs::copy(stub, &target).map_err(|e| e.to_string())?;
+                moved.push(format!(
+                    "stub órfão reposto: {} -> {}",
+                    stub.display(),
+                    target.display()
+                ));
+            }
         }
+        for (src, dst, _) in &plan {
+            std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::copy(src, dst).map_err(|e| e.to_string())?;
+            std::fs::remove_file(src).map_err(|e| e.to_string())?;
+            moved.push(format!(
+                "{}: {} -> {}",
+                dst.parent()
+                    .and_then(|p| p.file_name())
+                    .unwrap_or_default()
+                    .to_string_lossy(),
+                src.display(),
+                dst.display()
+            ));
+        }
+        std::fs::remove_dir_all(&vault_sp).map_err(|e| e.to_string())?;
         moved.push(format!(
-            "{}: {} -> {}",
-            dst.parent()
-                .and_then(|p| p.file_name())
-                .unwrap_or_default()
-                .to_string_lossy(),
-            src.display(),
-            dst.display()
+            "sp/ do vault removido (--sem-stubs): {}",
+            vault_sp.display()
         ));
+    } else {
+        for (src, dst, _) in &plan {
+            std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
+            std::fs::copy(src, dst).map_err(|e| e.to_string())?;
+            let text = std::fs::read_to_string(src).map_err(|e| e.to_string())?;
+            let stub = inject_stub_fields(&text, project, dst);
+            std::fs::write(src, stub).map_err(|e| e.to_string())?;
+            if dst
+                .parent()
+                .and_then(|p| p.file_name())
+                .is_some_and(|n| n == "Done")
+            {
+                let arquivo = vault_sp.join("arquivo").join(dst.file_name().unwrap());
+                std::fs::create_dir_all(arquivo.parent().unwrap()).map_err(|e| e.to_string())?;
+                std::fs::copy(dst, &arquivo).map_err(|e| e.to_string())?;
+            }
+            moved.push(format!(
+                "{}: {} -> {}",
+                dst.parent()
+                    .and_then(|p| p.file_name())
+                    .unwrap_or_default()
+                    .to_string_lossy(),
+                src.display(),
+                dst.display()
+            ));
+        }
     }
     let mut out = moved.join("\n");
     out.push('\n');
@@ -336,11 +405,14 @@ fn apply(vault: &Path, project: &str) -> Result<String, String> {
     Ok(out)
 }
 
-fn parse(args: &[String]) -> Result<(PathBuf, String, bool, bool), (String, i32)> {
+type ParseOk = (PathBuf, String, bool, bool, bool);
+
+fn parse(args: &[String]) -> Result<ParseOk, (String, i32)> {
     let mut root: Option<PathBuf> = None;
     let mut project: Option<String> = None;
     let mut apply = false;
     let mut revert = false;
+    let mut sem_stubs = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -353,6 +425,7 @@ fn parse(args: &[String]) -> Result<(PathBuf, String, bool, bool), (String, i32)
             }
             "--apply" => apply = true,
             "--revert" => revert = true,
+            "--sem-stubs" => sem_stubs = true,
             s if s.starts_with("--") => {
                 return Err((format!("erro: flag desconhecida {s}\n{USAGE}"), 1));
             }
@@ -374,11 +447,11 @@ fn parse(args: &[String]) -> Result<(PathBuf, String, bool, bool), (String, i32)
     let project = project.ok_or_else(|| (format!("erro: falta <projeto>\n{USAGE}"), 1))?;
     let root = root
         .unwrap_or_else(|| kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from(".")));
-    Ok((root, project, apply, revert))
+    Ok((root, project, apply, revert, sem_stubs))
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let (root, project, do_apply, do_revert) = match parse(args) {
+    let (root, project, do_apply, do_revert, sem_stubs) = match parse(args) {
         Ok(v) => v,
         Err((e, rc)) => return (String::new(), e, rc),
     };
@@ -390,21 +463,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             1,
         );
     }
-    if project_repo(&project).is_none() {
-        return (
-            String::new(),
-            format!(
-                "erro: projeto '{project}' sem repo em {}\n",
-                crate::sp_resolve::code_root().join(&project).display()
-            ),
-            1,
-        );
-    }
     if let Err(e) = check_sp_root(&root, &crate::sp_resolve::sp_root()) {
         return (String::new(), format!("erro: {e}\n"), 1);
     }
     if do_apply {
-        return match apply(&root, &project) {
+        return match apply(&root, &project, sem_stubs) {
             Ok(out) => (out, String::new(), 0),
             Err(e) => (String::new(), format!("erro: {e}\n"), 1),
         };
@@ -429,6 +492,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     if out.is_empty() {
         out.push_str("sem alterações\n");
+    }
+    if sem_stubs {
+        out.push_str("--sem-stubs: após copiar, o sp/ do vault é removido (sem stubs)\n");
     }
     (out, String::new(), 0)
 }
