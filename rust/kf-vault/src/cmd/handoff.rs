@@ -501,6 +501,193 @@ pub fn default_dir() -> PathBuf {
     repo.join(config::sp_root(&cfg)).join("handoffs")
 }
 
+pub fn central_sps_dir() -> Option<PathBuf> {
+    std::env::var("HOME")
+        .ok()
+        .map(|h| PathBuf::from(h).join(".local/share/kaizen-flow/sps"))
+}
+
+fn walkable(name: &str) -> bool {
+    !name.starts_with('.') && name != "node_modules" && name != "target"
+}
+
+pub fn find_sp_file(dir: &Path, slug: &str) -> Option<PathBuf> {
+    let name = format!("{slug}.md");
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            let p = e.path();
+            if ft.is_dir() {
+                if p.file_name().and_then(|n| n.to_str()).is_some_and(walkable) {
+                    stack.push(p);
+                }
+            } else if p.file_name().and_then(|n| n.to_str()) == Some(name.as_str()) {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+pub fn latest_doing_sp(dir: &Path) -> Option<PathBuf> {
+    let mut best: Option<(PathBuf, f64)> = None;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            let p = e.path();
+            if !ft.is_dir() {
+                continue;
+            }
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if !walkable(name) {
+                continue;
+            }
+            if name == "Doing" {
+                if let Ok(sub) = std::fs::read_dir(&p) {
+                    for f in sub.flatten() {
+                        let fp = f.path();
+                        if fp.extension().and_then(|x| x.to_str()) != Some("md") {
+                            continue;
+                        }
+                        let m = f
+                            .metadata()
+                            .ok()
+                            .and_then(|m| m.modified().ok())
+                            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                            .map(|d| d.as_secs_f64())
+                            .unwrap_or(0.0);
+                        if best.as_ref().is_none_or(|(_, bm)| m > *bm) {
+                            best = Some((fp, m));
+                        }
+                    }
+                }
+            }
+            stack.push(p);
+        }
+    }
+    best.map(|(p, _)| p)
+}
+
+pub fn last_section(text: &str, prefix: &str) -> Option<String> {
+    let mut found: Option<String> = None;
+    let mut current: Option<String> = None;
+    for line in text.lines() {
+        if line.starts_with("## ") {
+            if let Some(s) = current.take() {
+                if s.starts_with(prefix) {
+                    found = Some(s);
+                }
+            }
+            current = Some(format!("{line}\n"));
+        } else if let Some(s) = current.as_mut() {
+            s.push_str(line);
+            s.push('\n');
+        }
+    }
+    if let Some(s) = current {
+        if s.starts_with(prefix) {
+            found = Some(s);
+        }
+    }
+    found
+}
+
+pub fn frontmatter_field(text: &str, key: &str) -> Option<String> {
+    let mut in_fm = false;
+    for line in text.lines() {
+        if line.trim() == "---" {
+            if in_fm {
+                break;
+            }
+            in_fm = true;
+            continue;
+        }
+        if in_fm {
+            if let Some(v) = line.strip_prefix(&format!("{key}:")) {
+                let v = v.trim();
+                if !v.is_empty() {
+                    return Some(v.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+pub fn precompact_body(sp_text: &str, sp_path: &Path) -> String {
+    let slug = frontmatter_field(sp_text, "slug").unwrap_or_else(|| {
+        sp_path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string()
+    });
+    let progress = last_section(sp_text, "## Progresso");
+    let fase = progress.as_deref().and_then(|s| {
+        rx(r"(?im)^\s*[-*]?\s*\**Fase\**\s*:\s*(\S+)")
+            .captures(s)
+            .map(|c| c[1].to_string())
+    });
+    let mut body = format!(
+        "**SP**: {slug}\n**Fase**: {}\n**Próximo comando**: kf sp-estado {slug}\n**Jobs em fundo**: nenhum\n\n**Estado**\n- PreCompact: a sessão atingiu o limiar de contexto (~70%)\n",
+        fase.unwrap_or_else(|| "(sem progresso registado)".into())
+    );
+    if let Some(p) = &progress {
+        for line in p.lines().skip(1) {
+            let t = line.trim().trim_start_matches("- ").trim();
+            if !t.is_empty() {
+                body.push_str(&format!("- {t}\n"));
+            }
+        }
+    }
+    if let Some(u) = last_section(sp_text, "## Último passo") {
+        let t: Vec<&str> = u
+            .lines()
+            .skip(1)
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty())
+            .collect();
+        if !t.is_empty() {
+            body.push_str(&format!("- Último passo: {}\n", t.join(" ")));
+        }
+    }
+    body.push_str(&format!("\n## Verify\n- file: {}\n", sp_path.display()));
+    body
+}
+
+pub fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) -> Res<PathBuf> {
+    let slug = slug.map(str::trim).filter(|s| !s.is_empty());
+    let sp_path = match slug {
+        Some(s) => {
+            find_sp_file(dir, s).or_else(|| central_sps_dir().and_then(|c| find_sp_file(&c, s)))
+        }
+        None => {
+            latest_doing_sp(dir).or_else(|| central_sps_dir().and_then(|c| latest_doing_sp(&c)))
+        }
+    };
+    let sp_path =
+        sp_path.ok_or_else(|| HandoffError("SP não encontrado para --precompact".into()))?;
+    let text = std::fs::read_to_string(&sp_path).map_err(|e| HandoffError(e.to_string()))?;
+    let body = precompact_body(&text, &sp_path);
+    let slug = frontmatter_field(&text, "slug").unwrap_or_else(|| {
+        sp_path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string()
+    });
+    let epoch = crate::tempo::agora();
+    write(handoffs, &body, &slug, &stamp(epoch), "", now_epoch())
+}
+
 #[derive(Default)]
 struct Args {
     write: bool,
@@ -519,6 +706,7 @@ struct Args {
     dry_run: bool,
     auto: bool,
     dir: Option<String>,
+    precompact: bool,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -561,6 +749,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.send = Some(value(&mut i, "--send")?);
                 modes += 1;
             }
+            "--precompact" => {
+                a.precompact = true;
+                modes += 1;
+            }
             "--slug" => a.slug = value(&mut i, "--slug")?,
             "--file" => a.file = Some(value(&mut i, "--file")?),
             "--pane" => a.pane = Some(value(&mut i, "--pane")?),
@@ -588,13 +780,13 @@ fn parse(args: &[String]) -> Result<Args, String> {
     }
     if modes != 1 {
         return Err(
-            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait".into(),
+            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait, --precompact".into(),
         );
     }
     Ok(a)
 }
 
-pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file>";
+pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --precompact [--slug <slug>]";
 
 fn now_epoch() -> f64 {
     std::time::SystemTime::now()
@@ -635,6 +827,17 @@ fn execute(a: Args) -> Res<()> {
         let loops = loop_state::handoff_block(None, epoch, None);
         let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
         let path = write(&dir, &body, &a.slug, &stamp(epoch), &loops, now_epoch())?;
+        println!("{}", path.display());
+        return Ok(());
+    }
+    if a.precompact {
+        let search = a
+            .dir
+            .clone()
+            .map(PathBuf::from)
+            .unwrap_or_else(root::vault_root);
+        let handoffs = default_dir();
+        let path = precompact_run(&search, Some(&a.slug), &handoffs)?;
         println!("{}", path.display());
         return Ok(());
     }
@@ -1662,7 +1865,11 @@ mod tests {
         assert!(text.contains("format: 2"));
         assert!(text.contains("**SP**: fixture-x"));
         assert!(text.contains("## Verify"));
-        assert_eq!(path.file_stem().unwrap().to_string_lossy().contains("fixture-x"), true);
+        assert!(path
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .contains("fixture-x"));
     }
 
     #[test]
