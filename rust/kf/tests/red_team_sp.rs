@@ -25,7 +25,7 @@ impl Sandbox {
         extra: &str,
         name: Option<&str>,
     ) -> PathBuf {
-        let dir = self.base.join(project).join("sp").join(folder);
+        let dir = self.base.join("central").join(project).join(folder);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join(
             name.map(String::from)
@@ -214,13 +214,13 @@ fn sp_move_already_done_is_untouched() {
 #[test]
 fn sp_move_without_status_fails_without_moving() {
     let s = Sandbox::new("move-nostatus");
-    let dir = s.base.join("p/sp/TODO");
+    let dir = s.base.join("central/p/TODO");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("a.md");
     std::fs::write(&path, "---\nslug: a\nproject: p\n---\n# x\n").unwrap();
     assert_ne!(code(&sp_move(&s, &["a", "doing"])), 0);
     assert!(path.exists());
-    assert!(!s.base.join("p/sp/Doing").exists());
+    assert!(!s.base.join("central/p/Doing").exists());
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn sp_move_closing_removes_todo_copy() {
     assert!(!todo.exists() && !doing.exists());
     assert!(s
         .base
-        .join("p/sp/Done")
+        .join("central/p/Done")
         .join(doing.file_name().unwrap())
         .exists());
 }
@@ -258,7 +258,7 @@ fn sp_move_busy_destination_does_not_delete_the_other() {
     let before = std::fs::read(&other).unwrap();
     assert_ne!(code(&sp_move(&s, &["--project", "p", "a", "doing"])), 0);
     assert_eq!(std::fs::read(&other).unwrap(), before);
-    assert!(s.base.join("p/sp/TODO/a-2026-10-20.md").exists());
+    assert!(s.base.join("central/p/TODO/a-2026-10-20.md").exists());
 }
 
 #[test]
@@ -279,7 +279,7 @@ fn sp_move_next_with_cycle_opens_nothing() {
     s.sp_file("TODO", "c", "p", "parent: m\ndepends_on: [b]\n", None);
     let out = sp_move(&s, &["--project", "p", "a", "done", "--next"]);
     assert!(!text(&out).contains("/michi"), "{}", text(&out));
-    let doing = s.base.join("p/sp/Doing");
+    let doing = s.base.join("central/p/Doing");
     let opened = std::fs::read_dir(&doing)
         .map(|d| {
             d.filter_map(Result::ok)
@@ -301,7 +301,7 @@ fn sp_list_ignores_corrupt_file() {
     let s = Sandbox::new("list-corrupt");
     s.sp_file("TODO", "ok", "p", "", None);
     std::fs::write(
-        s.base.join("p/sp/TODO/bad.md"),
+        s.base.join("central/p/TODO/bad.md"),
         b"---\nslug: \xff\xfe\n---\n",
     )
     .unwrap();

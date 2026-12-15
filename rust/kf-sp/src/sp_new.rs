@@ -127,7 +127,11 @@ pub fn check(
     if !["auto", "manual"].contains(&modo) {
         return Err(format!("modo inválido '{modo}' (auto|manual)"));
     }
-    if !central && !root.join(project).is_dir() {
+    if !root.join(project).is_dir()
+        && !(central
+            && (crate::sp_resolve::sp_root().join(project).is_dir()
+                || kf_wt::gates_repo::gates_repo(project, "").is_some()))
+    {
         return Err(format!(
             "projeto '{project}' não existe em {}",
             root.display()
@@ -589,6 +593,7 @@ pub fn create_program(
         base.today,
     );
     mother.modo = base.modo.clone();
+    mother.central = base.central.clone();
     mother.auth = base.auth.clone();
     mother.extra = vec!["kind: program".into(), "children:".into()];
     for (name, deps) in children {
@@ -603,6 +608,7 @@ pub fn create_program(
     for (name, deps) in children {
         let mut c = NewSp::new(&base.root, &base.project, name, &base.priority, base.today);
         c.modo = base.modo.clone();
+        c.central = base.central.clone();
         c.auth = base.auth.clone();
         c.gates = base.gates.clone();
         c.parent = Some(base.slug.clone());
@@ -910,6 +916,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         };
         let mut base = NewSp::new(&root, &c.project, &fs(prog), &priority, today);
         base.modo = c.modo.clone();
+        base.central = Some(crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
         base.auth = auth;
         base.gates = c.gates.clone();
         base.michi = c.michi.clone();
@@ -947,9 +954,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return fail(err, e);
     }
     let mut n = NewSp::new(&root, &c.project, &slug, &priority, today);
-    n.central = kf_wt::gates_repo::gates_repo(&c.project, "")
-        .filter(|d| d.join(".git").exists())
-        .map(|_| crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
+    n.central = Some(crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
     n.parent = parent.clone();
     n.depends_on = deps.clone();
     n.modo = c.modo.clone();

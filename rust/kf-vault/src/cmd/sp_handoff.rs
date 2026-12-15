@@ -406,10 +406,20 @@ fn execute(a: Args) -> Res<u8> {
                 .map_err(string_err)?;
         }
         println!("progresso registado em {target}");
-        if let Some(next) =
-            sp_progresso::sync_program(&sp_root, Path::new(target)).map_err(string_err)?
-        {
-            println!("{next}");
+        match sp_progresso::sync_program(Path::new(target)).map_err(string_err)? {
+            Some(next) => println!("{next}"),
+            None => {
+                let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+                let target_canon = canon(Path::new(target));
+                let in_central = kf_sp::sp_resolve::central_sps()
+                    .iter()
+                    .any(|s| canon(&s.path) == target_canon);
+                if !in_central {
+                    eprintln!(
+                        "aviso: {target} não está na pasta central; o programa não foi sincronizado (corre kf sp-migrate)"
+                    );
+                }
+            }
         }
     } else if let Some(sp) = &a.send {
         if let Some(sock) = &a.socket {

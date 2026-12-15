@@ -1,6 +1,6 @@
 use kf_orq::sp_fechar::{
     avisos, changed_paths, clear_state, close, falta_docs, gates_repo, in_queue_at, next_step,
-    out_of_sync, register_waiver, sp_root_with, worktree_hint, Opts,
+    out_of_sync, register_waiver, worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -37,7 +37,8 @@ fn make_sp(
     extra_head: &str,
     body: &str,
 ) -> PathBuf {
-    let path = dir.join(format!("demo/sp/{folder}/{slug}.md"));
+    let path = dir.join(format!("central/demo/{folder}/{slug}.md"));
+    std::env::set_var("KF_SP_ROOT", dir.join("central"));
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let gates = if gate.is_empty() {
         String::new()
@@ -87,7 +88,7 @@ fn waiver_records_dispensation_and_closes() {
     make_sp(&d, "Doing", "a", "true", "", "## Docs\n\nok\n");
     let (rc, lines) = close(&d, "a", &opts(&d, Some("teste"))).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
-    let done = d.join("demo/sp/Done/a.md");
+    let done = d.join("central/demo/Done/a.md");
     assert!(done.exists());
     let text = std::fs::read_to_string(done).unwrap();
     assert!(text.contains("## Dispensa de prova/reflect"));
@@ -101,9 +102,9 @@ fn complete_sp_closes_without_waiver() {
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
-    assert!(d.join("demo/sp/Done/a.md").exists());
-    assert!(!d.join("demo/sp/Doing/a.md").exists());
-    assert!(!std::fs::read_to_string(d.join("demo/sp/Done/a.md"))
+    assert!(d.join("central/demo/Done/a.md").exists());
+    assert!(!d.join("central/demo/Doing/a.md").exists());
+    assert!(!std::fs::read_to_string(d.join("central/demo/Done/a.md"))
         .unwrap()
         .contains("Dispensa"));
 }
@@ -116,7 +117,7 @@ fn red_gate_does_not_move() {
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
     assert_eq!(rc, 1);
     assert!(joined(&lines).contains("gate vermelho"));
-    assert!(d.join("demo/sp/Doing/a.md").exists());
+    assert!(d.join("central/demo/Doing/a.md").exists());
 }
 
 #[test]
@@ -143,7 +144,7 @@ fn done_sp_cleans_orphan_state() {
     assert!(joined(&lines).contains("ESTADO: limpo"));
     assert!(!base.join("a.json").exists());
     assert!(!base.join("a.journal.jsonl").exists());
-    assert!(d.join("demo/sp/Done/a.md").exists());
+    assert!(d.join("central/demo/Done/a.md").exists());
 }
 
 #[test]
@@ -176,8 +177,10 @@ fn close_done_sp_from_worktree_cleans_orphan_in_main_checkout() {
             wt.to_str().unwrap(),
         ],
     );
-    let sp_path = wt.join("demo/sp/Done/a.md");
+    let c = tmp("doneclean-wt-central");
+    let sp_path = c.join("demo/Done/a.md");
     std::fs::create_dir_all(sp_path.parent().unwrap()).unwrap();
+    std::env::set_var("KF_SP_ROOT", &c);
     std::fs::write(
         &sp_path,
         format!("---\nstatus: Done\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: a\nproject: demo\n---\n# a\n\n{PROOF}"),
@@ -231,13 +234,14 @@ fn close_done_sp_cleans_orphan_in_slug_worktree() {
 }
 
 #[test]
-fn not_found_suggests_sp_list() {
+fn not_found_suggests_sp_migrate() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("nf");
-    std::fs::create_dir_all(d.join("demo/sp/Doing")).unwrap();
+    std::fs::create_dir_all(d.join("central/demo/Doing")).unwrap();
+    std::env::set_var("KF_SP_ROOT", d.join("central"));
     let e = close(&d, "ghost", &opts(&d, None)).unwrap_err();
     assert!(e.contains("não encontrado"));
-    assert!(e.contains("sp-list.py"));
+    assert!(e.contains("sp-migrate"));
 }
 
 #[test]
@@ -401,11 +405,11 @@ fn next_step_sibling_and_last_child() {
     let d = tmp("next");
     make_sp(&d, "Doing", "a", "", "parent: m\n", "");
     make_sp(&d, "TODO", "b", "", "parent: m\ndepends_on: [a]\n", "");
-    let n = next_step(&d, "a", "demo", false);
+    let n = next_step("a", "demo", false);
     assert!(n.starts_with("PRÓXIMO FILHO: b"), "{n}");
-    std::fs::remove_file(d.join("demo/sp/TODO/b.md")).unwrap();
+    std::fs::remove_file(d.join("central/demo/TODO/b.md")).unwrap();
     make_sp(&d, "Done", "b", "", "parent: m\n", "");
-    let n = next_step(&d, "a", "demo", false);
+    let n = next_step("a", "demo", false);
     assert!(n.starts_with("ÚLTIMO FILHO: fechar a mãe m"), "{n}");
 }
 
@@ -414,8 +418,8 @@ fn next_step_without_parent_and_in_queue() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("nextq");
     make_sp(&d, "Doing", "a", "", "", "");
-    assert!(next_step(&d, "a", "demo", false).is_empty());
-    assert!(next_step(&d, "a", "demo", true).starts_with("FILA:"));
+    assert!(next_step("a", "demo", false).is_empty());
+    assert!(next_step("a", "demo", true).starts_with("FILA:"));
 }
 
 #[test]
@@ -492,7 +496,7 @@ fn gate_manifest_only_in_project_repo_closes() {
     make_sp(&d, "Doing", "a", "test -f marker.txt", "", PROOF);
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
-    assert!(d.join("demo/sp/Done/a.md").exists());
+    assert!(d.join("central/demo/Done/a.md").exists());
 }
 
 #[test]
@@ -505,11 +509,11 @@ fn gate_still_fails_when_manifest_is_missing_everywhere() {
     make_sp(&d, "Doing", "a", "test -f marker.txt", "", PROOF);
     let (rc, _) = close(&d, "a", &opts(&d, None)).unwrap();
     assert_eq!(rc, 1);
-    assert!(d.join("demo/sp/Doing/a.md").exists());
+    assert!(d.join("central/demo/Doing/a.md").exists());
 }
 
 #[test]
-fn sp_root_with_finds_sp_that_only_exists_in_a_worktree() {
+fn vault_only_sp_is_invisible_and_suggests_sp_migrate() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("wt-main");
     git(&d, &["init", "-q", "-b", "master"]);
@@ -530,14 +534,13 @@ fn sp_root_with_finds_sp_that_only_exists_in_a_worktree() {
             wt.to_str().unwrap(),
         ],
     );
-    std::fs::write(wt.join("kaizen.config.json"), "{\"spRoot\": \".\"}").unwrap();
     make_sp(&wt, "Doing", "only-here", "true", "", PROOF);
-    let root = sp_root_with(&d, &d, "only-here", "demo");
-    assert_eq!(
-        std::fs::canonicalize(root).unwrap(),
-        std::fs::canonicalize(&wt).unwrap()
-    );
-    assert_eq!(sp_root_with(&d, &d, "ghost", "demo"), d);
+    let empty = tmp("wt-main-empty");
+    std::fs::create_dir_all(empty.join("central")).unwrap();
+    std::env::set_var("KF_SP_ROOT", empty.join("central"));
+    let e = close(&d, "only-here", &opts(&d, None)).unwrap_err();
+    assert!(e.contains("não encontrado na pasta central"));
+    assert!(e.contains("sp-migrate"));
 }
 
 #[test]
