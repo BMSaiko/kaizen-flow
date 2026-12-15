@@ -349,7 +349,11 @@ pub fn alert(text: &str, log: &Path) {
 pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
     let path = check(path)?;
     let epoch = crate::tempo::agora();
-    let claimed = claim(&path, &crate::tempo::iso_z(epoch))?;
+    let claimed = if path.to_string_lossy().ends_with(CLAIMED_SUFFIX) {
+        path.to_path_buf()
+    } else {
+        claim(&path, &crate::tempo::iso_z(epoch))?
+    };
     let bytes = std::fs::read(&claimed).map_err(|e| HandoffError(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
     if let Err(e) = out(&text) {
@@ -1273,6 +1277,25 @@ mod tests {
         .unwrap();
         assert!(seen[0].contains("**Próximo passo**"));
         assert!(!p.exists() && !claimed.exists());
+    }
+
+    #[test]
+    fn consume_already_claimed_file_works() {
+        let d = dir("consume4").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let target = d.join("alvo.md");
+        std::fs::write(&target, "x").unwrap();
+        let body = format!("{BODY}\n## Verify\n- file: {}\n", target.display());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = claim(&p, "2026-10-18T090500Z").unwrap();
+        let mut seen = Vec::new();
+        consume(&claimed, &mut |t| {
+            seen.push(t.to_string());
+            Ok(())
+        })
+        .unwrap();
+        assert!(seen[0].contains("**Próximo passo**"));
+        assert!(!claimed.exists());
     }
 
     #[test]
