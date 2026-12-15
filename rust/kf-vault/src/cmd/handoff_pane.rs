@@ -439,7 +439,7 @@ pub fn send_confirmed(
         }
         io.run(&text_argv(backend, pane, text)?, &[])?;
         io.sleep(t.enter_gap);
-        let screen = read_screen(io, backend, pane)?;
+        let screen = read_screen(io, backend, pane).unwrap_or_default();
         if text_arrived(&screen, text) {
             arrived = true;
             break;
@@ -455,7 +455,9 @@ pub fn send_confirmed(
         io.sleep(t.enter_gap);
         io.run(&key_argv(backend, pane)?, &[])?;
         io.sleep(t.settle);
-        let screen = read_screen(io, backend, pane)?;
+        let Ok(screen) = read_screen(io, backend, pane) else {
+            continue;
+        };
         if !prompt_has_text(&screen) {
             return Ok(());
         }

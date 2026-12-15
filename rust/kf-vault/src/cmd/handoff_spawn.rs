@@ -95,7 +95,10 @@ fn wait_prompt<P: Ports>(p: &mut P, backend: &str, pane: &str) -> Result<(), Str
 pub(crate) fn wait_prompt_io(p: &mut dyn Io, backend: &str, pane: &str) -> Result<(), String> {
     let mut confirmed = false;
     for _ in 0..READY_SECS {
-        let screen = read_screen(p, backend, pane).map_err(|e| e.0)?;
+        let Ok(screen) = read_screen(p, backend, pane) else {
+            p.sleep(1.0);
+            continue;
+        };
         if screen.contains("Trust project folder?") {
             if !confirmed {
                 let argv = key_argv(backend, pane).map_err(|e| e.0)?;

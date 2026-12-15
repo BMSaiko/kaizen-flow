@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use serde_json::Value;
+
 use kf_orq::pane_backend::Backend;
 use kf_sp::estado_base::Fields;
 use kf_sp::painel_estado as pe;
@@ -61,19 +63,66 @@ pub fn send_prompt(
 ) -> Result<(), String> {
     let name = backend.name();
     if matches!(name, "wezterm" | "tmux" | "herdr") {
-        wait_prompt_io(io, name, pane)?;
         let t = Timing {
             settle: ENTER_SETTLE,
             tries: ENTER_TRIES,
             ..Timing::default()
         };
-        return send_confirmed(io, name, pane, text, &t, false).map_err(|e| e.0);
+        let res = wait_prompt_io(io, name, pane)
+            .and_then(|()| send_confirmed(io, name, pane, text, &t, false).map_err(|e| e.0));
+        if res.is_err() && backend.state(pane).map(|s| s == "dead").unwrap_or(false) {
+            return Err(format!(
+                "painel {pane} fechou: o agente saiu antes de receber o prompt"
+            ));
+        }
+        return res;
     }
     match backend.send(pane, text) {
         Ok(true) => Ok(()),
         Ok(false) => Err(format!("painel {pane}: o envio do prompt falhou")),
         Err(e) => Err(e.to_string()),
     }
+}
+
+fn release_dead_panes(backend: &dyn Backend, root: Option<&Path>) -> usize {
+    let mut freed = 0;
+    for q in pe::queues(root) {
+        let (Some(fila), Some(sps)) = (
+            q.get("fila").and_then(Value::as_str),
+            q.get("sps").and_then(Value::as_array),
+        ) else {
+            continue;
+        };
+        for sp in sps {
+            let active = sp
+                .get("estado")
+                .and_then(Value::as_str)
+                .is_some_and(pe::is_active);
+            let dead = sp
+                .get("pane")
+                .and_then(Value::as_str)
+                .is_some_and(|p| match backend.state(p) {
+                    Ok("dead") => true,
+                    Ok(_) => false,
+                    Err(_) => true,
+                });
+            if active && dead {
+                let slug = sp.get("slug").and_then(Value::as_str).unwrap_or_default();
+                let _ = pe::transition(
+                    slug,
+                    "falhou",
+                    Some("painel morto: o painel fechou-se sem fechar o estado"),
+                    Some(fila),
+                    root,
+                    None,
+                    false,
+                    &vec![],
+                );
+                freed += 1;
+            }
+        }
+    }
+    freed
 }
 
 pub fn launch(req: &Request, backend: &dyn Backend, io: &mut dyn Io) -> Result<Launched, String> {
@@ -108,7 +157,11 @@ pub fn launch(req: &Request, backend: &dyn Backend, io: &mut dyn Io) -> Result<L
         .map_err(|e| e.msg)?;
     }
     let claim: Fields = vec![("modelo".into(), Some(model.clone()))];
-    if !pe::claim_slot(&k, Some(&q), req.root, None, &claim).map_err(|e| e.msg)? {
+    let mut claimed = pe::claim_slot(&k, Some(&q), req.root, None, &claim).map_err(|e| e.msg)?;
+    if !claimed && release_dead_panes(backend, req.root) > 0 {
+        claimed = pe::claim_slot(&k, Some(&q), req.root, None, &claim).map_err(|e| e.msg)?;
+    }
+    if !claimed {
         return Ok(res(
             "pendente",
             None,

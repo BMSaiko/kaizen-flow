@@ -1,10 +1,10 @@
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use kf_orq::pane_backend::{Backend, Result as BResult};
 use kf_sp::painel_estado as pe;
-use kf_vault::cmd::handoff_pane::{Io, Res};
+use kf_vault::cmd::handoff_pane::{HandoffError, Io, Res};
 use kf_vault::cmd::sp_revisor as sr;
 
 const SCRIPTS: &str = "/v/scripts";
@@ -52,11 +52,16 @@ struct Fake {
     titles: RefCell<BTreeMap<String, String>>,
     sent: RefCell<Vec<String>>,
     send_ok: bool,
+    named: &'static str,
 }
 
 impl Backend for Fake {
     fn name(&self) -> &'static str {
-        "fake"
+        if self.named.is_empty() {
+            "fake"
+        } else {
+            self.named
+        }
     }
     fn open(&self, cmd: &[String], cwd: &str, _: Option<&str>) -> BResult<String> {
         self.opened
@@ -91,9 +96,38 @@ impl Io for NoIo {
     fn sleep(&mut self, _: f64) {}
 }
 
-fn review(
+struct FlakyIo {
+    reads: RefCell<VecDeque<Result<String, String>>>,
+}
+
+impl FlakyIo {
+    fn new(reads: Vec<Result<String, String>>) -> FlakyIo {
+        FlakyIo {
+            reads: RefCell::new(reads.into()),
+        }
+    }
+}
+
+impl Io for FlakyIo {
+    fn run(&mut self, argv: &[String], _: &[(String, String)]) -> Res<String> {
+        if argv.get(2).map(String::as_str) != Some("read") {
+            return Ok(String::new());
+        }
+        match self.reads.borrow_mut().pop_front() {
+            Some(Ok(s)) => Ok(s),
+            Some(Err(e)) => Err(HandoffError(e)),
+            None => Err(HandoffError(
+                "herdr inacessível (herdr pane read p1, rc=1): abre a sessão nova à mão".into(),
+            )),
+        }
+    }
+    fn sleep(&mut self, _: f64) {}
+}
+
+fn review_with(
     e: &Env,
-    b: &Fake,
+    b: &dyn Backend,
+    io: &mut dyn Io,
     root: &Path,
     only: &[String],
 ) -> (kf_vault::cmd::pane_launch::Launched, Option<String>) {
@@ -113,7 +147,11 @@ fn review(
         stat: &stat,
         origin: (None, None),
     };
-    sr::launch(&a, b, &mut NoIo).unwrap()
+    sr::launch(&a, b, io).unwrap()
+}
+
+fn review(e: &Env, b: &Fake, root: &Path, only: &[String]) -> (kf_vault::cmd::pane_launch::Launched, Option<String>) {
+    review_with(e, b, &mut NoIo, root, only)
 }
 
 fn fake_ok() -> Fake {
@@ -121,6 +159,64 @@ fn fake_ok() -> Fake {
         send_ok: true,
         ..Fake::default()
     }
+}
+
+#[test]
+fn launch_herdr_tolerates_transient_read_failures() {
+    let e = Env::new();
+    let b = Fake {
+        named: "herdr",
+        send_ok: true,
+        ..Fake::default()
+    };
+    let mut io = FlakyIo::new(vec![
+        Err("herdr inacessível (herdr pane read p1, rc=1)".into()),
+        Err("herdr inacessível (herdr pane read p1, rc=1)".into()),
+        Ok("❯ ".into()),
+        Ok("❯ És o painel revisor de x".into()),
+        Ok("❯ ".into()),
+    ]);
+    let (res, _) = review_with(&e, &b, &mut io, &e.root(), &[]);
+    assert_eq!(res.state, "a-correr");
+    assert_eq!(b.opened.borrow().len(), 1);
+}
+
+#[test]
+fn launch_herdr_dead_pane_reports_closed_not_inaccessible() {
+    let e = Env::new();
+    let b = Fake {
+        named: "herdr",
+        ..Fake::default()
+    };
+    let mut io = FlakyIo::new(vec![]);
+    let (res, _) = review_with(&e, &b, &mut io, &e.root(), &[]);
+    assert_eq!(res.state, "falhou");
+    let msg = res.msg.unwrap_or_default();
+    assert!(msg.contains("fechou"), "{msg}");
+    assert!(!msg.contains("inacessível"), "{msg}");
+}
+
+#[test]
+fn launch_reclaims_slots_from_dead_panes() {
+    let e = Env::new();
+    let root = e.root();
+    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
+    for i in 0..pe::MAX_PARALLEL {
+        let s = format!("s{i}");
+        pe::register(
+            &q,
+            &s,
+            Some(&root),
+            None,
+            &vec![("pane".to_string(), Some(format!("dead{i}")))],
+        )
+        .unwrap();
+        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
+    }
+    let b = fake_ok();
+    let (res, _) = review(&e, &b, &root, &[]);
+    assert_eq!(res.state, "a-correr");
+    assert_eq!(b.opened.borrow().len(), 1);
 }
 
 #[test]
