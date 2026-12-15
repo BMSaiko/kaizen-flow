@@ -58,6 +58,14 @@ fn mtime(path: &Path) -> SystemTime {
         .unwrap_or(SystemTime::UNIX_EPOCH)
 }
 
+fn same_sp(a: &Path, b: &Path) -> bool {
+    a.parent().and_then(Path::file_name) == b.parent().and_then(Path::file_name)
+        && std::fs::read(a)
+            .ok()
+            .zip(std::fs::read(b).ok())
+            .is_some_and(|(x, y)| x == y)
+}
+
 fn rank(origin: &str, slug: &str) -> u8 {
     if origin.is_empty() {
         2
@@ -83,6 +91,9 @@ pub fn find_sp(root: &Path, slug: &str) -> (Vec<Location>, Vec<String>) {
             .into_iter()
             .filter(|s| s.slug == slug)
         {
+            if found.iter().any(|l| same_sp(&l.sp.path, &sp.path)) {
+                continue;
+            }
             sp.origin = format!("@{branch}");
             found.push(Location {
                 origin: sp.origin.clone(),
@@ -123,6 +134,10 @@ pub fn list_all(root: &Path, avisos: &mut String) -> Vec<Sp> {
                     sps.push(sp);
                 }
                 Some(i) => {
+                    if branch_of_sp(&sps[i].slug, Some(&branch)) && same_sp(&sps[i].path, &sp.path)
+                    {
+                        continue;
+                    }
                     if branch_of_sp(&sps[i].slug, Some(&branch)) {
                         sp.origin = format!("@{branch}");
                         avisos.push_str(&format!(
@@ -241,13 +256,38 @@ mod tests {
         let wt = add_worktree(&r, "wt2", "agent/dup");
         std::fs::write(
             wt.join("knowledge/projects/demo/sp/TODO/dup.md"),
-            sp_md("dup", "TODO"),
+            sp_md("dup", "Doing"),
         )
         .unwrap();
         let (found, warnings) = find_sp(&sp_root(&r.main), "dup");
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].origin, "@agent/dup");
         assert!(!warnings.is_empty());
+    }
+
+    #[test]
+    fn identical_copy_in_master_wins_over_branch_worktree() {
+        let r = repo("wt_ident");
+        std::fs::write(
+            r.main.join("knowledge/projects/demo/sp/TODO/dup3.md"),
+            sp_md("dup3", "TODO"),
+        )
+        .unwrap();
+        let wt = add_worktree(&r, "wt7", "agent/dup3");
+        std::fs::write(
+            wt.join("knowledge/projects/demo/sp/TODO/dup3.md"),
+            sp_md("dup3", "TODO"),
+        )
+        .unwrap();
+        let (found, warnings) = find_sp(&sp_root(&r.main), "dup3");
+        assert_eq!(found.len(), 1, "{warnings:?}");
+        assert_eq!(found[0].origin, "");
+        assert_eq!(found[0].sp.path, r.main.join("knowledge/projects/demo/sp/TODO/dup3.md"));
+        let mut avisos = String::new();
+        let sps = list_all(&sp_root(&r.main), &mut avisos);
+        let dup = sps.iter().find(|s| s.slug == "dup3").expect("dup3");
+        assert_eq!(dup.origin, "");
+        assert_eq!(dup.path, r.main.join("knowledge/projects/demo/sp/TODO/dup3.md"));
     }
 
     #[test]
@@ -261,14 +301,14 @@ mod tests {
         let wt = add_worktree(&r, "wt3", "agent/other");
         std::fs::write(
             wt.join("knowledge/projects/demo/sp/TODO/dup2.md"),
-            sp_md("dup2", "TODO"),
+            sp_md("dup2", "Doing"),
         )
         .unwrap();
         let later = std::time::SystemTime::now()
             + std::time::Duration::from_secs(120);
         std::fs::write(
             wt.join("knowledge/projects/demo/sp/TODO/dup2.md"),
-            sp_md("dup2", "TODO"),
+            sp_md("dup2", "Doing"),
         )
         .unwrap();
         filetime_touch(&wt.join("knowledge/projects/demo/sp/TODO/dup2.md"), later);

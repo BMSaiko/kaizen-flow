@@ -715,8 +715,12 @@ fn redirect(env: &Env, slug: &str, args: &[String]) -> Option<i32> {
     Some(status.code().unwrap_or(1))
 }
 
+fn collect_local(root: &Path) -> Vec<Sp> {
+    kf_sp::sp_find::collect_local(root)
+}
+
 fn state_map(root: &Path) -> HashMap<String, (PathBuf, String)> {
-    all_sps(root)
+    collect_local(root)
         .into_iter()
         .map(|s| {
             (
@@ -743,7 +747,7 @@ struct SpSnap {
 }
 
 fn snapshot_chain(root: &Path, slug: &str) -> Vec<SpSnap> {
-    let sps = all_sps(root);
+    let sps = collect_local(root);
     let Some(kid) = sps.iter().find(|s| s.slug == slug).cloned() else {
         return Vec::new();
     };
