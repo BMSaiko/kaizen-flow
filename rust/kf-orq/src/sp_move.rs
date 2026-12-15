@@ -777,11 +777,7 @@ fn snapshot_chain(root: &Path, slug: &str) -> Vec<SpSnap> {
 
 fn rollback(snaps: &[SpSnap], moved: &[(&PathBuf, &PathBuf)]) {
     for s in snaps {
-        let new = moved
-            .iter()
-            .find(|(o, _)| *o == &s.path)
-            .map(|(_, n)| n.clone());
-        if let Some(new) = &new {
+        if let Some((_, new)) = moved.iter().find(|(o, _)| *o == &s.path) {
             let _ = std::fs::remove_file(new);
             let dst_dir = new
                 .parent()

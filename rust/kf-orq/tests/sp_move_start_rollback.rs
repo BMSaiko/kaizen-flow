@@ -22,7 +22,6 @@ fn git(dir: &Path, args: &[&str]) -> String {
 struct Setup {
     base: PathBuf,
     repo: PathBuf,
-    wt: PathBuf,
 }
 
 fn setup(name: &str) -> Setup {
@@ -63,7 +62,7 @@ fn setup_with_vault_sp(name: &str, with_vault_sp: bool) -> Setup {
         &repo,
         &["worktree", "add", "-q", "-b", "agent/abc", wt.to_str().unwrap()],
     );
-    Setup { base, repo, wt }
+    Setup { base, repo }
 }
 
 fn arm_env(setup: &Setup, central: Option<&Path>) {
