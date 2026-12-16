@@ -15,8 +15,8 @@ effort: low
 
 | # | Fase | Skill / comando | Gate de saída | Decide |
 |---|---|---|---|---|
-| 1 | Grill (DR antes, por defeito) | `/grill-me` | decisões alinhadas; SP de 8 secções salta 1-2 | BMS |
-| 2 | Deep Research | `/dr` | síntese de 1 ecrã | agente |
+| 1 | Deep Research | `/dr` | síntese de 1 ecrã | agente |
+| 2 | Grill | `/grill-me` | decisões alinhadas; SP de 8 secções salta 1-2 | BMS |
 | 3 | Deep Planning (TDD) | `/dp` | auditoria por fase + pattern-fit; sign-off | BMS |
 | 4 | Deep Acting | `/da` | prova por fase + `/reflect fase` | agente |
 | 5 | Gates | `kf sp-gates` | cada comando com RC; falha = corrigir e repetir tudo | agente |
@@ -25,7 +25,7 @@ effort: low
 | 8 | Docs | `references/michi-docs.md` | README/MOC/CHANGELOG ou skip justificado; prova em `## Docs` | agente |
 | 9 | Ship | `/kf-ship` (inclui `/pr-fase`) | PR + CI verde; merge só se o método e `merge:` permitirem | agente |
 | 10 | Report | `/report` (`kf sp-report`) | 5 secções; «Dificuldades» preenchida | agente |
-| 11 | Reflect | `/reflect final` | A/B/C proposto; o BMS aplica | BMS |
+| 11 | Reflect | `/reflect final` | A/B/C; quickfix/crítico aplicados já, resto em backlog | BMS |
 | 12 | Commit | `/commit-msg` → `/commit` | `COMMIT_*.md` aprovado | BMS |
 
 Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carrega; o hook `kf skill-fase-aviso` avisa). **2b Spike** (só com `spike: incerto`): `michi-orquestracao.md`, `michi-spike.md`.

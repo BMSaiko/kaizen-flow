@@ -24,13 +24,13 @@ Regras que saíram do `SKILL.md` sem alteração de contrato. Prova, reflect por
 - **Sessão suja:** se o contexto já tem conversa anterior (não veio de `/new` nem de handoff), um só AskUserQuestion: «Limpar e iniciar o SP em sessão nova?» + modo; com «sim», `kf sp-handoff --launch <caminho>` (`--auto` se escolhido) e terminar o turno. Conta como suja qualquer sessão onde já correu trabalho (SP criado ou `/michi` anterior). SP com secções vazias (sem objetivo/passos) não é «nada a fazer»: entra no Grill (fase 1), nunca parar nem saltar o Arranque (passos 2-5, incluindo esta verificação).
 - O BMS pode parar após qualquer passo (`/stop`) e retomar (`/resume` ou novo `/michi` no mesmo contexto).
 
-## Fase 1 — Grill
-
-`/grill-me <projeto + ideia>` até alinhar o quê, porquê e forma. DR corre antes do grill por defeito. **Super Prompt de 8 secções como input: saltar fases 1-2 e começar no DP (ou DA se pedido), sem repetir factos das secções 2/3/4/5.** Detalhe: `michi-fases-detalhe.md` §Fase 1.
-
-## Fase 2 — DR
+## Fase 1 — DR
 
 Chamar a ferramenta `Skill` (`skill=dr`), não só escrever `/dr`: `/dr <projeto> <área tocada>`: caminhos de código reais, restrições, prior art, pontos de integração; fontes primárias (ficheiros do repo, docs oficiais). Fim: síntese de 1 ecrã — onde a mudança cai, o que tem de respeitar, o que é arriscado.
+
+## Fase 2 — Grill
+
+`/grill-me <projeto + ideia>` até alinhar o quê, porquê e forma. DR corre antes do grill. **Super Prompt de 8 secções como input: saltar fases 1-2 e começar no DP (ou DA se pedido), sem repetir factos das secções 2/3/4/5.** Detalhe: `michi-fases-detalhe.md` §Fase 2.
 
 ## Fase 3 — DP
 
@@ -42,7 +42,7 @@ Chamar `Skill` (`skill=da`): `/da <plano assinado>`: fase a fase pelo plano TDD,
 
 ## Fase 5 — Gates
 
-Build/tests/lint/typecheck/e2e aplicáveis; cada comando e RC vão para o report; falha = corrigir a causa e repetir todos, sem `|| true`. Ordem: gates → `/auditar` → ciclo `/auditar` (`michi-gates.md`). SP com `gates:`: `kf sp-gates <SP>` (rc≠0 = não fecha). **Fecho num só passo:** `kf sp-fechar <slug> [--next]` = gates + context-budget + `done` + `COMMIT_*.md` (pára sem mover se falhar). Antes de `kf sp-move ... done` e do `COMMIT_*.md`: prova de done como cliente final, em `## Prova de done` (se falhar, o SP não passa a Done); E2E de fecho de árvore só quando este SP fecha mãe+filhos+netos (`kf sp-list --tree-closed <slug>`). Detalhe: `michi-fases-detalhe.md` §Fase 5.
+Build/tests/lint/typecheck/e2e aplicáveis; cada comando e RC vão para o report; falha = corrigir a causa e repetir todos, sem `|| true`. Ordem: gates → `/auditar` → ciclo `/auditar` (`michi-gates.md`). SP com `gates:`: `kf sp-gates <SP>` (rc≠0 = não fecha). **Fecho num só passo:** `kf sp-fechar <slug> [--next]` = gates + context-budget + `done` + `COMMIT_*.md` (pára sem mover se falhar). Antes de `kf sp-move ... done` e do `COMMIT_*.md`: prova de done como cliente final, em `## Prova de done` (se falhar, o SP não passa a Done); E2E de fecho de árvore só quando este SP fecha mãe+filhos+netos (`kf sp-list --tree-closed <slug>`). Detalhe: `michi-gates.md` §Fase 5.
 
 ## Fase 8 — Docs
 
@@ -78,7 +78,7 @@ Quando o BMS diz que algo está errado/partido/em falta («está errado», «est
 
 ## Commit
 
-Autorizações `commit`/`push`/`pr`/`restricoes` do frontmatter mandam (`michi-modo-auto.md` §Autorizações do SP). Só depois de o BMS aprovar o report (e ter podido agir no Reflect): propor uma mensagem convencional (assunto ≤72 car., corpo com o porquê); o BMS confirma antes de qualquer `git commit`. Push + merge são passo separado confirmado (alvo por defeito `main`). **Se o repo tem mais de um ramo longo (`master`, `main`, `dev`), perguntar qual antes do push** (michi 2026-09-03).
+Autorizações `commit`/`push`/`pr`/`restricoes` do frontmatter mandam (`michi-modo-auto.md` §Autorizações do SP). Só depois de o BMS aprovar o report (e ter podido agir no Reflect): propor uma mensagem convencional (assunto ≤72 car., corpo com o porquê); o BMS confirma antes de qualquer `git commit`. Push + merge são passo separado confirmado (alvo por defeito: o ramo base do repo; vault = `master`). **Se o repo tem mais de um ramo longo (`master`, `main`, `dev`), perguntar qual antes do push** (michi 2026-09-03).
 
 **Worktree → dev:** `fetch`, merge de `origin/dev` NA worktree, resolver e correr os gates lá, só depois merge no pai (`michi-worktree-merge.md`).
 

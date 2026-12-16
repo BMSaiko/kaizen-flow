@@ -24,9 +24,9 @@ Regras de conversa e de decisão. Os casos que as originaram estão no arquivo d
 - Factos herdados do SP (números de decisão, onde algo é validado) verificam-se com `Grep` antes do DP, porque envelhecem.
 - Testes de UI que enviam teclas conferem cada atalho na fonte do projeto.
 
-## 6. Sem auto-patch de skills
+## 6. Patch de skills só pelo Reflect
 
-- O Reflect propõe e o user aprova.
+- O Reflect de fase aplica o patch; o final aplica o quickfix/crítico já e deixa o resto em backlog (skill `reflect`). Fora do Reflect, sem auto-patch.
 
 ## 7. «fix it» com correção destrutiva
 
