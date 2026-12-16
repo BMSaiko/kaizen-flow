@@ -129,12 +129,19 @@ fn phase_guard_blocks_code_write_in_dr_phase_with_rc_2() {
 #[test]
 fn phase_guard_shadow_never_blocks() {
     let dir = phase_repo("phase-shadow", "dr");
+    let log = dir.join("durable.log");
     let (rc, _) = run_hook(
         &["phase-guard"],
-        &[("KF_PHASE_GUARD", "shadow")],
+        &[
+            ("KF_PHASE_GUARD", "shadow"),
+            ("KF_PHASE_GUARD_LOG", log.to_str().unwrap()),
+        ],
         &phase_payload(&dir),
     );
     assert_eq!(rc, 0);
+    assert!(std::fs::read_to_string(&log)
+        .unwrap()
+        .contains("shadow\tdr"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
