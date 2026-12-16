@@ -680,7 +680,7 @@ fn main() -> ExitCode {
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
             | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
-            | "ronda-handoff" | "michi-handoff-auto" | "phase-guard" | "links-check"
+            | "michi-handoff-auto" | "phase-guard" | "links-check"
             | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wez" | "wt-curator"
             | "health" | "notes-hook" | "pendentes" | "selog-clean" | "herdr-panes-check"
             | "deploy-commit-hook" | "setup-git-author",
