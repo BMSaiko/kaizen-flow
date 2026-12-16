@@ -27,6 +27,7 @@ struct Env {
     state: tempfile::TempDir,
     loops: tempfile::TempDir,
     central: tempfile::TempDir,
+    reports: tempfile::TempDir,
 }
 
 impl Env {
@@ -36,6 +37,7 @@ impl Env {
             state: tempfile::tempdir().unwrap(),
             loops: tempfile::tempdir().unwrap(),
             central: tempfile::tempdir().unwrap(),
+            reports: tempfile::tempdir().unwrap(),
         };
         write_sp(e.central.path(), "TODO", "a", "");
         write_sp(e.central.path(), "TODO", "b", "depends_on: [a]\n");
@@ -51,7 +53,7 @@ impl Env {
         Command::new(env!("CARGO_BIN_EXE_kf"))
             .env("CLAUDE_CODE_SESSION_ID", session)
             .env_remove("CLAUDE_PID")
-            .env_remove("KF_ROOT")
+            .env("KF_ROOT", self.root.path())
             .env_remove("KF_WT_REDIRECT")
             .env_remove("KF_BIN")
             .env_remove("KF_PI_TICK_CMD")
@@ -64,6 +66,8 @@ impl Env {
             .arg(self.root.path())
             .arg("--state-dir")
             .arg(self.state.path())
+            .arg("--report-dir")
+            .arg(self.reports.path())
             .output()
             .unwrap()
     }
@@ -104,9 +108,83 @@ fn loop_ends_only_when_every_selected_sp_is_done() {
     close(e.central.path(), "b");
     let c = e.run(&["check"]);
     assert_eq!(rc(&c), 0, "{}", err(&c));
-    assert!(err(&c).contains("complete"));
-    assert!(!e.loops.path().join("sp-loop.json").exists());
-    assert_eq!(out(&e.run(&["next"])).trim(), "COMPLETE");
+    assert!(err(&c).contains("done"), "{}", err(&c));
+    let report = e.reports.path().join("default.md");
+    assert!(report.exists(), "final report missing");
+    let text = fs::read_to_string(&report).unwrap();
+    assert!(text.contains('a') && text.contains('b') && text.contains('c'), "{text}");
+    assert!(!e.state.path().join("sp-loop.default.json").exists());
+    let n = e.run(&["next"]);
+    assert_eq!(rc(&n), 1);
+    assert!(err(&n).contains("closed"), "{}", err(&n));
+}
+
+#[test]
+fn closed_loop_reports_the_report_path_and_finish_prints_summary() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    close(e.central.path(), "a");
+    let f = e.run(&["finish"]);
+    assert_eq!(rc(&f), 0, "{}", err(&f));
+    let text = format!("{}{}", out(&f), err(&f));
+    assert!(text.contains("a"), "{text}");
+    assert!(text.contains("done"), "{text}");
+    let st = e.run(&["status"]);
+    assert_eq!(rc(&st), 1);
+    assert!(err(&st).contains("closed"), "{}", err(&st));
+    assert!(err(&st).contains("default.md"), "{}", err(&st));
+}
+
+#[test]
+fn finish_records_blocked_entries_with_reason_and_attempts() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&e.run(&["start", "--sps", "a,b", "--max-attempts", "1"])),
+        0
+    );
+    let f = e.run(&["fail", "a", "--reason", "gate red"]);
+    assert_eq!(rc(&f), 0);
+    close(e.central.path(), "b");
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    let text = fs::read_to_string(e.reports.path().join("default.md")).unwrap();
+    assert!(text.contains("gate red"), "{text}");
+    assert!(text.contains("a"), "{text}");
+    assert!(text.to_lowercase().contains("blocked"), "{text}");
+}
+
+#[test]
+fn report_write_failure_keeps_state_and_retry_closes() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    close(e.central.path(), "a");
+    fs::create_dir(e.reports.path().join("default.md")).unwrap();
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 1, "{}", err(&c));
+    assert!(e.state.path().join("sp-loop.default.json").exists());
+    fs::remove_dir(e.reports.path().join("default.md")).unwrap();
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    assert!(e.reports.path().join("default.md").is_file());
+    assert!(!e.state.path().join("sp-loop.default.json").exists());
+}
+
+#[test]
+fn explicit_finish_is_idempotent_and_unlisted() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    close(e.central.path(), "a");
+    let f = e.run(&["finish"]);
+    assert_eq!(rc(&f), 0, "{}", err(&f));
+    assert!(e.reports.path().join("default.md").is_file());
+    assert!(!e.state.path().join("sp-loop.default.json").exists());
+    let again = e.run(&["finish"]);
+    assert_eq!(rc(&again), 0, "{}", err(&again));
+    let list = out(&e.run(&["list"]));
+    assert!(!list.contains("default"), "{list}");
+    let st = e.run(&["status"]);
+    assert_eq!(rc(&st), 1);
+    assert!(err(&st).contains("closed"), "{}", err(&st));
 }
 
 #[test]
