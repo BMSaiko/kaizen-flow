@@ -48,6 +48,7 @@ pub mod sp_report;
 pub mod sp_resolve;
 pub mod sp_resume;
 pub mod sp_resumo;
+pub mod sp_tempos;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
 pub type Aviso = String;
