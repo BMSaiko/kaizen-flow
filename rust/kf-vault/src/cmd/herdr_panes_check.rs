@@ -19,7 +19,10 @@ fn contar(doc: &Value) -> Vec<(String, String, usize)> {
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     for p in panes {
-        let ws = p.get("workspace_id").and_then(Value::as_str).unwrap_or("None");
+        let ws = p
+            .get("workspace_id")
+            .and_then(Value::as_str)
+            .unwrap_or("None");
         let tab = p.get("tab_id").and_then(Value::as_str).unwrap_or("None");
         match contagem.iter_mut().find(|(w, t, _)| w == ws && t == tab) {
             Some((_, _, n)) => *n += 1,
@@ -42,7 +45,10 @@ fn excedidas(contagem: &[(String, String, usize)], maximo: i64) -> Vec<(String, 
 fn ler(texto: Option<&str>) -> Result<Value, String> {
     match texto {
         None => {
-            let argv: Vec<String> = ["herdr", "pane", "list"].iter().map(|s| s.to_string()).collect();
+            let argv: Vec<String> = ["herdr", "pane", "list"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
             let out = real_exec(&argv)?;
             if out.rc != 0 {
                 return Err(format!(
@@ -91,7 +97,10 @@ pub fn run(args: &[String]) -> u8 {
     if !mal.is_empty() {
         return 1;
     }
-    println!("OK: {} tab(s), nenhuma com mais de {maximo} panes", contagem.len());
+    println!(
+        "OK: {} tab(s), nenhuma com mais de {maximo} panes",
+        contagem.len()
+    );
     0
 }
 
@@ -109,7 +118,12 @@ mod testes {
 
     #[test]
     fn contar_agrupa_por_workspace_e_tab() {
-        let d = doc(vec![pane("w1", "t1", 1), pane("w1", "t1", 2), pane("w1", "t2", 3), pane("w2", "t1", 4)]);
+        let d = doc(vec![
+            pane("w1", "t1", 1),
+            pane("w1", "t1", 2),
+            pane("w1", "t2", 3),
+            pane("w2", "t1", 4),
+        ]);
         let c = contar(&d);
         assert_eq!(c.len(), 3);
         assert_eq!(c[0], ("w1".into(), "w1:t1".into(), 2));
@@ -121,7 +135,10 @@ mod testes {
     fn contar_aceita_so_o_result_e_lista_vazia() {
         assert!(contar(&doc(vec![])).is_empty());
         let sem_envelope = serde_json::json!({"panes": [pane("w1", "t1", 1)]});
-        assert_eq!(contar(&sem_envelope), vec![("w1".into(), "w1:t1".into(), 1)]);
+        assert_eq!(
+            contar(&sem_envelope),
+            vec![("w1".into(), "w1:t1".into(), 1)]
+        );
         assert!(contar(&serde_json::json!({})).is_empty());
     }
 
@@ -139,14 +156,22 @@ mod testes {
 
     #[test]
     fn main_rc0_com_duas_por_tab() {
-        let d = doc(vec![pane("w1", "t1", 1), pane("w1", "t1", 2), pane("w2", "t1", 3)]);
+        let d = doc(vec![
+            pane("w1", "t1", 1),
+            pane("w1", "t1", 2),
+            pane("w2", "t1", 3),
+        ]);
         let args = vec!["--json".to_string(), d.to_string()];
         assert_eq!(run(&args), 0);
     }
 
     #[test]
     fn main_rc1_lista_workspace_tab_e_contagem() {
-        let d = doc(vec![pane("w1", "t1", 1), pane("w1", "t1", 2), pane("w1", "t1", 3)]);
+        let d = doc(vec![
+            pane("w1", "t1", 1),
+            pane("w1", "t1", 2),
+            pane("w1", "t1", 3),
+        ]);
         let args = vec!["--json".to_string(), d.to_string()];
         assert_eq!(run(&args), 1);
     }
@@ -159,7 +184,11 @@ mod testes {
 
     #[test]
     fn main_max_personalizado() {
-        let d = doc(vec![pane("w1", "t1", 1), pane("w1", "t1", 2), pane("w1", "t1", 3)]);
+        let d = doc(vec![
+            pane("w1", "t1", 1),
+            pane("w1", "t1", 2),
+            pane("w1", "t1", 3),
+        ]);
         let args = vec![
             "--json".to_string(),
             d.to_string(),

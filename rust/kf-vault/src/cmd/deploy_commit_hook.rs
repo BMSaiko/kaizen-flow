@@ -44,7 +44,11 @@ fn deploy_hook(template: &Path, repo: &Path) -> bool {
 
 pub fn run(args: &[String]) -> u8 {
     let raiz = vault_root();
-    let template = raiz.join("knowledge").join("infra").join("templates").join("commit-msg-hook");
+    let template = raiz
+        .join("knowledge")
+        .join("infra")
+        .join("templates")
+        .join("commit-msg-hook");
     if !template.exists() {
         println!("ERROR: Hook template not found: {}", template.display());
         return 1;

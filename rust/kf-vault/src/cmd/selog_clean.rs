@@ -17,7 +17,10 @@ fn default_dir() -> PathBuf {
 fn trim_ws(line: &[u8]) -> &[u8] {
     let is_ws = |b: u8| matches!(b, b' ' | b'\t' | b'\r' | b'\n' | 0x0b | 0x0c);
     let start = line.iter().position(|b| !is_ws(*b)).unwrap_or(line.len());
-    let end = line.iter().rposition(|b| !is_ws(*b)).map_or(start, |i| i + 1);
+    let end = line
+        .iter()
+        .rposition(|b| !is_ws(*b))
+        .map_or(start, |i| i + 1);
     &line[start..end]
 }
 
@@ -217,7 +220,9 @@ pub fn clean_lines(lines: &[Vec<u8>]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
 }
 
 pub fn run(args: &[String]) -> u8 {
-    let dir = crate::cli::valor(args, "--dir").map(PathBuf::from).unwrap_or_else(default_dir);
+    let dir = crate::cli::valor(args, "--dir")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_dir);
     let mut total = 0usize;
     let mut logs: Vec<PathBuf> = match std::fs::read_dir(&dir) {
         Ok(rd) => rd
@@ -232,7 +237,10 @@ pub fn run(args: &[String]) -> u8 {
     };
     logs.sort();
     for path in &logs {
-        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
         match std::fs::read(path) {
             Ok(data) => {
                 let lines = split_lines_keepends(&data);
@@ -269,18 +277,25 @@ mod testes {
     }
 
     fn txt(v: &[Vec<u8>]) -> Vec<String> {
-        v.iter().map(|x| String::from_utf8_lossy(x).to_string()).collect()
+        v.iter()
+            .map(|x| String::from_utf8_lossy(x).to_string())
+            .collect()
     }
 
-    const INFO: &str = "2026-10-10 17:08:48.834 [08] - INFO: Switching from log severity 'DEBUG' to 'ERROR'\n";
+    const INFO: &str =
+        "2026-10-10 17:08:48.834 [08] - INFO: Switching from log severity 'DEBUG' to 'ERROR'\n";
     const ERR: &str = "2026-10-10 17:12:17.121 [14] - ERROR: Lost connection\n";
     const TRACE: &str = "   at Foo.Bar()\n   at Baz()\n";
     const CHROMIUM: &str = "[1:2:1010/170908.956:ERROR:google_update_settings.cc(265)] Failed\n";
-    const WARN: &str = "2026-10-10 17:08:42.253 [08] - WARNING: Application integrity is compromised!\n";
+    const WARN: &str =
+        "2026-10-10 17:08:42.253 [08] - WARNING: Application integrity is compromised!\n";
 
     #[test]
     fn remove_erro_aviso_e_stack_trace_mantem_resto() {
-        let lines: Vec<Vec<u8>> = [INFO, ERR, TRACE, INFO, CHROMIUM, WARN].iter().map(|s| l(s)).collect();
+        let lines: Vec<Vec<u8>> = [INFO, ERR, TRACE, INFO, CHROMIUM, WARN]
+            .iter()
+            .map(|s| l(s))
+            .collect();
         let (kept, removed) = clean_lines(&lines);
         assert_eq!(txt(&kept), vec![INFO, INFO]);
         assert_eq!(txt(&removed), vec![ERR, TRACE, CHROMIUM, WARN]);
@@ -288,8 +303,18 @@ mod testes {
 
     #[test]
     fn estrutura_preservada() {
-        let head = ["/* Safe Exam Browser, Version 3.9.0 */\n", "# Application started at 2026-10-22\n", "# Runtime-ID 1\n", "\n"];
-        let tail = ["\n", "### Session Terminated ###\n", "\n", "# Application terminated at 2026-10-22\n"];
+        let head = [
+            "/* Safe Exam Browser, Version 3.9.0 */\n",
+            "# Application started at 2026-10-22\n",
+            "# Runtime-ID 1\n",
+            "\n",
+        ];
+        let tail = [
+            "\n",
+            "### Session Terminated ###\n",
+            "\n",
+            "# Application terminated at 2026-10-22\n",
+        ];
         let mid = [INFO, "\n", ERR, TRACE, "\n", INFO];
         let mut all: Vec<Vec<u8>> = vec![];
         for s in head.iter().chain(mid.iter()).chain(tail.iter()) {
@@ -297,7 +322,11 @@ mod testes {
         }
         let (kept, removed) = clean_lines(&all);
         let mut expect_kept: Vec<Vec<u8>> = vec![];
-        for s in head.iter().chain([INFO, "\n", INFO].iter()).chain(tail.iter()) {
+        for s in head
+            .iter()
+            .chain([INFO, "\n", INFO].iter())
+            .chain(tail.iter())
+        {
             expect_kept.push(l(s));
         }
         assert_eq!(txt(&kept), txt(&expect_kept));
@@ -306,7 +335,10 @@ mod testes {
 
     #[test]
     fn erro_sem_trace_nao_remove_branco() {
-        let lines: Vec<Vec<u8>> = [ERR, "\n", "# Application terminated at x\n"].iter().map(|s| l(s)).collect();
+        let lines: Vec<Vec<u8>> = [ERR, "\n", "# Application terminated at x\n"]
+            .iter()
+            .map(|s| l(s))
+            .collect();
         let (kept, removed) = clean_lines(&lines);
         assert_eq!(txt(&kept), vec!["\n", "# Application terminated at x\n"]);
         assert_eq!(txt(&removed), vec![ERR]);
@@ -321,7 +353,10 @@ mod testes {
     #[test]
     fn splitlines_rn_e_n() {
         let data = b"a\r\nb\nc\r\n".to_vec();
-        assert_eq!(split_lines_keepends(&data), vec![l("a\r\n"), l("b\n"), l("c\r\n")]);
+        assert_eq!(
+            split_lines_keepends(&data),
+            vec![l("a\r\n"), l("b\n"), l("c\r\n")]
+        );
         assert!(split_lines_keepends(b"").is_empty());
         assert_eq!(split_lines_keepends(b"sem fim"), vec![l("sem fim")]);
     }
@@ -336,9 +371,11 @@ mod testes {
         std::fs::write(&f, content.as_bytes()).unwrap();
         let args = vec!["--dir".to_string(), dir.to_string_lossy().to_string()];
         assert_eq!(run(&args), 0);
-        assert_eq!(std::fs::read(&f).unwrap(), [INFO, INFO].concat().replace('\n', "\r\n").into_bytes());
+        assert_eq!(
+            std::fs::read(&f).unwrap(),
+            [INFO, INFO].concat().replace('\n', "\r\n").into_bytes()
+        );
         assert_eq!(run(&args), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
-
