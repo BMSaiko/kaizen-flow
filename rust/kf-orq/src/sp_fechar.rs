@@ -444,8 +444,7 @@ fn run_fast(dir: &Path) -> (i32, String) {
 }
 
 fn ler_sp(path: &Path) -> Result<String, String> {
-    std::fs::read_to_string(path)
-        .map_err(|e| format!("falha ao ler SP {}: {e}", path.display()))
+    std::fs::read_to_string(path).map_err(|e| format!("falha ao ler SP {}: {e}", path.display()))
 }
 
 fn verify(

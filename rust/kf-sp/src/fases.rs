@@ -4,17 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub const CANONICAL: [&str; 12] = [
-    "dr",
-    "grill",
-    "dp",
-    "da",
-    "gates",
-    "auditar",
-    "review",
-    "docs",
-    "pr",
-    "report",
-    "reflect",
+    "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
     "commit",
 ];
 
@@ -39,7 +29,10 @@ pub fn michi_de_texto(text: &str) -> String {
         if t == "---" {
             break;
         }
-        if let Some(v) = t.strip_prefix("michi_modelo:").and_then(|v| v.split_whitespace().next()) {
+        if let Some(v) = t
+            .strip_prefix("michi_modelo:")
+            .and_then(|v| v.split_whitespace().next())
+        {
             let v = v.trim_matches(|c| c == '"' || c == '\'').to_lowercase();
             if !v.is_empty() {
                 return v;
@@ -98,7 +91,10 @@ fn satisfied(events: &[Event]) -> HashSet<String> {
         let fase = e.phase.to_lowercase();
         last.insert((fase.clone(), e.step.clone()), (e.event.clone(), i));
         if e.event == "skip" {
-            skip_at.entry(fase).and_modify(|m| *m = (*m).max(i)).or_insert(i);
+            skip_at
+                .entry(fase)
+                .and_modify(|m| *m = (*m).max(i))
+                .or_insert(i);
         }
     }
     let mut done: HashSet<String> = HashSet::new();
@@ -176,7 +172,13 @@ pub fn missing(root: &Path, slug: &str, michi: &str) -> Vec<String> {
     missing_em_journal(&sp_journal::paths(root, slug).1, michi)
 }
 
-pub fn order_error(root: &Path, extra: Option<&Path>, slug: &str, michi: &str, fase: &str) -> Option<String> {
+pub fn order_error(
+    root: &Path,
+    extra: Option<&Path>,
+    slug: &str,
+    michi: &str,
+    fase: &str,
+) -> Option<String> {
     let fase = fase.to_lowercase();
     let idx = CANONICAL.iter().position(|p| *p == fase)?;
     let mut events = Vec::new();
@@ -185,7 +187,11 @@ pub fn order_error(root: &Path, extra: Option<&Path>, slug: &str, michi: &str, f
     }
     let done = satisfied(&events);
     let falta = required_for(michi).into_iter().find(|p| {
-        CANONICAL.iter().position(|q| q == p).is_some_and(|pi| pi < idx) && !done.contains(*p)
+        CANONICAL
+            .iter()
+            .position(|q| q == p)
+            .is_some_and(|pi| pi < idx)
+            && !done.contains(*p)
     })?;
     Some(format!(
         "fase obrigatória anterior '{falta}' sem 'fim' nem 'skip'; corre: kf sp-journal skip --slug {slug} --fase {falta} --motivo \"<motivo>\""
@@ -214,7 +220,13 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     let a = match parse_args(args, &opts, &[], 0, 0) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
-        Err(e) => return (String::new(), format!("{USAGE}kf fase-check: error: {e}\n"), 2),
+        Err(e) => {
+            return (
+                String::new(),
+                format!("{USAGE}kf fase-check: error: {e}\n"),
+                2,
+            )
+        }
     };
     let slug = a.get("slug").unwrap_or_default();
     if !crate::sp_resume::valid_slug(slug) {

@@ -1,4 +1,4 @@
-use kf_sp::fases::{michi_de_texto, required_for, run, missing, order_error, CANONICAL};
+use kf_sp::fases::{michi_de_texto, missing, order_error, required_for, run, CANONICAL};
 use kf_sp::sp_journal::{begin, finish, paths, reverted, skip};
 use std::path::Path;
 
@@ -44,7 +44,11 @@ fn nivel_simples_exige_conjunto_reduzido() {
 
 #[test]
 fn nivel_default_complexo_critico_exigem_sequencia_completa() {
-    let sem_commit: Vec<&str> = CANONICAL.iter().copied().filter(|p| *p != "commit").collect();
+    let sem_commit: Vec<&str> = CANONICAL
+        .iter()
+        .copied()
+        .filter(|p| *p != "commit")
+        .collect();
     for nivel in ["default", "complexo", "critico", "desconhecido", ""] {
         assert_eq!(required_for(nivel), sem_commit, "nivel {nivel}");
     }
@@ -88,7 +92,10 @@ fn begin_recusa_se_fase_obrigatoria_anterior_esta_em_falta() {
     let d = tmp("ordem-recusa");
     let err = begin(&d, "s", "da", "p1", true).unwrap_err();
     assert!(err.contains("dr"), "mensagem nomeia a fase em falta: {err}");
-    assert!(err.contains("kf sp-journal skip"), "mensagem sugere o comando: {err}");
+    assert!(
+        err.contains("kf sp-journal skip"),
+        "mensagem sugere o comando: {err}"
+    );
 }
 
 #[test]
@@ -312,10 +319,16 @@ fn order_error_consistente_entre_roots() {
     git(&d, &["add", "f.md"]);
     git(&d, &["commit", "-m", "init"]);
     let wt = d.join("wt");
-    git(&d, &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()]);
+    git(
+        &d,
+        &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()],
+    );
     git(&d, &["config", "sbwt.x.slug", "proj-x-2026-12-14"]);
     let wt2 = d.join("wt2");
-    git(&d, &["worktree", "add", "-b", "agent/y", wt2.to_str().unwrap()]);
+    git(
+        &d,
+        &["worktree", "add", "-b", "agent/y", wt2.to_str().unwrap()],
+    );
     git(&d, &["config", "sbwt.y.slug", "proj-y-2026-12-14"]);
 
     skip(&wt, "proj-x-2026-12-14", "dr", "p1", "teste").unwrap();
@@ -331,13 +344,12 @@ fn order_error_consistente_entre_roots() {
         "--passo",
         "p1",
     ]);
-    assert_eq!(rc, 0, "skip no journal da worktree é visto a partir do main: {err}");
-    let (out, _, rc2) = run_fase_check(&[
-        "--slug",
-        "proj-x-2026-12-14",
-        "--raiz",
-        root_main.as_str(),
-    ]);
+    assert_eq!(
+        rc, 0,
+        "skip no journal da worktree é visto a partir do main: {err}"
+    );
+    let (out, _, rc2) =
+        run_fase_check(&["--slug", "proj-x-2026-12-14", "--raiz", root_main.as_str()]);
     assert!(!out.contains("dr"), "fase-check concorda com inicio: {out}");
     assert_ne!(rc2, 0);
 
@@ -354,7 +366,10 @@ fn order_error_consistente_entre_roots() {
         "--passo",
         "p1",
     ]);
-    assert_eq!(rc3, 0, "skip no journal do main é visto a partir da worktree: {err2}");
+    assert_eq!(
+        rc3, 0,
+        "skip no journal do main é visto a partir da worktree: {err2}"
+    );
 }
 
 #[test]
@@ -382,8 +397,7 @@ fn begin_independente_da_pasta_central() {
     )
     .unwrap();
     std::env::set_var("KF_SP_ROOT", &central);
-    begin(&d, "s-indep", "dp", "p1", true)
-        .expect("simples da central: dp sem dr/grill anteriores");
+    begin(&d, "s-indep", "dp", "p1", true).expect("simples da central: dp sem dr/grill anteriores");
     let vazio = d.join("vazio");
     std::fs::create_dir_all(&vazio).unwrap();
     std::env::set_var("KF_SP_ROOT", &vazio);
@@ -413,9 +427,18 @@ fn skip_recusa_fase_nao_canonica() {
 
 #[test]
 fn michi_de_texto_ignora_aspas_e_maiusculas() {
-    assert_eq!(michi_de_texto("---\nmichi_modelo: \"simples\"\n---\n"), "simples");
-    assert_eq!(michi_de_texto("---\nmichi_modelo: 'Simples'\n---\n"), "simples");
-    assert_eq!(michi_de_texto("---\nmichi_modelo: SIMPLES\n---\n"), "simples");
+    assert_eq!(
+        michi_de_texto("---\nmichi_modelo: \"simples\"\n---\n"),
+        "simples"
+    );
+    assert_eq!(
+        michi_de_texto("---\nmichi_modelo: 'Simples'\n---\n"),
+        "simples"
+    );
+    assert_eq!(
+        michi_de_texto("---\nmichi_modelo: SIMPLES\n---\n"),
+        "simples"
+    );
 }
 
 #[test]
@@ -514,7 +537,10 @@ fn fase_em_maiusculas_e_canonica() {
 
 #[test]
 fn michi_de_texto_ignora_indentacao() {
-    assert_eq!(michi_de_texto("---\n  michi_modelo: simples\n---\n"), "simples");
+    assert_eq!(
+        michi_de_texto("---\n  michi_modelo: simples\n---\n"),
+        "simples"
+    );
 }
 
 #[test]

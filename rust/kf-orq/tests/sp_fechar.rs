@@ -73,16 +73,7 @@ fn missing_phases_block_close() {
     let d = tmp("fases");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     for f in [
-        "dr",
-        "grill",
-        "dp",
-        "da",
-        "gates",
-        "auditar",
-        "review",
-        "pr",
-        "report",
-        "reflect",
+        "dr", "grill", "dp", "da", "gates", "auditar", "review", "pr", "report", "reflect",
         "commit",
     ] {
         if f != "review" {
@@ -616,17 +607,7 @@ fn close_ok_sem_fase_commit_registada() {
     let d = tmp("sem-commit");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     for f in [
-        "dr",
-        "grill",
-        "dp",
-        "da",
-        "gates",
-        "auditar",
-        "review",
-        "docs",
-        "pr",
-        "report",
-        "reflect",
+        "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
     ] {
         kf_sp::sp_journal::begin(&d, "a", f, f, true).unwrap();
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();

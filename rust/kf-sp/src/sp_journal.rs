@@ -189,7 +189,10 @@ fn parse_event(line: &[u8]) -> Option<Event> {
             Value::Array(a) => !a.is_empty(),
             Value::Object(o) => !o.is_empty(),
         }),
-        motivo: map.get("motivo").and_then(|v| v.as_str()).map(str::to_string),
+        motivo: map
+            .get("motivo")
+            .and_then(|v| v.as_str())
+            .map(str::to_string),
     })
 }
 
