@@ -60,6 +60,7 @@ pub const TABLE: &[Entry] = &[
     e("auditar", "quality", "Read-only audit of an SP, PR or vault area", "kf auditar [--slug S] [--project P] [--escopo E]"),
     e("quality", "quality", "Run the quality checks of the repo", "kf quality [--repo DIR] [--base REF] [--diff] [--quiet]"),
     e("quality-ratchet", "quality", "Ratchet the quality baseline so it only improves", "kf quality-ratchet [--repo DIR] [--atualizar] [--strict]"),
+    e("py-refs", "quality", "Classify remaining Python-file references in tracked files (A fixtures, B test data, C docs, D functional)", "kf py-refs [--repo DIR]"),
     e("ship-testes-guard", "quality", "Fail when the owner's tests were weakened in a diff", "kf ship-testes-guard [--repo DIR]"),
     e("gate", "quality", "Run the full repo gate", "kf gate --full [--repo DIR]"),
     e("test", "quality", "Run the test suites of the repo", "kf test [ARGS]"),

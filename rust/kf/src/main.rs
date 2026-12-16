@@ -52,6 +52,7 @@ const COMANDOS: &[&str] = &[
     "sp-organize",
     "quality",
     "quality-ratchet",
+    "py-refs",
     "ship-testes-guard",
     "1000x",
     "auditar",
@@ -487,6 +488,12 @@ fn main() -> ExitCode {
         }
         Some("quality-ratchet") => {
             let (out, err, rc) = kf_quality::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("py-refs") => {
+            let (out, err, rc) = kf_quality::py_refs::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
