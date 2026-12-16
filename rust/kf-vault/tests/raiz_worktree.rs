@@ -51,7 +51,17 @@ fn cen() -> Cen {
     git(&vault, &["config", "user.name", "T"]);
     git(&vault, &["add", "."]);
     git(&vault, &["commit", "-qm", "init"]);
-    git(&vault, &["worktree", "add", "-q", "-b", "agent/t", wt.to_str().unwrap()]);
+    git(
+        &vault,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/t",
+            wt.to_str().unwrap(),
+        ],
+    );
     Cen {
         base: base_td,
         home,
@@ -121,7 +131,11 @@ fn sb_root_default_delegates_to_the_canonical_vault_root() {
     let sb = kf_sp::pane_names::sb_root();
     std::env::set_var("HOME", home_antigo);
     assert_ne!(sb, format!("{}/Documents/Second Brain", c.home.display()));
-    assert_eq!(sb, c.wt.to_string_lossy(), "sb_root delega na raiz canonica");
+    assert_eq!(
+        sb,
+        c.wt.to_string_lossy(),
+        "sb_root delega na raiz canonica"
+    );
 }
 
 #[test]
@@ -148,19 +162,37 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
     std::env::set_var("KF_SP_ROOT", c.wt.join("sps"));
     let _cwd = CwdGuard::new(&c.wt);
     assert!(c.vault.starts_with(c.base.path()));
-    let (_o, e, rc) = run("sp-new", &["--project", "proj", "--slug", "filho", "--priority", "P2"]);
+    let (_o, e, rc) = run(
+        "sp-new",
+        &["--project", "proj", "--slug", "filho", "--priority", "P2"],
+    );
     assert_eq!(rc, 0, "sp-new falhou: {e}");
     let novo = c.wt.join("sps/proj/TODO/proj-filho-2026-12-16.md");
     assert!(
         novo.exists(),
         "sp-new nao escreveu na worktree: {:?}",
         std::fs::read_dir(c.wt.join("sps/proj/TODO"))
-            .map(|r| r.filter_map(|x| x.ok()).map(|x| x.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>())
+            .map(|r| r
+                .filter_map(|x| x.ok())
+                .map(|x| x.file_name().to_string_lossy().into_owned())
+                .collect::<Vec<_>>())
             .unwrap_or_default()
     );
     master_limpo(&c);
 
-    let (_o, e, rc) = run("sp-new", &["--project", "proj", "--slug", "filho2", "--priority", "P2", "--parent", "mae"]);
+    let (_o, e, rc) = run(
+        "sp-new",
+        &[
+            "--project",
+            "proj",
+            "--slug",
+            "filho2",
+            "--priority",
+            "P2",
+            "--parent",
+            "mae",
+        ],
+    );
     assert_eq!(rc, 0, "sp-new --parent falhou: {e}");
     let mae = std::fs::read_to_string(c.wt.join("sps/proj/Doing/mae.md")).unwrap();
     assert!(
@@ -172,7 +204,8 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
     let (_o, e, rc) = run("sp-move", &["proj-filho-2026-12-16", "doing"]);
     assert_eq!(rc, 0, "sp-move falhou: {e}");
     assert!(
-        c.wt.join("sps/proj/Doing/proj-filho-2026-12-16.md").exists(),
+        c.wt.join("sps/proj/Doing/proj-filho-2026-12-16.md")
+            .exists(),
         "sp-move nao moveu dentro da worktree"
     );
     master_limpo(&c);
@@ -205,10 +238,7 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
 
     let sp_path = c.wt.join("sps/proj/Doing/proj-filho-2026-12-16.md");
     let sp_texto = std::fs::read_to_string(&sp_path).unwrap();
-    let sp_texto = sp_texto.replace(
-        "---\n# ",
-        "gates:\n  - cmd: true\n---\n# ",
-    );
+    let sp_texto = sp_texto.replace("---\n# ", "gates:\n  - cmd: true\n---\n# ");
     std::fs::write(
         &sp_path,
         format!(
@@ -231,7 +261,9 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
     assert_eq!(rc, 0, "sp-fechar falhou: {e}{o}");
     assert!(
         c.wt.join("sps/proj/Done/proj-filho-2026-12-16.md").exists()
-            || c.wt.join("sps/proj/Doing/proj-filho-2026-12-16.md").exists(),
+            || c.wt
+                .join("sps/proj/Doing/proj-filho-2026-12-16.md")
+                .exists(),
         "sp-fechar nao tocou o SP na worktree"
     );
     master_limpo(&c);
