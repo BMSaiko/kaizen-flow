@@ -47,24 +47,124 @@ impl Frontmatter {
     }
 }
 
-/// Valor sem comentário final (`\s+#...`) e sem aspas simples/duplas nas pontas.
-fn valor_limpo(bruto: &str) -> String {
+/// Cita um valor YAML quando preciso (aspas simples, `'` duplicada); caso contrário devolve-o tal qual.
+pub fn yaml_citar(v: &str) -> String {
+    let v = v.trim();
+    if precisa_aspas(v) {
+        format!("'{}'", v.replace('\'', "''"))
+    } else {
+        v.to_string()
+    }
+}
+
+fn precisa_aspas(v: &str) -> bool {
+    if v.is_empty() {
+        return true;
+    }
+    if v.contains(": ") || v.ends_with(':') || v.contains(" #") || v.contains('\t') {
+        return true;
+    }
+    if v.chars().next().is_some_and(|c| {
+        matches!(
+            c,
+            '-' | '?'
+                | ':'
+                | ','
+                | '['
+                | ']'
+                | '{'
+                | '}'
+                | '#'
+                | '&'
+                | '*'
+                | '!'
+                | '|'
+                | '>'
+                | '\''
+                | '"'
+                | '%'
+                | '@'
+                | '`'
+        ) || c.is_whitespace()
+    }) {
+        return true;
+    }
+    v.contains('\'') || v.contains('"') || v.ends_with(' ')
+}
+
+/// Valor escalar sem aspas nem comentário final: citação `'...'`/`"..."` com escapes (`''`, `\"`, `\\`) ou texto simples (corta comentário ` #...` e aspas nas pontas).
+pub fn desasparar(bruto: &str) -> String {
     let v = strip(bruto);
-    let chars: Vec<(usize, char)> = v.char_indices().collect();
-    let mut corte = v.len();
-    for (k, &(_, c)) in chars.iter().enumerate() {
-        if c == '#' && k > 0 && is_space(chars[k - 1].1) {
-            let mut j = k;
-            while j > 0 && is_space(chars[j - 1].1) {
-                j -= 1;
+    let mut chars = v.char_indices().peekable();
+    match chars.peek().map(|&(_, c)| c) {
+        Some('\'') => {
+            chars.next();
+            let mut out = String::new();
+            while let Some(&(_, c)) = chars.peek() {
+                if c == '\'' {
+                    if chars.clone().nth(1).is_some_and(|(_, n)| n == '\'') {
+                        chars.next();
+                        chars.next();
+                        out.push('\'');
+                        continue;
+                    }
+                    chars.next();
+                    break;
+                }
+                out.push(c);
+                chars.next();
             }
-            corte = chars[j].0;
-            break;
+            out
+        }
+        Some('"') => {
+            chars.next();
+            let mut out = String::new();
+            while let Some(&(_, c)) = chars.peek() {
+                if c == '"' {
+                    chars.next();
+                    break;
+                }
+                if c == '\\' {
+                    chars.next();
+                    if let Some(&(_, n)) = chars.peek() {
+                        out.push(match n {
+                            'n' => '\n',
+                            't' => '\t',
+                            'r' => '\r',
+                            other => other,
+                        });
+                        chars.next();
+                        continue;
+                    }
+                }
+                out.push(c);
+                chars.next();
+            }
+            out
+        }
+        _ => {
+            let chars: Vec<(usize, char)> = v.char_indices().collect();
+            let mut corte = v.len();
+            for (k, &(_, c)) in chars.iter().enumerate() {
+                if c == '#' && k > 0 && is_space(chars[k - 1].1) {
+                    let mut j = k;
+                    while j > 0 && is_space(chars[j - 1].1) {
+                        j -= 1;
+                    }
+                    corte = chars[j].0;
+                    break;
+                }
+            }
+            v[..corte]
+                .trim_matches(|c| c == '\'' || c == '"')
+                .to_string()
         }
     }
-    v[..corte]
-        .trim_matches(|c| c == '\'' || c == '"')
-        .to_string()
+}
+
+/// Valor sem comentário final (`\s+#...`) e sem aspas simples/duplas nas pontas.
+fn valor_limpo(bruto: &str) -> String {
+    desasparar(bruto)
 }
 
 /// Linhas do frontmatter (sem as cercas); vazio se o texto não abre com `---`. Um frontmatter por fechar lê até ao fim.
@@ -146,6 +246,43 @@ mod tests {
     fn frontmatter_por_fechar_le_ate_ao_fim() {
         let fm = parse("---\na: 1\nb: 2\n").unwrap();
         assert_eq!((fm.texto("a"), fm.texto("b")), ("1", "2"));
+    }
+
+    #[test]
+    fn yaml_citar_e_desasparar_round_trip() {
+        for v in [
+            "cargo test",
+            "cargo test: fast",
+            "echo 'x' y",
+            "echo \"x\"",
+            "a # b",
+            "it's",
+            "- x",
+            "{a: 1}",
+            "",
+            "  espaços  ",
+        ] {
+            let citado = yaml_citar(v);
+            assert_eq!(
+                desasparar(&citado),
+                v.trim(),
+                "round trip de {v:?} via {citado:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn yaml_citar_so_cita_quando_preciso() {
+        assert_eq!(yaml_citar("cargo test"), "cargo test");
+        assert_eq!(yaml_citar("cargo test: fast"), "'cargo test: fast'");
+        assert_eq!(yaml_citar("echo 'x'"), "'echo ''x'''");
+    }
+
+    #[test]
+    fn desasparar_citacao_com_comentario_e_espacos() {
+        assert_eq!(desasparar("'cargo test # fast'"), "cargo test # fast");
+        assert_eq!(desasparar("'a' # comentario"), "a");
+        assert_eq!(desasparar("\"a\\\"b\""), "a\"b");
     }
 
     #[test]
