@@ -13,7 +13,7 @@ description: Report da fase 10 do michi (alterado, verificado, provas, dificulda
 3. Apresentar ao BMS. Sem commit, sem push; o commit só depois de o BMS aprovar o report (e do `/reflect final`).
 
 ## Formato fixo (`references/report-template.md`)
-`Alterado` (diff stat) · `Verificado` (comando + RC) · `Provas` (`## Prova`, caminhos absolutos de `proofs/`) · `Dificuldades` · `Em aberto` (critérios `- [ ]`).
+`Alterado` (diff stat) · `Verificado` (comando + RC) · `Provas` (`## Prova`, caminhos absolutos de `proofs/`) · `Dificuldades` · `Em aberto` (critérios `- [ ]`). Done único: dono `michi/references/michi-gates.md` §Fase 5.
 
 Pacote de provas (SPs de 2026-11-13 em diante): `kf sp-provas <slug>` cria `sp/proofs/<slug>/provas.json` + `diagrama.svg` + `gates.svg`; `--imagem F --tipo antes|depois --legenda L` anexa capturas da app (obrigatório `depois` com `ui: sim`); `--validar provas.json`. O `kf sp-fechar` corre-o e recusa o fecho se for inválido (`--sem-prova "motivo"` dispensa e regista).
 

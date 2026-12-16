@@ -687,7 +687,7 @@ fn checks_links(
             fence = !fence;
             continue;
         }
-        if fence || linhas.is_some_and(|l| !l.contains(&i)) {
+        if fence || linhas.is_some_and(|l| !l.contains(&i)) || SUPRESSAO.is_match(t) {
             continue;
         }
         for m in WIKILINK.captures_iter(t) {
