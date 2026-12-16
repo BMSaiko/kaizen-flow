@@ -432,7 +432,7 @@ pub fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<Linha>>
 }
 
 fn is_vault(root: &Path) -> bool {
-    root.join("scripts").join("sb-agent.py").exists()
+    root.join("scripts").join("sb.py").exists()
 }
 
 fn ramo_principal_ok(root: &Path) -> (bool, String) {

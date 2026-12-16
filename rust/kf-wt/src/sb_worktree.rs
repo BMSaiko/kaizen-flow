@@ -517,7 +517,7 @@ fn name_valido(n: &str) -> bool {
 }
 
 pub(crate) fn is_vault(root: &Path) -> bool {
-    root.join("scripts").join("sb-agent.py").exists()
+    root.join("scripts").join("sb.py").exists()
 }
 
 pub(crate) fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {

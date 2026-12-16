@@ -35,7 +35,7 @@ fn start_moves_a_central_sp_and_leaves_the_vault_untouched() {
     git(&repo, &["config", "user.name", "t"]);
     git(&repo, &["config", "user.email", "t@t"]);
     git(&repo, &["config", "commit.gpgsign", "false"]);
-    std::fs::write(repo.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(repo.join("scripts/sb.py"), "").unwrap();
     git(&repo, &["add", "-A"]);
     git(&repo, &["commit", "-q", "-m", "init"]);
     git(

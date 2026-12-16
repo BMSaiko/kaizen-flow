@@ -214,7 +214,7 @@ mod tests {
         let root = base.join("main");
         fs::create_dir_all(&root).unwrap();
         sh(&root, &["init", "-q", "-b", "master"]);
-        write(&root.join("scripts/sb-agent.py"), "");
+        write(&root.join("scripts/sb.py"), "");
         write(&root.join("seed.txt"), "x");
         let sp = root.join("knowledge/projects/p/sp/Doing/s.md");
         if sp_commit {

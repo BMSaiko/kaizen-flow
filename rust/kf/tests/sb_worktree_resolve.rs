@@ -30,7 +30,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
     std::fs::create_dir_all(main.join("knowledge/projects/demo/sp/TODO")).unwrap();
-    std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(main.join("scripts/sb.py"), "").unwrap();
     git_init(&main);
     let right = base.join("right");
     let dup = base.join("dup");
@@ -141,7 +141,7 @@ fn clean_all_removes_worktree_whose_name_differs_from_its_dated_slug() {
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
-    std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(main.join("scripts/sb.py"), "").unwrap();
     git_init(&main);
     let name = "infra-tokyo-horizon-theme-2026";
     let wt = base.join("wt");
