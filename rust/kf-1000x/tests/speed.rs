@@ -2,7 +2,9 @@ mod common;
 
 use common::{args, write_script};
 use kf_1000x::run;
-use kf_1000x::speed::{check_record_cwd, classify, find_vault_root, parse_hyperfine, Change};
+use kf_1000x::speed::{
+    check_record_cwd, classify, find_vault_root, is_vault_root, parse_hyperfine, Change,
+};
 use std::fs;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
@@ -71,6 +73,66 @@ fn classify_uses_tolerance_both_ways() {
     assert_eq!(classify(10.0, 11.0, 20.0), Change::Same);
     assert!(matches!(classify(10.0, 13.0, 20.0), Change::Regression(_)));
     assert!(matches!(classify(10.0, 5.0, 20.0), Change::Gain(_)));
+}
+
+#[test]
+fn classify_boundaries_at_the_tolerance_edge() {
+    assert_eq!(classify(0.0, 5.0, 20.0), Change::Same);
+    assert_eq!(classify(5.0, 0.0, 20.0), Change::Same);
+    assert_eq!(classify(10.0, 12.0, 20.0), Change::Same);
+    assert_eq!(classify(12.0, 10.0, 20.0), Change::Same);
+    assert!(matches!(classify(10.0, 15.0, 20.0), Change::Regression(_)));
+    assert!(matches!(classify(15.0, 10.0, 20.0), Change::Gain(_)));
+}
+
+#[test]
+fn is_vault_root_requires_both_agents_and_claude() {
+    let d = tempfile::tempdir().unwrap();
+    let only_agents = d.path().join("only-agents");
+    fs::create_dir(&only_agents).unwrap();
+    fs::write(only_agents.join("AGENTS.md"), "# x\n").unwrap();
+    let only_claude = d.path().join("only-claude");
+    fs::create_dir_all(only_claude.join(".claude")).unwrap();
+    assert!(!is_vault_root(&only_agents));
+    assert!(!is_vault_root(&only_claude));
+}
+
+#[test]
+fn check_record_cwd_with_empty_kf_root_falls_back_to_the_walk() {
+    let d = tempfile::tempdir().unwrap();
+    let vault = make_vault(d.path());
+    assert_eq!(
+        check_record_cwd(&vault, Some(Path::new(""))).unwrap(),
+        vault
+    );
+}
+
+#[test]
+fn record_uses_kf_root_and_refuses_a_mismatched_cwd() {
+    let _g = lock_cwd();
+    let d = tempfile::tempdir().unwrap();
+    let vault_a = make_vault(d.path());
+    let vault_b = d.path().join("vault-b");
+    fs::create_dir_all(vault_b.join(".claude")).unwrap();
+    fs::write(vault_b.join("AGENTS.md"), "# b\n").unwrap();
+    std::env::set_current_dir(&vault_b).unwrap();
+    std::env::set_var("KF_ROOT", vault_a.to_str().unwrap());
+    let fake = fake_hyperfine(d.path(), "fakehyperfinekfroot");
+    let out = d.path().join("base.json");
+    let (_, err, rc) = run(&args(&[
+        "speed",
+        "record",
+        "--out",
+        out.to_str().unwrap(),
+        "--hyperfine",
+        &fake,
+        "--cmd",
+        "a=true",
+    ]));
+    std::env::remove_var("KF_ROOT");
+    assert_eq!(rc, 1, "{err}");
+    assert!(err.contains("vault root"), "{err}");
+    assert!(!out.exists());
 }
 
 #[test]
