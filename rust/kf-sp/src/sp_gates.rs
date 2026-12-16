@@ -1,4 +1,4 @@
-use crate::frontmatter::linhas;
+use crate::frontmatter::{linhas, remover_aspas};
 use crate::gates::{comando, forbidden, problems, Gate};
 use crate::pyargs::{parse, py_int, Opt, AJUDA};
 use crate::pydump::dumps;
@@ -106,7 +106,7 @@ pub fn parse_run_gates(text: &str) -> Vec<RunGate> {
             break;
         }
         if let Some(cmd) = comando(line) {
-            gates.push(RunGate::new(cmd, ".", DEFAULT_TIMEOUT));
+            gates.push(RunGate::new(&cmd, ".", DEFAULT_TIMEOUT));
             continue;
         }
         let (Some((key, value)), Some(current)) = (attribute(line), gates.last_mut()) else {
@@ -123,10 +123,10 @@ pub fn parse_run_gates(text: &str) -> Vec<RunGate> {
                 current.inputs = value
                     .split(',')
                     .filter(|x| !strip(x).is_empty())
-                    .map(|x| strip(x).trim_matches(['\'', '"']).to_string())
+                    .map(|x| remover_aspas(strip(x)).into_owned())
                     .collect();
             }
-            _ => current.cwd = expand_user(value.trim_matches(['\'', '"'])),
+            _ => current.cwd = expand_user(&remover_aspas(value)),
         }
     }
     gates

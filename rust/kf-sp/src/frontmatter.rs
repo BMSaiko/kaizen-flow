@@ -1,6 +1,7 @@
 //! Frontmatter de um SP: campos de topo como texto (sem comentários `# ...` nem aspas).
 
 use crate::pytext::{is_space, splitlines, strip};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -62,9 +63,43 @@ fn valor_limpo(bruto: &str) -> String {
             break;
         }
     }
-    v[..corte]
-        .trim_matches(|c| c == '\'' || c == '"')
-        .to_string()
+    remover_aspas(&v[..corte]).into_owned()
+}
+
+/// Remove um par de aspas externas correspondentes; desescape `\\` e `\"` em duplas (YAML).
+pub(crate) fn remover_aspas(v: &str) -> Cow<'_, str> {
+    let bytes = v.as_bytes();
+    if bytes.len() >= 2 && bytes[0] == bytes[bytes.len() - 1] && matches!(bytes[0], b'\'' | b'"') {
+        let inner = &v[1..v.len() - 1];
+        if bytes[0] == b'"' && (inner.contains("\\\\") || inner.contains("\\\"")) {
+            Cow::Owned(desescapar_yaml_duplas(inner))
+        } else {
+            Cow::Borrowed(inner)
+        }
+    } else {
+        Cow::Borrowed(v)
+    }
+}
+
+fn desescapar_yaml_duplas(v: &str) -> String {
+    let mut out = String::with_capacity(v.len());
+    let mut chars = v.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('\\') => out.push('\\'),
+                Some('"') => out.push('"'),
+                Some(outro) => {
+                    out.push('\\');
+                    out.push(outro);
+                }
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// Linhas do frontmatter (sem as cercas); vazio se o texto não abre com `---`. Um frontmatter por fechar lê até ao fim.
@@ -161,5 +196,16 @@ mod tests {
         assert_eq!(parse_list(Some("a, b")), vec!["a", "b"]);
         assert!(parse_list(Some("[]")).is_empty());
         assert!(parse_list(None).is_empty());
+    }
+
+    #[test]
+    fn valor_limpo_so_remove_par_correspondente_e_desescapeia() {
+        assert_eq!(
+            valor_limpo("\"! git grep -I -q '\\\\.py\\\\b'\""),
+            "! git grep -I -q '\\.py\\b'"
+        );
+        assert_eq!(valor_limpo("'foo\""), "'foo\"");
+        assert_eq!(valor_limpo("\"foo'"), "\"foo'");
+        assert_eq!(valor_limpo("\"a\\\\b\""), "a\\b");
     }
 }

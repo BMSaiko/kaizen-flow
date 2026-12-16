@@ -1,4 +1,4 @@
-use crate::frontmatter::{linhas, parse};
+use crate::frontmatter::{linhas, parse, remover_aspas};
 use crate::gates::parse_gates;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip, universal_newlines};
@@ -109,7 +109,7 @@ pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
         } else if let (Some(m), Some(g)) = (key_rx.captures(line), gates.last_mut()) {
             match &m[1] {
                 "timeout" => g.timeout = m[2].parse().unwrap_or(DEFAULT_TIMEOUT),
-                "cwd" => g.cwd = m[2].trim_matches(['\'', '"']).to_string(),
+                "cwd" => g.cwd = remover_aspas(&m[2]).into_owned(),
                 _ => {}
             }
         }

@@ -1,6 +1,6 @@
 //! Bloco `gates:` do frontmatter e comandos proibidos (porte de `sp-gates.py`: `parse_gates`, `problems`, `forbidden`).
 
-use crate::frontmatter::linhas;
+use crate::frontmatter::{linhas, remover_aspas};
 use crate::pytext::{is_space, strip};
 use regex::Regex;
 use std::collections::HashSet;
@@ -63,10 +63,10 @@ pub fn forbidden(cmd: &str) -> Option<&'static str> {
 }
 
 /// Valor de `^\s*-\s*cmd:\s*(.*?)\s*$` numa linha, se casa; aspas externas removidas (coerente com `valor_limpo`).
-pub(crate) fn comando(linha: &str) -> Option<&str> {
+pub(crate) fn comando(linha: &str) -> Option<String> {
     let resto = linha.trim_start_matches(is_space).strip_prefix('-')?;
     let resto = resto.trim_start_matches(is_space).strip_prefix("cmd:")?;
-    Some(strip(resto).trim_matches(|c| c == '\'' || c == '"'))
+    Some(remover_aspas(strip(resto)).into_owned())
 }
 
 /// Gates do frontmatter, pela ordem em que aparecem (`gates:` seguido de `- cmd:` indentados).
@@ -90,9 +90,7 @@ pub fn parse_gates(texto: &str) -> Vec<Gate> {
             break;
         }
         if let Some(cmd) = comando(linha) {
-            gates.push(Gate {
-                cmd: cmd.to_string(),
-            });
+            gates.push(Gate { cmd });
         }
     }
     gates
@@ -161,16 +159,28 @@ mod tests {
 
     #[test]
     fn comando_remove_aspas_externas() {
-        assert_eq!(comando("  - cmd: \"! foo\""), Some("! foo"));
-        assert_eq!(comando("  - cmd: '! foo'"), Some("! foo"));
-        assert_eq!(comando("  - cmd: \"cargo test\""), Some("cargo test"));
-        assert_eq!(comando("  - cmd: cargo test"), Some("cargo test"));
-        assert_eq!(comando("  - cmd: \"echo 'x' y\""), Some("echo 'x' y"));
-        assert_eq!(comando("  - cmd: \"\""), Some(""));
+        assert_eq!(comando("  - cmd: \"! foo\"").as_deref(), Some("! foo"));
+        assert_eq!(comando("  - cmd: '! foo'").as_deref(), Some("! foo"));
+        assert_eq!(comando("  - cmd: \"cargo test\"").as_deref(), Some("cargo test"));
+        assert_eq!(comando("  - cmd: cargo test").as_deref(), Some("cargo test"));
+        assert_eq!(comando("  - cmd: \"echo 'x' y\"").as_deref(), Some("echo 'x' y"));
+        assert_eq!(comando("  - cmd: \"\"").as_deref(), Some(""));
         assert_eq!(
-            comando("  - cmd: \"aspas \"internas\""),
-            Some("aspas \"internas")
+            comando("  - cmd: \"aspas \"internas\"".to_string().as_str()),
+            Some("aspas \"internas".to_string())
         );
+    }
+
+    #[test]
+    fn comando_so_remove_par_correspondente_e_desescapeia() {
+        assert_eq!(
+            comando("  - cmd: \"! git grep -I -q '\\\\.py\\\\b'\""),
+            Some("! git grep -I -q '\\.py\\b'".to_string())
+        );
+        assert_eq!(comando("  - cmd: 'foo\""), Some("'foo\"".to_string()));
+        assert_eq!(comando("  - cmd: \"foo'"), Some("\"foo'".to_string()));
+        assert_eq!(comando("  - cmd: \"a\\\"b\""), Some("a\"b".to_string()));
+        assert_eq!(comando("  - cmd: \"'\""), Some("'".to_string()));
     }
 
     #[test]
