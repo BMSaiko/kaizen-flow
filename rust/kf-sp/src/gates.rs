@@ -69,6 +69,13 @@ pub(crate) fn comando(linha: &str) -> Option<&str> {
     Some(strip(resto).trim_matches(|c| c == '\'' || c == '"'))
 }
 
+/// Como `comando`, mas com unescape de citações YAML (`''`, `\"`, `\\`) — para valores escritos por `yaml_citar`.
+pub(crate) fn comando_desasparado(linha: &str) -> Option<String> {
+    let resto = linha.trim_start_matches(is_space).strip_prefix('-')?;
+    let resto = resto.trim_start_matches(is_space).strip_prefix("cmd:")?;
+    Some(crate::frontmatter::desasparar(strip(resto)))
+}
+
 /// Gates do frontmatter, pela ordem em que aparecem (`gates:` seguido de `- cmd:` indentados).
 pub fn parse_gates(texto: &str) -> Vec<Gate> {
     let mut gates = Vec::new();
@@ -89,10 +96,8 @@ pub fn parse_gates(texto: &str) -> Vec<Gate> {
         if linha.chars().next().is_some_and(|c| !is_space(c)) {
             break;
         }
-        if let Some(cmd) = comando(linha) {
-            gates.push(Gate {
-                cmd: cmd.to_string(),
-            });
+        if let Some(cmd) = comando_desasparado(linha) {
+            gates.push(Gate { cmd });
         }
     }
     gates

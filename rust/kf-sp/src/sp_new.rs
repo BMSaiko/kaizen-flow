@@ -372,14 +372,24 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     ]));
     if !n.gates.is_empty() {
         head.push("gates:".into());
-        head.extend(n.gates.iter().map(|g| format!("  - cmd: {}", g.trim())));
+        head.extend(
+            n.gates
+                .iter()
+                .map(|g| format!("  - cmd: {}", crate::frontmatter::yaml_citar(g))),
+        );
     }
     if !n.permitir.is_empty() {
         let l: Vec<&str> = n.permitir.iter().map(|c| c.trim()).collect();
-        head.push(format!("permitir: {}", l.join("; ")));
+        head.push(format!(
+            "permitir: {}",
+            crate::frontmatter::yaml_citar(&l.join("; "))
+        ));
     }
     if let Some(p) = &n.prova {
-        head.push(format!("prova: {}", p.trim()));
+        head.push(format!(
+            "prova: {}",
+            crate::frontmatter::yaml_citar(p)
+        ));
     }
     head.extend(n.extra.iter().cloned());
     if n.ui {
@@ -1134,5 +1144,30 @@ mod modelo_tests {
         repo_com(&a, "m-proj");
         repo_com(&b, "m-kf");
         assert_eq!(modelo_sp_autor_com(&a, &b), "m-proj");
+    }
+
+    #[test]
+    fn gates_com_especiais_geram_yaml_valido_e_round_trip() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        std::fs::create_dir_all(root.join("proj")).unwrap();
+        let mut n = NewSp::new(root, "proj", "sp-x", "P3", chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap());
+        n.central = Some(root.join("central"));
+        std::fs::create_dir_all(root.join("central")).unwrap();
+        n.gates = vec![
+            "cargo test: fast".into(),
+            "echo 'x' y".into(),
+            "npm test # nota".into(),
+        ];
+        let path = create(&n).unwrap();
+        let texto = std::fs::read_to_string(&path).unwrap();
+        let fm = crate::frontmatter::parse(&texto).unwrap();
+        assert!(fm.tem("status"));
+        let gates = crate::gates::parse_gates(&texto);
+        let cmds: Vec<&str> = gates.iter().map(|g| g.cmd.as_str()).collect();
+        assert_eq!(cmds, vec!["cargo test: fast", "echo 'x' y", "npm test # nota"]);
+        assert!(texto.contains("  - cmd: 'cargo test: fast'\n"));
+        assert!(texto.contains("  - cmd: 'echo ''x'' y'\n"));
+        assert!(texto.contains("  - cmd: 'npm test # nota'\n"));
     }
 }
