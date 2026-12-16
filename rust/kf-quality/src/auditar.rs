@@ -942,7 +942,10 @@ pub fn auditar(
     if let Some(sp) = sp {
         conf.extend(checks_sp(&py_path_str(sp))?);
     }
-    let chave = |a: &Achado| format!("{}|{}|{}", a.tipo, a.onde, a.problema);
+    let chave = |a: &Achado| {
+        let file = a.onde.split(':').next().unwrap_or(&a.onde);
+        format!("{}|{}|{}", a.tipo, file, a.problema)
+    };
     conf.retain(|a| !baseline.contains(&chave(a)));
     conf.sort_by(|a, b| (ordem(&a.sev), &a.onde).cmp(&(ordem(&b.sev), &b.onde)));
     sus.retain(|a| !baseline.contains(&chave(a)));

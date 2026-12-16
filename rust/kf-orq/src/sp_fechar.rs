@@ -11,7 +11,7 @@ use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
+const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
@@ -443,6 +443,10 @@ fn run_fast(dir: &Path) -> (i32, String) {
     }
 }
 
+fn ler_sp(path: &Path) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("falha ao ler SP {}: {e}", path.display()))
+}
+
 fn verify(
     sp: &Sp,
     slug: &str,
@@ -450,7 +454,7 @@ fn verify(
     waiver: Option<&str>,
     dir: &Path,
 ) -> Result<Vec<String>, (i32, Vec<String>)> {
-    let text = std::fs::read_to_string(&sp.path).unwrap_or_default();
+    let text = ler_sp(&sp.path).map_err(|e| (2, vec![e]))?;
     let declared = front_value(&text, "repo");
     let gates = in_repo(
         parse_run_gates(&text),
@@ -541,6 +545,7 @@ pub struct Opts {
     pub budget: bool,
     pub commit: bool,
     pub tests: bool,
+    pub sem_fases: bool,
     pub waiver: Option<String>,
     pub commit_dir: PathBuf,
 }
@@ -571,6 +576,29 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         ));
     }
     let slug = sp.slug.clone();
+    if !o.sem_fases {
+        let michi = kf_sp::fases::michi_de_texto(&ler_sp(&sp.path)?);
+        let journals = kf_sp::fases::journals_para(root, Some(&o.commit_dir), &slug);
+        let falta = if journals.is_empty() {
+            kf_sp::fases::required_for(&michi)
+                .into_iter()
+                .map(String::from)
+                .collect()
+        } else {
+            kf_sp::fases::missing_em_journals(&journals, &michi)
+        };
+        if !falta.is_empty() {
+            return Ok((
+                1,
+                vec![
+                    format!("faltam fases: {}", falta.join(", ")),
+                    format!(
+                        "{slug}: SP continua em Doing (kf sp-journal skip --fase F --motivo M, ou --sem-fases)"
+                    ),
+                ],
+            ));
+        }
+    }
     let mut lines = match verify(&sp, &slug, o.tests, o.waiver.as_deref(), &o.commit_dir) {
         Ok(l) => l,
         Err((rc, l)) => return Ok((rc, l)),
@@ -665,6 +693,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         flag("sem-testes"),
         flag("sem-commit"),
         val("sem-prova"),
+        flag("sem-fases"),
         val("commit-dir"),
         val("root"),
     ];
@@ -700,6 +729,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         budget: !a.flag("sem-budget"),
         commit: !a.flag("sem-commit"),
         tests: !a.flag("sem-testes"),
+        sem_fases: a.flag("sem-fases"),
         waiver: a.get("sem-prova").map(str::to_string),
         commit_dir: PathBuf::from(a.get("commit-dir").unwrap_or(".")),
     };
@@ -738,6 +768,19 @@ mod subject_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_sp_is_reported_not_defaulted() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("sp.md");
+        std::fs::write(&f, "---\nslug: s\nmichi_modelo: simples\n---\n").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let e = ler_sp(&f).unwrap_err();
+        assert!(e.contains("sp.md"), "erro nomeia o ficheiro: {e}");
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
 
     fn git(repo: &Path, args: &[&str]) {
         let out = Command::new("git")

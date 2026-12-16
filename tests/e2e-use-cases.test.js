@@ -355,7 +355,11 @@ test("UC-027 kaizen catalog mede EC e UC", T, comSandbox({ init: false }, (sb) =
 
 // ---------- retoma (programa edge-cases-retoma) ----------
 function journal(sb, slug, passos) {
-  for (const [ev, fase, passo] of passos) ok(sb.kf("sp-journal", ev, "--slug", slug, "--fase", fase, "--passo", passo, "--raiz", sb.dir), `journal ${ev} ${fase}`);
+  for (const [ev, fase, passo, motivo] of passos) {
+    const args = ["sp-journal", ev, "--slug", slug, "--fase", fase, "--passo", passo, "--raiz", sb.dir];
+    if (motivo) args.push("--motivo", motivo);
+    ok(sb.kf(...args), `journal ${ev} ${fase}`);
+  }
 }
 
 function codigoLock(sb, slug) {
@@ -370,7 +374,7 @@ function codigoLock(sb, slug) {
 
 test("UC-028 kaizen resume retoma após o processo morrer a meio", T, comSandbox({}, async (sb) => {
   const slug = "retoma-e2e";
-  journal(sb, slug, [["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"]]);
+  journal(sb, slug, [["skip", "dr", "p0", "teste"], ["skip", "grill", "p0", "teste"], ["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"]]);
   const filho = await lancarPy(sb, codigoLock(sb, slug));
   try {
     const vivo = sb.kz("resume", slug);
@@ -389,7 +393,7 @@ test("UC-028 kaizen resume retoma após o processo morrer a meio", T, comSandbox
 
 test("UC-029 kaizen resume --from começa na fase pedida", T, comSandbox({}, (sb) => {
   const slug = "from-e2e";
-  journal(sb, slug, [["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"], ["fim", "da", "p2"], ["inicio", "gates", "p3"]]);
+  journal(sb, slug, [["skip", "dr", "p0", "teste"], ["skip", "grill", "p0", "teste"], ["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"], ["fim", "da", "p2"], ["inicio", "gates", "p3"]]);
   const r = sb.kz("resume", slug, "--from", "da");
   ok(r, "resume --from");
   assert.match(r.out, /retomar from-e2e em da\b/);
@@ -398,7 +402,7 @@ test("UC-029 kaizen resume --from começa na fase pedida", T, comSandbox({}, (sb
 
 test("UC-030 kaizen resume --restart pede confirmação e arquiva o checkpoint", T, comSandbox({}, (sb) => {
   const slug = "restart-e2e";
-  journal(sb, slug, [["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"]]);
+  journal(sb, slug, [["skip", "dr", "p0", "teste"], ["skip", "grill", "p0", "teste"], ["inicio", "dp", "p1"], ["fim", "dp", "p1"], ["inicio", "da", "p2"]]);
   const estado = path.join(sb.dir, ".kaizen", "estado");
   const antes = fs.readdirSync(estado, { recursive: true }).length;
   const sem = sb.kz("resume", slug, "--restart");

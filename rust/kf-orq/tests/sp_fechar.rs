@@ -61,9 +61,42 @@ fn opts(dir: &Path, waiver: Option<&str>) -> Opts {
         budget: false,
         commit: false,
         tests: false,
+        sem_fases: true,
         waiver: waiver.map(str::to_string),
         commit_dir: dir.to_path_buf(),
     }
+}
+
+#[test]
+fn missing_phases_block_close() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("fases");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    for f in [
+        "dr", "grill", "dp", "da", "gates", "auditar", "review", "pr", "report", "reflect",
+        "commit",
+    ] {
+        if f != "review" {
+            kf_sp::sp_journal::skip(&d, "a", f, f, "teste").unwrap();
+        }
+    }
+    kf_sp::sp_journal::finish(&d, "a", "docs", "docs").unwrap();
+    let mut o = opts(&d, None);
+    o.sem_fases = false;
+    let (rc, lines) = close(&d, "a", &o).unwrap();
+    assert_eq!(rc, 1);
+    assert!(joined(&lines).contains("faltam fases: review"));
+    assert!(d.join("central/demo/Doing/a.md").exists());
+}
+
+#[test]
+fn sem_fases_closes_despite_missing_phases() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("sem-fases");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(d.join("central/demo/Done/a.md").exists());
 }
 
 fn joined(lines: &[String]) -> String {
@@ -566,4 +599,22 @@ fn migrated_stub_uses_central_gates() {
     let (rc, lines) = res.unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
     assert!(!joined(&lines).contains("gate vermelho"));
+}
+
+#[test]
+fn close_ok_sem_fase_commit_registada() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("sem-commit");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    for f in [
+        "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
+    ] {
+        kf_sp::sp_journal::begin(&d, "a", f, f, true).unwrap();
+        kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
+    }
+    let mut o = opts(&d, None);
+    o.sem_fases = false;
+    let (rc, lines) = close(&d, "a", &o).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert!(d.join("central/demo/Done/a.md").exists());
 }
