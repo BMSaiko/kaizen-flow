@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Added
+- `kf sp-new`, `kf sp-list` and `kf sp-resolve` accept priority `P4` (the «depois» tier): the allowlist is P1|P2|P3|P4, `sp-list` sorts P4 after all P1-P3 and `sp-new --priority P4` is valid; unknown priorities still clamp to P3 (existing behaviour, kept). SP `kaizenflow-kaizen-dashboard-2026-12-02`.
 - `kf --help`, `kf help` and `kf <command> --help|-h` for every subcommand (single table in `rust/kf/src/help.rs`, intercepted before dispatch so no command runs; about 4 ms each). Permanent rule: a command without a help entry fails `cargo test -p kf` (`help_all`, `every_command_has_help`). SP `kaizenflow-kf-cli-help-todos-comandos-2026-12-15`.
 - Native skill `cook` (max completeness and correctness: deliverables list, attack pass, proof per item, final report, minimum code and at least 10x measured gain) with the aliases `cozinha` and `cozinhar`, installed in every harness.
 - `kf-sp::sp_resolve`: single slug resolution across the vault, the central SP folder (`KF_SP_ROOT`, default `~/.local/share/kaizen-flow/sps`) and vault stubs (`repo:` frontmatter); returns path, status, repo root and stub flag; duplicate slugs (vault + central) fail with both paths, missing slugs fail clearly, symlinked worktrees never loop. First step of the SPs-in-project-repo program. SP `kaizenflow-resolucao-slug-2026-12-12`.

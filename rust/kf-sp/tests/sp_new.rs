@@ -70,8 +70,9 @@ fn invalid_slug_priority_and_duplicate_are_refused() {
     let root = tmp("bad");
     let e = create(&NewSp::new(&root, "atlas", "ABC", "P2", today())).unwrap_err();
     assert_eq!(e, "slug inválido 'ABC' (minúsculas, dígitos e hífens)");
-    let e = create(&NewSp::new(&root, "atlas", "abc", "P4", today())).unwrap_err();
-    assert_eq!(e, "prioridade inválida 'P4' (P1|P2|P3)");
+    let e = create(&NewSp::new(&root, "atlas", "abc", "P5", today())).unwrap_err();
+    assert_eq!(e, "prioridade inválida 'P5' (P1|P2|P3|P4)");
+    create(&NewSp::new(&root, "atlas", "p4", "P4", today())).unwrap();
     create(&NewSp::new(&root, "atlas", "abc", "P2", today())).unwrap();
     let e = create(&NewSp::new(&root, "atlas", "abc", "P2", today())).unwrap_err();
     assert_eq!(e, "SP 'abc' já existe no projeto 'atlas'");
