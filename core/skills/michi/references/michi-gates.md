@@ -49,6 +49,13 @@ Com `ui: sim` no frontmatter, `kf sp-gates <SP> --repo <repo-alvo>` junta `ds-li
 
 ## Fase 5: gates e prova de done (detalhe)
 
+**Definição de done única (dono desta regra).** Um SP só está done com tudo abaixo verde, verificável por comando:
+- **Gate completo local:** suite completa — testes, lint, cobertura e ratchet — verde antes de `git push`; não basta o que o diff tocou.
+- **Base integrada:** merge/rebase da base (`master`/`main`) no ramo antes do push; worktree atrás da base = merge primeiro.
+- **Pré-check de migration:** backup feito e `supabase projects list` (projeto ligado confirmado) antes de qualquer migration; ordem fixa na memória `backup-antes-de-migrations`.
+- **Checklist deliverable→evidência:** tabela no report (`report/references/report-template.md`); dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede `kf sp-move ... done`.
+- **Release só Done** com release notes presentes na checklist.
+
 5. **Gates.** Correr os comandos de verificação do projeto (build, testes, lint, typecheck, e2e); cada comando e o seu RC vão para o Report. Gate falhado: corrigir a causa e repetir todos, sem `|| true`.
    **Vault/scripts:** `sb test-fast` (só o que o diff tocou) em cada fase; `sb test-fast full` (suite completa) no fecho.
    **Gate `auditar`** (após DA, antes do Report): `/auditar rapido|normal` sobre o diff da DA; achados viram SPs (`--criar-sps`) executados com prova; só passa sem confirmados abertos ou com decisão do {{userName}}. `skip auditar` salta-o (modo auto: corre sempre, sem perguntar).
