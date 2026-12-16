@@ -108,7 +108,7 @@ pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
         } else if let (Some(m), Some(g)) = (key_rx.captures(line), gates.last_mut()) {
             match &m[1] {
                 "timeout" => g.timeout = m[2].parse().unwrap_or(DEFAULT_TIMEOUT),
-                "cwd" => g.cwd = remover_aspas(&m[2]).into_owned(),
+                "cwd" => g.cwd = crate::sp_gates::expand_user(&remover_aspas(&m[2])),
                 _ => {}
             }
         }
@@ -565,6 +565,14 @@ mod tests {
         assert_eq!(behind_warning(0, "master"), "");
         assert!(behind_warning(2, "master")
             .starts_with("AVISO: a worktree está 2 commit(s) atrás de master"));
+    }
+
+    #[test]
+    fn gate_specs_expand_tilde_cwd() {
+        let t = "---\ngates:\n  - cmd: a\n    cwd: '~/x'\n---\n";
+        let g = parse_gate_specs(t);
+        let home = std::env::var("HOME").unwrap();
+        assert_eq!(g[0].cwd, format!("{home}/x"));
     }
 
     #[test]

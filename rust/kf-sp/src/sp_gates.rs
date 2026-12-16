@@ -62,7 +62,7 @@ pub struct Outcome {
     pub mode: Mode,
 }
 
-fn expand_user(path: &str) -> String {
+pub(crate) fn expand_user(path: &str) -> String {
     let home = std::env::var("HOME").unwrap_or_default();
     if home.is_empty() {
         return path.to_string();
