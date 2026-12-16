@@ -43,14 +43,20 @@ pub fn repo_root() -> Option<PathBuf> {
     repo_root_at(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
+/// Raiz canonica do checkout do vault: `KF_ROOT`, senao o git toplevel do cwd
+/// (sem canonicalizar symlinks), senao `find_up`, senao o cwd.
 pub fn vault_root() -> PathBuf {
-    if let Ok(v) = std::env::var("KF_ROOT") {
-        if !v.is_empty() {
-            return PathBuf::from(v);
-        }
+    if let Some(p) = kf_root() {
+        return p;
     }
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    find_up(&cwd).unwrap_or(cwd)
+    if let Some(top) = git_toplevel(&cwd) {
+        return top;
+    }
+    if let Some(found) = find_up(&cwd) {
+        return found;
+    }
+    cwd
 }
 
 #[cfg(test)]

@@ -17,14 +17,7 @@ pub fn main_name() -> String {
 pub fn sb_root() -> String {
     match std::env::var(ENV_SB) {
         Ok(v) if !v.is_empty() => v,
-        _ => {
-            let home = std::env::var("HOME").unwrap_or_default();
-            PathBuf::from(home)
-                .join("Documents")
-                .join("Second Brain")
-                .to_string_lossy()
-                .into_owned()
-        }
+        _ => kf_wt::root::vault_root().to_string_lossy().into_owned(),
     }
 }
 
@@ -199,7 +192,7 @@ pub fn register(r: &Register) -> Result<Value, String> {
         let sb = r.sb_root.map(str::to_string).unwrap_or_else(sb_root);
         if !same_path(r.cwd, &sb) {
             return Err(format!(
-                "o nome {main} é reservado ao painel do Second Brain"
+                "o nome {main} é reservado ao painel do Second-Brain"
             ));
         }
     } else if !valid_name(r.name) {
