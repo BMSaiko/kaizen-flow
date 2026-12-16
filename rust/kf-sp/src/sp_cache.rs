@@ -6,6 +6,16 @@ use serde_json::{json, Value};
 
 use crate::sp_list::{Data, Sp};
 
+pub fn cache_dir_padrao() -> PathBuf {
+    std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir)
+        .join("kf")
+        .join("sp")
+}
+
 pub fn cache_file(dir: &Path, path: &Path) -> PathBuf {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     path.to_string_lossy().hash(&mut h);

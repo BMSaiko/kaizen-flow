@@ -379,11 +379,7 @@ where
     })
 }
 
-fn orfaos(
-    root: &Path,
-    vistos: &HashSet<String>,
-    sbwt: &HashMap<String, String>,
-) -> R<Vec<Linha>> {
+fn orfaos(root: &Path, vistos: &HashSet<String>, sbwt: &HashMap<String, String>) -> R<Vec<Linha>> {
     let ramos: Vec<String> = git(
         root,
         &["branch", "--list", "agent/*", "--format=%(refname:short)"],
@@ -416,7 +412,9 @@ fn orfaos(
             bases.insert(valor.clone(), base_valida(root, valor));
         }
     }
-    Ok(paralelo(&ramos, |r| orfao(root, r, &fundidos, &head, sbwt, &bases)))
+    Ok(paralelo(&ramos, |r| {
+        orfao(root, r, &fundidos, &head, sbwt, &bases)
+    }))
 }
 
 pub fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<Linha>> {

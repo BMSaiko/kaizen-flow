@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use regex::Regex;
 
@@ -120,10 +122,98 @@ fn texto_lf(p: &Path) -> Option<String> {
     Some(s.replace("\r\n", "\n").replace('\r', "\n"))
 }
 
+type Entrada = (u64, u64, Vec<String>);
+
+fn cache_dir_padrao() -> PathBuf {
+    std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir)
+        .join("kf")
+        .join("links")
+}
+
+fn cache_file_em(dir: &Path, raiz: &Path) -> PathBuf {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    raiz.to_string_lossy().hash(&mut h);
+    dir.join(format!("links-{:016x}.json", h.finish()))
+}
+
+fn cache_load(file: &Path) -> HashMap<String, Entrada> {
+    let Ok(texto) = fs::read_to_string(file) else {
+        return HashMap::new();
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&texto) else {
+        return HashMap::new();
+    };
+    let mut out = HashMap::new();
+    if let Some(files) = v.get("files").and_then(|f| f.as_object()) {
+        for (k, item) in files {
+            let Some(a) = item.as_array() else { continue };
+            let Some(mtime) = a.first().and_then(|x| x.as_u64()) else {
+                continue;
+            };
+            let Some(size) = a.get(1).and_then(|x| x.as_u64()) else {
+                continue;
+            };
+            let Some(alvos) = a.get(2).and_then(|x| x.as_array()) else {
+                continue;
+            };
+            let alvos: Vec<String> = alvos
+                .iter()
+                .filter_map(|x| x.as_str().map(String::from))
+                .collect();
+            out.insert(k.clone(), (mtime, size, alvos));
+        }
+    }
+    out
+}
+
+fn cache_save(file: &Path, novos: &HashMap<String, Entrada>) {
+    let mut obj = serde_json::Map::new();
+    for (k, (mtime, size, alvos)) in novos {
+        obj.insert(k.clone(), serde_json::json!([mtime, size, alvos]));
+    }
+    let payload = serde_json::json!({ "files": obj });
+    if let Some(dir) = file.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let tmp = file.with_extension("tmp");
+    if fs::write(&tmp, payload.to_string()).is_ok() {
+        let _ = fs::rename(&tmp, file);
+    }
+}
+
+fn alvos_do_ficheiro(p: &Path, wikilink: &Regex, codigo: &Regex) -> Option<Vec<String>> {
+    let bruto = texto_lf(p)?;
+    let texto = codigo.replace_all(&bruto, "");
+    Some(
+        wikilink
+            .captures_iter(&texto)
+            .map(|c| {
+                let a = c[1].trim();
+                a.strip_suffix('\\').unwrap_or(a).trim().to_string()
+            })
+            .collect::<BTreeSet<String>>()
+            .into_iter()
+            .collect(),
+    )
+}
+
 pub fn links_partidos(raiz: &Path) -> Vec<Partido> {
+    links_partidos_com_cache(raiz, None)
+}
+
+pub fn links_partidos_com_cache(raiz: &Path, cache_override: Option<&Path>) -> Vec<Partido> {
     let wikilink = Regex::new(r"\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|[^\]\n]*)?\]\]").unwrap();
     let codigo = Regex::new(r"(?s)```.*?```|`[^`\n]*`").unwrap();
     let ficheiros = ficheiros_md(raiz);
+    let cache_file = match cache_override {
+        Some(dir) => cache_file_em(dir, raiz),
+        None => cache_file_em(&cache_dir_padrao(), raiz),
+    };
+    let cache = cache_load(&cache_file);
     let mut stems: HashMap<String, Vec<String>> = HashMap::new();
     let mut caminhos: BTreeSet<String> = BTreeSet::new();
     for p in &ficheiros {
@@ -135,23 +225,68 @@ pub fn links_partidos(raiz: &Path) -> Vec<Partido> {
             .push(sem.clone());
         caminhos.insert(sem.to_lowercase());
     }
+    let mut novos: HashMap<String, Entrada> = HashMap::new();
+    let mut hits: Vec<(PathBuf, BTreeSet<String>)> = Vec::new();
+    let mut misses: Vec<(PathBuf, String, u64, u64)> = Vec::new();
+    for p in &ficheiros {
+        let rel = rel_posix(raiz, p);
+        let Ok(m) = fs::metadata(p) else { continue };
+        let mtime = m
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let size = m.len();
+        if let Some((hm, hs, ha)) = cache.get(&rel) {
+            if *hm == mtime && *hs == size {
+                hits.push((p.clone(), ha.iter().cloned().collect()));
+                novos.insert(rel, (*hm, *hs, ha.clone()));
+                continue;
+            }
+        }
+        misses.push((p.clone(), rel, mtime, size));
+    }
     let n = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4)
         .clamp(2, 8);
-    let tam = ficheiros.len().div_ceil(n).max(1);
-    let wikilink = &wikilink;
-    let codigo = &codigo;
+    let tam = misses.len().div_ceil(n).max(1);
+    let extra: Vec<(PathBuf, String, u64, u64, Vec<String>)> = {
+        let wikilink = &wikilink;
+        let codigo = &codigo;
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::scope(|s| {
+            for chunk in misses.chunks(tam) {
+                let tx = tx.clone();
+                let chunk = chunk.to_vec();
+                s.spawn(move || {
+                    for (p, rel, mtime, size) in chunk {
+                        if let Some(alvos) = alvos_do_ficheiro(&p, wikilink, codigo) {
+                            let _ = tx.send((p, rel, mtime, size, alvos));
+                        }
+                    }
+                });
+            }
+            drop(tx);
+        });
+        rx.into_iter().collect()
+    };
+    for (p, rel, mtime, size, alvos) in extra {
+        hits.push((p, alvos.iter().cloned().collect()));
+        novos.insert(rel, (mtime, size, alvos));
+    }
+    let tam2 = hits.len().div_ceil(n).max(1);
     let stems = &stems;
     let caminhos = &caminhos;
     let mut out: Vec<Partido> = std::thread::scope(|s| {
         let mut handles = Vec::new();
-        for chunk in ficheiros.chunks(tam) {
+        for chunk in hits.chunks(tam2) {
             let chunk = chunk.to_vec();
             handles.push(s.spawn(move || {
                 let mut local = Vec::new();
-                for p in &chunk {
-                    local.extend(partidos_do_ficheiro(raiz, p, wikilink, codigo, stems, caminhos));
+                for (p, alvos) in &chunk {
+                    local.extend(partidos_de_alvos(raiz, p, alvos, stems, caminhos));
                 }
                 local
             }));
@@ -163,77 +298,69 @@ pub fn links_partidos(raiz: &Path) -> Vec<Partido> {
             .collect::<Vec<_>>()
     });
     out.sort();
+    if !misses.is_empty() || novos.len() != cache.len() {
+        cache_save(&cache_file, &novos);
+    }
     out
 }
 
-fn partidos_do_ficheiro(
+fn partidos_de_alvos(
     raiz: &Path,
     p: &Path,
-    wikilink: &Regex,
-    codigo: &Regex,
+    alvos: &BTreeSet<String>,
     stems: &HashMap<String, Vec<String>>,
     caminhos: &BTreeSet<String>,
 ) -> Vec<Partido> {
     let mut out: Vec<Partido> = Vec::new();
-    if let Some(bruto) = texto_lf(p) {
-        let texto = codigo.replace_all(&bruto, "");
-        let rel_ficheiro = rel_posix(raiz, p);
-        let pasta = match rel_ficheiro.rfind('/') {
-            Some(i) => rel_ficheiro[..i].to_lowercase(),
-            None => ".".to_string(),
-        };
-        let pai = p.parent().unwrap_or(raiz);
-        let alvos: BTreeSet<String> = wikilink
-            .captures_iter(&texto)
-            .map(|c| {
-                let a = c[1].trim();
-                a.strip_suffix('\\').unwrap_or(a).trim().to_string()
-            })
-            .collect();
-        for alvo in alvos {
-            let chave_base = alvo.split('#').next().unwrap_or("").trim().to_lowercase();
-            let chave = chave_base
-                .strip_suffix(".md")
-                .unwrap_or(&chave_base)
-                .to_string();
-            if chave.is_empty()
-                || caminhos.contains(&chave)
-                || (!chave.contains('/') && stems.contains_key(&chave))
-            {
-                continue;
-            }
-            if caminhos.contains(&normpath(&juntar(&pasta, &chave))) {
-                continue;
-            }
-            if chave.contains('/') {
-                let sufixo = format!("/{chave}");
-                if caminhos.iter().any(|c| c.ends_with(&sufixo)) {
-                    continue;
-                }
-            }
-            let alvo_pre = alvo.split('#').next().unwrap_or("");
-            let alvo_limpo = alvo_pre.trim();
-            let com_md = format!(
-                "{}.md",
-                alvo_limpo.strip_suffix(".md").unwrap_or(alvo_limpo)
-            );
-            if raiz.join(&alvo).exists()
-                || raiz.join(&com_md).exists()
-                || pai.join(alvo_pre).exists()
-                || alvo.contains('{')
-                || alvo.contains('<')
-                || alvo.ends_with("...")
-                || alvo.ends_with("nome")
-            {
-                continue;
-            }
-            let ultimo = chave.rsplit('/').next().unwrap_or(&chave);
-            let correcao = match stems.get(ultimo) {
-                Some(c) if c.len() == 1 && chave.contains('/') => Some(c[0].clone()),
-                _ => None,
-            };
-            out.push((rel_ficheiro.clone(), alvo, correcao));
+    let rel_ficheiro = rel_posix(raiz, p);
+    let pasta = match rel_ficheiro.rfind('/') {
+        Some(i) => rel_ficheiro[..i].to_lowercase(),
+        None => ".".to_string(),
+    };
+    let pai = p.parent().unwrap_or(raiz);
+    for alvo in alvos {
+        let chave_base = alvo.split('#').next().unwrap_or("").trim().to_lowercase();
+        let chave = chave_base
+            .strip_suffix(".md")
+            .unwrap_or(&chave_base)
+            .to_string();
+        if chave.is_empty()
+            || caminhos.contains(&chave)
+            || (!chave.contains('/') && stems.contains_key(&chave))
+        {
+            continue;
         }
+        if caminhos.contains(&normpath(&juntar(&pasta, &chave))) {
+            continue;
+        }
+        if chave.contains('/') {
+            let sufixo = format!("/{chave}");
+            if caminhos.iter().any(|c| c.ends_with(&sufixo)) {
+                continue;
+            }
+        }
+        let alvo_pre = alvo.split('#').next().unwrap_or("");
+        let alvo_limpo = alvo_pre.trim();
+        let com_md = format!(
+            "{}.md",
+            alvo_limpo.strip_suffix(".md").unwrap_or(alvo_limpo)
+        );
+        if raiz.join(alvo).exists()
+            || raiz.join(&com_md).exists()
+            || pai.join(alvo_pre).exists()
+            || alvo.contains('{')
+            || alvo.contains('<')
+            || alvo.ends_with("...")
+            || alvo.ends_with("nome")
+        {
+            continue;
+        }
+        let ultimo = chave.rsplit('/').next().unwrap_or(&chave);
+        let correcao = match stems.get(ultimo) {
+            Some(c) if c.len() == 1 && chave.contains('/') => Some(c[0].clone()),
+            _ => None,
+        };
+        out.push((rel_ficheiro.clone(), alvo.clone(), correcao));
     }
     out
 }
@@ -390,6 +517,43 @@ mod tests {
         assert_eq!(formatar(&p, true), "[[\"a.md\", \"x\", \"y/x\"]]\n");
         assert_eq!(formatar(&p, false), "a.md\tx\ty/x\n");
         assert_eq!(formatar(&[], true), "[]\n");
+    }
+
+    #[test]
+    fn cache_hit_repetido_e_invalidacao_por_tamanho() {
+        let d = vault(&[("a.md", "@(nada)@")]);
+        let cache = tempfile::tempdir().unwrap();
+        let r1 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        assert_eq!(r1, vec![("a.md".into(), "nada".into(), None)]);
+        assert!(fs::read_dir(cache.path()).unwrap().count() > 0);
+        let r2 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        assert_eq!(r1, r2);
+        let file = cache_file_em(cache.path(), d.path());
+        let mtime_antes = fs::metadata(&file).unwrap().modified().unwrap();
+        let r3 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        assert_eq!(r1, r3);
+        let mtime_depois = fs::metadata(&file).unwrap().modified().unwrap();
+        assert_eq!(mtime_antes, mtime_depois, "cache reescrito sem alterações");
+        fs::write(d.path().join("a.md"), "[[nada]] [[outro]]").unwrap();
+        let r4 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        assert_eq!(r4.len(), 2);
+    }
+
+    #[test]
+    fn cache_invalidacao_por_mtime_com_tamanho_igual() {
+        use std::time::{Duration, SystemTime};
+        let d = vault(&[("a.md", "@(aaa)@")]);
+        let cache = tempfile::tempdir().unwrap();
+        let r1 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        assert_eq!(r1, vec![("a.md".into(), "aaa".into(), None)]);
+        let p = d.path().join("a.md");
+        fs::write(&p, "[[bbb]]").unwrap();
+        let futuro = SystemTime::now() + Duration::from_secs(5);
+        let f = fs::OpenOptions::new().write(true).open(&p).unwrap();
+        f.set_times(fs::FileTimes::new().set_modified(futuro))
+            .unwrap();
+        let r2 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        assert_eq!(r2, vec![("a.md".into(), "bbb".into(), None)]);
     }
 
     #[test]

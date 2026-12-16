@@ -97,7 +97,10 @@ fn kf_bin() -> String {
         .unwrap_or_else(|| "kf".into())
 }
 
-fn dispatch_in_process(args: &[String], env: Option<(&str, &str)>) -> Option<(i32, String, String)> {
+fn dispatch_in_process(
+    args: &[String],
+    env: Option<(&str, &str)>,
+) -> Option<(i32, String, String)> {
     match args.first().map(|s| s.as_str())? {
         "context-budget" => {
             let (out, rc) = kf_core::context_budget::run(|k| match env {
