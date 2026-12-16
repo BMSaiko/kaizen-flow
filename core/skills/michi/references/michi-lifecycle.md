@@ -1,10 +1,12 @@
 # michi — Document Lifecycle
 
+Movido de `SKILL.md`; texto integral.
+
 ## Document Lifecycle Management
 
-DR/DP/SP vivem em `knowledge/projects/heimdall/<project>/{dr,dp,sp}/{TODO,Doing,Done}/` e movem-se TODO → Doing → Done. O campo `status`/`updated` do frontmatter acompanha a pasta. O arranque do michi move o SP para Doing em `master` (commit + push) antes de criar a worktree: passo obrigatório (`kf sp-move --start` no checkout principal), para que os SPs em Doing sejam visíveis em `master`.
+DR/DP/SP vivem em `knowledge/projects/{{agentSlug}}/<project>/{dr,dp,sp}/{TODO,Doing,Done}/` e movem-se TODO → Doing → Done. O campo `status`/`updated` do frontmatter acompanha a pasta. O arranque do michi move o SP para Doing em `master` (commit + push) antes de criar a worktree: passo obrigatório (`kf sp-move --start` no checkout principal), para que os SPs em Doing sejam visíveis em `master`.
 
-SP:
+SP (scripts em `scripts/`, correr com `python -I`):
 - `kf sp-list [--project P] [--status todo|doing] [--all]` — listar SPs pendentes.
 - `kf sp-move [--project P] <slug> doing` — ao iniciar a execução; `done` ao concluir.
 - `kf sp-validate <ficheiro...>` — validar o contrato das 8 secções.
