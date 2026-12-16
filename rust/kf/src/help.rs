@@ -34,7 +34,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-forbidden", "sp", "Check a command against the forbidden-command list", "kf sp-forbidden COMMAND"),
     e("sp-execucao", "sp", "Set or read the execution mode of a parent SP", "kf sp-execucao SLUG [sequencial|paralelo]"),
     e("sp-provas", "sp", "List the proofs recorded for an SP", "kf sp-provas SLUG"),
-    e("sp-prova", "sp", "Record a proof (command and result) for an SP phase", "kf sp-prova SLUG --fase F -- CMD..."),
+    e("sp-prova", "sp", "Record a proof file for an SP (copies bytes into sp/proofs/)", "kf sp-prova NOME --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar]"),
     e("sp-report", "sp", "Build the final report of an SP from gates and git", "kf sp-report SLUG"),
     e("sp-journal", "sp", "Record phase events in the SP journal (inicio, fim, revertido, skip)", "kf sp-journal (inicio|fim) --slug S --fase F --passo P | kf sp-journal skip --slug S --fase F --motivo M"),
     e("fase-check", "sp", "List the mandatory michi phases still missing for an SP", "kf fase-check --slug S [--raiz DIR]"),
