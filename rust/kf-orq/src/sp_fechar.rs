@@ -443,6 +443,11 @@ fn run_fast(dir: &Path) -> (i32, String) {
     }
 }
 
+fn ler_sp(path: &Path) -> Result<String, String> {
+    std::fs::read_to_string(path)
+        .map_err(|e| format!("falha ao ler SP {}: {e}", path.display()))
+}
+
 fn verify(
     sp: &Sp,
     slug: &str,
@@ -450,7 +455,7 @@ fn verify(
     waiver: Option<&str>,
     dir: &Path,
 ) -> Result<Vec<String>, (i32, Vec<String>)> {
-    let text = std::fs::read_to_string(&sp.path).unwrap_or_default();
+    let text = ler_sp(&sp.path).map_err(|e| (2, vec![e]))?;
     let declared = front_value(&text, "repo");
     let gates = in_repo(
         parse_run_gates(&text),
@@ -573,15 +578,15 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
     }
     let slug = sp.slug.clone();
     if !o.sem_fases {
-        let michi =
-            kf_sp::fases::michi_de_texto(&std::fs::read_to_string(&sp.path).unwrap_or_default());
-        let journal = kf_sp::fases::journal_para(root, Some(&o.commit_dir), &slug);
-        let falta = match &journal {
-            Some(p) => kf_sp::fases::missing_em_journal(p, &michi),
-            None => kf_sp::fases::required_for(&michi)
+        let michi = kf_sp::fases::michi_de_texto(&ler_sp(&sp.path)?);
+        let journals = kf_sp::fases::journals_para(root, Some(&o.commit_dir), &slug);
+        let falta = if journals.is_empty() {
+            kf_sp::fases::required_for(&michi)
                 .into_iter()
                 .map(String::from)
-                .collect(),
+                .collect()
+        } else {
+            kf_sp::fases::missing_em_journals(&journals, &michi)
         };
         if !falta.is_empty() {
             return Ok((
@@ -764,6 +769,19 @@ mod subject_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_sp_is_reported_not_defaulted() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("sp.md");
+        std::fs::write(&f, "---\nslug: s\nmichi_modelo: simples\n---\n").unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let e = ler_sp(&f).unwrap_err();
+        assert!(e.contains("sp.md"), "erro nomeia o ficheiro: {e}");
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+    }
 
     fn git(repo: &Path, args: &[&str]) {
         let out = Command::new("git")

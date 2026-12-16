@@ -1,6 +1,6 @@
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::{self, Event};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub const CANONICAL: [&str; 12] = [
@@ -35,9 +35,9 @@ pub fn michi_de_texto(text: &str) -> String {
     head.lines()
         .find_map(|l| l.strip_prefix("michi_modelo:"))
         .and_then(|v| v.split_whitespace().next())
+        .map(|v| v.trim_matches(|c| c == '"' || c == '\'').to_lowercase())
         .filter(|v| !v.is_empty())
-        .unwrap_or("default")
-        .to_string()
+        .unwrap_or_else(|| "default".to_string())
 }
 
 pub fn michi_do_sp(slug: &str) -> String {
@@ -56,22 +56,17 @@ pub fn michi_em_arquivo(path: &Path) -> String {
 }
 
 fn satisfied(events: &[Event]) -> HashSet<String> {
-    let mut done: HashSet<String> = HashSet::new();
+    let mut last: HashMap<(String, String), String> = HashMap::new();
     for e in events {
-        match e.event.as_str() {
-            "fim" | "skip" => {
-                done.insert(e.phase.clone());
-            }
-            "revertido" => {
-                done.remove(&e.phase);
-            }
-            _ => {}
-        }
+        last.insert((e.phase.clone(), e.step.clone()), e.event.clone());
     }
-    done
+    last.into_iter()
+        .filter(|(_, ev)| ev == "fim" || ev == "skip")
+        .map(|((fase, _), _)| fase)
+        .collect()
 }
 
-pub fn journal_para(root: &Path, extra: Option<&Path>, slug: &str) -> Option<PathBuf> {
+pub fn journals_para(root: &Path, extra: Option<&Path>, slug: &str) -> Vec<PathBuf> {
     let mut roots = vec![root.to_path_buf()];
     if let Some(e) = extra {
         if !roots.contains(&e.to_path_buf()) {
@@ -91,7 +86,12 @@ pub fn journal_para(root: &Path, extra: Option<&Path>, slug: &str) -> Option<Pat
     roots
         .iter()
         .map(|r| sp_journal::paths(r, slug).1)
-        .find(|p| p.exists())
+        .filter(|p| p.exists())
+        .collect()
+}
+
+pub fn journal_para(root: &Path, extra: Option<&Path>, slug: &str) -> Option<PathBuf> {
+    journals_para(root, extra, slug).into_iter().next()
 }
 
 fn eventos_de_journal(journal: &Path) -> Vec<Event> {
@@ -102,7 +102,15 @@ fn eventos_de_journal(journal: &Path) -> Vec<Event> {
 }
 
 pub fn missing_em_journal(journal: &Path, michi: &str) -> Vec<String> {
-    let done = satisfied(&eventos_de_journal(journal));
+    missing_em_journals(&[journal.to_path_buf()], michi)
+}
+
+pub fn missing_em_journals(journals: &[PathBuf], michi: &str) -> Vec<String> {
+    let mut events = Vec::new();
+    for p in journals {
+        events.extend(eventos_de_journal(p));
+    }
+    let done = satisfied(&events);
     required_for(michi)
         .into_iter()
         .filter(|p| !done.contains(*p))
@@ -116,7 +124,11 @@ pub fn missing(root: &Path, slug: &str, michi: &str) -> Vec<String> {
 
 pub fn order_error(root: &Path, slug: &str, michi: &str, fase: &str, passo: &str) -> Option<String> {
     let idx = CANONICAL.iter().position(|p| *p == fase)?;
-    let done = satisfied(&eventos_de_journal(&sp_journal::paths(root, slug).1));
+    let mut events = Vec::new();
+    for p in journals_para(root, None, slug) {
+        events.extend(eventos_de_journal(&p));
+    }
+    let done = satisfied(&events);
     let falta = required_for(michi).into_iter().find(|p| {
         CANONICAL.iter().position(|q| q == p).is_some_and(|pi| pi < idx) && !done.contains(*p)
     })?;
@@ -150,15 +162,26 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         Err(e) => return (String::new(), format!("{USAGE}kf fase-check: error: {e}\n"), 2),
     };
     let slug = a.get("slug").unwrap_or_default();
+    if !crate::sp_resume::valid_slug(slug) {
+        return (
+            String::new(),
+            format!(
+                "{USAGE}kf fase-check: slug inválido «{slug}» (o slug é um nome de ficheiro, sem /, \\ nem :)\n"
+            ),
+            2,
+        );
+    }
     let root: PathBuf = a
         .get("raiz")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     let michi = michi_do_sp(slug);
     let req = required_for(&michi);
-    let falta = match journal_para(&root, None, slug) {
-        Some(p) => missing_em_journal(&p, &michi),
-        None => req.iter().map(|p| p.to_string()).collect(),
+    let journals = journals_para(&root, None, slug);
+    let falta = if journals.is_empty() {
+        req.iter().map(|p| p.to_string()).collect()
+    } else {
+        missing_em_journals(&journals, &michi)
     };
     if falta.is_empty() {
         return (

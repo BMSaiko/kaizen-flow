@@ -1,4 +1,4 @@
-use kf_sp::fases::{required_for, run, missing, order_error, CANONICAL};
+use kf_sp::fases::{michi_de_texto, required_for, run, missing, order_error, CANONICAL};
 use kf_sp::sp_journal::{begin, finish, paths, reverted, skip};
 use std::path::{Path, PathBuf};
 
@@ -258,6 +258,139 @@ fn revertido_anula_fim_para_missing_e_ordem() {
     assert!(err.contains("dr"), "{err}");
     skip(&d, "s", "dr", "p1", "refeito").unwrap();
     assert!(!missing(&d, "s", "default").contains(&"dr".to_string()));
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let ok = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok, "git {args:?}");
+}
+
+#[test]
+fn order_error_consistente_entre_roots() {
+    let d = tmp("ordem-roots");
+    git(&d, &["init", "-b", "master"]);
+    git(&d, &["config", "user.email", "t@t"]);
+    git(&d, &["config", "user.name", "t"]);
+    std::fs::write(d.join("f.md"), "x").unwrap();
+    git(&d, &["add", "f.md"]);
+    git(&d, &["commit", "-m", "init"]);
+    let wt = d.join("wt");
+    git(&d, &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()]);
+    git(&d, &["config", "sbwt.x.slug", "proj-x-2026-12-14"]);
+    let wt2 = d.join("wt2");
+    git(&d, &["worktree", "add", "-b", "agent/y", wt2.to_str().unwrap()]);
+    git(&d, &["config", "sbwt.y.slug", "proj-y-2026-12-14"]);
+
+    skip(&wt, "proj-x-2026-12-14", "dr", "p1", "teste").unwrap();
+    let root_main = d.to_string_lossy().into_owned();
+    let (_, err, rc) = run_journal(&[
+        "inicio",
+        "--slug",
+        "proj-x-2026-12-14",
+        "--raiz",
+        root_main.as_str(),
+        "--fase",
+        "grill",
+        "--passo",
+        "p1",
+    ]);
+    assert_eq!(rc, 0, "skip no journal da worktree é visto a partir do main: {err}");
+    let (out, _, rc2) = run_fase_check(&[
+        "--slug",
+        "proj-x-2026-12-14",
+        "--raiz",
+        root_main.as_str(),
+    ]);
+    assert!(!out.contains("dr"), "fase-check concorda com inicio: {out}");
+    assert_ne!(rc2, 0);
+
+    skip(&d, "proj-y-2026-12-14", "dr", "p1", "teste").unwrap();
+    let root_wt = wt2.to_string_lossy().into_owned();
+    let (_, err2, rc3) = run_journal(&[
+        "inicio",
+        "--slug",
+        "proj-y-2026-12-14",
+        "--raiz",
+        root_wt.as_str(),
+        "--fase",
+        "grill",
+        "--passo",
+        "p1",
+    ]);
+    assert_eq!(rc3, 0, "skip no journal do main é visto a partir da worktree: {err2}");
+}
+
+#[test]
+fn revertido_de_um_passo_nao_anula_outro_passo_da_fase() {
+    let d = tmp("revertido-passo");
+    skip_all_before(&d, "s", "da");
+    begin(&d, "s", "da", "p1", true).unwrap();
+    finish(&d, "s", "da", "p1").unwrap();
+    begin(&d, "s", "da", "p2", true).unwrap();
+    reverted(&d, "s", "da", "p2").unwrap();
+    assert!(
+        !missing(&d, "s", "default").contains(&"da".to_string()),
+        "da satisfeita pelo passo p1 mesmo com p2 revertido"
+    );
+}
+
+#[test]
+fn begin_independente_da_pasta_central() {
+    let d = tmp("begin-indep");
+    let central = d.join("central");
+    std::fs::create_dir_all(central.join("proj/Doing")).unwrap();
+    std::fs::write(
+        central.join("proj/Doing/s-indep.md"),
+        "---\nslug: s-indep\nmichi_modelo: simples\n---\n",
+    )
+    .unwrap();
+    std::env::set_var("KF_SP_ROOT", &central);
+    begin(&d, "s-indep", "dp", "p1", true)
+        .expect("simples da central: dp sem dr/grill anteriores");
+    let vazio = d.join("vazio");
+    std::fs::create_dir_all(&vazio).unwrap();
+    std::env::set_var("KF_SP_ROOT", &vazio);
+    let err = begin(&d, "s", "da", "p1", true).unwrap_err();
+    assert!(err.contains("dr"), "root vazia: default exige dr: {err}");
+}
+
+#[test]
+fn skip_recusa_fase_nao_canonica() {
+    let d = tmp("skip-typo");
+    let root = d.to_string_lossy().into_owned();
+    let (_, err, rc) = run_journal(&[
+        "skip",
+        "--slug",
+        "s",
+        "--raiz",
+        root.as_str(),
+        "--fase",
+        "gril",
+        "--motivo",
+        "typo",
+    ]);
+    assert_ne!(rc, 0);
+    assert!(err.contains("gril") || err.contains("canónica"), "{err}");
+    assert!(!paths(&d, "s").1.exists());
+}
+
+#[test]
+fn michi_de_texto_ignora_aspas_e_maiusculas() {
+    assert_eq!(michi_de_texto("---\nmichi_modelo: \"simples\"\n---\n"), "simples");
+    assert_eq!(michi_de_texto("---\nmichi_modelo: 'Simples'\n---\n"), "simples");
+    assert_eq!(michi_de_texto("---\nmichi_modelo: SIMPLES\n---\n"), "simples");
+}
+
+#[test]
+fn cli_fase_check_slug_invalido_rc_2() {
+    let (_, err, rc) = run_fase_check(&["--slug", "../x"]);
+    assert_eq!(rc, 2);
+    assert!(err.contains("slug") || err.contains("../x"), "{err}");
 }
 
 #[test]

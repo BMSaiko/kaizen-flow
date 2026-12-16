@@ -294,6 +294,12 @@ pub fn reverted(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), 
 }
 
 pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> Result<(), String> {
+    if !crate::fases::CANONICAL.contains(&phase) {
+        return Err(format!(
+            "fase '{phase}' não é canónica; fases válidas: {}",
+            crate::fases::CANONICAL.join(", ")
+        ));
+    }
     append(root, slug, phase, step, "skip", true, Some(motivo))?;
     write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
 }
