@@ -181,6 +181,28 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
     assert_eq!(rc, 0, "sp-estado falhou: {e}");
     master_limpo(&c);
 
+    let rc = kf_vault::cmd::sp_handoff::run(&[
+        "--resolve".to_string(),
+        "proj-filho-2026-12-16".to_string(),
+    ]);
+    assert_eq!(rc, 0, "sp-handoff falhou");
+    let agent = kf_orq::sp_progresso::worktree_agent(&c.wt);
+    let claims = kf_orq::sp_progresso::agent_claims(&c.wt, agent.as_deref());
+    let sp_root = kf_vault::cmd::sp_handoff::sp_root_for(agent.as_deref(), &c.wt);
+    let resolvido = kf_orq::sp_progresso::resolve(
+        &sp_root,
+        Some("proj-filho-2026-12-16"),
+        claims.as_ref(),
+        agent.as_deref(),
+    )
+    .unwrap();
+    assert!(
+        resolvido.starts_with(&c.wt),
+        "sp-handoff resolveu fora da worktree: {}",
+        resolvido.display()
+    );
+    master_limpo(&c);
+
     let sp_path = c.wt.join("sps/proj/Doing/proj-filho-2026-12-16.md");
     let sp_texto = std::fs::read_to_string(&sp_path).unwrap();
     let sp_texto = sp_texto.replace(
