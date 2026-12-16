@@ -13,6 +13,13 @@ AVISO: a worktree está 3 commit(s) atrás de master; o diff pode mostrar remoç
 - proof a
 - proof b
 
+## Deliverables
+    | deliverable | evidência | estado |
+    |---|---|---|
+    | <preencher> | <caminho/output de comando> | PENDING |
+
+    Dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede marcar Done (dono: `michi/references/michi-gates.md` §Fase 5).
+
 ## Dificuldades
 - Reflect da: cause y
 - Reflect dp: cause x

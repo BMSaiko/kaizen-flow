@@ -216,6 +216,8 @@ pub fn generate(
             bullets(&verified, "sem gates no frontmatter")
         ),
         format!("## Provas\n{}", bullets(&proofs, "sem `## Prova` no SP")),
+        "## Deliverables\n    | deliverable | evidência | estado |\n    |---|---|---|\n    | <preencher> | <caminho/output de comando> | PENDING |\n\n    Dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede marcar Done (dono: `michi/references/michi-gates.md` §Fase 5)."
+            .to_string(),
         format!("## Dificuldades\n{hard}"),
         format!("## Em aberto\n{}", bullets(&open, "nada")),
     ];
@@ -526,11 +528,13 @@ mod tests {
             "## Alterado",
             "## Verificado",
             "## Provas",
+            "## Deliverables",
             "## Dificuldades",
             "## Em aberto",
         ] {
             assert!(r.contains(h), "{h}");
         }
+        assert!(r.contains("| <preencher> | <caminho/output de comando> | PENDING |"));
         assert!(r.contains("- sem diff contra a base"));
         assert!(r.contains("`true` rc=não corrido"));
         assert!(r.contains("- one") && !r.contains("- two"));
