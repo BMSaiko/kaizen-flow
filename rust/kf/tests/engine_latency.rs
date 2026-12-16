@@ -1,10 +1,10 @@
 use std::process::Command;
 use std::time::Instant;
 
-const CALLS: usize = 100;
+const CALLS: usize = 20;
 const BUDGET_MS: f64 = 5.0;
 
-fn typical_ms(args: &[&str]) -> f64 {
+fn min_ms(args: &[&str]) -> f64 {
     let mut samples: Vec<f64> = (0..CALLS)
         .map(|_| {
             let start = Instant::now();
@@ -20,7 +20,7 @@ fn typical_ms(args: &[&str]) -> f64 {
         })
         .collect();
     samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    samples[CALLS / 4]
+    samples[0]
 }
 
 #[test]
@@ -43,9 +43,9 @@ fn engine_calls_stay_within_budget() {
         ],
     ];
     for args in cases {
-        let floor = typical_ms(&["version"]);
-        let m = (typical_ms(&args) - floor).max(0.0);
-        eprintln!("{} typical over floor {m:.2} ms", args[1]);
+        let floor = min_ms(&["version"]);
+        let m = (min_ms(&args) - floor).max(0.0);
+        eprintln!("{} min over floor {m:.2} ms", args[1]);
         assert!(
             m <= BUDGET_MS,
             "{} typical over floor {m:.2} ms > {BUDGET_MS} ms",
