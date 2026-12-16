@@ -16,3 +16,7 @@ kf-ligados = { path = "../kf-ligados" }
 kf-link = { path = "../kf-link" }
 kf-core = { path = "../kf-core" }
 kf-wt = { path = "../kf-wt" }
+
+[dev-dependencies]
+tempfile = "3"
+kf-test = { path = "../kf-test" }

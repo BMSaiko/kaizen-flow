@@ -24,16 +24,16 @@ pub fn sanitize(text: &str) -> String {
 }
 
 fn strip_trailing_date(slug: &str) -> String {
-    let b = slug.as_bytes();
-    if b.len() >= 10 {
-        let t = &b[b.len() - 10..];
-        let ok = t.iter().enumerate().all(|(i, c)| match i {
-            4 | 7 => *c == b'-',
+    let chars: Vec<char> = slug.chars().collect();
+    let n = chars.len();
+    if n >= 10 {
+        let ok = chars[n - 10..].iter().enumerate().all(|(i, c)| match i {
+            4 | 7 => *c == '-',
             _ => c.is_ascii_digit(),
         });
         if ok {
-            let head = &slug[..slug.len() - 10];
-            return head.strip_suffix('-').unwrap_or(head).to_string();
+            let head: String = chars[..n - 10].iter().collect();
+            return head.strip_suffix('-').unwrap_or(&head).to_string();
         }
     }
     slug.to_string()
@@ -172,6 +172,14 @@ mod tests {
             sanitize("renomear-sessao-tab-ao-arrancar-2026-10-26.md"),
             "renomear-sessao-tab-ao-arrancar"
         );
+    }
+
+    #[test]
+    fn strip_trailing_date_handles_non_ascii_without_panic() {
+        assert_eq!(strip_trailing_date("sess-2026-10-26"), "sess");
+        assert_eq!(strip_trailing_date("sedução-2026-10-26"), "sedução");
+        assert_eq!(strip_trailing_date("xããããã"), "xããããã");
+        assert_eq!(strip_trailing_date("sedução"), "sedução");
     }
 
     #[test]

@@ -10,7 +10,7 @@ const PROJECT = "demo";
 
 // corre um comando no projeto de exemplo; falha (exceção) se o rc não for 0
 function run(cmd, args, cwd, label, okRcs = [0]) {
-  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", env: { ...process.env, KF_BIN: findBinary() || "" } });
+  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", env: { ...process.env, KF_BIN: findBinary() || "", KF_SP_ROOT: path.join(cwd, "_sp_root") } });
   if (!okRcs.includes(r.status)) throw new Error(`${label} falhou (rc ${r.status}): ${(r.stderr || r.stdout || "").trim()}`);
   for (const line of (r.stdout || "").split(/\r?\n/).filter(Boolean)) console.log(`    ${line}`);
   return r.stdout || "";
@@ -32,6 +32,7 @@ function demo(args) {
     init(dir, "claude");
     const sps = path.join(dir, "knowledge", "projects", "kaizen", PROJECT, "sp");
     for (const s of ["TODO", "Doing", "Done"]) fs.mkdirSync(path.join(sps, s), { recursive: true });
+    for (const s of ["TODO", "Doing", "Done"]) fs.mkdirSync(path.join(dir, "_sp_root", PROJECT, s), { recursive: true });
 
     console.log("[sp-new] um SP (super prompt = user story) nasce em TODO com um gate verificável");
     const out = kfRun(["sp-new", "--project", PROJECT, "--slug", "ola", "--priority", "P3", "--gate", "node --version"], "sp-new");

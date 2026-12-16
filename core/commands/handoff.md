@@ -1,5 +1,5 @@
 ---
-description: Passar uma conversa livre (sem SP) para uma sessão nova: escreve um handoff efémero no vault, faz /clear e a sessão nova lê-o e apaga-o
+description: Passar uma conversa livre (sem SP) para uma sessão nova: escreve um handoff efémero no vault, faz /new e a sessão nova lê-o e apaga-o
 version: 1.1.0
 ---
 Para conversas sem SP (qual usar: `handoff-launch.md` §Qual usar). Passos, por esta ordem (português europeu). Núcleo comum (corpo, `--launch`, modo automático): `handoff-launch.md` do vault, se existir.
@@ -12,8 +12,8 @@ Para conversas sem SP (qual usar: `handoff-launch.md` §Qual usar). Passos, por 
    Continua a conversa anterior: corre `kf handoff --consume "<caminho>"` e segue o Próximo passo.
    ```
 
-4. Lançar: núcleo comum com `<script>` = `kf handoff` e `<alvo>` = o caminho. O script escreve `/clear` e depois o prompt acima.
+4. Lançar: núcleo comum com `<script>` = `kf handoff` e `<alvo>` = o caminho. O script escreve `/new` e depois o prompt acima.
 
 A sessão nova corre `kf handoff --consume <caminho>`, que imprime o handoff e só depois o apaga, e a seguir `kf tab-title <slug>` (slug do ficheiro, sem data/hora). Nunca apagar o ficheiro à mão antes disso; o ficheiro é efémero: não o incluir em commits.
 
-**No pi**: `--agent pi` (defeito num painel pi) escreve `/new` em vez de `/clear`; o prompt de continuação (com `--consume`) é o mesmo.
+**No pi**: `--agent pi` (defeito num painel pi) escreve `/new`; o prompt de continuação (com `--consume`) é o mesmo.

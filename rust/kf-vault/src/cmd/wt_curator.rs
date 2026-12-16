@@ -150,11 +150,21 @@ fn clean(repo: &Path, slug: &str) -> R<String> {
     Ok(stdout)
 }
 
-fn cfg(root: &Path, chave: &str) -> String {
-    git_ok(root, &["config", "--get", chave])
-        .1
-        .trim()
-        .to_string()
+fn sbwt_map(root: &Path) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let (rc, texto, _) = exec_git(root, &["config", "--get-regexp", r"^sbwt\."]);
+    if rc == 0 {
+        for linha in texto.lines() {
+            if let Some((chave, valor)) = linha.split_once(' ') {
+                out.insert(chave.to_string(), valor.to_string());
+            }
+        }
+    }
+    out
+}
+
+fn cfg(sbwt: &HashMap<String, String>, chave: &str) -> String {
+    sbwt.get(chave).cloned().unwrap_or_default()
 }
 
 fn base_valida(root: &Path, base: &str) -> R<String> {
@@ -226,11 +236,12 @@ fn worktree_linha(
     root: &Path,
     r: &ReportRow,
     sps_root: &HashMap<String, String>,
+    sbwt: &HashMap<String, String>,
     dias: f64,
 ) -> Linha {
     let name = r.slug.clone();
     let branch = format!("agent/{name}");
-    let slug = cfg(root, &format!("sbwt.{name}.slug"));
+    let slug = cfg(sbwt, &format!("sbwt.{name}.slug"));
     let mut estado = if !slug.is_empty() {
         sps_root.get(&slug).cloned()
     } else {
@@ -295,18 +306,25 @@ fn linha_orfa(name: &str, ramo: &str, acao: &str, motivo: String) -> Linha {
     }
 }
 
-fn orfao(root: &Path, ramo: &str, fundidos_head: &HashSet<String>, head: &str) -> Linha {
+fn orfao(
+    root: &Path,
+    ramo: &str,
+    fundidos_head: &HashSet<String>,
+    head: &str,
+    sbwt: &HashMap<String, String>,
+    bases: &HashMap<String, R<String>>,
+) -> Linha {
     let name = ramo.strip_prefix("agent/").unwrap_or(ramo).to_string();
-    let c = cfg(root, &format!("sbwt.{name}.base"));
+    let c = cfg(sbwt, &format!("sbwt.{name}.base"));
     let (base, fundido) = if c.is_empty() {
         (head.to_string(), fundidos_head.contains(ramo))
     } else {
-        match base_valida(root, &c) {
-            Ok(b) => {
-                let (ok, _) = git_ok(root, &["merge-base", "--is-ancestor", ramo, &b]);
-                (b, ok)
+        match bases.get(&c) {
+            Some(Ok(b)) => {
+                let (ok, _) = git_ok(root, &["merge-base", "--is-ancestor", ramo, b]);
+                (b.clone(), ok)
             }
-            Err(_) => (c, false),
+            _ => (c, false),
         }
     };
     if fundido {
@@ -361,7 +379,7 @@ where
     })
 }
 
-fn orfaos(root: &Path, vistos: &HashSet<String>) -> R<Vec<Linha>> {
+fn orfaos(root: &Path, vistos: &HashSet<String>, sbwt: &HashMap<String, String>) -> R<Vec<Linha>> {
     let ramos: Vec<String> = git(
         root,
         &["branch", "--list", "agent/*", "--format=%(refname:short)"],
@@ -388,22 +406,33 @@ fn orfaos(root: &Path, vistos: &HashSet<String>) -> R<Vec<Linha>> {
     .lines()
     .map(|l| l.trim().to_string())
     .collect();
-    Ok(paralelo(&ramos, |r| orfao(root, r, &fundidos, &head)))
+    let mut bases: HashMap<String, R<String>> = HashMap::new();
+    for (_chave, valor) in sbwt {
+        if _chave.ends_with(".base") && !bases.contains_key(valor.as_str()) {
+            bases.insert(valor.clone(), base_valida(root, valor));
+        }
+    }
+    Ok(paralelo(&ramos, |r| {
+        orfao(root, r, &fundidos, &head, sbwt, &bases)
+    }))
 }
 
 pub fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<Linha>> {
     let root = main_root(repo)?;
     let sps_root = sps(&root);
+    let sbwt = sbwt_map(&root);
     let rows = report(repo, atual)?;
-    let linhas: Vec<Linha> = paralelo(&rows, |r| worktree_linha(&root, r, &sps_root, dias as f64));
+    let linhas: Vec<Linha> = paralelo(&rows, |r| {
+        worktree_linha(&root, r, &sps_root, &sbwt, dias as f64)
+    });
     let vistos: HashSet<String> = linhas.iter().map(|l| l.branch.clone()).collect();
     let mut out = linhas;
-    out.extend(orfaos(&root, &vistos)?);
+    out.extend(orfaos(&root, &vistos, &sbwt)?);
     Ok(out)
 }
 
 fn is_vault(root: &Path) -> bool {
-    root.join("scripts").join("sb-agent.py").exists()
+    root.join("scripts").join("sb.py").exists()
 }
 
 fn ramo_principal_ok(root: &Path) -> (bool, String) {

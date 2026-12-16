@@ -1,5 +1,4 @@
 use crate::gates::{forbidden, problems, Gate};
-use crate::sp_list::collect;
 use chrono::NaiveDate;
 use std::path::{Path, PathBuf};
 
@@ -66,6 +65,7 @@ pub struct NewSp {
     pub programa: bool,
     pub ui: bool,
     pub origem: Option<String>,
+    pub central: Option<PathBuf>,
 }
 
 impl NewSp {
@@ -92,6 +92,7 @@ impl NewSp {
             programa: false,
             ui: false,
             origem: None,
+            central: None,
         }
     }
 }
@@ -106,7 +107,14 @@ fn multiline(s: &str) -> bool {
     s.contains('\n') || s.contains('\r')
 }
 
-pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str) -> Res<()> {
+pub fn check(
+    root: &Path,
+    project: &str,
+    slug: &str,
+    priority: &str,
+    modo: &str,
+    central: bool,
+) -> Res<()> {
     if !slug_ok(slug) {
         return Err(format!(
             "slug inválido '{slug}' (minúsculas, dígitos e hífens)"
@@ -118,14 +126,17 @@ pub fn check(root: &Path, project: &str, slug: &str, priority: &str, modo: &str)
     if !["auto", "manual"].contains(&modo) {
         return Err(format!("modo inválido '{modo}' (auto|manual)"));
     }
-    if !root.join(project).is_dir() {
+    if !root.join(project).is_dir()
+        && !(central
+            && (crate::sp_resolve::sp_root().join(project).is_dir()
+                || kf_wt::gates_repo::gates_repo(project, "").is_some()))
+    {
         return Err(format!(
             "projeto '{project}' não existe em {}",
             root.display()
         ));
     }
-    let mut avisos = String::new();
-    if collect(root, true, &mut avisos)
+    if crate::sp_resolve::central_sps()
         .iter()
         .any(|s| s.slug == slug && s.project == project)
     {
@@ -291,7 +302,14 @@ fn corpo(slug: &str, today: &str, decisoes: &[String], ui: bool) -> Vec<String> 
 }
 
 pub fn create(n: &NewSp) -> Res<PathBuf> {
-    check(&n.root, &n.project, &n.slug, &n.priority, &n.modo)?;
+    check(
+        &n.root,
+        &n.project,
+        &n.slug,
+        &n.priority,
+        &n.modo,
+        n.central.is_some(),
+    )?;
     if !NIVEIS.contains(&n.michi.as_str()) {
         return Err(format!(
             "michi '{}' inválido ({})",
@@ -376,12 +394,11 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     head.extend(listas(&[("depends_on", &n.depends_on)]));
     head.push("---".into());
     head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui));
-    let path = n
-        .root
-        .join(&n.project)
-        .join("sp")
-        .join("TODO")
-        .join(format!("{}.md", n.slug));
+    let todo = match &n.central {
+        Some(dir) => dir.clone(),
+        None => n.root.join(&n.project).join("TODO"),
+    };
+    let path = todo.join(format!("{}.md", n.slug));
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
@@ -390,13 +407,12 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
 }
 
 pub fn check_links(
-    root: &Path,
+    _root: &Path,
     project: &str,
     parent: Option<&str>,
     depends_on: &[String],
 ) -> Res<()> {
-    let mut avisos = String::new();
-    let all = collect(root, true, &mut avisos);
+    let all = crate::sp_resolve::central_sps();
     let known = |s: &str| all.iter().any(|x| x.project == project && x.slug == s);
     for link in parent
         .into_iter()
@@ -420,14 +436,13 @@ pub fn check_links(
 }
 
 pub fn link_parent(
-    root: &Path,
+    _root: &Path,
     project: &str,
     parent: &str,
     slug: &str,
     depends_on: &[String],
 ) -> Res<PathBuf> {
-    let mut avisos = String::new();
-    let all = collect(root, true, &mut avisos);
+    let all = crate::sp_resolve::central_sps();
     let mother = all
         .iter()
         .find(|x| x.project == project && x.slug == parent && x.kind == "program")
@@ -548,7 +563,14 @@ fn validar_filhos(n: &NewSp, children: &Children) -> Res<()> {
         ));
     }
     for name in std::iter::once(n.slug.as_str()).chain(names.iter().copied()) {
-        check(&n.root, &n.project, name, &n.priority, &n.modo)?;
+        check(
+            &n.root,
+            &n.project,
+            name,
+            &n.priority,
+            &n.modo,
+            n.central.is_some(),
+        )?;
     }
     sem_ciclos(children)
 }
@@ -568,6 +590,7 @@ pub fn create_program(
         base.today,
     );
     mother.modo = base.modo.clone();
+    mother.central = base.central.clone();
     mother.auth = base.auth.clone();
     mother.extra = vec!["kind: program".into(), "children:".into()];
     for (name, deps) in children {
@@ -582,6 +605,7 @@ pub fn create_program(
     for (name, deps) in children {
         let mut c = NewSp::new(&base.root, &base.project, name, &base.priority, base.today);
         c.modo = base.modo.clone();
+        c.central = base.central.clone();
         c.auth = base.auth.clone();
         c.gates = base.gates.clone();
         c.parent = Some(base.slug.clone());
@@ -798,14 +822,27 @@ fn date_tail_exact(s: &str) -> bool {
         })
 }
 
+fn modelo_de(repo: &Path) -> Result<String, String> {
+    let d = kf_modelos::load(&repo.join(".claude").join("modelos.json"))
+        .map_err(|_| "desconhecido (FileNotFoundError)".to_string())?;
+    let p = kf_modelos::papel(&d, "sp-autor").map_err(|_| "desconhecido (KeyError)".to_string())?;
+    Ok(p["model"].as_str().unwrap_or("").to_string())
+}
+
+fn modelo_sp_autor_com(repo: &Path, fallback: &Path) -> String {
+    modelo_de(repo)
+        .or_else(|e| {
+            if repo == fallback {
+                Err(e)
+            } else {
+                modelo_de(fallback)
+            }
+        })
+        .unwrap_or_else(|e| e)
+}
+
 fn modelo_sp_autor(repo: &Path) -> String {
-    match kf_modelos::load(&repo.join(".claude").join("modelos.json")) {
-        Ok(d) => match kf_modelos::papel(&d, "sp-autor") {
-            Ok(p) => p["model"].as_str().unwrap_or("").to_string(),
-            Err(_) => "desconhecido (KeyError)".into(),
-        },
-        Err(_) => "desconhecido (FileNotFoundError)".into(),
-    }
+    modelo_sp_autor_com(repo, &crate::sp_resolve::code_root().join("kaizen-flow"))
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
@@ -889,6 +926,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         };
         let mut base = NewSp::new(&root, &c.project, &fs(prog), &priority, today);
         base.modo = c.modo.clone();
+        base.central = Some(crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
         base.auth = auth;
         base.gates = c.gates.clone();
         base.michi = c.michi.clone();
@@ -926,6 +964,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return fail(err, e);
     }
     let mut n = NewSp::new(&root, &c.project, &slug, &priority, today);
+    n.central = Some(crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
     n.parent = parent.clone();
     n.depends_on = deps.clone();
     n.modo = c.modo.clone();
@@ -1046,5 +1085,47 @@ pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
         pr: out.get("pr").cloned(),
         merge: out.get("merge").cloned(),
         restricoes: auth.restricoes.clone(),
+    }
+}
+
+#[cfg(test)]
+mod modelo_tests {
+    use super::*;
+
+    fn repo_com(dir: &Path, model: &str) {
+        let d = dir.join(".claude");
+        std::fs::create_dir_all(&d).unwrap();
+        let j = format!(r#"{{"papeis":{{"sp-autor":{{"model":"{model}"}}}}}}"#);
+        std::fs::write(d.join("modelos.json"), j).unwrap();
+    }
+
+    #[test]
+    fn fallback_quando_projeto_sem_modelos() {
+        let t = tempfile::tempdir().unwrap();
+        let (a, b) = (t.path().join("a"), t.path().join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        repo_com(&b, "m-kf");
+        assert_eq!(modelo_sp_autor_com(&a, &b), "m-kf");
+    }
+
+    #[test]
+    fn aviso_quando_falta_nos_dois() {
+        let t = tempfile::tempdir().unwrap();
+        let (a, b) = (t.path().join("a"), t.path().join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        assert_eq!(
+            modelo_sp_autor_com(&a, &b),
+            "desconhecido (FileNotFoundError)"
+        );
+    }
+
+    #[test]
+    fn projeto_tem_prioridade() {
+        let t = tempfile::tempdir().unwrap();
+        let (a, b) = (t.path().join("a"), t.path().join("b"));
+        repo_com(&a, "m-proj");
+        repo_com(&b, "m-kf");
+        assert_eq!(modelo_sp_autor_com(&a, &b), "m-proj");
     }
 }

@@ -5,7 +5,7 @@ use crate::sp_find::{default_root, find, locate};
 use crate::sp_list::Sp;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: sp-aprovar.py [-h] [--programa] [--rondas RONDAS] [--verificar] [--project PROJECT] slug\n";
+const USAGE: &str = "usage: kf sp-aprovar [-h] [--programa] [--rondas RONDAS] [--verificar] [--project PROJECT] slug\n";
 
 fn read(sp: &Sp) -> Result<String, String> {
     std::fs::read(&sp.path)
@@ -50,7 +50,7 @@ pub fn verify(root: &Path, slug: &str, project: &str) -> (i32, String) {
         return (
             1,
             format!(
-                "{slug}: por aprovar. Correr `kf sp-resumo {slug}`, mostrar o resumo ao user e, com o «sim», `python -I scripts/sp-aprovar.py {slug} --rondas N`"
+                "{slug}: por aprovar. Correr `kf sp-resumo {slug}`, mostrar o resumo ao user e, com o «sim», `kf sp-aprovar {slug} --rondas N`"
             ),
         );
     }
@@ -132,7 +132,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => {
             return (
                 String::new(),
-                format!("{USAGE}sp-aprovar.py: error: {e}\n"),
+                format!("{USAGE}kf sp-aprovar: error: {e}\n"),
                 2,
             )
         }
@@ -145,7 +145,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 return (
                     String::new(),
                     format!(
-                    "{USAGE}sp-aprovar.py: error: argument --rondas: invalid int value: '{v}'\n"
+                    "{USAGE}kf sp-aprovar: error: argument --rondas: invalid int value: '{v}'\n"
                 ),
                     2,
                 )

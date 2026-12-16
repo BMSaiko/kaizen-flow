@@ -9,6 +9,7 @@ const WRITE_TOOLS: [&str; 3] = ["Write", "Edit", "MultiEdit"];
 const BRANCH_PREFIX: &str = "ref: refs/heads/agent/";
 const MODE_VAR: &str = "KF_PHASE_GUARD";
 const LOG_NAME: &str = "phase-guard.log";
+const LOG_VAR: &str = "KF_PHASE_GUARD_LOG";
 
 #[derive(Debug, PartialEq)]
 pub struct Hit {
@@ -105,21 +106,41 @@ pub fn evaluate(payload: &Json) -> Option<Hit> {
     })
 }
 
-fn log_hit(hit: &Hit, mode: &str) {
+fn log_hit(hit: &Hit, mode: &str, log: &Path) {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let path = hit.root.join(".kaizen/estado").join(LOG_NAME);
+    if let Some(parent) = log.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(path)
+        .open(log)
     {
-        let _ = writeln!(f, "{secs}\t{mode}\t{}\t{}", hit.phase, hit.file);
+        let _ = writeln!(
+            f,
+            "{secs}\t{mode}\t{}\t{}\t{}",
+            hit.phase,
+            hit.file,
+            hit.root.display()
+        );
     }
 }
 
+pub fn default_log() -> PathBuf {
+    if let Some(path) = std::env::var_os(LOG_VAR) {
+        return PathBuf::from(path);
+    }
+    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
+    home.join(".local/share/kaizen-flow").join(LOG_NAME)
+}
+
 pub fn handle(mode: &str, text: &str) -> (u8, Option<String>) {
+    handle_to(mode, text, &default_log())
+}
+
+pub fn handle_to(mode: &str, text: &str, log: &Path) -> (u8, Option<String>) {
     if mode == "off" {
         return (0, None);
     }
@@ -130,10 +151,10 @@ pub fn handle(mode: &str, text: &str) -> (u8, Option<String>) {
         return (0, None);
     };
     if mode == "enforce" {
-        log_hit(&hit, "enforce");
+        log_hit(&hit, "enforce", log);
         return (2, Some(hit.message));
     }
-    log_hit(&hit, "shadow");
+    log_hit(&hit, "shadow", log);
     (0, None)
 }
 
@@ -391,7 +412,7 @@ mod resolve {
 #[cfg(test)]
 mod modes {
     use super::fixtures::Repo;
-    use super::handle;
+    use super::handle_to;
 
     const SLUG: &str = "kaizenflow-ordem-fases-enforce-2026-12-10";
     const BRANCH: &str = "kaizenflow-ordem-fases-enforce";
@@ -403,15 +424,22 @@ mod modes {
         )
     }
 
+    fn log_path(repo: &Repo) -> std::path::PathBuf {
+        repo.root.join("durable/phase-guard.log")
+    }
+
+    fn run(repo: &Repo, mode: &str, text: &str) -> (u8, Option<String>) {
+        handle_to(mode, text, &log_path(repo))
+    }
+
     fn log_of(repo: &Repo) -> String {
-        std::fs::read_to_string(repo.root.join(".kaizen/estado/phase-guard.log"))
-            .unwrap_or_default()
+        std::fs::read_to_string(log_path(repo)).unwrap_or_default()
     }
 
     #[test]
     fn enforce_blocks_with_rc_2_and_names_the_phase() {
         let repo = Repo::new("enforce", BRANCH, &[(SLUG, "dp", false)]);
-        let (rc, message) = handle("enforce", &input(&repo, "/r/src/lib.rs"));
+        let (rc, message) = run(&repo, "enforce", &input(&repo, "/r/src/lib.rs"));
         assert_eq!(rc, 2);
         assert!(message.unwrap().contains("phase dp"));
         assert!(log_of(&repo).contains("enforce\tdp\t/r/src/lib.rs"));
@@ -421,7 +449,7 @@ mod modes {
     fn shadow_and_default_log_without_blocking() {
         let repo = Repo::new("shadow", BRANCH, &[(SLUG, "dr", false)]);
         for mode in ["shadow", ""] {
-            assert_eq!(handle(mode, &input(&repo, "/r/src/lib.rs")), (0, None));
+            assert_eq!(run(&repo, mode, &input(&repo, "/r/src/lib.rs")), (0, None));
         }
         assert_eq!(log_of(&repo).matches("shadow\tdr").count(), 2);
     }
@@ -429,16 +457,34 @@ mod modes {
     #[test]
     fn off_and_garbage_input_never_block_or_log() {
         let repo = Repo::new("off", BRANCH, &[(SLUG, "dr", false)]);
-        assert_eq!(handle("off", &input(&repo, "/r/src/lib.rs")), (0, None));
-        assert_eq!(handle("enforce", "{not json"), (0, None));
-        assert_eq!(handle("enforce", ""), (0, None));
+        assert_eq!(run(&repo, "off", &input(&repo, "/r/src/lib.rs")), (0, None));
+        assert_eq!(run(&repo, "enforce", "{not json"), (0, None));
+        assert_eq!(run(&repo, "enforce", ""), (0, None));
         assert!(log_of(&repo).is_empty());
+    }
+
+    #[test]
+    fn log_lives_outside_the_worktree_and_names_its_root() {
+        let repo = Repo::new("durable", BRANCH, &[(SLUG, "dr", false)]);
+        let outside =
+            std::env::temp_dir().join(format!("phase-guard-log-{}.log", std::process::id()));
+        let _ = std::fs::remove_file(&outside);
+        handle_to("shadow", &input(&repo, "/r/src/lib.rs"), &outside);
+        let root = repo.root.display().to_string();
+        drop(repo);
+        let text = std::fs::read_to_string(&outside).unwrap();
+        let _ = std::fs::remove_file(&outside);
+        assert!(text.contains("shadow\tdr\t/r/src/lib.rs\t"));
+        assert!(text.trim_end().ends_with(&root));
     }
 
     #[test]
     fn allowed_writes_leave_no_log_line() {
         let repo = Repo::new("allowed", BRANCH, &[(SLUG, "da", false)]);
-        assert_eq!(handle("enforce", &input(&repo, "/r/src/lib.rs")), (0, None));
+        assert_eq!(
+            run(&repo, "enforce", &input(&repo, "/r/src/lib.rs")),
+            (0, None)
+        );
         assert!(log_of(&repo).is_empty());
     }
 }

@@ -27,7 +27,7 @@ version: 1.0.0
 
 **Ignora:** comentários (menos segredos), `test_*`, `*.test.*`, `*.spec.*`, `tests/`. **Supressão:** `# auditar: ok <motivo>` (ou `//`); sem motivo não suprime. **Baseline:** `.auditar-baseline.json` (lista de `tipo|onde|problema`) ou `--no-baseline`.
 
-**Achados → SPs:** `--criar-sps --project <p> [--prefixo s]` cria um SP P1 por achado em `sp/TODO` (`kf sp-new`).
+**Achados → SPs:** `--criar-sps --project <p> [--prefixo s]` cria um SP P1 por achado em TODO (pasta central) (`kf sp-new`).
 
 **Ciclo corrigir→reauditar (fase 7 do michi):** revisor independente `kf sp-revisor` escreve os achados (`[bloqueante|menor] ficheiro:linha descrição | verificar: …`); depois `kf auditar ciclo <estado.json> --achados <f> [--max 3] [--ficheiros F... --raiz D] [--criar-sps --project P]`. APROVADO rc 0, CORRIGIR rc 1, ESCALAR rc 2 (pedir decisão ao {{userName}}). `skip` das fases 5-7 = decisão do {{userName}}.
 

@@ -11,7 +11,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 fancy-regex = "0.20"
 sha1 = "0.10"
 sha2 = "0.10"
-rustpython-parser = "0.4"
+ruff_python_parser = "0.0.24"
 
 [dev-dependencies]
 tempfile = "3"

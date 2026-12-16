@@ -186,6 +186,16 @@ mod testes {
     }
 
     #[test]
+    fn stop_blocks_through_json_and_post_only_adds_context() {
+        let msgs = vec!["aviso".to_string()];
+        let stop = crate::json::dumps(&saida("stop", &msgs).unwrap(), false);
+        assert!(stop.contains(r#""decision": "block""#), "{stop}");
+        let post = crate::json::dumps(&saida("post", &msgs).unwrap(), false);
+        assert!(!post.contains("block"), "{post}");
+        assert!(saida("stop", &[]).is_none());
+    }
+
+    #[test]
     fn livre_so_com_prompt_parado() {
         assert!(livre(Some("❯ \n Opus · ctx")));
         assert!(!livre(Some("esc to interrupt")));

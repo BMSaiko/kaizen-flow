@@ -13,7 +13,7 @@ const FM_KEYS: [&str; 5] = [
 const FIELDS: [&str; 3] = ["Done when", "Gate", "Risco"];
 const PLACEHOLDER: [&str; 8] = ["", "tbd", "todo", "n/a", "na", "-", "?", "..."];
 
-const USO: &str = "Valida um `_PLAN_*.md` do DP: frontmatter, 2-7 fases, cada fase com Done when, Gate e Risco.\n\nUso:\n  python -I scripts/plan-validate.py <plano.md>          # rc 0 = válido, 1 = erros (um por linha)\n  python -I scripts/plan-validate.py <plano.md> --gates  # imprime os gates como bloco `gates:` do SP\nrc: 0 válido, 1 há erros, 2 número de argumentos errado\n\n";
+const USO: &str = "Valida um `_PLAN_*.md` do DP: frontmatter, 2-7 fases, cada fase com Done when, Gate e Risco.\n\nUso:\n  kf plan-validate <plano.md>          # rc 0 = válido, 1 = erros (um por linha)\n  kf plan-validate <plano.md> --gates  # imprime os gates como bloco `gates:` do SP\nrc: 0 válido, 1 há erros, 2 número de argumentos errado\n\n";
 
 fn re(p: &str) -> Regex {
     Regex::new(p).expect("regex válida")

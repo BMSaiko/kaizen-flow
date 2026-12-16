@@ -11,3 +11,4 @@ regex = "1"
 
 [dev-dependencies]
 tempfile = "3"
+kf-test = { path = "../kf-test" }

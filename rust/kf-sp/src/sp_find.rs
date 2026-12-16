@@ -1,4 +1,4 @@
-use crate::sp_list::{collect, Sp};
+use crate::sp_list::Sp;
 use regex::Regex;
 use std::path::{Path, PathBuf};
 
@@ -69,9 +69,78 @@ pub struct Located {
     pub slug: String,
 }
 
+fn resolve_stubs(sps: &mut [Sp]) {
+    for sp in sps.iter_mut() {
+        if let Some(real) = crate::sp_resolve::stub_real(&sp.path, &sp.status, &sp.slug) {
+            if let Some(fresh) =
+                crate::sp_resolve::sp_from_file(&real, &sp.slug, &sp.status, &sp.project)
+            {
+                *sp = fresh;
+            } else {
+                sp.path = real;
+            }
+        }
+    }
+}
+
+fn mtime(path: &Path) -> std::time::SystemTime {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+}
+
+fn merge_central(sps: &mut Vec<Sp>, central: Vec<Sp>) {
+    for c in central {
+        match sps
+            .iter()
+            .position(|s| s.slug == c.slug && (s.project == c.project || s.path == c.path))
+        {
+            None => sps.push(c),
+            Some(i) => {
+                let existing = &sps[i];
+                let ramo_do_slug = !existing.origin.is_empty()
+                    && crate::sp_preflight::branch_of_sp(
+                        &existing.slug,
+                        Some(existing.origin.trim_start_matches('@')),
+                    );
+                if !ramo_do_slug && mtime(&c.path) > mtime(&existing.path) {
+                    sps[i] = c;
+                }
+            }
+        }
+    }
+}
+
+fn stubs_and_central(mut sps: Vec<Sp>) -> Vec<Sp> {
+    resolve_stubs(&mut sps);
+    merge_central(&mut sps, crate::sp_resolve::central_sps());
+    sps
+}
+
+pub fn collect_with_central_avisos(base: &Path, avisos: &mut String) -> Vec<Sp> {
+    let sps = crate::sp_locations::list_all(base, avisos);
+    stubs_and_central(sps)
+}
+
+pub fn collect_local(base: &Path) -> Vec<Sp> {
+    let mut avisos = String::new();
+    let sps = crate::sp_list::collect(base, true, &mut avisos);
+    stubs_and_central(sps)
+}
+
+pub fn collect_with_central(base: &Path) -> Vec<Sp> {
+    let mut avisos = String::new();
+    collect_with_central_avisos(base, &mut avisos)
+}
+
 pub fn locate(root: &Path, r: &str) -> Located {
-    let mut warnings = String::new();
-    let sps = collect(root, true, &mut warnings);
+    let sps = collect_with_central(root);
+    let slug = crate::sp_resumo::normalize_ref(&sps, r);
+    Located { sps, slug }
+}
+
+pub fn locate_central(r: &str) -> Located {
+    let sps = crate::sp_resolve::central_sps();
     let slug = crate::sp_resumo::normalize_ref(&sps, r);
     Located { sps, slug }
 }

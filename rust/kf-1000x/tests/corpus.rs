@@ -86,6 +86,27 @@ fn changed_exit_code_is_reported() {
 }
 
 #[test]
+fn signal_killed_case_records_rc_minus_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let spec = write_spec(dir.path(), "kill -9 $$");
+    let base = dir.path().join("base.json");
+    let (_, err, rc) = run(&args(&[
+        "corpus",
+        "record",
+        "--bin",
+        "sh",
+        "--spec",
+        &spec,
+        "--out",
+        base.to_str().unwrap(),
+    ]));
+    assert_eq!(rc, 0, "{err}");
+    let text = fs::read_to_string(&base).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(value[0]["rc"], serde_json::json!(-1));
+}
+
+#[test]
 fn timestamps_are_normalized() {
     let dir = tempfile::tempdir().unwrap();
     let first = write_spec(dir.path(), "echo at 2026-01-01T10:00:00");

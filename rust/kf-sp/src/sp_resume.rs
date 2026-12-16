@@ -217,7 +217,7 @@ fn busy_message(slug: &str, owner: &Value) -> String {
         &format!("SP {slug} já está em curso no painel {panel} (pid {pid}{age})"),
         "um SP só admite um dono vivo",
         "intacto",
-        &format!("esperar, ou se o painel já não existe `python -I scripts/sp-resume.py {slug} --unlock` e `kaizen resume {slug}`"),
+        &format!("esperar, ou se o painel já não existe `kf sp-resume {slug} --unlock` e `kf sp-resume {slug}`"),
         "EC-029",
     )
 }
@@ -237,7 +237,7 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
                 &format!("slug inválido «{slug}»"),
                 "o slug é um nome de ficheiro (sem /, \\ nem :)",
                 "nada alterado",
-                "`kaizen resume` sem argumentos lista os SPs interrompidos",
+                "`kf sp-resume` sem argumentos lista os SPs interrompidos",
                 "EC-046",
             ),
         ));
@@ -249,7 +249,7 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
                 &format!("fase inválida «{from}»"),
                 &format!("fases válidas: {}", PHASES.join(", ")),
                 "nada alterado",
-                &format!("`kaizen resume {slug} --from <fase>`"),
+                &format!("`kf sp-resume {slug} --from <fase>`"),
                 "EC-046",
             ),
         ));
@@ -261,9 +261,7 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
                 "--restart e --from não se combinam",
                 "--restart recomeça sempre em grill",
                 "nada alterado",
-                &format!(
-                    "`kaizen resume {slug} --restart` ou `kaizen resume {slug} --from <fase>`"
-                ),
+                &format!("`kf sp-resume {slug} --restart` ou `kf sp-resume {slug} --from <fase>`"),
                 "EC-046",
             ),
         ));
@@ -315,7 +313,7 @@ fn restart_state(root: &Path, slug: &str, confirm: Option<&dyn Fn() -> bool>) ->
                 "--restart não confirmado",
                 "arquivar o estado pede confirmação explícita (EOF vale não)",
                 "nada alterado (EC-001)",
-                &format!("`kaizen resume {slug} --restart --sim`"),
+                &format!("`kf sp-resume {slug} --restart --sim`"),
                 "EC-005",
             ),
         );
@@ -335,7 +333,7 @@ fn restart_state(root: &Path, slug: &str, confirm: Option<&dyn Fn() -> bool>) ->
                 &format!("SP {slug} sem estado a arquivar"),
                 "não há checkpoint nem journal em .kaizen/estado",
                 "nada alterado (EC-001)",
-                "`kaizen resume` lista os SPs com estado",
+                "`kf sp-resume` lista os SPs com estado",
                 "EC-032",
             ),
         ),
@@ -371,7 +369,7 @@ pub fn resume(root: &Path, req: &Request) -> (i32, String) {
                     &format!("SP {slug} em pausa até {resume_at}"),
                     &reason,
                     "checkpoint e journal intactos",
-                    &format!("esperar até {resume_at} (a fila retoma sozinha se o painel estiver vivo) e `kaizen resume {slug}`"),
+                    &format!("esperar até {resume_at} (a fila retoma sozinha se o painel estiver vivo) e `kf sp-resume {slug}`"),
                     &ec,
                 ),
             );
@@ -400,7 +398,7 @@ pub fn resume(root: &Path, req: &Request) -> (i32, String) {
                 &format!("SP {slug} já está em Done"),
                 "um SP fechado não se retoma",
                 "nada alterado (EC-001)",
-                "`kaizen resume` lista os SPs interrompidos",
+                "`kf sp-resume` lista os SPs interrompidos",
                 "EC-046",
             ),
         );
@@ -563,7 +561,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
                 1 => found[0].clone(),
                 _ => {
                     let mut out = String::from(
-                        "vários SPs interrompidos; escolhe um com `kaizen resume <slug>`:\n",
+                        "vários SPs interrompidos; escolhe um com `kf sp-resume <slug>`:\n",
                     );
                     for c in found {
                         out.push_str(&format!("  {c}\n"));
@@ -1119,7 +1117,7 @@ mod tests {
             "EC-016 O quê: SP {SLUG} em pausa até 2026-11-18T15:00:00"
         )));
         assert!(text.contains("Estado guardado: checkpoint e journal intactos"));
-        assert!(text.contains(&format!("kaizen resume {SLUG}")));
+        assert!(text.contains(&format!("kf sp-resume {SLUG}")));
         let late = Request {
             now: Some(at("2026-11-18T15:00:01")),
             panel_root: Some(&panel),

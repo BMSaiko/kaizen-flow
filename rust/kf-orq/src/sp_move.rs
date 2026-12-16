@@ -2,15 +2,14 @@ use crate::hooks;
 use kf_engine::{frontmatter_lines, rewrite_fields, splitlines_keep};
 use kf_sp::encadeamento::{civil_de_dias, relocate};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
-use kf_sp::sp_list::{build_tree, collect, Sp};
+use kf_sp::sp_list::{build_tree, Sp};
 use kf_sp::sp_report::{common_dir, find, git_line, git_out, repo_root, sp_root_of};
 use regex::Regex;
 use serde_json::{Map, Value};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-move [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--start] [--tipo {sp,dr,dp}] [slug] [dest]\n";
+const USAGE: &str = "usage: kf sp-move [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--start] [--tipo {sp,dr,dp}] [--root ROOT] [slug] [dest]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta o commit_dir e os avisos de diff.\n";
 
 type Res<T> = Result<T, String>;
 
@@ -47,13 +46,8 @@ fn now_iso() -> String {
     )
 }
 
-pub fn all_sps(root: &Path) -> Vec<Sp> {
-    let mut warnings = String::new();
-    collect(root, true, &mut warnings)
-}
-
 fn agent_enabled(repo: &Path) -> bool {
-    repo.join("scripts").join("sb-agent.py").is_file()
+    repo.join("scripts").join("sb.py").is_file()
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {
@@ -166,8 +160,8 @@ fn agent_claim(env: &Env, slug: &str, target: &str) -> Res<()> {
     }
 }
 
-fn resolve(root: &Path, slug: &str, target: &str, project: Option<&str>) -> Res<(Sp, Vec<Sp>)> {
-    let mut matches: Vec<Sp> = all_sps(root)
+fn resolve(slug: &str, target: &str, project: Option<&str>) -> Res<(Sp, Vec<Sp>)> {
+    let mut matches: Vec<Sp> = kf_sp::sp_resolve::central_sps()
         .into_iter()
         .filter(|s| s.slug == slug)
         .collect();
@@ -176,7 +170,7 @@ fn resolve(root: &Path, slug: &str, target: &str, project: Option<&str>) -> Res<
     }
     if matches.is_empty() {
         return Err(format!(
-            "SP '{slug}' não encontrado; ver scripts/sp-list.py"
+            "SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"
         ));
     }
     let mut dups = Vec::new();
@@ -271,9 +265,9 @@ fn record_metrics(env: &Env, dst: &Path) -> String {
     }
 }
 
-pub fn sync_program_ready(root: &Path, child_path: &Path) -> Res<Option<(Option<Sp>, String)>> {
+pub fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, String)>> {
     let child_path = std::fs::canonicalize(child_path).unwrap_or_else(|_| child_path.to_path_buf());
-    let sps = all_sps(root);
+    let sps = kf_sp::sp_resolve::central_sps();
     let Some(child) = sps
         .iter()
         .find(|s| std::fs::canonicalize(&s.path).unwrap_or_else(|_| s.path.clone()) == child_path)
@@ -360,7 +354,7 @@ pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<
     let Some(target) = dest_folder(dest) else {
         return Err(format!("destino inválido '{dest}' (todo|doing|done)"));
     };
-    let (sp, dups) = resolve(&env.root, slug, target, project)?;
+    let (sp, dups) = resolve(slug, target, project)?;
     remove_dups(&sp, &dups)?;
     if sp.status == target {
         return Ok(format!(
@@ -404,7 +398,7 @@ pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<
     std::fs::write(&dst, new_raw).map_err(|e| e.to_string())?;
     let proofs = move_proofs(&sp, &dst)?;
     if !sp.parent.is_empty() {
-        let _ = sync_program_ready(&env.root, &dst);
+        let _ = sync_program_ready(&dst);
     }
     if target == "Done" {
         agent_claim(env, slug, target)?;
@@ -430,17 +424,17 @@ pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<
     ))
 }
 
-fn find_exact(root: &Path, slug: &str, project: &str) -> Res<Sp> {
-    all_sps(root)
+fn find_exact(slug: &str, project: &str) -> Res<Sp> {
+    kf_sp::sp_resolve::central_sps()
         .into_iter()
         .find(|s| s.slug == slug && s.project == project)
-        .ok_or_else(|| format!("SP '{slug}' não encontrado"))
+        .ok_or_else(|| format!("SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"))
 }
 
 pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
     let proj = project.unwrap_or("");
     let matches = |s: &Sp| s.slug == slug && (proj.is_empty() || s.project == proj);
-    let sps = all_sps(&env.root);
+    let sps = kf_sp::sp_resolve::central_sps();
     if let Some(kid) = sps.iter().find(|s| matches(s)) {
         if !kid.parent.is_empty()
             && !sps
@@ -454,16 +448,16 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
         }
     }
     let mut out = vec![move_sp(env, slug, "done", project)?];
-    let sps = all_sps(&env.root);
+    let sps = kf_sp::sp_resolve::central_sps();
     let child = sps
         .iter()
         .find(|s| matches(s))
-        .ok_or_else(|| format!("SP '{slug}' não encontrado"))?
+        .ok_or_else(|| format!("SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"))?
         .clone();
     if child.parent.is_empty() {
         return Ok(out.join("\n"));
     }
-    let (ready, line) = match sync_program_ready(&env.root, &child.path)? {
+    let (ready, line) = match sync_program_ready(&child.path)? {
         Some(r) => r,
         None => return Ok(out.join("\n")),
     };
@@ -478,8 +472,8 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
         )),
         (Some(r), None) => {
             out.push(move_sp(env, &r.slug, "doing", Some(&child.project))?);
-            let opened = find_exact(&env.root, &r.slug, &child.project)?;
-            let _ = sync_program_ready(&env.root, &opened.path)?;
+            let opened = find_exact(&r.slug, &child.project)?;
+            let _ = sync_program_ready(&opened.path)?;
             out.push(format!("/michi {}", opened.path.display()));
         }
         (None, _) => out.push(line),
@@ -487,16 +481,7 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
     Ok(out.join("\n"))
 }
 
-pub fn start(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
-    let proj = project.unwrap_or("");
-    let sps = all_sps(&env.root);
-    let Some(kid) = sps
-        .iter()
-        .find(|s| s.slug == slug && (proj.is_empty() || s.project == proj))
-        .cloned()
-    else {
-        return move_sp(env, slug, "doing", project);
-    };
+fn chain_of(sps: &[Sp], kid: &Sp) -> Vec<Sp> {
     let mut chain = vec![kid.clone()];
     let mut seen = vec![kid.slug.clone()];
     let mut cur = kid.clone();
@@ -512,6 +497,20 @@ pub fn start(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
         chain.push(next.clone());
         cur = next;
     }
+    chain
+}
+
+pub fn start(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
+    let proj = project.unwrap_or("");
+    let sps = kf_sp::sp_resolve::central_sps();
+    let Some(kid) = sps
+        .iter()
+        .find(|s| s.slug == slug && (proj.is_empty() || s.project == proj))
+        .cloned()
+    else {
+        return move_sp(env, slug, "doing", project);
+    };
+    let chain = chain_of(&sps, &kid);
     let mut out = Vec::new();
     for sp in chain.iter().rev() {
         if sp.status == "TODO" || sp.slug == kid.slug && sp.project == kid.project {
@@ -519,14 +518,14 @@ pub fn start(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
         }
     }
     if !kid.parent.is_empty() {
-        let opened = find_exact(&env.root, slug, &kid.project)?;
-        let _ = sync_program_ready(&env.root, &opened.path)?;
+        let opened = find_exact(slug, &kid.project)?;
+        let _ = sync_program_ready(&opened.path)?;
     }
     Ok(out.join("\n"))
 }
 
-pub fn close_warnings(root: &Path, slug: &str, project: &str) -> Vec<String> {
-    let sps = all_sps(root);
+pub fn close_warnings(slug: &str, project: &str) -> Vec<String> {
+    let sps = kf_sp::sp_resolve::central_sps();
     let found = find(&sps, slug, project);
     if found.len() != 1 {
         return Vec::new();
@@ -554,7 +553,7 @@ pub fn close_warnings(root: &Path, slug: &str, project: &str) -> Vec<String> {
 }
 
 pub fn diff_warning(root: &Path, slug: &str, project: &str) -> Vec<String> {
-    let sps = all_sps(root);
+    let sps = kf_sp::sp_resolve::central_sps();
     let found = find(&sps, slug, project);
     if found.len() != 1 {
         return Vec::new();
@@ -593,217 +592,6 @@ fn kf_bin() -> PathBuf {
         .map(PathBuf::from)
         .or_else(|| std::env::current_exe().ok())
         .unwrap_or_else(|| PathBuf::from("kf"))
-}
-
-fn agent_name(slug: &str) -> Option<String> {
-    let n = rx(r"[^a-z0-9-]+")
-        .replace_all(&slug.to_lowercase(), "-")
-        .trim_matches('-')
-        .chars()
-        .take(31)
-        .collect::<String>();
-    let n = n.trim_end_matches('-').to_string();
-    rx(r"^[a-z0-9][a-z0-9-]{0,30}$").is_match(&n).then_some(n)
-}
-
-fn worktree_of(repo: &Path, slug: &str) -> (Option<PathBuf>, bool) {
-    if !agent_enabled(repo) {
-        return (None, false);
-    }
-    let Some(main) = main_root(repo) else {
-        return (None, false);
-    };
-    if !same_path(&main, repo) {
-        return (None, false);
-    }
-    let Some(name) = agent_name(slug) else {
-        return (None, false);
-    };
-    let listing = git_out(repo, &["worktree", "list", "--porcelain"]).unwrap_or_default();
-    let mut current: Option<String> = None;
-    let want = format!("refs/heads/agent/{name}");
-    for line in listing.lines() {
-        if let Some(p) = line.strip_prefix("worktree ") {
-            current = Some(p.to_string());
-        } else if line.strip_prefix("branch ") == Some(want.as_str()) {
-            return (current.map(PathBuf::from), true);
-        }
-    }
-    (None, true)
-}
-
-fn ensure_worktree(repo: &Path, slug: &str) -> Res<PathBuf> {
-    let out = Command::new(kf_bin())
-        .args(["sb-worktree", "ensure", slug, "--repo"])
-        .arg(repo)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        let msg = if err.is_empty() {
-            String::from_utf8_lossy(&out.stdout).trim().to_string()
-        } else {
-            err
-        };
-        return Err(if msg.is_empty() {
-            "kf sb-worktree ensure falhou".to_string()
-        } else {
-            msg
-        });
-    }
-    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
-}
-
-fn carry_uncommitted(env: &Env, wt: &Path, slug: &str) {
-    let sps = all_sps(&env.root);
-    let Some(s) = sps.iter().find(|s| s.slug == slug) else {
-        return;
-    };
-    let src = std::fs::canonicalize(&s.path).unwrap_or_else(|_| s.path.clone());
-    let repo = std::fs::canonicalize(&env.repo).unwrap_or_else(|_| env.repo.clone());
-    let Ok(rel) = src.strip_prefix(&repo) else {
-        return;
-    };
-    let tracked = Command::new("git")
-        .arg("-C")
-        .arg(&env.repo)
-        .args(["ls-files", "--error-unmatch"])
-        .arg(rel)
-        .output()
-        .is_ok_and(|o| o.status.success());
-    let dst = wt.join(rel);
-    if tracked || dst.exists() {
-        return;
-    }
-    if let Some(p) = dst.parent() {
-        let _ = std::fs::create_dir_all(p);
-    }
-    if let Ok(data) = std::fs::read(&src) {
-        if std::fs::write(&dst, &data).is_ok()
-            && std::fs::read(&dst).ok().as_deref() == Some(&data[..])
-        {
-            let _ = std::fs::remove_file(&src);
-        }
-    }
-}
-
-fn redirect(env: &Env, slug: &str, args: &[String]) -> Option<i32> {
-    let (mut wt, principal) = worktree_of(&env.repo, slug);
-    if wt.is_none() && principal && all_sps(&env.root).iter().any(|s| s.slug == slug) {
-        match ensure_worktree(&env.repo, slug) {
-            Ok(p) => wt = Some(p),
-            Err(e) => {
-                eprintln!("erro: não foi possível criar a worktree de '{slug}': {e}");
-                return Some(2);
-            }
-        }
-    }
-    let wt = wt?;
-    if principal {
-        carry_uncommitted(env, &wt, slug);
-    }
-    let status = Command::new(kf_bin())
-        .arg("sp-move")
-        .args(args)
-        .current_dir(&wt)
-        .status()
-        .ok()?;
-    Some(status.code().unwrap_or(1))
-}
-
-fn state_map(root: &Path) -> HashMap<String, (PathBuf, String)> {
-    all_sps(root)
-        .into_iter()
-        .map(|s| {
-            (
-                s.slug.clone(),
-                (std::fs::canonicalize(&s.path).unwrap_or(s.path), s.status),
-            )
-        })
-        .collect()
-}
-
-fn git_ok(repo: &Path, args: &[&str]) -> bool {
-    Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .is_ok_and(|o| o.status.success())
-}
-
-fn doing_in_master(env: &Env, slug: &str, args: &[String]) -> Option<i32> {
-    if !args.iter().any(|a| a == "--start") || !worktree_of(&env.repo, slug).1 {
-        return None;
-    }
-    let before = state_map(&env.root);
-    if before.get(slug).map(|(_, s)| s.as_str()) != Some("TODO") {
-        return None;
-    }
-    if let Err(e) = start(env, slug, None) {
-        eprintln!("erro: não foi possível mover '{slug}' para Doing em master: {e}");
-        return Some(2);
-    }
-    let after = state_map(&env.root);
-    let base = std::fs::canonicalize(&env.repo).unwrap_or_else(|_| env.repo.clone());
-    let moved: Vec<(&PathBuf, &PathBuf)> = before
-        .iter()
-        .filter_map(|(k, (old, _))| {
-            after
-                .get(k)
-                .filter(|(n, _)| n != old)
-                .map(|(n, _)| (old, n))
-        })
-        .collect();
-    let rel = |p: &Path| {
-        p.strip_prefix(&base)
-            .map(|r| r.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_default()
-    };
-    let mut news: Vec<String> = moved.iter().map(|(_, n)| rel(n)).collect();
-    news.sort();
-    let mut all: Vec<String> = news
-        .iter()
-        .cloned()
-        .chain(
-            moved
-                .iter()
-                .map(|(o, _)| rel(o))
-                .filter(|p| git_ok(&env.repo, &["cat-file", "-e", &format!("HEAD:{p}")])),
-        )
-        .collect();
-    all.sort();
-    all.dedup();
-    let msg = format!("vault: SP {slug} para Doing");
-    let mut add: Vec<&str> = vec!["add", "-A", "--"];
-    add.extend(news.iter().map(String::as_str));
-    let mut commit: Vec<&str> = vec!["commit", "-q", "-m", &msg, "--"];
-    commit.extend(all.iter().map(String::as_str));
-    if !(git_ok(&env.repo, &add) && git_ok(&env.repo, &commit)) {
-        eprintln!("erro: commit do SP '{slug}' em Doing falhou em master; worktree não criada (SP movido, por commitar)");
-        return Some(2);
-    }
-    let push = Command::new("git")
-        .arg("-C")
-        .arg(&env.repo)
-        .args(["push", "-q"])
-        .output();
-    match push {
-        Ok(o) if o.status.success() => None,
-        Ok(o) => {
-            let err: String = String::from_utf8_lossy(&o.stderr)
-                .trim()
-                .chars()
-                .take(200)
-                .collect();
-            eprintln!("erro: push do SP '{slug}' em Doing falhou ({err}); commit local em master; worktree não criada");
-            Some(2)
-        }
-        Err(e) => {
-            eprintln!("erro: push do SP '{slug}' em Doing falhou ({e}); commit local em master; worktree não criada");
-            Some(2)
-        }
-    }
 }
 
 fn usage_error(msg: &str) -> (String, String, i32) {
@@ -900,6 +688,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         },
     };
     let root = explicit_root.clone().unwrap_or_else(|| sp_root_of(&repo));
+    if explicit_root.is_some() {
+        eprintln!("aviso: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta o commit_dir e os avisos de diff");
+    }
     if let Some(opt) = a.get("slug") {
         dest = dest.or(slug);
         slug = Some(opt.to_string());
@@ -908,21 +699,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         dest = Some("doing".to_string());
     }
     let (Some(slug), Some(dest)) = (slug, dest) else {
-        return usage_error("falta o slug (posicional ou --slug); ver scripts/sp-list.py");
+        return usage_error("falta o slug (posicional ou --slug); ver kf sp-list");
     };
-    let slug = normalize(&all_sps(&root), &slug);
+    let slug = normalize(&kf_sp::sp_resolve::central_sps(), &slug);
     let env = Env { root, repo };
     let project = a.get("project");
-    if explicit_root.is_none() {
-        if start_flag && !next_flag {
-            if let Some(rc) = doing_in_master(&env, &slug, args) {
-                return (String::new(), String::new(), rc);
-            }
-        }
-        if let Some(rc) = redirect(&env, &slug, args) {
-            return (String::new(), String::new(), rc);
-        }
-    }
     let fail = |m: String| (String::new(), format!("erro: {m}\n"), 1);
     if start_flag {
         if dest.to_lowercase() != "doing" || next_flag {
@@ -932,7 +713,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return match start(&env, &slug, project) {
             Ok(out) => {
                 let mut err: Vec<String> = diff;
-                err.extend(close_warnings(&env.root, &slug, project.unwrap_or("")));
+                err.extend(close_warnings(&slug, project.unwrap_or("")));
                 (
                     format!("{out}\n"),
                     err.iter().map(|l| format!("{l}\n")).collect(),

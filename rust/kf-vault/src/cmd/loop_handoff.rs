@@ -5,12 +5,12 @@ use crate::loop_state;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub const HELP: &str = "kf ronda-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D]";
+pub const HELP: &str = "kf loop-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D]";
 
 pub fn require_loop(skill: &str, base: Option<&Path>, now: i64) -> Res<Json> {
     loop_state::get_state(skill, base, now).ok_or_else(|| {
         HandoffError(format!(
-            "/{skill} não tem loop ativo: ronda-handoff é só para skills de loop (usar /handoff)"
+            "/{skill} não tem loop ativo: loop-handoff é só para skills de loop (usar /handoff)"
         ))
     })
 }
@@ -31,6 +31,8 @@ pub fn launch(
     backend: Option<&str>,
     pane_arg: Option<&str>,
     env: &HashMap<String, String>,
+    loops_dir: &Path,
+    now: i64,
     copy: &mut dyn FnMut(&str) -> std::io::Result<()>,
     spawn: &mut SpawnFn,
     out: &mut dyn FnMut(&str),
@@ -50,7 +52,7 @@ pub fn launch(
     }
     if dry_run {
         let shown = pane_arg.clone().unwrap_or_else(|| "None".into());
-        out(&format!("{backend} {shown}: /clear"));
+        out(&format!("{backend} {shown}: /new"));
         out(&format!("{backend} {shown}: {prompt}"));
         return Ok(());
     }
@@ -69,6 +71,7 @@ pub fn launch(
         backend,
     ];
     spawn(&args, &[])?;
+    let _ = kf_core::pending_handoff::write(loops_dir, skill, path, now as f64);
     out(&format!(
         "a retomar /{skill} neste painel em {:.0}s",
         pane::SEND_DELAY
@@ -88,7 +91,7 @@ pub fn send_resume(
     } else {
         Inspect::None
     };
-    let lines = vec!["/clear".to_string(), resume_prompt(skill, path)];
+    let lines = vec!["/new".to_string(), resume_prompt(skill, path)];
     pane::send_commands(
         io,
         &lines,
@@ -168,6 +171,7 @@ fn execute(a: Args) -> Res<()> {
     let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
     let epoch = crate::tempo::agora();
     let loops = loop_state::handoff_block(None, epoch, None);
+    let loops_dir = crate::loops::base_dir(None);
     let dir = a
         .dir
         .clone()
@@ -186,7 +190,7 @@ fn execute(a: Args) -> Res<()> {
     println!("{}", path.display());
     let mut copy = |t: &str| pane::copy_text(t);
     let mut spawn = |args: &[String], env: &[(String, String)]| {
-        pane::launch_detached_sub("ronda-handoff", args, env)
+        pane::launch_detached_sub("loop-handoff", args, env)
     };
     let mut out = |t: &str| println!("{t}");
     launch(
@@ -196,6 +200,8 @@ fn execute(a: Args) -> Res<()> {
         a.backend.as_deref(),
         a.pane.as_deref(),
         &env,
+        &loops_dir,
+        epoch,
         &mut copy,
         &mut spawn,
         &mut out,
@@ -262,6 +268,7 @@ mod tests {
     #[test]
     fn launch_dry_run_prints_clear_and_prompt() {
         let env = HashMap::new();
+        let d = dir("launch");
         let mut lines: Vec<String> = vec![];
         let mut copy = |_: &str| Ok(());
         let mut spawn =
@@ -274,18 +281,21 @@ mod tests {
             Some("tmux"),
             Some("%1"),
             &env,
+            &d,
+            1,
             &mut copy,
             &mut spawn,
             &mut out,
         )
         .unwrap();
-        assert_eq!(lines[0], "tmux %1: /clear");
+        assert_eq!(lines[0], "tmux %1: /new");
         assert!(lines[1].starts_with("tmux %1: /ronda --retoma"));
     }
 
     #[test]
     fn launch_clipboard_copies() {
         let env = HashMap::new();
+        let d = dir("launch");
         let mut lines: Vec<String> = vec![];
         let mut copied = String::new();
         let mut copy = |t: &str| {
@@ -302,6 +312,8 @@ mod tests {
             Some("clipboard"),
             None,
             &env,
+            &d,
+            1,
             &mut copy,
             &mut spawn,
             &mut out,
@@ -314,6 +326,7 @@ mod tests {
     #[test]
     fn launch_spawns_detached_send() {
         let env = HashMap::new();
+        let d = dir("launch");
         let mut got: Vec<String> = vec![];
         let mut copy = |_: &str| Ok(());
         let mut spawn = |a: &[String], _: &[(String, String)]| -> Res<Vec<String>> {
@@ -328,11 +341,17 @@ mod tests {
             Some("tmux"),
             Some("%2"),
             &env,
+            &d,
+            1,
             &mut copy,
             &mut spawn,
             &mut out,
         )
         .unwrap();
+        assert_eq!(
+            kf_core::pending_handoff::status(&d, "ronda", 1.0),
+            kf_core::pending_handoff::Status::Recent("h.md".into())
+        );
         assert_eq!(
             got,
             [

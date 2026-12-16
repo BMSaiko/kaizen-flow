@@ -2,6 +2,7 @@ use std::process::Command;
 
 fn run(root: &std::path::Path, date: &str) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("KF_SP_ROOT", root.join("_sp_root"))
         .env_remove("KF_ROOT")
         .env_remove("KF_WT_REDIRECT")
         .env_remove("KF_BIN")
@@ -30,7 +31,9 @@ fn date_flag_sets_the_slug_date() {
     let root = std::env::temp_dir().join(format!("kf-spnew-date-{}", std::process::id()));
     std::fs::create_dir_all(root.join("demo")).unwrap();
     assert_eq!(run(&root, "2026-11-03").0, 0);
-    assert!(root.join("demo/sp/TODO/demo-x-2026-11-03.md").is_file());
+    assert!(root
+        .join("_sp_root/demo/TODO/demo-x-2026-11-03.md")
+        .is_file());
     std::fs::remove_dir_all(&root).unwrap();
 }
 

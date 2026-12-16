@@ -432,14 +432,25 @@ pub fn send_confirmed(
     clear: bool,
 ) -> Res<()> {
     let mut arrived = false;
+    let mut read_failed = false;
     for attempt in 0..t.tries {
-        if attempt > 0 && clear {
-            io.run(&clear_argv(backend, pane), &[])?;
+        if attempt == 0 || !read_failed {
+            if attempt > 0 && clear {
+                io.run(&clear_argv(backend, pane), &[])?;
+                io.sleep(t.enter_gap);
+            }
+            io.run(&text_argv(backend, pane, text)?, &[])?;
             io.sleep(t.enter_gap);
         }
-        io.run(&text_argv(backend, pane, text)?, &[])?;
-        io.sleep(t.enter_gap);
-        let screen = read_screen(io, backend, pane)?;
+        let screen = match read_screen(io, backend, pane) {
+            Ok(screen) => screen,
+            Err(_) => {
+                read_failed = true;
+                io.sleep(t.settle);
+                continue;
+            }
+        };
+        read_failed = false;
         if text_arrived(&screen, text) {
             arrived = true;
             break;
@@ -451,16 +462,31 @@ pub fn send_confirmed(
             "painel {pane}: o texto {text:?} não chegou ao prompt"
         ));
     }
+    let mut last_read_err: Option<String> = None;
     for _ in 0..t.tries {
         io.sleep(t.enter_gap);
         io.run(&key_argv(backend, pane)?, &[])?;
         io.sleep(t.settle);
-        let screen = read_screen(io, backend, pane)?;
+        let screen = match read_screen(io, backend, pane) {
+            Ok(screen) => {
+                last_read_err = None;
+                screen
+            }
+            Err(e) => {
+                last_read_err = Some(e.0);
+                continue;
+            }
+        };
         if !prompt_has_text(&screen) {
             return Ok(());
         }
     }
-    err(format!("painel {pane}: o Enter não submeteu {text:?}"))
+    match last_read_err {
+        Some(e) => err(format!(
+            "painel {pane}: o Enter não submeteu {text:?} (última leitura: {e})"
+        )),
+        None => err(format!("painel {pane}: o Enter não submeteu {text:?}")),
+    }
 }
 
 pub enum Inspect {

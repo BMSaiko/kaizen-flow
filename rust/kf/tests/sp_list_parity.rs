@@ -18,7 +18,7 @@ fn write_sp(
     kind: &str,
     status: &str,
 ) {
-    let dir = root.join("proj/sp").join(folder);
+    let dir = root.join("proj").join(folder);
     fs::create_dir_all(&dir).unwrap();
     let mut fm = vec![
         format!(
@@ -56,6 +56,7 @@ fn closed(root: &Path, repo: &Path, slug: &str) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
         .env_remove("KF_ROOT")
         .env_remove("KF_WT_REDIRECT")
+        .env("KF_SP_ROOT", root)
         .args(["sp-list", "--root"])
         .arg(root)
         .arg("--repo")
@@ -137,6 +138,7 @@ fn run_in(dir: &Path, args: &[&str]) -> String {
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
         .env_remove("KF_ROOT")
         .env_remove("KF_WT_REDIRECT")
+        .env("KF_SP_ROOT", dir.join("central"))
         .current_dir(dir)
         .args(args)
         .output()
@@ -145,7 +147,7 @@ fn run_in(dir: &Path, args: &[&str]) -> String {
 }
 
 #[test]
-fn default_root_follows_config_sp_root() {
+fn default_root_is_the_central_folder() {
     let b = base("config");
     let ok = Command::new("git")
         .arg("-C")
@@ -156,14 +158,20 @@ fn default_root_follows_config_sp_root() {
         .unwrap()
         .success();
     assert!(ok);
-    let dir = b.join("knowledge/projects/kaizen/p/sp/TODO");
-    fs::create_dir_all(&dir).unwrap();
+    let central = b.join("central/p/TODO");
+    fs::create_dir_all(&central).unwrap();
     fs::write(
-        dir.join("meu-sp-2026-10-20.md"),
+        central.join("meu-sp-2026-10-20.md"),
         "---\nstatus: TODO\nslug: meu-sp\nproject: p\npriority: P2\ncreated: 2026-10-20\n---\n# x\n",
     )
     .unwrap();
-    assert!(run_in(&b, &["sp-list", "--sem-envelhecer"]).contains("meu-sp"));
+    let local = b.join("knowledge/projects/kaizen/p/sp/TODO");
+    fs::create_dir_all(&local).unwrap();
+    fs::write(
+        local.join("so-local-2026-10-20.md"),
+        "---\nstatus: TODO\nslug: so-local\nproject: p\npriority: P2\ncreated: 2026-10-20\n---\n# x\n",
+    )
+    .unwrap();
     let alt = b.join("a/b/p/sp/TODO");
     fs::create_dir_all(&alt).unwrap();
     fs::write(
@@ -172,6 +180,7 @@ fn default_root_follows_config_sp_root() {
     )
     .unwrap();
     fs::write(b.join("kaizen.config.json"), r#"{"spRoot":"a/b"}"#).unwrap();
-    let out = run_in(&b, &["sp-list", "--sem-envelhecer"]);
-    assert!(out.contains("outro") && !out.contains("meu-sp"), "{out}");
+    let out = run_in(&b, &["sp-list"]);
+    assert!(out.contains("meu-sp") && !out.contains("so-local"), "{out}");
+    assert!(!out.contains("outro"), "{out}");
 }

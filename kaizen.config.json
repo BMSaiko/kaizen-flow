@@ -14,5 +14,11 @@
     "CLAUDE.md",
     "GEMINI.md",
     ".cursor/rules/kaizen-flow.mdc"
-  ]
+  ],
+  "gate": {
+    "full": [
+      "cargo test --manifest-path rust/Cargo.toml",
+      "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings"
+    ]
+  }
 }

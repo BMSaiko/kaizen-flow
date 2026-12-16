@@ -26,6 +26,7 @@ fn env(name: &str, projects: &[&str]) -> Env {
     let repo = base.join("repo");
     for p in projects {
         std::fs::create_dir_all(root.join(p).join("sp/TODO")).unwrap();
+        std::fs::create_dir_all(root.join("_sp_root").join(p).join("TODO")).unwrap();
     }
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "-b", "master"]);
@@ -40,6 +41,8 @@ fn run(e: &Env, args: &[&str]) -> Output {
         .env_remove("KF_ROOT")
         .env_remove("KF_WT_REDIRECT")
         .env_remove("KF_BIN")
+        .env("KF_SP_ROOT", e.root.join("_sp_root"))
+        .env("SB_CODE_ROOT", e.root.join("_code_root"))
         .current_dir(&e.repo)
         .arg("sp-new")
         .args(args)
@@ -63,7 +66,7 @@ fn out(o: &Output) -> String {
 }
 
 fn only(e: &Env, proj: &str) -> String {
-    let mut it = std::fs::read_dir(e.root.join(proj).join("sp/TODO")).unwrap();
+    let mut it = std::fs::read_dir(e.root.join("_sp_root").join(proj).join("TODO")).unwrap();
     let f = it.next().unwrap().unwrap().path();
     std::fs::read_to_string(f).unwrap()
 }
@@ -191,7 +194,7 @@ fn invalid_merge_and_modo_exit_nonzero() {
     );
     assert_ne!(rc(&o), 0);
     assert!(err(&o).contains("modo"));
-    assert!(std::fs::read_dir(e.root.join("atlas/sp/TODO"))
+    assert!(std::fs::read_dir(e.root.join("_sp_root/atlas/TODO"))
         .unwrap()
         .next()
         .is_none());
@@ -244,7 +247,7 @@ fn program_inherits_defaults_without_warning_and_manual_warns() {
     assert_eq!(rc(&o), 0);
     assert_eq!(out(&o).lines().count(), 3);
     assert!(!err(&o).contains("aviso"));
-    for f in std::fs::read_dir(e.root.join("atlas/sp/TODO")).unwrap() {
+    for f in std::fs::read_dir(e.root.join("_sp_root/atlas/TODO")).unwrap() {
         let t = std::fs::read_to_string(f.unwrap().path()).unwrap();
         assert!(
             t.contains("\nmodo: auto\n")
@@ -345,7 +348,8 @@ fn short_slug_gets_project_and_date() {
     assert_eq!(rc(&o), 0);
     let p = out(&o);
     assert!(
-        p.trim().ends_with("atlas/sp/TODO/atlas-abc-2026-10-18.md"),
+        p.trim()
+            .ends_with("_sp_root/atlas/TODO/atlas-abc-2026-10-18.md"),
         "{p}"
     );
     cleanup(&e);
@@ -366,7 +370,7 @@ fn project_with_slash_uses_last_component() {
         ],
     );
     assert_eq!(rc(&o), 0, "{}", err(&o));
-    assert!(out(&o).contains("atlas/sp/TODO/atlas-x-2026-10-18.md"));
+    assert!(out(&o).contains("_sp_root/atlas/TODO/atlas-x-2026-10-18.md"));
     cleanup(&e);
 }
 

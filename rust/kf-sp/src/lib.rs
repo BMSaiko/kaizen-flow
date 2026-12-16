@@ -28,8 +28,8 @@ pub mod pytext;
 pub mod schema;
 pub mod sp_aprovacao;
 pub mod sp_aprovar;
+pub mod sp_cache;
 pub mod sp_cobertura_diff;
-pub mod sp_envelhecer;
 pub mod sp_escalao;
 pub mod sp_estado;
 pub mod sp_execucao;
@@ -37,14 +37,18 @@ pub mod sp_find;
 pub mod sp_gates;
 pub mod sp_journal;
 pub mod sp_list;
+pub mod sp_locations;
 pub mod sp_metricas;
+pub mod sp_migrate;
 pub mod sp_new;
 pub mod sp_preflight;
 pub mod sp_prova;
 pub mod sp_provas;
 pub mod sp_report;
+pub mod sp_resolve;
 pub mod sp_resume;
 pub mod sp_resumo;
+pub mod sp_tempos;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
 pub type Aviso = String;

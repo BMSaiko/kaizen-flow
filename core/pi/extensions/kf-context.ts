@@ -42,6 +42,19 @@ export default function (pi) {
     if (model) await pi.setModel(model);
   });
 
+  // Antes de compactar: escreve um handoff verificável a partir do SP em Doing (kf handoff --precompact).
+  pi.on("session_before_compact", async () => {
+    try {
+      execFileSync(KF, ["handoff", "--precompact"], {
+        encoding: "utf-8",
+        timeout: 15000,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      // o handoff nunca pode estragar a compactação
+    }
+  });
+
   // No fim de cada turno: mede o contexto; sem avisos, só o handoff obrigatório em `pi.handoff` (tokens) do modelos.json.
   pi.on("turn_end", (_e, ctx) => {
     const tokens = ctx.getContextUsage?.()?.tokens;

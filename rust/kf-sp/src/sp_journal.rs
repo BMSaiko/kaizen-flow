@@ -513,10 +513,21 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         ));
     }
     let slug = a.get("slug").unwrap_or_default();
-    let root = PathBuf::from(a.get("raiz").unwrap_or("."));
+    let (root, raiz_aviso) = match a.get("raiz") {
+        Some(r) => (PathBuf::from(r), String::new()),
+        None => match kf_wt::sb_worktree::worktree_for_slug(Path::new("."), slug) {
+            Ok(Some(p)) => (p, String::new()),
+            Ok(None) => (PathBuf::from("."), String::new()),
+            Err(e) => (
+                PathBuf::from("."),
+                format!("aviso: falha ao resolver a worktree de '{slug}': {e}; a usar a cwd\n"),
+            ),
+        },
+    };
     let sp = a.get("sp").map(PathBuf::from);
     if command == "hold" {
-        return hold(&root, slug, &a);
+        let (o, e, rc) = hold(&root, slug, &a);
+        return (o, format!("{raiz_aviso}{e}"), rc);
     }
     if ["inicio", "fim", "revertido"].contains(&command) {
         let (Some(phase), Some(step)) = (
@@ -531,8 +542,8 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             _ => reverted(&root, slug, phase, step),
         };
         return match result {
-            Ok(()) => (String::new(), String::new(), 0),
-            Err(e) => (String::new(), format!("{e}\n"), 1),
+            Ok(()) => (String::new(), raiz_aviso, 0),
+            Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
         };
     }
     let status = if command == "reconstruir" {
@@ -550,6 +561,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             quarantine.display()
         );
     }
+    err = format!("{raiz_aviso}{err}");
     (format!("{}\n", dumps(&status_json(&status), false)), err, 0)
 }
 

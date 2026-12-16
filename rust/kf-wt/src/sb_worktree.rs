@@ -19,6 +19,12 @@ const ROOT_ONLY_EXCEPT: &[&str] = &["scripts/index.md"];
 #[derive(Debug)]
 pub struct SbError(pub String);
 
+impl std::fmt::Display for SbError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 impl SbError {
     fn novo(m: impl Into<String>) -> SbError {
         SbError(m.into())
@@ -264,6 +270,10 @@ fn new_worktree(repo: &Path, name: &str, sp: Option<&str>) -> R<String> {
     ))
 }
 
+fn is_foreign_commit_note(base: &str, name: &str) -> bool {
+    base.starts_with("commit_") && base.ends_with(".md") && !base.ends_with(&format!("__{name}.md"))
+}
+
 fn check_shared(repo: &Path, name: &str) -> R<()> {
     let (_, out, _) = git_raw(
         repo,
@@ -273,6 +283,7 @@ fn check_shared(repo: &Path, name: &str) -> R<()> {
             "diff",
             "--name-only",
             "--no-renames",
+            "--diff-filter=d",
             "-z",
             &format!("master...agent/{name}"),
         ],
@@ -288,7 +299,7 @@ fn check_shared(repo: &Path, name: &str) -> R<()> {
             .any(|pat| glob_match(pat, &f.to_lowercase()))
         {
             bad.push(format!("{f} (só o root/BMS edita)"));
-        } else if base.starts_with("commit_") && !base.ends_with(&format!("__{name}.md")) {
+        } else if is_foreign_commit_note(&base, name) {
             bad.push(format!("{f} (usar COMMIT_<tema>__{name}.md)"));
         }
     }
@@ -506,7 +517,7 @@ fn name_valido(n: &str) -> bool {
 }
 
 pub(crate) fn is_vault(root: &Path) -> bool {
-    root.join("scripts").join("sb-agent.py").exists()
+    root.join("scripts").join("sb.py").exists()
 }
 
 pub(crate) fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {
@@ -516,6 +527,21 @@ pub(crate) fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {
         }
     }
     Ok(None)
+}
+
+pub fn worktree_for_slug(root: &Path, slug: &str) -> R<Option<PathBuf>> {
+    if git(root, &["rev-parse", "--git-dir"]).is_err() {
+        return Ok(None);
+    }
+    let name = resolve_name(root, slug)?;
+    find(root, &name)
+}
+
+pub fn main_worktree(root: &Path) -> Option<PathBuf> {
+    let out = git(root, &["worktree", "list", "--porcelain"]).ok()?;
+    out.lines()
+        .find_map(|l| l.strip_prefix("worktree "))
+        .map(PathBuf::from)
 }
 
 fn registar_slug(root: &Path, name: &str, slug: &str) -> R<()> {
@@ -669,8 +695,41 @@ fn json_str(text: &str, chave: &str) -> Option<String> {
     Some(text[j + 1..k].to_string())
 }
 
+fn stub_target(path: &Path) -> Option<PathBuf> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let fm = text.split("---").nth(1)?;
+    let mut has_repo = false;
+    let mut target = None;
+    for l in fm.lines() {
+        let t = l.trim_start();
+        if let Some(v) = t.strip_prefix("repo:") {
+            has_repo = !v.trim().is_empty();
+        } else if let Some(v) = t.strip_prefix("path:") {
+            let v = v.trim().trim_matches('"').trim_matches('\'');
+            if !v.is_empty() {
+                target = Some(PathBuf::from(v));
+            }
+        }
+    }
+    if has_repo {
+        target
+    } else {
+        None
+    }
+}
+
+fn central_state(path: &Path) -> Option<String> {
+    let target = stub_target(path)?;
+    if !target.is_file() {
+        return None;
+    }
+    let folder = target.parent()?.file_name()?.to_str()?.to_string();
+    matches!(folder.as_str(), "TODO" | "Doing" | "Done").then_some(folder)
+}
+
 fn sp_aberto(wt: &Path, slug: &str) -> Option<(String, PathBuf)> {
     let (status, path) = sp_por_slug(wt, slug)?;
+    let status = central_state(&path).unwrap_or(status);
     if status != "Done" {
         Some((status, path))
     } else {
@@ -811,19 +870,19 @@ fn slug_no_data(nome: &str) -> String {
 }
 
 fn strip_date(stem: &str) -> String {
-    let b = stem.as_bytes();
-    if b.len() >= 11 {
-        let n = b.len();
-        let tail = &stem[n - 10..];
+    let chars: Vec<char> = stem.chars().collect();
+    let n = chars.len();
+    if n >= 11 {
+        let tail: String = chars[n - 10..].iter().collect();
         let parts: Vec<&str> = tail.split('-').collect();
         if parts.len() == 3
-            && parts[0].len() == 4
-            && parts[1].len() == 2
-            && parts[2].len() == 2
-            && stem.as_bytes()[n - 11] == b'-'
-            && parts.iter().all(|p| p.bytes().all(|c| c.is_ascii_digit()))
+            && parts[0].chars().count() == 4
+            && parts[1].chars().count() == 2
+            && parts[2].chars().count() == 2
+            && chars[n - 11] == '-'
+            && parts.iter().all(|p| p.chars().all(|c| c.is_ascii_digit()))
         {
-            return stem[..n - 11].to_string();
+            return chars[..n - 11].iter().collect();
         }
     }
     stem.to_string()
@@ -920,6 +979,7 @@ fn sp_de_outro_repo(wt: &Path, slug: &str) -> bool {
     let Some((status, path)) = sp_por_slug(wt, slug) else {
         return false;
     };
+    let status = central_state(&path).unwrap_or(status);
     if status != "Done" {
         return false;
     }
@@ -1100,11 +1160,22 @@ fn report(repo: &Path, atual: Option<&Path>) -> R<Vec<ReportRow>> {
         })
         .map(|(p, b)| (p, b.unwrap()))
         .collect();
-    let mut out = Vec::new();
-    for (p, b) in alvo {
-        out.push(report_row(&root, &p, &b, atual.as_deref())?);
-    }
-    Ok(out)
+    let root_ref = &root;
+    let atual_ref = atual.as_deref();
+    let rows: Vec<R<ReportRow>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = alvo
+            .iter()
+            .map(|(p, b)| scope.spawn(move || report_row(root_ref, p, b, atual_ref)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| erro("thread do report falhou".to_string()))
+            })
+            .collect()
+    });
+    rows.into_iter().collect()
 }
 
 fn clean_all(repo: &Path, yes: bool, atual: Option<&Path>) -> R<Vec<String>> {
@@ -1557,5 +1628,106 @@ mod hashed_name_tests {
         let b = hashed_name(base, "kaizenflow-port-rust-sp-fechar-2026-12-03");
         assert_ne!(a, b);
         assert!(name_valido(&a) && a.len() <= MAX_NAME);
+    }
+}
+
+#[cfg(test)]
+mod strip_date_tests {
+    use super::strip_date;
+
+    #[test]
+    fn strips_trailing_date_from_ascii_stem() {
+        assert_eq!(strip_date("sp-fechar-2026-12-03"), "sp-fechar");
+    }
+
+    #[test]
+    fn handles_non_ascii_stem_without_panic() {
+        assert_eq!(strip_date("sedução-2026-11-06"), "sedução");
+        assert_eq!(strip_date("sedução-2026-11"), "sedução-2026-11");
+        assert_eq!(strip_date("sedução"), "sedução");
+    }
+}
+
+#[cfg(test)]
+mod commit_note_tests {
+    use super::is_foreign_commit_note;
+
+    #[test]
+    fn only_markdown_commit_notes_of_other_agents_are_flagged() {
+        assert!(is_foreign_commit_note("commit_x.md", "slug"));
+        assert!(!is_foreign_commit_note("commit_x__slug.md", "slug"));
+        assert!(!is_foreign_commit_note("commit_check.rs", "slug"));
+    }
+
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
+    #[test]
+    fn deleting_a_foreign_commit_note_is_allowed_but_editing_is_not() {
+        let tmp = tempfile::tempdir().unwrap();
+        let d = tmp.path();
+        git(d, &["init", "-q", "-b", "master"]);
+        std::fs::write(d.join("COMMIT_old.md"), "a").unwrap();
+        std::fs::write(d.join("COMMIT_keep.md"), "a").unwrap();
+        git(d, &["add", "."]);
+        git(d, &["commit", "-q", "-m", "base"]);
+        git(d, &["checkout", "-q", "-b", "agent/x"]);
+        git(d, &["rm", "-q", "COMMIT_old.md"]);
+        git(d, &["commit", "-q", "-m", "del"]);
+        assert!(super::check_shared(d, "x").is_ok());
+        std::fs::write(d.join("COMMIT_keep.md"), "b").unwrap();
+        git(d, &["commit", "-q", "-am", "edit"]);
+        assert!(super::check_shared(d, "x").is_err());
+    }
+}
+
+#[cfg(test)]
+mod central_state_tests {
+    use super::*;
+
+    fn stub(dir: &Path, folder: &str, target: &Path) -> PathBuf {
+        let d = dir.join("knowledge/projects/p/sp").join(folder);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("s-2026-01-01.md");
+        std::fs::write(
+            &f,
+            format!(
+                "---\nslug: s-2026-01-01\nrepo: p\npath: {}\n---\n# s\n",
+                target.display()
+            ),
+        )
+        .unwrap();
+        f
+    }
+
+    #[test]
+    fn stub_state_follows_the_central_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let done = tmp.path().join("central/p/Done");
+        std::fs::create_dir_all(&done).unwrap();
+        let target = done.join("s-2026-01-01.md");
+        std::fs::write(&target, "---\nslug: s-2026-01-01\n---\n").unwrap();
+        let f = stub(tmp.path(), "Doing", &target);
+        assert_eq!(central_state(&f).as_deref(), Some("Done"));
+        std::fs::remove_file(&target).unwrap();
+        assert_eq!(central_state(&f), None);
+    }
+
+    #[test]
+    fn plain_sp_has_no_central_state() {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("a.md");
+        std::fs::write(&f, "---\nslug: a\npath: /x/Done/a.md\n---\n").unwrap();
+        assert_eq!(central_state(&f), None);
     }
 }

@@ -1,0 +1,608 @@
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+
+fn write_sp(root: &Path, folder: &str, slug: &str, extra: &str) {
+    let dir = root.join("proj").join(folder);
+    fs::create_dir_all(&dir).unwrap();
+    let text = format!(
+        "---\nstatus: {folder}\nslug: {slug}\nproject: proj\npriority: P2\ncreated: 2026-12-01T00:00:00Z\n{extra}---\n# {slug}\n"
+    );
+    fs::write(dir.join(format!("{slug}.md")), text).unwrap();
+}
+
+fn close(root: &Path, slug: &str) {
+    let from = root.join("proj/TODO").join(format!("{slug}.md"));
+    let dir = root.join("proj/Done");
+    fs::create_dir_all(&dir).unwrap();
+    let text = fs::read_to_string(&from)
+        .unwrap()
+        .replace("status: TODO", "status: Done");
+    fs::remove_file(&from).unwrap();
+    fs::write(dir.join(format!("{slug}.md")), text).unwrap();
+}
+
+struct Env {
+    root: tempfile::TempDir,
+    state: tempfile::TempDir,
+    loops: tempfile::TempDir,
+    central: tempfile::TempDir,
+}
+
+impl Env {
+    fn new() -> Env {
+        let e = Env {
+            root: tempfile::tempdir().unwrap(),
+            state: tempfile::tempdir().unwrap(),
+            loops: tempfile::tempdir().unwrap(),
+            central: tempfile::tempdir().unwrap(),
+        };
+        write_sp(e.central.path(), "TODO", "a", "");
+        write_sp(e.central.path(), "TODO", "b", "depends_on: [a]\n");
+        write_sp(e.central.path(), "TODO", "c", "");
+        e
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.run_as(args, "session-a")
+    }
+
+    fn run_as(&self, args: &[&str], session: &str) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_kf"))
+            .env("CLAUDE_CODE_SESSION_ID", session)
+            .env_remove("CLAUDE_PID")
+            .env_remove("KF_ROOT")
+            .env_remove("KF_WT_REDIRECT")
+            .env_remove("KF_BIN")
+            .env_remove("KF_PI_TICK_CMD")
+            .env_remove("HERDR_PANE_ID")
+            .env("SB_LOOPS_DIR", self.loops.path())
+            .env("KF_SP_ROOT", self.central.path())
+            .arg("sp-loop")
+            .args(args)
+            .arg("--root")
+            .arg(self.root.path())
+            .arg("--state-dir")
+            .arg(self.state.path())
+            .output()
+            .unwrap()
+    }
+}
+
+fn out(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).to_string()
+}
+
+fn err(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).to_string()
+}
+
+fn rc(o: &Output) -> i32 {
+    o.status.code().unwrap()
+}
+
+#[test]
+fn loop_ends_only_when_every_selected_sp_is_done() {
+    let e = Env::new();
+    let s = e.run(&["start", "--sps", "a,b,c"]);
+    assert_eq!(rc(&s), 0, "{}", err(&s));
+    assert!(out(&s).contains("RUN "));
+    assert!(e.loops.path().join("sp-loop.json").exists());
+
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 2);
+    assert!(err(&c).contains("next SP is"));
+    assert!(err(&c).contains("cabal"));
+
+    close(e.central.path(), "a");
+    close(e.central.path(), "c");
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 2);
+    assert!(err(&c).contains("next SP is b"));
+    assert_eq!(out(&e.run(&["next"])).trim(), "RUN b");
+
+    close(e.central.path(), "b");
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    assert!(err(&c).contains("complete"));
+    assert!(!e.loops.path().join("sp-loop.json").exists());
+    assert_eq!(out(&e.run(&["next"])).trim(), "COMPLETE");
+}
+
+#[test]
+fn failing_sp_blocks_then_loop_is_stuck_with_nonzero_rc() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&e.run(&["start", "--sps", "a,b", "--max-attempts", "2"])),
+        0
+    );
+    let f = e.run(&["fail", "a", "--reason", "gate red"]);
+    assert_eq!(rc(&f), 0);
+    let f = e.run(&["fail", "a", "--reason", "gate red again"]);
+    assert_eq!(rc(&f), 3);
+    assert!(out(&f).contains("STUCK"));
+    assert!(out(&f).contains("a: blocked (gate red again)"));
+    assert_eq!(rc(&e.run(&["check"])), 0);
+    let st = e.run(&["status"]);
+    assert!(out(&st).contains("stuck"));
+    assert!(out(&st).contains("0/2 done"));
+
+    let r = e.run(&["unblock", "a"]);
+    assert_eq!(rc(&r), 0);
+    assert!(out(&r).contains("RUN a"));
+}
+
+#[test]
+fn start_rejects_bad_selections_and_second_running_loop() {
+    let e = Env::new();
+    for args in [
+        vec!["start", "--sps", "zz"],
+        vec!["start", "--sps", "a,a"],
+        vec!["start", "--sps", "b"],
+        vec!["start", "--count", "9"],
+        vec!["start", "--count", "0"],
+        vec!["start"],
+        vec!["start", "--sps", "a", "--count", "1"],
+        vec!["start", "--sps", "a", "--max-attempts", "0"],
+    ] {
+        let o = e.run(&args);
+        assert_eq!(rc(&o), 1, "{args:?} {}", err(&o));
+    }
+    assert!(!e.state.path().join("sp-loop.json").exists());
+    assert_eq!(rc(&e.run(&["start", "--count", "2"])), 0);
+    let again = e.run(&["start", "--sps", "c"]);
+    assert_eq!(rc(&again), 1);
+    assert!(err(&again).contains("already running"));
+}
+
+#[test]
+fn stop_resume_and_add() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    assert_eq!(rc(&e.run(&["stop"])), 0);
+    assert_eq!(rc(&e.run(&["check"])), 0);
+    assert_eq!(rc(&e.run(&["next"])), 1);
+    let r = e.run(&["resume"]);
+    assert_eq!(rc(&r), 0);
+    assert!(out(&r).contains("RUN a"));
+    let a = e.run(&["add", "c"]);
+    assert_eq!(rc(&a), 0, "{}", err(&a));
+    assert!(out(&e.run(&["status"])).contains("0/2 done"));
+    assert_eq!(rc(&e.run(&["add", "c"])), 1);
+}
+
+#[test]
+fn check_without_state_is_silent_and_allows_stop() {
+    let e = Env::new();
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 0);
+    assert!(err(&c).is_empty());
+}
+
+#[test]
+fn program_selection_runs_children_before_mother() {
+    let e = Env::new();
+    write_sp(e.central.path(), "TODO", "m", "kind: program\n");
+    write_sp(e.central.path(), "TODO", "k1", "parent: m\n");
+    let s = e.run(&["start", "--program", "m"]);
+    assert_eq!(rc(&s), 0, "{}", err(&s));
+    assert!(out(&s).contains("RUN k1"));
+    close(e.central.path(), "k1");
+    assert_eq!(out(&e.run(&["next"])).trim(), "RUN m");
+}
+
+fn ask_block(e: &Env, session: &str) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .arg("ask-loop-block")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let payload = format!("{{\"session_id\":\"{session}\"}}");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).to_string()
+}
+
+#[test]
+fn handoff_to_new_session_keeps_state_and_reclaims_the_guard() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_as(&["start", "--sps", "a,b,c"], "session-a")), 0);
+    assert!(ask_block(&e, "session-a").contains("deny"));
+    assert!(!ask_block(&e, "session-b").contains("deny"));
+
+    close(e.central.path(), "a");
+    let r = e.run_as(&["resume"], "session-b");
+    assert_eq!(rc(&r), 0, "{}", err(&r));
+    assert!(!out(&r).contains("RUN a"));
+    assert!(ask_block(&e, "session-b").contains("deny"));
+
+    let st = out(&e.run_as(&["status"], "session-b"));
+    assert!(st.contains("a"), "{st}");
+    assert_eq!(rc(&e.run_as(&["check"], "session-b")), 2);
+}
+
+#[test]
+fn ownerless_guard_does_not_silently_block_check() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    fs::write(
+        e.loops.path().join("sp-loop-x.json"),
+        format!("{{\"skill\":\"sp-loop-x\",\"fim\":{}}}", now() + 3600),
+    )
+    .unwrap();
+    let c = with_id(&e, "x", "session-b", &["check"]);
+    assert_eq!(rc(&c), 2, "{}", err(&c));
+    assert!(err(&c).contains("next SP is a"));
+    let guard = fs::read_to_string(e.loops.path().join("sp-loop-x.json")).unwrap();
+    assert!(guard.contains("session-b"), "{guard}");
+    let a = with_id(&e, "x", "session-a", &["check"]);
+    assert_eq!(rc(&a), 0, "{}", err(&a));
+    assert!(!err(&a).contains("next SP is"));
+}
+
+#[test]
+fn stop_in_foreign_session_is_silent_while_owner_is_kept() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_as(&["start", "--sps", "a,c"], "session-a")), 0);
+    let c = e.run_as(&["check"], "session-b");
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    assert!(!err(&c).contains("next SP is"));
+    assert_eq!(rc(&e.run_as(&["check"], "session-a")), 2);
+}
+
+#[test]
+fn stop_in_old_session_after_handoff_does_not_end_the_loop() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_as(&["start", "--sps", "a,c"], "session-a")), 0);
+    assert_eq!(rc(&e.run_as(&["resume"], "session-b")), 0);
+    let c = e.run_as(&["check"], "session-b");
+    assert_eq!(rc(&c), 2, "{}", err(&c));
+    assert!(e.state.path().read_dir().unwrap().next().is_some());
+}
+
+fn with_id(e: &Env, id: &str, session: &str, args: &[&str]) -> Output {
+    let mut full: Vec<&str> = args.to_vec();
+    full.push("--id");
+    full.push(id);
+    e.run_as(&full, session)
+}
+
+fn copy_state(e: &Env, from: &str, to: &str) {
+    let text = fs::read_to_string(e.state.path().join(format!("sp-loop.{from}.json"))).unwrap();
+    fs::write(e.state.path().join(format!("sp-loop.{to}.json")), text).unwrap();
+}
+
+#[test]
+fn two_ids_keep_separate_state_owners_and_listing() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    let y = with_id(&e, "y", "session-b", &["start", "--sps", "c"]);
+    assert_eq!(rc(&y), 0, "{}", err(&y));
+    assert!(out(&y).contains("RUN c"));
+    assert!(e.state.path().join("sp-loop.x.json").exists());
+    assert!(e.state.path().join("sp-loop.y.json").exists());
+    assert!(e.loops.path().join("sp-loop-x.json").exists());
+    assert!(e.loops.path().join("sp-loop-y.json").exists());
+    assert_eq!(
+        out(&with_id(&e, "x", "session-a", &["next"])).trim(),
+        "RUN a"
+    );
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN c"
+    );
+    let list = out(&e.run(&["list"]));
+    assert!(
+        list.contains("x  running  0/1  owner=session-a  running=a"),
+        "{list}"
+    );
+    assert!(
+        list.contains("y  running  0/1  owner=session-b  running=c"),
+        "{list}"
+    );
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "b"])),
+        1
+    );
+    let dup = with_id(&e, "z", "session-a", &["start", "--sps", "a"]);
+    assert_eq!(rc(&dup), 1);
+    assert!(err(&dup).contains("already in another running loop"));
+    let bad = with_id(&e, "Bad_Id", "session-a", &["start", "--sps", "b"]);
+    assert_eq!(rc(&bad), 1);
+    assert!(err(&bad).contains("invalid --id"));
+}
+
+#[test]
+fn count_selection_skips_sps_owned_by_other_loops() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    let y = with_id(&e, "y", "session-b", &["start", "--count", "1"]);
+    assert_eq!(rc(&y), 0, "{}", err(&y));
+    assert!(out(&y).contains("RUN c"), "{}", out(&y));
+}
+
+#[test]
+fn claimed_sp_is_busy_for_the_other_loop_until_released() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    copy_state(&e, "x", "y");
+    let busy = with_id(&e, "y", "session-b", &["resume"]);
+    assert_eq!(rc(&busy), 4, "{}", out(&busy));
+    assert!(out(&busy).contains("BUSY claimed by other loops: a"));
+    let c = with_id(&e, "y", "session-b", &["check"]);
+    assert_eq!(rc(&c), 0);
+    assert!(err(&c).contains("waiting"));
+
+    let f = with_id(
+        &e,
+        "x",
+        "session-a",
+        &["fail", "a", "--block", "--reason", "red"],
+    );
+    assert_eq!(rc(&f), 3, "{}", out(&f));
+    let ok = with_id(&e, "y", "session-b", &["next"]);
+    assert_eq!(out(&ok).trim(), "RUN a");
+}
+
+#[test]
+fn stop_and_done_release_claims() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a,c"])),
+        0
+    );
+    copy_state(&e, "x", "y");
+    assert_eq!(rc(&with_id(&e, "y", "session-b", &["resume"])), 0);
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN c"
+    );
+    assert_eq!(rc(&with_id(&e, "x", "session-a", &["stop"])), 0);
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN a"
+    );
+    close(e.central.path(), "a");
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN c"
+    );
+    let claims = fs::read_dir(e.loops.path().join("locks"))
+        .map(|d| d.flatten().count())
+        .unwrap_or(0);
+    assert_eq!(claims, 1);
+}
+
+#[test]
+fn stop_after_all_done_settles_to_complete() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a,c"])),
+        0
+    );
+    assert_eq!(
+        out(&with_id(&e, "x", "session-a", &["next"])).trim(),
+        "RUN a"
+    );
+    close(e.central.path(), "a");
+    assert_eq!(
+        out(&with_id(&e, "x", "session-a", &["next"])).trim(),
+        "RUN c"
+    );
+    close(e.central.path(), "c");
+    let s = with_id(&e, "x", "session-a", &["stop"]);
+    assert_eq!(rc(&s), 0);
+    assert_eq!(out(&s).trim(), "sp-loop complete");
+}
+
+#[test]
+fn stop_with_pending_sps_still_stops() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a,c"])),
+        0
+    );
+    close(e.central.path(), "a");
+    let s = with_id(&e, "x", "session-a", &["stop"]);
+    assert_eq!(rc(&s), 0);
+    assert_eq!(out(&s).trim(), "sp-loop stopped");
+}
+
+#[test]
+fn claim_expires_when_the_owner_guard_expires() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    copy_state(&e, "x", "y");
+    assert_eq!(rc(&with_id(&e, "y", "session-b", &["resume"])), 4);
+    let guard = e.loops.path().join("sp-loop-x.json");
+    let text = fs::read_to_string(&guard).unwrap();
+    let expired = text
+        .split("\"fim\":")
+        .enumerate()
+        .map(|(i, part)| {
+            if i == 0 {
+                part.to_string()
+            } else {
+                let rest = part.trim_start_matches(|c: char| c.is_ascii_digit());
+                format!("\"fim\":1{rest}")
+            }
+        })
+        .collect::<String>();
+    fs::write(&guard, expired).unwrap();
+    assert_eq!(
+        out(&with_id(&e, "y", "session-b", &["next"])).trim(),
+        "RUN a"
+    );
+}
+
+#[test]
+fn legacy_state_file_migrates_to_default_id() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a,c"])), 0);
+    assert!(e.state.path().join("sp-loop.default.json").exists());
+    fs::rename(
+        e.state.path().join("sp-loop.default.json"),
+        e.state.path().join("sp-loop.json"),
+    )
+    .unwrap();
+    let st = e.run(&["status"]);
+    assert_eq!(rc(&st), 0, "{}", err(&st));
+    assert!(out(&st).contains("0/2 done"));
+    assert!(!e.state.path().join("sp-loop.json").exists());
+    assert!(e.state.path().join("sp-loop.default.json").exists());
+    assert!(out(&e.run(&["list"])).contains("default  running"));
+}
+
+#[test]
+fn check_without_id_handles_only_the_loop_of_the_session() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    assert_eq!(
+        rc(&with_id(&e, "y", "session-b", &["start", "--sps", "c"])),
+        0
+    );
+    let a = e.run_as(&["check"], "session-a");
+    assert_eq!(rc(&a), 2, "{}", err(&a));
+    assert!(err(&a).contains("sp-loop x active"));
+    assert!(err(&a).contains("next SP is a"));
+    let b = e.run_as(&["check"], "session-b");
+    assert_eq!(rc(&b), 2);
+    assert!(err(&b).contains("sp-loop y active"));
+    let c = e.run_as(&["check"], "session-c");
+    assert_eq!(rc(&c), 0);
+}
+
+#[test]
+fn handoff_marker_and_resume_are_per_id() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&with_id(&e, "x", "session-a", &["start", "--sps", "a"])),
+        0
+    );
+    assert_eq!(
+        rc(&with_id(&e, "y", "session-b", &["start", "--sps", "c"])),
+        0
+    );
+    fs::write(
+        e.loops.path().join("sp-loop-x.handoff"),
+        format!("{{\"ts\":{},\"file\":\"/h/a.md\"}}", now()),
+    )
+    .unwrap();
+    let a = with_id(&e, "x", "session-a", &["check"]);
+    assert_eq!(rc(&a), 0);
+    assert!(err(&a).contains("handoff pending"));
+    let b = with_id(&e, "y", "session-b", &["check"]);
+    assert_eq!(rc(&b), 2);
+    assert_eq!(rc(&with_id(&e, "x", "session-c", &["resume"])), 0);
+    assert!(!e.loops.path().join("sp-loop-x.handoff").exists());
+    let list = out(&e.run(&["list"]));
+    assert!(list.contains("x  running"));
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+#[test]
+fn tick_arm_prints_the_rearm_command_per_harness() {
+    let e = Env::new();
+    let c = e.run(&["tick-arm", "--harness", "claude", "--id", "x"]);
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    let text = out(&c);
+    assert!(text.contains("delay=60"));
+    assert!(text.contains("prompt=/sp-loop --tick --id x"));
+    assert!(text.contains("ScheduleWakeup"));
+
+    let bare = e.run(&["tick-arm", "--harness", "pi", "--id", "x", "--delay", "90"]);
+    assert_eq!(rc(&bare), 0);
+    assert!(out(&bare).contains("delay=90"));
+    assert!(out(&bare).contains("action=none"));
+
+    let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("KF_PI_TICK_CMD", "herdr pane run '{prompt}'")
+        .env_remove("HERDR_PANE_ID")
+        .arg("sp-loop")
+        .args(["tick-arm", "--harness", "pi", "--id", "y", "--dry-run"])
+        .output()
+        .unwrap();
+    assert_eq!(rc(&o), 0, "{}", err(&o));
+    assert!(out(&o).contains("action=sh -c 'sleep 60; herdr pane run '/sp-loop --tick --id y''"));
+
+    assert_eq!(rc(&e.run(&["tick-arm", "--harness", "zz"])), 1);
+    assert_eq!(rc(&e.run(&["tick-arm"])), 1);
+    assert_eq!(
+        rc(&e.run(&["tick-arm", "--harness", "pi", "--delay", "0"])),
+        1
+    );
+}
+
+#[test]
+fn tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane() {
+    let e = Env::new();
+    let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("HERDR_PANE_ID", "wN:p9Z")
+        .env_remove("KF_PI_TICK_CMD")
+        .arg("sp-loop")
+        .args(["tick-arm", "--harness", "pi", "--id", "z", "--dry-run"])
+        .arg("--root")
+        .arg(e.root.path())
+        .arg("--state-dir")
+        .arg(e.state.path())
+        .output()
+        .unwrap();
+    assert_eq!(rc(&o), 0, "{}", err(&o));
+    let text = out(&o);
+    assert!(text.contains(
+        "action=sh -c 'sleep 60; herdr pane run \"$HERDR_PANE_ID\" \"/sp-loop --tick --id z\"'"
+    ));
+
+    let bare = e.run(&["tick-arm", "--harness", "pi", "--id", "z", "--dry-run"]);
+    assert_eq!(rc(&bare), 0);
+    assert!(out(&bare).contains("action=none"));
+
+    let bad = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_PI_TICK_CMD",
+            "herdr pane run \"$HERDR_PANE_ID\" '{prompt}'",
+        )
+        .env_remove("HERDR_PANE_ID")
+        .arg("sp-loop")
+        .args(["tick-arm", "--harness", "pi", "--id", "z", "--dry-run"])
+        .arg("--root")
+        .arg(e.root.path())
+        .arg("--state-dir")
+        .arg(e.state.path())
+        .output()
+        .unwrap();
+    assert_eq!(rc(&bad), 1);
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("HERDR_PANE_ID not set"));
+}

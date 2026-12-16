@@ -169,9 +169,7 @@ pub fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
 }
 
 pub fn env_owner() -> Vec<(&'static str, Json)> {
-    let session = std::env::var("CLAUDE_CODE_SESSION_ID")
-        .ok()
-        .filter(|s| !s.is_empty());
+    let session = loops::session_id();
     let pid = std::env::var("CLAUDE_PID")
         .ok()
         .filter(|s| crate::cli::e_inteiro(s))
@@ -293,17 +291,72 @@ fn lock_path(repo: &str, base: Option<&Path>) -> Result<PathBuf, String> {
     Ok(sub_dir("locks", base)?.join(format!("{slug}.lock")))
 }
 
+fn create_lock_file(path: &Path, owner: &str) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let tmp = path.with_extension(format!(
+        "tmp{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::write(&tmp, owner.as_bytes())?;
+    let linked = fs::hard_link(&tmp, path);
+    let _ = fs::remove_file(&tmp);
+    linked
+}
+
 pub fn lock(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bool, String> {
     state_path(skill, base)?;
     let path = lock_path(repo, base)?;
-    let owner = fs::read_to_string(&path)
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default();
-    if !owner.is_empty() && owner != skill && get_state(&owner, base, now).is_some() {
-        return Ok(false);
+    for _ in 0..3 {
+        match create_lock_file(&path, skill) {
+            Ok(()) => return Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.to_string()),
+        }
+        let owner = fs::read_to_string(&path)
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default();
+        if owner == skill {
+            return Ok(true);
+        }
+        if !owner.is_empty() && get_state(&owner, base, now).is_some() {
+            return Ok(false);
+        }
+        if !reap_stale(&path, skill, base, now) {
+            return Ok(false);
+        }
     }
-    fs::write(path, skill).map_err(|e| e.to_string())?;
-    Ok(true)
+    Ok(false)
+}
+
+fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64) -> bool {
+    let guard = path.with_extension("reap");
+    if let Ok(age) = fs::metadata(&guard)
+        .and_then(|m| m.modified())
+        .and_then(|t| t.elapsed().map_err(std::io::Error::other))
+    {
+        if age.as_secs() > 5 {
+            let _ = fs::remove_file(&guard);
+        }
+    }
+    if create_lock_file(&guard, skill).is_err() {
+        return false;
+    }
+    if let Ok(text) = fs::read_to_string(path) {
+        let owner = text.trim();
+        if owner.is_empty() || (owner != skill && get_state(owner, base, now).is_none()) {
+            let _ = fs::remove_file(path);
+        }
+    }
+    let _ = fs::remove_file(&guard);
+    true
+}
+
+pub fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
+    let path = lock_path(repo, base).ok()?;
+    let owner = fs::read_to_string(path).ok()?.trim().to_string();
+    (!owner.is_empty()).then_some(owner)
 }
 
 pub fn unlock(skill: &str, repo: &str, base: Option<&Path>) -> Result<(), String> {
@@ -327,9 +380,7 @@ fn text_of(v: Option<&Json>) -> String {
 pub fn handoff_block(base: Option<&Path>, now: i64, filter: Filter) -> String {
     let filter: Filter = match filter {
         None => {
-            let sid = std::env::var("CLAUDE_CODE_SESSION_ID")
-                .ok()
-                .filter(|s| !s.is_empty());
+            let sid = loops::session_id();
             return handoff_block_for(base, now, sid.as_deref());
         }
         other => other,
@@ -386,7 +437,7 @@ pub fn resume_order(base: Option<&Path>, now: i64, sid: Option<&str>) -> String 
         })
         .collect();
     format!(
-        "[loop] Loop ativo interrompido por /clear: {}. Retoma-o já: `kf loop-state get <loop>` dá fim, permissões, última ação e alvos; segue o ciclo da skill a partir da ação seguinte, sem novo grill, sem AskUserQuestion, e re-arma `ScheduleWakeup` 60 s enquanto agora < fim. Ao terminar: `kf loop-state clear <loop>`.",
+        "[loop] Loop ativo interrompido por /new: {}. Retoma-o já: `kf loop-state get <loop>` dá fim, permissões, última ação e alvos; segue o ciclo da skill a partir da ação seguinte, sem novo grill, sem AskUserQuestion, e re-arma `ScheduleWakeup` 60 s enquanto agora < fim. Ao terminar: `kf loop-state clear <loop>`.",
         names.join(", ")
     )
 }
@@ -555,7 +606,79 @@ mod tests {
         assert!(block.contains("(fim=4000000000); permissões: p; alvos: sb"));
         assert!(block.ends_with("sem grill nem perguntas."));
         assert!(resume_order(Some(&d), 1, Some("s1"))
-            .starts_with("[loop] Loop ativo interrompido por /clear: /ronda (até "));
+            .starts_with("[loop] Loop ativo interrompido por /new: /ronda (até "));
         assert_eq!(resume_order(Some(&d), 1, Some("zz")), "");
+    }
+}
+
+#[cfg(test)]
+mod claim_tests {
+    use super::*;
+
+    #[test]
+    fn exactly_one_of_many_threads_wins_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let live = 4_102_444_800;
+        for name in ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7"] {
+            set_state(name, live, Some(dir.path()), &[]).unwrap();
+        }
+        let path = dir.path().to_path_buf();
+        let handles: Vec<_> = (0..8)
+            .map(|i| {
+                let p = path.clone();
+                std::thread::spawn(move || {
+                    lock(&format!("w{i}"), "sp-target", Some(&p), 1).unwrap()
+                })
+            })
+            .collect();
+        let wins = handles
+            .into_iter()
+            .map(|h| h.join().unwrap())
+            .filter(|w| *w)
+            .count();
+        assert_eq!(wins, 1);
+        assert!(lock_owner("sp-target", Some(&path))
+            .unwrap()
+            .starts_with('w'));
+    }
+
+    #[test]
+    fn exactly_one_thread_replaces_a_stale_lock() {
+        for round in 0..30 {
+            let dir = tempfile::tempdir().unwrap();
+            set_state("old", 100, Some(dir.path()), &[]).unwrap();
+            assert!(lock("old", "sp-r", Some(dir.path()), 1).unwrap());
+            for name in ["w0", "w1", "w2", "w3", "w4", "w5"] {
+                set_state(name, 4_102_444_800, Some(dir.path()), &[]).unwrap();
+            }
+            let path = dir.path().to_path_buf();
+            let handles: Vec<_> = (0..6)
+                .map(|i| {
+                    let p = path.clone();
+                    std::thread::spawn(move || {
+                        lock(&format!("w{i}"), "sp-r", Some(&p), 200).unwrap()
+                    })
+                })
+                .collect();
+            let wins: Vec<usize> = handles
+                .into_iter()
+                .enumerate()
+                .filter_map(|(i, h)| h.join().unwrap().then_some(i))
+                .collect();
+            assert_eq!(wins.len(), 1, "round {round}: {wins:?}");
+            let owner = lock_owner("sp-r", Some(&path)).unwrap();
+            assert_eq!(owner, format!("w{}", wins[0]));
+        }
+    }
+
+    #[test]
+    fn stale_owner_is_replaced_and_owner_can_reclaim() {
+        let dir = tempfile::tempdir().unwrap();
+        set_state("a", 100, Some(dir.path()), &[]).unwrap();
+        assert!(lock("a", "sp-x", Some(dir.path()), 1).unwrap());
+        assert!(lock("a", "sp-x", Some(dir.path()), 1).unwrap());
+        assert!(!lock("b", "sp-x", Some(dir.path()), 1).unwrap());
+        assert!(lock("b", "sp-x", Some(dir.path()), 200).unwrap());
+        assert_eq!(lock_owner("sp-x", Some(dir.path())).as_deref(), Some("b"));
     }
 }

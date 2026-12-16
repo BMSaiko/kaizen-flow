@@ -1,5 +1,7 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
 pub mod audit;
+pub mod gate;
+pub mod push_guard;
 pub mod rules;
 pub mod shadow;
 use regex::Regex;
@@ -282,7 +284,58 @@ fn shlex(cmd: &str) -> Option<Vec<String>> {
     Some(toks)
 }
 
+fn spaced(cmd: &str) -> String {
+    let mut out = String::with_capacity(cmd.len() + 8);
+    let mut quote: Option<char> = None;
+    let chars: Vec<char> = cmd.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        match quote {
+            Some(q) => {
+                if c == q {
+                    quote = None;
+                } else if c == '\\' && q == '"' && i + 1 < chars.len() {
+                    out.push(c);
+                    i += 1;
+                    out.push(chars[i]);
+                    i += 1;
+                    continue;
+                }
+                out.push(c);
+            }
+            None => {
+                if c == '\\' && i + 1 < chars.len() {
+                    out.push(c);
+                    i += 1;
+                    out.push(chars[i]);
+                } else if c == '\'' || c == '"' {
+                    quote = Some(c);
+                    out.push(c);
+                } else if c == ';'
+                    || (c == '&' && chars.get(i + 1) == Some(&'&'))
+                    || (c == '|' && chars.get(i + 1) == Some(&'|'))
+                {
+                    out.push(' ');
+                    out.push(c);
+                    if c != ';' {
+                        i += 1;
+                        out.push(chars[i]);
+                    }
+                    out.push(' ');
+                } else {
+                    out.push(c);
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
 fn segmentos(cmd: &str) -> Vec<Vec<String>> {
+    let cmd = spaced(cmd);
+    let cmd = cmd.as_str();
     let toks = shlex(cmd).unwrap_or_else(|| cmd.split_whitespace().map(String::from).collect());
     let mut segs: Vec<Vec<String>> = vec![vec![]];
     for t in toks {

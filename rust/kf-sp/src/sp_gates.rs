@@ -3,8 +3,6 @@ use crate::gates::{comando, forbidden, problems, Gate};
 use crate::pyargs::{parse, py_int, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::pytext::{is_space, splitlines, strip, universal_newlines};
-use crate::sp_list::collect;
-use crate::sp_report::sp_root_of;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -383,6 +381,9 @@ pub fn run_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
         }
     }
     if let Some(path) = cache_path {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
         let _ = std::fs::write(path, dump_cache(&cache));
     }
     results
@@ -451,6 +452,15 @@ pub fn detect_gates(repo: &Path) -> Vec<String> {
             "kf context-budget".to_string(),
             "python -I scripts/test-fast.py".to_string(),
         ];
+    }
+    if repo
+        .join("rust")
+        .join("sb")
+        .join("src")
+        .join("test_fast.rs")
+        .exists()
+    {
+        return vec!["kf context-budget".to_string(), "sb test-fast".to_string()];
     }
     let mut cmds: Vec<String> = Vec::new();
     if repo.join("src-tauri").join("Cargo.toml").exists() {
@@ -707,21 +717,22 @@ fn repo_root() -> PathBuf {
     kf_wt::root::vault_root()
 }
 
-pub fn resolve_sp(arg: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+pub fn resolve_sp(arg: &str, _roots: &[PathBuf]) -> Option<PathBuf> {
     let p = Path::new(arg);
     if arg.ends_with(".md") || p.exists() {
         return p.exists().then(|| p.to_path_buf());
     }
-    for root in roots {
-        let mut notes = String::new();
-        let found = collect(&sp_root_of(root), true, &mut notes)
-            .into_iter()
-            .find(|s| s.slug == arg);
-        if let Some(sp) = found {
-            return Some(sp.path);
-        }
+    if let Some(sp) = crate::sp_resolve::central_sps()
+        .into_iter()
+        .find(|s| s.slug == arg)
+    {
+        return Some(sp.path);
     }
-    None
+    let loc = crate::sp_find::locate_central(arg);
+    loc.sps
+        .iter()
+        .find(|s| s.slug == arg)
+        .map(|sp| sp.path.clone())
 }
 
 fn read_error_name(e: &std::io::Error) -> &'static str {
@@ -782,7 +793,14 @@ fn tests_mode(repo: &str, sp_arg: Option<&str>, timeout: u64, roots: &[PathBuf])
     let mut sp_path: Option<PathBuf> = None;
     if let Some(arg) = sp_arg {
         let Some(found) = resolve_sp(arg, roots) else {
-            return (String::new(), format!("{arg}: SP não encontrado\n"), 2);
+            return (
+                String::new(),
+                format!(
+                    "{arg}: SP não encontrado{}\n",
+                    crate::sp_resolve::MIGRATE_HINT
+                ),
+                2,
+            );
         };
         let text = read_sp(&found).unwrap_or_default();
         if should_stop(&text) {
@@ -850,11 +868,18 @@ fn options() -> Vec<Opt> {
 }
 
 pub fn run(args: &[String]) -> Out {
-    run_in(
-        args,
-        &[repo_root()],
-        &repo_root().join(".sp-gates-cache.json"),
-    )
+    run_in(args, &[repo_root()], &cache_file_for(&repo_root()))
+}
+
+pub fn cache_file_for(root: &Path) -> PathBuf {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir);
+    let digest = Sha256::digest(root.to_string_lossy().as_bytes());
+    let id: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
+    base.join("kf").join(format!("sp-gates-{id}.json"))
 }
 
 pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
@@ -913,29 +938,47 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
             2,
         );
     };
-    let text = match resolve_sp(arg, roots)
-        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))
-        .and_then(|p| read_sp(&p))
-    {
-        Ok(t) => t,
-        Err(e) => {
+    let sp_path = resolve_sp(arg, roots);
+    let text = match sp_path.as_deref() {
+        Some(p) => match read_sp(p) {
+            Ok(t) => t,
+            Err(e) => {
+                return (
+                    String::new(),
+                    format!("{arg}: erro de leitura ({})\n", read_error_name(&e)),
+                    2,
+                )
+            }
+        },
+        None => {
             return (
                 String::new(),
-                format!("{arg}: erro de leitura ({})\n", read_error_name(&e)),
+                format!("{arg}: erro de leitura (FileNotFoundError)\n"),
                 2,
             )
         }
     };
-    let gates = parse_run_gates(&text);
-    let repo = parsed.get("repo");
-    let profile = repo
+    let repo = sp_path.as_deref().and_then(|p| {
+        kf_wt::gates_repo::repo_of_sp(p).or_else(|| crate::sp_resolve::repo_of_path(p))
+    });
+    let gates = parse_run_gates(&text)
+        .into_iter()
+        .map(|mut g| {
+            if let Some(repo) = &repo {
+                g.cwd = kf_wt::gates_repo::gate_cwd(&g.cwd, repo);
+            }
+            g
+        })
+        .collect::<Vec<_>>();
+    let profile_repo = parsed.get("repo");
+    let profile = profile_repo
         .map(|r| kf_config::qualidade(&kf_config::ler(Path::new(r))))
         .filter(|v| !v.is_null());
-    let ui = repo.is_some() && sp_ui(&text);
+    let ui = profile_repo.is_some() && sp_ui(&text);
     if gates.is_empty() && profile.is_none() && !ui {
         return ("sem gates declarados no SP\n".to_string(), String::new(), 0);
     }
-    let gates = merge_profile(&gates, profile.as_ref(), repo.unwrap_or(""), ui);
+    let gates = merge_profile(&gates, profile.as_ref(), profile_repo.unwrap_or(""), ui);
     let bad = gate_problems(&gates);
     if !bad.is_empty() {
         return (String::new(), format!("{}\n", bad.join("\n")), 2);
@@ -950,4 +993,34 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
     let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
     let rc = if succeeded(&results, &gates) { 0 } else { 1 };
     (out, err, rc)
+}
+
+#[cfg(test)]
+mod native_gate_tests {
+    use super::detect_gates;
+
+    #[test]
+    fn native_test_fast_is_detected_without_the_python_script() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("rust").join("sb").join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("test_fast.rs"), b"").unwrap();
+        assert_eq!(
+            detect_gates(tmp.path()),
+            vec!["kf context-budget".to_string(), "sb test-fast".to_string()]
+        );
+    }
+
+    #[test]
+    fn cache_file_lives_outside_the_repo_and_is_stable_per_root() {
+        let a = super::cache_file_for(std::path::Path::new("/tmp/repo-a"));
+        let b = super::cache_file_for(std::path::Path::new("/tmp/repo-b"));
+        assert_eq!(
+            a,
+            super::cache_file_for(std::path::Path::new("/tmp/repo-a"))
+        );
+        assert_ne!(a, b);
+        assert!(!a.starts_with("/tmp/repo-a"));
+        assert!(a.to_string_lossy().contains("/kf/sp-gates-"));
+    }
 }

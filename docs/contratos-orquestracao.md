@@ -31,7 +31,7 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 - `handoff_spawn.py` ↔ `rust/kf-vault/src/cmd/handoff_spawn.rs` (`kf sp-handoff --spawn`); as primitivas de painel (`_spawn_pane`/`_wait_prompt`/`_send_line`) vivem em `kf-orq::pane_backend` + `handoff_pane::send_confirmed`. Paridade: 20 testes cargo vs 6 do `test_handoff_spawn.py`.
 - `painel_backend.py` ↔ `kf-orq::pane_backend` (trait `Backend` + Wezterm/Tmux/Herdr/Background, runner injetável) e `kf pane` (`pane_cli`). Paridade: 22 testes cargo vs 42 do `test_painel_backend.py`. `Herdr::send` fica com o defeito do trait (False): o envio confirmado de herdr vive em `handoff_pane::send_confirmed`, igual ao Python que roteia herdr por `_send_line`.
 - Os `.py` ficam como fallback até os consumidores Python fora do âmbito serem portados (lista em `docs/rust-migracao.md`).
-- Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/clear` no painel, rc 0/1; nas primitivas, abrir painel, esperar o prompt e submeter uma linha com Enter confirmado.
+- Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/new` no painel, rc 0/1; nas primitivas, abrir painel, esperar o prompt e submeter uma linha com Enter confirmado.
 
 ## `kf release` (antes `kf_release.py`) (`kf-orq/src/release.rs`)
 

@@ -1,6 +1,6 @@
 ---
 name: resume
-description: Retoma um SP interrompido a partir do journal e do checkpoint (órfão, pausa por quota, sessão perdida). Usar com «/resume», quando um SP ficou em Doing sem painel vivo ou depois de um erro de sessão.
+description: "Retoma um SP interrompido a partir do journal e do checkpoint (órfão, pausa por quota, sessão perdida). Usar com «/resume», com SP em Doing sem painel vivo ou após erro de sessão."
 version: 1.0.0
 ---
 # resume

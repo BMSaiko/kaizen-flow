@@ -1,5 +1,7 @@
 use std::process::ExitCode;
 
+mod help;
+
 const COMANDOS: &[&str] = &[
     "sb-worktree",
     "herdr",
@@ -13,8 +15,6 @@ const COMANDOS: &[&str] = &[
     "sp-validate-hook",
     "dr-check",
     "sp-escalao",
-    "sp-envelhecer-plan",
-    "sp-envelhecer",
     "auto-commit",
     "sp-list",
     "sp-close",
@@ -33,9 +33,11 @@ const COMANDOS: &[&str] = &[
     "sp-report",
     "sp-estado",
     "sp-journal",
+    "sp-tempos",
     "sp-preflight",
     "sp-resume",
     "sp-metricas",
+    "sp-migrate",
     "sp-cobertura-diff",
     "pane",
     "term-ls",
@@ -53,12 +55,13 @@ const COMANDOS: &[&str] = &[
     "quality-ratchet",
     "ship-testes-guard",
     "1000x",
-    "search",
     "auditar",
     "michi-checkpoint",
     "secret-scan",
     "env-scrub",
     "guard",
+    "push-guard",
+    "gate",
     "link",
     "kf-painel-hook",
     "pr-corpo",
@@ -68,6 +71,7 @@ const COMANDOS: &[&str] = &[
     "self-update",
     "tab-title",
     "pr-watch",
+    "ci-watch",
     "skill-cut",
     "ds-validate",
     "ds-lint",
@@ -90,8 +94,9 @@ const COMANDOS: &[&str] = &[
     "handoff-resume",
     "handoff",
     "sp-handoff",
+    "sp-loop",
     "sp-autor",
-    "ronda-handoff",
+    "loop-handoff",
     "michi-handoff-auto",
     "phase-guard",
     "links-check",
@@ -109,8 +114,61 @@ const COMANDOS: &[&str] = &[
     "setup-git-author",
 ];
 
+const MOVED_TO_SB: &[&str] = &[
+    "sp-move",
+    "sp-fechar",
+    "sp-close",
+    "link",
+    "hooks",
+    "sp-organize",
+    "skill-cut",
+    "sp-prova",
+    "sp-list",
+    "sp-report",
+    "sp-resumo",
+    "sp-validate",
+    "sp-validate-hook",
+    "dr-check",
+    "plan-validate",
+    "sp-escalao",
+    "open-doc",
+    "sp-forbidden",
+    "sp-aprovar",
+    "sp-execucao",
+    "sp-metricas",
+    "sp-provas",
+    "sp-new",
+    "sp-gates",
+    "sp-gates-parse",
+    "sp-journal",
+    "sp-preflight",
+    "sp-resume",
+    "sp-estado",
+];
+
+fn deprecation_notice(cmd: &str) -> Option<String> {
+    MOVED_TO_SB
+        .contains(&cmd)
+        .then(|| format!("kf {cmd} is deprecated: use `sb {cmd}`"))
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+        if let Some(note) = args.first().and_then(|c| deprecation_notice(c)) {
+            eprintln!("{note}");
+        }
+    }
+    if help::wants_overview(&args) {
+        print!("{}", help::overview());
+        return ExitCode::SUCCESS;
+    }
+    if help::wants_help(&args) {
+        if let Some(entry) = help::find(&args[0]) {
+            print!("{}", help::command_help(entry));
+            return ExitCode::SUCCESS;
+        }
+    }
     match args.first().map(String::as_str) {
         Some("sb-worktree") => ExitCode::from(kf_wt::sb_worktree::run(&args[1..])),
         Some("herdr") => {
@@ -191,12 +249,6 @@ fn main() -> ExitCode {
         }
         Some("sp-escalao") => {
             let (out, err, rc) = kf_sp::sp_escalao::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-envelhecer-plan") | Some("sp-envelhecer") => {
-            let (out, err, rc) = kf_sp::sp_envelhecer::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -310,6 +362,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-tempos") => {
+            let (out, err, rc) = kf_sp::sp_tempos::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-preflight") => {
             let (out, err, rc) = kf_sp::sp_preflight::run(&args[1..]);
             print!("{out}");
@@ -324,6 +382,12 @@ fn main() -> ExitCode {
         }
         Some("sp-metricas") => {
             let (out, err, rc) = kf_sp::sp_metricas::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("sp-migrate") => {
+            let (out, err, rc) = kf_sp::sp_migrate::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -450,24 +514,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("search") => {
-            let sibling = std::env::current_exe()
-                .ok()
-                .and_then(|p| p.parent().map(|d| d.join("kf-search")))
-                .filter(|p| p.is_file());
-            let bin = sibling.unwrap_or_else(|| std::path::PathBuf::from("kf-search"));
-            match std::process::Command::new(bin).args(&args[1..]).status() {
-                Ok(status) => ExitCode::from(status.code().unwrap_or(1) as u8),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    eprintln!("kf search: kf-search not found next to kf or on PATH; run `kf self-update` to install it");
-                    ExitCode::from(127)
-                }
-                Err(e) => {
-                    eprintln!("kf search: cannot run kf-search: {e}");
-                    ExitCode::from(127)
-                }
-            }
-        }
         Some("1000x") => {
             let (out, err, rc) = kf_1000x::run(&args[1..]);
             print!("{out}");
@@ -507,6 +553,20 @@ fn main() -> ExitCode {
                 let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
             }
             let (out, err, rc) = kf_guard::run(&args[1..], &buf);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("push-guard") => {
+            let mut buf = Vec::new();
+            let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            let (out, err, rc) = kf_guard::push_guard::run(&buf);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("gate") => {
+            let (out, err, rc) = kf_guard::gate::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -557,6 +617,12 @@ fn main() -> ExitCode {
         }
         Some("tab-title") => {
             let (out, err, rc) = kf_orq::tab_title::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("ci-watch") => {
+            let (out, err, rc) = kf_orq::ci_watch::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -613,10 +679,11 @@ fn main() -> ExitCode {
         Some(
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
-            | "handoff-resume" | "handoff" | "sp-handoff" | "ronda-handoff" | "michi-handoff-auto"
-            | "phase-guard" | "links-check" | "loop-state" | "term" | "sp-revisor" | "sp-autor"
-            | "wez" | "wt-curator" | "health" | "notes-hook" | "pendentes" | "selog-clean"
-            | "herdr-panes-check" | "deploy-commit-hook" | "setup-git-author",
+            | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
+            | "ronda-handoff" | "michi-handoff-auto" | "phase-guard" | "links-check"
+            | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wez" | "wt-curator"
+            | "health" | "notes-hook" | "pendentes" | "selog-clean" | "herdr-panes-check"
+            | "deploy-commit-hook" | "setup-git-author",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
@@ -626,5 +693,47 @@ fn main() -> ExitCode {
             eprintln!("uso: kf <{}>", COMANDOS.join("|"));
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_command_has_help() {
+        let missing: Vec<&&str> = COMANDOS
+            .iter()
+            .filter(|c| help::find(c).is_none())
+            .collect();
+        assert!(missing.is_empty(), "commands without help: {missing:?}");
+    }
+
+    #[test]
+    fn help_table_has_no_unknown_or_duplicate_commands() {
+        let mut seen = std::collections::HashSet::new();
+        for x in help::TABLE {
+            assert!(COMANDOS.contains(&x.name), "unknown: {}", x.name);
+            assert!(seen.insert(x.name), "duplicate: {}", x.name);
+        }
+    }
+
+    #[test]
+    fn moved_command_gets_notice() {
+        let note = deprecation_notice("sp-move").unwrap_or_default();
+        assert_eq!(note, "kf sp-move is deprecated: use `sb sp-move`");
+    }
+
+    #[test]
+    fn kept_command_has_no_notice() {
+        assert!(deprecation_notice("loop-state").is_none());
+    }
+
+    #[test]
+    fn moved_commands_are_unique() {
+        let mut v = MOVED_TO_SB.to_vec();
+        v.sort_unstable();
+        v.dedup();
+        assert_eq!(v.len(), MOVED_TO_SB.len());
     }
 }

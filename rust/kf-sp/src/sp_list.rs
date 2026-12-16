@@ -1,6 +1,6 @@
 //! `kf sp-list`: porte de `core/scripts/sp-list.py` (lista de SPs pendentes, vista agrupada, `--flat`, `--tree-closed`).
 //!
-//! Só `--tipo sp`. Sem `--root` usa a raiz do repositório e mostra o aviso do `sp-envelhecer`. A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
+//! Só `--tipo sp`. Sem `--root` usa a raiz do repositório. A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
 
 use crate::frontmatter::{parse, parse_list};
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
@@ -84,7 +84,7 @@ pub struct Ctx {
 }
 
 /// Um SP lido do vault.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Sp {
     pub slug: String,
     pub status: String,
@@ -92,6 +92,7 @@ pub struct Sp {
     pub created: Option<Data>,
     pub project: String,
     pub warning: String,
+    pub origin: String,
     pub parent: String,
     pub depends_on: Vec<String>,
     pub kind: String,
@@ -215,11 +216,22 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
                 "-".to_string()
             },
             warning: warning.to_string(),
+            origin: String::new(),
             parent: fm.texto("parent").to_string(),
             depends_on: parse_list(fm.get("depends_on")),
             kind: fm.texto("kind").to_string(),
             path: path.clone(),
         });
+    }
+    sps
+}
+
+fn collect_all(_root: &Path, incluir_done: bool, _avisos: &mut String) -> Vec<Sp> {
+    let cache = crate::sp_cache::cache_dir_efetivo();
+    crate::sp_cache::prune_orphans(&cache);
+    let mut sps = crate::sp_resolve::central_sps_cached(&cache);
+    if !incluir_done {
+        sps.retain(|s| s.status != "Done");
     }
     sps
 }
@@ -274,7 +286,7 @@ fn render(sps: &[Sp], idx: &[usize], hoje: Data) -> String {
         vec![["#", "Estado", "Prio", "Criado", "Projeto", "Slug"].map(String::from)];
     for (i, &k) in idx.iter().enumerate() {
         let sp = &sps[k];
-        let slug = format!("{} {}", sp.slug, sp.warning);
+        let slug = format!("{} {} {}", sp.slug, sp.warning, sp.origin);
         rows.push([
             (i + 1).to_string(),
             sp.status.clone(),
@@ -680,7 +692,7 @@ struct Opcoes {
 }
 
 fn main_tree(root: &Path, o: &Opcoes, ctx: Ctx, avisos: &mut String) -> String {
-    let todo = collect(root, true, avisos);
+    let todo = collect_all(root, true, avisos);
     let sps: Vec<Sp> = if o.project.is_empty() {
         todo
     } else {
@@ -723,7 +735,7 @@ fn tree_closed(
     project: &str,
     avisos: &mut String,
 ) -> (i32, String) {
-    let todo = collect(root, true, avisos);
+    let todo = collect_all(root, true, avisos);
     let sps: Vec<Sp> = if project.is_empty() {
         todo
     } else {
@@ -818,7 +830,7 @@ fn tree_closed(
 }
 
 fn erro(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("usage: sp-list.py [-h] [--tree-closed SLUG] [--sort {{priority,created,status}}] [--reverse] [--project PROJECT] [--status {{todo,doing}}] [--all] [--flat] [--tudo] [--tree] [--tipo {{sp,dr,dp}}] [--sem-envelhecer]\nsp-list.py: error: {msg}\n"), 2)
+    (String::new(), format!("usage: sp-list.py [-h] [--tree-closed SLUG] [--sort {{priority,created,status}}] [--reverse] [--project PROJECT] [--status {{todo,doing}}] [--all] [--flat] [--tudo] [--tree] [--tipo {{sp,dr,dp}}]\nsp-list.py: error: {msg}\n"), 2)
 }
 
 fn escolha(v: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> {
@@ -859,7 +871,6 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         f("tudo"),
         f("tree"),
         v("tipo"),
-        f("sem-envelhecer"),
         f("json"),
         v("root"),
     ];
@@ -929,7 +940,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         tudo: a.flag("tudo"),
     };
     if a.flag("json") {
-        let mut sps = collect(root, o.all, &mut avisos);
+        let mut sps = collect_all(root, o.all, &mut avisos);
         if !o.project.is_empty() {
             sps.retain(|s| s.project == o.project);
         }
@@ -938,16 +949,11 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         }
         return (sps_json(&sps), avisos, 0);
     }
-    let aviso = if a.flag("sem-envelhecer") || explicit_root {
-        String::new()
-    } else {
-        crate::sp_envelhecer::warning(&crate::sp_envelhecer::plan(root, ctx.hoje))
-    };
     if !a.flag("flat") {
         let out = main_tree(root, &o, ctx, &mut avisos);
-        return (format!("{out}{aviso}"), avisos, 0);
+        return (out, avisos, 0);
     }
-    let mut sps = collect(root, o.all, &mut avisos);
+    let mut sps = collect_all(root, o.all, &mut avisos);
     if !o.project.is_empty() {
         sps.retain(|s| s.project == o.project);
     }
@@ -961,7 +967,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         render(&ordenados, &todos(&ordenados), ctx.hoje),
         summary(&ordenados, &todos(&ordenados))
     );
-    (format!("{out}{aviso}"), avisos, 0)
+    (out, avisos, 0)
 }
 
 fn sps_json(sps: &[Sp]) -> String {
@@ -975,6 +981,7 @@ fn sps_json(sps: &[Sp]) -> String {
                 "created": s.created.map(|d| format!("{:04}-{:02}-{:02}", d.0, d.1, d.2)),
                 "project": s.project,
                 "warning": s.warning,
+                "origin": s.origin,
                 "parent": s.parent,
                 "depends_on": s.depends_on,
                 "kind": s.kind,
@@ -1028,6 +1035,7 @@ mod tests {
             created: criado,
             project: "p".into(),
             warning: String::new(),
+            origin: String::new(),
             parent: String::new(),
             depends_on: vec![],
             kind: String::new(),
@@ -1041,11 +1049,8 @@ mod tests {
         fs::write(p, texto).unwrap();
     }
 
-    fn tmp(nome: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-sp-list-{nome}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        d
+    fn tmp(nome: &str) -> kf_test::env_guard::CentralRoot {
+        kf_test::env_guard::CentralRoot::new(&format!("list-{nome}"))
     }
 
     fn corre(raiz: &Path, extra: &[&str]) -> (String, i32) {
@@ -1065,8 +1070,6 @@ mod tests {
         format!("---\n{extra}---\n# corpo\n")
     }
 
-    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
-
     fn ctx_fixo() -> Ctx {
         Ctx {
             hoje: HOJE,
@@ -1074,89 +1077,28 @@ mod tests {
         }
     }
 
-    fn sp_files(base: &Path) {
+    #[test]
+    fn sem_root_le_a_pasta_central() {
+        let raiz = tmp("central");
         escreve(
-            base,
-            "knowledge/projects/kaizen/sp/TODO/a.md",
+            &raiz,
+            "kaizen/TODO/a.md",
             &fm("slug: a\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n"),
         );
-    }
-
-    fn sp_repo(base: &Path) {
-        std::process::Command::new("git")
-            .args(["init", "-q"])
-            .current_dir(base)
-            .status()
-            .unwrap();
-        sp_files(base);
-    }
-
-    #[test]
-    fn sem_root_de_subdir_do_repo_git_igual_root_explicita() {
-        let _g = lock();
-        let _kf = KfRootGuard::remove();
-        let repo = tempfile::tempdir().unwrap();
-        sp_repo(repo.path());
-        let sub = repo.path().join("x").join("y");
-        std::fs::create_dir_all(&sub).unwrap();
-        let sem;
-        {
-            let _cwd = CwdGuard::new(&sub);
-            sem = run_com(&[], ctx_fixo());
-        }
-        let com = run_com(
-            &[
-                "--root".into(),
-                repo.path()
-                    .join("knowledge/projects/kaizen")
-                    .to_string_lossy()
-                    .into(),
-            ],
-            ctx_fixo(),
-        );
+        let sem = run_com(&[], ctx_fixo());
         assert_eq!(sem.2, 0, "stderr: {}", sem.1);
-        assert_eq!(sem.0, com.0);
         assert!(
-            sem.0.contains("○ TODO   P1  a  2026-11-27 (1d)  -"),
+            sem.0.contains("○ TODO   P1  a  2026-11-27 (1d)  kaizen"),
             "linha do SP ausente em: {}",
             sem.0
         );
     }
 
     #[test]
-    fn sem_root_pelo_marcador_fora_git_igual_root_explicita() {
-        let _g = lock();
-        let _kf = KfRootGuard::remove();
-        let base = kf_test::env_guard::tempdir_isolada();
-        std::fs::write(base.path().join("AGENTS.md"), "x").unwrap();
-        std::fs::create_dir(base.path().join(".claude")).unwrap();
-        sp_files(base.path());
-        let sub = base.path().join("x");
-        std::fs::create_dir_all(&sub).unwrap();
-        let sem;
-        {
-            let _cwd = CwdGuard::new(&sub);
-            sem = run_com(&[], ctx_fixo());
-        }
-        let com = run_com(
-            &[
-                "--root".into(),
-                base.path()
-                    .join("knowledge/projects/kaizen")
-                    .to_string_lossy()
-                    .into(),
-            ],
-            ctx_fixo(),
-        );
-        assert_eq!(sem.2, 0, "stderr: {}", sem.1);
-        assert_eq!(sem.0, com.0);
-    }
-
-    #[test]
     fn json_lista_sps_com_done_so_com_all() {
         let raiz = tmp("json");
-        escreve(&raiz, "g/p/sp/Doing/a.md", &fm("slug: a\nstatus: Doing\npriority: p1\ncreated: 2026-11-27\nproject: p\nparent: m\ndepends_on: [x, y]\n"));
-        escreve(&raiz, "g/p/sp/Done/b.md", &fm("slug: b\nstatus: Done\n"));
+        escreve(&raiz, "p/Doing/a.md", &fm("slug: a\nstatus: Doing\npriority: p1\ncreated: 2026-11-27\nproject: p\nparent: m\ndepends_on: [x, y]\n"));
+        escreve(&raiz, "p/Done/b.md", &fm("slug: b\nstatus: Done\n"));
         let (o, rc) = corre(&raiz, &["--json"]);
         assert_eq!(rc, 0);
         let v: serde_json::Value = serde_json::from_str(&o).unwrap();
@@ -1169,7 +1111,6 @@ mod tests {
         let (o, _) = corre(&raiz, &["--json", "--all"]);
         let v: serde_json::Value = serde_json::from_str(&o).unwrap();
         assert_eq!(v.as_array().unwrap().len(), 2);
-        let _ = fs::remove_dir_all(&raiz);
     }
 
     #[test]
@@ -1222,11 +1163,7 @@ mod tests {
     fn tudo_levanta_o_limite_de_40_linhas() {
         let raiz = tmp("tudo");
         for i in 0..50 {
-            escreve(
-                &raiz,
-                &format!("p/sp/TODO/s{i:02}.md"),
-                &fm("status: TODO\n"),
-            );
+            escreve(&raiz, &format!("p/TODO/s{i:02}.md"), &fm("status: TODO\n"));
         }
         let (curto, _) = corre(&raiz, &[]);
         assert_eq!(curto.lines().count(), 40);
@@ -1240,15 +1177,15 @@ mod tests {
         let raiz = tmp("arvore");
         escreve(
             &raiz,
-            "p/sp/Doing/mae.md",
+            "p/Doing/mae.md",
             &fm("status: Doing\nkind: program\npriority: P1\ncreated: 2026-11-20\nproject: p\n"),
         );
         escreve(
             &raiz,
-            "p/sp/Done/a.md",
+            "p/Done/a.md",
             &fm("status: Done\nparent: mae\ncreated: 2026-11-21\nproject: p\n"),
         );
-        escreve(&raiz, "p/sp/TODO/b.md", &fm("status: TODO\nparent: mae\ndepends_on: [a, x, y, z]\ncreated: 2026-11-22\nproject: p\n"));
+        escreve(&raiz, "p/TODO/b.md", &fm("status: TODO\nparent: mae\ndepends_on: [a, x, y, z]\ncreated: 2026-11-22\nproject: p\n"));
         let (o, rc) = corre(&raiz, &[]);
         assert_eq!(rc, 0);
         assert!(o.contains("▰▰▰▰▰▱▱▱▱▱ 1/2 feitos"), "{o}");
@@ -1265,18 +1202,57 @@ mod tests {
         let raiz = tmp("flat");
         escreve(
             &raiz,
-            "p/sp/Doing/x.md",
+            "p/Doing/x.md",
             &fm("status: Done\ncreated: 2026-11-18\n"),
         );
-        escreve(&raiz, "p/sp/arquivo/TODO/y.md", &fm("status: TODO\n"));
-        escreve(&raiz, "p/sp/TODO/MOC.md", &fm("status: TODO\n"));
+        escreve(&raiz, "p/arquivo/TODO/y.md", &fm("status: TODO\n"));
+        escreve(&raiz, "p/TODO/MOC.md", &fm("status: TODO\n"));
         let (o, rc) = corre(&raiz, &["--flat"]);
         assert_eq!(rc, 0);
-        assert_eq!(o, "# Estado Prio Criado           Projeto Slug\n1 Doing  P3   2026-11-18 (10d) -       x ⚠ status≠pasta\n0 TODO, 1 Doing, 1 aviso\n");
+        assert_eq!(o, "# Estado Prio Criado           Projeto Slug\n1 Doing  P3   2026-11-18 (10d) p       x ⚠ status≠pasta\n0 TODO, 1 Doing, 1 aviso\n");
+    }
+
+    #[test]
+    fn cache_de_listagem_hit_e_invalidacao_por_mtime() {
+        use std::time::{Duration, SystemTime};
+        let raiz = tmp("cache-mtime");
+        let cache_dir = tempfile::tempdir().unwrap();
+        crate::sp_cache::set_cache_dir_override(Some(cache_dir.path().to_path_buf()));
+        escreve(
+            &raiz,
+            "p/TODO/a.md",
+            &fm("slug: a\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n"),
+        );
+        let (o1, rc1) = corre(&raiz, &["--json"]);
+        assert_eq!(rc1, 0);
+        assert_eq!(o1.matches("\"slug\"").count(), 1);
+        let file = crate::sp_cache::cache_file(cache_dir.path(), &crate::sp_resolve::sp_root());
+        assert!(file.exists(), "cache de listagem não escrito no override");
+        let (o2, _) = corre(&raiz, &["--json"]);
+        assert_eq!(o1, o2, "hit de cache mudou o resultado");
+        let p = raiz.join("p/TODO/a.md");
+        fs::write(
+            &p,
+            fm("slug: b\nstatus: TODO\npriority: P1\ncreated: 2026-11-27\n"),
+        )
+        .unwrap();
+        let futuro = SystemTime::now() + Duration::from_secs(5);
+        let f = fs::OpenOptions::new().write(true).open(&p).unwrap();
+        f.set_times(fs::FileTimes::new().set_modified(futuro))
+            .unwrap();
+        let (o3, rc3) = corre(&raiz, &["--json"]);
+        crate::sp_cache::set_cache_dir_override(None);
+        assert_eq!(rc3, 0);
+        assert!(
+            o3.contains("\"slug\":\"b\""),
+            "mtime alterado não invalidou o cache: {o3}"
+        );
+        assert!(!o3.contains("\"slug\":\"a\""));
     }
 
     #[test]
     fn sem_root_e_flags_invalidas() {
+        let raiz = tmp("sort");
         assert_eq!(
             run_com(
                 &["--sort".into(), "x".into()],
@@ -1288,7 +1264,6 @@ mod tests {
             .2,
             2
         );
-        let raiz = tmp("vazio");
         assert_eq!(
             corre(
                 &raiz,

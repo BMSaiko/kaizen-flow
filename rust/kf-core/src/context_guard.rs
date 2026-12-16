@@ -10,6 +10,7 @@
 //! Fora do porte (o `.py` serve): `-h/--help` e a mensagem de erro do argparse (rc 2, só stderr).
 //! A saída imita `json.dumps` (separadores `, ` e `: `, `ensure_ascii`).
 
+use crate::pending_handoff;
 use serde_json::Value;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
@@ -477,7 +478,7 @@ fn loops_ativos(ctx: &Ctx, session: &Value) -> Vec<String> {
 
 fn limite_loop(tokens: i128, limit: i128, nome: &str) -> String {
     format!(
-        "[context-guard] Contexto {} >= limite {} com o loop /{nome} ativo. Acaba a ação em curso (nunca a meio de uma edição ou teste) e passa o loop à sessão nova com a skill ronda-handoff (`kf ronda-handoff --loop {nome}`, em modo automático, sem perguntar). Num loop só este handoff vale. Não repitas este aviso.",
+        "[context-guard] Contexto {} >= limite {} com o loop /{nome} ativo. Acaba a ação em curso (nunca a meio de uma edição ou teste) e passa o loop à sessão nova com a skill loop-handoff (`kf loop-handoff --loop {nome}`, em modo automático, sem perguntar). Num loop só este handoff vale. Não repitas este aviso.",
         k(tokens),
         k(limit)
     )
@@ -615,6 +616,17 @@ fn stop(
     if tokens < limit || handoff_feito(transcript)? {
         return Ok(None);
     }
+    let mut expired = false;
+    for nome in &loops {
+        match pending_handoff::status(&ctx.loops_dir, nome, ctx.now) {
+            pending_handoff::Status::Recent(_) => return Ok(None),
+            pending_handoff::Status::Expired(_) => {
+                pending_handoff::clear(&ctx.loops_dir, nome);
+                expired = true;
+            }
+            pending_handoff::Status::None => {}
+        }
+    }
     let text = match loops.first() {
         Some(nome) => limite_loop(tokens, limit, nome),
         None => limite_texto(
@@ -622,6 +634,11 @@ fn stop(
             limit,
             bound_sp_doing(&ctx.marker_dir, sid)?.as_deref(),
         ),
+    };
+    let text = if expired {
+        format!("handoff não consumido: {text}")
+    } else {
+        text
     };
     let reason = text.replace(" Não repitas este aviso.", "");
     Ok(Some(format!(
@@ -1286,7 +1303,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(
-            out.contains("loop /ronda ativo") && out.contains("kf ronda-handoff --loop ronda"),
+            out.contains("loop /ronda ativo") && out.contains("kf loop-handoff --loop ronda"),
             "{out}"
         );
     }

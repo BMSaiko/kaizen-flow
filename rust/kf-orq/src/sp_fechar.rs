@@ -4,14 +4,14 @@ use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_gates::{
     gate_problems, parse_run_gates, run_gates as run_sp_gates, succeeded, summary, RunGate,
 };
-use kf_sp::sp_list::{collect, Sp};
+use kf_sp::sp_list::Sp;
 use kf_sp::sp_provas::{requires_package, validate, write_package, GateRes};
 use kf_sp::sp_report::{repo_root, sp_root_of};
 use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-prova MOTIVO] [--commit-dir DIR] [slug]\n";
+const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
@@ -29,28 +29,6 @@ fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
             g
         })
         .collect()
-}
-
-pub fn sp_root_with(repo: &Path, root: &Path, slug: &str, project: &str) -> PathBuf {
-    let mut w = String::new();
-    let here = collect(root, true, &mut w);
-    if !kf_sp::sp_find::find(&here, slug, project).is_empty() {
-        return root.to_path_buf();
-    }
-    let listing = git_text(repo, &["worktree", "list", "--porcelain"]).unwrap_or_default();
-    for path in listing
-        .lines()
-        .filter_map(|l| l.strip_prefix("worktree "))
-        .map(PathBuf::from)
-    {
-        let candidate = sp_root_of(&path);
-        let mut w = String::new();
-        let sps = collect(&candidate, true, &mut w);
-        if !kf_sp::sp_find::find(&sps, slug, project).is_empty() {
-            return candidate;
-        }
-    }
-    root.to_path_buf()
 }
 
 fn rx(p: &str) -> Regex {
@@ -221,6 +199,21 @@ pub fn worktree_hint(cwd: &Path, slug: &str) -> Option<String> {
     })
 }
 
+pub fn state_roots(root: &Path, commit_dir: &Path, slug: &str) -> Vec<PathBuf> {
+    let mut roots = vec![root.to_path_buf(), commit_dir.to_path_buf()];
+    if let Some(main) = kf_wt::sb_worktree::main_worktree(root) {
+        if !roots.contains(&main) {
+            roots.push(main);
+        }
+    }
+    if let Ok(Some(wt)) = kf_wt::sb_worktree::worktree_for_slug(root, slug) {
+        if !roots.contains(&wt) {
+            roots.push(wt);
+        }
+    }
+    roots
+}
+
 pub fn clear_state(slug: &str, roots: &[&Path]) -> Vec<String> {
     let mut seen: Vec<PathBuf> = Vec::new();
     let mut gone: Vec<String> = Vec::new();
@@ -236,6 +229,20 @@ pub fn clear_state(slug: &str, roots: &[&Path]) -> Vec<String> {
                 match std::fs::remove_file(&f) {
                     Ok(()) => gone.push(name),
                     Err(e) => gone.push(format!("{name} (falhou: {e})")),
+                }
+            }
+        }
+        let lock = base.join(format!("{slug}.lock.json"));
+        if lock.exists() {
+            let dono = kf_disco::dono(r, slug, None);
+            let estado = dono
+                .get("estado")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            if estado != "vivo" {
+                match std::fs::remove_file(&lock) {
+                    Ok(()) => gone.push(format!("{slug}.lock.json")),
+                    Err(e) => gone.push(format!("{slug}.lock.json (falhou: {e})")),
                 }
             }
         }
@@ -289,12 +296,11 @@ pub fn mother_children(sps: &[Sp], kid: &Sp) -> Vec<String> {
         .collect()
 }
 
-pub fn next_step(root: &Path, slug: &str, project: &str, queue: bool) -> String {
+pub fn next_step(slug: &str, project: &str, queue: bool) -> String {
     if queue {
         return format!("FILA: {slug} feito; só reportar e fechar, o driver lança o seguinte");
     }
-    let mut w = String::new();
-    let sps = collect(root, true, &mut w);
+    let sps = kf_sp::sp_resolve::central_sps();
     let Some(kid) = sps
         .iter()
         .find(|s| s.slug == slug && (project.is_empty() || s.project == project))
@@ -411,16 +417,19 @@ fn run_budget() -> (i32, String) {
 
 fn run_fast(dir: &Path) -> (i32, String) {
     let script = dir.join("scripts").join("test-fast.py");
-    if !script.is_file() {
+    let native = dir.join("rust").join("sb").join("src").join("test_fast.rs");
+    let mut cmd = if script.is_file() {
+        let mut c = Command::new("python3");
+        c.arg("-I").arg(&script).arg("fast");
+        c
+    } else if native.is_file() {
+        let mut c = Command::new("sb");
+        c.arg("test-fast").arg("fast");
+        c
+    } else {
         return (0, "test-fast: ausente (ignorado)".to_string());
-    }
-    match Command::new("python3")
-        .arg("-I")
-        .arg(&script)
-        .arg("fast")
-        .current_dir(dir)
-        .output()
-    {
+    };
+    match cmd.current_dir(dir).output() {
         Ok(o) => {
             let rc = o.status.code().unwrap_or(1);
             let text = format!(
@@ -537,25 +546,24 @@ pub struct Opts {
 }
 
 pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
-    let root = sp_root_with(
-        &o.commit_dir,
-        root,
-        slug,
-        o.project.as_deref().unwrap_or(""),
-    );
-    let root = root.as_path();
-    let mut w = String::new();
-    let sps = collect(root, true, &mut w);
+    let sps = kf_sp::sp_resolve::central_sps();
     let found = kf_sp::sp_find::find(&sps, slug, o.project.as_deref().unwrap_or(""));
     let sp = match found.len() {
         0 => {
             return Err(format!(
-                "SP '{slug}' não encontrado; ver scripts/sp-list.py"
+                "SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"
             ))
         }
         1 => found[0].clone(),
         _ => return Err(format!("SP '{slug}' ambíguo; usar --project")),
     };
+    if sp.status == "Done" {
+        let roots = state_roots(root, &o.commit_dir, slug);
+        let refs: Vec<&Path> = roots.iter().map(|p| p.as_path()).collect();
+        let mut lines = vec![format!("{slug}: SP já está Done; nada a fechar")];
+        lines.extend(clear_state(slug, &refs));
+        return Ok((0, lines));
+    }
     if sp.status != "Doing" {
         return Err(format!(
             "SP '{slug}' está em {}, não em Doing; corre kf sp-move {slug} doing",
@@ -603,10 +611,12 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         lines.push(advance(&env, &slug, proj)?);
     } else {
         lines.push(move_sp(&env, &slug, "done", proj)?);
-        lines.extend(clear_state(&slug, &[root, &o.commit_dir]));
+        let roots = state_roots(root, &o.commit_dir, &slug);
+        let refs: Vec<&Path> = roots.iter().map(|p| p.as_path()).collect();
+        lines.extend(clear_state(&slug, &refs));
     }
     if !o.next {
-        let n = next_step(root, &slug, &sp.project, queue);
+        let n = next_step(&slug, &sp.project, queue);
         if !n.is_empty() {
             lines.push(n);
         }
@@ -678,16 +688,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let explicit = a.get("root").map(PathBuf::from);
     let repo = repo_root().unwrap_or_else(|| PathBuf::from("."));
-    let root = explicit.clone().unwrap_or_else(|| sp_root_of(&repo));
-    let slug = kf_sp::sp_find::locate(&root, &raw).slug;
-    if explicit.is_none() {
-        let program = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("kf"));
-        let mut fwd = vec!["sp-fechar".to_string()];
-        fwd.extend(args.iter().cloned());
-        if let Some(rc) = kf_wt::redirect::redirect(&repo, &slug, &program, &fwd) {
-            return (String::new(), String::new(), rc);
-        }
+    if explicit.is_some() {
+        eprintln!("aviso: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir");
     }
+    let root = explicit.unwrap_or_else(|| sp_root_of(&repo));
+    let slug = kf_sp::sp_resumo::normalize_ref(&kf_sp::sp_resolve::central_sps(), &raw);
     let o = Opts {
         project: a.get("project").map(str::to_string),
         next: a.flag("next"),
@@ -727,5 +732,66 @@ mod subject_tests {
     fn multibyte_slug_is_cut_on_char_boundary() {
         let s = default_subject(&"ã".repeat(100));
         assert_eq!(s.chars().count(), 72);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn git(repo: &Path, args: &[&str]) {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[test]
+    fn state_roots_include_main_worktree() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path();
+        git(dir, &["init", "-b", "master"]);
+        git(dir, &["config", "user.email", "t@t"]);
+        git(dir, &["config", "user.name", "t"]);
+        std::fs::write(dir.join("f.md"), "x").unwrap();
+        git(dir, &["add", "f.md"]);
+        git(dir, &["commit", "-m", "init"]);
+        let wt = dir.join("wt");
+        git(
+            dir,
+            &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()],
+        );
+
+        let roots = state_roots(&wt, dir, "x");
+        assert!(roots.contains(&wt));
+        assert!(roots.iter().any(|r| r == dir));
+    }
+
+    #[test]
+    fn state_roots_include_slug_worktree() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path();
+        git(dir, &["init", "-b", "master"]);
+        git(dir, &["config", "user.email", "t@t"]);
+        git(dir, &["config", "user.name", "t"]);
+        std::fs::write(dir.join("f.md"), "x").unwrap();
+        git(dir, &["add", "f.md"]);
+        git(dir, &["commit", "-m", "init"]);
+        let wt = dir.join("wt");
+        git(
+            dir,
+            &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()],
+        );
+        git(dir, &["config", "sbwt.x.slug", "proj-x-2026-12-14"]);
+
+        let roots = state_roots(dir, dir, "proj-x-2026-12-14");
+        assert!(roots.contains(&wt));
     }
 }

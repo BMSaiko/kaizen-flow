@@ -2,8 +2,12 @@ mod common;
 
 use common::{args, write_script};
 use kf_1000x::run;
-use kf_1000x::speed::{classify, parse_hyperfine, Change};
+use kf_1000x::speed::{
+    check_record_cwd, classify, find_vault_root, is_vault_root, parse_hyperfine, Change,
+};
 use std::fs;
+use std::path::Path;
+use std::sync::{Mutex, OnceLock};
 
 const FAKE_HYPERFINE: &str = r#"#!/bin/sh
 while [ $# -gt 0 ]; do
@@ -28,6 +32,28 @@ fn write_samples(dir: &std::path::Path, file: &str, items: &[(&str, f64)]) -> St
     path.to_str().unwrap().to_string()
 }
 
+fn cwd_lock() -> &'static Mutex<()> {
+    static M: OnceLock<Mutex<()>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(()))
+}
+
+fn lock_cwd() -> std::sync::MutexGuard<'static, ()> {
+    cwd_lock().lock().unwrap_or_else(|p| p.into_inner())
+}
+
+fn make_vault(dir: &Path) -> std::path::PathBuf {
+    let vault = dir.join("vault");
+    fs::create_dir_all(vault.join(".claude")).unwrap();
+    fs::write(vault.join("AGENTS.md"), "# vault\n").unwrap();
+    vault
+}
+
+fn enter_vault(dir: &Path) -> std::path::PathBuf {
+    let vault = make_vault(dir);
+    std::env::set_current_dir(&vault).unwrap();
+    vault
+}
+
 #[test]
 fn hyperfine_json_is_parsed_to_milliseconds() {
     let s = parse_hyperfine("x", r#"{"results":[{"median":0.0045,"min":0.0024}]}"#).unwrap();
@@ -47,6 +73,66 @@ fn classify_uses_tolerance_both_ways() {
     assert_eq!(classify(10.0, 11.0, 20.0), Change::Same);
     assert!(matches!(classify(10.0, 13.0, 20.0), Change::Regression(_)));
     assert!(matches!(classify(10.0, 5.0, 20.0), Change::Gain(_)));
+}
+
+#[test]
+fn classify_boundaries_at_the_tolerance_edge() {
+    assert_eq!(classify(0.0, 5.0, 20.0), Change::Same);
+    assert_eq!(classify(5.0, 0.0, 20.0), Change::Same);
+    assert_eq!(classify(10.0, 12.0, 20.0), Change::Same);
+    assert_eq!(classify(12.0, 10.0, 20.0), Change::Same);
+    assert!(matches!(classify(10.0, 15.0, 20.0), Change::Regression(_)));
+    assert!(matches!(classify(15.0, 10.0, 20.0), Change::Gain(_)));
+}
+
+#[test]
+fn is_vault_root_requires_both_agents_and_claude() {
+    let d = tempfile::tempdir().unwrap();
+    let only_agents = d.path().join("only-agents");
+    fs::create_dir(&only_agents).unwrap();
+    fs::write(only_agents.join("AGENTS.md"), "# x\n").unwrap();
+    let only_claude = d.path().join("only-claude");
+    fs::create_dir_all(only_claude.join(".claude")).unwrap();
+    assert!(!is_vault_root(&only_agents));
+    assert!(!is_vault_root(&only_claude));
+}
+
+#[test]
+fn check_record_cwd_with_empty_kf_root_falls_back_to_the_walk() {
+    let d = tempfile::tempdir().unwrap();
+    let vault = make_vault(d.path());
+    assert_eq!(
+        check_record_cwd(&vault, Some(Path::new(""))).unwrap(),
+        vault
+    );
+}
+
+#[test]
+fn record_uses_kf_root_and_refuses_a_mismatched_cwd() {
+    let _g = lock_cwd();
+    let d = tempfile::tempdir().unwrap();
+    let vault_a = make_vault(d.path());
+    let vault_b = d.path().join("vault-b");
+    fs::create_dir_all(vault_b.join(".claude")).unwrap();
+    fs::write(vault_b.join("AGENTS.md"), "# b\n").unwrap();
+    std::env::set_current_dir(&vault_b).unwrap();
+    std::env::set_var("KF_ROOT", vault_a.to_str().unwrap());
+    let fake = fake_hyperfine(d.path(), "fakehyperfinekfroot");
+    let out = d.path().join("base.json");
+    let (_, err, rc) = run(&args(&[
+        "speed",
+        "record",
+        "--out",
+        out.to_str().unwrap(),
+        "--hyperfine",
+        &fake,
+        "--cmd",
+        "a=true",
+    ]));
+    std::env::remove_var("KF_ROOT");
+    assert_eq!(rc, 1, "{err}");
+    assert!(err.contains("vault root"), "{err}");
+    assert!(!out.exists());
 }
 
 #[test]
@@ -86,7 +172,9 @@ fn compare_passes_when_only_gains() {
 
 #[test]
 fn record_measures_with_hyperfine_and_compare_roundtrips() {
+    let _g = lock_cwd();
     let d = tempfile::tempdir().unwrap();
+    enter_vault(d.path());
     let fake = fake_hyperfine(d.path(), "fakehyperfine");
     let out = d.path().join("base.json");
     let out = out.to_str().unwrap();
@@ -127,7 +215,9 @@ fn usage_errors() {
 
 #[test]
 fn record_refuses_a_command_that_exits_nonzero() {
+    let _g = lock_cwd();
     let d = tempfile::tempdir().unwrap();
+    enter_vault(d.path());
     let fake = write_script(
         d.path(),
         "fakehyperfinefail",
@@ -155,7 +245,9 @@ fn record_refuses_a_command_that_exits_nonzero() {
 
 #[test]
 fn record_measures_through_the_hyperfine_seam() {
+    let _g = lock_cwd();
     let d = tempfile::tempdir().unwrap();
+    enter_vault(d.path());
     let fake = fake_hyperfine(d.path(), "fakehyperfineseam");
     let out = d.path().join("base.json");
     let out = out.to_str().unwrap();
@@ -187,7 +279,9 @@ fn record_measures_through_the_hyperfine_seam() {
 
 #[test]
 fn record_fails_when_the_hyperfine_binary_is_missing() {
+    let _g = lock_cwd();
     let d = tempfile::tempdir().unwrap();
+    enter_vault(d.path());
     let out = d.path().join("base.json");
     let out = out.to_str().unwrap();
     let (_, err, rc) = run(&args(&[
@@ -203,4 +297,102 @@ fn record_fails_when_the_hyperfine_binary_is_missing() {
     assert_eq!(rc, 1, "{err}");
     assert!(err.contains("a:"), "{err}");
     assert!(!std::path::Path::new(out).exists());
+}
+
+#[test]
+fn record_refuses_a_subdirectory_and_says_where_the_baseline_is_valid() {
+    let _g = lock_cwd();
+    let d = tempfile::tempdir().unwrap();
+    let vault = make_vault(d.path());
+    let sub = vault.join("notes");
+    fs::create_dir(&sub).unwrap();
+    std::env::set_current_dir(&sub).unwrap();
+    let fake = fake_hyperfine(d.path(), "fakehyperfinecwd");
+    let out = d.path().join("base.json");
+    let (_, err, rc) = run(&args(&[
+        "speed",
+        "record",
+        "--out",
+        out.to_str().unwrap(),
+        "--hyperfine",
+        &fake,
+        "--cmd",
+        "a=true",
+    ]));
+    assert_eq!(rc, 1, "{err}");
+    assert!(err.contains("vault root"), "{err}");
+    assert!(err.contains(vault.to_str().unwrap()), "{err}");
+    assert!(!out.exists());
+}
+
+#[test]
+fn record_refuses_outside_any_vault() {
+    let _g = lock_cwd();
+    let d = tempfile::tempdir().unwrap();
+    let bare = d.path().join("bare");
+    fs::create_dir(&bare).unwrap();
+    std::env::set_current_dir(&bare).unwrap();
+    let fake = fake_hyperfine(d.path(), "fakehyperfinecwd2");
+    let out = d.path().join("base.json");
+    let (_, err, rc) = run(&args(&[
+        "speed",
+        "record",
+        "--out",
+        out.to_str().unwrap(),
+        "--hyperfine",
+        &fake,
+        "--cmd",
+        "a=true",
+    ]));
+    assert_eq!(rc, 1, "{err}");
+    assert!(err.contains("vault root"), "{err}");
+}
+
+#[test]
+fn check_record_cwd_accepts_root_rejects_subdir_and_honours_kf_root() {
+    let d = tempfile::tempdir().unwrap();
+    let vault = make_vault(d.path());
+    let sub = vault.join("deep").join("deeper");
+    fs::create_dir_all(&sub).unwrap();
+
+    assert_eq!(check_record_cwd(&vault, None).unwrap(), vault);
+    assert_eq!(find_vault_root(&sub).unwrap(), vault);
+
+    let err = check_record_cwd(&sub, None).unwrap_err();
+    assert!(err.contains("vault root"), "{err}");
+    assert!(err.contains(vault.to_str().unwrap()), "{err}");
+
+    let err = check_record_cwd(&sub, Some(&vault)).unwrap_err();
+    assert!(err.contains(vault.to_str().unwrap()), "{err}");
+
+    let other = d.path().join("other-vault");
+    fs::create_dir_all(other.join(".claude")).unwrap();
+    fs::write(other.join("AGENTS.md"), "# other\n").unwrap();
+    assert_eq!(check_record_cwd(&other, Some(&other)).unwrap(), other);
+    assert!(check_record_cwd(&vault, Some(&other)).is_err());
+
+    let bare = d.path().join("bare-cwd");
+    fs::create_dir(&bare).unwrap();
+    if find_vault_root(&bare).is_none() {
+        let err = check_record_cwd(&bare, None).unwrap_err();
+        assert!(err.contains("no AGENTS.md"), "{err}");
+    }
+}
+
+#[test]
+fn check_record_cwd_canonicalises_symlinks_and_relative_kf_root() {
+    let d = tempfile::tempdir().unwrap();
+    let vault = make_vault(d.path());
+    let link = d.path().join("vault-link");
+    std::os::unix::fs::symlink(&vault, &link).unwrap();
+
+    assert_eq!(check_record_cwd(&link, Some(&link)).unwrap(), link);
+    assert_eq!(check_record_cwd(&vault, Some(&link)).unwrap(), link);
+    assert_eq!(check_record_cwd(&link, Some(&vault)).unwrap(), vault);
+
+    let _guard = lock_cwd();
+    let saved = std::env::current_dir().unwrap();
+    std::env::set_current_dir(&vault).unwrap();
+    assert!(check_record_cwd(&std::env::current_dir().unwrap(), Some(Path::new("."))).is_ok());
+    std::env::set_current_dir(&saved).unwrap();
 }

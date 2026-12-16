@@ -5,6 +5,7 @@ pub mod context_guard;
 pub mod da_stop;
 pub mod env_scrub;
 pub mod open_doc;
+pub mod pending_handoff;
 pub mod secret_scan;
 
 /// Versão do pacote (igual a `package.json`).

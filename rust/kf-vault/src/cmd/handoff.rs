@@ -4,6 +4,7 @@ use crate::modelos;
 use crate::root;
 use kf_config as config;
 use kf_orq::sp_progresso;
+use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -11,6 +12,41 @@ use std::process::Command;
 pub const MAX_AGE_DAYS: f64 = 7.0;
 pub const DEFAULT_SLUG: &str = "conversa";
 pub const PI_ROLE: &str = "michi-exec";
+pub const CLAIMED_SUFFIX: &str = ".claimed";
+pub const FORMAT_V2_LINE: &str = "format: 2";
+pub const CLAIM_TIMEOUT_SECS: f64 = 60.0;
+
+fn rx(pattern: &str) -> Regex {
+    Regex::new(pattern).expect("fixed regex is valid")
+}
+
+pub fn has_verify_block(body: &str) -> bool {
+    body.lines().any(|l| l.starts_with("## Verify"))
+}
+
+pub fn validate_v2(body: &str) -> Res<()> {
+    let required: [(&str, &str); 4] = [
+        ("SP", r"(?im)^\s*[-*]?\s*\**\s*SP\**\s*:\s*\S"),
+        ("Fase", r"(?im)^\s*[-*]?\s*\**\s*Fase\**\s*:\s*\S"),
+        (
+            "Próximo comando",
+            r"(?im)^\s*[-*]?\s*\**\s*Próximo (?:comando|passo)\**\s*:\s*\S",
+        ),
+        (
+            "Jobs em fundo",
+            r"(?im)^\s*[-*]?\s*\**\s*Jobs em fundo\**\s*:\s*\S",
+        ),
+    ];
+    for (name, pattern) in required {
+        if !rx(pattern).is_match(body) {
+            return err(format!("handoff v2 sem o campo obrigatório {name}"));
+        }
+    }
+    if verify_assertions(body).is_empty() {
+        return err("handoff v2 sem bloco ## Verify com asserções");
+    }
+    Ok(())
+}
 
 pub struct Stamp {
     pub file: String,
@@ -56,6 +92,17 @@ pub fn slugify(text: &str) -> String {
     }
 }
 
+fn is_handoff_file(p: &Path) -> bool {
+    match p.extension().and_then(|x| x.to_str()) {
+        Some("md") => true,
+        Some("claimed") => p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.ends_with(&format!(".md{CLAIMED_SUFFIX}"))),
+        _ => false,
+    }
+}
+
 pub fn cleanup(folder: &Path, keep: Option<&Path>, max_age_days: f64, now: f64) {
     let cutoff = now - max_age_days * 86400.0;
     let Ok(entries) = std::fs::read_dir(folder) else {
@@ -64,7 +111,7 @@ pub fn cleanup(folder: &Path, keep: Option<&Path>, max_age_days: f64, now: f64) 
     let keep = keep.and_then(|k| std::fs::canonicalize(k).ok());
     for e in entries.flatten() {
         let p = e.path();
-        if p.extension().and_then(|x| x.to_str()) != Some("md") {
+        if !is_handoff_file(&p) {
             continue;
         }
         if let (Some(k), Ok(c)) = (&keep, std::fs::canonicalize(&p)) {
@@ -100,7 +147,12 @@ pub fn write(
     std::fs::create_dir_all(folder).map_err(|e| HandoffError(e.to_string()))?;
     let slug = slugify(slug);
     let path = folder.join(format!("{}-{slug}.md", st.file));
-    let head = format!("---\ntype: handoff\ncreated: {}\n---\n", st.iso);
+    let format = if has_verify_block(body) {
+        format!("{FORMAT_V2_LINE}\n")
+    } else {
+        String::new()
+    };
+    let head = format!("---\ntype: handoff\ncreated: {}\n{format}---\n", st.iso);
     let clean = body.replace("\r\n", "\n");
     let mut text = format!(
         "{head}# Handoff {} ({slug})\n\n{}\n",
@@ -120,7 +172,7 @@ pub fn check(path: &Path) -> Res<PathBuf> {
         .parent()
         .and_then(|p| p.file_name())
         .and_then(|n| n.to_str());
-    if path.extension().and_then(|x| x.to_str()) != Some("md") || parent != Some("handoffs") {
+    if !is_handoff_file(path) || parent != Some("handoffs") {
         return err(format!(
             "não é um ficheiro de handoff (esperado handoffs/*.md): {}",
             path.display()
@@ -132,12 +184,191 @@ pub fn check(path: &Path) -> Res<PathBuf> {
     Ok(path.to_path_buf())
 }
 
-pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
+pub fn claim(path: &Path, iso: &str) -> Res<PathBuf> {
+    let path = check(path)?;
+    let claimed = PathBuf::from(format!("{}{CLAIMED_SUFFIX}", path.display()));
+    std::fs::rename(&path, &claimed)
+        .map_err(|e| HandoffError(format!("claim falhou em {}: {e}", path.display())))?;
+    let bytes = std::fs::read(&claimed).map_err(|e| HandoffError(e.to_string()))?;
+    let mut text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
+    if let Some(pos) = text.find("\n---\n") {
+        text.insert_str(pos + 1, &format!("claimed: {iso}\n"));
+        std::fs::write(&claimed, text.as_bytes()).map_err(|e| HandoffError(e.to_string()))?;
+    }
+    Ok(claimed)
+}
+
+#[derive(Default)]
+pub struct VerifyReport {
+    pub checked: usize,
+    pub failures: Vec<String>,
+}
+
+pub fn verify_assertions(text: &str) -> Vec<String> {
+    let mut in_block = false;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if line.starts_with("## Verify") {
+            in_block = true;
+            continue;
+        }
+        if in_block && line.starts_with("## ") {
+            break;
+        }
+        if let Some(rest) = line.strip_prefix("- ") {
+            if in_block {
+                out.push(rest.trim().to_string());
+            }
+        }
+    }
+    out
+}
+
+pub fn proc_cmdline(pid: i64) -> String {
+    std::fs::read_to_string(format!("/proc/{pid}/cmdline"))
+        .unwrap_or_default()
+        .replace('\0', " ")
+        .trim()
+        .to_string()
+}
+
+pub fn run_job_assertion(a: &str) -> Result<(), String> {
+    let mut pid: Option<i64> = None;
+    let mut cmd: Option<String> = None;
+    let mut log: Option<String> = None;
+    for tok in a.split_whitespace() {
+        if let Some(v) = tok.strip_prefix("pid=") {
+            pid = v.parse::<i64>().ok();
+        } else if let Some(v) = tok.strip_prefix("cmd=") {
+            cmd = Some(v.to_string());
+        } else if let Some(v) = tok.strip_prefix("log=") {
+            log = Some(v.to_string());
+        }
+    }
+    let (Some(pid), Some(log)) = (pid, log) else {
+        return Err(format!(
+            "asserção job malformada (pid= e log= obrigatórios): job {a}"
+        ));
+    };
+    if !Path::new(&format!("/proc/{pid}")).exists() {
+        return Err(format!("job morto: pid {pid}"));
+    }
+    if let Some(c) = &cmd {
+        let cl = proc_cmdline(pid);
+        if !cl.contains(c.as_str()) {
+            return Err(format!(
+                "job pid {pid} não corresponde a '{c}' (cmdline: {cl})"
+            ));
+        }
+    }
+    let lp = Path::new(&log);
+    if !lp.exists() {
+        return Err(format!("log em falta: {log}"));
+    }
+    if std::fs::metadata(lp).map(|m| m.len()).unwrap_or(0) == 0 {
+        return Err(format!("log vazio: {log}"));
+    }
+    Ok(())
+}
+
+pub fn run_assertion(a: &str) -> Result<(), String> {
+    if let Some(p) = a.strip_prefix("file: ") {
+        if Path::new(p.trim()).exists() {
+            Ok(())
+        } else {
+            Err(format!("file em falta: {}", p.trim()))
+        }
+    } else if let Some(rest) = a.strip_prefix("job: ") {
+        run_job_assertion(rest)
+    } else {
+        Err(format!("asserção desconhecida: {a}"))
+    }
+}
+
+pub fn verify(path: &Path) -> Res<VerifyReport> {
     let path = check(path)?;
     let bytes = std::fs::read(&path).map_err(|e| HandoffError(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
-    out(&text).map_err(|e| HandoffError(e.to_string()))?;
-    std::fs::remove_file(&path).map_err(|e| HandoffError(e.to_string()))
+    let assertions = verify_assertions(&text);
+    if assertions.is_empty() {
+        eprintln!(
+            "aviso: handoff sem bloco Verify (formato v1): {}",
+            path.display()
+        );
+        return Ok(VerifyReport::default());
+    }
+    let mut report = VerifyReport {
+        checked: assertions.len(),
+        failures: Vec::new(),
+    };
+    for a in &assertions {
+        if let Err(e) = run_assertion(a) {
+            report.failures.push(e);
+        }
+    }
+    Ok(report)
+}
+
+pub fn wait_claim(
+    path: &Path,
+    timeout: f64,
+    sleep: &mut dyn FnMut(f64),
+    now: &dyn Fn() -> f64,
+) -> Res<()> {
+    check(path)?;
+    let claimed = PathBuf::from(format!("{}{CLAIMED_SUFFIX}", path.display()));
+    let start = now();
+    loop {
+        if claimed.exists() || !path.exists() {
+            return Ok(());
+        }
+        if now() - start >= timeout {
+            return err(format!(
+                "handoff não reclamado em {:.0}s: {}",
+                timeout,
+                path.display()
+            ));
+        }
+        sleep(1.0);
+    }
+}
+
+pub fn alert(text: &str, log: &Path) {
+    eprintln!("handoff: {text}");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log)
+    {
+        use std::io::Write;
+        let _ = writeln!(f, "handoff: {text}");
+    }
+}
+
+pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
+    let path = check(path)?;
+    let epoch = crate::tempo::agora();
+    let claimed = if path.to_string_lossy().ends_with(CLAIMED_SUFFIX) {
+        path.to_path_buf()
+    } else {
+        claim(&path, &crate::tempo::iso_z(epoch))?
+    };
+    let bytes = std::fs::read(&claimed).map_err(|e| HandoffError(e.to_string()))?;
+    let text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
+    if let Err(e) = out(&text) {
+        let _ = std::fs::rename(&claimed, &path);
+        return Err(HandoffError(e.to_string()));
+    }
+    let report = verify(&claimed)?;
+    if !report.failures.is_empty() {
+        return err(format!(
+            "verify falhou ({} de {} asserções): {}",
+            report.failures.len(),
+            report.checked,
+            report.failures.join("; ")
+        ));
+    }
+    std::fs::remove_file(&claimed).map_err(|e| HandoffError(e.to_string()))
 }
 
 pub fn continuation_prompt(path: &str) -> String {
@@ -273,11 +504,223 @@ pub fn default_dir() -> PathBuf {
     repo.join(config::sp_root(&cfg)).join("handoffs")
 }
 
+pub fn central_sps_dir() -> Option<PathBuf> {
+    std::env::var("HOME")
+        .ok()
+        .map(|h| PathBuf::from(h).join(".local/share/kaizen-flow/sps"))
+}
+
+fn walkable(name: &str) -> bool {
+    !name.starts_with('.') && name != "node_modules" && name != "target"
+}
+
+pub fn find_sp_file(dir: &Path, slug: &str) -> Option<PathBuf> {
+    let name = format!("{slug}.md");
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            let p = e.path();
+            if ft.is_dir() {
+                if p.file_name().and_then(|n| n.to_str()).is_some_and(walkable) {
+                    stack.push(p);
+                }
+            } else if p.file_name().and_then(|n| n.to_str()) == Some(name.as_str()) {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+fn is_sp_doing(dir: &Path) -> bool {
+    let parent_sp = dir
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|n| n.to_str())
+        == Some("sp");
+    parent_sp || dir.to_string_lossy().contains("/sps/")
+}
+
+pub fn latest_doing_sp(dir: &Path) -> Option<PathBuf> {
+    let mut best: Option<(PathBuf, f64)> = None;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            let p = e.path();
+            if !ft.is_dir() {
+                continue;
+            }
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if !walkable(name) {
+                continue;
+            }
+            if name == "Doing" && is_sp_doing(&p) {
+                if let Ok(sub) = std::fs::read_dir(&p) {
+                    for f in sub.flatten() {
+                        let fp = f.path();
+                        if fp.extension().and_then(|x| x.to_str()) != Some("md") {
+                            continue;
+                        }
+                        let m = f
+                            .metadata()
+                            .ok()
+                            .and_then(|m| m.modified().ok())
+                            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                            .map(|d| d.as_secs_f64())
+                            .unwrap_or(0.0);
+                        if best.as_ref().is_none_or(|(_, bm)| m > *bm) {
+                            best = Some((fp, m));
+                        }
+                    }
+                }
+            }
+            stack.push(p);
+        }
+    }
+    best.map(|(p, _)| p)
+}
+
+pub fn last_section(text: &str, prefix: &str) -> Option<String> {
+    let mut found: Option<String> = None;
+    let mut current: Option<String> = None;
+    for line in text.lines() {
+        if line.starts_with("## ") {
+            if let Some(s) = current.take() {
+                if s.starts_with(prefix) {
+                    found = Some(s);
+                }
+            }
+            current = Some(format!("{line}\n"));
+        } else if let Some(s) = current.as_mut() {
+            s.push_str(line);
+            s.push('\n');
+        }
+    }
+    if let Some(s) = current {
+        if s.starts_with(prefix) {
+            found = Some(s);
+        }
+    }
+    found
+}
+
+pub fn frontmatter_field(text: &str, key: &str) -> Option<String> {
+    let mut in_fm = false;
+    for line in text.lines() {
+        if line.trim() == "---" {
+            if in_fm {
+                break;
+            }
+            in_fm = true;
+            continue;
+        }
+        if in_fm {
+            if let Some(v) = line.strip_prefix(&format!("{key}:")) {
+                let v = v.trim();
+                if !v.is_empty() {
+                    return Some(v.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+pub fn precompact_body(sp_text: &str, sp_path: &Path) -> String {
+    let slug = frontmatter_field(sp_text, "slug").unwrap_or_else(|| {
+        sp_path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string()
+    });
+    let progress = last_section(sp_text, "## Progresso");
+    let fase = progress.as_deref().and_then(|s| {
+        rx(r"(?im)^\s*[-*]?\s*\**Fase\**\s*:\s*(\S+)")
+            .captures(s)
+            .map(|c| c[1].to_string())
+    });
+    let mut body = format!(
+        "**SP**: {slug}\n**Fase**: {}\n**Próximo comando**: kf sp-estado {slug}\n**Jobs em fundo**: nenhum\n\n**Estado**\n- PreCompact: a sessão atingiu o limiar de contexto (~70%)\n",
+        fase.unwrap_or_else(|| "(sem progresso registado)".into())
+    );
+    if let Some(p) = &progress {
+        for line in p.lines().skip(1) {
+            let t = line.trim().trim_start_matches("- ").trim();
+            if !t.is_empty() {
+                body.push_str(&format!("- {t}\n"));
+            }
+        }
+    }
+    if let Some(u) = last_section(sp_text, "## Último passo") {
+        let t: Vec<&str> = u
+            .lines()
+            .skip(1)
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty())
+            .collect();
+        if !t.is_empty() {
+            body.push_str(&format!("- Último passo: {}\n", t.join(" ")));
+        }
+    }
+    body.push_str(&format!("\n## Verify\n- file: {}\n", sp_path.display()));
+    body
+}
+
+fn resolve_stub(path: &Path) -> PathBuf {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return path.to_path_buf();
+    };
+    let slug = frontmatter_field(&text, "slug").unwrap_or_default();
+    let status = frontmatter_field(&text, "status").unwrap_or_default();
+    if slug.is_empty() || status.is_empty() {
+        return path.to_path_buf();
+    }
+    kf_sp::sp_resolve::stub_real(path, &status, &slug).unwrap_or_else(|| path.to_path_buf())
+}
+
+pub fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) -> Res<PathBuf> {
+    let slug = slug.map(str::trim).filter(|s| !s.is_empty());
+    let sp_path = match slug {
+        Some(s) => {
+            find_sp_file(dir, s).or_else(|| central_sps_dir().and_then(|c| find_sp_file(&c, s)))
+        }
+        None => {
+            latest_doing_sp(dir).or_else(|| central_sps_dir().and_then(|c| latest_doing_sp(&c)))
+        }
+    };
+    let sp_path =
+        sp_path.ok_or_else(|| HandoffError("SP não encontrado para --precompact".into()))?;
+    let sp_path = resolve_stub(&sp_path);
+    let text = std::fs::read_to_string(&sp_path).map_err(|e| HandoffError(e.to_string()))?;
+    let body = precompact_body(&text, &sp_path);
+    let slug = frontmatter_field(&text, "slug").unwrap_or_else(|| {
+        sp_path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string()
+    });
+    let epoch = crate::tempo::agora();
+    write(handoffs, &body, &slug, &stamp(epoch), "", now_epoch())
+}
+
 #[derive(Default)]
 struct Args {
     write: bool,
     launch: Option<String>,
     consume: Option<String>,
+    claim: Option<String>,
+    verify: Option<String>,
+    wait: Option<String>,
     send: Option<String>,
     slug: String,
     file: Option<String>,
@@ -288,6 +731,7 @@ struct Args {
     dry_run: bool,
     auto: bool,
     dir: Option<String>,
+    precompact: bool,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -314,8 +758,24 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.consume = Some(value(&mut i, "--consume")?);
                 modes += 1;
             }
+            "--claim" => {
+                a.claim = Some(value(&mut i, "--claim")?);
+                modes += 1;
+            }
+            "--verify" => {
+                a.verify = Some(value(&mut i, "--verify")?);
+                modes += 1;
+            }
+            "--wait" => {
+                a.wait = Some(value(&mut i, "--wait")?);
+                modes += 1;
+            }
             "--send" => {
                 a.send = Some(value(&mut i, "--send")?);
+                modes += 1;
+            }
+            "--precompact" => {
+                a.precompact = true;
                 modes += 1;
             }
             "--slug" => a.slug = value(&mut i, "--slug")?,
@@ -344,12 +804,14 @@ fn parse(args: &[String]) -> Result<Args, String> {
         i += 1;
     }
     if modes != 1 {
-        return Err("exactamente um de --write, --launch, --consume".into());
+        return Err(
+            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait, --precompact".into(),
+        );
     }
     Ok(a)
 }
 
-pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file>";
+pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --precompact [--slug <slug>]";
 
 fn now_epoch() -> f64 {
     std::time::SystemTime::now()
@@ -385,6 +847,9 @@ fn execute(a: Args) -> Res<()> {
             .as_deref()
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+        if has_verify_block(&body) {
+            validate_v2(&body)?;
+        }
         let epoch = crate::tempo::agora();
         let loops = loop_state::handoff_block(None, epoch, None);
         let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
@@ -392,14 +857,69 @@ fn execute(a: Args) -> Res<()> {
         println!("{}", path.display());
         return Ok(());
     }
-    if let Some(p) = &a.consume {
+    if a.precompact {
+        let search = a
+            .dir
+            .clone()
+            .map(PathBuf::from)
+            .unwrap_or_else(root::vault_root);
+        let handoffs = default_dir();
+        let path = precompact_run(&search, Some(&a.slug), &handoffs)?;
+        println!("{}", path.display());
+        return Ok(());
+    }
+    if let Some(p) = &a.claim {
+        let epoch = crate::tempo::agora();
+        let claimed = claim(Path::new(p), &crate::tempo::iso_z(epoch))?;
+        println!("{}", claimed.display());
+        return Ok(());
+    }
+    if let Some(p) = &a.verify {
+        let report = verify(Path::new(p))?;
+        if report.failures.is_empty() {
+            println!("verify ok: {} asserções", report.checked);
+            return Ok(());
+        }
+        for f in &report.failures {
+            eprintln!("verify: {f}");
+        }
+        return err(format!(
+            "verify falhou: {} de {} asserções",
+            report.failures.len(),
+            report.checked
+        ));
+    }
+    if let Some(p) = &a.wait {
+        let path = check(Path::new(p))?;
+        let log = std::env::temp_dir().join("handoff-wait.log");
+        let result = wait_claim(
+            &path,
+            CLAIM_TIMEOUT_SECS,
+            &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
+            &now_epoch,
+        );
+        match result {
+            Ok(()) => {
+                println!("claim em tempo: {}", path.display());
+                return Ok(());
+            }
+            Err(e) => {
+                alert(&e.0, &log);
+                return Err(e);
+            }
+        }
+    } else if let Some(p) = &a.consume {
         let mut out = |t: &str| {
             use std::io::Write;
             let mut so = std::io::stdout();
             so.write_all(t.as_bytes())?;
             so.flush()
         };
-        return consume(Path::new(p), &mut out);
+        let result = consume(Path::new(p), &mut out);
+        if result.is_ok() {
+            kf_core::pending_handoff::clear_file(&crate::loops::base_dir(None), p);
+        }
+        return result;
     }
     if let Some(p) = &a.send {
         if let Some(sock) = &a.socket {
@@ -453,6 +973,11 @@ fn execute(a: Args) -> Res<()> {
         &mut spawn,
         &mut out,
     )?;
+    let _ = pane::launch_detached_sub(
+        "handoff",
+        &["--wait".into(), path.clone()],
+        &pane::process_env().into_iter().collect::<Vec<_>>(),
+    );
     if launched.is_some() {
         println!(
             "a continuar neste painel em {:.0}s: {} e a leitura de {path}",
@@ -490,6 +1015,8 @@ mod tests {
     use crate::cmd::handoff_pane::tests::Fake;
 
     const BODY: &str = "**Feito**\n- a\n\n**Por fazer**\n- b\n\n**Próximo passo**\nc\n";
+
+    const BODY_V2: &str = "**SP**: kaizenflow-x\n**Fase**: da\n**Próximo comando**: cargo test\n**Jobs em fundo**: nenhum\n\n**Estado**\n- a\n\n## Verify\n- file: /tmp/x\n";
 
     fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("kf-ho-{name}-{}", std::process::id()));
@@ -585,17 +1112,17 @@ mod tests {
     #[test]
     fn write_rejects_long_handoff() {
         let d = dir("long");
-        let body = "linha\n".repeat(46);
+        let body = "linha\n".repeat(61);
         let e = write(&d.join("handoffs"), &body, "z", &st("x"), "", now_epoch()).unwrap_err();
         assert!(e.0.contains("linhas"));
     }
 
     #[test]
-    fn write_accepts_45_lines_and_rejects_copied_section() {
+    fn write_accepts_60_lines_and_rejects_copied_section() {
         let d = dir("lines");
         write(
             &d.join("h"),
-            &"linha\n".repeat(45),
+            &"linha\n".repeat(60),
             "z",
             &st("x"),
             "",
@@ -662,15 +1189,128 @@ mod tests {
     fn consume_prints_then_deletes() {
         let d = dir("consume").join("handoffs");
         let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = p.with_extension("md.claimed");
         let mut seen = Vec::new();
-        let pc = p.clone();
         consume(&p, &mut |t| {
-            seen.push((t.to_string(), pc.exists()));
+            seen.push((t.to_string(), claimed.exists()));
             Ok(())
         })
         .unwrap();
         assert!(seen[0].0.contains("**Próximo passo**") && seen[0].1);
+        assert!(!p.exists() && !claimed.exists());
+    }
+
+    #[test]
+    fn claim_renames_to_claimed_and_records_timestamp() {
+        let d = dir("claim").join("handoffs");
+        let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = claim(&p, "2026-10-18T09:05:00").unwrap();
+        assert_eq!(claimed.file_name().unwrap(), "2026-10-18-0905-z.md.claimed");
         assert!(!p.exists());
+        let text = std::fs::read_to_string(&claimed).unwrap();
+        assert!(text.contains("claimed: 2026-10-18T09:05:00"));
+    }
+
+    #[test]
+    fn claim_twice_fails_second() {
+        let d = dir("claim2").join("handoffs");
+        let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        claim(&p, "2026-10-18T09:05:00").unwrap();
+        let e = claim(&p, "2026-10-18T09:06:00").unwrap_err();
+        assert!(e.0.contains("claim"));
+    }
+
+    #[test]
+    fn claim_missing_file_fails() {
+        let d = dir("claim3").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(claim(&d.join("handoffs").join("nao.md"), "x").is_err());
+    }
+
+    #[test]
+    fn verify_passes_on_existing_file() {
+        let d = dir("verify1").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let target = d.join("alvo.md");
+        std::fs::write(&target, "x").unwrap();
+        let body = format!("{BODY}\n## Verify\n- file: {}\n", target.display());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.checked, 1);
+        assert!(report.failures.is_empty());
+    }
+
+    #[test]
+    fn verify_fails_on_missing_file() {
+        let d = dir("verify2").join("handoffs");
+        let body = format!(
+            "{BODY}\n## Verify\n- file: {}\n",
+            d.join("nao.md").display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+    }
+
+    #[test]
+    fn verify_v1_without_block_warns_and_passes() {
+        let d = dir("verify3").join("handoffs");
+        let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.checked, 0);
+        assert!(report.failures.is_empty());
+    }
+
+    #[test]
+    fn consume_claims_prints_verifies_and_deletes() {
+        let d = dir("consume2").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let target = d.join("alvo.md");
+        std::fs::write(&target, "x").unwrap();
+        let body = format!("{BODY}\n## Verify\n- file: {}\n", target.display());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = p.with_extension("md.claimed");
+        let mut seen = Vec::new();
+        consume(&p, &mut |t| {
+            seen.push(t.to_string());
+            Ok(())
+        })
+        .unwrap();
+        assert!(seen[0].contains("**Próximo passo**"));
+        assert!(!p.exists() && !claimed.exists());
+    }
+
+    #[test]
+    fn consume_already_claimed_file_works() {
+        let d = dir("consume4").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let target = d.join("alvo.md");
+        std::fs::write(&target, "x").unwrap();
+        let body = format!("{BODY}\n## Verify\n- file: {}\n", target.display());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = claim(&p, "2026-10-18T090500Z").unwrap();
+        let mut seen = Vec::new();
+        consume(&claimed, &mut |t| {
+            seen.push(t.to_string());
+            Ok(())
+        })
+        .unwrap();
+        assert!(seen[0].contains("**Próximo passo**"));
+        assert!(!claimed.exists());
+    }
+
+    #[test]
+    fn consume_verify_failure_keeps_claimed() {
+        let d = dir("consume3").join("handoffs");
+        let body = format!(
+            "{BODY}\n## Verify\n- file: {}\n",
+            d.join("nao.md").display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let claimed = p.with_extension("md.claimed");
+        let r = consume(&p, &mut |_| Ok(())).unwrap_err();
+        assert!(r.0.contains("verify"));
+        assert!(claimed.exists());
     }
 
     #[test]
@@ -941,5 +1581,364 @@ mod tests {
     fn write_requires_file() {
         let a = parse(&["--write".into()]).unwrap();
         assert!(execute(a).unwrap_err().0.contains("--write exige --file"));
+    }
+
+    #[test]
+    fn write_v2_body_emits_format_2_frontmatter() {
+        let d = dir("fmt2");
+        let p = write(
+            &d.join("handoffs"),
+            BODY_V2,
+            "z",
+            &st("2026-10-18-0905"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(text.contains("format: 2"));
+    }
+
+    #[test]
+    fn write_v1_body_has_no_format_key() {
+        let d = dir("fmt1");
+        let p = write(
+            &d.join("handoffs"),
+            BODY,
+            "z",
+            &st("2026-10-18-0905"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(&p).unwrap();
+        let head: String = text.lines().take(6).collect::<Vec<_>>().join("\n");
+        assert!(!head.contains("format:"));
+    }
+
+    #[test]
+    fn validate_v2_accepts_complete_body() {
+        validate_v2(BODY_V2).unwrap();
+    }
+
+    #[test]
+    fn validate_v2_accepts_proximo_passo_alias() {
+        let body = BODY_V2.replace("**Próximo comando**", "**Próximo passo**");
+        validate_v2(&body).unwrap();
+    }
+
+    #[test]
+    fn validate_v2_rejects_missing_fields() {
+        for (label, drop) in [
+            ("SP", "**SP**: kaizenflow-x\n"),
+            ("Fase", "**Fase**: da\n"),
+            ("Próximo", "**Próximo comando**: cargo test\n"),
+            ("Jobs", "**Jobs em fundo**: nenhum\n"),
+        ] {
+            let body = BODY_V2.replace(drop, "");
+            let e = validate_v2(&body).unwrap_err();
+            assert!(e.0.contains(label), "esperado {label}: {}", e.0);
+        }
+    }
+
+    #[test]
+    fn validate_v2_rejects_missing_verify_block() {
+        let body = BODY_V2.replace("- file: /tmp/x\n", "");
+        let e = validate_v2(&body).unwrap_err();
+        assert!(e.0.contains("Verify"));
+    }
+
+    #[test]
+    fn validate_v2_accepts_jobs_with_pid_and_log() {
+        let body = BODY_V2.replace(
+            "**Jobs em fundo**: nenhum",
+            "**Jobs em fundo**: pid=4242 log=/tmp/job.log",
+        );
+        validate_v2(&body).unwrap();
+    }
+
+    #[test]
+    fn cli_write_accepts_v1_body() {
+        let d = dir("cliwrite");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY).unwrap();
+        let dir_arg = d.join("handoffs");
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            dir_arg.display().to_string(),
+        ])
+        .unwrap();
+        execute(a).unwrap();
+        let written: Vec<_> = std::fs::read_dir(&dir_arg).unwrap().collect();
+        assert_eq!(written.len(), 1);
+    }
+
+    #[test]
+    fn cli_write_rejects_v2_body_missing_required_field() {
+        let d = dir("cliwrite-v2");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY_V2.replace("**SP**: kaizenflow-x\n", "")).unwrap();
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            d.join("handoffs").display().to_string(),
+        ])
+        .unwrap();
+        let e = execute(a).unwrap_err();
+        assert!(e.0.contains("SP"));
+    }
+
+    #[test]
+    fn cli_write_accepts_v2_body() {
+        let d = dir("cliwrite2");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY_V2).unwrap();
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            d.join("handoffs").display().to_string(),
+        ])
+        .unwrap();
+        execute(a).unwrap();
+    }
+
+    #[test]
+    fn wait_claim_times_out_without_claim() {
+        let d = dir("wait1").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("x.md");
+        std::fs::write(&p, "x").unwrap();
+        let t = std::cell::Cell::new(0.0);
+        let e = wait_claim(&p, 60.0, &mut |_| t.set(t.get() + 1.0), &|| t.get()).unwrap_err();
+        assert!(e.0.contains("não reclamado") && e.0.contains("60s"));
+        assert!(p.exists());
+    }
+
+    #[test]
+    fn wait_claim_ok_when_claimed_in_time() {
+        let d = dir("wait2").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("x.md");
+        std::fs::write(&p, "x").unwrap();
+        let claimed = PathBuf::from(format!("{}{CLAIMED_SUFFIX}", p.display()));
+        let t = std::cell::Cell::new(0.0);
+        wait_claim(
+            &p,
+            60.0,
+            &mut |_| {
+                t.set(t.get() + 5.0);
+                std::fs::rename(&p, &claimed).unwrap();
+            },
+            &|| t.get(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn wait_claim_ok_when_consumed() {
+        let d = dir("wait3").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("x.md");
+        std::fs::write(&p, "x").unwrap();
+        let t = std::cell::Cell::new(0.0);
+        wait_claim(
+            &p,
+            60.0,
+            &mut |_| {
+                t.set(t.get() + 5.0);
+                std::fs::remove_file(&p).unwrap();
+            },
+            &|| t.get(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn wait_claim_missing_file_fails() {
+        let d = dir("wait4");
+        std::fs::create_dir_all(&d).unwrap();
+        let e = wait_claim(
+            &d.join("handoffs").join("nao.md"),
+            60.0,
+            &mut |_| {},
+            &|| 0.0,
+        )
+        .unwrap_err();
+        assert!(e.0.contains("não existe"));
+    }
+
+    #[test]
+    fn alert_writes_log_line() {
+        let d = dir("alert");
+        let log = d.join("handoff-wait.log");
+        alert("boom", &log);
+        assert!(std::fs::read_to_string(&log).unwrap().contains("boom"));
+    }
+
+    #[test]
+    fn parse_accepts_wait_mode() {
+        let a = parse(&["--wait".into(), "x".into()]).unwrap();
+        assert_eq!(a.wait.as_deref(), Some("x"));
+    }
+
+    fn base_v2() -> String {
+        BODY_V2.replace("## Verify\n- file: /tmp/x\n", "")
+    }
+
+    #[test]
+    fn verify_job_dead_pid_fails() {
+        let d = dir("job1").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let body = format!(
+            "{}## Verify\n- job: pid=1073741824 log=/tmp/x.log\n",
+            base_v2()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("morto"));
+    }
+
+    #[test]
+    fn verify_job_empty_log_fails() {
+        let d = dir("job2").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let log = d.join("job.log");
+        std::fs::write(&log, "").unwrap();
+        let body = format!(
+            "{}## Verify\n- job: pid={} log={}\n",
+            base_v2(),
+            std::process::id(),
+            log.display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("vazio"));
+    }
+
+    #[test]
+    fn verify_job_missing_log_fails() {
+        let d = dir("job3").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let body = format!(
+            "{}## Verify\n- job: pid={} log={}\n",
+            base_v2(),
+            std::process::id(),
+            d.join("nao-existe.log").display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("log em falta"));
+    }
+
+    #[test]
+    fn verify_job_live_with_content_passes() {
+        let d = dir("job4").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let log = d.join("job.log");
+        std::fs::write(&log, "a fazer coisas\n").unwrap();
+        let body = format!(
+            "{}## Verify\n- file: {}\n- job: pid={} log={}\n",
+            base_v2(),
+            log.display(),
+            std::process::id(),
+            log.display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.checked, 2);
+        assert!(report.failures.is_empty());
+    }
+
+    #[test]
+    fn verify_job_cmd_mismatch_fails() {
+        let d = dir("job5").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let log = d.join("job.log");
+        std::fs::write(&log, "x\n").unwrap();
+        let body = format!(
+            "{}## Verify\n- job: pid={} cmd=kf-comando-xyz-inexistente log={}\n",
+            base_v2(),
+            std::process::id(),
+            log.display()
+        );
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("não corresponde"));
+    }
+
+    #[test]
+    fn verify_job_malformed_fails() {
+        let d = dir("job6").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let body = format!("{}## Verify\n- job: sem campos\n", base_v2());
+        let p = write(&d, &body, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
+        let report = verify(&p).unwrap();
+        assert_eq!(report.failures.len(), 1);
+        assert!(report.failures[0].contains("malformada"));
+    }
+
+    const SP_FIXTURE: &str = "---\nstatus: Doing\nslug: fixture-x\n---\n# SP\n\n## Progresso (sessão 2026-12-15)\n\n- Fase: da\n\n## Último passo\n\nfez A\n\n## Reflect\n\nReflect da: ok\n";
+
+    #[test]
+    fn precompact_body_builds_v2_from_sp() {
+        let d = dir("pc1");
+        let sp = d.join("fixture-x.md");
+        std::fs::write(&sp, SP_FIXTURE).unwrap();
+        let body = precompact_body(SP_FIXTURE, &sp);
+        assert!(body.contains("**SP**: fixture-x"));
+        assert!(body.contains("**Fase**: da"));
+        assert!(body.contains("**Próximo comando**: kf sp-estado fixture-x"));
+        assert!(body.contains("**Jobs em fundo**: nenhum"));
+        assert!(body.contains("fez A"));
+        assert!(body.contains("## Verify"));
+        assert!(body.contains(&format!("- file: {}", sp.display())));
+        validate_v2(&body).unwrap();
+    }
+
+    #[test]
+    fn precompact_body_without_progresso_uses_placeholder() {
+        let d = dir("pc2");
+        let sp = d.join("fixture-y.md");
+        std::fs::write(&sp, "---\nstatus: Doing\n---\n# SP\n").unwrap();
+        let body = precompact_body("---\nstatus: Doing\n---\n# SP\n", &sp);
+        assert!(body.contains("(sem progresso registado)"));
+        validate_v2(&body).unwrap();
+    }
+
+    #[test]
+    fn precompact_run_fixture_writes_v2_handoff() {
+        let d = dir("pc3");
+        let sp_dir = d.join("x").join("sp").join("kaizenflow").join("Doing");
+        std::fs::create_dir_all(&sp_dir).unwrap();
+        let sp = sp_dir.join("fixture-x.md");
+        std::fs::write(&sp, SP_FIXTURE).unwrap();
+        let handoffs = d.join("handoffs");
+        let path = precompact_run(&d, Some("fixture-x"), &handoffs).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("format: 2"));
+        assert!(text.contains("**SP**: fixture-x"));
+        assert!(text.contains("## Verify"));
+        assert!(path
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .contains("fixture-x"));
+    }
+
+    #[test]
+    fn parse_accepts_precompact_mode() {
+        let a = parse(&["--precompact".into()]).unwrap();
+        assert!(a.precompact);
     }
 }

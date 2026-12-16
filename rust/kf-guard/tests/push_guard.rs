@@ -1,0 +1,232 @@
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@t")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@t")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {:?}: {}",
+        args,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn scratch(tag: &str) -> PathBuf {
+    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("kf-push-guard-{}-{tag}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn commit(dir: &Path, file: &str, msg: &str) {
+    std::fs::write(dir.join(file), msg).unwrap();
+    git(dir, &["add", file]);
+    git(dir, &["commit", "-q", "-m", msg]);
+}
+
+fn setup(tag: &str, base: &str, gate: bool) -> (PathBuf, PathBuf) {
+    let root = scratch(tag);
+    let origin = root.join("origin.git");
+    std::fs::create_dir_all(&origin).unwrap();
+    git(&origin, &["init", "-q", "--bare", "-b", base]);
+    let work = root.join("work");
+    git(&root, &["clone", "-q", origin.to_str().unwrap(), "work"]);
+    git(&work, &["checkout", "-q", "-B", base]);
+    let config = if gate {
+        format!(r#"{{"desenvolvimento":{{"ramo_principal":"{base}"}},"gate":{{"full":["true"]}}}}"#)
+    } else {
+        format!(r#"{{"desenvolvimento":{{"ramo_principal":"{base}"}}}}"#)
+    };
+    std::fs::write(work.join("kaizen.config.json"), config).unwrap();
+    git(&work, &["add", "."]);
+    git(&work, &["commit", "-q", "-m", "init"]);
+    git(&work, &["push", "-q", "-u", "origin", base]);
+    (origin, work)
+}
+
+fn feature(work: &Path) {
+    git(work, &["checkout", "-q", "-b", "agent/x"]);
+    commit(work, "a.txt", "a");
+}
+
+fn seal(work: &Path) {
+    let (_, err, rc) = kf_guard::gate::run(&[
+        "--full".into(),
+        "--repo".into(),
+        work.to_str().unwrap().into(),
+    ]);
+    assert_eq!(rc, 0, "{err}");
+}
+
+fn check(work: &Path, command: &str) -> Option<String> {
+    kf_guard::push_guard::evaluate(command, work.to_str().unwrap())
+}
+
+#[test]
+fn push_blocked_when_base_not_ancestor_of_head() {
+    let (origin, work) = setup("base", "main", true);
+    feature(&work);
+    seal(&work);
+    let other = scratch("other").join("w");
+    git(
+        other.parent().unwrap(),
+        &["clone", "-q", origin.to_str().unwrap(), "w"],
+    );
+    commit(&other, "b.txt", "b");
+    git(&other, &["push", "-q", "origin", "main"]);
+    git(&work, &["fetch", "-q", "origin"]);
+    let reason = check(&work, "git push -u origin agent/x").expect("blocked");
+    assert!(reason.contains("origin/main"), "{reason}");
+}
+
+#[test]
+fn push_blocked_without_gate_seal_and_after_new_commit() {
+    let (_o, work) = setup("seal", "main", true);
+    feature(&work);
+    let reason = check(&work, "git push origin agent/x").expect("blocked");
+    assert!(reason.contains("kf gate --full"), "{reason}");
+    seal(&work);
+    assert_eq!(check(&work, "git push origin agent/x"), None);
+    commit(&work, "c.txt", "c");
+    assert!(check(&work, "git push origin agent/x").is_some());
+}
+
+#[test]
+fn push_allowed_without_gate_config_when_base_integrated() {
+    let (_o, work) = setup("nogate", "master", false);
+    feature(&work);
+    assert_eq!(check(&work, "git push origin agent/x"), None);
+}
+
+#[test]
+fn commit_on_base_branch_of_vault_blocked_outside_merge() {
+    let (_o, work) = setup("vault", "master", false);
+    std::fs::create_dir_all(work.join("knowledge")).unwrap();
+    std::fs::write(work.join("AGENTS.md"), "x").unwrap();
+    let reason = check(&work, "git commit -m x").expect("blocked");
+    assert!(reason.contains("master"), "{reason}");
+    assert!(check(&work, "git -C . commit -m x").is_some());
+    assert_eq!(
+        check(&work, "KF_ALLOW_MASTER_COMMIT=sp-move git commit -m x"),
+        None
+    );
+    std::fs::write(
+        work.join(".git/MERGE_HEAD"),
+        "0000000000000000000000000000000000000000\n",
+    )
+    .unwrap();
+    assert_eq!(check(&work, "git commit --no-edit"), None);
+}
+
+#[test]
+fn commit_on_feature_branch_and_in_plain_repo_allowed() {
+    let (_o, work) = setup("plain", "master", false);
+    assert_eq!(check(&work, "git commit -m x"), None);
+    std::fs::create_dir_all(work.join("knowledge")).unwrap();
+    std::fs::write(work.join("AGENTS.md"), "x").unwrap();
+    git(&work, &["checkout", "-q", "-b", "agent/y"]);
+    assert_eq!(check(&work, "git commit -m x"), None);
+}
+
+#[test]
+fn chained_cd_before_commit_or_push_blocked() {
+    let (_o, work) = setup("cd", "main", false);
+    feature(&work);
+    let dir = work.to_str().unwrap();
+    let reason = check(&work, &format!("cd {dir} && git commit -m x")).expect("blocked");
+    assert!(reason.contains("git -C"), "{reason}");
+    assert!(check(&work, &format!("cd {dir}; git push origin agent/x")).is_some());
+    assert_eq!(check(&work, "cd /tmp && ls"), None);
+    assert_eq!(check(&work, "echo cd && git status"), None);
+}
+
+#[test]
+fn unrelated_commands_pass_without_touching_git() {
+    assert_eq!(
+        kf_guard::push_guard::evaluate("ls -la && git status", "/nonexistent"),
+        None
+    );
+    assert_eq!(
+        kf_guard::push_guard::evaluate("git push", "/nonexistent"),
+        None
+    );
+}
+
+#[test]
+fn allowed_push_is_fast() {
+    let (_o, work) = setup("fast", "main", true);
+    feature(&work);
+    seal(&work);
+    let start = std::time::Instant::now();
+    assert_eq!(check(&work, "git push origin agent/x"), None);
+    assert!(start.elapsed().as_millis() < 100, "{:?}", start.elapsed());
+}
+
+#[test]
+fn hook_exits_2_with_reason_on_stderr() {
+    let (_o, work) = setup("hook", "main", true);
+    feature(&work);
+    let payload = serde_json::json!({
+        "tool_name": "Bash",
+        "cwd": work.to_str().unwrap(),
+        "tool_input": {"command": "git push origin agent/x"}
+    })
+    .to_string();
+    let (out, err, rc) = kf_guard::push_guard::run(payload.as_bytes());
+    assert_eq!(rc, 2);
+    assert!(out.is_empty());
+    assert!(err.contains("kf gate --full"), "{err}");
+    let (_, err, rc) = kf_guard::push_guard::run(b"not json");
+    assert_eq!((rc, err.as_str()), (0, ""));
+    let other = serde_json::json!({"tool_name": "Read", "tool_input": {}}).to_string();
+    assert_eq!(kf_guard::push_guard::run(other.as_bytes()).2, 0);
+}
+
+#[test]
+fn gate_full_fails_without_integrated_base_and_on_failing_command() {
+    let (origin, work) = setup("gatefail", "main", true);
+    feature(&work);
+    let other = scratch("gf-other").join("w");
+    git(
+        other.parent().unwrap(),
+        &["clone", "-q", origin.to_str().unwrap(), "w"],
+    );
+    commit(&other, "b.txt", "b");
+    git(&other, &["push", "-q", "origin", "main"]);
+    let (_, err, rc) = kf_guard::gate::run(&[
+        "--full".into(),
+        "--repo".into(),
+        work.to_str().unwrap().into(),
+    ]);
+    assert_eq!(rc, 1);
+    assert!(err.contains("origin/main"), "{err}");
+    assert!(check(&work, "git push origin agent/x").is_some());
+    let (_o2, w2) = setup("gatered", "main", true);
+    std::fs::write(
+        w2.join("kaizen.config.json"),
+        r#"{"desenvolvimento":{"ramo_principal":"main"},"gate":{"full":["false"]}}"#,
+    )
+    .unwrap();
+    let (_, _, rc) = kf_guard::gate::run(&[
+        "--full".into(),
+        "--repo".into(),
+        w2.to_str().unwrap().into(),
+    ]);
+    assert_eq!(rc, 1);
+    let (_, err, rc) = kf_guard::gate::run(&[]);
+    assert_eq!(rc, 64, "{err}");
+}

@@ -20,6 +20,7 @@ pub mod handoff_spawn;
 pub mod health;
 pub mod herdr_panes_check;
 pub mod links_check;
+pub mod loop_handoff;
 pub mod loop_state;
 pub mod michi_handoff_auto;
 pub mod notes_hook;
@@ -33,6 +34,7 @@ pub mod skill_fase_aviso;
 pub mod slow_cmd;
 pub mod sp_autor;
 pub mod sp_handoff;
+pub mod sp_loop;
 pub mod sp_revisor;
 pub mod term;
 pub mod wez;
@@ -61,11 +63,13 @@ pub const LISTA: &[&str] = &[
     "notes-hook",
     "pendentes",
     "phase-guard",
+    "loop-handoff",
     "ronda-handoff",
     "selog-clean",
     "skill-fase-aviso",
     "slow-cmd",
     "sp-handoff",
+    "sp-loop",
     "sp-autor",
     "sp-revisor",
     "term",
@@ -97,11 +101,13 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "notes-hook" => notes_hook::run(args),
         "pendentes" => pendentes::run(args),
         "phase-guard" => phase_guard::run(args),
+        "loop-handoff" => loop_handoff::run(args),
         "ronda-handoff" => ronda_handoff::run(args),
         "selog-clean" => selog_clean::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),
         "slow-cmd" => slow_cmd::run(args),
         "sp-handoff" => sp_handoff::run(args),
+        "sp-loop" => sp_loop::run(args),
         "sp-autor" => sp_autor::run(args),
         "sp-revisor" => sp_revisor::run(args),
         "term" => term::run(args),

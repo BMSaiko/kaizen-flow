@@ -48,7 +48,25 @@ fn carry_file(repo: &Path, wt: &Path, src: &Path) {
     let rel_str = rel.to_string_lossy().replace('\\', "/");
     let tracked = git(repo, &["ls-files", "--error-unmatch", &rel_str]).is_ok();
     let dst = wt.join(rel);
-    if tracked || dst.exists() {
+    if tracked {
+        let dirty = git(repo, &["status", "--porcelain", "--", &rel_str])
+            .is_ok_and(|s| !s.trim().is_empty());
+        if !dirty {
+            return;
+        }
+        let Some(parent) = dst.parent() else {
+            return;
+        };
+        if fs::create_dir_all(parent).is_err() {
+            return;
+        }
+        let Ok(data) = fs::read(&src) else {
+            return;
+        };
+        let _ = fs::write(&dst, &data);
+        return;
+    }
+    if dst.exists() {
         return;
     }
     if let Some(parent) = dst.parent() {
@@ -196,7 +214,7 @@ mod tests {
         let root = base.join("main");
         fs::create_dir_all(&root).unwrap();
         sh(&root, &["init", "-q", "-b", "master"]);
-        write(&root.join("scripts/sb-agent.py"), "");
+        write(&root.join("scripts/sb.py"), "");
         write(&root.join("seed.txt"), "x");
         let sp = root.join("knowledge/projects/p/sp/Doing/s.md");
         if sp_commit {
@@ -214,10 +232,11 @@ mod tests {
         let p = base.join("fake.sh");
         fs::write(
             &p,
-            "#!/bin/sh\npwd > \"$(dirname \"$0\")/out.txt\"\necho \"$KF_ROOT\" >> \"$(dirname \"$0\")/out.txt\"\necho \"$KF_WT_REDIRECT\" >> \"$(dirname \"$0\")/out.txt\"\nexit 7\n",
+            "#!/bin/sh\n[ -n \"$KF_PROBE\" ] && exit 0\npwd > \"$(dirname \"$0\")/out.txt\"\necho \"$KF_ROOT\" >> \"$(dirname \"$0\")/out.txt\"\necho \"$KF_WT_REDIRECT\" >> \"$(dirname \"$0\")/out.txt\"\nexit 7\n",
         )
         .unwrap();
         fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+        kf_test::wait_until_executable(&p);
         p
     }
 
@@ -325,6 +344,20 @@ mod tests {
         let wt = worktree_of_sp(&root, "s").unwrap();
         assert!(wt.join("knowledge/projects/p/sp/Doing/s.md").is_file());
         assert!(!root.join("knowledge/projects/p/sp/Doing/s.md").exists());
+    }
+
+    #[test]
+    fn tracked_dirty_sp_in_main_is_copied_to_the_worktree() {
+        let t = tempfile::tempdir().unwrap();
+        let root = vault(t.path(), true, "");
+        let sp = root.join("knowledge/projects/p/sp/Doing/s.md");
+        write(&sp, "---\nslug: s\nstatus: Doing\n---\nbody v2\n");
+        let program = fake_program(t.path());
+        assert_eq!(redirect_in(&root, "s", &program, &[], false), Some(7));
+        let wt = worktree_of_sp(&root, "s").unwrap();
+        let carried = fs::read_to_string(wt.join("knowledge/projects/p/sp/Doing/s.md")).unwrap();
+        assert!(carried.contains("body v2"));
+        assert!(sp.is_file());
     }
 
     #[test]

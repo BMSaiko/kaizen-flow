@@ -1,7 +1,7 @@
 use crate::pyargs::{parse, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::pytext::{repr, splitlines, strip, universal_newlines};
-use crate::sp_list::{collect, Sp};
+use crate::sp_list::Sp;
 use crate::sp_report::sp_root_of;
 use regex::Regex;
 use serde_json::{json, Map, Value};
@@ -758,7 +758,7 @@ pub fn run(args: &[String]) -> Out {
     run_in(args, &root)
 }
 
-pub fn run_in(args: &[String], default_root: &Path) -> Out {
+pub fn run_in(args: &[String], _default_root: &Path) -> Out {
     let a = match parse(args, &options(), &["slug"], 0, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
@@ -783,12 +783,8 @@ pub fn run_in(args: &[String], default_root: &Path) -> Out {
     let Some(slug) = a.posicionais.first().filter(|s| !s.is_empty()) else {
         return usage_error("falta o slug");
     };
-    let root = a
-        .get("root")
-        .map_or_else(|| default_root.to_path_buf(), PathBuf::from);
-    let mut notes = String::new();
     let project = a.get("project").filter(|p| !p.is_empty());
-    let found: Vec<Sp> = collect(&root, true, &mut notes)
+    let found: Vec<Sp> = crate::sp_resolve::central_sps()
         .into_iter()
         .filter(|s| s.slug == *slug && project.is_none_or(|p| s.project == p))
         .collect();

@@ -15,26 +15,24 @@ Texto em `references/michi-pitfalls.md`, com a mesma numeração. Ler só a entr
 9. Reflect é ponto de paragem
 10. Cadência de commit por fase
 11. Clusters de refactor
-14. Pós-processamento do filho
-15. Ajuste a um plano aprovado
-16. Lista de correções depois da DA
-17. Lista numerada é contrato
-20. Estado antes da DA
-21. Checkout com alterações (ver 6)
-22. Junctions e symlinks em worktrees
-23. Fast-forward de uma worktree
-25. Worktree para o ramo de dev
-26. Fecho com push e merge
-27. Python em modo texto no Windows
-28. Skill «duplicada»
-29. MCP numa worktree nova
-30. Gates sobre repo externo
-31. Código com escapes
-32. Comandos para o user correr com `!`
-33. Endurecer um recurso
-34. Peça nova no pacote K
-35. Audit do kaizen-flow
-36. Testes do pacote K
-37. git pelo PowerShell
-38. Base do PR noutro repo
-39. SP de segurança
+12. Pós-processamento do filho
+13. Ajuste a um plano aprovado
+14. Lista de correções depois da DA
+15. Lista numerada é contrato
+16. Estado antes da DA
+17. Checkout com alterações (ver 6)
+18. Junctions e symlinks em worktrees
+19. Fast-forward de uma worktree
+20. Worktree para o ramo de dev
+21. Fecho com push e merge
+22. Skill «duplicada»
+23. MCP numa worktree nova
+24. Gates sobre repo externo
+25. Código com escapes
+26. Comandos para o user correr com `!`
+27. Endurecer um recurso
+28. Peça nova no pacote K
+29. Audit do kaizen-flow
+30. Testes do pacote K
+31. Base do PR noutro repo
+32. SP de segurança

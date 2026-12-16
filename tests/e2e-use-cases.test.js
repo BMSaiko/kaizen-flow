@@ -28,7 +28,7 @@ function programa(sb) {
   const r = sb.kf("sp-new", "--project", "_default", "--program", "billing", "--children", "api,ui:api",
     "--priority", "P2", "--gate", "node --version", "--decisao", "x");
   ok(r, "sp-new --program");
-  const dir = path.join(sb.dir, "knowledge", "projects", "kaizen", "_default", "sp", "TODO");
+  const dir = path.join(sb.base, ".home", "_sp_root", "_default", "TODO");
   const slugs = fs.readdirSync(dir).map((f) => f.replace(/\.md$/, ""));
   const mae = slugs.find((s) => s.startsWith("billing-"));
   const api = slugs.find((s) => s.startsWith("api-"));
@@ -85,7 +85,7 @@ test("fluxo normal: init, doctor, sp-new, sp-validate, sp-move doing e done, sta
   ok(sb.kf("sp-move", slug, "doing"), "sp-move doing");
   assert.match(sb.kz("status", ".").stdout, new RegExp(`${slug}[\\s\\S]*1 Doing|Doing[\\s\\S]*${slug}`));
   ok(sb.kf("sp-move", slug, "done"), "sp-move done");
-  assert.ok(sb.existe(`knowledge/projects/kaizen/_default/sp/Done/${slug}.md`));
+  assert.ok(fs.existsSync(path.join(sb.base, ".home", "_sp_root", `_default/Done/${slug}.md`)));
   const st = sb.kz("status", ".");
   ok(st, "status");
   assert.match(st.stdout, /0 TODO, 0 Doing/);
@@ -209,7 +209,7 @@ test("UC-013 kaizen report --out escreve noutra pasta", T, comSandbox({ init: fa
 // ---------- histórias ----------
 test("UC-014 sp-new cria uma história de 8 secções em TODO", T, comSandbox({}, (sb) => {
   const { rel } = novoSp(sb);
-  assert.match(rel.replace(/\\/g, "/"), /sp\/TODO\/login-\d{4}-\d{2}-\d{2}\.md$/);
+  assert.match(rel.replace(/\\/g, "/"), /_sp_root\/_default\/TODO\/login-\d{4}-\d{2}-\d{2}\.md$/);
   const t = sb.ler(rel);
   for (let n = 1; n <= 8; n++) assert.match(t, new RegExp(`## ${n}\\.`));
 }));
@@ -226,8 +226,8 @@ test("UC-016 sp-move leva a história a Doing e Done e --next abre o filho segui
   ok(sb.kf("sp-move", api, "doing"), "doing");
   const r = sb.kf("sp-move", api, "done", "--next");
   ok(r, "done --next");
-  assert.ok(sb.existe(`knowledge/projects/kaizen/_default/sp/Done/${api}.md`));
-  assert.ok(sb.existe(`knowledge/projects/kaizen/_default/sp/Doing/${ui}.md`), r.out);
+  assert.ok(fs.existsSync(path.join(sb.base, ".home", "_sp_root", `_default/Done/${api}.md`)));
+  assert.ok(fs.existsSync(path.join(sb.base, ".home", "_sp_root", `_default/Doing/${ui}.md`)), r.out);
 }));
 
 test("UC-017 sp-validate falha com secção vazia e passa completa", T, comSandbox({}, (sb) => {

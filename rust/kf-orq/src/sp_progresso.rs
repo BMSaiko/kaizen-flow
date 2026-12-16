@@ -1,4 +1,4 @@
-use crate::sp_move::{all_sps, current_agent, sync_program_ready};
+use crate::sp_move::{current_agent, sync_program_ready};
 use kf_engine::splitlines_keep;
 use kf_sp::encadeamento::civil_de_dias;
 use kf_sp::frontmatter;
@@ -9,7 +9,7 @@ use regex::Regex;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub const MAX_BODY_LINES: usize = 45;
+pub const MAX_BODY_LINES: usize = 60;
 
 type Res<T> = Result<T, String>;
 
@@ -108,12 +108,12 @@ fn canon(path: &Path) -> PathBuf {
 }
 
 pub fn resolve(
-    root: &Path,
+    _root: &Path,
     slug: Option<&str>,
     mine: Option<&HashSet<String>>,
     agent: Option<&str>,
 ) -> Res<PathBuf> {
-    let sps = all_sps(root);
+    let sps = kf_sp::sp_resolve::central_sps();
     if let Some(slug) = slug {
         let kids: Vec<&Sp> = sps.iter().filter(|sp| sp.parent == slug).collect();
         if !kids.is_empty() && !sps.iter().any(|sp| sp.slug == slug && sp.status == "Doing") {
@@ -143,7 +143,10 @@ pub fn resolve(
         }
         let matches: Vec<&Sp> = sps.iter().filter(|sp| sp.slug == slug).collect();
         if matches.is_empty() {
-            return Err(format!("SP '{slug}' não encontrado"));
+            return Err(format!(
+                "SP '{slug}' não encontrado{}",
+                kf_sp::sp_resolve::MIGRATE_HINT
+            ));
         }
         let doing: Vec<&Sp> = matches
             .iter()
@@ -286,8 +289,8 @@ pub fn write(path: &Path, progress: &str, today_override: Option<&str>) -> Res<(
     std::fs::write(path, lines.concat()).map_err(|e| e.to_string())
 }
 
-pub fn sync_program(root: &Path, child_path: &Path) -> Res<Option<String>> {
-    Ok(sync_program_ready(root, child_path)?.map(|(_, line)| line))
+pub fn sync_program(child_path: &Path) -> Res<Option<String>> {
+    Ok(sync_program_ready(child_path)?.map(|(_, line)| line))
 }
 
 pub fn require_doing(path: &Path) -> Res<()> {

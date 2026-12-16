@@ -8,12 +8,13 @@
  },
  "env": {
   "KF_HOJE": "2026-11-28",
-  "KF_ROOT": ""
+  "KF_ROOT": "",
+  "KF_SP_ROOT": "{root}/central"
  },
  "compare_stderr": true,
  "golden": {
   "rc": 0,
-  "stdout": "Próximo: a (○ TODO, P1, -)\n\n○ TODO   P1  a  2026-11-27 (1d)  -\n1 TODO, 0 Doing, 0 avisos\n",
+  "stdout": "Próximo: a (○ TODO, P1, kaizen)\n\n○ TODO   P1  a  2026-11-27 (1d)  kaizen\n1 TODO, 0 Doing, 0 avisos\n",
   "touched": [],
   "stderr": ""
  }

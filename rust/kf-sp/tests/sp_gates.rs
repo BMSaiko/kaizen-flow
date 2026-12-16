@@ -203,8 +203,9 @@ fn sp_gates_modos_register_inserts_before_next_section_and_keeps_crlf() {
 
 #[test]
 fn sp_gates_modos_cli_resolves_slug_and_reports_errors() {
+    let central = kf_test::env_guard::CentralRoot::new("gates-cli");
     let d = tmp("cli");
-    let sp_dir = d.join("knowledge/projects/kaizen/p/sp/Doing");
+    let sp_dir = central.join("p/Doing");
     std::fs::create_dir_all(&sp_dir).unwrap();
     std::fs::write(
         sp_dir.join("my-slug.md"),

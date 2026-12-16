@@ -7,7 +7,7 @@ const MAX_LINHAS: usize = 25;
 const MIN_FONTES: usize = 3;
 const GATES: [&str; 3] = ["Full", "Delta", "Skipped"];
 
-const USO: &str = "Valida um Research Brief do DR: Scope Gate, Orçamento, Síntese ≤25 linhas com fontes `ficheiro:linha`.\n\nUso: python -I scripts/dr-check.py <brief.md>   (rc 0 ok, 1 erros)\nrc: 0 ok, 1 há erros, 2 número de argumentos errado\n\n";
+const USO: &str = "Valida um Research Brief do DR: Scope Gate, Orçamento, Síntese ≤25 linhas com fontes `ficheiro:linha`.\n\nUso: kf dr-check <brief.md>   (rc 0 ok, 1 erros)\nrc: 0 ok, 1 há erros, 2 número de argumentos errado\n\n";
 
 /// Erros do brief, pela mesma ordem e texto do `.py`.
 pub fn check(texto: &str) -> Vec<String> {
