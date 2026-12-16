@@ -109,3 +109,29 @@ fn sp_provas_cli_requires_slug() {
     assert_eq!(rc, 2);
     assert!(err.contains("falta o slug"));
 }
+
+#[test]
+fn sp_provas_assemble_experimentar_fallback_strips_outer_quotes() {
+    let d = tmp("exp-fallback");
+    let sp_path = d.join("sp.md");
+    std::fs::write(
+        &sp_path,
+        "---\ngates:\n  - cmd: \"cargo test\"\n---\n# SP\n## 3. Objective\nobj\n",
+    )
+    .unwrap();
+    let sp = kf_sp::sp_list::Sp {
+        slug: "s".into(),
+        status: "Done".into(),
+        priority: "P2".into(),
+        created: None,
+        project: "p".into(),
+        warning: String::new(),
+        origin: String::new(),
+        parent: String::new(),
+        depends_on: vec![],
+        kind: String::new(),
+        path: sp_path,
+    };
+    let out = assemble(&sp, Some(d.as_path()), None, &[], "", vec![]).unwrap();
+    assert_eq!(out["experimentar"], json!(["cargo test"]));
+}

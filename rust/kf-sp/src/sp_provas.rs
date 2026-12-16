@@ -515,12 +515,10 @@ pub fn assemble(
     }
     let mut exp = useful_lines(&section(&text, &["Como experimentar", "Experimentar"]), 3);
     if exp.is_empty() {
-        static R: OnceLock<Regex> = OnceLock::new();
-        let cmd = rx(&R, r"cmd:\s*(.+)");
-        exp = match cmd.captures(&frontmatter_block(&text)) {
-            Some(c) => vec![clean(strip(&c[1]))],
-            None => vec!["ver `## Prova de done` no SP".to_string()],
-        };
+        exp = vec![frontmatter_block(&text)
+            .lines()
+            .find_map(crate::gates::comando)
+            .map_or_else(|| "ver `## Prova de done` no SP".to_string(), |c| clean(&c))];
     }
     let b = git_base(&cwd, base);
     let commits: Vec<String> = if b.is_empty() {
