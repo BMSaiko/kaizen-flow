@@ -47,7 +47,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-organize", "sp", "Organize SP folders by project and state", "kf sp-organize [--project P] [--apply] [--root DIR]"),
     e("sp-escalao", "sp", "Classify an SP size and propose a split", "kf sp-escalao --ficheiros N --horas H [--risco baixo|medio|alto]"),
     e("sp-handoff", "loop", "Hand an SP over to a fresh session", "kf sp-handoff SLUG [--spawn]"),
-    e("sp-loop", "loop", "Run SPs in sequence until all are Done", "kf sp-loop (start|resume|check|fail|status) [--sps a,b|--program S|--count N]"),
+    e("sp-loop", "loop", "Run SPs in sequence until all are Done", "kf sp-loop (start|next|fail|unblock|status|resume|stop|add|check|list|tick-arm) [--sps a,b|--program S|--count N] [--id NAME]"),
     e("sp-autor", "sp", "Open a pane that writes or reviews an SP", "kf sp-autor SLUG"),
     e("sp-revisor", "sp", "Independent reviewer for an SP change", "kf sp-revisor SLUG"),
     e("dr-check", "sp", "Check that a Research Brief has sources", "kf dr-check FILE"),
