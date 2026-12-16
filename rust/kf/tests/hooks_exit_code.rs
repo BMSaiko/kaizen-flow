@@ -139,7 +139,9 @@ fn phase_guard_shadow_never_blocks() {
         &phase_payload(&dir),
     );
     assert_eq!(rc, 0);
-    assert!(std::fs::read_to_string(&log).unwrap().contains("shadow\tdr"));
+    assert!(std::fs::read_to_string(&log)
+        .unwrap()
+        .contains("shadow\tdr"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
