@@ -1,91 +1,78 @@
-//! `kf sp-arquivar`: move SPs Done com mais de N dias da pasta central para `_archive/sps/` do vault.
+//! `kf sp-arquivar`: move SPs Done nomeados da pasta central para `_archive/sps/` do vault.
 
 use crate::encadeamento::relocate;
-use crate::frontmatter;
-use crate::sp_list::{parse_date, Data};
 use crate::sp_resolve;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-const USAGE: &str = "usage: kf sp-arquivar [--dias N] [--project P] [--root VAULT] [--apply] [-h]\nmove SPs Done com idade >= N dias (default 30) da central (KF_SP_ROOT) para <vault>/_archive/sps/<projeto>/<ficheiro>.md.\ndefault é dry-run; --apply move. Idade: frontmatter `updated`, senão `created`, senão mtime.\n";
-
-const DIAS_DEFAULT: i64 = 30;
+const USAGE: &str = "usage: kf sp-arquivar SP [SP...] [--project P] [--root VAULT] [--apply] [-h]\nmove SPs Done nomeados (slug ou ficheiro, com ou sem .md) da central (KF_SP_ROOT) para <vault>/_archive/sps/<projeto>/<ficheiro>.md.\ndefault é dry-run; --apply move. --project estreita a procura a um projeto. Destino existente salta com aviso.\n";
 
 #[derive(Debug)]
 struct Opcoes {
-    dias: i64,
+    nomes: Vec<String>,
     projeto: Option<String>,
     root: PathBuf,
     apply: bool,
 }
 
-fn hoje() -> Data {
-    let seg = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or_default();
-    Data::de_epoca(seg)
+fn stem(nome: &str) -> &str {
+    nome.strip_suffix(".md").unwrap_or(nome)
 }
 
-/// Idade em dias de um SP Done: `updated`, senão `created`, senão mtime do ficheiro.
-pub fn idade_dias(path: &Path, hoje: Data) -> Option<i64> {
-    let d = std::fs::read_to_string(path)
-        .ok()
-        .and_then(|t| frontmatter::parse(&t).ok())
-        .and_then(|fm| {
-            fm.get("updated")
-                .and_then(parse_date)
-                .or_else(|| fm.get("created").and_then(parse_date))
-        });
-    let d = d.or_else(|| {
-        std::fs::metadata(path)
-            .ok()
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|dur| Data::de_epoca(dur.as_secs()))
-    })?;
-    Some(hoje.dias() - d.dias())
-}
-
-/// SPs Done elegíveis (idade >= `dias`), ordenados por projeto e caminho.
-pub fn elegiveis(
+/// Resolve cada nome para `<central>/<projeto>/Done/<stem>.md`; erros listam ausentes e ambíguos.
+pub fn resolve(
     central: &Path,
-    dias: i64,
+    nomes: &[String],
     projeto: Option<&str>,
-    hoje: Data,
-) -> Vec<(PathBuf, String, i64)> {
-    let mut out = Vec::new();
-    let Ok(projs) = std::fs::read_dir(central) else {
-        return out;
+) -> Result<Vec<(PathBuf, String)>, String> {
+    let projs: Vec<String> = match projeto {
+        Some(p) => vec![p.to_string()],
+        None => std::fs::read_dir(central)
+            .map(|rd| {
+                let mut nomes: Vec<String> = rd
+                    .flatten()
+                    .filter_map(|e| {
+                        let nome = e.file_name().to_string_lossy().into_owned();
+                        if e.path().is_dir() && !nome.starts_with('_') {
+                            Some(nome)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                nomes.sort();
+                nomes
+            })
+            .unwrap_or_default(),
     };
-    for proj in projs.flatten() {
-        let pdir = proj.path();
-        let nome = proj.file_name().to_string_lossy().into_owned();
-        if !pdir.is_dir() || nome.starts_with('_') {
-            continue;
-        }
-        if projeto.is_some_and(|p| p != nome) {
-            continue;
-        }
-        let done = pdir.join("Done");
-        let Ok(files) = std::fs::read_dir(&done) else {
-            continue;
-        };
-        for f in files.flatten() {
-            let path = f.path();
-            let fname = f.file_name().to_string_lossy().into_owned();
-            if !fname.ends_with(".md") || fname == "MOC.md" {
-                continue;
+    let mut out: Vec<(PathBuf, String)> = Vec::new();
+    let mut erros: Vec<String> = Vec::new();
+    for nome in nomes {
+        let s = stem(nome);
+        let mut alvos: Vec<(PathBuf, String)> = Vec::new();
+        for p in &projs {
+            let cand = central.join(p).join("Done").join(format!("{s}.md"));
+            if cand.is_file() {
+                alvos.push((cand, p.clone()));
             }
-            if let Some(idade) = idade_dias(&path, hoje) {
-                if idade >= dias {
-                    out.push((path, nome.clone(), idade));
+        }
+        match alvos.len() {
+            0 => erros.push(format!("não encontrado: {nome}")),
+            1 => {
+                let alvo = alvos.pop().unwrap();
+                if !out.contains(&alvo) {
+                    out.push(alvo);
                 }
+            }
+            _ => {
+                let projs: Vec<&str> = alvos.iter().map(|(_, p)| p.as_str()).collect();
+                erros.push(format!("ambíguo: {nome} ({})", projs.join(", ")));
             }
         }
     }
-    out.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
-    out
+    if !erros.is_empty() {
+        return Err(erros.join("\n"));
+    }
+    Ok(out)
 }
 
 fn destino(root: &Path, projeto: &str, path: &Path) -> PathBuf {
@@ -94,28 +81,13 @@ fn destino(root: &Path, projeto: &str, path: &Path) -> PathBuf {
 }
 
 fn parse(args: &[String]) -> Result<Opcoes, (String, i32)> {
-    let mut dias = DIAS_DEFAULT;
+    let mut nomes: Vec<String> = Vec::new();
     let mut projeto: Option<String> = None;
     let mut root: Option<PathBuf> = None;
     let mut apply = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--dias" => {
-                i += 1;
-                let Some(v) = args.get(i) else {
-                    return Err((format!("erro: --dias exige valor\n{USAGE}"), 1));
-                };
-                dias = v
-                    .parse::<i64>()
-                    .map_err(|_| (format!("erro: --dias exige um número: {v}\n{USAGE}"), 1))?;
-                if dias < 0 {
-                    return Err((
-                        format!("erro: --dias não pode ser negativo: {v}\n{USAGE}"),
-                        1,
-                    ));
-                }
-            }
             "--project" => {
                 i += 1;
                 let Some(v) = args.get(i) else {
@@ -135,14 +107,17 @@ fn parse(args: &[String]) -> Result<Opcoes, (String, i32)> {
             s if s.starts_with("--") => {
                 return Err((format!("erro: flag desconhecida {s}\n{USAGE}"), 1));
             }
-            s => return Err((format!("erro: argumento a mais: {s}\n{USAGE}"), 1)),
+            s => nomes.push(s.to_string()),
         }
         i += 1;
+    }
+    if nomes.is_empty() {
+        return Err((format!("erro: exige pelo menos um SP\n{USAGE}"), 1));
     }
     let root = root
         .unwrap_or_else(|| kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from(".")));
     Ok(Opcoes {
-        dias,
+        nomes,
         projeto,
         root,
         apply,
@@ -159,11 +134,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 }
 
 fn run_com(central: &Path, opts: &Opcoes) -> (String, String, i32) {
-    let sel = elegiveis(central, opts.dias, opts.projeto.as_deref(), hoje());
+    let sel = match resolve(central, &opts.nomes, opts.projeto.as_deref()) {
+        Ok(sel) => sel,
+        Err(e) => return (format!("erro: {e}\n{USAGE}"), String::new(), 1),
+    };
     let mut out = String::new();
     let mut arquivados = 0usize;
     let mut saltados = 0usize;
-    for (path, projeto, idade) in &sel {
+    for (path, projeto) in &sel {
         let dst = destino(&opts.root, projeto, path);
         let nome = path
             .file_name()
@@ -182,7 +160,7 @@ fn run_com(central: &Path, opts: &Opcoes) -> (String, String, i32) {
             match relocate(path, &dst) {
                 Ok(()) => {
                     arquivados += 1;
-                    out.push_str(&format!("arquivado {projeto}/{nome} ({idade}d)\n"));
+                    out.push_str(&format!("arquivado {projeto}/{nome}\n"));
                 }
                 Err(e) => {
                     out.push_str(&format!("erro: {}: {e}\n", path.display()));
@@ -190,17 +168,18 @@ fn run_com(central: &Path, opts: &Opcoes) -> (String, String, i32) {
                 }
             }
         } else {
-            out.push_str(&format!("arquivaria {projeto}/{nome} ({idade}d)\n"));
+            out.push_str(&format!("arquivaria {projeto}/{nome}\n"));
         }
     }
+    let escopo = opts
+        .projeto
+        .as_ref()
+        .map(|p| format!(" do projeto {p}"))
+        .unwrap_or_default();
     if opts.apply {
         out.push_str(&format!(
-            "arquivados: {arquivados} de {} SP(s) Done{}{}\n",
+            "arquivados: {arquivados} de {} SP(s) selecionados{escopo}{}\n",
             sel.len(),
-            opts.projeto
-                .as_ref()
-                .map(|p| format!(" do projeto {p}"))
-                .unwrap_or_default(),
             if saltados > 0 {
                 format!(", {saltados} saltado(s)")
             } else {
@@ -209,12 +188,8 @@ fn run_com(central: &Path, opts: &Opcoes) -> (String, String, i32) {
         ));
     } else {
         out.push_str(&format!(
-            "dry-run: {} SP(s) elegíveis (--apply para mover){}\n",
+            "dry-run: {} SP(s) selecionados (--apply para mover){escopo}\n",
             sel.len(),
-            opts.projeto
-                .as_ref()
-                .map(|p| format!(" do projeto {p}"))
-                .unwrap_or_default(),
         ));
     }
     (out, String::new(), 0)
@@ -226,145 +201,101 @@ mod testes {
 
     fn opts(root: &Path, apply: bool) -> Opcoes {
         Opcoes {
-            dias: 30,
+            nomes: vec![],
             projeto: None,
             root: root.to_path_buf(),
             apply,
         }
     }
 
-    fn sp(dir: &Path, nome: &str, updated: Option<&str>, created: Option<&str>) -> PathBuf {
+    fn sp(dir: &Path, nome: &str) -> PathBuf {
         std::fs::create_dir_all(dir).unwrap();
-        let mut fm = String::from("---\nstatus: Done\n");
-        if let Some(c) = created {
-            fm.push_str(&format!("created: {c}\n"));
-        }
-        if let Some(u) = updated {
-            fm.push_str(&format!("updated: {u}\n"));
-        }
-        fm.push_str("---\n\n# SP\n");
         let path = dir.join(format!("{nome}.md"));
-        std::fs::write(&path, fm).unwrap();
+        std::fs::write(&path, "---\nstatus: Done\n---\n\n# SP\n").unwrap();
         path
     }
 
-    fn hoje_fixo() -> Data {
-        Data(2026, 12, 16)
+    fn nomes(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
     }
 
     #[test]
-    fn idade_prefere_updated_senao_created_senao_mtime() {
-        let base = std::env::temp_dir().join(format!("kf-arquivar-idade-{}", std::process::id()));
+    fn resolve_encontra_por_slug_e_por_ficheiro_com_md() {
+        let base = std::env::temp_dir().join(format!("kf-arquivar-resolve-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let done = base.join("proj/Done");
-        let p1 = sp(
-            &done,
-            "p1",
-            Some("2026-12-01T00:00:00Z"),
-            Some("2026-11-01T00:00:00Z"),
-        );
-        let p2 = sp(&done, "p2", None, Some("2026-12-10T00:00:00Z"));
-        let p3 = sp(&done, "p3", None, None);
-        std::fs::write(&p3, "---\nstatus: Done\n---\n").unwrap();
-        let h = hoje_fixo();
-        assert_eq!(idade_dias(&p1, h), Some(15));
-        assert_eq!(idade_dias(&p2, h), Some(6));
-        let idade3 = idade_dias(&p3, h).expect("mtime como último recurso");
-        assert!(idade3 <= 1, "mtime de agora: {idade3}");
-        let _ = std::fs::remove_dir_all(&base);
-    }
+        sp(&base.join("alpha/Done"), "um");
+        sp(&base.join("beta/Done"), "dois");
 
-    #[test]
-    fn elegiveis_filtra_por_idade_projeto_e_ignora_moc() {
-        let base = std::env::temp_dir().join(format!("kf-arquivar-eleg-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        let h = hoje_fixo();
-        sp(
-            &base.join("alpha/Done"),
-            "velho",
-            Some("2026-10-01T00:00:00Z"),
-            None,
+        let r = resolve(&base, &nomes(&["um", "dois.md"]), None).unwrap();
+        let alvos: Vec<_> = r
+            .iter()
+            .map(|(p, proj)| {
+                (
+                    proj.clone(),
+                    p.file_name().unwrap().to_string_lossy().into_owned(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            alvos,
+            vec![
+                ("alpha".to_string(), "um.md".to_string()),
+                ("beta".to_string(), "dois.md".to_string()),
+            ]
         );
-        sp(
-            &base.join("alpha/Done"),
-            "novo",
-            Some("2026-12-15T00:00:00Z"),
-            None,
-        );
-        std::fs::write(base.join("alpha/Done/MOC.md"), "# MOC").unwrap();
-        sp(
-            &base.join("beta/Done"),
-            "velho2",
-            Some("2026-09-01T00:00:00Z"),
-            None,
-        );
-        sp(
-            &base.join("alpha/TODO"),
-            "em_andamento",
-            Some("2026-01-01T00:00:00Z"),
-            None,
-        );
-        std::fs::create_dir_all(base.join("_backups/Done")).unwrap();
-        sp(
-            &base.join("_backups/Done"),
-            "ignorado",
-            Some("2026-01-01T00:00:00Z"),
-            None,
-        );
-
-        let todos = elegiveis(&base, 30, None, h);
-        let nomes: Vec<_> = todos.iter().map(|(_, p, _)| p.clone()).collect();
-        assert_eq!(nomes, vec!["alpha", "beta"]);
-
-        let so_beta = elegiveis(&base, 30, Some("beta"), h);
-        assert_eq!(so_beta.len(), 1);
-        assert_eq!(so_beta[0].1, "beta");
-
-        let nenhum = elegiveis(&base, 9999, None, h);
-        assert!(nenhum.is_empty());
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
-    fn run_dry_run_e_apply_movem_para_o_archivo() {
+    fn resolve_ausente_e_ambiguo_falham_e_project_estreita() {
+        let base = std::env::temp_dir().join(format!("kf-arquivar-amb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        sp(&base.join("alpha/Done"), "rep");
+        sp(&base.join("beta/Done"), "rep");
+
+        let e = resolve(&base, &nomes(&["desconhecido"]), None).unwrap_err();
+        assert!(e.contains("não encontrado: desconhecido"), "{e}");
+
+        let e = resolve(&base, &nomes(&["rep"]), None).unwrap_err();
+        assert!(e.contains("ambíguo: rep (alpha, beta)"), "{e}");
+
+        let r = resolve(&base, &nomes(&["rep"]), Some("beta")).unwrap();
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].1, "beta");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn run_dry_run_e_apply_movem_e_colisao_salta() {
         let base = std::env::temp_dir().join(format!("kf-arquivar-run-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let central = base.join("central");
         let vault = base.join("vault");
-        sp(
-            &central.join("alpha/Done"),
-            "velho",
-            Some("2026-10-01T00:00:00Z"),
-            None,
-        );
-        sp(
-            &central.join("alpha/Done"),
-            "novo",
-            Some("2026-12-15T00:00:00Z"),
-            None,
-        );
+        sp(&central.join("alpha/Done"), "alvo");
+        sp(&central.join("alpha/Done"), "outro");
 
-        let (out, _, rc) = run_com(&central, &opts(&vault, false));
+        let mut o = opts(&vault, false);
+        o.nomes = nomes(&["alvo"]);
+        let (out, _, rc) = run_com(&central, &o);
         assert_eq!(rc, 0, "{out}");
-        assert!(out.contains("arquivaria alpha/velho"), "{out}");
-        assert!(!out.contains("novo"), "{out}");
-        assert!(central.join("alpha/Done/velho.md").is_file());
+        assert!(out.contains("arquivaria alpha/alvo"), "{out}");
+        assert!(!out.contains("outro"), "{out}");
+        assert!(central.join("alpha/Done/alvo.md").is_file());
 
-        let (out, _, rc) = run_com(&central, &opts(&vault, true));
+        let mut o = opts(&vault, true);
+        o.nomes = nomes(&["alvo"]);
+        let (out, _, rc) = run_com(&central, &o);
         assert_eq!(rc, 0, "{out}");
-        assert!(out.contains("arquivado alpha/velho"), "{out}");
-        assert!(!central.join("alpha/Done/velho.md").exists());
-        assert!(vault.join("_archive/sps/alpha/velho.md").is_file());
-        assert!(central.join("alpha/Done/novo.md").is_file());
+        assert!(out.contains("arquivado alpha/alvo"), "{out}");
+        assert!(!central.join("alpha/Done/alvo.md").exists());
+        assert!(vault.join("_archive/sps/alpha/alvo.md").is_file());
+        assert!(central.join("alpha/Done/outro.md").is_file());
 
-        sp(
-            &central.join("alpha/Done"),
-            "colide",
-            Some("2026-10-01T00:00:00Z"),
-            None,
-        );
+        sp(&central.join("alpha/Done"), "colide");
         std::fs::write(vault.join("_archive/sps/alpha/colide.md"), "# colisão").unwrap();
-        let (out, _, rc) = run_com(&central, &opts(&vault, true));
+        let mut o = opts(&vault, true);
+        o.nomes = nomes(&["colide"]);
+        let (out, _, rc) = run_com(&central, &o);
         assert_eq!(rc, 0, "{out}");
         assert!(out.contains("salta alpha/colide"), "{out}");
         assert!(central.join("alpha/Done/colide.md").is_file());
@@ -372,16 +303,16 @@ mod testes {
     }
 
     #[test]
-    fn parse_rejeita_flags_moreiras() {
+    fn parse_rejeita_flags_moreiras_e_sem_nomes() {
         let s = |v: &[&str]| -> Vec<String> { v.iter().map(|x| x.to_string()).collect() };
-        assert_eq!(parse(&s(&["--dias"])).unwrap_err().1, 1);
-        assert_eq!(parse(&s(&["--dias", "x"])).unwrap_err().1, 1);
-        assert_eq!(parse(&s(&["--dias", "-1"])).unwrap_err().1, 1);
+        assert_eq!(parse(&s(&[])).unwrap_err().1, 1);
+        assert_eq!(parse(&s(&["--project"])).unwrap_err().1, 1);
+        assert_eq!(parse(&s(&["--root"])).unwrap_err().1, 1);
         assert_eq!(parse(&s(&["--extra"])).unwrap_err().1, 1);
         assert_eq!(parse(&s(&["--bogus"])).unwrap_err().1, 1);
         let ok = parse(&s(&[
-            "--dias",
-            "7",
+            "um",
+            "dois.md",
             "--project",
             "p",
             "--root",
@@ -389,7 +320,7 @@ mod testes {
             "--apply",
         ]))
         .unwrap();
-        assert_eq!(ok.dias, 7);
+        assert_eq!(ok.nomes, nomes(&["um", "dois.md"]));
         assert_eq!(ok.projeto.as_deref(), Some("p"));
         assert!(ok.apply);
         let help = parse(&s(&["-h"])).unwrap_err();

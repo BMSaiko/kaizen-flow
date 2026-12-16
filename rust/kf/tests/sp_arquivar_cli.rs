@@ -1,19 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 struct Env {
     central: PathBuf,
     vault: PathBuf,
-}
-
-fn hoje_data() -> String {
-    let seg = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
-    let d = kf_sp::sp_list::Data::de_epoca(seg);
-    format!("{}-{:02}-{:02}T00:00:00Z", d.0, d.1, d.2)
 }
 
 fn env(name: &str) -> Env {
@@ -29,15 +19,11 @@ fn env(name: &str) -> Env {
     e
 }
 
-fn sp(central: &Path, proj: &str, nome: &str, updated: &str) -> PathBuf {
+fn sp(central: &Path, proj: &str, nome: &str) -> PathBuf {
     let dir = central.join(proj).join("Done");
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join(format!("{nome}.md"));
-    std::fs::write(
-        &p,
-        format!("---\nstatus: Done\nupdated: {updated}\n---\n\n# SP\n"),
-    )
-    .unwrap();
+    std::fs::write(&p, "---\nstatus: Done\n---\n\n# SP\n").unwrap();
     p
 }
 
@@ -60,64 +46,89 @@ fn out(o: &Output) -> String {
 }
 
 #[test]
-fn dry_run_lista_so_velho_e_nao_move() {
+fn dry_run_lista_apenas_os_nomeados_e_nao_move() {
     let e = env("dry");
-    sp(&e.central, "alpha", "velho", "2020-01-01T00:00:00Z");
-    sp(&e.central, "alpha", "novo", &hoje_data());
+    sp(&e.central, "alpha", "um");
+    sp(&e.central, "alpha", "dois");
 
-    let o = run(&e, &["--root", e.vault.to_str().unwrap()]);
+    let o = run(&e, &["um", "--root", e.vault.to_str().unwrap()]);
     let saida = out(&o);
     assert_eq!(rc(&o), 0, "{saida}");
-    assert!(saida.contains("arquivaria alpha/velho"), "{saida}");
-    assert!(!saida.contains("novo"), "{saida}");
-    assert!(e.central.join("alpha/Done/velho.md").is_file());
-    assert!(!e.vault.join("_archive/sps/alpha/velho.md").exists());
+    assert!(saida.contains("arquivaria alpha/um"), "{saida}");
+    assert!(!saida.contains("dois"), "{saida}");
+    assert!(e.central.join("alpha/Done/um.md").is_file());
+    assert!(!e.vault.join("_archive/sps/alpha/um.md").exists());
     let _ = std::fs::remove_dir_all(e.vault.parent().unwrap());
 }
 
 #[test]
 fn apply_move_para_o_archivo() {
     let e = env("apply");
-    sp(&e.central, "alpha", "velho", "2020-01-01T00:00:00Z");
+    sp(&e.central, "alpha", "um");
 
-    let o = run(&e, &["--root", e.vault.to_str().unwrap(), "--apply"]);
+    let o = run(
+        &e,
+        &["um.md", "--root", e.vault.to_str().unwrap(), "--apply"],
+    );
     let saida = out(&o);
     assert_eq!(rc(&o), 0, "{saida}");
-    assert!(saida.contains("arquivado alpha/velho"), "{saida}");
-    assert!(!e.central.join("alpha/Done/velho.md").exists());
-    assert!(e.vault.join("_archive/sps/alpha/velho.md").is_file());
+    assert!(saida.contains("arquivado alpha/um"), "{saida}");
+    assert!(!e.central.join("alpha/Done/um.md").exists());
+    assert!(e.vault.join("_archive/sps/alpha/um.md").is_file());
     let _ = std::fs::remove_dir_all(e.vault.parent().unwrap());
 }
 
 #[test]
-fn project_filtra_por_projeto() {
+fn project_estreita_a_resolucao() {
     let e = env("project");
-    sp(&e.central, "alpha", "velho", "2020-01-01T00:00:00Z");
-    sp(&e.central, "beta", "velho", "2020-01-01T00:00:00Z");
+    sp(&e.central, "alpha", "rep");
+    sp(&e.central, "beta", "rep");
 
     let o = run(
         &e,
-        &["--root", e.vault.to_str().unwrap(), "--project", "beta"],
+        &[
+            "rep",
+            "--root",
+            e.vault.to_str().unwrap(),
+            "--project",
+            "beta",
+        ],
     );
     let saida = out(&o);
     assert_eq!(rc(&o), 0, "{saida}");
-    assert!(saida.contains("arquivaria beta/velho"), "{saida}");
+    assert!(saida.contains("arquivaria beta/rep"), "{saida}");
     assert!(!saida.contains("alpha"), "{saida}");
     let _ = std::fs::remove_dir_all(e.vault.parent().unwrap());
 }
 
 #[test]
-fn dias_grande_nao_deixa_nada_elegivel() {
-    let e = env("dias");
-    sp(&e.central, "alpha", "velho", "2020-01-01T00:00:00Z");
+fn ausente_e_ambiguo_falham_sem_mover() {
+    let e = env("erros");
+    sp(&e.central, "alpha", "rep");
+    sp(&e.central, "beta", "rep");
+
+    let o = run(&e, &["desconhecido", "--root", e.vault.to_str().unwrap()]);
+    let saida = out(&o);
+    assert_eq!(rc(&o), 1, "{saida}");
+    assert!(saida.contains("não encontrado: desconhecido"), "{saida}");
+
+    let o = run(&e, &["rep", "--root", e.vault.to_str().unwrap()]);
+    let saida = out(&o);
+    assert_eq!(rc(&o), 1, "{saida}");
+    assert!(saida.contains("ambíguo: rep"), "{saida}");
 
     let o = run(
         &e,
-        &["--root", e.vault.to_str().unwrap(), "--dias", "999999"],
+        &[
+            "rep",
+            "--root",
+            e.vault.to_str().unwrap(),
+            "--project",
+            "beta",
+        ],
     );
     let saida = out(&o);
     assert_eq!(rc(&o), 0, "{saida}");
-    assert!(saida.contains("dry-run: 0 SP(s)"), "{saida}");
-    assert!(e.central.join("alpha/Done/velho.md").is_file());
+    assert!(saida.contains("arquivaria beta/rep"), "{saida}");
     let _ = std::fs::remove_dir_all(e.vault.parent().unwrap());
 }
