@@ -12,6 +12,10 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 | `/auditar [rapido|normal|total]` | optional mode | Read-only audit that detects the context (vault, code, story/PR, UI) and reports what is wrong (`kf auditar`); `--criar-sps` turns findings into fix stories; `auditar.py ciclo` loops fix and re-audit until approved. |
 | `/pr-fase` | | Used by the Ship phase (`/kf-ship`): opens the PR from the story, the pen test and the review (`kf pr-corpo`), following the story's `pr:` authorization. |
 | `/kf-ship` | | Ships the current branch: test-contract guard (`kf_ship_testes_guard.py`), review loop, PR, CI watch and merge only when green and the project method allows it (`kf pr-fechar`). |
+| `/report [<SP>]` | optional SP | Report phase of michi: assembles what changed, what was verified, real difficulties and what is open from the story, the gates and git (`kf sp-report <slug> --gates`); no commit. |
+| `/reflect [phase\|final] [<SP>]` | optional | Reflect phase of michi: friction found and a fix to the workflow itself; `final` consolidates and routes quickfix/critical findings to apply now, the rest to backlog. Works alone or in a free session. |
+| `/commit-msg [scope]` | optional scope | Generates `COMMIT_*.md` with an explicit stage and one conventional message; never commits, waits for the `/commit` confirmation. |
+| `/commit [file]` | optional COMMIT file | Executes the stage and commit described in `COMMIT_*.md` (validates it first) and deletes the file; never pushes. |
 | `design-system` (skill, by reference) | | Principles, component checklist and a11y rules for a project's `DESIGN.md` and DTCG tokens; pairs with `kaizen ds`. |
 | `/grill-me`, `/dr`, `/dp`, `/da`, `/brainstorm`, `/swot` | topic | The building blocks michi chains; usable alone. |
 
