@@ -822,14 +822,27 @@ fn date_tail_exact(s: &str) -> bool {
         })
 }
 
+fn modelo_de(repo: &Path) -> Result<String, String> {
+    let d = kf_modelos::load(&repo.join(".claude").join("modelos.json"))
+        .map_err(|_| "desconhecido (FileNotFoundError)".to_string())?;
+    let p = kf_modelos::papel(&d, "sp-autor").map_err(|_| "desconhecido (KeyError)".to_string())?;
+    Ok(p["model"].as_str().unwrap_or("").to_string())
+}
+
+fn modelo_sp_autor_com(repo: &Path, fallback: &Path) -> String {
+    modelo_de(repo)
+        .or_else(|e| {
+            if repo == fallback {
+                Err(e)
+            } else {
+                modelo_de(fallback)
+            }
+        })
+        .unwrap_or_else(|e| e)
+}
+
 fn modelo_sp_autor(repo: &Path) -> String {
-    match kf_modelos::load(&repo.join(".claude").join("modelos.json")) {
-        Ok(d) => match kf_modelos::papel(&d, "sp-autor") {
-            Ok(p) => p["model"].as_str().unwrap_or("").to_string(),
-            Err(_) => "desconhecido (KeyError)".into(),
-        },
-        Err(_) => "desconhecido (FileNotFoundError)".into(),
-    }
+    modelo_sp_autor_com(repo, &crate::sp_resolve::code_root().join("kaizen-flow"))
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
@@ -1072,5 +1085,47 @@ pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
         pr: out.get("pr").cloned(),
         merge: out.get("merge").cloned(),
         restricoes: auth.restricoes.clone(),
+    }
+}
+
+#[cfg(test)]
+mod modelo_tests {
+    use super::*;
+
+    fn repo_com(dir: &Path, model: &str) {
+        let d = dir.join(".claude");
+        std::fs::create_dir_all(&d).unwrap();
+        let j = format!(r#"{{"papeis":{{"sp-autor":{{"model":"{model}"}}}}}}"#);
+        std::fs::write(d.join("modelos.json"), j).unwrap();
+    }
+
+    #[test]
+    fn fallback_quando_projeto_sem_modelos() {
+        let t = tempfile::tempdir().unwrap();
+        let (a, b) = (t.path().join("a"), t.path().join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        repo_com(&b, "m-kf");
+        assert_eq!(modelo_sp_autor_com(&a, &b), "m-kf");
+    }
+
+    #[test]
+    fn aviso_quando_falta_nos_dois() {
+        let t = tempfile::tempdir().unwrap();
+        let (a, b) = (t.path().join("a"), t.path().join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        assert_eq!(
+            modelo_sp_autor_com(&a, &b),
+            "desconhecido (FileNotFoundError)"
+        );
+    }
+
+    #[test]
+    fn projeto_tem_prioridade() {
+        let t = tempfile::tempdir().unwrap();
+        let (a, b) = (t.path().join("a"), t.path().join("b"));
+        repo_com(&a, "m-proj");
+        repo_com(&b, "m-kf");
+        assert_eq!(modelo_sp_autor_com(&a, &b), "m-proj");
     }
 }
