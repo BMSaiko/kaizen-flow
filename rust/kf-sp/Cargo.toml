@@ -11,7 +11,6 @@ kf-config = { path = "../kf-config" }
 kf-core = { version = "0.4.0", path = "../kf-core" }
 kf-disco = { version = "0.4.0", path = "../kf-disco" }
 kf-engine = { path = "../kf-engine" }
-kf-git = { version = "0.4.0", path = "../kf-git" }
 kf-modelos = { path = "../kf-modelos" }
 kf-quality = { path = "../kf-quality" }
 kf-wt = { version = "0.4.0", path = "../kf-wt" }

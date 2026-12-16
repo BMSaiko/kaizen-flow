@@ -86,7 +86,7 @@ fn load_sps(args: &[String]) -> Vec<Sp> {
         .map(|n| n.get())
         .unwrap_or(4)
         .min(jobs.len().max(1));
-    let chunk = jobs.len().div_ceil(workers);
+    let chunk = jobs.len().div_ceil(workers).max(1);
     std::thread::scope(|s| {
         for chunk in jobs.chunks(chunk) {
             let tx = tx.clone();

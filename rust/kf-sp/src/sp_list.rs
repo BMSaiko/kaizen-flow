@@ -1,6 +1,6 @@
 //! `kf sp-list`: porte de `core/scripts/sp-list.py` (lista de SPs pendentes, vista agrupada, `--flat`, `--tree-closed`).
 //!
-//! Só `--tipo sp`. Sem `--root` usa a raiz do repositório e mostra o aviso do `sp-envelhecer`. A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
+//! Só `--tipo sp`. Sem `--root` usa a raiz do repositório. A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
 
 use crate::frontmatter::{parse, parse_list};
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
@@ -828,7 +828,7 @@ fn tree_closed(
 }
 
 fn erro(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("usage: sp-list.py [-h] [--tree-closed SLUG] [--sort {{priority,created,status}}] [--reverse] [--project PROJECT] [--status {{todo,doing}}] [--all] [--flat] [--tudo] [--tree] [--tipo {{sp,dr,dp}}] [--sem-envelhecer]\nsp-list.py: error: {msg}\n"), 2)
+    (String::new(), format!("usage: sp-list.py [-h] [--tree-closed SLUG] [--sort {{priority,created,status}}] [--reverse] [--project PROJECT] [--status {{todo,doing}}] [--all] [--flat] [--tudo] [--tree] [--tipo {{sp,dr,dp}}]\nsp-list.py: error: {msg}\n"), 2)
 }
 
 fn escolha(v: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> {
@@ -869,7 +869,6 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         f("tudo"),
         f("tree"),
         v("tipo"),
-        f("sem-envelhecer"),
         f("json"),
         v("root"),
     ];
@@ -948,14 +947,9 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         }
         return (sps_json(&sps), avisos, 0);
     }
-    let aviso = if a.flag("sem-envelhecer") || explicit_root {
-        String::new()
-    } else {
-        crate::sp_envelhecer::warning(&crate::sp_envelhecer::plan(root, ctx.hoje))
-    };
     if !a.flag("flat") {
         let out = main_tree(root, &o, ctx, &mut avisos);
-        return (format!("{out}{aviso}"), avisos, 0);
+        return (out, avisos, 0);
     }
     let mut sps = collect_all(root, o.all, &mut avisos);
     if !o.project.is_empty() {
@@ -971,7 +965,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         render(&ordenados, &todos(&ordenados), ctx.hoje),
         summary(&ordenados, &todos(&ordenados))
     );
-    (format!("{out}{aviso}"), avisos, 0)
+    (out, avisos, 0)
 }
 
 fn sps_json(sps: &[Sp]) -> String {

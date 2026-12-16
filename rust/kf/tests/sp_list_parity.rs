@@ -180,7 +180,7 @@ fn default_root_is_the_central_folder() {
     )
     .unwrap();
     fs::write(b.join("kaizen.config.json"), r#"{"spRoot":"a/b"}"#).unwrap();
-    let out = run_in(&b, &["sp-list", "--sem-envelhecer"]);
+    let out = run_in(&b, &["sp-list"]);
     assert!(out.contains("meu-sp") && !out.contains("so-local"), "{out}");
     assert!(!out.contains("outro"), "{out}");
 }
