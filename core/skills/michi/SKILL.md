@@ -47,6 +47,7 @@ Hooks, sessão suja, handoff, painéis, detalhe dos passos: `michi-orquestracao.
 ## Regras transversais
 
 - **Prova por fase** de entrega antes de fechar e do handoff, em `proofs/` (`kf sp-prova`; `michi-prova.md`).
+- **Dogfood**: depois de construir, usar o artefacto de facto; difícil de usar para o agente ou para humano = cozinhar solução melhor antes de entregar.
 - **Reflect por fase** em `## Reflect` do SP; **final** antes de propor o commit (skill `reflect`).
 - **Pushback do BMS** («está errado»): recomeçar na fase a montante, por defeito Grill (`michi-orquestracao.md`).
 - **Commit/push/merge**: regra única em `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.
