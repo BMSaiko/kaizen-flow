@@ -1,5 +1,5 @@
 use crate::frontmatter::linhas;
-use crate::gates::{comando, forbidden, problems, Gate};
+use crate::gates::{comando_desasparado, forbidden, problems, Gate};
 use crate::pyargs::{parse, py_int, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::pytext::{is_space, splitlines, strip, universal_newlines};
@@ -105,8 +105,8 @@ pub fn parse_run_gates(text: &str) -> Vec<RunGate> {
         if line.chars().next().is_some_and(|c| !is_space(c)) {
             break;
         }
-        if let Some(cmd) = comando(line) {
-            gates.push(RunGate::new(cmd, ".", DEFAULT_TIMEOUT));
+        if let Some(cmd) = comando_desasparado(line) {
+            gates.push(RunGate::new(&cmd, ".", DEFAULT_TIMEOUT));
             continue;
         }
         let (Some((key, value)), Some(current)) = (attribute(line), gates.last_mut()) else {
