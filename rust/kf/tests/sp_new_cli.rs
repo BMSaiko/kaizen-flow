@@ -384,7 +384,11 @@ fn project_traversal_rejeitado() {
         let e = env(&format!("trav-{}", mau.replace('/', "-")), &["atlas"]);
         let o = run(&e, &["--project", mau, "--slug", "x", "--priority", "P2"]);
         assert_eq!(rc(&o), 2, "--project {mau:?}: {}", err(&o));
-        assert!(err(&o).contains("valor inválido para --project"), "{}", err(&o));
+        assert!(
+            err(&o).contains("valor inválido para --project"),
+            "{}",
+            err(&o)
+        );
         cleanup(&e);
     }
 }
