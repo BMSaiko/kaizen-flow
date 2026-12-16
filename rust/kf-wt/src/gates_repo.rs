@@ -55,6 +55,15 @@ pub fn repo_of_sp(sp_path: &std::path::Path) -> Option<PathBuf> {
     gates_repo(&project, &declared)
 }
 
+pub fn gates_repo_for_sp(sp_path: &std::path::Path) -> Option<PathBuf> {
+    let repo = repo_of_sp(sp_path)?;
+    let slug = sp_path.file_stem()?.to_string_lossy().into_owned();
+    crate::sb_worktree::worktree_for_slug(&repo, &slug)
+        .ok()
+        .flatten()
+        .or(Some(repo))
+}
+
 pub fn gate_cwd(cwd: &str, repo: &Path) -> String {
     let p = Path::new(cwd);
     if p.is_absolute() {

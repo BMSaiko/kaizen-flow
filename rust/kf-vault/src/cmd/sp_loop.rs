@@ -106,8 +106,7 @@ fn clean_one_worktree(root: &Path, slug: &str) -> (String, String) {
     };
     let merged = kf_wt::sb_worktree::main_worktree(root)
         .and_then(|main| {
-            git_ok(&main, &["merge-base", "--is-ancestor", &branch, "HEAD"])
-                .map(|_| true)
+            git_ok(&main, &["merge-base", "--is-ancestor", &branch, "HEAD"]).map(|_| true)
         })
         .unwrap_or(false);
     if !merged {
@@ -128,8 +127,7 @@ fn close_entry_panels(
     close: &mut dyn FnMut(&str, &str, &str) -> bool,
 ) -> Vec<String> {
     let entries = kf_sp::pane_names::list(None, Some(root)).unwrap_or_default();
-    let current =
-        kf_orq::pane_backend::current_pane(&|k| std::env::var(k).ok()).map(|(_, id)| id);
+    let current = kf_orq::pane_backend::current_pane(&|k| std::env::var(k).ok()).map(|(_, id)| id);
     let mut closed = Vec::new();
     for v in &entries {
         let slug = v.get("slug").and_then(Value::as_str).unwrap_or("");
@@ -139,7 +137,10 @@ fn close_entry_panels(
         let name = v.get("nome").and_then(Value::as_str).unwrap_or("");
         let pane = v.get("pane").and_then(Value::as_str).unwrap_or("");
         let backend = v.get("backend").and_then(Value::as_str).unwrap_or("");
-        if current.as_deref().is_some_and(|c| !c.is_empty() && c == pane) {
+        if current
+            .as_deref()
+            .is_some_and(|c| !c.is_empty() && c == pane)
+        {
             continue;
         }
         if close(name, pane, backend) {
@@ -153,7 +154,9 @@ fn close_entry_panels(
 fn close_panel_real(_name: &str, pane: &str, backend: &str) -> bool {
     use std::rc::Rc;
     use std::time::Duration;
-    let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(Duration::from_secs(10)));
+    let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(
+        Duration::from_secs(10),
+    ));
     let opts = kf_orq::pane_backend::HerdrOptions {
         max_panes: 3,
         workspace_per_project: true,
@@ -382,14 +385,9 @@ fn load_state(args: &[String], dir: &Path, id: &str) -> Result<State, String> {
     lp::load(dir, id)?.ok_or_else(|| {
         let report = report_dir(args).join(format!("{id}.md"));
         if report.is_file() {
-            format!(
-                "sp-loop '{id}' is closed; report at {}",
-                report.display()
-            )
+            format!("sp-loop '{id}' is closed; report at {}", report.display())
         } else {
-            format!(
-                "sp-loop '{id}' has no state; start one with `kf sp-loop start --id {id}`"
-            )
+            format!("sp-loop '{id}' has no state; start one with `kf sp-loop start --id {id}`")
         }
     })
 }
@@ -417,20 +415,12 @@ fn finish_core(
     let vault = root::vault_root();
     let worktrees = clean_entry_worktrees(&vault, &slugs);
     let panels = close_entry_panels(&vault, &slugs, &mut close_panel_real);
-    let report = lp::render_report(
-        id,
-        state,
-        &vs,
-        tempo::agora(),
-        &worktrees,
-        &panels,
-    );
+    let report = lp::render_report(id, state, &vs, tempo::agora(), &worktrees, &panels);
     let out_dir = report_dir(args);
     fs::create_dir_all(&out_dir)
         .map_err(|e| format!("cannot create {}: {e}", out_dir.display()))?;
     let path = out_dir.join(format!("{id}.md"));
-    fs::write(&path, report)
-        .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    fs::write(&path, report).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
     let _ = fs::remove_file(lp::state_file(dir, id));
     state.phase = Phase::Done;
     release_claims(id, state, sps);
@@ -931,25 +921,50 @@ mod close_tests {
         let wt1 = parent.path().join("wt1");
         git(
             &root,
-            &["worktree", "add", "-q", "-b", "agent/alpha", wt1.to_str().unwrap()],
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "agent/alpha",
+                wt1.to_str().unwrap(),
+            ],
         );
         let wt2 = parent.path().join("wt2");
         git(
             &root,
-            &["worktree", "add", "-q", "-b", "agent/beta", wt2.to_str().unwrap()],
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "agent/beta",
+                wt2.to_str().unwrap(),
+            ],
         );
         fs::write(wt2.join("dirty.txt"), "x").unwrap();
         let wt3 = parent.path().join("wt3");
         git(
             &root,
-            &["worktree", "add", "-q", "-b", "agent/gamma", wt3.to_str().unwrap()],
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "agent/gamma",
+                wt3.to_str().unwrap(),
+            ],
         );
         fs::write(wt3.join("c.txt"), "x").unwrap();
         git(&wt3, &["add", "."]);
         git(&wt3, &["commit", "-q", "-m", "more"]);
 
         let out = clean_entry_worktrees(&root, &["alpha".into(), "beta".into(), "gamma".into()]);
-        assert_eq!(out[0], ("alpha".to_string(), "removed".to_string()), "{out:?}");
+        assert_eq!(
+            out[0],
+            ("alpha".to_string(), "removed".to_string()),
+            "{out:?}"
+        );
         assert!(!wt1.exists());
         assert!(out[1].1.contains("dirty"), "{out:?}");
         assert!(out[2].1.contains("not merged"), "{out:?}");
@@ -1000,7 +1015,10 @@ mod close_tests {
         assert_eq!(closed, vec!["sp-alpha".to_string()]);
         let left = kf_sp::pane_names::list(None, Some(root)).unwrap();
         assert_eq!(left.len(), 1);
-        assert_eq!(left[0].get("nome").and_then(Value::as_str), Some("sp-outro"));
+        assert_eq!(
+            left[0].get("nome").and_then(Value::as_str),
+            Some("sp-outro")
+        );
     }
 }
 
