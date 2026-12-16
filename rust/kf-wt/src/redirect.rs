@@ -236,6 +236,7 @@ mod tests {
         )
         .unwrap();
         fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+        kf_test::wait_until_executable(&p);
         p
     }
 

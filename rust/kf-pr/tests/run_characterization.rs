@@ -8,6 +8,7 @@ const SP: &str = "---\nslug: demo\npr: POL\n---\n# Super Prompt\n\n## 3. Objecti
 fn script(path: &Path, body: &str) {
     fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    kf_test::wait_until_executable(path);
 }
 
 struct Env {

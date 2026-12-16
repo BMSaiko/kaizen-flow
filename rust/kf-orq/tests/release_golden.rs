@@ -111,6 +111,7 @@ fn release_golden_do_python_removido() {
     )
     .unwrap();
     fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+    kf_test::wait_until_executable(&gh);
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
     std::env::set_var("PATH", path);
     std::env::set_var("GIT_AUTHOR_NAME", "t");
