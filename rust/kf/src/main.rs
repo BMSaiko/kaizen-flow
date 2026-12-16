@@ -38,6 +38,7 @@ const COMANDOS: &[&str] = &[
     "sp-resume",
     "sp-metricas",
     "sp-migrate",
+    "sp-arquivar",
     "sp-cobertura-diff",
     "pane",
     "term-ls",
@@ -388,6 +389,12 @@ fn main() -> ExitCode {
         }
         Some("sp-migrate") => {
             let (out, err, rc) = kf_sp::sp_migrate::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("sp-arquivar") => {
+            let (out, err, rc) = kf_sp::sp_arquivar::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

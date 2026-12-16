@@ -43,6 +43,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-tempos", "sp", "Time per phase from the SP journals", "kf sp-tempos [--raiz R] [--json]"),
     e("sp-metricas", "sp", "Metrics over closed SPs and reflects", "kf sp-metricas [--reflect]"),
     e("sp-migrate", "sp", "Migrate a project's SPs to the central folder", "kf sp-migrate PROJECT [--apply [--sem-stubs]] [--revert] [--root DIR]"),
+    e("sp-arquivar", "sp", "Archive Done SPs older than N days to the vault", "kf sp-arquivar [--dias N] [--project P] [--root VAULT] [--apply]"),
     e("sp-cobertura-diff", "sp", "Check coverage of the changed lines against a threshold", "kf sp-cobertura-diff --cobertura FILE --limiar PCT [--repo DIR]"),
     e("sp-organize", "sp", "Organize SP folders by project and state", "kf sp-organize [--project P] [--apply] [--root DIR]"),
     e("sp-escalao", "sp", "Classify an SP size and propose a split", "kf sp-escalao --ficheiros N --horas H [--risco baixo|medio|alto]"),
