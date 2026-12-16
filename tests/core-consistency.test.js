@@ -32,9 +32,10 @@ const commandNames = new Set(core.filter((f) => /^commands\/[^/]+\.md$/.test(f.r
 // scripts do vault, fora do pacote (o sb.py e o guard de worktree são específicos do vault)
 const VAULT_SCRIPTS = new Set(["sb.py", "test-fast.py"]);
 // skills e comandos do vault, opcionais no pacote (o michi diz o que fazer sem eles)
-const VAULT_SKILLS = new Set(["reflect", "report", "commit-msg", "commit"]);
+// reflect, report, commit-msg e commit (fases 10-12 do workflow) passaram para core/.
+const VAULT_SKILLS = new Set([]);
 // comandos do harness (Claude Code) e do vault que o pacote cita sem os trazer
-const HARNESS = new Set(["clear", "new", "usage", "compact", "model", "kaizen-sync", "quit", "help", "stop", "rename", "resume"]);
+const HARNESS = new Set(["clear", "new", "usage", "compact", "model", "kaizen-sync", "quit", "help", "stop", "rename", "resume", "push"]);
 // falsos positivos: caminhos e exemplos em prosa, não comandos
 const NOT_COMMANDS = new Set(["ausente", "reflog", "tmp", "login"]);
 
