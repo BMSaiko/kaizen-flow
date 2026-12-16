@@ -392,7 +392,7 @@ pub fn next(state: &State, sps: &[Sp]) -> Next {
 
 pub fn next_with(state: &State, sps: &[Sp], claim: &mut dyn FnMut(&str) -> bool) -> Next {
     let vs = views(state, sps);
-    if !vs.is_empty() && vs.iter().all(|v| v.done) {
+    if vs.iter().all(|v| v.done) {
         return Next::Complete;
     }
     let ready: Vec<usize> = state
@@ -514,6 +514,50 @@ pub fn add_entries_with(
         });
     }
     if matches!(state.phase, Phase::Complete | Phase::Stuck) {
+        state.phase = Phase::Running;
+        state.reason.clear();
+        state.idle_blocks = 0;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+pub fn remove_entries(state: &mut State, sps: &[Sp], slugs: &[String]) -> Result<(), String> {
+    remove_entries_with(state, sps, slugs, &HashSet::new())
+}
+
+pub fn remove_entries_with(
+    state: &mut State,
+    sps: &[Sp],
+    slugs: &[String],
+    others: &HashSet<String>,
+) -> Result<(), String> {
+    if slugs.is_empty() {
+        return Err("no SPs given".to_string());
+    }
+    let mut seen = HashSet::new();
+    let mut removed: HashSet<String> = HashSet::new();
+    for slug in slugs {
+        if !seen.insert(slug.clone()) {
+            return Err(format!("duplicate SP in selection: {slug}"));
+        }
+        if !state.entries.iter().any(|e| e.slug == *slug) {
+            return Err(format!("SP not in the loop: {slug}"));
+        }
+        removed.insert(slug.clone());
+    }
+    let remaining: Vec<usize> = state
+        .entries
+        .iter()
+        .filter(|e| !removed.contains(&e.slug))
+        .filter_map(|e| {
+            sps.iter()
+                .position(|s| s.slug == e.slug && s.project == e.project)
+        })
+        .collect();
+    validate(sps, &remaining, others)?;
+    state.entries.retain(|e| !removed.contains(&e.slug));
+    if matches!(state.phase, Phase::Complete | Phase::Stuck) && !state.entries.is_empty() {
         state.phase = Phase::Running;
         state.reason.clear();
         state.idle_blocks = 0;
@@ -980,6 +1024,48 @@ mod tests {
         assert_eq!(load(dir.path(), "other").unwrap(), None);
         fs::write(state_file(dir.path(), "default"), "not json").unwrap();
         assert!(load(dir.path(), "default").is_err());
+    }
+
+    #[test]
+    fn remove_entries_validates_and_completes_when_empty() {
+        let t = fixture();
+        let sps = load_sps(t.path());
+        let picked = select(&sps, &slugs(&["a", "b", "c"])).unwrap();
+        let mut st = new_state(&sps, &picked, 3, 0);
+        assert!(remove_entries(&mut st, &sps, &["zz".to_string()]).is_err());
+        assert_eq!(st.entries.len(), 3);
+        assert!(remove_entries(&mut st, &sps, &["a".to_string(), "a".to_string()]).is_err());
+        assert_eq!(st.entries.len(), 3);
+        assert!(remove_entries(&mut st, &sps, &["a".to_string()]).is_err());
+        assert_eq!(st.entries.len(), 3);
+        remove_entries(&mut st, &sps, &["a".to_string(), "b".to_string()]).unwrap();
+        assert_eq!(st.entries.len(), 1);
+        assert_eq!(st.entries[0].slug, "c");
+        remove_entries(&mut st, &sps, &["c".to_string()]).unwrap();
+        assert!(st.entries.is_empty());
+        assert_eq!(st.phase, Phase::Running);
+        assert_eq!(settle(&mut st, &sps), Next::Complete);
+        assert_eq!(st.phase, Phase::Complete);
+    }
+
+    #[test]
+    fn remove_entries_reopens_complete_and_stuck() {
+        let t = fixture();
+        let sps = load_sps(t.path());
+        let picked = select(&sps, &slugs(&["a", "b", "c"])).unwrap();
+        let mut st = new_state(&sps, &picked, 3, 0);
+        st.phase = Phase::Complete;
+        remove_entries(&mut st, &sps, &["b".to_string()]).unwrap();
+        assert_eq!(st.phase, Phase::Running);
+        assert_eq!(st.entries.len(), 2);
+        st.phase = Phase::Stuck;
+        st.reason = "stuck".to_string();
+        st.idle_blocks = 5;
+        remove_entries(&mut st, &sps, &["c".to_string()]).unwrap();
+        assert_eq!(st.phase, Phase::Running);
+        assert!(st.reason.is_empty());
+        assert_eq!(st.idle_blocks, 0);
+        assert_eq!(st.entries.len(), 1);
     }
 
     #[test]

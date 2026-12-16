@@ -12,7 +12,10 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::tempo;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir>";
+#[cfg(test)]
+static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|remove|check|list|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  remove <slug>[,<slug>...]\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir>";
 
 const DEFAULT_TICK_DELAY: i64 = 60;
 const DEFAULT_PI_TICK_CMD: &str = "herdr pane run \"$HERDR_PANE_ID\" \"{prompt}\"";
@@ -455,6 +458,29 @@ fn add_cmd(args: &[String]) -> Result<u8, String> {
     Ok(print_next(&n))
 }
 
+fn remove_cmd(args: &[String]) -> Result<u8, String> {
+    let pos = positionals(args);
+    let raw = pos.first().ok_or("remove needs one or more slugs")?;
+    let slugs: Vec<String> = raw
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let dir = state_dir(args);
+    let id = loop_id(args)?;
+    let mut state = load_state(&dir, &id)?;
+    let sps = load_sps(args);
+    lp::remove_entries_with(&mut state, &sps, &slugs, &others_slugs(&dir, &id))?;
+    for slug in &slugs {
+        unclaim(&id, slug);
+    }
+    let n = settle_claimed(&id, &mut state, &sps);
+    lp::save(&dir, &id, &state)?;
+    finish_if_settled(&id, &state, &sps);
+    print!("{}", lp::render_status(&state, &sps));
+    Ok(print_next(&n))
+}
+
 fn check_ids(args: &[String], dir: &Path) -> Result<Vec<String>, String> {
     if cli::valor(args, "--id").is_some() {
         return Ok(vec![loop_id(args)?]);
@@ -673,6 +699,7 @@ pub fn run(args: &[String]) -> u8 {
         "resume" => resume_cmd(rest),
         "stop" => stop_cmd(rest),
         "add" => add_cmd(rest),
+        "remove" => remove_cmd(rest),
         "check" => check_cmd(rest),
         "list" => list_cmd(rest),
         "tick-arm" => tick_arm_cmd(rest),
@@ -728,6 +755,116 @@ mod worktree_tests {
         let merged = merge_worktree_sps(load(main.path()), load(wt.path()));
         assert_eq!(merged.len(), 1);
         assert_eq!(merged[0].status, "Done");
+    }
+}
+
+#[cfg(test)]
+mod remove_tests {
+    use super::*;
+
+    fn with_env(root: &Path, loops: &Path, f: impl Fn()) {
+        let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let restore = [
+            ("KF_SP_ROOT", std::env::var("KF_SP_ROOT").ok()),
+            ("SB_LOOPS_DIR", std::env::var("SB_LOOPS_DIR").ok()),
+            (
+                "CLAUDE_CODE_SESSION_ID",
+                std::env::var("CLAUDE_CODE_SESSION_ID").ok(),
+            ),
+            ("PI_SESSION_ID", std::env::var("PI_SESSION_ID").ok()),
+        ];
+        std::env::set_var("KF_SP_ROOT", root);
+        std::env::set_var("SB_LOOPS_DIR", loops);
+        std::env::set_var("PI_SESSION_ID", "remove-test");
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+        for (k, v) in restore {
+            match v {
+                Some(val) => std::env::set_var(k, val),
+                None => std::env::remove_var(k),
+            }
+        }
+        if let Err(e) = result {
+            std::panic::panic_any(e);
+        }
+    }
+
+    fn write_sp(root: &Path, folder: &str, slug: &str, extra: &str) {
+        let dir = root.join("proj").join(folder);
+        fs::create_dir_all(&dir).unwrap();
+        let text = format!(
+            "---\nstatus: {folder}\nslug: {slug}\nproject: proj\npriority: P2\ncreated: 2026-12-01T00:00:00Z\n{extra}---\n# {slug}\n"
+        );
+        fs::write(dir.join(format!("{slug}.md")), text).unwrap();
+    }
+
+    fn setup() -> (tempfile::TempDir, tempfile::TempDir, tempfile::TempDir) {
+        let central = tempfile::tempdir().unwrap();
+        let loops = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        write_sp(central.path(), "TODO", "a", "");
+        write_sp(central.path(), "TODO", "b", "depends_on: [a]\n");
+        write_sp(central.path(), "TODO", "c", "");
+        (central, loops, state)
+    }
+
+    fn make_state(state: &Path) {
+        let sps = kf_sp::sp_resolve::central_sps();
+        let mut picked: Vec<usize> = Vec::new();
+        for slug in ["a", "b", "c"] {
+            picked.push(sps.iter().position(|s| s.slug == slug).unwrap());
+        }
+        let st = lp::new_state(&sps, &picked, 3, 0);
+        lp::save(state, "default", &st).unwrap();
+    }
+
+    fn args_for(central: &Path, state: &Path, slug_arg: &str) -> Vec<String> {
+        vec![
+            slug_arg.to_string(),
+            "--root".to_string(),
+            central.display().to_string(),
+            "--state-dir".to_string(),
+            state.display().to_string(),
+        ]
+    }
+
+    #[test]
+    fn remove_cmd_removes_entries_and_settles() {
+        let (central, loops, state) = setup();
+        with_env(central.path(), loops.path(), || {
+            make_state(state.path());
+            let args = args_for(central.path(), state.path(), "a,b");
+            let rc = remove_cmd(&args).unwrap();
+            assert_eq!(rc, 0);
+            let st = lp::load(state.path(), "default").unwrap().unwrap();
+            assert_eq!(st.entries.len(), 1);
+            assert_eq!(st.entries[0].slug, "c");
+        });
+    }
+
+    #[test]
+    fn remove_cmd_unknown_slug_fails_without_changes() {
+        let (central, loops, state) = setup();
+        with_env(central.path(), loops.path(), || {
+            make_state(state.path());
+            let args = args_for(central.path(), state.path(), "zz");
+            let err = remove_cmd(&args).unwrap_err();
+            assert!(err.contains("SP not in the loop: zz"), "{err}");
+            let st = lp::load(state.path(), "default").unwrap().unwrap();
+            assert_eq!(st.entries.len(), 3);
+        });
+    }
+
+    #[test]
+    fn remove_cmd_validate_failure_leaves_state_untouched() {
+        let (central, loops, state) = setup();
+        with_env(central.path(), loops.path(), || {
+            make_state(state.path());
+            let args = args_for(central.path(), state.path(), "a");
+            let err = remove_cmd(&args).unwrap_err();
+            assert!(err.contains("neither Done nor in the selection"), "{err}");
+            let st = lp::load(state.path(), "default").unwrap().unwrap();
+            assert_eq!(st.entries.len(), 3);
+        });
     }
 }
 
@@ -808,9 +945,6 @@ mod cache_tests {
 mod owner_tests {
     use super::*;
     use crate::json::Json;
-    use std::sync::Mutex;
-
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     fn with_env(dir: &Path, claude: Option<&str>, pi: Option<&str>, f: impl Fn()) {
         let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -921,9 +1055,6 @@ mod owner_tests {
 mod central_tests {
     use super::*;
     use std::fs;
-    use std::sync::Mutex;
-
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     fn with_central(root: &Path, f: impl Fn()) {
         let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
