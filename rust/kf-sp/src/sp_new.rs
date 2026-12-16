@@ -386,10 +386,7 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
         ));
     }
     if let Some(p) = &n.prova {
-        head.push(format!(
-            "prova: {}",
-            crate::frontmatter::yaml_citar(p)
-        ));
+        head.push(format!("prova: {}", crate::frontmatter::yaml_citar(p)));
     }
     head.extend(n.extra.iter().cloned());
     if n.ui {
@@ -1151,7 +1148,13 @@ mod modelo_tests {
         let t = tempfile::tempdir().unwrap();
         let root = t.path();
         std::fs::create_dir_all(root.join("proj")).unwrap();
-        let mut n = NewSp::new(root, "proj", "sp-x", "P3", chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap());
+        let mut n = NewSp::new(
+            root,
+            "proj",
+            "sp-x",
+            "P3",
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap(),
+        );
         n.central = Some(root.join("central"));
         std::fs::create_dir_all(root.join("central")).unwrap();
         n.gates = vec![
@@ -1165,7 +1168,10 @@ mod modelo_tests {
         assert!(fm.tem("status"));
         let gates = crate::gates::parse_gates(&texto);
         let cmds: Vec<&str> = gates.iter().map(|g| g.cmd.as_str()).collect();
-        assert_eq!(cmds, vec!["cargo test: fast", "echo 'x' y", "npm test # nota"]);
+        assert_eq!(
+            cmds,
+            vec!["cargo test: fast", "echo 'x' y", "npm test # nota"]
+        );
         assert!(texto.contains("  - cmd: 'cargo test: fast'\n"));
         assert!(texto.contains("  - cmd: 'echo ''x'' y'\n"));
         assert!(texto.contains("  - cmd: 'npm test # nota'\n"));

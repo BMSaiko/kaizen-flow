@@ -65,8 +65,27 @@ fn precisa_aspas(v: &str) -> bool {
         return true;
     }
     if v.chars().next().is_some_and(|c| {
-        matches!(c, '-' | '?' | ':' | ',' | '[' | ']' | '{' | '}' | '#' | '&' | '*' | '!' | '|' | '>' | '\'' | '"' | '%' | '@' | '`')
-            || c.is_whitespace()
+        matches!(
+            c,
+            '-' | '?'
+                | ':'
+                | ','
+                | '['
+                | ']'
+                | '{'
+                | '}'
+                | '#'
+                | '&'
+                | '*'
+                | '!'
+                | '|'
+                | '>'
+                | '\''
+                | '"'
+                | '%'
+                | '@'
+                | '`'
+        ) || c.is_whitespace()
     }) {
         return true;
     }
@@ -244,7 +263,11 @@ mod tests {
             "  espaços  ",
         ] {
             let citado = yaml_citar(v);
-            assert_eq!(desasparar(&citado), v.trim(), "round trip de {v:?} via {citado:?}");
+            assert_eq!(
+                desasparar(&citado),
+                v.trim(),
+                "round trip de {v:?} via {citado:?}"
+            );
         }
     }
 
