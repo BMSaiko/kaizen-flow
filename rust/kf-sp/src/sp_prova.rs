@@ -1,10 +1,10 @@
-//! `kf sp-prova`: porte de `core/scripts/sp-prova.py` (grava uma prova em `sp/proofs/` copiando bytes).
+//! `kf sp-prova`: porte de `core/scripts/sp-prova` (grava uma prova em `sp/proofs/` copiando bytes).
 
 use crate::pyargs::{parse, Opt, AJUDA};
 use std::path::Path;
 
 const USO: &str =
-    "usage: sp-prova.py [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome\n";
+    "usage: sp-prova [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome\n";
 
 /// `str(Path(s))` do Python em POSIX: sem componentes vazios nem `.`.
 pub fn normalizar(s: &str) -> String {
@@ -113,7 +113,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let a = match parse(args, &opts, &["nome"], 1, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USO.to_string(), String::new(), 0),
-        Err(e) => return (String::new(), format!("{USO}sp-prova.py: error: {e}\n"), 2),
+        Err(e) => return (String::new(), format!("{USO}sp-prova: error: {e}\n"), 2),
     };
     let root = a.get("root").map_or_else(
         || {

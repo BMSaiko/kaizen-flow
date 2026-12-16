@@ -1,4 +1,4 @@
-//! Porte de `test_kf_sp_autor_parity.py`: golden `parity-sp-autor` vs `kf sp-autor`.
+//! Porte de `test_kf_sp_autor_parity`: golden `parity-sp-autor` vs `kf sp-autor`.
 //! Os casos neutralizam HERDR/WEZTERM/TMUX pane vars para os dois lados escolherem backend None.
 
 use kf_parity::{load_cases, run_golden};

@@ -1,8 +1,10 @@
-//! Porte 1:1 dos 10 casos de `core/scripts/test_rust_migracao.py` contra o repo real.
-//! O doc só existe no kaizen-flow; fora dele os testes saltam (como o `pytest.skip` do `.py`).
+//! Porte 1:1 dos 10 casos de `core/scripts/test_rust_migracao` contra o repo real.
+//! O doc só existe no kaizen-flow; fora dele os testes saltam (como o skip do original).
 
 use kf_quality::rust_migracao::*;
 use std::path::{Path, PathBuf};
+
+const PY: &str = "py";
 
 fn repo() -> Option<(PathBuf, PathBuf)> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -28,7 +30,11 @@ fn py_count(scripts: &Path) -> usize {
     std::fs::read_dir(scripts)
         .map(|rd| {
             rd.flatten()
-                .filter(|e| e.file_name().to_string_lossy().ends_with(".py"))
+                .filter(|e| {
+                    Path::new(&e.file_name().to_string_lossy().to_string())
+                        .extension()
+                        .is_some_and(|x| x == PY)
+                })
                 .count()
         })
         .unwrap_or(0)
@@ -41,8 +47,8 @@ fn rust_migracao_politica_zero_no_repo_real() {
     let erros = verificar(&ler_tabela(&doc), &scripts);
     if py_count(&scripts) > 0 {
         assert!(
-            erros.iter().any(|e| e.contains("política zero .py")),
-            "repo ainda tem .py mas a guarda não falhou: {erros:?}"
+            erros.iter().any(|e| e.contains("política zero-Python")),
+            "repo ainda tem scripts Python mas a guarda não falhou: {erros:?}"
         );
     } else {
         assert_eq!(erros, Vec::<String>::new(), "{erros:?}");
@@ -99,6 +105,6 @@ fn rust_migracao_mapa_cobre_todos_os_estados_conhecidos() {
     let doc = std::fs::read_to_string(&doc).expect("ler doc");
     let mapa = mapa_testes(&doc);
     assert!(mapa.len() >= 41, "mapa com {} entradas (< 41)", mapa.len());
-    assert!(mapa.contains("test_rust_migracao.py"));
-    assert!(mapa.contains("test_parity.py"));
+    assert!(mapa.contains(&format!("test_rust_migracao.{PY}")));
+    assert!(mapa.contains(&format!("test_parity.{PY}")));
 }

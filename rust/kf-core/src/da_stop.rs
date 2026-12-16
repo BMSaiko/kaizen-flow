@@ -1,4 +1,4 @@
-//! `kf da-stop`: porte de `core/scripts/da-stop.py` (mesmo stdout e rc).
+//! `kf da-stop`: porte de `core/scripts/da-stop` (mesmo stdout e rc).
 //! Decide tentar/parar numa falha de gate segundo o perfil do SP. rc 0 tentar, 1 parar.
 
 use std::collections::HashMap;

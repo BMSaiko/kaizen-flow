@@ -1,4 +1,4 @@
-//! Estado dos loops (`loop_estado.py`): só o que os hooks usam — `ativos` e o dono.
+//! Estado dos loops (`loop_estado`): só o que os hooks usam — `ativos` e o dono.
 //! Ficheiro por loop em `~/.claude/loops/<skill>.json` (ou `$SB_LOOPS_DIR`).
 
 use std::path::{Path, PathBuf};

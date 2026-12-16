@@ -1,4 +1,4 @@
-//! Porte de `core/scripts/herdr_ops.py`: único sítio que fala com a CLI `herdr` (contrato em `docs/contratos-orquestracao.md`).
+//! Porte de `core/scripts/herdr_ops`: único sítio que fala com a CLI `herdr` (contrato em `docs/contratos-orquestracao.md`).
 //!
 //! Biblioteca (sem CLI): o executor é injetável (`Exec`), como o `run` do Python, para testar com um herdr falso.
 

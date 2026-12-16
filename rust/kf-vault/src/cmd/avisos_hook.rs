@@ -1,5 +1,5 @@
 //! `kf avisos-hook post|stop`: entrega os avisos da caixa deste painel à sessão.
-//! Referência: `scripts/avisos-hook.py`. rc 0 sempre; erro = silêncio.
+//! Referência: `scripts/avisos-hook`. rc 0 sempre; erro = silêncio.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};

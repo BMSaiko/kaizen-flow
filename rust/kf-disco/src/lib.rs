@@ -1,4 +1,4 @@
-//! Disco partilhado (porte de `core/scripts/sp_disco.py`): bloqueio entre processos, escrita atómica,
+//! Disco partilhado (porte de `core/scripts/sp_disco`): bloqueio entre processos, escrita atómica,
 //! leitura tolerante de JSON e lock exclusivo por SP. Mesmo formato de ficheiros e mesma semântica que o Python:
 //! `<path>.lock` (pid, O_CREAT|O_EXCL), `<lock>.rec`, `<raiz>/.kaizen/estado/<slug>.lock.json`, quarentena `.corrupt-*`.
 

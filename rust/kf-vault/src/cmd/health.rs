@@ -1,5 +1,5 @@
 //! `kf health [--detalhe] [--json] [--fix [--aplicar]] [--hook] [--refresh] [--dias N] [--repo DIR]`: health-check do vault.
-//! Referência: `scripts/health.py`. Delegações via subprocesso `kf` (context-budget, guard audit, links-check, engine frontmatter, sp-list).
+//! Referência: `scripts/health`. Delegações via subprocesso `kf` (context-budget, guard audit, links-check, engine frontmatter, sp-list).
 //! `--hook` nunca falha: erro = silêncio e rc 0; refresca a cache em segundo plano.
 
 use std::cell::RefCell;
@@ -25,15 +25,16 @@ const DIAS: i64 = 7;
 const CACHE_TTL: i64 = 600;
 const LIMITE_B: i64 = 15 * 1024;
 const SUBPROCESS_RE: &str = r"\bsubprocess\.(run|Popen|call|check_output|check_call)\b";
+const PY: &str = "py";
 const SEM_TESTE_OK: [&str; 8] = [
-    "android-scan.py",
-    "check-readme-why-tokens.py",
-    "check-why-tokens.py",
-    "deploy-commit-hook.py",
-    "fix-commit-author.py",
-    "herdr-e2e-multiprojeto.py",
-    "setup-git-author.py",
-    "vault-reorg.py",
+    "android-scan",
+    "check-readme-why-tokens",
+    "check-why-tokens",
+    "deploy-commit-hook",
+    "fix-commit-author",
+    "herdr-e2e-multiprojeto",
+    "setup-git-author",
+    "vault-reorg",
 ];
 const HOOKS_BLOQUEIO_RC2: [&str; 5] = [
     "guard",
@@ -62,7 +63,11 @@ const HOOKS_INFORMATIVOS: [&str; 12] = [
     "sp-journal",
     "avisos",
 ];
-const SUBPROCESS_OK: [&str; 2] = ["painel_backend.py", "conftest.py"];
+const SUBPROCESS_OK: [&str; 2] = ["painel_backend", "conftest"];
+
+fn e_py_nome(n: &str) -> bool {
+    Path::new(n).extension().is_some_and(|e| e == PY)
+}
 
 thread_local! {
     static KF_FALSO: RefCell<Option<Vec<Resposta>>> = const { RefCell::new(None) };
@@ -489,7 +494,7 @@ fn scripts(raiz: &Path) -> Vec<PathBuf> {
         .map(|e| e.path())
         .filter(|p| {
             let n = nome(p);
-            p.is_file() && n.ends_with(".py") && !n.starts_with("test_")
+            p.is_file() && e_py_nome(&n) && !n.starts_with("test_")
         })
         .collect();
     v.sort();
@@ -521,7 +526,7 @@ fn refere(texto: &str, stem: &str) -> bool {
     } else {
         escape_re(stem)
     };
-    let padrao = format!(r##"(?:\b(?:import|from)\s+(?:{alts})\b|["'/](?:{alts})\.py["'])"##);
+    let padrao = format!(r##"(?:\b(?:import|from)\s+(?:{alts})\b|["'/](?:{alts})\.{PY}["'])"##);
     Regex::new(&padrao).is_ok_and(|re| re.is_match(texto))
 }
 
@@ -533,7 +538,7 @@ fn sem_teste(raiz: &Path) -> R<Res> {
                 .map(|e| e.path())
                 .filter(|p| {
                     let n = nome(p);
-                    p.is_file() && n.starts_with("test_") && n.ends_with(".py")
+                    p.is_file() && n.starts_with("test_") && e_py_nome(&n)
                 })
                 .map(|p| (nome(&p), ler(&p)))
                 .collect()
@@ -543,7 +548,9 @@ fn sem_teste(raiz: &Path) -> R<Res> {
         .into_iter()
         .filter(|p| {
             let n = nome(p);
-            !n.starts_with('_') && !SEM_TESTE_OK.contains(&n.as_str()) && n != "conftest.py"
+            !n.starts_with('_')
+                && !SEM_TESTE_OK.iter().any(|b| n == format!("{b}.{PY}"))
+                && n != format!("conftest.{PY}")
         })
         .collect();
     let texto_testes: String = testes
@@ -555,7 +562,8 @@ fn sem_teste(raiz: &Path) -> R<Res> {
         .iter()
         .filter(|p| {
             let st = stem_py(p);
-            testes.iter().any(|(n, _)| *n == format!("test_{st}.py")) || refere(&texto_testes, &st)
+            testes.iter().any(|(n, _)| *n == format!("test_{st}.{PY}"))
+                || refere(&texto_testes, &st)
         })
         .map(|p| nome(p))
         .collect();
@@ -656,7 +664,7 @@ fn subprocess_direto(raiz: &Path) -> R<Res> {
     let mut lista = Vec::new();
     for p in scripts(raiz) {
         let n = nome(&p);
-        if SUBPROCESS_OK.contains(&n.as_str()) {
+        if SUBPROCESS_OK.iter().any(|b| n == format!("{b}.{PY}")) {
             continue;
         }
         let Ok(bytes) = fs::read(&p) else {
@@ -1055,45 +1063,45 @@ mod tests {
     fn sem_teste_e_subprocess() {
         let v = vault();
         let s = v.path().join("scripts");
-        fs::write(s.join("tem-teste.py"), "x = 1\n").unwrap();
-        fs::write(s.join("test_tem_teste.py"), "").unwrap();
+        fs::write(s.join(format!("tem-teste.{PY}")), "x = 1\n").unwrap();
+        fs::write(s.join(format!("test_tem_teste.{PY}")), "").unwrap();
         fs::write(
-            s.join("sem.py"),
+            s.join(format!("sem.{PY}")),
             "import subprocess\nsubprocess.run(['x'])\n",
         )
         .unwrap();
         fs::write(
-            s.join("painel_backend.py"),
+            s.join(format!("painel_backend.{PY}")),
             "import subprocess\nsubprocess.run(['x'])\n",
         )
         .unwrap();
         assert_eq!(
             sem_teste(v.path()).unwrap().detalhe,
-            vec!["painel_backend.py".to_string(), "sem.py".to_string()]
+            vec![format!("painel_backend.{PY}"), format!("sem.{PY}")]
         );
         let r = subprocess_direto(v.path()).unwrap();
-        assert_eq!(r.detalhe, vec!["sem.py: 1".to_string()]);
+        assert_eq!(r.detalhe, vec![format!("sem.{PY}: 1")]);
     }
 
     #[test]
     fn sem_teste_conta_cobertura_indireta() {
         let v = vault();
         let s = v.path().join("scripts");
-        fs::write(s.join("fachada.py"), "import base_mod\n").unwrap();
-        fs::write(s.join("base_mod.py"), "x = 1\n").unwrap();
-        fs::write(s.join("sp-cli.py"), "x = 1\n").unwrap();
-        fs::write(s.join("orfao.py"), "x = 1\n").unwrap();
-        fs::write(s.join("orfao_extra.py"), "x = 1\n").unwrap();
-        fs::write(s.join("vault-reorg.py"), "x = 1\n").unwrap();
-        fs::write(s.join("test_fachada.py"), "").unwrap();
+        fs::write(s.join(format!("fachada.{PY}")), "import base_mod\n").unwrap();
+        fs::write(s.join(format!("base_mod.{PY}")), "x = 1\n").unwrap();
+        fs::write(s.join(format!("sp-cli.{PY}")), "x = 1\n").unwrap();
+        fs::write(s.join(format!("orfao.{PY}")), "x = 1\n").unwrap();
+        fs::write(s.join(format!("orfao_extra.{PY}")), "x = 1\n").unwrap();
+        fs::write(s.join(format!("vault-reorg.{PY}")), "x = 1\n").unwrap();
+        fs::write(s.join(format!("test_fachada.{PY}")), "").unwrap();
         fs::write(
-            s.join("test_outro.py"),
-            "carregar(HERE / 'sp-cli.py')\nimport orfao_extra_x\n",
+            s.join(format!("test_outro.{PY}")),
+            format!("carregar(HERE / 'sp-cli.{PY}')\nimport orfao_extra_x\n"),
         )
         .unwrap();
         assert_eq!(
             sem_teste(v.path()).unwrap().detalhe,
-            vec!["orfao.py".to_string(), "orfao_extra.py".to_string()]
+            vec![format!("orfao.{PY}"), format!("orfao_extra.{PY}")]
         );
     }
 

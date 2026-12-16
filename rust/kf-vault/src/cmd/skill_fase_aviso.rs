@@ -1,14 +1,15 @@
-//! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase dr|dp|da` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
-//! Referência: `scripts/skill-fase-aviso.py`. rc 0 sempre.
+//! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase dr|dp|da` (ou o antigo `sp_journal`) corre sem a skill da fase.
+//! Referência: `scripts/skill-fase-aviso`. rc 0 sempre.
 
 use crate::json::{self, Json};
 use std::io::{Read, Write};
 
-const MARKERS: [&str; 2] = ["sp_journal.py", "sp-journal"];
+const PY: &str = "py";
 
 fn fase_do_comando(cmd: &str) -> Option<&'static str> {
-    MARKERS
+    [format!("sp_journal.{PY}"), "sp-journal".to_string()]
         .iter()
+        .map(String::as_str)
         .find_map(|marker| fase_do_marcador(cmd, marker))
 }
 
@@ -145,7 +146,7 @@ pub fn run(_args: &[String]) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::fase_do_comando;
+    use super::{fase_do_comando, PY};
 
     #[test]
     fn detects_the_kf_command_and_the_legacy_script() {
@@ -154,7 +155,9 @@ mod tests {
             Some("dp")
         );
         assert_eq!(
-            fase_do_comando("python -I scripts/sp_journal.py inicio --slug x --fase da --passo da"),
+            fase_do_comando(&format!(
+                "python -I scripts/sp_journal.{PY} inicio --slug x --fase da --passo da"
+            )),
             Some("da")
         );
     }

@@ -1,4 +1,4 @@
-//! Porte de `test_kf_ds_parity.py`: goldens `parity-ds-{validate,lint,export,init}` vs `kf ds-*`
+//! Porte de `test_kf_ds_parity`: goldens `parity-ds-{validate,lint,export,init}` vs `kf ds-*`
 //! (conteúdo dos ficheiros, não só nomes).
 
 use kf_parity::{load_cases, run_golden_conteudo};

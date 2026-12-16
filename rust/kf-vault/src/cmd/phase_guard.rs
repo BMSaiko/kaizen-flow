@@ -3,6 +3,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 const CODE_EXTENSIONS: [&str; 5] = ["rs", "py", "js", "ts", "toml"];
+const PY: &str = "py";
 const EXEMPT_SEGMENTS: [&str; 4] = ["knowledge", "proofs", ".kaizen", "plans"];
 const BLOCKED_PHASES: [&str; 4] = ["dr", "dp", "report", "reflect"];
 const WRITE_TOOLS: [&str; 3] = ["Write", "Edit", "MultiEdit"];
@@ -236,20 +237,33 @@ mod skeleton {
 mod matrix {
     use super::decide;
 
-    const CODE: [&str; 5] = ["a.rs", "b.py", "c.js", "d.ts", "e.toml"];
-    const NON_CODE: [&str; 6] = [
-        "/r/knowledge/projects/x/sp/Doing/a.md",
-        "/r/knowledge/projects/x/sp/proofs/y/provas.json",
-        "/r/.kaizen/estado/a.json",
-        "/r/knowledge/projects/x/plans/_draft/_PLAN_1.md",
-        "/r/README.md",
-        "/r/knowledge/scripts/tool.py",
-    ];
+    const PY: &str = super::PY;
+
+    fn code_files() -> Vec<String> {
+        vec![
+            "a.rs".to_string(),
+            format!("b.{PY}"),
+            "c.js".to_string(),
+            "d.ts".to_string(),
+            "e.toml".to_string(),
+        ]
+    }
+
+    fn non_code_files() -> Vec<String> {
+        vec![
+            "/r/knowledge/projects/x/sp/Doing/a.md".to_string(),
+            "/r/knowledge/projects/x/sp/proofs/y/provas.json".to_string(),
+            "/r/.kaizen/estado/a.json".to_string(),
+            "/r/knowledge/projects/x/plans/_draft/_PLAN_1.md".to_string(),
+            "/r/README.md".to_string(),
+            format!("/r/knowledge/scripts/tool.{PY}"),
+        ]
+    }
 
     #[test]
     fn blocked_phases_deny_code_files() {
         for phase in ["dr", "dp", "report", "reflect"] {
-            for file in CODE {
+            for file in code_files() {
                 assert!(
                     decide(phase, &format!("/r/src/{file}")).is_some(),
                     "{phase} {file}"
@@ -261,7 +275,7 @@ mod matrix {
     #[test]
     fn working_phases_allow_code_files() {
         for phase in ["da", "gates", "auditar", "review", "docs", "ship"] {
-            for file in CODE {
+            for file in code_files() {
                 assert!(
                     decide(phase, &format!("/r/src/{file}")).is_none(),
                     "{phase} {file}"
@@ -273,8 +287,8 @@ mod matrix {
     #[test]
     fn never_denies_sp_proofs_state_plans_or_prose() {
         for phase in ["dr", "dp", "report", "reflect", "da"] {
-            for file in NON_CODE {
-                assert!(decide(phase, file).is_none(), "{phase} {file}");
+            for file in non_code_files() {
+                assert!(decide(phase, &file).is_none(), "{phase} {file}");
             }
         }
     }

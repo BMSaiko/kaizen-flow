@@ -1,4 +1,4 @@
-//! `kf links-check [--root DIR] [--json]`: wikilinks partidos do vault (porte de `_links_partidos` de `scripts/health.py`).
+//! `kf links-check [--root DIR] [--json]`: wikilinks partidos do vault (porte de `_links_partidos` de `scripts/health`).
 //! Uma linha `ficheiro<TAB>alvo<TAB>correção` por link partido (correção vazia se não for trivial); `--json` devolve `[[ficheiro, alvo, correção|null], ...]`.
 
 use std::collections::{BTreeSet, HashMap};

@@ -1,4 +1,4 @@
-//! Harness de paridade Python/Rust: o mesmo caso corre contra o .py e contra o `kf`.
+//! Harness de paridade Python/Rust: o mesmo caso corre contra o Python e contra o `kf`.
 //!
 //! Contrato comparado: rc, stdout e ficheiros tocados (criados/alterados/apagados) numa cópia
 //! temporária do diretório do caso.
@@ -497,8 +497,8 @@ pub fn load_cases(paths: &[impl AsRef<Path>]) -> Result<Vec<Caso>, String> {
         } else {
             let text =
                 fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-            let caso: Caso =
-                serde_json::from_str(&desentinelizar(&text)).map_err(|e| format!("json {}: {e}", path.display()))?;
+            let caso: Caso = serde_json::from_str(&desentinelizar(&text))
+                .map_err(|e| format!("json {}: {e}", path.display()))?;
             out.push(caso);
         }
     }
@@ -646,11 +646,7 @@ mod tests {
     fn load_cases_substitui_sentinel_py() {
         let dir = tempfile::tempdir().unwrap();
         let f = dir.path().join("c.json");
-        fs::write(
-            &f,
-            "{\"name\": \"a@py\", \"files\": {\"b@py\": \"c\"}}",
-        )
-        .unwrap();
+        fs::write(&f, "{\"name\": \"a@py\", \"files\": {\"b@py\": \"c\"}}").unwrap();
         let casos = load_cases(&[dir.path()]).unwrap();
         assert_eq!(casos[0].name, format!("a.{PY}"));
         assert!(casos[0].files.contains_key(&format!("b.{PY}")));
@@ -737,8 +733,8 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let f = tmp.path().join("c.json");
         fs::write(&f, r#"{"name": "m", "args": []}"#).unwrap();
-        let um = tmp.path().join("um.py");
-        let dois = tmp.path().join("dois.py");
+        let um = tmp.path().join(format!("um.{PY}"));
+        let dois = tmp.path().join(format!("dois.{PY}"));
         fs::write(&um, "print(1)").unwrap();
         fs::write(&dois, "print(2)").unwrap();
         let py = format!(r#""python3" "{}""#, um.display());
@@ -837,7 +833,7 @@ mod tests {
             "print(1)".to_string(),
         ];
         for mau in ["/tmp/fora", "../fora", "a/../../fora"] {
-            // auditar: ok fixture de teste: inputs maliciosos para verificar rejeição de cwd, 1:1 com test_parity.py
+            // auditar: ok fixture de teste: inputs maliciosos para verificar rejeição de cwd, 1:1 com test_parity
             let mut files = HashMap::new();
             files.insert("x.txt".to_string(), "1".to_string());
             let caso = Caso {

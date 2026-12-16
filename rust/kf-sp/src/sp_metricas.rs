@@ -1,7 +1,7 @@
-//! `kf sp-metricas`: porte de `core/scripts/sp-metricas.py` (linha de métricas por SP fechado e modo `--reflect`).
+//! `kf sp-metricas`: porte de `core/scripts/sp-metricas` (linha de métricas por SP fechado e modo `--reflect`).
 //!
 //! `registar` acrescenta a linha do SP no 1º ancestral com `knowledge/infra/reports` (dedup pelo slug);
-//! `--reflect` lê a tabela do 1.º ancestral com `knowledge/infra/reports` (defeito: cwd) e imprime custo/mediana. O custo é sempre vazio (sem `claude-usage.py`).
+//! `--reflect` lê a tabela do 1.º ancestral com `knowledge/infra/reports` (defeito: cwd) e imprime custo/mediana. O custo é sempre vazio (sem `claude-usage`).
 
 use crate::pytext::{splitlines, strip};
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};

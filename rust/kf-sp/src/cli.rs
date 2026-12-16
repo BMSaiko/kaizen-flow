@@ -20,8 +20,7 @@ fn classe_erro(e: &std::io::Error) -> &'static str {
 /// `kf sp-validate <SP.md...>`: rc 0 válido, 1 problemas, 2 uso.
 pub fn sp_validate(args: &[String]) -> (String, String, i32) {
     if args.is_empty() {
-        let err =
-            format!("{USO}sp-validate: error: the following arguments are required: paths\n");
+        let err = format!("{USO}sp-validate: error: the following arguments are required: paths\n");
         return (String::new(), err, 2);
     }
     let (mut out, mut err, mut rc) = (String::new(), String::new(), 0);

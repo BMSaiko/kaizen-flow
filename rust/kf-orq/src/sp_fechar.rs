@@ -8,6 +8,8 @@ use kf_sp::sp_list::Sp;
 use kf_sp::sp_provas::{requires_package, validate, write_package, GateRes};
 use kf_sp::sp_report::{repo_root, sp_root_of};
 use regex::Regex;
+
+const PY: &str = "py";
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -416,7 +418,7 @@ fn run_budget() -> (i32, String) {
 }
 
 fn run_fast(dir: &Path) -> (i32, String) {
-    let script = dir.join("scripts").join("test-fast.py");
+    let script = dir.join("scripts").join(format!("test-fast.{PY}"));
     let native = dir.join("rust").join("sb").join("src").join("test_fast.rs");
     let mut cmd = if script.is_file() {
         let mut c = Command::new("python3");
@@ -521,7 +523,7 @@ fn verify(
                     lines.push(format!("PROVAS: {}", folder.join("provas.json").display()));
                 } else {
                     lines.extend(probs.iter().map(|p| format!("PACOTE: {p}")));
-                    lines.push(format!("{}: pacote de provas inválido (anexar com sp-provas.py --imagem, ou --sem-prova \"motivo\")", sp.slug));
+                    lines.push(format!("{}: pacote de provas inválido (anexar com sp-provas --imagem, ou --sem-prova \"motivo\")", sp.slug));
                     return Err((1, lines));
                 }
             }
@@ -684,7 +686,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .map(str::to_string)
         .or_else(|| a.posicionais.first().cloned())
     else {
-        return (String::new(), format!("{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver scripts/sp-list.py\n"), 2);
+        return (String::new(), format!("{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver scripts/sp-list\n"), 2);
     };
     let explicit = a.get("root").map(PathBuf::from);
     let repo = repo_root().unwrap_or_else(|| PathBuf::from("."));

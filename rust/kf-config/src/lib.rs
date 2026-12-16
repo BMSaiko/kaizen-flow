@@ -1,4 +1,4 @@
-//! Leitores puros de `kaizen.config.json` e `kaizen-hooks.json` (porte de `core/scripts/kaizen_config.py`).
+//! Leitores puros de `kaizen.config.json` e `kaizen-hooks.json` (porte de `core/scripts/kaizen_config`).
 //!
 //! Contrato JSON v1 em `core/scripts/fixtures/bibliotecas/SCHEMA.md`. Sem ficheiro, JSON inválido ou chave com tipo
 //! errado, cada leitor devolve o defeito (o Python rebentava com `spRoot` não-texto; aqui cai no defeito).

@@ -1,4 +1,4 @@
-//! `kf dr-check <brief.md>`: porte de `core/scripts/dr-check.py` (Scope Gate, Orçamento, Síntese com fontes).
+//! `kf dr-check <brief.md>`: porte de `core/scripts/dr-check` (Scope Gate, Orçamento, Síntese com fontes).
 
 use crate::pytext::{splitlines, strip, universal_newlines};
 use regex::Regex;
@@ -9,7 +9,7 @@ const GATES: [&str; 3] = ["Full", "Delta", "Skipped"];
 
 const USO: &str = "Valida um Research Brief do DR: Scope Gate, Orçamento, Síntese ≤25 linhas com fontes `ficheiro:linha`.\n\nUso: kf dr-check <brief.md>   (rc 0 ok, 1 erros)\nrc: 0 ok, 1 há erros, 2 número de argumentos errado\n\n";
 
-/// Erros do brief, pela mesma ordem e texto do `.py`.
+/// Erros do brief, pela mesma ordem e texto do original.
 pub fn check(texto: &str) -> Vec<String> {
     let mut erros = Vec::new();
     let gate = Regex::new(r"Scope Gate:\*\*\s*(\S+)").unwrap();
@@ -83,7 +83,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 mod tests {
     use super::*;
 
-    const FONTES: &str = "- a `a.py:10`\n- b `AGENTS.md:5`\n- c `x/y.md:7-9`\n";
+    const FONTES: &str = "- a `a.rs:10`\n- b `AGENTS.md:5`\n- c `x/y.md:7-9`\n";
 
     fn brief(gate: &str, orc: &str, sintese: &str) -> String {
         format!("# R\n\n> **Scope Gate:** {gate}\n> **Orçamento:** {orc}\n\n## Síntese\n{sintese}\n## Lacunas\n- nada\n")

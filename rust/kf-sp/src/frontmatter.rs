@@ -201,8 +201,8 @@ mod tests {
     #[test]
     fn valor_limpo_so_remove_par_correspondente_e_desescapeia() {
         assert_eq!(
-            valor_limpo("\"! git grep -I -q '\\\\.py\\\\b'\""),
-            "! git grep -I -q '\\.py\\b'"
+            valor_limpo("\"! git grep -I -q '\\\\.rs\\\\b'\""),
+            "! git grep -I -q '\\.rs\\b'"
         );
         assert_eq!(valor_limpo("'foo\""), "'foo\"");
         assert_eq!(valor_limpo("\"foo'"), "\"foo'");

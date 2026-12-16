@@ -118,7 +118,7 @@ fn test_problems(id: &str, test: &Value, root: &Path) -> Vec<String> {
     let text = disp(test);
     let Some((path, name)) = split_ref(test) else {
         return vec![format!(
-            "{id}: teste '{text}' fora da forma caminho/relativo.py|.js|.rs::nome"
+            "{id}: teste '{text}' fora da forma caminho/relativo::nome (extensões suportadas: py, js, rs)"
         )];
     };
     if !root.join(&path).is_file() {

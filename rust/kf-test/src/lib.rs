@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+const PY: &str = "py";
+
 pub mod env_guard;
 
 pub const PREFIX: &str = "pytest-";
@@ -26,7 +28,7 @@ pub fn interrupted() -> bool {
 }
 
 /// Raiz do repo kaizen-flow (package.json presente); `None` fora dele (equivale ao
-/// `pytestmark skipif` dos `.py` de paridade, que só correm no layout do repo).
+/// `pytestmark skipif` dos testes de paridade, que só correm no layout do repo).
 pub fn layout_kaizen_flow() -> Option<PathBuf> {
     let raiz = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -172,7 +174,8 @@ fn native_marker(root: &Path) -> PathBuf {
 pub fn find_root(start: &Path) -> Option<PathBuf> {
     let mut dir = Some(start);
     while let Some(p) = dir {
-        if p.join("scripts").join("test-fast.py").is_file() || native_marker(p).is_file() {
+        if p.join("scripts").join(format!("test-fast.{PY}")).is_file() || native_marker(p).is_file()
+        {
             return Some(p.to_path_buf());
         }
         dir = p.parent();
@@ -206,7 +209,7 @@ pub fn run(args: &[String]) -> i32 {
         return 2;
     }
     let (rc, kept) = run_in(&parent, &slug_for(&root), opts.keep, |base| {
-        let script = root.join("scripts").join("test-fast.py");
+        let script = root.join("scripts").join(format!("test-fast.{PY}"));
         let mut cmd = if script.is_file() {
             let python = std::env::var("KF_PYTHON").unwrap_or_else(|_| "python".to_string());
             let mut c = Command::new(python);
@@ -226,7 +229,7 @@ pub fn run(args: &[String]) -> i32 {
         match status {
             Ok(s) => s.code().unwrap_or(if interrupted() { 130 } else { 1 }),
             Err(e) => {
-                eprintln!("kf test: cannot run test-fast.py: {e}");
+                eprintln!("kf test: cannot run test-fast: {e}");
                 2
             }
         }

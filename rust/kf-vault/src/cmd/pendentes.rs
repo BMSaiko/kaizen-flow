@@ -1,5 +1,5 @@
 //! `kf pendentes [--stop] [--retomar] [--dry-run] [--max N] [--yes] [--backend B] [--repo DIR]`: pendentes de fim de sessão.
-//! Referência: `scripts/pendentes.py`. Só o que `kf sb-worktree clean-all` não cobre: ficheiros untracked em
+//! Referência: `scripts/pendentes`. Só o que `kf sb-worktree clean-all` não cobre: ficheiros untracked em
 //! `knowledge/infra/reports/`, SPs em Doing sem painel na fila e handoffs por consumir. `--stop` escreve o
 //! handoff único (rc 0 sempre); `--retomar` abre uma tab por pendente via `kf sp-handoff --spawn` e painéis.
 //! Nunca apaga, nunca faz merge, nunca lê .env.

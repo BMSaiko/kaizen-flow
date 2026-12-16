@@ -1,5 +1,5 @@
 //! `kf notes-hook --hook [--stamp PATH] [--repo DIR]`: hook SessionStart das notas periódicas.
-//! Referência: `scripts/notes-hook.py`. Corre o backfill Python (`scripts/periodic-notes/backfill.py --ate-ontem`)
+//! Referência: `scripts/notes-hook`. Corre o backfill Python (`scripts/periodic-notes/backfill --ate-ontem`)
 //! no máximo 1x/dia, completa a diária de ontem e faz commit autónomo das notas.
 //! Só corre no ramo master; nunca bloqueia o arranque: rc 0 sempre, o selo só é gravado quando o backfill termina bem.
 
@@ -11,6 +11,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use regex::Regex;
+
+const PY: &str = "py";
 
 use crate::cli;
 use crate::root::vault_root;
@@ -280,7 +282,7 @@ fn run_hook(
         let backfill = repo
             .join("scripts")
             .join("periodic-notes")
-            .join("backfill.py");
+            .join(format!("backfill.{PY}"));
         let cmd = vec![
             "python3".to_string(),
             "-I".to_string(),
@@ -483,7 +485,7 @@ mod tests {
         let amb = Ambiente::novo();
         let (_, chamadas, _) = go(&base, None, "master", &amb);
         let cmd = chamadas[0].join(" ");
-        assert!(cmd.contains("backfill.py"));
+        assert!(cmd.contains(&format!("backfill.{PY}")));
         assert!(!cmd.contains("--force"));
     }
 

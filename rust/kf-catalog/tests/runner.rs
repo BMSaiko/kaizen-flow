@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-fn refs(list: &[&str]) -> Vec<String> {
-    list.iter().map(|s| s.to_string()).collect()
-}
+const PY: &str = "py";
 
 #[test]
 fn junit_green_red_and_missing_cases_map_to_refs() {
@@ -13,13 +11,14 @@ fn junit_green_red_and_missing_cases_map_to_refs() {
 <testcase classname="core.scripts.test_a.TestK" name="test_m[a-1]"/>
 <testcase classname="core.scripts.test_a.TestK" name="test_m[b-2]"><error message="e"/></testcase>
 </testsuite></testsuites>"#;
-    let list = refs(&[
-        "core/scripts/test_a.py::test_ok",
-        "core/scripts/test_a.py::test_bad",
-        "core/scripts/test_a.py::test_skip",
-        "core/scripts/test_a.py::TestK::test_m",
-        "core/scripts/test_a.py::test_gone",
-    ]);
+    let list: Vec<String> = [
+        format!("core/scripts/test_a.{PY}::test_ok"),
+        format!("core/scripts/test_a.{PY}::test_bad"),
+        format!("core/scripts/test_a.{PY}::test_skip"),
+        format!("core/scripts/test_a.{PY}::TestK::test_m"),
+        format!("core/scripts/test_a.{PY}::test_gone"),
+    ]
+    .to_vec();
     let got = kf_catalog::evaluate_junit(xml, &list);
     let want: HashMap<String, bool> = list
         .iter()
@@ -62,17 +61,18 @@ printf '<testsuite><testcase classname="t.test_x" name="test_a"/></testsuite>' >
     std::env::set_var("KF_CATALOG_PYTHON", &py);
     std::env::set_var("KF_CATALOG_NODE", &node);
     std::env::set_var("KF_CATALOG_CARGO", &cargo);
-    let list = refs(&[
-        "t/test_x.py::test_a",
-        "t/test_x.py::test_b",
-        "t/x.js::name",
-        "rust/kf-sp/tests/sp_gates.rs::some_test",
-        "rust/kf-sp/src/lib.rs::some_test",
-        "rust/kf-sp/benches/x.rs::some_test",
-    ]);
+    let list: Vec<String> = [
+        format!("t/test_x.{PY}::test_a"),
+        format!("t/test_x.{PY}::test_b"),
+        "t/x.js::name".to_string(),
+        "rust/kf-sp/tests/sp_gates.rs::some_test".to_string(),
+        "rust/kf-sp/src/lib.rs::some_test".to_string(),
+        "rust/kf-sp/benches/x.rs::some_test".to_string(),
+    ]
+    .to_vec();
     let got = kf_catalog::run_tests(&list, dir.path());
-    assert!(got["t/test_x.py::test_a"]);
-    assert!(!got["t/test_x.py::test_b"]);
+    assert!(got[format!("t/test_x.{PY}::test_a").as_str()]);
+    assert!(!got[format!("t/test_x.{PY}::test_b").as_str()]);
     assert!(got["t/x.js::name"]);
     assert!(got["rust/kf-sp/tests/sp_gates.rs::some_test"]);
     assert!(got["rust/kf-sp/src/lib.rs::some_test"]);

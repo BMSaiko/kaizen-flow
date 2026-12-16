@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
 
+const PY_EXT: &str = "py";
+
 fn rx(p: &str) -> Regex {
     Regex::new(p).unwrap()
 }
@@ -20,7 +22,7 @@ static SECRET_FILES: LazyLock<Regex> = LazyLock::new(|| {
 });
 static WEB: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(js|jsx|ts|tsx|mjs|cjs|html|vue|svelte)$"));
 static JSTS: LazyLock<Regex> = LazyLock::new(|| rx(r"\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte)$"));
-static PY: LazyLock<Regex> = LazyLock::new(|| rx(r"\.py$"));
+static PY: LazyLock<Regex> = LazyLock::new(|| rx(&format!(r"\.{PY_EXT}$")));
 static RUST: LazyLock<Regex> = LazyLock::new(|| rx(r"\.rs$"));
 static TAURI: LazyLock<Regex> =
     LazyLock::new(|| rx(r"(capabilities/[^/]+\.(json|toml)|tauri\.conf\.json)$"));

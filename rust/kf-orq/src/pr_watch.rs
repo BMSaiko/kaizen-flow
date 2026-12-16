@@ -1,4 +1,4 @@
-//! Porte de `core/scripts/pr_watch.py`: vigia um PR por polling (`gh pr view`, só leitura).
+//! Porte de `core/scripts/pr_watch`: vigia um PR por polling (`gh pr view`, só leitura).
 //! rc: 0 merged/pronto (ou --uma-vez), 2 fechado, 3 limite de duração, 4 gh falhou, 5 erro, 6 conflito, 64 PR inválido.
 
 use crate::proc;
@@ -242,14 +242,15 @@ pub fn watch(
     }
 }
 
-const USO: &str = "uso: pr_watch.py [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--uma-vez] pr\n";
+const USO: &str =
+    "uso: pr-watch [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--uma-vez] pr\n";
 
 /// CLI: `kf pr-watch <nº|URL> [--repo CAMINHO] [--intervalo S] [--max-min M] [--uma-vez]`. Devolve (stdout, stderr, rc).
 pub fn run(args: &[String]) -> (String, String, i32) {
     let (mut pr, mut repo, mut intervalo, mut max_min, mut uma_vez) =
         (None, None, 60i64, 120i64, false);
     let mut it = args.iter();
-    let erro_uso = |m: String| (String::new(), format!("{USO}pr_watch.py: error: {m}\n"), 2);
+    let erro_uso = |m: String| (String::new(), format!("{USO}pr-watch: error: {m}\n"), 2);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--uma-vez" => uma_vez = true,

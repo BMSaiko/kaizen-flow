@@ -175,10 +175,10 @@ fn pr_corpo_characterization() {
     let mut args = env.sp("auto", "APROVADO", extra);
     let sp = fs::read_to_string(&args[0])
         .unwrap()
-        .replace("slug: demo", "slug: demo\ngates:\n  - cmd: python -I x.py");
+        .replace("slug: demo", "slug: demo\ngates:\n  - cmd: cargo test");
     fs::write(&args[0], sp).unwrap();
     let (out, _, _) = env.run(std::mem::take(&mut args), &[]);
-    assert!(out.contains("`proofs/dry-run.txt`") && out.contains("`python -I x.py`"));
+    assert!(out.contains("`proofs/dry-run.txt`") && out.contains("`cargo test`"));
 
     let (out, _, _) = env.run(
         env.sp(

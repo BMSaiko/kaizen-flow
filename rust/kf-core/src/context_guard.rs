@@ -1,13 +1,13 @@
-//! `kf context-guard`: porte de `core/scripts/context-guard.py` (mesmo stdout, rc e marcadores).
+//! `kf context-guard`: porte de `core/scripts/context-guard` (mesmo stdout, rc e marcadores).
 //!
 //! Modo hook (sem argv) — perfil Claude Code: JSON no stdin, `systemMessage`/`additionalContext`/`block` no
-//! stdout, rc 0 sempre (qualquer erro é engolido, como no `.py`). Aviso aos 100K, limite aos 115K
+//! stdout, rc 0 sempre (qualquer erro é engolido, como no original). Aviso aos 100K, limite aos 115K
 //! (`CLAUDE_CONTEXT_LIMIT` sobrepõe-se ao limite, com pelo menos `WARN_SLACK` de folga até ao aviso).
 //! Modo CLI: `--transcript <p> [--limit N]` imprime `<tokens> <ok|aviso|limite>`; medição
 //! `--tokens N [--limit N | --local] [--handoff]` — perfil pi, `--local` lê `pi.contexto_efetivo` do
 //! `modelos.json` e `--handoff` marca `handoff` a `pi.handoff` (tokens) ou, sem essa chave, a `HANDOFF_RATIO` (72,5 %)
 //! desse contexto efetivo; `pi.aviso` (tokens) fixa o aviso, senão `max(80 %, limite-15K)`.
-//! Fora do porte (o `.py` serve): `-h/--help` e a mensagem de erro do argparse (rc 2, só stderr).
+//! Fora do porte (o original serve): `-h/--help` e a mensagem de erro do argparse (rc 2, só stderr).
 //! A saída imita `json.dumps` (separadores `, ` e `: `, `ensure_ascii`).
 
 use crate::pending_handoff;
@@ -33,7 +33,7 @@ const USAGE_FIELDS: [&str; 3] = [
     "cache_creation_input_tokens",
 ];
 
-/// Qualquer exceção que o `.py` deixaria subir (e o `main` engole): sem saída, rc 0.
+/// Qualquer exceção que o original deixaria subir (e o `main` engole): sem saída, rc 0.
 #[derive(Debug)]
 pub struct Fatal;
 
@@ -468,7 +468,7 @@ fn loops_ativos(ctx: &Ctx, session: &Value) -> Vec<String> {
         }
         match dados.get("skill") {
             Some(s) => out.push(py_str(s)),
-            None => return vec![], // KeyError no `.py`: engolido, sem loops
+            None => return vec![], // KeyError no original: engolido, sem loops
         }
     }
     out
@@ -582,7 +582,7 @@ fn handoff_feito(transcript: &str) -> R<bool> {
                 None => None,
                 Some(i) if !py_truthy(i) => None,
                 Some(Value::Object(o)) => Some(o),
-                Some(_) => return Err(Fatal), // `.get` num não-dict: AttributeError no `.py`
+                Some(_) => return Err(Fatal), // `.get` num não-dict: AttributeError no original
             };
             if let Some(cmd) = input.and_then(|o| o.get("command")).and_then(Value::as_str) {
                 if cmd.contains("handoff") && cmd.contains("--launch") {
@@ -1394,7 +1394,7 @@ mod tests {
                 && !out.contains("repitas")
         );
         let t = r.join("t.jsonl");
-        let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"python -I scripts/sp-handoff.py --launch x.md --auto\"}}]}}\n";
+        let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"python -I scripts/sp-handoff --launch x.md --auto\"}}]}}\n";
         fs::write(&t, format!("{call}{}", usage(130_000))).unwrap();
         let p: Value = serde_json::from_str(&format!(
             "{{\"session_id\": \"s1\", \"transcript_path\": {}, \"hook_event_name\": \"Stop\"}}",
@@ -1404,7 +1404,7 @@ mod tests {
         assert_eq!(hook(&c, &p).unwrap(), None);
         fs::write(
             &t,
-            "{\"type\": \"user\", \"message\": \"corre handoff.py --launch\"}\n",
+            "{\"type\": \"user\", \"message\": \"corre handoff --launch\"}\n",
         )
         .unwrap();
         assert!(!handoff_feito(t.to_str().unwrap()).unwrap());

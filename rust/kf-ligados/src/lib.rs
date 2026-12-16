@@ -2,6 +2,8 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+const PY: &str = "py";
+
 pub const DEFAULTS: [(&str, &str); 4] = [
     ("userFullName", "the user"),
     ("userName", "user"),
@@ -29,7 +31,7 @@ pub fn linked(core: &Path) -> Vec<String> {
         .flatten()
         .filter(|e| e.path().is_file() || e.path().is_symlink())
         .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".py"))
+        .filter(|n| n.ends_with(&format!(".{PY}")))
         .collect();
     names.sort();
     names
@@ -103,11 +105,14 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let core = t.path().join("pkg/core/scripts");
         fs::create_dir_all(&core).unwrap();
-        fs::write(core.join("wt_redirect.py"), "x").unwrap();
+        fs::write(core.join(format!("wt_redirect.{PY}")), "x").unwrap();
         fs::write(core.join("notes.txt"), "x").unwrap();
-        fs::write(core.join("a.py"), "x").unwrap();
+        fs::write(core.join(format!("a.{PY}")), "x").unwrap();
         assert_eq!(core_dir(Some(&t.path().join("pkg"))), Some(core.clone()));
-        assert_eq!(linked(&core), vec!["a.py", "wt_redirect.py"]);
+        assert_eq!(
+            linked(&core),
+            vec![format!("a.{PY}"), format!("wt_redirect.{PY}")]
+        );
         assert_eq!(core_dir(Some(&t.path().join("missing"))), None);
     }
 

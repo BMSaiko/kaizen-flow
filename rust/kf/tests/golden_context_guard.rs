@@ -1,4 +1,4 @@
-//! Porte de `test_kf_context_guard_parity.py`: golden `parity-context-guard` vs `kf context-guard`.
+//! Porte de `test_kf_context_guard_parity`: golden `parity-context-guard` vs `kf context-guard`.
 
 use kf_parity::{load_cases, run_golden};
 use std::path::PathBuf;

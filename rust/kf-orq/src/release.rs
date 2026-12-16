@@ -1,4 +1,4 @@
-//! `kf release plan|prepare|publish`: porte de `kf_release.py` (mesmo argv, stdout e rc).
+//! `kf release plan|prepare|publish`: porte de `kf_release` (mesmo argv, stdout e rc).
 //! Contrato: `docs/contratos-orquestracao.md`.
 
 use crate::proc;

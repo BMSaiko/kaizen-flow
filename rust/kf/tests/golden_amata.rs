@@ -1,4 +1,4 @@
-//! Porte de `test_kf_amata_golden.py`: goldens `parity-amata-sessao`/`parity-amata-cas-lint` vs `kf`.
+//! Porte de `test_kf_amata_golden`: goldens `parity-amata-sessao`/`parity-amata-cas-lint` vs `kf`.
 
 use kf_parity::{load_cases, run_golden};
 use std::path::PathBuf;

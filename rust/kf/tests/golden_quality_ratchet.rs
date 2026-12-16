@@ -1,4 +1,4 @@
-//! Porte de `test_kf_quality_ratchet_parity.py`: golden `parity-quality-ratchet` vs
+//! Porte de `test_kf_quality_ratchet_parity`: golden `parity-quality-ratchet` vs
 //! `kf quality-ratchet` (ruff por subprocess; mypy/eslint/tsc fora dos casos).
 
 use kf_parity::{load_cases, run_golden_conteudo};

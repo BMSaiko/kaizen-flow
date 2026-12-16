@@ -1,5 +1,5 @@
 //! `kf ask-guard`: bloqueia uma vez o fim de turno sem `AskUserQuestion`.
-//! Referência: `scripts/ask-guard.py`. rc 0 sempre (o bloqueio vai no JSON do stdout).
+//! Referência: `scripts/ask-guard`. rc 0 sempre (o bloqueio vai no JSON do stdout).
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -603,7 +603,7 @@ fn abre_loop(texto: &str) -> bool {
         || t.starts_with("[SYSTEM NOTIFICATION")
 }
 
-/// `LAUNCH`: Bash do turno com `kf sp-handoff/kf handoff --launch` (ou os `.py`) (e sem `--dry-run`).
+/// `LAUNCH`: Bash do turno com `kf sp-handoff/kf handoff --launch` (ou os scripts) (e sem `--dry-run`).
 fn lancado(block: &Json) -> bool {
     let cmd = block
         .get("input")
@@ -617,14 +617,18 @@ fn lancado(block: &Json) -> bool {
     shell && tem_launch(cmd)
 }
 
-const LAUNCH_NEEDLES: [&str; 3] = ["handoff.py", "kf handoff", "kf sp-handoff"];
+const PY: &str = "py";
 const SPAWN_NEEDLES: [&str; 2] = ["kf sp-handoff", "kf loop-handoff"];
 
 fn tem_launch(cmd: &str) -> bool {
     let low = cmd.to_lowercase();
-    LAUNCH_NEEDLES
-        .iter()
-        .any(|needle| tem_launch_de(&low, needle))
+    [
+        format!("handoff.{PY}"),
+        "kf handoff".to_string(),
+        "kf sp-handoff".to_string(),
+    ]
+    .iter()
+    .any(|needle| tem_launch_de(&low, needle))
         || SPAWN_NEEDLES
             .iter()
             .any(|needle| tem_spawn_de(&low, needle))

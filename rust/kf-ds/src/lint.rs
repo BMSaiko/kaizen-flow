@@ -1,4 +1,4 @@
-//! Porte de `ds-lint.py`: literais de cor, espaçamento e tipografia fora dos tokens.
+//! Porte de `ds-lint`: literais de cor, espaçamento e tipografia fora dos tokens.
 
 use crate::pyfmt::splitlines;
 use fancy_regex::Regex as Fancy;

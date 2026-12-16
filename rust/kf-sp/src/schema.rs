@@ -1,4 +1,4 @@
-//! Esquema de um SP (porte de `sp-validate.py`): frontmatter obrigatório, política, gates, comandos e 8 secções.
+//! Esquema de um SP (porte de `sp-validate`): frontmatter obrigatório, política, gates, comandos e 8 secções.
 
 use crate::frontmatter::{parse, parse_list, Frontmatter, SemFrontmatter};
 use crate::gates::{forbidden, parse_gates, problems};
@@ -270,7 +270,7 @@ fn erros_frontmatter(sp: &Sp) -> Vec<Aviso> {
     errors
 }
 
-/// Erros do SP (vazio = válido), pela mesma ordem do `.py`.
+/// Erros do SP (vazio = válido), pela mesma ordem do original.
 pub fn validate(sp: &Sp) -> Vec<Aviso> {
     let mut errors = if sp.fm.vazio() {
         vec!["frontmatter em falta".to_string()]
@@ -402,8 +402,7 @@ mod tests {
         e.iter().any(|m| m.contains(frag))
     }
 
-    const GATES: &str =
-        "gates:\n  - cmd: cargo test\n    timeout: 60\n  - cmd: npm test\n";
+    const GATES: &str = "gates:\n  - cmd: cargo test\n    timeout: 60\n  - cmd: npm test\n";
 
     fn novo(modo: &str, extra: &str, data: &str, decisoes: bool) -> String {
         let t = sp_base(&format!("modo: {modo}\n{extra}"), "").replace("2026-10-18", data);

@@ -17,12 +17,12 @@ fn gate(cmd: &str, cwd: &Path, inputs: &[&str]) -> RunGate {
 
 #[test]
 fn sp_gates_parse_reads_attributes() {
-    let text = "---\ngates:\n  - cmd: echo a\n    cwd: '~/x'\n    timeout: 5\n    inputs: a/*.py, 'b.md'\n  - cmd: echo b\nother: 1\n  - cmd: out\n---\n";
+    let text = "---\ngates:\n  - cmd: echo a\n    cwd: '~/x'\n    timeout: 5\n    inputs: a/*.rs, 'b.md'\n  - cmd: echo b\nother: 1\n  - cmd: out\n---\n";
     let gates = parse_run_gates(text);
     assert_eq!(gates.len(), 2);
     assert_eq!(gates[0].timeout, 5);
     assert!(gates[0].timeout_declared);
-    assert_eq!(gates[0].inputs, vec!["a/*.py", "b.md"]);
+    assert_eq!(gates[0].inputs, vec!["a/*.rs", "b.md"]);
     assert!(gates[0].cwd.ends_with("/x") && !gates[0].cwd.starts_with('~'));
     assert_eq!(gates[1].timeout, DEFAULT_TIMEOUT);
     assert_eq!(gates[1].cwd, ".");

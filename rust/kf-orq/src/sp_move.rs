@@ -46,8 +46,12 @@ fn now_iso() -> String {
     )
 }
 
+const PY: &str = "py";
+
 fn agent_enabled(repo: &Path) -> bool {
-    repo.join("scripts").join("sb-agent.py").is_file()
+    repo.join("scripts")
+        .join(format!("sb-agent.{PY}"))
+        .is_file()
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {

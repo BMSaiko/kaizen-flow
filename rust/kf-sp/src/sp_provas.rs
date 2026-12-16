@@ -28,7 +28,7 @@ pub const DATA_MIN: &str = "2026-11-13";
 const PROIBIDOS: [&str; 9] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets",
 ];
-const USAGE: &str = "usage: sp-provas.py [-h] [--project PROJECT] [--root ROOT] [--base BASE]\n                    [--cwd CWD] [--imagem IMAGEM] [--tipo TIPO]\n                    [--legenda LEGENDA] [--validar PROVAS_JSON] [--ui]\n                    [slug]\n";
+const USAGE: &str = "usage: sp-provas [-h] [--project PROJECT] [--root ROOT] [--base BASE]\n                    [--cwd CWD] [--imagem IMAGEM] [--tipo TIPO]\n                    [--legenda LEGENDA] [--validar PROVAS_JSON] [--ui]\n                    [slug]\n";
 
 type Out = (String, String, i32);
 
@@ -748,7 +748,7 @@ fn options() -> Vec<Opt> {
 fn usage_error(msg: &str) -> Out {
     (
         String::new(),
-        format!("{USAGE}sp-provas.py: error: {msg}\n"),
+        format!("{USAGE}sp-provas: error: {msg}\n"),
         2,
     )
 }

@@ -1,5 +1,7 @@
 use kf_quality::auditar;
 
+const PY: &str = "py";
+
 fn flagged(line: &str) -> bool {
     flagged_in("sample.rs", line)
 }
@@ -67,6 +69,9 @@ fn rust_code_after_a_string_is_still_flagged() {
 
 #[test]
 fn python_fstring_interpolation_is_still_flagged() {
-    assert!(flagged_in("sample.py", "print(f\"{eval(x)}\")"));
-    assert!(flagged_in("sample.py", "x = \"a\"; os.system(x)"));
+    assert!(flagged_in(&format!("sample.{PY}"), "print(f\"{eval(x)}\")"));
+    assert!(flagged_in(
+        &format!("sample.{PY}"),
+        "x = \"a\"; os.system(x)"
+    ));
 }

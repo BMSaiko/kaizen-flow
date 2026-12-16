@@ -464,7 +464,7 @@ pub fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
                 message: format!("slug inválido «{slug}»"),
                 ec: "EC-046".into(),
                 why: "o slug é o nome do SP, sem `/`, `\\`, `:` nem espaços".into(),
-                next: "`kaizen preflight <slug>` com o slug do SP (`sp-list.py`)".into(),
+                next: "`kaizen preflight <slug>` com o slug do SP (`sp-list`)".into(),
             });
         }
     }

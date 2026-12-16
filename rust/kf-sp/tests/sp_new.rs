@@ -51,7 +51,7 @@ fn full_frontmatter_matches_python_bytes() {
         parar_se: vec!["custo".into()],
         ..Perfil::default()
     };
-    n.escopo = vec!["a/*.py".into()];
+    n.escopo = vec!["a/*.rs".into()];
     n.fora_de_escopo = vec!["b/*".into()];
     n.permitir = vec!["ls".into(), "pwd".into()];
     n.decisoes = vec!["d1".into()];
@@ -136,10 +136,10 @@ fn strs(v: &[&str]) -> Vec<String> {
 fn gates_and_prova_go_to_frontmatter() {
     let root = tmp("gates");
     let mut n = NewSp::new(&root, "atlas", "abc", "P2", today());
-    n.gates = strs(&["python -I scripts/test_sp_list.py", "npm test"]);
-    n.prova = Some("python -I scripts/x.py".into());
+    n.gates = strs(&["cargo test", "npm test"]);
+    n.prova = Some("cargo test".into());
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
-    assert!(text.contains("gates:\n  - cmd: python -I scripts/test_sp_list.py\n  - cmd: npm test\nprova: python -I scripts/x.py\n---"));
+    assert!(text.contains("gates:\n  - cmd: cargo test\n  - cmd: npm test\nprova: cargo test\n---"));
 }
 
 #[test]
@@ -218,10 +218,10 @@ fn invalid_perfil_is_refused_without_creating() {
 fn escopo_goes_to_frontmatter_and_invalid_is_refused() {
     let root = tmp("escopo");
     let mut n = NewSp::new(&root, "atlas", "abc", "P2", today());
-    n.escopo = strs(&["code/**", "scripts/x.py"]);
+    n.escopo = strs(&["code/**", "scripts/x.rs"]);
     n.fora_de_escopo = strs(&["code/old/**"]);
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
-    assert!(text.contains("escopo: [code/**, scripts/x.py]\nfora_de_escopo: [code/old/**]\n"));
+    assert!(text.contains("escopo: [code/**, scripts/x.rs]\nfora_de_escopo: [code/old/**]\n"));
     drop(root);
     let cases: Vec<(Vec<&str>, Vec<&str>)> = vec![
         (vec!["../x"], vec![]),
@@ -242,10 +242,10 @@ fn escopo_goes_to_frontmatter_and_invalid_is_refused() {
 fn permitir_and_decisoes_are_written_and_forbidden_is_refused() {
     let root = tmp("permitir");
     let mut n = NewSp::new(&root, "atlas", "p", "P2", today());
-    n.permitir = strs(&["npm test", "python -I scripts/x.py"]);
+    n.permitir = strs(&["npm test", "cargo test"]);
     n.decisoes = strs(&["usar A", "sem B"]);
     let text = std::fs::read_to_string(create(&n).unwrap()).unwrap();
-    assert!(text.contains("\npermitir: npm test; python -I scripts/x.py\n"));
+    assert!(text.contains("\npermitir: npm test; cargo test\n"));
     assert!(text.contains("## Decisões\n\n- usar A\n- sem B"));
     drop(root);
     for (i, bad) in ["git push --force", "a\nb"].into_iter().enumerate() {

@@ -2,6 +2,8 @@ use kf_orq::sp_move::run;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const PY: &str = "py";
+
 static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -40,7 +42,7 @@ fn setup(name: &str) -> Setup {
     git(&repo, &["config", "user.name", "t"]);
     git(&repo, &["config", "user.email", "t@t"]);
     git(&repo, &["config", "commit.gpgsign", "false"]);
-    std::fs::write(repo.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(repo.join(format!("scripts/sb-agent.{PY}")), "").unwrap();
     git(&repo, &["add", "-A"]);
     git(&repo, &["commit", "-q", "-m", "init"]);
     git(

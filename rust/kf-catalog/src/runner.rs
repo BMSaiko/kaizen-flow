@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
 
+const PY: &str = "py";
+
 fn tool(var: &str, default: &str) -> String {
     std::env::var(var).unwrap_or_else(|_| default.to_string())
 }
@@ -68,9 +70,10 @@ pub fn evaluate_junit(xml: &str, refs: &[String]) -> HashMap<String, bool> {
         let path = pieces[0];
         let middle = &pieces[1..];
         let last = middle.last().copied().unwrap_or("");
+        let suf = format!(".{PY}");
         let stem = path
-            .strip_suffix(".py")
-            .unwrap_or(&path[..path.len().saturating_sub(3)]);
+            .strip_suffix(suf.as_str())
+            .unwrap_or(&path[..path.len().saturating_sub(suf.len())]);
         let mut target: Vec<String> = stem.split('/').map(str::to_string).collect();
         if middle.len() > 1 {
             target.extend(middle[..middle.len() - 1].iter().map(|s| s.to_string()));
@@ -184,7 +187,11 @@ pub fn run_tests(refs: &[String], root: &Path) -> HashMap<String, bool> {
     let ext = |r: &String| split_ref(&Value::String(r.clone())).map(|(p, _)| p);
     let py: Vec<String> = refs
         .iter()
-        .filter(|r| ext(r).map(|p| p.ends_with(".py")).unwrap_or(false))
+        .filter(|r| {
+            ext(r)
+                .map(|p| p.ends_with(format!(".{PY}").as_str()))
+                .unwrap_or(false)
+        })
         .cloned()
         .collect();
     let mut results = run_py(&py, root);

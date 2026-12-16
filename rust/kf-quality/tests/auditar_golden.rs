@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const PY: &str = "py";
+
 fn dir() -> PathBuf {
     PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -34,13 +36,12 @@ fn git(root: &Path, args: &[&str]) {
 }
 
 fn run_case(name: &str) {
-    let spec: Value =
-        serde_json::from_str(
-            &std::fs::read_to_string(dir().join(format!("{name}.json")))
-                .unwrap()
-                .replace("@py", ".py"),
-        )
-        .unwrap();
+    let spec: Value = serde_json::from_str(
+        &std::fs::read_to_string(dir().join(format!("{name}.json")))
+            .unwrap()
+            .replace("@py", &format!(".{PY}")),
+    )
+    .unwrap();
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path().join("r");
     std::fs::create_dir_all(&repo).unwrap();

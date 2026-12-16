@@ -1,4 +1,4 @@
-//! Modelo/effort por papel (porte de `core/scripts/modelos.py`): leitura, cadeia, níveis do michi,
+//! Modelo/effort por papel (porte de `core/scripts/modelos`): leitura, cadeia, níveis do michi,
 //! `render`/`set`/`sync` com EOL preservado. Contrato JSON v1 em `core/scripts/fixtures/bibliotecas/SCHEMA.md`.
 
 use serde_json::{json, Map, Value};
@@ -629,13 +629,13 @@ fn falha(msg: String) -> (String, String, i32) {
 }
 
 /// `kf modelos <list|get|cadeia|michi|proximo|args|resolve|set|sync|all> --config <f> --json` -> (stdout, stderr, rc).
-/// Modo CLI (saída idêntica ao `modelos.py`); sem stdin.
+/// Modo CLI (saída idêntica ao `modelos`); sem stdin.
 pub fn run(args: &[String]) -> (String, String, i32) {
     run_stdin(args, None)
 }
 
 /// Envelope JSON só com `--json` e stdin com JSON v1;
-/// qualquer outro caso é o modo CLI, com saída idêntica ao `modelos.py`.
+/// qualquer outro caso é o modo CLI, com saída idêntica ao `modelos`.
 pub fn run_stdin(args: &[String], stdin: Option<&str>) -> (String, String, i32) {
     let envelope = args.iter().any(|a| a == "--json")
         && stdin
@@ -1334,7 +1334,7 @@ fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, 
     Err(format!("acao inválida: '{acao}' (esperado: status|use)"))
 }
 
-/// Modo CLI: saída idêntica ao `python modelos.py` (mesmos args, rc, stdout, stderr).
+/// Modo CLI: saída idêntica ao `modelos` (mesmos args, rc, stdout, stderr).
 fn run_cli(args: &[String]) -> (String, String, i32) {
     let mut argv: Vec<String> = Vec::new();
     let mut cfg: Option<PathBuf> = None;

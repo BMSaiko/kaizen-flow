@@ -1,14 +1,16 @@
-//! Porte de `test_entrypoint_script` de `test_parity.py`: o entrypoint (`kf parity`) corre o caso e sai 0.
+//! Porte de `test_entrypoint_script` de `test_parity`: o entrypoint (`kf parity`) corre o caso e sai 0.
 
 use std::fs;
 use std::process::Command;
+
+const PY: &str = "py";
 
 #[test]
 fn parity_entrypoint_script() {
     let tmp = tempfile::tempdir().unwrap();
     let f = tmp.path().join("c.json");
     fs::write(&f, r#"{"name": "m", "args": []}"#).unwrap();
-    let x = tmp.path().join("x.py");
+    let x = tmp.path().join(format!("x.{PY}"));
     fs::write(&x, "print(1)").unwrap();
     let py = format!("python3 {}", x.display());
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))

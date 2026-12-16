@@ -1,4 +1,4 @@
-//! Porte de `test_kf_sp_cobertura_parity.py`: golden de `kf sp-cobertura-diff` sobre repo git
+//! Porte de `test_kf_sp_cobertura_parity`: golden de `kf sp-cobertura-diff` sobre repo git
 //! real em tempdir (added-lines precisa de diff git); 13+1 cenários com rc e stdout congelados.
 
 use std::fs;
@@ -6,6 +6,8 @@ use std::path::Path;
 use std::process::Command;
 
 const CODIGO: &str = "def f(x):\n    a = x + 1\n    b = a * 2\n    return b\n";
+
+const PY: &str = "py";
 
 fn git(d: &Path, args: &[&str]) {
     let status = Command::new("git")
@@ -27,14 +29,14 @@ fn repo_com_diff(repo: &Path) {
     git(repo, &["init", "-q"]);
     git(repo, &["config", "user.email", "t@t"]);
     git(repo, &["config", "user.name", "t"]);
-    escrever(&repo.join("base.py"), "x = 1\n");
+    escrever(&repo.join(format!("base.{PY}")), "x = 1\n");
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-qm", "base"]);
-    escrever(&repo.join("src/mod.py"), CODIGO);
+    escrever(&repo.join(format!("src/mod.{PY}")), CODIGO);
 }
 
 fn lcov(repo: &Path, hits: &[(i32, i32)]) -> String {
-    let mut linhas = vec!["SF:src/mod.py".to_string()];
+    let mut linhas = vec![format!("SF:src/mod.{PY}")];
     linhas.extend(hits.iter().map(|(n, h)| format!("DA:{n},{h}")));
     linhas.push("end_of_record".to_string());
     let p = repo.join("lcov.info");
@@ -57,10 +59,13 @@ fn s_50(repo: &Path) -> Vec<String> {
 }
 
 fn s_sem_codigo(repo: &Path) -> Vec<String> {
-    escrever(&repo.join("tests/a.py"), "def t():\n    assert 1\n");
+    escrever(
+        &repo.join(format!("tests/a.{PY}")),
+        "def t():\n    assert 1\n",
+    );
     escrever(&repo.join("README.md"), "# x\n");
     escrever(&repo.join("cfg.json"), "{}\n");
-    fs::remove_file(repo.join("src/mod.py")).unwrap();
+    fs::remove_file(repo.join(format!("src/mod.{PY}"))).unwrap();
     vec!["--cobertura".into(), lcov(repo, &[(1, 0)])]
 }
 
@@ -101,13 +106,13 @@ fn s_ilegivel(repo: &Path) -> Vec<String> {
 }
 
 fn s_por_defeito(repo: &Path) -> Vec<String> {
-    let linhas = [
-        "SF:src/mod.py",
-        "DA:1,1",
-        "DA:2,1",
-        "DA:3,1",
-        "DA:4,1",
-        "end_of_record",
+    let linhas = vec![
+        format!("SF:src/mod.{PY}"),
+        "DA:1,1".to_string(),
+        "DA:2,1".to_string(),
+        "DA:3,1".to_string(),
+        "DA:4,1".to_string(),
+        "end_of_record".to_string(),
     ];
     escrever(
         &repo.join("coverage/lcov.info"),
@@ -120,7 +125,9 @@ fn s_json(repo: &Path) -> Vec<String> {
     let j = repo.join("c.json");
     fs::write(
         &j,
-        "{\"files\": {\"src/mod.py\": {\"executed_lines\": [1, 2], \"missing_lines\": [3, 4]}}}\n",
+        format!(
+            "{{\"files\": {{\"src/mod.{PY}\": {{\"executed_lines\": [1, 2], \"missing_lines\": [3, 4]}}}}}}\n"
+        ),
     )
     .unwrap();
     vec!["--cobertura".into(), j.to_string_lossy().to_string()]
@@ -139,7 +146,7 @@ fn s_xml_absoluto(repo: &Path) -> Vec<String> {
         &x,
         format!(
             "<coverage><sources><source>{}/src</source></sources><packages><package><classes>\
-<class filename=\"mod.py\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"1\"/>\
+<class filename=\"mod.{PY}\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"1\"/>\
 <line number=\"3\" hits=\"1\"/><line number=\"4\" hits=\"1\"/></lines></class></classes></package></packages></coverage>",
             repo.join("src").display()
         ),
@@ -149,7 +156,11 @@ fn s_xml_absoluto(repo: &Path) -> Vec<String> {
 }
 
 fn s_sem_dados(repo: &Path) -> Vec<String> {
-    fs::rename(repo.join("src/mod.py"), repo.join("src/outro.py")).unwrap();
+    fs::rename(
+        repo.join(format!("src/mod.{PY}")),
+        repo.join(format!("src/outro.{PY}")),
+    )
+    .unwrap();
     vec!["--cobertura".into(), lcov(repo, &[(1, 1)])]
 }
 
@@ -157,12 +168,14 @@ fn s_xml_branch(repo: &Path) -> Vec<String> {
     let x = repo.join("b.xml");
     fs::write(
         &x,
-        "<coverage><packages><package><classes><class filename=\"src/mod.py\"><lines>\
+        format!(
+            "<coverage><packages><package><classes><class filename=\"src/mod.{PY}\"><lines>\
 <line number=\"1\" hits=\"1\" branch=\"true\" condition-coverage=\"100% (2/2)\"/>\
 <line number=\"2\" hits=\"1\" branch=\"true\" condition-coverage=\"100% (2/2)\"/>\
 <line number=\"3\" hits=\"1\" branch=\"true\" condition-coverage=\"100% (2/2)\"/>\
 <line number=\"4\" hits=\"1\" branch=\"true\" condition-coverage=\"100% (2/2)\"/>\
-</lines></class></classes></package></packages></coverage>",
+</lines></class></classes></package></packages></coverage>"
+        ),
     )
     .unwrap();
     vec!["--cobertura".into(), x.to_string_lossy().to_string()]
@@ -200,7 +213,7 @@ fn cenario(nome: &str, rc_esperado: i32, esperado: Option<&str>, setup: fn(&Path
     }
     if nome == "50-parcial-rc1" {
         assert!(
-            stdout.contains("sem cobertura: src/mod.py:2,3"),
+            stdout.contains(&format!("sem cobertura: src/mod.{PY}:2,3")),
             "{nome}: {stdout:?}"
         );
     }

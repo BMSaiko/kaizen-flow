@@ -1,8 +1,8 @@
-//! `kf open-doc`: porte de `core/scripts/open-doc.py` (mesmo stdout e rc).
+//! `kf open-doc`: porte de `core/scripts/open-doc` (mesmo stdout e rc).
 //! Lista documentos markdown para o seletor do WezTerm: uma linha por documento,
 //! `rótulo<TAB>caminho absoluto`. SPs em `sp/Doing`/`sp/TODO` primeiro, depois o
 //! resto dos `.md` por data de modificação (mais recente primeiro), cortado por `--limit`.
-//! Raiz: `--root` ou `repo_root()` (KF_ROOT → git toplevel → marcador), defeito do `.py`
+//! Raiz: `--root` ou `repo_root()` (KF_ROOT → git toplevel → marcador), defeito do original
 //! é o pai do diretório do script.
 
 use std::path::{Path, PathBuf};

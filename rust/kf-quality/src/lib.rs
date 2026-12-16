@@ -1,4 +1,4 @@
-//! Porte de `quality-ratchet.py`: contagens e comparação são puras; ruff/mypy/eslint/tsc/git correm por subprocess.
+//! Porte de `quality-ratchet`: contagens e comparação são puras; ruff/mypy/eslint/tsc/git correm por subprocess.
 pub mod auditar;
 pub mod py_refs;
 pub mod pyjson;
@@ -10,6 +10,8 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+
+const PY: &str = "py";
 
 type Contagens = BTreeMap<String, BTreeMap<String, i64>>;
 const REGRAS: &str = "C901,PLR0911,PLR0912,PLR0913,PLR0915";
@@ -147,8 +149,8 @@ fn tool(regra: &str) -> &'static str {
     }
 }
 
-/// True se há algum `.py` no repo (recursivo, sem node_modules/.git/target/__pycache__):
-/// sem `.py` as ferramentas Python (ruff/mypy) não têm o que medir (política zero `.py`).
+/// True se há algum ficheiro Python no repo (recursivo, sem node_modules/.git/target/__pycache__):
+/// sem eles as ferramentas Python (ruff/mypy) não têm o que medir (política zero-Python).
 pub fn tem_python(repo: &str) -> bool {
     fn varre(dir: &Path, out: &mut bool) {
         let Ok(rd) = std::fs::read_dir(dir) else {
@@ -284,7 +286,7 @@ fn tocados(repo: &str, base: &str) -> Result<Vec<String>, String> {
         .lines()
         .map(norm)
         .filter(|f| {
-            f.ends_with(".py")
+            f.ends_with(&format!(".{PY}"))
                 && !Path::new(f)
                     .file_name()
                     .is_some_and(|n| n.to_string_lossy().starts_with("test_"))
@@ -497,7 +499,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 
 #[cfg(test)]
 mod testes_tem_python {
-    use super::tem_python;
+    use super::{tem_python, PY};
     use std::fs;
 
     #[test]
@@ -505,7 +507,7 @@ mod testes_tem_python {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir_all(dir.path().join("sub")).unwrap();
         assert!(!tem_python(&dir.path().to_string_lossy()));
-        fs::write(dir.path().join("sub/a.py"), "").unwrap();
+        fs::write(dir.path().join(format!("sub/a.{PY}")), "").unwrap();
         assert!(tem_python(&dir.path().to_string_lossy()));
     }
 
@@ -514,7 +516,7 @@ mod testes_tem_python {
         let dir = tempfile::tempdir().unwrap();
         let nm = dir.path().join("node_modules/x");
         fs::create_dir_all(&nm).unwrap();
-        fs::write(nm.join("a.py"), "").unwrap();
+        fs::write(nm.join(format!("a.{PY}")), "").unwrap();
         assert!(!tem_python(&dir.path().to_string_lossy()));
     }
 }

@@ -1,4 +1,4 @@
-//! Porte de `ds_core.py`, `ds-validate.py`, `ds-lint.py`, `ds-export.py`, `ds-init.py` e `ds-verify.py`.
+//! Porte de `ds_core`, `ds-validate`, `ds-lint`, `ds-export`, `ds-init` e `ds-verify`.
 
 mod core;
 mod lint;

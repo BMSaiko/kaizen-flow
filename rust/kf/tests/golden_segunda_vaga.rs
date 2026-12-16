@@ -1,6 +1,6 @@
-//! Porte de `test_kf_segunda_vaga_parity.py`: goldens dos scripts da segunda vaga
+//! Porte de `test_kf_segunda_vaga_parity`: goldens dos scripts da segunda vaga
 //! (`parity-dr-check`, `parity-sp-escalao`, `parity-plan-validate`) vs `kf <nome>`.
-//! Comandos sem `.py` (todos, neste mapa) correm só contra o golden congelado.
+//! Comandos sem Python (todos, neste mapa) correm só contra o golden congelado.
 
 use kf_parity::{load_cases, run_golden};
 use std::path::PathBuf;
@@ -73,7 +73,7 @@ fn golden(nome: &str) {
     for caso in load_cases(&[pasta(nome)]).unwrap() {
         assert!(
             caso.golden.is_some(),
-            "{}: comando sem .py exige golden",
+            "{}: comando sem Python exige golden",
             caso.name
         );
         assert_eq!(

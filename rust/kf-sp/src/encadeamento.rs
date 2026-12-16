@@ -216,7 +216,7 @@ pub fn claim(sp: &Sp) -> Result<PathBuf, String> {
     Ok(dst)
 }
 
-const USO: &str = "usage: sp-close.py [-h] --root ROOT --slug SLUG [--project PROJECT]\n";
+const USO: &str = "usage: sp-close [-h] --root ROOT --slug SLUG [--project PROJECT]\n";
 
 /// `kf sp-close`: lança os next elegíveis (claim TODO→Doing) e sinaliza o fecho da mãe.
 pub fn run(args: &[String]) -> (String, String, i32) {
@@ -230,7 +230,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             outro => {
                 return (
                     String::new(),
-                    format!("{USO}sp-close.py: error: argumento desconhecido '{outro}'\n"),
+                    format!("{USO}sp-close: error: argumento desconhecido '{outro}'\n"),
                     2,
                 )
             }
@@ -240,7 +240,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let (Some(root), Some(slug)) = (root, slug) else {
         return (
             String::new(),
-            format!("{USO}sp-close.py: error: --root e --slug são obrigatórios\n"),
+            format!("{USO}sp-close: error: --root e --slug são obrigatórios\n"),
             2,
         );
     };

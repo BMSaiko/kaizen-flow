@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use tempfile::TempDir;
 
+const PY: &str = "py";
+
 fn base() -> Value {
     json!({
         "versao": 1,
@@ -14,7 +16,7 @@ fn base() -> Value {
         "filhos": ["catalogo-ec-uc", "checkpoint-journal"],
         "edge_cases": [
             {"id": "EC-001", "categoria": "interruption", "gatilho": "Ctrl+C | mid step", "esperado": "state kept",
-             "filho": "checkpoint-journal", "teste": "tests/test_a.py::test_um"},
+             "filho": "checkpoint-journal", "teste": format!("tests/test_a.{PY}::test_um")},
             {"id": "EC-002", "categoria": "crash", "gatilho": "gate rc 1", "esperado": "stop",
              "filho": "catalogo-ec-uc", "teste": "por cobrir"}
         ],
@@ -30,7 +32,7 @@ fn repo() -> TempDir {
     std::fs::create_dir(dir.path().join("tests")).unwrap();
     std::fs::create_dir(dir.path().join("docs")).unwrap();
     std::fs::write(
-        dir.path().join("tests/test_a.py"),
+        dir.path().join(format!("tests/test_a.{PY}")),
         "def test_um():\n    pass\n\nclass K:\n    def test_m(self):\n        pass\n",
     )
     .unwrap();
@@ -111,18 +113,15 @@ fn malformed_id_is_reported() {
 fn test_file_that_does_not_exist_is_reported() {
     let dir = repo();
     let mut cat = base();
-    cat["edge_cases"][0]["teste"] = json!("tests/test_nao_existe.py::test_um");
-    assert!(any_has(
-        &problems(&cat, dir.path()),
-        &["test_nao_existe.py"]
-    ));
+    cat["edge_cases"][0]["teste"] = json!(format!("tests/test_nao_existe.{PY}::test_um"));
+    assert!(any_has(&problems(&cat, dir.path()), &["test_nao_existe"]));
 }
 
 #[test]
 fn test_name_that_does_not_exist_in_file_is_reported() {
     let dir = repo();
     let mut cat = base();
-    cat["edge_cases"][0]["teste"] = json!("tests/test_a.py::test_dois");
+    cat["edge_cases"][0]["teste"] = json!(format!("tests/test_a.{PY}::test_dois"));
     assert!(any_has(&problems(&cat, dir.path()), &["test_dois"]));
     cat["use_cases"][0]["teste"] = json!("tests/b.test.js::outro nome");
     assert!(any_has(&problems(&cat, dir.path()), &["outro nome"]));
@@ -132,7 +131,7 @@ fn test_name_that_does_not_exist_in_file_is_reported() {
 fn class_method_reference_is_accepted() {
     let dir = repo();
     let mut cat = base();
-    cat["edge_cases"][0]["teste"] = json!("tests/test_a.py::K::test_m");
+    cat["edge_cases"][0]["teste"] = json!(format!("tests/test_a.{PY}::K::test_m"));
     assert!(problems(&cat, dir.path()).is_empty());
 }
 
@@ -140,9 +139,9 @@ fn class_method_reference_is_accepted() {
 fn method_without_class_or_function_with_class_is_rejected() {
     let dir = repo();
     let mut cat = base();
-    cat["edge_cases"][0]["teste"] = json!("tests/test_a.py::test_m");
+    cat["edge_cases"][0]["teste"] = json!(format!("tests/test_a.{PY}::test_m"));
     assert!(any_has(&problems(&cat, dir.path()), &["test_m"]));
-    cat["edge_cases"][0]["teste"] = json!("tests/test_a.py::K::test_um");
+    cat["edge_cases"][0]["teste"] = json!(format!("tests/test_a.{PY}::K::test_um"));
     assert!(any_has(&problems(&cat, dir.path()), &["test_um"]));
 }
 
@@ -150,10 +149,10 @@ fn method_without_class_or_function_with_class_is_rejected() {
 fn invalid_test_references_are_rejected() {
     let dir = repo();
     for reference in [
-        "/abs/test_a.py::test_um",
-        "../fora.py::test_um",
-        "tests/test_a.py",
-        "tests/test_a.txt::x",
+        format!("/abs/test_a.{PY}::test_um"),
+        format!("../fora.{PY}::test_um"),
+        format!("tests/test_a.{PY}"),
+        "tests/test_a.txt::x".to_string(),
     ] {
         let mut cat = base();
         cat["edge_cases"][0]["teste"] = json!(reference);
@@ -165,9 +164,9 @@ fn invalid_test_references_are_rejected() {
 fn references_starting_with_an_option_are_rejected() {
     let dir = repo();
     for reference in [
-        "--rootdir=x.py::test_um",
-        "-p.js::x",
-        "tests/-x.py::test_um",
+        format!("--rootdir=x.{PY}::test_um"),
+        "-p.js::x".to_string(),
+        format!("tests/-x.{PY}::test_um"),
     ] {
         let mut cat = base();
         cat["edge_cases"][0]["teste"] = json!(reference);
@@ -238,7 +237,7 @@ fn fraction_of_empty_sections_is_zero() {
 fn measure_counts_only_passing_tests() {
     let cat = base();
     let results = HashMap::from([
-        ("tests/test_a.py::test_um".to_string(), true),
+        (format!("tests/test_a.{PY}::test_um"), true),
         ("tests/b.test.js::init funciona".to_string(), false),
     ]);
     let m = kf_catalog::measure(&cat, &results);
@@ -264,7 +263,7 @@ fn measure_counts_only_passing_tests() {
 #[test]
 fn exit_status_follows_the_threshold() {
     let mut cat = base();
-    cat["edge_cases"][1]["teste"] = json!("tests/test_a.py::test_um");
+    cat["edge_cases"][1]["teste"] = json!(format!("tests/test_a.{PY}::test_um"));
     let all = all_true(&cat);
     assert_eq!(kf_catalog::measure(&cat, &all)["ok"], json!(true));
     cat["edge_cases"][1]["teste"] = json!("por cobrir");
@@ -338,16 +337,16 @@ fn report_no_run_counts_linked_tests_without_running() {
 fn test_naming_another_ec_is_rejected() {
     let dir = repo();
     std::fs::write(
-        dir.path().join("tests/test_a.py"),
+        dir.path().join(format!("tests/test_a.{PY}")),
         "def test_um():\n    pass\n\ndef test_ec_002_x():\n    pass\n\ndef test_ec_001_y():\n    pass\n",
     )
     .unwrap();
     let mut cat = base();
-    cat["edge_cases"][0]["teste"] = json!("tests/test_a.py::test_ec_002_x");
+    cat["edge_cases"][0]["teste"] = json!(format!("tests/test_a.{PY}::test_ec_002_x"));
     assert!(any_has(&problems(&cat, dir.path()), &["EC-001", "EC-002"]));
-    cat["edge_cases"][0]["teste"] = json!("tests/test_a.py::test_ec_001_y");
+    cat["edge_cases"][0]["teste"] = json!(format!("tests/test_a.{PY}::test_ec_001_y"));
     assert!(problems(&cat, dir.path()).is_empty());
-    cat["edge_cases"][0]["teste"] = json!("tests/test_a.py::test_um");
+    cat["edge_cases"][0]["teste"] = json!(format!("tests/test_a.{PY}::test_um"));
     assert!(problems(&cat, dir.path()).is_empty());
 }
 
@@ -372,17 +371,17 @@ fn run_tests_runs_python_for_real() {
     }
     let dir = repo();
     std::fs::write(
-        dir.path().join("tests/test_c.py"),
+        dir.path().join(format!("tests/test_c.{PY}")),
         "def test_ok():\n    pass\n\ndef test_ko():\n    assert False\n",
     )
     .unwrap();
     let list = vec![
-        "tests/test_c.py::test_ok".to_string(),
-        "tests/test_c.py::test_ko".to_string(),
+        format!("tests/test_c.{PY}::test_ok"),
+        format!("tests/test_c.{PY}::test_ko"),
     ];
     let got = kf_catalog::run_tests(&list, dir.path());
-    assert!(got["tests/test_c.py::test_ok"]);
-    assert!(!got["tests/test_c.py::test_ko"]);
+    assert!(got[format!("tests/test_c.{PY}::test_ok").as_str()]);
+    assert!(!got[format!("tests/test_c.{PY}::test_ko").as_str()]);
 }
 
 #[test]

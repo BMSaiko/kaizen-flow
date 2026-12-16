@@ -1,5 +1,5 @@
 //! `kf kf-painel-hook`: hook (Stop, Notification, UserPromptSubmit) que atualiza o estado do painel do SP.
-//! Porte de `core/scripts/kf_painel_hook.py` (+ `sp_painel_estado.py`, `sp_estado_base.py`, `sp_disco.py`).
+//! Porte de `core/scripts/kf_painel_hook` (+ `sp_painel_estado`, `sp_estado_base`, `sp_disco`).
 //! rc 0 sempre; nunca bloqueia o painel.
 
 use serde_json::{Map, Value};

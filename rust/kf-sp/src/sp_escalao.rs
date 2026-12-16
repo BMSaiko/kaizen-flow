@@ -1,4 +1,4 @@
-//! `kf sp-escalao`: porte de `core/scripts/sp-escalao.py` (escalão de uma tarefa e comando `sp-new`).
+//! `kf sp-escalao`: porte de `core/scripts/sp-escalao` (escalão de uma tarefa e comando `sp-new`).
 
 use crate::pyargs::{parse, py_float, py_int, Opt, AJUDA};
 
@@ -25,7 +25,7 @@ pub fn comando(escalao: &str, project: &str, slug: &str, priority: &str) -> Stri
 }
 
 fn erro(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("usage: sp-escalao.py [-h] --project PROJECT --slug SLUG [--priority PRIORITY] --ficheiros FICHEIROS [--risco {{baixo,medio,alto}}] --horas HORAS [--escalao {{pequena,media,grande}}]\nsp-escalao.py: error: {msg}\n"), 2)
+    (String::new(), format!("usage: sp-escalao [-h] --project PROJECT --slug SLUG [--priority PRIORITY] --ficheiros FICHEIROS [--risco {{baixo,medio,alto}}] --horas HORAS [--escalao {{pequena,media,grande}}]\nsp-escalao: error: {msg}\n"), 2)
 }
 
 fn escolha(valor: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> {
@@ -85,7 +85,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(a) => a,
         Err(e) if e == AJUDA => {
             return (
-                "usage: sp-escalao.py [-h] --project PROJECT --slug SLUG ...\n".to_string(),
+                "usage: sp-escalao [-h] --project PROJECT --slug SLUG ...\n".to_string(),
                 String::new(),
                 0,
             )

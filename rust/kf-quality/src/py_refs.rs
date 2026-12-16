@@ -105,7 +105,10 @@ mod testes {
         assert_eq!(classe("CHANGELOG.md"), "C");
         assert_eq!(classe("README.md"), "C");
         assert_eq!(classe("core/scripts/fixtures/parity-x/caso.json"), "A");
-        assert_eq!(classe("rust/kf-vault/tests/fixtures/sp_revisor/a.json"), "A");
+        assert_eq!(
+            classe("rust/kf-vault/tests/fixtures/sp_revisor/a.json"),
+            "A"
+        );
         assert_eq!(classe("tests/core-consistency.test.js"), "B");
         assert_eq!(classe("rust/kf-link/src/lib.rs"), "D");
         assert_eq!(classe("core/scripts/testes_aposentados.txt"), "D");
@@ -114,7 +117,7 @@ mod testes {
     #[test]
     fn padrao_nao_casa_pyc_nem_python() {
         let rx = padrao();
-        assert!(rx.is_match("a.py x"));
+        assert!(rx.is_match(&format!("a.{PY} x")));
         assert!(!rx.is_match("a.pyc"));
         assert!(!rx.is_match("python"));
         assert!(!rx.is_match("a.pyz"));

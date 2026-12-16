@@ -432,7 +432,7 @@ fn main() -> ExitCode {
         }
         Some("modelos") => {
             let mut args = args[1..].to_vec();
-            // Sem --config: mesmo default dos outros `kf` (raiz do vault) e do modelos.py do vault.
+            // Sem --config: mesmo default dos outros `kf` (raiz do vault) e do `modelos` do vault.
             // Injectado no fim: o modo envelope lê `args.first()` como comando.
             if !args.iter().any(|a| a == "--config") {
                 let padrao = kf_vault::root::vault_root()

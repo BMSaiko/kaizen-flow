@@ -290,10 +290,10 @@ fn gh_merge(pr: &str, est: &str, repo: &str) -> (i32, String) {
     }
 }
 
-const USO: &str = "uso: pr_fechar.py [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--sp SP] [--auditoria-relatorio AUDITORIA_RELATORIO] [--review-estado REVIEW_ESTADO] [--tentativa TENTATIVA] [--max-tentativas MAX_TENTATIVAS] pr\n";
+const USO: &str = "uso: pr-fechar [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--sp SP] [--auditoria-relatorio AUDITORIA_RELATORIO] [--review-estado REVIEW_ESTADO] [--tentativa TENTATIVA] [--max-tentativas MAX_TENTATIVAS] pr\n";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let erro = |m: String| (String::new(), format!("{USO}pr_fechar.py: error: {m}\n"), 2);
+    let erro = |m: String| (String::new(), format!("{USO}pr-fechar: error: {m}\n"), 2);
     let (mut pr, mut repo, mut sp, mut aud, mut rev) = (None, None, None, None, None);
     let (mut intervalo, mut max_min, mut tentativa, mut max_t) = (60i64, 120i64, 1i64, 3i64);
     let mut it = args.iter();

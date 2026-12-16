@@ -1,4 +1,4 @@
-//! Bloco `gates:` do frontmatter e comandos proibidos (porte de `sp-gates.py`: `parse_gates`, `problems`, `forbidden`).
+//! Bloco `gates:` do frontmatter e comandos proibidos (porte de `sp-gates`: `parse_gates`, `problems`, `forbidden`).
 
 use crate::frontmatter::{linhas, remover_aspas};
 use crate::pytext::{is_space, strip};
@@ -161,9 +161,18 @@ mod tests {
     fn comando_remove_aspas_externas() {
         assert_eq!(comando("  - cmd: \"! foo\"").as_deref(), Some("! foo"));
         assert_eq!(comando("  - cmd: '! foo'").as_deref(), Some("! foo"));
-        assert_eq!(comando("  - cmd: \"cargo test\"").as_deref(), Some("cargo test"));
-        assert_eq!(comando("  - cmd: cargo test").as_deref(), Some("cargo test"));
-        assert_eq!(comando("  - cmd: \"echo 'x' y\"").as_deref(), Some("echo 'x' y"));
+        assert_eq!(
+            comando("  - cmd: \"cargo test\"").as_deref(),
+            Some("cargo test")
+        );
+        assert_eq!(
+            comando("  - cmd: cargo test").as_deref(),
+            Some("cargo test")
+        );
+        assert_eq!(
+            comando("  - cmd: \"echo 'x' y\"").as_deref(),
+            Some("echo 'x' y")
+        );
         assert_eq!(comando("  - cmd: \"\"").as_deref(), Some(""));
         assert_eq!(
             comando("  - cmd: \"aspas \"internas\"".to_string().as_str()),
@@ -174,8 +183,8 @@ mod tests {
     #[test]
     fn comando_so_remove_par_correspondente_e_desescapeia() {
         assert_eq!(
-            comando("  - cmd: \"! git grep -I -q '\\\\.py\\\\b'\""),
-            Some("! git grep -I -q '\\.py\\b'".to_string())
+            comando("  - cmd: \"! git grep -I -q '\\\\.rs\\\\b'\""),
+            Some("! git grep -I -q '\\.rs\\b'".to_string())
         );
         assert_eq!(comando("  - cmd: 'foo\""), Some("'foo\"".to_string()));
         assert_eq!(comando("  - cmd: \"foo'"), Some("\"foo'".to_string()));

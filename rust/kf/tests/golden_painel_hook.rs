@@ -1,4 +1,4 @@
-//! Porte de `test_kf_painel_parity.py`: golden `parity-kf-painel-hook` vs `kf kf-painel-hook`
+//! Porte de `test_kf_painel_parity`: golden `parity-kf-painel-hook` vs `kf kf-painel-hook`
 //! (conteúdo dos ficheiros).
 
 use kf_parity::{load_cases, run_golden_conteudo};

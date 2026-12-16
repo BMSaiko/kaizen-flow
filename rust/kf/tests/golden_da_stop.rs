@@ -1,4 +1,4 @@
-//! Porte de `test_kf_da_stop_parity.py`: golden `parity-da-stop` vs `kf da-stop`.
+//! Porte de `test_kf_da_stop_parity`: golden `parity-da-stop` vs `kf da-stop`.
 
 use kf_parity::{load_cases, run_golden};
 use std::path::PathBuf;

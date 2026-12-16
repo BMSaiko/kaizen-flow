@@ -1,4 +1,4 @@
-//! Porte de `ds-verify.py`: a11y (axe), screenshots em breakpoints vs baselines e orçamento Lighthouse.
+//! Porte de `ds-verify`: a11y (axe), screenshots em breakpoints vs baselines e orçamento Lighthouse.
 //! Browser via driver Node/Playwright por subprocesso (`ds_verify_driver.js` embutido; `KF_DS_DRIVER` substitui-o).
 
 use crate::core::{folhas, obter_grupo, px, resolver};

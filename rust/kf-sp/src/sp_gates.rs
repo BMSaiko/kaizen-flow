@@ -6,6 +6,8 @@ use crate::pytext::{is_space, splitlines, strip, universal_newlines};
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
+
+const PY: &str = "py";
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -18,7 +20,7 @@ pub const DEFAULT_TIMEOUT: u64 = 300;
 pub const NO_COMMAND_RC: i32 = 3;
 pub const LIMIT_RC: i32 = 4;
 const TESTS_HEADING: &str = "## Testes";
-const USAGE: &str = "usage: sp-gates.py [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]\n                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]\n                   [path]\n";
+const USAGE: &str = "usage: sp-gates [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]\n                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]\n                   [path]\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -447,10 +449,14 @@ pub fn succeeded(results: &[Outcome], gates: &[RunGate]) -> bool {
 }
 
 pub fn detect_gates(repo: &Path) -> Vec<String> {
-    if repo.join("scripts").join("test-fast.py").exists() {
+    if repo
+        .join("scripts")
+        .join(format!("test-fast.{PY}"))
+        .exists()
+    {
         return vec![
             "kf context-budget".to_string(),
-            "python -I scripts/test-fast.py".to_string(),
+            format!("python -I scripts/test-fast.{PY}"),
         ];
     }
     if repo
@@ -886,13 +892,7 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
     let parsed = match parse(args, &options(), &["path"], 0, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
-        Err(e) => {
-            return (
-                String::new(),
-                format!("{USAGE}sp-gates.py: error: {e}\n"),
-                2,
-            )
-        }
+        Err(e) => return (String::new(), format!("{USAGE}sp-gates: error: {e}\n"), 2),
     };
     let timeout = match parsed.get("timeout") {
         None => DEFAULT_TIMEOUT,
@@ -902,7 +902,7 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
                 return (
                     String::new(),
                     format!(
-                        "{USAGE}sp-gates.py: error: argument --timeout: invalid int value: '{t}'\n"
+                        "{USAGE}sp-gates: error: argument --timeout: invalid int value: '{t}'\n"
                     ),
                     2,
                 )
@@ -934,7 +934,7 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
     let Some(arg) = parsed.posicionais.first() else {
         return (
             String::new(),
-            format!("{USAGE}sp-gates.py: error: falta o caminho do SP (ou --sugerir REPO)\n"),
+            format!("{USAGE}sp-gates: error: falta o caminho do SP (ou --sugerir REPO)\n"),
             2,
         );
     };

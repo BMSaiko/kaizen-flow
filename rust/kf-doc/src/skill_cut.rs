@@ -1,4 +1,4 @@
-//! `kf skill-cut SKILL "## Secção" REF --title TXT [--numbered]`: porte de `skill-cut.py`.
+//! `kf skill-cut SKILL "## Secção" REF --title TXT [--numbered]`: porte de `skill-cut`.
 use regex::Regex;
 use std::path::{Component, Path};
 

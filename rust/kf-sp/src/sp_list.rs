@@ -1,4 +1,4 @@
-//! `kf sp-list`: porte de `core/scripts/sp-list.py` (lista de SPs pendentes, vista agrupada, `--flat`, `--tree-closed`).
+//! `kf sp-list`: porte de `core/scripts/sp-list` (lista de SPs pendentes, vista agrupada, `--flat`, `--tree-closed`).
 //!
 //! Só `--tipo sp`. Sem `--root` usa a raiz do repositório. A data de hoje vem de `KF_HOJE` (AAAA-MM-DD) ou do relógio.
 
@@ -828,7 +828,7 @@ fn tree_closed(
 }
 
 fn erro(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("usage: sp-list.py [-h] [--tree-closed SLUG] [--sort {{priority,created,status}}] [--reverse] [--project PROJECT] [--status {{todo,doing}}] [--all] [--flat] [--tudo] [--tree] [--tipo {{sp,dr,dp}}]\nsp-list.py: error: {msg}\n"), 2)
+    (String::new(), format!("usage: sp-list [-h] [--tree-closed SLUG] [--sort {{priority,created,status}}] [--reverse] [--project PROJECT] [--status {{todo,doing}}] [--all] [--flat] [--tudo] [--tree] [--tipo {{sp,dr,dp}}]\nsp-list: error: {msg}\n"), 2)
 }
 
 fn escolha(v: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> {
@@ -874,9 +874,7 @@ pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
     ];
     let a = match parse_args(args, &opts, &[], 0, 0) {
         Ok(a) => a,
-        Err(e) if e == AJUDA => {
-            return ("usage: sp-list.py [-h] ...\n".to_string(), String::new(), 0)
-        }
+        Err(e) if e == AJUDA => return ("usage: sp-list [-h] ...\n".to_string(), String::new(), 0),
         Err(e) => return erro(&e),
     };
     if let Err(e) = escolha(a.get("sort"), "sort", &["priority", "created", "status"])

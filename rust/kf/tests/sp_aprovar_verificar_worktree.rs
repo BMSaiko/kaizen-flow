@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const PY: &str = "py";
+
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git")
         .arg("-C")
@@ -23,7 +25,7 @@ fn setup() -> (PathBuf, PathBuf) {
     let sp_dir = main.join("knowledge/projects/kaizen/p/sp/Doing");
     std::fs::create_dir_all(&sp_dir).unwrap();
     std::fs::create_dir_all(main.join("scripts")).unwrap();
-    std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(main.join(format!("scripts/sb-agent.{PY}")), "").unwrap();
     std::fs::write(
         sp_dir.join("s.md"),
         "---\nstatus: Doing\ncreated: 2026-12-12T00:00:00Z\nupdated: 2026-12-12T00:00:00Z\nslug: s\nproject: p\ndate: 2026-12-12\n---\nbody\n",

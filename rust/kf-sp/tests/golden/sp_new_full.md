@@ -16,7 +16,7 @@ restricoes: x y
 perfil: normal
 max_tentativas: 3
 parar_se: [custo]
-escopo: [a/*.py]
+escopo: [a/*.rs]
 fora_de_escopo: [b/*]
 gates:
   - cmd: echo a

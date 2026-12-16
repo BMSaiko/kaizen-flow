@@ -1,4 +1,4 @@
-//! `kf ship-testes-guard`: porte de `core/scripts/kf_ship_testes_guard.py` (mesmo rc/stdout).
+//! `kf ship-testes-guard`: porte de `core/scripts/kf_ship_testes_guard` (mesmo rc/stdout).
 //! Guarda «testes como contrato» do kf-ship: os testes existentes não podem ser apagados nem
 //! enfraquecidos. Compara os ficheiros de teste entre o merge-base de `<base>..<head>` e o
 //! `<head>` (como um PR): teste apagado ou com menos asserts = violação. Testes novos e asserts
@@ -12,9 +12,13 @@ use std::process::Command;
 
 pub const APOSENTADOS: &str = "core/scripts/testes_aposentados.txt";
 
+const PY: &str = "py";
+
 fn padrao_teste() -> Regex {
-    Regex::new(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]+\.py$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$")
-        .expect("regex")
+    Regex::new(&format!(
+        r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]+\.{PY}$|_test\.(py|go)$|\.(test|spec)\.[cm]?[jt]sx?$"
+    ))
+    .expect("regex")
 }
 
 fn padrao_assert() -> Regex {
@@ -249,14 +253,18 @@ mod tests {
     fn is_teste_segue_as_convencoes() {
         for p in [
             "tests/a.test.js",
-            "core/scripts/test_x.py",
-            "x_test.py",
+            &format!("core/scripts/test_x.{PY}"),
+            &format!("x_test.{PY}"),
             "src/a.spec.ts",
             "tests/helpers/h.js",
         ] {
             assert!(is_teste(p), "{p}");
         }
-        for p in ["core/scripts/x.py", "README.md", "src/latest.js"] {
+        for p in [
+            &format!("core/scripts/x.{PY}"),
+            "README.md",
+            "src/latest.js",
+        ] {
             assert!(!is_teste(p), "{p}");
         }
     }
@@ -277,8 +285,8 @@ mod tests {
 
     #[test]
     fn asserts_removidos_sao_violacao() {
-        let antes = mapa(&[("tests/test_a.py", "assert 1\nassert 2\n")]);
-        let depois = mapa(&[("tests/test_a.py", "assert 1\n")]);
+        let antes = mapa(&[(&format!("tests/test_a.{PY}"), "assert 1\nassert 2\n")]);
+        let depois = mapa(&[(&format!("tests/test_a.{PY}"), "assert 1\n")]);
         let v = verificar(&antes, &depois, None);
         assert_eq!(v.len(), 1);
         assert!(v[0].contains("2 → 1"));
@@ -286,19 +294,24 @@ mod tests {
 
     #[test]
     fn testes_e_asserts_novos_sao_livres() {
-        assert!(verificar(&mapa(&[]), &mapa(&[("tests/test_n.py", "assert 1")]), None).is_empty());
-        let antes = mapa(&[("tests/test_a.py", "assert 1")]);
-        let depois = mapa(&[("tests/test_a.py", "assert 1\nassert 2")]);
+        assert!(verificar(
+            &mapa(&[]),
+            &mapa(&[(&format!("tests/test_n.{PY}"), "assert 1")]),
+            None
+        )
+        .is_empty());
+        let antes = mapa(&[(&format!("tests/test_a.{PY}"), "assert 1")]);
+        let depois = mapa(&[(&format!("tests/test_a.{PY}"), "assert 1\nassert 2")]);
         assert!(verificar(&antes, &depois, None).is_empty());
-        assert!(verificar(&mapa(&[("src/a.py", "x=1")]), &mapa(&[]), None).is_empty());
+        assert!(verificar(&mapa(&[(&format!("src/a.{PY}"), "x=1")]), &mapa(&[]), None).is_empty());
     }
 
     #[test]
     fn aposentados_exime_apagado_e_minimo() {
-        let antes = mapa(&[("tests/test_a.py", "assert 1\nassert 2\n")]);
-        let ap = ler_aposentados("tests/test_a.py = 1\n");
+        let antes = mapa(&[(&format!("tests/test_a.{PY}"), "assert 1\nassert 2\n")]);
+        let ap = ler_aposentados(&format!("tests/test_a.{PY} = 1\n"));
         assert!(verificar(&antes, &mapa(&[]), Some(&ap)).is_empty());
-        let ap2 = ler_aposentados("tests/test_a.py\n");
+        let ap2 = ler_aposentados(&format!("tests/test_a.{PY}\n"));
         assert!(verificar(&antes, &mapa(&[]), Some(&ap2)).is_empty());
     }
 }

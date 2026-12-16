@@ -1,4 +1,4 @@
-//! Porte de `test_kf_skill_cut_parity.py`: golden `parity-skill-cut` vs `kf skill-cut`
+//! Porte de `test_kf_skill_cut_parity`: golden `parity-skill-cut` vs `kf skill-cut`
 //! (rc, stdout e conteúdo dos ficheiros).
 
 use kf_parity::{load_cases, run_golden_conteudo};

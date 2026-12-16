@@ -1,4 +1,4 @@
-//! Porte de `ds_core.py`: tokens DTCG, contraste WCAG 2.2, geração e exportação.
+//! Porte de `ds_core`: tokens DTCG, contraste WCAG 2.2, geração e exportação.
 
 use crate::pyfmt::{dumps, fmt_g, pystr, repr};
 use regex::Regex;

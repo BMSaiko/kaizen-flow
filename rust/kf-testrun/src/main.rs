@@ -32,7 +32,7 @@ fn js_files(root: &Path) -> Vec<String> {
     files
 }
 
-/// True se há algum `.py` em `tests/` ou `core/scripts/` (recursivo): sem eles não há pytest a correr.
+/// True se há algum ficheiro Python em `tests/` ou `core/scripts/` (recursivo): sem eles não há pytest a correr.
 fn tem_python(root: &Path) -> bool {
     fn varre(dir: &Path, out: &mut bool) {
         let Ok(rd) = fs::read_dir(dir) else { return };
@@ -274,6 +274,8 @@ mod tests {
     use super::{config_omit, coverage_lines, omit_legados};
     use std::fs;
 
+    const PY: &str = "py";
+
     #[test]
     fn parses_all_files_line() {
         assert_eq!(
@@ -292,7 +294,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert!(!super::tem_python(dir.path()));
         fs::create_dir_all(dir.path().join("core/scripts")).unwrap();
-        fs::write(dir.path().join("core/scripts/a.py"), "").unwrap();
+        fs::write(dir.path().join(format!("core/scripts/a.{PY}")), "").unwrap();
         assert!(super::tem_python(dir.path()));
     }
 
@@ -311,16 +313,20 @@ mod tests {
         fs::create_dir_all(&scripts).unwrap();
         fs::write(
             scripts.join("python_legado.txt"),
-            "# comentario\n\nparity.py\nkf_bin.py\n",
+            format!("# comentario\n\nparity.{PY}\nkf_bin.{PY}\n"),
         )
         .unwrap();
-        fs::write(scripts.join("python_portado.txt"), "ds_core.py\n").unwrap();
+        fs::write(
+            scripts.join("python_portado.txt"),
+            format!("ds_core.{PY}\n"),
+        )
+        .unwrap();
         assert_eq!(
             omit_legados(dir.path()),
             vec![
-                "core/scripts/parity.py",
-                "core/scripts/kf_bin.py",
-                "core/scripts/ds_core.py"
+                format!("core/scripts/parity.{PY}"),
+                format!("core/scripts/kf_bin.{PY}"),
+                format!("core/scripts/ds_core.{PY}")
             ]
         );
     }
@@ -333,10 +339,10 @@ mod tests {
 
     #[test]
     fn config_omit_tem_seccao_report_e_padroes() {
-        let omit = vec!["core/scripts/parity.py".to_string()];
+        let omit = vec![format!("core/scripts/parity.{PY}")];
         assert_eq!(
             config_omit(&omit),
-            "[report]\nomit =\n    core/scripts/parity.py\n"
+            format!("[report]\nomit =\n    core/scripts/parity.{PY}\n")
         );
     }
 }

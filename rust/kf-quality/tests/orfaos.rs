@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const CATALOGO: &[&str] = &["commands.md", "agent-commands.md", "CHANGELOG.md"];
+const PY: &str = "py";
 const SUFIXOS: &[&str] = &["py", "md", "js", "json", "toml", "sh", "ps1", "lua", "txt"];
 const RAIZES: &[&str] = &["core", "bin", "adapters", "docs", "usage"];
 
@@ -103,11 +104,11 @@ fn orfaos(base: &Path) -> Vec<String> {
             .unwrap_or("")
             .to_string();
         let pad = Regex::new(&format!(
-            r"(?<![\w-]){}(?:\.py)?(?![\w-])",
+            r"(?<![\w-]){}(?:\.{PY})?(?![\w-])",
             regex::escape(&nome)
         ))
         .unwrap();
-        let test_name = format!("test_{}.py", nome.replace('-', "_"));
+        let test_name = format!("test_{}.{}", nome.replace('-', "_"), PY);
         let encontrado = textos.iter().any(|(f, t)| {
             *f != p
                 && f.file_name().and_then(|n| n.to_str()) != Some(test_name.as_str())

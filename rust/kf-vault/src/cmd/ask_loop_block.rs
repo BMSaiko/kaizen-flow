@@ -1,5 +1,5 @@
 //! `kf ask-loop-block`: nega `AskUserQuestion` na sessão dona de um loop ativo.
-//! Referência: `scripts/ask-loop-block.py`. rc 0 sempre (a negação vai no JSON do stdout).
+//! Referência: `scripts/ask-loop-block`. rc 0 sempre (a negação vai no JSON do stdout).
 
 use std::io::{Read, Write};
 

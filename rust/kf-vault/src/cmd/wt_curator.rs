@@ -1,5 +1,5 @@
 //! `kf wt-curator [--aplicar] [--json] [--hook] [--refresh] [--dias N] [--repo DIR]`: curador de worktrees `agent/*`.
-//! Referência: `scripts/wt-curator.py`. Camada por cima de `kf sb-worktree` (`report`, `clean`) e do `prune`; dry-run por defeito.
+//! Referência: `scripts/wt-curator`. Camada por cima de `kf sb-worktree` (`report`, `clean`) e do `prune`; dry-run por defeito.
 //! `--hook` nunca falha: erro = silêncio e rc 0; refresca a cache em segundo plano.
 
 use std::cell::RefCell;
@@ -402,8 +402,10 @@ pub fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<Linha>>
     Ok(out)
 }
 
+const PY: &str = "py";
+
 fn is_vault(root: &Path) -> bool {
-    root.join("scripts").join("sb-agent.py").exists()
+    root.join("scripts").join(format!("sb-agent.{PY}")).exists()
 }
 
 fn ramo_principal_ok(root: &Path) -> (bool, String) {

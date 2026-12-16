@@ -1,4 +1,4 @@
-//! `kf context-budget`: porte de `core/scripts/context-budget.py` (mesmo stdout e rc).
+//! `kf context-budget`: porte de `core/scripts/context-budget` (mesmo stdout e rc).
 //! Raiz e MEMORY.md vêm de `KF_BUDGET_ROOT` / `KF_BUDGET_MEMORY` (defeito: cwd e derivado da raiz).
 
 use std::fs;

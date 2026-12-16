@@ -1,5 +1,5 @@
 //! `kf ask-timeout pre|post|watch|guard|reset`: sem resposta em `ASK_TIMEOUT_S`, escolhe a opção recomendada.
-//! Referência: `scripts/ask-timeout.py`. rc 0 sempre.
+//! Referência: `scripts/ask-timeout`. rc 0 sempre.
 
 use std::io::{Read, Write};
 use std::path::PathBuf;

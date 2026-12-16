@@ -5,7 +5,7 @@ const GOAL: &str = "Fazer do nascimento do SP o único portão humano.";
 
 fn body(goal: &str) -> String {
     format!(
-        "# Super Prompt - x\n\n## 1. Role\nDono do processo de criação.\n\n## 2. Context\n- contexto\n\n## 3. Objective (single sentence)\n{goal}\n\n## 4. Success criteria (verifiable)\n1. algo verificável\n\n## 5. Constraints / invariants\n- Trabalhar numa worktree.\n- Stdlib apenas.\n\n## 6. Seams (public interfaces to test / change)\n- scripts/x.py\n\n## 7. Steps (numbered, ordered)\n1. Testes vermelhos.\n2. Implementar.\n\n## 8. Done-when\nCritérios verificados.\n\n## Decisões\n- Sem grill não há SP.\n- Fora de âmbito: mudar as 8 secções.\n"
+        "# Super Prompt - x\n\n## 1. Role\nDono do processo de criação.\n\n## 2. Context\n- contexto\n\n## 3. Objective (single sentence)\n{goal}\n\n## 4. Success criteria (verifiable)\n1. algo verificável\n\n## 5. Constraints / invariants\n- Trabalhar numa worktree.\n- Stdlib apenas.\n\n## 6. Seams (public interfaces to test / change)\n- scripts/x.rs\n\n## 7. Steps (numbered, ordered)\n1. Testes vermelhos.\n2. Implementar.\n\n## 8. Done-when\nCritérios verificados.\n\n## Decisões\n- Sem grill não há SP.\n- Fora de âmbito: mudar as 8 secções.\n"
     )
 }
 

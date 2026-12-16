@@ -1,5 +1,5 @@
-//! `kf doc-move <dr|dp> <slug> <todo|doing|done>`: alias de `sp-move.py --tipo`.
-//! Referência: `scripts/doc-move.py`.
+//! `kf doc-move <dr|dp> <slug> <todo|doing|done>`: alias de `sp-move --tipo`.
+//! Referência: `scripts/doc-move`.
 
 use std::path::PathBuf;
 

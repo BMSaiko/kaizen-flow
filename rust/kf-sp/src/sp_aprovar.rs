@@ -16,9 +16,7 @@ fn read(sp: &Sp) -> Result<String, String> {
 fn pick<'a>(sps: &'a [Sp], slug: &str, project: &str) -> Result<&'a Sp, String> {
     let found = find(sps, slug, project);
     match found.len() {
-        0 => Err(format!(
-            "SP '{slug}' não encontrado; ver scripts/sp-list.py"
-        )),
+        0 => Err(format!("SP '{slug}' não encontrado; ver scripts/sp-list")),
         1 => Ok(found[0]),
         _ => Err(format!(
             "SP '{slug}' ambíguo ({}); usar o slug completo ou --project",

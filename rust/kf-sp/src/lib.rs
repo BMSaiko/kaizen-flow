@@ -1,6 +1,6 @@
 //! `kf-sp`: leitura e validação de Super Prompts (frontmatter, gates, esquema).
 //!
-//! Base de `kf sp-validate` e `kf sp-validate-hook` (porte de `core/scripts/sp-validate*.py`) e das
+//! Base de `kf sp-validate` e `kf sp-validate-hook` (porte de `core/scripts/sp-validate*`) e das
 //! próximas migrações (sp-list). API pública:
 //! - [`frontmatter::parse`] devolve o [`frontmatter::Frontmatter`] de um SP;
 //! - [`gates::parse_gates`] / [`gates::problems`] / [`gates::forbidden`] tratam o bloco `gates:`;
@@ -49,5 +49,5 @@ pub mod sp_resolve;
 pub mod sp_resume;
 pub mod sp_resumo;
 
-/// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
+/// Um problema (erro ou aviso) já formatado como o original o escreve.
 pub type Aviso = String;

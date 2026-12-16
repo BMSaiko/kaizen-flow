@@ -6,6 +6,8 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
 
+const PY: &str = "py";
+
 const USAGE: &str = "Lint pré-resposta dos blocos ```cas de um ficheiro de sessão AMATA.";
 
 struct Patterns {
@@ -284,7 +286,7 @@ fn solver_warnings(path: &str) -> Result<Vec<String>, String> {
         .unwrap_or_else(|_| crate::root::vault_root().to_string_lossy().into_owned());
     let script = Path::new(&root)
         .join("scripts")
-        .join("amata-cas-lint-solver.py");
+        .join(format!("amata-cas-lint-solver.{PY}"));
     let output = Command::new("python")
         .arg("-I")
         .arg(&script)

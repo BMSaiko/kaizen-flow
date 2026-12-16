@@ -46,14 +46,16 @@ fn finish(result: (String, String, i32)) -> u8 {
     rc as u8
 }
 
+const PY: &str = "py";
+
 pub fn ai(args: &[String]) -> u8 {
-    finish(run_capture("amata-ai.py", args))
+    finish(run_capture(&format!("amata-ai.{PY}"), args))
 }
 
 pub fn pi(args: &[String]) -> u8 {
-    finish(run_capture("amata-pi.py", args))
+    finish(run_capture(&format!("amata-pi.{PY}"), args))
 }
 
 pub fn et(args: &[String]) -> u8 {
-    finish(run_capture("amata-et.py", args))
+    finish(run_capture(&format!("amata-et.{PY}"), args))
 }

@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const PY: &str = "py";
+
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git")
         .arg("-C")
@@ -37,7 +39,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
-    std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(main.join(format!("scripts/sb-agent.{PY}")), "").unwrap();
     git(&main, &["init", "-q", "-b", "master"]);
     git(&main, &["config", "user.email", "t@t"]);
     git(&main, &["config", "user.name", "t"]);
@@ -126,7 +128,7 @@ fn explicit_root_is_ignored_for_resolution() {
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
-    std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(main.join(format!("scripts/sb-agent.{PY}")), "").unwrap();
     git(&main, &["init", "-q", "-b", "master"]);
     git(&main, &["config", "user.email", "t@t"]);
     git(&main, &["config", "user.name", "t"]);
@@ -138,7 +140,7 @@ fn explicit_root_is_ignored_for_resolution() {
     std::fs::write(todo.join("abc.md"), sp_md("abc", "TODO")).unwrap();
     let decoy = base.join("decoy");
     std::fs::create_dir_all(decoy.join("scripts")).unwrap();
-    std::fs::write(decoy.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(decoy.join(format!("scripts/sb-agent.{PY}")), "").unwrap();
     let (err, rc) = kf(
         &central,
         &main,
@@ -185,7 +187,7 @@ fn start_scenario(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     std::fs::create_dir_all(&remote).unwrap();
     git(&remote, &["init", "-q", "--bare", "-b", "master"]);
     std::fs::create_dir_all(main.join("scripts")).unwrap();
-    std::fs::write(main.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(main.join(format!("scripts/sb-agent.{PY}")), "").unwrap();
     git(&main, &["init", "-q", "-b", "master"]);
     git(&main, &["config", "user.email", "t@t"]);
     git(&main, &["config", "user.name", "t"]);
@@ -292,7 +294,7 @@ fn symlinked_cwd_roots_at_the_git_toplevel() {
     let _ = std::fs::remove_dir_all(&base);
     let real = base.join("real");
     std::fs::create_dir_all(real.join("scripts")).unwrap();
-    std::fs::write(real.join("scripts/sb-agent.py"), "").unwrap();
+    std::fs::write(real.join(format!("scripts/sb-agent.{PY}")), "").unwrap();
     git(&real, &["init", "-q", "-b", "master"]);
     let link = base.join("link");
     std::os::unix::fs::symlink(&real, &link).unwrap();

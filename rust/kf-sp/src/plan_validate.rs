@@ -1,4 +1,4 @@
-//! `kf plan-validate <plano.md> [--gates]`: porte de `core/scripts/plan-validate.py` (valida um `_PLAN_*.md` do DP).
+//! `kf plan-validate <plano.md> [--gates]`: porte de `core/scripts/plan-validate` (valida um `_PLAN_*.md` do DP).
 
 use crate::pytext::{strip, universal_newlines};
 use regex::Regex;
@@ -85,7 +85,7 @@ fn erros_fase(n: i64, corpo: &str) -> Vec<String> {
     erros
 }
 
-/// Erros do plano, pela mesma ordem e texto do `.py`.
+/// Erros do plano, pela mesma ordem e texto do original.
 pub fn validate(texto: &str) -> Vec<String> {
     let mut erros = erros_frontmatter(texto);
     let fs = fases(texto);

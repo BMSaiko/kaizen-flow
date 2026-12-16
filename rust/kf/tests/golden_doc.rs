@@ -1,4 +1,4 @@
-//! Porte de `test_kf_doc_parity.py`: goldens `parity-doc-list`/`parity-doc-move` vs `kf doc-list|doc-move`.
+//! Porte de `test_kf_doc_parity`: goldens `parity-doc-list`/`parity-doc-move` vs `kf doc-list|doc-move`.
 
 use kf_parity::{load_cases, run_golden};
 use std::path::{Path, PathBuf};

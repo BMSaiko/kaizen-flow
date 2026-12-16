@@ -1,5 +1,5 @@
 //! Liga o vault ao clone do kaizen-flow: symlinks por ficheiro e render dos marcadores `{{chave}}`.
-//! Porte de `core/scripts/kf_link.py` (`--check` / `--apply`); nunca apaga nem pisa um ficheiro editado no vault.
+//! Porte de `core/scripts/kf_link` (`--check` / `--apply`); nunca apaga nem pisa um ficheiro editado no vault.
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 const ESTADO: &str = ".kf-link.json";
 const LEGADO: &str = ".kaizen-sync.json";
-/// .py portados para o `kf` que ficam só no core (shim/fallback/paridade): o vault não os liga
+/// Scripts portados para o `kf` que ficam só no core (shim/fallback/paridade): o vault não os liga
 const PORTADO: &str = "scripts/python_portado.txt";
 /// pasta do core -> pasta no vault
 const PASTAS: [(&str, &str); 4] = [
@@ -406,61 +406,61 @@ mod tests {
         let core = t.path().join("core");
         escreve(
             &core.join(PORTADO),
-            "# comentário\nda-stop.py\n\ntest_da_stop.py\n",
+            "# comentário\nda-stop.txt\n\ntest_da_stop.txt\n",
         );
-        escreve(&core.join("scripts/da-stop.py"), "x");
-        escreve(&core.join("scripts/test_da_stop.py"), "x");
-        escreve(&core.join("scripts/handoff.py"), "y");
+        escreve(&core.join("scripts/da-stop.txt"), "x");
+        escreve(&core.join("scripts/test_da_stop.txt"), "x");
+        escreve(&core.join("scripts/handoff.txt"), "y");
         let rels: Vec<String> = plano(&core).iter().map(|i| i.rel.clone()).collect();
-        assert!(rels.contains(&"scripts/handoff.py".to_string()));
-        assert!(!rels.contains(&"scripts/da-stop.py".to_string()));
-        assert!(!rels.contains(&"scripts/test_da_stop.py".to_string()));
+        assert!(rels.contains(&"scripts/handoff.txt".to_string()));
+        assert!(!rels.contains(&"scripts/da-stop.txt".to_string()));
+        assert!(!rels.contains(&"scripts/test_da_stop.txt".to_string()));
     }
 
     #[test]
     fn check_e_aplicar_ignoram_os_portados() {
         let t = tempfile::tempdir().unwrap();
         let (core, vault) = (t.path().join("core"), t.path().join("vault"));
-        escreve(&core.join(PORTADO), "da-stop.py\n");
-        escreve(&core.join("scripts/da-stop.py"), "x");
-        escreve(&core.join("scripts/handoff.py"), "y");
+        escreve(&core.join(PORTADO), "da-stop.txt\n");
+        escreve(&core.join("scripts/da-stop.txt"), "x");
+        escreve(&core.join("scripts/handoff.txt"), "y");
         assert!(estado(&core, &vault)
             .iter()
-            .all(|(k, _)| k != "scripts/da-stop.py"));
+            .all(|(k, _)| k != "scripts/da-stop.txt"));
         aplicar(&core, &vault).unwrap();
-        assert!(!vault.join("scripts/da-stop.py").exists());
-        assert!(vault.join("scripts/handoff.py").is_symlink());
+        assert!(!vault.join("scripts/da-stop.txt").exists());
+        assert!(vault.join("scripts/handoff.txt").is_symlink());
     }
 
     #[test]
     fn aplicar_liga_renderiza_e_poupa_divergentes() {
         let t = tempfile::tempdir().unwrap();
         let (core, vault) = (t.path().join("core"), t.path().join("vault"));
-        escreve(&core.join("scripts/a.py"), "a");
+        escreve(&core.join("scripts/a.txt"), "a");
         escreve(&core.join("commands/c.md"), "olá {{userName}}");
         escreve(&core.join("scripts/__pycache__/x.pyc"), "x");
         escreve(&vault.join("kaizen.config.json"), r#"{"userName":"Ana"}"#);
-        escreve(&vault.join("scripts/a.py"), "editado");
+        escreve(&vault.join("scripts/a.txt"), "editado");
         let r = aplicar(&core, &vault).unwrap();
-        assert_eq!(r.divergentes, vec!["scripts/a.py"]);
+        assert_eq!(r.divergentes, vec!["scripts/a.txt"]);
         assert_eq!(
             fs::read_to_string(vault.join(".claude/commands/c.md")).unwrap(),
             "olá Ana"
         );
         assert!(!vault.join("scripts/__pycache__").exists());
         assert_eq!(
-            fs::read_to_string(vault.join("scripts/a.py")).unwrap(),
+            fs::read_to_string(vault.join("scripts/a.txt")).unwrap(),
             "editado"
         );
-        fs::write(vault.join("scripts/a.py"), "a").unwrap();
+        fs::write(vault.join("scripts/a.txt"), "a").unwrap();
         assert_eq!(
             estado(&core, &vault),
-            vec![("scripts/a.py".to_string(), "desatualizado")]
+            vec![("scripts/a.txt".to_string(), "desatualizado")]
         );
         aplicar(&core, &vault).unwrap();
         assert!(estado(&core, &vault).is_empty());
         assert!(vault
-            .join("scripts/a.py")
+            .join("scripts/a.txt")
             .symlink_metadata()
             .unwrap()
             .file_type()
@@ -505,7 +505,7 @@ mod characterization_tests {
 
     fn full_vault(base: &Path) -> (PathBuf, PathBuf) {
         let core = base.join("pkg/core");
-        put(&core.join("scripts/a.py"), "A\n");
+        put(&core.join("scripts/a.txt"), "A\n");
         put(&core.join("scripts/__pycache__/x.pyc"), "junk");
         put(
             &core.join("commands/sp.md"),
@@ -516,7 +516,7 @@ mod characterization_tests {
         put(&core.join(".claude/modelos.json"), "{}\n");
         put(&core.join("knowledge/projects/x.md"), "template\n");
         let vault = base.join("vault");
-        put(&vault.join("scripts/so_vault.py"), "V\n");
+        put(&vault.join("scripts/so_vault.txt"), "V\n");
         put(
             &vault.join("kaizen.config.json"),
             r#"{"userName":"Ana","agentName":"Atlas"}"#,
@@ -545,7 +545,7 @@ mod characterization_tests {
         let t = tempfile::tempdir().unwrap();
         let (core, _) = full_vault(t.path());
         let items = plan_map(&core);
-        assert!(items["scripts/a.py"] == Tipo::Link);
+        assert!(items["scripts/a.txt"] == Tipo::Link);
         assert!(items[".claude/commands/sp.md"] == Tipo::Render);
         assert!(items[".claude/skills/michi/SKILL.md"] == Tipo::Link);
         assert!(items["pi/ext.ts"] == Tipo::Link);
@@ -581,12 +581,12 @@ mod characterization_tests {
         let (core, vault) = full_vault(t.path());
         let r = aplicar(&core, &vault).unwrap();
         assert!(r.divergentes.is_empty());
-        assert!(is_link(&vault.join("scripts/a.py")));
+        assert!(is_link(&vault.join("scripts/a.txt")));
         let sp = vault.join(".claude/commands/sp.md");
         assert!(!is_link(&sp));
         assert_eq!(fs::read_to_string(&sp).unwrap(), "Hi Ana, I am Atlas\n");
         assert_eq!(
-            fs::read_to_string(vault.join("scripts/so_vault.py")).unwrap(),
+            fs::read_to_string(vault.join("scripts/so_vault.txt")).unwrap(),
             "V\n"
         );
         assert!(estado(&core, &vault).is_empty());
@@ -628,10 +628,10 @@ mod characterization_tests {
     fn identical_copy_becomes_a_link_and_a_divergent_one_stays() {
         let t = tempfile::tempdir().unwrap();
         let (core, vault) = full_vault(t.path());
-        put(&vault.join("scripts/a.py"), "A\n");
+        put(&vault.join("scripts/a.txt"), "A\n");
         put(&vault.join(".claude/skills/michi/SKILL.md"), "changed\n");
         let r = aplicar(&core, &vault).unwrap();
-        assert!(is_link(&vault.join("scripts/a.py")));
+        assert!(is_link(&vault.join("scripts/a.txt")));
         assert_eq!(r.divergentes, vec![".claude/skills/michi/SKILL.md"]);
     }
 
@@ -639,30 +639,30 @@ mod characterization_tests {
     fn divergent_file_is_reported_and_left_alone() {
         let t = tempfile::tempdir().unwrap();
         let (core, vault) = full_vault(t.path());
-        put(&vault.join("scripts/a.py"), "edited in the vault\n");
+        put(&vault.join("scripts/a.txt"), "edited in the vault\n");
         assert_eq!(
             estado(&core, &vault)
                 .into_iter()
-                .find(|(k, _)| k == "scripts/a.py")
+                .find(|(k, _)| k == "scripts/a.txt")
                 .map(|(_, v)| v),
             Some("divergente")
         );
         aplicar(&core, &vault).unwrap();
-        assert!(!is_link(&vault.join("scripts/a.py")));
+        assert!(!is_link(&vault.join("scripts/a.txt")));
     }
 
     #[test]
     fn old_copy_from_the_legacy_manifest_is_replaced() {
         let t = tempfile::tempdir().unwrap();
         let (core, vault) = full_vault(t.path());
-        put(&vault.join("scripts/a.py"), "A old\n");
+        put(&vault.join("scripts/a.txt"), "A old\n");
         let h = sha(b"A old\n");
         put(
             &vault.join(LEGADO),
-            &format!("{{\"scripts/a.py\":\"{h}\"}}"),
+            &format!("{{\"scripts/a.txt\":\"{h}\"}}"),
         );
         assert!(aplicar(&core, &vault).unwrap().divergentes.is_empty());
-        assert!(is_link(&vault.join("scripts/a.py")));
+        assert!(is_link(&vault.join("scripts/a.txt")));
     }
 
     #[test]
@@ -670,13 +670,13 @@ mod characterization_tests {
         let t = tempfile::tempdir().unwrap();
         let (core, vault) = full_vault(t.path());
         aplicar(&core, &vault).unwrap();
-        fs::remove_file(core.join("scripts/a.py")).unwrap();
+        fs::remove_file(core.join("scripts/a.txt")).unwrap();
         assert_eq!(
             estado(&core, &vault),
-            vec![("scripts/a.py".to_string(), "orfao")]
+            vec![("scripts/a.txt".to_string(), "orfao")]
         );
         aplicar(&core, &vault).unwrap();
-        assert!(vault.join("scripts/a.py").symlink_metadata().is_err());
+        assert!(vault.join("scripts/a.txt").symlink_metadata().is_err());
     }
 
     #[test]
@@ -697,7 +697,7 @@ mod characterization_tests {
         let (core, vault) = full_vault(t.path());
         let (out, _, rc) = run(&args(&core, &vault, "--check"));
         assert_eq!(rc, 1);
-        assert!(out.contains("ausente: scripts/a.py"));
+        assert!(out.contains("ausente: scripts/a.txt"));
         let (out, _, rc) = run(&args(&core, &vault, "--apply"));
         assert_eq!(rc, 0);
         assert!(out.contains("alterados:"));

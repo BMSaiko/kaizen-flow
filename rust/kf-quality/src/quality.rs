@@ -1,4 +1,4 @@
-//! `kf quality`: porte de `core/scripts/kf_quality.py` (mesmo rc/stdout).
+//! `kf quality`: porte de `core/scripts/kf_quality` (mesmo rc/stdout).
 //! O único gate de qualidade (local e CI): corre as 7 etapas por ordem, lista as falhas;
 //! rc 0 tudo ok, 1 alguma etapa falhou ou ferramenta em falta, 2 uso. As etapas com diff
 //! precisam de base (defeito `origin/<ramo_principal>`; sem ela são saltadas, e com `--base`
@@ -28,7 +28,7 @@ fn python() -> String {
 }
 
 /// `KF_BIN`, o `kf` a executar (no porte Rust o próprio binário atual é o equivalente do
-/// `rust/target/<perfil>/kf` do `.py`).
+/// `rust/target/<perfil>/kf` do original).
 fn kf_bin() -> String {
     if let Ok(p) = std::env::var("KF_BIN") {
         if Path::new(&p).is_file() {
@@ -174,7 +174,7 @@ fn emitir(live: bool, out: &mut String, l: &str) {
     }
 }
 
-/// Corre as etapas escolhidas; `live` imprime em direto (CLI real, como o flush do `.py`),
+/// Corre as etapas escolhidas; `live` imprime em direto (CLI real, como o flush do original),
 /// `false` acumula em `out` (testes com runner falso).
 pub fn executar(
     runner: Runner,
@@ -199,11 +199,19 @@ pub fn executar(
             continue;
         }
         if etapa == "lint" && !crate::tem_python(&repo.to_string_lossy()) {
-            emitir(live, &mut out, &format!("== {etapa}: saltada (zero .py)\n"));
+            emitir(
+                live,
+                &mut out,
+                &format!("== {etapa}: saltada (zero-Python)\n"),
+            );
             continue;
         }
         if etapa == "cobertura-diff" && !crate::tem_python(&repo.to_string_lossy()) {
-            emitir(live, &mut out, &format!("== {etapa}: saltada (zero .py)\n"));
+            emitir(
+                live,
+                &mut out,
+                &format!("== {etapa}: saltada (zero-Python)\n"),
+            );
             continue;
         }
         emitir(live, &mut out, &format!("== {etapa}\n"));

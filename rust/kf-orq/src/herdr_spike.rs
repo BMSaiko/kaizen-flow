@@ -1,4 +1,4 @@
-//! `kf herdr-spike-agent`: porte de `core/scripts/herdr-spike-agent.py` (mesmo stdout/rc).
+//! `kf herdr-spike-agent`: porte de `core/scripts/herdr-spike-agent` (mesmo stdout/rc).
 //! Spike F1: ciclo start -> prompt -> wait -> list/get -> close de um agente herdr numa sessão isolada.
 //! `--dry-run` imprime os comandos sem executar nada; o fluxo real fala com a CLI `herdr` por subprocesso
 //! (fronteira de processo, sem PyO3/FFI). Backend injetável nos testes (`SpikeBackend`).

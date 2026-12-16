@@ -1,4 +1,4 @@
-//! `kf sp-resumo`: porte de `core/scripts/sp-resumo.py` (resumo de 1 ecrã de um SP, só leitura).
+//! `kf sp-resumo`: porte de `core/scripts/sp-resumo` (resumo de 1 ecrã de um SP, só leitura).
 
 use crate::frontmatter::parse;
 use crate::gates::parse_gates;
@@ -227,7 +227,7 @@ fn resumo(_root: &Path, slug: &str, project: &str) -> (i32, String) {
 fn erro(msg: &str) -> (String, String, i32) {
     (
         String::new(),
-        format!("usage: sp-resumo.py [-h] [--project PROJECT] slug\nsp-resumo.py: error: {msg}\n"),
+        format!("usage: sp-resumo [-h] [--project PROJECT] slug\nsp-resumo: error: {msg}\n"),
         2,
     )
 }
@@ -250,7 +250,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(a) => a,
         Err(e) if e == AJUDA => {
             return (
-                "usage: sp-resumo.py [-h] [--project PROJECT] slug\n".to_string(),
+                "usage: sp-resumo [-h] [--project PROJECT] slug\n".to_string(),
                 String::new(),
                 0,
             )

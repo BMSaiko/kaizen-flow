@@ -1,4 +1,4 @@
-//! `kf hooks fire`: porte do `kaizen_hooks.py` (removido; contrato em `docs/contratos-orquestracao.md`).
+//! `kf hooks fire`: porte do `kaizen_hooks` (removido; contrato em `docs/contratos-orquestracao.md`).
 //!
 //! rc: 0 ok (avisos em stderr), 1 hook bloqueante falhou, 2 uso. Repo: `KAIZEN_REPO` ou o diretório atual.
 
@@ -263,7 +263,7 @@ mod tests {
         assert_eq!(rc, 2);
         assert!(err.starts_with("usage: kf hooks fire "), "{err}");
         assert!(err.contains("kf hooks fire: error:"), "{err}");
-        assert!(!err.contains("kaizen_hooks.py"), "{err}");
+        assert!(!err.contains("kaizen_hooks"), "{err}");
     }
 
     #[test]

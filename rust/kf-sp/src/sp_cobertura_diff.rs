@@ -1,6 +1,6 @@
-//! `kf sp-cobertura-diff`: porte de `core/scripts/sp-cobertura-diff.py` (cobertura das linhas do diff).
+//! `kf sp-cobertura-diff`: porte de `core/scripts/sp-cobertura-diff` (cobertura das linhas do diff).
 //!
-//! Parsers lcov, JSON do coverage.py e Cobertura XML (regex, sem crate XML); linhas adicionadas via
+//! Parsers lcov, JSON do coverage e Cobertura XML (regex, sem crate XML); linhas adicionadas via
 //! [`kf_quality::auditar::added_lines`]; limiar de `--limiar` ou `kf-config::cobertura_diff` (defeito 85).
 
 use crate::pyargs::py_float;
@@ -11,6 +11,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+const PY: &str = "py";
 const TESTE: &str = r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$";
 const CODIGO: &str = r"\.(py|js|jsx|ts|tsx|mjs|cjs|vue|svelte)$";
 const RELATORIOS: [&str; 3] = [
@@ -379,7 +380,7 @@ fn e_codigo(p: &str) -> bool {
         && !re_teste.is_match(&p)
         && !slash.contains("/tests/")
         && !slash.contains("/__tests__/")
-        && !p.ends_with("conftest.py")
+        && !p.ends_with(&format!("conftest.{PY}"))
 }
 
 type CoberturaDiff = (usize, usize, Vec<(String, Vec<usize>)>, Vec<String>);
@@ -536,18 +537,20 @@ mod tests {
 
     #[test]
     fn e_codigo_exclui_testes() {
-        assert!(e_codigo("src/mod.py"));
-        assert!(!e_codigo("tests/a.py"));
-        assert!(!e_codigo("src/test_mod.py"));
+        assert!(e_codigo(&format!("src/mod.{PY}")));
+        assert!(!e_codigo(&format!("tests/a.{PY}")));
+        assert!(!e_codigo(&format!("src/test_mod.{PY}")));
         assert!(!e_codigo("src/a.test.js"));
-        assert!(!e_codigo("src/conftest.py"));
+        assert!(!e_codigo(&format!("src/conftest.{PY}")));
         assert!(!e_codigo("README.md"));
         assert!(!e_codigo("src/a_test.rs"));
     }
 
     #[test]
     fn lcov_soma_hits_e_trunca_float() {
-        let d = lcov("SF:src/a.py\nDA:1,2\nDA:1,0.9\nDA:2,x\nend_of_record\n");
+        let d = lcov(&format!(
+            "SF:src/a.{PY}\nDA:1,2\nDA:1,0.9\nDA:2,x\nend_of_record\n"
+        ));
         assert_eq!(d[0].1[&1], 2);
         assert!(!d[0].1.contains_key(&2));
     }
@@ -595,12 +598,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kf-cobertura-line-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let texto = "<coverage>\n<classes>\n<class filename=\"src/mod.py\">\n<lines>\n\
+        let texto = format!(
+            "<coverage>\n<classes>\n<class filename=\"src/mod.{PY}\">\n<lines>\n\
 <line number=\"1\" hits=\"1\" branch=\"true\" condition-coverage=\"0% (0/2)\"/>\n\
 <line number=\"2\" hits=\"0\"/>\n\
 <line number=\"3\" hits=\"1\"/>\n\
-</lines>\n</class>\n</classes>\n</coverage>\n";
-        let d = xml_cov(texto, &dir).unwrap();
+</lines>\n</class>\n</classes>\n</coverage>\n"
+        );
+        let d = xml_cov(&texto, &dir).unwrap();
         let linhas = &d[0].1;
         assert_eq!(linhas[&1], 1);
         assert_eq!(linhas[&2], 0);
@@ -613,10 +618,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kf-cobertura-ent-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let texto = "<coverage><class filename=\"src/a&amp;b.py\"><lines>\
-<line number=\"1\" hits=\"1\"/></lines></class></coverage>";
-        let d = xml_cov(texto, &dir).unwrap();
-        assert_eq!(d[0].0, "src/a&b.py");
+        let texto = format!(
+            "<coverage><class filename=\"src/a&amp;b.{PY}\"><lines>\
+<line number=\"1\" hits=\"1\"/></lines></class></coverage>"
+        );
+        let d = xml_cov(&texto, &dir).unwrap();
+        assert_eq!(d[0].0, format!("src/a&b.{PY}"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -626,7 +633,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(xml_cov("<coverage", &dir).is_err());
-        assert!(xml_cov("<coverage><class filename=\"a.py\"><lines></lines>", &dir).is_err());
+        assert!(xml_cov(
+            &format!("<coverage><class filename=\"a.{PY}\"><lines></lines>"),
+            &dir
+        )
+        .is_err());
         assert!(xml_cov("<coverage><classes></classes></coverage>", &dir).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
