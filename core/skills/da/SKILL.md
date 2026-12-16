@@ -38,4 +38,4 @@ Antes de nova fase, após uma paragem e sempre que o plano possa ter mudado: rel
 
 ## Feito quando
 
-Todas as fases `[OK]` com evidência, gates e integração verdes, prova e reflect registados, sem bloqueios abertos, LFS (`references/da-detalhe.md`). Faltando algo: não está feito; reportar o que falta.
+Todas as fases `[OK]` com evidência, gates e integração verdes, prova e reflect registados, sem bloqueios abertos, LFS (`references/da-detalhe.md`). Dogfood (`michi/SKILL.md` §Regras transversais): o artefacto foi usado de facto e julgado usável (agente e humano); difícil de usar = não está feito. Faltando algo: não está feito; reportar o que falta.

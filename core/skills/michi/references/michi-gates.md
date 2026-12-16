@@ -57,7 +57,10 @@ Com `ui: sim` no frontmatter, `kf sp-gates <SP> --repo <repo-alvo>` junta `ds-li
    **Prova de done (antes de `kf sp-move ... done` e do `COMMIT_*.md`).** Agir como o cliente final da feature: executar o caminho real do
    utilizador (app/CLI/comando, skill `run` se aplicável; em docs/vault,
    ler o resultado como leitor: links resolvem, instruções reproduzem; em
-   regras de agente, um cenário que a regra deve mudar). Não repetir
+   regras de agente, um cenário que a regra deve mudar). Julgar a
+   usabilidade do resultado para o agente e para humano (**Dogfood**,
+   `michi/SKILL.md` §Regras transversais): difícil de usar = regressar à
+   DA e melhorar antes de Done; registar o julgamento na prova. Não repetir
    testes/lint de `da`. Registar comando + output/caminho numa secção
    extra `## Prova de done` no SP (fora das 8; `kf sp-validate` tolera).
    Se a prova falhar, o SP não passa a Done: reportar a falha como é.

@@ -64,6 +64,17 @@ test("as exceções do vault não escondem scripts que o pacote já traz", () =>
   for (const s of VAULT_SKILLS) assert.ok(!skillNames.has(s) && !commandNames.has(s), `/${s} já está em core/`);
 });
 
+test("dogfood: regra canónica no michi e referências em gates e da", () => {
+  const texto = (rel) => {
+    const f = core.find((f) => f.rel === rel);
+    assert.ok(f, `falta ${rel}`);
+    return f.data.toString("utf8");
+  };
+  assert.match(texto("skills/michi/SKILL.md"), /\*\*Dogfood\*\*/);
+  assert.match(texto("skills/michi/references/michi-gates.md"), /[Dd]ogfood/);
+  assert.match(texto("skills/da/SKILL.md"), /[Dd]ogfood/);
+});
+
 test("loadCore não recolhe caches de ferramentas", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kf-core-cache-"));
   try {
