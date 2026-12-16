@@ -43,7 +43,7 @@ fn cen() -> Cen {
     std::fs::create_dir_all(vault.join("sps/proj/Doing")).unwrap();
     std::fs::write(
         vault.join("sps/proj/Doing/mae.md"),
-        "---\nslug: mae-proj-2026-12-16\nkind: program\nstatus: Doing\nchildren:\n---\n# Mae\n",
+        "---\nslug: proj-mae-2026-12-16\nkind: program\nstatus: Doing\nchildren:\n---\n# Mae\n",
     )
     .unwrap();
     git(&vault, &["init", "-q", "-b", "main"]);
@@ -145,8 +145,9 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
     let _kf = KfRootGuard::remove();
     let home_antigo = std::env::var("HOME").unwrap_or_default();
     std::env::set_var("HOME", &c.home);
-    std::env::set_var("KF_SP_ROOT", &c.wt.join("sps"));
+    std::env::set_var("KF_SP_ROOT", c.wt.join("sps"));
     let _cwd = CwdGuard::new(&c.wt);
+    assert!(c.vault.starts_with(c.base.path()));
     let (_o, e, rc) = run("sp-new", &["--project", "proj", "--slug", "filho", "--priority", "P2"]);
     assert_eq!(rc, 0, "sp-new falhou: {e}");
     let novo = c.wt.join("sps/proj/TODO/proj-filho-2026-12-16.md");
@@ -156,6 +157,15 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
         std::fs::read_dir(c.wt.join("sps/proj/TODO"))
             .map(|r| r.filter_map(|x| x.ok()).map(|x| x.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>())
             .unwrap_or_default()
+    );
+    master_limpo(&c);
+
+    let (_o, e, rc) = run("sp-new", &["--project", "proj", "--slug", "filho2", "--priority", "P2", "--parent", "mae"]);
+    assert_eq!(rc, 0, "sp-new --parent falhou: {e}");
+    let mae = std::fs::read_to_string(c.wt.join("sps/proj/Doing/mae.md")).unwrap();
+    assert!(
+        mae.contains("- slug: proj-filho2-2026-12-16"),
+        "--parent nao ligou o filho ao programa na worktree"
     );
     master_limpo(&c);
 

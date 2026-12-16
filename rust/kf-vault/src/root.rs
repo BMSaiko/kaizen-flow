@@ -6,23 +6,10 @@ pub fn kf_root() -> Option<PathBuf> {
     p.is_dir().then_some(p)
 }
 
-/// Raiz do checkout do vault: `KF_ROOT`, senão subindo a partir do cwd, senão o cwd.
+/// Raiz do checkout do vault: delega na canonica `kf_wt::root::vault_root`
+/// (`KF_ROOT` → git toplevel do cwd sem canonicalizar symlinks → `find_up` → cwd).
 pub fn vault_root() -> PathBuf {
-    if let Ok(v) = std::env::var("KF_ROOT") {
-        if !v.is_empty() {
-            return PathBuf::from(v);
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        let mut dir = Some(cwd.as_path());
-        while let Some(p) = dir {
-            if p.join("AGENTS.md").is_file() && p.join(".claude").is_dir() {
-                return p.to_path_buf();
-            }
-            dir = p.parent();
-        }
-    }
-    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    kf_wt::root::vault_root()
 }
 
 /// `Path.read_text(encoding="utf-8")`: UTF-8 com `\r\n` e `\r` convertidos a `\n`.
