@@ -210,16 +210,28 @@ fn erros_gates(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
         ));
     }
     errors.extend(problems(&gates));
+    errors.extend(erros_novo(fm, texto));
+    if fm.get("ui") == Some("sim") && extra(texto, "Esboço").is_empty() {
+        errors.push("ui: sim exige a secção '## Esboço' (ASCII ou mermaid)".into());
+    }
+    errors
+}
+
+/// Regras de SP novo (date ≥ GATES_OBRIGATORIOS_DESDE, não programa, sem origem):
+/// gates executáveis e secção Decisões não vazia. Partilhado com `sp-new` (aviso na criação).
+pub fn erros_novo(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
+    let programa = fm.get("kind") == Some("program");
     let novo = fm.texto("date") >= GATES_OBRIGATORIOS_DESDE && !programa && !fm.tem("origem");
-    if novo && gates.is_empty() {
+    if !novo {
+        return Vec::new();
+    }
+    let mut errors = Vec::new();
+    if parse_gates(texto).is_empty() {
         errors
             .push("SP novo exige 'gates:' executáveis (ponto 6 do grill: gate executável)".into());
     }
-    if novo && extra(texto, "Decisões").is_empty() {
+    if extra(texto, "Decisões").is_empty() {
         errors.push("SP novo exige '## Decisões' não vazia (o grill-me fica registado)".into());
-    }
-    if fm.get("ui") == Some("sim") && extra(texto, "Esboço").is_empty() {
-        errors.push("ui: sim exige a secção '## Esboço' (ASCII ou mermaid)".into());
     }
     errors
 }
@@ -615,6 +627,34 @@ mod tests {
         let ui = novo("auto", &format!("{GATES}ui: sim\n"), "2026-11-13", true);
         assert!(has(&erros(&ui, None), "Esboço"));
         assert!(!has(&erros(&(ui + "## Esboço\n+--+\n"), None), "Esboço"));
+    }
+
+    #[test]
+    fn erros_novo_partilhado_com_sp_new() {
+        let e = |extra: &str, data: &str, decisoes: bool| -> Vec<Aviso> {
+            let t = novo("auto", extra, data, decisoes);
+            let sp = Sp::new(&t, None);
+            erros_novo(&sp.fm, sp.texto)
+        };
+        assert_eq!(e("", "2026-11-13", false).len(), 2);
+        assert!(e(GATES, "2026-11-13", true).is_empty());
+        assert!(e("", "2026-11-12", false).is_empty());
+        let prog = novo(
+            "auto",
+            "kind: program\nchildren:\n  - slug: a\n    depends_on: []\n    state: TODO\n",
+            "2026-11-13",
+            false,
+        );
+        let sp = Sp::new(&prog, None);
+        assert!(erros_novo(&sp.fm, sp.texto).is_empty());
+        let origem = novo(
+            "auto",
+            &format!("{GATES}origem: auditar:x\n"),
+            "2026-11-13",
+            false,
+        );
+        let sp = Sp::new(&origem, None);
+        assert!(erros_novo(&sp.fm, sp.texto).is_empty());
     }
 
     #[test]
