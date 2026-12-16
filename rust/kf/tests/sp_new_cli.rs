@@ -100,7 +100,7 @@ fn defaults_by_destination() {
         0
     );
     let t = only(&e, "kaizen");
-    assert!(t.contains("commit: auto\npush: auto\npr: nunca\n") && !t.contains("merge: auto"));
+    assert!(t.contains("commit: auto\npush: auto\npr: auto\nmerge: nunca\n"));
     assert_eq!(
         rc(&run(
             &e,
@@ -228,7 +228,7 @@ fn destinos_override_in_config_json() {
         )),
         0
     );
-    assert!(only(&e, "atlas").contains("pr: nunca\n"));
+    assert!(only(&e, "atlas").contains("pr: auto\n"));
     cleanup(&e);
 }
 

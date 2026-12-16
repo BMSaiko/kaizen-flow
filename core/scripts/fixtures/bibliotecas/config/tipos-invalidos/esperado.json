@@ -40,7 +40,7 @@
     "outro": {
       "commit": "auto",
       "push": "auto",
-      "pr": "nunca",
+      "pr": "auto",
       "merge": "nunca"
     }
   },
