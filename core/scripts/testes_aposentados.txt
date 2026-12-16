@@ -183,3 +183,4 @@ scripts/test_handoff_pane.py = 56  # coberto por kf-vault (handoff_pane.rs)
 scripts/test_amata_cas_lint.py  # portado: rust/kf/tests/golden_amata.rs (13 casos cas-lint)
 scripts/test_amata_sessao.py  # portado: rust/kf/tests/golden_amata.rs (6 casos sessao)
 scripts/test_plataforma_ramos.py  # coberto por rust/kf-vault amata_sessao.rs (powershell/xdg-open l.263/269)
+rust/kf-sp/tests/encadeamento_cadeia.rs  # coberto por kf-orq (advance em sp_move.rs: next_closes_child_and_opens_next_eligible e irmaos); SP kaizenflow-remover-sp-close-2026-12-13
