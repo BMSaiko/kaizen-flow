@@ -80,7 +80,6 @@ pub fn behind_warning(behind: u64, base: &str) -> String {
 }
 
 pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
-    let cmd_rx = rx(r"^\s*-\s*cmd:\s*(.*?)\s*$");
     let key_rx = rx(r"^\s+(cwd|timeout|inputs):\s*(.*?)\s*$");
     let gates_rx = rx(r"^gates:\s*$");
     let mut gates: Vec<GateSpec> = Vec::new();
@@ -100,9 +99,9 @@ pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
         {
             break;
         }
-        if let Some(m) = cmd_rx.captures(line) {
+        if let Some(cmd) = crate::gates::comando(line) {
             gates.push(GateSpec {
-                cmd: m[1].to_string(),
+                cmd,
                 cwd: ".".into(),
                 timeout: DEFAULT_TIMEOUT,
             });
@@ -566,6 +565,15 @@ mod tests {
         assert_eq!(behind_warning(0, "master"), "");
         assert!(behind_warning(2, "master")
             .starts_with("AVISO: a worktree está 2 commit(s) atrás de master"));
+    }
+
+    #[test]
+    fn gate_specs_cmd_matches_parse_gates() {
+        let t = "---\ngates:\n  - cmd: \"! git grep -I -q '\\\\.py\\\\b'\"\n    cwd: '/x'\n---\n";
+        let specs = parse_gate_specs(t);
+        let gates = crate::gates::parse_gates(t);
+        assert_eq!(specs[0].cmd, gates[0].cmd);
+        assert_eq!(specs[0].cmd, "! git grep -I -q '\\.py\\b'");
     }
 
     #[test]
