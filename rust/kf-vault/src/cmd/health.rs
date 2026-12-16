@@ -97,6 +97,52 @@ fn kf_bin() -> String {
         .unwrap_or_else(|| "kf".into())
 }
 
+fn dispatch_in_process(args: &[String], env: Option<(&str, &str)>) -> Option<(i32, String, String)> {
+    match args.first().map(|s| s.as_str())? {
+        "context-budget" => {
+            let (out, rc) = kf_core::context_budget::run(|k| match env {
+                Some((ek, ev)) if ek == k => Some(ev.to_string()),
+                _ => std::env::var(k).ok(),
+            });
+            Some((rc, out, String::new()))
+        }
+        "guard" => {
+            let (out, err, rc) = kf_guard::run(&args[1..], &[]);
+            Some((rc, out, err))
+        }
+        "links-check" => {
+            let raiz = cli::valor(args, "--root")
+                .map(PathBuf::from)
+                .unwrap_or_else(vault_root);
+            if !raiz.is_dir() {
+                return Some((
+                    2,
+                    String::new(),
+                    format!("kf links-check: raiz inexistente: {}", raiz.display()),
+                ));
+            }
+            Some((
+                0,
+                links_check::formatar(&links_check::links_partidos(&raiz), true),
+                String::new(),
+            ))
+        }
+        "config" => {
+            let (out, err, rc) = kf_config::run(&args[1..]);
+            Some((rc, out, err))
+        }
+        "sp-list" => {
+            let (out, err, rc) = kf_sp::sp_list::run(&args[1..]);
+            Some((rc, out, err))
+        }
+        "engine" => {
+            let (out, err, rc) = kf_engine::run(&args[1..], kf_sp::gates::forbidden);
+            Some((rc, out, err))
+        }
+        _ => None,
+    }
+}
+
 fn run_kf(args: &[String], env: Option<(&str, &str)>) -> Option<(i32, String, String)> {
     if KF_AUSENTE.with(|a| *a.borrow()) {
         return None;
@@ -109,6 +155,9 @@ fn run_kf(args: &[String], env: Option<(&str, &str)>) -> Option<(i32, String, St
                 .map(|(_, rc, out, err)| (rc, out, err))
                 .unwrap_or((0, String::new(), String::new())),
         );
+    }
+    if let Some(r) = dispatch_in_process(args, env) {
+        return Some(r);
     }
     let mut c = Command::new(kf_bin());
     c.args(args);
