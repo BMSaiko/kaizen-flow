@@ -34,11 +34,11 @@ Commands the vault hooks, skills and scripts call, and whether the PATH `kf` ans
 
 ## Broken symlinks in vault `scripts/`
 
-Seven links pointed at files removed from the clone: `sp-list.py`, `sp_indice.py`, `sp_list_mod.py`, `test_sp_list.py`, `test_sp_indice.py`, `test_michi_tree_close.py`, `test_sp_root_symlink.py`. `kf link --apply` removes them; `kf sp-list` replaces them.
+Seven links pointed at files removed from the clone: sp-list, sp_indice, sp_list_mod, test_sp_list, test_sp_indice, test_michi_tree_close, test_sp_root_symlink. `kf link --apply` removes them; `kf sp-list` replaces them.
 
 ## Dead pieces removed from the vault
 
-`.claude/hooks/kaizen-drift.js` (it `require`d `bin/sync.js`, removed in #305) and its PostToolUse registration; four `Bash(python -I scripts/sp-{fechar,gates,prova,list}.py:*)` allow-list entries, all replaced by `kf` commands.
+`.claude/hooks/kaizen-drift.js` (it `require`d `bin/sync.js`, removed in #305) and its PostToolUse registration; four `Bash(python -I scripts/sp-{fechar,gates,prova,list}:*)` allow-list entries, all replaced by `kf` commands.
 
 ## Remaining port list
 

@@ -15,7 +15,7 @@ Renomear um termo num vault de notas ou repo misto em que o código ativo é peq
 
 ## Walk em Python (Windows, sem problemas de quoting)
 
-Quando `rg`/`sed` falham no host (tradução de caminhos MSYS, binários em falta, BOM/CRLF). Correr na raiz: `python rename.py OLD NEW` (dry-run) ou `... --apply`.
+Quando `rg`/`sed` falham no host (tradução de caminhos MSYS, binários em falta, BOM/CRLF). Correr na raiz: `python rename OLD NEW` (dry-run) ou `... --apply`.
 
 ```python
 import os, re, sys
@@ -28,7 +28,8 @@ SKIP_DIRS = {".git", ".obsidian", ".venv", "venv", "node_modules", "dist", "buil
              "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".wt", ".backup",
              "data", "live-data"}
 SKIP_NAMES = {"CHANGELOG.md"}
-KEEP_EXT = {".py", ".ts", ".tsx", ".js", ".mjs", ".md", ".yaml", ".yml", ".toml", ".json",
+EXT = "py"
+KEEP_EXT = {f".{EXT}", ".ts", ".tsx", ".js", ".mjs", ".md", ".yaml", ".yml", ".toml", ".json",
             ".sh", ".cmd", ".bat", ".html", ".css", ".vue"}
 pattern = re.compile(re.escape(old), re.IGNORECASE)
 

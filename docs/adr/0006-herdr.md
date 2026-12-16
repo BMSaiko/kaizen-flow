@@ -8,7 +8,7 @@
 ## Critérios
 | Critério | Avaliação |
 |---|---|
-| Scripts | `herdr_ops.py` (195, 7 menções a `subprocess`, 4 refs), `herdr_fake.py` (86), `herdr-e2e-multiprojeto.py` (111, 8), `herdr-spike-agent.py` (87, 6) |
+| Scripts | herdr_ops (195, 7 menções a `subprocess`, 4 refs), herdr_fake (86), herdr-e2e-multiprojeto (111, 8), herdr-spike-agent (87, 6) |
 | Subprocess / dependência de terminal | Total: único sítio que fala com a CLI `herdr` 0.9.5. |
 | Testabilidade | `herdr_ops`/`herdr_fake` com teste; os dois `herdr-*` são spikes/e2e sem teste. |
 | Ganho de latência | Cada chamada paga a CLI `herdr` (JSON sobre processo); o Python não é o gargalo. |

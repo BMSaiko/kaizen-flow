@@ -2,7 +2,7 @@
 
 **Estado:** aceite (2026-11-28), parcial por [ADR 0010](0010-remover-factory-orquestracao.md) (2026-11-30) · **Contexto:** SP `kaizenflow-rust-orquestracao-decisao-2026-11-27`, fecho do programa de migração por fronteira de processo.
 
-> `kf_term_orq.py` e o subcomando `kaizen term orq` foram removidos (ADR 0010). A decisão mantém-se para `kf_term_arranque.py`, `kf_term_limpar.py` e `kf_term_ls.py`.
+> kf_term_orq e o subcomando `kaizen term orq` foram removidos (ADR 0010). A decisão mantém-se para kf_term_arranque, kf_term_limpar e kf_term_ls.
 
 ## Decisão
 **Fica em Python** (estado `python` em `docs/rust-migracao.md`). Sem spike: nenhum critério dá ganho real. Revisitar só se mudar a premissa indicada em «Rever quando».
@@ -10,7 +10,7 @@
 ## Critérios
 | Critério | Avaliação |
 |---|---|
-| Scripts | `kf_term_arranque.py` (176), `kf_term_limpar.py` (257), `kf_term_ls.py` (114), `kf_term_orq.py` (166); 3+3+3+2 menções a `subprocess`, 1+0+4+1 refs, todos com teste |
+| Scripts | kf_term_arranque (176), kf_term_limpar (257), kf_term_ls (114), kf_term_orq (166); 3+3+3+2 menções a `subprocess`, 1+0+4+1 refs, todos com teste |
 | Subprocess / dependência de terminal | Alta: `kaizen term ...` (arranque, limpeza, listagem, ORQ) sobre `wez`/`herdr`. |
 | Testabilidade | Boa (todos com teste). |
 | Ganho de latência | Comandos interativos de operador, um por ação humana; ~100 ms do Python não se sentem. |

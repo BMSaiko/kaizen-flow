@@ -8,7 +8,7 @@
 ## Critérios
 | Critério | Avaliação |
 |---|---|
-| Scripts | `painel_backend.py` (549 loc, 23 menções a `subprocess`, 45 refs, com teste) |
+| Scripts | painel_backend (549 loc, 23 menções a `subprocess`, 45 refs, com teste) |
 | Subprocess / dependência de terminal | Alta: abre, lê e fecha painéis de `wezterm`, `tmux` e `herdr` por CLI. |
 | Testabilidade | Boa (`herdr_fake`, backends injetáveis), mas o contrato real é o dos multiplexers. |
 | Ganho de latência | Cada chamada gasta o tempo do multiplexer (dezenas de ms a s); o arranque do Python (~18 ms) é ruído. Interface `Backend` consumida in-process por `sp_fila_*` e `sp-handoff`: portar obrigaria a fronteira de processo no meio de um loop em Python. |

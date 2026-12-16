@@ -26,7 +26,7 @@ Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — era
 | `Notification` | `pergunta`, `pergunta=notification` |
 | `Stop` | `pergunta`, `pergunta=stop`; `done` se o SP já está em `sp/Done` |
 
-O slug vem de `KAIZEN_SLUG` ou do ramo `agent/<slug>` (casa por prefixo, o ramo vem truncado). Sem fila, JSON ilegível ou transição inválida: ignora e sai com 0, nunca bloqueia o painel. A escrita é atómica (crate `kf-disco`, Rust; o `sp_disco.py` foi portado e removido).
+O slug vem de `KAIZEN_SLUG` ou do ramo `agent/<slug>` (casa por prefixo, o ramo vem truncado). Sem fila, JSON ilegível ou transição inválida: ignora e sai com 0, nunca bloqueia o painel. A escrita é atómica (crate `kf-disco`, Rust; o sp_disco foi portado e removido).
 
 - Claude Code: `kaizen init` regista os três hooks (`adapters/claude`).
 - Outros harness: sem hooks equivalentes verificados; ligar `kf kf-painel-hook` ao evento de fim de turno e de notificação, com o mesmo JSON no stdin (`hook_event_name`), e usar `get-text` do WezTerm só como apoio.

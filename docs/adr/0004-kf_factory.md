@@ -10,7 +10,7 @@
 ## Critérios
 | Critério | Avaliação |
 |---|---|
-| Scripts | `kf_factory.py` (611 loc, 2 menções a `subprocess`, 1 ref, com teste) |
+| Scripts | kf_factory (611 loc, 2 menções a `subprocess`, 1 ref, com teste) |
 | Subprocess / dependência de terminal | Média: encadeia `sp-fila`, gates, `gh`/PR, merge e reflect; corre horas. |
 | Testabilidade | Boa (estado em JSON, passos injetáveis). |
 | Ganho de latência | Loop autónomo de horas; o arranque (~18 ms) é desprezável face a cada volta (minutos). |

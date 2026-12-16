@@ -14,18 +14,6 @@
  "bin/markers.js": {
   "eqeqeq": 1
  },
- "core/scripts/conftest.py": {
-  "PLR0913": 1
- },
- "core/scripts/ds_core.py": {
-  "PLR0911": 1
- },
- "core/scripts/handoff_pane.py": {
-  "PLR0913": 3
- },
- "core/scripts/painel_backend.py": {
-  "PLR0913": 1
- },
  "tests/cli-hardening.test.js": {
   "no-regex-spaces": 1,
   "no-unused-vars": 1

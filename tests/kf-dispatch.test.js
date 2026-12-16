@@ -15,7 +15,7 @@ test("binário presente -> rust por defeito", () => {
   assert.strictEqual(resolve("version", { KF_BIN: BIN }, sempre).via, "rust");
 });
 
-test("version sem binário -> missing, sem .py", () => {
+test("version sem binário -> missing, sem Python", () => {
   assert.deepStrictEqual(resolve("version", { KF_BIN: BIN }, nunca), { via: "missing" });
   assert.strictEqual(resolve("version", {}, nunca).via, "missing");
   assert.strictEqual(findBinary({}, nunca), null);

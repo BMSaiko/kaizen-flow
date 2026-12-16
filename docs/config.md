@@ -17,7 +17,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | Key | Default | Used by |
 |---|---|---|
 | `spRoot` | `knowledge/projects/kaizen` | `sp-*` scripts: stories live in `<spRoot>/<project>/sp/{TODO,Doing,Done}` |
-| `docsRoot` | `knowledge/projects` | `doc-list.py`, `doc-move.py` (DR/DP documents) |
+| `docsRoot` | `knowledge/projects` | doc-list, doc-move (DR/DP documents) |
 | `reportsDir` | `reports/usage` | `kaizen report` |
 | `sources` | `["claude", "codex"]` | `kaizen usage`, `kaizen report` |
 | `prices` | bundled prices file (`rust/kf-usage/prices.json`) | cost calculation |
@@ -118,9 +118,9 @@ Layout of the herdr backend (herdr is also picked by `auto`, before WezTerm and 
 
 Invalid values (non-integer or below 1, non-boolean) fall back to the defaults.
 
-The handoff (`handoff --spawn`) shares one herdr layer, `core/scripts/herdr_ops.py`: new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping).
+The handoff (`handoff --spawn`) shares one herdr layer, core/scripts/herdr_ops: new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping).
 
-End-to-end check of the herdr engine (isolated herdr session, 2 projects, 3 panes, cap and resume; never touches the default session): `python -I core/scripts/herdr-e2e-multiprojeto.py --isolado`.
+End-to-end check of the herdr engine (isolated herdr session, 2 projects, 3 panes, cap and resume; never touches the default session): `python -I core/scripts/herdr-e2e-multiprojeto --isolado`.
 
 ## Quality profile (`qualidade`)
 

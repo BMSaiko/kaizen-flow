@@ -1,6 +1,6 @@
 # Error log
 
-Every failure of an `sp-*.py` script (an exception or a non-zero exit code) is appended as one JSON line, so recurring errors become visible.
+Every failure of an sp-* script (an exception or a non-zero exit code) is appended as one JSON line, so recurring errors become visible.
 
 - **Module:** `rust/kf-sp/src/kf_errlog.rs` (crate `kf-sp`); tests therein.
 - **Location:** `$KF_ERRLOG`, else `%LOCALAPPDATA%\kaizen-flow\errors.jsonl`, else `~/.kaizen-flow/errors.jsonl`. Outside git.
@@ -10,7 +10,7 @@ Every failure of an `sp-*.py` script (an exception or a non-zero exit code) is a
 - **Best effort:** a failed write never breaks the script; message, stdout and exit code are unchanged.
 - **Unexpected exception:** printed in the error format below as `EC-010` with rc 1 and no stack trace; `KF_DEBUG=1` or `--debug` re-raises it (full stack).
 
-Wire a Rust command with `kf_errlog::wrap` (crate `kf-sp`); the Python wiring (`kf_errlog.executar`) went with the removed `.py` scripts.
+Wire a Rust command with `kf_errlog::wrap` (crate `kf-sp`); the Python wiring (`kf_errlog.executar`) went with the removed Python scripts.
 
 ## Phase checkpoint and journal
 

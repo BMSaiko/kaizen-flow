@@ -1,6 +1,6 @@
 # Spike F1 — `herdr agent start/prompt/wait` (herdr 0.9.5)
 
-Script: `core/scripts/herdr-spike-agent.py` (sessão isolada `--session`, servidor headless `herdr --session S server`, `server stop` + `session delete` no fim). Todas as saídas abaixo são reais (claude 2.1.330, `--model haiku`).
+Script: core/scripts/herdr-spike-agent (sessão isolada `--session`, servidor headless `herdr --session S server`, `server stop` + `session delete` no fim). Todas as saídas abaixo são reais (claude 2.1.330, `--model haiku`).
 
 ## Contrato JSON (para o `herdr_ops` do F2)
 Todas as respostas: `{"id":"cli:<grupo>:<acao>","result":{...}}` ou `{"id":...,"error":{"code","message"}}` (rc 1; `error` pode vir em stdout ou stderr).

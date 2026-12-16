@@ -25,8 +25,8 @@
 - **Painéis paralelos (`painel_backend`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
 - **Painéis interativos (`sp-autor`, `sp-revisor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
 - **Hooks de painel (`kf kf-painel-hook` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
-- **`handoff_pane.py` (escrita via WezTerm/tmux)**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
-- **`ask-guard.py` / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.
+- **handoff_pane (escrita via WezTerm/tmux)**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
+- **ask-guard / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.
 - **`kf context-guard` bloqueante**: em pi só avisa e faz steer do handoff, não bloqueia fim de turno.
 
 ## Profile

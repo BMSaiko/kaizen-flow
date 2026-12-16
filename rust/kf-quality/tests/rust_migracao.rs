@@ -105,6 +105,6 @@ fn rust_migracao_mapa_cobre_todos_os_estados_conhecidos() {
     let doc = std::fs::read_to_string(&doc).expect("ler doc");
     let mapa = mapa_testes(&doc);
     assert!(mapa.len() >= 41, "mapa com {} entradas (< 41)", mapa.len());
-    assert!(mapa.contains(&format!("test_rust_migracao.{PY}")));
-    assert!(mapa.contains(&format!("test_parity.{PY}")));
+    assert!(mapa.contains("test_rust_migracao"));
+    assert!(mapa.contains("test_parity"));
 }

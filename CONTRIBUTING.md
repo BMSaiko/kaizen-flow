@@ -59,24 +59,24 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 
 - `bin/kaizen.js` only routes; each command lives in `bin/commands/<name>.js` (`adapters`, `audit`, `demo`, `doctor`, `ds`, `erros`, `init`, `status`, `term`); the rest goes to the `kf` binary.
 - `adapters/` renders the core per harness (`claude`, `codex`, `agents-md`); the last two share `agentsAdapter()` in `adapters/util.js`.
-- `core/scripts/` is zero `.py` (python-zero): everything lives in the Rust crates under `rust/`; frontmatter, `relocate` and the SP reads live in the `kf engine` CLI. No module is above 300 lines.
+- `core/scripts/` is zero-Python (python-zero): everything lives in the Rust crates under `rust/`; frontmatter, `relocate` and the SP reads live in the `kf engine` CLI. No module is above 300 lines.
 - Dead imports and exports were removed; public behaviour (CLI, commands, skills) is unchanged.
-- Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): edit the SVG files directly (the old generator `build-diagrams.py` was removed).
+- Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): edit the SVG files directly (the old generator build-diagrams was removed).
 
-### Before / after the cleanup (non-test `.py`/`.js`)
+### Before / after the cleanup (non-test Python/`.js`)
 
 | | before (`main`) | after |
 |---|---|---|
 | files | 38 | 52 |
 | lines | 9722 | 10206 |
-| `sp-handoff.py` | 549 | 162 |
+| sp-handoff | 549 | 162 |
 | `bin/kaizen.js` | 268 | 37 |
 
 Lines grew because the monoliths became small modules and new tests went in; the gain is in module size and shared helpers, not total lines.
 
-## Zero `.py` (python-zero concluído)
+## Zero-Python (python-zero concluído)
 
-A migração para Rust acabou: não há nenhum `.py` no repo. A política e o histórico vivem em [docs/rust-migracao.md](docs/rust-migracao.md); a guarda `kf-quality::rust_migracao` falha com qualquer `.py` novo. Todo o código novo do kf é Rust (`rust/`), com contrato em `docs/contratos-orquestracao.md` para orquestração.
+A migração para Rust acabou: não há nenhum script Python no repo. A política e o histórico vivem em [docs/rust-migracao.md](docs/rust-migracao.md); a guarda `kf-quality::rust_migracao` falha com qualquer script Python novo. Todo o código novo do kf é Rust (`rust/`), com contrato em `docs/contratos-orquestracao.md` para orquestração.
 
 ## Branch protection (ação do maintainer)
 

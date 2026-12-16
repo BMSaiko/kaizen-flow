@@ -1,6 +1,6 @@
 # Michi: pitfalls
 
-Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, números) está no arquivo de incidentes do vault (`knowledge/infra/reference/michi-incidentes.md`), fora do pacote. A numeração é estável: `reflect-promocao.py` acrescenta a partir da última.
+Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, números) está no arquivo de incidentes do vault (`knowledge/infra/reference/michi-incidentes.md`), fora do pacote. A numeração é estável: `reflect-promocao` acrescenta a partir da última.
 
 ## 1. Tratar `/michi` como one-shot
 

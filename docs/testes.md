@@ -5,7 +5,7 @@
 1. JS: `node --test tests/*.test.js`
 2. Python: `python -m pytest -q tests core/scripts` (pytest tem de estar instalado; sem ele o comando falha com mensagem clara)
 
-Os testes usam `tmp_path`; nenhum escreve no repo (a cache de `sp-gates` é redirecionada em `test_sp_gates.py`).
+Os testes usam `tmp_path`; nenhum escreve no repo (a cache de `sp-gates` é redirecionada em test_sp_gates).
 
 ## Deteção no `init` (projeto-alvo)
 
@@ -23,7 +23,7 @@ Os testes usam `tmp_path`; nenhum escreve no repo (a cache de `sp-gates` é redi
 | 3 | sem `test.cmd`: nada corre, fica um aviso no SP e o michi pergunta ao utilizador |
 | 4 | `max_tentativas` falhas seguidas com `gate-falha` em `parar_se`: parar e escalar |
 
-Só corre comandos vindos da config. Coberto por `core/scripts/test_sp_gates.py` (sucesso, falha, comando em falta, timeout, comando proibido, registo no SP com CRLF, limites).
+Só corre comandos vindos da config. Coberto por core/scripts/test_sp_gates (sucesso, falha, comando em falta, timeout, comando proibido, registo no SP com CRLF, limites).
 
 ## CI
 
@@ -68,7 +68,7 @@ Correr só estes: `node --test tests/e2e-use-cases.test.js` (cerca de 15 s); um 
 
 ## `kaizen quality` e branch protection
 
-`kaizen quality` (`core/scripts/kf_quality.py`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (com cobertura e limiares de `package.json`), protegidos e cobertura-diff; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. A matriz `test` (Windows/Linux/macOS, Node 18/22, Python 3.10/3.13) continua a correr só os testes.
+`kaizen quality` (core/scripts/kf_quality) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (com cobertura e limiares de `package.json`), protegidos e cobertura-diff; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. A matriz `test` (Windows/Linux/macOS, Node 18/22, Python 3.10/3.13) continua a correr só os testes.
 
 Branch protection do `main` (GitHub: Settings → Branches → regra para `main`), sem `--admin`:
 - «Require status checks to pass before merging» + «Require branches to be up to date», com os checks `quality` e a matriz `test / test (...)`;
@@ -78,7 +78,7 @@ Com a regra ativa, o merge só é possível com `quality` verde: `kf pr-fechar` 
 
 ## Cobertura do diff
 
-O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobertura-diff --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `kf auditar added-lines`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage.py ou `coverage/python.xml` do CI) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam. Não altera os limiares globais.
+O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobertura-diff --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `kf auditar added-lines`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage ou `coverage/python.xml` do CI) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam. Não altera os limiares globais.
 
 ## Tipos e complexidade (ratchet)
 
@@ -86,7 +86,7 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobe
 
 ## Testes de falha e propriedades
 
-- Fixtures de injeção em `core/scripts/conftest.py`: `relogio` e `tempo_falso` (relógio controlado), `falha_replace` (`os.replace` falha N vezes e depois passa); cada uma tem teste-sentinela.
+- Fixtures de injeção em core/scripts/conftest: `relogio` e `tempo_falso` (relógio controlado), `falha_replace` (`os.replace` falha N vezes e depois passa); cada uma tem teste-sentinela.
 - Propriedades Hypothesis (checkpoint/journal, estado corrompido, locks) portadas para `kf-sp` (cargo, bytes arbitrários e truncagens); contraexemplo = bug: correção mínima no módulo dono + EC no catálogo.
 - Fault injection (sinais, disco cheio, quarentena, cauda truncada, `.rec` morto, unlink preso, heartbeat) e medições de checkpoint/pré-voo portadas para `kf-sp` (cargo).
 - Nome do teste com o EC que garante (`test_ec_NNN_...`); confirmar o ID no catálogo antes de o escrever.
@@ -99,7 +99,7 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobe
 npm test                          # JS + Python
 KAIZEN_COVERAGE=1 npm test        # com cobertura (pytest-cov instalado)
 node bin/kaizen.js audit .        # padrões proibidos
-python -m pytest core/scripts/test_sp_gates.py -q   # só a fase de testes
+python -m pytest core/scripts/test_sp_gates -q   # só a fase de testes
 ```
 
 ## Cobertura de `core/scripts`
@@ -108,12 +108,12 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 
 | Script | Situação |
 |---|---|
-| `doc-list.py` | `test_doc_list.py` |
-| `handoff_pane.py` | `test_handoff_pane.py` (argv, backend, prompt; sem painéis reais) |
-| `handoff_spawn.py` | `test_handoff_spawn.py` (`run`/`sleep` falsos; só primitivas de painel — o `spawn` de SPs é coberto por `rust/kf-vault/src/cmd/handoff_spawn.rs`) |
-| `handoff_pane.py` (socket) | `test_handoff_socket.py` (socket do WezTerm morto, painel inexistente; `run` injetado) |
-| `context-guard.py` | hook do vault; o teste (`test_context_guard.py`; a caracterização em K é `test_context_guard_carac.py`) fica no vault porque afirma textos em português |
+| doc-list | test_doc_list |
+| handoff_pane | test_handoff_pane (argv, backend, prompt; sem painéis reais) |
+| handoff_spawn | test_handoff_spawn (`run`/`sleep` falsos; só primitivas de painel — o `spawn` de SPs é coberto por `rust/kf-vault/src/cmd/handoff_spawn.rs`) |
+| handoff_pane (socket) | test_handoff_socket (socket do WezTerm morto, painel inexistente; `run` injetado) |
+| context-guard | hook do vault; o teste (test_context_guard; a caracterização em K é test_context_guard_carac) fica no vault porque afirma textos em português |
 
 ## Gates de design (`ui: sim`)
 
-`core/scripts/test_ds_gates.py` cobre `ds-lint` (literal detetado, token aceite, ignorados) e `ds-verify` com um browser falso injetado (`runner`): baselines, diff acima do limiar, violações axe, rc 3 sem browser, relatório e registo no SP. Nenhum teste precisa de Playwright nem de rede.
+core/scripts/test_ds_gates cobre `ds-lint` (literal detetado, token aceite, ignorados) e `ds-verify` com um browser falso injetado (`runner`): baselines, diff acima do limiar, violações axe, rc 3 sem browser, relatório e registo no SP. Nenhum teste precisa de Playwright nem de rede.

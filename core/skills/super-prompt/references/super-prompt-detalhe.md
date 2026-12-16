@@ -10,8 +10,8 @@
 | `--commit`, `--push`, `--pr auto\|pergunta\|nunca` | `commit:`/`push:`/`pr:` | sem `--permissoes`: defeito por destino (`michi-modo-auto.md` §Autorizações do SP); flag para `pergunta` |
 | `--restricoes "<texto>"` | `restricoes:` | pastas intocáveis, repos, ações externas |
 | `--perfil cauteloso\|normal\|autonomo` + `--max-tentativas/--max-requests/--parar-se` | perfil e limites | recomendado `normal`; `autonomo` só com gates (`michi/references/michi-perfis.md`) |
-| `--escopo a/**,b.py`, `--fora-de-escopo x/**` | `escopo:`/`fora_de_escopo:` | derivar de «Relevant files»; sem `escopo` o hook não guarda nada |
-| `--gate "<cmd>"` (repetível), `--prova "<cmd>"` | `gates:` (um `- cmd:` por gate), `prova:` | «Como se verifica que está certo?»; propor gates do projeto (`npm test`/`vitest`/lint/build; `scripts/test_*.py`) e confirmar |
+| `--escopo a/**,b.txt`, `--fora-de-escopo x/**` | `escopo:`/`fora_de_escopo:` | derivar de «Relevant files»; sem `escopo` o hook não guarda nada |
+| `--gate "<cmd>"` (repetível), `--prova "<cmd>"` | `gates:` (um `- cmd:` por gate), `prova:` | «Como se verifica que está certo?»; propor gates do projeto (`npm test`/`vitest`/lint/build; `scripts/test_*`) e confirmar |
 | `--permitir "<cmd>"` (repetível) | comandos pré-aprovados | `michi-modo-auto.md` §Autorizações do SP |
 | `--decisao "<texto>"` (repetível) | `## Decisões` | decisões do grill, uma por flag |
 | `--parent <slug>`, `--depends-on <slug> ...` | `parent:`/`depends_on:` | só em SP filho |

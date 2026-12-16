@@ -22,7 +22,7 @@ Known limit: the Codex parser follows the rollout format (`event_msg` / `token_c
 {"orcamento": {"spUsd": 10, "diaUsd": 50, "falhasSeguidas": 3}}
 ```
 
-Legacy configuration contract. The key is still parsed and normalised (`kaizen_config.orcamento()` in Python, `orcamento` in the `kf-config` crate) and has **no consumer**: the autonomous queue and its brake (`core/scripts/kf_orcamento.py`) were removed in [ADR 0010](adr/0010-remover-factory-orquestracao.md). Without the key nothing changes; with it, nothing happens either.
+Legacy configuration contract. The key is still parsed and normalised (`kaizen_config.orcamento()` in Python, `orcamento` in the `kf-config` crate) and has **no consumer**: the autonomous queue and its brake (core/scripts/kf_orcamento) were removed in [ADR 0010](adr/0010-remover-factory-orquestracao.md). Without the key nothing changes; with it, nothing happens either.
 
 Ceilings as they were read, for any future consumer: `spUsd` — cost of the SP that just closed (from `sp-metricas`, when available); `diaUsd` — API-equivalent cost of today's Claude Code transcripts (`kf usage`); `falhasSeguidas` — consecutive SPs that did not reach Done. Each ceiling is optional (`spUsd`, `diaUsd` > 0; `falhasSeguidas` integer >= 1, default 3).
 

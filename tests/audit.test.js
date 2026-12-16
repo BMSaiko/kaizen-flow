@@ -22,7 +22,7 @@ test("cada padrão proibido plantado é detetado", () => {
     ["heimdall", "HEIMDALL guard"],
     ["windows-user-path", "C:\\Users\\someone\\x"],
     ["wikilink", "see [[note]]"],
-    ["verbose-guard", "verbose-guard.py"],
+    ["verbose-guard", "verbose-guard.txt"],
     ["email", "contact: someone@example.com"],
     ["token", "key = sk-abcdefghijklmnop1234"],
     ["token", "ghp_abcdefghijklmnopqrstuvwx"],

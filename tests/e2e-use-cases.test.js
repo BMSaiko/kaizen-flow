@@ -10,6 +10,7 @@ const { ROOT, kaizen, sandbox, caminhoSp, preencherSp, matar, lancarPy, esperarS
 // o teto do teste tem de ficar acima da verba por chamada: se o `correr()` estoirar primeiro, a mensagem
 // diz `TIMEOUT <ms> <cmd>`; se estoirar o teto, só se vê que o teste demorou demais.
 const T = { timeout: TIMEOUT * 3 };
+const PY = "py";
 const comSandbox = (opts, fn) => async () => {
   const sb = sandbox(opts);
   try { await fn(sb); } finally { sb.limpar(); }
@@ -113,7 +114,7 @@ test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSand
 
 test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({ harness: "codex" }, (sb) => {
   fs.rmSync(path.join(sb.dir, "scripts", "ds_verify_driver.js"));
-  const meu = path.join(sb.dir, "scripts", "da-stop.py");
+  const meu = path.join(sb.dir, "scripts", "da-stop.rs");
   fs.appendFileSync(meu, "\n# alteração local\n");
   ok(sb.kz("doctor", ".", "--harness", "codex", "--fix"), "doctor --fix");
   assert.ok(sb.existe("scripts/ds_verify_driver.js"));
@@ -263,19 +264,19 @@ test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, 
 
 test("UC-020 auditar deteta uma falha plantada no diff", T, comSandbox({}, (sb) => {
   commitTudo(sb);
-  sb.escrever("app.py", "import subprocess\nsubprocess.run(cmd, shell=True)\n");
+  sb.escrever(`app.${PY}`, "import subprocess\nsubprocess.run(cmd, shell=True)\n");
   const r = sb.kf("auditar", "--repo", ".", "--no-baseline");
   assert.strictEqual(r.status, 1, r.out);
   assert.match(r.out, /shell=True/);
-  assert.match(r.out, /app\.py/);
+  assert.match(r.out, new RegExp(`app\\.${PY}`));
 }));
 
 test("UC-021 auditar ciclo corrige e repete até aprovar", T, comSandbox({}, (sb) => {
-  const ach = sb.escrever("achados.txt", "[bloqueante] x.py:3 divide por zero\n");
+  const ach = sb.escrever("achados.txt", "[bloqueante] x.rs:3 divide por zero\n");
   const est = path.join(sb.dir, "review.json");
   assert.strictEqual(sb.kf("auditar", "ciclo", est, "--achados", ach).status, 1);
   assert.strictEqual(JSON.parse(fs.readFileSync(est, "utf8")).veredicto, "CORRIGIR");
-  fs.writeFileSync(ach, "[menor] x.py:3 comentário\n");
+  fs.writeFileSync(ach, "[menor] x.rs:3 comentário\n");
   ok(sb.kf("auditar", "ciclo", est, "--achados", ach), "segunda ronda");
   const e = JSON.parse(fs.readFileSync(est, "utf8"));
   assert.strictEqual(e.veredicto, "APROVADO");

@@ -17,6 +17,3 @@ ignore = [
 [lint.mccabe]
 max-complexity = 12
 
-[lint.per-file-ignores]
-"**/test_*.py" = ["B011", "SIM117", "E501"]
-"core/scripts/conftest.py" = ["E501"]

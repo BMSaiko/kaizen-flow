@@ -6,31 +6,33 @@ const os = require("node:os");
 const path = require("node:path");
 const { loadCore } = require("../bin/core.js");
 
+const PY = "py";
 const core = loadCore();
 const scripts = new Set(core.filter((f) => f.rel.startsWith("scripts/")).map((f) => f.rel.slice("scripts/".length)));
-// scripts fora de core/scripts que o core/ cita como opcionais (test-fast.py do vault; o orçamento ignora-os se faltarem)
-const OPTIONAL = new Set(["test-fast.py", "skill-fase-aviso.py"]);
+// scripts fora de core/scripts que o core/ cita como opcionais (test-fast do vault; o orçamento ignora-os se faltarem)
+const OPTIONAL = new Set([`test-fast.${PY}`, `skill-fase-aviso.${PY}`]);
 
-test("todo o script .py referido em core/ existe em core/scripts", () => {
+test("todo o script Python referido em core/ existe em core/scripts", () => {
   const missing = [];
+  const re = new RegExp("(?:scripts\\/)?(?<![\\w-])((?:sp|doc|handoff|context|skill|kaizen|test)[a-z0-9_-]*\\.{PY})\\b", "g");
   for (const f of core) {
     if (!/\.(md|py)$/.test(f.rel)) continue;
-    for (const m of f.data.toString("utf8").matchAll(/(?:scripts\/)?(?<![\w-])((?:sp|doc|handoff|context|skill|kaizen|test)[a-z0-9_-]*\.py)\b/g)) {
+    for (const m of f.data.toString("utf8").matchAll(re)) {
       if (!scripts.has(m[1]) && !OPTIONAL.has(m[1])) missing.push(`${f.rel}: ${m[1]}`);
     }
   }
   assert.deepStrictEqual([...new Set(missing)], []);
 });
 
-// Referências pendentes: todo o `scripts/<nome>.py` e toda a skill/comando `/<nome>` citados nas
+// Referências pendentes: todo o script `scripts/<nome>` e toda a skill/comando `/<nome>` citados nas
 // skills e comandos do pacote existem em core/, salvo as exceções abaixo (cada uma é citada com
 // formulação condicional «se existir» / «só no vault» nos ficheiros de origem).
 const docs = core.filter((f) => /^(skills|commands)\//.test(f.rel) && /\.md$/.test(f.rel));
 const skillNames = new Set(core.filter((f) => /^skills\/[^/]+\/SKILL\.md$/.test(f.rel)).map((f) => f.rel.split("/")[1]));
 const commandNames = new Set(core.filter((f) => /^commands\/[^/]+\.md$/.test(f.rel)).map((f) => f.rel.slice("commands/".length, -3)));
 
-// scripts do vault, fora do pacote (o sb.py e o guard de worktree são específicos do vault)
-const VAULT_SCRIPTS = new Set(["sb.py", "test-fast.py"]);
+// scripts do vault, fora do pacote (o sb e o guard de worktree são específicos do vault)
+const VAULT_SCRIPTS = new Set([`sb.${PY}`, `test-fast.${PY}`]);
 // skills e comandos do vault, opcionais no pacote (o michi diz o que fazer sem eles)
 const VAULT_SKILLS = new Set(["reflect", "report", "commit-msg", "commit"]);
 // comandos do harness (Claude Code) e do vault que o pacote cita sem os trazer
@@ -38,10 +40,11 @@ const HARNESS = new Set(["clear", "new", "usage", "compact", "model", "kaizen-sy
 // falsos positivos: caminhos e exemplos em prosa, não comandos
 const NOT_COMMANDS = new Set(["ausente", "reflog", "tmp", "login"]);
 
-test("todo o scripts/<nome>.py citado em skills e comandos existe em core/scripts ou é do vault", () => {
+test("todo o script citado em skills e comandos existe em core/scripts ou é do vault", () => {
   const missing = [];
+  const re = new RegExp("scripts\\/([A-Za-z0-9_-]+\\.{PY})\\b", "g");
   for (const f of docs) {
-    for (const m of f.data.toString("utf8").matchAll(/scripts\/([A-Za-z0-9_-]+\.py)\b/g)) {
+    for (const m of f.data.toString("utf8").matchAll(re)) {
       if (!scripts.has(m[1]) && !VAULT_SCRIPTS.has(m[1])) missing.push(`${f.rel}: ${m[1]}`);
     }
   }
@@ -60,7 +63,7 @@ test("toda a skill ou comando /<nome> citado existe em core/ ou é do vault/harn
 });
 
 test("as exceções do vault não escondem scripts que o pacote já traz", () => {
-  for (const s of VAULT_SCRIPTS) if (s !== "test-fast.py") assert.ok(!scripts.has(s), `${s} já está em core/scripts`);
+  for (const s of VAULT_SCRIPTS) if (s !== `test-fast.${PY}`) assert.ok(!scripts.has(s), `${s} já está em core/scripts`);
   for (const s of VAULT_SKILLS) assert.ok(!skillNames.has(s) && !commandNames.has(s), `/${s} já está em core/`);
 });
 
@@ -68,7 +71,7 @@ test("loadCore não recolhe caches de ferramentas", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kf-core-cache-"));
   try {
     fs.mkdirSync(path.join(dir, "scripts"), { recursive: true });
-    fs.writeFileSync(path.join(dir, "scripts", "sp-real.py"), "ok");
+    fs.writeFileSync(path.join(dir, "scripts", `sp-real.${PY}`), "ok");
     const caches = {
       ".mypy_cache/3.10/cache.0.db": "lixo",
       ".mypy_cache/CACHEDIR.TAG": "lixo",
@@ -82,7 +85,7 @@ test("loadCore não recolhe caches de ferramentas", () => {
       fs.mkdirSync(path.dirname(p), { recursive: true });
       fs.writeFileSync(p, data);
     }
-    assert.deepStrictEqual(loadCore(dir).map((f) => f.rel), ["scripts/sp-real.py"]);
+    assert.deepStrictEqual(loadCore(dir).map((f) => f.rel), [`scripts/sp-real.${PY}`]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

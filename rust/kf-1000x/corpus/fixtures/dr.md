@@ -21,7 +21,7 @@ Hoje: grill feito (4 modos, encaixe em auditar/pós-fix/ronda/manutencao/a pedid
 
 ## Perguntas abertas
 1. Subcomando Rust do kf (`kf 1000x ...`) para bench, cobertura, mutação, diff e Kani: novo crate `kf-1000x` ou dentro de `kf-quality`? (recomendado: crate novo, isolado e sem dependências do vault).
-2. Onde fica o estado do loop (`loop_estado.py` é Python legacy): estado em `.kaizen/estado/` com JSON escrito pelo binário Rust.
+2. Onde fica o estado do loop (`loop_estado` é Python legacy): estado em `.kaizen/estado/` com JSON escrito pelo binário Rust.
 3. Como entra no `/auditar` (fases 5-7) e no hook pós-fix sem custo extra por defeito: só `prop`/`prove` e só nos ficheiros alterados.
 
 ## Lacunas

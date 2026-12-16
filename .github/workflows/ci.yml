@@ -93,7 +93,7 @@ jobs:
           name: coverage
           path: coverage/
   rust:
-    # workspace rust/: test + clippy + fmt (política zero .py; migração concluída)
+    # workspace rust/: test + clippy + fmt (política zero-Python; migração concluída)
     strategy:
       fail-fast: false
       matrix:

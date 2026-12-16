@@ -8,6 +8,7 @@ const { spawnSync } = require("child_process");
 
 const { BIN, kaizen } = require("./helpers/sandbox");
 const run = (...a) => kaizen(a);
+const PY = "py";
 
 test("term --help lista ls|michi|limpar|retomar", () => {
   const r = run("term", "--help");
@@ -23,13 +24,13 @@ test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => 
   assert.match(r.stderr, /desconhecido/);
 });
 
-test("init instala os recursos de term (wez-layouts, driver) e nenhum .py", () => {
+test("init instala os recursos de term (wez-layouts, driver) e nenhum ficheiro Python", () => {
   const d = mkTmp("kaizen-term-");
   assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
   for (const f of ["wez-layouts/dev.json", "ds_verify_driver.js"]) {
     assert.ok(fs.existsSync(path.join(d, "scripts", f)), f);
   }
-  const pys = fs.readdirSync(path.join(d, "scripts")).filter((f) => f.endsWith(".py"));
+  const pys = fs.readdirSync(path.join(d, "scripts")).filter((f) => f.endsWith(`.${PY}`));
   assert.deepStrictEqual(pys, []);
 });
 

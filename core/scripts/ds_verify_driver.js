@@ -1,5 +1,5 @@
 "use strict";
-// Driver do ds-verify.py: corre no projeto-alvo (cwd), usa o `playwright` e o `@axe-core/playwright` DELE.
+// Driver do ds-verify: corre no projeto-alvo (cwd), usa o `playwright` e o `@axe-core/playwright` DELE.
 // stdin: JSON {url, rotas, breakpoints, destino, slugs}; stdout (última linha): JSON {violacoes, screenshots} ou {semBrowser, motivo}.
 const path = require("path");
 const fs = require("fs");
