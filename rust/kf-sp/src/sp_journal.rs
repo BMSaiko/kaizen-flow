@@ -271,7 +271,7 @@ pub fn begin_com(
     idempotent: bool,
     sp: Option<&Path>,
 ) -> Result<(), String> {
-    let phase = phase.to_lowercase();
+    let phase = crate::fases::normalise_phase(phase);
     let michi = match sp {
         Some(p) => crate::fases::michi_em_arquivo(p),
         None => crate::fases::michi_do_sp(slug),
@@ -285,19 +285,19 @@ pub fn begin_com(
 }
 
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    let phase = phase.to_lowercase();
+    let phase = crate::fases::normalise_phase(phase);
     append(root, slug, &phase, step, "fim", true, None)?;
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn reverted(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    let phase = phase.to_lowercase();
+    let phase = crate::fases::normalise_phase(phase);
     append(root, slug, &phase, step, "revertido", true, None)?;
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> Result<(), String> {
-    let phase = phase.to_lowercase();
+    let phase = crate::fases::normalise_phase(phase);
     if !crate::fases::CANONICAL.contains(&phase.as_str()) {
         return Err(format!(
             "fase '{phase}' não é canónica; fases válidas: {}",

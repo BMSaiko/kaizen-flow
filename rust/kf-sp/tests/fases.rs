@@ -487,3 +487,26 @@ fn order_error_sugere_skip_sem_passo() {
     let err = order_error(&d, "s", "default", "grill").unwrap();
     assert!(!err.contains("--passo"), "{err}");
 }
+
+#[test]
+fn fase_com_passo_aberto_antes_de_fim_de_outro_falta() {
+    let d = tmp("aberto-antes");
+    let root = d.to_string_lossy().into_owned();
+    skip_all_before(&d, "s", "da");
+    begin(&d, "s", "da", "p1", true).unwrap();
+    begin(&d, "s", "da", "p2", true).unwrap();
+    finish(&d, "s", "da", "p1").unwrap();
+    let falta = missing(&d, "s", "default");
+    assert!(falta.contains(&"da".to_string()), "{falta:?}");
+    let (_, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
+    assert_ne!(rc, 0);
+}
+
+#[test]
+fn freeform_mantem_caixa_original() {
+    let d = tmp("freeform-caixa");
+    begin(&d, "s", "MinhaFase", "p1", true).unwrap();
+    let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
+    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    assert_eq!(line["fase"], "MinhaFase");
+}

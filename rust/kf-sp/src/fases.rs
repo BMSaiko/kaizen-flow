@@ -49,51 +49,75 @@ pub fn michi_de_texto(text: &str) -> String {
     "default".to_string()
 }
 
+pub fn normalise_phase(phase: &str) -> String {
+    let lower = phase.to_lowercase();
+    if CANONICAL.contains(&lower.as_str()) {
+        lower
+    } else {
+        phase.to_string()
+    }
+}
+
 pub fn michi_do_sp(slug: &str) -> String {
-    crate::sp_resolve::central_sps()
-        .iter()
-        .find(|s| s.slug == slug)
-        .and_then(|s| std::fs::read_to_string(&s.path).ok())
-        .map(|t| michi_de_texto(&t))
-        .unwrap_or_else(|| "default".to_string())
+    let sps = crate::sp_resolve::central_sps();
+    let sp = sps.iter().find(|s| s.slug == slug);
+    match sp {
+        Some(s) => match std::fs::read_to_string(&s.path) {
+            Ok(t) => michi_de_texto(&t),
+            Err(e) => {
+                eprintln!(
+                    "aviso: SP '{}' ilegível ({e}); a usar michi 'default'",
+                    s.path.display()
+                );
+                "default".to_string()
+            }
+        },
+        None => "default".to_string(),
+    }
 }
 
 pub fn michi_em_arquivo(path: &Path) -> String {
-    std::fs::read_to_string(path)
-        .map(|t| michi_de_texto(&t))
-        .unwrap_or_else(|_| "default".to_string())
+    match std::fs::read_to_string(path) {
+        Ok(t) => michi_de_texto(&t),
+        Err(e) => {
+            if path.exists() {
+                eprintln!(
+                    "aviso: ficheiro '{}' ilegível ({e}); a usar michi 'default'",
+                    path.display()
+                );
+            }
+            "default".to_string()
+        }
+    }
 }
 
 fn satisfied(events: &[Event]) -> HashSet<String> {
     let mut last: HashMap<(String, String), (String, usize)> = HashMap::new();
-    let mut close: HashMap<String, usize> = HashMap::new();
+    let mut skip_at: HashMap<String, usize> = HashMap::new();
     for (i, e) in events.iter().enumerate() {
         let fase = e.phase.to_lowercase();
         last.insert((fase.clone(), e.step.clone()), (e.event.clone(), i));
-        if e.event == "fim" || e.event == "skip" {
-            close.insert(fase, i);
+        if e.event == "skip" {
+            skip_at.entry(fase).and_modify(|m| *m = (*m).max(i)).or_insert(i);
         }
     }
     let mut done: HashSet<String> = HashSet::new();
-    let mut blocked: HashSet<String> = HashSet::new();
+    let mut open: HashSet<String> = HashSet::new();
     for ((fase, _), (ev, idx)) in &last {
         match ev.as_str() {
             "fim" | "skip" => {
                 done.insert(fase.clone());
             }
             "inicio" => {
-                let blocks = match close.get(fase) {
-                    None => true,
-                    Some(ci) => *idx > *ci,
-                };
-                if blocks {
-                    blocked.insert(fase.clone());
+                let closed_by_skip = skip_at.get(fase).is_some_and(|si| *si > *idx);
+                if !closed_by_skip {
+                    open.insert(fase.clone());
                 }
             }
             _ => {}
         }
     }
-    done.difference(&blocked).cloned().collect()
+    done.difference(&open).cloned().collect()
 }
 
 pub fn journals_para(root: &Path, extra: Option<&Path>, slug: &str) -> Vec<PathBuf> {
