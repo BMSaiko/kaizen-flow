@@ -237,6 +237,83 @@ fn sp_gates_modos_cli_resolves_slug_and_reports_errors() {
 }
 
 #[test]
+fn sp_gates_resolves_worktree_for_slug_before_main_checkout() {
+    let central = kf_test::env_guard::CentralRoot::new("gates-wt");
+    let d = tmp("wt");
+    let code = d.join("code");
+    let repo = code.join("p");
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            ok.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.email", "t@t"]);
+    git(&["config", "user.name", "t"]);
+    std::fs::write(repo.join("a.txt"), "1").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-qm", "init"]);
+    let wt = code.join("code-wt").join("p-my-slug");
+    std::fs::create_dir_all(wt.parent().unwrap()).unwrap();
+    git(&[
+        "worktree",
+        "add",
+        "-b",
+        "agent/my-slug",
+        wt.to_str().unwrap(),
+        "HEAD",
+    ]);
+
+    let sp_dir = central.join("p/Doing");
+    std::fs::create_dir_all(&sp_dir).unwrap();
+    let where_wt = d.join("where-wt.txt");
+    let where_main = d.join("where-main.txt");
+    let sp_md = |slug: &str, cmd: &str| {
+        format!("---\nstatus: Doing\nslug: {slug}\nproject: p\ngates:\n  - cmd: {cmd}\n---\nx\n")
+    };
+    std::fs::write(
+        sp_dir.join("my-slug.md"),
+        sp_md("my-slug", &format!("pwd > {}", where_wt.display())),
+    )
+    .unwrap();
+    std::fs::write(
+        sp_dir.join("other-slug.md"),
+        sp_md("other-slug", &format!("pwd > {}", where_main.display())),
+    )
+    .unwrap();
+
+    let prev_code = std::env::var_os("SB_CODE_ROOT");
+    std::env::set_var("SB_CODE_ROOT", &code);
+    let cache = d.join("c.json");
+    let roots = [d.clone()];
+    let run = |slug: &str| {
+        let args = vec![slug.to_string(), "--full".to_string()];
+        let (out, _, rc) = run_in(&args, &roots, &cache);
+        assert_eq!(rc, 0, "{out}");
+    };
+    run("my-slug");
+    run("other-slug");
+    match prev_code {
+        Some(v) => std::env::set_var("SB_CODE_ROOT", v),
+        None => std::env::remove_var("SB_CODE_ROOT"),
+    }
+    let got_wt = std::fs::read_to_string(&where_wt).unwrap();
+    assert_eq!(got_wt.trim(), wt.to_string_lossy().trim_end());
+    let got_main = std::fs::read_to_string(&where_main).unwrap();
+    assert_eq!(got_main.trim(), repo.to_string_lossy().trim_end());
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn sp_gates_parse_json_lists_cmds_and_problems() {
     let d = tmp("parsejson");
     let f = d.join("sp.md");

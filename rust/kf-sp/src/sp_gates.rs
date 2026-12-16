@@ -959,7 +959,7 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
         }
     };
     let repo = sp_path.as_deref().and_then(|p| {
-        kf_wt::gates_repo::repo_of_sp(p).or_else(|| crate::sp_resolve::repo_of_path(p))
+        kf_wt::gates_repo::gates_repo_for_sp(p).or_else(|| crate::sp_resolve::repo_of_path(p))
     });
     let gates = parse_run_gates(&text)
         .into_iter()
