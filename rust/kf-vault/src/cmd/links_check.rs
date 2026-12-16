@@ -135,9 +135,47 @@ pub fn links_partidos(raiz: &Path) -> Vec<Partido> {
             .push(sem.clone());
         caminhos.insert(sem.to_lowercase());
     }
+    let n = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(2, 8);
+    let tam = ficheiros.len().div_ceil(n).max(1);
+    let wikilink = &wikilink;
+    let codigo = &codigo;
+    let stems = &stems;
+    let caminhos = &caminhos;
+    let mut out: Vec<Partido> = std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for chunk in ficheiros.chunks(tam) {
+            let chunk = chunk.to_vec();
+            handles.push(s.spawn(move || {
+                let mut local = Vec::new();
+                for p in &chunk {
+                    local.extend(partidos_do_ficheiro(raiz, p, wikilink, codigo, stems, caminhos));
+                }
+                local
+            }));
+        }
+        handles
+            .into_iter()
+            .filter_map(|h| h.join().ok())
+            .flatten()
+            .collect::<Vec<_>>()
+    });
+    out.sort();
+    out
+}
+
+fn partidos_do_ficheiro(
+    raiz: &Path,
+    p: &Path,
+    wikilink: &Regex,
+    codigo: &Regex,
+    stems: &HashMap<String, Vec<String>>,
+    caminhos: &BTreeSet<String>,
+) -> Vec<Partido> {
     let mut out: Vec<Partido> = Vec::new();
-    for p in &ficheiros {
-        let Some(bruto) = texto_lf(p) else { continue };
+    if let Some(bruto) = texto_lf(p) {
         let texto = codigo.replace_all(&bruto, "");
         let rel_ficheiro = rel_posix(raiz, p);
         let pasta = match rel_ficheiro.rfind('/') {
@@ -197,7 +235,6 @@ pub fn links_partidos(raiz: &Path) -> Vec<Partido> {
             out.push((rel_ficheiro.clone(), alvo, correcao));
         }
     }
-    out.sort();
     out
 }
 
