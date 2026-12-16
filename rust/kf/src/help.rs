@@ -29,7 +29,6 @@ pub const TABLE: &[Entry] = &[
     e("sp-validate-hook", "hook", "PostToolUse hook that validates an edited SP (reads JSON on stdin)", "kf sp-validate-hook < event.json"),
     e("sp-move", "sp", "Move an SP between TODO, Doing and Done", "kf sp-move SLUG (--start | --done | --todo) [--root DIR]"),
     e("sp-fechar", "sp", "Close a finished SP with its proof of done", "kf sp-fechar SLUG [--next]"),
-    e("sp-close", "sp", "Close an SP and open the next child", "kf sp-close --project P --slug S [--root DIR]"),
     e("sp-gates", "sp", "Run the gates of an SP and report rc per command", "kf sp-gates SLUG"),
     e("sp-gates-parse", "sp", "Parse the gates of an SP file as JSON", "kf sp-gates-parse FILE"),
     e("sp-forbidden", "sp", "Check a command against the forbidden-command list", "kf sp-forbidden COMMAND"),

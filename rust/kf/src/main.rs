@@ -17,7 +17,6 @@ const COMANDOS: &[&str] = &[
     "sp-escalao",
     "auto-commit",
     "sp-list",
-    "sp-close",
     "catalog",
     "usage",
     "report",
@@ -118,7 +117,6 @@ const COMANDOS: &[&str] = &[
 const MOVED_TO_SB: &[&str] = &[
     "sp-move",
     "sp-fechar",
-    "sp-close",
     "link",
     "hooks",
     "sp-organize",
@@ -274,12 +272,6 @@ fn main() -> ExitCode {
         }
         Some("usage") | Some("report") => {
             let (out, err, rc) = kf_usage::run(&args);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-close") => {
-            let (out, err, rc) = kf_sp::encadeamento::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
