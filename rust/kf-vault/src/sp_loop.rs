@@ -392,7 +392,14 @@ pub fn all_settled(vs: &[View]) -> bool {
     !vs.is_empty() && vs.iter().all(|v| v.done || v.blocked.is_some())
 }
 
-pub fn render_report(id: &str, state: &State, vs: &[View], now: i64) -> String {
+pub fn render_report(
+    id: &str,
+    state: &State,
+    vs: &[View],
+    now: i64,
+    worktrees: &[(String, String)],
+    panels: &[String],
+) -> String {
     let done = vs.iter().filter(|v| v.done).count();
     let blocked = vs.iter().filter(|v| v.blocked.is_some()).count();
     let duration = now.saturating_sub(state.started);
@@ -419,6 +426,20 @@ pub fn render_report(id: &str, state: &State, vs: &[View], now: i64) -> String {
             format!("pending (attempts {})", v.attempts)
         };
         out.push_str(&format!("- {}: {label}\n", v.slug));
+    }
+    out.push_str("\n## Worktrees\n");
+    if worktrees.is_empty() {
+        out.push_str("- none\n");
+    }
+    for (slug, outcome) in worktrees {
+        out.push_str(&format!("- {slug}: {outcome}\n"));
+    }
+    out.push_str("\n## Panels\n");
+    if panels.is_empty() {
+        out.push_str("- none\n");
+    }
+    for name in panels {
+        out.push_str(&format!("- closed: {name}\n"));
     }
     out
 }

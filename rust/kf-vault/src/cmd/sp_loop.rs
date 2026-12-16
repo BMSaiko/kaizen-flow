@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use kf_core::pending_handoff;
 use kf_sp::sp_cache as cache;
 use kf_sp::sp_list::{collect, Sp};
+use serde_json::Value;
 
 use crate::cli;
 use crate::loop_state as ls;
@@ -68,6 +69,99 @@ fn report_dir(args: &[String]) -> PathBuf {
                 .join("reports")
                 .join("sp-loop")
         })
+}
+
+fn git_ok(dir: &Path, args: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn clean_entry_worktrees(root: &Path, slugs: &[String]) -> Vec<(String, String)> {
+    slugs
+        .iter()
+        .map(|slug| clean_one_worktree(root, slug))
+        .collect()
+}
+
+fn clean_one_worktree(root: &Path, slug: &str) -> (String, String) {
+    let kept = |reason: &str| (slug.to_string(), format!("kept: {reason}"));
+    let Ok(Some(wt)) = kf_wt::sb_worktree::worktree_for_slug(root, slug) else {
+        return (slug.to_string(), "none".to_string());
+    };
+    let dirty = git_ok(&wt, &["status", "--porcelain"])
+        .map(|s| !s.is_empty())
+        .unwrap_or(true);
+    if dirty {
+        return kept("dirty");
+    }
+    let Some(branch) = git_ok(&wt, &["rev-parse", "--abbrev-ref", "HEAD"]) else {
+        return kept("unknown branch");
+    };
+    let merged = kf_wt::sb_worktree::main_worktree(root)
+        .and_then(|main| {
+            git_ok(&main, &["merge-base", "--is-ancestor", &branch, "HEAD"])
+                .map(|_| true)
+        })
+        .unwrap_or(false);
+    if !merged {
+        return kept("not merged");
+    }
+    match git_ok(root, &["worktree", "remove", &wt.to_string_lossy()]) {
+        Some(_) => {
+            let _ = git_ok(root, &["branch", "-D", &branch]);
+            (slug.to_string(), "removed".to_string())
+        }
+        None => kept("remove failed"),
+    }
+}
+
+fn close_entry_panels(
+    root: &Path,
+    slugs: &[String],
+    close: &mut dyn FnMut(&str, &str, &str) -> bool,
+) -> Vec<String> {
+    let entries = kf_sp::pane_names::list(None, Some(root)).unwrap_or_default();
+    let current =
+        kf_orq::pane_backend::current_pane(&|k| std::env::var(k).ok()).map(|(_, id)| id);
+    let mut closed = Vec::new();
+    for v in &entries {
+        let slug = v.get("slug").and_then(Value::as_str).unwrap_or("");
+        if !slugs.iter().any(|s| s == slug) {
+            continue;
+        }
+        let name = v.get("nome").and_then(Value::as_str).unwrap_or("");
+        let pane = v.get("pane").and_then(Value::as_str).unwrap_or("");
+        let backend = v.get("backend").and_then(Value::as_str).unwrap_or("");
+        if current.as_deref().is_some_and(|c| !c.is_empty() && c == pane) {
+            continue;
+        }
+        if close(name, pane, backend) {
+            let _ = kf_sp::pane_names::remove(name, Some(root));
+            closed.push(name.to_string());
+        }
+    }
+    closed
+}
+
+fn close_panel_real(_name: &str, pane: &str, backend: &str) -> bool {
+    use std::rc::Rc;
+    use std::time::Duration;
+    let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(Duration::from_secs(10)));
+    let opts = kf_orq::pane_backend::HerdrOptions {
+        max_panes: 3,
+        workspace_per_project: true,
+    };
+    kf_orq::pane_backend::by_name(backend, runner, None, opts)
+        .ok()
+        .and_then(|b| b.close(pane).ok())
+        .unwrap_or(false)
 }
 
 fn load_sps(args: &[String]) -> Vec<Sp> {
@@ -300,7 +394,18 @@ fn finish_core(
     sps: &[Sp],
 ) -> Result<u8, String> {
     let vs = lp::views(state, sps);
-    let report = lp::render_report(id, state, &vs, tempo::agora());
+    let slugs: Vec<String> = state.entries.iter().map(|e| e.slug.clone()).collect();
+    let vault = root::vault_root();
+    let worktrees = clean_entry_worktrees(&vault, &slugs);
+    let panels = close_entry_panels(&vault, &slugs, &mut close_panel_real);
+    let report = lp::render_report(
+        id,
+        state,
+        &vs,
+        tempo::agora(),
+        &worktrees,
+        &panels,
+    );
     let out_dir = report_dir(args);
     fs::create_dir_all(&out_dir)
         .map_err(|e| format!("cannot create {}: {e}", out_dir.display()))?;
@@ -765,6 +870,115 @@ pub fn run(args: &[String]) -> u8 {
     match result {
         Ok(rc) => rc,
         Err(e) => fail(&e),
+    }
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            ok.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
+    }
+
+    fn init_vault(dir: &Path) {
+        git(dir, &["init", "-q", "-b", "master"]);
+        git(dir, &["config", "user.email", "t@t"]);
+        git(dir, &["config", "user.name", "t"]);
+        fs::write(dir.join("f.txt"), "x").unwrap();
+        git(dir, &["add", "."]);
+        git(dir, &["commit", "-q", "-m", "init"]);
+    }
+
+    #[test]
+    fn clean_merged_worktree_removed_dirty_and_unmerged_kept() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("vault");
+        fs::create_dir(&root).unwrap();
+        init_vault(&root);
+        let wt1 = parent.path().join("wt1");
+        git(
+            &root,
+            &["worktree", "add", "-q", "-b", "agent/alpha", wt1.to_str().unwrap()],
+        );
+        let wt2 = parent.path().join("wt2");
+        git(
+            &root,
+            &["worktree", "add", "-q", "-b", "agent/beta", wt2.to_str().unwrap()],
+        );
+        fs::write(wt2.join("dirty.txt"), "x").unwrap();
+        let wt3 = parent.path().join("wt3");
+        git(
+            &root,
+            &["worktree", "add", "-q", "-b", "agent/gamma", wt3.to_str().unwrap()],
+        );
+        fs::write(wt3.join("c.txt"), "x").unwrap();
+        git(&wt3, &["add", "."]);
+        git(&wt3, &["commit", "-q", "-m", "more"]);
+
+        let out = clean_entry_worktrees(&root, &["alpha".into(), "beta".into(), "gamma".into()]);
+        assert_eq!(out[0], ("alpha".to_string(), "removed".to_string()), "{out:?}");
+        assert!(!wt1.exists());
+        assert!(out[1].1.contains("dirty"), "{out:?}");
+        assert!(out[2].1.contains("not merged"), "{out:?}");
+        assert!(wt3.exists());
+    }
+
+    #[test]
+    fn missing_worktree_reports_none() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("vault");
+        fs::create_dir(&root).unwrap();
+        init_vault(&root);
+        let out = clean_entry_worktrees(&root, &["alpha".into()]);
+        assert_eq!(out[0], ("alpha".to_string(), "none".to_string()));
+    }
+
+    #[test]
+    fn registered_panels_of_entries_are_closed_and_unregistered() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        let data = serde_json::json!({
+            "sp-alpha": {
+                "nome": "sp-alpha",
+                "backend": "herdr",
+                "pane": "w1:p1",
+                "cwd": "/tmp",
+                "papel": "sp",
+                "slug": "alpha",
+                "criado": "2026-12-16T00:00:00Z"
+            },
+            "sp-outro": {
+                "nome": "sp-outro",
+                "backend": "herdr",
+                "pane": "w1:p2",
+                "cwd": "/tmp",
+                "papel": "sp",
+                "slug": "outro",
+                "criado": "2026-12-16T00:00:00Z"
+            }
+        });
+        fs::write(root.join("nomes.json"), data.to_string()).unwrap();
+        let mut closed: Vec<String> = Vec::new();
+        let names = close_entry_panels(root, &["alpha".to_string()], &mut |name, _pane, _b| {
+            closed.push(name.to_string());
+            true
+        });
+        assert_eq!(names, vec!["sp-alpha".to_string()]);
+        assert_eq!(closed, vec!["sp-alpha".to_string()]);
+        let left = kf_sp::pane_names::list(None, Some(root)).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].get("nome").and_then(Value::as_str), Some("sp-outro"));
     }
 }
 
