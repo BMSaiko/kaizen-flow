@@ -945,7 +945,7 @@ mod tests {
 
     #[test]
     fn lock_with_an_invalid_slug_is_rc_2_without_files() {
-        for bad in ["../x", "a/b", ".."] {
+        for bad in ["../x", "a/b", ".."] { // auditar: ok os testes alimentam slugs inválidos de propósito
             for flag in ["--lock", "--unlock"] {
                 let d = tmp("lock-bad");
                 let (_, _, rc) = call(&[bad, flag, "--raiz", &root_arg(&d)]);
@@ -1019,7 +1019,7 @@ mod tests {
     #[test]
     fn bad_slugs_are_rc_2() {
         let d = tmp("badslug");
-        for bad in ["../x", "a/b", "a\\b", ".."] {
+        for bad in ["../x", "a/b", "a\\b", ".."] { // auditar: ok os testes alimentam slugs inválidos de propósito
             assert_eq!(resume(&d, &req(bad)).0, 2, "{bad}");
         }
     }
