@@ -575,11 +575,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
     if !o.sem_fases {
         let michi =
             kf_sp::fases::michi_de_texto(&std::fs::read_to_string(&sp.path).unwrap_or_default());
-        let roots = state_roots(root, &o.commit_dir, &slug);
-        let journal = roots
-            .iter()
-            .map(|r| kf_sp::sp_journal::paths(r, &slug).1)
-            .find(|p| p.exists());
+        let journal = kf_sp::fases::journal_para(root, Some(&o.commit_dir), &slug);
         let falta = match &journal {
             Some(p) => kf_sp::fases::missing_em_journal(p, &michi),
             None => kf_sp::fases::required_for(&michi)

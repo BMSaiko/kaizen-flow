@@ -49,12 +49,49 @@ pub fn michi_do_sp(slug: &str) -> String {
         .unwrap_or_else(|| "default".to_string())
 }
 
+pub fn michi_em_arquivo(path: &Path) -> String {
+    std::fs::read_to_string(path)
+        .map(|t| michi_de_texto(&t))
+        .unwrap_or_else(|_| "default".to_string())
+}
+
 fn satisfied(events: &[Event]) -> HashSet<String> {
-    events
+    let mut done: HashSet<String> = HashSet::new();
+    for e in events {
+        match e.event.as_str() {
+            "fim" | "skip" => {
+                done.insert(e.phase.clone());
+            }
+            "revertido" => {
+                done.remove(&e.phase);
+            }
+            _ => {}
+        }
+    }
+    done
+}
+
+pub fn journal_para(root: &Path, extra: Option<&Path>, slug: &str) -> Option<PathBuf> {
+    let mut roots = vec![root.to_path_buf()];
+    if let Some(e) = extra {
+        if !roots.contains(&e.to_path_buf()) {
+            roots.push(e.to_path_buf());
+        }
+    }
+    if let Some(main) = kf_wt::sb_worktree::main_worktree(root) {
+        if !roots.contains(&main) {
+            roots.push(main);
+        }
+    }
+    if let Ok(Some(wt)) = kf_wt::sb_worktree::worktree_for_slug(root, slug) {
+        if !roots.contains(&wt) {
+            roots.push(wt);
+        }
+    }
+    roots
         .iter()
-        .filter(|e| e.event == "fim" || e.event == "skip")
-        .map(|e| e.phase.clone())
-        .collect()
+        .map(|r| sp_journal::paths(r, slug).1)
+        .find(|p| p.exists())
 }
 
 fn eventos_de_journal(journal: &Path) -> Vec<Event> {
@@ -113,16 +150,16 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         Err(e) => return (String::new(), format!("{USAGE}kf fase-check: error: {e}\n"), 2),
     };
     let slug = a.get("slug").unwrap_or_default();
-    let root: PathBuf = match a.get("raiz") {
-        Some(r) => PathBuf::from(r),
-        None => match kf_wt::sb_worktree::worktree_for_slug(Path::new("."), slug) {
-            Ok(Some(p)) => p,
-            _ => PathBuf::from("."),
-        },
-    };
+    let root: PathBuf = a
+        .get("raiz")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
     let michi = michi_do_sp(slug);
     let req = required_for(&michi);
-    let falta = missing(&root, slug, &michi);
+    let falta = match journal_para(&root, None, slug) {
+        Some(p) => missing_em_journal(&p, &michi),
+        None => req.iter().map(|p| p.to_string()).collect(),
+    };
     if falta.is_empty() {
         return (
             format!(

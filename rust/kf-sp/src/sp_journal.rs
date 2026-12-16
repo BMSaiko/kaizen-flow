@@ -54,7 +54,7 @@ pub fn on_interrupt(root: &Path, slug: &str) -> bool {
     true
 }
 
-const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] {estado,inicio,fim,revertido,skip,reconstruir,hold}\n";
+const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] {estado,inicio,fim,revertido,skip,reconstruir,hold}\nnota: em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -260,7 +260,21 @@ pub fn begin(
     step: &str,
     idempotent: bool,
 ) -> Result<(), String> {
-    let michi = crate::fases::michi_do_sp(slug);
+    begin_com(root, slug, phase, step, idempotent, None)
+}
+
+pub fn begin_com(
+    root: &Path,
+    slug: &str,
+    phase: &str,
+    step: &str,
+    idempotent: bool,
+    sp: Option<&Path>,
+) -> Result<(), String> {
+    let michi = match sp {
+        Some(p) => crate::fases::michi_em_arquivo(p),
+        None => crate::fases::michi_do_sp(slug),
+    };
     if let Some(msg) = crate::fases::order_error(root, slug, &michi, phase, step) {
         return Err(msg);
     }
@@ -551,17 +565,20 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         return (o, format!("{raiz_aviso}{e}"), rc);
     }
     if ["inicio", "fim", "revertido", "skip"].contains(&command) {
-        let (Some(phase), Some(step)) = (
-            a.get("fase").filter(|s| !s.is_empty()),
-            a.get("passo").filter(|s| !s.is_empty()),
-        ) else {
-            return usage_error("--fase e --passo são obrigatórios");
+        let phase = match a.get("fase").filter(|s| !s.is_empty()) {
+            Some(p) => p,
+            None => return usage_error("--fase e --passo são obrigatórios"),
+        };
+        let step = match a.get("passo").filter(|s| !s.is_empty()) {
+            Some(p) => p,
+            None if command == "skip" => phase,
+            None => return usage_error("--fase e --passo são obrigatórios"),
         };
         if command == "skip" && a.get("motivo").unwrap_or("").is_empty() {
             return usage_error("--motivo é obrigatório em skip");
         }
         let result = match command {
-            "inicio" => begin(&root, slug, phase, step, !a.flag("nao-idempotente")),
+            "inicio" => begin_com(&root, slug, phase, step, !a.flag("nao-idempotente"), sp.as_deref()),
             "fim" => finish(&root, slug, phase, step),
             "skip" => skip(&root, slug, phase, step, a.get("motivo").unwrap_or("")),
             _ => reverted(&root, slug, phase, step),

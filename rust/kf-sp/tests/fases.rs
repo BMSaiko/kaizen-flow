@@ -1,5 +1,5 @@
-use kf_sp::fases::{required_for, run, missing, CANONICAL};
-use kf_sp::sp_journal::{begin, finish, paths, skip};
+use kf_sp::fases::{required_for, run, missing, order_error, CANONICAL};
+use kf_sp::sp_journal::{begin, finish, paths, reverted, skip};
 use std::path::{Path, PathBuf};
 
 struct Tmp(PathBuf);
@@ -144,7 +144,7 @@ fn skip_regista_evento_com_motivo() {
 fn cli_skip_sem_motivo_recusa() {
     let d = tmp("cli-skip-sem-motivo");
     let root = d.to_string_lossy().into_owned();
-    let (_, err, rc) = run_skip(&[
+    let (_, err, rc) = run_journal(&[
         "skip",
         "--slug",
         "s",
@@ -163,7 +163,7 @@ fn cli_skip_sem_motivo_recusa() {
 fn cli_skip_com_motivo_regista() {
     let d = tmp("cli-skip-ok");
     let root = d.to_string_lossy().into_owned();
-    let (_, _, rc) = run_skip(&[
+    let (_, _, rc) = run_journal(&[
         "skip",
         "--slug",
         "s",
@@ -182,9 +182,82 @@ fn cli_skip_com_motivo_regista() {
     assert_eq!(line["evento"], "skip");
 }
 
-fn run_skip(args: &[&str]) -> (String, String, i32) {
+fn run_journal(args: &[&str]) -> (String, String, i32) {
     let v: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     kf_sp::sp_journal::run(&v)
+}
+
+#[test]
+fn cli_skip_sem_passo_passo_por_omissao() {
+    let d = tmp("cli-skip-sem-passo");
+    let root = d.to_string_lossy().into_owned();
+    let (_, err, rc) = run_journal(&[
+        "skip",
+        "--slug",
+        "s",
+        "--raiz",
+        root.as_str(),
+        "--fase",
+        "dr",
+        "--motivo",
+        "teste",
+    ]);
+    assert_eq!(rc, 0, "{err}");
+    let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
+    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    assert_eq!(line["evento"], "skip");
+    assert_eq!(line["passo"], "dr");
+}
+
+#[test]
+fn cli_inicio_simples_com_sp_injetavel_rc_zero() {
+    let d = tmp("cli-inicio-simples");
+    let root = d.to_string_lossy().into_owned();
+    let sp_file = d.join("sp-simples.md");
+    std::fs::write(&sp_file, "---\nslug: s\nmichi_modelo: simples\n---\n").unwrap();
+    let (_, err, rc) = run_journal(&[
+        "inicio",
+        "--slug",
+        "s",
+        "--raiz",
+        root.as_str(),
+        "--fase",
+        "dp",
+        "--passo",
+        "p1",
+        "--sp",
+        sp_file.to_str().unwrap(),
+    ]);
+    assert_eq!(rc, 0, "{err}");
+    let (_, err2, rc2) = run_journal(&[
+        "inicio",
+        "--slug",
+        "s-def",
+        "--raiz",
+        root.as_str(),
+        "--fase",
+        "dp",
+        "--passo",
+        "p1",
+    ]);
+    assert_ne!(rc2, 0, "sem --sp o michi é default e dp exige dr/grill");
+    assert!(err2.contains("dr"), "{err2}");
+}
+
+#[test]
+fn revertido_anula_fim_para_missing_e_ordem() {
+    let d = tmp("revertido-anula");
+    begin(&d, "s", "dr", "p1", true).unwrap();
+    finish(&d, "s", "dr", "p1").unwrap();
+    reverted(&d, "s", "dr", "p1").unwrap();
+    assert!(
+        missing(&d, "s", "default").contains(&"dr".to_string()),
+        "fase revertida volta a faltar"
+    );
+    let err = order_error(&d, "s", "default", "grill", "p1").unwrap();
+    assert!(err.contains("dr"), "{err}");
+    skip(&d, "s", "dr", "p1", "refeito").unwrap();
+    assert!(!missing(&d, "s", "default").contains(&"dr".to_string()));
 }
 
 #[test]
