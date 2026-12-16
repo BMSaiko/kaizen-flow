@@ -176,11 +176,11 @@ pub fn missing(root: &Path, slug: &str, michi: &str) -> Vec<String> {
     missing_em_journal(&sp_journal::paths(root, slug).1, michi)
 }
 
-pub fn order_error(root: &Path, slug: &str, michi: &str, fase: &str) -> Option<String> {
+pub fn order_error(root: &Path, extra: Option<&Path>, slug: &str, michi: &str, fase: &str) -> Option<String> {
     let fase = fase.to_lowercase();
     let idx = CANONICAL.iter().position(|p| *p == fase)?;
     let mut events = Vec::new();
-    for p in journals_para(root, None, slug) {
+    for p in journals_para(root, extra, slug) {
         events.extend(eventos_de_journal(&p));
     }
     let done = satisfied(&events);
@@ -277,7 +277,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("kf-fases-oe-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        assert!(order_error(&d, "s", "default", "minha-fase").is_none());
+        assert!(order_error(&d, None, "s", "default", "minha-fase").is_none());
         std::fs::remove_dir_all(&d).ok();
     }
 }

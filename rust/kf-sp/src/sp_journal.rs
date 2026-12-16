@@ -54,7 +54,7 @@ pub fn on_interrupt(root: &Path, slug: &str) -> bool {
     true
 }
 
-const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] {estado,inicio,fim,revertido,skip,reconstruir,hold}\nnota: em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\n";
+const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] {estado,inicio,fim,revertido,skip,reconstruir,hold}\nnota: em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -260,7 +260,7 @@ pub fn begin(
     step: &str,
     idempotent: bool,
 ) -> Result<(), String> {
-    begin_com(root, slug, phase, step, idempotent, None)
+    begin_com(root, slug, phase, step, idempotent, None, None)
 }
 
 pub fn begin_com(
@@ -270,13 +270,14 @@ pub fn begin_com(
     step: &str,
     idempotent: bool,
     sp: Option<&Path>,
+    commit_dir: Option<&Path>,
 ) -> Result<(), String> {
     let phase = crate::fases::normalise_phase(phase);
     let michi = match sp {
         Some(p) => crate::fases::michi_em_arquivo(p),
         None => crate::fases::michi_do_sp(slug),
     };
-    if let Some(msg) = crate::fases::order_error(root, slug, &michi, &phase) {
+    if let Some(msg) = crate::fases::order_error(root, commit_dir, slug, &michi, &phase) {
         return Err(msg);
     }
     append(root, slug, &phase, step, "inicio", idempotent, None)?;
@@ -535,6 +536,11 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             valor: true,
             obrigatoria: false,
         },
+        Opt {
+            nome: "commit-dir",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
     let a = match parse_args(args, &opts, &["comando"], 1, 1) {
         Ok(a) => a,
@@ -588,7 +594,15 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             return usage_error("--motivo é obrigatório em skip");
         }
         let result = match command {
-            "inicio" => begin_com(&root, slug, phase, step, !a.flag("nao-idempotente"), sp.as_deref()),
+            "inicio" => begin_com(
+                &root,
+                slug,
+                phase,
+                step,
+                !a.flag("nao-idempotente"),
+                sp.as_deref(),
+                a.get("commit-dir").map(PathBuf::from).as_deref(),
+            ),
             "fim" => finish(&root, slug, phase, step),
             "skip" => skip(&root, slug, phase, step, a.get("motivo").unwrap_or("")),
             _ => reverted(&root, slug, phase, step),

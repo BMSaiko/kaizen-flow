@@ -184,6 +184,42 @@ fn run_journal(args: &[&str]) -> (String, String, i32) {
 }
 
 #[test]
+fn order_error_consistente_com_commit_dir() {
+    let d = tmp("ordem-commit-dir");
+    let cd = d.join("cd");
+    std::fs::create_dir_all(&cd).unwrap();
+    skip(&cd, "s", "dr", "p1", "teste").unwrap();
+    let root = d.to_string_lossy().into_owned();
+    let cd_s = cd.to_string_lossy().into_owned();
+    let (_, err, rc) = run_journal(&[
+        "inicio",
+        "--slug",
+        "s",
+        "--raiz",
+        root.as_str(),
+        "--commit-dir",
+        cd_s.as_str(),
+        "--fase",
+        "grill",
+        "--passo",
+        "p1",
+    ]);
+    assert_eq!(rc, 0, "journal no commit-dir é visto: {err}");
+    let (_, err2, rc2) = run_journal(&[
+        "inicio",
+        "--slug",
+        "s",
+        "--raiz",
+        root.as_str(),
+        "--fase",
+        "grill",
+        "--passo",
+        "p1",
+    ]);
+    assert_ne!(rc2, 0, "sem --commit-dir a fase anterior falta: {err2}");
+}
+
+#[test]
 fn cli_skip_sem_passo_passo_por_omissao() {
     let d = tmp("cli-skip-sem-passo");
     let root = d.to_string_lossy().into_owned();
@@ -250,7 +286,7 @@ fn revertido_anula_fim_para_missing_e_ordem() {
         missing(&d, "s", "default").contains(&"dr".to_string()),
         "fase revertida volta a faltar"
     );
-    let err = order_error(&d, "s", "default", "grill").unwrap();
+    let err = order_error(&d, None, "s", "default", "grill").unwrap();
     assert!(err.contains("dr"), "{err}");
     skip(&d, "s", "dr", "p1", "refeito").unwrap();
     assert!(!missing(&d, "s", "default").contains(&"dr".to_string()));
@@ -484,7 +520,7 @@ fn michi_de_texto_ignora_indentacao() {
 #[test]
 fn order_error_sugere_skip_sem_passo() {
     let d = tmp("order-msg");
-    let err = order_error(&d, "s", "default", "grill").unwrap();
+    let err = order_error(&d, None, "s", "default", "grill").unwrap();
     assert!(!err.contains("--passo"), "{err}");
 }
 

@@ -6,8 +6,8 @@
  "modified": {},
  "untracked": {
   "a.py": "eval(x)\nos.system('x')\n",
-  ".auditar-baseline.json": "[\"seguranca|a.py:1|eval/exec din\\u00e2mico\"]",
-  "outra.json": "[\"seguranca|a.py:2|shell=True ou os.system\"]"
+  ".auditar-baseline.json": "[\"seguranca|a.py|eval/exec din\\u00e2mico\"]",
+  "outra.json": "[\"seguranca|a.py|shell=True ou os.system\"]"
  },
  "runs": [
   {
@@ -19,7 +19,7 @@
    ],
    "write": {},
    "rc": 1,
-   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py:2|shell=True ou os.system\"]` |\n",
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py|shell=True ou os.system\"]` |\n",
    "stderr_has_error": false,
    "read": {}
   },
@@ -33,7 +33,7 @@
    ],
    "write": {},
    "rc": 1,
-   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n| alto | seguranca | a.py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py:2|shell=True ou os.system\"]` |\n",
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n| alto | seguranca | a.py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py|shell=True ou os.system\"]` |\n",
    "stderr_has_error": false,
    "read": {}
   },
@@ -48,7 +48,7 @@
    ],
    "write": {},
    "rc": 1,
-   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py:2|shell=True ou os.system\"]` |\n",
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(x)` |\n| alto | seguranca | outra.json:1 | shell=True ou os.system | remover ou validar a entrada | `[\"seguranca|a.py|shell=True ou os.system\"]` |\n",
    "stderr_has_error": false,
    "read": {}
   }
