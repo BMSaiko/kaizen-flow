@@ -232,7 +232,7 @@ mod tests {
         let p = base.join("fake.sh");
         fs::write(
             &p,
-            "#!/bin/sh\npwd > \"$(dirname \"$0\")/out.txt\"\necho \"$KF_ROOT\" >> \"$(dirname \"$0\")/out.txt\"\necho \"$KF_WT_REDIRECT\" >> \"$(dirname \"$0\")/out.txt\"\nexit 7\n",
+            "#!/bin/sh\n[ -n \"$KF_PROBE\" ] && exit 0\npwd > \"$(dirname \"$0\")/out.txt\"\necho \"$KF_ROOT\" >> \"$(dirname \"$0\")/out.txt\"\necho \"$KF_WT_REDIRECT\" >> \"$(dirname \"$0\")/out.txt\"\nexit 7\n",
         )
         .unwrap();
         fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();

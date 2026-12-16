@@ -378,3 +378,21 @@ fn check_record_cwd_accepts_root_rejects_subdir_and_honours_kf_root() {
         assert!(err.contains("no AGENTS.md"), "{err}");
     }
 }
+
+#[test]
+fn check_record_cwd_canonicalises_symlinks_and_relative_kf_root() {
+    let d = tempfile::tempdir().unwrap();
+    let vault = make_vault(d.path());
+    let link = d.path().join("vault-link");
+    std::os::unix::fs::symlink(&vault, &link).unwrap();
+
+    assert_eq!(check_record_cwd(&link, Some(&link)).unwrap(), link);
+    assert_eq!(check_record_cwd(&vault, Some(&link)).unwrap(), link);
+    assert_eq!(check_record_cwd(&link, Some(&vault)).unwrap(), vault);
+
+    let _guard = lock_cwd();
+    let saved = std::env::current_dir().unwrap();
+    std::env::set_current_dir(&vault).unwrap();
+    assert!(check_record_cwd(&std::env::current_dir().unwrap(), Some(Path::new("."))).is_ok());
+    std::env::set_current_dir(&saved).unwrap();
+}

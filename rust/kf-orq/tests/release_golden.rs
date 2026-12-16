@@ -105,7 +105,7 @@ fn release_golden_do_python_removido() {
     fs::write(
         &gh,
         format!(
-            "#!/bin/sh\n[ -f '{}/gh-falha' ] && {{ echo boom >&2; exit 1; }}\necho https://github.com/a/b/pull/9\n",
+            "#!/bin/sh\n[ -n \"$KF_PROBE\" ] && exit 0\n[ -f '{}/gh-falha' ] && {{ echo boom >&2; exit 1; }}\necho https://github.com/a/b/pull/9\n",
             root.display()
         ),
     )

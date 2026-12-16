@@ -9,7 +9,14 @@ pub fn args(items: &[&str]) -> Vec<String> {
 
 pub fn write_script(dir: &Path, name: &str, body: &str) -> String {
     let path = dir.join(name);
-    fs::write(&path, body).unwrap();
+    let guard = "[ -n \"$KF_PROBE\" ] && exit 0";
+    let guarded = match body.split_once('\n') {
+        Some((head, rest)) if head.starts_with("#!") => {
+            format!("{head}\n{guard}\n{rest}")
+        }
+        _ => format!("{guard}\n{body}"),
+    };
+    fs::write(&path, guarded).unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

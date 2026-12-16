@@ -152,8 +152,9 @@ pub fn check_record_cwd(cwd: &Path, kf_root: Option<&Path>) -> Result<PathBuf, S
         Some(r) if !r.as_os_str().is_empty() => Some(r.to_path_buf()),
         _ => find_vault_root(cwd),
     };
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
     match root {
-        Some(r) if r == cwd => Ok(r),
+        Some(r) if canon(&r) == canon(cwd) => Ok(r),
         Some(r) => Err(format!(
             "speed record must run at the vault root {} (cwd is {}); the baseline is only valid there",
             r.display(),

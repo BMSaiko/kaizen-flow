@@ -227,7 +227,7 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
 }
 
 fn collect_all(_root: &Path, incluir_done: bool, _avisos: &mut String) -> Vec<Sp> {
-    let cache = crate::sp_cache::cache_dir_padrao();
+    let cache = crate::sp_cache::cache_dir_efetivo();
     crate::sp_cache::prune_orphans(&cache);
     let mut sps = crate::sp_resolve::central_sps_cached(&cache);
     if !incluir_done {
@@ -1216,6 +1216,8 @@ mod tests {
     fn cache_de_listagem_hit_e_invalidacao_por_mtime() {
         use std::time::{Duration, SystemTime};
         let raiz = tmp("cache-mtime");
+        let cache_dir = tempfile::tempdir().unwrap();
+        crate::sp_cache::set_cache_dir_override(Some(cache_dir.path().to_path_buf()));
         escreve(
             &raiz,
             "p/TODO/a.md",
@@ -1224,9 +1226,8 @@ mod tests {
         let (o1, rc1) = corre(&raiz, &["--json"]);
         assert_eq!(rc1, 0);
         assert_eq!(o1.matches("\"slug\"").count(), 1);
-        let cache = crate::sp_cache::cache_dir_padrao();
-        let file = crate::sp_cache::cache_file(&cache, &crate::sp_resolve::sp_root());
-        assert!(file.exists(), "cache de listagem não escrito");
+        let file = crate::sp_cache::cache_file(cache_dir.path(), &crate::sp_resolve::sp_root());
+        assert!(file.exists(), "cache de listagem não escrito no override");
         let (o2, _) = corre(&raiz, &["--json"]);
         assert_eq!(o1, o2, "hit de cache mudou o resultado");
         let p = raiz.join("p/TODO/a.md");
@@ -1240,6 +1241,7 @@ mod tests {
         f.set_times(fs::FileTimes::new().set_modified(futuro))
             .unwrap();
         let (o3, rc3) = corre(&raiz, &["--json"]);
+        crate::sp_cache::set_cache_dir_override(None);
         assert_eq!(rc3, 0);
         assert!(
             o3.contains("\"slug\":\"b\""),

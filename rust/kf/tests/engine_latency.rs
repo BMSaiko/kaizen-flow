@@ -2,6 +2,10 @@ use std::process::Command;
 use std::time::Instant;
 
 const CALLS: usize = 20;
+/// Tolerância declarada: orçamento máximo (ms) de cada chamada de engine sobre
+/// o floor de arranque, medido no mínimo de CALLS amostras. Justificado pela
+/// medição do passo 6 do SP: floor ~1,1 ms e margem medida 0,10-0,29 ms; 5 ms
+/// dá folga a máquinas ocupadas sem esconder regressões grandes.
 const BUDGET_MS: f64 = 5.0;
 
 fn min_ms(args: &[&str]) -> f64 {
@@ -48,7 +52,7 @@ fn engine_calls_stay_within_budget() {
         eprintln!("{} min over floor {m:.2} ms", args[1]);
         assert!(
             m <= BUDGET_MS,
-            "{} typical over floor {m:.2} ms > {BUDGET_MS} ms",
+            "{} min over floor {m:.2} ms > {BUDGET_MS} ms",
             args[1]
         );
     }
