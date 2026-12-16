@@ -37,6 +37,10 @@ fn env(name: &str, projects: &[&str]) -> Env {
 }
 
 fn run(e: &Env, args: &[&str]) -> Output {
+    run_with_date(e, args, "2026-10-18")
+}
+
+fn run_with_date(e: &Env, args: &[&str], date: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_kf"))
         .env_remove("KF_ROOT")
         .env_remove("KF_WT_REDIRECT")
@@ -48,7 +52,7 @@ fn run(e: &Env, args: &[&str]) -> Output {
         .args(args)
         .arg("--root")
         .arg(&e.root)
-        .args(["--date", "2026-10-18"])
+        .args(["--date", date])
         .output()
         .unwrap()
 }
@@ -419,6 +423,41 @@ fn existing_slug_and_missing_project_are_refused() {
     );
     assert_eq!(rc(&o), 1);
     assert!(!e.root.join("ghost").exists());
+    cleanup(&e);
+}
+
+#[test]
+fn sp_novo_avisa_gates_e_decisoes_em_falta() {
+    let e = env("aviso", &["atlas"]);
+    let o = run_with_date(
+        &e,
+        &["--project", "atlas", "--slug", "a", "--priority", "P2"],
+        "2026-12-01",
+    );
+    assert_eq!(rc(&o), 0, "{}", err(&o));
+    let stderr = err(&o);
+    assert!(stderr.contains("SP novo exige 'gates:'"), "{stderr}");
+    assert!(stderr.contains("SP novo exige '## Decisões'"), "{stderr}");
+    cleanup(&e);
+    let e = env("aviso2", &["atlas"]);
+    let o = run_with_date(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--slug",
+            "a",
+            "--priority",
+            "P2",
+            "--gate",
+            "cargo test",
+            "--decisao",
+            "d",
+        ],
+        "2026-12-01",
+    );
+    assert_eq!(rc(&o), 0, "{}", err(&o));
+    assert!(!err(&o).contains("SP novo exige"), "{}", err(&o));
     cleanup(&e);
 }
 

@@ -991,6 +991,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             return fail(err, e);
         }
     }
+    if let Ok(texto) = std::fs::read_to_string(&path) {
+        let fm = crate::frontmatter::parse(&texto)
+            .unwrap_or_else(|_| crate::frontmatter::Frontmatter::default());
+        for e in crate::schema::erros_novo(&fm, &texto) {
+            err.push_str(&format!("aviso: {e}\n"));
+        }
+    }
     err.push_str(&format!(
         "modelo sp-autor (painel kf sp-autor que preenche o SP): {}\n",
         modelo_sp_autor(&repo)
