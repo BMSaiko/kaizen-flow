@@ -283,6 +283,7 @@ fn check_shared(repo: &Path, name: &str) -> R<()> {
             "diff",
             "--name-only",
             "--no-renames",
+            "--diff-filter=d",
             "-z",
             &format!("master...agent/{name}"),
         ],
@@ -1656,6 +1657,37 @@ mod commit_note_tests {
         assert!(is_foreign_commit_note("commit_x.md", "slug"));
         assert!(!is_foreign_commit_note("commit_x__slug.md", "slug"));
         assert!(!is_foreign_commit_note("commit_check.rs", "slug"));
+    }
+
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
+    #[test]
+    fn deleting_a_foreign_commit_note_is_allowed_but_editing_is_not() {
+        let tmp = tempfile::tempdir().unwrap();
+        let d = tmp.path();
+        git(d, &["init", "-q", "-b", "master"]);
+        std::fs::write(d.join("COMMIT_old.md"), "a").unwrap();
+        std::fs::write(d.join("COMMIT_keep.md"), "a").unwrap();
+        git(d, &["add", "."]);
+        git(d, &["commit", "-q", "-m", "base"]);
+        git(d, &["checkout", "-q", "-b", "agent/x"]);
+        git(d, &["rm", "-q", "COMMIT_old.md"]);
+        git(d, &["commit", "-q", "-m", "del"]);
+        assert!(super::check_shared(d, "x").is_ok());
+        std::fs::write(d.join("COMMIT_keep.md"), "b").unwrap();
+        git(d, &["commit", "-q", "-am", "edit"]);
+        assert!(super::check_shared(d, "x").is_err());
     }
 }
 
