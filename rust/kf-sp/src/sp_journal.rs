@@ -271,37 +271,41 @@ pub fn begin_com(
     idempotent: bool,
     sp: Option<&Path>,
 ) -> Result<(), String> {
+    let phase = phase.to_lowercase();
     let michi = match sp {
         Some(p) => crate::fases::michi_em_arquivo(p),
         None => crate::fases::michi_do_sp(slug),
     };
-    if let Some(msg) = crate::fases::order_error(root, slug, &michi, phase, step) {
+    if let Some(msg) = crate::fases::order_error(root, slug, &michi, &phase) {
         return Err(msg);
     }
-    append(root, slug, phase, step, "inicio", idempotent, None)?;
-    remember(root, slug, phase, step);
-    write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
+    append(root, slug, &phase, step, "inicio", idempotent, None)?;
+    remember(root, slug, &phase, step);
+    write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    append(root, slug, phase, step, "fim", true, None)?;
-    write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
+    let phase = phase.to_lowercase();
+    append(root, slug, &phase, step, "fim", true, None)?;
+    write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn reverted(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    append(root, slug, phase, step, "revertido", true, None)?;
-    write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
+    let phase = phase.to_lowercase();
+    append(root, slug, &phase, step, "revertido", true, None)?;
+    write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> Result<(), String> {
-    if !crate::fases::CANONICAL.contains(&phase) {
+    let phase = phase.to_lowercase();
+    if !crate::fases::CANONICAL.contains(&phase.as_str()) {
         return Err(format!(
             "fase '{phase}' não é canónica; fases válidas: {}",
             crate::fases::CANONICAL.join(", ")
         ));
     }
-    append(root, slug, phase, step, "skip", true, Some(motivo))?;
-    write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
+    append(root, slug, &phase, step, "skip", true, Some(motivo))?;
+    write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn read_journal(path: &Path) -> Option<(Vec<Event>, Option<String>)> {

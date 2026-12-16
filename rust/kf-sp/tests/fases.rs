@@ -254,7 +254,7 @@ fn revertido_anula_fim_para_missing_e_ordem() {
         missing(&d, "s", "default").contains(&"dr".to_string()),
         "fase revertida volta a faltar"
     );
-    let err = order_error(&d, "s", "default", "grill", "p1").unwrap();
+    let err = order_error(&d, "s", "default", "grill").unwrap();
     assert!(err.contains("dr"), "{err}");
     skip(&d, "s", "dr", "p1", "refeito").unwrap();
     assert!(!missing(&d, "s", "default").contains(&"dr".to_string()));
@@ -419,4 +419,75 @@ fn cli_fase_check_completo_rc_zero() {
 fn run_fase_check(args: &[&str]) -> (String, String, i32) {
     let v: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     run(&v)
+}
+#[test]
+fn fase_com_passo_aberto_nao_conta_satisfeita() {
+    let d = tmp("passo-aberto");
+    let root = d.to_string_lossy().into_owned();
+    skip_all_before(&d, "s", "da");
+    begin(&d, "s", "da", "p1", true).unwrap();
+    finish(&d, "s", "da", "p1").unwrap();
+    begin(&d, "s", "da", "p2", true).unwrap();
+    let falta = missing(&d, "s", "default");
+    assert!(falta.contains(&"da".to_string()), "{falta:?}");
+    let (_, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
+    assert_ne!(rc, 0);
+}
+
+#[test]
+fn fase_em_maiusculas_e_canonica() {
+    let d = tmp("fase-maiusculas");
+    let root = d.to_string_lossy().into_owned();
+    let (_, err, rc) = run_journal(&[
+        "inicio",
+        "--slug",
+        "s",
+        "--raiz",
+        root.as_str(),
+        "--fase",
+        "DA",
+        "--passo",
+        "p1",
+    ]);
+    assert_ne!(rc, 0, "{err}");
+    assert!(err.contains("dr"), "{err}");
+    skip_all_before(&d, "s", "da");
+    let (_, err2, rc2) = run_journal(&[
+        "inicio",
+        "--slug",
+        "s",
+        "--raiz",
+        root.as_str(),
+        "--fase",
+        "DA",
+        "--passo",
+        "p1",
+    ]);
+    assert_eq!(rc2, 0, "{err2}");
+    let (_, _, rc3) = run_journal(&[
+        "fim",
+        "--slug",
+        "s",
+        "--raiz",
+        root.as_str(),
+        "--fase",
+        "DA",
+        "--passo",
+        "p1",
+    ]);
+    assert_eq!(rc3, 0);
+    let falta = missing(&d, "s", "default");
+    assert!(!falta.contains(&"da".to_string()), "{falta:?}");
+}
+
+#[test]
+fn michi_de_texto_ignora_indentacao() {
+    assert_eq!(michi_de_texto("---\n  michi_modelo: simples\n---\n"), "simples");
+}
+
+#[test]
+fn order_error_sugere_skip_sem_passo() {
+    let d = tmp("order-msg");
+    let err = order_error(&d, "s", "default", "grill").unwrap();
+    assert!(!err.contains("--passo"), "{err}");
 }

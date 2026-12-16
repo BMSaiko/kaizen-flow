@@ -31,13 +31,26 @@ pub fn required_for(michi: &str) -> Vec<&'static str> {
 }
 
 pub fn michi_de_texto(text: &str) -> String {
-    let head = text.split("---").nth(1).unwrap_or("");
-    head.lines()
-        .find_map(|l| l.strip_prefix("michi_modelo:"))
-        .and_then(|v| v.split_whitespace().next())
-        .map(|v| v.trim_matches(|c| c == '"' || c == '\'').to_lowercase())
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| "default".to_string())
+    let mut head = false;
+    for l in text.lines() {
+        let t = l.trim();
+        if !head {
+            if t == "---" {
+                head = true;
+            }
+            continue;
+        }
+        if t == "---" {
+            break;
+        }
+        if let Some(v) = t.strip_prefix("michi_modelo:").and_then(|v| v.split_whitespace().next()) {
+            let v = v.trim_matches(|c| c == '"' || c == '\'').to_lowercase();
+            if !v.is_empty() {
+                return v;
+            }
+        }
+    }
+    "default".to_string()
 }
 
 pub fn michi_do_sp(slug: &str) -> String {
@@ -56,14 +69,35 @@ pub fn michi_em_arquivo(path: &Path) -> String {
 }
 
 fn satisfied(events: &[Event]) -> HashSet<String> {
-    let mut last: HashMap<(String, String), String> = HashMap::new();
-    for e in events {
-        last.insert((e.phase.clone(), e.step.clone()), e.event.clone());
+    let mut last: HashMap<(String, String), (String, usize)> = HashMap::new();
+    let mut close: HashMap<String, usize> = HashMap::new();
+    for (i, e) in events.iter().enumerate() {
+        let fase = e.phase.to_lowercase();
+        last.insert((fase.clone(), e.step.clone()), (e.event.clone(), i));
+        if e.event == "fim" || e.event == "skip" {
+            close.insert(fase, i);
+        }
     }
-    last.into_iter()
-        .filter(|(_, ev)| ev == "fim" || ev == "skip")
-        .map(|((fase, _), _)| fase)
-        .collect()
+    let mut done: HashSet<String> = HashSet::new();
+    let mut blocked: HashSet<String> = HashSet::new();
+    for ((fase, _), (ev, idx)) in &last {
+        match ev.as_str() {
+            "fim" | "skip" => {
+                done.insert(fase.clone());
+            }
+            "inicio" => {
+                let blocks = match close.get(fase) {
+                    None => true,
+                    Some(ci) => *idx > *ci,
+                };
+                if blocks {
+                    blocked.insert(fase.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+    done.difference(&blocked).cloned().collect()
 }
 
 pub fn journals_para(root: &Path, extra: Option<&Path>, slug: &str) -> Vec<PathBuf> {
@@ -122,7 +156,8 @@ pub fn missing(root: &Path, slug: &str, michi: &str) -> Vec<String> {
     missing_em_journal(&sp_journal::paths(root, slug).1, michi)
 }
 
-pub fn order_error(root: &Path, slug: &str, michi: &str, fase: &str, passo: &str) -> Option<String> {
+pub fn order_error(root: &Path, slug: &str, michi: &str, fase: &str) -> Option<String> {
+    let fase = fase.to_lowercase();
     let idx = CANONICAL.iter().position(|p| *p == fase)?;
     let mut events = Vec::new();
     for p in journals_para(root, None, slug) {
@@ -133,7 +168,7 @@ pub fn order_error(root: &Path, slug: &str, michi: &str, fase: &str, passo: &str
         CANONICAL.iter().position(|q| q == p).is_some_and(|pi| pi < idx) && !done.contains(*p)
     })?;
     Some(format!(
-        "fase obrigatória anterior '{falta}' sem 'fim' nem 'skip'; corre: kf sp-journal skip --slug {slug} --fase {falta} --passo {passo} --motivo \"<motivo>\""
+        "fase obrigatória anterior '{falta}' sem 'fim' nem 'skip'; corre: kf sp-journal skip --slug {slug} --fase {falta} --motivo \"<motivo>\""
     ))
 }
 
@@ -222,7 +257,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("kf-fases-oe-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        assert!(order_error(&d, "s", "default", "minha-fase", "p1").is_none());
+        assert!(order_error(&d, "s", "default", "minha-fase").is_none());
         std::fs::remove_dir_all(&d).ok();
     }
 }
