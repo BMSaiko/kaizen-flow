@@ -16,6 +16,7 @@ pub enum Phase {
     Stopped,
     Complete,
     Stuck,
+    Done,
 }
 
 impl Phase {
@@ -25,6 +26,7 @@ impl Phase {
             Phase::Stopped => "stopped",
             Phase::Complete => "complete",
             Phase::Stuck => "stuck",
+            Phase::Done => "done",
         }
     }
 
@@ -34,6 +36,7 @@ impl Phase {
             "stopped" => Some(Phase::Stopped),
             "complete" => Some(Phase::Complete),
             "stuck" => Some(Phase::Stuck),
+            "done" => Some(Phase::Done),
             _ => None,
         }
     }
@@ -383,6 +386,41 @@ pub fn views(state: &State, sps: &[Sp]) -> Vec<View> {
 
 pub fn done_count(state: &State, sps: &[Sp]) -> i64 {
     views(state, sps).iter().filter(|v| v.done).count() as i64
+}
+
+pub fn all_settled(vs: &[View]) -> bool {
+    !vs.is_empty() && vs.iter().all(|v| v.done || v.blocked.is_some())
+}
+
+pub fn render_report(id: &str, state: &State, vs: &[View], now: i64) -> String {
+    let done = vs.iter().filter(|v| v.done).count();
+    let blocked = vs.iter().filter(|v| v.blocked.is_some()).count();
+    let duration = now.saturating_sub(state.started);
+    let mut out = String::new();
+    out.push_str(&format!("# sp-loop report: {id}\n\n"));
+    out.push_str("- phase: done\n");
+    out.push_str(&format!("- started: {}\n", state.started));
+    out.push_str(&format!("- finished: {now}\n"));
+    out.push_str(&format!("- duration: {duration}s\n"));
+    out.push_str(&format!("- max attempts: {}\n", state.max_attempts));
+    out.push_str(&format!(
+        "- summary: {done}/{} done, {blocked} blocked\n",
+        vs.len()
+    ));
+    out.push_str("\n## Entries\n");
+    for v in vs {
+        let label = if v.done {
+            "done".to_string()
+        } else if let Some(r) = &v.blocked {
+            format!("blocked ({r})")
+        } else if v.missing {
+            "missing".to_string()
+        } else {
+            format!("pending (attempts {})", v.attempts)
+        };
+        out.push_str(&format!("- {}: {label}\n", v.slug));
+    }
+    out
 }
 
 #[cfg(test)]

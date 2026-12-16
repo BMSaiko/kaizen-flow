@@ -12,13 +12,13 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::tempo;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir>";
+const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  finish\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
 
 const DEFAULT_TICK_DELAY: i64 = 60;
 const DEFAULT_PI_TICK_CMD: &str = "herdr pane run \"$HERDR_PANE_ID\" \"{prompt}\"";
 const LOOP_WINDOW_SECONDS: i64 = 12 * 3600;
 
-const VALUE_FLAGS: [&str; 10] = [
+const VALUE_FLAGS: [&str; 11] = [
     "--id",
     "--harness",
     "--delay",
@@ -29,6 +29,7 @@ const VALUE_FLAGS: [&str; 10] = [
     "--reason",
     "--root",
     "--state-dir",
+    "--report-dir",
 ];
 
 fn fail(msg: &str) -> u8 {
@@ -55,6 +56,18 @@ fn state_dir(args: &[String]) -> PathBuf {
     cli::valor(args, "--state-dir")
         .map(PathBuf::from)
         .unwrap_or_else(|| root::vault_root().join(".kaizen").join("estado"))
+}
+
+fn report_dir(args: &[String]) -> PathBuf {
+    cli::valor(args, "--report-dir")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            root::vault_root()
+                .join("knowledge")
+                .join("infra")
+                .join("reports")
+                .join("sp-loop")
+        })
 }
 
 fn load_sps(args: &[String]) -> Vec<Sp> {
@@ -273,8 +286,56 @@ fn parse_selection(args: &[String]) -> Result<Selection, String> {
 
 fn load_state(dir: &Path, id: &str) -> Result<State, String> {
     lp::load(dir, id)?.ok_or_else(|| {
-        format!("no sp-loop state for id '{id}'; run `kf sp-loop start --id {id}` first")
+        format!(
+            "sp-loop '{id}' is closed; no state found (start a new loop with `kf sp-loop start --id {id}`)"
+        )
     })
+}
+
+fn finish_core(
+    args: &[String],
+    dir: &Path,
+    id: &str,
+    state: &mut State,
+    sps: &[Sp],
+) -> Result<u8, String> {
+    let vs = lp::views(state, sps);
+    let report = lp::render_report(id, state, &vs, tempo::agora());
+    let out_dir = report_dir(args);
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| format!("cannot create {}: {e}", out_dir.display()))?;
+    let path = out_dir.join(format!("{id}.md"));
+    fs::write(&path, report)
+        .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    let _ = fs::remove_file(lp::state_file(dir, id));
+    state.phase = Phase::Done;
+    release_claims(id, state, sps);
+    release_guard(id);
+    pending_handoff::clear(&crate::loops::base_dir(None), &lp::loop_key(id));
+    let done = vs.iter().filter(|v| v.done).count();
+    let blocked = vs.iter().filter(|v| v.blocked.is_some()).count();
+    eprintln!(
+        "sp-loop {id} done: {done}/{} SPs done, {blocked} blocked; report at {}",
+        vs.len(),
+        path.display()
+    );
+    Ok(0)
+}
+
+fn finish_cmd(args: &[String]) -> Result<u8, String> {
+    let dir = state_dir(args);
+    let id = loop_id(args)?;
+    let Some(mut state) = lp::load(&dir, &id)? else {
+        println!("sp-loop {id} closed");
+        return Ok(0);
+    };
+    let sps = load_sps(args);
+    if !lp::all_settled(&lp::views(&state, &sps)) {
+        return Err(format!(
+            "sp-loop '{id}' is not settled; every SP must be Done or blocked"
+        ));
+    }
+    finish_core(args, &dir, &id, &mut state, &sps)
 }
 
 fn print_next(n: &Next) -> u8 {
@@ -358,7 +419,8 @@ fn fail_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
     let mut state = load_state(&dir, &id)?;
     let reason = cli::valor(args, "--reason").unwrap_or_default();
-    let blocked = lp::record_failure(&mut state, slug, &reason, cli::tem(args, "--block"))?;
+    let explicit = cli::tem(args, "--block");
+    let blocked = lp::record_failure(&mut state, slug, &reason, explicit)?;
     unclaim(&id, slug);
     let sps = load_sps(args);
     let n = settle_claimed(&id, &mut state, &sps);
@@ -368,6 +430,21 @@ fn fail_cmd(args: &[String]) -> Result<u8, String> {
         "{slug}: failure recorded{}",
         if blocked { " (blocked)" } else { "" }
     );
+    if lp::all_settled(&lp::views(&state, &sps)) && !matches!(n, Next::Stuck(_)) {
+        return finish_core(args, &dir, &id, &mut state, &sps);
+    }
+    if let Next::Stuck(r) = &n {
+        let attempts = state
+            .entries
+            .iter()
+            .find(|e| e.slug == *slug)
+            .map(|e| e.attempts)
+            .unwrap_or(0);
+        if blocked && !explicit && attempts == 1 {
+            println!("STUCK {r}");
+            return Ok(0);
+        }
+    }
     Ok(print_next(&n))
 }
 
@@ -481,10 +558,14 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
     let Some(mut state) = lp::load(dir, id)? else {
         return Ok(0);
     };
-    if state.phase != Phase::Running {
+    if foreign_owner(id) {
         return Ok(0);
     }
-    if foreign_owner(id) {
+    let sps = load_sps(args);
+    if lp::all_settled(&lp::views(&state, &sps)) {
+        return finish_core(args, dir, id, &mut state, &sps);
+    }
+    if state.phase != Phase::Running {
         return Ok(0);
     }
     let key = lp::loop_key(id);
@@ -500,7 +581,6 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
         }
         pending_handoff::Status::None => {}
     }
-    let sps = load_sps(args);
     let done = lp::done_count(&state, &sps);
     if done != state.last_done {
         state.last_done = done;
@@ -674,6 +754,7 @@ pub fn run(args: &[String]) -> u8 {
         "stop" => stop_cmd(rest),
         "add" => add_cmd(rest),
         "check" => check_cmd(rest),
+        "finish" => finish_cmd(rest),
         "list" => list_cmd(rest),
         "tick-arm" => tick_arm_cmd(rest),
         other => {
