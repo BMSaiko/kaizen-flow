@@ -2,8 +2,8 @@ use crate::json::{self, Json};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-const CODE_EXTENSIONS: [&str; 5] = ["rs", "py", "js", "ts", "toml"];
 const PY: &str = "py";
+const CODE_EXTENSIONS: [&str; 5] = ["rs", PY, "js", "ts", "toml"];
 const EXEMPT_SEGMENTS: [&str; 4] = ["knowledge", "proofs", ".kaizen", "plans"];
 const BLOCKED_PHASES: [&str; 4] = ["dr", "dp", "report", "reflect"];
 const WRITE_TOOLS: [&str; 3] = ["Write", "Edit", "MultiEdit"];
