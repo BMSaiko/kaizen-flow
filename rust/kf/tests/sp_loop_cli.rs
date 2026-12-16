@@ -112,7 +112,10 @@ fn loop_ends_only_when_every_selected_sp_is_done() {
     let report = e.reports.path().join("default.md");
     assert!(report.exists(), "final report missing");
     let text = fs::read_to_string(&report).unwrap();
-    assert!(text.contains('a') && text.contains('b') && text.contains('c'), "{text}");
+    assert!(
+        text.contains('a') && text.contains('b') && text.contains('c'),
+        "{text}"
+    );
     assert!(!e.state.path().join("sp-loop.default.json").exists());
     let n = e.run(&["next"]);
     assert_eq!(rc(&n), 1);
