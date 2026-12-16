@@ -30,7 +30,7 @@ effort: low
 
 Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carrega; o hook `kf skill-fase-aviso` avisa). **2b Spike** (só com `spike: incerto`): `michi-orquestracao.md`, `michi-spike.md`.
 
-`skip <fase>` salta a fase (`skip auditar|review`; nunca os gates). SP completo: `kf sp-fechar <slug>` com `## Prova de done`. Nunca omitir `PRÓXIMO FILHO`/`ÚLTIMO FILHO`: manual = `AskUserQuestion`, auto = sem perguntar (`kf sp-fechar --next` abre o próximo; a mãe fecha com todos os filhos Done, numa worktree `michi-lifecycle.md` §Fecho).
+`skip <fase>` salta a fase e regista no journal (`kf sp-journal skip --slug S --fase F --motivo M`; `inicio` recusa fase canónica anterior sem `fim` nem `skip`; `kf fase-check --slug S` lista as em falta; `sp-fechar` exige todas feitas/saltadas, `--sem-fases` é o escape). Nunca os gates sem motivo. SP completo: `kf sp-fechar <slug>` com `## Prova de done`. Nunca omitir `PRÓXIMO FILHO`/`ÚLTIMO FILHO`: manual = `AskUserQuestion`, auto = sem perguntar (`kf sp-fechar --next` abre o próximo; a mãe fecha com todos os filhos Done, numa worktree `michi-lifecycle.md` §Fecho).
 
 ## Arranque
 

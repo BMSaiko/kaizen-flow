@@ -19,15 +19,11 @@ pub const CANONICAL: [&str; 12] = [
 ];
 
 pub fn required_for(michi: &str) -> Vec<&'static str> {
-    if michi == "simples" {
-        CANONICAL
-            .iter()
-            .copied()
-            .filter(|p| *p != "dr" && *p != "grill")
-            .collect()
-    } else {
-        CANONICAL.to_vec()
-    }
+    CANONICAL
+        .iter()
+        .copied()
+        .filter(|p| *p != "commit" && (michi != "simples" || (*p != "dr" && *p != "grill")))
+        .collect()
 }
 
 pub fn michi_de_texto(text: &str) -> String {

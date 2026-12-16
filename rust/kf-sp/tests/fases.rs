@@ -1,33 +1,24 @@
 use kf_sp::fases::{michi_de_texto, required_for, run, missing, order_error, CANONICAL};
 use kf_sp::sp_journal::{begin, finish, paths, reverted, skip};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-struct Tmp(PathBuf);
+struct Tmp(tempfile::TempDir);
 
 impl std::ops::Deref for Tmp {
-    type Target = PathBuf;
-    fn deref(&self) -> &PathBuf {
-        &self.0
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        self.0.path()
     }
 }
 
 impl AsRef<Path> for Tmp {
     fn as_ref(&self) -> &Path {
-        &self.0
+        self.0.path()
     }
 }
 
-impl Drop for Tmp {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-fn tmp(tag: &str) -> Tmp {
-    let d = std::env::temp_dir().join(format!("kf-fases-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    Tmp(d)
+fn tmp(_tag: &str) -> Tmp {
+    Tmp(tempfile::tempdir().unwrap())
 }
 
 fn skip_all_before(d: &Tmp, slug: &str, fase: &str) {
@@ -45,15 +36,17 @@ fn nivel_simples_exige_conjunto_reduzido() {
     let req = required_for("simples");
     assert!(!req.contains(&"dr"));
     assert!(!req.contains(&"grill"));
+    assert!(!req.contains(&"commit"));
     assert!(req.contains(&"dp"));
-    assert!(req.contains(&"commit"));
-    assert_eq!(req.len(), CANONICAL.len() - 2);
+    assert!(req.contains(&"reflect"));
+    assert_eq!(req.len(), CANONICAL.len() - 3);
 }
 
 #[test]
 fn nivel_default_complexo_critico_exigem_sequencia_completa() {
+    let sem_commit: Vec<&str> = CANONICAL.iter().copied().filter(|p| *p != "commit").collect();
     for nivel in ["default", "complexo", "critico", "desconhecido", ""] {
-        assert_eq!(required_for(nivel), CANONICAL, "nivel {nivel}");
+        assert_eq!(required_for(nivel), sem_commit, "nivel {nivel}");
     }
 }
 
@@ -67,13 +60,16 @@ fn missing_lista_fases_sem_fim_nem_skip() {
     assert_eq!(falta[0], "dp");
     assert!(!falta.contains(&"dr".to_string()));
     assert!(!falta.contains(&"grill".to_string()));
-    assert_eq!(falta.len(), CANONICAL.len() - 2);
+    assert!(!falta.contains(&"commit".to_string()));
+    assert_eq!(falta.len(), CANONICAL.len() - 3);
 }
 
 #[test]
 fn missing_sem_journal_devolve_tudo() {
     let d = tmp("sem-journal");
-    assert_eq!(missing(&d, "s", "default"), CANONICAL.to_vec());
+    let falta = missing(&d, "s", "default");
+    assert!(!falta.contains(&"commit".to_string()));
+    assert_eq!(falta.len(), CANONICAL.len() - 1);
 }
 
 #[test]
@@ -84,7 +80,7 @@ fn missing_simples_ignora_dr_e_grill() {
     assert!(!falta.contains(&"dr".to_string()));
     assert!(!falta.contains(&"grill".to_string()));
     assert!(falta.contains(&"da".to_string()));
-    assert_eq!(falta.len(), CANONICAL.len() - 3);
+    assert_eq!(falta.len(), CANONICAL.len() - 4);
 }
 
 #[test]
