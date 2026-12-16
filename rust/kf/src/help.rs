@@ -40,6 +40,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-journal", "sp", "Write phase start and end events in the SP journal", "kf sp-journal (inicio|fim) --slug S --fase F --passo P"),
     e("sp-preflight", "sp", "Pre-flight checks before executing an SP", "kf sp-preflight SLUG [--repo DIR] [--json]"),
     e("sp-resume", "sp", "Resume an interrupted SP from its journal and checkpoint", "kf sp-resume SLUG [--painel] [--restart] [--lock|--unlock]"),
+    e("sp-tempos", "sp", "Time per phase from the SP journals", "kf sp-tempos [--raiz R] [--json]"),
     e("sp-metricas", "sp", "Metrics over closed SPs and reflects", "kf sp-metricas [--reflect]"),
     e("sp-migrate", "sp", "Migrate a project's SPs to the central folder", "kf sp-migrate PROJECT [--apply [--sem-stubs]] [--revert] [--root DIR]"),
     e("sp-cobertura-diff", "sp", "Check coverage of the changed lines against a threshold", "kf sp-cobertura-diff --cobertura FILE --limiar PCT [--repo DIR]"),
