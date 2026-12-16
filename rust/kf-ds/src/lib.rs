@@ -183,7 +183,7 @@ pub fn run_export(args: &[String]) -> Saida {
     if !falhas.is_empty() {
         return (
             format!("{}\n", falhas.join("\n")),
-            "erro: tokens inválidos, nada exportado (corrigir com ds-validate.py)\n".into(),
+            "erro: tokens inválidos, nada exportado (corrigir com ds-validate)\n".into(),
             1,
         );
     }

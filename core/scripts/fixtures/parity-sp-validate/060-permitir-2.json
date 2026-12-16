@@ -4,7 +4,7 @@
   "notas/x.md"
  ],
  "files": {
-  "notas/x.md": "---\nstatus: TODO\ncreated: c\nupdated: u\nphase: SP\nslug: s\ndate: d\nproject: p\npriority: P2\npermitir: npm test\n---\n## 1. Role\nÉs o agente.\n## 2. Context\n- Repo: Second Brain.\n## 3. Objective (single sentence)\nFazer uma coisa.\n## 4. Success criteria (verifiable)\n- [ ] RC 0.\n## 5. Constraints / invariants\n- Must keep: X.\n## 6. Seams (public interfaces to test / change)\n- `scripts/x.py`.\n## 7. Steps (numbered, ordered)\n1. Fazer.\n## 8. Done-when\nTestes verdes.\n"
+  "notas/x.md": "---\nstatus: TODO\ncreated: c\nupdated: u\nphase: SP\nslug: s\ndate: d\nproject: p\npriority: P2\npermitir: npm test\n---\n## 1. Role\nÉs o agente.\n## 2. Context\n- Repo: Second Brain.\n## 3. Objective (single sentence)\nFazer uma coisa.\n## 4. Success criteria (verifiable)\n- [ ] RC 0.\n## 5. Constraints / invariants\n- Must keep: X.\n## 6. Seams (public interfaces to test / change)\n- `scripts/x.rs`.\n## 7. Steps (numbered, ordered)\n1. Fazer.\n## 8. Done-when\nTestes verdes.\n"
  },
  "compare_stderr": true,
  "expect": {

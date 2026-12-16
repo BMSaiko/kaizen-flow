@@ -21,7 +21,7 @@ fn golden(name: &str) -> String {
 }
 
 fn stat(_: &str, _: &str) -> std::result::Result<String, String> {
-    Ok(" a.py | 2 +-\n 1 file changed".into())
+    Ok(" a.txt | 2 +-\n 1 file changed".into())
 }
 
 struct Env {
@@ -502,7 +502,7 @@ fn golden_seed_codigo() {
         sr::seed(
             &e.sp(),
             "master",
-            " a.py | 2 +-\n 1 file changed",
+            " a.txt | 2 +-\n 1 file changed",
             "codigo",
             &[]
         )
@@ -517,9 +517,9 @@ fn golden_seed_rever() {
     let got = sr::seed(
         &e.sp(),
         "main",
-        " a.py | 2 +-\n 1 file changed",
+        " a.txt | 2 +-\n 1 file changed",
         "ui",
-        &["a.py".into(), "b.py".into()],
+        &["a.txt".into(), "b.txt".into()],
     )
     .unwrap();
     assert_eq!(got, fx("semente_rever.txt"));
@@ -595,7 +595,7 @@ fn command_is_read_only_except_achados() {
 #[test]
 fn seed_has_sections_and_no_others() {
     let e = Env::new();
-    let t = sr::seed(&e.sp(), "master", "a.py | 2 +-", "codigo", &[]).unwrap();
+    let t = sr::seed(&e.sp(), "master", "a.txt | 2 +-", "codigo", &[]).unwrap();
     assert!(t.contains("Fazer X.") && t.contains("X funciona.") && t.contains("só lê."));
     assert!(!t.contains("## 1. Role") && !t.contains("## 6. Seams"));
     assert!(t.contains("Só lês") && t.contains("nunca corrijas"));

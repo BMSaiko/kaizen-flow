@@ -17,4 +17,4 @@ Fazer X.
 - só lê.
 
 ## 6. Seams
-- a.py
+- a.txt

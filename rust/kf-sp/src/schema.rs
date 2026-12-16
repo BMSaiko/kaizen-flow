@@ -403,7 +403,7 @@ mod tests {
     }
 
     const GATES: &str =
-        "gates:\n  - cmd: python -I scripts/test_sp_list.py\n    timeout: 60\n  - cmd: npm test\n";
+        "gates:\n  - cmd: cargo test\n    timeout: 60\n  - cmd: npm test\n";
 
     fn novo(modo: &str, extra: &str, data: &str, decisoes: bool) -> String {
         let t = sp_base(&format!("modo: {modo}\n{extra}"), "").replace("2026-10-18", data);
@@ -446,7 +446,7 @@ mod tests {
     #[test]
     fn gates_validos_e_invalidos() {
         assert!(erros(
-            &sp_base(&format!("{GATES}prova: python -I scripts/x.py\n"), ""),
+            &sp_base(&format!("{GATES}prova: cargo test\n"), ""),
             Some("TODO")
         )
         .is_empty());

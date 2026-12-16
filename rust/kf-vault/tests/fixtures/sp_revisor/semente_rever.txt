@@ -13,10 +13,10 @@ Fazer X.
 - só lê.
 
 ## Diff (`git diff main...HEAD --stat`)
- a.py | 2 +-
+ a.txt | 2 +-
  1 file changed
 
-Rever só: a.py, b.py
+Rever só: a.txt, b.txt
 
 ## Checklist (ui)
 - [ ] estados vazio, erro e carregamento

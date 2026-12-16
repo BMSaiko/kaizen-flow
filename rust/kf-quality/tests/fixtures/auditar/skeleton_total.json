@@ -1,8 +1,8 @@
 {
  "name": "skeleton_total",
  "commit": {
-  "a.py": "import subprocess\nsubprocess.run('ls', shell=True)\n",
-  "ok.py": "x = 1\n"
+  "a@py": "import subprocess\nsubprocess.run('ls', shell=True)\n",
+  "ok@py": "x = 1\n"
  },
  "modified": {},
  "untracked": {},
@@ -17,7 +17,7 @@
    ],
    "write": {},
    "rc": 1,
-   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a.py:2 | shell=True ou os.system | remover ou validar a entrada | `subprocess.run('ls', shell=True)` |\n",
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | a@py:2 | shell=True ou os.system | remover ou validar a entrada | `subprocess.run('ls', shell=True)` |\n",
    "stderr_has_error": false,
    "read": {}
   }

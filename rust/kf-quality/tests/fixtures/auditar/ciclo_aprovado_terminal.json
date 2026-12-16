@@ -5,7 +5,7 @@
  },
  "modified": {},
  "untracked": {
-  "achados.txt": "[menor] b.py:2 detalhe\n"
+  "achados.txt": "[menor] b@py:2 detalhe\n"
  },
  "runs": [
   {
@@ -20,7 +20,7 @@
    "stdout": "APROVADO (iteração 1/3, 0 bloqueantes)\n",
    "stderr_has_error": false,
    "read": {
-    "e.json": "{\n \"iteracao\": 1,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 0,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b.py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    }\n   ]\n  }\n ],\n \"veredicto\": \"APROVADO\"\n}"
+    "e.json": "{\n \"iteracao\": 1,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 0,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b@py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    }\n   ]\n  }\n ],\n \"veredicto\": \"APROVADO\"\n}"
    }
   },
   {
@@ -35,7 +35,7 @@
    "stdout": "APROVADO (ciclo já terminado; apagar e.json para recomeçar)\n",
    "stderr_has_error": false,
    "read": {
-    "e.json": "{\n \"iteracao\": 1,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 0,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b.py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    }\n   ]\n  }\n ],\n \"veredicto\": \"APROVADO\"\n}"
+    "e.json": "{\n \"iteracao\": 1,\n \"historico\": [\n  {\n   \"iteracao\": 1,\n   \"bloqueantes\": 0,\n   \"menores\": 1,\n   \"achados\": [\n    {\n     \"sev\": \"menor\",\n     \"onde\": \"b@py:2\",\n     \"desc\": \"detalhe\",\n     \"verificar\": \"\"\n    }\n   ]\n  }\n ],\n \"veredicto\": \"APROVADO\"\n}"
    }
   }
  ]

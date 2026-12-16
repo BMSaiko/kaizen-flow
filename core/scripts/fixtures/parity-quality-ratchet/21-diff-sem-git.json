@@ -5,7 +5,7 @@
   "master"
  ],
  "files": {
-  "a.py": "x=1\n"
+  "a@py": "x=1\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"
@@ -14,7 +14,7 @@
   "rc": 0,
   "stdout": "",
   "ficheiros": {
-   "a.py": "783d310a"
+   "a@py": "783d310a"
   }
  }
 }

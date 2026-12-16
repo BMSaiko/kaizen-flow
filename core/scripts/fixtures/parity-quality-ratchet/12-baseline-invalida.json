@@ -5,7 +5,7 @@
   "ruff"
  ],
  "files": {
-  "a.py": "def f(a, b, c, d, e, g):\n    pass\n",
+  "a@py": "def f(a, b, c, d, e, g):\n    pass\n",
   "quality-baseline.json": "{"
  },
  "env": {
@@ -15,7 +15,7 @@
   "rc": 2,
   "stdout": "",
   "ficheiros": {
-   "a.py": "646566206628612c20622c20632c20642c20652c2067293a0a20202020706173730a",
+   "a@py": "646566206628612c20622c20632c20642c20652c2067293a0a20202020706173730a",
    "quality-baseline.json": "7b"
   }
  }

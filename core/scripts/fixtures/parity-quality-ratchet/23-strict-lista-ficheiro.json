@@ -4,8 +4,8 @@
   "--strict-lista"
  ],
  "files": {
-  "core/scripts/strict_modules.txt": "# c\n~core/scripts/x.py\ncore/scripts/y.py\n",
-  "core/scripts/y.py": "x: int = 1\n"
+  "core/scripts/strict_modules.txt": "# c\n~core/scripts/x@py\ncore/scripts/y@py\n",
+  "core/scripts/y@py": "x: int = 1\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"
@@ -15,7 +15,7 @@
   "stdout": "\n",
   "ficheiros": {
    "core/scripts/strict_modules.txt": "2320630a7e636f72652f736372697074732f782e70790a636f72652f736372697074732f792e70790a",
-   "core/scripts/y.py": "783a20696e74203d20310a"
+   "core/scripts/y@py": "783a20696e74203d20310a"
   }
  }
 }

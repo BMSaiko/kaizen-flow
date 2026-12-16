@@ -1,7 +1,7 @@
 {
  "name": "clean_repo",
  "commit": {
-  "ok.py": "x = 1\n",
+  "ok@py": "x = 1\n",
   "README.md": "texto\n"
  },
  "modified": {},

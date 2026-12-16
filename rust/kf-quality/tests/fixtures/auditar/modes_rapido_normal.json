@@ -1,14 +1,14 @@
 {
  "name": "modes_rapido_normal",
  "commit": {
-  "old.py": "a = 1\nos.system('x')\nb = 2\n",
-  "keep.py": "ok = 1\n"
+  "old@py": "a = 1\nos.system('x')\nb = 2\n",
+  "keep@py": "ok = 1\n"
  },
  "modified": {
-  "old.py": "a = 1\nos.system('x')\nb = 2\neval(y)\n"
+  "old@py": "a = 1\nos.system('x')\nb = 2\neval(y)\n"
  },
  "untracked": {
-  "new.py": "eval(z)\n"
+  "new@py": "eval(z)\n"
  },
  "runs": [
   {
@@ -21,7 +21,7 @@
    ],
    "write": {},
    "rc": 1,
-   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | new.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(z)` |\n| alto | seguranca | old.py:4 | eval/exec dinâmico | remover ou validar a entrada | `eval(y)` |\n",
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | new@py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(z)` |\n| alto | seguranca | old@py:4 | eval/exec dinâmico | remover ou validar a entrada | `eval(y)` |\n",
    "stderr_has_error": false,
    "read": {}
   },
@@ -35,7 +35,7 @@
    ],
    "write": {},
    "rc": 1,
-   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | new.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(z)` |\n| alto | seguranca | old.py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | old.py:4 | eval/exec dinâmico | remover ou validar a entrada | `eval(y)` |\n",
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | new@py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(z)` |\n| alto | seguranca | old@py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | old@py:4 | eval/exec dinâmico | remover ou validar a entrada | `eval(y)` |\n",
    "stderr_has_error": false,
    "read": {}
   },
@@ -49,7 +49,7 @@
    ],
    "write": {},
    "rc": 1,
-   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | new.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(z)` |\n| alto | seguranca | old.py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | old.py:4 | eval/exec dinâmico | remover ou validar a entrada | `eval(y)` |\n",
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | new@py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(z)` |\n| alto | seguranca | old@py:2 | shell=True ou os.system | remover ou validar a entrada | `os.system('x')` |\n| alto | seguranca | old@py:4 | eval/exec dinâmico | remover ou validar a entrada | `eval(y)` |\n",
    "stderr_has_error": false,
    "read": {}
   },
@@ -65,7 +65,7 @@
    ],
    "write": {},
    "rc": 1,
-   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | new.py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(z)` |\n| alto | seguranca | old.py:4 | eval/exec dinâmico | remover ou validar a entrada | `eval(y)` |\n",
+   "stdout": "contexto: codigo\n\n| sev | tipo | onde | problema | correção | evidência |\n|---|---|---|---|---|---|\n| alto | seguranca | new@py:1 | eval/exec dinâmico | remover ou validar a entrada | `eval(z)` |\n| alto | seguranca | old@py:4 | eval/exec dinâmico | remover ou validar a entrada | `eval(y)` |\n",
    "stderr_has_error": false,
    "read": {}
   }

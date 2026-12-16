@@ -13,7 +13,7 @@ Fazer X.
 - só lê.
 
 ## Diff (`git diff master...HEAD --stat`)
- a.py | 2 +-
+ a.txt | 2 +-
  1 file changed
 
 Rever o diff todo.

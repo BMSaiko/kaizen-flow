@@ -6,7 +6,7 @@
   "--atualizar"
  ],
  "files": {
-  "a.py": "x = 1\n"
+  "a@py": "x = 1\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"
@@ -15,7 +15,7 @@
   "rc": 0,
   "stdout": "baseline atualizada: quality-baseline.json\n",
   "ficheiros": {
-   "a.py": "78203d20310a",
+   "a@py": "78203d20310a",
    "quality-baseline.json": "7b7d0a"
   }
  }

@@ -608,7 +608,7 @@ pub fn gerar(primaria: &str, neutra: &str) -> Result<Value, String> {
     .map(|(k, v)| (k.to_string(), dim(v)))
     .collect();
     Ok(json!({
-        "$description": "Design tokens (W3C DTCG). Gerado por ds-init.py; editar à mão e validar com ds-validate.py.",
+        "$description": "Design tokens (W3C DTCG). Gerado por ds-init; editar à mão e validar com ds-validate.",
         "color": {"palette": pal, "light": claro, "dark": escuro},
         "space": space,
         "radius": {"sm": dim("4px"), "md": dim("8px"), "lg": dim("16px"), "full": dim("9999px")},
@@ -727,7 +727,7 @@ pub fn css(raiz: &Value) -> Result<String, String> {
         poe(&mut raiz_vars, k.clone(), v.clone());
     }
     Ok(format!(
-        "/* Gerado por ds-export.py a partir de design/tokens.json: não editar. */\n{}\n@media (prefers-color-scheme: dark) {{\n{}}}\n\n{}{}",
+        "/* Gerado por ds-export.rs a partir de design/tokens.json: não editar. */\n{}\n@media (prefers-color-scheme: dark) {{\n{}}}\n\n{}{}",
         bloco(":root", &raiz_vars, ""),
         bloco(":root:not([data-theme=\"light\"])", &temas[1], "  "),
         bloco(":root[data-theme=\"dark\"]", &temas[1], ""),
@@ -779,5 +779,5 @@ pub fn tailwind(raiz: &Value) -> Result<String, String> {
         "screens": comuns.iter().filter_map(|(k, v)| k.strip_prefix("--breakpoint-").map(|n| (n.to_string(), json!(v)))).collect::<Map<_, _>>(),
         "transitionDuration": comuns.iter().filter_map(|(k, v)| k.strip_prefix("--motion-duration-").map(|n| (n.to_string(), json!(v)))).collect::<Map<_, _>>(),
     }}});
-    Ok(format!("// Gerado por ds-export.py a partir de design/tokens.json: não editar.\nmodule.exports = {};\n", dumps(&preset, true)))
+    Ok(format!("// Gerado por ds-export.rs a partir de design/tokens.json: não editar.\nmodule.exports = {};\n", dumps(&preset, true)))
 }

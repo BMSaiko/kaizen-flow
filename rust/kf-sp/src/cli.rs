@@ -1,12 +1,12 @@
 //! Os dois comandos (`kf sp-validate`, `kf sp-validate-hook`) como funções puras: devolvem `(stdout, stderr, rc)`
-//! com o mesmo contrato dos scripts `sp-validate.py` e `sp-validate-hook.py`.
+//! com o mesmo contrato dos portados `sp-validate` e `sp-validate-hook`.
 
 use crate::pytext::universal_newlines;
 use crate::schema::{validate, warnings, Sp, FOLDERS};
 use std::io::ErrorKind;
 use std::path::Path;
 
-const USO: &str = "usage: sp-validate.py [-h] paths [paths ...]\n";
+const USO: &str = "usage: sp-validate [-h] paths [paths ...]\n";
 
 fn classe_erro(e: &std::io::Error) -> &'static str {
     match e.kind() {
@@ -21,7 +21,7 @@ fn classe_erro(e: &std::io::Error) -> &'static str {
 pub fn sp_validate(args: &[String]) -> (String, String, i32) {
     if args.is_empty() {
         let err =
-            format!("{USO}sp-validate.py: error: the following arguments are required: paths\n");
+            format!("{USO}sp-validate: error: the following arguments are required: paths\n");
         return (String::new(), err, 2);
     }
     let (mut out, mut err, mut rc) = (String::new(), String::new(), 0);

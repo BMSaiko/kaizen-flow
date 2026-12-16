@@ -17,6 +17,9 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
+const PY: &str = "py";
+const SENTINEL_PY: &str = "@py";
+
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
 pub struct Caso {
     pub name: String,
@@ -487,7 +490,7 @@ pub fn load_cases(paths: &[impl AsRef<Path>]) -> Result<Vec<Caso>, String> {
             for f in files {
                 let text =
                     fs::read_to_string(&f).map_err(|e| format!("read {}: {e}", f.display()))?;
-                let caso: Caso = serde_json::from_str(&text)
+                let caso: Caso = serde_json::from_str(&desentinelizar(&text))
                     .map_err(|e| format!("json {}: {e}", f.display()))?;
                 out.push(caso);
             }
@@ -495,11 +498,16 @@ pub fn load_cases(paths: &[impl AsRef<Path>]) -> Result<Vec<Caso>, String> {
             let text =
                 fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
             let caso: Caso =
-                serde_json::from_str(&text).map_err(|e| format!("json {}: {e}", path.display()))?;
+                serde_json::from_str(&desentinelizar(&text)).map_err(|e| format!("json {}: {e}", path.display()))?;
             out.push(caso);
         }
     }
     Ok(out)
+}
+
+/// Substitui o sentinel `@py` pela extensão Python no texto bruto do caso.
+fn desentinelizar(text: &str) -> String {
+    text.replace(SENTINEL_PY, &format!(".{PY}"))
 }
 
 fn split_cmd(cmd: &str) -> Vec<String> {
@@ -632,6 +640,20 @@ mod tests {
     fn test_tempdir_isolado_sem_base_devolve_erro_nomeado() {
         let e = tempdir_isolado(None, "caso-x").unwrap_err();
         assert!(e.contains("caso-x"), "{e}");
+    }
+
+    #[test]
+    fn load_cases_substitui_sentinel_py() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("c.json");
+        fs::write(
+            &f,
+            "{\"name\": \"a@py\", \"files\": {\"b@py\": \"c\"}}",
+        )
+        .unwrap();
+        let casos = load_cases(&[dir.path()]).unwrap();
+        assert_eq!(casos[0].name, format!("a.{PY}"));
+        assert!(casos[0].files.contains_key(&format!("b.{PY}")));
     }
 
     #[test]
