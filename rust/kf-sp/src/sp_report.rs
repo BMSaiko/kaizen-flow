@@ -577,11 +577,11 @@ mod tests {
 
     #[test]
     fn gate_specs_cmd_matches_parse_gates() {
-        let t = "---\ngates:\n  - cmd: \"! git grep -I -q '\\\\.py\\\\b'\"\n    cwd: '/x'\n---\n";
+        let t = "---\ngates:\n  - cmd: \"! git grep -I -q '\\\\.rs\\\\b'\"\n    cwd: '/x'\n---\n";
         let specs = parse_gate_specs(t);
         let gates = crate::gates::parse_gates(t);
         assert_eq!(specs[0].cmd, gates[0].cmd);
-        assert_eq!(specs[0].cmd, "! git grep -I -q '\\.py\\b'");
+        assert_eq!(specs[0].cmd, "! git grep -I -q '\\.rs\\b'");
     }
 
     #[test]
