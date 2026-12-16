@@ -16,7 +16,6 @@ Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, n
 - «Reescrever tudo»: extrair antes os invariantes do código atual e perguntar o que morre, fica e muda, porque a reescrita perde bugs já corrigidos.
 - N cópias idênticas: extrair um módulo e chamadas finas primeiro, simplificar depois.
 - Problemas de EOL: começar por `git config --show-origin --get core.autocrlf`, porque o valor efetivo pode vir do nível system.
-- Nunca matar processos por nome durante gates (`taskkill /IM`): pode levar o servidor ou o IDE do user; matar por PID.
 - Gate de build no repo de dev: escrever a saída num diretório à parte, para não pisar o servidor de dev.
 - «Gates passed» só com o comando e o resultado; um gate que só faz parse não prova comportamento em runtime: dar uma prova em execução ou dizer que falta.
 - Métricas ruidosas (Lighthouse): correr 3 vezes e decidir pela mediana, sem repetir até passar.
@@ -59,95 +58,87 @@ Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, n
 
 - Commitar cada módulo com os seus call-sites e testes, porque processos paralelos podem apagar ficheiros untracked; ficheiros em falta no `git status` estão perdidos, não escondidos.
 
-## 14. Pós-processamento do filho
+## 12. Pós-processamento do filho
 
 - Trabalho depois de um processo filho sair corre destacado e grava o estado em disco, para sobreviver a um reinício da sessão.
 
-## 15. Ajuste a um plano aprovado
+## 13. Ajuste a um plano aprovado
 
 - Repetir o porquê do ajuste, propor a reordenação que o respeita e esperar confirmação; não o dobrar em silêncio na fase corrente.
 
-## 16. Lista de correções depois da DA
+## 14. Lista de correções depois da DA
 
 - É um delta, não um recomeço: ler a lista toda, separar bugs de features e fazer um só passe com testes e gates.
 
-## 17. Lista numerada é contrato
+## 15. Lista numerada é contrato
 
 - Cada item é um requisito: responder primeiro com a tabela item, classificação e alteração, sem fundir itens nem alargar o âmbito.
 
-## 20. Estado antes da DA
+## 16. Estado antes da DA
 
 - Os factos do SP sobre ramo e árvore envelhecem: ver `git status`, ramo e último commit antes de editar e perguntar se divergem.
 
-## 21. Checkout com alterações
+## 17. Checkout com alterações
 
 - Ver §6.
 
-## 22. Junctions e symlinks em worktrees
+## 18. Junctions e symlinks em worktrees
 
 - Não passam do pai para a worktree; caminhos gitignored verificam-se com ferramentas de filesystem, não com git.
 
-## 23. Fast-forward de uma worktree
+## 19. Fast-forward de uma worktree
 
 - Com a worktree à frente e `origin/<ramo>` igual à base (depois de `git fetch`), basta mover o ref e fazer push; se divergem, merge normal ou PR.
 
-## 25. Worktree para o ramo de dev
+## 20. Worktree para o ramo de dev
 
 - `git fetch` primeiro, merge do ramo remoto dentro da worktree, gates de novo lá, só depois merge no ramo de dev.
 
-## 26. Fecho com push e merge
+## 21. Fecho com push e merge
 
-- `merge --ff-only` quando a base não andou; só com autorização. No Git Bash não passar caminhos `/tmp` ao Python do Windows.
+- `merge --ff-only` quando a base não andou; só com autorização.
 
-## 27. Python em modo texto no Windows
-
-- `read`/`write` em texto convertem EOL: usar `newline=""` ou `Edit`, e confirmar com `git ls-files --eol`.
-
-## 28. Skill «duplicada»
+## 22. Skill «duplicada»
 
 - Ler o corpo das duas e procurar quem carrega quem antes de remover.
 
-## 29. MCP numa worktree nova
+## 23. MCP numa worktree nova
 
 - `claude mcp list` não prova a ligação; usar `claude -p --mcp-config` e ler o estado do servidor.
 
-## 30. Gates sobre repo externo
+## 24. Gates sobre repo externo
 
 - `kf sp-gates` corre no vault: cada gate sobre outro repo leva `cwd: <worktree externa>` (ou `cd <repo> &&` no `cmd`).
 - Com `cwd` absoluto num repo git fora do vault, o `kf sp-report` mostra o diff desse repo (base `main`/`master` dele) e o `kf sp-revisor --cwd <repo>` chama os scripts do vault por caminho absoluto.
 
-## 31. Código com escapes
+## 25. Código com escapes
 
 - Editar código com `Edit`/`Write`; heredoc Python só para dados sem escapes.
 
-## 32. Comandos para o user correr com `!`
+## 26. Comandos para o user correr com `!`
 
 - O `!` corre em bash: caminhos com barras normais.
 
-## 33. Endurecer um recurso
+## 27. Endurecer um recurso
 
 - Listar todos os pontos de entrada que o leem antes de corrigir o primeiro.
 
-## 34. Peça nova no pacote K
+## 28. Peça nova no pacote K
 
 - Acrescentá-la a `SCRIPT_NAMES` e à fixture de `tests/sync.test.js`, e confirmar com o `git status` do repo limpo.
 
-## 35. Audit do kaizen-flow
+## 29. Audit do kaizen-flow
 
 - Correr `node bin/kaizen.js audit .` em cada fase que toca testes ou docs, não só no fim.
 
-## 36. Testes do pacote K
+## 30. Testes do pacote K
 
 - Chamar `main(argv)` em-processo, porque a cobertura não conta subprocessos.
 
-## 37. git pelo PowerShell
-
-- `error: cannot spawn sh` (push pede Username; hook `cannot spawn .githooks/pre-commit`): o PATH só tem `Git\mingw64\bin`, sem pasta com `sh.exe`. Correção durável (o user corre): acrescentar `C:\Program Files\Git\bin` ao PATH do utilizador e abrir shell nova; até lá, git pelo Git Bash.
-
-## 38. Base do PR noutro repo
+## 31. Base do PR noutro repo
 
 - O código vive num repo e o SP noutro: confirmar a base com `gh repo view --json defaultBranchRef` antes do primeiro PR (o kaizen-flow usa `main`, o vault `master`); `gh pr create --base master` falha à primeira.
 
-## 39. SP de segurança
+## 32. SP de segurança
 
 - Gate `red_team` obrigatório (ataques conhecidos apanhados e fluxo normal livre) e teste e2e com repo real e a config do user (ex.: `diff.mnemonicprefix` cegou o secret-scan). Um gate que depende de ações do user fica «verde condicionado», listado em Pendente do user.

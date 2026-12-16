@@ -46,3 +46,22 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 ## Gates de design (`ui: sim`)
 
 Com `ui: sim` no frontmatter, `kf sp-gates <SP> --repo <repo-alvo>` junta `ds-lint` (bloqueante) e `ds-verify` (bloqueante com Playwright no repo, senão consultivo com aviso, rc 3 nunca verde). Baselines só com `--atualizar-baselines`, registado no SP. Detalhe: `design-system/references/verificacao.md`, `docs/config.md`.
+
+## Fase 5: gates e prova de done (detalhe)
+
+5. **Gates.** Correr os comandos de verificação do projeto (build, testes, lint, typecheck, e2e); cada comando e o seu RC vão para o Report. Gate falhado: corrigir a causa e repetir todos, sem `|| true`.
+   **Vault/scripts:** `sb test-fast` (só o que o diff tocou) em cada fase; `sb test-fast full` (suite completa) no fecho.
+   **Gate `auditar`** (após DA, antes do Report): `/auditar rapido|normal` sobre o diff da DA; achados viram SPs (`--criar-sps`) executados com prova; só passa sem confirmados abertos ou com decisão do {{userName}}. `skip auditar` salta-o (modo auto: corre sempre, sem perguntar).
+   **Gate `review`** (após `auditar`, antes do PR): revisor independente (`kf sp-revisor`) e ciclo corrigir → reauditar (`kf auditar ciclo`); APROVADO segue para PR, ESCALAR (3 iterações) pede decisão ao {{userName}}. `skip review` salta-o.
+   **Fase `ship`** (após ciclo `/auditar` APROVADO): `/kf-ship` leva o ramo ao merge (contrato de testes, PR via `/pr-fase` respeitando `pr:`, vigia CI, merge só com verde, método e `merge:` a permitir; rc 10 = pedir merge ao {{userName}}); sem atribuição a agentes. `pr: nunca` = parar antes do PR. O ship nativo do harness só o {{userName}} o escreve.
+   **Prova de done (antes de `kf sp-move ... done` e do `COMMIT_*.md`).** Agir como o cliente final da feature: executar o caminho real do
+   utilizador (app/CLI/comando, skill `run` se aplicável; em docs/vault,
+   ler o resultado como leitor: links resolvem, instruções reproduzem; em
+   regras de agente, um cenário que a regra deve mudar). Não repetir
+   testes/lint de `da`. Registar comando + output/caminho numa secção
+   extra `## Prova de done` no SP (fora das 8; `kf sp-validate` tolera).
+   Se a prova falhar, o SP não passa a Done: reportar a falha como é.
+
+   **SP com `gates:` no frontmatter:** correr `kf sp-gates <SP>` em vez de inferir os comandos; rc 0 = verde, 1 = gate vermelho (corrigir a causa e repetir), 2 = gate inválido/proibido (nada corre). O resumo (comando, rc, duração, últimas linhas) vai para o Report. Vermelho impede `kf sp-move ... done`. Incremental: um gate com `inputs:` (globs relativos a `cwd`, vírgulas) é saltado («cache») se comando e ficheiros não mudaram desde a última corrida verde (`~/.cache/kf/sp-gates-<id>.json`, fora do repo); gate sem `inputs:` corre sempre; `--full` ignora a cache, e `kf sp-fechar` corre sempre tudo. `prova:` (comando ou critério) é a prova de done. Sem `gates:`, mantém-se o comportamento acima.
+   Consolida e referencia as provas por fase (`## Prova`, `references/michi-prova.md`).
+   **E2E de fecho de árvore** (só quando este SP fecha uma árvore mãe+filhos+netos; não a cada filho): (a) mecânica, `kf sp-list --tree-closed <slug>` (rc≠0 = filho/neto por fechar, status≠pasta, dependência por cumprir ou sem `COMMIT_*.md`); (b) código entregue em `<code_root>/<projeto>`: build/typecheck/testes e um cenário e2e dos casos de uso do SP-mãe. Resultado com output no Report; falha impede propor o commit e abre correção. Detalhe: `workflow-sp-michi.md`.
