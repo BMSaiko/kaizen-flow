@@ -192,7 +192,7 @@ pub fn register(r: &Register) -> Result<Value, String> {
         let sb = r.sb_root.map(str::to_string).unwrap_or_else(sb_root);
         if !same_path(r.cwd, &sb) {
             return Err(format!(
-                "o nome {main} é reservado ao painel do Second Brain"
+                "o nome {main} é reservado ao painel do Second-Brain"
             ));
         }
     } else if !valid_name(r.name) {
