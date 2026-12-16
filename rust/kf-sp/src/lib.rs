@@ -28,6 +28,7 @@ pub mod pytext;
 pub mod schema;
 pub mod sp_aprovacao;
 pub mod sp_aprovar;
+pub mod sp_arquivar;
 pub mod sp_cache;
 pub mod sp_cobertura_diff;
 pub mod sp_escalao;
