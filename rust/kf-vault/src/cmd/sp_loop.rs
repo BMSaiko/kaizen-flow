@@ -392,17 +392,6 @@ fn load_state(args: &[String], dir: &Path, id: &str) -> Result<State, String> {
     })
 }
 
-fn notify_done(id: &str, summary: &str) {
-    use std::process::Stdio;
-    let _ = std::process::Command::new("notify-send")
-        .arg(format!("sp-loop {id} done"))
-        .arg(summary)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
-}
-
 fn finish_core(
     args: &[String],
     dir: &Path,
@@ -434,7 +423,6 @@ fn finish_core(
         path.display()
     );
     print!("{}", lp::render_status(state, sps));
-    notify_done(id, &summary);
     eprintln!("sp-loop {id} done: {summary}");
     Ok(0)
 }
