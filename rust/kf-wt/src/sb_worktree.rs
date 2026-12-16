@@ -1178,6 +1178,33 @@ fn report(repo: &Path, atual: Option<&Path>) -> R<Vec<ReportRow>> {
     rows.into_iter().collect()
 }
 
+fn list_worktrees(repo: &Path) -> R<Vec<String>> {
+    let root = main_root(repo)?;
+    let mut out: Vec<String> = Vec::new();
+    for (path, branch) in worktrees(&root)? {
+        let Some(branch) = branch else { continue };
+        if !branch.starts_with("agent/") {
+            continue;
+        }
+        if path_canon(&path) == path_canon(&root) {
+            continue;
+        }
+        let name = branch.strip_prefix("agent/").unwrap_or(branch.as_str());
+        let slug =
+            git(&root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
+        let slug = if slug.trim().is_empty() {
+            name.to_string()
+        } else {
+            slug.trim().to_string()
+        };
+        out.push(format!("{slug}\t{}", path.to_string_lossy()));
+    }
+    if out.is_empty() {
+        out.push("sem worktrees agent/*".to_string());
+    }
+    Ok(out)
+}
+
 fn clean_all(repo: &Path, yes: bool, atual: Option<&Path>) -> R<Vec<String>> {
     let rows = report(repo, atual)?;
     let mut out: Vec<String> = rows
@@ -1440,7 +1467,7 @@ fn erro_uso(msg: &str) -> u8 {
 pub fn run(args: &[String]) -> u8 {
     let Some(cmd) = args.first() else {
         eprintln!(
-            "uso: kf sb-worktree <ensure|merge|finish|clean|clean-all|target-prune|report|needs|slug-of> ..."
+            "uso: kf sb-worktree <ensure|merge|finish|clean|clean-all|target-prune|report|needs|slug-of|list> ..."
         );
         return 2;
     };
@@ -1541,6 +1568,25 @@ pub fn run(args: &[String]) -> u8 {
             let atual =
                 toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))).ok();
             match clean_all(&repo, yes, atual.as_deref()) {
+                Ok(lines) => {
+                    println!("{}", lines.join("\n"));
+                    0
+                }
+                Err(e) => erro_uso(&e.0),
+            }
+        }
+        "list" => {
+            let repo = match cli::valor(rest, "--repo") {
+                Some(r) => PathBuf::from(r),
+                None => {
+                    match toplevel(&std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+                    {
+                        Ok(r) => r,
+                        Err(e) => return erro_uso(&e.0),
+                    }
+                }
+            };
+            match list_worktrees(&repo) {
                 Ok(lines) => {
                     println!("{}", lines.join("\n"));
                     0
