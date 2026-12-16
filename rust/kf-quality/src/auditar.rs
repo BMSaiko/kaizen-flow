@@ -583,10 +583,10 @@ fn line_of_offset(texto: &str, offset: usize) -> usize {
 }
 
 pub fn python_syntax_error(texto: &str) -> Option<(usize, String, String)> {
-    match rustpython_parser::parse(texto, rustpython_parser::Mode::Module, "<auditar>") {
+    match ruff_python_parser::parse_module(texto) {
         Ok(_) => None,
         Err(e) => {
-            let lineno = line_of_offset(texto, usize::from(e.offset));
+            let lineno = line_of_offset(texto, usize::from(e.location.start()));
             let msg = e.error.to_string();
             let text = py_splitlines(texto)
                 .get(lineno - 1)
