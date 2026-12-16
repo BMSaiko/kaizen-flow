@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -6,12 +7,41 @@ use serde_json::{json, Value};
 
 use crate::sp_list::{Data, Sp};
 
+thread_local! {
+    static CACHE_DIR_OVERRIDE: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
+
+/// Seam de testes: substitui o directório de cache por um tempdir (thread-local,
+/// não partilhado entre threads do mesmo processo).
+pub fn set_cache_dir_override(p: Option<PathBuf>) {
+    CACHE_DIR_OVERRIDE.with(|c| *c.borrow_mut() = p);
+}
+
+pub fn cache_dir_efetivo() -> PathBuf {
+    CACHE_DIR_OVERRIDE
+        .with(|c| c.borrow().clone())
+        .unwrap_or_else(cache_dir_padrao)
+}
+
+pub fn cache_dir_padrao() -> PathBuf {
+    std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir)
+        .join("kf")
+        .join("sp")
+}
+
 pub fn cache_file(dir: &Path, path: &Path) -> PathBuf {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     path.to_string_lossy().hash(&mut h);
     dir.join(format!("sp-{:016x}.json", h.finish()))
 }
 
+/// Hash da listagem de `.md`. DefaultHasher (SipHash) é estável dentro de uma
+/// versão do Rust mas não entre versões: após um rebuild com toolchain nova, um
+/// miss de cache é esperado e benigno (recalcula e regrava).
 pub fn listing_hash(dir: &Path) -> Option<u64> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     let mut stack = vec![dir.to_path_buf()];

@@ -83,6 +83,31 @@ fn refuted_kani_fails_the_run() {
 }
 
 #[test]
+fn kani_note_requires_the_run_kani_flag() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = write_script(dir.path(), "fakecargo", "#!/bin/sh\necho timeout\n");
+    let reg = dir.path().join("inv.json");
+    fs::write(
+        &reg,
+        serde_json::json!([{"name": "x", "package": "p", "kani": "h"}]).to_string(),
+    )
+    .unwrap();
+    let (out, _, rc) = run(&args(&[
+        "prove",
+        "check",
+        "--registry",
+        reg.to_str().unwrap(),
+        "--root",
+        dir.path().to_str().unwrap(),
+        "--cargo",
+        &fake,
+    ]));
+    assert_eq!(rc, 0);
+    assert!(out.contains("x: unproven"));
+    assert!(!out.contains("inconclusive"));
+}
+
+#[test]
 fn missing_registry_is_usage_error() {
     let (_, _, rc) = run(&args(&["prove", "check"]));
     assert_eq!(rc, 2);

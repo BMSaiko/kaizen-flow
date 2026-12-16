@@ -1,10 +1,16 @@
 use kf_1000x::run;
+use std::sync::{Mutex, OnceLock};
 
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| s.to_string()).collect()
 }
 
-fn gate(steps: &[&str], before: &str, after: &str) -> (String, i32) {
+fn gate_lock() -> &'static Mutex<()> {
+    static M: OnceLock<Mutex<()>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(()))
+}
+
+fn gate_unlocked(steps: &[&str], before: &str, after: &str) -> (String, i32) {
     let mut a = vec![
         "prune",
         "gate",
@@ -19,6 +25,11 @@ fn gate(steps: &[&str], before: &str, after: &str) -> (String, i32) {
     }
     let (out, _, rc) = run(&args(&a));
     (out, rc)
+}
+
+fn gate(steps: &[&str], before: &str, after: &str) -> (String, i32) {
+    let _g = gate_lock().lock().unwrap_or_else(|p| p.into_inner());
+    gate_unlocked(steps, before, after)
 }
 
 #[test]
@@ -91,6 +102,34 @@ fn missing_steps_or_lines_is_usage_error() {
         .2,
         2
     );
+}
+
+#[test]
+fn parse_step_rejects_empty_name_or_command() {
+    assert!(kf_1000x::prune::parse_step("=true").is_none());
+    assert!(kf_1000x::prune::parse_step("x=").is_none());
+    assert!(kf_1000x::prune::parse_step("x=y").is_some());
+}
+
+#[test]
+fn gate_reports_rc_minus_one_when_step_is_killed() {
+    let (out, rc) = gate(&["boom=kill -9 $$"], "10", "5");
+    assert_eq!(rc, 1);
+    assert!(out.contains("boom: rc -1"), "{out}");
+}
+
+#[test]
+fn gate_reports_rc_minus_one_when_shell_is_missing() {
+    let _g = gate_lock().lock().unwrap_or_else(|p| p.into_inner());
+    let saved = std::env::var_os("PATH");
+    std::env::set_var("PATH", "/nonexistent");
+    let (out, rc) = gate_unlocked(&["boom=true"], "10", "5");
+    match saved {
+        Some(p) => std::env::set_var("PATH", p),
+        None => std::env::remove_var("PATH"),
+    }
+    assert_eq!(rc, 1);
+    assert!(out.contains("boom: rc -1"), "{out}");
 }
 
 #[test]

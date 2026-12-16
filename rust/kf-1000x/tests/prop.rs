@@ -31,6 +31,7 @@ fn registered_property_test_is_found() {
     ]));
     assert_eq!(rc, 0);
     assert!(out.contains("1 covered"));
+    assert!(out.starts_with("1 covered, 0 missing"));
 }
 
 #[test]
@@ -49,6 +50,7 @@ fn missing_test_fails() {
     ]));
     assert_eq!(rc, 1);
     assert!(out.contains("context-state"));
+    assert!(out.contains("0 covered, 1 missing"));
 }
 
 #[test]

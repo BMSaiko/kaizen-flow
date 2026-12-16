@@ -6,8 +6,13 @@ use std::path::{Path, PathBuf};
 const SP: &str = "---\nslug: demo\npr: POL\n---\n# Super Prompt\n\n## 3. Objective (single sentence)\n\nFazer a coisa.\n\n## Decisões\n\n- Usar X.\n\n## Progresso\n\n- feito Y.\n\n## Prova de done\n\n- teste 4/4.\n";
 
 fn script(path: &Path, body: &str) {
-    fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::write(
+        path,
+        format!("#!/bin/sh\n[ -n \"$KF_PROBE\" ] && exit 0\n{body}\n"),
+    )
+    .unwrap();
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    kf_test::wait_until_executable(path);
 }
 
 struct Env {

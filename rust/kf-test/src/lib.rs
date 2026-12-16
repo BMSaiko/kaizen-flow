@@ -25,6 +25,25 @@ pub fn interrupted() -> bool {
     INTERRUPTED.load(Ordering::SeqCst)
 }
 
+/// Barreira ETXTBSY: após escrever+chmod de um script falso, executar até deixar
+/// de estar «Text file busy» (raça write+execve com inode reciclado). A sonda
+/// corre com KF_PROBE=1: os scripts falsos devem começar com
+/// `[ -n "$KF_PROBE" ] && exit 0` para a sonda não somar execuções aos
+/// contadores de invocação dos testes.
+pub fn wait_until_executable(path: &Path) {
+    for _ in 0..200 {
+        let probe = Command::new(path).env("KF_PROBE", "1").output();
+        match probe {
+            Ok(_) => return,
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            Err(e) => panic!("{}: {e}", path.display()),
+        }
+    }
+    panic!("{}: still busy after 200 tries", path.display());
+}
+
 /// Raiz do repo kaizen-flow (package.json presente); `None` fora dele (equivale ao
 /// `pytestmark skipif` dos `.py` de paridade, que só correm no layout do repo).
 pub fn layout_kaizen_flow() -> Option<PathBuf> {

@@ -3,7 +3,7 @@
 //! `--hook` nunca falha: erro = silêncio e rc 0; refresca a cache em segundo plano.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -97,6 +97,55 @@ fn kf_bin() -> String {
         .unwrap_or_else(|| "kf".into())
 }
 
+fn dispatch_in_process(
+    args: &[String],
+    env: Option<(&str, &str)>,
+) -> Option<(i32, String, String)> {
+    match args.first().map(|s| s.as_str())? {
+        "context-budget" => {
+            let (out, rc) = kf_core::context_budget::run(|k| match env {
+                Some((ek, ev)) if ek == k => Some(ev.to_string()),
+                _ => std::env::var(k).ok(),
+            });
+            Some((rc, out, String::new()))
+        }
+        "guard" => {
+            let (out, err, rc) = kf_guard::run(&args[1..], &[]);
+            Some((rc, out, err))
+        }
+        "links-check" => {
+            let raiz = cli::valor(args, "--root")
+                .map(PathBuf::from)
+                .unwrap_or_else(vault_root);
+            if !raiz.is_dir() {
+                return Some((
+                    2,
+                    String::new(),
+                    format!("kf links-check: raiz inexistente: {}", raiz.display()),
+                ));
+            }
+            Some((
+                0,
+                links_check::formatar(&links_check::links_partidos(&raiz), true),
+                String::new(),
+            ))
+        }
+        "config" => {
+            let (out, err, rc) = kf_config::run(&args[1..]);
+            Some((rc, out, err))
+        }
+        "sp-list" => {
+            let (out, err, rc) = kf_sp::sp_list::run(&args[1..]);
+            Some((rc, out, err))
+        }
+        "engine" => {
+            let (out, err, rc) = kf_engine::run(&args[1..], kf_sp::gates::forbidden);
+            Some((rc, out, err))
+        }
+        _ => None,
+    }
+}
+
 fn run_kf(args: &[String], env: Option<(&str, &str)>) -> Option<(i32, String, String)> {
     if KF_AUSENTE.with(|a| *a.borrow()) {
         return None;
@@ -109,6 +158,9 @@ fn run_kf(args: &[String], env: Option<(&str, &str)>) -> Option<(i32, String, St
                 .map(|(_, rc, out, err)| (rc, out, err))
                 .unwrap_or((0, String::new(), String::new())),
         );
+    }
+    if let Some(r) = dispatch_in_process(args, env) {
+        return Some(r);
     }
     let mut c = Command::new(kf_bin());
     c.args(args);
@@ -479,21 +531,36 @@ fn nome(p: &Path) -> String {
         .into_owned()
 }
 
-fn scripts(raiz: &Path) -> Vec<PathBuf> {
+struct ScriptsLidos {
+    testes: Vec<(String, String)>,
+    scripts: Vec<(PathBuf, String)>,
+}
+
+fn scripts_lidos(raiz: &Path) -> ScriptsLidos {
     let dir = raiz.join("scripts");
-    let Ok(rd) = fs::read_dir(&dir) else {
-        return Vec::new();
+    let mut out = ScriptsLidos {
+        testes: Vec::new(),
+        scripts: Vec::new(),
     };
-    let mut v: Vec<PathBuf> = rd
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            let n = nome(p);
-            p.is_file() && n.ends_with(".py") && !n.starts_with("test_")
-        })
-        .collect();
-    v.sort();
-    v
+    let Ok(rd) = fs::read_dir(&dir) else {
+        return out;
+    };
+    for e in rd.flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        let Ok(tipo) = e.file_type() else { continue };
+        let p = e.path();
+        if !(tipo.is_file() || (tipo.is_symlink() && p.is_file())) || !n.ends_with(".py") {
+            continue;
+        }
+        if n.starts_with("test_") {
+            out.testes.push((n, ler(&p)));
+        } else {
+            let c = ler(&p);
+            out.scripts.push((p, c));
+        }
+    }
+    out.scripts.sort_by(|a, b| a.0.cmp(&b.0));
+    out
 }
 
 fn stem_py(p: &Path) -> String {
@@ -525,22 +592,17 @@ fn refere(texto: &str, stem: &str) -> bool {
     Regex::new(&padrao).is_ok_and(|re| re.is_match(texto))
 }
 
-fn sem_teste(raiz: &Path) -> R<Res> {
-    let dir = raiz.join("scripts");
-    let testes: Vec<(String, String)> = fs::read_dir(&dir)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.path())
-                .filter(|p| {
-                    let n = nome(p);
-                    p.is_file() && n.starts_with("test_") && n.ends_with(".py")
-                })
-                .map(|p| (nome(&p), ler(&p)))
-                .collect()
-        })
-        .unwrap_or_default();
-    let scripts: Vec<PathBuf> = scripts(raiz)
-        .into_iter()
+fn sem_teste(sd: &ScriptsLidos) -> R<Res> {
+    let testes = &sd.testes;
+    let conteudo: HashMap<&Path, &str> = sd
+        .scripts
+        .iter()
+        .map(|(p, c)| (p.as_path(), c.as_str()))
+        .collect();
+    let scripts: Vec<&PathBuf> = sd
+        .scripts
+        .iter()
+        .map(|(p, _)| p)
         .filter(|p| {
             let n = nome(p);
             !n.starts_with('_') && !SEM_TESTE_OK.contains(&n.as_str()) && n != "conftest.py"
@@ -562,7 +624,7 @@ fn sem_teste(raiz: &Path) -> R<Res> {
     let texto_testados: String = scripts
         .iter()
         .filter(|p| testados.contains(&nome(p)))
-        .map(|p| ler(p))
+        .map(|p| conteudo[p.as_path()])
         .collect::<Vec<_>>()
         .join("\n");
     let lista: Vec<String> = scripts
@@ -649,21 +711,17 @@ fn hooks_rc(raiz: &Path) -> R<Res> {
     }
 }
 
-fn subprocess_direto(raiz: &Path) -> R<Res> {
+fn subprocess_direto(sd: &ScriptsLidos) -> R<Res> {
     let Ok(re) = Regex::new(SUBPROCESS_RE) else {
         return Ok(res("subprocess", "ok", "0 scripts", vec![], 0));
     };
     let mut lista = Vec::new();
-    for p in scripts(raiz) {
-        let n = nome(&p);
+    for (p, texto) in &sd.scripts {
+        let n = nome(p);
         if SUBPROCESS_OK.contains(&n.as_str()) {
             continue;
         }
-        let Ok(bytes) = fs::read(&p) else {
-            continue;
-        };
-        let texto = String::from_utf8_lossy(&bytes);
-        let contagem = re.find_iter(&texto).count();
+        let contagem = re.find_iter(texto).count();
         if contagem > 0 {
             lista.push(format!("{n}: {contagem}"));
         }
@@ -686,15 +744,16 @@ fn verificar(raiz: &Path, dias: i64) -> Vec<Res> {
         Ok(res) => res,
         Err(e) => res(nome_fn, "aviso", &format!("erro: {e}"), vec![], 0),
     };
+    let sd = scripts_lidos(raiz);
     vec![
         passo("contexto", contexto(raiz)),
         passo("guard", guard(raiz)),
         passo("links", links(raiz)),
         passo("sps_parados", sps_parados(raiz, dias)),
         passo("worktrees", worktrees(raiz, dias)),
-        passo("sem_teste", sem_teste(raiz)),
+        passo("sem_teste", sem_teste(&sd)),
         passo("hooks_rc", hooks_rc(raiz)),
-        passo("subprocess_direto", subprocess_direto(raiz)),
+        passo("subprocess_direto", subprocess_direto(&sd)),
     ]
 }
 
@@ -1067,11 +1126,12 @@ mod tests {
             "import subprocess\nsubprocess.run(['x'])\n",
         )
         .unwrap();
+        let sd = scripts_lidos(v.path());
         assert_eq!(
-            sem_teste(v.path()).unwrap().detalhe,
+            sem_teste(&sd).unwrap().detalhe,
             vec!["painel_backend.py".to_string(), "sem.py".to_string()]
         );
-        let r = subprocess_direto(v.path()).unwrap();
+        let r = subprocess_direto(&sd).unwrap();
         assert_eq!(r.detalhe, vec!["sem.py: 1".to_string()]);
     }
 
@@ -1092,7 +1152,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            sem_teste(v.path()).unwrap().detalhe,
+            sem_teste(&scripts_lidos(v.path())).unwrap().detalhe,
             vec!["orfao.py".to_string(), "orfao_extra.py".to_string()]
         );
     }

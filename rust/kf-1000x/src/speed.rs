@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -127,9 +128,44 @@ fn measure(name: &str, command: &str, runs: &str, bin: &str) -> Result<Sample, S
 }
 
 const RECORD_USAGE: &str =
-    "usage: kf 1000x speed record --out F [--runs N] [--hyperfine CMD] --cmd NAME=COMMAND ...\n";
+    "usage: kf 1000x speed record --out F [--runs N] [--hyperfine CMD] --cmd NAME=COMMAND ...\nruns at the vault root (KF_ROOT or the nearest dir with AGENTS.md + .claude)\n";
 const COMPARE_USAGE: &str =
     "usage: kf 1000x speed compare --baseline F --current F [--tolerance PCT]\n";
+
+pub fn is_vault_root(dir: &Path) -> bool {
+    dir.join("AGENTS.md").is_file() && dir.join(".claude").is_dir()
+}
+
+pub fn find_vault_root(start: &Path) -> Option<PathBuf> {
+    let mut dir = Some(start);
+    while let Some(p) = dir {
+        if is_vault_root(p) {
+            return Some(p.to_path_buf());
+        }
+        dir = p.parent();
+    }
+    None
+}
+
+pub fn check_record_cwd(cwd: &Path, kf_root: Option<&Path>) -> Result<PathBuf, String> {
+    let root = match kf_root {
+        Some(r) if !r.as_os_str().is_empty() => Some(r.to_path_buf()),
+        _ => find_vault_root(cwd),
+    };
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    match root {
+        Some(r) if canon(&r) == canon(cwd) => Ok(r),
+        Some(r) => Err(format!(
+            "speed record must run at the vault root {} (cwd is {}); the baseline is only valid there",
+            r.display(),
+            cwd.display()
+        )),
+        None => Err(format!(
+            "speed record must run at the vault root (no AGENTS.md + .claude found from {} upward); the baseline is only valid there",
+            cwd.display()
+        )),
+    }
+}
 
 fn record(args: &[String]) -> (String, String, i32) {
     let Some(out_path) = flag(args, "--out") else {
@@ -140,6 +176,13 @@ fn record(args: &[String]) -> (String, String, i32) {
     let cmds = flags(args, "--cmd");
     if cmds.is_empty() {
         return (String::new(), RECORD_USAGE.to_string(), 2);
+    }
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let kf_root = std::env::var_os("KF_ROOT")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    if let Err(e) = check_record_cwd(&cwd, kf_root.as_deref()) {
+        return (String::new(), format!("{e}\n"), 1);
     }
     let mut samples = Vec::new();
     let mut out = String::new();
