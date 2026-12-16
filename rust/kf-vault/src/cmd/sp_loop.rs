@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use kf_core::pending_handoff;
 use kf_sp::sp_cache as cache;
 use kf_sp::sp_list::{collect, Sp};
+use serde_json::Value;
 
 use crate::cli;
 use crate::loop_state as ls;
@@ -12,13 +13,13 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::tempo;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir>";
+const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  finish\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
 
 const DEFAULT_TICK_DELAY: i64 = 60;
 const DEFAULT_PI_TICK_CMD: &str = "herdr pane run \"$HERDR_PANE_ID\" \"{prompt}\"";
 const LOOP_WINDOW_SECONDS: i64 = 12 * 3600;
 
-const VALUE_FLAGS: [&str; 10] = [
+const VALUE_FLAGS: [&str; 11] = [
     "--id",
     "--harness",
     "--delay",
@@ -29,6 +30,7 @@ const VALUE_FLAGS: [&str; 10] = [
     "--reason",
     "--root",
     "--state-dir",
+    "--report-dir",
 ];
 
 fn fail(msg: &str) -> u8 {
@@ -55,6 +57,111 @@ fn state_dir(args: &[String]) -> PathBuf {
     cli::valor(args, "--state-dir")
         .map(PathBuf::from)
         .unwrap_or_else(|| root::vault_root().join(".kaizen").join("estado"))
+}
+
+fn report_dir(args: &[String]) -> PathBuf {
+    cli::valor(args, "--report-dir")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            root::vault_root()
+                .join("knowledge")
+                .join("infra")
+                .join("reports")
+                .join("sp-loop")
+        })
+}
+
+fn git_ok(dir: &Path, args: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn clean_entry_worktrees(root: &Path, slugs: &[String]) -> Vec<(String, String)> {
+    slugs
+        .iter()
+        .map(|slug| clean_one_worktree(root, slug))
+        .collect()
+}
+
+fn clean_one_worktree(root: &Path, slug: &str) -> (String, String) {
+    let kept = |reason: &str| (slug.to_string(), format!("kept: {reason}"));
+    let Ok(Some(wt)) = kf_wt::sb_worktree::worktree_for_slug(root, slug) else {
+        return (slug.to_string(), "none".to_string());
+    };
+    let dirty = git_ok(&wt, &["status", "--porcelain"])
+        .map(|s| !s.is_empty())
+        .unwrap_or(true);
+    if dirty {
+        return kept("dirty");
+    }
+    let Some(branch) = git_ok(&wt, &["rev-parse", "--abbrev-ref", "HEAD"]) else {
+        return kept("unknown branch");
+    };
+    let merged = kf_wt::sb_worktree::main_worktree(root)
+        .and_then(|main| {
+            git_ok(&main, &["merge-base", "--is-ancestor", &branch, "HEAD"])
+                .map(|_| true)
+        })
+        .unwrap_or(false);
+    if !merged {
+        return kept("not merged");
+    }
+    match git_ok(root, &["worktree", "remove", &wt.to_string_lossy()]) {
+        Some(_) => {
+            let _ = git_ok(root, &["branch", "-D", &branch]);
+            (slug.to_string(), "removed".to_string())
+        }
+        None => kept("remove failed"),
+    }
+}
+
+fn close_entry_panels(
+    root: &Path,
+    slugs: &[String],
+    close: &mut dyn FnMut(&str, &str, &str) -> bool,
+) -> Vec<String> {
+    let entries = kf_sp::pane_names::list(None, Some(root)).unwrap_or_default();
+    let current =
+        kf_orq::pane_backend::current_pane(&|k| std::env::var(k).ok()).map(|(_, id)| id);
+    let mut closed = Vec::new();
+    for v in &entries {
+        let slug = v.get("slug").and_then(Value::as_str).unwrap_or("");
+        if !slugs.iter().any(|s| s == slug) {
+            continue;
+        }
+        let name = v.get("nome").and_then(Value::as_str).unwrap_or("");
+        let pane = v.get("pane").and_then(Value::as_str).unwrap_or("");
+        let backend = v.get("backend").and_then(Value::as_str).unwrap_or("");
+        if current.as_deref().is_some_and(|c| !c.is_empty() && c == pane) {
+            continue;
+        }
+        if close(name, pane, backend) {
+            let _ = kf_sp::pane_names::remove(name, Some(root));
+            closed.push(name.to_string());
+        }
+    }
+    closed
+}
+
+fn close_panel_real(_name: &str, pane: &str, backend: &str) -> bool {
+    use std::rc::Rc;
+    use std::time::Duration;
+    let runner = Rc::new(kf_orq::pane_backend::SystemRunner::new(Duration::from_secs(10)));
+    let opts = kf_orq::pane_backend::HerdrOptions {
+        max_panes: 3,
+        workspace_per_project: true,
+    };
+    kf_orq::pane_backend::by_name(backend, runner, None, opts)
+        .ok()
+        .and_then(|b| b.close(pane).ok())
+        .unwrap_or(false)
 }
 
 fn load_sps(args: &[String]) -> Vec<Sp> {
@@ -271,10 +378,91 @@ fn parse_selection(args: &[String]) -> Result<Selection, String> {
     Ok(Selection::Count(n))
 }
 
-fn load_state(dir: &Path, id: &str) -> Result<State, String> {
+fn load_state(args: &[String], dir: &Path, id: &str) -> Result<State, String> {
     lp::load(dir, id)?.ok_or_else(|| {
-        format!("no sp-loop state for id '{id}'; run `kf sp-loop start --id {id}` first")
+        let report = report_dir(args).join(format!("{id}.md"));
+        if report.is_file() {
+            format!(
+                "sp-loop '{id}' is closed; report at {}",
+                report.display()
+            )
+        } else {
+            format!(
+                "sp-loop '{id}' has no state; start one with `kf sp-loop start --id {id}`"
+            )
+        }
     })
+}
+
+fn notify_done(id: &str, summary: &str) {
+    use std::process::Stdio;
+    let _ = std::process::Command::new("notify-send")
+        .arg(format!("sp-loop {id} done"))
+        .arg(summary)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+}
+
+fn finish_core(
+    args: &[String],
+    dir: &Path,
+    id: &str,
+    state: &mut State,
+    sps: &[Sp],
+) -> Result<u8, String> {
+    let vs = lp::views(state, sps);
+    let slugs: Vec<String> = state.entries.iter().map(|e| e.slug.clone()).collect();
+    let vault = root::vault_root();
+    let worktrees = clean_entry_worktrees(&vault, &slugs);
+    let panels = close_entry_panels(&vault, &slugs, &mut close_panel_real);
+    let report = lp::render_report(
+        id,
+        state,
+        &vs,
+        tempo::agora(),
+        &worktrees,
+        &panels,
+    );
+    let out_dir = report_dir(args);
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| format!("cannot create {}: {e}", out_dir.display()))?;
+    let path = out_dir.join(format!("{id}.md"));
+    fs::write(&path, report)
+        .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    let _ = fs::remove_file(lp::state_file(dir, id));
+    state.phase = Phase::Done;
+    release_claims(id, state, sps);
+    release_guard(id);
+    pending_handoff::clear(&crate::loops::base_dir(None), &lp::loop_key(id));
+    let done = vs.iter().filter(|v| v.done).count();
+    let blocked = vs.iter().filter(|v| v.blocked.is_some()).count();
+    let summary = format!(
+        "{done}/{} SPs done, {blocked} blocked; report at {}",
+        vs.len(),
+        path.display()
+    );
+    print!("{}", lp::render_status(state, sps));
+    notify_done(id, &summary);
+    eprintln!("sp-loop {id} done: {summary}");
+    Ok(0)
+}
+
+fn finish_cmd(args: &[String]) -> Result<u8, String> {
+    let dir = state_dir(args);
+    let id = loop_id(args)?;
+    let Some(mut state) = lp::load(&dir, &id)? else {
+        println!("sp-loop {id} closed");
+        return Ok(0);
+    };
+    let sps = load_sps(args);
+    if !lp::all_settled(&lp::views(&state, &sps)) {
+        return Err(format!(
+            "sp-loop '{id}' is not settled; every SP must be Done or blocked"
+        ));
+    }
+    finish_core(args, &dir, &id, &mut state, &sps)
 }
 
 fn print_next(n: &Next) -> u8 {
@@ -340,7 +528,7 @@ fn start(args: &[String]) -> Result<u8, String> {
 fn next_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     if state.phase == Phase::Stopped {
         return Err("sp-loop is stopped; use `resume`".into());
     }
@@ -356,9 +544,10 @@ fn fail_cmd(args: &[String]) -> Result<u8, String> {
     let slug = pos.first().ok_or("fail needs a slug")?;
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     let reason = cli::valor(args, "--reason").unwrap_or_default();
-    let blocked = lp::record_failure(&mut state, slug, &reason, cli::tem(args, "--block"))?;
+    let explicit = cli::tem(args, "--block");
+    let blocked = lp::record_failure(&mut state, slug, &reason, explicit)?;
     unclaim(&id, slug);
     let sps = load_sps(args);
     let n = settle_claimed(&id, &mut state, &sps);
@@ -368,6 +557,21 @@ fn fail_cmd(args: &[String]) -> Result<u8, String> {
         "{slug}: failure recorded{}",
         if blocked { " (blocked)" } else { "" }
     );
+    if lp::all_settled(&lp::views(&state, &sps)) && !matches!(n, Next::Stuck(_)) {
+        return finish_core(args, &dir, &id, &mut state, &sps);
+    }
+    if let Next::Stuck(r) = &n {
+        let attempts = state
+            .entries
+            .iter()
+            .find(|e| e.slug == *slug)
+            .map(|e| e.attempts)
+            .unwrap_or(0);
+        if blocked && !explicit && attempts == 1 {
+            println!("STUCK {r}");
+            return Ok(0);
+        }
+    }
     Ok(print_next(&n))
 }
 
@@ -376,7 +580,7 @@ fn unblock_cmd(args: &[String]) -> Result<u8, String> {
     let slug = pos.first().ok_or("unblock needs a slug")?;
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     lp::unblock(&mut state, slug)?;
     let sps = load_sps(args);
     let n = settle_claimed(&id, &mut state, &sps);
@@ -387,7 +591,7 @@ fn unblock_cmd(args: &[String]) -> Result<u8, String> {
 
 fn status_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
-    let state = load_state(&state_dir(args), &id)?;
+    let state = load_state(args, &state_dir(args), &id)?;
     let sps = load_sps(args);
     print!("{}", lp::render_status(&state, &sps));
     Ok(0)
@@ -397,7 +601,7 @@ fn resume_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
     pending_handoff::clear(&crate::loops::base_dir(None), &lp::loop_key(&id));
     let dir = state_dir(args);
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     if matches!(state.phase, Phase::Stopped | Phase::Stuck) {
         state.phase = Phase::Running;
         state.reason.clear();
@@ -415,7 +619,7 @@ fn resume_cmd(args: &[String]) -> Result<u8, String> {
 fn stop_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     let sps = load_sps(args);
     if state.phase == Phase::Running {
         let mut probe = state.clone();
@@ -445,7 +649,7 @@ fn add_cmd(args: &[String]) -> Result<u8, String> {
         .collect();
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     let sps = load_sps(args);
     lp::add_entries_with(&mut state, &sps, &slugs, &others_slugs(&dir, &id))?;
     let n = settle_claimed(&id, &mut state, &sps);
@@ -481,10 +685,14 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
     let Some(mut state) = lp::load(dir, id)? else {
         return Ok(0);
     };
-    if state.phase != Phase::Running {
+    if foreign_owner(id) {
         return Ok(0);
     }
-    if foreign_owner(id) {
+    let sps = load_sps(args);
+    if lp::all_settled(&lp::views(&state, &sps)) {
+        return finish_core(args, dir, id, &mut state, &sps);
+    }
+    if state.phase != Phase::Running {
         return Ok(0);
     }
     let key = lp::loop_key(id);
@@ -500,7 +708,6 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
         }
         pending_handoff::Status::None => {}
     }
-    let sps = load_sps(args);
     let done = lp::done_count(&state, &sps);
     if done != state.last_done {
         state.last_done = done;
@@ -674,6 +881,7 @@ pub fn run(args: &[String]) -> u8 {
         "stop" => stop_cmd(rest),
         "add" => add_cmd(rest),
         "check" => check_cmd(rest),
+        "finish" => finish_cmd(rest),
         "list" => list_cmd(rest),
         "tick-arm" => tick_arm_cmd(rest),
         other => {
@@ -684,6 +892,115 @@ pub fn run(args: &[String]) -> u8 {
     match result {
         Ok(rc) => rc,
         Err(e) => fail(&e),
+    }
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            ok.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
+    }
+
+    fn init_vault(dir: &Path) {
+        git(dir, &["init", "-q", "-b", "master"]);
+        git(dir, &["config", "user.email", "t@t"]);
+        git(dir, &["config", "user.name", "t"]);
+        fs::write(dir.join("f.txt"), "x").unwrap();
+        git(dir, &["add", "."]);
+        git(dir, &["commit", "-q", "-m", "init"]);
+    }
+
+    #[test]
+    fn clean_merged_worktree_removed_dirty_and_unmerged_kept() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("vault");
+        fs::create_dir(&root).unwrap();
+        init_vault(&root);
+        let wt1 = parent.path().join("wt1");
+        git(
+            &root,
+            &["worktree", "add", "-q", "-b", "agent/alpha", wt1.to_str().unwrap()],
+        );
+        let wt2 = parent.path().join("wt2");
+        git(
+            &root,
+            &["worktree", "add", "-q", "-b", "agent/beta", wt2.to_str().unwrap()],
+        );
+        fs::write(wt2.join("dirty.txt"), "x").unwrap();
+        let wt3 = parent.path().join("wt3");
+        git(
+            &root,
+            &["worktree", "add", "-q", "-b", "agent/gamma", wt3.to_str().unwrap()],
+        );
+        fs::write(wt3.join("c.txt"), "x").unwrap();
+        git(&wt3, &["add", "."]);
+        git(&wt3, &["commit", "-q", "-m", "more"]);
+
+        let out = clean_entry_worktrees(&root, &["alpha".into(), "beta".into(), "gamma".into()]);
+        assert_eq!(out[0], ("alpha".to_string(), "removed".to_string()), "{out:?}");
+        assert!(!wt1.exists());
+        assert!(out[1].1.contains("dirty"), "{out:?}");
+        assert!(out[2].1.contains("not merged"), "{out:?}");
+        assert!(wt3.exists());
+    }
+
+    #[test]
+    fn missing_worktree_reports_none() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("vault");
+        fs::create_dir(&root).unwrap();
+        init_vault(&root);
+        let out = clean_entry_worktrees(&root, &["alpha".into()]);
+        assert_eq!(out[0], ("alpha".to_string(), "none".to_string()));
+    }
+
+    #[test]
+    fn registered_panels_of_entries_are_closed_and_unregistered() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        let data = serde_json::json!({
+            "sp-alpha": {
+                "nome": "sp-alpha",
+                "backend": "herdr",
+                "pane": "w1:p1",
+                "cwd": "/tmp",
+                "papel": "sp",
+                "slug": "alpha",
+                "criado": "2026-12-16T00:00:00Z"
+            },
+            "sp-outro": {
+                "nome": "sp-outro",
+                "backend": "herdr",
+                "pane": "w1:p2",
+                "cwd": "/tmp",
+                "papel": "sp",
+                "slug": "outro",
+                "criado": "2026-12-16T00:00:00Z"
+            }
+        });
+        fs::write(root.join("nomes.json"), data.to_string()).unwrap();
+        let mut closed: Vec<String> = Vec::new();
+        let names = close_entry_panels(root, &["alpha".to_string()], &mut |name, _pane, _b| {
+            closed.push(name.to_string());
+            true
+        });
+        assert_eq!(names, vec!["sp-alpha".to_string()]);
+        assert_eq!(closed, vec!["sp-alpha".to_string()]);
+        let left = kf_sp::pane_names::list(None, Some(root)).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].get("nome").and_then(Value::as_str), Some("sp-outro"));
     }
 }
 

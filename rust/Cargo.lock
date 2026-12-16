@@ -794,6 +794,7 @@ dependencies = [
  "kf-orq",
  "kf-quality",
  "kf-sp",
+ "kf-wt",
  "regex",
  "serde_json",
  "tempfile",
