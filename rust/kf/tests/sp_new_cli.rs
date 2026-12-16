@@ -379,6 +379,17 @@ fn project_with_slash_uses_last_component() {
 }
 
 #[test]
+fn project_traversal_rejeitado() {
+    for mau in ["..", ".", "a/..", "/"] {
+        let e = env(&format!("trav-{}", mau.replace('/', "-")), &["atlas"]);
+        let o = run(&e, &["--project", mau, "--slug", "x", "--priority", "P2"]);
+        assert_eq!(rc(&o), 2, "--project {mau:?}: {}", err(&o));
+        assert!(err(&o).contains("valor inválido para --project"), "{}", err(&o));
+        cleanup(&e);
+    }
+}
+
+#[test]
 fn duplicate_in_master_is_refused_and_behind_master_warns() {
     let e = env("master", &["atlas"]);
     std::fs::create_dir_all(e.repo.join("x/atlas/sp/Done")).unwrap();

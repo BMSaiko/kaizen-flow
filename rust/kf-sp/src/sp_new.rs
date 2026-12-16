@@ -728,6 +728,9 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
                     .next()
                     .unwrap_or("")
                     .to_string();
+                if c.project.is_empty() || c.project == "." || c.project == ".." {
+                    return Err(bad("--project"));
+                }
                 have_project = true;
             }
             "--slug" => c.slug = Some(v),
