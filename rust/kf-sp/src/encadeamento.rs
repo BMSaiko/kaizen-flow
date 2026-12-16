@@ -1,13 +1,12 @@
 //! Encadeamento de SPs children de um programa (kind: program).
 //!
 //! `next` é **derivado** do grafo (`parent` + `depends_on`), sem campo novo. Estas funções são puras
-//! sobre [`Sp`] (I/O só no [`claim`] e no comando [`run`]):
+//! sobre [`Sp`] (I/O só no [`claim`]):
 //! - [`proximos`] — slugs de filhos TODO cujas `depends_on` estão todas em Done (inclui o filho fechado);
 //! - [`fechar_mae`] — `true` quando todos os filhos do programa estão Done;
 //! - [`ciclo`] — slug envolvido num ciclo de `depends_on`, ou `None`;
 //! - [`validate_programa`] — avisos de ciclos e referências inexistentes (agregado, não altera `schema::validate`);
-//! - [`claim`] — move TODO→Doing por rename (ponto de commit); falha = já reclamado;
-//! - [`run`] — `kf sp-close`: lança os next elegíveis e sinaliza o fecho da mãe.
+//! - [`claim`] — move TODO→Doing por rename (ponto de commit); falha = já reclamado.
 
 use crate::sp_list::Sp;
 use kf_engine::rewrite_fields;
@@ -214,86 +213,6 @@ pub fn claim(sp: &Sp) -> Result<PathBuf, String> {
     std::fs::write(&sp.path, &novo).map_err(|e| e.to_string())?;
     relocate(&sp.path, &dst)?;
     Ok(dst)
-}
-
-const USO: &str = "usage: sp-close.py [-h] --root ROOT --slug SLUG [--project PROJECT]\n";
-
-/// `kf sp-close`: lança os next elegíveis (claim TODO→Doing) e sinaliza o fecho da mãe.
-pub fn run(args: &[String]) -> (String, String, i32) {
-    let (mut root, mut slug, mut project) = (None, None, None);
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--root" => root = args.get(i + 1).cloned(),
-            "--slug" => slug = args.get(i + 1).cloned(),
-            "--project" => project = args.get(i + 1).cloned(),
-            outro => {
-                return (
-                    String::new(),
-                    format!("{USO}sp-close.py: error: argumento desconhecido '{outro}'\n"),
-                    2,
-                )
-            }
-        }
-        i += 2;
-    }
-    let (Some(root), Some(slug)) = (root, slug) else {
-        return (
-            String::new(),
-            format!("{USO}sp-close.py: error: --root e --slug são obrigatórios\n"),
-            2,
-        );
-    };
-    let _root = Path::new(&root);
-    let avisos = String::new();
-    let sps = crate::sp_resolve::central_sps();
-    let kid = sps
-        .iter()
-        .find(|s| s.slug == slug && project.as_ref().is_none_or(|p| s.project == *p));
-    let Some(kid) = kid else {
-        return (
-            String::new(),
-            format!("sp-close: SP '{slug}' não encontrado\n{avisos}"),
-            1,
-        );
-    };
-    if kid.parent.is_empty() {
-        return (
-            format!("{slug}: sem mãe, nada a encadear\n"),
-            String::new(),
-            0,
-        );
-    }
-    let mut out = String::new();
-    let next = proximos(&sps, kid);
-    if !next.is_empty() {
-        let por_slug: std::collections::HashMap<&str, &Sp> =
-            sps.iter().map(|s| (s.slug.as_str(), s)).collect();
-        for n in &next {
-            match por_slug.get(n.as_str()) {
-                Some(sp) => match claim(sp) {
-                    Ok(dst) => out.push_str(&format!("PRÓXIMO: {n} → Doing ({})\n", dst.display())),
-                    Err(e) => out.push_str(&format!("PRÓXIMO: {n} não reclamado: {e}\n")),
-                },
-                None => out.push_str(&format!("PRÓXIMO: {n} desapareceu\n")),
-            }
-        }
-    } else if fechar_mae(&sps, kid) {
-        out.push_str(&format!(
-            "FECHAR MÃE: {} (todos os filhos Done)\n",
-            kid.parent
-        ));
-    } else {
-        out.push_str(&format!(
-            "SEGUINTE: nenhum filho elegível de {} (os restantes dependem de SPs por fechar)\n",
-            kid.parent
-        ));
-    }
-    out.push_str(&avisos);
-    for a in validate_programa(&sps) {
-        out.push_str(&format!("aviso: {a}\n"));
-    }
-    (out, String::new(), 0)
 }
 
 #[cfg(test)]
