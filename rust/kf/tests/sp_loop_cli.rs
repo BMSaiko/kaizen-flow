@@ -120,6 +120,22 @@ fn loop_ends_only_when_every_selected_sp_is_done() {
 }
 
 #[test]
+fn closed_loop_reports_the_report_path_and_finish_prints_summary() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    close(e.central.path(), "a");
+    let f = e.run(&["finish"]);
+    assert_eq!(rc(&f), 0, "{}", err(&f));
+    let text = format!("{}{}", out(&f), err(&f));
+    assert!(text.contains("a"), "{text}");
+    assert!(text.contains("done"), "{text}");
+    let st = e.run(&["status"]);
+    assert_eq!(rc(&st), 1);
+    assert!(err(&st).contains("closed"), "{}", err(&st));
+    assert!(err(&st).contains("default.md"), "{}", err(&st));
+}
+
+#[test]
 fn finish_records_blocked_entries_with_reason_and_attempts() {
     let e = Env::new();
     assert_eq!(

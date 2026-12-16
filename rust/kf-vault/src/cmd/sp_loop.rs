@@ -378,12 +378,31 @@ fn parse_selection(args: &[String]) -> Result<Selection, String> {
     Ok(Selection::Count(n))
 }
 
-fn load_state(dir: &Path, id: &str) -> Result<State, String> {
+fn load_state(args: &[String], dir: &Path, id: &str) -> Result<State, String> {
     lp::load(dir, id)?.ok_or_else(|| {
-        format!(
-            "sp-loop '{id}' is closed; no state found (start a new loop with `kf sp-loop start --id {id}`)"
-        )
+        let report = report_dir(args).join(format!("{id}.md"));
+        if report.is_file() {
+            format!(
+                "sp-loop '{id}' is closed; report at {}",
+                report.display()
+            )
+        } else {
+            format!(
+                "sp-loop '{id}' has no state; start one with `kf sp-loop start --id {id}`"
+            )
+        }
     })
+}
+
+fn notify_done(id: &str, summary: &str) {
+    use std::process::Stdio;
+    let _ = std::process::Command::new("notify-send")
+        .arg(format!("sp-loop {id} done"))
+        .arg(summary)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
 }
 
 fn finish_core(
@@ -419,11 +438,14 @@ fn finish_core(
     pending_handoff::clear(&crate::loops::base_dir(None), &lp::loop_key(id));
     let done = vs.iter().filter(|v| v.done).count();
     let blocked = vs.iter().filter(|v| v.blocked.is_some()).count();
-    eprintln!(
-        "sp-loop {id} done: {done}/{} SPs done, {blocked} blocked; report at {}",
+    let summary = format!(
+        "{done}/{} SPs done, {blocked} blocked; report at {}",
         vs.len(),
         path.display()
     );
+    print!("{}", lp::render_status(state, sps));
+    notify_done(id, &summary);
+    eprintln!("sp-loop {id} done: {summary}");
     Ok(0)
 }
 
@@ -506,7 +528,7 @@ fn start(args: &[String]) -> Result<u8, String> {
 fn next_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     if state.phase == Phase::Stopped {
         return Err("sp-loop is stopped; use `resume`".into());
     }
@@ -522,7 +544,7 @@ fn fail_cmd(args: &[String]) -> Result<u8, String> {
     let slug = pos.first().ok_or("fail needs a slug")?;
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     let reason = cli::valor(args, "--reason").unwrap_or_default();
     let explicit = cli::tem(args, "--block");
     let blocked = lp::record_failure(&mut state, slug, &reason, explicit)?;
@@ -558,7 +580,7 @@ fn unblock_cmd(args: &[String]) -> Result<u8, String> {
     let slug = pos.first().ok_or("unblock needs a slug")?;
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     lp::unblock(&mut state, slug)?;
     let sps = load_sps(args);
     let n = settle_claimed(&id, &mut state, &sps);
@@ -569,7 +591,7 @@ fn unblock_cmd(args: &[String]) -> Result<u8, String> {
 
 fn status_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
-    let state = load_state(&state_dir(args), &id)?;
+    let state = load_state(args, &state_dir(args), &id)?;
     let sps = load_sps(args);
     print!("{}", lp::render_status(&state, &sps));
     Ok(0)
@@ -579,7 +601,7 @@ fn resume_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
     pending_handoff::clear(&crate::loops::base_dir(None), &lp::loop_key(&id));
     let dir = state_dir(args);
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     if matches!(state.phase, Phase::Stopped | Phase::Stuck) {
         state.phase = Phase::Running;
         state.reason.clear();
@@ -597,7 +619,7 @@ fn resume_cmd(args: &[String]) -> Result<u8, String> {
 fn stop_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     let sps = load_sps(args);
     if state.phase == Phase::Running {
         let mut probe = state.clone();
@@ -627,7 +649,7 @@ fn add_cmd(args: &[String]) -> Result<u8, String> {
         .collect();
     let dir = state_dir(args);
     let id = loop_id(args)?;
-    let mut state = load_state(&dir, &id)?;
+    let mut state = load_state(args, &dir, &id)?;
     let sps = load_sps(args);
     lp::add_entries_with(&mut state, &sps, &slugs, &others_slugs(&dir, &id))?;
     let n = settle_claimed(&id, &mut state, &sps);
