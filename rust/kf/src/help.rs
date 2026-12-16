@@ -45,8 +45,6 @@ pub const TABLE: &[Entry] = &[
     e("sp-cobertura-diff", "sp", "Check coverage of the changed lines against a threshold", "kf sp-cobertura-diff --cobertura FILE --limiar PCT [--repo DIR]"),
     e("sp-organize", "sp", "Organize SP folders by project and state", "kf sp-organize [--project P] [--apply] [--root DIR]"),
     e("sp-escalao", "sp", "Classify an SP size and propose a split", "kf sp-escalao --ficheiros N --horas H [--risco baixo|medio|alto]"),
-    e("sp-envelhecer", "sp", "Raise the priority of aged SPs", "kf sp-envelhecer [--apply] [--root DIR] [--json]"),
-    e("sp-envelhecer-plan", "sp", "Preview the aging plan without changing SPs", "kf sp-envelhecer-plan [--root DIR] [--json]"),
     e("sp-handoff", "loop", "Hand an SP over to a fresh session", "kf sp-handoff SLUG [--spawn]"),
     e("sp-loop", "loop", "Run SPs in sequence until all are Done", "kf sp-loop (start|resume|check|fail|status) [--sps a,b|--program S|--count N]"),
     e("sp-autor", "sp", "Open a pane that writes or reviews an SP", "kf sp-autor SLUG"),

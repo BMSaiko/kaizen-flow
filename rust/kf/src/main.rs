@@ -15,8 +15,6 @@ const COMANDOS: &[&str] = &[
     "sp-validate-hook",
     "dr-check",
     "sp-escalao",
-    "sp-envelhecer-plan",
-    "sp-envelhecer",
     "auto-commit",
     "sp-list",
     "sp-close",
@@ -122,7 +120,6 @@ const MOVED_TO_SB: &[&str] = &[
     "sp-prova",
     "sp-list",
     "sp-report",
-    "sp-envelhecer",
     "sp-resumo",
     "sp-validate",
     "sp-validate-hook",
@@ -247,12 +244,6 @@ fn main() -> ExitCode {
         }
         Some("sp-escalao") => {
             let (out, err, rc) = kf_sp::sp_escalao::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("sp-envelhecer-plan") | Some("sp-envelhecer") => {
-            let (out, err, rc) = kf_sp::sp_envelhecer::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

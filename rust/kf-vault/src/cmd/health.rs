@@ -48,13 +48,12 @@ const HOOKS_BLOQUEIO_JSON: [&str; 4] = [
     "avisos-hook",
     "context-guard",
 ];
-const HOOKS_INFORMATIVOS: [&str; 13] = [
+const HOOKS_INFORMATIVOS: [&str; 12] = [
     "ask-timeout",
     "kf-painel-hook",
     "skill-fase-aviso",
     "context-budget",
     "pendentes",
-    "sp-envelhecer",
     "notes-hook",
     "wt-curator",
     "health",
