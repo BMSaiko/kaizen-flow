@@ -56,7 +56,6 @@ const COMANDOS: &[&str] = &[
     "quality-ratchet",
     "ship-testes-guard",
     "1000x",
-    "search",
     "auditar",
     "michi-checkpoint",
     "secret-scan",
@@ -512,24 +511,6 @@ fn main() -> ExitCode {
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
-        }
-        Some("search") => {
-            let sibling = std::env::current_exe()
-                .ok()
-                .and_then(|p| p.parent().map(|d| d.join("kf-search")))
-                .filter(|p| p.is_file());
-            let bin = sibling.unwrap_or_else(|| std::path::PathBuf::from("kf-search"));
-            match std::process::Command::new(bin).args(&args[1..]).status() {
-                Ok(status) => ExitCode::from(status.code().unwrap_or(1) as u8),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    eprintln!("kf search: kf-search not found next to kf or on PATH; run `kf self-update` to install it");
-                    ExitCode::from(127)
-                }
-                Err(e) => {
-                    eprintln!("kf search: cannot run kf-search: {e}");
-                    ExitCode::from(127)
-                }
-            }
         }
         Some("1000x") => {
             let (out, err, rc) = kf_1000x::run(&args[1..]);

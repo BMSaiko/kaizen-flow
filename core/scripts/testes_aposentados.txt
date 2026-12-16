@@ -173,3 +173,5 @@ core/scripts/test_sp_estado_cli.py  # coberto por kf-sp (cargo test)
 core/scripts/test_sp_resume_cli.py  # coberto por kf-sp (cargo test)
 core/scripts/test_sp_validate_hook.py  # coberto por kf-sp (cargo test)
 rust/kf-quality/tests/rust_migracao.rs = 14  # reescrita na política zero .py (SP python-zero): 15 → 14 asserts, cobertura mantida
+rust/kf-search/tests/bench.rs  # kf-search removido (funcionalidade eliminada)
+rust/kf/tests/search_resolve.rs  # kf search removido (funcionalidade eliminada)
