@@ -175,3 +175,7 @@ core/scripts/test_sp_validate_hook.py  # coberto por kf-sp (cargo test)
 rust/kf-quality/tests/rust_migracao.rs = 14  # reescrita na política zero .py (SP python-zero): 15 → 14 asserts, cobertura mantida
 rust/kf-search/tests/bench.rs  # kf-search removido (funcionalidade eliminada)
 rust/kf/tests/search_resolve.rs  # kf search removido (funcionalidade eliminada)
+# SP kaizenflow-vault-port-rust-ferramentas-kf-2026-12-13: sb-agent.py e handoff_pane.py saem do vault (substituídos por Rust)
+scripts/test_sb_agent.py = 48  # coberto por kf-orq/kf-wt/kf (sp_move_agent.rs, sb_worktree_resolve.rs, sp_aprovar_*)
+scripts/test_isolamento_claims.py = 1  # coberto por kf-orq (claims em sp_move.rs/sp_progresso.rs)
+scripts/test_handoff_pane.py = 56  # coberto por kf-vault (handoff_pane.rs)
