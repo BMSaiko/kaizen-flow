@@ -73,7 +73,6 @@ pub const TABLE: &[Entry] = &[
     e("doc-move", "doc", "Move a document and fix its links", "kf doc-move SRC DST [--root DIR]"),
     e("links-check", "vault", "Report broken wiki links", "kf links-check [--root DIR]"),
     e("link", "vault", "Resolve a wiki link or list backlinks", "kf link NAME"),
-    e("search", "vault", "Search the vault index", "kf search (index|query|bench) [--root DIR] [ARGS]"),
     e("health", "vault", "Vault health summary", "kf health [--detalhe]"),
     e("pendentes", "vault", "List pending items of the vault", "kf pendentes"),
     e("notes-hook", "hook", "Hook that updates the daily notes", "kf notes-hook"),

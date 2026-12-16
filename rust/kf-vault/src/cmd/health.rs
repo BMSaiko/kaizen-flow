@@ -1,5 +1,5 @@
 //! `kf health [--detalhe] [--json] [--fix [--aplicar]] [--hook] [--refresh] [--dias N] [--repo DIR]`: health-check do vault.
-//! Referência: `scripts/health.py`. Delegações via subprocesso `kf` (context-budget, guard audit, links-check, search status, engine frontmatter, sp-list).
+//! Referência: `scripts/health.py`. Delegações via subprocesso `kf` (context-budget, guard audit, links-check, engine frontmatter, sp-list).
 //! `--hook` nunca falha: erro = silêncio e rc 0; refresca a cache em segundo plano.
 
 use std::cell::RefCell;
@@ -682,50 +682,6 @@ fn subprocess_direto(raiz: &Path) -> R<Res> {
     }
 }
 
-fn indice_busca(raiz: &Path) -> R<Res> {
-    let Some((rc, stdout, _)) = run_kf(
-        &[
-            "search".into(),
-            "status".into(),
-            "--root".into(),
-            raiz.join("knowledge").to_string_lossy().into_owned(),
-        ],
-        None,
-    ) else {
-        return Ok(res("indice", "ok", "sem kf", vec![], 0));
-    };
-    let saida: Vec<String> = stdout.trim().lines().map(String::from).collect();
-    if rc == 3 {
-        return Ok(res(
-            "indice",
-            "aviso",
-            "índice de pesquisa em falta (kf search index)",
-            saida.into_iter().take(5).collect(),
-            0,
-        ));
-    }
-    if rc == 0 {
-        let resumo = saida.first().cloned().unwrap_or_else(|| "ok".into());
-        if resumo.contains("stale") {
-            return Ok(res(
-                "indice",
-                "aviso",
-                "índice de pesquisa desatualizado (kf search index)",
-                saida.into_iter().take(5).collect(),
-                0,
-            ));
-        }
-        return Ok(res("indice", "ok", &resumo, vec![], 0));
-    }
-    Ok(res(
-        "indice",
-        "ok",
-        &format!("pesquisa indisponível (rc {rc})"),
-        vec![],
-        0,
-    ))
-}
-
 fn verificar(raiz: &Path, dias: i64) -> Vec<Res> {
     let passo = |nome_fn: &str, r: R<Res>| match r {
         Ok(res) => res,
@@ -740,7 +696,6 @@ fn verificar(raiz: &Path, dias: i64) -> Vec<Res> {
         passo("sem_teste", sem_teste(raiz)),
         passo("hooks_rc", hooks_rc(raiz)),
         passo("subprocess_direto", subprocess_direto(raiz)),
-        passo("indice_busca", indice_busca(raiz)),
     ]
 }
 
@@ -1496,32 +1451,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn indice_busca_niveis() {
-        let v = vault();
-        let knowledge = v.path().join("knowledge").to_string_lossy().into_owned();
-        for (rc, saida, nivel) in [
-            (3, "missing", "aviso"),
-            (0, "stale 4 files", "aviso"),
-            (0, "fresh 10 files", "ok"),
-            (127, "", "ok"),
-            (2, "", "ok"),
-        ] {
-            kf_falso(vec![(
-                vec![
-                    "search".into(),
-                    "status".into(),
-                    "--root".into(),
-                    knowledge.clone(),
-                ],
-                rc,
-                saida.into(),
-                "".into(),
-            )]);
-            assert_eq!(indice_busca(v.path()).unwrap().nivel, nivel);
-        }
-    }
-
     fn settings_com(raiz: &Path, comandos: &[&str]) {
         fs::create_dir_all(raiz.join(".claude")).unwrap();
         let hooks: Vec<Value> = comandos
@@ -1581,14 +1510,7 @@ mod tests {
     }
 
     #[test]
-    fn indice_busca_sem_kf() {
-        let v = vault();
-        kf_ausente();
-        assert_eq!(indice_busca(v.path()).unwrap().nivel, "ok");
-    }
-
-    #[test]
-    fn verificar_oito_resultados_na_ordem() {
+    fn verificar_resultados_na_ordem() {
         let v = vault();
         kf_ausente();
         let r = verificar(v.path(), DIAS);
@@ -1603,8 +1525,7 @@ mod tests {
                 "worktrees",
                 "sem-teste",
                 "hooks-rc",
-                "subprocess",
-                "indice"
+                "subprocess"
             ]
         );
     }

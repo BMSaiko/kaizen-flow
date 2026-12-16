@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const SLUG_PREFIX: &str = "kaizenflow-";
-const CRATES: [&str; 2] = ["kf", "kf-search"];
+const CRATES: [&str; 1] = ["kf"];
 
 pub fn applies(slug: Option<&str>) -> bool {
     match slug {
@@ -211,7 +211,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let head = git(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
     (
-        format!("self-update: kf and kf-search installed from main@{head}\n"),
+        format!("self-update: kf installed from main@{head}\n"),
         String::new(),
         0,
     )
@@ -245,23 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_search_manifest_fails() {
-        let dir = std::env::temp_dir().join(format!("kf-su-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("rust").join("kf")).unwrap();
-        std::fs::write(dir.join("rust").join("kf").join("Cargo.toml"), "").unwrap();
-        let (_, err, rc) = run(&[
-            "--slug".into(),
-            "kaizenflow-a".into(),
-            "--repo".into(),
-            dir.display().to_string(),
-        ]);
-        std::fs::remove_dir_all(&dir).ok();
-        assert_eq!(rc, 1);
-        assert!(err.contains("kf-search"));
-    }
-
-    #[test]
-    fn dry_run_plans_both_installs() {
+    fn dry_run_plans_the_install() {
         let dir = std::env::temp_dir().join(format!("kf-su-dry-{}", std::process::id()));
         for name in CRATES {
             std::fs::create_dir_all(dir.join("rust").join(name)).unwrap();
@@ -299,7 +283,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         assert_eq!(rc, 0, "{err}");
         assert!(out.contains("rust/kf --force"), "{out}");
-        assert!(out.contains("rust/kf-search --force"), "{out}");
     }
 
     #[test]
@@ -393,8 +376,7 @@ mod tests {
     #[test]
     fn run_syncs_a_stale_clone_before_checking_manifests() {
         let (seed, clone, _) = fixture("run-stale");
-        std::fs::create_dir_all(seed.join("rust").join("kf")).unwrap();
-        std::fs::write(seed.join("rust").join("kf").join("Cargo.toml"), "").unwrap();
+        std::fs::write(seed.join("marker"), "x").unwrap();
         git_in(&seed, &["add", "-A"]);
         git_in(&seed, &["commit", "-qm", "two"]);
         git_in(&seed, &["push", "-q", "origin", "main"]);
@@ -406,7 +388,7 @@ mod tests {
             clone.display().to_string(),
         ]);
         assert_eq!(rc, 1);
-        assert!(err.contains("kf-search"), "{err}");
+        assert!(err.contains("has no Cargo.toml"), "{err}");
         assert_eq!(git_in(&clone, &["rev-parse", "HEAD"]), want);
     }
 }
