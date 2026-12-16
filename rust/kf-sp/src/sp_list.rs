@@ -204,7 +204,7 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
                 stem.to_string()
             },
             status: folder,
-            priority: if ["P1", "P2", "P3"].contains(&priority.as_str()) {
+            priority: if ["P1", "P2", "P3", "P4"].contains(&priority.as_str()) {
                 priority
             } else {
                 "P3".to_string()
@@ -1132,6 +1132,7 @@ mod tests {
             sp("b", "Doing", "P3", None),
             sp("c", "TODO", "P1", Some(Data(2026, 1, 1))),
             sp("d", "TODO", "P2", None),
+            sp("e", "TODO", "P4", None),
         ];
         let nomes = |i: Vec<usize>| {
             i.iter()
@@ -1139,12 +1140,15 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join("")
         };
-        assert_eq!(nomes(sort_idx(&sps, &todos(&sps), "status", false)), "bcad");
+        assert_eq!(
+            nomes(sort_idx(&sps, &todos(&sps), "status", false)),
+            "bcade"
+        );
         assert_eq!(
             nomes(sort_idx(&sps, &todos(&sps), "priority", false)),
-            "cadb"
+            "cadbe"
         );
-        assert_eq!(nomes(sort_idx(&sps, &todos(&sps), "status", true)), "dacb");
+        assert_eq!(nomes(sort_idx(&sps, &todos(&sps), "status", true)), "edacb");
     }
 
     #[test]

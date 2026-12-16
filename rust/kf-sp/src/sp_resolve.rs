@@ -225,7 +225,7 @@ fn sp_from_fm(
     Sp {
         slug: slug.to_string(),
         status: status.to_string(),
-        priority: if ["P1", "P2", "P3"].contains(&priority.as_str()) {
+        priority: if ["P1", "P2", "P3", "P4"].contains(&priority.as_str()) {
             priority
         } else {
             "P3".to_string()

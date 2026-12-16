@@ -120,8 +120,8 @@ pub fn check(
             "slug inválido '{slug}' (minúsculas, dígitos e hífens)"
         ));
     }
-    if !["P1", "P2", "P3"].contains(&priority) {
-        return Err(format!("prioridade inválida '{priority}' (P1|P2|P3)"));
+    if !["P1", "P2", "P3", "P4"].contains(&priority) {
+        return Err(format!("prioridade inválida '{priority}' (P1|P2|P3|P4)"));
     }
     if !["auto", "manual"].contains(&modo) {
         return Err(format!("modo inválido '{modo}' (auto|manual)"));
