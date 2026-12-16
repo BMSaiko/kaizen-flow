@@ -186,3 +186,14 @@ test("init instala a skill cook e os aliases cozinha e cozinhar em todos os harn
     for (const s of ["cook", "cozinha", "cozinhar"]) assert.ok(keys.some((k) => k.endsWith(`skills/${s}/SKILL.md`)), `${h}: falta ${s}`);
   }
 });
+
+test("init instala as skills reflect e report e os comandos commit-msg e commit em todos os harnesses", () => {
+  for (const h of ["claude", "codex", "opencode", "cursor", "gemini"]) {
+    const d = tmp();
+    assert.strictEqual(kz("init", d, "--harness", h).status, 0);
+    const keys = Object.keys(tree(d));
+    for (const p of ["skills/reflect/SKILL", "skills/report/SKILL", "commands/commit-msg", "commands/commit"]) {
+      assert.ok(keys.some((k) => k.endsWith(`${p}.md`) || k.endsWith(`${p}.toml`)), `${h}: falta ${p}`);
+    }
+  }
+});
