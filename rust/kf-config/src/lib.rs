@@ -269,7 +269,7 @@ fn destino_defeito(d: &str) -> [(&'static str, &'static str); 4] {
         "vault" => [
             ("commit", "auto"),
             ("push", "auto"),
-            ("pr", "nunca"),
+            ("pr", "auto"),
             ("merge", "nunca"),
         ],
         "kaizen-flow" => [
@@ -529,6 +529,8 @@ mod tests {
         assert_eq!(protected_files(&c).len(), 5);
         assert_eq!(desenvolvimento(&c), Value::Null);
         assert_eq!(destino(&c, "x"), "vault");
+        assert_eq!(autorizacoes(&c, "x")["pr"], "auto");
+        assert_eq!(autorizacoes(&c, "x")["merge"], "nunca");
         assert_eq!(autorizacoes(&c, "kaizenflow")["merge"], "auto");
     }
 
