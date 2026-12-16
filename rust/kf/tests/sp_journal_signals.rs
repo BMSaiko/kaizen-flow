@@ -23,6 +23,27 @@ fn kf(args: &[&str]) -> std::process::Output {
 fn interrupt_with(signal: &str, expected_rc: i32, tag: &str) {
     let root = tmp(tag);
     let root_text = root.to_string_lossy().into_owned();
+    for fase in ["dr", "grill", "dp"] {
+        let out = kf(&[
+            "sp-journal",
+            "skip",
+            "--slug",
+            "sp-sig",
+            "--raiz",
+            &root_text,
+            "--fase",
+            fase,
+            "--passo",
+            "p1",
+            "--motivo",
+            "teste",
+        ]);
+        assert!(
+            out.status.success(),
+            "skip {fase}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
     let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
         .env_remove("KF_ROOT")
         .env_remove("KF_WT_REDIRECT")

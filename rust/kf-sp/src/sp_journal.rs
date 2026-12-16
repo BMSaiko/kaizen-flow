@@ -9,7 +9,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-pub const EVENTS: [&str; 3] = ["inicio", "fim", "revertido"];
+pub const EVENTS: [&str; 4] = ["inicio", "fim", "revertido", "skip"];
 
 type StepKey = (String, String);
 type StepMap = HashMap<StepKey, (String, String)>;
@@ -54,7 +54,7 @@ pub fn on_interrupt(root: &Path, slug: &str) -> bool {
     true
 }
 
-const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--fase FASE] [--passo PASSO] [--nao-idempotente] [--painel PAINEL] [--sp SP] {estado,inicio,fim,revertido,reconstruir,hold}\n";
+const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] {estado,inicio,fim,revertido,skip,reconstruir,hold}\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -103,6 +103,7 @@ pub struct Event {
     pub step: String,
     pub event: String,
     pub idempotent: bool,
+    pub motivo: Option<String>,
 }
 
 pub fn absolute(path: &Path) -> PathBuf {
@@ -188,6 +189,7 @@ fn parse_event(line: &[u8]) -> Option<Event> {
             Value::Array(a) => !a.is_empty(),
             Value::Object(o) => !o.is_empty(),
         }),
+        motivo: map.get("motivo").and_then(|v| v.as_str()).map(str::to_string),
     })
 }
 
@@ -222,11 +224,12 @@ fn append(
     step: &str,
     event: &str,
     idempotent: bool,
+    motivo: Option<&str>,
 ) -> Result<(), String> {
     let journal = paths(root, slug).1;
     std::fs::create_dir_all(journal.parent().unwrap()).map_err(|e| e.to_string())?;
     repair_tail(&journal)?;
-    let line = json!({
+    let mut line = json!({
         "ts": now_iso(),
         "pid": kf_disco::pid_proprio(),
         "fase": phase,
@@ -234,6 +237,9 @@ fn append(
         "evento": event,
         "idempotente": idempotent,
     });
+    if let Some(motivo) = motivo {
+        line["motivo"] = json!(motivo);
+    }
     let mut text = dumps(&line, true);
     text.push('\n');
     let mut f = std::fs::OpenOptions::new()
@@ -254,18 +260,27 @@ pub fn begin(
     step: &str,
     idempotent: bool,
 ) -> Result<(), String> {
-    append(root, slug, phase, step, "inicio", idempotent)?;
+    let michi = crate::fases::michi_do_sp(slug);
+    if let Some(msg) = crate::fases::order_error(root, slug, &michi, phase, step) {
+        return Err(msg);
+    }
+    append(root, slug, phase, step, "inicio", idempotent, None)?;
     remember(root, slug, phase, step);
     write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
 }
 
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    append(root, slug, phase, step, "fim", true)?;
+    append(root, slug, phase, step, "fim", true, None)?;
     write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
 }
 
 pub fn reverted(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    append(root, slug, phase, step, "revertido", true)?;
+    append(root, slug, phase, step, "revertido", true, None)?;
+    write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
+}
+
+pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> Result<(), String> {
+    append(root, slug, phase, step, "skip", true, Some(motivo))?;
     write_checkpoint(root, slug, Some(phase), Some(step), None).map(|_| ())
 }
 
@@ -477,6 +492,11 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             obrigatoria: false,
         },
         Opt {
+            nome: "motivo",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
             nome: "nao-idempotente",
             valor: false,
             obrigatoria: false,
@@ -503,13 +523,14 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         "inicio",
         "fim",
         "revertido",
+        "skip",
         "reconstruir",
         "hold",
     ]
     .contains(&command)
     {
         return usage_error(&format!(
-            "argument comando: invalid choice: '{command}' (choose from 'estado', 'inicio', 'fim', 'revertido', 'reconstruir', 'hold')"
+            "argument comando: invalid choice: '{command}' (choose from 'estado', 'inicio', 'fim', 'revertido', 'skip', 'reconstruir', 'hold')"
         ));
     }
     let slug = a.get("slug").unwrap_or_default();
@@ -529,16 +550,20 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         let (o, e, rc) = hold(&root, slug, &a);
         return (o, format!("{raiz_aviso}{e}"), rc);
     }
-    if ["inicio", "fim", "revertido"].contains(&command) {
+    if ["inicio", "fim", "revertido", "skip"].contains(&command) {
         let (Some(phase), Some(step)) = (
             a.get("fase").filter(|s| !s.is_empty()),
             a.get("passo").filter(|s| !s.is_empty()),
         ) else {
             return usage_error("--fase e --passo são obrigatórios");
         };
+        if command == "skip" && a.get("motivo").unwrap_or("").is_empty() {
+            return usage_error("--motivo é obrigatório em skip");
+        }
         let result = match command {
             "inicio" => begin(&root, slug, phase, step, !a.flag("nao-idempotente")),
             "fim" => finish(&root, slug, phase, step),
+            "skip" => skip(&root, slug, phase, step, a.get("motivo").unwrap_or("")),
             _ => reverted(&root, slug, phase, step),
         };
         return match result {
@@ -608,6 +633,23 @@ mod tests {
         v.iter().map(|s| s.to_string()).collect()
     }
 
+    fn skip_prior(d: &Tmp, slug: &str, fase: &str) {
+        let idx = crate::fases::CANONICAL
+            .iter()
+            .position(|p| *p == fase)
+            .unwrap();
+        for p in crate::fases::required_for("default") {
+            if crate::fases::CANONICAL
+                .iter()
+                .position(|q| *q == p)
+                .unwrap()
+                < idx
+            {
+                skip(d, slug, p, "p0", "teste").unwrap();
+            }
+        }
+    }
+
     #[test]
     fn checkpoint_write_is_atomic_and_never_partial() {
         let t = tmp("atomico-checkpoint");
@@ -634,6 +676,7 @@ mod tests {
     #[test]
     fn begin_grava_checkpoint_com_fase_passo_e_interrompido_falso() {
         let t = tmp("begin-checkpoint");
+        skip_prior(&t, "sp-b", "gates");
         begin(&t, "sp-b", "gates", "g1", false).unwrap();
         let (state, journal) = paths(&t, "sp-b");
         assert!(journal.exists());
@@ -646,6 +689,7 @@ mod tests {
     #[test]
     fn begin_without_finish_is_interrupted() {
         let d = tmp("interrupted");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         begin(&d, "s", "da", "p2", true).unwrap();
         finish(&d, "s", "da", "p1").unwrap();
@@ -659,6 +703,7 @@ mod tests {
     #[test]
     fn no_interruption_means_nothing_to_do() {
         let d = tmp("nothing");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         finish(&d, "s", "da", "p1").unwrap();
         let s = ok(state(&d, "s", None).unwrap());
@@ -676,6 +721,7 @@ mod tests {
     #[test]
     fn non_idempotent_step_reverts() {
         let d = tmp("revert");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", false).unwrap();
         let s = ok(state(&d, "s", None).unwrap());
         assert_eq!(s.action, "reverter");
@@ -684,6 +730,7 @@ mod tests {
     #[test]
     fn reverted_closes_the_step() {
         let d = tmp("reverted");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", false).unwrap();
         reverted(&d, "s", "da", "p1").unwrap();
         let s = ok(state(&d, "s", None).unwrap());
@@ -694,6 +741,7 @@ mod tests {
     #[test]
     fn repeated_step_closes_with_the_last_finish() {
         let d = tmp("repeat");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         begin(&d, "s", "da", "p1", true).unwrap();
         finish(&d, "s", "da", "p1").unwrap();
@@ -704,9 +752,10 @@ mod tests {
     #[test]
     fn same_step_in_another_phase_stays_open() {
         let d = tmp("phases");
+        skip_prior(&d, "s", "dp");
         begin(&d, "s", "dp", "1", true).unwrap();
-        begin(&d, "s", "da", "1", true).unwrap();
         finish(&d, "s", "dp", "1").unwrap();
+        begin(&d, "s", "da", "1", true).unwrap();
         let events = read_journal(&paths(&d, "s").1).unwrap().0;
         let open = open_steps(&events);
         assert_eq!(open, vec![("da".to_string(), "1".to_string(), true)]);
@@ -715,6 +764,7 @@ mod tests {
     #[test]
     fn checkpoint_is_written_with_the_contract_fields() {
         let d = tmp("checkpoint");
+        skip_prior(&d, "s", "dp");
         begin(&d, "s", "dp", "x", true).unwrap();
         let cp = kf_disco::ler_json(&paths(&d, "s").0).unwrap();
         assert_eq!(cp["slug"], "s");
@@ -727,10 +777,11 @@ mod tests {
     #[test]
     fn event_line_has_the_contract_fields_and_is_ascii() {
         let d = tmp("event");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "ação", false).unwrap();
         let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
         assert!(raw.is_ascii() && raw.ends_with('\n'));
-        let line: Value = serde_json::from_str(raw.trim()).unwrap();
+        let line: Value = serde_json::from_str(raw.lines().last().unwrap()).unwrap();
         let keys: Vec<&str> = line
             .as_object()
             .unwrap()
@@ -748,6 +799,7 @@ mod tests {
     #[test]
     fn truncated_last_line_is_tolerated() {
         let d = tmp("truncated");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         let jp = paths(&d, "s").1;
         let mut f = std::fs::OpenOptions::new().append(true).open(&jp).unwrap();
@@ -763,6 +815,7 @@ mod tests {
     #[test]
     fn append_after_truncated_tail_does_not_glue_lines() {
         let d = tmp("glue");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         let jp = paths(&d, "s").1;
         let mut f = std::fs::OpenOptions::new().append(true).open(&jp).unwrap();
@@ -770,7 +823,7 @@ mod tests {
         drop(f);
         finish(&d, "s", "da", "p1").unwrap();
         let (events, warning) = read_journal(&jp).unwrap();
-        assert_eq!(events.len(), 2);
+        assert_eq!(events.len(), 5);
         assert!(warning.is_none());
         let quarantined = std::fs::read_dir(jp.parent().unwrap())
             .unwrap()
@@ -786,13 +839,14 @@ mod tests {
     #[test]
     fn valid_tail_without_newline_is_closed_without_quarantine() {
         let d = tmp("valid-tail");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         let jp = paths(&d, "s").1;
         let text = std::fs::read_to_string(&jp).unwrap();
         std::fs::write(&jp, text.trim_end()).unwrap();
         finish(&d, "s", "da", "p1").unwrap();
         let (events, _) = read_journal(&jp).unwrap();
-        assert_eq!(events.len(), 2);
+        assert_eq!(events.len(), 5);
         let count = std::fs::read_dir(jp.parent().unwrap()).unwrap().count();
         assert_eq!(count, 2);
     }
@@ -800,6 +854,7 @@ mod tests {
     #[test]
     fn invalid_middle_line_goes_to_quarantine_and_rebuilds() {
         let d = tmp("middle");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         let jp = paths(&d, "s").1;
         let text = std::fs::read_to_string(&jp).unwrap();
@@ -835,6 +890,7 @@ mod tests {
     #[test]
     fn corrupt_checkpoint_is_quarantined_and_rebuilt_from_the_journal() {
         let d = tmp("cp-corrupt");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         let cp = paths(&d, "s").0;
         std::fs::write(&cp, "{nao é json").unwrap();
@@ -864,6 +920,7 @@ mod tests {
     #[test]
     fn interrupted_flag_comes_from_the_checkpoint() {
         let d = tmp("flag");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         let mut extra = Map::new();
         extra.insert("interrompido".into(), json!(true));
@@ -915,6 +972,7 @@ mod tests {
     #[test]
     fn path_with_spaces_and_accents_works() {
         let d = tmp("espaços ção");
+        skip_prior(&d, "s", "da");
         begin(&d, "s", "da", "p1", true).unwrap();
         assert_eq!(
             ok(state(&d, "s", None).unwrap()).interrupted_steps,
@@ -939,6 +997,7 @@ mod tests {
     #[test]
     fn every_truncation_leaves_a_readable_state() {
         let d = tmp("truncation");
+        skip_prior(&d, "s", "da");
         for i in 0..4 {
             begin(&d, "s", "da", &format!("p{i}"), i % 2 == 0).unwrap();
             finish(&d, "s", "da", &format!("p{i}")).unwrap();
@@ -956,6 +1015,7 @@ mod tests {
     #[test]
     fn begin_renews_a_live_lock_without_pid() {
         let d = tmp("lock");
+        skip_prior(&d, "s", "da");
         kf_disco::tomar(&d, "s", Some("p"), None).unwrap();
         let before = kf_disco::ler_json(&kf_disco::caminho_lock_sp(&d, "s")).unwrap()["hb"]
             .as_f64()
@@ -984,6 +1044,7 @@ mod tests {
         let mut seed = 0x9e3779b97f4a7c15u64;
         for i in 0..80 {
             let d = tmp(&format!("noise-cp-{i}"));
+            skip_prior(&d, "s", "da");
             begin(&d, "s", "da", "p1", true).unwrap();
             let cp = paths(&d, "s").0;
             let junk = noise(&mut seed, 300);
@@ -1015,6 +1076,7 @@ mod tests {
         let mut seed = 0x2545f4914f6cdd1du64;
         for i in 0..80 {
             let d = tmp(&format!("noise-jl-{i}"));
+            skip_prior(&d, "s", "da");
             for k in 0..(i % 4) {
                 begin(&d, "s", "da", &format!("p{k}"), true).unwrap();
             }
@@ -1033,6 +1095,7 @@ mod tests {
                     assert!(["repetir", "reverter", "nada"].contains(&s.action.as_str()))
                 }
             }
+            skip_prior(&d, "s", "da");
             begin(&d, "s", "da", "depois", true).unwrap();
             let after = ok(state(&d, "s", None).unwrap());
             assert!(after.interrupted_steps.contains(&"depois".to_string()));
@@ -1042,6 +1105,7 @@ mod tests {
     #[test]
     fn checkpoint_median_is_under_200_ms() {
         let d = tmp("perf");
+        skip_prior(&d, "perf", "da");
         begin(&d, "perf", "da", "0", true).unwrap();
         let mut times: Vec<f64> = (0..5)
             .map(|i| {
@@ -1064,6 +1128,7 @@ mod tests {
     #[test]
     fn begin_remembers_the_current_step_and_interrupt_records_it() {
         let d = tmp("interrupt");
+        skip_prior(&d, "s", "gates");
         begin(&d, "s", "gates", "g1", true).unwrap();
         kf_disco::tomar(&d, "s", Some("p"), Some(kf_disco::pid_proprio())).unwrap();
         assert!(on_interrupt(&d, "s"));
@@ -1089,6 +1154,7 @@ mod tests {
     #[test]
     fn cli_begin_finish_and_state() {
         let d = tmp("cli");
+        skip_prior(&d, "s", "da");
         let root = d.to_string_lossy().into_owned();
         let base = ["--slug", "s", "--raiz", root.as_str()];
         let with = |cmd: &'static str, extra: &[&'static str]| {
@@ -1130,6 +1196,7 @@ mod tests {
     #[test]
     fn cli_corrupt_state_warns_and_prints_json() {
         let d = tmp("cli-corrupt");
+        skip_prior(&d, "s", "da");
         let root = d.to_string_lossy().into_owned();
         begin(&d, "s", "da", "p1", true).unwrap();
         std::fs::write(paths(&d, "s").0, "{").unwrap();

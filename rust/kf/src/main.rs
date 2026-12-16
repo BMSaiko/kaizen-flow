@@ -32,6 +32,7 @@ const COMANDOS: &[&str] = &[
     "sp-report",
     "sp-estado",
     "sp-journal",
+    "fase-check",
     "sp-tempos",
     "sp-preflight",
     "sp-resume",
@@ -351,6 +352,12 @@ fn main() -> ExitCode {
         }
         Some("sp-journal") => {
             let (out, err, rc) = kf_sp::sp_journal::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("fase-check") => {
+            let (out, err, rc) = kf_sp::fases::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

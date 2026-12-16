@@ -627,9 +627,31 @@ mod tests {
 
     fn steps(root: &Path, slug: &str, seq: &[(&str, &str, &str)]) {
         for (phase, step, ev) in seq {
-            match *ev {
-                "inicio" => begin(root, slug, phase, step, true).unwrap(),
-                _ => finish(root, slug, phase, step).unwrap(),
+            if *ev == "inicio" {
+                skip_before(root, slug, phase);
+                begin(root, slug, phase, step, true).unwrap();
+            } else {
+                finish(root, slug, phase, step).unwrap();
+            }
+        }
+    }
+
+    fn skip_before(root: &Path, slug: &str, fase: &str) {
+        let Some(ci) = crate::fases::CANONICAL.iter().position(|q| *q == fase) else {
+            return;
+        };
+        let done: std::collections::HashSet<String> =
+            crate::sp_journal::read_journal(&crate::sp_journal::paths(root, slug).1)
+                .map_or_else(Vec::new, |(e, _)| e)
+                .into_iter()
+                .filter(|e| e.event == "fim" || e.event == "skip")
+                .map(|e| e.phase)
+                .collect();
+        for p in crate::fases::required_for("default") {
+            if let Some(pi) = crate::fases::CANONICAL.iter().position(|q| *q == p) {
+                if pi < ci && !done.contains(p) {
+                    let _ = crate::sp_journal::skip(root, slug, p, "p0", "teste");
+                }
             }
         }
     }
@@ -726,6 +748,7 @@ mod tests {
     #[test]
     fn non_idempotent_step_asks_to_revert() {
         let d = tmp("nonidem");
+        skip_before(&d, SLUG, "da");
         begin(&d, SLUG, "da", "p1", false).unwrap();
         assert_eq!(resume_point(&d, SLUG).action, "reverter");
         let (rc, text) = resume(&d, &req(SLUG));
@@ -774,6 +797,7 @@ mod tests {
     #[test]
     fn from_warns_about_open_steps_in_earlier_phases() {
         let d = tmp("from-warn");
+        skip_before(&d, SLUG, "dp");
         begin(&d, SLUG, "dp", "p1", true).unwrap();
         let (rc, text) = resume(
             &d,
@@ -986,6 +1010,7 @@ mod tests {
             &serde_json::json!({"pid": null, "painel": "p1", "ts": 1.0, "hb": kf_disco::agora() - 99999.0}),
         )
         .unwrap();
+        skip_before(&d, SLUG, "da");
         begin(&d, SLUG, "da", "p1", true).unwrap();
         reverted(&d, SLUG, "da", "p1").unwrap();
         assert_eq!(kf_disco::dono(&d, SLUG, None)["estado"], "orfao");

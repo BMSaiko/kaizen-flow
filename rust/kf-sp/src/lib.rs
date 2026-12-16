@@ -14,6 +14,7 @@ pub mod dr_check;
 pub mod encadeamento;
 pub mod estado_base;
 pub mod estado_migracao;
+pub mod fases;
 pub mod frontmatter;
 pub mod gates;
 pub mod journal_signals;

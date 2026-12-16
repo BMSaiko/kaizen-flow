@@ -11,7 +11,7 @@ use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
+const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
@@ -541,6 +541,7 @@ pub struct Opts {
     pub budget: bool,
     pub commit: bool,
     pub tests: bool,
+    pub sem_fases: bool,
     pub waiver: Option<String>,
     pub commit_dir: PathBuf,
 }
@@ -571,6 +572,33 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         ));
     }
     let slug = sp.slug.clone();
+    if !o.sem_fases {
+        let michi =
+            kf_sp::fases::michi_de_texto(&std::fs::read_to_string(&sp.path).unwrap_or_default());
+        let roots = state_roots(root, &o.commit_dir, &slug);
+        let journal = roots
+            .iter()
+            .map(|r| kf_sp::sp_journal::paths(r, &slug).1)
+            .find(|p| p.exists());
+        let falta = match &journal {
+            Some(p) => kf_sp::fases::missing_em_journal(p, &michi),
+            None => kf_sp::fases::required_for(&michi)
+                .into_iter()
+                .map(String::from)
+                .collect(),
+        };
+        if !falta.is_empty() {
+            return Ok((
+                1,
+                vec![
+                    format!("faltam fases: {}", falta.join(", ")),
+                    format!(
+                        "{slug}: SP continua em Doing (kf sp-journal skip --fase F --motivo M, ou --sem-fases)"
+                    ),
+                ],
+            ));
+        }
+    }
     let mut lines = match verify(&sp, &slug, o.tests, o.waiver.as_deref(), &o.commit_dir) {
         Ok(l) => l,
         Err((rc, l)) => return Ok((rc, l)),
@@ -665,6 +693,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         flag("sem-testes"),
         flag("sem-commit"),
         val("sem-prova"),
+        flag("sem-fases"),
         val("commit-dir"),
         val("root"),
     ];
@@ -700,6 +729,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         budget: !a.flag("sem-budget"),
         commit: !a.flag("sem-commit"),
         tests: !a.flag("sem-testes"),
+        sem_fases: a.flag("sem-fases"),
         waiver: a.get("sem-prova").map(str::to_string),
         commit_dir: PathBuf::from(a.get("commit-dir").unwrap_or(".")),
     };
