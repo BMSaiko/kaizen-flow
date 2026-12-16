@@ -88,8 +88,9 @@ Apply:
 ```
 
 A new helper skill (the old Path B) goes to backlog like any other
-gap; it only graduates when `sb reflect-gaps` lists
-the gap in ≥3 Done SPs (the list is a candidate, not a decision).
+gap; it only graduates when the gap appears in ≥3 Done SPs (in the
+vault, `sb reflect-gaps` lists them; the list is a candidate, not a
+decision).
 
 > **ponytail:** the helper skill is almost always smaller than you
 > think. If it would be >100 lines, it's a `references/` file under

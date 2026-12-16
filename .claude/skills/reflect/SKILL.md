@@ -30,7 +30,7 @@ Consolidação antes da proposta de commit: ler as linhas de `## Reflect`, trata
 Routing (sem pergunta de fecho):
 
 - **Crítico ou quickfix → aplicar já**: patch direto ao ficheiro (cita ficheiro + entrada do CHANGELOG + linha em `## Reflect` do SP), sem pergunta extra; vale em manual e auto.
-- **Qualquer outro gap → apenas SP de backlog**: `kf sp-list` (projeto `improvement-backlog`, resolve pasta central e vault) antes de criar; se existe, acrescentar a ocorrência (data + SP de origem) ao `## Context` desse SP; senão `kf sp-new --project improvement-backlog --slug <gap> --priority P3` com o gap em Context/Objective (nunca no markdown antigo). Propostas de skill nova (B) também vão para backlog — skill nova nunca é quickfix; B só se `sb reflect-gaps` listar o gap em ≥3 SPs Done (conta cada SP uma vez; a lista é candidata).
+- **Qualquer outro gap → apenas SP de backlog**: `kf sp-list` (projeto `improvement-backlog`, resolve pasta central e vault) antes de criar; se existe, acrescentar a ocorrência (data + SP de origem) ao `## Context` desse SP; senão `kf sp-new --project improvement-backlog --slug <gap> --priority P3` com o gap em Context/Objective (nunca no markdown antigo). Propostas de skill nova (B) também vão para backlog — skill nova nunca é quickfix; B só se o gap aparecer em ≥3 SPs Done (no vault, `sb reflect-gaps` lista-os; conta cada SP uma vez; a lista é candidata).
 
 ## Regras
 - O Reflect propõe e o BMS aplica; exceções: patch direto de fase e routing quickfix/crítico (aplicar já). Nunca auto-criar skills.
