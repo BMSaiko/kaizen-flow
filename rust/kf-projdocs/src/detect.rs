@@ -41,6 +41,10 @@ impl ProjectKind {
         }
     }
 
+    pub fn source_extensions(self) -> &'static [&'static str] {
+        self.extensions()
+    }
+
     fn extensions(self) -> &'static [&'static str] {
         match self {
             ProjectKind::Rust => &["rs"],

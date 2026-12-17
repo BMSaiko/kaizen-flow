@@ -19,6 +19,8 @@ const COMANDOS: &[&str] = &[
     "sp-list",
     "catalog",
     "docs-spec",
+    "docs-check",
+    "feature-map",
     "usage",
     "report",
     "sp-resumo",
@@ -270,6 +272,18 @@ fn main() -> ExitCode {
         }
         Some("docs-spec") => {
             let (out, err, rc) = kf_projdocs::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("docs-check") => {
+            let (out, err, rc) = kf_projdocs::run_docs_check(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("feature-map") => {
+            let (out, err, rc) = kf_projdocs::run_feature_map(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

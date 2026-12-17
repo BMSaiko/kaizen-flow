@@ -1,4 +1,6 @@
+pub mod check;
 pub mod detect;
+pub mod featuremap;
 pub mod spec;
 
 use detect::detect;
@@ -17,6 +19,114 @@ fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
 
 fn fail(msg: &str) -> (String, String, i32) {
     (String::new(), format!("kf docs-spec: {msg}\n{USAGE}"), 2)
+}
+
+const CHECK_USAGE: &str = "usage: kf docs-check [REPO] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]\n";
+const FEATURE_MAP_USAGE: &str =
+    "usage: kf feature-map check [REPO] [--json] [--changed BASE] [--hook]\n";
+
+const VALUE_FLAGS: [&str; 4] = ["--nivel", "--changed", "--doc", "--detect"];
+
+fn positional(args: &[String]) -> Option<&str> {
+    let mut skip = false;
+    for a in args {
+        if skip {
+            skip = false;
+        } else if VALUE_FLAGS.contains(&a.as_str()) {
+            skip = true;
+        } else if !a.starts_with("--") {
+            return Some(a);
+        }
+    }
+    None
+}
+
+fn run_check(
+    args: &[String],
+    usage: &str,
+    name: &str,
+    only: Option<&str>,
+) -> (String, String, i32) {
+    let hook = args.iter().any(|a| a == "--hook");
+    let fail = |msg: &str| -> (String, String, i32) {
+        let rc = if hook { 0 } else { 2 };
+        (String::new(), format!("kf {name}: {msg}\n{usage}"), rc)
+    };
+    let nivel = match option(args, "--nivel") {
+        None => None,
+        Some(v) => match Nivel::parse(v) {
+            Some(n) => Some(n),
+            None => return fail(&format!("invalid --nivel {v:?} (minimo|padrao|completo)")),
+        },
+    };
+    for flag in VALUE_FLAGS.iter().filter(|f| **f != "--detect") {
+        if args.iter().any(|a| a == flag) && option(args, flag).is_none_or(|v| v.starts_with("--"))
+        {
+            return fail(&format!("{flag} needs a value"));
+        }
+    }
+    let repo = positional(args).unwrap_or(".");
+    let root = Path::new(repo);
+    if !root.is_dir() {
+        return fail(&format!("not a directory: {repo}"));
+    }
+    let doc = only.or_else(|| option(args, "--doc"));
+    if let Some(id) = doc {
+        if !spec::TABLE.iter().any(|s| s.id == id) {
+            return fail(&format!("unknown doc id {id:?}"));
+        }
+    }
+    let opts = check::Options {
+        nivel,
+        changed: option(args, "--changed").map(str::to_string),
+        only: doc.map(str::to_string),
+        force_doc: only.map(str::to_string),
+    };
+    let report = match check::check(root, &opts) {
+        Ok(r) => r,
+        Err(e) => return fail(&e),
+    };
+    let json_out = args.iter().any(|a| a == "--json");
+    let out = if json_out {
+        format!("{}\n", report.to_json())
+    } else {
+        report.human()
+    };
+    if hook {
+        let err = if report.findings.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "kf {name}: {} errors, {} warnings (run kf {name} for details)\n",
+                report.errors(),
+                report.warnings()
+            )
+        };
+        let out = if json_out { out } else { String::new() };
+        return (out, err, 0);
+    }
+    let rc = if report.errors() > 0 { 1 } else { 0 };
+    (out, String::new(), rc)
+}
+
+pub fn run_docs_check(args: &[String]) -> (String, String, i32) {
+    run_check(args, CHECK_USAGE, "docs-check", None)
+}
+
+pub fn run_feature_map(args: &[String]) -> (String, String, i32) {
+    match args.first().map(String::as_str) {
+        Some("check") => run_check(
+            &args[1..],
+            FEATURE_MAP_USAGE,
+            "feature-map",
+            Some("feature-map"),
+        ),
+        _ => (
+            String::new(),
+            format!("kf feature-map: expected the subcommand check\n{FEATURE_MAP_USAGE}"),
+            2,
+        ),
+    }
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
