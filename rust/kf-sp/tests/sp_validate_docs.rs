@@ -48,7 +48,14 @@ invariante
 feito
 "#;
 
-fn setup(name: &str, config: Option<&str>, repo_com_docs: bool) -> (kf_test::env_guard::CentralRoot, kf_test::env_guard::EnvGuard) {
+fn setup(
+    name: &str,
+    config: Option<&str>,
+    repo_com_docs: bool,
+) -> (
+    kf_test::env_guard::CentralRoot,
+    kf_test::env_guard::EnvGuard,
+) {
     let d = kf_test::env_guard::CentralRoot::new(name);
     std::fs::create_dir_all(d.join("atlas/TODO")).unwrap();
     let code = d.join("code");

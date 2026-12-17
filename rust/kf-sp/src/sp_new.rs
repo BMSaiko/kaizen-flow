@@ -130,19 +130,16 @@ impl NewSp {
                         .map(|a| {
                             a.iter()
                                 .filter_map(|d| {
-                                    let path =
-                                        d.get("path").and_then(|p| p.as_str())?.to_string();
+                                    let path = d.get("path").and_then(|p| p.as_str())?.to_string();
                                     let lines = d
                                         .get("lines")
                                         .and_then(|l| l.as_array())
                                         .map(|l| {
                                             [
-                                                l.first()
-                                                    .and_then(|x| x.as_u64())
-                                                    .unwrap_or(0) as usize,
-                                                l.get(1)
-                                                    .and_then(|x| x.as_u64())
-                                                    .unwrap_or(0) as usize,
+                                                l.first().and_then(|x| x.as_u64()).unwrap_or(0)
+                                                    as usize,
+                                                l.get(1).and_then(|x| x.as_u64()).unwrap_or(0)
+                                                    as usize,
                                             ]
                                         })
                                         .unwrap_or([0, 0]);
@@ -159,7 +156,9 @@ impl NewSp {
                     self.docs_files = docs;
                     self.context = context_lines(&repo, &picks);
                 }
-                Err(_) => avisos.push("aviso: kf docs-for sem JSON válido; a seguir sem docs".into()),
+                Err(_) => {
+                    avisos.push("aviso: kf docs-for sem JSON válido; a seguir sem docs".into())
+                }
             },
             (_, e, _) => avisos.push(format!(
                 "aviso: kf docs-for falhou; a seguir sem docs ({})",

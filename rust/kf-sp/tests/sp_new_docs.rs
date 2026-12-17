@@ -69,10 +69,7 @@ fn repo_without_docs_yields_sp_without_docs_and_no_panic() {
     n.docs = true;
     n.docs_repo = Some(repo);
     let avisos = n.apply_docs();
-    assert!(
-        avisos.iter().any(|a| a.contains("docs-init")),
-        "{avisos:?}"
-    );
+    assert!(avisos.iter().any(|a| a.contains("docs-init")), "{avisos:?}");
     let path = kf_sp::sp_new::create(&n).unwrap();
     let text = sp_text(&path);
     assert!(!text.contains("docs:"), "{text}");

@@ -251,7 +251,10 @@ mod tests {
         env::remove_var("KF_ENV_GUARD_TEST");
         {
             let _e = EnvGuard::set("KF_ENV_GUARD_TEST", "/tmp/a");
-            assert_eq!(env::var_os("KF_ENV_GUARD_TEST"), Some(std::ffi::OsString::from("/tmp/a")));
+            assert_eq!(
+                env::var_os("KF_ENV_GUARD_TEST"),
+                Some(std::ffi::OsString::from("/tmp/a"))
+            );
         }
         assert_eq!(env::var_os("KF_ENV_GUARD_TEST"), None);
         env::set_var("KF_ENV_GUARD_TEST", "/tmp/b");
