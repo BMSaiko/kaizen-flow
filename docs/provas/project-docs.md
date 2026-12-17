@@ -1,6 +1,6 @@
 # Prova A/B: docs de projeto e router
 
-Estado: protocolo fixado, execuções por correr. Este ficheiro é editado só para acrescentar resultados; o protocolo e as tarefas não mudam depois do primeiro run (alteração = registada em «Desvios»).
+Estado: ronda 1 completa (18 execuções), ronda 2 parcial (8); meta não atingida. Este ficheiro é editado só para acrescentar resultados; o protocolo e as tarefas não mudam depois do primeiro run (alteração = registada em «Desvios»).
 
 ## Hipótese
 
@@ -65,8 +65,20 @@ n pequeno (9 pares), modelo estocástico, sem significância estatística; os fa
 
 ## Resultados
 
-Por preencher.
+Ronda 1 (`dados/`, 18 execuções, 9 pares): fator = média A / média B.
+
+| métrica | média A | média B | fator |
+|---|---|---|---|
+| ficheiros lidos antes da 1.ª edição | 0.56 | 0.78 | 0.71 |
+| chamadas de ferramenta | 26.33 | 32.33 | 0.81 |
+| tokens | 515311.67 | 650638.44 | 0.79 |
+| gates à primeira (taxa) | 1.00 (n=4) | 1.00 (n=6) | 1.00 |
+| custo, avisos sp-validate, critérios, deriva | n/d | n/d | n/d |
+
+Ronda 2 (`dados-r2/`, 4 tarefas, após `docs-for --inline`): ficheiros lidos 9.00 vs 7.25 (1.24), chamadas 0.75, tokens 0.70.
+
+Meta (≥3x menos ficheiros lidos): **não atingida**. Gates B ≥ A: sim, sem poder discriminante (taxa 1.00 nos dois braços). Em ronda 1 o braço B leu e gastou mais que A; a ronda 2 melhora a leitura de ficheiros (1.24) mas não chamadas nem tokens. n pequeno: sem significância.
 
 ## Poda
 
-Por preencher: doc kinds nunca listados por `docs-for` em nenhuma execução são candidatos a sair do nível (proposta em `docs/project-docs.md`, sem apagar sem decisão).
+Conclusão provisória: o router e os docs não reduzem ficheiros lidos nem tokens nestas tarefas pequenas; o custo do `docs-profile`/`docs-for` obrigatório domina. Candidatos a poda: doc kinds nunca listados por `docs-for` em nenhuma execução (proposta em `docs/project-docs.md`, sem apagar sem decisão do BMS). Fator real a reportar: 0.71 (ronda 1), 1.24 (ronda 2 parcial).
