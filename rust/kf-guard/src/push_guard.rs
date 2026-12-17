@@ -245,16 +245,11 @@ fn cd_target(seg: &[String]) -> Option<&str> {
         .map(String::as_str)
 }
 
-fn expand_home(target: &str, home: &str) -> String {
-    if home.is_empty() {
-        return target.to_string();
-    }
-    if target == "~" {
-        return home.to_string();
-    }
-    match target.strip_prefix("~/") {
-        Some(rest) => format!("{home}/{rest}"),
-        None => target.to_string(),
+fn expand_home(target: &str, home: Option<&str>) -> String {
+    match (target, home) {
+        ("~", Some(h)) => h.to_string(),
+        (t, Some(h)) if t.starts_with("~/") => format!("{}{}", h.trim_end_matches('/'), &t[1..]),
+        (t, _) => t.to_string(),
     }
 }
 
@@ -262,8 +257,9 @@ fn next_cwd(seg: &[String], current: &str, event_cwd: &str) -> String {
     let Some(target) = cd_target(seg) else {
         return event_cwd.to_string();
     };
-    let home = std::env::var("HOME").unwrap_or_default();
-    let target = expand_home(target, &home);
+    let home = std::env::var("HOME").ok();
+    let expanded = expand_home(target, home.as_deref());
+    let target = expanded.as_str();
     let path = if target.starts_with('/') {
         std::path::PathBuf::from(target)
     } else {
@@ -362,15 +358,16 @@ pub fn run(stdin: &[u8]) -> (String, String, i32) {
 }
 
 #[cfg(test)]
-mod home_tests {
+mod tests {
     use super::expand_home;
 
     #[test]
-    fn expands_tilde_forms() {
-        assert_eq!(expand_home("~", "/h"), "/h");
-        assert_eq!(expand_home("~/a/b", "/h"), "/h/a/b");
-        assert_eq!(expand_home("~x/a", "/h"), "~x/a");
-        assert_eq!(expand_home("rel/a", "/h"), "rel/a");
-        assert_eq!(expand_home("~/a", ""), "~/a");
+    fn tilde_expands_only_as_home_prefix() {
+        assert_eq!(expand_home("~/a/b", Some("/home/u")), "/home/u/a/b");
+        assert_eq!(expand_home("~", Some("/home/u")), "/home/u");
+        assert_eq!(expand_home("~/a", Some("/home/u/")), "/home/u/a");
+        assert_eq!(expand_home("~x/a", Some("/home/u")), "~x/a");
+        assert_eq!(expand_home("rel/a", Some("/home/u")), "rel/a");
+        assert_eq!(expand_home("~/a", None), "~/a");
     }
 }
