@@ -105,6 +105,17 @@ Por tarefa (tokens A / B): S1 373k/166k, S2 551k/487k, S3 462k/214k (A falha `sp
 
 Leitura: B ganha onde o brief substitui exploração (S1, S3) e perde em kaizen-flow (K1, K2), repo grande onde o brief inline não evita explorar e custa tokens; F2 empata. Meta de 3x em leituras: não atingida (2,04x). Tokens 0,89x: sem ganho global. n pequeno, sem significância.
 
+### Ronda 4 (brief inline com corte a 1500 bytes, só braço B de K1 e K2; `dados-r4/`)
+
+| tarefa | B antes (tokens, gate) | B depois (tokens, gate) | A (tokens) |
+|---|---|---|---|
+| K1 | 1047392, falha | 773358, passa | 480785 |
+| K2 | 821912, passa | 544959, passa | 517900 |
+
+O corte tira 26% a 34% dos tokens de B e recupera o gate de K1. K2 fica a par de A; K1 continua 1,6x acima. Leituras antes da 1.ª edição: B 2 a 3 contra A 7 a 8, por isso o resto do custo vem de chamadas de ferramenta (K1 40 contra 24), não de leitura de ficheiros. n=1 por célula, sem significância.
+
+Decisão sobre uma árvore de ficheiros anotada no `docs-init`: não implementar agora. Ataca leituras, e B já lê menos de metade de A; o custo remanescente está noutro sítio. Fica em backlog, a reabrir só se uma medição mostrar exploração por ficheiros em B.
+
 ## Poda
 
 Conclusão provisória: o router e os docs não reduzem ficheiros lidos nem tokens nestas tarefas pequenas; o custo do `docs-profile`/`docs-for` obrigatório domina. Candidatos a poda: doc kinds nunca listados por `docs-for` em nenhuma execução (proposta em `docs/project-docs.md`, sem apagar sem decisão do BMS). Fator real a reportar: 0.71 (ronda 1), 1.24 (ronda 2 parcial).
