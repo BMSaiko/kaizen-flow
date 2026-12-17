@@ -245,10 +245,25 @@ fn cd_target(seg: &[String]) -> Option<&str> {
         .map(String::as_str)
 }
 
+fn expand_home(target: &str, home: &str) -> String {
+    if home.is_empty() {
+        return target.to_string();
+    }
+    if target == "~" {
+        return home.to_string();
+    }
+    match target.strip_prefix("~/") {
+        Some(rest) => format!("{home}/{rest}"),
+        None => target.to_string(),
+    }
+}
+
 fn next_cwd(seg: &[String], current: &str, event_cwd: &str) -> String {
     let Some(target) = cd_target(seg) else {
         return event_cwd.to_string();
     };
+    let home = std::env::var("HOME").unwrap_or_default();
+    let target = expand_home(target, &home);
     let path = if target.starts_with('/') {
         std::path::PathBuf::from(target)
     } else {
@@ -343,5 +358,19 @@ pub fn run(stdin: &[u8]) -> (String, String, i32) {
             (String::new(), err, 2)
         }
         None => (String::new(), err, 0),
+    }
+}
+
+#[cfg(test)]
+mod home_tests {
+    use super::expand_home;
+
+    #[test]
+    fn expands_tilde_forms() {
+        assert_eq!(expand_home("~", "/h"), "/h");
+        assert_eq!(expand_home("~/a/b", "/h"), "/h/a/b");
+        assert_eq!(expand_home("~x/a", "/h"), "~x/a");
+        assert_eq!(expand_home("rel/a", "/h"), "rel/a");
+        assert_eq!(expand_home("~/a", ""), "~/a");
     }
 }
