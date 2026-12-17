@@ -189,6 +189,27 @@ fn cd_into_worktree_branch_passes_and_missing_dir_uses_event_cwd() {
 }
 
 #[test]
+fn cd_with_variable_target_keeps_last_resolved_cwd() {
+    let (_o, vault) = setup("cdvar", "master", false);
+    make_vault(&vault);
+    let (_o2, plain) = setup("cdvar2", "master", false);
+    assert_eq!(
+        check(
+            &vault,
+            &format!("cd {} && WT=$(pwd) && cd $WT && git commit -m x", plain.display())
+        ),
+        None
+    );
+    assert!(
+        check(
+            &plain,
+            &format!("cd {} && WT=$(pwd) && cd $WT && git commit -m x", vault.display())
+        )
+        .is_some()
+    );
+}
+
+#[test]
 fn cd_outside_repo_then_git_dash_c_other_repo_passes() {
     let (_o, vault) = setup("cdc", "master", false);
     make_vault(&vault);

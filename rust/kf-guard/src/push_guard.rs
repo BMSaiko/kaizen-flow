@@ -272,6 +272,9 @@ fn next_cwd(seg: &[String], current: &str, event_cwd: &str) -> String {
     let home = std::env::var("HOME").ok();
     let expanded = expand_home(target, home.as_deref());
     let target = expanded.as_str();
+    if target.contains('$') {
+        return current.to_string();
+    }
     let path = if target.starts_with('/') {
         std::path::PathBuf::from(target)
     } else {
