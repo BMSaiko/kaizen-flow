@@ -157,7 +157,7 @@ pub fn ignored(patterns: &[String], path: &str) -> bool {
 }
 
 fn tracked_files(root: &Path) -> Vec<String> {
-    if root.join(".git").exists() {
+    {
         if let Ok(o) = Command::new("git")
             .arg("-C")
             .arg(root)
@@ -1060,6 +1060,20 @@ mod tests {
             .filter(|f| f.kind == Kind::Drift)
             .all(|f| f.severity == Severity::Warn));
         assert_eq!(warn.errors(), 0);
+    }
+
+    #[test]
+    fn files_inside_a_subfolder_of_a_git_repo_respect_gitignore() {
+        let t = tempfile::tempdir().unwrap();
+        let r = t.path();
+        git(r, &["init", "-q"]);
+        write(r, ".gitignore", "sub/skip.rs\n");
+        write(r, "sub/Cargo.toml", "[package]\nname=\"x\"\n");
+        write(r, "sub/src/lib.rs", "fn a() {}");
+        write(r, "sub/skip.rs", "fn b() {}");
+        let files = tracked_files(&r.join("sub"));
+        assert!(files.iter().any(|f| f == "src/lib.rs"), "{files:?}");
+        assert!(!files.iter().any(|f| f == "skip.rs"), "{files:?}");
     }
 
     #[test]

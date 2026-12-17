@@ -94,7 +94,7 @@ fn walk(base: &Path, rel: &Path, depth: usize, out: &mut Vec<String>) {
 }
 
 pub fn list_files(root: &Path) -> Vec<String> {
-    if root.join(".git").exists() {
+    {
         if let Ok(o) = Command::new("git")
             .arg("-C")
             .arg(root)
