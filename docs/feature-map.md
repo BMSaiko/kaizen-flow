@@ -3,7 +3,7 @@
 
 | Feature | Status | Code | Tests | API | Data | Events | SP |
 |---|---|---|---|---|---|---|---|
-| kf | wip | `rust/kf` | `tests/kf-dispatch.test.js` | - | - | - | - |
+| kf | wip | `rust/kf` | `tests/kf-dispatch.test.js` | - | - | - | kaizenflow-docs-skills-2026-12-16 |
 | kf-1000x | wip | `rust/kf-1000x` | - | - | - | - | - |
 | kf-catalog | wip | `rust/kf-catalog` | - | - | - | - | - |
 | kf-config | wip | `rust/kf-config` | - | - | - | - | - |
@@ -24,8 +24,8 @@
 | kf-pr | wip | `rust/kf-pr` | - | - | - | - | - |
 | kf-projdocs | wip | `rust/kf-projdocs` | - | - | - | - | - |
 | kf-quality | wip | `rust/kf-quality` | - | - | - | - | - |
-| kf-sp | wip | `rust/kf-sp` | - | - | - | - | - |
-| kf-test | wip | `rust/kf-test` | - | - | - | - | - |
+| kf-sp | wip | `rust/kf-sp` | `rust/kf-sp/tests/{sp_new_docs,sp_validate_docs,docs_contract}.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16 |
+| kf-test | wip | `rust/kf-test` | `rust/kf-test/src/env_guard.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16 |
 | kf-testrun | wip | `rust/kf-testrun` | - | - | - | - | - |
 | kf-usage | wip | `rust/kf-usage` | - | - | - | - | - |
 | kf-vault | wip | `rust/kf-vault` | - | - | - | - | - |
