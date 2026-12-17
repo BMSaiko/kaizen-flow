@@ -142,16 +142,116 @@ fn commit_on_feature_branch_and_in_plain_repo_allowed() {
     assert_eq!(check(&work, "git commit -m x"), None);
 }
 
+fn make_vault(work: &Path) {
+    std::fs::create_dir_all(work.join("knowledge")).unwrap();
+    std::fs::write(work.join("AGENTS.md"), "x").unwrap();
+}
+
 #[test]
-fn chained_cd_before_commit_or_push_blocked() {
-    let (_o, work) = setup("cd", "main", false);
+fn cd_and_chain_resolves_effective_cwd_for_commit() {
+    let (_o, vault) = setup("cdv", "master", false);
+    make_vault(&vault);
+    let elsewhere = scratch("elsewhere");
+    let v = vault.to_str().unwrap();
+    let reason = check(&elsewhere, &format!("cd {v} && git commit -m x")).expect("blocked");
+    assert!(reason.contains("master"), "{reason}");
+    assert!(reason.contains("kf sb-worktree ensure"), "{reason}");
+    let (_o2, plain) = setup("cdp", "master", false);
+    assert_eq!(
+        check(
+            &vault,
+            &format!("cd {} && git commit -m x", plain.display())
+        ),
+        None
+    );
+}
+
+#[test]
+fn cd_into_worktree_branch_passes_and_missing_dir_uses_event_cwd() {
+    let (_o, vault) = setup("cdw", "master", false);
+    make_vault(&vault);
+    let wt = vault.parent().unwrap().join("wt");
+    git(
+        &vault,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/x",
+            wt.to_str().unwrap(),
+        ],
+    );
+    let w = wt.to_str().unwrap();
+    assert_eq!(check(&vault, &format!("cd {w} && git commit -m x")), None);
+    assert!(check(&vault, "cd /inexistente-kf && git commit -m x").is_some());
+    assert!(check(&wt, "cd /inexistente-kf && git commit -m x").is_none());
+}
+
+#[test]
+fn cd_outside_repo_then_git_dash_c_other_repo_passes() {
+    let (_o, vault) = setup("cdc", "master", false);
+    make_vault(&vault);
+    let (_o2, other) = setup("cdc2", "master", false);
+    let outside = scratch("outside");
+    let cmd = format!(
+        "cd {} && git -C {} commit -m x",
+        outside.display(),
+        other.display()
+    );
+    assert_eq!(check(&vault, &cmd), None);
+}
+
+#[test]
+fn cd_with_semicolon_or_or_stays_blocked() {
+    let (_o, work) = setup("cdsemi", "main", false);
     feature(&work);
     let dir = work.to_str().unwrap();
-    let reason = check(&work, &format!("cd {dir} && git commit -m x")).expect("blocked");
+    let reason = check(&work, &format!("cd {dir}; git commit -m x")).expect("blocked");
     assert!(reason.contains("git -C"), "{reason}");
-    assert!(check(&work, &format!("cd {dir}; git push origin agent/x")).is_some());
+    assert!(check(&work, &format!("cd {dir} || git push origin agent/x")).is_some());
     assert_eq!(check(&work, "cd /tmp && ls"), None);
     assert_eq!(check(&work, "echo cd && git status"), None);
+}
+
+#[test]
+fn stale_remote_ref_is_synced_before_ancestor_check() {
+    let (origin, work) = setup("stale", "main", true);
+    feature(&work);
+    seal(&work);
+    let other = scratch("stale-other").join("w");
+    git(
+        other.parent().unwrap(),
+        &["clone", "-q", origin.to_str().unwrap(), "w"],
+    );
+    commit(&other, "b.txt", "b");
+    git(&other, &["push", "-q", "origin", "main"]);
+    let reason = check(&work, "git push origin agent/x").expect("blocked after fetch");
+    assert!(
+        reason.contains("git fetch origin main && git merge origin/main"),
+        "{reason}"
+    );
+}
+
+#[test]
+fn fetch_failure_warns_and_falls_back_to_local_ref() {
+    let (origin, work) = setup("nofetch", "main", false);
+    feature(&work);
+    std::fs::rename(&origin, origin.with_extension("gone")).unwrap();
+    let (reason, warnings) = kf_guard::push_guard::evaluate_with_warnings(
+        "git push origin agent/x",
+        work.to_str().unwrap(),
+    );
+    assert_eq!(reason, None);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("origin/main"), "{warnings:?}");
+    let payload = format!(
+        r#"{{"tool_name":"Bash","cwd":"{}","tool_input":{{"command":"git push origin agent/x"}}}}"#,
+        work.display()
+    );
+    let (_, err, rc) = kf_guard::push_guard::run(payload.as_bytes());
+    assert_eq!(rc, 0);
+    assert!(err.contains("aviso"), "{err}");
 }
 
 #[test]

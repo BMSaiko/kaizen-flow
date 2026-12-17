@@ -1,6 +1,7 @@
 use serde_json::Value;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 pub const OVERRIDE_VAR: &str = "KF_ALLOW_MASTER_COMMIT";
 
@@ -146,12 +147,49 @@ fn check_commit(inv: &Invocation, cwd: &str) -> Option<String> {
         return None;
     }
     Some(format!(
-        "commit em {} do vault fora do merge: usa uma worktree (kf sb-worktree ensure) ou {OVERRIDE_VAR}=<razão> no comando",
+        "commit em {} do vault fora do merge: corre `kf sb-worktree ensure <slug>` e commita na worktree, ou usa {OVERRIDE_VAR}=<razão> no comando",
         info.branch
     ))
 }
 
-fn check_push(inv: &Invocation, cwd: &str) -> Option<String> {
+const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
+
+fn sync_base(toplevel: &str, base: &str) -> Result<(), String> {
+    if git_out(toplevel, &["remote", "get-url", "origin"]).is_none() {
+        return Ok(());
+    }
+    let mut child = Command::new("git")
+        .arg("-C")
+        .arg(toplevel)
+        .args(["fetch", "--quiet", "origin", base])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("git fetch origin {base}: {e}"))?;
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return Ok(()),
+            Ok(Some(status)) => {
+                return Err(format!("git fetch origin {base} falhou ({status})"));
+            }
+            Ok(None) if start.elapsed() >= FETCH_TIMEOUT => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "git fetch origin {base} excedeu {}s",
+                    FETCH_TIMEOUT.as_secs()
+                ));
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            Err(e) => return Err(format!("git fetch origin {base}: {e}")),
+        }
+    }
+}
+
+fn check_push(inv: &Invocation, cwd: &str, warnings: &mut Vec<String>) -> Option<String> {
     if inv
         .args
         .iter()
@@ -162,6 +200,11 @@ fn check_push(inv: &Invocation, cwd: &str) -> Option<String> {
     let info = repo_info(&resolve(cwd, &inv.dir))?;
     let base = base_branch(&info.toplevel);
     let remote_base = format!("origin/{base}");
+    if let Err(e) = sync_base(&info.toplevel, &base) {
+        warnings.push(format!(
+            "{e}; a usar o ref local {remote_base}, que pode estar desatualizado"
+        ));
+    }
     let heads = git_out(
         &info.toplevel,
         &["rev-parse", "HEAD", &format!("refs/remotes/{remote_base}")],
@@ -180,7 +223,7 @@ fn check_push(inv: &Invocation, cwd: &str) -> Option<String> {
             .unwrap_or(false)
     {
         return Some(format!(
-            "{remote_base} não é ancestral de HEAD: integra a base (git merge {remote_base}) e corre `kf gate --full`"
+            "{remote_base} não é ancestral de HEAD: corre `git fetch origin {base} && git merge {remote_base}` e depois `kf gate --full`"
         ));
     }
     if gate_commands(&info.toplevel).is_empty() {
@@ -195,35 +238,71 @@ fn check_push(inv: &Invocation, cwd: &str) -> Option<String> {
     None
 }
 
-pub fn evaluate(command: &str, cwd: &str) -> Option<String> {
-    if !command.contains("git") {
-        return None;
+fn cd_target(seg: &[String]) -> Option<&str> {
+    seg.iter()
+        .skip(1)
+        .find(|a| !a.starts_with('-'))
+        .map(String::as_str)
+}
+
+fn next_cwd(seg: &[String], current: &str, event_cwd: &str) -> String {
+    let Some(target) = cd_target(seg) else {
+        return event_cwd.to_string();
+    };
+    let path = if target.starts_with('/') {
+        std::path::PathBuf::from(target)
+    } else {
+        Path::new(current).join(target)
+    };
+    if path.is_dir() {
+        path.to_string_lossy().into_owned()
+    } else {
+        event_cwd.to_string()
     }
-    let mut seen_cd = false;
-    for seg in super::segmentos(command) {
+}
+
+pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<String>) {
+    let mut warnings = Vec::new();
+    if !command.contains("git") {
+        return (None, warnings);
+    }
+    let mut effective = cwd.to_string();
+    let mut unsafe_cd = false;
+    for (seg, sep) in super::segmentos_sep(command) {
         if is_cd(&seg) {
-            seen_cd = true;
+            if sep == "&&" {
+                effective = next_cwd(&seg, &effective, cwd);
+            } else {
+                unsafe_cd = true;
+            }
             continue;
         }
         let Some(inv) = parse(&seg) else { continue };
         if !matches!(inv.sub.as_str(), "commit" | "push") {
             continue;
         }
-        if seen_cd {
-            return Some(format!(
-                "`cd <dir> && git {}` encadeado: se o cd falhar, o git corre no sítio errado; use git -C <dir>",
-                inv.sub
-            ));
+        if unsafe_cd {
+            return (
+                Some(format!(
+                    "`cd <dir>; git {}` fora de `&&`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>",
+                    inv.sub
+                )),
+                warnings,
+            );
         }
         let reason = match inv.sub.as_str() {
-            "commit" => check_commit(&inv, cwd),
-            _ => check_push(&inv, cwd),
+            "commit" => check_commit(&inv, &effective),
+            _ => check_push(&inv, &effective, &mut warnings),
         };
         if reason.is_some() {
-            return reason;
+            return (reason, warnings);
         }
     }
-    None
+    (None, warnings)
+}
+
+pub fn evaluate(command: &str, cwd: &str) -> Option<String> {
+    evaluate_with_warnings(command, cwd).0
 }
 
 pub fn run(stdin: &[u8]) -> (String, String, i32) {
@@ -253,8 +332,16 @@ pub fn run(stdin: &[u8]) -> (String, String, i32) {
                 .map(|d| d.to_string_lossy().into_owned())
         })
         .unwrap_or_default();
-    match evaluate(command, &cwd) {
-        Some(reason) => (String::new(), format!("push-guard: {reason}\n"), 2),
-        None => (String::new(), String::new(), 0),
+    let (reason, warnings) = evaluate_with_warnings(command, &cwd);
+    let mut err: String = warnings
+        .iter()
+        .map(|w| format!("push-guard: aviso: {w}\n"))
+        .collect();
+    match reason {
+        Some(reason) => {
+            err.push_str(&format!("push-guard: {reason}\n"));
+            (String::new(), err, 2)
+        }
+        None => (String::new(), err, 0),
     }
 }
