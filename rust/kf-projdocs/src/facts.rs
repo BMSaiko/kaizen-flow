@@ -221,6 +221,7 @@ pub fn detect_facts(root: &Path, nivel: crate::spec::Nivel) -> super::gen::Facts
         .map(|m| super::gen::ModuleFact {
             path: m.clone(),
             tests: find_tests(detection.kind, m, &files),
+            is_dir: root.join(m).is_dir(),
         })
         .collect();
     let (branches, commit_types) = git_facts(root);
@@ -250,6 +251,20 @@ mod tests {
         let p = root.join(rel);
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         fs::write(p, body).unwrap();
+    }
+
+    #[test]
+    fn module_facts_mark_directories() {
+        let t = tempfile::tempdir().unwrap();
+        let r = t.path();
+        write(r, "Cargo.toml", "[package]\nname = \"x\"\n");
+        write(r, "src/login.rs", "");
+        write(r, "src/export/mod.rs", "");
+        let f = detect_facts(r, crate::spec::Nivel::Padrao);
+        let dir = f.modules.iter().find(|m| m.path == "src/export").unwrap();
+        assert!(dir.is_dir);
+        let file = f.modules.iter().find(|m| m.path == "src/login.rs").unwrap();
+        assert!(!file.is_dir);
     }
 
     #[test]

@@ -100,6 +100,7 @@ pub struct Applied {
 pub struct ModuleFact {
     pub path: String,
     pub tests: Option<String>,
+    pub is_dir: bool,
 }
 
 #[derive(Clone, Debug)]
