@@ -758,6 +758,7 @@ dependencies = [
  "kf-disco",
  "kf-engine",
  "kf-modelos",
+ "kf-projdocs",
  "kf-quality",
  "kf-test",
  "kf-wt",

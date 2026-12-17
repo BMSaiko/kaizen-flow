@@ -20,7 +20,7 @@ const fn e(
 }
 
 pub const TABLE: &[Entry] = &[
-    e("sp-new", "sp", "Create a Super Prompt in the central SP folder", "kf sp-new --project P --slug S (--priority P1|P2|P3|P4 | --ficheiros N --horas H) [--modo auto|manual] [--commit|--push|--pr|--merge auto|nunca] [--gate CMD]... [--escopo T] [--fora-de-escopo T] [--decisao T]... [--depends-on SLUG...] [--ui] [--program S --children a,b] [--date YYYY-MM-DD] [--root DIR]"),
+    e("sp-new", "sp", "Create a Super Prompt in the central SP folder", "kf sp-new --project P --slug S (--priority P1|P2|P3|P4 | --ficheiros N --horas H) [--modo auto|manual] [--commit|--push|--pr|--merge auto|nunca] [--gate CMD]... [--escopo T] [--fora-de-escopo T] [--decisao T]... [--depends-on SLUG...] [--ui] [--docs [REPO]] [--program S --children a,b] [--date YYYY-MM-DD] [--root DIR]"),
     e("sp-list", "sp", "List pending Super Prompts grouped by program", "kf sp-list [--root DIR] [--repo DIR] [--json] [--flat] [--all] [--sort KEY]"),
     e("sp-estado", "sp", "Show state, steps and gates of one SP", "kf sp-estado SLUG [--root DIR]"),
     e("sp-resumo", "sp", "Print the approval summary of an SP", "kf sp-resumo SLUG --root DIR"),

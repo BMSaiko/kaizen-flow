@@ -66,6 +66,9 @@ pub struct NewSp {
     pub ui: bool,
     pub origem: Option<String>,
     pub central: Option<PathBuf>,
+    pub docs: bool,
+    pub docs_repo: Option<PathBuf>,
+    pub docs_files: Vec<String>,
 }
 
 impl NewSp {
@@ -93,7 +96,92 @@ impl NewSp {
             ui: false,
             origem: None,
             central: None,
+            docs: false,
+            docs_repo: None,
+            docs_files: Vec::new(),
         }
+    }
+
+    pub fn apply_docs(&mut self) -> Vec<String> {
+        let mut avisos = Vec::new();
+        if !self.docs {
+            return avisos;
+        }
+        let repo = self
+            .docs_repo
+            .clone()
+            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+        let mut base = vec!["--repo".to_string(), repo.display().to_string()];
+        let mut for_args = base.clone();
+        for_args.extend([
+            "--task".to_string(),
+            self.slug.clone(),
+            "--json".to_string(),
+        ]);
+        match kf_projdocs::cli::run_for(&for_args) {
+            (out, _, 0) => match serde_json::from_str::<serde_json::Value>(&out) {
+                Ok(v) => {
+                    let docs: Vec<String> = v
+                        .get("docs")
+                        .and_then(|d| d.as_array())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|d| {
+                                    d.get("path").and_then(|p| p.as_str()).map(str::to_string)
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if docs.is_empty() {
+                        avisos
+                            .push("aviso: docs-for sem resultados; considera kf docs-init".into());
+                    }
+                    self.docs_files = docs;
+                }
+                Err(_) => avisos.push("aviso: kf docs-for sem JSON válido; a seguir sem docs".into()),
+            },
+            (_, e, _) => avisos.push(format!(
+                "aviso: kf docs-for falhou; a seguir sem docs ({})",
+                e.trim()
+            )),
+        }
+        base.push("--json".to_string());
+        let (out, _, rc) = kf_projdocs::cli::run_profile(&base);
+        if rc == 0 {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&out) {
+                let col = |k: &str| -> Vec<String> {
+                    v.get(k)
+                        .and_then(|d| d.as_array())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|x| x.as_str().map(str::to_string))
+                                .collect()
+                        })
+                        .unwrap_or_default()
+                };
+                let gates = col("gates");
+                let restricoes = col("restricoes");
+                let fora = col("out_of_scope");
+                let perfil = v
+                    .get("perfil")
+                    .and_then(|p| p.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if self.gates.is_empty() && !gates.is_empty() {
+                    self.gates = gates;
+                }
+                if self.auth.restricoes.is_none() && !restricoes.is_empty() {
+                    self.auth.restricoes = Some(restricoes.join("; "));
+                }
+                if self.fora_de_escopo.is_empty() && !self.escopo.is_empty() && !fora.is_empty() {
+                    self.fora_de_escopo = fora;
+                }
+                if self.perfil.perfil.is_none() && !perfil.is_empty() {
+                    self.perfil.perfil = Some(perfil);
+                }
+            }
+        }
+        avisos
     }
 }
 
@@ -366,6 +454,7 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
         head.push(format!("escalar: {v}"));
     }
     head.extend(listas(&[
+        ("docs", &n.docs_files),
         ("parar_se", &p.parar_se),
         ("escopo", &escopo),
         ("fora_de_escopo", &fora),
@@ -686,6 +775,8 @@ struct Cli {
     depends_on: Vec<String>,
     root: Option<String>,
     date: Option<String>,
+    docs: bool,
+    docs_repo: Option<String>,
 }
 
 fn split(v: Option<&str>) -> Vec<String> {
@@ -711,6 +802,17 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
         let a = args[i].as_str();
         if a == "--ui" {
             c.ui = true;
+            i += 1;
+            continue;
+        }
+        if a == "--docs" {
+            c.docs = true;
+            if let Some(next) = args.get(i + 1) {
+                if !next.starts_with("--") {
+                    c.docs_repo = Some(next.clone());
+                    i += 1;
+                }
+            }
             i += 1;
             continue;
         }
@@ -992,6 +1094,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     n.michi = c.michi.clone();
     n.ui = c.ui;
     n.origem = c.origem.clone();
+    n.docs = c.docs;
+    n.docs_repo = c.docs_repo.clone().map(PathBuf::from);
+    if n.docs {
+        err.extend(n.apply_docs());
+    }
     let path = match create(&n) {
         Ok(p) => p,
         Err(e) => return fail(err, e),
