@@ -157,27 +157,25 @@ pub fn ignored(patterns: &[String], path: &str) -> bool {
 }
 
 fn tracked_files(root: &Path) -> Vec<String> {
+    if let Ok(o) = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ])
+        .output()
     {
-        if let Ok(o) = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args([
-                "ls-files",
-                "-z",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-            ])
-            .output()
-        {
-            if o.status.success() {
-                let set: BTreeSet<String> = String::from_utf8_lossy(&o.stdout)
-                    .split('\0')
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string)
-                    .collect();
-                return set.into_iter().collect();
-            }
+        if o.status.success() {
+            let set: BTreeSet<String> = String::from_utf8_lossy(&o.stdout)
+                .split('\0')
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+            return set.into_iter().collect();
         }
     }
     list_files(root)

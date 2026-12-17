@@ -26,6 +26,21 @@ const FEATURE_MAP_USAGE: &str =
     "usage: kf feature-map check [REPO] [--json] [--changed BASE] [--hook]\n";
 
 const VALUE_FLAGS: [&str; 4] = ["--nivel", "--changed", "--doc", "--detect"];
+const BOOL_FLAGS: [&str; 2] = ["--json", "--hook"];
+
+fn unknown_flag(args: &[String]) -> Option<&str> {
+    let mut skip = false;
+    for a in args {
+        if skip {
+            skip = false;
+        } else if VALUE_FLAGS.contains(&a.as_str()) {
+            skip = true;
+        } else if a.starts_with("--") && !BOOL_FLAGS.contains(&a.as_str()) {
+            return Some(a);
+        }
+    }
+    None
+}
 
 fn positional(args: &[String]) -> Option<&str> {
     let mut skip = false;
@@ -52,6 +67,9 @@ fn run_check(
         let rc = if hook { 0 } else { 2 };
         (String::new(), format!("kf {name}: {msg}\n{usage}"), rc)
     };
+    if let Some(flag) = unknown_flag(args) {
+        return fail(&format!("unknown flag {flag}"));
+    }
     let nivel = match option(args, "--nivel") {
         None => None,
         Some(v) => match Nivel::parse(v) {
@@ -227,6 +245,48 @@ mod tests {
         assert!(run(&a(&["--nivel", "x"])).1.contains("invalid --nivel"));
         assert_eq!(run(&a(&["--detect"])).2, 2);
         assert_eq!(run(&a(&["--detect", "/nonexistent-kf-projdocs"])).2, 2);
+    }
+
+    #[test]
+    fn unknown_flags_are_usage_errors() {
+        let repo = fixture("rust");
+        let (_, err, rc) = run_docs_check(&a(&[&repo, "--nivle", "completo"]));
+        assert_eq!(rc, 2);
+        assert!(err.contains("unknown flag --nivle"));
+        assert_eq!(run_docs_check(&a(&[&repo, "--jsn"])).2, 2);
+    }
+
+    #[test]
+    fn check_return_codes() {
+        let repo = fixture("rust");
+        assert_eq!(run_docs_check(&a(&[&repo, "--nivel", "x"])).2, 2);
+        assert_eq!(run_docs_check(&a(&[&repo, "--nivel"])).2, 2);
+        assert_eq!(run_docs_check(&a(&["/nonexistent-kf-projdocs"])).2, 2);
+        assert_eq!(run_docs_check(&a(&[&repo, "--doc", "nope"])).2, 2);
+        let (_, _, rc) = run_docs_check(&a(&[&repo, "--nivel", "minimo"]));
+        assert!(rc == 0 || rc == 1);
+    }
+
+    #[test]
+    fn hook_never_blocks() {
+        let repo = fixture("rust");
+        let (out, _, rc) = run_docs_check(&a(&[&repo, "--hook", "--nivle", "x"]));
+        assert_eq!((out.as_str(), rc), ("", 0));
+        let (out, err, rc) = run_docs_check(&a(&[&repo, "--hook", "--nivel", "completo"]));
+        assert_eq!((out.as_str(), rc), ("", 0));
+        assert!(err.is_empty() || err.contains("errors"));
+        let (out, _, rc) = run_docs_check(&a(&[&repo, "--hook", "--json"]));
+        assert_eq!(rc, 0);
+        assert!(out.starts_with('{'));
+    }
+
+    #[test]
+    fn feature_map_needs_the_check_subcommand() {
+        let (_, err, rc) = run_feature_map(&a(&[]));
+        assert_eq!(rc, 2);
+        assert!(err.contains("expected the subcommand check"));
+        assert_eq!(run_feature_map(&a(&["check", "--bogus"])).2, 2);
+        assert_eq!(run_feature_map(&a(&["check", "--changed"])).2, 2);
     }
 
     #[test]

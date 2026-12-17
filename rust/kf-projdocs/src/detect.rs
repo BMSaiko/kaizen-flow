@@ -94,20 +94,18 @@ fn walk(base: &Path, rel: &Path, depth: usize, out: &mut Vec<String>) {
 }
 
 pub fn list_files(root: &Path) -> Vec<String> {
+    if let Ok(o) = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "-z"])
+        .output()
     {
-        if let Ok(o) = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(["ls-files", "-z"])
-            .output()
-        {
-            if o.status.success() {
-                return String::from_utf8_lossy(&o.stdout)
-                    .split('\0')
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_string)
-                    .collect();
-            }
+        if o.status.success() {
+            return String::from_utf8_lossy(&o.stdout)
+                .split('\0')
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
         }
     }
     let mut out = Vec::new();
