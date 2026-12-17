@@ -189,6 +189,68 @@ fn cd_into_worktree_branch_passes_and_missing_dir_uses_event_cwd() {
 }
 
 #[test]
+fn cd_with_variable_target_keeps_last_resolved_cwd() {
+    let (_o, vault) = setup("cdvar", "master", false);
+    make_vault(&vault);
+    let (_o2, plain) = setup("cdvar2", "master", false);
+    assert_eq!(
+        check(
+            &vault,
+            &format!(
+                "cd {} && WT=$(pwd) && cd $WT && git commit -m x",
+                plain.display()
+            )
+        ),
+        None
+    );
+    assert!(check(
+        &plain,
+        &format!(
+            "cd {} && WT=$(pwd) && cd $WT && git commit -m x",
+            vault.display()
+        )
+    )
+    .is_some());
+}
+
+#[test]
+fn missing_dir_after_resolved_cd_keeps_last_cwd_not_event_cwd() {
+    let (_o, vault) = setup("cdmiss", "master", false);
+    make_vault(&vault);
+    let (_o2, plain) = setup("cdmiss2", "master", false);
+    assert_eq!(
+        check(
+            &vault,
+            &format!(
+                "cd {} && cd /inexistente-kf && git commit -m x",
+                plain.display()
+            )
+        ),
+        None
+    );
+    assert!(check(&vault, "cd /inexistente-kf && git commit -m x").is_some());
+}
+
+#[test]
+fn cd_with_chain_assigned_variable_resolves_target() {
+    let (_o, vault) = setup("cdasg", "master", false);
+    make_vault(&vault);
+    let (_o2, plain) = setup("cdasg2", "master", false);
+    assert_eq!(
+        check(
+            &vault,
+            &format!("WT={} && cd $WT && git commit -m x", plain.display())
+        ),
+        None
+    );
+    assert!(check(
+        &vault,
+        &format!("WT={} && cd $OTHER && git commit -m x", plain.display())
+    )
+    .is_some());
+}
+
+#[test]
 fn cd_outside_repo_then_git_dash_c_other_repo_passes() {
     let (_o, vault) = setup("cdc", "master", false);
     make_vault(&vault);

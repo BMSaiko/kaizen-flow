@@ -265,13 +265,60 @@ fn expand_home(target: &str, home: Option<&str>) -> String {
     }
 }
 
-fn next_cwd(seg: &[String], current: &str, event_cwd: &str) -> String {
+fn expand_vars(target: &str, vars: &std::collections::HashMap<String, String>) -> String {
+    let bytes = target.as_bytes();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'$' {
+            let start = i + 1;
+            let mut j = start;
+            let mut braced = false;
+            if j < bytes.len() && bytes[j] == b'{' {
+                braced = true;
+                j += 1;
+            }
+            let name_start = j;
+            while j < bytes.len() && (bytes[j].is_ascii_alphanumeric() || bytes[j] == b'_') {
+                j += 1;
+            }
+            if braced && j < bytes.len() && bytes[j] == b'}' {
+                j += 1;
+            }
+            let name = &target[name_start..j];
+            if !name.is_empty() {
+                if let Some(v) = vars.get(name) {
+                    out.push_str(v);
+                    i = j;
+                    continue;
+                }
+            }
+            out.push('$');
+            i = start;
+            continue;
+        }
+        out.push(bytes[i] as char);
+        i += 1;
+    }
+    out
+}
+
+fn next_cwd(
+    seg: &[String],
+    current: &str,
+    event_cwd: &str,
+    vars: &std::collections::HashMap<String, String>,
+) -> String {
     let Some(target) = cd_target(seg) else {
         return event_cwd.to_string();
     };
     let home = std::env::var("HOME").ok();
     let expanded = expand_home(target, home.as_deref());
+    let expanded = expand_vars(&expanded, vars);
     let target = expanded.as_str();
+    if target.contains('$') {
+        return current.to_string();
+    }
     let path = if target.starts_with('/') {
         std::path::PathBuf::from(target)
     } else {
@@ -280,7 +327,7 @@ fn next_cwd(seg: &[String], current: &str, event_cwd: &str) -> String {
     if path.is_dir() {
         path.to_string_lossy().into_owned()
     } else {
-        event_cwd.to_string()
+        current.to_string()
     }
 }
 
@@ -291,14 +338,29 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
     }
     let mut effective = cwd.to_string();
     let mut unsafe_cd = false;
+    let mut vars: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for (seg, sep) in super::segmentos_sep(command) {
         if is_cd(&seg) {
             if sep == "&&" {
-                effective = next_cwd(&seg, &effective, cwd);
+                effective = next_cwd(&seg, &effective, cwd, &vars);
             } else {
                 unsafe_cd = true;
             }
             continue;
+        }
+        if seg.len() == 1 {
+            if let Some((name, value)) = seg[0].split_once('=') {
+                if !name.is_empty()
+                    && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                    && !name
+                        .chars()
+                        .next()
+                        .map(|c| c.is_ascii_digit())
+                        .unwrap_or(true)
+                {
+                    vars.insert(name.to_string(), value.to_string());
+                }
+            }
         }
         let Some(inv) = parse(&seg) else { continue };
         if !matches!(inv.sub.as_str(), "commit" | "push") {
