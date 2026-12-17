@@ -566,7 +566,15 @@ mod tests {
     #[test]
     fn corpo_completo_sem_atribuicao() {
         let r: Value = serde_json::json!({"veredicto": "APROVADO", "iteracao": 2});
-        let (t, ok) = corpo(&format!("{SP}\nCo-Authored-By: bot\n"), &r, None, "", "", "").unwrap();
+        let (t, ok) = corpo(
+            &format!("{SP}\nCo-Authored-By: bot\n"),
+            &r,
+            None,
+            "",
+            "",
+            "",
+        )
+        .unwrap();
         assert!(
             ok && t.contains("Review: APROVADO ao fim de 2 iteração(ões)")
                 && !t.contains("Co-Authored")

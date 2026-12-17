@@ -112,7 +112,10 @@ fn gate_docs_true_runs_docs_check_at_default_level() {
     let (out, err, rc) = run_gate(&work);
     assert_eq!(rc, 0, "{err}");
     let log = kf_log(&fake);
-    assert!(log.contains("docs-check"), "docs-check não correu: {out} {log}");
+    assert!(
+        log.contains("docs-check"),
+        "docs-check não correu: {out} {log}"
+    );
 }
 
 #[test]
@@ -171,5 +174,8 @@ fn gate_docs_false_skips_docs_check() {
     let _g = lock_fake_kf(&fake.script);
     let (out, err, rc) = run_gate(&work);
     assert_eq!(rc, 0, "{err}");
-    assert!(!fake.log.exists(), "docs-check correu com gate.docs=false: {out}");
+    assert!(
+        !fake.log.exists(),
+        "docs-check correu com gate.docs=false: {out}"
+    );
 }

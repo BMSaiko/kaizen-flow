@@ -37,14 +37,22 @@ fn lock(script: &Path) -> MutexGuard<'static, ()> {
 
 #[test]
 fn resumo_limpo() {
-    let script = fake_kf("limpo", 0, r#"{"v":1,"errors":0,"warnings":0,"findings":[]}"#);
+    let script = fake_kf(
+        "limpo",
+        0,
+        r#"{"v":1,"errors":0,"warnings":0,"findings":[]}"#,
+    );
     let _g = lock(&script);
     assert_eq!(kf_pr::docs_check_resumo(".", "main"), "Docs-check: limpo");
 }
 
 #[test]
 fn resumo_conta_erros_e_avisos() {
-    let script = fake_kf("erros", 1, r#"{"v":1,"errors":2,"warnings":3,"findings":[]}"#);
+    let script = fake_kf(
+        "erros",
+        1,
+        r#"{"v":1,"errors":2,"warnings":3,"findings":[]}"#,
+    );
     let _g = lock(&script);
     assert_eq!(
         kf_pr::docs_check_resumo(".", "main"),
@@ -115,7 +123,11 @@ fn run_sem_base_fica_pending() {
     std::fs::write(&review, r#"{"veredicto":"APROVADO","iteracao":1}"#).unwrap();
     let repo = dir.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
-    let script = fake_kf("nobase", 0, r#"{"v":1,"errors":0,"warnings":0,"findings":[]}"#);
+    let script = fake_kf(
+        "nobase",
+        0,
+        r#"{"v":1,"errors":0,"warnings":0,"findings":[]}"#,
+    );
     let _g = lock(&script);
     let (out, err, rc) = kf_pr::run(&[
         sp.to_str().unwrap().into(),

@@ -672,12 +672,22 @@ mod tests {
             let ci = r.join(".github/workflows/ci.yml");
             assert!(ci.exists(), "{name}: ci.yml não gerado");
             let body = fs::read_to_string(&ci).unwrap();
-            assert!(body.contains("contents: read"), "{name}: sem permissões read-only");
+            assert!(
+                body.contains("contents: read"),
+                "{name}: sem permissões read-only"
+            );
             let pr = fs::read_to_string(r.join(".github/pull_request_template.md")).unwrap();
-            assert!(pr.contains("## Checklist"), "{name}: template sem checklist");
+            assert!(
+                pr.contains("## Checklist"),
+                "{name}: template sem checklist"
+            );
             let before = hashes(r);
             run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
-            assert_eq!(hashes(r), before, "{name}: segunda execução alterou ficheiros");
+            assert_eq!(
+                hashes(r),
+                before,
+                "{name}: segunda execução alterou ficheiros"
+            );
         }
     }
 

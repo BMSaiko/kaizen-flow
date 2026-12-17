@@ -1,4 +1,6 @@
-use crate::push_guard::{base_branch, docs_check_cmd, gate_commands, git_out, repo_info, seal_path};
+use crate::push_guard::{
+    base_branch, docs_check_cmd, gate_commands, git_out, repo_info, seal_path,
+};
 use std::process::Command;
 
 struct GateTmp(std::path::PathBuf);

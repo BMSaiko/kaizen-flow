@@ -340,16 +340,18 @@ mod tests {
         for (kind, wants) in [
             (
                 ProjectKind::Rust,
-                vec!["cargo fmt --check", "cargo clippy", "cargo test", "rustup toolchain"],
+                vec![
+                    "cargo fmt --check",
+                    "cargo clippy",
+                    "cargo test",
+                    "rustup toolchain",
+                ],
             ),
             (
                 ProjectKind::Node,
                 vec!["setup-node", "npm run lint", "npm test", "npm run build"],
             ),
-            (
-                ProjectKind::Python,
-                vec!["setup-python", "ruff", "pytest"],
-            ),
+            (ProjectKind::Python, vec!["setup-python", "ruff", "pytest"]),
             (ProjectKind::Java, vec!["setup-java", "mvn test"]),
         ] {
             let body = render("ci", &facts_of_kind(kind, Nivel::Padrao), Lingua::En).unwrap();
@@ -364,7 +366,12 @@ mod tests {
 
     #[test]
     fn ci_other_kind_gets_only_checkout_and_docs_check() {
-        let body = render("ci", &facts_of_kind(ProjectKind::Other, Nivel::Padrao), Lingua::En).unwrap();
+        let body = render(
+            "ci",
+            &facts_of_kind(ProjectKind::Other, Nivel::Padrao),
+            Lingua::En,
+        )
+        .unwrap();
         assert!(body.contains("actions/checkout@"));
         assert!(body.contains("docs-check"));
         assert!(!body.contains("cargo"), "{body}");
@@ -381,21 +388,41 @@ mod tests {
 
     #[test]
     fn ci_completo_adds_audit_and_deny_for_rust_only() {
-        let padrao = render("ci", &facts_of_kind(ProjectKind::Rust, Nivel::Padrao), Lingua::En).unwrap();
+        let padrao = render(
+            "ci",
+            &facts_of_kind(ProjectKind::Rust, Nivel::Padrao),
+            Lingua::En,
+        )
+        .unwrap();
         assert!(!padrao.contains("cargo audit"), "{padrao}");
         assert!(!padrao.contains("cargo deny"), "{padrao}");
-        let completo =
-            render("ci", &facts_of_kind(ProjectKind::Rust, Nivel::Completo), Lingua::En).unwrap();
+        let completo = render(
+            "ci",
+            &facts_of_kind(ProjectKind::Rust, Nivel::Completo),
+            Lingua::En,
+        )
+        .unwrap();
         assert!(completo.contains("cargo audit"), "{completo}");
         assert!(completo.contains("cargo deny"), "{completo}");
-        let node = render("ci", &facts_of_kind(ProjectKind::Node, Nivel::Completo), Lingua::En).unwrap();
+        let node = render(
+            "ci",
+            &facts_of_kind(ProjectKind::Node, Nivel::Completo),
+            Lingua::En,
+        )
+        .unwrap();
         assert!(!node.contains("cargo audit"), "{node}");
     }
 
     #[test]
     fn pr_template_has_all_sections_and_the_checklist() {
         let body = render("pr-template", &facts(), Lingua::En).unwrap();
-        for s in ["## Done", "## Decisions", "## To do", "## Proof", "## Checklist"] {
+        for s in [
+            "## Done",
+            "## Decisions",
+            "## To do",
+            "## Proof",
+            "## Checklist",
+        ] {
             assert!(body.contains(s), "sem {s:?}: {body}");
         }
         for item in ["gates", "feature map", "ADR", "scope", "secrets"] {
@@ -459,4 +486,3 @@ mod tests {
         }
     }
 }
-
