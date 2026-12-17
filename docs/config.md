@@ -27,6 +27,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | `protectedFiles` | `["MEMORY.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursor/rules/kaizen-flow.mdc"]` | Context files the agent must not change unasked: `kf guard` (PreToolUse hook and `diff` gate) blocks edits unless `KAIZEN_ALLOW_PROTECTED=<reason>` is set (logged). An empty list turns the guard off |
 | `herdr` | `{"maxPanesPorTab": 2, "workspacePorProjeto": true}` | herdr backend layout (see below) |
 | `desenvolvimento` | none | development method: default authorisations and PR closing (see below) |
+| `docs` | `{"nivel": "padrao", "lingua": "pt", "ignorar": []}` | project docs standard, see [project-docs.md](project-docs.md): `nivel` is `minimo`, `padrao` or `completo`, `lingua` is `pt` or `en`, `ignorar` lists doc ids to skip; an invalid value is a one-line error (`kf config docs`, rc 2) |
 | `userName` | `user` | name the scripts' warnings use for you; empty or non-string falls back to `user` |
 
 `sources` must be a list; malformed values stop with a one-line message.

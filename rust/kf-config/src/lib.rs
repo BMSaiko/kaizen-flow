@@ -33,6 +33,10 @@ pub const EVENTS: [&str; 7] = [
 ];
 pub const PROJETOS_ALL: [&str; 3] = ["kaizenflow", "atlas", "outro"];
 pub const RAMOS_ALL: [&str; 3] = ["main", "agent/x", ""];
+pub const DOCS_NIVEIS: [&str; 3] = ["minimo", "padrao", "completo"];
+pub const DOCS_LINGUAS: [&str; 2] = ["pt", "en"];
+pub const DOCS_NIVEL_DEFEITO: &str = "padrao";
+pub const DOCS_LINGUA_DEFEITO: &str = "pt";
 const FASES_PERFIL: [&str; 2] = ["auditar", "review"];
 const METODOS: [&str; 3] = ["worktree-pr", "worktree-merge", "direto"];
 const AUTH_VALORES: [&str; 3] = ["auto", "pergunta", "nunca"];
@@ -423,6 +427,56 @@ pub fn all(repo: &Path) -> Value {
     })
 }
 
+pub fn docs_settings(c: &Map<String, Value>) -> Result<Value, String> {
+    let mut nivel = DOCS_NIVEL_DEFEITO;
+    let mut lingua = DOCS_LINGUA_DEFEITO;
+    let mut ignorar: Vec<String> = Vec::new();
+    match c.get("docs") {
+        None | Some(Value::Null) => {}
+        Some(Value::Object(d)) => {
+            if let Some(v) = d.get("nivel") {
+                nivel = v
+                    .as_str()
+                    .filter(|x| DOCS_NIVEIS.contains(x))
+                    .ok_or_else(|| {
+                        format!(
+                            "docs.nivel: expected one of {}, got {v}",
+                            DOCS_NIVEIS.join("|")
+                        )
+                    })?;
+            }
+            if let Some(v) = d.get("lingua") {
+                lingua = v
+                    .as_str()
+                    .filter(|x| DOCS_LINGUAS.contains(x))
+                    .ok_or_else(|| {
+                        format!(
+                            "docs.lingua: expected one of {}, got {v}",
+                            DOCS_LINGUAS.join("|")
+                        )
+                    })?;
+            }
+            if let Some(v) = d.get("ignorar") {
+                let lista = v
+                    .as_array()
+                    .ok_or_else(|| format!("docs.ignorar: expected a list of strings, got {v}"))?;
+                for i in lista {
+                    ignorar.push(
+                        i.as_str()
+                            .filter(|x| !x.is_empty())
+                            .ok_or_else(|| {
+                                format!("docs.ignorar: expected non-empty strings, got {i}")
+                            })?
+                            .to_string(),
+                    );
+                }
+            }
+        }
+        Some(v) => return Err(format!("docs: expected an object, got {v}")),
+    }
+    Ok(json!({"nivel": nivel, "lingua": lingua, "ignorar": ignorar}))
+}
+
 fn valor_de(repo: &Path, leitor: &str, project: &str, ramo: &str) -> Option<Value> {
     let c = ler(repo);
     Some(match leitor {
@@ -466,6 +520,16 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let repo = Path::new(repo);
     if leitor == "all" {
         return (format!("{}\n", all(repo)), String::new(), 0);
+    }
+    if leitor == "docs" {
+        return match docs_settings(&ler(repo)) {
+            Ok(v) => (
+                format!("{}\n", json!({"v": VERSAO, "valor": v})),
+                String::new(),
+                0,
+            ),
+            Err(e) => (String::new(), format!("kf config: {e}\n"), 2),
+        };
     }
     match valor_de(
         repo,
@@ -580,5 +644,56 @@ mod tests {
         assert_eq!(run(&a(&["nope", "--repo", r])).2, 2);
         assert_eq!(run(&a(&["all"])).2, 2);
         assert_eq!(run(&[]).2, 2);
+    }
+
+    #[test]
+    fn docs_defaults_and_overrides() {
+        assert_eq!(
+            docs_settings(&Map::new()).unwrap(),
+            json!({"nivel": "padrao", "lingua": "pt", "ignorar": []})
+        );
+        let c = mapa(json!({"docs": {"nivel": "completo", "lingua": "en", "ignorar": ["risks"]}}));
+        assert_eq!(
+            docs_settings(&c).unwrap(),
+            json!({"nivel": "completo", "lingua": "en", "ignorar": ["risks"]})
+        );
+        let parcial = mapa(json!({"docs": {"nivel": "minimo"}}));
+        assert_eq!(docs_settings(&parcial).unwrap()["lingua"], "pt");
+    }
+
+    #[test]
+    fn docs_invalid_values_are_clear_errors() {
+        for (v, parte) in [
+            (json!({"docs": 5}), "docs: expected an object"),
+            (json!({"docs": {"nivel": "x"}}), "docs.nivel"),
+            (json!({"docs": {"nivel": 3}}), "docs.nivel"),
+            (json!({"docs": {"lingua": "fr"}}), "docs.lingua"),
+            (json!({"docs": {"ignorar": "risks"}}), "docs.ignorar"),
+            (json!({"docs": {"ignorar": [1]}}), "docs.ignorar"),
+            (json!({"docs": {"ignorar": [""]}}), "docs.ignorar"),
+        ] {
+            let e = docs_settings(&mapa(v.clone())).unwrap_err();
+            assert!(e.contains(parte), "{v}: {e}");
+        }
+    }
+
+    #[test]
+    fn cli_docs_reader_reports_errors_with_rc_2() {
+        let t = std::env::temp_dir().join(format!("kf-config-docs-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        std::fs::write(t.join(CONFIG_NAME), r#"{"docs":{"nivel":"x"}}"#).unwrap();
+        let a = [
+            "docs".to_string(),
+            "--repo".to_string(),
+            t.to_str().unwrap().to_string(),
+        ];
+        let (out, err, rc) = run(&a);
+        assert_eq!((out.as_str(), rc), ("", 2));
+        assert!(err.contains("docs.nivel"));
+        std::fs::write(t.join(CONFIG_NAME), "{}").unwrap();
+        let (out, _, rc) = run(&a);
+        assert_eq!(rc, 0);
+        assert!(out.contains(r#""nivel":"padrao""#));
+        std::fs::remove_dir_all(&t).unwrap();
     }
 }
