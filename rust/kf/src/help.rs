@@ -102,7 +102,7 @@ pub const TABLE: &[Entry] = &[
     e("pr-corpo", "pr", "Build the pull request body from the SP", "kf pr-corpo SLUG"),
     e("pr-fechar", "pr", "Close out a pull request", "kf pr-fechar PR"),
     e("pr-watch", "pr", "Watch a pull request until merged or closed", "kf pr-watch PR"),
-    e("ci-watch", "pr", "Watch the CI run of a branch", "kf ci-watch [BRANCH]"),
+    e("ci-watch", "pr", "Watch a PR CI: cancel stuck jobs, classify REAL/FLAKY, stop at --max-iter", "kf ci-watch PR [--once] [--merge] [--max-iter N] [--threshold-min N]"),
     e("herdr", "term", "Drive herdr panes and workspaces", "kf herdr SUBCOMMAND [--workspace W] [--label L] [--timeout S]"),
     e("herdr-spike-agent", "term", "Spike agent launcher for herdr", "kf herdr-spike-agent --kind K --prompt P [--dry-run] [--json]"),
     e("pane", "term", "Open a pane for a project", "kf pane --project P [--repo DIR] [--cwd DIR]"),
