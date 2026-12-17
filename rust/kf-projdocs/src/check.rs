@@ -196,11 +196,27 @@ fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
             String::from_utf8_lossy(&o.stderr).trim()
         ));
     }
-    Ok(String::from_utf8_lossy(&o.stdout)
+    let mut set: BTreeSet<String> = String::from_utf8_lossy(&o.stdout)
         .split('\0')
         .filter(|s| !s.is_empty())
         .map(str::to_string)
-        .collect())
+        .collect();
+    if let Ok(u) = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "-z", "--others", "--exclude-standard"])
+        .output()
+    {
+        if u.status.success() {
+            set.extend(
+                String::from_utf8_lossy(&u.stdout)
+                    .split('\0')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string),
+            );
+        }
+    }
+    Ok(set.into_iter().collect())
 }
 
 fn touched_lines(root: &Path, base: &str, file: &str) -> Vec<(usize, usize)> {
@@ -487,7 +503,28 @@ fn is_source(detection: &Detection, file: &str) -> bool {
         .contains(&extension(file))
 }
 
+fn src_prefixes(detection: &Detection, files: &[String]) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for r in &detection.code_roots {
+        let prefix = if r == "." {
+            String::new()
+        } else {
+            format!("{r}/")
+        };
+        let src = format!("{prefix}src/");
+        if files.iter().any(|f| f.starts_with(&src)) {
+            out.insert(src);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
 fn module_of(detection: &Detection, files: &[String], file: &str) -> Option<String> {
+    module_of_in(detection, &src_prefixes(detection, files), file)
+}
+
+fn module_of_in(detection: &Detection, srcs: &BTreeSet<String>, file: &str) -> Option<String> {
     if !is_source(detection, file) {
         return None;
     }
@@ -503,7 +540,7 @@ fn module_of(detection: &Detection, files: &[String], file: &str) -> Option<Stri
             continue;
         };
         let src = format!("{prefix}src/");
-        let has_src = files.iter().any(|f| f.starts_with(&src));
+        let has_src = srcs.contains(&src);
         let (base, rel) = if has_src {
             let rel = file.strip_prefix(src.as_str())?;
             (src, rel)
@@ -562,6 +599,7 @@ pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
         .unwrap_or_default();
     let files = tracked_files(root);
     let detection = detect_files(&files);
+    let srcs = src_prefixes(&detection, &files);
     let touched = match &opts.changed {
         Some(base) => Some(changed_files(root, base)?),
         None => None,
@@ -637,7 +675,7 @@ pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
                     };
                     let modules: BTreeSet<String> = t
                         .iter()
-                        .filter_map(|f| module_of(&detection, &files, f))
+                        .filter_map(|f| module_of_in(&detection, &srcs, f))
                         .filter(|m| !ignored(&ignorar, m))
                         .collect();
                     for m in modules {
@@ -666,7 +704,7 @@ pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
                 _ => {
                     let modules: BTreeSet<String> = files
                         .iter()
-                        .filter_map(|f| module_of(&detection, &files, f))
+                        .filter_map(|f| module_of_in(&detection, &srcs, f))
                         .filter(|m| !ignored(&ignorar, m))
                         .collect();
                     for m in modules {
@@ -1022,6 +1060,30 @@ mod tests {
             .filter(|f| f.kind == Kind::Drift)
             .all(|f| f.severity == Severity::Warn));
         assert_eq!(warn.errors(), 0);
+    }
+
+    #[test]
+    fn changed_includes_untracked_new_modules() {
+        let t = rust_repo();
+        let r = t.path();
+        write(
+            r,
+            "docs/feature-map.md",
+            &format!("{MAP_HEAD}| Login | done | `src/login.rs` | `tests/login.rs` | - | - | - | a |\n"),
+        );
+        git(r, &["init", "-q"]);
+        git(r, &["add", "-A"]);
+        git(r, &["commit", "-q", "-m", "base"]);
+        write(r, "src/novo.rs", "fn n() {}");
+        let o = Options {
+            changed: Some("HEAD".into()),
+            ..opts(Nivel::Completo)
+        };
+        let rep = check(r, &o).unwrap();
+        assert!(rep
+            .findings
+            .iter()
+            .any(|f| f.kind == Kind::Drift && f.evidence.contains("src/novo.rs")));
     }
 
     #[test]

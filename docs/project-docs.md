@@ -83,7 +83,7 @@ kf feature-map check [repo] --json        # verify only docs/feature-map.md
 | `unmapped` | a code module is absent from the feature map |
 | `pending` | a placeholder is left in a doc (always a warning) |
 
-Exit code: 0 with no error findings, 1 with at least one error, 2 on a bad argument. `unmapped` and module `drift` are warnings at `padrao` and errors at `completo`; `pending` is always a warning. `--hook` always exits 0 and only reports on stderr. `--changed BASE` limits the check to docs touched since `BASE`.
+Exit code: 0 with no error findings, 1 with at least one error, 2 on a bad argument. `unmapped` and module `drift` are warnings at `padrao` and errors at `completo`; `pending` is always a warning. `--hook` always exits 0 and only reports on stderr. `--changed BASE` limits the check to docs touched since `BASE` and also reports module drift for source files changed since `BASE`, untracked ones included.
 
 `--json` prints schema v1:
 
