@@ -32,6 +32,7 @@ pub mod setup_git_author;
 pub mod skill_fase_aviso;
 pub mod slow_cmd;
 pub mod sp_autor;
+pub mod sp_close_guard;
 pub mod sp_handoff;
 pub mod sp_loop;
 pub mod sp_revisor;
@@ -62,6 +63,7 @@ pub const LISTA: &[&str] = &[
     "notes-hook",
     "pendentes",
     "phase-guard",
+    "sp-close-guard",
     "loop-handoff",
     "selog-clean",
     "skill-fase-aviso",
@@ -99,6 +101,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "notes-hook" => notes_hook::run(args),
         "pendentes" => pendentes::run(args),
         "phase-guard" => phase_guard::run(args),
+        "sp-close-guard" => sp_close_guard::run(args),
         "loop-handoff" => loop_handoff::run(args),
         "selog-clean" => selog_clean::run(args),
         "skill-fase-aviso" => skill_fase_aviso::run(args),

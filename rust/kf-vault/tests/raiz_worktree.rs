@@ -253,7 +253,7 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
     std::fs::write(
         &sp_path,
         format!(
-            "{sp_texto}\n## Reflect\n\nReflect da: teste\n\n## Prova de done\n\nDocs: skip — teste\n"
+            "{sp_texto}\n## Decisões\n\nteste\n\n## Reflect\n\nReflect da: teste\n\n## Prova de done\n\nDocs: skip — teste\n"
         ),
     )
     .unwrap();

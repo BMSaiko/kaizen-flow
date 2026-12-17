@@ -56,6 +56,7 @@ pub const TABLE: &[Entry] = &[
     e("michi-checkpoint", "michi", "Save or restore a work checkpoint", "kf michi-checkpoint (save|restore) --slug S [--repo DIR]"),
     e("michi-handoff-auto", "michi", "Automatic handoff between michi sessions", "kf michi-handoff-auto"),
     e("phase-guard", "hook", "Hook that blocks work out of phase order", "kf phase-guard < event.json"),
+    e("sp-close-guard", "hook", "PreToolUse hook that blocks kf sp-fechar while the SP lacks phases, proof, reflect, docs or decisions", "kf sp-close-guard < event.json"),
     e("skill-fase-aviso", "hook", "Hook that warns when a phase skill was not loaded", "kf skill-fase-aviso < event.json"),
     e("skill-cut", "doc", "Measure and cut the size of a skill", "kf skill-cut [PATH]"),
     e("1000x", "quality", "Improvement loop with speed, prune, prop and prove modes", "kf 1000x MODE [--json] [--state-dir DIR]"),

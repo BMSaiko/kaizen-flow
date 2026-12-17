@@ -35,9 +35,10 @@ const SEM_TESTE_OK: [&str; 8] = [
     "setup-git-author.py",
     "vault-reorg.py",
 ];
-const HOOKS_BLOQUEIO_RC2: [&str; 5] = [
+const HOOKS_BLOQUEIO_RC2: [&str; 6] = [
     "guard",
     "phase-guard",
+    "sp-close-guard",
     "sp-validate-hook",
     "guard-branch.js",
     "worktree-guard.js",
