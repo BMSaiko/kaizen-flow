@@ -1,11 +1,16 @@
 pub mod check;
 pub mod cli;
 pub mod detect;
+pub mod facts;
 pub mod featuremap;
+pub mod gen;
 pub mod index;
 pub mod profile;
 pub mod route;
 pub mod spec;
+pub mod templates;
+
+pub use gen::run_docs_init;
 
 use detect::detect;
 use serde_json::json;

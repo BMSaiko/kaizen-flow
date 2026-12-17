@@ -81,6 +81,7 @@ pub const TABLE: &[Entry] = &[
     e("docs-for", "doc", "List the docs and line ranges to read for a task, SP or paths", "kf docs-for [--repo R] (--task T | --sp S | --paths a,b) [--budget-bytes N] [--json]"),
     e("docs-profile", "doc", "Show gates, hard rules, out-of-scope and the suggested profile of a repo", "kf docs-profile [--repo R] [--json]"),
     e("docs-check", "doc", "Check project docs for missing, invalid, broken-link and feature-map drift findings", "kf docs-check [REPO] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]"),
+    e("docs-init", "doc", "Create the missing project docs with detected facts and to-confirm placeholders", "kf docs-init [REPO] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--dry-run] [--json]"),
     e("feature-map", "doc", "Validate the feature map (alias of docs-check limited to docs/feature-map.md)", "kf feature-map check [REPO] [--json] [--changed BASE] [--hook]"),
     e("catalog", "vault", "Build or check the catalog of skills and commands", "kf catalog [--check] [--json] [--root DIR]"),
     e("config", "vault", "Read project configuration", "kf config [--project P] [--repo DIR] [--json]"),
