@@ -40,6 +40,7 @@ Ids are stable. Renaming one breaks the generators, the checkers and the skills 
 | `threat-model` | `docs/threat-model.md` | completo | - | Assets, Threats, Mitigations |
 | `roadmap` | `docs/roadmap.md` | completo | - | Now, Next, Later |
 | `diagrams` | `docs/diagrams/README.md` | completo | - | Index |
+| `deny` | `deny.toml` | completo | - | [licenses], [bans], [sources] |
 <!-- docs-spec:end -->
 
 The `Limit` column is a hard cap in bytes. `Required sections` are headings, or table columns for `feature-map`. The `generator` field of each entry (same as the id) names the generator that scaffolds it.

@@ -209,6 +209,14 @@ pub const TABLE: &[DocSpec] = &[
         None,
         "diagrams",
     ),
+    d(
+        "deny",
+        "deny.toml",
+        Completo,
+        &["[licenses]", "[bans]", "[sources]"],
+        None,
+        "deny",
+    ),
 ];
 
 pub fn table(nivel: Nivel) -> Vec<&'static DocSpec> {
@@ -291,6 +299,7 @@ mod tests {
             "threat-model",
             "roadmap",
             "diagrams",
+            "deny",
         ] {
             assert_eq!(at(id), Some(Nivel::Completo), "{id}");
         }
