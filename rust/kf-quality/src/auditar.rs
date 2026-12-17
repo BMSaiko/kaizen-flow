@@ -751,7 +751,9 @@ fn checks_linhas(
             {
                 continue;
             }
-            if c.desc.starts_with("caminho com ../") && IMPORT.is_match(t) {
+            if c.desc.starts_with("caminho com ../")
+                && (IMPORT.is_match(t) || t.contains("env!(\"CARGO_MANIFEST_DIR\")"))
+            {
                 continue;
             }
             if matches_code(c, p, t) {
