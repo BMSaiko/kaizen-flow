@@ -427,6 +427,20 @@ pub fn all(repo: &Path) -> Value {
     })
 }
 
+/// `gate.docs: true` com `docs.nivel` ≥ padrao: o `kf gate` acrescenta o passo `docs-check`.
+/// Opt-in: ausente ou `false` mantém o comportamento antigo; `docs.nivel` inválido não corre.
+pub fn gate_docs(c: &Map<String, Value>) -> bool {
+    let enabled = c
+        .get("gate")
+        .and_then(|g| g.get("docs"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    enabled
+        && docs_settings(c)
+            .map(|d| d["nivel"].as_str() != Some("minimo"))
+            .unwrap_or(false)
+}
+
 pub fn docs_settings(c: &Map<String, Value>) -> Result<Value, String> {
     let mut nivel = DOCS_NIVEL_DEFEITO;
     let mut lingua = DOCS_LINGUA_DEFEITO;
@@ -659,6 +673,23 @@ mod tests {
         );
         let parcial = mapa(json!({"docs": {"nivel": "minimo"}}));
         assert_eq!(docs_settings(&parcial).unwrap()["lingua"], "pt");
+    }
+
+    #[test]
+    fn gate_docs_is_opt_in_and_level_gated() {
+        assert!(!gate_docs(&mapa(json!({"gate": {"full": ["true"]}}))));
+        assert!(!gate_docs(&mapa(json!({"gate": {"docs": false}}))));
+        assert!(!gate_docs(&mapa(json!({"gate": {"docs": "true"}}))));
+        assert!(gate_docs(&mapa(json!({"gate": {"docs": true}}))));
+        assert!(gate_docs(&mapa(
+            json!({"gate": {"docs": true}, "docs": {"nivel": "padrao"}})
+        )));
+        assert!(gate_docs(&mapa(
+            json!({"gate": {"docs": true}, "docs": {"nivel": "completo"}})
+        )));
+        assert!(!gate_docs(&mapa(
+            json!({"gate": {"docs": true}, "docs": {"nivel": "minimo"}})
+        )));
     }
 
     #[test]

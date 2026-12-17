@@ -67,6 +67,18 @@ pub fn gate_commands(toplevel: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+pub fn kf_bin() -> String {
+    std::env::var("KF_BIN")
+        .ok()
+        .filter(|b| !b.is_empty())
+        .unwrap_or_else(|| "kf".into())
+}
+
+pub fn docs_check_cmd(toplevel: &str) -> Option<String> {
+    let c = kf_config::ler(Path::new(toplevel));
+    kf_config::gate_docs(&c).then(|| format!("{} docs-check", kf_bin()))
+}
+
 pub fn seal_path(git_dir: &str) -> String {
     format!("{git_dir}/kf-gate-seal")
 }
