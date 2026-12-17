@@ -1,4 +1,6 @@
 {
+  "docs": { "nivel": "padrao" },
+  "test": { "cmd": "cargo test --manifest-path rust/Cargo.toml" },
   "desenvolvimento": {
     "metodo": "worktree-pr",
     "ramo_principal": "main",
