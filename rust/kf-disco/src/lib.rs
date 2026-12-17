@@ -671,10 +671,8 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
 
 #[cfg(test)]
 mod estado_tests {
+    use super::tests::ENV;
     use super::*;
-    use std::sync::Mutex;
-
-    static ENV: Mutex<()> = Mutex::new(());
 
     #[test]
     fn plain_root_stays_local_and_client_root_goes_global() {
@@ -732,7 +730,19 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core/scripts/fixtures/bibliotecas/disco")
     }
 
+    pub(super) static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    thread_local! {
+        static GUARD: std::cell::RefCell<Option<std::sync::MutexGuard<'static, ()>>> =
+            const { std::cell::RefCell::new(None) };
+    }
+
     fn tmp(nome: &str) -> PathBuf {
+        GUARD.with(|g| {
+            if g.borrow().is_none() {
+                *g.borrow_mut() = Some(ENV.lock().unwrap_or_else(|e| e.into_inner()));
+            }
+        });
         let d = std::env::temp_dir().join(format!("kf-disco-{}-{nome}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
