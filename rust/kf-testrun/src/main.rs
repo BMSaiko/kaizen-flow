@@ -32,22 +32,29 @@ fn js_files(root: &Path) -> Vec<String> {
     files
 }
 
-/// True se há algum `.py` em `tests/` ou `core/scripts/` (recursivo): sem eles não há pytest a correr.
-fn tem_python(root: &Path) -> bool {
-    fn varre(dir: &Path, out: &mut bool) {
-        let Ok(rd) = fs::read_dir(dir) else { return };
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                varre(&p, out);
-            } else if p.extension().is_some_and(|x| x == "py") {
-                *out = true;
-            }
-            if *out {
-                return;
-            }
+fn varre(dir: &Path, out: &mut bool) {
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            varre(&p, out);
+        } else if p.extension().is_some_and(|x| x == "py") {
+            *out = true;
+        }
+        if *out {
+            return;
         }
     }
+}
+
+fn tem_python_scripts(root: &Path) -> bool {
+    let mut out = false;
+    varre(&root.join("core").join("scripts"), &mut out);
+    out
+}
+
+/// True se há algum `.py` em `tests/` ou `core/scripts/` (recursivo): sem eles não há pytest a correr.
+fn tem_python(root: &Path) -> bool {
     let mut out = false;
     for dir in [root.join("tests"), root.join("core").join("scripts")] {
         varre(&dir, &mut out);
@@ -238,7 +245,7 @@ fn run() -> i32 {
             "--cov-report=term",
             "--cov-report=xml:coverage/python.xml",
         ]);
-        if let Some(min) = py_min {
+        if let Some(min) = py_min.filter(|_| tem_python_scripts(&root)) {
             c.arg(format!("--cov-fail-under={min}"));
         }
         let omit = omit_legados(&root);
@@ -294,6 +301,17 @@ mod tests {
         fs::create_dir_all(dir.path().join("core/scripts")).unwrap();
         fs::write(dir.path().join("core/scripts/a.py"), "").unwrap();
         assert!(super::tem_python(dir.path()));
+    }
+
+    #[test]
+    fn tem_python_scripts_so_olha_core_scripts() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("tests")).unwrap();
+        fs::write(dir.path().join("tests/a.py"), "").unwrap();
+        assert!(!super::tem_python_scripts(dir.path()));
+        fs::create_dir_all(dir.path().join("core/scripts")).unwrap();
+        fs::write(dir.path().join("core/scripts/a.py"), "").unwrap();
+        assert!(super::tem_python_scripts(dir.path()));
     }
 
     #[test]
