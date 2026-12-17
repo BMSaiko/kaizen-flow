@@ -240,19 +240,22 @@ fn run() -> i32 {
         status
     } else {
         let mut c = Command::new("python");
-        c.args(pytest_pool_args()).args([
-            "--cov=core/scripts",
-            "--cov-report=term",
-            "--cov-report=xml:coverage/python.xml",
-        ]);
-        if let Some(min) = py_min.filter(|_| tem_python_scripts(&root)) {
-            c.arg(format!("--cov-fail-under={min}"));
-        }
-        let omit = omit_legados(&root);
-        if !omit.is_empty() {
-            let cfg = run_tmp.path().join("coverage-omit.ini");
-            if fs::write(&cfg, config_omit(&omit)).is_ok() {
-                c.arg(format!("--cov-config={}", cfg.display()));
+        c.args(pytest_pool_args());
+        if tem_python_scripts(&root) {
+            c.args([
+                "--cov=core/scripts",
+                "--cov-report=term",
+                "--cov-report=xml:coverage/python.xml",
+            ]);
+            if let Some(min) = py_min {
+                c.arg(format!("--cov-fail-under={min}"));
+            }
+            let omit = omit_legados(&root);
+            if !omit.is_empty() {
+                let cfg = run_tmp.path().join("coverage-omit.ini");
+                if fs::write(&cfg, config_omit(&omit)).is_ok() {
+                    c.arg(format!("--cov-config={}", cfg.display()));
+                }
             }
         }
         c.args(["tests", "core/scripts"]);

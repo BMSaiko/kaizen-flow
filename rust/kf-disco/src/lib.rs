@@ -672,9 +672,13 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
 #[cfg(test)]
 mod estado_tests {
     use super::*;
+    use std::sync::Mutex;
+
+    static ENV: Mutex<()> = Mutex::new(());
 
     #[test]
     fn plain_root_stays_local_and_client_root_goes_global() {
+        let _g = ENV.lock().unwrap_or_else(|e| e.into_inner());
         let t = std::env::temp_dir().join(format!("kfd-{}", std::process::id()));
         let r = t.join("r");
         std::fs::create_dir_all(&r).unwrap();
@@ -686,6 +690,7 @@ mod estado_tests {
 
     #[test]
     fn migration_copies_verifies_is_idempotent_and_flags_conflicts() {
+        let _lock = ENV.lock().unwrap_or_else(|e| e.into_inner());
         let t = std::env::temp_dir().join(format!("kfm-{}", std::process::id()));
         let r = t.join("r");
         let loc = r.join(".kaizen/estado");
