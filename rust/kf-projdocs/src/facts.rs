@@ -9,6 +9,60 @@ const COMMIT_TYPES: [&str; 12] = [
     "vault",
 ];
 
+const UI_FRAMEWORKS: [&str; 7] = [
+    "react",
+    "vue",
+    "svelte",
+    "@angular/core",
+    "next",
+    "nuxt",
+    "gatsby",
+];
+
+pub fn has_ui(root: &Path, files: &[String]) -> bool {
+    if !files.iter().any(|f| f == "package.json") {
+        return false;
+    }
+    let Ok(bytes) = std::fs::read(root.join("package.json")) else {
+        return false;
+    };
+    let Ok(Value::Object(pkg)) = serde_json::from_slice::<Value>(&bytes) else {
+        return false;
+    };
+    for key in [
+        "dependencies",
+        "devDependencies",
+        "peerDependencies",
+        "optionalDependencies",
+    ] {
+        if pkg
+            .get(key)
+            .and_then(Value::as_object)
+            .is_some_and(|deps| deps.keys().any(|k| UI_FRAMEWORKS.contains(&k.as_str())))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+pub fn design_docs(files: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = files
+        .iter()
+        .filter(|f| f.ends_with(".md") && *f != "docs/DESIGN.md")
+        .filter(|f| {
+            f.rsplit('/')
+                .next()
+                .unwrap_or(f)
+                .to_lowercase()
+                .contains("design")
+        })
+        .cloned()
+        .collect();
+    out.sort();
+    out
+}
+
 pub fn detect_gates(root: &Path, files: &[String]) -> Vec<String> {
     if files.iter().any(|f| f == "kaizen.config.json") {
         if let Ok(bytes) = std::fs::read(root.join("kaizen.config.json")) {
@@ -235,6 +289,8 @@ pub fn detect_facts(root: &Path, nivel: crate::spec::Nivel) -> super::gen::Facts
         branches,
         commit_types,
         project_name: project_name(root, &files),
+        ui: has_ui(root, &files),
+        design_docs: design_docs(&files),
     }
 }
 
@@ -362,6 +418,86 @@ mod tests {
             Some("src/test/java/ATest.java")
         );
         assert_eq!(find_tests(ProjectKind::Other, "x", &f), None);
+    }
+
+    #[test]
+    fn ui_fact_is_true_for_frontend_frameworks() {
+        for dep in [
+            "react",
+            "vue",
+            "svelte",
+            "@angular/core",
+            "next",
+            "nuxt",
+            "gatsby",
+        ] {
+            let t = tempfile::tempdir().unwrap();
+            write(
+                t.path(),
+                "package.json",
+                &format!("{{\"dependencies\": {{\"{dep}\": \"1.0.0\"}}}}"),
+            );
+            assert!(detect_facts(t.path(), crate::spec::Nivel::Padrao).ui, "{dep}");
+        }
+    }
+
+    #[test]
+    fn ui_fact_reads_every_dependency_section() {
+        for section in [
+            "dependencies",
+            "devDependencies",
+            "peerDependencies",
+            "optionalDependencies",
+        ] {
+            let t = tempfile::tempdir().unwrap();
+            write(
+                t.path(),
+                "package.json",
+                &format!("{{\"{section}\": {{\"react\": \"1.0.0\"}}}}"),
+            );
+            assert!(
+                detect_facts(t.path(), crate::spec::Nivel::Padrao).ui,
+                "{section}"
+            );
+        }
+    }
+
+    #[test]
+    fn ui_fact_is_false_without_frontend_deps() {
+        let t = tempfile::tempdir().unwrap();
+        write(
+            t.path(),
+            "package.json",
+            "{\"dependencies\": {\"lodash\": \"4.0.0\"}, \"devDependencies\": {\"jest\": \"29.0.0\"}}",
+        );
+        assert!(!detect_facts(t.path(), crate::spec::Nivel::Padrao).ui);
+    }
+
+    #[test]
+    fn ui_fact_is_false_without_package_json() {
+        let t = tempfile::tempdir().unwrap();
+        write(t.path(), "Cargo.toml", "[package]\nname = \"x\"\n");
+        assert!(!detect_facts(t.path(), crate::spec::Nivel::Padrao).ui);
+    }
+
+    #[test]
+    fn design_docs_list_existing_design_markdown() {
+        let t = tempfile::tempdir().unwrap();
+        let r = t.path();
+        write(r, "docs/ux-ui-design.md", "x");
+        write(r, "docs/DESIGN_SYSTEM.md", "x");
+        write(r, "docs/DESIGN.md", "x");
+        write(r, "README.md", "x");
+        let f = detect_facts(r, crate::spec::Nivel::Padrao);
+        assert!(f.design_docs.contains(&"docs/ux-ui-design.md".to_string()));
+        assert!(f.design_docs.contains(&"docs/DESIGN_SYSTEM.md".to_string()));
+        assert!(!f.design_docs.iter().any(|d| d == "docs/DESIGN.md"));
+        assert!(!f.design_docs.iter().any(|d| d == "README.md"));
+        let empty = tempfile::tempdir().unwrap();
+        write(empty.path(), "README.md", "x");
+        assert!(detect_facts(empty.path(), crate::spec::Nivel::Padrao)
+            .design_docs
+            .is_empty());
     }
 
     #[test]

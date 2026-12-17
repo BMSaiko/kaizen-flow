@@ -131,6 +131,8 @@ pub struct Facts {
     pub branches: Vec<String>,
     pub commit_types: Vec<String>,
     pub project_name: Option<String>,
+    pub ui: bool,
+    pub design_docs: Vec<String>,
 }
 
 impl Facts {
@@ -145,6 +147,8 @@ impl Facts {
             branches: Vec::new(),
             commit_types: Vec::new(),
             project_name: None,
+            ui: false,
+            design_docs: Vec::new(),
         }
     }
 }

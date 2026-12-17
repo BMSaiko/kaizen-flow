@@ -282,6 +282,8 @@ mod tests {
             branches: vec!["main".to_string()],
             commit_types: vec!["feat".to_string()],
             project_name: Some("demo".to_string()),
+            ui: false,
+            design_docs: Vec::new(),
         }
     }
 
