@@ -1,6 +1,6 @@
 # Prova A/B: docs de projeto e router
 
-Estado: ronda 1 completa (18 execuções), ronda 2 parcial (8); meta não atingida. Este ficheiro é editado só para acrescentar resultados; o protocolo e as tarefas não mudam depois do primeiro run (alteração = registada em «Desvios»).
+Estado: ronda 1 contaminada (18), ronda 2 parcial (8), ronda 3 corrigida (3 tarefas): B melhor que A. Este ficheiro é editado só para acrescentar resultados; o protocolo e as tarefas não mudam depois do primeiro run (alteração = registada em «Desvios»).
 
 ## Hipótese
 
@@ -78,6 +78,19 @@ Ronda 1 (`dados/`, 18 execuções, 9 pares): fator = média A / média B.
 Ronda 2 (`dados-r2/`, 4 tarefas, após `docs-for --inline`): ficheiros lidos 9.00 vs 7.25 (1.24), chamadas 0.75, tokens 0.70.
 
 Meta (≥3x menos ficheiros lidos): **não atingida**. Gates B ≥ A: sim, sem poder discriminante (taxa 1.00 nos dois braços). Em ronda 1 o braço B leu e gastou mais que A; a ronda 2 melhora a leitura de ficheiros (1.24) mas não chamadas nem tokens. n pequeno: sem significância.
+
+## Ronda 3 (repo isolado sem histórico, brief inline sem «Read order», esqueleto de SP)
+
+Desvio: a ronda 1 estava contaminada (o braço A lia docs por `git show HEAD:docs/...`) e as tarefas de SP falhavam em ambos os braços (formato desconhecido). Corrigido em `d8c0ece6`; por limite do BMS, 3 tarefas (S1, S2, S3), `dados-r3/`.
+
+| métrica | média A | média B | fator |
+|---|---|---|---|
+| ficheiros lidos antes da 1.ª edição | 7,33 | 0 | n/d (divisor 0) |
+| chamadas de ferramenta | 27,67 | 11,00 | 2,52 |
+| tokens | 462167 | 289235 | 1,60 |
+| gates à primeira | S1 sim, S2 sim, S3 não | S1 sim, S2 sim, S3 sim | B ≥ A |
+
+Meta de 3x em ficheiros lidos: n/d, mas B leu 0 contra 7,33 de A. Tokens 1,6x e chamadas 2,5x a favor de B; S3 só passa `sp-validate` com B. n=3 pares, sem significância.
 
 ## Poda
 
