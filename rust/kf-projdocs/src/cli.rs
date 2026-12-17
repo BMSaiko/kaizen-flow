@@ -121,7 +121,19 @@ pub fn run_for(args: &[String]) -> (String, String, i32) {
                 .skip(p.lines[0].saturating_sub(1))
                 .take(p.lines[1].saturating_sub(p.lines[0].saturating_sub(1)))
                 .collect();
-            format!("{head}{}\n\n", slice.join("\n"))
+            let mut text = slice.join("\n");
+            if p.why != "always" && text.len() > INLINE_CAP {
+                let mut cut = INLINE_CAP;
+                while !text.is_char_boundary(cut) {
+                    cut -= 1;
+                }
+                text.truncate(cut);
+                text.push_str(&format!(
+                    "\n[cut at {INLINE_CAP} bytes; read lines {}-{} of {} only if needed]",
+                    p.lines[0], p.lines[1], p.path
+                ));
+            }
+            format!("{head}{text}\n\n")
         })
         .collect();
     let mut out: String = out;
@@ -142,6 +154,7 @@ pub fn run_for(args: &[String]) -> (String, String, i32) {
     (out, String::new(), 0)
 }
 
+const INLINE_CAP: usize = 1500;
 const INLINE_HEADER: &str = "This brief is complete for the task: edit now; read a file only if it is listed under likely files or named by an error.\n\n";
 const SP_HEADER: &str = "\nSuper Prompt format (kf sp-validate rejects anything else): keep the frontmatter, all 8 numbered sections non-empty and a non-empty `## Decisões`; replace every <placeholder>; `gates` lists runnable commands.\n";
 const SP_SKELETON: &str = include_str!("templates/sp-skeleton.md");
@@ -284,6 +297,18 @@ mod tests {
         )
         .unwrap();
         t
+    }
+
+    #[test]
+    fn inline_cuts_big_non_pinned_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("docs")).unwrap();
+        let big = "word docs line\n".repeat(400);
+        std::fs::write(dir.path().join("docs/big.md"), &big).unwrap();
+        std::fs::write(dir.path().join("AGENTS.md"), "# A\nrules\n").unwrap();
+        let root = dir.path().to_str().unwrap();
+        let (o, _, _) = run_for(&a(&["--repo", root, "--task", "docs", "--inline"]));
+        assert!(o.len() < big.len());
     }
 
     #[test]
