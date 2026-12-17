@@ -35,6 +35,8 @@ created: YYYY-MM-DDTHH:MM:SS
 - {top 3, com mitigação e gatilho}
 
 ## Out of Scope
+## Cortes
+- {requisito, fase ou secção do SP apagado antes de planear, com razão; ou «nenhum: <razão>»}
 ## Rollback Plan
 ## Open Questions
 ```

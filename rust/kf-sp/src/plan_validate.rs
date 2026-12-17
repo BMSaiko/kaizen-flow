@@ -100,7 +100,31 @@ pub fn validate(texto: &str) -> Vec<String> {
             erros.push(format!("falta a secção {sec}"));
         }
     }
+    erros.extend(erros_cortes(texto));
     erros
+}
+
+fn erros_cortes(texto: &str) -> Vec<String> {
+    let Some(inicio) = re(r"(?m)^## Cortes\s*$").find(texto) else {
+        return vec!["falta a secção Cortes".to_string()];
+    };
+    let resto = &texto[inicio.end()..];
+    let corpo = match re(r"(?m)^## ").find(resto) {
+        Some(m) => &resto[..m.start()],
+        None => resto,
+    };
+    let valido = corpo.lines().map(str::trim).any(|l| {
+        let item = l.strip_prefix("- ").or_else(|| l.strip_prefix("* "));
+        match item {
+            Some(t) => !t.trim().is_empty(),
+            None => false,
+        }
+    });
+    if valido {
+        Vec::new()
+    } else {
+        vec!["secção Cortes vazia (item ou «nenhum: <razão>»)".to_string()]
+    }
 }
 
 /// Avisos (nunca erros): plano de código cuja fase 1 não é o walking skeleton.
@@ -186,7 +210,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 mod tests {
     use super::*;
 
-    const BOM: &str = "---\nstatus: draft\nproject: p\nscope-gate: Full\nresearch-brief: x\ncreated: 2026-01-01\n---\n# t\n## Phases\n### 1. Skeleton\n- **Done when:** a\n- **Gate:** `cargo test`\n- **Risco:** r\n### 2. Fim\n- **Done when:** b\n- **Gate:** `cargo test`\n- **Risco:** r\n## Risks\nx\n## Out of Scope\ny\n";
+    const BOM: &str = "---\nstatus: draft\nproject: p\nscope-gate: Full\nresearch-brief: x\ncreated: 2026-01-01\n---\n# t\n## Phases\n### 1. Skeleton\n- **Done when:** a\n- **Gate:** `cargo test`\n- **Risco:** r\n### 2. Fim\n- **Done when:** b\n- **Gate:** `cargo test`\n- **Risco:** r\n## Risks\nx\n## Out of Scope\ny\n## Cortes\n- fase extra apagada\n";
 
     #[test]
     fn plano_bom() {
@@ -211,6 +235,24 @@ mod tests {
                 "falta a secção Risks"
             ]
         );
+    }
+
+    #[test]
+    fn cortes_em_falta_vazia_ou_com_itens() {
+        let sem = BOM.replace("## Cortes\n- fase extra apagada\n", "");
+        assert_eq!(validate(&sem), vec!["falta a secção Cortes"]);
+        let vazia = BOM.replace("- fase extra apagada\n", "\n");
+        assert_eq!(
+            validate(&vazia),
+            vec!["secção Cortes vazia (item ou «nenhum: <razão>»)"]
+        );
+        let nenhum = BOM.replace("- fase extra apagada", "- nenhum: escopo já mínimo");
+        assert!(validate(&nenhum).is_empty());
+        let no_meio = BOM.replace(
+            "## Cortes\n- fase extra apagada\n",
+            "## Cortes\n- a\n## Extra\nx\n",
+        );
+        assert!(validate(&no_meio).is_empty());
     }
 
     #[test]
