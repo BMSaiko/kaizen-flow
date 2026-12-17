@@ -48,8 +48,7 @@ fn conventional_gates_for(root: &Path, files: &[String]) -> Vec<String> {
         return vec!["cargo test".to_string()];
     }
     if has("package.json") {
-        let pkg = read("package.json")
-            .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+        let pkg = read("package.json").and_then(|b| serde_json::from_slice::<Value>(&b).ok());
         let has_test_script = pkg
             .as_ref()
             .and_then(|v| v.get("scripts"))
@@ -199,8 +198,7 @@ pub fn find_tests(kind: ProjectKind, module: &str, files: &[String]) -> Option<S
             .find(|f| {
                 let name = f.rsplit('/').next().unwrap_or(f);
                 (under(f, &prefix) || under(f, "tests/"))
-                    && (name.starts_with(&format!("test_{stem}"))
-                        || name.ends_with("_test.py"))
+                    && (name.starts_with(&format!("test_{stem}")) || name.ends_with("_test.py"))
             })
             .cloned(),
         ProjectKind::Java => candidates
@@ -273,15 +271,9 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let r = t.path();
         write(r, "Cargo.toml", "[package]\nname = \"x\"\n");
-        assert_eq!(
-            detect_gates(r, &files(&["Cargo.toml"])),
-            ["cargo test"]
-        );
+        assert_eq!(detect_gates(r, &files(&["Cargo.toml"])), ["cargo test"]);
         write(r, "package.json", "{\"scripts\": {\"test\": \"vitest\"}}");
-        assert_eq!(
-            detect_gates(r, &files(&["package.json"])),
-            ["npm test"]
-        );
+        assert_eq!(detect_gates(r, &files(&["package.json"])), ["npm test"]);
         assert!(!detect_gates(r, &files(&["package.json"])).is_empty());
         let t2 = tempfile::tempdir().unwrap();
         write(t2.path(), "package.json", "{\"name\": \"x\"}");
@@ -290,10 +282,7 @@ mod tests {
             detect_gates(t2.path(), &files(&["pyproject.toml"])),
             ["python -m pytest"]
         );
-        assert_eq!(
-            detect_gates(t2.path(), &files(&["pom.xml"])),
-            ["mvn test"]
-        );
+        assert_eq!(detect_gates(t2.path(), &files(&["pom.xml"])), ["mvn test"]);
         assert!(detect_gates(t2.path(), &files(&["README.md"])).is_empty());
     }
 
@@ -301,7 +290,11 @@ mod tests {
     fn project_names_are_read_from_markers() {
         let t = tempfile::tempdir().unwrap();
         let r = t.path();
-        write(r, "Cargo.toml", "[package]\nname = \"crate-x\"\nversion = \"0.1.0\"\n");
+        write(
+            r,
+            "Cargo.toml",
+            "[package]\nname = \"crate-x\"\nversion = \"0.1.0\"\n",
+        );
         assert_eq!(
             project_name(r, &files(&["Cargo.toml"])).as_deref(),
             Some("crate-x")
@@ -311,7 +304,11 @@ mod tests {
             project_name(r, &files(&["package.json"])).as_deref(),
             Some("pkg-y")
         );
-        write(r, "pom.xml", "<project><artifactId>art-z</artifactId></project>");
+        write(
+            r,
+            "pom.xml",
+            "<project><artifactId>art-z</artifactId></project>",
+        );
         assert_eq!(
             project_name(r, &files(&["pom.xml"])).as_deref(),
             Some("art-z")
