@@ -1069,7 +1069,9 @@ mod tests {
         write(
             r,
             "docs/feature-map.md",
-            &format!("{MAP_HEAD}| Login | done | `src/login.rs` | `tests/login.rs` | - | - | - | a |\n"),
+            &format!(
+                "{MAP_HEAD}| Login | done | `src/login.rs` | `tests/login.rs` | - | - | - | a |\n"
+            ),
         );
         git(r, &["init", "-q"]);
         git(r, &["add", "-A"]);
