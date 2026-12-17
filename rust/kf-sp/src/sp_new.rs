@@ -234,7 +234,8 @@ fn context_lines(repo: &Path, picks: &[(String, [usize; 2])]) -> Vec<String> {
             _ => {}
         }
     }
-    out.dedup();
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|l| seen.insert(l.clone()));
     out
 }
 
@@ -888,6 +889,12 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
             c.docs = true;
             if let Some(next) = args.get(i + 1) {
                 if !next.starts_with("--") {
+                    if !PathBuf::from(next).is_dir() {
+                        return Err((
+                            format!("kf sp-new: --docs: repositório não existe: {next}\n"),
+                            2,
+                        ));
+                    }
                     c.docs_repo = Some(next.clone());
                     i += 1;
                 }

@@ -30,6 +30,9 @@ fn docs_aviso(sp: &Sp) -> Option<String> {
     if nivel < kf_projdocs::spec::Nivel::Padrao || sp.fm.tem("docs") {
         return None;
     }
+    if kf_projdocs::index::build(&repo).is_empty() {
+        return None;
+    }
     let seams = crate::schema::sections(sp.texto)
         .get(&6)
         .cloned()

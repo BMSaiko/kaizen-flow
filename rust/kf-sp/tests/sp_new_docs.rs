@@ -99,3 +99,52 @@ fn explicit_flags_win_over_docs_defaults() {
     assert!(!text.contains("Never commit secrets"), "{text}");
     assert!(text.contains("perfil: normal"), "{text}");
 }
+
+#[test]
+fn gate_com_viragula_sobrevive_ida_e_volta() {
+    let (d, _repo) = fixture("docs_comma", false);
+    std::fs::create_dir_all(d.join("central/atlas/TODO")).unwrap();
+    let (out, err, rc) = kf_sp::sp_new::run(&[
+        "--project".into(),
+        "atlas".into(),
+        "--slug".into(),
+        "abc".into(),
+        "--priority".into(),
+        "P2".into(),
+        "--date".into(),
+        "2026-12-17".into(),
+        "--root".into(),
+        d.join("central").display().to_string(),
+        "--gate".into(),
+        "cargo x -- a, b".into(),
+    ]);
+    assert_eq!(rc, 0, "stdout={out} stderr={err}");
+    let text = sp_text(Path::new(out.trim()));
+    let gates: Vec<String> = kf_sp::gates::parse_gates(&text)
+        .into_iter()
+        .map(|g| g.cmd)
+        .collect();
+    assert_eq!(gates, vec!["cargo x -- a, b".to_string()], "{text}");
+}
+
+#[test]
+fn docs_repo_inexistente_da_rc_2() {
+    let (d, _repo) = fixture("docs_badrepo", false);
+    std::fs::create_dir_all(d.join("central/atlas/TODO")).unwrap();
+    let (_, err, rc) = kf_sp::sp_new::run(&[
+        "--project".into(),
+        "atlas".into(),
+        "--slug".into(),
+        "abc".into(),
+        "--priority".into(),
+        "P2".into(),
+        "--date".into(),
+        "2026-12-17".into(),
+        "--root".into(),
+        d.join("central").display().to_string(),
+        "--docs".into(),
+        "/nao/existe".into(),
+    ]);
+    assert_eq!(rc, 2, "{err}");
+    assert!(err.contains("--docs"), "{err}");
+}

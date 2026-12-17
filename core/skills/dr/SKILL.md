@@ -40,8 +40,7 @@ Parar quando (a) as 3 perguntas da Síntese têm resposta com fonte ou (b) duas 
 
 ## Saída (fixa)
 
-Brief com cabeçalho `Scope Gate` + `Orçamento` + `## Docs lidos`, secção **`## Síntese` ≤25 linhas** e cada afirmação com fonte `ficheiro:linha`:
-onde a mudança cai · o que tem de respeitar · o que é arriscado.
+Brief com cabeçalho `Scope Gate` + `Orçamento` + `## Docs lidos`, secção **`## Síntese` ≤25 linhas** e cada afirmação com fonte `ficheiro:linha`: onde a mudança cai · o que tem de respeitar · o que é arriscado.
 Depois: Padrões de erro, Contexto temporal, Perguntas abertas, Lacunas, Confiança (high ≥3 fontes concordam; medium 1-2; low sem fonte ou fase com erro) e Tool Audit. Template completo em `references/dr-detalhe.md`.
 
 Validar: `kf dr-check <brief>` (rc 0). Sem Brief gravado, «não documentado = não aconteceu».

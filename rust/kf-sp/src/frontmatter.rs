@@ -197,15 +197,46 @@ pub fn parse(texto: &str) -> Result<Frontmatter, SemFrontmatter> {
     Ok(Frontmatter(campos))
 }
 
-/// `parse_list` do Python: `[a, b]` ou `a, b` → itens sem vazios.
+/// `parse_list` do Python: `[a, b]` ou `a, b` → itens sem vazios; respeita aspas simples e duplas.
 pub fn parse_list(valor: Option<&str>) -> Vec<String> {
-    valor
-        .unwrap_or("")
-        .trim_matches(|c| c == '[' || c == ']')
-        .split(',')
-        .map(|s| strip(s).to_string())
-        .filter(|s| !s.is_empty())
-        .collect()
+    let v = valor.unwrap_or("").trim();
+    let v = v.strip_prefix('[').unwrap_or(v);
+    let v = v.strip_suffix(']').unwrap_or(v);
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    let mut chars = v.chars().peekable();
+    while let Some(c) = chars.next() {
+        if let Some(q) = quote {
+            if c == q {
+                if chars.peek() == Some(&q) {
+                    cur.push(q);
+                    chars.next();
+                } else {
+                    quote = None;
+                }
+            } else {
+                cur.push(c);
+            }
+            continue;
+        }
+        match c {
+            '\'' | '"' if cur.trim().is_empty() => quote = Some(c),
+            ',' => {
+                let t = cur.trim().to_string();
+                if !t.is_empty() {
+                    out.push(t);
+                }
+                cur.clear();
+            }
+            _ => cur.push(c),
+        }
+    }
+    let t = cur.trim().to_string();
+    if !t.is_empty() {
+        out.push(t);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -298,5 +329,13 @@ mod tests {
         assert_eq!(parse_list(Some("a, b")), vec!["a", "b"]);
         assert!(parse_list(Some("[]")).is_empty());
         assert!(parse_list(None).is_empty());
+    }
+
+    #[test]
+    fn parse_list_respeita_aspas() {
+        assert_eq!(parse_list(Some("['a, b', c]")), vec!["a, b", "c"]);
+        assert_eq!(parse_list(Some("[\"x, y\"]")), vec!["x, y"]);
+        assert_eq!(parse_list(Some("['it''s', d]")), vec!["it's", "d"]);
+        assert_eq!(parse_list(Some("it's")), vec!["it's"]);
     }
 }
