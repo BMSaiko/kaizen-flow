@@ -538,6 +538,14 @@ fn module_of(detection: &Detection, files: &[String], file: &str) -> Option<Stri
     module_of_in(detection, &src_prefixes(detection, files), file)
 }
 
+pub fn modules_of(detection: &Detection, files: &[String]) -> BTreeSet<String> {
+    let srcs = src_prefixes(detection, files);
+    files
+        .iter()
+        .filter_map(|f| module_of_in(detection, &srcs, f))
+        .collect()
+}
+
 fn module_of_in(detection: &Detection, srcs: &BTreeSet<String>, file: &str) -> Option<String> {
     if !is_source(detection, file) {
         return None;
