@@ -5,7 +5,7 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 
 const USAGE_FOR: &str =
-    "usage: kf docs-for [--repo R] (--task T | --sp S | --paths a,b) [--budget-bytes N] [--json]\n";
+    "usage: kf docs-for [--repo R] (--task T | --sp S | --paths a,b) [--budget-bytes N] [--inline] [--json]\n";
 const USAGE_PROFILE: &str = "usage: kf docs-profile [--repo R] [--json]\n";
 const HINT: &str = "kf docs-init";
 
@@ -104,13 +104,24 @@ pub fn run_for(args: &[String]) -> (String, String, i32) {
     if empty {
         return (format!("hint: {HINT}\n"), String::new(), 0);
     }
+    let inline = args.iter().any(|a| a == "--inline");
     let out = picks
         .iter()
         .map(|p| {
-            format!(
+            let head = format!(
                 "{}\t{}-{}\t{}\t{}\n",
                 p.path, p.lines[0], p.lines[1], p.bytes, p.why
-            )
+            );
+            if !inline {
+                return head;
+            }
+            let body = read(&root, &p.path).unwrap_or_default();
+            let slice: Vec<&str> = body
+                .lines()
+                .skip(p.lines[0].saturating_sub(1))
+                .take(p.lines[1].saturating_sub(p.lines[0].saturating_sub(1)))
+                .collect();
+            format!("{head}{}\n\n", slice.join("\n"))
         })
         .collect();
     (out, String::new(), 0)
@@ -178,6 +189,18 @@ mod tests {
         )
         .unwrap();
         t
+    }
+
+    #[test]
+    fn docs_for_inline_prints_the_listed_lines() {
+        let t = repo();
+        let root = t.path().to_str().unwrap();
+        let (plain, _, _) = run_for(&a(&["--repo", root, "--task", "x"]));
+        let (inline, _, rc) = run_for(&a(&["--repo", root, "--task", "x", "--inline"]));
+        assert_eq!(rc, 0);
+        assert!(inline.len() > plain.len());
+        assert!(inline.contains("Never leak."));
+        assert!(!plain.contains("Never leak."));
     }
 
     #[test]

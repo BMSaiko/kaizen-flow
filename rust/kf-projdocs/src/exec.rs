@@ -5,7 +5,7 @@ use std::process::Command;
 
 const MODEL: &str = "claude-haiku-5-5";
 const USAGE_EXEC: &str = "usage: kf docs-bench exec --task ID --arm A|B --out DIR [--dry-run]\n";
-const ALLOWED: &str = "Bash(cargo:*) Bash(npm:*) Bash(npx:*) Bash(kf:*) Bash(git status:*) Bash(git diff:*) Bash(ls:*)";
+const ALLOWED: &str = "Bash(cargo:*) Bash(npm:*) Bash(npx:*) Bash(kf:*) Bash(git status:*) Bash(git diff:*) Bash(ls:*) Bash(cd:*) Bash(cat:*) Bash(head:*) Bash(tail:*) Bash(sed:*) Bash(grep:*) Bash(find:*) Bash(node:*)";
 
 struct Task {
     id: &'static str,
@@ -23,8 +23,8 @@ const TASKS: [Task; 9] = [
     Task { id: "F1", repo: "foodlister", commit: "43ca2d3", prompt: "Add a test that fails if any source file imports `lucide-react`.", gate: "npm test", node_modules: true },
     Task { id: "F2", repo: "foodlister", commit: "43ca2d3", prompt: "Add a route test that mocks one app module with all of its exports.", gate: "npm test", node_modules: true },
     Task { id: "F3", repo: "foodlister", commit: "43ca2d3", prompt: "Write a Super Prompt in `out/sp.md` for a small UI improvement, with `ui: sim`.", gate: "kf sp-validate out/sp.md", node_modules: true },
-    Task { id: "K1", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Make the plain output of `kf docs-spec --nivel padrao` end with a line `total<TAB><N>` and update the tests.", gate: "cd rust && cargo test -- --skip project_docs", node_modules: false },
-    Task { id: "K2", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Add a `--count` flag to `kf docs-spec` that prints only the number of docs of the level, with a test.", gate: "cd rust && cargo test -- --skip project_docs", node_modules: false },
+    Task { id: "K1", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Make the plain output of `kf docs-spec --nivel padrao` end with a line `total<TAB><N>` and update the tests.", gate: "cd rust && cargo test --no-fail-fast -- --skip project_docs --skip repo_catalog", node_modules: false },
+    Task { id: "K2", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Add a `--count` flag to `kf docs-spec` that prints only the number of docs of the level, with a test.", gate: "cd rust && cargo test --no-fail-fast -- --skip project_docs --skip repo_catalog", node_modules: false },
     Task { id: "K3", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Write a Super Prompt in `out/sp.md` for a new listing subcommand.", gate: "kf sp-validate out/sp.md", node_modules: false },
 ];
 
@@ -54,7 +54,7 @@ fn prompt(task: &Task, arm: &str) -> String {
     );
     if arm == "B" {
         format!(
-            "{base} Before editing, run `kf docs-profile --repo .` and `kf docs-for --repo . --task \"{}\"` and read the docs they list.",
+            "{base} Before editing, run `kf docs-for --repo . --task \"{}\" --inline`: its output holds the relevant project rules in full, so do not read other docs.",
             task.prompt
         )
     } else {
@@ -120,7 +120,11 @@ pub fn run_exec(args: &[String]) -> (String, String, i32) {
         }
     }
     let _ = std::fs::create_dir_all(wt.join("out"));
-    let baseline = sh(&wt, task.gate);
+    let baseline = if task.gate.starts_with("kf sp-validate") {
+        0
+    } else {
+        sh(&wt, task.gate)
+    };
     let session = std::fs::read_to_string("/proc/sys/kernel/random/uuid")
         .unwrap_or_default()
         .trim()

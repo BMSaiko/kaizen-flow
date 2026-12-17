@@ -38,6 +38,41 @@ fn is_doc(path: &str) -> bool {
         || p.ends_with("CLAUDE.md")
 }
 
+fn relative(path: &str) -> String {
+    match path.split_once("code-wt/") {
+        Some((_, rest)) => rest.split_once('/').map_or(rest, |(_, r)| r).to_string(),
+        None => path.trim_start_matches("./").to_string(),
+    }
+}
+
+fn bash_reads(cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for seg in cmd.split([';', '|', '&', '\n']) {
+        let mut words = seg.split_whitespace();
+        let Some(first) = words.next() else {
+            continue;
+        };
+        if !matches!(first, "cat" | "head" | "tail" | "sed" | "nl" | "bat" | "less" | "grep" | "rg") {
+            continue;
+        }
+        let mut skip_pattern = matches!(first, "sed" | "grep" | "rg");
+        for w in words {
+            let w = w.trim_matches(['"', '\'']);
+            if w.is_empty() || w.starts_with('-') || w.starts_with('>') || w.starts_with('2') && w.contains('>') {
+                continue;
+            }
+            if skip_pattern {
+                skip_pattern = false;
+                continue;
+            }
+            if w.contains('.') || w.contains('/') {
+                out.push(relative(w));
+            }
+        }
+    }
+    out
+}
+
 fn target(name: &str, input: &Value) -> String {
     let key = if name == "Read" { "file_path" } else { "path" };
     input
@@ -94,6 +129,14 @@ pub fn measure(transcript: &str) -> Metrics {
             let input = item.get("input").cloned().unwrap_or(Value::Null);
             if EDIT_TOOLS.contains(&name) {
                 edited = true;
+            } else if !edited && name == "Bash" {
+                let cmd = input.get("command").and_then(Value::as_str).unwrap_or("");
+                for t in bash_reads(cmd) {
+                    if is_doc(&t) {
+                        docs.insert(t.clone());
+                    }
+                    seen.insert(format!("Read:{t}"));
+                }
             } else if !edited && READ_TOOLS.contains(&name) {
                 let t = target(name, &input);
                 if !t.is_empty() {
@@ -378,6 +421,18 @@ mod tests {
         assert_eq!(m.reads_before_edit, Some(3));
         assert_eq!(m.docs_reads, Some(1));
         assert_eq!(m.tokens, Some(210));
+    }
+
+    #[test]
+    fn bash_reads_count_as_reads_and_docs_without_double_counting() {
+        let mut t = tool("m1", "Bash", json!({"command": "cd /h/code-wt/bench-F1-B && cat AGENTS.md docs/scope.md; sed -n '1,5p' src/a.rs"}), 5);
+        t.push('\n');
+        t.push_str(&tool("m2", "Bash", json!({"command": "cat /h/code-wt/bench-F1-B/docs/scope.md | head -5"}), 5));
+        t.push('\n');
+        t.push_str(&tool("m3", "Edit", json!({"file_path": "/r/x"}), 5));
+        let m = measure(&t);
+        assert_eq!(m.reads_before_edit, Some(3));
+        assert_eq!(m.docs_reads, Some(2));
     }
 
     #[test]
