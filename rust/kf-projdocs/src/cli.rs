@@ -1,4 +1,4 @@
-use crate::index::{build, read};
+use crate::index::{is_secret, read};
 use crate::profile::extract;
 use crate::route::{select, Pick, Query, DEFAULT_BUDGET};
 use serde_json::json;
@@ -26,9 +26,13 @@ fn repo(args: &[String]) -> PathBuf {
 
 fn sp_text(root: &Path, sp: &str) -> String {
     let direct = Path::new(sp);
-    let text = std::fs::read_to_string(direct)
-        .or_else(|_| std::fs::read_to_string(root.join(sp)))
-        .unwrap_or_default();
+    let text = if is_secret(sp) {
+        String::new()
+    } else {
+        std::fs::read_to_string(direct)
+            .or_else(|_| std::fs::read_to_string(root.join(sp)))
+            .unwrap_or_default()
+    };
     let slug = direct.file_stem().and_then(|s| s.to_str()).unwrap_or(sp);
     let objective = text
         .lines()
@@ -88,11 +92,7 @@ pub fn run_for(args: &[String]) -> (String, String, i32) {
     if query.task.trim().is_empty() && query.paths.is_empty() {
         return fail(USAGE_FOR, "docs-for", "give --task, --sp or --paths");
     }
-    let picks: Vec<Pick> = if build(&root).is_empty() {
-        Vec::new()
-    } else {
-        select(&root, &query, budget)
-    };
+    let picks: Vec<Pick> = select(&root, &query, budget);
     let empty = picks.is_empty();
     if args.iter().any(|a| a == "--json") {
         let mut v = json!({"v": 1, "docs": picks});
@@ -274,5 +274,15 @@ mod tests {
         let (out, _, rc) = run_profile(&a(&["--repo", t.path().to_str().unwrap()]));
         assert_eq!(rc, 0);
         assert!(out.contains("hint: kf docs-init"));
+    }
+
+    #[test]
+    fn sp_text_never_reads_secret_files() {
+        let t = tempfile::tempdir().unwrap();
+        std::fs::write(t.path().join(".env"), "## 3. Objective\nTOPSECRET\n").unwrap();
+        let text = sp_text(t.path(), t.path().join(".env").to_str().unwrap());
+        assert!(!text.contains("TOPSECRET"));
+        let rel = sp_text(t.path(), ".env");
+        assert!(!rel.contains("TOPSECRET"));
     }
 }

@@ -211,7 +211,7 @@ fn pinned(entries: &[Entry]) -> Vec<Scored> {
     out
 }
 
-pub fn merge(mut picks: Vec<Pick>) -> Vec<Pick> {
+pub fn merge(root: &Path, mut picks: Vec<Pick>) -> Vec<Pick> {
     let mut out: Vec<Pick> = Vec::new();
     let mut order: Vec<String> = Vec::new();
     for p in &picks {
@@ -224,7 +224,7 @@ pub fn merge(mut picks: Vec<Pick>) -> Vec<Pick> {
         if let Some(last) = out.last_mut() {
             if last.path == p.path && p.lines[0] <= last.lines[1] + 1 {
                 last.lines[1] = last.lines[1].max(p.lines[1]);
-                last.bytes += p.bytes;
+                last.bytes = range_bytes(root, &last.path, last.lines[0], last.lines[1]);
                 if !last.why.contains(&p.why) {
                     last.why = format!("{}; {}", last.why, p.why);
                 }
@@ -274,7 +274,7 @@ pub fn select(root: &Path, query: &Query, budget: usize) -> Vec<Pick> {
     }
     let (head, tail) = chosen.split_at(pins.len());
     let mut out = head.to_vec();
-    out.extend(merge(tail.to_vec()));
+    out.extend(merge(root, tail.to_vec()));
     out
 }
 
@@ -444,5 +444,21 @@ mod tests {
         let t = repo();
         let p = select(t.path(), &q("x", &[]), DEFAULT_BUDGET);
         assert_eq!(p[0].bytes, "# Agents\n- rule\n".len());
+    }
+
+    #[test]
+    fn merge_does_not_double_count_overlapping_ranges() {
+        let t = tempfile::tempdir().unwrap();
+        std::fs::write(t.path().join("a.md"), "aaaa\nbbbb\ncccc\ndddd\n").unwrap();
+        let pick = |s: usize, e: usize, why: &str| Pick {
+            path: "a.md".to_string(),
+            lines: [s, e],
+            why: why.to_string(),
+            bytes: 0,
+        };
+        let out = merge(t.path(), vec![pick(1, 3, "x"), pick(2, 4, "y")]);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].lines, [1, 4]);
+        assert_eq!(out[0].bytes, 20);
     }
 }
