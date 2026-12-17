@@ -49,7 +49,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-escalao", "sp", "Classify an SP size and propose a split", "kf sp-escalao --ficheiros N --horas H [--risco baixo|medio|alto]"),
     e("sp-handoff", "loop", "Hand an SP over to a fresh session", "kf sp-handoff SLUG [--spawn]"),
     e("sp-loop", "loop", "Run SPs in sequence until all are Done", "kf sp-loop (start|next|fail|unblock|status|resume|stop|add|check|finish|list|tick-arm) [--sps a,b|--program S|--count N] [--id NAME]"),
-    e("sp-autor", "sp", "Open a pane that writes or reviews an SP", "kf sp-autor SLUG"),
+    e("sp-autor", "sp", "Open a pane that writes or reviews an SP", "kf sp-autor --sp SP.md [--semente FILE] | --lote MANIFEST | --consume FILE | --avisar SLUG [--sp SP.md] | --fechar SLUG [--atual] [--papel P] [--cwd D] [--backend B] [--modelos F] [--max-espera N] [--dry-run]"),
     e("sp-revisor", "sp", "Independent reviewer for an SP change", "kf sp-revisor --sp <SP.md> --achados <F> [--checklist codigo|ui|docs] [--esperar]"),
     e("dr-check", "sp", "Check that a Research Brief has sources", "kf dr-check FILE"),
     e("plan-validate", "sp", "Validate a plan file (phases, Risks, Out of Scope, Cortes) and its gates", "kf plan-validate FILE [--gates]"),
