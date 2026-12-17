@@ -112,9 +112,11 @@ def test_repo_externo_nao_e_afetado(vault, tmp_path):
 def test_rebase_com_conflito_no_worktree_permite_add_e_commit(vault):
     wt = worktree(vault, "alfa")
     (wt / "f.md").write_text("alfa\n")
-    g(wt, "add", "f.md"); g(wt, "commit", "-qm", "a")
+    g(wt, "add", "f.md")
+    g(wt, "commit", "-qm", "a")
     (vault / "f.md").write_text("master\n")
-    g(vault, "add", "f.md"); g(vault, "commit", "-qm", "m")
+    g(vault, "add", "f.md")
+    g(vault, "commit", "-qm", "m")
     subprocess.run(["git", "-C", str(wt), "rebase", "master"], capture_output=True, env=ENV)
     assert g(wt, "rev-parse", "--abbrev-ref", "HEAD") == "HEAD"
     assert run_guard(wt, wt, "git add f.md") == 0

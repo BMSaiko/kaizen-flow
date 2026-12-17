@@ -177,6 +177,14 @@ pub fn tem_python(repo: &str) -> bool {
     out
 }
 
+pub fn tem_python_scripts(repo: &str) -> bool {
+    let dir = Path::new(repo).join("core").join("scripts");
+    if !dir.is_dir() {
+        return false;
+    }
+    tem_python(&dir.to_string_lossy())
+}
+
 fn ferramentas(so: &Option<String>, repo: &str) -> Vec<String> {
     if let Some(x) = so {
         return vec![x.clone()];
@@ -506,6 +514,19 @@ mod testes_tem_python {
         assert!(!tem_python(&dir.path().to_string_lossy()));
         fs::write(dir.path().join("sub/a.py"), "").unwrap();
         assert!(tem_python(&dir.path().to_string_lossy()));
+    }
+
+    #[test]
+    fn scripts_so_olha_core_scripts() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().to_string_lossy().into_owned();
+        fs::create_dir_all(dir.path().join("tests")).unwrap();
+        fs::write(dir.path().join("tests/t.py"), "").unwrap();
+        assert!(!super::tem_python_scripts(&repo));
+        fs::create_dir_all(dir.path().join("core/scripts")).unwrap();
+        assert!(!super::tem_python_scripts(&repo));
+        fs::write(dir.path().join("core/scripts/a.py"), "").unwrap();
+        assert!(super::tem_python_scripts(&repo));
     }
 
     #[test]

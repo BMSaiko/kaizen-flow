@@ -1,42 +1,8 @@
 {
- "bin/commands/doctor.js": {
-  "no-unused-vars": 1
- },
- "bin/commands/erros.js": {
-  "eqeqeq": 1,
-  "no-control-regex": 1
- },
- "bin/commands/init.js": {
-  "no-irregular-whitespace": 5,
-  "no-unused-vars": 5,
-  "preserve-caught-error": 1
- },
- "bin/markers.js": {
-  "eqeqeq": 1
- },
- "core/scripts/conftest.py": {
-  "PLR0913": 1
- },
- "core/scripts/ds_core.py": {
-  "PLR0911": 1
- },
- "core/scripts/handoff_pane.py": {
-  "PLR0913": 3
- },
- "core/scripts/painel_backend.py": {
-  "PLR0913": 1
- },
- "tests/cli-hardening.test.js": {
-  "no-regex-spaces": 1,
-  "no-unused-vars": 1
- },
  "tests/helpers/sandbox.js": {
   "tsc": 2
  },
  "tests/init-config.test.js": {
   "tsc": 3
- },
- "tests/resume.test.js": {
-  "no-unused-vars": 1
  }
 }

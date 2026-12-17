@@ -1,5 +1,5 @@
 'use strict';
-// Utilitários partilhados pelos hooks PreToolUse do HEIMDALL.
+// Utilitários partilhados pelos hooks PreToolUse do KF.
 // Convenção: exit 0 = permitir, exit 2 = bloquear (stderr é mostrado ao modelo).
 const fs = require('fs');
 const path = require('path');
