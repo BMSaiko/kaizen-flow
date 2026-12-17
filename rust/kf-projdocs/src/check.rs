@@ -185,7 +185,15 @@ fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
     let o = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["diff", "--relative", "--name-only", "-z", "--end-of-options", base, "--"])
+        .args([
+            "diff",
+            "--relative",
+            "--name-only",
+            "-z",
+            "--end-of-options",
+            base,
+            "--",
+        ])
         .output()
         .map_err(|e| format!("git: {e}"))?;
     if !o.status.success() {
@@ -221,7 +229,15 @@ fn touched_lines(root: &Path, base: &str, file: &str) -> Vec<(usize, usize)> {
     let Ok(o) = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["diff", "--relative", "-U0", "--end-of-options", base, "--", file])
+        .args([
+            "diff",
+            "--relative",
+            "-U0",
+            "--end-of-options",
+            base,
+            "--",
+            file,
+        ])
         .output()
     else {
         return Vec::new();
