@@ -99,8 +99,10 @@ fn pr_template(facts: &Facts, lingua: Lingua) -> String {
 
 fn feature_name(module: &str) -> String {
     let last = module.rsplit('/').next().unwrap_or(module);
-    last.rsplit_once('.')
-        .map_or_else(|| last.to_string(), |(s, _)| s.to_string())
+    match last.rsplit_once('.') {
+        Some((s, _)) if !s.is_empty() => s.to_string(),
+        _ => last.to_string(),
+    }
 }
 
 fn feature_map(facts: &Facts, lingua: Lingua) -> String {
@@ -113,10 +115,14 @@ fn feature_map(facts: &Facts, lingua: Lingua) -> String {
             .tests
             .as_ref()
             .map_or_else(|| "-".to_string(), |t| format!("`{t}`"));
+        let code = if m.is_dir {
+            format!("`{}/`", m.path)
+        } else {
+            format!("`{}`", m.path)
+        };
         out.push_str(&format!(
-            "| {} | wip | `{}` | {tests} | - | - | - | - |\n",
-            feature_name(&m.path),
-            m.path
+            "| {} | wip | {code} | {tests} | - | - | - | - |\n",
+            feature_name(&m.path)
         ));
     }
     out
@@ -262,6 +268,7 @@ mod tests {
             modules: vec![ModuleFact {
                 path: "src/login.rs".to_string(),
                 tests: Some("tests/login.rs".to_string()),
+                is_dir: false,
             }],
             branches: vec!["main".to_string()],
             commit_types: vec!["feat".to_string()],
@@ -304,6 +311,34 @@ mod tests {
         assert_eq!(table.rows[0].cells[1], "wip");
         assert_eq!(table.rows[0].cells[2], "`src/login.rs`");
         assert_eq!(table.rows[0].cells[3], "`tests/login.rs`");
+    }
+
+    #[test]
+    fn feature_map_cites_directories_with_a_trailing_slash() {
+        let mut f = facts();
+        f.modules = vec![ModuleFact {
+            path: "app".to_string(),
+            tests: None,
+            is_dir: true,
+        }];
+        let body = render("feature-map", &f, Lingua::En).unwrap();
+        let table = crate::featuremap::parse(&body).unwrap();
+        assert_eq!(table.rows[0].cells[2], "`app/`");
+        assert_eq!(table.rows[0].cells[0], "app");
+    }
+
+    #[test]
+    fn feature_name_falls_back_for_dot_directories() {
+        let mut f = facts();
+        f.modules = vec![ModuleFact {
+            path: ".storybook".to_string(),
+            tests: None,
+            is_dir: true,
+        }];
+        let body = render("feature-map", &f, Lingua::En).unwrap();
+        let table = crate::featuremap::parse(&body).unwrap();
+        assert_eq!(table.rows[0].cells[0], ".storybook");
+        assert_eq!(table.rows[0].cells[2], "`.storybook/`");
     }
 
     #[test]
