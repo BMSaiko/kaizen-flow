@@ -283,7 +283,7 @@ fn next_cwd(seg: &[String], current: &str, event_cwd: &str) -> String {
     if path.is_dir() {
         path.to_string_lossy().into_owned()
     } else {
-        event_cwd.to_string()
+        current.to_string()
     }
 }
 
