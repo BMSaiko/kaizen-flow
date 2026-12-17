@@ -1,0 +1,104 @@
+use kf_sp::cli::sp_validate;
+use std::path::{Path, PathBuf};
+
+const SP_BASE: &str = r#"---
+status: TODO
+created: 2026-10-18T00:00:00Z
+updated: 2026-10-18T00:00:00Z
+phase: SP
+slug: abc
+date: 2026-10-18
+project: atlas
+priority: P2
+modo: manual
+michi_modelo: default
+{EXTRA}---
+# Super Prompt - abc (2026-10-18)
+
+## 1. Role
+
+escrever
+
+## 2. Context
+
+contexto
+
+## 3. Objective (single sentence)
+
+objetivo
+
+## 4. Success criteria (verifiable)
+
+critério
+
+## 5. Constraints / invariants
+
+invariante
+
+## 6. Seams (public interfaces to test / change)
+
+{SEAMS}
+
+## 7. Steps (numbered, ordered)
+
+1. passo
+
+## 8. Done-when
+
+feito
+"#;
+
+fn setup(name: &str, config: Option<&str>) -> kf_test::env_guard::CentralRoot {
+    let d = kf_test::env_guard::CentralRoot::new(name);
+    std::fs::create_dir_all(d.join("atlas/TODO")).unwrap();
+    let code = d.join("code");
+    std::fs::create_dir_all(code.join("atlas")).unwrap();
+    if let Some(c) = config {
+        std::fs::write(code.join("atlas/kaizen.config.json"), c).unwrap();
+    }
+    std::env::set_var("SB_CODE_ROOT", &code);
+    d
+}
+
+fn sp(d: &Path, extra: &str, seams: &str) -> PathBuf {
+    let text = SP_BASE.replace("{EXTRA}", extra).replace("{SEAMS}", seams);
+    let p = d.join("atlas/TODO/abc.md");
+    std::fs::write(&p, text).unwrap();
+    p
+}
+
+#[test]
+fn padrao_project_without_docs_gets_warning() {
+    let d = setup("val_docs_warn", None);
+    let p = sp(&d, "", "rust/src/lib.rs");
+    let (_, err, rc) = sp_validate(&[p.to_str().unwrap().to_string()]);
+    assert_eq!(rc, 0, "{err}");
+    assert!(err.contains("aviso:") && err.contains("docs"), "{err}");
+}
+
+#[test]
+fn sp_with_docs_key_has_no_warning() {
+    let d = setup("val_docs_ok", None);
+    let p = sp(&d, "docs: [AGENTS.md]\n", "rust/src/lib.rs");
+    let (_, err, rc) = sp_validate(&[p.to_str().unwrap().to_string()]);
+    assert_eq!(rc, 0, "{err}");
+    assert!(!err.contains("docs"), "{err}");
+}
+
+#[test]
+fn feature_map_line_in_seams_satisfies_warning() {
+    let d = setup("val_docs_fm", None);
+    let p = sp(&d, "", "feature map: FM-1 (rust/src/lib.rs)");
+    let (_, err, rc) = sp_validate(&[p.to_str().unwrap().to_string()]);
+    assert_eq!(rc, 0, "{err}");
+    assert!(!err.contains("docs"), "{err}");
+}
+
+#[test]
+fn minimo_project_never_warns() {
+    let d = setup("val_docs_min", Some(r#"{"docs":{"nivel":"minimo"}}"#));
+    let p = sp(&d, "", "rust/src/lib.rs");
+    let (_, err, rc) = sp_validate(&[p.to_str().unwrap().to_string()]);
+    assert_eq!(rc, 0, "{err}");
+    assert!(!err.contains("docs"), "{err}");
+}

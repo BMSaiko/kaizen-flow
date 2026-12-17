@@ -35,9 +35,9 @@ pub const FOLDERS: [&str; 3] = ["TODO", "Doing", "Done"];
 
 /// Um SP lido: texto (com newlines universais), frontmatter e pasta de estado (se estiver numa).
 pub struct Sp<'a> {
-    texto: &'a str,
-    fm: Frontmatter,
-    folder: Option<&'a str>,
+    pub(crate) texto: &'a str,
+    pub(crate) fm: Frontmatter,
+    pub(crate) folder: Option<&'a str>,
 }
 
 impl<'a> Sp<'a> {
