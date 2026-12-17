@@ -106,21 +106,25 @@ pub fn run_exec(args: &[String]) -> (String, String, i32) {
     let code = home().join("Documents/code");
     let wt = home().join(format!("Documents/code-wt/bench-{}-{arm}", task.id));
     let repo = code.join(task.repo);
-    let _ = Command::new("git")
-        .args(["-C"])
-        .arg(&repo)
-        .args(["worktree", "remove", "--force"])
-        .arg(&wt)
-        .status();
-    let add = Command::new("git")
-        .arg("-C")
-        .arg(&repo)
-        .args(["worktree", "add", "--detach"])
-        .arg(&wt)
-        .arg(task.commit)
-        .status();
-    if !add.is_ok_and(|s| s.success()) {
-        return fail("cannot create worktree");
+    let _ = std::fs::remove_dir_all(&wt);
+    let _ = std::fs::create_dir_all(&wt);
+    let export = sh(
+        &repo,
+        &format!(
+            "git archive {} | tar -x -C '{}'",
+            task.commit,
+            wt.display()
+        ),
+    );
+    if export != 0 {
+        return fail("cannot export the pinned commit");
+    }
+    let init = sh(
+        &wt,
+        "git init -q && git add -A && git -c user.name=bench -c user.email=bench@localhost commit -q -m base",
+    );
+    if init != 0 {
+        return fail("cannot initialise the isolated repo");
     }
     if task.node_modules {
         let _ = std::os::unix::fs::symlink(repo.join("node_modules"), wt.join("node_modules"));

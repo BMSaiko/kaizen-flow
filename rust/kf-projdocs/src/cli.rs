@@ -115,7 +115,7 @@ pub fn run_for(args: &[String]) -> (String, String, i32) {
             if !inline {
                 return head;
             }
-            let body = read(&root, &p.path).unwrap_or_default();
+            let body = strip_read_order(&read(&root, &p.path).unwrap_or_default());
             let slice: Vec<&str> = body
                 .lines()
                 .skip(p.lines[0].saturating_sub(1))
@@ -126,6 +126,11 @@ pub fn run_for(args: &[String]) -> (String, String, i32) {
         .collect();
     let mut out: String = out;
     if inline {
+        out.insert_str(0, INLINE_HEADER);
+        if wants_sp(&query.task) {
+            out.push_str(SP_HEADER);
+            out.push_str(SP_SKELETON);
+        }
         let files = likely_files(&root, &query.task);
         if !files.is_empty() {
             out.push_str("Likely files (keyword hits in the code):\n");
@@ -135,6 +140,29 @@ pub fn run_for(args: &[String]) -> (String, String, i32) {
         }
     }
     (out, String::new(), 0)
+}
+
+const INLINE_HEADER: &str = "This brief is complete for the task: edit now; read a file only if it is listed under likely files or named by an error.\n\n";
+const SP_HEADER: &str = "\nSuper Prompt format (kf sp-validate rejects anything else): keep the frontmatter, all 8 numbered sections non-empty and a non-empty `## Decisões`; replace every <placeholder>; `gates` lists runnable commands.\n";
+const SP_SKELETON: &str = include_str!("templates/sp-skeleton.md");
+
+fn wants_sp(task: &str) -> bool {
+    let t = task.to_lowercase();
+    t.contains("super prompt") || t.split(|c: char| !c.is_alphanumeric()).any(|w| w == "sp")
+}
+
+fn strip_read_order(text: &str) -> String {
+    let mut skip = false;
+    let mut out: Vec<&str> = Vec::new();
+    for l in text.lines() {
+        if l.starts_with('#') {
+            skip = l.to_lowercase().contains("read order");
+        }
+        if !skip {
+            out.push(l);
+        }
+    }
+    out.join("\n")
 }
 
 const STOP: [&str; 14] = [
@@ -256,6 +284,20 @@ mod tests {
         )
         .unwrap();
         t
+    }
+
+    #[test]
+    fn strip_read_order_drops_only_that_section() {
+        let t = "# A\nkeep\n## Read order\n1. docs/x.md\n## Commands\nrun\n";
+        let o = strip_read_order(t);
+        assert!(o.contains("keep") && o.contains("run") && !o.contains("docs/x.md"));
+    }
+
+    #[test]
+    fn sp_tasks_get_the_skeleton() {
+        assert!(wants_sp("Write a Super Prompt in out/sp.md"));
+        assert!(wants_sp("draft an SP for it"));
+        assert!(!wants_sp("add a spec flag"));
     }
 
     #[test]
