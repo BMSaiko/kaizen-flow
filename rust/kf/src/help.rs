@@ -52,7 +52,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-autor", "sp", "Open a pane that writes or reviews an SP", "kf sp-autor SLUG"),
     e("sp-revisor", "sp", "Independent reviewer for an SP change", "kf sp-revisor --sp <SP.md> --achados <F> [--checklist codigo|ui|docs] [--esperar]"),
     e("dr-check", "sp", "Check that a Research Brief has sources", "kf dr-check FILE"),
-    e("plan-validate", "sp", "Validate a plan file and its gates", "kf plan-validate FILE [--gates]"),
+    e("plan-validate", "sp", "Validate a plan file (phases, Risks, Out of Scope, Cortes) and its gates", "kf plan-validate FILE [--gates]"),
     e("michi-checkpoint", "michi", "Save or restore a work checkpoint", "kf michi-checkpoint (save|restore) --slug S [--repo DIR]"),
     e("michi-handoff-auto", "michi", "Automatic handoff between michi sessions", "kf michi-handoff-auto"),
     e("phase-guard", "hook", "Hook that blocks work out of phase order", "kf phase-guard < event.json"),

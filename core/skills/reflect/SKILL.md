@@ -27,6 +27,8 @@ Consolidação antes da proposta de commit: ler as linhas de `## Reflect`, trata
 - **Quickfix**: ≤1 ficheiro, sem testes novos, aplicável em 1 `Edit`.
 - **Ambíguo** (nenhum dos anteriores, ou fronteiras duvidosas): backlog.
 
+Corte reposto: ler `## Cortes` do plano e perguntar «algum corte foi reposto?». Se sim, registar em `## Reflect` do SP `Falha de corte: <item> · reposto em <fase/ficheiro> · SP <slug>` e tratá-lo como gap (repetido ≥2 SPs = crítico).
+
 Routing (sem pergunta de fecho):
 
 - **Crítico ou quickfix → aplicar já**: patch direto ao ficheiro (cita ficheiro + entrada do CHANGELOG + linha em `## Reflect` do SP), sem pergunta extra; vale em manual e auto.
