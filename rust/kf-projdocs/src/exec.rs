@@ -110,11 +110,7 @@ pub fn run_exec(args: &[String]) -> (String, String, i32) {
     let _ = std::fs::create_dir_all(&wt);
     let export = sh(
         &repo,
-        &format!(
-            "git archive {} | tar -x -C '{}'",
-            task.commit,
-            wt.display()
-        ),
+        &format!("git archive {} | tar -x -C '{}'", task.commit, wt.display()),
     );
     if export != 0 {
         return fail("cannot export the pinned commit");
