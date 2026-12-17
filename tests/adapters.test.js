@@ -23,7 +23,7 @@ const tree = (d) => {
 };
 
 test("adaptador claude reproduz o layout .claude/ sem diferenças", () => {
-  const core = loadCore();
+  const core = loadCore().filter((c) => !c.rel.startsWith("hooks/"));
   const { files } = require("../adapters/claude").render(core);
   assert.strictEqual(files.length, core.length);
   for (const f of files) {

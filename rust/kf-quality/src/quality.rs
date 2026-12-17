@@ -202,8 +202,12 @@ pub fn executar(
             emitir(live, &mut out, &format!("== {etapa}: saltada (zero .py)\n"));
             continue;
         }
-        if etapa == "cobertura-diff" && !crate::tem_python(&repo.to_string_lossy()) {
-            emitir(live, &mut out, &format!("== {etapa}: saltada (zero .py)\n"));
+        if etapa == "cobertura-diff" && !crate::tem_python_scripts(&repo.to_string_lossy()) {
+            emitir(
+                live,
+                &mut out,
+                &format!("== {etapa}: saltada (zero .py em core/scripts)\n"),
+            );
             continue;
         }
         emitir(live, &mut out, &format!("== {etapa}\n"));

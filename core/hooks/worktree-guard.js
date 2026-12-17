@@ -5,7 +5,7 @@
 // `kf sb-worktree ensure <slug> --repo <repo>`.
 // Exceções (worktree-excecoes.json, globs relativos ao repo): notas periódicas, INDEX, COMMIT_*.md.
 // «Só criar» (CREATE_ONLY): SP novo em sp/TODO — Write de ficheiro inexistente, Write/Edit enquanto não está no git (sub-agente sp-autor preenche), ou commit com status A; SP já no git nunca.
-// Leitura livre. Recuperação: HEIMDALL_WORKTREE_GUARD=off. Fora de repos geridos, ou erro interno: permite.
+// Leitura livre. Recuperação: KF_WORKTREE_GUARD=off. Fora de repos geridos, ou erro interno: permite.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -169,16 +169,16 @@ function block(what, repo, file, unresolved) {
   const slug = file ? slugOf(file) : '<slug>';
   const map = file ? ` --map "${path.resolve(repo, file)}"` : '';
   process.stderr.write(
-    `HEIMDALL worktree-guard: bloqueado — ${what} está no checkout principal de ${repo}. ` +
+    `KF worktree-guard: bloqueado — ${what} está no checkout principal de ${repo}. ` +
       (unresolved ? 'Variável de shell não resolvida: usa o caminho literal (ex.: git -C "<worktree>" merge ...). ' : '') +
       `Cria a worktree: kf sb-worktree ensure ${slug}${map} --repo "${repo}" (imprime o caminho na worktree) e trabalha lá. ` +
-      `Recuperação: HEIMDALL_WORKTREE_GUARD=off.\n`
+      `Recuperação: KF_WORKTREE_GUARD=off.\n`
   );
   process.exit(2);
 }
 
 try {
-  if (process.env.HEIMDALL_WORKTREE_GUARD === 'off') process.exit(0);
+  if (process.env.KF_WORKTREE_GUARD === 'off') process.exit(0);
   const input = readInput();
   const ti = input.tool_input || {};
   const cwd = input.cwd || process.cwd();

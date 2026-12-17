@@ -33,6 +33,8 @@ jobs:
       - name: kf (binário Rust, usado pelo dispatcher e pelos gates)
         if: runner.os != 'Windows'
         run: cargo build --release --manifest-path rust/Cargo.toml
+      - name: pytest (testes Python do kf-testrun)
+        run: python3 -m pip install --user pytest pytest-cov
       - run: node bin/kaizen.js audit .
       - run: npm test
         env:
