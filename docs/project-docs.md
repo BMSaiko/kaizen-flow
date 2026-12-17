@@ -1,0 +1,85 @@
+# Project docs standard
+
+`kf docs-spec` defines which docs a project carries, by level and by project kind. The table below is the single source of truth: it lives in `rust/kf-projdocs/src/spec.rs` and a test fails if this page drifts from it.
+
+## Levels
+
+Levels nest: `minimo` ⊂ `padrao` ⊂ `completo`. Each level adds docs and never removes one.
+
+| Level | Adds | Pick it when |
+|---|---|---|
+| `minimo` | `AGENTS.md` (4 KiB at most), `CLAUDE.md` with `@AGENTS.md`, gates in `kaizen.config.json`, PR template | scripts, spikes, experiments, one-person tools |
+| `padrao` | feature map, ADRs, scope, development, git workflow, glossary, CI | any project with more than one feature or more than one contributor (the default) |
+| `completo` | requirements, architecture, decisions, risks, metrics, threat model, roadmap, diagrams | products with users, data or money at stake, or long-lived systems |
+
+Choose the lowest level whose docs you will keep current. An outdated doc costs more than a missing one.
+
+## Stable ids
+
+Ids are stable. Renaming one breaks the generators, the checkers and the skills that route by id. Adding an id is fine.
+
+<!-- docs-spec:begin -->
+| Id | Path | Level | Limit | Required sections |
+|---|---|---|---|---|
+| `agents` | `AGENTS.md` | minimo | 4096 B | Read order, Hard rules, Commands |
+| `claude` | `CLAUDE.md` | minimo | 1024 B | @AGENTS.md |
+| `config` | `kaizen.config.json` | minimo | - | test.cmd, docs |
+| `pr-template` | `.github/pull_request_template.md` | minimo | 2048 B | Done, Decisions, Proof |
+| `feature-map` | `docs/feature-map.md` | padrao | - | Feature, Status, Code, Tests, API, Data, Events, SP |
+| `adr` | `docs/adr/README.md` | padrao | - | Template, 0001 Stack, Status, Review trigger |
+| `scope` | `docs/scope.md` | padrao | - | In, Out, Exit criteria |
+| `development` | `docs/development.md` | padrao | - | Setup, Test, Gates |
+| `git-workflow` | `docs/git-workflow.md` | padrao | - | Branches, Commits, Pull requests |
+| `glossary` | `docs/glossary.md` | padrao | - | Terms |
+| `ci` | `.github/workflows/ci.yml` | padrao | - | gates |
+| `requirements` | `docs/requirements.md` | completo | - | Functional, Non-functional |
+| `architecture` | `docs/architecture.md` | completo | - | Overview, Components, Data flow |
+| `decisions` | `docs/decisions.md` | completo | - | Decision, Evidence, Date |
+| `risks` | `docs/risks.md` | completo | - | Risk, Trigger, Mitigation |
+| `metrics` | `docs/metrics.md` | completo | - | Metric, Owner, Target |
+| `threat-model` | `docs/threat-model.md` | completo | - | Assets, Threats, Mitigations |
+| `roadmap` | `docs/roadmap.md` | completo | - | Now, Next, Later |
+| `diagrams` | `docs/diagrams/README.md` | completo | - | Index |
+<!-- docs-spec:end -->
+
+The `Limit` column is a hard cap in bytes. `Required sections` are headings, or table columns for `feature-map`. The `generator` field of each entry (same as the id) names the generator that scaffolds it.
+
+## Project kinds
+
+`kf docs-spec --detect <repo>` returns the kind and the code roots, reading file names only (`git ls-files` inside a git repo, a bounded walk otherwise).
+
+| Kind | Markers |
+|---|---|
+| `rust` | `Cargo.toml` |
+| `node` | `package.json` |
+| `python` | `pyproject.toml`, `setup.py`, `requirements.txt` |
+| `java` | `pom.xml`, `build.gradle`, `build.gradle.kts` |
+| `other` | none of the above |
+
+With several kinds present, the one with the most source files wins; a tie goes to the order rust, java, python, node. Code roots are the directories holding the winning kind's markers, with nested ones folded into the outer root.
+
+## Commands
+
+```bash
+kf docs-spec --json                       # every doc, all levels
+kf docs-spec --json --nivel minimo        # docs of one level
+kf docs-spec --markdown --nivel padrao    # the table above for a level
+kf docs-spec --detect path/to/repo --json # kind and code roots
+kf config docs --repo . --json            # effective docs settings
+```
+
+## Configuration
+
+`kaizen.config.json` accepts an optional `docs` object.
+
+```json
+{ "docs": { "nivel": "padrao", "lingua": "pt", "ignorar": ["diagrams"] } }
+```
+
+| Key | Default | Values |
+|---|---|---|
+| `nivel` | `padrao` | `minimo`, `padrao`, `completo` |
+| `lingua` | `pt` | `pt`, `en` |
+| `ignorar` | `[]` | doc ids to skip |
+
+An invalid value stops with a one-line error naming the key (`kf config docs` exits 2).

@@ -1,0 +1,162 @@
+pub mod detect;
+pub mod spec;
+
+use detect::detect;
+use serde_json::json;
+use spec::{markdown, table, Nivel};
+use std::path::Path;
+
+const USAGE: &str = "usage: kf docs-spec [--json] [--nivel minimo|padrao|completo] | --markdown [--nivel N] | --detect <repo> [--json]\n";
+
+fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+}
+
+fn fail(msg: &str) -> (String, String, i32) {
+    (String::new(), format!("kf docs-spec: {msg}\n{USAGE}"), 2)
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let nivel = match option(args, "--nivel") {
+        None => Nivel::Completo,
+        Some(v) => match Nivel::parse(v) {
+            Some(n) => n,
+            None => return fail(&format!("invalid --nivel {v:?} (minimo|padrao|completo)")),
+        },
+    };
+    if args.iter().any(|a| a == "--detect") {
+        let Some(repo) = option(args, "--detect").filter(|r| !r.starts_with("--")) else {
+            return fail("--detect needs a repo path");
+        };
+        let root = Path::new(repo);
+        if !root.is_dir() {
+            return fail(&format!("not a directory: {repo}"));
+        }
+        let d = detect(root);
+        let out = if args.iter().any(|a| a == "--json") {
+            format!(
+                "{}\n",
+                json!({"v": 1, "kind": d.kind, "code_roots": d.code_roots})
+            )
+        } else {
+            format!("{} {}\n", d.kind.name(), d.code_roots.join(","))
+        };
+        return (out, String::new(), 0);
+    }
+    if args.iter().any(|a| a == "--markdown") {
+        return (markdown(nivel), String::new(), 0);
+    }
+    let docs = table(nivel);
+    let out = if args.iter().any(|a| a == "--json") {
+        format!("{}\n", json!({"v": 1, "nivel": nivel, "docs": docs}))
+    } else {
+        docs.iter()
+            .map(|s| format!("{}\t{}\t{}\n", s.id, s.path, s.nivel.name()))
+            .collect()
+    };
+    (out, String::new(), 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn a(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn fixture(name: &str) -> String {
+        format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))
+    }
+
+    #[test]
+    fn json_lists_docs_of_the_level() {
+        let (out, _, rc) = run(&a(&["--json", "--nivel", "minimo"]));
+        assert_eq!(rc, 0);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["nivel"], "minimo");
+        let docs = v["docs"].as_array().unwrap();
+        assert_eq!(docs.len(), table(Nivel::Minimo).len());
+        let agents = &docs[0];
+        assert_eq!(agents["id"], "agents");
+        assert_eq!(agents["path"], "AGENTS.md");
+        assert_eq!(agents["max_bytes"], 4096);
+        assert_eq!(agents["generator"], "agents");
+        assert!(!agents["sections"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn default_level_is_the_whole_table() {
+        let (out, _, _) = run(&a(&["--json"]));
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["docs"].as_array().unwrap().len(), spec::TABLE.len());
+    }
+
+    #[test]
+    fn detect_json_reports_kind_and_roots() {
+        for (name, kind) in [
+            ("rust", "rust"),
+            ("node", "node"),
+            ("python", "python"),
+            ("java", "java"),
+            ("other", "other"),
+        ] {
+            let (out, _, rc) = run(&a(&["--detect", &fixture(name), "--json"]));
+            assert_eq!(rc, 0, "{name}");
+            let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+            assert_eq!(v["kind"], kind, "{name}");
+        }
+    }
+
+    #[test]
+    fn errors_are_clear() {
+        assert_eq!(run(&a(&["--nivel", "x"])).2, 2);
+        assert!(run(&a(&["--nivel", "x"])).1.contains("invalid --nivel"));
+        assert_eq!(run(&a(&["--detect"])).2, 2);
+        assert_eq!(run(&a(&["--detect", "/nonexistent-kf-projdocs"])).2, 2);
+    }
+
+    #[test]
+    fn plain_output_is_tab_separated() {
+        let (out, _, rc) = run(&a(&["--nivel", "minimo"]));
+        assert_eq!(rc, 0);
+        assert!(out.starts_with("agents\tAGENTS.md\tminimo\n"));
+    }
+}
+
+#[cfg(test)]
+mod consistency {
+    use super::*;
+
+    const BEGIN: &str = "<!-- docs-spec:begin -->";
+    const END: &str = "<!-- docs-spec:end -->";
+
+    fn document() -> String {
+        std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/project-docs.md"),
+        )
+        .expect("docs/project-docs.md")
+    }
+
+    #[test]
+    fn project_docs_table_matches_the_spec() {
+        let doc = document();
+        let start = doc.find(BEGIN).expect("begin marker") + BEGIN.len();
+        let end = doc.find(END).expect("end marker");
+        assert_eq!(doc[start..end].trim(), markdown(Nivel::Completo).trim());
+    }
+
+    #[test]
+    fn project_docs_names_every_level_and_id() {
+        let doc = document();
+        for n in Nivel::ALL {
+            assert!(doc.contains(n.name()), "{}", n.name());
+        }
+        for s in spec::TABLE {
+            assert!(doc.contains(&format!("`{}`", s.id)), "{}", s.id);
+        }
+    }
+}

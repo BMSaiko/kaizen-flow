@@ -1,0 +1,13 @@
+[package]
+name = "kf-projdocs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+
+[dev-dependencies]
+kf-config = { path = "../kf-config" }
+tempfile = "3"
