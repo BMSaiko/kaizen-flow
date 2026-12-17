@@ -303,7 +303,12 @@ fn expand_vars(target: &str, vars: &std::collections::HashMap<String, String>) -
     out
 }
 
-fn next_cwd(seg: &[String], current: &str, event_cwd: &str, vars: &std::collections::HashMap<String, String>) -> String {
+fn next_cwd(
+    seg: &[String],
+    current: &str,
+    event_cwd: &str,
+    vars: &std::collections::HashMap<String, String>,
+) -> String {
     let Some(target) = cd_target(seg) else {
         return event_cwd.to_string();
     };
@@ -347,7 +352,11 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
             if let Some((name, value)) = seg[0].split_once('=') {
                 if !name.is_empty()
                     && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                    && !name.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true)
+                    && !name
+                        .chars()
+                        .next()
+                        .map(|c| c.is_ascii_digit())
+                        .unwrap_or(true)
                 {
                     vars.insert(name.to_string(), value.to_string());
                 }

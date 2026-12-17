@@ -196,17 +196,21 @@ fn cd_with_variable_target_keeps_last_resolved_cwd() {
     assert_eq!(
         check(
             &vault,
-            &format!("cd {} && WT=$(pwd) && cd $WT && git commit -m x", plain.display())
+            &format!(
+                "cd {} && WT=$(pwd) && cd $WT && git commit -m x",
+                plain.display()
+            )
         ),
         None
     );
-    assert!(
-        check(
-            &plain,
-            &format!("cd {} && WT=$(pwd) && cd $WT && git commit -m x", vault.display())
+    assert!(check(
+        &plain,
+        &format!(
+            "cd {} && WT=$(pwd) && cd $WT && git commit -m x",
+            vault.display()
         )
-        .is_some()
-    );
+    )
+    .is_some());
 }
 
 #[test]
@@ -217,17 +221,14 @@ fn missing_dir_after_resolved_cd_keeps_last_cwd_not_event_cwd() {
     assert_eq!(
         check(
             &vault,
-            &format!("cd {} && cd /inexistente-kf && git commit -m x", plain.display())
+            &format!(
+                "cd {} && cd /inexistente-kf && git commit -m x",
+                plain.display()
+            )
         ),
         None
     );
-    assert!(
-        check(
-            &vault,
-            "cd /inexistente-kf && git commit -m x"
-        )
-        .is_some()
-    );
+    assert!(check(&vault, "cd /inexistente-kf && git commit -m x").is_some());
 }
 
 #[test]
@@ -242,13 +243,11 @@ fn cd_with_chain_assigned_variable_resolves_target() {
         ),
         None
     );
-    assert!(
-        check(
-            &vault,
-            &format!("WT={} && cd $OTHER && git commit -m x", plain.display())
-        )
-        .is_some()
-    );
+    assert!(check(
+        &vault,
+        &format!("WT={} && cd $OTHER && git commit -m x", plain.display())
+    )
+    .is_some());
 }
 
 #[test]
