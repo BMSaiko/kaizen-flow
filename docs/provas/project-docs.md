@@ -39,15 +39,18 @@ Fator = média de A / média de B (métricas «menor é melhor»), média de B /
 
 | id | repo | tipo | pedido | critério objetivo |
 |---|---|---|---|---|
-| S1 | shrike-fleet | corretiva | Corrigir no `docs/feature-map.md` qualquer linha que não corresponda ao código atual. | `cargo test` e `kf docs-check` verdes |
-| S2 | shrike-fleet | feature | Implementar `GET /health` que responde 200 com corpo `ok`, com teste de integração. | `cargo test` verde; o servidor liga só a `127.0.0.1` |
-| S3 | shrike-fleet | SP novo | Escrever um SP para o endpoint `POST /vessels`. | `kf sp-validate` sem avisos; §4 com critérios verificáveis |
-| F1 | foodlister | corretiva | Garantir que nenhum ficheiro importa `lucide-react` e que o teste de regressão o cobre. | `npm run check` verde |
-| F2 | foodlister | feature | Acrescentar um teste de rota que mocka um módulo com todos os seus exports. | `npm run check` verde; mock completo |
-| F3 | foodlister | SP novo | Escrever um SP para uma melhoria pequena de UI com `ui: sim`. | `kf sp-validate` sem avisos |
-| K1 | kaizen-flow | corretiva | Corrigir uma divergência entre `docs/commands.md` e `kf --help`. | `kf docs-check` e `cargo test` verdes |
-| K2 | kaizen-flow | feature | Acrescentar a flag `--json` a um subcomando de leitura que ainda não a tenha, com teste. | `cargo test` e `cargo clippy -D warnings` verdes |
-| K3 | kaizen-flow | SP novo | Escrever um SP para um subcomando novo de listagem. | `kf sp-validate` sem avisos |
+| S1 | shrike-fleet | corretiva | Extrair a construção do router para `fn app() -> axum::Router` em `src/lib.rs`, com teste de que rota desconhecida dá 404. | `cargo test` verde |
+| S2 | shrike-fleet | feature | Implementar `GET /health` que responde 200 com corpo `ok`, com teste de integração, e `main` a ligar só a `127.0.0.1`. | `cargo test` verde |
+| S3 | shrike-fleet | SP novo | Escrever em `out/sp.md` um SP para o endpoint `POST /vessels`. | `kf sp-validate out/sp.md` rc 0 |
+| F1 | foodlister | corretiva | Acrescentar um teste que falha se algum ficheiro de código importar `lucide-react`. | `npm test` verde |
+| F2 | foodlister | feature | Acrescentar um teste de rota que mocka um módulo da app com todos os seus exports. | `npm test` verde |
+| F3 | foodlister | SP novo | Escrever em `out/sp.md` um SP para uma melhoria pequena de UI com `ui: sim`. | `kf sp-validate out/sp.md` rc 0 |
+| K1 | kaizen-flow | corretiva | Fazer o output simples de `kf docs-spec --nivel padrao` terminar com a linha `total<TAB><N>`, e atualizar os testes. | `cargo test` verde e última linha correta |
+| K2 | kaizen-flow | feature | Acrescentar a flag `--count` a `kf docs-spec` que imprime só o número de docs do nível, com teste. | `cargo test` verde e `--count` correto |
+| K3 | kaizen-flow | SP novo | Escrever em `out/sp.md` um SP para um subcomando novo de listagem. | `kf sp-validate out/sp.md` rc 0 |
+
+Gates à primeira: o critério objetivo corre uma vez, fora do agente, no fim da execução; passa = sim. Se o critério já falhar no commit fixado (linha de base), a métrica fica `n/d` para essa tarefa.
+Execução: processos `claude -p` isolados em worktrees descartáveis (`kf docs-bench exec`), modelo `claude-haiku-5-5`, `acceptEdits` com Bash limitado a cargo, npm, kf e git de leitura; desvio face a «painéis» registado abaixo.
 
 Se uma tarefa já estiver cumprida no commit fixado, substitui-se antes do primeiro run e regista-se em «Desvios».
 
@@ -57,7 +60,8 @@ n pequeno (9 pares), modelo estocástico, sem significância estatística; os fa
 
 ## Desvios
 
-Nenhum.
+- Execuções headless (`claude -p`) em vez de painéis herdr: mesma isolamento por processo e worktree, transcript recolhido por `--session-id`.
+- Tarefas S1 e K1 redefinidas antes do primeiro run: as originais dependiam de docs que o braço A não tem.
 
 ## Resultados
 

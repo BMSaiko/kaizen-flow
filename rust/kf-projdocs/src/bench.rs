@@ -129,6 +129,7 @@ pub fn run_bench(args: &[String]) -> (String, String, i32) {
     match args.first().map(String::as_str) {
         Some("run") => run_one(&args[1..]),
         Some("compare") => run_compare(&args[1..]),
+        Some("exec") => crate::exec::run_exec(&args[1..]),
         _ => fail("expected the subcommand run or compare"),
     }
 }

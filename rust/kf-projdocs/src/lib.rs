@@ -2,6 +2,7 @@ pub mod bench;
 pub mod check;
 pub mod cli;
 pub mod detect;
+pub mod exec;
 pub mod facts;
 pub mod featuremap;
 pub mod gen;
