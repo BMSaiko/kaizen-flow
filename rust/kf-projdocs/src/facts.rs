@@ -437,7 +437,10 @@ mod tests {
                 "package.json",
                 &format!("{{\"dependencies\": {{\"{dep}\": \"1.0.0\"}}}}"),
             );
-            assert!(detect_facts(t.path(), crate::spec::Nivel::Padrao).ui, "{dep}");
+            assert!(
+                detect_facts(t.path(), crate::spec::Nivel::Padrao).ui,
+                "{dep}"
+            );
         }
     }
 

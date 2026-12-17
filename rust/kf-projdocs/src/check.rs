@@ -829,6 +829,12 @@ pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
         .filter(|s| !ignored(&ignorar, s.path))
         .filter(|s| opts.only.as_deref().is_none_or(|o| o == s.id))
         .filter(|s| s.id != "deny" || detection.kind == ProjectKind::Rust)
+        .filter(|s| {
+            s.id != "design"
+                || opts.force_doc.as_deref() == Some("design")
+                || crate::facts::has_ui(root, &files)
+                || root.join(s.path).exists()
+        })
         .collect();
     let mut findings = Vec::new();
     let mut map_spec: Option<&DocSpec> = None;

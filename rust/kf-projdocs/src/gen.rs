@@ -358,7 +358,8 @@ pub fn run_docs_init(args: &[String]) -> (String, String, i32) {
             skip = false;
         } else if a == "--nivel" || a == "--only" || a == "--lingua" {
             skip = true;
-        } else if a.starts_with("--") && !["--dry-run", "--json", "--design"].contains(&a.as_str()) {
+        } else if a.starts_with("--") && !["--dry-run", "--json", "--design"].contains(&a.as_str())
+        {
             return fail(&format!("unknown flag {a}"));
         }
     }
@@ -668,6 +669,48 @@ mod tests {
         ]));
         assert_eq!(rc, 0, "{err}");
         assert!(out.contains("create docs/DESIGN.md"), "{out}");
+    }
+
+    #[test]
+    fn design_doc_is_checked_when_ui_or_present() {
+        let t = node_ui_repo();
+        let r = t.path();
+        let (_, err, rc) = run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
+        assert_eq!(rc, 0, "{err}");
+        let opts = || crate::check::Options {
+            nivel: Some(Nivel::Padrao),
+            ..Default::default()
+        };
+        let rep = crate::check::check(r, &opts()).unwrap();
+        let errs = errors_of(&rep);
+        assert!(errs.is_empty(), "{errs:?}");
+        let text = fs::read_to_string(r.join("docs/DESIGN.md")).unwrap();
+        write(
+            r,
+            "docs/DESIGN.md",
+            &text.replace("## Accessibility", "## Access"),
+        );
+        let rep = crate::check::check(r, &opts()).unwrap();
+        let errs = errors_of(&rep);
+        assert!(
+            errs.iter().any(|e| e.contains("\"Accessibility\"")),
+            "{errs:?}"
+        );
+        let t2 = rust_repo();
+        let r2 = t2.path();
+        let rep = crate::check::check(r2, &opts()).unwrap();
+        assert!(
+            rep.findings.iter().all(|f| f.doc != "docs/DESIGN.md"),
+            "{:?}",
+            errors_of(&rep)
+        );
+        write(r2, "docs/DESIGN.md", "# Design\n## Principles\nx\n");
+        let rep = crate::check::check(r2, &opts()).unwrap();
+        let errs = errors_of(&rep);
+        assert!(
+            errs.iter().any(|e| e.contains("\"Design system\"")),
+            "{errs:?}"
+        );
     }
 
     fn copy_fixture(name: &str) -> tempfile::TempDir {
