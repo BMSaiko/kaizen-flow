@@ -126,6 +126,45 @@ fn git_ramos(repo: &str) -> String {
         .unwrap_or_default()
 }
 
+fn kf_bin() -> String {
+    std::env::var("KF_BIN")
+        .ok()
+        .filter(|b| !b.is_empty())
+        .unwrap_or_else(|| "kf".into())
+}
+
+/// Linha curta do `kf docs-check --changed <base> --json` para a secção Prova;
+/// spawn error, rc fora de 0/1 ou json inválido dão «Docs-check: pending» sem falhar.
+pub fn docs_check_resumo(repo: &str, base: &str) -> String {
+    let out = match Command::new(kf_bin())
+        .args(["docs-check", "--changed", base, "--json"])
+        .current_dir(repo)
+        .output()
+    {
+        Ok(o) => o,
+        Err(_) => return "Docs-check: pending".into(),
+    };
+    match out.status.code() {
+        Some(0) | Some(1) => {}
+        _ => return "Docs-check: pending".into(),
+    }
+    let v: Value = match serde_json::from_slice(&out.stdout) {
+        Ok(v) => v,
+        Err(_) => return "Docs-check: pending".into(),
+    };
+    let Some(e) = v.get("errors").and_then(Value::as_u64) else {
+        return "Docs-check: pending".into();
+    };
+    let Some(w) = v.get("warnings").and_then(Value::as_u64) else {
+        return "Docs-check: pending".into();
+    };
+    if e == 0 && w == 0 {
+        "Docs-check: limpo".into()
+    } else {
+        format!("Docs-check: {e} erros, {w} avisos")
+    }
+}
+
 /// `(base, candidatos)`: ramos remotos main/master/dev; base só se houver exatamente um.
 pub fn base_de(saida: &str) -> (Option<String>, Vec<String>) {
     let nomes: BTreeSet<&str> = saida
@@ -244,6 +283,7 @@ pub fn corpo(
     auditoria: Option<&str>,
     pacote: &str,
     url_base: &str,
+    docs: &str,
 ) -> Result<(String, bool), String> {
     let mut feito = {
         let o = seccao(sp, &["3. Objective", "Objective"]);
@@ -263,6 +303,7 @@ pub fn corpo(
         .unwrap_or_else(|| "Nada em aberto.".into());
     let mut partes = vec![seccao(sp, &["Prova de done", "Prova"])];
     partes.extend(provas_e_gates(sp));
+    partes.push(docs.to_string());
     if let Some(a) = auditoria {
         let a = strip(a);
         partes.push(format!(
@@ -407,21 +448,26 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return erro(e),
     };
     let repo = a.get("repo").unwrap_or(".");
+    let (base, cand) = match a.get("base") {
+        Some(b) => (Some(b.to_string()), vec![b.to_string()]),
+        None => base_de(&git_ramos(repo)),
+    };
+    let docs = match &base {
+        Some(b) => docs_check_resumo(repo, b),
+        None => "Docs-check: pending".into(),
+    };
     let (texto, completo) = match corpo(
         &sp,
         &review,
         pent.as_deref(),
         a.get("pacote").unwrap_or(""),
         a.get("url-base").unwrap_or(""),
+        &docs,
     ) {
         Ok(x) => x,
         Err(e) => return erro(e),
     };
     let out = format!("{texto}\n");
-    let (base, cand) = match a.get("base") {
-        Some(b) => (Some(b.to_string()), vec![b.to_string()]),
-        None => base_de(&git_ramos(repo)),
-    };
     let mut err = format!(
         "Base: {}\n",
         base.clone()
@@ -520,12 +566,27 @@ mod tests {
     #[test]
     fn corpo_completo_sem_atribuicao() {
         let r: Value = serde_json::json!({"veredicto": "APROVADO", "iteracao": 2});
-        let (t, ok) = corpo(&format!("{SP}\nCo-Authored-By: bot\n"), &r, None, "", "").unwrap();
+        let (t, ok) = corpo(
+            &format!("{SP}\nCo-Authored-By: bot\n"),
+            &r,
+            None,
+            "",
+            "",
+            "",
+        )
+        .unwrap();
         assert!(
             ok && t.contains("Review: APROVADO ao fim de 2 iteração(ões)")
                 && !t.contains("Co-Authored")
         );
         assert!(t.contains("## O que ficou por fazer\nNada em aberto."));
+    }
+
+    #[test]
+    fn corpo_inclui_docs_check_na_prova() {
+        let r: Value = serde_json::json!({});
+        let (t, _) = corpo(SP, &r, None, "", "", "Docs-check: 1 erros, 0 avisos").unwrap();
+        assert!(t.contains("Docs-check: 1 erros, 0 avisos"), "{t}");
     }
 
     #[test]

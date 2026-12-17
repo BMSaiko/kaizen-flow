@@ -1,4 +1,6 @@
-use crate::push_guard::{base_branch, gate_commands, git_out, repo_info, seal_path};
+use crate::push_guard::{
+    base_branch, docs_check_cmd, gate_commands, git_out, repo_info, seal_path,
+};
 use std::process::Command;
 
 struct GateTmp(std::path::PathBuf);
@@ -66,7 +68,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             1,
         );
     }
-    let commands = gate_commands(&info.toplevel);
+    let mut commands = gate_commands(&info.toplevel);
+    if let Some(cmd) = docs_check_cmd(&info.toplevel) {
+        commands.push(cmd);
+    }
     if commands.is_empty() {
         return (
             String::new(),

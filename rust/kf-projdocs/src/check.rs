@@ -24,6 +24,7 @@ pub enum Kind {
     Unmapped,
     BrokenLink,
     Pending,
+    DepNoAdr,
 }
 
 impl Kind {
@@ -35,6 +36,7 @@ impl Kind {
             Kind::Unmapped => "unmapped",
             Kind::BrokenLink => "broken-link",
             Kind::Pending => "pending",
+            Kind::DepNoAdr => "dep-no-adr",
         }
     }
 }
@@ -601,6 +603,164 @@ fn cited_rows(map: &Table, module: &str) -> Vec<usize> {
         .collect()
 }
 
+const MANIFESTS: [&str; 3] = ["Cargo.toml", "package.json", "pyproject.toml"];
+
+fn manifest_name(path: &str) -> Option<&'static str> {
+    let base = path.rsplit('/').next().unwrap_or(path);
+    MANIFESTS.iter().copied().find(|m| *m == base)
+}
+
+fn cargo_deps(text: &str) -> BTreeSet<String> {
+    let mut deps = BTreeSet::new();
+    let mut in_deps = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            let sec = t.trim_start_matches('[').trim_end_matches(']');
+            in_deps = sec.contains("dependencies");
+            continue;
+        }
+        if t.is_empty() || t.starts_with('#') || !in_deps {
+            continue;
+        }
+        if let Some((k, _)) = t.split_once('=') {
+            let k = k.trim().trim_matches('"');
+            if !k.is_empty() {
+                deps.insert(k.to_string());
+            }
+        }
+    }
+    deps
+}
+
+fn quoted_keys(block: &str, deps: &mut BTreeSet<String>) {
+    let parts: Vec<&str> = block.split('"').collect();
+    for (i, part) in parts.iter().enumerate() {
+        if i % 2 == 1
+            && parts
+                .get(i + 1)
+                .is_some_and(|n| n.trim_start().starts_with(':'))
+            && !part.is_empty()
+        {
+            deps.insert(part.to_string());
+        }
+    }
+}
+
+fn json_deps(text: &str) -> BTreeSet<String> {
+    let mut deps = BTreeSet::new();
+    for key in [
+        "dependencies",
+        "devDependencies",
+        "peerDependencies",
+        "optionalDependencies",
+    ] {
+        let needle = format!("\"{key}\"");
+        let mut rest = text;
+        while let Some(i) = rest.find(&needle) {
+            let after = &rest[i + needle.len()..];
+            let Some(brace) = after.find('{') else { break };
+            let after = &after[brace..];
+            let Some(end) = after.find('}') else { break };
+            quoted_keys(&after[..end], &mut deps);
+            rest = &after[end..];
+        }
+    }
+    deps
+}
+
+fn collect_py(s: &str, deps: &mut BTreeSet<String>) {
+    for (i, part) in s.split('"').enumerate() {
+        if i % 2 != 1 {
+            continue;
+        }
+        let name: String = part
+            .chars()
+            .take_while(|c| {
+                !matches!(
+                    c,
+                    '[' | ']' | '=' | '!' | '<' | '>' | '~' | ';' | ' ' | '(' | ')' | ','
+                )
+            })
+            .collect();
+        if !name.is_empty() {
+            deps.insert(name);
+        }
+    }
+}
+
+fn python_deps(text: &str) -> BTreeSet<String> {
+    let mut deps = BTreeSet::new();
+    let mut in_deps = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('#') {
+            continue;
+        }
+        if !in_deps {
+            if t.starts_with('[') && t.contains("dependencies") {
+                in_deps = true;
+            } else if (t.starts_with("dependencies") || t.starts_with("optional-dependencies"))
+                && t.contains('=')
+            {
+                in_deps = true;
+                if let Some(arr) = t.split_once('[').map(|x| x.1) {
+                    let body = arr.split_once(']').map(|x| x.0).unwrap_or(arr);
+                    collect_py(body, &mut deps);
+                    if arr.contains(']') {
+                        in_deps = false;
+                    }
+                }
+            }
+            continue;
+        }
+        if t.starts_with('[') || t.starts_with(']') {
+            in_deps = false;
+            continue;
+        }
+        collect_py(t, &mut deps);
+    }
+    deps
+}
+
+fn deps_of(manifest: &str, text: &str) -> BTreeSet<String> {
+    match manifest {
+        "Cargo.toml" => cargo_deps(text),
+        "package.json" => json_deps(text),
+        _ => python_deps(text),
+    }
+}
+
+fn adr_mentions(root: &Path, dep: &str) -> bool {
+    let dir = root.join("docs").join("adr");
+    let Ok(rd) = std::fs::read_dir(&dir) else {
+        return false;
+    };
+    let dep = dep.to_lowercase();
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_file() {
+            if let Ok(t) = std::fs::read_to_string(&p) {
+                if t.to_lowercase().contains(&dep) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn git_show(root: &Path, base: &str, file: &str) -> Option<String> {
+    Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["show", &format!("{base}:{file}")])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
 pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
     let config = kf_config::ler(root);
     let settings = kf_config::docs_settings(&config)?;
@@ -745,6 +905,40 @@ pub fn check(root: &Path, opts: &Options) -> Result<Report, String> {
             }
         }
     }
+    if nivel == Nivel::Completo && specs.iter().any(|s| s.id == "adr") {
+        if let (Some(t), Some(base)) = (&touched, opts.changed.as_deref()) {
+            for f in &files {
+                let Some(m) = manifest_name(f) else {
+                    continue;
+                };
+                if !t.iter().any(|x| x == f) {
+                    continue;
+                }
+                let Ok(cur) = std::fs::read_to_string(root.join(f)) else {
+                    continue;
+                };
+                let Some(base_text) = git_show(root, base, f) else {
+                    continue;
+                };
+                let new: BTreeSet<String> = deps_of(m, &cur)
+                    .difference(&deps_of(m, &base_text))
+                    .cloned()
+                    .collect();
+                for dep in new {
+                    if !adr_mentions(root, &dep) {
+                        findings.push(finding(
+                            Kind::DepNoAdr,
+                            Severity::Warn,
+                            "docs/adr/README.md",
+                            1,
+                            format!("new dependency {dep} has no ADR"),
+                            format!("add an ADR citing `{dep}`"),
+                        ));
+                    }
+                }
+            }
+        }
+    }
     findings.sort_by(|a, b| {
         (a.severity == Severity::Warn, &a.doc, a.line, a.kind.name()).cmp(&(
             b.severity == Severity::Warn,
@@ -831,7 +1025,7 @@ mod tests {
         write(
             r,
             ".github/pull_request_template.md",
-            "## Done\n## Decisions\n## Proof\n",
+            "## Done\n## Decisions\n## To do\n## Proof\n## Checklist\n",
         );
         let rep = check(r, &opts(Nivel::Minimo)).unwrap();
         let ev: Vec<&str> = rep.findings.iter().map(|f| f.evidence.as_str()).collect();

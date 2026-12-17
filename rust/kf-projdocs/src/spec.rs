@@ -83,7 +83,7 @@ pub const TABLE: &[DocSpec] = &[
         "pr-template",
         ".github/pull_request_template.md",
         Minimo,
-        &["Done", "Decisions", "Proof"],
+        &["Done", "Decisions", "To do", "Proof", "Checklist"],
         Some(2048),
         "pr-template",
     ),

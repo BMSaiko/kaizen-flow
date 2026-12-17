@@ -28,6 +28,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | `herdr` | `{"maxPanesPorTab": 2, "workspacePorProjeto": true}` | herdr backend layout (see below) |
 | `desenvolvimento` | none | development method: default authorisations and PR closing (see below) |
 | `docs` | `{"nivel": "padrao", "lingua": "pt", "ignorar": []}` | project docs standard, see [project-docs.md](project-docs.md): `nivel` is `minimo`, `padrao` or `completo`, `lingua` is `pt` or `en`, `ignorar` lists doc ids to skip; an invalid value is a one-line error (`kf config docs`, rc 2) |
+| `gate` | `{"full": [...], "docs": false}` | `kf gate --full`: `full` lists the commands run before the seal; `docs: true` adds a `kf docs-check` step when `docs.nivel` is at least `padrao` (opt-in; absent or `false` keeps the old behaviour) |
 | `userName` | `user` | name the scripts' warnings use for you; empty or non-string falls back to `user` |
 
 `sources` must be a list; malformed values stop with a one-line message.
