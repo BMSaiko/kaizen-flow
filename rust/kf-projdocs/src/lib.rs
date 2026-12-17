@@ -25,7 +25,7 @@ const CHECK_USAGE: &str = "usage: kf docs-check [REPO] [--nivel minimo|padrao|co
 const FEATURE_MAP_USAGE: &str =
     "usage: kf feature-map check [REPO] [--json] [--changed BASE] [--hook]\n";
 
-const VALUE_FLAGS: [&str; 4] = ["--nivel", "--changed", "--doc", "--detect"];
+const VALUE_FLAGS: [&str; 3] = ["--nivel", "--changed", "--doc"];
 const BOOL_FLAGS: [&str; 2] = ["--json", "--hook"];
 
 fn unknown_flag(args: &[String]) -> Option<&str> {
@@ -77,7 +77,7 @@ fn run_check(
             None => return fail(&format!("invalid --nivel {v:?} (minimo|padrao|completo)")),
         },
     };
-    for flag in VALUE_FLAGS.iter().filter(|f| **f != "--detect") {
+    for flag in VALUE_FLAGS.iter() {
         if args.iter().any(|a| a == flag) && option(args, flag).is_none_or(|v| v.starts_with("--"))
         {
             return fail(&format!("{flag} needs a value"));
@@ -254,6 +254,13 @@ mod tests {
         assert_eq!(rc, 2);
         assert!(err.contains("unknown flag --nivle"));
         assert_eq!(run_docs_check(&a(&[&repo, "--jsn"])).2, 2);
+    }
+
+    #[test]
+    fn changed_base_and_detect_are_validated() {
+        let repo = fixture("rust");
+        assert_eq!(run_docs_check(&a(&[&repo, "--changed", "-p"])).2, 2);
+        assert_eq!(run_docs_check(&a(&[&repo, "--detect", "x"])).2, 2);
     }
 
     #[test]
