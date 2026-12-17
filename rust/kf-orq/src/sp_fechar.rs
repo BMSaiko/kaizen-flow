@@ -218,7 +218,7 @@ pub fn clear_state(slug: &str, roots: &[&Path]) -> Vec<String> {
     let mut seen: Vec<PathBuf> = Vec::new();
     let mut gone: Vec<String> = Vec::new();
     for r in roots {
-        let base = r.join(".kaizen").join("estado");
+        let base = kf_disco::estado_dir(r);
         if seen.contains(&base) {
             continue;
         }

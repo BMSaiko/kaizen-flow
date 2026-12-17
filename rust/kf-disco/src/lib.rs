@@ -210,10 +210,116 @@ impl From<String> for LockErro {
     }
 }
 
+pub fn estado_global() -> PathBuf {
+    if let Some(d) = std::env::var_os("KF_STATE_DIR").filter(|v| !v.is_empty()) {
+        return PathBuf::from(d);
+    }
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
+        });
+    base.join("kaizen-flow").join("estado")
+}
+
+pub fn estado_local(raiz: &Path) -> PathBuf {
+    raiz.join(".kaizen").join("estado")
+}
+
+fn usa_global(raiz: &Path) -> bool {
+    std::env::var_os("KF_STATE_DIR").is_some_and(|v| !v.is_empty())
+        || raiz.join("kaizen.config.json").is_file()
+}
+
+pub fn estado_dir(raiz: &Path) -> PathBuf {
+    if usa_global(raiz) {
+        estado_global()
+    } else {
+        estado_local(raiz)
+    }
+}
+
+pub fn estado_dirs(raiz: &Path) -> Vec<PathBuf> {
+    let mut v = vec![estado_dir(raiz)];
+    let l = estado_local(raiz);
+    if !v.contains(&l) && l.is_dir() {
+        v.push(l);
+    }
+    v
+}
+
+pub fn estado_ficheiro(raiz: &Path, nome: &str) -> PathBuf {
+    let g = estado_dir(raiz).join(nome);
+    let l = estado_local(raiz).join(nome);
+    if !g.exists() && l.exists() {
+        l
+    } else {
+        g
+    }
+}
+
+fn digest(p: &Path) -> Option<Vec<u8>> {
+    std::fs::read(p).ok()
+}
+
+pub struct Migracao {
+    pub copiados: usize,
+    pub ja_iguais: usize,
+    pub conflitos: Vec<String>,
+}
+
+pub fn migrar_estado(raiz: &Path) -> Result<Migracao, String> {
+    let origem = estado_local(raiz);
+    let destino = estado_dir(raiz);
+    let mut m = Migracao {
+        copiados: 0,
+        ja_iguais: 0,
+        conflitos: Vec::new(),
+    };
+    if origem == destino || !origem.is_dir() {
+        return Ok(m);
+    }
+    copiar_arvore(&origem, &destino, &origem, &mut m)?;
+    if m.conflitos.is_empty() {
+        std::fs::write(
+            origem.join(".migrado"),
+            destino.to_string_lossy().as_bytes(),
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(m)
+}
+
+fn copiar_arvore(o: &Path, d: &Path, base: &Path, m: &mut Migracao) -> Result<(), String> {
+    std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    for e in std::fs::read_dir(o).map_err(|e| e.to_string())?.flatten() {
+        let p = e.path();
+        let alvo = d.join(e.file_name());
+        if p.is_dir() {
+            copiar_arvore(&p, &alvo, base, m)?;
+        } else if e.file_name() == ".migrado" {
+            continue;
+        } else if alvo.exists() {
+            if digest(&p) == digest(&alvo) {
+                m.ja_iguais += 1;
+            } else {
+                m.conflitos
+                    .push(p.strip_prefix(base).unwrap_or(&p).display().to_string());
+            }
+        } else {
+            std::fs::copy(&p, &alvo).map_err(|e| e.to_string())?;
+            if digest(&p) != digest(&alvo) {
+                return Err(format!("verificação falhou: {}", p.display()));
+            }
+            m.copiados += 1;
+        }
+    }
+    Ok(())
+}
+
 pub fn caminho_lock_sp(raiz: &Path, slug: &str) -> PathBuf {
-    raiz.join(".kaizen")
-        .join("estado")
-        .join(format!("{slug}.lock.json"))
+    estado_ficheiro(raiz, &format!("{slug}.lock.json"))
 }
 
 pub fn escrever_lock_sp(raiz: &Path, slug: &str, dados: &Value) -> Result<(), String> {
@@ -560,6 +666,51 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         Ok(v) => ok(v),
         Err((m, 3)) => (format!("{m}\n"), "LockOcupado\n".into(), 3),
         Err((m, rc)) => falha(&m, rc),
+    }
+}
+
+#[cfg(test)]
+mod estado_tests {
+    use super::*;
+
+    #[test]
+    fn plain_root_stays_local_and_client_root_goes_global() {
+        let t = std::env::temp_dir().join(format!("kfd-{}", std::process::id()));
+        let r = t.join("r");
+        std::fs::create_dir_all(&r).unwrap();
+        assert_eq!(estado_dir(&r), r.join(".kaizen/estado"));
+        std::fs::write(r.join("kaizen.config.json"), "{}").unwrap();
+        assert_eq!(estado_dir(&r), estado_global());
+        std::fs::remove_dir_all(&t).unwrap();
+    }
+
+    #[test]
+    fn migration_copies_verifies_is_idempotent_and_flags_conflicts() {
+        let t = std::env::temp_dir().join(format!("kfm-{}", std::process::id()));
+        let r = t.join("r");
+        let loc = r.join(".kaizen/estado");
+        std::fs::create_dir_all(loc.join("arquivo")).unwrap();
+        std::fs::write(loc.join("a.json"), "1").unwrap();
+        std::fs::write(loc.join("arquivo/b.json"), "2").unwrap();
+        std::fs::write(r.join("kaizen.config.json"), "{}").unwrap();
+        let g = t.join("g");
+        std::env::set_var("KF_STATE_DIR", &g);
+        let m = migrar_estado(&r).unwrap();
+        assert_eq!((m.copiados, m.ja_iguais, m.conflitos.len()), (2, 0, 0));
+        assert_eq!(
+            std::fs::read_to_string(g.join("arquivo/b.json")).unwrap(),
+            "2"
+        );
+        assert!(loc.join(".migrado").is_file());
+        let m = migrar_estado(&r).unwrap();
+        assert_eq!((m.copiados, m.ja_iguais), (0, 2));
+        std::fs::write(loc.join("a.json"), "changed").unwrap();
+        assert_eq!(migrar_estado(&r).unwrap().conflitos, vec!["a.json"]);
+        assert_eq!(estado_ficheiro(&r, "a.json"), g.join("a.json"));
+        std::fs::remove_file(g.join("a.json")).unwrap();
+        assert_eq!(estado_ficheiro(&r, "a.json"), loc.join("a.json"));
+        std::env::remove_var("KF_STATE_DIR");
+        std::fs::remove_dir_all(&t).unwrap();
     }
 }
 

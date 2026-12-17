@@ -18,6 +18,11 @@ const PASTAS: [(&str, &str); 4] = [
     ("skills", ".claude/skills"),
     ("pi", "pi"),
 ];
+const PASTAS_HOME: [(&str, &str); 3] = [
+    ("commands", ".claude/commands"),
+    ("skills", ".claude/skills"),
+    ("hooks", ".claude/hooks"),
+];
 const IGNORAR: [&str; 5] = [
     "__pycache__",
     ".hypothesis",
@@ -81,8 +86,12 @@ fn portados(core: &Path) -> BTreeSet<String> {
 }
 
 pub fn plano(core: &Path) -> Vec<Item> {
+    plano_em(core, &PASTAS, true)
+}
+
+pub fn plano_em(core: &Path, pastas: &[(&str, &str)], extras: bool) -> Vec<Item> {
     let mut itens = Vec::new();
-    for (pasta, destino) in PASTAS {
+    for &(pasta, destino) in pastas {
         let base = core.join(pasta);
         let mut fs_ = Vec::new();
         ficheiros(&base, &mut fs_);
@@ -100,7 +109,8 @@ pub fn plano(core: &Path) -> Vec<Item> {
             });
         }
     }
-    for rel in FICHEIROS {
+    for rel in FICHEIROS.iter().filter(|_| extras) {
+        let rel = *rel;
         if core.join(rel).is_file() {
             itens.push(Item {
                 rel: rel.to_string(),
@@ -148,6 +158,7 @@ fn avaliar(
     vault: &Path,
     cfg: &Value,
     conhecidos: &BTreeMap<String, String>,
+    home: bool,
 ) -> &'static str {
     let d = vault.join(&i.rel);
     let link = d
@@ -159,6 +170,8 @@ fn avaliar(
         if link {
             return if mesmo(&d, &i.origem) {
                 "ok"
+            } else if home && fs::read_link(&d).is_ok_and(|t| clone_kf(&t)) {
+                "desatualizado"
             } else {
                 "divergente"
             };
@@ -190,17 +203,85 @@ fn avaliar(
     }
 }
 
-fn contexto(core: &Path, vault: &Path) -> (Value, BTreeMap<String, String>, Vec<Item>) {
+#[derive(Clone)]
+pub struct Alvo {
+    pub pastas: Vec<(&'static str, &'static str)>,
+    pub extras: bool,
+    pub estado: PathBuf,
+    pub home: bool,
+}
+
+impl Alvo {
+    pub fn vault(vault: &Path) -> Alvo {
+        Alvo {
+            pastas: PASTAS.to_vec(),
+            extras: true,
+            estado: vault.join(ESTADO),
+            home: false,
+        }
+    }
+
+    pub fn home(estado: PathBuf) -> Alvo {
+        Alvo {
+            pastas: PASTAS_HOME.to_vec(),
+            extras: false,
+            estado,
+            home: true,
+        }
+    }
+}
+
+fn contexto(core: &Path, vault: &Path, a: &Alvo) -> (Value, BTreeMap<String, String>, Vec<Item>) {
     let mut conhecidos = json_map(&vault.join(LEGADO));
-    conhecidos.extend(json_map(&vault.join(ESTADO)));
-    (kf_ligados::config(vault), conhecidos, plano(core))
+    conhecidos.extend(json_map(&a.estado));
+    let cfg_dir = if a.home {
+        a.estado.parent().unwrap_or(vault).to_path_buf()
+    } else {
+        vault.to_path_buf()
+    };
+    (
+        kf_ligados::config(&cfg_dir),
+        conhecidos,
+        plano_em(core, &a.pastas, a.extras),
+    )
+}
+
+fn clone_kf(t: &Path) -> bool {
+    t.to_string_lossy().contains("kaizen-flow/core/")
+}
+
+fn solta_dir_ligado(d: &Path) -> std::io::Result<()> {
+    let m = d.symlink_metadata();
+    if m.as_ref().is_ok_and(|m| m.file_type().is_symlink())
+        && d.is_dir()
+        && fs::read_link(d).is_ok_and(|t| clone_kf(&t))
+    {
+        fs::remove_file(d)?;
+    }
+    Ok(())
+}
+
+fn soltar_pastas_ligadas(vault: &Path, a: &Alvo) -> std::io::Result<()> {
+    if !a.home {
+        return Ok(());
+    }
+    for (_, destino) in &a.pastas {
+        let d = vault.join(destino);
+        solta_dir_ligado(&d)?;
+        if let Ok(rd) = fs::read_dir(&d) {
+            for e in rd.flatten() {
+                solta_dir_ligado(&e.path())?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Symlinks para o core que já não apontam para nada nem estão no plano.
-fn orfaos(vault: &Path, itens: &[Item], core: &Path) -> Vec<String> {
+fn orfaos(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
     let core = fs::canonicalize(core).unwrap_or_else(|_| core.to_path_buf());
     let mut out = Vec::new();
-    for (_, destino) in PASTAS {
+    for (_, destino) in &a.pastas {
         let base = vault.join(destino);
         let mut todos = Vec::new();
         listar_links(&base, &mut todos);
@@ -245,15 +326,20 @@ fn listar_links(dir: &Path, out: &mut Vec<PathBuf>) {
 
 /// Só o que não está ok, na ordem do plano: (caminho, ausente|desatualizado|divergente|orfao).
 pub fn estado(core: &Path, vault: &Path) -> Vec<(String, &'static str)> {
-    let (cfg, conhecidos, itens) = contexto(core, vault);
+    estado_em(core, vault, &Alvo::vault(vault))
+}
+
+pub fn estado_em(core: &Path, vault: &Path, a: &Alvo) -> Vec<(String, &'static str)> {
+    let (cfg, conhecidos, itens) = contexto(core, vault, a);
     let mut out: Vec<_> = itens
         .iter()
         .filter_map(|i| {
-            Some((i.rel.clone(), avaliar(i, vault, &cfg, &conhecidos))).filter(|(_, e)| *e != "ok")
+            Some((i.rel.clone(), avaliar(i, vault, &cfg, &conhecidos, a.home)))
+                .filter(|(_, e)| *e != "ok")
         })
         .collect();
     out.extend(
-        orfaos(vault, &itens, core)
+        orfaos(vault, &itens, core, a)
             .into_iter()
             .map(|o| (o, "orfao")),
     );
@@ -271,12 +357,17 @@ fn ligar_fs(o: &Path, d: &Path) -> std::io::Result<()> {
 
 /// Liga/renderiza o que está ausente ou desatualizado; devolve os divergentes sem lhes tocar.
 pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
-    let (cfg, conhecidos, itens) = contexto(core, vault);
+    aplicar_em(core, vault, &Alvo::vault(vault))
+}
+
+pub fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result<Resultado> {
+    soltar_pastas_ligadas(vault, a)?;
+    let (cfg, conhecidos, itens) = contexto(core, vault, a);
     let mut r = Resultado::default();
-    let antes = json_map(&vault.join(ESTADO));
+    let antes = json_map(&a.estado);
     let mut novos = antes.clone();
     for i in &itens {
-        let e = avaliar(i, vault, &cfg, &conhecidos);
+        let e = avaliar(i, vault, &cfg, &conhecidos, a.home);
         let d = vault.join(&i.rel);
         if e == "divergente" {
             r.divergentes.push(i.rel.clone());
@@ -302,14 +393,17 @@ pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
         }
         r.alterados.push(i.rel.clone());
     }
-    for o in orfaos(vault, &itens, core) {
+    for o in orfaos(vault, &itens, core, a) {
         fs::remove_file(vault.join(&o))?;
         r.alterados.push(o);
     }
     if novos != antes {
         let mut t = serde_json::to_string_pretty(&novos).unwrap();
         t.push('\n');
-        fs::write(vault.join(ESTADO), t)?;
+        if let Some(p) = a.estado.parent() {
+            fs::create_dir_all(p)?;
+        }
+        fs::write(&a.estado, t)?;
     }
     Ok(r)
 }
@@ -330,12 +424,13 @@ fn raiz_do_cwd() -> PathBuf {
 
 /// `kf link --check|--apply [--core DIR] [--vault DIR]` -> (stdout, stderr, rc)
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let (mut check, mut apply, mut core, mut vault) = (false, false, None, None);
+    let (mut check, mut apply, mut core, mut vault, mut home) = (false, false, None, None, false);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--check" => check = true,
             "--apply" => apply = true,
+            "--home" => home = true,
             "--core" => core = it.next().map(PathBuf::from),
             "--vault" => vault = it.next().map(PathBuf::from),
             _ => {
@@ -355,7 +450,27 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     }
     let core = core.unwrap_or_else(|| kf_ligados::package().join("core"));
-    let vault = vault.unwrap_or_else(raiz_do_cwd);
+    let home_dir = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    let vault = if home {
+        home_dir.clone()
+    } else {
+        vault.unwrap_or_else(raiz_do_cwd)
+    };
+    let alvo = if home {
+        let base = std::env::var("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| home_dir.join(".local/share"));
+        let alvo = Alvo::home(base.join("kaizen-flow/link.json"));
+        let cfg = base.join("kaizen-flow/kaizen.config.json");
+        let semente = raiz_do_cwd().join("kaizen.config.json");
+        if apply && !cfg.exists() && semente.is_file() {
+            let _ = fs::create_dir_all(base.join("kaizen-flow"));
+            let _ = fs::copy(&semente, &cfg);
+        }
+        alvo
+    } else {
+        Alvo::vault(&vault)
+    };
     if !core.is_dir() {
         return (
             String::new(),
@@ -364,11 +479,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     }
     if check {
-        let pend = estado(&core, &vault);
+        let pend = estado_em(&core, &vault, &alvo);
         let out: String = pend.iter().map(|(k, v)| format!("{v}: {k}\n")).collect();
         return (out, String::new(), i32::from(!pend.is_empty()));
     }
-    match aplicar(&core, &vault) {
+    match aplicar_em(&core, &vault, &alvo) {
         Ok(r) => {
             let mut out = format!("alterados: {}\n", r.alterados.len());
             for k in &r.divergentes {
@@ -522,6 +637,61 @@ mod characterization_tests {
             r#"{"userName":"Ana","agentName":"Atlas"}"#,
         );
         (core, vault)
+    }
+
+    #[test]
+    fn home_mode_installs_hooks_skills_commands_and_is_idempotent() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, _vault) = full_vault(t.path());
+        put(&core.join("hooks/guard.js"), "guard\n");
+        let home = t.path().join("home");
+        fs::create_dir_all(&home).unwrap();
+        let data = t.path().join("data");
+        let alvo = Alvo::home(data.join("kaizen-flow/link.json"));
+        let r = aplicar_em(&core, &home, &alvo).unwrap();
+        assert!(r.divergentes.is_empty());
+        assert!(is_link(&home.join(".claude/hooks/guard.js")));
+        assert!(is_link(&home.join(".claude/skills/michi/SKILL.md")));
+        assert!(home.join(".claude/commands/sp.md").is_file());
+        assert!(!home.join("scripts").exists());
+        assert!(!home.join("pi").exists());
+        assert!(estado_em(&core, &home, &alvo).is_empty());
+        let again = aplicar_em(&core, &home, &alvo).unwrap();
+        assert!(again.alterados.is_empty());
+    }
+
+    #[test]
+    fn home_mode_replaces_dir_and_file_links_into_another_clone() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, _vault) = full_vault(t.path());
+        put(&core.join("hooks/guard.js"), "guard\n");
+        let old = t.path().join("old/kaizen-flow/core/commands");
+        put(&old.join("x.md"), "x\n");
+        let home = t.path().join("home");
+        fs::create_dir_all(home.join(".claude")).unwrap();
+        ligar_fs(&old, &home.join(".claude/commands")).unwrap();
+        let alvo = Alvo::home(t.path().join("data/kaizen-flow/link.json"));
+        aplicar_em(&core, &home, &alvo).unwrap();
+        assert!(!is_link(&home.join(".claude/commands")));
+        assert!(home.join(".claude/commands/sp.md").is_file());
+        assert!(old.join("x.md").is_file());
+        assert!(!old.join("sp.md").exists());
+    }
+
+    #[test]
+    fn home_mode_replaces_per_skill_dir_links_into_another_clone() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, _vault) = full_vault(t.path());
+        let old = t.path().join("old/kaizen-flow/core/skills/michi");
+        put(&old.join("SKILL.md"), "stale\n");
+        let home = t.path().join("home");
+        fs::create_dir_all(home.join(".claude/skills")).unwrap();
+        ligar_fs(&old, &home.join(".claude/skills/michi")).unwrap();
+        let alvo = Alvo::home(t.path().join("data/kaizen-flow/link.json"));
+        aplicar_em(&core, &home, &alvo).unwrap();
+        assert!(!is_link(&home.join(".claude/skills/michi")));
+        assert!(is_link(&home.join(".claude/skills/michi/SKILL.md")));
+        assert_eq!(fs::read_to_string(old.join("SKILL.md")).unwrap(), "stale\n");
     }
 
     fn args(core: &Path, vault: &Path, flag: &str) -> Vec<String> {

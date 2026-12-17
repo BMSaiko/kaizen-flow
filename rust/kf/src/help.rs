@@ -80,6 +80,7 @@ pub const TABLE: &[Entry] = &[
     e("catalog", "vault", "Build or check the catalog of skills and commands", "kf catalog [--check] [--json] [--root DIR]"),
     e("config", "vault", "Read project configuration", "kf config [--project P] [--repo DIR] [--json]"),
     e("selog-clean", "vault", "Remove old session log files", "kf selog-clean [--dir DIR]"),
+    e("estado-migrar", "vault", "Copy vault .kaizen/estado to the global state dir", "kf estado-migrar [--dry-run]"),
     e("herdr-panes-check", "term", "Check herdr pane sprawl against the tab limit", "kf herdr-panes-check [--json FILE] [--max N]"),
     e("deploy-commit-hook", "git", "Deploy the commit-msg hook to all vault repos", "kf deploy-commit-hook [--repo R]"),
     e("setup-git-author", "git", "Set the GitHub author identity on vault repos", "kf setup-git-author [--repo R] [--check]"),

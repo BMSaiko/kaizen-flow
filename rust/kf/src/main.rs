@@ -111,6 +111,7 @@ const COMANDOS: &[&str] = &[
     "notes-hook",
     "pendentes",
     "selog-clean",
+    "estado-migrar",
     "herdr-panes-check",
     "deploy-commit-hook",
     "setup-git-author",
@@ -689,7 +690,7 @@ fn main() -> ExitCode {
             | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
             | "michi-handoff-auto" | "phase-guard" | "sp-close-guard" | "links-check"
             | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wez" | "wt-curator" | "health"
-            | "notes-hook" | "pendentes" | "selog-clean" | "herdr-panes-check"
+            | "notes-hook" | "pendentes" | "selog-clean" | "estado-migrar" | "herdr-panes-check"
             | "deploy-commit-hook" | "setup-git-author",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {

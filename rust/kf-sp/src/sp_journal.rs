@@ -111,7 +111,14 @@ pub fn absolute(path: &Path) -> PathBuf {
 }
 
 pub fn paths(root: &Path, slug: &str) -> (PathBuf, PathBuf) {
-    let base = absolute(&root.join(".kaizen").join("estado"));
+    let global = kf_disco::estado_dir(root);
+    let legado = kf_disco::estado_local(root);
+    let usa_legado = global != legado
+        && !global.join(format!("{slug}.json")).exists()
+        && !global.join(format!("{slug}.journal.jsonl")).exists()
+        && (legado.join(format!("{slug}.json")).exists()
+            || legado.join(format!("{slug}.journal.jsonl")).exists());
+    let base = absolute(if usa_legado { &legado } else { &global });
     (
         base.join(format!("{slug}.json")),
         base.join(format!("{slug}.journal.jsonl")),

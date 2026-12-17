@@ -56,7 +56,7 @@ fn positionals(args: &[String]) -> Vec<String> {
 fn state_dir(args: &[String]) -> PathBuf {
     cli::valor(args, "--state-dir")
         .map(PathBuf::from)
-        .unwrap_or_else(|| root::vault_root().join(".kaizen").join("estado"))
+        .unwrap_or_else(|| kf_disco::estado_dir(&root::vault_root()))
 }
 
 fn report_dir(args: &[String]) -> PathBuf {

@@ -788,6 +788,7 @@ dependencies = [
  "fancy-regex",
  "kf-config",
  "kf-core",
+ "kf-disco",
  "kf-engine",
  "kf-guard",
  "kf-modelos",

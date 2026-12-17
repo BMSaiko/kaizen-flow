@@ -62,10 +62,13 @@ pub fn current_phase(cwd: &Path) -> Option<(String, PathBuf)> {
     let root = repo_root(cwd)?;
     let prefix = branch_of(root)?;
     let mut phases = Vec::new();
-    for entry in std::fs::read_dir(root.join(".kaizen/estado"))
-        .ok()?
+    let entries: Vec<_> = kf_disco::estado_dirs(root)
+        .iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
         .flatten()
-    {
+        .flatten()
+        .collect();
+    for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
         let Some(slug) = name.strip_suffix(".json") else {
             continue;

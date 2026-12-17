@@ -155,11 +155,18 @@ pub fn missing_em_journal(journal: &Path, michi: &str) -> Vec<String> {
     missing_em_journals(&[journal.to_path_buf()], michi)
 }
 
-pub fn missing_em_journals(journals: &[PathBuf], michi: &str) -> Vec<String> {
+fn eventos_cronologicos(journals: &[PathBuf]) -> Vec<Event> {
+    let mut sorted: Vec<&PathBuf> = journals.iter().collect();
+    sorted.sort_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
     let mut events = Vec::new();
-    for p in journals {
+    for p in sorted {
         events.extend(eventos_de_journal(p));
     }
+    events
+}
+
+pub fn missing_em_journals(journals: &[PathBuf], michi: &str) -> Vec<String> {
+    let events = eventos_cronologicos(journals);
     let done = satisfied(&events);
     required_for(michi)
         .into_iter()
@@ -181,10 +188,7 @@ pub fn order_error(
 ) -> Option<String> {
     let fase = fase.to_lowercase();
     let idx = CANONICAL.iter().position(|p| *p == fase)?;
-    let mut events = Vec::new();
-    for p in journals_para(root, extra, slug) {
-        events.extend(eventos_de_journal(&p));
-    }
+    let events = eventos_cronologicos(&journals_para(root, extra, slug));
     let done = satisfied(&events);
     let falta = required_for(michi).into_iter().find(|p| {
         CANONICAL
@@ -291,5 +295,22 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         assert!(order_error(&d, None, "s", "default", "minha-fase").is_none());
         std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn newer_journal_wins_over_stale_inicio_in_older_journal() {
+        let d = tempfile::tempdir().unwrap();
+        let line = |ev: &str| {
+            format!(
+                "{{\"ts\": \"2026-12-17T08:00:00.000+00:00\", \"pid\": 1, \"fase\": \"dr\", \"passo\": \"dr\", \"evento\": \"{ev}\", \"idempotente\": true}}\n"
+            )
+        };
+        let old = d.path().join("old.jsonl");
+        let new = d.path().join("new.jsonl");
+        std::fs::write(&old, line("inicio")).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::fs::write(&new, line("fim")).unwrap();
+        let events = eventos_cronologicos(&[new, old]);
+        assert!(satisfied(&events).contains("dr"));
     }
 }

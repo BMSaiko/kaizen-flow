@@ -16,11 +16,13 @@ pub const PHASES: [&str; 12] = [
 const USAGE: &str = "usage: kf sp-resume [-h] [--raiz RAIZ] [--from FASE] [--restart] [--sim] [--lock] [--unlock] [--painel PAINEL] [slug]\n";
 
 fn slugs_with_state(root: &Path) -> Vec<String> {
-    let dir = root.join(".kaizen").join("estado");
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
+    let entries: Vec<_> = kf_disco::estado_dirs(root)
+        .iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flatten()
+        .collect();
     let mut slugs: Vec<String> = entries
+        .into_iter()
         .filter_map(Result::ok)
         .filter(|e| e.path().is_file())
         .filter_map(|e| e.file_name().to_str().map(str::to_string))
@@ -28,6 +30,7 @@ fn slugs_with_state(root: &Path) -> Vec<String> {
         .map(|n| n[..n.len() - ".json".len()].to_string())
         .collect();
     slugs.sort();
+    slugs.dedup();
     slugs
 }
 
@@ -174,15 +177,11 @@ fn archive(root: &Path, slug: &str) -> Result<Option<PathBuf>, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let target = root
-        .join(".kaizen")
-        .join("estado")
-        .join("arquivo")
-        .join(format!(
-            "{slug}-{}-{:06}",
-            chrono::Local::now().format("%Y%m%dT%H%M%S"),
-            nanos % 1_000_000
-        ));
+    let target = kf_disco::estado_dir(root).join("arquivo").join(format!(
+        "{slug}-{}-{:06}",
+        chrono::Local::now().format("%Y%m%dT%H%M%S"),
+        nanos % 1_000_000
+    ));
     std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
     for p in [state_path, journal] {
         if p.exists() {

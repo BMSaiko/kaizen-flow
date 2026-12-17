@@ -1,0 +1,15 @@
+[
+  "knowledge/periodic/**",
+  "knowledge/references/academic/amata/**",
+  "knowledge/references/*/*/fontes/**",
+  "knowledge/references/*/*/sessoes/**",
+  "knowledge/references/*/*/erros/**",
+  "knowledge/references/*/*/cartas/**",
+  "knowledge/references/*/*/pratica/**",
+  "knowledge/references/*/*/index.md",
+  "knowledge/references/*/*/mapa.md",
+  "INDEX.md",
+  "**/INDEX.md",
+  "Dashboard-HEIMDALL.md",
+  "COMMIT_*.md"
+]
