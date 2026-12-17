@@ -66,7 +66,34 @@ kf docs-spec --json --nivel minimo        # docs of one level
 kf docs-spec --markdown --nivel padrao    # the table above for a level
 kf docs-spec --detect path/to/repo --json # kind and code roots
 kf config docs --repo . --json            # effective docs settings
+kf docs-check [repo] --json               # verify the docs of a repo
+kf feature-map check [repo] --json        # verify only docs/feature-map.md
 ```
+
+## Checking
+
+`kf docs-check [repo] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]` verifies the docs of a repo against the spec. It reads file names and the docs only, in about 20 ms for 10 000 tracked files.
+
+| Finding | Meaning |
+|---|---|
+| `missing` | a doc of the level is absent |
+| `invalid` | a required section or column is absent, or the size limit is exceeded |
+| `broken-link` | a relative link in a doc points nowhere |
+| `drift` | `docs/feature-map.md` and the code modules disagree |
+| `unmapped` | a code module is absent from the feature map |
+| `pending` | a placeholder is left in a doc (always a warning) |
+
+Exit code: 0 with no error findings, 1 with at least one error, 2 on a bad argument. `unmapped` and module `drift` are warnings at `padrao` and errors at `completo`; `pending` is always a warning. `--hook` always exits 0 and only reports on stderr. `--changed BASE` limits the check to docs touched since `BASE`.
+
+`--json` prints schema v1:
+
+```json
+{"v":1,"nivel":"padrao","project":"rust","changed":null,"errors":1,"warnings":0,
+ "findings":[{"kind":"missing","severity":"error","doc":"docs/scope.md","line":0,
+ "evidence":"file not found","suggestion":"create it with the scope generator"}]}
+```
+
+`project` is the detected kind. `kf feature-map check` is the same check limited to `docs/feature-map.md`.
 
 ## Configuration
 
