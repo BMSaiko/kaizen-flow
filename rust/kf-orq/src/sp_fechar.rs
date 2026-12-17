@@ -538,6 +538,75 @@ fn verify(
     Ok(lines)
 }
 
+fn find_sp(slug: &str, project: Option<&str>) -> Result<Sp, String> {
+    let sps = kf_sp::sp_resolve::central_sps();
+    let found = kf_sp::sp_find::find(&sps, slug, project.unwrap_or(""));
+    match found.len() {
+        0 => Err(format!(
+            "SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"
+        )),
+        1 => Ok(found[0].clone()),
+        _ => Err(format!("SP '{slug}' ambíguo; usar --project")),
+    }
+}
+
+fn fases_em_falta(
+    sp: &Sp,
+    root: &Path,
+    commit_dir: &Path,
+    slug: &str,
+) -> Result<Vec<String>, String> {
+    let michi = kf_sp::fases::michi_de_texto(&ler_sp(&sp.path)?);
+    let journals = kf_sp::fases::journals_para(root, Some(commit_dir), slug);
+    Ok(if journals.is_empty() {
+        kf_sp::fases::required_for(&michi)
+            .into_iter()
+            .map(String::from)
+            .collect()
+    } else {
+        kf_sp::fases::missing_em_journals(&journals, &michi)
+    })
+}
+
+pub fn faltas_texto(text: &str, waived: bool) -> Vec<String> {
+    let mut out = falta_docs(text);
+    if !waived {
+        out.extend(avisos(text));
+    }
+    if let Ok(fm) = kf_sp::frontmatter::parse(text) {
+        out.extend(
+            kf_sp::schema::erros_novo(&fm, text)
+                .into_iter()
+                .filter(|e| e.contains("Decisões"))
+                .map(|e| format!("FALTA: {e}")),
+        );
+    }
+    out
+}
+
+pub fn preflight(
+    root: &Path,
+    slug: &str,
+    project: Option<&str>,
+    commit_dir: &Path,
+    sem_fases: bool,
+    waived: bool,
+) -> Result<Vec<String>, String> {
+    let sp = find_sp(slug, project)?;
+    if sp.status != "Doing" {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    if !sem_fases {
+        let falta = fases_em_falta(&sp, root, commit_dir, &sp.slug)?;
+        if !falta.is_empty() {
+            out.push(format!("FALTA: fases {}", falta.join(", ")));
+        }
+    }
+    out.extend(faltas_texto(&ler_sp(&sp.path)?, waived));
+    Ok(out)
+}
+
 pub struct Opts {
     pub project: Option<String>,
     pub next: bool,
@@ -551,17 +620,7 @@ pub struct Opts {
 }
 
 pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
-    let sps = kf_sp::sp_resolve::central_sps();
-    let found = kf_sp::sp_find::find(&sps, slug, o.project.as_deref().unwrap_or(""));
-    let sp = match found.len() {
-        0 => {
-            return Err(format!(
-                "SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"
-            ))
-        }
-        1 => found[0].clone(),
-        _ => return Err(format!("SP '{slug}' ambíguo; usar --project")),
-    };
+    let sp = find_sp(slug, o.project.as_deref())?;
     if sp.status == "Done" {
         let roots = state_roots(root, &o.commit_dir, slug);
         let refs: Vec<&Path> = roots.iter().map(|p| p.as_path()).collect();
@@ -577,16 +636,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
     }
     let slug = sp.slug.clone();
     if !o.sem_fases {
-        let michi = kf_sp::fases::michi_de_texto(&ler_sp(&sp.path)?);
-        let journals = kf_sp::fases::journals_para(root, Some(&o.commit_dir), &slug);
-        let falta = if journals.is_empty() {
-            kf_sp::fases::required_for(&michi)
-                .into_iter()
-                .map(String::from)
-                .collect()
-        } else {
-            kf_sp::fases::missing_em_journals(&journals, &michi)
-        };
+        let falta = fases_em_falta(&sp, root, &o.commit_dir, &slug)?;
         if !falta.is_empty() {
             return Ok((
                 1,
@@ -598,6 +648,14 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
                 ],
             ));
         }
+    }
+    let early = faltas_texto(&ler_sp(&sp.path)?, o.waiver.is_some());
+    if !early.is_empty() {
+        let mut lines = early;
+        lines.push(format!(
+            "{slug}: sem prova/reflect/docs/decisões, SP continua em Doing, nada foi executado (registar, ou --sem-prova \"motivo\")"
+        ));
+        return Ok((1, lines));
     }
     let mut lines = match verify(&sp, &slug, o.tests, o.waiver.as_deref(), &o.commit_dir) {
         Ok(l) => l,
@@ -673,7 +731,9 @@ fn default_subject(slug: &str) -> String {
     format!("{prefix}{short}")
 }
 
-pub fn run(args: &[String]) -> (String, String, i32) {
+type Parsed = (PathBuf, String, Opts);
+
+fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
     let flag = |n: &'static str| Opt {
         nome: n,
         valor: false,
@@ -699,13 +759,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     ];
     let a = match parse_args(args, &opts, &["slug"], 0, 1) {
         Ok(a) => a,
-        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
+        Err(e) if e == AJUDA => return Err((USAGE.to_string(), String::new(), 0)),
         Err(e) => {
-            return (
+            return Err((
                 String::new(),
                 format!("{USAGE}kf sp-fechar: error: {e}\n"),
                 2,
-            )
+            ))
         }
     };
     let Some(raw) = a
@@ -713,7 +773,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .map(str::to_string)
         .or_else(|| a.posicionais.first().cloned())
     else {
-        return (String::new(), format!("{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver scripts/sp-list.py\n"), 2);
+        return Err((String::new(), format!("{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver scripts/sp-list.py\n"), 2));
     };
     let explicit = a.get("root").map(PathBuf::from);
     let repo = repo_root().unwrap_or_else(|| PathBuf::from("."));
@@ -732,6 +792,26 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         sem_fases: a.flag("sem-fases"),
         waiver: a.get("sem-prova").map(str::to_string),
         commit_dir: PathBuf::from(a.get("commit-dir").unwrap_or(".")),
+    };
+    Ok((root, slug, o))
+}
+
+pub fn check(args: &[String]) -> Result<Vec<String>, String> {
+    let (root, slug, o) = parse(args).map_err(|(_, e, _)| e)?;
+    preflight(
+        &root,
+        &slug,
+        o.project.as_deref(),
+        &o.commit_dir,
+        o.sem_fases,
+        o.waiver.is_some(),
+    )
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let (root, slug, o) = match parse(args) {
+        Ok(p) => p,
+        Err(e) => return e,
     };
     match close(&root, &slug, &o) {
         Ok((rc, lines)) => (format!("{}\n", lines.join("\n")), String::new(), rc),

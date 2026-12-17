@@ -4,7 +4,7 @@
   "plano.md"
  ],
  "files": {
-  "plano.md": "## Phases\n### 1. Skeleton\n- **Done when:** a\n- **Gate:** `cargo test`\n- **Risco:** r\n### 2. Fase\n- **Done when:** a\n- **Gate:** `cargo test`\n- **Risco:** r\n## Risks\nx\n## Out of Scope\ny\n"
+  "plano.md": "## Phases\n### 1. Skeleton\n- **Done when:** a\n- **Gate:** `cargo test`\n- **Risco:** r\n### 2. Fase\n- **Done when:** a\n- **Gate:** `cargo test`\n- **Risco:** r\n## Risks\nx\n## Out of Scope\ny\n## Cortes\n- x\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8"

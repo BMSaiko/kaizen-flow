@@ -115,3 +115,6 @@ Crate e skill novos e isolados: reverter os commits do ramo; nenhum código exis
 
 ## Open Questions
 - Ponto de extensão do `/auditar` (fase 7).
+
+## Cortes
+- nenhum: fixture mínima

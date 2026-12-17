@@ -11,7 +11,7 @@
  },
  "golden": {
   "rc": 1,
-  "stdout": "falta a secção Risks\nfalta a secção Out of Scope\n",
+  "stdout": "falta a secção Risks\nfalta a secção Out of Scope\nfalta a secção Cortes\n",
   "touched": []
  }
 }

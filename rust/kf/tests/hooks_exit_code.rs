@@ -169,3 +169,19 @@ fn ask_loop_block_denies_through_json_with_rc_0() {
     assert_eq!((rc, out.trim()), (0, ""));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sp_close_guard_blocks_waiver_with_rc_2() {
+    let payload =
+        r#"{"tool_name":"Bash","tool_input":{"command":"kf sp-fechar demo --sem-fases"}}"#;
+    let (rc, err) = run_hook(&["sp-close-guard"], &[], payload);
+    assert_eq!(rc, 2, "{err}");
+    assert!(err.contains("--sem-fases"), "{err}");
+}
+
+#[test]
+fn sp_close_guard_ignores_unrelated_command() {
+    let payload = r#"{"tool_name":"Bash","tool_input":{"command":"git status"}}"#;
+    let (rc, err) = run_hook(&["sp-close-guard"], &[], payload);
+    assert_eq!(rc, 0, "{err}");
+}
