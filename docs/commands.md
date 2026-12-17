@@ -15,6 +15,8 @@ kaizen term ls [--json] [--fila X]|michi|limpar|retomar  # terminal panes
 kaizen ds init <project>|validate|export  # design system (DESIGN.md + DTCG tokens)
 kaizen resume [slug] [--from PHASE] [--restart]  # resume an interrupted story (skill `/resume`)
 kaizen quality [--base REF] [--so STAGE...] [--lista]  # the single quality gate (local and CI)
+kaizen docs-check [repo] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]  # verify project docs
+kaizen feature-map check [repo] [--json] [--changed BASE] [--hook]  # verify docs/feature-map.md
 kaizen preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check before a run (skill `/preflight`)
 ```
 
