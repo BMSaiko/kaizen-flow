@@ -32,6 +32,7 @@ Ids are stable. Renaming one breaks the generators, the checkers and the skills 
 | `git-workflow` | `docs/git-workflow.md` | padrao | - | Branches, Commits, Pull requests |
 | `glossary` | `docs/glossary.md` | padrao | - | Terms |
 | `ci` | `.github/workflows/ci.yml` | padrao | - | gates |
+| `design` | `docs/DESIGN.md` | padrao | - | Principles, Design system, Components, Accessibility |
 | `requirements` | `docs/requirements.md` | completo | - | Functional, Non-functional |
 | `architecture` | `docs/architecture.md` | completo | - | Overview, Components, Data flow |
 | `decisions` | `docs/decisions.md` | completo | - | Decision, Evidence, Date |
@@ -43,7 +44,7 @@ Ids are stable. Renaming one breaks the generators, the checkers and the skills 
 | `deny` | `deny.toml` | completo | - | [licenses], [bans], [sources] |
 <!-- docs-spec:end -->
 
-The `Limit` column is a hard cap in bytes. `Required sections` are headings, or table columns for `feature-map`. The `generator` field of each entry (same as the id) names the generator that scaffolds it.
+The `Limit` column is a hard cap in bytes. `Required sections` are headings, or table columns for `feature-map`. The `generator` field of each entry (same as the id) names the generator that scaffolds it. Conditional docs: `deny` only applies to Rust projects; `design` is only created and checked when a frontend UI is detected (react, vue, svelte, @angular/core, next, nuxt or gatsby in `package.json`) or when `kf docs-init --design` is passed.
 
 ## Project kinds
 

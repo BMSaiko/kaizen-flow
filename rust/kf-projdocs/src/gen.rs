@@ -96,6 +96,7 @@ pub struct GenOptions {
     pub nivel: Option<Nivel>,
     pub only: Vec<String>,
     pub lingua: Option<Lingua>,
+    pub design: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -131,6 +132,8 @@ pub struct Facts {
     pub branches: Vec<String>,
     pub commit_types: Vec<String>,
     pub project_name: Option<String>,
+    pub ui: bool,
+    pub design_docs: Vec<String>,
 }
 
 impl Facts {
@@ -145,6 +148,8 @@ impl Facts {
             branches: Vec::new(),
             commit_types: Vec::new(),
             project_name: None,
+            ui: false,
+            design_docs: Vec::new(),
         }
     }
 }
@@ -167,12 +172,18 @@ pub fn plan(root: &Path, opts: &GenOptions) -> Result<Plan, String> {
                 .collect()
         })
         .unwrap_or_default();
+    let files = crate::detect::list_files(root);
+    let ui = crate::facts::has_ui(root, &files);
+    let design_requested = opts.design || opts.only.iter().any(|o| o == "design");
     let mut entries = Vec::new();
     for spec in crate::spec::table(nivel) {
         if crate::check::ignored(&ignorar, spec.path) {
             continue;
         }
         if spec.id == "deny" && detection.kind != ProjectKind::Rust {
+            continue;
+        }
+        if spec.id == "design" && !ui && !design_requested {
             continue;
         }
         if !opts.only.is_empty() && !opts.only.iter().any(|o| o == spec.id) {
@@ -310,7 +321,7 @@ pub fn worktree_guard(
     }
 }
 
-const INIT_USAGE: &str = "usage: kf docs-init [REPO] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--dry-run] [--json]\n";
+const INIT_USAGE: &str = "usage: kf docs-init [REPO] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--design] [--dry-run] [--json]\n";
 
 fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter()
@@ -347,7 +358,8 @@ pub fn run_docs_init(args: &[String]) -> (String, String, i32) {
             skip = false;
         } else if a == "--nivel" || a == "--only" || a == "--lingua" {
             skip = true;
-        } else if a.starts_with("--") && !["--dry-run", "--json"].contains(&a.as_str()) {
+        } else if a.starts_with("--") && !["--dry-run", "--json", "--design"].contains(&a.as_str())
+        {
             return fail(&format!("unknown flag {a}"));
         }
     }
@@ -393,6 +405,7 @@ pub fn run_docs_init(args: &[String]) -> (String, String, i32) {
         nivel,
         only,
         lingua,
+        design: args.iter().any(|a| a == "--design"),
     };
     let plan = match plan(root, &opts) {
         Ok(p) => p,
@@ -598,6 +611,106 @@ mod tests {
         assert_eq!(rc, 0, "{err}");
         assert!(out.contains("create docs/feature-map.md"), "{out}");
         assert!(!out.contains("AGENTS.md"), "{out}");
+    }
+
+    fn node_ui_repo() -> tempfile::TempDir {
+        let t = tempfile::tempdir().unwrap();
+        write(
+            t.path(),
+            "package.json",
+            "{\"name\":\"ui-app\",\"dependencies\":{\"react\":\"^18.0.0\"}}",
+        );
+        write(t.path(), "src/app.tsx", "");
+        t
+    }
+
+    #[test]
+    fn design_doc_is_created_only_with_ui_or_flag() {
+        let t = node_ui_repo();
+        let r = t.path();
+        let (out, err, rc) = run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
+        assert_eq!(rc, 0, "{err}");
+        assert!(out.contains("create docs/DESIGN.md"), "{out}");
+        assert!(r.join("docs/DESIGN.md").exists());
+        let t2 = rust_repo();
+        let p = t2.path().to_str().unwrap();
+        let (out, err, rc) = run_docs_init(&a(&[p, "--nivel", "padrao", "--dry-run"]));
+        assert_eq!(rc, 0, "{err}");
+        assert!(!out.contains("docs/DESIGN.md"), "{out}");
+        let (out, err, rc) = run_docs_init(&a(&[p, "--nivel", "padrao", "--design", "--dry-run"]));
+        assert_eq!(rc, 0, "{err}");
+        assert!(out.contains("create docs/DESIGN.md"), "{out}");
+    }
+
+    #[test]
+    fn design_doc_is_never_overwritten() {
+        let t = node_ui_repo();
+        let r = t.path();
+        write(r, "docs/DESIGN.md", "# my design\n");
+        let (_, err, rc) = run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
+        assert_eq!(rc, 0, "{err}");
+        assert_eq!(
+            fs::read_to_string(r.join("docs/DESIGN.md")).unwrap(),
+            "# my design\n"
+        );
+    }
+
+    #[test]
+    fn only_design_requests_the_design_doc_without_ui() {
+        let t = rust_repo();
+        let r = t.path();
+        let (out, err, rc) = run_docs_init(&a(&[
+            r.to_str().unwrap(),
+            "--nivel",
+            "padrao",
+            "--only",
+            "design",
+            "--dry-run",
+        ]));
+        assert_eq!(rc, 0, "{err}");
+        assert!(out.contains("create docs/DESIGN.md"), "{out}");
+    }
+
+    #[test]
+    fn design_doc_is_checked_when_ui_or_present() {
+        let t = node_ui_repo();
+        let r = t.path();
+        let (_, err, rc) = run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
+        assert_eq!(rc, 0, "{err}");
+        let opts = || crate::check::Options {
+            nivel: Some(Nivel::Padrao),
+            ..Default::default()
+        };
+        let rep = crate::check::check(r, &opts()).unwrap();
+        let errs = errors_of(&rep);
+        assert!(errs.is_empty(), "{errs:?}");
+        let text = fs::read_to_string(r.join("docs/DESIGN.md")).unwrap();
+        write(
+            r,
+            "docs/DESIGN.md",
+            &text.replace("## Accessibility", "## Access"),
+        );
+        let rep = crate::check::check(r, &opts()).unwrap();
+        let errs = errors_of(&rep);
+        assert!(
+            errs.iter().any(|e| e.contains("\"Accessibility\"")),
+            "{errs:?}"
+        );
+        let t2 = rust_repo();
+        let r2 = t2.path();
+        let rep = crate::check::check(r2, &opts()).unwrap();
+        assert!(
+            rep.findings.iter().all(|f| f.doc != "docs/DESIGN.md"),
+            "{:?}",
+            errors_of(&rep)
+        );
+        write(r2, "docs/DESIGN.md", "# Design\n## Principles\nx\n");
+        let rep = crate::check::check(r2, &opts()).unwrap();
+        let errs = errors_of(&rep);
+        assert!(
+            errs.iter().any(|e| e.contains("\"Design system\"")),
+            "{errs:?}"
+        );
     }
 
     fn copy_fixture(name: &str) -> tempfile::TempDir {

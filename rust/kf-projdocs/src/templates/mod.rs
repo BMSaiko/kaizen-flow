@@ -15,6 +15,7 @@ pub fn render(id: &str, facts: &Facts, lingua: Lingua) -> Option<String> {
         "git-workflow" => Some(git_workflow(facts, lingua)),
         "glossary" => Some(glossary(facts, lingua)),
         "ci" => Some(ci(facts, lingua)),
+        "design" => Some(design(facts, lingua)),
         "deny" => Some(deny(facts, lingua)),
         "requirements" => Some(plain(
             facts,
@@ -241,6 +242,24 @@ fn ci(facts: &Facts, lingua: Lingua) -> String {
     )
 }
 
+fn design(facts: &Facts, lingua: Lingua) -> String {
+    let c = lingua.confirm();
+    let system = if facts.design_docs.is_empty() {
+        c.to_string()
+    } else {
+        facts
+            .design_docs
+            .iter()
+            .map(|d| format!("- `{d}`"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    format!(
+        "{}\n# Design\n\n## Principles\n{c}\n\n## Design system\n{system}\n\n## Components\n{c}\n\n## Accessibility\n{c}\n",
+        lingua.banner()
+    )
+}
+
 fn deny(facts: &Facts, lingua: Lingua) -> String {
     let _ = facts;
     format!(
@@ -282,6 +301,8 @@ mod tests {
             branches: vec!["main".to_string()],
             commit_types: vec!["feat".to_string()],
             project_name: Some("demo".to_string()),
+            ui: false,
+            design_docs: Vec::new(),
         }
     }
 
@@ -526,6 +547,30 @@ mod tests {
             assert!(body.contains(item), "checklist sem {item:?}: {body}");
         }
         assert!(body.contains("- [ ]"), "{body}");
+    }
+
+    #[test]
+    fn design_template_has_the_four_sections_in_both_languages() {
+        for lingua in [Lingua::En, Lingua::Pt] {
+            let body = render("design", &facts(), lingua).unwrap();
+            for s in [
+                "## Principles",
+                "## Design system",
+                "## Components",
+                "## Accessibility",
+            ] {
+                assert!(body.contains(s), "sem {s:?}: {body}");
+            }
+            assert!(body.contains(lingua.confirm()), "{body}");
+        }
+    }
+
+    #[test]
+    fn design_template_lists_existing_design_docs() {
+        let mut f = facts();
+        f.design_docs = vec!["docs/ux-ui-design.md".to_string()];
+        let body = render("design", &f, Lingua::En).unwrap();
+        assert!(body.contains("`docs/ux-ui-design.md`"), "{body}");
     }
 
     #[test]

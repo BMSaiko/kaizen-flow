@@ -146,6 +146,14 @@ pub const TABLE: &[DocSpec] = &[
         "ci",
     ),
     d(
+        "design",
+        "docs/DESIGN.md",
+        Padrao,
+        &["Principles", "Design system", "Components", "Accessibility"],
+        None,
+        "design",
+    ),
+    d(
         "requirements",
         "docs/requirements.md",
         Completo,
@@ -287,6 +295,7 @@ mod tests {
             "git-workflow",
             "glossary",
             "ci",
+            "design",
         ] {
             assert_eq!(at(id), Some(Nivel::Padrao), "{id}");
         }
@@ -303,6 +312,17 @@ mod tests {
         ] {
             assert_eq!(at(id), Some(Nivel::Completo), "{id}");
         }
+    }
+
+    #[test]
+    fn design_doc_is_at_padrao_with_the_required_sections() {
+        let d = TABLE.iter().find(|s| s.id == "design").unwrap();
+        assert_eq!(d.nivel, Nivel::Padrao);
+        assert_eq!(d.path, "docs/DESIGN.md");
+        assert_eq!(
+            d.sections,
+            ["Principles", "Design system", "Components", "Accessibility"]
+        );
     }
 
     #[test]
