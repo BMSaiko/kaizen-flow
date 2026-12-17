@@ -1,6 +1,22 @@
 use crate::push_guard::{base_branch, gate_commands, git_out, repo_info, seal_path};
 use std::process::Command;
 
+struct GateTmp(std::path::PathBuf);
+
+impl GateTmp {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("kf-gate-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        GateTmp(dir)
+    }
+}
+
+impl Drop for GateTmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 pub fn run(args: &[String]) -> (String, String, i32) {
     if !args.iter().any(|a| a == "--full") {
         return (
@@ -58,12 +74,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             1,
         );
     }
+    let tmp = GateTmp::new();
     let mut out = String::new();
     for cmd in &commands {
         let status = Command::new("sh")
             .arg("-c")
             .arg(cmd)
             .current_dir(&info.toplevel)
+            .env("TMPDIR", &tmp.0)
             .status();
         let rc = status.ok().and_then(|s| s.code()).unwrap_or(-1);
         out.push_str(&format!("rc={rc} {cmd}\n"));
@@ -92,4 +110,20 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     out.push_str(&format!("selo {head}\n"));
     (out, String::new(), 0)
+}
+
+#[cfg(test)]
+mod tmp_tests {
+    use super::GateTmp;
+
+    #[test]
+    fn gate_tmp_is_removed_on_drop() {
+        let path = {
+            let t = GateTmp::new();
+            std::fs::write(t.0.join("leak"), "x").unwrap();
+            assert!(t.0.join("leak").exists());
+            t.0.clone()
+        };
+        assert!(!path.exists());
+    }
 }
