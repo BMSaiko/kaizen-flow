@@ -61,7 +61,9 @@ pub fn log_path() -> PathBuf {
         }
     }
     PathBuf::from(std::env::var("HOME").unwrap_or_default())
-        .join(".kaizen-flow")
+        .join(".local")
+        .join("state")
+        .join("kaizen-flow")
         .join("errors.jsonl")
 }
 

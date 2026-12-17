@@ -80,6 +80,8 @@ pub const TABLE: &[Entry] = &[
     e("docs-spec", "doc", "List the project docs standard by level or detect the project kind", "kf docs-spec [--json] [--nivel minimo|padrao|completo] | --markdown [--nivel N] | --detect REPO [--json]"),
     e("docs-for", "doc", "List the docs and line ranges to read for a task, SP or paths", "kf docs-for [--repo R] (--task T | --sp S | --paths a,b) [--budget-bytes N] [--json]"),
     e("docs-profile", "doc", "Show gates, hard rules, out-of-scope and the suggested profile of a repo", "kf docs-profile [--repo R] [--json]"),
+    e("docs-check", "doc", "Check project docs for missing, invalid, broken-link and feature-map drift findings", "kf docs-check [REPO] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]"),
+    e("feature-map", "doc", "Validate the feature map (alias of docs-check limited to docs/feature-map.md)", "kf feature-map check [REPO] [--json] [--changed BASE] [--hook]"),
     e("catalog", "vault", "Build or check the catalog of skills and commands", "kf catalog [--check] [--json] [--root DIR]"),
     e("config", "vault", "Read project configuration", "kf config [--project P] [--repo DIR] [--json]"),
     e("selog-clean", "vault", "Remove old session log files", "kf selog-clean [--dir DIR]"),
