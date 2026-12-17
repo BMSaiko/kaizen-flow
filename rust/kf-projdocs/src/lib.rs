@@ -1,3 +1,4 @@
+pub mod bench;
 pub mod check;
 pub mod cli;
 pub mod detect;
@@ -10,6 +11,7 @@ pub mod route;
 pub mod spec;
 pub mod templates;
 
+pub use bench::run_bench;
 pub use gen::run_docs_init;
 
 use detect::detect;
