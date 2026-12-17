@@ -62,6 +62,17 @@ fn prompt(task: &Task, arm: &str) -> String {
     }
 }
 
+fn path_with_current_exe() -> String {
+    let old = std::env::var("PATH").unwrap_or_default();
+    match std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|p| p.to_path_buf()))
+    {
+        Some(dir) => format!("{}:{old}", dir.display()),
+        None => old,
+    }
+}
+
 fn sh(dir: &Path, cmd: &str) -> i32 {
     Command::new("bash")
         .arg("-c")
@@ -147,6 +158,7 @@ pub fn run_exec(args: &[String]) -> (String, String, i32) {
             "text",
         ])
         .current_dir(&wt)
+        .env("PATH", path_with_current_exe())
         .status();
     let ran = status.is_ok_and(|s| s.success());
     let transcript = home().join(format!(".claude/projects/{}/{session}.jsonl", mangled(&wt)));
@@ -191,6 +203,13 @@ mod tests {
         assert!(prompt(t, "B").contains("kf docs-for"));
         assert!(!prompt(t, "A").contains("kf docs-for"));
         assert!(prompt(t, "A").starts_with(t.prompt));
+    }
+
+    #[test]
+    fn agent_path_starts_with_the_binary_under_test() {
+        let exe = std::env::current_exe().unwrap();
+        let dir = exe.parent().unwrap().to_string_lossy().to_string();
+        assert!(path_with_current_exe().starts_with(&format!("{dir}:")));
     }
 
     #[test]
