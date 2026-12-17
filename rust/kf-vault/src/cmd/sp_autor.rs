@@ -70,8 +70,14 @@ pub fn comando(models: &Path) -> ARes<Vec<String>> {
 pub fn prompt(sp: &str, semente: &str) -> String {
     let slug = slug_of(Path::new(sp));
     let k = chave(&slug);
+    let central = Path::new(sp).starts_with(kf_sp::sp_resolve::sp_root());
+    let guardar = if central {
+        "O SP está na pasta central, fora de qualquer repo: não commites nem envies nada.".to_string()
+    } else {
+        format!("Depois commita e envia só o SP, em master e sem worktree: `git add \"{sp}\" && git commit -m 'vault: SP {slug}' && git push` (nunca `git add -A`; se o push falhar segue e regista-o no `--msg`).")
+    };
     format!(
-        "És o painel sp-autor de {slug}. Primeiro corre `kf sp-autor --consume \"{semente}\"` (semente: decisões e contexto; lida e apagada). Preenche as 8 secções de {sp} pela skill super-prompt §Gerar, sem fazer o trabalho do SP, sem abrir outros painéis. Depois commita e envia só o SP, em master e sem worktree: `git add \"{sp}\" && git commit -m 'vault: SP {slug}' && git push` (nunca `git add -A`; se o push falhar segue e regista-o no `--msg`). No fim corre `kf sp-autor --avisar {slug} --sp \"{sp}\"` (avisa o painel que te lançou; se falhar segue) e depois `kf sp-estado {k} done --msg '<resumo numa linha>'` (ou bloqueado/falhou com o motivo) e fecha este painel com `kf sp-autor --fechar {slug} --atual` (backend ativo: herdr, wezterm ou tmux; não uses /quit)."
+        "És o painel sp-autor de {slug}. Primeiro corre `kf sp-autor --consume \"{semente}\"` (semente: decisões e contexto; lida e apagada). Preenche as 8 secções de {sp} pela skill super-prompt §Gerar, sem fazer o trabalho do SP, sem abrir outros painéis. {guardar} No fim corre `kf sp-autor --avisar {slug} --sp \"{sp}\"` (avisa o painel que te lançou; se falhar segue) e depois `kf sp-estado {k} done --msg '<resumo numa linha>'` (ou bloqueado/falhou com o motivo) e fecha este painel com `kf sp-autor --fechar {slug} --atual` (backend ativo: herdr, wezterm ou tmux; não uses /quit)."
     )
 }
 
