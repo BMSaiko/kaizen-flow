@@ -302,6 +302,7 @@ fn comando_titulo_chave() {
 
 #[test]
 fn prompt_numa_linha_com_consumo_estado_fechar() {
+    let _g = ENV_LOCK.lock().unwrap_or_else(|x| x.into_inner());
     let e = Env::new();
     let sp = e.sp();
     let sem = e.semente();
@@ -322,6 +323,28 @@ fn prompt_numa_linha_com_consumo_estado_fechar() {
     let i_est = t.find("kf sp-estado").unwrap();
     let i_f = t.find("--fechar").unwrap();
     assert!(i_add < i_av && i_av < i_est && i_est < i_f);
+}
+
+#[test]
+fn prompt_sp_central_nao_manda_commitar() {
+    let _g = ENV_LOCK.lock().unwrap_or_else(|x| x.into_inner());
+    let e = Env::new();
+    let sp = e.sp();
+    let sem = e.semente();
+    let antes = std::env::var("KF_SP_ROOT").ok();
+    std::env::set_var("KF_SP_ROOT", e.dir.path());
+    let t = sa::prompt(sp.to_str().unwrap(), sem.to_str().unwrap());
+    match antes {
+        Some(v) => std::env::set_var("KF_SP_ROOT", v),
+        None => std::env::remove_var("KF_SP_ROOT"),
+    }
+    assert!(!t.contains('\n'));
+    assert!(!t.contains("git add") && !t.contains("git commit") && !t.contains("git push"));
+    assert!(t.contains("fora de qualquer repo"));
+    let i_av = t.find("--avisar").unwrap();
+    let i_est = t.find("kf sp-estado").unwrap();
+    let i_f = t.find("--fechar").unwrap();
+    assert!(i_av < i_est && i_est < i_f);
 }
 
 #[test]
