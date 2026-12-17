@@ -67,6 +67,7 @@ kf docs-spec --markdown --nivel padrao    # the table above for a level
 kf docs-spec --detect path/to/repo --json # kind and code roots
 kf config docs --repo . --json            # effective docs settings
 kf docs-check [repo] --json               # verify the docs of a repo
+kf docs-init [repo] [--nivel N] [--only id,id] [--lingua en|pt] [--dry-run] [--json]  # create the missing docs
 kf feature-map check [repo] --json        # verify only docs/feature-map.md
 ```
 
