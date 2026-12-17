@@ -72,7 +72,8 @@ pub fn prompt(sp: &str, semente: &str) -> String {
     let k = chave(&slug);
     let central = Path::new(sp).starts_with(kf_sp::sp_resolve::sp_root());
     let guardar = if central {
-        "O SP está na pasta central, fora de qualquer repo: não commites nem envies nada.".to_string()
+        "O SP está na pasta central, fora de qualquer repo: não commites nem envies nada."
+            .to_string()
     } else {
         format!("Depois commita e envia só o SP, em master e sem worktree: `git add \"{sp}\" && git commit -m 'vault: SP {slug}' && git push` (nunca `git add -A`; se o push falhar segue e regista-o no `--msg`).")
     };
