@@ -203,11 +203,11 @@ fn ci(facts: &Facts, lingua: Lingua) -> String {
     match facts.kind {
         ProjectKind::Rust => {
             steps.push_str(
-                "      - name: toolchain Rust (rustfmt + clippy)\n        run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt --no-self-update\n      - run: cargo fmt --check\n      - run: cargo clippy --all-targets -- -D warnings\n      - run: cargo test\n",
+                "      - name: toolchain Rust (rustfmt + clippy)\n        run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt --no-self-update\n      - uses: Swatinem/rust-cache@v2\n      - run: cargo fmt --check\n      - run: cargo clippy --all-targets -- -D warnings\n      - run: cargo test\n",
             );
             if completo {
                 steps.push_str(
-                    "      - name: cargo audit\n        run: cargo install cargo-audit --locked && cargo audit\n      - name: cargo deny\n        run: cargo install cargo-deny --locked && cargo deny check\n",
+                    "      - name: cargo audit\n        run: command -v cargo-audit >/dev/null || cargo install cargo-audit --locked && cargo audit\n      - name: cargo deny\n        run: command -v cargo-deny >/dev/null || cargo install cargo-deny --locked && cargo deny check\n",
                 );
             }
         }
@@ -389,6 +389,7 @@ mod tests {
                     "cargo clippy",
                     "cargo test",
                     "rustup toolchain",
+                    "Swatinem/rust-cache@v2",
                 ],
             ),
             (
@@ -422,6 +423,22 @@ mod tests {
         assert!(!body.contains("cargo clippy"), "{body}");
         assert!(!body.contains("cargo fmt"), "{body}");
         assert!(!body.contains("npm"), "{body}");
+    }
+
+    #[test]
+    fn ci_rust_cache_is_rust_only() {
+        for kind in [
+            ProjectKind::Node,
+            ProjectKind::Python,
+            ProjectKind::Java,
+            ProjectKind::Other,
+        ] {
+            let body = render("ci", &facts_of_kind(kind, Nivel::Completo), Lingua::En).unwrap();
+            assert!(
+                !body.contains("rust-cache"),
+                "{kind:?} com rust-cache: {body}"
+            );
+        }
     }
 
     #[test]
@@ -473,6 +490,17 @@ mod tests {
         .unwrap();
         assert!(completo.contains("cargo audit"), "{completo}");
         assert!(completo.contains("cargo deny"), "{completo}");
+        assert!(
+            completo.contains(
+                "command -v cargo-audit >/dev/null || cargo install cargo-audit --locked"
+            ),
+            "install de cargo-audit sem guarda: {completo}"
+        );
+        assert!(
+            completo
+                .contains("command -v cargo-deny >/dev/null || cargo install cargo-deny --locked"),
+            "install de cargo-deny sem guarda: {completo}"
+        );
         let node = render(
             "ci",
             &facts_of_kind(ProjectKind::Node, Nivel::Completo),
