@@ -532,6 +532,7 @@ dependencies = [
  "kf-painel",
  "kf-parity",
  "kf-pr",
+ "kf-projdocs",
  "kf-quality",
  "kf-sp",
  "kf-test",
@@ -718,6 +719,16 @@ dependencies = [
  "kf-sp",
  "kf-test",
  "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-projdocs"
+version = "0.4.0"
+dependencies = [
+ "kf-config",
+ "serde",
  "serde_json",
  "tempfile",
 ]
