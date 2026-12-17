@@ -61,6 +61,10 @@ cargo test -p kf-core -p kf-sp -p kf-modelos -p kf-orq  # no workspace rust/
 
 Manual proof (herdr): `pi --provider basalt --model kf-medio`, `ctrl+p` to another model, run `kf handoff --launch <f> --agent pi`; the chosen model stays, the prompt is consumed and the file deleted.
 
+## sp-loop tick on both harnesses
+
+`kf sp-loop check` is the only tick. Claude Code runs it as the `Stop` hook in `.claude/settings.json`. pi runs the same command through `kf-hooks.ts` on `agent_before_settle`: while the loop has pending SPs it exits with rc 2 and the instruction to run the next SP, so the turn continues without a user prompt (at most 3 continuation rounds per prompt, reset on every user input). No pi-specific loop code exists; `KF_HARNESS=pi` is set for the hook. Check with `KF_PI_HOOKS_LOG=<file> pi -e <project>/pi/extensions/kf-hooks.ts -p ...` and look for `Stop - rc=2 :: kf sp-loop check`.
+
 ## Lacunas conhecidas (para corrigir)
 
 | Lacuna | Tipo | Próxima ação |
