@@ -16,7 +16,7 @@ effort: low
 | # | Fase | Skill / comando | Gate de saída | Decide |
 |---|---|---|---|---|
 | 1 | Deep Research | `/dr` | síntese de 1 ecrã | agente |
-| 2 | Grill | `/grill-me` | decisões alinhadas; SP de 8 secções salta 1-2 | BMS |
+| 2 | Grill | `/grill-me` | decisões alinhadas; SP de 8 secções salta 1-2; perguntas já respondidas pelas docs (`kf docs-for`) saltam-se e citam a doc | BMS |
 | 3 | Deep Planning (TDD) | `/dp` | auditoria por fase + pattern-fit; sign-off | BMS |
 | 4 | Deep Acting | `/da` | prova por fase + `/reflect fase` | agente |
 | 5 | Gates | `kf sp-gates` | cada comando com RC; falha = corrigir e repetir tudo | agente |
@@ -35,7 +35,7 @@ Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carr
 ## Arranque
 
 0. Após handoff/`/new`: `kf sp-loop resume` se houver loop a correr; seguir o SP que indicar, sem perguntas.
-1. `kf sp-estado <slug>` + pré-voo; ler `perfil`/`max_tentativas`/`parar_se`. SP vazio = Grill; «não encontrado»: `git merge master` e repetir.
+1. `kf sp-estado <slug>` + pré-voo (inclui `kf docs-check --json`: aviso, nunca bloqueia; propõe `kf docs-init` se faltam docs); ler `perfil`/`max_tentativas`/`parar_se`. SP vazio = Grill; «não encontrado»: `git merge master` e repetir.
 2. SP em TODO: `kf sp-move <slug> --start` (comita + push em `master` ANTES da worktree); só depois `kf sb-worktree ensure <slug>`; editar pelo caminho absoluto da worktree.
 3. `kf tab-title <slug>`; seguir nesta sessão, sem `Agent`; painel só com `--painel` (em painel ou `--handed`: não relançar). 3b. SP novo em auto: `kf sp-aprovar <slug> --verificar` (rc 1 = recusar e instruir).
 4. Modo: `--auto`/`modo: auto` = sem perguntas; `modo: manual` = sem auto; sem nenhum, perguntar «com/sem auto». Mãe com `execução: por escolher`: perguntar «sequencial ou paralelo?» e gravar `kf sp-execucao`; depois `kf sp-handoff --spawn` (um painel por SP).
@@ -48,7 +48,7 @@ Hooks, sessão suja, handoff, painéis, detalhe dos passos: `michi-orquestracao.
 
 - **Prova por fase** de entrega antes de fechar e do handoff, em `proofs/` (`kf sp-prova`; `michi-prova.md`).
 - **Dogfood**: depois de construir, usar o artefacto de facto; difícil de usar para o agente ou para humano = cozinhar solução melhor antes de entregar.
-- **Reflect por fase** em `## Reflect` do SP; **final** antes de propor o commit (skill `reflect`).
+- **Reflect por fase** em `## Reflect` do SP; **final** antes de propor o commit (skill `reflect`); `reflect final` corre `kf docs-check --changed` e encaminha deriva de docs como quickfix (aplicar já).
 - **Pushback do BMS** («está errado»): recomeçar na fase a montante, por defeito Grill (`michi-orquestracao.md`).
 - **Commit/push/merge**: regra única em `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.
 - **Vários SPs em sequência**: `kf sp-loop start --sps a,b|--program <slug>|--count N`; o hook Stop `kf sp-loop check` mantém o loop até todos em Done (sem perguntas; falha: `kf sp-loop fail <slug> --reason`).

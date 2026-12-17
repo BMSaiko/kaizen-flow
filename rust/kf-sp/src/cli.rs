@@ -17,6 +17,36 @@ fn classe_erro(e: &std::io::Error) -> &'static str {
     }
 }
 
+fn docs_aviso(sp: &Sp) -> Option<String> {
+    let project = sp.fm.get("project")?;
+    let repo = kf_wt::gates_repo::gates_repo(project, "")?;
+    let config = kf_config::ler(&repo);
+    let settings = kf_config::docs_settings(&config).ok()?;
+    let nivel = settings
+        .get("nivel")
+        .and_then(|v| v.as_str())
+        .and_then(kf_projdocs::spec::Nivel::parse)
+        .unwrap_or(kf_projdocs::spec::Nivel::Padrao);
+    if nivel < kf_projdocs::spec::Nivel::Padrao || sp.fm.tem("docs") {
+        return None;
+    }
+    if kf_projdocs::index::build(&repo).is_empty() {
+        return None;
+    }
+    let seams = crate::schema::sections(sp.texto)
+        .get(&6)
+        .cloned()
+        .unwrap_or_default()
+        .to_lowercase();
+    if seams.contains("feature map") || seams.contains("feature-map") {
+        return None;
+    }
+    Some(format!(
+        "projeto '{project}' nivel {} e o SP não tem docs: nem linha do feature map em §6; considera kf sp-new --docs",
+        nivel.name()
+    ))
+}
+
 /// `kf sp-validate <SP.md...>`: rc 0 válido, 1 problemas, 2 uso.
 pub fn sp_validate(args: &[String]) -> (String, String, i32) {
     if args.is_empty() {
@@ -51,6 +81,9 @@ pub fn sp_validate(args: &[String]) -> (String, String, i32) {
         let sp = Sp::new(&texto, pasta);
         let errors = validate(&sp);
         for w in warnings(&sp) {
+            err.push_str(&format!("{nome}: aviso: {w}\n"));
+        }
+        if let Some(w) = docs_aviso(&sp) {
             err.push_str(&format!("{nome}: aviso: {w}\n"));
         }
         if errors.is_empty() {
