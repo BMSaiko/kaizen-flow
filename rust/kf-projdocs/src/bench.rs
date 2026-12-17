@@ -52,13 +52,20 @@ fn bash_reads(cmd: &str) -> Vec<String> {
         let Some(first) = words.next() else {
             continue;
         };
-        if !matches!(first, "cat" | "head" | "tail" | "sed" | "nl" | "bat" | "less" | "grep" | "rg") {
+        if !matches!(
+            first,
+            "cat" | "head" | "tail" | "sed" | "nl" | "bat" | "less" | "grep" | "rg"
+        ) {
             continue;
         }
         let mut skip_pattern = matches!(first, "sed" | "grep" | "rg");
         for w in words {
             let w = w.trim_matches(['"', '\'']);
-            if w.is_empty() || w.starts_with('-') || w.starts_with('>') || w.starts_with('2') && w.contains('>') {
+            if w.is_empty()
+                || w.starts_with('-')
+                || w.starts_with('>')
+                || w.starts_with('2') && w.contains('>')
+            {
                 continue;
             }
             if skip_pattern {
@@ -425,9 +432,19 @@ mod tests {
 
     #[test]
     fn bash_reads_count_as_reads_and_docs_without_double_counting() {
-        let mut t = tool("m1", "Bash", json!({"command": "cd /h/code-wt/bench-F1-B && cat AGENTS.md docs/scope.md; sed -n '1,5p' src/a.rs"}), 5);
+        let mut t = tool(
+            "m1",
+            "Bash",
+            json!({"command": "cd /h/code-wt/bench-F1-B && cat AGENTS.md docs/scope.md; sed -n '1,5p' src/a.rs"}),
+            5,
+        );
         t.push('\n');
-        t.push_str(&tool("m2", "Bash", json!({"command": "cat /h/code-wt/bench-F1-B/docs/scope.md | head -5"}), 5));
+        t.push_str(&tool(
+            "m2",
+            "Bash",
+            json!({"command": "cat /h/code-wt/bench-F1-B/docs/scope.md | head -5"}),
+            5,
+        ));
         t.push('\n');
         t.push_str(&tool("m3", "Edit", json!({"file_path": "/r/x"}), 5));
         let m = measure(&t);

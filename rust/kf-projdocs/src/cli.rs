@@ -124,7 +124,74 @@ pub fn run_for(args: &[String]) -> (String, String, i32) {
             format!("{head}{}\n\n", slice.join("\n"))
         })
         .collect();
+    let mut out: String = out;
+    if inline {
+        let files = likely_files(&root, &query.task);
+        if !files.is_empty() {
+            out.push_str("Likely files (keyword hits in the code):\n");
+            for (f, n) in files {
+                out.push_str(&format!("{f}\t{n}\n"));
+            }
+        }
+    }
     (out, String::new(), 0)
+}
+
+const STOP: [&str; 14] = [
+    "should", "which", "there", "their", "write", "about", "using", "every", "those", "these",
+    "other", "with", "that", "from",
+];
+
+fn keywords(task: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for w in task.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_')) {
+        let w = w.to_lowercase();
+        if w.len() >= 6 && !STOP.contains(&w.as_str()) && !out.contains(&w) {
+            out.push(w);
+        }
+    }
+    out.truncate(6);
+    out
+}
+
+fn likely_files(root: &std::path::Path, task: &str) -> Vec<(String, usize)> {
+    let mut score: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for kw in keywords(task) {
+        let Ok(o) = std::process::Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["grep", "-l", "-i", "-F", "-e", &kw])
+            .output()
+        else {
+            continue;
+        };
+        let weight = if kw.contains('-') || kw.contains('_') {
+            5
+        } else {
+            1
+        };
+        let files: Vec<String> = String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .filter(|f| {
+                !f.starts_with("docs/")
+                    && !f.starts_with('.')
+                    && !f.ends_with(".md")
+                    && !f.ends_with(".lock")
+                    && !f.ends_with(".json")
+            })
+            .map(str::to_string)
+            .collect();
+        if files.is_empty() || files.len() > 80 {
+            continue;
+        }
+        for f in &files {
+            *score.entry(f.clone()).or_insert(0) += weight * 1000 / files.len();
+        }
+    }
+    let mut v: Vec<(String, usize)> = score.into_iter().collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.truncate(5);
+    v
 }
 
 pub fn run_profile(args: &[String]) -> (String, String, i32) {
@@ -201,6 +268,34 @@ mod tests {
         assert!(inline.len() > plain.len());
         assert!(inline.contains("Never leak."));
         assert!(!plain.contains("Never leak."));
+    }
+
+    #[test]
+    fn docs_for_inline_lists_likely_files_from_the_task_keywords() {
+        let t = repo();
+        let r = t.path();
+        std::fs::create_dir_all(r.join("src")).unwrap();
+        std::fs::write(r.join("src/vessels.rs"), "fn vessels_router() {}\n").unwrap();
+        for args in [vec!["init", "-q"], vec!["add", "-A"]] {
+            assert!(std::process::Command::new("git")
+                .arg("-C")
+                .arg(r)
+                .args(&args)
+                .status()
+                .unwrap()
+                .success());
+        }
+        let (out, _, rc) = run_for(&a(&[
+            "--repo",
+            r.to_str().unwrap(),
+            "--task",
+            "Add the vessels endpoint",
+            "--inline",
+        ]));
+        assert_eq!(rc, 0);
+        assert!(out.contains("Likely files"));
+        assert!(out.contains("src/vessels.rs"));
+        assert!(!out.split_once("Likely files").unwrap().1.contains("docs/"));
     }
 
     #[test]
