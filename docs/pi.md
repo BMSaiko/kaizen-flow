@@ -1,6 +1,6 @@
 # kaizen-flow on pi
 
-[pi](https://github.com/badlogic/pi-mono) is the harness for local models (Basalt/LM Studio). kaizen-flow only partly works on it: pi has no Claude Code hooks.
+[pi](https://github.com/badlogic/pi-mono) is the harness for local models (Basalt/LM Studio). kaizen-flow works on it through two extensions: `kf-context.ts` (context, handoff, model) and `kf-hooks.ts` (the Claude Code hooks, bridged).
 
 **Paridade completa**: [`docs/pi-paridade.md`](pi-paridade.md) — inventário fluxo × claude × pi × estado × causa.
 
@@ -11,6 +11,7 @@
 | Handoff between sessions | `kf handoff --launch <file> --agent pi` sends `/new` (pi has no `/clear`) and the continuation prompt to the same pane (herdr, WezTerm, tmux). `--dry-run` prints the commands. |
 | Model kept across `/new` | The `kf-context.ts` extension restores the last model you picked; without it, a model switched mid-session (`ctrl+p`, `/model`) falls back to pi's default. |
 | Context warning | The extension measures context at the end of each turn with `kf context-guard --tokens N --local [--handoff]`: the limit is `pi.contexto_efetivo` (150000 for kz-basalt), `--handoff` steers the model into the handoff at `pi.handoff` (100000; without it 72.5 % of the limit); there are no warnings, only the mandatory handoff. A failing `kf` is reported once and disables the warning for the session. |
+| Hooks | `kf-hooks.ts` reads `~/.claude/settings.json` and the project's `.claude/settings.json` and runs the real hook commands with the Claude JSON payload: `PreToolUse` on `tool_call` (rc 2 or a JSON `deny` blocks the call), `PostToolUse` on `tool_result` (output is appended to the result, rc 2 marks it as an error), `Stop` on `agent_before_settle` (rc 2 continues the turn with `stop_hook_active`, at most 3 rounds per prompt), `SessionStart` (output becomes a notification) and `PreCompact`. pi tools map to the Claude names (`bash`→`Bash`, `read`→`Read`, `write`→`Write`, `edit`→`Edit`, `grep`→`Grep`, `find`/`ls`→`Glob`) so the matchers apply unchanged. `KF_PI_HOOKS_LOG=<file>` traces every hook call with its rc. |
 | Skills | `pi --skill <folder>` (for example `.claude/skills/michi`). |
 | SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks (`kf hooks`) |
 | Modelos / perfis (`kf modelos`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
@@ -19,7 +20,7 @@
 
 ## What does not work
 
-- The Claude Code hooks `PreToolUse`, `SessionStart` and `Stop` (file guards, ask-guard, context-guard as a hook): pi does not run them. The context warning is informational and does not block the end of a turn.
+- Hooks that only make sense in Claude Code are skipped by the bridge: `ask-guard`, `ask-timeout`, `ask-loop-block` (pi has no `AskUserQuestion`), `kf-painel-hook`, `pane-state.js`, the herdr hooks and `context-guard` (covered by `kf-context.ts`). The context warning does not block the end of a turn.
 - `/clear`: on pi it is sent to the model as a message and clears nothing.
 - Local models go through pi only, never through `claude`.
 - **Painéis paralelos (`painel_backend`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
@@ -44,7 +45,7 @@
 ## Install the extension
 
 ```sh
-pi -e <project>/pi/extensions/kf-context.ts --provider basalt --model kf-medio
+pi -e <project>/pi/extensions/kf-context.ts -e <project>/pi/extensions/kf-hooks.ts --provider basalt --model kf-medio
 ```
 
 `kaizen init` installs it in the project's `pi/extensions/`. The extension shells out to `kf context-guard` on `PATH` (override the binary with `KF_BIN`), so any copy works: `pi -e <file>` or a copy into `~/.pi/agent/extensions/` (the install is a copy, not a symlink).
@@ -66,7 +67,7 @@ Manual proof (herdr): `pi --provider basalt --model kf-medio`, `ctrl+p` to anoth
 |---|---|---|
 | painéis paralelos | Grande | SP filho: jobs sequenciais + `kf handoff --launch` em série |
 | `sp-autor` / `sp-revisor` (painéis interativos) | Grande | SP filho: versão CLI `--cli` com prompts texto |
-| Hooks `Stop`/`SessionStart`/`PreToolUse` nativos | Média | TDD: wrappers Python que pi extension chama explicitamente |
+| Hooks `Stop`/`SessionStart`/`PreToolUse` nativos | feito | `kf-hooks.ts` (testes `tests/pi-kf-hooks.test.js`) |
 | `ask-guard` (bloquear fim de turno sem `AskUserQuestion`) | Pequena | TDD: extensão pi verifica `state` do SP antes de deixar turno acabar |
 | `context-guard` bloqueante | Pequena | TDD: extensão pi retorna erro se >100% (pi permite?) |
 | `kf-painel-hook` → sem herdr | Média | SP filho: estado do painel em ficheiro JSON; pi extension lê/escreve |
