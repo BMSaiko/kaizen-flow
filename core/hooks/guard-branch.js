@@ -104,7 +104,7 @@ try {
         const agentWorktree = branch && branch.startsWith('agent/') && norm(top) !== mainRoot;
         if (branch && branch !== 'master' && !agentWorktree) {
           process.stderr.write(
-            `HEIMDALL: "git ${hit.sub}" bloqueado — o vault está na branch "${branch}", não em master. ` +
+            `KF: "git ${hit.sub}" bloqueado — o vault está na branch "${branch}", não em master. ` +
               `Corre primeiro: git checkout master\n`
           );
           process.exit(2);

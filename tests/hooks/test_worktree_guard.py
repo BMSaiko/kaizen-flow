@@ -34,7 +34,7 @@ def repo(tmp_path):
 def run(tmp_path, tool_input, cwd, tool="Write", **env):
     e = {**os.environ, "WORKTREE_GUARD_ROOTS": str(tmp_path), **env}
     e["CLAUDE_PROJECT_DIR"] = env.get("CLAUDE_PROJECT_DIR", str(cwd))
-    e.pop("HEIMDALL_WORKTREE_GUARD", None) if "HEIMDALL_WORKTREE_GUARD" not in env else None
+    e.pop("KF_WORKTREE_GUARD", None) if "KF_WORKTREE_GUARD" not in env else None
     r = subprocess.run(["node", str(HOOK)], input=json.dumps({"tool_name": tool, "tool_input": tool_input, "cwd": str(cwd)}),
                        capture_output=True, text=True, env=e)
     return r.returncode, r.stderr
@@ -71,12 +71,12 @@ def test_excecao_temas_de_estudo(tmp_path, repo):
         "knowledge/references/technical/ai/index.md",
     ):
         assert run(tmp_path, {"file_path": str(repo / rel), "content": "x"}, repo)[0] == 0, rel
-    outro = repo / "knowledge/references/technical/heimdall/IDENTITY.md"
+    outro = repo / "knowledge/references/technical/agent/IDENTITY.md"
     assert run(tmp_path, {"file_path": str(outro), "content": "x"}, repo)[0] == 2
 
 
 def test_variavel_desliga_o_guard(tmp_path, repo):
-    assert run(tmp_path, {"file_path": str(repo / "a.txt"), "content": "x"}, repo, HEIMDALL_WORKTREE_GUARD="off")[0] == 0
+    assert run(tmp_path, {"file_path": str(repo / "a.txt"), "content": "x"}, repo, KF_WORKTREE_GUARD="off")[0] == 0
 
 
 def test_git_commit_no_root_com_staged_bloqueado(tmp_path, repo):
@@ -104,8 +104,8 @@ def test_comando_que_nao_e_commit_passa(tmp_path, repo):
     assert run(tmp_path, {"command": "git status"}, repo, tool="Bash")[0] == 0
 
 
-SP_NOVO = "knowledge/projects/heimdall/infra/sp/TODO/novo-2026-10-28.md"
-SP_DOING = "knowledge/projects/heimdall/infra/sp/Doing/novo-2026-10-28.md"
+SP_NOVO = "knowledge/projects/agent/infra/sp/TODO/novo-2026-10-28.md"
+SP_DOING = "knowledge/projects/agent/infra/sp/Doing/novo-2026-10-28.md"
 
 
 def test_sp_novo_em_todo_permitido_no_checkout_principal(tmp_path, repo):
@@ -233,7 +233,7 @@ def test_add_e_commit_compostos_so_com_excecao_permitido(tmp_path, repo):
     assert run(tmp_path, {"command": "git add COMMIT_x.md && git commit -m x"}, repo, tool="Bash")[0] == 0
 
 
-SP_PASTA = "knowledge/projects/heimdall/infra/sp/TODO"
+SP_PASTA = "knowledge/projects/agent/infra/sp/TODO"
 
 
 def _novos_sps(repo, *nomes):

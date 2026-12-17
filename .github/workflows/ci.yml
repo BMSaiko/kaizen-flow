@@ -77,6 +77,8 @@ jobs:
         run: cargo build --release --manifest-path rust/Cargo.toml
       - name: node_modules (eslint e tsc do ratchet JS; só CI)
         run: npm install --no-audit --no-fund --no-package-lock
+      - name: ruff (lint Python do ratchet; só CI)
+        run: python3 -m pip install --user ruff
       - name: "kaizen quality (PR: etapas de diff contra a base)"
         shell: bash
         env:
