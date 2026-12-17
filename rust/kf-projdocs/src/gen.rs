@@ -663,6 +663,62 @@ mod tests {
     }
 
     #[test]
+    fn docs_init_generates_pinned_ci_and_checklist_pr_template_per_kind() {
+        for name in ["rust", "node", "python", "java", "other"] {
+            let t = copy_fixture(name);
+            let r = t.path();
+            let (_, err, rc) = run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
+            assert_eq!(rc, 0, "{name}: {err}");
+            let ci = r.join(".github/workflows/ci.yml");
+            assert!(ci.exists(), "{name}: ci.yml não gerado");
+            let body = fs::read_to_string(&ci).unwrap();
+            assert!(body.contains("contents: read"), "{name}: sem permissões read-only");
+            let pr = fs::read_to_string(r.join(".github/pull_request_template.md")).unwrap();
+            assert!(pr.contains("## Checklist"), "{name}: template sem checklist");
+            let before = hashes(r);
+            run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
+            assert_eq!(hashes(r), before, "{name}: segunda execução alterou ficheiros");
+        }
+    }
+
+    #[test]
+    fn minimo_does_not_receive_ci() {
+        let t = copy_fixture("rust");
+        let r = t.path();
+        let (_, err, rc) = run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "minimo"]));
+        assert_eq!(rc, 0, "{err}");
+        assert!(!r.join(".github/workflows/ci.yml").exists());
+        assert!(r.join(".github/pull_request_template.md").exists());
+    }
+
+    #[test]
+    fn generated_ci_passes_actionlint_when_available() {
+        let have = std::process::Command::new("actionlint")
+            .arg("-version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        if !have {
+            eprintln!("skipped: actionlint not found");
+            return;
+        }
+        for name in ["rust", "node", "python", "java", "other"] {
+            let t = copy_fixture(name);
+            let r = t.path();
+            run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
+            let out = std::process::Command::new("actionlint")
+                .arg(r.join(".github/workflows/ci.yml"))
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{name}: actionlint: {}",
+                String::from_utf8_lossy(&out.stdout)
+            );
+        }
+    }
+
+    #[test]
     fn invalid_flags_are_usage_errors() {
         let t = rust_repo();
         let r = t.path();

@@ -831,7 +831,7 @@ mod tests {
         write(
             r,
             ".github/pull_request_template.md",
-            "## Done\n## Decisions\n## Proof\n",
+            "## Done\n## Decisions\n## To do\n## Proof\n## Checklist\n",
         );
         let rep = check(r, &opts(Nivel::Minimo)).unwrap();
         let ev: Vec<&str> = rep.findings.iter().map(|f| f.evidence.as_str()).collect();

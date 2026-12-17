@@ -24,7 +24,7 @@ Ids are stable. Renaming one breaks the generators, the checkers and the skills 
 | `agents` | `AGENTS.md` | minimo | 4096 B | Read order, Hard rules, Commands |
 | `claude` | `CLAUDE.md` | minimo | 1024 B | @AGENTS.md |
 | `config` | `kaizen.config.json` | minimo | - | test.cmd, docs |
-| `pr-template` | `.github/pull_request_template.md` | minimo | 2048 B | Done, Decisions, Proof |
+| `pr-template` | `.github/pull_request_template.md` | minimo | 2048 B | Done, Decisions, To do, Proof, Checklist |
 | `feature-map` | `docs/feature-map.md` | padrao | - | Feature, Status, Code, Tests, API, Data, Events, SP |
 | `adr` | `docs/adr/README.md` | padrao | - | Template, 0001 Stack, Status, Review trigger |
 | `scope` | `docs/scope.md` | padrao | - | In, Out, Exit criteria |
