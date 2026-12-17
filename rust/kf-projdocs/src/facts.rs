@@ -1,4 +1,4 @@
-use crate::detect::{detect_files, list_files, Detection, ProjectKind};
+use crate::detect::{detect_files, list_files, ProjectKind};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -14,8 +14,13 @@ pub fn detect_gates(root: &Path, files: &[String]) -> Vec<String> {
         if let Ok(bytes) = std::fs::read(root.join("kaizen.config.json")) {
             if let Ok(Value::Object(config)) = serde_json::from_slice::<Value>(&bytes) {
                 if let Some(gate) = config.get("gate").and_then(Value::as_object) {
+                    let rank = |k: &&String| match k.as_str() {
+                        "full" => 0,
+                        "diff" => 1,
+                        _ => 2,
+                    };
                     let mut keys: Vec<&String> = gate.keys().collect();
-                    keys.sort();
+                    keys.sort_by(|a, b| (rank(a), a).cmp(&(rank(b), b)));
                     let mut out = Vec::new();
                     for key in keys {
                         match &gate[key] {
@@ -66,11 +71,13 @@ fn conventional_gates_for(root: &Path, files: &[String]) -> Vec<String> {
 
 pub fn project_name(root: &Path, files: &[String]) -> Option<String> {
     let read = |name: &str| std::fs::read_to_string(root.join(name)).ok();
-    if let Some(text) = read("package.json") {
-        if let Ok(v) = serde_json::from_str::<Value>(&text) {
-            if let Some(name) = v.get("name").and_then(Value::as_str) {
-                if !name.is_empty() {
-                    return Some(name.to_string());
+    if files.iter().any(|f| f == "package.json") {
+        if let Some(text) = read("package.json") {
+            if let Ok(v) = serde_json::from_str::<Value>(&text) {
+                if let Some(name) = v.get("name").and_then(Value::as_str) {
+                    if !name.is_empty() {
+                        return Some(name.to_string());
+                    }
                 }
             }
         }
@@ -167,7 +174,7 @@ pub fn find_tests(kind: ProjectKind, module: &str, files: &[String]) -> Option<S
     } else {
         format!("{dir}/")
     };
-    let mut candidates: Vec<String> = files.iter().cloned().collect();
+    let mut candidates: Vec<String> = files.to_vec();
     candidates.sort();
     let under = |f: &str, p: &str| f.starts_with(p);
     match kind {
@@ -191,9 +198,9 @@ pub fn find_tests(kind: ProjectKind, module: &str, files: &[String]) -> Option<S
             .iter()
             .find(|f| {
                 let name = f.rsplit('/').next().unwrap_or(f);
-                ((under(f, &prefix) || under(f, "tests/"))
+                (under(f, &prefix) || under(f, "tests/"))
                     && (name.starts_with(&format!("test_{stem}"))
-                        || name.ends_with("_test.py")))
+                        || name.ends_with("_test.py"))
             })
             .cloned(),
         ProjectKind::Java => candidates
@@ -275,7 +282,7 @@ mod tests {
             detect_gates(r, &files(&["package.json"])),
             ["npm test"]
         );
-        assert!(detect_gates(r, &files(&["package.json"])).is_empty() == false);
+        assert!(!detect_gates(r, &files(&["package.json"])).is_empty());
         let t2 = tempfile::tempdir().unwrap();
         write(t2.path(), "package.json", "{\"name\": \"x\"}");
         assert!(detect_gates(t2.path(), &files(&["package.json"])).is_empty());
