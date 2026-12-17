@@ -1,6 +1,6 @@
 # Prova A/B: docs de projeto e router
 
-Estado: ronda 1 contaminada (18), ronda 2 parcial (8), ronda 3 corrigida (3 tarefas): B melhor que A. Este ficheiro é editado só para acrescentar resultados; o protocolo e as tarefas não mudam depois do primeiro run (alteração = registada em «Desvios»).
+Estado: ronda 1 contaminada (18), ronda 2 parcial (8), ronda 3 corrigida (6 tarefas): leituras 2,04x, tokens 0,89x, meta não atingida. Este ficheiro é editado só para acrescentar resultados; o protocolo e as tarefas não mudam depois do primeiro run (alteração = registada em «Desvios»).
 
 ## Hipótese
 
@@ -91,6 +91,19 @@ Desvio: a ronda 1 estava contaminada (o braço A lia docs por `git show HEAD:doc
 | gates à primeira | S1 sim, S2 sim, S3 não | S1 sim, S2 sim, S3 sim | B ≥ A |
 
 Meta de 3x em ficheiros lidos: n/d, mas B leu 0 contra 7,33 de A. Tokens 1,6x e chamadas 2,5x a favor de B; S3 só passa `sp-validate` com B. n=3 pares, sem significância.
+
+### Ronda 3 alargada (6 tarefas: S1, S2, S3, K1, K2, F2; 12 execuções)
+
+| métrica | média A | média B | fator |
+|---|---|---|---|
+| ficheiros lidos antes da 1.ª edição | 8,67 (n=6) | 4,25 (n=4) | 2,04 |
+| chamadas de ferramenta | 29,17 | 25,17 | 1,16 |
+| tokens | 487830 | 545323 | 0,89 |
+| gates à primeira | 0,83 | 0,83 | 1,00 |
+
+Por tarefa (tokens A / B): S1 373k/166k, S2 551k/487k, S3 462k/214k (A falha `sp-validate`), K1 481k/1047k (B falha o gate), K2 518k/822k, F2 542k/535k.
+
+Leitura: B ganha onde o brief substitui exploração (S1, S3) e perde em kaizen-flow (K1, K2), repo grande onde o brief inline não evita explorar e custa tokens; F2 empata. Meta de 3x em leituras: não atingida (2,04x). Tokens 0,89x: sem ganho global. n pequeno, sem significância.
 
 ## Poda
 
