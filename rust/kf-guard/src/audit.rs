@@ -114,6 +114,15 @@ fn hook_wired(home: &Path) -> Check {
     check("guard-hook-wired", ok, if ok { "wired" } else { "missing" })
 }
 
+fn push_guard_wired(home: &Path) -> Check {
+    let ok = settings_text(home).contains("kf push-guard");
+    check(
+        "push-guard-hook-wired",
+        ok,
+        if ok { "wired" } else { "missing" },
+    )
+}
+
 fn accepted(home: &Path) -> Vec<String> {
     std::fs::read_to_string(home.join(".config/kf-guard/accepted"))
         .map(|t| {
@@ -149,6 +158,7 @@ fn raw_audit(home: &Path, code_root: &Path) -> Vec<Check> {
         ssh_agent(),
         settings_deny(home),
         hook_wired(home),
+        push_guard_wired(home),
     ]
 }
 
@@ -286,7 +296,7 @@ mod tests {
         );
         fs::write(
             home.join(".claude/settings.json"),
-            r#"{"deny":[".env",".config/secrets",".ssh",".credentials.json"],"c":"kf guard"}"#,
+            r#"{"deny":[".env",".config/secrets",".ssh",".credentials.json"],"c":"kf guard","d":"kf push-guard"}"#,
         )
         .unwrap();
         let checks = audit(&home, &home.join("none"));
@@ -301,6 +311,13 @@ mod tests {
             checks
                 .iter()
                 .find(|c| c.name == "guard-hook-wired")
+                .unwrap()
+                .ok
+        );
+        assert!(
+            checks
+                .iter()
+                .find(|c| c.name == "push-guard-hook-wired")
                 .unwrap()
                 .ok
         );

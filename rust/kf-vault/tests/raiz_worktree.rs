@@ -164,7 +164,16 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
     assert!(c.vault.starts_with(c.base.path()));
     let (_o, e, rc) = run(
         "sp-new",
-        &["--project", "proj", "--slug", "filho", "--priority", "P2"],
+        &[
+            "--project",
+            "proj",
+            "--slug",
+            "filho",
+            "--priority",
+            "P2",
+            "--date",
+            "2026-12-16",
+        ],
     );
     assert_eq!(rc, 0, "sp-new falhou: {e}");
     let novo = c.wt.join("sps/proj/TODO/proj-filho-2026-12-16.md");
@@ -189,6 +198,8 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
             "filho2",
             "--priority",
             "P2",
+            "--date",
+            "2026-12-16",
             "--parent",
             "mae",
         ],
