@@ -1,4 +1,8 @@
+pub mod cli;
 pub mod detect;
+pub mod index;
+pub mod profile;
+pub mod route;
 pub mod spec;
 
 use detect::detect;

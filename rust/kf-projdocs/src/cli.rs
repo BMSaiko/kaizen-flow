@@ -1,0 +1,278 @@
+use crate::index::{build, read};
+use crate::profile::extract;
+use crate::route::{select, Pick, Query, DEFAULT_BUDGET};
+use serde_json::json;
+use std::path::{Path, PathBuf};
+
+const USAGE_FOR: &str =
+    "usage: kf docs-for [--repo R] (--task T | --sp S | --paths a,b) [--budget-bytes N] [--json]\n";
+const USAGE_PROFILE: &str = "usage: kf docs-profile [--repo R] [--json]\n";
+const HINT: &str = "kf docs-init";
+
+fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+}
+
+fn fail(usage: &str, name: &str, msg: &str) -> (String, String, i32) {
+    (String::new(), format!("kf {name}: {msg}\n{usage}"), 2)
+}
+
+fn repo(args: &[String]) -> PathBuf {
+    PathBuf::from(option(args, "--repo").unwrap_or("."))
+}
+
+fn sp_text(root: &Path, sp: &str) -> String {
+    let direct = Path::new(sp);
+    let text = std::fs::read_to_string(direct)
+        .or_else(|_| std::fs::read_to_string(root.join(sp)))
+        .unwrap_or_default();
+    let slug = direct.file_stem().and_then(|s| s.to_str()).unwrap_or(sp);
+    let objective = text
+        .lines()
+        .skip_while(|l| !l.starts_with("## 3."))
+        .skip(1)
+        .take_while(|l| !l.starts_with("## "))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let seams = text
+        .lines()
+        .skip_while(|l| !l.starts_with("## 6."))
+        .skip(1)
+        .take_while(|l| !l.starts_with("## "))
+        .collect::<Vec<_>>()
+        .join(" ");
+    format!("{slug} {objective} {seams}")
+}
+
+pub fn run_for(args: &[String]) -> (String, String, i32) {
+    let root = repo(args);
+    if !root.is_dir() {
+        return fail(
+            USAGE_FOR,
+            "docs-for",
+            &format!("not a directory: {}", root.display()),
+        );
+    }
+    let budget = match option(args, "--budget-bytes") {
+        None => DEFAULT_BUDGET,
+        Some(v) => match v.parse::<usize>() {
+            Ok(n) => n,
+            Err(_) => {
+                return fail(
+                    USAGE_FOR,
+                    "docs-for",
+                    &format!("invalid --budget-bytes {v:?}"),
+                )
+            }
+        },
+    };
+    let mut query = Query::default();
+    if let Some(t) = option(args, "--task") {
+        query.task.push_str(t);
+    }
+    if let Some(s) = option(args, "--sp") {
+        query.task.push(' ');
+        query.task.push_str(&sp_text(&root, s));
+    }
+    if let Some(p) = option(args, "--paths") {
+        query.paths = p
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect();
+    }
+    if query.task.trim().is_empty() && query.paths.is_empty() {
+        return fail(USAGE_FOR, "docs-for", "give --task, --sp or --paths");
+    }
+    let picks: Vec<Pick> = if build(&root).is_empty() {
+        Vec::new()
+    } else {
+        select(&root, &query, budget)
+    };
+    let empty = picks.is_empty();
+    if args.iter().any(|a| a == "--json") {
+        let mut v = json!({"v": 1, "docs": picks});
+        if empty {
+            v["hint"] = json!(HINT);
+        }
+        return (format!("{v}\n"), String::new(), 0);
+    }
+    if empty {
+        return (format!("hint: {HINT}\n"), String::new(), 0);
+    }
+    let out = picks
+        .iter()
+        .map(|p| {
+            format!(
+                "{}\t{}-{}\t{}\t{}\n",
+                p.path, p.lines[0], p.lines[1], p.bytes, p.why
+            )
+        })
+        .collect();
+    (out, String::new(), 0)
+}
+
+pub fn run_profile(args: &[String]) -> (String, String, i32) {
+    let root = repo(args);
+    if !root.is_dir() {
+        return fail(
+            USAGE_PROFILE,
+            "docs-profile",
+            &format!("not a directory: {}", root.display()),
+        );
+    }
+    let has_docs = read(&root, "AGENTS.md").is_some() || root.join("docs").is_dir();
+    let p = extract(&root);
+    if args.iter().any(|a| a == "--json") {
+        let mut v = json!({
+            "v": 1,
+            "gates": p.gates,
+            "rules": p.rules,
+            "out_of_scope": p.out_of_scope,
+            "perfil": p.perfil,
+            "restricoes": p.restricoes,
+        });
+        if !has_docs {
+            v["hint"] = json!(HINT);
+        }
+        return (format!("{v}\n"), String::new(), 0);
+    }
+    let mut out = format!("perfil\t{}\n", p.perfil);
+    for (k, list) in [
+        ("gate", &p.gates),
+        ("rule", &p.rules),
+        ("out_of_scope", &p.out_of_scope),
+        ("restricao", &p.restricoes),
+    ] {
+        for item in list {
+            out.push_str(&format!("{k}\t{item}\n"));
+        }
+    }
+    if !has_docs {
+        out.push_str(&format!("hint: {HINT}\n"));
+    }
+    (out, String::new(), 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn a(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn repo() -> tempfile::TempDir {
+        let t = tempfile::tempdir().unwrap();
+        let r = t.path();
+        std::fs::create_dir_all(r.join("docs")).unwrap();
+        std::fs::write(r.join("AGENTS.md"), "# A\n## Hard rules\n- Never leak.\n").unwrap();
+        std::fs::write(r.join("docs/mvp.md"), "# MVP\n## Out of scope\n- TMS.\n").unwrap();
+        std::fs::write(
+            r.join("docs/development.md"),
+            "## Gates\n```\ncargo test\n```\n",
+        )
+        .unwrap();
+        t
+    }
+
+    #[test]
+    fn docs_for_json_lists_pinned_docs() {
+        let t = repo();
+        let (out, _, rc) = run_for(&a(&[
+            "--repo",
+            t.path().to_str().unwrap(),
+            "--task",
+            "x",
+            "--json",
+        ]));
+        assert_eq!(rc, 0);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["docs"][0]["path"], "AGENTS.md");
+        assert_eq!(v["docs"][0]["lines"][0], 1);
+        assert!(v["docs"][0]["bytes"].as_u64().unwrap() > 0);
+        assert!(v.get("hint").is_none());
+    }
+
+    #[test]
+    fn no_docs_gives_empty_list_hint_and_rc_zero() {
+        let t = tempfile::tempdir().unwrap();
+        let (out, _, rc) = run_for(&a(&[
+            "--repo",
+            t.path().to_str().unwrap(),
+            "--task",
+            "x",
+            "--json",
+        ]));
+        assert_eq!(rc, 0);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(v["docs"].as_array().unwrap().is_empty());
+        assert_eq!(v["hint"], "kf docs-init");
+        let (plain, _, _) = run_for(&a(&[
+            "--repo",
+            t.path().to_str().unwrap(),
+            "--paths",
+            "src/a.rs",
+        ]));
+        assert_eq!(plain, "hint: kf docs-init\n");
+    }
+
+    #[test]
+    fn bad_arguments_are_rc_two() {
+        let t = repo();
+        let r = t.path().to_str().unwrap();
+        assert_eq!(run_for(&a(&["--repo", r])).2, 2);
+        assert_eq!(
+            run_for(&a(&["--repo", r, "--task", "x", "--budget-bytes", "z"])).2,
+            2
+        );
+        assert_eq!(
+            run_for(&a(&["--repo", "/nonexistent-kf-docs-for", "--task", "x"])).2,
+            2
+        );
+        assert_eq!(
+            run_profile(&a(&["--repo", "/nonexistent-kf-docs-for"])).2,
+            2
+        );
+    }
+
+    #[test]
+    fn sp_slug_and_objective_feed_the_query() {
+        let t = repo();
+        let sp = t.path().join("my-sp.md");
+        std::fs::write(&sp, "## 3. Objective\nFix Development gates\n## 4. x\n").unwrap();
+        let (out, _, rc) = run_for(&a(&[
+            "--repo",
+            t.path().to_str().unwrap(),
+            "--sp",
+            sp.to_str().unwrap(),
+        ]));
+        assert_eq!(rc, 0);
+        assert!(out.contains("docs/development.md"), "{out}");
+    }
+
+    #[test]
+    fn profile_json_has_every_field() {
+        let t = repo();
+        let (out, _, rc) = run_profile(&a(&["--repo", t.path().to_str().unwrap(), "--json"]));
+        assert_eq!(rc, 0);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["gates"][0], "cargo test");
+        assert_eq!(v["rules"][0], "Never leak.");
+        assert_eq!(v["out_of_scope"][0], "TMS.");
+        assert_eq!(v["perfil"], "normal");
+        assert_eq!(v["restricoes"][0], "Never leak.");
+    }
+
+    #[test]
+    fn profile_without_docs_hints() {
+        let t = tempfile::tempdir().unwrap();
+        let (out, _, rc) = run_profile(&a(&["--repo", t.path().to_str().unwrap()]));
+        assert_eq!(rc, 0);
+        assert!(out.contains("hint: kf docs-init"));
+    }
+}

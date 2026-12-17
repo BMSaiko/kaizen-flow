@@ -1,0 +1,14 @@
+[
+  {"task": "how does the outbox publish events to NATS", "expected": "docs/adr/0003-outbox-and-nats.md"},
+  {"task": "which database and spatial index do we use for locations", "expected": "docs/adr/0002-postgres-postgis-h3.md"},
+  {"task": "how are API keys issued and authentication handled", "expected": "docs/adr/0011-authentication-and-api-keys.md"},
+  {"task": "what is the trust service and how does it score carriers", "expected": "docs/adr/0004-trust-service.md"},
+  {"task": "where do we describe the modular monolith in Rust", "expected": "docs/adr/0001-modular-monolith-in-rust.md"},
+  {"task": "which frontend stack and design system do we use", "expected": "docs/adr/0009-frontend-stack-and-design-system.md"},
+  {"task": "what are the git branching and commit rules", "expected": "docs/git-workflow.md"},
+  {"task": "threat model and security risks of the platform", "expected": "docs/threat-model.md"},
+  {"task": "how is hosting and operations decided", "expected": "docs/adr/0010-hosting-and-operations.md"},
+  {"task": "eFTI ready data and partner payments", "expected": "docs/adr/0005-efti-ready-data-and-partner-payments.md"},
+  {"task": "domain model states of a shipment", "expected": "docs/adr/0008-domain-model-and-states.md"},
+  {"task": "what is planned on the roadmap", "expected": "docs/roadmap.md"}
+]
