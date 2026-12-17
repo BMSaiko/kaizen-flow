@@ -1,6 +1,6 @@
 use kf_orq::sp_fechar::{
-    avisos, changed_paths, clear_state, close, falta_docs, gates_repo, in_queue_at, next_step,
-    out_of_sync, register_waiver, worktree_hint, Opts,
+    avisos, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo, in_queue_at,
+    next_step, out_of_sync, register_waiver, worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -617,4 +617,15 @@ fn close_ok_sem_fase_commit_registada() {
     let (rc, lines) = close(&d, "a", &o).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
     assert!(d.join("central/demo/Done/a.md").exists());
+}
+
+#[test]
+fn faltas_texto_lists_all_gaps_and_waiver_skips_proof() {
+    let all = faltas_texto("---\ntitle: x\n---\n", false);
+    assert!(all.iter().any(|l| l.contains("Docs")), "{all:?}");
+    assert!(all.iter().any(|l| l.contains("Prova de done")), "{all:?}");
+    assert!(all.iter().any(|l| l.contains("Reflect")), "{all:?}");
+    let waived = faltas_texto("---\ntitle: x\n---\n", true);
+    assert!(waived.iter().all(|l| !l.contains("Reflect")), "{waived:?}");
+    assert!(faltas_texto(PROOF, false).is_empty());
 }
