@@ -69,6 +69,7 @@ pub struct NewSp {
     pub docs: bool,
     pub docs_repo: Option<PathBuf>,
     pub docs_files: Vec<String>,
+    pub context: Vec<String>,
 }
 
 impl NewSp {
@@ -99,6 +100,7 @@ impl NewSp {
             docs: false,
             docs_repo: None,
             docs_files: Vec::new(),
+            context: Vec::new(),
         }
     }
 
@@ -121,13 +123,31 @@ impl NewSp {
         match kf_projdocs::cli::run_for(&for_args) {
             (out, _, 0) => match serde_json::from_str::<serde_json::Value>(&out) {
                 Ok(v) => {
+                    let mut picks: Vec<(String, [usize; 2])> = Vec::new();
                     let docs: Vec<String> = v
                         .get("docs")
                         .and_then(|d| d.as_array())
                         .map(|a| {
                             a.iter()
                                 .filter_map(|d| {
-                                    d.get("path").and_then(|p| p.as_str()).map(str::to_string)
+                                    let path =
+                                        d.get("path").and_then(|p| p.as_str())?.to_string();
+                                    let lines = d
+                                        .get("lines")
+                                        .and_then(|l| l.as_array())
+                                        .map(|l| {
+                                            [
+                                                l.first()
+                                                    .and_then(|x| x.as_u64())
+                                                    .unwrap_or(0) as usize,
+                                                l.get(1)
+                                                    .and_then(|x| x.as_u64())
+                                                    .unwrap_or(0) as usize,
+                                            ]
+                                        })
+                                        .unwrap_or([0, 0]);
+                                    picks.push((path.clone(), lines));
+                                    Some(path)
                                 })
                                 .collect()
                         })
@@ -137,6 +157,7 @@ impl NewSp {
                             .push("aviso: docs-for sem resultados; considera kf docs-init".into());
                     }
                     self.docs_files = docs;
+                    self.context = context_lines(&repo, &picks);
                 }
                 Err(_) => avisos.push("aviso: kf docs-for sem JSON válido; a seguir sem docs".into()),
             },
@@ -183,6 +204,38 @@ impl NewSp {
         }
         avisos
     }
+}
+
+fn context_lines(repo: &Path, picks: &[(String, [usize; 2])]) -> Vec<String> {
+    use kf_projdocs::index::Source;
+    let entries = kf_projdocs::index::build(repo);
+    let mut out: Vec<String> = Vec::new();
+    for (path, lines) in picks {
+        let Some(entry) = entries.iter().find(|e| &e.path == path) else {
+            continue;
+        };
+        let Ok(text) = std::fs::read_to_string(repo.join(path)) else {
+            continue;
+        };
+        match entry.source {
+            Source::FeatureMap => {
+                for (i, line) in text.lines().enumerate() {
+                    let n = i + 1;
+                    if n >= lines[0] && n <= lines[1] && !line.trim().is_empty() {
+                        out.push(line.trim().to_string());
+                    }
+                }
+            }
+            Source::Adr => {
+                if let Some(title) = text.lines().find(|l| !l.trim().is_empty()) {
+                    out.push(format!("{path}: {}", title.trim()));
+                }
+            }
+            _ => {}
+        }
+    }
+    out.dedup();
+    out
 }
 
 fn slug_ok(s: &str) -> bool {
@@ -364,14 +417,40 @@ fn listas(campos: &[(&str, &[String])]) -> Vec<String> {
     campos
         .iter()
         .filter(|(_, v)| !v.is_empty())
-        .map(|(k, v)| format!("{k}: [{}]", v.join(", ")))
+        .map(|(k, v)| {
+            let items: Vec<String> = v
+                .iter()
+                .map(|x| {
+                    let x = x.trim();
+                    if x.contains(',') {
+                        format!("'{}'", x.replace('\'', "''"))
+                    } else {
+                        crate::frontmatter::yaml_citar(x)
+                    }
+                })
+                .collect();
+            format!("{k}: [{}]", items.join(", "))
+        })
         .collect()
 }
 
-fn corpo(slug: &str, today: &str, decisoes: &[String], ui: bool) -> Vec<String> {
+fn corpo(
+    slug: &str,
+    today: &str,
+    decisoes: &[String],
+    ui: bool,
+    context: &[String],
+) -> Vec<String> {
     let mut b = vec![format!("# Super Prompt - {slug} ({today})"), String::new()];
     for t in SECTIONS {
-        b.extend([format!("## {t}"), String::new(), String::new()]);
+        b.push(format!("## {t}"));
+        b.push(String::new());
+        if t == "2. Context" {
+            for c in context {
+                b.push(format!("- {}", c.trim()));
+            }
+        }
+        b.push(String::new());
     }
     if !decisoes.is_empty() {
         b.extend(["## Decisões".to_string(), String::new()]);
@@ -489,7 +568,7 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     }
     head.extend(listas(&[("depends_on", &n.depends_on)]));
     head.push("---".into());
-    head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui));
+    head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui, &n.context));
     let todo = match &n.central {
         Some(dir) => dir.clone(),
         None => n.root.join(&n.project).join("TODO"),

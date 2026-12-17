@@ -18,12 +18,37 @@ fn fixture(name: &str, with_docs: bool) -> (kf_test::env_guard::CentralRoot, Pat
         )
         .unwrap();
         std::fs::write(
+            repo.join("docs/feature-map.md"),
+            "# Feature map\n\n| Feature | Code | Tests | Data | API | SP | Events |\n|---|---|---|---|---|---|---|\n| abc login | rust/src/login.rs | cargo test | - | - | - | - |\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(repo.join("docs/adr")).unwrap();
+        std::fs::write(
+            repo.join("docs/adr/0001-abc-login.md"),
+            "# ADR 1: abc login\n\nUsar sessoes no servidor.\n",
+        )
+        .unwrap();
+        std::fs::write(
             repo.join("kaizen.config.json"),
             r#"{"test":{"cmd":"cargo test"}}"#,
         )
         .unwrap();
     }
     (d, repo)
+}
+
+fn seccao_contexto(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines
+        .iter()
+        .position(|l| l.starts_with("## 2."))
+        .expect("seccao 2 presente");
+    let end = lines[start + 1..]
+        .iter()
+        .position(|l| l.starts_with("## "))
+        .map(|i| start + 1 + i)
+        .unwrap_or(lines.len());
+    lines[start + 1..end].join("\n").trim().to_string()
 }
 
 fn contrato(name: &str, with_docs: bool) {
@@ -61,9 +86,23 @@ fn contrato(name: &str, with_docs: bool) {
         for p in docs_line.split(", ") {
             assert!(repo.join(p.trim()).is_file(), "doc {p} não existe no repo");
         }
+        let contexto = seccao_contexto(&text);
+        assert!(
+            contexto.contains("abc login"),
+            "§2 deve citar a linha do feature map: {contexto}"
+        );
+        assert!(
+            contexto.contains("docs/adr/0001-abc-login.md"),
+            "§2 deve citar o ADR aplicavel: {contexto}"
+        );
     } else {
         assert!(!text.contains("docs:"), "{text}");
         assert!(err.contains("docs-init"), "{err}");
+        assert!(
+            seccao_contexto(&text).is_empty(),
+            "§2 sem docs deve ficar vazio: {}",
+            seccao_contexto(&text)
+        );
     }
 }
 

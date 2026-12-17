@@ -95,6 +95,29 @@ impl Drop for SpRootGuard {
     }
 }
 
+/// Define uma variável de ambiente e repõe o valor anterior (ou remove-a) no Drop.
+pub struct EnvGuard {
+    key: &'static str,
+    prev: Option<std::ffi::OsString>,
+}
+
+impl EnvGuard {
+    pub fn set(key: &'static str, value: impl AsRef<std::ffi::OsStr>) -> Self {
+        let prev = env::var_os(key);
+        env::set_var(key, value);
+        EnvGuard { key, prev }
+    }
+}
+
+impl Drop for EnvGuard {
+    fn drop(&mut self) {
+        match &self.prev {
+            Some(v) => env::set_var(self.key, v),
+            None => env::remove_var(self.key),
+        }
+    }
+}
+
 pub struct CentralRoot {
     path: PathBuf,
     _sp: SpRootGuard,
@@ -220,6 +243,30 @@ mod tests {
             Some(std::ffi::OsString::from("/tmp/valor-x"))
         );
         env::remove_var("KF_ROOT");
+    }
+
+    #[test]
+    fn env_guard_restores_the_previous_value() {
+        let _g = lock();
+        env::remove_var("KF_ENV_GUARD_TEST");
+        {
+            let _e = EnvGuard::set("KF_ENV_GUARD_TEST", "/tmp/a");
+            assert_eq!(env::var_os("KF_ENV_GUARD_TEST"), Some(std::ffi::OsString::from("/tmp/a")));
+        }
+        assert_eq!(env::var_os("KF_ENV_GUARD_TEST"), None);
+        env::set_var("KF_ENV_GUARD_TEST", "/tmp/b");
+        {
+            let _e = EnvGuard::set("KF_ENV_GUARD_TEST", "/tmp/c");
+            assert_eq!(
+                env::var_os("KF_ENV_GUARD_TEST"),
+                Some(std::ffi::OsString::from("/tmp/c"))
+            );
+        }
+        assert_eq!(
+            env::var_os("KF_ENV_GUARD_TEST"),
+            Some(std::ffi::OsString::from("/tmp/b"))
+        );
+        env::remove_var("KF_ENV_GUARD_TEST");
     }
 
     #[test]
