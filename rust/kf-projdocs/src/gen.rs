@@ -625,6 +625,17 @@ mod tests {
     }
 
     #[test]
+    fn fixture_config_gates_reach_development() {
+        let t = copy_fixture("rust");
+        let r = t.path();
+        let (_, err, rc) =
+            run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "padrao"]));
+        assert_eq!(rc, 0, "{err}");
+        let dev = fs::read_to_string(r.join("docs/development.md")).unwrap();
+        assert!(dev.contains("- `cargo test`"), "{dev}");
+    }
+
+    #[test]
     fn feature_map_seeds_the_module_rows_the_check_expects() {
         let t = copy_fixture("rust");
         let r = t.path();

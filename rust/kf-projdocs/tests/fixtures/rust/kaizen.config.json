@@ -1,0 +1,11 @@
+{
+  "gate": {
+    "full": ["cargo test"]
+  },
+  "test": {
+    "cmd": "cargo test"
+  },
+  "docs": {
+    "nivel": "padrao"
+  }
+}

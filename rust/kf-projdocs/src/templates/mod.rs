@@ -273,4 +273,51 @@ mod tests {
         assert!(body.contains("Status: proposed"));
         assert!(body.contains("Alternatives: to confirm"));
     }
+
+    fn standalone_numbers(body: &str) -> Vec<String> {
+        let chars: Vec<char> = body.chars().collect();
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < chars.len() {
+            if chars[i].is_ascii_digit() {
+                let start = i;
+                while i < chars.len() && chars[i].is_ascii_digit() {
+                    i += 1;
+                }
+                let bare = (start == 0 || !word(chars[start - 1]))
+                    && (i == chars.len() || !word(chars[i]));
+                if bare {
+                    out.push(chars[start..i].iter().collect());
+                }
+            } else {
+                i += 1;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn empty_facts_invent_nothing() {
+        let empty = Facts::empty();
+        for s in crate::spec::TABLE {
+            for lingua in [Lingua::En, Lingua::Pt] {
+                let body = render(s.id, &empty, lingua).unwrap();
+                for token in standalone_numbers(&body) {
+                    assert!(
+                        token == "0001" || token.starts_with('-'),
+                        "{} ({:?}) invents the number {token:?}",
+                        s.id,
+                        lingua
+                    );
+                }
+                assert!(
+                    body.contains(lingua.confirm()),
+                    "{} ({:?}) has no confirm placeholder",
+                    s.id,
+                    lingua
+                );
+            }
+        }
+    }
 }
