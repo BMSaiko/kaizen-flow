@@ -80,6 +80,7 @@ pub const TABLE: &[Entry] = &[
     e("docs-spec", "doc", "List the project docs standard by level or detect the project kind", "kf docs-spec [--json] [--nivel minimo|padrao|completo] | --markdown [--nivel N] | --detect REPO [--json]"),
     e("docs-for", "doc", "List the docs and line ranges to read for a task, SP or paths", "kf docs-for [--repo R] (--task T | --sp S | --paths a,b) [--budget-bytes N] [--json]"),
     e("docs-profile", "doc", "Show gates, hard rules, out-of-scope and the suggested profile of a repo", "kf docs-profile [--repo R] [--json]"),
+    e("docs-bench", "doc", "Measure files read before the first edit and compare A/B runs of the docs experiment", "kf docs-bench run TRANSCRIPT --arm A|B --task ID [--repo R] [--gates-first yes|no] [--out FILE] | kf docs-bench compare DIR [--json] [--check]"),
     e("docs-check", "doc", "Check project docs for missing, invalid, broken-link and feature-map drift findings", "kf docs-check [REPO] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]"),
     e("docs-init", "doc", "Create the missing project docs with detected facts and to-confirm placeholders", "kf docs-init [REPO] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--dry-run] [--json]"),
     e("feature-map", "doc", "Validate the feature map (alias of docs-check limited to docs/feature-map.md)", "kf feature-map check [REPO] [--json] [--changed BASE] [--hook]"),

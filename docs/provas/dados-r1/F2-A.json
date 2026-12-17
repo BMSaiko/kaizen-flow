@@ -1,0 +1,1 @@
+{"v":1,"arm":"A","task":"F2","repo":"foodlister","model":"claude-haiku-5-5","tool_calls":25,"reads_before_edit":0,"docs_reads":0,"tokens":425613,"gates_first":true,"baseline_rc":0,"gate_rc":0,"agent_ok":true,"transcript":"/home/bms/.claude/projects/-home-bms-Documents-code-wt-bench-F2-A/5682ecfb-0b9a-4c21-9692-4671828ec423.jsonl"}

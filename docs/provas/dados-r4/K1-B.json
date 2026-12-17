@@ -1,0 +1,1 @@
+{"v":1,"arm":"B","task":"K1","repo":"kaizen-flow","model":"claude-haiku-5-5","tool_calls":40,"reads_before_edit":3,"docs_reads":0,"tokens":773358,"gates_first":true,"baseline_rc":0,"gate_rc":0,"agent_ok":true,"transcript":"/home/bms/.claude/projects/-home-bms-Documents-code-wt-bench-K1-B/07674932-783d-43c7-8cb0-cd14852df9e6.jsonl"}

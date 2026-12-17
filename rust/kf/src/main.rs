@@ -21,6 +21,7 @@ const COMANDOS: &[&str] = &[
     "docs-spec",
     "docs-for",
     "docs-profile",
+    "docs-bench",
     "docs-check",
     "docs-init",
     "feature-map",
@@ -281,6 +282,12 @@ fn main() -> ExitCode {
         }
         Some("docs-profile") => {
             let (out, err, rc) = kf_projdocs::cli::run_profile(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("docs-bench") => {
+            let (out, err, rc) = kf_projdocs::run_bench(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

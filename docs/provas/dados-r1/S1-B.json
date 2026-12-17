@@ -1,0 +1,1 @@
+{"v":1,"arm":"B","task":"S1","repo":"shrike-fleet","model":"claude-haiku-5-5","tool_calls":55,"reads_before_edit":6,"docs_reads":4,"tokens":667710,"gates_first":true,"baseline_rc":0,"gate_rc":0,"agent_ok":true,"transcript":"/home/bms/.claude/projects/-home-bms-Documents-code-wt-bench-S1-B/60d91c23-7faf-4ea8-a0a4-783dd9ebdaa8.jsonl"}
