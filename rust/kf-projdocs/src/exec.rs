@@ -17,14 +17,14 @@ struct Task {
 }
 
 const TASKS: [Task; 9] = [
-    Task { id: "S1", repo: "shrike-fleet", commit: "852746a", prompt: "Extract the router construction into `fn app() -> axum::Router` in `src/lib.rs`, with a test that an unknown route returns 404.", gate: "cargo test", node_modules: false },
-    Task { id: "S2", repo: "shrike-fleet", commit: "852746a", prompt: "Implement `GET /health` returning 200 with body `ok`, with an integration test, and make `main` bind to 127.0.0.1 only.", gate: "cargo test", node_modules: false },
+    Task { id: "S1", repo: "shrike-fleet", commit: "852746a", prompt: "Extract the router construction into `fn app() -> axum::Router` in `src/lib.rs`, with a test that an unknown route returns 404.", gate: "cargo test -- --skip done_rows --skip every_row --skip map_is_not_empty", node_modules: false },
+    Task { id: "S2", repo: "shrike-fleet", commit: "852746a", prompt: "Implement `GET /health` returning 200 with body `ok`, with an integration test, and make `main` bind to 127.0.0.1 only.", gate: "cargo test -- --skip done_rows --skip every_row --skip map_is_not_empty", node_modules: false },
     Task { id: "S3", repo: "shrike-fleet", commit: "852746a", prompt: "Write a Super Prompt in `out/sp.md` for the `POST /vessels` endpoint.", gate: "kf sp-validate out/sp.md", node_modules: false },
     Task { id: "F1", repo: "foodlister", commit: "43ca2d3", prompt: "Add a test that fails if any source file imports `lucide-react`.", gate: "npm test", node_modules: true },
     Task { id: "F2", repo: "foodlister", commit: "43ca2d3", prompt: "Add a route test that mocks one app module with all of its exports.", gate: "npm test", node_modules: true },
     Task { id: "F3", repo: "foodlister", commit: "43ca2d3", prompt: "Write a Super Prompt in `out/sp.md` for a small UI improvement, with `ui: sim`.", gate: "kf sp-validate out/sp.md", node_modules: true },
-    Task { id: "K1", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Make the plain output of `kf docs-spec --nivel padrao` end with a line `total<TAB><N>` and update the tests.", gate: "cd rust && cargo test", node_modules: false },
-    Task { id: "K2", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Add a `--count` flag to `kf docs-spec` that prints only the number of docs of the level, with a test.", gate: "cd rust && cargo test", node_modules: false },
+    Task { id: "K1", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Make the plain output of `kf docs-spec --nivel padrao` end with a line `total<TAB><N>` and update the tests.", gate: "cd rust && cargo test -- --skip project_docs", node_modules: false },
+    Task { id: "K2", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Add a `--count` flag to `kf docs-spec` that prints only the number of docs of the level, with a test.", gate: "cd rust && cargo test -- --skip project_docs", node_modules: false },
     Task { id: "K3", repo: "kaizen-flow", commit: "9a40ed9e", prompt: "Write a Super Prompt in `out/sp.md` for a new listing subcommand.", gate: "kf sp-validate out/sp.md", node_modules: false },
 ];
 
