@@ -111,3 +111,19 @@ Exit code: 0 with no error findings, 1 with at least one error, 2 on a bad argum
 | `ignorar` | `[]` | doc ids to skip |
 
 An invalid value stops with a one-line error naming the key (`kf config docs` exits 2).
+
+## Routing: `kf docs-for` and `kf docs-profile`
+
+`kf docs-for` returns `{path, lines, why, bytes}` per doc and never the content. `AGENTS.md` and `docs/scope.md` always come first (`why: always`), then the ranked entries until `--budget-bytes` is used (default 60000). Scores of one entry add up. Ranking is deterministic: score descending, then path ascending, then start line ascending. Overlapping or adjacent ranges of one file are merged and their bytes recomputed from the merged range.
+
+| Match | Score |
+|---|---|
+| exact path given in `--paths` | 1000 |
+| parent or child directory of a `--paths` entry | 900 |
+| cited id (FR/NFR, ADR number) | 500 |
+| module of a feature map row | 300 |
+| glossary term | 150 |
+| each plain word shared with the query | 10 |
+| `development.md` when the query names a gate word | 20 |
+
+`kf docs-profile` returns `gates`, `rules`, `out_of_scope`, `perfil` and `restricoes` from the sections defined in `docs-spec`. A repo without docs returns an empty list and `hint: kf docs-init` with rc 0.
