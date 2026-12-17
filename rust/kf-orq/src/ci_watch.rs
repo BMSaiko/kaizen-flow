@@ -14,10 +14,11 @@ const FAILED: [&str; 6] = [
     "ACTION_REQUIRED",
     "STARTUP_FAILURE",
 ];
-const NO_HISTORY_BASE_SECS: i64 = 1800;
 const MAX_FLAKE_RETRIES: u32 = 2;
 const MAX_GH_FAILURES: u32 = 5;
-const LOG_LINES: usize = 5;
+const EVIDENCE_LINES: usize = 10;
+const EVIDENCE_LINE_CHARS: usize = 300;
+const DEFAULT_MAX_ITER: u32 = 6;
 const MAX_LOG_WAITS: u32 = 5;
 const VIEW_FIELDS: &str = "state,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup";
 
@@ -26,7 +27,7 @@ pub trait Gh {
     fn history(&mut self) -> Result<Value, String>;
     fn cancel(&mut self, run: &str) -> Result<(), String>;
     fn rerun(&mut self, run: &str, failed_only: bool) -> Result<(), String>;
-    fn log_tail(&mut self, run: &str) -> Result<String, String>;
+    fn log_failed(&mut self, run: &str) -> Result<String, String>;
     fn worktrees(&mut self) -> Result<String, String>;
     fn merge(&mut self, pr: &str) -> Result<(), String>;
 }
@@ -88,9 +89,8 @@ impl Gh for RealGh {
         self.exec(&argv).map(|_| ())
     }
 
-    fn log_tail(&mut self, run: &str) -> Result<String, String> {
-        let out = self.exec(&["gh", "run", "view", run, "--log-failed"])?;
-        Ok(tail_lines(&out, LOG_LINES))
+    fn log_failed(&mut self, run: &str) -> Result<String, String> {
+        self.exec(&["gh", "run", "view", run, "--log-failed"])
     }
 
     fn worktrees(&mut self) -> Result<String, String> {
@@ -253,10 +253,7 @@ pub fn stuck_checks(
         let (Some(started), Some(run)) = (parse_epoch(text(c, "startedAt")), check_run(c)) else {
             continue;
         };
-        let base = medians
-            .get(text(c, "workflowName"))
-            .copied()
-            .unwrap_or(NO_HISTORY_BASE_SECS);
+        let base = medians.get(text(c, "workflowName")).copied().unwrap_or(0);
         let limit = base + threshold_secs;
         let elapsed = now - started;
         if elapsed > limit {
@@ -284,7 +281,74 @@ pub fn is_flake(log: &str, patterns: &[String]) -> bool {
     patterns.iter().any(|p| log.contains(p.as_str()))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Class {
+    Real,
+    Flaky,
+}
+
+impl Class {
+    pub fn label(self) -> &'static str {
+        match self {
+            Class::Real => "REAL",
+            Class::Flaky => "FLAKY",
+        }
+    }
+}
+
+fn log_payload(line: &str) -> String {
+    let text = line.rsplit('\t').next().unwrap_or(line).trim();
+    let re = Regex::new(r"^\d{4}-\d{2}-\d{2}T[\d:.]+Z\s*").unwrap();
+    let text = re.replace(text, "");
+    text.chars().take(EVIDENCE_LINE_CHARS).collect()
+}
+
+pub fn summarize_failure(log: &str) -> String {
+    let markers = [
+        "##[error]",
+        "error:",
+        "error[",
+        "FAILED",
+        "panicked",
+        "assertion",
+    ];
+    let lines: Vec<&str> = log.lines().filter(|l| !l.trim().is_empty()).collect();
+    let mut out: Vec<String> = Vec::new();
+    if let Some(step) = lines.first().and_then(|l| {
+        let mut parts = l.split('\t');
+        parts.next();
+        parts.next().map(|s| s.trim().to_string())
+    }) {
+        if !step.is_empty() {
+            out.push(format!("step: {step}"));
+        }
+    }
+    let room = EVIDENCE_LINES - out.len();
+    let hits: Vec<String> = lines
+        .iter()
+        .filter(|l| markers.iter().any(|m| l.contains(m)))
+        .map(|l| log_payload(l))
+        .collect();
+    if hits.is_empty() {
+        let start = lines.len().saturating_sub(room);
+        out.extend(lines[start..].iter().map(|l| log_payload(l)));
+    } else {
+        out.extend(hits.into_iter().take(room));
+    }
+    out.join("\n")
+}
+
+pub fn classify_failure(log: &str, flakes: &[String]) -> (Class, String) {
+    let class = if is_flake(log, flakes) {
+        Class::Flaky
+    } else {
+        Class::Real
+    };
+    (class, summarize_failure(log))
+}
+
 pub struct Options {
+    pub max_iter: u32,
     pub interval: Duration,
     pub max_seconds: i64,
     pub threshold_secs: i64,
@@ -297,6 +361,25 @@ fn event(state: &str, failing_job: Option<&str>, action: &str, log: Option<&str>
     let mut v = json!({"state": state, "failing_job": failing_job, "action": action});
     if let Some(l) = log {
         v["log"] = json!(l);
+    }
+    v.to_string()
+}
+
+fn event_ex(
+    state: &str,
+    failing_job: Option<&str>,
+    action: &str,
+    class: Option<(Class, &str)>,
+    reason: Option<&str>,
+) -> String {
+    let mut v: Value = serde_json::from_str(&event(state, failing_job, action, None)).unwrap();
+    if let Some((c, evidence)) = class {
+        v["class"] = json!(c.label());
+        v["evidence"] = json!(evidence);
+        v["log"] = json!(evidence);
+    }
+    if let Some(r) = reason {
+        v["reason"] = json!(r);
     }
     v.to_string()
 }
@@ -314,6 +397,7 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
     let mut flake_retries: HashMap<String, u32> = HashMap::new();
     let mut medians: Option<HashMap<String, i64>> = None;
     let mut gh_failures = 0;
+    let mut iterations: u32 = 0;
     let mut log_waits = 0;
     let mut last: Option<String> = None;
     let mut emit = |env: &mut Env, line: String| {
@@ -379,7 +463,7 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
                     let log = f
                         .run
                         .as_deref()
-                        .and_then(|r| gh.log_tail(r).ok())
+                        .and_then(|r| gh.log_failed(r).ok())
                         .unwrap_or_default();
                     if log.trim().is_empty() && log_waits < MAX_LOG_WAITS {
                         log_waits += 1;
@@ -389,21 +473,55 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
                     }
                     let key = f.run.clone().unwrap_or_else(|| f.job.clone());
                     let tries = flake_retries.get(&key).copied().unwrap_or(0);
-                    if is_flake(&log, &o.flakes) && tries < MAX_FLAKE_RETRIES {
+                    let (class, evidence) = classify_failure(&log, &o.flakes);
+                    if class == Class::Flaky && tries < MAX_FLAKE_RETRIES {
+                        if iterations >= o.max_iter {
+                            emit(
+                                env,
+                                event_ex(
+                                    "stopped",
+                                    Some(&f.job),
+                                    "none",
+                                    Some((class, &evidence)),
+                                    Some("max-iterations"),
+                                ),
+                            );
+                            return 9;
+                        }
                         if let Some(r) = f.run.as_deref() {
                             if gh.rerun(r, true).is_ok() {
+                                iterations += 1;
                                 flake_retries.insert(key, tries + 1);
                                 skip_next.insert(r.to_string());
                                 emit(
                                     env,
-                                    event("pending", Some(&f.job), "rerun-flake", Some(&log)),
+                                    event_ex(
+                                        "pending",
+                                        Some(&f.job),
+                                        "rerun-flake",
+                                        Some((class, &evidence)),
+                                        None,
+                                    ),
                                 );
                                 retried = true;
                                 continue;
                             }
                         }
                     }
-                    emit(env, event("failed", Some(&f.job), "none", Some(&log)));
+                    let reason = match class {
+                        Class::Real => "real-failure",
+                        Class::Flaky => "flake-retries-exhausted",
+                    };
+                    emit(
+                        env,
+                        event_ex(
+                            "failed",
+                            Some(&f.job),
+                            "none",
+                            Some((class, &evidence)),
+                            Some(reason),
+                        ),
+                    );
                     return 5;
                 }
                 if !retried && !waiting {
@@ -445,12 +563,30 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
                         emit(env, event("infra-stuck", Some(&s.job), "none", None));
                         return 7;
                     }
+                    if iterations >= o.max_iter {
+                        emit(
+                            env,
+                            event_ex(
+                                "stopped",
+                                Some(&s.job),
+                                "none",
+                                None,
+                                Some("max-iterations"),
+                            ),
+                        );
+                        return 9;
+                    }
                     let _ = gh.cancel(&s.run);
                     match gh.rerun(&s.run, false) {
                         Ok(()) => {
+                            iterations += 1;
                             restarted.insert(s.run.clone());
                             skip_next.insert(s.run.clone());
-                            emit(env, event("pending", Some(&s.job), "cancel-rerun", None));
+                            let why = format!("no progress for {} min", s.elapsed / 60);
+                            emit(
+                                env,
+                                event_ex("pending", Some(&s.job), "cancel-rerun", None, Some(&why)),
+                            );
                         }
                         Err(e) => {
                             emit(env, event("gh-failed", Some(&s.job), &e, None));
@@ -508,19 +644,21 @@ impl Drop for Lock {
     }
 }
 
-const USAGE: &str = "usage: kf ci-watch <pr> [--once] [--merge] [--threshold-min N] [--interval S] [--max-min M] [--repo PATH] [--flakes FILE]\n";
+const USAGE: &str = "usage: kf ci-watch <pr> [--once] [--merge] [--threshold-min N] [--interval S] [--max-min M] [--max-iter N] [--repo PATH] [--flakes FILE]\n\nclasses: REAL (stop at once, reason real-failure) | FLAKY (matches flakes.toml, rerun up to 2 times per job)\nstop reasons: real-failure, flake-retries-exhausted, max-iterations (default 6 cancel/rerun actions)\n";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let fail = |m: String| (String::new(), format!("{USAGE}ci-watch: {m}\n"), 2);
     let (mut pr, mut repo, mut flakes_path) = (None, None, None);
     let (mut once, mut merge) = (false, false);
     let (mut threshold, mut interval, mut max_min) = (15i64, 60i64, 120i64);
+    let mut max_iter = DEFAULT_MAX_ITER as i64;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--once" => once = true,
             "--merge" => merge = true,
-            "--repo" | "--flakes" | "--threshold-min" | "--interval" | "--max-min" => {
+            "--repo" | "--flakes" | "--threshold-min" | "--interval" | "--max-min"
+            | "--max-iter" => {
                 let Some(v) = it.next() else {
                     return fail(format!("{a} needs a value"));
                 };
@@ -534,6 +672,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                         match a.as_str() {
                             "--threshold-min" => threshold = n,
                             "--interval" => interval = n,
+                            "--max-iter" => max_iter = n,
                             _ => max_min = n,
                         }
                     }
@@ -569,6 +708,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return (String::new(), format!("{e}\n"), 8),
     };
     let o = Options {
+        max_iter: max_iter.clamp(0, 1000) as u32,
         interval: Duration::from_secs(interval.max(10) as u64),
         max_seconds: (max_min * 60).max(0),
         threshold_secs: threshold.max(0) * 60,
