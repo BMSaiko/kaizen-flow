@@ -9,10 +9,22 @@ pub const DEFAULTS: [(&str, &str); 4] = [
     ("agentSlug", "kaizen"),
 ];
 
+fn code_root() -> PathBuf {
+    match std::env::var("SB_CODE_ROOT") {
+        Ok(v) if !v.is_empty() => PathBuf::from(v),
+        _ => PathBuf::from(std::env::var("HOME").unwrap_or_default())
+            .join("Documents")
+            .join("code"),
+    }
+}
+
 pub fn package() -> PathBuf {
     match std::env::var("KAIZEN_FLOW_HOME") {
         Ok(v) if !v.is_empty() => PathBuf::from(v),
-        _ => PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".kaizen-flow"),
+        _ => match std::env::var("KAIZEN_FLOW_REPO") {
+            Ok(v) if !v.is_empty() => PathBuf::from(v),
+            _ => code_root().join("kaizen-flow"),
+        },
     }
 }
 
@@ -117,7 +129,13 @@ mod tests {
         std::env::set_var("KAIZEN_FLOW_HOME", "/tmp/kf-home-x");
         assert_eq!(package(), PathBuf::from("/tmp/kf-home-x"));
         std::env::remove_var("KAIZEN_FLOW_HOME");
-        assert!(package().ends_with(".kaizen-flow"));
+        std::env::remove_var("KAIZEN_FLOW_REPO");
+        std::env::set_var("SB_CODE_ROOT", "/tmp/kf-code-x");
+        assert_eq!(package(), PathBuf::from("/tmp/kf-code-x/kaizen-flow"));
+        std::env::set_var("KAIZEN_FLOW_REPO", "/tmp/kf-repo-x");
+        assert_eq!(package(), PathBuf::from("/tmp/kf-repo-x"));
+        std::env::remove_var("KAIZEN_FLOW_REPO");
+        std::env::remove_var("SB_CODE_ROOT");
     }
 
     #[test]
