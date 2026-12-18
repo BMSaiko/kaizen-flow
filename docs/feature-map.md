@@ -3,30 +3,30 @@
 
 | Feature | Status | Code | Tests | API | Data | Events | SP |
 |---|---|---|---|---|---|---|---|
-| kf | wip | `rust/kf` | `tests/kf-dispatch.test.js` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-docs-prova-2026-12-16 |
-| kf-1000x | wip | `rust/kf-1000x` | - | - | - | - | - |
-| kf-catalog | wip | `rust/kf-catalog` | - | - | - | - | - |
-| kf-config | wip | `rust/kf-config` | - | - | - | - | - |
-| kf-core | wip | `rust/kf-core` | - | - | - | - | - |
-| kf-disco | wip | `rust/kf-disco` | `rust/kf-disco/src/lib.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16 |
-| kf-doc | wip | `rust/kf-doc` | - | - | - | - | - |
-| kf-ds | wip | `rust/kf-ds` | - | - | - | - | - |
-| kf-engine | wip | `rust/kf-engine` | - | - | - | - | - |
-| kf-git | wip | `rust/kf-git` | - | - | - | - | - |
-| kf-guard | wip | `rust/kf-guard` | - | - | - | - | - |
-| kf-ligados | wip | `rust/kf-ligados` | - | - | - | - | - |
-| kf-link | wip | `rust/kf-link` | - | - | - | - | - |
+| kf | wip | `rust/kf` | `tests/kf-dispatch.test.js` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
+| kf-1000x | wip | `rust/kf-1000x` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-catalog | wip | `rust/kf-catalog` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-config | wip | `rust/kf-config` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-core | wip | `rust/kf-core` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-disco | wip | `rust/kf-disco` | `rust/kf-disco/src/lib.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
+| kf-doc | wip | `rust/kf-doc` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-ds | wip | `rust/kf-ds` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-engine | wip | `rust/kf-engine` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-git | wip | `rust/kf-git` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-guard | wip | `rust/kf-guard` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-ligados | wip | `rust/kf-ligados` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-link | wip | `rust/kf-link` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-michi | wip | `rust/kf-michi` | - | - | - | - | - |
-| kf-modelos | wip | `rust/kf-modelos` | - | - | - | - | - |
-| kf-orq | wip | `rust/kf-orq` | - | - | - | - | - |
+| kf-modelos | wip | `rust/kf-modelos` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-orq | wip | `rust/kf-orq` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-painel | wip | `rust/kf-painel` | - | - | - | - | - |
 | kf-parity | wip | `rust/kf-parity` | - | - | - | - | - |
-| kf-pr | wip | `rust/kf-pr` | - | - | - | - | - |
-| kf-projdocs | wip | `rust/kf-projdocs` | `docs/provas/project-docs.md` | - | - | - | kaizenflow-docs-prova-2026-12-16 |
-| kf-quality | wip | `rust/kf-quality` | `rust/kf-quality/tests/manifest_dir_paths.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16 |
-| kf-sp | wip | `rust/kf-sp` | `rust/kf-sp/tests/{sp_new_docs,sp_validate_docs,docs_contract}.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16 |
-| kf-test | wip | `rust/kf-test` | `rust/kf-test/src/env_guard.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16 |
+| kf-pr | wip | `rust/kf-pr` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-projdocs | wip | `rust/kf-projdocs` | `docs/provas/project-docs.md` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
+| kf-quality | wip | `rust/kf-quality` | `rust/kf-quality/tests/manifest_dir_paths.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
+| kf-sp | wip | `rust/kf-sp` | `rust/kf-sp/tests/{sp_new_docs,sp_validate_docs,docs_contract}.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
+| kf-test | wip | `rust/kf-test` | `rust/kf-test/src/env_guard.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
 | kf-testrun | wip | `rust/kf-testrun` | - | - | - | - | - |
-| kf-usage | wip | `rust/kf-usage` | - | - | - | - | - |
-| kf-vault | wip | `rust/kf-vault` | - | - | - | - | - |
-| kf-wt | wip | `rust/kf-wt` | - | - | - | - | - |
+| kf-usage | wip | `rust/kf-usage` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-vault | wip | `rust/kf-vault` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-wt | wip | `rust/kf-wt` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
