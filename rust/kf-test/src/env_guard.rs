@@ -171,7 +171,7 @@ pub fn base_isolada() -> Option<PathBuf> {
 }
 
 /// Como `base_isolada` mas com a lista de candidatas explícita (testável).
-pub fn base_isolada_em(candidatas: &[&Path]) -> Option<PathBuf> {
+pub(crate) fn base_isolada_em(candidatas: &[&Path]) -> Option<PathBuf> {
     for &p in candidatas {
         if !p.is_dir() {
             continue;
