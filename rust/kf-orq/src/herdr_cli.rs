@@ -43,7 +43,7 @@ pub fn call<E: Exec>(ops: &HerdrOps<E>, method: &str, args: &Value) -> Result<Va
                 .get("workspace_por_projeto")
                 .and_then(Value::as_bool)
                 .unwrap_or(true);
-            let pane = ops.painel_novo(
+            let pane = ops.panel_new(
                 need(args, "cwd")?,
                 text(args, "projeto"),
                 max,
@@ -60,7 +60,7 @@ pub fn call<E: Exec>(ops: &HerdrOps<E>, method: &str, args: &Value) -> Result<Va
         }
         "lancar_agente" => {
             let cmd = words(args, "cmd");
-            ops.lancar_agente(need(args, "pane")?, need(args, "cwd")?, &refs(&cmd))
+            ops.launch_agent(need(args, "pane")?, need(args, "cwd")?, &refs(&cmd))
                 .map(|_| json!({}))
                 .map_err(failure)
         }
@@ -271,8 +271,8 @@ mod tests {
     }
 
     fn launch(o: &HerdrOps<Fake>) -> String {
-        let pane = o.painel_novo("/w", None, 2, false, None).unwrap();
-        o.lancar_agente(&pane, "/w", &["claude"]).unwrap();
+        let pane = o.panel_new("/w", None, 2, false, None).unwrap();
+        o.launch_agent(&pane, "/w", &["claude"]).unwrap();
         pane
     }
 
@@ -280,10 +280,10 @@ mod tests {
     fn creates_workspace_then_reuses_it() {
         let o = ops("idle");
         let p1 = o
-            .painel_novo("/tmp/no-repo-xyz", None, 2, true, None)
+            .panel_new("/tmp/no-repo-xyz", None, 2, true, None)
             .unwrap();
         let p2 = o
-            .painel_novo("/tmp/no-repo-xyz", None, 2, true, None)
+            .panel_new("/tmp/no-repo-xyz", None, 2, true, None)
             .unwrap();
         assert_ne!(p1, p2);
         assert_eq!(o.exec.state.borrow().workspaces.len(), 1);
@@ -455,7 +455,7 @@ mod tests {
         let dir = scratch("new-ws");
         let root = git_repo(&dir);
         let o = seeded(&[], &[]);
-        let pane = o.painel_novo(&root, None, 2, true, None).unwrap();
+        let pane = o.panel_new(&root, None, 2, true, None).unwrap();
         assert!(pane.starts_with("w1:"));
         let calls = o.exec.calls();
         let create = calls
@@ -473,7 +473,7 @@ mod tests {
         let dir = scratch("reuse");
         let root = git_repo(&dir);
         let o = seeded(&[("w5", "projx")], &[]);
-        let pane = o.painel_novo(&root, None, 2, true, None).unwrap();
+        let pane = o.panel_new(&root, None, 2, true, None).unwrap();
         assert!(pane.starts_with("w5:"));
         assert_eq!(created(&o, "workspace"), 0);
         assert!(o
@@ -496,7 +496,7 @@ mod tests {
         assert!(st.status.success());
         let o = seeded(&[("w5", "projx")], &[]);
         let pane = o
-            .painel_novo(&wt.to_string_lossy(), None, 2, true, None)
+            .panel_new(&wt.to_string_lossy(), None, 2, true, None)
             .unwrap();
         assert!(pane.starts_with("w5:"));
         assert_eq!(created(&o, "workspace"), 0);
@@ -507,7 +507,7 @@ mod tests {
         let dir = scratch("other");
         let root = git_repo(&dir);
         let o = seeded(&[("w5", "projx")], &[("w1:p1", "w1", "w1:t1")]);
-        o.painel_novo(&root, None, 2, true, Some("w1:p1")).unwrap();
+        o.panel_new(&root, None, 2, true, Some("w1:p1")).unwrap();
         assert_eq!(created(&o, "pane"), 0);
     }
 
@@ -516,15 +516,14 @@ mod tests {
         let dir = scratch("split");
         let root = git_repo(&dir);
         let o = seeded(&[("w5", "projx")], &[("w5:p1", "w5", "w5:t1")]);
-        let pane = o.painel_novo(&root, None, 2, true, Some("w5:p1")).unwrap();
+        let pane = o.panel_new(&root, None, 2, true, Some("w5:p1")).unwrap();
         assert!(pane.starts_with("w5:"));
         assert!(o.exec.calls().iter().any(|c| c[..2] == ["pane", "split"]));
         let full = seeded(
             &[("w5", "projx")],
             &[("w5:p1", "w5", "w5:t1"), ("w5:p2", "w5", "w5:t1")],
         );
-        full.painel_novo(&root, None, 2, true, Some("w5:p1"))
-            .unwrap();
+        full.panel_new(&root, None, 2, true, Some("w5:p1")).unwrap();
         assert!(!full
             .exec
             .calls()
@@ -542,7 +541,7 @@ mod tests {
                 ("w1:p2", "w1", "w1:t2"),
             ],
         );
-        o.painel_novo("/w", None, 2, false, Some("w1:p1")).unwrap();
+        o.panel_new("/w", None, 2, false, Some("w1:p1")).unwrap();
         let calls = o.exec.calls();
         assert!(calls
             .iter()
@@ -553,7 +552,7 @@ mod tests {
     #[test]
     fn max_panes_is_configurable() {
         let o = seeded(&[], &[("w1:p1", "w1", "w1:t1"), ("w1:p3", "w1", "w1:t1")]);
-        o.painel_novo("/w", None, 3, false, Some("w1:p1")).unwrap();
+        o.panel_new("/w", None, 3, false, Some("w1:p1")).unwrap();
         assert!(o.exec.calls().iter().any(|c| c[..2] == ["pane", "split"]));
         assert!(!o
             .exec
@@ -565,7 +564,7 @@ mod tests {
     #[test]
     fn empty_pane_list_creates_tab_without_split() {
         let o = seeded(&[], &[]);
-        o.painel_novo("/w", None, 2, false, Some("w1:p1")).unwrap();
+        o.panel_new("/w", None, 2, false, Some("w1:p1")).unwrap();
         assert!(o.exec.calls().iter().any(|c| c[..2] == ["tab", "create"]));
         assert_eq!(created(&o, "pane"), 0);
     }
@@ -576,7 +575,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("meuproj")).unwrap();
         std::env::set_var("SB_CODE_ROOT", &dir);
         let o = seeded(&[], &[]);
-        o.painel_novo("/wt/x", Some("meuproj"), 2, true, None)
+        o.panel_new("/wt/x", Some("meuproj"), 2, true, None)
             .unwrap();
         let calls = o.exec.calls();
         let create = calls

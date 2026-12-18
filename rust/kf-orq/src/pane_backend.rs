@@ -415,7 +415,7 @@ impl Backend for Herdr {
         let origin = std::env::var("HERDR_PANE_ID")
             .ok()
             .filter(|v| !v.is_empty());
-        let Some(pane) = ops.painel_novo(
+        let Some(pane) = ops.panel_new(
             cwd,
             project,
             self.max_panes,

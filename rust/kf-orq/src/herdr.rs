@@ -274,7 +274,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Id de um painel novo (workspace do projeto, split ou tab); None se o herdr não devolveu id. Não corre comando.
-    pub fn painel_novo(
+    pub fn panel_new(
         &self,
         cwd: &str,
         projeto: Option<&str>,
@@ -331,7 +331,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Lança o agente no painel com cwd certo: `cd <cwd> && command claude ...`.
-    pub fn lancar_agente(&self, pane: &str, cwd: &str, cmd: &[&str]) -> Result<(), String> {
+    pub fn launch_agent(&self, pane: &str, cwd: &str, cmd: &[&str]) -> Result<(), String> {
         self.out(&[
             "pane",
             "run",
@@ -522,7 +522,7 @@ mod tests {
     #[test]
     fn lancar_agente_usa_cd_e_command() {
         let h = HerdrOps::new(Falso::novo(vec![]));
-        h.lancar_agente("w:p1", "/tmp/a b", &["claude", "--x"])
+        h.launch_agent("w:p1", "/tmp/a b", &["claude", "--x"])
             .unwrap();
         assert_eq!(
             h.exec.chamadas.borrow()[0],
@@ -601,7 +601,7 @@ mod tests {
             ),
         ]));
         assert_eq!(
-            h.painel_novo("/tmp/nao-repo-xyz", None, 2, true, None),
+            h.panel_new("/tmp/nao-repo-xyz", None, 2, true, None),
             Some("w1:p1".into())
         );
     }
@@ -609,10 +609,7 @@ mod tests {
     #[test]
     fn painel_novo_sem_id_devolve_none() {
         let h = HerdrOps::new(Falso::novo(vec![]));
-        assert_eq!(
-            h.painel_novo("/tmp/nao-repo-xyz", None, 2, false, None),
-            None
-        );
+        assert_eq!(h.panel_new("/tmp/nao-repo-xyz", None, 2, false, None), None);
     }
 
     #[test]
@@ -625,7 +622,7 @@ mod tests {
             ("pane split", r#"{"result":{"pane":{"pane_id":"w1:p2"}}}"#),
         ]));
         assert_eq!(
-            h.painel_novo("/tmp/x", None, 2, false, Some("w1:p1")),
+            h.panel_new("/tmp/x", None, 2, false, Some("w1:p1")),
             Some("w1:p2".into())
         );
     }

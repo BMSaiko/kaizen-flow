@@ -30,7 +30,7 @@ pub fn ler_tabela(texto: &str) -> BTreeMap<String, (String, String)> {
 }
 
 /// Nomes de `*.py` do directório (glob não-recursivo, como o `.py`).
-pub fn ler_lista_ord(texto: &str) -> Vec<String> {
+pub fn read_list_ord(texto: &str) -> Vec<String> {
     texto
         .lines()
         .map(str::trim)

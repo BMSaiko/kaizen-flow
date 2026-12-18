@@ -57,7 +57,7 @@ fn rust_migracao_portado_coerente() {
         eprintln!("skip: python_portado.txt ausente (removido na vaga python-zero)");
         return;
     };
-    let erros = verificar_portado(&ler_lista_ord(&portado), &ler_tabela(&doc), &scripts);
+    let erros = verificar_portado(&read_list_ord(&portado), &ler_tabela(&doc), &scripts);
     assert!(erros.is_empty(), "{erros:?}");
 }
 
