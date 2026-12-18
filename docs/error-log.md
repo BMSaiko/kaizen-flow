@@ -24,7 +24,7 @@ Wire a Rust command with `kf_errlog::wrap` (crate `kf-sp`); the Python wiring (`
 
 ## Error message format
 
-Every refusal or error of the `sp-*`/michi/kaizen scripts uses one format (module `rust/kf-sp/src/kf_erros.rs` (crate `kf-sp`), Node mirror `bin/commands/erros.js`), in European Portuguese, one line per part, with the edge-case code from [catalogo.json](catalogo.json) first:
+Every refusal or error of the `sp-*`/michi/kaizen scripts uses one format (module `rust/kf-sp/src/kf_errors.rs` (crate `kf-sp`), Node mirror `bin/commands/erros.js`), in European Portuguese, one line per part, with the edge-case code from [catalogo.json](catalogo.json) first:
 
 ```
 EC-016 O quê: SP x em pausa até 2026-11-18T15:00:00
@@ -33,7 +33,7 @@ EC-016 O quê: SP x em pausa até 2026-11-18T15:00:00
   Próximo: esperar até 2026-11-18T15:00:00 e `kaizen resume x`
 ```
 
-A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_erros.rs`) checks that every `EC-NNN` used by the scripts exists in the catalogue. Codes and the next command:
+A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_errors.rs`) checks that every `EC-NNN` used by the scripts exists in the catalogue. Codes and the next command:
 
 | EC | Situation | Next command |
 |---|---|---|

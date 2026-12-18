@@ -101,7 +101,7 @@ pub struct Sp {
 
 const FOLDERS: [&str; 3] = ["TODO", "Doing", "Done"];
 
-fn ordem_estado(s: &str) -> u8 {
+fn state_order(s: &str) -> u8 {
     match s {
         "Doing" => 0,
         "TODO" => 1,
@@ -245,7 +245,7 @@ pub fn sort_idx(sps: &[Sp], idx: &[usize], chave: &str, reverse: bool) -> Vec<us
     let mut v = idx.to_vec();
     let cmp = |a: &usize, b: &usize| {
         let (x, y) = (&sps[*a], &sps[*b]);
-        let (ex, ey) = (ordem_estado(&x.status), ordem_estado(&y.status));
+        let (ex, ey) = (state_order(&x.status), state_order(&y.status));
         let o = match chave {
             "priority" => (&x.priority, ex, created_key(x)).cmp(&(&y.priority, ey, created_key(y))),
             "created" => (created_key(x), ex, &x.priority).cmp(&(created_key(y), ey, &y.priority)),
@@ -439,7 +439,7 @@ fn pinta(texto: &str, codigos: &[&str], cor: bool) -> String {
     }
 }
 
-fn estilo_estado(s: &str) -> Vec<&'static str> {
+fn state_style(s: &str) -> Vec<&'static str> {
     match s {
         "Doing" => vec!["1", "32"],
         "TODO" => vec![],
@@ -498,7 +498,7 @@ fn render_rows(rows: &[Option<Linha>], cor: bool) -> String {
         let partes = [
             pinta(
                 &format!("{} {}", r.icone, ljust(&r.status, 5)),
-                &estilo_estado(&r.status),
+                &state_style(&r.status),
                 cor,
             ),
             pinta(&r.prio, &estilo_prio(&r.prio), cor),

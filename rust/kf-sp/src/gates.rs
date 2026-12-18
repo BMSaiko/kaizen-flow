@@ -71,7 +71,7 @@ pub(crate) fn comando(linha: &str) -> Option<&str> {
 }
 
 /// Como `comando`, mas com unescape de citações YAML (`''`, `\"`, `\\`) — para valores escritos por `yaml_citar`.
-pub(crate) fn comando_desasparado(linha: &str) -> Option<String> {
+pub(crate) fn command_unquoted(linha: &str) -> Option<String> {
     let resto = linha.trim_start_matches(is_space).strip_prefix('-')?;
     let resto = resto.trim_start_matches(is_space).strip_prefix("cmd:")?;
     Some(crate::frontmatter::desasparar(strip(resto)))
@@ -97,7 +97,7 @@ pub fn parse_gates(texto: &str) -> Vec<Gate> {
         if linha.chars().next().is_some_and(|c| !is_space(c)) {
             break;
         }
-        if let Some(cmd) = comando_desasparado(linha) {
+        if let Some(cmd) = command_unquoted(linha) {
             gates.push(Gate { cmd });
         }
     }

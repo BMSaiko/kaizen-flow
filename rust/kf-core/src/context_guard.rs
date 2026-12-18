@@ -385,7 +385,7 @@ pub fn pids_ancestrais() -> Vec<i64> {
     pids
 }
 
-fn estado_ativo(path: &Path, now: f64) -> Option<Value> {
+fn state_active(path: &Path, now: f64) -> Option<Value> {
     let dados: Value = serde_json::from_str(&fs::read_to_string(path).ok()?).ok()?;
     let fim = match dados.as_object()?.get("fim")? {
         Value::Bool(b) => i128::from(*b),
@@ -430,7 +430,7 @@ fn loops_ativos(ctx: &Ctx, session: &Value) -> Vec<String> {
         if !skill_ok(&name[..name.len() - 5]) {
             continue;
         }
-        let Some(dados) = estado_ativo(&ctx.loops_dir.join(&name), ctx.now) else {
+        let Some(dados) = state_active(&ctx.loops_dir.join(&name), ctx.now) else {
             continue;
         };
         if !e_dono(&dados, session, &*ctx.pids) {

@@ -262,7 +262,7 @@ fn solta_dir_ligado(d: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-fn soltar_pastas_ligadas(vault: &Path, a: &Alvo) -> std::io::Result<()> {
+fn unlink_linked_dirs(vault: &Path, a: &Alvo) -> std::io::Result<()> {
     if !a.home {
         return Ok(());
     }
@@ -279,13 +279,13 @@ fn soltar_pastas_ligadas(vault: &Path, a: &Alvo) -> std::io::Result<()> {
 }
 
 /// Symlinks para o core que já não apontam para nada nem estão no plano.
-fn orfaos(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
+fn orphans(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
     let core = fs::canonicalize(core).unwrap_or_else(|_| core.to_path_buf());
     let mut out = Vec::new();
     for (_, destino) in &a.pastas {
         let base = vault.join(destino);
         let mut todos = Vec::new();
-        listar_links(&base, &mut todos);
+        list_links(&base, &mut todos);
         todos.sort();
         for f in todos {
             let rel = f
@@ -312,7 +312,7 @@ fn orfaos(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
     out
 }
 
-fn listar_links(dir: &Path, out: &mut Vec<PathBuf>) {
+fn list_links(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let p = e.path();
@@ -320,17 +320,17 @@ fn listar_links(dir: &Path, out: &mut Vec<PathBuf>) {
         if m.as_ref().is_ok_and(|m| m.file_type().is_symlink()) {
             out.push(p);
         } else if p.is_dir() {
-            listar_links(&p, out);
+            list_links(&p, out);
         }
     }
 }
 
 /// Só o que não está ok, na ordem do plano: (caminho, ausente|desatualizado|divergente|orfao).
 pub fn estado(core: &Path, vault: &Path) -> Vec<(String, &'static str)> {
-    estado_em(core, vault, &Alvo::vault(vault))
+    state_in(core, vault, &Alvo::vault(vault))
 }
 
-pub(crate) fn estado_em(core: &Path, vault: &Path, a: &Alvo) -> Vec<(String, &'static str)> {
+pub(crate) fn state_in(core: &Path, vault: &Path, a: &Alvo) -> Vec<(String, &'static str)> {
     let (cfg, conhecidos, itens) = contexto(core, vault, a);
     let mut out: Vec<_> = itens
         .iter()
@@ -340,7 +340,7 @@ pub(crate) fn estado_em(core: &Path, vault: &Path, a: &Alvo) -> Vec<(String, &'s
         })
         .collect();
     out.extend(
-        orfaos(vault, &itens, core, a)
+        orphans(vault, &itens, core, a)
             .into_iter()
             .map(|o| (o, "orfao")),
     );
@@ -362,7 +362,7 @@ pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
 }
 
 pub(crate) fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result<Resultado> {
-    soltar_pastas_ligadas(vault, a)?;
+    unlink_linked_dirs(vault, a)?;
     let (cfg, conhecidos, itens) = contexto(core, vault, a);
     let mut r = Resultado::default();
     let antes = json_map(&a.estado);
@@ -394,7 +394,7 @@ pub(crate) fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result
         }
         r.alterados.push(i.rel.clone());
     }
-    for o in orfaos(vault, &itens, core, a) {
+    for o in orphans(vault, &itens, core, a) {
         fs::remove_file(vault.join(&o))?;
         r.alterados.push(o);
     }
@@ -409,7 +409,7 @@ pub(crate) fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result
     Ok(r)
 }
 
-fn raiz_do_cwd() -> PathBuf {
+fn root_of_cwd() -> PathBuf {
     let cwd = std::env::current_dir().unwrap_or_default();
     std::process::Command::new("git")
         .arg("-C")
@@ -455,7 +455,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let vault = if home {
         home_dir.clone()
     } else {
-        vault.unwrap_or_else(raiz_do_cwd)
+        vault.unwrap_or_else(root_of_cwd)
     };
     let alvo = if home {
         let base = std::env::var("XDG_DATA_HOME")
@@ -463,7 +463,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             .unwrap_or_else(|_| home_dir.join(".local/share"));
         let alvo = Alvo::home(base.join("kaizen-flow/link.json"));
         let cfg = base.join("kaizen-flow/kaizen.config.json");
-        let semente = raiz_do_cwd().join("kaizen.config.json");
+        let semente = root_of_cwd().join("kaizen.config.json");
         if apply && !cfg.exists() && semente.is_file() {
             let _ = fs::create_dir_all(base.join("kaizen-flow"));
             let _ = fs::copy(&semente, &cfg);
@@ -480,7 +480,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     }
     if check {
-        let pend = estado_em(&core, &vault, &alvo);
+        let pend = state_in(&core, &vault, &alvo);
         let out: String = pend.iter().map(|(k, v)| format!("{v}: {k}\n")).collect();
         return (out, String::new(), i32::from(!pend.is_empty()));
     }
@@ -601,7 +601,7 @@ mod raiz_tests {
             .unwrap();
         let antes = std::env::current_dir().unwrap();
         std::env::set_current_dir(base.join("sub")).unwrap();
-        let raiz = raiz_do_cwd();
+        let raiz = root_of_cwd();
         std::env::set_current_dir(antes).unwrap();
         assert_eq!(
             fs::canonicalize(raiz).unwrap(),
@@ -656,7 +656,7 @@ mod characterization_tests {
         assert!(home.join(".claude/commands/sp.md").is_file());
         assert!(!home.join("scripts").exists());
         assert!(!home.join("pi").exists());
-        assert!(estado_em(&core, &home, &alvo).is_empty());
+        assert!(state_in(&core, &home, &alvo).is_empty());
         let again = aplicar_em(&core, &home, &alvo).unwrap();
         assert!(again.alterados.is_empty());
     }

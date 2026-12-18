@@ -40,7 +40,7 @@ impl SpikeBackend for Falso {
             stderr: String::new(),
         }
     }
-    fn servidor_iniciar(&self, _sessao: &str) -> Option<Box<dyn Servidor>> {
+    fn start_server(&self, _sessao: &str) -> Option<Box<dyn Servidor>> {
         Some(Box::new(SrvFalso))
     }
     fn esperar(&self, _d: Duration) {}

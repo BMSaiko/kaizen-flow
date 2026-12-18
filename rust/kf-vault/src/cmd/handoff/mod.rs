@@ -1,0 +1,75 @@
+mod cli;
+mod discovery;
+mod file;
+mod launch;
+mod verify;
+
+pub use cli::{run, CLAIM_TIMEOUT_SECS, HELP};
+pub use file::{
+    check, claim, cleanup, consume, default_dir, CLAIMED_SUFFIX, DEFAULT_SLUG, FORMAT_V2_LINE,
+    MAX_AGE_DAYS,
+};
+pub(crate) use file::{stamp, write};
+pub use launch::{dry_run, launch, Spawn, PI_ROLE};
+
+use regex::Regex;
+
+pub(crate) fn rx(pattern: &str) -> Regex {
+    Regex::new(pattern).expect("fixed regex is valid")
+}
+
+pub(crate) fn now_epoch() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+#[cfg(test)]
+pub(crate) mod testutil {
+    use super::file::Stamp;
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+
+    pub const BODY: &str = "**Feito**\n- a\n\n**Por fazer**\n- b\n\n**Próximo passo**\nc\n";
+
+    pub const BODY_V2: &str = "**SP**: kaizenflow-x\n**Fase**: da\n**Próximo comando**: cargo test\n**Jobs em fundo**: nenhum\n\n**Estado**\n- a\n\n## Verify\n- file: /tmp/x\n";
+
+    pub const SP_FIXTURE: &str = "---\nstatus: Doing\nslug: fixture-x\n---\n# SP\n\n## Progresso (sessão 2026-12-15)\n\n- Fase: da\n\n## Último passo\n\nfez A\n\n## Reflect\n\nReflect da: ok\n";
+
+    pub fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("kf-ho-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    pub fn st(file: &str) -> Stamp {
+        Stamp {
+            file: file.into(),
+            iso: "2026-10-18T09:05:00".into(),
+            human: "2026-10-18 09:05".into(),
+        }
+    }
+
+    pub fn env(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    pub fn set_age(p: &Path, days: u64) {
+        let t = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86400);
+        std::fs::File::options()
+            .write(true)
+            .open(p)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+    }
+
+    pub fn base_v2() -> String {
+        BODY_V2.replace("## Verify\n- file: /tmp/x\n", "")
+    }
+}

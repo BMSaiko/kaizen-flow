@@ -30,7 +30,7 @@ pub fn nome_valido(skill: &str) -> bool {
 }
 
 /// `get_estado`: estado ativo (Json) ou `None` se não existe, está corrompido ou o `fim` já passou.
-pub(crate) fn get_estado(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
+pub(crate) fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
     let path = base_dir(base).join(format!("{skill}.json"));
     let texto = std::fs::read_to_string(path).ok()?;
     let dados = json::parse(&texto).ok()?;
@@ -119,7 +119,7 @@ pub fn ativos(base: Option<&Path>, session_id: Option<&str>) -> Vec<String> {
         if !nome_valido(&nome) {
             continue;
         }
-        if let Some(d) = get_estado(&nome, base, crate::tempo::agora()) {
+        if let Some(d) = get_state(&nome, base, crate::time::agora()) {
             if e_dono(&d, session_id, Some(&pids)) {
                 found.push(nome);
             }

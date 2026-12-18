@@ -82,27 +82,27 @@ fn invalid_slug_priority_and_duplicate_are_refused() {
 
 #[test]
 fn permissoes_map_and_errors() {
-    use kf_sp::sp_new::permissoes_para_auth;
-    let a = permissoes_para_auth("all").unwrap();
+    use kf_sp::sp_new::permissions_for_auth;
+    let a = permissions_for_auth("all").unwrap();
     assert_eq!(
         (a.commit.as_deref(), a.merge.as_deref()),
         (Some("auto"), Some("auto"))
     );
-    let n = permissoes_para_auth("nenhuma").unwrap();
+    let n = permissions_for_auth("nenhuma").unwrap();
     assert_eq!(
         (n.commit.as_deref(), n.pr.as_deref()),
         (Some("nunca"), Some("nunca"))
     );
     assert_eq!(
-        permissoes_para_auth("merge").unwrap_err(),
+        permissions_for_auth("merge").unwrap_err(),
         "--permissoes: merge exige pr (merge ⇒ pr ⇒ push ⇒ commit)"
     );
     assert_eq!(
-        permissoes_para_auth("x").unwrap_err(),
+        permissions_for_auth("x").unwrap_err(),
         "--permissoes inválido: x (all|nenhuma|commit,push,pr,merge)"
     );
     assert_eq!(
-        permissoes_para_auth(" , ").unwrap_err(),
+        permissions_for_auth(" , ").unwrap_err(),
         "--permissoes vazio (all|nenhuma|commit,push,pr,merge)"
     );
 }

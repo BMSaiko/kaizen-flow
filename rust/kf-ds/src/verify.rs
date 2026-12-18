@@ -1,7 +1,7 @@
 //! Porte de `ds-verify.py`: a11y (axe), screenshots em breakpoints vs baselines e orçamento Lighthouse.
 //! Browser via driver Node/Playwright por subprocesso (`ds_verify_driver.js` embutido; `KF_DS_DRIVER` substitui-o).
 
-use crate::core::{folhas, obter_grupo, px, resolver};
+use crate::core::{folhas, get_group, px, resolver};
 use crate::pyfmt::{dumps_indent1, pyfloat, splitlines};
 use crate::{uso, Args, Saida};
 use regex::Regex;
@@ -182,14 +182,14 @@ fn num_py(v: &Value) -> String {
 
 // --- config e browser ---------------------------------------------------------
 
-fn texto_sem_bom(b: &[u8]) -> Option<&str> {
+fn text_without_bom(b: &[u8]) -> Option<&str> {
     let s = std::str::from_utf8(b).ok()?;
     Some(s.strip_prefix('\u{feff}').unwrap_or(s))
 }
 
-pub(crate) fn carregar_config(repo: &Path) -> Option<Value> {
+pub(crate) fn load_config(repo: &Path) -> Option<Value> {
     let bytes = std::fs::read(repo.join("kaizen.config.json")).ok()?;
-    let cfg: Value = serde_json::from_str(texto_sem_bom(&bytes)?).ok()?;
+    let cfg: Value = serde_json::from_str(text_without_bom(&bytes)?).ok()?;
     let d = cfg.get("design")?.as_object()?;
     let url = d.get("url")?.as_str()?;
     if url.is_empty() {
@@ -230,7 +230,7 @@ pub(crate) fn breakpoints(repo: &Path, cfg: &Value) -> Vec<(String, i64)> {
                 .collect()
         }
     };
-    let base = obter_grupo(&tokens, "breakpoint")
+    let base = get_group(&tokens, "breakpoint")
         .cloned()
         .unwrap_or(Value::Null);
     let mut folhas_out = Vec::new();
@@ -427,7 +427,7 @@ fn ultimo_200(s: &str) -> String {
 }
 
 /// Corre o driver Node/Playwright do projeto-alvo; `{violacoes, screenshots}` ou `{semBrowser, motivo}`.
-pub(crate) fn executar_browser(
+pub(crate) fn run_browser(
     cfg: &Value,
     repo: &Path,
     destino: &Path,
@@ -471,7 +471,7 @@ pub(crate) fn executar_browser(
     let mut child = match r {
         Ok(c) => c,
         Err(e) => {
-            parar_proc(proc);
+            stop_proc(proc);
             return json!({"semBrowser": true, "motivo": format!("falha ao lançar o driver: {e}")});
         }
     };
@@ -497,12 +497,12 @@ pub(crate) fn executar_browser(
         Err(_) => {
             let _ = child.kill();
             let _ = child.wait();
-            parar_proc(proc);
+            stop_proc(proc);
             return json!({"semBrowser": true, "motivo": "driver excedeu o tempo"});
         }
     };
     let _ = child.wait();
-    parar_proc(proc);
+    stop_proc(proc);
     if proprio {
         let _ = std::fs::remove_file(&driver);
     }
@@ -526,7 +526,7 @@ pub(crate) fn executar_browser(
     }
 }
 
-fn parar_proc(mut proc: Option<Child>) {
+fn stop_proc(mut proc: Option<Child>) {
     if let Some(c) = proc.as_mut() {
         parar(c);
     }
@@ -755,7 +755,7 @@ pub fn run_verify(args: &[String]) -> Saida {
         Err(e) => return uso(e),
     };
     let repo = PathBuf::from(a.get("--dir").unwrap_or("."));
-    let Some(cfg) = carregar_config(&repo) else {
+    let Some(cfg) = load_config(&repo) else {
         return (
             String::new(),
             "erro: falta `design` {url, rotas[]} em kaizen.config.json\n".into(),
@@ -776,7 +776,7 @@ pub fn run_verify(args: &[String]) -> Saida {
             2,
         );
     }
-    let res = executar_browser(&cfg, &repo, &destino, &bps);
+    let res = run_browser(&cfg, &repo, &destino, &bps);
     if res
         .get("semBrowser")
         .and_then(|b| b.as_bool())
@@ -996,37 +996,37 @@ mod testes {
         let d = std::env::temp_dir().join("kf_ds_verify_cfg_test");
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        assert!(carregar_config(&d).is_none());
+        assert!(load_config(&d).is_none());
         std::fs::write(
             d.join("kaizen.config.json"),
             r#"{"design": {"url": "http://x", "rotas": ["/"]}}"#,
         )
         .unwrap();
-        assert!(carregar_config(&d).is_some());
+        assert!(load_config(&d).is_some());
         std::fs::write(
             d.join("kaizen.config.json"),
             "\u{feff}{\"design\": {\"url\": \"http://x\", \"rotas\": [\"/\"]}}",
         )
         .unwrap();
-        assert!(carregar_config(&d).is_some());
+        assert!(load_config(&d).is_some());
         std::fs::write(
             d.join("kaizen.config.json"),
             r#"{"design": {"url": "", "rotas": ["/"]}}"#,
         )
         .unwrap();
-        assert!(carregar_config(&d).is_none());
+        assert!(load_config(&d).is_none());
         std::fs::write(
             d.join("kaizen.config.json"),
             r#"{"design": {"url": "http://x", "rotas": ["sobre"]}}"#,
         )
         .unwrap();
-        assert!(carregar_config(&d).is_none());
+        assert!(load_config(&d).is_none());
         std::fs::write(
             d.join("kaizen.config.json"),
             r#"{"design": {"url": "http://x", "rotas": []}}"#,
         )
         .unwrap();
-        assert!(carregar_config(&d).is_none());
+        assert!(load_config(&d).is_none());
         let _ = std::fs::remove_dir_all(&d);
     }
 

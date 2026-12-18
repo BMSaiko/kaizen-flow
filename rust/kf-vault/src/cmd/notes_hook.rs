@@ -14,7 +14,7 @@ use regex::Regex;
 
 use crate::cli;
 use crate::root::vault_root;
-use crate::tempo;
+use crate::time;
 
 type R<T> = Result<T, String>;
 type Commits = Vec<(String, String)>;
@@ -151,14 +151,14 @@ fn parse_data(s: &str) -> Option<(i64, i64, i64)> {
 }
 
 fn hoje() -> String {
-    let (ano, mes, dia) = tempo::data(tempo::agora());
+    let (ano, mes, dia) = time::data(time::agora());
     format!("{ano:04}-{mes:02}-{dia:02}")
 }
 
 fn ontem(today: &str) -> R<String> {
     let (ano, mes, dia) = parse_data(today).ok_or(format!("data inválida: {today}"))?;
-    let dias = tempo::data_para_dias(ano, mes, dia) - 1;
-    let (a, m, d) = tempo::data_de_dias(dias);
+    let dias = time::data_for_days(ano, mes, dia) - 1;
+    let (a, m, d) = time::data_de_dias(dias);
     Ok(format!("{a:04}-{m:02}-{d:02}"))
 }
 
@@ -242,7 +242,7 @@ fn completar_ontem(
     Ok(new.len())
 }
 
-fn commit_notas(repo: &Path, today: &str) -> R<String> {
+fn commit_notes(repo: &Path, today: &str) -> R<String> {
     let exe = kf_bin();
     let cmd = vec![
         exe,
@@ -346,7 +346,7 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
         &|| current_branch(&repo),
         &run_hidden,
         &|t| completar_ontem(&repo, t, &|d| commits(&repo, d), &|d| daily_path(&repo, d)),
-        Some(&|t| commit_notas(&repo, t)),
+        Some(&|t| commit_notes(&repo, t)),
     );
     (String::new(), String::new(), rc)
 }
@@ -634,15 +634,15 @@ mod tests {
     #[test]
     fn data_para_dias_ida_e_volta() {
         assert_eq!(
-            tempo::data_de_dias(tempo::data_para_dias(2026, 11, 3)),
+            time::data_de_dias(time::data_for_days(2026, 11, 3)),
             (2026, 11, 3)
         );
         assert_eq!(
-            tempo::data_de_dias(tempo::data_para_dias(2026, 3, 1) - 1),
+            time::data_de_dias(time::data_for_days(2026, 3, 1) - 1),
             (2026, 2, 28)
         );
         assert_eq!(
-            tempo::data_de_dias(tempo::data_para_dias(2024, 3, 1) - 1),
+            time::data_de_dias(time::data_for_days(2024, 3, 1) - 1),
             (2024, 2, 29)
         );
     }

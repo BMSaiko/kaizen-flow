@@ -184,7 +184,7 @@ fn central_listing_ignores_sps_only_in_worktrees() {
 #[test]
 fn missing_slug_error_suggests_sp_migrate() {
     let _f = fixtures();
-    let out = kf_sp::sp_estado::estado(&_f.base, "ghost-2026-12-15", None, &[], 0);
+    let out = kf_sp::sp_state::estado(&_f.base, "ghost-2026-12-15", None, &[], 0);
     assert!(out.starts_with("SP não encontrado"), "{out}");
     assert!(out.contains("kf sp-migrate"), "{out}");
 }

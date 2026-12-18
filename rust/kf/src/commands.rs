@@ -1,0 +1,182 @@
+pub const COMMANDS: &[&str] = &[
+    "sb-worktree",
+    "herdr",
+    "herdr-spike-agent",
+    "version",
+    "context-budget",
+    "open-doc",
+    "da-stop",
+    "context-guard",
+    "sp-validate",
+    "sp-validate-hook",
+    "dr-check",
+    "sp-escalao",
+    "auto-commit",
+    "sp-list",
+    "catalog",
+    "docs-spec",
+    "docs-for",
+    "docs-profile",
+    "docs-bench",
+    "docs-check",
+    "docs-init",
+    "feature-map",
+    "usage",
+    "report",
+    "sp-resumo",
+    "sp-gates",
+    "sp-gates-parse",
+    "sp-forbidden",
+    "sp-aprovar",
+    "sp-execucao",
+    "sp-new",
+    "sp-provas",
+    "sp-prova",
+    "sp-report",
+    "sp-estado",
+    "sp-journal",
+    "fase-check",
+    "sp-tempos",
+    "sp-preflight",
+    "sp-resume",
+    "sp-metricas",
+    "sp-migrate",
+    "sp-arquivar",
+    "sp-cobertura-diff",
+    "pane",
+    "term-ls",
+    "sp-fechar",
+    "sp-move",
+    "plan-validate",
+    "config",
+    "engine",
+    "modelos",
+    "disco",
+    "doc-list",
+    "doc-move",
+    "sp-organize",
+    "quality",
+    "quality-ratchet",
+    "ship-testes-guard",
+    "1000x",
+    "auditar",
+    "michi-checkpoint",
+    "secret-scan",
+    "env-scrub",
+    "guard",
+    "push-guard",
+    "gate",
+    "link",
+    "kf-painel-hook",
+    "pr-corpo",
+    "pr-fechar",
+    "hooks",
+    "release",
+    "self-update",
+    "tab-title",
+    "pr-watch",
+    "ci-watch",
+    "skill-cut",
+    "ds-validate",
+    "ds-lint",
+    "ds-export",
+    "ds-init",
+    "ds-verify",
+    "test",
+    "parity",
+    "amata-ai",
+    "amata-cas-lint",
+    "amata-et",
+    "amata-pi",
+    "amata-sessao",
+    "ask-guard",
+    "ask-loop-block",
+    "ask-timeout",
+    "avisos-hook",
+    "skill-fase-aviso",
+    "slow-cmd",
+    "handoff-resume",
+    "handoff",
+    "sp-handoff",
+    "sp-loop",
+    "sp-autor",
+    "loop-handoff",
+    "michi-handoff-auto",
+    "phase-guard",
+    "sp-close-guard",
+    "links-check",
+    "loop-state",
+    "term",
+    "sp-revisor",
+    "wez",
+    "wt-curator",
+    "health",
+    "notes-hook",
+    "pendentes",
+    "selog-clean",
+    "estado-migrar",
+    "herdr-panes-check",
+    "deploy-commit-hook",
+    "setup-git-author",
+];
+
+pub const MOVED_TO_SB: &[&str] = &[
+    "sp-move",
+    "sp-fechar",
+    "link",
+    "hooks",
+    "sp-organize",
+    "skill-cut",
+    "sp-prova",
+    "sp-list",
+    "sp-report",
+    "sp-resumo",
+    "sp-validate",
+    "sp-validate-hook",
+    "dr-check",
+    "plan-validate",
+    "sp-escalao",
+    "open-doc",
+    "sp-forbidden",
+    "sp-aprovar",
+    "sp-execucao",
+    "sp-metricas",
+    "sp-provas",
+    "sp-new",
+    "sp-gates",
+    "sp-gates-parse",
+    "sp-journal",
+    "sp-preflight",
+    "sp-resume",
+    "sp-estado",
+];
+
+pub fn deprecation_notice(cmd: &str) -> Option<String> {
+    MOVED_TO_SB
+        .contains(&cmd)
+        .then(|| format!("kf {cmd} is deprecated: use `sb {cmd}`"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn moved_command_gets_notice() {
+        let note = deprecation_notice("sp-move").unwrap_or_default();
+        assert_eq!(note, "kf sp-move is deprecated: use `sb sp-move`");
+    }
+
+    #[test]
+    fn kept_command_has_no_notice() {
+        assert!(deprecation_notice("loop-state").is_none());
+    }
+
+    #[test]
+    fn moved_commands_are_unique() {
+        let mut v = MOVED_TO_SB.to_vec();
+        v.sort_unstable();
+        v.dedup();
+        assert_eq!(v.len(), MOVED_TO_SB.len());
+    }
+}

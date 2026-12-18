@@ -370,7 +370,7 @@ pub fn desenvolvimento(c: &Map<String, Value>) -> Value {
     Value::Object(out)
 }
 
-pub fn metodo_autorizacoes(c: &Map<String, Value>, ramo: &str) -> Value {
+pub fn method_authorizations(c: &Map<String, Value>, ramo: &str) -> Value {
     let Value::Object(d) = desenvolvimento(c) else {
         return Value::Null;
     };
@@ -406,7 +406,7 @@ pub fn all(repo: &Path) -> Value {
         "destino": por(&|p| json!(destino(&c, p)), &PROJETOS_ALL),
         "autorizacoes": por(&|p| autorizacoes(&c, p), &PROJETOS_ALL),
         "desenvolvimento": desenvolvimento(&c),
-        "metodo_autorizacoes": por(&|r| metodo_autorizacoes(&c, r), &RAMOS_ALL),
+        "metodo_autorizacoes": por(&|r| method_authorizations(&c, r), &RAMOS_ALL),
     })
 }
 
@@ -489,7 +489,7 @@ fn valor_de(repo: &Path, leitor: &str, project: &str, ramo: &str) -> Option<Valu
         "destino" => json!(destino(&c, project)),
         "autorizacoes" => autorizacoes(&c, project),
         "desenvolvimento" => desenvolvimento(&c),
-        "metodo_autorizacoes" => metodo_autorizacoes(&c, ramo),
+        "metodo_autorizacoes" => method_authorizations(&c, ramo),
         _ => return None,
     })
 }
@@ -613,9 +613,9 @@ mod tests {
     #[test]
     fn metodo_no_ramo_principal_pergunta() {
         let c = mapa(json!({"desenvolvimento": {"metodo": "worktree-pr"}}));
-        assert_eq!(metodo_autorizacoes(&c, "main")["pr"], "pergunta");
-        assert_eq!(metodo_autorizacoes(&c, "agent/x")["pr"], "auto");
-        assert_eq!(metodo_autorizacoes(&Map::new(), "x"), Value::Null);
+        assert_eq!(method_authorizations(&c, "main")["pr"], "pergunta");
+        assert_eq!(method_authorizations(&c, "agent/x")["pr"], "auto");
+        assert_eq!(method_authorizations(&Map::new(), "x"), Value::Null);
     }
 
     #[test]

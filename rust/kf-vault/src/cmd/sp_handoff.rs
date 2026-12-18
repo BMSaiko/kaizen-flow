@@ -1,8 +1,8 @@
 use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, RealIo, Res, Timing};
-use crate::modelos;
+use crate::models;
 use crate::root;
 use kf_config as config;
-use kf_orq::sp_progresso;
+use kf_orq::sp_progress;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -25,9 +25,9 @@ pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static 
 }
 
 fn level_model_at(path: &Path, level: &str) -> Res<String> {
-    let data = modelos::load(path)
+    let data = models::load(path)
         .map_err(|_| HandoffError("--nivel exige .claude/modelos.json".into()))?;
-    let (model, _, warn) = modelos::michi(&data, level).map_err(HandoffError)?;
+    let (model, _, warn) = models::michi(&data, level).map_err(HandoffError)?;
     if warn
         .as_deref()
         .is_some_and(|w| w.starts_with("aviso: nível michi"))
@@ -38,7 +38,7 @@ fn level_model_at(path: &Path, level: &str) -> Res<String> {
 }
 
 pub(crate) fn resume_commands(harness: &str, sp: &str, level: Option<&str>) -> Res<Vec<String>> {
-    resume_commands_at(&modelos::default_path(), harness, sp, level)
+    resume_commands_at(&models::default_path(), harness, sp, level)
 }
 
 fn resume_commands_at(
@@ -327,7 +327,7 @@ fn check_reflect(a: &Args) -> Res<bool> {
         }
         _ => String::new(),
     };
-    match sp_progresso::require_reflect(Path::new(target), a.fase.as_deref(), &extra) {
+    match sp_progress::require_reflect(Path::new(target), a.fase.as_deref(), &extra) {
         Ok(_) => Ok(false),
         Err(e) => {
             if !a.sem_reflect {
@@ -335,7 +335,7 @@ fn check_reflect(a: &Args) -> Res<bool> {
             }
             let exception = !a.dry_run;
             if exception && a.launch.is_some() {
-                sp_progresso::record_reflect_exception(Path::new(target), "--sem-reflect", None)
+                sp_progress::record_reflect_exception(Path::new(target), "--sem-reflect", None)
                     .map_err(string_err)?;
             }
             Ok(exception)
@@ -364,7 +364,7 @@ fn execute(a: Args) -> Res<u8> {
         .clone()
         .unwrap_or_else(|| pane::pane_agent(&env).to_string());
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let agent = sp_progresso::worktree_agent(&cwd);
+    let agent = sp_progress::worktree_agent(&cwd);
     let sp_root = a
         .root
         .clone()
@@ -374,15 +374,15 @@ fn execute(a: Args) -> Res<u8> {
         let Some(target) = &a.launch else {
             return err("--auto só com --launch");
         };
-        sp_progresso::require_doing(Path::new(target)).map_err(string_err)?;
+        sp_progress::require_doing(Path::new(target)).map_err(string_err)?;
     }
     if a.spawn {
         return Ok(run_spawn(&a));
     }
     let exception = check_reflect(&a)?;
     if let Some(slug) = &a.resolve {
-        let claims = sp_progresso::agent_claims(&cwd, agent.as_deref());
-        let path = sp_progresso::resolve(
+        let claims = sp_progress::agent_claims(&cwd, agent.as_deref());
+        let path = sp_progress::resolve(
             &sp_root,
             slug.as_deref().filter(|s| !s.is_empty()),
             claims.as_ref(),
@@ -396,13 +396,13 @@ fn execute(a: Args) -> Res<u8> {
             .as_deref()
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
-        sp_progresso::write(Path::new(target), &body, None).map_err(string_err)?;
+        sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;
         if exception {
-            sp_progresso::record_reflect_exception(Path::new(target), "--sem-reflect", None)
+            sp_progress::record_reflect_exception(Path::new(target), "--sem-reflect", None)
                 .map_err(string_err)?;
         }
         println!("progresso registado em {target}");
-        match sp_progresso::sync_program(Path::new(target)).map_err(string_err)? {
+        match sp_progress::sync_program(Path::new(target)).map_err(string_err)? {
             Some(next) => println!("{next}"),
             None => {
                 let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());

@@ -1,5 +1,5 @@
 "use strict";
-// Formato único das mensagens de erro (espelho de rust/kf-sp/src/kf_erros.rs `formatar`):
+// Formato único das mensagens de erro (espelho de rust/kf-sp/src/kf_errors.rs `formatar`):
 // EC-NNN O quê / Porquê / Estado guardado / Próximo, uma linha por parte, código do docs/catalogo.json.
 const EC_RE = /^EC-\d{3}$/;
 const LINE_BREAKS = new RegExp("\\r\\n|[\\r\\n\\v\\f" + String.fromCharCode(0x1c, 0x1d, 0x1e) + "\\x85\\u2028\\u2029]");

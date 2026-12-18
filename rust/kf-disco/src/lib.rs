@@ -77,12 +77,12 @@ fn idade_s(p: &Path) -> Option<f64> {
     )
 }
 
-fn pid_do_lock(lock: &Path) -> Option<i64> {
+fn lock_pid(lock: &Path) -> Option<i64> {
     std::fs::read_to_string(lock).ok()?.trim().parse().ok()
 }
 
 fn lock_obsoleto(lock: &Path) -> Result<bool, String> {
-    match pid_do_lock(lock) {
+    match lock_pid(lock) {
         Some(pid) => Ok(!pid_vivo(pid)),
         None => idade_s(lock)
             .map(|i| i > LOCK_VELHO_S)
@@ -113,9 +113,9 @@ fn recuperar(lock: &Path) -> bool {
         }
         return false;
     }
-    let morto = match pid_do_lock(lock) {
+    let morto = match lock_pid(lock) {
         None => idade_s(lock).is_some_and(|i| i > LOCK_VELHO_S),
-        Some(pid) => !pid_vivo(pid) && pid_do_lock(lock) == Some(pid),
+        Some(pid) => !pid_vivo(pid) && lock_pid(lock) == Some(pid),
     };
     if morto {
         let _ = std::fs::remove_file(lock);
@@ -178,7 +178,7 @@ pub fn guardar(path: &Path, estado: &Value) -> Result<(), String> {
 }
 
 /// JSON de `path`; em falta, ilegível ou inválido -> None.
-pub fn ler_json(path: &Path) -> Option<Value> {
+pub fn read_json(path: &Path) -> Option<Value> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
@@ -210,7 +210,7 @@ impl From<String> for LockErro {
     }
 }
 
-pub(crate) fn estado_global() -> PathBuf {
+pub(crate) fn state_global() -> PathBuf {
     if let Some(d) = std::env::var_os("KF_STATE_DIR").filter(|v| !v.is_empty()) {
         return PathBuf::from(d);
     }
@@ -223,7 +223,7 @@ pub(crate) fn estado_global() -> PathBuf {
     base.join("kaizen-flow").join("estado")
 }
 
-pub fn estado_local(raiz: &Path) -> PathBuf {
+pub fn state_local(raiz: &Path) -> PathBuf {
     raiz.join(".kaizen").join("estado")
 }
 
@@ -232,26 +232,26 @@ fn usa_global(raiz: &Path) -> bool {
         || raiz.join("kaizen.config.json").is_file()
 }
 
-pub fn estado_dir(raiz: &Path) -> PathBuf {
+pub fn state_dir(raiz: &Path) -> PathBuf {
     if usa_global(raiz) {
-        estado_global()
+        state_global()
     } else {
-        estado_local(raiz)
+        state_local(raiz)
     }
 }
 
-pub fn estado_dirs(raiz: &Path) -> Vec<PathBuf> {
-    let mut v = vec![estado_dir(raiz)];
-    let l = estado_local(raiz);
+pub fn state_dirs(raiz: &Path) -> Vec<PathBuf> {
+    let mut v = vec![state_dir(raiz)];
+    let l = state_local(raiz);
     if !v.contains(&l) && l.is_dir() {
         v.push(l);
     }
     v
 }
 
-pub(crate) fn estado_ficheiro(raiz: &Path, nome: &str) -> PathBuf {
-    let g = estado_dir(raiz).join(nome);
-    let l = estado_local(raiz).join(nome);
+pub(crate) fn state_file(raiz: &Path, nome: &str) -> PathBuf {
+    let g = state_dir(raiz).join(nome);
+    let l = state_local(raiz).join(nome);
     if !g.exists() && l.exists() {
         l
     } else {
@@ -269,9 +269,9 @@ pub struct Migracao {
     pub conflitos: Vec<String>,
 }
 
-pub fn migrar_estado(raiz: &Path) -> Result<Migracao, String> {
-    let origem = estado_local(raiz);
-    let destino = estado_dir(raiz);
+pub fn migrate_state(raiz: &Path) -> Result<Migracao, String> {
+    let origem = state_local(raiz);
+    let destino = state_dir(raiz);
     let mut m = Migracao {
         copiados: 0,
         ja_iguais: 0,
@@ -280,7 +280,7 @@ pub fn migrar_estado(raiz: &Path) -> Result<Migracao, String> {
     if origem == destino || !origem.is_dir() {
         return Ok(m);
     }
-    copiar_arvore(&origem, &destino, &origem, &mut m)?;
+    copy_tree(&origem, &destino, &origem, &mut m)?;
     if m.conflitos.is_empty() {
         std::fs::write(
             origem.join(".migrado"),
@@ -291,13 +291,13 @@ pub fn migrar_estado(raiz: &Path) -> Result<Migracao, String> {
     Ok(m)
 }
 
-fn copiar_arvore(o: &Path, d: &Path, base: &Path, m: &mut Migracao) -> Result<(), String> {
+fn copy_tree(o: &Path, d: &Path, base: &Path, m: &mut Migracao) -> Result<(), String> {
     std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     for e in std::fs::read_dir(o).map_err(|e| e.to_string())?.flatten() {
         let p = e.path();
         let alvo = d.join(e.file_name());
         if p.is_dir() {
-            copiar_arvore(&p, &alvo, base, m)?;
+            copy_tree(&p, &alvo, base, m)?;
         } else if e.file_name() == ".migrado" {
             continue;
         } else if alvo.exists() {
@@ -319,10 +319,10 @@ fn copiar_arvore(o: &Path, d: &Path, base: &Path, m: &mut Migracao) -> Result<()
 }
 
 pub fn caminho_lock_sp(raiz: &Path, slug: &str) -> PathBuf {
-    estado_ficheiro(raiz, &format!("{slug}.lock.json"))
+    state_file(raiz, &format!("{slug}.lock.json"))
 }
 
-pub fn escrever_lock_sp(raiz: &Path, slug: &str, dados: &Value) -> Result<(), String> {
+pub fn write_lock_sp(raiz: &Path, slug: &str, dados: &Value) -> Result<(), String> {
     let p = caminho_lock_sp(raiz, slug);
     std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
     guardar(&p, dados)
@@ -335,7 +335,7 @@ pub fn dono(raiz: &Path, slug: &str, agora_t: Option<f64>) -> Value {
         return json!({"estado": "livre"});
     }
     let corrompido = json!({"estado": "corrompido"});
-    let Some(Value::Object(d)) = ler_json(&p) else {
+    let Some(Value::Object(d)) = read_json(&p) else {
         return corrompido;
     };
     let pid = d.get("pid");
@@ -372,7 +372,7 @@ impl LockSp {
     /// Renova o lock; se já não for o dono não escreve e devolve false.
     pub fn heartbeat(&self, forcar: bool) -> Result<bool, String> {
         if !forcar {
-            let atual = ler_json(&caminho_lock_sp(&self.raiz, &self.slug));
+            let atual = read_json(&caminho_lock_sp(&self.raiz, &self.slug));
             let meu = atual.as_ref().is_some_and(|a| {
                 a.get("pid").and_then(Value::as_i64) == self.pid
                     && a.get("ts").and_then(Value::as_f64) == Some(self.ts)
@@ -381,7 +381,7 @@ impl LockSp {
                 return Ok(false);
             }
         }
-        escrever_lock_sp(
+        write_lock_sp(
             &self.raiz,
             &self.slug,
             &json!({"pid": self.pid, "painel": self.painel, "ts": self.ts, "hb": agora()}),
@@ -525,7 +525,7 @@ pub fn libertar(
         return Ok(false);
     }
     bloqueio(&p, 15.0, || {
-        let atual = ler_json(&p);
+        let atual = read_json(&p);
         if atual.is_none() && !p.exists() {
             return Ok(false);
         }
@@ -555,7 +555,7 @@ pub fn renovar(raiz: &Path, slug: &str, pid: i64) -> Result<bool, String> {
         if dono(raiz, slug, None)["estado"] != "vivo" {
             return Ok(false);
         }
-        let Some(Value::Object(mut d)) = ler_json(&p) else {
+        let Some(Value::Object(mut d)) = read_json(&p) else {
             return Ok(false);
         };
         if !matches!(d.get("pid"), None | Some(Value::Null))
@@ -564,7 +564,7 @@ pub fn renovar(raiz: &Path, slug: &str, pid: i64) -> Result<bool, String> {
             return Ok(false);
         }
         d.insert("hb".into(), json!(agora()));
-        escrever_lock_sp(raiz, slug, &Value::Object(d))?;
+        write_lock_sp(raiz, slug, &Value::Object(d))?;
         Ok(true)
     })?
 }
@@ -629,7 +629,7 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         }
         ("ler-json", _) => {
             let p = opcao(resto, "--path").ok_or(("falta --path".to_string(), 2))?;
-            Ok(json!({"v": VERSAO, "valor": ler_json(Path::new(p))}))
+            Ok(json!({"v": VERSAO, "valor": read_json(Path::new(p))}))
         }
         ("guardar", _) => {
             let p = opcao(resto, "--path").ok_or(("falta --path".to_string(), 2))?;
@@ -686,9 +686,9 @@ mod estado_tests {
         let t = std::env::temp_dir().join(format!("kfd-{}", std::process::id()));
         let r = t.join("r");
         std::fs::create_dir_all(&r).unwrap();
-        assert_eq!(estado_dir(&r), r.join(".kaizen/estado"));
+        assert_eq!(state_dir(&r), r.join(".kaizen/estado"));
         std::fs::write(r.join("kaizen.config.json"), "{}").unwrap();
-        assert_eq!(estado_dir(&r), estado_global());
+        assert_eq!(state_dir(&r), state_global());
         std::fs::remove_dir_all(&t).unwrap();
         if let Some(v) = saved {
             std::env::set_var("KF_STATE_DIR", v);
@@ -707,20 +707,20 @@ mod estado_tests {
         std::fs::write(r.join("kaizen.config.json"), "{}").unwrap();
         let g = t.join("g");
         std::env::set_var("KF_STATE_DIR", &g);
-        let m = migrar_estado(&r).unwrap();
+        let m = migrate_state(&r).unwrap();
         assert_eq!((m.copiados, m.ja_iguais, m.conflitos.len()), (2, 0, 0));
         assert_eq!(
             std::fs::read_to_string(g.join("arquivo/b.json")).unwrap(),
             "2"
         );
         assert!(loc.join(".migrado").is_file());
-        let m = migrar_estado(&r).unwrap();
+        let m = migrate_state(&r).unwrap();
         assert_eq!((m.copiados, m.ja_iguais), (0, 2));
         std::fs::write(loc.join("a.json"), "changed").unwrap();
-        assert_eq!(migrar_estado(&r).unwrap().conflitos, vec!["a.json"]);
-        assert_eq!(estado_ficheiro(&r, "a.json"), g.join("a.json"));
+        assert_eq!(migrate_state(&r).unwrap().conflitos, vec!["a.json"]);
+        assert_eq!(state_file(&r, "a.json"), g.join("a.json"));
         std::fs::remove_file(g.join("a.json")).unwrap();
-        assert_eq!(estado_ficheiro(&r, "a.json"), loc.join("a.json"));
+        assert_eq!(state_file(&r, "a.json"), loc.join("a.json"));
         std::env::remove_var("KF_STATE_DIR");
         std::fs::remove_dir_all(&t).unwrap();
     }
@@ -803,15 +803,15 @@ mod tests {
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         std::fs::remove_dir(&p).unwrap();
         guardar(&p, &json!({"v": 3})).unwrap();
-        assert_eq!(ler_json(&p).unwrap()["v"], json!(3));
+        assert_eq!(read_json(&p).unwrap()["v"], json!(3));
     }
 
     #[test]
     fn ler_json_tolerante() {
         let d = tmp("ler");
-        assert_eq!(ler_json(&d.join("nada.json")), None);
+        assert_eq!(read_json(&d.join("nada.json")), None);
         std::fs::write(d.join("m.json"), "{").unwrap();
-        assert_eq!(ler_json(&d.join("m.json")), None);
+        assert_eq!(read_json(&d.join("m.json")), None);
     }
 
     #[test]
@@ -840,7 +840,7 @@ mod tests {
         assert!(!libertar(&d, "s", lk.pid, Some("outro")).unwrap()); // painel alheio
         assert!(libertar(&d, "s", lk.pid, None).unwrap());
         // órfão (pid morto) é tomado
-        escrever_lock_sp(
+        write_lock_sp(
             &d,
             "s",
             &json!({"pid": PID_MAX, "painel": "x", "ts": 1.0, "hb": agora()}),
@@ -867,7 +867,7 @@ mod tests {
     #[test]
     fn libertar_sem_chave_pid_poe_em_quarentena() {
         let d = tmp("quar");
-        escrever_lock_sp(&d, "s", &json!({"painel": "x", "hb": 1.0})).unwrap();
+        write_lock_sp(&d, "s", &json!({"painel": "x", "hb": 1.0})).unwrap();
         assert!(!libertar(&d, "s", Some(1), None).unwrap());
         assert!(!caminho_lock_sp(&d, "s").exists());
     }
@@ -877,20 +877,20 @@ mod tests {
         let d = tmp("renovar");
         assert!(!renovar(&d, "s", 1).unwrap()); // sem lock
         let lk = tomar(&d, "s", Some("p"), Some(pid_proprio())).unwrap();
-        let antes = ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
+        let antes = read_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
             .as_f64()
             .unwrap();
         std::thread::sleep(Duration::from_millis(20));
         assert!(!renovar(&d, "s", 1).unwrap()); // pid alheio
         assert!(renovar(&d, "s", pid_proprio()).unwrap());
         assert!(
-            ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
+            read_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
                 .as_f64()
                 .unwrap()
                 > antes
         );
         drop(lk);
-        escrever_lock_sp(
+        write_lock_sp(
             &d,
             "s",
             &json!({"pid": PID_MAX, "painel": "x", "ts": 1.0, "hb": agora()}),
@@ -912,14 +912,14 @@ mod tests {
             ts: lk.ts + 1.0,
         };
         assert!(!alheio.heartbeat(false).unwrap());
-        let antes = ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
+        let antes = read_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
             .as_f64()
             .unwrap();
         let mut h = lk.iniciar_heartbeat(0.02);
         std::thread::sleep(Duration::from_millis(120));
         h.parar();
         assert!(
-            ler_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
+            read_json(&caminho_lock_sp(&d, "s")).unwrap()["hb"]
                 .as_f64()
                 .unwrap()
                 > antes

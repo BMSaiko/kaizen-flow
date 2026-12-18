@@ -9,48 +9,48 @@
 //!
 //! Semântica de texto do Python (`strip`, `splitlines`, newlines universais) fica em [`pytext`].
 
+pub mod chaining;
 pub mod cli;
 pub mod dr_check;
-pub mod encadeamento;
-pub mod estado_base;
-pub mod estado_migracao;
-pub mod fases;
 pub mod frontmatter;
 pub mod gates;
 pub mod journal_signals;
 pub mod kf_errlog;
-pub mod kf_erros;
-pub mod painel_estado;
+pub mod kf_errors;
 pub mod pane_names;
+pub mod panel_state;
+pub mod phases;
 pub mod plan_validate;
 pub mod pyargs;
 pub mod pydump;
 pub mod pytext;
 pub mod schema;
-pub mod sp_aprovacao;
-pub mod sp_aprovar;
-pub mod sp_arquivar;
+pub mod sp_approval;
+pub mod sp_approve;
+pub mod sp_archive;
 pub mod sp_cache;
-pub mod sp_cobertura_diff;
-pub mod sp_escalao;
-pub mod sp_estado;
-pub mod sp_execucao;
+pub mod sp_coverage_diff;
+pub mod sp_execution;
 pub mod sp_find;
 pub mod sp_gates;
 pub mod sp_journal;
 pub mod sp_list;
 pub mod sp_locations;
-pub mod sp_metricas;
+pub mod sp_metrics;
 pub mod sp_migrate;
 pub mod sp_new;
 pub mod sp_preflight;
-pub mod sp_prova;
-pub mod sp_provas;
+pub mod sp_proof;
+pub mod sp_proofs;
 pub mod sp_report;
 pub mod sp_resolve;
 pub mod sp_resume;
-pub mod sp_resumo;
-pub mod sp_tempos;
+pub mod sp_state;
+pub mod sp_summary;
+pub mod sp_tier;
+pub mod sp_timings;
+pub mod state_base;
+pub mod state_migration;
 
 /// Um problema (erro ou aviso) já formatado como o `.py` o escreve.
 pub type Aviso = String;

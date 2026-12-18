@@ -169,7 +169,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// (nº de panes na tab do pane `origem`, workspace) ou None se a origem não aparece em `pane list`.
-    pub(crate) fn panes_da_tab(&self, origem: &str) -> Option<(usize, Option<String>)> {
+    pub(crate) fn tab_panes(&self, origem: &str) -> Option<(usize, Option<String>)> {
         let paineis = self.paineis();
         let o = paineis
             .iter()
@@ -183,7 +183,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Repo de código do `projeto`: `<SB_CODE_ROOT, defeito ~/Documents/code>/<projeto>` se for diretório.
-    pub(crate) fn repo_do_projeto(projeto: &str) -> Option<String> {
+    pub(crate) fn project_repo(projeto: &str) -> Option<String> {
         if projeto.is_empty() || projeto.contains('/') || projeto.starts_with('.') {
             return None;
         }
@@ -203,7 +203,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Raiz do repo principal de `cwd` (uma worktree resolve para o checkout principal); None fora de um repo.
-    pub(crate) fn raiz_repo(cwd: &str) -> Option<String> {
+    pub(crate) fn repo_root(cwd: &str) -> Option<String> {
         let r = proc::run(
             &[
                 "git",
@@ -230,14 +230,14 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// (workspace_id, root_pane): reutiliza o workspace com label = nome do repo ou cria-o.
-    pub(crate) fn workspace_para(
+    pub(crate) fn workspace_for(
         &self,
         cwd: &str,
         projeto: Option<&str>,
     ) -> (Option<String>, Option<String>) {
         let raiz = projeto
-            .and_then(Self::repo_do_projeto)
-            .or_else(|| Self::raiz_repo(cwd))
+            .and_then(Self::project_repo)
+            .or_else(|| Self::repo_root(cwd))
             .unwrap_or_else(|| cwd.to_string());
         let nome = raiz
             .trim_end_matches('/')
@@ -274,7 +274,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Id de um painel novo (workspace do projeto, split ou tab); None se o herdr não devolveu id. Não corre comando.
-    pub fn painel_novo(
+    pub fn panel_new(
         &self,
         cwd: &str,
         projeto: Option<&str>,
@@ -282,12 +282,12 @@ impl<E: Exec> HerdrOps<E> {
         workspace_por_projeto: bool,
         origem: Option<&str>,
     ) -> Option<String> {
-        let (n, ws_origem) = match origem.and_then(|o| self.panes_da_tab(o)) {
+        let (n, ws_origem) = match origem.and_then(|o| self.tab_panes(o)) {
             Some((n, w)) => (Some(n), w),
             None => (None, None),
         };
         let (ws, pane) = if workspace_por_projeto {
-            self.workspace_para(cwd, projeto)
+            self.workspace_for(cwd, projeto)
         } else {
             (None, None)
         };
@@ -331,7 +331,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Lança o agente no painel com cwd certo: `cd <cwd> && command claude ...`.
-    pub fn lancar_agente(&self, pane: &str, cwd: &str, cmd: &[&str]) -> Result<(), String> {
+    pub fn launch_agent(&self, pane: &str, cwd: &str, cmd: &[&str]) -> Result<(), String> {
         self.out(&[
             "pane",
             "run",
@@ -433,7 +433,7 @@ impl<E: Exec> HerdrOps<E> {
         argv
     }
 
-    fn agente_de(&self, argv: &[String]) -> Result<Value, HerdrErro> {
+    fn agent_of(&self, argv: &[String]) -> Result<Value, HerdrErro> {
         let a: Vec<&str> = argv.iter().map(String::as_str).collect();
         Ok(self
             .json_estrito(&a)?
@@ -451,7 +451,7 @@ impl<E: Exec> HerdrOps<E> {
         timeout_ms: Option<u64>,
     ) -> Result<Value, HerdrErro> {
         let argv = Self::com_espera(vec!["agent", "wait", alvo], ate, timeout_ms);
-        self.agente_de(&argv)
+        self.agent_of(&argv)
     }
 
     /// `agent prompt`: envia o texto; com `esperar` bloqueia até ao estado.
@@ -468,7 +468,7 @@ impl<E: Exec> HerdrOps<E> {
             base.push("--wait");
         }
         let argv = Self::com_espera(base, ate, timeout_ms);
-        self.agente_de(&argv)
+        self.agent_of(&argv)
     }
 }
 
@@ -522,7 +522,7 @@ mod tests {
     #[test]
     fn lancar_agente_usa_cd_e_command() {
         let h = HerdrOps::new(Falso::novo(vec![]));
-        h.lancar_agente("w:p1", "/tmp/a b", &["claude", "--x"])
+        h.launch_agent("w:p1", "/tmp/a b", &["claude", "--x"])
             .unwrap();
         assert_eq!(
             h.exec.chamadas.borrow()[0],
@@ -601,7 +601,7 @@ mod tests {
             ),
         ]));
         assert_eq!(
-            h.painel_novo("/tmp/nao-repo-xyz", None, 2, true, None),
+            h.panel_new("/tmp/nao-repo-xyz", None, 2, true, None),
             Some("w1:p1".into())
         );
     }
@@ -609,10 +609,7 @@ mod tests {
     #[test]
     fn painel_novo_sem_id_devolve_none() {
         let h = HerdrOps::new(Falso::novo(vec![]));
-        assert_eq!(
-            h.painel_novo("/tmp/nao-repo-xyz", None, 2, false, None),
-            None
-        );
+        assert_eq!(h.panel_new("/tmp/nao-repo-xyz", None, 2, false, None), None);
     }
 
     #[test]
@@ -625,7 +622,7 @@ mod tests {
             ("pane split", r#"{"result":{"pane":{"pane_id":"w1:p2"}}}"#),
         ]));
         assert_eq!(
-            h.painel_novo("/tmp/x", None, 2, false, Some("w1:p1")),
+            h.panel_new("/tmp/x", None, 2, false, Some("w1:p1")),
             Some("w1:p2".into())
         );
     }

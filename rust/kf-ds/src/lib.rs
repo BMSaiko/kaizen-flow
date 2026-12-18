@@ -104,7 +104,7 @@ fn strerror(e: &std::io::Error) -> String {
     s.split(" (os error").next().unwrap_or(&s).to_string()
 }
 
-fn ler_tokens(f: &Path) -> Result<Value, Saida> {
+fn read_tokens(f: &Path) -> Result<Value, Saida> {
     let bytes = std::fs::read(f).map_err(|e| {
         (
             String::new(),
@@ -132,7 +132,7 @@ pub fn run_validate(args: &[String]) -> Saida {
             .join("design")
             .join("tokens.json"),
     };
-    let raiz = match ler_tokens(&f) {
+    let raiz = match read_tokens(&f) {
         Ok(r) => r,
         Err(s) => return s,
     };
@@ -175,7 +175,7 @@ pub fn run_export(args: &[String]) -> Saida {
     let f = Path::new(a.get("--dir").unwrap_or("."))
         .join("design")
         .join("tokens.json");
-    let raiz = match ler_tokens(&f) {
+    let raiz = match read_tokens(&f) {
         Ok(r) => r,
         Err(s) => return s,
     };

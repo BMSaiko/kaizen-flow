@@ -1,8 +1,8 @@
 use std::process::Command;
 
 fn commands() -> Vec<String> {
-    let src = include_str!("../src/main.rs");
-    let start = src.find("const COMANDOS").unwrap();
+    let src = include_str!("../src/commands.rs");
+    let start = src.find("const COMMANDS").unwrap();
     let body = &src[start..];
     let end = body.find("];").unwrap();
     body[..end]

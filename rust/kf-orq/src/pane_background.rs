@@ -49,7 +49,7 @@ impl Background {
 
     fn record(&self, id: &str) -> Option<Value> {
         let n: i64 = id.parse().ok()?;
-        kf_disco::ler_json(&self.dir.join(format!("{n}.json")))
+        kf_disco::read_json(&self.dir.join(format!("{n}.json")))
     }
 
     fn cleanup(&self) {

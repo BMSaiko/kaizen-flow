@@ -384,7 +384,7 @@ fn registada(root: &Path, wt: &Path) -> bool {
     })
 }
 
-fn remover_worktree(root: &Path, wt: &Path) -> R<()> {
+fn remove_worktree(root: &Path, wt: &Path) -> R<()> {
     let mut last = String::new();
     for i in 0..TENTATIVAS_REMOVER {
         let (rc, so, se) = git_raw(root, &["worktree", "remove", &wt.to_string_lossy()]);
@@ -468,7 +468,7 @@ fn done(repo: &Path, name: &str) -> R<String> {
             "branch agent/{name} não está fundida em master; correr merge primeiro"
         ));
     }
-    remover_worktree(&root, &wt)?;
+    remove_worktree(&root, &wt)?;
     git(&root, &["branch", "-D", &format!("agent/{name}")])?;
     let freed = claims_of(&root, name)?;
     for slug in &freed {
@@ -578,7 +578,7 @@ pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
     }
     candidates.push(base.clone());
     if slug_dated(slug) {
-        if let Ok(undated) = name_of(&slug_no_data(slug)) {
+        if let Ok(undated) = name_of(&slug_in_date(slug)) {
             candidates.push(undated);
         }
     }
@@ -589,7 +589,7 @@ pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
         }
         let owner =
             git(root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
-        if !owner.is_empty() && owner != slug && owner != slug_no_data(slug) {
+        if !owner.is_empty() && owner != slug && owner != slug_in_date(slug) {
             continue;
         }
         if let Some(path) = find(root, &name)? {
@@ -598,7 +598,7 @@ pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
     }
     if let Some((name, _)) = existing
         .iter()
-        .find(|(_, wt)| matches!(sp_por_slug(wt, slug), Some((status, _)) if status == "Done"))
+        .find(|(_, wt)| matches!(sp_by_slug(wt, slug), Some((status, _)) if status == "Done"))
     {
         return Ok(name.clone());
     }
@@ -728,7 +728,7 @@ fn central_state(path: &Path) -> Option<String> {
 }
 
 fn sp_aberto(wt: &Path, slug: &str) -> Option<(String, PathBuf)> {
-    let (status, path) = sp_por_slug(wt, slug)?;
+    let (status, path) = sp_by_slug(wt, slug)?;
     let status = central_state(&path).unwrap_or(status);
     if status != "Done" {
         Some((status, path))
@@ -737,7 +737,7 @@ fn sp_aberto(wt: &Path, slug: &str) -> Option<(String, PathBuf)> {
     }
 }
 
-pub(crate) fn sp_por_slug(root: &Path, slug: &str) -> Option<(String, PathBuf)> {
+pub(crate) fn sp_by_slug(root: &Path, slug: &str) -> Option<(String, PathBuf)> {
     let base = sp_root(root);
     let mut pilha = vec![base.clone()];
     while let Some(dir) = pilha.pop() {
@@ -790,7 +790,7 @@ fn gates_command(sp: &Path, wt: &Path) -> Command {
 
 fn gates_check<'a>(wt: &'a Path, slug: &'a str) -> Box<GateCheck<'a>> {
     Box::new(move |_wt: &Path| {
-        let sp = sp_por_slug(wt, slug);
+        let sp = sp_by_slug(wt, slug);
         let Some((_, path)) = sp else { return Ok(()) };
         let out = gates_command(&path, wt)
             .output()
@@ -833,7 +833,7 @@ fn limpa_doing(root: &Path, slug: &str) -> R<Vec<String>> {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned();
-                if slug_no_data(&nome) == slug && slug_dated(&nome) {
+                if slug_in_date(&nome) == slug && slug_dated(&nome) {
                     let doing = p
                         .parent()
                         .unwrap()
@@ -864,7 +864,7 @@ fn limpa_doing(root: &Path, slug: &str) -> R<Vec<String>> {
 type GateCheck<'a> = dyn Fn(&Path) -> R<()> + 'a;
 type ReportRow = (String, String, String, bool, i32, String);
 
-fn slug_no_data(nome: &str) -> String {
+fn slug_in_date(nome: &str) -> String {
     let stem = nome.strip_suffix(".md").unwrap_or(nome);
     strip_date(stem)
 }
@@ -890,7 +890,7 @@ fn strip_date(stem: &str) -> String {
 
 fn slug_dated(nome: &str) -> bool {
     let stem = nome.strip_suffix(".md").unwrap_or(nome);
-    slug_no_data(nome) != stem
+    slug_in_date(nome) != stem
 }
 
 fn merge(repo: &Path, slug: &str, force: bool) -> R<String> {
@@ -976,7 +976,7 @@ fn so_knowledge(root: &Path, wt: &Path) -> bool {
 }
 
 fn sp_de_outro_repo(wt: &Path, slug: &str) -> bool {
-    let Some((status, path)) = sp_por_slug(wt, slug) else {
+    let Some((status, path)) = sp_by_slug(wt, slug) else {
         return false;
     };
     let status = central_state(&path).unwrap_or(status);
@@ -1061,7 +1061,7 @@ fn clean_name(root: &Path, name: &str) -> R<String> {
             "agent/{name} não está fundida em {base}; correr merge primeiro"
         ));
     }
-    remover_worktree(&root, &wt)?;
+    remove_worktree(&root, &wt)?;
     git(&root, &["branch", "-D", &format!("agent/{name}")])?;
     let _ = git_raw(&root, &["config", "--unset", &format!("sbwt.{name}.base")]);
     Ok(format!("worktree '{name}' removida"))

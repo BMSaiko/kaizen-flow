@@ -1,5 +1,5 @@
 use crate::frontmatter::linhas;
-use crate::gates::{comando_desasparado, forbidden, problems, Gate};
+use crate::gates::{command_unquoted, forbidden, problems, Gate};
 use crate::pyargs::{parse, py_int, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::pytext::{is_space, splitlines, strip, universal_newlines};
@@ -105,7 +105,7 @@ pub fn parse_run_gates(text: &str) -> Vec<RunGate> {
         if line.chars().next().is_some_and(|c| !is_space(c)) {
             break;
         }
-        if let Some(cmd) = comando_desasparado(line) {
+        if let Some(cmd) = command_unquoted(line) {
             gates.push(RunGate::new(&cmd, ".", DEFAULT_TIMEOUT));
             continue;
         }
@@ -159,7 +159,7 @@ pub fn warnings(gates: &[RunGate]) -> Vec<String> {
 }
 
 fn normalized(path: &str) -> String {
-    crate::sp_prova::normalizar(path)
+    crate::sp_proof::normalizar(path)
 }
 
 fn resolved(path: &str) -> PathBuf {
@@ -710,7 +710,7 @@ fn now_stamp() -> String {
 }
 
 pub(crate) fn should_stop(text: &str) -> bool {
-    kf_core::da_stop::deve_parar(text, i64::from(attempts(text)))
+    kf_core::da_stop::should_stop(text, i64::from(attempts(text)))
 }
 
 fn repo_root() -> PathBuf {

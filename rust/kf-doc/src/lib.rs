@@ -324,7 +324,7 @@ fn raiz(a: &Args, resolver: impl FnOnce() -> Option<PathBuf>) -> Result<PathBuf,
 }
 
 /// Raiz por omissão: raiz do repo + `docsRoot` de `kaizen.config.json` (defeito `knowledge/projects`).
-fn raiz_default() -> Option<PathBuf> {
+fn default_root() -> Option<PathBuf> {
     kf_wt::root::repo_root().map(|r| {
         let docs = kf_config::docs_root(&kf_config::ler(&r));
         r.join(docs)
@@ -340,7 +340,7 @@ pub fn run_list(args: &[String]) -> (String, String, i32) {
     if a.pos.len() != 1 || !TYPES.contains(&a.pos[0].as_str()) {
         return uso("uso: doc-list <dr|dp> [--all] [--root R]");
     }
-    let root = match raiz(&a, raiz_default) {
+    let root = match raiz(&a, default_root) {
         Ok(r) => r,
         Err(e) => return uso(&e),
     };
@@ -356,7 +356,7 @@ pub fn run_move(args: &[String]) -> (String, String, i32) {
     if a.pos.len() != 3 || a.all {
         return uso("uso: doc-move <dr|dp> <slug> <todo|doing|done> [--root R]");
     }
-    let root = match raiz(&a, raiz_default) {
+    let root = match raiz(&a, default_root) {
         Ok(r) => r,
         Err(e) => return uso(&e),
     };

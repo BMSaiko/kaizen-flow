@@ -11,7 +11,7 @@ use crate::cli;
 use crate::loop_state as ls;
 use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
-use crate::tempo;
+use crate::time;
 
 const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  finish\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
 
@@ -56,7 +56,7 @@ fn positionals(args: &[String]) -> Vec<String> {
 fn state_dir(args: &[String]) -> PathBuf {
     cli::valor(args, "--state-dir")
         .map(PathBuf::from)
-        .unwrap_or_else(|| kf_disco::estado_dir(&root::vault_root()))
+        .unwrap_or_else(|| kf_disco::state_dir(&root::vault_root()))
 }
 
 fn report_dir(args: &[String]) -> PathBuf {
@@ -277,7 +277,7 @@ fn loop_id(args: &[String]) -> Result<String, String> {
 }
 
 fn arm_guard(id: &str) {
-    let end = tempo::agora() + LOOP_WINDOW_SECONDS;
+    let end = time::agora() + LOOP_WINDOW_SECONDS;
     let fields = ls::env_owner();
     let _ = ls::set_state(&lp::loop_key(id), end, None, &fields);
 }
@@ -288,7 +288,7 @@ fn current_session() -> Option<String> {
 
 fn foreign_owner(id: &str) -> bool {
     let sid = current_session();
-    match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
+    match crate::loops::get_state(&lp::loop_key(id), None, time::agora()) {
         Some(data) => {
             !crate::loops::ownerless(&data) && !crate::loops::e_dono(&data, sid.as_deref(), None)
         }
@@ -298,7 +298,7 @@ fn foreign_owner(id: &str) -> bool {
 
 fn owns_guard(id: &str) -> bool {
     let sid = current_session();
-    match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
+    match crate::loops::get_state(&lp::loop_key(id), None, time::agora()) {
         Some(data) => {
             crate::loops::ownerless(&data) || crate::loops::e_dono(&data, sid.as_deref(), None)
         }
@@ -315,7 +315,7 @@ fn claim_repo(slug: &str) -> String {
 }
 
 fn claim(id: &str, slug: &str) -> bool {
-    ls::lock(&lp::loop_key(id), &claim_repo(slug), None, tempo::agora()).unwrap_or(false)
+    ls::lock(&lp::loop_key(id), &claim_repo(slug), None, time::agora()).unwrap_or(false)
 }
 
 fn unclaim(id: &str, slug: &str) {
@@ -404,7 +404,7 @@ fn finish_core(
     let vault = root::vault_root();
     let worktrees = clean_entry_worktrees(&vault, &slugs);
     let panels = close_entry_panels(&vault, &slugs, &mut close_panel_real);
-    let report = lp::render_report(id, state, &vs, tempo::agora(), &worktrees, &panels);
+    let report = lp::render_report(id, state, &vs, time::agora(), &worktrees, &panels);
     let out_dir = report_dir(args);
     fs::create_dir_all(&out_dir)
         .map_err(|e| format!("cannot create {}: {e}", out_dir.display()))?;
@@ -494,7 +494,7 @@ fn start(args: &[String]) -> Result<u8, String> {
     };
     let sps = load_sps(args);
     let picked = lp::select_with(&sps, &selection, &others_slugs(&dir, &id))?;
-    let mut state = lp::new_state(&sps, &picked, max, tempo::agora());
+    let mut state = lp::new_state(&sps, &picked, max, time::agora());
     arm_guard(&id);
     let n = settle_claimed(&id, &mut state, &sps);
     lp::save(&dir, &id, &state)?;
@@ -675,7 +675,7 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
     }
     let key = lp::loop_key(id);
     let loops_dir = crate::loops::base_dir(None);
-    match pending_handoff::status(&loops_dir, &key, tempo::agora() as f64) {
+    match pending_handoff::status(&loops_dir, &key, time::agora() as f64) {
         pending_handoff::Status::Recent(_) => {
             eprintln!("sp-loop {id}: handoff pending, waiting for /new");
             return Ok(0);
@@ -751,7 +751,7 @@ fn list_cmd(args: &[String]) -> Result<u8, String> {
             continue;
         };
         let done = lp::done_count(&state, &sps);
-        let owner = crate::loops::get_estado(&lp::loop_key(&id), None, tempo::agora())
+        let owner = crate::loops::get_state(&lp::loop_key(&id), None, time::agora())
             .and_then(|d| d.get("sessao").and_then(|v| v.as_str().map(str::to_string)))
             .unwrap_or_else(|| "-".to_string());
         let running: Vec<String> = state
@@ -1219,7 +1219,7 @@ mod owner_tests {
         let dir = tempfile::tempdir().unwrap();
         with_env(dir.path(), None, Some("p1"), || {
             arm_guard("t3");
-            let data = ls::get_state(&lp::loop_key("t3"), None, tempo::agora()).unwrap();
+            let data = ls::get_state(&lp::loop_key("t3"), None, time::agora()).unwrap();
             let sessao = data.get("sessao").and_then(Json::as_str).unwrap();
             assert_eq!(sessao, "p1");
         });

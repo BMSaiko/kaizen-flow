@@ -9,7 +9,7 @@ fn redirected_from_env(value: Option<&OsStr>) -> bool {
     value.is_some_and(|v| !v.is_empty())
 }
 
-use crate::sb_worktree::{ensure, find, git, is_vault, main_root, resolve_name, sp_por_slug};
+use crate::sb_worktree::{ensure, find, git, is_vault, main_root, resolve_name, sp_by_slug};
 
 fn canon(p: &Path) -> PathBuf {
     fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
@@ -97,7 +97,7 @@ fn has_parent(path: &Path, slug: &str) -> bool {
 }
 
 fn carry_uncommitted(repo: &Path, wt: &Path, slug: &str) {
-    let Some((_, path)) = sp_por_slug(repo, slug) else {
+    let Some((_, path)) = sp_by_slug(repo, slug) else {
         return;
     };
     let children: Vec<PathBuf> = path
@@ -117,7 +117,7 @@ fn carry_uncommitted(repo: &Path, wt: &Path, slug: &str) {
 }
 
 fn declares_repo(wt: &Path, slug: &str) -> bool {
-    let Some((_, path)) = sp_por_slug(wt, slug) else {
+    let Some((_, path)) = sp_by_slug(wt, slug) else {
         return false;
     };
     let text = fs::read_to_string(path).unwrap_or_default();
@@ -155,7 +155,7 @@ fn redirect_in(
         return None;
     }
     let (mut wt, main) = worktree_of(root, slug);
-    if wt.is_none() && main && sp_por_slug(root, slug).is_some() {
+    if wt.is_none() && main && sp_by_slug(root, slug).is_some() {
         match ensure(root, slug) {
             Ok(p) => wt = Some(p),
             Err(e) => {

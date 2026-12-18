@@ -192,7 +192,7 @@ fn tem_palavra(s: &str, alts: &[&str]) -> bool {
 }
 
 /// `(?:\(\s*s\s*/\s*n\s*\)|sim\s*(?:ou|/)\s*não\s*\??)\s*$`.
-fn termina_com_treta(s: &str) -> bool {
+fn ends_with_backtick(s: &str) -> bool {
     let t = s.trim_end();
     if t.ends_with(')') {
         let inner: String = t[t.rfind('(').map(|i| i + 1).unwrap_or(t.len())..t.len() - 1]
@@ -225,7 +225,7 @@ fn termina_com_treta(s: &str) -> bool {
 }
 
 /// `STARTERS.match(sentence)` com o `^(?:e\s+)?` opcional.
-fn comeca_com_starter(sentence: &str) -> bool {
+fn starts_with_starter(sentence: &str) -> bool {
     let s = sentence
         .trim()
         .trim_matches(|c| matches!(c, '«' | '»' | '"' | '\'' | ' '))
@@ -250,14 +250,14 @@ fn e_pergunta_sim_nao(texto: &str) -> bool {
         Some(p) if p.eq_ignore_ascii_case("TLDR:") => linha[5..].trim_start().to_string(),
         _ => linha,
     };
-    if termina_com_treta(&linha) {
+    if ends_with_backtick(&linha) {
         return true;
     }
     if !linha.ends_with('?') {
         return false;
     }
     let sentence = ultima_frase(&linha);
-    comeca_com_starter(&sentence)
+    starts_with_starter(&sentence)
 }
 
 /// `re.split(r"(?<=[.!:;])\s+", line)[-1]`.
@@ -942,7 +942,7 @@ fn escrever_log(path: &Path, texto: &str, motivo: &str, sinais: Option<&Json>) {
         .unwrap_or(0);
     let linha = format!(
         "{}{} | {}\n",
-        crate::tempo::iso_z(agora as i64),
+        crate::time::iso_z(agora as i64),
         extra,
         ultima_linha(texto).chars().take(200).collect::<String>()
     );

@@ -111,8 +111,8 @@ pub fn absolute(path: &Path) -> PathBuf {
 }
 
 pub fn paths(root: &Path, slug: &str) -> (PathBuf, PathBuf) {
-    let global = kf_disco::estado_dir(root);
-    let legado = kf_disco::estado_local(root);
+    let global = kf_disco::state_dir(root);
+    let legado = kf_disco::state_local(root);
     let usa_legado = global != legado
         && !global.join(format!("{slug}.json")).exists()
         && !global.join(format!("{slug}.journal.jsonl")).exists()
@@ -282,12 +282,12 @@ pub(crate) fn begin_com(
     sp: Option<&Path>,
     commit_dir: Option<&Path>,
 ) -> Result<(), String> {
-    let phase = crate::fases::normalise_phase(phase);
+    let phase = crate::phases::normalise_phase(phase);
     let michi = match sp {
-        Some(p) => crate::fases::michi_em_arquivo(p),
-        None => crate::fases::michi_do_sp(slug),
+        Some(p) => crate::phases::michi_em_arquivo(p),
+        None => crate::phases::sp_michi(slug),
     };
-    if let Some(msg) = crate::fases::order_error(root, commit_dir, slug, &michi, &phase) {
+    if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, &michi, &phase) {
         return Err(msg);
     }
     append(root, slug, &phase, step, "inicio", idempotent, None)?;
@@ -296,23 +296,23 @@ pub(crate) fn begin_com(
 }
 
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    let phase = crate::fases::normalise_phase(phase);
+    let phase = crate::phases::normalise_phase(phase);
     append(root, slug, &phase, step, "fim", true, None)?;
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn reverted(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    let phase = crate::fases::normalise_phase(phase);
+    let phase = crate::phases::normalise_phase(phase);
     append(root, slug, &phase, step, "revertido", true, None)?;
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> Result<(), String> {
-    let phase = crate::fases::normalise_phase(phase);
-    if !crate::fases::CANONICAL.contains(&phase.as_str()) {
+    let phase = crate::phases::normalise_phase(phase);
+    if !crate::phases::CANONICAL.contains(&phase.as_str()) {
         return Err(format!(
             "fase '{phase}' não é canónica; fases válidas: {}",
-            crate::fases::CANONICAL.join(", ")
+            crate::phases::CANONICAL.join(", ")
         ));
     }
     append(root, slug, &phase, step, "skip", true, Some(motivo))?;
@@ -685,12 +685,12 @@ mod tests {
     }
 
     fn skip_prior(d: &Tmp, slug: &str, fase: &str) {
-        let idx = crate::fases::CANONICAL
+        let idx = crate::phases::CANONICAL
             .iter()
             .position(|p| *p == fase)
             .unwrap();
-        for p in crate::fases::required_for("default") {
-            if crate::fases::CANONICAL
+        for p in crate::phases::required_for("default") {
+            if crate::phases::CANONICAL
                 .iter()
                 .position(|q| *q == p)
                 .unwrap()
@@ -707,7 +707,7 @@ mod tests {
         for i in 0..10 {
             write_checkpoint(&t, "sp-a", Some("da"), Some(&i.to_string()), None).unwrap();
             let (state, _journal) = paths(&t, "sp-a");
-            let v = kf_disco::ler_json(&state).expect("checkpoint sempre JSON válido");
+            let v = kf_disco::read_json(&state).expect("checkpoint sempre JSON válido");
             assert_eq!(v["fase"], json!("da"));
             assert_eq!(v["interrompido"], json!(false));
             let dir = state.parent().unwrap();
@@ -725,13 +725,13 @@ mod tests {
     }
 
     #[test]
-    fn begin_grava_checkpoint_com_fase_passo_e_interrompido_falso() {
+    fn begin_writes_checkpoint_with_phase_step_and_false_interrupted() {
         let t = tmp("begin-checkpoint");
         skip_prior(&t, "sp-b", "gates");
         begin(&t, "sp-b", "gates", "g1", false).unwrap();
         let (state, journal) = paths(&t, "sp-b");
         assert!(journal.exists());
-        let v = kf_disco::ler_json(&state).unwrap();
+        let v = kf_disco::read_json(&state).unwrap();
         assert_eq!(v["fase"], json!("gates"));
         assert_eq!(v["passo"], json!("g1"));
         assert_eq!(v["interrompido"], json!(false));
@@ -817,7 +817,7 @@ mod tests {
         let d = tmp("checkpoint");
         skip_prior(&d, "s", "dp");
         begin(&d, "s", "dp", "x", true).unwrap();
-        let cp = kf_disco::ler_json(&paths(&d, "s").0).unwrap();
+        let cp = kf_disco::read_json(&paths(&d, "s").0).unwrap();
         assert_eq!(cp["slug"], "s");
         assert_eq!(cp["fase"], "dp");
         assert_eq!(cp["passo"], "x");
@@ -1068,12 +1068,12 @@ mod tests {
         let d = tmp("lock");
         skip_prior(&d, "s", "da");
         kf_disco::tomar(&d, "s", Some("p"), None).unwrap();
-        let before = kf_disco::ler_json(&kf_disco::caminho_lock_sp(&d, "s")).unwrap()["hb"]
+        let before = kf_disco::read_json(&kf_disco::caminho_lock_sp(&d, "s")).unwrap()["hb"]
             .as_f64()
             .unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
         begin(&d, "s", "da", "p1", true).unwrap();
-        let after = kf_disco::ler_json(&kf_disco::caminho_lock_sp(&d, "s")).unwrap()["hb"]
+        let after = kf_disco::read_json(&kf_disco::caminho_lock_sp(&d, "s")).unwrap()["hb"]
             .as_f64()
             .unwrap();
         assert!(after > before);
@@ -1183,7 +1183,7 @@ mod tests {
         begin(&d, "s", "gates", "g1", true).unwrap();
         kf_disco::tomar(&d, "s", Some("p"), Some(kf_disco::pid_proprio())).unwrap();
         assert!(on_interrupt(&d, "s"));
-        let cp = kf_disco::ler_json(&paths(&d, "s").0).unwrap();
+        let cp = kf_disco::read_json(&paths(&d, "s").0).unwrap();
         assert_eq!(cp["interrompido"], true);
         assert_eq!(cp["fase"], "gates");
         assert_eq!(cp["passo"], "g1");

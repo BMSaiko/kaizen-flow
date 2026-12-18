@@ -1,5 +1,5 @@
-use crate::kf_erros;
-use crate::painel_estado as pe;
+use crate::kf_errors;
+use crate::panel_state as pe;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::{self, absolute, Event};
 use chrono::NaiveDateTime;
@@ -16,7 +16,7 @@ pub const PHASES: [&str; 12] = [
 const USAGE: &str = "usage: kf sp-resume [-h] [--raiz RAIZ] [--from FASE] [--restart] [--sim] [--lock] [--unlock] [--painel PAINEL] [slug]\n";
 
 fn slugs_with_state(root: &Path) -> Vec<String> {
-    let entries: Vec<_> = kf_disco::estado_dirs(root)
+    let entries: Vec<_> = kf_disco::state_dirs(root)
         .iter()
         .filter_map(|d| std::fs::read_dir(d).ok())
         .flatten()
@@ -136,7 +136,7 @@ pub(crate) fn resume_point(root: &Path, slug: &str) -> Point {
 }
 
 fn message(what: &str, why: &str, kept: &str, next: &str, ec: &str) -> String {
-    kf_erros::erro(ec, what, why, kept, next)
+    kf_errors::erro(ec, what, why, kept, next)
         .unwrap_or_else(|_| format!("{ec} O quê: {what}\n  Próximo: {next}"))
 }
 
@@ -148,13 +148,13 @@ pub(crate) fn pause(slug: &str, panel_root: Option<&Path>) -> Option<(String, Op
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let ecs = kf_erros::ecs_in(&reason);
+    let ecs = kf_errors::ecs_in(&reason);
     let first = ecs.first()?;
     let blocked = sp.get("estado").and_then(Value::as_str) == Some("bloqueado");
     let pausing = [
-        kf_erros::EC_QUOTA,
-        kf_erros::EC_NETWORK,
-        kf_erros::EC_SESSION,
+        kf_errors::EC_QUOTA,
+        kf_errors::EC_NETWORK,
+        kf_errors::EC_SESSION,
     ]
     .contains(&first.as_str());
     if !blocked || !pausing {
@@ -177,7 +177,7 @@ fn archive(root: &Path, slug: &str) -> Result<Option<PathBuf>, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let target = kf_disco::estado_dir(root).join("arquivo").join(format!(
+    let target = kf_disco::state_dir(root).join("arquivo").join(format!(
         "{slug}-{}-{:06}",
         chrono::Local::now().format("%Y%m%dT%H%M%S"),
         nanos % 1_000_000
@@ -359,9 +359,9 @@ pub fn resume(root: &Path, req: &Request) -> (i32, String) {
         return (1, busy_message(slug, &owner));
     }
     if let Some((reason, Some(resume_at))) = pause(slug, req.panel_root) {
-        let now = req.now.unwrap_or_else(kf_erros::now_local);
-        if !kf_erros::already_passed(Some(&resume_at), now) {
-            let ec = kf_erros::ecs_in(&reason)[0].clone();
+        let now = req.now.unwrap_or_else(kf_errors::now_local);
+        if !kf_errors::already_passed(Some(&resume_at), now) {
+            let ec = kf_errors::ecs_in(&reason)[0].clone();
             return (
                 1,
                 message(
@@ -636,7 +636,7 @@ mod tests {
     }
 
     fn skip_before(root: &Path, slug: &str, fase: &str) {
-        let Some(ci) = crate::fases::CANONICAL.iter().position(|q| *q == fase) else {
+        let Some(ci) = crate::phases::CANONICAL.iter().position(|q| *q == fase) else {
             return;
         };
         let done: std::collections::HashSet<String> =
@@ -646,8 +646,8 @@ mod tests {
                 .filter(|e| e.event == "fim" || e.event == "skip")
                 .map(|e| e.phase)
                 .collect();
-        for p in crate::fases::required_for("default") {
-            if let Some(pi) = crate::fases::CANONICAL.iter().position(|q| *q == p) {
+        for p in crate::phases::required_for("default") {
+            if let Some(pi) = crate::phases::CANONICAL.iter().position(|q| *q == p) {
                 if pi < ci && !done.contains(p) {
                     let _ = crate::sp_journal::skip(root, slug, p, "p0", "teste");
                 }
@@ -1003,7 +1003,7 @@ mod tests {
     #[test]
     fn reverted_does_not_resurrect_an_orphan_lock() {
         let d = tmp("orphan");
-        kf_disco::escrever_lock_sp(
+        kf_disco::write_lock_sp(
             &d,
             SLUG,
             &serde_json::json!({"pid": null, "painel": "p1", "ts": 1.0, "hb": kf_disco::agora() - 99999.0}),
@@ -1080,7 +1080,7 @@ mod tests {
         let order = vec![SLUG.to_string()];
         let queue =
             pe::create_queue(Some("f1"), "sequencial", None, &order, Some(panel), None).unwrap();
-        let none: crate::estado_base::Fields = Vec::new();
+        let none: crate::state_base::Fields = Vec::new();
         pe::register(
             &queue,
             SLUG,
@@ -1100,7 +1100,7 @@ mod tests {
             &none,
         )
         .unwrap();
-        let mut fields: crate::estado_base::Fields =
+        let mut fields: crate::state_base::Fields =
             vec![("motivo".to_string(), Some(reason.to_string()))];
         fields.push(("retoma_em".to_string(), resume_at.map(String::from)));
         pe::transition(
@@ -1250,7 +1250,7 @@ mod tests {
         ];
         for (r, ec) in cases {
             let (rc, text) = resume(&d, &r);
-            let read = kf_erros::read(&text).expect(&text);
+            let read = kf_errors::read(&text).expect(&text);
             assert!(rc == 1 || rc == 2);
             assert_eq!(read.ec, ec);
         }

@@ -509,7 +509,7 @@ impl Ports for RealPorts {
 
     fn herdr_new_pane(&mut self, cwd: &str) -> Option<String> {
         let origin = std::env::var("HERDR_PANE_ID").ok();
-        HerdrOps::new(Real).painel_novo(
+        HerdrOps::new(Real).panel_new(
             cwd,
             None,
             self.max_panes,
@@ -520,7 +520,7 @@ impl Ports for RealPorts {
 
     fn herdr_launch(&mut self, pane: &str, cwd: &str, claude: &[String]) -> Result<(), String> {
         let cmd: Vec<&str> = claude.iter().map(String::as_str).collect();
-        HerdrOps::new(Real).lancar_agente(pane, cwd, &cmd)
+        HerdrOps::new(Real).launch_agent(pane, cwd, &cmd)
     }
 
     fn herdr_prompt(&mut self, pane: &str, text: &str) -> Result<(), HerdrErro> {

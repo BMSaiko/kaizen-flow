@@ -28,7 +28,7 @@ pub(crate) fn decide(command: &str) -> Option<String> {
             "sp-close-guard: {w} is a waiver only the user may grant; ask with AskUserQuestion or fill the SP"
         ));
     }
-    let missing = kf_orq::sp_fechar::check(&args).ok()?;
+    let missing = kf_orq::sp_close::check(&args).ok()?;
     if missing.is_empty() {
         return None;
     }

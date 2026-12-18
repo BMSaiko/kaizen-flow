@@ -1,12 +1,12 @@
 use crate::cmd::{handoff_pane, handoff_spawn};
-use crate::modelos;
+use crate::models;
 
 pub const HELP: &str = "kf michi-handoff-auto decide --sessao <model> [--contexto] [--handed] [--painel] [--em-subagent] | go <slug> [--auto]";
 pub const ROLE: &str = "michi-exec";
 
 pub fn expected() -> Option<String> {
-    let data = modelos::load(&modelos::default_path()).ok()?;
-    modelos::papel(&data, ROLE)
+    let data = models::load(&models::default_path()).ok()?;
+    models::papel(&data, ROLE)
         .ok()?
         .get("model")?
         .as_str()

@@ -156,7 +156,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
 
 fn execute(a: Args) -> Res<()> {
     let env = pane::process_env();
-    require_loop(&a.skill, None, crate::tempo::agora())?;
+    require_loop(&a.skill, None, crate::time::agora())?;
     if let Some(path) = &a.send {
         let backend = a.backend.clone().unwrap_or_else(|| "wezterm".into());
         let id = match a.pane.clone() {
@@ -169,7 +169,7 @@ fn execute(a: Args) -> Res<()> {
         return err("exige --file com o corpo do handoff");
     };
     let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
-    let epoch = crate::tempo::agora();
+    let epoch = crate::time::agora();
     let loops = loop_state::handoff_block(None, epoch, None);
     let loops_dir = crate::loops::base_dir(None);
     let dir = a

@@ -19,7 +19,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-001 | Ctrl+C during a michi phase (DA step half done) | the last finished phase and step are journaled; `kaizen resume` continues from the next step | checkpoint-journal | `rust/kf-sp/src/sp_journal.rs::begin_without_finish_is_interrupted` |
 | EC-002 | Ctrl+C while `kf sp-gates` is running a gate | the unfinished gate is not cached as green; rerunning the gates starts that gate again | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::sp_gates_cache_skips_green_gate_and_reruns_after_change` |
 | EC-003 | Interrupted while a story file is being rewritten (move, handoff, approval) | the write is atomic: the story is either the old or the new version, never truncated | checkpoint-journal | `rust/kf-sp/src/sp_journal.rs::checkpoint_write_is_atomic_and_never_partial` |
-| EC-004 | Fresh session fails while printing the handoff it is consuming | the handoff file is kept; `kf handoff --consume` can be run again | resume-orfaos | `rust/kf-vault/src/cmd/handoff.rs::consume_print_failure_keeps_file` |
+| EC-004 | Fresh session fails while printing the handoff it is consuming | the handoff file is kept; `kf handoff --consume` can be run again | resume-orfaos | `rust/kf-vault/src/cmd/handoff/file.rs::consume_print_failure_keeps_file` |
 | EC-005 | Ctrl+D (EOF) at a terminal confirmation | EOF counts as no; nothing is abandoned or deleted | preflight-erros-ux | `rust/kf-sp/src/sp_resume.rs::restart_without_confirmation_changes_nothing` |
 | EC-048 | Terminal pane closed (SIGHUP) during a phase on Linux or macOS | the checkpoint is written with `interrompido: true` before the process ends (rc 128+SIGHUP) | testes-falha-90 | `rust/kf/tests/sp_journal_signals.rs::sighup_writes_the_checkpoint_and_exits_129` |
 
@@ -43,16 +43,16 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 |---|---|---|---|---|
 | EC-014 | Network down during push or PR creation | the step is recorded as pending with the command to retry; nothing is marked done | preflight-erros-ux | `rust/kf-sp/src/sp_resume.rs::network_pause_uses_its_own_ec` |
 | EC-015 | A PR check errors on the hosting API | the check name and URL are shown | preflight-erros-ux | `rust/kf-orq/src/pr_watch.rs::golden_do_python_removido` |
-| EC-016 | Model session or context runs out mid-phase | the phase is journaled before the handoff; the fresh session resumes from it | checkpoint-journal | `rust/kf-sp/src/sp_journal.rs::begin_grava_checkpoint_com_fase_passo_e_interrompido_falso` |
+| EC-016 | Model session or context runs out mid-phase | the phase is journaled before the handoff; the fresh session resumes from it | checkpoint-journal | `rust/kf-sp/src/sp_journal.rs::begin_writes_checkpoint_with_phase_step_and_false_interrupted` |
 | EC-017 | The Enter sent to a new pane is lost and the prompt is not submitted | Enter is resent a bounded number of times, then the launch is marked as error | resume-orfaos | `rust/kf-vault/src/cmd/handoff_pane.rs::send_confirmed_retries_enter_until_prompt_clears` |
-| EC-018 | Author pane launched but the prompt never submits (`falhou`) after the ephemeral seed was deleted | the seed is kept until the session has read it, so the launch can be retried | resume-orfaos | `rust/kf-vault/tests/sp_autor.rs::ec_018_falha_mantem_semente_e_relanca` |
-| EC-056 | The harness reports an expired model session or login while a phase is running | `classificar_falha` returns EC-056 with `sessão/login do modelo expirado` and no automatic `retoma_em`; the SP stays blocked until the human logs in and runs `kaizen resume <slug>` | preflight-erros-ux | `rust/kf-sp/src/kf_erros.rs::network_and_session` |
+| EC-018 | Author pane launched but the prompt never submits (`falhou`) after the ephemeral seed was deleted | the seed is kept until the session has read it, so the launch can be retried | resume-orfaos | `rust/kf-vault/tests/sp_author.rs::ec_018_falha_mantem_semente_e_relanca` |
+| EC-056 | The harness reports an expired model session or login while a phase is running | `classificar_falha` returns EC-056 with `sessão/login do modelo expirado` and no automatic `retoma_em`; the SP stays blocked until the human logs in and runs `kaizen resume <slug>` | preflight-erros-ux | `rust/kf-sp/src/kf_errors.rs::network_and_session` |
 
 ## Git and worktree (conflict, wrong branch, dirty or orphan)
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-019 | PR merge hits a conflict | rc 12 and no merge; the conflict is reported | testes-falha-90 | `rust/kf-orq/src/pr_fechar.rs::conflict_is_rc12` |
+| EC-019 | PR merge hits a conflict | rc 12 and no merge; the conflict is reported | testes-falha-90 | `rust/kf-orq/src/pr_close.rs::conflict_is_rc12` |
 | EC-020 | Story branch is behind the main branch | `kf sp-estado` warns and says to merge the main branch first | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::behind_main_is_ec_020` |
 | EC-021 | Story left in Doing with no live pane (orphan) | it is listed as a resume candidate | resume-orfaos | `rust/kf-sp/src/sp_preflight.rs::orphan_is_ec_021_and_can_be_ignored` |
 | EC-022 | Cleanup finds a dirty worktree | the worktree and its pane are never closed | resume-orfaos | `rust/kf-vault/src/cmd/term.rs::own_active_dirty_and_unreadable_are_protected` |
@@ -96,10 +96,10 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-033 | Story file with CRLF line endings is rewritten by a handoff | CRLF is preserved | testes-falha-90 | `rust/kf-orq/src/sp_progresso.rs::progresso_write_keeps_crlf` |
+| EC-033 | Story file with CRLF line endings is rewritten by a handoff | CRLF is preserved | testes-falha-90 | `rust/kf-orq/src/sp_progress.rs::progresso_write_keeps_crlf` |
 | EC-034 | Story file with CRLF line endings is approved | CRLF is preserved and approving twice changes nothing | testes-falha-90 | `tests/e2e-use-cases.test.js::EC-034 sp-aprovar preserva CRLF e é idempotente` |
 | EC-035 | Resume command sent to a pane with spaces in the path | the path reaches the pane intact | testes-falha-90 | `rust/kf-vault/src/cmd/sp_handoff.rs::send_tmux_order_clear_then_michi` |
 | EC-036 | Worktree path longer than 260 characters | a clear error naming the path, or long-path support, never a half-created worktree | testes-falha-90 | `rust/kf-sp/src/sp_preflight.rs::long_worktree_path_is_ec_036_without_creating_anything` |
-| EC-037 | Accented characters in a path or story title | files are read and written as UTF-8 without mangling | testes-falha-90 | `rust/kf-orq/src/sp_progresso.rs::progresso_ec_037_accented_title_and_path_written_as_utf8` |
+| EC-037 | Accented characters in a path or story title | files are read and written as UTF-8 without mangling | testes-falha-90 | `rust/kf-orq/src/sp_progress.rs::progresso_ec_037_accented_title_and_path_written_as_utf8` |
 | EC-038 | Console window closed (CTRL_CLOSE_EVENT) during a phase | the phase journal is flushed before the process ends | checkpoint-journal | `rust/kf/tests/sp_journal_signals.rs::sigterm_writes_the_checkpoint_frees_the_lock_and_exits_143` |
 | EC-039 | Text with control characters sent to a pane | it is refused before anything is sent | testes-falha-90 | `rust/kf-vault/src/cmd/handoff_pane.rs::rejects_control_chars_and_unknown_backend` |

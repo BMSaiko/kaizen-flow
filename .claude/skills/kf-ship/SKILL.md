@@ -22,7 +22,7 @@ Chamado pela fase 9 «Ship» do michi. Os testes são o contrato: o user escreve
 5. **Vigia e merge**: primeiro `kf ci-watch <nº> --repo <owner/repo>` (cancela e relança uma vez jobs presos, repete flakes de `flakes.toml`; rc 5 = falha real com job e log, rc 7 = infra presa; sem `ScheduleWakeup` nem `gh` à mão), depois `kf pr-fechar <nº> --repo <caminho-local>` (vigia com `kf pr-watch` e faz merge só com checks verdes e permissão do método; nunca `--admin`, nunca force). `--repo` tem semânticas diferentes: `ci-watch` quer `owner/repo`; `pr-fechar` lê o `kaizen.config.json` do caminho dado, logo tem de ser o checkout local (correr do cwd do repo com `--repo .`); com `owner/repo` sai rc 64 «projeto sem método worktree-pr».
 6. **Report** numa linha por desfecho:
 
-| rc `pr_fechar` | Desfecho | Próximo passo |
+| rc `pr-fechar` | Desfecho | Próximo passo |
 |---|---|---|
 | 0 | merged | repo kaizen-flow: `git pull --ff-only` no checkout principal e só depois `kf self-update --slug kaizenflow-ship`; limpar o ramo/worktree |
 | 10 | pronto, sem permissão de merge | pedir merge ao user |
@@ -38,4 +38,4 @@ Merge negado pelo harness (classificador do modo auto ou permissão recusada), m
 - Nunca editar testes existentes para remover asserts ou apagar testes (a guarda falha).
 - Nunca `Co-Authored-By` nem «Generated with» em commits ou PRs.
 
-Testes: `cargo test -p kf-quality ship_testes_guard` e `cargo test -p kf-pr run_characterization`.
+Testes: `cargo test -p kf-quality ship_tests_guard` e `cargo test -p kf-pr run_characterization`.

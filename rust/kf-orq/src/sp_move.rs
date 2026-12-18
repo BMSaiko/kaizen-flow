@@ -1,7 +1,7 @@
 use crate::hooks;
 use kf_core::pytext::splitlines_keep;
 use kf_engine::{frontmatter_lines, rewrite_fields};
-use kf_sp::encadeamento::{civil_de_dias, relocate};
+use kf_sp::chaining::{civil_de_dias, relocate};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{build_tree, Sp};
 use kf_sp::sp_report::{common_dir, find, git_line, git_out, repo_root, sp_root_of};
@@ -604,7 +604,7 @@ fn usage_error(msg: &str) -> (String, String, i32) {
 }
 
 fn normalize(sps: &[Sp], reference: &str) -> String {
-    kf_sp::sp_resumo::normalize_ref(sps, reference)
+    kf_sp::sp_summary::normalize_ref(sps, reference)
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {

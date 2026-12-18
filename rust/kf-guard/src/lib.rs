@@ -86,7 +86,7 @@ fn abspath(p: &str) -> String {
 
 /// `os.path.realpath` (não estrito): resolve symlinks componente a componente.
 fn realpath(p: &str) -> String {
-    let mut pendentes: Vec<String> = abspath_sem_norm(p)
+    let mut pendentes: Vec<String> = abspath_without_norm(p)
         .split('/')
         .rev()
         .map(String::from)
@@ -121,7 +121,7 @@ fn realpath(p: &str) -> String {
     format!("/{}", res.join("/"))
 }
 
-fn abspath_sem_norm(p: &str) -> String {
+fn abspath_without_norm(p: &str) -> String {
     if p.starts_with('/') {
         p.to_string()
     } else {

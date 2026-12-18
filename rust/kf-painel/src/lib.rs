@@ -28,7 +28,7 @@ fn s(v: &str) -> Value {
     Value::String(v.to_string())
 }
 
-fn estado_de(sp: &Sp) -> Option<&str> {
+fn state_of(sp: &Sp) -> Option<&str> {
     sp.get("estado").and_then(Value::as_str)
 }
 
@@ -104,7 +104,7 @@ fn civil(z: i64) -> (i64, i64, i64) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-fn ler_json_estrito(path: &Path) -> R<Sp> {
+fn read_json_strict(path: &Path) -> R<Sp> {
     let txt = std::fs::read_to_string(path).map_err(|_| ())?;
     match serde_json::from_str::<Value>(&txt) {
         Ok(Value::Object(o)) => Ok(o),
@@ -112,9 +112,9 @@ fn ler_json_estrito(path: &Path) -> R<Sp> {
     }
 }
 
-fn ler_sp(path: &Path) -> R<Sp> {
-    let sp = ler_json_estrito(path)?;
-    match estado_de(&sp) {
+fn read_sp(path: &Path) -> R<Sp> {
+    let sp = read_json_strict(path)?;
+    match state_of(&sp) {
         Some(e) if ESTADOS.contains(&e) => Ok(sp),
         _ => Err(()),
     }
@@ -135,7 +135,7 @@ fn dirs(r: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn ficheiros_sp(d: &Path) -> Vec<PathBuf> {
+fn sp_files(d: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Ok(rd) = std::fs::read_dir(d) {
         for e in rd.flatten() {
@@ -157,10 +157,10 @@ fn ficheiros_sp(d: &Path) -> Vec<PathBuf> {
 fn ativos(r: &Path) -> i64 {
     let mut n = 0;
     for d in dirs(r) {
-        for p in ficheiros_sp(&d) {
-            match ler_sp(&p) {
+        for p in sp_files(&d) {
+            match read_sp(&p) {
                 Ok(sp) => {
-                    if estado_de(&sp).is_some_and(|e| ATIVOS.contains(&e)) {
+                    if state_of(&sp).is_some_and(|e| ATIVOS.contains(&e)) {
                         n += 1;
                     }
                 }
@@ -180,8 +180,8 @@ fn procurar(r: &Path, slug: &str) -> R<String> {
             continue;
         }
         let acabado =
-            ler_sp(&p).is_ok_and(|sp| estado_de(&sp).is_some_and(|e| FINAIS.contains(&e)));
-        let criada = ler_json_estrito(&d.join("fila.json"))
+            read_sp(&p).is_ok_and(|sp| state_of(&sp).is_some_and(|e| FINAIS.contains(&e)));
+        let criada = read_json_strict(&d.join("fila.json"))
             .ok()
             .and_then(|f| f.get("criada").and_then(Value::as_str).map(str::to_string))
             .unwrap_or_default();
@@ -213,12 +213,12 @@ fn transitar(
         return Err(());
     }
     kf_disco::bloqueio(&r.join("estado"), ESPERA_LOCK_S, || {
-        transitar_sem_bloqueio(&r, slug, estado, msg, campos)
+        transition_without_block(&r, slug, estado, msg, campos)
     })
     .map_err(|_| ())?
 }
 
-fn transitar_sem_bloqueio(
+fn transition_without_block(
     r: &Path,
     slug: &str,
     estado: &str,
@@ -227,8 +227,8 @@ fn transitar_sem_bloqueio(
 ) -> R<Sp> {
     let fid = procurar(r, slug)?;
     let p = r.join(&fid).join(format!("{slug}.json"));
-    let mut sp = ler_sp(&p)?;
-    let atual = estado_de(&sp).unwrap_or("").to_string();
+    let mut sp = read_sp(&p)?;
+    let atual = state_of(&sp).unwrap_or("").to_string();
     let trans: &[&str] = match atual.as_str() {
         "pendente" => &["a-correr", "bloqueado", "falhou"],
         "a-correr" => &["pergunta", "done", "bloqueado", "falhou"],
@@ -278,8 +278,8 @@ fn transitar_sem_bloqueio(
 fn filas_slugs(root: Option<&str>) -> Vec<String> {
     let mut out = Vec::new();
     for d in dirs(&raiz(root)) {
-        for p in ficheiros_sp(&d) {
-            if let Ok(sp) = ler_sp(&p) {
+        for p in sp_files(&d) {
+            if let Ok(sp) = read_sp(&p) {
                 if let Some(slug) = sp.get("slug").and_then(Value::as_str) {
                     out.push(slug.to_string());
                 }
@@ -399,7 +399,7 @@ mod tests {
     }
 
     fn sp_de(t: &Path, slug: &str) -> Sp {
-        ler_sp(&t.join(FILA).join(format!("{slug}.json"))).unwrap()
+        read_sp(&t.join(FILA).join(format!("{slug}.json"))).unwrap()
     }
 
     fn raiz_de(t: &Path) -> String {

@@ -424,7 +424,7 @@ mod testes {
     }
 
     #[test]
-    fn chave_repetida_fica_com_o_ultimo_valor() {
+    fn duplicate_key_keeps_last_value() {
         let v = parse(r#"{"a": 1, "a": 2}"#).unwrap();
         assert_eq!(v.get("a").and_then(Json::as_i64), Some(2));
     }
