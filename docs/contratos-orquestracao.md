@@ -44,6 +44,6 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 ## `kf sp-fechar` (portado, ADR 0011); `kf sp-resume`, `kf sp-preflight` e `kf sp-journal` portados
 
 - `kf sp-resume`, `kf sp-preflight` e `kf sp-journal` são Rust (`kf-sp`): lock via `kf-disco`, pausa por quota/rede via `kf-sp::panel_state`, formato EC via `kf_errors`. Os `.py` foram removidos.
-- `kf sp-fechar` (Rust, `kf-orq::sp_fechar`): gates, context-budget, `done`, `COMMIT_*.md`; sincronia vault↔`core/` por `KAIZEN_SOURCE` ou `kf_ligados::package()`; o estado de painéis é stub, como no Python.
+- `kf sp-fechar` (Rust, `kf-orq::sp_close`): gates, context-budget, `done`, `COMMIT_*.md`; sincronia vault↔`core/` por `KAIZEN_SOURCE` ou `kf_ligados::package()`; o estado de painéis é stub, como no Python.
 - Régua «só portar o que não depende de bibliotecas Python»: `sp-fechar` não cumpre sem reimplementar ou chamar o Python por processo em cada passo (ADR 0001, 0007, 0008). `painel_backend` já tem porte Rust (`kf-orq::pane_backend`); `sp_painel_estado` foi portado para o crate `kf-sp`.
 - Superfície a preservar: `kf sp-resume [<slug>] [--from F] [--restart [--sim]] [--lock|--unlock]`, rc 0/1/2 (EC-029, EC-016/017, EC-046); `sp-fechar <slug>`.

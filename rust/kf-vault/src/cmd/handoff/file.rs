@@ -2,7 +2,7 @@ use super::verify::has_verify_block;
 use crate::cmd::handoff_pane::{err, HandoffError, Res};
 use crate::root;
 use kf_config as config;
-use kf_orq::sp_progresso;
+use kf_orq::sp_progress;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -106,7 +106,7 @@ pub(crate) fn write(
     loops: &str,
     now: f64,
 ) -> Res<PathBuf> {
-    sp_progresso::check_delta(body).map_err(HandoffError)?;
+    sp_progress::check_delta(body).map_err(HandoffError)?;
     std::fs::create_dir_all(folder).map_err(|e| HandoffError(e.to_string()))?;
     let slug = slugify(slug);
     let path = folder.join(format!("{}-{slug}.md", st.file));

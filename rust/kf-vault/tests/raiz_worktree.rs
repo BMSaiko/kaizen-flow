@@ -86,7 +86,7 @@ fn run(cmd: &str, args: &[&str]) -> (String, String, i32) {
         "sp-new" => kf_sp::sp_new::run(&a),
         "sp-estado" => kf_sp::sp_state::run(&a),
         "sp-move" => kf_orq::sp_move::run(&a),
-        "sp-fechar" => kf_orq::sp_fechar::run(&a),
+        "sp-fechar" => kf_orq::sp_close::run(&a),
         _ => panic!("comando desconhecido {cmd}"),
     }
 }
@@ -230,10 +230,10 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
         "proj-filho-2026-12-16".to_string(),
     ]);
     assert_eq!(rc, 0, "sp-handoff falhou");
-    let agent = kf_orq::sp_progresso::worktree_agent(&c.wt);
-    let claims = kf_orq::sp_progresso::agent_claims(&c.wt, agent.as_deref());
+    let agent = kf_orq::sp_progress::worktree_agent(&c.wt);
+    let claims = kf_orq::sp_progress::agent_claims(&c.wt, agent.as_deref());
     let sp_root = kf_vault::cmd::sp_handoff::sp_root_for(agent.as_deref(), &c.wt);
-    let resolvido = kf_orq::sp_progresso::resolve(
+    let resolvido = kf_orq::sp_progress::resolve(
         &sp_root,
         Some("proj-filho-2026-12-16"),
         claims.as_ref(),

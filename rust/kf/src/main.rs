@@ -468,7 +468,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("sp-fechar") => {
-            let (out, err, rc) = kf_orq::sp_fechar::run(&args[1..]);
+            let (out, err, rc) = kf_orq::sp_close::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -649,7 +649,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("pr-fechar") => {
-            let (out, err, rc) = kf_orq::pr_fechar::run(&args[1..]);
+            let (out, err, rc) = kf_orq::pr_close::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

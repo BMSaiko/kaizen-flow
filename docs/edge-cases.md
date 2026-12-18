@@ -52,7 +52,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-019 | PR merge hits a conflict | rc 12 and no merge; the conflict is reported | testes-falha-90 | `rust/kf-orq/src/pr_fechar.rs::conflict_is_rc12` |
+| EC-019 | PR merge hits a conflict | rc 12 and no merge; the conflict is reported | testes-falha-90 | `rust/kf-orq/src/pr_close.rs::conflict_is_rc12` |
 | EC-020 | Story branch is behind the main branch | `kf sp-estado` warns and says to merge the main branch first | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::behind_main_is_ec_020` |
 | EC-021 | Story left in Doing with no live pane (orphan) | it is listed as a resume candidate | resume-orfaos | `rust/kf-sp/src/sp_preflight.rs::orphan_is_ec_021_and_can_be_ignored` |
 | EC-022 | Cleanup finds a dirty worktree | the worktree and its pane are never closed | resume-orfaos | `rust/kf-vault/src/cmd/term.rs::own_active_dirty_and_unreadable_are_protected` |
@@ -96,10 +96,10 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-033 | Story file with CRLF line endings is rewritten by a handoff | CRLF is preserved | testes-falha-90 | `rust/kf-orq/src/sp_progresso.rs::progresso_write_keeps_crlf` |
+| EC-033 | Story file with CRLF line endings is rewritten by a handoff | CRLF is preserved | testes-falha-90 | `rust/kf-orq/src/sp_progress.rs::progresso_write_keeps_crlf` |
 | EC-034 | Story file with CRLF line endings is approved | CRLF is preserved and approving twice changes nothing | testes-falha-90 | `tests/e2e-use-cases.test.js::EC-034 sp-aprovar preserva CRLF e é idempotente` |
 | EC-035 | Resume command sent to a pane with spaces in the path | the path reaches the pane intact | testes-falha-90 | `rust/kf-vault/src/cmd/sp_handoff.rs::send_tmux_order_clear_then_michi` |
 | EC-036 | Worktree path longer than 260 characters | a clear error naming the path, or long-path support, never a half-created worktree | testes-falha-90 | `rust/kf-sp/src/sp_preflight.rs::long_worktree_path_is_ec_036_without_creating_anything` |
-| EC-037 | Accented characters in a path or story title | files are read and written as UTF-8 without mangling | testes-falha-90 | `rust/kf-orq/src/sp_progresso.rs::progresso_ec_037_accented_title_and_path_written_as_utf8` |
+| EC-037 | Accented characters in a path or story title | files are read and written as UTF-8 without mangling | testes-falha-90 | `rust/kf-orq/src/sp_progress.rs::progresso_ec_037_accented_title_and_path_written_as_utf8` |
 | EC-038 | Console window closed (CTRL_CLOSE_EVENT) during a phase | the phase journal is flushed before the process ends | checkpoint-journal | `rust/kf/tests/sp_journal_signals.rs::sigterm_writes_the_checkpoint_frees_the_lock_and_exits_143` |
 | EC-039 | Text with control characters sent to a pane | it is refused before anything is sent | testes-falha-90 | `rust/kf-vault/src/cmd/handoff_pane.rs::rejects_control_chars_and_unknown_backend` |

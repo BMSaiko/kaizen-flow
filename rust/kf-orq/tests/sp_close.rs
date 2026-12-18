@@ -1,4 +1,4 @@
-use kf_orq::sp_fechar::{
+use kf_orq::sp_close::{
     avisos, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo, in_queue_at,
     next_step, out_of_sync, register_waiver, worktree_hint, Opts,
 };

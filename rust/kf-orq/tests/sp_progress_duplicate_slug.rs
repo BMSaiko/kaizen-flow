@@ -28,7 +28,7 @@ fn progresso_resolve_slug_repetido_entre_projetos_lista_ambos() {
     std::fs::create_dir_all(&central).unwrap();
     std::fs::write(central.join("dup.md"), sp_md("dup", "beta")).unwrap();
 
-    let err = kf_orq::sp_progresso::resolve(&dir, Some("dup"), None, None).unwrap_err();
+    let err = kf_orq::sp_progress::resolve(&dir, Some("dup"), None, None).unwrap_err();
     assert!(err.contains("vários projetos"), "{err}");
     assert!(err.contains("dup (alfa)"), "{err}");
     assert!(err.contains("dup (beta)"), "{err}");
