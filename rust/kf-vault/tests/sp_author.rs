@@ -7,7 +7,7 @@ use kf_orq::pane_backend::{Backend, BackendError, Result as BResult};
 use kf_sp::panel_state as pe;
 use kf_vault::cmd::handoff_pane::{Io, Res};
 use kf_vault::cmd::pane_launch;
-use kf_vault::cmd::sp_autor as sa;
+use kf_vault::cmd::sp_author as sa;
 
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -593,10 +593,10 @@ fn avisar_origem_ocupada_vai_para_a_caixa() {
     assert!(b.0.sent.borrow().is_empty());
     assert_eq!(estado(&e, &sa::chave(SLUG))["aviso"], "caixa");
     let caixa = e.caixa();
-    let msgs = kf_vault::cmd::avisos_hook::recolher_em(Some("7"), Some(&caixa));
+    let msgs = kf_vault::cmd::notices_hook::recolher_em(Some("7"), Some(&caixa));
     assert_eq!(msgs.len(), 1);
     assert!(msgs[0].contains(SLUG));
-    assert!(kf_vault::cmd::avisos_hook::recolher_em(Some("7"), Some(&caixa)).is_empty());
+    assert!(kf_vault::cmd::notices_hook::recolher_em(Some("7"), Some(&caixa)).is_empty());
 }
 
 #[test]

@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::avisos_hook;
 use super::handoff_pane::{read_screen, Io, RealIo};
+use super::notices_hook;
 use super::pane_launch::{self, Launched, Request};
 use kf_orq::pane_backend::{self, Backend};
 use kf_sp::panel_state as pe;
@@ -154,13 +154,13 @@ pub fn avisar(
     };
     if let Some(d) = destino {
         let livre = read_screen(io, backend.name(), &d)
-            .map(|s| avisos_hook::livre(Some(&s)))
+            .map(|s| notices_hook::livre(Some(&s)))
             .unwrap_or(false);
         if livre && backend.send(&d, &msg).unwrap_or(false) {
             registar("enviado")?;
             return Ok("enviado".into());
         }
-        avisos_hook::depositar(&d, &msg, caixa);
+        notices_hook::depositar(&d, &msg, caixa);
         registar("caixa")?;
         return Ok("caixa".into());
     }

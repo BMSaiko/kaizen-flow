@@ -45,7 +45,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-015 | A PR check errors on the hosting API | the check name and URL are shown | preflight-erros-ux | `rust/kf-orq/src/pr_watch.rs::golden_do_python_removido` |
 | EC-016 | Model session or context runs out mid-phase | the phase is journaled before the handoff; the fresh session resumes from it | checkpoint-journal | `rust/kf-sp/src/sp_journal.rs::begin_grava_checkpoint_com_fase_passo_e_interrompido_falso` |
 | EC-017 | The Enter sent to a new pane is lost and the prompt is not submitted | Enter is resent a bounded number of times, then the launch is marked as error | resume-orfaos | `rust/kf-vault/src/cmd/handoff_pane.rs::send_confirmed_retries_enter_until_prompt_clears` |
-| EC-018 | Author pane launched but the prompt never submits (`falhou`) after the ephemeral seed was deleted | the seed is kept until the session has read it, so the launch can be retried | resume-orfaos | `rust/kf-vault/tests/sp_autor.rs::ec_018_falha_mantem_semente_e_relanca` |
+| EC-018 | Author pane launched but the prompt never submits (`falhou`) after the ephemeral seed was deleted | the seed is kept until the session has read it, so the launch can be retried | resume-orfaos | `rust/kf-vault/tests/sp_author.rs::ec_018_falha_mantem_semente_e_relanca` |
 | EC-056 | The harness reports an expired model session or login while a phase is running | `classificar_falha` returns EC-056 with `sessão/login do modelo expirado` and no automatic `retoma_em`; the SP stays blocked until the human logs in and runs `kaizen resume <slug>` | preflight-erros-ux | `rust/kf-sp/src/kf_errors.rs::network_and_session` |
 
 ## Git and worktree (conflict, wrong branch, dirty or orphan)
