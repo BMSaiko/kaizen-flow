@@ -32,7 +32,7 @@ pub trait Gh {
     fn merge(&mut self, pr: &str) -> Result<(), String>;
 }
 
-pub struct RealGh {
+pub(crate) struct RealGh {
     pub repo: Option<String>,
 }
 
@@ -140,7 +140,7 @@ pub fn median(values: &mut [i64]) -> Option<i64> {
     })
 }
 
-pub fn workflow_medians(history: &Value) -> HashMap<String, i64> {
+pub(crate) fn workflow_medians(history: &Value) -> HashMap<String, i64> {
     let mut groups: HashMap<String, Vec<i64>> = HashMap::new();
     for run in history.as_array().map(Vec::as_slice).unwrap_or(&[]) {
         let name = run.get("workflowName").and_then(Value::as_str);
@@ -204,13 +204,13 @@ fn checks(view: &Value) -> Vec<&Value> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Failing {
+pub(crate) struct Failing {
     pub job: String,
     pub run: Option<String>,
     pub cancelled: bool,
 }
 
-pub fn failing_checks(view: &Value) -> Vec<Failing> {
+pub(crate) fn failing_checks(view: &Value) -> Vec<Failing> {
     checks(view)
         .into_iter()
         .filter(|c| {
@@ -239,7 +239,7 @@ pub struct Stuck {
     pub limit: i64,
 }
 
-pub fn stuck_checks(
+pub(crate) fn stuck_checks(
     view: &Value,
     medians: &HashMap<String, i64>,
     now: i64,
@@ -277,12 +277,12 @@ pub fn parse_flakes(content: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn is_flake(log: &str, patterns: &[String]) -> bool {
+pub(crate) fn is_flake(log: &str, patterns: &[String]) -> bool {
     patterns.iter().any(|p| log.contains(p.as_str()))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Class {
+pub(crate) enum Class {
     Real,
     Flaky,
 }
@@ -338,7 +338,7 @@ pub fn summarize_failure(log: &str) -> String {
     out.join("\n")
 }
 
-pub fn classify_failure(log: &str, flakes: &[String]) -> (Class, String) {
+pub(crate) fn classify_failure(log: &str, flakes: &[String]) -> (Class, String) {
     let class = if is_flake(log, flakes) {
         Class::Flaky
     } else {

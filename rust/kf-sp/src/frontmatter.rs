@@ -6,7 +6,7 @@ use std::fmt;
 
 /// O texto não abre com uma cerca `---`.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct SemFrontmatter;
+pub struct SemFrontmatter;
 
 impl fmt::Display for SemFrontmatter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -181,7 +181,7 @@ pub fn linhas(texto: &str) -> Vec<&str> {
 }
 
 /// Lê o frontmatter de `texto` (já com newlines universais).
-pub(crate) fn parse(texto: &str) -> Result<Frontmatter, SemFrontmatter> {
+pub fn parse(texto: &str) -> Result<Frontmatter, SemFrontmatter> {
     if splitlines(texto).first().map(|l| strip(l)) != Some("---") {
         return Err(SemFrontmatter);
     }

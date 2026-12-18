@@ -56,7 +56,7 @@ pub trait Servidor {
     fn matar(&mut self);
 }
 
-pub struct BackendReal;
+pub(crate) struct BackendReal;
 
 struct ServidorReal(Child);
 

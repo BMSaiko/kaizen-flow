@@ -60,7 +60,7 @@ fn main_root(cwd: &Path) -> Option<PathBuf> {
     common_dir(cwd).and_then(|d| d.parent().map(Path::to_path_buf))
 }
 
-pub fn current_agent(cwd: &Path) -> Option<String> {
+pub(crate) fn current_agent(cwd: &Path) -> Option<String> {
     let branch = git_line(cwd, &["symbolic-ref", "--short", "-q", "HEAD"]);
     let name = branch.strip_prefix("agent/")?.to_string();
     let top = PathBuf::from(git_line(cwd, &["rev-parse", "--show-toplevel"]));
@@ -266,7 +266,7 @@ fn record_metrics(env: &Env, dst: &Path) -> String {
     }
 }
 
-pub fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, String)>> {
+pub(crate) fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, String)>> {
     let child_path = std::fs::canonicalize(child_path).unwrap_or_else(|_| child_path.to_path_buf());
     let sps = kf_sp::sp_resolve::central_sps();
     let Some(child) = sps
@@ -553,7 +553,7 @@ pub fn close_warnings(slug: &str, project: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn diff_warning(root: &Path, slug: &str, project: &str) -> Vec<String> {
+pub(crate) fn diff_warning(root: &Path, slug: &str, project: &str) -> Vec<String> {
     let sps = kf_sp::sp_resolve::central_sps();
     let found = find(&sps, slug, project);
     if found.len() != 1 {

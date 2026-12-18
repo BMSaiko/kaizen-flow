@@ -339,7 +339,7 @@ pub fn current_phase(text: &str, extra: &str) -> Option<String> {
     None
 }
 
-pub fn has_reflect(text: &str, phase: &str) -> bool {
+pub(crate) fn has_reflect(text: &str, phase: &str) -> bool {
     let re = rx(&format!(
         r"(?im)^\s*(?:[-*]\s*)?reflect\s+{}\s*:\s*\S",
         regex::escape(phase)

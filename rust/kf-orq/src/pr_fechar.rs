@@ -12,7 +12,7 @@ pub struct Opts<'a> {
     pub max_tentativas: i64,
 }
 
-pub struct Efeitos<'a> {
+pub(crate) struct Efeitos<'a> {
     pub fetch: &'a mut FetchFn<'a>,
     pub watch: &'a mut dyn FnMut(&str, &str) -> i32,
     pub gates: &'a mut dyn FnMut(&str) -> Option<String>,
@@ -88,7 +88,7 @@ fn det(d: Result<Value, GhError>) -> String {
     }
 }
 
-pub fn fechar(
+pub(crate) fn fechar(
     pr: &str,
     repo: &str,
     cfg: &Map<String, Value>,

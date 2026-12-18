@@ -64,7 +64,7 @@ impl Exec for Real {
 }
 
 /// `shlex.quote` do Python.
-pub fn shquote(s: &str) -> String {
+pub(crate) fn shquote(s: &str) -> String {
     if s.is_empty() {
         return "''".into();
     }
@@ -76,7 +76,7 @@ pub fn shquote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\"'\"'"))
 }
 
-pub fn shjoin<S: AsRef<str>>(v: &[S]) -> String {
+pub(crate) fn shjoin<S: AsRef<str>>(v: &[S]) -> String {
     v.iter()
         .map(|s| shquote(s.as_ref()))
         .collect::<Vec<_>>()
@@ -121,7 +121,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Como `json`, mas devolve `HerdrErro` com o `code` do herdr (agent_blocked, agent_not_found, timeout...).
-    pub fn json_estrito(&self, argv: &[&str]) -> Result<Value, HerdrErro> {
+    pub(crate) fn json_estrito(&self, argv: &[&str]) -> Result<Value, HerdrErro> {
         let r = self
             .exec
             .exec(&s(argv))
@@ -169,7 +169,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// (nº de panes na tab do pane `origem`, workspace) ou None se a origem não aparece em `pane list`.
-    pub fn panes_da_tab(&self, origem: &str) -> Option<(usize, Option<String>)> {
+    pub(crate) fn panes_da_tab(&self, origem: &str) -> Option<(usize, Option<String>)> {
         let paineis = self.paineis();
         let o = paineis
             .iter()
@@ -183,7 +183,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Repo de código do `projeto`: `<SB_CODE_ROOT, defeito ~/Documents/code>/<projeto>` se for diretório.
-    pub fn repo_do_projeto(projeto: &str) -> Option<String> {
+    pub(crate) fn repo_do_projeto(projeto: &str) -> Option<String> {
         if projeto.is_empty() || projeto.contains('/') || projeto.starts_with('.') {
             return None;
         }
@@ -203,7 +203,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// Raiz do repo principal de `cwd` (uma worktree resolve para o checkout principal); None fora de um repo.
-    pub fn raiz_repo(cwd: &str) -> Option<String> {
+    pub(crate) fn raiz_repo(cwd: &str) -> Option<String> {
         let r = proc::run(
             &[
                 "git",
@@ -230,7 +230,7 @@ impl<E: Exec> HerdrOps<E> {
     }
 
     /// (workspace_id, root_pane): reutiliza o workspace com label = nome do repo ou cria-o.
-    pub fn workspace_para(
+    pub(crate) fn workspace_para(
         &self,
         cwd: &str,
         projeto: Option<&str>,
@@ -345,11 +345,8 @@ impl<E: Exec> HerdrOps<E> {
         let _ = self.exec.exec(&s(argv));
     }
 
-    pub fn renomear(&self, pane: &str, texto: &str) {
-        self.ignora(&["pane", "rename", pane, texto]);
-    }
-
-    pub fn renomear_agente(&self, pane: &str, nome: &str) {
+        #[cfg(test)]
+    pub(crate) fn renomear_agente(&self, pane: &str, nome: &str) {
         self.ignora(&["agent", "rename", pane, nome]);
     }
 
@@ -365,7 +362,8 @@ impl<E: Exec> HerdrOps<E> {
         ]);
     }
 
-    pub fn workspace_do_pane(&self, pane: &str) -> Option<String> {
+        #[cfg(test)]
+    pub(crate) fn workspace_do_pane(&self, pane: &str) -> Option<String> {
         self.paineis()
             .iter()
             .find(|p| str_de(p, "pane_id") == Some(pane))
@@ -373,7 +371,8 @@ impl<E: Exec> HerdrOps<E> {
             .map(String::from)
     }
 
-    pub fn workspace_metadata(&self, workspace: &str, fonte: &str, texto: &str) {
+        #[cfg(test)]
+    pub(crate) fn workspace_metadata(&self, workspace: &str, fonte: &str, texto: &str) {
         self.ignora(&[
             "workspace",
             "report-metadata",
@@ -385,7 +384,8 @@ impl<E: Exec> HerdrOps<E> {
         ]);
     }
 
-    pub fn foco_tab(&self, tab: &str) {
+        #[cfg(test)]
+    pub(crate) fn foco_tab(&self, tab: &str) {
         self.ignora(&["tab", "focus", tab]);
     }
 
@@ -402,7 +402,7 @@ impl<E: Exec> HerdrOps<E> {
 
     // --- agente ---------------------------------------------------------------------------------------
     /// `agent_id` por `pane_id` do `agent list`.
-    pub fn agentes(&self) -> Vec<(String, Value)> {
+    pub(crate) fn agentes(&self) -> Vec<(String, Value)> {
         let r = self.json(&["agent", "list"]);
         r.get("agents")
             .and_then(Value::as_array)

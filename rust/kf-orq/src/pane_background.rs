@@ -10,14 +10,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const MAX_AGE_DAYS: u64 = 2;
 
-pub fn default_state_dir() -> PathBuf {
+pub(crate) fn default_state_dir() -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     home.join(".claude").join("sp-fila-paineis")
 }
 
-pub fn system_boot() -> Option<f64> {
+pub(crate) fn system_boot() -> Option<f64> {
     let up = fs::read_to_string("/proc/uptime").ok()?;
     let secs: f64 = up.split_whitespace().next()?.parse().ok()?;
     Some(kf_disco::agora() - secs)

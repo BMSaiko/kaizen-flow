@@ -43,7 +43,7 @@ fn seccao(tipo: &str) -> Option<&'static str> {
     }
 }
 
-pub fn calcular_bump(commits: &Commits) -> Option<&'static str> {
+pub(crate) fn calcular_bump(commits: &Commits) -> Option<&'static str> {
     let re = tipo_re();
     let mut nivel = None;
     for (assunto, corpo) in commits {
@@ -103,7 +103,7 @@ fn recusa_cl<T>(m: &str) -> Result<T, Falha> {
     Err(Falha::Recusa(m.to_string()))
 }
 
-pub fn promover_changelog(
+pub(crate) fn promover_changelog(
     texto: &str,
     versao: &str,
     data: &str,

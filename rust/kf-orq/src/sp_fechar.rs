@@ -158,7 +158,7 @@ pub fn changed_paths(cwd: &Path) -> Vec<String> {
     paths
 }
 
-pub fn write_commit(
+pub(crate) fn write_commit(
     cwd: &Path,
     slug: &str,
     subject: &str,
@@ -199,7 +199,7 @@ pub fn worktree_hint(cwd: &Path, slug: &str) -> Option<String> {
     })
 }
 
-pub fn state_roots(root: &Path, commit_dir: &Path, slug: &str) -> Vec<PathBuf> {
+pub(crate) fn state_roots(root: &Path, commit_dir: &Path, slug: &str) -> Vec<PathBuf> {
     let mut roots = vec![root.to_path_buf(), commit_dir.to_path_buf()];
     if let Some(main) = kf_wt::sb_worktree::main_worktree(root) {
         if !roots.contains(&main) {
@@ -348,7 +348,7 @@ pub fn next_step(slug: &str, project: &str, queue: bool) -> String {
     )
 }
 
-pub fn source_dirs() -> (PathBuf, PathBuf) {
+pub(crate) fn source_dirs() -> (PathBuf, PathBuf) {
     let pkg = match std::env::var("KAIZEN_SOURCE") {
         Ok(v) if !v.is_empty() => PathBuf::from(v),
         _ => kf_ligados::package(),
@@ -356,7 +356,7 @@ pub fn source_dirs() -> (PathBuf, PathBuf) {
     (pkg.clone(), pkg.join("core"))
 }
 
-pub fn pending_links(core: &Path, vault: &Path) -> Vec<(String, &'static str)> {
+pub(crate) fn pending_links(core: &Path, vault: &Path) -> Vec<(String, &'static str)> {
     kf_link::estado(core, vault)
 }
 
