@@ -46,7 +46,7 @@ pub fn has_ui(root: &Path, files: &[String]) -> bool {
     false
 }
 
-pub fn design_docs(files: &[String]) -> Vec<String> {
+pub(crate) fn design_docs(files: &[String]) -> Vec<String> {
     let mut out: Vec<String> = files
         .iter()
         .filter(|f| f.ends_with(".md") && *f != "docs/DESIGN.md")
@@ -122,7 +122,7 @@ fn conventional_gates_for(root: &Path, files: &[String]) -> Vec<String> {
     Vec::new()
 }
 
-pub fn project_name(root: &Path, files: &[String]) -> Option<String> {
+pub(crate) fn project_name(root: &Path, files: &[String]) -> Option<String> {
     let read = |name: &str| std::fs::read_to_string(root.join(name)).ok();
     if files.iter().any(|f| f == "package.json") {
         if let Some(text) = read("package.json") {
@@ -178,7 +178,7 @@ pub fn project_name(root: &Path, files: &[String]) -> Option<String> {
     None
 }
 
-pub fn git_facts(root: &Path) -> (Vec<String>, Vec<String>) {
+pub(crate) fn git_facts(root: &Path) -> (Vec<String>, Vec<String>) {
     let run = |args: &[&str]| -> Option<String> {
         let o = Command::new("git")
             .arg("-C")
@@ -211,7 +211,7 @@ pub fn git_facts(root: &Path) -> (Vec<String>, Vec<String>) {
     (branches, commit_types.into_iter().collect())
 }
 
-pub fn find_tests(kind: ProjectKind, module: &str, files: &[String]) -> Option<String> {
+pub(crate) fn find_tests(kind: ProjectKind, module: &str, files: &[String]) -> Option<String> {
     let (dir, stem) = match module.rsplit_once('/') {
         Some((d, name)) => match name.rsplit_once('.') {
             Some((s, _)) => (d.to_string(), s.to_string()),
@@ -267,7 +267,7 @@ pub fn find_tests(kind: ProjectKind, module: &str, files: &[String]) -> Option<S
     }
 }
 
-pub fn detect_facts(root: &Path, nivel: crate::spec::Nivel) -> super::gen::Facts {
+pub(crate) fn detect_facts(root: &Path, nivel: crate::spec::Nivel) -> super::gen::Facts {
     let files = list_files(root);
     let detection = detect_files(&files);
     let modules: Vec<super::gen::ModuleFact> = crate::check::modules_of(&detection, &files)
@@ -281,7 +281,6 @@ pub fn detect_facts(root: &Path, nivel: crate::spec::Nivel) -> super::gen::Facts
     let (branches, commit_types) = git_facts(root);
     super::gen::Facts {
         kind: detection.kind,
-        code_roots: detection.code_roots,
         test_cmd: crate::gen::test_cmd(detection.kind),
         nivel: Some(nivel),
         gates: detect_gates(root, &files),
@@ -289,6 +288,7 @@ pub fn detect_facts(root: &Path, nivel: crate::spec::Nivel) -> super::gen::Facts
         branches,
         commit_types,
         project_name: project_name(root, &files),
+        #[cfg(test)]
         ui: has_ui(root, &files),
         design_docs: design_docs(&files),
     }

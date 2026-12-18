@@ -2,7 +2,7 @@ use crate::detect::ProjectKind;
 use crate::gen::{Facts, Lingua};
 use crate::spec::Nivel;
 
-pub fn render(id: &str, facts: &Facts, lingua: Lingua) -> Option<String> {
+pub(crate) fn render(id: &str, facts: &Facts, lingua: Lingua) -> Option<String> {
     match id {
         "agents" => Some(agents(facts, lingua)),
         "claude" => Some(claude(facts, lingua)),
@@ -289,7 +289,6 @@ mod tests {
     fn facts() -> Facts {
         Facts {
             kind: ProjectKind::Rust,
-            code_roots: vec![".".to_string()],
             test_cmd: Some("cargo test".to_string()),
             nivel: Some(Nivel::Minimo),
             gates: vec!["cargo test".to_string()],

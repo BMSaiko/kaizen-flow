@@ -263,7 +263,7 @@ fn collect(runs: &[Value], arm: &str, key: &str) -> Vec<f64> {
         .collect()
 }
 
-pub fn factor(a: Option<f64>, b: Option<f64>) -> Option<f64> {
+pub(crate) fn factor(a: Option<f64>, b: Option<f64>) -> Option<f64> {
     match (a, b) {
         (Some(a), Some(b)) if b > 0.0 => Some(a / b),
         _ => None,

@@ -5,7 +5,7 @@ use std::process::Command;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum ProjectKind {
+pub(crate) enum ProjectKind {
     Rust,
     Node,
     Python,
@@ -41,7 +41,7 @@ impl ProjectKind {
         }
     }
 
-    pub fn source_extensions(self) -> &'static [&'static str] {
+    pub(crate) fn source_extensions(self) -> &'static [&'static str] {
         self.extensions()
     }
 
@@ -57,7 +57,7 @@ impl ProjectKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Detection {
+pub(crate) struct Detection {
     pub kind: ProjectKind,
     pub code_roots: Vec<String>,
 }
@@ -93,7 +93,7 @@ fn walk(base: &Path, rel: &Path, depth: usize, out: &mut Vec<String>) {
     }
 }
 
-pub fn list_files(root: &Path) -> Vec<String> {
+pub(crate) fn list_files(root: &Path) -> Vec<String> {
     if let Ok(o) = Command::new("git")
         .arg("-C")
         .arg(root)
@@ -132,7 +132,7 @@ fn is_inside(dir: &str, parent: &str) -> bool {
     parent == "." || dir == parent || dir.starts_with(&format!("{parent}/"))
 }
 
-pub fn detect_files(files: &[String]) -> Detection {
+pub(crate) fn detect_files(files: &[String]) -> Detection {
     let mut best: Option<(usize, ProjectKind, Vec<String>)> = None;
     for kind in ProjectKind::RANKED {
         let dirs: BTreeSet<String> = files
@@ -174,7 +174,7 @@ pub fn detect_files(files: &[String]) -> Detection {
     }
 }
 
-pub fn detect(root: &Path) -> Detection {
+pub(crate) fn detect(root: &Path) -> Detection {
     detect_files(&list_files(root))
 }
 

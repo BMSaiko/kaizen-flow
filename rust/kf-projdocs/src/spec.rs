@@ -25,7 +25,7 @@ impl Nivel {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct DocSpec {
+pub(crate) struct DocSpec {
     pub id: &'static str,
     pub path: &'static str,
     pub nivel: Nivel,
@@ -54,7 +54,7 @@ const fn d(
 
 use Nivel::{Completo, Minimo, Padrao};
 
-pub const TABLE: &[DocSpec] = &[
+pub(crate) const TABLE: &[DocSpec] = &[
     d(
         "agents",
         "AGENTS.md",
@@ -227,7 +227,7 @@ pub const TABLE: &[DocSpec] = &[
     ),
 ];
 
-pub fn table(nivel: Nivel) -> Vec<&'static DocSpec> {
+pub(crate) fn table(nivel: Nivel) -> Vec<&'static DocSpec> {
     TABLE.iter().filter(|s| s.nivel <= nivel).collect()
 }
 

@@ -32,7 +32,7 @@ pub struct Pick {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Scored {
+pub(crate) struct Scored {
     pub entry: Entry,
     pub score: u32,
     pub why: String,
@@ -146,7 +146,7 @@ pub fn score(
     (total, why.join("; "))
 }
 
-pub fn rank(entries: &[Entry], query: &Query) -> Vec<Scored> {
+pub(crate) fn rank(entries: &[Entry], query: &Query) -> Vec<Scored> {
     let lowered = query.task.to_lowercase();
     let qwords = tokens(&query.task);
     let mut qids: Vec<String> = Vec::new();
@@ -211,7 +211,7 @@ fn pinned(entries: &[Entry]) -> Vec<Scored> {
     out
 }
 
-pub fn merge(root: &Path, mut picks: Vec<Pick>) -> Vec<Pick> {
+pub(crate) fn merge(root: &Path, mut picks: Vec<Pick>) -> Vec<Pick> {
     let mut out: Vec<Pick> = Vec::new();
     let mut order: Vec<String> = Vec::new();
     for p in &picks {
