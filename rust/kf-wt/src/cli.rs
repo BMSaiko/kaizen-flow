@@ -33,7 +33,7 @@ pub fn posicionais(args: &[String]) -> Vec<String> {
     out
 }
 
-pub fn extrair_multi(args: &[String], flag: &str) -> (Vec<String>, Vec<String>) {
+pub(crate) fn extrair_multi(args: &[String], flag: &str) -> (Vec<String>, Vec<String>) {
     let igual = format!("{flag}=");
     let mut valores = Vec::new();
     let mut resto = Vec::new();
