@@ -143,8 +143,10 @@ pub fn find(root: &Path, kind: &str, slug: &str) -> Vec<PathBuf> {
 /// Reescreve `status`/`updated` no frontmatter (acrescenta o que falta; cria o frontmatter se não houver).
 pub fn rewrite(raw: &[u8], status: &str, updated: &str) -> Result<Vec<u8>, String> {
     let text = std::str::from_utf8(raw).map_err(|e| e.to_string())?;
-    let mut lines: Vec<String> =
-        kf_core::pytext::splitlines_keep(text).into_iter().map(String::from).collect();
+    let mut lines: Vec<String> = kf_core::pytext::splitlines_keep(text)
+        .into_iter()
+        .map(String::from)
+        .collect();
     let eol = if lines.first().is_some_and(|l| l.ends_with("\r\n")) {
         "\r\n"
     } else {

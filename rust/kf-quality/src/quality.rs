@@ -154,7 +154,11 @@ pub fn comando(
 }
 
 /// Corre um comando a herdar a consola (equivalente do `run_visivel` do Python).
-pub(crate) fn run_visivel(cmd: &[String], cwd: &Path, extra: &[(String, String)]) -> std::io::Result<i32> {
+pub(crate) fn run_visivel(
+    cmd: &[String],
+    cwd: &Path,
+    extra: &[(String, String)],
+) -> std::io::Result<i32> {
     let mut c = Command::new(&cmd[0]);
     c.args(&cmd[1..]).current_dir(cwd);
     for (k, v) in extra {

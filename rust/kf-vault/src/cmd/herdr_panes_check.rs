@@ -45,10 +45,7 @@ fn excedidas(contagem: &[(String, String, usize)], maximo: i64) -> Vec<(String, 
 fn ler(texto: Option<&str>) -> Result<Value, String> {
     match texto {
         None => {
-            let argv: Vec<String> = ["pane", "list"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect();
+            let argv: Vec<String> = ["pane", "list"].iter().map(|s| s.to_string()).collect();
             let out = Real.exec(&argv)?;
             if out.rc != 0 {
                 return Err(format!(

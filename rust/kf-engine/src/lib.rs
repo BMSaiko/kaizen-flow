@@ -15,7 +15,6 @@ fn py_strip(s: &str) -> &str {
     s.trim_matches(py_ws)
 }
 
-
 pub fn frontmatter_lines(texto: &str) -> Vec<String> {
     let linhas = kf_core::pytext::splitlines(texto);
     if linhas.first().is_none_or(|l| py_strip(l) != "---") {

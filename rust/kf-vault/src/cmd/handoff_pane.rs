@@ -362,7 +362,13 @@ pub(crate) fn clear_prompt(io: &mut dyn Io, pane: &str, backend: &str) -> Res<()
     io.run(&clear_argv(backend, pane), &[]).map(|_| ())
 }
 
-pub(crate) fn check_prompt(io: &mut dyn Io, pane: &str, backend: &str, wait: f64, clear: bool) -> Res<()> {
+pub(crate) fn check_prompt(
+    io: &mut dyn Io,
+    pane: &str,
+    backend: &str,
+    wait: f64,
+    clear: bool,
+) -> Res<()> {
     let mut waited = 0.0;
     let mut cleared = false;
     loop {

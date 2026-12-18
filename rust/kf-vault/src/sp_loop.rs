@@ -585,7 +585,11 @@ pub(crate) fn settle(state: &mut State, sps: &[Sp]) -> Next {
     settle_with(state, sps, &mut |_| true)
 }
 
-pub(crate) fn settle_with(state: &mut State, sps: &[Sp], claim: &mut dyn FnMut(&str) -> bool) -> Next {
+pub(crate) fn settle_with(
+    state: &mut State,
+    sps: &[Sp],
+    claim: &mut dyn FnMut(&str) -> bool,
+) -> Next {
     let n = next_with(state, sps, claim);
     if state.phase == Phase::Running {
         match &n {

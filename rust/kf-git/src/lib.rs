@@ -1,6 +1,6 @@
-use std::collections::HashMap;
 #[cfg(test)]
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::io::Read;
 use std::process::Command;
 use std::sync::{Mutex, OnceLock};
@@ -312,7 +312,11 @@ pub fn changed_files(repo: &str, runner: Runner) -> Vec<String> {
 }
 
 #[cfg(test)]
-pub(crate) fn files_in_head(dir: &str, runner: Runner, use_cache: bool) -> Option<BTreeSet<String>> {
+pub(crate) fn files_in_head(
+    dir: &str,
+    runner: Runner,
+    use_cache: bool,
+) -> Option<BTreeSet<String>> {
     let out = run_with(
         dir,
         &["ls-tree", "--name-only", "HEAD", "./"],

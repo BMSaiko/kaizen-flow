@@ -427,7 +427,12 @@ fn ultimo_200(s: &str) -> String {
 }
 
 /// Corre o driver Node/Playwright do projeto-alvo; `{violacoes, screenshots}` ou `{semBrowser, motivo}`.
-pub(crate) fn executar_browser(cfg: &Value, repo: &Path, destino: &Path, bps: &[(String, i64)]) -> Value {
+pub(crate) fn executar_browser(
+    cfg: &Value,
+    repo: &Path,
+    destino: &Path,
+    bps: &[(String, i64)],
+) -> Value {
     let Some(node) = which("node") else {
         return json!({"semBrowser": true, "motivo": "node não encontrado"});
     };

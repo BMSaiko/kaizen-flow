@@ -209,7 +209,11 @@ fn last_line(text: &str) -> String {
         .to_string()
 }
 
-pub(crate) fn wrap(script: &str, args: &[String], result: (String, String, i32)) -> (String, String, i32) {
+pub(crate) fn wrap(
+    script: &str,
+    args: &[String],
+    result: (String, String, i32),
+) -> (String, String, i32) {
     wrap_at(&log_path(), script, args, result)
 }
 

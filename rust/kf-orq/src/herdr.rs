@@ -345,7 +345,7 @@ impl<E: Exec> HerdrOps<E> {
         let _ = self.exec.exec(&s(argv));
     }
 
-        #[cfg(test)]
+    #[cfg(test)]
     pub(crate) fn renomear_agente(&self, pane: &str, nome: &str) {
         self.ignora(&["agent", "rename", pane, nome]);
     }
@@ -362,7 +362,7 @@ impl<E: Exec> HerdrOps<E> {
         ]);
     }
 
-        #[cfg(test)]
+    #[cfg(test)]
     pub(crate) fn workspace_do_pane(&self, pane: &str) -> Option<String> {
         self.paineis()
             .iter()
@@ -371,7 +371,7 @@ impl<E: Exec> HerdrOps<E> {
             .map(String::from)
     }
 
-        #[cfg(test)]
+    #[cfg(test)]
     pub(crate) fn workspace_metadata(&self, workspace: &str, fonte: &str, texto: &str) {
         self.ignora(&[
             "workspace",
@@ -384,7 +384,7 @@ impl<E: Exec> HerdrOps<E> {
         ]);
     }
 
-        #[cfg(test)]
+    #[cfg(test)]
     pub(crate) fn foco_tab(&self, tab: &str) {
         self.ignora(&["tab", "focus", tab]);
     }

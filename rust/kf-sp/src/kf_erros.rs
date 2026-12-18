@@ -1,7 +1,7 @@
 use crate::pytext::{splitlines, strip};
-use chrono::{Local, NaiveDateTime, Timelike};
 #[cfg(test)]
 use chrono::{Duration, TimeZone};
+use chrono::{Local, NaiveDateTime, Timelike};
 use regex::Regex;
 #[cfg(test)]
 use std::path::{Path, PathBuf};
@@ -237,7 +237,11 @@ pub(crate) fn now_local() -> NaiveDateTime {
 }
 
 #[cfg(test)]
-pub(crate) fn default_resume(now: NaiveDateTime, interval_min: Option<i64>, env: Option<&str>) -> String {
+pub(crate) fn default_resume(
+    now: NaiveDateTime,
+    interval_min: Option<i64>,
+    env: Option<&str>,
+) -> String {
     iso(now + Duration::minutes(interval(interval_min, env)))
 }
 
