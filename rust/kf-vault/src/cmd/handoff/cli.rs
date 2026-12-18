@@ -1,0 +1,382 @@
+use super::discovery::precompact_run;
+use super::file::{check, claim, consume, default_dir, stamp, write};
+use super::launch::{
+    clear_command, continuation_prompt, dry_run, launch, pi_check, real_spawn, send,
+};
+use super::now_epoch;
+use super::verify::{alert, has_verify_block, validate_v2, verify, wait_claim};
+use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, RealIo, Res, Timing};
+use crate::loop_state;
+use crate::root;
+use std::path::{Path, PathBuf};
+
+pub const CLAIM_TIMEOUT_SECS: f64 = 60.0;
+
+pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --precompact [--slug <slug>]";
+
+#[derive(Default)]
+struct Args {
+    write: bool,
+    launch: Option<String>,
+    consume: Option<String>,
+    claim: Option<String>,
+    verify: Option<String>,
+    wait: Option<String>,
+    send: Option<String>,
+    slug: String,
+    file: Option<String>,
+    pane: Option<String>,
+    backend: Option<String>,
+    agent: Option<String>,
+    socket: Option<String>,
+    dry_run: bool,
+    auto: bool,
+    dir: Option<String>,
+    precompact: bool,
+}
+
+fn parse(args: &[String]) -> Result<Args, String> {
+    let mut a = Args::default();
+    let mut modes = 0;
+    let mut i = 0;
+    let value = |i: &mut usize, flag: &str| -> Result<String, String> {
+        *i += 1;
+        args.get(*i)
+            .cloned()
+            .ok_or_else(|| format!("{flag} exige um valor"))
+    };
+    while i < args.len() {
+        match args[i].as_str() {
+            "--write" => {
+                a.write = true;
+                modes += 1;
+            }
+            "--launch" => {
+                a.launch = Some(value(&mut i, "--launch")?);
+                modes += 1;
+            }
+            "--consume" => {
+                a.consume = Some(value(&mut i, "--consume")?);
+                modes += 1;
+            }
+            "--claim" => {
+                a.claim = Some(value(&mut i, "--claim")?);
+                modes += 1;
+            }
+            "--verify" => {
+                a.verify = Some(value(&mut i, "--verify")?);
+                modes += 1;
+            }
+            "--wait" => {
+                a.wait = Some(value(&mut i, "--wait")?);
+                modes += 1;
+            }
+            "--send" => {
+                a.send = Some(value(&mut i, "--send")?);
+                modes += 1;
+            }
+            "--precompact" => {
+                a.precompact = true;
+                modes += 1;
+            }
+            "--slug" => a.slug = value(&mut i, "--slug")?,
+            "--file" => a.file = Some(value(&mut i, "--file")?),
+            "--pane" => a.pane = Some(value(&mut i, "--pane")?),
+            "--backend" => {
+                let v = value(&mut i, "--backend")?;
+                if !["wezterm", "tmux", "herdr", "clipboard"].contains(&v.as_str()) {
+                    return Err(format!("--backend inválido: {v}"));
+                }
+                a.backend = Some(v);
+            }
+            "--agent" => {
+                let v = value(&mut i, "--agent")?;
+                if !["claude", "pi"].contains(&v.as_str()) {
+                    return Err(format!("--agent inválido: {v}"));
+                }
+                a.agent = Some(v);
+            }
+            "--socket" => a.socket = Some(value(&mut i, "--socket")?),
+            "--dir" => a.dir = Some(value(&mut i, "--dir")?),
+            "--dry-run" => a.dry_run = true,
+            "--auto" => a.auto = true,
+            other => return Err(format!("argumento desconhecido: {other}")),
+        }
+        i += 1;
+    }
+    if modes != 1 {
+        return Err(
+            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait, --precompact".into(),
+        );
+    }
+    Ok(a)
+}
+
+fn execute(a: Args) -> Res<()> {
+    let env = pane::process_env();
+    let agent = a
+        .agent
+        .clone()
+        .unwrap_or_else(|| pane::pane_agent(&env).to_string());
+    if a.auto && a.launch.is_none() {
+        return err("--auto só com --launch");
+    }
+    if a.write {
+        let file = a
+            .file
+            .as_deref()
+            .ok_or_else(|| HandoffError("--write exige --file".into()))?;
+        let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+        if has_verify_block(&body) {
+            validate_v2(&body)?;
+        }
+        let epoch = crate::tempo::agora();
+        let loops = loop_state::handoff_block(None, epoch, None);
+        let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
+        let path = write(&dir, &body, &a.slug, &stamp(epoch), &loops, now_epoch())?;
+        println!("{}", path.display());
+        return Ok(());
+    }
+    if a.precompact {
+        let search = a
+            .dir
+            .clone()
+            .map(PathBuf::from)
+            .unwrap_or_else(root::vault_root);
+        let handoffs = default_dir();
+        let path = precompact_run(&search, Some(&a.slug), &handoffs)?;
+        println!("{}", path.display());
+        return Ok(());
+    }
+    if let Some(p) = &a.claim {
+        let epoch = crate::tempo::agora();
+        let claimed = claim(Path::new(p), &crate::tempo::iso_z(epoch))?;
+        println!("{}", claimed.display());
+        return Ok(());
+    }
+    if let Some(p) = &a.verify {
+        let report = verify(Path::new(p))?;
+        if report.failures.is_empty() {
+            println!("verify ok: {} asserções", report.checked);
+            return Ok(());
+        }
+        for f in &report.failures {
+            eprintln!("verify: {f}");
+        }
+        return err(format!(
+            "verify falhou: {} de {} asserções",
+            report.failures.len(),
+            report.checked
+        ));
+    }
+    if let Some(p) = &a.wait {
+        let path = check(Path::new(p))?;
+        let log = std::env::temp_dir().join("handoff-wait.log");
+        let result = wait_claim(
+            &path,
+            CLAIM_TIMEOUT_SECS,
+            &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
+            &now_epoch,
+        );
+        match result {
+            Ok(()) => {
+                println!("claim em tempo: {}", path.display());
+                return Ok(());
+            }
+            Err(e) => {
+                alert(&e.0, &log);
+                return Err(e);
+            }
+        }
+    } else if let Some(p) = &a.consume {
+        let mut out = |t: &str| {
+            use std::io::Write;
+            let mut so = std::io::stdout();
+            so.write_all(t.as_bytes())?;
+            so.flush()
+        };
+        let result = consume(Path::new(p), &mut out);
+        if result.is_ok() {
+            kf_core::pending_handoff::clear_file(&crate::loops::base_dir(None), p);
+        }
+        return result;
+    }
+    if let Some(p) = &a.send {
+        if let Some(sock) = &a.socket {
+            std::env::set_var("WEZTERM_UNIX_SOCKET", sock);
+        }
+        let backend = a.backend.clone().unwrap_or_else(|| "wezterm".into());
+        let id = match a.pane.clone() {
+            Some(x) => x,
+            None => pane::pane_id(&env, None)?,
+        };
+        let inspect = if backend == "wezterm" {
+            Inspect::CheckPrompt
+        } else {
+            Inspect::ClearPrompt
+        };
+        return send(
+            &mut RealIo,
+            &continuation_prompt(p),
+            &id,
+            &backend,
+            &agent,
+            &Timing::default(),
+            &inspect,
+            true,
+        );
+    }
+    let path = a.launch.clone().unwrap_or_default();
+    if agent == "pi" {
+        pi_check()?;
+    }
+    if a.auto {
+        check(Path::new(&path))?;
+    }
+    if a.dry_run {
+        for line in dry_run(&path, a.pane.as_deref(), a.backend.as_deref(), &agent, &env)? {
+            println!("{line}");
+        }
+        return Ok(());
+    }
+    let mut copy = |t: &str| pane::copy_text(t);
+    let mut spawn = real_spawn;
+    let mut out = |t: &str| println!("{t}");
+    let launched = launch(
+        &mut RealIo,
+        &path,
+        a.pane.as_deref(),
+        &env,
+        a.backend.as_deref(),
+        &agent,
+        &mut copy,
+        &mut spawn,
+        &mut out,
+    )?;
+    let _ = pane::launch_detached_sub(
+        "handoff",
+        &["--wait".into(), path.clone()],
+        &pane::process_env().into_iter().collect::<Vec<_>>(),
+    );
+    if launched.is_some() {
+        println!(
+            "a continuar neste painel em {:.0}s: {} e a leitura de {path}",
+            pane::SEND_DELAY,
+            clear_command(&agent)
+        );
+    }
+    Ok(())
+}
+
+pub fn run(args: &[String]) -> u8 {
+    if args.iter().any(|x| x == "--help" || x == "-h") {
+        println!("{HELP}");
+        return 0;
+    }
+    let parsed = match parse(args) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("{HELP}\nerro: {e}");
+            return 2;
+        }
+    };
+    match execute(parsed) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("erro: {e}");
+            1
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::handoff::testutil::*;
+
+    #[test]
+    fn parse_requires_one_mode_and_validates_choices() {
+        let a = |v: &[&str]| parse(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert!(a(&[]).is_err());
+        assert!(a(&["--write", "--consume", "x"]).is_err());
+        assert!(a(&["--launch", "x", "--backend", "zzz"]).is_err());
+        assert!(a(&["--launch", "x", "--agent", "zzz"]).is_err());
+        assert!(a(&["--launch", "x", "--auto", "--dry-run"]).is_ok());
+    }
+
+    #[test]
+    fn auto_without_launch_fails() {
+        let a = parse(&["--consume".into(), "x".into(), "--auto".into()]).unwrap();
+        assert!(execute(a).unwrap_err().0.contains("--auto só com --launch"));
+    }
+
+    #[test]
+    fn write_requires_file() {
+        let a = parse(&["--write".into()]).unwrap();
+        assert!(execute(a).unwrap_err().0.contains("--write exige --file"));
+    }
+
+    #[test]
+    fn cli_write_accepts_v1_body() {
+        let d = dir("cliwrite");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY).unwrap();
+        let dir_arg = d.join("handoffs");
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            dir_arg.display().to_string(),
+        ])
+        .unwrap();
+        execute(a).unwrap();
+        let written: Vec<_> = std::fs::read_dir(&dir_arg).unwrap().collect();
+        assert_eq!(written.len(), 1);
+    }
+
+    #[test]
+    fn cli_write_rejects_v2_body_missing_required_field() {
+        let d = dir("cliwrite-v2");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY_V2.replace("**SP**: kaizenflow-x\n", "")).unwrap();
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            d.join("handoffs").display().to_string(),
+        ])
+        .unwrap();
+        let e = execute(a).unwrap_err();
+        assert!(e.0.contains("SP"));
+    }
+
+    #[test]
+    fn cli_write_accepts_v2_body() {
+        let d = dir("cliwrite2");
+        let file = d.join("body.md");
+        std::fs::write(&file, BODY_V2).unwrap();
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            d.join("handoffs").display().to_string(),
+        ])
+        .unwrap();
+        execute(a).unwrap();
+    }
+
+    #[test]
+    fn parse_accepts_wait_mode() {
+        let a = parse(&["--wait".into(), "x".into()]).unwrap();
+        assert_eq!(a.wait.as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn parse_accepts_precompact_mode() {
+        let a = parse(&["--precompact".into()]).unwrap();
+        assert!(a.precompact);
+    }
+}
