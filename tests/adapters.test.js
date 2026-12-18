@@ -37,6 +37,30 @@ test("adaptador claude reproduz o layout .claude/ sem diferenças", () => {
   assert.ok(files.some((f) => f.path === ".claude/modelos.json"));
 });
 
+test("o .claude/ real do repo reproduz o render do adaptador claude", () => {
+  const repo = path.join(__dirname, "..");
+  const core = loadCore().filter((c) => !c.rel.startsWith("hooks/"));
+  const { files } = require("../adapters/claude").render(core);
+  const generated = new Map(files.filter((f) => f.path.startsWith(".claude/")).map((f) => [f.path, f.data]));
+  const claudeDir = path.join(repo, ".claude");
+  const actual = {};
+  (function walk(x) {
+    for (const e of fs.readdirSync(x, { withFileTypes: true })) {
+      const p = path.join(x, e.name);
+      if (e.isDirectory()) walk(p);
+      else actual[path.relative(repo, p).replace(/\\/g, "/")] = fs.readFileSync(p);
+    }
+  })(claudeDir);
+  for (const [rel, data] of generated) {
+    assert.ok(actual[rel] !== undefined, `falta no repo: ${rel}`);
+    assert.ok(actual[rel].equals(data), `diferente do render: ${rel}`);
+  }
+  const permitidos = new Set([".claude/settings.json"]);
+  for (const rel of Object.keys(actual)) {
+    assert.ok(generated.has(rel) || permitidos.has(rel), `extra em .claude/: ${rel}`);
+  }
+});
+
 for (const h of ["claude", "codex", "agents-md", "opencode", "cursor", "gemini"]) {
   test(`init --harness ${h}: instala, doctor ok, segunda execução não altera`, () => {
     const d = tmp();

@@ -1,0 +1,111 @@
+---
+name: dr-detalhe
+description: Detalhe do dr - fases, template do Brief, erros, red flags, adaptação Claude Code
+---
+# DR: detalhe
+
+Fases, template do Brief, erros e checklist. Quando aplicar, Scope Gate e critério de paragem: `SKILL.md` (dono único). Session Start dá o contexto da sessão (inbox, erros, nota diária); o DR dá o do projeto e da tarefa (vault, código, padrões).
+
+## Fases
+
+A Fase 1 vem primeiro; as Fases 2-5 são independentes e correm em paralelo; a Fase 6 consolida. Cada fase acaba quando a sua saída está escrita; `/dr <tópico> --deep` alarga o âmbito.
+
+1. **Identificar o alvo.** Projeto, âmbito, entidades-chave. Fast-path: trabalhou-se neste projeto nas últimas 24 h (`sb_list` de sessões recentes) → **Delta-Only** (commits, ficheiros e notas novas), senão **Full**. Ferramentas: `sb_resolve` (wikilink do projeto → caminho de código), `sb_search` (o projeto existe?), `project_detect` (cwd). Saída: declaração do alvo.
+2. **Pesquisa no vault.** Ler o MOC do projeto (`knowledge/projects/<projeto>/MOC.md`), pesquisar conteúdo relacionado, verificar saúde dos links, estatísticas do vault. Ferramentas: `sb_read`, `sb_search`, `sb_list`, `sb_resolve`, `maintenance_link_audit` (links partidos), `dashboard_status`. Pré-requisito: vault sincronizado (`sync_daily_notes(dryRun=true)`; se houver mudanças relevantes, `sync_daily_notes()`). Saída: caminho/estado do MOC (found/new/missing), docs relacionados, saúde dos links, stats.
+3. **Pesquisa no código.** Estrutura, padrões, commits recentes, TODOs. Ferramentas: `bash` (`ls`, `rg`, `git log`), `win_git` (repos Windows, fallback de caminho), `git_status`. Caminho resolvido dinamicamente via `sb_resolve` a partir do MOC (não hardcoded, porque os repos mudam de sítio; fallback `sb_search`). Verificações: `ls` de `src/ lib/ config/ docs/`; `git log --oneline -10`; `rg "TODO|FIXME|HACK|XXX"`; `git status --short`. Sem git: «not checked» nos Research Gaps; caminho não resolvido: «path unresolved» e saltar para a Fase 6.
+4. **Padrões de erro.** Procurar no MISTAKE_LOG (`sb_search` em escopo de projeto e `knowledge/infra/` (se existir); fallback `find`) padrões do domínio, stack e tipo de tarefa, filtrando por nome do projeto (substring ≥3 chars), stack («Next.js», «Supabase», «Python») e tipo de tarefa («deployment», «RLS», «migration»). Saída: padrões com passos de prevenção, ou `_None relevant_`; MISTAKE_LOG ausente: `_MISTAKE_LOG not found_` nos Gaps. Não bloqueia o DR.
+5. **Contexto temporal.** Daily notes de hoje e ontem e sessões dos últimos 3 dias: feito, em curso, bloqueado. Pré-requisito: `sync_daily_notes(dryRun=true)` e, se houver pendentes, `sync_daily_notes()`. Ferramentas: `sync_sessions`, `sb_read` (`knowledge/YYYY-MM-DD.md`), `sb_list`. Extrair itens de hoje, concluído/em curso de ontem, bloqueios e decisões pendentes, flags (WIP, abandonado, escalado).
+6. **Compilar o Brief.** Escrever em `knowledge/projects/<projeto>/dr/YYYY-MM-DD-<tópico>-brief.md` com todas as secções; fases saltadas ou com erro preenchem a secção com a lacuna/razão.
+
+## Template do Research Brief
+
+```markdown
+# Research Brief — {Topic}
+
+> **Date:** YYYY-MM-DD
+> **Project:** {project}
+> **Scope:** {scope}
+> **Fast-Path Applied:** {Full/Delta/Skipped}
+> **Scope Gate:** {Full/Delta/Skipped}
+> **Orçamento:** {N leituras, M greps; parou porque…}
+
+## Síntese
+{≤25 linhas: onde a mudança cai, o que respeitar, o que é arriscado; cada afirmação com fonte `ficheiro:linha`; validar com `kf dr-check <brief>`}
+
+## Executive Summary
+{2-3 frases: o que se pesquisou, achados, confiança global}
+
+## Vault Findings
+- **MOC:** {path} — {found/new/missing}
+- **Related Docs:** {list}
+- **Link Health:** {healthy / N broken links}
+- **Vault Stats:** {files, size, active skills}
+
+## Codebase State
+- **Location:** {abs path}
+- **Structure:** {key dirs}
+- **Recent Changes:** {last N commits or "no git"}
+- **Open TODOs:** {count + key items}
+
+## Mistake Patterns
+- **[{category}]** {pattern} → Prevention: {step}   (ou _None relevant_ / _MISTAKE_LOG not found_)
+
+## Temporal Context
+- **Today:** · **Yesterday:** · **Blockers:**
+
+## Open Questions
+1. {question}
+
+## Research Gaps
+- {o que não se determinou; fases com erro ou saltadas, com razão}
+
+## Confidence Assessment
+| Section | Confidence | Basis |
+|---|---|---|
+| Vault / Codebase / Mistakes / Temporal | high/medium/low | {razão} |
+| **Overall** | **high/medium/low** | |
+
+## Tool Audit
+| Phase | Tools Used | Status |
+|---|---|---|
+| Phase 2..5 | {tools} | ✓/⚠/✗ |
+```
+
+**Confiança:** *High* = ≥3 fontes independentes concordam ou a fonte primária bate diretamente; *Medium* = 1-2 fontes ou uma única autoritativa; *Low* = sem fonte, evidência contraditória ou fase com erro.
+
+## Integrações
+
+`grounded-citations` (Fase 2 precisa de afirmações web verificáveis); `link-audit` (Fase 2 encontra wikilinks partidos, após `sb_resolve`); `sb-sync` (`sync_daily_notes` antes de ler notas temporais); `project-setup` (Fase 1 não acha o projeto no vault: sinalizar «project not initialized»).
+
+## Handoff DR → DP
+
+1. O Brief fica gravado. 2. O «Analyze» do DP **lê o Brief**, não repete a pesquisa. 3. O plano cita-o: `> Research: knowledge/projects/<projeto>/dr/YYYY-MM-DD-<tópico>-brief.md`. 4. Secções de baixa confiança viram riscos no plano. 5. O Scope Gate (Full/Delta/Skipped) ajusta a profundidade do plano. 6. Cada Research Gap é endereçado ou aceite explicitamente como risco.
+
+## Erros
+
+| Falha | Ação |
+|---|---|
+| Fase 1 | Reportar; saltar DR; escalar ao user |
+| Fase 2 (vault) | Continuar F3-5; vault «unverified» nos Gaps |
+| Fase 3 (código) | Continuar; «not checked» nos Gaps |
+| Fase 4 (erros) | Continuar; `_MISTAKE_LOG not found_` nos Gaps |
+| Fase 5 (temporal) | Continuar; «temporal context unavailable» |
+| Fase 6 (escrita) | Brief para o terminal; avisar o user |
+
+Uma fase que falha não aborta o DR: registar a lacuna e continuar, porque um Brief com lacunas declaradas ainda serve o DP.
+
+## Red flags
+
+Saltar fases para ir mais depressa (pesquisa rasa dá planos maus); viés de confirmação; pesquisar sem escrever o Brief («não documentado = não aconteceu»); ignorar secções de baixa confiança (são riscos); re-pesquisar no DP o que o DR já cobriu; caminhos hardcoded (resolver com `sb_resolve`); saltar o Scope Gate (over-research de tarefas triviais); correr F2-5 em sequência quando são independentes.
+
+## Observabilidade
+
+- [ ] Scope Gate e fast-path documentados
+- [ ] Brief com todas as secções, Tool Audit completo e confiança com base objetiva por secção
+- [ ] MISTAKE_LOG verificado (padrões ou «not found»); notas temporais sincronizadas antes de ler
+- [ ] Brief referenciado no plano DP
+- [ ] Nenhuma fase saltada sem justificação; Research Gaps preenchido com as falhas
+
+## Adaptação Claude Code (the agent)
+
+Mapa `sb_*` → ferramentas nativas, `bash find/grep` proibido e `Agent` proibido (paralelo = chamadas de ferramentas paralelas): dono `AGENTS.md` (§Ferramentas do vault e §Sessão e execução). Extras: `sb_list` → `Glob` (ordenar por data); `sync_daily_notes` → ler/editar a daily note à mão.
