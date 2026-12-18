@@ -31,8 +31,6 @@
     "bin",
     "core",
     "adapters",
-    "usage",
-    "catalog",
     "rust",
     "!rust/target",
     "README.md",

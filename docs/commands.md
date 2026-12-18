@@ -18,6 +18,7 @@ kaizen quality [--base REF] [--so STAGE...] [--lista]  # the single quality gate
 kaizen docs-check [repo] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]  # verify project docs
 kaizen docs-init [repo] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--dry-run] [--json]  # create the missing project docs with detected facts
 kaizen feature-map check [repo] [--json] [--changed BASE] [--hook]  # verify docs/feature-map.md
+kaizen version                        # print the version
 kaizen preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check before a run (skill `/preflight`)
 ```
 

@@ -76,6 +76,17 @@ test("dogfood: regra canónica no michi e referências em gates e da", () => {
   assert.match(texto("skills/da/SKILL.md"), /[Dd]ogfood/);
 });
 
+test("comandos documentados em docs/commands.md são todos despachados por bin/kaizen.js", () => {
+  const raiz = path.join(__dirname, "..");
+  const doc = fs.readFileSync(path.join(raiz, "docs", "commands.md"), "utf8");
+  const bloco = doc.match(/```sh\n([\s\S]*?)```/)[1];
+  const documentados = new Set([...bloco.matchAll(/^kaizen ([a-z][a-z0-9-]*)/gm)].map((m) => m[1]));
+  const src = fs.readFileSync(path.join(raiz, "bin", "kaizen.js"), "utf8");
+  const cmds = src.match(/const cmds = \{([\s\S]*?)\n\};/)[1];
+  const despachados = new Set([...cmds.matchAll(/^\s{2}"?([a-z][a-z0-9-]*)"?:/gm)].map((m) => m[1]));
+  assert.deepStrictEqual([...documentados].sort(), [...despachados].sort());
+});
+
 test("loadCore não recolhe caches de ferramentas", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kf-core-cache-"));
   try {

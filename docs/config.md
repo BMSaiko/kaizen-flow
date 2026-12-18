@@ -138,10 +138,6 @@ A profile exists when `bloqueantes` or `consultivos` is a list; without it nothi
 - `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --review-estado F`: with a profile it re-runs the blocking gates before merging; a red gate, a audit report that is not `sem achados` or a review state that is not `APROVADO` (per `fases`; remove one only here, in the reviewed config) means rc 11, no merge, and the SP is set to `bloqueado` with the reason.
 - An SP cannot switch the profile off; only this file can.
 
-## Queue budget (`orcamento`)
-
-`{"orcamento": {"spUsd": 10, "diaUsd": 50, "falhasSeguidas": 3}}` is parsed and normalised but has no consumer since the autonomous queue was removed ([ADR 0010](adr/0010-remover-factory-orquestracao.md)); the ceiling meanings are in [usage and cost](usage-and-cost.md#queue-budget-orcamento).
-
 ## Design gates (`design`, `ui: sim` SPs only)
 
 ```json
