@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 pub const OVERRIDE_VAR: &str = "KF_ALLOW_MASTER_COMMIT";
 
-pub struct RepoInfo {
+pub(crate) struct RepoInfo {
     pub toplevel: String,
     pub branch: String,
     pub git_dir: String,
@@ -24,7 +24,7 @@ pub fn git_out(dir: &str, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-pub fn repo_info(dir: &str) -> Option<RepoInfo> {
+pub(crate) fn repo_info(dir: &str) -> Option<RepoInfo> {
     let text = git_out(
         dir,
         &[
@@ -43,7 +43,7 @@ pub fn repo_info(dir: &str) -> Option<RepoInfo> {
     })
 }
 
-pub fn base_branch(toplevel: &str) -> String {
+pub(crate) fn base_branch(toplevel: &str) -> String {
     kf_config::ler(Path::new(toplevel))
         .get("desenvolvimento")
         .and_then(|d| d.get("ramo_principal"))
@@ -53,7 +53,7 @@ pub fn base_branch(toplevel: &str) -> String {
         .to_string()
 }
 
-pub fn gate_commands(toplevel: &str) -> Vec<String> {
+pub(crate) fn gate_commands(toplevel: &str) -> Vec<String> {
     kf_config::ler(Path::new(toplevel))
         .get("gate")
         .and_then(|g| g.get("full"))
@@ -74,12 +74,12 @@ pub fn kf_bin() -> String {
         .unwrap_or_else(|| "kf".into())
 }
 
-pub fn docs_check_cmd(toplevel: &str) -> Option<String> {
+pub(crate) fn docs_check_cmd(toplevel: &str) -> Option<String> {
     let c = kf_config::ler(Path::new(toplevel));
     kf_config::gate_docs(&c).then(|| format!("{} docs-check", kf_bin()))
 }
 
-pub fn seal_path(git_dir: &str) -> String {
+pub(crate) fn seal_path(git_dir: &str) -> String {
     format!("{git_dir}/kf-gate-seal")
 }
 

@@ -117,14 +117,8 @@ fn stubs_and_central(mut sps: Vec<Sp>) -> Vec<Sp> {
     sps
 }
 
-pub fn collect_with_central_avisos(base: &Path, avisos: &mut String) -> Vec<Sp> {
+pub(crate) fn collect_with_central_avisos(base: &Path, avisos: &mut String) -> Vec<Sp> {
     let sps = crate::sp_locations::list_all(base, avisos);
-    stubs_and_central(sps)
-}
-
-pub fn collect_local(base: &Path) -> Vec<Sp> {
-    let mut avisos = String::new();
-    let sps = crate::sp_list::collect(base, true, &mut avisos);
     stubs_and_central(sps)
 }
 
@@ -139,7 +133,7 @@ pub fn locate(root: &Path, r: &str) -> Located {
     Located { sps, slug }
 }
 
-pub fn locate_central(r: &str) -> Located {
+pub(crate) fn locate_central(r: &str) -> Located {
     let sps = crate::sp_resolve::central_sps();
     let slug = crate::sp_resumo::normalize_ref(&sps, r);
     Located { sps, slug }

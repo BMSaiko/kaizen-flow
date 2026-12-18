@@ -21,7 +21,7 @@ pub fn parse_step(text: &str) -> Option<Step> {
     })
 }
 
-pub fn removed_percent(before: u64, after: u64) -> f64 {
+pub(crate) fn removed_percent(before: u64, after: u64) -> f64 {
     if before == 0 || after >= before {
         return 0.0;
     }
@@ -32,7 +32,12 @@ pub fn verdict(outcomes: &[Outcome]) -> bool {
     !outcomes.is_empty() && outcomes.iter().all(|o| o.rc == 0)
 }
 
-pub fn standard_steps(crate_name: &str, bin: &str, spec: &str, baseline: &str) -> Vec<String> {
+pub(crate) fn standard_steps(
+    crate_name: &str,
+    bin: &str,
+    spec: &str,
+    baseline: &str,
+) -> Vec<String> {
     vec![
         format!("coverage=cargo llvm-cov -p {crate_name} --no-fail-fast -- --skip engine_latency"),
         format!("mutants=cargo mutants -p {crate_name} --no-shuffle"),

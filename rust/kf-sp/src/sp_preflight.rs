@@ -18,7 +18,7 @@ const GIT_STATES: [(&str, &str); 5] = [
 const USAGE: &str = "usage: kf sp-preflight [-h] [--repo REPO] [--ramo RAMO] [--sem-orfao] [--fix] [--json] [slug]\n";
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Problem {
+pub(crate) struct Problem {
     pub ec: String,
     pub level: String,
     pub what: String,
@@ -63,7 +63,7 @@ impl Problem {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct UsageError {
+pub(crate) struct UsageError {
     pub message: String,
     pub ec: String,
     pub why: String,
@@ -86,7 +86,7 @@ pub struct Options<'a> {
     pub path_limit: Option<usize>,
 }
 
-pub fn which_in_path(name: &str) -> bool {
+pub(crate) fn which_in_path(name: &str) -> bool {
     let Some(paths) = std::env::var_os("PATH") else {
         return false;
     };
@@ -96,7 +96,7 @@ pub fn which_in_path(name: &str) -> bool {
     })
 }
 
-pub fn default_path_limit() -> Option<usize> {
+pub(crate) fn default_path_limit() -> Option<usize> {
     std::env::var("KF_PATH_LIMIT")
         .ok()
         .and_then(|v| v.trim().parse().ok())
@@ -145,7 +145,7 @@ fn base(slug: &str) -> &str {
     }
 }
 
-pub fn branch_of_sp(slug: &str, branch: Option<&str>) -> bool {
+pub(crate) fn branch_of_sp(slug: &str, branch: Option<&str>) -> bool {
     let Some(rest) = branch
         .filter(|b| !b.is_empty())
         .and_then(|b| b.strip_prefix("agent/"))
@@ -214,7 +214,7 @@ fn branch_exists(repo: &Path, branch: &str) -> bool {
     .is_some_and(|(rc, _)| rc == 0)
 }
 
-pub fn main_branch(repo: &Path, main_checkout: &str) -> Option<String> {
+pub(crate) fn main_branch(repo: &Path, main_checkout: &str) -> Option<String> {
     let config = kf_config::ler(Path::new(main_checkout));
     let dev = kf_config::desenvolvimento(&config);
     if let Some(rp) = dev
@@ -457,7 +457,7 @@ fn tree_state(
     problems
 }
 
-pub fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
+pub(crate) fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
     if let Some(slug) = o.slug {
         if !valid_slug(slug) {
             return Err(UsageError {
@@ -604,7 +604,7 @@ fn without_c(argv: &[String]) -> Vec<&str> {
     rest
 }
 
-pub fn safe_fix(argv: &[String]) -> bool {
+pub(crate) fn safe_fix(argv: &[String]) -> bool {
     if argv.first().map(String::as_str) != Some("git") {
         return false;
     }
@@ -618,7 +618,7 @@ pub fn safe_fix(argv: &[String]) -> bool {
     rest.len() == 2 && rest[0] == "checkout" && !rest[1].starts_with('-')
 }
 
-pub fn fix_problem(problem: &Problem, confirm: &dyn Fn() -> bool) -> (i32, String) {
+pub(crate) fn fix_problem(problem: &Problem, confirm: &dyn Fn() -> bool) -> (i32, String) {
     let Some(fix) = &problem.fix else {
         return (
             1,

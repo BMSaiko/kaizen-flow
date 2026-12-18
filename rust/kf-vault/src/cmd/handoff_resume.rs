@@ -38,7 +38,7 @@ pub fn pending(folder: &Path, now: Option<f64>, max_age_h: f64) -> Vec<PathBuf> 
     found.into_iter().map(|(_, p)| p).collect()
 }
 
-pub fn build_context(files: &[PathBuf]) -> String {
+pub(crate) fn build_context(files: &[PathBuf]) -> String {
     let Some(first) = files.first() else {
         return String::new();
     };

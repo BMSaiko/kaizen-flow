@@ -57,7 +57,7 @@ pub fn log_path() -> Option<PathBuf> {
     Some(base.join("kf").join("slow-commands.jsonl"))
 }
 
-pub fn iso_utc(secs: u64) -> String {
+pub(crate) fn iso_utc(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
     let z = days + 719_468;

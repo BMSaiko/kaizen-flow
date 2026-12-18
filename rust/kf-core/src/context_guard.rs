@@ -35,7 +35,7 @@ const USAGE_FIELDS: [&str; 3] = [
 
 /// Qualquer exceção que o `.py` deixaria subir (e o `main` engole): sem saída, rc 0.
 #[derive(Debug)]
-pub struct Fatal;
+pub(crate) struct Fatal;
 
 impl From<io::Error> for Fatal {
     fn from(_: io::Error) -> Self {
@@ -150,37 +150,7 @@ fn dumps(v: &Value) -> String {
     }
 }
 
-/// `str.splitlines()` do Python.
-fn splitlines(s: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut start = 0;
-    let mut it = s.char_indices().peekable();
-    while let Some((i, c)) = it.next() {
-        if matches!(
-            c,
-            '\n' | '\r'
-                | '\u{b}'
-                | '\u{c}'
-                | '\u{1c}'
-                | '\u{1d}'
-                | '\u{1e}'
-                | '\u{85}'
-                | '\u{2028}'
-                | '\u{2029}'
-        ) {
-            out.push(&s[start..i]);
-            start = i + c.len_utf8();
-            if c == '\r' && matches!(it.peek(), Some((_, '\n'))) {
-                it.next();
-                start += 1;
-            }
-        }
-    }
-    if start < s.len() {
-        out.push(&s[start..]);
-    }
-    out
-}
+use crate::pytext::splitlines;
 
 /// `Path.read_text`: `Ok(None)` se não se lê (OSError), `Err` se não é UTF-8 (o Python levanta).
 fn read_text(path: &str) -> R<Option<String>> {
@@ -240,7 +210,7 @@ fn last_usage(lines: &[Vec<u8>]) -> R<Option<i128>> {
 }
 
 /// Tokens de contexto do último pedido do assistente (input + cache lida + cache escrita).
-pub fn context_tokens(path: &str) -> R<Option<i128>> {
+pub(crate) fn context_tokens(path: &str) -> R<Option<i128>> {
     for size in TAIL_SIZES {
         let Ok((lines, whole)) = tail_lines(path, size) else {
             return Ok(None);
@@ -284,7 +254,7 @@ fn k(n: i128) -> String {
 
 // ---------- marcadores ----------
 
-pub fn marker_path(dir: &Path, session: &str, level: &str) -> PathBuf {
+pub(crate) fn marker_path(dir: &Path, session: &str, level: &str) -> PathBuf {
     let safe: String = session
         .chars()
         .map(|c| {
@@ -342,7 +312,7 @@ fn michi_md(prompt: &str) -> Option<String> {
 }
 
 /// Liga a sessão ao SP quando o prompt é `/michi <caminho>.md` (marcador `<session>.sp`).
-pub fn bind_sp(dir: &Path, session: &str, prompt: &Value) -> R<()> {
+pub(crate) fn bind_sp(dir: &Path, session: &str, prompt: &Value) -> R<()> {
     let Some(prompt) = prompt.as_str() else {
         return Ok(());
     };
@@ -648,7 +618,7 @@ fn stop(
 }
 
 /// Saída do hook (JSON de uma linha, sem `\n`) ou `None`.
-pub fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
+pub(crate) fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
     let obj = payload.as_object().ok_or(Fatal)?;
     let truthy = |key: &str| obj.get(key).filter(|v| py_truthy(v));
     let (Some(session), Some(transcript)) = (truthy("session_id"), truthy("transcript_path"))
@@ -1418,7 +1388,6 @@ mod tests {
         );
         assert_eq!(path_stem("/a/b/meu-sp.md"), "meu-sp");
         assert_eq!(path_stem("a.b.c"), "a.b");
-        assert_eq!(splitlines("a\r\nb\u{b}c\n"), vec!["a", "b", "c"]);
     }
 
     #[test]

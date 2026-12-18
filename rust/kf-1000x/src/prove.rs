@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 #[derive(Deserialize, Debug)]
-pub struct Invariant {
+pub(crate) struct Invariant {
     pub name: String,
     pub package: String,
     pub proptest_file: Option<String>,

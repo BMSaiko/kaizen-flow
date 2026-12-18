@@ -27,7 +27,7 @@ fn segredos() -> &'static Regex {
     })
 }
 
-pub fn e_segredo(caminho: &str) -> bool {
+pub(crate) fn e_segredo(caminho: &str) -> bool {
     segredos().is_match(&caminho.replace('\\', "/"))
 }
 
@@ -152,7 +152,7 @@ fn protegidos(repo: &str) -> Vec<String> {
     kf_config::protected_files(&kf_config::ler(Path::new(repo)))
 }
 
-pub fn e_protegido(caminho: &str, repo: &str) -> bool {
+pub(crate) fn e_protegido(caminho: &str, repo: &str) -> bool {
     rel(caminho, repo).is_some_and(|r| protegidos(repo).contains(&r))
 }
 
@@ -176,7 +176,7 @@ fn dentro(caminho: &str, repo: &str) -> bool {
 
 // ---- gh ----
 
-pub fn ci_verde(repo: &str) -> bool {
+pub(crate) fn ci_verde(repo: &str) -> bool {
     let Ok(mut filho) = Command::new("gh")
         .args(["pr", "checks", "--json", "state"])
         .current_dir(repo)

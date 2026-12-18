@@ -10,7 +10,6 @@
   },
   "cobertura_diff": 85,
   "qualidade": null,
-  "orcamento": null,
   "protected_files": [
     "MEMORY.md",
     "AGENTS.md",

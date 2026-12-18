@@ -21,11 +21,13 @@ Em `fase` e `final`, antes de escrever: `kf sp-metricas --reflect <sp>` e mostra
 No fim de cada fase michi, antes do handoff: `Reflect <fase>: correu mal · patch · onde` ou `Reflect <fase>: sem patch`. Aplicar o patch já ao ficheiro da fase (1 `Edit`), registar no CHANGELOG, sem commit; a linha cita o ficheiro alterado. **Acrescentar a linha ao `## Reflect` do SP** (criar a secção se faltar) para sobreviver ao handoff: `kf sp-handoff --write|--launch` recusa sem ela (`michi-orquestracao.md` §Contexto).
 
 ## `final`
-Consolidação antes da proposta de commit: ler as linhas de `## Reflect`, tratar só gaps transversais e «sem patch» repetidos, responder às 4 perguntas e **classificar cada gap**:
+Consolidação antes da proposta de commit: correr `kf docs-check --changed`; deriva de docs é gap quickfix (aplicar já). Ler as linhas de `## Reflect`, tratar só gaps transversais e «sem patch» repetidos, responder às 4 perguntas e **classificar cada gap**:
 
 - **Crítico**: quebra de gates (testes/CI vermelho), risco de perda de trabalho ou segurança, ou gap repetido em ≥2 SPs Done.
 - **Quickfix**: ≤1 ficheiro, sem testes novos, aplicável em 1 `Edit`.
 - **Ambíguo** (nenhum dos anteriores, ou fronteiras duvidosas): backlog.
+
+Corte reposto: ler `## Cortes` do plano e perguntar «algum corte foi reposto?». Se sim, registar em `## Reflect` do SP `Falha de corte: <item> · reposto em <fase/ficheiro> · SP <slug>` e tratá-lo como gap (repetido ≥2 SPs = crítico).
 
 Routing (sem pergunta de fecho):
 

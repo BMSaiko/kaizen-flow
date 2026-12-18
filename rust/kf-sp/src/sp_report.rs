@@ -49,7 +49,7 @@ pub fn section(text: &str, prefix: &str) -> String {
     body
 }
 
-pub fn difficulties(text: &str) -> Vec<String> {
+pub(crate) fn difficulties(text: &str) -> Vec<String> {
     let line_rx = rx(r"(?i)^(?:[-*]\s*)?Reflect\b[^:\n]*:\s*\S");
     let no_patch = rx(r"(?i)^(?:[-*]\s*)?Reflect\s+[^:]*:\s*sem patch\.?\s*$");
     splitlines(&section(text, "Reflect"))
@@ -72,14 +72,14 @@ fn bullets(lines: &[String], empty: &str) -> String {
     }
 }
 
-pub fn behind_warning(behind: u64, base: &str) -> String {
+pub(crate) fn behind_warning(behind: u64, base: &str) -> String {
     if behind == 0 {
         return String::new();
     }
     format!("AVISO: a worktree está {behind} commit(s) atrás de {base}; o diff pode mostrar remoções que não são deste SP (fazer rebase/merge de {base}).\n")
 }
 
-pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
+pub(crate) fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
     let cmd_rx = rx(r"^\s*-\s*cmd:\s*(.*?)\s*$");
     let key_rx = rx(r"^\s+(cwd|timeout|inputs):\s*(.*?)\s*$");
     let gates_rx = rx(r"^gates:\s*$");
@@ -267,7 +267,7 @@ pub fn common_dir(cwd: &Path) -> Option<PathBuf> {
     (!d.is_empty()).then(|| std::fs::canonicalize(&d).unwrap_or_else(|_| PathBuf::from(d)))
 }
 
-pub fn target_repo(gates: &[GateSpec], vault: &Path) -> Option<PathBuf> {
+pub(crate) fn target_repo(gates: &[GateSpec], vault: &Path) -> Option<PathBuf> {
     let vault_common = common_dir(vault);
     for g in gates {
         let cwd = Path::new(&g.cwd);

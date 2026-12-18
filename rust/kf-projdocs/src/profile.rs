@@ -3,7 +3,7 @@ use serde::Serialize;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Profile {
+pub(crate) struct Profile {
     pub gates: Vec<String>,
     pub rules: Vec<String>,
     pub out_of_scope: Vec<String>,
@@ -83,7 +83,7 @@ fn dedupe(v: Vec<String>) -> Vec<String> {
     out
 }
 
-pub fn extract(root: &Path) -> Profile {
+pub(crate) fn extract(root: &Path) -> Profile {
     let mut gates = Vec::new();
     if let Some(dev) = read(root, "docs/development.md") {
         let sec = section(&dev, "gates");

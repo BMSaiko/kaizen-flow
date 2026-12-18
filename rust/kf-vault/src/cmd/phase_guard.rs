@@ -31,7 +31,7 @@ fn is_code(file: &str) -> bool {
             .any(|c| EXEMPT_SEGMENTS.iter().any(|s| c.as_os_str() == *s))
 }
 
-pub fn decide(phase: &str, file: &str) -> Option<String> {
+pub(crate) fn decide(phase: &str, file: &str) -> Option<String> {
     if BLOCKED_PHASES.contains(&phase) && is_code(file) {
         return Some(format!(
             "phase-guard: phase {phase} does not allow writing code ({file}); \
@@ -89,7 +89,7 @@ pub fn current_phase(cwd: &Path) -> Option<(String, PathBuf)> {
     }
 }
 
-pub fn evaluate(payload: &Json) -> Option<Hit> {
+pub(crate) fn evaluate(payload: &Json) -> Option<Hit> {
     let tool = payload.get("tool_name").and_then(Json::as_str)?;
     if !WRITE_TOOLS.contains(&tool) {
         return None;
@@ -131,7 +131,7 @@ fn log_hit(hit: &Hit, mode: &str, log: &Path) {
     }
 }
 
-pub fn default_log() -> PathBuf {
+pub(crate) fn default_log() -> PathBuf {
     if let Some(path) = std::env::var_os(LOG_VAR) {
         return PathBuf::from(path);
     }
@@ -143,7 +143,7 @@ pub fn handle(mode: &str, text: &str) -> (u8, Option<String>) {
     handle_to(mode, text, &default_log())
 }
 
-pub fn handle_to(mode: &str, text: &str, log: &Path) -> (u8, Option<String>) {
+pub(crate) fn handle_to(mode: &str, text: &str, log: &Path) -> (u8, Option<String>) {
     if mode == "off" {
         return (0, None);
     }

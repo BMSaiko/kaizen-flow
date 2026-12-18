@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::{Component, Path};
 
 /// `repr(float)` do Python (forma mais curta que volta ao mesmo número).
-pub fn pyfloat(f: f64) -> String {
+pub(crate) fn pyfloat(f: f64) -> String {
     let s = format!("{f:e}");
     let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
     let exp: i32 = e.parse().unwrap_or(0);
@@ -132,7 +132,7 @@ pub fn fmt_g(x: f64) -> String {
 }
 
 /// Texto de um caminho como o `str(Path(...))` do Python (sem `.` intermédios, `.` se vazio).
-pub fn pypath(p: &Path) -> String {
+pub(crate) fn pypath(p: &Path) -> String {
     let mut partes: Vec<String> = Vec::new();
     let mut raiz = false;
     for c in p.components() {
@@ -151,36 +151,7 @@ pub fn pypath(p: &Path) -> String {
 }
 
 /// `str.splitlines()` do Python.
-pub fn splitlines(s: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut ini = 0;
-    let mut it = s.char_indices().peekable();
-    while let Some((i, c)) = it.next() {
-        if matches!(
-            c,
-            '\n' | '\r'
-                | '\x0b'
-                | '\x0c'
-                | '\x1c'
-                | '\x1d'
-                | '\x1e'
-                | '\u{85}'
-                | '\u{2028}'
-                | '\u{2029}'
-        ) {
-            out.push(&s[ini..i]);
-            ini = i + c.len_utf8();
-            if c == '\r' && it.peek().is_some_and(|(_, n)| *n == '\n') {
-                it.next();
-                ini += 1;
-            }
-        }
-    }
-    if ini < s.len() {
-        out.push(&s[ini..]);
-    }
-    out
-}
+pub use kf_core::pytext::splitlines;
 
 /// `json.dumps(v, ensure_ascii=False, indent=1)`: floats pelo `repr` do Python, ints crus.
 pub fn dumps_indent1(v: &Value) -> String {

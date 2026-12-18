@@ -11,7 +11,7 @@ const LEGACY_FILE: &str = "sp-loop.json";
 pub const DEFAULT_ID: &str = "default";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Phase {
+pub(crate) enum Phase {
     Running,
     Stopped,
     Complete,
@@ -62,7 +62,7 @@ pub struct State {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Selection {
+pub(crate) enum Selection {
     Slugs(Vec<String>),
     Program(String),
     Count(usize),
@@ -77,7 +77,7 @@ pub enum Next {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct View {
+pub(crate) struct View {
     pub slug: String,
     pub done: bool,
     pub missing: bool,
@@ -146,7 +146,7 @@ pub fn select(sps: &[Sp], selection: &Selection) -> Result<Vec<usize>, String> {
     select_with(sps, selection, &HashSet::new())
 }
 
-pub fn select_with(
+pub(crate) fn select_with(
     sps: &[Sp],
     selection: &Selection,
     others: &HashSet<String>,
@@ -384,11 +384,11 @@ pub fn views(state: &State, sps: &[Sp]) -> Vec<View> {
         .collect()
 }
 
-pub fn done_count(state: &State, sps: &[Sp]) -> i64 {
+pub(crate) fn done_count(state: &State, sps: &[Sp]) -> i64 {
     views(state, sps).iter().filter(|v| v.done).count() as i64
 }
 
-pub fn all_settled(vs: &[View]) -> bool {
+pub(crate) fn all_settled(vs: &[View]) -> bool {
     !vs.is_empty() && vs.iter().all(|v| v.done || v.blocked.is_some())
 }
 
@@ -449,7 +449,7 @@ pub fn next(state: &State, sps: &[Sp]) -> Next {
     next_with(state, sps, &mut |_| true)
 }
 
-pub fn next_with(state: &State, sps: &[Sp], claim: &mut dyn FnMut(&str) -> bool) -> Next {
+pub(crate) fn next_with(state: &State, sps: &[Sp], claim: &mut dyn FnMut(&str) -> bool) -> Next {
     let vs = views(state, sps);
     if !vs.is_empty() && vs.iter().all(|v| v.done) {
         return Next::Complete;
@@ -499,7 +499,7 @@ fn stuck_reason(vs: &[View]) -> String {
     format!("no eligible SP left; {}", parts.join("; "))
 }
 
-pub fn record_failure(
+pub(crate) fn record_failure(
     state: &mut State,
     slug: &str,
     reason: &str,
@@ -535,11 +535,11 @@ pub fn unblock(state: &mut State, slug: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-pub fn add_entries(state: &mut State, sps: &[Sp], slugs: &[String]) -> Result<(), String> {
+pub(crate) fn add_entries(state: &mut State, sps: &[Sp], slugs: &[String]) -> Result<(), String> {
     add_entries_with(state, sps, slugs, &HashSet::new())
 }
 
-pub fn add_entries_with(
+pub(crate) fn add_entries_with(
     state: &mut State,
     sps: &[Sp],
     slugs: &[String],
@@ -581,11 +581,15 @@ pub fn add_entries_with(
 }
 
 #[cfg(test)]
-pub fn settle(state: &mut State, sps: &[Sp]) -> Next {
+pub(crate) fn settle(state: &mut State, sps: &[Sp]) -> Next {
     settle_with(state, sps, &mut |_| true)
 }
 
-pub fn settle_with(state: &mut State, sps: &[Sp], claim: &mut dyn FnMut(&str) -> bool) -> Next {
+pub(crate) fn settle_with(
+    state: &mut State,
+    sps: &[Sp],
+    claim: &mut dyn FnMut(&str) -> bool,
+) -> Next {
     let n = next_with(state, sps, claim);
     if state.phase == Phase::Running {
         match &n {
@@ -603,7 +607,7 @@ pub fn settle_with(state: &mut State, sps: &[Sp], claim: &mut dyn FnMut(&str) ->
     n
 }
 
-pub fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     let mut c = id.chars();
     match c.next() {
         Some(a) if a.is_ascii_lowercase() || a.is_ascii_digit() => {}
@@ -612,7 +616,7 @@ pub fn valid_id(id: &str) -> bool {
     id.len() <= 32 && c.all(|a| a.is_ascii_lowercase() || a.is_ascii_digit() || a == '-')
 }
 
-pub fn loop_key(id: &str) -> String {
+pub(crate) fn loop_key(id: &str) -> String {
     if id == DEFAULT_ID {
         "sp-loop".to_string()
     } else {
@@ -624,7 +628,7 @@ pub fn state_file(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("sp-loop.{id}.json"))
 }
 
-pub fn migrate_legacy(dir: &Path) -> Result<(), String> {
+pub(crate) fn migrate_legacy(dir: &Path) -> Result<(), String> {
     let legacy = dir.join(LEGACY_FILE);
     let target = state_file(dir, DEFAULT_ID);
     if legacy.exists() && !target.exists() {
@@ -634,7 +638,7 @@ pub fn migrate_legacy(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub fn list_ids(dir: &Path) -> Vec<String> {
+pub(crate) fn list_ids(dir: &Path) -> Vec<String> {
     let _ = migrate_legacy(dir);
     let Ok(rd) = fs::read_dir(dir) else {
         return Vec::new();
@@ -677,7 +681,7 @@ pub fn to_json(state: &State) -> Value {
     })
 }
 
-pub fn from_json(v: &Value) -> Result<State, String> {
+pub(crate) fn from_json(v: &Value) -> Result<State, String> {
     let obj = v.as_object().ok_or("state is not an object")?;
     let phase = obj
         .get("phase")
@@ -747,7 +751,7 @@ pub fn save(dir: &Path, id: &str, state: &State) -> Result<(), String> {
     fs::rename(&tmp, &path).map_err(|e| format!("cannot replace {}: {e}", path.display()))
 }
 
-pub fn render_status(state: &State, sps: &[Sp]) -> String {
+pub(crate) fn render_status(state: &State, sps: &[Sp]) -> String {
     let vs = views(state, sps);
     let done = vs.iter().filter(|v| v.done).count();
     let mut out = String::new();

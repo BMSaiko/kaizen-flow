@@ -150,14 +150,14 @@ pub fn find(name: &str) -> Option<&'static Entry> {
     TABLE.iter().find(|x| x.name == name)
 }
 
-pub fn command_help(entry: &Entry) -> String {
+pub(crate) fn command_help(entry: &Entry) -> String {
     format!(
         "{}\n\nusage: {}\n\nhelp: kf {} --help | -h\n",
         entry.summary, entry.usage, entry.name
     )
 }
 
-pub fn overview() -> String {
+pub(crate) fn overview() -> String {
     let mut out = String::from("usage: kf <command> [args]\n       kf <command> --help\n");
     for g in GROUPS {
         out.push_str(&format!("\n{g}:\n"));
@@ -168,11 +168,11 @@ pub fn overview() -> String {
     out
 }
 
-pub fn wants_help(args: &[String]) -> bool {
+pub(crate) fn wants_help(args: &[String]) -> bool {
     matches!(args.get(1).map(String::as_str), Some("--help" | "-h"))
 }
 
-pub fn wants_overview(args: &[String]) -> bool {
+pub(crate) fn wants_overview(args: &[String]) -> bool {
     matches!(
         args.first().map(String::as_str),
         Some("--help" | "-h" | "help")

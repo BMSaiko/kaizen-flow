@@ -18,4 +18,4 @@ function status(target) {
   return dispatchRust("sp-list", ["--all", "--root", dir], process.env, dir);
 }
 
-module.exports = { status, INSTALADO };
+module.exports = { status };

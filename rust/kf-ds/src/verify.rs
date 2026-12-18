@@ -42,7 +42,7 @@ fn ler_u32(b: &[u8]) -> u32 {
 /// `(largura, altura, bytes por pixel, linhas desfiltradas)` de um PNG 8-bit sem interlace.
 type Linhas = Vec<Vec<u8>>;
 
-pub fn decodificar(dados: &[u8]) -> Result<(u32, u32, u32, Linhas), String> {
+pub(crate) fn decodificar(dados: &[u8]) -> Result<(u32, u32, u32, Linhas), String> {
     if !dados.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Err("não é PNG".into());
     }
@@ -136,7 +136,7 @@ pub fn decodificar(dados: &[u8]) -> Result<(u32, u32, u32, Linhas), String> {
 }
 
 /// Fração de pixels diferentes entre dois PNG (1.0 se os tamanhos diferem).
-pub fn diff_png(a: &[u8], b: &[u8], tolerancia: u8) -> Result<f64, String> {
+pub(crate) fn diff_png(a: &[u8], b: &[u8], tolerancia: u8) -> Result<f64, String> {
     if a == b {
         return Ok(0.0);
     }
@@ -187,7 +187,7 @@ fn texto_sem_bom(b: &[u8]) -> Option<&str> {
     Some(s.strip_prefix('\u{feff}').unwrap_or(s))
 }
 
-pub fn carregar_config(repo: &Path) -> Option<Value> {
+pub(crate) fn carregar_config(repo: &Path) -> Option<Value> {
     let bytes = std::fs::read(repo.join("kaizen.config.json")).ok()?;
     let cfg: Value = serde_json::from_str(texto_sem_bom(&bytes)?).ok()?;
     let d = cfg.get("design")?.as_object()?;
@@ -207,7 +207,7 @@ pub fn carregar_config(repo: &Path) -> Option<Value> {
 }
 
 /// 3 breakpoints `{nome: largura px}`: `design.breakpoints`, senão sm/md/xl de `design/tokens.json`, senão fallback.
-pub fn breakpoints(repo: &Path, cfg: &Value) -> Vec<(String, i64)> {
+pub(crate) fn breakpoints(repo: &Path, cfg: &Value) -> Vec<(String, i64)> {
     if let Some(bp) = cfg.get("breakpoints").and_then(|b| b.as_object()) {
         if !bp.is_empty() {
             return bp
@@ -270,7 +270,7 @@ pub fn breakpoints(repo: &Path, cfg: &Value) -> Vec<(String, i64)> {
 }
 
 /// URL local alcançável (GET HTTP/1.0 com prazo de 2 s; qualquer resposta < 400 conta).
-pub fn no_ar(url: &str) -> bool {
+pub(crate) fn no_ar(url: &str) -> bool {
     let Some(resto) = url.strip_prefix("http://") else {
         return false;
     };
@@ -427,7 +427,12 @@ fn ultimo_200(s: &str) -> String {
 }
 
 /// Corre o driver Node/Playwright do projeto-alvo; `{violacoes, screenshots}` ou `{semBrowser, motivo}`.
-pub fn executar_browser(cfg: &Value, repo: &Path, destino: &Path, bps: &[(String, i64)]) -> Value {
+pub(crate) fn executar_browser(
+    cfg: &Value,
+    repo: &Path,
+    destino: &Path,
+    bps: &[(String, i64)],
+) -> Value {
     let Some(node) = which("node") else {
         return json!({"semBrowser": true, "motivo": "node não encontrado"});
     };
@@ -528,7 +533,7 @@ fn parar_proc(mut proc: Option<Child>) {
 }
 
 /// `[(rota, score)]` do orçamento Lighthouse; avisos devolvidos para stderr.
-pub fn lighthouse(cfg: &Value) -> (Vec<(String, f64)>, Vec<String>) {
+pub(crate) fn lighthouse(cfg: &Value) -> (Vec<(String, f64)>, Vec<String>) {
     let Some(lh) = cfg.get("lighthouse").and_then(|l| l.as_object()) else {
         return (Vec::new(), Vec::new());
     };

@@ -1,4 +1,6 @@
-use std::collections::{BTreeSet, HashMap};
+#[cfg(test)]
+use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::io::Read;
 use std::process::Command;
 use std::sync::{Mutex, OnceLock};
@@ -20,7 +22,7 @@ fn cache() -> &'static Mutex<HashMap<Vec<String>, Output>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub fn system_runner(argv: &[String]) -> std::io::Result<Output> {
+pub(crate) fn system_runner(argv: &[String]) -> std::io::Result<Output> {
     let out = Command::new(&argv[0]).args(&argv[1..]).output()?;
     Ok(Output {
         code: out.status.code().unwrap_or(-1),
@@ -29,7 +31,7 @@ pub fn system_runner(argv: &[String]) -> std::io::Result<Output> {
     })
 }
 
-pub fn push_timeout(argv: &[String]) -> u64 {
+pub(crate) fn push_timeout(argv: &[String]) -> u64 {
     if argv.get(3).map(|s| s.as_str()) == Some("push") {
         PUSH_TIMEOUT_SECS
     } else {
@@ -55,7 +57,7 @@ fn kill_tree(child: &mut std::process::Child) {
     let _ = child.wait();
 }
 
-pub fn system_runner_timeout(argv: &[String], secs: u64) -> std::io::Result<Output> {
+pub(crate) fn system_runner_timeout(argv: &[String], secs: u64) -> std::io::Result<Output> {
     let mut command = Command::new(&argv[0]);
     command
         .args(&argv[1..])
@@ -112,11 +114,11 @@ pub fn system_runner_timeout(argv: &[String], secs: u64) -> std::io::Result<Outp
     })
 }
 
-pub fn system_runner_timed(argv: &[String]) -> std::io::Result<Output> {
+pub(crate) fn system_runner_timed(argv: &[String]) -> std::io::Result<Output> {
     system_runner_timeout(argv, push_timeout(argv))
 }
 
-pub fn changed_under(repo: &str, prefixes: &[String], runner: Runner) -> Vec<String> {
+pub(crate) fn changed_under(repo: &str, prefixes: &[String], runner: Runner) -> Vec<String> {
     let mut args: Vec<&str> = vec!["status", "--porcelain", "-uall", "--"];
     args.extend(prefixes.iter().map(|p| p.as_str()));
     match run_with(repo, &args, runner, false) {
@@ -154,7 +156,7 @@ fn resumo(o: &Output) -> String {
     texto.trim().chars().take(200).collect()
 }
 
-pub fn auto_commit(repo: &str, paths: &[String], message: &str, runner: Runner) -> String {
+pub(crate) fn auto_commit(repo: &str, paths: &[String], message: &str, runner: Runner) -> String {
     if paths.is_empty() {
         return String::new();
     }
@@ -257,7 +259,8 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
     }
 }
 
-pub fn invalidate() {
+#[cfg(test)]
+pub(crate) fn invalidate() {
     cache().lock().unwrap().clear();
 }
 
@@ -308,7 +311,12 @@ pub fn changed_files(repo: &str, runner: Runner) -> Vec<String> {
     }
 }
 
-pub fn files_in_head(dir: &str, runner: Runner, use_cache: bool) -> Option<BTreeSet<String>> {
+#[cfg(test)]
+pub(crate) fn files_in_head(
+    dir: &str,
+    runner: Runner,
+    use_cache: bool,
+) -> Option<BTreeSet<String>> {
     let out = run_with(
         dir,
         &["ls-tree", "--name-only", "HEAD", "./"],
@@ -336,7 +344,8 @@ pub fn behind(repo: &str, reference: &str, runner: Runner) -> u64 {
     }
 }
 
-pub fn files_in(repo: &str, reference: &str, runner: Runner) -> Vec<String> {
+#[cfg(test)]
+pub(crate) fn files_in(repo: &str, reference: &str, runner: Runner) -> Vec<String> {
     match run_with(
         repo,
         &["ls-tree", "-r", "--name-only", reference],
@@ -352,6 +361,7 @@ pub fn files_in(repo: &str, reference: &str, runner: Runner) -> Vec<String> {
 mod tests {
     use super::*;
     use std::cell::RefCell;
+    use std::collections::BTreeSet;
 
     type Calls = std::rc::Rc<RefCell<Vec<Vec<String>>>>;
 

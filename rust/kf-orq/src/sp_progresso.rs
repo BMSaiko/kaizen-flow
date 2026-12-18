@@ -1,5 +1,5 @@
 use crate::sp_move::{current_agent, sync_program_ready};
-use kf_engine::splitlines_keep;
+use kf_core::pytext::splitlines_keep;
 use kf_sp::encadeamento::civil_de_dias;
 use kf_sp::frontmatter;
 use kf_sp::pytext::repr_laxo;
@@ -339,7 +339,7 @@ pub fn current_phase(text: &str, extra: &str) -> Option<String> {
     None
 }
 
-pub fn has_reflect(text: &str, phase: &str) -> bool {
+pub(crate) fn has_reflect(text: &str, phase: &str) -> bool {
     let re = rx(&format!(
         r"(?im)^\s*(?:[-*]\s*)?reflect\s+{}\s*:\s*\S",
         regex::escape(phase)

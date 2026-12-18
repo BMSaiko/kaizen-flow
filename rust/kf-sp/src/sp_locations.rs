@@ -4,12 +4,12 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 #[derive(Clone, Debug)]
-pub struct Location {
+pub(crate) struct Location {
     pub sp: Sp,
     pub origin: String,
 }
 
-pub fn repo_toplevel(root: &Path) -> Option<PathBuf> {
+pub(crate) fn repo_toplevel(root: &Path) -> Option<PathBuf> {
     let out = std::process::Command::new("git")
         .arg("-C")
         .arg(root)
@@ -23,7 +23,7 @@ pub fn repo_toplevel(root: &Path) -> Option<PathBuf> {
     (!s.is_empty()).then(|| PathBuf::from(s))
 }
 
-pub fn agent_worktree_roots(root: &Path) -> Vec<(PathBuf, String)> {
+pub(crate) fn agent_worktree_roots(root: &Path) -> Vec<(PathBuf, String)> {
     let Some(repo) = repo_toplevel(root) else {
         return Vec::new();
     };
@@ -76,7 +76,7 @@ fn rank(origin: &str, slug: &str) -> u8 {
     }
 }
 
-pub fn find_sp(root: &Path, slug: &str) -> (Vec<Location>, Vec<String>) {
+pub(crate) fn find_sp(root: &Path, slug: &str) -> (Vec<Location>, Vec<String>) {
     let mut found: Vec<Location> = Vec::new();
     let mut avisos = String::new();
     for sp in collect(root, true, &mut avisos)
@@ -123,7 +123,7 @@ pub fn find_sp(root: &Path, slug: &str) -> (Vec<Location>, Vec<String>) {
     (found, warnings)
 }
 
-pub fn list_all(root: &Path, avisos: &mut String) -> Vec<Sp> {
+pub(crate) fn list_all(root: &Path, avisos: &mut String) -> Vec<Sp> {
     let mut warned: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut sps = collect(root, true, avisos);
     let mut index: std::collections::HashMap<String, usize> = sps

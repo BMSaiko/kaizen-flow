@@ -15,14 +15,14 @@ pub struct Row {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Table {
+pub(crate) struct Table {
     pub header_line: usize,
     pub header: Vec<String>,
     pub rows: Vec<Row>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RowIssue {
+pub(crate) struct RowIssue {
     pub line: usize,
     pub kind: IssueKind,
     pub evidence: String,
@@ -30,7 +30,7 @@ pub struct RowIssue {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IssueKind {
+pub(crate) enum IssueKind {
     Invalid,
     Drift,
 }
@@ -52,7 +52,7 @@ fn is_separator(cells: &[String]) -> bool {
         })
 }
 
-pub fn parse(text: &str) -> Option<Table> {
+pub(crate) fn parse(text: &str) -> Option<Table> {
     let lines: Vec<&str> = text.lines().collect();
     let mut in_fence = false;
     let mut i = 0;
@@ -118,7 +118,7 @@ pub fn paths(cell: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn validate(table: &Table, exists: &dyn Fn(&str) -> bool) -> Vec<RowIssue> {
+pub(crate) fn validate(table: &Table, exists: &dyn Fn(&str) -> bool) -> Vec<RowIssue> {
     let width = table.header.len();
     let mut out = Vec::new();
     for row in &table.rows {

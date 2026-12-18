@@ -16,7 +16,7 @@ pub fn run(argv: &[&str], cwd: Option<&str>, timeout: Duration) -> Result<Saida,
 }
 
 /// Como `run`, com variáveis de ambiente extra (`env`) e texto para o `stdin` (`input`).
-pub fn run_ex(
+pub(crate) fn run_ex(
     argv: &[&str],
     cwd: Option<&str>,
     env: &[(String, String)],
@@ -27,7 +27,7 @@ pub fn run_ex(
 }
 
 /// Como `run_ex`, tirando também as variáveis de ambiente de `env_remove` ao filho.
-pub fn run_full(
+pub(crate) fn run_full(
     argv: &[&str],
     cwd: Option<&str>,
     env: &[(String, String)],

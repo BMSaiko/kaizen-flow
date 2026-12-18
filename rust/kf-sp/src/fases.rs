@@ -42,7 +42,7 @@ pub fn michi_de_texto(text: &str) -> String {
     "default".to_string()
 }
 
-pub fn normalise_phase(phase: &str) -> String {
+pub(crate) fn normalise_phase(phase: &str) -> String {
     let lower = phase.to_lowercase();
     if CANONICAL.contains(&lower.as_str()) {
         lower
@@ -51,7 +51,7 @@ pub fn normalise_phase(phase: &str) -> String {
     }
 }
 
-pub fn michi_do_sp(slug: &str) -> String {
+pub(crate) fn michi_do_sp(slug: &str) -> String {
     let sps = crate::sp_resolve::central_sps();
     let sp = sps.iter().find(|s| s.slug == slug);
     match sp {
@@ -69,7 +69,7 @@ pub fn michi_do_sp(slug: &str) -> String {
     }
 }
 
-pub fn michi_em_arquivo(path: &Path) -> String {
+pub(crate) fn michi_em_arquivo(path: &Path) -> String {
     match std::fs::read_to_string(path) {
         Ok(t) => michi_de_texto(&t),
         Err(e) => {
@@ -140,10 +140,6 @@ pub fn journals_para(root: &Path, extra: Option<&Path>, slug: &str) -> Vec<PathB
         .collect()
 }
 
-pub fn journal_para(root: &Path, extra: Option<&Path>, slug: &str) -> Option<PathBuf> {
-    journals_para(root, extra, slug).into_iter().next()
-}
-
 fn eventos_de_journal(journal: &Path) -> Vec<Event> {
     if !journal.exists() {
         return Vec::new();
@@ -151,7 +147,7 @@ fn eventos_de_journal(journal: &Path) -> Vec<Event> {
     sp_journal::read_journal(journal).map_or(Vec::new(), |(e, _)| e)
 }
 
-pub fn missing_em_journal(journal: &Path, michi: &str) -> Vec<String> {
+pub(crate) fn missing_em_journal(journal: &Path, michi: &str) -> Vec<String> {
     missing_em_journals(&[journal.to_path_buf()], michi)
 }
 

@@ -1,17 +1,20 @@
 use crate::pytext::{splitlines, strip};
-use chrono::{Duration, Local, NaiveDateTime, TimeZone, Timelike};
+#[cfg(test)]
+use chrono::{Duration, TimeZone};
+use chrono::{Local, NaiveDateTime, Timelike};
 use regex::Regex;
+#[cfg(test)]
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 pub const LABELS: [&str; 4] = ["O quê", "Porquê", "Estado guardado", "Próximo"];
-pub const EC_UNEXPECTED: &str = "EC-009";
 pub const EC_QUOTA: &str = "EC-016";
 pub const EC_NETWORK: &str = "EC-014";
 pub const EC_SESSION: &str = "EC-056";
-pub const ECS_USED: [&str; 4] = [EC_UNEXPECTED, EC_QUOTA, EC_NETWORK, EC_SESSION];
 pub const RESUME_MINUTES: i64 = 30;
+#[cfg(test)]
 const TAIL: usize = 40;
+#[cfg(test)]
 const DETAIL_MAX: usize = 160;
 
 fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
@@ -28,7 +31,7 @@ fn ec_any() -> &'static Regex {
     re(&C, r"\bEC-\d{3}\b")
 }
 
-pub fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     strip(&splitlines(text).join(" ")).to_string()
 }
 
@@ -96,7 +99,7 @@ pub fn read(text: &str) -> Option<Erro> {
     Erro::new(&head[1], &parts[0], &parts[1], &parts[2], &parts[3]).ok()
 }
 
-pub fn ecs_in(text: &str) -> Vec<String> {
+pub(crate) fn ecs_in(text: &str) -> Vec<String> {
     let mut seen: Vec<String> = Vec::new();
     for m in ec_any().find_iter(text) {
         if !seen.iter().any(|s| s == m.as_str()) {
@@ -106,7 +109,8 @@ pub fn ecs_in(text: &str) -> Vec<String> {
     seen
 }
 
-pub fn catalog_path(env_catalog: Option<&str>, repo_root: Option<&Path>) -> Option<PathBuf> {
+#[cfg(test)]
+pub(crate) fn catalog_path(env_catalog: Option<&str>, repo_root: Option<&Path>) -> Option<PathBuf> {
     if let Some(env) = env_catalog.filter(|e| !e.is_empty()) {
         let p = PathBuf::from(env);
         if p.is_file() {
@@ -117,7 +121,8 @@ pub fn catalog_path(env_catalog: Option<&str>, repo_root: Option<&Path>) -> Opti
     p.is_file().then_some(p)
 }
 
-pub fn catalog_ecs(path: Option<&Path>) -> std::collections::BTreeSet<String> {
+#[cfg(test)]
+pub(crate) fn catalog_ecs(path: Option<&Path>) -> std::collections::BTreeSet<String> {
     let mut out = std::collections::BTreeSet::new();
     let Some(path) = path else { return out };
     let Ok(raw) = std::fs::read_to_string(path) else {
@@ -136,6 +141,7 @@ pub fn catalog_ecs(path: Option<&Path>) -> std::collections::BTreeSet<String> {
     out
 }
 
+#[cfg(test)]
 fn quota_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     re(
@@ -148,6 +154,7 @@ fn quota_re() -> &'static Regex {
     )
 }
 
+#[cfg(test)]
 fn session_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     re(
@@ -159,6 +166,7 @@ fn session_re() -> &'static Regex {
     )
 }
 
+#[cfg(test)]
 fn network_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     re(
@@ -170,11 +178,13 @@ fn network_re() -> &'static Regex {
     )
 }
 
+#[cfg(test)]
 fn epoch_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     re(&C, r"(?i)limit reached\|(\d{9,11})")
 }
 
+#[cfg(test)]
 fn clock_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     re(
@@ -183,6 +193,7 @@ fn clock_re() -> &'static Regex {
     )
 }
 
+#[cfg(test)]
 fn duration_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     re(
@@ -191,6 +202,7 @@ fn duration_re() -> &'static Regex {
     )
 }
 
+#[cfg(test)]
 fn unit_re() -> &'static Regex {
     static C: OnceLock<Regex> = OnceLock::new();
     re(
@@ -199,6 +211,7 @@ fn unit_re() -> &'static Regex {
     )
 }
 
+#[cfg(test)]
 fn interval(interval_min: Option<i64>, env: Option<&str>) -> i64 {
     if let Some(v) = interval_min {
         return v;
@@ -219,14 +232,20 @@ pub fn iso(dt: NaiveDateTime) -> String {
         .to_string()
 }
 
-pub fn now_local() -> NaiveDateTime {
+pub(crate) fn now_local() -> NaiveDateTime {
     Local::now().naive_local()
 }
 
-pub fn default_resume(now: NaiveDateTime, interval_min: Option<i64>, env: Option<&str>) -> String {
+#[cfg(test)]
+pub(crate) fn default_resume(
+    now: NaiveDateTime,
+    interval_min: Option<i64>,
+    env: Option<&str>,
+) -> String {
     iso(now + Duration::minutes(interval(interval_min, env)))
 }
 
+#[cfg(test)]
 fn time_epoch(text: &str) -> Option<NaiveDateTime> {
     let caps = epoch_re().captures(text)?;
     let secs: i64 = caps[1].parse().ok()?;
@@ -236,6 +255,7 @@ fn time_epoch(text: &str) -> Option<NaiveDateTime> {
         .map(|d| d.naive_local())
 }
 
+#[cfg(test)]
 fn time_duration(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     let caps = duration_re().captures(text)?;
     let mut total = Duration::zero();
@@ -257,6 +277,7 @@ fn time_duration(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     (!total.is_zero()).then(|| now + total)
 }
 
+#[cfg(test)]
 fn time_clock(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     let caps = clock_re().captures(text)?;
     let mut h: u32 = caps[1].parse().ok()?;
@@ -281,6 +302,7 @@ fn time_clock(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     None
 }
 
+#[cfg(test)]
 fn time_in_text(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
     time_epoch(text)
         .or_else(|| time_duration(text, now))
@@ -288,13 +310,15 @@ fn time_in_text(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Failure {
+#[cfg(test)]
+pub(crate) struct Failure {
     pub ec: &'static str,
     pub reason: String,
     pub resume_at: Option<String>,
 }
 
-pub fn classify_failure(
+#[cfg(test)]
+pub(crate) fn classify_failure(
     text: &str,
     now: NaiveDateTime,
     interval_min: Option<i64>,
@@ -349,7 +373,7 @@ pub fn classify_failure(
     None
 }
 
-pub fn parse_iso(raw: &str) -> Option<NaiveDateTime> {
+pub(crate) fn parse_iso(raw: &str) -> Option<NaiveDateTime> {
     let raw = strip(raw);
     for fmt in [
         "%Y-%m-%dT%H:%M:%S%.f",
@@ -366,7 +390,7 @@ pub fn parse_iso(raw: &str) -> Option<NaiveDateTime> {
         .and_then(|d| d.and_hms_opt(0, 0, 0))
 }
 
-pub fn already_passed(resume_at: Option<&str>, now: NaiveDateTime) -> bool {
+pub(crate) fn already_passed(resume_at: Option<&str>, now: NaiveDateTime) -> bool {
     match resume_at.filter(|r| !r.is_empty()) {
         None => true,
         Some(raw) => parse_iso(raw).is_none_or(|d| d <= now),

@@ -30,30 +30,6 @@ pub fn ler_tabela(texto: &str) -> BTreeMap<String, (String, String)> {
 }
 
 /// Nomes de `*.py` do directório (glob não-recursivo, como o `.py`).
-pub fn scripts_nao_teste(scripts_dir: &Path) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    if let Ok(rd) = std::fs::read_dir(scripts_dir) {
-        for entrada in rd.flatten() {
-            let nome = entrada.file_name().to_string_lossy().to_string();
-            if nome.ends_with(".py") && !nome.starts_with("test_") {
-                out.insert(nome);
-            }
-        }
-    }
-    out
-}
-
-/// Uma entrada por linha não-vazia sem `#` (como `ler_legado`/`ler_portado` do `.py`).
-pub fn ler_lista(texto: &str) -> BTreeSet<String> {
-    texto
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(str::to_string)
-        .collect()
-}
-
-/// Lista ordenada (mantém a ordem do ficheiro) para `python_portado.txt`.
 pub fn ler_lista_ord(texto: &str) -> Vec<String> {
     texto
         .lines()

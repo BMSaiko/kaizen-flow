@@ -29,7 +29,7 @@ fn display(v: Option<&Value>) -> Option<String> {
     }
 }
 
-pub fn config_backend(repo: &Path) -> String {
+pub(crate) fn config_backend(repo: &Path) -> String {
     kf_config::painel_backend(&kf_config::ler(repo))
 }
 

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 const MAX_LEN: usize = 40;
 
-pub fn sanitize(text: &str) -> String {
+pub(crate) fn sanitize(text: &str) -> String {
     let lower = text.to_lowercase().replace(".md", "");
     let mut slug = String::new();
     let mut pending = false;
@@ -39,7 +39,7 @@ fn strip_trailing_date(slug: &str) -> String {
     slug.to_string()
 }
 
-pub fn title_argv(backend: &str, pane: &str, title: &str) -> Vec<String> {
+pub(crate) fn title_argv(backend: &str, pane: &str, title: &str) -> Vec<String> {
     let v: Vec<&str> = match backend {
         "wezterm" => vec![
             "wezterm",
@@ -56,7 +56,7 @@ pub fn title_argv(backend: &str, pane: &str, title: &str) -> Vec<String> {
     v.into_iter().map(String::from).collect()
 }
 
-pub fn set_title(
+pub(crate) fn set_title(
     slug: &str,
     pane: Option<&str>,
     env: &dyn Fn(&str) -> Option<String>,

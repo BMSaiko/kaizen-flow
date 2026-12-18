@@ -13,7 +13,7 @@ pub fn expected() -> Option<String> {
         .map(str::to_string)
 }
 
-pub fn decide(
+pub(crate) fn decide(
     session: &str,
     expected_id: Option<&str>,
     context: bool,
@@ -98,13 +98,13 @@ fn parse_decide(args: &[String]) -> Result<Decide, String> {
     Ok(d)
 }
 
-pub struct GoResult {
+pub(crate) struct GoResult {
     pub ok: bool,
     pub pane: Option<String>,
     pub error: Option<String>,
 }
 
-pub fn go<P: handoff_spawn::Ports>(
+pub(crate) fn go<P: handoff_spawn::Ports>(
     p: &mut P,
     slug: &str,
     origin: Option<&str>,
@@ -305,7 +305,7 @@ mod tests {
         fn herdr_launch(&mut self, _p: &str, _c: &str, _cl: &[String]) -> Result<(), String> {
             Ok(())
         }
-        fn herdr_prompt(&mut self, p: &str, t: &str) -> Result<(), crate::herdr_ops::HerdrError> {
+        fn herdr_prompt(&mut self, p: &str, t: &str) -> Result<(), kf_orq::herdr::HerdrErro> {
             self.calls.push(format!("prompt {p} {t}"));
             Ok(())
         }

@@ -144,7 +144,7 @@ pub fn registar(
     Ok(Some(dest))
 }
 
-pub fn custos_anteriores(table_text: &str, slug: &str) -> Vec<f64> {
+pub(crate) fn custos_anteriores(table_text: &str, slug: &str) -> Vec<f64> {
     let mut out = vec![];
     for row in splitlines(table_text) {
         let cells: Vec<String> = strip(row)
@@ -166,7 +166,7 @@ pub fn custos_anteriores(table_text: &str, slug: &str) -> Vec<f64> {
     out
 }
 
-pub fn mediana(mut valores: Vec<f64>) -> Option<f64> {
+pub(crate) fn mediana(mut valores: Vec<f64>) -> Option<f64> {
     if valores.is_empty() {
         return None;
     }
@@ -179,7 +179,7 @@ pub fn mediana(mut valores: Vec<f64>) -> Option<f64> {
     })
 }
 
-pub fn linhas_reflect(slug: &str, cost: Option<f64>, prev: &[f64]) -> Vec<String> {
+pub(crate) fn linhas_reflect(slug: &str, cost: Option<f64>, prev: &[f64]) -> Vec<String> {
     let cost = cost.filter(|c| *c != 0.0);
     let mediana = mediana(prev.to_vec());
     let mediana = mediana.filter(|m| *m != 0.0);

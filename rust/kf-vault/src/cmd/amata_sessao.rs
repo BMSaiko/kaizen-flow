@@ -112,7 +112,7 @@ fn next_n(folder: &Path) -> u64 {
     max + 1
 }
 
-pub fn obsidian_uri(relative: &str) -> String {
+pub(crate) fn obsidian_uri(relative: &str) -> String {
     let stem = relative
         .strip_suffix(".md")
         .unwrap_or(relative)

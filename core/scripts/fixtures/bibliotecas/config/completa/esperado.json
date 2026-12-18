@@ -22,11 +22,6 @@
       "review"
     ]
   },
-  "orcamento": {
-    "spUsd": 5.0,
-    "diaUsd": null,
-    "falhasSeguidas": 2
-  },
   "protected_files": [
     "A.md",
     "B/C.md"

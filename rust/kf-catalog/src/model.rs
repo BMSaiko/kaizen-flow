@@ -8,7 +8,7 @@ pub const NOT_COVERED: &str = "por cobrir";
 pub const EC_FIELDS: [&str; 6] = ["id", "categoria", "gatilho", "esperado", "filho", "teste"];
 pub const UC_FIELDS: [&str; 6] = ["id", "objetivo", "comando", "resultado", "filho", "teste"];
 
-pub fn disp(v: &Value) -> String {
+pub(crate) fn disp(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         other => other.to_string(),
@@ -30,7 +30,7 @@ fn filled(v: Option<&Value>) -> bool {
     matches!(v, Some(Value::String(s)) if !s.trim().is_empty())
 }
 
-pub fn split_ref(reference: &Value) -> Option<(String, String)> {
+pub(crate) fn split_ref(reference: &Value) -> Option<(String, String)> {
     let text = reference.as_str()?;
     if !text.contains("::") {
         return None;
@@ -316,7 +316,7 @@ pub fn problems(cat: &Value, root: &Path) -> Vec<String> {
     out
 }
 
-pub fn fraction(covered: usize, total: usize) -> f64 {
+pub(crate) fn fraction(covered: usize, total: usize) -> f64 {
     if total == 0 {
         0.0
     } else {

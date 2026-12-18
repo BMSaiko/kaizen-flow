@@ -417,7 +417,7 @@ fn orfaos(root: &Path, vistos: &HashSet<String>, sbwt: &HashMap<String, String>)
     }))
 }
 
-pub fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<Linha>> {
+pub(crate) fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<Linha>> {
     let root = main_root(repo)?;
     let sps_root = sps(&root);
     let sbwt = sbwt_map(&root);

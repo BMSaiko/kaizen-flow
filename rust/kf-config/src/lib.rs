@@ -14,7 +14,6 @@ pub const HOOKS_NAME: &str = "kaizen-hooks.json";
 pub const DEFAULT_USER: &str = "user";
 pub const PAINEL_BACKENDS: [&str; 5] = ["auto", "wezterm", "tmux", "herdr", "background"];
 pub const COBERTURA_DIFF_DEFEITO: i64 = 85;
-pub const FALHAS_SEGUIDAS_DEFEITO: i64 = 3;
 pub const PROTEGIDOS_DEFEITO: [&str; 5] = [
     "MEMORY.md",
     "AGENTS.md",
@@ -88,7 +87,7 @@ fn strip(s: &str) -> &str {
     s.trim()
 }
 
-pub fn user_name(c: &Map<String, Value>) -> String {
+pub(crate) fn user_name(c: &Map<String, Value>) -> String {
     match c.get("userName").and_then(Value::as_str) {
         Some(s) if !strip(s).is_empty() => s.to_string(),
         _ => DEFAULT_USER.to_string(),
@@ -193,22 +192,6 @@ pub fn qualidade(c: &Map<String, Value>) -> Value {
         None => FASES_PERFIL.to_vec(),
     };
     json!({"bloqueantes": bloq, "consultivos": consultivos, "fases": fases})
-}
-
-pub fn orcamento(c: &Map<String, Value>) -> Value {
-    let Some(o) = c.get("orcamento").and_then(Value::as_object) else {
-        return Value::Null;
-    };
-    let usd = |k: &str| {
-        numero(o.get(k))
-            .filter(|x| *x > 0.0)
-            .map(Value::from)
-            .unwrap_or(Value::Null)
-    };
-    let f = inteiro(o.get("falhasSeguidas"))
-        .filter(|n| *n >= 1)
-        .unwrap_or(FALHAS_SEGUIDAS_DEFEITO);
-    json!({"spUsd": usd("spUsd"), "diaUsd": usd("diaUsd"), "falhasSeguidas": f})
 }
 
 pub fn protected_files(c: &Map<String, Value>) -> Vec<String> {
@@ -418,7 +401,7 @@ pub fn all(repo: &Path) -> Value {
         "v": VERSAO,
         "sp_root": sp_root(&c), "docs_root": docs_root(&c), "user_name": user_name(&c),
         "painel_backend": painel_backend(&c), "herdr": herdr(&c), "cobertura_diff": cobertura_diff(&c),
-        "qualidade": qualidade(&c), "orcamento": orcamento(&c), "protected_files": protected_files(&c),
+        "qualidade": qualidade(&c), "protected_files": protected_files(&c),
         "hooks": hooks(repo),
         "destino": por(&|p| json!(destino(&c, p)), &PROJETOS_ALL),
         "autorizacoes": por(&|p| autorizacoes(&c, p), &PROJETOS_ALL),
@@ -501,7 +484,6 @@ fn valor_de(repo: &Path, leitor: &str, project: &str, ramo: &str) -> Option<Valu
         "herdr" => herdr(&c),
         "cobertura_diff" => cobertura_diff(&c),
         "qualidade" => qualidade(&c),
-        "orcamento" => orcamento(&c),
         "protected_files" => json!(protected_files(&c)),
         "hooks" => json!(hooks(repo)),
         "destino" => json!(destino(&c, project)),
@@ -603,7 +585,6 @@ mod tests {
         );
         assert_eq!(cobertura_diff(&c), json!(85));
         assert_eq!(qualidade(&c), Value::Null);
-        assert_eq!(orcamento(&c), Value::Null);
         assert_eq!(protected_files(&c).len(), 5);
         assert_eq!(desenvolvimento(&c), Value::Null);
         assert_eq!(destino(&c, "x"), "vault");
@@ -615,12 +596,11 @@ mod tests {
     #[test]
     fn tipos_errados_caem_no_defeito() {
         let c = mapa(
-            json!({"spRoot": 5, "herdr": {"maxPanesPorTab": true}, "qualidade": {"coberturaDiff": 101}, "orcamento": {"falhasSeguidas": 1.5}}),
+            json!({"spRoot": 5, "herdr": {"maxPanesPorTab": true}, "qualidade": {"coberturaDiff": 101}}),
         );
         assert_eq!(sp_root(&c), DEFAULT_SP_ROOT);
         assert_eq!(herdr(&c)["maxPanesPorTab"], 2);
         assert_eq!(cobertura_diff(&c), json!(85));
-        assert_eq!(orcamento(&c)["falhasSeguidas"], 3);
     }
 
     #[test]

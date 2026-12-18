@@ -37,7 +37,7 @@ fn raiz() -> PathBuf {
 }
 
 /// `avisos_caixa._ficheiro`: nome do ficheiro da caixa para um painel.
-pub fn ficheiro_em(pane: &str, root: Option<&Path>) -> PathBuf {
+pub(crate) fn ficheiro_em(pane: &str, root: Option<&Path>) -> PathBuf {
     let nome: String = pane
         .chars()
         .map(|c| {
@@ -72,7 +72,7 @@ fn junta_espacos(msg: &str) -> String {
     }
     out
 }
-pub fn depositar(pane: &str, msg: &str, root: Option<&Path>) {
+pub(crate) fn depositar(pane: &str, msg: &str, root: Option<&Path>) {
     let f = ficheiro_em(pane, root);
     if let Some(p) = f.parent() {
         let _ = std::fs::create_dir_all(p);

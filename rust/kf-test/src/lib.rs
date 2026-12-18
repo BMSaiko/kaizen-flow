@@ -14,7 +14,7 @@ extern "C" fn on_sigint(_: libc::c_int) {
     INTERRUPTED.store(true, Ordering::SeqCst);
 }
 
-pub fn install_sigint_handler() {
+pub(crate) fn install_sigint_handler() {
     unsafe {
         // auditar: ok signal(2) exige chamada unsafe a FFI; pré-existente em main, fora do âmbito deste SP
         libc::signal(libc::SIGINT, on_sigint as *const () as libc::sighandler_t);
@@ -64,7 +64,7 @@ pub fn cache_dir() -> PathBuf {
     home.join(".cache")
 }
 
-pub fn slug_for(root: &Path) -> String {
+pub(crate) fn slug_for(root: &Path) -> String {
     let name = root
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -87,7 +87,7 @@ pub fn slug_for(root: &Path) -> String {
     }
 }
 
-pub fn is_safe_target(parent: &Path, target: &Path) -> bool {
+pub(crate) fn is_safe_target(parent: &Path, target: &Path) -> bool {
     target.parent() == Some(parent)
         && target
             .file_name()
@@ -95,7 +95,7 @@ pub fn is_safe_target(parent: &Path, target: &Path) -> bool {
             .unwrap_or(false)
 }
 
-pub struct Basetemp {
+pub(crate) struct Basetemp {
     parent: PathBuf,
     path: PathBuf,
     keep: bool,
@@ -188,7 +188,7 @@ fn native_marker(root: &Path) -> PathBuf {
         .join("test_fast.rs")
 }
 
-pub fn find_root(start: &Path) -> Option<PathBuf> {
+pub(crate) fn find_root(start: &Path) -> Option<PathBuf> {
     let mut dir = Some(start);
     while let Some(p) = dir {
         if p.join("scripts").join("test-fast.py").is_file() || native_marker(p).is_file() {

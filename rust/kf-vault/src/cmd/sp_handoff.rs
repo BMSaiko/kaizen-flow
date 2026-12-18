@@ -12,7 +12,7 @@ pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
 
 pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect]";
 
-pub fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
+pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
         "claude" => Some(("/new ", "/michi {sp}")),
         "codex" => Some(("/new", "Follow .agents/skills/michi/SKILL.md on {sp}")),
@@ -22,10 +22,6 @@ pub fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
         )),
         _ => None,
     }
-}
-
-pub fn level_model(level: &str) -> Res<String> {
-    level_model_at(&modelos::default_path(), level)
 }
 
 fn level_model_at(path: &Path, level: &str) -> Res<String> {
@@ -41,7 +37,7 @@ fn level_model_at(path: &Path, level: &str) -> Res<String> {
     Ok(model)
 }
 
-pub fn resume_commands(harness: &str, sp: &str, level: Option<&str>) -> Res<Vec<String>> {
+pub(crate) fn resume_commands(harness: &str, sp: &str, level: Option<&str>) -> Res<Vec<String>> {
     resume_commands_at(&modelos::default_path(), harness, sp, level)
 }
 
@@ -68,7 +64,7 @@ fn resume_commands_at(
     Ok(out)
 }
 
-pub fn deliver_clipboard(
+pub(crate) fn deliver_clipboard(
     harness: &str,
     sp: &str,
     copy: &mut dyn FnMut(&str) -> std::io::Result<()>,
@@ -89,7 +85,7 @@ pub fn deliver_clipboard(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn send(
+pub(crate) fn send(
     io: &mut dyn Io,
     sp: &str,
     pane_id: &str,

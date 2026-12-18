@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 const USAGE: &str = "usage: kf sp-tempos [--raiz RAIZ] [--json]\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct PhaseStats {
+pub(crate) struct PhaseStats {
     pub runs: usize,
     pub total_min: f64,
     pub median_min: f64,
@@ -14,7 +14,7 @@ pub struct PhaseStats {
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Report {
+pub(crate) struct Report {
     pub journals: usize,
     pub open_steps: usize,
     pub phases: BTreeMap<String, PhaseStats>,
@@ -27,7 +27,7 @@ fn minutes(start: &str, end: &str) -> Option<f64> {
     (m >= 0.0).then_some(m)
 }
 
-pub fn durations(text: &str) -> (BTreeMap<String, Vec<f64>>, usize) {
+pub(crate) fn durations(text: &str) -> (BTreeMap<String, Vec<f64>>, usize) {
     let mut open: BTreeMap<(String, String), String> = BTreeMap::new();
     let mut done: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     for line in text.lines() {
@@ -56,7 +56,7 @@ pub fn durations(text: &str) -> (BTreeMap<String, Vec<f64>>, usize) {
     (done, open.len())
 }
 
-pub fn build(dir: &Path) -> Report {
+pub(crate) fn build(dir: &Path) -> Report {
     let mut report = Report::default();
     let mut all: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -98,7 +98,7 @@ pub fn build(dir: &Path) -> Report {
     report
 }
 
-pub fn render(r: &Report) -> String {
+pub(crate) fn render(r: &Report) -> String {
     let mut rows: Vec<(&String, &PhaseStats)> = r.phases.iter().collect();
     rows.sort_by(|a, b| b.1.total_min.total_cmp(&a.1.total_min));
     let grand: f64 = rows.iter().map(|(_, s)| s.total_min).sum();
@@ -121,7 +121,7 @@ pub fn render(r: &Report) -> String {
     out
 }
 
-pub fn to_json(r: &Report) -> Value {
+pub(crate) fn to_json(r: &Report) -> Value {
     let phases: serde_json::Map<String, Value> = r
         .phases
         .iter()

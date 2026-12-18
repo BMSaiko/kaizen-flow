@@ -570,7 +570,7 @@ fn module_of(detection: &Detection, files: &[String], file: &str) -> Option<Stri
     module_of_in(detection, &src_prefixes(detection, files), file)
 }
 
-pub fn modules_of(detection: &Detection, files: &[String]) -> BTreeSet<String> {
+pub(crate) fn modules_of(detection: &Detection, files: &[String]) -> BTreeSet<String> {
     let srcs = src_prefixes(detection, files);
     files
         .iter()

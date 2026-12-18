@@ -57,7 +57,7 @@ pub fn verify(root: &Path, slug: &str, project: &str) -> (i32, String) {
     (0, format!("{slug}: aprovado"))
 }
 
-pub fn approve(
+pub(crate) fn approve(
     root: &Path,
     slug: &str,
     rounds: i64,

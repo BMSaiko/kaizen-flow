@@ -120,9 +120,9 @@ Layout of the herdr backend (herdr is also picked by `auto`, before WezTerm and 
 
 Invalid values (non-integer or below 1, non-boolean) fall back to the defaults.
 
-The handoff (`handoff --spawn`) shares one herdr layer, `core/scripts/herdr_ops.py`: new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping).
+The handoff (`handoff --spawn`) shares one herdr layer, the Rust crate `kf-orq` (`kf_orq::herdr`): new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping). The Python original `core/scripts/herdr_ops.py` was removed (#356) and the duplicate Rust copy `rust/kf-vault/src/herdr_ops.rs` in SP `kaizenflow-remover-deadcode-2026-12-15` (item I1).
 
-End-to-end check of the herdr engine (isolated herdr session, 2 projects, 3 panes, cap and resume; never touches the default session): `python -I core/scripts/herdr-e2e-multiprojeto.py --isolado`.
+Herdr engine coverage lives in the Rust tests (`rust/kf-orq/tests/herdr_spike.rs`, `rust/kf-orq/tests/pane_backend.rs`); the old Python end-to-end script `herdr-e2e-multiprojeto.py` no longer exists.
 
 ## Quality profile (`qualidade`)
 
@@ -137,10 +137,6 @@ A profile exists when `bloqueantes` or `consultivos` is a list; without it nothi
 - `kf sp-gates <SP> --repo R` adds the profile gates to the SP's own `gates:`, without duplicates. Blocking ones stop at the first red (rc 1); advisory ones run last, are reported as `consultivo verde|aviso` and never block.
 - `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --review-estado F`: with a profile it re-runs the blocking gates before merging; a red gate, a audit report that is not `sem achados` or a review state that is not `APROVADO` (per `fases`; remove one only here, in the reviewed config) means rc 11, no merge, and the SP is set to `bloqueado` with the reason.
 - An SP cannot switch the profile off; only this file can.
-
-## Queue budget (`orcamento`)
-
-`{"orcamento": {"spUsd": 10, "diaUsd": 50, "falhasSeguidas": 3}}` is parsed and normalised but has no consumer since the autonomous queue was removed ([ADR 0010](adr/0010-remover-factory-orquestracao.md)); the ceiling meanings are in [usage and cost](usage-and-cost.md#queue-budget-orcamento).
 
 ## Design gates (`design`, `ui: sim` SPs only)
 

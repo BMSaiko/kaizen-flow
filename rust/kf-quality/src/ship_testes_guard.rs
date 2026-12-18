@@ -22,18 +22,18 @@ fn padrao_assert() -> Regex {
 }
 
 /// True se `path` é um ficheiro de teste (convenções pytest, jest/vitest, go).
-pub fn is_teste(path: &str) -> bool {
+pub(crate) fn is_teste(path: &str) -> bool {
     padrao_teste().is_match(path)
 }
 
 /// Conta linhas com pelo menos um assert/expect.
-pub fn contar_asserts(texto: &str) -> i64 {
+pub(crate) fn contar_asserts(texto: &str) -> i64 {
     let re = padrao_assert();
     texto.lines().filter(|l| re.is_match(l)).count() as i64
 }
 
 /// `caminho` (pode ser apagado) ou `caminho = N` (mínimo de asserts); `#` comenta.
-pub fn ler_aposentados(texto: &str) -> BTreeMap<String, Option<i64>> {
+pub(crate) fn ler_aposentados(texto: &str) -> BTreeMap<String, Option<i64>> {
     let mut out = BTreeMap::new();
     for linha in texto.lines() {
         let linha = linha.split('#').next().unwrap_or("").trim();

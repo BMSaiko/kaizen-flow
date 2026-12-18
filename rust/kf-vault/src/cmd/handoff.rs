@@ -20,11 +20,11 @@ fn rx(pattern: &str) -> Regex {
     Regex::new(pattern).expect("fixed regex is valid")
 }
 
-pub fn has_verify_block(body: &str) -> bool {
+pub(crate) fn has_verify_block(body: &str) -> bool {
     body.lines().any(|l| l.starts_with("## Verify"))
 }
 
-pub fn validate_v2(body: &str) -> Res<()> {
+pub(crate) fn validate_v2(body: &str) -> Res<()> {
     let required: [(&str, &str); 4] = [
         ("SP", r"(?im)^\s*[-*]?\s*\**\s*SP\**\s*:\s*\S"),
         ("Fase", r"(?im)^\s*[-*]?\s*\**\s*Fase\**\s*:\s*\S"),
@@ -48,13 +48,13 @@ pub fn validate_v2(body: &str) -> Res<()> {
     Ok(())
 }
 
-pub struct Stamp {
+pub(crate) struct Stamp {
     pub file: String,
     pub iso: String,
     pub human: String,
 }
 
-pub fn local_format(epoch: i64, fmt: &str) -> String {
+pub(crate) fn local_format(epoch: i64, fmt: &str) -> String {
     Command::new("date")
         .args(["-d", &format!("@{epoch}"), &format!("+{fmt}")])
         .output()
@@ -63,7 +63,7 @@ pub fn local_format(epoch: i64, fmt: &str) -> String {
         .unwrap_or_default()
 }
 
-pub fn stamp(epoch: i64) -> Stamp {
+pub(crate) fn stamp(epoch: i64) -> Stamp {
     Stamp {
         file: local_format(epoch, "%Y-%m-%d-%H%M"),
         iso: local_format(epoch, "%Y-%m-%dT%H:%M:%S"),
@@ -71,7 +71,7 @@ pub fn stamp(epoch: i64) -> Stamp {
     }
 }
 
-pub fn slugify(text: &str) -> String {
+pub(crate) fn slugify(text: &str) -> String {
     let mut out = String::new();
     let mut pending = false;
     for c in text.to_lowercase().chars() {
@@ -135,7 +135,7 @@ pub fn cleanup(folder: &Path, keep: Option<&Path>, max_age_days: f64, now: f64) 
     }
 }
 
-pub fn write(
+pub(crate) fn write(
     folder: &Path,
     body: &str,
     slug: &str,
@@ -199,12 +199,12 @@ pub fn claim(path: &Path, iso: &str) -> Res<PathBuf> {
 }
 
 #[derive(Default)]
-pub struct VerifyReport {
+pub(crate) struct VerifyReport {
     pub checked: usize,
     pub failures: Vec<String>,
 }
 
-pub fn verify_assertions(text: &str) -> Vec<String> {
+pub(crate) fn verify_assertions(text: &str) -> Vec<String> {
     let mut in_block = false;
     let mut out = Vec::new();
     for line in text.lines() {
@@ -224,7 +224,7 @@ pub fn verify_assertions(text: &str) -> Vec<String> {
     out
 }
 
-pub fn proc_cmdline(pid: i64) -> String {
+pub(crate) fn proc_cmdline(pid: i64) -> String {
     std::fs::read_to_string(format!("/proc/{pid}/cmdline"))
         .unwrap_or_default()
         .replace('\0', " ")
@@ -232,7 +232,7 @@ pub fn proc_cmdline(pid: i64) -> String {
         .to_string()
 }
 
-pub fn run_job_assertion(a: &str) -> Result<(), String> {
+pub(crate) fn run_job_assertion(a: &str) -> Result<(), String> {
     let mut pid: Option<i64> = None;
     let mut cmd: Option<String> = None;
     let mut log: Option<String> = None;
@@ -271,7 +271,7 @@ pub fn run_job_assertion(a: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn run_assertion(a: &str) -> Result<(), String> {
+pub(crate) fn run_assertion(a: &str) -> Result<(), String> {
     if let Some(p) = a.strip_prefix("file: ") {
         if Path::new(p.trim()).exists() {
             Ok(())
@@ -285,7 +285,7 @@ pub fn run_assertion(a: &str) -> Result<(), String> {
     }
 }
 
-pub fn verify(path: &Path) -> Res<VerifyReport> {
+pub(crate) fn verify(path: &Path) -> Res<VerifyReport> {
     let path = check(path)?;
     let bytes = std::fs::read(&path).map_err(|e| HandoffError(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
@@ -309,7 +309,7 @@ pub fn verify(path: &Path) -> Res<VerifyReport> {
     Ok(report)
 }
 
-pub fn wait_claim(
+pub(crate) fn wait_claim(
     path: &Path,
     timeout: f64,
     sleep: &mut dyn FnMut(f64),
@@ -333,7 +333,7 @@ pub fn wait_claim(
     }
 }
 
-pub fn alert(text: &str, log: &Path) {
+pub(crate) fn alert(text: &str, log: &Path) {
     eprintln!("handoff: {text}");
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
@@ -371,19 +371,19 @@ pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) ->
     std::fs::remove_file(&claimed).map_err(|e| HandoffError(e.to_string()))
 }
 
-pub fn continuation_prompt(path: &str) -> String {
+pub(crate) fn continuation_prompt(path: &str) -> String {
     format!(
         "Continua a conversa anterior: corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga) e segue o Próximo passo."
     )
 }
 
-pub fn clear_command(agent: &str) -> &'static str {
+pub(crate) fn clear_command(agent: &str) -> &'static str {
     let _ = agent;
     "/new"
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn send(
+pub(crate) fn send(
     io: &mut dyn Io,
     text: &str,
     pane_id: &str,
@@ -504,7 +504,7 @@ pub fn default_dir() -> PathBuf {
     repo.join(config::sp_root(&cfg)).join("handoffs")
 }
 
-pub fn central_sps_dir() -> Option<PathBuf> {
+pub(crate) fn central_sps_dir() -> Option<PathBuf> {
     std::env::var("HOME")
         .ok()
         .map(|h| PathBuf::from(h).join(".local/share/kaizen-flow/sps"))
@@ -514,7 +514,7 @@ fn walkable(name: &str) -> bool {
     !name.starts_with('.') && name != "node_modules" && name != "target"
 }
 
-pub fn find_sp_file(dir: &Path, slug: &str) -> Option<PathBuf> {
+pub(crate) fn find_sp_file(dir: &Path, slug: &str) -> Option<PathBuf> {
     let name = format!("{slug}.md");
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -545,7 +545,7 @@ fn is_sp_doing(dir: &Path) -> bool {
     parent_sp || dir.to_string_lossy().contains("/sps/")
 }
 
-pub fn latest_doing_sp(dir: &Path) -> Option<PathBuf> {
+pub(crate) fn latest_doing_sp(dir: &Path) -> Option<PathBuf> {
     let mut best: Option<(PathBuf, f64)> = None;
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -588,7 +588,7 @@ pub fn latest_doing_sp(dir: &Path) -> Option<PathBuf> {
     best.map(|(p, _)| p)
 }
 
-pub fn last_section(text: &str, prefix: &str) -> Option<String> {
+pub(crate) fn last_section(text: &str, prefix: &str) -> Option<String> {
     let mut found: Option<String> = None;
     let mut current: Option<String> = None;
     for line in text.lines() {
@@ -612,7 +612,7 @@ pub fn last_section(text: &str, prefix: &str) -> Option<String> {
     found
 }
 
-pub fn frontmatter_field(text: &str, key: &str) -> Option<String> {
+pub(crate) fn frontmatter_field(text: &str, key: &str) -> Option<String> {
     let mut in_fm = false;
     for line in text.lines() {
         if line.trim() == "---" {
@@ -634,7 +634,7 @@ pub fn frontmatter_field(text: &str, key: &str) -> Option<String> {
     None
 }
 
-pub fn precompact_body(sp_text: &str, sp_path: &Path) -> String {
+pub(crate) fn precompact_body(sp_text: &str, sp_path: &Path) -> String {
     let slug = frontmatter_field(sp_text, "slug").unwrap_or_else(|| {
         sp_path
             .file_stem()
@@ -687,7 +687,7 @@ fn resolve_stub(path: &Path) -> PathBuf {
     kf_sp::sp_resolve::stub_real(path, &status, &slug).unwrap_or_else(|| path.to_path_buf())
 }
 
-pub fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) -> Res<PathBuf> {
+pub(crate) fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) -> Res<PathBuf> {
     let slug = slug.map(str::trim).filter(|s| !s.is_empty());
     let sp_path = match slug {
         Some(s) => {

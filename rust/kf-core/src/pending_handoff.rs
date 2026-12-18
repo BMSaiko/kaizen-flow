@@ -12,7 +12,7 @@ pub enum Status {
     Expired(String),
 }
 
-pub fn marker_path(loops_dir: &Path, skill: &str) -> PathBuf {
+pub(crate) fn marker_path(loops_dir: &Path, skill: &str) -> PathBuf {
     loops_dir.join(format!("{skill}.handoff"))
 }
 

@@ -6,7 +6,7 @@ const ESTADOS: &[&str] = &["TODO", "Doing", "Done"];
 const USAGE: &str =
     "uso: kf sp-migrate <projeto> [--root <vault>] [--apply] [--revert] [--sem-stubs]\n";
 
-pub fn project_dir(vault: &Path, project: &str) -> PathBuf {
+pub(crate) fn project_dir(vault: &Path, project: &str) -> PathBuf {
     crate::sp_report::sp_root_of(vault).join(project)
 }
 

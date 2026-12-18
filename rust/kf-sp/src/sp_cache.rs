@@ -13,11 +13,12 @@ thread_local! {
 
 /// Seam de testes: substitui o directório de cache por um tempdir (thread-local,
 /// não partilhado entre threads do mesmo processo).
-pub fn set_cache_dir_override(p: Option<PathBuf>) {
+#[cfg(test)]
+pub(crate) fn set_cache_dir_override(p: Option<PathBuf>) {
     CACHE_DIR_OVERRIDE.with(|c| *c.borrow_mut() = p);
 }
 
-pub fn cache_dir_efetivo() -> PathBuf {
+pub(crate) fn cache_dir_efetivo() -> PathBuf {
     CACHE_DIR_OVERRIDE
         .with(|c| c.borrow().clone())
         .unwrap_or_else(cache_dir_padrao)
@@ -69,7 +70,7 @@ pub fn listing_hash(dir: &Path) -> Option<u64> {
     Some(h.finish())
 }
 
-pub fn sp_to_json(sp: &Sp) -> Value {
+pub(crate) fn sp_to_json(sp: &Sp) -> Value {
     let created = match sp.created {
         Some(Data(y, m, d)) => json!([y, m, d]),
         None => Value::Null,
@@ -88,7 +89,7 @@ pub fn sp_to_json(sp: &Sp) -> Value {
     })
 }
 
-pub fn sp_from_json(v: &Value) -> Option<Sp> {
+pub(crate) fn sp_from_json(v: &Value) -> Option<Sp> {
     let created = match v.get("created") {
         Some(Value::Array(a)) if a.len() == 3 => {
             let (Some(y), Some(m), Some(d)) = (a[0].as_i64(), a[1].as_i64(), a[2].as_i64()) else {

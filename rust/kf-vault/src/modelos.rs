@@ -10,7 +10,7 @@ pub const MICHI_DEFAULT: &[(&str, &str)] = &[
 
 pub type R<T> = Result<T, String>;
 
-pub fn default_path() -> PathBuf {
+pub(crate) fn default_path() -> PathBuf {
     crate::root::vault_root()
         .join(".claude")
         .join("modelos.json")

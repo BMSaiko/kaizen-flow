@@ -148,7 +148,7 @@ pub fn section(text: &str, number: u32) -> String {
     out.join("\n").trim().to_string()
 }
 
-pub fn git_diff(base: &str, cwd: &str) -> Res<String> {
+pub(crate) fn git_diff(base: &str, cwd: &str) -> Res<String> {
     let out = std::process::Command::new("git")
         .args(["diff", &format!("{base}...HEAD"), "--stat"])
         .current_dir(cwd)
@@ -213,7 +213,7 @@ pub fn prompt(sp: &Path, seed_path: &str, achados: &str) -> String {
     )
 }
 
-pub fn seed_path(achados: &Path) -> PathBuf {
+pub(crate) fn seed_path(achados: &Path) -> PathBuf {
     let stem = achados
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -221,7 +221,7 @@ pub fn seed_path(achados: &Path) -> PathBuf {
     achados.with_file_name(format!("{stem}.semente.md"))
 }
 
-pub fn rearm(slug: &str, root: Option<&Path>) {
+pub(crate) fn rearm(slug: &str, root: Option<&Path>) {
     let k = pane_launch::key(slug, ROLE);
     let Ok(queue) = pe::find_queue(&k, root) else {
         return;

@@ -24,7 +24,7 @@ pub struct Entry {
     pub words: Vec<String>,
 }
 
-pub fn is_secret(path: &str) -> bool {
+pub(crate) fn is_secret(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     name.starts_with(".env")
         || name.starts_with("secrets.")
@@ -53,7 +53,7 @@ pub fn words(text: &str) -> Vec<String> {
     out
 }
 
-pub fn backticked(line: &str) -> Vec<String> {
+pub(crate) fn backticked(line: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut parts = line.split('`');
     parts.next();
@@ -68,7 +68,7 @@ pub fn backticked(line: &str) -> Vec<String> {
     out
 }
 
-pub fn requirement_ids(line: &str) -> Vec<String> {
+pub(crate) fn requirement_ids(line: &str) -> Vec<String> {
     let bytes: Vec<char> = line.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
@@ -109,11 +109,11 @@ pub fn requirement_ids(line: &str) -> Vec<String> {
     out
 }
 
-pub fn normalize_id(raw: &str) -> Option<String> {
+pub(crate) fn normalize_id(raw: &str) -> Option<String> {
     requirement_ids(raw).into_iter().next()
 }
 
-pub fn table_cells(line: &str) -> Option<Vec<String>> {
+pub(crate) fn table_cells(line: &str) -> Option<Vec<String>> {
     let t = line.trim();
     if !t.starts_with('|') {
         return None;
@@ -129,7 +129,7 @@ pub fn table_cells(line: &str) -> Option<Vec<String>> {
     Some(cells)
 }
 
-pub fn heading_level(line: &str) -> Option<usize> {
+pub(crate) fn heading_level(line: &str) -> Option<usize> {
     let n = line.chars().take_while(|c| *c == '#').count();
     (n > 0 && line[n..].starts_with(' ')).then_some(n)
 }
@@ -319,7 +319,7 @@ fn requirements(root: &Path, out: &mut Vec<Entry>) {
     }
 }
 
-pub fn scope_path(root: &Path) -> Option<&'static str> {
+pub(crate) fn scope_path(root: &Path) -> Option<&'static str> {
     ["docs/scope.md", "docs/mvp.md"]
         .into_iter()
         .find(|p| root.join(p).is_file())

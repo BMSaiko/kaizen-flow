@@ -276,7 +276,7 @@ fn ordem(s: &str) -> u8 {
 
 pub const CHECKLIST_KINDS: [&str; 3] = ["codigo", "ui", "docs"];
 
-pub fn checklist_items(tipo: &str) -> Option<&'static [&'static str]> {
+pub(crate) fn checklist_items(tipo: &str) -> Option<&'static [&'static str]> {
     match tipo {
         "codigo" => Some(&[
             "testes cobrem o comportamento novo e os casos limite",
@@ -310,7 +310,7 @@ pub fn checklist(tipo: &str) -> Option<String> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Achado {
+pub(crate) struct Achado {
     pub sev: String,
     pub tipo: String,
     pub onde: String,
@@ -341,7 +341,7 @@ fn universal_newlines(s: &str) -> String {
     s.replace("\r\n", "\n").replace('\r', "\n")
 }
 
-pub fn py_splitlines(s: &str) -> Vec<&str> {
+pub(crate) fn py_splitlines(s: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
     let mut it = s.char_indices().peekable();
@@ -489,7 +489,7 @@ impl Acc {
     }
 }
 
-pub fn ambito(repo: &str, modo: Modo, base: &str) -> Result<Escopo, String> {
+pub(crate) fn ambito(repo: &str, modo: Modo, base: &str) -> Result<Escopo, String> {
     let mut acc = Acc {
         out: Vec::new(),
         idx: HashMap::new(),
@@ -542,7 +542,7 @@ pub fn added_lines(repo: &str, base: &str) -> Result<Vec<(String, usize, String)
     Ok(out)
 }
 
-pub fn contextos(repo: &str, ficheiros: &[String], sp: bool) -> Vec<&'static str> {
+pub(crate) fn contextos(repo: &str, ficheiros: &[String], sp: bool) -> Vec<&'static str> {
     let mut ctx = Vec::new();
     let fs: Vec<String> = ficheiros.iter().map(|f| norm(f)).collect();
     let r = Path::new(repo);
@@ -889,9 +889,9 @@ fn checks_sp(sp: &str) -> Result<Vec<Achado>, String> {
     Ok(out)
 }
 
-pub type Auditoria = (Vec<&'static str>, Vec<Achado>, Vec<Achado>);
+pub(crate) type Auditoria = (Vec<&'static str>, Vec<Achado>, Vec<Achado>);
 
-pub fn auditar(
+pub(crate) fn auditar(
     repo: &str,
     modo: Modo,
     base: &str,
@@ -954,7 +954,7 @@ pub fn auditar(
     Ok((ctx, conf, sus))
 }
 
-pub fn relatorio(ctx: &[&str], conf: &[Achado], sus: &[Achado]) -> String {
+pub(crate) fn relatorio(ctx: &[&str], conf: &[Achado], sus: &[Achado]) -> String {
     let mut l = vec![format!("contexto: {}", ctx.join(", "))];
     if !conf.is_empty() {
         l.push(String::new());
@@ -1014,7 +1014,7 @@ pub struct Pendente {
     pub verificar: String,
 }
 
-pub fn ler_achados(path: &str) -> Result<Vec<Pendente>, String> {
+pub(crate) fn ler_achados(path: &str) -> Result<Vec<Pendente>, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("auditar: {path}: {e}"))?;
     let texto =
         universal_newlines(&String::from_utf8(bytes).map_err(|e| format!("auditar: {path}: {e}"))?);

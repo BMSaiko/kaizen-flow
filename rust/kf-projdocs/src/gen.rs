@@ -5,7 +5,7 @@ use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Lingua {
+pub(crate) enum Lingua {
     En,
     Pt,
 }
@@ -31,7 +31,7 @@ impl Lingua {
         }
     }
 
-    pub fn banner(self) -> String {
+    pub(crate) fn banner(self) -> String {
         match self {
             Lingua::En => {
                 format!(
@@ -48,7 +48,7 @@ impl Lingua {
         }
     }
 
-    pub fn comment(self) -> String {
+    pub(crate) fn comment(self) -> String {
         match self {
             Lingua::En => {
                 format!(
@@ -92,7 +92,7 @@ pub struct Entry {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct GenOptions {
+pub(crate) struct GenOptions {
     pub nivel: Option<Nivel>,
     pub only: Vec<String>,
     pub lingua: Option<Lingua>,
@@ -100,7 +100,7 @@ pub struct GenOptions {
 }
 
 #[derive(Clone, Debug)]
-pub struct Plan {
+pub(crate) struct Plan {
     pub repo: String,
     pub nivel: Nivel,
     pub lingua: Lingua,
@@ -108,23 +108,22 @@ pub struct Plan {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Applied {
+pub(crate) struct Applied {
     pub created: Vec<String>,
     pub exists: usize,
     pub protected: usize,
 }
 
 #[derive(Clone, Debug)]
-pub struct ModuleFact {
+pub(crate) struct ModuleFact {
     pub path: String,
     pub tests: Option<String>,
     pub is_dir: bool,
 }
 
 #[derive(Clone, Debug)]
-pub struct Facts {
+pub(crate) struct Facts {
     pub kind: ProjectKind,
-    pub code_roots: Vec<String>,
     pub test_cmd: Option<String>,
     pub nivel: Option<Nivel>,
     pub gates: Vec<String>,
@@ -132,15 +131,16 @@ pub struct Facts {
     pub branches: Vec<String>,
     pub commit_types: Vec<String>,
     pub project_name: Option<String>,
+    #[cfg(test)]
     pub ui: bool,
     pub design_docs: Vec<String>,
 }
 
 impl Facts {
-    pub fn empty() -> Facts {
+    #[cfg(test)]
+    pub(crate) fn empty() -> Facts {
         Facts {
             kind: ProjectKind::Other,
-            code_roots: Vec::new(),
             test_cmd: None,
             nivel: None,
             gates: Vec::new(),
@@ -148,13 +148,14 @@ impl Facts {
             branches: Vec::new(),
             commit_types: Vec::new(),
             project_name: None,
+            #[cfg(test)]
             ui: false,
             design_docs: Vec::new(),
         }
     }
 }
 
-pub fn plan(root: &Path, opts: &GenOptions) -> Result<Plan, String> {
+pub(crate) fn plan(root: &Path, opts: &GenOptions) -> Result<Plan, String> {
     let config = kf_config::ler(root);
     let settings = kf_config::docs_settings(&config)?;
     let nivel = opts
@@ -243,7 +244,7 @@ pub(crate) fn test_cmd(kind: ProjectKind) -> Option<String> {
     }
 }
 
-pub fn apply(root: &Path, plan: &Plan) -> Result<Applied, String> {
+pub(crate) fn apply(root: &Path, plan: &Plan) -> Result<Applied, String> {
     let facts = facts_of(root, plan);
     let mut bodies: Vec<(usize, String)> = Vec::new();
     for (i, entry) in plan.entries.iter().enumerate() {
@@ -300,7 +301,7 @@ fn git_text(root: &Path, flag: &str) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-pub fn worktree_guard(
+pub(crate) fn worktree_guard(
     root: &Path,
     config: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<(), String> {

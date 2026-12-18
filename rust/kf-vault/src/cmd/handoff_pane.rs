@@ -36,7 +36,7 @@ pub trait Io {
     fn sleep(&mut self, secs: f64);
 }
 
-pub fn with_no_auto_start(argv: &[String]) -> Vec<String> {
+pub(crate) fn with_no_auto_start(argv: &[String]) -> Vec<String> {
     let mut argv = argv.to_vec();
     if argv.len() >= 2
         && argv[0] == "wezterm"
@@ -48,7 +48,7 @@ pub fn with_no_auto_start(argv: &[String]) -> Vec<String> {
     argv
 }
 
-pub fn timeout_msg(argv: &[String]) -> String {
+pub(crate) fn timeout_msg(argv: &[String]) -> String {
     format!(
         "{} não respondeu em {}s",
         argv[..argv.len().min(3)].join(" "),
@@ -56,7 +56,7 @@ pub fn timeout_msg(argv: &[String]) -> String {
     )
 }
 
-pub fn inaccessible_msg(argv: &[String], rc: i32) -> String {
+pub(crate) fn inaccessible_msg(argv: &[String], rc: i32) -> String {
     format!(
         "{} inacessível ({}, rc={}): abre a sessão nova à mão com o /michi impresso",
         argv[0],
@@ -65,11 +65,11 @@ pub fn inaccessible_msg(argv: &[String], rc: i32) -> String {
     )
 }
 
-pub fn failure_msg(prog: &str, rc: i32) -> String {
+pub(crate) fn failure_msg(prog: &str, rc: i32) -> String {
     format!("{prog} falhou (rc={rc})")
 }
 
-pub struct RealIo;
+pub(crate) struct RealIo;
 
 impl Io for RealIo {
     fn run(&mut self, argv: &[String], env: &[(String, String)]) -> Res<String> {
@@ -132,7 +132,7 @@ impl Io for RealIo {
     }
 }
 
-pub fn pane_env_name(backend: Option<&str>) -> &'static str {
+pub(crate) fn pane_env_name(backend: Option<&str>) -> &'static str {
     match backend {
         Some("herdr") => "HERDR_PANE_ID",
         Some("tmux") => "TMUX_PANE",
@@ -151,7 +151,7 @@ pub fn pane_id(env: &HashMap<String, String>, backend: Option<&str>) -> Res<Stri
     }
 }
 
-pub fn process_env() -> HashMap<String, String> {
+pub(crate) fn process_env() -> HashMap<String, String> {
     std::env::vars().collect()
 }
 
@@ -163,7 +163,7 @@ fn s(v: &str) -> String {
     v.to_string()
 }
 
-pub fn send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
+pub(crate) fn send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
     if control_chars(text) {
         return err("texto com caracteres de controlo");
     }
@@ -178,7 +178,7 @@ pub fn send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
     ])
 }
 
-pub fn enter_argv(pane: &str) -> Vec<String> {
+pub(crate) fn enter_argv(pane: &str) -> Vec<String> {
     vec![
         s("wezterm"),
         s("cli"),
@@ -190,7 +190,7 @@ pub fn enter_argv(pane: &str) -> Vec<String> {
     ]
 }
 
-pub fn tmux_send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
+pub(crate) fn tmux_send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
     if control_chars(text) {
         return err("texto com caracteres de controlo");
     }
@@ -204,11 +204,11 @@ pub fn tmux_send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
     ])
 }
 
-pub fn tmux_enter_argv(pane: &str) -> Vec<String> {
+pub(crate) fn tmux_enter_argv(pane: &str) -> Vec<String> {
     vec![s("tmux"), s("send-keys"), s("-t"), s(pane), s("Enter")]
 }
 
-pub fn herdr_send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
+pub(crate) fn herdr_send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
     if control_chars(text) {
         return err("texto com caracteres de controlo");
     }
@@ -221,11 +221,11 @@ pub fn herdr_send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
     ])
 }
 
-pub fn herdr_enter_argv(pane: &str) -> Vec<String> {
+pub(crate) fn herdr_enter_argv(pane: &str) -> Vec<String> {
     vec![s("herdr"), s("pane"), s("send-keys"), s(pane), s("Enter")]
 }
 
-pub fn text_argv(backend: &str, pane: &str, text: &str) -> Res<Vec<String>> {
+pub(crate) fn text_argv(backend: &str, pane: &str, text: &str) -> Res<Vec<String>> {
     match backend {
         "wezterm" => send_argv(pane, text),
         "tmux" => tmux_send_argv(pane, text),
@@ -234,7 +234,7 @@ pub fn text_argv(backend: &str, pane: &str, text: &str) -> Res<Vec<String>> {
     }
 }
 
-pub fn key_argv(backend: &str, pane: &str) -> Res<Vec<String>> {
+pub(crate) fn key_argv(backend: &str, pane: &str) -> Res<Vec<String>> {
     match backend {
         "wezterm" => Ok(enter_argv(pane)),
         "tmux" => Ok(tmux_enter_argv(pane)),
@@ -243,7 +243,7 @@ pub fn key_argv(backend: &str, pane: &str) -> Res<Vec<String>> {
     }
 }
 
-pub fn clear_argv(backend: &str, pane: &str) -> Vec<String> {
+pub(crate) fn clear_argv(backend: &str, pane: &str) -> Vec<String> {
     match backend {
         "herdr" => vec![s("herdr"), s("pane"), s("send-keys"), s(pane), s("ctrl+u")],
         "tmux" => vec![s("tmux"), s("send-keys"), s("-t"), s(pane), s("C-u")],
@@ -259,7 +259,7 @@ pub fn clear_argv(backend: &str, pane: &str) -> Vec<String> {
     }
 }
 
-pub fn detect_backend(env: &HashMap<String, String>) -> (String, Option<String>) {
+pub(crate) fn detect_backend(env: &HashMap<String, String>) -> (String, Option<String>) {
     for (name, backend) in [
         ("HERDR_PANE_ID", "herdr"),
         ("WEZTERM_PANE", "wezterm"),
@@ -274,7 +274,7 @@ pub fn detect_backend(env: &HashMap<String, String>) -> (String, Option<String>)
     (s("clipboard"), None)
 }
 
-pub fn pane_agent(env: &HashMap<String, String>) -> &'static str {
+pub(crate) fn pane_agent(env: &HashMap<String, String>) -> &'static str {
     match env.get("PI_CODING_AGENT") {
         Some(v) if !v.is_empty() => "pi",
         _ => "claude",
@@ -293,7 +293,7 @@ fn prompt_lines(screen: &str) -> Vec<&str> {
         .collect()
 }
 
-pub fn prompt_has_text(screen: &str) -> bool {
+pub(crate) fn prompt_has_text(screen: &str) -> bool {
     let lines = prompt_lines(screen);
     let Some(last) = lines.last() else {
         return false;
@@ -306,7 +306,7 @@ fn squash(text: &str) -> String {
     text.split_whitespace().collect()
 }
 
-pub fn text_arrived(screen: &str, text: &str) -> bool {
+pub(crate) fn text_arrived(screen: &str, text: &str) -> bool {
     if prompt_has_text(screen) {
         return true;
     }
@@ -325,12 +325,12 @@ fn ansi() -> &'static Regex {
     R.get_or_init(|| Regex::new(r"\x1b\[[0-9;:?]*[A-Za-z]").unwrap())
 }
 
-pub fn strip_ghost(text: &str) -> String {
+pub(crate) fn strip_ghost(text: &str) -> String {
     let without_dim = dim_span().replace_all(text, "");
     ansi().replace_all(&without_dim, "").into_owned()
 }
 
-pub fn read_screen(io: &mut dyn Io, backend: &str, pane: &str) -> Res<String> {
+pub(crate) fn read_screen(io: &mut dyn Io, backend: &str, pane: &str) -> Res<String> {
     let argv = match backend {
         "wezterm" => vec![
             s("wezterm"),
@@ -358,11 +358,17 @@ pub fn read_screen(io: &mut dyn Io, backend: &str, pane: &str) -> Res<String> {
     })
 }
 
-pub fn clear_prompt(io: &mut dyn Io, pane: &str, backend: &str) -> Res<()> {
+pub(crate) fn clear_prompt(io: &mut dyn Io, pane: &str, backend: &str) -> Res<()> {
     io.run(&clear_argv(backend, pane), &[]).map(|_| ())
 }
 
-pub fn check_prompt(io: &mut dyn Io, pane: &str, backend: &str, wait: f64, clear: bool) -> Res<()> {
+pub(crate) fn check_prompt(
+    io: &mut dyn Io,
+    pane: &str,
+    backend: &str,
+    wait: f64,
+    clear: bool,
+) -> Res<()> {
     let mut waited = 0.0;
     let mut cleared = false;
     loop {
@@ -390,7 +396,7 @@ pub fn check_prompt(io: &mut dyn Io, pane: &str, backend: &str, wait: f64, clear
     }
 }
 
-pub fn wait_idle(io: &mut dyn Io, backend: &str, pane: &str, timeout: f64) -> Res<()> {
+pub(crate) fn wait_idle(io: &mut dyn Io, backend: &str, pane: &str, timeout: f64) -> Res<()> {
     let mut waited = 0.0;
     while waited < timeout {
         let screen = read_screen(io, backend, pane)?;
@@ -489,13 +495,13 @@ pub fn send_confirmed(
     }
 }
 
-pub enum Inspect {
+pub(crate) enum Inspect {
     None,
     CheckPrompt,
     ClearPrompt,
 }
 
-pub fn send_commands(
+pub(crate) fn send_commands(
     io: &mut dyn Io,
     lines: &[String],
     pane: &str,
@@ -529,7 +535,8 @@ pub fn send_commands(
     Ok(())
 }
 
-pub fn consume_file(path: &Path) -> std::io::Result<String> {
+#[cfg(test)]
+pub(crate) fn consume_file(path: &Path) -> std::io::Result<String> {
     let bytes = std::fs::read(path)?;
     let text = String::from_utf8(bytes)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
@@ -552,7 +559,7 @@ pub fn quote(argv: &[String]) -> String {
 
 pub const LOCK_TTL: f64 = 30.0;
 
-pub fn socket_dir(env: &HashMap<String, String>) -> std::path::PathBuf {
+pub(crate) fn socket_dir(env: &HashMap<String, String>) -> std::path::PathBuf {
     let home = env
         .get("USERPROFILE")
         .filter(|v| !v.is_empty())
@@ -600,7 +607,7 @@ fn sockets_by_recency(dir: &Path) -> Vec<String> {
     found.into_iter().map(|(_, p)| p).collect()
 }
 
-pub fn live_socket(
+pub(crate) fn live_socket(
     env: &HashMap<String, String>,
     io: &mut dyn Io,
     sockets: Option<Vec<String>>,
@@ -622,7 +629,7 @@ pub fn live_socket(
     None
 }
 
-pub fn socket_env(sock: &str) -> Vec<(String, String)> {
+pub(crate) fn socket_env(sock: &str) -> Vec<(String, String)> {
     if sock.is_empty() {
         vec![]
     } else {
@@ -630,7 +637,7 @@ pub fn socket_env(sock: &str) -> Vec<(String, String)> {
     }
 }
 
-pub fn pane_exists(
+pub(crate) fn pane_exists(
     io: &mut dyn Io,
     pane: &str,
     env: &[(String, String)],
@@ -647,7 +654,7 @@ pub fn pane_exists(
     ))
 }
 
-pub fn copy_text(text: &str) -> std::io::Result<()> {
+pub(crate) fn copy_text(text: &str) -> std::io::Result<()> {
     use std::io::Write;
     let tools: [(&str, &[&str]); 4] = [
         ("clip", &[]),
@@ -683,7 +690,7 @@ pub fn copy_text(text: &str) -> std::io::Result<()> {
     ))
 }
 
-pub fn lock_path(tmp: &Path, pane: &str) -> std::path::PathBuf {
+pub(crate) fn lock_path(tmp: &Path, pane: &str) -> std::path::PathBuf {
     let safe: String = pane
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
@@ -691,7 +698,7 @@ pub fn lock_path(tmp: &Path, pane: &str) -> std::path::PathBuf {
     tmp.join(format!("handoff-{safe}.lock"))
 }
 
-pub fn claim_lock(tmp: &Path, pane: &str, now: f64) -> Res<()> {
+pub(crate) fn claim_lock(tmp: &Path, pane: &str, now: f64) -> Res<()> {
     let lock = lock_path(tmp, pane);
     if let Ok(meta) = std::fs::metadata(&lock) {
         let m = meta
@@ -707,11 +714,11 @@ pub fn claim_lock(tmp: &Path, pane: &str, now: f64) -> Res<()> {
     std::fs::write(&lock, std::process::id().to_string()).map_err(|e| HandoffError(e.to_string()))
 }
 
-pub fn launch_detached(args: &[String], env: &[(String, String)]) -> Res<Vec<String>> {
+pub(crate) fn launch_detached(args: &[String], env: &[(String, String)]) -> Res<Vec<String>> {
     launch_detached_sub("handoff", args, env)
 }
 
-pub fn launch_detached_sub(
+pub(crate) fn launch_detached_sub(
     sub: &str,
     args: &[String],
     env: &[(String, String)],

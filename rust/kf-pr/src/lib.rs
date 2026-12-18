@@ -33,7 +33,7 @@ fn abre_seccao(t: &str) -> bool {
 }
 
 /// Corpo (sem `strip`) da primeira secção `## <titulo>...` até ao próximo `## `; prefixo sem distinguir maiúsculas.
-pub fn seccao_bruta(texto: &str, titulo: &str) -> String {
+pub(crate) fn seccao_bruta(texto: &str, titulo: &str) -> String {
     let inicios: Vec<usize> = std::iter::once(0)
         .chain(texto.match_indices('\n').map(|(i, _)| i + 1))
         .collect();
@@ -166,7 +166,7 @@ pub fn docs_check_resumo(repo: &str, base: &str) -> String {
 }
 
 /// `(base, candidatos)`: ramos remotos main/master/dev; base só se houver exatamente um.
-pub fn base_de(saida: &str) -> (Option<String>, Vec<String>) {
+pub(crate) fn base_de(saida: &str) -> (Option<String>, Vec<String>) {
     let nomes: BTreeSet<&str> = saida
         .lines()
         .filter(|l| l.contains('/') && !l.contains("->"))

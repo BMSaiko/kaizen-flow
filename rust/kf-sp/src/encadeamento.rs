@@ -15,6 +15,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Filhos de `kid` (mesmo projeto e `parent`, excluindo o próprio), pela ordem de `sps`.
+#[cfg(test)]
 fn irmaos<'a>(sps: &'a [Sp], kid: &Sp) -> Vec<&'a Sp> {
     sps.iter()
         .filter(|s| s.project == kid.project && s.parent == kid.parent && s.slug != kid.slug)
@@ -22,7 +23,8 @@ fn irmaos<'a>(sps: &'a [Sp], kid: &Sp) -> Vec<&'a Sp> {
 }
 
 /// Slugs de filhos TODO elegíveis: todas as `depends_on` em Done (o filho fechado conta como Done).
-pub fn proximos(sps: &[Sp], kid: &Sp) -> Vec<String> {
+#[cfg(test)]
+pub(crate) fn proximos(sps: &[Sp], kid: &Sp) -> Vec<String> {
     let mut feitos: HashSet<&str> = sps
         .iter()
         .filter(|s| s.status == "Done")
@@ -37,7 +39,8 @@ pub fn proximos(sps: &[Sp], kid: &Sp) -> Vec<String> {
 }
 
 /// `true` quando `kid` tem mãe e todos os filhos do programa estão Done (o próprio incluído).
-pub fn fechar_mae(sps: &[Sp], kid: &Sp) -> bool {
+#[cfg(test)]
+pub(crate) fn fechar_mae(sps: &[Sp], kid: &Sp) -> bool {
     if kid.parent.is_empty() {
         return false;
     }
@@ -92,7 +95,8 @@ pub fn ciclo(sps: &[Sp], programa: &str) -> Option<String> {
 }
 
 /// Avisos de um programa: ciclo de dependências e `depends_on` para slugs inexistentes.
-pub fn validate_programa(sps: &[Sp]) -> Vec<String> {
+#[cfg(test)]
+pub(crate) fn validate_programa(sps: &[Sp]) -> Vec<String> {
     let mut avisos = Vec::new();
     let programas: HashSet<&str> = sps
         .iter()

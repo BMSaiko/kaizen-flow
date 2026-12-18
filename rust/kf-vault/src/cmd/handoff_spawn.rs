@@ -9,7 +9,7 @@ use super::handoff_pane::{
     detect_backend, herdr_enter_argv, key_argv, prompt_has_text, read_screen, send_confirmed, Io,
     RealIo, Timing, ENTER_SETTLE, ENTER_TRIES,
 };
-use crate::herdr_ops::{real_exec, HerdrError, HerdrOps};
+use kf_orq::herdr::{HerdrErro, HerdrOps, Real};
 
 pub const MAX_SPAWN: usize = 3;
 pub const READY_SECS: usize = 40;
@@ -62,13 +62,13 @@ impl Outcome {
     }
 }
 
-pub trait Ports: Io {
+pub(crate) trait Ports: Io {
     fn ensure_worktree(&mut self, slug: &str) -> Result<String, String>;
     fn claude_cmd(&mut self, slug: &str) -> Vec<String>;
     fn open_pane(&mut self, backend: &str, cmd: &[String], cwd: &str) -> Result<String, String>;
     fn herdr_new_pane(&mut self, cwd: &str) -> Option<String>;
     fn herdr_launch(&mut self, pane: &str, cwd: &str, claude: &[String]) -> Result<(), String>;
-    fn herdr_prompt(&mut self, pane: &str, text: &str) -> Result<(), HerdrError>;
+    fn herdr_prompt(&mut self, pane: &str, text: &str) -> Result<(), HerdrErro>;
     fn register(&mut self, backend: &str, slug: &str, pane: &str, cwd: &str) -> Option<String>;
     fn copy(&mut self, text: &str);
     fn close_pane(&mut self, backend: &str, pane: &str) -> Result<(), String>;
@@ -81,7 +81,7 @@ fn adiado(slug: &str, max: usize) -> Outcome {
     o
 }
 
-pub fn is_ready(screen: &str) -> bool {
+pub(crate) fn is_ready(screen: &str) -> bool {
     if screen.contains("[Extensions]") || screen.contains("(openrouter)") {
         return true;
     }
@@ -179,8 +179,8 @@ fn spawn_herdr<P: Ports>(
         match p.herdr_prompt(&pane, cmd) {
             Ok(()) => return confirm_submission(p, &pane, cmd),
             Err(e) => {
-                if e.bare_code() != "agent_not_found" || i == READY_SECS - 1 {
-                    return Err(format!("painel {pane}: {}", e.code));
+                if e.code != "agent_not_found" || i == READY_SECS - 1 {
+                    return Err(format!("painel {pane}: {e}"));
                 }
             }
         }
@@ -228,7 +228,7 @@ fn spawn_one<P: Ports>(
     Ok(())
 }
 
-pub fn spawn_command<P: Ports>(
+pub(crate) fn spawn_command<P: Ports>(
     p: &mut P,
     slug: &str,
     backend: &str,
@@ -239,7 +239,7 @@ pub fn spawn_command<P: Ports>(
     Ok(res)
 }
 
-pub fn spawn<P: Ports>(
+pub(crate) fn spawn<P: Ports>(
     p: &mut P,
     slugs: &[String],
     backend: &str,
@@ -329,7 +329,7 @@ pub fn report(results: &[Outcome], json_out: bool) -> (String, u8) {
     (lines.join("\n"), rc)
 }
 
-pub fn sp_level(root: &Path, slug: &str) -> Option<String> {
+pub(crate) fn sp_level(root: &Path, slug: &str) -> Option<String> {
     for folder in ["Doing", "TODO"] {
         let pattern = root.join("knowledge/projects");
         let Ok(projects) = std::fs::read_dir(&pattern) else {
@@ -373,7 +373,7 @@ pub fn sp_level(root: &Path, slug: &str) -> Option<String> {
     None
 }
 
-pub struct RealPorts {
+pub(crate) struct RealPorts {
     pub root: std::path::PathBuf,
     pub io: RealIo,
     pub max_panes: usize,
@@ -509,7 +509,7 @@ impl Ports for RealPorts {
 
     fn herdr_new_pane(&mut self, cwd: &str) -> Option<String> {
         let origin = std::env::var("HERDR_PANE_ID").ok();
-        HerdrOps::new(&real_exec).new_pane(
+        HerdrOps::new(Real).painel_novo(
             cwd,
             None,
             self.max_panes,
@@ -519,11 +519,12 @@ impl Ports for RealPorts {
     }
 
     fn herdr_launch(&mut self, pane: &str, cwd: &str, claude: &[String]) -> Result<(), String> {
-        HerdrOps::new(&real_exec).launch_agent(pane, cwd, claude)
+        let cmd: Vec<&str> = claude.iter().map(String::as_str).collect();
+        HerdrOps::new(Real).lancar_agente(pane, cwd, &cmd)
     }
 
-    fn herdr_prompt(&mut self, pane: &str, text: &str) -> Result<(), HerdrError> {
-        HerdrOps::new(&real_exec)
+    fn herdr_prompt(&mut self, pane: &str, text: &str) -> Result<(), HerdrErro> {
+        HerdrOps::new(Real)
             .prompt(pane, text, false, &[], None)
             .map(|_| ())
     }
@@ -587,7 +588,7 @@ impl Ports for RealPorts {
     }
 }
 
-pub struct SpawnArgs {
+pub(crate) struct SpawnArgs {
     pub slugs: Vec<String>,
     pub backend: Option<String>,
     pub max: usize,
@@ -596,7 +597,7 @@ pub struct SpawnArgs {
     pub json: bool,
 }
 
-pub fn run(a: &SpawnArgs, root: &Path) -> u8 {
+pub(crate) fn run(a: &SpawnArgs, root: &Path) -> u8 {
     let cfg = kf_config::ler(root);
     let env: HashMap<String, String> = std::env::vars().collect();
     let backend = a.backend.clone().unwrap_or_else(|| {
@@ -673,11 +674,14 @@ mod tests {
             self.calls.push(format!("launch {p}"));
             Ok(())
         }
-        fn herdr_prompt(&mut self, p: &str, t: &str) -> Result<(), HerdrError> {
+        fn herdr_prompt(&mut self, p: &str, t: &str) -> Result<(), HerdrErro> {
             self.calls.push(format!("prompt {p} {t}"));
             if !self.prompt_errs.is_empty() {
-                let code = self.prompt_errs.remove(0);
-                return Err(HerdrError { code });
+                let raw = self.prompt_errs.remove(0);
+                let mut partes = raw.splitn(2, ':');
+                let code = partes.next().unwrap_or("").to_string();
+                let msg = partes.next().unwrap_or("").trim().to_string();
+                return Err(HerdrErro { code, msg });
             }
             Ok(())
         }

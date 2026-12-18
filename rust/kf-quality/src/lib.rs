@@ -46,7 +46,7 @@ fn somar(out: &mut Contagens, f: String, regra: &str) {
         .or_insert(0) += 1;
 }
 
-pub fn contar_ruff(saida: &str, repo: &str) -> Result<Contagens, String> {
+pub(crate) fn contar_ruff(saida: &str, repo: &str) -> Result<Contagens, String> {
     let v: serde_json::Value =
         serde_json::from_str(if saida.trim().is_empty() { "[]" } else { saida })
             .map_err(|e| e.to_string())?;
@@ -58,7 +58,7 @@ pub fn contar_ruff(saida: &str, repo: &str) -> Result<Contagens, String> {
     Ok(out)
 }
 
-pub fn contar_mypy(saida: &str) -> Contagens {
+pub(crate) fn contar_mypy(saida: &str) -> Contagens {
     let re = Regex::new(r"^(?P<f>[^:\n]+):\d+(?::\d+)?: error: ").unwrap();
     let mut out = Contagens::new();
     for l in saida.lines() {
@@ -69,7 +69,7 @@ pub fn contar_mypy(saida: &str) -> Contagens {
     out
 }
 
-pub fn contar_eslint(saida: &str, repo: &str) -> Result<Contagens, String> {
+pub(crate) fn contar_eslint(saida: &str, repo: &str) -> Result<Contagens, String> {
     let v: serde_json::Value =
         serde_json::from_str(if saida.trim().is_empty() { "[]" } else { saida })
             .map_err(|e| e.to_string())?;
@@ -87,7 +87,7 @@ pub fn contar_eslint(saida: &str, repo: &str) -> Result<Contagens, String> {
     Ok(out)
 }
 
-pub fn contar_tsc(saida: &str) -> Contagens {
+pub(crate) fn contar_tsc(saida: &str) -> Contagens {
     let re = Regex::new(r"^(?P<f>[^(\n]+)\(\d+,\d+\): error TS\d+").unwrap();
     let mut out = Contagens::new();
     for l in saida.lines() {
@@ -98,7 +98,7 @@ pub fn contar_tsc(saida: &str) -> Contagens {
     out
 }
 
-pub fn comparar(atual: &Contagens, base: &Contagens) -> (Vec<String>, Vec<String>) {
+pub(crate) fn comparar(atual: &Contagens, base: &Contagens) -> (Vec<String>, Vec<String>) {
     let (mut pior, mut melhor) = (Vec::new(), Vec::new());
     let fs: BTreeSet<&String> = atual.keys().chain(base.keys()).collect();
     let vazio = BTreeMap::new();

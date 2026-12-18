@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -13,7 +11,7 @@ pub const ATTEMPT_CEILING: i64 = 5;
 
 pub type Filter<'a> = Option<Option<&'a str>>;
 
-pub fn local_clock(epoch: i64) -> String {
+pub(crate) fn local_clock(epoch: i64) -> String {
     Command::new("date")
         .args(["-d", &format!("@{epoch}"), "+%H:%M"])
         .output()
@@ -67,7 +65,7 @@ fn state_path(skill: &str, base: Option<&Path>) -> Result<PathBuf, String> {
     Ok(loops::base_dir(base).join(format!("{skill}.json")))
 }
 
-pub fn parse_end(text: &str, now: i64, tz: Option<&str>) -> Result<i64, String> {
+pub(crate) fn parse_end(text: &str, now: i64, tz: Option<&str>) -> Result<i64, String> {
     let original = text.to_lowercase();
     let mut t = text.trim().to_lowercase();
     let prefix = Regex::new(r"^at[eé]\s+[aà]s\s+").unwrap();
@@ -136,7 +134,7 @@ fn truthy(v: &Json) -> bool {
     }
 }
 
-pub fn set_state(
+pub(crate) fn set_state(
     skill: &str,
     end: i64,
     base: Option<&Path>,
@@ -164,11 +162,11 @@ pub fn set_state(
     Ok(data)
 }
 
-pub fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
+pub(crate) fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
     loops::get_estado(skill, base, now)
 }
 
-pub fn env_owner() -> Vec<(&'static str, Json)> {
+pub(crate) fn env_owner() -> Vec<(&'static str, Json)> {
     let session = loops::session_id();
     let pid = std::env::var("CLAUDE_PID")
         .ok()
@@ -230,16 +228,6 @@ pub fn log(skill: &str, line: &str, base: Option<&Path>, now: i64) -> Result<(),
     fs::write(path, text).map_err(|e| e.to_string())
 }
 
-pub fn read_log(skill: &str, base: Option<&Path>) -> Vec<String> {
-    fs::read_to_string(
-        loops::base_dir(base)
-            .join("logs")
-            .join(format!("{skill}.log")),
-    )
-    .map(|t| t.lines().map(String::from).collect())
-    .unwrap_or_default()
-}
-
 fn read_attempts(path: &Path) -> Vec<(String, Json)> {
     match fs::read_to_string(path)
         .ok()
@@ -250,7 +238,7 @@ fn read_attempts(path: &Path) -> Vec<(String, Json)> {
     }
 }
 
-pub fn attempt(skill: &str, key: &str, base: Option<&Path>) -> Result<i64, String> {
+pub(crate) fn attempt(skill: &str, key: &str, base: Option<&Path>) -> Result<i64, String> {
     state_path(skill, base)?;
     let path = sub_dir("tentativas", base)?.join(format!("{skill}.json"));
     let mut data = read_attempts(&path);
@@ -266,18 +254,6 @@ pub fn attempt(skill: &str, key: &str, base: Option<&Path>) -> Result<i64, Strin
     }
     fs::write(path, json::dumps(&Json::Obj(data), false)).map_err(|e| e.to_string())?;
     Ok(current)
-}
-
-pub fn attempts_exhausted(skill: &str, key: &str, base: Option<&Path>) -> bool {
-    let path = loops::base_dir(base)
-        .join("tentativas")
-        .join(format!("{skill}.json"));
-    read_attempts(&path)
-        .iter()
-        .find(|(k, _)| k == key)
-        .and_then(|(_, v)| v.as_i64())
-        .unwrap_or(0)
-        > ATTEMPT_CEILING
 }
 
 fn lock_path(repo: &str, base: Option<&Path>) -> Result<PathBuf, String> {
@@ -353,7 +329,7 @@ fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64) -> bool {
     true
 }
 
-pub fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
+pub(crate) fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
     let path = lock_path(repo, base).ok()?;
     let owner = fs::read_to_string(path).ok()?.trim().to_string();
     (!owner.is_empty()).then_some(owner)
@@ -377,7 +353,7 @@ fn text_of(v: Option<&Json>) -> String {
     }
 }
 
-pub fn handoff_block(base: Option<&Path>, now: i64, filter: Filter) -> String {
+pub(crate) fn handoff_block(base: Option<&Path>, now: i64, filter: Filter) -> String {
     let filter: Filter = match filter {
         None => {
             let sid = loops::session_id();
@@ -421,7 +397,7 @@ fn handoff_block_for(base: Option<&Path>, now: i64, sid: Option<&str>) -> String
     lines.join("\n")
 }
 
-pub fn resume_order(base: Option<&Path>, now: i64, sid: Option<&str>) -> String {
+pub(crate) fn resume_order(base: Option<&Path>, now: i64, sid: Option<&str>) -> String {
     let states = active(base, now, Some(sid));
     if states.is_empty() {
         return String::new();
@@ -557,10 +533,7 @@ mod tests {
         for n in 1..=5 {
             assert_eq!(attempt("ronda", "k", Some(&d)).unwrap(), n);
         }
-        assert!(!attempts_exhausted("ronda", "k", Some(&d)));
         assert_eq!(attempt("ronda", "k", Some(&d)).unwrap(), 6);
-        assert!(attempts_exhausted("ronda", "k", Some(&d)));
-        assert!(!attempts_exhausted("ronda", "other", Some(&d)));
     }
 
     #[test]
@@ -581,7 +554,9 @@ mod tests {
         let d = temp("log");
         log("ronda", "um", Some(&d), 0).unwrap();
         log("ronda", "dois", Some(&d), 0).unwrap();
-        let lines = read_log("ronda", Some(&d));
+        let path = loops::base_dir(Some(&d)).join("logs").join("ronda.log");
+        let text = fs::read_to_string(path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2);
         assert!(lines[0].ends_with(" um") && lines[1].ends_with(" dois"));
     }

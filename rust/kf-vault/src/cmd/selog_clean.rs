@@ -187,7 +187,7 @@ fn is_header(line: &[u8]) -> bool {
     date_time_open(line).is_some()
 }
 
-pub fn clean_lines(lines: &[Vec<u8>]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+pub(crate) fn clean_lines(lines: &[Vec<u8>]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
     let mut kept: Vec<Vec<u8>> = vec![];
     let mut removed: Vec<Vec<u8>> = vec![];
     let mut dropping = false;

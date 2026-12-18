@@ -89,7 +89,7 @@ fn mangled(dir: &Path) -> String {
         .collect()
 }
 
-pub fn run_exec(args: &[String]) -> (String, String, i32) {
+pub(crate) fn run_exec(args: &[String]) -> (String, String, i32) {
     let Some(task) = option(args, "--task").and_then(|id| TASKS.iter().find(|t| t.id == id)) else {
         return fail("--task must be one of S1 S2 S3 F1 F2 F3 K1 K2 K3");
     };

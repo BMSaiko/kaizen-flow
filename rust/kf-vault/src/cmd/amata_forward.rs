@@ -46,14 +46,14 @@ fn finish(result: (String, String, i32)) -> u8 {
     rc as u8
 }
 
-pub fn ai(args: &[String]) -> u8 {
+pub(crate) fn ai(args: &[String]) -> u8 {
     finish(run_capture("amata-ai.py", args))
 }
 
-pub fn pi(args: &[String]) -> u8 {
+pub(crate) fn pi(args: &[String]) -> u8 {
     finish(run_capture("amata-pi.py", args))
 }
 
-pub fn et(args: &[String]) -> u8 {
+pub(crate) fn et(args: &[String]) -> u8 {
     finish(run_capture("amata-et.py", args))
 }

@@ -16,7 +16,7 @@ pub fn kf_root() -> Option<PathBuf> {
     from_kf_root(std::env::var_os("KF_ROOT"))
 }
 
-pub fn git_toplevel(cwd: &Path) -> Option<PathBuf> {
+pub(crate) fn git_toplevel(cwd: &Path) -> Option<PathBuf> {
     let out = std::process::Command::new("git")
         .args(["rev-parse", "--show-toplevel"])
         .current_dir(cwd)

@@ -3,7 +3,7 @@ use std::io::Read;
 use serde_json::Value;
 
 use crate::cli;
-use crate::herdr_ops::real_exec;
+use kf_orq::herdr::{Exec, Real};
 
 const MAX_PANES_TAB: i64 = 2;
 
@@ -45,11 +45,8 @@ fn excedidas(contagem: &[(String, String, usize)], maximo: i64) -> Vec<(String, 
 fn ler(texto: Option<&str>) -> Result<Value, String> {
     match texto {
         None => {
-            let argv: Vec<String> = ["herdr", "pane", "list"]
-                .iter()
-                .map(|s| s.to_string())
-                .collect();
-            let out = real_exec(&argv)?;
+            let argv: Vec<String> = ["pane", "list"].iter().map(|s| s.to_string()).collect();
+            let out = Real.exec(&argv)?;
             if out.rc != 0 {
                 return Err(format!(
                     "herdr pane list rc {}: {}",

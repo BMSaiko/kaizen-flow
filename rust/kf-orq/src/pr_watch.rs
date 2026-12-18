@@ -17,10 +17,10 @@ const FALHAS: [&str; 6] = [
 ];
 const OK: [&str; 3] = ["SUCCESS", "SKIPPED", "NEUTRAL"];
 
-pub type FetchFn<'a> = dyn FnMut(&str, Option<&str>) -> Result<Value, GhError> + 'a;
+pub(crate) type FetchFn<'a> = dyn FnMut(&str, Option<&str>) -> Result<Value, GhError> + 'a;
 
 #[derive(Debug)]
-pub struct GhError(pub String);
+pub(crate) struct GhError(pub String);
 
 /// Valor de `chave` como texto não vazio (o `d.get(k) or ""` do Python); outros tipos contam como vazio.
 fn txt<'a>(d: &'a Value, chave: &str) -> &'a str {
@@ -32,7 +32,7 @@ fn up(d: &Value, chave: &str) -> String {
 }
 
 /// Aceita nº ou URL `.../pull/N`; rejeita o que o `gh` trataria como flag.
-pub fn pr_ref(valor: &str) -> Result<String, String> {
+pub(crate) fn pr_ref(valor: &str) -> Result<String, String> {
     let v = valor.trim();
     let num = v.chars().all(|c| c.is_ascii_digit()) && !v.is_empty();
     let url = Regex::new(r"^https://\S+/pull/\d+/?$").unwrap().is_match(v);
@@ -43,7 +43,7 @@ pub fn pr_ref(valor: &str) -> Result<String, String> {
     }
 }
 
-pub fn fetch(pr: &str, repo: Option<&str>) -> Result<Value, GhError> {
+pub(crate) fn fetch(pr: &str, repo: Option<&str>) -> Result<Value, GhError> {
     let s = proc::run(
         &["gh", "pr", "view", pr, "--json", CAMPOS],
         repo,
@@ -174,7 +174,7 @@ pub struct Opcoes {
 }
 
 /// `fetch`, `sleep`, `clock` (tempo decorrido) e `out` são injetáveis para os testes.
-pub fn watch(
+pub(crate) fn watch(
     pr: &str,
     repo: Option<&str>,
     o: &Opcoes,

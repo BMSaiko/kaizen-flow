@@ -848,7 +848,7 @@ fn escolha(v: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> 
 }
 
 /// `kf sp-list ...` → `(stdout, stderr, rc)` com `ctx` explícito.
-pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
+pub(crate) fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
     let v = |n: &'static str| Opt {
         nome: n,
         valor: true,
@@ -1000,10 +1000,6 @@ fn hoje(env: &dyn Fn(&str) -> Option<String>) -> Data {
     use chrono::Datelike;
     let n = chrono::Local::now();
     Data(n.year(), n.month(), n.day())
-}
-
-pub fn hoje_real() -> Data {
-    hoje(&|k| std::env::var(k).ok())
 }
 
 /// `kf sp-list ...` com o ambiente real (`KF_HOJE`, `NO_COLOR`, `FORCE_COLOR`, tty).

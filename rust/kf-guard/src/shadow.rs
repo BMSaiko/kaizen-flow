@@ -17,7 +17,7 @@ pub fn mode() -> Mode {
     }
 }
 
-pub fn auto_context() -> bool {
+pub(crate) fn auto_context() -> bool {
     std::env::var("KF_GUARD_CONTEXT")
         .map(|v| v.trim() == "auto")
         .unwrap_or(false)

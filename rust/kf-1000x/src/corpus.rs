@@ -4,7 +4,7 @@ use std::fs;
 use std::process::Command;
 
 #[derive(Deserialize, Debug, Clone)]
-pub struct Case {
+pub(crate) struct Case {
     pub name: String,
     pub args: Vec<String>,
 }
@@ -22,12 +22,12 @@ pub fn normalize(text: &str) -> String {
     stamp.replace_all(text, "<ts>").into_owned()
 }
 
-pub fn load_spec(path: &str) -> Result<Vec<Case>, String> {
+pub(crate) fn load_spec(path: &str) -> Result<Vec<Case>, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
 }
 
-pub fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> {
+pub(crate) fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> {
     cases
         .iter()
         .map(|case| {

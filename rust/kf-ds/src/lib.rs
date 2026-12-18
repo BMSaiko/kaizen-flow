@@ -9,7 +9,7 @@ use pyfmt::{dumps, pypath};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-pub use core::{contraste, css, gerar, tailwind, validar};
+pub(crate) use core::{css, gerar, tailwind, validar};
 pub use verify::run_verify;
 
 type Saida = (String, String, i32);

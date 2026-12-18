@@ -65,7 +65,7 @@ pub fn cadeia(data: &Value, nome: &str) -> Res<Vec<String>> {
 }
 
 /// Avisos por modelo fora de `aliases` e de `conhecidos`; sem nenhuma das listas não avisa.
-pub fn avisos_ids(data: &Value) -> Vec<String> {
+pub(crate) fn avisos_ids(data: &Value) -> Vec<String> {
     let mut validos: Vec<&str> = data
         .get("aliases")
         .and_then(Value::as_object)
@@ -142,7 +142,7 @@ pub fn michi(data: &Value, nivel: &str) -> Res<(Value, Option<String>)> {
 }
 
 /// Nível seguinte (ordem de `michi_modelo`; sem config `NIVEIS`); vazio = default; último/desconhecido -> None.
-pub fn proximo_nivel(nivel: &str, data: Option<&Value>) -> Option<String> {
+pub(crate) fn proximo_nivel(nivel: &str, data: Option<&Value>) -> Option<String> {
     let custom: Vec<String> = data
         .and_then(|d| d.get("michi_modelo"))
         .and_then(Value::as_object)
@@ -774,14 +774,14 @@ fn free_estado() -> PathBuf {
 }
 
 /// `modelos.uso_free`: fração (0-1) do limite diário free do OpenRouter; None sem registo.
-pub fn uso_free(path: &Path) -> Option<f64> {
+pub(crate) fn uso_free(path: &Path) -> Option<f64> {
     let raw = std::fs::read(path).ok()?;
     let v: Value = serde_json::from_slice(&raw).ok()?;
     v.get("limits")?.get(0)?.get("percent")?.as_f64()
 }
 
 /// `modelos.resolve_model`: nome de modelo -> comando de lançamento (claude|pi) + aviso.
-pub fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Option<String>)> {
+pub(crate) fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Option<String>)> {
     let mut modelos = data
         .get("modelos")
         .and_then(Value::as_object)
@@ -861,7 +861,7 @@ pub fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Option<Str
 }
 
 /// `modelos.local_servidor`: o bloco `locais` (servidor + perfis) ou erro.
-pub fn local_servidor(data: &Value) -> Res<&Value> {
+pub(crate) fn local_servidor(data: &Value) -> Res<&Value> {
     let locais = data.get("locais");
     let ok = locais.and_then(Value::as_object).is_some_and(|l| {
         l.get("servidor")
@@ -876,7 +876,7 @@ pub fn local_servidor(data: &Value) -> Res<&Value> {
 }
 
 /// `modelos.local_pi_provider`: provider `basalt` do pi para o perfil.
-pub fn local_pi_provider(locais: &Value, perfil: &str, servidos: &[String]) -> Res<Value> {
+pub(crate) fn local_pi_provider(locais: &Value, perfil: &str, servidos: &[String]) -> Res<Value> {
     let mapa = locais
         .get("perfis")
         .and_then(Value::as_object)
@@ -899,7 +899,7 @@ pub fn local_pi_provider(locais: &Value, perfil: &str, servidos: &[String]) -> R
 
 /// `modelos.local_listar`: aliases que o servidor (OpenAI-compatível) serve; [] se não responde.
 /// Só http (Basalt é LAN); https/erro -> [] como no Python.
-pub fn local_listar(url: &str) -> Vec<String> {
+pub(crate) fn local_listar(url: &str) -> Vec<String> {
     use std::io::{Read, Write};
     use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
     use std::time::{Duration, Instant};

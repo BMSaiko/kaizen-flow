@@ -67,7 +67,7 @@ pub fn log_path() -> PathBuf {
         .join("errors.jsonl")
 }
 
-pub fn clean_text(text: &str, limit: usize) -> String {
+pub(crate) fn clean_text(text: &str, limit: usize) -> String {
     let text = kf_core::secret_scan::redact(text, REDACTED);
     let text = secret_value().replace_all(&text, REDACTED).into_owned();
     let text = assignment()
@@ -88,7 +88,7 @@ pub fn clean_text(text: &str, limit: usize) -> String {
     }
 }
 
-pub fn filter_args(argv: &[String]) -> Vec<String> {
+pub(crate) fn filter_args(argv: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let mut hide_next = false;
     for a in argv {
@@ -209,11 +209,15 @@ fn last_line(text: &str) -> String {
         .to_string()
 }
 
-pub fn wrap(script: &str, args: &[String], result: (String, String, i32)) -> (String, String, i32) {
+pub(crate) fn wrap(
+    script: &str,
+    args: &[String],
+    result: (String, String, i32),
+) -> (String, String, i32) {
     wrap_at(&log_path(), script, args, result)
 }
 
-pub fn wrap_at(
+pub(crate) fn wrap_at(
     path: &std::path::Path,
     script: &str,
     args: &[String],

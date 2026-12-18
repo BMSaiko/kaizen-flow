@@ -18,7 +18,7 @@ fn tokens_after_close(command: &str) -> Option<Vec<String>> {
     )
 }
 
-pub fn decide(command: &str) -> Option<String> {
+pub(crate) fn decide(command: &str) -> Option<String> {
     let args = tokens_after_close(command)?;
     if args.iter().any(|a| a == "-h" || a == "--help") {
         return None;

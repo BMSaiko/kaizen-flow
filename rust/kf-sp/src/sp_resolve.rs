@@ -162,7 +162,7 @@ pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
     Err(format!("slug n\u{e3}o encontrado: {r}"))
 }
 
-pub fn repo_of_path(path: &Path) -> Option<PathBuf> {
+pub(crate) fn repo_of_path(path: &Path) -> Option<PathBuf> {
     let rel = path.strip_prefix(sp_root()).ok()?;
     let proj = rel
         .components()
@@ -245,7 +245,7 @@ fn sp_from_fm(
     }
 }
 
-pub fn sp_from_file(path: &Path, slug: &str, status: &str, projeto: &str) -> Option<Sp> {
+pub(crate) fn sp_from_file(path: &Path, slug: &str, status: &str, projeto: &str) -> Option<Sp> {
     let text = read_frontmatter(path)?;
     let fm = frontmatter::parse(&text).ok()?;
     Some(sp_from_fm(&fm, path, slug, status, projeto))

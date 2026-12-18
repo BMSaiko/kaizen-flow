@@ -32,12 +32,12 @@ const IGNORAR: [&str; 5] = [
 ];
 const FICHEIROS: [&str; 1] = [".claude/modelos.json"];
 #[derive(Clone, Copy, PartialEq)]
-pub enum Tipo {
+pub(crate) enum Tipo {
     Link,
     Render,
 }
 
-pub struct Item {
+pub(crate) struct Item {
     pub rel: String,
     pub origem: PathBuf,
     pub tipo: Tipo,
@@ -85,11 +85,12 @@ fn portados(core: &Path) -> BTreeSet<String> {
         .collect()
 }
 
-pub fn plano(core: &Path) -> Vec<Item> {
+#[cfg(test)]
+pub(crate) fn plano(core: &Path) -> Vec<Item> {
     plano_em(core, &PASTAS, true)
 }
 
-pub fn plano_em(core: &Path, pastas: &[(&str, &str)], extras: bool) -> Vec<Item> {
+pub(crate) fn plano_em(core: &Path, pastas: &[(&str, &str)], extras: bool) -> Vec<Item> {
     let mut itens = Vec::new();
     for &(pasta, destino) in pastas {
         let base = core.join(pasta);
@@ -204,7 +205,7 @@ fn avaliar(
 }
 
 #[derive(Clone)]
-pub struct Alvo {
+pub(crate) struct Alvo {
     pub pastas: Vec<(&'static str, &'static str)>,
     pub extras: bool,
     pub estado: PathBuf,
@@ -329,7 +330,7 @@ pub fn estado(core: &Path, vault: &Path) -> Vec<(String, &'static str)> {
     estado_em(core, vault, &Alvo::vault(vault))
 }
 
-pub fn estado_em(core: &Path, vault: &Path, a: &Alvo) -> Vec<(String, &'static str)> {
+pub(crate) fn estado_em(core: &Path, vault: &Path, a: &Alvo) -> Vec<(String, &'static str)> {
     let (cfg, conhecidos, itens) = contexto(core, vault, a);
     let mut out: Vec<_> = itens
         .iter()
@@ -360,7 +361,7 @@ pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
     aplicar_em(core, vault, &Alvo::vault(vault))
 }
 
-pub fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result<Resultado> {
+pub(crate) fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result<Resultado> {
     soltar_pastas_ligadas(vault, a)?;
     let (cfg, conhecidos, itens) = contexto(core, vault, a);
     let mut r = Resultado::default();

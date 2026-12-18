@@ -76,7 +76,7 @@ pub fn sync(repo: &Path) -> Result<(), String> {
     run(&["merge", "--ff-only", "origin/main"])
 }
 
-pub fn install_args(manifest_dir: &Path) -> Vec<String> {
+pub(crate) fn install_args(manifest_dir: &Path) -> Vec<String> {
     vec![
         "install".into(),
         "--path".into(),

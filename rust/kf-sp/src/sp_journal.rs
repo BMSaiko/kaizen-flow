@@ -43,7 +43,7 @@ fn recall(root: &Path, slug: &str) -> (Option<String>, Option<String>) {
     }
 }
 
-pub fn on_interrupt(root: &Path, slug: &str) -> bool {
+pub(crate) fn on_interrupt(root: &Path, slug: &str) -> bool {
     let (phase, step) = recall(root, slug);
     let mut extra = Map::new();
     extra.insert("interrompido".into(), json!(true));
@@ -98,7 +98,7 @@ pub enum Status {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Event {
+pub(crate) struct Event {
     pub phase: String,
     pub step: String,
     pub event: String,
@@ -150,7 +150,7 @@ fn quarantine(path: &Path) -> Result<PathBuf, String> {
     Ok(target)
 }
 
-pub fn write_checkpoint(
+pub(crate) fn write_checkpoint(
     root: &Path,
     slug: &str,
     phase: Option<&str>,
@@ -273,7 +273,7 @@ pub fn begin(
     begin_com(root, slug, phase, step, idempotent, None, None)
 }
 
-pub fn begin_com(
+pub(crate) fn begin_com(
     root: &Path,
     slug: &str,
     phase: &str,
@@ -319,7 +319,7 @@ pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> R
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
-pub fn read_journal(path: &Path) -> Option<(Vec<Event>, Option<String>)> {
+pub(crate) fn read_journal(path: &Path) -> Option<(Vec<Event>, Option<String>)> {
     let data = std::fs::read(path).ok()?;
     if data.is_empty() {
         return Some((Vec::new(), None));
@@ -344,7 +344,7 @@ pub fn read_journal(path: &Path) -> Option<(Vec<Event>, Option<String>)> {
     Some((events, warning))
 }
 
-pub fn open_steps(events: &[Event]) -> Vec<(String, String, bool)> {
+pub(crate) fn open_steps(events: &[Event]) -> Vec<(String, String, bool)> {
     let mut open: Vec<(String, String, bool)> = Vec::new();
     for e in events {
         open.retain(|(p, s, _)| !(*p == e.phase && *s == e.step));
@@ -393,7 +393,7 @@ fn git_value(root: &Path, args: &[&str]) -> Value {
         .map_or(Value::Null, Value::String)
 }
 
-pub fn rebuild(root: &Path, sp_path: Option<&Path>) -> State {
+pub(crate) fn rebuild(root: &Path, sp_path: Option<&Path>) -> State {
     let origin = json!({
         "branch": git_value(root, &["rev-parse", "--abbrev-ref", "HEAD"]),
         "commit": git_value(root, &["log", "-1", "--format=%s"]),

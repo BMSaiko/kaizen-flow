@@ -11,7 +11,7 @@ const REASON: &str =
                       se bloqueado, para com a razão.";
 
 /// JSON de negação se esta sessão é dona de um loop ativo, senão `None`.
-pub fn decidir(payload: &Json) -> Option<Json> {
+pub(crate) fn decidir(payload: &Json) -> Option<Json> {
     let sid = payload.get("session_id").and_then(Json::as_str);
     if loops::ativos(None, sid).is_empty() {
         return None;

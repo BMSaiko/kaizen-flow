@@ -34,9 +34,12 @@ const cmds = {
   quality: () => process.exit(require("./kf-dispatch.js").dispatchRust("quality", argv.slice(1))),
   version: () => process.exit(require("./kf-dispatch.js").dispatch("version", argv.slice(1))),
   preflight: () => process.exit(require("./kf-dispatch.js").dispatchRust("sp-preflight", [...argv.slice(1), ...(fix ? ["--fix"] : [])])),
+  "docs-check": () => process.exit(require("./kf-dispatch.js").dispatchRust("docs-check", argv.slice(1))),
+  "docs-init": () => process.exit(require("./kf-dispatch.js").dispatchRust("docs-init", argv.slice(1))),
+  "feature-map": () => process.exit(require("./kf-dispatch.js").dispatchRust("feature-map", argv.slice(1))),
 };
 if (!Object.hasOwn(cmds, cmd)) {
-  console.log(`kaizen <init [repo] [--metodo worktree-pr|worktree-merge|direto] [--harness ${Object.keys(ADAPTERS).join("|")}] | doctor [repo] [--harness h] [--fix] | status [repo] | usage [flags] | report [--week YYYY-WNN] [flags] | audit [dir] | catalog [render|--check|--json|--no-run] | term <ls|michi|limpar|retomar> | resume [slug] [--from <passo>] [--restart] | quality [--base REF] [--so etapa...] [--lista] | version | preflight [slug] [--repo dir] [--fix] [--json] | ds <init|validate|export> | demo [--keep]>`);
+  console.log(`kaizen <init [repo] [--metodo worktree-pr|worktree-merge|direto] [--harness ${Object.keys(ADAPTERS).join("|")}] | doctor [repo] [--harness h] [--fix] | status [repo] | usage [flags] | report [--week YYYY-WNN] [flags] | audit [dir] | catalog [render|--check|--json|--no-run] | term <ls|michi|limpar|retomar> | resume [slug] [--from <passo>] [--restart] | quality [--base REF] [--so etapa...] [--lista] | version | preflight [slug] [--repo dir] [--fix] [--json] | ds <init|validate|export> | demo [--keep] | docs-check [repo] [--json] | docs-init [repo] [--json] | feature-map check [repo] [--json]>`);
   process.exit(cmd ? 1 : 0);
 }
 try {
