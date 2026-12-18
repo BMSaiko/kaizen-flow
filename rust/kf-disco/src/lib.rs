@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+#[cfg(test)]
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -209,7 +210,7 @@ impl From<String> for LockErro {
     }
 }
 
-pub fn estado_global() -> PathBuf {
+pub(crate) fn estado_global() -> PathBuf {
     if let Some(d) = std::env::var_os("KF_STATE_DIR").filter(|v| !v.is_empty()) {
         return PathBuf::from(d);
     }
@@ -248,7 +249,7 @@ pub fn estado_dirs(raiz: &Path) -> Vec<PathBuf> {
     v
 }
 
-pub fn estado_ficheiro(raiz: &Path, nome: &str) -> PathBuf {
+pub(crate) fn estado_ficheiro(raiz: &Path, nome: &str) -> PathBuf {
     let g = estado_dir(raiz).join(nome);
     let l = estado_local(raiz).join(nome);
     if !g.exists() && l.exists() {
@@ -393,7 +394,8 @@ impl LockSp {
     }
 
     /// Renova numa thread a cada `intervalo_s`; largar o `Sender` devolvido (ou `parar`) termina-a.
-    pub fn iniciar_heartbeat(self, intervalo_s: f64) -> Heartbeat {
+    #[cfg(test)]
+    pub(crate) fn iniciar_heartbeat(self, intervalo_s: f64) -> Heartbeat {
         let (tx, rx) = mpsc::channel::<()>();
         let h = std::thread::spawn(move || {
             while rx.recv_timeout(Duration::from_secs_f64(intervalo_s))
@@ -409,11 +411,13 @@ impl LockSp {
     }
 }
 
-pub struct Heartbeat {
+#[cfg(test)]
+pub(crate) struct Heartbeat {
     tx: Option<mpsc::Sender<()>>,
     h: Option<std::thread::JoinHandle<()>>,
 }
 
+#[cfg(test)]
 impl Heartbeat {
     pub fn parar(&mut self) {
         self.tx.take();
@@ -423,6 +427,7 @@ impl Heartbeat {
     }
 }
 
+#[cfg(test)]
 impl Drop for Heartbeat {
     fn drop(&mut self) {
         self.parar();
@@ -465,7 +470,7 @@ fn quarentena_lock(p: &Path) -> Result<PathBuf, String> {
     Ok(destino)
 }
 
-pub fn painel_defeito(painel: Option<&str>) -> String {
+pub(crate) fn painel_defeito(painel: Option<&str>) -> String {
     painel
         .map(String::from)
         .or_else(|| {
