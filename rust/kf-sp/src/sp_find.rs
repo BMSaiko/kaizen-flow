@@ -122,12 +122,6 @@ pub fn collect_with_central_avisos(base: &Path, avisos: &mut String) -> Vec<Sp> 
     stubs_and_central(sps)
 }
 
-pub fn collect_local(base: &Path) -> Vec<Sp> {
-    let mut avisos = String::new();
-    let sps = crate::sp_list::collect(base, true, &mut avisos);
-    stubs_and_central(sps)
-}
-
 pub fn collect_with_central(base: &Path) -> Vec<Sp> {
     let mut avisos = String::new();
     collect_with_central_avisos(base, &mut avisos)

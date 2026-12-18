@@ -140,10 +140,6 @@ pub fn journals_para(root: &Path, extra: Option<&Path>, slug: &str) -> Vec<PathB
         .collect()
 }
 
-pub fn journal_para(root: &Path, extra: Option<&Path>, slug: &str) -> Option<PathBuf> {
-    journals_para(root, extra, slug).into_iter().next()
-}
-
 fn eventos_de_journal(journal: &Path) -> Vec<Event> {
     if !journal.exists() {
         return Vec::new();

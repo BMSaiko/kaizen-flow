@@ -24,10 +24,6 @@ pub fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     }
 }
 
-pub fn level_model(level: &str) -> Res<String> {
-    level_model_at(&modelos::default_path(), level)
-}
-
 fn level_model_at(path: &Path, level: &str) -> Res<String> {
     let data = modelos::load(path)
         .map_err(|_| HandoffError("--nivel exige .claude/modelos.json".into()))?;

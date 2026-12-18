@@ -1002,10 +1002,6 @@ fn hoje(env: &dyn Fn(&str) -> Option<String>) -> Data {
     Data(n.year(), n.month(), n.day())
 }
 
-pub fn hoje_real() -> Data {
-    hoje(&|k| std::env::var(k).ok())
-}
-
 /// `kf sp-list ...` com o ambiente real (`KF_HOJE`, `NO_COLOR`, `FORCE_COLOR`, tty).
 pub fn run(args: &[String]) -> (String, String, i32) {
     use std::io::IsTerminal;
