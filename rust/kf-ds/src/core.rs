@@ -30,7 +30,7 @@ const TEMAS: [&str; 2] = ["light", "dark"];
 type Folha<'a> = (Vec<String>, Option<&'a Value>, &'a Value);
 
 /// Cada token folha: (caminho, tipo herdado, dict do token), pela ordem do ficheiro.
-pub fn folhas<'a>(
+pub(crate) fn folhas<'a>(
     no: &'a Value,
     caminho: &[String],
     tipo: Option<&'a Value>,
@@ -55,7 +55,7 @@ pub fn folhas<'a>(
     }
 }
 
-pub fn obter<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
+pub(crate) fn obter<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
     let mut no = raiz;
     for parte in caminho.split('.') {
         no = no.as_object()?.get(parte)?;
@@ -65,7 +65,7 @@ pub fn obter<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
         .map(|_| no)
 }
 
-pub fn obter_grupo<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
+pub(crate) fn obter_grupo<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
     let mut no = raiz;
     for parte in caminho.split('.') {
         no = no.as_object()?.get(parte)?;
@@ -110,7 +110,7 @@ pub fn resolver(valor: &Value, raiz: &Value, vistos: &[String]) -> Result<Value,
 }
 
 /// Dimensão ('4px', '0.5rem' ou {value, unit}) em px (rem = 16px); `None` se inválida.
-pub fn px(valor: &Value) -> Option<f64> {
+pub(crate) fn px(valor: &Value) -> Option<f64> {
     let s = match valor {
         Value::Object(m) => {
             let g = |k: &str| m.get(k).map_or_else(|| "None".to_string(), pystr);
@@ -151,7 +151,7 @@ fn luminancia(h: &str) -> f64 {
     0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b)
 }
 
-pub fn contraste(a: &str, b: &str) -> f64 {
+pub(crate) fn contraste(a: &str, b: &str) -> f64 {
     let (la, lb) = (luminancia(a), luminancia(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
@@ -683,7 +683,7 @@ fn css_valor(tipo: &str, v: &Value) -> String {
 }
 
 /// (variáveis sem tema, variáveis por tema) com valores resolvidos.
-pub fn variaveis(raiz: &Value) -> Result<(Vars, Vec<Vars>), String> {
+pub(crate) fn variaveis(raiz: &Value) -> Result<(Vars, Vec<Vars>), String> {
     let mut comuns: Vars = Vec::new();
     let mut temas: Vec<Vars> = vec![Vec::new(), Vec::new()];
     let mut fs = Vec::new();
@@ -735,7 +735,7 @@ pub fn css(raiz: &Value) -> Result<String, String> {
     ))
 }
 
-pub fn tailwind(raiz: &Value) -> Result<String, String> {
+pub(crate) fn tailwind(raiz: &Value) -> Result<String, String> {
     let (comuns, temas) = variaveis(raiz)?;
     let grupo = |pref: &str| -> Value {
         Value::Object(

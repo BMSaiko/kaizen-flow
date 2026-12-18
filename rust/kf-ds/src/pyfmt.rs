@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::{Component, Path};
 
 /// `repr(float)` do Python (forma mais curta que volta ao mesmo número).
-pub fn pyfloat(f: f64) -> String {
+pub(crate) fn pyfloat(f: f64) -> String {
     let s = format!("{f:e}");
     let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
     let exp: i32 = e.parse().unwrap_or(0);
@@ -132,7 +132,7 @@ pub fn fmt_g(x: f64) -> String {
 }
 
 /// Texto de um caminho como o `str(Path(...))` do Python (sem `.` intermédios, `.` se vazio).
-pub fn pypath(p: &Path) -> String {
+pub(crate) fn pypath(p: &Path) -> String {
     let mut partes: Vec<String> = Vec::new();
     let mut raiz = false;
     for c in p.components() {
