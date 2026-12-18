@@ -282,12 +282,12 @@ pub(crate) fn begin_com(
     sp: Option<&Path>,
     commit_dir: Option<&Path>,
 ) -> Result<(), String> {
-    let phase = crate::fases::normalise_phase(phase);
+    let phase = crate::phases::normalise_phase(phase);
     let michi = match sp {
-        Some(p) => crate::fases::michi_em_arquivo(p),
-        None => crate::fases::michi_do_sp(slug),
+        Some(p) => crate::phases::michi_em_arquivo(p),
+        None => crate::phases::michi_do_sp(slug),
     };
-    if let Some(msg) = crate::fases::order_error(root, commit_dir, slug, &michi, &phase) {
+    if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, &michi, &phase) {
         return Err(msg);
     }
     append(root, slug, &phase, step, "inicio", idempotent, None)?;
@@ -296,23 +296,23 @@ pub(crate) fn begin_com(
 }
 
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    let phase = crate::fases::normalise_phase(phase);
+    let phase = crate::phases::normalise_phase(phase);
     append(root, slug, &phase, step, "fim", true, None)?;
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn reverted(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
-    let phase = crate::fases::normalise_phase(phase);
+    let phase = crate::phases::normalise_phase(phase);
     append(root, slug, &phase, step, "revertido", true, None)?;
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> Result<(), String> {
-    let phase = crate::fases::normalise_phase(phase);
-    if !crate::fases::CANONICAL.contains(&phase.as_str()) {
+    let phase = crate::phases::normalise_phase(phase);
+    if !crate::phases::CANONICAL.contains(&phase.as_str()) {
         return Err(format!(
             "fase '{phase}' não é canónica; fases válidas: {}",
-            crate::fases::CANONICAL.join(", ")
+            crate::phases::CANONICAL.join(", ")
         ));
     }
     append(root, slug, &phase, step, "skip", true, Some(motivo))?;
@@ -685,12 +685,12 @@ mod tests {
     }
 
     fn skip_prior(d: &Tmp, slug: &str, fase: &str) {
-        let idx = crate::fases::CANONICAL
+        let idx = crate::phases::CANONICAL
             .iter()
             .position(|p| *p == fase)
             .unwrap();
-        for p in crate::fases::required_for("default") {
-            if crate::fases::CANONICAL
+        for p in crate::phases::required_for("default") {
+            if crate::phases::CANONICAL
                 .iter()
                 .position(|q| *q == p)
                 .unwrap()

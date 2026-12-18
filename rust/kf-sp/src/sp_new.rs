@@ -1057,12 +1057,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     }
     if let (Some(f), Some(h)) = (c.ficheiros, c.horas) {
-        let e = crate::sp_escalao::classificar(f, &c.risco, h);
+        let e = crate::sp_tier::classificar(f, &c.risco, h);
         err.push_str(&format!("escalão proposto: {e} (sp-escalao)\n"));
         if e != "pequena" && c.program.is_none() {
             err.push_str(&format!(
                 "aviso: escalão {e}; considera --program com --children: {}\n",
-                crate::sp_escalao::comando(
+                crate::sp_tier::comando(
                     e,
                     &c.project,
                     c.slug.as_deref().unwrap_or("slug"),

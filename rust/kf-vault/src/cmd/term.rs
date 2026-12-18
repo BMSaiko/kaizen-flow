@@ -88,7 +88,7 @@ fn classify(
     if state == "ilegível" {
         return protect("estado ilegível".into());
     }
-    let active = kf_sp::painel_estado::is_active(&state);
+    let active = kf_sp::panel_state::is_active(&state);
     if active && !live {
         return action(
             "estado-orfao",
@@ -186,7 +186,7 @@ pub fn execute(
                 .close(a.target.as_deref().unwrap_or(""))
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
-            "estado-orfao" => kf_sp::painel_estado::transition(
+            "estado-orfao" => kf_sp::panel_state::transition(
                 a.slug.as_deref().unwrap_or(""),
                 "bloqueado",
                 Some("painel morto (kaizen term limpar)"),
@@ -198,7 +198,7 @@ pub fn execute(
             )
             .map(|_| ())
             .map_err(|e| e.to_string()),
-            _ => kf_sp::painel_estado::remove_queue(&a.queue, root)
+            _ => kf_sp::panel_state::remove_queue(&a.queue, root)
                 .map(|_| ())
                 .map_err(|e| e.to_string()),
         };
@@ -387,7 +387,7 @@ pub fn run(args: &[String]) -> u8 {
         );
         return 0;
     };
-    let queues = kf_sp::painel_estado::queues(None);
+    let queues = kf_sp::panel_state::queues(None);
     if a.mode == "limpar" {
         return run_limpar(&a, &queues, &alive, backend, &mut input, &mut out);
     }

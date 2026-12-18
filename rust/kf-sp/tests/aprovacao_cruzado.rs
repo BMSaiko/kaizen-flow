@@ -1,4 +1,4 @@
-use kf_sp::sp_aprovacao::{eight_sections, pending, write_fields};
+use kf_sp::sp_approval::{eight_sections, pending, write_fields};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 

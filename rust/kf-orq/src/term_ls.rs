@@ -1,5 +1,5 @@
 use crate::pane_backend::{self, Backend, HerdrOptions, Runner, SystemRunner};
-use kf_sp::{painel_estado, pane_names};
+use kf_sp::{pane_names, panel_state};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -64,7 +64,7 @@ pub fn alive_ids(backend: Option<&dyn Backend>) -> (Option<Vec<String>>, Option<
 fn line(sp: &Value, alive: Option<&BTreeSet<String>>, names: &BTreeMap<String, String>) -> Row {
     let pane = display(sp.get("pane")).filter(|p| !p.is_empty());
     let state = display(sp.get("estado"));
-    let active = state.as_deref().is_some_and(painel_estado::is_active);
+    let active = state.as_deref().is_some_and(panel_state::is_active);
     let vivo = match alive {
         None => None,
         Some(set) if pane.as_ref().is_some_and(|p| set.contains(p)) => Some("vivo".to_string()),
@@ -91,7 +91,7 @@ pub fn rows(root: Option<&Path>, queue: Option<&str>, alive: Option<&[String]>) 
         .collect();
     let set: Option<BTreeSet<String>> = alive.map(|a| a.iter().cloned().collect());
     let mut out = Vec::new();
-    for q in painel_estado::queues(root) {
+    for q in panel_state::queues(root) {
         let qname = display(q.get("fila"));
         if queue.is_some() && qname.as_deref() != queue {
             continue;

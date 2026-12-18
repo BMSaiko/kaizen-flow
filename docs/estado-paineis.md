@@ -13,7 +13,7 @@ Cada SP numa fila tem `<raiz>/<fila>/<slug>.json` (raiz: `~/.claude/sp-fila`, `S
 
 Ficheiros antigos sem `fase`/`pergunta`/`motivo`/`retoma_em` continuam a ler-se.
 
-Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — eram comportamento do vigia, removido com a fila ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). O que resta do contrato: `kf sp-resume` recusa retomar um SP `bloqueado` com `motivo`+`retoma_em` antes da hora (EC-016/017), `kaizen resume <slug>` retoma-o depois, e `kf sp-resume <slug> --unlock` larga um lock órfão de painel morto. `kf_erros.classificar_falha` continua a produzir a classificação (`ec`, `motivo`, `retoma_em`) para quem a quiser usar.
+Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — eram comportamento do vigia, removido com a fila ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). O que resta do contrato: `kf sp-resume` recusa retomar um SP `bloqueado` com `motivo`+`retoma_em` antes da hora (EC-016/017), `kaizen resume <slug>` retoma-o depois, e `kf sp-resume <slug> --unlock` larga um lock órfão de painel morto. `kf_errors.classificar_falha` continua a produzir a classificação (`ec`, `motivo`, `retoma_em`) para quem a quiser usar.
 
 ## Nomes dos painéis
 

@@ -159,7 +159,7 @@ pub fn warnings(gates: &[RunGate]) -> Vec<String> {
 }
 
 fn normalized(path: &str) -> String {
-    crate::sp_prova::normalizar(path)
+    crate::sp_proof::normalizar(path)
 }
 
 fn resolved(path: &str) -> PathBuf {

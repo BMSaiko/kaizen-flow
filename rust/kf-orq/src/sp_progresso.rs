@@ -1,6 +1,6 @@
 use crate::sp_move::{current_agent, sync_program_ready};
 use kf_core::pytext::splitlines_keep;
-use kf_sp::encadeamento::civil_de_dias;
+use kf_sp::chaining::civil_de_dias;
 use kf_sp::frontmatter;
 use kf_sp::pytext::repr_laxo;
 use kf_sp::sp_list::Sp;

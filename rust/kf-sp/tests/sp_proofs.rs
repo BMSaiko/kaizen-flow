@@ -1,4 +1,4 @@
-use kf_sp::sp_provas::*;
+use kf_sp::sp_proofs::*;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 

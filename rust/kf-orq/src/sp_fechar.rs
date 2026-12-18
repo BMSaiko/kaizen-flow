@@ -1,11 +1,11 @@
 use crate::sp_move::{advance, move_sp, Env};
-use kf_sp::encadeamento::civil_de_dias;
+use kf_sp::chaining::civil_de_dias;
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_gates::{
     gate_problems, parse_run_gates, run_gates as run_sp_gates, succeeded, summary, RunGate,
 };
 use kf_sp::sp_list::Sp;
-use kf_sp::sp_provas::{requires_package, validate, write_package, GateRes};
+use kf_sp::sp_proofs::{requires_package, validate, write_package, GateRes};
 use kf_sp::sp_report::{repo_root, sp_root_of};
 use regex::Regex;
 use std::path::{Path, PathBuf};
@@ -520,7 +520,7 @@ fn verify(
             write_package(sp, Some(dir), None, &gate_res, "")
         }) {
             Ok((folder, d)) => {
-                let probs = validate(&d, kf_sp::sp_provas::has_ui(sp), Some(&folder));
+                let probs = validate(&d, kf_sp::sp_proofs::has_ui(sp), Some(&folder));
                 if probs.is_empty() {
                     lines.push(format!("PROVAS: {}", folder.join("provas.json").display()));
                 } else {
@@ -556,15 +556,15 @@ fn fases_em_falta(
     commit_dir: &Path,
     slug: &str,
 ) -> Result<Vec<String>, String> {
-    let michi = kf_sp::fases::michi_de_texto(&ler_sp(&sp.path)?);
-    let journals = kf_sp::fases::journals_para(root, Some(commit_dir), slug);
+    let michi = kf_sp::phases::michi_de_texto(&ler_sp(&sp.path)?);
+    let journals = kf_sp::phases::journals_para(root, Some(commit_dir), slug);
     Ok(if journals.is_empty() {
-        kf_sp::fases::required_for(&michi)
+        kf_sp::phases::required_for(&michi)
             .into_iter()
             .map(String::from)
             .collect()
     } else {
-        kf_sp::fases::missing_em_journals(&journals, &michi)
+        kf_sp::phases::missing_em_journals(&journals, &michi)
     })
 }
 

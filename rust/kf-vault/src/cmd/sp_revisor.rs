@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::handoff_pane::{Io, RealIo};
 use super::pane_launch::{self, Launched, Request};
 use kf_orq::pane_backend::{self, Backend};
-use kf_sp::painel_estado as pe;
+use kf_sp::panel_state as pe;
 
 pub const ROLE: &str = "revisor";
 pub const RC_TIMEOUT: i32 = 3;

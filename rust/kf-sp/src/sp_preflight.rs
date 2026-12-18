@@ -1,4 +1,4 @@
-use crate::kf_erros;
+use crate::kf_errors;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::absolute;
 use chrono::Local;
@@ -45,7 +45,7 @@ impl Problem {
     }
 
     pub fn text(&self) -> String {
-        kf_erros::erro(&self.ec, &self.what, &self.why, NOTHING, &self.next).unwrap_or_else(|_| {
+        kf_errors::erro(&self.ec, &self.what, &self.why, NOTHING, &self.next).unwrap_or_else(|_| {
             format!("{} O quê: {}\n  Próximo: {}", self.ec, self.what, self.next)
         })
     }
@@ -730,7 +730,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     let mut problems = match diagnose_now() {
         Ok(p) => p,
         Err(e) => {
-            let text = kf_erros::erro(&e.ec, &e.message, &e.why, NOTHING, &e.next)
+            let text = kf_errors::erro(&e.ec, &e.message, &e.why, NOTHING, &e.next)
                 .unwrap_or(e.message.clone());
             return (String::new(), format!("{text}\n"), 2);
         }

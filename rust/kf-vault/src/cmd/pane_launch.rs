@@ -3,8 +3,8 @@ use std::path::Path;
 use serde_json::Value;
 
 use kf_orq::pane_backend::Backend;
-use kf_sp::estado_base::Fields;
-use kf_sp::painel_estado as pe;
+use kf_sp::panel_state as pe;
+use kf_sp::state_base::Fields;
 
 use super::handoff_pane::{send_confirmed, Io, Timing, ENTER_SETTLE, ENTER_TRIES};
 use super::handoff_spawn::wait_prompt_io_dead;

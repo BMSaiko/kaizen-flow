@@ -1,4 +1,4 @@
-use crate::kf_erros::{iso, now_local, parse_iso};
+use crate::kf_errors::{iso, now_local, parse_iso};
 use crate::pytext::repr;
 use chrono::NaiveDateTime;
 use regex::Regex;

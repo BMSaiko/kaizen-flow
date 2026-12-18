@@ -1,6 +1,6 @@
 //! `kf sp-arquivar`: move SPs Done nomeados da pasta central para `_archive/sps/` do vault.
 
-use crate::encadeamento::relocate;
+use crate::chaining::relocate;
 use crate::sp_resolve;
 use std::path::{Path, PathBuf};
 

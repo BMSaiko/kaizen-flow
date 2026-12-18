@@ -257,7 +257,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("sp-escalao") => {
-            let (out, err, rc) = kf_sp::sp_escalao::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_tier::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -360,13 +360,13 @@ fn main() -> ExitCode {
             }
         },
         Some("sp-aprovar") => {
-            let (out, err, rc) = kf_sp::sp_aprovar::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_approve::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
         Some("sp-execucao") => {
-            let (out, err, rc) = kf_sp::sp_execucao::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_execution::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -378,13 +378,13 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("sp-provas") => {
-            let (out, err, rc) = kf_sp::sp_provas::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_proofs::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
         Some("sp-prova") => {
-            let (out, err, rc) = kf_sp::sp_prova::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_proof::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -396,7 +396,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("sp-estado") => {
-            let (out, err, rc) = kf_sp::sp_estado::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_state::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -408,13 +408,13 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("fase-check") => {
-            let (out, err, rc) = kf_sp::fases::run(&args[1..]);
+            let (out, err, rc) = kf_sp::phases::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
         Some("sp-tempos") => {
-            let (out, err, rc) = kf_sp::sp_tempos::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_timings::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -444,13 +444,13 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("sp-arquivar") => {
-            let (out, err, rc) = kf_sp::sp_arquivar::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_archive::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
         Some("sp-cobertura-diff") => {
-            let (out, err, rc) = kf_sp::sp_cobertura_diff::run(&args[1..]);
+            let (out, err, rc) = kf_sp::sp_coverage_diff::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

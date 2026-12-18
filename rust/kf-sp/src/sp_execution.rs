@@ -1,6 +1,6 @@
 use crate::frontmatter::parse;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
-use crate::sp_aprovacao::write_fields;
+use crate::sp_approval::write_fields;
 use crate::sp_find::{default_root, locate};
 use crate::sp_list::Sp;
 use std::path::{Path, PathBuf};

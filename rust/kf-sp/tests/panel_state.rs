@@ -1,9 +1,9 @@
 use chrono::NaiveDate;
-use kf_sp::estado_migracao::migrate_old;
-use kf_sp::painel_estado::{
+use kf_sp::panel_state::{
     active_queues, claim_slot, create_queue, find_queue, free_slots, queues, read_queue,
     read_sp_of, register, remove_queue, transition, MAX_PARALLEL,
 };
+use kf_sp::state_migration::migrate_old;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

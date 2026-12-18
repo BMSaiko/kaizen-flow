@@ -1,7 +1,7 @@
 use crate::frontmatter::parse;
 use crate::gates::parse_gates;
-use crate::kf_erros;
-use crate::painel_estado as pe;
+use crate::kf_errors;
+use crate::panel_state as pe;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip};
 use crate::sp_list::Sp;
@@ -302,7 +302,7 @@ pub fn list(root: Option<&Path>, as_json: bool, all: bool) -> String {
                 || f["sps"].as_array().unwrap().iter().any(|sp| {
                     !sp.get("estado")
                         .and_then(|v| v.as_str())
-                        .is_some_and(crate::estado_base::is_final)
+                        .is_some_and(crate::state_base::is_final)
                 })
         });
     }
@@ -375,7 +375,7 @@ pub fn list(root: Option<&Path>, as_json: bool, all: bool) -> String {
     out.join("\n")
 }
 
-fn refusal(e: &crate::estado_base::StateError) -> String {
+fn refusal(e: &crate::state_base::StateError) -> String {
     let (ec, what, why, state, next) = if e.msg.contains("lock") && e.msg.contains("timeout") {
         (
             "EC-028",
@@ -392,7 +392,7 @@ fn refusal(e: &crate::estado_base::StateError) -> String {
             "o SP fica no estado em que estava",
             "esperar que um painel acabe; a fila reaproveita a vaga",
         )
-    } else if e.msg.contains(crate::estado_base::UNREADABLE) {
+    } else if e.msg.contains(crate::state_base::UNREADABLE) {
         (
             "EC-031",
             format!("sp-estado: {e}"),
@@ -409,7 +409,7 @@ fn refusal(e: &crate::estado_base::StateError) -> String {
             "`kf sp-estado --listar` mostra slugs e estados válidos",
         )
     };
-    kf_erros::erro(ec, &what, why, state, next).unwrap_or_else(|m| m)
+    kf_errors::erro(ec, &what, why, state, next).unwrap_or_else(|m| m)
 }
 
 fn usage_error(msg: &str) -> (String, String, i32) {
@@ -492,7 +492,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         }
         if a.flag("migrar") {
             let old = a.get("antigo").map(std::path::PathBuf::from);
-            return match crate::estado_migracao::migrate_old(old.as_deref(), root.as_deref(), None)
+            return match crate::state_migration::migrate_old(old.as_deref(), root.as_deref(), None)
             {
                 Ok(Some(id)) => (format!("migrado para a fila {id}\n"), String::new(), 0),
                 Ok(None) => (

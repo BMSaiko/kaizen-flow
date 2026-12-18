@@ -8,7 +8,7 @@ use super::avisos_hook;
 use super::handoff_pane::{read_screen, Io, RealIo};
 use super::pane_launch::{self, Launched, Request};
 use kf_orq::pane_backend::{self, Backend};
-use kf_sp::painel_estado as pe;
+use kf_sp::panel_state as pe;
 
 pub type ARes<T> = Result<T, String>;
 

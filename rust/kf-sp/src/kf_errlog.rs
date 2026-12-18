@@ -1,4 +1,4 @@
-use crate::kf_erros;
+use crate::kf_errors;
 use crate::pytext::{splitlines, strip};
 use chrono::Utc;
 use regex::Regex;
@@ -175,7 +175,7 @@ pub fn register_at(
     );
     let ec = ec
         .map(str::to_string)
-        .or_else(|| kf_erros::ecs_in(message).into_iter().next());
+        .or_else(|| kf_errors::ecs_in(message).into_iter().next());
     if let Some(ec) = ec {
         line.push_str(&format!(", \"ec\": {}", quote(&ec)));
     }

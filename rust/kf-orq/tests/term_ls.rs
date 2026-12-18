@@ -1,7 +1,7 @@
 use kf_orq::pane_backend::{Backend, BackendError, Result as BResult};
 use kf_orq::term_ls::{json, rows, run_with, text};
-use kf_sp::painel_estado::{create_queue, register, transition};
 use kf_sp::pane_names;
+use kf_sp::panel_state::{create_queue, register, transition};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

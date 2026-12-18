@@ -19,7 +19,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-001 | Ctrl+C during a michi phase (DA step half done) | the last finished phase and step are journaled; `kaizen resume` continues from the next step | checkpoint-journal | `rust/kf-sp/src/sp_journal.rs::begin_without_finish_is_interrupted` |
 | EC-002 | Ctrl+C while `kf sp-gates` is running a gate | the unfinished gate is not cached as green; rerunning the gates starts that gate again | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::sp_gates_cache_skips_green_gate_and_reruns_after_change` |
 | EC-003 | Interrupted while a story file is being rewritten (move, handoff, approval) | the write is atomic: the story is either the old or the new version, never truncated | checkpoint-journal | `rust/kf-sp/src/sp_journal.rs::checkpoint_write_is_atomic_and_never_partial` |
-| EC-004 | Fresh session fails while printing the handoff it is consuming | the handoff file is kept; `kf handoff --consume` can be run again | resume-orfaos | `rust/kf-vault/src/cmd/handoff.rs::consume_print_failure_keeps_file` |
+| EC-004 | Fresh session fails while printing the handoff it is consuming | the handoff file is kept; `kf handoff --consume` can be run again | resume-orfaos | `rust/kf-vault/src/cmd/handoff/file.rs::consume_print_failure_keeps_file` |
 | EC-005 | Ctrl+D (EOF) at a terminal confirmation | EOF counts as no; nothing is abandoned or deleted | preflight-erros-ux | `rust/kf-sp/src/sp_resume.rs::restart_without_confirmation_changes_nothing` |
 | EC-048 | Terminal pane closed (SIGHUP) during a phase on Linux or macOS | the checkpoint is written with `interrompido: true` before the process ends (rc 128+SIGHUP) | testes-falha-90 | `rust/kf/tests/sp_journal_signals.rs::sighup_writes_the_checkpoint_and_exits_129` |
 
@@ -46,7 +46,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-016 | Model session or context runs out mid-phase | the phase is journaled before the handoff; the fresh session resumes from it | checkpoint-journal | `rust/kf-sp/src/sp_journal.rs::begin_grava_checkpoint_com_fase_passo_e_interrompido_falso` |
 | EC-017 | The Enter sent to a new pane is lost and the prompt is not submitted | Enter is resent a bounded number of times, then the launch is marked as error | resume-orfaos | `rust/kf-vault/src/cmd/handoff_pane.rs::send_confirmed_retries_enter_until_prompt_clears` |
 | EC-018 | Author pane launched but the prompt never submits (`falhou`) after the ephemeral seed was deleted | the seed is kept until the session has read it, so the launch can be retried | resume-orfaos | `rust/kf-vault/tests/sp_autor.rs::ec_018_falha_mantem_semente_e_relanca` |
-| EC-056 | The harness reports an expired model session or login while a phase is running | `classificar_falha` returns EC-056 with `sessão/login do modelo expirado` and no automatic `retoma_em`; the SP stays blocked until the human logs in and runs `kaizen resume <slug>` | preflight-erros-ux | `rust/kf-sp/src/kf_erros.rs::network_and_session` |
+| EC-056 | The harness reports an expired model session or login while a phase is running | `classificar_falha` returns EC-056 with `sessão/login do modelo expirado` and no automatic `retoma_em`; the SP stays blocked until the human logs in and runs `kaizen resume <slug>` | preflight-erros-ux | `rust/kf-sp/src/kf_errors.rs::network_and_session` |
 
 ## Git and worktree (conflict, wrong branch, dirty or orphan)
 

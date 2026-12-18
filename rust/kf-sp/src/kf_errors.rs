@@ -612,7 +612,7 @@ mod tests {
             return;
         }
         let ids = catalog_ecs(Some(&catalogo));
-        for src in ["src/kf_erros.rs", "src/kf_errlog.rs"] {
+        for src in ["src/kf_errors.rs", "src/kf_errlog.rs"] {
             let texto = std::fs::read_to_string(dir.join(src)).unwrap();
             for ec in ecs_in(&texto) {
                 assert!(

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use kf_orq::pane_backend::{Backend, BackendError, Result as BResult};
-use kf_sp::painel_estado as pe;
+use kf_sp::panel_state as pe;
 use kf_vault::cmd::handoff_pane::{Io, Res};
 use kf_vault::cmd::pane_launch;
 use kf_vault::cmd::sp_autor as sa;

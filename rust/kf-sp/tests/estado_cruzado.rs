@@ -1,11 +1,11 @@
-use kf_sp::estado_base::{
-    check_fields, find, name, queue_id, slug as check_slug, Fields, StateError,
-};
-use kf_sp::estado_migracao::migrate_old;
-use kf_sp::painel_estado::{
+use kf_sp::panel_state::{
     active_queues, claim_slot, create_queue, free_slots, queues, read_queue, read_sp_of, register,
     remove_queue, transition,
 };
+use kf_sp::state_base::{
+    check_fields, find, name, queue_id, slug as check_slug, Fields, StateError,
+};
+use kf_sp::state_migration::migrate_old;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -72,7 +72,7 @@ fn campos_de(args: &Value) -> Fields {
                     let valor = match v {
                         Value::Null => None,
                         Value::String(s) => Some(s.clone()),
-                        other => Some(kf_sp::estado_base::py_str(other)),
+                        other => Some(kf_sp::state_base::py_str(other)),
                     };
                     (k.clone(), valor)
                 })
@@ -90,7 +90,7 @@ fn arg_opt_str(args: &Value, key: &str) -> Option<String> {
         Some(Value::Null) | None => None,
         Some(v) => Some(match v {
             Value::String(s) => s.clone(),
-            other => kf_sp::estado_base::py_str(other),
+            other => kf_sp::state_base::py_str(other),
         }),
     }
 }

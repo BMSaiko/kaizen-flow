@@ -1,10 +1,10 @@
-use kf_sp::sp_estado::estado;
+use kf_sp::sp_state::estado;
 use std::path::PathBuf;
 
 fn dir() -> PathBuf {
     PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/golden/sp_estado"
+        "/tests/golden/sp_state"
     ))
 }
 

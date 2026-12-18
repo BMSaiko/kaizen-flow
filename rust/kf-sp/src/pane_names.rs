@@ -1,4 +1,4 @@
-use crate::painel_estado;
+use crate::panel_state;
 use regex::Regex;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -76,7 +76,7 @@ pub fn pane_name<S: AsRef<str>>(role: &str, slug: &str, existing: &[S]) -> Resul
 }
 
 fn path_of(root: Option<&Path>) -> PathBuf {
-    painel_estado::root(root).join(FILE)
+    panel_state::root(root).join(FILE)
 }
 
 fn str_of(v: Option<&Value>) -> String {

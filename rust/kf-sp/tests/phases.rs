@@ -1,4 +1,4 @@
-use kf_sp::fases::{michi_de_texto, missing, order_error, required_for, run, CANONICAL};
+use kf_sp::phases::{michi_de_texto, missing, order_error, required_for, run, CANONICAL};
 use kf_sp::sp_journal::{begin, finish, paths, reverted, skip};
 use std::path::Path;
 

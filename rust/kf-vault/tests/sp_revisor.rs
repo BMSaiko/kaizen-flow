@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use kf_orq::pane_backend::{Backend, Result as BResult};
-use kf_sp::painel_estado as pe;
+use kf_sp::panel_state as pe;
 use kf_vault::cmd::handoff_pane::{HandoffError, Io, Res};
 use kf_vault::cmd::sp_revisor as sr;
 

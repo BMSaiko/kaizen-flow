@@ -84,7 +84,7 @@ fn run(cmd: &str, args: &[&str]) -> (String, String, i32) {
     let a: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     match cmd {
         "sp-new" => kf_sp::sp_new::run(&a),
-        "sp-estado" => kf_sp::sp_estado::run(&a),
+        "sp-estado" => kf_sp::sp_state::run(&a),
         "sp-move" => kf_orq::sp_move::run(&a),
         "sp-fechar" => kf_orq::sp_fechar::run(&a),
         _ => panic!("comando desconhecido {cmd}"),

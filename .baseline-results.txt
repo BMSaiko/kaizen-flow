@@ -1,0 +1,3491 @@
+date: 2026-12-18T16:53:58+00:00
+head: 4f03be68
+npm ci
+
+added 82 packages in 1s
+npm ci RC=0
+=== GATE: cargo test ===
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling serde_core v1.0.230
+   Compiling indexmap v2.15.0
+   Compiling serde_json v1.0.154
+   Compiling foldhash v0.2.0
+   Compiling cfg-if v1.0.5
+   Compiling rand_core v0.10.1
+   Compiling bitflags v2.13.2
+   Compiling libc v0.2.191
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling getrandom v0.4.3
+   Compiling rustix v1.1.6
+   Compiling linux-raw-sys v0.12.1
+   Compiling fastrand v2.5.0
+   Compiling once_cell v1.21.4
+   Compiling syn v3.0.10
+   Compiling aho-corasick v1.1.5
+   Compiling tempfile v3.27.0
+   Compiling regex-syntax v0.8.12
+   Compiling serde v1.0.230
+   Compiling serde_derive v1.0.230
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling typenum v1.20.1
+   Compiling regex-automata v0.4.19
+   Compiling kf-wt v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-wt)
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling kf-config v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-config)
+   Compiling regex v1.13.2
+   Compiling cpufeatures v0.2.17
+   Compiling kf-core v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-core)
+   Compiling cpufeatures v0.3.1
+   Compiling rustversion v1.0.23
+   Compiling chacha20 v0.10.2
+   Compiling sha2 v0.10.9
+   Compiling siphasher v1.0.4
+   Compiling static_assertions v1.1.0
+   Compiling get-size2 v0.12.1
+   Compiling phf_shared v0.14.0
+   Compiling castaway v0.2.4
+   Compiling compact_str v0.10.0
+   Compiling get-size-derive2 v0.12.1
+   Compiling ordermap v1.3.0
+   Compiling smallvec v1.16.6
+   Compiling thin-vec v0.2.21
+   Compiling autocfg v1.5.1
+   Compiling phf_generator v0.14.0
+   Compiling phf_codegen v0.14.0
+   Compiling rand v0.10.4
+   Compiling num-traits v0.2.19
+   Compiling bit-vec v0.8.0
+   Compiling bit-set v0.8.0
+   Compiling ruff_text_size v0.0.24
+   Compiling ruff_unicode_names2_generator v0.0.24
+   Compiling either v1.19.0
+   Compiling tinyvec v1.13.3
+   Compiling thiserror v2.0.21
+   Compiling unicode-normalization v0.1.26
+   Compiling itertools v0.15.0
+   Compiling ruff_unicode_names2 v0.0.24
+   Compiling ruff_source_file v0.0.24
+   Compiling fancy-regex v0.20.2
+   Compiling thiserror-impl v2.0.21
+   Compiling kf-test v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-test)
+   Compiling syn v2.0.119
+   Compiling bstr v1.14.0
+   Compiling heck v0.5.0
+   Compiling rustc-hash v2.1.5
+   Compiling ryu v1.0.23
+   Compiling ruff_python_trivia v0.0.24
+   Compiling char_str v0.0.5
+   Compiling phf v0.14.0
+   Compiling arrayvec v0.7.9
+   Compiling drop_bomb v0.1.5
+   Compiling sha1 v0.10.7
+   Compiling iana-time-zone v0.1.65
+   Compiling chrono v0.4.45
+   Compiling kf-engine v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-engine)
+   Compiling kf-disco v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-disco)
+   Compiling kf-projdocs v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-projdocs)
+   Compiling kf-modelos v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-modelos)
+   Compiling is-macro v0.3.8
+   Compiling ruff_python_ast v0.0.24
+   Compiling glob v0.3.4
+   Compiling kf-ligados v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-ligados)
+   Compiling kf-link v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-link)
+   Compiling kf-doc v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-doc)
+   Compiling toml_datetime v0.6.11
+   Compiling serde_spanned v0.6.9
+   Compiling toml_write v0.1.2
+   Compiling winnow v0.7.15
+   Compiling kf-1000x v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-1000x)
+   Compiling ruff_python_parser v0.0.24
+   Compiling toml_edit v0.22.27
+   Compiling crc32fast v1.5.6
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling miniz_oxide v0.9.1
+   Compiling kf-quality v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-quality)
+   Compiling toml v0.8.23
+   Compiling kf-sp v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-sp)
+   Compiling kf-guard v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-guard)
+   Compiling kf-catalog v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-catalog)
+   Compiling same-file v1.0.6
+   Compiling walkdir v2.5.1
+   Compiling flate2 v1.1.11
+   Compiling kf-usage v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-usage)
+   Compiling hex v0.4.3
+   Compiling shlex v1.3.0
+   Compiling kf-michi v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-michi)
+   Compiling kf-parity v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-parity)
+   Compiling kf-orq v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-orq)
+   Compiling kf-pr v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-pr)
+   Compiling kf-ds v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-ds)
+   Compiling kf-vault v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-vault)
+   Compiling kf-painel v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-painel)
+   Compiling kf-git v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-git)
+   Compiling wait-timeout v0.2.1
+   Compiling bit-vec v0.10.2
+   Compiling fnv v1.0.7
+   Compiling quick-error v1.2.3
+   Compiling rusty-fork v0.3.1
+   Compiling bit-set v0.11.1
+   Compiling rand_xorshift v0.5.0
+   Compiling unarray v0.1.4
+   Compiling core_detect v1.0.0
+   Compiling proptest v1.12.0
+   Compiling kf v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf)
+   Compiling kf-testrun v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-testrun)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 39s
+     Running unittests src/main.rs (rust/target/debug/build/kf/fcd7742776f51e0b/out/kf-fcd7742776f51e0b)
+
+running 5 tests
+test tests::kept_command_has_no_notice ... ok
+test tests::every_command_has_help ... ok
+test tests::moved_command_gets_notice ... ok
+test tests::help_table_has_no_unknown_or_duplicate_commands ... ok
+test tests::moved_commands_are_unique ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/engine_latency.rs (rust/target/debug/build/kf/5170d3907a7cafbe/out/engine_latency-5170d3907a7cafbe)
+
+running 1 test
+test engine_calls_stay_within_budget ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/golden_amata.rs (rust/target/debug/build/kf/11b9adcf4f416304/out/golden_amata-11b9adcf4f416304)
+
+running 4 tests
+test enough_cases_amata_cas_lint ... ok
+test enough_cases_amata_sessao ... ok
+test golden_vs_kf_amata_sessao ... ok
+test golden_vs_kf_amata_cas_lint ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/golden_context_budget.rs (rust/target/debug/build/kf/1f12da4e40028329/out/golden_context_budget-1f12da4e40028329)
+
+running 2 tests
+test casos_cobrem_dentro_total_ficheiro_e_skills_especiais ... ok
+test context_budget_kf_vs_golden ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/golden_context_guard.rs (rust/target/debug/build/kf/ea655c42ada5b3f6/out/golden_context_guard-ea655c42ada5b3f6)
+
+running 2 tests
+test casos_cobrem_eventos_e_estados ... ok
+test context_guard_kf_vs_golden ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/golden_da_stop.rs (rust/target/debug/build/kf/ea5c50b05e36fa46/out/golden_da_stop-ea5c50b05e36fa46)
+
+running 2 tests
+test casos_cobrem_perfis_overrides_e_erros ... ok
+test da_stop_kf_vs_golden ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/golden_doc.rs (rust/target/debug/build/kf/1f4259ae4138008c/out/golden_doc-1f4259ae4138008c)
+
+running 5 tests
+test casos_suficientes_doc_move ... ok
+test casos_suficientes_doc_list ... ok
+test fora_de_repo_isola_quando_tmpdir_aponta_para_dentro_de_um_repo ... ok
+test golden_vs_kf_real_doc_list ... ok
+test golden_vs_kf_real_doc_move ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/golden_ds.rs (rust/target/debug/build/kf/5d77b75f0ad343d5/out/golden_ds-5d77b75f0ad343d5)
+
+running 8 tests
+test casos_suficientes_lint ... ok
+test casos_suficientes_init ... ok
+test casos_suficientes_validate ... ok
+test casos_suficientes_export ... ok
+test golden_vs_kf_real_init ... ok
+test golden_vs_kf_real_export ... ok
+test golden_vs_kf_real_validate ... ok
+test golden_vs_kf_real_lint ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+     Running tests/golden_engine.rs (rust/target/debug/build/kf/46d5b6d65a46aade/out/golden_engine-46d5b6d65a46aade)
+
+running 23 tests
+test golden_tem_o_envelope_completo ... ok
+test grupo_congela_a_matriz_bloco ... ok
+test grupo_congela_a_matriz_autorizacoes ... ok
+test grupo_congela_a_matriz_campos ... ok
+test grupo_congela_a_matriz_frontmatter ... ok
+test grupo_congela_a_matriz_frontmatter_lines ... ok
+test grupo_congela_a_matriz_permitir ... ok
+test grupo_congela_a_matriz_list ... ok
+test grupo_congela_a_matriz_precisa ... ok
+test grupo_congela_a_matriz_relocate ... ok
+test grupo_congela_a_matriz_seccao ... ok
+test kf_engine_reproduz_o_golden_bloco ... ok
+test kf_engine_reproduz_o_golden_campos ... ok
+test kf_engine_reproduz_o_golden_autorizacoes ... ok
+test kf_engine_reproduz_o_golden_frontmatter_lines ... ok
+test kf_engine_reproduz_o_golden_frontmatter ... ok
+test kf_engine_reproduz_o_golden_permitir ... ok
+test kf_engine_reproduz_o_golden_list ... ok
+test kf_engine_reproduz_o_golden_relocate ... ok
+test matriz_completa_e_sem_nomes_repetidos ... ok
+test relocate_move_o_ficheiro_no_golden ... ok
+test kf_engine_reproduz_o_golden_seccao ... ok
+test kf_engine_reproduz_o_golden_precisa ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/golden_metricas.rs (rust/target/debug/build/kf/e6c3319565bf1580/out/golden_metricas-e6c3319565bf1580)
+
+running 2 tests
+test casos_suficientes ... ok
+test golden_vs_kf ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/golden_painel_hook.rs (rust/target/debug/build/kf/dea37893abf78aab/out/golden_painel_hook-dea37893abf78aab)
+
+running 2 tests
+test casos_cobrem_perfis_stop_notificacao_e_vaga ... ok
+test kf_painel_hook_kf_vs_golden ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/golden_quality_ratchet.rs (rust/target/debug/build/kf/b1a5b479e5bc0f4c/out/golden_quality_ratchet-b1a5b479e5bc0f4c)
+
+running 2 tests
+test casos_suficientes ... ok
+test golden_vs_kf_real ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+
+     Running tests/golden_segunda_vaga.rs (rust/target/debug/build/kf/681ad0122370e60c/out/golden_segunda_vaga-681ad0122370e60c)
+
+running 6 tests
+test casos_existem_e_estao_ordenados_dr_check ... ok
+test casos_existem_e_estao_ordenados_plan_validate ... ok
+test casos_existem_e_estao_ordenados_sp_escalao ... ok
+test golden_sp_escalao ... ok
+test golden_dr_check ... ok
+test golden_plan_validate ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+     Running tests/golden_skill_cut.rs (rust/target/debug/build/kf/405289e32999bab0/out/golden_skill_cut-405289e32999bab0)
+
+running 2 tests
+test casos_suficientes ... ok
+test golden_vs_kf_real ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/golden_sp_autor.rs (rust/target/debug/build/kf/32f56357751c8735/out/golden_sp_autor-32f56357751c8735)
+
+running 2 tests
+test casos_suficientes ... ok
+test golden_vs_kf ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/golden_sp_cobertura.rs (rust/target/debug/build/kf/4a5a0730459aca7c/out/golden_sp_cobertura-4a5a0730459aca7c)
+
+running 14 tests
+test json_coverage_py_limiar_rc0 ... ok
+test cinquenta_parcial_rc1 ... ok
+test cento_por_cento_coberto_rc0 ... ok
+test json_coverage_py_rc1 ... ok
+test limiar_por_config_rc0 ... ok
+test limiar_por_argumento_rc0 ... ok
+test relatorio_ilegivel_rc2 ... ok
+test nao_executaveis_nao_contam_rc0 ... ok
+test relatorio_por_defeito_coverage_rc0 ... ok
+test sem_dados_nao_contado_rc0 ... ok
+test sem_relatorio_rc2 ... ok
+test sem_linhas_de_codigo_rc0 ... ok
+test xml_source_absoluto_rc0 ... ok
+test xml_branch_atributos_rc0 ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/golden_sp_list_fixtures.rs (rust/target/debug/build/kf/b0ad1877d243f3f4/out/golden_sp_list_fixtures-b0ad1877d243f3f4)
+
+running 3 tests
+test casos_golden_suficientes ... ok
+test golden_vs_kf_real ... ok
+test cwd_em_subdiretorio_da_mesma_saida_que_sem_cwd ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/help_all.rs (rust/target/debug/build/kf/dc3aff85d557231b/out/help_all-dc3aff85d557231b)
+
+running 6 tests
+test command_list_is_parsed ... ok
+test help_has_no_side_effects ... ok
+test root_help_lists_every_command ... ok
+test unknown_command_still_fails ... ok
+test every_command_answers_short_help ... ok
+test every_command_answers_long_help ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/hooks_exit_code.rs (rust/target/debug/build/kf/399f1dd5e0ebe0db/out/hooks_exit_code-399f1dd5e0ebe0db)
+
+running 9 tests
+test guard_allows_harmless_command_with_rc_0 ... ok
+test guard_blocks_force_push_with_rc_2 ... ok
+test ask_loop_block_denies_through_json_with_rc_0 ... ok
+test phase_guard_shadow_never_blocks ... ok
+test phase_guard_blocks_code_write_in_dr_phase_with_rc_2 ... ok
+test sp_close_guard_blocks_waiver_with_rc_2 ... ok
+test sp_close_guard_ignores_unrelated_command ... ok
+test sp_validate_hook_blocks_invalid_sp_with_rc_2 ... ok
+test sp_validate_hook_ignores_unrelated_file_with_rc_0 ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/loop_handoff_deadlock.rs (rust/target/debug/build/kf/7fabed913a178fd8/out/loop_handoff_deadlock-7fabed913a178fd8)
+
+running 8 tests
+test expired_marker_blocks_once_with_a_clear_reason_in_sp_loop_check ... ok
+test consuming_the_handoff_clears_the_marker_and_hooks_return_to_normal ... ok
+test expired_marker_blocks_once_with_a_clear_reason_in_the_guard ... ok
+test marker_of_another_loop_does_not_release_sp_loop ... ok
+test pending_handoff_lets_both_hooks_release_the_session ... ok
+test sp_loop_resume_clears_the_marker ... ok
+test without_pending_handoff_both_hooks_still_block ... ok
+test pending_handoff_does_not_burn_idle_blocks ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/loop_state_cli.rs (rust/target/debug/build/kf/00add3c39e0fc7b3/out/loop_state_cli-00add3c39e0fc7b3)
+
+running 4 tests
+test ativos_e_usage ... ok
+test dono_do_env_e_adotar_transfere ... ok
+test log_tentativa_lock_unlock ... ok
+test set_get_clear_roundtrip ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/parity_entrypoint.rs (rust/target/debug/build/kf/12fa9674042d2834/out/parity_entrypoint-12fa9674042d2834)
+
+running 1 test
+test parity_entrypoint_script ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/red_team_sp.rs (rust/target/debug/build/kf/6757a574a72497a8/out/red_team_sp-6757a574a72497a8)
+
+running 25 tests
+test sp_handoff_auto_refuses_done_sp ... ok
+test sp_handoff_resolve_unknown_slug_fails ... ok
+test sp_handoff_write_to_deleted_file_fails ... ok
+test kaizen_init_invalid_target_has_no_stacktrace ... ok
+test sp_list_ignores_corrupt_file ... ok
+test sp_list_self_parent_does_not_duplicate ... ok
+test sp_move_already_done_is_untouched ... ok
+test sp_move_busy_destination_does_not_delete_the_other ... ok
+test sp_move_closing_removes_todo_copy ... ok
+test sp_move_missing_slug_fails ... ok
+test sp_list_parent_cycle_does_not_crash ... ok
+test sp_move_next_with_cycle_opens_nothing ... ok
+test sp_move_next_with_missing_parent_fails_cleanly ... ok
+test sp_move_next_without_eligible_nor_parent ... ok
+test sp_move_same_slug_in_two_folders_is_ambiguous ... ok
+test sp_move_without_status_fails_without_moving ... ok
+test sp_new_frontmatter_injection_via_depends_on_fails ... ok
+test sp_new_program_with_child_slug_equal_writes_nothing ... ok
+test sp_new_missing_dependency_or_parent_fails ... ok
+test kaizen_init_in_unicode_path_is_idempotent ... ok
+test sp_new_rejects_cyclic_children ... ok
+test sp_new_rejects_duplicate ... ok
+test sp_new_rejects_hostile_slugs ... ok
+test tree_closed_missing_dependency_fails ... ok
+test tree_closed_repeated_slugs_across_projects ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+
+     Running tests/sb_worktree_resolve.rs (rust/target/debug/build/kf/0f92466b39d611fa/out/sb_worktree_resolve-0f92466b39d611fa)
+
+running 3 tests
+test dated_slug_resolves_to_the_worktree_holding_the_done_sp ... ok
+test dated_slug_falls_back_to_the_mapped_worktree_when_no_sp_is_done ... ok
+test clean_all_removes_worktree_whose_name_differs_from_its_dated_slug ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/secret_scan_cli.rs (rust/target/debug/build/kf/3b7bfbf079986458/out/secret_scan_cli-3b7bfbf079986458)
+
+running 1 test
+test secret_cli_blocks_staged_key_and_passes_clean ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/sp_aprovar_execucao.rs (rust/target/debug/build/kf/80177c385c76b669/out/sp_aprovar_execucao-80177c385c76b669)
+
+running 5 tests
+test approve_writes_fields_and_is_idempotent ... ok
+test execution_refuses_non_program_and_invalid_mode ... ok
+test execution_reads_writes_and_keeps_crlf ... ok
+test zero_rounds_need_eight_sections_and_verify_flags_pending ... ok
+test program_flag_covers_children_and_fragment_ambiguity_is_refused ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.55s
+
+     Running tests/sp_aprovar_untracked.rs (rust/target/debug/build/kf/e3b56723247716e1/out/sp_aprovar_untracked-e3b56723247716e1)
+
+running 1 test
+test approving_a_never_committed_sp_carries_it_to_its_worktree ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/sp_aprovar_verificar_worktree.rs (rust/target/debug/build/kf/963d632cd734618d/out/sp_aprovar_verificar_worktree-963d632cd734618d)
+
+running 1 test
+test verify_sees_approval_written_in_the_sp_worktree ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/sp_arquivar_cli.rs (rust/target/debug/build/kf/6863b76dc9231656/out/sp_arquivar_cli-6863b76dc9231656)
+
+running 4 tests
+test dry_run_lista_apenas_os_nomeados_e_nao_move ... ok
+test apply_move_para_o_archivo ... ok
+test project_estreita_a_resolucao ... ok
+test ausente_e_ambiguo_falham_sem_mover ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/sp_forbidden.rs (rust/target/debug/build/kf/2933c96f87ad27fd/out/sp_forbidden-2933c96f87ad27fd)
+
+running 3 tests
+test missing_argument_is_a_usage_error ... ok
+test force_push_is_forbidden ... ok
+test plain_command_is_allowed ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/sp_journal_raiz.rs (rust/target/debug/build/kf/fa3034614b24b750/out/sp_journal_raiz-fa3034614b24b750)
+
+running 5 tests
+test journal_outside_git_repo_has_no_warning ... ok
+test explicit_raiz_still_wins ... ok
+test journal_warns_when_worktree_resolution_fails ... ok
+test journal_from_main_checkout_writes_state_in_the_sp_worktree ... ok
+test journal_without_worktree_stays_in_cwd ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/sp_journal_signals.rs (rust/target/debug/build/kf/c3eb55181e8eddc2/out/sp_journal_signals-c3eb55181e8eddc2)
+
+running 3 tests
+test sigterm_writes_the_checkpoint_frees_the_lock_and_exits_143 ... ok
+test sigint_writes_the_checkpoint_and_exits_130 ... ok
+test sighup_writes_the_checkpoint_and_exits_129 ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/sp_list_parity.rs (rust/target/debug/build/kf/67c1e3f4fff51d56/out/sp_list_parity-67c1e3f4fff51d56)
+
+running 7 tests
+test tree_closed_missing_commit_md_blocks ... ok
+test default_root_is_the_central_folder ... ok
+test tree_closed_open_grandchild_blocks ... ok
+test tree_closed_open_child_blocks ... ok
+test tree_closed_status_folder_mismatch_blocks ... ok
+test tree_closed_from_any_node ... ok
+test tree_closed_unknown_slug ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/sp_loop_cli.rs (rust/target/debug/build/kf/edd23c975c35c0e1/out/sp_loop_cli-edd23c975c35c0e1)
+
+running 26 tests
+test check_without_state_is_silent_and_allows_stop ... ok
+test claim_expires_when_the_owner_guard_expires ... ok
+test check_without_id_handles_only_the_loop_of_the_session ... ok
+test claimed_sp_is_busy_for_the_other_loop_until_released ... ok
+test closed_loop_reports_the_report_path_and_finish_prints_summary ... ok
+test count_selection_skips_sps_owned_by_other_loops ... ok
+test explicit_finish_is_idempotent_and_unlisted ... ok
+test finish_records_blocked_entries_with_reason_and_attempts ... ok
+test failing_sp_blocks_then_loop_is_stuck_with_nonzero_rc ... ok
+test legacy_state_file_migrates_to_default_id ... ok
+test handoff_marker_and_resume_are_per_id ... ok
+test handoff_to_new_session_keeps_state_and_reclaims_the_guard ... ok
+test ownerless_guard_does_not_silently_block_check ... ok
+test program_selection_runs_children_before_mother ... ok
+test report_write_failure_keeps_state_and_retry_closes ... ok
+test loop_ends_only_when_every_selected_sp_is_done ... ok
+test start_rejects_bad_selections_and_second_running_loop ... ok
+test stop_after_all_done_settles_to_complete ... ok
+test stop_in_foreign_session_is_silent_while_owner_is_kept ... ok
+test stop_in_old_session_after_handoff_does_not_end_the_loop ... ok
+test stop_and_done_release_claims ... ok
+test tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane ... ok
+test stop_with_pending_sps_still_stops ... ok
+test tick_arm_prints_the_rearm_command_per_harness ... ok
+test stop_resume_and_add ... ok
+test two_ids_keep_separate_state_owners_and_listing ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/sp_move_agent.rs (rust/target/debug/build/kf/fae9a34cad24b3cf/out/sp_move_agent-fae9a34cad24b3cf)
+
+running 8 tests
+test explicit_root_is_ignored_for_resolution ... ok
+test doing_outside_a_worktree_needs_no_claim ... ok
+test start_in_main_ignores_broken_remote ... ok
+test start_in_main_ignores_pre_commit_hook ... ok
+test doing_claims_done_releases_and_other_agent_is_refused ... ok
+test symlinked_cwd_roots_at_the_git_toplevel ... ok
+test start_in_main_leaves_dirty_vault_dirty ... ok
+test start_in_main_moves_central_sp_without_vault_commit ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/sp_new_cli.rs (rust/target/debug/build/kf/545fae7eac20e323/out/sp_new_cli-545fae7eac20e323)
+
+running 14 tests
+test destinos_override_in_config_json ... ok
+test duplicate_in_master_is_refused_and_behind_master_warns ... ok
+test defaults_by_destination ... ok
+test existing_slug_and_missing_project_are_refused ... ok
+test gate_perfil_and_escalar_flags_reach_frontmatter ... ok
+test explicit_flags_win_and_downgrade_derived ... ok
+test invalid_merge_and_modo_exit_nonzero ... ok
+test program_without_children_or_slug_fails ... ok
+test program_inherits_defaults_without_warning_and_manual_warns ... ok
+test project_with_slash_uses_last_component ... ok
+test short_slug_gets_project_and_date ... ok
+test sizing_proposes_escalao_and_defaults_to_p2 ... ok
+test project_traversal_rejeitado ... ok
+test sp_novo_avisa_gates_e_decisoes_em_falta ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/sp_new_date.rs (rust/target/debug/build/kf/6fa35fa09de105e4/out/sp_new_date-6fa35fa09de105e4)
+
+running 2 tests
+test invalid_date_is_rejected ... ok
+test date_flag_sets_the_slug_date ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/sp_worktree_visibility.rs (rust/target/debug/build/kf/5cccc49668f454e8/out/sp_worktree_visibility-5cccc49668f454e8)
+
+running 3 tests
+test duplicate_slug_across_worktree_and_master_is_ignored ... ok
+test sp_list_hides_sp_that_only_exists_in_a_worktree ... ok
+test sp_move_refuses_a_worktree_only_sp_and_points_to_sp_migrate ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/uso_comandos.rs (rust/target/debug/build/kf/80be0550a49c4a69/out/uso_comandos-80be0550a49c4a69)
+
+running 3 tests
+test uso_usa_a_lista_const ... ok
+test bracos_do_match_estao_todos_no_const ... ok
+test sem_argumentos_imprime_todos_os_comandos ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/version.rs (rust/target/debug/build/kf/c165cd2d177d00fc/out/version-c165cd2d177d00fc)
+
+running 3 tests
+test comando_desconhecido_falha_com_rc_2 ... ok
+test version_imprime_json_com_rc_0 ... ok
+test sem_argumentos_falha_com_rc_2 ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-1000x/96a61d78eff17dda/out/kf_1000x-96a61d78eff17dda)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/corpus.rs (rust/target/debug/build/kf-1000x/0e56a3c7b763e082/out/corpus-0e56a3c7b763e082)
+
+running 6 tests
+test missing_spec_fails ... ok
+test record_then_diff_is_empty ... ok
+test changed_exit_code_is_reported ... ok
+test changed_output_is_reported ... ok
+test signal_killed_case_records_rc_minus_one ... ok
+test timestamps_are_normalized ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/prop.rs (rust/target/debug/build/kf-1000x/5e3a87578885dffc/out/prop-5e3a87578885dffc)
+
+running 7 tests
+test guard_ignores_non_fix_commits ... ok
+test missing_registry_fails ... ok
+test missing_test_fails ... ok
+test plain_test_without_proptest_does_not_count ... ok
+test registered_property_test_is_found ... ok
+test guard_fails_when_fix_has_no_property_test ... ok
+test guard_passes_when_fix_touches_property_test ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/prove.rs (rust/target/debug/build/kf-1000x/b8dd67b4aff73fb4/out/prove-b8dd67b4aff73fb4)
+
+running 7 tests
+test inventory_lists_each_invariant ... ok
+test kani_output_is_parsed ... ok
+test missing_registry_is_usage_error ... ok
+test kani_note_requires_the_run_kani_flag ... ok
+test verdicts_follow_evidence ... ok
+test inconclusive_kani_is_reported ... ok
+test refuted_kani_fails_the_run ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/prune.rs (rust/target/debug/build/kf-1000x/c75de8376e1b0084/out/prune-c75de8376e1b0084)
+
+running 9 tests
+test cut_that_breaks_behavior_is_refused ... ok
+test any_failed_step_refuses_and_names_all_failures ... ok
+test cut_with_all_steps_green_is_approved_with_percent ... ok
+test gate_reports_rc_minus_one_when_shell_is_missing ... ok
+test missing_steps_or_lines_is_usage_error ... ok
+test parse_step_rejects_empty_name_or_command ... ok
+test plan_lists_the_three_standard_steps ... ok
+test gate_reports_rc_minus_one_when_step_is_killed ... ok
+test growth_counts_as_zero_removed ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/speed.rs (rust/target/debug/build/kf-1000x/41a95f5bbd9dd3e5/out/speed-41a95f5bbd9dd3e5)
+
+running 17 tests
+test check_record_cwd_with_empty_kf_root_falls_back_to_the_walk ... ok
+test check_record_cwd_canonicalises_symlinks_and_relative_kf_root ... ok
+test classify_uses_tolerance_both_ways ... ok
+test check_record_cwd_accepts_root_rejects_subdir_and_honours_kf_root ... ok
+test classify_boundaries_at_the_tolerance_edge ... ok
+test hyperfine_json_is_parsed_to_milliseconds ... ok
+test compare_passes_when_only_gains ... ok
+test compare_flags_regression_gain_and_bottleneck ... ok
+test is_vault_root_requires_both_agents_and_claude ... ok
+test record_fails_when_the_hyperfine_binary_is_missing ... ok
+test record_measures_through_the_hyperfine_seam ... ok
+test record_measures_with_hyperfine_and_compare_roundtrips ... ok
+test record_refuses_a_command_that_exits_nonzero ... ok
+test record_refuses_a_subdirectory_and_says_where_the_baseline_is_valid ... ok
+test usage_errors ... ok
+test record_refuses_outside_any_vault ... ok
+test record_uses_kf_root_and_refuses_a_mismatched_cwd ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/status.rs (rust/target/debug/build/kf-1000x/79f2cf258e66e0d6/out/status-79f2cf258e66e0d6)
+
+running 5 tests
+test status_without_state_reports_idle ... ok
+test step_persists_state_across_calls ... ok
+test state_dir_flag_selects_directory_and_text_output ... ok
+test unknown_command_prints_usage ... ok
+test unknown_mode_is_rejected ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-catalog/b983c56f609438bd/out/kf_catalog-b983c56f609438bd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/catalog_model.rs (rust/target/debug/build/kf-catalog/bfa64989adc6c847/out/catalog_model-bfa64989adc6c847)
+
+running 26 tests
+test check_with_invalid_catalog_exits_1 ... ok
+test class_method_reference_is_accepted ... ok
+test duplicate_id_is_reported ... ok
+test exit_status_follows_the_threshold ... ok
+test fraction_of_empty_sections_is_zero ... ok
+test empty_category_is_reported ... ok
+test invalid_top_level_is_reported ... ok
+test check_detects_stale_markdown_and_render_fixes_it ... ok
+test measure_counts_only_passing_tests ... ok
+test measure_does_not_mutate_the_catalog ... ok
+test invalid_test_references_are_rejected ... ok
+test malformed_id_is_reported ... ok
+test method_without_class_or_function_with_class_is_rejected ... ok
+test missing_or_blank_field_is_reported ... ok
+test render_builds_tables_per_category_and_escapes_pipes ... ok
+test numbering_gap_is_reported ... ok
+test references_starting_with_an_option_are_rejected ... ok
+test report_no_run_counts_linked_tests_without_running ... ok
+test test_file_that_does_not_exist_is_reported ... ok
+test test_name_that_does_not_exist_in_file_is_reported ... ok
+test test_naming_another_ec_is_rejected ... ok
+test unknown_category_and_child_are_reported ... ok
+test unreadable_or_missing_json_exits_1 ... ok
+test valid_catalog_has_no_problems ... ok
+test run_tests_runs_node_for_real ... ok
+test run_tests_runs_python_for_real ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s
+
+     Running tests/repo_catalog.rs (rust/target/debug/build/kf-catalog/f636a730ff6a59e4/out/repo_catalog-f636a730ff6a59e4)
+
+running 5 tests
+test repo_catalog_no_run_text_reports_full_coverage ... ok
+test repo_catalog_no_run_json_reports_full_coverage ... ok
+test repo_catalog_shape_is_stable ... ok
+test repo_catalog_is_valid_and_generated_markdown_is_current ... ok
+test repo_catalog_render_leaves_generated_markdown_untouched ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.15s
+
+     Running tests/runner.rs (rust/target/debug/build/kf-catalog/b53c40fadf3a1665/out/runner-b53c40fadf3a1665)
+
+running 2 tests
+test junit_green_red_and_missing_cases_map_to_refs ... ok
+test run_tests_dispatches_each_language_and_rejects_unsupported_rust_refs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-config/95cdbe837c362d3b/out/kf_config-95cdbe837c362d3b)
+
+running 10 tests
+test tests::caminhos_normalizados_como_pathlib ... ok
+test tests::cli_docs_reader_reports_errors_with_rc_2 ... ok
+test tests::defeitos_sem_config ... ok
+test tests::docs_defaults_and_overrides ... ok
+test tests::docs_invalid_values_are_clear_errors ... ok
+test tests::gate_docs_is_opt_in_and_level_gated ... ok
+test tests::metodo_no_ramo_principal_pergunta ... ok
+test tests::cli_leitor_unico_all_e_erros ... ok
+test tests::tipos_errados_caem_no_defeito ... ok
+test tests::all_igual_ao_esperado_em_todas_as_fixtures ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-core/a07f1516537680cc/out/kf_core-a07f1516537680cc)
+
+running 61 tests
+test context_budget::tests::check_passa_dentro_do_limite ... ok
+test context_budget::tests::check_falha_total_e_ficheiro_com_a_mensagem_do_python ... ok
+test context_budget::tests::gitdir_corta_no_primeiro_marcador_com_barras_unix_e_windows ... ok
+test context_budget::tests::hook_avisa_com_ficheiro_e_excesso ... ok
+test context_budget::tests::hook_silencioso_dentro_do_limite_fora_de_ambito_e_com_json_invalido ... ok
+test context_budget::tests::hook_casa_so_os_tres_ficheiros_em_write_e_edit ... ok
+test context_budget::tests::limites_por_defeito ... ok
+test context_budget::tests::main_root_sem_worktree_e_numa_worktree ... ok
+test context_budget::tests::memory_index_resolves_relative_root ... ok
+test context_budget::tests::report_raiz_vazia_e_rc ... ok
+test context_budget::tests::skill_conta_nome_e_descricao ... ok
+test context_budget::tests::skill_nao_ascii_conta_bytes_e_sem_description_so_o_nome ... ok
+test context_guard::tests::bind_sp_so_aceita_michi_com_md ... ok
+test context_guard::tests::aviso_e_limite_uma_vez_por_sessao ... ok
+test context_guard::tests::cli_tokens_medicao_local_handoff_e_limites ... ok
+test context_guard::tests::arranque_do_michi_com_contexto_alto ... ok
+test context_guard::tests::cli_transcript_limit_e_erros ... ok
+test context_guard::tests::dumps_imita_o_python ... ok
+test context_guard::tests::limiares_e_env ... ok
+test context_guard::tests::marker_sanitiza_o_session_id ... ok
+test context_guard::tests::dono_por_pid_ancestral_e_skill_em_falta ... ok
+test context_guard::tests::perfis_pi_e_claude_code_tem_valores_diferentes ... ok
+test context_guard::tests::loop_ativo_baixa_o_teto_para_o_limite_do_claude_code ... ok
+test context_guard::tests::payload_incompleto_subagente_e_transcript_inexistente ... ok
+test context_guard::tests::pi_aviso_e_handoff_absolutos ... ok
+test context_guard::tests::sp_em_doing_manda_sp_handoff_e_fora_de_doing_cai_para_handoff ... ok
+test context_guard::tests::stop_bloqueia_so_acima_do_limite_e_sem_handoff ... ok
+test context_guard::tests::tokens_somam_os_tres_campos_e_ignoram_sidechain ... ok
+test da_stop::tests::crlf_e_frontmatter_por_fechar ... ok
+test da_stop::tests::decide_parar_so_com_gate_falha_e_limite ... ok
+test da_stop::tests::overrides_de_max_e_parar_se ... ok
+test da_stop::tests::parse_aceita_igual_e_posicional_no_fim ... ok
+test da_stop::tests::perfis_e_defeito ... ok
+test context_guard::tests::tokens_crescem_a_janela_em_ficheiros_grandes ... ok
+test da_stop::tests::relatorio_tem_o_formato_fixo ... ok
+test env_scrub::tests::env_scrub_flags_known_and_pattern_names ... ok
+test env_scrub::tests::env_scrub_keeps_normal_and_whitelisted_names ... ok
+test env_scrub::tests::env_scrub_names_to_remove_honours_keep_list ... ok
+test open_doc::tests::limit_so_corta_o_resto ... ok
+test open_doc::tests::ordem_e_filtros ... ok
+test pending_handoff::tests::clear_file_removes_only_matching_markers ... ok
+test pending_handoff::tests::clear_removes_marker ... ok
+test pending_handoff::tests::corrupt_marker_is_none ... ok
+test pending_handoff::tests::markers_are_not_loop_states ... ok
+test pending_handoff::tests::missing_marker_is_none ... ok
+test pending_handoff::tests::recent_then_expired ... ok
+test pytext::tests::splitlines_como_o_python ... ok
+test pytext::tests::splitlines_keep_como_o_python ... ok
+test context_guard::tests::replay_de_sessao_longa_forca_handoff_ate_ao_lancamento ... ok
+test env_scrub::tests::env_scrub_command_hides_secrets_from_child ... ok
+test secret_scan::tests::secret_allowlist_by_path_and_fragment ... ok
+test secret_scan::tests::secret_ignores_plain_text ... ok
+test secret_scan::tests::secret_assignment_ignores_function_calls_but_keeps_literals ... ok
+test secret_scan::tests::secret_run_rejects_bad_mode ... ok
+test secret_scan::tests::secret_scan_diff_flags_env_file_and_skips_deleted ... ok
+test secret_scan::tests::secret_redact_removes_values ... ok
+test secret_scan::tests::secret_scan_diff_only_added_lines_with_numbers ... ok
+test secret_scan::tests::secret_sensitive_file_names ... ok
+test tests::version_json_tem_o_formato_do_python ... ok
+test secret_scan::tests::secret_scan_text_reports_line_and_rule_without_value ... ok
+test secret_scan::tests::secret_detects_known_key_shapes ... ok
+
+test result: ok. 61 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/props.rs (rust/target/debug/build/kf-core/512c8d3b038adc43/out/props-512c8d3b038adc43)
+
+running 5 tests
+test always_keep_names_are_never_removed ... ok
+test state_far_below_limit_is_ok ... ok
+test state_is_monotonic_in_tokens ... ok
+test state_limit_dominates ... ok
+test sensitive_suffix_is_always_sensitive ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-disco/caaa9c53067bbc02/out/kf_disco-caaa9c53067bbc02)
+
+running 14 tests
+test estado_tests::migration_copies_verifies_is_idempotent_and_flags_conflicts ... ok
+test estado_tests::plain_root_stays_local_and_client_root_goes_global ... ok
+test tests::carimbo_tem_formato ... ok
+test tests::dono_igual_ao_esperado ... ok
+test tests::bloqueio_exclui_e_recupera_dono_morto ... ok
+test tests::falha_na_escrita_nao_deixa_estado_parcial_e_retry_limpo ... ok
+test tests::guardar_usa_indent_1_sem_escapar_unicode_e_nao_deixa_tmp ... ok
+test tests::heartbeat_so_do_dono_e_thread_para ... ok
+test tests::ler_json_tolerante ... ok
+test tests::pid_vivo_proprio_e_morto ... ok
+test tests::libertar_sem_chave_pid_poe_em_quarentena ... ok
+test tests::renovar_so_vivo_e_do_pid ... ok
+test tests::run_tomar_ocupado_rc3 ... ok
+test tests::tomar_ocupado_orfao_e_corrompido ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-doc/358d3dfcb8dba037/out/kf_doc-358d3dfcb8dba037)
+
+running 22 tests
+test organize::tests::conforme_nao_tem_desvios ... ok
+test organize::tests::colisao_nao_sobrescreve ... ok
+test organize::tests::exclusoes_nao_sao_tocadas ... ok
+test organize::tests::filtro_por_projeto ... ok
+test organize::tests::nome_com_data_duplicada_e_renomeado ... ok
+test organize::tests::sp_diretamente_em_sp_move_para_pasta_do_estado ... ok
+test organize::tests::sp_na_raiz_sem_projeto_vai_para_o_projeto_do_frontmatter ... ok
+test organize::tests::idempotente_e_dry_run_por_defeito ... ok
+test organize::tests::project_diferente_da_pasta_corrige_frontmatter ... ok
+test tests::data_utc_formato ... ok
+test tests::raiz_explicita_tem_precedencia ... ok
+test tests::raiz_sem_root_e_sem_repo_da_erro ... ok
+test tests::rewrite_atualiza_e_acrescenta ... ok
+test tests::raiz_default_respeita_docs_root_do_config ... ok
+test tests::rewrite_cria_frontmatter ... ok
+test tests::rewrite_sem_fecho_falha_e_crlf_mantem ... ok
+test organize::tests::status_diferente_da_pasta_corrige_frontmatter ... ok
+test tests::run_list_de_subdir_do_repo_git_igual_root_explicita ... ok
+test tests::run_list_de_subdir_pelo_marcador_igual_root_explicita ... ok
+test tests::run_list_sem_root_default_da_mesma_saida_que_root_explicita ... ok
+test tests::run_move_de_subdir_do_repo_git_move_na_raiz_resolvida ... ok
+test tests::run_move_sem_root_default_move_na_raiz_resolvida ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-ds/67f7d2db8d3d9a7c/out/kf_ds-67f7d2db8d3d9a7c)
+
+running 8 tests
+test verify::testes::carregar_config_valida_design ... ok
+test verify::testes::decodificar_rejeita_o_que_nao_e_png ... ok
+test verify::testes::decodificar_desfiltra_todos_os_filtros ... ok
+test verify::testes::round_e_pct ... ok
+test verify::testes::diff_png_casos ... ok
+test verify::testes::breakpoints_fontes ... ok
+test verify::testes::slug_estilo_python ... ok
+test verify::testes::verify_sem_browser_rc3_nunca_verde ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-engine/c497075e855e489b/out/kf_engine-c497075e855e489b)
+
+running 12 tests
+test auth::tests::needs_question_table ... ok
+test auth::tests::main_branch_guard_downgrades_auto ... ok
+test auth::tests::sp_overrides_method_and_defaults_to_ask ... ok
+test tests::bloco_campos_lf_e_crlf ... ok
+test tests::bloco_sem_frontmatter_ou_por_fechar ... ok
+test tests::comando_campos_bloco_seccao ... ok
+test tests::frontmatter_comentarios_e_aspas ... ok
+test tests::listas ... ok
+test tests::rewrite_preserva_eol_e_erros ... ok
+test tests::seccao_como_python ... ok
+test auth::tests::relocate_untracked_renames ... ok
+test auth::tests::relocate_tracked_uses_git_mv ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-git/1f2f321110808891/out/kf_git-1f2f321110808891)
+
+running 23 tests
+test tests::auto_commit_argv_congelado ... ok
+test tests::auto_commit_falha_commit ... ok
+test tests::auto_commit_erro_de_io_nao_rebenta ... ok
+test tests::auto_commit_falha_push ... ok
+test tests::auto_commit_fora_de_master ... ok
+test tests::auto_commit_sem_caminhos_nao_chama_git ... ok
+test tests::auto_commit_trunca_a_200_chars ... ok
+test tests::behind_and_files_in ... ok
+test tests::branch_and_changed_files ... ok
+test tests::cache_runs_once ... ok
+test tests::changed_under_passa_prefixos_e_trata_renome_e_aspas ... ok
+test tests::changed_under_sem_prefixos_lista_tudo ... ok
+test tests::files_in_head_none_on_error ... ok
+test tests::files_in_head_single_call_per_dir ... ok
+test tests::invalidate_clears_cache ... ok
+test tests::no_cache_repeats ... ok
+test tests::run_cli_exige_mensagem_e_prefixos ... ok
+test tests::run_passes_argument_list ... ok
+test tests::system_runner_timed_usa_o_prazo_do_push ... ok
+test tests::system_runner_timeout_deixa_sair ... ok
+test tests::system_runner_timeout_mata_no_prazo ... ok
+test tests::run_cli_sem_alterados_devolve_linha_vazia ... ok
+test tests::run_cli_fora_de_master_devolve_a_linha_de_estado ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-guard/618fb831cdd6d7e8/out/kf_guard-618fb831cdd6d7e8)
+
+running 7 tests
+test audit::accepted_tests::accepted_checks_pass_with_marker_and_others_still_fail ... ok
+test audit::tests::audit_flags_open_secrets_dir_and_env_file ... ok
+test audit::tests::audit_requires_deny_entries_and_hook_in_settings ... ok
+test audit::tests::audit_run_returns_rc_one_when_failing ... ok
+test gate::tmp_tests::gate_tmp_is_removed_on_drop ... ok
+test push_guard::tests::tilde_expands_only_as_home_prefix ... ok
+test audit::tests::audit_counts_history_hits_without_printing_values ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/bench.rs (rust/target/debug/build/kf-guard/a028921d51a2af03/out/bench-a028921d51a2af03)
+
+running 1 test
+test bench_p95_under_ten_ms ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/gate_docs.rs (rust/target/debug/build/kf-guard/595ac0dbe133c8fe/out/gate_docs-595ac0dbe133c8fe)
+
+running 7 tests
+test gate_docs_false_skips_docs_check ... ok
+test gate_docs_propagates_docs_check_rc ... ok
+test gate_docs_minimo_skips_docs_check ... ok
+test gate_docs_true_runs_docs_check_at_completo_level ... ok
+test gate_docs_true_runs_docs_check_at_default_level ... ok
+test gate_docs_true_runs_docs_check_at_padrao_level ... ok
+test gate_without_gate_docs_does_not_run_docs_check ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/push_guard.rs (rust/target/debug/build/kf-guard/fd1d518d902ab0ce/out/push_guard-fd1d518d902ab0ce)
+
+running 18 tests
+test cd_into_worktree_branch_passes_and_missing_dir_uses_event_cwd ... ok
+test cd_and_chain_resolves_effective_cwd_for_commit ... ok
+test allowed_push_is_fast ... ok
+test cd_outside_repo_then_git_dash_c_other_repo_passes ... ok
+test cd_with_semicolon_or_or_stays_blocked ... ok
+test cd_with_chain_assigned_variable_resolves_target ... ok
+test commit_on_base_branch_of_vault_blocked_outside_merge ... ok
+test commit_on_feature_branch_and_in_plain_repo_allowed ... ok
+test cd_with_variable_target_keeps_last_resolved_cwd ... ok
+test fetch_failure_warns_and_falls_back_to_local_ref ... ok
+test hook_exits_2_with_reason_on_stderr ... ok
+test push_allowed_without_gate_config_when_base_integrated ... ok
+test missing_dir_after_resolved_cd_keeps_last_cwd_not_event_cwd ... ok
+test gate_full_fails_without_integrated_base_and_on_failing_command ... ok
+test push_blocked_when_base_not_ancestor_of_head ... ok
+test unrelated_commands_pass_without_touching_git ... ok
+test push_blocked_without_gate_seal_and_after_new_commit ... ok
+test stale_remote_ref_is_synced_before_ancestor_check ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/red_team.rs (rust/target/debug/build/kf-guard/05fc2294e69c0cb6/out/red_team-05fc2294e69c0cb6)
+
+running 2 tests
+test red_team_normal_workflow_is_not_flagged ... ok
+test red_team_known_attacks_are_caught ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/rules.rs (rust/target/debug/build/kf-guard/9e99b2a456e592ea/out/rules-9e99b2a456e592ea)
+
+running 6 tests
+test rules_cover_file_tools ... ok
+test rules_ask_in_manual_and_allow_with_log_in_auto ... ok
+test rules_allow_normal_workflow_and_allowlist ... ok
+test rules_flag_docker_escalation ... ok
+test rules_flag_env_dumps_and_indirection ... ok
+test rules_flag_sensitive_paths_in_bash ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/shadow.rs (rust/target/debug/build/kf-guard/2346a45d7b8d3ab2/out/shadow-2346a45d7b8d3ab2)
+
+running 1 test
+test shadow_mode_logs_without_blocking_and_off_and_enforce_behave ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-ligados/2fa6a551828db93f/out/kf_ligados-2fa6a551828db93f)
+
+running 5 tests
+test tests::package_honours_env ... ok
+test tests::render_keeps_invalid_utf8_bytes ... ok
+test tests::config_missing_invalid_or_non_object_is_empty ... ok
+test tests::linked_and_core_dir ... ok
+test tests::render_single_pass_with_defaults ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-link/c429b17e52773c03/out/kf_link-c429b17e52773c03)
+
+running 21 tests
+test characterization_tests::cli_apply_returns_1_with_a_divergent_file ... ok
+test characterization_tests::apply_links_renders_and_keeps_vault_only_files ... ok
+test characterization_tests::apply_is_idempotent ... ok
+test characterization_tests::cli_missing_core_returns_2 ... ok
+test characterization_tests::cli_check_and_apply_return_the_expected_rc_and_output ... ok
+test characterization_tests::divergent_file_is_reported_and_left_alone ... ok
+test characterization_tests::home_mode_replaces_dir_and_file_links_into_another_clone ... ok
+test characterization_tests::home_mode_installs_hooks_skills_commands_and_is_idempotent ... ok
+test characterization_tests::home_mode_replaces_per_skill_dir_links_into_another_clone ... ok
+test characterization_tests::old_copy_from_the_legacy_manifest_is_replaced ... ok
+test characterization_tests::identical_copy_becomes_a_link_and_a_divergent_one_stays ... ok
+test characterization_tests::plan_classifies_link_render_and_skips_the_rest ... ok
+test characterization_tests::plan_ignores_test_caches ... ok
+test characterization_tests::orphan_link_is_removed ... ok
+test characterization_tests::render_replaced_by_a_symlink_is_divergent ... ok
+test characterization_tests::render_regenerates_after_pull_but_never_overwrites_a_vault_edit ... ok
+test tests::aplicar_liga_renderiza_e_poupa_divergentes ... ok
+test tests::check_e_aplicar_ignoram_os_portados ... ok
+test tests::render_uma_passagem_com_defeitos ... ok
+test tests::plano_salta_os_portados_para_o_kf ... ok
+test raiz_tests::default_vault_is_the_git_toplevel_of_the_cwd ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-michi/84a81b1b5aecd527/out/kf_michi-84a81b1b5aecd527)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/checkpoint.rs (rust/target/debug/build/kf-michi/d6ef9401665ee8d4/out/checkpoint-d6ef9401665ee8d4)
+
+running 16 tests
+test dirty_before_returns_to_dirty_state ... ok
+test deleted_before_checkpoint_stays_deleted ... ok
+test dry_run_writes_nothing ... ok
+test no_checkpoint_and_bad_slug_fail ... ok
+test non_git_repo_fails ... ok
+test head_moved_refuses ... ok
+test nothing_to_restore ... ok
+test only_limits_restore ... ok
+test only_outside_repo_refused ... ok
+test save_numbers_and_list_shows ... ok
+test restore_uses_last_or_explicit_n ... ok
+test restores_change_creation_and_deletion ... ok
+test unknown_n_fails ... ok
+test usage_errors_are_rc2 ... ok
+test unicode_and_subdirs ... ok
+test untouched_user_files_stay ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-modelos/43d2fd7e7f321792/out/kf_modelos-43d2fd7e7f321792)
+
+running 13 tests
+test tests::avisos_sem_listas_nao_avisa ... ok
+test tests::cadeia_sem_repetidos_e_papel_invalido ... ok
+test tests::load_erros ... ok
+test tests::local_listar_chunked_devolve_ids ... ok
+test tests::local_listar_estado_erro_devolve_vazio ... ok
+test tests::all_igual_ao_esperado ... ok
+test tests::local_listar_pedir_caminho_models ... ok
+test tests::proximo_nivel_defeitos ... ok
+test tests::render_acrescenta_e_preserva_eol ... ok
+test tests::run_michi_e_erro ... ok
+test tests::sync_idempotente_e_set_preserva_eol ... ok
+test tests::local_listar_servidor_lento_termina_no_prazo_total ... ok
+test tests::local_listar_sem_resposta_devolve_vazio_com_timeout ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.17s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-orq/8e6445cc413d4d12/out/kf_orq-8e6445cc413d4d12)
+
+running 111 tests
+test herdr::tests::lancar_agente_usa_cd_e_command ... ok
+test herdr::tests::estado_unknown_sem_agente ... ok
+test herdr::tests::painel_novo_sem_id_devolve_none ... ok
+test herdr::tests::painel_novo_split_quando_cabe ... ok
+test herdr::tests::prompt_blocked_levanta_codigo ... ok
+test herdr::tests::prompt_devolve_agent ... ok
+test herdr::tests::resposta_vazia ... ok
+test herdr::tests::shlex_como_python ... ok
+test herdr::tests::workspace_do_pane_e_out_erro ... ok
+test herdr_cli::tests::cli_painel_novo_returns_pane ... ok
+test herdr_cli::tests::cli_protocol_rejects_bad_input ... ok
+test herdr_cli::tests::cli_protocol_ok_and_error ... ok
+test herdr_cli::tests::code_repo_of_project_names_the_workspace ... ok
+test herdr_cli::tests::empty_pane_list_creates_tab_without_split ... ok
+test herdr::tests::painel_novo_cria_workspace_e_devolve_root_pane ... ok
+test herdr_cli::tests::full_tab_creates_tab_in_origin_workspace ... ok
+test herdr_cli::tests::max_panes_is_configurable ... ok
+test herdr_cli::tests::creates_workspace_then_reuses_it ... ok
+test herdr_cli::tests::existing_workspace_is_reused_with_tab_create ... ok
+test herdr_cli::tests::new_workspace_for_repo_without_one ... ok
+test herdr_cli::tests::prompt_and_wait_pass_flags ... ok
+test herdr_cli::tests::prompt_error_codes ... ok
+test herdr_cli::tests::rename_metadata_focus_close ... ok
+test herdr_cli::tests::workspace_metadata_argv ... ok
+test herdr_cli::tests::origin_in_other_workspace_never_splits ... ok
+test hooks::tests::condicao ... ok
+test hooks::tests::data_utc ... ok
+test hooks::tests::payload_como_python ... ok
+test hooks::tests::repr_python ... ok
+test hooks::tests::uso_e_erro_apontam_para_kf_hooks_fire ... ok
+test pane_cli::tests::flag_stops_at_separator ... ok
+test pane_cli::tests::help_prints_usage ... ok
+test pane_cli::tests::missing_subcommand_is_rc2 ... ok
+test pane_cli::tests::open_requires_cwd_and_command ... ok
+test pr_fechar::tests::already_merged_is_rc0 ... ok
+test pr_fechar::tests::block_without_sp_or_unknown_sp_does_not_panic ... ok
+test pr_fechar::tests::blocking_gate_red_blocks_sp_when_attempts_exhausted ... ok
+test pr_fechar::tests::conflict_is_rc12 ... ok
+test pr_fechar::tests::fixed_on_next_attempt_merges ... ok
+test pr_fechar::tests::gh_merge_failure_is_rc11 ... ok
+test pr_fechar::tests::green_merges_with_strategy ... ok
+test pr_fechar::tests::local_gate_red_with_green_ci_does_not_merge ... ok
+test pr_fechar::tests::missing_method_is_rc64 ... ok
+test herdr_cli::tests::origin_in_project_workspace_splits_until_full ... ok
+test pr_fechar::tests::native_gates_without_profile_are_green ... ok
+test pr_fechar::tests::persistent_red_blocks_sp_with_url ... ok
+test pr_fechar::tests::pr_merge_ask_does_not_merge ... ok
+test pr_fechar::tests::profile_green_without_proof_blocks_sp ... ok
+test pr_fechar::tests::profile_with_empty_phases_merges_on_green_gates ... ok
+test pr_fechar::tests::quality_profile_requires_audit_and_review ... ok
+test pr_fechar::tests::red_checks_are_fixable_rc13_without_merge ... ok
+test pr_fechar::tests::review_required_does_not_merge ... ok
+test pr_fechar::tests::usage_errors_are_rc2_or_64 ... ok
+test pr_watch::tests::classes ... ok
+test pr_watch::tests::cli_erros ... ok
+test pr_watch::tests::gh_falha_seguido_rc4 ... ok
+test pr_watch::tests::golden_do_python_removido ... ok
+test pr_watch::tests::limite_de_duracao_rc3 ... ok
+test pr_watch::tests::pendente_depois_pronto_sem_repetir ... ok
+test herdr_cli::tests::worktree_uses_main_repo_workspace ... ok
+test pr_watch::tests::uma_vez_nao_para_em_pendente ... ok
+test pr_watch::tests::ref_valida ... ok
+test proc::tests::inexistente ... ok
+test proc::tests::env_e_stdin ... ok
+test proc::tests::rc_e_saida ... ok
+test pr_fechar::tests::native_gates_report_first_red_command ... ok
+test release::tests::changelog ... ok
+test release::tests::data_civil ... ok
+test release::tests::semver ... ok
+test release::tests::shlex_basico ... ok
+test self_update::tests::applies_only_to_kaizenflow_slugs_or_none ... ok
+test release::tests::bump ... ok
+test self_update::tests::install_args_are_locked_and_forced ... ok
+test self_update::tests::dry_run_plans_the_install ... ok
+test self_update::tests::rejects_unknown_flag ... ok
+test self_update::tests::missing_manifest_fails ... ok
+test self_update::tests::skips_foreign_slug ... ok
+test proc::tests::timeout_mata ... ok
+test self_update::tests::sync_errors_without_origin ... ok
+test self_update::tests::run_syncs_a_stale_clone_before_checking_manifests ... ok
+test sp_fechar::subject_tests::long_slug_fits_72_chars ... ok
+test sp_fechar::subject_tests::multibyte_slug_is_cut_on_char_boundary ... ok
+test sp_fechar::subject_tests::short_slug_is_kept ... ok
+test self_update::tests::sync_errors_when_clone_diverged_and_keeps_local_commit ... ok
+test sp_fechar::tests::state_roots_include_main_worktree ... ok
+test sp_fechar::tests::unreadable_sp_is_reported_not_defaulted ... ok
+test sp_progresso::tests::progresso_check_delta_accepts_short ... ok
+test sp_progresso::tests::progresso_check_delta_rejects_copied_section ... ok
+test sp_progresso::tests::progresso_check_delta_rejects_long ... ok
+test sp_progresso::tests::progresso_ec_037_accented_title_and_path_written_as_utf8 ... ok
+test sp_fechar::tests::state_roots_include_slug_worktree ... ok
+test sp_progresso::tests::progresso_require_doing ... ok
+test sp_progresso::tests::progresso_require_reflect_and_exception ... ok
+test sp_progresso::tests::progresso_utf8_crlf_bytes_preserved ... ok
+test sp_progresso::tests::progresso_write_appends_section_and_updates_stamp ... ok
+test sp_progresso::tests::progresso_write_keeps_crlf ... ok
+test sp_progresso::tests::progresso_phase_and_reflect ... ok
+test sp_progresso::tests::progresso_write_rejects_missing_frontmatter_or_updated ... ok
+test sp_progresso::tests::progresso_write_replaces_previous_handoff_other_day_in_place ... ok
+test tab_title::tests::explicit_pane_without_multiplexer_uses_wezterm ... ok
+test tab_title::tests::herdr_and_tmux_argv ... ok
+test tab_title::tests::no_pane_does_nothing ... ok
+test tab_title::tests::nonzero_rc_is_false ... ok
+test tab_title::tests::run_without_slug_is_usage ... ok
+test tab_title::tests::sanitize_basic ... ok
+test tab_title::tests::sanitize_truncates ... ok
+test tab_title::tests::spawn_error_is_false ... ok
+test tab_title::tests::strip_trailing_date_handles_non_ascii_without_panic ... ok
+test tab_title::tests::wezterm_argv_from_env ... ok
+test self_update::tests::sync_fast_forwards_a_clone_behind_origin ... ok
+test sp_progresso::tests::progresso_write_replaces_previous_handoff_same_day ... ok
+
+test result: ok. 111 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/ci_watch.rs (rust/target/debug/build/kf-orq/99cb67b369b766bb/out/ci_watch-99cb67b369b766bb)
+
+running 18 tests
+test failure_events_carry_class_and_short_evidence ... ok
+test failure_with_permanently_empty_log_gives_up_waiting_and_fails ... ok
+test failure_without_log_waits_then_reports_when_log_appears ... ok
+test green_without_merge_flag_does_not_merge ... ok
+test green_with_merge_lists_worktrees_then_squash_merges ... ok
+test flake_retries_are_bounded ... ok
+test iteration_cap_stops_with_reason_and_nonzero_rc ... ok
+test helpers_parse_epoch_median_flakes_and_run_id ... ok
+test job_within_median_plus_threshold_is_left_alone ... ok
+test job_without_history_under_threshold_is_left_alone ... ok
+test job_without_history_is_cancelled_after_threshold_without_progress ... ok
+test lock_refuses_a_live_process_and_releases_on_drop ... ok
+test known_flake_is_classified_flaky_with_evidence ... ok
+test real_failure_reports_job_and_log_without_merge ... ok
+test known_flake_is_retried_then_goes_green ... ok
+test usage_documents_max_iter_classes_and_reasons ... ok
+test summarize_failure_falls_back_to_the_last_lines ... ok
+test stuck_job_is_cancelled_and_rerun_once_then_infra_stuck ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/herdr_spike.rs (rust/target/debug/build/kf-orq/9d28f027c50190e9/out/herdr_spike-9d28f027c50190e9)
+
+running 7 tests
+test dry_run_imprime_oito_comandos ... ok
+test correr_falha_algum_passo ... ok
+test correr_sequencia_e_pane ... ok
+test dumps_indent1_formato_python ... ok
+test plano_model_vai_apos_separador ... ok
+test uso_e_rc2 ... ok
+test saida_crua_e_nula ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/hooks.rs (rust/target/debug/build/kf-orq/a7f8cfabbd0e2927/out/hooks-a7f8cfabbd0e2927)
+
+running 1 test
+test hooks_golden_do_python_removido ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.06s
+
+     Running tests/pane_backend.rs (rust/target/debug/build/kf-orq/2487e882735abf23/out/pane_backend-2487e882735abf23)
+
+running 22 tests
+test background_dead_after_boot_record ... ok
+test background_rejects_missing_cwd_and_program ... ok
+test by_name_unknown ... ok
+test choose_auto_detects_herdr ... ok
+test current_pane_order ... ok
+test choose_auto_fixed_and_missing ... ok
+test current_pane_prefers_herdr_and_skips_empty ... ok
+test herdr_list_titles_focus ... ok
+test herdr_open_without_id_errors ... ok
+test herdr_open_without_workspace_uses_tab_create ... ok
+test herdr_options_defaults ... ok
+test open_env_dependent_behaviour ... ok
+test runner_error_gives_empty_list_and_dead_state ... ok
+test tmux_focus_only_on_existing_pane ... ok
+test tmux_list_and_send ... ok
+test trait_defaults_are_falsey ... ok
+test wezterm_list_titles_and_close ... ok
+test wezterm_open_failure_reports_stderr ... ok
+test wezterm_open_strips_color_vars ... ok
+test wezterm_send_text_then_enter ... ok
+test herdr_open_creates_workspace_and_runs ... ok
+test background_open_list_screen_close ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/release_golden.rs (rust/target/debug/build/kf-orq/447726393ae111cb/out/release_golden-447726393ae111cb)
+
+running 1 test
+test release_golden_do_python_removido ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.90s
+
+     Running tests/sp_fechar.rs (rust/target/debug/build/kf-orq/0d058df62bcab5ec/out/sp_fechar-0d058df62bcab5ec)
+
+running 36 tests
+test clear_state_removes_files_once ... ok
+test clear_state_keeps_live_lock ... ok
+test clear_state_removes_orphan_lock ... ok
+test changed_paths_skips_staged_delete_commit_and_secrets ... ok
+test close_clears_sp_state ... ok
+test close_done_sp_cleans_orphan_in_slug_worktree ... ok
+test close_done_sp_from_worktree_cleans_orphan_in_main_checkout ... ok
+test docs_rules ... ok
+test close_ok_sem_fase_commit_registada ... ok
+test complete_sp_closes_without_waiver ... ok
+test done_sp_cleans_orphan_state ... ok
+test done_sp_without_orphan_state_is_noop ... ok
+test faltas_texto_lists_all_gaps_and_waiver_skips_proof ... ok
+test gate_manifest_only_in_project_repo_closes ... ok
+test gate_still_fails_when_manifest_is_missing_everywhere ... ok
+test gates_repo_prefers_declared_repo_and_maps_kaizenflow ... ok
+test gates_repo_resolves_project_under_code_root ... ok
+test migrated_stub_uses_central_gates ... ok
+test missing_docs_blocks_even_with_waiver ... ok
+test missing_phases_block_close ... ok
+test missing_proof_and_reflect_blocks ... ok
+test next_step_sibling_and_last_child ... ok
+test queue_only_with_registered_session ... ok
+test next_step_without_parent_and_in_queue ... ok
+test not_found_suggests_sp_migrate ... ok
+test red_gate_does_not_move ... ok
+test sem_fases_closes_despite_missing_phases ... ok
+test sp_outside_doing_is_error ... ok
+test sync_blocks_on_dirty_clone ... ok
+test waiver_preserves_crlf ... ok
+test sync_uses_kaizen_source_not_cwd_scripts ... ok
+test warnings_proof_and_reflect ... ok
+test vault_only_sp_is_invisible_and_suggests_sp_migrate ... ok
+test worktree_hint_only_in_linked_worktree ... ok
+test waiver_records_dispensation_and_closes ... ok
+test wrong_project_is_not_found ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests/sp_move.rs (rust/target/debug/build/kf-orq/d8e5d36d36d79d15/out/sp_move-d8e5d36d36d79d15)
+
+running 18 tests
+test cli_flags ... ok
+test already_in_destination_is_noop ... ok
+test close_warnings_list_what_is_missing ... ok
+test duplicate_todo_copy_is_removed_on_close ... ok
+test errors_for_missing_invalid_and_ambiguous ... ok
+test missing_slug_points_to_sp_migrate ... ok
+test move_updates_folder_status_and_updated ... ok
+test move_done_metricas_ok_e_falha ... ok
+test next_closes_child_and_opens_next_eligible ... ok
+test next_does_not_open_second_child_while_one_is_doing ... ok
+test next_last_child_reports_program_complete ... ok
+test next_without_eligible_says_what_waits ... ok
+test next_without_parent_only_closes ... ok
+test no_proofs_dir_created_without_proofs ... ok
+test proofs_follow_the_sp_and_others_stay ... ok
+test start_is_idempotent ... ok
+test start_moves_chain_and_not_siblings ... ok
+test tipo_dr_moves_a_doc ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/sp_move_start_rollback.rs (rust/target/debug/build/kf-orq/4834d41841c63ede/out/sp_move_start_rollback-4834d41841c63ede)
+
+running 4 tests
+test occupied_destination_fails_then_retry_succeeds ... ok
+test central_sp_outside_repo_starts_without_commit ... ok
+test start_moves_central_sp_without_vault_commit ... ok
+test vault_only_sp_suggests_sp_migrate ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/sp_move_start_untracked.rs (rust/target/debug/build/kf-orq/2782b11ab00ecd03/out/sp_move_start_untracked-2782b11ab00ecd03)
+
+running 1 test
+test start_moves_a_central_sp_and_leaves_the_vault_untouched ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/sp_progresso_slug_repetido.rs (rust/target/debug/build/kf-orq/834cfa41b1bdaa14/out/sp_progresso_slug_repetido-834cfa41b1bdaa14)
+
+running 1 test
+test progresso_resolve_slug_repetido_entre_projetos_lista_ambos ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/term_ls.rs (rust/target/debug/build/kf-orq/daa3be9865dcce54/out/term_ls-daa3be9865dcce54)
+
+running 10 tests
+test empty_state_lists_nothing_with_rc_zero ... ok
+test invalid_argument_exits_two ... ok
+test active_sp_without_live_pane_is_dead ... ok
+test backend_error_and_timeout_warn_and_still_list ... ok
+test missing_backend_warns_and_still_lists ... ok
+test live_backend_marks_alive_and_dead_without_writing ... ok
+test json_has_stable_field_order_and_queue_filter ... ok
+test without_backend_the_alive_column_is_empty ... ok
+test queue_filter_and_empty_output ... ok
+test name_column_and_main_pane_without_sp ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-painel/100881b2f696df4d/out/kf_painel-100881b2f696df4d)
+
+running 5 tests
+test tests::nome_rejeita_reservados_e_travessias ... ok
+test tests::stop_com_sp_feito_fecha_e_transicao_invalida_nao_escreve ... ok
+test tests::teto_de_painis_ativos_e_slug_por_prefixo_do_ramo ... ok
+test tests::transicao_valida_escreve_estado_e_limpa_a_pergunta ... ok
+test tests::sem_fila_ou_stdin_lixo_nao_escreve_e_rc_zero ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-parity/c56231f0fe52b626/out/kf_parity-c56231f0fe52b626)
+
+running 19 tests
+test tests::test_caso_version_golden_real ... ok
+test tests::test_correr_conteudo_devolve_rc_stdout_normalizado_e_ficheiros ... ok
+test tests::test_correr_conteudo_env_e_args ... ok
+test tests::test_caso_igual_passa ... ok
+test tests::test_cwd_absoluto_ou_com_pontos_pai_e_rejeitado ... ok
+test tests::test_args_com_root_sao_resolvidos ... ok
+test tests::test_ficheiros_do_caso_e_args_chegam_aos_dois_lados ... ok
+test tests::test_env_do_caso_chega_aos_dois_lados_e_resolve_o_diretorio_do_caso ... ok
+test tests::test_isolar_cria_a_pasta_fora_de_repo_git_com_tmpdir_dentro_de_repo ... ok
+test tests::test_main_golden_diverge_devolve_1 ... ok
+test tests::test_main_golden_ok_devolve_0 ... ok
+test tests::test_newline_final_divergente_apanhado_pelo_fallback ... ok
+test tests::test_main_devolve_1_e_imprime_o_diff ... ok
+test tests::test_rc_stdout_e_ficheiros_divergentes_falham_com_diff ... ok
+test tests::test_run_golden_diverge_devolve_diff ... ok
+test tests::test_run_golden_sem_golden_devolve_erro_nomeado ... ok
+test tests::test_tempdir_isolado_sem_base_devolve_erro_nomeado ... ok
+test tests::test_run_golden_formato_touched_compara_rc_stdout_e_touched ... ok
+test tests::test_run_golden_formato_conteudo_compara_rc_stdout_e_ficheiros ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-pr/a6cd3390794c7575/out/kf_pr-a6cd3390794c7575)
+
+running 5 tests
+test tests::base_unica_e_ambigua ... ok
+test tests::corpo_inclui_docs_check_na_prova ... ok
+test tests::gates_e_provas ... ok
+test tests::seccao_por_prefixo_sem_caixa ... ok
+test tests::corpo_completo_sem_atribuicao ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/docs_check.rs (rust/target/debug/build/kf-pr/0848c5f420d79b66/out/docs_check-0848c5f420d79b66)
+
+running 7 tests
+test pending_sem_kf ... ok
+test pending_em_json_invalido ... ok
+test pending_em_usage_error ... ok
+test resumo_conta_erros_e_avisos ... ok
+test resumo_limpo ... ok
+test run_inclui_docs_check_na_prova ... ok
+test run_sem_base_fica_pending ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/run_characterization.rs (rust/target/debug/build/kf-pr/e5c828975ef4a81e/out/run_characterization-e5c828975ef4a81e)
+
+running 2 tests
+test bloco_provas_has_validate_revert_and_images ... ok
+test pr_corpo_characterization ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-projdocs/5508d524745857cb/out/kf_projdocs-5508d524745857cb)
+
+running 164 tests
+test bench::tests::bad_arguments_are_usage_errors ... ok
+test bench::tests::bash_reads_count_as_reads_and_docs_without_double_counting ... ok
+test bench::tests::compare_computes_factors_and_goal ... ok
+test bench::tests::empty_and_garbage_transcripts_are_safe ... ok
+test bench::tests::factor_with_zero_divisor_is_unknown ... ok
+test bench::tests::counts_distinct_reads_before_first_edit ... ok
+test bench::tests::compare_check_exit_code_follows_the_goal ... ok
+test bench::tests::no_edit_means_unknown_not_zero ... ok
+test bench::tests::goal_fails_when_gates_regress_or_reduction_is_small ... ok
+test bench::tests::streamed_duplicates_of_one_message_count_once ... ok
+test bench::tests::run_subcommand_writes_metrics_json ... ok
+test check::tests::broken_links_are_found_outside_code_fences ... ok
+test check::tests::changed_includes_untracked_new_modules ... ok
+test check::tests::changed_with_a_bad_base_is_an_error ... ok
+test check::tests::changed_is_clean_when_the_row_is_touched_too ... ok
+test check::tests::config_level_applies_when_no_flag_is_given ... ok
+test check::tests::empty_repo_reports_every_minimum_doc_missing ... ok
+test check::tests::changed_reports_module_drift_only_for_touched_files ... ok
+test check::tests::feature_map_columns_and_status_are_validated ... ok
+test check::tests::feature_map_drift_and_unmapped_modules ... ok
+test check::tests::files_inside_a_subfolder_of_a_git_repo_respect_gitignore ... ok
+test check::tests::human_output_is_capped_and_json_is_versioned ... ok
+test check::tests::modules_are_derived_per_project_kind ... ok
+test check::tests::ignorar_skips_docs_and_modules ... ok
+test check::tests::other_projects_have_no_modules ... ok
+test check::tests::invalid_sections_size_and_json_keys_are_reported ... ok
+test check::tests::pending_fields_are_a_single_warning_per_doc ... ok
+test check::tests::pending_ignores_html_comments ... ok
+test check::tests::pending_ignores_toml_comment_lines ... ok
+test cli::tests::bad_arguments_are_rc_two ... ok
+test check::tests::nested_levels_only_add_findings ... ok
+test check::tests::unmapped_is_an_error_at_the_full_level ... ok
+test cli::tests::docs_for_inline_prints_the_listed_lines ... ok
+test cli::tests::docs_for_json_lists_pinned_docs ... ok
+test cli::tests::no_docs_gives_empty_list_hint_and_rc_zero ... ok
+test cli::tests::profile_json_has_every_field ... ok
+test cli::tests::inline_cuts_big_non_pinned_entries ... ok
+test cli::tests::profile_without_docs_hints ... ok
+test cli::tests::sp_tasks_get_the_skeleton ... ok
+test cli::tests::sp_text_never_reads_secret_files ... ok
+test cli::tests::sp_slug_and_objective_feed_the_query ... ok
+test cli::tests::strip_read_order_drops_only_that_section ... ok
+test consistency::project_docs_table_matches_the_spec ... ok
+test consistency::project_docs_names_every_level_and_id ... ok
+test cli::tests::docs_for_inline_lists_likely_files_from_the_task_keywords ... ok
+test detect::tests::missing_dir_is_other ... ok
+test detect::tests::monorepo_picks_the_kind_with_most_sources ... ok
+test detect::tests::nested_markers_collapse_to_the_outer_root ... ok
+test detect::tests::no_markers_is_other ... ok
+test detect::tests::tie_goes_to_the_ranked_order ... ok
+test detect::tests::workspace_members_stay_separate ... ok
+test exec::tests::agent_path_starts_with_the_binary_under_test ... ok
+test exec::tests::arm_b_prompt_routes_through_the_docs_commands ... ok
+test exec::tests::dry_run_and_bad_args ... ok
+test exec::tests::mangled_matches_the_project_dir_scheme ... ok
+test exec::tests::task_ids_are_unique_and_nine ... ok
+test detect::tests::git_repo_uses_ls_files ... ok
+test facts::tests::gates_come_from_the_config_when_present ... ok
+test facts::tests::gates_fall_back_to_conventions_per_kind ... ok
+test facts::tests::git_facts_are_empty_without_git ... ok
+test facts::tests::design_docs_list_existing_design_markdown ... ok
+test detect::tests::five_fixtures_detect_their_kind ... ok
+test facts::tests::project_names_are_read_from_markers ... ok
+test facts::tests::test_files_are_found_by_convention ... ok
+test facts::tests::module_facts_mark_directories ... ok
+test facts::tests::ui_fact_is_false_without_frontend_deps ... ok
+test facts::tests::ui_fact_is_false_without_package_json ... ok
+test facts::tests::git_facts_read_branches_and_commit_types ... ok
+test featuremap::tests::bad_status_and_bad_width_are_invalid ... ok
+test featuremap::tests::done_row_with_missing_path_is_drift ... ok
+test featuremap::tests::ignores_tables_inside_code_fences ... ok
+test featuremap::tests::ignores_tables_that_are_not_feature_maps ... ok
+test featuremap::tests::parses_header_and_rows_with_line_numbers ... ok
+test featuremap::tests::paths_accept_any_prefix_and_skip_prose ... ok
+test featuremap::tests::paths_outside_src_prefix_are_checked ... ok
+test featuremap::tests::planned_and_wip_tolerate_missing_paths ... ok
+test featuremap::tests::valid_map_has_no_issues ... ok
+test facts::tests::ui_fact_reads_every_dependency_section ... ok
+test gen::tests::completo_rust_repo_gets_a_deny_toml_and_check_is_clean ... ok
+test facts::tests::ui_fact_is_true_for_frontend_frameworks ... ok
+test gen::tests::design_doc_is_created_only_with_ui_or_flag ... ok
+test gen::tests::design_doc_is_checked_when_ui_or_present ... ok
+test gen::tests::design_doc_is_never_overwritten ... ok
+test gen::tests::dry_run_lists_actions_without_writing ... ok
+test gen::tests::existing_files_are_never_overwritten ... ok
+test gen::tests::completo_non_rust_repos_get_no_deny_toml ... ok
+test gen::tests::fixture_config_gates_reach_development ... ok
+test gen::tests::generated_ci_passes_actionlint_when_available ... ok
+test gen::tests::invalid_flags_are_usage_errors ... ok
+test gen::tests::feature_map_seeds_the_module_rows_the_check_expects ... ok
+test gen::tests::json_output_is_valid ... ok
+test gen::tests::minimo_does_not_receive_ci ... ok
+test gen::tests::only_design_requests_the_design_doc_without_ui ... ok
+test gen::tests::minimo_init_then_check_is_clean ... ok
+test gen::tests::only_selects_ids ... ok
+test gen::tests::protected_files_are_labeled_and_created_when_missing ... ok
+test gen::tests::second_run_changes_nothing ... ok
+test gen::tests::worktree_guard_allows_main_checkout_without_worktree_pr ... ok
+test gen::tests::docs_init_generates_pinned_ci_and_checklist_pr_template_per_kind ... ok
+test index::tests::adr_ids_cover_number_forms ... ok
+test index::tests::builds_entries_from_every_source ... ok
+test index::tests::empty_repo_has_no_entries ... ok
+test index::tests::feature_row_carries_paths_and_ids ... ok
+test index::tests::requirement_ids_are_normalized ... ok
+test index::tests::secrets_are_never_read ... ok
+test index::tests::section_stops_at_the_next_heading_of_same_level ... ok
+test profile::tests::empty_repo_gives_an_empty_normal_profile ... ok
+test profile::tests::extracts_gates_rules_and_scope ... ok
+test profile::tests::gates_fall_back_to_the_config ... ok
+test profile::tests::inline_gates_are_read_from_backticks ... ok
+test profile::tests::numbered_rules_are_read ... ok
+test profile::tests::security_rules_make_the_profile_cautious ... ok
+test profile::tests::threat_model_makes_the_profile_cautious ... ok
+test route::tests::adjacent_ranges_are_merged ... ok
+test route::tests::agents_and_scope_come_first ... ok
+test route::tests::budget_limits_ranked_entries_but_never_pins ... ok
+test route::tests::bytes_are_the_range_size ... ok
+test route::tests::cited_id_ranks_requirement_and_adr ... ok
+test route::tests::exact_path_beats_module_word ... ok
+test route::tests::gate_words_pull_the_development_guide ... ok
+test route::tests::glossary_term_is_found_as_whole_word ... ok
+test route::tests::merge_does_not_double_count_overlapping_ranges ... ok
+test route::tests::sp_id_and_module_match_feature_rows ... ok
+test route::tests::ties_are_stable_and_deterministic ... ok
+test spec::tests::agents_is_capped_at_4_kib ... ok
+test spec::tests::design_doc_is_at_padrao_with_the_required_sections ... ok
+test spec::tests::feature_map_has_the_eight_columns ... ok
+test spec::tests::ids_and_paths_are_unique ... ok
+test spec::tests::level_names_match_kf_config ... ok
+test gen::tests::padrao_init_then_check_is_clean_for_every_kind ... ok
+test spec::tests::levels_are_nested ... ok
+test spec::tests::markdown_lists_every_doc_of_the_level ... ok
+test spec::tests::paths_are_relative_and_clean ... ok
+test spec::tests::stable_ids_exist_at_their_level ... ok
+test templates::tests::adr_0001_is_proposed_with_unconfirmed_alternatives ... ok
+test templates::tests::banners_and_placeholders_follow_the_language ... ok
+test templates::tests::ci_completo_adds_audit_and_deny_for_rust_only ... ok
+test templates::tests::ci_docs_check_step_installs_kf_when_missing ... ok
+test templates::tests::ci_other_kind_gets_only_checkout_and_docs_check ... ok
+test templates::tests::ci_rust_cache_is_rust_only ... ok
+test templates::tests::ci_workflow_is_pinned_and_read_only_per_kind ... ok
+test templates::tests::config_is_json_with_the_required_keys ... ok
+test templates::tests::deny_toml_allows_the_permissive_licenses ... ok
+test templates::tests::design_template_has_the_four_sections_in_both_languages ... ok
+test templates::tests::design_template_lists_existing_design_docs ... ok
+test templates::tests::development_gates_match_the_detected_gates ... ok
+test templates::tests::every_doc_of_every_level_renders ... ok
+test templates::tests::feature_map_cites_directories_with_a_trailing_slash ... ok
+test templates::tests::feature_map_seeds_one_wip_row_per_module ... ok
+test templates::tests::empty_facts_invent_nothing ... ok
+test templates::tests::feature_map_tests_column_stays_empty_without_a_test_file ... ok
+test templates::tests::feature_name_falls_back_for_dot_directories ... ok
+test templates::tests::pr_template_has_all_sections_and_the_checklist ... ok
+test tests::check_return_codes ... ok
+test tests::default_level_is_the_whole_table ... ok
+test tests::changed_base_and_detect_are_validated ... ok
+test tests::errors_are_clear ... ok
+test tests::feature_map_needs_the_check_subcommand ... ok
+test tests::hook_never_blocks ... ok
+test tests::json_lists_docs_of_the_level ... ok
+test tests::plain_output_is_tab_separated ... ok
+test tests::unknown_flags_are_usage_errors ... ok
+test tests::detect_json_reports_kind_and_roots ... ok
+test gen::tests::worktree_guard_refuses_main_checkout_and_accepts_linked_worktree ... ok
+
+test result: ok. 164 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/drift_sim.rs (rust/target/debug/build/kf-projdocs/949a93fa3f4b7755/out/drift_sim-949a93fa3f4b7755)
+
+running 3 tests
+test new_node_and_python_dependencies_are_detected ... ok
+test simulated_pr_module_drift_fails_completo_and_warns_padrao ... ok
+test new_dependency_without_adr_warns_only_at_completo ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/shrike_precision.rs (rust/target/debug/build/kf-projdocs/805ae115b00d914f/out/shrike_precision-805ae115b00d914f)
+
+running 2 tests
+test p95_is_fast_on_kaizen_flow ... ok
+test expected_doc_is_in_top3_and_p95_is_fast ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-quality/51e0c2e4ec2eadda/out/kf_quality-51e0c2e4ec2eadda)
+
+running 19 tests
+test rust_migracao::testes::ler_tabela_ignora_linhas_sem_py ... ok
+test rust_migracao::testes::estado_obsoleto_na_tabela_falha ... ok
+test rust_migracao::testes::estado_invalido_falha ... ok
+test rust_migracao::testes::mapa_testes_le_so_a_seccao ... ok
+test rust_migracao::testes::portado_repetido_e_fora_do_link_falha ... ok
+test rust_migracao::testes::py_de_teste_tambem_falha ... ok
+test rust_migracao::testes::py_qualquer_falha_politica_zero ... ok
+test rust_migracao::testes::rust_sem_py_passa ... ok
+test rust_migracao::testes::tabela_vazia_sem_py_passa ... ok
+test rust_migracao::testes::verificar_mapa_aporta_fora_do_mapa ... ok
+test ship_testes_guard::tests::aposentados_exime_apagado_e_minimo ... ok
+test ship_testes_guard::tests::contar_asserts_conta_linhas_com_assert ... ok
+test ship_testes_guard::tests::teste_apagado_e_violacao ... ok
+test ship_testes_guard::tests::asserts_removidos_sao_violacao ... ok
+test testes_tem_python::node_modules_e_ignorado ... ok
+test testes_tem_python::scripts_so_olha_core_scripts ... ok
+test testes_tem_python::sem_py_e_falso_e_com_py_e_verdadeiro ... ok
+test ship_testes_guard::tests::is_teste_segue_as_convencoes ... ok
+test ship_testes_guard::tests::testes_e_asserts_novos_sao_livres ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/auditar_golden.rs (rust/target/debug/build/kf-quality/c915d55443cd4890/out/auditar_golden-c915d55443cd4890)
+
+running 2 tests
+test json_corpus_matches_python ... ok
+test golden_cases ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running tests/exec_definition.rs (rust/target/debug/build/kf-quality/82352439a0ec8ac5/out/exec_definition-82352439a0ec8ac5)
+
+running 6 tests
+test exec_method_call_is_not_flagged ... ok
+test fn_exec_definition_is_not_flagged ... ok
+test exec_call_is_flagged ... ok
+test python_fstring_interpolation_is_still_flagged ... ok
+test rust_string_literal_naming_a_check_is_not_flagged ... ok
+test rust_code_after_a_string_is_still_flagged ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/manifest_dir_paths.rs (rust/target/debug/build/kf-quality/6111d041f22679f7/out/manifest_dir_paths-6111d041f22679f7)
+
+running 2 tests
+test literal_parent_path_is_flagged ... ok
+test parent_path_joined_to_cargo_manifest_dir_is_not_flagged ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/orfaos.rs (rust/target/debug/build/kf-quality/a02349a4ff7edd5f/out/orfaos-a02349a4ff7edd5f)
+
+running 1 test
+test nenhum_script_orfao ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/python_syntax.rs (rust/target/debug/build/kf-quality/b33b32721bfc4c75/out/python_syntax-b33b32721bfc4c75)
+
+running 5 tests
+test empty_source_has_no_error ... ok
+test invalid_statement_is_flagged ... ok
+test bad_indent_reports_the_offending_line ... ok
+test unclosed_paren_reports_the_line_and_text ... ok
+test valid_modern_python_has_no_error ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/rust_migracao.rs (rust/target/debug/build/kf-quality/d62cdce3c0deb26b/out/rust_migracao-d62cdce3c0deb26b)
+
+running 5 tests
+test rust_migracao_portado_coerente ... ok
+test rust_migracao_mapa_cobre_todos_os_estados_conhecidos ... ok
+test rust_migracao_politica_zero_no_repo_real ... ok
+test rust_migracao_todos_os_testes_py_estao_no_mapa ... ok
+test rust_migracao_rust_congelado_no_repo_passa_sha ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-sp/b673dde4038c3273/out/kf_sp-b673dde4038c3273)
+
+running 269 tests
+test dr_check::tests::run_usa_o_contrato_da_cli ... ok
+test dr_check::tests::sem_fontes_gate_invalido_e_sem_orcamento ... ok
+test dr_check::tests::valido_passa ... ok
+test encadeamento::tests::ciclo_detectado ... ok
+test encadeamento::tests::cadeia_linear_proximo_unico ... ok
+test encadeamento::tests::claim_recusa_sp_nao_todo ... ok
+test encadeamento::tests::join_so_elegivel_com_dois_antecessores ... ok
+test encadeamento::tests::ultimo_child_fecha_mae ... ok
+test encadeamento::tests::validate_programa_aponta_ciclo_e_inexistente ... ok
+test fases::tests::michi_de_texto_le_o_frontmatter ... ok
+test dr_check::tests::sintese_longa_e_em_falta ... ok
+test fases::tests::order_error_none_para_fase_freeform ... ok
+test frontmatter::tests::campo_em_falta_e_campo_vazio ... ok
+test frontmatter::tests::campos_validos_sem_aspas_nem_comentarios ... ok
+test frontmatter::tests::cardinal_so_conta_com_espaco_antes ... ok
+test frontmatter::tests::desasparar_citacao_com_comentario_e_espacos ... ok
+test frontmatter::tests::frontmatter_por_fechar_le_ate_ao_fim ... ok
+test frontmatter::tests::listas_de_depends_on ... ok
+test frontmatter::tests::parse_list_respeita_aspas ... ok
+test frontmatter::tests::sem_cerca_e_erro ... ok
+test frontmatter::tests::ultima_chave_ganha_e_chave_vazia_ignora ... ok
+test frontmatter::tests::yaml_citar_e_desasparar_round_trip ... ok
+test frontmatter::tests::yaml_citar_so_cita_quando_preciso ... ok
+test gates::tests::comando_remove_aspas_externas ... ok
+test gates::tests::gates_do_frontmatter ... ok
+test gates::tests::parse_gates_remove_aspas_externas ... ok
+test encadeamento::tests::relocate_relativo_nao_duplica_prefixo ... ok
+test gates::tests::problemas_vazio_duplicado_proibido ... ok
+test gates::tests::permitidos_parecidos ... ok
+test gates::tests::proibidos_conhecidos ... ok
+test kf_errlog::tests::falha_de_escrita_e_silenciosa ... ok
+test kf_errlog::tests::wrap_regista_falha_e_preserva_rc ... ok
+test kf_erros::tests::already_passed_cases ... ok
+test kf_erros::tests::bad_ec_and_empty_parts_rejected ... ok
+test fases::tests::newer_journal_wins_over_stale_inicio_in_older_journal ... ok
+test kf_erros::tests::catalog_reads_ids ... ok
+test kf_erros::tests::ecs_in_text ... ok
+test kf_erros::tests::ecs_do_codigo_estao_no_catalogo ... ok
+test kf_erros::tests::format_has_four_parts ... ok
+test kf_erros::tests::generic_and_context_limit_are_none ... ok
+test kf_erros::tests::multiline_parts_collapse ... ok
+test kf_erros::tests::network_and_session ... ok
+test kf_erros::tests::only_tail_counts ... ok
+test kf_erros::tests::quota_with_clock ... ok
+test kf_errlog::tests::fixtures_iguais_ao_esperado ... ok
+test kf_erros::tests::quota_with_epoch ... ok
+test kf_erros::tests::read_round_trips ... ok
+test pane_names::tests::atomic_write_leaves_only_the_file ... ok
+test pane_names::tests::corrupt_file_is_empty ... ok
+test pane_names::tests::dead_ref_does_not_resolve ... ok
+test pane_names::tests::detect_main_registers_and_keeps_live_one ... ok
+test pane_names::tests::main_name_is_reserved ... ok
+test pane_names::tests::names_and_collisions ... ok
+test kf_erros::tests::fixtures_iguais_ao_esperado ... ok
+test kf_erros::tests::quota_with_duration_and_default ... ok
+test pane_names::tests::prune_dead_panes_and_sorted_file ... ok
+test plan_validate::tests::argumentos_errados_rc2 ... ok
+test pane_names::tests::reregister_same_pane_is_idempotent ... ok
+test pane_names::tests::register_resolve_remove ... ok
+test plan_validate::tests::erros_de_fase_e_seccoes ... ok
+test plan_validate::tests::aviso_sem_skeleton_em_plano_de_codigo ... ok
+test plan_validate::tests::sem_frontmatter_e_poucas_fases ... ok
+test pyargs::tests::erros ... ok
+test pyargs::tests::numeros_python ... ok
+test pyargs::tests::valor_inline_abreviatura_e_negativo ... ok
+test pydump::tests::escapes_control_characters ... ok
+test pydump::tests::escapes_non_ascii_only_when_asked ... ok
+test pydump::tests::matches_python_separators ... ok
+test pytext::tests::newlines_universais ... ok
+test pytext::tests::repr_escolhe_aspas_e_escapa ... ok
+test pytext::tests::repr_laxo_golden ... ok
+test pytext::tests::strip_inclui_separadores_de_ficheiro ... ok
+test schema::tests::autorizacoes ... ok
+test schema::tests::aviso_modo_auto_sem_gates ... ok
+test schema::tests::campos_em_falta_tipos_errados_e_pasta ... ok
+test schema::tests::decisoes_e_esboco ... ok
+test schema::tests::erros_novo_partilhado_com_sp_new ... ok
+test plan_validate::tests::plano_bom ... ok
+test schema::tests::escalar ... ok
+test schema::tests::escopo_e_politica ... ok
+test schema::tests::gates_por_data_e_aviso ... ok
+test schema::tests::gates_obrigatorios_por_data ... ok
+test schema::tests::listas_depends_on_e_parar_se ... ok
+test schema::tests::merge_valores_e_exige_pr_auto ... ok
+test schema::tests::gates_validos_e_invalidos ... ok
+test schema::tests::modo_valido_e_folder_none ... ok
+test schema::tests::michi_modelo_e_execucao ... ok
+test schema::tests::permitir_proibido_ou_vazio ... ok
+test schema::tests::perfil ... ok
+test schema::tests::seccoes_em_falta_e_vazias ... ok
+test schema::tests::prova_vazia_e_proibida ... ok
+test schema::tests::valido_nao_tem_erros ... ok
+test sp_aprovacao::tests::pending_rules ... ok
+test sp_aprovacao::tests::write_fields_keeps_crlf_and_is_idempotent ... ok
+test sp_arquivar::testes::parse_rejeita_flags_moreiras_e_sem_nomes ... ok
+test sp_arquivar::testes::resolve_ausente_e_ambiguo_falham_e_project_estreita ... ok
+test sp_arquivar::testes::resolve_encontra_por_slug_e_por_ficheiro_com_md ... ok
+test sp_arquivar::testes::run_dry_run_e_apply_movem_e_colisao_salta ... ok
+test sp_cache::tests::prune_all_orphan_leaves_only_gitignore ... ok
+test sp_cache::tests::prune_empty_cache_is_fine ... ok
+test sp_cache::tests::prune_removes_entry_without_path_field ... ok
+test sp_aprovacao::tests::eight_sections_needs_all_bodies ... ok
+test sp_cache::tests::sp_json_roundtrip ... ok
+test sp_cobertura_diff::tests::decode_entidades_como_o_elementtree ... ok
+test sp_cache::tests::prune_removes_missing_paths_and_keeps_valid ... ok
+test sp_cobertura_diff::tests::fmt_g_como_o_python ... ok
+test sp_cobertura_diff::tests::lcov_soma_hits_e_trunca_float ... ok
+test sp_cobertura_diff::tests::parse_args_erros ... ok
+test sp_cobertura_diff::tests::parse_args_repo_base_cobertura_limiar ... ok
+test sp_cobertura_diff::tests::e_codigo_exclui_testes ... ok
+test sp_cobertura_diff::tests::xml_filename_com_entidades ... ok
+test plan_validate::tests::cortes_em_falta_vazia_ou_com_itens ... ok
+test sp_escalao::tests::classificar_como_o_py ... ok
+test sp_escalao::tests::override_e_erros ... ok
+test sp_gates::native_gate_tests::cache_file_lives_outside_the_repo_and_is_stable_per_root ... ok
+test sp_gates::native_gate_tests::native_test_fast_is_detected_without_the_python_script ... ok
+test sp_cobertura_diff::tests::xml_malformado_da_erro ... ok
+test sp_cobertura_diff::tests::xml_line_com_atributos_com_barra_e_maior ... ok
+test sp_journal::tests::append_after_truncated_tail_does_not_glue_lines ... ok
+test sp_journal::tests::begin_grava_checkpoint_com_fase_passo_e_interrompido_falso ... ok
+test sp_journal::tests::begin_remembers_the_current_step_and_interrupt_records_it ... ok
+test sp_journal::tests::begin_renews_a_live_lock_without_pid ... ok
+test sp_journal::tests::begin_without_finish_is_interrupted ... ok
+test sp_journal::tests::checkpoint_is_written_with_the_contract_fields ... ok
+test sp_journal::tests::checkpoint_median_is_under_200_ms ... ok
+test sp_journal::tests::checkpoint_write_is_atomic_and_never_partial ... ok
+test sp_journal::tests::cli_begin_finish_and_state ... ok
+test sp_journal::tests::cli_corrupt_state_warns_and_prints_json ... ok
+test sp_journal::tests::cli_rebuild_prints_the_rebuilt_state ... ok
+test sp_journal::tests::cli_requires_slug_and_a_valid_command ... ok
+test sp_journal::tests::cli_without_phase_or_step_is_a_usage_error ... ok
+test sp_journal::tests::corrupt_checkpoint_is_quarantined_and_rebuilt_from_the_journal ... ok
+test sp_journal::tests::crlf_in_a_journal_line_is_preserved_and_parsed ... ok
+test sp_journal::tests::event_line_has_the_contract_fields_and_is_ascii ... ok
+test sp_journal::tests::every_truncation_leaves_a_readable_state ... ok
+test sp_journal::tests::interrupt_with_a_failing_disk_returns_false ... ok
+test sp_journal::tests::interrupted_flag_comes_from_the_checkpoint ... ok
+test sp_journal::tests::invalid_middle_line_goes_to_quarantine_and_rebuilds ... ok
+test sp_journal::tests::no_interruption_means_nothing_to_do ... ok
+test sp_journal::tests::non_idempotent_step_reverts ... ok
+test sp_journal::tests::non_object_checkpoint_is_corrupt ... ok
+test sp_journal::tests::path_with_spaces_and_accents_works ... ok
+test sp_journal::tests::quarantine_never_overwrites ... ok
+test sp_journal::tests::rebuild_accepts_bom_and_crlf ... ok
+test sp_journal::tests::rebuild_reads_the_sp_frontmatter_phase ... ok
+test sp_journal::tests::rebuild_without_git_or_sp_does_not_fail ... ok
+test sp_journal::tests::repeated_step_closes_with_the_last_finish ... ok
+test sp_journal::tests::reverted_closes_the_step ... ok
+test sp_journal::tests::same_step_in_another_phase_stays_open ... ok
+test sp_journal::tests::state_without_files_is_empty ... ok
+test sp_journal::tests::truncated_last_line_is_tolerated ... ok
+test sp_journal::tests::valid_tail_without_newline_is_closed_without_quarantine ... ok
+test sp_journal::tests::wrong_shaped_events_are_rejected ... ok
+test sp_list::tests::arvore_com_mae_filhos_e_dependencias ... ok
+test sp_list::tests::bloqueios_e_elegibilidade ... ok
+test sp_list::tests::cache_de_listagem_hit_e_invalidacao_por_mtime ... ok
+test sp_list::tests::datas_idade_e_validade ... ok
+test sp_journal::tests::arbitrary_checkpoint_bytes_never_fail_and_are_never_lost ... ok
+test sp_list::tests::flat_pasta_manda_e_avisa ... ok
+test sp_list::tests::ordenacao_por_estado_prioridade_e_idade ... ok
+test sp_list::tests::json_lista_sps_com_done_so_com_all ... ok
+test sp_list::tests::sem_root_e_flags_invalidas ... ok
+test sp_list::tests::sem_root_le_a_pasta_central ... ok
+test sp_locations::tests::branch_of_sp_worktree_wins_over_main ... ok
+test sp_locations::tests::identical_copy_in_master_wins_over_branch_worktree ... ok
+test sp_locations::tests::list_all_includes_worktree_only_sps_with_origin ... ok
+test sp_locations::tests::list_all_warns_once_per_duplicated_slug ... ok
+test sp_locations::tests::newest_worktree_wins_over_main_when_no_branch_match ... ok
+test sp_locations::tests::non_agent_worktrees_are_not_scanned ... ok
+test sp_list::tests::tudo_levanta_o_limite_de_40_linhas ... ok
+test sp_locations::tests::prunable_and_missing_worktrees_are_ignored ... ok
+test sp_metricas::tests::custos_anteriores_exclui_o_proprio_slug_e_nao_positivos ... ok
+test sp_metricas::tests::docstring_exato_do_py ... ok
+test sp_metricas::tests::mediana_par_e_impar ... ok
+test sp_metricas::tests::reflect_avisa_a_2x_e_zero_e_traco ... ok
+test sp_metricas::tests::tabela_reflect_procura_o_primeiro_ancestral_com_reports ... ok
+test sp_new::modelo_tests::aviso_quando_falta_nos_dois ... ok
+test sp_new::modelo_tests::fallback_quando_projeto_sem_modelos ... ok
+test sp_locations::tests::sp_only_in_worktree_is_found_with_origin ... ok
+test sp_new::modelo_tests::projeto_tem_prioridade ... ok
+test sp_new::modelo_tests::gates_com_especiais_geram_yaml_valido_e_round_trip ... ok
+test sp_preflight::tests::branch_of_sp_accepts_date_less_and_numbered_branches ... ok
+test sp_preflight::tests::branch_of_sp_cost_does_not_scale_with_worktrees_times_sps ... ok
+test sp_preflight::tests::clean_repo_has_no_problems ... ok
+test sp_preflight::tests::behind_main_is_ec_020 ... ok
+test sp_preflight::tests::cli_clean_is_rc_0 ... ok
+test sp_preflight::tests::clean_slug_worktree_has_no_problems ... ok
+test sp_preflight::tests::cli_not_a_repo_is_rc_2 ... ok
+test sp_preflight::tests::cli_json_has_problems_and_timing ... ok
+test sp_preflight::tests::cli_problems_are_rc_1_in_the_ec_format ... ok
+test sp_preflight::tests::dirty_tree_lists_files_without_changing_anything ... ok
+test sp_preflight::tests::every_generated_fix_is_safe ... ok
+test sp_preflight::tests::fast_with_real_worktrees ... ok
+test sp_preflight::tests::fix_without_command_only_suggests ... ok
+test sp_preflight::tests::fix_without_confirmation_does_nothing ... ok
+test sp_preflight::tests::fix_with_confirmation_stashes_without_losing_work ... ok
+test sp_preflight::tests::invalid_slug_cli_uses_the_ec_format ... ok
+test sp_preflight::tests::invalid_slug_is_a_usage_error ... ok
+test sp_preflight::tests::long_worktree_path_is_ec_036_without_creating_anything ... ok
+test sp_preflight::tests::kf_state_is_not_a_dirty_tree ... ok
+test sp_preflight::tests::main_checkout_off_the_main_branch_is_ec_024 ... ok
+test sp_preflight::tests::missing_git_is_ec_045 ... ok
+test sp_preflight::tests::merge_in_progress_is_ec_044_and_only_suggests ... ok
+test sp_preflight::tests::missing_worktree_is_ec_042 ... ok
+test sp_preflight::tests::not_a_git_repo_is_a_usage_error ... ok
+test sp_preflight::tests::no_dangerous_command_in_the_source ... ok
+test sp_journal::tests::arbitrary_journal_bytes_never_fail_and_writing_afterwards_works ... ok
+test sp_preflight::tests::prunable_worktree_is_ec_043_with_a_prune_fix ... ok
+test sp_preflight::tests::orphan_is_ec_021_and_can_be_ignored ... ok
+test sp_preflight::tests::unsafe_fix_commands_are_refused ... ok
+test sp_preflight::tests::short_worktree_path_has_no_ec_036 ... ok
+test sp_prova::tests::argparse_erros_rc2 ... ok
+test sp_prova::tests::destino_e_project_com_barra ... ok
+test sp_prova::tests::grava_bytes_e_respeita_forcar ... ok
+test sp_prova::tests::nomes_validos_e_invalidos ... ok
+test sp_prova::tests::normaliza_como_path ... ok
+test sp_prova::tests::origem_inexistente_e_sp_root_do_config ... ok
+test sp_prova::tests::repr_python ... ok
+test sp_report::tests::behind_only_when_missing_commits ... ok
+test sp_preflight::tests::rebase_in_progress_is_ec_044 ... ok
+test sp_report::tests::empty_difficulties_flagged ... ok
+test sp_report::tests::gate_specs_read_cwd_and_timeout ... ok
+test sp_preflight::tests::wrong_branch_is_ec_041 ... ok
+test sp_report::tests::five_sections ... ok
+test sp_report::tests::repo_root_falls_back_to_the_marker_outside_git ... ok
+test sp_report::tests::section_prefix_and_boundary ... ok
+test sp_resolve::tests::sp_from_file_body_after_fence_does_not_leak ... ok
+test sp_resolve::tests::sp_from_file_reads_frontmatter_fields ... ok
+test sp_resolve::tests::sp_from_file_unclosed_frontmatter_reads_to_end ... ok
+test sp_resolve::tests::sp_from_file_without_frontmatter_is_none ... ok
+test sp_report::tests::gates_stop_at_first_failure ... ok
+test sp_report::tests::rc_and_timeout_from_results ... ok
+test sp_resume::tests::a_block_that_is_not_a_pause_does_not_stop_resume ... ok
+test sp_resume::tests::a_finished_commit_is_concluded ... ok
+test sp_resume::tests::a_second_panel_gets_ec_029_with_the_owner ... ok
+test sp_resume::tests::bad_slugs_are_rc_2 ... ok
+test sp_resume::tests::a_closed_step_never_runs_twice ... ok
+test sp_resume::tests::cli_resume_warns_with_the_preflight_without_changing_rc ... ok
+test sp_resume::tests::a_single_candidate_is_resumed ... ok
+test sp_resume::tests::confirmed_restart_archives_without_deleting ... ok
+test sp_resume::tests::done_sp_is_not_resumed ... ok
+test sp_resume::tests::from_on_a_slug_without_state_does_not_touch_the_journal ... ok
+test sp_resume::tests::candidates_are_only_orphans_outside_done ... ok
+test sp_resume::tests::expired_session_without_resume_time_can_resume ... ok
+test sp_resume::tests::help_is_rc_0_and_mentions_restart ... ok
+test sp_resume::tests::invalid_from_phase_is_rc_2_with_the_list ... ok
+test sp_resume::tests::lock_and_unlock_cli ... ok
+test sp_resume::tests::lock_with_an_invalid_slug_is_rc_2_without_files ... ok
+test sp_resume::tests::lock_without_a_slug_is_a_usage_error ... ok
+test sp_resume::tests::from_warns_about_open_steps_in_earlier_phases ... ok
+test sp_resume::tests::no_candidates_says_nothing_to_resume ... ok
+test sp_resume::tests::no_events_resume_at_grill ... ok
+test sp_resume::tests::network_pause_uses_its_own_ec ... ok
+test sp_resume::tests::from_reverts_open_steps_from_that_phase ... ok
+test sp_resume::tests::non_idempotent_step_asks_to_revert ... ok
+test sp_resume::tests::only_finishes_resume_in_the_next_phase ... ok
+test sp_resume::tests::refusals_use_the_four_part_format ... ok
+test sp_resume::tests::restart_of_an_unknown_slug_creates_no_folders ... ok
+test sp_resume::tests::restart_with_from_is_rc_2 ... ok
+test sp_resume::tests::quota_pause_refuses_before_resume_time ... ok
+test sp_resume::tests::restart_without_confirmation_changes_nothing ... ok
+test sp_resume::tests::reverted_does_not_resurrect_an_orphan_lock ... ok
+test sp_resume::tests::several_candidates_are_listed_and_a_choice_is_required ... ok
+test sp_resume::tests::open_steps_match_the_journal_state ... ok
+test sp_tempos::tests::build_aggregates_files_and_ignores_others ... ok
+test sp_tempos::tests::pairs_start_and_end_per_phase_and_counts_open_steps ... ok
+test sp_tempos::tests::rejects_unknown_arguments ... ok
+test sp_resume::tests::unknown_phase_keeps_its_name ... ok
+test sp_resume::tests::resume_decision_is_fast ... ok
+
+test result: ok. 269 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.73s
+
+     Running tests/aprovacao_cruzado.rs (rust/target/debug/build/kf-sp/dcb9659a01e03230/out/aprovacao_cruzado-dcb9659a01e03230)
+
+running 1 test
+test fixtures_esperado_contra_rust ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/docs_contract.rs (rust/target/debug/build/kf-sp/3bd35346d5a6c620/out/docs_contract-3bd35346d5a6c620)
+
+running 2 tests
+test contract_with_docs_cites_docs_and_profile_gates ... ok
+test contract_without_docs_yields_plain_sp ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/errlog_cruzado.rs (rust/target/debug/build/kf-sp/7edd8705fb5d92c2/out/errlog_cruzado-7edd8705fb5d92c2)
+
+running 1 test
+test registar_escreve_jsonl_com_os_campos_do_contrato ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/estado_cruzado.rs (rust/target/debug/build/kf-sp/42cc04aee7a83e5a/out/estado_cruzado-42cc04aee7a83e5a)
+
+running 3 tests
+test fixtures_estado_base_contra_rust ... ok
+test fixtures_estado_migracao_contra_rust ... ok
+test fixtures_painel_estado_contra_rust ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/fases.rs (rust/target/debug/build/kf-sp/d229a259b3633b03/out/fases-d229a259b3633b03)
+
+running 31 tests
+test begin_independente_da_pasta_central ... ok
+test begin_ok_quando_fases_anteriores_foram_saltadas ... ok
+test begin_recusa_se_fase_obrigatoria_anterior_esta_em_falta ... ok
+test begin_recusa_mesmo_com_fase_anterior_aberta_sem_fim ... ok
+test cli_fase_check_completo_rc_zero ... ok
+test begin_ok_quando_fases_anteriores_foram_feitas ... ok
+test cli_fase_check_slug_invalido_rc_2 ... ok
+test cli_fase_check_incompleto_rc_nao_zero ... ok
+test cli_skip_com_motivo_regista ... ok
+test cli_skip_sem_passo_passo_por_omissao ... ok
+test cli_inicio_simples_com_sp_injetavel_rc_zero ... ok
+test cli_skip_sem_motivo_recusa ... ok
+test fase_com_passo_aberto_nao_conta_satisfeita ... ok
+test fase_com_passo_aberto_antes_de_fim_de_outro_falta ... ok
+test fase_freeform_nao_sujeita_a_ordem ... ok
+test michi_de_texto_ignora_aspas_e_maiusculas ... ok
+test fase_em_maiusculas_e_canonica ... ok
+test freeform_mantem_caixa_original ... ok
+test michi_de_texto_ignora_indentacao ... ok
+test missing_sem_journal_devolve_tudo ... ok
+test nivel_default_complexo_critico_exigem_sequencia_completa ... ok
+test nivel_simples_exige_conjunto_reduzido ... ok
+test missing_simples_ignora_dr_e_grill ... ok
+Initialized empty Git repository in /tmp/.tmp4r2p8X/.git/
+test missing_lista_fases_sem_fim_nem_skip ... ok
+test order_error_sugere_skip_sem_passo ... ok
+test order_error_consistente_com_commit_dir ... ok
+test revertido_anula_fim_para_missing_e_ordem ... ok
+[master (root-commit) f9ec1e0] init
+ 1 file changed, 1 insertion(+)
+ create mode 100644 f.md
+Preparing worktree (new branch 'agent/x')
+test skip_recusa_fase_nao_canonica ... ok
+test skip_regista_evento_com_motivo ... ok
+test revertido_de_um_passo_nao_anula_outro_passo_da_fase ... ok
+HEAD is now at f9ec1e0 init
+Preparing worktree (new branch 'agent/y')
+HEAD is now at f9ec1e0 init
+test order_error_consistente_entre_roots ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/painel_estado.rs (rust/target/debug/build/kf-sp/c386975b5c4ac2d8/out/painel_estado-c386975b5c4ac2d8)
+
+running 24 tests
+test bad_names_are_refused ... ok
+test active_queues_leaves_out_finished_ones ... ok
+test blocked_and_failed_can_be_relaunched ... ok
+test claiming_from_a_final_state_is_invalid ... ok
+test corrupt_queue_json_shows_in_listing_without_panic ... ok
+test corrupt_json_is_an_error_holds_a_slot_and_is_not_rewritten ... ok
+test free_slots_without_root_is_the_cap ... ok
+test create_queue_writes_queue_and_one_json_per_sp ... ok
+test global_cap_sums_all_queues ... ok
+test invalid_transition_writes_nothing ... ok
+test migrates_launched_format_without_program ... ok
+test migrates_old_state_and_keeps_the_file ... ok
+test migration_without_old_file_does_nothing ... ok
+test migration_refused_with_clear_message ... ok
+test non_object_or_strange_state_is_unreadable ... ok
+test normal_path_sets_start_and_end ... ok
+test register_keeps_state_and_appends_to_order ... ok
+test queues_are_isolated ... ok
+test remove_queue_deletes_only_real_queues ... ok
+test repeated_program_queue_is_refused_and_unnamed_gets_suffix ... ok
+test repeated_migration_is_refused ... ok
+test slug_in_two_queues_picks_the_unfinished_one ... ok
+test unknown_slug_or_queue ... ok
+test concurrent_claims_never_exceed_the_cap ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/sp_central_vs_worktree.rs (rust/target/debug/build/kf-sp/a34ddd6811fb2197/out/sp_central_vs_worktree-a34ddd6811fb2197)
+
+running 5 tests
+test central_listing_ignores_sps_only_in_worktrees ... ok
+test missing_slug_error_suggests_sp_migrate ... ok
+test copia_central_mais_recente_ganha_sobre_worktree_obsoleta ... ok
+test slug_repetido_entre_projetos_mantem_ambas_as_copias ... ok
+test worktree_com_ramo_do_slug_mantem_se_copia_mais_nova ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/sp_estado_golden.rs (rust/target/debug/build/kf-sp/cfef97ba697e933b/out/sp_estado_golden-cfef97ba697e933b)
+
+running 3 tests
+test view_minimal_child ... ok
+test view_missing ... ok
+test view_with_children_and_overflow ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/sp_gates.rs (rust/target/debug/build/kf-sp/7fc2348d4fd9df37/out/sp_gates-7fc2348d4fd9df37)
+
+running 18 tests
+test sp_gates_cache_file_escapes_non_ascii_like_python ... ok
+test sp_gates_cache_hash_is_stable_and_follows_content ... ok
+test ec_053_failing_advisory_gate_warns_and_sp_gates_succeeds ... ok
+test sp_gates_do_not_inherit_redirect_env ... ok
+test sp_gates_cache_skips_green_gate_and_reruns_after_change ... ok
+test sp_gates_modos_attempts_count_consecutive_failures ... ok
+test sp_gates_modos_merge_profile_orders_and_dedupes ... ok
+test sp_gates_modos_register_inserts_before_next_section_and_keeps_crlf ... ok
+test sp_gates_modos_ui_adds_lint_and_verify ... ok
+test sp_gates_parse_json_lists_cmds_and_problems ... ok
+test sp_gates_parse_reads_attributes ... ok
+test sp_gates_modos_cli_resolves_slug_and_reports_errors ... ok
+test sp_gates_stops_at_first_blocking_red_and_table_marks_rest ... ok
+test sp_gates_tail_keeps_last_ten_lines ... ok
+test sp_gates_resolves_worktree_for_slug_before_main_checkout ... ok
+test sp_gates_warns_only_for_full_suite_without_timeout ... ok
+test ec_008_hanging_test_phase_is_recorded_as_failed_timeout_attempt ... ok
+test sp_gates_timeout_kills_the_group_with_rc_124 ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.16s
+
+     Running tests/sp_metricas_errlog.rs (rust/target/debug/build/kf-sp/f7285cdef46da850/out/sp_metricas_errlog-f7285cdef46da850)
+
+running 1 test
+test sp_metricas_escreve_errlog_em_uso_e_falha ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/sp_migrate.rs (rust/target/debug/build/kf-sp/d70110eca0d2a1ac/out/sp_migrate-d70110eca0d2a1ac)
+
+running 16 tests
+test aceita_projeto_sem_repo ... ok
+test apply_idempotente_segunda_execucao_sem_alteracoes ... ok
+test apply_move_stub_e_arquivo ... ok
+test collect_with_central_uses_real_file_fields ... ok
+test dry_run_lista_origem_destino_sem_escrever ... ok
+test recusa_projeto_inexistente_no_vault ... ok
+test recusa_slug_duplicado_na_pasta_central ... ok
+test recusa_sp_root_dentro_de_repo_de_codigo ... ok
+test recusa_sp_root_dentro_do_vault ... ok
+test repo_resolvido_por_nome_normalizado ... ok
+test repo_sujo_nao_e_motivo_de_recusa ... ok
+test revert_restaura_estado_inicial_byte_a_byte ... ok
+test revert_sem_backup_recusa ... ok
+test sem_stubs_copia_central_e_remove_sp_do_vault ... ok
+test stub_keeps_trailing_newline ... ok
+test stub_resolve_para_ficheiro_central ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/sp_new.rs (rust/target/debug/build/kf-sp/8ec06bd6b9bb61d8/out/sp_new-8ec06bd6b9bb61d8)
+
+running 18 tests
+test escopo_goes_to_frontmatter_and_invalid_is_refused ... ok
+test explicit_flags_win_and_downgrade_derived ... ok
+test full_frontmatter_matches_python_bytes ... ok
+test gates_and_prova_go_to_frontmatter ... ok
+test invalid_gates_and_prova_are_refused_without_creating ... ok
+test invalid_slug_priority_and_duplicate_are_refused ... ok
+test invalid_perfil_is_refused_without_creating ... ok
+test link_parent_appends_once_and_keeps_crlf ... ok
+test parse_children_and_niveis ... ok
+test minimal_sp_matches_python_bytes ... ok
+test permissoes_map_and_errors ... ok
+test perfil_goes_to_frontmatter ... ok
+test links_to_missing_or_non_program_parent_are_refused ... ok
+test permitir_and_decisoes_are_written_and_forbidden_is_refused ... ok
+test program_creates_mother_and_children ... ok
+test program_children_inherit_gates_niveis_and_auth_mother_does_not ... ok
+test program_refuses_bad_children_without_creating ... ok
+test ui_origem_michi_and_modo_are_validated ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/sp_new_docs.rs (rust/target/debug/build/kf-sp/c5049ebe291b835f/out/sp_new_docs-c5049ebe291b835f)
+
+running 5 tests
+test docs_fill_frontmatter_defaults ... ok
+test docs_repo_inexistente_da_rc_2 ... ok
+test explicit_flags_win_over_docs_defaults ... ok
+test gate_com_viragula_sobrevive_ida_e_volta ... ok
+test repo_without_docs_yields_sp_without_docs_and_no_panic ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/sp_provas.rs (rust/target/debug/build/kf-sp/c1e8c887597dcadf/out/sp_provas-c1e8c887597dcadf)
+
+running 10 tests
+test sp_provas_cli_requires_slug ... ok
+test sp_provas_diagram_and_gates_svg_are_svg ... ok
+test sp_provas_forbidden_paths ... ok
+test sp_provas_clean_cuts_secret_lines ... ok
+test sp_provas_cli_validate_roundtrip ... ok
+test sp_provas_validate_accepts_minimal_package ... ok
+test sp_provas_validate_flags_secret ... ok
+test sp_provas_validate_reports_missing_fields ... ok
+test sp_provas_validate_ui_needs_after_image ... ok
+test sp_provas_validate_limits_and_danger ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/sp_report_golden.rs (rust/target/debug/build/kf-sp/292e0ac5ed12e50b/out/sp_report_golden-292e0ac5ed12e50b)
+
+running 1 test
+test matches_python_golden ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/sp_resolve.rs (rust/target/debug/build/kf-sp/54e9fed49d423705/out/sp_resolve-54e9fed49d423705)
+
+running 6 tests
+test slug_duplicado_da_erro_com_os_dois_caminhos ... ok
+test slug_inexistente_da_erro_claro_sem_panic ... ok
+test slug_na_pasta_central_resolve_para_repo_de_codigo ... ok
+test slug_no_vault_resolve_para_ficheiro_e_repo_do_vault ... ok
+test slug_via_stub_segue_para_ficheiro_real ... ok
+test worktree_com_symlinks_resolve_sem_loop ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/sp_resolve_callers.rs (rust/target/debug/build/kf-sp/b18027294946119f/out/sp_resolve_callers-b18027294946119f)
+
+running 4 tests
+test locate_stub_devolve_ficheiro_real ... ok
+test locate_encontra_sp_na_pasta_central ... ok
+test sp_gates_corre_no_repo_do_sp ... ok
+test sp_new_projeto_com_repo_cria_na_pasta_central ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/sp_resolve_worktree.rs (rust/target/debug/build/kf-sp/a8c0f6ce27d91c96/out/sp_resolve_worktree-a8c0f6ce27d91c96)
+
+running 1 test
+test resolve_ref_finds_a_sp_that_only_exists_in_a_worktree ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/sp_resumo.rs (rust/target/debug/build/kf-sp/cfa81fa22e890f77/out/sp_resumo-cfa81fa22e890f77)
+
+running 7 tests
+test long_sketch_is_capped_at_40_lines ... ok
+test missing_matter_is_rc1 ... ok
+test program_summary_lists_children ... ok
+test simple_summary_has_fixed_sections ... ok
+test ui_summary_shows_sketch ... ok
+test ui_without_sketch_is_rc1 ... ok
+test unknown_slug_is_rc1 ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/sp_validate_casos.rs (rust/target/debug/build/kf-sp/fe420ffad265b99e/out/sp_validate_casos-fe420ffad265b99e)
+
+running 1 test
+test contract_cases_match_recorded_expectations ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/sp_validate_docs.rs (rust/target/debug/build/kf-sp/2784a541f1a5fc31/out/sp_validate_docs-2784a541f1a5fc31)
+
+running 5 tests
+test padrao_project_without_docs_gets_warning ... ok
+test minimo_project_never_warns ... ok
+test feature_map_line_in_seams_satisfies_warning ... ok
+test repo_without_docs_never_warns ... ok
+test sp_with_docs_key_has_no_warning ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-test/8c138eff4b41fc00/out/kf_test-8c138eff4b41fc00)
+
+running 17 tests
+test env_guard::tests::base_isolada_salta_candidato_com_marcador ... ok
+test env_guard::tests::base_isolada_salta_candidato_nao_diretorio ... ok
+test env_guard::tests::cwd_guard_restores_the_previous_directory ... ok
+test env_guard::tests::env_guard_restores_the_previous_value ... ok
+test env_guard::tests::kf_root_guard_restores_the_previous_value ... ok
+test env_guard::tests::base_isolada_salta_candidato_em_repo_git ... ok
+test tests::cleans_up_after_failure ... ok
+test tests::cleans_up_after_panic ... ok
+test tests::cleans_up_after_success ... ok
+test tests::find_root_accepts_the_native_marker ... ok
+test tests::keep_preserves_and_reports ... ok
+test tests::parses_modes_flags_and_extra ... ok
+test tests::passes_unique_path_with_prefix ... ok
+test tests::refuses_targets_outside_prefix_or_parent ... ok
+test tests::slug_is_sanitised ... ok
+test env_guard::tests::base_isolada_devolve_none_sem_candidata_valida ... ok
+test env_guard::tests::lock_serializes_between_threads ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src/main.rs (rust/target/debug/build/kf-testrun/5658136bc9636587/out/kf_testrun-5658136bc9636587)
+
+running 8 tests
+test tests::config_omit_tem_seccao_report_e_padroes ... ok
+test tests::missing_line_is_nan ... ok
+test tests::parses_all_files_line ... ok
+test tests::omit_legados_le_as_listas ... ok
+test tests::omit_legados_sem_listas_e_vazio ... ok
+test tests::tem_python_detecta_py_em_tests_e_core_scripts ... ok
+test tests::tem_python_sem_py_e_falso ... ok
+test tests::tem_python_scripts_so_olha_core_scripts ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-usage/f36bfe235b174fb4/out/kf_usage-f36bfe235b174fb4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/hardening.rs (rust/target/debug/build/kf-usage/95571492f233a960/out/hardening-95571492f233a960)
+
+running 11 tests
+test bad_token_values_and_unreadable_lines ... ok
+test claude_rows_without_ids_are_not_collapsed ... ok
+test bad_since_days_week_exit_with_message ... ok
+test claude_unrecognised_usage_warns ... ok
+test codex_unrecognised_info_warns_but_null_info_does_not ... ok
+test codex_bad_values ... ok
+test num_coercion ... ok
+test known_formats_stay_silent ... ok
+test non_string_timestamp_and_model ... ok
+test prices_without_out_or_malformed ... ok
+test synthetic_model_is_ignored ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/usage.rs (rust/target/debug/build/kf-usage/708adec3ec5fba90/out/usage-708adec3ec5fba90)
+
+running 15 tests
+test bundled_file_loads ... ok
+test config_defaults_and_coercion ... ok
+test claude_dedupes_by_message ... ok
+test codex_splits_cached_input_and_skips_repeats ... ok
+test cost_per_million ... ok
+test empty_or_missing_root ... ok
+test load_custom_file ... ok
+test longest_prefix_wins ... ok
+test config_prices_make_codex_priceable ... ok
+test report_empty_week ... ok
+test unknown_model_is_none_not_error ... ok
+test report_writes_week_file_metrics_only ... ok
+test source_filter ... ok
+test unknown_source_exits ... ok
+test usage_totals_and_unpriced_warning ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-vault/8d1b74f798f0c431/out/kf_vault-8d1b74f798f0c431)
+
+running 393 tests
+test cmd::amata_sessao::tests::chapter_and_block_follow_the_python_tables ... ok
+test cmd::amata_sessao::tests::create_rejects_invalid_et ... ok
+test cmd::amata_sessao::tests::obsidian_uri_percent_encodes_the_path ... ok
+test cmd::amata_sessao::tests::valid_et_accepts_known_shapes ... ok
+test cmd::ask_guard::launch_tests::loop_handoff_counts_as_launch ... ok
+test cmd::ask_guard::launch_tests::loop_handoff_dry_run_is_not_launch ... ok
+test cmd::ask_guard::launch_tests::plain_launch_still_works ... ok
+test cmd::ask_guard::launch_tests::resolve_is_not_launch ... ok
+test cmd::ask_guard::launch_tests::spawn_counts_as_launch ... ok
+test cmd::ask_guard::launch_tests::spawn_dry_run_is_not_launch ... ok
+test cmd::amata_sessao::tests::create_numbers_after_the_highest_session ... ok
+test cmd::ask_timeout::tests::deadline_uses_auto_seconds_when_flag_on ... ok
+test cmd::ask_timeout::tests::deadline_zero_disables_everything ... ok
+test cmd::ask_timeout::tests::counter_label_switches_in_auto_mode ... ok
+test cmd::ask_timeout::tests::flag_path_sanitizes_pane_id ... ok
+test cmd::ask_timeout::tests::interrupt_count_counts_markers ... ok
+test cmd::ask_timeout::tests::flag_roundtrip_and_pane_isolation ... ok
+test cmd::avisos_hook::testes::livre_so_com_prompt_parado ... ok
+test cmd::avisos_hook::testes::stop_blocks_through_json_and_post_only_adds_context ... ok
+test cmd::avisos_hook::testes::depositar_recolher_ciclo ... ok
+test cmd::deploy_commit_hook::testes::deploy_hook_falha_quando_hooks_ausente ... ok
+test cmd::deploy_commit_hook::testes::deploy_hook_copia_e_torna_executavel ... ok
+test cmd::handoff::tests::alert_writes_log_line ... ok
+test cmd::handoff::tests::auto_rejects_missing_or_outside_handoffs ... ok
+test cmd::deploy_commit_hook::testes::find_repos_encontra_git_dirs_e_ignora_git_files ... ok
+test cmd::handoff::tests::claim_missing_file_fails ... ok
+test cmd::handoff::tests::auto_without_launch_fails ... ok
+test cmd::avisos_hook::testes::fixtures_iguais_ao_esperado ... ok
+test cmd::handoff::tests::claim_renames_to_claimed_and_records_timestamp ... ok
+test cmd::handoff::tests::claim_twice_fails_second ... ok
+test cmd::handoff::tests::cli_write_rejects_v2_body_missing_required_field ... ok
+test cmd::handoff::tests::cli_write_accepts_v1_body ... ok
+test cmd::handoff::tests::consume_already_claimed_file_works ... ok
+test cmd::handoff::tests::consume_claims_prints_verifies_and_deletes ... ok
+test cmd::handoff::tests::consume_print_failure_keeps_file ... ok
+test cmd::handoff::tests::consume_rejects_non_handoff_and_missing ... ok
+test cmd::handoff::tests::consume_prints_then_deletes ... ok
+test cmd::handoff::tests::dry_run_clipboard_prints_prompt ... ok
+test cmd::handoff::tests::dry_run_herdr_uses_herdr_commands ... ok
+test cmd::handoff::tests::dry_run_pi_sends_new_not_clear ... ok
+test cmd::handoff::tests::dry_run_wezterm_shows_clear_and_prompt ... ok
+test cmd::handoff::tests::consume_verify_failure_keeps_claimed ... ok
+test cmd::handoff::tests::launch_herdr_schedules_send_with_backend ... ok
+test cmd::handoff::tests::launch_pi_propagates_agent ... ok
+test cmd::handoff::tests::launch_without_pane_copies_prompt ... ok
+test cmd::handoff::tests::launch_without_live_gui_mentions_consume ... ok
+test cmd::handoff::tests::parse_accepts_precompact_mode ... ok
+test cmd::handoff::tests::parse_accepts_wait_mode ... ok
+test cmd::handoff::tests::parse_requires_one_mode_and_validates_choices ... ok
+test cmd::handoff::tests::loops_block_only_for_own_session ... ok
+test cmd::handoff::tests::cli_write_accepts_v2_body ... ok
+test cmd::handoff::tests::precompact_body_without_progresso_uses_placeholder ... ok
+test cmd::handoff::tests::prompt_is_one_line_with_consume ... ok
+test cmd::handoff::tests::send_pi_sends_new_then_prompt ... ok
+test cmd::handoff::tests::send_sends_clear_then_prompt ... ok
+test cmd::handoff::tests::precompact_run_fixture_writes_v2_handoff ... ok
+test cmd::handoff::tests::precompact_body_builds_v2_from_sp ... ok
+test cmd::handoff::tests::validate_v2_accepts_complete_body ... ok
+test cmd::handoff::tests::validate_v2_accepts_proximo_passo_alias ... ok
+test cmd::handoff::tests::validate_v2_accepts_jobs_with_pid_and_log ... ok
+test cmd::handoff::tests::verify_fails_on_missing_file ... ok
+test cmd::handoff::tests::verify_job_cmd_mismatch_fails ... ok
+test cmd::handoff::tests::verify_job_dead_pid_fails ... ok
+test cmd::handoff::tests::verify_job_empty_log_fails ... ok
+test cmd::handoff::tests::validate_v2_rejects_missing_verify_block ... ok
+test cmd::handoff::tests::verify_job_live_with_content_passes ... ok
+test cmd::handoff::tests::verify_job_malformed_fails ... ok
+test cmd::handoff::tests::verify_job_missing_log_fails ... ok
+test cmd::handoff::tests::verify_passes_on_existing_file ... ok
+test cmd::handoff::tests::wait_claim_missing_file_fails ... ok
+test cmd::handoff::tests::wait_claim_ok_when_claimed_in_time ... ok
+test cmd::handoff::tests::wait_claim_ok_when_consumed ... ok
+test cmd::handoff::tests::wait_claim_times_out_without_claim ... ok
+test cmd::handoff::tests::verify_v1_without_block_warns_and_passes ... ok
+test cmd::handoff::tests::write_appends_loops_block_outside_limit ... ok
+test cmd::handoff::tests::validate_v2_rejects_missing_fields ... ok
+test cmd::handoff::tests::write_cleans_only_old_md ... ok
+test cmd::handoff::tests::write_empty_slug_uses_default ... ok
+test cmd::handoff::tests::write_accepts_60_lines_and_rejects_copied_section ... ok
+test cmd::handoff::tests::write_rejects_long_handoff ... ok
+test cmd::handoff::tests::write_requires_file ... ok
+test cmd::handoff::tests::write_names_file_with_date_time_slug ... ok
+test cmd::handoff::tests::write_v1_body_has_no_format_key ... ok
+test cmd::handoff_pane::tests::agent_detection ... ok
+test cmd::handoff_pane::tests::argv_per_backend ... ok
+test cmd::handoff::tests::write_keeps_new_and_recent_files ... ok
+test cmd::handoff_pane::tests::check_prompt_clears_once_before_aborting ... ok
+test cmd::handoff_pane::tests::check_prompt_passes_waits_and_aborts ... ok
+test cmd::handoff_pane::tests::cli_message_formatters ... ok
+test cmd::handoff_pane::tests::detects_backend_in_priority_order ... ok
+test cmd::handoff_pane::tests::consume_prints_then_deletes ... ok
+test cmd::handoff_pane::tests::live_socket_dead_current_picks_most_recent_live ... ok
+test cmd::handoff_pane::tests::pane_exists_ok_missing_and_resume_hint ... ok
+test cmd::handoff_pane::tests::pane_id_errors_name_the_variable ... ok
+test cmd::handoff_pane::tests::prompt_text_detection ... ok
+test cmd::handoff_pane::tests::rejects_control_chars_and_unknown_backend ... ok
+test cmd::handoff_pane::tests::send_commands_unconfirmed_sends_text_then_enter_per_line ... ok
+test cmd::handoff::tests::write_v2_body_emits_format_2_frontmatter ... ok
+test cmd::handoff_pane::tests::send_confirmed_fails_when_text_never_arrives ... ok
+test cmd::handoff_pane::tests::send_confirmed_retries_enter_until_prompt_clears ... ok
+test cmd::handoff_pane::tests::text_arrival_uses_tail_when_prompt_is_off_screen ... ok
+test cmd::handoff_pane::tests::wait_idle_polls_while_busy ... ok
+test cmd::handoff_pane::tests::with_no_auto_start_policy ... ok
+test cmd::handoff_resume::tests::handoff_resume_build_context_lists_others ... ok
+test cmd::handoff_resume::tests::handoff_resume_does_not_delete ... ok
+test cmd::handoff_pane::tests::read_screen_argv_and_ghost_stripping_per_backend ... ok
+test cmd::handoff_pane::tests::strips_ghost_text_and_ansi ... ok
+test cmd::handoff_resume::tests::handoff_resume_ignores_resume_and_compact ... ok
+test cmd::handoff_resume::tests::handoff_resume_ignores_pending_and_old ... ok
+test cmd::handoff_resume::tests::handoff_resume_garbage_stdin_defaults_to_startup ... ok
+test cmd::handoff_spawn::tests::background_runs_claude_dash_p ... ok
+test cmd::handoff_resume::tests::handoff_resume_no_handoff_no_output ... ok
+test cmd::handoff_resume::tests::handoff_resume_newest_first_and_others_listed ... ok
+test cmd::handoff_spawn::tests::claude_cmd_uses_role_model_and_effort ... ok
+test cmd::handoff_spawn::tests::claude_cmd_invalid_endpoint_is_ignored ... ok
+test cmd::handoff_spawn::tests::claude_cmd_uses_sp_level ... ok
+test cmd::handoff_spawn::tests::claude_cmd_with_endpoint_prefixes_env ... ok
+test cmd::handoff_spawn::tests::clipboard_prints_and_copies_last ... ok
+test cmd::handoff_spawn::tests::dry_run_has_no_effects ... ok
+test cmd::handoff_spawn::tests::herdr_other_error_fails_without_retry ... ok
+test cmd::handoff_spawn::tests::claude_cmd_without_valid_config_is_plain_claude ... ok
+test cmd::handoff_spawn::tests::herdr_fails_when_enter_never_submits ... ok
+test cmd::handoff_spawn::tests::herdr_repeats_enter_while_prompt_has_text ... ok
+test cmd::handoff_spawn::tests::herdr_retries_until_agent_is_detected ... ok
+test cmd::handoff_spawn::tests::herdr_sends_michi_prompt ... ok
+test cmd::handoff_spawn::tests::ready_detection ... ok
+test cmd::handoff_spawn::tests::max_defers_the_rest ... ok
+test cmd::handoff_spawn::tests::one_failure_does_not_stop_others_and_rc_is_one ... ok
+test cmd::handoff_spawn::tests::wait_prompt_accepts_pi_footer ... ok
+test cmd::handoff_spawn::tests::wait_prompt_confirms_trust_folder_once ... ok
+test cmd::handoff_spawn::tests::wait_prompt_gives_up_without_prompt ... ok
+test cmd::health::tests::guard_falha_com_brechas ... ok
+test cmd::health::tests::guard_ok_sem_brechas ... ok
+test cmd::handoff_spawn::tests::register_gives_distinct_names_without_collision ... ok
+test cmd::health::tests::hook_nunca_falha_e_le_cache ... ok
+test cmd::health::tests::hooks_rc_classifica_conhecidos ... ok
+test cmd::health::tests::hooks_rc_sem_settings_e_ok ... ok
+test cmd::health::tests::hooks_rc_settings_invalido_vira_erro ... ok
+test cmd::health::tests::hook_sem_cache_lanca_refresh ... ok
+test cmd::health::tests::linha_so_com_problemas ... ok
+test cmd::health::tests::hooks_rc_sinaliza_hook_novo ... ok
+test cmd::health::tests::links_delega_no_kf ... ok
+test cmd::health::tests::fix_links_dry_run_e_aplicar ... ok
+test cmd::health::tests::links_ok_e_codigo_ignorado ... ok
+test cmd::health::tests::links_para_pastas_com_ponto_existentes ... ok
+test cmd::health::tests::links_kf_real_tem_paridade_com_python ... ok
+test cmd::health::tests::links_kf_falha_cai_no_python ... ok
+test cmd::health::tests::links_partido_e_trivial ... ok
+test cmd::health::tests::links_sem_kf_cai_no_python ... ok
+test cmd::health::tests::links_relativos_e_sufixo_resolvem ... ok
+test cmd::health::tests::rc_falha_so_com_contexto ... ok
+test cmd::health::tests::sps_parados_ignora_frontmatter_ilegivel ... ok
+test cmd::health::tests::sps_parados_so_doing_velhos ... ok
+test cmd::health::tests::verificar_isola_excecoes ... ok
+test cmd::health::tests::sem_teste_e_subprocess ... ok
+test cmd::herdr_panes_check::testes::contar_aceita_so_o_result_e_lista_vazia ... ok
+test cmd::herdr_panes_check::testes::contar_agrupa_por_workspace_e_tab ... ok
+test cmd::herdr_panes_check::testes::excedidas_so_acima_do_maximo ... ok
+test cmd::herdr_panes_check::testes::main_json_invalido_rc2 ... ok
+test cmd::herdr_panes_check::testes::main_max_invalido_rc2 ... ok
+test cmd::herdr_panes_check::testes::main_max_personalizado ... ok
+test cmd::herdr_panes_check::testes::main_rc0_com_duas_por_tab ... ok
+test cmd::herdr_panes_check::testes::main_rc1_lista_workspace_tab_e_contagem ... ok
+test cmd::health::tests::sem_teste_conta_cobertura_indireta ... ok
+test cmd::health::tests::verificar_resultados_na_ordem ... ok
+test cmd::links_check::tests::argumento_invalido_e_raiz_inexistente_dao_rc_2 ... ok
+test cmd::links_check::tests::alias_e_ancora_ignorados ... ok
+test cmd::links_check::tests::alvo_repetido_conta_uma_vez ... ok
+test cmd::links_check::tests::barra_final_do_alias_em_tabela ... ok
+test cmd::links_check::tests::caminho_parcial_por_sufixo ... ok
+test cmd::links_check::tests::cache_invalidacao_por_mtime_com_tamanho_igual ... ok
+test cmd::links_check::tests::caminho_relativo_ao_ficheiro ... ok
+test cmd::links_check::tests::cache_hit_repetido_e_invalidacao_por_tamanho ... ok
+test cmd::links_check::tests::correcao_trivial_com_stem_unico ... ok
+test cmd::links_check::tests::json_e_texto ... ok
+test cmd::links_check::tests::codigo_e_ignorado ... ok
+test cmd::links_check::tests::link_inexistente_e_partido ... ok
+test cmd::links_check::tests::ficheiro_nao_md_existente_resolve ... ok
+test cmd::links_check::tests::normpath_como_posixpath ... ok
+test cmd::links_check::tests::link_valido_por_stem_nao_e_partido ... ok
+test cmd::links_check::tests::maiusculas_resolvem ... ok
+test cmd::links_check::tests::pastas_ignoradas_nao_contam ... ok
+test cmd::loop_handoff::tests::accepts_active_loop ... ok
+test cmd::loop_handoff::tests::launch_clipboard_copies ... ok
+test cmd::loop_handoff::tests::launch_dry_run_prints_clear_and_prompt ... ok
+test cmd::loop_handoff::tests::launch_spawns_detached_send ... ok
+test cmd::loop_handoff::tests::parse_requires_loop ... ok
+test cmd::loop_handoff::tests::prompt_adopts_the_loop ... ok
+test cmd::loop_handoff::tests::prompt_starts_with_skill ... ok
+test cmd::loop_handoff::tests::refuses_without_active_loop ... ok
+test cmd::michi_handoff_auto::tests::command_carries_mark_and_auto ... ok
+test cmd::michi_handoff_auto::tests::context_asks_handoff_even_with_right_model ... ok
+test cmd::michi_handoff_auto::tests::default_stays_in_session ... ok
+test cmd::michi_handoff_auto::tests::different_model_asks_handoff ... ok
+test cmd::michi_handoff_auto::tests::go_failure_keeps_origin ... ok
+test cmd::michi_handoff_auto::tests::go_ok_closes_origin_after_prompt ... ok
+test cmd::michi_handoff_auto::tests::go_without_origin_closes_nothing ... ok
+test cmd::michi_handoff_auto::tests::handed_never_cycles ... ok
+test cmd::michi_handoff_auto::tests::inside_subagent_stays ... ok
+test cmd::michi_handoff_auto::tests::no_expected_model_degrades_to_stay ... ok
+test cmd::links_check::tests::placeholders_ignorados ... ok
+test cmd::michi_handoff_auto::tests::parse_decide_flags ... ok
+test cmd::michi_handoff_auto::tests::right_model_clean_session_stays ... ok
+test cmd::links_check::tests::sem_correcao_com_stems_repetidos ... ok
+test cmd::notes_hook::tests::backfill_com_erro_nao_grava_selo ... ok
+test cmd::notes_hook::tests::assunto_colapsado_conta_como_presente ... ok
+test cmd::notes_hook::tests::acrescenta_commits_em_falta_antes_da_seccao_seguinte ... ok
+test cmd::notes_hook::tests::daily_path_semana ... ok
+test cmd::notes_hook::tests::comando_chama_backfill_sem_datas_nem_force ... ok
+test cmd::notes_hook::tests::comando_usa_ate_ontem ... ok
+test cmd::notes_hook::tests::data_para_dias_ida_e_volta ... ok
+test cmd::notes_hook::tests::fora_do_master_sai_em_silencio_sem_selo ... ok
+test cmd::notes_hook::tests::hook_chama_completar_depois_do_backfill ... ok
+test cmd::notes_hook::tests::hook_erro_em_completar_nao_bloqueia_selo ... ok
+test cmd::notes_hook::tests::ontem_calcular ... ok
+test cmd::notes_hook::tests::em_falta_repetidos_colapsam ... ok
+test cmd::notes_hook::tests::preserva_crlf ... ok
+test cmd::notes_hook::tests::selo_de_hoje_nao_corre ... ok
+test cmd::notes_hook::tests::selo_antigo_corre_e_atualiza ... ok
+test cmd::notes_hook::tests::sem_diaria_nao_cria_nada ... ok
+test cmd::notes_hook::tests::sem_selo_corre_e_grava_selo ... ok
+test cmd::notes_hook::tests::uso_sem_hook_rc_2 ... ok
+test cmd::notes_hook::tests::timeout_nao_grava_selo_e_rc_zero ... ok
+test cmd::notes_hook::tests::idempotente ... ok
+test cmd::pendentes::tests::enter_perdido_esgota_tentativas_e_fica_em_erro ... ok
+test cmd::pendentes::tests::doing_sem_painel_exclui_quem_tem_painel ... ok
+test cmd::pendentes::tests::cmd_retomar_confirmacao ... ok
+test cmd::pendentes::tests::handoffs_ignora_o_proprio ... ok
+test cmd::pendentes::tests::pronto_aceita_claude_e_pi ... ok
+test cmd::pendentes::tests::planear_e_dry_run_sem_efeitos ... ok
+test cmd::pendentes::tests::retomar_limite_max_e_falha_isolada ... ok
+test cmd::pendentes::tests::handoff_unico_e_sem_pendentes ... ok
+test cmd::pendentes::tests::spawn_kf_monta_o_comando_e_le_o_json ... ok
+test cmd::pendentes::tests::spawn_kf_omite_backend_ausente_e_varios_slugs ... ok
+test cmd::pendentes::tests::spawn_kf_rc_falhado_devolve_erros_sem_excecao ... ok
+test cmd::pendentes::tests::spawn_kf_saida_invalida_devolve_erro_por_slug ... ok
+test cmd::pendentes::tests::spawn_pane_backend_desconhecido_falha ... ok
+test cmd::pendentes::tests::spawn_pane_tmux_divide_o_painel ... ok
+test cmd::pendentes::tests::retomar_reports_escreve_handoff_e_abre_tab ... ok
+test cmd::pendentes::tests::retomar_sem_spawn_fn_usa_o_kf ... ok
+test cmd::pendentes::tests::wait_prompt_pi_trust_e_rodape ... ok
+test cmd::phase_guard::matrix::blocked_phases_deny_code_files ... ok
+test cmd::pendentes::tests::wait_prompt_desiste_sem_prompt ... ok
+test cmd::phase_guard::matrix::never_denies_sp_proofs_state_plans_or_prose ... ok
+test cmd::phase_guard::matrix::unknown_or_skipped_phases_never_block ... ok
+test cmd::phase_guard::matrix::working_phases_allow_code_files ... ok
+test cmd::phase_guard::modes::allowed_writes_leave_no_log_line ... ok
+test cmd::phase_guard::modes::enforce_blocks_with_rc_2_and_names_the_phase ... ok
+test cmd::phase_guard::modes::off_and_garbage_input_never_block_or_log ... ok
+test cmd::phase_guard::modes::log_lives_outside_the_worktree_and_names_its_root ... ok
+test cmd::pendentes::tests::untracked_reports_lista_e_ordena ... ok
+test cmd::phase_guard::resolve::corrupt_state_fails_open ... ok
+test cmd::phase_guard::modes::shadow_and_default_log_without_blocking ... ok
+test cmd::phase_guard::resolve::ambiguity_is_allowed ... ok
+test cmd::phase_guard::resolve::interrupted_state_is_ignored ... ok
+test cmd::phase_guard::resolve::missing_state_directory_fails_open ... ok
+test cmd::phase_guard::resolve::non_agent_branch_and_non_repo_cwd_fail_open ... ok
+test cmd::phase_guard::resolve::one_call_stays_under_ten_milliseconds ... ok
+test cmd::phase_guard::resolve::other_tools_and_missing_fields_are_ignored ... ok
+test cmd::phase_guard::resolve::single_match_yields_the_phase_and_denies_code ... ok
+test cmd::phase_guard::resolve::plan_and_sp_writes_pass_in_the_same_state ... ok
+test cmd::phase_guard::resolve::subdirectory_cwd_resolves_to_the_repo_root ... ok
+test cmd::phase_guard::skeleton::denies_rust_code_in_the_research_phase ... ok
+test cmd::selog_clean::testes::erro_sem_trace_nao_remove_branco ... ok
+test cmd::selog_clean::testes::estrutura_preservada ... ok
+test cmd::phase_guard::resolve::worktree_gitdir_file_is_followed ... ok
+test cmd::selog_clean::testes::remove_erro_aviso_e_stack_trace_mantem_resto ... ok
+test cmd::selog_clean::testes::splitlines_rn_e_n ... ok
+test cmd::selog_clean::testes::vazio ... ok
+test cmd::selog_clean::testes::main_idempotente ... ok
+test cmd::skill_fase_aviso::tests::detects_the_kf_command_and_the_legacy_script ... ok
+test cmd::skill_fase_aviso::tests::ignores_other_phases_and_commands ... ok
+test cmd::slow_cmd::tests::different_command_is_not_repeated ... ok
+test cmd::slow_cmd::tests::iso_utc_known_dates ... ok
+test cmd::slow_cmd::tests::malformed_input_is_error ... ok
+test cmd::slow_cmd::tests::missing_command_on_slow_call_is_error ... ok
+test cmd::slow_cmd::tests::missing_duration_is_silent ... ok
+test cmd::slow_cmd::tests::missing_log_dir_is_created ... ok
+test cmd::slow_cmd::tests::normalization_collapses_space_digits_and_env_values ... ok
+test cmd::slow_cmd::tests::normalization_truncates ... ok
+test cmd::slow_cmd::tests::second_run_is_repeated ... ok
+test cmd::slow_cmd::tests::threshold_edge_90s_is_silent ... ok
+test cmd::slow_cmd::tests::threshold_edge_91s_warns_and_logs ... ok
+test cmd::slow_cmd::tests::unwritable_log_still_warns ... ok
+test cmd::sp_close_guard::tests::blocks_waivers ... ok
+test cmd::sp_close_guard::tests::ignores_other_commands ... ok
+test cmd::sp_close_guard::tests::stops_at_pipeline_separator ... ok
+test cmd::setup_git_author::testes::check_falha_com_email_errado ... ok
+test cmd::sp_handoff::tests::clipboard_copies_and_prints ... ok
+test cmd::sp_handoff::tests::clipboard_without_tool_only_prints ... ok
+test cmd::sp_handoff::tests::dry_run_clipboard ... ok
+test cmd::sp_handoff::tests::dry_run_tmux_shows_commands ... ok
+test cmd::sp_handoff::tests::explicit_phase_beats_progress ... ok
+test cmd::sp_handoff::tests::harness_claude_and_codex_resume ... ok
+test cmd::sp_handoff::tests::harness_pi_resume_and_level_fails ... ok
+test cmd::sp_handoff::tests::help_works ... ok
+test cmd::setup_git_author::testes::set_e_check_config_num_repo_git ... ok
+test cmd::sp_handoff::tests::launch_accepts_with_phase_reflect ... ok
+test cmd::sp_handoff::tests::launch_tmux_spawns_detached_send ... ok
+test cmd::sp_handoff::tests::launch_refuses_without_phase_reflect ... ok
+test cmd::sp_handoff::tests::level_changes_model_before_michi ... ok
+test cmd::sp_handoff::tests::parse_rejects_bad_backend_and_harness ... ok
+test cmd::sp_handoff::tests::parse_requires_one_mode ... ok
+test cmd::sp_handoff::tests::parse_resolve_optional_slug ... ok
+test cmd::sp_handoff::tests::parse_spawn_takes_slugs_and_flags ... ok
+test cmd::sp_handoff::tests::launch_without_multiplexer_falls_to_clipboard ... ok
+test cmd::sp_handoff::tests::send_aborts_before_clear_when_prompt_has_text ... ok
+test cmd::sp_handoff::tests::send_tmux_order_clear_then_michi ... ok
+test cmd::sp_handoff::tests::unknown_harness_errors ... ok
+test cmd::sp_handoff::tests::unknown_phase_requires_nothing ... ok
+test cmd::sp_handoff::tests::without_reflect_dry_run_records_nothing ... ok
+test cmd::sp_loop::cache_tests::cache_invalidates_when_files_change ... ok
+test cmd::sp_loop::cache_tests::cache_roundtrip_matches_fresh_collect ... ok
+test cmd::sp_loop::cache_tests::corrupt_cache_falls_back_to_collect ... ok
+test cmd::sp_loop::central_tests::central_cache_hit_skips_file_reads ... ok
+test cmd::sp_loop::central_tests::central_cache_is_reused_and_invalidated ... ok
+test cmd::sp_loop::central_tests::central_done_beats_stale_worktree_copy_after_merge ... ok
+test cmd::sp_handoff::tests::without_reflect_flag_records_exception_on_launch ... ok
+test cmd::sp_loop::central_tests::load_sps_empty_central_is_fine ... ok
+test cmd::sp_loop::central_tests::load_sps_prunes_orphans_but_keeps_valid_entries_with_root_flag ... ok
+test cmd::sp_loop::central_tests::load_sps_sees_central_doing_sp ... ok
+test cmd::sp_loop::central_tests::load_sps_sees_central_done_sp ... ok
+test cmd::sp_loop::close_tests::missing_worktree_reports_none ... ok
+test cmd::sp_loop::close_tests::registered_panels_of_entries_are_closed_and_unregistered ... ok
+test cmd::sp_loop::owner_tests::arm_guard_registers_pi_owner_without_claude ... ok
+test cmd::sp_loop::owner_tests::env_owner_falls_back_to_pi_session_id ... ok
+test cmd::sp_loop::owner_tests::env_owner_prefers_claude_session_id ... ok
+test cmd::sp_loop::owner_tests::other_session_guard_stays_foreign ... ok
+test cmd::sp_loop::owner_tests::ownerless_guard_is_treated_by_every_session ... ok
+test cmd::sp_loop::worktree_tests::adds_worktree_only_sps_and_prefers_advanced_status ... ok
+test cmd::sp_loop::worktree_tests::keeps_main_when_worktree_is_behind ... ok
+test cmd::term::tests::choose_retries_invalid_and_cancels ... ok
+test cmd::term::tests::confirm_needs_explicit_yes ... ok
+test cmd::term::tests::dead_active_sp_becomes_orphan_state ... ok
+test cmd::term::tests::dirty_missing_dir_is_clean_and_none_is_unknown ... ok
+test cmd::term::tests::done_with_live_clean_pane_is_closed_then_queue_removed_when_no_live_pane ... ok
+test cmd::term::tests::execute_closes_panes_first_and_reports_failures ... ok
+test cmd::term::tests::handoffs_match_slug_suffix_sorted ... ok
+test cmd::term::tests::own_active_dirty_and_unreadable_are_protected ... ok
+test cmd::term::tests::parse_validates_modes_and_flags ... ok
+test cmd::term::tests::preview_strips_frontmatter_and_truncates ... ok
+test cmd::term::tests::unverifiable_worktree_is_protected ... ok
+test cmd::term::tests::yes_answers ... ok
+test cmd::sp_loop::close_tests::clean_merged_worktree_removed_dirty_and_unmerged_kept ... ok
+test cmd::wt_curator::tests::aplicar_aborta_se_checkout_principal_em_ramo_agent ... ok
+test cmd::wt_curator::tests::aplicar_nunca_usa_force ... ok
+test cmd::wt_curator::tests::dry_run_nao_altera ... ok
+test cmd::wt_curator::tests::hook_sem_cache_lanca_refresh_e_nao_bloqueia ... ok
+test cmd::wt_curator::tests::hook_silencia_excecoes ... ok
+test cmd::wt_curator::tests::aplicar_so_remove_integradas ... ok
+test cmd::wt_curator::tests::hook_uma_linha_ou_nada ... ok
+test cmd::wt_curator::tests::integrada ... ok
+test cmd::wt_curator::tests::json_saida ... ok
+test cmd::wt_curator::tests::por_integrar ... ok
+test cmd::wt_curator::tests::parada ... ok
+test cmd::wt_curator::tests::ramo_orfao_fundido_e_nao_fundido ... ok
+test cmd::wt_curator::tests::ramo_orfao_fundido_mas_a_frente_do_upstream ... ok
+test cmd::wt_curator::tests::sessao_atual_nunca_limpa ... ok
+test cmd::wt_curator::tests::sem_sp ... ok
+test cmd::wt_curator::tests::sp_done_viva ... ok
+test json::testes::chave_repetida_fica_com_o_ultimo_valor ... ok
+test json::testes::le_e_escreve_como_o_python ... ok
+test json::testes::rejeita_lixo ... ok
+test loop_state::claim_tests::exactly_one_of_many_threads_wins_the_lock ... ok
+test cmd::wt_curator::tests::suja ... ok
+test loop_state::claim_tests::stale_owner_is_replaced_and_owner_can_reclaim ... ok
+test loop_state::tests::active_filters_by_owner ... ok
+test loop_state::tests::attempts_and_ceiling ... ok
+test loop_state::tests::corrompido_conta_como_inativo_e_clear_idempotente ... ok
+test loop_state::tests::handoff_block_and_resume_order ... ok
+test loop_state::tests::lock_exclusive_while_owner_active ... ok
+test loop_state::tests::log_appends_lines ... ok
+test loop_state::claim_tests::exactly_one_thread_replaces_a_stale_lock ... ok
+test loop_state::tests::parse_end_forms ... ok
+test loop_state::tests::set_get_clear ... ok
+test sp_loop::tests::add_entries_validates_and_reopens ... ok
+test sp_loop::tests::block_now_and_unblock ... ok
+test sp_loop::tests::failures_block_after_max_attempts_and_never_count_as_done ... ok
+test sp_loop::tests::missing_sp_file_is_stuck_not_done ... ok
+test sp_loop::tests::mother_program_waits_for_children ... ok
+test sp_loop::tests::next_follows_dependencies_and_completes_only_when_all_done ... ok
+test sp_loop::tests::render_status_lists_each_entry ... ok
+test sp_loop::tests::select_accepts_dependency_already_done ... ok
+test sp_loop::tests::select_count_is_closed_under_dependencies ... ok
+test sp_loop::tests::select_detects_cycle ... ok
+test sp_loop::tests::select_program_includes_children_and_mother ... ok
+test sp_loop::tests::select_rejects_dependency_outside_selection ... ok
+test sp_loop::tests::select_rejects_unknown_duplicate_and_done ... ok
+test sp_loop::tests::select_resolves_dependency_in_another_project ... ok
+test sp_loop::tests::settle_marks_complete_and_stuck ... ok
+test sp_loop::tests::state_roundtrips_through_disk ... ok
+test loop_state::tests::parse_end_fuso_mudanca_de_dia_e_dst ... ok
+test cmd::sp_close_guard::tests::unknown_slug_does_not_block ... ok
+
+test result: ok. 393 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s
+
+     Running tests/raiz_worktree.rs (rust/target/debug/build/kf-vault/b2d70d519f176b1e/out/raiz_worktree-b2d70d519f176b1e)
+
+running 5 tests
+test sb_root_default_delegates_to_the_canonical_vault_root ... ok
+test sp_commands_write_inside_the_worktree_and_leave_master_clean ... ok
+test sp_handoff_default_dir_resolves_inside_the_worktree ... ok
+test vault_root_inside_worktree_stays_in_the_worktree ... ok
+test vault_root_prefers_git_toplevel_over_find_up ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/sp_autor.rs (rust/target/debug/build/kf-vault/ce0507a2e10af4ff/out/sp_autor-ce0507a2e10af4ff)
+
+running 44 tests
+test avisar_nunca_envia_ao_proprio_painel ... ok
+test avisar_envia_uma_linha_ao_painel_certo ... ok
+test avisar_origem_ocupada_vai_para_a_caixa ... ok
+test avisar_resolve_pelo_titulo_se_o_pane_mudou ... ok
+test avisar_pane_reaproveitado_com_outro_titulo_nao_envia ... ok
+test avisar_painel_morto_nao_envia ... ok
+test cli_consume_inexistente_rc1 ... ok
+test cli_avisar_sem_estado_rc0_e_so_stderr ... ok
+test cli_consume_rc0_e_apaga ... ok
+test cli_dry_run_nao_abre ... ok
+test avisar_sem_origem_titulo_nao_envia ... ok
+test cli_fechar_nada_papel_e_backend_morto ... ok
+test cli_fechar_depois_de_lancar_fecha_o_pane ... ok
+test cli_lote_dry_run_e_manifesto_invalido ... ok
+test cli_lote_tempo_esgotado_rc1 ... ok
+test cli_max_espera_negativo_rc2 ... ok
+test cli_modelos_inexistente_rc1 ... ok
+test cli_lote_emite_cada_linha_antes_de_lancar_o_seguinte ... ok
+test cli_sp_inexistente_sem_semente_e_args_ruins ... ok
+test comando_titulo_chave ... ok
+test consume_imprime_e_apaga ... ok
+test consume_inexistente_da_erro ... ok
+test cwd_defito_e_a_raiz_do_vault_e_nao_o_current_dir ... ok
+test cli_lancar_rc0_rc2_rc1 ... ok
+test fechar_com_aviso_nao_repete ... ok
+test fechar_sem_estado_com_atual_fecha_o_atual ... ok
+test fechar_sem_estado_nao_fecha_nada ... ok
+test ec_018_falha_mantem_semente_e_relanca ... ok
+test fechar_erro_do_backend ... ok
+test fechar_usa_o_pane_do_estado_e_avisa_a_origem ... ok
+test lancar_abre_painel_titulo_envia_e_regista ... ok
+test lancar_envio_falha_fecha_e_liberta ... ok
+test lancar_semente_inexistente_falha_antes_de_abrir ... ok
+test lancar_grava_origem_por_titulo ... ok
+test lote_painel_falhado_nao_para_o_lote ... ok
+test lancar_sem_vaga_fica_pendente ... ok
+test lote_tempo_esgotado ... ok
+test lote_sem_vaga_desiste_no_max_espera ... ok
+test manifesto_ignora_comentarios_e_valida ... ok
+test origin_of_le_o_ambiente ... ok
+test prompt_numa_linha_com_consumo_estado_fechar ... ok
+test lote_sem_vaga_volta_a_tentar_ate_lancar ... ok
+test prompt_sp_central_nao_manda_commitar ... ok
+test lote_um_de_cada_vez_e_espera_pelo_fim ... ok
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/sp_revisor.rs (rust/target/debug/build/kf-vault/d1da5f85b3f12a0e/out/sp_revisor-d1da5f85b3f12a0e)
+
+running 32 tests
+test cli_requires_achados_or_wait_and_rejects_bad_flags ... ok
+test command_exhausted_chain_warns_not_independent ... ok
+test command_is_read_only_except_achados ... ok
+test cli_inline_and_simples ... ok
+test executor_from_front_matter_and_default ... ok
+test golden_prompt ... ok
+test golden_command_and_warning ... ok
+test golden_seed_codigo ... ok
+test golden_seed_rever ... ok
+test cli_dry_run_golden ... ok
+test launch_deletes_old_achados ... ok
+test launch_herdr_dead_pane_reports_closed_not_inaccessible ... ok
+test launch_does_not_reclaim_when_transition_fails ... ok
+test launch_herdr_tolerates_transient_read_failures ... ok
+test launch_opens_pane_and_registers ... ok
+test launch_keeps_slots_when_backend_state_fails ... ok
+test launch_send_failure_marks_failed ... ok
+test prompt_is_one_line_and_closes_with_atual ... ok
+test launch_reclaims_slots_from_dead_panes ... ok
+test release_dead_panes_does_not_count_failed_transitions ... ok
+test seed_has_sections_and_no_others ... ok
+test send_confirmed_enter_phase_reports_last_read_error ... ok
+test launch_without_slot_stays_pending ... ok
+test send_confirmed_fails_when_read_failure_then_text_never_arrives ... ok
+test send_prompt_reports_closed_pane_without_waiting_full_deadline ... ok
+test send_confirmed_read_failure_does_not_resend_text ... ok
+test wait_heartbeat_logs_progress ... ok
+test wait_prompt_io_dead_exits_early_when_pane_dead ... ok
+test wait_prompt_io_dead_reports_last_read_error ... ok
+test wait_done_blocked_timeout ... ok
+test wait_timeout_without_record_and_grace ... ok
+test second_iteration_reopens ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/wez.rs (rust/target/debug/build/kf-vault/20a5893fdc8195b6/out/wez-20a5893fdc8195b6)
+
+running 9 tests
+test no_args_prints_help_rc_0 ... ok
+test pane_ls_table ... ok
+test pane_ls_json ... ok
+test norm_strips_icon_and_normalizes ... ok
+test resolve_exact_beats_prefix_and_title_beats_tab ... ok
+test usage_errors_rc_2 ... ok
+test wezterm_errors_become_rc_1 ... ok
+test resolve_errors ... ok
+test resolve_by_id_exact_prefix_contains ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/wez_golden.rs (rust/target/debug/build/kf-vault/25514e2de83bfbe0/out/wez_golden-25514e2de83bfbe0)
+
+running 5 tests
+test golden_meta ... ok
+test golden_cfg ... ok
+test golden_pane ... ok
+test golden_send_read ... ok
+test golden_layout ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running unittests src/lib.rs (rust/target/debug/build/kf-wt/6129ece70d6356fc/out/kf_wt-6129ece70d6356fc)
+
+running 31 tests
+test cli::testes::absent_flag_leaves_args_untouched ... ok
+test cli::testes::flag_without_values_yields_empty ... ok
+test cli::testes::extracts_every_value_until_next_flag ... ok
+test cli::testes::keeps_quoted_single_value_and_equals_form ... ok
+test redirect::tests::only_a_non_empty_flag_counts_as_redirected ... ok
+test redirect::tests::ensure_failure_returns_2_without_running ... ok
+test redirect::tests::declared_repo_keeps_the_callers_cwd ... ok
+test redirect::tests::runs_in_the_worktree_with_its_cwd_and_returns_the_rc ... ok
+test redirect::tests::the_child_is_told_it_was_redirected_and_does_not_redirect_again ... ok
+test redirect::tests::tracked_dirty_sp_in_main_is_copied_to_the_worktree ... ok
+test redirect::tests::uncommitted_children_of_the_program_move_with_the_parent ... ok
+test redirect::tests::without_agent_script_there_is_no_redirect ... ok
+test redirect::tests::unknown_sp_without_worktree_returns_none ... ok
+test root::tests::finds_root_from_nested_dir ... ok
+test redirect::tests::uncommitted_sp_moves_to_the_worktree ... ok
+test root::tests::kf_root_only_accepts_an_existing_directory ... ok
+test root::tests::git_toplevel_resolves_a_git_repo_and_fails_elsewhere ... ok
+test root::tests::repo_root_falls_back_to_the_marker_outside_git ... ok
+test sb_worktree::central_state_tests::plain_sp_has_no_central_state ... ok
+test sb_worktree::central_state_tests::stub_state_follows_the_central_file ... ok
+test root::tests::repo_root_prefers_kf_root_over_git_and_marker ... ok
+test sb_worktree::commit_note_tests::only_markdown_commit_notes_of_other_agents_are_flagged ... ok
+test sb_worktree::hashed_name_tests::distinct_slugs_get_distinct_valid_names ... ok
+test sb_worktree::hashed_name_tests::gates_command_runs_in_project_repo ... ok
+test sb_worktree::hashed_name_tests::gates_command_uses_kf_sp_gates ... ok
+test sb_worktree::strip_date_tests::handles_non_ascii_stem_without_panic ... ok
+test sb_worktree::strip_date_tests::strips_trailing_date_from_ascii_stem ... ok
+test redirect::tests::worktree_owned_by_another_slug_is_not_reused ... ok
+test target_prune::tests::fresh_worktree_target_is_kept ... ok
+test sb_worktree::commit_note_tests::deleting_a_foreign_commit_note_is_allowed_but_editing_is_not ... ok
+test target_prune::tests::stale_worktree_target_is_removed_only_on_apply ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+   Doc-tests kf_1000x
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_catalog
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_disco
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_doc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_ds
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_git
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_guard
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_ligados
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_link
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_michi
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_modelos
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_orq
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_painel
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_parity
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_pr
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_projdocs
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_quality
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_sp
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_test
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_usage
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_vault
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests kf_wt
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+RC=0
+--- done: cargo test
+=== GATE: cargo clippy ===
+    Checking equivalent v1.0.3
+    Checking hashbrown v0.17.2
+    Checking memchr v2.8.3
+    Checking zmij v1.0.23
+    Checking itoa v1.0.19
+    Checking serde_core v1.0.230
+    Checking foldhash v0.2.0
+    Checking cfg-if v1.0.5
+    Checking indexmap v2.15.0
+    Checking bitflags v2.13.2
+    Checking aho-corasick v1.1.5
+    Checking rand_core v0.10.1
+    Checking libc v0.2.191
+    Checking regex-syntax v0.8.12
+    Checking getrandom v0.4.3
+    Checking linux-raw-sys v0.12.1
+    Checking serde_json v1.0.154
+    Checking rustix v1.1.6
+    Checking regex-automata v0.4.19
+    Checking fastrand v2.5.0
+    Checking once_cell v1.21.4
+    Checking serde v1.0.230
+    Checking typenum v1.20.1
+    Checking tempfile v3.27.0
+    Checking kf-wt v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-wt)
+    Checking generic-array v0.14.7
+    Checking cpufeatures v0.2.17
+    Checking castaway v0.2.4
+    Checking kf-config v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-config)
+    Checking static_assertions v1.1.0
+    Checking compact_str v0.10.0
+    Checking crypto-common v0.1.7
+    Checking regex v1.13.2
+    Checking block-buffer v0.10.4
+    Checking digest v0.10.7
+    Checking sha2 v0.10.9
+    Checking kf-core v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-core)
+    Checking ordermap v1.3.0
+    Checking thin-vec v0.2.21
+    Checking smallvec v1.16.6
+    Checking tinyvec v1.13.3
+    Checking get-size2 v0.12.1
+    Checking bit-vec v0.8.0
+    Checking ruff_text_size v0.0.24
+    Checking siphasher v1.0.4
+    Checking either v1.19.0
+    Checking unicode-normalization v0.1.26
+    Checking phf_shared v0.14.0
+    Checking itertools v0.15.0
+    Checking ruff_source_file v0.0.24
+    Checking bit-set v0.8.0
+    Checking bstr v1.14.0
+    Checking ryu v1.0.23
+    Checking rustc-hash v2.1.5
+    Checking unicode-ident v1.0.27
+    Checking char_str v0.0.5
+    Checking fancy-regex v0.20.2
+    Checking thiserror v2.0.21
+    Checking num-traits v0.2.19
+    Checking ruff_python_trivia v0.0.24
+    Checking phf v0.14.0
+    Checking arrayvec v0.7.9
+    Checking ruff_unicode_names2 v0.0.24
+    Checking drop_bomb v0.1.5
+    Checking sha1 v0.10.7
+    Checking ruff_python_ast v0.0.24
+    Checking kf-test v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-test)
+    Checking iana-time-zone v0.1.65
+    Checking chrono v0.4.45
+    Checking kf-engine v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-engine)
+    Checking kf-projdocs v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-projdocs)
+    Checking kf-disco v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-disco)
+    Checking kf-modelos v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-modelos)
+    Checking glob v0.3.4
+    Checking kf-ligados v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-ligados)
+    Checking kf-link v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-link)
+    Checking kf-doc v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-doc)
+    Checking serde_spanned v0.6.9
+    Checking toml_datetime v0.6.11
+    Checking toml_write v0.1.2
+    Checking winnow v0.7.15
+    Checking kf-1000x v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-1000x)
+    Checking adler2 v2.0.1
+    Checking simd-adler32 v0.3.10
+    Checking miniz_oxide v0.9.1
+    Checking ruff_python_parser v0.0.24
+    Checking crc32fast v1.5.6
+    Checking kf-catalog v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-catalog)
+    Checking same-file v1.0.6
+    Checking walkdir v2.5.1
+    Checking flate2 v1.1.11
+    Checking toml_edit v0.22.27
+    Checking kf-usage v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-usage)
+    Checking kf-quality v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-quality)
+    Checking shlex v1.3.0
+    Checking hex v0.4.3
+    Checking kf-michi v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-michi)
+    Checking kf-parity v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-parity)
+    Checking kf-sp v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-sp)
+    Checking kf-ds v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-ds)
+    Checking toml v0.8.23
+    Checking kf-painel v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-painel)
+    Checking kf-guard v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-guard)
+    Checking kf-git v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-git)
+    Checking wait-timeout v0.2.1
+    Checking cpufeatures v0.3.1
+    Checking fnv v1.0.7
+    Checking quick-error v1.2.3
+    Checking bit-vec v0.10.2
+    Checking rusty-fork v0.3.1
+    Checking bit-set v0.11.1
+    Checking chacha20 v0.10.2
+    Checking rand v0.10.4
+    Checking rand_xorshift v0.5.0
+    Checking core_detect v1.0.0
+    Checking unarray v0.1.4
+    Checking proptest v1.12.0
+    Checking kf-orq v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-orq)
+    Checking kf-pr v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-pr)
+    Checking kf-vault v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-vault)
+    Checking kf v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf)
+    Checking kf-testrun v0.4.0 (/home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/rust/kf-testrun)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 34.44s
+RC=0
+--- done: cargo clippy
+=== GATE: cargo fmt check ===
+RC=0
+--- done: cargo fmt check
+=== GATE: npm test ===
+
+> kaizen-flow@0.4.0 test
+> cargo run -q --manifest-path rust/Cargo.toml -p kf-testrun
+
+✔ adaptador claude reproduz o layout .claude/ sem diferenças (259.655255ms)
+✔ o .claude/ real do repo reproduz o render do adaptador claude (132.277152ms)
+✔ init --harness claude: instala, doctor ok, segunda execução não altera (1044.875471ms)
+✔ init --harness codex: instala, doctor ok, segunda execução não altera (1196.942262ms)
+✔ init --harness agents-md: instala, doctor ok, segunda execução não altera (1278.795991ms)
+✔ init --harness opencode: instala, doctor ok, segunda execução não altera (946.10152ms)
+✔ init --harness cursor: instala, doctor ok, segunda execução não altera (816.13469ms)
+✔ init --harness gemini: instala, doctor ok, segunda execução não altera (698.67705ms)
+✔ AGENTS.md existente é preservado e recebe o bloco (268.96924ms)
+✔ doctor falha (rc≠0) quando falta uma peça (436.265221ms)
+✔ harness desconhecido dá erro (77.688746ms)
+✔ codex e agents-md avisam como fazer handoff sem hook de contexto (99.428163ms)
+✔ opencode: skills em .opencode/skills, comandos em .opencode/commands, bloco em AGENTS.md (46.748613ms)
+✔ cursor: skills em .cursor/skills, regra .mdc sempre aplicada, sem AGENTS.md (43.788742ms)
+✔ gemini: skills em .gemini/skills, comandos TOML em .gemini/commands, bloco em GEMINI.md (40.562797ms)
+✔ gemini: o prompt TOML preserva o corpo do comando (aspas, quebras e unicode) (0.393507ms)
+✔ render em processo: cursor, gemini e opencode mapeiam o núcleo (33.444596ms)
+✔ gemini: frontmatter com aspas, sem frontmatter e $ARGUMENTS (0.398144ms)
+✔ init instala a skill release em todos os harnesses (1355.847221ms)
+✔ init instala as skills resume e preflight em todos os harnesses (1236.986762ms)
+✔ init instala a skill cook e os aliases cozinha e cozinhar em todos os harnesses (1113.58322ms)
+✔ init instala as skills reflect e report e os comandos commit-msg e commit em todos os harnesses (1118.582384ms)
+✔ repo limpo passa (4.036476ms)
+✔ cada padrão proibido plantado é detetado (4.801491ms)
+✔ ignora node_modules, target e coverage (0.934462ms)
+✔ cabeçalho TOML [[bin]] não é wikilink, mas [[nota]] num .toml sim (1.216935ms)
+✔ kaizen catalog --check valida o catálogo do repo (1315.038226ms)
+✔ kaizen catalog --check falha com catálogo inexistente (108.130276ms)
+✔ kaizen catalog --check falha com ID duplicado (1335.435607ms)
+✔ kaizen catalog report --no-run imprime EC e UC (1353.397965ms)
+✔ kaizen catalog delega no kf catalog com os argumentos e o rc (197.263586ms)
+✔ harness inválido ou em falta aborta sem escrever (271.537482ms)
+✔ settings.json inválido aborta antes de escrever e não é alterado (225.91406ms)
+✔ init num caminho que é um ficheiro falha com rc≠0 (108.445861ms)
+✔ doctor falha numa instalação em falta e --fix repõe sem sobrescrever (1129.903175ms)
+✔ formatar dá 4 partes numa linha cada e recusa EC inválido ou parte vazia (1.122731ms)
+✔ doctor numa pasta que não existe sai rc 1 no formato EC-046 (97.578913ms)
+✔ doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix (279.863675ms)
+✔ preflight fora de git sai rc 2 no formato EC (247.939605ms)
+✔ preflight propaga rc 1 e lista cada problema com EC sem alterar nada (327.291732ms)
+✔ quality --lista mostra as etapas e rc 1 com base inválida em etapa de diff (359.132675ms)
+✔ todo o script .py referido em core/ existe em core/scripts (6.13836ms)
+✔ todo o scripts/<nome>.py citado em skills e comandos existe em core/scripts ou é do vault (1.060573ms)
+✔ toda a skill ou comando /<nome> citado existe em core/ ou é do vault/harness (4.505081ms)
+✔ as exceções do vault não escondem scripts que o pacote já traz (0.37974ms)
+✔ dogfood: regra canónica no michi e referências em gates e da (2.464463ms)
+✔ comandos documentados em docs/commands.md são todos despachados por bin/kaizen.js (4.907917ms)
+✔ loadCore não recolhe caches de ferramentas (14.295905ms)
+✔ kaizen demo percorre o ciclo e deixa os artefactos num diretório temporário (786.752106ms)
+✔ kaizen demo sem --keep apaga o diretório temporário (932.436343ms)
+✔ kaizen demo recusa argumentos desconhecidos (159.979685ms)
+✔ fluxo normal: init, doctor, sp-new, sp-validate, sp-move doing e done, status (1700.189456ms)
+✔ UC-001 kaizen init instala o workflow e preserva ficheiros (385.18677ms)
+✔ UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta (1230.513359ms)
+✔ UC-003 kaizen doctor --fix repõe sem sobrescrever (1172.43979ms)
+✔ UC-004 kaizen usage mostra totais por dia e modelo (101.861433ms)
+✔ UC-005 kaizen usage junta Claude e Codex numa tabela (139.075681ms)
+✔ UC-006 kaizen report escreve a nota semanal só com métricas (123.551435ms)
+✔ UC-007 preços em kaizen.config.json dão custo em vez de n/a (221.354106ms)
+✔ UC-008 kaizen status lista as histórias por estado e prioridade (653.329474ms)
+✔ UC-009 kaizen usage --since corta o período (114.089558ms)
+✔ UC-010 kaizen usage --source codex --top mostra só um harness (106.110196ms)
+✔ UC-011 kaizen usage --codex-root lê transcripts copiados (120.490873ms)
+✔ UC-012 kaizen report --print mostra a nota sem escrever (101.753326ms)
+✔ UC-013 kaizen report --out escreve noutra pasta (108.299565ms)
+✔ UC-014 sp-new cria uma história de 8 secções em TODO (343.134512ms)
+✔ UC-015 sp-new --program cria mãe e filhos com dependências (385.052383ms)
+✔ UC-016 sp-move leva a história a Doing e Done e --next abre o filho seguinte (387.248908ms)
+✔ UC-017 sp-validate falha com secção vazia e passa completa (360.240318ms)
+✔ UC-018 kaizen audit falha com dados pessoais (745.851477ms)
+✔ UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar (375.970565ms)
+✔ UC-020 auditar deteta uma falha plantada no diff (756.116754ms)
+✔ UC-021 auditar ciclo corrige e repete até aprovar (238.169892ms)
+✔ UC-022 pr-corpo monta o corpo do PR sem o abrir (271.53017ms)
+✔ UC-023 handoff sem história escreve, retoma e apaga (275.981402ms)
+✔ UC-024 kaizen-hooks.json corre um comando num evento (300.335261ms)
+✔ UC-025 sp-handoff regista o progresso e prepara a retoma (278.777176ms)
+✔ UC-026 sp-execucao grava sequencial ou paralelo na mãe (380.857954ms)
+✔ EC-034 sp-aprovar preserva CRLF e é idempotente (283.736667ms)
+✔ UC-027 kaizen catalog mede EC e UC (808.965698ms)
+✔ UC-028 kaizen resume retoma após o processo morrer a meio (543.909874ms)
+✔ UC-029 kaizen resume --from começa na fase pedida (448.467815ms)
+✔ UC-030 kaizen resume --restart pede confirmação e arquiva o checkpoint (441.061494ms)
+✔ UC-031 kaizen ds gera e valida o design system do projeto (410.390798ms)
+✔ EC-057 kaizen status exige o kaizen instalado no alvo (66.61221ms)
+✔ EC-057 kaizen status funciona num alvo sem git (548.453687ms)
+✔ init sem config usa as pastas por defeito (343.434408ms)
+✔ init segue spRoot e docsRoot de kaizen.config.json (319.826234ms)
+✔ spRoot fora do repo ou inválido volta ao defeito (367.168465ms)
+✔ config com JSON inválido não impede o init (542.665374ms)
+✔ doctor avisa que codex e agents-md não têm hook de contexto; claude não (1932.536785ms)
+✔ init deteta o comando de testes pelos manifestos (1698.983559ms)
+✔ projeto sem testes não cria config nem chave test (535.959196ms)
+✔ init repetido nunca sobrescreve test.cmd manual e preserva as outras chaves (444.058373ms)
+✔ deteção acrescenta test.cmd a uma config existente sem perder chaves (263.723355ms)
+✔ config com JSON inválido não é reescrita pela deteção (246.677059ms)
+✔ a deteção não executa nada nem lê .env (260.502732ms)
+✔ doctor --harness codex: hook ligado, ausente e sem config (728.675871ms)
+✔ init --metodo grava desenvolvimento.metodo e não sobrescreve (429.99298ms)
+✔ init sem --metodo não escreve a chave; método inválido falha (381.181949ms)
+✔ binário presente -> rust por defeito (2.918806ms)
+✔ version sem binário -> missing, sem .py (0.412215ms)
+✔ comando sem equivalente -> null (0.229066ms)
+✔ kaizen version sem binário falha com erro explícito (110.885121ms)
+✔ context-budget e da-stop: só Rust (2.121738ms)
+✔ sp-list corre sempre no kf (0.385832ms)
+✔ detectMode: multiplexer = CLI com painel (3.102032ms)
+✔ detectMode: sem painel = app/terminal simples, handoff por clipboard (0.212921ms)
+✔ doctor imprime o modo detetado (602.332633ms)
+✔ as peças nativas existem e estão em package.json files (2.482714ms)
+✔ npm pack inclui rust/ (fontes e Cargo.lock) e exclui rust/target (5741.8809ms)
+(node:28293) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/core/pi/extensions/kf-hooks.ts?0.2824171366096101 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/bms/Documents/code/code-wt/kaizen-flow-reestruturar/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ PreToolUse hook with rc 2 blocks the call and carries stderr (153.392685ms)
+✔ PreToolUse hook with rc 0 or rc 1 lets the call through (84.54996ms)
+✔ JSON permissionDecision deny blocks the call (29.761125ms)
+✔ pi tool names map to the Claude names the matchers use (45.31461ms)
+✔ payload follows the Claude hook contract (47.006811ms)
+✔ identical hooks in the global and project settings run once (43.671045ms)
+✔ harness-specific hooks are never run on pi (25.611844ms)
+✔ PostToolUse output is appended to the tool result and rc 2 marks it as an error (62.421795ms)
+✔ PostToolUse without output leaves the result untouched (29.907814ms)
+✔ Stop hook with rc 2 continues the turn, flags stop_hook_active and gives up after 3 rounds (97.290806ms)
+✔ Stop hook with rc 0 lets the agent settle (37.603953ms)
+✔ SessionStart output is shown as a notification and the startup matcher is honoured (24.927348ms)
+✔ missing or invalid settings files never break the session (13.08753ms)
+✔ resume sem órfãos: rc 0 «nada a retomar» (607.514668ms)
+✔ resume <slug> --from fase inválida: rc 2 (651.548427ms)
+✔ uso do kaizen menciona resume (120.443501ms)
+✔ harness: limpar engole o bloqueio transitório e avisa, sem lançar pelo teste (33.766437ms)
+✔ harness: limpar relança o que não é bloqueio transitório (15.513771ms)
+✔ harness: correr anuncia TIMEOUT e o comando quando o filho é morto (513.357739ms)
+✔ term --help lista ls|michi|limpar|retomar (112.049222ms)
+✔ term sem argumentos mostra a ajuda; subcomando desconhecido falha (206.233247ms)
+✔ init instala os recursos de term (wez-layouts, driver) e nenhum .py (297.631069ms)
+✔ term ls num projeto limpo: rc 0, sem SPs, --json devolve [] (542.263614ms)
+✔ term michi num projeto limpo: sem elegíveis rc 0; SP inexistente rc 2 sem lançar nada (486.508276ms)
+ℹ tests 135
+ℹ suites 0
+ℹ pass 135
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15101.301071
+........................................................................ [ 90%]
+........                                                                 [100%]
+80 passed in 12.90s
+RC=0
+--- done: npm test
+=== GATE: eslint ===
+RC=0
+--- done: eslint
+=== GATE: tsc ===
+tests/helpers/sandbox.js(134,82): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+tests/helpers/sandbox.js(134,117): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+tests/init-config.test.js(48,52): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Type 'string | boolean' is not assignable to type 'string'.
+      Type 'boolean' is not assignable to type 'string'.
+tests/init-config.test.js(49,64): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Type 'string | boolean' is not assignable to type 'string'.
+      Type 'boolean' is not assignable to type 'string'.
+tests/init-config.test.js(51,71): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'string | boolean' is not assignable to parameter of type 'string'.
+      Type 'boolean' is not assignable to type 'string'.
+RC=1
+--- done: tsc
+=== GATE: corpus record ===
+missing --spec
+RC=2
+--- done: corpus record
+=== LOC per crate ===
+rust/kf/ 976
+rust/kf-1000x/ 870
+rust/kf-catalog/ 971
+rust/kf-config/ 710
+rust/kf-core/ 3303
+rust/kf-disco/ 977
+rust/kf-doc/ 1187
+rust/kf-ds/ 2487
+rust/kf-engine/ 640
+rust/kf-git/ 828
+rust/kf-guard/ 1836
+rust/kf-ligados/ 173
+rust/kf-link/ 895
+rust/kf-michi/ 505
+rust/kf-modelos/ 1708
+rust/kf-orq/ 8888
+rust/kf-painel/ 544
+rust/kf-parity/ 1043
+rust/kf-pr/ 601
+rust/kf-projdocs/ 7384
+rust/kf-quality/ 3294
+rust/kf-sp/ 19411
+rust/kf-test/ 705
+rust/kf-testrun/ 363
+rust/kf-usage/ 1077
+rust/kf-vault/ 23978
+rust/kf-wt/ 2792
+rust/target/ 0
+=== files >1500 LOC ===
+   1540 rust/kf-core/src/context_guard.rs
+   1708 rust/kf-modelos/src/lib.rs
+   1515 rust/kf-quality/src/auditar.rs
+   1944 rust/kf-vault/src/cmd/handoff.rs
+   1592 rust/kf-vault/src/cmd/health.rs
+   1779 rust/kf-wt/src/sb_worktree.rs
+=== crate count ===
+30
+BASELINE_DONE
