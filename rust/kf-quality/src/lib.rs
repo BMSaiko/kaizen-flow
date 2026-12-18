@@ -252,22 +252,22 @@ fn medir(repo: &str, fs: &[String]) -> Result<Contagens, String> {
     Ok(total)
 }
 
-fn linhas_lista(repo: &str) -> Vec<String> {
+fn list_lines(repo: &str) -> Vec<String> {
     std::fs::read_to_string(Path::new(repo).join(STRICT_LISTA))
         .map(|t| t.lines().map(String::from).collect())
         .unwrap_or_default()
 }
 
-fn ler_strict(repo: &str) -> BTreeSet<String> {
-    linhas_lista(repo)
+fn read_strict(repo: &str) -> BTreeSet<String> {
+    list_lines(repo)
         .iter()
         .filter(|l| !l.trim().is_empty() && !l.starts_with(['#', '~']))
         .map(|l| norm(l.trim()))
         .collect()
 }
 
-fn ler_toleradas(repo: &str) -> BTreeSet<String> {
-    linhas_lista(repo)
+fn read_tolerated(repo: &str) -> BTreeSet<String> {
+    list_lines(repo)
         .iter()
         .filter_map(|l| l.strip_prefix('~'))
         .map(|l| norm(l.trim()))
@@ -352,11 +352,11 @@ fn parse(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-fn verificar_strict(a: &Args) -> (String, String, i32) {
+fn verify_strict(a: &Args) -> (String, String, i32) {
     let (mut out, mut rc) = (String::new(), 0);
     if let Some(base) = &a.diff {
-        let ok: BTreeSet<String> = ler_strict(&a.repo)
-            .union(&ler_toleradas(&a.repo))
+        let ok: BTreeSet<String> = read_strict(&a.repo)
+            .union(&read_tolerated(&a.repo))
             .cloned()
             .collect();
         let t = match tocados(&a.repo, base) {
@@ -371,7 +371,7 @@ fn verificar_strict(a: &Args) -> (String, String, i32) {
         rc = i32::from(!falta.is_empty());
     }
     if a.strict_lista {
-        let lista: Vec<String> = ler_strict(&a.repo).into_iter().collect();
+        let lista: Vec<String> = read_strict(&a.repo).into_iter().collect();
         let mut saida = String::new();
         if !lista.is_empty() {
             let mut c = vec![python()];
@@ -405,7 +405,7 @@ fn gravar(atual: &Contagens, bl: &Path) -> Result<(), String> {
     std::fs::write(bl, buf).map_err(|e| e.to_string())
 }
 
-fn ler_base(bl: &Path) -> Result<Contagens, String> {
+fn read_base(bl: &Path) -> Result<Contagens, String> {
     if !bl.exists() {
         return Ok(Contagens::new());
     }
@@ -419,7 +419,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return (String::new(), format!("kf quality-ratchet: {e}\n"), 2),
     };
     if a.diff.is_some() || a.strict_lista {
-        return verificar_strict(&a);
+        return verify_strict(&a);
     }
     let bl = match &a.baseline {
         Some(b) => juntar("", b),
@@ -427,7 +427,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let fs = ferramentas(&a.so, &a.repo);
     let fail = |e: String| (String::new(), format!("quality-ratchet: {e}\n"), 2);
-    let base_all = match ler_base(&bl) {
+    let base_all = match read_base(&bl) {
         Ok(b) => b,
         Err(e) => return fail(e),
     };

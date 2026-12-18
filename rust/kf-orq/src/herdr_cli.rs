@@ -86,13 +86,13 @@ pub fn call<E: Exec>(ops: &HerdrOps<E>, method: &str, args: &Value) -> Result<Va
         }
         "paineis" => Ok(Value::Array(ops.paineis())),
         "workspace_para" => {
-            let (workspace, root) = ops.workspace_para(need(args, "cwd")?, text(args, "projeto"));
+            let (workspace, root) = ops.workspace_for(need(args, "cwd")?, text(args, "projeto"));
             Ok(json!({ "workspace": workspace, "root_pane": root }))
         }
         "repo_do_projeto" => {
-            Ok(json!({ "repo": HerdrOps::<E>::repo_do_projeto(need(args, "projeto")?) }))
+            Ok(json!({ "repo": HerdrOps::<E>::project_repo(need(args, "projeto")?) }))
         }
-        "raiz_repo" => Ok(json!({ "raiz": HerdrOps::<E>::raiz_repo(need(args, "cwd")?) })),
+        "raiz_repo" => Ok(json!({ "raiz": HerdrOps::<E>::repo_root(need(args, "cwd")?) })),
         other => Err(HerdrErro {
             code: "unknown_method".into(),
             msg: other.into(),
@@ -583,8 +583,8 @@ mod tests {
             .find(|c| c[..2] == ["workspace", "create"])
             .unwrap();
         assert_eq!(create[3], dir.join("meuproj").to_string_lossy());
-        assert_eq!(HerdrOps::<Fake>::repo_do_projeto("inexistente"), None);
-        assert_eq!(HerdrOps::<Fake>::repo_do_projeto("../x"), None);
+        assert_eq!(HerdrOps::<Fake>::project_repo("inexistente"), None);
+        assert_eq!(HerdrOps::<Fake>::project_repo("../x"), None);
         std::env::remove_var("SB_CODE_ROOT");
     }
 }

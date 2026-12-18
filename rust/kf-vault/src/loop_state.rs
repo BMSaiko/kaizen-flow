@@ -163,7 +163,7 @@ pub(crate) fn set_state(
 }
 
 pub(crate) fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
-    loops::get_estado(skill, base, now)
+    loops::get_state(skill, base, now)
 }
 
 pub(crate) fn env_owner() -> Vec<(&'static str, Json)> {

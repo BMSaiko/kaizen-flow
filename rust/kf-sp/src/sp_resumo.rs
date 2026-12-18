@@ -31,7 +31,7 @@ fn itens(corpo: &str, maximo: usize) -> Vec<String> {
         .collect()
 }
 
-fn nome_ficheiro(r: &str) -> &str {
+fn file_name(r: &str) -> &str {
     r.split('/')
         .rfind(|p| !p.is_empty() && *p != ".")
         .unwrap_or("")
@@ -48,7 +48,7 @@ pub fn normalize_ref(sps: &[Sp], r: &str) -> String {
     if sps.iter().any(|s| s.slug == r) {
         return r.to_string();
     }
-    let nome = nome_ficheiro(r);
+    let nome = file_name(r);
     let base = nome.strip_suffix(".md").unwrap_or(nome);
     let sem_data = Regex::new(r"-[0-9]{4}-[0-9]{2}-[0-9]{2}$")
         .expect("regex fixa válida")

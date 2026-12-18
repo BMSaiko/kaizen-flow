@@ -1026,7 +1026,7 @@ fn modelo_de(repo: &Path) -> Result<String, String> {
     Ok(p["model"].as_str().unwrap_or("").to_string())
 }
 
-fn modelo_sp_autor_com(repo: &Path, fallback: &Path) -> String {
+fn sp_author_model_with(repo: &Path, fallback: &Path) -> String {
     modelo_de(repo)
         .or_else(|e| {
             if repo == fallback {
@@ -1038,8 +1038,8 @@ fn modelo_sp_autor_com(repo: &Path, fallback: &Path) -> String {
         .unwrap_or_else(|e| e)
 }
 
-fn modelo_sp_autor(repo: &Path) -> String {
-    modelo_sp_autor_com(repo, &crate::sp_resolve::code_root().join("kaizen-flow"))
+fn sp_author_model(repo: &Path) -> String {
+    sp_author_model_with(repo, &crate::sp_resolve::code_root().join("kaizen-flow"))
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
@@ -1074,7 +1074,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let priority = c.priority.clone().unwrap_or_else(|| "P2".into());
     let mut auth = c.auth.clone();
     if let Some(sel) = &c.permissoes {
-        match permissoes_para_auth(sel) {
+        match permissions_for_auth(sel) {
             Ok(a) => {
                 auth.commit = a.commit;
                 auth.push = a.push;
@@ -1196,20 +1196,20 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     if let Ok(texto) = std::fs::read_to_string(&path) {
         let fm = crate::frontmatter::parse(&texto)
             .unwrap_or_else(|_| crate::frontmatter::Frontmatter::default());
-        for e in crate::schema::erros_novo(&fm, &texto) {
+        for e in crate::schema::errors_new(&fm, &texto) {
             err.push_str(&format!("aviso: {e}\n"));
         }
     }
     err.push_str(&format!(
         "modelo sp-autor (painel kf sp-autor que preenche o SP): {}\n",
-        modelo_sp_autor(&repo)
+        sp_author_model(&repo)
     ));
     (format!("{}\n", path.display()), err, 0)
 }
 
 pub const PERMISSOES: [&str; 4] = ["commit", "push", "pr", "merge"];
 
-pub fn permissoes_para_auth(selecao: &str) -> Res<Auth> {
+pub fn permissions_for_auth(selecao: &str) -> Res<Auth> {
     let itens: std::collections::BTreeSet<String> = selecao
         .split(',')
         .map(|s| s.trim().to_lowercase())
@@ -1254,7 +1254,7 @@ pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
     let mut out: std::collections::BTreeMap<&str, String> = std::collections::BTreeMap::new();
     for v in [
         kf_config::autorizacoes(&cfg, project),
-        kf_config::metodo_autorizacoes(&cfg, "feature"),
+        kf_config::method_authorizations(&cfg, "feature"),
     ] {
         if let serde_json::Value::Object(m) = v {
             for k in PERMISSOES {
@@ -1314,7 +1314,7 @@ mod modelo_tests {
         let (a, b) = (t.path().join("a"), t.path().join("b"));
         std::fs::create_dir_all(&a).unwrap();
         repo_com(&b, "m-kf");
-        assert_eq!(modelo_sp_autor_com(&a, &b), "m-kf");
+        assert_eq!(sp_author_model_with(&a, &b), "m-kf");
     }
 
     #[test]
@@ -1324,7 +1324,7 @@ mod modelo_tests {
         std::fs::create_dir_all(&a).unwrap();
         std::fs::create_dir_all(&b).unwrap();
         assert_eq!(
-            modelo_sp_autor_com(&a, &b),
+            sp_author_model_with(&a, &b),
             "desconhecido (FileNotFoundError)"
         );
     }
@@ -1335,7 +1335,7 @@ mod modelo_tests {
         let (a, b) = (t.path().join("a"), t.path().join("b"));
         repo_com(&a, "m-proj");
         repo_com(&b, "m-kf");
-        assert_eq!(modelo_sp_autor_com(&a, &b), "m-proj");
+        assert_eq!(sp_author_model_with(&a, &b), "m-proj");
     }
 
     #[test]

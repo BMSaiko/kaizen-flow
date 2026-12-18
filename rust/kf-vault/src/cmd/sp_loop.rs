@@ -56,7 +56,7 @@ fn positionals(args: &[String]) -> Vec<String> {
 fn state_dir(args: &[String]) -> PathBuf {
     cli::valor(args, "--state-dir")
         .map(PathBuf::from)
-        .unwrap_or_else(|| kf_disco::estado_dir(&root::vault_root()))
+        .unwrap_or_else(|| kf_disco::state_dir(&root::vault_root()))
 }
 
 fn report_dir(args: &[String]) -> PathBuf {
@@ -288,7 +288,7 @@ fn current_session() -> Option<String> {
 
 fn foreign_owner(id: &str) -> bool {
     let sid = current_session();
-    match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
+    match crate::loops::get_state(&lp::loop_key(id), None, tempo::agora()) {
         Some(data) => {
             !crate::loops::ownerless(&data) && !crate::loops::e_dono(&data, sid.as_deref(), None)
         }
@@ -298,7 +298,7 @@ fn foreign_owner(id: &str) -> bool {
 
 fn owns_guard(id: &str) -> bool {
     let sid = current_session();
-    match crate::loops::get_estado(&lp::loop_key(id), None, tempo::agora()) {
+    match crate::loops::get_state(&lp::loop_key(id), None, tempo::agora()) {
         Some(data) => {
             crate::loops::ownerless(&data) || crate::loops::e_dono(&data, sid.as_deref(), None)
         }
@@ -751,7 +751,7 @@ fn list_cmd(args: &[String]) -> Result<u8, String> {
             continue;
         };
         let done = lp::done_count(&state, &sps);
-        let owner = crate::loops::get_estado(&lp::loop_key(&id), None, tempo::agora())
+        let owner = crate::loops::get_state(&lp::loop_key(&id), None, tempo::agora())
             .and_then(|d| d.get("sessao").and_then(|v| v.as_str().map(str::to_string)))
             .unwrap_or_else(|| "-".to_string());
         let running: Vec<String> = state

@@ -16,7 +16,7 @@ pub const PHASES: [&str; 12] = [
 const USAGE: &str = "usage: kf sp-resume [-h] [--raiz RAIZ] [--from FASE] [--restart] [--sim] [--lock] [--unlock] [--painel PAINEL] [slug]\n";
 
 fn slugs_with_state(root: &Path) -> Vec<String> {
-    let entries: Vec<_> = kf_disco::estado_dirs(root)
+    let entries: Vec<_> = kf_disco::state_dirs(root)
         .iter()
         .filter_map(|d| std::fs::read_dir(d).ok())
         .flatten()
@@ -177,7 +177,7 @@ fn archive(root: &Path, slug: &str) -> Result<Option<PathBuf>, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let target = kf_disco::estado_dir(root).join("arquivo").join(format!(
+    let target = kf_disco::state_dir(root).join("arquivo").join(format!(
         "{slug}-{}-{:06}",
         chrono::Local::now().format("%Y%m%dT%H%M%S"),
         nanos % 1_000_000
@@ -1003,7 +1003,7 @@ mod tests {
     #[test]
     fn reverted_does_not_resurrect_an_orphan_lock() {
         let d = tmp("orphan");
-        kf_disco::escrever_lock_sp(
+        kf_disco::write_lock_sp(
             &d,
             SLUG,
             &serde_json::json!({"pid": null, "painel": "p1", "ts": 1.0, "hb": kf_disco::agora() - 99999.0}),

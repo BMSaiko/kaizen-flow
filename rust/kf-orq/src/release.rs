@@ -103,7 +103,7 @@ fn recusa_cl<T>(m: &str) -> Result<T, Falha> {
     Err(Falha::Recusa(m.to_string()))
 }
 
-pub(crate) fn promover_changelog(
+pub(crate) fn promote_changelog(
     texto: &str,
     versao: &str,
     data: &str,
@@ -352,7 +352,7 @@ fn cmd_plan(a: &Args, out: &mut String) -> Result<i32, Falha> {
     let data = a.data.clone().unwrap_or_else(hoje);
     let texto = std::fs::read_to_string(Path::new(&a.repo).join("CHANGELOG.md"))
         .map_err(|e| e.to_string())?;
-    let cl = match promover_changelog(&texto, &nova, &data, &commits) {
+    let cl = match promote_changelog(&texto, &nova, &data, &commits) {
         Ok(c) => c,
         Err(e) => {
             out.push_str(&format!("recusado: {e}\n"));
@@ -402,7 +402,7 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
     let data = a.data.clone().unwrap_or_else(hoje);
     let cl_path = Path::new(repo).join("CHANGELOG.md");
     let texto = std::fs::read_to_string(&cl_path).map_err(|e| e.to_string())?;
-    let cl = match promover_changelog(&texto, &nova, &data, &commits) {
+    let cl = match promote_changelog(&texto, &nova, &data, &commits) {
         Ok(c) => c,
         Err(e) => {
             out.push_str(&format!("recusado: {e}\n"));
@@ -466,7 +466,7 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
     Ok(0)
 }
 
-fn verificar_publish(repo: &str, base: &str) -> Result<String, Falha> {
+fn verify_publish(repo: &str, base: &str) -> Result<String, Falha> {
     if !git(repo, &["status", "--porcelain"], true)?
         .stdout
         .trim()
@@ -514,7 +514,7 @@ fn cmd_publish(a: &Args, out: &mut String) -> Result<i32, Falha> {
         out.push_str("recusado: tag e publish pedem confirmação humana explícita (`--confirmo`)\n");
         return Ok(3);
     }
-    let tag = match verificar_publish(&a.repo, &a.base) {
+    let tag = match verify_publish(&a.repo, &a.base) {
         Ok(t) => t,
         Err(Falha::Recusa(e)) => {
             out.push_str(&format!("recusado: {e}\n"));
@@ -588,12 +588,12 @@ mod tests {
     #[test]
     fn changelog() {
         let t = "# C\n\n## [Unreleased]\n\n### Added\n- a\n\n## [1.0.0] - x\n\n- velho\n";
-        let r = promover_changelog(t, "1.1.0", "2026-01-01", &vec![]).unwrap();
+        let r = promote_changelog(t, "1.1.0", "2026-01-01", &vec![]).unwrap();
         assert_eq!(r, "# C\n\n## [Unreleased]\n\n## [1.1.0] - 2026-01-01\n\n### Added\n- a\n\n## [1.0.0] - x\n\n- velho\n");
         let vazio = "## [Unreleased]\n\n## [1.0.0] - x\n";
-        let r = promover_changelog(vazio, "1.0.1", "d", &vec![c("fix: b", "")]).unwrap();
+        let r = promote_changelog(vazio, "1.0.1", "d", &vec![c("fix: b", "")]).unwrap();
         assert!(r.contains("## [1.0.1] - d\n\n### Fixed\n- b\n\n"));
-        assert!(promover_changelog("x\n", "1", "d", &vec![]).is_err());
+        assert!(promote_changelog("x\n", "1", "d", &vec![]).is_err());
     }
 
     #[test]

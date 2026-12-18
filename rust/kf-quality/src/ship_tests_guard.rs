@@ -33,7 +33,7 @@ pub(crate) fn contar_asserts(texto: &str) -> i64 {
 }
 
 /// `caminho` (pode ser apagado) ou `caminho = N` (mínimo de asserts); `#` comenta.
-pub(crate) fn ler_aposentados(texto: &str) -> BTreeMap<String, Option<i64>> {
+pub(crate) fn read_retired(texto: &str) -> BTreeMap<String, Option<i64>> {
     let mut out = BTreeMap::new();
     for linha in texto.lines() {
         let linha = linha.split('#').next().unwrap_or("").trim();
@@ -216,7 +216,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return git_err(e),
     };
     let aposentados = match git(repo_path, &["show", &format!("{head}:{APOSENTADOS}")]) {
-        Ok(t) => ler_aposentados(&t),
+        Ok(t) => read_retired(&t),
         Err(_) => BTreeMap::new(),
     };
     let violacoes = verificar(&antes, &depois, Some(&aposentados));
@@ -296,9 +296,9 @@ mod tests {
     #[test]
     fn aposentados_exime_apagado_e_minimo() {
         let antes = mapa(&[("tests/test_a.py", "assert 1\nassert 2\n")]);
-        let ap = ler_aposentados("tests/test_a.py = 1\n");
+        let ap = read_retired("tests/test_a.py = 1\n");
         assert!(verificar(&antes, &mapa(&[]), Some(&ap)).is_empty());
-        let ap2 = ler_aposentados("tests/test_a.py\n");
+        let ap2 = read_retired("tests/test_a.py\n");
         assert!(verificar(&antes, &mapa(&[]), Some(&ap2)).is_empty());
     }
 }

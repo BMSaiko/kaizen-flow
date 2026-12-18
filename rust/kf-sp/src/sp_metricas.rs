@@ -24,7 +24,7 @@ fn campo(fm: &serde_json::Map<String, serde_json::Value>, chave: &str) -> String
         .to_string()
 }
 
-fn slug_do_stem(stem: &str) -> String {
+fn stem_slug(stem: &str) -> String {
     static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     RE.get_or_init(|| Regex::new(r"-\d{4}-\d{2}-\d{2}$").unwrap())
         .replace(stem, "")
@@ -69,7 +69,7 @@ pub fn linha(
         .unwrap_or_default();
     let slug_fm = campo(&fm, "slug");
     let slug = if slug_fm.is_empty() {
-        slug_do_stem(&stem)
+        stem_slug(&stem)
     } else {
         slug_fm
     };
@@ -219,12 +219,12 @@ fn reflect(
         let fm = kf_engine::frontmatter(&texto);
         let slug_fm = campo(&fm, "slug");
         if slug_fm.is_empty() {
-            slug_do_stem(&stem)
+            stem_slug(&stem)
         } else {
             slug_fm
         }
     } else {
-        slug_do_stem(&stem)
+        stem_slug(&stem)
     };
     let cost = custos.get(&slug).copied();
     let mut prev = custos_anteriores(table_text, &slug);

@@ -37,7 +37,7 @@ fn raiz() -> PathBuf {
 }
 
 /// `avisos_caixa._ficheiro`: nome do ficheiro da caixa para um painel.
-pub(crate) fn ficheiro_em(pane: &str, root: Option<&Path>) -> PathBuf {
+pub(crate) fn file_in(pane: &str, root: Option<&Path>) -> PathBuf {
     let nome: String = pane
         .chars()
         .map(|c| {
@@ -73,7 +73,7 @@ fn junta_espacos(msg: &str) -> String {
     out
 }
 pub(crate) fn depositar(pane: &str, msg: &str, root: Option<&Path>) {
-    let f = ficheiro_em(pane, root);
+    let f = file_in(pane, root);
     if let Some(p) = f.parent() {
         let _ = std::fs::create_dir_all(p);
     }
@@ -108,7 +108,7 @@ fn recolher(pane: Option<&str>) -> Vec<String> {
 /// Como `recolher`, mas com uma raiz explícita (testes de paridade e coexistência).
 pub fn recolher_em(pane: Option<&str>, root: Option<&Path>) -> Vec<String> {
     let Some(pane) = pane else { return Vec::new() };
-    let f = ficheiro_em(pane, root);
+    let f = file_in(pane, root);
     let tmp = f.with_extension(format!("{}.lendo", std::process::id()));
     if std::fs::rename(&f, &tmp).is_err() {
         return Vec::new();
@@ -226,7 +226,7 @@ mod testes {
             let ecra = ent.get("ecra").and_then(|v| v.as_str());
             let root = base.join(&nome_caso);
             depositar(pane, msg, Some(&root));
-            let f = ficheiro_em(pane, Some(&root));
+            let f = file_in(pane, Some(&root));
             let texto = std::fs::read_to_string(&f).unwrap();
             let mut linha: Value = serde_json::from_str(texto.lines().next().unwrap()).unwrap();
             linha.as_object_mut().unwrap().remove("t");

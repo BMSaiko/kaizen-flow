@@ -31,7 +31,7 @@ pub(crate) fn authorizations(
         .map(|r| {
             let cfg = kf_config::ler(r);
             let b = branch.map_or_else(|| current_branch(r), String::from);
-            kf_config::metodo_autorizacoes(&cfg, &b)
+            kf_config::method_authorizations(&cfg, &b)
         })
         .and_then(|v| v.as_object().cloned())
         .unwrap_or_default();

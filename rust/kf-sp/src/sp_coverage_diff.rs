@@ -331,7 +331,7 @@ fn xml_cov(texto: &str, repo: &Path) -> Result<Dados, String> {
     Ok(out)
 }
 
-fn ler_relatorio(caminho: &Path, repo: &Path) -> Result<Dados, String> {
+fn read_report(caminho: &Path, repo: &Path) -> Result<Dados, String> {
     let texto = std::fs::read_to_string(caminho).map_err(|e| e.to_string())?;
     let s = texto.trim_start();
     if s.starts_with('<') {
@@ -477,7 +477,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let mut dados: Dados = vec![];
     for f in &ficheiros {
-        match ler_relatorio(f, &repo) {
+        match read_report(f, &repo) {
             Ok(novo) => juntar(&mut dados, novo),
             Err(e) => {
                 return (

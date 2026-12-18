@@ -713,14 +713,14 @@ fn manifesto_ignora_comentarios_e_valida() {
     let m = e.dir.path().join("m.txt");
     std::fs::write(&m, "# c\n\na.md | s1\nb.md|s2\n").unwrap();
     assert_eq!(
-        sa::ler_manifesto(&m).unwrap(),
+        sa::read_manifest(&m).unwrap(),
         vec![
             ("a.md".to_string(), "s1".to_string()),
             ("b.md".to_string(), "s2".to_string())
         ]
     );
     std::fs::write(&m, "so-sp\n").unwrap();
-    let err = sa::ler_manifesto(&m).unwrap_err();
+    let err = sa::read_manifest(&m).unwrap_err();
     assert!(err.contains("esperado `sp|semente`") && err.contains(":1"));
 }
 

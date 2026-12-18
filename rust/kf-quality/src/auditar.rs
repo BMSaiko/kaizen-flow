@@ -597,7 +597,7 @@ pub fn python_syntax_error(texto: &str) -> Option<(usize, String, String)> {
     }
 }
 
-fn checks_ficheiro(f: &str, p: &str, texto: &str) -> Vec<Achado> {
+fn file_checks(f: &str, p: &str, texto: &str) -> Vec<Achado> {
     let mut out = Vec::new();
     if PY.is_match(p) {
         if let Some((lineno, msg, text)) = python_syntax_error(texto) {
@@ -917,7 +917,7 @@ pub(crate) fn auditar(
             continue;
         }
         let Some(texto) = ler(repo, f) else { continue };
-        conf.extend(checks_ficheiro(f, &p, &texto));
+        conf.extend(file_checks(f, &p, &texto));
         if p.ends_with(".md") {
             if existentes.is_none() {
                 existentes = Some(stems(repo)?);

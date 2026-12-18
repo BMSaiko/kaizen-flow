@@ -109,7 +109,7 @@ fn terminal() -> Option<(&'static str, String)> {
     None
 }
 
-fn cmd_ler(tipo: &str, painel: &str) -> Vec<String> {
+fn cmd_read(tipo: &str, painel: &str) -> Vec<String> {
     match tipo {
         "herdr" => vec!["herdr", "pane", "read", painel, "--source", "visible"]
             .into_iter()
@@ -351,7 +351,7 @@ fn contar(p: &Plano) -> Outcome {
         if marca(&p.id).exists() {
             return Outcome::Answered;
         }
-        if let Some(ecra) = correr(&cmd_ler(p.tipo, &p.painel)) {
+        if let Some(ecra) = correr(&cmd_read(p.tipo, &p.painel)) {
             if no_ecra(&ecra, &p.textos) {
                 visto = true;
             } else if visto {
@@ -373,13 +373,13 @@ fn contar(p: &Plano) -> Outcome {
     Outcome::Elapsed
 }
 
-fn enviar_teclas(p: &Plano) -> i32 {
+fn send_keys(p: &Plano) -> i32 {
     let mut enviados = 0;
     for _ in 0..p.enters {
         if marca(&p.id).exists() {
             break;
         }
-        let ecra = correr(&cmd_ler(p.tipo, &p.painel)).unwrap_or_default();
+        let ecra = correr(&cmd_read(p.tipo, &p.painel)).unwrap_or_default();
         if !no_ecra(&ecra, &p.textos) {
             break;
         }
@@ -407,7 +407,7 @@ fn vigiar(p: &Plano) {
                     ),
                 );
             }
-            let _ = enviar_teclas(p);
+            let _ = send_keys(p);
         }
         Outcome::Escaped => auto_flag_set(&dir, &p.painel, false),
         Outcome::Answered => {}
@@ -418,7 +418,7 @@ fn vigiar(p: &Plano) {
     let _ = std::fs::remove_file(marca(&p.id));
 }
 
-fn ler_stdin() -> Json {
+fn read_stdin() -> Json {
     let mut bytes = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut bytes);
     let texto = String::from_utf8_lossy(&bytes).into_owned();
@@ -432,7 +432,7 @@ fn ler_stdin() -> Json {
 
 fn guard(tipo: &str, painel: &str) {
     let dir = marcas_dir();
-    let read = |t: &str, p: &str| correr(&cmd_ler(t, p));
+    let read = |t: &str, p: &str| correr(&cmd_read(t, p));
     let mut baseline = read(tipo, painel).map(|s| interrupt_count(&s)).unwrap_or(0);
     let started = std::time::Instant::now();
     while auto_flag_on(&dir, painel) {
@@ -545,7 +545,7 @@ pub fn run(args: &[String]) -> u8 {
         }
         return 0;
     }
-    let payload = ler_stdin();
+    let payload = read_stdin();
     if modo == "post" {
         if let Some(tid) = payload.get("tool_use_id").and_then(Json::as_str) {
             if !tid.is_empty() {

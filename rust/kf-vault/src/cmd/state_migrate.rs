@@ -2,7 +2,7 @@ use crate::root::vault_root;
 
 pub fn run(args: &[String]) -> u8 {
     let raiz = vault_root();
-    let destino = kf_disco::estado_dir(&raiz);
+    let destino = kf_disco::state_dir(&raiz);
     if args.iter().any(|a| a == "--dry-run") {
         println!(
             "dry-run: {} -> {}",
@@ -11,7 +11,7 @@ pub fn run(args: &[String]) -> u8 {
         );
         return 0;
     }
-    match kf_disco::migrar_estado(&raiz) {
+    match kf_disco::migrate_state(&raiz) {
         Ok(m) => {
             println!(
                 "copied {} unchanged {} conflicts {} -> {}",

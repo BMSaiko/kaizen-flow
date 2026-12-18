@@ -116,7 +116,7 @@ fn inteiro_positivo(v: &str) -> bool {
         && (!v.is_ascii() || v.chars().any(|c| c != '0'))
 }
 
-fn erros_politica(fm: &Frontmatter) -> Vec<Aviso> {
+fn errors_policy(fm: &Frontmatter) -> Vec<Aviso> {
     let mut errors = Vec::new();
     enumerado(&mut errors, fm, "modo", &["auto", "manual"]);
     enumerado(
@@ -167,11 +167,11 @@ fn erros_politica(fm: &Frontmatter) -> Vec<Aviso> {
         let itens: Vec<String> = bad.iter().map(|s| repr(s)).collect();
         errors.push(format!("parar_se inválido [{}]", itens.join(", ")));
     }
-    errors.extend(erros_escopo(fm));
+    errors.extend(errors_scope(fm));
     errors
 }
 
-fn erros_escopo(fm: &Frontmatter) -> Vec<Aviso> {
+fn errors_scope(fm: &Frontmatter) -> Vec<Aviso> {
     let mut errors = Vec::new();
     let globs: Vec<(&str, Vec<String>)> = ["escopo", "fora_de_escopo"]
         .iter()
@@ -193,7 +193,7 @@ fn erros_escopo(fm: &Frontmatter) -> Vec<Aviso> {
     errors
 }
 
-fn erros_gates(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
+fn errors_gates(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
     let mut errors = Vec::new();
     let gates = parse_gates(texto);
     let programa = fm.get("kind") == Some("program");
@@ -210,7 +210,7 @@ fn erros_gates(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
         ));
     }
     errors.extend(problems(&gates));
-    errors.extend(erros_novo(fm, texto));
+    errors.extend(errors_new(fm, texto));
     if fm.get("ui") == Some("sim") && extra(texto, "Esboço").is_empty() {
         errors.push("ui: sim exige a secção '## Esboço' (ASCII ou mermaid)".into());
     }
@@ -219,7 +219,7 @@ fn erros_gates(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
 
 /// Regras de SP novo (date ≥ GATES_OBRIGATORIOS_DESDE, não programa, sem origem):
 /// gates executáveis e secção Decisões não vazia. Partilhado com `sp-new` (aviso na criação).
-pub fn erros_novo(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
+pub fn errors_new(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
     let programa = fm.get("kind") == Some("program");
     let novo = fm.texto("date") >= GATES_OBRIGATORIOS_DESDE && !programa && !fm.tem("origem");
     if !novo {
@@ -236,7 +236,7 @@ pub fn erros_novo(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
     errors
 }
 
-fn erros_comandos(fm: &Frontmatter, folder: Option<&str>) -> Vec<Aviso> {
+fn errors_commands(fm: &Frontmatter, folder: Option<&str>) -> Vec<Aviso> {
     let mut errors = Vec::new();
     if fm.contem("permitir") {
         let cmds: Vec<&str> = fm
@@ -270,15 +270,15 @@ fn erros_comandos(fm: &Frontmatter, folder: Option<&str>) -> Vec<Aviso> {
     errors
 }
 
-fn erros_frontmatter(sp: &Sp) -> Vec<Aviso> {
+fn errors_frontmatter(sp: &Sp) -> Vec<Aviso> {
     let mut errors: Vec<Aviso> = REQUIRED_FIELDS
         .iter()
         .filter(|f| !sp.fm.tem(f))
         .map(|f| format!("frontmatter sem '{f}'"))
         .collect();
-    errors.extend(erros_politica(&sp.fm));
-    errors.extend(erros_gates(&sp.fm, sp.texto));
-    errors.extend(erros_comandos(&sp.fm, sp.folder));
+    errors.extend(errors_policy(&sp.fm));
+    errors.extend(errors_gates(&sp.fm, sp.texto));
+    errors.extend(errors_commands(&sp.fm, sp.folder));
     errors
 }
 
@@ -287,7 +287,7 @@ pub fn validate(sp: &Sp) -> Vec<Aviso> {
     let mut errors = if sp.fm.vazio() {
         vec!["frontmatter em falta".to_string()]
     } else {
-        erros_frontmatter(sp)
+        errors_frontmatter(sp)
     };
     let secoes = sections(sp.texto);
     for (i, nome) in SECTION_NAMES.iter().enumerate() {
@@ -634,7 +634,7 @@ mod tests {
         let e = |extra: &str, data: &str, decisoes: bool| -> Vec<Aviso> {
             let t = novo("auto", extra, data, decisoes);
             let sp = Sp::new(&t, None);
-            erros_novo(&sp.fm, sp.texto)
+            errors_new(&sp.fm, sp.texto)
         };
         assert_eq!(e("", "2026-11-13", false).len(), 2);
         assert!(e(GATES, "2026-11-13", true).is_empty());
@@ -646,7 +646,7 @@ mod tests {
             false,
         );
         let sp = Sp::new(&prog, None);
-        assert!(erros_novo(&sp.fm, sp.texto).is_empty());
+        assert!(errors_new(&sp.fm, sp.texto).is_empty());
         let origem = novo(
             "auto",
             &format!("{GATES}origem: auditar:x\n"),
@@ -654,7 +654,7 @@ mod tests {
             false,
         );
         let sp = Sp::new(&origem, None);
-        assert!(erros_novo(&sp.fm, sp.texto).is_empty());
+        assert!(errors_new(&sp.fm, sp.texto).is_empty());
     }
 
     #[test]

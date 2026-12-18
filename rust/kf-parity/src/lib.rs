@@ -116,7 +116,7 @@ fn tempdir_isolado(
     tempfile::tempdir_in(base).map_err(|e| format!("tempdir isolado: {e}"))
 }
 
-fn cwd_do_caso(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
+fn case_cwd(root: &Path, case: &Caso) -> Result<std::path::PathBuf, String> {
     if case.cwd.is_empty() {
         return Ok(root.to_path_buf());
     }
@@ -169,7 +169,7 @@ fn preparar(case: &Caso) -> Result<Preparado, String> {
         env_vars.insert(k.clone(), val);
     }
 
-    let cwd = cwd_do_caso(&root, case)?;
+    let cwd = case_cwd(&root, case)?;
     Ok(Preparado {
         _tmp: tmp,
         root,

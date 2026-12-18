@@ -171,7 +171,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         }
     }
-    let report = build(&kf_disco::estado_dir(&raiz));
+    let report = build(&kf_disco::state_dir(&raiz));
     if json {
         return (format!("{}\n", to_json(&report)), String::new(), 0);
     }

@@ -27,7 +27,7 @@ const IGNORAR: [&str; 10] = [
 
 pub type Partido = (String, String, Option<String>);
 
-fn ficheiros_md(raiz: &Path) -> Vec<PathBuf> {
+fn md_files(raiz: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut pilha = vec![raiz.to_path_buf()];
     while let Some(dir) = pilha.pop() {
@@ -185,7 +185,7 @@ fn cache_save(file: &Path, novos: &HashMap<String, Entrada>) {
     }
 }
 
-fn alvos_do_ficheiro(p: &Path, wikilink: &Regex, codigo: &Regex) -> Option<Vec<String>> {
+fn file_targets(p: &Path, wikilink: &Regex, codigo: &Regex) -> Option<Vec<String>> {
     let bruto = texto_lf(p)?;
     let texto = codigo.replace_all(&bruto, "");
     Some(
@@ -202,13 +202,13 @@ fn alvos_do_ficheiro(p: &Path, wikilink: &Regex, codigo: &Regex) -> Option<Vec<S
 }
 
 pub(crate) fn links_partidos(raiz: &Path) -> Vec<Partido> {
-    links_partidos_com_cache(raiz, None)
+    broken_links_with_cache(raiz, None)
 }
 
-pub(crate) fn links_partidos_com_cache(raiz: &Path, cache_override: Option<&Path>) -> Vec<Partido> {
+pub(crate) fn broken_links_with_cache(raiz: &Path, cache_override: Option<&Path>) -> Vec<Partido> {
     let wikilink = Regex::new(r"\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|[^\]\n]*)?\]\]").unwrap();
     let codigo = Regex::new(r"(?s)```.*?```|`[^`\n]*`").unwrap();
-    let ficheiros = ficheiros_md(raiz);
+    let ficheiros = md_files(raiz);
     let cache_file = match cache_override {
         Some(dir) => cache_file_em(dir, raiz),
         None => cache_file_em(&cache_dir_padrao(), raiz),
@@ -262,7 +262,7 @@ pub(crate) fn links_partidos_com_cache(raiz: &Path, cache_override: Option<&Path
                 let chunk = chunk.to_vec();
                 s.spawn(move || {
                     for (p, rel, mtime, size) in chunk {
-                        if let Some(alvos) = alvos_do_ficheiro(&p, wikilink, codigo) {
+                        if let Some(alvos) = file_targets(&p, wikilink, codigo) {
                             let _ = tx.send((p, rel, mtime, size, alvos));
                         }
                     }
@@ -523,19 +523,19 @@ mod tests {
     fn cache_hit_repetido_e_invalidacao_por_tamanho() {
         let d = vault(&[("a.md", "@(nada)@")]);
         let cache = tempfile::tempdir().unwrap();
-        let r1 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        let r1 = broken_links_with_cache(d.path(), Some(cache.path()));
         assert_eq!(r1, vec![("a.md".into(), "nada".into(), None)]);
         assert!(fs::read_dir(cache.path()).unwrap().count() > 0);
-        let r2 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        let r2 = broken_links_with_cache(d.path(), Some(cache.path()));
         assert_eq!(r1, r2);
         let file = cache_file_em(cache.path(), d.path());
         let mtime_antes = fs::metadata(&file).unwrap().modified().unwrap();
-        let r3 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        let r3 = broken_links_with_cache(d.path(), Some(cache.path()));
         assert_eq!(r1, r3);
         let mtime_depois = fs::metadata(&file).unwrap().modified().unwrap();
         assert_eq!(mtime_antes, mtime_depois, "cache reescrito sem alterações");
         fs::write(d.path().join("a.md"), "[[nada]] [[outro]]").unwrap();
-        let r4 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        let r4 = broken_links_with_cache(d.path(), Some(cache.path()));
         assert_eq!(r4.len(), 2);
     }
 
@@ -544,7 +544,7 @@ mod tests {
         use std::time::{Duration, SystemTime};
         let d = vault(&[("a.md", "@(aaa)@")]);
         let cache = tempfile::tempdir().unwrap();
-        let r1 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        let r1 = broken_links_with_cache(d.path(), Some(cache.path()));
         assert_eq!(r1, vec![("a.md".into(), "aaa".into(), None)]);
         let p = d.path().join("a.md");
         fs::write(&p, "[[bbb]]").unwrap();
@@ -552,7 +552,7 @@ mod tests {
         let f = fs::OpenOptions::new().write(true).open(&p).unwrap();
         f.set_times(fs::FileTimes::new().set_modified(futuro))
             .unwrap();
-        let r2 = links_partidos_com_cache(d.path(), Some(cache.path()));
+        let r2 = broken_links_with_cache(d.path(), Some(cache.path()));
         assert_eq!(r2, vec![("a.md".into(), "bbb".into(), None)]);
     }
 

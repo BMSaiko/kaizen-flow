@@ -352,7 +352,7 @@ mod tests {
     }
 
     #[test]
-    fn bloco_sem_frontmatter_ou_por_fechar() {
+    fn block_without_frontmatter_or_to_close() {
         assert_eq!(bloco("# so corpo\n"), "");
         assert!(campos("# so corpo\n").is_empty());
         assert_eq!(bloco("---\nslug: x\nmodo: auto\n"), "");
@@ -369,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn comando_campos_bloco_seccao() {
+    fn command_fields_block_section() {
         let d = std::env::temp_dir().join(format!("kf-engine-leitura-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("sp.md");
@@ -393,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn rewrite_preserva_eol_e_erros() {
+    fn rewrite_preserves_eol_and_errors() {
         let c = json!({"a": "9"});
         let o = rewrite_fields(
             b"---\r\na: 1\r\nb: 2\r\n---\r\ncorpo\r\n",

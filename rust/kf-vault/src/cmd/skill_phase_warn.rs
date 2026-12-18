@@ -6,13 +6,11 @@ use std::io::{Read, Write};
 
 const MARKERS: [&str; 2] = ["sp_journal.py", "sp-journal"];
 
-fn fase_do_comando(cmd: &str) -> Option<&'static str> {
-    MARKERS
-        .iter()
-        .find_map(|marker| fase_do_marcador(cmd, marker))
+fn command_phase(cmd: &str) -> Option<&'static str> {
+    MARKERS.iter().find_map(|marker| marker_phase(cmd, marker))
 }
 
-fn fase_do_marcador(cmd: &str, marker: &str) -> Option<&'static str> {
+fn marker_phase(cmd: &str, marker: &str) -> Option<&'static str> {
     let mut de = 0;
     while let Some(i) = cmd[de..].find(marker) {
         let i = de + i;
@@ -26,7 +24,7 @@ fn fase_do_marcador(cmd: &str, marker: &str) -> Option<&'static str> {
         if cmd[j..].starts_with("inicio") && fronteira(cmd, j, j + 6) {
             let linha = &cmd[j..];
             let linha = linha.split('\n').next().unwrap_or(linha);
-            if let Some(f) = fase_depois_de(linha, "--fase") {
+            if let Some(f) = phase_after(linha, "--fase") {
                 return Some(f);
             }
         }
@@ -47,7 +45,7 @@ fn fronteira(s: &str, i: usize, fim: usize) -> bool {
     antes && depois
 }
 
-fn fase_depois_de(linha: &str, flag: &str) -> Option<&'static str> {
+fn phase_after(linha: &str, flag: &str) -> Option<&'static str> {
     let mut de = 0;
     while let Some(i) = linha[de..].find(flag) {
         let i = de + i;
@@ -109,7 +107,7 @@ fn avisar(payload: &Json) -> Option<String> {
         .and_then(|i| i.get("command"))
         .and_then(Json::as_str)
         .unwrap_or("");
-    let fase = fase_do_comando(cmd)?;
+    let fase = command_phase(cmd)?;
     if skill_chamada(transcript, fase) {
         return None;
     }
@@ -145,16 +143,16 @@ pub fn run(_args: &[String]) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::fase_do_comando;
+    use super::command_phase;
 
     #[test]
     fn detects_the_kf_command_and_the_legacy_script() {
         assert_eq!(
-            fase_do_comando("kf sp-journal inicio --slug x --fase dp --passo dp"),
+            command_phase("kf sp-journal inicio --slug x --fase dp --passo dp"),
             Some("dp")
         );
         assert_eq!(
-            fase_do_comando("python -I scripts/sp_journal.py inicio --slug x --fase da --passo da"),
+            command_phase("python -I scripts/sp_journal.py inicio --slug x --fase da --passo da"),
             Some("da")
         );
     }
@@ -162,13 +160,13 @@ mod tests {
     #[test]
     fn ignores_other_phases_and_commands() {
         assert_eq!(
-            fase_do_comando("kf sp-journal inicio --fase gates --passo g"),
+            command_phase("kf sp-journal inicio --fase gates --passo g"),
             None
         );
         assert_eq!(
-            fase_do_comando("kf sp-journal fim --fase dr --passo dr"),
+            command_phase("kf sp-journal fim --fase dr --passo dr"),
             None
         );
-        assert_eq!(fase_do_comando("kf sp-journal-x inicio --fase dr"), None);
+        assert_eq!(command_phase("kf sp-journal-x inicio --fase dr"), None);
     }
 }

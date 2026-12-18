@@ -47,7 +47,7 @@ pub struct Passo {
 /// Backend do spike: chamadas `herdr` capturadas, arranque do servidor e espera (injetável nos testes).
 pub trait SpikeBackend {
     fn herdr(&self, sessao: &str, argv: &[String]) -> Passo;
-    fn servidor_iniciar(&self, sessao: &str) -> Option<Box<dyn Servidor>>;
+    fn start_server(&self, sessao: &str) -> Option<Box<dyn Servidor>>;
     fn esperar(&self, d: Duration);
 }
 
@@ -110,7 +110,7 @@ impl SpikeBackend for BackendReal {
             },
         }
     }
-    fn servidor_iniciar(&self, sessao: &str) -> Option<Box<dyn Servidor>> {
+    fn start_server(&self, sessao: &str) -> Option<Box<dyn Servidor>> {
         let c = Command::new("herdr")
             .args(["--session", sessao, "server"])
             .stdout(Stdio::null())
@@ -210,7 +210,7 @@ fn pane_id(w: &Passo) -> Option<String> {
 pub fn correr<B: SpikeBackend + ?Sized>(b: &B, o: &Opcoes) -> Vec<Passo> {
     let s = o.session.as_str();
     let mut passos: Vec<Passo> = Vec::new();
-    let mut srv = b.servidor_iniciar(s);
+    let mut srv = b.start_server(s);
     for _ in 0..50 {
         let st = b.herdr(s, &["status".into(), "server".into()]);
         if st.rc == 0 {

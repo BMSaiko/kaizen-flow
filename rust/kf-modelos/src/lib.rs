@@ -65,7 +65,7 @@ pub fn cadeia(data: &Value, nome: &str) -> Res<Vec<String>> {
 }
 
 /// Avisos por modelo fora de `aliases` e de `conhecidos`; sem nenhuma das listas não avisa.
-pub(crate) fn avisos_ids(data: &Value) -> Vec<String> {
+pub(crate) fn notice_ids(data: &Value) -> Vec<String> {
     let mut validos: Vec<&str> = data
         .get("aliases")
         .and_then(Value::as_object)
@@ -524,7 +524,7 @@ pub fn all(raiz: &Path) -> Res<Value> {
     };
     let mut out = Map::new();
     out.insert("v".into(), json!(VERSAO));
-    out.insert("avisos_ids".into(), json!(avisos_ids(&data)));
+    out.insert("avisos_ids".into(), json!(notice_ids(&data)));
     out.insert(
         "papel".into(),
         por_nome(&|n| erro_json(papel(&data, n).cloned())),
@@ -684,7 +684,7 @@ fn run_json(args: &[String]) -> (String, String, i32) {
     let cfg = Path::new(cfg);
     let (data, extra) = match load(cfg) {
         Ok(d) => {
-            let a = avisos_ids(&d);
+            let a = notice_ids(&d);
             (d, a)
         }
         Err(e) => return falha(e),
@@ -768,7 +768,7 @@ pub fn local_alias(data: &Value, nome: &str) -> String {
     }
 }
 
-fn free_estado() -> PathBuf {
+fn free_state() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     PathBuf::from(home).join(".local/state/omarchy/agents/usage/openrouter-free.json")
 }
@@ -828,7 +828,7 @@ pub(crate) fn resolve_model(data: &Value, modelo: &str) -> Res<(Vec<String>, Opt
             });
             if livre.unwrap_or(false) {
                 aviso = Some("aviso: modelo free (OpenRouter)".to_string());
-                if let Some(uso) = uso_free(&free_estado()) {
+                if let Some(uso) = uso_free(&free_state()) {
                     if uso >= 0.95 {
                         aviso = Some(format!(
                             "aviso: quota free do OpenRouter a {:.0}% (limite diário perto)",
@@ -899,7 +899,7 @@ pub(crate) fn local_pi_provider(locais: &Value, perfil: &str, servidos: &[String
 
 /// `modelos.local_listar`: aliases que o servidor (OpenAI-compatível) serve; [] se não responde.
 /// Só http (Basalt é LAN); https/erro -> [] como no Python.
-pub(crate) fn local_listar(url: &str) -> Vec<String> {
+pub(crate) fn local_list(url: &str) -> Vec<String> {
     use std::io::{Read, Write};
     use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
     use std::time::{Duration, Instant};
@@ -1214,7 +1214,7 @@ fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, 
         .cloned()
         .unwrap_or_default();
     let servidor = locais.get("servidor").and_then(Value::as_str).unwrap_or("");
-    let servidos = local_listar(servidor);
+    let servidos = local_list(servidor);
     let acao = posicao(rest, 0).unwrap_or("");
     if acao == "status" {
         let cab = if servidos.is_empty() {
@@ -1365,7 +1365,7 @@ fn run_cli(args: &[String]) -> (String, String, i32) {
         Err(e) => return (String::new(), format!("{e}\n"), 2),
     };
     let mut avisos_err = String::new();
-    for a in avisos_ids(&data) {
+    for a in notice_ids(&data) {
         avisos_err.push_str(&format!("{a}\n"));
     }
     let rest = &argv[1..];
@@ -1456,16 +1456,16 @@ mod tests {
             }
         });
         assert_eq!(
-            local_listar(&format!("http://{addr}")),
+            local_list(&format!("http://{addr}")),
             vec!["a".to_string(), "b".to_string()]
         );
         assert_eq!(
-            local_listar(&format!("http://{addr}/")),
+            local_list(&format!("http://{addr}/")),
             vec!["a".to_string(), "b".to_string()]
         );
         // hostname (não IP literal) como o `urlopen` do Python resolve via DNS.
         assert_eq!(
-            local_listar(&format!("http://localhost:{}", addr.port())),
+            local_list(&format!("http://localhost:{}", addr.port())),
             vec!["a".to_string(), "b".to_string()]
         );
     }
@@ -1484,7 +1484,7 @@ mod tests {
             }
         });
         let t0 = std::time::Instant::now();
-        assert!(local_listar(&format!("http://{addr}")).is_empty());
+        assert!(local_list(&format!("http://{addr}")).is_empty());
         assert!(
             t0.elapsed() < std::time::Duration::from_secs(12),
             "sem timeout de 5 s como o Python"
@@ -1522,7 +1522,7 @@ mod tests {
             }
         });
         assert!(
-            local_listar(&format!("http://{addr}")).is_empty(),
+            local_list(&format!("http://{addr}")).is_empty(),
             "estado != 200 -> [] como o urlopen do Python"
         );
     }
@@ -1550,13 +1550,13 @@ mod tests {
             }
         });
         assert_eq!(
-            local_listar(&format!("http://{addr}")),
+            local_list(&format!("http://{addr}")),
             vec!["a".to_string(), "b".to_string()]
         );
     }
 
     #[test]
-    fn local_listar_servidor_lento_termina_no_prazo_total() {
+    fn local_list_slow_server_ends_within_total_deadline() {
         use std::io::Read;
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
@@ -1578,7 +1578,7 @@ mod tests {
             }
         });
         let t0 = std::time::Instant::now();
-        assert!(local_listar(&format!("http://{addr}")).is_empty());
+        assert!(local_list(&format!("http://{addr}")).is_empty());
         assert!(
             t0.elapsed() < std::time::Duration::from_secs(8),
             "prazo total 5 s mesmo com 1 byte a cada 2 s"
@@ -1586,7 +1586,7 @@ mod tests {
     }
 
     #[test]
-    fn load_erros() {
+    fn load_errors() {
         let d = tmp("load");
         std::fs::create_dir_all(&d).unwrap();
         assert!(load(&d.join("x.json"))
@@ -1603,7 +1603,7 @@ mod tests {
     }
 
     #[test]
-    fn cadeia_sem_repetidos_e_papel_invalido() {
+    fn chain_without_duplicates_and_invalid_role() {
         let d = json!({"papeis": {"a": {"model": "m", "fallback": ["x", "m", "x"]}, "b": {}}});
         assert_eq!(cadeia(&d, "a").unwrap(), ["m", "x"]);
         assert_eq!(
@@ -1613,8 +1613,8 @@ mod tests {
     }
 
     #[test]
-    fn avisos_sem_listas_nao_avisa() {
-        assert!(avisos_ids(&json!({"papeis": {"a": {"model": "z"}}})).is_empty());
+    fn notices_without_lists_does_not_warn() {
+        assert!(notice_ids(&json!({"papeis": {"a": {"model": "z"}}})).is_empty());
     }
 
     #[test]

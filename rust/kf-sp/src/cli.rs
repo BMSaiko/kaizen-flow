@@ -17,7 +17,7 @@ fn classe_erro(e: &std::io::Error) -> &'static str {
     }
 }
 
-fn docs_aviso(sp: &Sp) -> Option<String> {
+fn docs_notice(sp: &Sp) -> Option<String> {
     let project = sp.fm.get("project")?;
     let repo = kf_wt::gates_repo::gates_repo(project, "")?;
     let config = kf_config::ler(&repo);
@@ -83,7 +83,7 @@ pub fn sp_validate(args: &[String]) -> (String, String, i32) {
         for w in warnings(&sp) {
             err.push_str(&format!("{nome}: aviso: {w}\n"));
         }
-        if let Some(w) = docs_aviso(&sp) {
+        if let Some(w) = docs_notice(&sp) {
             err.push_str(&format!("{nome}: aviso: {w}\n"));
         }
         if errors.is_empty() {

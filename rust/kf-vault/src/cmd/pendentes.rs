@@ -146,7 +146,7 @@ fn untracked_reports(root: &Path) -> R<Vec<String>> {
     Ok(v)
 }
 
-fn doing_sem_painel(root: &Path, fila: Option<&Path>) -> R<Vec<String>> {
+fn doing_without_panel(root: &Path, fila: Option<&Path>) -> R<Vec<String>> {
     let mut com_painel: HashSet<String> = HashSet::new();
     let base = home_dir();
     let default_fila = base.join(".claude").join("sp-fila-estado.json");
@@ -201,7 +201,7 @@ fn doing_sem_painel(root: &Path, fila: Option<&Path>) -> R<Vec<String>> {
     Ok(out)
 }
 
-fn handoffs_por_consumir(root: &Path) -> R<Vec<String>> {
+fn handoffs_to_consume(root: &Path) -> R<Vec<String>> {
     let pasta = sp_root(root).join("handoffs");
     let mut out = Vec::new();
     if let Ok(rd) = fs::read_dir(&pasta) {
@@ -230,8 +230,8 @@ pub struct Dados {
 fn recolher(root: &Path, fila: Option<&Path>) -> R<Dados> {
     Ok(Dados {
         reports: untracked_reports(root)?,
-        sps: doing_sem_painel(root, fila)?,
-        handoffs: handoffs_por_consumir(root)?,
+        sps: doing_without_panel(root, fila)?,
+        handoffs: handoffs_to_consume(root)?,
     })
 }
 
@@ -252,7 +252,7 @@ fn formatar(dados: &Dados) -> String {
     linhas.join("\n")
 }
 
-fn escrever_handoff(root: &Path, dados: &Dados) -> R<Option<PathBuf>> {
+fn write_handoff(root: &Path, dados: &Dados) -> R<Option<PathBuf>> {
     let texto = formatar(dados);
     if texto.is_empty() {
         return Ok(None);
@@ -588,7 +588,7 @@ fn retomar(
                         sps: Vec::new(),
                         handoffs: Vec::new(),
                     };
-                    let p = escrever_handoff(root, &so)?.ok_or("handoff não escrito")?;
+                    let p = write_handoff(root, &so)?.ok_or("handoff não escrito")?;
                     alvo = p.to_string_lossy().into_owned();
                     r.alvo = alvo.clone();
                 }
@@ -731,7 +731,7 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
         let r = main_root(root.as_deref())?;
         let dados = recolher(&r, None)?;
         if stop {
-            escrever_handoff(&r, &dados)?;
+            write_handoff(&r, &dados)?;
             Ok(None)
         } else {
             Ok(Some(formatar(&dados)))
@@ -822,9 +822,9 @@ mod tests {
     fn doing_sem_painel_exclui_quem_tem_painel() {
         let r = repo("sem-painel");
         let f = fila(&r);
-        assert_eq!(doing_sem_painel(&r, Some(&f)).unwrap(), vec!["b"]);
+        assert_eq!(doing_without_panel(&r, Some(&f)).unwrap(), vec!["b"]);
         assert_eq!(
-            doing_sem_painel(&r, Some(&r.join("nao-existe.json"))).unwrap(),
+            doing_without_panel(&r, Some(&r.join("nao-existe.json"))).unwrap(),
             vec!["a", "b"]
         );
     }
@@ -837,7 +837,7 @@ mod tests {
         fs::write(pasta.join("2026-11-06-1900-x.md"), "h").unwrap();
         fs::write(pasta.join("2026-11-06-1901-pendentes.md"), "h").unwrap();
         assert_eq!(
-            handoffs_por_consumir(&r).unwrap(),
+            handoffs_to_consume(&r).unwrap(),
             vec!["2026-11-06-1900-x.md"]
         );
     }
@@ -847,10 +847,10 @@ mod tests {
         let r = repo("handoff-unico");
         let f = fila(&r);
         let dados = recolher(&r, Some(&f)).unwrap();
-        let p1 = escrever_handoff(&r, &dados).unwrap().unwrap();
+        let p1 = write_handoff(&r, &dados).unwrap().unwrap();
         let txt = fs::read_to_string(&p1).unwrap();
         assert!(txt.contains("rel.md") && txt.contains("- b"));
-        let p2 = escrever_handoff(&r, &dados).unwrap().unwrap();
+        let p2 = write_handoff(&r, &dados).unwrap().unwrap();
         let n = fs::read_dir(p1.parent().unwrap())
             .unwrap()
             .flatten()
@@ -858,7 +858,7 @@ mod tests {
             .count();
         assert_eq!(n, 1);
         assert!(p2.exists());
-        assert!(escrever_handoff(&r, &Dados::default()).unwrap().is_none());
+        assert!(write_handoff(&r, &Dados::default()).unwrap().is_none());
     }
 
     #[test]

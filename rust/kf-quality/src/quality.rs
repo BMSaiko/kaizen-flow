@@ -70,7 +70,7 @@ pub fn ramo_principal(repo: &Path) -> String {
 }
 
 /// `origin/<ramo_principal>` ou `<ramo_principal>` se existirem; senão None.
-pub(crate) fn base_por_defeito(repo: &Path) -> Option<String> {
+pub(crate) fn base_default(repo: &Path) -> Option<String> {
     let ramo = ramo_principal(repo);
     for r in [format!("origin/{ramo}"), ramo] {
         let ok = Command::new("git")
@@ -336,7 +336,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         let p = Path::new(&repo);
         p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
     };
-    let base = base.or_else(|| base_por_defeito(&repo_path));
+    let base = base.or_else(|| base_default(&repo_path));
     executar(
         &run_visivel,
         &repo_path,

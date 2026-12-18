@@ -38,7 +38,7 @@ fn py_count(scripts: &Path) -> usize {
 fn rust_migracao_politica_zero_no_repo_real() {
     let (doc, scripts) = exige_repo!();
     let doc = std::fs::read_to_string(&doc).expect("ler doc");
-    let erros = verificar(&ler_tabela(&doc), &scripts);
+    let erros = verificar(&read_table(&doc), &scripts);
     if py_count(&scripts) > 0 {
         assert!(
             erros.iter().any(|e| e.contains("política zero .py")),
@@ -57,7 +57,7 @@ fn rust_migracao_portado_coerente() {
         eprintln!("skip: python_portado.txt ausente (removido na vaga python-zero)");
         return;
     };
-    let erros = verificar_portado(&read_list_ord(&portado), &ler_tabela(&doc), &scripts);
+    let erros = verify_ported(&read_list_ord(&portado), &read_table(&doc), &scripts);
     assert!(erros.is_empty(), "{erros:?}");
 }
 
@@ -65,7 +65,7 @@ fn rust_migracao_portado_coerente() {
 fn rust_migracao_todos_os_testes_py_estao_no_mapa() {
     let (doc, scripts) = exige_repo!();
     let doc = std::fs::read_to_string(&doc).expect("ler doc");
-    let erros = verificar_mapa(&mapa_testes(&doc), &scripts);
+    let erros = verify_map(&test_map(&doc), &scripts);
     assert!(erros.is_empty(), "{erros:?}");
 }
 
@@ -73,7 +73,7 @@ fn rust_migracao_todos_os_testes_py_estao_no_mapa() {
 fn rust_migracao_rust_congelado_no_repo_passa_sha() {
     let (doc, scripts) = exige_repo!();
     let doc = std::fs::read_to_string(&doc).expect("ler doc");
-    let tabela = ler_tabela(&doc);
+    let tabela = read_table(&doc);
     let rust: Vec<String> = tabela
         .iter()
         .filter(|(_, (e, _))| e == "rust")
@@ -97,7 +97,7 @@ fn rust_migracao_rust_congelado_no_repo_passa_sha() {
 fn rust_migracao_mapa_cobre_todos_os_estados_conhecidos() {
     let (doc, _) = exige_repo!();
     let doc = std::fs::read_to_string(&doc).expect("ler doc");
-    let mapa = mapa_testes(&doc);
+    let mapa = test_map(&doc);
     assert!(mapa.len() >= 41, "mapa com {} entradas (< 41)", mapa.len());
     assert!(mapa.contains("test_rust_migracao.py"));
     assert!(mapa.contains("test_parity.py"));

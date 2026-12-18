@@ -86,7 +86,7 @@ fn bloco(texto: &str) -> &str {
     resto.find("\n---").map_or("", |i| &resto[..i])
 }
 
-fn provas_e_gates(sp: &str) -> Vec<String> {
+fn proofs_and_gates(sp: &str) -> Vec<String> {
     let mut linhas = Vec::new();
     let rx = Regex::new(r"[\w./\\-]*proofs[/\\][\w./\-]+").unwrap();
     let caminhos: BTreeSet<&str> = rx.find_iter(sp).map(|m| m.as_str()).collect();
@@ -222,7 +222,7 @@ fn lista(d: &Value, chave: &str) -> Vec<String> {
 }
 
 /// «Como validar», «Como reverter» e as imagens do pacote `provas.json` (vazio sem pacote).
-pub fn bloco_provas(pasta: &str, url_base: &str) -> Result<String, String> {
+pub fn proofs_block(pasta: &str, url_base: &str) -> Result<String, String> {
     let f = Path::new(pasta).join("provas.json");
     if !f.is_file() {
         return Ok(String::new());
@@ -302,7 +302,7 @@ pub fn corpo(
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "Nada em aberto.".into());
     let mut partes = vec![seccao(sp, &["Prova de done", "Prova"])];
-    partes.extend(provas_e_gates(sp));
+    partes.extend(proofs_and_gates(sp));
     partes.push(docs.to_string());
     if let Some(a) = auditoria {
         let a = strip(a);
@@ -343,7 +343,7 @@ pub fn corpo(
     let visuais = if pacote.is_empty() {
         String::new()
     } else {
-        bloco_provas(pacote, url_base)?
+        proofs_block(pacote, url_base)?
     };
     tpl = if tpl.contains("{provas_visuais}") {
         tpl.replace("{provas_visuais}", &visuais)
@@ -595,7 +595,7 @@ mod tests {
             "{}\n",
             SP.replace("slug: demo", "slug: demo\ngates:\n  - cmd: python -I x.py")
         ) + "Ver proofs/a.txt\n";
-        let l = provas_e_gates(&sp);
+        let l = proofs_and_gates(&sp);
         assert_eq!(l, ["Provas: `proofs/a.txt`", "Gates: `python -I x.py`"]);
     }
 }

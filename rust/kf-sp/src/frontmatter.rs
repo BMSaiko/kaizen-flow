@@ -259,13 +259,13 @@ mod tests {
     }
 
     #[test]
-    fn campo_em_falta_e_campo_vazio() {
+    fn missing_field_and_empty_field() {
         let fm = parse("---\na:\nb: x\n---\n").unwrap();
         assert!(fm.contem("a") && !fm.tem("a") && fm.tem("b") && !fm.contem("c"));
     }
 
     #[test]
-    fn cardinal_so_conta_com_espaco_antes() {
+    fn cardinal_only_counts_with_space_before() {
         let fm = parse("---\na: at#las\nb: x   # c\nc: #so\n---\n").unwrap();
         assert_eq!(
             (fm.texto("a"), fm.texto("b"), fm.texto("c")),
@@ -274,13 +274,13 @@ mod tests {
     }
 
     #[test]
-    fn frontmatter_por_fechar_le_ate_ao_fim() {
+    fn frontmatter_to_close_reads_to_end() {
         let fm = parse("---\na: 1\nb: 2\n").unwrap();
         assert_eq!((fm.texto("a"), fm.texto("b")), ("1", "2"));
     }
 
     #[test]
-    fn yaml_citar_e_desasparar_round_trip() {
+    fn yaml_quote_and_unquote_round_trip() {
         for v in [
             "cargo test",
             "cargo test: fast",
@@ -310,7 +310,7 @@ mod tests {
     }
 
     #[test]
-    fn desasparar_citacao_com_comentario_e_espacos() {
+    fn unquote_citation_with_comment_and_spaces() {
         assert_eq!(desasparar("'cargo test # fast'"), "cargo test # fast");
         assert_eq!(desasparar("'a' # comentario"), "a");
         assert_eq!(desasparar("\"a\\\"b\""), "a\"b");
@@ -324,7 +324,7 @@ mod tests {
     }
 
     #[test]
-    fn listas_de_depends_on() {
+    fn depends_on_lists() {
         assert_eq!(parse_list(Some("[a, b ,,c]")), vec!["a", "b", "c"]);
         assert_eq!(parse_list(Some("a, b")), vec!["a", "b"]);
         assert!(parse_list(Some("[]")).is_empty());

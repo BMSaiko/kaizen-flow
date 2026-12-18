@@ -10,7 +10,7 @@ use std::path::Path;
 pub const ESTADOS: [&str; 3] = ["python", "em-migração", "rust"];
 
 /// Linhas `| script | estado | sha256 | nota |` -> {script: (estado, sha256)}.
-pub fn ler_tabela(texto: &str) -> BTreeMap<String, (String, String)> {
+pub fn read_table(texto: &str) -> BTreeMap<String, (String, String)> {
     let mut tabela = BTreeMap::new();
     for linha in texto.lines() {
         if !linha.starts_with('|') {
@@ -75,7 +75,7 @@ pub fn verificar(tabela: &BTreeMap<String, (String, String)>, scripts_dir: &Path
 }
 
 /// Só sai do link para o vault o que existe em core/scripts e está marcado `rust` na tabela.
-pub fn verificar_portado(
+pub fn verify_ported(
     nomes: &[String],
     tabela: &BTreeMap<String, (String, String)>,
     scripts_dir: &Path,
@@ -105,7 +105,7 @@ pub fn verificar_portado(
 }
 
 /// Nomes `test_*.py` da secção «Testes Python → Rust» do doc (lista `- \`test_x.py\` ...`).
-pub fn mapa_testes(texto: &str) -> BTreeSet<String> {
+pub fn test_map(texto: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut na_seccao = false;
     for linha in texto.lines() {
@@ -130,7 +130,7 @@ pub fn mapa_testes(texto: &str) -> BTreeSet<String> {
 }
 
 /// Todo o `test_*.py` de core/scripts tem de existir no mapa «Testes Python → Rust».
-pub fn verificar_mapa(mapa: &BTreeSet<String>, scripts_dir: &Path) -> Vec<String> {
+pub fn verify_map(mapa: &BTreeSet<String>, scripts_dir: &Path) -> Vec<String> {
     let mut erros: Vec<String> = Vec::new();
     if let Ok(rd) = std::fs::read_dir(scripts_dir) {
         let mut nomes: Vec<String> = rd
@@ -214,7 +214,7 @@ mod testes {
     #[test]
     fn ler_tabela_ignora_linhas_sem_py() {
         let doc = "| script | estado | sha256 | nota |\n|---|---|---|---|\n| `a.py` | rust | abc | ok |\ntexto livre\n";
-        let tabela = ler_tabela(doc);
+        let tabela = read_table(doc);
         assert_eq!(
             tabela.get("a.py").map(|(e, s)| (e.as_str(), s.as_str())),
             Some(("rust", "abc"))
@@ -226,7 +226,7 @@ mod testes {
     fn mapa_testes_le_so_a_seccao() {
         let doc =
             "## Testes Python → Rust\n- `test_a.py` (2) — coberto.\n## Fora\n- `test_b.py` (1)\n";
-        assert_eq!(mapa_testes(doc), BTreeSet::from(["test_a.py".to_string()]));
+        assert_eq!(test_map(doc), BTreeSet::from(["test_a.py".to_string()]));
     }
 
     #[test]
@@ -234,7 +234,7 @@ mod testes {
         let dir = tmp("test_a.py", "x = 1\n");
         fs::write(dir.path().join("test_b.py"), "x = 1\n").unwrap();
         let mapa = BTreeSet::from(["test_a.py".to_string()]);
-        let erros = verificar_mapa(&mapa, dir.path());
+        let erros = verify_map(&mapa, dir.path());
         assert_eq!(
             erros,
             vec!["test_b.py: fora do mapa «Testes Python → Rust»".to_string()]
@@ -246,7 +246,7 @@ mod testes {
         let dir = tmp("a.py", "x = 1\n");
         let tabela = BTreeMap::new();
         let nomes = vec!["a.py".to_string(), "a.py".to_string()];
-        let erros = verificar_portado(&nomes, &tabela, dir.path());
+        let erros = verify_ported(&nomes, &tabela, dir.path());
         assert!(erros.iter().any(|e| e.contains("entrada repetida")));
         assert!(erros
             .iter()

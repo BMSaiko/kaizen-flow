@@ -157,7 +157,7 @@ fn hoje() -> String {
 
 fn ontem(today: &str) -> R<String> {
     let (ano, mes, dia) = parse_data(today).ok_or(format!("data inválida: {today}"))?;
-    let dias = tempo::data_para_dias(ano, mes, dia) - 1;
+    let dias = tempo::data_for_days(ano, mes, dia) - 1;
     let (a, m, d) = tempo::data_de_dias(dias);
     Ok(format!("{a:04}-{m:02}-{d:02}"))
 }
@@ -242,7 +242,7 @@ fn completar_ontem(
     Ok(new.len())
 }
 
-fn commit_notas(repo: &Path, today: &str) -> R<String> {
+fn commit_notes(repo: &Path, today: &str) -> R<String> {
     let exe = kf_bin();
     let cmd = vec![
         exe,
@@ -346,7 +346,7 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
         &|| current_branch(&repo),
         &run_hidden,
         &|t| completar_ontem(&repo, t, &|d| commits(&repo, d), &|d| daily_path(&repo, d)),
-        Some(&|t| commit_notas(&repo, t)),
+        Some(&|t| commit_notes(&repo, t)),
     );
     (String::new(), String::new(), rc)
 }
@@ -634,15 +634,15 @@ mod tests {
     #[test]
     fn data_para_dias_ida_e_volta() {
         assert_eq!(
-            tempo::data_de_dias(tempo::data_para_dias(2026, 11, 3)),
+            tempo::data_de_dias(tempo::data_for_days(2026, 11, 3)),
             (2026, 11, 3)
         );
         assert_eq!(
-            tempo::data_de_dias(tempo::data_para_dias(2026, 3, 1) - 1),
+            tempo::data_de_dias(tempo::data_for_days(2026, 3, 1) - 1),
             (2026, 2, 28)
         );
         assert_eq!(
-            tempo::data_de_dias(tempo::data_para_dias(2024, 3, 1) - 1),
+            tempo::data_de_dias(tempo::data_for_days(2024, 3, 1) - 1),
             (2024, 2, 29)
         );
     }

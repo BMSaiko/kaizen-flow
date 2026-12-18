@@ -74,7 +74,7 @@ pub fn limites(texto: &str) -> (u64, Vec<String>) {
 }
 
 /// `true` = parar (`gate-falha` em `parar_se` e tentativas >= máximo).
-pub fn deve_parar(texto: &str, tentativas: i64) -> bool {
+pub fn should_stop(texto: &str, tentativas: i64) -> bool {
     let (maximo, parar) = limites(texto);
     parar.iter().any(|p| p == "gate-falha") && tentativas >= 0 && tentativas as u64 >= maximo
 }
@@ -164,7 +164,7 @@ pub fn run(argv: &[String]) -> (String, i32) {
             return (String::new(), 1);
         }
     };
-    if !deve_parar(&texto, a.tentativas) {
+    if !should_stop(&texto, a.tentativas) {
         return (
             format!("tentar de novo (tentativa {})\n", a.tentativas + 1),
             0,
@@ -213,9 +213,9 @@ mod tests {
 
     #[test]
     fn decide_parar_so_com_gate_falha_e_limite() {
-        assert!(!deve_parar(&sp("perfil: normal\n"), 1));
-        assert!(deve_parar(&sp("perfil: normal\n"), 2));
-        assert!(!deve_parar(&sp("parar_se: [custo]\n"), 99));
+        assert!(!should_stop(&sp("perfil: normal\n"), 1));
+        assert!(should_stop(&sp("perfil: normal\n"), 2));
+        assert!(!should_stop(&sp("parar_se: [custo]\n"), 99));
     }
 
     #[test]

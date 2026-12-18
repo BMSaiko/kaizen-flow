@@ -218,7 +218,7 @@ pub fn clear_state(slug: &str, roots: &[&Path]) -> Vec<String> {
     let mut seen: Vec<PathBuf> = Vec::new();
     let mut gone: Vec<String> = Vec::new();
     for r in roots {
-        let base = kf_disco::estado_dir(r);
+        let base = kf_disco::state_dir(r);
         if seen.contains(&base) {
             continue;
         }
@@ -443,7 +443,7 @@ fn run_fast(dir: &Path) -> (i32, String) {
     }
 }
 
-fn ler_sp(path: &Path) -> Result<String, String> {
+fn read_sp(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("falha ao ler SP {}: {e}", path.display()))
 }
 
@@ -454,7 +454,7 @@ fn verify(
     waiver: Option<&str>,
     dir: &Path,
 ) -> Result<Vec<String>, (i32, Vec<String>)> {
-    let text = ler_sp(&sp.path).map_err(|e| (2, vec![e]))?;
+    let text = read_sp(&sp.path).map_err(|e| (2, vec![e]))?;
     let declared = front_value(&text, "repo");
     let gates = in_repo(
         parse_run_gates(&text),
@@ -550,21 +550,21 @@ fn find_sp(slug: &str, project: Option<&str>) -> Result<Sp, String> {
     }
 }
 
-fn fases_em_falta(
+fn missing_phases(
     sp: &Sp,
     root: &Path,
     commit_dir: &Path,
     slug: &str,
 ) -> Result<Vec<String>, String> {
-    let michi = kf_sp::phases::michi_de_texto(&ler_sp(&sp.path)?);
-    let journals = kf_sp::phases::journals_para(root, Some(commit_dir), slug);
+    let michi = kf_sp::phases::michi_de_texto(&read_sp(&sp.path)?);
+    let journals = kf_sp::phases::journals_for(root, Some(commit_dir), slug);
     Ok(if journals.is_empty() {
         kf_sp::phases::required_for(&michi)
             .into_iter()
             .map(String::from)
             .collect()
     } else {
-        kf_sp::phases::missing_em_journals(&journals, &michi)
+        kf_sp::phases::missing_in_journals(&journals, &michi)
     })
 }
 
@@ -575,7 +575,7 @@ pub fn faltas_texto(text: &str, waived: bool) -> Vec<String> {
     }
     if let Ok(fm) = kf_sp::frontmatter::parse(text) {
         out.extend(
-            kf_sp::schema::erros_novo(&fm, text)
+            kf_sp::schema::errors_new(&fm, text)
                 .into_iter()
                 .filter(|e| e.contains("Decisões"))
                 .map(|e| format!("FALTA: {e}")),
@@ -598,12 +598,12 @@ pub fn preflight(
     }
     let mut out = Vec::new();
     if !sem_fases {
-        let falta = fases_em_falta(&sp, root, commit_dir, &sp.slug)?;
+        let falta = missing_phases(&sp, root, commit_dir, &sp.slug)?;
         if !falta.is_empty() {
             out.push(format!("FALTA: fases {}", falta.join(", ")));
         }
     }
-    out.extend(faltas_texto(&ler_sp(&sp.path)?, waived));
+    out.extend(faltas_texto(&read_sp(&sp.path)?, waived));
     Ok(out)
 }
 
@@ -636,7 +636,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
     }
     let slug = sp.slug.clone();
     if !o.sem_fases {
-        let falta = fases_em_falta(&sp, root, &o.commit_dir, &slug)?;
+        let falta = missing_phases(&sp, root, &o.commit_dir, &slug)?;
         if !falta.is_empty() {
             return Ok((
                 1,
@@ -649,7 +649,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
             ));
         }
     }
-    let early = faltas_texto(&ler_sp(&sp.path)?, o.waiver.is_some());
+    let early = faltas_texto(&read_sp(&sp.path)?, o.waiver.is_some());
     if !early.is_empty() {
         let mut lines = early;
         lines.push(format!(
@@ -857,7 +857,7 @@ mod tests {
         let f = dir.path().join("sp.md");
         std::fs::write(&f, "---\nslug: s\nmichi_modelo: simples\n---\n").unwrap();
         std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
-        let e = ler_sp(&f).unwrap_err();
+        let e = read_sp(&f).unwrap_err();
         assert!(e.contains("sp.md"), "erro nomeia o ficheiro: {e}");
         std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
     }

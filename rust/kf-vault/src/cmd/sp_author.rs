@@ -244,7 +244,7 @@ pub fn lancar(
     pane_launch::launch(&req, backend, io)
 }
 
-pub fn ler_manifesto(path: &Path) -> ARes<Vec<(String, String)>> {
+pub fn read_manifest(path: &Path) -> ARes<Vec<(String, String)>> {
     let texto = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut pares = Vec::new();
     for (i, crua) in texto.lines().enumerate() {
@@ -543,7 +543,7 @@ fn run_inner(
         return Ok(0);
     }
     if let Some(m) = &a.lote {
-        let pares = ler_manifesto(Path::new(m))?;
+        let pares = read_manifest(Path::new(m))?;
         if a.dry_run {
             for (i, (sp, _)) in pares.iter().enumerate() {
                 out(format!("{}. {}", i + 1, titulo(&slug_of(Path::new(sp)))));

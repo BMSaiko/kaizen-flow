@@ -191,7 +191,7 @@ fn sps(root: &Path) -> HashMap<String, String> {
     out
 }
 
-fn estado_na_worktree(wt: &Path, slug: &str) -> Option<String> {
+fn state_in_worktree(wt: &Path, slug: &str) -> Option<String> {
     let spec = format!(":(glob)**/sp/*/{slug}-*.md");
     let (_, out) = git_ok(
         wt,
@@ -248,7 +248,7 @@ fn worktree_linha(
         None
     };
     if estado.is_none() && !slug.is_empty() {
-        estado = estado_na_worktree(Path::new(&r.path), &slug);
+        estado = state_in_worktree(Path::new(&r.path), &slug);
     }
     let mk = |classe: &str, acao: &str, motivo: String| Linha {
         slug: name.clone(),

@@ -204,7 +204,7 @@ fn bloco_provas_has_validate_revert_and_images() {
         r#"{"experimentar":["kf run"],"reverter":["kf undo"],"imagens":[{"ficheiro":"d.svg","legenda":"l","tipo":"diagrama"}]}"#,
     )
     .unwrap();
-    let out = kf_pr::bloco_provas(
+    let out = kf_pr::proofs_block(
         &t.path().to_string_lossy(),
         "https://github.com/o/r/blob/abc123",
     )

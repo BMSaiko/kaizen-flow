@@ -65,7 +65,7 @@ pub(crate) fn obter<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
         .map(|_| no)
 }
 
-pub(crate) fn obter_grupo<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
+pub(crate) fn get_group<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
     let mut no = raiz;
     for parte in caminho.split('.') {
         no = no.as_object()?.get(parte)?;
@@ -333,7 +333,7 @@ fn valida_contraste(raiz: &Value) -> Vec<String> {
 }
 
 fn valores(raiz: &Value, prefixo: &str) -> Vec<(String, Value)> {
-    let Some(base) = obter_grupo(raiz, prefixo) else {
+    let Some(base) = get_group(raiz, prefixo) else {
         return Vec::new();
     };
     let pre: Vec<String> = prefixo.split('.').map(String::from).collect();

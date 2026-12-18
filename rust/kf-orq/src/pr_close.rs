@@ -36,7 +36,7 @@ fn lista(v: &Value, k: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn prova_fases(
+fn phase_proofs(
     perfil: &Value,
     auditoria: Option<&str>,
     review: Option<&str>,
@@ -156,7 +156,7 @@ pub(crate) fn fechar(
                 ef.bloquear,
             );
         }
-        if let Some(m) = prova_fases(&perfil, o.auditoria, o.review) {
+        if let Some(m) = phase_proofs(&perfil, o.auditoria, o.review) {
             bloq(ef, m);
             return (11, format!("{m}; sem merge"));
         }
@@ -191,7 +191,7 @@ fn gates_nativos(repo: &str, cfg: &Map<String, Value>) -> Option<String> {
         .map(|g| g.cmd)
 }
 
-fn raiz_sp() -> PathBuf {
+fn sp_root() -> PathBuf {
     std::env::var("SP_FILA_ROOT")
         .ok()
         .filter(|s| !s.is_empty())
@@ -241,7 +241,7 @@ fn bloquear_nativo(slug: &str, motivo: &str) {
         return;
     }
     let aviso = |e: &str| eprintln!("aviso: bloqueado não registado ({e})");
-    let Some(p) = procurar_sp(&raiz_sp(), slug) else {
+    let Some(p) = procurar_sp(&sp_root(), slug) else {
         aviso(&format!("slug desconhecido: {slug}"));
         return;
     };
@@ -672,18 +672,18 @@ mod tests {
         let pent = d.join("p.txt");
         let rev = d.join("r.json");
         let both = perfil(&["auditar", "review"]);
-        assert!(prova_fases(&both, None, None)
+        assert!(phase_proofs(&both, None, None)
             .unwrap()
             .starts_with("auditar"));
         std::fs::write(&pent, "sem achados\n").unwrap();
         std::fs::write(&rev, r#"{"veredicto": "CORRIGIR"}"#).unwrap();
         let (p, r) = (pent.to_str(), rev.to_str());
-        assert!(prova_fases(&both, p, r).unwrap().starts_with("review"));
+        assert!(phase_proofs(&both, p, r).unwrap().starts_with("review"));
         std::fs::write(&rev, r#"{"veredicto": "APROVADO"}"#).unwrap();
-        assert_eq!(prova_fases(&both, p, r), None);
-        assert_eq!(prova_fases(&perfil(&[]), None, None), None);
+        assert_eq!(phase_proofs(&both, p, r), None);
+        assert_eq!(phase_proofs(&perfil(&[]), None, None), None);
         std::fs::write(&pent, "com achados\n").unwrap();
-        assert!(prova_fases(&both, p, r).unwrap().starts_with("auditar"));
+        assert!(phase_proofs(&both, p, r).unwrap().starts_with("auditar"));
     }
 
     #[test]

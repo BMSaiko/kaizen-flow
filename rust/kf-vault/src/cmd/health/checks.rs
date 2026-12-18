@@ -269,7 +269,7 @@ fn frontmatter(caminho: &Path) -> Option<Value> {
     v["valor"].as_object().cloned().map(Value::Object)
 }
 
-fn sps_parados(raiz: &Path, dias: i64) -> R<Res> {
+fn stopped_sps(raiz: &Path, dias: i64) -> R<Res> {
     let hoje = tempo::agora().div_euclid(86_400);
     let mut parados = Vec::new();
     for sp in sps_rows(raiz) {
@@ -362,7 +362,7 @@ pub(super) fn verificar(raiz: &Path, dias: i64) -> Vec<Res> {
         passo("contexto", contexto(raiz)),
         passo("guard", guard(raiz)),
         passo("links", links(raiz)),
-        passo("sps_parados", sps_parados(raiz, dias)),
+        passo("sps_parados", stopped_sps(raiz, dias)),
         passo("worktrees", worktrees(raiz, dias)),
         passo("sem_teste", sem_teste(&sd)),
         passo("hooks_rc", hooks_rc(raiz)),
@@ -556,7 +556,7 @@ mod tests {
                 ("feito", "Done", 40),
             ],
         );
-        let r = sps_parados(v.path(), 7).unwrap();
+        let r = stopped_sps(v.path(), 7).unwrap();
         assert_eq!(r.nivel, "aviso");
         assert_eq!(r.detalhe, vec!["velho: Doing há 30 dias".to_string()]);
     }
@@ -608,7 +608,7 @@ mod tests {
                 "".into(),
             ),
         ]);
-        assert_eq!(sps_parados(v.path(), 7).unwrap().nivel, "ok");
+        assert_eq!(stopped_sps(v.path(), 7).unwrap().nivel, "ok");
     }
 
     fn vault_com_partidos(v: &Path) -> Vec<links_check::Partido> {

@@ -62,7 +62,7 @@ pub fn current_phase(cwd: &Path) -> Option<(String, PathBuf)> {
     let root = repo_root(cwd)?;
     let prefix = branch_of(root)?;
     let mut phases = Vec::new();
-    let entries: Vec<_> = kf_disco::estado_dirs(root)
+    let entries: Vec<_> = kf_disco::state_dirs(root)
         .iter()
         .filter_map(|d| std::fs::read_dir(d).ok())
         .flatten()

@@ -48,7 +48,7 @@ pub fn data(epoch: i64) -> (i64, i64, i64) {
 }
 
 /// Dias desde 1970-01-01 para `(ano, mês, dia)` (algoritmo de H. Hinnant, inverso).
-pub(crate) fn data_para_dias(ano: i64, mes: i64, dia: i64) -> i64 {
+pub(crate) fn data_for_days(ano: i64, mes: i64, dia: i64) -> i64 {
     let y = if mes <= 2 { ano - 1 } else { ano };
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;

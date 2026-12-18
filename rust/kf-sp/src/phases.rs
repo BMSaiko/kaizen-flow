@@ -51,7 +51,7 @@ pub(crate) fn normalise_phase(phase: &str) -> String {
     }
 }
 
-pub(crate) fn michi_do_sp(slug: &str) -> String {
+pub(crate) fn sp_michi(slug: &str) -> String {
     let sps = crate::sp_resolve::central_sps();
     let sp = sps.iter().find(|s| s.slug == slug);
     match sp {
@@ -116,7 +116,7 @@ fn satisfied(events: &[Event]) -> HashSet<String> {
     done.difference(&open).cloned().collect()
 }
 
-pub fn journals_para(root: &Path, extra: Option<&Path>, slug: &str) -> Vec<PathBuf> {
+pub fn journals_for(root: &Path, extra: Option<&Path>, slug: &str) -> Vec<PathBuf> {
     let mut roots = vec![root.to_path_buf()];
     if let Some(e) = extra {
         if !roots.contains(&e.to_path_buf()) {
@@ -148,7 +148,7 @@ fn eventos_de_journal(journal: &Path) -> Vec<Event> {
 }
 
 pub(crate) fn missing_em_journal(journal: &Path, michi: &str) -> Vec<String> {
-    missing_em_journals(&[journal.to_path_buf()], michi)
+    missing_in_journals(&[journal.to_path_buf()], michi)
 }
 
 fn eventos_cronologicos(journals: &[PathBuf]) -> Vec<Event> {
@@ -161,7 +161,7 @@ fn eventos_cronologicos(journals: &[PathBuf]) -> Vec<Event> {
     events
 }
 
-pub fn missing_em_journals(journals: &[PathBuf], michi: &str) -> Vec<String> {
+pub fn missing_in_journals(journals: &[PathBuf], michi: &str) -> Vec<String> {
     let events = eventos_cronologicos(journals);
     let done = satisfied(&events);
     required_for(michi)
@@ -184,7 +184,7 @@ pub fn order_error(
 ) -> Option<String> {
     let fase = fase.to_lowercase();
     let idx = CANONICAL.iter().position(|p| *p == fase)?;
-    let events = eventos_cronologicos(&journals_para(root, extra, slug));
+    let events = eventos_cronologicos(&journals_for(root, extra, slug));
     let done = satisfied(&events);
     let falta = required_for(michi).into_iter().find(|p| {
         CANONICAL
@@ -242,13 +242,13 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         .get("raiz")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    let michi = michi_do_sp(slug);
+    let michi = sp_michi(slug);
     let req = required_for(&michi);
-    let journals = journals_para(&root, None, slug);
+    let journals = journals_for(&root, None, slug);
     let falta = if journals.is_empty() {
         req.iter().map(|p| p.to_string()).collect()
     } else {
-        missing_em_journals(&journals, &michi)
+        missing_in_journals(&journals, &michi)
     };
     if falta.is_empty() {
         return (

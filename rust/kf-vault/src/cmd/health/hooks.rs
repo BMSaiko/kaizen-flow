@@ -136,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn hooks_rc_sinaliza_hook_novo() {
+    fn hooks_rc_flags_new_hook() {
         let v = vault();
         settings_com(
             v.path(),
@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn hooks_rc_sem_settings_e_ok() {
+    fn hooks_rc_without_settings_is_ok() {
         let v = vault();
         assert_eq!(hooks_rc(v.path()).unwrap().nivel, "ok");
     }

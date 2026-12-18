@@ -57,7 +57,7 @@ fn cmd(valor: &str) -> String {
     strip(strip(valor).trim_matches('`')).to_string()
 }
 
-fn erros_frontmatter(texto: &str) -> Vec<String> {
+fn errors_frontmatter(texto: &str) -> Vec<String> {
     let Some(fm) = re(r"(?s)\A---\n(.*?)\n---\n").captures(texto) else {
         return vec!["frontmatter em falta".to_string()];
     };
@@ -68,7 +68,7 @@ fn erros_frontmatter(texto: &str) -> Vec<String> {
         .collect()
 }
 
-fn erros_fase(n: i64, corpo: &str) -> Vec<String> {
+fn errors_phase(n: i64, corpo: &str) -> Vec<String> {
     let mut erros = Vec::new();
     for nome in FIELDS {
         match campo(corpo, nome) {
@@ -87,24 +87,24 @@ fn erros_fase(n: i64, corpo: &str) -> Vec<String> {
 
 /// Erros do plano, pela mesma ordem e texto do `.py`.
 pub fn validate(texto: &str) -> Vec<String> {
-    let mut erros = erros_frontmatter(texto);
+    let mut erros = errors_frontmatter(texto);
     let fs = fases(texto);
     if !(2..=7).contains(&fs.len()) {
         erros.push(format!("{} fases (esperado 2-7)", fs.len()));
     }
     for (n, corpo) in &fs {
-        erros.extend(erros_fase(*n, corpo));
+        erros.extend(errors_phase(*n, corpo));
     }
     for sec in ["Risks", "Out of Scope"] {
         if !re(&format!(r"(?m)^## {sec}\s*$")).is_match(texto) {
             erros.push(format!("falta a secção {sec}"));
         }
     }
-    erros.extend(erros_cortes(texto));
+    erros.extend(errors_cutouts(texto));
     erros
 }
 
-fn erros_cortes(texto: &str) -> Vec<String> {
+fn errors_cutouts(texto: &str) -> Vec<String> {
     let Some(inicio) = re(r"(?m)^## Cortes\s*$").find(texto) else {
         return vec!["falta a secção Cortes".to_string()];
     };
