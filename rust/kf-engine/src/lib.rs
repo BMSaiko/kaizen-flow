@@ -146,7 +146,7 @@ pub fn parse_list(valor: Option<&str>) -> Vec<String> {
         .collect()
 }
 
-pub fn parse_permitir(valor: Option<&str>) -> Vec<String> {
+pub(crate) fn parse_permitir(valor: Option<&str>) -> Vec<String> {
     valor
         .unwrap_or("")
         .split(';')

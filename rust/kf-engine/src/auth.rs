@@ -22,7 +22,7 @@ pub fn current_branch(repo: &Path) -> String {
         .unwrap_or_default()
 }
 
-pub fn authorizations(
+pub(crate) fn authorizations(
     fm: &Map<String, Value>,
     repo: Option<&Path>,
     branch: Option<&str>,
@@ -49,7 +49,7 @@ pub fn authorizations(
         .collect()
 }
 
-pub fn needs_question(
+pub(crate) fn needs_question(
     fm: &Map<String, Value>,
     action: &str,
     repo: Option<&Path>,
@@ -126,7 +126,7 @@ mod tests {
 
     mod tempdir {
         use std::path::{Path, PathBuf};
-        pub struct Dir(PathBuf);
+        pub(crate) struct Dir(PathBuf);
         impl Dir {
             pub fn new() -> Self {
                 let p = std::env::temp_dir().join(format!(
