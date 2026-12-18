@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -230,16 +228,6 @@ pub fn log(skill: &str, line: &str, base: Option<&Path>, now: i64) -> Result<(),
     fs::write(path, text).map_err(|e| e.to_string())
 }
 
-pub fn read_log(skill: &str, base: Option<&Path>) -> Vec<String> {
-    fs::read_to_string(
-        loops::base_dir(base)
-            .join("logs")
-            .join(format!("{skill}.log")),
-    )
-    .map(|t| t.lines().map(String::from).collect())
-    .unwrap_or_default()
-}
-
 fn read_attempts(path: &Path) -> Vec<(String, Json)> {
     match fs::read_to_string(path)
         .ok()
@@ -266,18 +254,6 @@ pub fn attempt(skill: &str, key: &str, base: Option<&Path>) -> Result<i64, Strin
     }
     fs::write(path, json::dumps(&Json::Obj(data), false)).map_err(|e| e.to_string())?;
     Ok(current)
-}
-
-pub fn attempts_exhausted(skill: &str, key: &str, base: Option<&Path>) -> bool {
-    let path = loops::base_dir(base)
-        .join("tentativas")
-        .join(format!("{skill}.json"));
-    read_attempts(&path)
-        .iter()
-        .find(|(k, _)| k == key)
-        .and_then(|(_, v)| v.as_i64())
-        .unwrap_or(0)
-        > ATTEMPT_CEILING
 }
 
 fn lock_path(repo: &str, base: Option<&Path>) -> Result<PathBuf, String> {
@@ -557,10 +533,7 @@ mod tests {
         for n in 1..=5 {
             assert_eq!(attempt("ronda", "k", Some(&d)).unwrap(), n);
         }
-        assert!(!attempts_exhausted("ronda", "k", Some(&d)));
         assert_eq!(attempt("ronda", "k", Some(&d)).unwrap(), 6);
-        assert!(attempts_exhausted("ronda", "k", Some(&d)));
-        assert!(!attempts_exhausted("ronda", "other", Some(&d)));
     }
 
     #[test]
@@ -581,7 +554,9 @@ mod tests {
         let d = temp("log");
         log("ronda", "um", Some(&d), 0).unwrap();
         log("ronda", "dois", Some(&d), 0).unwrap();
-        let lines = read_log("ronda", Some(&d));
+        let path = loops::base_dir(Some(&d)).join("logs").join("ronda.log");
+        let text = fs::read_to_string(path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2);
         assert!(lines[0].ends_with(" um") && lines[1].ends_with(" dois"));
     }

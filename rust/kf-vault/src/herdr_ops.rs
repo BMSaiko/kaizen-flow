@@ -1,12 +1,9 @@
-#![allow(dead_code)]
 use std::path::Path;
 use std::time::Duration;
 
 use serde_json::Value;
 
 use kf_orq::proc;
-
-pub const STATES: [&str; 5] = ["idle", "working", "blocked", "done", "unknown"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HerdrError {
@@ -320,116 +317,9 @@ impl<'a> HerdrOps<'a> {
         res.get("root_pane").and_then(|p| s(p, "pane_id"))
     }
 
-    pub fn run_in(&self, pane: &str, cmd: &[String]) -> Result<(), String> {
-        self.out(&strs(&[
-            "pane",
-            "run",
-            pane,
-            &format!("exec {}", shell_join(cmd)),
-        ]))
-        .map(|_| ())
-    }
-
     pub fn launch_agent(&self, pane: &str, cwd: &str, cmd: &[String]) -> Result<(), String> {
         let line = format!("cd {} && command {}", shell_quote(cwd), shell_join(cmd));
         self.out(&strs(&["pane", "run", pane, &line])).map(|_| ())
-    }
-
-    pub fn rename(&self, pane: &str, text: &str) {
-        let _ = self.call(&strs(&["pane", "rename", pane, text]));
-    }
-
-    pub fn rename_agent(&self, pane: &str, name: &str) {
-        let _ = self.call(&strs(&["agent", "rename", pane, name]));
-    }
-
-    pub fn metadata(&self, pane: &str, source: &str, title: &str) {
-        let _ = self.call(&strs(&[
-            "pane",
-            "report-metadata",
-            "--source",
-            source,
-            "--title",
-            title,
-            pane,
-        ]));
-    }
-
-    pub fn workspace_of_pane(&self, pane: &str) -> Option<String> {
-        self.panes()
-            .iter()
-            .find(|p| p.get("pane_id").and_then(Value::as_str) == Some(pane))
-            .and_then(|p| s(p, "workspace_id"))
-    }
-
-    pub fn workspace_metadata(&self, workspace: &str, source: &str, text: &str) {
-        let token = format!("fila={text}");
-        let _ = self.call(&strs(&[
-            "workspace",
-            "report-metadata",
-            "--source",
-            source,
-            "--token",
-            &token,
-            workspace,
-        ]));
-    }
-
-    pub fn focus_tab(&self, tab: &str) {
-        let _ = self.call(&strs(&["tab", "focus", tab]));
-    }
-
-    pub fn close(&self, pane: &str) {
-        let _ = self.call(&strs(&["pane", "close", pane]));
-    }
-
-    pub fn screen(&self, pane: &str) -> String {
-        self.call(&strs(&["pane", "read", pane, "--source", "visible"]))
-            .map(|o| o.stdout)
-            .unwrap_or_default()
-    }
-
-    pub fn agents(&self) -> Vec<(String, Value)> {
-        self.json(&strs(&["agent", "list"]))
-            .get("agents")
-            .and_then(Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .filter_map(|x| s(x, "pane_id").map(|id| (id, x.clone())))
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    pub fn status(&self, pane: &str) -> String {
-        self.agents()
-            .into_iter()
-            .find(|(id, _)| id == pane)
-            .and_then(|(_, a)| s(&a, "agent_status"))
-            .unwrap_or_else(|| "unknown".to_string())
-    }
-
-    pub fn wait(
-        &self,
-        target: &str,
-        until: &[&str],
-        timeout_ms: Option<u64>,
-    ) -> Result<Value, HerdrError> {
-        let mut argv = strs(&["agent", "wait", target]);
-        for u in until {
-            argv.push("--until".to_string());
-            argv.push(u.to_string());
-        }
-        if let Some(t) = timeout_ms.filter(|t| *t > 0) {
-            argv.push("--timeout".to_string());
-            argv.push(t.to_string());
-        }
-        Ok(self
-            .json_strict(&argv)?
-            .get("agent")
-            .cloned()
-            .filter(|a| !a.is_null())
-            .unwrap_or_else(|| Value::Object(Default::default())))
     }
 
     pub fn prompt(
@@ -686,18 +576,13 @@ mod tests {
             last(&f).last().unwrap(),
             "cd /work/wt && command claude --model haiku"
         );
-        assert_eq!(o.status(&p), "idle");
+        let st = f.st.borrow();
+        let ag = st.agents.iter().find(|a| a["pane_id"] == p).unwrap();
+        assert_eq!(ag["agent_status"], "idle");
     }
 
     #[test]
-    fn status_unknown_without_agent() {
-        let f = FakeHerdr::new("idle");
-        let ex = |a: &[String]| f.exec(a);
-        assert_eq!(HerdrOps::new(&ex).status("w9:p9"), "unknown");
-    }
-
-    #[test]
-    fn prompt_and_wait() {
+    fn prompt_with_wait() {
         let f = FakeHerdr::new("idle");
         let ex = |a: &[String]| f.exec(a);
         let o = HerdrOps::new(&ex);
@@ -706,10 +591,6 @@ mod tests {
         let a = o.prompt(&p, "/michi x", true, &[], Some(1000)).unwrap();
         assert_eq!(a["completion_seq"], 1);
         assert!(last(&f).contains(&"--wait".to_string()));
-        let w = o.wait(&p, &["idle", "done"], Some(5)).unwrap();
-        assert_eq!(w["agent_status"], "idle");
-        let l = last(&f);
-        assert_eq!(&l[l.len() - 4..], ["--until", "done", "--timeout", "5"]);
     }
 
     #[test]
@@ -731,42 +612,6 @@ mod tests {
             .prompt("w1:p1", "x", false, &[], None)
             .unwrap_err();
         assert_eq!(e.bare_code(), "agent_not_found");
-    }
-
-    #[test]
-    fn rename_metadata_close() {
-        let f = FakeHerdr::new("idle");
-        let ex = |a: &[String]| f.exec(a);
-        let o = HerdrOps::new(&ex);
-        let p = o.new_pane("/w", None, 2, false, None).unwrap();
-        o.launch_agent(&p, "/w", &strs(&["claude"])).unwrap();
-        o.rename_agent(&p, "sp1");
-        let ag = o.agents();
-        assert_eq!(ag.iter().find(|(id, _)| id == &p).unwrap().1["name"], "sp1");
-        o.metadata(&p, "kf", "SP x");
-        o.close(&p);
-        assert!(o.agents().iter().all(|(id, _)| id != &p));
-        assert!(o.panes().iter().all(|x| x["pane_id"] != p.as_str()));
-    }
-
-    #[test]
-    fn workspace_metadata_and_workspace_of_pane() {
-        let f = FakeHerdr::new("idle");
-        let ex = |a: &[String]| f.exec(a);
-        let o = HerdrOps::new(&ex);
-        o.workspace_metadata("w1", "sp-fila", "fila 1/3 · 2 vagas");
-        let want = strs(&[
-            "herdr",
-            "workspace",
-            "report-metadata",
-            "--source",
-            "sp-fila",
-            "--token",
-            "fila=fila 1/3 · 2 vagas",
-            "w1",
-        ]);
-        assert!(f.st.borrow().calls.contains(&want));
-        assert_eq!(o.workspace_of_pane("nao-existe"), None);
     }
 
     #[test]
