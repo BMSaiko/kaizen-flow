@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Json {
+pub(crate) enum Json {
     Null,
     Bool(bool),
     Int(i64),
@@ -45,7 +45,7 @@ impl Json {
     }
 
     /// `d[chave]` como lista; `None` se não é lista.
-    pub fn as_arr(&self) -> Option<&[Json]> {
+    pub(crate) fn as_arr(&self) -> Option<&[Json]> {
         match self {
             Json::Arr(v) => Some(v),
             _ => None,
@@ -53,7 +53,7 @@ impl Json {
     }
 
     /// `isinstance(d, dict)`.
-    pub fn e_obj(&self) -> bool {
+    pub(crate) fn e_obj(&self) -> bool {
         matches!(self, Json::Obj(_))
     }
 }

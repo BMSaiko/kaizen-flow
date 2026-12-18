@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use crate::json::{self, Json};
 
 /// `Path(base or os.environ.get("SB_LOOPS_DIR") or Path.home()/".claude"/"loops")`.
-pub fn base_dir(base: Option<&Path>) -> PathBuf {
+pub(crate) fn base_dir(base: Option<&Path>) -> PathBuf {
     if let Some(b) = base {
         return PathBuf::from(b);
     }
@@ -30,7 +30,7 @@ pub fn nome_valido(skill: &str) -> bool {
 }
 
 /// `get_estado`: estado ativo (Json) ou `None` se não existe, está corrompido ou o `fim` já passou.
-pub fn get_estado(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
+pub(crate) fn get_estado(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
     let path = base_dir(base).join(format!("{skill}.json"));
     let texto = std::fs::read_to_string(path).ok()?;
     let dados = json::parse(&texto).ok()?;
@@ -73,7 +73,7 @@ pub fn session_id() -> Option<String> {
         .find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
 }
 
-pub fn ownerless(dados: &Json) -> bool {
+pub(crate) fn ownerless(dados: &Json) -> bool {
     let sem_sessao = dados
         .get("sessao")
         .and_then(Json::as_str)

@@ -38,6 +38,6 @@ pub fn posicionais(args: &[String]) -> Vec<String> {
 }
 
 /// `str.isdigit()` do Python (ASCII, como nos scripts).
-pub fn e_inteiro(s: &str) -> bool {
+pub(crate) fn e_inteiro(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }

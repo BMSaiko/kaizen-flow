@@ -33,7 +33,7 @@ pub trait Sys {
     }
 }
 
-pub struct RealSys;
+pub(crate) struct RealSys;
 
 impl Sys for RealSys {
     fn run(&self, argv: &[String], timeout_s: u64) -> Result<RunOut, RunErr> {
@@ -161,7 +161,7 @@ pub fn run_cli(sys: &dyn Sys, args: &[&str]) -> Res<String> {
     }
 }
 
-pub fn list_panes(sys: &dyn Sys) -> Res<Vec<Value>> {
+pub(crate) fn list_panes(sys: &dyn Sys) -> Res<Vec<Value>> {
     let out = run_cli(sys, &["list", "--format", "json"])?;
     let data: Value =
         serde_json::from_str(&out).map_err(|e| format!("output de list não é JSON válido: {e}"))?;
@@ -546,7 +546,7 @@ fn cfg_dir(sys: &dyn Sys) -> String {
     }
 }
 
-pub fn config_errors(sys: &dyn Sys, config_file: &str) -> Res<Vec<String>> {
+pub(crate) fn config_errors(sys: &dyn Sys, config_file: &str) -> Res<Vec<String>> {
     if !Path::new(config_file).is_file() {
         return Ok(vec![format!("config não existe: {config_file}")]);
     }
@@ -612,7 +612,7 @@ fn files_of(root: &str) -> BTreeSet<String> {
 
 pub type Diff = (Vec<String>, Vec<String>, Vec<String>);
 
-pub fn files_diff(src: &str, dst: &str) -> Diff {
+pub(crate) fn files_diff(src: &str, dst: &str) -> Diff {
     let a = files_of(src);
     let b = files_of(dst);
     let dif = a
@@ -630,7 +630,7 @@ pub fn files_diff(src: &str, dst: &str) -> Diff {
     )
 }
 
-pub fn sync_copy(src: &str, dst: &str) -> Res<Vec<String>> {
+pub(crate) fn sync_copy(src: &str, dst: &str) -> Res<Vec<String>> {
     let (so_src, _, dif) = files_diff(src, dst);
     let mut copiados: Vec<String> = so_src.into_iter().chain(dif).collect();
     copiados.sort();
@@ -663,13 +663,13 @@ fn git(sys: &dyn Sys, repo: &str, args: &[&str]) -> Res<String> {
     }
 }
 
-pub struct GitState {
+pub(crate) struct GitState {
     pub sujos: Vec<String>,
     pub frente: i64,
     pub atras: i64,
 }
 
-pub fn git_state(sys: &dyn Sys, repo: &str) -> Res<GitState> {
+pub(crate) fn git_state(sys: &dyn Sys, repo: &str) -> Res<GitState> {
     let sujos: Vec<String> = git(sys, repo, &["status", "--porcelain"])?
         .lines()
         .filter(|l| !l.trim().is_empty())
@@ -857,7 +857,7 @@ struct LayoutPane {
     split: Option<Split>,
 }
 
-pub struct Layout {
+pub(crate) struct Layout {
     titulo: String,
     descricao: String,
     janela_nova: bool,
@@ -944,7 +944,7 @@ fn validate_split(split: Option<&Value>, vistos: &[String], onde: &str) -> Res<O
     Ok(Some(Split { de, dir, percent }))
 }
 
-pub fn validate_layout(data: &Value, nome: &str) -> Res<Layout> {
+pub(crate) fn validate_layout(data: &Value, nome: &str) -> Res<Layout> {
     let Some(obj) = data.as_object() else {
         return Err(format!("{nome}: o layout tem de ser um objeto JSON"));
     };

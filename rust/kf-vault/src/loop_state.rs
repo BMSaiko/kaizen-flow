@@ -11,7 +11,7 @@ pub const ATTEMPT_CEILING: i64 = 5;
 
 pub type Filter<'a> = Option<Option<&'a str>>;
 
-pub fn local_clock(epoch: i64) -> String {
+pub(crate) fn local_clock(epoch: i64) -> String {
     Command::new("date")
         .args(["-d", &format!("@{epoch}"), "+%H:%M"])
         .output()
@@ -65,7 +65,7 @@ fn state_path(skill: &str, base: Option<&Path>) -> Result<PathBuf, String> {
     Ok(loops::base_dir(base).join(format!("{skill}.json")))
 }
 
-pub fn parse_end(text: &str, now: i64, tz: Option<&str>) -> Result<i64, String> {
+pub(crate) fn parse_end(text: &str, now: i64, tz: Option<&str>) -> Result<i64, String> {
     let original = text.to_lowercase();
     let mut t = text.trim().to_lowercase();
     let prefix = Regex::new(r"^at[eé]\s+[aà]s\s+").unwrap();
@@ -134,7 +134,7 @@ fn truthy(v: &Json) -> bool {
     }
 }
 
-pub fn set_state(
+pub(crate) fn set_state(
     skill: &str,
     end: i64,
     base: Option<&Path>,
@@ -162,11 +162,11 @@ pub fn set_state(
     Ok(data)
 }
 
-pub fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
+pub(crate) fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Json> {
     loops::get_estado(skill, base, now)
 }
 
-pub fn env_owner() -> Vec<(&'static str, Json)> {
+pub(crate) fn env_owner() -> Vec<(&'static str, Json)> {
     let session = loops::session_id();
     let pid = std::env::var("CLAUDE_PID")
         .ok()
@@ -238,7 +238,7 @@ fn read_attempts(path: &Path) -> Vec<(String, Json)> {
     }
 }
 
-pub fn attempt(skill: &str, key: &str, base: Option<&Path>) -> Result<i64, String> {
+pub(crate) fn attempt(skill: &str, key: &str, base: Option<&Path>) -> Result<i64, String> {
     state_path(skill, base)?;
     let path = sub_dir("tentativas", base)?.join(format!("{skill}.json"));
     let mut data = read_attempts(&path);
@@ -329,7 +329,7 @@ fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64) -> bool {
     true
 }
 
-pub fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
+pub(crate) fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
     let path = lock_path(repo, base).ok()?;
     let owner = fs::read_to_string(path).ok()?.trim().to_string();
     (!owner.is_empty()).then_some(owner)
@@ -353,7 +353,7 @@ fn text_of(v: Option<&Json>) -> String {
     }
 }
 
-pub fn handoff_block(base: Option<&Path>, now: i64, filter: Filter) -> String {
+pub(crate) fn handoff_block(base: Option<&Path>, now: i64, filter: Filter) -> String {
     let filter: Filter = match filter {
         None => {
             let sid = loops::session_id();
@@ -397,7 +397,7 @@ fn handoff_block_for(base: Option<&Path>, now: i64, sid: Option<&str>) -> String
     lines.join("\n")
 }
 
-pub fn resume_order(base: Option<&Path>, now: i64, sid: Option<&str>) -> String {
+pub(crate) fn resume_order(base: Option<&Path>, now: i64, sid: Option<&str>) -> String {
     let states = active(base, now, Some(sid));
     if states.is_empty() {
         return String::new();

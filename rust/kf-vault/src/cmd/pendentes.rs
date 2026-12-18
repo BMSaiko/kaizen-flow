@@ -512,10 +512,11 @@ fn tab_handoff(
     Ok(Some(painel))
 }
 
-pub struct Resumo {
+pub(crate) struct Resumo {
     pub tipo: &'static str,
     pub alvo: String,
     pub ok: bool,
+    #[cfg(test)]
     pub dry_run: bool,
     pub erro: Option<String>,
     pub painel: Option<String>,
@@ -541,6 +542,7 @@ fn retomar(
             tipo: p.tipo,
             alvo: p.alvo.clone(),
             ok: i < maximo,
+            #[cfg(test)]
             dry_run,
             erro: if i < maximo {
                 None

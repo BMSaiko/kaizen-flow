@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 pub const HELP: &str = "kf loop-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D]";
 
-pub fn require_loop(skill: &str, base: Option<&Path>, now: i64) -> Res<Json> {
+pub(crate) fn require_loop(skill: &str, base: Option<&Path>, now: i64) -> Res<Json> {
     loop_state::get_state(skill, base, now).ok_or_else(|| {
         HandoffError(format!(
             "/{skill} não tem loop ativo: loop-handoff é só para skills de loop (usar /handoff)"
@@ -15,7 +15,7 @@ pub fn require_loop(skill: &str, base: Option<&Path>, now: i64) -> Res<Json> {
     })
 }
 
-pub fn resume_prompt(skill: &str, path: &str) -> String {
+pub(crate) fn resume_prompt(skill: &str, path: &str) -> String {
     format!(
         "/{skill} --retoma \"{path}\": corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga), `kf loop-state adotar {skill}` (esta sessão passa a dona) e continua o loop na ação a seguir à última, com as permissões e alvos já definidos, sem grill nem perguntas."
     )
@@ -79,7 +79,7 @@ pub fn launch(
     Ok(())
 }
 
-pub fn send_resume(
+pub(crate) fn send_resume(
     io: &mut dyn Io,
     skill: &str,
     path: &str,

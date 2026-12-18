@@ -62,7 +62,7 @@ impl Outcome {
     }
 }
 
-pub trait Ports: Io {
+pub(crate) trait Ports: Io {
     fn ensure_worktree(&mut self, slug: &str) -> Result<String, String>;
     fn claude_cmd(&mut self, slug: &str) -> Vec<String>;
     fn open_pane(&mut self, backend: &str, cmd: &[String], cwd: &str) -> Result<String, String>;
@@ -81,7 +81,7 @@ fn adiado(slug: &str, max: usize) -> Outcome {
     o
 }
 
-pub fn is_ready(screen: &str) -> bool {
+pub(crate) fn is_ready(screen: &str) -> bool {
     if screen.contains("[Extensions]") || screen.contains("(openrouter)") {
         return true;
     }
@@ -228,7 +228,7 @@ fn spawn_one<P: Ports>(
     Ok(())
 }
 
-pub fn spawn_command<P: Ports>(
+pub(crate) fn spawn_command<P: Ports>(
     p: &mut P,
     slug: &str,
     backend: &str,
@@ -239,7 +239,7 @@ pub fn spawn_command<P: Ports>(
     Ok(res)
 }
 
-pub fn spawn<P: Ports>(
+pub(crate) fn spawn<P: Ports>(
     p: &mut P,
     slugs: &[String],
     backend: &str,
@@ -329,7 +329,7 @@ pub fn report(results: &[Outcome], json_out: bool) -> (String, u8) {
     (lines.join("\n"), rc)
 }
 
-pub fn sp_level(root: &Path, slug: &str) -> Option<String> {
+pub(crate) fn sp_level(root: &Path, slug: &str) -> Option<String> {
     for folder in ["Doing", "TODO"] {
         let pattern = root.join("knowledge/projects");
         let Ok(projects) = std::fs::read_dir(&pattern) else {
@@ -373,7 +373,7 @@ pub fn sp_level(root: &Path, slug: &str) -> Option<String> {
     None
 }
 
-pub struct RealPorts {
+pub(crate) struct RealPorts {
     pub root: std::path::PathBuf,
     pub io: RealIo,
     pub max_panes: usize,
@@ -588,7 +588,7 @@ impl Ports for RealPorts {
     }
 }
 
-pub struct SpawnArgs {
+pub(crate) struct SpawnArgs {
     pub slugs: Vec<String>,
     pub backend: Option<String>,
     pub max: usize,
@@ -597,7 +597,7 @@ pub struct SpawnArgs {
     pub json: bool,
 }
 
-pub fn run(a: &SpawnArgs, root: &Path) -> u8 {
+pub(crate) fn run(a: &SpawnArgs, root: &Path) -> u8 {
     let cfg = kf_config::ler(root);
     let env: HashMap<String, String> = std::env::vars().collect();
     let backend = a.backend.clone().unwrap_or_else(|| {

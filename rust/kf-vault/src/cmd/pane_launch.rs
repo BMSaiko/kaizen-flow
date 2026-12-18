@@ -55,7 +55,7 @@ pub fn origin_of(
     }
 }
 
-pub fn is_dead(backend: &dyn Backend, pane: &str) -> bool {
+pub(crate) fn is_dead(backend: &dyn Backend, pane: &str) -> bool {
     backend.state(pane).is_ok_and(|s| s == "dead")
 }
 

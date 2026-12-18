@@ -201,11 +201,11 @@ fn alvos_do_ficheiro(p: &Path, wikilink: &Regex, codigo: &Regex) -> Option<Vec<S
     )
 }
 
-pub fn links_partidos(raiz: &Path) -> Vec<Partido> {
+pub(crate) fn links_partidos(raiz: &Path) -> Vec<Partido> {
     links_partidos_com_cache(raiz, None)
 }
 
-pub fn links_partidos_com_cache(raiz: &Path, cache_override: Option<&Path>) -> Vec<Partido> {
+pub(crate) fn links_partidos_com_cache(raiz: &Path, cache_override: Option<&Path>) -> Vec<Partido> {
     let wikilink = Regex::new(r"\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|[^\]\n]*)?\]\]").unwrap();
     let codigo = Regex::new(r"(?s)```.*?```|`[^`\n]*`").unwrap();
     let ficheiros = ficheiros_md(raiz);
@@ -369,7 +369,7 @@ fn json_str(s: &str) -> String {
     serde_json::Value::String(s.to_string()).to_string()
 }
 
-pub fn formatar(partidos: &[Partido], json: bool) -> String {
+pub(crate) fn formatar(partidos: &[Partido], json: bool) -> String {
     if json {
         let itens: Vec<String> = partidos
             .iter()

@@ -2,7 +2,7 @@ use serde_json::Value;
 
 pub const PREVIEW_LINES: usize = 30;
 
-pub fn preview(text: &str, max_lines: usize) -> String {
+pub(crate) fn preview(text: &str, max_lines: usize) -> String {
     let mut lines: Vec<&str> = text.lines().collect();
     if lines.first().is_some_and(|l| l.trim() == "---") {
         if let Some(end) = lines.iter().skip(1).position(|l| l.trim() == "---") {
@@ -19,7 +19,7 @@ pub fn preview(text: &str, max_lines: usize) -> String {
     out.join("\n")
 }
 
-pub fn is_yes(answer: &str) -> bool {
+pub(crate) fn is_yes(answer: &str) -> bool {
     matches!(
         answer.trim().to_lowercase().as_str(),
         "s" | "sim" | "y" | "yes"
