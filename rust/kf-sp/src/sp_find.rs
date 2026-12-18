@@ -129,13 +129,13 @@ pub fn collect_with_central(base: &Path) -> Vec<Sp> {
 
 pub fn locate(root: &Path, r: &str) -> Located {
     let sps = collect_with_central(root);
-    let slug = crate::sp_resumo::normalize_ref(&sps, r);
+    let slug = crate::sp_summary::normalize_ref(&sps, r);
     Located { sps, slug }
 }
 
 pub(crate) fn locate_central(r: &str) -> Located {
     let sps = crate::sp_resolve::central_sps();
-    let slug = crate::sp_resumo::normalize_ref(&sps, r);
+    let slug = crate::sp_summary::normalize_ref(&sps, r);
     Located { sps, slug }
 }
 

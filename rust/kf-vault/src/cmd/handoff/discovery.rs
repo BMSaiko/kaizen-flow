@@ -208,7 +208,7 @@ pub(crate) fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) ->
             .to_string_lossy()
             .to_string()
     });
-    let epoch = crate::tempo::agora();
+    let epoch = crate::time::agora();
     write(handoffs, &body, &slug, &stamp(epoch), "", now_epoch())
 }
 

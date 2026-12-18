@@ -24,7 +24,7 @@ pub mod michi_handoff_auto;
 pub mod notes_hook;
 pub mod notices_hook;
 pub mod pane_launch;
-pub mod pendentes;
+pub mod pending;
 pub mod phase_guard;
 pub mod selog_clean;
 pub mod setup_git_author;
@@ -62,7 +62,7 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "loop-state" => loop_state::run(args),
         "michi-handoff-auto" => michi_handoff_auto::run(args),
         "notes-hook" => notes_hook::run(args),
-        "pendentes" => pendentes::run(args),
+        "pendentes" => pending::run(args),
         "phase-guard" => phase_guard::run(args),
         "sp-close-guard" => sp_close_guard::run(args),
         "loop-handoff" => loop_handoff::run(args),

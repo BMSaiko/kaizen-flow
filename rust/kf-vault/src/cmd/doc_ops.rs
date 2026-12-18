@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::root::{full, vault_root};
-use crate::tempo;
+use crate::time;
 
 pub const TYPES: &[&str] = &["dr", "dp"];
 pub const ORDER: &[&str] = &["Doing", "TODO", "Done"];
@@ -103,7 +103,7 @@ pub fn collect(
 pub fn listar(root: &Path, kind: &str, include_done: bool) -> u8 {
     println!("# Estado Slug (idade)");
     for (i, (_, slug, status, rel)) in collect(root, kind, include_done).iter().enumerate() {
-        let dias = tempo::dias_desde(mtime(&full(root, rel)));
+        let dias = time::dias_desde(mtime(&full(root, rel)));
         println!("{} {status} {slug} ({dias}d)", i + 1);
     }
     0
@@ -228,7 +228,7 @@ pub fn move_doc(root: &Path, kind: &str, slug: &str, dest: &str) -> Result<Strin
     let raiz_doc = &src_rel[..src_rel.len() - nome.len() - 1 - atual.len() - 1];
     let dst_rel = format!("{raiz_doc}/{target}/{nome}");
     let dst = full(root, &dst_rel);
-    let updated = tempo::iso_z(tempo::agora());
+    let updated = time::iso_z(time::agora());
     let raw = std::fs::read(&src).map_err(|e| e.to_string())?;
     let new_raw = rewrite(&raw, target, &updated)?;
     relocate(&src, &dst)?;

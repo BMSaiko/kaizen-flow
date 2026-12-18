@@ -781,7 +781,7 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         eprintln!("aviso: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir");
     }
     let root = explicit.unwrap_or_else(|| sp_root_of(&repo));
-    let slug = kf_sp::sp_resumo::normalize_ref(&kf_sp::sp_resolve::central_sps(), &raw);
+    let slug = kf_sp::sp_summary::normalize_ref(&kf_sp::sp_resolve::central_sps(), &raw);
     let o = Opts {
         project: a.get("project").map(str::to_string),
         next: a.flag("next"),

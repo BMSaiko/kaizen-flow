@@ -130,7 +130,7 @@ fn execute(a: Args) -> Res<()> {
         if has_verify_block(&body) {
             validate_v2(&body)?;
         }
-        let epoch = crate::tempo::agora();
+        let epoch = crate::time::agora();
         let loops = loop_state::handoff_block(None, epoch, None);
         let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
         let path = write(&dir, &body, &a.slug, &stamp(epoch), &loops, now_epoch())?;
@@ -149,8 +149,8 @@ fn execute(a: Args) -> Res<()> {
         return Ok(());
     }
     if let Some(p) = &a.claim {
-        let epoch = crate::tempo::agora();
-        let claimed = claim(Path::new(p), &crate::tempo::iso_z(epoch))?;
+        let epoch = crate::time::agora();
+        let claimed = claim(Path::new(p), &crate::time::iso_z(epoch))?;
         println!("{}", claimed.display());
         return Ok(());
     }

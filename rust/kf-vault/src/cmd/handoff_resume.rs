@@ -81,7 +81,7 @@ pub fn hook(
         return String::new();
     }
     let sid = data.get("session_id").and_then(Json::as_str);
-    let now_i = now.map(|n| n as i64).unwrap_or_else(crate::tempo::agora);
+    let now_i = now.map(|n| n as i64).unwrap_or_else(crate::time::agora);
     let order = loop_state::resume_order(loops_base, now_i, sid);
     let ctx = [build_context(&pending(folder, now, MAX_AGE_H)), order]
         .into_iter()

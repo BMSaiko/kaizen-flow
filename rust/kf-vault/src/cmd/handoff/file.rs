@@ -163,11 +163,11 @@ pub fn claim(path: &Path, iso: &str) -> Res<PathBuf> {
 
 pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) -> Res<()> {
     let path = check(path)?;
-    let epoch = crate::tempo::agora();
+    let epoch = crate::time::agora();
     let claimed = if path.to_string_lossy().ends_with(CLAIMED_SUFFIX) {
         path.to_path_buf()
     } else {
-        claim(&path, &crate::tempo::iso_z(epoch))?
+        claim(&path, &crate::time::iso_z(epoch))?
     };
     let bytes = std::fs::read(&claimed).map_err(|e| HandoffError(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|e| HandoffError(e.to_string()))?;
@@ -310,7 +310,7 @@ mod tests {
     #[test]
     fn loops_block_only_for_own_session() {
         let base = dir("loopstate");
-        let now = crate::tempo::agora();
+        let now = crate::time::agora();
         crate::loop_state::set_state(
             "ronda",
             now + 3600,

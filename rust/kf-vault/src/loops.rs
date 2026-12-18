@@ -119,7 +119,7 @@ pub fn ativos(base: Option<&Path>, session_id: Option<&str>) -> Vec<String> {
         if !nome_valido(&nome) {
             continue;
         }
-        if let Some(d) = get_state(&nome, base, crate::tempo::agora()) {
+        if let Some(d) = get_state(&nome, base, crate::time::agora()) {
             if e_dono(&d, session_id, Some(&pids)) {
                 found.push(nome);
             }

@@ -90,7 +90,7 @@ fn ficheiros(base: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn orfaos(base: &Path) -> Vec<String> {
+fn orphans(base: &Path) -> Vec<String> {
     let textos: Vec<(PathBuf, String)> = ficheiros(base)
         .into_iter()
         .map(|f| (f.clone(), fs::read_to_string(&f).unwrap_or_default()))
@@ -132,7 +132,7 @@ fn nenhum_script_orfao() {
     if !scripts.is_dir() {
         return;
     }
-    let lista = orfaos(&base);
+    let lista = orphans(&base);
     assert!(
         lista.is_empty(),
         "scripts sem chamador (ligar a um gatilho ou remover): {}",

@@ -1,5 +1,5 @@
 use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, RealIo, Res, Timing};
-use crate::modelos;
+use crate::models;
 use crate::root;
 use kf_config as config;
 use kf_orq::sp_progress;
@@ -25,9 +25,9 @@ pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static 
 }
 
 fn level_model_at(path: &Path, level: &str) -> Res<String> {
-    let data = modelos::load(path)
+    let data = models::load(path)
         .map_err(|_| HandoffError("--nivel exige .claude/modelos.json".into()))?;
-    let (model, _, warn) = modelos::michi(&data, level).map_err(HandoffError)?;
+    let (model, _, warn) = models::michi(&data, level).map_err(HandoffError)?;
     if warn
         .as_deref()
         .is_some_and(|w| w.starts_with("aviso: nível michi"))
@@ -38,7 +38,7 @@ fn level_model_at(path: &Path, level: &str) -> Res<String> {
 }
 
 pub(crate) fn resume_commands(harness: &str, sp: &str, level: Option<&str>) -> Res<Vec<String>> {
-    resume_commands_at(&modelos::default_path(), harness, sp, level)
+    resume_commands_at(&models::default_path(), harness, sp, level)
 }
 
 fn resume_commands_at(

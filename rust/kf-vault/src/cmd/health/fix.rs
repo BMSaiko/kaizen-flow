@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 use std::time::UNIX_EPOCH;
 
 use crate::cmd::wt_curator::{self, Linha};
-use crate::tempo;
+use crate::time;
 
 use super::checks::{links_partidos, verificar};
 use super::report::linha;
@@ -145,7 +145,7 @@ pub(super) fn hook(repo: &Path, dias: i64) -> (String, i32) {
     }
     let velho = match fs::metadata(&c).and_then(|m| m.modified()) {
         Ok(t) => match t.duration_since(UNIX_EPOCH) {
-            Ok(d) => tempo::agora() - d.as_secs() as i64 > CACHE_TTL,
+            Ok(d) => time::agora() - d.as_secs() as i64 > CACHE_TTL,
             Err(_) => true,
         },
         Err(_) => true,

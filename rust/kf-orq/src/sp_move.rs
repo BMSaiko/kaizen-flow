@@ -604,7 +604,7 @@ fn usage_error(msg: &str) -> (String, String, i32) {
 }
 
 fn normalize(sps: &[Sp], reference: &str) -> String {
-    kf_sp::sp_resumo::normalize_ref(sps, reference)
+    kf_sp::sp_summary::normalize_ref(sps, reference)
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {

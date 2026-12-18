@@ -942,7 +942,7 @@ fn escrever_log(path: &Path, texto: &str, motivo: &str, sinais: Option<&Json>) {
         .unwrap_or(0);
     let linha = format!(
         "{}{} | {}\n",
-        crate::tempo::iso_z(agora as i64),
+        crate::time::iso_z(agora as i64),
         extra,
         ultima_linha(texto).chars().take(200).collect::<String>()
     );

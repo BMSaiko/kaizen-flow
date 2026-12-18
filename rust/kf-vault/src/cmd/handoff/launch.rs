@@ -1,5 +1,5 @@
 use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, Res, Timing};
-use crate::modelos;
+use crate::models;
 use std::collections::HashMap;
 
 pub const PI_ROLE: &str = "michi-exec";
@@ -132,9 +132,9 @@ pub fn dry_run(
 }
 
 pub(super) fn pi_check() -> Res<()> {
-    let data = modelos::load(&modelos::default_path()).map_err(HandoffError)?;
+    let data = models::load(&models::default_path()).map_err(HandoffError)?;
     let env = |k: &str| std::env::var(k).ok();
-    modelos::pi_cmd(&data, PI_ROLE, &env)
+    models::pi_cmd(&data, PI_ROLE, &env)
         .map(|_| ())
         .map_err(HandoffError)
 }

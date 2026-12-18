@@ -2,7 +2,7 @@ use crate::cli;
 use crate::json::{self, Json};
 use crate::loop_state as ls;
 use crate::loops;
-use crate::tempo;
+use crate::time;
 
 const SUBCOMMANDS: [&str; 9] = [
     "set",
@@ -60,7 +60,7 @@ fn run_set(args: &[String]) -> Result<u8, String> {
     let end_text =
         cli::valor(args, "--fim").ok_or("the following arguments are required: --fim")?;
     let tz = cli::valor(args, "--tz");
-    let now = tempo::agora();
+    let now = time::agora();
     let end = ls::parse_end(&end_text, now, tz.as_deref())?;
     let previous = ls::get_state(skill, None, now).unwrap_or(Json::Obj(vec![]));
     let mut owner: Vec<(&str, Json)> = ls::env_owner()
@@ -96,7 +96,7 @@ fn run_set(args: &[String]) -> Result<u8, String> {
 }
 
 fn run_get(skill: &str) -> Result<u8, String> {
-    match ls::get_state(skill, None, tempo::agora()) {
+    match ls::get_state(skill, None, time::agora()) {
         Some(d) => {
             println!("{}", json::dumps(&d, false));
             Ok(0)
@@ -109,7 +109,7 @@ fn run_get(skill: &str) -> Result<u8, String> {
 }
 
 fn run_adopt(skill: &str) -> Result<u8, String> {
-    let Some(d) = ls::get_state(skill, None, tempo::agora()) else {
+    let Some(d) = ls::get_state(skill, None, time::agora()) else {
         eprintln!("sem estado ativo: {skill}");
         return Ok(1);
     };
@@ -161,7 +161,7 @@ fn dispatch(cmd: &str, args: &[String]) -> Result<u8, String> {
         }
         "log" => {
             need(2, "skill, linha")?;
-            ls::log(&pos[0], &pos[1], None, tempo::agora())?;
+            ls::log(&pos[0], &pos[1], None, time::agora())?;
             Ok(0)
         }
         "tentativa" => {
@@ -172,7 +172,7 @@ fn dispatch(cmd: &str, args: &[String]) -> Result<u8, String> {
         }
         "lock" => {
             need(2, "skill, repo")?;
-            if !ls::lock(&pos[0], &pos[1], None, tempo::agora())? {
+            if !ls::lock(&pos[0], &pos[1], None, time::agora())? {
                 eprintln!("repo ocupado por outro loop: {}", pos[1]);
                 return Ok(1);
             }
@@ -184,7 +184,7 @@ fn dispatch(cmd: &str, args: &[String]) -> Result<u8, String> {
             Ok(0)
         }
         _ => {
-            for d in ls::active(None, tempo::agora(), None) {
+            for d in ls::active(None, time::agora(), None) {
                 println!("{}", json::dumps(&d, false));
             }
             let _ = loops::base_dir(None);

@@ -279,7 +279,7 @@ fn unlink_linked_dirs(vault: &Path, a: &Alvo) -> std::io::Result<()> {
 }
 
 /// Symlinks para o core que já não apontam para nada nem estão no plano.
-fn orfaos(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
+fn orphans(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
     let core = fs::canonicalize(core).unwrap_or_else(|_| core.to_path_buf());
     let mut out = Vec::new();
     for (_, destino) in &a.pastas {
@@ -340,7 +340,7 @@ pub(crate) fn state_in(core: &Path, vault: &Path, a: &Alvo) -> Vec<(String, &'st
         })
         .collect();
     out.extend(
-        orfaos(vault, &itens, core, a)
+        orphans(vault, &itens, core, a)
             .into_iter()
             .map(|o| (o, "orfao")),
     );
@@ -394,7 +394,7 @@ pub(crate) fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result
         }
         r.alterados.push(i.rel.clone());
     }
-    for o in orfaos(vault, &itens, core, a) {
+    for o in orphans(vault, &itens, core, a) {
         fs::remove_file(vault.join(&o))?;
         r.alterados.push(o);
     }

@@ -1,4 +1,4 @@
-use kf_sp::sp_resumo::run;
+use kf_sp::sp_summary::run;
 use std::path::Path;
 
 const GOAL: &str = "Fazer do nascimento do SP o único portão humano.";

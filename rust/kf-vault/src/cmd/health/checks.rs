@@ -5,7 +5,7 @@ use serde_json::Value;
 use crate::cli;
 use crate::cmd::links_check;
 use crate::cmd::wt_curator::{self, Linha};
-use crate::tempo;
+use crate::time;
 
 use super::hooks::hooks_rc;
 use super::scripts::{scripts_lidos, sem_teste, subprocess_direto};
@@ -270,7 +270,7 @@ fn frontmatter(caminho: &Path) -> Option<Value> {
 }
 
 fn stopped_sps(raiz: &Path, dias: i64) -> R<Res> {
-    let hoje = tempo::agora().div_euclid(86_400);
+    let hoje = time::agora().div_euclid(86_400);
     let mut parados = Vec::new();
     for sp in sps_rows(raiz) {
         if sp.status != "Doing" {
@@ -380,7 +380,7 @@ mod tests {
     use std::process::Command;
 
     fn dia_atras(dias: i64) -> String {
-        tempo::iso_z(tempo::agora() - dias * 86_400)
+        time::iso_z(time::agora() - dias * 86_400)
             .chars()
             .take(10)
             .collect()

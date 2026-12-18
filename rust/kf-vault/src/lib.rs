@@ -3,9 +3,9 @@ pub mod cmd;
 mod json;
 mod loop_state;
 mod loops;
-mod modelos;
+mod models;
 pub mod root;
 mod sp_loop;
-mod tempo;
+mod time;
 
 pub const NAO_PORTADO: u8 = 127;

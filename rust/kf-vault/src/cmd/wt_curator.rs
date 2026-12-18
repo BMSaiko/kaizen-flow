@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use std::time::UNIX_EPOCH;
 
 use crate::cli;
-use crate::tempo;
+use crate::time;
 
 type R<T> = Result<T, String>;
 
@@ -216,7 +216,7 @@ fn idade_dias(repo: &Path, ramo: &str) -> f64 {
     let (_, out) = git_ok(repo, &["log", "-1", "--format=%ct", ramo]);
     let ts = out.trim();
     if cli::e_inteiro(ts) {
-        (tempo::agora() - ts.parse::<i64>().unwrap_or(0)) as f64 / 86400.0
+        (time::agora() - ts.parse::<i64>().unwrap_or(0)) as f64 / 86400.0
     } else {
         0.0
     }
@@ -379,7 +379,7 @@ where
     })
 }
 
-fn orfaos(root: &Path, vistos: &HashSet<String>, sbwt: &HashMap<String, String>) -> R<Vec<Linha>> {
+fn orphans(root: &Path, vistos: &HashSet<String>, sbwt: &HashMap<String, String>) -> R<Vec<Linha>> {
     let ramos: Vec<String> = git(
         root,
         &["branch", "--list", "agent/*", "--format=%(refname:short)"],
@@ -427,7 +427,7 @@ pub(crate) fn inventario(repo: &Path, atual: Option<&Path>, dias: i64) -> R<Vec<
     });
     let vistos: HashSet<String> = linhas.iter().map(|l| l.branch.clone()).collect();
     let mut out = linhas;
-    out.extend(orfaos(&root, &vistos, &sbwt)?);
+    out.extend(orphans(&root, &vistos, &sbwt)?);
     Ok(out)
 }
 
@@ -607,7 +607,7 @@ fn hook(repo: &Path, dias: i64) -> (String, i32) {
     }
     let velho = match std::fs::metadata(&c).and_then(|m| m.modified()) {
         Ok(t) => match t.duration_since(UNIX_EPOCH) {
-            Ok(d) => tempo::agora() - d.as_secs() as i64 > CACHE_TTL,
+            Ok(d) => time::agora() - d.as_secs() as i64 > CACHE_TTL,
             Err(_) => true,
         },
         Err(_) => true,

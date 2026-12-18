@@ -22,7 +22,7 @@ use crate::cmd::handoff_pane::{
 use crate::cmd::handoff_spawn;
 use crate::loop_state;
 use crate::root::vault_root;
-use crate::tempo;
+use crate::time;
 
 type R<T> = Result<T, String>;
 type Runner<'a> = dyn Fn(&[String], &[(String, String)]) -> R<(i32, String, String)> + 'a;
@@ -269,7 +269,7 @@ fn write_handoff(root: &Path, dados: &Dados) -> R<Option<PathBuf>> {
         }
     }
     let corpo = format!("{CORPO}{texto}");
-    let epoch = tempo::agora();
+    let epoch = time::agora();
     let loops = loop_state::handoff_block(None, epoch, None);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
