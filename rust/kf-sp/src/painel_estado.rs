@@ -13,7 +13,7 @@ pub const ACTIVE: [&str; 2] = ["a-correr", "pergunta"];
 pub const MODES: [&str; 2] = ["sequencial", "paralelo"];
 const LOCK_WAIT_S: f64 = 15.0;
 
-pub fn transitions(from: &str) -> &'static [&'static str] {
+pub(crate) fn transitions(from: &str) -> &'static [&'static str] {
     match from {
         "pendente" => &["a-correr", "bloqueado", "falhou"],
         "a-correr" => &["pergunta", "done", "bloqueado", "falhou"],
@@ -54,7 +54,7 @@ fn state_of(sp: &Map<String, Value>) -> String {
         .to_string()
 }
 
-pub fn active_count(root: &Path) -> usize {
+pub(crate) fn active_count(root: &Path) -> usize {
     let mut n = 0;
     for dir in queue_dirs(root) {
         for p in sp_files(&dir) {
@@ -68,7 +68,7 @@ pub fn active_count(root: &Path) -> usize {
     n
 }
 
-pub fn exclusive<T>(
+pub(crate) fn exclusive<T>(
     root_arg: Option<&Path>,
     f: impl FnOnce(&Path) -> Result<T, StateError>,
 ) -> Result<T, StateError> {

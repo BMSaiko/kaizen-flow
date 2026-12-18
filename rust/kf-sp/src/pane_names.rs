@@ -266,7 +266,8 @@ pub fn list(alive: Option<&[String]>, root: Option<&Path>) -> Result<Vec<Value>,
     Ok(names.into_iter().map(|n| data[n].clone()).collect())
 }
 
-pub fn detect_main(
+#[cfg(test)]
+pub(crate) fn detect_main(
     backend: &str,
     alive_cwd: &[(String, String)],
     root: Option<&Path>,
@@ -303,7 +304,8 @@ pub fn detect_main(
     Ok(None)
 }
 
-pub fn pane_of_ref(
+#[cfg(test)]
+pub(crate) fn pane_of_ref(
     reference: &str,
     alive: Option<&[String]>,
     root: Option<&Path>,
@@ -314,7 +316,8 @@ pub fn pane_of_ref(
     })
 }
 
-pub fn name_of_pane(pane: &str, root: Option<&Path>) -> Option<String> {
+#[cfg(test)]
+pub(crate) fn name_of_pane(pane: &str, root: Option<&Path>) -> Option<String> {
     read(root)
         .values()
         .find(|e| str_of(e.get("pane")) == pane)

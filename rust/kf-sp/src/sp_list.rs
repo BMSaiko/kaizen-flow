@@ -848,7 +848,7 @@ fn escolha(v: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> 
 }
 
 /// `kf sp-list ...` → `(stdout, stderr, rc)` com `ctx` explícito.
-pub fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
+pub(crate) fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
     let v = |n: &'static str| Opt {
         nome: n,
         valor: true,

@@ -6,7 +6,7 @@ use std::fmt;
 
 /// O texto não abre com uma cerca `---`.
 #[derive(Debug, PartialEq, Eq)]
-pub struct SemFrontmatter;
+pub(crate) struct SemFrontmatter;
 
 impl fmt::Display for SemFrontmatter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -37,7 +37,7 @@ impl Frontmatter {
     }
 
     /// Campo presente, mesmo vazio (`k in fm`).
-    pub fn contem(&self, chave: &str) -> bool {
+    pub(crate) fn contem(&self, chave: &str) -> bool {
         self.0.contains_key(chave)
     }
 
@@ -48,7 +48,7 @@ impl Frontmatter {
 }
 
 /// Cita um valor YAML quando preciso (aspas simples, `'` duplicada); caso contrário devolve-o tal qual.
-pub fn yaml_citar(v: &str) -> String {
+pub(crate) fn yaml_citar(v: &str) -> String {
     let v = v.trim();
     if precisa_aspas(v) {
         format!("'{}'", v.replace('\'', "''"))
@@ -93,7 +93,7 @@ fn precisa_aspas(v: &str) -> bool {
 }
 
 /// Valor escalar sem aspas nem comentário final: citação `'...'`/`"..."` com escapes (`''`, `\"`, `\\`) ou texto simples (corta comentário ` #...` e aspas nas pontas).
-pub fn desasparar(bruto: &str) -> String {
+pub(crate) fn desasparar(bruto: &str) -> String {
     let v = strip(bruto);
     let mut chars = v.char_indices().peekable();
     match chars.peek().map(|&(_, c)| c) {
@@ -181,7 +181,7 @@ pub fn linhas(texto: &str) -> Vec<&str> {
 }
 
 /// Lê o frontmatter de `texto` (já com newlines universais).
-pub fn parse(texto: &str) -> Result<Frontmatter, SemFrontmatter> {
+pub(crate) fn parse(texto: &str) -> Result<Frontmatter, SemFrontmatter> {
     if splitlines(texto).first().map(|l| strip(l)) != Some("---") {
         return Err(SemFrontmatter);
     }

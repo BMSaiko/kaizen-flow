@@ -286,7 +286,7 @@ pub fn check(
     Ok(())
 }
 
-pub fn check_auth(a: &Auth) -> Res<()> {
+pub(crate) fn check_auth(a: &Auth) -> Res<()> {
     if let Some(m) = &a.merge {
         if m != "auto" && m != "nunca" {
             return Err(format!("merge inválido '{m}' (auto|nunca)"));
@@ -315,7 +315,7 @@ pub fn check_auth(a: &Auth) -> Res<()> {
     Ok(())
 }
 
-pub fn check_perfil(p: &Perfil, gates: &[String]) -> Res<()> {
+pub(crate) fn check_perfil(p: &Perfil, gates: &[String]) -> Res<()> {
     if let Some(v) = &p.perfil {
         if !PERFIS.contains(&v.as_str()) {
             return Err(format!("perfil inválido '{v}' ({})", PERFIS.join("|")));
@@ -356,7 +356,7 @@ pub fn check_perfil(p: &Perfil, gates: &[String]) -> Res<()> {
     Ok(())
 }
 
-pub fn check_escopo(escopo: &[String], fora: &[String]) -> Res<(Vec<String>, Vec<String>)> {
+pub(crate) fn check_escopo(escopo: &[String], fora: &[String]) -> Res<(Vec<String>, Vec<String>)> {
     for g in escopo.iter().chain(fora) {
         let norm = g.replace('\\', "/");
         if g.trim().is_empty() || norm.split('/').any(|p| p == "..") || g.contains([',', '[', ']'])
@@ -371,7 +371,7 @@ pub fn check_escopo(escopo: &[String], fora: &[String]) -> Res<(Vec<String>, Vec
     Ok((t(escopo), t(fora)))
 }
 
-pub fn check_gates(gates: &[String], prova: Option<&str>) -> Res<()> {
+pub(crate) fn check_gates(gates: &[String], prova: Option<&str>) -> Res<()> {
     if gates
         .iter()
         .map(String::as_str)
@@ -398,7 +398,7 @@ pub fn check_gates(gates: &[String], prova: Option<&str>) -> Res<()> {
     }
 }
 
-pub fn check_permitir(permitir: &[String]) -> Res<()> {
+pub(crate) fn check_permitir(permitir: &[String]) -> Res<()> {
     for cmd in permitir {
         if cmd.trim().is_empty() || cmd.contains(['\n', '\r', ';']) {
             return Err(format!(
@@ -810,7 +810,7 @@ fn date_tail(s: &str) -> bool {
     })
 }
 
-pub fn full_slug(project: &str, name: &str, today: NaiveDate) -> String {
+pub(crate) fn full_slug(project: &str, name: &str, today: NaiveDate) -> String {
     if name.is_empty() {
         return String::new();
     }
@@ -989,7 +989,7 @@ fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
-pub fn check_master(project: &str, slug: &str, master_paths: &[String]) -> Res<()> {
+pub(crate) fn check_master(project: &str, slug: &str, master_paths: &[String]) -> Res<()> {
     let pref = format!("/{project}/sp/");
     for p in master_paths {
         let name = p.rsplit('/').next().unwrap_or("");

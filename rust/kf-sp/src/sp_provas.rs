@@ -74,7 +74,7 @@ pub fn forbidden_path(p: &str) -> bool {
     PROIBIDOS.iter().any(|s| name.contains(s))
 }
 
-pub fn package_dir(sp: &Sp) -> PathBuf {
+pub(crate) fn package_dir(sp: &Sp) -> PathBuf {
     sp.path
         .parent()
         .and_then(Path::parent)
@@ -492,7 +492,7 @@ fn frontmatter_block(text: &str) -> String {
         .map_or(String::new(), |i| rest[..i].to_string())
 }
 
-pub fn assemble(
+pub(crate) fn assemble(
     sp: &Sp,
     cwd: Option<&Path>,
     base: Option<&str>,
@@ -662,7 +662,7 @@ fn suffix(name: &str) -> String {
     }
 }
 
-pub fn attach(sp: &Sp, image: &str, kind: &str, caption: &str) -> Result<PathBuf, String> {
+pub(crate) fn attach(sp: &Sp, image: &str, kind: &str, caption: &str) -> Result<PathBuf, String> {
     let src = Path::new(image);
     if forbidden_path(image) {
         return Err(format!("caminho proibido: {}", base_name(image)));

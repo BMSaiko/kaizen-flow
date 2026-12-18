@@ -5,7 +5,7 @@ use crate::pyargs::{parse, py_float, py_int, Opt, AJUDA};
 const ESCALOES: [&str; 3] = ["pequena", "media", "grande"];
 const RISCOS: [&str; 3] = ["baixo", "medio", "alto"];
 
-pub fn classificar(ficheiros: i64, risco: &str, horas: f64) -> &'static str {
+pub(crate) fn classificar(ficheiros: i64, risco: &str, horas: f64) -> &'static str {
     if ficheiros > 15 || horas > 8.0 || (risco == "alto" && ficheiros > 5) {
         "grande"
     } else if ficheiros > 3 || horas > 2.0 || risco == "alto" {

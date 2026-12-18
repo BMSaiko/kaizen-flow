@@ -176,7 +176,7 @@ pub fn py_int(s: &str) -> Option<i64> {
 }
 
 /// `float(s)` do Python (espaços, `_` entre dígitos, `inf`/`nan`).
-pub fn py_float(s: &str) -> Option<f64> {
+pub(crate) fn py_float(s: &str) -> Option<f64> {
     let t = crate::pytext::strip(s);
     if t.starts_with('_')
         || t.ends_with('_')

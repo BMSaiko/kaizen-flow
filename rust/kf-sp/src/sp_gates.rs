@@ -511,7 +511,7 @@ pub fn suggestion(repo: &Path) -> String {
     format!("gates:\n{}", rows.join("\n"))
 }
 
-pub fn suggested_profile(repo: &Path) -> String {
+pub(crate) fn suggested_profile(repo: &Path) -> String {
     let mut blocking = detect_gates(repo);
     if repo.join("quality-baseline.json").exists() && repo.join("rust").join("kf-quality").exists()
     {
@@ -545,7 +545,7 @@ fn browser_available(repo: &str) -> bool {
             .is_dir()
 }
 
-pub fn ui_gates(repo: &str) -> Vec<(String, Mode)> {
+pub(crate) fn ui_gates(repo: &str) -> Vec<(String, Mode)> {
     let kf = std::env::current_exe()
         .map(|p| p.display().to_string())
         .unwrap_or_else(|_| "kf".to_string());
@@ -709,7 +709,7 @@ fn now_stamp() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()
 }
 
-pub fn should_stop(text: &str) -> bool {
+pub(crate) fn should_stop(text: &str) -> bool {
     kf_core::da_stop::deve_parar(text, i64::from(attempts(text)))
 }
 
@@ -717,7 +717,7 @@ fn repo_root() -> PathBuf {
     kf_wt::root::vault_root()
 }
 
-pub fn resolve_sp(arg: &str, _roots: &[PathBuf]) -> Option<PathBuf> {
+pub(crate) fn resolve_sp(arg: &str, _roots: &[PathBuf]) -> Option<PathBuf> {
     let p = Path::new(arg);
     if arg.ends_with(".md") || p.exists() {
         return p.exists().then(|| p.to_path_buf());
@@ -871,7 +871,7 @@ pub fn run(args: &[String]) -> Out {
     run_in(args, &[repo_root()], &cache_file_for(&repo_root()))
 }
 
-pub fn cache_file_for(root: &Path) -> PathBuf {
+pub(crate) fn cache_file_for(root: &Path) -> PathBuf {
     let base = std::env::var_os("XDG_CACHE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)

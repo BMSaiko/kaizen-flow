@@ -59,7 +59,7 @@ impl std::fmt::Display for StateError {
     }
 }
 
-pub enum ReadError {
+pub(crate) enum ReadError {
     NotFound,
     State(StateError),
 }
@@ -70,7 +70,7 @@ impl From<StateError> for ReadError {
     }
 }
 
-pub fn is_final(state: &str) -> bool {
+pub(crate) fn is_final(state: &str) -> bool {
     FINAL.contains(&state)
 }
 
@@ -115,7 +115,7 @@ pub fn name(value: &str, what: &str) -> Result<(), StateError> {
     Ok(())
 }
 
-pub fn name_value(value: &Value, what: &str) -> Result<(), StateError> {
+pub(crate) fn name_value(value: &Value, what: &str) -> Result<(), StateError> {
     match value {
         Value::String(s) => name(s, what),
         other => Err(StateError::new(format!(
@@ -168,7 +168,7 @@ pub fn ts(now: Option<NaiveDateTime>) -> String {
     iso(now.unwrap_or_else(now_local))
 }
 
-pub fn read_json(path: &Path) -> Result<Map<String, Value>, ReadError> {
+pub(crate) fn read_json(path: &Path) -> Result<Map<String, Value>, ReadError> {
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(ReadError::NotFound),
@@ -194,7 +194,7 @@ pub fn read_json(path: &Path) -> Result<Map<String, Value>, ReadError> {
     }
 }
 
-pub fn read_sp(path: &Path) -> Result<Map<String, Value>, ReadError> {
+pub(crate) fn read_sp(path: &Path) -> Result<Map<String, Value>, ReadError> {
     let data = read_json(path)?;
     let ok = data
         .get("estado")
@@ -211,7 +211,7 @@ pub fn read_sp(path: &Path) -> Result<Map<String, Value>, ReadError> {
     Ok(data)
 }
 
-pub fn queue_dirs(root: &Path) -> Vec<PathBuf> {
+pub(crate) fn queue_dirs(root: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(root) else {
         return Vec::new();
     };
@@ -224,7 +224,7 @@ pub fn queue_dirs(root: &Path) -> Vec<PathBuf> {
     dirs
 }
 
-pub fn sp_files(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn sp_files(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -254,7 +254,7 @@ pub fn stem(path: &Path) -> String {
     }
 }
 
-pub fn new_sp(fid: &str, slug: &str, now: Option<NaiveDateTime>) -> Map<String, Value> {
+pub(crate) fn new_sp(fid: &str, slug: &str, now: Option<NaiveDateTime>) -> Map<String, Value> {
     let Value::Object(map) = json!({
         "slug": slug, "fila": fid, "estado": "pendente", "modelo": null, "worktree": null, "pane": null,
         "inicio": null, "fim": null, "msg": null, "atualizado": ts(now), "fase": null, "pergunta": null
@@ -285,7 +285,7 @@ pub fn check_fields(fields: &Fields) -> Result<Fields, StateError> {
     Ok(fields.clone())
 }
 
-pub fn apply_fields(sp: &mut Map<String, Value>, fields: &Fields) {
+pub(crate) fn apply_fields(sp: &mut Map<String, Value>, fields: &Fields) {
     for (k, v) in fields {
         sp.insert(
             k.clone(),
@@ -334,6 +334,6 @@ pub fn find(root: &Path, slug: &str) -> Result<String, StateError> {
     })
 }
 
-pub fn parse_created(raw: &str) -> Option<NaiveDateTime> {
+pub(crate) fn parse_created(raw: &str) -> Option<NaiveDateTime> {
     parse_iso(raw)
 }

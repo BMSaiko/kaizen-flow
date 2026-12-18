@@ -53,7 +53,7 @@ fn collect_done(dir: &Path, in_done: bool, out: &mut HashSet<String>) {
     }
 }
 
-pub fn slugs_in_done(root: &Path) -> HashSet<String> {
+pub(crate) fn slugs_in_done(root: &Path) -> HashSet<String> {
     let mut out = HashSet::new();
     collect_done(&root.join("knowledge").join("projects"), false, &mut out);
     out
@@ -71,7 +71,7 @@ pub fn candidates(root: &Path) -> Vec<String> {
     alive.into_iter().filter(|s| !done.contains(s)).collect()
 }
 
-pub fn events(root: &Path, slug: &str) -> Vec<Event> {
+pub(crate) fn events(root: &Path, slug: &str) -> Vec<Event> {
     let journal = sp_journal::paths(root, slug).1;
     if !journal.exists() {
         return Vec::new();
@@ -80,14 +80,14 @@ pub fn events(root: &Path, slug: &str) -> Vec<Event> {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct OpenStep {
+pub(crate) struct OpenStep {
     pub phase: String,
     pub step: String,
     pub idempotent: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Point {
+pub(crate) struct Point {
     pub slug: String,
     pub last_end: Option<(String, String)>,
     pub open: Vec<OpenStep>,
@@ -108,7 +108,7 @@ fn phase_of(open: &[OpenStep], last: Option<&Event>) -> String {
     }
 }
 
-pub fn resume_point(root: &Path, slug: &str) -> Point {
+pub(crate) fn resume_point(root: &Path, slug: &str) -> Point {
     let all = events(root, slug);
     let last = all.iter().rfind(|e| e.event == "fim");
     let open: Vec<OpenStep> = sp_journal::open_steps(&all)
@@ -140,7 +140,7 @@ fn message(what: &str, why: &str, kept: &str, next: &str, ec: &str) -> String {
         .unwrap_or_else(|_| format!("{ec} O quê: {what}\n  Próximo: {next}"))
 }
 
-pub fn pause(slug: &str, panel_root: Option<&Path>) -> Option<(String, Option<String>)> {
+pub(crate) fn pause(slug: &str, panel_root: Option<&Path>) -> Option<(String, Option<String>)> {
     let queue = pe::find_queue(slug, panel_root).ok()?;
     let sp = pe::read_sp_of(&queue, slug, panel_root).ok()?;
     let reason = sp
@@ -221,7 +221,7 @@ fn busy_message(slug: &str, owner: &Value) -> String {
     )
 }
 
-pub fn valid_slug(slug: &str) -> bool {
+pub(crate) fn valid_slug(slug: &str) -> bool {
     !slug.is_empty()
         && slug != "."
         && slug != ".."
