@@ -566,7 +566,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("ship-testes-guard") => {
-            let (out, err, rc) = kf_quality::ship_testes_guard::run(&args[1..]);
+            let (out, err, rc) = kf_quality::ship_tests_guard::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

@@ -2,8 +2,8 @@
 pub mod auditar;
 pub mod pyjson;
 pub mod quality;
-pub mod rust_migracao;
-pub mod ship_testes_guard;
+pub mod rust_migration;
+pub mod ship_tests_guard;
 use regex::Regex;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};

@@ -1,7 +1,7 @@
 //! Porte 1:1 dos 10 casos de `core/scripts/test_rust_migracao.py` contra o repo real.
 //! O doc só existe no kaizen-flow; fora dele os testes saltam (como o `pytest.skip` do `.py`).
 
-use kf_quality::rust_migracao::*;
+use kf_quality::rust_migration::*;
 use std::path::{Path, PathBuf};
 
 fn repo() -> Option<(PathBuf, PathBuf)> {
