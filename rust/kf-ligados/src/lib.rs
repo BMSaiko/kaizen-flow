@@ -28,7 +28,8 @@ pub fn package() -> PathBuf {
     }
 }
 
-pub fn core_dir(pkg: Option<&Path>) -> Option<PathBuf> {
+#[cfg(test)]
+pub(crate) fn core_dir(pkg: Option<&Path>) -> Option<PathBuf> {
     let base = pkg.map(Path::to_path_buf).unwrap_or_else(package);
     let core = base.join("core").join("scripts");
     core.is_dir().then_some(core)

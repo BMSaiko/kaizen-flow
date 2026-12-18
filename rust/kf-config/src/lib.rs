@@ -87,7 +87,7 @@ fn strip(s: &str) -> &str {
     s.trim()
 }
 
-pub fn user_name(c: &Map<String, Value>) -> String {
+pub(crate) fn user_name(c: &Map<String, Value>) -> String {
     match c.get("userName").and_then(Value::as_str) {
         Some(s) if !strip(s).is_empty() => s.to_string(),
         _ => DEFAULT_USER.to_string(),
