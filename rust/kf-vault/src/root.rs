@@ -12,13 +12,6 @@ pub fn vault_root() -> PathBuf {
     kf_wt::root::vault_root()
 }
 
-/// `Path.read_text(encoding="utf-8")`: UTF-8 com `\r\n` e `\r` convertidos a `\n`.
-pub fn read_text_lf(path: &Path) -> std::io::Result<String> {
-    let raw = std::fs::read(path)?;
-    let s = String::from_utf8_lossy(&raw).into_owned();
-    Ok(s.replace("\r\n", "\n").replace('\r', "\n"))
-}
-
 /// `Path(root).join(rel)` com a raiz `"."` a desaparecer (como no pathlib).
 pub fn full(root: &Path, rel: &str) -> PathBuf {
     if root == Path::new(".") {

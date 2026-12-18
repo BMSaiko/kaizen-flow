@@ -11,7 +11,6 @@ pub mod ask_loop_block;
 pub mod ask_timeout;
 pub mod avisos_hook;
 pub mod deploy_commit_hook;
-pub mod doc_move;
 pub mod doc_ops;
 pub mod estado_migrar;
 pub mod handoff;
@@ -40,44 +39,6 @@ pub mod sp_revisor;
 pub mod term;
 pub mod wez;
 pub mod wt_curator;
-
-/// Comandos portados, para a ajuda.
-pub const LISTA: &[&str] = &[
-    "amata-ai",
-    "amata-cas-lint",
-    "amata-et",
-    "amata-pi",
-    "amata-sessao",
-    "ask-guard",
-    "ask-loop-block",
-    "ask-timeout",
-    "avisos-hook",
-    "deploy-commit-hook",
-    "setup-git-author",
-    "handoff",
-    "handoff-resume",
-    "health",
-    "herdr-panes-check",
-    "links-check",
-    "loop-state",
-    "michi-handoff-auto",
-    "notes-hook",
-    "pendentes",
-    "phase-guard",
-    "sp-close-guard",
-    "loop-handoff",
-    "selog-clean",
-    "estado-migrar",
-    "skill-fase-aviso",
-    "slow-cmd",
-    "sp-handoff",
-    "sp-loop",
-    "sp-autor",
-    "sp-revisor",
-    "term",
-    "wez",
-    "wt-curator",
-];
 
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
 pub fn correr(nome: &str, args: &[String]) -> u8 {

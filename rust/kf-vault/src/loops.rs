@@ -127,10 +127,3 @@ pub fn ativos(base: Option<&Path>, session_id: Option<&str>) -> Vec<String> {
     }
     found
 }
-
-/// `ativos` com o `session_id` do ambiente (o `TODOS` do Python não é usado pelos hooks).
-#[allow(dead_code)]
-pub fn ativos_da_sessao(base: Option<&Path>) -> Vec<String> {
-    let sid = session_id();
-    ativos(base, sid.as_deref())
-}

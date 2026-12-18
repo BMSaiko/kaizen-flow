@@ -11,7 +11,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const VERSAO: i64 = 1;
 pub const LOCK_VELHO_S: f64 = 60.0;
-pub const HEARTBEAT_S: f64 = 15.0;
 pub const HEARTBEAT_VELHO_S: f64 = 90.0;
 pub const HEARTBEAT_SEM_PID_S: f64 = 1800.0;
 pub const PID_MAX: i64 = 2_147_483_647;

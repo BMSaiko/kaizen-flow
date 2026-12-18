@@ -5,11 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 pub const LABELS: [&str; 4] = ["O quê", "Porquê", "Estado guardado", "Próximo"];
-pub const EC_UNEXPECTED: &str = "EC-009";
 pub const EC_QUOTA: &str = "EC-016";
 pub const EC_NETWORK: &str = "EC-014";
 pub const EC_SESSION: &str = "EC-056";
-pub const ECS_USED: [&str; 4] = [EC_UNEXPECTED, EC_QUOTA, EC_NETWORK, EC_SESSION];
 pub const RESUME_MINUTES: i64 = 30;
 const TAIL: usize = 40;
 const DETAIL_MAX: usize = 160;
