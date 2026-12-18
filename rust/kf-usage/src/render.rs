@@ -40,7 +40,7 @@ fn table(title: &str, rows: Vec<(String, Bucket)>, label: &str) -> Vec<String> {
     lines
 }
 
-pub fn render_text(agg: &Agg, top: usize) -> String {
+pub(crate) fn render_text(agg: &Agg, top: usize) -> String {
     let mut day_rows: Vec<(String, Bucket)> =
         agg.day.iter().map(|(k, b, _)| (k.clone(), *b)).collect();
     day_rows.sort_by(|a, b| a.0.cmp(&b.0));
@@ -110,7 +110,7 @@ pub fn render_text(agg: &Agg, top: usize) -> String {
     lines.join("\n")
 }
 
-pub fn week_bounds(label: Option<&str>) -> Result<(NaiveDate, NaiveDate), String> {
+pub(crate) fn week_bounds(label: Option<&str>) -> Result<(NaiveDate, NaiveDate), String> {
     let mon = match label {
         Some(l) => {
             let parts: Vec<&str> = l.split("-W").collect();
@@ -138,12 +138,12 @@ pub fn week_bounds(label: Option<&str>) -> Result<(NaiveDate, NaiveDate), String
     Ok((mon, mon + Duration::days(7)))
 }
 
-pub fn week_label(mon: NaiveDate) -> String {
+pub(crate) fn week_label(mon: NaiveDate) -> String {
     let iso = mon.iso_week();
     format!("{}-W{:02}", iso.year(), iso.week())
 }
 
-pub fn render_report(label: &str, mon: NaiveDate, nxt: NaiveDate, agg: &Agg) -> String {
+pub(crate) fn render_report(label: &str, mon: NaiveDate, nxt: NaiveDate, agg: &Agg) -> String {
     let sun = nxt - Duration::days(1);
     let mut lines = vec![
         "---".to_string(),

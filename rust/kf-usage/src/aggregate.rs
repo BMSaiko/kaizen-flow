@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 pub const WINDOW_HOURS: i64 = 5;
 
 #[derive(Clone, Copy, Default)]
-pub struct Bucket {
+pub(crate) struct Bucket {
     pub req: i64,
     pub out: i64,
     pub cache_read: i64,
@@ -14,13 +14,13 @@ pub struct Bucket {
     pub priced: i64,
 }
 
-pub struct Window {
+pub(crate) struct Window {
     pub start: DateTime<Local>,
     pub req: i64,
     pub cost: f64,
 }
 
-pub struct Agg {
+pub(crate) struct Agg {
     pub day: Vec<(String, Bucket, usize)>,
     pub session: Vec<(String, Bucket, usize)>,
     pub model: Vec<(String, Bucket, usize)>,
@@ -39,7 +39,7 @@ fn bump(bucket: &mut Bucket, rec: &Record, cost: Option<f64>) {
     }
 }
 
-pub fn aggregate(recs: &[Record], pricing: &Pricing) -> Agg {
+pub(crate) fn aggregate(recs: &[Record], pricing: &Pricing) -> Agg {
     let mut agg = Agg {
         day: Vec::new(),
         session: Vec::new(),
