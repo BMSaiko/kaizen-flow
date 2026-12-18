@@ -593,6 +593,7 @@ name = "kf-doc"
 version = "0.4.0"
 dependencies = [
  "kf-config",
+ "kf-core",
  "kf-engine",
  "kf-test",
  "kf-wt",
@@ -608,6 +609,7 @@ dependencies = [
  "chrono",
  "fancy-regex",
  "flate2",
+ "kf-core",
  "regex",
  "serde_json",
 ]
@@ -617,6 +619,7 @@ name = "kf-engine"
 version = "0.4.0"
 dependencies = [
  "kf-config",
+ "kf-core",
  "serde_json",
 ]
 

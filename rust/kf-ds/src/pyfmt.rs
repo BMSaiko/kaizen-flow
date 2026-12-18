@@ -151,36 +151,7 @@ pub fn pypath(p: &Path) -> String {
 }
 
 /// `str.splitlines()` do Python.
-pub fn splitlines(s: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut ini = 0;
-    let mut it = s.char_indices().peekable();
-    while let Some((i, c)) = it.next() {
-        if matches!(
-            c,
-            '\n' | '\r'
-                | '\x0b'
-                | '\x0c'
-                | '\x1c'
-                | '\x1d'
-                | '\x1e'
-                | '\u{85}'
-                | '\u{2028}'
-                | '\u{2029}'
-        ) {
-            out.push(&s[ini..i]);
-            ini = i + c.len_utf8();
-            if c == '\r' && it.peek().is_some_and(|(_, n)| *n == '\n') {
-                it.next();
-                ini += 1;
-            }
-        }
-    }
-    if ini < s.len() {
-        out.push(&s[ini..]);
-    }
-    out
-}
+pub use kf_core::pytext::splitlines;
 
 /// `json.dumps(v, ensure_ascii=False, indent=1)`: floats pelo `repr` do Python, ints crus.
 pub fn dumps_indent1(v: &Value) -> String {

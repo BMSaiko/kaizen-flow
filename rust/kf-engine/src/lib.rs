@@ -3,6 +3,8 @@ pub mod auth;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
+use kf_core::pytext::{splitlines, splitlines_keep};
+
 pub const VERSAO: i64 = 1;
 
 fn py_ws(c: char) -> bool {
@@ -13,57 +15,9 @@ fn py_strip(s: &str) -> &str {
     s.trim_matches(py_ws)
 }
 
-fn separador(c: char) -> bool {
-    matches!(
-        c,
-        '\n' | '\r'
-            | '\x0b'
-            | '\x0c'
-            | '\x1c'
-            | '\x1d'
-            | '\x1e'
-            | '\u{85}'
-            | '\u{2028}'
-            | '\u{2029}'
-    )
-}
-
-/// `str.splitlines(keepends=True)`.
-pub fn splitlines_keep(s: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut ini = 0;
-    let mut it = s.char_indices().peekable();
-    while let Some((i, c)) = it.next() {
-        if !separador(c) {
-            continue;
-        }
-        let mut fim = i + c.len_utf8();
-        if c == '\r' && it.peek().is_some_and(|&(_, n)| n == '\n') {
-            fim += 1;
-            it.next();
-        }
-        out.push(&s[ini..fim]);
-        ini = fim;
-    }
-    if ini < s.len() {
-        out.push(&s[ini..]);
-    }
-    out
-}
-
-/// `str.splitlines()`: cada linha sem o separador.
-pub fn splitlines(s: &str) -> Vec<&str> {
-    splitlines_keep(s)
-        .into_iter()
-        .map(|l| {
-            l.strip_suffix("\r\n")
-                .unwrap_or_else(|| l.strip_suffix(separador).unwrap_or(l))
-        })
-        .collect()
-}
 
 pub fn frontmatter_lines(texto: &str) -> Vec<String> {
-    let linhas = splitlines(texto);
+    let linhas = kf_core::pytext::splitlines(texto);
     if linhas.first().is_none_or(|l| py_strip(l) != "---") {
         return vec![];
     }
@@ -377,15 +331,6 @@ pub fn run(args: &[String], forbidden: auth::Forbidden) -> (String, String, i32)
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn splitlines_como_python() {
-        assert_eq!(splitlines("a\r\nb\rc\nd"), vec!["a", "b", "c", "d"]);
-        assert_eq!(splitlines("a\n"), vec!["a"]);
-        assert_eq!(splitlines("a\x0bb\u{2028}c"), vec!["a", "b", "c"]);
-        assert_eq!(splitlines_keep("a\r\nb"), vec!["a\r\n", "b"]);
-        assert!(splitlines("").is_empty());
-    }
 
     #[test]
     fn frontmatter_comentarios_e_aspas() {

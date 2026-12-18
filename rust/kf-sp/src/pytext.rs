@@ -15,44 +15,7 @@ pub fn universal_newlines(s: &str) -> String {
     s.replace("\r\n", "\n").replace('\r', "\n")
 }
 
-fn quebra(c: char) -> bool {
-    matches!(
-        c,
-        '\n' | '\r'
-            | '\x0b'
-            | '\x0c'
-            | '\x1c'
-            | '\x1d'
-            | '\x1e'
-            | '\u{85}'
-            | '\u{2028}'
-            | '\u{2029}'
-    )
-}
-
-/// `str.splitlines()` do Python (sem terminadores; sem elemento final vazio).
-pub fn splitlines(s: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut inicio = 0;
-    let mut it = s.char_indices().peekable();
-    while let Some((i, c)) = it.next() {
-        if !quebra(c) {
-            continue;
-        }
-        out.push(&s[inicio..i]);
-        inicio = i + c.len_utf8();
-        if c == '\r' {
-            if let Some(&(j, '\n')) = it.peek() {
-                it.next();
-                inicio = j + 1;
-            }
-        }
-    }
-    if inicio < s.len() {
-        out.push(&s[inicio..]);
-    }
-    out
-}
+pub use kf_core::pytext::splitlines;
 
 /// `repr()` de uma `str` do Python (o suficiente para itens de uma lista: aspas, escapes e controlos).
 pub fn repr(s: &str) -> String {
@@ -124,17 +87,6 @@ mod tests {
     #[test]
     fn strip_inclui_separadores_de_ficheiro() {
         assert_eq!(strip("\x1c a b \u{2003}"), "a b");
-    }
-
-    #[test]
-    fn splitlines_como_o_python() {
-        assert_eq!(
-            splitlines("a\nb\r\nc\rd\x0be\u{2028}f\n"),
-            vec!["a", "b", "c", "d", "e", "f"]
-        );
-        assert_eq!(splitlines("a\n\nb"), vec!["a", "", "b"]);
-        assert!(splitlines("").is_empty());
-        assert_eq!(splitlines("\n"), vec![""]);
     }
 
     #[test]

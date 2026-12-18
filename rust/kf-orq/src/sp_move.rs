@@ -1,5 +1,6 @@
 use crate::hooks;
-use kf_engine::{frontmatter_lines, rewrite_fields, splitlines_keep};
+use kf_core::pytext::splitlines_keep;
+use kf_engine::{frontmatter_lines, rewrite_fields};
 use kf_sp::encadeamento::{civil_de_dias, relocate};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{build_tree, Sp};
