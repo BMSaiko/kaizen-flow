@@ -39,7 +39,7 @@ fn description(head: &str) -> Option<String> {
 }
 
 /// Bytes de `nome + descrição` de cada `*/SKILL.md` (o que a lista de skills carrega).
-pub fn skill_descriptions(skills_dir: &Path) -> usize {
+pub(crate) fn skill_descriptions(skills_dir: &Path) -> usize {
     let Ok(entries) = fs::read_dir(skills_dir) else {
         return 0;
     };
@@ -68,7 +68,7 @@ pub fn main_root(root: &Path) -> PathBuf {
 }
 
 /// `gitdir:\s*(.+?)[/\\]\.git[/\\]worktrees[/\\]` ancorado ao início; devolve o grupo (corte no 1.º marcador).
-pub fn parse_gitdir(text: &str) -> Option<String> {
+pub(crate) fn parse_gitdir(text: &str) -> Option<String> {
     let line = text
         .strip_prefix("gitdir:")?
         .trim_start()
@@ -95,7 +95,7 @@ pub fn parse_gitdir(text: &str) -> Option<String> {
 }
 
 /// MEMORY.md do projeto: a memória pertence ao checkout principal, não à worktree.
-pub fn memory_index(root: &Path, home: &Path) -> PathBuf {
+pub(crate) fn memory_index(root: &Path, home: &Path) -> PathBuf {
     let root = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
     let project: String = main_root(&root)
         .to_string_lossy()
@@ -176,7 +176,7 @@ pub fn run(env: impl Fn(&str) -> Option<String>) -> (String, i32) {
     report(&root, &memory)
 }
 
-pub fn edited_budget_file(input: &serde_json::Value) -> Option<&'static str> {
+pub(crate) fn edited_budget_file(input: &serde_json::Value) -> Option<&'static str> {
     let tool = input.get("tool_name")?.as_str()?;
     if tool != "Write" && tool != "Edit" {
         return None;
@@ -186,7 +186,7 @@ pub fn edited_budget_file(input: &serde_json::Value) -> Option<&'static str> {
     FILE_LIMITS.iter().map(|(n, _)| *n).find(|n| *n == base)
 }
 
-pub fn hook_message(input: &str, env: impl Fn(&str) -> Option<String>) -> Option<String> {
+pub(crate) fn hook_message(input: &str, env: impl Fn(&str) -> Option<String>) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(input).ok()?;
     let edited = edited_budget_file(&value)?;
     let root = env("KF_BUDGET_ROOT")

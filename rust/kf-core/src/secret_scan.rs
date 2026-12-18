@@ -36,7 +36,7 @@ pub struct Finding {
 }
 
 #[derive(Debug, Default, Clone)]
-pub struct Allowlist {
+pub(crate) struct Allowlist {
     paths: Vec<String>,
     fragments: Vec<String>,
 }
@@ -99,7 +99,8 @@ pub fn redact(text: &str, replacement: &str) -> String {
     out
 }
 
-pub fn scan_text(path: &str, text: &str, allow: &Allowlist) -> Vec<Finding> {
+#[cfg(test)]
+pub(crate) fn scan_text(path: &str, text: &str, allow: &Allowlist) -> Vec<Finding> {
     if allow.allows_path(path) {
         return Vec::new();
     }
@@ -116,7 +117,7 @@ pub fn scan_text(path: &str, text: &str, allow: &Allowlist) -> Vec<Finding> {
         .collect()
 }
 
-pub fn sensitive_file_name(path: &str) -> Option<&'static str> {
+pub(crate) fn sensitive_file_name(path: &str) -> Option<&'static str> {
     let name = path.rsplit('/').next().unwrap_or(path);
     if SAFE_NAMES.contains(&name) {
         return None;
@@ -135,7 +136,7 @@ pub fn sensitive_file_name(path: &str) -> Option<&'static str> {
         .copied()
 }
 
-pub fn scan_diff(diff: &str, allow: &Allowlist) -> Vec<Finding> {
+pub(crate) fn scan_diff(diff: &str, allow: &Allowlist) -> Vec<Finding> {
     let mut findings = Vec::new();
     let mut path = String::new();
     let mut line_no = 0usize;
@@ -200,7 +201,7 @@ fn render(findings: &[Finding]) -> String {
         .collect()
 }
 
-pub fn install_hooks() -> Result<Vec<String>, String> {
+pub(crate) fn install_hooks() -> Result<Vec<String>, String> {
     let dir = git(&["rev-parse", "--git-path", "hooks"])?;
     let dir = std::path::PathBuf::from(dir.trim());
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
