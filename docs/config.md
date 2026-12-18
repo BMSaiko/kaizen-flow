@@ -120,9 +120,9 @@ Layout of the herdr backend (herdr is also picked by `auto`, before WezTerm and 
 
 Invalid values (non-integer or below 1, non-boolean) fall back to the defaults.
 
-The handoff (`handoff --spawn`) shares one herdr layer, `core/scripts/herdr_ops.py`: new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping).
+The handoff (`handoff --spawn`) shares one herdr layer, the Rust crate `kf-orq` (`kf_orq::herdr`): new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping). The Python original `core/scripts/herdr_ops.py` was removed (#356) and the duplicate Rust copy `rust/kf-vault/src/herdr_ops.rs` in SP `kaizenflow-remover-deadcode-2026-12-15` (item I1).
 
-End-to-end check of the herdr engine (isolated herdr session, 2 projects, 3 panes, cap and resume; never touches the default session): `python -I core/scripts/herdr-e2e-multiprojeto.py --isolado`.
+Herdr engine coverage lives in the Rust tests (`rust/kf-orq/tests/herdr_spike.rs`, `rust/kf-orq/tests/pane_backend.rs`); the old Python end-to-end script `herdr-e2e-multiprojeto.py` no longer exists.
 
 ## Quality profile (`qualidade`)
 
