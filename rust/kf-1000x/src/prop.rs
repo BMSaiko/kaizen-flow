@@ -16,7 +16,7 @@ fn flag(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-pub fn is_property_test(source: &str, name: &str) -> bool {
+pub(crate) fn is_property_test(source: &str, name: &str) -> bool {
     source.contains("proptest!") && source.contains(&format!("fn {name}("))
 }
 
@@ -33,7 +33,7 @@ fn git(root: &str, args: &[&str]) -> Result<String, String> {
     }
 }
 
-pub fn is_fix_subject(subject: &str) -> bool {
+pub(crate) fn is_fix_subject(subject: &str) -> bool {
     let head = subject.split(':').next().unwrap_or("");
     let head = head.split('(').next().unwrap_or("").trim_end_matches('!');
     head == "fix"
