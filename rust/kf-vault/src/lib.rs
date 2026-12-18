@@ -1,6 +1,5 @@
 mod cli;
 pub mod cmd;
-mod herdr_ops;
 mod json;
 mod loop_state;
 mod loops;

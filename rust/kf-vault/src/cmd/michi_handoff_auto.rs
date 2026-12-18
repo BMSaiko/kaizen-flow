@@ -305,7 +305,7 @@ mod tests {
         fn herdr_launch(&mut self, _p: &str, _c: &str, _cl: &[String]) -> Result<(), String> {
             Ok(())
         }
-        fn herdr_prompt(&mut self, p: &str, t: &str) -> Result<(), crate::herdr_ops::HerdrError> {
+        fn herdr_prompt(&mut self, p: &str, t: &str) -> Result<(), kf_orq::herdr::HerdrErro> {
             self.calls.push(format!("prompt {p} {t}"));
             Ok(())
         }
