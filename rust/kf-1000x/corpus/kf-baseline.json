@@ -225,6 +225,6 @@
     "name": "pr-corpo-usage",
     "rc": 2,
     "stdout": "",
-    "stderr": "usage: pr_corpo.py [-h] --review REVIEW [--auditoria AUDITORIA] [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\npr_corpo.py: error: the following arguments are required: sp, --review\n"
+    "stderr": "usage: pr_corpo.py [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\npr_corpo.py: error: the following arguments are required: sp\n"
   }
 ]

@@ -11,7 +11,7 @@ use std::process::Command;
 /// Template de `core/skills/pr-fase/PR_TEMPLATE.md` (o `.py` procura-o junto do script; aqui vai embutido).
 const TEMPLATE: &str = include_str!("../../../core/skills/pr-fase/PR_TEMPLATE.md");
 
-const USO: &str = "usage: pr_corpo.py [-h] --review REVIEW [--auditoria AUDITORIA] [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
+const USO: &str = "usage: pr_corpo.py [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
 
 fn prefixo_ci(s: &str, p: &str) -> Option<usize> {
     let mut it = s.char_indices();
