@@ -36,7 +36,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-provas", "sp", "List the proofs recorded for an SP", "kf sp-provas SLUG"),
     e("sp-prova", "sp", "Record a proof file for an SP (copies bytes into sp/proofs/)", "kf sp-prova NOME --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar]"),
     e("sp-report", "sp", "Build the final report of an SP from gates and git", "kf sp-report SLUG"),
-    e("sp-journal", "sp", "Record phase events in the SP journal (inicio, fim, revertido, skip)", "kf sp-journal (inicio|fim) --slug S --fase F --passo P | kf sp-journal skip --slug S --fase F --motivo M"),
+    e("sp-journal", "sp", "Record and read SP journal steps (passo, fim, estado, lista, ver, limpar); slug inferred; exemplos: kf sp-journal passo da/p1 | fim | estado", "kf sp-journal (passo FASE/PASSO|fim|estado|lista|ver [-n N]|limpar [--aplicar]) [--slug S] | kf sp-journal skip --fase F --motivo M"),
     e("fase-check", "sp", "List the mandatory michi phases still missing for an SP", "kf fase-check --slug S [--raiz DIR]"),
     e("sp-preflight", "sp", "Pre-flight checks before executing an SP", "kf sp-preflight SLUG [--repo DIR] [--json]"),
     e("sp-resume", "sp", "Resume an interrupted SP from its journal and checkpoint", "kf sp-resume SLUG [--painel] [--restart] [--lock|--unlock]"),
