@@ -360,6 +360,24 @@ pub struct Args {
     pub dry_run: bool,
 }
 
+pub const USAGE: &str = "kf sp-autor --sp SP.md [--semente FILE] | --lote MANIFEST | --consume FILE | --avisar SLUG [--sp SP.md] | --fechar SLUG [--atual] [--papel P] [--cwd D] [--backend B] [--modelos F] [--max-espera N] [--dry-run]";
+
+pub const FLAGS: [&str; 13] = [
+    "--sp",
+    "--semente",
+    "--consume",
+    "--avisar",
+    "--fechar",
+    "--papel",
+    "--cwd",
+    "--backend",
+    "--modelos",
+    "--lote",
+    "--max-espera",
+    "--atual",
+    "--dry-run",
+];
+
 pub fn parse(args: &[String]) -> ARes<Args> {
     let mut a = Args {
         papel: ROLE.into(),
@@ -397,7 +415,7 @@ pub fn parse(args: &[String]) -> ARes<Args> {
             }
             "--atual" => a.atual = true,
             "--dry-run" => a.dry_run = true,
-            other => return Err(format!("unrecognized arguments: {other}")),
+            other => return Err(format!("unrecognized arguments: {other}\nuso: {USAGE}")),
         }
         i += 1;
     }
@@ -639,4 +657,48 @@ pub fn run(args: &[String]) -> u8 {
     );
     eprint!("{err}");
     rc as u8
+}
+
+#[cfg(test)]
+mod usage_parity {
+    use super::*;
+
+    #[test]
+    fn every_flag_is_in_usage_and_accepted() {
+        for f in FLAGS {
+            assert!(USAGE.contains(f), "{f}");
+            let e = parse(&[f.to_string(), "1".to_string()])
+                .err()
+                .unwrap_or_default();
+            assert!(!e.contains(&format!("unrecognized arguments: {f}")), "{f}");
+        }
+    }
+
+    #[test]
+    fn parse_arms_match_flags() {
+        let src = include_str!("sp_author.rs");
+        let body = src
+            .split("pub fn parse(args")
+            .nth(1)
+            .unwrap()
+            .split("other =>")
+            .next()
+            .unwrap();
+        let mut arms: Vec<&str> = body
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix('"'))
+            .filter_map(|l| l.split('"').next())
+            .filter(|f| f.starts_with("--"))
+            .collect();
+        arms.sort();
+        let mut want: Vec<&str> = FLAGS.to_vec();
+        want.sort();
+        assert_eq!(arms, want);
+    }
+
+    #[test]
+    fn positional_is_refused_with_usage_line() {
+        let e = parse(&["SLUG".to_string()]).err().unwrap();
+        assert!(e.starts_with("unrecognized arguments: SLUG\nuso: kf sp-autor "));
+    }
 }

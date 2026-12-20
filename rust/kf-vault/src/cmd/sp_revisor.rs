@@ -374,6 +374,22 @@ pub struct Args {
     pub dry_run: bool,
 }
 
+pub const USAGE: &str = "kf sp-revisor --sp SP.md [--achados F] [--base B] [--cwd D] [--checklist codigo|ui|docs] [--rever-so ITEM...] [--backend B] [--modelos F] [--timeout S] [--inline] [--esperar] [--dry-run]";
+
+pub const FLAGS: [&str; 11] = [
+    "--sp",
+    "--base",
+    "--achados",
+    "--cwd",
+    "--checklist",
+    "--rever-so",
+    "--backend",
+    "--modelos",
+    "--timeout",
+    "--inline",
+    "--esperar",
+];
+
 pub fn parse(args: &[String]) -> Res<Args> {
     let mut a = Args {
         base: "master".into(),
@@ -423,7 +439,7 @@ pub fn parse(args: &[String]) -> Res<Args> {
             "--inline" => a.inline = true,
             "--esperar" => a.wait = true,
             "--dry-run" => a.dry_run = true,
-            other => return Err(format!("unrecognized arguments: {other}")),
+            other => return Err(format!("unrecognized arguments: {other}\nuso: {USAGE}")),
         }
         i += 1;
     }
@@ -608,4 +624,46 @@ pub fn run(args: &[String]) -> u8 {
     print!("{out}");
     eprint!("{err}");
     rc as u8
+}
+
+#[cfg(test)]
+mod usage_parity {
+    use super::*;
+
+    #[test]
+    fn every_flag_is_in_usage() {
+        for f in FLAGS {
+            assert!(USAGE.contains(f), "{f}");
+        }
+        assert!(USAGE.contains("--dry-run"));
+    }
+
+    #[test]
+    fn parse_arms_match_flags() {
+        let src = include_str!("sp_revisor.rs");
+        let body = src
+            .split("pub fn parse(args")
+            .nth(1)
+            .unwrap()
+            .split("other =>")
+            .next()
+            .unwrap();
+        let mut arms: Vec<&str> = body
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix('"'))
+            .filter_map(|l| l.split('"').next())
+            .filter(|f| f.starts_with("--") && *f != "--dry-run")
+            .collect();
+        arms.sort();
+        arms.dedup();
+        let mut want: Vec<&str> = FLAGS.to_vec();
+        want.sort();
+        assert_eq!(arms, want);
+    }
+
+    #[test]
+    fn positional_is_refused_with_usage_line() {
+        let e = parse(&["X".to_string()]).err().unwrap();
+        assert!(e.starts_with("unrecognized arguments: X\nuso: kf sp-revisor "));
+    }
 }
