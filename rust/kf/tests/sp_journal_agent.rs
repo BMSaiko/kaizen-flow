@@ -105,7 +105,14 @@ fn unknown_slug_is_rc_3_with_candidates() {
     let raiz = d.path().to_str().unwrap();
     let (rc, _, _) = kf(
         d.path(),
-        &["passo", "da/p1", "--slug", "real-slug-2026-01-01", "--raiz", raiz],
+        &[
+            "passo",
+            "da/p1",
+            "--slug",
+            "real-slug-2026-01-01",
+            "--raiz",
+            raiz,
+        ],
     );
     assert_ne!(rc, 3);
     let (rc, out, err) = kf(
@@ -137,11 +144,7 @@ fn corrupt_state_is_rc_4_and_suggests_rebuild() {
     let mut a = vec!["skip", "--fase", "dr", "--motivo", "t"];
     a.extend_from_slice(&s);
     kf(root, &a);
-    std::fs::write(
-        root.join(".kaizen/estado/corrupt-flow.json"),
-        "{",
-    )
-    .unwrap();
+    std::fs::write(root.join(".kaizen/estado/corrupt-flow.json"), "{").unwrap();
     let mut a = vec!["estado"];
     a.extend_from_slice(&s);
     let (rc, out, err) = kf(root, &a);

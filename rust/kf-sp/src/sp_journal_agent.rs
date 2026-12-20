@@ -32,7 +32,8 @@ pub(crate) fn read_entries(journal: &Path) -> Vec<Entry> {
     let text = String::from_utf8_lossy(&bytes);
     let mut out = Vec::new();
     for line in text.lines() {
-        let Ok(Value::Object(m)) = serde_json::from_str::<Value>(line.trim_start_matches('\u{feff}'))
+        let Ok(Value::Object(m)) =
+            serde_json::from_str::<Value>(line.trim_start_matches('\u{feff}'))
         else {
             continue;
         };
@@ -213,7 +214,10 @@ fn contract(root: &Path, slug: &str, sp: Option<&Path>) -> (Value, i32, String) 
     let mut extra = String::new();
     match state(root, slug, sp) {
         Ok(Status::Ok(s)) => interrupted = s.interrupted,
-        Ok(Status::Corrupt { quarantine, rebuilt }) => {
+        Ok(Status::Corrupt {
+            quarantine,
+            rebuilt,
+        }) => {
             interrupted = rebuilt.interrupted;
             rc = 4;
             extra = format!(
@@ -230,9 +234,10 @@ fn contract(root: &Path, slug: &str, sp: Option<&Path>) -> (Value, i32, String) 
         }
     }
     let last = open.last();
-    let aberto = last.map_or(Value::Null, |e| {
-        json!({"fase": e.phase, "passo": e.step, "desde": e.ts_text})
-    });
+    let aberto = last.map_or(
+        Value::Null,
+        |e| json!({"fase": e.phase, "passo": e.step, "desde": e.ts_text}),
+    );
     let (retomar, motivo) = match last {
         Some(e) => (
             json!({
@@ -241,7 +246,10 @@ fn contract(root: &Path, slug: &str, sp: Option<&Path>) -> (Value, i32, String) 
                 "comando": resume_command(slug, &e.phase, &e.step, e.idempotent),
             }),
             if e.idempotent {
-                format!("step {}/{} is open without 'fim': repeat it", e.phase, e.step)
+                format!(
+                    "step {}/{} is open without 'fim': repeat it",
+                    e.phase, e.step
+                )
             } else {
                 format!(
                     "step {}/{} is open without 'fim' and is not idempotent: revert it",
