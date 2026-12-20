@@ -16,14 +16,16 @@ pub fn tem(args: &[String], flag: &str) -> bool {
     args.iter().any(|a| a == flag || a.starts_with(&igual))
 }
 
+pub const FLAGS_COM_VALOR: &[&str] = &["--repo", "--days", "--map"];
+
 pub fn posicionais(args: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
         if a.starts_with("--") {
-            if !a.contains('=') {
-                i += 1; // o valor do flag
+            if !a.contains('=') && FLAGS_COM_VALOR.contains(&a.as_str()) {
+                i += 1;
             }
         } else {
             out.push(a.clone());
@@ -64,6 +66,29 @@ mod testes {
 
     fn v(xs: &[&str]) -> Vec<String> {
         xs.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn boolean_flag_before_positional_keeps_it() {
+        assert_eq!(posicionais(&v(&["--force", "slug"])), v(&["slug"]));
+        assert_eq!(posicionais(&v(&["--yes", "slug"])), v(&["slug"]));
+        assert_eq!(posicionais(&v(&["--json", "slug"])), v(&["slug"]));
+    }
+
+    #[test]
+    fn value_flag_consumes_its_value() {
+        assert_eq!(posicionais(&v(&["slug", "--repo", "/r"])), v(&["slug"]));
+        assert_eq!(posicionais(&v(&["--repo", "/r", "slug"])), v(&["slug"]));
+        assert_eq!(posicionais(&v(&["--days", "3", "slug"])), v(&["slug"]));
+    }
+
+    #[test]
+    fn equals_form_and_mixture() {
+        assert_eq!(posicionais(&v(&["--repo=/r", "slug"])), v(&["slug"]));
+        assert_eq!(
+            posicionais(&v(&["--force", "--repo", "/r", "slug", "--yes"])),
+            v(&["slug"])
+        );
     }
 
     #[test]
