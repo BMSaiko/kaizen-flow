@@ -273,6 +273,32 @@ pub fn begin(
     begin_com(root, slug, phase, step, idempotent, None, None)
 }
 
+fn cuts_gate(root: &Path, slug: &str, sp: Option<&Path>) -> Result<(), String> {
+    let path = match sp {
+        Some(p) => Some(p.to_path_buf()),
+        None => crate::sp_resolve::central_sps()
+            .into_iter()
+            .find(|s| s.slug == slug)
+            .map(|s| s.path),
+    };
+    let Some(text) = path.and_then(|p| std::fs::read_to_string(p).ok()) else {
+        return Ok(());
+    };
+    let modo = crate::plan_cuts::modo_of(&text);
+    if modo != "auto" && modo != "manual" {
+        return Ok(());
+    }
+    let dirs = crate::plan_cuts::plan_dirs(root);
+    match crate::plan_cuts::da_error(&dirs, slug) {
+        Some(msg) if modo == "auto" => Err(msg),
+        Some(msg) => {
+            eprintln!("aviso: {msg}");
+            Ok(())
+        }
+        None => Ok(()),
+    }
+}
+
 pub(crate) fn begin_com(
     root: &Path,
     slug: &str,
@@ -289,6 +315,9 @@ pub(crate) fn begin_com(
     };
     if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, &michi, &phase) {
         return Err(msg);
+    }
+    if phase == "da" {
+        cuts_gate(root, slug, sp)?;
     }
     append(root, slug, &phase, step, "inicio", idempotent, None)?;
     remember(root, slug, &phase, step);

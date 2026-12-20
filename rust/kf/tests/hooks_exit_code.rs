@@ -185,3 +185,88 @@ fn sp_close_guard_ignores_unrelated_command() {
     let (rc, err) = run_hook(&["sp-close-guard"], &[], payload);
     assert_eq!(rc, 0, "{err}");
 }
+
+fn journal_da(root: &Path, central: &Path, slug: &str) -> (i32, String) {
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+            .current_dir(root)
+            .env("KF_SP_ROOT", central)
+            .env_remove("KF_ROOT")
+            .arg("sp-journal")
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            out.status.code().unwrap(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    for phase in ["dr", "grill", "dp"] {
+        let (rc, err) = run(&[
+            "skip", "--slug", slug, "--fase", phase, "--passo", phase, "--motivo", "test",
+        ]);
+        assert_eq!(rc, 0, "{err}");
+    }
+    run(&["inicio", "--slug", slug, "--fase", "da", "--passo", "da"])
+}
+
+fn cuts_fixture(modo: &str, plan_tail: Option<&str>) -> (tempfile::TempDir, tempfile::TempDir) {
+    let root = tempfile::tempdir().unwrap();
+    let central = tempfile::tempdir().unwrap();
+    let dir = central.path().join("proj/TODO");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("proj-cuts-2026-12-20.md"),
+        format!("---\nstatus: TODO\nslug: proj-cuts-2026-12-20\nproject: proj\nmodo: {modo}\ncreated: 2026-12-20T00:00:00Z\n---\n# x\n"),
+    )
+    .unwrap();
+    if let Some(tail) = plan_tail {
+        let plans = root.path().join("knowledge/projects/proj/plans/_approved");
+        std::fs::create_dir_all(&plans).unwrap();
+        std::fs::write(
+            plans.join("_PLAN_1.md"),
+            format!("---\nstatus: APPROVED\n---\n# proj-cuts-2026-12-20\n## Risks\nx\n## Out of Scope\ny\n{tail}"),
+        )
+        .unwrap();
+    }
+    (root, central)
+}
+
+#[test]
+fn da_in_auto_mode_without_cuts_is_refused_with_rc_1() {
+    let (root, central) = cuts_fixture("auto", Some(""));
+    let (rc, err) = journal_da(root.path(), central.path(), "proj-cuts-2026-12-20");
+    assert_eq!(rc, 1, "{err}");
+    assert!(
+        err.contains("_PLAN_1.md") && err.contains("Cortes"),
+        "{err}"
+    );
+}
+
+#[test]
+fn da_in_auto_mode_without_any_plan_is_refused_with_rc_1() {
+    let (root, central) = cuts_fixture("auto", None);
+    let (rc, err) = journal_da(root.path(), central.path(), "proj-cuts-2026-12-20");
+    assert_eq!(rc, 1, "{err}");
+    assert!(err.contains("no dp found"), "{err}");
+}
+
+#[test]
+fn da_in_manual_mode_without_cuts_only_warns() {
+    let (root, central) = cuts_fixture("manual", Some(""));
+    let (rc, err) = journal_da(root.path(), central.path(), "proj-cuts-2026-12-20");
+    assert_eq!(rc, 0, "{err}");
+    assert!(err.contains("Cortes"), "{err}");
+}
+
+#[test]
+fn da_with_cuts_or_nenhum_passes_in_auto_mode() {
+    for cuts in [
+        "## Cortes\n- fase extra\n",
+        "## Cortes\n- nenhum: nada a cortar\n",
+    ] {
+        let (root, central) = cuts_fixture("auto", Some(cuts));
+        let (rc, err) = journal_da(root.path(), central.path(), "proj-cuts-2026-12-20");
+        assert_eq!(rc, 0, "{err}");
+    }
+}

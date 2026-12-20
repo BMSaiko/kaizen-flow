@@ -104,7 +104,7 @@ pub fn validate(texto: &str) -> Vec<String> {
     erros
 }
 
-fn errors_cutouts(texto: &str) -> Vec<String> {
+pub fn errors_cutouts(texto: &str) -> Vec<String> {
     let Some(inicio) = re(r"(?m)^## Cortes\s*$").find(texto) else {
         return vec!["falta a secção Cortes".to_string()];
     };
