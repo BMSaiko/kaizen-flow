@@ -2,7 +2,7 @@ use kf_orq::sp_move::{advance, close_warnings, move_sp, run, start, Env};
 use std::path::{Path, PathBuf};
 
 fn tmp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kf-sp-move-{name}-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-sp-move-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

@@ -286,7 +286,7 @@ mod tests {
 
     #[test]
     fn order_error_none_para_fase_freeform() {
-        let d = std::env::temp_dir().join(format!("kf-fases-oe-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-fases-oe-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         assert!(order_error(&d, None, "s", "default", "minha-fase").is_none());

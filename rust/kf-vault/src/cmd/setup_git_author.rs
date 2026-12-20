@@ -129,8 +129,7 @@ mod testes {
 
     #[test]
     fn set_e_check_config_num_repo_git() {
-        let dir =
-            std::env::temp_dir().join(format!("setup-git-author-test-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("setup-git-author-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let repo = repo_fake(&dir, "r1");
         let (ok, _) = set_repo_config(&repo);
@@ -154,8 +153,7 @@ mod testes {
 
     #[test]
     fn check_falha_com_email_errado() {
-        let dir =
-            std::env::temp_dir().join(format!("setup-git-author-test2-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("setup-git-author-test2-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let repo = repo_fake(&dir, "r1");
         let (rc, _, _) = run_cmd(

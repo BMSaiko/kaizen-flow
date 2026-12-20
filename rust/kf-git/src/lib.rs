@@ -725,7 +725,7 @@ mod tests {
 
     #[test]
     fn run_cli_sem_alterados_devolve_linha_vazia() {
-        let repo = std::env::temp_dir().join(format!("kf-git-runcli-{}", std::process::id()));
+        let repo = kf_test::scratch(&format!("kf-git-runcli-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         std::fs::create_dir_all(&repo).unwrap();
         let git = |args: &[&str]| {
@@ -767,7 +767,7 @@ mod tests {
 
     #[test]
     fn run_cli_fora_de_master_devolve_a_linha_de_estado() {
-        let repo = std::env::temp_dir().join(format!("kf-git-runcli-ramo-{}", std::process::id()));
+        let repo = kf_test::scratch(&format!("kf-git-runcli-ramo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         std::fs::create_dir_all(repo.join("knowledge")).unwrap();
         let git = |args: &[&str]| {

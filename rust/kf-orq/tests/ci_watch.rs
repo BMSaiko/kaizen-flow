@@ -241,7 +241,7 @@ fn helpers_parse_epoch_median_flakes_and_run_id() {
 
 #[test]
 fn lock_refuses_a_live_process_and_releases_on_drop() {
-    let dir = std::env::temp_dir().join(format!("kf-ci-watch-test-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-ci-watch-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let live = std::process::Command::new("sleep")
         .arg("5")

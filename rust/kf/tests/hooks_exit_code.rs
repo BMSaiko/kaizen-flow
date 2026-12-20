@@ -35,7 +35,7 @@ fn run_hook(args: &[&str], envs: &[(&str, &str)], stdin: &str) -> (i32, String) 
 }
 
 fn temp_repo(label: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("hooks-exit-{}-{label}", std::process::id()));
+    let dir = kf_test::scratch(&format!("hooks-exit-{}-{label}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

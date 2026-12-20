@@ -31,7 +31,7 @@ fn kf(cwd: &Path, args: &[&str]) -> std::process::Output {
 }
 
 fn setup() -> (PathBuf, PathBuf, &'static str) {
-    let base = std::env::temp_dir().join(format!("kf-aprovar-untracked-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-aprovar-untracked-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     std::fs::create_dir_all(main.join("knowledge/projects/kaizen/p/sp/TODO")).unwrap();

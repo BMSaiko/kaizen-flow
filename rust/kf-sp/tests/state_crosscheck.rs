@@ -301,7 +301,7 @@ fn correr_dir(dir: &str, min_casos: usize) {
                         caso.file_name().to_string_lossy()
                     )
                 });
-        let dir_tmp = std::env::temp_dir().join(format!(
+        let dir_tmp = kf_test::scratch(&format!(
             "kf-estado-cruzado-{}-{}-{}",
             std::process::id(),
             dir,

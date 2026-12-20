@@ -221,7 +221,7 @@ mod testes {
 
     #[test]
     fn resolve_encontra_por_slug_e_por_ficheiro_com_md() {
-        let base = std::env::temp_dir().join(format!("kf-arquivar-resolve-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-arquivar-resolve-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         sp(&base.join("alpha/Done"), "um");
         sp(&base.join("beta/Done"), "dois");
@@ -248,7 +248,7 @@ mod testes {
 
     #[test]
     fn resolve_ausente_e_ambiguo_falham_e_project_estreita() {
-        let base = std::env::temp_dir().join(format!("kf-arquivar-amb-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-arquivar-amb-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         sp(&base.join("alpha/Done"), "rep");
         sp(&base.join("beta/Done"), "rep");
@@ -267,7 +267,7 @@ mod testes {
 
     #[test]
     fn run_dry_run_e_apply_movem_e_colisao_salta() {
-        let base = std::env::temp_dir().join(format!("kf-arquivar-run-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-arquivar-run-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let central = base.join("central");
         let vault = base.join("vault");

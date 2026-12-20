@@ -84,7 +84,7 @@ fn aprovacao_rust(ent: &Value, dir: &Path) -> Value {
 
 #[test]
 fn fixtures_esperado_contra_rust() {
-    let dir = std::env::temp_dir().join(format!("kf-aprovacao-cruzado-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-aprovacao-cruzado-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut casos = 0;
     for caso in std::fs::read_dir(fixtures_dir()).unwrap() {

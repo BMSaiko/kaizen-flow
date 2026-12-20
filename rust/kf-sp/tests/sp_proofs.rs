@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("kf-sp-provas-{name}-{}", std::process::id()));
+    let d = kf_test::scratch(&format!("kf-sp-provas-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

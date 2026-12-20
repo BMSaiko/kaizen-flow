@@ -3,8 +3,10 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 fn dir_tempo(sufixo: &str) -> PathBuf {
-    let dir =
-        std::env::temp_dir().join(format!("kf-errlog-formato-{}-{sufixo}", std::process::id()));
+    let dir = kf_test::scratch(&format!(
+        "kf-errlog-formato-{}-{sufixo}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

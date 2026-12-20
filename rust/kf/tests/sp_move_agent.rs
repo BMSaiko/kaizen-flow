@@ -33,7 +33,7 @@ fn sp_md(slug: &str, status: &str) -> String {
 }
 
 fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("kf-sp-move-agent-{name}-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-sp-move-agent-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
@@ -122,7 +122,7 @@ fn doing_claims_done_releases_and_other_agent_is_refused() {
 
 #[test]
 fn explicit_root_is_ignored_for_resolution() {
-    let base = std::env::temp_dir().join(format!("kf-sp-move-envroot-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-sp-move-envroot-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
@@ -178,7 +178,7 @@ fn doing_outside_a_worktree_needs_no_claim() {
 }
 
 fn start_scenario(name: &str) -> (PathBuf, PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("kf-sp-move-{name}-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-sp-move-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let remote = base.join("remote.git");
     let main = base.join("main");
@@ -288,7 +288,7 @@ fn start_in_main_ignores_pre_commit_hook() {
 
 #[test]
 fn symlinked_cwd_roots_at_the_git_toplevel() {
-    let base = std::env::temp_dir().join(format!("kf-sp-move-link-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-sp-move-link-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let real = base.join("real");
     std::fs::create_dir_all(real.join("scripts")).unwrap();

@@ -22,7 +22,7 @@ fn sp(status: &str) -> String {
 }
 
 fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!(
+    let base = kf_test::scratch(&format!(
         "kf-sb-worktree-resolve-{name}-{}",
         std::process::id()
     ));
@@ -137,7 +137,7 @@ fn dated_slug_falls_back_to_the_mapped_worktree_when_no_sp_is_done() {
 
 #[test]
 fn clean_all_removes_worktree_whose_name_differs_from_its_dated_slug() {
-    let base = std::env::temp_dir().join(format!("kf-sb-worktree-cleanall-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-sb-worktree-cleanall-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();

@@ -87,7 +87,7 @@ mod testes {
 
     #[test]
     fn find_repos_encontra_git_dirs_e_ignora_git_files() {
-        let dir = std::env::temp_dir().join(format!("deploy-hook-test-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("deploy-hook-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("repo-a/.git/hooks")).unwrap();
         std::fs::create_dir_all(dir.join("repo-b/.git")).unwrap();
@@ -104,7 +104,7 @@ mod testes {
     #[test]
     fn deploy_hook_copia_e_torna_executavel() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("deploy-hook-test2-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("deploy-hook-test2-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join(".git/hooks")).unwrap();
         std::fs::write(dir.join("template"), b"#!/bin/sh\nexit 0\n").unwrap();
@@ -118,7 +118,7 @@ mod testes {
 
     #[test]
     fn deploy_hook_falha_quando_hooks_ausente() {
-        let dir = std::env::temp_dir().join(format!("deploy-hook-test3-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("deploy-hook-test3-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("repo/.git")).unwrap();
         std::fs::write(dir.join("template"), b"x").unwrap();

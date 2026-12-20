@@ -31,7 +31,7 @@ fn caso(nome: &str, home: &Path) -> std::path::PathBuf {
 
 #[test]
 fn hooks_golden_do_python_removido() {
-    let home = std::env::temp_dir().join(format!("kf-hooks-{}", std::process::id()));
+    let home = kf_test::scratch(&format!("kf-hooks-{}", std::process::id()));
     let _ = fs::remove_dir_all(&home);
     fs::create_dir_all(&home).unwrap();
     std::env::set_var("HOME", &home);

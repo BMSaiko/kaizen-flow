@@ -690,7 +690,7 @@ mod tests {
 
     #[test]
     fn cli_docs_reader_reports_errors_with_rc_2() {
-        let t = std::env::temp_dir().join(format!("kf-config-docs-{}", std::process::id()));
+        let t = kf_test::scratch(&format!("kf-config-docs-{}", std::process::id()));
         std::fs::create_dir_all(&t).unwrap();
         std::fs::write(t.join(CONFIG_NAME), r#"{"docs":{"nivel":"x"}}"#).unwrap();
         let a = [

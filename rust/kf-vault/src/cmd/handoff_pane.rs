@@ -1103,7 +1103,7 @@ pub mod tests {
 
     #[test]
     fn consume_prints_then_deletes() {
-        let dir = std::env::temp_dir().join(format!("kf-consume-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-consume-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("a.md");
         std::fs::write(&p, "olá").unwrap();

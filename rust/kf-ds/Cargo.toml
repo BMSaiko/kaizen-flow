@@ -11,3 +11,6 @@ flate2 = "1"
 fancy-regex = "0.20"
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+
+[dev-dependencies]
+kf-test = { path = "../kf-test" }

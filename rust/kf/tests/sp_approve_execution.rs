@@ -27,7 +27,7 @@ fn sp(root: &Path, slug: &str, folder: &str, extra: &str, body: &str) -> PathBuf
 }
 
 fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("kf-{name}-{}", std::process::id()));
+    let d = kf_test::scratch(&format!("kf-{name}-{}", std::process::id()));
     fs::remove_dir_all(&d).ok();
     fs::create_dir_all(&d).unwrap();
     d

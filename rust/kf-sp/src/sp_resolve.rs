@@ -352,7 +352,7 @@ mod tests {
 
     #[test]
     fn sp_from_file_reads_frontmatter_fields() {
-        let dir = std::env::temp_dir().join("kf_sp_resolve_fm_ok");
+        let dir = kf_test::scratch("kf_sp_resolve_fm_ok");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("sp-x.md");
         write_sp(
@@ -367,7 +367,7 @@ mod tests {
 
     #[test]
     fn sp_from_file_body_after_fence_does_not_leak() {
-        let dir = std::env::temp_dir().join("kf_sp_resolve_fm_leak");
+        let dir = kf_test::scratch("kf_sp_resolve_fm_leak");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("sp-y.md");
         write_sp(
@@ -382,7 +382,7 @@ mod tests {
 
     #[test]
     fn sp_from_file_without_frontmatter_is_none() {
-        let dir = std::env::temp_dir().join("kf_sp_resolve_fm_none");
+        let dir = kf_test::scratch("kf_sp_resolve_fm_none");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("sp-z.md");
         write_sp(&path, "# No frontmatter\nkey: value\n");
@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn sp_from_file_unclosed_frontmatter_reads_to_end() {
-        let dir = std::env::temp_dir().join("kf_sp_resolve_fm_unclosed");
+        let dir = kf_test::scratch("kf_sp_resolve_fm_unclosed");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("sp-w.md");
         write_sp(&path, "---\nstatus: Doing\npriority: P2\n");

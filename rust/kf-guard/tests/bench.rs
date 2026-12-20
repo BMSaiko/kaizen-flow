@@ -3,7 +3,7 @@ use std::time::Instant;
 #[test]
 fn bench_p95_under_ten_ms() {
     std::env::set_var("KF_GUARD", "shadow");
-    let log = std::env::temp_dir().join(format!("kf-guard-bench-{}.log", std::process::id()));
+    let log = kf_test::scratch("kf-guard-bench").join("kf-guard-bench.log");
     std::env::set_var("KF_GUARD_LOG", &log);
     let commands = [
         "ls -la",

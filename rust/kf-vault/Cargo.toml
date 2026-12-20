@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 regex = "1"
+libc = "0.2"
 fancy-regex = "0.20"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 kf-disco = { version = "0.4.0", path = "../kf-disco" }

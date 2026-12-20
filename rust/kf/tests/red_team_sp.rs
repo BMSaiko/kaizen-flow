@@ -7,7 +7,7 @@ struct Sandbox {
 
 impl Sandbox {
     fn new(name: &str) -> Sandbox {
-        let base = std::env::temp_dir().join(format!("kf-red-team-{name}-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-red-team-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         Sandbox { base }

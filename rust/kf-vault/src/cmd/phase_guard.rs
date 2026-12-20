@@ -182,7 +182,7 @@ mod fixtures {
 
     impl Repo {
         pub fn new(label: &str, branch: &str, states: &[(&str, &str, bool)]) -> Repo {
-            let root = std::env::temp_dir().join(format!(
+            let root = kf_test::scratch(&format!(
                 "phase-guard-{}-{}-{label}",
                 std::process::id(),
                 branch.replace('/', "_")
@@ -361,7 +361,7 @@ mod resolve {
         let repo = Repo::new("master", BRANCH, &[(SLUG, "dr", false)]);
         std::fs::write(repo.root.join(".git/HEAD"), "ref: refs/heads/master\n").unwrap();
         assert!(evaluate(&payload("Write", &repo.root, "/r/src/lib.rs")).is_none());
-        let plain = std::env::temp_dir().join(format!("phase-guard-plain-{}", std::process::id()));
+        let plain = kf_test::scratch(&format!("phase-guard-plain-{}", std::process::id()));
         std::fs::create_dir_all(&plain).unwrap();
         assert!(evaluate(&payload("Write", &plain, "/r/src/lib.rs")).is_none());
         let _ = std::fs::remove_dir_all(&plain);
@@ -469,8 +469,7 @@ mod modes {
     #[test]
     fn log_lives_outside_the_worktree_and_names_its_root() {
         let repo = Repo::new("durable", BRANCH, &[(SLUG, "dr", false)]);
-        let outside =
-            std::env::temp_dir().join(format!("phase-guard-log-{}.log", std::process::id()));
+        let outside = kf_test::scratch("phase-guard-log").join("phase-guard-log.log");
         let _ = std::fs::remove_file(&outside);
         handle_to("shadow", &input(&repo, "/r/src/lib.rs"), &outside);
         let root = repo.root.display().to_string();

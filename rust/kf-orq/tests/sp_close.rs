@@ -12,7 +12,7 @@ const PROOF: &str =
     "## Prova de done\n\nok\n\n## Reflect\n\nReflect A: ok\n\n## Docs\n\nREADME atualizado\n";
 
 fn tmp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kf-sp-fechar-{name}-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-sp-fechar-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
