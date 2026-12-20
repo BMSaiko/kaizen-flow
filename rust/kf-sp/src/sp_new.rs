@@ -783,6 +783,7 @@ pub fn create_program(
         c.central = base.central.clone();
         c.auth = base.auth.clone();
         c.gates = base.gates.clone();
+        c.decisoes = base.decisoes.clone();
         c.parent = Some(base.slug.clone());
         c.depends_on = deps.clone();
         c.michi = niveis
@@ -1126,6 +1127,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         base.central = Some(crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
         base.auth = auth;
         base.gates = c.gates.clone();
+        base.decisoes = c.decisoes.clone();
         base.michi = c.michi.clone();
         return match create_program(&base, &children, &niveis) {
             Ok(paths) => {

@@ -17,8 +17,8 @@ const comSandbox = (opts, fn) => async () => {
 const ok = (r, msg) => assert.strictEqual(r.status, 0, `${msg || "rc≠0"}: ${r.out}`);
 
 // ---------- fixtures ----------
-function novoSp(sb, slug = "login") {
-  const r = sb.kf("sp-new", "--project", "_default", "--slug", slug, "--priority", "P2");
+function novoSp(sb, slug = "login", extra = []) {
+  const r = sb.kf("sp-new", "--project", "_default", "--slug", slug, "--priority", "P2", ...extra);
   ok(r, "sp-new");
   const rel = caminhoSp(sb, r.stdout);
   return { rel, slug: path.basename(rel, ".md") };
@@ -334,7 +334,7 @@ test("UC-026 sp-execucao grava sequencial ou paralelo na mãe", T, comSandbox({}
 }));
 
 test("EC-034 sp-aprovar preserva CRLF e é idempotente", T, comSandbox({}, (sb) => {
-  const { rel } = novoSp(sb);
+  const { rel } = novoSp(sb, "login", ["--gate", "node --version", "--decisao", "x"]);
   const abs = path.join(sb.dir, rel);
   fs.writeFileSync(abs, fs.readFileSync(abs, "utf8").replace(/\r?\n/g, "\r\n"));
   const slug = path.basename(rel, ".md");
