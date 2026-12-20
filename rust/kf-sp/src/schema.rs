@@ -699,7 +699,6 @@ mod tests {
             .replace("project: p\n", "")
             .replace("2026-10-18", "2026-12-18")
             .replace("## 7. Steps\ncorpo", &format!("## 7. Steps\n{steps}"))
-            .replace("---\n## 1.", "---\n## 1.")
     }
 
     fn ship_errors(t: &str) -> Vec<Aviso> {
