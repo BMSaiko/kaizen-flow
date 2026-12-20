@@ -11,7 +11,7 @@ use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
+const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
@@ -58,6 +58,19 @@ pub fn avisos(text: &str) -> Vec<String> {
         );
     }
     out
+}
+
+pub fn reflect_pendentes(text: &str) -> Vec<String> {
+    let open = rx(r"(?i)por aplicar|por resolver|a aplicar|sem destino|pendente");
+    let line = rx(r"^[ \t]*(?:[-*][ \t]+)?Reflect \S");
+    let done = rx(
+        r"(?i)sem patch|patch aplicado|aplicado já|backlog|changelog|\b\S+\.(?:rs|md|toml|ts|json|sh)\b",
+    );
+    body(text, "Reflect")
+        .lines()
+        .filter(|l| line.is_match(l) && open.is_match(l) && !done.is_match(l))
+        .map(|l| l.trim().to_string())
+        .collect()
 }
 
 pub fn falta_docs(text: &str) -> Vec<String> {
@@ -621,6 +634,7 @@ pub struct Opts {
     pub commit: bool,
     pub tests: bool,
     pub sem_fases: bool,
+    pub sem_reflect: bool,
     pub waiver: Option<String>,
     pub commit_dir: PathBuf,
 }
@@ -689,6 +703,18 @@ pub fn ship_blocker(
     }
 }
 
+pub fn register_reflect_waiver(path: &Path, lines: &[String]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut text = format!("\n## Dispensa de reflect\n\n{}:\n", today());
+    for l in lines {
+        text.push_str(&format!("- {l}\n"));
+    }
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(path)?
+        .write_all(text.as_bytes())
+}
+
 pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
     let sp = find_sp(slug, o.project.as_deref())?;
     if sp.status == "Done" {
@@ -726,6 +752,20 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
             "{slug}: sem prova/reflect/docs/decisões, SP continua em Doing, nada foi executado (registar, ou --sem-prova \"motivo\")"
         ));
         return Ok((1, lines));
+    }
+    let pend = reflect_pendentes(&read_sp(&sp.path)?);
+    if !pend.is_empty() {
+        if o.sem_reflect {
+            let _ = register_reflect_waiver(&sp.path, &pend);
+        } else {
+            let mut lines =
+                vec!["Reflect por resolver (patch aplicado, 'sem patch' ou backlog):".to_string()];
+            lines.extend(pend.iter().map(|l| format!("  {l}")));
+            lines.push(format!(
+                "{slug}: SP continua em Doing (resolver as linhas, ou --sem-reflect)"
+            ));
+            return Ok((1, lines));
+        }
     }
     if let Some(b) = ship_blocker(&read_sp(&sp.path)?, &sp.project, gh_pr_json) {
         return Ok((1, vec![b, format!("{slug}: SP continua em Doing")]));
@@ -827,6 +867,7 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         flag("sem-commit"),
         val("sem-prova"),
         flag("sem-fases"),
+        flag("sem-reflect"),
         val("commit-dir"),
         val("root"),
     ];
@@ -863,6 +904,7 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         commit: !a.flag("sem-commit"),
         tests: !a.flag("sem-testes"),
         sem_fases: a.flag("sem-fases"),
+        sem_reflect: a.flag("sem-reflect"),
         waiver: a.get("sem-prova").map(str::to_string),
         commit_dir: PathBuf::from(a.get("commit-dir").unwrap_or(".")),
     };
