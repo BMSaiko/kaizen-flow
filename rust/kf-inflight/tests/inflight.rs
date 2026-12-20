@@ -56,3 +56,15 @@ fn event_without_command_is_ignored() {
     assert_eq!(rc, 0);
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 }
+
+#[test]
+fn climb_skips_shell_wrappers() {
+    let lookup = |pid: u32| match pid {
+        10 => Some(("sh".to_string(), 20)),
+        20 => Some(("bash".to_string(), 30)),
+        30 => Some(("claude".to_string(), 1)),
+        _ => None,
+    };
+    assert_eq!(kf_inflight::climb(10, lookup), 30);
+    assert_eq!(kf_inflight::climb(30, lookup), 30);
+}

@@ -145,3 +145,29 @@ pub fn run_in<F: Fn(u32) -> bool>(
         ),
     }
 }
+
+const SHELLS: &[&str] = &["sh", "bash", "dash", "zsh", "fish"];
+
+pub fn climb<F: Fn(u32) -> Option<(String, u32)>>(start: u32, lookup: F) -> u32 {
+    let mut pid = start;
+    for _ in 0..8 {
+        match lookup(pid) {
+            Some((comm, parent)) if SHELLS.contains(&comm.as_str()) && parent > 1 => pid = parent,
+            _ => return pid,
+        }
+    }
+    pid
+}
+
+pub fn proc_lookup(pid: u32) -> Option<(String, u32)> {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let open = stat.find('(')?;
+    let close = stat.rfind(')')?;
+    let comm = stat[open + 1..close].to_string();
+    let parent = stat[close + 1..].split_whitespace().nth(1)?.parse().ok()?;
+    Some((comm, parent))
+}
+
+pub fn owner_pid() -> u32 {
+    climb(std::os::unix::process::parent_id(), proc_lookup)
+}
