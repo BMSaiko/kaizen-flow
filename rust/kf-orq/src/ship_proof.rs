@@ -46,7 +46,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 i += 2;
             }
             "-h" | "--help" => return (USAGE.into(), String::new(), 0),
-            other => return (String::new(), format!("erro: argumento '{other}'\n{USAGE}"), 64),
+            other => {
+                return (
+                    String::new(),
+                    format!("erro: argumento '{other}'\n{USAGE}"),
+                    64,
+                )
+            }
         }
     }
     let root = root.unwrap_or_else(kf_sp::sp_resolve::sp_root);
@@ -76,10 +82,16 @@ mod tests {
     fn flags_done_sp_without_merged_pr() {
         let d = std::env::temp_dir().join(format!("kf-ship-proof-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
-        sp(&d, "kaizenflow", "good", "## Report\nhttps://github.com/o/r/pull/1\n");
+        sp(
+            &d,
+            "kaizenflow",
+            "good",
+            "## Report\nhttps://github.com/o/r/pull/1\n",
+        );
         sp(&d, "kaizenflow", "bad", "## Report\nsem pr\n");
         sp(&d, "demo", "other", "## Report\nsem pr\n");
-        let view = |_: &str| Ok(r#"{"state":"MERGED","mergedAt":"2026-12-20T1:00:00Z"}"#.to_string());
+        let view =
+            |_: &str| Ok(r#"{"state":"MERGED","mergedAt":"2026-12-20T1:00:00Z"}"#.to_string());
         let bad = scan(&d, &view);
         assert_eq!(bad.len(), 1);
         assert!(bad[0].starts_with("kaizenflow/bad:"));

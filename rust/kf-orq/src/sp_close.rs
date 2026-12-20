@@ -658,7 +658,9 @@ pub fn ship_blocker(
         return None;
     }
     let Some(url) = pr_url(text) else {
-        return Some("SP de repo de código sem URL do PR em '## Report': faz /kf-ship e regista o PR".into());
+        return Some(
+            "SP de repo de código sem URL do PR em '## Report': faz /kf-ship e regista o PR".into(),
+        );
     };
     let json = match view(&url) {
         Ok(j) => j,
@@ -678,7 +680,11 @@ pub fn ship_blocker(
     } else {
         Some(format!(
             "PR {url} não está merged (estado {}): SP fica em Doing até ao merge",
-            if state.is_empty() { "desconhecido" } else { state }
+            if state.is_empty() {
+                "desconhecido"
+            } else {
+                state
+            }
         ))
     }
 }
