@@ -578,6 +578,7 @@ dependencies = [
 name = "kf-config"
 version = "0.4.0"
 dependencies = [
+ "kf-test",
  "serde_json",
 ]
 
@@ -623,6 +624,7 @@ dependencies = [
  "fancy-regex",
  "flate2",
  "kf-core",
+ "kf-test",
  "regex",
  "serde_json",
 ]
@@ -633,12 +635,16 @@ version = "0.4.0"
 dependencies = [
  "kf-config",
  "kf-core",
+ "kf-test",
  "serde_json",
 ]
 
 [[package]]
 name = "kf-git"
 version = "0.4.0"
+dependencies = [
+ "kf-test",
+]
 
 [[package]]
 name = "kf-guard"
@@ -674,6 +680,7 @@ name = "kf-link"
 version = "0.4.0"
 dependencies = [
  "kf-ligados",
+ "kf-test",
  "serde_json",
  "sha2",
  "tempfile",
@@ -692,6 +699,7 @@ dependencies = [
 name = "kf-modelos"
 version = "0.4.0"
 dependencies = [
+ "kf-test",
  "serde_json",
 ]
 
@@ -834,6 +842,7 @@ dependencies = [
  "kf-sp",
  "kf-test",
  "kf-wt",
+ "libc",
  "regex",
  "serde_json",
  "tempfile",

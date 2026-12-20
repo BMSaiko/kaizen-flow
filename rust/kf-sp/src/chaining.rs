@@ -308,7 +308,7 @@ mod tests {
         static GUARD: OnceLock<Mutex<()>> = OnceLock::new();
         let _g = GUARD.get_or_init(|| Mutex::new(())).lock().unwrap();
 
-        let tmp = std::env::temp_dir().join(format!("kf-relocate-{}", std::process::id()));
+        let tmp = kf_test::scratch(&format!("kf-relocate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(tmp.join("sp/TODO")).unwrap();
         std::fs::create_dir_all(tmp.join("sp/Doing")).unwrap();

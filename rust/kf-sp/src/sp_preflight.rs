@@ -814,7 +814,7 @@ mod tests {
     }
 
     fn env(tag: &str) -> Env {
-        let root = std::env::temp_dir().join(format!("kf-preflight-{tag}-{}", std::process::id()));
+        let root = kf_test::scratch(&format!("kf-preflight-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let repo = root.join("repo ção");
         std::fs::create_dir_all(&repo).unwrap();

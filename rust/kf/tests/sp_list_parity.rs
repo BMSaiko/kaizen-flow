@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn base(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("kf-splist-parity-{name}-{}", std::process::id()));
+    let d = kf_test::scratch(&format!("kf-splist-parity-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d

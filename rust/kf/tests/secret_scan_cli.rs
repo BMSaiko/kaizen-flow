@@ -19,7 +19,7 @@ fn git(dir: &std::path::Path, args: &[&str]) {
 
 #[test]
 fn secret_cli_blocks_staged_key_and_passes_clean() {
-    let dir = std::env::temp_dir().join(format!("kf-secret-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-secret-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q"]);
     std::fs::write(dir.join("ok.txt"), "hello\n").unwrap();

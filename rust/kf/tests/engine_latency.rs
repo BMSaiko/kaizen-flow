@@ -29,7 +29,7 @@ fn min_ms(args: &[&str]) -> f64 {
 
 #[test]
 fn engine_calls_stay_within_budget() {
-    let dir = std::env::temp_dir().join(format!("kf-latency-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-latency-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let sp = dir.join("sp.md");
     std::fs::write(

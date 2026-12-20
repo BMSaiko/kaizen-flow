@@ -21,7 +21,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
 fn start_moves_a_central_sp_and_leaves_the_vault_untouched() {
     std::env::remove_var("KF_ROOT");
     std::env::remove_var("KF_WT_REDIRECT");
-    let base = std::env::temp_dir().join(format!("kf-sp-move-untracked-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-sp-move-untracked-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let repo = base.join("repo");
     let remote = base.join("remote.git");

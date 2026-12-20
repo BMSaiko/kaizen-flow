@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 
 fn loops_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("kf-loopstate-cli-{name}-{}", std::process::id()));
+    let d = kf_test::scratch(&format!("kf-loopstate-cli-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     d
 }

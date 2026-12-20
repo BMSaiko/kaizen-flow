@@ -515,8 +515,8 @@ fn open_env_dependent_behaviour() {
 
 #[test]
 fn background_open_list_screen_close() {
-    let dir = std::env::temp_dir().join(format!("kf-bg-{}", std::process::id()));
-    let work = std::env::temp_dir();
+    let dir = kf_test::scratch(&format!("kf-bg-{}", std::process::id()));
+    let work = kf_test::scratch("pane-backend");
     let b = Background::new(Some(dir.clone()));
     let id = b
         .open(
@@ -537,7 +537,7 @@ fn background_open_list_screen_close() {
 
 #[test]
 fn background_rejects_missing_cwd_and_program() {
-    let dir = std::env::temp_dir().join(format!("kf-bg2-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-bg2-{}", std::process::id()));
     let b = Background::new(Some(dir.clone()));
     assert!(b
         .open(&["true".into()], "/nonexistent-kf", None)
@@ -545,7 +545,7 @@ fn background_rejects_missing_cwd_and_program() {
         .unwrap()
         .0
         .contains("cwd does not exist"));
-    let w = std::env::temp_dir();
+    let w = kf_test::scratch("pane-backend");
     assert!(b
         .open(&["kf-no-such-bin".into()], w.to_str().unwrap(), None)
         .err()
@@ -557,7 +557,7 @@ fn background_rejects_missing_cwd_and_program() {
 
 #[test]
 fn background_dead_after_boot_record() {
-    let dir = std::env::temp_dir().join(format!("kf-bg3-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-bg3-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let pid = std::process::id();
     std::fs::write(

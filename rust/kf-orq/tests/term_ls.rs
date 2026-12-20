@@ -71,7 +71,7 @@ fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 }
 
 fn fixture(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("kf-term-ls-{name}-{}", std::process::id()));
+    let d = kf_test::scratch(&format!("kf-term-ls-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     let order: Vec<String> = ["s1", "s2", "s3"].iter().map(|s| s.to_string()).collect();
@@ -215,7 +215,7 @@ fn json_has_stable_field_order_and_queue_filter() {
 
 #[test]
 fn empty_state_lists_nothing_with_rc_zero() {
-    let d = std::env::temp_dir().join(format!("kf-term-ls-empty-{}", std::process::id()));
+    let d = kf_test::scratch(&format!("kf-term-ls-empty-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     let (out, _, rc) = run_with(&args(&[]), Some(&d), Some(Fake::boxed(&[])), None);
     assert_eq!(rc, 0);

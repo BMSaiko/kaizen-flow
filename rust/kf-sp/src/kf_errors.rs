@@ -586,7 +586,7 @@ mod tests {
 
     #[test]
     fn catalog_reads_ids() {
-        let dir = std::env::temp_dir().join(format!("kf-erros-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-erros-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("catalogo.json");
         std::fs::write(

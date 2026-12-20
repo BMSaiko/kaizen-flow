@@ -382,7 +382,7 @@ mod tests {
     }
 
     fn dir_tmp(nome: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("kf-notes-hook-{nome}-{}", std::process::id()));
+        let p = kf_test::scratch(&format!("kf-notes-hook-{nome}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p

@@ -720,7 +720,7 @@ mod tests {
     }
 
     fn tmp(tag: &str) -> Tmp {
-        let d = std::env::temp_dir().join(format!("kf-sp-journal-{tag}-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-sp-journal-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         Tmp(d)

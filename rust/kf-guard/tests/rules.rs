@@ -106,7 +106,7 @@ fn rules_cover_file_tools() {
 
 #[test]
 fn rules_ask_in_manual_and_allow_with_log_in_auto() {
-    let log = std::env::temp_dir().join(format!("kf-guard-rules-{}.log", std::process::id()));
+    let log = kf_test::scratch("kf-guard-rules").join("kf-guard-rules.log");
     let _ = std::fs::remove_file(&log);
     std::env::set_var("KF_GUARD_LOG", &log);
     std::env::remove_var("KF_GUARD");

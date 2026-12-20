@@ -129,7 +129,7 @@ mod tests {
         pub(crate) struct Dir(PathBuf);
         impl Dir {
             pub fn new() -> Self {
-                let p = std::env::temp_dir().join(format!(
+                let p = kf_test::scratch(&format!(
                     "kf-engine-{}-{:?}",
                     std::process::id(),
                     std::thread::current().id()

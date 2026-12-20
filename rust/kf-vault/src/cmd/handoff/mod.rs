@@ -38,7 +38,7 @@ pub(crate) mod testutil {
     pub const SP_FIXTURE: &str = "---\nstatus: Doing\nslug: fixture-x\n---\n# SP\n\n## Progresso (sessão 2026-12-15)\n\n- Fase: da\n\n## Último passo\n\nfez A\n\n## Reflect\n\nReflect da: ok\n";
 
     pub fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-ho-{name}-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-ho-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

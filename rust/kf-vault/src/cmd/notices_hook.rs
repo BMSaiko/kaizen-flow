@@ -171,7 +171,7 @@ mod testes {
 
     #[test]
     fn depositar_recolher_ciclo() {
-        let dir = std::env::temp_dir().join(format!("kf-avisos-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-avisos-{}", std::process::id()));
         let root = dir.join("caixa");
         depositar("wB:p1", "um\naviso", Some(&root));
         depositar("wB:p1", "dois", Some(&root));
@@ -208,7 +208,7 @@ mod testes {
         use serde_json::{json, Value};
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../core/scripts/fixtures/bibliotecas/avisos");
-        let base = std::env::temp_dir().join(format!("kf-avisos-fix-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-avisos-fix-{}", std::process::id()));
         let mut vistas = 0;
         for e in std::fs::read_dir(&dir).unwrap() {
             let caso = e.unwrap().path();

@@ -282,8 +282,7 @@ mod tests {
                 "caso {}",
                 caso.display()
             );
-            let log =
-                std::env::temp_dir().join(format!("kf-errlog-{}-{vistas}", std::process::id()));
+            let log = kf_test::scratch("kf-errlog-fixtures").join(format!("{vistas}.jsonl"));
             let _ = std::fs::remove_file(&log);
             assert!(register_at(&log, script, mensagem, rc, &argv, ec, contexto));
             let texto = std::fs::read_to_string(&log).unwrap();
@@ -299,7 +298,7 @@ mod tests {
 
     #[test]
     fn wrap_regista_falha_e_preserva_rc() {
-        let log = std::env::temp_dir().join(format!("kf-errlog-wrap-{}.jsonl", std::process::id()));
+        let log = kf_test::scratch("kf-errlog-wrap").join("kf-errlog-wrap.jsonl");
         let _ = std::fs::remove_file(&log);
         let args = vec!["--x".to_string()];
         let (out, err, rc) = wrap_at(
@@ -323,7 +322,7 @@ mod tests {
 
     #[test]
     fn falha_de_escrita_e_silenciosa() {
-        let dir = std::env::temp_dir().join(format!("kf-errlog-falha-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-errlog-falha-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ocupado = dir.join("ocupado");
         std::fs::write(&ocupado, "x").unwrap();

@@ -590,7 +590,7 @@ mod raiz_tests {
 
     #[test]
     fn default_vault_is_the_git_toplevel_of_the_cwd() {
-        let base = std::env::temp_dir().join(format!("kf-link-root-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-link-root-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(base.join("sub")).unwrap();
         std::process::Command::new("git")

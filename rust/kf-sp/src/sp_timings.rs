@@ -202,7 +202,7 @@ lixo
 
     #[test]
     fn build_aggregates_files_and_ignores_others() {
-        let d = std::env::temp_dir().join(format!("kf-tempos-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-tempos-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join(".kaizen/estado")).unwrap();
         std::fs::write(d.join(".kaizen/estado/a.journal.jsonl"), J).unwrap();

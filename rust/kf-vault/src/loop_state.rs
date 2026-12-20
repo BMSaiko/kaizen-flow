@@ -423,7 +423,7 @@ mod tests {
     use super::*;
 
     fn temp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-loopstate-{name}-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-loopstate-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
     }

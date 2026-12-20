@@ -46,3 +46,30 @@ fn prunes_roots_of_dead_pids_only() {
     assert!(!dead.exists());
     assert!(alive.exists());
 }
+
+#[test]
+fn child_panics_with_scratch() {
+    if std::env::var("KF_SCRATCH_PANIC_CHILD").is_err() {
+        return;
+    }
+    let d = kf_test::scratch("panic");
+    std::fs::write(d.join("f"), "x").unwrap();
+    println!("SCRATCH={}", d.display());
+    panic!("boom");
+}
+
+#[test]
+fn process_removes_its_scratch_root_after_panic() {
+    let out = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "child_panics_with_scratch", "--nocapture"])
+        .env("KF_SCRATCH_PANIC_CHILD", "1")
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    let path = text
+        .lines()
+        .find_map(|l| l.strip_prefix("SCRATCH="))
+        .expect("child printed path");
+    assert!(!std::path::Path::new(path).exists());
+}

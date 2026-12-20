@@ -592,7 +592,7 @@ mod tests {
 
     #[test]
     fn xml_line_com_atributos_com_barra_e_maior() {
-        let dir = std::env::temp_dir().join(format!("kf-cobertura-line-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-cobertura-line-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let texto = "<coverage>\n<classes>\n<class filename=\"src/mod.py\">\n<lines>\n\
@@ -610,7 +610,7 @@ mod tests {
 
     #[test]
     fn xml_filename_com_entidades() {
-        let dir = std::env::temp_dir().join(format!("kf-cobertura-ent-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-cobertura-ent-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let texto = "<coverage><class filename=\"src/a&amp;b.py\"><lines>\
@@ -622,7 +622,7 @@ mod tests {
 
     #[test]
     fn xml_malformado_da_erro() {
-        let dir = std::env::temp_dir().join(format!("kf-cobertura-mau-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-cobertura-mau-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(xml_cov("<coverage", &dir).is_err());

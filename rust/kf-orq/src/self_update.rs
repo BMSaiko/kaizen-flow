@@ -246,7 +246,7 @@ mod tests {
 
     #[test]
     fn dry_run_plans_the_install() {
-        let dir = std::env::temp_dir().join(format!("kf-su-dry-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-su-dry-{}", std::process::id()));
         for name in CRATES {
             std::fs::create_dir_all(dir.join("rust").join(name)).unwrap();
             std::fs::write(dir.join("rust").join(name).join("Cargo.toml"), "").unwrap();
@@ -319,7 +319,7 @@ mod tests {
     }
 
     fn fixture(name: &str) -> (PathBuf, PathBuf, PathBuf) {
-        let base = std::env::temp_dir().join(format!("kf-selfupd-{name}-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-selfupd-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let origin = base.join("origin.git");
@@ -366,7 +366,7 @@ mod tests {
 
     #[test]
     fn sync_errors_without_origin() {
-        let base = std::env::temp_dir().join(format!("kf-selfupd-noorigin-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-selfupd-noorigin-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         git_in(&base, &["init", "-q", "-b", "main"]);

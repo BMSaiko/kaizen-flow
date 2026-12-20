@@ -370,7 +370,7 @@ mod tests {
 
     #[test]
     fn command_fields_block_section() {
-        let d = std::env::temp_dir().join(format!("kf-engine-leitura-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-engine-leitura-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let f = d.join("sp.md");
         std::fs::write(&f, LF).unwrap();

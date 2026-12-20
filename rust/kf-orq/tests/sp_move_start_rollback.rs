@@ -25,8 +25,10 @@ struct Setup {
 }
 
 fn setup(name: &str) -> Setup {
-    let base =
-        std::env::temp_dir().join(format!("kf-sp-move-rollback-{name}-{}", std::process::id()));
+    let base = kf_test::scratch(&format!(
+        "kf-sp-move-rollback-{name}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&base);
     let repo = base.join("repo");
     let remote = base.join("remote.git");

@@ -582,7 +582,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("ask-timeout-{tag}-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("ask-timeout-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }

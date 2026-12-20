@@ -7,7 +7,7 @@ fn payload(command: &str) -> Vec<u8> {
 }
 
 fn log_path(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kf-guard-shadow-{}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-guard-shadow-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name)
 }

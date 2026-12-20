@@ -20,7 +20,7 @@ fn git(repo: &Path, args: &[&str]) {
 }
 
 fn env(name: &str, projects: &[&str]) -> Env {
-    let base = std::env::temp_dir().join(format!("kf-spnew-cli-{name}-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-spnew-cli-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let root = base.join("vault");
     let repo = base.join("repo");

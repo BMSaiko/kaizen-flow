@@ -7,7 +7,7 @@ static ENV_LOCK: Mutex<()> = Mutex::new(());
 
 fn scratch(tag: &str) -> PathBuf {
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("kf-pr-docs-{}-{tag}-{n}", std::process::id()));
+    let dir = kf_test::scratch(&format!("kf-pr-docs-{}-{tag}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

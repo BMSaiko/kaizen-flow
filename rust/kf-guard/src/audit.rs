@@ -214,7 +214,7 @@ mod tests {
     use std::fs;
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-audit-{tag}-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-audit-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -340,7 +340,7 @@ mod accepted_tests {
 
     #[test]
     fn accepted_checks_pass_with_marker_and_others_still_fail() {
-        let dir = std::env::temp_dir().join(format!("kf-guard-acc-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-guard-acc-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(".config/kf-guard")).unwrap();
         std::fs::write(
             dir.join(".config/kf-guard/accepted"),
