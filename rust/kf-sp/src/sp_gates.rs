@@ -998,7 +998,13 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
         err.push('\n');
     }
     let cache = (!parsed.flag("full")).then_some(cache_path);
-    let results = run_gates(&gates, cache);
+    let journal_slug = sp_path
+        .as_deref()
+        .and_then(crate::sp_journal::frontmatter_slug);
+    let results =
+        crate::sp_journal::scoped_step(journal_slug.as_deref(), "gates", "gates", &mut err, || {
+            run_gates(&gates, cache)
+        });
     let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
     let rc = if succeeded(&results, &gates) { 0 } else { 1 };
     (out, err, rc)
