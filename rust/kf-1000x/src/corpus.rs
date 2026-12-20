@@ -17,6 +17,9 @@ pub struct Record {
     pub stderr: String,
 }
 
+const DEFAULT_SPEC: &str = "rust/kf-1000x/corpus/kf-spec.json";
+const DEFAULT_BASELINE: &str = "rust/kf-1000x/corpus/kf-baseline.json";
+
 pub fn normalize(text: &str) -> String {
     let stamp = Regex::new(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?").unwrap();
     stamp.replace_all(text, "<ts>").into_owned()
@@ -28,11 +31,19 @@ pub(crate) fn load_spec(path: &str) -> Result<Vec<Case>, String> {
 }
 
 pub(crate) fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> {
-    cases
+    let sandbox = std::env::temp_dir().join(format!("kf-corpus-{}", std::process::id()));
+    let sp_root = sandbox.join("sps");
+    let cache = sandbox.join("cache");
+    fs::create_dir_all(&sp_root).map_err(|e| format!("{}: {e}", sp_root.display()))?;
+    fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    let result = cases
         .iter()
         .map(|case| {
             let output = Command::new(bin)
                 .args(&case.args)
+                .env("KF_SP_ROOT", &sp_root)
+                .env("XDG_CACHE_HOME", &cache)
+                .env("SB_CODE_ROOT", &sandbox)
                 .output()
                 .map_err(|e| format!("{bin}: {e}"))?;
             Ok(Record {
@@ -42,7 +53,9 @@ pub(crate) fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> 
                 stderr: normalize(&String::from_utf8_lossy(&output.stderr)),
             })
         })
-        .collect()
+        .collect();
+    let _ = fs::remove_dir_all(&sandbox);
+    result
 }
 
 pub fn compare(baseline: &[Record], current: &[Record]) -> Vec<String> {
@@ -76,10 +89,12 @@ fn flag(args: &[String], name: &str) -> Option<String> {
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let bin = flag(args, "--bin").unwrap_or_else(|| "kf".to_string());
-    let Some(spec) = flag(args, "--spec") else {
-        return (String::new(), "missing --spec\n".to_string(), 2);
-    };
+    let bin = flag(args, "--bin").unwrap_or_else(|| {
+        std::env::current_exe()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| "kf".to_string())
+    });
+    let spec = flag(args, "--spec").unwrap_or_else(|| DEFAULT_SPEC.to_string());
     let cases = match load_spec(&spec) {
         Ok(cases) => cases,
         Err(e) => return (String::new(), format!("{e}\n"), 1),
@@ -90,9 +105,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     match args.first().map(String::as_str) {
         Some("record") => {
-            let Some(out) = flag(args, "--out") else {
-                return (String::new(), "missing --out\n".to_string(), 2);
-            };
+            let out = flag(args, "--out").unwrap_or_else(|| DEFAULT_BASELINE.to_string());
             let text = serde_json::to_string_pretty(&records).unwrap();
             match fs::write(&out, text) {
                 Ok(()) => (
@@ -104,9 +117,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         }
         Some("diff") => {
-            let Some(path) = flag(args, "--baseline") else {
-                return (String::new(), "missing --baseline\n".to_string(), 2);
-            };
+            let path = flag(args, "--baseline").unwrap_or_else(|| DEFAULT_BASELINE.to_string());
             let baseline: Vec<Record> = match fs::read_to_string(&path)
                 .map_err(|e| e.to_string())
                 .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))

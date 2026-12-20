@@ -131,7 +131,7 @@ function lancarPy(sb, codigo) {
 }
 
 function esperarSaida(child) {
-  return new Promise((res) => { if (child.exitCode !== null || child.signalCode) res(); else child.on("exit", () => res()); });
+  return new Promise((res) => { if (child.exitCode !== null || child.signalCode) res(undefined); else child.on("exit", () => res(undefined)); });
 }
 
 module.exports = { ROOT, BIN, kaizen, TIMEOUT, sandbox, caminhoSp, preencherSp, matar, lancarPy, esperarSaida, correr };

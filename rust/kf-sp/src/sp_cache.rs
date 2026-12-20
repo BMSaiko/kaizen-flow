@@ -172,6 +172,24 @@ pub fn write_cache(cache: &Path, path: &Path, hash: u64, avisos: &str, sps: &[Sp
     }
 }
 
+const PRUNE_INTERVAL_SECS: u64 = 300;
+
+pub fn prune_orphans_throttled(cache: &Path) {
+    let marker = cache.join(".pruned");
+    let fresh = fs::metadata(&marker)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age.as_secs() < PRUNE_INTERVAL_SECS);
+    if fresh {
+        return;
+    }
+    prune_orphans(cache);
+    if cache.is_dir() {
+        let _ = fs::write(&marker, "");
+    }
+}
+
 pub fn prune_orphans(cache: &Path) {
     let Ok(rd) = fs::read_dir(cache) else {
         return;

@@ -45,10 +45,10 @@ test("config com JSON inválido não impede o init", () => {
 test("doctor avisa que codex e agents-md não têm hook de contexto; claude não", () => {
   for (const [h, expected] of [["codex", true], ["agents-md", true], ["claude", false]]) {
     const d = tmp();
-    spawnSync("node", [KZ, "init", d, "--harness", h], { encoding: "utf8" });
-    const r = spawnSync("node", [KZ, "doctor", d, "--harness", h], { encoding: "utf8" });
+    spawnSync("node", [KZ, "init", d, "--harness", String(h)], { encoding: "utf8" });
+    const r = spawnSync("node", [KZ, "doctor", d, "--harness", String(h)], { encoding: "utf8" });
     assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-    assert.strictEqual(/context hook: none/.test(r.stdout), expected, h);
+    assert.strictEqual(/context hook: none/.test(r.stdout), expected, String(h));
   }
 });
 
