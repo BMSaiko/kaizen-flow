@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn launch_dry_run_prints_clear_and_prompt() {
         let env = HashMap::new();
-        let d = dir("launch");
+        let d = dir("launch-dry-run");
         let mut lines: Vec<String> = vec![];
         let mut copy = |_: &str| Ok(());
         let mut spawn =
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn launch_clipboard_copies() {
         let env = HashMap::new();
-        let d = dir("launch");
+        let d = dir("launch-clipboard");
         let mut lines: Vec<String> = vec![];
         let mut copied = String::new();
         let mut copy = |t: &str| {
@@ -326,7 +326,7 @@ mod tests {
     #[test]
     fn launch_spawns_detached_send() {
         let env = HashMap::new();
-        let d = dir("launch");
+        let d = dir("launch-detached");
         let mut got: Vec<String> = vec![];
         let mut copy = |_: &str| Ok(());
         let mut spawn = |a: &[String], _: &[(String, String)]| -> Res<Vec<String>> {
