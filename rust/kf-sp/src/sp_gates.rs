@@ -466,6 +466,15 @@ pub fn detect_gates(repo: &Path) -> Vec<String> {
     if repo.join("src-tauri").join("Cargo.toml").exists() {
         cmds.push("cargo check --manifest-path src-tauri/Cargo.toml".to_string());
     }
+    for manifest in ["rust/Cargo.toml", "Cargo.toml"] {
+        if repo.join(manifest).exists() {
+            cmds.push(format!("cargo test --manifest-path {manifest}"));
+            cmds.push(format!(
+                "cargo clippy --manifest-path {manifest} --all-targets -- -D warnings"
+            ));
+            break;
+        }
+    }
     if repo.join("package.json").exists() {
         let scripts = std::fs::read_to_string(repo.join("package.json"))
             .ok()
@@ -998,6 +1007,32 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
 #[cfg(test)]
 mod native_gate_tests {
     use super::detect_gates;
+
+    #[test]
+    fn rust_workspace_under_rust_dir_gets_manifest_path_gates() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("rust")).unwrap();
+        std::fs::write(tmp.path().join("rust").join("Cargo.toml"), b"").unwrap();
+        assert_eq!(
+            detect_gates(tmp.path()),
+            vec![
+                "cargo test --manifest-path rust/Cargo.toml".to_string(),
+                "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings"
+                    .to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn root_rust_crate_gets_root_manifest_gates_and_vault_gates_stay_out() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("Cargo.toml"), b"").unwrap();
+        let gates = detect_gates(tmp.path());
+        assert_eq!(gates[0], "cargo test --manifest-path Cargo.toml");
+        assert!(gates
+            .iter()
+            .all(|g| !g.contains("pytest") && !g.contains("test-fast")));
+    }
 
     #[test]
     fn native_test_fast_is_detected_without_the_python_script() {
