@@ -99,6 +99,7 @@ const SAFE_PATTERNS: &[&str] = &[
     "tail",
     "pwd",
     "grep",
+    "fd",
     "rg",
     "git switch",
     "git ls-tree",

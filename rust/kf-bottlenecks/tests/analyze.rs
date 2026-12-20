@@ -78,6 +78,9 @@ fn pattern_keys_and_allowlist() {
     assert_eq!(pattern_key("ls -la"), "ls");
     assert_eq!(pattern_key("rm -rf /tmp/x; echo hi"), "rm");
     assert!(safe_pattern("cargo test"));
+    assert!(safe_pattern("rg"));
+    assert!(safe_pattern("fd"));
+    assert!(!safe_pattern("find"));
     assert!(!safe_pattern("rm"));
     assert!(!safe_pattern("curl"));
     assert_eq!(allow_rule("git status"), "Bash(git status:*)");
