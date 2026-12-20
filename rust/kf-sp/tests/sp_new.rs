@@ -122,6 +122,48 @@ fn explicit_flags_win_and_downgrade_derived() {
     assert_eq!(out.merge.as_deref(), Some("nunca"));
 }
 
+#[test]
+fn merge_defaults_per_destination() {
+    use kf_sp::sp_new::resolver_auth;
+    let root = tmp("merge-dest");
+    let auto = Auth {
+        commit: Some("auto".into()),
+        push: Some("auto".into()),
+        pr: Some("auto".into()),
+        ..Auth::default()
+    };
+    assert_eq!(
+        resolver_auth(&root, "kaizen-flow", &auto).merge.as_deref(),
+        Some("auto")
+    );
+    assert_eq!(
+        resolver_auth(&root, "atlas", &auto).merge.as_deref(),
+        Some("nunca")
+    );
+    assert_eq!(
+        resolver_auth(&root, "foodlister", &auto).merge.as_deref(),
+        Some("nunca")
+    );
+    let explicit = Auth {
+        merge: Some("auto".into()),
+        ..auto.clone()
+    };
+    assert_eq!(
+        resolver_auth(&root, "atlas", &explicit).merge.as_deref(),
+        Some("auto")
+    );
+    let no_pr = Auth {
+        commit: Some("auto".into()),
+        push: Some("auto".into()),
+        pr: Some("nunca".into()),
+        ..Auth::default()
+    };
+    assert_eq!(
+        resolver_auth(&root, "kaizen-flow", &no_pr).merge.as_deref(),
+        Some("nunca")
+    );
+}
+
 fn todo_empty(root: &Path) -> bool {
     std::fs::read_dir(root.join("atlas/TODO"))
         .unwrap()
