@@ -166,6 +166,14 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("inflight") => {
+            let mut stdin = String::new();
+            let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
+            let (out, err, rc) = kf_inflight::run(&args[1..], &stdin);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("wait") => {
             let (out, err, rc) = kf_wait::run(&args[1..]);
             print!("{out}");

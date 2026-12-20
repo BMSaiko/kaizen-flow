@@ -526,6 +526,7 @@ dependencies = [
  "kf-engine",
  "kf-git",
  "kf-guard",
+ "kf-inflight",
  "kf-link",
  "kf-michi",
  "kf-modelos",
@@ -650,6 +651,14 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "kf-inflight"
+version = "0.4.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -126,6 +126,7 @@ pub const TABLE: &[Entry] = &[
     e("ask-loop-block", "hook", "Hook that blocks questions inside loops", "kf ask-loop-block < event.json"),
     e("ask-timeout", "hook", "Hook that applies the default after a question timeout", "kf ask-timeout < event.json"),
     e("avisos-hook", "hook", "Hook that surfaces pending warnings", "kf avisos-hook"),
+    e("inflight", "hook", "Record running Bash commands and report the ones a closed session left unfinished", "kf inflight <record|clear|report> < event.json"),
     e("slow-cmd", "hook", "Hook that flags commands slower than 90 s", "kf slow-cmd < event.json"),
     e("handoff", "loop", "Hand a free conversation over to a new session", "kf handoff"),
     e("handoff-resume", "loop", "Resume from a pending handoff", "kf handoff-resume"),
