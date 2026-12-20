@@ -725,7 +725,7 @@ mod tests {
 
     #[test]
     fn ship_rules_skip_vault_old_done_and_programs() {
-        let vault = code_sp("", "1. x").replace("kaizen-flow", "heimdall");
+        let vault = code_sp("", "1. x").replace("kaizen-flow", "vault-notes");
         assert!(ship_errors(&vault).is_empty());
         let old = code_sp("", "1. x").replace("2026-12-18", "2026-12-17");
         assert!(ship_errors(&old).is_empty());
