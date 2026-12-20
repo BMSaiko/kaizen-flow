@@ -202,6 +202,10 @@ pub(crate) fn find_root(start: &Path) -> Option<PathBuf> {
     None
 }
 
+pub(crate) fn apply_env(cmd: &mut Command, base: &Path) {
+    cmd.env(ENV_BASETEMP, base).env("TMPDIR", base);
+}
+
 pub fn run(args: &[String]) -> i32 {
     let opts = match parse(args) {
         Ok(o) => o,
@@ -239,11 +243,11 @@ pub fn run(args: &[String]) -> i32 {
             c.arg("test-fast");
             c
         };
+        apply_env(&mut cmd, base);
         let status = cmd
             .arg(&opts.mode)
             .args(&opts.extra)
             .current_dir(&root)
-            .env(ENV_BASETEMP, base)
             .status();
         match status {
             Ok(s) => s.code().unwrap_or(if interrupted() { 130 } else { 1 }),
@@ -367,5 +371,15 @@ mod tests {
         assert_eq!(o.extra, args(&["-k", "x"]));
         assert_eq!(parse(&[]).unwrap().mode, "fast");
         assert!(parse(&args(&["bogus"])).is_err());
+    }
+
+    #[test]
+    fn child_temp_dir_points_to_basetemp() {
+        let base = scratch("apply-env");
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "printf %s \"$TMPDIR\""]);
+        apply_env(&mut cmd, &base);
+        let out = cmd.output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), base.to_string_lossy());
     }
 }
