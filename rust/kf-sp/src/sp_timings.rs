@@ -56,6 +56,14 @@ pub(crate) fn durations(text: &str) -> (BTreeMap<String, Vec<f64>>, usize) {
     (done, open.len())
 }
 
+pub(crate) fn hours_by_phase(text: &str) -> BTreeMap<String, f64> {
+    durations(text)
+        .0
+        .into_iter()
+        .map(|(phase, v)| (phase, v.iter().sum::<f64>() / 60.0))
+        .collect()
+}
+
 pub(crate) fn build(dir: &Path) -> Report {
     let mut report = Report::default();
     let mut all: BTreeMap<String, Vec<f64>> = BTreeMap::new();
@@ -198,6 +206,14 @@ lixo
         assert_eq!(done["dp"], vec![2.0]);
         assert_eq!(done["da"], vec![10.0]);
         assert_eq!(open, 1);
+    }
+
+    #[test]
+    fn hours_by_phase_sums_closed_steps_in_hours() {
+        let text = "{\"ts\":\"2026-11-18T10:00:00.000+00:00\",\"fase\":\"da\",\"passo\":\"a\",\"evento\":\"inicio\"}\n{\"ts\":\"2026-11-18T11:30:00.000+00:00\",\"fase\":\"da\",\"passo\":\"a\",\"evento\":\"fim\"}\n";
+        let hours = hours_by_phase(text);
+        assert_eq!(hours["da"], 1.5);
+        assert!(hours_by_phase("lixo").is_empty());
     }
 
     #[test]

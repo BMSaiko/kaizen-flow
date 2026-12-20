@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 
 pub const REL: &str = "knowledge/infra/reports/sp-metricas.md";
 
-pub const HEADER: &str = "# Métricas por SP\n\n| data | projeto | slug | horas | custo USD | reflects | gates à 1ª |\n|---|---|---|---|---|---|---|\n";
+pub const HEADER: &str = "# Métricas por SP\n\n| data | projeto | slug | horas | custo USD | reflects | gates à 1ª | horas por fase |\n|---|---|---|---|---|---|---|---|\n";
 
-pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª.\nCusto: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas: 1` no frontmatter (senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\nrc: 0 ok, 2 erro de uso\n";
+pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª | horas por fase (journal do SP, n/d sem journal).\nCusto: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas` no frontmatter (1 = sim, mais = não, senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\nrc: 0 ok, 2 erro de uso\n";
 
 type Erro = String;
 
@@ -55,6 +55,28 @@ fn parse_dt(valor: &str) -> Result<Option<DateTime<Utc>>, Erro> {
     Err(format!("Invalid isoformat string: {valor:?}"))
 }
 
+fn fase_horas(slug: &str) -> String {
+    let Ok(root) = std::env::current_dir() else {
+        return "n/d".to_string();
+    };
+    let journal = crate::sp_journal::paths(&root, slug).1;
+    let Ok(text) = std::fs::read_to_string(journal) else {
+        return "n/d".to_string();
+    };
+    let mut fases: Vec<(String, f64)> = crate::sp_timings::hours_by_phase(&text)
+        .into_iter()
+        .collect();
+    fases.sort_by(|a, b| b.1.total_cmp(&a.1));
+    if fases.is_empty() {
+        return "n/d".to_string();
+    }
+    fases
+        .iter()
+        .map(|(f, h)| format!("{f} {h:.1}h"))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 pub fn linha(
     sp_path: &Path,
     custos: &HashMap<String, f64>,
@@ -85,11 +107,12 @@ pub fn linha(
     static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| Regex::new(r"(?im)^\s*[-*|].*\breflect\b").unwrap());
     let reflects = re.find_iter(&texto).count();
-    let gates = if campo(&fm, "gates_tentativas") == "1" {
-        "sim"
-    } else {
-        "n/d"
+    let gates = match campo(&fm, "gates_tentativas").parse::<u32>() {
+        Ok(1) => "sim",
+        Ok(n) if n > 1 => "não",
+        _ => "n/d",
     };
+    let fases = fase_horas(&slug);
     let proj = match project {
         Some(p) => p.to_string(),
         None => match fm.get("project") {
@@ -99,14 +122,15 @@ pub fn linha(
     };
     let custo = custos.get(&slug).copied().unwrap_or(0.0);
     Ok(format!(
-        "| {} | {} | {} | {} | {:.2} | {} | {} |\n",
+        "| {} | {} | {} | {} | {:.2} | {} | {} | {} |\n",
         fim.format("%Y-%m-%d"),
         proj,
         slug,
         horas,
         custo,
         reflects,
-        gates
+        gates,
+        fases
     ))
 }
 
