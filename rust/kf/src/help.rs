@@ -50,7 +50,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-handoff", "loop", "Hand an SP over to a fresh session", "kf sp-handoff SLUG [--spawn]"),
     e("sp-loop", "loop", "Run SPs in sequence until all are Done", "kf sp-loop (start|next|fail|unblock|status|resume|stop|add|check|finish|list|tick-arm|tick-check) [--sps a,b|--program S|--count N] [--id NAME]"),
     e("sp-autor", "sp", "Open a pane that writes or reviews an SP", kf_vault::cmd::sp_author::USAGE),
-    e("sp-revisor", "sp", "Independent reviewer for an SP change", "kf sp-revisor --sp <SP.md> --achados <F> [--checklist codigo|ui|docs] [--esperar]"),
+    e("sp-revisor", "sp", "Independent reviewer for an SP change", kf_vault::cmd::sp_revisor::USAGE),
     e("dr-check", "sp", "Check that a Research Brief has sources", "kf dr-check FILE"),
     e("plan-validate", "sp", "Validate a plan file (phases, Risks, Out of Scope, Cortes) and its gates", "kf plan-validate FILE [--gates]"),
     e("michi-checkpoint", "michi", "Save or restore a work checkpoint", "kf michi-checkpoint (save|restore) --slug S [--repo DIR]"),
