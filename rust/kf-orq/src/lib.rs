@@ -2,6 +2,7 @@
 //! Contrato: `docs/contratos-orquestracao.md`.
 
 pub mod ci_watch;
+pub mod dossier;
 pub mod herdr;
 pub mod herdr_cli;
 pub mod herdr_spike;
