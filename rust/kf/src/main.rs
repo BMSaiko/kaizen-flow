@@ -166,6 +166,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("bottlenecks") => {
+            let (out, err, rc) = kf_bottlenecks::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("usage") | Some("report") => {
             let (out, err, rc) = kf_usage::run(&args);
             print!("{out}");

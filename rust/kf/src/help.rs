@@ -94,6 +94,7 @@ pub const TABLE: &[Entry] = &[
     e("engine", "vault", "Edit structured fields of vault files", "kf engine --acao A --file F [--campos C] [--valor V]"),
     e("modelos", "vault", "Show or resolve the model table", "kf modelos [NAME]"),
     e("disco", "vault", "Disk usage and cleanup of agent sessions", "kf disco [--agora] [--path DIR]"),
+    e("bottlenecks", "vault", "Bottleneck report from session transcripts", "kf bottlenecks [--since D] [--json]"),
     e("usage", "vault", "Claude Code usage report", "kf usage [--json]"),
     e("report", "vault", "Usage report by period", "kf report [--json]"),
     e("version", "core", "Print the kf version as JSON", "kf version"),

@@ -516,6 +516,7 @@ name = "kf"
 version = "0.4.0"
 dependencies = [
  "kf-1000x",
+ "kf-bottlenecks",
  "kf-catalog",
  "kf-config",
  "kf-core",
@@ -550,6 +551,14 @@ dependencies = [
  "kf-test",
  "regex",
  "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-bottlenecks"
+version = "0.4.0"
+dependencies = [
  "serde_json",
  "tempfile",
 ]
