@@ -172,3 +172,131 @@ fn clean_all_removes_worktree_whose_name_differs_from_its_dated_slug() {
     );
     assert!(!wt.exists());
 }
+
+fn named_setup(tag: &str, name: &str, slug: &str) -> (PathBuf, PathBuf) {
+    let base =
+        std::env::temp_dir().join(format!("kf-sb-worktree-named-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let main = base.join("main");
+    std::fs::create_dir_all(main.join("scripts")).unwrap();
+    std::fs::write(main.join("scripts/sb.py"), "").unwrap();
+    git_init(&main);
+    let wt = base.join("wt");
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            &format!("agent/{name}"),
+            wt.to_str().unwrap(),
+        ],
+    );
+    git(&main, &["config", &format!("sbwt.{name}.slug"), slug]);
+    (main, wt)
+}
+
+#[test]
+fn ensure_by_worktree_name_returns_the_same_worktree() {
+    let name = "skills-study-feedback-loop-2026";
+    let (main, wt) = named_setup("ensure", name, "skills-study-feedback-loop-2026-12-14");
+    let (out, err, rc) = kf(&main, &["sb-worktree", "ensure", name]);
+    assert_eq!(rc, 0, "{err}");
+    assert_eq!(
+        PathBuf::from(out).canonicalize().unwrap(),
+        wt.canonicalize().unwrap()
+    );
+    let listed = Command::new("git")
+        .arg("-C")
+        .arg(&main)
+        .args(["worktree", "list", "--porcelain"])
+        .output()
+        .unwrap();
+    let count = String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .filter(|l| l.starts_with("worktree "))
+        .count();
+    assert_eq!(count, 2);
+}
+
+#[test]
+fn clean_by_worktree_name_removes_the_integrated_worktree() {
+    let name = "skills-study-feedback-loop-2026";
+    let (main, wt) = named_setup("clean", name, "skills-study-feedback-loop-2026-12-14");
+    let (out, err, rc) = kf(&main, &["sb-worktree", "clean", name]);
+    assert_eq!(rc, 0, "{out} {err}");
+    assert!(!wt.exists());
+}
+
+#[test]
+fn hashed_worktree_name_resolves_to_itself() {
+    let name = "skills-study-feedback-lo-c72203";
+    let (main, wt) = named_setup("hash", name, "skills-study-feedback-loop-2026-12-14");
+    let (out, err, rc) = kf(&main, &["sb-worktree", "ensure", name]);
+    assert_eq!(rc, 0, "{err}");
+    assert_eq!(
+        PathBuf::from(out).canonicalize().unwrap(),
+        wt.canonicalize().unwrap()
+    );
+}
+
+#[test]
+fn dirty_worktree_is_never_removed_by_name() {
+    let name = "skills-study-feedback-loop-2026";
+    let (main, wt) = named_setup("dirty", name, "skills-study-feedback-loop-2026-12-14");
+    std::fs::write(wt.join("dirty.txt"), "x").unwrap();
+    let (_out, _err, _rc) = kf(&main, &["sb-worktree", "clean", name]);
+    assert!(wt.exists());
+}
+
+#[test]
+fn colliding_prefixes_resolve_to_their_own_worktrees() {
+    let (main, wt_a) = named_setup(
+        "collide",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-one-2026-12-14",
+    );
+    let wt_b = wt_a.parent().unwrap().join("wt-b");
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/aaaaaaaaaaaaaaaaaaaaaaa-c0ffee",
+            wt_b.to_str().unwrap(),
+        ],
+    );
+    git(
+        &main,
+        &[
+            "config",
+            "sbwt.aaaaaaaaaaaaaaaaaaaaaaa-c0ffee.slug",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-two-2026-12-14",
+        ],
+    );
+    let (out, err, rc) = kf(
+        &main,
+        &["sb-worktree", "ensure", "aaaaaaaaaaaaaaaaaaaaaaa-c0ffee"],
+    );
+    assert_eq!(rc, 0, "{err}");
+    assert_eq!(
+        PathBuf::from(out).canonicalize().unwrap(),
+        wt_b.canonicalize().unwrap()
+    );
+    let (out, err, rc) = kf(
+        &main,
+        &[
+            "sb-worktree",
+            "ensure",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-one-2026-12-14",
+        ],
+    );
+    assert_eq!(rc, 0, "{err}");
+    assert_eq!(
+        PathBuf::from(out).canonicalize().unwrap(),
+        wt_a.canonicalize().unwrap()
+    );
+}
