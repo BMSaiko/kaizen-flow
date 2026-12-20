@@ -286,6 +286,10 @@ fn current_session() -> Option<String> {
     crate::loops::session_id()
 }
 
+fn has_guard(id: &str) -> bool {
+    crate::loops::get_state(&lp::loop_key(id), None, time::agora()).is_some()
+}
+
 fn foreign_owner(id: &str) -> bool {
     let sid = current_session();
     match crate::loops::get_state(&lp::loop_key(id), None, time::agora()) {
@@ -468,7 +472,7 @@ fn finish_if_settled(id: &str, state: &State, sps: &[Sp]) {
     release_claims(id, state, sps);
     if state.phase != Phase::Running {
         release_guard(id);
-    } else {
+    } else if has_guard(id) {
         arm_guard(id);
     }
 }
@@ -495,7 +499,6 @@ fn start(args: &[String]) -> Result<u8, String> {
     let sps = load_sps(args);
     let picked = lp::select_with(&sps, &selection, &others_slugs(&dir, &id))?;
     let mut state = lp::new_state(&sps, &picked, max, time::agora());
-    arm_guard(&id);
     let n = settle_claimed(&id, &mut state, &sps);
     lp::save(&dir, &id, &state)?;
     finish_if_settled(&id, &state, &sps);
@@ -678,6 +681,9 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
             state.phase.as_str(),
             state.reason
         );
+        return Ok(0);
+    }
+    if !has_guard(id) {
         return Ok(0);
     }
     let key = lp::loop_key(id);

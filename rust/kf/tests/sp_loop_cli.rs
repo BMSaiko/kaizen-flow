@@ -50,6 +50,31 @@ impl Env {
     }
 
     fn run_as(&self, args: &[&str], session: &str) -> Output {
+        let o = self.run_raw(args, session);
+        if args.first() == Some(&"start") && o.status.code() == Some(0) {
+            let id = args
+                .iter()
+                .position(|a| *a == "--id")
+                .map(|i| args[i + 1])
+                .unwrap_or("default");
+            let key = if id == "default" {
+                "sp-loop".to_string()
+            } else {
+                format!("sp-loop-{id}")
+            };
+            let set = Command::new(env!("CARGO_BIN_EXE_kf"))
+                .env("CLAUDE_CODE_SESSION_ID", session)
+                .env_remove("CLAUDE_PID")
+                .env("SB_LOOPS_DIR", self.loops.path())
+                .args(["loop-state", "set", &key, "--fim", "8h"])
+                .output()
+                .unwrap();
+            assert_eq!(set.status.code(), Some(0));
+        }
+        o
+    }
+
+    fn run_raw(&self, args: &[&str], session: &str) -> Output {
         Command::new(env!("CARGO_BIN_EXE_kf"))
             .env("CLAUDE_CODE_SESSION_ID", session)
             .env_remove("CLAUDE_PID")
@@ -258,6 +283,16 @@ fn check_without_state_is_silent_and_allows_stop() {
     let c = e.run(&["check"]);
     assert_eq!(rc(&c), 0);
     assert!(err(&c).is_empty());
+}
+
+#[test]
+fn start_without_loop_state_keeps_check_silent() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_raw(&["start", "--sps", "a"], "session-a")), 0);
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 0);
+    assert!(err(&c).is_empty(), "{}", err(&c));
+    assert!(out(&c).is_empty());
 }
 
 #[test]
