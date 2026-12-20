@@ -21,13 +21,14 @@ Antes de perguntar, resolver com `Read`/`Grep`/`Glob`/`Bash`/`WebSearch` o que o
 - Chat interativo: **uma** chamada `AskUserQuestion` por ronda. `header` ≤12 car.; `question` autossuficiente; 2-4 opções com a recomendada **primeiro** e «(Recommended)»; `description` com a razão; resposta livre via «Other» (nunca criar opção «Outro»). Pergunta aberta: propor 2-3 candidatos concretos. Sem a ferramenta (headless/Atlas): formato de texto de `references/atlas.md`.
 - Toda a pergunta leva recomendação. Nunca «o que achas?».
 - As respostas remodelam a árvore: recalcular a fronteira. Pergunta que depende de outra ainda aberta nesta ronda pertence à seguinte; pergunta já feita ou fechada: largar.
+- Contestação: no máximo 1 pergunta de contestação por ronda, só sobre critérios de sucesso e limites (ver §4); nunca em rajada.
 - Mudança em bloco (rename/refactor/rebrand): a Ronda 1 é o **âmbito** (`references/casos.md`).
 - Não propor UI **nova** que o user não pediu: se um campo ou fluxo existente cobre o caso, apontá-lo.
 - Mínimo de rondas e `skip grill`: `michi/references/michi-skip-grill-play.md` (skip) e `michi-pitfalls.md` §3; honrar, não reescrever aqui.
 
 ## 4. Paragem: «alinhado»
 
-Parar quando a fronteira está vazia **e** estão fechados os cinco pontos: **quê** (resultado), **porquê** (motivo), **forma** (abordagem), **limites** (âmbito, fora de âmbito, invariantes) e **prova** (como se verifica). Sexto ponto, **Definition of Ready**: um **gate executável** (comando que prova o resultado). Faltando algum dos seis, o SP não passa ao DP: listar o que falta e voltar à ronda. Incerteza técnica de viabilidade: marcar `spike: incerto` no SP (fase 2b, `michi/references/michi-spike.md`). Sinal do user («ok», «basta», «go») ou `skip grill` também pára, mas o que ficou aberto vai para `Assunções` em vez de bloquear. Nada assumido em silêncio; não agir antes de o user confirmar.
+Parar quando a fronteira está vazia **e** estão fechados os cinco pontos: **quê** (resultado), **porquê** (motivo), **forma** (abordagem), **limites** (âmbito, fora de âmbito, invariantes) e **prova** (como se verifica). Sexto ponto, **Definition of Ready**: um **gate executável** (comando que prova o resultado). Faltando algum dos seis, o SP não passa ao DP: listar o que falta e voltar à ronda. Incerteza técnica de viabilidade: marcar `spike: incerto` no SP (fase 2b, `michi/references/michi-spike.md`). Cada critério de sucesso exige dono e porquê («quem pede isto e por quê?») e a pergunta «e se não existisse?»; critério sem dono nem porquê = proposta de apagar (`references/casos.md`). Sinal do user («ok», «basta», «go») também pára, mas o que ficou aberto vai para `Assunções` em vez de bloquear. `skip grill`: sem contestação; o que ficou por contestar vai para `Assunções`. Nada assumido em silêncio; não agir antes de o user confirmar.
 
 ## 5. Saída: decisões
 
