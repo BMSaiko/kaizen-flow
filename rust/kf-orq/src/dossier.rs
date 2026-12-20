@@ -214,6 +214,20 @@ pub fn retomar(text: &str) -> String {
     }
 }
 
+pub fn retomar_run(args: &[String]) -> (String, String, i32) {
+    let Some(sp) = args
+        .windows(2)
+        .find(|w| w[0] == "--sp")
+        .map(|w| w[1].clone())
+    else {
+        return (String::new(), "usage: kf retomar --sp FILE\n".into(), 2);
+    };
+    match std::fs::read_to_string(&sp) {
+        Ok(t) => (retomar(&t), String::new(), 0),
+        Err(e) => (String::new(), format!("{sp}: {e}\n"), 3),
+    }
+}
+
 pub fn missing_phases(text: &str, phases: &[&str]) -> Vec<String> {
     phases
         .iter()
