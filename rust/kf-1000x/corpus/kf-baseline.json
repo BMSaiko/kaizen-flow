@@ -123,7 +123,7 @@
     "name": "sp-validate-ok",
     "rc": 0,
     "stdout": "sp.md: ok\n",
-    "stderr": "sp.md: aviso: projeto 'kaizenflow' nivel padrao e o SP não tem docs: nem linha do feature map em §6; considera kf sp-new --docs\n"
+    "stderr": ""
   },
   {
     "name": "sp-escalao",

@@ -43,6 +43,7 @@ pub(crate) fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> 
                 .args(&case.args)
                 .env("KF_SP_ROOT", &sp_root)
                 .env("XDG_CACHE_HOME", &cache)
+                .env("SB_CODE_ROOT", &sandbox)
                 .output()
                 .map_err(|e| format!("{bin}: {e}"))?;
             Ok(Record {
