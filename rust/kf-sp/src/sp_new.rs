@@ -468,7 +468,26 @@ fn corpo(
     b
 }
 
+pub type Writer<'a> = &'a dyn Fn(&Path, &str) -> Res<()>;
+
+pub fn write_atomic(path: &Path, text: &str) -> Res<()> {
+    let name = path
+        .file_name()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
+}
+
 pub fn create(n: &NewSp) -> Res<PathBuf> {
+    create_with(n, &write_atomic)
+}
+
+pub fn create_with(n: &NewSp, write: Writer) -> Res<PathBuf> {
     check(
         &n.root,
         &n.project,
@@ -577,7 +596,7 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
-    std::fs::write(&path, head.join("\n")).map_err(|e| e.to_string())?;
+    write(&path, &head.join("\n"))?;
     Ok(path)
 }
 
@@ -755,6 +774,15 @@ pub fn create_program(
     children: &Children,
     niveis: &std::collections::BTreeMap<String, String>,
 ) -> Res<Vec<PathBuf>> {
+    create_program_with(base, children, niveis, &write_atomic)
+}
+
+pub fn create_program_with(
+    base: &NewSp,
+    children: &Children,
+    niveis: &std::collections::BTreeMap<String, String>,
+    write: Writer,
+) -> Res<Vec<PathBuf>> {
     check_auth(&base.auth)?;
     validar_filhos(base, children)?;
     let mut mother = NewSp::new(
@@ -776,7 +804,7 @@ pub fn create_program(
         ]);
     }
     mother.programa = true;
-    let mut paths = vec![create(&mother)?];
+    let mut paths = vec![create_with(&mother, write)?];
     for (name, deps) in children {
         let mut c = NewSp::new(&base.root, &base.project, name, &base.priority, base.today);
         c.modo = base.modo.clone();
@@ -789,7 +817,15 @@ pub fn create_program(
             .get(name)
             .cloned()
             .unwrap_or_else(|| base.michi.clone());
-        paths.push(create(&c)?);
+        match create_with(&c, write) {
+            Ok(p) => paths.push(p),
+            Err(e) => {
+                for p in &paths {
+                    let _ = std::fs::remove_file(p);
+                }
+                return Err(e);
+            }
+        }
     }
     Ok(paths)
 }
