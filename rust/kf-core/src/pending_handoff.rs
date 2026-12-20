@@ -10,6 +10,8 @@ pub enum Status {
     None,
     Recent(String),
     Expired(String),
+    Unreadable(String),
+    Future(String),
 }
 
 pub(crate) fn marker_path(loops_dir: &Path, skill: &str) -> PathBuf {
@@ -40,7 +42,8 @@ pub fn status(loops_dir: &Path, skill: &str, now: f64) -> Status {
         return Status::None;
     }
     match read(&path) {
-        None => Status::None,
+        None => Status::Unreadable(path.display().to_string()),
+        Some((ts, file)) if ts - now > TTL_SECONDS => Status::Future(file),
         Some((ts, file)) if now - ts <= TTL_SECONDS => Status::Recent(file),
         Some((_, file)) => Status::Expired(file),
     }
@@ -93,10 +96,23 @@ mod tests {
     }
 
     #[test]
-    fn corrupt_marker_is_none() {
+    fn corrupt_marker_is_unreadable() {
         let d = dir();
         fs::write(marker_path(d.path(), "sp-loop"), "not json").unwrap();
-        assert_eq!(status(d.path(), "sp-loop", 1.0), Status::None);
+        assert!(matches!(
+            status(d.path(), "sp-loop", 1.0),
+            Status::Unreadable(_)
+        ));
+    }
+
+    #[test]
+    fn marker_from_the_future_is_flagged() {
+        let d = dir();
+        write(d.path(), "sp-loop", "/h/a.md", 100_000.0).unwrap();
+        assert_eq!(
+            status(d.path(), "sp-loop", 1.0),
+            Status::Future("/h/a.md".into())
+        );
     }
 
     #[test]

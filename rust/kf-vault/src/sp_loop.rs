@@ -59,6 +59,7 @@ pub struct State {
     pub started: i64,
     pub idle_blocks: i64,
     pub last_done: i64,
+    pub last_progress: i64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -354,6 +355,7 @@ pub fn new_state(sps: &[Sp], picked: &[usize], max_attempts: i64, now: i64) -> S
         phase: Phase::Running,
         reason: String::new(),
         started: now,
+        last_progress: now,
         idle_blocks: 0,
         last_done: 0,
     }
@@ -677,6 +679,7 @@ pub fn to_json(state: &State) -> Value {
         "max_attempts": state.max_attempts,
         "idle_blocks": state.idle_blocks,
         "last_done": state.last_done,
+        "last_progress": state.last_progress,
         "entries": entries,
     })
 }
@@ -723,6 +726,7 @@ pub(crate) fn from_json(v: &Value) -> Result<State, String> {
         started: int("started", 0),
         idle_blocks: int("idle_blocks", 0),
         last_done: int("last_done", 0),
+        last_progress: int("last_progress", int("started", 0)),
     })
 }
 
@@ -749,6 +753,28 @@ pub fn load(dir: &Path, id: &str) -> Result<Option<State>, String> {
             };
             Err(format!("corrupt state {}: {e} ({kept})", path.display()))
         }
+    }
+}
+
+pub const DEFAULT_STALL_SECONDS: i64 = 10_800;
+
+pub fn stall_limit() -> i64 {
+    std::env::var("KF_LOOP_STALL_SECONDS")
+        .ok()
+        .and_then(|v| v.parse::<i64>().ok())
+        .filter(|n| *n >= 1)
+        .unwrap_or(DEFAULT_STALL_SECONDS)
+}
+
+pub fn stalled(state: &State, now: i64, limit: i64) -> Option<String> {
+    if state.phase != Phase::Running {
+        return None;
+    }
+    let idle = now.saturating_sub(state.last_progress);
+    if idle > limit {
+        Some(format!("stalled: no progress for {idle}s (limit {limit}s)"))
+    } else {
+        None
     }
 }
 

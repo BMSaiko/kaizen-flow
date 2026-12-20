@@ -586,6 +586,7 @@ fn resume_cmd(args: &[String]) -> Result<u8, String> {
         state.reason.clear();
         state.idle_blocks = 0;
     }
+    state.last_progress = time::agora();
     let sps = load_sps(args);
     arm_guard(&id);
     let n = settle_claimed(&id, &mut state, &sps);
@@ -672,6 +673,11 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
         return finish_core(args, dir, id, &mut state, &sps);
     }
     if state.phase != Phase::Running {
+        eprintln!(
+            "sp-loop {id} {}: {}; run `kf sp-loop resume --id {id}` to continue",
+            state.phase.as_str(),
+            state.reason
+        );
         return Ok(0);
     }
     let key = lp::loop_key(id);
@@ -685,12 +691,30 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
             pending_handoff::clear(&loops_dir, &key);
             eprintln!("sp-loop {id}: handoff not consumed, no /new arrived; redo the handoff or continue the loop");
         }
+        pending_handoff::Status::Unreadable(path) => {
+            pending_handoff::clear(&loops_dir, &key);
+            eprintln!("sp-loop {id}: handoff marker unreadable ({path}); removed, continuing the loop");
+        }
+        pending_handoff::Status::Future(file) => {
+            pending_handoff::clear(&loops_dir, &key);
+            eprintln!("sp-loop {id}: handoff marker timestamp is in the future ({file}); removed, continuing the loop");
+        }
         pending_handoff::Status::None => {}
     }
+    let now = time::agora();
     let done = lp::done_count(&state, &sps);
     if done != state.last_done {
         state.last_done = done;
         state.idle_blocks = 0;
+        state.last_progress = now;
+    }
+    if let Some(reason) = lp::stalled(&state, now, lp::stall_limit()) {
+        state.phase = Phase::Stuck;
+        state.reason = reason.clone();
+        lp::save(dir, id, &state)?;
+        finish_if_settled(id, &state, &sps);
+        eprintln!("sp-loop {id} {reason}; run `kf sp-loop resume --id {id}` to continue");
+        return Ok(0);
     }
     let n = settle_claimed(id, &mut state, &sps);
     match n {
@@ -809,7 +833,10 @@ fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
             println!("delay={delay}");
             println!("prompt={prompt}");
             match template {
-                None => println!("action=none (set KF_PI_TICK_CMD with a {{prompt}} placeholder, or run inside a herdr pane)"),
+                None => {
+                    println!("action=none (set KF_PI_TICK_CMD with a {{prompt}} placeholder, or run inside a herdr pane)");
+                    eprintln!("sp-loop {id}: tick-arm has no way to schedule the tick (no KF_PI_TICK_CMD, no HERDR_PANE_ID)");
+                }
                 Some(template) => {
                     if template.contains("HERDR_PANE_ID") && pane.is_none() {
                         return Err("HERDR_PANE_ID not set; the tick command targets a herdr pane".to_string());
