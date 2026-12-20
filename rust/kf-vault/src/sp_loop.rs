@@ -752,6 +752,33 @@ pub fn load(dir: &Path, id: &str) -> Result<Option<State>, String> {
     }
 }
 
+pub fn clean_orphan_tmp(dir: &Path, id: &str) -> usize {
+    let prefix = format!("sp-loop.{id}.json.");
+    let Ok(rd) = fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in rd.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix(&prefix) else {
+            continue;
+        };
+        let Some(pid) = rest.strip_suffix(".tmp") else {
+            continue;
+        };
+        let Ok(pid) = pid.parse::<u32>() else {
+            continue;
+        };
+        if pid != std::process::id()
+            && !Path::new(&format!("/proc/{pid}")).exists()
+            && fs::remove_file(entry.path()).is_ok()
+        {
+            removed += 1;
+        }
+    }
+    removed
+}
+
 pub fn save(dir: &Path, id: &str, state: &State) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     let path = state_file(dir, id);

@@ -579,6 +579,7 @@ fn resume_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
     pending_handoff::clear(&crate::loops::base_dir(None), &lp::loop_key(&id));
     let dir = state_dir(args);
+    lp::clean_orphan_tmp(&dir, &id);
     let mut state = load_state(args, &dir, &id)?;
     if matches!(state.phase, Phase::Stopped | Phase::Stuck) {
         state.phase = Phase::Running;
