@@ -149,7 +149,10 @@ fn assert_invariants(e: &Env, id: &str, last: &Output) {
         .unwrap_or_default();
     let mut seen = std::collections::HashSet::new();
     for o in owners {
-        assert!(seen.insert(o.clone()) || o.is_empty(), "I1: two owners for one claim: {o}");
+        assert!(
+            seen.insert(o.clone()) || o.is_empty(),
+            "I1: two owners for one claim: {o}"
+        );
     }
 }
 
@@ -167,7 +170,11 @@ fn lost_handoff_does_not_silence_the_loop() {
 fn dead_panel_and_failed_tick_arm_are_visible() {
     let e = Env::started("a");
     let armed = e.run(&["tick-arm", "--harness", "pi", "--dry-run"]);
-    assert!(err(&armed).contains("no way to schedule"), "{}", err(&armed));
+    assert!(
+        err(&armed).contains("no way to schedule"),
+        "{}",
+        err(&armed)
+    );
     let mut with_pane = e.command(T0);
     let o = with_pane
         .env("KF_PI_TICK_CMD", "herdr pane run $HERDR_PANE_ID {prompt}")
@@ -213,7 +220,11 @@ fn second_loop_cannot_claim_the_same_sp_while_first_holds_it() {
     let e = Env::started("a");
     let other = e.run(&["start", "--sps", "a", "--id", "second"]);
     assert_ne!(rc(&other), 0);
-    assert!(err(&other).contains("already in another running loop"), "{}", err(&other));
+    assert!(
+        err(&other).contains("already in another running loop"),
+        "{}",
+        err(&other)
+    );
     assert_invariants(&e, "default", &other);
 }
 
@@ -227,7 +238,10 @@ fn exhausted_quota_goes_through_fail_with_reason_and_counts_attempts() {
     let state = e.state_json().expect("state kept while stuck");
     assert_eq!(state["entries"][0]["attempts"], 3);
     assert_eq!(state["phase"], "stuck");
-    assert!(state["reason"].as_str().unwrap().contains("quota exhausted"));
+    assert!(state["reason"]
+        .as_str()
+        .unwrap()
+        .contains("quota exhausted"));
     let c = e.run(&["check"]);
     assert_invariants(&e, "default", &c);
 }
@@ -247,7 +261,10 @@ fn gate_failure_blocks_the_sp_and_resume_reopens_it() {
 #[test]
 fn killed_loop_process_leaves_a_state_that_resume_recovers() {
     let e = Env::started("a");
-    let tmp = e.state.path().join(format!("sp-loop.default.json.{}.tmp", 99999));
+    let tmp = e
+        .state
+        .path()
+        .join(format!("sp-loop.default.json.{}.tmp", 99999));
     fs::write(&tmp, "{\"phase\":\"runn").unwrap();
     for entry in fs::read_dir(e.loops.path()).unwrap().flatten() {
         if entry.file_name().to_string_lossy().ends_with(".lock") {
@@ -257,7 +274,10 @@ fn killed_loop_process_leaves_a_state_that_resume_recovers() {
     let r = e.run_at(T0 + 5, &["resume"]);
     assert_eq!(rc(&r), 0, "{}", err(&r));
     assert!(out(&r).contains("RUN a"), "{}", out(&r));
-    assert!(!tmp.exists(), "I4: orphan tmp from a killed writer must be cleaned");
+    assert!(
+        !tmp.exists(),
+        "I4: orphan tmp from a killed writer must be cleaned"
+    );
     assert_invariants(&e, "default", &r);
 }
 
@@ -266,11 +286,7 @@ fn doing_sp_without_owner_can_always_be_resumed() {
     let e = Env::started("a");
     let dir = e.central.path().join("proj/Doing");
     fs::create_dir_all(&dir).unwrap();
-    fs::rename(
-        e.central.path().join("proj/TODO/a.md"),
-        dir.join("a.md"),
-    )
-    .unwrap();
+    fs::rename(e.central.path().join("proj/TODO/a.md"), dir.join("a.md")).unwrap();
     let stop = e.run(&["stop"]);
     assert_eq!(rc(&stop), 0, "{}", err(&stop));
     let r = e.run(&["resume"]);
@@ -343,7 +359,11 @@ fn clock_jump_backwards_never_blocks_and_forwards_trips_the_watchdog_once() {
     let again = e.run_at(T0 + STALL_SECONDS + 2, &["check"]);
     assert_eq!(rc(&again), 0);
     assert!(err(&again).contains("stuck"), "{}", err(&again));
-    assert_eq!(e.state_json().unwrap()["reason"], state["reason"], "watchdog fired twice");
+    assert_eq!(
+        e.state_json().unwrap()["reason"],
+        state["reason"],
+        "watchdog fired twice"
+    );
     assert_invariants(&e, "default", &again);
 }
 

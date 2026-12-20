@@ -693,7 +693,9 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
         }
         pending_handoff::Status::Unreadable(path) => {
             pending_handoff::clear(&loops_dir, &key);
-            eprintln!("sp-loop {id}: handoff marker unreadable ({path}); removed, continuing the loop");
+            eprintln!(
+                "sp-loop {id}: handoff marker unreadable ({path}); removed, continuing the loop"
+            );
         }
         pending_handoff::Status::Future(file) => {
             pending_handoff::clear(&loops_dir, &key);
@@ -839,7 +841,10 @@ fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
                 }
                 Some(template) => {
                     if template.contains("HERDR_PANE_ID") && pane.is_none() {
-                        return Err("HERDR_PANE_ID not set; the tick command targets a herdr pane".to_string());
+                        return Err(
+                            "HERDR_PANE_ID not set; the tick command targets a herdr pane"
+                                .to_string(),
+                        );
                     }
                     let command = template.replace("{prompt}", &prompt);
                     println!("action=sh -c 'sleep {delay}; {command}'");
