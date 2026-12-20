@@ -736,9 +736,20 @@ pub fn load(dir: &Path, id: &str) -> Result<Option<State>, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
     };
-    let v: Value = serde_json::from_str(&text)
-        .map_err(|e| format!("corrupt state {}: {e}", path.display()))?;
-    from_json(&v).map(Some)
+    let parsed = serde_json::from_str::<Value>(&text)
+        .map_err(|e| e.to_string())
+        .and_then(|v| from_json(&v));
+    match parsed {
+        Ok(state) => Ok(Some(state)),
+        Err(e) => {
+            let copy = path.with_extension("json.corrupt");
+            let kept = match fs::copy(&path, &copy) {
+                Ok(_) => format!("copy kept at {}", copy.display()),
+                Err(ce) => format!("copy failed: {ce}"),
+            };
+            Err(format!("corrupt state {}: {e} ({kept})", path.display()))
+        }
+    }
 }
 
 pub fn save(dir: &Path, id: &str, state: &State) -> Result<(), String> {
