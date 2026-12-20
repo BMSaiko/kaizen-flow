@@ -1,6 +1,6 @@
 use kf_orq::sp_close::{
     avisos, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo, in_queue_at,
-    next_step, out_of_sync, register_waiver, worktree_hint, Opts,
+    next_step, out_of_sync, reflect_pendentes, register_waiver, worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -62,6 +62,7 @@ fn opts(dir: &Path, waiver: Option<&str>) -> Opts {
         commit: false,
         tests: false,
         sem_fases: true,
+        sem_reflect: false,
         waiver: waiver.map(str::to_string),
         commit_dir: dir.to_path_buf(),
     }
@@ -669,4 +670,52 @@ fn sp_without_gates_and_without_detectable_repo_gates_keeps_none_declared() {
     );
     let (_, lines) = close(&d, "a", &opts(&d, None)).unwrap();
     assert!(joined(&lines).contains("nenhum declarado"));
+}
+
+const PENDING: &str = "## Prova de done\n\nok\n\n## Reflect\n\nReflect da: patch por aplicar na skill\nReflect final: sem patch\n\n## Docs\n\nREADME atualizado\n";
+
+#[test]
+fn reflect_pendentes_lists_only_unresolved_lines() {
+    let text = "## Reflect\n\nReflect da: patch por aplicar\nReflect dp: pendente de decisão, ver SKILL.md\nReflect final: sem patch\nReflect dr: backlog `x-2026-01-01`\n- Reflect da: gap por resolver\n\n## Docs\n";
+    let p = reflect_pendentes(text);
+    assert_eq!(p.len(), 2, "{p:?}");
+    assert!(p[0].contains("patch por aplicar"));
+    assert!(p[1].contains("gap por resolver"));
+    assert!(reflect_pendentes("## Reflect\n\nReflect A: ok\n").is_empty());
+    assert!(reflect_pendentes("sem secção\n").is_empty());
+}
+
+#[test]
+fn unresolved_reflect_blocks_close_and_lists_lines() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("reflect-pend");
+    make_sp(&d, "Doing", "a", "true", "", PENDING);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 1);
+    let all = lines.join("\n");
+    assert!(all.contains("patch por aplicar"), "{all}");
+    assert!(all.contains("--sem-reflect"), "{all}");
+    assert!(all.contains("continua em Doing"), "{all}");
+}
+
+#[test]
+fn sem_reflect_flag_closes_and_records_exception() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("reflect-skip");
+    make_sp(&d, "Doing", "a", "true", "", PENDING);
+    let mut o = opts(&d, None);
+    o.sem_reflect = true;
+    let (rc, _) = close(&d, "a", &o).unwrap();
+    assert_eq!(rc, 0);
+    let moved = std::fs::read_to_string(d.join("central/demo/Done/a.md")).unwrap();
+    assert!(moved.contains("Dispensa de reflect"), "{moved}");
+}
+
+#[test]
+fn resolved_reflect_closes_as_before() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("reflect-ok");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    let (rc, _) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0);
 }
