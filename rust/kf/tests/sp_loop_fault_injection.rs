@@ -76,6 +76,15 @@ impl Env {
         let e = Env::new();
         let s = e.run(&["start", "--sps", sps]);
         assert_eq!(rc(&s), 0, "{}", err(&s));
+        let set = Command::new(env!("CARGO_BIN_EXE_kf"))
+            .env("CLAUDE_CODE_SESSION_ID", "session-a")
+            .env_remove("CLAUDE_PID")
+            .env("KF_NOW", T0.to_string())
+            .env("SB_LOOPS_DIR", e.loops.path())
+            .args(["loop-state", "set", "sp-loop", "--fim", "8h"])
+            .output()
+            .unwrap();
+        assert_eq!(rc(&set), 0, "{}", err(&set));
         e
     }
 
