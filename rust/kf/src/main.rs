@@ -278,6 +278,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("dossier") => {
+            let (out, err, rc) = kf_orq::dossier::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-journal") => {
             let (out, err, rc) = kf_sp::sp_journal::run(&args[1..]);
             print!("{out}");

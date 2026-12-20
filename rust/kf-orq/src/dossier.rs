@@ -118,6 +118,102 @@ pub fn brief(text: &str) -> Option<(String, String)> {
     Some((name, next))
 }
 
+pub fn draft(fase: &str, steps: &[String], files: &[String], gates: &[String]) -> String {
+    let join = |v: &[String], empty: &str| {
+        if v.is_empty() {
+            empty.to_string()
+        } else {
+            v.join(", ")
+        }
+    };
+    format!(
+        "Feito: fase {fase}; passos: {}\nDecisões: sem decisões novas registadas (rever antes de gravar)\nProvas: {}\nFicheiros: {}\nPróximo passo: continuar a seguir à fase {fase}",
+        join(steps, "nenhum passo no journal"),
+        join(gates, "sem gates registados"),
+        join(files, "nenhum ficheiro alterado"),
+    )
+}
+
+pub fn changed_files(dir: &Path) -> Vec<String> {
+    let run = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| {
+                String::from_utf8_lossy(&o.stdout)
+                    .lines()
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            })
+    };
+    run(&["diff", "--name-only", "origin/HEAD...HEAD"])
+        .or_else(|| run(&["diff", "--name-only", "HEAD~1"]))
+        .unwrap_or_default()
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let get = |f: &str| {
+        args.iter()
+            .position(|a| a == f)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let (Some(sp), Some(fase)) = (get("--sp"), get("--fase")) else {
+        return (
+            String::new(),
+            "usage: kf dossier --sp FILE --fase F [--draft | --write TEXT | --check]\n".into(),
+            2,
+        );
+    };
+    let path = std::path::PathBuf::from(&sp);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) => return (String::new(), format!("{sp}: {e}\n"), 3),
+    };
+    if args.iter().any(|a| a == "--check") {
+        return match check(&text, &fase) {
+            Ok(()) => (format!("dossier {fase}: ok\n"), String::new(), 0),
+            Err(e) => (String::new(), format!("{e}\n"), 1),
+        };
+    }
+    if let Some(entry) = get("--write") {
+        return match append(&path, &fase, &entry) {
+            Ok(()) => (format!("dossier {fase}: gravado\n"), String::new(), 0),
+            Err(e) => (String::new(), format!("{e}\n"), 1),
+        };
+    }
+    let dir = get("--dir")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let files = changed_files(&dir);
+    let gates: Vec<String> = args
+        .windows(2)
+        .filter(|w| w[0] == "--gate")
+        .map(|w| w[1].clone())
+        .collect();
+    let steps: Vec<String> = args
+        .windows(2)
+        .filter(|w| w[0] == "--passo")
+        .map(|w| w[1].clone())
+        .collect();
+    (
+        format!("{}\n", draft(&fase, &steps, &files, &gates)),
+        String::new(),
+        0,
+    )
+}
+
+pub fn retomar(text: &str) -> String {
+    match brief(text) {
+        Some((fase, next)) => format!("retomar: última fase {fase}; próximo passo: {next}\n"),
+        None => "retomar: sem dossier\n".into(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,5 +295,33 @@ mod tests {
         );
         assert_eq!(brief(&t).unwrap().0, "dp");
         assert!(brief("# nada").is_none());
+    }
+
+    #[test]
+    fn draft_is_valid_and_cold_start_works() {
+        let d = draft(
+            "dr",
+            &["dr/p1".into()],
+            &["a.rs".into()],
+            &["cargo test rc=0".into()],
+        );
+        assert!(validate(&d).is_ok());
+        assert!(validate(&draft("dr", &[], &[], &[])).is_ok());
+        let t = format!("## Dossier\n\n### dr\n{d}\n");
+        assert!(retomar(&t).contains("fase dr"));
+        assert!(retomar("x").contains("sem dossier"));
+    }
+
+    #[test]
+    fn run_write_then_check() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("sp.md");
+        std::fs::write(&p, "# t\n").unwrap();
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let sp = p.to_str().unwrap();
+        assert_eq!(run(&a(&["--sp", sp, "--fase", "dr", "--check"])).2, 1);
+        assert_eq!(run(&a(&["--sp", sp, "--fase", "dr", "--write", FULL])).2, 0);
+        assert_eq!(run(&a(&["--sp", sp, "--fase", "dr", "--check"])).2, 0);
+        assert_eq!(run(&a(&["--fase", "dr"])).2, 2);
     }
 }
