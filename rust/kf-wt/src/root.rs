@@ -16,7 +16,48 @@ pub fn kf_root() -> Option<PathBuf> {
     from_kf_root(std::env::var_os("KF_ROOT"))
 }
 
+fn git_env_overrides() -> bool {
+    [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_CEILING_DIRECTORIES",
+        "GIT_COMMON_DIR",
+    ]
+    .iter()
+    .any(|k| std::env::var_os(k).is_some())
+}
+
+fn git_toplevel_by_walk(cwd: &Path) -> Option<Option<PathBuf>> {
+    if git_env_overrides() {
+        return None;
+    }
+    let real = cwd.canonicalize().ok()?;
+    if real.components().any(|c| c.as_os_str() == ".git") {
+        return None;
+    }
+    for ancestor in real.ancestors() {
+        let marker = ancestor.join(".git");
+        if marker.is_dir() {
+            return marker
+                .join("HEAD")
+                .is_file()
+                .then(|| Some(ancestor.to_path_buf()));
+        }
+        if marker.is_file() {
+            return Some(Some(ancestor.to_path_buf()));
+        }
+    }
+    Some(None)
+}
+
 pub(crate) fn git_toplevel(cwd: &Path) -> Option<PathBuf> {
+    if let Some(found) = git_toplevel_by_walk(cwd) {
+        return found;
+    }
+    git_toplevel_by_spawn(cwd)
+}
+
+fn git_toplevel_by_spawn(cwd: &Path) -> Option<PathBuf> {
     let out = std::process::Command::new("git")
         .args(["rev-parse", "--show-toplevel"])
         .current_dir(cwd)
@@ -87,6 +128,43 @@ mod tests {
         assert_eq!(git_toplevel(repo.path()), Some(repo.path().to_path_buf()));
         let plain = tempdir_isolada();
         assert_eq!(git_toplevel(plain.path()), None);
+    }
+
+    #[test]
+    fn git_toplevel_walk_matches_git_for_repo_subdir_and_worktree() {
+        let _guard = lock();
+        let run = |dir: &Path, args: &[&str]| {
+            let ok = std::process::Command::new("git")
+                .args(args)
+                .current_dir(dir)
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@t")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@t")
+                .status()
+                .unwrap()
+                .success();
+            assert!(ok);
+        };
+        let repo = tempfile::tempdir().unwrap();
+        let top = repo.path().canonicalize().unwrap();
+        run(&top, &["init", "-q"]);
+        run(&top, &["commit", "-q", "--allow-empty", "-m", "init"]);
+        let sub = top.join("a").join("b");
+        std::fs::create_dir_all(&sub).unwrap();
+        let wt_parent = tempfile::tempdir().unwrap();
+        let wt = wt_parent.path().canonicalize().unwrap().join("wt");
+        run(
+            &top,
+            &["worktree", "add", "-q", "-b", "side", wt.to_str().unwrap()],
+        );
+        let wt_sub = wt.join("deep");
+        std::fs::create_dir_all(&wt_sub).unwrap();
+        for dir in [&top, &sub, &wt, &wt_sub] {
+            assert_eq!(git_toplevel_by_walk(dir), Some(git_toplevel_by_spawn(dir)));
+        }
+        assert_eq!(git_toplevel_by_walk(&sub), Some(Some(top.clone())));
+        assert_eq!(git_toplevel_by_walk(&wt_sub), Some(Some(wt)));
     }
 
     #[test]
