@@ -6,6 +6,7 @@ pub mod herdr;
 pub mod herdr_cli;
 pub mod herdr_spike;
 pub mod hooks;
+pub mod log_summary;
 pub mod pane_backend;
 pub mod pane_background;
 pub mod pane_cli;

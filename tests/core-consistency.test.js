@@ -110,3 +110,11 @@ test("loadCore não recolhe caches de ferramentas", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("michi e kf-ship mandam resumir logs e gravar checkpoint por fase", () => {
+  const text = (rel) => core.find((f) => f.rel === rel).data.toString("utf8");
+  const michi = text("skills/michi/SKILL.md");
+  assert.match(michi, /kf michi-checkpoint save --slug <slug>.*fim de cada fase/);
+  assert.match(michi, /kf log-resumo/);
+  assert.match(text("skills/kf-ship/SKILL.md"), /kf log-resumo/);
+});
