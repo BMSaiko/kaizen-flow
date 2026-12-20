@@ -47,6 +47,8 @@ pub const TABLE: &[Entry] = &[
     e("sp-cobertura-diff", "sp", "Check coverage of the changed lines against a threshold", "kf sp-cobertura-diff --cobertura FILE --limiar PCT [--repo DIR]"),
     e("sp-organize", "sp", "Organize SP folders by project and state", "kf sp-organize [--project P] [--apply] [--root DIR]"),
     e("sp-escalao", "sp", "Classify an SP size and propose a split", "kf sp-escalao --ficheiros N --horas H [--risco baixo|medio|alto]"),
+    e("log-resumo", "pr", "Summarise a CI log to the configured window", "kf log-resumo [--file PATH] [--lines N]"),
+    e("sp-janela", "sp", "Measure SP window thresholds from handoff history", "kf sp-janela --medir [--handoffs DIR] [--repo DIR] [--gravar]"),
     e("sp-handoff", "loop", "Hand an SP over to a fresh session", "kf sp-handoff SLUG [--spawn]"),
     e("sp-loop", "loop", "Run SPs in sequence until all are Done", "kf sp-loop (start|next|fail|unblock|status|resume|stop|add|check|finish|list|tick-arm|tick-check) [--sps a,b|--program S|--count N] [--id NAME]"),
     e("sp-autor", "sp", "Open a pane that writes or reviews an SP", kf_vault::cmd::sp_author::USAGE),

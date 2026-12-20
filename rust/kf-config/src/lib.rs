@@ -141,6 +141,29 @@ pub fn cobertura_diff(c: &Map<String, Value>) -> Value {
         .unwrap_or_else(|| json!(COBERTURA_DIFF_DEFEITO))
 }
 
+pub const JANELA_DEFEITO: [(&str, f64); 7] = [
+    ("ficheirosGrande", 15.0),
+    ("ficheirosMedia", 3.0),
+    ("horasGrande", 8.0),
+    ("horasMedia", 2.0),
+    ("passosGrande", 12.0),
+    ("riscoAltoFicheiros", 5.0),
+    ("logLinhas", 40.0),
+];
+
+pub fn janela(c: &Map<String, Value>) -> Value {
+    let raw = c.get("janela").and_then(Value::as_object);
+    let mut out = Map::new();
+    for (k, d) in JANELA_DEFEITO {
+        let v = raw
+            .and_then(|r| numero(r.get(k)))
+            .filter(|x| *x >= 0.0)
+            .unwrap_or(d);
+        out.insert(k.to_string(), json!(v));
+    }
+    Value::Object(out)
+}
+
 fn comandos(q: &Map<String, Value>, k: &str) -> Vec<String> {
     let mut vistos: Vec<String> = Vec::new();
     for c in q

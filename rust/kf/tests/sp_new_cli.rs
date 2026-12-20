@@ -304,6 +304,31 @@ fn program_without_children_or_slug_fails() {
 }
 
 #[test]
+fn window_warning_names_metric_and_can_be_disabled() {
+    let e = env("janela", &["atlas"]);
+    let base = ["--project", "atlas", "--ficheiros", "20", "--horas", "1"];
+    let mut a = base.to_vec();
+    a.extend(["--slug", "big"]);
+    let o = run(&e, &a);
+    assert_eq!(rc(&o), 0);
+    assert!(err(&o).contains("SP grande para uma janela (20 ficheiros > 15)"));
+    assert!(err(&o).contains("--program big"));
+    let mut b = base.to_vec();
+    b.extend(["--slug", "big2", "--sem-aviso-janela"]);
+    let o = run(&e, &b);
+    assert_eq!(rc(&o), 0);
+    assert!(!err(&o).contains("SP grande para uma janela"));
+    let mut c = ["--project", "atlas", "--ficheiros", "2", "--horas", "1"].to_vec();
+    c.extend(["--slug", "steps", "--passos", "13"]);
+    let o = run(&e, &c);
+    assert!(err(&o).contains("SP grande para uma janela (13 passos > 12)"));
+    let mut d = ["--project", "atlas", "--ficheiros", "2", "--horas", "1"].to_vec();
+    d.extend(["--slug", "small"]);
+    assert!(!err(&run(&e, &d)).contains("SP grande para uma janela"));
+    cleanup(&e);
+}
+
+#[test]
 fn sizing_proposes_escalao_and_defaults_to_p2() {
     let e = env("size", &["atlas"]);
     let o = run(

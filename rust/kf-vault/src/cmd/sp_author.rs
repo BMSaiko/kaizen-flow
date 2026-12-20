@@ -343,6 +343,19 @@ pub fn lote(
     Ok(res)
 }
 
+pub fn aviso_janela(sp: &str) -> Option<String> {
+    let texto = std::fs::read_to_string(sp).ok()?;
+    let escopo = kf_sp::sp_janela::contar_escopo(&texto);
+    let passos = kf_sp::sp_janela::contar_passos(&texto);
+    let repo = kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from("."));
+    let l = kf_sp::sp_tier::Limites::carregar(&repo);
+    let m = kf_sp::sp_tier::metrica_estourada(escopo as i64, "baixo", 0.0, Some(passos), &l)?;
+    let slug = slug_of(Path::new(sp));
+    Some(format!(
+        "aviso: SP grande para uma janela ({m}); divide em filhos: kf sp-new --project <projeto> --program {slug} --children {slug}-a,{slug}-b:{slug}-a\n"
+    ))
+}
+
 #[derive(Debug, Default)]
 pub struct Args {
     pub sp: Option<String>,
@@ -358,11 +371,12 @@ pub struct Args {
     pub lote: Option<String>,
     pub max_espera: i64,
     pub dry_run: bool,
+    pub sem_aviso_janela: bool,
 }
 
-pub const USAGE: &str = "kf sp-autor --sp SP.md [--semente FILE] | --lote MANIFEST | --consume FILE | --avisar SLUG [--sp SP.md] | --fechar SLUG [--atual] [--papel P] [--cwd D] [--backend B] [--modelos F] [--max-espera N] [--dry-run]";
+pub const USAGE: &str = "kf sp-autor --sp SP.md [--semente FILE] | --lote MANIFEST | --consume FILE | --avisar SLUG [--sp SP.md] | --fechar SLUG [--atual] [--papel P] [--cwd D] [--backend B] [--modelos F] [--max-espera N] [--dry-run] [--sem-aviso-janela]";
 
-pub const FLAGS: [&str; 13] = [
+pub const FLAGS: [&str; 14] = [
     "--sp",
     "--semente",
     "--consume",
@@ -376,6 +390,7 @@ pub const FLAGS: [&str; 13] = [
     "--max-espera",
     "--atual",
     "--dry-run",
+    "--sem-aviso-janela",
 ];
 
 pub fn parse(args: &[String]) -> ARes<Args> {
@@ -415,6 +430,7 @@ pub fn parse(args: &[String]) -> ARes<Args> {
             }
             "--atual" => a.atual = true,
             "--dry-run" => a.dry_run = true,
+            "--sem-aviso-janela" => a.sem_aviso_janela = true,
             other => return Err(format!("unrecognized arguments: {other}\nuso: {USAGE}")),
         }
         i += 1;
@@ -499,6 +515,11 @@ pub fn execute(
         };
         let mut real = RealIo;
         let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
+        if !a.sem_aviso_janela {
+            if let Some(w) = a.sp.as_deref().and_then(aviso_janela) {
+                err.push_str(&w);
+            }
+        }
         match avisar(slug, backend, a.sp.as_deref(), root, caixa, io) {
             Ok(r) => out(format!("{} · aviso · {r}", chave(slug))),
             Err(e) => err.push_str(&format!("aviso falhou (ignorado): {e}\n")),
@@ -700,5 +721,38 @@ mod usage_parity {
     fn positional_is_refused_with_usage_line() {
         let e = parse(&["SLUG".to_string()]).err().unwrap();
         assert!(e.starts_with("unrecognized arguments: SLUG\nuso: kf sp-autor "));
+    }
+}
+
+#[cfg(test)]
+mod janela_tests {
+    use super::*;
+
+    fn sp(n: usize) -> String {
+        let passos: String = (1..=n).map(|i| format!("{i}. passo\n")).collect();
+        format!("---\nslug: x\nescopo: [a]\n---\n## 7. Steps\n{passos}## 8. Done\nok\n")
+    }
+
+    #[test]
+    fn warns_only_above_step_limit() {
+        let d = std::env::temp_dir().join(format!("kf-autor-janela-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let big = d.join("big-sp.md");
+        let small = d.join("small-sp.md");
+        std::fs::write(&big, sp(13)).unwrap();
+        std::fs::write(&small, sp(3)).unwrap();
+        let w = aviso_janela(big.to_str().unwrap()).unwrap();
+        assert!(
+            w.contains("SP grande para uma janela (13 passos > 12)") && w.contains("--program")
+        );
+        assert!(aviso_janela(small.to_str().unwrap()).is_none());
+        assert!(aviso_janela("/nonexistent/sp.md").is_none());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn flag_is_parsed() {
+        let a = parse(&["--avisar".into(), "s".into(), "--sem-aviso-janela".into()]).unwrap();
+        assert!(a.sem_aviso_janela);
     }
 }

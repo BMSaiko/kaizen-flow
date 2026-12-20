@@ -893,6 +893,8 @@ struct Cli {
     date: Option<String>,
     docs: bool,
     docs_repo: Option<String>,
+    sem_aviso_janela: bool,
+    passos: Option<usize>,
 }
 
 fn split(v: Option<&str>) -> Vec<String> {
@@ -918,6 +920,11 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
         let a = args[i].as_str();
         if a == "--ui" {
             c.ui = true;
+            i += 1;
+            continue;
+        }
+        if a == "--sem-aviso-janela" {
+            c.sem_aviso_janela = true;
             i += 1;
             continue;
         }
@@ -970,6 +977,7 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
             "--priority" => c.priority = Some(v),
             "--ficheiros" => c.ficheiros = Some(v.parse().map_err(|_| bad(a))?),
             "--horas" => c.horas = Some(v.parse().map_err(|_| bad(a))?),
+            "--passos" => c.passos = Some(v.parse().map_err(|_| bad(a))?),
             "--risco" => {
                 if !["baixo", "medio", "alto"].contains(&v.as_str()) {
                     return Err(bad(a));
@@ -1094,7 +1102,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         );
     }
     if let (Some(f), Some(h)) = (c.ficheiros, c.horas) {
-        let e = crate::sp_tier::classificar(f, &c.risco, h);
+        let limites = crate::sp_tier::Limites::carregar(
+            &kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from(".")),
+        );
+        let e = crate::sp_tier::classificar_com(f, &c.risco, h, &limites);
         err.push_str(&format!("escalão proposto: {e} (sp-escalao)\n"));
         if e != "pequena" && c.program.is_none() {
             err.push_str(&format!(
@@ -1106,6 +1117,19 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                     c.priority.as_deref().unwrap_or("P2")
                 )
             ));
+        }
+        if !c.sem_aviso_janela && c.program.is_none() {
+            if let Some(m) = crate::sp_tier::metrica_estourada(f, &c.risco, h, c.passos, &limites) {
+                err.push_str(&format!(
+                    "aviso: SP grande para uma janela ({m}); divide em filhos: {}\n",
+                    crate::sp_tier::comando(
+                        "grande",
+                        &c.project,
+                        c.slug.as_deref().unwrap_or("slug"),
+                        c.priority.as_deref().unwrap_or("P2")
+                    )
+                ));
+            }
         }
     }
     let priority = c.priority.clone().unwrap_or_else(|| "P2".into());

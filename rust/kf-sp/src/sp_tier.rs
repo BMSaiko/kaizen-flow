@@ -5,13 +5,83 @@ use crate::pyargs::{parse, py_float, py_int, Opt, AJUDA};
 const ESCALOES: [&str; 3] = ["pequena", "media", "grande"];
 const RISCOS: [&str; 3] = ["baixo", "medio", "alto"];
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limites {
+    pub ficheiros_grande: f64,
+    pub ficheiros_media: f64,
+    pub horas_grande: f64,
+    pub horas_media: f64,
+    pub passos_grande: f64,
+    pub risco_alto_ficheiros: f64,
+}
+
+impl Default for Limites {
+    fn default() -> Self {
+        Self::de_config(&kf_config::janela(&serde_json::Map::new()))
+    }
+}
+
+impl Limites {
+    pub fn de_config(j: &serde_json::Value) -> Self {
+        let g = |k: &str| j.get(k).and_then(serde_json::Value::as_f64).unwrap_or(0.0);
+        Self {
+            ficheiros_grande: g("ficheirosGrande"),
+            ficheiros_media: g("ficheirosMedia"),
+            horas_grande: g("horasGrande"),
+            horas_media: g("horasMedia"),
+            passos_grande: g("passosGrande"),
+            risco_alto_ficheiros: g("riscoAltoFicheiros"),
+        }
+    }
+
+    pub fn carregar(repo: &std::path::Path) -> Self {
+        Self::de_config(&kf_config::janela(&kf_config::ler(repo)))
+    }
+}
+
 pub(crate) fn classificar(ficheiros: i64, risco: &str, horas: f64) -> &'static str {
-    if ficheiros > 15 || horas > 8.0 || (risco == "alto" && ficheiros > 5) {
+    classificar_com(ficheiros, risco, horas, &Limites::default())
+}
+
+pub fn classificar_com(ficheiros: i64, risco: &str, horas: f64, l: &Limites) -> &'static str {
+    let f = ficheiros as f64;
+    if f > l.ficheiros_grande
+        || horas > l.horas_grande
+        || (risco == "alto" && f > l.risco_alto_ficheiros)
+    {
         "grande"
-    } else if ficheiros > 3 || horas > 2.0 || risco == "alto" {
+    } else if f > l.ficheiros_media || horas > l.horas_media || risco == "alto" {
         "media"
     } else {
         "pequena"
+    }
+}
+
+pub fn metrica_estourada(
+    ficheiros: i64,
+    risco: &str,
+    horas: f64,
+    passos: Option<usize>,
+    l: &Limites,
+) -> Option<String> {
+    let f = ficheiros as f64;
+    if f > l.ficheiros_grande {
+        return Some(format!("{ficheiros} ficheiros > {}", l.ficheiros_grande));
+    }
+    if horas > l.horas_grande {
+        return Some(format!("{horas} horas > {}", l.horas_grande));
+    }
+    if risco == "alto" && f > l.risco_alto_ficheiros {
+        return Some(format!(
+            "risco alto com {ficheiros} ficheiros > {}",
+            l.risco_alto_ficheiros
+        ));
+    }
+    match passos {
+        Some(p) if (p as f64) > l.passos_grande => {
+            Some(format!("{p} passos > {}", l.passos_grande))
+        }
+        _ => None,
     }
 }
 
@@ -157,6 +227,42 @@ mod tests {
         ] {
             assert_eq!(classificar(f, ri, h), e);
         }
+    }
+
+    #[test]
+    fn fronteiras_com_limites_da_config() {
+        let l = Limites {
+            ficheiros_grande: 10.0,
+            ficheiros_media: 2.0,
+            horas_grande: 4.0,
+            horas_media: 1.0,
+            passos_grande: 6.0,
+            risco_alto_ficheiros: 3.0,
+        };
+        assert_eq!(classificar_com(2, "baixo", 1.0, &l), "pequena");
+        assert_eq!(classificar_com(3, "baixo", 1.0, &l), "media");
+        assert_eq!(classificar_com(10, "baixo", 1.0, &l), "media");
+        assert_eq!(classificar_com(11, "baixo", 1.0, &l), "grande");
+        assert_eq!(classificar_com(1, "baixo", 4.0, &l), "media");
+        assert_eq!(classificar_com(1, "baixo", 4.5, &l), "grande");
+        assert_eq!(classificar_com(4, "alto", 1.0, &l), "grande");
+        assert_eq!(metrica_estourada(1, "baixo", 1.0, Some(6), &l), None);
+        assert_eq!(
+            metrica_estourada(1, "baixo", 1.0, Some(7), &l).as_deref(),
+            Some("7 passos > 6")
+        );
+    }
+
+    #[test]
+    fn limites_lidos_da_config() {
+        let mut c = serde_json::Map::new();
+        c.insert(
+            "janela".into(),
+            serde_json::json!({"ficheirosGrande": 7, "horasGrande": -1}),
+        );
+        let l = Limites::de_config(&kf_config::janela(&c));
+        assert_eq!(l.ficheiros_grande, 7.0);
+        assert_eq!(l.horas_grande, 8.0);
     }
 
     #[test]
