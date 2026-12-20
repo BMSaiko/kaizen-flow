@@ -1409,7 +1409,7 @@ mod tests {
     }
 
     fn tmp(nome: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-modelos-{}-{nome}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-modelos-{}-{nome}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

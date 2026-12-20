@@ -887,7 +887,7 @@ mod tests {
     const FLAGS: [&str; 5] = ["claude", "--model", "claude-haiku-5-5", "--effort", "low"];
 
     fn ports(cfg: Option<&str>, endpoint: Option<&str>) -> (RealPorts, std::path::PathBuf) {
-        let root = std::env::temp_dir().join(format!(
+        let root = kf_test::scratch(&format!(
             "kf-spawn-test-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
@@ -970,7 +970,7 @@ mod tests {
 
     #[test]
     fn register_gives_distinct_names_without_collision() {
-        let dir = std::env::temp_dir().join(format!("kf-spawn-names-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-spawn-names-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut p = RealPorts::new(&dir);
         p.names_root = Some(dir.join("state"));

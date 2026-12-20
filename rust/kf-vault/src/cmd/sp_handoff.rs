@@ -747,7 +747,7 @@ mod tests {
     }
 
     fn tmp_sp(name: &str, body: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-sph-{name}-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-sph-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let p = d.join("sp.md");

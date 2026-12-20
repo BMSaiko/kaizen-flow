@@ -96,7 +96,7 @@ fn commit_pronto(repo: &Path) {
 
 #[test]
 fn release_golden_do_python_removido() {
-    let root = std::env::temp_dir().join(format!("kf-release-{}", std::process::id()));
+    let root = kf_test::scratch(&format!("kf-release-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     let bin = root.join("bin");

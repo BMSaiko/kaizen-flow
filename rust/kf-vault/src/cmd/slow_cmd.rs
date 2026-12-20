@@ -206,7 +206,7 @@ mod tests {
     }
 
     fn temp_log(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("kf-slow-cmd-{name}-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-slow-cmd-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir.join("nested").join("slow-commands.jsonl")
     }

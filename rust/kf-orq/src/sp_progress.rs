@@ -399,8 +399,7 @@ mod tests {
     fn tmp(name: &str) -> PathBuf {
         static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir =
-            std::env::temp_dir().join(format!("kf-progresso-{name}-{}-{seq}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-progresso-{name}-{}-{seq}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

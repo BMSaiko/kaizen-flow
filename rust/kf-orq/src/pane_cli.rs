@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn open_requires_cwd_and_command() {
-        let repo = std::env::temp_dir();
+        let repo = kf_test::scratch("pane-cli");
         let dir = repo.to_string_lossy().to_string();
         let args = a(&["--repo", &dir, "open", "--cwd", "/x"]);
         let (_, _, rc) = run(&args);

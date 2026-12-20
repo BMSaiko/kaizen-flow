@@ -281,14 +281,13 @@ mod tests {
 
     #[test]
     fn tabela_reflect_procura_o_primeiro_ancestral_com_reports() {
-        let raiz = std::env::temp_dir().join(format!("kf-metricas-tabela-{}", std::process::id()));
+        let raiz = kf_test::scratch(&format!("kf-metricas-tabela-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&raiz);
         std::fs::create_dir_all(raiz.join("knowledge/infra/reports")).unwrap();
         std::fs::create_dir_all(raiz.join("sub/profundo")).unwrap();
         assert_eq!(tabela_reflect(&raiz.join("sub/profundo")), raiz.join(REL));
         assert_eq!(tabela_reflect(&raiz), raiz.join(REL));
-        let sem =
-            std::env::temp_dir().join(format!("kf-metricas-tabela-sem-{}", std::process::id()));
+        let sem = kf_test::scratch(&format!("kf-metricas-tabela-sem-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&sem);
         std::fs::create_dir_all(&sem).unwrap();
         assert_eq!(tabela_reflect(&sem), sem.join(REL));

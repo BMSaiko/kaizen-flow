@@ -7,8 +7,7 @@ struct Env {
 }
 
 fn env(name: &str) -> Env {
-    let base =
-        std::env::temp_dir().join(format!("kf-sp-arquivar-cli-{name}-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-sp-arquivar-cli-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let e = Env {
         central: base.join("central"),

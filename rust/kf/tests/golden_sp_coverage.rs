@@ -177,7 +177,7 @@ fn cenario(nome: &str, rc_esperado: i32, esperado: Option<&str>, setup: fn(&Path
     repo_com_diff(&repo);
     let args = setup(&repo);
     let kf = env!("CARGO_BIN_EXE_kf");
-    let errlog = std::env::temp_dir().join("kf-parity-cobertura-errlog.jsonl");
+    let errlog = kf_test::scratch("parity-cobertura").join("errlog.jsonl");
     let out = Command::new(kf)
         .args(["sp-cobertura-diff", "--repo"])
         .arg(&repo)

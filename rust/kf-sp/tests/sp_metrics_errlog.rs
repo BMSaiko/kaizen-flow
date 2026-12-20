@@ -1,6 +1,6 @@
 #[test]
 fn sp_metricas_escreve_errlog_em_uso_e_falha() {
-    let base = std::env::temp_dir().join(format!("kf-errlog-metricas-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-errlog-metricas-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     let log = base.join("errors.jsonl");

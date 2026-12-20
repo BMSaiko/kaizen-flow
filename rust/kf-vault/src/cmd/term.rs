@@ -762,7 +762,7 @@ mod tests {
 
     #[test]
     fn choose_retries_invalid_and_cancels() {
-        let dir = std::env::temp_dir().join(format!("kf-term-choose-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-term-choose-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("a.md");
         std::fs::write(&f, "---\nx: 1\n---\nbody\n").unwrap();
@@ -779,7 +779,7 @@ mod tests {
 
     #[test]
     fn handoffs_match_slug_suffix_sorted() {
-        let dir = std::env::temp_dir().join(format!("kf-term-ho-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-term-ho-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         for n in [
             "2026-12-05-1000-abc.md",

@@ -17,7 +17,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 fn setup() -> (PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("kf-aprovar-wt-{}", std::process::id()));
+    let base = kf_test::scratch(&format!("kf-aprovar-wt-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let main = base.join("main");
     let sp_dir = main.join("knowledge/projects/kaizen/p/sp/Doing");

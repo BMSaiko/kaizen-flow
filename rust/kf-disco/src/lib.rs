@@ -683,7 +683,7 @@ mod estado_tests {
         let _g = ENV.lock().unwrap_or_else(|e| e.into_inner());
         let saved = std::env::var_os("KF_STATE_DIR");
         std::env::remove_var("KF_STATE_DIR");
-        let t = std::env::temp_dir().join(format!("kfd-{}", std::process::id()));
+        let t = kf_test::scratch(&format!("kfd-{}", std::process::id()));
         let r = t.join("r");
         std::fs::create_dir_all(&r).unwrap();
         assert_eq!(state_dir(&r), r.join(".kaizen/estado"));
@@ -698,7 +698,7 @@ mod estado_tests {
     #[test]
     fn migration_copies_verifies_is_idempotent_and_flags_conflicts() {
         let _lock = ENV.lock().unwrap_or_else(|e| e.into_inner());
-        let t = std::env::temp_dir().join(format!("kfm-{}", std::process::id()));
+        let t = kf_test::scratch(&format!("kfm-{}", std::process::id()));
         let r = t.join("r");
         let loc = r.join(".kaizen/estado");
         std::fs::create_dir_all(loc.join("arquivo")).unwrap();

@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn write_fields_keeps_crlf_and_is_idempotent() {
-        let dir = std::env::temp_dir().join(format!("kf-aprov-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("kf-aprov-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let p = dir.join("a.md");
         fs::write(

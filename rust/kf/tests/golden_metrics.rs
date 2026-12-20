@@ -9,8 +9,8 @@ fn fixtures() -> PathBuf {
 }
 
 fn errlog() -> String {
-    std::env::temp_dir()
-        .join("kf-parity-metricas-errlog.jsonl")
+    kf_test::scratch("parity-metricas")
+        .join("errlog.jsonl")
         .to_string_lossy()
         .to_string()
 }

@@ -125,7 +125,7 @@ mod tests {
     use std::time::Duration;
 
     fn dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kf-hr-{name}-{}", std::process::id()));
+        let d = kf_test::scratch(&format!("kf-hr-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d

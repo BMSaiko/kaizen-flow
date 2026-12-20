@@ -363,7 +363,7 @@ mod testes {
 
     #[test]
     fn main_idempotente() {
-        let dir = std::env::temp_dir().join(format!("selog-clean-test-{}", std::process::id()));
+        let dir = kf_test::scratch(&format!("selog-clean-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("a_Client.log");

@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn kf_root_only_accepts_an_existing_directory() {
-        let base = std::env::temp_dir().join(format!("kf-kf-root-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-kf-root-{}", std::process::id()));
         std::fs::create_dir_all(&base).unwrap();
         assert_eq!(from_kf_root(None), None);
         assert_eq!(from_kf_root(Some(std::ffi::OsString::new())), None);
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn finds_root_from_nested_dir() {
-        let base = std::env::temp_dir().join(format!("kf-root-{}", std::process::id()));
+        let base = kf_test::scratch(&format!("kf-root-{}", std::process::id()));
         let nested = base.join("a").join("b");
         std::fs::create_dir_all(&nested).unwrap();
         std::fs::create_dir_all(base.join(".claude")).unwrap();

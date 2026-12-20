@@ -993,7 +993,7 @@ mod testes {
 
     #[test]
     fn carregar_config_valida_design() {
-        let d = std::env::temp_dir().join("kf_ds_verify_cfg_test");
+        let d = kf_test::scratch("kf_ds_verify_cfg_test");
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         assert!(load_config(&d).is_none());
@@ -1032,7 +1032,7 @@ mod testes {
 
     #[test]
     fn breakpoints_fontes() {
-        let d = std::env::temp_dir().join("kf_ds_verify_bp_test");
+        let d = kf_test::scratch("kf_ds_verify_bp_test");
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let cfg = json!({"breakpoints": {"sm": 320, "md": 480}});

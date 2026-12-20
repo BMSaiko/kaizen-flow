@@ -8,3 +8,6 @@ license.workspace = true
 kf-core = { path = "../kf-core" }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 kf-config = { path = "../kf-config" }
+
+[dev-dependencies]
+kf-test = { path = "../kf-test" }
