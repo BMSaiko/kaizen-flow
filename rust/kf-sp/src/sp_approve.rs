@@ -1,5 +1,7 @@
 use crate::frontmatter::parse;
+use crate::gates::parse_gates;
 use crate::pyargs::{parse as parse_args, py_int, Opt, AJUDA};
+use crate::schema::errors_new;
 use crate::sp_approval::{eight_sections, now, pending, write_fields, MIN_ROUNDS};
 use crate::sp_find::{default_root, find, locate};
 use crate::sp_list::Sp;
@@ -35,6 +37,21 @@ fn field(text: &str, key: &str) -> String {
     parse(text).unwrap_or_default().texto(key).to_string()
 }
 
+fn auto_gaps(text: &str) -> Vec<String> {
+    let fm = match parse(text) {
+        Ok(fm) => fm,
+        Err(_) => return Vec::new(),
+    };
+    if fm.get("modo") != Some("auto") {
+        return Vec::new();
+    }
+    let mut gaps = errors_new(&fm, text);
+    if parse_gates(text).is_empty() && gaps.iter().all(|g| !g.contains("gates:")) {
+        gaps.push("modo auto exige 'gates:' executáveis".to_string());
+    }
+    gaps
+}
+
 pub fn verify(root: &Path, slug: &str, project: &str) -> (i32, String) {
     let loc = locate(root, slug);
     let sp = match pick(&loc.sps, slug, project) {
@@ -68,6 +85,10 @@ pub(crate) fn approve(
     let sp = pick(&loc.sps, slug, project)?;
     let slug = sp.slug.clone();
     let text = read(sp)?;
+    let gaps = auto_gaps(&text);
+    if !gaps.is_empty() {
+        return Err(format!("SP em modo auto incompleto: {}", gaps.join("; ")));
+    }
     if rounds < MIN_ROUNDS && !(rounds == 0 && eight_sections(&text)) {
         return Err(format!(
             "grill-me obrigatório: mínimo {MIN_ROUNDS} ronda (--rondas); `--rondas 0` só com as 8 secções do SP preenchidas"
@@ -184,5 +205,57 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     match approve(&root, &slug, rounds, a.flag("programa"), project) {
         Ok(m) => (format!("{m}\n"), String::new(), 0),
         Err(e) => (String::new(), format!("erro: {e}\n"), 1),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sp(modo: &str, gates: &str, decisions: &str) -> String {
+        let mut t = format!(
+            "---\nstatus: TODO\ncreated: c\nupdated: u\nphase: SP\nslug: s\ndate: 2026-12-06\nproject: p\npriority: P2\nmodo: {modo}\n{gates}---\n"
+        );
+        for (i, n) in [
+            "Role",
+            "Context",
+            "Objective",
+            "Success criteria",
+            "Constraints",
+            "Seams",
+            "Steps",
+            "Done-when",
+        ]
+        .iter()
+        .enumerate()
+        {
+            t.push_str(&format!("## {}. {n}\nbody\n\n", i + 1));
+        }
+        t + decisions
+    }
+
+    const GATES: &str = "gates:\n  - cmd: cargo test\n";
+    const DECISIONS: &str = "## Decisões\n- chosen\n";
+
+    #[test]
+    fn auto_without_gates_is_refused_and_named() {
+        let gaps = auto_gaps(&sp("auto", "", DECISIONS));
+        assert!(gaps.iter().any(|g| g.contains("gates")), "{gaps:?}");
+    }
+
+    #[test]
+    fn auto_without_decisions_is_refused_and_named() {
+        let gaps = auto_gaps(&sp("auto", GATES, ""));
+        assert!(gaps.iter().any(|g| g.contains("Decisões")), "{gaps:?}");
+    }
+
+    #[test]
+    fn complete_auto_is_accepted() {
+        assert!(auto_gaps(&sp("auto", GATES, DECISIONS)).is_empty());
+    }
+
+    #[test]
+    fn manual_is_untouched() {
+        assert!(auto_gaps(&sp("manual", "", "")).is_empty());
     }
 }
