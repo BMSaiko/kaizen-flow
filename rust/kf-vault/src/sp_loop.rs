@@ -59,6 +59,7 @@ pub struct State {
     pub started: i64,
     pub idle_blocks: i64,
     pub last_done: i64,
+    pub last_progress: i64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -354,6 +355,7 @@ pub fn new_state(sps: &[Sp], picked: &[usize], max_attempts: i64, now: i64) -> S
         phase: Phase::Running,
         reason: String::new(),
         started: now,
+        last_progress: now,
         idle_blocks: 0,
         last_done: 0,
     }
@@ -677,6 +679,7 @@ pub fn to_json(state: &State) -> Value {
         "max_attempts": state.max_attempts,
         "idle_blocks": state.idle_blocks,
         "last_done": state.last_done,
+        "last_progress": state.last_progress,
         "entries": entries,
     })
 }
@@ -723,6 +726,7 @@ pub(crate) fn from_json(v: &Value) -> Result<State, String> {
         started: int("started", 0),
         idle_blocks: int("idle_blocks", 0),
         last_done: int("last_done", 0),
+        last_progress: int("last_progress", int("started", 0)),
     })
 }
 
@@ -736,9 +740,69 @@ pub fn load(dir: &Path, id: &str) -> Result<Option<State>, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
     };
-    let v: Value = serde_json::from_str(&text)
-        .map_err(|e| format!("corrupt state {}: {e}", path.display()))?;
-    from_json(&v).map(Some)
+    let parsed = serde_json::from_str::<Value>(&text)
+        .map_err(|e| e.to_string())
+        .and_then(|v| from_json(&v));
+    match parsed {
+        Ok(state) => Ok(Some(state)),
+        Err(e) => {
+            let copy = path.with_extension("json.corrupt");
+            let kept = match fs::copy(&path, &copy) {
+                Ok(_) => format!("copy kept at {}", copy.display()),
+                Err(ce) => format!("copy failed: {ce}"),
+            };
+            Err(format!("corrupt state {}: {e} ({kept})", path.display()))
+        }
+    }
+}
+
+pub const DEFAULT_STALL_SECONDS: i64 = 10_800;
+
+pub fn stall_limit() -> i64 {
+    std::env::var("KF_LOOP_STALL_SECONDS")
+        .ok()
+        .and_then(|v| v.parse::<i64>().ok())
+        .filter(|n| *n >= 1)
+        .unwrap_or(DEFAULT_STALL_SECONDS)
+}
+
+pub fn stalled(state: &State, now: i64, limit: i64) -> Option<String> {
+    if state.phase != Phase::Running {
+        return None;
+    }
+    let idle = now.saturating_sub(state.last_progress);
+    if idle > limit {
+        Some(format!("stalled: no progress for {idle}s (limit {limit}s)"))
+    } else {
+        None
+    }
+}
+
+pub fn clean_orphan_tmp(dir: &Path, id: &str) -> usize {
+    let prefix = format!("sp-loop.{id}.json.");
+    let Ok(rd) = fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in rd.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix(&prefix) else {
+            continue;
+        };
+        let Some(pid) = rest.strip_suffix(".tmp") else {
+            continue;
+        };
+        let Ok(pid) = pid.parse::<u32>() else {
+            continue;
+        };
+        if pid != std::process::id()
+            && !Path::new(&format!("/proc/{pid}")).exists()
+            && fs::remove_file(entry.path()).is_ok()
+        {
+            removed += 1;
+        }
+    }
+    removed
 }
 
 pub fn save(dir: &Path, id: &str, state: &State) -> Result<(), String> {

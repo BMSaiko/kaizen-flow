@@ -594,6 +594,10 @@ fn stop(
                 pending_handoff::clear(&ctx.loops_dir, nome);
                 expired = true;
             }
+            pending_handoff::Status::Unreadable(_) | pending_handoff::Status::Future(_) => {
+                pending_handoff::clear(&ctx.loops_dir, nome);
+                expired = true;
+            }
             pending_handoff::Status::None => {}
         }
     }
