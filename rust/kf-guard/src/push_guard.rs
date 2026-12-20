@@ -369,7 +369,7 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
         if unsafe_cd {
             return (
                 Some(format!(
-                    "`cd <dir>; git {}` fora de `&&`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>",
+                    "`cd <dir>` seguido de `;` ou `||` antes de `git {}`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>",
                     inv.sub
                 )),
                 warnings,

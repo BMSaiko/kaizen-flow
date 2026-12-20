@@ -264,7 +264,14 @@ fn cd_with_semicolon_or_or_stays_blocked() {
     let dir = work.to_str().unwrap();
     let reason = check(&work, &format!("cd {dir}; git commit -m x")).expect("blocked");
     assert!(reason.contains("git -C"), "{reason}");
-    assert!(check(&work, &format!("cd {dir} || git push origin agent/x")).is_some());
+    assert!(
+        reason.contains("`;`") && reason.contains("`||`"),
+        "{reason}"
+    );
+    let or_reason = check(&work, &format!("cd {dir} || git push origin agent/x")).expect("blocked");
+    assert!(or_reason.contains("`||`"), "{or_reason}");
+    assert!(check(&work, &format!("cd {dir} && cd {dir} && git commit -m x")).is_none());
+    assert!(check(&work, &format!("cd {dir} && cd {dir}; git commit -m x")).is_some());
     assert_eq!(check(&work, "cd /tmp && ls"), None);
     assert_eq!(check(&work, "echo cd && git status"), None);
 }
