@@ -74,7 +74,7 @@ fn agent_flow_uses_only_the_state_output() {
     }
     assert_eq!(v["aberto"]["passo"], "p2");
     assert_eq!(v["aberto"]["fase"], "da");
-    assert_eq!(v["historico_n"].as_u64().unwrap() >= 4, true);
+    assert!(v["historico_n"].as_u64().unwrap() >= 4);
     let command = v["retomar"]["comando"].as_str().unwrap().to_string();
     let mut parts: Vec<&str> = command.split_whitespace().collect();
     assert_eq!(parts.remove(0), "kf");
