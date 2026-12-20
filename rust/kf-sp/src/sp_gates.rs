@@ -709,9 +709,42 @@ pub fn register(
             lines.push(new);
         }
     }
+    set_first_try_attempts(&mut lines);
     let eol = if crlf { "\r\n" } else { "\n" };
     std::fs::write(sp_path, lines.join(eol) + eol)?;
     Ok(total)
+}
+
+pub fn attempts_until_green(text: &str) -> Option<u32> {
+    let re = Regex::new(r"(?m)^- tentativa \d+: .*? rc=(\d+)").expect("fixed regex");
+    let mut n = 0;
+    for c in re.captures_iter(text) {
+        n += 1;
+        if &c[1] == "0" {
+            return Some(n);
+        }
+    }
+    (n > 0).then_some(n)
+}
+
+fn set_first_try_attempts(lines: &mut Vec<String>) {
+    let Some(n) = attempts_until_green(&lines.join("\n")) else {
+        return;
+    };
+    let entry = format!("gates_tentativas: {n}");
+    if lines.first().map(String::as_str) != Some("---") {
+        return;
+    }
+    let Some(close) = lines.iter().skip(1).position(|l| l == "---").map(|i| i + 1) else {
+        return;
+    };
+    match lines[1..close]
+        .iter()
+        .position(|l| l.starts_with("gates_tentativas:"))
+    {
+        Some(i) => lines[i + 1] = entry,
+        None => lines.insert(close, entry),
+    }
 }
 
 fn now_stamp() -> String {
@@ -1063,5 +1096,53 @@ mod native_gate_tests {
         assert_ne!(a, b);
         assert!(!a.starts_with("/tmp/repo-a"));
         assert!(a.to_string_lossy().contains("/kf/sp-gates-"));
+    }
+}
+
+#[cfg(test)]
+mod first_try_tests {
+    use super::*;
+
+    fn outcome(rc: i32) -> Outcome {
+        Outcome {
+            cmd: "c".into(),
+            rc,
+            timeout: false,
+            secs: 1.0,
+            tail: String::new(),
+            cached: false,
+            mode: Mode::Blocking,
+        }
+    }
+
+    #[test]
+    fn attempts_until_green_counts_up_to_the_first_green() {
+        let text =
+            "- tentativa 1: `c` rc=1 x\n- tentativa 2: `c` rc=0 y\n- tentativa 3: `c` rc=1 x\n";
+        assert_eq!(attempts_until_green(text), Some(2));
+        assert_eq!(attempts_until_green("- tentativa 1: `c` rc=0 y"), Some(1));
+        assert_eq!(
+            attempts_until_green("- tentativa 1: `c` rc=1 x\n- tentativa 2: `c` rc=1 x"),
+            Some(2)
+        );
+        assert_eq!(attempts_until_green("sem tentativas"), None);
+    }
+
+    #[test]
+    fn register_keeps_a_single_gates_tentativas_line_in_the_frontmatter() {
+        let dir = kf_test::scratch(&format!("kf-gates-tentativas-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sp = dir.join("sp.md");
+        std::fs::write(&sp, "---\nslug: x\n---\n# SP\n").unwrap();
+        register(&sp, &[outcome(1)], None, "t1").unwrap();
+        assert!(std::fs::read_to_string(&sp)
+            .unwrap()
+            .contains("---\nslug: x\ngates_tentativas: 1\n---"));
+        register(&sp, &[outcome(0)], None, "t2").unwrap();
+        register(&sp, &[outcome(0)], None, "t3").unwrap();
+        let text = std::fs::read_to_string(&sp).unwrap();
+        assert_eq!(text.matches("gates_tentativas:").count(), 1);
+        assert!(text.contains("gates_tentativas: 2\n"), "{text}");
     }
 }
