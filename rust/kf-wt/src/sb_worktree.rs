@@ -558,7 +558,43 @@ fn registar_slug(root: &Path, name: &str, slug: &str) -> R<()> {
     Ok(())
 }
 
+fn owner_maps_to(owner: &str, name: &str) -> bool {
+    let Ok(base) = name_of(owner) else {
+        return false;
+    };
+    base == name
+        || name_of(&slug_in_date(owner)).is_ok_and(|n| n == name)
+        || hashed_prefix(name).is_some_and(|prefix| base.starts_with(prefix))
+}
+
+fn hashed_prefix(name: &str) -> Option<&str> {
+    let cut = name.len().checked_sub(7)?;
+    let (prefix, tail) = name.split_at_checked(cut)?;
+    let hex = tail.strip_prefix('-')?;
+    (hex.len() == 6
+        && hex
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)))
+    .then_some(prefix)
+}
+
+fn existing_name(root: &Path, id: &str) -> R<Option<String>> {
+    if !name_valido(id) || find(root, id)?.is_none() {
+        return Ok(None);
+    }
+    let owner = git(root, &["config", "--get", &format!("sbwt.{id}.slug")]).unwrap_or_default();
+    if owner.is_empty() || owner == id || owner_maps_to(&owner, id) {
+        return Ok(Some(id.to_string()));
+    }
+    Ok(None)
+}
+
 pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
+    if !slug_dated(slug) {
+        if let Some(name) = existing_name(root, slug)? {
+            return Ok(name);
+        }
+    }
     let base = name_of(slug)?;
     let mut candidates: Vec<String> = Vec::new();
     let mapped = git(root, &["config", "--get-regexp", "^sbwt\\..*\\.slug$"]).unwrap_or_default();
