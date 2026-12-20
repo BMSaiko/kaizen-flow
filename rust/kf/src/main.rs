@@ -100,6 +100,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("sp-janela") => {
+            let (out, err, rc) = kf_sp::sp_janela::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-escalao") => {
             let (out, err, rc) = kf_sp::sp_tier::run(&args[1..]);
             print!("{out}");
