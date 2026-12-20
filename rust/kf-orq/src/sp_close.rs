@@ -23,8 +23,8 @@ fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
     gates
         .into_iter()
         .map(|mut g| {
-            if let (Some(r), ".") = (repo, g.cwd.as_str()) {
-                g.cwd = r.to_string_lossy().into_owned();
+            if let Some(r) = repo {
+                g.cwd = kf_wt::gates_repo::gate_cwd(&g.cwd, r);
             }
             g
         })
@@ -456,10 +456,16 @@ fn verify(
 ) -> Result<Vec<String>, (i32, Vec<String>)> {
     let text = read_sp(&sp.path).map_err(|e| (2, vec![e]))?;
     let declared = front_value(&text, "repo");
-    let gates = in_repo(
-        parse_run_gates(&text),
-        gates_repo(&sp.project, &declared).as_deref(),
-    );
+    let repo = gates_repo(&sp.project, &declared);
+    let mut gates = in_repo(parse_run_gates(&text), repo.as_deref());
+    if gates.is_empty() {
+        if let Some(r) = repo.as_deref() {
+            gates = kf_sp::sp_gates::detect_gates(r)
+                .iter()
+                .map(|c| RunGate::new(c, &r.to_string_lossy(), 300))
+                .collect();
+        }
+    }
     let mut lines: Vec<String> = Vec::new();
     let mut results = Vec::new();
     if gates.is_empty() {
