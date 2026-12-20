@@ -112,3 +112,85 @@ fn approval_errors_are_tied_to_commands() {
     assert_eq!(rc, 0);
     assert!(out.contains("Bash(git status:*)"));
 }
+
+fn sp_tree(open_slug: Option<&str>) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for state in ["TODO", "Doing", "Done"] {
+        fs::create_dir_all(dir.path().join("kaizen-flow").join(state)).unwrap();
+    }
+    if let Some(slug) = open_slug {
+        fs::write(
+            dir.path()
+                .join("kaizen-flow")
+                .join("TODO")
+                .join(format!("{slug}.md")),
+            "---\nstatus: TODO\n---\n",
+        )
+        .unwrap();
+    }
+    fs::write(
+        dir.path()
+            .join("kaizen-flow")
+            .join("Done")
+            .join("gargalo-tool-missing-2026-11-01.md"),
+        "---\nstatus: Done\n---\n",
+    )
+    .unwrap();
+    dir
+}
+
+fn candidate_args(logs: &std::path::Path, sps: &std::path::Path, threshold: &str) -> Vec<String> {
+    [
+        "--dir",
+        logs.to_str().unwrap(),
+        "--candidates",
+        "--threshold",
+        threshold,
+        "--sps",
+        sps.to_str().unwrap(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
+}
+
+#[test]
+fn candidates_flag_new_bottlenecks_above_threshold() {
+    let logs = setup();
+    let sps = sp_tree(None);
+    let (out, _, rc) = run(&candidate_args(logs.path(), sps.path(), "2"));
+    assert_eq!(rc, 0);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let list = v["candidates"].as_array().unwrap();
+    let keys: Vec<&str> = list.iter().map(|c| c["cause"].as_str().unwrap()).collect();
+    assert!(keys.contains(&"push-guard"));
+    assert!(keys.contains(&"tool-missing"));
+    assert!(list.iter().all(|c| c["existing"].is_null()));
+    assert!(list
+        .iter()
+        .all(|c| c["slug"].as_str().unwrap().starts_with("gargalo-")));
+}
+
+#[test]
+fn candidates_skip_causes_with_an_open_sp_and_ignore_done() {
+    let logs = setup();
+    let sps = sp_tree(Some("gargalo-push-guard-2026-12-14"));
+    let (out, _, rc) = run(&candidate_args(logs.path(), sps.path(), "2"));
+    assert_eq!(rc, 0);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let list = v["candidates"].as_array().unwrap();
+    let pg = list.iter().find(|c| c["cause"] == "push-guard").unwrap();
+    assert_eq!(pg["existing"], "gargalo-push-guard-2026-12-14");
+    let tm = list.iter().find(|c| c["cause"] == "tool-missing").unwrap();
+    assert!(tm["existing"].is_null());
+}
+
+#[test]
+fn candidates_respect_the_threshold() {
+    let logs = setup();
+    let sps = sp_tree(None);
+    let (out, _, rc) = run(&candidate_args(logs.path(), sps.path(), "100"));
+    assert_eq!(rc, 0);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert!(v["candidates"].as_array().unwrap().is_empty());
+}

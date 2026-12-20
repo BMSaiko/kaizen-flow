@@ -95,7 +95,7 @@ pub const TABLE: &[Entry] = &[
     e("modelos", "vault", "Show or resolve the model table", "kf modelos [NAME]"),
     e("disco", "vault", "Disk usage and cleanup of agent sessions", "kf disco [--agora] [--path DIR]"),
     e("wait", "vault", "Block until a file, pid, PR checks or command is ready", "kf wait <file|gone|pid|pr|cmd> <target> [--timeout S] [--interval S]"),
-    e("bottlenecks", "vault", "Bottleneck report from session transcripts", "kf bottlenecks [--since D] [--json]"),
+    e("bottlenecks", "vault", "Bottleneck report from session transcripts", "kf bottlenecks [--since D] [--json] [--allowlist] [--candidates [--threshold N] [--sps DIR] [--date D]]"),
     e("usage", "vault", "Claude Code usage report", "kf usage [--json]"),
     e("report", "vault", "Usage report by period", "kf report [--json]"),
     e("version", "core", "Print the kf version as JSON", "kf version"),

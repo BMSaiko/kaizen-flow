@@ -340,6 +340,66 @@ pub fn to_json(r: &Report) -> Value {
     })
 }
 
+fn default_sps_dir() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    PathBuf::from(home)
+        .join(".local")
+        .join("share")
+        .join("kaizen-flow")
+        .join("sps")
+}
+
+fn open_sp_slugs(root: &Path) -> Vec<String> {
+    let mut slugs = Vec::new();
+    let Ok(projects) = fs::read_dir(root) else {
+        return slugs;
+    };
+    for project in projects.flatten() {
+        for state in ["TODO", "Doing"] {
+            let Ok(files) = fs::read_dir(project.path().join(state)) else {
+                continue;
+            };
+            for f in files.flatten() {
+                let path = f.path();
+                if path.extension().and_then(|e| e.to_str()) == Some("md") {
+                    if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                        slugs.push(stem.to_string());
+                    }
+                }
+            }
+        }
+    }
+    slugs
+}
+
+pub fn candidates(r: &Report, threshold: u64, sps_root: &Path, date: &str) -> Value {
+    let mut found: Vec<(String, u64)> = r
+        .errors
+        .iter()
+        .filter(|(k, v)| k.as_str() != "other" && **v >= threshold)
+        .map(|(k, v)| (k.clone(), *v))
+        .collect();
+    if r.polls >= threshold {
+        found.push(("polling".to_string(), r.polls));
+    }
+    found.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    let open = open_sp_slugs(sps_root);
+    let list: Vec<Value> = found
+        .into_iter()
+        .map(|(cause, count)| {
+            let prefix = format!("gargalo-{cause}");
+            let existing = open.iter().find(|s| s.starts_with(&prefix)).cloned();
+            json!({
+                "cause": cause,
+                "count": count,
+                "slug": format!("{prefix}-{date}"),
+                "existing": existing,
+            })
+        })
+        .collect();
+    json!({"threshold": threshold, "candidates": list})
+}
+
 fn default_dir() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     PathBuf::from(home).join(".claude").join("projects")
@@ -350,6 +410,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let mut since: Option<String> = None;
     let mut json_out = false;
     let mut allow_out = false;
+    let mut candidates_out = false;
+    let mut threshold: u64 = 50;
+    let mut sps_dir = default_sps_dir();
+    let mut date = String::new();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -363,11 +427,42 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
             "--json" => json_out = true,
             "--allowlist" => allow_out = true,
-            other => return (String::new(), format!("usage: kf bottlenecks [--since YYYY-MM-DD] [--dir DIR] [--json] [--allowlist] (got {other})\n"), 2),
+            "--candidates" => candidates_out = true,
+            "--threshold" if i + 1 < args.len() => {
+                match args[i + 1].parse() {
+                    Ok(n) => threshold = n,
+                    Err(_) => {
+                        return (
+                            String::new(),
+                            format!("kf bottlenecks: invalid --threshold {}\n", args[i + 1]),
+                            2,
+                        )
+                    }
+                }
+                i += 1;
+            }
+            "--sps" if i + 1 < args.len() => {
+                sps_dir = PathBuf::from(&args[i + 1]);
+                i += 1;
+            }
+            "--date" if i + 1 < args.len() => {
+                date = args[i + 1].clone();
+                i += 1;
+            }
+            other => return (String::new(), format!("usage: kf bottlenecks [--since YYYY-MM-DD] [--dir DIR] [--json] [--allowlist] [--candidates [--threshold N] [--sps DIR] [--date YYYY-MM-DD]] (got {other})\n"), 2),
         }
         i += 1;
     }
     let r = analyze_dir(&dir, since.as_deref());
+    if candidates_out {
+        let day = if date.is_empty() {
+            since.clone().unwrap_or_else(|| "undated".to_string())
+        } else {
+            date
+        };
+        let body = candidates(&r, threshold, &sps_dir, &day);
+        return (format!("{body}\n"), String::new(), 0);
+    }
     if allow_out {
         let (rules, covered, total) = allowlist(&r);
         let body = json!({
