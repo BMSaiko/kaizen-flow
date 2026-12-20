@@ -782,3 +782,49 @@ fn cleared_loop_state_key_closes_the_tick_even_with_state_file() {
     let o = e.run(&["tick-check", "--id", "kc"]);
     assert_eq!(out(&o).trim(), "sp-loop kc closed; tick dropped");
 }
+
+fn write_plan(e: &Env, body: &str) -> std::path::PathBuf {
+    let dir = e
+        .root
+        .path()
+        .join("knowledge/projects/proj/plans/_approved");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("_PLAN_1.md");
+    fs::write(
+        &path,
+        format!(
+            "---\nstatus: APPROVED\n---\n# plan for a\n## Risks\nx\n## Out of Scope\ny\n{body}"
+        ),
+    )
+    .unwrap();
+    path
+}
+
+#[test]
+fn next_refuses_an_sp_whose_plan_has_no_cuts_section() {
+    let e = Env::new();
+    let plan = write_plan(&e, "");
+    let s = e.run(&["start", "--sps", "a"]);
+    assert_eq!(rc(&s), 0, "{}", err(&s));
+    let n = e.run(&["next"]);
+    assert_eq!(rc(&n), 1, "{}", out(&n));
+    let msg = err(&n);
+    assert!(msg.contains(plan.to_str().unwrap()), "{msg}");
+    assert!(msg.contains("Cortes"), "{msg}");
+}
+
+#[test]
+fn next_runs_an_sp_whose_plan_has_cuts_including_nenhum() {
+    for cuts in [
+        "## Cortes\n- fase extra apagada\n",
+        "## Cortes\n- nenhum: nada a cortar\n",
+    ] {
+        let e = Env::new();
+        write_plan(&e, cuts);
+        let s = e.run(&["start", "--sps", "a"]);
+        assert_eq!(rc(&s), 0, "{}", err(&s));
+        let n = e.run(&["next"]);
+        assert_eq!(rc(&n), 0, "{}", err(&n));
+        assert!(out(&n).contains("RUN a"));
+    }
+}

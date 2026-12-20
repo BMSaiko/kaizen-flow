@@ -556,9 +556,21 @@ fn next_cmd(args: &[String]) -> Result<u8, String> {
     }
     let sps = load_sps(args);
     let n = settle_claimed(&id, &mut state, &sps);
+    if let Next::Run(slug) = &n {
+        if let Some(msg) = cuts_preflight(&sps, slug) {
+            unclaim(&id, slug);
+            return Err(msg);
+        }
+    }
     lp::save(&dir, &id, &state)?;
     finish_if_settled(&id, &state, &sps);
     Ok(print_next(&n))
+}
+
+fn cuts_preflight(sps: &[Sp], slug: &str) -> Option<String> {
+    sps.iter().find(|s| s.slug == slug)?;
+    let dirs = kf_sp::plan_cuts::plan_dirs(&root::vault_root());
+    kf_sp::plan_cuts::plan_error(&dirs, slug)
 }
 
 fn fail_cmd(args: &[String]) -> Result<u8, String> {

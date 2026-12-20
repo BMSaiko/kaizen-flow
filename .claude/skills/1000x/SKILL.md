@@ -7,6 +7,10 @@ version: 1.0.0
 
 `/1000x <speed|prune|prop|prove> [alvo]` corre um modo em loop sobre o kaizen-flow. Estado: `kf 1000x status --json`; avançar: `kf 1000x step <modo>`. O gate decide o que está feito; a ambição não o dispensa.
 
+## Ordem
+
+Sempre 1→5: requisitos, apagar, simplificar, acelerar, automatizar; nunca saltar etapas. Modos: prune = apagar, speed = acelerar, prop e prove = verificar. Automatizar só depois de apagar: `kf sp-loop next` recusa (rc 1) um SP cujo dp não tem `## Cortes`, e `kf sp-journal inicio --fase da` recusa em modo auto (avisa em manual).
+
 ## Postura
 
 Ser delirante: fazer de tudo e tornar o impossível real. Proibido «não é realista», «não cabe», «não dá»: cada limite encontrado vira o próximo alvo. O impossível só conta como feito quando o gate (benchmark, diff de comportamento, mutação, prova) o mostra.
