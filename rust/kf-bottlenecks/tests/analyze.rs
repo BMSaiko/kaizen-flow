@@ -174,13 +174,13 @@ fn candidates_flag_new_bottlenecks_above_threshold() {
 #[test]
 fn candidates_skip_causes_with_an_open_sp_and_ignore_done() {
     let logs = setup();
-    let sps = sp_tree(Some("gargalo-push-guard-2026-12-14"));
+    let sps = sp_tree(Some("kaizen-flow-gargalo-push-guard-2026-12-14"));
     let (out, _, rc) = run(&candidate_args(logs.path(), sps.path(), "2"));
     assert_eq!(rc, 0);
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     let list = v["candidates"].as_array().unwrap();
     let pg = list.iter().find(|c| c["cause"] == "push-guard").unwrap();
-    assert_eq!(pg["existing"], "gargalo-push-guard-2026-12-14");
+    assert_eq!(pg["existing"], "kaizen-flow-gargalo-push-guard-2026-12-14");
     let tm = list.iter().find(|c| c["cause"] == "tool-missing").unwrap();
     assert!(tm["existing"].is_null());
 }

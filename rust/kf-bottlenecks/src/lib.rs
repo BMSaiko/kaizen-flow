@@ -388,7 +388,7 @@ pub fn candidates(r: &Report, threshold: u64, sps_root: &Path, date: &str) -> Va
         .into_iter()
         .map(|(cause, count)| {
             let prefix = format!("gargalo-{cause}");
-            let existing = open.iter().find(|s| s.starts_with(&prefix)).cloned();
+            let existing = open.iter().find(|s| s.contains(&prefix)).cloned();
             json!({
                 "cause": cause,
                 "count": count,
