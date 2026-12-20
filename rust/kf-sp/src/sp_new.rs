@@ -672,7 +672,7 @@ pub fn link_parent(
         "    state: TODO".to_string(),
     ];
     lines.splice(at..at, entry);
-    std::fs::write(&mother.path, lines.join(eol)).map_err(|e| e.to_string())?;
+    write_atomic(&mother.path, &lines.join(eol))?;
     Ok(mother.path.clone())
 }
 
