@@ -11,7 +11,7 @@ use std::process::Command;
 /// Template de `core/skills/pr-fase/PR_TEMPLATE.md` (o `.py` procura-o junto do script; aqui vai embutido).
 const TEMPLATE: &str = include_str!("../../../core/skills/pr-fase/PR_TEMPLATE.md");
 
-const USO: &str = "usage: pr_corpo.py [-h] --review REVIEW [--auditoria AUDITORIA] [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
+const USO: &str = "usage: pr_corpo.py [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
 
 fn prefixo_ci(s: &str, p: &str) -> Option<usize> {
     let mut it = s.char_indices();
@@ -284,6 +284,7 @@ pub fn corpo(
     pacote: &str,
     url_base: &str,
     docs: &str,
+    sem_review: bool,
 ) -> Result<(String, bool), String> {
     let mut feito = {
         let o = seccao(sp, &["3. Objective", "Objective"]);
@@ -318,6 +319,9 @@ pub fn corpo(
             g("veredicto"),
             g("iteracao")
         ));
+    }
+    if sem_review {
+        partes.push("Review real: não feito".to_string());
     }
     let prova = partes
         .into_iter()
@@ -381,7 +385,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Opt {
             nome: "review",
             valor: true,
-            obrigatoria: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "sem-review",
+            valor: false,
+            obrigatoria: false,
         },
         Opt {
             nome: "auditoria",
@@ -434,11 +443,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(t) => t,
         Err(e) => return erro(e),
     };
-    let review: Value = match ler(a.get("review").unwrap_or(""))
-        .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
-    {
-        Ok(v) => v,
-        Err(e) => return erro(e),
+    let sem_review = a.flag("sem-review");
+    let review: Value = match a.get("review") {
+        None if sem_review => serde_json::json!({}),
+        None => return erro("review: --review ou --sem-review obrigatório".into()),
+        Some(p) => match ler(p).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
+            Ok(v) => v,
+            Err(e) => return erro(e),
+        },
     };
     if !review.is_object() {
         return erro("review: esperado um objeto JSON".into());
@@ -463,6 +475,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         a.get("pacote").unwrap_or(""),
         a.get("url-base").unwrap_or(""),
         &docs,
+        sem_review,
     ) {
         Ok(x) => x,
         Err(e) => return erro(e),
@@ -480,7 +493,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         err.push_str(&msg);
         (out.clone(), err.clone(), rc)
     };
-    if review.get("veredicto").and_then(Value::as_str) != Some("APROVADO") {
+    if !sem_review && review.get("veredicto").and_then(Value::as_str) != Some("APROVADO") {
         return sai("PR recusado: review não aprovado\n".into(), 2);
     }
     if !completo {
@@ -573,6 +586,7 @@ mod tests {
             "",
             "",
             "",
+            false,
         )
         .unwrap();
         assert!(
@@ -585,8 +599,37 @@ mod tests {
     #[test]
     fn corpo_inclui_docs_check_na_prova() {
         let r: Value = serde_json::json!({});
-        let (t, _) = corpo(SP, &r, None, "", "", "Docs-check: 1 erros, 0 avisos").unwrap();
+        let (t, _) = corpo(SP, &r, None, "", "", "Docs-check: 1 erros, 0 avisos", false).unwrap();
         assert!(t.contains("Docs-check: 1 erros, 0 avisos"), "{t}");
+    }
+
+    #[test]
+    fn corpo_sem_review_declara_na_prova() {
+        let r: Value = serde_json::json!({});
+        let (t, ok) = corpo(SP, &r, None, "", "", "", true).unwrap();
+        assert!(ok && t.contains("Review real: não feito"), "{t}");
+        let (t, _) = corpo(SP, &r, None, "", "", "", false).unwrap();
+        assert!(!t.contains("Review real"));
+    }
+
+    #[test]
+    fn run_sem_review_aceita_e_sem_flag_exige_review() {
+        let d = std::env::temp_dir().join(format!("kf-pr-sr-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("sp.md");
+        std::fs::write(&f, SP).unwrap();
+        let p = f.to_str().unwrap().to_string();
+        let args = |v: &[&str]| {
+            v.iter()
+                .map(|x| x.to_string())
+                .chain([p.clone()])
+                .collect::<Vec<_>>()
+        };
+        let (o, _, rc) = run(&args(&["--sem-review", "--base", "main", "--dry-run"]));
+        assert!(rc == 0 && o.contains("Review real: não feito"), "{o}");
+        let (_, e, rc) = run(&args(&["--base", "main", "--dry-run"]));
+        assert!(rc == 1 && e.contains("--sem-review"), "{e}");
+        std::fs::remove_dir_all(&d).ok();
     }
 
     #[test]
