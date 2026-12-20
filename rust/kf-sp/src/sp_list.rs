@@ -228,7 +228,7 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
 
 fn collect_all(_root: &Path, incluir_done: bool, _avisos: &mut String) -> Vec<Sp> {
     let cache = crate::sp_cache::cache_dir_efetivo();
-    crate::sp_cache::prune_orphans(&cache);
+    crate::sp_cache::prune_orphans_throttled(&cache);
     let mut sps = crate::sp_resolve::central_sps_cached(&cache);
     if !incluir_done {
         sps.retain(|s| s.status != "Done");
