@@ -352,6 +352,18 @@ pub(crate) fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, S
 }
 
 pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<String> {
+    let mut warnings = String::new();
+    let out =
+        kf_sp::sp_journal::scoped_step(Some(slug), "sp-move", "sp-move", &mut warnings, || {
+            move_sp_inner(env, slug, dest, project)
+        });
+    if !warnings.is_empty() {
+        eprint!("{warnings}");
+    }
+    out
+}
+
+fn move_sp_inner(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<String> {
     let Some(target) = dest_folder(dest) else {
         return Err(format!("destino inválido '{dest}' (todo|doing|done)"));
     };

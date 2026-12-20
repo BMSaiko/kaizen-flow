@@ -295,6 +295,59 @@ pub(crate) fn begin_com(
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
+pub fn append_event(
+    root: &Path,
+    slug: &str,
+    phase: &str,
+    step: &str,
+    event: &str,
+) -> Result<(), String> {
+    if !EVENTS.contains(&event) {
+        return Err(format!("unknown journal event '{event}'"));
+    }
+    let phase = crate::phases::normalise_phase(phase);
+    append(root, slug, &phase, step, event, true, None)
+}
+
+pub fn auto_root(slug: &str) -> Option<PathBuf> {
+    match kf_wt::sb_worktree::worktree_for_slug(Path::new("."), slug) {
+        Ok(Some(p)) => Some(p),
+        _ => None,
+    }
+}
+
+pub fn scoped_step<T>(
+    slug: Option<&str>,
+    phase: &str,
+    step: &str,
+    warnings: &mut String,
+    run: impl FnOnce() -> T,
+) -> T {
+    let Some(slug) = slug.filter(|s| !s.is_empty()) else {
+        return run();
+    };
+    let Some(root) = auto_root(slug) else {
+        return run();
+    };
+    if let Err(e) = append_event(&root, slug, phase, step, "inicio") {
+        warnings.push_str(&format!("aviso: journal inicio falhou: {e}\n"));
+    }
+    let out = run();
+    if let Err(e) = append_event(&root, slug, phase, step, "fim") {
+        warnings.push_str(&format!("aviso: journal fim falhou: {e}\n"));
+    }
+    out
+}
+
+pub fn frontmatter_slug(sp_path: &Path) -> Option<String> {
+    let bytes = std::fs::read(sp_path).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    let head = Regex::new(r"(?s)^\x{feff}?---\r?\n(.*?)\r?\n---").unwrap();
+    let block = head.captures(&text)?.get(1)?.as_str().to_string();
+    let slug = Regex::new(r"(?m)^slug:\s*(\S+)").unwrap();
+    slug.captures(&block).map(|c| c[1].to_string())
+}
+
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
     append(root, slug, &phase, step, "fim", true, None)?;
