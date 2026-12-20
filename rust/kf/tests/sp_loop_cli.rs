@@ -651,6 +651,9 @@ fn now() -> u64 {
 #[test]
 fn tick_arm_prints_the_rearm_command_per_harness() {
     let e = Env::new();
+    for id in ["x", "y"] {
+        assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", id])), 0);
+    }
     let c = e.run(&["tick-arm", "--harness", "claude", "--id", "x"]);
     assert_eq!(rc(&c), 0, "{}", err(&c));
     let text = out(&c);
@@ -666,8 +669,16 @@ fn tick_arm_prints_the_rearm_command_per_harness() {
     let o = Command::new(env!("CARGO_BIN_EXE_kf"))
         .env("KF_PI_TICK_CMD", "herdr pane run '{prompt}'")
         .env_remove("HERDR_PANE_ID")
+        .env("CLAUDE_CODE_SESSION_ID", "session-a")
+        .env_remove("CLAUDE_PID")
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .env("KF_SP_ROOT", e.central.path())
         .arg("sp-loop")
         .args(["tick-arm", "--harness", "pi", "--id", "y", "--dry-run"])
+        .arg("--root")
+        .arg(e.root.path())
+        .arg("--state-dir")
+        .arg(e.state.path())
         .output()
         .unwrap();
     assert_eq!(rc(&o), 0, "{}", err(&o));
@@ -684,7 +695,12 @@ fn tick_arm_prints_the_rearm_command_per_harness() {
 #[test]
 fn tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane() {
     let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", "z"])), 0);
     let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .env("CLAUDE_CODE_SESSION_ID", "session-a")
+        .env_remove("CLAUDE_PID")
+        .env("KF_SP_ROOT", e.central.path())
         .env("HERDR_PANE_ID", "wN:p9Z")
         .env_remove("KF_PI_TICK_CMD")
         .arg("sp-loop")
@@ -706,6 +722,10 @@ fn tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane() {
     assert!(out(&bare).contains("action=none"));
 
     let bad = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .env("CLAUDE_CODE_SESSION_ID", "session-a")
+        .env_remove("CLAUDE_PID")
+        .env("KF_SP_ROOT", e.central.path())
         .env(
             "KF_PI_TICK_CMD",
             "herdr pane run \"$HERDR_PANE_ID\" '{prompt}'",
@@ -721,4 +741,44 @@ fn tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane() {
         .unwrap();
     assert_eq!(rc(&bad), 1);
     assert!(String::from_utf8_lossy(&bad.stderr).contains("HERDR_PANE_ID not set"));
+}
+
+#[test]
+fn closed_loop_drops_the_tick_with_one_line_and_never_rearms() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", "kf"])), 0);
+    let live = e.run(&["tick-check", "--id", "kf"]);
+    assert_eq!(rc(&live), 0, "{}", err(&live));
+    assert_eq!(out(&live).trim(), "sp-loop kf active");
+
+    assert_eq!(rc(&e.run(&["stop", "--id", "kf"])), 0);
+    let stopped = e.run(&["tick-check", "--id", "kf"]);
+    assert_eq!(rc(&stopped), 0);
+    assert_eq!(out(&stopped).trim(), "sp-loop kf closed; tick dropped");
+
+    let armed = e.run(&["tick-arm", "--harness", "claude", "--id", "kf"]);
+    assert_eq!(rc(&armed), 0);
+    assert_eq!(out(&armed).trim(), "sp-loop kf closed; tick dropped");
+    assert!(!out(&armed).contains("ScheduleWakeup"));
+
+    let ghost = e.run(&["tick-check", "--id", "ghost"]);
+    assert_eq!(rc(&ghost), 0);
+    assert_eq!(out(&ghost).trim(), "sp-loop ghost closed; tick dropped");
+    assert!(!e.state.path().join("sp-loop.ghost.json").exists());
+}
+
+#[test]
+fn cleared_loop_state_key_closes_the_tick_even_with_state_file() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", "kc"])), 0);
+    let clear = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("CLAUDE_CODE_SESSION_ID", "session-a")
+        .env_remove("CLAUDE_PID")
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .args(["loop-state", "clear", "sp-loop-kc"])
+        .output()
+        .unwrap();
+    assert_eq!(rc(&clear), 0);
+    let o = e.run(&["tick-check", "--id", "kc"]);
+    assert_eq!(out(&o).trim(), "sp-loop kc closed; tick dropped");
 }

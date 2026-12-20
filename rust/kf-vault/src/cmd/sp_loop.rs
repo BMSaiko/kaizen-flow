@@ -13,7 +13,7 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::time;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  finish\n  list\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
+const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm|tick-check} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  finish\n  list\n  tick-check (one line: 'active' or 'closed; tick dropped'; rc 0; rearm only on active)\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
 
 const DEFAULT_TICK_DELAY: i64 = 60;
 const DEFAULT_PI_TICK_CMD: &str = "herdr pane run \"$HERDR_PANE_ID\" \"{prompt}\"";
@@ -314,6 +314,46 @@ fn release_guard(id: &str) {
     let _ = ls::clear(&lp::loop_key(id), None);
 }
 
+fn tick_file(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("sp-loop.{id}.tick"))
+}
+
+fn cancel_tick(dir: &Path, id: &str) {
+    let path = tick_file(dir, id);
+    if let Ok(text) = fs::read_to_string(&path) {
+        if let Ok(pid) = text.trim().parse::<u32>() {
+            let _ = std::process::Command::new("kill")
+                .arg(pid.to_string())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
+    }
+    let _ = fs::remove_file(path);
+}
+
+fn tick_active(dir: &Path, id: &str) -> bool {
+    match lp::load(dir, id) {
+        Ok(Some(state)) => {
+            state.phase == Phase::Running
+                && ls::get_state(&lp::loop_key(id), None, time::agora()).is_some()
+        }
+        _ => false,
+    }
+}
+
+fn tick_check_cmd(args: &[String]) -> Result<u8, String> {
+    let dir = state_dir(args);
+    let id = loop_id(args)?;
+    if tick_active(&dir, &id) {
+        println!("sp-loop {id} active");
+    } else {
+        cancel_tick(&dir, &id);
+        println!("sp-loop {id} closed; tick dropped");
+    }
+    Ok(0)
+}
+
 fn claim_repo(slug: &str) -> String {
     format!("sp-{slug}")
 }
@@ -415,6 +455,7 @@ fn finish_core(
     let path = out_dir.join(format!("{id}.md"));
     fs::write(&path, report).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
     let _ = fs::remove_file(lp::state_file(dir, id));
+    cancel_tick(dir, id);
     state.phase = Phase::Done;
     release_claims(id, state, sps);
     release_guard(id);
@@ -618,6 +659,7 @@ fn stop_cmd(args: &[String]) -> Result<u8, String> {
     lp::save(&dir, &id, &state)?;
     release_claims(&id, &state, &sps);
     release_guard(&id);
+    cancel_tick(&dir, &id);
     println!("sp-loop {}", state.phase.as_str());
     Ok(0)
 }
@@ -812,6 +854,7 @@ fn list_cmd(args: &[String]) -> Result<u8, String> {
 
 fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
+    let dir = state_dir(args);
     let harness = cli::valor(args, "--harness").ok_or("tick-arm needs --harness pi|claude")?;
     let delay: i64 = match cli::valor(args, "--delay") {
         Some(v) => v
@@ -821,6 +864,14 @@ fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
             .ok_or("--delay needs an integer >= 1")?,
         None => DEFAULT_TICK_DELAY,
     };
+    if harness != "pi" && harness != "claude" {
+        return Err(format!("unknown harness '{harness}'; use pi or claude"));
+    }
+    if !tick_active(&dir, &id) {
+        cancel_tick(&dir, &id);
+        println!("sp-loop {id} closed; tick dropped");
+        return Ok(0);
+    }
     let prompt = format!("/sp-loop --tick --id {id}");
     match harness.as_str() {
         "claude" => {
@@ -855,7 +906,7 @@ fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
                     let command = template.replace("{prompt}", &prompt);
                     println!("action=sh -c 'sleep {delay}; {command}'");
                     if !cli::tem(args, "--dry-run") {
-                        spawn_tick(delay, &command)?;
+                        spawn_tick(&dir, &id, delay, &command)?;
                     }
                 }
             }
@@ -865,17 +916,20 @@ fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
     Ok(0)
 }
 
-fn spawn_tick(delay: i64, command: &str) -> Result<(), String> {
+fn spawn_tick(dir: &Path, id: &str, delay: i64, command: &str) -> Result<(), String> {
     use std::process::{Command, Stdio};
-    Command::new("sh")
+    cancel_tick(dir, id);
+    let child = Command::new("sh")
         .arg("-c")
         .arg(format!("sleep {delay}; {command}"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("cannot schedule tick: {e}"))
+        .map_err(|e| format!("cannot schedule tick: {e}"))?;
+    let _ = fs::create_dir_all(dir);
+    fs::write(tick_file(dir, id), child.id().to_string())
+        .map_err(|e| format!("cannot record tick: {e}"))
 }
 
 pub fn run(args: &[String]) -> u8 {
@@ -901,6 +955,7 @@ pub fn run(args: &[String]) -> u8 {
         "finish" => finish_cmd(rest),
         "list" => list_cmd(rest),
         "tick-arm" => tick_arm_cmd(rest),
+        "tick-check" => tick_check_cmd(rest),
         other => {
             eprintln!("{USAGE}\nkf sp-loop: error: invalid choice: '{other}'");
             return 2;
