@@ -1,3 +1,6 @@
 [
-  "seguranca|rust/kf-sp/src/sp_resume.rs|caminho com ../ literal"
+  "seguranca|rust/kf-sp/src/sp_resume.rs|caminho com ../ literal",
+  "seguranca|rust/kf-disco/src/lib.rs|bloco ou função unsafe",
+  "seguranca|rust/kf-test/src/lib.rs|bloco ou função unsafe",
+  "seguranca|rust/kf-test/src/scratch.rs|bloco ou função unsafe"
 ]

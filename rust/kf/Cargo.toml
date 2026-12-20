@@ -12,6 +12,9 @@ kf-wt = { path = "../kf-wt" }
 kf-vault = { path = "../kf-vault" }
 kf-catalog = { path = "../kf-catalog" }
 kf-usage = { path = "../kf-usage" }
+kf-bottlenecks = { path = "../kf-bottlenecks" }
+kf-wait = { path = "../kf-wait" }
+kf-inflight = { path = "../kf-inflight" }
 kf-config = { path = "../kf-config" }
 kf-projdocs = { path = "../kf-projdocs" }
 kf-modelos = { path = "../kf-modelos" }

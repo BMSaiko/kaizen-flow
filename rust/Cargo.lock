@@ -516,6 +516,7 @@ name = "kf"
 version = "0.4.0"
 dependencies = [
  "kf-1000x",
+ "kf-bottlenecks",
  "kf-catalog",
  "kf-config",
  "kf-core",
@@ -525,6 +526,7 @@ dependencies = [
  "kf-engine",
  "kf-git",
  "kf-guard",
+ "kf-inflight",
  "kf-link",
  "kf-michi",
  "kf-modelos",
@@ -538,6 +540,7 @@ dependencies = [
  "kf-test",
  "kf-usage",
  "kf-vault",
+ "kf-wait",
  "kf-wt",
  "serde_json",
  "tempfile",
@@ -550,6 +553,14 @@ dependencies = [
  "kf-test",
  "regex",
  "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-bottlenecks"
+version = "0.4.0"
+dependencies = [
  "serde_json",
  "tempfile",
 ]
@@ -574,6 +585,7 @@ dependencies = [
 name = "kf-core"
 version = "0.4.0"
 dependencies = [
+ "kf-test",
  "kf-wt",
  "proptest",
  "regex",
@@ -585,6 +597,7 @@ dependencies = [
 name = "kf-disco"
 version = "0.4.0"
 dependencies = [
+ "kf-test",
  "serde_json",
 ]
 
@@ -633,10 +646,19 @@ version = "0.4.0"
 dependencies = [
  "kf-config",
  "kf-core",
+ "kf-test",
  "regex",
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "kf-inflight"
+version = "0.4.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -813,6 +835,14 @@ dependencies = [
  "kf-test",
  "kf-wt",
  "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-wait"
+version = "0.4.0"
+dependencies = [
  "serde_json",
  "tempfile",
 ]

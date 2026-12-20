@@ -4,6 +4,9 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub mod env_guard;
+pub mod scratch;
+
+pub use scratch::scratch;
 
 pub const PREFIX: &str = "pytest-";
 pub const ENV_BASETEMP: &str = "KF_PYTEST_BASETEMP";

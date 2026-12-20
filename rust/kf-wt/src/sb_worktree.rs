@@ -1467,7 +1467,7 @@ fn erro_uso(msg: &str) -> u8 {
 pub fn run(args: &[String]) -> u8 {
     let Some(cmd) = args.first() else {
         eprintln!(
-            "uso: kf sb-worktree <ensure|merge|finish|clean|clean-all|target-prune|report|needs|slug-of|list> ..."
+            "uso: kf sb-worktree <ensure|merge|finish|clean|clean-all|target-prune|tmp-prune|report|needs|slug-of|list> ..."
         );
         return 2;
     };
@@ -1488,6 +1488,17 @@ pub fn run(args: &[String]) -> u8 {
                 .and_then(|d| d.parse::<u64>().ok())
                 .unwrap_or(3);
             let report = crate::target_prune::prune(&repo, days, cli::tem(rest, "--yes"));
+            println!("{}", report.lines.join("\n"));
+            0
+        }
+        "tmp-prune" => {
+            let dir = cli::valor(rest, "--dir")
+                .map(PathBuf::from)
+                .unwrap_or_else(std::env::temp_dir);
+            let days = cli::valor(rest, "--days")
+                .and_then(|d| d.parse::<u64>().ok())
+                .unwrap_or(1);
+            let report = crate::tmp_prune::prune(&dir, days, cli::tem(rest, "--yes"));
             println!("{}", report.lines.join("\n"));
             0
         }

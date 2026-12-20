@@ -10,6 +10,7 @@ regex = "1"
 kf-wt = { path = "../kf-wt" }
 
 [dev-dependencies]
+kf-test = { path = "../kf-test" }
 proptest = "1"
 tempfile = "3"
 
