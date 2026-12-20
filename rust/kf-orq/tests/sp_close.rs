@@ -629,3 +629,44 @@ fn faltas_texto_lists_all_gaps_and_waiver_skips_proof() {
     assert!(waived.iter().all(|l| !l.contains("Reflect")), "{waived:?}");
     assert!(faltas_texto(PROOF, false).is_empty());
 }
+
+#[test]
+fn sp_without_gates_derives_repo_gates_and_runs_them() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("derived");
+    let repo = d.join("repo");
+    std::fs::create_dir_all(repo.join("rust")).unwrap();
+    std::fs::write(repo.join("rust/Cargo.toml"), "not a manifest").unwrap();
+    make_sp(
+        &d,
+        "Doing",
+        "a",
+        "",
+        &format!("repo: {}\n", repo.display()),
+        PROOF,
+    );
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    let text = joined(&lines);
+    assert_eq!(rc, 1);
+    assert!(text.contains("gate vermelho"), "{text}");
+    assert!(!text.contains("nenhum declarado"), "{text}");
+    assert!(d.join("central/demo/Doing/a.md").exists());
+}
+
+#[test]
+fn sp_without_gates_and_without_detectable_repo_gates_keeps_none_declared() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("derived-none");
+    let repo = d.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    make_sp(
+        &d,
+        "Doing",
+        "a",
+        "",
+        &format!("repo: {}\n", repo.display()),
+        PROOF,
+    );
+    let (_, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert!(joined(&lines).contains("nenhum declarado"));
+}

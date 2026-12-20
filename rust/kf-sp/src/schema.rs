@@ -23,6 +23,8 @@ const SECTION_NAMES: [&str; 8] = [
 ];
 /// SPs de `date` ≥ isto exigem gates (modo auto) e o portão de criação (`sp_approval.DESDE`).
 const GATES_OBRIGATORIOS_DESDE: &str = "2026-11-13";
+pub const SHIP_OBRIGATORIO_DESDE: &str = "2026-12-18";
+const CODE_PROJECTS: [&str; 4] = ["kaizen-flow", "kaizenflow", "atlas", "foodlister"];
 const PARAR_SE: [&str; 4] = [
     "gate-falha",
     "ambiguidade",
@@ -279,6 +281,34 @@ fn errors_frontmatter(sp: &Sp) -> Vec<Aviso> {
     errors.extend(errors_policy(&sp.fm));
     errors.extend(errors_gates(&sp.fm, sp.texto));
     errors.extend(errors_commands(&sp.fm, sp.folder));
+    errors.extend(errors_ship(&sp.fm, sp.texto, sp.folder));
+    errors
+}
+
+pub fn is_code_project(project: &str) -> bool {
+    CODE_PROJECTS.contains(&project)
+}
+
+fn errors_ship(fm: &Frontmatter, texto: &str, folder: Option<&str>) -> Vec<Aviso> {
+    if folder == Some("Done")
+        || fm.get("kind") == Some("program")
+        || fm.texto("date") < SHIP_OBRIGATORIO_DESDE
+        || !is_code_project(fm.texto("project"))
+    {
+        return Vec::new();
+    }
+    let mut errors = Vec::new();
+    if fm.get("pr") != Some("auto") {
+        errors.push("SP de repo de código exige 'pr: auto'".into());
+    }
+    if fm.get("merge").is_none() {
+        errors.push("SP de repo de código exige 'merge' explícito (auto|pergunta|nunca)".into());
+    }
+    let ship = Regex::new(r"(?i)\bship\b").expect("regex fixa válida");
+    let steps = sections(texto).get(&7).cloned().unwrap_or_default();
+    if !ship.is_match(&steps) {
+        errors.push("SP de repo de código exige a fase Ship em '7. Steps'".into());
+    }
     errors
 }
 
@@ -662,5 +692,48 @@ mod tests {
         assert!(erros(&sp_base("escalar: sim\n", ""), Some("TODO")).is_empty());
         let e = erros(&sp_base("escalar: talvez\n", ""), Some("TODO"));
         assert!(e.len() == 1 && e[0].contains("escalar"), "{e:?}");
+    }
+
+    fn code_sp(fm_extra: &str, steps: &str) -> String {
+        sp_base(&format!("project: kaizen-flow\n{fm_extra}"), "")
+            .replace("project: p\n", "")
+            .replace("2026-10-18", "2026-12-18")
+            .replace("## 7. Steps\ncorpo", &format!("## 7. Steps\n{steps}"))
+    }
+
+    fn ship_errors(t: &str) -> Vec<Aviso> {
+        erros(t, Some("TODO"))
+            .into_iter()
+            .filter(|m| m.contains("repo de código"))
+            .collect()
+    }
+
+    #[test]
+    fn code_repo_requires_pr_auto_merge_and_ship_step() {
+        let ok = code_sp("pr: auto\nmerge: auto\n", "1. x\n2. Ship (obrigatorio)");
+        assert!(ship_errors(&ok).is_empty(), "{:?}", ship_errors(&ok));
+        let bad_pr = code_sp("pr: nunca\nmerge: auto\n", "1. Ship");
+        assert_eq!(
+            ship_errors(&bad_pr),
+            vec!["SP de repo de código exige 'pr: auto'"]
+        );
+        let no_merge = code_sp("pr: auto\n", "1. Ship");
+        assert!(has(&ship_errors(&no_merge), "'merge' explícito"));
+        let no_ship = code_sp("pr: auto\nmerge: nunca\n", "1. x");
+        assert!(has(&ship_errors(&no_ship), "fase Ship"));
+    }
+
+    #[test]
+    fn ship_rules_skip_vault_old_done_and_programs() {
+        let vault = code_sp("", "1. x").replace("kaizen-flow", "vault-notes");
+        assert!(ship_errors(&vault).is_empty());
+        let old = code_sp("", "1. x").replace("2026-12-18", "2026-12-17");
+        assert!(ship_errors(&old).is_empty());
+        let done = code_sp("", "1. x");
+        assert!(erros(&done, Some("Done"))
+            .iter()
+            .all(|m| !m.contains("repo de código")));
+        let program = code_sp("kind: program\n", "1. x");
+        assert!(ship_errors(&program).is_empty());
     }
 }

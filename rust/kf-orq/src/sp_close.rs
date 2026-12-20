@@ -23,8 +23,8 @@ fn in_repo(gates: Vec<RunGate>, repo: Option<&Path>) -> Vec<RunGate> {
     gates
         .into_iter()
         .map(|mut g| {
-            if let (Some(r), ".") = (repo, g.cwd.as_str()) {
-                g.cwd = r.to_string_lossy().into_owned();
+            if let Some(r) = repo {
+                g.cwd = kf_wt::gates_repo::gate_cwd(&g.cwd, r);
             }
             g
         })
@@ -456,10 +456,16 @@ fn verify(
 ) -> Result<Vec<String>, (i32, Vec<String>)> {
     let text = read_sp(&sp.path).map_err(|e| (2, vec![e]))?;
     let declared = front_value(&text, "repo");
-    let gates = in_repo(
-        parse_run_gates(&text),
-        gates_repo(&sp.project, &declared).as_deref(),
-    );
+    let repo = gates_repo(&sp.project, &declared);
+    let mut gates = in_repo(parse_run_gates(&text), repo.as_deref());
+    if gates.is_empty() {
+        if let Some(r) = repo.as_deref() {
+            gates = kf_sp::sp_gates::detect_gates(r)
+                .iter()
+                .map(|c| RunGate::new(c, &r.to_string_lossy(), 300))
+                .collect();
+        }
+    }
     let mut lines: Vec<String> = Vec::new();
     let mut results = Vec::new();
     if gates.is_empty() {
@@ -619,6 +625,70 @@ pub struct Opts {
     pub commit_dir: PathBuf,
 }
 
+pub fn pr_url(text: &str) -> Option<String> {
+    let re = rx(r"https://github\.com/[^\s)>\]]+/pull/\d+");
+    let at = text.find("## Report").unwrap_or(0);
+    re.find(&text[at..]).map(|m| m.as_str().to_string())
+}
+
+pub fn gh_pr_json(url: &str) -> Result<String, String> {
+    let out = Command::new("gh")
+        .args(["pr", "view", url, "--json", "state,mergedAt"])
+        .output()
+        .map_err(|e| format!("gh indisponível: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "gh pr view falhou: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+pub fn ship_blocker(
+    text: &str,
+    project: &str,
+    view: impl Fn(&str) -> Result<String, String>,
+) -> Option<String> {
+    use kf_sp::schema::{is_code_project, SHIP_OBRIGATORIO_DESDE};
+    if !is_code_project(project)
+        || front_value(text, "kind") == "program"
+        || front_value(text, "date").as_str() < SHIP_OBRIGATORIO_DESDE
+    {
+        return None;
+    }
+    let Some(url) = pr_url(text) else {
+        return Some(
+            "SP de repo de código sem URL do PR em '## Report': faz /kf-ship e regista o PR".into(),
+        );
+    };
+    let json = match view(&url) {
+        Ok(j) => j,
+        Err(e) => return Some(format!("PR {url} não verificável: {e}")),
+    };
+    let v: serde_json::Value = match serde_json::from_str(&json) {
+        Ok(v) => v,
+        Err(e) => return Some(format!("PR {url}: resposta ilegível ({e})")),
+    };
+    let state = v.get("state").and_then(|x| x.as_str()).unwrap_or("");
+    let merged = v
+        .get("mergedAt")
+        .and_then(|x| x.as_str())
+        .is_some_and(|m| !m.is_empty());
+    if state == "MERGED" && merged {
+        None
+    } else {
+        Some(format!(
+            "PR {url} não está merged (estado {}): SP fica em Doing até ao merge",
+            if state.is_empty() {
+                "desconhecido"
+            } else {
+                state
+            }
+        ))
+    }
+}
+
 pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
     let sp = find_sp(slug, o.project.as_deref())?;
     if sp.status == "Done" {
@@ -656,6 +726,9 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
             "{slug}: sem prova/reflect/docs/decisões, SP continua em Doing, nada foi executado (registar, ou --sem-prova \"motivo\")"
         ));
         return Ok((1, lines));
+    }
+    if let Some(b) = ship_blocker(&read_sp(&sp.path)?, &sp.project, gh_pr_json) {
+        return Ok((1, vec![b, format!("{slug}: SP continua em Doing")]));
     }
     let mut lines = match verify(&sp, &slug, o.tests, o.waiver.as_deref(), &o.commit_dir) {
         Ok(l) => l,
@@ -916,5 +989,55 @@ mod tests {
 
         let roots = state_roots(dir, dir, "proj-x-2026-12-14");
         assert!(roots.contains(&wt));
+    }
+}
+
+#[cfg(test)]
+mod ship_tests {
+    use super::*;
+
+    const HEAD: &str = "---\nproject: kaizenflow\ndate: 2026-12-20\n---\n# x\n\n## Report\n";
+
+    fn ok(_: &str) -> Result<String, String> {
+        Ok(r#"{"state":"MERGED","mergedAt":"2026-12-20T10:00:00Z"}"#.into())
+    }
+
+    #[test]
+    fn merged_pr_passes() {
+        let t = format!("{HEAD}PR https://github.com/o/r/pull/7\n");
+        assert_eq!(ship_blocker(&t, "kaizenflow", ok), None);
+    }
+
+    #[test]
+    fn missing_pr_blocks() {
+        assert!(ship_blocker(HEAD, "kaizenflow", ok)
+            .unwrap()
+            .contains("sem URL do PR"));
+    }
+
+    #[test]
+    fn open_and_closed_pr_block() {
+        let t = format!("{HEAD}https://github.com/o/r/pull/7\n");
+        for st in ["OPEN", "CLOSED"] {
+            let v = move |_: &str| Ok(format!(r#"{{"state":"{st}","mergedAt":null}}"#));
+            assert!(ship_blocker(&t, "kaizenflow", v).unwrap().contains(st));
+        }
+    }
+
+    #[test]
+    fn gh_failure_blocks() {
+        let t = format!("{HEAD}https://github.com/o/r/pull/7\n");
+        let v = |_: &str| Err("boom".to_string());
+        assert!(ship_blocker(&t, "kaizenflow", v).unwrap().contains("boom"));
+    }
+
+    #[test]
+    fn non_code_old_and_program_are_exempt() {
+        let t = HEAD.to_string();
+        assert_eq!(ship_blocker(&t, "demo", ok), None);
+        let old = t.replace("2026-12-20", "2026-12-01");
+        assert_eq!(ship_blocker(&old, "kaizenflow", ok), None);
+        let prog = t.replace("date:", "kind: program\ndate:");
+        assert_eq!(ship_blocker(&prog, "kaizenflow", ok), None);
     }
 }
