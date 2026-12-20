@@ -28,11 +28,18 @@ pub(crate) fn load_spec(path: &str) -> Result<Vec<Case>, String> {
 }
 
 pub(crate) fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> {
-    cases
+    let sandbox = std::env::temp_dir().join(format!("kf-corpus-{}", std::process::id()));
+    let sp_root = sandbox.join("sps");
+    let cache = sandbox.join("cache");
+    fs::create_dir_all(&sp_root).map_err(|e| format!("{}: {e}", sp_root.display()))?;
+    fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    let result = cases
         .iter()
         .map(|case| {
             let output = Command::new(bin)
                 .args(&case.args)
+                .env("KF_SP_ROOT", &sp_root)
+                .env("XDG_CACHE_HOME", &cache)
                 .output()
                 .map_err(|e| format!("{bin}: {e}"))?;
             Ok(Record {
@@ -42,7 +49,9 @@ pub(crate) fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> 
                 stderr: normalize(&String::from_utf8_lossy(&output.stderr)),
             })
         })
-        .collect()
+        .collect();
+    let _ = fs::remove_dir_all(&sandbox);
+    result
 }
 
 pub fn compare(baseline: &[Record], current: &[Record]) -> Vec<String> {
