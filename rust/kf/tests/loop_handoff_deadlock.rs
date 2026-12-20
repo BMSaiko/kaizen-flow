@@ -30,6 +30,12 @@ impl Env {
         .unwrap();
         let start = e.sp_loop(&["start", "--sps", "a"]);
         assert_eq!(start.status.code(), Some(0));
+        let set = e
+            .base("loop-state")
+            .args(["set", "sp-loop", "--fim", "8h"])
+            .output()
+            .unwrap();
+        assert_eq!(set.status.code(), Some(0));
         e
     }
 
