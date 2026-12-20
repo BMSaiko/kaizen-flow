@@ -167,6 +167,49 @@ fn cfg(sbwt: &HashMap<String, String>, chave: &str) -> String {
     sbwt.get(chave).cloned().unwrap_or_default()
 }
 
+fn unique_prefix(sps_root: &HashMap<String, String>, prefix: &str) -> Option<String> {
+    if prefix.len() < 8 {
+        return None;
+    }
+    let mut found = sps_root.keys().filter(|k| k.starts_with(prefix));
+    let first = found.next()?;
+    if found.next().is_some() {
+        return None;
+    }
+    Some(first.clone())
+}
+
+fn resolve_slug(
+    sbwt: &HashMap<String, String>,
+    sps_root: &HashMap<String, String>,
+    name: &str,
+) -> String {
+    let mut candidates = vec![cfg(sbwt, &format!("sbwt.{name}.slug"))];
+    for (k, v) in sbwt {
+        if let Some(key) = k
+            .strip_prefix("sbwt.")
+            .and_then(|x| x.strip_suffix(".slug"))
+        {
+            if key != name && (name.ends_with(key) || key.starts_with(name)) {
+                candidates.push(v.clone());
+            }
+        }
+    }
+    let candidates: Vec<String> = candidates.into_iter().filter(|c| !c.is_empty()).collect();
+    for c in &candidates {
+        if sps_root.contains_key(c) {
+            return c.clone();
+        }
+        if let Some(full) = unique_prefix(sps_root, c) {
+            return full;
+        }
+    }
+    if let Some(c) = candidates.first() {
+        return c.clone();
+    }
+    unique_prefix(sps_root, name).unwrap_or_default()
+}
+
 fn base_valida(root: &Path, base: &str) -> R<String> {
     for cand in [base, "origin/HEAD", "main", "master"] {
         let spec = format!("{cand}^{{commit}}");
@@ -241,7 +284,7 @@ fn worktree_linha(
 ) -> Linha {
     let name = r.slug.clone();
     let branch = format!("agent/{name}");
-    let slug = cfg(sbwt, &format!("sbwt.{name}.slug"));
+    let slug = resolve_slug(sbwt, sps_root, &name);
     let mut estado = if !slug.is_empty() {
         sps_root.get(&slug).cloned()
     } else {
@@ -955,6 +998,29 @@ mod tests {
             ("ramo-orfao", "rever")
         );
         assert!(l.motivo.contains("origin/agent/orf-up"));
+    }
+
+    #[test]
+    fn resolve_slug_handles_truncated_and_prefixed() {
+        let mut sps_root = HashMap::new();
+        sps_root.insert(
+            "proj-comandos-sp-so-central-2026-12-15".to_string(),
+            "Done".to_string(),
+        );
+        let mut sbwt = HashMap::new();
+        sbwt.insert(
+            "sbwt.proj-comandos-sp-so-centr.slug".to_string(),
+            "proj-comandos-sp-so-centr".to_string(),
+        );
+        assert_eq!(
+            resolve_slug(&sbwt, &sps_root, "proj-comandos-sp-so-centr"),
+            "proj-comandos-sp-so-central-2026-12-15"
+        );
+        assert_eq!(
+            resolve_slug(&sbwt, &sps_root, "kaizen-flow-proj-comandos-sp-so-centr"),
+            "proj-comandos-sp-so-central-2026-12-15"
+        );
+        assert_eq!(resolve_slug(&sbwt, &sps_root, "other-thing-here"), "");
     }
 
     #[test]
