@@ -495,3 +495,59 @@ fn links_to_missing_or_non_program_parent_are_refused() {
         .unwrap_err()
         .contains("slug inválido"));
 }
+
+fn fail_on(k: usize) -> impl Fn(&Path, &str) -> Result<(), String> {
+    let n = std::cell::Cell::new(0usize);
+    move |p, t| {
+        n.set(n.get() + 1);
+        if n.get() == k {
+            return Err("injected".into());
+        }
+        kf_sp::sp_new::write_atomic(p, t)
+    }
+}
+
+#[test]
+fn program_failure_on_any_write_leaves_nothing() {
+    for k in 1..=4 {
+        let root = tmp(&format!("atomic-{k}"));
+        let base = NewSp::new(&root, "atlas", "prog", "P2", today());
+        let w = fail_on(k);
+        let e = kf_sp::sp_new::create_program_with(
+            &base,
+            &kids(&[("a", &[]), ("b", &["a"]), ("c", &["b"])]),
+            &Default::default(),
+            &w,
+        )
+        .unwrap_err();
+        assert_eq!(e, "injected", "k {k}");
+        assert!(todo_empty(&root), "k {k}");
+    }
+}
+
+#[test]
+fn program_success_leaves_no_temp_files() {
+    let root = tmp("atomic-ok");
+    let base = NewSp::new(&root, "atlas", "prog", "P2", today());
+    create_program(
+        &base,
+        &kids(&[("a", &[]), ("b", &["a"])]),
+        &Default::default(),
+    )
+    .unwrap();
+    let mut names: Vec<_> = std::fs::read_dir(root.join("atlas/TODO"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["a.md", "b.md", "prog.md"]);
+}
+
+#[test]
+fn single_create_failure_leaves_nothing() {
+    let root = tmp("atomic-single");
+    let n = NewSp::new(&root, "atlas", "abc", "P2", today());
+    let w = fail_on(1);
+    assert!(kf_sp::sp_new::create_with(&n, &w).is_err());
+    assert!(todo_empty(&root));
+}
