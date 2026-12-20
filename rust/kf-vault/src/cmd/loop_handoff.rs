@@ -15,9 +15,18 @@ pub(crate) fn require_loop(skill: &str, base: Option<&Path>, now: i64) -> Res<Js
     })
 }
 
-pub(crate) fn resume_prompt(skill: &str, path: &str) -> String {
+pub(crate) fn skill_of(key: &str) -> &str {
+    if key.starts_with("sp-loop-") {
+        "sp-loop"
+    } else {
+        key
+    }
+}
+
+pub(crate) fn resume_prompt(key: &str, path: &str) -> String {
+    let skill = skill_of(key);
     format!(
-        "/{skill} --retoma \"{path}\": corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga), `kf loop-state adotar {skill}` (esta sessão passa a dona) e continua o loop na ação a seguir à última, com as permissões e alvos já definidos, sem grill nem perguntas."
+        "/{skill} --retoma \"{path}\": corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga), `kf loop-state adotar {key}` (esta sessão passa a dona) e continua o loop na ação a seguir à última, com as permissões e alvos já definidos, sem grill nem perguntas."
     )
 }
 
@@ -258,6 +267,21 @@ mod tests {
     fn prompt_starts_with_skill() {
         let p = resume_prompt("ronda", "/x/handoffs/a.md");
         assert!(p.starts_with("/ronda --retoma \"/x/handoffs/a.md\"") && p.contains("sem grill"));
+    }
+
+    #[test]
+    fn skill_of_maps_sp_loop_keys() {
+        assert_eq!(skill_of("sp-loop-kf-p1"), "sp-loop");
+        assert_eq!(skill_of("sp-loop"), "sp-loop");
+        assert_eq!(skill_of("ronda"), "ronda");
+        assert_eq!(skill_of("manutencao"), "manutencao");
+    }
+
+    #[test]
+    fn prompt_uses_real_skill_for_sp_loop_key() {
+        let p = resume_prompt("sp-loop-kf-p1", "/x/a.md");
+        assert!(p.starts_with("/sp-loop --retoma \"/x/a.md\""));
+        assert!(p.contains("loop-state adotar sp-loop-kf-p1"));
     }
 
     #[test]
