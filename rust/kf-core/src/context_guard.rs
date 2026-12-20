@@ -991,13 +991,7 @@ mod tests {
     static N: AtomicU32 = AtomicU32::new(0);
 
     fn tmp() -> PathBuf {
-        let p = std::env::temp_dir().join(format!(
-            "kf-cg-{}-{}",
-            std::process::id(),
-            N.fetch_add(1, Ordering::SeqCst)
-        ));
-        fs::create_dir_all(&p).unwrap();
-        p
+        kf_test::scratch(&format!("cg-{}", N.fetch_add(1, Ordering::SeqCst)))
     }
 
     fn ctx(root: &Path) -> Ctx {

@@ -747,10 +747,7 @@ mod tests {
                 *g.borrow_mut() = Some(ENV.lock().unwrap_or_else(|e| e.into_inner()));
             }
         });
-        let d = std::env::temp_dir().join(format!("kf-disco-{}-{nome}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
+        kf_test::scratch(&format!("disco-{nome}"))
     }
 
     #[test]

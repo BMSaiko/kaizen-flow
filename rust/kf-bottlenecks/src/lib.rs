@@ -19,11 +19,25 @@ pub struct Report {
 const CAUSES: &[(&str, &[&str])] = &[
     ("push-guard", &["push-guard"]),
     ("tool-missing", &["No such tool available"]),
-    ("approval", &["requires approval", "multiple operations", "can't be checked", "cannot be checked"]),
+    (
+        "approval",
+        &[
+            "requires approval",
+            "multiple operations",
+            "can't be checked",
+            "cannot be checked",
+        ],
+    ),
     ("inodes", &["No space left on device"]),
-    ("edit-without-read", &["File has not been read yet", "must Read"]),
+    (
+        "edit-without-read",
+        &["File has not been read yet", "must Read"],
+    ),
     ("killed", &["exit code 137", "Exit code 137"]),
-    ("ask-refused", &["user doesn't want to proceed", "was rejected"]),
+    (
+        "ask-refused",
+        &["user doesn't want to proceed", "was rejected"],
+    ),
     ("worktree-guard", &["WORKTREE_GUARD", "worktree"]),
 ];
 
@@ -90,7 +104,9 @@ fn add_session(r: &mut Report, lines: &[Value]) {
                 for c in v["message"]["content"].as_array().into_iter().flatten() {
                     if c["type"] == "tool_result" && c["is_error"] == true {
                         r.tool_errors_total += 1;
-                        *r.errors.entry(classify(&result_text(c)).to_string()).or_default() += 1;
+                        *r.errors
+                            .entry(classify(&result_text(c)).to_string())
+                            .or_default() += 1;
                     }
                 }
             }
@@ -131,8 +147,13 @@ pub fn analyze_dir(dir: &Path, since: Option<&str>) -> Report {
     files.sort();
     let mut r = Report::default();
     for f in files {
-        let Ok(text) = fs::read_to_string(&f) else { continue };
-        let lines: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+        let Ok(text) = fs::read_to_string(&f) else {
+            continue;
+        };
+        let lines: Vec<Value> = text
+            .lines()
+            .filter_map(|l| serde_json::from_str(l).ok())
+            .collect();
         if let Some(s) = since {
             match session_date(&lines) {
                 Some(d) if d.as_str() >= s => {}

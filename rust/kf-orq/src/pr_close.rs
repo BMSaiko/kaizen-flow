@@ -415,10 +415,7 @@ mod tests {
 
     fn repo_dir(name: &str, cfg: Value) -> (PathBuf, Map<String, Value>) {
         let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let d =
-            std::env::temp_dir().join(format!("kf-pr-fechar-{name}-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
+        let d = kf_test::scratch(&format!("pr-fechar-{name}-{n}"));
         std::fs::write(d.join("kaizen.config.json"), cfg.to_string()).unwrap();
         let c = kf_config::ler(&d);
         (d, c)
@@ -666,9 +663,7 @@ mod tests {
 
     #[test]
     fn quality_profile_requires_audit_and_review() {
-        let d = std::env::temp_dir().join(format!("kf-pr-fechar-prova-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
+        let d = kf_test::scratch("pr-fechar-prova");
         let pent = d.join("p.txt");
         let rev = d.join("r.json");
         let both = perfil(&["auditar", "review"]);
