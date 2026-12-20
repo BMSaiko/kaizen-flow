@@ -40,7 +40,7 @@ Fases `dr`, `dp`, `da`: carregar a skill com `Skill` (escrever `/dr` não a carr
 3. `kf tab-title <slug>`; seguir nesta sessão, sem `Agent`; painel só com `--painel` (em painel ou `--handed`: não relançar). 3b. SP novo em auto: `kf sp-aprovar <slug> --verificar` (rc 1 = recusar e instruir).
 4. Modo: `--auto`/`modo: auto` = sem perguntas; `modo: manual` = sem auto; sem nenhum, perguntar «com/sem auto». Mãe com `execução: por escolher`: perguntar «sequencial ou paralelo?» e gravar `kf sp-execucao`; depois `kf sp-handoff --spawn` (um painel por SP).
 5. Checkpoint: `kf michi-checkpoint save --slug <slug>` no fim de cada fase (a seguir ao `sp-journal fim`), antes da DA e na paragem por gate; `restore` retoma a janela seguinte sem reler a conversa. Log de CI/gate longo: nunca colar inteiro, `kf log-resumo --file <log>` (N linhas = `janela.logLinhas`).
-6. Journal: em cada fase `kf sp-journal inicio|fim --slug <slug> --fase <fase> --passo <fase>`.
+6. Journal: `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `kf sp-journal fim` fecha; `kf sp-journal estado` dá JSON fixo (correr `retomar.comando`). Slug inferido; rc 4 = `reconstruir`.
 
 Hooks, sessão suja, handoff, painéis, detalhe dos passos: `michi-orquestracao.md`.
 
