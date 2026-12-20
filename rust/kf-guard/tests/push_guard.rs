@@ -1,8 +1,5 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")

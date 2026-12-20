@@ -539,6 +539,7 @@ dependencies = [
  "kf-test",
  "kf-usage",
  "kf-vault",
+ "kf-wait",
  "kf-wt",
  "serde_json",
  "tempfile",
@@ -825,6 +826,14 @@ dependencies = [
  "kf-test",
  "kf-wt",
  "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kf-wait"
+version = "0.4.0"
+dependencies = [
  "serde_json",
  "tempfile",
 ]

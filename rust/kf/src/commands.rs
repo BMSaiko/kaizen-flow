@@ -22,6 +22,7 @@ pub const COMMANDS: &[&str] = &[
     "docs-init",
     "feature-map",
     "bottlenecks",
+    "wait",
     "usage",
     "report",
     "sp-resumo",

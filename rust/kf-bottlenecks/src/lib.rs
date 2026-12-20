@@ -14,6 +14,7 @@ pub struct Report {
     pub errors: BTreeMap<String, u64>,
     pub hooks: BTreeMap<String, (u64, u64)>,
     pub tool_errors_total: u64,
+    pub approval_patterns: BTreeMap<String, u64>,
 }
 
 const CAUSES: &[(&str, &[&str])] = &[
@@ -59,6 +60,90 @@ fn is_poll(cmd: &str) -> bool {
         || (c.contains("while ") && c.contains("sleep"))
 }
 
+const SAFE_PATTERNS: &[&str] = &[
+    "git status",
+    "git log",
+    "git diff",
+    "git show",
+    "git branch",
+    "git rev-parse",
+    "git worktree",
+    "git add",
+    "git commit",
+    "git fetch",
+    "git -C",
+    "cargo test",
+    "cargo clippy",
+    "cargo fmt",
+    "cargo build",
+    "cargo check",
+    "kf sp-estado",
+    "kf sp-list",
+    "kf sb-worktree",
+    "kf bottlenecks",
+    "kf wait",
+    "kf parity",
+    "kf fase-check",
+    "kf sp-journal",
+    "kf docs-check",
+    "kf context-budget",
+    "kf ci-watch",
+    "kf sp-gates",
+    "kf tab-title",
+    "gh pr view",
+    "gh pr checks",
+    "gh pr list",
+    "ls",
+    "wc",
+    "head",
+    "tail",
+    "pwd",
+];
+
+pub fn pattern_key(command: &str) -> String {
+    let mut rest = command.trim();
+    while let Some(after) = rest.strip_prefix("cd ") {
+        match after.split_once("&&") {
+            Some((_, tail)) => rest = tail.trim(),
+            None => break,
+        }
+    }
+    let first_segment = rest
+        .split(['\n', ';', '|', '&'])
+        .next()
+        .unwrap_or("")
+        .trim();
+    let mut tokens = first_segment.split_whitespace();
+    let Some(head) = tokens.next() else {
+        return String::new();
+    };
+    match tokens.next() {
+        Some(second) if !second.starts_with('-') || second == "-C" => format!("{head} {second}"),
+        _ => head.to_string(),
+    }
+}
+
+pub fn safe_pattern(key: &str) -> bool {
+    SAFE_PATTERNS.contains(&key)
+}
+
+pub fn allow_rule(key: &str) -> String {
+    format!("Bash({key}:*)")
+}
+
+pub fn allowlist(r: &Report) -> (Vec<String>, u64, u64) {
+    let total: u64 = r.approval_patterns.values().sum();
+    let mut covered = 0;
+    let mut rules = Vec::new();
+    for (key, n) in &r.approval_patterns {
+        if safe_pattern(key) {
+            covered += n;
+            rules.push(allow_rule(key));
+        }
+    }
+    (rules, covered, total)
+}
+
 fn result_text(c: &Value) -> String {
     match c.get("content") {
         Some(Value::String(s)) => s.clone(),
@@ -83,6 +168,7 @@ fn add_session(r: &mut Report, lines: &[Value]) {
     r.sessions += 1;
     let mut cost: Option<&Value> = None;
     let mut names: HashMap<String, String> = HashMap::new();
+    let mut commands: HashMap<String, String> = HashMap::new();
     for v in lines {
         match v.get("type").and_then(|t| t.as_str()) {
             Some("cost-state") => cost = Some(v),
@@ -94,8 +180,14 @@ fn add_session(r: &mut Report, lines: &[Value]) {
                         if let Some(id) = c["id"].as_str() {
                             names.insert(id.to_string(), name.clone());
                         }
-                        if name == "Bash" && is_poll(c["input"]["command"].as_str().unwrap_or("")) {
-                            r.polls += 1;
+                        if name == "Bash" {
+                            let command = c["input"]["command"].as_str().unwrap_or("");
+                            if is_poll(command) {
+                                r.polls += 1;
+                            }
+                            if let Some(id) = c["id"].as_str() {
+                                commands.insert(id.to_string(), command.to_string());
+                            }
                         }
                     }
                 }
@@ -104,9 +196,18 @@ fn add_session(r: &mut Report, lines: &[Value]) {
                 for c in v["message"]["content"].as_array().into_iter().flatten() {
                     if c["type"] == "tool_result" && c["is_error"] == true {
                         r.tool_errors_total += 1;
-                        *r.errors
-                            .entry(classify(&result_text(c)).to_string())
-                            .or_default() += 1;
+                        let cause = classify(&result_text(c));
+                        *r.errors.entry(cause.to_string()).or_default() += 1;
+                        if cause == "approval" {
+                            let key = c["tool_use_id"]
+                                .as_str()
+                                .and_then(|id| commands.get(id))
+                                .map(|cmd| pattern_key(cmd))
+                                .filter(|k| !k.is_empty());
+                            if let Some(key) = key {
+                                *r.approval_patterns.entry(key).or_default() += 1;
+                            }
+                        }
                     }
                 }
             }
@@ -187,6 +288,19 @@ pub fn render_text(r: &Report) -> String {
     for (k, v) in errs {
         o.push_str(&format!("{v:>6}  {k}\n"));
     }
+    let mut approvals: Vec<_> = r.approval_patterns.iter().collect();
+    approvals.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    o.push_str("\napproval requests by command\n");
+    for (k, v) in approvals.into_iter().take(15) {
+        let mark = if safe_pattern(k) { "allow" } else { "review" };
+        o.push_str(&format!("{v:>6}  {mark:<6} {k}\n"));
+    }
+    let (_, covered, total) = allowlist(r);
+    if let Some(percent) = (covered * 100).checked_div(total) {
+        o.push_str(&format!(
+            "allowlist covers {covered}/{total} ({percent}%)\n"
+        ));
+    }
     let mut hooks: Vec<_> = r.hooks.iter().collect();
     hooks.sort_by(|a, b| b.1 .1.cmp(&a.1 .1).then(a.0.cmp(b.0)));
     o.push_str("\nhooks by time\n");
@@ -211,6 +325,7 @@ pub fn to_json(r: &Report) -> Value {
         "polls": r.polls,
         "tool_errors": r.tool_errors_total,
         "errors": r.errors,
+        "approval_patterns": r.approval_patterns,
         "tool_calls": r.tool_calls,
         "hooks": r.hooks.iter().map(|(k, (n, ms))| (k.clone(), json!({"count": n, "ms": ms}))).collect::<serde_json::Map<_, _>>(),
     })
@@ -225,6 +340,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let mut dir = default_dir();
     let mut since: Option<String> = None;
     let mut json_out = false;
+    let mut allow_out = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -237,11 +353,21 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 i += 1;
             }
             "--json" => json_out = true,
-            other => return (String::new(), format!("usage: kf bottlenecks [--since YYYY-MM-DD] [--dir DIR] [--json] (got {other})\n"), 2),
+            "--allowlist" => allow_out = true,
+            other => return (String::new(), format!("usage: kf bottlenecks [--since YYYY-MM-DD] [--dir DIR] [--json] [--allowlist] (got {other})\n"), 2),
         }
         i += 1;
     }
     let r = analyze_dir(&dir, since.as_deref());
+    if allow_out {
+        let (rules, covered, total) = allowlist(&r);
+        let body = json!({
+            "permissions": {"allow": rules},
+            "covered": covered,
+            "total": total,
+        });
+        return (format!("{body}\n"), String::new(), 0);
+    }
     if json_out {
         (format!("{}\n", to_json(&r)), String::new(), 0)
     } else {

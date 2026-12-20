@@ -68,3 +68,44 @@ fn renders_text_and_json() {
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(v["sessions"], 2);
 }
+
+#[test]
+fn pattern_keys_and_allowlist() {
+    use kf_bottlenecks::{allow_rule, allowlist, pattern_key, safe_pattern};
+    assert_eq!(pattern_key("cd /x && git status -sb"), "git status");
+    assert_eq!(pattern_key("git -C /x log"), "git -C");
+    assert_eq!(pattern_key("cargo test --workspace"), "cargo test");
+    assert_eq!(pattern_key("ls -la"), "ls");
+    assert_eq!(pattern_key("rm -rf /tmp/x; echo hi"), "rm");
+    assert!(safe_pattern("cargo test"));
+    assert!(!safe_pattern("rm"));
+    assert!(!safe_pattern("curl"));
+    assert_eq!(allow_rule("git status"), "Bash(git status:*)");
+    let mut r = kf_bottlenecks::Report::default();
+    r.approval_patterns.insert("git status".into(), 8);
+    r.approval_patterns.insert("rm".into(), 2);
+    let (rules, covered, total) = allowlist(&r);
+    assert_eq!(rules, vec!["Bash(git status:*)".to_string()]);
+    assert_eq!((covered, total), (8, 10));
+}
+
+#[test]
+fn approval_errors_are_tied_to_commands() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = concat!(
+        r#"{"type":"assistant","timestamp":"2026-12-15T10:00:00.000Z","message":{"content":[{"type":"tool_use","id":"a1","name":"Bash","input":{"command":"cd /w && git status && ls"}}]}}"#,
+        "\n",
+        r#"{"type":"user","timestamp":"2026-12-15T10:00:01.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"a1","is_error":true,"content":"This command requires approval"}]}}"#,
+        "\n",
+    );
+    fs::write(dir.path().join("a.jsonl"), body).unwrap();
+    let r = analyze_dir(dir.path(), None);
+    assert_eq!(r.approval_patterns["git status"], 1);
+    let (out, _, rc) = run(&[
+        "--dir".into(),
+        dir.path().display().to_string(),
+        "--allowlist".into(),
+    ]);
+    assert_eq!(rc, 0);
+    assert!(out.contains("Bash(git status:*)"));
+}

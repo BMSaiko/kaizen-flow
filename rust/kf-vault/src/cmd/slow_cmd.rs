@@ -31,6 +31,23 @@ pub fn normalize(command: &str) -> String {
     collapsed.chars().take(MAX_COMMAND_CHARS).collect()
 }
 
+pub fn is_poll(normalized: &str) -> bool {
+    let tokens: Vec<&str> = normalized
+        .split(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|' | '(' | ')'))
+        .filter(|t| !t.is_empty())
+        .collect();
+    let has = |word: &str| tokens.contains(&word);
+    if has("kf") && has("wait") {
+        return false;
+    }
+    if has("sleep") && (has("until") || has("while") || has("for")) {
+        return true;
+    }
+    has("until") && (has("gh") || has("test") || has("[") || has("[["))
+        || normalized.contains("gh pr checks")
+        || normalized.contains("gh run watch")
+}
+
 fn mask_token(token: &str) -> String {
     if let Some(eq) = token.find('=') {
         let name = &token[..eq];
@@ -126,6 +143,9 @@ pub fn evaluate(raw: &str, log: Option<&Path>, now_secs: u64) -> Result<Option<S
             let repeated = count_previous(path, &normalized) > 0;
             if repeated {
                 message.push_str("; repeated, propose script");
+            }
+            if is_poll(&normalized) {
+                message.push_str("; polling loop, use `kf wait <file|pid|pr|cmd> ...`");
             }
             let entry = json!({
                 "ts": iso_utc(now_secs),
@@ -250,6 +270,36 @@ mod tests {
     fn normalization_truncates() {
         let long = "x".repeat(1_000);
         assert_eq!(normalize(&long).chars().count(), MAX_COMMAND_CHARS);
+    }
+
+    #[test]
+    fn poll_detection() {
+        assert!(is_poll("until [ -f /tmp/x ]; do sleep N; done"));
+        assert!(is_poll("while true; do sleep N; done"));
+        assert!(is_poll("for i in 1 2 3; do gh pr checks N; sleep N; done"));
+        assert!(is_poll("gh pr checks N --watch"));
+        assert!(is_poll("gh run watch N"));
+        assert!(!is_poll("sleep N"));
+        assert!(!is_poll("cargo test"));
+        assert!(!is_poll("kf wait pr N"));
+        assert!(!is_poll("until kf wait file /tmp/x; do sleep N; done"));
+    }
+
+    #[test]
+    fn poll_gets_wait_suggestion() {
+        let log = temp_log("poll");
+        let out = evaluate(
+            &payload(100_000, "until [ -f /tmp/a ]; do sleep 5; done"),
+            Some(&log),
+            0,
+        )
+        .unwrap()
+        .unwrap();
+        assert!(out.contains("kf wait"));
+        let plain = evaluate(&payload(100_000, "cargo build"), Some(&log), 0)
+            .unwrap()
+            .unwrap();
+        assert!(!plain.contains("kf wait"));
     }
 
     #[test]
