@@ -352,6 +352,47 @@ fn worktrees(raiz: &Path, dias: i64) -> R<Res> {
     }
 }
 
+const INODE_LIMIT_PCT: u64 = 80;
+
+fn inode_usage_pct(path: &Path) -> Option<u64> {
+    let c = std::ffi::CString::new(path.to_str()?).ok()?;
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
+        return None;
+    }
+    let total = st.f_files as u64;
+    if total == 0 {
+        return None;
+    }
+    let used = total.saturating_sub(st.f_ffree as u64);
+    Some(used * 100 / total)
+}
+
+fn inodes_with(path: &Path, usage: Option<u64>, limit: u64) -> Res {
+    match usage {
+        None => res("inodes", "ok", "sem limite de inodes", vec![], 0),
+        Some(p) if p >= limit => res(
+            "inodes",
+            "aviso",
+            &format!("{} a {p}% dos inodes (limite {limit}%)", path.display()),
+            vec![format!("df -i {}", path.display())],
+            0,
+        ),
+        Some(p) => res(
+            "inodes",
+            "ok",
+            &format!("{} a {p}%", path.display()),
+            vec![],
+            0,
+        ),
+    }
+}
+
+fn inodes() -> R<Res> {
+    let tmp = std::env::temp_dir();
+    Ok(inodes_with(&tmp, inode_usage_pct(&tmp), INODE_LIMIT_PCT))
+}
+
 pub(super) fn verificar(raiz: &Path, dias: i64) -> Vec<Res> {
     let passo = |nome_fn: &str, r: R<Res>| match r {
         Ok(res) => res,
@@ -364,6 +405,7 @@ pub(super) fn verificar(raiz: &Path, dias: i64) -> Vec<Res> {
         passo("links", links(raiz)),
         passo("sps_parados", stopped_sps(raiz, dias)),
         passo("worktrees", worktrees(raiz, dias)),
+        passo("inodes", inodes()),
         passo("sem_teste", sem_teste(&sd)),
         passo("hooks_rc", hooks_rc(raiz)),
         passo("subprocess_direto", subprocess_direto(&sd)),
@@ -723,10 +765,26 @@ mod tests {
                 "links",
                 "sps",
                 "worktrees",
+                "inodes",
                 "sem-teste",
                 "hooks-rc",
                 "subprocess"
             ]
         );
+    }
+
+    #[test]
+    fn inodes_warns_at_threshold() {
+        let p = Path::new("/tmp");
+        assert_eq!(inodes_with(p, Some(79), 80).nivel, "ok");
+        assert_eq!(inodes_with(p, Some(80), 80).nivel, "aviso");
+        assert_eq!(inodes_with(p, Some(100), 80).nivel, "aviso");
+        assert_eq!(inodes_with(p, None, 80).nivel, "ok");
+    }
+
+    #[test]
+    fn inode_usage_reads_real_fs() {
+        let p = inode_usage_pct(Path::new("/"));
+        assert!(p.is_none_or(|v| v <= 100));
     }
 }
