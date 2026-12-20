@@ -20,7 +20,7 @@ Chamado pela fase 9 «Ship» do michi. Os testes são o contrato: o {{userName}}
 3. **Review**: `/auditar` e o ciclo (`kf auditar ciclo`) até APROVADO (ESCALAR = parar e perguntar). Cada correção volta ao passo 1.
 4. **PR**: se o ramo já tem PR (`gh pr view --json number`), reutilizar; senão `/pr-fase` (respeita `pr:` e a template). Base = `ramo_principal` do método.
 5. **Vigia e merge**: primeiro `kf ci-watch <nº> --repo <owner/repo>` (cancela e relança uma vez jobs presos, repete flakes de `flakes.toml`; rc 5 = falha real com job e log, rc 7 = infra presa; sem `ScheduleWakeup` nem `gh` à mão), depois `kf pr-fechar <nº> --repo <caminho-local>` (vigia com `kf pr-watch` e faz merge só com checks verdes e permissão do método; nunca `--admin`, nunca force). `--repo` tem semânticas diferentes: `ci-watch` quer `owner/repo`; `pr-fechar` lê o `kaizen.config.json` do caminho dado, logo tem de ser o checkout local (correr do cwd do repo com `--repo .`); com `owner/repo` sai rc 64 «projeto sem método worktree-pr».
-6. **Report** numa linha por desfecho:
+6. **Report** numa linha por desfecho; o URL do PR vai para `## Report` do SP (`kf sp-fechar` só fecha com esse PR merged; `kf ship-proof` audita os Done):
 
 | rc `pr-fechar` | Desfecho | Próximo passo |
 |---|---|---|

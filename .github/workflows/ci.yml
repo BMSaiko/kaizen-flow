@@ -137,3 +137,8 @@ jobs:
         run: rust/target/release/kf 1000x prove check --registry rust/kf-1000x/corpus/invariants.json --root rust
       - name: corpus diff
         run: rust/target/release/kf 1000x corpus diff --spec rust/kf-1000x/corpus/kf-spec.json --baseline rust/kf-1000x/corpus/kf-baseline.json --bin rust/target/release/kf
+      - name: ship proof (SPs Done com PR merged)
+        if: hashFiles('sps/**') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: rust/target/release/kf ship-proof --root sps

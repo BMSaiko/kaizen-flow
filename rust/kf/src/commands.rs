@@ -61,6 +61,7 @@ pub const COMMANDS: &[&str] = &[
     "quality",
     "quality-ratchet",
     "ship-testes-guard",
+    "ship-proof",
     "1000x",
     "auditar",
     "michi-checkpoint",

@@ -429,6 +429,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("ship-proof") => {
+            let (out, err, rc) = kf_orq::ship_proof::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("ship-testes-guard") => {
             let (out, err, rc) = kf_quality::ship_tests_guard::run(&args[1..]);
             print!("{out}");

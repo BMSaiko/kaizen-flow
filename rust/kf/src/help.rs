@@ -63,6 +63,7 @@ pub const TABLE: &[Entry] = &[
     e("auditar", "quality", "Read-only audit of an SP, PR or vault area", "kf auditar [--repo R] [--modo rapido|normal|total] [--base REF] [--sp SP.md] [--no-baseline | --baseline F] [--criar-sps --project P [--prefixo S]] [--relatorio F]"),
     e("quality", "quality", "Run the quality checks of the repo", "kf quality [--repo DIR] [--base REF] [--diff] [--quiet]"),
     e("quality-ratchet", "quality", "Ratchet the quality baseline so it only improves", "kf quality-ratchet [--repo DIR] [--atualizar] [--strict]"),
+    e("ship-proof", "quality", "Fail when a Done SP of a code repo has no merged PR in its Report", "kf ship-proof [--root DIR]"),
     e("ship-testes-guard", "quality", "Fail when the owner's tests were weakened in a diff", "kf ship-testes-guard [--repo DIR]"),
     e("gate", "quality", "Run the full repo gate", "kf gate --full [--repo DIR]"),
     e("test", "quality", "Run the test suites of the repo", "kf test [ARGS]"),

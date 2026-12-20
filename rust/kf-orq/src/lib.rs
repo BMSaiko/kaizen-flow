@@ -14,6 +14,7 @@ pub mod pr_watch;
 pub mod proc;
 pub mod release;
 pub mod self_update;
+pub mod ship_proof;
 pub mod sp_close;
 pub mod sp_move;
 pub mod sp_progress;

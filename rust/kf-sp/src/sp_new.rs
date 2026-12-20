@@ -1201,6 +1201,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         }
     }
     err.push_str(&format!(
+        "merge: {} (destino {})\n",
+        n.auth.merge.as_deref().unwrap_or("nunca"),
+        c.project
+    ));
+    err.push_str(&format!(
         "modelo sp-autor (painel kf sp-autor que preenche o SP): {}\n",
         sp_author_model(&repo)
     ));
@@ -1208,6 +1213,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 }
 
 pub const PERMISSOES: [&str; 4] = ["commit", "push", "pr", "merge"];
+
+pub fn merge_default(project: &str) -> Option<&'static str> {
+    match project {
+        "kaizen-flow" | "kaizenflow" => Some("auto"),
+        "atlas" | "foodlister" => Some("nunca"),
+        _ => None,
+    }
+}
 
 pub fn permissions_for_auth(selecao: &str) -> Res<Auth> {
     let itens: std::collections::BTreeSet<String> = selecao
@@ -1273,6 +1286,11 @@ pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
     for (k, v) in explicit {
         if let Some(v) = v {
             out.insert(k, v.clone());
+        }
+    }
+    if auth.merge.is_none() {
+        if let Some(d) = merge_default(project) {
+            out.insert("merge", d.into());
         }
     }
     let has = |a: &Option<String>| a.is_some();
