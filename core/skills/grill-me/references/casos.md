@@ -25,6 +25,15 @@ Regra prática: `grep -ri` > 100 hits e < 50 ficheiros ativos → parar e pergun
 
 Não propor affordances **novas** (modais, auto-popups, wizards) que o user não pediu. Se um campo ou fluxo existente cobre o caso (Atlas: `description` já é textarea injetada no prompt; o modal de reject já tem a textarea de refine), apontá-lo e usá-lo; se falta uma feature, a ausência é a resposta. Exceção: pedido explícito → construir pequeno sobre o helper `openModal`, nunca um framework novo.
 
+## Contestação de critérios de sucesso
+
+Por ronda, uma só pergunta de contestação, sobre um critério de sucesso ou limite: «quem é o dono e porquê? e se não existisse?». Critério sem dono nem porquê = propor apagar; com porquê, fica e o porquê vai para `## Decisões`.
+
+- Exemplo: critério sem dono («relatório semanal em PDF»); «e se não existisse?» → ninguém dá pela falta; apagado do SP.
+- Exemplo: critério «CI verde» com dono (o BMS) e porquê (merge só com verde); mantido.
+- Pitfall: contestar todos os critérios numa só ronda (rajada); fazer 1 por ronda, o que mais desbloqueia.
+- `skip grill`: não contestar; o critério por contestar vai para `Assunções`.
+
 ## Pitfalls
 
 1. **Plano vazio = bloqueio imediato.** Sem decisão real, não gastar um turno a inferir nem inventar perguntas.
