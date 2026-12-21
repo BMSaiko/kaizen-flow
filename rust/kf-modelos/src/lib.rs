@@ -343,6 +343,78 @@ pub fn resolve(data: &Value, modelo: &str) -> (String, Option<String>) {
     )
 }
 
+/// Papel -> comando de arranque por harness, seguindo a cadeia (model + fallback);
+/// sem config, sem papel ou sem entrada no mapa -> `sessao` com aviso (rc 0).
+pub fn resolve_papel(
+    data: Option<&Value>,
+    papel: &str,
+    harness: Option<&str>,
+) -> Res<(String, Option<String>)> {
+    let Some(data) = data else {
+        return Ok((
+            "sessao".into(),
+            Some(format!(
+                "aviso: papel '{papel}' sem modelos.json; a usar o modelo da sessao"
+            )),
+        ));
+    };
+    let p = match papeis(data).get(papel).filter(|p| p.is_object()) {
+        Some(p) => p,
+        None => {
+            return Ok((
+                "sessao".into(),
+                Some(format!(
+                    "aviso: papel '{papel}' desconhecido; a usar o modelo da sessao"
+                )),
+            ))
+        }
+    };
+    let mut cadeia = vec![str_de(p.get("model")).unwrap_or("")];
+    cadeia.extend(lista(p.get("fallback")));
+    let modelos = data.get("modelos").and_then(Value::as_object);
+    for m in cadeia.iter().filter(|m| !m.is_empty()) {
+        let Some(entry) = modelos
+            .and_then(|mm| mm.get(&**m))
+            .filter(|e| e.is_object())
+        else {
+            continue;
+        };
+        let eh = str_de(entry.get("harness"));
+        if let Some(h) = harness {
+            if eh != Some(h) {
+                continue;
+            }
+        }
+        let model: &str = str_de(entry.get("model")).unwrap_or(m);
+        let cmd = match eh {
+            Some("claude") => {
+                let effort = str_de(p.get("effort")).unwrap_or("low");
+                format!("claude --model {model} --effort {effort}")
+            }
+            Some("pi") => {
+                let provider = str_de(entry.get("provider")).unwrap_or("");
+                let model = if provider == "basalt" {
+                    local_alias(data, model)
+                } else {
+                    model.to_string()
+                };
+                format!("pi --provider {provider} --model {model}")
+            }
+            _ => continue,
+        };
+        return Ok((cmd, None));
+    }
+    let motivo = match harness {
+        Some(h) => format!(
+            "aviso: papel '{papel}' sem modelo para o harness '{h}'; a usar o modelo da sessao"
+        ),
+        None => format!(
+            "aviso: papel '{papel}' sem entrada no mapa de modelos; a usar o modelo da sessao"
+        ),
+    };
+    Ok(("sessao".into(), Some(motivo)))
+}
+
 fn eol_de(raw: &[u8]) -> &'static [u8] {
     if raw.windows(2).any(|w| w == b"\r\n") {
         b"\r\n"
@@ -1161,6 +1233,17 @@ fn cli_resolve_model(data: &Value, rest: &[String]) -> Res<(String, String, i32)
     Ok((out, err, 0))
 }
 
+fn cli_resolve(data: &Value, rest: &[String]) -> Res<(String, String, i32)> {
+    let papel = posicao(rest, 0).ok_or("falta o argumento: papel".to_string())?;
+    let harness = opcao_valor(rest, "--harness");
+    let (cmd, aviso) = resolve_papel(Some(data), papel, harness)?;
+    let mut err = String::new();
+    if let Some(a) = aviso {
+        err.push_str(&format!("{a}\n"));
+    }
+    Ok((format!("{cmd}\n"), err, 0))
+}
+
 fn cli_set(_data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
     let effort = opcao_valor(rest, "--effort");
     let sem_effort: Vec<String> = rest
@@ -1362,7 +1445,16 @@ fn run_cli(args: &[String]) -> (String, String, i32) {
     });
     let data = match load(&cfg) {
         Ok(d) => d,
-        Err(e) => return (String::new(), format!("{e}\n"), 2),
+        Err(e) => {
+            if cmd == "resolve" {
+                return (
+                    "sessao\n".into(),
+                    format!("aviso: {e}; a usar o modelo da sessao\n"),
+                    0,
+                );
+            }
+            return (String::new(), format!("{e}\n"), 2);
+        }
     };
     let mut avisos_err = String::new();
     for a in notice_ids(&data) {
@@ -1375,6 +1467,7 @@ fn run_cli(args: &[String]) -> (String, String, i32) {
         "michi" => cli_michi(&data, rest),
         "args" => cli_args_cmd(&data, rest),
         "resolve-model" => cli_resolve_model(&data, rest),
+        "resolve" => cli_resolve(&data, rest),
         "set" => cli_set(&data, &cfg, rest),
         "sync" => cli_sync(&cfg, rest),
         "local" => cli_local(&data, &cfg, rest),
@@ -1704,5 +1797,86 @@ mod tests {
             .as_str()
             .unwrap()
             .starts_with("papel desconhecido: nada"));
+    }
+
+    fn cfg_neutro() -> Value {
+        json!({
+          "papeis": {
+            "michi-exec": {"model": "m1", "effort": "low", "fallback": ["m2"]},
+            "revisor": {"model": "r1"}
+          },
+          "modelos": {
+            "m2": {"harness": "claude", "model": "claude-x-5-5", "effort": "low"},
+            "r1": {"harness": "pi", "provider": "basalt", "model": "kf-medio"}
+          },
+          "locais": {"ativo": "k", "perfis": {"k": {"kf-medio": "alias-medio"}}}
+        })
+    }
+
+    #[test]
+    fn resolve_papel_cadeia_e_harness() {
+        let d = cfg_neutro();
+        let (cmd, av) = resolve_papel(Some(&d), "michi-exec", Some("claude")).unwrap();
+        assert_eq!(cmd, "claude --model claude-x-5-5 --effort low");
+        assert!(av.is_none());
+        let (cmd, _) = resolve_papel(Some(&d), "michi-exec", None).unwrap();
+        assert_eq!(cmd, "claude --model claude-x-5-5 --effort low");
+    }
+
+    #[test]
+    fn resolve_papel_pi_com_alias_local() {
+        let d = cfg_neutro();
+        let (cmd, av) = resolve_papel(Some(&d), "revisor", Some("pi")).unwrap();
+        assert_eq!(cmd, "pi --provider basalt --model alias-medio");
+        assert!(av.is_none());
+    }
+
+    #[test]
+    fn resolve_papel_sem_mapa_devolve_sessao() {
+        let d = cfg_neutro();
+        let (cmd, av) = resolve_papel(Some(&d), "michi-exec", Some("pi")).unwrap();
+        assert_eq!(cmd, "sessao");
+        assert!(av.unwrap().contains("harness 'pi'"));
+        let (cmd, av) = resolve_papel(None, "michi-exec", None).unwrap();
+        assert_eq!(cmd, "sessao");
+        assert!(av.is_some());
+        let (cmd, av) = resolve_papel(Some(&d), "desconhecido", None).unwrap();
+        assert_eq!(cmd, "sessao");
+        assert!(av.unwrap().contains("desconhecido"));
+    }
+
+    #[test]
+    fn resolve_cli_sem_config_devolve_sessao_rc0() {
+        let d = tmp("resolve-cli");
+        std::fs::create_dir_all(&d).unwrap();
+        let cfg = d.join("vazio.json");
+        let (out, err, rc) = run(&[
+            "resolve".into(),
+            "michi-exec".into(),
+            "--config".into(),
+            cfg.display().to_string(),
+        ]);
+        assert_eq!(rc, 0);
+        assert_eq!(out.trim(), "sessao");
+        assert!(err.contains("aviso"));
+    }
+
+    #[test]
+    fn resolve_cli_com_config_imprime_comando() {
+        let d = tmp("resolve-cli-ok");
+        std::fs::create_dir_all(&d).unwrap();
+        let cfg = d.join("c.json");
+        std::fs::write(&cfg, cfg_neutro().to_string()).unwrap();
+        let (out, err, rc) = run(&[
+            "resolve".into(),
+            "revisor".into(),
+            "--harness".into(),
+            "pi".into(),
+            "--config".into(),
+            cfg.display().to_string(),
+        ]);
+        assert_eq!(rc, 0);
+        assert_eq!(out.trim(), "pi --provider basalt --model alias-medio");
+        assert!(err.is_empty());
     }
 }
