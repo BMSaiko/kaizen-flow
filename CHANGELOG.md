@@ -5,6 +5,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed
+- `kf guard`: `gh pr merge` checks the CI of the PR and repo named in the command (number, URL or branch, `-R/--repo`, `cd`, simple variables) instead of the current branch of the session's project, accepts `NEUTRAL` checks, and blocks when the directory cannot be resolved. `kf-guard.log` records why a command was blocked (`existing-block:<code>`), in enforce mode too. `indirect-read` ignores literal backticks and `$` in single quotes, quoted text in heredocs, comments and plain arithmetic `$((...))`.
+
 ### Changed
 - `kf context-guard`: default limit 115K -> 300K (warning at 285K), since the current models have a 1M window; with an active loop the ceiling stays at 115K. `KF_CONTEXT_LIMIT`/`CLAUDE_CONTEXT_LIMIT` still override it. Removed the forced handoff when `/michi` starts at 40K or more, together with `CLAUDE_MICHI_START_LIMIT`.
 - `kf sp-fechar` (SP `kaizenflow-gates-do-repo-abordado-2026-12-15`): an SP without `gates:` derives them from the repo it targets (`detect_gates`), relative gate `cwd` values resolve against that repo, and Rust workspaces get `cargo test`/`cargo clippy --manifest-path rust/Cargo.toml` (or the root manifest); no vault gates run for a code-repo SP. Tests in `kf-sp` (`sp_gates`) and `kf-orq/tests/sp_close.rs`.
