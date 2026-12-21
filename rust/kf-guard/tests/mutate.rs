@@ -157,3 +157,21 @@ fn enumerate_and_apply_round_trip() {
     assert!(out.contains("b - c"));
     assert!(out.ends_with('\n'));
 }
+
+#[test]
+fn concurrent_mutations_do_not_share_a_temp_copy() {
+    let handles: Vec<_> = (0..4)
+        .map(|_| {
+            std::thread::spawn(|| {
+                let d = fixture();
+                let files = vec!["calc.sh".to_string()];
+                let gates = vec![gate("sh calc.sh 2 3 | grep -qx 5")];
+                let report = mutate(d.path(), &gates, &files, Duration::from_secs(60), 10).unwrap();
+                (report.survivors().len(), report.kills_of(0))
+            })
+        })
+        .collect();
+    let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    assert!(results.iter().all(|r| *r == results[0]), "{results:?}");
+    assert!(results[0].1 > 0, "{results:?}");
+}
