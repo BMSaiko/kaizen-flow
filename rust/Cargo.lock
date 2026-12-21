@@ -650,8 +650,10 @@ dependencies = [
 name = "kf-guard"
 version = "0.4.0"
 dependencies = [
+ "glob",
  "kf-config",
  "kf-core",
+ "kf-sp",
  "kf-test",
  "regex",
  "serde",
@@ -712,6 +714,7 @@ dependencies = [
  "kf-disco",
  "kf-doc",
  "kf-engine",
+ "kf-guard",
  "kf-ligados",
  "kf-link",
  "kf-sp",

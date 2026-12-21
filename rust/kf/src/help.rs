@@ -69,7 +69,7 @@ pub const TABLE: &[Entry] = &[
     e("quality-ratchet", "quality", "Ratchet the quality baseline so it only improves", "kf quality-ratchet [--repo DIR] [--atualizar] [--strict]"),
     e("ship-proof", "quality", "Fail when a Done SP of a code repo has no merged PR in its Report", "kf ship-proof [--root DIR]"),
     e("ship-testes-guard", "quality", "Fail when the owner's tests were weakened in a diff", "kf ship-testes-guard [--repo DIR]"),
-    e("gate", "quality", "Run the full repo gate", "kf gate --full [--repo DIR]"),
+    e("gate", "quality", "Run the full repo gate or mutation-check an SP's gates", "kf gate --full [--repo DIR] | kf gate --mutate SP [--budget S] [--max-mutants N] [--json]"),
     e("test", "quality", "Run the test suites of the repo", "kf test [ARGS]"),
     e("parity", "quality", "Check CLAUDE and AGENTS parity", "kf parity"),
     e("context-budget", "vault", "Check the startup context size against the 15 KB limit", "kf context-budget [--hook]"),

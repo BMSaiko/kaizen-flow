@@ -117,3 +117,7 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 ## Gates de design (`ui: sim`)
 
 `core/scripts/test_ds_gates.py` cobre `ds-lint` (literal detetado, token aceite, ignorados) e `ds-verify` com um browser falso injetado (`runner`): baselines, diff acima do limiar, violações axe, rc 3 sem browser, relatório e registo no SP. Nenhum teste precisa de Playwright nem de rede.
+
+## Mutation check dos gates de um SP
+
+`kf gate --mutate <sp|ficheiro.md> [--repo DIR] [--budget S] [--max-mutants N] [--json]` valida os `gates:` do SP: copia a árvore de trabalho para um diretório temporário (o checkout nunca é tocado), exige baseline verde, aplica mutações textuais (`==`/`!=`, `<`/`>=`, `+`/`-`, `&&`/`||`, `true`/`false`) só aos ficheiros do `escopo:` do SP e corre os gates em cada mutante. Mutante que sobrevive a todos os gates = gate fraco (rc 2). Sem `escopo:` recusa (rc 1); baseline vermelho ou falha do próprio mutator é erro (rc 1), nunca «gate bom». O orçamento (`--budget`, 600 s por defeito) e `--max-mutants` (40) dão resultado parcial explícito. O resultado fica em `~/.local/share/kaizen-flow/mutate/<slug>.json`; `kf sp-fechar` recusa fechar um SP com marcador fraco (a não ser com `--sem-prova`) até uma nova corrida passar.
