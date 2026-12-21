@@ -2,9 +2,9 @@
 
 Thanks for helping. The rules are short:
 
-- Node stdlib only; no heavy dependencies, no telemetry.
-- Run the tests before opening a PR: `npm test` (runs `tests/*.test.js` with `node --test` via `kf-testrun`) and `cargo test --manifest-path rust/Cargo.toml`.
-- Run `kaizen audit` — it must report nothing. The public repo must not contain personal names, local paths or private notes.
+- Rust only; no heavy dependencies, no telemetry.
+- Run the tests before opening a PR: `cargo test --manifest-path rust/Cargo.toml`.
+- Run `kf privacy-audit .` — it must report nothing. The public repo must not contain personal names, local paths or private notes.
 - Never commit transcripts, secrets or `.env` files. Usage reports hold metrics only, never conversation content.
 - Every `kf` subcommand must answer `--help` and `-h` (rc 0, no side effects): add an entry to `rust/kf/src/help.rs` with every new command; `cargo test -p kf` fails otherwise.
 - Commit messages: conventional (`feat`, `fix`, `docs`, `chore`), subject up to 72 characters.
@@ -15,11 +15,11 @@ Thanks for helping. The rules are short:
 git clone https://github.com/BMSaiko/kaizen-flow.git
 cd kaizen-flow
 cargo build --manifest-path rust/Cargo.toml
-npm test
-node bin/kaizen.js audit .
+cargo test --manifest-path rust/Cargo.toml
+rust/target/debug/kf privacy-audit .
 ```
 
-Requires Node 18+ and Rust (for the `kf` binary and `cargo test`). Use a branch per change (`feat/<slug>`, `fix/<slug>`) and open the PR against `main`; the PR template asks for done, decisions, not done and proof.
+Requires Rust (stable). Use a branch per change (`feat/<slug>`, `fix/<slug>`) and open the PR against `main`; the PR template asks for done, decisions, not done and proof.
 
 ## Development method
 
@@ -44,7 +44,7 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 ### Maintainer flow
 
 1. Edit the piece in `core/` (skills, commands, scripts).
-2. `npm test` and `kaizen audit .`.
+2. `cargo test` and `kf privacy-audit .`.
 3. `git pull` in `~/.kaizen-flow` after merging.
 4. Write a `COMMIT_*.md` and wait for the maintainer's confirmation before committing. Nothing here commits or pushes on its own; push only on explicit request.
 
@@ -52,11 +52,11 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 
 1. `kf release plan` shows the version and the CHANGELOG entry (read-only).
 2. `kf release prepare` opens the release PR with the gate proof; merge it only with CI green (`kf pr-fechar`).
-3. `kf release publish --confirmo` (the maintainer, never an agent) tags and pushes `vX.Y.Z`; the `publish.yml` workflow publishes with provenance.
+3. `kf release publish --confirmo` (the maintainer, never an agent) tags and pushes `vX.Y.Z`; the `release.yml` workflow creates the GitHub release.
 
 ## Code layout
 
-- `bin/kaizen.js` only routes; each command lives in `bin/commands/<name>.js` (`audit`, `demo`, `doctor`, `ds`, `erros`, `init`, `status`, `term`); the rest goes to the `kf` binary.
+- Every command lives in the `kf` binary (`rust/kf`); `init`, `doctor`, `status`, `demo` and `privacy-audit` are in the `kf-install` crate.
 - `core/scripts/` is zero `.py` (python-zero): everything lives in the Rust crates under `rust/`; frontmatter, `relocate` and the SP reads live in the `kf engine` CLI. No module is above 300 lines.
 - Dead imports and exports were removed; public behaviour (CLI, commands, skills) is unchanged.
 - Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): edit the SVG files directly (the old generator `build-diagrams.py` was removed).
@@ -68,7 +68,6 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 | files | 38 | 52 |
 | lines | 9722 | 10206 |
 | `sp-handoff.py` | 549 | 162 |
-| `bin/kaizen.js` | 268 | 37 |
 
 Lines grew because the monoliths became small modules and new tests went in; the gain is in module size and shared helpers, not total lines.
 

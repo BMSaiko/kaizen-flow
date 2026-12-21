@@ -53,7 +53,10 @@ pub fn run_status(args: &[String]) -> Out {
             &format!("{} has no kaizen installed", dest.display()),
             "status lists the SPs of the project where `kf init` ran",
             "nothing changed",
-            &format!("`kf init {}` installs kaizen there", args.first().map(String::as_str).unwrap_or(".")),
+            &format!(
+                "`kf init {}` installs kaizen there",
+                args.first().map(String::as_str).unwrap_or(".")
+            ),
         )
         .unwrap_or_default();
         return (String::new(), format!("{msg}\n"), 1);

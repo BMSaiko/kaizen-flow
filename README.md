@@ -11,12 +11,11 @@
 <p align="center">
   <a href="https://github.com/BMSaiko/kaizen-flow/actions/workflows/ci.yml"><img src="https://github.com/BMSaiko/kaizen-flow/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D18-339933.svg" alt="Node >= 18">
-  <a href="https://www.npmjs.com/package/kaizen-flow"><img src="https://img.shields.io/npm/v/kaizen-flow.svg" alt="npm version"></a>
+  <img src="https://img.shields.io/badge/rust-stable-orange.svg" alt="Rust stable">
 </p>
 
 ```bash
-npx kaizen-flow --help      # or: npm i -g kaizen-flow && kaizen --help
+kf --help
 ```
 
 A small workflow for working with coding agents:
@@ -26,16 +25,16 @@ A small workflow for working with coding agents:
 - **Kaizen**: every cycle ends with a reflect step, so the workflow gets cheaper and sharper each time.
 - **Usage analysis**: tokens and API-equivalent cost per day, session, model and 5 h window, from your local transcripts (metrics only, never conversation content).
 
-Neutral tools and `kf` commands that any agent or human can call. Node stdlib only; no telemetry.
+Neutral tools and `kf` commands that any agent or human can call. Single Rust binary (`kf`); no telemetry.
 
 ## Quickstart
 
-Requirements: Node >= 18.
+Requirements: Rust (stable).
 
 ```sh
-git clone https://github.com/BMSaiko/kaizen-flow && cd kaizen-flow && npm link
+git clone https://github.com/BMSaiko/kaizen-flow && cd kaizen-flow && cargo install --path rust/kf
 cd your-project
-kaizen init                                                             # create the SP, DR and DP folders
+kf init                                                                 # create the SP, DR and DP folders
 kf sp-new --project _default --slug login --priority P2   # write a story
 kaizen usage --days 30                                                  # what it cost
 ```
@@ -103,13 +102,13 @@ Caveat: this is one user's data with no controlled baseline (same tasks without 
 
 ## Install
 
-Requirements: Node >= 18.
+Requirements: Rust (stable).
 
 ```sh
-git clone <this repo> && cd kaizen-flow && npm link   # or: npx kaizen-flow ... once published
+git clone <this repo> && cd kaizen-flow && cargo install --path rust/kf
 cd your-project
-kaizen init     # creates the SP, DR and DP folders
-kaizen doctor   # exits non-zero if something is missing
+kf init         # creates the SP, DR and DP folders
+kf doctor       # exits non-zero if something is missing
 ```
 
 `init` never overwrites existing files: anything already there is kept and reported.
@@ -124,7 +123,7 @@ kaizen doctor   # exits non-zero if something is missing
 | [Term keys](docs/term.md) | Optional WezTerm shortcuts for `kaizen term` (menu and F2 table) |
 | [Commands](docs/commands.md) | every `kaizen` command, option and workflow script |
 | [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/auditar`, `/pr-fase`, `/kf-ship` and the michi cycle |
-| [Tests](docs/testes.md) | `npm test`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |
+| [Tests](docs/testes.md) | `cargo test`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |
 | [Usage and cost](docs/usage-and-cost.md) | transcripts read, prices file, reports |
 | [Config](docs/config.md) | `kaizen.config.json`, `kaizen-hooks.json` and project folders |
 | [Handoff](docs/handoff.md) | fresh-context handoff, parallel panes, backends, CLI vs desktop app |
@@ -136,4 +135,4 @@ kaizen doctor   # exits non-zero if something is missing
 
 ## Contributing and license
 
-Contributions are welcome: read [CONTRIBUTING](CONTRIBUTING.md) first (tests with `npm test`, `kaizen audit` clean, conventional commits). Released under the MIT license, see [LICENSE](LICENSE). `core/` is the source of truth for skills, commands and scripts: edit them here (the maintainer installs them from a clone, symlinked into `~/.claude` and `~/.pi`).
+Contributions are welcome: read [CONTRIBUTING](CONTRIBUTING.md) first (tests with `cargo test`, `kf privacy-audit` clean, conventional commits). Released under the MIT license, see [LICENSE](LICENSE). `core/` is the source of truth for skills, commands and scripts: edit them here (the maintainer installs them from a clone, symlinked into `~/.claude` and `~/.pi`).

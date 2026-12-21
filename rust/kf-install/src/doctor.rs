@@ -7,7 +7,10 @@ fn problems(dest: &Path) -> Vec<String> {
     if root.exists() {
         vec![]
     } else {
-        vec![format!("missing: {}", root.strip_prefix(dest).unwrap_or(&root).display())]
+        vec![format!(
+            "missing: {}",
+            root.strip_prefix(dest).unwrap_or(&root).display()
+        )]
     }
 }
 
@@ -20,7 +23,9 @@ fn collect(d: &Path, out: &mut Vec<PathBuf>) {
         } else {
             let name = e.file_name().to_string_lossy().into_owned();
             let norm = p.to_string_lossy().replace('\\', "/");
-            let in_state = ["/sp/TODO/", "/sp/Doing/", "/sp/Done/"].iter().any(|s| norm.contains(s));
+            let in_state = ["/sp/TODO/", "/sp/Doing/", "/sp/Done/"]
+                .iter()
+                .any(|s| norm.contains(s));
             if name.ends_with(".md") && in_state && !name.starts_with('_') {
                 out.push(p);
             }
@@ -61,7 +66,10 @@ pub fn run(args: &[String]) -> Out {
     }
     let mut probs = problems(&dest);
     if !probs.is_empty() && fix {
-        out += &format!("doctor --fix: restoring {} problem(s) (nothing existing is overwritten)\n", probs.len());
+        out += &format!(
+            "doctor --fix: restoring {} problem(s) (nothing existing is overwritten)\n",
+            probs.len()
+        );
         let _ = install(&dest, None);
         probs = problems(&dest);
     }
@@ -70,12 +78,20 @@ pub fn run(args: &[String]) -> Out {
         if probs.len() > 5 {
             list += &format!(" (+{})", probs.len() - 5);
         }
-        let next = if fix { "review the pieces above by hand".to_string() } else { format!("`kf doctor {shown} --fix` restores the missing ones") };
+        let next = if fix {
+            "review the pieces above by hand".to_string()
+        } else {
+            format!("`kf doctor {shown} --fix` restores the missing ones")
+        };
         let m = kf_sp::kf_errors::erro(
             "EC-047",
             &format!("{} kaizen piece(s) missing: {list}", probs.len()),
             "partial, deleted or older install",
-            if fix { "--fix restored what it could; nothing existing was overwritten" } else { "nothing changed" },
+            if fix {
+                "--fix restored what it could; nothing existing was overwritten"
+            } else {
+                "nothing changed"
+            },
             &next,
         )
         .unwrap_or_default();
@@ -85,7 +101,11 @@ pub fn run(args: &[String]) -> Out {
     let mut sps = Vec::new();
     collect(&sp_root_of(&dest), &mut sps);
     if !sps.is_empty() {
-        let st = std::process::Command::new(self_exe()).arg("sp-validate").args(&sps).current_dir(&dest).status();
+        let st = std::process::Command::new(self_exe())
+            .arg("sp-validate")
+            .args(&sps)
+            .current_dir(&dest)
+            .status();
         match st {
             Ok(s) if s.success() => {}
             _ => rc = 1,
@@ -93,7 +113,11 @@ pub fn run(args: &[String]) -> Out {
     }
     let (mode, be) = backend();
     out += &format!("handoff: {mode} ({be})\n");
-    out += &if rc == 0 { format!("doctor: ok ({} SPs)\n", sps.len()) } else { "doctor: problems\n".to_string() };
+    out += &if rc == 0 {
+        format!("doctor: ok ({} SPs)\n", sps.len())
+    } else {
+        "doctor: problems\n".to_string()
+    };
     (out, err, rc)
 }
 
@@ -124,7 +148,9 @@ mod tests {
         let (out, _, rc) = run(&s(&[p, "--fix"]));
         assert_eq!(rc, 0);
         assert!(out.contains("doctor: ok (0 SPs)"));
-        let marker = d.path().join("knowledge/projects/kaizen/_default/sp/TODO/_keep.md");
+        let marker = d
+            .path()
+            .join("knowledge/projects/kaizen/_default/sp/TODO/_keep.md");
         std::fs::write(&marker, "mine").unwrap();
         let (_, _, rc) = run(&s(&[p, "--fix"]));
         assert_eq!(rc, 0);

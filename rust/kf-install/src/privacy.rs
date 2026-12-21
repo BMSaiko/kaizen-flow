@@ -54,7 +54,13 @@ fn patterns() -> Vec<(&'static str, Regex)> {
     .collect()
 }
 
-fn walk(root: &Path, dir: &Path, pats: &[(&'static str, Regex)], toml_table: &Regex, hits: &mut Vec<Hit>) {
+fn walk(
+    root: &Path,
+    dir: &Path,
+    pats: &[(&'static str, Regex)],
+    toml_table: &Regex,
+    hits: &mut Vec<Hit>,
+) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     let mut entries: Vec<_> = rd.flatten().collect();
     entries.sort_by_key(|e| e.file_name());
@@ -70,7 +76,11 @@ fn walk(root: &Path, dir: &Path, pats: &[(&'static str, Regex)], toml_table: &Re
             }
             continue;
         }
-        let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+        let rel = p
+            .strip_prefix(root)
+            .unwrap_or(&p)
+            .to_string_lossy()
+            .replace('\\', "/");
         if SKIP_FILES.contains(&rel.as_str()) {
             continue;
         }
@@ -83,7 +93,11 @@ fn walk(root: &Path, dir: &Path, pats: &[(&'static str, Regex)], toml_table: &Re
             let table = rel.ends_with(".toml") && toml_table.is_match(line);
             for (n, re) in pats {
                 if !(table && *n == "wikilink") && re.is_match(line) {
-                    hits.push(Hit { file: rel.clone(), line: i + 1, pattern: n });
+                    hits.push(Hit {
+                        file: rel.clone(),
+                        line: i + 1,
+                        pattern: n,
+                    });
                 }
             }
         }
@@ -123,7 +137,10 @@ mod tests {
     }
 
     fn names(d: &tempfile::TempDir) -> Vec<String> {
-        audit(d.path()).into_iter().map(|h| format!("{}:{}:{}", h.file, h.line, h.pattern)).collect()
+        audit(d.path())
+            .into_iter()
+            .map(|h| format!("{}:{}:{}", h.file, h.line, h.pattern))
+            .collect()
     }
 
     #[test]
@@ -140,7 +157,13 @@ mod tests {
         let tok = format!("ghp_{}", "a".repeat(24));
         let d = dir_with(&[
             ("a.md", "ok\nBRUNO\nHeimdall\n"),
-            ("b.md", &format!("C:\\Users\\x\n[[note]]\nverbose-guard\nme@example.com\n{tok}\n{}\n", ["-----BEGIN", "RSA PRIVATE KEY-----"].join(" "))),
+            (
+                "b.md",
+                &format!(
+                    "C:\\Users\\x\n[[note]]\nverbose-guard\nme@example.com\n{tok}\n{}\n",
+                    ["-----BEGIN", "RSA PRIVATE KEY-----"].join(" ")
+                ),
+            ),
         ]);
         assert_eq!(
             names(&d),

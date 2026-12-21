@@ -23,7 +23,11 @@ fn save(dest: &Path, cfg: &Map<String, Value>) {
 }
 
 pub fn detect_test_cmd(dest: &Path) -> Option<&'static str> {
-    let read = |f: &str| fs::read_to_string(dest.join(f)).ok().map(|t| t.trim_start_matches('\u{feff}').to_string());
+    let read = |f: &str| {
+        fs::read_to_string(dest.join(f))
+            .ok()
+            .map(|t| t.trim_start_matches('\u{feff}').to_string())
+    };
     if let Some(pkg) = read("package.json") {
         if let Ok(v) = serde_json::from_str::<Value>(&pkg) {
             if let Some(t) = v.pointer("/scripts/test").and_then(Value::as_str) {
@@ -37,7 +41,10 @@ pub fn detect_test_cmd(dest: &Path) -> Option<&'static str> {
         return Some("pytest");
     }
     if let Some(p) = read("pyproject.toml") {
-        if p.lines().any(|l| l.trim_start_matches([' ', '\t']).starts_with("[tool.pytest")) {
+        if p.lines().any(|l| {
+            l.trim_start_matches([' ', '\t'])
+                .starts_with("[tool.pytest")
+        }) {
             return Some("pytest");
         }
     }
@@ -57,7 +64,11 @@ fn write_test_cmd(dest: &Path) -> Option<&'static str> {
         Some(Value::Object(m)) => m.clone(),
         Some(_) => return None,
     };
-    if cur.get("cmd").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()) {
+    if cur
+        .get("cmd")
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.trim().is_empty())
+    {
         return None;
     }
     let cmd = detect_test_cmd(dest)?;
@@ -68,7 +79,9 @@ fn write_test_cmd(dest: &Path) -> Option<&'static str> {
 }
 
 fn write_method(dest: &Path, method: &str) -> bool {
-    let Some(mut cfg) = read_cfg(dest) else { return false };
+    let Some(mut cfg) = read_cfg(dest) else {
+        return false;
+    };
     let mut cur = match cfg.get("desenvolvimento") {
         None => Map::new(),
         Some(Value::Object(m)) => m.clone(),
@@ -97,7 +110,8 @@ pub fn install(dest: &Path, method: Option<&str>) -> Result<String, String> {
     let docs = docs_root_of(dest).unwrap_or_else(|| sp.clone());
     for (kind, root) in [("sp", &sp), ("dr", &docs), ("dp", &docs)] {
         for s in ["TODO", "Doing", "Done"] {
-            fs::create_dir_all(root.join("_default").join(kind).join(s)).map_err(|e| e.to_string())?;
+            fs::create_dir_all(root.join("_default").join(kind).join(s))
+                .map_err(|e| e.to_string())?;
         }
     }
     let mut out = String::new();
@@ -111,7 +125,10 @@ pub fn install(dest: &Path, method: Option<&str>) -> Result<String, String> {
             out += "desenvolvimento.metodo kept: already set or kaizen.config.json unreadable\n";
         }
     }
-    out += &format!("init: SP, DR and DP folders created in {}\n", dest.display());
+    out += &format!(
+        "init: SP, DR and DP folders created in {}\n",
+        dest.display()
+    );
     Ok(out)
 }
 
@@ -123,7 +140,13 @@ pub fn run(args: &[String]) -> Out {
         if a == "--metodo" {
             match it.next() {
                 Some(v) => method = Some(v.clone()),
-                None => return (String::new(), "error: --metodo needs one of worktree-pr|worktree-merge|direto\n".into(), 1),
+                None => {
+                    return (
+                        String::new(),
+                        "error: --metodo needs one of worktree-pr|worktree-merge|direto\n".into(),
+                        1,
+                    )
+                }
             }
         } else {
             pos.push(a.clone());
@@ -146,7 +169,9 @@ mod tests {
     #[test]
     fn creates_folders_and_keeps_existing_files() {
         let d = tempfile::tempdir().unwrap();
-        let f = d.path().join("knowledge/projects/kaizen/_default/sp/TODO/a.md");
+        let f = d
+            .path()
+            .join("knowledge/projects/kaizen/_default/sp/TODO/a.md");
         fs::create_dir_all(f.parent().unwrap()).unwrap();
         fs::write(&f, "keep").unwrap();
         let (_, _, rc) = run(&s(&[d.path().to_str().unwrap()]));
@@ -154,7 +179,12 @@ mod tests {
         assert_eq!(fs::read_to_string(&f).unwrap(), "keep");
         for k in ["sp", "dr", "dp"] {
             for st in ["TODO", "Doing", "Done"] {
-                assert!(d.path().join("knowledge/projects/kaizen/_default").join(k).join(st).is_dir());
+                assert!(d
+                    .path()
+                    .join("knowledge/projects/kaizen/_default")
+                    .join(k)
+                    .join(st)
+                    .is_dir());
             }
         }
     }
@@ -173,9 +203,16 @@ mod tests {
     #[test]
     fn respects_sp_root_and_docs_root_and_rejects_escapes() {
         let d = tempfile::tempdir().unwrap();
-        fs::write(d.path().join("kaizen.config.json"), r#"{"spRoot":"../out","docsRoot":"docs/x"}"#).unwrap();
+        fs::write(
+            d.path().join("kaizen.config.json"),
+            r#"{"spRoot":"../out","docsRoot":"docs/x"}"#,
+        )
+        .unwrap();
         run(&s(&[d.path().to_str().unwrap()]));
-        assert!(d.path().join("knowledge/projects/kaizen/_default/sp/TODO").is_dir());
+        assert!(d
+            .path()
+            .join("knowledge/projects/kaizen/_default/sp/TODO")
+            .is_dir());
         assert!(d.path().join("docs/x/_default/dr/Done").is_dir());
     }
 
@@ -185,10 +222,16 @@ mod tests {
         fs::write(d.path().join("Cargo.toml"), "[package]\n").unwrap();
         let (out, _, _) = run(&s(&[d.path().to_str().unwrap()]));
         assert!(out.contains("test.cmd detected: cargo test"));
-        fs::write(d.path().join("kaizen.config.json"), r#"{"test":{"cmd":"make t"},"x":1}"#).unwrap();
+        fs::write(
+            d.path().join("kaizen.config.json"),
+            r#"{"test":{"cmd":"make t"},"x":1}"#,
+        )
+        .unwrap();
         let (out, _, _) = run(&s(&[d.path().to_str().unwrap()]));
         assert!(!out.contains("detected"));
-        let v: Value = serde_json::from_str(&fs::read_to_string(d.path().join("kaizen.config.json")).unwrap()).unwrap();
+        let v: Value =
+            serde_json::from_str(&fs::read_to_string(d.path().join("kaizen.config.json")).unwrap())
+                .unwrap();
         assert_eq!(v["test"]["cmd"], "make t");
         assert_eq!(v["x"], 1);
     }
@@ -203,9 +246,17 @@ mod tests {
     #[test]
     fn npm_placeholder_script_is_ignored() {
         let d = tempfile::tempdir().unwrap();
-        fs::write(d.path().join("package.json"), r#"{"scripts":{"test":"echo \"Error: no test specified\" && exit 1"}}"#).unwrap();
+        fs::write(
+            d.path().join("package.json"),
+            r#"{"scripts":{"test":"echo \"Error: no test specified\" && exit 1"}}"#,
+        )
+        .unwrap();
         assert_eq!(detect_test_cmd(d.path()), None);
-        fs::write(d.path().join("package.json"), r#"{"scripts":{"test":"jest"}}"#).unwrap();
+        fs::write(
+            d.path().join("package.json"),
+            r#"{"scripts":{"test":"jest"}}"#,
+        )
+        .unwrap();
         assert_eq!(detect_test_cmd(d.path()), Some("npm test"));
     }
 
@@ -221,7 +272,9 @@ mod tests {
         assert!(out.contains("desenvolvimento.metodo: direto"));
         let (out, _, _) = run(&s(&[p, "--metodo", "worktree-pr"]));
         assert!(out.contains("kept"));
-        let v: Value = serde_json::from_str(&fs::read_to_string(d.path().join("kaizen.config.json")).unwrap()).unwrap();
+        let v: Value =
+            serde_json::from_str(&fs::read_to_string(d.path().join("kaizen.config.json")).unwrap())
+                .unwrap();
         assert_eq!(v["desenvolvimento"]["metodo"], "direto");
         let (_, err, rc) = run(&s(&["--metodo"]));
         assert_eq!(rc, 1);
@@ -234,6 +287,9 @@ mod tests {
         fs::write(d.path().join("kaizen.config.json"), "{broken").unwrap();
         fs::write(d.path().join("Cargo.toml"), "x").unwrap();
         run(&s(&[d.path().to_str().unwrap(), "--metodo", "direto"]));
-        assert_eq!(fs::read_to_string(d.path().join("kaizen.config.json")).unwrap(), "{broken");
+        assert_eq!(
+            fs::read_to_string(d.path().join("kaizen.config.json")).unwrap(),
+            "{broken"
+        );
     }
 }

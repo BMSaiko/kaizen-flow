@@ -17,7 +17,6 @@ kaizen-flow uses the Node and Python standard libraries only and has no telemetr
 
 ## Supply chain
 
-- CodeQL (JavaScript e Python) corre em cada PR, em push para `main` e semanalmente (`.github/workflows/codeql.yml`); os alertas ficam em Security > Code scanning.
-- `npm audit --omit=dev` corre no CI sem bloquear e escreve o resumo no job.
+- CodeQL corre em cada PR, em push para `main` e semanalmente (`.github/workflows/codeql.yml`); os alertas ficam em Security > Code scanning.
 - As actions dos workflows estão fixadas por SHA de commit, com a versão em comentário; o Dependabot (`github-actions`) propõe as atualizações.
 - Cada workflow declara `permissions` mínimas (`contents: read`; só o necessário em CodeQL, publish e release).

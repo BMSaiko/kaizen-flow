@@ -1,9 +1,8 @@
 # Testes
 
-`npm test` corre tudo num só comando (`rust/kf-testrun`):
+`cargo test --manifest-path rust/Cargo.toml` corre os testes Rust; `kf testrun` (`rust/kf-testrun`) corre os dos projetos-alvo:
 
-1. JS: `node --test tests/*.test.js`
-2. Python: `python -m pytest -q tests core/scripts` (pytest tem de estar instalado; sem ele o comando falha com mensagem clara)
+1. Python: `python -m pytest -q tests core/scripts` (pytest tem de estar instalado; sem ele o comando falha com mensagem clara)
 
 Os testes usam `tmp_path`; nenhum escreve no repo (a cache de `sp-gates` é redirecionada em `test_sp_gates.py`).
 
@@ -96,9 +95,8 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobe
 ## Correr localmente
 
 ```
-npm test                          # JS + Python
-KAIZEN_COVERAGE=1 npm test        # com cobertura (pytest-cov instalado)
-node bin/kaizen.js audit .        # padrões proibidos
+cargo test --manifest-path rust/Cargo.toml   # testes Rust
+kf privacy-audit .                # padrões proibidos
 python -m pytest core/scripts/test_sp_gates.py -q   # só a fase de testes
 ```
 
