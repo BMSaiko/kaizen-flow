@@ -3,7 +3,7 @@
   "sp_root": "sp",
   "docs_root": "docs",
   "user_name": "Ana",
-  "painel_backend": "tmux",
+  "painel_backend": "auto",
   "herdr": {
     "maxPanesPorTab": 4,
     "workspacePorProjeto": false

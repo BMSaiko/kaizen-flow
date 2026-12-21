@@ -474,7 +474,7 @@ pub(crate) fn painel_defeito(painel: Option<&str>) -> String {
     painel
         .map(String::from)
         .or_else(|| {
-            ["HERDR_PANE_ID", "WEZTERM_PANE", "TMUX_PANE"]
+            ["HERDR_PANE_ID", "TMUX_PANE"]
                 .iter()
                 .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
         })
