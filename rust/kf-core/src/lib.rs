@@ -8,6 +8,7 @@ pub mod open_doc;
 pub mod pending_handoff;
 pub mod pytext;
 pub mod secret_scan;
+pub mod session;
 
 /// Versão do pacote (igual a `package.json`).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

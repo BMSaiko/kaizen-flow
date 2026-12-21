@@ -2,7 +2,7 @@
 //!
 //! Modo hook (sem argv) — perfil Claude Code: JSON no stdin, `systemMessage`/`additionalContext`/`block` no
 //! stdout, rc 0 sempre (qualquer erro é engolido, como no `.py`). Aviso aos 100K, limite aos 115K
-//! (`CLAUDE_CONTEXT_LIMIT` sobrepõe-se ao limite, com pelo menos `WARN_SLACK` de folga até ao aviso).
+//! (`KF_CONTEXT_LIMIT` sobrepõe-se ao limite, com pelo menos `WARN_SLACK` de folga até ao aviso).
 //! Modo CLI: `--transcript <p> [--limit N]` imprime `<tokens> <ok|aviso|limite>`; medição
 //! `--tokens N [--limit N | --local] [--handoff]` — perfil pi, `--local` lê `pi.contexto_efetivo` do
 //! `modelos.json` e `--handoff` marca `handoff` a `pi.handoff` (tokens) ou, sem essa chave, a `HANDOFF_RATIO` (72,5 %)
@@ -21,7 +21,7 @@ const DEFAULT_LIMIT: i128 = 115_000;
 /// Folga mínima entre o aviso e o limite: 100K de aviso para os 115K de limite.
 const WARN_SLACK: i128 = 15_000;
 const START_LIMIT: i128 = 40_000;
-/// Com um loop ativo o teto é o limite do Claude Code, mesmo com `CLAUDE_CONTEXT_LIMIT` subido.
+/// Com um loop ativo o teto é o limite do Claude Code, mesmo com `KF_CONTEXT_LIMIT` subido.
 const LOOP_LIMIT: i128 = 115_000;
 const WARN_RATIO: f64 = 0.8;
 /// Perfil pi (medição `--tokens --local`): aos 72,5 % do contexto efetivo o handoff é obrigatório.
@@ -940,7 +940,7 @@ pub fn ctx_from_env(env: impl Fn(&str) -> Option<String>) -> Ctx {
                 .join("loops")
         });
     Ctx {
-        limit_env: env("CLAUDE_CONTEXT_LIMIT"),
+        limit_env: crate::session::first(&env, &crate::session::CONTEXT_LIMIT_VARS),
         start_env: env("CLAUDE_MICHI_START_LIMIT"),
         modelos_path: env("KF_MODELOS_JSON")
             .filter(|s| !s.is_empty())
