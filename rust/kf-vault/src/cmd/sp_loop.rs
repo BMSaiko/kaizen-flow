@@ -350,14 +350,14 @@ fn wake_file(dir: &Path, id: &str) -> PathBuf {
 
 fn arm_wake(dir: &Path, id: &str, delay: i64) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("cannot arm wakeup: {e}"))?;
-    let at = time::agora() as i64 + delay;
+    let at = time::agora() + delay;
     fs::write(wake_file(dir, id), at.to_string()).map_err(|e| format!("cannot arm wakeup: {e}"))
 }
 
 fn wake_remaining(dir: &Path, id: &str) -> Option<i64> {
     let text = fs::read_to_string(wake_file(dir, id)).ok()?;
     let at: i64 = text.trim().parse().ok()?;
-    let left = at - time::agora() as i64;
+    let left = at - time::agora();
     (left > 0).then_some(left)
 }
 
