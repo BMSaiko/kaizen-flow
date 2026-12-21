@@ -55,6 +55,7 @@ fn make_sp(
 
 fn opts(dir: &Path, waiver: Option<&str>) -> Opts {
     Opts {
+        auto_evidencia: false,
         project: Some("demo".to_string()),
         next: false,
         msg: None,
@@ -718,4 +719,52 @@ fn resolved_reflect_closes_as_before() {
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     let (rc, _) = close(&d, "a", &opts(&d, None)).unwrap();
     assert_eq!(rc, 0);
+}
+
+const MERGED: &str = r#"{"state":"MERGED","mergedAt":"2026-12-21T01:00:00Z"}"#;
+const OPEN: &str = r#"{"state":"OPEN","mergedAt":null}"#;
+const REPORT: &str = "## Report\n\nPR https://github.com/o/r/pull/7\n";
+
+fn auto_text(modo: &str) -> String {
+    format!("---\nslug: s\nproject: demo\ndate: 2026-12-21\nmodo: {modo}\n---\n# s\n\n{REPORT}")
+}
+
+#[test]
+fn auto_evidence_accepts_merged_green_pr_and_records_phases() {
+    let dir = tmp("auto-evidence-ok");
+    let missing = vec!["dr".to_string(), "gates".to_string()];
+    let lines = kf_orq::sp_close::auto_evidence(
+        &dir,
+        "s",
+        &auto_text("auto"),
+        &missing,
+        |_| Ok(MERGED.to_string()),
+        |_| Ok(()),
+    )
+    .unwrap();
+    assert_eq!(lines.len(), 2);
+    let journal = std::fs::read_to_string(kf_sp::sp_journal::paths(&dir, "s").1).unwrap();
+    assert!(journal.contains("auto-evidencia: cmd=gh pr checks rc=0 ref=https://github.com/o/r/pull/7"));
+    assert_eq!(journal.lines().count(), 2);
+}
+
+#[test]
+fn auto_evidence_refuses_without_proof() {
+    let dir = tmp("auto-evidence-no");
+    let missing = vec!["dr".to_string()];
+    let run = |text: &str, view: &'static str, ci: bool| {
+        kf_orq::sp_close::auto_evidence(
+            &dir,
+            "s",
+            text,
+            &missing,
+            move |_| Ok(view.to_string()),
+            move |_| if ci { Ok(()) } else { Err("ci red".to_string()) },
+        )
+    };
+    assert!(run(&auto_text("manual"), MERGED, true).is_err());
+    assert!(run(&auto_text("auto"), OPEN, true).is_err());
+    assert!(run(&auto_text("auto"), MERGED, false).is_err());
+    assert!(run("---\nslug: s\nmodo: auto\n---\nno pr\n", MERGED, true).is_err());
+    assert!(!kf_sp::sp_journal::paths(&dir, "s").1.exists());
 }
