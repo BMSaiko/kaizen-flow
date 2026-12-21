@@ -95,10 +95,7 @@ enum Outcome {
 
 /// `(tipo, painel)` do terminal atual, ou `None`.
 fn terminal() -> Option<(&'static str, String)> {
-    for (tipo, var) in [
-        ("herdr", "HERDR_PANE_ID"),
-        ("tmux", "TMUX_PANE"),
-    ] {
+    for (tipo, var) in [("herdr", "HERDR_PANE_ID"), ("tmux", "TMUX_PANE")] {
         if let Ok(v) = std::env::var(var) {
             if !v.is_empty() {
                 return Some((tipo, v));

@@ -61,10 +61,7 @@ pub(crate) struct RealIo;
 
 impl Io for RealIo {
     fn run(&mut self, argv: &[String], env: &[(String, String)]) -> Res<String> {
-        let cli = matches!(
-            argv.first().map(String::as_str),
-            Some("tmux" | "herdr")
-        );
+        let cli = matches!(argv.first().map(String::as_str), Some("tmux" | "herdr"));
         let mut cmd = Command::new(&argv[0]);
         cmd.args(&argv[1..])
             .stdin(Stdio::null())
@@ -203,13 +200,7 @@ pub(crate) fn key_argv(backend: &str, pane: &str) -> Res<Vec<String>> {
 pub(crate) fn clear_argv(backend: &str, pane: &str) -> Vec<String> {
     match backend {
         "tmux" => vec![s("tmux"), s("send-keys"), s("-t"), s(pane), s("C-u")],
-        _ => vec![
-            s("herdr"),
-            s("pane"),
-            s("send-keys"),
-            s(pane),
-            s("ctrl+u"),
-        ],
+        _ => vec![s("herdr"), s("pane"), s("send-keys"), s(pane), s("ctrl+u")],
     }
 }
 
@@ -703,10 +694,7 @@ pub mod tests {
 
     #[test]
     fn pane_id_errors_name_the_variable() {
-        assert_eq!(
-            pane_id(&env(&[("HERDR_PANE_ID", "7")]), None).unwrap(),
-            "7"
-        );
+        assert_eq!(pane_id(&env(&[("HERDR_PANE_ID", "7")]), None).unwrap(), "7");
         let e = pane_id(&env(&[]), Some("herdr")).unwrap_err();
         assert!(e.0.starts_with("HERDR_PANE_ID não definido"));
         assert!(e.0.contains("herdr"));
@@ -812,9 +800,7 @@ pub mod tests {
 
     #[test]
     fn cli_message_formatters() {
-        let argv: Vec<String> = ["herdr", "pane", "read", "p1"]
-            .map(s)
-            .to_vec();
+        let argv: Vec<String> = ["herdr", "pane", "read", "p1"].map(s).to_vec();
         assert_eq!(timeout_msg(&argv), "herdr pane read não respondeu em 10s");
         let t: Vec<String> = ["tmux", "list-panes", "-a", "-F", "x"].map(s).to_vec();
         assert_eq!(

@@ -70,15 +70,8 @@ const HERDR_PANES: &str = r#"{"result": {"panes": [{"pane_id": "p1", "cwd": "/r"
 fn walking_skeleton_env_to_herdr_backend_to_list() {
     let env_h = |k: &str| (k == "HERDR_PANE_ID").then(|| "h1".to_string());
     let all = |_: &str| true;
-    let b = choose(
-        "auto",
-        &env_h,
-        &all,
-        dummy(),
-        None,
-        HerdrOptions::default(),
-    )
-    .expect("herdr escolhido a partir do env");
+    let b = choose("auto", &env_h, &all, dummy(), None, HerdrOptions::default())
+        .expect("herdr escolhido a partir do env");
     assert_eq!(b.name(), "herdr");
     let f = Fake::new(&[("herdr pane list", 0, HERDR_PANES, "")]);
     let hb = Herdr::new(f, 2, true);
@@ -189,8 +182,10 @@ fn herdr_open_creates_workspace_and_runs() {
         .unwrap();
     assert_eq!(id, "w1:p1");
     let a = f.argvs();
-    assert!(a.iter().any(|x| x
-        == "herdr workspace create --cwd /tmp/nao-repo-xyz --label nao-repo-xyz --no-focus"));
+    assert!(a
+        .iter()
+        .any(|x| x
+            == "herdr workspace create --cwd /tmp/nao-repo-xyz --label nao-repo-xyz --no-focus"));
     assert!(a.contains(&"herdr pane run w1:p1 exec claude -p".to_string()));
 }
 
@@ -230,15 +225,7 @@ fn choose_auto_fixed_and_missing() {
     let env_h = |k: &str| (k == "HERDR_PANE_ID").then(|| "h1".to_string());
     let all = |_: &str| true;
     let none = |_: &str| false;
-    let b = choose(
-        "auto",
-        &env_h,
-        &all,
-        dummy(),
-        None,
-        HerdrOptions::default(),
-    )
-    .unwrap();
+    let b = choose("auto", &env_h, &all, dummy(), None, HerdrOptions::default()).unwrap();
     assert_eq!(b.name(), "herdr");
     assert!(choose(
         "auto",
@@ -404,7 +391,7 @@ fn background_dead_after_boot_record() {
     let pid = std::process::id();
     std::fs::write(
         dir.join(format!("{pid}.json")),
-        format!(r#"{{"pid": {pid}, "cwd": "/", "log": "/x", "inicio": 1.0}}"#, ),
+        format!(r#"{{"pid": {pid}, "cwd": "/", "log": "/x", "inicio": 1.0}}"#,),
     )
     .unwrap();
     let b = Background::new(Some(dir.clone())).with_boot(Some(2.0));
