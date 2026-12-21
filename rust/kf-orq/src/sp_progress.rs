@@ -231,6 +231,23 @@ pub fn check_resume_fields(body: &str) -> Res<()> {
     ))
 }
 
+pub fn verify_warning(body: &str) -> Option<String> {
+    let lines: Vec<String> = body.lines().map(str::to_string).collect();
+    let jobs = kf_sp::sp_state::progress_field(&lines, "Jobs em fundo")?;
+    let low = jobs.trim().to_lowercase();
+    let none = ["nenhum", "nenhuns", "none", "-", "n/a", "0"];
+    if none
+        .iter()
+        .any(|n| low == *n || low.starts_with(&format!("{n} ")))
+    {
+        return None;
+    }
+    if body.lines().any(|l| l.starts_with("## Verify")) {
+        return None;
+    }
+    Some("jobs em fundo declarados sem bloco `## Verify` (- job: pid=... log=...): morrem com o /new".into())
+}
+
 fn split_keep(raw: &str) -> Vec<String> {
     splitlines_keep(raw).into_iter().map(String::from).collect()
 }
@@ -424,17 +441,31 @@ mod tests {
     }
 
     #[test]
+    fn verify_warning_only_for_live_jobs_without_block() {
+        assert!(verify_warning("Jobs em fundo: nenhum").is_none());
+        assert!(verify_warning("Jobs em fundo: cargo test pid 9").is_some());
+        assert!(verify_warning("Jobs em fundo: pid 9\n## Verify\n- job: pid=9 log=x").is_none());
+        assert!(verify_warning("Fase: x").is_none());
+    }
+
+    #[test]
     fn resume_fields_accept_plain_and_bold_and_bullets() {
         check_resume_fields("Fase: da\nPróximo passo: kf x\nJobs em fundo: nenhum").unwrap();
-        check_resume_fields("- **Fase**: da\n- **Próximo passo**: kf x\n- **Jobs em fundo**: nenhum").unwrap();
-        check_resume_fields("**Fase:** da\n**Próximo passo:** kf x\n**Jobs em fundo:** pid 1").unwrap();
+        check_resume_fields(
+            "- **Fase**: da\n- **Próximo passo**: kf x\n- **Jobs em fundo**: nenhum",
+        )
+        .unwrap();
+        check_resume_fields("**Fase:** da\n**Próximo passo:** kf x\n**Jobs em fundo:** pid 1")
+            .unwrap();
     }
 
     #[test]
     fn resume_fields_reject_missing_or_empty() {
-        let e = check_resume_fields("Estado: ok\nPróximo passo: kf x\nJobs em fundo: nenhum").unwrap_err();
+        let e = check_resume_fields("Estado: ok\nPróximo passo: kf x\nJobs em fundo: nenhum")
+            .unwrap_err();
         assert!(e.contains("Fase") && !e.contains("nem"));
-        let e = check_resume_fields("Fase: da\nPróximo passo:   \nJobs em fundo: nenhum").unwrap_err();
+        let e =
+            check_resume_fields("Fase: da\nPróximo passo:   \nJobs em fundo: nenhum").unwrap_err();
         let e = check_resume_fields("Fase: da\nPróximo passo: kf x").unwrap_err();
         assert!(e.contains("Jobs em fundo"));
         assert!(e.contains("Próximo passo"));

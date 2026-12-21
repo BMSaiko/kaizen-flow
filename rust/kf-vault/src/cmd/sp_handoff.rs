@@ -10,7 +10,7 @@ use std::process::Command;
 pub const BACKENDS: [&str; 5] = ["wezterm", "tmux", "herdr", "clipboard", "background"];
 pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
 
-pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --ack <path> | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect] [--estrito]";
+pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect] [--estrito]";
 
 pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
@@ -236,6 +236,7 @@ pub struct Args {
     pub launch: Option<String>,
     pub send: Option<String>,
     pub ack: Option<String>,
+    pub stats: bool,
     pub spawn: bool,
     pub file: Option<String>,
     pub pane: Option<String>,
@@ -284,6 +285,10 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             }
             "--launch" => {
                 a.launch = Some(value(&mut i, "--launch")?);
+                modes += 1;
+            }
+            "--stats" => {
+                a.stats = true;
                 modes += 1;
             }
             "--ack" => {
@@ -337,7 +342,9 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         i += 1;
     }
     if modes != 1 {
-        return Err("exatamente um de --resolve, --write, --launch, --spawn, --ack".into());
+        return Err(
+            "exatamente um de --resolve, --write, --launch, --spawn, --ack, --stats".into(),
+        );
     }
     Ok(a)
 }
@@ -462,7 +469,8 @@ fn execute(a: Args) -> Res<u8> {
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
         sp_progress::check_resume_fields(&body).map_err(string_err)?;
-        let warnings = git_warnings(&cwd);
+        let mut warnings = git_warnings(&cwd);
+        warnings.extend(sp_progress::verify_warning(&body));
         for w in &warnings {
             eprintln!("aviso: {w}");
         }
@@ -538,6 +546,11 @@ fn execute(a: Args) -> Res<u8> {
                 .arg(&msg)
                 .status();
         }
+    } else if a.stats {
+        println!(
+            "{}",
+            crate::cmd::sp_ack::stats(&crate::cmd::handoff::default_dir())
+        );
     } else if let Some(sp) = &a.ack {
         let dir = crate::cmd::handoff::default_dir();
         match crate::cmd::sp_ack::ack(&dir, sp, crate::cmd::handoff::now_epoch())
@@ -868,6 +881,11 @@ mod tests {
         std::fs::write(d.join("f"), "x").unwrap();
         assert!(git_warnings(&d).iter().any(|w| w.contains("suja")));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn parse_stats_is_a_mode() {
+        assert!(parse(&sv(&["--stats"])).unwrap().stats);
     }
 
     #[test]

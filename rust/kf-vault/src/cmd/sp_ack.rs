@@ -47,6 +47,27 @@ pub fn ack(dir: &Path, sp: &str, now: f64) -> Result<Option<f64>, String> {
     Ok(Some(latency))
 }
 
+pub fn stats(dir: &Path) -> String {
+    let raw = std::fs::read_to_string(stats_path(dir)).unwrap_or_default();
+    let mut v: Vec<f64> = raw
+        .lines()
+        .filter_map(|l| l.split_whitespace().nth(1)?.parse().ok())
+        .collect();
+    if v.is_empty() {
+        return "sem handoffs confirmados".into();
+    }
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let mean = v.iter().sum::<f64>() / v.len() as f64;
+    let median = v[v.len() / 2];
+    format!(
+        "{} handoffs confirmados; latência média {:.1}s, mediana {:.1}s, máx {:.1}s",
+        v.len(),
+        mean,
+        median,
+        v[v.len() - 1]
+    )
+}
+
 pub fn wait_ack(
     dir: &Path,
     sp: &str,
@@ -93,6 +114,20 @@ mod tests {
             .unwrap()
             .contains("12.5 sp-a"));
         assert_eq!(ack(&d, "sp-a", 120.0).unwrap(), None);
+    }
+
+    #[test]
+    fn stats_summarises_latencies() {
+        let d = tmp("s");
+        assert_eq!(stats(&d), "sem handoffs confirmados");
+        for (i, t) in [10.0, 20.0, 60.0].iter().enumerate() {
+            mark_pending(&d, &format!("s{i}"), 0.0).unwrap();
+            ack(&d, &format!("s{i}"), *t).unwrap();
+        }
+        let r = stats(&d);
+        assert!(
+            r.contains("3 handoffs") && r.contains("média 30.0s") && r.contains("mediana 20.0s")
+        );
     }
 
     #[test]
