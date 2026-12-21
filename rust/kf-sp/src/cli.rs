@@ -2,8 +2,8 @@
 //! com o mesmo contrato dos scripts `sp-validate.py` e `sp-validate-hook.py`.
 
 use crate::pytext::universal_newlines;
-use kf_core::agent_out::AgentOut;
 use crate::schema::{validate, warnings, Sp, FOLDERS};
+use kf_core::agent_out::AgentOut;
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -52,7 +52,11 @@ fn docs_notice(sp: &Sp) -> Option<String> {
 /// Com `--json` o stdout é o esquema `{ok, reason, next}` numa linha; sem `--json`, texto humano.
 pub fn sp_validate(args: &[String]) -> (String, String, i32) {
     let json = args.iter().any(|a| a == "--json");
-    let args: Vec<String> = args.iter().filter(|a| a.as_str() != "--json").cloned().collect();
+    let args: Vec<String> = args
+        .iter()
+        .filter(|a| a.as_str() != "--json")
+        .cloned()
+        .collect();
     if args.is_empty() {
         let err =
             format!("{USO}sp-validate.py: error: the following arguments are required: paths\n");

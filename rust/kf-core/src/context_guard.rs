@@ -903,7 +903,11 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
                     let saida = crate::agent_out::AgentOut::new(
                         estado == "ok",
                         format!("contexto em {tokens} de {limite} ({estado})"),
-                        if estado == "ok" { "continua" } else { "handoff agora" },
+                        if estado == "ok" {
+                            "continua"
+                        } else {
+                            "handoff agora"
+                        },
                     );
                     return (format!("{}\n", saida.json()), String::new(), 0);
                 }
@@ -924,7 +928,11 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
                     let saida = crate::agent_out::AgentOut::new(
                         estado == "ok",
                         format!("contexto em {tokens} de {limit} ({estado})"),
-                        if estado == "ok" { "continua" } else { "handoff agora" },
+                        if estado == "ok" {
+                            "continua"
+                        } else {
+                            "handoff agora"
+                        },
                     );
                     return (format!("{}\n", saida.json()), String::new(), 0);
                 }
@@ -935,7 +943,8 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
         };
     }
     if o.json {
-        let saida = crate::agent_out::AgentOut::new(true, "sem medição", "usa --transcript ou --tokens");
+        let saida =
+            crate::agent_out::AgentOut::new(true, "sem medição", "usa --transcript ou --tokens");
         return (format!("{}\n", saida.json()), String::new(), 0);
     }
     let out = String::from_utf8(stdin())
@@ -1488,14 +1497,22 @@ mod tests {
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let esquema = |out: &str| -> Value { serde_json::from_str(out.trim()).unwrap() };
 
-        let (out, _, rc) = run(&a(&["--json", "--tokens", "50000", "--limit", "115000"]), &c, Vec::new);
+        let (out, _, rc) = run(
+            &a(&["--json", "--tokens", "50000", "--limit", "115000"]),
+            &c,
+            Vec::new,
+        );
         assert_eq!(rc, 0);
         let v = esquema(&out);
         assert_eq!(v["ok"], serde_json::json!(true));
         assert!(v["reason"].as_str().unwrap().contains("50000"));
         assert_eq!(v["next"], serde_json::json!("continua"));
 
-        let (out, _, rc) = run(&a(&["--json", "--tokens", "110000", "--limit", "115000"]), &c, Vec::new);
+        let (out, _, rc) = run(
+            &a(&["--json", "--tokens", "110000", "--limit", "115000"]),
+            &c,
+            Vec::new,
+        );
         assert_eq!(rc, 0);
         let v = esquema(&out);
         assert_eq!(v["ok"], serde_json::json!(false));
@@ -1510,7 +1527,11 @@ mod tests {
         let t = r.join("t.jsonl");
         fs::write(&t, usage(110_000)).unwrap();
         let tp = t.to_string_lossy().to_string();
-        let (out, _, rc) = run(&a(&["--json", "--transcript", &tp, "--limit", "125000"]), &c, Vec::new);
+        let (out, _, rc) = run(
+            &a(&["--json", "--transcript", &tp, "--limit", "125000"]),
+            &c,
+            Vec::new,
+        );
         assert_eq!(rc, 0);
         let v = esquema(&out);
         assert_eq!(v["ok"], serde_json::json!(false));

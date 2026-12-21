@@ -289,7 +289,12 @@ fn ask_guard_message_com_pergunta_bloqueia_rc_1() {
 #[test]
 fn ask_guard_message_sem_pergunta_ok_rc_0() {
     let (rc, out, err) = run_hook_full(
-        &["ask-guard", "--message", "corri os testes e passaram todos", "--json"],
+        &[
+            "ask-guard",
+            "--message",
+            "corri os testes e passaram todos",
+            "--json",
+        ],
         &[],
         "",
     );

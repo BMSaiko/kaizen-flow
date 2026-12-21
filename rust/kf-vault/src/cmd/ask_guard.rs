@@ -1033,7 +1033,11 @@ fn decidir_message(texto: &str) -> kf_core::agent_out::AgentOut {
 }
 
 /// Modo agente sobre um transcript: mesma lógica do hook sem loops nem `stop_hook_active`.
-fn decidir_transcript(texto: Option<&str>, perguntou: bool, sinais: &Json) -> kf_core::agent_out::AgentOut {
+fn decidir_transcript(
+    texto: Option<&str>,
+    perguntou: bool,
+    sinais: &Json,
+) -> kf_core::agent_out::AgentOut {
     let texto = texto.unwrap_or("");
     if perguntou {
         return kf_core::agent_out::AgentOut::new(true, "turno ja tem AskUserQuestion", "continua");
