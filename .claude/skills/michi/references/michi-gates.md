@@ -42,7 +42,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 | 0 | verde | seguir para auditar |
 | 1 | vermelho ou `TIMEOUT` | bloqueia o avanço; corrigir a causa e repetir |
 | 2 | `test.cmd` proibido (`--force`, `git reset --hard`, segredos, …) | nada corre; corrigir a config |
-| 3 | sem `test.cmd` | nada corre, fica um aviso no SP; **perguntar ao {{userName}}** (`AskUserQuestion`) o comando, nunca saltar em silêncio |
+| 3 | sem `test.cmd` | nada corre, fica um aviso no SP; **perguntar ao user** (`AskUserQuestion`) o comando, nunca saltar em silêncio |
 | 4 | limite atingido | `max_tentativas` falhas seguidas e `gate-falha` em `parar_se` (mesma regra do DA): parar e escalar |
 
 - Só corre comandos vindos da config do projeto, nunca de argumentos nem do corpo do SP.
@@ -67,9 +67,9 @@ Com `ui: sim` no frontmatter, `kf sp-gates <SP> --repo <repo-alvo>` junta `ds-li
 
 5. **Gates.** Correr os comandos de verificação do projeto (build, testes, lint, typecheck, e2e); cada comando e o seu RC vão para o Report. Gate falhado: corrigir a causa e repetir todos, sem `|| true`.
    **Vault/scripts:** `sb test-fast` (só o que o diff tocou) em cada fase; `sb test-fast full` (suite completa) no fecho.
-   **Gate `auditar`** (após DA, antes do Report): `/auditar rapido|normal` sobre o diff da DA; achados viram SPs (`--criar-sps`) executados com prova; só passa sem confirmados abertos ou com decisão do {{userName}}. `skip auditar` salta-o (modo auto: corre sempre, sem perguntar).
-   **Gate `review`** (após `auditar`, antes do PR): revisor independente (`kf sp-revisor`) e ciclo corrigir → reauditar (`kf auditar ciclo`); APROVADO segue para PR, ESCALAR (3 iterações) pede decisão ao {{userName}}. `skip review` salta-o.
-   **Fase `ship`** (após ciclo `/auditar` APROVADO): `/kf-ship` leva o ramo ao merge (contrato de testes, PR via `/pr-fase` respeitando `pr:`, vigia CI, merge só com verde, método e `merge:` a permitir; rc 10 = pedir merge ao {{userName}}); sem atribuição a agentes. `pr: nunca` = parar antes do PR. O ship nativo do harness só o {{userName}} o escreve.
+   **Gate `auditar`** (após DA, antes do Report): `/auditar rapido|normal` sobre o diff da DA; achados viram SPs (`--criar-sps`) executados com prova; só passa sem confirmados abertos ou com decisão do user. `skip auditar` salta-o (modo auto: corre sempre, sem perguntar).
+   **Gate `review`** (após `auditar`, antes do PR): revisor independente (`kf sp-revisor`) e ciclo corrigir → reauditar (`kf auditar ciclo`); APROVADO segue para PR, ESCALAR (3 iterações) pede decisão ao user. `skip review` salta-o.
+   **Fase `ship`** (após ciclo `/auditar` APROVADO): `/kf-ship` leva o ramo ao merge (contrato de testes, PR via `/pr-fase` respeitando `pr:`, vigia CI, merge só com verde, método e `merge:` a permitir; rc 10 = pedir merge ao user); sem atribuição a agentes. `pr: nunca` = parar antes do PR. O ship nativo do harness só o user o escreve.
    **Prova de done (antes de `kf sp-move ... done` e do `COMMIT_*.md`).** Agir como o cliente final da feature: executar o caminho real do
    utilizador (app/CLI/comando, skill `run` se aplicável; em docs/vault,
    ler o resultado como leitor: links resolvem, instruções reproduzem; em
