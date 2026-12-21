@@ -265,6 +265,16 @@ fn expand_home(target: &str, home: Option<&str>) -> String {
     }
 }
 
+fn assignment(tok: &str) -> Option<(&str, &str)> {
+    let (name, value) = tok.split_once('=')?;
+    let valid = name
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    valid.then_some((name, value))
+}
+
 fn expand_vars(target: &str, vars: &std::collections::HashMap<String, String>) -> String {
     let bytes = target.as_bytes();
     let mut out = String::new();
@@ -348,28 +358,27 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
             }
             continue;
         }
-        if seg.len() == 1 {
-            if let Some((name, value)) = seg[0].split_once('=') {
-                if !name.is_empty()
-                    && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                    && !name
-                        .chars()
-                        .next()
-                        .map(|c| c.is_ascii_digit())
-                        .unwrap_or(true)
-                {
-                    vars.insert(name.to_string(), value.to_string());
-                }
+        if seg.iter().all(|s| assignment(s).is_some()) {
+            for (name, value) in seg.iter().filter_map(|s| assignment(s)) {
+                let value = expand_vars(value, &vars);
+                vars.insert(name.to_string(), value);
             }
+            continue;
         }
-        let Some(inv) = parse(&seg) else { continue };
+        let Some(mut inv) = parse(&seg) else {
+            continue;
+        };
+        inv.dir = inv.dir.map(|d| {
+            let home = std::env::var("HOME").ok();
+            expand_vars(&expand_home(&d, home.as_deref()), &vars)
+        });
         if !matches!(inv.sub.as_str(), "commit" | "push") {
             continue;
         }
         if unsafe_cd {
             return (
                 Some(format!(
-                    "`cd <dir>` seguido de `;` ou `||` antes de `git {}`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>",
+                    "`cd <dir>` seguido de `;`, nova linha ou `||` antes de `git {}`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>",
                     inv.sub
                 )),
                 warnings,
