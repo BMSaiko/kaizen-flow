@@ -60,8 +60,30 @@ fn resume_commands_at(
     if let Some(l) = level {
         out.push(format!("/model {}", level_model_at(models, l)?));
     }
-    out.push(resume.replace("{sp}", sp));
+    let mut line = resume.replace("{sp}", sp);
+    if harness == "pi" {
+        if let Some(extra) = inline_brief(sp) {
+            line = format!("{line} {extra}");
+        }
+    }
+    out.push(line);
     Ok(out)
+}
+
+pub fn inline_brief(sp: &str) -> Option<String> {
+    let text = std::fs::read_to_string(sp).ok()?;
+    let lines: Vec<String> = kf_sp::sp_state::section(&text, "Progresso")
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let fase = kf_sp::sp_state::progress_field(&lines, "Fase")?;
+    let next = kf_sp::sp_state::progress_field(&lines, "Próximo passo")?;
+    let one = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(format!(
+        "Fase: {}. Próximo passo: {}.",
+        one(&fase),
+        one(&next)
+    ))
 }
 
 pub(crate) fn deliver_clipboard(
@@ -799,6 +821,22 @@ mod tests {
         );
         assert!(r.is_err());
         assert!(!io.calls.iter().any(|c| c.iter().any(|x| x == "-l")));
+    }
+
+    #[test]
+    fn pi_resume_inlines_phase_and_next_step() {
+        let d = std::env::temp_dir().join(format!("kfib-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("sp.md");
+        std::fs::write(
+            &f,
+            "# SP\n\n## Progresso\n\nFase: da\nPróximo passo: kf gate\n",
+        )
+        .unwrap();
+        let b = inline_brief(f.to_str().unwrap()).unwrap();
+        assert_eq!(b, "Fase: da. Próximo passo: kf gate.");
+        assert!(inline_brief("/nonexistent/x.md").is_none());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

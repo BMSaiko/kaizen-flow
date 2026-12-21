@@ -75,6 +75,23 @@ fn label_title(label: &str) -> String {
         .unwrap_or_default()
 }
 
+pub fn stale_progress(lines: &[String], git_files: &[String]) -> Option<String> {
+    let touched = progress_field(lines, "Ficheiros tocados")?;
+    let missing: Vec<String> = git_files
+        .iter()
+        .filter_map(|l| l.get(3..).map(|p| p.trim().to_string()))
+        .filter(|p| !p.is_empty() && !touched.contains(p.as_str()))
+        .collect();
+    if missing.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "⚠ progresso desatualizado: {} ficheiro(s) alterado(s) fora de «Ficheiros tocados»",
+            missing.len()
+        ))
+    }
+}
+
 pub fn section(text: &str, prefix: &str) -> String {
     let head = Regex::new(&format!(r"(?m)^##\s+{}[^\n]*\n", regex::escape(prefix))).unwrap();
     let Some(found) = head.find(text) else {
@@ -212,7 +229,11 @@ pub fn estado(
         .filter(|l| !strip(l).is_empty())
         .map(str::to_string)
         .collect();
-    let progress = progress_brief(&progress_all);
+    let mut progress = progress_brief(&progress_all);
+    let git_files: Vec<String> = git_lines.iter().skip(1).cloned().collect();
+    if let Some(w) = stale_progress(&progress_all, &git_files) {
+        progress.push(w);
+    }
     let branch = git_lines.first().map_or("?", String::as_str);
     let files: &[String] = if git_lines.is_empty() {
         &[]
@@ -631,6 +652,15 @@ mod brief_tests {
         assert!(brief.iter().any(|l| l == "Próximo passo: kf test --fase 4"));
         assert!(brief.iter().any(|l| l == "Fase: da"));
         assert!(brief.iter().all(|l| !l.starts_with("Decisões")));
+    }
+
+    #[test]
+    fn stale_progress_flags_untracked_changes() {
+        let lines = v(&["Ficheiros tocados: a.rs b.rs"]);
+        assert!(stale_progress(&lines, &v(&[" M a.rs", "?? b.rs"])).is_none());
+        let w = stale_progress(&lines, &v(&[" M a.rs", " M c.rs"])).unwrap();
+        assert!(w.contains("desatualizado") && w.contains('1'));
+        assert!(stale_progress(&v(&["x"]), &v(&[" M c.rs"])).is_none());
     }
 
     #[test]
