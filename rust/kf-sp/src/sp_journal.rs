@@ -54,7 +54,7 @@ pub(crate) fn on_interrupt(root: &Path, slug: &str) -> bool {
     true
 }
 
-const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--aplicar] [-n N] {passo,fim,estado,lista,ver,limpar,inicio,revertido,skip,reconstruir,hold} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: hold = teste de sinais; revertido = depois de desfazer um passo não idempotente; reconstruir = após rc 4.\nrc: 0 ok, 2 uso, 3 não encontrado, 4 estado corrompido.\n";
+const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--sem-dossier] [--aplicar] [-n N] {passo,fim,estado,lista,ver,limpar,inicio,revertido,skip,reconstruir,hold} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: hold = teste de sinais; revertido = depois de desfazer um passo não idempotente; reconstruir = após rc 4.\nrc: 0 ok, 2 uso, 3 não encontrado, 4 estado corrompido.\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -377,6 +377,23 @@ pub fn frontmatter_slug(sp_path: &Path) -> Option<String> {
     slug.captures(&block).map(|c| c[1].to_string())
 }
 
+fn dossier_gate(sp: Option<&Path>, phase: &str, skip: bool) -> Result<(), String> {
+    let Some(sp) = sp.filter(|_| !skip) else {
+        return Ok(());
+    };
+    let Ok(text) = std::fs::read_to_string(sp) else {
+        return Ok(());
+    };
+    let phase = crate::phases::normalise_phase(phase);
+    if !text.lines().any(|l| l.starts_with("## Dossier"))
+        || !crate::phases::required_for(&crate::phases::michi_de_texto(&text))
+            .contains(&phase.as_str())
+    {
+        return Ok(());
+    }
+    crate::dossier::check(&text, &phase)
+}
+
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
     append(root, slug, &phase, step, "fim", true, None)?;
@@ -599,6 +616,11 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             obrigatoria: false,
         },
         Opt {
+            nome: "sem-dossier",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
             nome: "aplicar",
             valor: false,
             obrigatoria: false,
@@ -775,7 +797,8 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
                 sp.as_deref(),
                 commit_dir.as_deref(),
             ),
-            "fim" => finish(&root, slug, phase, step),
+            "fim" => dossier_gate(sp.as_deref(), phase, a.flag("sem-dossier"))
+                .and_then(|()| finish(&root, slug, phase, step)),
             "skip" => skip(&root, slug, phase, step, a.get("motivo").unwrap_or("")),
             _ => reverted(&root, slug, phase, step),
         };
@@ -1444,5 +1467,19 @@ mod tests {
         let v: Value = serde_json::from_str(out.trim()).unwrap();
         assert_eq!(v["reconstruido"], true);
         assert_eq!(v["fase"], "DP");
+    }
+
+    #[test]
+    fn dossier_gate_is_neutral_without_section_and_blocks_without_entry() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("sp.md");
+        std::fs::write(&p, "---\nslug: x\n---\n# t\n").unwrap();
+        assert!(dossier_gate(Some(&p), "dr", false).is_ok());
+        assert!(dossier_gate(None, "dr", false).is_ok());
+        std::fs::write(&p, "---\nslug: x\n---\n# t\n\n## Dossier\n\n").unwrap();
+        assert!(dossier_gate(Some(&p), "dr", false).is_err());
+        assert!(dossier_gate(Some(&p), "dr", true).is_ok());
+        std::fs::write(&p, "---\nslug: x\n---\n## Dossier\n\n### dr\nFeito: a\nDecisões: b\nProvas: c\nFicheiros: d\nPróximo passo: e\n").unwrap();
+        assert!(dossier_gate(Some(&p), "dr", false).is_ok());
     }
 }
