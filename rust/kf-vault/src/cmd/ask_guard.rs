@@ -14,6 +14,39 @@ const REASON: &str =
 const FOLLOWUP: &str =
     "Fim de turno sem follow-up: acrescenta um AskUserQuestion com 2-4 próximos passos \
                         (recomendado primeiro, resposta livre «Other»), sem repetir a resposta.";
+const CONJUNTO: &str =
+    "Pergunta de confirmação sobre um conjunto sem lista: refaz o AskUserQuestion com os itens \
+                       nomeados no corpo (um por linha ou entre backticks), um timeout nunca autoriza apagar.";
+const SUBSTANTIVOS_CONJUNTO: &[&str] = &[
+    "branches",
+    "worktrees",
+    "sps",
+    "ficheiros",
+    "pastas",
+    "commits",
+    "prs",
+    "skills",
+    "tarefas",
+    "itens",
+    "memórias",
+    "painéis",
+    "sessões",
+    "ramos",
+];
+const DETERMINANTES_CONJUNTO: &[&str] = &[
+    "as",
+    "os",
+    "estas",
+    "estes",
+    "essas",
+    "esses",
+    "todas",
+    "todos",
+    "todas as",
+    "todos os",
+    "demais",
+    "restantes",
+];
 const EDIT_TOOLS: &[&str] = &["Edit", "Write", "NotebookEdit", "MultiEdit"];
 const SHELLS: &[&str] = &["Bash", "PowerShell"];
 const LEITURA: &[&str] = &[
@@ -820,6 +853,7 @@ fn occorrencias(cmd: &str, pedaco: &str) -> Vec<String> {
 
 struct Turno {
     texto: Option<String>,
+    perguntas: String,
     perguntou: bool,
     completa: bool,
     sinais: Json,
@@ -828,6 +862,7 @@ struct Turno {
 fn scan_turno(lines: &[Vec<u8>]) -> Turno {
     let mut texto: Option<String> = None;
     let mut asked = false;
+    let mut perguntas = String::new();
     let mut sinais = Json::Obj(vec![
         ("tools".into(), Json::Arr(Vec::new())),
         ("efeito".into(), Json::Bool(false)),
@@ -862,6 +897,7 @@ fn scan_turno(lines: &[Vec<u8>]) -> Turno {
             }
             return Turno {
                 texto,
+                perguntas,
                 perguntou: asked || automatico(&blocos),
                 completa: true,
                 sinais,
@@ -874,6 +910,9 @@ fn scan_turno(lines: &[Vec<u8>]) -> Turno {
                 });
             for b in blocos.iter().rev() {
                 sinal(&mut sinais, b);
+                if b.get("name").and_then(Json::as_str) == Some("AskUserQuestion") {
+                    perguntas.push_str(&texto_perguntas(b));
+                }
             }
             if texto.is_none() {
                 let partes: Vec<String> = blocos
@@ -891,15 +930,90 @@ fn scan_turno(lines: &[Vec<u8>]) -> Turno {
     }
     Turno {
         texto,
+        perguntas,
         perguntou: asked,
         completa: false,
         sinais,
     }
 }
 
-fn from_transcript(path: &Path) -> std::io::Result<(Option<String>, bool, Json)> {
+fn texto_perguntas(bloco: &Json) -> String {
+    let mut out = String::new();
+    let qs = bloco
+        .get("input")
+        .and_then(|i| i.get("questions"))
+        .and_then(Json::as_arr)
+        .unwrap_or(&[]);
+    for q in qs {
+        for k in ["question", "header"] {
+            if let Some(t) = q.get(k).and_then(Json::as_str) {
+                out.push_str(t);
+                out.push('\n');
+            }
+        }
+        for o in q.get("options").and_then(Json::as_arr).unwrap_or(&[]) {
+            for k in ["label", "description"] {
+                if let Some(t) = o.get(k).and_then(Json::as_str) {
+                    out.push_str(t);
+                    out.push('\n');
+                }
+            }
+        }
+        out.push('\u{1}');
+    }
+    out
+}
+
+fn palavras_minusculas(texto: &str) -> Vec<String> {
+    texto
+        .to_lowercase()
+        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|w| !w.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+fn refere_conjunto(texto: &str) -> bool {
+    let p = palavras_minusculas(texto);
+    p.iter().enumerate().any(|(i, w)| {
+        SUBSTANTIVOS_CONJUNTO.contains(&w.as_str())
+            && i > 0
+            && (DETERMINANTES_CONJUNTO.contains(&p[i - 1].as_str())
+                || p[i - 1].chars().all(|c| c.is_ascii_digit())
+                || (i > 1 && DETERMINANTES_CONJUNTO.contains(&p[i - 2].as_str())))
+    })
+}
+
+fn itens_enumerados(texto: &str) -> usize {
+    let backticks = texto.matches('`').count() / 2;
+    let bullets = texto
+        .lines()
+        .filter(|l| {
+            let t = l.trim_start();
+            t.starts_with("- ") || t.starts_with("* ") || t.starts_with("• ")
+        })
+        .count();
+    let virgulas = texto
+        .split(':')
+        .skip(1)
+        .map(|r| r.matches(',').count() + 1)
+        .max()
+        .unwrap_or(0);
+    let virgulas = if virgulas >= 3 { virgulas } else { 0 };
+    backticks.max(bullets).max(virgulas)
+}
+
+fn pergunta_conjunto_sem_lista(bloco: &str) -> bool {
+    bloco
+        .split('\u{1}')
+        .filter(|q| !q.trim().is_empty())
+        .any(|q| refere_conjunto(q) && itens_enumerados(q) < 2)
+}
+
+fn from_transcript(path: &Path) -> std::io::Result<(Option<String>, bool, Json, String)> {
     let mut last = Turno {
         texto: None,
+        perguntas: String::new(),
         perguntou: false,
         completa: false,
         sinais: Json::Null,
@@ -911,7 +1025,7 @@ fn from_transcript(path: &Path) -> std::io::Result<(Option<String>, bool, Json)>
             break;
         }
     }
-    Ok((last.texto, last.perguntou, last.sinais))
+    Ok((last.texto, last.perguntou, last.sinais, last.perguntas))
 }
 
 fn escrever_log(path: &Path, texto: &str, motivo: &str, sinais: Option<&Json>) {
@@ -970,22 +1084,35 @@ fn hook(payload: &Json) -> Option<Json> {
     if !loops::ativos(None, sid).is_empty() {
         return None;
     }
+    decidir(payload)
+}
+
+fn decidir(payload: &Json) -> Option<Json> {
     let mut texto = payload
         .get("last_assistant_message")
         .and_then(Json::as_str)
         .map(String::from);
     let mut perguntou = false;
+    let mut perguntas = String::new();
     let mut sinais: Option<Json> = None;
     if let Some(t) = payload.get("transcript_path").and_then(Json::as_str) {
-        if let Ok((t_texto, asked, s)) = from_transcript(Path::new(t)) {
+        if let Ok((t_texto, asked, s, q)) = from_transcript(Path::new(t)) {
             if texto.is_none() {
                 texto = t_texto;
             }
             perguntou = asked;
+            perguntas = q;
             sinais = Some(s);
         }
     }
     let texto = texto.unwrap_or_default();
+    if perguntou && pergunta_conjunto_sem_lista(&perguntas) {
+        escrever_log(&log_path(), &texto, "conjunto-sem-lista", sinais.as_ref());
+        return Some(crate::json::obj(vec![
+            ("decision", Json::Str("block".into())),
+            ("reason", Json::Str(CONJUNTO.into())),
+        ]));
+    }
     if perguntou || tem_bang(&texto) {
         return None;
     }
@@ -1058,5 +1185,101 @@ mod launch_tests {
     #[test]
     fn plain_launch_still_works() {
         assert!(tem_launch("kf sp-handoff --launch /tmp/h.md"));
+    }
+}
+
+#[cfg(test)]
+mod conjunto_tests {
+    use super::{decidir, pergunta_conjunto_sem_lista, scan_turno};
+    use crate::json;
+
+    #[test]
+    fn set_question_without_items_is_flagged() {
+        assert!(pergunta_conjunto_sem_lista(
+            "Apago as branches integradas?\nSim\nNão\n\u{1}"
+        ));
+        assert!(pergunta_conjunto_sem_lista(
+            "Limpar estas worktrees?\n\u{1}"
+        ));
+        assert!(pergunta_conjunto_sem_lista("Remover 12 ficheiros?\n\u{1}"));
+    }
+
+    #[test]
+    fn set_question_with_listed_items_passes() {
+        assert!(!pergunta_conjunto_sem_lista(
+            "Apago as branches integradas?\n- agent/a\n- agent/b\n\u{1}"
+        ));
+        assert!(!pergunta_conjunto_sem_lista(
+            "Limpar estas worktrees: `wt-a`, `wt-b`?\n\u{1}"
+        ));
+        assert!(!pergunta_conjunto_sem_lista(
+            "Apagar as branches: a, b, c?\n\u{1}"
+        ));
+    }
+
+    #[test]
+    fn question_without_a_set_passes() {
+        assert!(!pergunta_conjunto_sem_lista(
+            "Apago a branch `agent/a`?\n\u{1}"
+        ));
+        assert!(!pergunta_conjunto_sem_lista(
+            "Fazer merge agora?\nSim\nNão\n\u{1}"
+        ));
+        assert!(!pergunta_conjunto_sem_lista(""));
+    }
+
+    fn transcript(question: &str) -> String {
+        let user = r#"{"message":{"role":"user","content":"limpa"}}"#;
+        let ask = format!(
+            r#"{{"message":{{"role":"assistant","content":[{{"type":"tool_use","name":"AskUserQuestion","input":{{"questions":[{{"question":"{question}","header":"Limpeza","options":[{{"label":"Sim","description":"apagar"}},{{"label":"Não","description":"manter"}}]}}]}}}}]}}}}"#
+        );
+        format!("{user}\n{ask}\n")
+    }
+
+    fn run_hook(question: &str) -> Option<json::Json> {
+        let dir = std::env::temp_dir().join(format!(
+            "ask-guard-conjunto-{}-{}",
+            std::process::id(),
+            question.len()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.jsonl");
+        std::fs::write(&path, transcript(question)).unwrap();
+        let payload = json::parse(&format!(
+            r#"{{"session_id":"conjunto-test","transcript_path":"{}","last_assistant_message":"ok"}}"#,
+            path.display()
+        ))
+        .unwrap();
+        let out = decidir(&payload);
+        let _ = std::fs::remove_dir_all(&dir);
+        out
+    }
+
+    #[test]
+    fn turn_collects_the_ask_user_question_input() {
+        let t = transcript("Apago as branches integradas?");
+        let lines: Vec<Vec<u8>> = t.lines().map(|l| l.as_bytes().to_vec()).collect();
+        let turno = scan_turno(&lines);
+        assert!(turno.perguntou);
+        assert!(turno.perguntas.contains("Apago as branches integradas?"));
+    }
+
+    #[test]
+    fn hook_blocks_a_set_question_without_list() {
+        let out = run_hook("Apago as branches integradas?").expect("blocked");
+        assert_eq!(
+            out.get("decision").and_then(json::Json::as_str),
+            Some("block")
+        );
+        assert!(out
+            .get("reason")
+            .and_then(json::Json::as_str)
+            .unwrap()
+            .contains("conjunto"));
+    }
+
+    #[test]
+    fn hook_lets_a_listed_question_through() {
+        assert!(run_hook("Apago as branches `agent/a`, `agent/b`?").is_none());
     }
 }
