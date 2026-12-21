@@ -178,6 +178,16 @@ fn reviewed(events: &[Event]) -> bool {
         })
 }
 
+fn gated(events: &[Event]) -> bool {
+    closed_steps(events)
+        .iter()
+        .any(|(phase, step, _)| match phase.as_str() {
+            "gates" => true,
+            "verificar" => step == "verificar" || step.contains("gates"),
+            _ => false,
+        })
+}
+
 fn shipped(events: &[Event]) -> bool {
     closed_steps(events)
         .iter()
@@ -190,6 +200,9 @@ fn shipped(events: &[Event]) -> bool {
 
 pub(crate) fn satisfied_for(events: &[Event], tier: &str) -> HashSet<String> {
     let mut done = satisfied(events);
+    if !gated(events) {
+        done.remove("verificar");
+    }
     if tier == "pequena" {
         let started = events
             .iter()

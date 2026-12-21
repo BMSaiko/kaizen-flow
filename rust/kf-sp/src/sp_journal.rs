@@ -409,7 +409,19 @@ pub fn evidence(
     rc: i32,
     reference: &str,
 ) -> Result<(), String> {
+    evidence_step(root, slug, (phase, None), command, rc, reference)
+}
+
+pub fn evidence_step(
+    root: &Path,
+    slug: &str,
+    (phase, step): (&str, Option<&str>),
+    command: &str,
+    rc: i32,
+    reference: &str,
+) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
+    let step = step.unwrap_or(&phase);
     if crate::phases::canonical_of(&phase).is_none() {
         return Err(format!(
             "fase '{phase}' não é canónica; fases válidas: {}",
@@ -425,8 +437,8 @@ pub fn evidence(
         ));
     }
     let motivo = format!("auto-evidencia: cmd={command} rc={rc} ref={reference}");
-    append(root, slug, &phase, &phase, "fim", true, Some(&motivo))?;
-    write_checkpoint(root, slug, Some(&phase), Some(&phase), None).map(|_| ())
+    append(root, slug, &phase, step, "fim", true, Some(&motivo))?;
+    write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
 pub(crate) fn read_journal(path: &Path) -> Option<(Vec<Event>, Option<String>)> {
@@ -812,7 +824,8 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         ) else {
             return usage_error("evidencia exige --fase, --cmd, --rc (inteiro) e --ref");
         };
-        return match evidence(&root, slug, phase, cmd, rc, reference) {
+        let step = a.get("passo").filter(|s| !s.is_empty());
+        return match evidence_step(&root, slug, (phase, step), cmd, rc, reference) {
             Ok(()) => (String::new(), raiz_aviso, 0),
             Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
         };

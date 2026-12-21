@@ -49,7 +49,11 @@ fn a_raw_old_journal_line_is_still_read() {
     let line = |fase: &str| {
         format!("{{\"ts\": \"2026-12-17T08:00:00.000+00:00\", \"pid\": 1, \"fase\": \"{fase}\", \"passo\": \"{fase}\", \"evento\": \"fim\", \"idempotente\": true}}\n")
     };
-    std::fs::write(&path, format!("{}{}", line("da"), line("review"))).unwrap();
+    std::fs::write(
+        &path,
+        format!("{}{}{}", line("da"), line("gates"), line("review")),
+    )
+    .unwrap();
     assert_eq!(
         missing(d.path(), "s", "grande"),
         ["entender", "plano", "ship"]
@@ -237,4 +241,34 @@ fn the_open_closing_step_does_not_block_the_close() {
         begin(d.path(), "s", "ship", "report", true).unwrap();
         assert_eq!(missing(d.path(), "s", "grande"), ["ship"], "{phase}");
     }
+}
+
+#[test]
+fn gates_are_required_by_name_in_every_tier() {
+    let d = tempfile::tempdir().unwrap();
+    for p in ["entender", "plano", "fazer"] {
+        skip(d.path(), "s", p, p, "x").unwrap();
+    }
+    begin(d.path(), "s", "verificar", "gates", true).unwrap();
+    skip(d.path(), "s", "verificar", "auditar", "x").unwrap();
+    for tier in ["pequena", "media", "grande"] {
+        assert!(missing(d.path(), "s", tier).contains(&"verificar".to_string()));
+    }
+    finish(d.path(), "s", "verificar", "review").unwrap();
+    assert!(missing(d.path(), "s", "grande").contains(&"verificar".to_string()));
+    finish(d.path(), "s", "verificar", "gates").unwrap();
+    assert_eq!(missing(d.path(), "s", "grande"), ["ship"]);
+}
+
+#[test]
+fn evidence_can_name_the_review_step() {
+    let d = tempfile::tempdir().unwrap();
+    let evidence = |step| {
+        kf_sp::sp_journal::evidence_step(d.path(), "s", ("verificar", step), "cmd", 0, "pr#1")
+            .unwrap()
+    };
+    evidence(None);
+    assert!(missing(d.path(), "s", "media").contains(&"verificar".to_string()));
+    evidence(Some("review"));
+    assert!(!missing(d.path(), "s", "media").contains(&"verificar".to_string()));
 }

@@ -326,8 +326,8 @@ fn order_error_consistente_entre_roots() {
 fn revertido_de_um_passo_nao_anula_outro_passo_da_fase() {
     let d = tmp("revertido-passo");
     skip_all_before(&d, "s", "verificar");
-    begin(&d, "s", "verificar", "p1", true).unwrap();
-    finish(&d, "s", "verificar", "p1").unwrap();
+    begin(&d, "s", "verificar", "gates", true).unwrap();
+    finish(&d, "s", "verificar", "gates").unwrap();
     begin(&d, "s", "verificar", "p2", true).unwrap();
     reverted(&d, "s", "verificar", "p2").unwrap();
     assert!(
@@ -440,7 +440,7 @@ fn fase_em_maiusculas_e_canonica() {
         "--fase",
         "VERIFICAR",
         "--passo",
-        "p1",
+        "gates",
     ]);
     assert_ne!(rc, 0, "{err}");
     assert!(err.contains("entender"), "{err}");
@@ -466,7 +466,7 @@ fn fase_em_maiusculas_e_canonica() {
         "--fase",
         "VERIFICAR",
         "--passo",
-        "p1",
+        "gates",
     ]);
     assert_eq!(rc3, 0);
     let falta = missing(&d, "s", "pequena");

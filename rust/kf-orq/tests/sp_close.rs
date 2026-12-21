@@ -890,7 +890,9 @@ fn an_open_closing_step_still_closes_the_sp() {
     for f in ["entender", "plano", "fazer"] {
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
     }
-    kf_sp::sp_journal::finish(&d, "a", "verificar", "review").unwrap();
+    for step in ["gates", "review"] {
+        kf_sp::sp_journal::finish(&d, "a", "verificar", step).unwrap();
+    }
     kf_sp::sp_journal::finish(&d, "a", "ship", "pr").unwrap();
     kf_sp::sp_journal::begin(&d, "a", "ship", "fechar", true).unwrap();
     let mut o = opts(&d, None);
