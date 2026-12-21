@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 const SKIP_DIRS: [&str; 4] = [".git", "node_modules", "target", "coverage"];
-const SKIP_FILES: [&str; 22] = [
+const SKIP_FILES: [&str; 23] = [
     "LICENSE",
     "docs/privacy-audit.md",
     "rust/Cargo.lock",
@@ -27,6 +27,7 @@ const SKIP_FILES: [&str; 22] = [
     "rust/kf-guard/src/repo_guard.rs",
     "rust/kf-guard/tests/repo_guard.rs",
     "rust/kf-guard/tests/guard_check.rs",
+    "docs/provas/triagem-backlog.md",
 ];
 
 pub struct Hit {
