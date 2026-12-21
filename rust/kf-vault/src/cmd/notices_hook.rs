@@ -16,14 +16,7 @@ const OCUPADO: [&str; 4] = [
 
 /// `painel_backend.painel_atual()[1]`: id do painel do ambiente.
 fn painel_atual() -> Option<String> {
-    for var in ["HERDR_PANE_ID", "WEZTERM_PANE", "TMUX_PANE"] {
-        if let Ok(v) = std::env::var(var) {
-            if !v.is_empty() {
-                return Some(v);
-            }
-        }
-    }
-    None
+    kf_core::session::pane()
 }
 
 fn raiz() -> PathBuf {

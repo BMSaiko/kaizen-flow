@@ -588,14 +588,11 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
     let Ok(Value::Object(data)) = serde_json::from_slice::<Value>(stdin) else {
         return (String::new(), String::new(), 0);
     };
-    let repo = std::env::var("CLAUDE_PROJECT_DIR")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| {
-            std::env::current_dir()
-                .map(|d| d.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        });
+    let repo = kf_core::session::project_dir().unwrap_or_else(|| {
+        std::env::current_dir()
+            .map(|d| d.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    });
     let tool = data.get("tool_name").and_then(Value::as_str).unwrap_or("");
     let input = data
         .get("tool_input")
