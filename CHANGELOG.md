@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed
+- `kf ci-watch` and `kf pr-watch` (also used by `kf pr-close`): an empty check list counts as pending for the first 3 minutes instead of ready, so a PR opened seconds ago is not reported green, nor merged with `--merge`, before its checks register. Repos without CI still become ready after that.
+- `kf guard`: `gh pr merge` checks the CI of the PR and repo named in the command (number, URL or branch, `-R/--repo`, `cd`, simple variables) instead of the current branch of the session's project, accepts `NEUTRAL` checks, and blocks when the directory cannot be resolved. `kf-guard.log` records why a command was blocked (`existing-block:<code>`), in enforce mode too. `indirect-read` ignores literal backticks and `$` in single quotes, quoted text in heredocs, comments and plain arithmetic `$((...))`.
+
 ### Changed
 - michi goes from 12 to 5 phases: `entender`, `plano`, `fazer`, `verificar`, `ship`. The SP field `escalao` (`pequena`, `media`, `grande`; written by `kf sp-new` and `kf sp-escalao`, only goes up) decides which ones `kf fase-check` and `kf sp-fechar` require; `media` and `grande` also need an independent review. Old phase names in journals still count. Without `escalao`, `michi_modelo: simples` means `pequena` and the rest `grande`.
 - Dossier and per-phase Reflect no longer block `kf sp-journal fim`, `kf fase-check` or `kf sp-handoff`; one Reflect line is still required to close.

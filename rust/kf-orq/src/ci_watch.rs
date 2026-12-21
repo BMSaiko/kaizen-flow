@@ -1,4 +1,4 @@
-use crate::pr_watch::{classify, pr_ref};
+use crate::pr_watch::{classify, has_no_checks, pr_ref, NO_CHECKS_GRACE_SECS};
 use crate::proc;
 use regex::Regex;
 use serde_json::{json, Value};
@@ -443,7 +443,16 @@ pub fn watch(pr: &str, gh: &mut dyn Gh, o: &Options, env: &mut Env) -> i32 {
             }
             failing = live;
         }
+        if state == "pronto"
+            && has_no_checks(&view)
+            && (env.now)() - start < NO_CHECKS_GRACE_SECS as i64
+        {
+            state = "sem-checks";
+        }
         match state {
+            "sem-checks" => {
+                emit(env, event("pending", None, "awaiting-checks", None));
+            }
             "merged" => {
                 emit(env, event("merged", None, "none", None));
                 return 0;

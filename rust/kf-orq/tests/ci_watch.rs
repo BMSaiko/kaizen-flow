@@ -454,3 +454,32 @@ fn usage_documents_max_iter_classes_and_reasons() {
         assert!(err.contains(needle), "{needle}");
     }
 }
+
+#[test]
+fn empty_check_list_is_pending_until_checks_register() {
+    let mut gh = Fake::default();
+    gh.views.push_back(view(vec![]));
+    gh.views
+        .push_back(view(vec![check("a", "IN_PROGRESS", "", "1", T0)]));
+    gh.views
+        .push_back(view(vec![check("a", "COMPLETED", "SUCCESS", "1", T0)]));
+    let (rc, lines) = drive(&mut gh, &opts(true, &[]), parse_epoch(T0).unwrap());
+    assert_eq!(rc, 0);
+    assert!(
+        lines[0].contains("\"action\":\"awaiting-checks\""),
+        "{lines:?}"
+    );
+    assert_eq!(gh.views.len(), 1);
+    assert_eq!(gh.calls, vec!["worktrees", "merge 7"]);
+}
+
+#[test]
+fn repo_without_checks_is_ready_after_the_grace_period() {
+    let mut gh = Fake::default();
+    gh.views.push_back(view(vec![]));
+    let (rc, lines) = drive(&mut gh, &opts(false, &[]), parse_epoch(T0).unwrap());
+    assert_eq!(rc, 0);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].contains("awaiting-checks"));
+    assert!(lines[1].contains("\"state\":\"ready\""));
+}

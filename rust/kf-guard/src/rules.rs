@@ -112,7 +112,8 @@ fn env_dump_hit(command: &str) -> bool {
 
 fn indirect_read(command: &str) -> bool {
     let r = rules();
-    segments(command).iter().any(|seg| {
+    let text = super::literals::blank(command);
+    segments(&text).iter().any(|seg| {
         let program = base_name(&seg[0]);
         r.readers.programs.iter().any(|p| p == program)
             && seg[1..]
