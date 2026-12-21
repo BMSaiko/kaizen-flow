@@ -28,10 +28,10 @@ Regra aplicada: Doing ≤ 3; ideias importadas cortadas ou adiadas com razão; c
 | atlas | 2 | 0 | 7 | 7 stale |
 | foco | 8 | 0 | 0 | projeto ativo |
 | kaizenflow (legacy) | 6 | 0 | 0 | recentes (12-20/21); manter, renomear projeto depois |
-| heimdall-core | 2 | 0 | 3 | 3 stale |
+| vault-core | 2 | 0 | 3 | 3 stale |
 | blender | 0 | 0 | 4 | 4 stale |
 | michi | 4 | 0 | 0 | projeto ativo |
-| heimdall | 3 | 0 | 0 | projeto ativo |
+| vault | 3 | 0 | 0 | projeto ativo |
 | side-hustle | 3 | 0 | 0 | projeto ativo |
 | rota86 | 0 | 0 | 2 | 2 stale |
 | _default | 1 | 0 | 0 | manter |
@@ -53,7 +53,7 @@ Movidos para `~/.local/share/kaizen-flow/sps/_backups/cortados-2026-12-21/` com 
 
 ## Adiados (83)
 
-Stale (>30 dias sem atividade, criados antes de 2026-11-21), mantidos em TODO sem execução até reavaliação. Concentração: improvement-backlog (39), infra (20), act-of-god (7), atlas (7), blender (4), heimdall-core (3), rota86 (2), foodlister (1).
+Stale (>30 dias sem atividade, criados antes de 2026-11-21), mantidos em TODO sem execução até reavaliação. Concentração: improvement-backlog (39), infra (20), act-of-god (7), atlas (7), blender (4), vault-core (3), rota86 (2), foodlister (1).
 
 ## Doing ≤ 3
 

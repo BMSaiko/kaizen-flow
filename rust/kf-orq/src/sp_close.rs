@@ -171,18 +171,52 @@ pub fn changed_paths(cwd: &Path) -> Vec<String> {
     paths
 }
 
+fn cites(text: &str, path: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-' | '/' | '.');
+    text.match_indices(path).any(|(i, m)| {
+        let before = text[..i].chars().next_back();
+        let mut rest = text[i + m.len()..].chars();
+        let after = match rest.next() {
+            Some('.') => rest.next(),
+            c => c,
+        };
+        !before.is_some_and(part) && !after.is_some_and(part)
+    })
+}
+
+pub fn split_owned(
+    paths: Vec<String>,
+    slug: &str,
+    text: &str,
+    linked_worktree: bool,
+) -> (Vec<String>, Vec<String>) {
+    paths
+        .into_iter()
+        .partition(|p| linked_worktree || p.contains(slug) || cites(text, p))
+}
+
 pub(crate) fn write_commit(
     cwd: &Path,
     slug: &str,
     subject: &str,
     paths: &[String],
+    foreign: &[String],
 ) -> std::io::Result<PathBuf> {
     let out = cwd.join(format!("COMMIT_{}.md", stamp()));
     let stage: Vec<String> = paths.iter().map(|p| format!("git add {p}")).collect();
+    let outside = if foreign.is_empty() {
+        "Nada.".to_string()
+    } else {
+        let list: Vec<String> = foreign.iter().map(|p| format!("- {p}")).collect();
+        format!(
+            "Alterados mas não citados no SP; rever antes de confirmar:\n\n{}",
+            list.join("\n")
+        )
+    };
     std::fs::write(
         &out,
         format!(
-            "## Mensagem\n\n```\n{subject}\n\nFecha o SP {slug} (gates verdes, kf sp-fechar).\n```\n\n## Stage\n\n```\n{}\n```\n\n## Fora do commit\n\nNada além do que o git status mostrava; rever antes de confirmar.\n",
+            "## Mensagem\n\n```\n{subject}\n\nFecha o SP {slug} (gates verdes, kf sp-fechar).\n```\n\n## Stage\n\n```\n{}\n```\n\n## Fora do commit\n\n{outside}\n",
             stage.join("\n")
         ),
     )?;
@@ -868,6 +902,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         repo: o.commit_dir.clone(),
     };
     let proj = Some(sp.project.as_str());
+    let sp_text = read_sp(&sp.path)?;
     if o.next {
         lines.push(advance(&env, &slug, proj)?);
     } else {
@@ -883,13 +918,19 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         }
     }
     if o.commit {
-        let paths = changed_paths(&o.commit_dir);
-        if paths.is_empty() {
+        let linked = worktree_hint(&o.commit_dir, &slug).is_some();
+        let (paths, foreign) = split_owned(changed_paths(&o.commit_dir), &slug, &sp_text, linked);
+        if paths.is_empty() && foreign.is_empty() {
             lines.push("COMMIT: nada para stage (sem alterações ou fora de repo git)".to_string());
+        } else if paths.is_empty() {
+            lines.push(format!(
+                "COMMIT: nada do SP para stage; alterados e não citados no SP: {}",
+                foreign.join(", ")
+            ));
         } else {
             let subject = o.msg.clone().unwrap_or_else(|| default_subject(&slug));
-            let f =
-                write_commit(&o.commit_dir, &slug, &subject, &paths).map_err(|e| e.to_string())?;
+            let f = write_commit(&o.commit_dir, &slug, &subject, &paths, &foreign)
+                .map_err(|e| e.to_string())?;
             lines.push(format!("COMMIT: {}", f.display()));
         }
     }
