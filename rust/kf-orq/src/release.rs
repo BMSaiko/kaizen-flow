@@ -7,10 +7,10 @@ use std::path::Path;
 use std::time::Duration;
 
 const GATES: [&str; 4] = [
-    "npm test",
+    "cargo test --manifest-path rust/Cargo.toml",
     "cargo clippy --manifest-path rust/Cargo.toml -- -D warnings",
-    "node bin/kaizen.js audit",
-    "node bin/kaizen.js catalog",
+    "kf privacy-audit .",
+    "kf catalog --check",
 ];
 const SEP: char = '\x1e';
 const CAMPO: char = '\x1f';

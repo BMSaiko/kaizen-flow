@@ -19,7 +19,7 @@ Sem `--criar` (ou com `--dry-run`, que nunca cria) imprime o corpo (template `PR
 
 `--repo` é o caminho local do repo (cwd do `gh`), não `owner/nome`; o SP precisa de `pr:` no frontmatter. Provado com PR real (#1, repo de teste, fechado).
 
-Antes de `gh pr create`, em repos com `bin/kaizen.js` corre `node bin/kaizen.js audit .`; hits = rc 1, PR não criado.
+Antes de `gh pr create`, corre `kf privacy-audit .`; hits = rc 1, PR não criado.
 
 Outros rc: 2 review não aprovado; 5 corpo sem «feito» ou sem «prova»; 6 base ambígua.
 
