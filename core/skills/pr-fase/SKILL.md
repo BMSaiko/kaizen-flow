@@ -5,7 +5,7 @@ version: 1.1.0
 ---
 # pr-fase
 
-Só depois do ciclo `/auditar` APROVADO. Push e done: `michi/references/michi-gates.md` §Fase 5.
+Só depois do ciclo `/auditar` APROVADO. Push e done: `michi/references/michi-gates.md` §Done.
 
 `kf pr-corpo <SP.md> --review <estado.json> [--auditoria <relatorio kf auditar>] [--repo R] [--titulo T] [--base B] [--pacote <sp/proofs/slug>] [--url-base U] [--criar] [--dry-run]`
 

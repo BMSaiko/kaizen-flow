@@ -15,7 +15,7 @@ def texto():
     return SKILL.read_text(encoding="utf-8")
 
 
-def test_tamanho_max_5kb():
+def test_tamanho_max_6kb():
     assert len(SKILL.read_bytes()) <= 6 * 1024
 
 
@@ -33,7 +33,7 @@ def test_skills_da_tabela_existem():
 
 def test_ordem_do_fluxo_descrita_uma_vez():
     t = texto()
-    assert t.count("dr → grill → dp → da → gates → auditar → review → docs → ship → report → reflect → commit") == 1
+    assert t.count("entender → plano → fazer → verificar → ship") == 1
 
 
 def test_comandos_skip_preservados():
@@ -44,7 +44,7 @@ def test_comandos_skip_preservados():
 
 def test_versao_incrementada():
     m = re.search(r"^version:\s*([\d.]+)", texto(), re.M)
-    assert m and tuple(map(int, m.group(1).split("."))) >= (2, 6)
+    assert m and tuple(map(int, m.group(1).split("."))) >= (3, 0)
 
 
 def test_referencias_citadas_existem():

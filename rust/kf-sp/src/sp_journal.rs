@@ -309,14 +309,14 @@ pub(crate) fn begin_com(
     commit_dir: Option<&Path>,
 ) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
-    let michi = match sp {
-        Some(p) => crate::phases::michi_em_arquivo(p),
-        None => crate::phases::sp_michi(slug),
+    let tier = match sp {
+        Some(p) => crate::phases::escalao_em_arquivo(p),
+        None => crate::phases::sp_escalao(slug),
     };
-    if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, &michi, &phase) {
+    if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, &tier, &phase) {
         return Err(msg);
     }
-    if phase == "da" {
+    if crate::phases::canonical_of(&phase) == Some("fazer") && tier == "grande" {
         cuts_gate(root, slug, sp)?;
     }
     append(root, slug, &phase, step, "inicio", idempotent, None)?;
@@ -377,23 +377,6 @@ pub fn frontmatter_slug(sp_path: &Path) -> Option<String> {
     slug.captures(&block).map(|c| c[1].to_string())
 }
 
-fn dossier_gate(sp: Option<&Path>, phase: &str, skip: bool) -> Result<(), String> {
-    let Some(sp) = sp.filter(|_| !skip) else {
-        return Ok(());
-    };
-    let Ok(text) = std::fs::read_to_string(sp) else {
-        return Ok(());
-    };
-    let phase = crate::phases::normalise_phase(phase);
-    if !text.lines().any(|l| l.starts_with("## Dossier"))
-        || !crate::phases::required_for(&crate::phases::michi_de_texto(&text))
-            .contains(&phase.as_str())
-    {
-        return Ok(());
-    }
-    crate::dossier::check(&text, &phase)
-}
-
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
     append(root, slug, &phase, step, "fim", true, None)?;
@@ -408,7 +391,7 @@ pub fn reverted(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), 
 
 pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
-    if !crate::phases::CANONICAL.contains(&phase.as_str()) {
+    if crate::phases::canonical_of(&phase).is_none() {
         return Err(format!(
             "fase '{phase}' não é canónica; fases válidas: {}",
             crate::phases::CANONICAL.join(", ")
@@ -427,7 +410,7 @@ pub fn evidence(
     reference: &str,
 ) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
-    if !crate::phases::CANONICAL.contains(&phase.as_str()) {
+    if crate::phases::canonical_of(&phase).is_none() {
         return Err(format!(
             "fase '{phase}' não é canónica; fases válidas: {}",
             crate::phases::CANONICAL.join(", ")
@@ -857,8 +840,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
                 sp.as_deref(),
                 commit_dir.as_deref(),
             ),
-            "fim" => dossier_gate(sp.as_deref(), phase, a.flag("sem-dossier"))
-                .and_then(|()| finish(&root, slug, phase, step)),
+            "fim" => finish(&root, slug, phase, step),
             "skip" => skip(&root, slug, phase, step, a.get("motivo").unwrap_or("")),
             _ => reverted(&root, slug, phase, step),
         };
@@ -933,11 +915,12 @@ mod tests {
     }
 
     fn skip_prior(d: &Tmp, slug: &str, fase: &str) {
+        let target = crate::phases::canonical_of(fase).unwrap();
         let idx = crate::phases::CANONICAL
             .iter()
-            .position(|p| *p == fase)
+            .position(|p| *p == target)
             .unwrap();
-        for p in crate::phases::required_for("default") {
+        for p in crate::phases::required_for("grande") {
             if crate::phases::CANONICAL
                 .iter()
                 .position(|q| *q == p)
@@ -1122,7 +1105,7 @@ mod tests {
         drop(f);
         finish(&d, "s", "da", "p1").unwrap();
         let (events, warning) = read_journal(&jp).unwrap();
-        assert_eq!(events.len(), 5);
+        assert_eq!(events.len(), 4);
         assert!(warning.is_none());
         let quarantined = std::fs::read_dir(jp.parent().unwrap())
             .unwrap()
@@ -1145,7 +1128,7 @@ mod tests {
         std::fs::write(&jp, text.trim_end()).unwrap();
         finish(&d, "s", "da", "p1").unwrap();
         let (events, _) = read_journal(&jp).unwrap();
-        assert_eq!(events.len(), 5);
+        assert_eq!(events.len(), 4);
         let count = std::fs::read_dir(jp.parent().unwrap()).unwrap().count();
         assert_eq!(count, 2);
     }
@@ -1595,19 +1578,5 @@ mod tests {
         let v: Value = serde_json::from_str(out.trim()).unwrap();
         assert_eq!(v["reconstruido"], true);
         assert_eq!(v["fase"], "DP");
-    }
-
-    #[test]
-    fn dossier_gate_is_neutral_without_section_and_blocks_without_entry() {
-        let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("sp.md");
-        std::fs::write(&p, "---\nslug: x\n---\n# t\n").unwrap();
-        assert!(dossier_gate(Some(&p), "dr", false).is_ok());
-        assert!(dossier_gate(None, "dr", false).is_ok());
-        std::fs::write(&p, "---\nslug: x\n---\n# t\n\n## Dossier\n\n").unwrap();
-        assert!(dossier_gate(Some(&p), "dr", false).is_err());
-        assert!(dossier_gate(Some(&p), "dr", true).is_ok());
-        std::fs::write(&p, "---\nslug: x\n---\n## Dossier\n\n### dr\nFeito: a\nDecisões: b\nProvas: c\nFicheiros: d\nPróximo passo: e\n").unwrap();
-        assert!(dossier_gate(Some(&p), "dr", false).is_ok());
     }
 }

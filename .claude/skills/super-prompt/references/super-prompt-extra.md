@@ -25,7 +25,7 @@ Sem código de referência; usar os scripts (`python -I scripts/...`):
 - Perguntas: `michi-style.md` §1 (aberta por defeito; uma lista com diretiva é a resposta).
 - Sem enchimento: o SP é colável, o bloat é dívida.
 - DR mini cita fontes primárias (caminhos, URLs, strings de erro), não impressões.
-- Objetivo muda a meio: recomeçar na Fase 1, porque o grill-me é o gate de alinhamento.
+- Objetivo muda a meio: recomeçar em entender, porque o grill-me é o gate de alinhamento.
 - Pivot para outra tarefa: pitfall 7.
 
 ## Checklist de verificação (depois de guardar)

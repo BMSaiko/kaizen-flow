@@ -11,9 +11,11 @@ use std::path::{Path, PathBuf};
 
 pub const REL: &str = "knowledge/infra/reports/sp-metricas.md";
 
+pub const PHASE_WAIVER: &str = "## Dispensa de fases";
+
 pub const HEADER: &str = "# Métricas por SP\n\n| data | projeto | slug | horas | custo USD | reflects | gates à 1ª | horas por fase |\n|---|---|---|---|---|---|---|---|\n";
 
-pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª | horas por fase (journal do SP, n/d sem journal).\nCusto: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas` no frontmatter (1 = sim, mais = não, senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\nrc: 0 ok, 2 erro de uso\n";
+pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª | horas por fase (journal do SP, n/d sem journal).\nCusto: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas` no frontmatter (1 = sim, mais = não, senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\n     kf sp-metricas --excecoes  (SPs fechados com --sem-fases e percentagem sobre os Done)\nrc: 0 ok, 2 erro de uso\n";
 
 type Erro = String;
 
@@ -269,6 +271,28 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     crate::kf_errlog::wrap("sp-metricas", args, run_inner(args))
 }
 
+fn exceptions(sps: &[crate::sp_list::Sp]) -> String {
+    let done: Vec<_> = sps.iter().filter(|s| s.status == "Done").collect();
+    let waived: Vec<&str> = done
+        .iter()
+        .filter(|s| {
+            std::fs::read_to_string(&s.path)
+                .is_ok_and(|t| t.lines().any(|l| l.trim_end() == PHASE_WAIVER))
+        })
+        .map(|s| s.slug.as_str())
+        .collect();
+    let pct = 100.0 * waived.len() as f64 / done.len().max(1) as f64;
+    let mut out = format!(
+        "sem fases: {} de {} SPs Done ({pct:.1}%)\n",
+        waived.len(),
+        done.len()
+    );
+    for slug in waived {
+        out.push_str(&format!("  {slug}\n"));
+    }
+    out
+}
+
 fn run_inner(args: &[String]) -> (String, String, i32) {
     if args.len() == 2 && args[0] == "--reflect" {
         let tabela = tabela_reflect(&std::env::current_dir().unwrap_or_default());
@@ -277,6 +301,13 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             Ok(lines) => (lines.join("\n") + "\n", String::new(), 0),
             Err(e) => (String::new(), e, 1),
         };
+    }
+    if args.len() == 1 && args[0] == "--excecoes" {
+        return (
+            exceptions(&crate::sp_resolve::central_sps()),
+            String::new(),
+            0,
+        );
     }
     if args.len() != 1 {
         return (format!("{DOC}\n"), String::new(), 2);

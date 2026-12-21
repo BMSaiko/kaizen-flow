@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 const CODE_EXTENSIONS: [&str; 5] = ["rs", "py", "js", "ts", "toml"];
 const EXEMPT_SEGMENTS: [&str; 4] = ["knowledge", "proofs", ".kaizen", "plans"];
-const BLOCKED_PHASES: [&str; 4] = ["dr", "dp", "report", "reflect"];
+const BLOCKED_PHASES: [&str; 4] = ["entender", "plano", "dr", "dp"];
 const WRITE_TOOLS: [&str; 3] = ["Write", "Edit", "MultiEdit"];
 const BRANCH_PREFIX: &str = "ref: refs/heads/agent/";
 const MODE_VAR: &str = "KF_PHASE_GUARD";
@@ -35,7 +35,7 @@ pub(crate) fn decide(phase: &str, file: &str) -> Option<String> {
     if BLOCKED_PHASES.contains(&phase) && is_code(file) {
         return Some(format!(
             "phase-guard: phase {phase} does not allow writing code ({file}); \
-             move to phase da with an approved plan (kf sp-journal inicio --fase da)"
+             move to phase fazer (kf sp-journal inicio --fase fazer)"
         ));
     }
     None
@@ -251,7 +251,7 @@ mod matrix {
 
     #[test]
     fn blocked_phases_deny_code_files() {
-        for phase in ["dr", "dp", "report", "reflect"] {
+        for phase in ["entender", "plano", "dr", "dp"] {
             for file in CODE {
                 assert!(
                     decide(phase, &format!("/r/src/{file}")).is_some(),
@@ -263,7 +263,7 @@ mod matrix {
 
     #[test]
     fn working_phases_allow_code_files() {
-        for phase in ["da", "gates", "auditar", "review", "docs", "ship"] {
+        for phase in ["fazer", "verificar", "ship", "da"] {
             for file in CODE {
                 assert!(
                     decide(phase, &format!("/r/src/{file}")).is_none(),
@@ -275,7 +275,7 @@ mod matrix {
 
     #[test]
     fn never_denies_sp_proofs_state_plans_or_prose() {
-        for phase in ["dr", "dp", "report", "reflect", "da"] {
+        for phase in ["entender", "plano", "dr", "dp", "da"] {
             for file in NON_CODE {
                 assert!(decide(phase, file).is_none(), "{phase} {file}");
             }

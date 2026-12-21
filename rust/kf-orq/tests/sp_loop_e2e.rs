@@ -41,7 +41,7 @@ fn opts(dir: &Path, sem_fases: bool) -> Opts {
         budget: false,
         commit: false,
         tests: false,
-        sem_fases,
+        sem_fases: sem_fases.then(|| "teste".to_string()),
         sem_reflect: false,
         waiver: None,
         commit_dir: dir.to_path_buf(),
@@ -112,5 +112,5 @@ fn missing_phase_is_reported_not_silent() {
     }
     let (rc, lines) = close(&d, "a", &opts(&d, false)).unwrap();
     assert_eq!(rc, 1);
-    assert!(lines.join("\n").contains("faltam fases: review"));
+    assert!(lines.join("\n").contains("faltam fases: verificar"));
 }

@@ -10,7 +10,7 @@ use std::process::Command;
 pub const BACKENDS: [&str; 5] = ["wezterm", "tmux", "herdr", "clipboard", "background"];
 pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
 
-pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect] [--estrito]";
+pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--estrito]";
 
 pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
@@ -248,7 +248,6 @@ pub struct Args {
     pub auto: bool,
     pub nivel: Option<String>,
     pub fase: Option<String>,
-    pub sem_reflect: bool,
     pub root: Option<String>,
     pub max: Option<usize>,
     pub slugs: Vec<String>,
@@ -334,7 +333,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--dry-run" => a.dry_run = true,
             "--estrito" => a.strict = true,
             "--auto" => a.auto = true,
-            "--sem-reflect" => a.sem_reflect = true,
+            "--sem-reflect" => {}
             "--sem-registo" => a.sem_registo = true,
             "--json" => a.json = true,
             other => return Err(format!("argumento desconhecido: {other}")),
@@ -389,32 +388,6 @@ fn string_err(e: String) -> HandoffError {
     HandoffError(e)
 }
 
-fn check_reflect(a: &Args) -> Res<bool> {
-    let Some(target) = a.write.as_ref().or(a.launch.as_ref()) else {
-        return Ok(false);
-    };
-    let extra = match (&a.write, &a.file) {
-        (Some(_), Some(f)) => {
-            std::fs::read_to_string(f).map_err(|e| HandoffError(e.to_string()))?
-        }
-        _ => String::new(),
-    };
-    match sp_progress::require_reflect(Path::new(target), a.fase.as_deref(), &extra) {
-        Ok(_) => Ok(false),
-        Err(e) => {
-            if !a.sem_reflect {
-                return Err(string_err(e));
-            }
-            let exception = !a.dry_run;
-            if exception && a.launch.is_some() {
-                sp_progress::record_reflect_exception(Path::new(target), "--sem-reflect", None)
-                    .map_err(string_err)?;
-            }
-            Ok(exception)
-        }
-    }
-}
-
 fn run_spawn(a: &Args) -> u8 {
     super::handoff_spawn::run(
         &super::handoff_spawn::SpawnArgs {
@@ -451,7 +424,6 @@ fn execute(a: Args) -> Res<u8> {
     if a.spawn {
         return Ok(run_spawn(&a));
     }
-    let exception = check_reflect(&a)?;
     if let Some(slug) = &a.resolve {
         let claims = sp_progress::agent_claims(&cwd, agent.as_deref());
         let path = sp_progress::resolve(
@@ -481,10 +453,6 @@ fn execute(a: Args) -> Res<u8> {
             )));
         }
         sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;
-        if exception {
-            sp_progress::record_reflect_exception(Path::new(target), "--sem-reflect", None)
-                .map_err(string_err)?;
-        }
         println!("progresso registado em {target}");
         match sp_progress::sync_program(Path::new(target)).map_err(string_err)? {
             Some(next) => println!("{next}"),
@@ -924,74 +892,6 @@ mod tests {
     fn parse_rejects_bad_backend_and_harness() {
         assert!(parse(&sv(&["--launch", "a", "--backend", "x"])).is_err());
         assert!(parse(&sv(&["--launch", "a", "--harness", "x"])).is_err());
-    }
-
-    fn tmp_sp(name: &str, body: &str) -> PathBuf {
-        let d = kf_test::scratch(&format!("kf-sph-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        let p = d.join("sp.md");
-        std::fs::write(&p, body).unwrap();
-        p
-    }
-
-    const SP: &str = "---\nstatus: Doing\nupdated: 2020-01-01T00:00:00Z\nslug: x\n---\n# SP\n\n## Progresso (sessão 2026-01-01)\nFase: da\n\n## Reflect\n";
-
-    fn base_args(target: &Path) -> Args {
-        Args {
-            launch: Some(target.to_string_lossy().into()),
-            ..Args::default()
-        }
-    }
-
-    #[test]
-    fn launch_refuses_without_phase_reflect() {
-        let p = tmp_sp("noreflect", SP);
-        assert!(check_reflect(&base_args(&p))
-            .unwrap_err()
-            .0
-            .contains("falta Reflect da fase da"));
-    }
-
-    #[test]
-    fn launch_accepts_with_phase_reflect() {
-        let p = tmp_sp("reflect", &format!("{SP}Reflect da: correu bem · x\n"));
-        assert!(!check_reflect(&base_args(&p)).unwrap());
-    }
-
-    #[test]
-    fn without_reflect_flag_records_exception_on_launch() {
-        let p = tmp_sp("exc", SP);
-        let mut a = base_args(&p);
-        a.sem_reflect = true;
-        assert!(check_reflect(&a).unwrap());
-        assert!(std::fs::read_to_string(&p)
-            .unwrap()
-            .contains("exceção: handoff sem Reflect de fase"));
-    }
-
-    #[test]
-    fn without_reflect_dry_run_records_nothing() {
-        let p = tmp_sp("excdry", SP);
-        let mut a = base_args(&p);
-        a.sem_reflect = true;
-        a.dry_run = true;
-        assert!(!check_reflect(&a).unwrap());
-        assert!(!std::fs::read_to_string(&p).unwrap().contains("exceção"));
-    }
-
-    #[test]
-    fn explicit_phase_beats_progress() {
-        let p = tmp_sp("explicit", &format!("{SP}Reflect da: ok · x\n"));
-        let mut a = base_args(&p);
-        a.fase = Some("dp".into());
-        assert!(check_reflect(&a).is_err());
-    }
-
-    #[test]
-    fn unknown_phase_requires_nothing() {
-        let p = tmp_sp("nophase", "---\nstatus: Doing\n---\n# SP\n");
-        assert!(!check_reflect(&base_args(&p)).unwrap());
     }
 
     #[test]

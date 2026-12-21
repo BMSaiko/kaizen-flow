@@ -322,17 +322,6 @@ pub(crate) fn bind_sp(dir: &Path, session: &str, prompt: &Value) -> R<()> {
     Ok(())
 }
 
-fn path_stem(p: &str) -> String {
-    let name = p
-        .split(|c| c == '/' || (cfg!(windows) && c == '\\'))
-        .rfind(|c| !c.is_empty() && *c != ".")
-        .unwrap_or("");
-    match name.rfind('.') {
-        Some(i) if i > 0 && i < name.len() - 1 => name[..i].to_string(),
-        _ => name.to_string(),
-    }
-}
-
 /// Caminho do SP desta sessão se o marcador existe e o SP continua em Doing.
 fn bound_sp_doing(dir: &Path, session: &str) -> R<Option<String>> {
     let Some(raw) = read_text(&marker_path(dir, session, "sp").to_string_lossy())? else {
@@ -454,7 +443,7 @@ fn limite_loop(tokens: i128, limit: i128, nome: &str) -> String {
 
 fn limite_texto(tokens: i128, limit: i128, sp: Option<&str>) -> String {
     let action = match sp {
-        Some(sp) => format!("corre `/reflect fase {}` e só depois /sp-handoff em modo automático:\nsem perguntar, com `kf sp-handoff --launch {sp} --auto` (num SP, só sp-handoff; sem a linha Reflect da fase recusa).", path_stem(sp)),
+        Some(sp) => format!("corre /sp-handoff em modo automático:\nsem perguntar, com `kf sp-handoff --launch {sp} --auto` (num SP, só sp-handoff)."),
         None => "corre /handoff em modo automático:\nsem perguntar, escreve o handoff e lança-o com `kf handoff --launch <ficheiro> --auto`.".to_string(),
     };
     format!("[context-guard] Contexto {} >= limite {}. Acaba o passo em curso (nunca a meio de uma edição ou teste) e {action} Não repitas este aviso.", k(tokens), k(limit))
@@ -1163,7 +1152,7 @@ mod tests {
         let esc = dumps_str(&sp.display().to_string());
         let esc = &esc[1..esc.len() - 1];
         assert!(
-            out.contains("/reflect fase meu-sp")
+            !out.contains("/reflect fase")
                 && out.contains(&format!("kf sp-handoff --launch {} --auto", esc))
         );
         let r2 = tmp();
@@ -1331,8 +1320,6 @@ mod tests {
             dumps_str("Não \"é\"\n😀\u{7f}"),
             "\"N\\u00e3o \\\"é\\\"\\n\\ud83d\\ude00\u{7f}\"".replace("é", "\\u00e9")
         );
-        assert_eq!(path_stem("/a/b/meu-sp.md"), "meu-sp");
-        assert_eq!(path_stem("a.b.c"), "a.b");
     }
 
     #[test]

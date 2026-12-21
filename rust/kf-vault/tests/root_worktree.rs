@@ -267,6 +267,7 @@ fn sp_commands_write_inside_the_worktree_and_leave_master_clean() {
             "--sem-testes",
             "--sem-commit",
             "--sem-fases",
+            "teste-integracao",
         ],
     );
     assert_eq!(rc, 0, "sp-fechar falhou: {e}{o}");

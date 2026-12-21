@@ -637,7 +637,9 @@ mod tests {
     }
 
     fn skip_before(root: &Path, slug: &str, fase: &str) {
-        let Some(ci) = crate::phases::CANONICAL.iter().position(|q| *q == fase) else {
+        let Some(ci) = crate::phases::canonical_of(fase)
+            .and_then(|t| crate::phases::CANONICAL.iter().position(|q| *q == t))
+        else {
             return;
         };
         let done: std::collections::HashSet<String> =
@@ -647,7 +649,7 @@ mod tests {
                 .filter(|e| e.event == "fim" || e.event == "skip")
                 .map(|e| e.phase)
                 .collect();
-        for p in crate::phases::required_for("default") {
+        for p in crate::phases::required_for("grande") {
             if let Some(pi) = crate::phases::CANONICAL.iter().position(|q| *q == p) {
                 if pi < ci && !done.contains(p) {
                     let _ = crate::sp_journal::skip(root, slug, p, "p0", "teste");

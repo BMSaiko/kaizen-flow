@@ -346,85 +346,6 @@ pub fn require_doing(path: &Path) -> Res<()> {
     Ok(())
 }
 
-fn section_body(text: &str, title: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    let mut inside = false;
-    for line in text.lines() {
-        if let Some(head) = line.strip_prefix("## ") {
-            inside = head
-                .trim()
-                .to_lowercase()
-                .starts_with(&title.to_lowercase());
-            continue;
-        }
-        if inside {
-            parts.push(line);
-        }
-    }
-    parts.join("\n")
-}
-
-pub fn current_phase(text: &str, extra: &str) -> Option<String> {
-    let re = rx(r"(?im)^\s*(?:[-*]\s*)?fase\s*:\s*([\w-]+)");
-    for source in [extra.to_string(), section_body(text, "Progresso")] {
-        if let Some(last) = re.captures_iter(&source).last() {
-            return Some(last[1].to_lowercase());
-        }
-    }
-    None
-}
-
-pub(crate) fn has_reflect(text: &str, phase: &str) -> bool {
-    let re = rx(&format!(
-        r"(?im)^\s*(?:[-*]\s*)?reflect\s+{}\s*:\s*\S",
-        regex::escape(phase)
-    ));
-    re.is_match(&section_body(text, "Reflect"))
-}
-
-pub fn require_reflect(path: &Path, phase: Option<&str>, extra: &str) -> Res<Option<String>> {
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let phase = phase
-        .map(str::to_lowercase)
-        .filter(|p| !p.is_empty())
-        .or_else(|| current_phase(&text, extra));
-    if let Some(p) = &phase {
-        if !has_reflect(&text, p) {
-            let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-            return Err(format!(
-                "falta Reflect da fase {p}: correr /reflect fase {stem}"
-            ));
-        }
-    }
-    Ok(phase)
-}
-
-pub fn record_reflect_exception(
-    path: &Path,
-    reason: &str,
-    today_override: Option<&str>,
-) -> Res<()> {
-    let day = today_override.map(String::from).unwrap_or_else(today);
-    let heading = format!("## Progresso (sessão {day})");
-    let line = format!("- exceção: handoff sem Reflect de fase ({reason}).");
-    let text = String::from_utf8(std::fs::read(path).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
-    let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut lines: Vec<String> = text.split(eol).map(String::from).collect();
-    if let Some(start) = lines.iter().position(|l| *l == heading) {
-        let mut end = (start + 1..lines.len())
-            .find(|&k| lines[k].starts_with("## "))
-            .unwrap_or(lines.len());
-        while end > start + 1 && lines[end - 1].trim().is_empty() {
-            end -= 1;
-        }
-        lines.insert(end, line);
-        std::fs::write(path, lines.join(eol)).map_err(|e| e.to_string())
-    } else {
-        write(path, &line, today_override)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -589,30 +510,5 @@ mod tests {
                 && t.contains("passo «ação» feito: ç ã é\r\n")
         );
         assert!(!t.contains("\r\r\n") && t.matches("\r\n").count() == t.matches('\n').count());
-    }
-
-    #[test]
-    fn progresso_phase_and_reflect() {
-        let text =
-            "## Progresso (sessão x)\n\n- Fase: da\n\n## Reflect\n\n- Reflect da: sem patch\n";
-        assert_eq!(current_phase(text, ""), Some("da".into()));
-        assert_eq!(current_phase(text, "Fase: dp"), Some("dp".into()));
-        assert!(has_reflect(text, "da") && !has_reflect(text, "dp"));
-    }
-
-    #[test]
-    fn progresso_require_reflect_and_exception() {
-        let p = tmp("reflect").join("x.md");
-        std::fs::write(
-            &p,
-            format!("{SP}\n## Progresso (sessão 2026-10-31)\n\nFase: da\n"),
-        )
-        .unwrap();
-        assert!(require_reflect(&p, None, "")
-            .unwrap_err()
-            .contains("falta Reflect da fase da"));
-        record_reflect_exception(&p, "motivo", Some("2026-10-31")).unwrap();
-        let t = std::fs::read_to_string(&p).unwrap();
-        assert!(t.contains("- exceção: handoff sem Reflect de fase (motivo)."));
     }
 }

@@ -228,46 +228,6 @@ pub fn retomar_run(args: &[String]) -> (String, String, i32) {
     }
 }
 
-pub fn missing_phases(text: &str, phases: &[&str]) -> Vec<String> {
-    phases
-        .iter()
-        .filter(|f| check(text, f).is_err())
-        .map(|f| f.to_string())
-        .collect()
-}
-
-pub fn split_gate(args: &[String]) -> (Vec<String>, Option<String>, bool) {
-    let mut rest = Vec::new();
-    let mut sp = None;
-    let mut skip = false;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--sp" if i + 1 < args.len() => {
-                sp = Some(args[i + 1].clone());
-                i += 1;
-            }
-            "--sem-dossier" => skip = true,
-            _ => rest.push(args[i].clone()),
-        }
-        i += 1;
-    }
-    (rest, sp, skip)
-}
-
-pub fn gate_report(sp: &str, phases: &[&str]) -> Result<(), String> {
-    let text = std::fs::read_to_string(sp).map_err(|e| format!("{sp}: {e}"))?;
-    let miss = missing_phases(&text, phases);
-    if miss.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "dossier: faltam entradas completas para: {} (kf dossier --sp {sp} --fase F --draft; --sem-dossier é a exceção)",
-            miss.join(", ")
-        ))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,19 +337,5 @@ mod tests {
         assert_eq!(run(&a(&["--sp", sp, "--fase", "dr", "--write", FULL])).2, 0);
         assert_eq!(run(&a(&["--sp", sp, "--fase", "dr", "--check"])).2, 0);
         assert_eq!(run(&a(&["--fase", "dr"])).2, 2);
-    }
-
-    #[test]
-    fn split_gate_strips_flags_and_reports_missing() {
-        let a: Vec<String> = ["--slug", "x", "--sp", "f.md", "--sem-dossier"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        let (rest, sp, skip) = split_gate(&a);
-        assert_eq!(rest, vec!["--slug", "x"]);
-        assert_eq!(sp.as_deref(), Some("f.md"));
-        assert!(skip);
-        let t = format!("## Dossier\n\n### dr\n{FULL}\n");
-        assert_eq!(missing_phases(&t, &["dr", "dp"]), vec!["dp"]);
     }
 }

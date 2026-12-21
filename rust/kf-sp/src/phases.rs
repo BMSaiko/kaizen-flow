@@ -3,83 +3,109 @@ use crate::sp_journal::{self, Event};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-pub const CANONICAL: [&str; 12] = [
-    "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
-    "commit",
+pub const CANONICAL: [&str; 5] = ["entender", "plano", "fazer", "verificar", "ship"];
+
+pub const TIERS: [&str; 3] = ["pequena", "media", "grande"];
+
+const LEGACY: [(&str, &str); 12] = [
+    ("dr", "entender"),
+    ("grill", "entender"),
+    ("dp", "plano"),
+    ("da", "fazer"),
+    ("gates", "verificar"),
+    ("auditar", "verificar"),
+    ("review", "verificar"),
+    ("docs", "ship"),
+    ("pr", "ship"),
+    ("report", "ship"),
+    ("reflect", "ship"),
+    ("commit", "ship"),
 ];
 
-pub fn required_for(michi: &str) -> Vec<&'static str> {
+pub fn canonical_of(phase: &str) -> Option<&'static str> {
+    let lower = phase.to_lowercase();
+    CANONICAL.iter().copied().find(|p| *p == lower).or_else(|| {
+        LEGACY
+            .iter()
+            .find(|(old, _)| *old == lower)
+            .map(|(_, new)| *new)
+    })
+}
+
+pub fn required_for(tier: &str) -> Vec<&'static str> {
     CANONICAL
         .iter()
         .copied()
-        .filter(|p| *p != "commit" && (michi != "simples" || (*p != "dr" && *p != "grill")))
+        .filter(|p| match tier {
+            "pequena" => !matches!(*p, "entender" | "plano"),
+            "media" => *p != "plano",
+            _ => true,
+        })
         .collect()
 }
 
-pub fn michi_de_texto(text: &str) -> String {
+pub fn front_field(text: &str, key: &str) -> Option<String> {
     let mut head = false;
     for l in text.lines() {
         let t = l.trim();
         if !head {
-            if t == "---" {
-                head = true;
-            }
+            head = t == "---";
             continue;
         }
         if t == "---" {
             break;
         }
         if let Some(v) = t
-            .strip_prefix("michi_modelo:")
+            .strip_prefix(key)
+            .and_then(|r| r.strip_prefix(':'))
             .and_then(|v| v.split_whitespace().next())
         {
             let v = v.trim_matches(|c| c == '"' || c == '\'').to_lowercase();
             if !v.is_empty() {
-                return v;
+                return Some(v);
             }
         }
     }
-    "default".to_string()
+    None
+}
+
+pub fn escalao_de_texto(text: &str) -> String {
+    if let Some(tier) = front_field(text, "escalao").filter(|t| TIERS.contains(&t.as_str())) {
+        return tier;
+    }
+    match front_field(text, "michi_modelo").as_deref() {
+        Some("simples") => "pequena".to_string(),
+        _ => "grande".to_string(),
+    }
 }
 
 pub(crate) fn normalise_phase(phase: &str) -> String {
     let lower = phase.to_lowercase();
-    if CANONICAL.contains(&lower.as_str()) {
+    if canonical_of(&lower).is_some() {
         lower
     } else {
         phase.to_string()
     }
 }
 
-pub(crate) fn sp_michi(slug: &str) -> String {
+pub(crate) fn sp_escalao(slug: &str) -> String {
     let sps = crate::sp_resolve::central_sps();
-    let sp = sps.iter().find(|s| s.slug == slug);
-    match sp {
-        Some(s) => match std::fs::read_to_string(&s.path) {
-            Ok(t) => michi_de_texto(&t),
-            Err(e) => {
-                eprintln!(
-                    "aviso: SP '{}' ilegível ({e}); a usar michi 'default'",
-                    s.path.display()
-                );
-                "default".to_string()
-            }
-        },
-        None => "default".to_string(),
-    }
+    sps.iter()
+        .find(|s| s.slug == slug)
+        .map_or_else(|| "grande".to_string(), |s| escalao_em_arquivo(&s.path))
 }
 
-pub(crate) fn michi_em_arquivo(path: &Path) -> String {
+pub(crate) fn escalao_em_arquivo(path: &Path) -> String {
     match std::fs::read_to_string(path) {
-        Ok(t) => michi_de_texto(&t),
+        Ok(t) => escalao_de_texto(&t),
         Err(e) => {
             if path.exists() {
                 eprintln!(
-                    "aviso: ficheiro '{}' ilegível ({e}); a usar michi 'default'",
+                    "aviso: ficheiro '{}' ilegível ({e}); a usar escalão 'grande'",
                     path.display()
                 );
             }
-            "default".to_string()
+            "grande".to_string()
         }
     }
 }
@@ -105,7 +131,10 @@ fn satisfied(events: &[Event]) -> HashSet<String> {
                 done.insert(fase.clone());
             }
             "inicio" => {
-                let closed_by_skip = skip_at.get(fase).is_some_and(|si| *si > *idx);
+                let closed_by_skip = [Some(fase.as_str()), canonical_of(fase)]
+                    .into_iter()
+                    .flatten()
+                    .any(|f| skip_at.get(f).is_some_and(|si| *si > *idx));
                 if !closed_by_skip {
                     open.insert(fase.clone());
                 }
@@ -113,7 +142,38 @@ fn satisfied(events: &[Event]) -> HashSet<String> {
             _ => {}
         }
     }
-    done.difference(&open).cloned().collect()
+    let mapped = |f: &String| canonical_of(f).map(String::from);
+    let open: HashSet<String> = open.iter().filter_map(mapped).collect();
+    done.iter()
+        .filter_map(mapped)
+        .filter(|f| !open.contains(f))
+        .collect()
+}
+
+fn reviewed(events: &[Event]) -> bool {
+    events.iter().any(|e| {
+        let step = e.step.to_lowercase();
+        match (e.phase.to_lowercase().as_str(), e.event.as_str()) {
+            ("review", "fim" | "skip") | ("verificar", "skip") => true,
+            ("verificar", "fim") => step == "verificar" || step.contains("review"),
+            _ => false,
+        }
+    })
+}
+
+fn satisfied_for(events: &[Event], tier: &str) -> HashSet<String> {
+    let mut done = satisfied(events);
+    if tier == "pequena" {
+        let started = events
+            .iter()
+            .any(|e| canonical_of(&e.phase) == Some("fazer"));
+        if done.contains("verificar") && !started {
+            done.insert("fazer".to_string());
+        }
+    } else if !reviewed(events) {
+        done.remove("verificar");
+    }
+    done
 }
 
 pub fn journals_for(root: &Path, extra: Option<&Path>, slug: &str) -> Vec<PathBuf> {
@@ -147,8 +207,8 @@ fn eventos_de_journal(journal: &Path) -> Vec<Event> {
     sp_journal::read_journal(journal).map_or(Vec::new(), |(e, _)| e)
 }
 
-pub(crate) fn missing_em_journal(journal: &Path, michi: &str) -> Vec<String> {
-    missing_in_journals(&[journal.to_path_buf()], michi)
+pub(crate) fn missing_em_journal(journal: &Path, tier: &str) -> Vec<String> {
+    missing_in_journals(&[journal.to_path_buf()], tier)
 }
 
 fn eventos_cronologicos(journals: &[PathBuf]) -> Vec<Event> {
@@ -161,36 +221,38 @@ fn eventos_cronologicos(journals: &[PathBuf]) -> Vec<Event> {
     events
 }
 
-pub fn missing_in_journals(journals: &[PathBuf], michi: &str) -> Vec<String> {
+pub fn missing_in_journals(journals: &[PathBuf], tier: &str) -> Vec<String> {
     let events = eventos_cronologicos(journals);
-    let done = satisfied(&events);
-    required_for(michi)
+    let done = satisfied_for(&events, tier);
+    required_for(tier)
         .into_iter()
         .filter(|p| !done.contains(*p))
         .map(String::from)
         .collect()
 }
 
-pub fn missing(root: &Path, slug: &str, michi: &str) -> Vec<String> {
-    missing_em_journal(&sp_journal::paths(root, slug).1, michi)
+pub fn missing(root: &Path, slug: &str, tier: &str) -> Vec<String> {
+    missing_em_journal(&sp_journal::paths(root, slug).1, tier)
 }
 
 pub fn order_error(
     root: &Path,
     extra: Option<&Path>,
     slug: &str,
-    michi: &str,
+    tier: &str,
     fase: &str,
 ) -> Option<String> {
     let fase = fase.to_lowercase();
-    let idx = CANONICAL.iter().position(|p| *p == fase)?;
+    let target = canonical_of(&fase)?;
+    let idx = CANONICAL.iter().position(|p| *p == target)?;
     let events = eventos_cronologicos(&journals_for(root, extra, slug));
-    let done = satisfied(&events);
-    let falta = required_for(michi).into_iter().find(|p| {
-        CANONICAL
-            .iter()
-            .position(|q| q == p)
-            .is_some_and(|pi| pi < idx)
+    let done = satisfied_for(&events, tier);
+    let falta = required_for(tier).into_iter().find(|p| {
+        !(tier == "pequena" && *p == "fazer" && target == "verificar")
+            && CANONICAL
+                .iter()
+                .position(|q| q == p)
+                .is_some_and(|pi| pi < idx)
             && !done.contains(*p)
     })?;
     Some(format!(
@@ -198,7 +260,7 @@ pub fn order_error(
     ))
 }
 
-const USAGE: &str = "usage: kf fase-check [-h] --slug SLUG [--raiz RAIZ]\n";
+const USAGE: &str = "usage: kf fase-check [-h] --slug SLUG [--raiz RAIZ] [--sp FILE]\n";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     crate::kf_errlog::wrap("fase-check", args, run_inner(args))
@@ -213,6 +275,11 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         },
         Opt {
             nome: "raiz",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "sp",
             valor: true,
             obrigatoria: false,
         },
@@ -242,18 +309,20 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         .get("raiz")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    let michi = sp_michi(slug);
-    let req = required_for(&michi);
+    let tier = a
+        .get("sp")
+        .map_or_else(|| sp_escalao(slug), |p| escalao_em_arquivo(Path::new(p)));
+    let req = required_for(&tier);
     let journals = journals_for(&root, None, slug);
     let falta = if journals.is_empty() {
         req.iter().map(|p| p.to_string()).collect()
     } else {
-        missing_in_journals(&journals, &michi)
+        missing_in_journals(&journals, &tier)
     };
     if falta.is_empty() {
         return (
             format!(
-                "michi: {michi} · todas as {} fases obrigatórias feitas ou saltadas\n",
+                "escalão: {tier} · todas as {} fases obrigatórias feitas ou saltadas\n",
                 req.len()
             ),
             String::new(),
@@ -262,7 +331,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     }
     (
         format!(
-            "michi: {michi} · {} fases obrigatórias\nEM FALTA: {}\n",
+            "escalão: {tier} · {} fases obrigatórias\nEM FALTA: {}\n",
             req.len(),
             falta.join(", ")
         ),
@@ -276,12 +345,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn michi_de_texto_le_o_frontmatter() {
-        let t = "---\nslug: x\nmichi_modelo: simples\n---\n";
-        assert_eq!(michi_de_texto(t), "simples");
-        assert_eq!(michi_de_texto("---\nslug: x\n---\n"), "default");
-        assert_eq!(michi_de_texto("sem frontmatter"), "default");
-        assert_eq!(michi_de_texto("---\nmichi_modelo:\n---\n"), "default");
+    fn escalao_reads_the_frontmatter() {
+        assert_eq!(escalao_de_texto("---\nescalao: media\n---\n"), "media");
+        assert_eq!(escalao_de_texto("sem frontmatter"), "grande");
+        assert_eq!(escalao_de_texto("---\nescalao:\n---\n"), "grande");
     }
 
     #[test]
@@ -307,6 +374,6 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(50));
         std::fs::write(&new, line("fim")).unwrap();
         let events = eventos_cronologicos(&[new, old]);
-        assert!(satisfied(&events).contains("dr"));
+        assert!(satisfied(&events).contains("entender"));
     }
 }

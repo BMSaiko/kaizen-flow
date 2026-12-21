@@ -62,7 +62,7 @@ fn opts(dir: &Path, waiver: Option<&str>) -> Opts {
         budget: false,
         commit: false,
         tests: false,
-        sem_fases: true,
+        sem_fases: Some("teste".to_string()),
         sem_reflect: false,
         waiver: waiver.map(str::to_string),
         commit_dir: dir.to_path_buf(),
@@ -84,10 +84,10 @@ fn missing_phases_block_close() {
     }
     kf_sp::sp_journal::finish(&d, "a", "docs", "docs").unwrap();
     let mut o = opts(&d, None);
-    o.sem_fases = false;
+    o.sem_fases = None;
     let (rc, lines) = close(&d, "a", &o).unwrap();
     assert_eq!(rc, 1);
-    assert!(joined(&lines).contains("faltam fases: review"));
+    assert!(joined(&lines).contains("faltam fases: verificar"));
     assert!(d.join("central/demo/Doing/a.md").exists());
 }
 
@@ -98,7 +98,9 @@ fn sem_fases_closes_despite_missing_phases() {
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
-    assert!(d.join("central/demo/Done/a.md").exists());
+    let text = std::fs::read_to_string(d.join("central/demo/Done/a.md")).unwrap();
+    assert!(text.contains("## Dispensa de fases"));
+    assert!(text.contains(": teste (faltavam: entender, plano, fazer, verificar, ship)"));
 }
 
 fn joined(lines: &[String]) -> String {
@@ -141,7 +143,7 @@ fn complete_sp_closes_without_waiver() {
     assert!(!d.join("central/demo/Doing/a.md").exists());
     assert!(!std::fs::read_to_string(d.join("central/demo/Done/a.md"))
         .unwrap()
-        .contains("Dispensa"));
+        .contains("Dispensa de prova"));
 }
 
 #[test]
@@ -615,7 +617,7 @@ fn close_ok_sem_fase_commit_registada() {
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
     }
     let mut o = opts(&d, None);
-    o.sem_fases = false;
+    o.sem_fases = None;
     let (rc, lines) = close(&d, "a", &o).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
     assert!(d.join("central/demo/Done/a.md").exists());
@@ -836,5 +838,30 @@ fn close_stages_only_files_of_the_sp() {
             assert!(file.is_none());
             assert!(joined(&lines).contains("nada do SP para stage"));
         }
+    }
+}
+
+#[test]
+fn small_tier_closes_with_only_gates_and_pr_journaled() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("small-tier");
+    let p = make_sp(&d, "Doing", "a", "true", "", PROOF);
+    kf_sp::sp_tier::record_tier(&p, "pequena").unwrap();
+    for f in ["gates", "pr"] {
+        kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
+    }
+    let mut o = opts(&d, None);
+    o.sem_fases = None;
+    let (rc, lines) = close(&d, "a", &o).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    let text = std::fs::read_to_string(d.join("central/demo/Done/a.md")).unwrap();
+    assert!(!text.contains("## Dispensa de fases"));
+}
+
+#[test]
+fn phase_waiver_needs_a_reason() {
+    for args in [&["a", "--sem-fases"][..], &["a", "--sem-fases", " "][..]] {
+        let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        assert_eq!(kf_orq::sp_close::run(&args).2, 2, "{args:?}");
     }
 }

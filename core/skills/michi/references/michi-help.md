@@ -10,20 +10,19 @@ here and reply with the Usage block below — do NOT start the workflow.**
 ```
 /michi [--auto] [<idea>|<SP>]        # full flow; <SP> with `modo: auto|manual` decides without asking
 /michi help | --help | -h | ?        # this help
-/michi skip <phase>                  # skip a phase (grill, reflect, auditar, review; never gates)
+/michi skip <phase>                  # skip a phase (any but the gates)
 /michi go to DA                      # jump to implementation with the current plan
 ```
 
-Phases: **dr → grill → dp → da → gates → auditar → review → docs → ship → report → reflect → commit** (DR before grill: read the repo first so grill questions are informed).
-Each phase is a stop point — the user can `/stop` after any step
-and resume with another `/michi …`. See `## Quick reference` below.
+Phases: **entender → plano → fazer → verificar → ship**. The tier (`escalao`) of the SP decides which are mandatory.
+The user can `/stop` after any step and resume with another `/michi …`.
 
 ### Supplemental analysis skills
 
 The following skills complement the michi flow and can be invoked at
 specific phases:
 
-- **`swot`** — In Phase 2 (Grill), to map the current
+- **`swot`** — In `entender`, to map the current
 situation when the project involves a system, process, or capability
 that needs improvement.
 

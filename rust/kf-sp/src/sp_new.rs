@@ -62,6 +62,7 @@ pub struct NewSp {
     pub permitir: Vec<String>,
     pub decisoes: Vec<String>,
     pub michi: String,
+    pub escalao: Option<String>,
     pub programa: bool,
     pub ui: bool,
     pub origem: Option<String>,
@@ -93,6 +94,7 @@ impl NewSp {
             permitir: Vec::new(),
             decisoes: Vec::new(),
             michi: "default".into(),
+            escalao: None,
             programa: false,
             ui: false,
             origem: None,
@@ -523,6 +525,9 @@ pub fn create_with(n: &NewSp, write: Writer) -> Res<PathBuf> {
         format!("modo: {}", n.modo),
         format!("michi_modelo: {}", n.michi),
     ];
+    if let Some(tier) = &n.escalao {
+        head.push(format!("escalao: {tier}"));
+    }
     if n.programa {
         head.push("execucao:".into());
     }
@@ -1101,11 +1106,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             1,
         );
     }
+    let mut escalao = None;
     if let (Some(f), Some(h)) = (c.ficheiros, c.horas) {
         let limites = crate::sp_tier::Limites::carregar(
             &kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from(".")),
         );
         let e = crate::sp_tier::classificar_com(f, &c.risco, h, &limites);
+        escalao = Some(e.to_string());
         err.push_str(&format!("escalão proposto: {e} (sp-escalao)\n"));
         if e != "pequena" && c.program.is_none() {
             err.push_str(&format!(
@@ -1239,6 +1246,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     n.permitir = c.permitir.clone();
     n.decisoes = c.decisoes.clone();
     n.michi = c.michi.clone();
+    n.escalao = escalao;
     n.ui = c.ui;
     n.origem = c.origem.clone();
     n.docs = c.docs;

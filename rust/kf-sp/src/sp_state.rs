@@ -292,7 +292,7 @@ pub fn estado(
     ];
     if strip(fm.texto("spike")) == "incerto" {
         out.push(format!(
-            "spike: incerto · max_requests {} · fase 2b antes do DP",
+            "spike: incerto · max_requests {} · antes do plano",
             fm.get("max_requests").unwrap_or("15")
         ));
     }
