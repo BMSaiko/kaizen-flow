@@ -10,6 +10,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 tempfile = "3"
 walkdir = "3"
-sha2 = "0.10"
+sha2 = "0.11"
 hex = "0.4"
 shlex = "2.0"
