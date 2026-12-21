@@ -3,11 +3,11 @@
 
 | Feature | Status | Code | Tests | API | Data | Events | SP |
 |---|---|---|---|---|---|---|---|
-| kf | wip | `rust/kf` | `tests/kf-dispatch.test.js` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
+| kf | wip | `rust/kf` | `tests/kf-dispatch.test.js`, `rust/kf/tests/hooks_exit_code.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20 |
 | kf-1000x | wip | `rust/kf-1000x` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-catalog | wip | `rust/kf-catalog` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-config | wip | `rust/kf-config` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
-| kf-core | wip | `rust/kf-core` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-core | wip | `rust/kf-core` | `rust/kf-core/src/agent_out.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20 |
 | kf-disco | wip | `rust/kf-disco` | `rust/kf-disco/src/lib.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
 | kf-doc | wip | `rust/kf-doc` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-ds | wip | `rust/kf-ds` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
@@ -24,9 +24,9 @@
 | kf-pr | wip | `rust/kf-pr` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-projdocs | wip | `rust/kf-projdocs` | `docs/provas/project-docs.md` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
 | kf-quality | wip | `rust/kf-quality` | `rust/kf-quality/tests/manifest_dir_paths.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
-| kf-sp | wip | `rust/kf-sp` | `rust/kf-sp/tests/{sp_new_docs,sp_validate_docs,docs_contract}.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
+| kf-sp | wip | `rust/kf-sp` | `rust/kf-sp/tests/{sp_new_docs,sp_validate_docs,docs_contract,sp_validate_json}.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20 |
 | kf-test | wip | `rust/kf-test` | `rust/kf-test/src/env_guard.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
 | kf-testrun | wip | `rust/kf-testrun` | - | - | - | - | - |
 | kf-usage | wip | `rust/kf-usage` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
-| kf-vault | wip | `rust/kf-vault` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-vault | wip | `rust/kf-vault` | `rust/kf-vault/src/cmd/ask_guard.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20 |
 | kf-wt | wip | `rust/kf-wt` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
