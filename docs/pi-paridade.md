@@ -7,9 +7,9 @@ Matriz de fluxos do kaizen-flow × harness (claude vs pi). Estado: `ok`, `parcia
 | `michi` | ok | parcial | pi tem skill `michi`; hooks `Stop`/`SessionStart` não correm no pi (sem `ask-guard`, `context-guard`); `michi --auto` testa OK |
 | painéis paralelos | ok | parcial | Painéis por SP abertos por `kf sp-handoff --spawn` (`handoff_spawn.rs`) sobre os backends de `painel_backend.py` (estado no módulo `panel_state` de `kf-sp`); falta integração nativa de painel WezTerm/tmux |
 | `kaizen-sync` | ok | falta | Script `kaizen-sync` usa `git` e `rsync`; corre no pi mas sem hooks de validação |
-| `commit` | ok | falta | `kf auto-commit` corre; hooks `PreToolUse` (guards) não correm no pi |
-| `pr` | ok | falta | `kf pr-fechar`/`kf pr-corpo` correm; sem hooks de validação |
-| `release` | ok | falta | `kf release` corre; sem hooks de validação |
+| `commit` | ok | ok | `kf auto-commit` recusa (rc 1) fora do ramo certo sem hooks (`kf guard check`); os hooks são só segunda linha |
+| `pr` | ok | ok | `kf pr-fechar` recusa fora do ramo certo sem hooks (`kf guard check`) |
+| `release` | ok | ok | `kf release` recusa fora do ramo certo sem hooks (`kf guard check`) |
 | `resume` | ok | falta | `kf sp-handoff --spawn`/`kf handoff` correm; `Stop` hook não corre |
 | `hooks` | ok | ok | `kf-hooks.ts` liga `PreToolUse`, `PostToolUse`, `Stop`, `SessionStart` e `PreCompact` aos `settings.json`; ficam de fora os hooks de `AskUserQuestion` e de painel; `tests/pi-kf-hooks.test.js` + prova no pi com modelo free |
 | `handoff` | ok | ok | `kf handoff --agent pi` envia `/new` + prompt; modelo mantido via `kf-context.ts` |

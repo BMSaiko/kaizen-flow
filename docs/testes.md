@@ -121,3 +121,10 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 ## Mutation check dos gates de um SP
 
 `kf gate --mutate <sp|ficheiro.md> [--repo DIR] [--budget S] [--max-mutants N] [--json]` valida os `gates:` do SP: copia a árvore de trabalho para um diretório temporário (o checkout nunca é tocado), exige baseline verde, aplica mutações textuais (`==`/`!=`, `<`/`>=`, `+`/`-`, `&&`/`||`, `true`/`false`) só aos ficheiros do `escopo:` do SP e corre os gates em cada mutante. Mutante que sobrevive a todos os gates = gate fraco (rc 2). Sem `escopo:` recusa (rc 1); baseline vermelho ou falha do próprio mutator é erro (rc 1), nunca «gate bom». O orçamento (`--budget`, 600 s por defeito) e `--max-mutants` (40) dão resultado parcial explícito. O resultado fica em `~/.local/share/kaizen-flow/mutate/<slug>.json`; `kf sp-fechar` recusa fechar um SP com marcador fraco (a não ser com `--sem-prova`) até uma nova corrida passar.
+
+## sp-loop reliability
+
+- `rust/kf-orq/tests/sp_loop_e2e.rs`: full cycle (Doing to Done with every phase journaled), three red gates in a row never move the SP and always report `gate vermelho`, recovery on green, missing phase reported.
+- `rust/kf/tests/sp_loop_fault_injection.rs` and `sp_loop_cli.rs`: faults per `kf sp-loop` command (rc, timeout, missing file, corrupt JSON).
+- `.github/workflows/canary.yml`: runs both daily (05:17 UTC) and on demand; a red run is the alarm.
+- Failures go to the local error log (`docs/error-log.md`); nothing leaves the machine.

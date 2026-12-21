@@ -3,6 +3,7 @@ pub mod audit;
 pub mod gate;
 pub mod mutate;
 pub mod push_guard;
+pub mod repo_guard;
 pub mod rules;
 pub mod shadow;
 use regex::Regex;
@@ -573,6 +574,9 @@ fn cmd_diff(repo: &str, base: &str) -> (String, String, i32) {
 pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
     if args.first().map(String::as_str) == Some("audit") {
         return audit::run(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("check") {
+        return repo_guard::run(&args[1..], stdin);
     }
     if args.first().map(String::as_str) == Some("diff") {
         let (mut repo, mut base) = (".".to_string(), "origin/main".to_string());
