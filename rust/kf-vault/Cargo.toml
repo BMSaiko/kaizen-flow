@@ -19,6 +19,7 @@ kf-quality = { path = "../kf-quality" }
 kf-core = { path = "../kf-core" }
 kf-guard = { path = "../kf-guard" }
 kf-engine = { path = "../kf-engine" }
+kf-painel = { path = "../kf-painel" }
 
 [dev-dependencies]
 tempfile = "3"
