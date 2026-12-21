@@ -8,7 +8,7 @@ const { spawnSync } = require("child_process");
 
 const KZ = path.join(__dirname, "..", "bin", "kaizen.js");
 const tmp = () => mkTmp("kaizen-cfg-");
-const init = (d) => spawnSync("node", [KZ, "init", d, "--harness", "agents-md"], { encoding: "utf8" });
+const init = (d) => spawnSync("node", [KZ, "init", d], { encoding: "utf8" });
 const has = (d, rel) => fs.existsSync(path.join(d, rel));
 
 test("init sem config usa as pastas por defeito", () => {
@@ -40,16 +40,6 @@ test("config com JSON inválido não impede o init", () => {
   fs.writeFileSync(path.join(d, "kaizen.config.json"), "{ nope");
   assert.strictEqual(init(d).status, 0);
   assert.ok(has(d, "knowledge/projects/kaizen/_default/sp/Doing"));
-});
-
-test("doctor avisa que codex e agents-md não têm hook de contexto; claude não", () => {
-  for (const [h, expected] of [["codex", true], ["agents-md", true], ["claude", false]]) {
-    const d = tmp();
-    spawnSync("node", [KZ, "init", d, "--harness", String(h)], { encoding: "utf8" });
-    const r = spawnSync("node", [KZ, "doctor", d, "--harness", String(h)], { encoding: "utf8" });
-    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-    assert.strictEqual(/context hook: none/.test(r.stdout), expected, String(h));
-  }
 });
 
 const cfgOf = (d) => JSON.parse(fs.readFileSync(path.join(d, "kaizen.config.json"), "utf8"));
@@ -114,25 +104,13 @@ test("a deteção não executa nada nem lê .env", () => {
   assert.ok(!has(d, "pwned"));
 });
 
-test("doctor --harness codex: hook ligado, ausente e sem config", () => {
-  const d = tmp();
-  spawnSync("node", [KZ, "init", d, "--harness", "codex"], { encoding: "utf8" });
-  const cfg = path.join(d, "codex-config.toml");
-  const out = (extra) => spawnSync("node", [KZ, "doctor", d, "--harness", "codex", "--codex-config", cfg], { encoding: "utf8", ...extra }).stdout;
-  assert.match(out(), /context hook: none, degradado \(sem config/);
-  fs.writeFileSync(cfg, "model = \"x\"\n");
-  assert.match(out(), /context hook: none, degradado \(context-guard ausente/);
-  fs.writeFileSync(cfg, "[hooks]\ncommand = \"kf context-guard\"\n");
-  assert.match(out(), /context hook: ligado/);
-});
-
 test("init --metodo grava desenvolvimento.metodo e não sobrescreve", () => {
   const d = tmp();
-  const r = spawnSync("node", [KZ, "init", d, "--harness", "agents-md", "--metodo", "worktree-pr"], { encoding: "utf8" });
+  const r = spawnSync("node", [KZ, "init", d, "--metodo", "worktree-pr"], { encoding: "utf8" });
   assert.strictEqual(r.status, 0);
   const cfg = () => JSON.parse(fs.readFileSync(path.join(d, "kaizen.config.json"), "utf8"));
   assert.strictEqual(cfg().desenvolvimento.metodo, "worktree-pr");
-  spawnSync("node", [KZ, "init", d, "--harness", "agents-md", "--metodo", "direto"], { encoding: "utf8" });
+  spawnSync("node", [KZ, "init", d, "--metodo", "direto"], { encoding: "utf8" });
   assert.strictEqual(cfg().desenvolvimento.metodo, "worktree-pr");
 });
 
@@ -140,6 +118,6 @@ test("init sem --metodo não escreve a chave; método inválido falha", () => {
   const d = tmp();
   assert.strictEqual(init(d).status, 0);
   assert.ok(!has(d, "kaizen.config.json") || !("desenvolvimento" in JSON.parse(fs.readFileSync(path.join(d, "kaizen.config.json"), "utf8"))));
-  const r = spawnSync("node", [KZ, "init", tmp(), "--harness", "agents-md", "--metodo", "x"], { encoding: "utf8" });
+  const r = spawnSync("node", [KZ, "init", tmp(), "--metodo", "x"], { encoding: "utf8" });
   assert.notStrictEqual(r.status, 0);
 });

@@ -27,9 +27,9 @@ function demo(args) {
   if (!kf) throw new Error("falta: binário kf (cargo build --release --manifest-path rust/Cargo.toml ou KF_BIN)");
   const kfRun = (rest, label, okRcs) => run(kf, rest, dir, label, okRcs);
   try {
-    console.log("[init] repo git novo e peças do kaizen-flow (skills, comandos, scripts)");
+    console.log("[init] repo git novo e pastas do kaizen-flow");
     run("git", ["init", "-q"], dir, "git init");
-    init(dir, "claude");
+    init(dir);
     const sps = path.join(dir, "knowledge", "projects", "kaizen", PROJECT, "sp");
     for (const s of ["TODO", "Doing", "Done"]) fs.mkdirSync(path.join(sps, s), { recursive: true });
     for (const s of ["TODO", "Doing", "Done"]) fs.mkdirSync(path.join(dir, "_sp_root", PROJECT, s), { recursive: true });

@@ -1,8 +1,1 @@
-{
- "tests/helpers/sandbox.js": {
-  "tsc": 2
- },
- "tests/init-config.test.js": {
-  "tsc": 3
- }
-}
+{}

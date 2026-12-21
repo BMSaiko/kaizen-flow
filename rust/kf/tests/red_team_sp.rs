@@ -442,13 +442,15 @@ fn kaizen_init_in_unicode_path_is_idempotent() {
             .unwrap()
     };
     assert_eq!(code(&run()), 0);
-    assert!(dest.join(".claude/skills/michi/SKILL.md").exists());
+    assert!(dest
+        .join("knowledge/projects/kaizen/_default/sp/TODO")
+        .exists());
     let names: Vec<String> = std::fs::read_dir(&s.base)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     assert_eq!(names, vec!["pasta ção x".to_string()]);
-    assert!(String::from_utf8_lossy(&run().stdout).contains("init (claude): 0 peças"));
+    assert!(String::from_utf8_lossy(&run().stdout).contains("init: pastas"));
 }
 
 #[test]

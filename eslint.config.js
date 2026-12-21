@@ -1,4 +1,4 @@
-// Lint do JS (bin/, adapters/, tests/): só erros reais; dívida antiga entra na baseline (kf quality-ratchet).
+// Lint do JS (bin/, tests/): só erros reais; dívida antiga entra na baseline (kf quality-ratchet).
 "use strict";
 const js = require("@eslint/js");
 const globals = require("globals");

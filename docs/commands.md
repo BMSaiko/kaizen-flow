@@ -1,10 +1,10 @@
 # Command reference
 
-`[repo]` defaults to the current directory. `--harness` defaults to `claude`. Errors stop with one line and a non-zero exit.
+`[repo]` defaults to the current directory. Errors stop with one line and a non-zero exit.
 
 ```sh
-kaizen init [repo] [--harness claude|codex|agents-md|opencode|cursor|gemini]
-kaizen doctor [repo] [--harness h] [--fix]
+kaizen init [repo] [--metodo worktree-pr|worktree-merge|direto]
+kaizen doctor [repo] [--fix]
 kaizen status [repo]                  # pending SPs
 kaizen usage [--days N | --since YYYY-MM-DD] [--source claude,codex] [--top N]
 kaizen report [--week YYYY-WNN] [--out DIR] [--print]
@@ -24,8 +24,8 @@ kaizen preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools chec
 
 | Command | Option | Meaning |
 |---|---|---|
-| `kaizen init [repo]` | `--harness claude\|codex\|agents-md\|opencode\|cursor\|gemini` | Which adapter to install. `claude`: `.claude/` skills, commands, hooks. `codex`: `.agents/skills/`, `.kaizen/commands/`, `AGENTS.md` block. `opencode`: `.opencode/skills/`, `.opencode/commands/`, `AGENTS.md` block. `cursor`: `.cursor/skills/`, `.kaizen/commands/`, always-on rule `.cursor/rules/kaizen-flow.mdc`. `gemini`: `.gemini/skills/`, `.gemini/commands/*.toml`, `GEMINI.md` block. `agents-md`: `AGENTS.md` block + scripts only. Never overwrites; re-running is safe. Also creates the example project folder `knowledge/projects/kaizen/_default/{sp,dr,dp}/{TODO,Doing,Done}`. |
-| `kaizen doctor [repo]` | `--harness h` | Checks the install for that harness, that Python 3 runs the scripts, and that every SP has the 8 sections. Prints `handoff: cli\|app (backend)`. rc 0 = ok. |
+| `kaizen init [repo]` | `--metodo worktree-pr\|worktree-merge\|direto` | Creates the SP, DR and DP folders and detects `test.cmd`; never overwrites. `--metodo` writes `desenvolvimento.metodo`. |
+| `kaizen doctor [repo]` | | Checks the install for that harness, that Python 3 runs the scripts, and that every SP has the 8 sections. Prints `handoff: cli\|app (backend)`. rc 0 = ok. |
 | | `--fix` | Restores what is missing (same as `init`, nothing overwritten), then re-checks. |
 | `kaizen status [repo]` | | Lists all SPs (TODO, Doing, Done) grouped by program. |
 | `kaizen usage` | `--days N` | Last N days (N > 0). |
@@ -92,7 +92,7 @@ Run with `python scripts/<name>.py`. Roots come from [`kaizen.config.json`](conf
 | `kf hooks` | `fire <event> --slug S --project P [--de X --para Y]` | runs the commands of [`kaizen-hooks.json`](config.md#kaizen-hooksjson) for a michi/SP event (`sp.created`, `sp.moved`, `michi.phase.start`, `michi.phase.end`, `michi.gate.failed`, `michi.commit`, `michi.closed`); blocking ones run before (rc != 0 or timeout aborts), informative ones after (a failure only warns); the command comes from the config file, never from the SP |
 | `kf skill-cut` | `<skill> <heading> <ref> --title T [--numbered]` | moves the blocks of a `SKILL.md` section into `references/`, leaving a one-line index per block; writes only if the block counts match |
 
-Bad input (unknown harness, invalid `--since`/`--week`/`--days`, malformed prices or `settings.json`) stops with a one-line message and a non-zero exit; unreadable transcript lines or files are skipped, never fatal.
+Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.json`) stops with a one-line message and a non-zero exit; unreadable transcript lines or files are skipped, never fatal.
 
 ### `kaizen term ls`
 

@@ -28,7 +28,7 @@ Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — era
 
 O slug vem de `KAIZEN_SLUG` ou do ramo `agent/<slug>` (casa por prefixo, o ramo vem truncado). Sem fila, JSON ilegível ou transição inválida: ignora e sai com 0, nunca bloqueia o painel. A escrita é atómica (crate `kf-disco`, Rust; o `sp_disco.py` foi portado e removido).
 
-- Claude Code: `kaizen init` regista os três hooks (`adapters/claude`).
+- Claude Code: os três hooks são registados à mão em `.claude/settings.json`.
 - Outros harness: sem hooks equivalentes verificados; ligar `kf kf-painel-hook` ao evento de fim de turno e de notificação, com o mesmo JSON no stdin (`hook_event_name`), e usar `get-text` do WezTerm só como apoio.
 
 Um SP em Doing sem painel vivo e com `fim` em falta no journal aparece em `kf sp-estado --listar` como `interrompido`, com o comando `kaizen resume <slug>`; o lock por SP (crate `kf-disco`, Rust; `tomar_lock`, heartbeat) recusa um segundo painel e põe lock corrompido em quarentena `.corrupt-<ts>`.

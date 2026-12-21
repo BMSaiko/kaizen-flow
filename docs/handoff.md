@@ -1,6 +1,6 @@
 # Handoff
 
-Two `kf` commands move work to a fresh context without losing the thread: `kf sp-handoff` for a story, `kf handoff` for a free conversation with no story. `kaizen init` installs `/sp-handoff` and `/handoff` for each harness.
+Two `kf` commands move work to a fresh context without losing the thread: `kf sp-handoff` for a story, `kf handoff` for a free conversation with no story.
 
 ## Story (`kf sp-handoff`)
 
@@ -54,7 +54,7 @@ The SessionStart hook (`kf handoff-resume`, module `kf-vault::cmd::handoff_resum
 
 ## Codex
 
-Codex has no pane integration: the install tells the agent to run `kf sp-handoff --launch <sp.md> --harness codex`, which uses tmux or WezTerm when present and otherwise copies the resume prompt. Wire `kf context-guard` as a hook in the Codex `config.toml` (syntax to verify on your version); `kaizen doctor --harness codex` reports `ligado` or `degradado`. Test it by hand with `--transcript <rollout.jsonl>`.
+Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses tmux or WezTerm when present and otherwise copies the resume prompt. Wire `kf context-guard` as a hook in the Codex `config.toml` (syntax to verify on your version); Test it by hand with `--transcript <rollout.jsonl>`.
 
 ## Related commands
 
