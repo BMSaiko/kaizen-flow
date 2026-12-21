@@ -1485,7 +1485,7 @@ mod tests {
 
     fn fixtures() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../core/scripts/fixtures/bibliotecas/modelos")
+            .join("../../core/scripts/fixtures/bibliotecas/modelos") // auditar: ok fixtures partilhadas vivem em core/scripts, fora do crate
     }
 
     fn copiar(origem: &Path, destino: &Path) {
