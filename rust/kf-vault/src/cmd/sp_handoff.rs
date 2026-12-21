@@ -10,7 +10,7 @@ use std::process::Command;
 pub const BACKENDS: [&str; 5] = ["wezterm", "tmux", "herdr", "clipboard", "background"];
 pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
 
-pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect] [--estrito]";
+pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --ack <path> | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect] [--estrito]";
 
 pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
@@ -213,6 +213,7 @@ pub struct Args {
     pub write: Option<String>,
     pub launch: Option<String>,
     pub send: Option<String>,
+    pub ack: Option<String>,
     pub spawn: bool,
     pub file: Option<String>,
     pub pane: Option<String>,
@@ -263,6 +264,10 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 a.launch = Some(value(&mut i, "--launch")?);
                 modes += 1;
             }
+            "--ack" => {
+                a.ack = Some(value(&mut i, "--ack")?);
+                modes += 1;
+            }
             "--send" => {
                 a.send = Some(value(&mut i, "--send")?);
                 modes += 1;
@@ -310,7 +315,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         i += 1;
     }
     if modes != 1 {
-        return Err("exatamente um de --resolve, --write, --launch, --spawn".into());
+        return Err("exatamente um de --resolve, --write, --launch, --spawn, --ack".into());
     }
     Ok(a)
 }
@@ -475,6 +480,9 @@ fn execute(a: Args) -> Res<u8> {
             Some(x) => x,
             None => pane::pane_id(&env, Some(&backend))?,
         };
+        let ack_dir = crate::cmd::handoff::default_dir();
+        crate::cmd::sp_ack::mark_pending(&ack_dir, sp, crate::cmd::handoff::now_epoch())
+            .map_err(string_err)?;
         send(
             &mut RealIo,
             sp,
@@ -486,6 +494,36 @@ fn execute(a: Args) -> Res<u8> {
             &Inspect::CheckPrompt,
             true,
         )?;
+        let waited = crate::cmd::sp_ack::wait_ack(
+            &ack_dir,
+            sp,
+            crate::cmd::sp_ack::ACK_TIMEOUT,
+            &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
+            &crate::cmd::handoff::now_epoch,
+        );
+        if let Err(msg) = waited {
+            eprintln!("sp-handoff: {msg}");
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(ack_dir.join("ack-alerts.log"))
+            {
+                use std::io::Write;
+                let _ = writeln!(f, "sp-handoff: {msg}");
+            }
+            let _ = Command::new("notify-send")
+                .arg("sp-handoff")
+                .arg(&msg)
+                .status();
+        }
+    } else if let Some(sp) = &a.ack {
+        let dir = crate::cmd::handoff::default_dir();
+        match crate::cmd::sp_ack::ack(&dir, sp, crate::cmd::handoff::now_epoch())
+            .map_err(string_err)?
+        {
+            Some(l) => println!("ack registado ({l:.1}s)"),
+            None => println!("sem pedido pendente"),
+        }
     } else if a.dry_run {
         let sp = a.launch.clone().unwrap_or_default();
         for line in dry_run(
