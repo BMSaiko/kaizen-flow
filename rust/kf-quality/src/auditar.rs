@@ -1043,7 +1043,12 @@ pub fn hashes(raiz: &str, ficheiros: &[String]) -> Vec<(String, String)> {
         let p = Path::new(raiz).join(f);
         let h = if p.is_file() {
             std::fs::read(&p)
-                .map(|b| format!("{:x}", Sha1::digest(&b)))
+                .map(|b| {
+                    Sha1::digest(&b)
+                        .iter()
+                        .map(|x| format!("{x:02x}"))
+                        .collect::<String>()
+                })
                 .unwrap_or_default()
         } else {
             String::new()
