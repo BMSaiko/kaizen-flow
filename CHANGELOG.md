@@ -5,6 +5,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed
+- `kf ci-watch` and `kf pr-watch` (also used by `kf pr-close`): an empty check list counts as pending for the first 3 minutes instead of ready, so a PR opened seconds ago is not reported green, nor merged with `--merge`, before its checks register. Repos without CI still become ready after that.
+
 ### Changed
 - `kf context-guard`: default limit 115K -> 300K (warning at 285K), since the current models have a 1M window; with an active loop the ceiling stays at 115K. `KF_CONTEXT_LIMIT`/`CLAUDE_CONTEXT_LIMIT` still override it. Removed the forced handoff when `/michi` starts at 40K or more, together with `CLAUDE_MICHI_START_LIMIT`.
 - `kf sp-fechar` (SP `kaizenflow-gates-do-repo-abordado-2026-12-15`): an SP without `gates:` derives them from the repo it targets (`detect_gates`), relative gate `cwd` values resolve against that repo, and Rust workspaces get `cargo test`/`cargo clippy --manifest-path rust/Cargo.toml` (or the root manifest); no vault gates run for a code-repo SP. Tests in `kf-sp` (`sp_gates`) and `kf-orq/tests/sp_close.rs`.
