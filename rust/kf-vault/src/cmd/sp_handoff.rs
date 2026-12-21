@@ -10,7 +10,7 @@ use std::process::Command;
 pub const BACKENDS: [&str; 5] = ["wezterm", "tmux", "herdr", "clipboard", "background"];
 pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
 
-pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect]";
+pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect] [--estrito]";
 
 pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
@@ -60,8 +60,30 @@ fn resume_commands_at(
     if let Some(l) = level {
         out.push(format!("/model {}", level_model_at(models, l)?));
     }
-    out.push(resume.replace("{sp}", sp));
+    let mut line = resume.replace("{sp}", sp);
+    if harness == "pi" {
+        if let Some(extra) = inline_brief(sp) {
+            line = format!("{line} {extra}");
+        }
+    }
+    out.push(line);
     Ok(out)
+}
+
+pub fn inline_brief(sp: &str) -> Option<String> {
+    let text = std::fs::read_to_string(sp).ok()?;
+    let lines: Vec<String> = kf_sp::sp_state::section(&text, "Progresso")
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let fase = kf_sp::sp_state::progress_field(&lines, "Fase")?;
+    let next = kf_sp::sp_state::progress_field(&lines, "Próximo passo")?;
+    let one = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(format!(
+        "Fase: {}. Próximo passo: {}.",
+        one(&fase),
+        one(&next)
+    ))
 }
 
 pub(crate) fn deliver_clipboard(
@@ -213,6 +235,8 @@ pub struct Args {
     pub write: Option<String>,
     pub launch: Option<String>,
     pub send: Option<String>,
+    pub ack: Option<String>,
+    pub stats: bool,
     pub spawn: bool,
     pub file: Option<String>,
     pub pane: Option<String>,
@@ -220,6 +244,7 @@ pub struct Args {
     pub harness: Option<String>,
     pub socket: Option<String>,
     pub dry_run: bool,
+    pub strict: bool,
     pub auto: bool,
     pub nivel: Option<String>,
     pub fase: Option<String>,
@@ -262,6 +287,14 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 a.launch = Some(value(&mut i, "--launch")?);
                 modes += 1;
             }
+            "--stats" => {
+                a.stats = true;
+                modes += 1;
+            }
+            "--ack" => {
+                a.ack = Some(value(&mut i, "--ack")?);
+                modes += 1;
+            }
             "--send" => {
                 a.send = Some(value(&mut i, "--send")?);
                 modes += 1;
@@ -299,6 +332,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 a.max = Some(v.parse().map_err(|_| format!("--max inválido: {v}"))?);
             }
             "--dry-run" => a.dry_run = true,
+            "--estrito" => a.strict = true,
             "--auto" => a.auto = true,
             "--sem-reflect" => a.sem_reflect = true,
             "--sem-registo" => a.sem_registo = true,
@@ -308,9 +342,47 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         i += 1;
     }
     if modes != 1 {
-        return Err("exatamente um de --resolve, --write, --launch, --spawn".into());
+        return Err(
+            "exatamente um de --resolve, --write, --launch, --spawn, --ack, --stats".into(),
+        );
     }
     Ok(a)
+}
+
+fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
+    let o = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .ok()?;
+    o.status
+        .success()
+        .then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
+pub fn git_warnings(dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some(branch) = git_out(dir, &["rev-parse", "--abbrev-ref", "HEAD"]) else {
+        return out;
+    };
+    if git_out(dir, &["status", "--porcelain"]).is_some_and(|s| !s.is_empty()) {
+        out.push("worktree suja: ficheiros por commitar não sobrevivem ao /new sem commit".into());
+    }
+    let ahead = git_out(dir, &["rev-list", "--count", "@{upstream}..HEAD"])
+        .and_then(|n| n.parse::<u32>().ok())
+        .unwrap_or(0);
+    if ahead > 0 {
+        out.push(format!("{ahead} commit(s) locais por empurrar"));
+    }
+    if let Some(agent) = sp_progress::worktree_agent(dir) {
+        if branch != format!("agent/{agent}") {
+            out.push(format!(
+                "ramo {branch} difere do da worktree (agent/{agent})"
+            ));
+        }
+    }
+    out
 }
 
 fn string_err(e: String) -> HandoffError {
@@ -396,6 +468,18 @@ fn execute(a: Args) -> Res<u8> {
             .as_deref()
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+        sp_progress::check_resume_fields(&body).map_err(string_err)?;
+        let mut warnings = git_warnings(&cwd);
+        warnings.extend(sp_progress::verify_warning(&body));
+        for w in &warnings {
+            eprintln!("aviso: {w}");
+        }
+        if a.strict && !warnings.is_empty() {
+            return Err(HandoffError(format!(
+                "--estrito: {} aviso(s) antes de gravar",
+                warnings.len()
+            )));
+        }
         sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;
         if exception {
             sp_progress::record_reflect_exception(Path::new(target), "--sem-reflect", None)
@@ -426,6 +510,9 @@ fn execute(a: Args) -> Res<u8> {
             Some(x) => x,
             None => pane::pane_id(&env, Some(&backend))?,
         };
+        let ack_dir = crate::cmd::handoff::default_dir();
+        crate::cmd::sp_ack::mark_pending(&ack_dir, sp, crate::cmd::handoff::now_epoch())
+            .map_err(string_err)?;
         send(
             &mut RealIo,
             sp,
@@ -437,6 +524,41 @@ fn execute(a: Args) -> Res<u8> {
             &Inspect::CheckPrompt,
             true,
         )?;
+        let waited = crate::cmd::sp_ack::wait_ack(
+            &ack_dir,
+            sp,
+            crate::cmd::sp_ack::ACK_TIMEOUT,
+            &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
+            &crate::cmd::handoff::now_epoch,
+        );
+        if let Err(msg) = waited {
+            eprintln!("sp-handoff: {msg}");
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(ack_dir.join("ack-alerts.log"))
+            {
+                use std::io::Write;
+                let _ = writeln!(f, "sp-handoff: {msg}");
+            }
+            let _ = Command::new("notify-send")
+                .arg("sp-handoff")
+                .arg(&msg)
+                .status();
+        }
+    } else if a.stats {
+        println!(
+            "{}",
+            crate::cmd::sp_ack::stats(&crate::cmd::handoff::default_dir())
+        );
+    } else if let Some(sp) = &a.ack {
+        let dir = crate::cmd::handoff::default_dir();
+        match crate::cmd::sp_ack::ack(&dir, sp, crate::cmd::handoff::now_epoch())
+            .map_err(string_err)?
+        {
+            Some(l) => println!("ack registado ({l:.1}s)"),
+            None => println!("sem pedido pendente"),
+        }
     } else if a.dry_run {
         let sp = a.launch.clone().unwrap_or_default();
         for line in dry_run(
@@ -712,6 +834,64 @@ mod tests {
         );
         assert!(r.is_err());
         assert!(!io.calls.iter().any(|c| c.iter().any(|x| x == "-l")));
+    }
+
+    #[test]
+    fn pi_resume_inlines_phase_and_next_step() {
+        let d = std::env::temp_dir().join(format!("kfib-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("sp.md");
+        std::fs::write(
+            &f,
+            "# SP\n\n## Progresso\n\nFase: da\nPróximo passo: kf gate\n",
+        )
+        .unwrap();
+        let b = inline_brief(f.to_str().unwrap()).unwrap();
+        assert_eq!(b, "Fase: da. Próximo passo: kf gate.");
+        assert!(inline_brief("/nonexistent/x.md").is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn git_warnings_flags_dirty_and_clean() {
+        let d = std::env::temp_dir().join(format!("kfgw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let g = |a: &[&str]| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(&d)
+                .args(a)
+                .output()
+                .unwrap();
+        };
+        g(&["init", "-q"]);
+        g(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "i",
+        ]);
+        assert!(git_warnings(&d).is_empty());
+        std::fs::write(d.join("f"), "x").unwrap();
+        assert!(git_warnings(&d).iter().any(|w| w.contains("suja")));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn parse_stats_is_a_mode() {
+        assert!(parse(&sv(&["--stats"])).unwrap().stats);
+    }
+
+    #[test]
+    fn parse_estrito_flag() {
+        let a = parse(&sv(&["--write", "a", "--file", "b", "--estrito"])).unwrap();
+        assert!(a.strict);
     }
 
     #[test]
