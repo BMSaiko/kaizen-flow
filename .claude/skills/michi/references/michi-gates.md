@@ -24,6 +24,15 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 - Sem `|| true`, sem `--force`, sem segredos: o script recusa (rc 2) antes de correr.
 - **Retry:** falha = corrigir a causa e repetir todos com `--full`; o limite vem de `max_tentativas` do perfil (`michi-perfis.md`).
 
+## Orçamento de gates (quando correr)
+
+- **Cache:** `kf sp-gates` salta um gate verde cuja árvore git (HEAD, diff e ficheiros novos) e comando não mudaram; `inputs:` restringe o hash a ficheiros, `cache: false` desliga-o. `kf ci-watch`, `gh …` e `git fetch` nunca usam cache. `--full` ignora a cache.
+- **Durante a DA:** só o teste do passo (`cargo test -p <crate> <filtro>`, `sb test-fast`); nunca a suite completa por passo.
+- **Fase 5:** `kf sp-gates <SP>` uma vez com a árvore final; sem alterações desde o último verde = cache, não repetir à mão.
+- **Suite completa:** uma só vez, pré-merge (`/kf-ship`, `kf sp-fechar`); o CI cobre o mesmo hash, não se repete localmente depois do push.
+- **Após fix de um vermelho:** correr só o gate que falhou e depois `--full` uma vez, nunca a suite completa a cada tentativa.
+- **Medir:** `kf bottlenecks` mostra «gates by time» (corridas, tempo, repetidas); abrir SP se um tipo de gate passar 10% do tempo de ferramentas.
+
 ## Fase de testes (`test.cmd` da config)
 
 `kf sp-gates --testes <repo-alvo> --sp <SP> [--timeout N]` corre o `test.cmd` de `<repo-alvo>/kaizen.config.json` (gravado por `kaizen init`, editável) como gate, em `<repo-alvo>`, e regista cada tentativa na secção `## Testes` do SP (`- tentativa N: comando rc=… estado`), que o Report lê.
@@ -50,7 +59,7 @@ Com `ui: sim` no frontmatter, `kf sp-gates <SP> --repo <repo-alvo>` junta `ds-li
 ## Fase 5: gates e prova de done (detalhe)
 
 **Definição de done única (dono desta regra).** Um SP só está done com tudo abaixo verde, verificável por comando:
-- **Gate completo local:** suite completa — testes, lint, cobertura e ratchet — verde antes de `git push`; não basta o que o diff tocou.
+- **Gate completo local:** suite completa — testes, lint, cobertura e ratchet — verde uma vez antes de `git push` (ver «Orçamento de gates»); não basta o que o diff tocou.
 - **Base integrada:** merge/rebase da base (`master`/`main`) no ramo antes do push; worktree atrás da base = merge primeiro.
 - **Pré-check de migration:** backup feito e `supabase projects list` (projeto ligado confirmado) antes de qualquer migration; ordem fixa na memória `backup-antes-de-migrations`.
 - **Checklist deliverable→evidência:** tabela no report (`report/references/report-template.md`); dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede `kf sp-move ... done`.

@@ -15,6 +15,53 @@ pub struct Report {
     pub hooks: BTreeMap<String, (u64, u64)>,
     pub tool_errors_total: u64,
     pub approval_patterns: BTreeMap<String, u64>,
+    pub gates: BTreeMap<String, GateStat>,
+}
+
+#[derive(Default, Debug, Clone, Copy)]
+pub struct GateStat {
+    pub runs: u64,
+    pub ms: u64,
+    pub repeats: u64,
+}
+
+const GATE_KINDS: &[&str] = &[
+    "cargo test",
+    "cargo clippy",
+    "cargo nextest",
+    "kf sp-gates",
+    "kf_quality",
+    "pytest",
+    "npm test",
+    "npx vitest",
+    "npx eslint",
+    "npx tsc",
+];
+
+pub fn gate_kind(command: &str) -> Option<&'static str> {
+    GATE_KINDS.iter().copied().find(|k| command.contains(k))
+}
+
+fn parse_ts(ts: &str) -> Option<u64> {
+    let b = ts.as_bytes();
+    if b.len() < 19 {
+        return None;
+    }
+    let n = |a: usize, z: usize| ts.get(a..z)?.parse::<i64>().ok();
+    let (y, m, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
+    let (h, mi, se) = (n(11, 13)?, n(14, 16)?, n(17, 19)?);
+    let ms = ts
+        .get(20..23)
+        .and_then(|x| x.parse::<i64>().ok())
+        .unwrap_or(0);
+    let y2 = if m <= 2 { y - 1 } else { y };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    u64::try_from(((days * 24 + h) * 60 + mi) * 60_000 + se * 1000 + ms).ok()
 }
 
 const CAUSES: &[(&str, &[&str])] = &[
@@ -178,6 +225,8 @@ fn add_session(r: &mut Report, lines: &[Value]) {
     let mut cost: Option<&Value> = None;
     let mut names: HashMap<String, String> = HashMap::new();
     let mut commands: HashMap<String, String> = HashMap::new();
+    let mut gate_start: HashMap<String, (String, u64)> = HashMap::new();
+    let mut gate_seen: HashMap<String, u64> = HashMap::new();
     for v in lines {
         match v.get("type").and_then(|t| t.as_str()) {
             Some("cost-state") => cost = Some(v),
@@ -196,6 +245,17 @@ fn add_session(r: &mut Report, lines: &[Value]) {
                             }
                             if let Some(id) = c["id"].as_str() {
                                 commands.insert(id.to_string(), command.to_string());
+                                if let (Some(kind), Some(ts)) = (
+                                    gate_kind(command),
+                                    v["timestamp"].as_str().and_then(parse_ts),
+                                ) {
+                                    gate_start.insert(id.to_string(), (kind.to_string(), ts));
+                                    let seen = gate_seen.entry(command.to_string()).or_default();
+                                    if *seen > 0 {
+                                        r.gates.entry(kind.to_string()).or_default().repeats += 1;
+                                    }
+                                    *seen += 1;
+                                }
                             }
                         }
                     }
@@ -203,6 +263,17 @@ fn add_session(r: &mut Report, lines: &[Value]) {
             }
             Some("user") => {
                 for c in v["message"]["content"].as_array().into_iter().flatten() {
+                    if c["type"] == "tool_result" {
+                        let started = c["tool_use_id"]
+                            .as_str()
+                            .and_then(|id| gate_start.remove(id));
+                        let ended = v["timestamp"].as_str().and_then(parse_ts);
+                        if let (Some((kind, t0)), Some(t1)) = (started, ended) {
+                            let g = r.gates.entry(kind).or_default();
+                            g.runs += 1;
+                            g.ms += t1.saturating_sub(t0);
+                        }
+                    }
                     if c["type"] == "tool_result" && c["is_error"] == true {
                         r.tool_errors_total += 1;
                         let cause = classify(&result_text(c));
@@ -316,6 +387,17 @@ pub fn render_text(r: &Report) -> String {
     for (k, (n, ms)) in hooks.into_iter().take(10) {
         o.push_str(&format!("{n:>6}  {ms:>8} ms  {k}\n"));
     }
+    let mut gates: Vec<_> = r.gates.iter().collect();
+    gates.sort_by(|a, b| b.1.ms.cmp(&a.1.ms).then(a.0.cmp(b.0)));
+    o.push_str("\ngates by time\n");
+    for (k, g) in gates {
+        o.push_str(&format!(
+            "{:>6}  {:>8}  {:>6} repeated  {k}\n",
+            g.runs,
+            hms(g.ms),
+            g.repeats
+        ));
+    }
     let mut tools: Vec<_> = r.tool_calls.iter().collect();
     tools.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
     o.push_str("\ntool calls\n");
@@ -336,6 +418,7 @@ pub fn to_json(r: &Report) -> Value {
         "errors": r.errors,
         "approval_patterns": r.approval_patterns,
         "tool_calls": r.tool_calls,
+        "gates": r.gates.iter().map(|(k, g)| (k.clone(), json!({"runs": g.runs, "ms": g.ms, "repeats": g.repeats}))).collect::<serde_json::Map<_, _>>(),
         "hooks": r.hooks.iter().map(|(k, (n, ms))| (k.clone(), json!({"count": n, "ms": ms}))).collect::<serde_json::Map<_, _>>(),
     })
 }

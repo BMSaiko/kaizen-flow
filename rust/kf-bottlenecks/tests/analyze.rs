@@ -194,3 +194,39 @@ fn candidates_respect_the_threshold() {
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert!(v["candidates"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn measures_gate_time_and_repeats() {
+    let dir = setup();
+    let r = analyze_dir(dir.path(), None);
+    let g = r.gates.get("cargo test").unwrap();
+    assert_eq!(g.runs, 2);
+    assert_eq!(g.ms, 4000);
+    assert!(render_text(&r).contains("gates by time"));
+}
+
+#[test]
+fn counts_repeated_gate_commands_in_one_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = |id: &str, ts: &str| {
+        format!(
+            r#"{{"type":"assistant","timestamp":"{ts}","message":{{"content":[{{"type":"tool_use","id":"{id}","name":"Bash","input":{{"command":"cargo test -p x"}}}}]}}}}"#
+        )
+    };
+    let u = |id: &str, ts: &str| {
+        format!(
+            r#"{{"type":"user","timestamp":"{ts}","message":{{"content":[{{"type":"tool_result","tool_use_id":"{id}","content":"ok"}}]}}}}"#
+        )
+    };
+    let text = [
+        t("a", "2026-12-15T10:00:00.000Z"),
+        u("a", "2026-12-15T10:01:00.000Z"),
+        t("b", "2026-12-15T10:02:00.000Z"),
+        u("b", "2026-12-15T10:03:30.000Z"),
+    ]
+    .join("\n");
+    fs::write(dir.path().join("s.jsonl"), text).unwrap();
+    let r = analyze_dir(dir.path(), None);
+    let g = r.gates.get("cargo test").unwrap();
+    assert_eq!((g.runs, g.ms, g.repeats), (2, 150000, 1));
+}
