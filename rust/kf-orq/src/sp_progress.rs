@@ -213,7 +213,7 @@ pub fn check_delta(body: &str) -> Res<()> {
     Ok(())
 }
 
-pub const REQUIRED_FIELDS: [&str; 2] = ["Fase", "Próximo passo"];
+pub const REQUIRED_FIELDS: [&str; 3] = ["Fase", "Próximo passo", "Jobs em fundo"];
 
 pub fn check_resume_fields(body: &str) -> Res<()> {
     let lines: Vec<String> = body.lines().map(str::to_string).collect();
@@ -226,7 +226,7 @@ pub fn check_resume_fields(body: &str) -> Res<()> {
         return Ok(());
     }
     Err(format!(
-        "progresso sem {}: a sessão nova precisa de linhas `Fase: <nome>` e `Próximo passo: <comando ou ação exata>`",
+        "progresso sem {}: a sessão nova precisa de linhas `Fase: <nome>`, `Próximo passo: <comando ou ação exata>` e `Jobs em fundo: <nenhum | pid e log>`",
         missing.join(" nem ")
     ))
 }
@@ -425,16 +425,18 @@ mod tests {
 
     #[test]
     fn resume_fields_accept_plain_and_bold_and_bullets() {
-        check_resume_fields("Fase: da\nPróximo passo: kf x").unwrap();
-        check_resume_fields("- **Fase**: da\n- **Próximo passo**: kf x").unwrap();
-        check_resume_fields("**Fase:** da\n**Próximo passo:** kf x").unwrap();
+        check_resume_fields("Fase: da\nPróximo passo: kf x\nJobs em fundo: nenhum").unwrap();
+        check_resume_fields("- **Fase**: da\n- **Próximo passo**: kf x\n- **Jobs em fundo**: nenhum").unwrap();
+        check_resume_fields("**Fase:** da\n**Próximo passo:** kf x\n**Jobs em fundo:** pid 1").unwrap();
     }
 
     #[test]
     fn resume_fields_reject_missing_or_empty() {
-        let e = check_resume_fields("Estado: ok\nPróximo passo: kf x").unwrap_err();
+        let e = check_resume_fields("Estado: ok\nPróximo passo: kf x\nJobs em fundo: nenhum").unwrap_err();
         assert!(e.contains("Fase") && !e.contains("nem"));
-        let e = check_resume_fields("Fase: da\nPróximo passo:   ").unwrap_err();
+        let e = check_resume_fields("Fase: da\nPróximo passo:   \nJobs em fundo: nenhum").unwrap_err();
+        let e = check_resume_fields("Fase: da\nPróximo passo: kf x").unwrap_err();
+        assert!(e.contains("Jobs em fundo"));
         assert!(e.contains("Próximo passo"));
         assert!(check_resume_fields("fez A").is_err());
     }
