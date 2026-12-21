@@ -72,7 +72,7 @@ function limpar(base) {
 }
 
 /** Cria o sandbox; `init: false` deixa só o tmpdir com `git init`. */
-function sandbox({ init = true, harness = "claude" } = {}) {
+function sandbox({ init = true } = {}) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "kaizen e2e ")));
   const dir = path.join(base, "projeto ção");
   fs.mkdirSync(dir);
@@ -91,7 +91,7 @@ function sandbox({ init = true, harness = "claude" } = {}) {
   };
   sb.git("init", "-q");
   if (init) {
-    const r = sb.kz("init", dir, "--harness", harness);
+    const r = sb.kz("init", dir);
     if (r.status !== 0) throw new Error(`kaizen init falhou: ${r.out}`);
   }
   return sb;

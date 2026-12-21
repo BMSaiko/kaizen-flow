@@ -13,9 +13,7 @@
   "protectedFiles": [
     "MEMORY.md",
     "AGENTS.md",
-    "CLAUDE.md",
-    "GEMINI.md",
-    ".cursor/rules/kaizen-flow.mdc"
+    "CLAUDE.md"
   ],
   "gate": {
     "full": [

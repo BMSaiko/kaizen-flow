@@ -5,12 +5,11 @@ const fs = require("fs");
 const path = require("path");
 const { dispatchRust } = require("../kf-dispatch.js");
 const { formatar } = require("./erros.js");
-
-const INSTALADO = path.join("scripts", "ds_verify_driver.js");
+const { configDir } = require("./init.js");
 
 function status(target) {
   const dir = path.resolve(target || ".");
-  if (!fs.existsSync(path.join(dir, INSTALADO))) {
+  if (!fs.existsSync(path.join(dir, configDir(dir, "spRoot", "knowledge/projects/kaizen")))) {
     console.error(formatar("EC-057", `${dir} não tem o kaizen instalado`, "o status lista os SPs do projeto onde `kaizen init` foi corrido",
       "nada alterado", `\`kaizen init ${target || "."}\` instala o kaizen nessa pasta`));
     return 1;

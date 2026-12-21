@@ -19,8 +19,8 @@ test("detectMode: sem painel = app/terminal simples, handoff por clipboard", () 
 test("doctor imprime o modo detetado", () => {
   const d = mkTmp("kaizen-mode-");
   const run = (...a) => spawnSync("node", [path.join(__dirname, "..", "bin", "kaizen.js"), ...a], { encoding: "utf8", env: { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "" } });
-  run("init", d, "--harness", "codex");
-  const r = run("doctor", d, "--harness", "codex");
+  run("init", d);
+  const r = run("doctor", d);
   assert.strictEqual(r.status, 0);
   assert.match(r.stdout, /handoff: app \(clipboard\)/);
 });

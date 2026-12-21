@@ -1,54 +1,29 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { loadCore } = require("../core.js");
-const { MARKER } = require("../../adapters/util.js");
 const { detectMode } = require("../mode.js");
-const { ADAPTERS } = require("./adapters.js");
-const { init, readSettings, configDir } = require("./init.js");
+const { init, configDir } = require("./init.js");
 const { homedir } = require("../env.js");
 const { formatar } = require("./erros.js");
 const { findBinary } = require("../kf-dispatch.js");
 const { spawnSync } = require("child_process");
 
-function checkInstall(dir, harness) {
-  const problems = [];
-  const out = ADAPTERS[harness].render(loadCore());
-  for (const f of out.files) if (!fs.existsSync(path.join(dir, f.path))) problems.push(`falta: ${f.path}`);
-  if (out.agents) {
-    const name = out.agentsFile || "AGENTS.md";
-    const a = path.join(dir, name);
-    if (!fs.existsSync(a) || !fs.readFileSync(a, "utf8").includes(MARKER)) problems.push(`falta: bloco kaizen em ${name}`);
-  }
-  if (out.settings) {
-    let cfg = {};
-    try { cfg = readSettings(dir).cfg; } catch (e) { problems.push(`settings: ${e.message}`); }
-    for (const [ev, entries] of Object.entries(out.settings.hooks)) {
-      const have = ((cfg.hooks || {})[ev] || []).flatMap((x) => (x.hooks || []).map((h) => h.command));
-      for (const e of entries) if (!have.includes(e.hooks[0].command)) problems.push(`falta hook ${ev}: ${e.hooks[0].command}`);
-    }
-  }
-  return problems;
+function checkInstall(dir) {
+  const root = path.join(dir, configDir(dir, "spRoot", "knowledge/projects/kaizen"));
+  return fs.existsSync(root) ? [] : [`falta: ${path.relative(dir, root)}`];
 }
 
-// Só lê: procura o nome do script do guard (a sintaxe de hooks do Codex não está verificada nesta versão).
-function codexHookState(configPath) {
-  const p = configPath || path.join(process.env.CODEX_HOME || path.join(homedir(), ".codex"), "config.toml");
-  if (!fs.existsSync(p)) return "sem-config";
-  try { return fs.readFileSync(p, "utf8").includes("context-guard") ? "ligado" : "ausente"; } catch { return "sem-config"; }
-}
-
-function doctor(target, harness = "claude", fix = false, codexConfig) {
+function doctor(target, fix = false) {
   const dir = path.resolve(target || ".");
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     console.error(formatar("EC-046", `${dir} não é um diretório`, "o doctor verifica a instalação dentro de uma pasta de projeto", "nada alterado", "`kaizen doctor <pasta do projeto>`"));
     return 1;
   }
-  let problems = checkInstall(dir, harness);
+  let problems = checkInstall(dir);
   if (problems.length && fix) {
     console.log(`doctor --fix: a repor ${problems.length} problema(s) (nada existente é sobrescrito)`);
-    init(dir, harness);
-    problems = checkInstall(dir, harness);
+    init(dir);
+    problems = checkInstall(dir);
   }
   if (problems.length) {
     const lista = problems.slice(0, 5).join("; ") + (problems.length > 5 ? ` (+${problems.length - 5})` : "");
@@ -73,11 +48,6 @@ function doctor(target, harness = "claude", fix = false, codexConfig) {
   }
   const m = detectMode();
   console.log(`handoff: ${m.mode} (${m.backend})`);
-  if (harness === "codex") {
-    const st = codexHookState(codexConfig);
-    if (st === "ligado") console.log("context hook: ligado (context-guard em config.toml do Codex; a verificar na tua versão)");
-    else console.log(`context hook: none, degradado (${st === "sem-config" ? "sem config.toml do Codex" : "context-guard ausente de config.toml"}); liga kf context-guard como hook do Codex (ver docs/handoff.md) ou corre o handoff à mão, ver o bloco AGENTS.md`);
-  } else if (harness !== "claude") console.log("context hook: none for this harness (degraded); run the handoff by hand when the context gets long, see the AGENTS.md block");
   console.log(rc === 0 ? `doctor: ok (${sps.length} SPs)` : "doctor: problemas");
   return rc;
 }

@@ -23,19 +23,9 @@ test("term sem argumentos mostra a ajuda; subcomando desconhecido falha", () => 
   assert.match(r.stderr, /desconhecido/);
 });
 
-test("init instala os recursos de term (wez-layouts, driver) e nenhum .py", () => {
-  const d = mkTmp("kaizen-term-");
-  assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
-  for (const f of ["wez-layouts/dev.json", "ds_verify_driver.js"]) {
-    assert.ok(fs.existsSync(path.join(d, "scripts", f)), f);
-  }
-  const pys = fs.readdirSync(path.join(d, "scripts")).filter((f) => f.endsWith(".py"));
-  assert.deepStrictEqual(pys, []);
-});
-
 test("term ls num projeto limpo: rc 0, sem SPs, --json devolve []", () => {
   const d = mkTmp("kaizen-ls-");
-  assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
+  assert.strictEqual(run("init", d).status, 0);
   const vazio = mkTmp("kaizen-ls-estado-");
   const env = { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "", SP_FILA_ROOT: vazio };
   const t = spawnSync("node", [BIN, "term", "ls"], { encoding: "utf8", env, cwd: d });
@@ -49,7 +39,7 @@ test("term ls num projeto limpo: rc 0, sem SPs, --json devolve []", () => {
 
 test("term michi num projeto limpo: sem elegíveis rc 0; SP inexistente rc 2 sem lançar nada", () => {
   const d = mkTmp("kaizen-arranque-");
-  assert.strictEqual(run("init", d, "--harness", "claude").status, 0);
+  assert.strictEqual(run("init", d).status, 0);
   const env = { ...process.env, HERDR_PANE_ID: "", WEZTERM_PANE: "", TMUX_PANE: "" };
   const t = (...a) => spawnSync("node", [BIN, "term", ...a], { encoding: "utf8", env, cwd: d, input: "" });
   const m = t("michi");

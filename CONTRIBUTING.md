@@ -7,7 +7,6 @@ Thanks for helping. The rules are short:
 - Run `kaizen audit` — it must report nothing. The public repo must not contain personal names, local paths or private notes.
 - Never commit transcripts, secrets or `.env` files. Usage reports hold metrics only, never conversation content.
 - Every `kf` subcommand must answer `--help` and `-h` (rc 0, no side effects): add an entry to `rust/kf/src/help.rs` with every new command; `cargo test -p kf` fails otherwise.
-- Keep adapters pure: `Adapter.render(core, target)` returns files, it does not write them.
 - Commit messages: conventional (`feat`, `fix`, `docs`, `chore`), subject up to 72 characters.
 
 ## Setup
@@ -57,8 +56,7 @@ Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userNa
 
 ## Code layout
 
-- `bin/kaizen.js` only routes; each command lives in `bin/commands/<name>.js` (`adapters`, `audit`, `demo`, `doctor`, `ds`, `erros`, `init`, `status`, `term`); the rest goes to the `kf` binary.
-- `adapters/` renders the core per harness (`claude`, `codex`, `agents-md`); the last two share `agentsAdapter()` in `adapters/util.js`.
+- `bin/kaizen.js` only routes; each command lives in `bin/commands/<name>.js` (`audit`, `demo`, `doctor`, `ds`, `erros`, `init`, `status`, `term`); the rest goes to the `kf` binary.
 - `core/scripts/` is zero `.py` (python-zero): everything lives in the Rust crates under `rust/`; frontmatter, `relocate` and the SP reads live in the `kf engine` CLI. No module is above 300 lines.
 - Dead imports and exports were removed; public behaviour (CLI, commands, skills) is unchanged.
 - Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): edit the SVG files directly (the old generator `build-diagrams.py` was removed).

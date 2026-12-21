@@ -9,7 +9,7 @@ const run = (cwd, ...a) => kaizen(a, { cwd });
 
 function repo() {
   const d = mkTmp("kaizen-resume-");
-  assert.strictEqual(run(d, "init", d, "--harness", "claude").status, 0);
+  assert.strictEqual(run(d, "init", d).status, 0);
   return d;
 }
 

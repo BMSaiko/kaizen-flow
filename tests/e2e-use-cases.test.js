@@ -77,7 +77,7 @@ function commitTudo(sb) {
 
 // ---------- fluxo normal ----------
 test("fluxo normal: init, doctor, sp-new, sp-validate, sp-move doing e done, status", T, comSandbox({}, (sb) => {
-  ok(sb.kz("doctor", ".", "--harness", "claude"), "doctor");
+  ok(sb.kz("doctor", "."), "doctor");
   const { rel, slug } = novoSp(sb);
   assert.strictEqual(sb.kf("sp-validate", rel).status, 1, "SP vazio devia falhar a validação");
   preencherSp(sb, rel);
@@ -94,31 +94,27 @@ test("fluxo normal: init, doctor, sp-new, sp-validate, sp-move doing e done, sta
 }));
 
 // ---------- instalação ----------
-test("UC-001 kaizen init instala o workflow e preserva ficheiros", T, comSandbox({ init: false }, (sb) => {
+
+test("UC-001 kaizen init cria as pastas e preserva ficheiros", T, comSandbox({ init: false }, (sb) => {
   sb.escrever("AGENTS.md", "# Meu projeto\nregra minha\n");
-  ok(sb.kz("init", sb.dir, "--harness", "codex"), "init");
-  const agents = sb.ler("AGENTS.md");
-  assert.match(agents, /regra minha/);
-  assert.ok(agents.length > "# Meu projeto\nregra minha\n".length, "bloco do kaizen acrescentado");
-  for (const f of ["scripts/ds_verify_driver.js", "scripts/wez-layouts/dev.json"]) assert.ok(sb.existe(f), f);
+  ok(sb.kz("init", sb.dir), "init");
+  assert.strictEqual(sb.ler("AGENTS.md"), "# Meu projeto\nregra minha\n");
+  assert.ok(sb.existe("knowledge/projects/kaizen/_default/sp/TODO"));
 }));
 
 test("UC-002 kaizen doctor dá rc 0 completo e rc 1 com o que falta", T, comSandbox({ harness: "codex" }, (sb) => {
-  ok(sb.kz("doctor", ".", "--harness", "codex"), "doctor ok");
-  fs.rmSync(path.join(sb.dir, "scripts", "ds_verify_driver.js"));
-  const r = sb.kz("doctor", ".", "--harness", "codex");
+  ok(sb.kz("doctor", "."), "doctor ok");
+  fs.rmSync(path.join(sb.dir, "knowledge"), { recursive: true });
+  const r = sb.kz("doctor", ".");
   assert.strictEqual(r.status, 1);
-  assert.match(r.out, /ds_verify_driver/);
+  assert.match(r.out, /knowledge/);
 }));
 
-test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({ harness: "codex" }, (sb) => {
-  fs.rmSync(path.join(sb.dir, "scripts", "ds_verify_driver.js"));
-  const meu = path.join(sb.dir, "scripts", "da-stop.py");
-  fs.appendFileSync(meu, "\n# alteração local\n");
-  ok(sb.kz("doctor", ".", "--harness", "codex", "--fix"), "doctor --fix");
-  assert.ok(sb.existe("scripts/ds_verify_driver.js"));
-  assert.match(fs.readFileSync(meu, "utf8"), /# alteração local/);
-  ok(sb.kz("doctor", ".", "--harness", "codex"), "doctor depois do fix");
+test("UC-003 kaizen doctor --fix repõe sem sobrescrever", T, comSandbox({}, (sb) => {
+  fs.rmSync(path.join(sb.dir, "knowledge"), { recursive: true });
+  ok(sb.kz("doctor", ".", "--fix"), "doctor --fix");
+  assert.ok(sb.existe("knowledge/projects/kaizen"));
+  ok(sb.kz("doctor", "."), "doctor depois do fix");
 }));
 
 // ---------- custos ----------
@@ -249,7 +245,7 @@ test("UC-018 kaizen audit falha com dados pessoais", T, comSandbox({}, (sb) => {
 test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, comSandbox({}, (sb) => {
   const { rel } = novoSp(sb);
   const antes = sb.ler(rel);
-  const claude = sb.kf("sp-handoff", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9", "--harness", "claude");
+  const claude = sb.kf("sp-handoff", "--launch", rel, "--dry-run", "--backend", "tmux", "--pane", "%9");
   ok(claude, "dry-run claude");
   assert.match(claude.stdout, /\/new/);
   assert.match(claude.stdout, /michi/);
@@ -262,6 +258,7 @@ test("UC-019 sp-handoff --launch --dry-run mostra os comandos sem executar", T, 
 }));
 
 test("UC-020 auditar deteta uma falha plantada no diff", T, comSandbox({}, (sb) => {
+  sb.escrever("seed.txt", "seed\n");
   commitTudo(sb);
   sb.escrever("app.py", "import subprocess\nsubprocess.run(cmd, shell=True)\n");
   const r = sb.kf("auditar", "--repo", ".", "--no-baseline");

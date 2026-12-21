@@ -9,6 +9,6 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["bin/**/*.js", "adapters/**/*.js", "tests/**/*.js"],
+  "include": ["bin/**/*.js", "tests/**/*.js"],
   "exclude": ["node_modules"]
 }

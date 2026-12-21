@@ -30,7 +30,6 @@
   "files": [
     "bin",
     "core",
-    "adapters",
     "rust",
     "!rust/target",
     "README.md",

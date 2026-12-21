@@ -10,43 +10,22 @@ const { kaizen } = require("./helpers/sandbox");
 const run = (...a) => kaizen(a);
 const tmp = () => mkTmp("kaizen-hard-");
 
-test("harness inválido ou em falta aborta sem escrever", () => {
-  const d = tmp();
-  for (const args of [["init", d, "--harness", "foo"], ["init", d, "--harness"]]) {
-    const r = run(...args);
-    assert.strictEqual(r.status, 1, args.join(" "));
-    assert.match(r.stderr, /--harness/);
-  }
-  assert.deepStrictEqual(fs.readdirSync(d), []);
-});
-
-test("settings.json inválido aborta antes de escrever e não é alterado", () => {
-  const d = tmp();
-  fs.mkdirSync(path.join(d, ".claude"));
-  const bad = path.join(d, ".claude", "settings.json");
-  fs.writeFileSync(bad, "{ not json");
-  const r = run("init", d, "--harness", "claude");
-  assert.notStrictEqual(r.status, 0);
-  assert.strictEqual(fs.readFileSync(bad, "utf8"), "{ not json");
-  assert.ok(!fs.existsSync(path.join(d, ".claude", "skills")));
-});
-
 test("init num caminho que é um ficheiro falha com rc≠0", () => {
   const d = tmp();
   const f = path.join(d, "file.txt");
   fs.writeFileSync(f, "x");
-  assert.notStrictEqual(run("init", f, "--harness", "codex").status, 0);
+  assert.notStrictEqual(run("init", f).status, 0);
   assert.strictEqual(fs.readFileSync(f, "utf8"), "x");
 });
 
 test("doctor falha numa instalação em falta e --fix repõe sem sobrescrever", () => {
   const d = tmp();
-  assert.notStrictEqual(run("doctor", d, "--harness", "codex").status, 0);
-  assert.strictEqual(run("doctor", d, "--harness", "codex", "--fix").status, 0);
+  assert.notStrictEqual(run("doctor", d).status, 0);
+  assert.strictEqual(run("doctor", d, "--fix").status, 0);
   const agents = path.join(d, "AGENTS.md");
   fs.appendFileSync(agents, "\nminha nota\n");
   const before = fs.readFileSync(agents, "utf8");
-  assert.strictEqual(run("doctor", d, "--harness", "codex", "--fix").status, 0);
+  assert.strictEqual(run("doctor", d, "--fix").status, 0);
   assert.strictEqual(fs.readFileSync(agents, "utf8"), before);
 });
 
@@ -72,7 +51,7 @@ test("doctor numa pasta que não existe sai rc 1 no formato EC-046", () => {
 
 test("doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix", () => {
   const d = tmp();
-  const r = run("doctor", d, "--harness", "codex");
+  const r = run("doctor", d);
   assert.notStrictEqual(r.status, 0);
   assert.match(r.stderr, /^EC-047 O quê: faltam \d+ peça\(s\) do kaizen: /m);
   assert.match(r.stderr, /Próximo: `kaizen doctor .* --fix`/);
