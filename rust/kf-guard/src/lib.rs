@@ -1,6 +1,7 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
 pub mod audit;
 pub mod gate;
+pub mod mutate;
 pub mod push_guard;
 pub mod repo_guard;
 pub mod rules;

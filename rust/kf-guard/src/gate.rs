@@ -20,10 +20,14 @@ impl Drop for GateTmp {
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
+    if args.iter().any(|a| a == "--mutate") {
+        return crate::mutate::run(args);
+    }
     if !args.iter().any(|a| a == "--full") {
         return (
             String::new(),
-            "uso: kf gate --full [--repo <dir>]\n".into(),
+            "uso: kf gate --full [--repo <dir>] | kf gate --mutate <sp> [--budget <s>] [--json]\n"
+                .into(),
             64,
         );
     }

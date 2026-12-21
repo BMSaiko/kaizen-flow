@@ -140,3 +140,5 @@ lançado michi de slug-b no painel 42
 `retomar` lists the Doing SPs (not programs) without a live pane, shows the pending handoffs `*-<slug>.md` of each one, asks for confirmation and reopens the michi in a new pane through `michi_handoff_auto.py`.
 
 - `--slug SP` skips the list but still confirms; `--sim` is the explicit confirmation without a terminal.
+
+`kf gate --mutate <sp> [--budget S] [--max-mutants N] [--json]`: mutation check dos gates do SP sobre o seu `escopo:`; rc 2 = gate fraco (bloqueia `kf sp-fechar`). Ver `docs/testes.md`.

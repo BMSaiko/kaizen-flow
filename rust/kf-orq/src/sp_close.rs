@@ -767,6 +767,11 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
             return Ok((1, lines));
         }
     }
+    if o.waiver.is_none() {
+        if let Some(weak) = kf_guard::mutate::weak_marker(&slug) {
+            return Ok((1, vec![weak, format!("{slug}: SP continua em Doing")]));
+        }
+    }
     if let Some(b) = ship_blocker(&read_sp(&sp.path)?, &sp.project, gh_pr_json) {
         return Ok((1, vec![b, format!("{slug}: SP continua em Doing")]));
     }
