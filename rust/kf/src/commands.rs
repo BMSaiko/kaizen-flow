@@ -83,6 +83,7 @@ pub const COMMANDS: &[&str] = &[
     "gate",
     "link",
     "kf-painel-hook",
+    "painel",
     "pr-corpo",
     "pr-fechar",
     "hooks",

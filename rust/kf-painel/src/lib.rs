@@ -379,6 +379,93 @@ pub fn run(_args: &[String], stdin: &[u8]) -> (String, String, i32) {
     (String::new(), String::new(), 0)
 }
 
+const USO: &str = "usage: kf painel {estado|vivo}\n  estado <estado> [--motivo T] [--slug S] [--root R]\n  vivo [--slug S] [--root R]\n";
+
+fn flag<'a>(args: &'a [String], nome: &str) -> Option<&'a str> {
+    args.iter()
+        .position(|a| a == nome)
+        .and_then(|i| args.get(i + 1))
+        .map(|s| s.as_str())
+}
+
+pub fn command(args: &[String]) -> (String, String, i32) {
+    match args.first().map(|s| s.as_str()) {
+        Some("estado") => estado_cmd(args),
+        Some("vivo") => vivo_cmd(args),
+        Some("--help") | Some("-h") => (format!("{USO}"), String::new(), 0),
+        _ => (String::new(), format!("{USO}"), 2),
+    }
+}
+
+fn estado_cmd(args: &[String]) -> (String, String, i32) {
+    let mut pos: Vec<&str> = Vec::new();
+    let mut i = 1;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if let Some(resto) = a.strip_prefix("--") {
+            match resto {
+                "motivo" | "slug" | "root" => i += 2,
+                other if other.starts_with('-') => {
+                    return (
+                        String::new(),
+                        format!("flag desconhecida: --{other}\n{USO}"),
+                        2,
+                    )
+                }
+                _ => i += 1,
+            }
+        } else {
+            pos.push(a);
+            i += 1;
+        }
+    }
+    let Some(estado) = pos.first().copied() else {
+        return (String::new(), format!("faltou o estado\n{USO}"), 2);
+    };
+    if !ESTADOS.contains(&estado) {
+        return (
+            String::new(),
+            format!("estado desconhecido: {estado}\n{USO}"),
+            2,
+        );
+    }
+    let slug = resolver_slug(
+        flag(args, "--slug"),
+        ramo(flag(args, "--root")).as_deref(),
+        flag(args, "--root"),
+    );
+    let Some(slug) = slug else {
+        return (
+            String::new(),
+            "sem slug: usa KAIZEN_SLUG, um ramo agent/<slug> ou --slug\n".to_string(),
+            3,
+        );
+    };
+    let pergunta = if estado == "pergunta" {
+        Some(flag(args, "--motivo").unwrap_or("stop"))
+    } else {
+        None
+    };
+    match transitar(
+        &slug,
+        estado,
+        flag(args, "--root"),
+        None,
+        &[("pergunta", pergunta)],
+    ) {
+        Ok(_) => (String::new(), String::new(), 0),
+        Err(()) => (
+            String::new(),
+            format!("transição inválida ou fila em falta para {slug}\n"),
+            3,
+        ),
+    }
+}
+
+fn vivo_cmd(_args: &[String]) -> (String, String, i32) {
+    (String::new(), String::new(), 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -540,5 +627,113 @@ mod tests {
         ));
         assert_eq!(run(&[], b"nao \xe9 json").2, 0);
         assert_eq!(run(&[], b"").2, 0);
+    }
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    fn sem_timestamps(txt: &str) -> serde_json::Value {
+        let mut v = serde_json::from_str::<serde_json::Value>(txt).unwrap();
+        let o = v.as_object_mut().unwrap();
+        for k in ["inicio", "fim", "atualizado"] {
+            o.remove(k);
+        }
+        v
+    }
+
+    #[test]
+    fn command_estado_pergunta_parity_com_hook_notification() {
+        let t1 = tempfile::tempdir().unwrap();
+        let t2 = tempfile::tempdir().unwrap();
+        let r1 = raiz_de(t1.path());
+        let r2 = raiz_de(t2.path());
+        fila(t1.path(), "demo", "a-correr");
+        fila(t2.path(), "demo", "a-correr");
+        let (_, err, rc) = command(&args(&[
+            "estado",
+            "pergunta",
+            "--motivo",
+            "notification",
+            "--slug",
+            "demo",
+            "--root",
+            &r1,
+        ]));
+        assert_eq!(rc, 0, "{err}");
+        assert!(aplicar(
+            &serde_json::json!({"hook_event_name": "Notification"}),
+            Some("demo"),
+            Some(&r2),
+            false
+        ));
+        let a = std::fs::read_to_string(t1.path().join(FILA).join("demo.json")).unwrap();
+        let b = std::fs::read_to_string(t2.path().join(FILA).join("demo.json")).unwrap();
+        assert_eq!(sem_timestamps(&a), sem_timestamps(&b));
+    }
+
+    #[test]
+    fn command_estado_a_correr_parity_com_userpromptsubmit() {
+        let t1 = tempfile::tempdir().unwrap();
+        let t2 = tempfile::tempdir().unwrap();
+        let r1 = raiz_de(t1.path());
+        let r2 = raiz_de(t2.path());
+        fila(t1.path(), "demo", "pergunta");
+        fila(t2.path(), "demo", "pergunta");
+        let (_, err, rc) = command(&args(&[
+            "estado", "a-correr", "--slug", "demo", "--root", &r1,
+        ]));
+        assert_eq!(rc, 0, "{err}");
+        assert!(aplicar(
+            &serde_json::json!({"hook_event_name": "UserPromptSubmit"}),
+            Some("demo"),
+            Some(&r2),
+            false
+        ));
+        let a = std::fs::read_to_string(t1.path().join(FILA).join("demo.json")).unwrap();
+        let b = std::fs::read_to_string(t2.path().join(FILA).join("demo.json")).unwrap();
+        assert_eq!(sem_timestamps(&a), sem_timestamps(&b));
+    }
+
+    #[test]
+    fn command_estado_rc_de_uso_transicao_e_subcomando() {
+        let t = tempfile::tempdir().unwrap();
+        let root = raiz_de(t.path());
+        assert_eq!(
+            command(&args(&["estado", "xyz", "--slug", "demo", "--root", &root])).2,
+            2
+        );
+        assert_eq!(command(&args(&["estado", "--root", &root])).2, 2);
+        assert_eq!(
+            command(&args(&[
+                "estado", "a-correr", "--slug", "demo", "--root", &root
+            ]))
+            .2,
+            3
+        );
+        assert_eq!(command(&args(&["xyz"])).2, 2);
+        assert_eq!(command(&[]).2, 2);
+        fila(t.path(), "demo", "done");
+        assert_eq!(
+            command(&args(&[
+                "estado", "a-correr", "--slug", "demo", "--root", &root
+            ]))
+            .2,
+            3
+        );
+        assert_eq!(
+            command(&args(&[
+                "estado",
+                "bloqueado",
+                "--slug",
+                "demo",
+                "--root",
+                &root
+            ]))
+            .2,
+            0
+        );
+        let sp = sp_de(t.path(), "demo");
+        assert_eq!(sp["estado"], s("bloqueado"));
     }
 }

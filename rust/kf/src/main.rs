@@ -611,6 +611,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("painel") => {
+            let (out, err, rc) = kf_painel::command(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("pr-corpo") => {
             let (out, err, rc) = kf_pr::run(&args[1..]);
             print!("{out}");

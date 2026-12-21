@@ -133,6 +133,7 @@ pub const TABLE: &[Entry] = &[
     e("term-ls", "term", "List terminal panes", "kf term-ls [--json] [--fila]"),
     e("wez", "term", "WezTerm helper commands", "kf wez SUBCOMMAND"),
     e("kf-painel-hook", "hook", "Hook that tracks the state of the agent panel", "kf kf-painel-hook < event.json"),
+    e("painel", "hook", "Set the panel state or record a heartbeat without hooks", "kf painel {estado|vivo} [--motivo T] [--slug S] [--root R]"),
     e("da-stop", "hook", "Stop handling for the deep-acting phase", "kf da-stop --causa C --passo P [--tentativas N] [--proximo X]"),
     e("ask-guard", "hook", "Stop hook that requires a follow-up question; direct args or deprecated stdin event", "kf ask-guard (--message TEXT | --transcript PATH) [--json]"),
     e("ask-loop-block", "hook", "Hook that blocks questions inside loops", "kf ask-loop-block < event.json"),
