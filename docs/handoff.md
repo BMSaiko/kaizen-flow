@@ -71,3 +71,10 @@ Each michi phase leaves one entry in the `## Dossier` section of the SP, so a co
 - `kf fase-check --slug S --sp FILE` also requires an entry per required phase; `--sem-dossier` skips that check.
 
 Fields: Feito, Decisões, Provas, Ficheiros, Próximo passo.
+
+## Resume contract (`kf sp-handoff`)
+
+- `--write` requires the lines `Fase:`, `Próximo passo:` and `Jobs em fundo:` in the body (plain, bold or bullet form); the draft comes from `kf dossier --draft`.
+- Before writing it warns about a dirty worktree, unpushed commits and a branch different from the worktree's; `--estrito` turns the warnings into an error.
+- `--launch` leaves `ack-<slug>.pending` in the handoffs directory; the new session runs `kf sp-handoff --ack <sp>` (michi step 0), which removes it and appends the latency to `ack-stats.log`. Without an ack in 60 s the sender alerts on stderr, in `ack-alerts.log` and with `notify-send`.
+- `kf sp-estado` prints `⚠ progresso desatualizado` when changed files are missing from `Ficheiros tocados`; the pi resume prompt carries `Fase` and `Próximo passo`.
