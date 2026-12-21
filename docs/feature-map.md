@@ -5,6 +5,7 @@
 |---|---|---|---|---|---|---|---|
 | kf | wip | `rust/kf` | `tests/kf-dispatch.test.js`, `rust/kf/tests/hooks_exit_code.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20 |
 | kf-1000x | wip | `rust/kf-1000x` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-bottlenecks | wip | `rust/kf-bottlenecks` | `rust/kf-bottlenecks/tests/analyze.rs` | - | - | - | - |
 | kf-catalog | wip | `rust/kf-catalog` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-config | wip | `rust/kf-config` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-core | wip | `rust/kf-core` | `rust/kf-core/src/agent_out.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20 |
@@ -13,13 +14,15 @@
 | kf-ds | wip | `rust/kf-ds` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-engine | wip | `rust/kf-engine` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-git | wip | `rust/kf-git` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
-| kf-guard | wip | `rust/kf-guard` | - | `rust/kf-guard/src/repo_guard.rs`, `rust/kf/tests/state_change_guard.rs`, `tests/hooks` | - | - | kaizen-flow-validacoes-no-kf-2026-12-20 |
+| kf-guard | wip | `rust/kf-guard` | `rust/kf-guard/tests/push_guard.rs`, `rust/kf/tests/{state_change_guard,leave_master_guard}.rs`, `tests/hooks` | - | - | - | kaizen-flow-validacoes-no-kf-2026-12-20 |
+| kf-inflight | wip | `rust/kf-inflight` | `rust/kf-inflight/tests/inflight.rs` | - | - | - | - |
+| kf-install | wip | `rust/kf-install` | - | - | - | - | - |
 | kf-ligados | wip | `rust/kf-ligados` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-link | wip | `rust/kf-link` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-michi | wip | `rust/kf-michi` | - | - | - | - | - |
 | kf-modelos | wip | `rust/kf-modelos` | `rust/kf-modelos/src/lib.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-papeis-modelo-neutros-2026-12-20 |
 | kf-orq | wip | `rust/kf-orq` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
-| kf-painel | wip | `rust/kf-painel` | `rust/kf/tests/{panel_no_hooks,golden_panel_hook}.rs` | - | - | - | - | kaizen-flow-painel-sem-hooks-2026-12-20 |
+| kf-painel | wip | `rust/kf-painel` | `rust/kf/tests/{panel_no_hooks,golden_panel_hook}.rs` | - | - | - | kaizen-flow-painel-sem-hooks-2026-12-20 |
 | kf-parity | wip | `rust/kf-parity` | - | - | - | - | - |
 | kf-pr | wip | `rust/kf-pr` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-projdocs | wip | `rust/kf-projdocs` | `docs/provas/project-docs.md` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-papeis-modelo-neutros-2026-12-20 |
@@ -29,4 +32,5 @@
 | kf-testrun | wip | `rust/kf-testrun` | - | - | - | - | - |
 | kf-usage | wip | `rust/kf-usage` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-vault | wip | `rust/kf-vault` | `rust/kf-vault/src/cmd/ask_guard.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20 |
+| kf-wait | wip | `rust/kf-wait` | `rust/kf-wait/tests/wait.rs` | - | - | - | - |
 | kf-wt | wip | `rust/kf-wt` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
