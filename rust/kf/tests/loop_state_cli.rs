@@ -168,3 +168,21 @@ fn ativos_e_usage() {
     let help = run(&dir, &["loop-state", "--help"]);
     assert_eq!(help.status.code(), Some(0));
 }
+
+#[test]
+fn set_without_fim_updates_existing_state_and_keeps_fields() {
+    let dir = loops_dir("nofim");
+    let missing = run(&dir, &["loop-state", "set", "ronda", "--acao", "x"]);
+    assert_ne!(missing.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("--fim is required"));
+    let first = run(
+        &dir,
+        &["loop-state", "set", "ronda", "--fim", "1h", "--perm", "SB: commit"],
+    );
+    assert_eq!(first.status.code(), Some(0));
+    let update = run(&dir, &["loop-state", "set", "ronda", "--acao", "ci-wait"]);
+    assert_eq!(update.status.code(), Some(0), "{}", String::from_utf8_lossy(&update.stderr));
+    let out = stdout(&update);
+    assert!(out.contains("\"acao\": \"ci-wait\""), "{out}");
+    assert!(out.contains("\"perm\": \"SB: commit\""), "{out}");
+}
