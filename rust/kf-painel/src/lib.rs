@@ -19,6 +19,7 @@ const FINAIS: [&str; 2] = ["done", "falhou"];
 const NAO_SP: [&str; 2] = ["fila.json", "vigia.json"];
 const MAX_PARALELO: i64 = 3;
 const ESPERA_LOCK_S: f64 = 15.0;
+const LIMITE_PADRAO_S: i64 = 900;
 
 /// Estado de um SP ou de uma fila: objeto JSON com a ordem das chaves preservada (como o `dict` do Python).
 type Sp = Map<String, Value>;
@@ -102,6 +103,156 @@ fn civil(z: i64) -> (i64, i64, i64) {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+/// Limite de inatividade para considerar um painel parado: `KF_PAINEL_LIMITE_S` ou 900 s.
+pub fn limite_s() -> i64 {
+    std::env::var("KF_PAINEL_LIMITE_S")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(LIMITE_PADRAO_S)
+}
+
+/// Inverso estrito de `ts()`: `YYYY-MM-DDTHH:MM:SS` (UTC) em epoch; qualquer desvio devolve `None`.
+fn iso_para_epoch(iso: &str) -> Option<i64> {
+    let b = iso.as_bytes();
+    if b.len() != 19 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+        return None;
+    }
+    let num = |a: usize, n: usize| -> Option<i64> {
+        let slice = &iso[a..a + n];
+        if !slice.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        slice.parse().ok()
+    };
+    let ano = num(0, 4)?;
+    let mes = num(5, 2)?;
+    let dia = num(8, 2)?;
+    let h = num(11, 2)?;
+    let m = num(14, 2)?;
+    let seg = num(17, 2)?;
+    if !(1..=12).contains(&mes) || !(1..=31).contains(&dia) || h > 23 || m > 59 || seg > 59 {
+        return None;
+    }
+    let y = if mes <= 2 { ano - 1 } else { ano };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = if mes > 2 { mes - 3 } else { mes + 9 };
+    let doy = (153 * mp + 2) / 5 + dia - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let dias = era * 146_097 + doe - 719_468;
+    Some(dias * 86_400 + h * 3600 + m * 60 + seg)
+}
+
+fn agora_s() -> i64 {
+    std::env::var("KF_AGORA")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .and_then(|v| iso_para_epoch(&v))
+        .unwrap_or_else(|| kf_disco::agora() as i64)
+}
+
+/// Instante do último commit no repositório de `cwd` (ou do cwd atual); `None` fora de um repo.
+fn git_atividade(cwd: Option<&str>) -> Option<i64> {
+    let mut cmd = std::process::Command::new("git");
+    cmd.args(["log", "-1", "--format=%ct"]);
+    if let Some(c) = cwd {
+        cmd.current_dir(c);
+    }
+    let out = cmd.output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+}
+
+fn dentro(t: i64, agora: i64, limite: i64) -> bool {
+    t <= agora && agora - t <= limite
+}
+
+fn vivo_recente(sp: &Sp, agora: i64, limite: i64) -> bool {
+    sp.get("vivo")
+        .and_then(Value::as_str)
+        .and_then(iso_para_epoch)
+        .is_some_and(|t| dentro(t, agora, limite))
+}
+
+/// Um painel está ativo se qualquer um dos três sinais for recente: heartbeat, mtime do ficheiro do SP ou último commit.
+fn ativo_com(sp: &Sp, mtime: Option<i64>, git_ct: Option<i64>, agora: i64, limite: i64) -> bool {
+    vivo_recente(sp, agora, limite)
+        || mtime.is_some_and(|t| dentro(t, agora, limite))
+        || git_ct.is_some_and(|t| dentro(t, agora, limite))
+}
+
+fn mtime_de(p: &Path) -> Option<i64> {
+    std::fs::metadata(p)
+        .ok()?
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs() as i64)
+}
+
+/// `Some(true)` parado, `Some(false)` vivo, `None` sem ficheiro de estado para o slug.
+fn classificar(
+    slug: &str,
+    root: Option<&str>,
+    cwd: Option<&str>,
+    agora: i64,
+    limite: i64,
+) -> Option<bool> {
+    let r = raiz(root);
+    let fid = procurar(&r, slug).ok()?;
+    let p = r.join(&fid).join(format!("{slug}.json"));
+    let sp = read_sp(&p).ok()?;
+    let mtime = mtime_de(&p);
+    let git = git_atividade(cwd);
+    Some(!ativo_com(&sp, mtime, git, agora, limite))
+}
+
+/// Sem ficheiro de estado conta como vivo; é o que o `sp-loop` usa para não classificar o que não conhece.
+pub fn parado(slug: &str, root: Option<&str>, cwd: Option<&str>, agora: i64, limite: i64) -> bool {
+    classificar(slug, root, cwd, agora, limite).unwrap_or(false)
+}
+
+/// Só a recência do campo `vivo`; é o que o `sp-resume` usa para excluir painéis com heartbeat.
+pub fn tem_heartbeat(slug: &str, root: Option<&str>) -> bool {
+    let r = raiz(root);
+    let fid = match procurar(&r, slug) {
+        Ok(f) => f,
+        Err(()) => return false,
+    };
+    let p = r.join(&fid).join(format!("{slug}.json"));
+    let sp = match read_sp(&p) {
+        Ok(sp) => sp,
+        Err(()) => return false,
+    };
+    let agora = agora_s();
+    sp.get("vivo")
+        .and_then(Value::as_str)
+        .and_then(iso_para_epoch)
+        .is_some_and(|t| dentro(t, agora, limite_s()))
+}
+
+fn registrar_vivo(slug: &str, root: Option<&str>) -> R<()> {
+    if !slug_valido(slug) {
+        return Err(());
+    }
+    let r = raiz(root);
+    if !r.is_dir() {
+        return Err(());
+    }
+    kf_disco::bloqueio(&r.join("estado"), ESPERA_LOCK_S, || {
+        let fid = procurar(&r, slug)?;
+        let p = r.join(&fid).join(format!("{slug}.json"));
+        let mut sp = read_sp(&p)?;
+        sp.insert("vivo".to_string(), s(&ts()));
+        kf_disco::guardar(&p, &Value::Object(sp.clone())).map_err(|_| ())
+    })
+    .map_err(|_| ())?
 }
 
 fn read_json_strict(path: &Path) -> R<Sp> {
@@ -379,7 +530,7 @@ pub fn run(_args: &[String], stdin: &[u8]) -> (String, String, i32) {
     (String::new(), String::new(), 0)
 }
 
-const USO: &str = "usage: kf painel {estado|vivo}\n  estado <estado> [--motivo T] [--slug S] [--root R]\n  vivo [--slug S] [--root R]\n";
+const USO: &str = "usage: kf painel {estado|vivo|parado}\n  estado <estado> [--motivo T] [--slug S] [--root R]\n  vivo [--slug S] [--root R]\n  parado [--slug S] [--root R]\n";
 
 fn flag<'a>(args: &'a [String], nome: &str) -> Option<&'a str> {
     args.iter()
@@ -392,6 +543,7 @@ pub fn command(args: &[String]) -> (String, String, i32) {
     match args.first().map(|s| s.as_str()) {
         Some("estado") => estado_cmd(args),
         Some("vivo") => vivo_cmd(args),
+        Some("parado") => parado_cmd(args),
         Some("--help") | Some("-h") => (format!("{USO}"), String::new(), 0),
         _ => (String::new(), format!("{USO}"), 2),
     }
@@ -462,8 +614,62 @@ fn estado_cmd(args: &[String]) -> (String, String, i32) {
     }
 }
 
-fn vivo_cmd(_args: &[String]) -> (String, String, i32) {
-    (String::new(), String::new(), 0)
+fn vivo_cmd(args: &[String]) -> (String, String, i32) {
+    let slug = resolver_slug(
+        flag(args, "--slug"),
+        ramo(flag(args, "--root")).as_deref(),
+        flag(args, "--root"),
+    );
+    let Some(slug) = slug else {
+        return (
+            String::new(),
+            "sem slug: usa KAIZEN_SLUG, um ramo agent/<slug> ou --slug\n".to_string(),
+            3,
+        );
+    };
+    match registrar_vivo(&slug, flag(args, "--root")) {
+        Ok(_) => (String::new(), String::new(), 0),
+        Err(()) => (String::new(), format!("fila em falta para {slug}\n"), 3),
+    }
+}
+
+fn parado_cmd(args: &[String]) -> (String, String, i32) {
+    let mut i = 1;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if let Some(resto) = a.strip_prefix("--") {
+            match resto {
+                "slug" | "root" => i += 2,
+                other if other.is_empty() => i += 1,
+                other => {
+                    return (
+                        String::new(),
+                        format!("flag desconhecida: --{other}\n{USO}"),
+                        2,
+                    )
+                }
+            }
+        } else {
+            return (String::new(), format!("argumento inesperado: {a}\n{USO}"), 2);
+        }
+    }
+    let slug = resolver_slug(
+        flag(args, "--slug"),
+        ramo(flag(args, "--root")).as_deref(),
+        flag(args, "--root"),
+    );
+    let Some(slug) = slug else {
+        return (
+            String::new(),
+            "sem slug: usa KAIZEN_SLUG, um ramo agent/<slug> ou --slug\n".to_string(),
+            3,
+        );
+    };
+    match classificar(&slug, flag(args, "--root"), None, agora_s(), limite_s()) {
+        Some(true) => ("parado\n".to_string(), String::new(), 0),
+        Some(false) => ("vivo\n".to_string(), String::new(), 1),
+        None => (String::new(), format!("sem fila para {slug}\n"), 3),
+    }
 }
 
 #[cfg(test)]
@@ -735,5 +941,143 @@ mod tests {
         );
         let sp = sp_de(t.path(), "demo");
         assert_eq!(sp["estado"], s("bloqueado"));
+    }
+
+    fn iso_de_epoch(epoch: i64) -> String {
+        let dias = epoch.div_euclid(86_400);
+        let (ano, mes, dia) = civil(dias);
+        let t = epoch.rem_euclid(86_400);
+        format!(
+            "{ano:04}-{mes:02}-{dia:02}T{:02}:{:02}:{:02}",
+            t / 3600,
+            (t % 3600) / 60,
+            t % 60
+        )
+    }
+
+    #[test]
+    fn iso_para_epoch_parser_estrito_e_referencia() {
+        assert_eq!(iso_para_epoch("2026-06-15T09:00:00"), Some(1_781_514_000));
+        for mau in [
+            "",
+            "nao-e-data",
+            "2026-6-15T09:00:00",
+            "2026-06-15T09:00:00Z",
+            "2026-13-15T09:00:00",
+            "2026-06-32T09:00:00",
+            "2026-06-15T24:00:00",
+            "2026-06-15T09:60:00",
+            "2026-06-15T09:00:60",
+            "2026-06-15 09:00:00",
+        ] {
+            assert_eq!(iso_para_epoch(mau), None, "{mau}");
+        }
+        let iso = ts();
+        let e = iso_para_epoch(&iso).expect("ts() produz iso válido");
+        assert!((e - kf_disco::agora() as i64).abs() <= 2);
+    }
+
+    #[test]
+    fn limite_s_default_e_env() {
+        std::env::remove_var("KF_PAINEL_LIMITE_S");
+        assert_eq!(limite_s(), 900);
+        std::env::set_var("KF_PAINEL_LIMITE_S", "42");
+        assert_eq!(limite_s(), 42);
+        std::env::remove_var("KF_PAINEL_LIMITE_S");
+    }
+
+    #[test]
+    fn vivo_cmd_escreve_campo_vivo_parseavel() {
+        let t = tempfile::tempdir().unwrap();
+        let root = raiz_de(t.path());
+        fila(t.path(), "demo", "a-correr");
+        let (_, err, rc) = command(&args(&["vivo", "--slug", "demo", "--root", &root]));
+        assert_eq!(rc, 0, "{err}");
+        let sp = sp_de(t.path(), "demo");
+        let vivo = sp["vivo"].as_str().expect("campo vivo escrito");
+        assert!(iso_para_epoch(vivo).is_some(), "{vivo}");
+        let vazio = tempfile::tempdir().unwrap();
+        assert_eq!(
+            command(&args(&["vivo", "--slug", "demo", "--root", &raiz_de(vazio.path())])).2,
+            3
+        );
+    }
+
+    #[test]
+    fn ativo_com_matriz_de_sinais() {
+        let agora = 1_781_514_000;
+        let limite = 900;
+        let sp_com = |vivo: &str| {
+            let mut m = Map::new();
+            m.insert("vivo".to_string(), s(vivo));
+            m
+        };
+        let fresco = iso_de_epoch(agora - 100);
+        let velho = iso_de_epoch(agora - 2000);
+        let futuro = iso_de_epoch(agora + 100);
+        assert!(ativo_com(&sp_com(&fresco), Some(agora - 2000), Some(agora - 2000), agora, limite));
+        assert!(ativo_com(&Map::new(), Some(agora - 100), None, agora, limite));
+        assert!(ativo_com(&Map::new(), None, Some(agora - 100), agora, limite));
+        assert!(!ativo_com(&sp_com(&velho), Some(agora - 2000), Some(agora - 2000), agora, limite));
+        assert!(!ativo_com(&Map::new(), None, None, agora, limite));
+        assert!(!ativo_com(&sp_com(&futuro), Some(agora + 100), Some(agora + 100), agora, limite));
+    }
+
+    #[test]
+    fn parado_em_disco_sem_filetime() {
+        let t = tempfile::tempdir().unwrap();
+        let root = raiz_de(t.path());
+        fila(t.path(), "demo", "a-correr");
+        let sem_repo = tempfile::tempdir().unwrap();
+        let cwd = sem_repo.path().to_string_lossy().into_owned();
+        let real = kf_disco::agora() as i64;
+        assert!(parado("demo", Some(&root), Some(&cwd), real + 2000, 900));
+        assert!(!parado("demo", Some(&root), Some(&cwd), real + 100, 900));
+    }
+
+    #[test]
+    fn git_atividade_respeita_committer_date() {
+        let repo = tempfile::tempdir().unwrap();
+        let p = repo.path();
+        let git = |a: &[&str]| {
+            std::process::Command::new("git")
+                .args(a)
+                .current_dir(p)
+                .output()
+                .unwrap()
+        };
+        assert!(git(&["init", "-q"]).status.success());
+        std::fs::write(p.join("f"), "x").unwrap();
+        assert!(git(&["add", "f"]).status.success());
+        let commit = std::process::Command::new("git")
+            .args(["commit", "-q", "-m", "x"])
+            .current_dir(p)
+            .env("GIT_AUTHOR_NAME", "T")
+            .env("GIT_AUTHOR_EMAIL", "t@t")
+            .env("GIT_COMMITTER_NAME", "T")
+            .env("GIT_COMMITTER_EMAIL", "t@t")
+            .env("GIT_AUTHOR_DATE", "2020-01-01T00:00:00+00:00")
+            .env("GIT_COMMITTER_DATE", "2020-01-01T00:00:00+00:00")
+            .output()
+            .unwrap();
+        assert!(commit.status.success());
+        assert_eq!(git_atividade(Some(&p.to_string_lossy())), Some(1_577_836_800));
+        assert_eq!(git_atividade(Some("/tmp/nao-existe-kf-painel")), None);
+    }
+
+    #[test]
+    fn parado_cmd_rc_de_uso_sem_fila_e_vivo() {
+        let t = tempfile::tempdir().unwrap();
+        let root = raiz_de(t.path());
+        assert_eq!(command(&args(&["parado", "--xyz"])).2, 2);
+        assert_eq!(command(&args(&["parado", "--slug", "demo", "--root", &root])).2, 3);
+        fila(t.path(), "demo", "a-correr");
+        let p = t.path().join(FILA).join("demo.json");
+        let mut sp = read_sp(&p).unwrap();
+        sp.insert("vivo".to_string(), s(&ts()));
+        kf_disco::guardar(&p, &Value::Object(sp)).unwrap();
+        let (out, err, rc) = command(&args(&["parado", "--slug", "demo", "--root", &root]));
+        assert_eq!(rc, 1, "{err}");
+        assert!(out.contains("vivo"), "{out}");
     }
 }
