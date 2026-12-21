@@ -88,7 +88,7 @@ Why the workflow behaves this way:
 
 ### Why the 100K context guardrail matters
 
-`kf context-guard` is a hook that reads the session transcript, warns at `max(80% of the limit, limit − 15000)` tokens (`CLAUDE_CONTEXT_LIMIT`, default 115000, so the warning lands at 100K) and, at the limit, tells the agent to finish the current step and run the handoff. The reasons:
+`kf context-guard` is a hook that reads the session transcript, warns at `max(80% of the limit, limit − 15000)` tokens (`CLAUDE_CONTEXT_LIMIT`, default 300000, so the warning lands at 285K; with an active loop the ceiling stays at 115K) and, at the limit, tells the agent to finish the current step and run the handoff. The reasons:
 
 - **Cost grows with every request, not just with size.** Each request re-sends the whole context. A session at 200K pays about twice per request what one at 100K pays (the first-day average here was 205K), and it pays it on every remaining step, so cost per step climbs the longer a session runs.
 - **Quality drops in long contexts.** Old tool output, abandoned approaches and stale file reads compete with the current task. The agent contradicts earlier decisions or re-reads what it already knew. A fresh context with a clean SP is sharper.
