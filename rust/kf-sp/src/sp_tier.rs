@@ -97,7 +97,16 @@ pub fn comando(escalao: &str, project: &str, slug: &str, priority: &str) -> Stri
 pub fn record_tier(path: &std::path::Path, tier: &str) -> Result<String, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let rank = |t: &str| ESCALOES.iter().position(|e| *e == t);
-    let current = crate::phases::front_field(&text, "escalao");
+    let started = crate::phases::front_field(&text, "status").as_deref() == Some("doing")
+        || path
+            .parent()
+            .and_then(|p| p.file_name())
+            .is_some_and(|n| n == "Doing");
+    let current = if started {
+        Some(crate::phases::escalao_de_texto(&text))
+    } else {
+        crate::phases::front_field(&text, "escalao")
+    };
     let kept = current
         .filter(|c| rank(c) >= rank(tier))
         .unwrap_or_else(|| tier.to_string());

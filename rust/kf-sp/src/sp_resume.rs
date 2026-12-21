@@ -1,5 +1,6 @@
 use crate::kf_errors;
 use crate::panel_state as pe;
+use crate::phases::{canonical_of, required_for, satisfied_for, sp_escalao, CANONICAL};
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::{self, absolute, Event};
 use chrono::NaiveDateTime;
@@ -8,10 +9,24 @@ use std::collections::HashSet;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 
-pub const PHASES: [&str; 12] = [
+const OLD_ORDER: [&str; 12] = [
     "grill", "dr", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
     "commit",
 ];
+
+fn rank(phase: &str) -> Option<(usize, Option<usize>)> {
+    let target = canonical_of(phase)?;
+    let idx = CANONICAL.iter().position(|p| *p == target)?;
+    Some((idx, OLD_ORDER.iter().position(|p| *p == phase)))
+}
+
+fn comes_before(phase: &str, from: &str) -> Option<bool> {
+    let (a, b) = (rank(phase)?, rank(from)?);
+    Some(match (a.1, b.1) {
+        (Some(x), Some(y)) => x < y,
+        _ => a.0 < b.0,
+    })
+}
 
 const USAGE: &str = "usage: kf sp-resume [-h] [--raiz RAIZ] [--from FASE] [--restart] [--sim] [--lock] [--unlock] [--painel PAINEL] [slug]\n";
 
@@ -96,17 +111,29 @@ pub(crate) struct Point {
     pub phase: String,
 }
 
-fn phase_of(open: &[OpenStep], last: Option<&Event>) -> String {
+fn phase_of(open: &[OpenStep], all: &[Event], tier: &str) -> String {
     if let Some(first) = open.first() {
         return first.phase.clone();
     }
-    let Some(last) = last else {
-        return PHASES[0].to_string();
+    let required = required_for(tier);
+    let Some(last) = all.iter().rfind(|e| e.event == "fim") else {
+        return required[0].to_string();
     };
-    match PHASES.iter().position(|p| *p == last.phase) {
-        None => last.phase.clone(),
-        Some(i) => PHASES.get(i + 1).unwrap_or(&"concluido").to_string(),
+    if let Some(i) = OLD_ORDER.iter().position(|p| *p == last.phase) {
+        return OLD_ORDER.get(i + 1).unwrap_or(&"concluido").to_string();
     }
+    let Some((idx, _)) = rank(&last.phase) else {
+        return last.phase.clone();
+    };
+    let done = satisfied_for(all, tier);
+    if !done.contains(CANONICAL[idx]) {
+        return CANONICAL[idx].to_string();
+    }
+    required
+        .into_iter()
+        .find(|p| rank(p).is_some_and(|r| r.0 > idx) && !done.contains(*p))
+        .unwrap_or("concluido")
+        .to_string()
 }
 
 pub(crate) fn resume_point(root: &Path, slug: &str) -> Point {
@@ -130,7 +157,7 @@ pub(crate) fn resume_point(root: &Path, slug: &str) -> Point {
     Point {
         slug: slug.to_string(),
         last_end: last.map(|e| (e.phase.clone(), e.step.clone())),
-        phase: phase_of(&open, last),
+        phase: phase_of(&open, &all, &sp_escalao(slug)),
         open,
         action,
     }
@@ -242,12 +269,16 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
             ),
         ));
     }
-    if let Some(from) = from.filter(|f| !PHASES.contains(f)) {
+    if let Some(from) = from.filter(|f| rank(f).is_none()) {
         return Some((
             2,
             message(
                 &format!("fase inválida «{from}»"),
-                &format!("fases válidas: {}", PHASES.join(", ")),
+                &format!(
+                    "fases válidas: {} (ou os nomes antigos: {})",
+                    CANONICAL.join(", "),
+                    OLD_ORDER.join(", ")
+                ),
                 "nada alterado",
                 &format!("`kf sp-resume {slug} --from <fase>`"),
                 "EC-046",
@@ -259,7 +290,7 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
             2,
             message(
                 "--restart e --from não se combinam",
-                "--restart recomeça sempre em grill",
+                "--restart recomeça sempre na primeira fase do escalão",
                 "nada alterado",
                 &format!("`kf sp-resume {slug} --restart` ou `kf sp-resume {slug} --from <fase>`"),
                 "EC-046",
@@ -323,7 +354,7 @@ fn restart_state(root: &Path, slug: &str, confirm: Option<&dyn Fn() -> bool>) ->
             0,
             format!(
                 "recomeçado do início em {}; estado anterior arquivado em {} (UC-030)",
-                PHASES[0],
+                required_for(&sp_escalao(slug))[0],
                 target.display()
             ),
         ),
@@ -407,10 +438,9 @@ pub fn resume(root: &Path, req: &Request) -> (i32, String) {
     let mut phase = point.phase.clone();
     let mut before = Vec::new();
     if let Some(from) = req.from {
-        let idx = PHASES.iter().position(|p| *p == from).unwrap_or(0);
-        let index_of = |o: &OpenStep| PHASES.iter().position(|p| *p == o.phase);
+        let before_from = |o: &OpenStep| comes_before(&o.phase, from);
         for o in &point.open {
-            if index_of(o).is_some_and(|i| i >= idx) {
+            if before_from(o) == Some(false) {
                 if let Err(e) = sp_journal::reverted(root, slug, &o.phase, &o.step) {
                     return (1, e);
                 }
@@ -420,7 +450,7 @@ pub fn resume(root: &Path, req: &Request) -> (i32, String) {
         before = point
             .open
             .iter()
-            .filter(|o| index_of(o).is_some_and(|i| i < idx))
+            .filter(|o| before_from(o) == Some(true))
             .map(|o| format!("{}/{}", o.phase, o.step))
             .collect();
         point = resume_point(root, slug);
@@ -769,7 +799,65 @@ mod tests {
             },
         );
         assert_eq!(rc, 2);
-        assert!(PHASES.iter().all(|p| text.contains(p)));
+        assert!(CANONICAL.iter().chain(&OLD_ORDER).all(|p| text.contains(p)));
+    }
+
+    #[test]
+    fn new_phase_names_resume_and_advance() {
+        let d = tmp("newnames");
+        steps(
+            &d,
+            SLUG,
+            &[("entender", "p1", "inicio"), ("entender", "p1", "fim")],
+        );
+        assert_eq!(resume_point(&d, SLUG).phase, "plano");
+        let (rc, text) = resume(
+            &d,
+            &Request {
+                from: Some("fazer"),
+                ..req(SLUG)
+            },
+        );
+        assert_eq!(rc, 0, "{text}");
+        assert!(text.contains("em fazer"), "{text}");
+    }
+
+    #[test]
+    fn verifying_without_a_review_resumes_in_the_same_phase() {
+        let d = tmp("noreview");
+        steps(
+            &d,
+            SLUG,
+            &[
+                ("verificar", "gates", "inicio"),
+                ("verificar", "gates", "fim"),
+            ],
+        );
+        assert_eq!(resume_point(&d, SLUG).phase, "verificar");
+        steps(
+            &d,
+            SLUG,
+            &[
+                ("verificar", "review", "inicio"),
+                ("verificar", "review", "fim"),
+            ],
+        );
+        assert_eq!(resume_point(&d, SLUG).phase, "ship");
+    }
+
+    #[test]
+    fn from_a_new_name_reverts_open_steps_with_old_names() {
+        let d = tmp("mixed");
+        steps(&d, SLUG, &[("da", "p1", "inicio")]);
+        let (rc, text) = resume(
+            &d,
+            &Request {
+                from: Some("fazer"),
+                ..req(SLUG)
+            },
+        );
+        assert_eq!(rc, 0, "{text}");
+        assert!(resume_point(&d, SLUG).open.is_empty());
     }
 
     #[test]
@@ -990,10 +1078,10 @@ mod tests {
     }
 
     #[test]
-    fn no_events_resume_at_grill() {
-        let d = tmp("grill");
+    fn no_events_resume_at_the_first_phase() {
+        let d = tmp("first");
         write_checkpoint(&d, SLUG, None, None, None).unwrap();
-        assert_eq!(resume_point(&d, SLUG).phase, "grill");
+        assert_eq!(resume_point(&d, SLUG).phase, "entender");
     }
 
     #[test]

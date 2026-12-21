@@ -1,4 +1,4 @@
-//! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase dr|dp|da` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
+//! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase` de entender, plano ou fazer (ou dr, dp, da)` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
 //! Referência: `scripts/skill-fase-aviso.py`. rc 0 sempre.
 
 use crate::json::{self, Json};
@@ -28,6 +28,13 @@ fn marker_phase(cmd: &str, marker: &str) -> Option<&'static str> {
                 return Some(f);
             }
         }
+        if cmd[j..].starts_with("passo") && fronteira(cmd, j, j + 5) {
+            let rest = &cmd[j + 5..];
+            let gap = rest.len() - rest.trim_start().len();
+            if let Some(f) = skill_at(cmd, j + 5 + gap) {
+                return Some(f);
+            }
+        }
         de = i + 1;
     }
     None
@@ -45,6 +52,22 @@ fn fronteira(s: &str, i: usize, fim: usize) -> bool {
     antes && depois
 }
 
+const PHASE_SKILLS: [(&str, &str); 6] = [
+    ("entender", "dr"),
+    ("plano", "dp"),
+    ("fazer", "da"),
+    ("dr", "dr"),
+    ("dp", "dp"),
+    ("da", "da"),
+];
+
+fn skill_at(line: &str, at: usize) -> Option<&'static str> {
+    PHASE_SKILLS
+        .iter()
+        .find(|(name, _)| line[at..].starts_with(name) && fronteira(line, at, at + name.len()))
+        .map(|(_, skill)| *skill)
+}
+
 fn phase_after(linha: &str, flag: &str) -> Option<&'static str> {
     let mut de = 0;
     while let Some(i) = linha[de..].find(flag) {
@@ -52,14 +75,8 @@ fn phase_after(linha: &str, flag: &str) -> Option<&'static str> {
         let mut j = i + flag.len();
         let esp = linha[j..].chars().take_while(|c| c.is_whitespace()).count();
         j += esp;
-        for f in ["dr", "dp", "da"] {
-            if linha[j..].starts_with(f) && fronteira(linha, j, j + f.len()) {
-                return Some(match f {
-                    "dr" => "dr",
-                    "dp" => "dp",
-                    _ => "da",
-                });
-            }
+        if let Some(skill) = skill_at(linha, j) {
+            return Some(skill);
         }
         de = i + 1;
     }
@@ -112,7 +129,7 @@ fn avisar(payload: &Json) -> Option<String> {
         return None;
     }
     Some(format!(
-        "Fase {fase} iniciada sem a skill carregada: chamar a ferramenta Skill com skill={fase} \
+        "Fase da skill {fase} iniciada sem a carregar: chamar a ferramenta Skill com skill={fase} \
                   (/{fase} escrito à mão não conta)."
     ))
 }
@@ -155,6 +172,19 @@ mod tests {
             command_phase("python -I scripts/sp_journal.py inicio --slug x --fase da --passo da"),
             Some("da")
         );
+    }
+
+    #[test]
+    fn new_phase_names_map_to_their_skill() {
+        for (name, skill) in [("entender", "dr"), ("plano", "dp"), ("fazer", "da")] {
+            let begin = format!("kf sp-journal inicio --slug x --fase {name} --passo p");
+            assert_eq!(command_phase(&begin), Some(skill), "{name}");
+            let step = format!("kf sp-journal passo {name}/p1 --slug x");
+            assert_eq!(command_phase(&step), Some(skill), "{name}");
+        }
+        assert_eq!(command_phase("kf sp-journal passo da/p1"), Some("da"));
+        assert_eq!(command_phase("kf sp-journal passo verificar/gates"), None);
+        assert_eq!(command_phase("kf sp-journal passo"), None);
     }
 
     #[test]

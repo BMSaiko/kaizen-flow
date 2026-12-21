@@ -64,7 +64,7 @@ pub fn validate(entry: &str) -> Result<(), String> {
 pub fn check(text: &str, fase: &str) -> Result<(), String> {
     match entries(text).into_iter().find(|(n, _)| n == fase) {
         None => Err(format!(
-            "dossier: sem entrada para a fase {fase} (kf dossier --draft --fase {fase}; --sem-dossier é a exceção)"
+            "dossier: sem entrada para a fase {fase} (kf dossier --draft --fase {fase})"
         )),
         Some((_, body)) => validate(&body),
     }

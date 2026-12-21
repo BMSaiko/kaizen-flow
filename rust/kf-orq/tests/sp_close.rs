@@ -846,7 +846,12 @@ fn small_tier_closes_with_only_gates_and_pr_journaled() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("small-tier");
     let p = make_sp(&d, "Doing", "a", "true", "", PROOF);
-    kf_sp::sp_tier::record_tier(&p, "pequena").unwrap();
+    let text = std::fs::read_to_string(&p).unwrap();
+    std::fs::write(
+        &p,
+        text.replacen("slug: a\n", "slug: a\nescalao: pequena\n", 1),
+    )
+    .unwrap();
     for f in ["gates", "pr"] {
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
     }

@@ -150,18 +150,41 @@ fn satisfied(events: &[Event]) -> HashSet<String> {
         .collect()
 }
 
-fn reviewed(events: &[Event]) -> bool {
-    events.iter().any(|e| {
-        let step = e.step.to_lowercase();
-        match (e.phase.to_lowercase().as_str(), e.event.as_str()) {
-            ("review", "fim" | "skip") | ("verificar", "skip") => true,
-            ("verificar", "fim") => step == "verificar" || step.contains("review"),
-            _ => false,
-        }
-    })
+fn closed_steps(events: &[Event]) -> Vec<(String, String, String)> {
+    let mut last: HashMap<(String, String), &str> = HashMap::new();
+    for e in events {
+        last.insert(
+            (e.phase.to_lowercase(), e.step.to_lowercase()),
+            e.event.as_str(),
+        );
+    }
+    last.into_iter()
+        .filter(|(_, ev)| matches!(*ev, "fim" | "skip"))
+        .map(|((phase, step), ev)| (phase, step, ev.to_string()))
+        .collect()
 }
 
-fn satisfied_for(events: &[Event], tier: &str) -> HashSet<String> {
+fn reviewed(events: &[Event]) -> bool {
+    closed_steps(events)
+        .iter()
+        .any(|(phase, step, ev)| match phase.as_str() {
+            "review" => true,
+            "verificar" => step.contains("review") || (ev == "skip" && step != "gates"),
+            _ => false,
+        })
+}
+
+fn shipped(events: &[Event]) -> bool {
+    closed_steps(events)
+        .iter()
+        .any(|(phase, step, _)| match phase.as_str() {
+            "pr" | "commit" => true,
+            "ship" => !matches!(step.as_str(), "docs" | "report" | "reflect"),
+            _ => false,
+        })
+}
+
+pub(crate) fn satisfied_for(events: &[Event], tier: &str) -> HashSet<String> {
     let mut done = satisfied(events);
     if tier == "pequena" {
         let started = events
@@ -172,6 +195,9 @@ fn satisfied_for(events: &[Event], tier: &str) -> HashSet<String> {
         }
     } else if !reviewed(events) {
         done.remove("verificar");
+    }
+    if !shipped(events) {
+        done.remove("ship");
     }
     done
 }

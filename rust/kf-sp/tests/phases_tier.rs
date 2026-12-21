@@ -1,5 +1,5 @@
 use kf_sp::phases::{escalao_de_texto, missing, required_for, CANONICAL};
-use kf_sp::sp_journal::{begin, finish, skip};
+use kf_sp::sp_journal::{begin, finish, reverted, skip};
 
 #[test]
 fn canonical_has_five_phases() {
@@ -138,4 +138,84 @@ fn small_tier_can_start_verifying_without_journaling_the_work() {
     );
     assert_eq!(run(&["fim", "--fase", "verificar", "--passo", "gates"]), 0);
     assert_eq!(missing(d.path(), "s", "pequena"), ["ship"]);
+}
+
+#[test]
+fn a_reverted_review_is_missing_again() {
+    for (phase, step) in [("verificar", "review"), ("review", "review")] {
+        let d = tempfile::tempdir().unwrap();
+        finish(d.path(), "s", "verificar", "gates").unwrap();
+        finish(d.path(), "s", phase, step).unwrap();
+        for tier in ["media", "grande"] {
+            assert!(!missing(d.path(), "s", tier).contains(&"verificar".to_string()));
+        }
+        reverted(d.path(), "s", phase, step).unwrap();
+        for tier in ["media", "grande"] {
+            assert!(missing(d.path(), "s", tier).contains(&"verificar".to_string()));
+        }
+    }
+}
+
+#[test]
+fn closing_the_verify_step_is_not_a_review() {
+    let d = tempfile::tempdir().unwrap();
+    finish(d.path(), "s", "verificar", "verificar").unwrap();
+    skip(d.path(), "s", "verificar", "gates", "x").unwrap();
+    for tier in ["media", "grande"] {
+        assert!(missing(d.path(), "s", tier).contains(&"verificar".to_string()));
+    }
+    skip(d.path(), "s", "verificar", "verificar", "user decision").unwrap();
+    assert!(!missing(d.path(), "s", "media").contains(&"verificar".to_string()));
+}
+
+#[test]
+fn docs_and_report_alone_are_not_a_ship() {
+    let d = tempfile::tempdir().unwrap();
+    for (phase, step) in [
+        ("gates", "gates"),
+        ("docs", "docs"),
+        ("ship", "docs"),
+        ("report", "report"),
+    ] {
+        finish(d.path(), "s", phase, step).unwrap();
+    }
+    assert_eq!(missing(d.path(), "s", "pequena"), ["ship"]);
+    finish(d.path(), "s", "ship", "pr").unwrap();
+    assert!(missing(d.path(), "s", "pequena").is_empty());
+}
+
+#[test]
+fn a_real_old_journal_reports_the_phases_it_left_open() {
+    let d = tempfile::tempdir().unwrap();
+    let path = kf_sp::sp_journal::paths(d.path(), "s").1;
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let real = include_str!("fixtures/old_phase_names.journal.jsonl");
+    std::fs::write(&path, real).unwrap();
+    assert_eq!(
+        missing(d.path(), "s", "grande"),
+        ["entender", "verificar", "ship"]
+    );
+    assert_eq!(missing(d.path(), "s", "pequena"), ["verificar", "ship"]);
+}
+
+#[test]
+fn a_started_sp_never_drops_below_its_implicit_tier() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("sp.md");
+    let tier = |head: &str, t: &str| {
+        std::fs::write(&p, format!("---\n{head}\n---\n")).unwrap();
+        kf_sp::sp_tier::record_tier(&p, t).unwrap()
+    };
+    assert_eq!(
+        tier("status: Doing\nmichi_modelo: critico", "pequena"),
+        "grande"
+    );
+    assert_eq!(
+        tier("status: Doing\nmichi_modelo: simples", "media"),
+        "media"
+    );
+    assert_eq!(
+        tier("status: TODO\nmichi_modelo: critico", "pequena"),
+        "pequena"
+    );
 }
