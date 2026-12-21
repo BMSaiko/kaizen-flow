@@ -12,6 +12,7 @@ pub const COMMANDS: &[&str] = &[
     "dr-check",
     "sp-escalao",
     "sp-janela",
+    "error-log",
     "log-resumo",
     "auto-commit",
     "sp-list",

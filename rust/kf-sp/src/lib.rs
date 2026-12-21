@@ -16,6 +16,7 @@ pub mod dr_check;
 pub mod frontmatter;
 pub mod gates;
 pub mod journal_signals;
+pub mod error_log_cmd;
 pub mod kf_errlog;
 pub mod kf_errors;
 pub mod pane_names;

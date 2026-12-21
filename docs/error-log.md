@@ -7,6 +7,7 @@ Every failure of an `sp-*.py` script (an exception or a non-zero exit code) is a
 - **Rotation:** at 1 MiB the file moves to `errors.jsonl.1` (one generation).
 - **Fields:** `ts` (UTC), `script`, `args` (filtered), `tipo` (exception name or `mensagem`), `mensagem` (max 500 chars), `branch`, `rc`, optional `contexto`, optional `ec` (the `EC-NNN` code given or the first one in the message).
 - **Secrets:** values of sensitive flags, `KEY=value` pairs, known token shapes and `.env`/key file paths are replaced by `***`.
+- **Read it:** `kf error-log [--tail N] [--summary]` prints the last N entries (default 10) or counts per script and type; module `rust/kf-sp/src/error_log_cmd.rs`.
 - **Best effort:** a failed write never breaks the script; message, stdout and exit code are unchanged.
 - **Unexpected exception:** printed in the error format below as `EC-010` with rc 1 and no stack trace; `KF_DEBUG=1` or `--debug` re-raises it (full stack).
 
