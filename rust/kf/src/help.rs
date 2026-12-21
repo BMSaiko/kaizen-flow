@@ -131,7 +131,6 @@ pub const TABLE: &[Entry] = &[
     e("pane", "term", "Open a pane for a project", "kf pane --project P [--repo DIR] [--cwd DIR]"),
     e("term", "term", "Terminal helper commands", "kf term SUBCOMMAND"),
     e("term-ls", "term", "List terminal panes", "kf term-ls [--json] [--fila]"),
-    e("wez", "term", "WezTerm helper commands", "kf wez SUBCOMMAND"),
     e("kf-painel-hook", "hook", "Hook that tracks the state of the agent panel", "kf kf-painel-hook < event.json"),
     e("painel", "hook", "Set the panel state or record a heartbeat without hooks", "kf painel {estado|vivo|parado} [--motivo T] [--slug S] [--root R]"),
     e("da-stop", "hook", "Stop handling for the deep-acting phase", "kf da-stop --causa C --passo P [--tentativas N] [--proximo X]"),

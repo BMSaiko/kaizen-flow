@@ -95,11 +95,7 @@ pub(crate) fn send_resume(
     pane_id: &str,
     backend: &str,
 ) -> Res<()> {
-    let inspect = if backend == "wezterm" {
-        Inspect::CheckPrompt
-    } else {
-        Inspect::None
-    };
+    let inspect = Inspect::None;
     let lines = vec!["/new".to_string(), resume_prompt(skill, path)];
     pane::send_commands(
         io,
@@ -146,7 +142,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--pane" => a.pane = Some(value(&mut i, "--pane")?),
             "--backend" => {
                 let v = value(&mut i, "--backend")?;
-                if !["wezterm", "tmux", "herdr", "clipboard"].contains(&v.as_str()) {
+                if !["tmux", "herdr", "clipboard"].contains(&v.as_str()) {
                     return Err(format!("--backend inválido: {v}"));
                 }
                 a.backend = Some(v);
@@ -167,7 +163,7 @@ fn execute(a: Args) -> Res<()> {
     let env = pane::process_env();
     require_loop(&a.skill, None, crate::time::agora())?;
     if let Some(path) = &a.send {
-        let backend = a.backend.clone().unwrap_or_else(|| "wezterm".into());
+        let backend = a.backend.clone().unwrap_or_else(|| "herdr".into());
         let id = match a.pane.clone() {
             Some(p) => p,
             None => pane::pane_id(&env, None)?,

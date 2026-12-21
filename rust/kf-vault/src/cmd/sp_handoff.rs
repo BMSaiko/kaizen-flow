@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const BACKENDS: [&str; 5] = ["wezterm", "tmux", "herdr", "clipboard", "background"];
+pub const BACKENDS: [&str; 3] = ["herdr", "clipboard", "background"];
 pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
 
 pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect] [--estrito]";
@@ -126,7 +126,7 @@ pub type Spawn<'a> = &'a mut dyn FnMut(&[String], &[(String, String)]) -> Res<Ve
 
 #[allow(clippy::too_many_arguments)]
 pub fn launch(
-    io: &mut dyn Io,
+    _io: &mut dyn Io,
     sp: &str,
     pane_arg: Option<&str>,
     env: &HashMap<String, String>,
@@ -160,25 +160,14 @@ pub fn launch(
         sp.to_string(),
         "--pane".into(),
         id.clone(),
+        "--backend".to_string(),
+        backend.clone(),
     ];
-    let mut spawn_env: Vec<(String, String)> = vec![];
-    if backend == "wezterm" {
-        let Some(sock) = pane::live_socket(env, io, None) else {
-            return err(
-                "nenhum GUI do WezTerm vivo: abre a sessão nova à mão com o /michi impresso",
-            );
-        };
-        spawn_env = pane::socket_env(&sock);
-        pane::pane_exists(io, &id, &spawn_env, None)?;
-        args.extend(["--socket".to_string(), sock]);
-    } else {
-        args.extend(["--backend".to_string(), backend.clone()]);
-    }
     args.extend(["--harness".to_string(), harness.to_string()]);
     if let Some(l) = level {
         args.extend(["--nivel".to_string(), l.to_string()]);
     }
-    spawn(&args, &spawn_env).map(Some)
+    spawn(&args, &[]).map(Some)
 }
 
 pub fn dry_run(
@@ -242,7 +231,6 @@ pub struct Args {
     pub pane: Option<String>,
     pub backend: Option<String>,
     pub harness: Option<String>,
-    pub socket: Option<String>,
     pub dry_run: bool,
     pub strict: bool,
     pub auto: bool,
@@ -323,7 +311,6 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 }
                 a.harness = Some(v);
             }
-            "--socket" => a.socket = Some(value(&mut i, "--socket")?),
             "--nivel" => a.nivel = Some(value(&mut i, "--nivel")?),
             "--fase" => a.fase = Some(value(&mut i, "--fase")?),
             "--root" => a.root = Some(value(&mut i, "--root")?),
@@ -502,10 +489,7 @@ fn execute(a: Args) -> Res<u8> {
             }
         }
     } else if let Some(sp) = &a.send {
-        if let Some(sock) = &a.socket {
-            std::env::set_var("WEZTERM_UNIX_SOCKET", sock);
-        }
-        let backend = a.backend.clone().unwrap_or_else(|| "wezterm".into());
+        let backend = a.backend.clone().unwrap_or_else(|| "herdr".into());
         let id = match a.pane.clone() {
             Some(x) => x,
             None => pane::pane_id(&env, Some(&backend))?,

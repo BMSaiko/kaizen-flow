@@ -441,16 +441,16 @@ fn origin_of_le_o_ambiente() {
         .borrow_mut()
         .insert("7".into(), "michi proj".into());
     assert_eq!(
-        pane_launch::origin_of(&b, &env_var(&[("WEZTERM_PANE", "7")])),
+        pane_launch::origin_of(&b, &env_var(&[("HERDR_PANE_ID", "7")])),
         (Some("michi proj".into()), Some("7".into()))
     );
     assert_eq!(
         pane_launch::origin_of(&b, &env_var(&[("TMUX_PANE", "7")])),
-        (Some("michi proj".into()), Some("7".into()))
+        (None, None)
     );
     assert_eq!(pane_launch::origin_of(&b, &env_var(&[])), (None, None));
     assert_eq!(
-        pane_launch::origin_of(&b, &env_var(&[("WEZTERM_PANE", "9")])),
+        pane_launch::origin_of(&b, &env_var(&[("HERDR_PANE_ID", "9")])),
         (None, Some("9".into()))
     );
 }
@@ -658,7 +658,7 @@ fn fechar_sem_estado_nao_fecha_nada() {
         &mut io,
         sa::ROLE,
         false,
-        &env_var(&[("WEZTERM_PANE", "w3:pX")]),
+        &env_var(&[("HERDR_PANE_ID", "w3:pX")]),
     )
     .unwrap()
     .is_none());
@@ -678,7 +678,7 @@ fn fechar_sem_estado_com_atual_fecha_o_atual() {
         &mut io,
         sa::ROLE,
         true,
-        &env_var(&[("WEZTERM_PANE", "w3:pX")]),
+        &env_var(&[("HERDR_PANE_ID", "w3:pX")]),
     )
     .unwrap();
     assert_eq!(got.as_deref(), Some("w3:pX"));

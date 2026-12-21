@@ -97,7 +97,7 @@ impl Io for RealIo {
                     if cli && start.elapsed() > limit {
                         let _ = child.kill();
                         let _ = child.wait();
-                        return err(timeout_msg(&argv));
+                        return err(timeout_msg(argv));
                     }
                     std::thread::sleep(Duration::from_millis(20));
                 }
@@ -109,7 +109,7 @@ impl Io for RealIo {
             if !cli {
                 return err(failure_msg(&argv[0], status.code().unwrap_or(-1)));
             }
-            return err(inaccessible_msg(&argv, status.code().unwrap_or(-1)));
+            return err(inaccessible_msg(argv, status.code().unwrap_or(-1)));
         }
         Ok(String::from_utf8_lossy(&out).into_owned())
     }

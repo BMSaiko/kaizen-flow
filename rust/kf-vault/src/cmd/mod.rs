@@ -38,7 +38,6 @@ pub mod sp_loop;
 pub mod sp_revisor;
 pub mod state_migrate;
 pub mod term;
-pub mod wez;
 pub mod wt_curator;
 
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
@@ -76,7 +75,6 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "sp-autor" => sp_author::run(args),
         "sp-revisor" => sp_revisor::run(args),
         "term" => term::run(args),
-        "wez" => wez::run(args),
         "wt-curator" => wt_curator::run(args),
         _ => NAO_PORTADO,
     }

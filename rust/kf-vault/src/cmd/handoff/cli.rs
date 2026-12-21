@@ -28,7 +28,6 @@ struct Args {
     pane: Option<String>,
     backend: Option<String>,
     agent: Option<String>,
-    socket: Option<String>,
     dry_run: bool,
     auto: bool,
     dir: Option<String>,
@@ -84,7 +83,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--pane" => a.pane = Some(value(&mut i, "--pane")?),
             "--backend" => {
                 let v = value(&mut i, "--backend")?;
-                if !["wezterm", "tmux", "herdr", "clipboard"].contains(&v.as_str()) {
+                if !["tmux", "herdr", "clipboard"].contains(&v.as_str()) {
                     return Err(format!("--backend inválido: {v}"));
                 }
                 a.backend = Some(v);
@@ -96,7 +95,6 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 }
                 a.agent = Some(v);
             }
-            "--socket" => a.socket = Some(value(&mut i, "--socket")?),
             "--dir" => a.dir = Some(value(&mut i, "--dir")?),
             "--dry-run" => a.dry_run = true,
             "--auto" => a.auto = true,
@@ -202,18 +200,10 @@ fn execute(a: Args) -> Res<()> {
         return result;
     }
     if let Some(p) = &a.send {
-        if let Some(sock) = &a.socket {
-            std::env::set_var("WEZTERM_UNIX_SOCKET", sock);
-        }
-        let backend = a.backend.clone().unwrap_or_else(|| "wezterm".into());
+        let backend = a.backend.clone().unwrap_or_else(|| "herdr".into());
         let id = match a.pane.clone() {
             Some(x) => x,
             None => pane::pane_id(&env, None)?,
-        };
-        let inspect = if backend == "wezterm" {
-            Inspect::CheckPrompt
-        } else {
-            Inspect::ClearPrompt
         };
         return send(
             &mut RealIo,
@@ -222,7 +212,7 @@ fn execute(a: Args) -> Res<()> {
             &backend,
             &agent,
             &Timing::default(),
-            &inspect,
+            &Inspect::ClearPrompt,
             true,
         );
     }

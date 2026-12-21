@@ -1,4 +1,4 @@
-use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, Res, Timing};
+use crate::cmd::handoff_pane::{self as pane, Inspect, Io, Res, Timing};
 use crate::models;
 use std::collections::HashMap;
 
@@ -34,7 +34,7 @@ pub type Spawn<'a> = &'a mut dyn FnMut(&[String], &[(String, String)]) -> Res<Ve
 
 #[allow(clippy::too_many_arguments)]
 pub fn launch(
-    io: &mut dyn Io,
+    _io: &mut dyn Io,
     path: &str,
     pane_arg: Option<&str>,
     env: &HashMap<String, String>,
@@ -62,47 +62,21 @@ pub fn launch(
     } else {
         vec![]
     };
-    if backend != "wezterm" {
-        let id = pane_arg.ok_or_else(|| {
-            HandoffError(format!(
-                "{} não definido",
-                pane::pane_env_name(Some(&backend))
-            ))
-        })?;
-        pane::text_argv(&backend, &id, &prompt)?;
-        let mut args = vec![
-            "--send".to_string(),
-            path.to_string(),
-            "--pane".into(),
-            id,
-            "--backend".into(),
-            backend,
-        ];
-        args.extend(agent_args);
-        return spawn(&args, &[]).map(Some);
-    }
     let id = match pane_arg {
         Some(p) => p,
-        None => pane::pane_id(env, None)?,
+        None => pane::pane_id(env, Some(&backend))?,
     };
-    pane::send_argv(&id, &prompt)?;
-    let Some(sock) = pane::live_socket(env, io, None) else {
-        return err(format!(
-            "nenhum GUI do WezTerm vivo: retoma à mão numa sessão nova com `kf handoff --consume \"{path}\"`"
-        ));
-    };
-    let new_env = pane::socket_env(&sock);
-    pane::pane_exists(io, &id, &new_env, Some(path))?;
+    pane::text_argv(&backend, &id, &prompt)?;
     let mut args = vec![
         "--send".to_string(),
         path.to_string(),
         "--pane".into(),
         id,
-        "--socket".into(),
-        sock,
+        "--backend".into(),
+        backend,
     ];
     args.extend(agent_args);
-    spawn(&args, &new_env).map(Some)
+    spawn(&args, &[]).map(Some)
 }
 
 pub fn dry_run(
@@ -166,17 +140,17 @@ mod tests {
     }
 
     #[test]
-    fn dry_run_wezterm_shows_clear_and_prompt() {
+    fn dry_run_with_pane_shows_clear_and_prompt() {
         let lines = dry_run(
             "h/handoffs/x.md",
             Some("7"),
-            None,
+            Some("herdr"),
             "claude",
-            &env(&[("WEZTERM_PANE", "7")]),
+            &env(&[]),
         )
         .unwrap();
         assert_eq!(lines.len(), 4);
-        assert!(lines[0].contains("/new") && lines[0].contains("--pane-id 7"));
+        assert!(lines[0].contains("/new") && lines[0].contains("7"));
         assert!(lines[2].contains("--consume") && lines[2].contains("h/handoffs/x.md"));
     }
 
@@ -231,7 +205,7 @@ mod tests {
             &mut io,
             "continua",
             "7",
-            "wezterm",
+            "herdr",
             "claude",
             &t,
             &Inspect::None,
@@ -243,7 +217,7 @@ mod tests {
             .iter()
             .map(|c| c.last().unwrap().as_str())
             .collect();
-        assert_eq!(texts, ["/new", "\r", "continua", "\r"]);
+        assert_eq!(texts, ["/new", "Enter", "continua", "Enter"]);
     }
 
     #[test]
@@ -260,7 +234,7 @@ mod tests {
             &mut io,
             "continua",
             "7",
-            "wezterm",
+            "herdr",
             "pi",
             &t,
             &Inspect::None,
@@ -272,7 +246,7 @@ mod tests {
             .iter()
             .map(|c| c.last().unwrap().as_str())
             .collect();
-        assert_eq!(texts, ["/new", "\r", "continua", "\r"]);
+        assert_eq!(texts, ["/new", "Enter", "continua", "Enter"]);
     }
 
     #[test]
@@ -352,7 +326,7 @@ mod tests {
     }
 
     #[test]
-    fn launch_without_live_gui_mentions_consume() {
+    fn launch_without_pane_env_errors_names_the_variable() {
         let mut io = Fake::new(&[]);
         let mut spawn =
             |_: &[String], _: &[(String, String)]| -> Res<Vec<String>> { panic!("no spawn") };
@@ -360,15 +334,15 @@ mod tests {
             &mut io,
             "h/x.md",
             None,
-            &env(&[("WEZTERM_PANE", "36"), ("HOME", "/nonexistent-kf-home")]),
-            None,
+            &env(&[]),
+            Some("tmux"),
             "claude",
             &mut |_| Ok(()),
             &mut spawn,
             &mut |_| {},
         )
         .unwrap_err();
-        assert!(e.0.contains("nenhum GUI do WezTerm vivo") && e.0.contains("--consume \"h/x.md\""));
+        assert!(e.0.contains("TMUX_PANE não definido"));
     }
 
     fn tmp_cfg(nome: &str, corpo: &str) -> std::path::PathBuf {
