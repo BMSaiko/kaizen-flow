@@ -406,11 +406,7 @@ pub fn run(stdin: &[u8]) -> (String, String, i32) {
         .get("cwd")
         .and_then(Value::as_str)
         .map(String::from)
-        .or_else(|| {
-            std::env::var("CLAUDE_PROJECT_DIR")
-                .ok()
-                .filter(|s| !s.is_empty())
-        })
+        .or_else(kf_core::session::project_dir)
         .or_else(|| {
             std::env::current_dir()
                 .ok()

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 const CATALOGO: &[&str] = &["commands.md", "agent-commands.md", "CHANGELOG.md"];
 const SUFIXOS: &[&str] = &["py", "md", "js", "json", "toml", "sh", "ps1", "lua", "txt"];
-const RAIZES: &[&str] = &["core", "bin", "adapters", "docs", "usage"];
+const RAIZES: &[&str] = &["core", "bin", "docs", "usage"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

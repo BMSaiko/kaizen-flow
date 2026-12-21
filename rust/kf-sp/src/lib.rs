@@ -11,7 +11,9 @@
 
 pub mod chaining;
 pub mod cli;
+pub mod dossier;
 pub mod dr_check;
+pub mod error_log_cmd;
 pub mod frontmatter;
 pub mod gates;
 pub mod journal_signals;
@@ -36,6 +38,7 @@ pub mod sp_find;
 pub mod sp_gates;
 pub mod sp_janela;
 pub mod sp_journal;
+pub mod sp_journal_agent;
 pub mod sp_list;
 pub mod sp_locations;
 pub mod sp_metrics;

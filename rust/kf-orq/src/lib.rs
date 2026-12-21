@@ -2,6 +2,7 @@
 //! Contrato: `docs/contratos-orquestracao.md`.
 
 pub mod ci_watch;
+pub use kf_sp::dossier;
 pub mod herdr;
 pub mod herdr_cli;
 pub mod herdr_spike;
@@ -19,5 +20,6 @@ pub mod ship_proof;
 pub mod sp_close;
 pub mod sp_move;
 pub mod sp_progress;
+pub mod sp_reflect;
 pub mod tab_title;
 pub mod term_ls;

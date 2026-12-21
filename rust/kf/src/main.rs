@@ -22,6 +22,22 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
     }
+    const STATE_CHANGING: [&str; 5] = [
+        "auto-commit",
+        "pr-fechar",
+        "release",
+        "sp-fechar",
+        "sp-move",
+    ];
+    if args
+        .first()
+        .is_some_and(|a| STATE_CHANGING.contains(&a.as_str()))
+    {
+        if let Some(msg) = kf_guard::repo_guard::check_state_change() {
+            eprintln!("{msg}");
+            return ExitCode::from(1);
+        }
+    }
     match args.first().map(String::as_str) {
         Some("sb-worktree") => ExitCode::from(kf_wt::sb_worktree::run(&args[1..])),
         Some("herdr") => {
@@ -100,6 +116,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("error-log") => {
+            let (out, err, rc) = kf_sp::error_log_cmd::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("log-resumo") => {
             let repo = std::env::current_dir().unwrap_or_default();
             let (out, err, rc) = kf_orq::log_summary::run(&args[1..], &repo);
@@ -157,6 +179,36 @@ fn main() -> ExitCode {
         }
         Some("docs-check") => {
             let (out, err, rc) = kf_projdocs::run_docs_check(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("init") => {
+            let (out, err, rc) = kf_install::init::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("doctor") => {
+            let (out, err, rc) = kf_install::doctor::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("status") => {
+            let (out, err, rc) = kf_install::run_status(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("demo") => {
+            let (out, err, rc) = kf_install::demo::run_demo(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("privacy-audit") => {
+            let (out, err, rc) = kf_install::privacy::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -278,6 +330,18 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("retomar") => {
+            let (out, err, rc) = kf_orq::dossier::retomar_run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("dossier") => {
+            let (out, err, rc) = kf_orq::dossier::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-journal") => {
             let (out, err, rc) = kf_sp::sp_journal::run(&args[1..]);
             print!("{out}");
@@ -285,7 +349,20 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("fase-check") => {
-            let (out, err, rc) = kf_sp::phases::run(&args[1..]);
+            let (rest, sp, skip) = kf_orq::dossier::split_gate(&args[1..]);
+            let (mut out, mut err, mut rc) = kf_sp::phases::run(&rest);
+            if let (Some(sp), false, 0) = (sp.as_deref(), skip, rc) {
+                let michi = std::fs::read_to_string(sp)
+                    .map(|t| kf_sp::phases::michi_de_texto(&t))
+                    .unwrap_or_default();
+                if let Err(e) =
+                    kf_orq::dossier::gate_report(sp, &kf_sp::phases::required_for(&michi))
+                {
+                    err.push_str(&format!("{e}\n"));
+                    out.clear();
+                    rc = 1;
+                }
+            }
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -346,6 +423,12 @@ fn main() -> ExitCode {
         }
         Some("sp-fechar") => {
             let (out, err, rc) = kf_orq::sp_close::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("sp-reflect") => {
+            let (out, err, rc) = kf_orq::sp_reflect::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -486,10 +569,13 @@ fn main() -> ExitCode {
         }
         Some("guard") => {
             let mut buf = Vec::new();
-            if !matches!(
-                args.get(1).map(String::as_str).unwrap_or_default(),
-                "diff" | "audit"
-            ) {
+            let direct = args.iter().any(|a| a == "--command" || a == "--path");
+            if !direct
+                && !matches!(
+                    args.get(1).map(String::as_str).unwrap_or_default(),
+                    "diff" | "audit"
+                )
+            {
                 let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
             }
             let (out, err, rc) = kf_guard::run(&args[1..], &buf);
@@ -533,6 +619,19 @@ fn main() -> ExitCode {
         }
         Some("pr-fechar") => {
             let (out, err, rc) = kf_orq::pr_close::run(&args[1..]);
+            if rc == 0 {
+                let sp = args
+                    .iter()
+                    .position(|a| a == "--sp")
+                    .and_then(|i| args.get(i + 1));
+                let pr = args
+                    .iter()
+                    .skip(1)
+                    .find(|a| !a.starts_with("--") && a.chars().all(|c| c.is_ascii_digit()));
+                if let (Some(sp), Some(pr)) = (sp, pr) {
+                    kf_vault::cmd::sp_loop::note_merged_default(sp, pr);
+                }
+            }
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

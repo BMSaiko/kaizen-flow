@@ -11,7 +11,7 @@ use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
+const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases] [--auto-evidencia] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
@@ -627,6 +627,7 @@ pub fn preflight(
 }
 
 pub struct Opts {
+    pub auto_evidencia: bool,
     pub project: Option<String>,
     pub next: bool,
     pub msg: Option<String>,
@@ -643,6 +644,56 @@ pub fn pr_url(text: &str) -> Option<String> {
     let re = rx(r"https://github\.com/[^\s)>\]]+/pull/\d+");
     let at = text.find("## Report").unwrap_or(0);
     re.find(&text[at..]).map(|m| m.as_str().to_string())
+}
+
+pub fn gh_pr_checks(url: &str) -> Result<(), String> {
+    let out = Command::new("gh")
+        .args(["pr", "checks", url])
+        .output()
+        .map_err(|e| format!("gh indisponível: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "CI não está verde em {url}: {}",
+            String::from_utf8_lossy(&out.stdout).trim()
+        ))
+    }
+}
+
+pub fn auto_evidence(
+    root: &Path,
+    slug: &str,
+    text: &str,
+    missing: &[String],
+    view: impl Fn(&str) -> Result<String, String>,
+    checks: impl Fn(&str) -> Result<(), String>,
+) -> Result<Vec<String>, String> {
+    if front_value(text, "modo") != "auto" {
+        return Err("--auto-evidencia só vale para SPs com modo: auto".to_string());
+    }
+    let Some(url) = pr_url(text) else {
+        return Err("--auto-evidencia exige o URL do PR em '## Report'".to_string());
+    };
+    let json = view(&url).map_err(|e| format!("PR {url} não verificável: {e}"))?;
+    let v: serde_json::Value =
+        serde_json::from_str(&json).map_err(|e| format!("PR {url}: resposta ilegível ({e})"))?;
+    let merged = v.get("state").and_then(|x| x.as_str()) == Some("MERGED")
+        && v.get("mergedAt")
+            .and_then(|x| x.as_str())
+            .is_some_and(|m| !m.is_empty());
+    if !merged {
+        return Err(format!("sem prova de fecho: PR {url} não está fundido"));
+    }
+    checks(&url)?;
+    let mut lines = Vec::new();
+    for phase in missing {
+        kf_sp::sp_journal::evidence(root, slug, phase, "gh pr checks", 0, &url)?;
+        lines.push(format!(
+            "fase {phase}: auto-evidencia (PR fundido, CI verde, {url})"
+        ));
+    }
+    Ok(lines)
 }
 
 pub fn gh_pr_json(url: &str) -> Result<String, String> {
@@ -733,7 +784,13 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
     let slug = sp.slug.clone();
     if !o.sem_fases {
         let falta = missing_phases(&sp, root, &o.commit_dir, &slug)?;
-        if !falta.is_empty() {
+        if !falta.is_empty() && o.auto_evidencia {
+            let text = read_sp(&sp.path)?;
+            match auto_evidence(root, &slug, &text, &falta, gh_pr_json, gh_pr_checks) {
+                Ok(_) => {}
+                Err(e) => return Ok((1, vec![e, format!("{slug}: SP continua em Doing")])),
+            }
+        } else if !falta.is_empty() {
             return Ok((
                 1,
                 vec![
@@ -765,6 +822,11 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
                 "{slug}: SP continua em Doing (resolver as linhas, ou --sem-reflect)"
             ));
             return Ok((1, lines));
+        }
+    }
+    if o.waiver.is_none() {
+        if let Some(weak) = kf_guard::mutate::weak_marker(&slug) {
+            return Ok((1, vec![weak, format!("{slug}: SP continua em Doing")]));
         }
     }
     if let Some(b) = ship_blocker(&read_sp(&sp.path)?, &sp.project, gh_pr_json) {
@@ -867,6 +929,7 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         flag("sem-commit"),
         val("sem-prova"),
         flag("sem-fases"),
+        flag("auto-evidencia"),
         flag("sem-reflect"),
         val("commit-dir"),
         val("root"),
@@ -904,6 +967,7 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         commit: !a.flag("sem-commit"),
         tests: !a.flag("sem-testes"),
         sem_fases: a.flag("sem-fases"),
+        auto_evidencia: a.flag("auto-evidencia"),
         sem_reflect: a.flag("sem-reflect"),
         waiver: a.get("sem-prova").map(str::to_string),
         commit_dir: PathBuf::from(a.get("commit-dir").unwrap_or(".")),
@@ -918,7 +982,7 @@ pub fn check(args: &[String]) -> Result<Vec<String>, String> {
         &slug,
         o.project.as_deref(),
         &o.commit_dir,
-        o.sem_fases,
+        o.sem_fases || o.auto_evidencia,
         o.waiver.is_some(),
     )
 }

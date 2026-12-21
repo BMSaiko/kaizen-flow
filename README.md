@@ -11,12 +11,11 @@
 <p align="center">
   <a href="https://github.com/BMSaiko/kaizen-flow/actions/workflows/ci.yml"><img src="https://github.com/BMSaiko/kaizen-flow/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D18-339933.svg" alt="Node >= 18">
-  <a href="https://www.npmjs.com/package/kaizen-flow"><img src="https://img.shields.io/npm/v/kaizen-flow.svg" alt="npm version"></a>
+  <img src="https://img.shields.io/badge/rust-stable-orange.svg" alt="Rust stable">
 </p>
 
 ```bash
-npx kaizen-flow --help      # or: npm i -g kaizen-flow && kaizen --help
+kf --help
 ```
 
 A small workflow for working with coding agents:
@@ -26,16 +25,16 @@ A small workflow for working with coding agents:
 - **Kaizen**: every cycle ends with a reflect step, so the workflow gets cheaper and sharper each time.
 - **Usage analysis**: tokens and API-equivalent cost per day, session, model and 5 h window, from your local transcripts (metrics only, never conversation content).
 
-Works with **Claude Code** and **Codex CLI** (plus any harness that reads `AGENTS.md`). Node stdlib only; no telemetry.
+Neutral tools and `kf` commands that any agent or human can call. Single Rust binary (`kf`); no telemetry.
 
 ## Quickstart
 
-Requirements: Node >= 18.
+Requirements: Rust (stable).
 
 ```sh
-git clone https://github.com/BMSaiko/kaizen-flow && cd kaizen-flow && npm link
+git clone https://github.com/BMSaiko/kaizen-flow && cd kaizen-flow && cargo install --path rust/kf
 cd your-project
-kaizen init --harness codex                                             # or: claude | agents-md | opencode | cursor | gemini
+kf init                                                                 # create the SP, DR and DP folders
 kf sp-new --project _default --slug login --priority P2   # write a story
 kaizen usage --days 30                                                  # what it cost
 ```
@@ -50,7 +49,6 @@ More detail in [Install](#install) and the [documentation](#documentation).
 - [How it works](#how-it-works)
 - [Why it uses fewer tokens and ships more](#why-it-uses-fewer-tokens-and-ships-more)
 - [Install](#install)
-- [Using it with Codex](#using-it-with-codex-codex-sets-up-the-codex-specific-parts)
 - [Documentation](#documentation)
 - [Known limits](#known-limits)
 - [Contributing and license](#contributing-and-license)
@@ -66,7 +64,7 @@ More detail in [Install](#install) and the [documentation](#documentation).
 </p>
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="Architecture: one core of skills, commands and scripts is rendered by the claude, codex and agents-md adapters into your project" width="100%">
+  <img src="docs/assets/architecture.svg" alt="Architecture: one neutral core of skills, commands and scripts used through the kf binary" width="100%">
 </p>
 
 In parallel mode each story runs in its own terminal pane (up to 3 in total) with its own worktree and a status file; the state file brings questions and permission requests to you. No `Agent` subagents are used.
@@ -98,37 +96,22 @@ Why the workflow behaves this way:
 - **The SP is the memory, not the transcript.** Because progress is written to the SP before the handoff, the new session starts from a few KB of state instead of 100K of history, and nothing important is lost.
 - **It makes cost predictable.** A fixed ceiling bounds the worst-case price of a request, so one forgotten long session cannot dominate the bill.
 
-The warning leaves 15K tokens of room to finish the step cleanly (never less than 80% of the limit). Raise or lower the limit with `CLAUDE_CONTEXT_LIMIT` to fit your model and budget. The guard also reads Codex rollouts (`event_msg` / `token_count`). On harnesses without hooks (`agents-md`, `opencode`, `cursor`, `gemini`, or Codex without the hook wired) the `AGENTS.md` block asks the agent to hand off by hand instead.
+The warning leaves 15K tokens of room to finish the step cleanly (never less than 80% of the limit). Raise or lower the limit with `CLAUDE_CONTEXT_LIMIT` to fit your model and budget. The guard also reads Codex rollouts (`event_msg` / `token_count`). Without the hook wired, hand off by hand.
 
 Caveat: this is one user's data with no controlled baseline (same tasks without the workflow), so read it as evidence of where tokens go, not as a benchmark. Run `kaizen usage` on your own project to check.
 
 ## Install
 
-Requirements: Node >= 18.
+Requirements: Rust (stable).
 
 ```sh
-git clone <this repo> && cd kaizen-flow && npm link   # or: npx kaizen-flow ... once published
+git clone <this repo> && cd kaizen-flow && cargo install --path rust/kf
 cd your-project
-kaizen init --harness codex     # or: claude | agents-md | opencode | cursor | gemini
-kaizen doctor --harness codex   # exits non-zero if something is missing
+kf init         # creates the SP, DR and DP folders
+kf doctor       # exits non-zero if something is missing
 ```
 
 `init` never overwrites existing files: anything already there is kept and reported.
-
-## Using it with Codex: Codex sets up the Codex-specific parts
-
-The package ships a neutral core and an adapter per harness. For Codex, `kaizen init --harness codex` only drops the neutral material in the project:
-
-- skills in `.agents/skills/`, prompts in `.kaizen/commands/`, helper scripts in `scripts/`;
-- a marked block appended to `AGENTS.md` that tells the agent how the workflow works.
-
-**Everything else that is specific to Codex is done by Codex itself**, in your project, on your machine: wiring the prompts into your Codex setup (`~/.codex/prompts`, `config.toml`, approvals and sandbox settings), and mapping Claude-only ideas (hooks, slash commands) to what your Codex version supports. This is deliberate: Codex knows its own installed version and configuration better than this repo can, and the repo does not edit files outside your project.
-
-The easiest way is to let Codex do the install. Open Codex in your project and say:
-
-> Install kaizen-flow for Codex: clone it, run `kaizen init --harness codex`, then read the `AGENTS.md` block it added and set up whatever is Codex-specific (prompts, config, approvals) for my setup. Finish with `kaizen doctor --harness codex`. The install is only complete when `kaizen doctor --harness codex` exits 0: while it does not, run `kaizen doctor --harness codex --fix` (restores what is missing, never overwrites) and re-run `doctor`, repeating until it exits 0. Then check that the handoff works in Codex (`/new` or equivalent); if it does not, fix it before declaring the install complete. Then tell me what you set up outside the project.
-
-If you prefer to do it by hand, read `AGENTS.md` after `init` and follow the block.
 
 ## Documentation
 
@@ -140,7 +123,7 @@ If you prefer to do it by hand, read `AGENTS.md` after `init` and follow the blo
 | [Term keys](docs/term.md) | Optional WezTerm shortcuts for `kaizen term` (menu and F2 table) |
 | [Commands](docs/commands.md) | every `kaizen` command, option and workflow script |
 | [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/auditar`, `/pr-fase`, `/kf-ship` and the michi cycle |
-| [Tests](docs/testes.md) | `npm test`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |
+| [Tests](docs/testes.md) | `cargo test`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |
 | [Usage and cost](docs/usage-and-cost.md) | transcripts read, prices file, reports |
 | [Config](docs/config.md) | `kaizen.config.json`, `kaizen-hooks.json` and project folders |
 | [Handoff](docs/handoff.md) | fresh-context handoff, parallel panes, backends, CLI vs desktop app |
@@ -149,11 +132,7 @@ If you prefer to do it by hand, read `AGENTS.md` after `init` and follow the blo
 
 ## Known limits
 
-- The Codex transcript parser follows the rollout format (`event_msg` / `token_count`, `last_token_usage`) and is tested with synthetic fixtures; if your Codex version logs usage differently, open an issue with an anonymised sample.
-- `kf context-guard` measures Codex rollouts, but this repo does not wire Codex hooks it cannot verify on your version: point a Codex hook at `kf context-guard` yourself (to verify on your version: the payload field with the rollout path; without it the guard uses the newest `rollout-*.jsonl` under `KAIZEN_CODEX_ROOT`, default `~/.codex/sessions`). `kaizen doctor --harness codex` reads `config.toml` (override with `--codex-config`) and says `ligado` or `degradado`; `agents-md` and unwired Codex fall back to the `AGENTS.md` block (handoff by hand).
-- `opencode`, `cursor` and `gemini` have their own adapters (no context hook: handoff by hand). Cursor commands stay in `.kaizen/commands` because the Cursor commands path is not verified. Other harnesses use the `agents-md` fallback.
-- The `new conversation` command used by the Codex handoff (`/new`) is an assumption to verify on your version.
 
 ## Contributing and license
 
-Contributions are welcome: read [CONTRIBUTING](CONTRIBUTING.md) first (tests with `npm test`, `kaizen audit` clean, conventional commits). Released under the MIT license, see [LICENSE](LICENSE). `core/` is the source of truth for skills, commands and scripts: edit them here (the maintainer installs them from a clone, symlinked into `~/.claude` and `~/.pi`).
+Contributions are welcome: read [CONTRIBUTING](CONTRIBUTING.md) first (tests with `cargo test`, `kf privacy-audit` clean, conventional commits). Released under the MIT license, see [LICENSE](LICENSE). `core/` is the source of truth for skills, commands and scripts: edit them here (the maintainer installs them from a clone, symlinked into `~/.claude` and `~/.pi`).

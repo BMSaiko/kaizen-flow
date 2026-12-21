@@ -1,0 +1,217 @@
+use crate::{target, Out};
+use regex::Regex;
+use std::fs;
+use std::path::Path;
+
+const SKIP_DIRS: [&str; 4] = [".git", "node_modules", "target", "coverage"];
+const SKIP_FILES: [&str; 22] = [
+    "LICENSE",
+    "docs/privacy-audit.md",
+    "rust/Cargo.lock",
+    "rust/kf-install/src/privacy.rs",
+    "rust/kf-vault/src/cmd/amata_session.rs",
+    "rust/kf-vault/src/cmd/health/mod.rs",
+    "rust/kf-vault/src/cmd/health/checks.rs",
+    "rust/kf-vault/src/cmd/health/fix.rs",
+    "rust/kf-vault/src/cmd/links_check.rs",
+    "rust/kf-vault/src/cmd/setup_git_author.rs",
+    "rust/kf-quality/tests/fixtures/auditar/checks_py.json",
+    "rust/kf-quality/tests/fixtures/auditar/vault_links.json",
+    "core/scripts/fixtures/bibliotecas/errlog/contexto/entrada.json",
+    "core/scripts/fixtures/bibliotecas/errlog/tokens-mensagem/entrada.json",
+    "scripts/fixtures/bibliotecas/errlog/contexto/entrada.json",
+    "scripts/fixtures/bibliotecas/errlog/tokens-mensagem/entrada.json",
+    "rust/kf-projdocs/src/templates/mod.rs",
+    "tests/hooks/test_worktree_guard.py",
+    "tests/hooks/worktree-excecoes.json",
+    "rust/kf-guard/src/repo_guard.rs",
+    "rust/kf-guard/tests/repo_guard.rs",
+    "rust/kf-guard/tests/guard_check.rs",
+];
+
+pub struct Hit {
+    pub file: String,
+    pub line: usize,
+    pub pattern: &'static str,
+}
+
+fn patterns() -> Vec<(&'static str, Regex)> {
+    [
+        ("bruno", r"(?i)bruno"),
+        ("heimdall", r"(?i)heimdall"),
+        ("windows-user-path", r"(?i)C:[\\/]+Users[\\/]"),
+        ("wikilink", r#"\[\[[^\]\[,"]+\]\]"#),
+        ("verbose-guard", r"(?i)verbose-guard"),
+        ("email", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
+        (
+            "token",
+            r"\b(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,})",
+        ),
+        ("private-key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    ]
+    .into_iter()
+    .map(|(n, r)| (n, Regex::new(r).expect("static pattern")))
+    .collect()
+}
+
+fn walk(
+    root: &Path,
+    dir: &Path,
+    pats: &[(&'static str, Regex)],
+    toml_table: &Regex,
+    hits: &mut Vec<Hit>,
+) {
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    let mut entries: Vec<_> = rd.flatten().collect();
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name == ".git" {
+            continue;
+        }
+        let p = e.path();
+        if p.is_dir() {
+            if !SKIP_DIRS.contains(&name.as_str()) {
+                walk(root, &p, pats, toml_table, hits);
+            }
+            continue;
+        }
+        let rel = p
+            .strip_prefix(root)
+            .unwrap_or(&p)
+            .to_string_lossy()
+            .replace('\\', "/");
+        if SKIP_FILES.contains(&rel.as_str()) {
+            continue;
+        }
+        let Ok(buf) = fs::read(&p) else { continue };
+        if buf.contains(&0) {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&buf);
+        for (i, line) in text.lines().enumerate() {
+            let table = rel.ends_with(".toml") && toml_table.is_match(line);
+            for (n, re) in pats {
+                if !(table && *n == "wikilink") && re.is_match(line) {
+                    hits.push(Hit {
+                        file: rel.clone(),
+                        line: i + 1,
+                        pattern: n,
+                    });
+                }
+            }
+        }
+    }
+}
+
+pub fn audit(root: &Path) -> Vec<Hit> {
+    let pats = patterns();
+    let toml_table = Regex::new(r"^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$").expect("static pattern");
+    let mut hits = Vec::new();
+    walk(root, root, &pats, &toml_table, &mut hits);
+    hits
+}
+
+pub fn run(args: &[String]) -> Out {
+    let hits = audit(&target(args.first()));
+    let mut out = String::new();
+    for h in &hits {
+        out += &format!("{}:{} [{}]\n", h.file, h.line, h.pattern);
+    }
+    out += &format!("audit: {} hits\n", hits.len());
+    (out, String::new(), if hits.is_empty() { 0 } else { 1 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir_with(files: &[(&str, &str)]) -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        for (n, c) in files {
+            let p = d.path().join(n);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, c).unwrap();
+        }
+        d
+    }
+
+    fn names(d: &tempfile::TempDir) -> Vec<String> {
+        audit(d.path())
+            .into_iter()
+            .map(|h| format!("{}:{}:{}", h.file, h.line, h.pattern))
+            .collect()
+    }
+
+    #[test]
+    fn clean_tree_has_no_hits() {
+        let d = dir_with(&[("a.md", "hello\n")]);
+        assert!(names(&d).is_empty());
+        let (out, _, rc) = run(&[d.path().to_str().unwrap().to_string()]);
+        assert_eq!(rc, 0);
+        assert_eq!(out, "audit: 0 hits\n");
+    }
+
+    #[test]
+    fn detects_each_pattern_with_line_numbers() {
+        let tok = format!("ghp_{}", "a".repeat(24));
+        let d = dir_with(&[
+            ("a.md", "ok\nBRUNO\nHeimdall\n"),
+            (
+                "b.md",
+                &format!(
+                    "C:\\Users\\x\n[[note]]\nverbose-guard\nme@example.com\n{tok}\n{}\n",
+                    ["-----BEGIN", "RSA PRIVATE KEY-----"].join(" ")
+                ),
+            ),
+        ]);
+        assert_eq!(
+            names(&d),
+            vec![
+                "a.md:2:bruno",
+                "a.md:3:heimdall",
+                "b.md:1:windows-user-path",
+                "b.md:2:wikilink",
+                "b.md:3:verbose-guard",
+                "b.md:4:email",
+                "b.md:5:token",
+                "b.md:6:private-key",
+            ]
+        );
+    }
+
+    #[test]
+    fn toml_tables_are_not_wikilinks_but_md_are() {
+        let d = dir_with(&[("Cargo.toml", "[[bin]]\n"), ("x.md", "[[bin]]\n")]);
+        assert_eq!(names(&d), vec!["x.md:1:wikilink"]);
+    }
+
+    #[test]
+    fn skips_dirs_binaries_and_listed_files() {
+        let d = dir_with(&[
+            ("node_modules/x.md", "bruno"),
+            ("target/x.md", "bruno"),
+            ("coverage/x.md", "[[a b]]"),
+            ("LICENSE", "bruno"),
+            ("rust/Cargo.lock", "[[package]]"),
+        ]);
+        fs::write(d.path().join("bin.dat"), b"bruno\0x").unwrap();
+        assert!(names(&d).is_empty());
+    }
+
+    #[test]
+    fn long_single_line_is_fast() {
+        let d = dir_with(&[("big.json", &"a.b-".repeat(200_000))]);
+        let t = std::time::Instant::now();
+        assert!(names(&d).is_empty());
+        assert!(t.elapsed().as_secs() < 5);
+    }
+
+    #[test]
+    fn rc_is_one_with_hits() {
+        let d = dir_with(&[("a.md", "bruno")]);
+        let (out, _, rc) = run(&[d.path().to_str().unwrap().to_string()]);
+        assert_eq!(rc, 1);
+        assert!(out.contains("a.md:1 [bruno]"));
+    }
+}

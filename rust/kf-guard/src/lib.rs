@@ -1,7 +1,10 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
 pub mod audit;
 pub mod gate;
+pub mod mirror;
+pub mod mutate;
 pub mod push_guard;
+pub mod repo_guard;
 pub mod rules;
 pub mod shadow;
 use regex::Regex;
@@ -573,6 +576,9 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
     if args.first().map(String::as_str) == Some("audit") {
         return audit::run(&args[1..]);
     }
+    if args.first().map(String::as_str) == Some("check") {
+        return repo_guard::run(&args[1..], stdin);
+    }
     if args.first().map(String::as_str) == Some("diff") {
         let (mut repo, mut base) = (".".to_string(), "origin/main".to_string());
         for (i, a) in args.iter().enumerate() {
@@ -588,14 +594,11 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
     let Ok(Value::Object(data)) = serde_json::from_slice::<Value>(stdin) else {
         return (String::new(), String::new(), 0);
     };
-    let repo = std::env::var("CLAUDE_PROJECT_DIR")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| {
-            std::env::current_dir()
-                .map(|d| d.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        });
+    let repo = kf_core::session::project_dir().unwrap_or_else(|| {
+        std::env::current_dir()
+            .map(|d| d.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    });
     let tool = data.get("tool_name").and_then(Value::as_str).unwrap_or("");
     let input = data
         .get("tool_input")

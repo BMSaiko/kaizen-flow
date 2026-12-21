@@ -54,7 +54,7 @@ pub(crate) fn on_interrupt(root: &Path, slug: &str) -> bool {
     true
 }
 
-const USAGE: &str = "usage: kf sp-journal [-h] --slug SLUG [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] {estado,inicio,fim,revertido,skip,reconstruir,hold}\nnota: em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\n";
+const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--sem-dossier] [--aplicar] [-n N] {passo,fim,estado,lista,ver,limpar,inicio,revertido,skip,reconstruir,hold} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: hold = teste de sinais; revertido = depois de desfazer um passo não idempotente; reconstruir = após rc 4.\nrc: 0 ok, 2 uso, 3 não encontrado, 4 estado corrompido.\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -377,6 +377,23 @@ pub fn frontmatter_slug(sp_path: &Path) -> Option<String> {
     slug.captures(&block).map(|c| c[1].to_string())
 }
 
+fn dossier_gate(sp: Option<&Path>, phase: &str, skip: bool) -> Result<(), String> {
+    let Some(sp) = sp.filter(|_| !skip) else {
+        return Ok(());
+    };
+    let Ok(text) = std::fs::read_to_string(sp) else {
+        return Ok(());
+    };
+    let phase = crate::phases::normalise_phase(phase);
+    if !text.lines().any(|l| l.starts_with("## Dossier"))
+        || !crate::phases::required_for(&crate::phases::michi_de_texto(&text))
+            .contains(&phase.as_str())
+    {
+        return Ok(());
+    }
+    crate::dossier::check(&text, &phase)
+}
+
 pub fn finish(root: &Path, slug: &str, phase: &str, step: &str) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
     append(root, slug, &phase, step, "fim", true, None)?;
@@ -399,6 +416,34 @@ pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> R
     }
     append(root, slug, &phase, step, "skip", true, Some(motivo))?;
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
+}
+
+pub fn evidence(
+    root: &Path,
+    slug: &str,
+    phase: &str,
+    command: &str,
+    rc: i32,
+    reference: &str,
+) -> Result<(), String> {
+    let phase = crate::phases::normalise_phase(phase);
+    if !crate::phases::CANONICAL.contains(&phase.as_str()) {
+        return Err(format!(
+            "fase '{phase}' não é canónica; fases válidas: {}",
+            crate::phases::CANONICAL.join(", ")
+        ));
+    }
+    if command.trim().is_empty() || reference.trim().is_empty() {
+        return Err("evidência exige --cmd e --ref não vazios".to_string());
+    }
+    if rc != 0 {
+        return Err(format!(
+            "evidência recusada: rc={rc} (só rc=0 prova a fase)"
+        ));
+    }
+    let motivo = format!("auto-evidencia: cmd={command} rc={rc} ref={reference}");
+    append(root, slug, &phase, &phase, "fim", true, Some(&motivo))?;
+    write_checkpoint(root, slug, Some(&phase), Some(&phase), None).map(|_| ())
 }
 
 pub(crate) fn read_journal(path: &Path) -> Option<(Vec<Event>, Option<String>)> {
@@ -577,7 +622,7 @@ fn hold(root: &Path, slug: &str, a: &crate::pyargs::Args) -> (String, String, i3
 fn usage_error(msg: &str) -> (String, String, i32) {
     (
         String::new(),
-        format!("{USAGE}kf sp-journal: error: {msg}\n"),
+        format!("{USAGE}kf sp-journal: error: {msg}\nuse: kf sp-journal --help\n"),
         2,
     )
 }
@@ -591,7 +636,27 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         Opt {
             nome: "slug",
             valor: true,
-            obrigatoria: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "legacy",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "sem-dossier",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "aplicar",
+            valor: false,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "n",
+            valor: true,
+            obrigatoria: false,
         },
         Opt {
             nome: "raiz",
@@ -633,8 +698,42 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             valor: true,
             obrigatoria: false,
         },
+        Opt {
+            nome: "cmd",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "rc",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "ref",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
-    let a = match parse_args(args, &opts, &["comando"], 1, 1) {
+    let args: Vec<String> = args
+        .iter()
+        .map(|x| {
+            if x == "-n" {
+                "--n".to_string()
+            } else {
+                x.clone()
+            }
+        })
+        .collect();
+    let args = &args[..];
+    if args.iter().any(|x| x == "-h" || x == "--help") {
+        if let Some(h) = args
+            .iter()
+            .find_map(|x| crate::sp_journal_agent::command_help(x))
+        {
+            return (h.to_string(), String::new(), 0);
+        }
+    }
+    let a = match parse_args(args, &opts, &["comando", "nome"], 1, 2) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
         Err(e) => return usage_error(&e),
@@ -643,19 +742,45 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     if ![
         "estado",
         "inicio",
+        "passo",
         "fim",
         "revertido",
         "skip",
+        "evidencia",
         "reconstruir",
         "hold",
+        "lista",
+        "ver",
+        "limpar",
     ]
     .contains(&command)
     {
         return usage_error(&format!(
-            "argument comando: invalid choice: '{command}' (choose from 'estado', 'inicio', 'fim', 'revertido', 'skip', 'reconstruir', 'hold')"
+            "argument comando: invalid choice: '{command}' (choose from 'passo', 'fim', 'estado', 'lista', 'ver', 'limpar', 'inicio', 'revertido', 'skip', 'evidencia', 'reconstruir', 'hold')"
         ));
     }
-    let slug = a.get("slug").unwrap_or_default();
+    let name = a.posicionais.get(1).map(String::as_str);
+    let sp = a.get("sp").map(PathBuf::from);
+    let cwd_root = || match a.get("raiz") {
+        Some(r) => PathBuf::from(r),
+        None => PathBuf::from("."),
+    };
+    if command == "lista" {
+        return crate::sp_journal_agent::lista(&cwd_root());
+    }
+    if command == "limpar" {
+        return crate::sp_journal_agent::limpar(&cwd_root(), a.flag("aplicar"));
+    }
+    let slug_owned = match a.get("slug").filter(|s| !s.is_empty()) {
+        Some(s) => s.to_string(),
+        None => match crate::sp_journal_agent::infer_slug(
+            &a.get("raiz").map(PathBuf::from).unwrap_or_else(cwd_root),
+        ) {
+            Ok(s) => s,
+            Err(reply) => return reply,
+        },
+    };
+    let slug = slug_owned.as_str();
     let (root, raiz_aviso) = match a.get("raiz") {
         Some(r) => (PathBuf::from(r), String::new()),
         None => match kf_wt::sb_worktree::worktree_for_slug(Path::new("."), slug) {
@@ -667,10 +792,47 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             ),
         },
     };
-    let sp = a.get("sp").map(PathBuf::from);
+    let with_warning = |(o, e, rc): (String, String, i32)| (o, format!("{raiz_aviso}{e}"), rc);
     if command == "hold" {
         let (o, e, rc) = hold(&root, slug, &a);
         return (o, format!("{raiz_aviso}{e}"), rc);
+    }
+    if command == "ver" {
+        return with_warning(crate::sp_journal_agent::ver(
+            &root,
+            slug,
+            a.get("n").unwrap_or("10"),
+        ));
+    }
+    let commit_dir = a.get("commit-dir").map(PathBuf::from);
+    if command == "passo" {
+        let given = name.or_else(|| a.get("passo")).unwrap_or("");
+        return with_warning(crate::sp_journal_agent::passo(
+            &root,
+            slug,
+            given,
+            a.get("fase"),
+            !a.flag("nao-idempotente"),
+            sp.as_deref(),
+            commit_dir.as_deref(),
+        ));
+    }
+    if command == "fim" && a.get("fase").is_none() && a.get("passo").is_none() {
+        return with_warning(crate::sp_journal_agent::fim(&root, slug));
+    }
+    if command == "evidencia" {
+        let (Some(phase), Some(cmd), Some(rc), Some(reference)) = (
+            a.get("fase"),
+            a.get("cmd"),
+            a.get("rc").and_then(|v| v.parse::<i32>().ok()),
+            a.get("ref"),
+        ) else {
+            return usage_error("evidencia exige --fase, --cmd, --rc (inteiro) e --ref");
+        };
+        return match evidence(&root, slug, phase, cmd, rc, reference) {
+            Ok(()) => (String::new(), raiz_aviso, 0),
+            Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
+        };
     }
     if ["inicio", "fim", "revertido", "skip"].contains(&command) {
         let phase = match a.get("fase").filter(|s| !s.is_empty()) {
@@ -693,9 +855,10 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
                 step,
                 !a.flag("nao-idempotente"),
                 sp.as_deref(),
-                a.get("commit-dir").map(PathBuf::from).as_deref(),
+                commit_dir.as_deref(),
             ),
-            "fim" => finish(&root, slug, phase, step),
+            "fim" => dossier_gate(sp.as_deref(), phase, a.flag("sem-dossier"))
+                .and_then(|()| finish(&root, slug, phase, step)),
             "skip" => skip(&root, slug, phase, step, a.get("motivo").unwrap_or("")),
             _ => reverted(&root, slug, phase, step),
         };
@@ -703,6 +866,9 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             Ok(()) => (String::new(), raiz_aviso, 0),
             Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
         };
+    }
+    if command == "estado" && !a.flag("legacy") {
+        return with_warning(crate::sp_journal_agent::estado(&root, slug, sp.as_deref()));
     }
     let status = if command == "reconstruir" {
         Status::Ok(rebuild(&root, sp.as_deref()))
@@ -1285,6 +1451,72 @@ mod tests {
     }
 
     #[test]
+    fn evidence_records_phase_and_rejects_bad_proof() {
+        let d = tmp("evidence");
+        let root = d.to_string_lossy().into_owned();
+        let base = ["--slug", "s", "--raiz", root.as_str()];
+        let run = |extra: &[&str]| {
+            let mut a: Vec<&str> = vec!["evidencia"];
+            a.extend_from_slice(&base);
+            a.extend_from_slice(extra);
+            call(&a)
+        };
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "0",
+                "--ref",
+                "pr#1"
+            ])
+            .2,
+            0
+        );
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "1",
+                "--ref",
+                "pr#1"
+            ])
+            .2,
+            1
+        );
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "0",
+                "--ref",
+                " "
+            ])
+            .2,
+            1
+        );
+        assert_eq!(
+            run(&["--fase", "nope", "--cmd", "x", "--rc", "0", "--ref", "r"]).2,
+            1
+        );
+        assert_eq!(run(&["--fase", "gates"]).2, 2);
+        let text = std::fs::read_to_string(paths(&d, "s").1).unwrap();
+        assert!(
+            text.contains("auto-evidencia: cmd=kf gate --full rc=0 ref=pr#1"),
+            "{text}"
+        );
+        assert_eq!(text.lines().count(), 1);
+    }
+
+    #[test]
     fn cli_begin_finish_and_state() {
         let d = tmp("cli");
         skip_prior(&d, "s", "da");
@@ -1297,14 +1529,14 @@ mod tests {
             call(&a)
         };
         assert_eq!(with("inicio", &["--fase", "da", "--passo", "p1"]).2, 0);
-        let (out, _, rc) = with("estado", &[]);
+        let (out, _, rc) = with("estado", &["--legacy"]);
         assert_eq!(rc, 0);
         let v: Value = serde_json::from_str(out.trim()).unwrap();
         assert_eq!(v["interrompidos"], json!(["p1"]));
         assert_eq!(v["acao"], "repetir");
         assert!(out.contains("\"acao\": \"repetir\", \"aviso\": null"));
         assert_eq!(with("fim", &["--fase", "da", "--passo", "p1"]).2, 0);
-        let (out, _, _) = with("estado", &[]);
+        let (out, _, _) = with("estado", &["--legacy"]);
         assert!(out.contains("\"interrompidos\": []"));
     }
 
@@ -1319,7 +1551,9 @@ mod tests {
 
     #[test]
     fn cli_requires_slug_and_a_valid_command() {
-        assert_eq!(call(&["estado"]).2, 2);
+        let d = tmp("cli-no-slug");
+        let root = d.to_string_lossy().into_owned();
+        assert_eq!(call(&["estado", "--raiz", root.as_str()]).2, 2);
         let (_, err, rc) = call(&["nada", "--slug", "s"]);
         assert_eq!(rc, 2);
         assert!(err.contains("invalid choice"));
@@ -1333,7 +1567,7 @@ mod tests {
         let root = d.to_string_lossy().into_owned();
         begin(&d, "s", "da", "p1", true).unwrap();
         std::fs::write(paths(&d, "s").0, "{").unwrap();
-        let (out, err, rc) = call(&["estado", "--slug", "s", "--raiz", root.as_str()]);
+        let (out, err, rc) = call(&["estado", "--legacy", "--slug", "s", "--raiz", root.as_str()]);
         assert_eq!(rc, 0);
         assert!(err.starts_with("aviso: estado corrompido em quarentena: "));
         let v: Value = serde_json::from_str(out.trim()).unwrap();
@@ -1361,5 +1595,19 @@ mod tests {
         let v: Value = serde_json::from_str(out.trim()).unwrap();
         assert_eq!(v["reconstruido"], true);
         assert_eq!(v["fase"], "DP");
+    }
+
+    #[test]
+    fn dossier_gate_is_neutral_without_section_and_blocks_without_entry() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("sp.md");
+        std::fs::write(&p, "---\nslug: x\n---\n# t\n").unwrap();
+        assert!(dossier_gate(Some(&p), "dr", false).is_ok());
+        assert!(dossier_gate(None, "dr", false).is_ok());
+        std::fs::write(&p, "---\nslug: x\n---\n# t\n\n## Dossier\n\n").unwrap();
+        assert!(dossier_gate(Some(&p), "dr", false).is_err());
+        assert!(dossier_gate(Some(&p), "dr", true).is_ok());
+        std::fs::write(&p, "---\nslug: x\n---\n## Dossier\n\n### dr\nFeito: a\nDecisões: b\nProvas: c\nFicheiros: d\nPróximo passo: e\n").unwrap();
+        assert!(dossier_gate(Some(&p), "dr", false).is_ok());
     }
 }

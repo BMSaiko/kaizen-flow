@@ -14,6 +14,83 @@ const MAX_LINES: usize = 30;
 const MAX_FILES: usize = 8;
 const MAX_PROGRESS: usize = 3;
 const FRAGMENT_MIN: usize = 6;
+const BRIEF_LABELS: [&str; 5] = [
+    "fase",
+    "estado",
+    "próximo passo",
+    "gates por correr",
+    "último passo",
+];
+const BRIEF_LINE_MAX: usize = 200;
+
+pub fn progress_field(lines: &[String], label: &str) -> Option<String> {
+    let wanted = label.to_lowercase();
+    lines.iter().find_map(|l| {
+        let t = l
+            .trim()
+            .trim_start_matches(['-', '*', ' '])
+            .trim_start_matches("**");
+        let lower = t.to_lowercase();
+        let rest = lower.strip_prefix(&wanted)?;
+        let rest = rest.trim_start_matches("**");
+        let cut = t.len() - rest.len();
+        let value = rest.strip_prefix(':')?;
+        let value = t[cut + (rest.len() - value.len())..]
+            .trim()
+            .trim_start_matches("**")
+            .trim();
+        (!value.is_empty()).then(|| value.to_string())
+    })
+}
+
+fn clip(text: &str) -> String {
+    if text.chars().count() <= BRIEF_LINE_MAX {
+        return text.to_string();
+    }
+    let head: String = text.chars().take(BRIEF_LINE_MAX).collect();
+    format!("{head}…")
+}
+
+pub fn progress_brief(lines: &[String]) -> Vec<String> {
+    let picked: Vec<String> = BRIEF_LABELS
+        .iter()
+        .filter_map(|label| {
+            progress_field(lines, label).map(|v| format!("{}: {}", label_title(label), clip(&v)))
+        })
+        .collect();
+    if picked.is_empty() {
+        return lines[lines.len().saturating_sub(MAX_PROGRESS)..]
+            .iter()
+            .map(|l| clip(strip(l)))
+            .collect();
+    }
+    picked
+}
+
+fn label_title(label: &str) -> String {
+    let mut chars = label.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default()
+}
+
+pub fn stale_progress(lines: &[String], git_files: &[String]) -> Option<String> {
+    let touched = progress_field(lines, "Ficheiros tocados")?;
+    let missing: Vec<String> = git_files
+        .iter()
+        .filter_map(|l| l.get(3..).map(|p| p.trim().to_string()))
+        .filter(|p| !p.is_empty() && !touched.contains(p.as_str()))
+        .collect();
+    if missing.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "⚠ progresso desatualizado: {} ficheiro(s) alterado(s) fora de «Ficheiros tocados»",
+            missing.len()
+        ))
+    }
+}
 
 pub fn section(text: &str, prefix: &str) -> String {
     let head = Regex::new(&format!(r"(?m)^##\s+{}[^\n]*\n", regex::escape(prefix))).unwrap();
@@ -152,7 +229,11 @@ pub fn estado(
         .filter(|l| !strip(l).is_empty())
         .map(str::to_string)
         .collect();
-    let progress = &progress_all[progress_all.len().saturating_sub(MAX_PROGRESS)..];
+    let mut progress = progress_brief(&progress_all);
+    let git_files: Vec<String> = git_lines.iter().skip(1).cloned().collect();
+    if let Some(w) = stale_progress(&progress_all, &git_files) {
+        progress.push(w);
+    }
     let branch = git_lines.first().map_or("?", String::as_str);
     let files: &[String] = if git_lines.is_empty() {
         &[]
@@ -546,4 +627,57 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         0
     };
     (format!("{out}\n"), String::new(), rc)
+}
+
+#[cfg(test)]
+mod brief_tests {
+    use super::*;
+
+    fn v(a: &[&str]) -> Vec<String> {
+        a.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn brief_keeps_next_step_even_when_it_is_not_in_the_last_lines() {
+        let lines = v(&[
+            "Fase: da",
+            "Estado: gates verdes",
+            "Último passo: migrei X",
+            "Próximo passo: kf test --fase 4",
+            "Ficheiros tocados: a.rs b.rs",
+            "Gates por correr: cargo test",
+            "Decisões: nenhuma",
+        ]);
+        let brief = progress_brief(&lines);
+        assert!(brief.iter().any(|l| l == "Próximo passo: kf test --fase 4"));
+        assert!(brief.iter().any(|l| l == "Fase: da"));
+        assert!(brief.iter().all(|l| !l.starts_with("Decisões")));
+    }
+
+    #[test]
+    fn stale_progress_flags_untracked_changes() {
+        let lines = v(&["Ficheiros tocados: a.rs b.rs"]);
+        assert!(stale_progress(&lines, &v(&[" M a.rs", "?? b.rs"])).is_none());
+        let w = stale_progress(&lines, &v(&[" M a.rs", " M c.rs"])).unwrap();
+        assert!(w.contains("desatualizado") && w.contains('1'));
+        assert!(stale_progress(&v(&["x"]), &v(&[" M c.rs"])).is_none());
+    }
+
+    #[test]
+    fn brief_reads_bold_and_bullet_labels() {
+        let lines = v(&["- **Fase**: da", "- **Próximo passo**: kf x"]);
+        assert_eq!(
+            progress_brief(&lines),
+            v(&["Fase: da", "Próximo passo: kf x"])
+        );
+    }
+
+    #[test]
+    fn brief_falls_back_to_the_tail_and_clips_long_lines() {
+        let lines = v(&["a", "b", "c", "d"]);
+        assert_eq!(progress_brief(&lines), v(&["b", "c", "d"]));
+        let long = format!("Próximo passo: {}", "x".repeat(400));
+        let brief = progress_brief(&[long]);
+        assert!(brief[0].ends_with('…') && brief[0].chars().count() <= BRIEF_LINE_MAX + 20);
+    }
 }

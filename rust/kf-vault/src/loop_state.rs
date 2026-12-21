@@ -168,10 +168,7 @@ pub(crate) fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Js
 
 pub(crate) fn env_owner() -> Vec<(&'static str, Json)> {
     let session = loops::session_id();
-    let pid = std::env::var("CLAUDE_PID")
-        .ok()
-        .filter(|s| crate::cli::e_inteiro(s))
-        .and_then(|s| s.parse::<i64>().ok());
+    let pid = kf_core::session::harness_pid();
     vec![
         ("sessao", session.map(Json::Str).unwrap_or(Json::Null)),
         ("pid", pid.map(Json::Int).unwrap_or(Json::Null)),

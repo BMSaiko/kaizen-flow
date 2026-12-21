@@ -129,7 +129,7 @@ Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, n
 
 ## 29. Audit do kaizen-flow
 
-- Correr `node bin/kaizen.js audit .` em cada fase que toca testes ou docs, não só no fim.
+- Correr `kf privacy-audit .` em cada fase que toca testes ou docs, não só no fim.
 
 ## 30. Testes do pacote K
 

@@ -57,12 +57,26 @@ fn run_set(args: &[String]) -> Result<u8, String> {
     let skill = pos
         .first()
         .ok_or("the following arguments are required: skill")?;
-    let end_text =
-        cli::valor(args, "--fim").ok_or("the following arguments are required: --fim")?;
     let tz = cli::valor(args, "--tz");
     let now = time::agora();
-    let end = ls::parse_end(&end_text, now, tz.as_deref())?;
-    let previous = ls::get_state(skill, None, now).unwrap_or(Json::Obj(vec![]));
+    let existing = ls::get_state(skill, None, now);
+    let end = match (cli::valor(args, "--fim"), &existing) {
+        (Some(text), _) => ls::parse_end(&text, now, tz.as_deref())?,
+        (None, Some(d)) => d
+            .get("fim")
+            .and_then(Json::as_i64)
+            .ok_or("existing state has no end time: pass --fim")?,
+        (None, None) => {
+            return Err(format!(
+                "no active state for {skill}: --fim is required to create it"
+            ))
+        }
+    };
+    let previous = existing.unwrap_or(Json::Obj(vec![]));
+    let field = |flag: &str, key: &str| match cli::valor(args, flag) {
+        Some(v) => value_or_null(Some(v)),
+        None => previous.get(key).cloned().unwrap_or(Json::Null),
+    };
     let mut owner: Vec<(&str, Json)> = ls::env_owner()
         .into_iter()
         .map(|(k, v)| {
@@ -84,10 +98,10 @@ fn run_set(args: &[String]) -> Result<u8, String> {
         }
     }
     let mut fields: Vec<(&str, Json)> = vec![
-        ("perm", value_or_null(cli::valor(args, "--perm"))),
-        ("acao", value_or_null(cli::valor(args, "--acao"))),
-        ("alvos", value_or_null(cli::valor(args, "--alvos"))),
-        ("acoes", value_or_null(cli::valor(args, "--acoes"))),
+        ("perm", field("--perm", "perm")),
+        ("acao", field("--acao", "acao")),
+        ("alvos", field("--alvos", "alvos")),
+        ("acoes", field("--acoes", "acoes")),
     ];
     fields.extend(owner);
     let data = ls::set_state(skill, end, None, &fields)?;

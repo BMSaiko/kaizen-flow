@@ -20,10 +20,14 @@ impl Drop for GateTmp {
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
+    if args.iter().any(|a| a == "--mutate") {
+        return crate::mutate::run(args);
+    }
     if !args.iter().any(|a| a == "--full") {
         return (
             String::new(),
-            "uso: kf gate --full [--repo <dir>]\n".into(),
+            "uso: kf gate --full [--repo <dir>] | kf gate --mutate <sp> [--budget <s>] [--json]\n"
+                .into(),
             64,
         );
     }
@@ -65,6 +69,17 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return (
             String::new(),
             format!("gate: {remote_base} não é ancestral de HEAD: integra a base primeiro\n"),
+            1,
+        );
+    }
+    let mirror = crate::mirror::skills_mirror_diff(std::path::Path::new(&info.toplevel));
+    if !mirror.is_empty() {
+        return (
+            String::new(),
+            format!(
+                "gate: espelho core/skills -> .claude/skills diverge: {} (kf link --apply)\n",
+                mirror.join(", ")
+            ),
             1,
         );
     }

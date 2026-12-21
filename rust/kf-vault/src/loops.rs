@@ -68,9 +68,7 @@ fn ppid_de(pid: i32) -> Option<i32> {
 }
 
 pub fn session_id() -> Option<String> {
-    ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"]
-        .iter()
-        .find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
+    kf_core::session::session_id()
 }
 
 pub(crate) fn ownerless(dados: &Json) -> bool {

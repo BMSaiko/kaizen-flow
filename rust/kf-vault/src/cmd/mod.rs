@@ -30,6 +30,7 @@ pub mod selog_clean;
 pub mod setup_git_author;
 pub mod skill_phase_warn;
 pub mod slow_cmd;
+pub mod sp_ack;
 pub mod sp_author;
 pub mod sp_close_guard;
 pub mod sp_handoff;
