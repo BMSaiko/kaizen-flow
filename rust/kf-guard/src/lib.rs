@@ -1,19 +1,21 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
 pub mod audit;
+pub mod ci;
 pub mod gate;
+mod literals;
 pub mod mirror;
 pub mod mutate;
 pub mod push_guard;
 pub mod repo_guard;
 pub mod rules;
 pub mod shadow;
+use ci::CiTarget;
 use regex::Regex;
 use serde_json::Value;
-use std::io::Read;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
 
 const LEITORES: [&str; 16] = [
     "cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "awk", "cp", "xxd",
@@ -175,59 +177,6 @@ fn dentro(caminho: &str, repo: &str) -> bool {
     [realpath(repo), realpath(&tmpdir())]
         .iter()
         .any(|b| p == *b || p.starts_with(&format!("{b}/")))
-}
-
-// ---- gh ----
-
-pub(crate) fn ci_verde(repo: &str) -> bool {
-    let Ok(mut filho) = Command::new("gh")
-        .args(["pr", "checks", "--json", "state"])
-        .current_dir(repo)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    let mut saida = filho.stdout.take();
-    let fim = Instant::now() + Duration::from_secs(60);
-    let leitor = std::thread::spawn(move || {
-        let mut b = Vec::new();
-        if let Some(s) = saida.as_mut() {
-            let _ = s.read_to_end(&mut b);
-        }
-        b
-    });
-    let rc = loop {
-        match filho.try_wait() {
-            Ok(Some(s)) => break s.code(),
-            Ok(None) if Instant::now() < fim => std::thread::sleep(Duration::from_millis(20)),
-            _ => {
-                let _ = filho.kill();
-                let _ = filho.wait();
-                return false;
-            }
-        }
-    };
-    let bytes = leitor.join().unwrap_or_default();
-    let txt = String::from_utf8_lossy(&bytes);
-    let txt = if txt.trim().is_empty() {
-        "[]".into()
-    } else {
-        txt.into_owned()
-    };
-    let Ok(Value::Array(cs)) = serde_json::from_str::<Value>(&txt) else {
-        return false;
-    };
-    let estados: Vec<Option<&str>> = cs
-        .iter()
-        .map(|c| c.get("state").and_then(Value::as_str))
-        .collect();
-    rc == Some(0)
-        && !estados.is_empty()
-        && estados
-            .iter()
-            .all(|e| matches!(e, Some("SUCCESS") | Some("SKIPPED")))
 }
 
 // ---- shlex.split(posix=True) ----
@@ -433,19 +382,16 @@ fn segmentos_sep(cmd: &str) -> Vec<(Vec<String>, String)> {
     segs.into_iter().filter(|(s, _)| !s.is_empty()).collect()
 }
 
-fn segmentos(cmd: &str) -> Vec<Vec<String>> {
-    let cmd = spaced(cmd);
-    let cmd = cmd.as_str();
-    let toks = shlex(cmd).unwrap_or_else(|| cmd.split_whitespace().map(String::from).collect());
-    let mut segs: Vec<Vec<String>> = vec![vec![]];
-    for t in toks {
-        if matches!(t.as_str(), "&&" | "||" | ";" | "|") {
-            segs.push(vec![]);
-        } else {
-            segs.last_mut().unwrap().push(t);
-        }
-    }
-    segs.into_iter().filter(|s| !s.is_empty()).collect()
+pub struct Block {
+    pub code: &'static str,
+    pub reason: String,
+}
+
+fn block(code: &'static str, reason: impl Into<String>) -> Option<Block> {
+    Some(Block {
+        code,
+        reason: reason.into(),
+    })
 }
 
 fn force(a: &str) -> bool {
@@ -457,21 +403,22 @@ fn force(a: &str) -> bool {
             && a[1..].contains('f'))
 }
 
-fn git(s: &[String]) -> Option<String> {
+fn git(s: &[String]) -> Option<Block> {
     let sub = (1..s.len())
         .find(|&i| !s[i].starts_with('-') && s[i - 1] != "-C" && s[i - 1] != "-c")
         .map(|i| s[i].as_str())
         .unwrap_or("");
     if sub == "push" && s.iter().any(|a| force(a)) {
-        return Some("force-push é proibido".into());
+        return block("force-push", "force-push é proibido");
     }
     if sub == "push"
         && s.iter()
             .skip(2)
             .any(|a| a.starts_with('+') || a == "--tags" || a == "--follow-tags")
     {
-        return Some(
-            "push forçado/de tags é proibido (tag só por `kf release publish --confirmo`)".into(),
+        return block(
+            "push-tags",
+            "push forçado/de tags é proibido (tag só por `kf release publish --confirmo`)",
         );
     }
     if sub == "tag"
@@ -482,20 +429,31 @@ fn git(s: &[String]) -> Option<String> {
             )
         })
     {
-        return Some("criar tag é decisão humana (`kf release publish --confirmo`)".into());
+        return block(
+            "tag",
+            "criar tag é decisão humana (`kf release publish --confirmo`)",
+        );
     }
     None
 }
 
-fn gh(s: &[String], repo: &str, ci: &dyn Fn(&str) -> bool) -> Option<String> {
+fn gh(s: &[String], target: Option<CiTarget>, ci: &dyn Fn(&CiTarget) -> bool) -> Option<Block> {
     if s.iter().any(|a| a == "--admin") {
-        return Some("`--admin` ignora as proteções do ramo: proibido".into());
+        return block("admin", "`--admin` ignora as proteções do ramo: proibido");
     }
-    if s.len() >= 3 && s[1] == "pr" && s[2] == "merge" && !ci(repo) {
-        return Some("merge só com o CI verde (checks por passar ou a falhar)".into());
+    if let Some(target) = target {
+        if !ci(&target) {
+            return block(
+                "ci-not-green",
+                format!(
+                    "merge só com o CI verde (checks por passar ou a falhar; verificado: {})",
+                    target.describe()
+                ),
+            );
+        }
     }
     if s.len() >= 3 && s[1] == "release" && s[2] == "create" {
-        return Some("release/tag é decisão humana".into());
+        return block("release", "release/tag é decisão humana");
     }
     None
 }
@@ -507,19 +465,33 @@ fn nome_base(p: &str) -> &str {
         .unwrap_or("")
 }
 
-fn segmento(s: &[String], repo: &str, ci: &dyn Fn(&str) -> bool) -> Option<String> {
+fn segmento(
+    s: &[String],
+    dir: Option<&str>,
+    vars: &HashMap<String, String>,
+    ci: &dyn Fn(&CiTarget) -> bool,
+) -> Option<Block> {
     let nome = nome_base(&s[0]);
     if LEITORES.contains(&nome) && s[1..].iter().any(|a| !a.starts_with('-') && e_segredo(a)) {
-        return Some("ler segredos (.env, chaves, certificados) é proibido".into());
+        return block(
+            "read-secret",
+            "ler segredos (.env, chaves, certificados) é proibido",
+        );
     }
     if matches!(nome, "npm" | "pnpm" | "yarn")
         && s[1..s.len().min(3)].iter().any(|a| a == "publish")
     {
-        return Some("publish é decisão humana (workflow `publish.yml` com provenance)".into());
+        return block(
+            "publish",
+            "publish é decisão humana (workflow `publish.yml` com provenance)",
+        );
     }
     match nome {
         "git" => git(s),
-        "gh" => gh(s, repo, ci),
+        "gh" => {
+            let expand = |t: &str| push_guard::expand_vars(t, vars);
+            gh(s, ci::merge_target(s, dir, &expand), ci)
+        }
         _ => None,
     }
 }
@@ -575,26 +547,66 @@ fn truthy_str(v: Option<&Value>) -> Option<String> {
 }
 
 /// Razão do bloqueio ou `None`.
-pub fn avaliar(tool: &str, input: &Value, repo: &str, ci: &dyn Fn(&str) -> bool) -> Option<String> {
+pub fn avaliar(
+    tool: &str,
+    input: &Value,
+    repo: &str,
+    ci: &dyn Fn(&CiTarget) -> bool,
+) -> Option<String> {
+    evaluate_in(tool, input, repo, repo, ci).map(|b| b.reason)
+}
+
+fn bash_block(command: &str, cwd: &str, ci: &dyn Fn(&CiTarget) -> bool) -> Option<Block> {
+    let mut dir = Some(cwd.to_string());
+    let mut vars: HashMap<String, String> = HashMap::new();
+    for (seg, _) in segmentos_sep(command) {
+        if push_guard::is_cd(&seg) {
+            let current = dir.as_deref().unwrap_or("");
+            dir = push_guard::cd_dir(&seg, current, cwd, &vars);
+            continue;
+        }
+        if push_guard::record_assignments(&seg, &mut vars) {
+            continue;
+        }
+        if let Some(found) = segmento(&seg, dir.as_deref(), &vars, ci) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+pub fn evaluate_in(
+    tool: &str,
+    input: &Value,
+    repo: &str,
+    cwd: &str,
+    ci: &dyn Fn(&CiTarget) -> bool,
+) -> Option<Block> {
     if tool == "Bash" {
         let cmd = input.get("command").and_then(Value::as_str).unwrap_or("");
-        return segmentos(cmd).iter().find_map(|s| segmento(s, repo, ci));
+        return bash_block(cmd, cwd, ci);
     }
     let alvo = ["file_path", "notebook_path", "path"]
         .iter()
         .find_map(|k| truthy_str(input.get(k)))?;
     if e_segredo(&alvo) {
-        return Some(format!("{alvo}: segredos nunca passam pelo agente"));
+        return block(
+            "secret-file",
+            format!("{alvo}: segredos nunca passam pelo agente"),
+        );
     }
     if matches!(tool, "Write" | "Edit" | "MultiEdit" | "NotebookEdit") {
         if !dentro(&alvo, repo) {
-            return Some(format!("{alvo}: escrita fora do repo/worktree"));
+            return block(
+                "outside-repo",
+                format!("{alvo}: escrita fora do repo/worktree"),
+            );
         }
         if e_protegido(&alvo, repo) {
             let razao = std::env::var("KAIZEN_ALLOW_PROTECTED").unwrap_or_default();
             let razao = py_strip(&razao);
             if razao.is_empty() {
-                return Some(format!("{alvo} é ficheiro de contexto protegido: só com pedido explícito (KAIZEN_ALLOW_PROTECTED=<razão>)"));
+                return block("protected-file", format!("{alvo} é ficheiro de contexto protegido: só com pedido explícito (KAIZEN_ALLOW_PROTECTED=<razão>)"));
             }
             log(&format!("override {alvo}: {razao}"));
         }
@@ -690,20 +702,30 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
     if mode == shadow::Mode::Off {
         return (String::new(), String::new(), 0);
     }
-    let verdict = avaliar(tool, &input, &repo, &ci_verde);
+    let cwd = data
+        .get("cwd")
+        .and_then(Value::as_str)
+        .filter(|c| !c.is_empty())
+        .unwrap_or(&repo);
+    let verdict = evaluate_in(tool, &input, &repo, cwd, &ci::checks_green);
     let hit = rules::evaluate(tool, &input);
     if mode == shadow::Mode::Shadow {
         let rule = verdict
             .as_ref()
-            .map(|_| "existing-block".to_string())
+            .map(|b| format!("existing-block:{}", b.code))
             .or_else(|| hit.map(|h| h.rule));
         if let Some(rule) = rule {
             shadow::record(mode, tool, &rule, &input);
         }
         return (String::new(), String::new(), 0);
     }
-    if let Some(r) = verdict {
-        return (String::new(), format!("kf_guard: bloqueado — {r}\n"), 2);
+    if let Some(b) = verdict {
+        shadow::record(mode, tool, &format!("existing-block:{}", b.code), &input);
+        return (
+            String::new(),
+            format!("kf_guard: bloqueado — {}\n", b.reason),
+            2,
+        );
     }
     let Some(hit) = hit else {
         return (String::new(), String::new(), 0);

@@ -53,4 +53,21 @@ fn shadow_mode_logs_without_blocking_and_off_and_enforce_behave() {
     let (_, err, rc) = kf_guard::run(&[], &payload("cat .env"));
     assert_eq!(rc, 2);
     assert!(err.contains("bloqueado"));
+
+    std::env::set_var("KF_GUARD", "shadow");
+    let _ = kf_guard::run(&[], &payload("cd /tmp && git push --force-with-lease"));
+    let content = std::fs::read_to_string(&log).unwrap();
+    let rules: Vec<&str> = content
+        .lines()
+        .filter_map(|l| l.split(' ').nth(3))
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            "ssh",
+            "existing-block:read-secret",
+            "existing-block:read-secret",
+            "existing-block:force-push"
+        ]
+    );
 }
