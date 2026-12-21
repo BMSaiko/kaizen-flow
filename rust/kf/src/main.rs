@@ -116,6 +116,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("error-log") => {
+            let (out, err, rc) = kf_sp::error_log_cmd::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("log-resumo") => {
             let repo = std::env::current_dir().unwrap_or_default();
             let (out, err, rc) = kf_orq::log_summary::run(&args[1..], &repo);

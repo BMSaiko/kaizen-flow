@@ -50,6 +50,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-cobertura-diff", "sp", "Check coverage of the changed lines against a threshold", "kf sp-cobertura-diff --cobertura FILE --limiar PCT [--repo DIR]"),
     e("sp-organize", "sp", "Organize SP folders by project and state", "kf sp-organize [--project P] [--apply] [--root DIR]"),
     e("sp-escalao", "sp", "Classify an SP size and propose a split", "kf sp-escalao --ficheiros N --horas H [--risco baixo|medio|alto]"),
+    e("error-log", "vault", "Show or summarise the local script failure log", "kf error-log [--tail N] [--summary]"),
     e("log-resumo", "pr", "Summarise a CI log to the configured window", "kf log-resumo [--file PATH] [--lines N]"),
     e("sp-janela", "sp", "Measure SP window thresholds from handoff history", "kf sp-janela --medir [--handoffs DIR] [--repo DIR] [--gravar]"),
     e("sp-handoff", "loop", "Hand an SP over to a fresh session", "kf sp-handoff SLUG [--spawn]"),
