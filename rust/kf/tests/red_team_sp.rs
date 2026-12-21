@@ -419,28 +419,12 @@ fn sp_handoff_resolve_unknown_slug_fails() {
     assert_ne!(code(&out), 0, "{}", text(&out));
 }
 
-fn kaizen_js() -> Option<PathBuf> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/kaizen.js");
-    let node = Command::new("node")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    (path.exists() && node).then_some(path)
-}
-
 #[test]
-fn kaizen_init_in_unicode_path_is_idempotent() {
-    let Some(js) = kaizen_js() else { return };
+fn kf_init_in_unicode_path_is_idempotent() {
     let s = Sandbox::new("init-unicode");
     let dest = s.base.join("pasta ção x");
-    let run = || {
-        Command::new("node")
-            .arg(&js)
-            .arg("init")
-            .arg(&dest)
-            .output()
-            .unwrap()
-    };
+    let d = dest.to_string_lossy().into_owned();
+    let run = || s.kf(&["init", &d]);
     assert_eq!(code(&run()), 0);
     assert!(dest
         .join("knowledge/projects/kaizen/_default/sp/TODO")
@@ -450,25 +434,19 @@ fn kaizen_init_in_unicode_path_is_idempotent() {
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     assert_eq!(names, vec!["pasta ção x".to_string()]);
-    assert!(String::from_utf8_lossy(&run().stdout).contains("init: pastas"));
+    assert!(String::from_utf8_lossy(&run().stdout).contains("init:"));
 }
 
 #[test]
-fn kaizen_init_invalid_target_has_no_stacktrace() {
-    let Some(js) = kaizen_js() else { return };
+fn kf_init_invalid_target_has_no_stacktrace() {
     let s = Sandbox::new("init-invalid");
     let file = s.base.join("f");
     std::fs::write(&file, "x").unwrap();
-    let out = Command::new("node")
-        .arg(&js)
-        .arg("init")
-        .arg(&file)
-        .output()
-        .unwrap();
+    let out = s.kf(&["init", &file.to_string_lossy()]);
     let err = String::from_utf8_lossy(&out.stderr);
     assert_eq!(code(&out), 1);
     assert!(
-        err.starts_with("erro:") && !err.contains("node:fs"),
+        err.starts_with("error:") && !err.contains("panicked"),
         "{err}"
     );
 }

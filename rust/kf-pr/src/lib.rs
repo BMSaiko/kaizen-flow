@@ -188,11 +188,8 @@ pub(crate) fn base_de(saida: &str) -> (Option<String>, Vec<String>) {
 }
 
 fn audit_kaizen(repo: &str) -> Option<String> {
-    if !Path::new(repo).join("bin").join("kaizen.js").is_file() {
-        return None;
-    }
-    match Command::new("node")
-        .args(["bin/kaizen.js", "audit", "."])
+    match Command::new("kf")
+        .args(["privacy-audit", "."])
         .current_dir(repo)
         .output()
     {
@@ -526,7 +523,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     if let Some(h) = audit_kaizen(repo) {
         return sai(
-            format!("PR recusado: kaizen audit com hits, corrigir antes de abrir\n{h}\n"),
+            format!("PR recusado: privacy-audit com hits, corrigir antes de abrir\n{h}\n"),
             1,
         );
     }

@@ -1,9 +1,8 @@
 # Testes
 
-`npm test` corre tudo num só comando (`rust/kf-testrun`):
+`cargo test --manifest-path rust/Cargo.toml` corre os testes Rust; `kf testrun` (`rust/kf-testrun`) corre os dos projetos-alvo:
 
-1. JS: `node --test tests/*.test.js`
-2. Python: `python -m pytest -q tests core/scripts` (pytest tem de estar instalado; sem ele o comando falha com mensagem clara)
+1. Python: `python -m pytest -q tests core/scripts` (pytest tem de estar instalado; sem ele o comando falha com mensagem clara)
 
 Os testes usam `tmp_path`; nenhum escreve no repo (a cache de `sp-gates` é redirecionada em `test_sp_gates.py`).
 
@@ -49,23 +48,6 @@ Além da cobertura de linhas, o workflow mede a cobertura de casos: `docs/catalo
 - Para cobrir um caso: escrever o teste, trocar `por cobrir` pelo nome real em `docs/catalogo.json`, correr `kaizen catalog render` e `kaizen catalog --check`.
 - Linha de base (2026-11-16): EC 43/59 (0,73), UC 22/34 (0,65); rc 1 até os filhos do programa de retoma fecharem os casos em falta. Em 2026-11-19: UC 34/34 (1,0) com os testes e2e.
 
-## Testes e2e dos use cases
-
-`tests/e2e-use-cases.test.js` tem um teste por `UC-NNN` (nome estável `UC-NNN <objetivo>`, ligado em `docs/catalogo.json`) e um teste do fluxo normal (init → doctor → sp-new → sp-validate → sp-move → status). Cada teste corre o CLI real (`bin/kaizen.js` e os `sp-*` instalados) num sandbox de `tests/helpers/sandbox.js`:
-
-- tmpdir com espaço e acento no caminho, `git init` e `kaizen init` prontos;
-- `HOME`/`USERPROFILE` isolados e sem variáveis de painel (`HERDR_PANE_ID`, `WEZTERM_PANE`, `TMUX*`): nada toca na máquina nem abre painéis;
-- transcripts de fixture para `usage`/`report`; fila, handoff e painéis só em `--dry-run`;
-- retoma: UC-028 usa um processo real que segura o lock e é morto a meio (2.º processo recusado com EC-029) (`matar()`, multiplataforma).
-
-Correr só estes: `node --test tests/e2e-use-cases.test.js` (cerca de 15 s); um caso: `node --test --test-name-pattern "UC-015" tests/e2e-use-cases.test.js`.
-
-**Flake do sandbox no Windows** (runs 46193642379 e 46209576336, `not ok 67 - UC-020` + `EBUSY`): no Windows, um filho morto pelo `timeout` deixa a pasta do sandbox bloqueada uns segundos e o `rmSync` da limpeza falha com `EBUSY` — a limpeza subia por cima do `assert` e tapava a causa real (o filho ter estourado a verba). Não é defeito do produto: o UC-020 são 2 `git` e 163 ms medidos (`kf auditar`: 2 subprocessos), 822 ms com 8 `pytest` em paralelo; a verba é trava anti-bloqueio, não orçamento de desempenho, e o `node --test` em paralelo com `pytest -n auto` por cima é que esticou o arranque do filho. Tratado no harness desde `1689bba` (`tests/helpers/sandbox.js`, regressão em `tests/sandbox-harness.test.js`):
-
-- verba por chamada 60 s e teto do teste 3× para ser o `correr()` a falar primeiro e dizer o quê;
-- `correr()` e `lancarPy()` prefixam `out` com `TIMEOUT <ms> <cmd> <args>` (ou `MORTO <sinal>`) quando o filho não saiu por si — nunca fica só o `null`;
-- `limpar()` tenta 3× com `maxRetries: 10, retryDelay: 200` e só engole transitórios (`EBUSY`, `EPERM`, `ENOTEMPTY`, `EMFILE`, `ENFILE`), com aviso (o tmpdir é apagado à saída por `rust/kf-testrun`); qualquer outro erro — caminho, permissões — continua a aparecer.
-
 ## `kaizen quality` e branch protection
 
 `kaizen quality` (`core/scripts/kf_quality.py`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (com cobertura e limiares de `package.json`), protegidos e cobertura-diff; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. A matriz `test` (Windows/Linux/macOS, Node 18/22, Python 3.10/3.13) continua a correr só os testes.
@@ -96,9 +78,8 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobe
 ## Correr localmente
 
 ```
-npm test                          # JS + Python
-KAIZEN_COVERAGE=1 npm test        # com cobertura (pytest-cov instalado)
-node bin/kaizen.js audit .        # padrões proibidos
+cargo test --manifest-path rust/Cargo.toml   # testes Rust
+kf privacy-audit .                # padrões proibidos
 python -m pytest core/scripts/test_sp_gates.py -q   # só a fase de testes
 ```
 

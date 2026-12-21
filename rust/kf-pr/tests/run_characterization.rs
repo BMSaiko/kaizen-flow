@@ -29,8 +29,8 @@ impl Env {
             "echo \"$@\" >> \"$FAKE_LOG/gh.log\"; exit 0",
         );
         script(
-            &bin.join("node"),
-            "echo \"$@\" >> \"$FAKE_LOG/node.log\"; echo hit; exit \"${FAKE_NODE_RC:-0}\"",
+            &bin.join("kf"),
+            "echo \"$@\" >> \"$FAKE_LOG/kf.log\"; echo hit; exit \"${FAKE_KF_RC:-0}\"",
         );
         script(&bin.join("git"), "printf '%s' \"$FAKE_BRANCHES\"");
         Env { dir }
@@ -62,8 +62,7 @@ impl Env {
 
     fn kaizen_repo(&self) -> String {
         let repo = self.path("repo");
-        fs::create_dir_all(repo.join("bin")).unwrap();
-        fs::write(repo.join("bin/kaizen.js"), "").unwrap();
+        fs::create_dir_all(&repo).unwrap();
         repo.to_string_lossy().into_owned()
     }
 
@@ -75,7 +74,7 @@ impl Env {
 
 fn reset_log(env: &Env) {
     let _ = fs::remove_file(env.path("gh.log"));
-    let _ = fs::remove_file(env.path("node.log"));
+    let _ = fs::remove_file(env.path("kf.log"));
 }
 
 #[test]
@@ -111,22 +110,22 @@ fn pr_corpo_characterization() {
     let gh = env.log("gh.log");
     assert!(gh.starts_with("pr create --base main --title demo --body "));
     assert!(!gh.contains("Co-Authored-By"));
-    assert!(env.log("node.log").is_empty());
+    assert!(env.log("kf.log").trim().ends_with("privacy-audit ."));
 
     reset_log(&env);
     let repo = env.kaizen_repo();
-    std::env::set_var("FAKE_NODE_RC", "1");
+    std::env::set_var("FAKE_KF_RC", "1");
     let (_, err, rc) = env.run(
         env.sp("auto", "APROVADO", ""),
         &["--criar", "--base", "main", "--repo", &repo],
     );
     assert_eq!(rc, 1);
-    assert!(err.contains("audit"));
-    assert_eq!(env.log("node.log").trim(), "bin/kaizen.js audit .");
+    assert!(err.contains("privacy-audit"));
+    assert!(env.log("kf.log").trim().ends_with("privacy-audit ."));
     assert!(env.log("gh.log").is_empty());
 
     reset_log(&env);
-    std::env::set_var("FAKE_NODE_RC", "0");
+    std::env::set_var("FAKE_KF_RC", "0");
     let (_, _, rc) = env.run(
         env.sp("auto", "APROVADO", ""),
         &["--criar", "--base", "main", "--repo", &repo],

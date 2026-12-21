@@ -25,7 +25,7 @@ Wire a Rust command with `kf_errlog::wrap` (crate `kf-sp`); the Python wiring (`
 
 ## Error message format
 
-Every refusal or error of the `sp-*`/michi/kaizen scripts uses one format (module `rust/kf-sp/src/kf_errors.rs` (crate `kf-sp`), Node mirror `bin/commands/erros.js`), in European Portuguese, one line per part, with the edge-case code from [catalogo.json](catalogo.json) first:
+Every refusal or error of the `sp-*`/michi/kaizen scripts uses one format (module `rust/kf-sp/src/kf_errors.rs` (crate `kf-sp`)), in European Portuguese, one line per part, with the edge-case code from [catalogo.json](catalogo.json) first:
 
 ```
 EC-016 O quê: SP x em pausa até 2026-11-18T15:00:00

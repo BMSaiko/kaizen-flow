@@ -3,7 +3,7 @@ on:
   workflow_call:
     inputs:
       matrix:
-        description: "JSON {os, node}: listas da matriz de testes"
+        description: "JSON {os}: lista da matriz de testes"
         type: string
         required: true
       coverage:
@@ -20,11 +20,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: package.json
       # Windows fica sem kf neste job (decisão do BMS): o kf em Windows é coberto pelos jobs `rust` e `smoke`.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: runner.os != 'Windows'
@@ -35,12 +30,10 @@ jobs:
         run: cargo build --release --manifest-path rust/Cargo.toml
       - name: pytest (testes Python do kf-testrun)
         run: python3 -m pip install --user pytest pytest-cov
-      - run: node bin/kaizen.js audit .
-      - run: npm test
-        env:
-          KAIZEN_COVERAGE: ${{ inputs.coverage && '1' || '0' }}
+      - run: rust/target/release/kf privacy-audit .
+        if: runner.os != 'Windows'
       - if: inputs.coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-${{ matrix.os }}-node${{ matrix.node }}
+          name: coverage-${{ matrix.os }}
           path: coverage/

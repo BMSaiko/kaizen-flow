@@ -71,9 +71,9 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-025 | The terminal GUI socket recorded for handoff is dead | the most recent live socket is used | resume-orfaos | `rust/kf-vault/src/cmd/handoff_pane.rs::live_socket_dead_current_picks_most_recent_live` |
 | EC-026 | Multiplexer times out when listing panes | a warning, and the list is shown with liveness unknown | preflight-erros-ux | `rust/kf-orq/tests/term_ls.rs::backend_error_and_timeout_warn_and_still_list` |
 | EC-045 | `git` is not on PATH | the preflight reports EC-045 with what is missing and how to install it; rc 1 | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::missing_git_is_ec_045` |
-| EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kaizen doctor` reports them in one EC-047 message with rc 1 and proposes `kaizen doctor --fix`; nothing is overwritten | preflight-erros-ux | `tests/cli-hardening.test.js::doctor com peças em falta lista-as numa mensagem EC-047 e propõe --fix` |
+| EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kf doctor` reports them in one EC-047 message with rc 1 and proposes `kf doctor --fix`; nothing is overwritten | preflight-erros-ux | `rust/kf-install/src/doctor.rs::missing_install_is_ec047_and_fix_restores_without_overwriting` |
 | EC-050 | A named pane is gone (closed or machine restarted) while its name is still registered | the name is pruned on the next read and no longer resolves; reopening the same slug gets the same name back | testes-falha-90 | `rust/kf-sp/src/pane_names.rs::prune_dead_panes_and_sorted_file` |
-| EC-057 | `kaizen status` runs in a directory that never had `kaizen init`, or in a target with no git anywhere above it | EC-057 on stderr with rc 1 when the target has no kaizen install; rc 0 and the SP list when it does, `sp-list` reached with `--root` so a gitless target still lists its own SPs | preflight-erros-ux | `tests/e2e-use-cases.test.js::EC-057 kaizen status exige o kaizen instalado no alvo` |
+| EC-057 | `kf status` runs in a directory that never had `kf init`, or in a target with no git anywhere above it | EC-057 on stderr with rc 1 when the target has no kaizen install; rc 0 and the SP list when it does, `sp-list` reached with `--root` so a gitless target still lists its own SPs | preflight-erros-ux | `rust/kf-install/src/lib.rs::status_without_install_is_ec057` |
 
 ## Concurrency and corrupted state
 
@@ -97,7 +97,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
 | EC-033 | Story file with CRLF line endings is rewritten by a handoff | CRLF is preserved | testes-falha-90 | `rust/kf-orq/src/sp_progress.rs::progresso_write_keeps_crlf` |
-| EC-034 | Story file with CRLF line endings is approved | CRLF is preserved and approving twice changes nothing | testes-falha-90 | `tests/e2e-use-cases.test.js::EC-034 sp-aprovar preserva CRLF e é idempotente` |
+| EC-034 | Story file with CRLF line endings is approved | CRLF is preserved and approving twice changes nothing | testes-falha-90 | `rust/kf-sp/src/sp_approval.rs::write_fields_keeps_crlf_and_is_idempotent` |
 | EC-035 | Resume command sent to a pane with spaces in the path | the path reaches the pane intact | testes-falha-90 | `rust/kf-vault/src/cmd/sp_handoff.rs::send_tmux_order_clear_then_michi` |
 | EC-036 | Worktree path longer than 260 characters | a clear error naming the path, or long-path support, never a half-created worktree | testes-falha-90 | `rust/kf-sp/src/sp_preflight.rs::long_worktree_path_is_ec_036_without_creating_anything` |
 | EC-037 | Accented characters in a path or story title | files are read and written as UTF-8 without mangling | testes-falha-90 | `rust/kf-orq/src/sp_progress.rs::progresso_ec_037_accented_title_and_path_written_as_utf8` |

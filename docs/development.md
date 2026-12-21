@@ -3,7 +3,7 @@
 
 ## Setup
 
-Node >= 18 for the npm package (`npx kaizen-flow`); the Rust workspace lives in `rust/` (`cargo build --manifest-path rust/Cargo.toml`).
+The Rust workspace lives in `rust/` (`cargo build --manifest-path rust/Cargo.toml`).
 
 ## Test
 `cargo test`
