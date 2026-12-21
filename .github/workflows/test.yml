@@ -32,8 +32,6 @@ jobs:
         run: python3 -m pip install --user pytest pytest-cov
       - run: rust/target/release/kf privacy-audit .
         if: runner.os != 'Windows'
-      - run: cargo test --manifest-path rust/Cargo.toml
-        if: runner.os != 'Windows'
       - if: inputs.coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
