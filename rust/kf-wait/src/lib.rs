@@ -73,6 +73,21 @@ pub fn classify_checks(json: &str) -> State {
     }
 }
 
+pub fn pending_checks(json: &str) -> usize {
+    let Ok(Value::Array(items)) = serde_json::from_str::<Value>(json) else {
+        return 0;
+    };
+    items
+        .iter()
+        .filter(|i| {
+            !matches!(
+                i.get("bucket").and_then(Value::as_str).unwrap_or(""),
+                "pass" | "skipping" | "fail" | "cancel"
+            )
+        })
+        .count()
+}
+
 fn pid_alive(pid: u32) -> bool {
     Path::new("/proc").join(pid.to_string()).exists() && !pid_zombie(pid)
 }
@@ -88,14 +103,18 @@ fn pid_zombie(pid: u32) -> bool {
         .unwrap_or(false)
 }
 
-fn pr_state(repo: Option<&str>, number: &str) -> State {
+fn pr_state(repo: Option<&str>, number: &str, pending: &std::cell::Cell<usize>) -> State {
     let mut cmd = Command::new("gh");
     cmd.args(["pr", "checks", number, "--json", "bucket"]);
     if let Some(r) = repo {
         cmd.args(["--repo", r]);
     }
     match cmd.stderr(Stdio::null()).output() {
-        Ok(out) => classify_checks(&String::from_utf8_lossy(&out.stdout)),
+        Ok(out) => {
+            let text = String::from_utf8_lossy(&out.stdout);
+            pending.set(pending_checks(&text));
+            classify_checks(&text)
+        }
         Err(_) => State::Pending,
     }
 }
@@ -172,7 +191,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
     })
 }
 
-pub const USAGE: &str = "usage: kf wait <file|gone|pid|pr|cmd> <target> [--timeout S] [--interval S] [--repo R]\n  file <path>       until the path exists\n  gone <path>       until the path no longer exists\n  pid <pid>         until the process exits\n  pr <number>       until all PR checks finish (rc 1 if any fails)\n  cmd -- <argv...>  until the command exits 0\nrc: 0 met, 1 failed, 2 usage, 124 timeout";
+pub const USAGE: &str = "usage: kf wait <file|gone|pid|pr|cmd> <target> [--timeout S] [--interval S] [--repo R]\n  file <path>       until the path exists\n  gone <path>       until the path no longer exists\n  pid <pid>         until the process exits\n  pr <number>       until all PR checks finish (rc 1 if any fails, rc 124 with pending count on timeout)\n  cmd -- <argv...>  until the command exits 0\nrc: 0 met, 1 failed, 2 usage, 124 timeout";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = match parse(args) {
@@ -189,6 +208,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             RC_USAGE,
         )
     };
+    let pending = std::cell::Cell::new(0usize);
+    let mut detail = String::new();
     let outcome = match kind.as_str() {
         "file" | "gone" => {
             let [path] = target else {
@@ -222,9 +243,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             let [number] = target else {
                 return usage("pr needs exactly one number");
             };
-            poll(opts.timeout, opts.interval, || {
-                pr_state(opts.repo.as_deref(), number)
-            })
+            let outcome = poll(opts.timeout, opts.interval, || {
+                pr_state(opts.repo.as_deref(), number, &pending)
+            });
+            if outcome == Outcome::Timeout {
+                detail = format!(" (pending: {})", pending.get());
+            }
+            outcome
         }
         "cmd" => {
             if target.is_empty() {
@@ -237,7 +262,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let message = match outcome {
         Outcome::Met => format!("kf wait: {kind} met\n"),
         Outcome::Failed => format!("kf wait: {kind} failed\n"),
-        Outcome::Timeout => format!("kf wait: {kind} timed out\n"),
+        Outcome::Timeout => format!("kf wait: {kind} timed out{detail}\n"),
     };
     match outcome {
         Outcome::Met => (message, String::new(), RC_MET),
