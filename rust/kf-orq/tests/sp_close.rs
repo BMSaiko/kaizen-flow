@@ -1,6 +1,6 @@
 use kf_orq::sp_close::{
     avisos, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo, in_queue_at,
-    next_step, out_of_sync, reflect_pendentes, register_waiver, worktree_hint, Opts,
+    next_step, out_of_sync, reflect_pendentes, register_waiver, split_owned, worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -775,4 +775,66 @@ fn auto_evidence_refuses_without_proof() {
     assert!(run(&auto_text("auto"), MERGED, false).is_err());
     assert!(run("---\nslug: s\nmodo: auto\n---\nno pr\n", MERGED, true).is_err());
     assert!(!kf_sp::sp_journal::paths(&dir, "s").1.exists());
+}
+
+#[test]
+fn split_owned_separates_unrelated_changes() {
+    let all = || -> Vec<String> {
+        [
+            "docs/a.md",
+            "docs/a.md.bak",
+            "notes/my-sp.md",
+            "x/theme.css",
+        ]
+        .map(String::from)
+        .to_vec()
+    };
+    let (own, foreign) = split_owned(all(), "my-sp", "Editei `docs/a.md`.", false);
+    assert_eq!(own, ["docs/a.md", "notes/my-sp.md"]);
+    assert_eq!(foreign, ["docs/a.md.bak", "x/theme.css"]);
+    let (own, _) = split_owned(all(), "my-sp", "Editei docs/a.md.", false);
+    assert_eq!(own, ["docs/a.md", "notes/my-sp.md"]);
+    let (own, foreign) = split_owned(all(), "my-sp", "", true);
+    assert_eq!((own.len(), foreign.len()), (4, 0));
+}
+
+fn commit_file(dir: &Path) -> Option<String> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .find(|e| e.file_name().to_string_lossy().starts_with("COMMIT_"))
+        .map(|e| std::fs::read_to_string(e.path()).unwrap())
+}
+
+#[test]
+fn close_stages_only_files_of_the_sp() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    for (name, cited) in [("stage-own", true), ("stage-none", false)] {
+        let d = tmp(name);
+        let repo = d.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q"]);
+        std::fs::write(repo.join("mine.md"), "x").unwrap();
+        std::fs::write(repo.join("theme.css"), "x").unwrap();
+        let body = if cited {
+            format!("Ficheiro `mine.md`.\n\n{PROOF}")
+        } else {
+            PROOF.to_string()
+        };
+        make_sp(&d, "Doing", "stage-sp", "true", "", &body);
+        let mut o = opts(&repo, None);
+        o.commit = true;
+        let (rc, lines) = close(&d, "stage-sp", &o).unwrap();
+        assert_eq!(rc, 0, "{}", joined(&lines));
+        let file = commit_file(&repo);
+        if cited {
+            let text = file.unwrap();
+            assert!(text.contains("git add mine.md"), "{text}");
+            assert!(!text.contains("git add theme.css"), "{text}");
+            assert!(text.contains("- theme.css"), "{text}");
+        } else {
+            assert!(file.is_none());
+            assert!(joined(&lines).contains("nada do SP para stage"));
+        }
+    }
 }

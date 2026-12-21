@@ -287,13 +287,94 @@ fn shlex(cmd: &str) -> Option<Vec<String>> {
     Some(toks)
 }
 
+fn heredoc_tag(chars: &[char], start: usize) -> Option<(String, usize)> {
+    if chars.get(start + 1) != Some(&'<') {
+        return None;
+    }
+    let mut j = start + 2;
+    while matches!(chars.get(j), Some('-' | ' ' | '\t')) {
+        j += 1;
+    }
+    let quote = chars
+        .get(j)
+        .copied()
+        .filter(|c| matches!(c, '\'' | '"' | '\\'));
+    if quote.is_some() {
+        j += 1;
+    }
+    let from = j;
+    while chars
+        .get(j)
+        .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
+    {
+        j += 1;
+    }
+    if j == from {
+        return None;
+    }
+    let tag = chars[from..j].iter().collect();
+    if quote.is_some() && chars.get(j).copied() == quote {
+        j += 1;
+    }
+    Some((tag, j))
+}
+
+fn skip_heredocs(chars: &[char], mut i: usize, tags: &mut Vec<String>) -> usize {
+    for tag in tags.drain(..) {
+        let mut j = i;
+        while j < chars.len() {
+            let end = (j..chars.len())
+                .find(|&k| chars[k] == '\n')
+                .unwrap_or(chars.len());
+            let line: String = chars[j..end].iter().collect();
+            j = (end + 1).min(chars.len());
+            if line.trim() == tag {
+                i = j;
+                break;
+            }
+        }
+    }
+    i
+}
+
 fn spaced(cmd: &str) -> String {
     let mut out = String::with_capacity(cmd.len() + 8);
     let mut quote: Option<char> = None;
     let chars: Vec<char> = cmd.chars().collect();
+    let mut heredocs: Vec<String> = Vec::new();
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
+        if quote.is_none() {
+            if c == '\n' {
+                out.push_str(" ; ");
+                i = skip_heredocs(&chars, i + 1, &mut heredocs);
+                continue;
+            }
+            if c == '\\' && chars.get(i + 1) == Some(&'\n') {
+                i += 2;
+                continue;
+            }
+            if c == '#' && (i == 0 || chars[i - 1].is_whitespace() || chars[i - 1] == ';') {
+                while i < chars.len() && chars[i] != '\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            if c == '<' {
+                if chars.get(i + 1) == Some(&'<') && chars.get(i + 2) == Some(&'<') {
+                    out.push_str("<<<");
+                    i += 3;
+                    continue;
+                }
+                if let Some((tag, next)) = heredoc_tag(&chars, i) {
+                    heredocs.push(tag);
+                    out.push(' ');
+                    i = next;
+                    continue;
+                }
+            }
+        }
         match quote {
             Some(q) => {
                 if c == q {
