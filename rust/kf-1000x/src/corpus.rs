@@ -2,6 +2,9 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static SANDBOX_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Deserialize, Debug, Clone)]
 pub(crate) struct Case {
@@ -31,7 +34,11 @@ pub(crate) fn load_spec(path: &str) -> Result<Vec<Case>, String> {
 }
 
 pub(crate) fn execute(bin: &str, cases: &[Case]) -> Result<Vec<Record>, String> {
-    let sandbox = std::env::temp_dir().join(format!("kf-corpus-{}", std::process::id()));
+    let sandbox = std::env::temp_dir().join(format!(
+        "kf-corpus-{}-{}",
+        std::process::id(),
+        SANDBOX_SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
     let sp_root = sandbox.join("sps");
     let cache = sandbox.join("cache");
     fs::create_dir_all(&sp_root).map_err(|e| format!("{}: {e}", sp_root.display()))?;
