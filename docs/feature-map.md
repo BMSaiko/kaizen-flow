@@ -13,7 +13,7 @@
 | kf-ds | wip | `rust/kf-ds` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-engine | wip | `rust/kf-engine` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-git | wip | `rust/kf-git` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
-| kf-guard | wip | `rust/kf-guard` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-guard | wip | `rust/kf-guard` | - | `rust/kf-guard/src/repo_guard.rs`, `rust/kf/tests/state_change_guard.rs`, `tests/hooks` | - | - | kaizen-flow-validacoes-no-kf-2026-12-20 |
 | kf-ligados | wip | `rust/kf-ligados` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-link | wip | `rust/kf-link` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-michi | wip | `rust/kf-michi` | - | - | - | - | - |
