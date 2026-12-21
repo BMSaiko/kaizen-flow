@@ -1,4 +1,4 @@
-use kf_sp::phases::{missing, order_error, required_for, run, CANONICAL};
+use kf_sp::phases::{escalao_de_texto, missing, order_error, required_for, run, CANONICAL};
 use kf_sp::sp_journal::{begin, finish, paths, reverted, skip};
 use std::path::Path;
 
@@ -29,6 +29,56 @@ fn skip_all_before(d: &Tmp, slug: &str, fase: &str) {
             skip(d, slug, p, p, "teste").unwrap();
         }
     }
+}
+
+#[test]
+fn escalao_pequena_exige_conjunto_reduzido() {
+    let req = required_for("pequena");
+    assert!(!req.contains(&"entender"));
+    assert!(!req.contains(&"plano"));
+    assert!(req.contains(&"fazer"));
+    assert!(req.contains(&"verificar"));
+    assert!(req.contains(&"ship"));
+    assert_eq!(req.len(), CANONICAL.len() - 2);
+}
+
+#[test]
+fn escalao_grande_ou_desconhecido_exige_sequencia_completa() {
+    for tier in ["grande", "desconhecido", ""] {
+        assert_eq!(required_for(tier), CANONICAL, "escalão {tier}");
+    }
+}
+
+#[test]
+fn missing_lista_fases_sem_fim_nem_skip() {
+    let d = tmp("missing");
+    begin(&d, "s", "entender", "p1", true).unwrap();
+    finish(&d, "s", "entender", "p1").unwrap();
+    skip(&d, "s", "plano", "p1", "teste").unwrap();
+    let falta = missing(&d, "s", "grande");
+    assert_eq!(falta[0], "fazer");
+    assert!(!falta.contains(&"entender".to_string()));
+    assert!(!falta.contains(&"plano".to_string()));
+    assert_eq!(falta.len(), CANONICAL.len() - 2);
+}
+
+#[test]
+fn missing_sem_journal_devolve_tudo() {
+    let d = tmp("sem-journal");
+    assert_eq!(missing(&d, "s", "grande"), CANONICAL);
+    assert_eq!(missing(&d, "s", "media"), required_for("media"));
+    assert_eq!(missing(&d, "s", "pequena"), required_for("pequena"));
+}
+
+#[test]
+fn missing_pequena_ignora_entender_e_plano() {
+    let d = tmp("missing-pequena");
+    skip(&d, "s", "fazer", "p1", "teste").unwrap();
+    let falta = missing(&d, "s", "pequena");
+    assert!(!falta.contains(&"entender".to_string()));
+    assert!(!falta.contains(&"plano".to_string()));
+    assert!(falta.contains(&"verificar".to_string()));
+    assert_eq!(falta.len(), CANONICAL.len() - 3);
 }
 
 #[test]
@@ -377,6 +427,19 @@ fn skip_recusa_fase_nao_canonica() {
     assert_ne!(rc, 0);
     assert!(err.contains("gril") || err.contains("canónica"), "{err}");
     assert!(!paths(&d, "s").1.exists());
+}
+
+#[test]
+fn escalao_de_texto_ignora_aspas_maiusculas_e_indentacao() {
+    let tier = |line: &str| escalao_de_texto(&format!("---\n{line}\n---\n"));
+    assert_eq!(tier("michi_modelo: \"simples\""), "pequena");
+    assert_eq!(tier("michi_modelo: 'Simples'"), "pequena");
+    assert_eq!(tier("michi_modelo: SIMPLES"), "pequena");
+    assert_eq!(tier("  michi_modelo: simples"), "pequena");
+    assert_eq!(tier("escalao: \"media\""), "media");
+    assert_eq!(tier("escalao: 'Media'"), "media");
+    assert_eq!(tier("escalao: MEDIA"), "media");
+    assert_eq!(tier("  escalao: media"), "media");
 }
 
 #[test]
