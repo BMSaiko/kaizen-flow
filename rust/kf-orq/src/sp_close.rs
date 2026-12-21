@@ -689,7 +689,9 @@ pub fn auto_evidence(
     let mut lines = Vec::new();
     for phase in missing {
         kf_sp::sp_journal::evidence(root, slug, phase, "gh pr checks", 0, &url)?;
-        lines.push(format!("fase {phase}: auto-evidencia (PR fundido, CI verde, {url})"));
+        lines.push(format!(
+            "fase {phase}: auto-evidencia (PR fundido, CI verde, {url})"
+        ));
     }
     Ok(lines)
 }

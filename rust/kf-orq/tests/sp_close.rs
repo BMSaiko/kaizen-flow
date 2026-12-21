@@ -744,7 +744,9 @@ fn auto_evidence_accepts_merged_green_pr_and_records_phases() {
     .unwrap();
     assert_eq!(lines.len(), 2);
     let journal = std::fs::read_to_string(kf_sp::sp_journal::paths(&dir, "s").1).unwrap();
-    assert!(journal.contains("auto-evidencia: cmd=gh pr checks rc=0 ref=https://github.com/o/r/pull/7"));
+    assert!(
+        journal.contains("auto-evidencia: cmd=gh pr checks rc=0 ref=https://github.com/o/r/pull/7")
+    );
     assert_eq!(journal.lines().count(), 2);
 }
 
@@ -759,7 +761,13 @@ fn auto_evidence_refuses_without_proof() {
             text,
             &missing,
             move |_| Ok(view.to_string()),
-            move |_| if ci { Ok(()) } else { Err("ci red".to_string()) },
+            move |_| {
+                if ci {
+                    Ok(())
+                } else {
+                    Err("ci red".to_string())
+                }
+            },
         )
     };
     assert!(run(&auto_text("manual"), MERGED, true).is_err());

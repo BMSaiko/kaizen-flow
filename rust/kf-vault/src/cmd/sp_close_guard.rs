@@ -88,7 +88,10 @@ mod tests {
 
     #[test]
     fn auto_evidence_is_not_a_waiver() {
-        assert_eq!(decide("kf sp-fechar no-such-slug-zzz --auto-evidencia"), None);
+        assert_eq!(
+            decide("kf sp-fechar no-such-slug-zzz --auto-evidencia"),
+            None
+        );
     }
 
     #[test]

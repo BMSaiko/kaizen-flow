@@ -437,7 +437,9 @@ pub fn evidence(
         return Err("evidência exige --cmd e --ref não vazios".to_string());
     }
     if rc != 0 {
-        return Err(format!("evidência recusada: rc={rc} (só rc=0 prova a fase)"));
+        return Err(format!(
+            "evidência recusada: rc={rc} (só rc=0 prova a fase)"
+        ));
     }
     let motivo = format!("auto-evidencia: cmd={command} rc={rc} ref={reference}");
     append(root, slug, &phase, &phase, "fim", true, Some(&motivo))?;
@@ -1457,13 +1459,58 @@ mod tests {
             a.extend_from_slice(extra);
             call(&a)
         };
-        assert_eq!(run(&["--fase", "gates", "--cmd", "kf gate --full", "--rc", "0", "--ref", "pr#1"]).2, 0);
-        assert_eq!(run(&["--fase", "gates", "--cmd", "kf gate --full", "--rc", "1", "--ref", "pr#1"]).2, 1);
-        assert_eq!(run(&["--fase", "gates", "--cmd", "kf gate --full", "--rc", "0", "--ref", " "]).2, 1);
-        assert_eq!(run(&["--fase", "nope", "--cmd", "x", "--rc", "0", "--ref", "r"]).2, 1);
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "0",
+                "--ref",
+                "pr#1"
+            ])
+            .2,
+            0
+        );
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "1",
+                "--ref",
+                "pr#1"
+            ])
+            .2,
+            1
+        );
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "0",
+                "--ref",
+                " "
+            ])
+            .2,
+            1
+        );
+        assert_eq!(
+            run(&["--fase", "nope", "--cmd", "x", "--rc", "0", "--ref", "r"]).2,
+            1
+        );
         assert_eq!(run(&["--fase", "gates"]).2, 2);
         let text = std::fs::read_to_string(paths(&d, "s").1).unwrap();
-        assert!(text.contains("auto-evidencia: cmd=kf gate --full rc=0 ref=pr#1"), "{text}");
+        assert!(
+            text.contains("auto-evidencia: cmd=kf gate --full rc=0 ref=pr#1"),
+            "{text}"
+        );
         assert_eq!(text.lines().count(), 1);
     }
 

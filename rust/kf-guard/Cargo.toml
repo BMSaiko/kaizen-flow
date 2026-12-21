@@ -8,6 +8,7 @@ license.workspace = true
 kf-config = { path = "../kf-config" }
 kf-core = { version = "0.4.0", path = "../kf-core" }
 kf-sp = { path = "../kf-sp" }
+kf-ligados = { path = "../kf-ligados" }
 glob = "0.3"
 regex = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }

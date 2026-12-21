@@ -72,6 +72,17 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             1,
         );
     }
+    let mirror = crate::mirror::skills_mirror_diff(std::path::Path::new(&info.toplevel));
+    if !mirror.is_empty() {
+        return (
+            String::new(),
+            format!(
+                "gate: espelho core/skills -> .claude/skills diverge: {} (kf link --apply)\n",
+                mirror.join(", ")
+            ),
+            1,
+        );
+    }
     let mut commands = gate_commands(&info.toplevel);
     if let Some(cmd) = docs_check_cmd(&info.toplevel) {
         commands.push(cmd);

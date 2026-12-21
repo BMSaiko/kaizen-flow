@@ -1,5 +1,6 @@
 use kf_wait::{
-    classify_checks, pending_checks, poll, run, Outcome, State, RC_FAILED, RC_MET, RC_TIMEOUT, RC_USAGE,
+    classify_checks, pending_checks, poll, run, Outcome, State, RC_FAILED, RC_MET, RC_TIMEOUT,
+    RC_USAGE,
 };
 use std::time::Duration;
 
@@ -189,7 +190,9 @@ fn checks_classification() {
 #[test]
 fn pending_checks_counts_only_unfinished() {
     assert_eq!(
-        pending_checks(r#"[{"bucket":"pass"},{"bucket":"pending"},{"bucket":"pending"},{"bucket":"fail"}]"#),
+        pending_checks(
+            r#"[{"bucket":"pass"},{"bucket":"pending"},{"bucket":"pending"},{"bucket":"fail"}]"#
+        ),
         2
     );
     assert_eq!(pending_checks("[]"), 0);
