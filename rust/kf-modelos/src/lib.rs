@@ -343,6 +343,78 @@ pub fn resolve(data: &Value, modelo: &str) -> (String, Option<String>) {
     )
 }
 
+/// Papel -> comando de arranque por harness, seguindo a cadeia (model + fallback);
+/// sem config, sem papel ou sem entrada no mapa -> `sessao` com aviso (rc 0).
+pub fn resolve_papel(
+    data: Option<&Value>,
+    papel: &str,
+    harness: Option<&str>,
+) -> Res<(String, Option<String>)> {
+    let Some(data) = data else {
+        return Ok((
+            "sessao".into(),
+            Some(format!(
+                "aviso: papel '{papel}' sem modelos.json; a usar o modelo da sessao"
+            )),
+        ));
+    };
+    let p = match papeis(data).get(papel).filter(|p| p.is_object()) {
+        Some(p) => p,
+        None => {
+            return Ok((
+                "sessao".into(),
+                Some(format!(
+                    "aviso: papel '{papel}' desconhecido; a usar o modelo da sessao"
+                )),
+            ))
+        }
+    };
+    let mut cadeia = vec![str_de(p.get("model")).unwrap_or("")];
+    cadeia.extend(lista(p.get("fallback")));
+    let modelos = data.get("modelos").and_then(Value::as_object);
+    for m in cadeia.iter().filter(|m| !m.is_empty()) {
+        let Some(entry) = modelos
+            .and_then(|mm| mm.get(&**m))
+            .filter(|e| e.is_object())
+        else {
+            continue;
+        };
+        let eh = str_de(entry.get("harness"));
+        if let Some(h) = harness {
+            if eh != Some(h) {
+                continue;
+            }
+        }
+        let model: &str = str_de(entry.get("model")).unwrap_or(m);
+        let cmd = match eh {
+            Some("claude") => {
+                let effort = str_de(p.get("effort")).unwrap_or("low");
+                format!("claude --model {model} --effort {effort}")
+            }
+            Some("pi") => {
+                let provider = str_de(entry.get("provider")).unwrap_or("");
+                let model = if provider == "basalt" {
+                    local_alias(data, model)
+                } else {
+                    model.to_string()
+                };
+                format!("pi --provider {provider} --model {model}")
+            }
+            _ => continue,
+        };
+        return Ok((cmd, None));
+    }
+    let motivo = match harness {
+        Some(h) => format!(
+            "aviso: papel '{papel}' sem modelo para o harness '{h}'; a usar o modelo da sessao"
+        ),
+        None => format!(
+            "aviso: papel '{papel}' sem entrada no mapa de modelos; a usar o modelo da sessao"
+        ),
+    };
+    Ok(("sessao".into(), Some(motivo)))
+}
+
 fn eol_de(raw: &[u8]) -> &'static [u8] {
     if raw.windows(2).any(|w| w == b"\r\n") {
         b"\r\n"
@@ -1161,6 +1233,17 @@ fn cli_resolve_model(data: &Value, rest: &[String]) -> Res<(String, String, i32)
     Ok((out, err, 0))
 }
 
+fn cli_resolve(data: &Value, rest: &[String]) -> Res<(String, String, i32)> {
+    let papel = posicao(rest, 0).ok_or("falta o argumento: papel".to_string())?;
+    let harness = opcao_valor(rest, "--harness");
+    let (cmd, aviso) = resolve_papel(Some(data), papel, harness)?;
+    let mut err = String::new();
+    if let Some(a) = aviso {
+        err.push_str(&format!("{a}\n"));
+    }
+    Ok((format!("{cmd}\n"), err, 0))
+}
+
 fn cli_set(_data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
     let effort = opcao_valor(rest, "--effort");
     let sem_effort: Vec<String> = rest
@@ -1362,7 +1445,16 @@ fn run_cli(args: &[String]) -> (String, String, i32) {
     });
     let data = match load(&cfg) {
         Ok(d) => d,
-        Err(e) => return (String::new(), format!("{e}\n"), 2),
+        Err(e) => {
+            if cmd == "resolve" {
+                return (
+                    "sessao\n".into(),
+                    format!("aviso: {e}; a usar o modelo da sessao\n"),
+                    0,
+                );
+            }
+            return (String::new(), format!("{e}\n"), 2);
+        }
     };
     let mut avisos_err = String::new();
     for a in notice_ids(&data) {
@@ -1375,6 +1467,7 @@ fn run_cli(args: &[String]) -> (String, String, i32) {
         "michi" => cli_michi(&data, rest),
         "args" => cli_args_cmd(&data, rest),
         "resolve-model" => cli_resolve_model(&data, rest),
+        "resolve" => cli_resolve(&data, rest),
         "set" => cli_set(&data, &cfg, rest),
         "sync" => cli_sync(&cfg, rest),
         "local" => cli_local(&data, &cfg, rest),
@@ -1392,7 +1485,7 @@ mod tests {
 
     fn fixtures() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../core/scripts/fixtures/bibliotecas/modelos")
+            .join("../../core/scripts/fixtures/bibliotecas/modelos") // auditar: ok fixtures partilhadas vivem em core/scripts, fora do crate
     }
 
     fn copiar(origem: &Path, destino: &Path) {
@@ -1704,5 +1797,325 @@ mod tests {
             .as_str()
             .unwrap()
             .starts_with("papel desconhecido: nada"));
+    }
+
+    fn cfg_neutro() -> Value {
+        json!({
+          "papeis": {
+            "michi-exec": {"model": "m1", "effort": "low", "fallback": ["m2"]},
+            "revisor": {"model": "r1"}
+          },
+          "modelos": {
+            "m2": {"harness": "claude", "model": "claude-x-5-5", "effort": "low"},
+            "r1": {"harness": "pi", "provider": "basalt", "model": "kf-medio"}
+          },
+          "locais": {"ativo": "k", "perfis": {"k": {"kf-medio": "alias-medio"}}}
+        })
+    }
+
+    #[test]
+    fn resolve_papel_cadeia_e_harness() {
+        let d = cfg_neutro();
+        let (cmd, av) = resolve_papel(Some(&d), "michi-exec", Some("claude")).unwrap();
+        assert_eq!(cmd, "claude --model claude-x-5-5 --effort low");
+        assert!(av.is_none());
+        let (cmd, _) = resolve_papel(Some(&d), "michi-exec", None).unwrap();
+        assert_eq!(cmd, "claude --model claude-x-5-5 --effort low");
+    }
+
+    #[test]
+    fn resolve_papel_pi_com_alias_local() {
+        let d = cfg_neutro();
+        let (cmd, av) = resolve_papel(Some(&d), "revisor", Some("pi")).unwrap();
+        assert_eq!(cmd, "pi --provider basalt --model alias-medio");
+        assert!(av.is_none());
+    }
+
+    #[test]
+    fn resolve_papel_sem_mapa_devolve_sessao() {
+        let d = cfg_neutro();
+        let (cmd, av) = resolve_papel(Some(&d), "michi-exec", Some("pi")).unwrap();
+        assert_eq!(cmd, "sessao");
+        assert!(av.unwrap().contains("harness 'pi'"));
+        let (cmd, av) = resolve_papel(None, "michi-exec", None).unwrap();
+        assert_eq!(cmd, "sessao");
+        assert!(av.is_some());
+        let (cmd, av) = resolve_papel(Some(&d), "desconhecido", None).unwrap();
+        assert_eq!(cmd, "sessao");
+        assert!(av.unwrap().contains("desconhecido"));
+    }
+
+    #[test]
+    fn resolve_cli_sem_config_devolve_sessao_rc0() {
+        let d = tmp("resolve-cli");
+        std::fs::create_dir_all(&d).unwrap();
+        let cfg = d.join("vazio.json");
+        let (out, err, rc) = run(&[
+            "resolve".into(),
+            "michi-exec".into(),
+            "--config".into(),
+            cfg.display().to_string(),
+        ]);
+        assert_eq!(rc, 0);
+        assert_eq!(out.trim(), "sessao");
+        assert!(err.contains("aviso"));
+    }
+
+    #[test]
+    fn resolve_cli_com_config_imprime_comando() {
+        let d = tmp("resolve-cli-ok");
+        std::fs::create_dir_all(&d).unwrap();
+        let cfg = d.join("c.json");
+        std::fs::write(&cfg, cfg_neutro().to_string()).unwrap();
+        let (out, err, rc) = run(&[
+            "resolve".into(),
+            "revisor".into(),
+            "--harness".into(),
+            "pi".into(),
+            "--config".into(),
+            cfg.display().to_string(),
+        ]);
+        assert_eq!(rc, 0);
+        assert_eq!(out.trim(), "pi --provider basalt --model alias-medio");
+        assert!(err.is_empty());
+    }
+
+    /// Fim do token de comentário/string que começa em `i` (bytes); `None` se não começa token.
+    fn token_em(b: &[u8], i: usize) -> Option<usize> {
+        let n = b.len();
+        if i + 1 < n && b[i] == b'/' && b[i + 1] == b'/' {
+            let mut j = i;
+            while j < n && b[j] != b'\n' {
+                j += 1;
+            }
+            return Some(j);
+        }
+        if i + 1 < n && b[i] == b'/' && b[i + 1] == b'*' {
+            let mut j = i + 2;
+            while j + 1 < n && !(b[j] == b'*' && b[j + 1] == b'/') {
+                j += 1;
+            }
+            return Some((j + 2).min(n));
+        }
+        if b[i] == b'r' && i + 1 < n && (b[i + 1] == b'"' || b[i + 1] == b'#') {
+            let mut h = i + 1;
+            while h < n && b[h] == b'#' {
+                h += 1;
+            }
+            let hashes = h - i - 1;
+            let mut j = h + 1;
+            while j < n {
+                if b[j] == b'"' {
+                    let mut k = j + 1;
+                    let mut c = 0;
+                    while k < n && b[k] == b'#' {
+                        c += 1;
+                        k += 1;
+                    }
+                    if c == hashes {
+                        return Some(k);
+                    }
+                }
+                j += 1;
+            }
+            return Some(n);
+        }
+        if b[i] == b'"' {
+            let mut j = i + 1;
+            while j < n {
+                if b[j] == b'\\' {
+                    j += 2;
+                    continue;
+                }
+                if b[j] == b'"' {
+                    return Some(j + 1);
+                }
+                j += 1;
+            }
+            return Some(n);
+        }
+        if b[i] == b'\'' {
+            if i + 2 < n && b[i + 1] == b'\\' && b[i + 2] == b'\'' {
+                return Some(i + 3);
+            }
+            if i + 2 < n && b[i + 2] == b'\'' {
+                return Some(i + 3);
+            }
+            if i + 1 < n && b[i + 1] == b'\'' {
+                return Some(i + 2);
+            }
+            return None;
+        }
+        None
+    }
+
+    /// O código sem os blocos `#[cfg(test)]` (strings e comentários preservados).
+    fn sem_blocos_de_teste(src: &str) -> String {
+        let b = src.as_bytes();
+        let n = b.len();
+        let mut out = String::with_capacity(n);
+        let mut i = 0;
+        while i < n {
+            if src[i..].starts_with("#[cfg(test)]") {
+                let mut j = i + 11;
+                while j < n && b[j] != b'{' {
+                    j = token_em(b, j).unwrap_or(j + 1);
+                }
+                if j >= n {
+                    break;
+                }
+                let mut depth = 0usize;
+                let mut k = j;
+                while k < n {
+                    let c = b[k];
+                    if c == b'{' {
+                        depth += 1;
+                        k += 1;
+                        continue;
+                    }
+                    if c == b'}' {
+                        depth -= 1;
+                        k += 1;
+                        if depth == 0 {
+                            break;
+                        }
+                        continue;
+                    }
+                    k = token_em(b, k).unwrap_or(k + 1);
+                }
+                i = k;
+                continue;
+            }
+            match token_em(b, i) {
+                Some(fim) => {
+                    out.push_str(&src[i..fim]);
+                    i = fim;
+                }
+                None => {
+                    let c = src[i..].chars().next().unwrap();
+                    out.push(c);
+                    i += c.len_utf8();
+                }
+            }
+        }
+        out
+    }
+
+    /// Tokens `claude-<nome>-<n>` (ao menos um hífen e a terminar em dígito) com o número da linha.
+    fn ids_claude_em(code: &str) -> Vec<(usize, String)> {
+        let b = code.as_bytes();
+        let n = b.len();
+        let mut out = vec![];
+        let mut i = 0;
+        while i + 7 <= n {
+            if !code.is_char_boundary(i) {
+                i += 1;
+                continue;
+            }
+            if &b[i..i + 7] != b"claude-" {
+                i += 1;
+                continue;
+            }
+            let mut j = i + 7;
+            while j < n && (b[j].is_ascii_lowercase() || b[j].is_ascii_digit() || b[j] == b'-') {
+                j += 1;
+            }
+            let corpo = &code[i + 7..j];
+            if !corpo.is_empty()
+                && corpo.contains('-')
+                && corpo.chars().last().is_some_and(|c| c.is_ascii_digit())
+            {
+                let linha = 1 + code[..i].matches('\n').count();
+                out.push((linha, code[i..j].to_string()));
+            }
+            i = j.max(i + 1);
+        }
+        out
+    }
+
+    /// Ids concretos (chaves do mapa `modelos` e `model`/`fallback` dos papéis) das fixtures.
+    fn ids_dos_fixtures() -> Vec<String> {
+        let mut ids = vec![];
+        for e in std::fs::read_dir(fixtures()).unwrap() {
+            let p = e.unwrap().path().join(".claude").join("modelos.json");
+            let Ok(raw) = std::fs::read_to_string(&p) else {
+                continue;
+            };
+            let Ok(d) = serde_json::from_str::<Value>(&raw) else {
+                continue;
+            };
+            if let Some(ps) = d.get("papeis").and_then(Value::as_object) {
+                for v in ps.values() {
+                    if let Some(m) = v.get("model").and_then(Value::as_str) {
+                        ids.push(m.to_string());
+                    }
+                    if let Some(fb) = v.get("fallback").and_then(Value::as_array) {
+                        ids.extend(fb.iter().filter_map(Value::as_str).map(str::to_string));
+                    }
+                }
+            }
+            if let Some(mm) = d.get("modelos").and_then(Value::as_object) {
+                for (k, v) in mm {
+                    ids.push(k.clone());
+                    if let Some(m) = v.get("model").and_then(Value::as_str) {
+                        ids.push(m.to_string());
+                    }
+                }
+            }
+        }
+        ids.sort();
+        ids.dedup();
+        ids
+    }
+
+    #[test]
+    fn ids_de_modelo_vivem_som_em_testes_e_config() {
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let proibidos = ids_dos_fixtures();
+        let mut violacoes: Vec<String> = vec![];
+        let mut crates: Vec<PathBuf> = std::fs::read_dir(&raiz)
+            .unwrap()
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.join("src").is_dir())
+            .collect();
+        crates.sort();
+        fn recolher(dir: &Path, out: &mut Vec<PathBuf>) {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for e in entries.filter_map(|e| e.ok()) {
+                let p = e.path();
+                if p.is_dir() {
+                    recolher(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        for c in crates {
+            let mut ficheiros: Vec<PathBuf> = vec![];
+            recolher(&c.join("src"), &mut ficheiros);
+            ficheiros.sort();
+            for f in ficheiros {
+                let Ok(raw) = std::fs::read_to_string(&f) else {
+                    continue;
+                };
+                let code = sem_blocos_de_teste(&raw);
+                for (linha, id) in ids_claude_em(&code) {
+                    violacoes.push(format!("{}:{}: {id}", f.display(), linha));
+                }
+                for p in proibidos.iter().filter(|p| !p.starts_with("claude-")) {
+                    for (linha, _) in code.match_indices(p.as_str()) {
+                        let linha = 1 + code[..linha].matches('\n').count();
+                        violacoes.push(format!("{}:{}: {p}", f.display(), linha));
+                    }
+                }
+            }
+        }
+        assert!(
+            violacoes.is_empty(),
+            "ids de modelo fora de testes/config:\n{}",
+            violacoes.join("\n")
+        );
     }
 }

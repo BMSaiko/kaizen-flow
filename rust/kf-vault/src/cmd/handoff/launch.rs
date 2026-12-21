@@ -132,11 +132,19 @@ pub fn dry_run(
 }
 
 pub(super) fn pi_check() -> Res<()> {
-    let data = models::load(&models::default_path()).map_err(HandoffError)?;
+    pi_check_at(&models::default_path())
+}
+
+pub(super) fn pi_check_at(path: &std::path::Path) -> Res<()> {
     let env = |k: &str| std::env::var(k).ok();
-    models::pi_cmd(&data, PI_ROLE, &env)
-        .map(|_| ())
-        .map_err(HandoffError)
+    let data = models::load(path).unwrap_or_else(|_| crate::json::Json::Obj(vec![]));
+    match models::pi_cmd(&data, PI_ROLE, &env) {
+        Ok(_) => Ok(()),
+        Err(e) => {
+            eprintln!("aviso: sem perfil pi para '{PI_ROLE}' ({e}); a usar o modelo da sessao");
+            Ok(())
+        }
+    }
 }
 
 pub(super) fn real_spawn(args: &[String], env: &[(String, String)]) -> Res<Vec<String>> {
@@ -361,5 +369,43 @@ mod tests {
         )
         .unwrap_err();
         assert!(e.0.contains("nenhum GUI do WezTerm vivo") && e.0.contains("--consume \"h/x.md\""));
+    }
+
+    fn tmp_cfg(nome: &str, corpo: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "kf-handoff-pi-check-{}-{}-{nome}",
+            std::process::id(),
+            nome
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("modelos.json");
+        std::fs::write(&p, corpo).unwrap();
+        p
+    }
+
+    #[test]
+    fn pi_check_sem_config_avisa_e_ok() {
+        let p = std::env::temp_dir().join(format!(
+            "kf-handoff-pi-check-{}-ausente.json",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&p);
+        assert!(super::pi_check_at(&p).is_ok());
+    }
+
+    #[test]
+    fn pi_check_sem_perfil_pi_avisa_e_ok() {
+        let p = tmp_cfg("sempifil", r#"{"papeis": {"michi-exec": {"model": "m"}}}"#);
+        assert!(super::pi_check_at(&p).is_ok());
+    }
+
+    #[test]
+    fn pi_check_com_perfil_pi_ok() {
+        let p = tmp_cfg(
+            "comperfil",
+            r#"{"papeis": {"michi-exec": {"model": "m"}}, "pi": {"provider": "basalt", "papeis": {"michi-exec": "kf-medio"}}}"#,
+        );
+        assert!(super::pi_check_at(&p).is_ok());
     }
 }

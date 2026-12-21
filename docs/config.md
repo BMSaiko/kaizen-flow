@@ -150,3 +150,22 @@ A profile exists when `bloqueantes` or `consultivos` is a list; without it nothi
 - `kf ds-verify [--dir D]`: starts the app (`startCmd`), runs axe (WCAG 2.2 AA) and screenshots at 3 breakpoints against `design/baselines/`; rc 1 on serious/critical violations, diff above `limiarDiff`, a missing baseline or a failed performance budget; writes `design/relatorio.json`. rc 3 = no browser/Playwright/axe (never green). Baselines change only with `--atualizar-baselines` (logged in the SP with `--sp`).
 - Playwright and `@axe-core/playwright` are dev tools of the target project, never dependencies of this package.
 - `kf sp-gates <SP> --repo R` injects both only when the SP frontmatter has `ui: sim`: `ds-lint` blocking; `ds-verify` blocking when Playwright is installed in the repo, otherwise advisory with a warning.
+
+## Modelos (`.claude/modelos.json`)
+
+Model and effort per role, kept out of the code: a role is `{capacidade, esforco}` — the capability names a model id, the effort one of `low|medium|high|xhigh|max`; concrete ids live only in this file. Without it every command below falls back to the session model.
+
+```json
+{
+  "papeis": {"michi-exec": {"model": "claude-sonnet-5-5", "effort": "low", "fallback": ["claude-haiku-5-5"]}},
+  "aliases": {"sonnet": "claude-sonnet-5-5"},
+  "modelos": {"claude-sonnet-5-5": {"harness": "claude", "model": "claude-sonnet-5-5"},
+              "basalt:kf-medio": {"harness": "pi", "provider": "basalt", "model": "kf-medio"}}
+}
+```
+
+- The `modelos` map is per harness: each id names the harness (`claude` or `pi`), its provider and the concrete model. `resolve_papel` filters the map by `--harness`.
+- The fallback chain is `model` followed by `fallback`, in order; the first id with an entry for the requested harness wins.
+- `kf modelos resolve <papel> [--harness H]` prints the launch command for the role (`claude --model X --effort Y` or `pi --provider P --model M`) or `sessao` with an warning (rc 0) when there is no config, no such role or no map entry for the harness: `sessao` means "use the current session's model", i.e. no `--model` in the launch command.
+- `--nivel`, `--spawn` and `--agent` are tolerant the same way: they warn on stderr and continue with the session model instead of failing.
+- A neutrality test in `kf-modelos` keeps model ids out of `rust/*/src` outside `#[cfg(test)]` blocks and config; code reads roles from this file (e.g. `kf docs-bench exec` reads the `sub-agente` role).
