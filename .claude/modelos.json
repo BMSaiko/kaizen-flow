@@ -1,14 +1,14 @@
 {
   "papeis": {
     "sp-autor": {
-      "model": "claude-opus-5-5",
+      "model": "claude-opus-5-6",
       "effort": "low",
       "fallback": [
         "claude-fable-5-2"
       ]
     },
     "michi-exec": {
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-5-6",
       "effort": "low"
     },
     "michi-leve": {
@@ -16,11 +16,11 @@
       "effort": "low"
     },
     "sub-agente": {
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-5-6",
       "effort": "low"
     },
     "michi-complexo": {
-      "model": "claude-opus-5-5",
+      "model": "claude-opus-5-6",
       "effort": "low"
     },
     "michi-critico": {
@@ -39,8 +39,8 @@
     ]
   },
   "aliases": {
-    "opus": "claude-opus-5-5",
-    "sonnet": "claude-sonnet-5-5",
+    "opus": "claude-opus-5-6",
+    "sonnet": "claude-sonnet-5-6",
     "haiku": "claude-haiku-5-5",
     "fable": "claude-fable-5-2"
   },
@@ -52,8 +52,8 @@
   },
   "conhecidos": [
     "claude-fable-5-2",
-    "claude-opus-5-5",
-    "claude-sonnet-5-5",
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
     "claude-haiku-5-5"
   ],
   "pi": {
@@ -84,14 +84,14 @@
     }
   },
   "modelos": {
-    "claude-sonnet-5-5": {
+    "claude-sonnet-5-6": {
       "harness": "claude",
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-5-6",
       "effort": "low"
     },
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "harness": "claude",
-      "model": "claude-opus-5-5",
+      "model": "claude-opus-5-6",
       "effort": "low"
     },
     "claude-haiku-5-5": {
