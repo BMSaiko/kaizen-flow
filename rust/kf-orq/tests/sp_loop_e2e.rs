@@ -34,6 +34,7 @@ fn write_sp(dir: &Path, folder: &str, slug: &str, gate: &str) -> PathBuf {
 
 fn opts(dir: &Path, sem_fases: bool) -> Opts {
     Opts {
+        auto_evidencia: false,
         project: Some("demo".to_string()),
         next: false,
         msg: None,

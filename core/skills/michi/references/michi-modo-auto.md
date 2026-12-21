@@ -33,6 +33,9 @@ Frontmatter `commit`, `push`, `pr`, `merge` (`auto|pergunta|nunca`; merge só `a
 | Prova em falta: bloquear e perguntar | prova alternativa e «sem prova» no SP |
 | Propor commit com `AskUserQuestion` | fecho automático (abaixo) |
 
+## Fases com evidência (auto)
+Em `modo: auto` cada fase fecha com `kf sp-journal evidencia --fase <F> --cmd "<comando>" --rc <n> --ref <pr#N|run#ID>` (comando real, rc, referência de PR ou CI); nunca `skip` silencioso. Fecho com prova: PR fundido + `kf gate --full` rc=0 + CI verde → `kf sp-fechar <slug> --auto-evidencia` regista as fases em falta como `auto-evidencia: cmd=… rc=… ref=…` (rastreável); sem PR fundido ou CI verde recusa. `--sem-fases` continua só do BMS. Com wakeup armado (`kf sp-loop wait --id X --delay N` ou `tick-arm`) o Stop hook `sp-loop check` não pede o michi.
+
 ## Fecho (só com gates e prova verdes)
 1. `kf sp-fechar <slug>` (antes do commit) — comando canónico, num só passo: gates (ou `test-fast` se o SP não declara gates) → docs → prova/pacote de provas → `context-budget` → move para Done → limpa `.kaizen/estado/<slug>` → gera `COMMIT_*.md` com stage explícito (não executa). Falha = não move e deixa o SP em Doing; recusa SP fora de Doing e clone/`kf link` dessincronizado. Opções: `--next` (avança a mãe em vez de fechar), `--sem-commit` (com `commit: nunca`), `--sem-testes`, `--sem-prova "motivo"`, `--msg "<assunto>"`, `--commit-dir <repo>` (repo de código). `kf sp-move <slug> done` é a alternativa parcial — só move, sem gates, prova nem commit.
 2. Se `commit` ≠ `nunca`: executar o `COMMIT_*.md` gerado no passo 1 (skill `commit`: stage explícito, commit local, autor {{userFullName}}) e apagar o `COMMIT_*.md`.

@@ -110,13 +110,18 @@ pub(crate) fn write(
     std::fs::create_dir_all(folder).map_err(|e| HandoffError(e.to_string()))?;
     let slug = slugify(slug);
     let path = folder.join(format!("{}-{slug}.md", st.file));
-    let format = if has_verify_block(body) {
-        format!("{FORMAT_V2_LINE}\n")
-    } else {
-        String::new()
-    };
-    let head = format!("---\ntype: handoff\ncreated: {}\n{format}---\n", st.iso);
-    let clean = body.replace("\r\n", "\n");
+    let head = format!(
+        "---\ntype: handoff\ncreated: {}\n{FORMAT_V2_LINE}\n---\n",
+        st.iso
+    );
+    let mut clean = body.replace("\r\n", "\n");
+    if !has_verify_block(&clean) {
+        clean = format!(
+            "{}\n\n## Verify\n- file: {}\n",
+            clean.trim_end_matches('\n'),
+            folder.display()
+        );
+    }
     let mut text = format!(
         "{head}# Handoff {} ({slug})\n\n{}\n",
         st.human,
@@ -479,7 +484,7 @@ mod tests {
     }
 
     #[test]
-    fn write_v1_body_has_no_format_key() {
+    fn write_v1_body_is_upgraded_to_v2_with_verify() {
         let d = dir("fmt1");
         let p = write(
             &d.join("handoffs"),
@@ -491,7 +496,8 @@ mod tests {
         )
         .unwrap();
         let text = std::fs::read_to_string(&p).unwrap();
-        let head: String = text.lines().take(6).collect::<Vec<_>>().join("\n");
-        assert!(!head.contains("format:"));
+        assert!(text.contains("format: 2"));
+        assert!(text.contains("## Verify"));
+        assert!(text.contains(&format!("- file: {}", d.join("handoffs").display())));
     }
 }

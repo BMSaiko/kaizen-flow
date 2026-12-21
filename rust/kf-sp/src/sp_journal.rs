@@ -418,6 +418,34 @@ pub fn skip(root: &Path, slug: &str, phase: &str, step: &str, motivo: &str) -> R
     write_checkpoint(root, slug, Some(&phase), Some(step), None).map(|_| ())
 }
 
+pub fn evidence(
+    root: &Path,
+    slug: &str,
+    phase: &str,
+    command: &str,
+    rc: i32,
+    reference: &str,
+) -> Result<(), String> {
+    let phase = crate::phases::normalise_phase(phase);
+    if !crate::phases::CANONICAL.contains(&phase.as_str()) {
+        return Err(format!(
+            "fase '{phase}' não é canónica; fases válidas: {}",
+            crate::phases::CANONICAL.join(", ")
+        ));
+    }
+    if command.trim().is_empty() || reference.trim().is_empty() {
+        return Err("evidência exige --cmd e --ref não vazios".to_string());
+    }
+    if rc != 0 {
+        return Err(format!(
+            "evidência recusada: rc={rc} (só rc=0 prova a fase)"
+        ));
+    }
+    let motivo = format!("auto-evidencia: cmd={command} rc={rc} ref={reference}");
+    append(root, slug, &phase, &phase, "fim", true, Some(&motivo))?;
+    write_checkpoint(root, slug, Some(&phase), Some(&phase), None).map(|_| ())
+}
+
 pub(crate) fn read_journal(path: &Path) -> Option<(Vec<Event>, Option<String>)> {
     let data = std::fs::read(path).ok()?;
     if data.is_empty() {
@@ -670,6 +698,21 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             valor: true,
             obrigatoria: false,
         },
+        Opt {
+            nome: "cmd",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "rc",
+            valor: true,
+            obrigatoria: false,
+        },
+        Opt {
+            nome: "ref",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
     let args: Vec<String> = args
         .iter()
@@ -703,6 +746,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         "fim",
         "revertido",
         "skip",
+        "evidencia",
         "reconstruir",
         "hold",
         "lista",
@@ -712,7 +756,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     .contains(&command)
     {
         return usage_error(&format!(
-            "argument comando: invalid choice: '{command}' (choose from 'passo', 'fim', 'estado', 'lista', 'ver', 'limpar', 'inicio', 'revertido', 'skip', 'reconstruir', 'hold')"
+            "argument comando: invalid choice: '{command}' (choose from 'passo', 'fim', 'estado', 'lista', 'ver', 'limpar', 'inicio', 'revertido', 'skip', 'evidencia', 'reconstruir', 'hold')"
         ));
     }
     let name = a.posicionais.get(1).map(String::as_str);
@@ -729,7 +773,9 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     }
     let slug_owned = match a.get("slug").filter(|s| !s.is_empty()) {
         Some(s) => s.to_string(),
-        None => match crate::sp_journal_agent::infer_slug(&cwd_root()) {
+        None => match crate::sp_journal_agent::infer_slug(
+            &a.get("raiz").map(PathBuf::from).unwrap_or_else(cwd_root),
+        ) {
             Ok(s) => s,
             Err(reply) => return reply,
         },
@@ -773,6 +819,20 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     }
     if command == "fim" && a.get("fase").is_none() && a.get("passo").is_none() {
         return with_warning(crate::sp_journal_agent::fim(&root, slug));
+    }
+    if command == "evidencia" {
+        let (Some(phase), Some(cmd), Some(rc), Some(reference)) = (
+            a.get("fase"),
+            a.get("cmd"),
+            a.get("rc").and_then(|v| v.parse::<i32>().ok()),
+            a.get("ref"),
+        ) else {
+            return usage_error("evidencia exige --fase, --cmd, --rc (inteiro) e --ref");
+        };
+        return match evidence(&root, slug, phase, cmd, rc, reference) {
+            Ok(()) => (String::new(), raiz_aviso, 0),
+            Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
+        };
     }
     if ["inicio", "fim", "revertido", "skip"].contains(&command) {
         let phase = match a.get("fase").filter(|s| !s.is_empty()) {
@@ -1391,6 +1451,72 @@ mod tests {
     }
 
     #[test]
+    fn evidence_records_phase_and_rejects_bad_proof() {
+        let d = tmp("evidence");
+        let root = d.to_string_lossy().into_owned();
+        let base = ["--slug", "s", "--raiz", root.as_str()];
+        let run = |extra: &[&str]| {
+            let mut a: Vec<&str> = vec!["evidencia"];
+            a.extend_from_slice(&base);
+            a.extend_from_slice(extra);
+            call(&a)
+        };
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "0",
+                "--ref",
+                "pr#1"
+            ])
+            .2,
+            0
+        );
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "1",
+                "--ref",
+                "pr#1"
+            ])
+            .2,
+            1
+        );
+        assert_eq!(
+            run(&[
+                "--fase",
+                "gates",
+                "--cmd",
+                "kf gate --full",
+                "--rc",
+                "0",
+                "--ref",
+                " "
+            ])
+            .2,
+            1
+        );
+        assert_eq!(
+            run(&["--fase", "nope", "--cmd", "x", "--rc", "0", "--ref", "r"]).2,
+            1
+        );
+        assert_eq!(run(&["--fase", "gates"]).2, 2);
+        let text = std::fs::read_to_string(paths(&d, "s").1).unwrap();
+        assert!(
+            text.contains("auto-evidencia: cmd=kf gate --full rc=0 ref=pr#1"),
+            "{text}"
+        );
+        assert_eq!(text.lines().count(), 1);
+    }
+
+    #[test]
     fn cli_begin_finish_and_state() {
         let d = tmp("cli");
         skip_prior(&d, "s", "da");
@@ -1425,7 +1551,9 @@ mod tests {
 
     #[test]
     fn cli_requires_slug_and_a_valid_command() {
-        assert_eq!(call(&["estado"]).2, 2);
+        let d = tmp("cli-no-slug");
+        let root = d.to_string_lossy().into_owned();
+        assert_eq!(call(&["estado", "--raiz", root.as_str()]).2, 2);
         let (_, err, rc) = call(&["nada", "--slug", "s"]);
         assert_eq!(rc, 2);
         assert!(err.contains("invalid choice"));

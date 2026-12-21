@@ -13,7 +13,7 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::time;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm|tick-check} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  finish\n  list\n  tick-check (one line: 'active' or 'closed; tick dropped'; rc 0; rearm only on active)\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
+const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm|tick-check|wait} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  finish\n  list\n  tick-check (one line: 'active' or 'closed; tick dropped'; rc 0; rearm only on active)\n  wait --delay N (arm a wakeup marker; check stays silent until it expires)\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
 
 const DEFAULT_TICK_DELAY: i64 = 60;
 const DEFAULT_PI_TICK_CMD: &str = "herdr pane run \"$HERDR_PANE_ID\" \"{prompt}\"";
@@ -316,6 +316,63 @@ fn release_guard(id: &str) {
 
 fn tick_file(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("sp-loop.{id}.tick"))
+}
+
+pub fn note_merged(dir: &Path, slug: &str, pr: &str) -> usize {
+    let mut touched = 0;
+    for id in lp::list_ids(dir) {
+        let Ok(Some(mut state)) = lp::load(dir, &id) else {
+            continue;
+        };
+        let mut changed = false;
+        for e in state.entries.iter_mut().filter(|e| e.slug == slug) {
+            if e.blocked.is_some() {
+                e.blocked = Some(format!(
+                    "PR {pr} merged; close with `kf sp-fechar {slug} --auto-evidencia`"
+                ));
+                changed = true;
+            }
+        }
+        if changed && lp::save(dir, &id, &state).is_ok() {
+            touched += 1;
+        }
+    }
+    touched
+}
+
+pub fn note_merged_default(slug: &str, pr: &str) -> usize {
+    note_merged(&kf_disco::state_dir(&root::vault_root()), slug, pr)
+}
+
+fn wake_file(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("sp-loop.{id}.wake"))
+}
+
+fn arm_wake(dir: &Path, id: &str, delay: i64) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|e| format!("cannot arm wakeup: {e}"))?;
+    let at = time::agora() + delay;
+    fs::write(wake_file(dir, id), at.to_string()).map_err(|e| format!("cannot arm wakeup: {e}"))
+}
+
+fn wake_remaining(dir: &Path, id: &str) -> Option<i64> {
+    let text = fs::read_to_string(wake_file(dir, id)).ok()?;
+    let at: i64 = text.trim().parse().ok()?;
+    let left = at - time::agora();
+    (left > 0).then_some(left)
+}
+
+fn wait_cmd(args: &[String]) -> Result<u8, String> {
+    let id = loop_id(args)?;
+    let dir = state_dir(args);
+    let delay: i64 = cli::valor(args, "--delay")
+        .ok_or("wait needs --delay N")?
+        .parse::<i64>()
+        .ok()
+        .filter(|n| *n >= 1)
+        .ok_or("--delay needs an integer >= 1")?;
+    arm_wake(&dir, &id, delay)?;
+    println!("sp-loop {id}: wakeup armed for {delay}s");
+    Ok(0)
 }
 
 fn cancel_tick(dir: &Path, id: &str) {
@@ -763,6 +820,10 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
         }
         pending_handoff::Status::None => {}
     }
+    if let Some(left) = wake_remaining(dir, id) {
+        eprintln!("sp-loop {id}: wakeup armed, {left}s left; not asking for the michi");
+        return Ok(0);
+    }
     let now = time::agora();
     let done = lp::done_count(&state, &sps);
     if done != state.last_done {
@@ -881,10 +942,14 @@ fn tick_arm_cmd(args: &[String]) -> Result<u8, String> {
     }
     if !tick_active(&dir, &id) {
         cancel_tick(&dir, &id);
+        let _ = fs::remove_file(wake_file(&dir, &id));
         println!("sp-loop {id} closed; tick dropped");
         return Ok(0);
     }
     let prompt = format!("/sp-loop --tick --id {id}");
+    if !cli::tem(args, "--dry-run") {
+        arm_wake(&dir, &id, delay)?;
+    }
     match harness.as_str() {
         "claude" => {
             println!("harness=claude");
@@ -967,6 +1032,7 @@ pub fn run(args: &[String]) -> u8 {
         "finish" => finish_cmd(rest),
         "list" => list_cmd(rest),
         "tick-arm" => tick_arm_cmd(rest),
+        "wait" => wait_cmd(rest),
         "tick-check" => tick_check_cmd(rest),
         other => {
             eprintln!("{USAGE}\nkf sp-loop: error: invalid choice: '{other}'");
@@ -1555,5 +1621,48 @@ mod central_tests {
             kind: String::new(),
             path: dir.join(format!("{slug}.md")),
         }
+    }
+}
+
+#[cfg(test)]
+mod merged_tests {
+    use super::*;
+
+    #[test]
+    fn merge_replaces_a_stale_open_pr_reason() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = lp::State {
+            entries: vec![
+                lp::Entry {
+                    slug: "a".into(),
+                    project: "p".into(),
+                    attempts: 1,
+                    blocked: Some("PR aberto".into()),
+                },
+                lp::Entry {
+                    slug: "b".into(),
+                    project: "p".into(),
+                    attempts: 0,
+                    blocked: None,
+                },
+            ],
+            max_attempts: 3,
+            phase: Phase::Running,
+            reason: String::new(),
+            started: 1,
+            idle_blocks: 0,
+            last_done: 0,
+            last_progress: 1,
+        };
+        lp::save(dir.path(), "x", &state).unwrap();
+        assert_eq!(note_merged(dir.path(), "a", "560"), 1);
+        assert_eq!(note_merged(dir.path(), "b", "560"), 0);
+        state = lp::load(dir.path(), "x").unwrap().unwrap();
+        let reason = state.entries[0].blocked.clone().unwrap();
+        assert!(
+            reason.contains("merged") && !reason.contains("aberto"),
+            "{reason}"
+        );
+        assert!(state.entries[1].blocked.is_none());
     }
 }

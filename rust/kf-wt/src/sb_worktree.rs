@@ -1082,7 +1082,9 @@ fn clean(repo: &Path, slug: &str) -> R<String> {
 fn clean_name(root: &Path, name: &str) -> R<String> {
     let root = root.to_path_buf();
     let name = name.to_string();
-    let wt = require_wt(&root, &name)?;
+    let Some(wt) = find(&main_root(&root)?, &name)? else {
+        return Ok(format!("worktree '{name}' já não existe; nada a limpar"));
+    };
     if !git(&wt, &["status", "--porcelain"])?.is_empty() {
         return erro(format!("worktree sujo: {}; nada removido", wt.display()));
     }

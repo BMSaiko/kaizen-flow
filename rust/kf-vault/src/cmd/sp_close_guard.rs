@@ -87,6 +87,14 @@ mod tests {
     }
 
     #[test]
+    fn auto_evidence_is_not_a_waiver() {
+        assert_eq!(
+            decide("kf sp-fechar no-such-slug-zzz --auto-evidencia"),
+            None
+        );
+    }
+
+    #[test]
     fn stops_at_pipeline_separator() {
         assert_eq!(
             tokens_after_close("kf sp-fechar demo && echo --sem-fases").unwrap(),
