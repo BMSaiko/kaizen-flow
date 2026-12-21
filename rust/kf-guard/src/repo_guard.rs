@@ -1,0 +1,896 @@
+use regex::Regex;
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+
+pub struct Cmd {
+    pub toks: Vec<String>,
+    pub literal: HashSet<usize>,
+}
+
+pub struct Program {
+    pub name: String,
+    pub off: usize,
+}
+
+#[allow(unused_assignments)]
+pub fn tokenize(cmd: &str) -> Vec<Cmd> {
+    let c: Vec<char> = cmd.chars().collect();
+    let n = c.len();
+    let mut cmds: Vec<Cmd> = Vec::new();
+    let mut toks: Vec<String> = Vec::new();
+    let mut literal: HashSet<usize> = HashSet::new();
+    let mut cur = String::new();
+    let mut has = false;
+    let mut sq = false;
+    let mut heredocs: Vec<String> = Vec::new();
+    let mut i = 0;
+
+    macro_rules! push_tok {
+        () => {
+            if has {
+                if sq {
+                    literal.insert(toks.len());
+                }
+                toks.push(std::mem::take(&mut cur));
+            }
+            cur.clear();
+            has = false;
+            sq = false;
+        };
+    }
+    macro_rules! push_cmd {
+        () => {
+            push_tok!();
+            if !toks.is_empty() {
+                cmds.push(Cmd {
+                    toks: std::mem::take(&mut toks),
+                    literal: std::mem::take(&mut literal),
+                });
+            }
+            toks.clear();
+            literal.clear();
+        };
+    }
+
+    while i < n {
+        let ch = c[i];
+        if ch == '\'' {
+            let end = (i + 1..n).find(|&j| c[j] == '\'').unwrap_or(n);
+            let lit: String = c[i + 1..end.min(n)].iter().collect();
+            if lit.contains('$') {
+                sq = true;
+            }
+            cur.push_str(&lit);
+            has = true;
+            i = end + 1;
+            continue;
+        }
+        if ch == '"' {
+            let mut j = i + 1;
+            let mut s = String::new();
+            while j < n && c[j] != '"' {
+                if c[j] == '\\' && j + 1 < n && "\"\\$`".contains(c[j + 1]) {
+                    s.push(c[j + 1]);
+                    j += 2;
+                } else {
+                    s.push(c[j]);
+                    j += 1;
+                }
+            }
+            cur.push_str(&s);
+            has = true;
+            i = j + 1;
+            continue;
+        }
+        if ch == '\\' && c.get(i + 1) == Some(&'\n') {
+            i += 2;
+            continue;
+        }
+        if ch == '<' && c.get(i + 1) == Some(&'<') && c.get(i + 2) != Some(&'<') {
+            let mut j = i + 2;
+            if c.get(j) == Some(&'-') {
+                j += 1;
+            }
+            while matches!(c.get(j), Some(' ') | Some('\t')) {
+                j += 1;
+            }
+            let q = match c.get(j) {
+                Some(&'\'') => Some('\''),
+                Some(&'"') => Some('"'),
+                _ => None,
+            };
+            if q.is_some() {
+                j += 1;
+            }
+            let mut w = String::new();
+            while j < n && (c[j].is_ascii_alphanumeric() || c[j] == '_') {
+                w.push(c[j]);
+                j += 1;
+            }
+            if let Some(q) = q {
+                if c.get(j) == Some(&q) {
+                    j += 1;
+                }
+            }
+            if !w.is_empty() {
+                heredocs.push(w);
+            }
+            i = j;
+            continue;
+        }
+        if ch == '\n' {
+            push_cmd!();
+            i += 1;
+            while !heredocs.is_empty() {
+                let w = heredocs.remove(0);
+                while i < n {
+                    let e = (i..n).find(|&j| c[j] == '\n');
+                    let line: String = c[i..e.unwrap_or(n)].iter().collect();
+                    i = e.map_or(n, |e| e + 1);
+                    if line.trim() == w {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        if ch == '$' && c.get(i + 1) == Some(&'(') {
+            push_cmd!();
+            i += 2;
+            continue;
+        }
+        if matches!(ch, ';' | '|' | '&' | '(' | ')' | '`') {
+            push_cmd!();
+            i += 1;
+            continue;
+        }
+        if matches!(ch, ' ' | '\t' | '\r') {
+            push_tok!();
+            i += 1;
+            continue;
+        }
+        cur.push(ch);
+        has = true;
+        i += 1;
+    }
+    push_cmd!();
+    cmds
+}
+
+const WRAPPERS: [&str; 10] = [
+    "sudo", "time", "command", "env", "nohup", "exec", "xargs", "nice", "builtin", "!",
+];
+
+fn assign_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r"(?s)^([A-Za-z_][A-Za-z0-9_]*)=(.*)$").unwrap())
+}
+
+fn var_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))").unwrap()
+    })
+}
+
+pub fn program(toks: &[String]) -> Option<Program> {
+    let mut i = 0;
+    while i < toks.len() {
+        let t = &toks[i];
+        if assign_re().is_match(t) {
+            i += 1;
+            continue;
+        }
+        if WRAPPERS.contains(&t.to_lowercase().as_str()) {
+            i += 1;
+            while i < toks.len() && toks[i].starts_with('-') {
+                i += 1;
+            }
+            continue;
+        }
+        break;
+    }
+    if i >= toks.len() {
+        return None;
+    }
+    let raw = toks[i].replace('\\', "/");
+    let base = raw.rsplit('/').next().unwrap_or("");
+    let lower = base.to_lowercase();
+    let name = lower.strip_suffix(".exe").unwrap_or(&lower).to_string();
+    Some(Program { name, off: i + 1 })
+}
+
+fn win_drive(p: &str) -> String {
+    let b = p.as_bytes();
+    if b.len() >= 3 && b[0] == b'/' && b[1].is_ascii_alphabetic() && b[2] == b'/' {
+        format!("{}:/{}", (b[1] as char).to_ascii_uppercase(), &p[3..])
+    } else {
+        p.to_string()
+    }
+}
+
+fn norm_base(p: &str) -> String {
+    let s = win_drive(&p.replace('\\', "/"));
+    s.trim_end_matches('/').to_string()
+}
+
+fn resolve(base: &str, p: &str) -> String {
+    let joined = if p.starts_with('/') || (p.len() > 1 && p.as_bytes()[1] == b':') {
+        p.to_string()
+    } else {
+        super::juntar(base, p)
+    };
+    super::normpath(&joined)
+}
+
+fn home() -> String {
+    std::env::var("HOME").unwrap_or_default()
+}
+
+fn git(dir: &str, args: &[&str]) -> Option<String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+const GUARDED: [&str; 6] = ["commit", "push", "add", "checkout", "switch", "merge"];
+
+struct GitHit {
+    sub: String,
+    dir: String,
+}
+
+fn find_guarded(command: &str, cwd: &str) -> Option<GitHit> {
+    let mut base = cwd.to_string();
+    for cmd in tokenize(command) {
+        let Some(p) = program(&cmd.toks) else {
+            continue;
+        };
+        let rest = &cmd.toks[p.off..];
+        if p.name == "cd" || p.name == "set-location" {
+            if let Some(t) = rest.iter().find(|t| !t.starts_with('-')) {
+                if !t.starts_with('~') {
+                    base = resolve(&base, &win_drive(t));
+                }
+            }
+            continue;
+        }
+        if p.name != "git" {
+            continue;
+        }
+        let mut dir = base.clone();
+        let mut i = 0;
+        while i < rest.len() && rest[i].starts_with('-') {
+            if rest[i] == "-C" && i + 1 < rest.len() {
+                dir = resolve(&dir, &win_drive(&rest[i + 1]));
+                i += 2;
+            } else if rest[i] == "-c" && i + 1 < rest.len() {
+                i += 2;
+            } else {
+                i += 1;
+            }
+        }
+        let Some(sub) = rest.get(i) else { continue };
+        if !GUARDED.contains(&sub.as_str()) {
+            continue;
+        }
+        let args: Vec<&String> = rest[i + 1..].iter().filter(|t| !t.starts_with('-')).collect();
+        if (sub == "checkout" || sub == "switch") && args.first().map(|s| s.as_str()) == Some("master")
+        {
+            continue;
+        }
+        return Some(GitHit {
+            sub: sub.clone(),
+            dir,
+        });
+    }
+    None
+}
+
+fn norm_sys(p: &str) -> String {
+    norm_base(p)
+}
+
+fn project_root() -> String {
+    kf_core::session::project_dir().unwrap_or_else(|| {
+        std::env::current_dir()
+            .map(|d| d.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    })
+}
+
+fn parent_of(p: &str) -> String {
+    match p.rfind('/') {
+        Some(0) => "/".into(),
+        Some(i) => p[..i].to_string(),
+        None => ".".into(),
+    }
+}
+
+pub fn check_branch(command: &str, cwd: &str) -> Option<String> {
+    let hit = find_guarded(command, cwd)?;
+    let root_dir = project_root();
+    let root = norm_sys(&root_dir);
+    let top = git(&hit.dir, &["rev-parse", "--show-toplevel"])?;
+    let common = git(
+        &hit.dir,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    );
+    let root_common = git(
+        &root_dir,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    );
+    let main_root = root_common
+        .as_ref()
+        .map_or(root.clone(), |rc| norm_sys(&parent_of(&norm_sys(rc))));
+    let same_vault = match (&common, &root_common) {
+        (Some(a), Some(b)) => norm_sys(a) == norm_sys(b),
+        _ => false,
+    };
+    let top_n = norm_sys(&top);
+    if !(top_n == root || top_n == main_root || same_vault) {
+        return None;
+    }
+    let mut branch = git(&hit.dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    if branch == "HEAD" {
+        for d in ["rebase-merge", "rebase-apply"] {
+            let path = format!("{d}/head-name");
+            let Some(f) = git(
+                &hit.dir,
+                &["rev-parse", "--path-format=absolute", "--git-path", &path],
+            ) else {
+                continue;
+            };
+            if let Ok(s) = std::fs::read_to_string(&f) {
+                branch = s.trim().trim_start_matches("refs/heads/").to_string();
+                break;
+            }
+        }
+    }
+    let agent_worktree = branch.starts_with("agent/") && top_n != main_root;
+    if branch != "master" && !agent_worktree {
+        return Some(format!(
+            "KF: \"git {}\" bloqueado — o vault está na branch \"{}\", não em master. Corre primeiro: git checkout master",
+            hit.sub, branch
+        ));
+    }
+    None
+}
+
+fn glob_re(g: &str) -> Regex {
+    let c: Vec<char> = g.chars().collect();
+    let mut s = String::from("^");
+    let mut i = 0;
+    while i < c.len() {
+        match c[i] {
+            '*' => {
+                if c.get(i + 1) == Some(&'*') {
+                    s.push_str(".*");
+                    i += 1;
+                    if c.get(i + 1) == Some(&'/') {
+                        i += 1;
+                    }
+                } else {
+                    s.push_str("[^/]*");
+                }
+            }
+            '?' => s.push_str("[^/]"),
+            ch => s.push_str(&regex::escape(&ch.to_string())),
+        }
+        i += 1;
+    }
+    s.push('$');
+    Regex::new(&s).unwrap()
+}
+
+struct Exceptions(Vec<Regex>);
+
+impl Exceptions {
+    fn load(project_dir: &str) -> Self {
+        let file = Path::new(project_dir)
+            .join(".claude")
+            .join("worktree-excecoes.json");
+        let list: Vec<String> = std::fs::read_to_string(file)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        Exceptions(list.iter().map(|g| glob_re(&g.to_lowercase())).collect())
+    }
+
+    fn hit(&self, rel: &str) -> bool {
+        let l = rel.to_lowercase();
+        let slash = format!("{l}/");
+        self.0.iter().any(|r| r.is_match(&l) || r.is_match(&slash))
+    }
+}
+
+fn create_only(rel: &str) -> bool {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| glob_re("knowledge/projects/*/*/sp/todo/*.md"))
+        .is_match(&rel.to_lowercase())
+}
+
+fn norm_lower(p: &str) -> String {
+    norm_base(p).to_lowercase()
+}
+
+fn root_of(dir: &str) -> Option<String> {
+    let common = git(
+        dir,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )?;
+    Some(parent_of(&common))
+}
+
+struct Managed {
+    main: String,
+    top: String,
+}
+
+struct Ctx {
+    vault: String,
+    code_roots: Vec<String>,
+    exc: Exceptions,
+}
+
+impl Ctx {
+    fn new() -> Self {
+        let project = project_root();
+        let vault = root_of(&project).unwrap_or_else(|| project.clone());
+        let roots = std::env::var("WORKTREE_GUARD_ROOTS")
+            .unwrap_or_else(|_| format!("{}/Documents/code", home()));
+        Ctx {
+            vault,
+            code_roots: roots
+                .split(';')
+                .filter(|s| !s.is_empty())
+                .map(norm_lower)
+                .collect(),
+            exc: Exceptions::load(&project),
+        }
+    }
+
+    fn main_checkout(&self, dir: &str) -> Option<Managed> {
+        let mut d = PathBuf::from(resolve(&std::env::current_dir().ok()?.to_string_lossy(), dir));
+        while !d.exists() {
+            let up = d.parent()?.to_path_buf();
+            if up == d {
+                return None;
+            }
+            d = up;
+        }
+        let ds = d.to_string_lossy().into_owned();
+        let top = git(&ds, &["rev-parse", "--show-toplevel"])?;
+        let main = root_of(&ds)?;
+        if norm_lower(&top) != norm_lower(&main) {
+            return None;
+        }
+        let mn = norm_lower(&main);
+        let managed = mn == norm_lower(&self.vault)
+            || self.code_roots.iter().any(|r| mn.starts_with(&format!("{r}/")));
+        managed.then_some(Managed { main, top })
+    }
+}
+
+fn expand(tok: &str, vars: &HashMap<String, Option<String>>, literal: bool) -> Option<String> {
+    if !tok.contains('$') {
+        return Some(tok.to_string());
+    }
+    if literal {
+        return None;
+    }
+    let out = var_re().replace_all(tok, |caps: &regex::Captures| {
+        let name = caps.get(1).or_else(|| caps.get(2)).unwrap().as_str();
+        match vars.get(name) {
+            Some(Some(v)) if !v.is_empty() => v.clone(),
+            _ => caps[0].to_string(),
+        }
+    });
+    if out.contains('$') {
+        None
+    } else {
+        Some(out.into_owned())
+    }
+}
+
+enum Add {
+    All,
+    File { dir: String, file: String },
+}
+
+struct CommitHit {
+    dir: String,
+    all: bool,
+    merge: bool,
+    adds: Vec<Add>,
+    unresolved: bool,
+}
+
+fn commit_all_flag(t: &str) -> bool {
+    if t == "--all" {
+        return true;
+    }
+    let b = t.as_bytes();
+    b.len() >= 2
+        && b[0] == b'-'
+        && b[1] != b'-'
+        && t[1..].chars().all(|c| c.is_ascii_alphabetic())
+        && t[1..].contains('a')
+}
+
+fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
+    let mut base = cwd.to_string();
+    let mut unresolved = false;
+    let mut vars: HashMap<String, Option<String>> = HashMap::new();
+    let mut adds: Vec<Add> = Vec::new();
+    for cmd in tokenize(command) {
+        let toks = &cmd.toks;
+        let lit = |k: usize| cmd.literal.contains(&k);
+        let p = program(toks);
+        let off = p.as_ref().map_or(0, |p| p.off);
+        let solo: Option<(&[String], usize)> = match &p {
+            None => Some((&toks[..], 0)),
+            Some(p) if p.name == "export" => Some((&toks[p.off..], off)),
+            _ => None,
+        };
+        if let Some((list, base0)) = solo {
+            for (k, t) in list.iter().enumerate() {
+                if let Some(m) = assign_re().captures(t) {
+                    let v = expand(&m[2], &vars, lit(base0 + k));
+                    vars.insert(m[1].to_string(), v);
+                }
+            }
+            continue;
+        }
+        let p = p.unwrap();
+        let rest = &toks[p.off..];
+        let arg = |k: usize| expand(&rest[k], &vars, lit(off + k));
+        if p.name == "cd" || p.name == "set-location" {
+            if let Some(k) = rest.iter().position(|x| !x.starts_with('-')) {
+                match arg(k) {
+                    None => unresolved = true,
+                    Some(t) => {
+                        let t = if t == "~" {
+                            home()
+                        } else if let Some(r) = t.strip_prefix("~/") {
+                            format!("{}/{}", home(), r)
+                        } else {
+                            t
+                        };
+                        base = resolve(&base, &win_drive(&t));
+                    }
+                }
+            }
+            continue;
+        }
+        if p.name != "git" {
+            continue;
+        }
+        let mut dir = base.clone();
+        let mut i = 0;
+        while i < rest.len() && rest[i].starts_with('-') {
+            if rest[i] == "-C" && i + 1 < rest.len() {
+                match arg(i + 1) {
+                    None => unresolved = true,
+                    Some(t) => dir = resolve(&dir, &win_drive(&t)),
+                }
+                i += 2;
+            } else if rest[i] == "-c" && i + 1 < rest.len() {
+                i += 2;
+            } else {
+                i += 1;
+            }
+        }
+        let sub = rest.get(i).map(String::as_str);
+        let tail = rest.get(i + 1..).unwrap_or(&[]);
+        match sub {
+            Some("add") => {
+                for t in tail {
+                    if matches!(t.as_str(), "." | "-A" | "--all" | "-u" | "--update") {
+                        adds.push(Add::All);
+                    } else if !t.starts_with('-') {
+                        adds.push(Add::File {
+                            dir: dir.clone(),
+                            file: t.clone(),
+                        });
+                    }
+                }
+            }
+            Some("merge") if !tail.iter().any(|t| t == "--abort" || t == "--quit") => {
+                return Some(CommitHit {
+                    dir,
+                    all: false,
+                    merge: true,
+                    adds,
+                    unresolved,
+                });
+            }
+            Some("commit") => {
+                let all = tail
+                    .iter()
+                    .any(|t| commit_all_flag(t) && !t.starts_with("--m"));
+                return Some(CommitHit {
+                    dir,
+                    all,
+                    merge: false,
+                    adds,
+                    unresolved,
+                });
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+pub fn slug_of(file: &str) -> String {
+    let name = file.replace('\\', "/");
+    let base = name.rsplit('/').next().unwrap_or("");
+    let stem = match base.rfind('.') {
+        Some(i) if i > 0 || base.starts_with('.') => &base[..i],
+        _ => base,
+    };
+    static D: OnceLock<Regex> = OnceLock::new();
+    let stem = D
+        .get_or_init(|| Regex::new(r"-\d{4}-\d{2}-\d{2}$").unwrap())
+        .replace(stem, "")
+        .into_owned();
+    static K: OnceLock<Regex> = OnceLock::new();
+    let kebab = K
+        .get_or_init(|| Regex::new(r"[^A-Za-z0-9]+").unwrap())
+        .replace_all(&stem, "-")
+        .trim_matches('-')
+        .to_lowercase();
+    let cut: String = kebab.chars().take(31).collect();
+    let cut = cut.trim_end_matches('-').to_string();
+    if cut.is_empty() {
+        "trabalho".into()
+    } else {
+        cut
+    }
+}
+
+fn block_msg(what: &str, repo: &str, file: Option<&str>, unresolved: bool) -> String {
+    let slug = file.map_or("<slug>".to_string(), slug_of);
+    let map = file.map_or(String::new(), |f| {
+        format!(" --map \"{}\"", resolve(repo, f))
+    });
+    format!(
+        "KF worktree-guard: bloqueado — {what} está no checkout principal de {repo}. {}Cria a worktree: kf sb-worktree ensure {slug}{map} --repo \"{repo}\" (imprime o caminho na worktree) e trabalha lá. Recuperação: KF_WORKTREE_GUARD=off.",
+        if unresolved {
+            "Variável de shell não resolvida: usa o caminho literal (ex.: git -C \"<worktree>\" merge ...). "
+        } else {
+            ""
+        }
+    )
+}
+
+fn split_z(s: &str) -> Vec<String> {
+    s.split('\0')
+        .filter(|x| !x.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+const QUOTE: [&str; 2] = ["-c", "core.quotepath=off"];
+
+fn gitq(dir: &str, extra: &[&str]) -> Option<String> {
+    let mut a: Vec<&str> = QUOTE.to_vec();
+    a.extend_from_slice(extra);
+    git(dir, &a)
+}
+
+pub fn check_worktree(input: &Value) -> Option<String> {
+    if std::env::var("KF_WORKTREE_GUARD").as_deref() == Ok("off") {
+        return None;
+    }
+    let ti = input.get("tool_input").cloned().unwrap_or(Value::Null);
+    let cwd = input
+        .get("cwd")
+        .and_then(Value::as_str)
+        .map(String::from)
+        .unwrap_or_else(|| {
+            std::env::current_dir()
+                .map(|d| d.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        });
+    let ctx = Ctx::new();
+    let tool = input.get("tool_name").and_then(Value::as_str).unwrap_or("");
+    if let Some(fp) = ti.get("file_path").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+        let f = resolve(&cwd, &win_drive(fp));
+        let hit = ctx.main_checkout(&parent_of(&f))?;
+        let rel = relative(&hit.top, &f);
+        let exists = Path::new(&f).exists();
+        let novo = create_only(&rel)
+            && ((tool == "Write" && !exists)
+                || ((tool == "Write" || tool == "Edit")
+                    && exists
+                    && git(&hit.top, &["ls-files", "--", &rel]).as_deref() == Some("")));
+        if !ctx.exc.hit(&rel) && !novo {
+            return Some(block_msg(&format!("\"{fp}\""), &hit.main, Some(&f), false));
+        }
+        return None;
+    }
+    let command = ti.get("command").and_then(Value::as_str)?;
+    let c = commit_dir(command, &cwd)?;
+    let hit = ctx.main_checkout(&c.dir)?;
+    if c.merge {
+        return Some(block_msg("o merge", &hit.main, None, c.unresolved));
+    }
+    let mut names: Vec<String> = Vec::new();
+    if let Some(staged) = gitq(
+        &c.dir,
+        &["diff", "--cached", "--name-status", "-z"],
+    ) {
+        let t: Vec<&str> = staged.split('\0').collect();
+        let mut i = 0;
+        while i < t.len() {
+            let st = t[i];
+            i += 1;
+            if st.is_empty() {
+                continue;
+            }
+            let n = if st.starts_with('R') || st.starts_with('C') {
+                2
+            } else {
+                1
+            };
+            let paths: Vec<&str> = t.iter().skip(i).take(n).copied().collect();
+            i += n;
+            if st == "A" && paths.first().is_some_and(|p| create_only(p)) {
+                continue;
+            }
+            names.extend(paths.iter().map(|s| s.to_string()));
+        }
+    }
+    if c.all {
+        if let Some(d) = gitq(&c.dir, &["diff", "--name-only", "-z"]) {
+            names.extend(split_z(&d));
+        }
+    }
+    for a in &c.adds {
+        match a {
+            Add::All => {
+                let outs = [
+                    gitq(&c.dir, &["diff", "--name-only", "-z"]),
+                    gitq(
+                        &c.dir,
+                        &["ls-files", "--others", "--exclude-standard", "-z"],
+                    ),
+                ];
+                for out in outs.into_iter().flatten() {
+                    for n in split_z(&out) {
+                        if create_only(&n)
+                            && git(&c.dir, &["ls-files", "--error-unmatch", &n]).is_none()
+                        {
+                            continue;
+                        }
+                        names.push(n);
+                    }
+                }
+            }
+            Add::File { dir, file } => {
+                let abs = resolve(dir, &win_drive(file));
+                let rel = relative(&hit.top, &abs);
+                if rel.starts_with("..") {
+                    continue;
+                }
+                if let Some(m) = gitq(&c.dir, &["diff", "--name-only", "-z", "--", &abs]) {
+                    names.extend(split_z(&m));
+                }
+                if let Some(o) = gitq(
+                    &c.dir,
+                    &["ls-files", "--others", "--exclude-standard", "-z", "--", &abs],
+                ) {
+                    names.extend(split_z(&o).into_iter().filter(|n| !create_only(n)));
+                }
+            }
+        }
+    }
+    let bad: Vec<&String> = names
+        .iter()
+        .filter(|n| !n.is_empty() && !ctx.exc.hit(n))
+        .collect();
+    if let Some(first) = bad.first() {
+        let extra = if bad.len() > 1 {
+            format!(" +{}", bad.len() - 1)
+        } else {
+            String::new()
+        };
+        return Some(block_msg(
+            &format!("o commit ({first}{extra})"),
+            &hit.main,
+            Some(first),
+            c.unresolved,
+        ));
+    }
+    None
+}
+
+fn relative(from: &str, to: &str) -> String {
+    let f: Vec<&str> = from.split('/').filter(|s| !s.is_empty()).collect();
+    let t: Vec<&str> = to.split('/').filter(|s| !s.is_empty()).collect();
+    let common = f.iter().zip(t.iter()).take_while(|(a, b)| a == b).count();
+    let mut out: Vec<&str> = vec![".."; f.len() - common];
+    out.extend(&t[common..]);
+    out.join("/")
+}
+
+pub fn check_input(input: &Value, only: Option<&str>) -> Option<String> {
+    let cwd = input
+        .get("cwd")
+        .and_then(Value::as_str)
+        .map(String::from)
+        .unwrap_or_else(|| {
+            std::env::current_dir()
+                .map(|d| d.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        });
+    if let Some(cmd) = input
+        .get("tool_input")
+        .and_then(|t| t.get("command"))
+        .and_then(Value::as_str)
+    {
+        if only != Some("worktree") {
+            if let Some(m) = check_branch(cmd, &cwd) {
+                return Some(m);
+            }
+        }
+    }
+    if only == Some("branch") {
+        return None;
+    }
+    check_worktree(input)
+}
+
+pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
+    let mut cmd: Option<String> = None;
+    let mut path: Option<String> = None;
+    let mut cwd: Option<String> = None;
+    let mut only: Option<String> = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--command" => cmd = it.next().cloned(),
+            "--path" => path = it.next().cloned(),
+            "--cwd" => cwd = it.next().cloned(),
+            "--only" => only = it.next().cloned(),
+            _ => {}
+        }
+    }
+    let input: Value = if cmd.is_some() || path.is_some() {
+        let mut o = serde_json::Map::new();
+        let mut ti = serde_json::Map::new();
+        if let Some(c) = cmd {
+            ti.insert("command".into(), Value::String(c));
+        }
+        if let Some(p) = path {
+            ti.insert("file_path".into(), Value::String(p));
+            o.insert("tool_name".into(), Value::String("Write".into()));
+        }
+        o.insert("tool_input".into(), Value::Object(ti));
+        if let Some(c) = cwd {
+            o.insert("cwd".into(), Value::String(c));
+        }
+        Value::Object(o)
+    } else {
+        serde_json::from_slice(stdin).unwrap_or(Value::Null)
+    };
+    match check_input(&input, only.as_deref()) {
+        Some(m) => (String::new(), format!("{m}\n"), 2),
+        None => (String::new(), String::new(), 0),
+    }
+}
