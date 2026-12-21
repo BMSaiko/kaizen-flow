@@ -59,3 +59,15 @@ Codex has no pane integration: the install tells the agent to run `kf sp-handoff
 ## Related commands
 
 `kf loop-handoff --loop <skill> --slug <slug> --file BODY` hands an automatic loop over to a fresh context; `kf michi-handoff-auto decide|go` is what michi calls to decide and start the handoff.
+
+## Per-phase dossier
+
+Each michi phase leaves one entry in the `## Dossier` section of the SP, so a cold-start agent can resume from the file alone.
+
+- `kf dossier --sp FILE --fase F --draft [--passo P] [--gate G] [--dir D]` prints a draft built from journal steps, `git diff` and gates.
+- `kf dossier --sp FILE --fase F --write "<entry>"` appends the entry; it refuses incomplete or duplicate entries.
+- `kf dossier --sp FILE --fase F --check` exits 1 when the entry is missing or incomplete.
+- `kf retomar --sp FILE` prints the last phase and its next step.
+- `kf fase-check --slug S --sp FILE` also requires an entry per required phase; `--sem-dossier` skips that check.
+
+Fields: Feito, Decisões, Provas, Ficheiros, Próximo passo.

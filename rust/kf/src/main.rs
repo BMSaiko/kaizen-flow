@@ -278,6 +278,18 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("retomar") => {
+            let (out, err, rc) = kf_orq::dossier::retomar_run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("dossier") => {
+            let (out, err, rc) = kf_orq::dossier::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("sp-journal") => {
             let (out, err, rc) = kf_sp::sp_journal::run(&args[1..]);
             print!("{out}");
@@ -285,7 +297,20 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("fase-check") => {
-            let (out, err, rc) = kf_sp::phases::run(&args[1..]);
+            let (rest, sp, skip) = kf_orq::dossier::split_gate(&args[1..]);
+            let (mut out, mut err, mut rc) = kf_sp::phases::run(&rest);
+            if let (Some(sp), false, 0) = (sp.as_deref(), skip, rc) {
+                let michi = std::fs::read_to_string(sp)
+                    .map(|t| kf_sp::phases::michi_de_texto(&t))
+                    .unwrap_or_default();
+                if let Err(e) =
+                    kf_orq::dossier::gate_report(sp, &kf_sp::phases::required_for(&michi))
+                {
+                    err.push_str(&format!("{e}\n"));
+                    out.clear();
+                    rc = 1;
+                }
+            }
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
