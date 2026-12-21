@@ -108,27 +108,63 @@ fn painel_so_comandos_kf_e_vivo_parado_e_concluido() {
     let sim = Sim::novo();
     let root = sim.root.path().to_string_lossy().into_owned();
 
-    let o = sim.correr(T0, &["painel", "estado", "a-correr", "--slug", "demo", "--root", &root]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = sim.correr(
+        T0,
+        &[
+            "painel", "estado", "a-correr", "--slug", "demo", "--root", &root,
+        ],
+    );
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     let sp = sim.estado();
     assert_eq!(sp["estado"], Value::String("a-correr".into()));
     assert_eq!(sp["inicio"], Value::String(iso(T0)));
     assert_eq!(sp["pergunta"], Value::Null);
 
     let o = sim.correr(T0, &["painel", "vivo", "--slug", "demo", "--root", &root]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     assert_eq!(sim.estado()["vivo"], Value::String(iso(T0)));
 
-    let o = sim.correr(T0 + 100, &["painel", "parado", "--slug", "demo", "--root", &root]);
+    let o = sim.correr(
+        T0 + 100,
+        &["painel", "parado", "--slug", "demo", "--root", &root],
+    );
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&o.stdout).contains("vivo"));
 
-    let o = sim.correr(T0 + LIMITE + 1, &["painel", "parado", "--slug", "demo", "--root", &root]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = sim.correr(
+        T0 + LIMITE + 1,
+        &["painel", "parado", "--slug", "demo", "--root", &root],
+    );
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), "parado");
 
-    let o = sim.correr(T0 + LIMITE + 1, &["painel", "estado", "done", "--slug", "demo", "--root", &root]);
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = sim.correr(
+        T0 + LIMITE + 1,
+        &[
+            "painel", "estado", "done", "--slug", "demo", "--root", &root,
+        ],
+    );
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     let sp = sim.estado();
     assert_eq!(sp["estado"], Value::String("done".into()));
     assert_eq!(sp["fim"], Value::String(iso(T0 + LIMITE + 1)));
@@ -138,7 +174,12 @@ fn painel_so_comandos_kf_e_vivo_parado_e_concluido() {
 fn heartbeat_fresco_vence_atividade_velha_e_git_recente_vence_limite() {
     let sim = Sim::novo();
     let root = sim.root.path().to_string_lossy().into_owned();
-    sim.correr(T0, &["painel", "estado", "a-correr", "--slug", "demo", "--root", &root]);
+    sim.correr(
+        T0,
+        &[
+            "painel", "estado", "a-correr", "--slug", "demo", "--root", &root,
+        ],
+    );
 
     let repo = tempfile::tempdir().unwrap();
     repo_com_commit(repo.path(), T0 - 5_000);
@@ -161,7 +202,10 @@ fn heartbeat_fresco_vence_atividade_velha_e_git_recente_vence_limite() {
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&o.stdout).contains("vivo"));
 
-    sim.correr(T0 + 1_000, &["painel", "vivo", "--slug", "demo", "--root", &root]);
+    sim.correr(
+        T0 + 1_000,
+        &["painel", "vivo", "--slug", "demo", "--root", &root],
+    );
     let o = sim
         .comando(T0 + 1_000 + LIMITE)
         .current_dir(sim.fora_repo.path())
@@ -177,14 +221,23 @@ fn rc_de_uso_sem_fila_e_sem_slug() {
     let sim = Sim::novo();
     let root = sim.root.path().to_string_lossy().into_owned();
 
-    let o = sim.correr(T0, &["painel", "estado", "xyz", "--slug", "demo", "--root", &root]);
+    let o = sim.correr(
+        T0,
+        &["painel", "estado", "xyz", "--slug", "demo", "--root", &root],
+    );
     assert_eq!(o.status.code(), Some(2));
 
-    let o = sim.correr(T0, &["painel", "parado", "--slug", "fantasma", "--root", &root]);
+    let o = sim.correr(
+        T0,
+        &["painel", "parado", "--slug", "fantasma", "--root", &root],
+    );
     assert_eq!(o.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&o.stderr).contains("sem fila"));
 
-    let o = sim.correr(T0, &["painel", "vivo", "--slug", "fantasma", "--root", &root]);
+    let o = sim.correr(
+        T0,
+        &["painel", "vivo", "--slug", "fantasma", "--root", &root],
+    );
     assert_eq!(o.status.code(), Some(3));
 
     let o = sim.correr(T0, &["painel", "parado"]);

@@ -117,7 +117,13 @@ pub fn limite_s() -> i64 {
 /// Inverso estrito de `ts()`: `YYYY-MM-DDTHH:MM:SS` (UTC) em epoch; qualquer desvio devolve `None`.
 fn iso_para_epoch(iso: &str) -> Option<i64> {
     let b = iso.as_bytes();
-    if b.len() != 19 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+    if b.len() != 19
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || b[10] != b'T'
+        || b[13] != b':'
+        || b[16] != b':'
+    {
         return None;
     }
     let num = |a: usize, n: usize| -> Option<i64> {
@@ -650,7 +656,11 @@ fn parado_cmd(args: &[String]) -> (String, String, i32) {
                 }
             }
         } else {
-            return (String::new(), format!("argumento inesperado: {a}\n{USO}"), 2);
+            return (
+                String::new(),
+                format!("argumento inesperado: {a}\n{USO}"),
+                2,
+            );
         }
     }
     let slug = resolver_slug(
@@ -998,7 +1008,14 @@ mod tests {
         assert!(iso_para_epoch(vivo).is_some(), "{vivo}");
         let vazio = tempfile::tempdir().unwrap();
         assert_eq!(
-            command(&args(&["vivo", "--slug", "demo", "--root", &raiz_de(vazio.path())])).2,
+            command(&args(&[
+                "vivo",
+                "--slug",
+                "demo",
+                "--root",
+                &raiz_de(vazio.path())
+            ]))
+            .2,
             3
         );
     }
@@ -1015,12 +1032,42 @@ mod tests {
         let fresco = iso_de_epoch(agora - 100);
         let velho = iso_de_epoch(agora - 2000);
         let futuro = iso_de_epoch(agora + 100);
-        assert!(ativo_com(&sp_com(&fresco), Some(agora - 2000), Some(agora - 2000), agora, limite));
-        assert!(ativo_com(&Map::new(), Some(agora - 100), None, agora, limite));
-        assert!(ativo_com(&Map::new(), None, Some(agora - 100), agora, limite));
-        assert!(!ativo_com(&sp_com(&velho), Some(agora - 2000), Some(agora - 2000), agora, limite));
+        assert!(ativo_com(
+            &sp_com(&fresco),
+            Some(agora - 2000),
+            Some(agora - 2000),
+            agora,
+            limite
+        ));
+        assert!(ativo_com(
+            &Map::new(),
+            Some(agora - 100),
+            None,
+            agora,
+            limite
+        ));
+        assert!(ativo_com(
+            &Map::new(),
+            None,
+            Some(agora - 100),
+            agora,
+            limite
+        ));
+        assert!(!ativo_com(
+            &sp_com(&velho),
+            Some(agora - 2000),
+            Some(agora - 2000),
+            agora,
+            limite
+        ));
         assert!(!ativo_com(&Map::new(), None, None, agora, limite));
-        assert!(!ativo_com(&sp_com(&futuro), Some(agora + 100), Some(agora + 100), agora, limite));
+        assert!(!ativo_com(
+            &sp_com(&futuro),
+            Some(agora + 100),
+            Some(agora + 100),
+            agora,
+            limite
+        ));
     }
 
     #[test]
@@ -1061,7 +1108,10 @@ mod tests {
             .output()
             .unwrap();
         assert!(commit.status.success());
-        assert_eq!(git_atividade(Some(&p.to_string_lossy())), Some(1_577_836_800));
+        assert_eq!(
+            git_atividade(Some(&p.to_string_lossy())),
+            Some(1_577_836_800)
+        );
         assert_eq!(git_atividade(Some("/tmp/nao-existe-kf-painel")), None);
     }
 
@@ -1070,7 +1120,10 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let root = raiz_de(t.path());
         assert_eq!(command(&args(&["parado", "--xyz"])).2, 2);
-        assert_eq!(command(&args(&["parado", "--slug", "demo", "--root", &root])).2, 3);
+        assert_eq!(
+            command(&args(&["parado", "--slug", "demo", "--root", &root])).2,
+            3
+        );
         fila(t.path(), "demo", "a-correr");
         let p = t.path().join(FILA).join("demo.json");
         let mut sp = read_sp(&p).unwrap();

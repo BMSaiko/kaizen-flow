@@ -836,7 +836,13 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
         let v = lp::views(&state, &sps)
             .into_iter()
             .find(|v| !v.done && v.blocked.is_none() && !v.missing)?;
-        if kf_painel::parado(&v.slug, cli::valor(args, "--root").as_deref(), None, now, limite) {
+        if kf_painel::parado(
+            &v.slug,
+            cli::valor(args, "--root").as_deref(),
+            None,
+            now,
+            limite,
+        ) {
             Some(format!(
                 "panel stopped: no heartbeat, git or file activity for {} (limit {}s)",
                 v.slug, limite
