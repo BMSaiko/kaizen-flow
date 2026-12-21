@@ -32,6 +32,7 @@ kf-link = { path = "../kf-link" }
 kf-painel = { path = "../kf-painel" }
 kf-parity = { path = "../kf-parity" }
 kf-test = { path = "../kf-test" }
+kf-install = { path = "../kf-install" }
 
 [dev-dependencies]
 tempfile = "3"

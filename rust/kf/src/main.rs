@@ -183,6 +183,36 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("init") => {
+            let (out, err, rc) = kf_install::init::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("doctor") => {
+            let (out, err, rc) = kf_install::doctor::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("status") => {
+            let (out, err, rc) = kf_install::run_status(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("demo") => {
+            let (out, err, rc) = kf_install::demo::run_demo(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("privacy-audit") => {
+            let (out, err, rc) = kf_install::privacy::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("docs-init") => {
             let (out, err, rc) = kf_projdocs::run_docs_init(&args[1..]);
             print!("{out}");
