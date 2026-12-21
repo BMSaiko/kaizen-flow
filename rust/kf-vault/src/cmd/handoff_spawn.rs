@@ -920,6 +920,16 @@ mod tests {
     }
 
     #[test]
+    fn claude_cmd_sem_config_lanca_sem_model() {
+        let root = std::env::temp_dir().join(format!("kf-spawn-sem-cfg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut p = RealPorts::new(&root);
+        assert_eq!(p.claude_cmd("x"), strs(&["claude"]));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn claude_cmd_with_endpoint_prefixes_env() {
         let (mut p, root) = ports(Some(CFG), Some("local"));
         let mut want = strs(&[
