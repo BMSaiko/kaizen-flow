@@ -454,7 +454,7 @@ fn fase_em_maiusculas_e_canonica() {
         "--fase",
         "VERIFICAR",
         "--passo",
-        "p1",
+        "gates",
     ]);
     assert_eq!(rc2, 0, "{err2}");
     let (_, _, rc3) = run_journal(&[
