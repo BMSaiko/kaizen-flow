@@ -71,9 +71,9 @@ In parallel mode each story runs in its own terminal pane (up to 3 in total) wit
 
 ## Why it uses fewer tokens and ships more
 
-An analysis of one author's own usage reports (Claude Code, 2026-10-15 to 2026-11-02, 19 days, one repo, API-equivalent cost):
+Analyses of one author's own usage reports (Claude Code, API-equivalent cost): the first bullet covers the current window (2026-11-20 to 2026-12-21); the last two cover an earlier analysis (2026-10-15 to 2026-11-02, 19 days, one repo):
 
-- **380 SPs closed and 761 commits for $409.78**, about **$1.08 per SP** and $0.019 per request. Cost per SP fell from $1.77 in the first week to $1.11 in the second and $0.67 in the last five days.
+- **404 SPs closed and 871 commits** (all time). Transcript window 2026-11-20 to 2026-12-21: 45,214 requests, ~20.0M output tokens, $826.70 API-equivalent (~$2.05 per SP, window mismatch; quota is 5 h windows, not dollars). Method, formulas, per-metric tables and limits: [docs/provas/metricas-poda-v1.md](docs/provas/metricas-poda-v1.md). Before/after only, no control group.
 - **Cache reads were 1,839M tokens against 11.6M of output**: almost all spend is re-reading stable context, not generating. Fixed SP sections and short rules keep that context small and cacheable.
 - **Average context fell from 123K per request in the first week to about 80K per request from 2026-10-20 on** (inside michi cycles). The context guard (100K by default) stops sessions from growing until every request drags the whole history.
 
