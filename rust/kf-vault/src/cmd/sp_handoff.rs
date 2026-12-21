@@ -10,7 +10,7 @@ use std::process::Command;
 pub const BACKENDS: [&str; 5] = ["wezterm", "tmux", "herdr", "clipboard", "background"];
 pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
 
-pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect]";
+pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--sem-reflect] [--estrito]";
 
 pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
@@ -220,6 +220,7 @@ pub struct Args {
     pub harness: Option<String>,
     pub socket: Option<String>,
     pub dry_run: bool,
+    pub strict: bool,
     pub auto: bool,
     pub nivel: Option<String>,
     pub fase: Option<String>,
@@ -299,6 +300,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
                 a.max = Some(v.parse().map_err(|_| format!("--max inválido: {v}"))?);
             }
             "--dry-run" => a.dry_run = true,
+            "--estrito" => a.strict = true,
             "--auto" => a.auto = true,
             "--sem-reflect" => a.sem_reflect = true,
             "--sem-registo" => a.sem_registo = true,
@@ -311,6 +313,42 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
         return Err("exatamente um de --resolve, --write, --launch, --spawn".into());
     }
     Ok(a)
+}
+
+fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
+    let o = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .ok()?;
+    o.status
+        .success()
+        .then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
+pub fn git_warnings(dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some(branch) = git_out(dir, &["rev-parse", "--abbrev-ref", "HEAD"]) else {
+        return out;
+    };
+    if git_out(dir, &["status", "--porcelain"]).is_some_and(|s| !s.is_empty()) {
+        out.push("worktree suja: ficheiros por commitar não sobrevivem ao /new sem commit".into());
+    }
+    let ahead = git_out(dir, &["rev-list", "--count", "@{upstream}..HEAD"])
+        .and_then(|n| n.parse::<u32>().ok())
+        .unwrap_or(0);
+    if ahead > 0 {
+        out.push(format!("{ahead} commit(s) locais por empurrar"));
+    }
+    if let Some(agent) = sp_progress::worktree_agent(dir) {
+        if branch != format!("agent/{agent}") {
+            out.push(format!(
+                "ramo {branch} difere do da worktree (agent/{agent})"
+            ));
+        }
+    }
+    out
 }
 
 fn string_err(e: String) -> HandoffError {
@@ -397,6 +435,16 @@ fn execute(a: Args) -> Res<u8> {
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
         sp_progress::check_resume_fields(&body).map_err(string_err)?;
+        let warnings = git_warnings(&cwd);
+        for w in &warnings {
+            eprintln!("aviso: {w}");
+        }
+        if a.strict && !warnings.is_empty() {
+            return Err(HandoffError(format!(
+                "--estrito: {} aviso(s) antes de gravar",
+                warnings.len()
+            )));
+        }
         sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;
         if exception {
             sp_progress::record_reflect_exception(Path::new(target), "--sem-reflect", None)
@@ -713,6 +761,43 @@ mod tests {
         );
         assert!(r.is_err());
         assert!(!io.calls.iter().any(|c| c.iter().any(|x| x == "-l")));
+    }
+
+    #[test]
+    fn git_warnings_flags_dirty_and_clean() {
+        let d = std::env::temp_dir().join(format!("kfgw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let g = |a: &[&str]| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(&d)
+                .args(a)
+                .output()
+                .unwrap();
+        };
+        g(&["init", "-q"]);
+        g(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "i",
+        ]);
+        assert!(git_warnings(&d).is_empty());
+        std::fs::write(d.join("f"), "x").unwrap();
+        assert!(git_warnings(&d).iter().any(|w| w.contains("suja")));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn parse_estrito_flag() {
+        let a = parse(&sv(&["--write", "a", "--file", "b", "--estrito"])).unwrap();
+        assert!(a.strict);
     }
 
     #[test]
