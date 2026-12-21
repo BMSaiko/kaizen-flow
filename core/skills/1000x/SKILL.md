@@ -37,7 +37,7 @@ Ser delirante: fazer de tudo e tornar o impossível real. Proibido «não é rea
 
 ## Pontos de encaixe
 
-Só aqui, sem automatismo noutras fases: `/auditar` (fases 5-7: `prop check`, `prove check` sem `--run-kani`), pós-fix (`prop guard`), `ronda`/`manutencao` (Otimizar → speed, Limpar → prune) e `/1000x` a pedido.
+Só aqui, sem automatismo noutras fases: `/auditar` (fase verificar: `prop check`, `prove check` sem `--run-kani`), pós-fix (`prop guard`), `ronda`/`manutencao` (Otimizar → speed, Limpar → prune) e `/1000x` a pedido.
 
 ## Relatório
 

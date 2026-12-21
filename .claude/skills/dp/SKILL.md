@@ -1,6 +1,6 @@
 ---
 name: dp
-description: "Escreve o plano (_PLAN_*.md) com fases TDD, gates executáveis, riscos e critérios de done. Usar depois do DR, antes de executar uma tarefa complexa (fase 3 do michi)."
+description: "Escreve o plano (_PLAN_*.md) com fases TDD, gates executáveis, riscos e critérios de done. Usar depois do DR, antes de executar uma tarefa complexa (fase plano do michi)."
 version: 3.0.0
 ---
 # Deep Planning (DP)

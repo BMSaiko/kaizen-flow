@@ -8,11 +8,11 @@ Two `kf` commands move work to a fresh context without losing the thread: `kf sp
 kf sp-handoff --resolve [SLUG]              # find the story in Doing
 kf sp-handoff --write PATH --file BODY      # log progress in the story
 kf sp-handoff --launch PATH [--nivel L] [--auto] [--dry-run]
-kf sp-handoff --spawn SLUG... [--max N] [--backend B] [--harness H] [--pane P] [--json] [--dry-run] [--fase F] [--sem-reflect] [--sem-registo]
+kf sp-handoff --spawn SLUG... [--max N] [--backend B] [--harness H] [--pane P] [--json] [--dry-run] [--fase F] [--sem-registo]
 ```
 
 - `--resolve` returns the absolute path of the story in Doing (a program slug resolves to its Doing child). Several stories in Doing: rc 1 with the slugs listed, so the agent can ask and retry with the chosen one.
-- `--write PATH --file BODY` appends or replaces `## Progresso (sessão <date>)` and bumps `updated`. It refuses (rc 1) unless `## Reflect` has a `Reflect <fase>: ...` line for `--fase F`; `--sem-reflect` is the explicit exception and is logged in `## Progresso`. When the story has `parent:`, it also updates that child's `state` in the parent story and prints the next eligible child; when it prints `programa completo: <mother>`, ask the user before running the printed `kf sp-move --project <P> <mother> done`.
+- `--write PATH --file BODY` appends or replaces `## Progresso (sessão <date>)` and bumps `updated`. When the story has `parent:`, it also updates that child's `state` in the parent story and prints the next eligible child; when it prints `programa completo: <mother>`, ask the user before running the printed `kf sp-move --project <P> <mother> done`.
 - `--launch` reuses the pane and keeps the model (michi warns when the model is not `michi-exec`) and sends `/michi <path>`. `--nivel L` sends `/model` for that michi level first (claude harness only, needs `.claude/modelos.json`). `--auto` is the context-guard mode: no questions, it accepts a story in TODO (it does not move it; the new `/michi` runs `sp-move doing`) or Doing, and refuses Done.
 - `--spawn` opens one pane and one worktree per story (at most `--max` at once), starting `claude --model <id> --effort <level>` for the `michi-exec` role when `kf modelos` and its config are present (`--dry-run` prints the command; without them it warns on stderr and starts plain `claude`). The pane is named by the story slug.
 - In a pi pane (detected by `PI_CODING_AGENT`, or `--harness pi`) it writes `/new` and a prompt telling the session to read `.claude/skills/michi/SKILL.md` and run michi on the story (pi has no `/michi`). `--nivel` and `--spawn` do not apply there; the context warning comes from `pi/extensions/kf-context.ts`.
@@ -60,15 +60,15 @@ Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses 
 
 `kf loop-handoff --loop <skill> --slug <slug> --file BODY` hands an automatic loop over to a fresh context; `kf michi-handoff-auto decide|go` is what michi calls to decide and start the handoff.
 
-## Per-phase dossier
+## Dossier (optional)
 
-Each michi phase leaves one entry in the `## Dossier` section of the SP, so a cold-start agent can resume from the file alone.
+A michi phase can leave one entry in the `## Dossier` section of the SP, so a cold-start agent can resume from the file alone.
 
 - `kf dossier --sp FILE --fase F --draft [--passo P] [--gate G] [--dir D]` prints a draft built from journal steps, `git diff` and gates.
 - `kf dossier --sp FILE --fase F --write "<entry>"` appends the entry; it refuses incomplete or duplicate entries.
 - `kf dossier --sp FILE --fase F --check` exits 1 when the entry is missing or incomplete.
 - `kf retomar --sp FILE` prints the last phase and its next step.
-- `kf fase-check --slug S --sp FILE` also requires an entry per required phase; `--sem-dossier` skips that check.
+- No command requires it: `kf fase-check` and `kf sp-journal fim` ignore missing entries.
 
 Fields: Feito, Decisões, Provas, Ficheiros, Próximo passo.
 

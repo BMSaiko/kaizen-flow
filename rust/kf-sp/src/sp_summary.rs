@@ -232,7 +232,7 @@ fn erro(msg: &str) -> (String, String, i32) {
     )
 }
 
-/// `kf sp-resumo <slug> [--project P] --root R` → `(stdout, stderr, rc)`.
+/// `kf sp-resumo <slug> [--project P] [--root R]` → `(stdout, stderr, rc)`.
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
         Opt {
@@ -257,14 +257,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         }
         Err(e) => return erro(&e),
     };
-    let Some(root) = a.get("root") else {
-        return (
-            String::new(),
-            "kf sp-resumo: sem --root (a raiz por omissão fica no Python)\n".to_string(),
-            2,
-        );
-    };
-    let root = Path::new(root);
+    let root = a
+        .get("root")
+        .map_or_else(crate::sp_resolve::sp_root, std::path::PathBuf::from);
+    let root = root.as_path();
     let mut avisos = String::new();
     let slug = normalize_ref(&collect(root, true, &mut avisos), &a.posicionais[0]);
     let (rc, texto) = resumo(root, &slug, a.get("project").unwrap_or(""));

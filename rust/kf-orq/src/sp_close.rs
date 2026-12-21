@@ -11,7 +11,7 @@ use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases] [--auto-evidencia] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
+const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases MOTIVO] [--auto-evidencia] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
@@ -53,9 +53,7 @@ pub fn avisos(text: &str) -> Vec<String> {
         );
     }
     if !rx(r"(?m)^[ \t]*(?:[-*][ \t]+)?Reflect \S").is_match(&body(text, "Reflect")) {
-        out.push(
-            "FALTA: sem linhas 'Reflect <fase>:' no SP (correr /reflect fase|final)".to_string(),
-        );
+        out.push("FALTA: sem linhas 'Reflect <fase>:' no SP (correr /reflect)".to_string());
     }
     out
 }
@@ -124,6 +122,25 @@ pub fn register_waiver(path: &Path, reason: &str) -> std::io::Result<()> {
     };
     let line = format!(
         "{nl}## Dispensa de prova/reflect{nl}{nl}{}: {reason}{nl}",
+        today()
+    );
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(path)?
+        .write_all(line.as_bytes())
+}
+
+pub fn register_phase_waiver(path: &Path, reason: &str, missing: &[String]) -> std::io::Result<()> {
+    use std::io::Write;
+    let text = std::fs::read_to_string(path)?;
+    let entry = format!("{} (faltavam: {})", reason.trim(), missing.join(", "));
+    if body(&text, "Dispensa de fases").contains(&entry) {
+        return Ok(());
+    }
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let line = format!(
+        "{nl}{}{nl}{nl}{}: {entry}{nl}",
+        kf_sp::sp_metrics::PHASE_WAIVER,
         today()
     );
     std::fs::OpenOptions::new()
@@ -609,15 +626,15 @@ fn missing_phases(
     commit_dir: &Path,
     slug: &str,
 ) -> Result<Vec<String>, String> {
-    let michi = kf_sp::phases::michi_de_texto(&read_sp(&sp.path)?);
+    let tier = kf_sp::phases::escalao_de_texto(&read_sp(&sp.path)?);
     let journals = kf_sp::phases::journals_for(root, Some(commit_dir), slug);
     Ok(if journals.is_empty() {
-        kf_sp::phases::required_for(&michi)
+        kf_sp::phases::required_for(&tier)
             .into_iter()
             .map(String::from)
             .collect()
     } else {
-        kf_sp::phases::missing_in_journals(&journals, &michi)
+        kf_sp::phases::missing_in_journals(&journals, &tier)
     })
 }
 
@@ -668,7 +685,7 @@ pub struct Opts {
     pub budget: bool,
     pub commit: bool,
     pub tests: bool,
-    pub sem_fases: bool,
+    pub sem_fases: Option<String>,
     pub sem_reflect: bool,
     pub waiver: Option<String>,
     pub commit_dir: PathBuf,
@@ -816,8 +833,8 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         ));
     }
     let slug = sp.slug.clone();
-    if !o.sem_fases {
-        let falta = missing_phases(&sp, root, &o.commit_dir, &slug)?;
+    let falta = missing_phases(&sp, root, &o.commit_dir, &slug)?;
+    if o.sem_fases.is_none() {
         if !falta.is_empty() && o.auto_evidencia {
             let text = read_sp(&sp.path)?;
             match auto_evidence(root, &slug, &text, &falta, gh_pr_json, gh_pr_checks) {
@@ -830,7 +847,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
                 vec![
                     format!("faltam fases: {}", falta.join(", ")),
                     format!(
-                        "{slug}: SP continua em Doing (kf sp-journal skip --fase F --motivo M, ou --sem-fases)"
+                        "{slug}: SP continua em Doing (kf sp-journal skip --fase F --motivo M, ou --sem-fases \"motivo\")"
                     ),
                 ],
             ));
@@ -902,6 +919,9 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         repo: o.commit_dir.clone(),
     };
     let proj = Some(sp.project.as_str());
+    if let Some(reason) = o.sem_fases.as_ref().filter(|_| !falta.is_empty()) {
+        register_phase_waiver(&sp.path, reason, &falta).map_err(|e| e.to_string())?;
+    }
     let sp_text = read_sp(&sp.path)?;
     if o.next {
         lines.push(advance(&env, &slug, proj)?);
@@ -969,7 +989,7 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         flag("sem-testes"),
         flag("sem-commit"),
         val("sem-prova"),
-        flag("sem-fases"),
+        val("sem-fases"),
         flag("auto-evidencia"),
         flag("sem-reflect"),
         val("commit-dir"),
@@ -993,6 +1013,15 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
     else {
         return Err((String::new(), format!("{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver scripts/sp-list.py\n"), 2));
     };
+    if a.get("sem-fases")
+        .is_some_and(|m| m.trim().is_empty() || m.starts_with("--"))
+    {
+        return Err((
+            String::new(),
+            format!("{USAGE}kf sp-fechar: error: --sem-fases exige um motivo\n"),
+            2,
+        ));
+    }
     let explicit = a.get("root").map(PathBuf::from);
     let repo = repo_root().unwrap_or_else(|| PathBuf::from("."));
     if explicit.is_some() {
@@ -1007,7 +1036,7 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         budget: !a.flag("sem-budget"),
         commit: !a.flag("sem-commit"),
         tests: !a.flag("sem-testes"),
-        sem_fases: a.flag("sem-fases"),
+        sem_fases: a.get("sem-fases").map(str::to_string),
         auto_evidencia: a.flag("auto-evidencia"),
         sem_reflect: a.flag("sem-reflect"),
         waiver: a.get("sem-prova").map(str::to_string),
@@ -1023,7 +1052,7 @@ pub fn check(args: &[String]) -> Result<Vec<String>, String> {
         &slug,
         o.project.as_deref(),
         &o.commit_dir,
-        o.sem_fases || o.auto_evidencia,
+        o.sem_fases.is_some() || o.auto_evidencia,
         o.waiver.is_some(),
     )
 }

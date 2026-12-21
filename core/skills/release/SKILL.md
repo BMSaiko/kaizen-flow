@@ -7,7 +7,7 @@ version: 1.0.0
 
 Automatiza o reversível (versão, CHANGELOG, PR) e isola a decisão humana (a tag). Motor: `kf release`.
 
-Done único (release só Done com release notes na checklist): `michi/references/michi-gates.md` §Fase 5.
+Done único (release só Done com release notes na checklist): `michi/references/michi-gates.md` §Done.
 
 ## Fluxo
 

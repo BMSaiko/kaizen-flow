@@ -1,6 +1,6 @@
 ---
 name: dr
-description: Recolhe contexto do vault, do código e dos erros passados num Research Brief com fontes. Usar antes do DP ou numa tarefa complexa com contexto incompleto (fase 2 do michi).
+description: Recolhe contexto do vault, do código e dos erros passados num Research Brief com fontes. Usar antes do DP ou numa tarefa complexa com contexto incompleto (fase entender do michi).
 version: 3.0.0
 ---
 # Deep-Research (DR)
@@ -47,4 +47,4 @@ Validar: `kf dr-check <brief>` (rc 0). Sem Brief gravado, «não documentado = n
 
 ## Handoff DR → DP
 
-O plano cita `> Research: <caminho do Brief>`; confiança baixa vira risco; cada Lacuna é endereçada ou aceite como risco. Super Prompt de 8 secções como input: saltar fases 1-2 do michi e não repetir factos das secções 2-5.
+O plano cita `> Research: <caminho do Brief>`; confiança baixa vira risco; cada Lacuna é endereçada ou aceite como risco. Super Prompt de 8 secções como input: saltar a fase entender do michi e não repetir factos das secções 2-5.

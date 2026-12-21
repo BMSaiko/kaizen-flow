@@ -127,6 +127,7 @@ fn errors_policy(fm: &Frontmatter) -> Vec<Aviso> {
         "michi_modelo",
         &["simples", "default", "complexo", "critico"],
     );
+    enumerado(&mut errors, fm, "escalao", &crate::phases::TIERS);
     if fm.tem("execucao") {
         enumerado(&mut errors, fm, "execucao", &["sequencial", "paralelo"]);
         if fm.get("kind") != Some("program") {

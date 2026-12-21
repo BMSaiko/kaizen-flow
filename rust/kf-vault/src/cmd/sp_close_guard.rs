@@ -23,7 +23,10 @@ pub(crate) fn decide(command: &str) -> Option<String> {
     if args.iter().any(|a| a == "-h" || a == "--help") {
         return None;
     }
-    if let Some(w) = args.iter().find(|a| WAIVERS.contains(&a.as_str())) {
+    if let Some(w) = args
+        .iter()
+        .find(|a| WAIVERS.contains(&a.split('=').next().unwrap_or(a)))
+    {
         return Some(format!(
             "sp-close-guard: {w} is a waiver only the user may grant; ask with AskUserQuestion or fill the SP"
         ));
