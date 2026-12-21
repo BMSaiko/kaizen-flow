@@ -287,8 +287,12 @@ fn find_guarded(command: &str, cwd: &str) -> Option<GitHit> {
         if !GUARDED.contains(&sub.as_str()) {
             continue;
         }
-        let args: Vec<&String> = rest[i + 1..].iter().filter(|t| !t.starts_with('-')).collect();
-        if (sub == "checkout" || sub == "switch") && args.first().map(|s| s.as_str()) == Some("master")
+        let args: Vec<&String> = rest[i + 1..]
+            .iter()
+            .filter(|t| !t.starts_with('-'))
+            .collect();
+        if (sub == "checkout" || sub == "switch")
+            && args.first().map(|s| s.as_str()) == Some("master")
         {
             continue;
         }
@@ -464,7 +468,10 @@ impl Ctx {
     }
 
     fn main_checkout(&self, dir: &str) -> Option<Managed> {
-        let mut d = PathBuf::from(resolve(&std::env::current_dir().ok()?.to_string_lossy(), dir));
+        let mut d = PathBuf::from(resolve(
+            &std::env::current_dir().ok()?.to_string_lossy(),
+            dir,
+        ));
         while !d.exists() {
             let up = d.parent()?.to_path_buf();
             if up == d {
@@ -480,7 +487,10 @@ impl Ctx {
         }
         let mn = norm_lower(&main);
         let managed = mn == norm_lower(&self.vault)
-            || self.code_roots.iter().any(|r| mn.starts_with(&format!("{r}/")));
+            || self
+                .code_roots
+                .iter()
+                .any(|r| mn.starts_with(&format!("{r}/")));
         managed.then_some(Managed { main, top })
     }
 }
@@ -709,7 +719,11 @@ pub fn check_worktree(input: &Value) -> Option<String> {
         });
     let ctx = Ctx::new();
     let tool = input.get("tool_name").and_then(Value::as_str).unwrap_or("");
-    if let Some(fp) = ti.get("file_path").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+    if let Some(fp) = ti
+        .get("file_path")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
         let f = resolve(&cwd, &win_drive(fp));
         let hit = ctx.main_checkout(&parent_of(&f))?;
         let rel = relative(&hit.top, &f);
@@ -731,10 +745,7 @@ pub fn check_worktree(input: &Value) -> Option<String> {
         return Some(block_msg("o merge", &hit.main, None, c.unresolved));
     }
     let mut names: Vec<String> = Vec::new();
-    if let Some(staged) = gitq(
-        &c.dir,
-        &["diff", "--cached", "--name-status", "-z"],
-    ) {
+    if let Some(staged) = gitq(&c.dir, &["diff", "--cached", "--name-status", "-z"]) {
         let t: Vec<&str> = staged.split('\0').collect();
         let mut i = 0;
         while i < t.len() {
@@ -793,7 +804,14 @@ pub fn check_worktree(input: &Value) -> Option<String> {
                 }
                 if let Some(o) = gitq(
                     &c.dir,
-                    &["ls-files", "--others", "--exclude-standard", "-z", "--", &abs],
+                    &[
+                        "ls-files",
+                        "--others",
+                        "--exclude-standard",
+                        "-z",
+                        "--",
+                        &abs,
+                    ],
                 ) {
                     names.extend(split_z(&o).into_iter().filter(|n| !create_only(n)));
                 }
@@ -893,4 +911,15 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         Some(m) => (String::new(), format!("{m}\n"), 2),
         None => (String::new(), String::new(), 0),
     }
+}
+
+pub fn check_state_change() -> Option<String> {
+    kf_core::session::project_dir()?;
+    let cwd = std::env::current_dir().ok()?.to_string_lossy().into_owned();
+    let input = serde_json::json!({
+        "tool_name": "Bash",
+        "tool_input": {"command": "git commit -a"},
+        "cwd": cwd,
+    });
+    check_input(&input, None)
 }

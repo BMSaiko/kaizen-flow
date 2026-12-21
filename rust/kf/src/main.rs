@@ -22,6 +22,22 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
     }
+    const STATE_CHANGING: [&str; 5] = [
+        "auto-commit",
+        "pr-fechar",
+        "release",
+        "sp-fechar",
+        "sp-move",
+    ];
+    if args
+        .first()
+        .is_some_and(|a| STATE_CHANGING.contains(&a.as_str()))
+    {
+        if let Some(msg) = kf_guard::repo_guard::check_state_change() {
+            eprintln!("{msg}");
+            return ExitCode::from(1);
+        }
+    }
     match args.first().map(String::as_str) {
         Some("sb-worktree") => ExitCode::from(kf_wt::sb_worktree::run(&args[1..])),
         Some("herdr") => {
