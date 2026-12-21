@@ -773,7 +773,9 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     }
     let slug_owned = match a.get("slug").filter(|s| !s.is_empty()) {
         Some(s) => s.to_string(),
-        None => match crate::sp_journal_agent::infer_slug(&cwd_root()) {
+        None => match crate::sp_journal_agent::infer_slug(
+            &a.get("raiz").map(PathBuf::from).unwrap_or_else(cwd_root),
+        ) {
             Ok(s) => s,
             Err(reply) => return reply,
         },
@@ -1549,7 +1551,9 @@ mod tests {
 
     #[test]
     fn cli_requires_slug_and_a_valid_command() {
-        assert_eq!(call(&["estado"]).2, 2);
+        let d = tmp("cli-no-slug");
+        let root = d.to_string_lossy().into_owned();
+        assert_eq!(call(&["estado", "--raiz", root.as_str()]).2, 2);
         let (_, err, rc) = call(&["nada", "--slug", "s"]);
         assert_eq!(rc, 2);
         assert!(err.contains("invalid choice"));
