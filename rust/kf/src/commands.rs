@@ -53,6 +53,7 @@ pub const COMMANDS: &[&str] = &[
     "pane",
     "term-ls",
     "sp-fechar",
+    "sp-reflect",
     "sp-move",
     "plan-validate",
     "config",
