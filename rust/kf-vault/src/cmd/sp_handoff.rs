@@ -396,6 +396,7 @@ fn execute(a: Args) -> Res<u8> {
             .as_deref()
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+        sp_progress::check_resume_fields(&body).map_err(string_err)?;
         sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;
         if exception {
             sp_progress::record_reflect_exception(Path::new(target), "--sem-reflect", None)

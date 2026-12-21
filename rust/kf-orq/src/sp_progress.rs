@@ -213,6 +213,24 @@ pub fn check_delta(body: &str) -> Res<()> {
     Ok(())
 }
 
+pub const REQUIRED_FIELDS: [&str; 2] = ["Fase", "Próximo passo"];
+
+pub fn check_resume_fields(body: &str) -> Res<()> {
+    let lines: Vec<String> = body.lines().map(str::to_string).collect();
+    let missing: Vec<&str> = REQUIRED_FIELDS
+        .iter()
+        .copied()
+        .filter(|f| kf_sp::sp_state::progress_field(&lines, f).is_none())
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "progresso sem {}: a sessão nova precisa de linhas `Fase: <nome>` e `Próximo passo: <comando ou ação exata>`",
+        missing.join(" nem ")
+    ))
+}
+
 fn split_keep(raw: &str) -> Vec<String> {
     splitlines_keep(raw).into_iter().map(String::from).collect()
 }
@@ -403,6 +421,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn resume_fields_accept_plain_and_bold_and_bullets() {
+        check_resume_fields("Fase: da\nPróximo passo: kf x").unwrap();
+        check_resume_fields("- **Fase**: da\n- **Próximo passo**: kf x").unwrap();
+        check_resume_fields("**Fase:** da\n**Próximo passo:** kf x").unwrap();
+    }
+
+    #[test]
+    fn resume_fields_reject_missing_or_empty() {
+        let e = check_resume_fields("Estado: ok\nPróximo passo: kf x").unwrap_err();
+        assert!(e.contains("Fase") && !e.contains("nem"));
+        let e = check_resume_fields("Fase: da\nPróximo passo:   ").unwrap_err();
+        assert!(e.contains("Próximo passo"));
+        assert!(check_resume_fields("fez A").is_err());
     }
 
     #[test]
