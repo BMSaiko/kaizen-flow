@@ -72,7 +72,6 @@ Se aparecer `[context-guard] Contexto … >= limite`: acabar o passo em curso (n
 | `[context-guard]` dentro de um painel de SP | `/sp-handoff --launch <SP> --auto` no próprio painel (reflect, `## Progresso`, `/new`, retoma): estado `a-correr`, painel, vaga e lock mantidos | nunca `bloqueado` por contexto nem painel novo; se o handoff falhar, `kaizen resume <slug>` retoma-o |
 | Modo auto (`--auto`) | `--launch --auto` por fase | sem `AskUserQuestion` |
 | Sem SP em Doing | nada (`/handoff` só em conversa livre) | |
-| `/michi` com contexto ≥ 40K (`CLAUDE_MICHI_START_LIMIT`) | `[context-guard]` no arranque: `/sp-handoff --launch --auto`, sem perguntar | uma vez por sessão; não começar o ciclo na sessão cheia |
 
 ## Review restart (pushback)
 
