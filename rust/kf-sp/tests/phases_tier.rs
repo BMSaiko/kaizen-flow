@@ -160,7 +160,9 @@ fn a_reverted_review_is_missing_again() {
 fn closing_the_verify_step_is_not_a_review() {
     let d = tempfile::tempdir().unwrap();
     finish(d.path(), "s", "verificar", "verificar").unwrap();
-    skip(d.path(), "s", "verificar", "gates", "x").unwrap();
+    for step in ["gates", "auditar"] {
+        skip(d.path(), "s", "verificar", step, "x").unwrap();
+    }
     for tier in ["media", "grande"] {
         assert!(missing(d.path(), "s", tier).contains(&"verificar".to_string()));
     }
@@ -218,4 +220,21 @@ fn a_started_sp_never_drops_below_its_implicit_tier() {
         tier("status: TODO\nmichi_modelo: critico", "pequena"),
         "pequena"
     );
+}
+
+#[test]
+fn the_open_closing_step_does_not_block_the_close() {
+    for (phase, step) in [("commit", "fechar"), ("ship", "fechar")] {
+        let d = tempfile::tempdir().unwrap();
+        for old in [
+            "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report",
+            "reflect",
+        ] {
+            finish(d.path(), "s", old, old).unwrap();
+        }
+        begin(d.path(), "s", phase, step, true).unwrap();
+        assert!(missing(d.path(), "s", "grande").is_empty(), "{phase}");
+        begin(d.path(), "s", "ship", "report", true).unwrap();
+        assert_eq!(missing(d.path(), "s", "grande"), ["ship"], "{phase}");
+    }
 }

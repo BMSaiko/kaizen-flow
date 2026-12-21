@@ -870,3 +870,31 @@ fn phase_waiver_needs_a_reason() {
         assert_eq!(kf_orq::sp_close::run(&args).2, 2, "{args:?}");
     }
 }
+
+#[test]
+fn a_failed_close_leaves_no_phase_waiver() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("failed-waiver");
+    let p = make_sp(&d, "Doing", "a", "false", "", PROOF);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_ne!(rc, 0, "{}", joined(&lines));
+    let text = std::fs::read_to_string(&p).unwrap();
+    assert!(!text.contains("## Dispensa de fases"), "{text}");
+}
+
+#[test]
+fn an_open_closing_step_still_closes_the_sp() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("open-closing");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    for f in ["entender", "plano", "fazer"] {
+        kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
+    }
+    kf_sp::sp_journal::finish(&d, "a", "verificar", "review").unwrap();
+    kf_sp::sp_journal::finish(&d, "a", "ship", "pr").unwrap();
+    kf_sp::sp_journal::begin(&d, "a", "ship", "fechar", true).unwrap();
+    let mut o = opts(&d, None);
+    o.sem_fases = None;
+    let (rc, lines) = close(&d, "a", &o).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+}

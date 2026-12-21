@@ -110,6 +110,10 @@ pub(crate) fn escalao_em_arquivo(path: &Path) -> String {
     }
 }
 
+fn is_closing_step(phase: &str, step: &str) -> bool {
+    phase == "commit" || (phase == "ship" && matches!(step, "fechar" | "commit"))
+}
+
 fn satisfied(events: &[Event]) -> HashSet<String> {
     let mut last: HashMap<(String, String), (String, usize)> = HashMap::new();
     let mut skip_at: HashMap<String, usize> = HashMap::new();
@@ -125,7 +129,7 @@ fn satisfied(events: &[Event]) -> HashSet<String> {
     }
     let mut done: HashSet<String> = HashSet::new();
     let mut open: HashSet<String> = HashSet::new();
-    for ((fase, _), (ev, idx)) in &last {
+    for ((fase, step), (ev, idx)) in &last {
         match ev.as_str() {
             "fim" | "skip" => {
                 done.insert(fase.clone());
@@ -135,7 +139,7 @@ fn satisfied(events: &[Event]) -> HashSet<String> {
                     .into_iter()
                     .flatten()
                     .any(|f| skip_at.get(f).is_some_and(|si| *si > *idx));
-                if !closed_by_skip {
+                if !closed_by_skip && !is_closing_step(fase, &step.to_lowercase()) {
                     open.insert(fase.clone());
                 }
             }
@@ -169,7 +173,7 @@ fn reviewed(events: &[Event]) -> bool {
         .iter()
         .any(|(phase, step, ev)| match phase.as_str() {
             "review" => true,
-            "verificar" => step.contains("review") || (ev == "skip" && step != "gates"),
+            "verificar" => step.contains("review") || (ev == "skip" && step == "verificar"),
             _ => false,
         })
 }

@@ -682,7 +682,7 @@ mod tests {
         for p in crate::phases::required_for("grande") {
             if let Some(pi) = crate::phases::CANONICAL.iter().position(|q| *q == p) {
                 if pi < ci && !done.contains(p) {
-                    let _ = crate::sp_journal::skip(root, slug, p, "p0", "teste");
+                    let _ = crate::sp_journal::skip(root, slug, p, p, "teste");
                 }
             }
         }

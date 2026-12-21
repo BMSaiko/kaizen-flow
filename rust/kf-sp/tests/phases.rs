@@ -26,7 +26,7 @@ fn skip_all_before(d: &Tmp, slug: &str, fase: &str) {
     for p in required_for("grande") {
         let pi = CANONICAL.iter().position(|q| *q == p).unwrap();
         if pi < idx {
-            skip(d, slug, p, "p0", "teste").unwrap();
+            skip(d, slug, p, p, "teste").unwrap();
         }
     }
 }
@@ -402,7 +402,7 @@ fn cli_fase_check_completo_rc_zero() {
     let d = tmp("fase-check-completo");
     let root = d.to_string_lossy().into_owned();
     for p in CANONICAL {
-        skip(&d, "s", p, "p1", "teste").unwrap();
+        skip(&d, "s", p, p, "teste").unwrap();
     }
     let (out, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
     assert_eq!(rc, 0);

@@ -834,11 +834,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
     }
     let slug = sp.slug.clone();
     let falta = missing_phases(&sp, root, &o.commit_dir, &slug)?;
-    if let Some(reason) = &o.sem_fases {
-        if !falta.is_empty() {
-            register_phase_waiver(&sp.path, reason, &falta).map_err(|e| e.to_string())?;
-        }
-    } else {
+    if o.sem_fases.is_none() {
         if !falta.is_empty() && o.auto_evidencia {
             let text = read_sp(&sp.path)?;
             match auto_evidence(root, &slug, &text, &falta, gh_pr_json, gh_pr_checks) {
@@ -923,6 +919,9 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         repo: o.commit_dir.clone(),
     };
     let proj = Some(sp.project.as_str());
+    if let Some(reason) = o.sem_fases.as_ref().filter(|_| !falta.is_empty()) {
+        register_phase_waiver(&sp.path, reason, &falta).map_err(|e| e.to_string())?;
+    }
     let sp_text = read_sp(&sp.path)?;
     if o.next {
         lines.push(advance(&env, &slug, proj)?);
