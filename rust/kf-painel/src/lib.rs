@@ -544,8 +544,8 @@ pub fn command(args: &[String]) -> (String, String, i32) {
         Some("estado") => estado_cmd(args),
         Some("vivo") => vivo_cmd(args),
         Some("parado") => parado_cmd(args),
-        Some("--help") | Some("-h") => (format!("{USO}"), String::new(), 0),
-        _ => (String::new(), format!("{USO}"), 2),
+        Some("--help") | Some("-h") => (USO.to_string(), String::new(), 0),
+        _ => (String::new(), USO.to_string(), 2),
     }
 }
 
@@ -640,7 +640,7 @@ fn parado_cmd(args: &[String]) -> (String, String, i32) {
         if let Some(resto) = a.strip_prefix("--") {
             match resto {
                 "slug" | "root" => i += 2,
-                other if other.is_empty() => i += 1,
+                "" => i += 1,
                 other => {
                     return (
                         String::new(),
