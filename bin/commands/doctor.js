@@ -3,7 +3,6 @@ const fs = require("fs");
 const path = require("path");
 const { detectMode } = require("../mode.js");
 const { init, configDir } = require("./init.js");
-const { homedir } = require("../env.js");
 const { formatar } = require("./erros.js");
 const { findBinary } = require("../kf-dispatch.js");
 const { spawnSync } = require("child_process");

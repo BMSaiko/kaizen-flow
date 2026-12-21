@@ -184,3 +184,8 @@ scripts/test_amata_cas_lint.py  # portado: rust/kf/tests/golden_amata.rs (13 cas
 scripts/test_amata_sessao.py  # portado: rust/kf/tests/golden_amata.rs (6 casos sessao)
 scripts/test_plataforma_ramos.py  # coberto por rust/kf-vault amata_sessao.rs (powershell/xdg-open l.263/269)
 rust/kf-sp/tests/encadeamento_cadeia.rs  # coberto por kf-orq (advance em sp_move.rs: next_closes_child_and_opens_next_eligible e irmaos); SP kaizenflow-remover-sp-close-2026-12-13
+# remoção dos adapters e da flag --harness (SP kaizen-flow-remover-adapters-harness-2026-12-20), autorizada pelo BMS
+tests/adapters.test.js  # removido: adapters/ já não existe
+tests/cli-hardening.test.js = 28  # asserts de --harness removidos
+tests/init-config.test.js = 34  # asserts de --harness removidos
+tests/term.test.js = 18  # asserts de --harness removidos
