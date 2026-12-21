@@ -3,6 +3,7 @@
 
 use crate::pytext::universal_newlines;
 use crate::schema::{validate, warnings, Sp, FOLDERS};
+use kf_core::agent_out::AgentOut;
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -47,15 +48,23 @@ fn docs_notice(sp: &Sp) -> Option<String> {
     ))
 }
 
-/// `kf sp-validate <SP.md...>`: rc 0 válido, 1 problemas, 2 uso.
+/// `kf sp-validate [--json] <SP.md...>`: rc 0 válido, 1 problemas, 2 uso.
+/// Com `--json` o stdout é o esquema `{ok, reason, next}` numa linha; sem `--json`, texto humano.
 pub fn sp_validate(args: &[String]) -> (String, String, i32) {
+    let json = args.iter().any(|a| a == "--json");
+    let args: Vec<String> = args
+        .iter()
+        .filter(|a| a.as_str() != "--json")
+        .cloned()
+        .collect();
     if args.is_empty() {
         let err =
             format!("{USO}sp-validate.py: error: the following arguments are required: paths\n");
         return (String::new(), err, 2);
     }
     let (mut out, mut err, mut rc) = (String::new(), String::new(), 0);
-    for raw in args {
+    let mut falhas: Vec<String> = Vec::new();
+    for raw in &args {
         let path = Path::new(raw);
         let texto = match std::fs::read(path) {
             Ok(b) => match String::from_utf8(b) {
@@ -63,12 +72,14 @@ pub fn sp_validate(args: &[String]) -> (String, String, i32) {
                 Err(_) => {
                     err.push_str(&format!("{raw}: erro de leitura (UnicodeDecodeError)\n"));
                     rc = 1;
+                    falhas.push(format!("{raw}: erro de leitura"));
                     continue;
                 }
             },
             Err(e) => {
                 err.push_str(&format!("{raw}: erro de leitura ({})\n", classe_erro(&e)));
                 rc = 1;
+                falhas.push(format!("{raw}: erro de leitura ({})", classe_erro(&e)));
                 continue;
             }
         };
@@ -90,10 +101,27 @@ pub fn sp_validate(args: &[String]) -> (String, String, i32) {
             out.push_str(&format!("{nome}: ok\n"));
         } else {
             rc = 1;
-            for e in errors {
+            for e in &errors {
                 err.push_str(&format!("{nome}: {e}\n"));
             }
+            falhas.push(format!("{nome}: {}", errors.join("; ")));
         }
+    }
+    if json {
+        let saida = AgentOut::new(
+            falhas.is_empty(),
+            if falhas.is_empty() {
+                format!("{} ficheiros válidos", args.len())
+            } else {
+                falhas.join("; ")
+            },
+            if falhas.is_empty() {
+                "continua"
+            } else {
+                "corrige os erros listados e volta a validar"
+            },
+        );
+        return (format!("{}\n", saida.json()), err, rc);
     }
     (out, err, rc)
 }

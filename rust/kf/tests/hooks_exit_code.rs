@@ -270,3 +270,81 @@ fn da_with_cuts_or_nenhum_passes_in_auto_mode() {
         assert_eq!(rc, 0, "{err}");
     }
 }
+
+#[test]
+fn ask_guard_message_com_pergunta_bloqueia_rc_1() {
+    let (rc, out, err) = run_hook_full(
+        &["ask-guard", "--message", "queres que eu faca X?", "--json"],
+        &[],
+        "",
+    );
+    assert_eq!(rc, 1, "{err}");
+    let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(v["ok"], serde_json::json!(false));
+    let next = v["next"].as_str().unwrap();
+    assert!(next.lines().count() <= 1, "{next}");
+    assert!(!v["reason"].as_str().unwrap().is_empty());
+}
+
+#[test]
+fn ask_guard_message_sem_pergunta_ok_rc_0() {
+    let (rc, out, err) = run_hook_full(
+        &[
+            "ask-guard",
+            "--message",
+            "corri os testes e passaram todos",
+            "--json",
+        ],
+        &[],
+        "",
+    );
+    assert_eq!(rc, 0, "{err}");
+    let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(v["ok"], serde_json::json!(true));
+}
+
+#[test]
+fn ask_guard_sem_args_diretos_da_uso_rc_2() {
+    let (rc, _, err) = run_hook_full(&["ask-guard", "--json"], &[], "");
+    assert_eq!(rc, 2, "{err}");
+    assert!(err.contains("--message"), "{err}");
+}
+
+#[test]
+fn ask_guard_stdin_alias_mantem_bloqueio_com_rc_0() {
+    let (rc, out, err) = run_hook_full(
+        &["ask-guard"],
+        &[],
+        r#"{"last_assistant_message":"queres que eu faca X?"}"#,
+    );
+    assert_eq!(rc, 0, "{err}");
+    let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(v["decision"], serde_json::json!("block"));
+}
+
+#[test]
+fn ask_guard_stdin_alias_sem_pergunta_ok() {
+    let (rc, out, err) = run_hook_full(
+        &["ask-guard"],
+        &[],
+        r#"{"last_assistant_message":"corri os testes e passaram todos"}"#,
+    );
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.trim().is_empty(), "{out}");
+}
+
+#[test]
+fn ask_guard_help_mostra_uso_novo() {
+    let (rc, out, err) = run_hook_full(&["ask-guard", "--help"], &[], "");
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.contains("--message"), "{out}");
+    assert!(out.contains("--json"), "{out}");
+}
+
+#[test]
+fn sp_validate_hook_help_mostra_uso_novo() {
+    let (rc, out, err) = run_hook_full(&["sp-validate-hook", "--help"], &[], "");
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.contains("sp-validate"), "{out}");
+    assert!(out.to_lowercase().contains("deprecat"), "{out}");
+}
