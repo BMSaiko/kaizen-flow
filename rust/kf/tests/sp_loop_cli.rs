@@ -855,7 +855,15 @@ fn check_respects_an_armed_wakeup() {
 fn tick_arm_claude_arms_the_wakeup_marker() {
     let e = Env::new();
     assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", "t"])), 0);
-    let c = e.run(&["tick-arm", "--harness", "claude", "--id", "t", "--delay", "300"]);
+    let c = e.run(&[
+        "tick-arm",
+        "--harness",
+        "claude",
+        "--id",
+        "t",
+        "--delay",
+        "300",
+    ]);
     assert_eq!(rc(&c), 0, "{}", err(&c));
     let at: u64 = std::fs::read_to_string(e.state.path().join("sp-loop.t.wake"))
         .unwrap()

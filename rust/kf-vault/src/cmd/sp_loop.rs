@@ -318,6 +318,32 @@ fn tick_file(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("sp-loop.{id}.tick"))
 }
 
+pub fn note_merged(dir: &Path, slug: &str, pr: &str) -> usize {
+    let mut touched = 0;
+    for id in lp::list_ids(dir) {
+        let Ok(Some(mut state)) = lp::load(dir, &id) else {
+            continue;
+        };
+        let mut changed = false;
+        for e in state.entries.iter_mut().filter(|e| e.slug == slug) {
+            if e.blocked.is_some() {
+                e.blocked = Some(format!(
+                    "PR {pr} merged; close with `kf sp-fechar {slug} --auto-evidencia`"
+                ));
+                changed = true;
+            }
+        }
+        if changed && lp::save(dir, &id, &state).is_ok() {
+            touched += 1;
+        }
+    }
+    touched
+}
+
+pub fn note_merged_default(slug: &str, pr: &str) -> usize {
+    note_merged(&kf_disco::state_dir(&root::vault_root()), slug, pr)
+}
+
 fn wake_file(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("sp-loop.{id}.wake"))
 }
@@ -1595,5 +1621,48 @@ mod central_tests {
             kind: String::new(),
             path: dir.join(format!("{slug}.md")),
         }
+    }
+}
+
+#[cfg(test)]
+mod merged_tests {
+    use super::*;
+
+    #[test]
+    fn merge_replaces_a_stale_open_pr_reason() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = lp::State {
+            entries: vec![
+                lp::Entry {
+                    slug: "a".into(),
+                    project: "p".into(),
+                    attempts: 1,
+                    blocked: Some("PR aberto".into()),
+                },
+                lp::Entry {
+                    slug: "b".into(),
+                    project: "p".into(),
+                    attempts: 0,
+                    blocked: None,
+                },
+            ],
+            max_attempts: 3,
+            phase: Phase::Running,
+            reason: String::new(),
+            started: 1,
+            idle_blocks: 0,
+            last_done: 0,
+            last_progress: 1,
+        };
+        lp::save(dir.path(), "x", &state).unwrap();
+        assert_eq!(note_merged(dir.path(), "a", "560"), 1);
+        assert_eq!(note_merged(dir.path(), "b", "560"), 0);
+        state = lp::load(dir.path(), "x").unwrap().unwrap();
+        let reason = state.entries[0].blocked.clone().unwrap();
+        assert!(
+            reason.contains("merged") && !reason.contains("aberto"),
+            "{reason}"
+        );
+        assert!(state.entries[1].blocked.is_none());
     }
 }

@@ -583,6 +583,19 @@ fn main() -> ExitCode {
         }
         Some("pr-fechar") => {
             let (out, err, rc) = kf_orq::pr_close::run(&args[1..]);
+            if rc == 0 {
+                let sp = args
+                    .iter()
+                    .position(|a| a == "--sp")
+                    .and_then(|i| args.get(i + 1));
+                let pr = args
+                    .iter()
+                    .skip(1)
+                    .find(|a| !a.starts_with("--") && a.chars().all(|c| c.is_ascii_digit()));
+                if let (Some(sp), Some(pr)) = (sp, pr) {
+                    kf_vault::cmd::sp_loop::note_merged_default(sp, pr);
+                }
+            }
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
