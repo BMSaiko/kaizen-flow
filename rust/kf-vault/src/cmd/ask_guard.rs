@@ -234,9 +234,13 @@ fn starts_with_starter(sentence: &str) -> bool {
         Some(r) if r.starts_with(char::is_whitespace) => r.trim_start(),
         _ => &s,
     };
-    STARTERS
-        .iter()
-        .any(|alt| s.starts_with(alt) && fronteira(s, alt.len(), alt.len()))
+    STARTERS.iter().any(|alt| {
+        s.starts_with(alt)
+            && s[alt.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+    })
 }
 
 fn e_pergunta_sim_nao(texto: &str) -> bool {
@@ -1010,7 +1014,86 @@ fn hook(payload: &Json) -> Option<Json> {
     ]))
 }
 
-pub fn run(_args: &[String]) -> u8 {
+fn arg_value(args: &[String], flag: &str) -> Option<String> {
+    let i = args.iter().position(|a| a == flag)?;
+    args.get(i + 1).cloned()
+}
+
+/// Modo agente: decide sobre uma mensagem direta; rc 0 ok, 1 bloqueio.
+fn decidir_message(texto: &str) -> kf_core::agent_out::AgentOut {
+    if e_pergunta_sim_nao(texto) {
+        kf_core::agent_out::AgentOut::new(
+            false,
+            REASON,
+            "refaz com AskUserQuestion: Sim/Não (recomendada primeiro) + resposta livre «Other»",
+        )
+    } else {
+        kf_core::agent_out::AgentOut::new(true, "sem pergunta sim/nao em texto", "continua")
+    }
+}
+
+/// Modo agente sobre um transcript: mesma lógica do hook sem loops nem `stop_hook_active`.
+fn decidir_transcript(texto: Option<&str>, perguntou: bool, sinais: &Json) -> kf_core::agent_out::AgentOut {
+    let texto = texto.unwrap_or("");
+    if perguntou {
+        return kf_core::agent_out::AgentOut::new(true, "turno ja tem AskUserQuestion", "continua");
+    }
+    if e_pergunta_sim_nao(texto) {
+        return kf_core::agent_out::AgentOut::new(
+            false,
+            REASON,
+            "refaz com AskUserQuestion: Sim/Não (recomendada primeiro) + resposta livre «Other»",
+        );
+    }
+    if isento_followup(texto, Some(sinais)).is_some() {
+        return kf_core::agent_out::AgentOut::new(true, "follow-up isento", "continua");
+    }
+    let passos = passos_sugeridos(Some(sinais)).join("; ");
+    kf_core::agent_out::AgentOut::new(
+        false,
+        format!("{FOLLOWUP} Sugestões: {passos}."),
+        "acrescenta AskUserQuestion com 2-4 próximos passos",
+    )
+}
+
+fn run_direct(args: &[String]) -> u8 {
+    let json = args.iter().any(|a| a == "--json");
+    let emit = |saida: &kf_core::agent_out::AgentOut| {
+        if json {
+            println!("{}", saida.json());
+        } else {
+            print!("{}", saida.text());
+        }
+    };
+    if let Some(m) = arg_value(args, "--message") {
+        let saida = decidir_message(&m);
+        emit(&saida);
+        return u8::from(!saida.ok);
+    }
+    if let Some(t) = arg_value(args, "--transcript") {
+        return match from_transcript(Path::new(&t)) {
+            Ok((texto, perguntou, sinais)) => {
+                let saida = decidir_transcript(texto.as_deref(), perguntou, &sinais);
+                emit(&saida);
+                u8::from(!saida.ok)
+            }
+            Err(e) => {
+                eprintln!("erro: {e}\n");
+                2
+            }
+        };
+    }
+    eprintln!("uso: kf ask-guard (--message TEXT | --transcript PATH) [--json]\n");
+    2
+}
+
+pub fn run(args: &[String]) -> u8 {
+    if args
+        .iter()
+        .any(|a| a == "--message" || a == "--transcript" || a == "--json")
+    {
+        return run_direct(args);
+    }
     let mut bytes = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut bytes);
     let texto = String::from_utf8_lossy(&bytes).into_owned();
@@ -1058,5 +1141,31 @@ mod launch_tests {
     #[test]
     fn plain_launch_still_works() {
         assert!(tem_launch("kf sp-handoff --launch /tmp/h.md"));
+    }
+}
+
+#[cfg(test)]
+mod direct_tests {
+    use super::decidir_message;
+
+    #[test]
+    fn mensagem_com_pergunta_sim_nao_bloqueia() {
+        let saida = decidir_message("queres que eu faca X?");
+        assert!(!saida.ok);
+        assert!(saida.next.lines().count() <= 1, "{}", saida.next);
+        assert!(!saida.reason.is_empty());
+    }
+
+    #[test]
+    fn mensagem_sem_pergunta_da_ok() {
+        let saida = decidir_message("corri os testes e passaram todos");
+        assert!(saida.ok);
+        assert!(saida.next.lines().count() <= 1);
+    }
+
+    #[test]
+    fn pergunta_em_outra_linha_da_ok() {
+        let saida = decidir_message("relatorio feito\nsem pergunta");
+        assert!(saida.ok);
     }
 }
