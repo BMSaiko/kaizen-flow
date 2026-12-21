@@ -466,6 +466,7 @@ mod tests {
         assert!(e.contains("Fase") && !e.contains("nem"));
         let e =
             check_resume_fields("Fase: da\nPróximo passo:   \nJobs em fundo: nenhum").unwrap_err();
+        assert!(e.contains("Próximo passo"));
         let e = check_resume_fields("Fase: da\nPróximo passo: kf x").unwrap_err();
         assert!(e.contains("Jobs em fundo"));
         assert!(e.contains("Próximo passo"));
