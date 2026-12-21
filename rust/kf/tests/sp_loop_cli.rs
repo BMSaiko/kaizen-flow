@@ -828,3 +828,39 @@ fn next_runs_an_sp_whose_plan_has_cuts_including_nenhum() {
         assert!(out(&n).contains("RUN a"));
     }
 }
+
+#[test]
+fn check_respects_an_armed_wakeup() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", "w"])), 0);
+    let armed = e.run(&["wait", "--id", "w", "--delay", "600"]);
+    assert_eq!(rc(&armed), 0, "{}", err(&armed));
+    for _ in 0..5 {
+        let c = e.run(&["check", "--id", "w"]);
+        assert_eq!(rc(&c), 0, "{}", err(&c));
+        assert!(err(&c).contains("wakeup armed"), "{}", err(&c));
+        assert!(!err(&c).contains("Run the michi"));
+    }
+    let status = out(&e.run(&["status", "--id", "w"]));
+    assert!(status.contains("running"), "{status}");
+    let marker = e.state.path().join("sp-loop.w.wake");
+    assert!(marker.exists());
+    std::fs::write(&marker, "1").unwrap();
+    let c = e.run(&["check", "--id", "w"]);
+    assert_eq!(rc(&c), 2, "{}", err(&c));
+    assert!(err(&c).contains("Run the michi"));
+}
+
+#[test]
+fn tick_arm_claude_arms_the_wakeup_marker() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", "t"])), 0);
+    let c = e.run(&["tick-arm", "--harness", "claude", "--id", "t", "--delay", "300"]);
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    let at: u64 = std::fs::read_to_string(e.state.path().join("sp-loop.t.wake"))
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(at > now() + 200 && at <= now() + 300);
+}
