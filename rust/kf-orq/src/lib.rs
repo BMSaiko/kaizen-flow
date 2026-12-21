@@ -20,5 +20,6 @@ pub mod ship_proof;
 pub mod sp_close;
 pub mod sp_move;
 pub mod sp_progress;
+pub mod sp_reflect;
 pub mod tab_title;
 pub mod term_ls;

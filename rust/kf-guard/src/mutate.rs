@@ -185,11 +185,13 @@ struct Copy(PathBuf);
 
 impl Copy {
     fn make(repo: &Path) -> Result<Copy, String> {
+        static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
             "kf-mutate-{}-{}",
             std::process::id(),
-            Instant::now().elapsed().as_nanos()
+            SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
+        let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let copy = Copy(dir);
         for rel in tracked_files(repo)? {
