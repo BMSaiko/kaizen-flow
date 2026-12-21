@@ -40,20 +40,11 @@ fn strip_trailing_date(slug: &str) -> String {
 }
 
 pub(crate) fn title_argv(backend: &str, pane: &str, title: &str) -> Vec<String> {
-    let v: Vec<&str> = match backend {
-        "wezterm" => vec![
-            "wezterm",
-            "cli",
-            "--no-auto-start",
-            "set-tab-title",
-            "--pane-id",
-            pane,
-            title,
-        ],
-        "herdr" => vec!["herdr", "pane", "rename", pane, title],
-        _ => vec!["tmux", "rename-window", "-t", pane, title],
-    };
-    v.into_iter().map(String::from).collect()
+    let _ = backend;
+    vec!["herdr", "pane", "rename", pane, title]
+        .into_iter()
+        .map(String::from)
+        .collect()
 }
 
 pub(crate) fn set_title(
@@ -66,7 +57,7 @@ pub(crate) fn set_title(
     let pane_arg = pane.filter(|p| !p.is_empty());
     let backend = match (&current, pane_arg) {
         (Some((b, _)), _) => *b,
-        (None, Some(_)) => "wezterm",
+        (None, Some(_)) => "herdr",
         (None, None) => return false,
     };
     let pane_id = match pane_arg {
@@ -208,40 +199,28 @@ mod tests {
     }
 
     #[test]
-    fn wezterm_argv_from_env() {
+    fn herdr_argv_from_env() {
         let r = fake(0, false);
-        let env = |k: &str| (k == "WEZTERM_PANE").then(|| "7".to_string());
+        let env = |k: &str| (k == "HERDR_PANE_ID").then(|| "7".to_string());
         assert!(set_title("meu slug", None, &env, &r));
         assert_eq!(
             r.seen.borrow()[0],
-            vec![
-                "wezterm",
-                "cli",
-                "--no-auto-start",
-                "set-tab-title",
-                "--pane-id",
-                "7",
-                "meu-slug"
-            ]
+            vec!["herdr", "pane", "rename", "7", "meu-slug"]
         );
     }
 
     #[test]
-    fn explicit_pane_without_multiplexer_uses_wezterm() {
+    fn explicit_pane_without_backend_env_uses_herdr() {
         let r = fake(0, false);
         assert!(set_title("abc", Some("3"), &no_env, &r));
-        assert_eq!(r.seen.borrow()[0][0], "wezterm");
+        assert_eq!(r.seen.borrow()[0][0], "herdr");
     }
 
     #[test]
-    fn herdr_and_tmux_argv() {
+    fn herdr_argv() {
         assert_eq!(
             title_argv("herdr", "p1", "t"),
             vec!["herdr", "pane", "rename", "p1", "t"]
-        );
-        assert_eq!(
-            title_argv("tmux", "%2", "t"),
-            vec!["tmux", "rename-window", "-t", "%2", "t"]
         );
     }
 

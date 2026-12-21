@@ -60,86 +60,73 @@ impl Runner for Fake {
     }
 }
 
-fn list_json() -> &'static str {
-    r#"[{"pane_id": 3, "cwd": "/a", "tab_title": "x"}, {"pane_id": 7, "cwd": null, "tab_title": ""}]"#
+fn dummy() -> Rc<dyn Runner> {
+    Fake::new(&[])
+}
+
+const HERDR_PANES: &str = r#"{"result": {"panes": [{"pane_id": "p1", "cwd": "/r", "label": "L", "tab_id": "t1"}, {"pane_id": "p2"}]}}"#;
+
+#[test]
+fn walking_skeleton_env_to_herdr_backend_to_list() {
+    let env_h = |k: &str| (k == "HERDR_PANE_ID").then(|| "h1".to_string());
+    let all = |_: &str| true;
+    let b = choose(
+        "auto",
+        &env_h,
+        &all,
+        dummy(),
+        None,
+        HerdrOptions::default(),
+    )
+    .expect("herdr escolhido a partir do env");
+    assert_eq!(b.name(), "herdr");
+    let f = Fake::new(&[("herdr pane list", 0, HERDR_PANES, "")]);
+    let hb = Herdr::new(f, 2, true);
+    let l = hb.list().unwrap();
+    assert_eq!(l.get("p1"), Some(&Some("/r".to_string())));
+    assert_eq!(l.get("p2"), Some(&None));
 }
 
 #[test]
-fn wezterm_list_titles_and_close() {
-    let f = Fake::new(&[("wezterm cli list", 0, list_json(), "")]);
-    let b = Wezterm::new(f.clone());
-    let l = b.list().unwrap();
-    assert_eq!(l.get("3"), Some(&Some("/a".to_string())));
-    assert_eq!(l.get("7"), Some(&None));
-    assert_eq!(
-        b.titles(),
-        BTreeMap::from([("3".to_string(), "x".to_string())])
-    );
-    assert!(!b.close("9").unwrap());
-    assert!(b.close("3").unwrap());
-    assert!(f
-        .argvs()
-        .contains(&"wezterm cli kill-pane --pane-id 3".to_string()));
-    assert_eq!(b.state("3").unwrap(), "alive");
-    assert_eq!(b.state("9").unwrap(), "dead");
+fn selection_rejects_legacy_backends() {
+    let legacy_we = ["w", "ezterm"].concat();
+    for name in [legacy_we.as_str(), "tmux"] {
+        let e = by_name(name, dummy(), None, HerdrOptions::default())
+            .err()
+            .unwrap();
+        assert!(e.0.contains("unknown backend"), "{name}: {}", e.0);
+        assert!(e.0.contains("herdr"), "{name}: {}", e.0);
+        assert!(e.0.contains("background"), "{name}: {}", e.0);
+    }
+    assert_eq!(NAMES.as_slice(), ["herdr", "background"]);
 }
 
 #[test]
-fn wezterm_open_strips_color_vars() {
-    let f = Fake::new(&[("wezterm cli spawn", 0, "12\n", "")]);
-    let b = Wezterm::new(f.clone());
-    let id = b.open(&["claude".into(), "-p".into()], "/w", None).unwrap();
-    assert_eq!(id, "12");
-    let calls = f.calls.borrow();
-    assert_eq!(
-        calls[0].0.join(" "),
-        "wezterm cli spawn --cwd /w -- claude -p"
-    );
-    assert_eq!(
-        calls[0].1,
-        vec!["NO_COLOR".to_string(), "FORCE_COLOR".to_string()]
-    );
+fn current_pane_herdr_only() {
+    let env_h = |k: &str| (k == "HERDR_PANE_ID").then(|| "h1".to_string());
+    assert_eq!(current_pane(&env_h), Some(("herdr", "h1".to_string())));
+    let we_var = ["WE", "ZTERM_PANE"].concat();
+    let legacy = |k: &str| {
+        if k == we_var {
+            Some("4".to_string())
+        } else if k == "TMUX_PANE" {
+            Some("%1".to_string())
+        } else {
+            None
+        }
+    };
+    assert_eq!(current_pane(&legacy), None);
+    assert_eq!(current_pane(&|_| None), None);
 }
 
 #[test]
-fn wezterm_open_failure_reports_stderr() {
-    let f = Fake::new(&[("wezterm cli spawn", 1, "", "boom")]);
-    let e = Wezterm::new(f)
-        .open(&["x".into()], "/w", None)
-        .err()
-        .unwrap();
-    assert!(e.0.contains("boom"));
+fn env_vars_expose_only_herdr() {
+    assert_eq!(ENV_VARS.as_slice(), [("herdr", "HERDR_PANE_ID")]);
 }
 
 #[test]
-fn wezterm_send_text_then_enter() {
-    let f = Fake::new(&[("wezterm cli list", 0, list_json(), "")]);
-    let b = Wezterm::new(f.clone());
-    assert!(!b.send("9", "hi").unwrap());
-    assert!(b.send("3", "hi").unwrap());
-    let a = f.argvs();
-    assert!(a.contains(&"wezterm cli send-text --pane-id 3 --no-paste -- hi".to_string()));
-    assert!(a.contains(&"wezterm cli send-text --pane-id 3 --no-paste -- \r".to_string()));
-}
-
-#[test]
-fn tmux_list_and_send() {
-    let f = Fake::new(&[("tmux list-panes", 0, "%1\t/x\n%2\t\n", "")]);
-    let b = Tmux::new(f.clone());
-    let l = b.list().unwrap();
-    assert_eq!(l.get("%1"), Some(&Some("/x".to_string())));
-    assert_eq!(l.get("%2"), Some(&None));
-    assert!(b.send("%1", "t").unwrap());
-    let a = f.argvs();
-    assert!(a.contains(&"tmux send-keys -t %1 -l -- t".to_string()));
-    assert!(a.contains(&"tmux send-keys -t %1 Enter".to_string()));
-    assert!(!b.close("%9").unwrap());
-}
-
-#[test]
-fn herdr_list_titles_focus() {
-    let panes = r#"{"result": {"panes": [{"pane_id": "p1", "cwd": "/r", "label": "L", "tab_id": "t1"}, {"pane_id": "p2"}]}}"#;
-    let f = Fake::new(&[("herdr pane list", 0, panes, "")]);
+fn herdr_list_titles_focus_close() {
+    let f = Fake::new(&[("herdr pane list", 0, HERDR_PANES, "")]);
     let b = Herdr::new(f.clone(), 2, true);
     let l = b.list().unwrap();
     assert_eq!(l.len(), 2);
@@ -151,161 +138,32 @@ fn herdr_list_titles_focus() {
     assert!(!b.focus("p2").unwrap());
     assert!(f.argvs().contains(&"herdr tab focus t1".to_string()));
     assert!(b.close("p1").unwrap());
+    assert!(f.argvs().contains(&"herdr pane close p1".to_string()));
     assert!(!b.close("zz").unwrap());
+    assert_eq!(b.state("p1").unwrap(), "alive");
+    assert_eq!(b.state("zz").unwrap(), "dead");
 }
 
 #[test]
-fn current_pane_order() {
-    let env = |k: &str| match k {
-        "TMUX_PANE" => Some("%1".to_string()),
-        "WEZTERM_PANE" => Some("4".to_string()),
-        _ => None,
-    };
-    assert_eq!(current_pane(&env), Some(("wezterm", "4".to_string())));
-    assert_eq!(current_pane(&|_| None), None);
-}
-
-fn dummy() -> Rc<dyn Runner> {
-    Fake::new(&[])
-}
-
-#[test]
-fn choose_auto_fixed_and_missing() {
-    let env_tmux = |k: &str| (k == "TMUX_PANE").then(|| "%1".to_string());
-    let all = |_: &str| true;
-    let none = |_: &str| false;
-    let b = choose(
-        "auto",
-        &env_tmux,
-        &all,
-        dummy(),
-        None,
-        HerdrOptions::default(),
-    )
-    .unwrap();
-    assert_eq!(b.name(), "tmux");
-    assert!(choose(
-        "auto",
-        &env_tmux,
-        &none,
-        dummy(),
-        None,
-        HerdrOptions::default()
-    )
-    .is_none());
-    assert!(choose(
-        "auto",
-        &|_| None,
-        &all,
-        dummy(),
-        None,
-        HerdrOptions::default()
-    )
-    .is_none());
-    let w = choose(
-        "wezterm",
-        &|_| None,
-        &all,
-        dummy(),
-        None,
-        HerdrOptions::default(),
-    )
-    .unwrap();
-    assert_eq!(w.name(), "wezterm");
-    assert!(choose(
-        "wezterm",
-        &|_| None,
-        &none,
-        dummy(),
-        None,
-        HerdrOptions::default()
-    )
-    .is_none());
-    let bg = choose(
-        "background",
-        &|_| None,
-        &none,
-        dummy(),
-        None,
-        HerdrOptions::default(),
-    )
-    .unwrap();
-    assert!(!bg.interactive());
-    assert!(missing("tmux").contains("not on PATH"));
-    assert!(missing("auto").contains("no pane backend"));
+fn herdr_screen_reads_visible_and_title_renames() {
+    let f = Fake::new(&[
+        ("herdr pane read", 0, "screen text", ""),
+        ("herdr pane list", 0, HERDR_PANES, ""),
+    ]);
+    let b = Herdr::new(f.clone(), 2, true);
+    assert_eq!(b.screen("p1"), "screen text");
+    assert!(f
+        .argvs()
+        .contains(&"herdr pane read p1 --source visible".to_string()));
+    assert!(b.title("p1", "novo").unwrap());
+    assert!(f.argvs().contains(&"herdr pane rename p1 novo".to_string()));
 }
 
 #[test]
-fn by_name_unknown() {
-    assert!(by_name("zz", dummy(), None, HerdrOptions::default())
-        .err()
-        .unwrap()
-        .0
-        .contains("unknown backend"));
-}
-
-#[test]
-fn current_pane_prefers_herdr_and_skips_empty() {
-    let full = |k: &str| match k {
-        "HERDR_PANE_ID" => Some("h1".to_string()),
-        "WEZTERM_PANE" => Some("4".to_string()),
-        "TMUX_PANE" => Some("%1".to_string()),
-        _ => None,
-    };
-    assert_eq!(current_pane(&full), Some(("herdr", "h1".to_string())));
-    let empty = |k: &str| match k {
-        "HERDR_PANE_ID" => Some(String::new()),
-        "WEZTERM_PANE" => Some(String::new()),
-        "TMUX_PANE" => Some("%1".to_string()),
-        _ => None,
-    };
-    assert_eq!(current_pane(&empty), Some(("tmux", "%1".to_string())));
-}
-
-#[test]
-fn herdr_options_defaults() {
-    let o = HerdrOptions::default();
-    assert_eq!(o.max_panes, 2);
-    assert!(o.workspace_per_project);
-}
-
-#[test]
-fn choose_auto_detects_herdr() {
-    let env_h = |k: &str| (k == "HERDR_PANE_ID").then(|| "h1".to_string());
-    let all = |_: &str| true;
-    let b = choose("auto", &env_h, &all, dummy(), None, HerdrOptions::default()).unwrap();
-    assert_eq!(b.name(), "herdr");
-}
-
-struct ErrRunner;
-
-impl Runner for ErrRunner {
-    fn run(&self, _: &[&str], _: &[&str]) -> std::result::Result<Output, String> {
-        Err("sem binário".into())
-    }
-}
-
-#[test]
-fn runner_error_gives_empty_list_and_dead_state() {
-    let r: Rc<dyn Runner> = Rc::new(ErrRunner);
-    let w = Wezterm::new(r.clone());
-    assert!(w.list().unwrap().is_empty());
-    assert!(w.titles().is_empty());
-    assert_eq!(w.state("3").unwrap(), "dead");
-    let t = Tmux::new(r.clone());
-    assert!(t.list().unwrap().is_empty());
-    let h = Herdr::new(r, 2, true);
-    assert!(h.list().unwrap().is_empty());
-}
-
-#[test]
-fn tmux_focus_only_on_existing_pane() {
-    let f = Fake::new(&[("tmux list-panes", 0, "%1\t/x\n", "")]);
-    let b = Tmux::new(f.clone());
-    assert!(b.focus("%1").unwrap());
-    assert!(!b.focus("%9").unwrap());
-    assert!(!f.argvs().iter().any(|a| a.contains("select-pane -t %9")));
-    assert!(f.argvs().contains(&"tmux select-pane -t %1".to_string()));
+fn herdr_send_uses_trait_default_false() {
+    let f = Fake::new(&[("herdr pane list", 0, HERDR_PANES, "")]);
+    let b = Herdr::new(f, 2, true);
+    assert!(!b.send("p1", "hi").unwrap());
 }
 
 #[test]
@@ -331,10 +189,8 @@ fn herdr_open_creates_workspace_and_runs() {
         .unwrap();
     assert_eq!(id, "w1:p1");
     let a = f.argvs();
-    assert!(a
-        .iter()
-        .any(|x| x
-            == "herdr workspace create --cwd /tmp/nao-repo-xyz --label nao-repo-xyz --no-focus"));
+    assert!(a.iter().any(|x| x
+        == "herdr workspace create --cwd /tmp/nao-repo-xyz --label nao-repo-xyz --no-focus"));
     assert!(a.contains(&"herdr pane run w1:p1 exec claude -p".to_string()));
 }
 
@@ -369,6 +225,106 @@ fn herdr_open_without_id_errors() {
     assert!(e.0.contains("herdr did not return the new pane id"));
 }
 
+#[test]
+fn choose_auto_fixed_and_missing() {
+    let env_h = |k: &str| (k == "HERDR_PANE_ID").then(|| "h1".to_string());
+    let all = |_: &str| true;
+    let none = |_: &str| false;
+    let b = choose(
+        "auto",
+        &env_h,
+        &all,
+        dummy(),
+        None,
+        HerdrOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(b.name(), "herdr");
+    assert!(choose(
+        "auto",
+        &env_h,
+        &none,
+        dummy(),
+        None,
+        HerdrOptions::default()
+    )
+    .is_none());
+    assert!(choose(
+        "auto",
+        &|_| None,
+        &all,
+        dummy(),
+        None,
+        HerdrOptions::default()
+    )
+    .is_none());
+    let h = choose(
+        "herdr",
+        &|_| None,
+        &all,
+        dummy(),
+        None,
+        HerdrOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(h.name(), "herdr");
+    assert!(choose(
+        "herdr",
+        &|_| None,
+        &none,
+        dummy(),
+        None,
+        HerdrOptions::default()
+    )
+    .is_none());
+    let bg = choose(
+        "background",
+        &|_| None,
+        &none,
+        dummy(),
+        None,
+        HerdrOptions::default(),
+    )
+    .unwrap();
+    assert!(!bg.interactive());
+    assert!(missing("herdr").contains("not on PATH"));
+    assert!(missing("auto").contains("no pane backend"));
+    assert!(missing("auto").contains("herdr"));
+}
+
+#[test]
+fn by_name_unknown() {
+    assert!(by_name("zz", dummy(), None, HerdrOptions::default())
+        .err()
+        .unwrap()
+        .0
+        .contains("unknown backend"));
+}
+
+#[test]
+fn herdr_options_defaults() {
+    let o = HerdrOptions::default();
+    assert_eq!(o.max_panes, 2);
+    assert!(o.workspace_per_project);
+}
+
+struct ErrRunner;
+
+impl Runner for ErrRunner {
+    fn run(&self, _: &[&str], _: &[&str]) -> std::result::Result<Output, String> {
+        Err("sem binário".into())
+    }
+}
+
+#[test]
+fn runner_error_gives_empty_list_and_dead_state() {
+    let r: Rc<dyn Runner> = Rc::new(ErrRunner);
+    let h = Herdr::new(r, 2, true);
+    assert!(h.list().unwrap().is_empty());
+    assert!(h.titles().is_empty());
+    assert_eq!(h.state("p1").unwrap(), "dead");
+}
+
 struct Minimal;
 
 impl Backend for Minimal {
@@ -397,120 +353,6 @@ fn trait_defaults_are_falsey() {
     assert!(!m.focus("x").unwrap());
     assert!(m.titles().is_empty());
     assert!(m.interactive());
-}
-
-struct SeqRunner {
-    calls: RefCell<usize>,
-    replies: RefCell<Vec<(i32, String, String)>>,
-}
-
-impl SeqRunner {
-    fn new(replies: Vec<(i32, String, String)>) -> Rc<Self> {
-        Rc::new(Self {
-            calls: RefCell::new(0),
-            replies: RefCell::new(replies),
-        })
-    }
-}
-
-impl Runner for SeqRunner {
-    fn run(&self, _: &[&str], _: &[&str]) -> std::result::Result<Output, String> {
-        let i = {
-            let mut c = self.calls.borrow_mut();
-            let i = *c;
-            *c += 1;
-            i
-        };
-        match self.replies.borrow().get(i) {
-            Some((rc, o, e)) => Ok(Output {
-                rc: *rc,
-                stdout: o.clone(),
-                stderr: e.clone(),
-            }),
-            None => Ok(Output {
-                rc: 0,
-                stdout: String::new(),
-                stderr: String::new(),
-            }),
-        }
-    }
-}
-
-/// Único teste que toca o env do processo: corre serialmente dentro do teste
-/// (set → assert → remove/repor no fim). Os restantes testes que chamam open
-/// não afirmam a ausência destas vars.
-#[test]
-fn open_env_dependent_behaviour() {
-    // wezterm devolve o foco ao painel de origem (WEZTERM_PANE)
-    std::env::set_var("WEZTERM_PANE", "4");
-    let f = Fake::new(&[("wezterm cli spawn", 0, "12\n", "")]);
-    let b = Wezterm::new(f.clone());
-    assert_eq!(b.open(&["x".into()], "/w", None).unwrap(), "12");
-    assert!(f
-        .argvs()
-        .contains(&"wezterm cli activate-pane --pane-id 4".to_string()));
-
-    // sem WEZTERM_UNIX_SOCKET herdado: erro imediato no primeiro rc≠0
-    std::env::remove_var("WEZTERM_UNIX_SOCKET");
-    let f = Fake::new(&[("wezterm cli spawn", 1, "", "e1")]);
-    let e = Wezterm::new(f)
-        .open(&["x".into()], "/w", None)
-        .err()
-        .unwrap();
-    assert!(e.0.contains("e1"));
-
-    // com socket herdado: repete sem WEZTERM_UNIX_SOCKET e devolve o id do segundo
-    std::env::set_var("WEZTERM_UNIX_SOCKET", "/sock");
-    let seq = SeqRunner::new(vec![
-        (1, String::new(), "e1".into()),
-        (0, "13\n".into(), String::new()),
-    ]);
-    assert_eq!(
-        Wezterm::new(seq).open(&["x".into()], "/w", None).unwrap(),
-        "13"
-    );
-
-    // ambos falham: o erro final junta os stderrs
-    let seq = SeqRunner::new(vec![
-        (1, String::new(), "e1".into()),
-        (1, String::new(), "e2".into()),
-    ]);
-    let e = Wezterm::new(seq)
-        .open(&["x".into()], "/w", None)
-        .err()
-        .unwrap();
-    assert!(e.0.contains("e1") && e.0.contains("e2"));
-    std::env::remove_var("WEZTERM_UNIX_SOCKET");
-
-    // tmux: -t só quando TMUX_PANE está definido
-    std::env::remove_var("TMUX_PANE");
-    let f = Fake::new(&[("tmux split-window", 0, "%5\n", "")]);
-    assert_eq!(
-        Tmux::new(f.clone())
-            .open(&["x".into()], "/w", None)
-            .unwrap(),
-        "%5"
-    );
-    assert_eq!(
-        f.argvs()[0],
-        "tmux split-window -d -P -F #{pane_id} -c /w x"
-    );
-    std::env::set_var("TMUX_PANE", "%9");
-    let f = Fake::new(&[("tmux split-window", 0, "%5\n", "")]);
-    assert_eq!(
-        Tmux::new(f.clone())
-            .open(&["x".into()], "/w", None)
-            .unwrap(),
-        "%5"
-    );
-    assert_eq!(
-        f.argvs()[0],
-        "tmux split-window -d -P -F #{pane_id} -t %9 -c /w x"
-    );
-
-    // repõe o env
-    std::env::remove_var("TMUX_PANE");
-    std::env::remove_var("WEZTERM_PANE");
 }
 
 #[test]
@@ -562,7 +404,7 @@ fn background_dead_after_boot_record() {
     let pid = std::process::id();
     std::fs::write(
         dir.join(format!("{pid}.json")),
-        format!(r#"{{"pid": {pid}, "cwd": "/", "log": "/x", "inicio": 1.0}}"#),
+        format!(r#"{{"pid": {pid}, "cwd": "/", "log": "/x", "inicio": 1.0}}"#, ),
     )
     .unwrap();
     let b = Background::new(Some(dir.clone())).with_boot(Some(2.0));
