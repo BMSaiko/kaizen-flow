@@ -75,3 +75,17 @@ pub fn run_status(args: &[String]) -> Out {
         Err(e) => (String::new(), format!("error: {e}\n"), 1),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_without_install_is_ec057() {
+        let d = tempfile::tempdir().unwrap();
+        let (out, err, rc) = run_status(&[d.path().to_string_lossy().into_owned()]);
+        assert_eq!(rc, 1);
+        assert!(out.is_empty());
+        assert!(err.contains("EC-057"));
+    }
+}
