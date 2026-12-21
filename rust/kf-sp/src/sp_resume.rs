@@ -63,6 +63,7 @@ pub fn candidates(root: &Path) -> Vec<String> {
     let alive: Vec<String> = slugs_with_state(root)
         .into_iter()
         .filter(|s| kf_disco::dono(root, s, None)["estado"] != "vivo")
+        .filter(|s| !kf_painel::tem_heartbeat(s, None))
         .collect();
     if alive.is_empty() {
         return Vec::new();
@@ -1275,5 +1276,45 @@ mod tests {
         let (out, _, rc) = call(&[SLUG, "--raiz", &root_arg(&d)]);
         assert_eq!(rc, 0);
         assert!(out.contains("retomar sp-r em dp"));
+    }
+
+    #[test]
+    fn candidates_exclui_slug_com_heartbeat_recente() {
+        let d = tmp("hb");
+        std::fs::create_dir_all(d.join(".kaizen/estado")).unwrap();
+        std::fs::write(
+            d.join(".kaizen/estado/zz-heartbeat.json"),
+            "{\"slug\": \"zz-heartbeat\", \"estado\": \"a-correr\"}",
+        )
+        .unwrap();
+        std::fs::create_dir_all(d.join("fila-teste")).unwrap();
+        std::fs::write(
+            d.join("fila-teste/fila.json"),
+            "{\"fila\": \"fila-teste\", \"criada\": \"2026-06-15T09:00:00\"}",
+        )
+        .unwrap();
+        let sp_path = d.join("fila-teste/zz-heartbeat.json");
+        std::env::set_var("SP_FILA_ROOT", d.to_str().unwrap());
+        let agora = chrono::Utc::now();
+        std::fs::write(
+            &sp_path,
+            format!(
+                "{{\"slug\": \"zz-heartbeat\", \"estado\": \"a-correr\", \"vivo\": \"{}\"}}",
+                agora.format("%Y-%m-%dT%H:%M:%S")
+            ),
+        )
+        .unwrap();
+        assert!(candidates(&d).is_empty());
+        let velho = chrono::DateTime::from_timestamp(agora.timestamp() - 2000, 0).unwrap();
+        std::fs::write(
+            &sp_path,
+            format!(
+                "{{\"slug\": \"zz-heartbeat\", \"estado\": \"a-correr\", \"vivo\": \"{}\"}}",
+                velho.format("%Y-%m-%dT%H:%M:%S")
+            ),
+        )
+        .unwrap();
+        assert_eq!(candidates(&d), ["zz-heartbeat"]);
+        std::env::remove_var("SP_FILA_ROOT");
     }
 }

@@ -6,6 +6,8 @@ Regras que saíram do `SKILL.md` sem alteração de contrato. Prova, reflect por
 
 `kaizen-hooks.json` (ref. `kaizen-hooks.md` do vault, se existir): em cada início/fim de fase, gate falhado, commit e fecho correr `kf hooks fire michi.<phase.start|phase.end|gate.failed|commit|closed> --slug <SP> --project <p>`. rc≠0 de hook bloqueante = parar e reportar. Sem config é no-op.
 
+O estado do painel não depende dos hooks: `kf painel estado <estado> [--motivo T]` escreve o mesmo ficheiro de estado nos pontos de pergunta, fim de fase e fim de turno; `kf painel vivo` regista heartbeat. Os hooks são acelerador opcional.
+
 ## Arranque
 
 - **Loop:** após handoff/`/new`, se `kf sp-loop status` mostra um loop a correr, `kf sp-loop resume` primeiro (volta a ser dona do guard) e seguir o SP que indicar, sem perguntas.

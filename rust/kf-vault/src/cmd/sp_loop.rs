@@ -831,7 +831,26 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
         state.idle_blocks = 0;
         state.last_progress = now;
     }
-    if let Some(reason) = lp::stalled(&state, now, lp::stall_limit()) {
+    if let Some(reason) = lp::stalled(&state, now, lp::stall_limit()).or_else(|| {
+        let limite = kf_painel::limite_s();
+        let v = lp::views(&state, &sps)
+            .into_iter()
+            .find(|v| !v.done && v.blocked.is_none() && !v.missing)?;
+        if kf_painel::parado(
+            &v.slug,
+            cli::valor(args, "--root").as_deref(),
+            None,
+            now,
+            limite,
+        ) {
+            Some(format!(
+                "panel stopped: no heartbeat, git or file activity for {} (limit {}s)",
+                v.slug, limite
+            ))
+        } else {
+            None
+        }
+    }) {
         state.phase = Phase::Stuck;
         state.reason = reason.clone();
         lp::save(dir, id, &state)?;

@@ -12,6 +12,7 @@ kf-core = { version = "0.4.0", path = "../kf-core" }
 kf-disco = { version = "0.4.0", path = "../kf-disco" }
 kf-engine = { path = "../kf-engine" }
 kf-modelos = { path = "../kf-modelos" }
+kf-painel = { path = "../kf-painel" }
 kf-projdocs = { path = "../kf-projdocs" }
 kf-quality = { path = "../kf-quality" }
 kf-wt = { version = "0.4.0", path = "../kf-wt" }

@@ -7,6 +7,26 @@ use serde_json::Value;
 const T0: i64 = 1_800_000_000;
 const STALL_SECONDS: i64 = 600;
 
+fn iso_utc(epoch: i64) -> String {
+    let z = epoch.div_euclid(86_400) + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let (ano, mes, dia) = (if m <= 2 { y + 1 } else { y }, m, d);
+    let t = epoch.rem_euclid(86_400);
+    format!(
+        "{ano:04}-{mes:02}-{dia:02}T{:02}:{:02}:{:02}",
+        t / 3600,
+        (t % 3600) / 60,
+        t % 60
+    )
+}
+
 fn write_sp(root: &Path, folder: &str, slug: &str) {
     let dir = root.join("proj").join(folder);
     fs::create_dir_all(&dir).unwrap();
@@ -56,16 +76,37 @@ impl Env {
     }
 
     fn run_at(&self, now: i64, args: &[&str]) -> Output {
-        self.command(now)
-            .args(args)
+        self.run_at_dir(now, args, self.root.path())
+    }
+
+    fn run_at_dir(&self, now: i64, args: &[&str], cwd: &Path) -> Output {
+        let mut c = self.command(now);
+        c.args(args)
             .arg("--root")
             .arg(self.root.path())
             .arg("--state-dir")
             .arg(self.state.path())
             .arg("--report-dir")
             .arg(self.reports.path())
+            .current_dir(cwd)
             .output()
             .unwrap()
+    }
+
+    fn started_at(now: i64, sps: &str) -> Env {
+        let e = Env::new();
+        let s = e.run_at_dir(now, &["start", "--sps", sps], e.root.path());
+        assert_eq!(rc(&s), 0, "{}", err(&s));
+        let set = Command::new(env!("CARGO_BIN_EXE_kf"))
+            .env("CLAUDE_CODE_SESSION_ID", "session-a")
+            .env_remove("CLAUDE_PID")
+            .env("KF_NOW", now.to_string())
+            .env("SB_LOOPS_DIR", e.loops.path())
+            .args(["loop-state", "set", "sp-loop", "--fim", "8h"])
+            .output()
+            .unwrap();
+        assert_eq!(rc(&set), 0, "{}", err(&set));
+        e
     }
 
     fn run(&self, args: &[&str]) -> Output {
@@ -408,4 +449,50 @@ fn unwritable_state_dir_fails_loudly() {
     assert_ne!(rc(&o), 0, "{}{}", out(&o), err(&o));
     assert!(err(&o).contains("cannot"), "{}", err(&o));
     assert!(e.state_json().is_some());
+}
+
+#[test]
+fn painel_sem_heartbeat_fica_stuck_e_heartbeat_o_mantem_a_correr() {
+    let real_now = kf_disco::agora() as i64;
+    let agora = real_now + 2000;
+    let sem_repo = tempfile::tempdir().unwrap();
+    let cwd = sem_repo.path();
+
+    let e = Env::started_at(agora, "a,b");
+    let fila = e.root.path().join("fila-teste");
+    fs::create_dir_all(&fila).unwrap();
+    fs::write(
+        fila.join("fila.json"),
+        "{\"fila\": \"fila-teste\", \"criada\": \"2026-06-15T09:00:00\"}",
+    )
+    .unwrap();
+    fs::write(
+        fila.join("a.json"),
+        "{\"slug\": \"a\", \"estado\": \"a-correr\", \"inicio\": null, \"pergunta\": null}",
+    )
+    .unwrap();
+    let c = e.run_at_dir(agora, &["check"], cwd);
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    assert!(err(&c).contains("panel stopped"), "{}", err(&c));
+    assert_eq!(e.state_json().unwrap()["phase"], "stuck");
+
+    let e2 = Env::started_at(agora, "a,b");
+    let fila2 = e2.root.path().join("fila-teste");
+    fs::create_dir_all(&fila2).unwrap();
+    fs::write(
+        fila2.join("fila.json"),
+        "{\"fila\": \"fila-teste\", \"criada\": \"2026-06-15T09:00:00\"}",
+    )
+    .unwrap();
+    fs::write(
+        fila2.join("a.json"),
+        format!(
+            "{{\"slug\": \"a\", \"estado\": \"a-correr\", \"inicio\": null, \"pergunta\": null, \"vivo\": \"{}\"}}",
+            iso_utc(agora - 100)
+        ),
+    )
+    .unwrap();
+    let c2 = e2.run_at_dir(agora, &["check"], cwd);
+    assert_eq!(rc(&c2), 2, "{}{}", out(&c2), err(&c2));
+    assert_eq!(e2.state_json().unwrap()["phase"], "running");
 }
