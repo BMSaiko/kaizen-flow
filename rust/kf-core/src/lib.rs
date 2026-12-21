@@ -1,5 +1,6 @@
 //! Núcleo partilhado do `kf`: o contrato de cada comando é argv, stdout, rc e ficheiros tocados.
 
+pub mod agent_out;
 pub mod context_budget;
 pub mod context_guard;
 pub mod da_stop;
