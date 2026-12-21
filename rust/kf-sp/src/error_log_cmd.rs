@@ -25,7 +25,13 @@ pub fn run_at(path: &Path, args: &[String]) -> (String, String, i32) {
                 i += 1;
                 match args.get(i).and_then(|v| v.parse().ok()) {
                     Some(n) => tail = n,
-                    None => return (String::new(), "kf error-log: --tail needs a number\n".into(), 2),
+                    None => {
+                        return (
+                            String::new(),
+                            "kf error-log: --tail needs a number\n".into(),
+                            2,
+                        )
+                    }
                 }
             }
             other => {
@@ -56,7 +62,10 @@ pub fn run_at(path: &Path, args: &[String]) -> (String, String, i32) {
         }
         let mut sorted: Vec<_> = counts.into_iter().collect();
         sorted.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-        let out: String = sorted.iter().map(|(k, n)| format!("{n:>4}  {k}\n")).collect();
+        let out: String = sorted
+            .iter()
+            .map(|(k, n)| format!("{n:>4}  {k}\n"))
+            .collect();
         return (out, String::new(), 0);
     }
     let start = rows.len().saturating_sub(tail);
