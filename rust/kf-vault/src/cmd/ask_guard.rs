@@ -1088,6 +1088,10 @@ fn run_direct(args: &[String]) -> u8 {
 }
 
 pub fn run(args: &[String]) -> u8 {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("uso: kf ask-guard (--message TEXT | --transcript PATH) [--json]\n");
+        return 0;
+    }
     if args
         .iter()
         .any(|a| a == "--message" || a == "--transcript" || a == "--json")

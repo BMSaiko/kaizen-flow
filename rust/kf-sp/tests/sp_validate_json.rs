@@ -19,8 +19,8 @@ fn sp_validate_json_com_sp_valido_da_ok_e_rc_0() {
     assert_eq!(rc, 0, "stderr: {out}");
     let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
     assert_eq!(v["ok"], serde_json::json!(true));
-    assert!(v["reason"].as_str().unwrap().len() > 0);
-    assert!(v["next"].as_str().unwrap().len() > 0);
+    assert!(!v["reason"].as_str().unwrap().is_empty());
+    assert!(!v["next"].as_str().unwrap().is_empty());
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn sp_validate_json_com_sp_invalido_da_bloqueio_e_rc_1() {
     let v: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
     assert_eq!(v["ok"], serde_json::json!(false));
     assert!(v["reason"].as_str().unwrap().contains("y.md"));
-    assert!(v["next"].as_str().unwrap().len() > 0);
+    assert!(!v["next"].as_str().unwrap().is_empty());
 }
 
 #[test]

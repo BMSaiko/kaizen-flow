@@ -327,3 +327,19 @@ fn ask_guard_stdin_alias_sem_pergunta_ok() {
     assert_eq!(rc, 0, "{err}");
     assert!(out.trim().is_empty(), "{out}");
 }
+
+#[test]
+fn ask_guard_help_mostra_uso_novo() {
+    let (rc, out, err) = run_hook_full(&["ask-guard", "--help"], &[], "");
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.contains("--message"), "{out}");
+    assert!(out.contains("--json"), "{out}");
+}
+
+#[test]
+fn sp_validate_hook_help_mostra_uso_novo() {
+    let (rc, out, err) = run_hook_full(&["sp-validate-hook", "--help"], &[], "");
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.contains("sp-validate"), "{out}");
+    assert!(out.to_lowercase().contains("deprecat"), "{out}");
+}
