@@ -32,6 +32,7 @@ pub struct RunGate {
     pub cwd: String,
     pub timeout: u64,
     pub inputs: Vec<String>,
+    pub cache: bool,
     pub timeout_declared: bool,
     pub mode: Mode,
 }
@@ -43,6 +44,7 @@ impl RunGate {
             cwd: cwd.to_string(),
             timeout,
             inputs: Vec::new(),
+            cache: true,
             timeout_declared: false,
             mode: Mode::Blocking,
         }
@@ -79,11 +81,13 @@ fn attribute(line: &str) -> Option<(&'static str, &str)> {
         return None;
     }
     let rest = line.trim_start_matches(is_space);
-    ["cwd", "timeout", "inputs"].into_iter().find_map(|key| {
-        rest.strip_prefix(key)
-            .and_then(|r| r.strip_prefix(':'))
-            .map(|r| (key, strip(r)))
-    })
+    ["cwd", "timeout", "inputs", "cache"]
+        .into_iter()
+        .find_map(|key| {
+            rest.strip_prefix(key)
+                .and_then(|r| r.strip_prefix(':'))
+                .map(|r| (key, strip(r)))
+        })
 }
 
 fn is_gates_header(line: &str) -> bool {
@@ -125,6 +129,12 @@ pub fn parse_run_gates(text: &str) -> Vec<RunGate> {
                     .filter(|x| !strip(x).is_empty())
                     .map(|x| strip(x).trim_matches(['\'', '"']).to_string())
                     .collect();
+            }
+            "cache" => {
+                current.cache = !matches!(
+                    strip(value).to_ascii_lowercase().as_str(),
+                    "false" | "off" | "no" | "0"
+                );
             }
             _ => current.cwd = expand_user(value.trim_matches(['\'', '"'])),
         }
@@ -204,21 +214,56 @@ fn matched_files(gate: &RunGate) -> BTreeSet<PathBuf> {
     files
 }
 
+const IMPURE_PREFIXES: [&str; 5] = ["kf ci-watch", "gh ", "kf pr-", "git fetch", "git ls-remote"];
+
+fn is_impure(cmd: &str) -> bool {
+    let c = cmd.trim_start();
+    IMPURE_PREFIXES.iter().any(|p| c.starts_with(p))
+}
+
+fn git_out(cwd: &str, args: &[&str]) -> Option<Vec<u8>> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(resolved(cwd))
+        .args(args)
+        .output()
+        .ok()?;
+    out.status.success().then_some(out.stdout)
+}
+
+fn tree_state(gate: &RunGate, hasher: &mut Sha256) -> Option<()> {
+    let top = git_out(&gate.cwd, &["rev-parse", "--show-toplevel"])?;
+    let top = PathBuf::from(String::from_utf8_lossy(&top).trim().to_string());
+    hasher.update(git_out(&gate.cwd, &["rev-parse", "HEAD"]).unwrap_or_default());
+    hasher.update(git_out(&gate.cwd, &["diff", "HEAD", "--binary"])?);
+    let untracked = git_out(&gate.cwd, &["ls-files", "-o", "--exclude-standard", "-z"])?;
+    for name in untracked.split(|b| *b == 0).filter(|n| !n.is_empty()) {
+        hasher.update(name);
+        let rel = String::from_utf8_lossy(name).to_string();
+        hasher.update(std::fs::read(top.join(rel)).unwrap_or_default());
+    }
+    Some(())
+}
+
 pub fn input_hash(gate: &RunGate) -> Option<String> {
-    if gate.inputs.is_empty() {
+    if !gate.cache || is_impure(&gate.cmd) {
         return None;
     }
     let base = normalized(&gate.cwd);
     let mut hasher = Sha256::new();
     hasher.update(gate.cmd.as_bytes());
-    for relative in matched_files(gate) {
-        hasher.update(relative.to_string_lossy().as_bytes());
-        let full = if base == "." {
-            relative.clone()
-        } else {
-            Path::new(&base).join(&relative)
-        };
-        hasher.update(std::fs::read(full).unwrap_or_default());
+    if gate.inputs.is_empty() {
+        tree_state(gate, &mut hasher)?;
+    } else {
+        for relative in matched_files(gate) {
+            hasher.update(relative.to_string_lossy().as_bytes());
+            let full = if base == "." {
+                relative.clone()
+            } else {
+                Path::new(&base).join(&relative)
+            };
+            hasher.update(std::fs::read(full).unwrap_or_default());
+        }
     }
     Some(
         hasher

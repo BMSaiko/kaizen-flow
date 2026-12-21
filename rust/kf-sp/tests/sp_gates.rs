@@ -394,3 +394,57 @@ fn sp_gates_do_not_inherit_redirect_env() {
     assert!(out[0].tail.trim().is_empty());
     let _ = std::fs::remove_dir_all(d);
 }
+
+fn git(d: &Path, args: &[&str]) {
+    let ok = std::process::Command::new("git")
+        .arg("-C")
+        .arg(d)
+        .args(args)
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@t")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@t")
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok);
+}
+
+#[test]
+fn sp_gates_tree_hash_is_default_without_inputs_and_follows_changes() {
+    let d = tmp("tree");
+    git(&d, &["init", "-q"]);
+    std::fs::write(d.join("a.txt"), "1").unwrap();
+    git(&d, &["add", "."]);
+    git(&d, &["commit", "-qm", "x"]);
+    let g = gate("echo t", &d, &[]);
+    let h1 = input_hash(&g).unwrap();
+    assert_eq!(h1, input_hash(&g).unwrap());
+    std::fs::write(d.join("a.txt"), "2").unwrap();
+    let h2 = input_hash(&g).unwrap();
+    assert_ne!(h1, h2);
+    std::fs::write(d.join("new.txt"), "n").unwrap();
+    assert_ne!(h2, input_hash(&g).unwrap());
+    let out = tmp("tree-cache");
+    let cache = out.join("cache.json");
+    assert!(!run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached);
+    assert!(run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached);
+    let _ = std::fs::remove_dir_all(d);
+    let _ = std::fs::remove_dir_all(out);
+}
+
+#[test]
+fn sp_gates_cache_opt_out_and_impure_commands_never_cache() {
+    let d = tmp("optout");
+    git(&d, &["init", "-q"]);
+    std::fs::write(d.join("a.txt"), "1").unwrap();
+    let mut off = gate("echo t", &d, &[]);
+    off.cache = false;
+    assert!(input_hash(&off).is_none());
+    assert!(input_hash(&gate("kf ci-watch 1", &d, &[])).is_none());
+    assert!(input_hash(&gate("gh pr checks 1", &d, &[])).is_none());
+    let parsed =
+        parse_run_gates("---\ngates:\n  - cmd: echo a\n    cache: false\n  - cmd: echo b\n---\n");
+    assert!(!parsed[0].cache && parsed[1].cache);
+    let _ = std::fs::remove_dir_all(d);
+}

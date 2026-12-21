@@ -81,7 +81,7 @@ pub(crate) fn behind_warning(behind: u64, base: &str) -> String {
 
 pub(crate) fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
     let cmd_rx = rx(r"^\s*-\s*cmd:\s*(.*?)\s*$");
-    let key_rx = rx(r"^\s+(cwd|timeout|inputs):\s*(.*?)\s*$");
+    let key_rx = rx(r"^\s+(cwd|timeout|inputs|cache):\s*(.*?)\s*$");
     let gates_rx = rx(r"^gates:\s*$");
     let mut gates: Vec<GateSpec> = Vec::new();
     let mut inside = false;
