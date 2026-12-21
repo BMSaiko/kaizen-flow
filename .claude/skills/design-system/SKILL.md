@@ -1,6 +1,6 @@
 ---
 name: design-system
-description: Gera e valida o design system de um projeto de UI (DESIGN.md e tokens DTCG, contraste WCAG, export CSS e Tailwind). Usar num SP com ui sim, ao criar uma interface ou ao rever cores, espaçamento e componentes.
+description: Gera e valida o design system de um projeto de UI (DESIGN.md e tokens DTCG, contraste WCAG, export CSS e Tailwind). Usar num SP com ui sim, ao criar ou rever uma interface.
 version: 1.0.0
 ---
 # design-system

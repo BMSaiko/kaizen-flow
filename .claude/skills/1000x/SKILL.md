@@ -1,6 +1,6 @@
 ---
 name: 1000x
-description: "Loop de melhoria do kaizen-flow com os modos speed, prune, prop e prove, decidido por gates medidos e com meta máxima. Usar com «/1000x <modo>», em loop, ou chamado por /auditar, pós-fix, ronda e manutencao."
+description: "Loop de melhoria do kaizen-flow com os modos speed, prune, prop e prove, decidido por gates medidos e com meta máxima. Usar com «/1000x <modo>», em loop, ou chamado por /auditar."
 version: 1.0.0
 ---
 # 1000x
