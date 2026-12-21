@@ -3,7 +3,21 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const MODEL: &str = "claude-haiku-5-5";
+type Res<T> = Result<T, String>;
+
+fn config_modelos() -> PathBuf {
+    kf_wt::root::vault_root().join(".claude").join("modelos.json")
+}
+
+fn sub_agente_model(cfg: &Path) -> Res<String> {
+    let data = kf_modelos::load(cfg)?;
+    let p = kf_modelos::papel(&data, "sub-agente")?;
+    p.get("model")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| format!("papel 'sub-agente' sem model em {}", cfg.display()))
+}
 const USAGE_EXEC: &str = "usage: kf docs-bench exec --task ID --arm A|B --out DIR [--dry-run]\n";
 const ALLOWED: &str = "Bash(cargo:*) Bash(npm:*) Bash(npx:*) Bash(kf:*) Bash(git status:*) Bash(git diff:*) Bash(ls:*) Bash(cd:*) Bash(cat:*) Bash(head:*) Bash(tail:*) Bash(sed:*) Bash(grep:*) Bash(find:*) Bash(node:*)";
 
@@ -103,6 +117,10 @@ pub(crate) fn run_exec(args: &[String]) -> (String, String, i32) {
     if args.iter().any(|a| a == "--dry-run") {
         return (format!("{}\n", prompt(task, arm)), String::new(), 0);
     }
+    let model = match sub_agente_model(&config_modelos()) {
+        Ok(m) => m,
+        Err(e) => return fail(&format!("cannot resolve the sub-agente model: {e}")),
+    };
     let code = home().join("Documents/code");
     let wt = home().join(format!("Documents/code-wt/bench-{}-{arm}", task.id));
     let repo = code.join(task.repo);
@@ -145,7 +163,7 @@ pub(crate) fn run_exec(args: &[String]) -> (String, String, i32) {
             "-p",
             &prompt(task, arm),
             "--model",
-            MODEL,
+            &model,
             "--session-id",
             &session,
         ])
@@ -171,7 +189,7 @@ pub(crate) fn run_exec(args: &[String]) -> (String, String, i32) {
         Value::Null
     };
     let v = json!({
-        "v": 1, "arm": arm, "task": task.id, "repo": task.repo, "model": MODEL,
+        "v": 1, "arm": arm, "task": task.id, "repo": task.repo, "model": model,
         "tool_calls": m.tool_calls, "reads_before_edit": m.reads_before_edit,
         "docs_reads": m.docs_reads, "tokens": m.tokens, "gates_first": gates_first,
         "baseline_rc": baseline, "gate_rc": gate, "agent_ok": ran,
@@ -249,5 +267,29 @@ mod tests {
     #[test]
     fn mangled_matches_the_project_dir_scheme() {
         assert_eq!(mangled(Path::new("/a/b_c")), "-a-b-c");
+    }
+
+    #[test]
+    fn sub_agente_model_reads_the_role_from_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = dir.path().join("modelos.json");
+        std::fs::write(
+            &cfg,
+            r#"{"papeis": {"sub-agente": {"model": "claude-sonnet-5-5", "effort": "low"}}}"#,
+        )
+        .unwrap();
+        assert_eq!(sub_agente_model(&cfg).unwrap(), "claude-sonnet-5-5");
+    }
+
+    #[test]
+    fn sub_agente_model_errors_clearly_without_config_or_role() {
+        let dir = tempfile::tempdir().unwrap();
+        let absent = dir.path().join("modelos.json");
+        let e = sub_agente_model(&absent).unwrap_err();
+        assert!(e.contains("config não encontrada"), "{e}");
+        let cfg = dir.path().join("sem-papel.json");
+        std::fs::write(&cfg, r#"{"papeis": {"revisor": {"model": "m"}}}"#).unwrap();
+        let e = sub_agente_model(&cfg).unwrap_err();
+        assert!(e.contains("sub-agente"), "{e}");
     }
 }

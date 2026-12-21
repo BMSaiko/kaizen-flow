@@ -1879,4 +1879,245 @@ mod tests {
         assert_eq!(out.trim(), "pi --provider basalt --model alias-medio");
         assert!(err.is_empty());
     }
+
+    /// Fim do token de comentário/string que começa em `i` (bytes); `None` se não começa token.
+    fn token_em(b: &[u8], i: usize) -> Option<usize> {
+        let n = b.len();
+        if i + 1 < n && b[i] == b'/' && b[i + 1] == b'/' {
+            let mut j = i;
+            while j < n && b[j] != b'\n' {
+                j += 1;
+            }
+            return Some(j);
+        }
+        if i + 1 < n && b[i] == b'/' && b[i + 1] == b'*' {
+            let mut j = i + 2;
+            while j + 1 < n && !(b[j] == b'*' && b[j + 1] == b'/') {
+                j += 1;
+            }
+            return Some((j + 2).min(n));
+        }
+        if b[i] == b'r' && i + 1 < n && (b[i + 1] == b'"' || b[i + 1] == b'#') {
+            let mut h = i + 1;
+            while h < n && b[h] == b'#' {
+                h += 1;
+            }
+            let hashes = h - i - 1;
+            let mut j = h + 1;
+            while j < n {
+                if b[j] == b'"' {
+                    let mut k = j + 1;
+                    let mut c = 0;
+                    while k < n && b[k] == b'#' {
+                        c += 1;
+                        k += 1;
+                    }
+                    if c == hashes {
+                        return Some(k);
+                    }
+                }
+                j += 1;
+            }
+            return Some(n);
+        }
+        if b[i] == b'"' {
+            let mut j = i + 1;
+            while j < n {
+                if b[j] == b'\\' {
+                    j += 2;
+                    continue;
+                }
+                if b[j] == b'"' {
+                    return Some(j + 1);
+                }
+                j += 1;
+            }
+            return Some(n);
+        }
+        if b[i] == b'\'' {
+            if i + 2 < n && b[i + 1] == b'\\' && b[i + 2] == b'\'' {
+                return Some(i + 3);
+            }
+            if i + 2 < n && b[i + 2] == b'\'' {
+                return Some(i + 3);
+            }
+            if i + 1 < n && b[i + 1] == b'\'' {
+                return Some(i + 2);
+            }
+            return None;
+        }
+        None
+    }
+
+    /// O código sem os blocos `#[cfg(test)]` (strings e comentários preservados).
+    fn sem_blocos_de_teste(src: &str) -> String {
+        let b = src.as_bytes();
+        let n = b.len();
+        let mut out = String::with_capacity(n);
+        let mut i = 0;
+        while i < n {
+            if src[i..].starts_with("#[cfg(test)]") {
+                let mut j = i + 11;
+                while j < n && b[j] != b'{' {
+                    j = token_em(b, j).unwrap_or(j + 1);
+                }
+                if j >= n {
+                    break;
+                }
+                let mut depth = 0usize;
+                let mut k = j;
+                while k < n {
+                    let c = b[k];
+                    if c == b'{' {
+                        depth += 1;
+                        k += 1;
+                        continue;
+                    }
+                    if c == b'}' {
+                        depth -= 1;
+                        k += 1;
+                        if depth == 0 {
+                            break;
+                        }
+                        continue;
+                    }
+                    k = token_em(b, k).unwrap_or(k + 1);
+                }
+                i = k;
+                continue;
+            }
+            match token_em(b, i) {
+                Some(fim) => {
+                    out.push_str(&src[i..fim]);
+                    i = fim;
+                }
+                None => {
+                    let c = src[i..].chars().next().unwrap();
+                    out.push(c);
+                    i += c.len_utf8();
+                }
+            }
+        }
+        out
+    }
+
+    /// Tokens `claude-<nome>-<n>` (ao menos um hífen e a terminar em dígito) com o número da linha.
+    fn ids_claude_em(code: &str) -> Vec<(usize, String)> {
+        let b = code.as_bytes();
+        let n = b.len();
+        let mut out = vec![];
+        let mut i = 0;
+        while i + 7 <= n {
+            if !code.is_char_boundary(i) {
+                i += 1;
+                continue;
+            }
+            if &b[i..i + 7] != b"claude-" {
+                i += 1;
+                continue;
+            }
+            let mut j = i + 7;
+            while j < n
+                && (b[j].is_ascii_lowercase() || b[j].is_ascii_digit() || b[j] == b'-')
+            {
+                j += 1;
+            }
+            let corpo = &code[i + 7..j];
+            if !corpo.is_empty()
+                && corpo.contains('-')
+                && corpo.chars().last().is_some_and(|c| c.is_ascii_digit())
+            {
+                let linha = 1 + code[..i].matches('\n').count();
+                out.push((linha, code[i..j].to_string()));
+            }
+            i = j.max(i + 1);
+        }
+        out
+    }
+
+    /// Ids concretos (chaves do mapa `modelos` e `model`/`fallback` dos papéis) das fixtures.
+    fn ids_dos_fixtures() -> Vec<String> {
+        let mut ids = vec![];
+        for e in std::fs::read_dir(fixtures()).unwrap() {
+            let p = e.unwrap().path().join(".claude").join("modelos.json");
+            let Ok(raw) = std::fs::read_to_string(&p) else {
+                continue;
+            };
+            let Ok(d) = serde_json::from_str::<Value>(&raw) else {
+                continue;
+            };
+            if let Some(ps) = d.get("papeis").and_then(Value::as_object) {
+                for v in ps.values() {
+                    if let Some(m) = v.get("model").and_then(Value::as_str) {
+                        ids.push(m.to_string());
+                    }
+                    if let Some(fb) = v.get("fallback").and_then(Value::as_array) {
+                        ids.extend(fb.iter().filter_map(Value::as_str).map(str::to_string));
+                    }
+                }
+            }
+            if let Some(mm) = d.get("modelos").and_then(Value::as_object) {
+                for (k, v) in mm {
+                    ids.push(k.clone());
+                    if let Some(m) = v.get("model").and_then(Value::as_str) {
+                        ids.push(m.to_string());
+                    }
+                }
+            }
+        }
+        ids.sort();
+        ids.dedup();
+        ids
+    }
+
+    #[test]
+    fn ids_de_modelo_vivem_som_em_testes_e_config() {
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let proibidos = ids_dos_fixtures();
+        let mut violacoes: Vec<String> = vec![];
+        let mut crates: Vec<PathBuf> = std::fs::read_dir(&raiz)
+            .unwrap()
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.join("src").is_dir())
+            .collect();
+        crates.sort();
+        fn recolher(dir: &Path, out: &mut Vec<PathBuf>) {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return;
+            };
+            for e in entries.filter_map(|e| e.ok()) {
+                let p = e.path();
+                if p.is_dir() {
+                    recolher(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        for c in crates {
+            let mut ficheiros: Vec<PathBuf> = vec![];
+            recolher(&c.join("src"), &mut ficheiros);
+            ficheiros.sort();
+            for f in ficheiros {
+                let Ok(raw) = std::fs::read_to_string(&f) else {
+                    continue;
+                };
+                let code = sem_blocos_de_teste(&raw);
+                for (linha, id) in ids_claude_em(&code) {
+                    violacoes.push(format!("{}:{}: {id}", f.display(), linha));
+                }
+                for p in proibidos.iter().filter(|p| !p.starts_with("claude-")) {
+                    for (linha, _) in code.match_indices(p.as_str()) {
+                        let linha = 1 + code[..linha].matches('\n').count();
+                        violacoes.push(format!("{}:{}: {p}", f.display(), linha));
+                    }
+                }
+            }
+        }
+        assert!(
+            violacoes.is_empty(),
+            "ids de modelo fora de testes/config:\n{}",
+            violacoes.join("\n")
+        );
+    }
 }

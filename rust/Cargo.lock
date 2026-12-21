@@ -773,6 +773,8 @@ name = "kf-projdocs"
 version = "0.4.0"
 dependencies = [
  "kf-config",
+ "kf-modelos",
+ "kf-wt",
  "serde",
  "serde_json",
  "tempfile",
