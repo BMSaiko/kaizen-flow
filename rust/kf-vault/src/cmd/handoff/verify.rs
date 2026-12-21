@@ -210,11 +210,11 @@ mod tests {
     }
 
     #[test]
-    fn verify_v1_without_block_warns_and_passes() {
+    fn verify_body_without_block_gets_a_v2_block_that_passes() {
         let d = dir("verify3").join("handoffs");
         let p = write(&d, BODY, "z", &st("2026-10-18-0905"), "", now_epoch()).unwrap();
         let report = verify(&p).unwrap();
-        assert_eq!(report.checked, 0);
+        assert_eq!(report.checked, 1);
         assert!(report.failures.is_empty());
     }
 

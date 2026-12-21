@@ -230,6 +230,18 @@ fn clean_by_worktree_name_removes_the_integrated_worktree() {
 }
 
 #[test]
+fn clean_is_idempotent_when_the_worktree_is_gone() {
+    let name = "skills-study-feedback-loop-2026";
+    let (main, wt) = named_setup("idem", name, "skills-study-feedback-loop-2026-12-14");
+    let (_o, e1, rc1) = kf(&main, &["sb-worktree", "clean", name]);
+    assert_eq!(rc1, 0, "{e1}");
+    assert!(!wt.exists());
+    let (out, err, rc) = kf(&main, &["sb-worktree", "clean", name]);
+    assert_eq!(rc, 0, "{out} {err}");
+    assert!(out.contains("já não existe"), "{out} {err}");
+}
+
+#[test]
 fn hashed_worktree_name_resolves_to_itself() {
     let name = "skills-study-feedback-lo-c72203";
     let (main, wt) = named_setup("hash", name, "skills-study-feedback-loop-2026-12-14");
