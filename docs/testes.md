@@ -117,3 +117,10 @@ Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
 ## Gates de design (`ui: sim`)
 
 `core/scripts/test_ds_gates.py` cobre `ds-lint` (literal detetado, token aceite, ignorados) e `ds-verify` com um browser falso injetado (`runner`): baselines, diff acima do limiar, violações axe, rc 3 sem browser, relatório e registo no SP. Nenhum teste precisa de Playwright nem de rede.
+
+## sp-loop reliability
+
+- `rust/kf-orq/tests/sp_loop_e2e.rs`: full cycle (Doing to Done with every phase journaled), three red gates in a row never move the SP and always report `gate vermelho`, recovery on green, missing phase reported.
+- `rust/kf/tests/sp_loop_fault_injection.rs` and `sp_loop_cli.rs`: faults per `kf sp-loop` command (rc, timeout, missing file, corrupt JSON).
+- `.github/workflows/canary.yml`: runs both daily (05:17 UTC) and on demand; a red run is the alarm.
+- Failures go to the local error log (`docs/error-log.md`); nothing leaves the machine.
