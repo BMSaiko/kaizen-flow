@@ -40,9 +40,12 @@ pub fn read_list_ord(texto: &str) -> Vec<String> {
 }
 
 pub fn sha256_ficheiro(path: &Path) -> Option<String> {
-    std::fs::read(path)
-        .ok()
-        .map(|b| format!("{:x}", Sha256::digest(&b)))
+    std::fs::read(path).ok().map(|b| {
+        Sha256::digest(&b)
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect::<String>()
+    })
 }
 
 /// Lista de erros; vazia se a política zero `.py` está respeitada e a tabela é coerente.

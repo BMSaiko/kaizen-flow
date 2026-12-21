@@ -98,7 +98,10 @@ fn snapshot(root: &Path) -> HashMap<String, String> {
             .to_string_lossy()
             .to_string();
         let hash = match fs::read(path) {
-            Ok(bytes) => format!("{:x}", Sha256::digest(&bytes)),
+            Ok(bytes) => Sha256::digest(&bytes)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>(),
             Err(_) => continue,
         };
         out.insert(rel, hash);
