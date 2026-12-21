@@ -2017,9 +2017,7 @@ mod tests {
                 continue;
             }
             let mut j = i + 7;
-            while j < n
-                && (b[j].is_ascii_lowercase() || b[j].is_ascii_digit() || b[j] == b'-')
-            {
+            while j < n && (b[j].is_ascii_lowercase() || b[j].is_ascii_digit() || b[j] == b'-') {
                 j += 1;
             }
             let corpo = &code[i + 7..j];

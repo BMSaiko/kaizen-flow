@@ -396,10 +396,7 @@ mod tests {
 
     #[test]
     fn pi_check_sem_perfil_pi_avisa_e_ok() {
-        let p = tmp_cfg(
-            "sempifil", 
-            r#"{"papeis": {"michi-exec": {"model": "m"}}}"#
-        );
+        let p = tmp_cfg("sempifil", r#"{"papeis": {"michi-exec": {"model": "m"}}}"#);
         assert!(super::pi_check_at(&p).is_ok());
     }
 
@@ -407,7 +404,7 @@ mod tests {
     fn pi_check_com_perfil_pi_ok() {
         let p = tmp_cfg(
             "comperfil",
-            r#"{"papeis": {"michi-exec": {"model": "m"}}, "pi": {"provider": "basalt", "papeis": {"michi-exec": "kf-medio"}}}"#
+            r#"{"papeis": {"michi-exec": {"model": "m"}}, "pi": {"provider": "basalt", "papeis": {"michi-exec": "kf-medio"}}}"#,
         );
         assert!(super::pi_check_at(&p).is_ok());
     }

@@ -6,7 +6,9 @@ use std::process::Command;
 type Res<T> = Result<T, String>;
 
 fn config_modelos() -> PathBuf {
-    kf_wt::root::vault_root().join(".claude").join("modelos.json")
+    kf_wt::root::vault_root()
+        .join(".claude")
+        .join("modelos.json")
 }
 
 fn sub_agente_model(cfg: &Path) -> Res<String> {
