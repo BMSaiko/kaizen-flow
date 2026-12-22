@@ -14,7 +14,7 @@ Sem `--criar` (ou com `--dry-run`, que nunca cria) imprime o corpo (template `PR
 | `pr:` do SP | Com `--criar` |
 |---|---|
 | auto | `gh pr create` (rc 0) |
-| pergunta | rc 3: pedir confirmação ao user com AskUserQuestion |
+| pergunta | rc 3: pedir confirmação ao user com `kf perguntar` |
 | nunca / em falta | rc 4, não cria |
 
 `--repo` é o caminho local do repo (cwd do `gh`), não `owner/nome`; o SP precisa de `pr:` no frontmatter.

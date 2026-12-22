@@ -5,7 +5,7 @@ version: 1.0.0
 ---
 # sp-loop
 
-Loop de execução de SPs: o estado vive em `kf sp-loop` (`.kaizen/estado/`) e o dono da sessão em `kf loop-state` (chave `sp-loop-<id>`; `sp-loop` para o id `default`). Vários loops em simultâneo: um `--id` por painel/sessão; `kf sp-loop next` reserva o SP com claim exclusivo (rc 4 = ocupado), libertado em fail/stop/Done e expirado se o dono morrer. `kf sp-loop list` mostra os loops ativos. Sem `--id` = `default`. Corre como o `/loop` dinâmico da harness, sem grill nem `AskUserQuestion`.
+Loop de execução de SPs: o estado vive em `kf sp-loop` (`.kaizen/estado/`) e o dono da sessão em `kf loop-state` (chave `sp-loop-<id>`; `sp-loop` para o id `default`). Vários loops em simultâneo: um `--id` por painel/sessão; `kf sp-loop next` reserva o SP com claim exclusivo (rc 4 = ocupado), libertado em fail/stop/Done e expirado se o dono morrer. `kf sp-loop list` mostra os loops ativos. Sem `--id` = `default`. Corre como o `/loop` dinâmico da harness, sem grill nem perguntas ao utilizador.
 
 ## Arranque
 `/sp-loop [--id <nome>] <alvos> [até HH:MM]` (todos os `kf sp-loop`/`kf loop-state` abaixo levam o mesmo `--id`; `<chave>` = `sp-loop-<nome>`):
@@ -42,4 +42,4 @@ Quando todas as entries ficam Done ou bloqueadas, `kf sp-loop check` (ou `fail`,
 - Marcador de handoff ilegível ou com `ts` no futuro: `check` avisa, apaga-o e continua o loop. `tick-arm --harness pi` sem `KF_PI_TICK_CMD` nem `HERDR_PANE_ID` escreve aviso em stderr (rc 0).
 
 ## Fim
-Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Interrupção do user: parar a ação em curso e não rearmar. Sem `AskUserQuestion`.
+Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Interrupção do user: parar a ação em curso e não rearmar. Sem perguntas ao utilizador.

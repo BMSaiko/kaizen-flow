@@ -16,7 +16,7 @@ Frontmatter `commit`, `push`, `pr`, `merge` (`auto|pergunta|nunca`; merge só `a
 | Valor | Fecho |
 |---|---|
 | `auto` | commit local (skill `commit`) · push (skill `push`, sem force) · PR via `gh` sem atribuição, sem perguntar |
-| `pergunta` | `AskUserQuestion` como no fluxo normal |
+| `pergunta` | `kf perguntar` como no fluxo normal |
 | `nunca` | nem propõe |
 - **Método do projeto** (chave `desenvolvimento` em `kaizen.config.json`: `worktree-pr` = commit/push/pr `auto` + vigia e merge do PR se verde por `kf pr-fechar`; `worktree-merge` = commit `auto`, push/pr `nunca`; `direto` = `pergunta`): precedência SP > método > `pergunta`, via `kf engine autorizacoes --file <SP> --repo <repo> --ramo <ramo> --json` e `kf engine precisa --file <SP> --acao <acao> --repo <repo> --ramo <ramo> --json`. Guarda: HEAD no `ramo_principal` (ou main/master) volta tudo a `pergunta`. `pr-fechar` nunca usa `--admin`; conflito ou review pedida = SP `bloqueado`, sem merge. **Merge só com gates locais e CI verdes**; vigia sem perguntar ao user. `pr-fechar` rc 13 (check do PR ou gate local vermelho, tentativa < `--max-tentativas`, defeito 3): ler logs (`gh run view --log-failed`), corrigir na worktree, commit+push e repetir `pr-fechar --tentativa n+1`, em ciclo até verde; esgotadas as tentativas = SP `bloqueado` com o URL do PR, sem merge. **Projeto kaizenflow**: o vault usa o clone por symlinks; `sp-fechar` recusa o fecho se `kf link --check` listar pendentes ou o clone estiver sujo (atualizar = `git pull --ff-only` no clone e `kf link --apply`).
 - Sem campo (SP antigo): mantém o comportamento antigo (`pergunta`; em modo auto, commit local sem push nem PR).
@@ -28,10 +28,10 @@ Frontmatter `commit`, `push`, `pr`, `merge` (`auto|pergunta|nunca`; merge só `a
 ## Pergunta normal → ação auto
 | Normal | Auto |
 |---|---|
-| «go» por fase, `AskUserQuestion` de dúvida | decide sozinho e regista em `## Decisões modo auto`: `- dúvida: … → decisão: … (porquê)` |
+| «go» por fase, pergunta de dúvida | decide sozinho e regista em `## Decisões modo auto`: `- dúvida: … → decisão: … (porquê)` |
 | `/sp-handoff` pergunta sim/não; sessão suja pergunta limpar | `--launch --auto` direto |
 | Prova em falta: bloquear e perguntar | prova alternativa e «sem prova» no SP |
-| Propor commit com `AskUserQuestion` | fecho automático (abaixo) |
+| Propor commit com `kf perguntar` | fecho automático (abaixo) |
 
 ## Fases com evidência (auto)
 Em `modo: auto` cada fase fecha com `kf sp-journal evidencia --fase <F> --cmd "<comando>" --rc <n> --ref <pr#N|run#ID>` (em `verificar`, a review regista-se à parte com `--passo review`; comando real, rc, referência de PR ou CI); nunca `skip` silencioso. Fecho com prova: PR fundido + `kf gate --full` rc=0 + CI verde → `kf sp-fechar <slug> --auto-evidencia` regista as fases em falta como `auto-evidencia: cmd=… rc=… ref=…` (rastreável); sem PR fundido ou CI verde recusa. `--sem-fases "motivo"` continua só do BMS. Com wakeup armado (`kf sp-loop wait --id X --delay N` ou `tick-arm`) o Stop hook `sp-loop check` não pede o michi.
@@ -46,8 +46,8 @@ Em `modo: auto` cada fase fecha com `kf sp-journal evidencia --fase <F> --cmd "<
 
 ## Paragem
 Só para quem: ação irreversível ou externa não autorizada, gate/prova falhada após 2 tentativas, ou dúvida que invalida a §3 do SP (spec). Não commita, não move para Done, regista em `## Report modo auto` reverte ao checkpoint e para.
-Checkpoint (opcional): antes de fazer, `kf michi-checkpoint save --slug <SP>`. Na paragem: `restore --slug <SP>` mostra o plano; em auto, `--apply` e regista a reversão no Report; em manual, `AskUserQuestion` antes de `--apply` (recusa se o HEAD mudou).
-Escalada de modelo (paragem por gate, `escalar: sim`, nível acima em `modelos.json`, uma só vez): `AskUserQuestion` «Relançar em <modelo seguinte>?» e, com sim, `kf sp-handoff --launch <SP> --auto --nivel <seguinte>` (`- escalado: <de> → <para>` no Report). Retoma escalada (prompt «Escalada de modelo»): ler primeiro `## Paragem DA` do SP (passo, tentativas, causa) e retomar desse passo.
+Checkpoint (opcional): antes de fazer, `kf michi-checkpoint save --slug <SP>`. Na paragem: `restore --slug <SP>` mostra o plano; em auto, `--apply` e regista a reversão no Report; em manual, `kf perguntar` antes de `--apply` (recusa se o HEAD mudou).
+Escalada de modelo (paragem por gate, `escalar: sim`, nível acima em `modelos.json`, uma só vez): `kf perguntar` «Relançar em <modelo seguinte>?» e, com sim, `kf sp-handoff --launch <SP> --auto --nivel <seguinte>` (`- escalado: <de> → <para>` no Report). Retoma escalada (prompt «Escalada de modelo»): ler primeiro `## Paragem DA` do SP (passo, tentativas, causa) e retomar desse passo.
 
 ## Report (`## Report modo auto` no SP + resumo curto no chat)
 correu bem · correu mal · corrigido · commits (hash + assunto) · próximo passo.
@@ -60,4 +60,4 @@ Em ciclo novo (`/michi <SP|ideia>`), decidir por esta ordem; a primeira que se a
 4. SP em Doing com modo já registado (`## Decisões modo auto` ou `## Progresso`) → retomar nesse modo, sem repetir.
 5. Caso contrário: auto, sem pergunta. Manual só com `modo: manual`, definido na criação do SP.
 
-Sessão suja: em auto, relançar com `--launch --auto` sem perguntar; em manual, `AskUserQuestion` «limpar sessão?» (sim/não).
+Sessão suja: em auto, relançar com `--launch --auto` sem perguntar; em manual, `kf perguntar` «limpar sessão?» (sim/não).
