@@ -160,7 +160,7 @@ mod tests {
         std::fs::write(dir.path().join(".github/workflows/ci.yml"), CI).unwrap();
         for args in [
             &["init", "-q"][..],
-            &["remote", "add", "origin", "git@github.com:o/r.git"][..],
+            &["remote", "add", "origin", "https://github.com/o/r.git"][..],
         ] {
             git(dir.path(), args).unwrap();
         }
