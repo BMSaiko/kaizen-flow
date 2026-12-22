@@ -20,7 +20,7 @@ $ kf pane list | grep w1B:p1
 "w1B:p1":"~/Documents/code/kaizen-flow"
 $ kf term-ls | head -4
 PAINEL  NOME  SP                                                                         FASE  ESTADO            FILA
-wB:p8   -     heimdall-core-sp-autor-fechar-unboundlocal-2026-11-20                      -     falhou            fila-20261122-130452
+wB:p8   -     vaultsys-core-sp-autor-fechar-unboundlocal-2026-11-20                      -     falhou            fila-20261122-130452
 wB:pD   -     kaizenflow-sync-achados-revisao-2026-11-18                                 -     done              fila-20261122-195453
 wB:pE   -     kaizenflow-sbwt-testes-cli-2026-11-11                                      -     done              fila-20261122-195453
 $ kf pane close w1B:p1
