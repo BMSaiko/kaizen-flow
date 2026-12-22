@@ -133,6 +133,8 @@ pub const COMMANDS: &[&str] = &[
     "herdr-panes-check",
     "deploy-commit-hook",
     "setup-git-author",
+    "perguntar",
+    "resposta",
 ];
 
 pub const MOVED_TO_SB: &[&str] = &[

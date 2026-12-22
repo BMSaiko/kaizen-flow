@@ -39,5 +39,5 @@ Um gap entra, por esta ordem: teste ou gate que falha; senão código (lint, hoo
 - O Reflect propõe e o BMS aplica; exceções: patch direto de fase e routing quickfix/crítico (aplicar já). Nunca auto-criar skills.
 - Patch **não-quickfix** (mais de 1 ficheiro, ou scripts/código, ou exige testes, ou ambíguo): destino único `improvement-backlog` (`kf sp-new --project improvement-backlog --slug <gap> --priority P3`) com o patch como Objective e a evidência do reflect em Context.
 - Não esconder fricção do report. `/michi skip reflect` salta.
-- Modo auto (`--auto`): corre sem `AskUserQuestion`; no `final` aplica direto só quickfix/crítico e cria SP de backlog para o resto.
+- Modo auto (`--auto`): corre sem perguntas ao utilizador; no `final` aplica direto só quickfix/crítico e cria SP de backlog para o resto.
 - Corre ao nível de quem chama (o orquestrador), não de sub-agentes.

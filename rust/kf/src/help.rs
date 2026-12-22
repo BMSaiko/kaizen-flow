@@ -137,6 +137,8 @@ pub const TABLE: &[Entry] = &[
     e("ask-guard", "hook", "Stop hook that requires a follow-up question; direct args or deprecated stdin event", "kf ask-guard (--message TEXT | --transcript PATH) [--json]"),
     e("ask-loop-block", "hook", "Hook that blocks questions inside loops", "kf ask-loop-block < event.json"),
     e("ask-timeout", "hook", "Hook that applies the default after a question timeout", "kf ask-timeout < event.json"),
+    e("perguntar", "michi", "Ask the user a decision in plain text and register it as pending", "kf perguntar --pergunta T --opcao A --opcao B [--recomendada A] [--default A --timeout S] [--multipla] [--auto] [--esperar]"),
+    e("resposta", "michi", "Record or read the answer to a pending question", "kf resposta <valor> [--id ID] | --ler [--id ID] | --listar"),
     e("avisos-hook", "hook", "Hook that surfaces pending warnings", "kf avisos-hook"),
     e("inflight", "hook", "Record running Bash commands and report the ones a closed session left unfinished", "kf inflight <record|clear|report> < event.json"),
     e("slow-cmd", "hook", "Hook that flags commands slower than 90 s", "kf slow-cmd < event.json"),

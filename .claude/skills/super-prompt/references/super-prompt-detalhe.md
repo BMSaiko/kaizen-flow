@@ -6,7 +6,7 @@
 |---|---|---|
 | `--project`, `--slug`, `--priority P1\|P2\|P3` | frontmatter | prioridade (default P3) |
 | `--modo auto\|manual` | `modo:` (michi não repete a pergunta de arranque) | não perguntar: defeito `auto`; `--modo manual` só se o user pedir |
-| `--permissoes all\|nenhuma\|commit,push,pr,merge` | `commit:`/`push:`/`pr:`/`merge:` | `AskUserQuestion` `multiSelect: true`, opções `all (commit+push+pr+merge)`, `commit`, `push`, `pr`, `merge`; recomendado = herdado (`michi-modo-auto.md` §Autorizações do SP); marcado = `auto`, resto = `nunca`; incoerente (merge sem pr, pr sem push, push sem commit) = erro; vault: pr `auto` por defeito; merge `nunca` (o fecho fecha com merge worktree→master, sem PR) |
+| `--permissoes all\|nenhuma\|commit,push,pr,merge` | `commit:`/`push:`/`pr:`/`merge:` | `kf perguntar --multipla`, opções `all (commit+push+pr+merge)`, `commit`, `push`, `pr`, `merge`; recomendado = herdado (`michi-modo-auto.md` §Autorizações do SP); marcado = `auto`, resto = `nunca`; incoerente (merge sem pr, pr sem push, push sem commit) = erro; vault: pr `auto` por defeito; merge `nunca` (o fecho fecha com merge worktree→master, sem PR) |
 | `--commit`, `--push`, `--pr auto\|pergunta\|nunca` | `commit:`/`push:`/`pr:` | sem `--permissoes`: defeito por destino (`michi-modo-auto.md` §Autorizações do SP); flag para `pergunta` |
 | `--restricoes "<texto>"` | `restricoes:` | pastas intocáveis, repos, ações externas |
 | `--perfil cauteloso\|normal\|autonomo` + `--max-tentativas/--max-requests/--parar-se` | perfil e limites | recomendado `normal`; `autonomo` só com gates (`michi/references/michi-perfis.md`) |

@@ -18,7 +18,7 @@ Antes de perguntar, resolver com `Read`/`Grep`/`Glob`/`Bash`/`WebSearch` o que o
 ## 3. Rondas
 
 - **Fronteira** = decisões cujos pré-requisitos estão fechados. Perguntar a fronteira numa ronda, máx. 4 perguntas (as que mais desbloqueiam); sem fronteira limpa, 1 pergunta só.
-- Chat interativo: **uma** chamada `AskUserQuestion` por ronda. `header` ≤12 car.; `question` autossuficiente; 2-4 opções com a recomendada **primeiro** e «(Recommended)»; `description` com a razão; resposta livre via «Other» (nunca criar opção «Outro»). Pergunta aberta: propor 2-3 candidatos concretos. Sem a ferramenta (headless/Atlas): formato de texto de `references/atlas.md`.
+- Chat interativo: pergunta ao utilizador com `kf perguntar` (protocolo e adaptador: `michi/references/michi-perguntas.md`), uma ronda de cada vez; pergunta autossuficiente; 2-4 opções com a recomendada **primeiro** e a razão; resposta livre sempre aceite (nunca criar opção «Outro»). Pergunta aberta: propor 2-3 candidatos concretos. Headless/Atlas: formato de texto de `references/atlas.md`.
 - Toda a pergunta leva recomendação. Nunca «o que achas?».
 - As respostas remodelam a árvore: recalcular a fronteira. Pergunta que depende de outra ainda aberta nesta ronda pertence à seguinte; pergunta já feita ou fechada: largar.
 - Contestação: no máximo 1 pergunta de contestação por ronda, só sobre critérios de sucesso e limites (ver §4); nunca em rajada.
