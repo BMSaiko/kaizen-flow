@@ -2,7 +2,7 @@
   {
     "name": "version",
     "rc": 0,
-    "stdout": "{\"version\": \"0.5.0\"}\n",
+    "stdout": "{\"version\": \"<version>\"}\n",
     "stderr": ""
   },
   {

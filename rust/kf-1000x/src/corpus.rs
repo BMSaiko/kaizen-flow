@@ -25,7 +25,11 @@ const DEFAULT_BASELINE: &str = "rust/kf-1000x/corpus/kf-baseline.json";
 
 pub fn normalize(text: &str) -> String {
     let stamp = Regex::new(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?").unwrap();
-    stamp.replace_all(text, "<ts>").into_owned()
+    let version = Regex::new(r#""version": "\d+\.\d+\.\d+""#).unwrap();
+    let stamped = stamp.replace_all(text, "<ts>");
+    version
+        .replace_all(&stamped, r#""version": "<version>""#)
+        .into_owned()
 }
 
 pub(crate) fn load_spec(path: &str) -> Result<Vec<Case>, String> {

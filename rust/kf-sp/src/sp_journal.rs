@@ -1549,6 +1549,7 @@ mod tests {
     fn cli_requires_slug_and_a_valid_command() {
         let d = tmp("cli-no-slug");
         let root = d.to_string_lossy().into_owned();
+        std::env::set_var("KF_SP_ROOT", d.join("central"));
         assert_eq!(call(&["estado", "--raiz", root.as_str()]).2, 2);
         let (_, err, rc) = call(&["nada", "--slug", "s"]);
         assert_eq!(rc, 2);

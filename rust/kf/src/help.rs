@@ -27,7 +27,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-aprovar", "sp", "Record the human approval of a new SP", "kf sp-aprovar SLUG (--rondas N | --verificar)"),
     e("sp-validate", "sp", "Validate the structure of SP files", "kf sp-validate FILE... [--json]"),
     e("sp-validate-hook", "hook", "Deprecated alias: PostToolUse hook that validates an edited SP (reads JSON on stdin); use kf sp-validate", "kf sp-validate-hook < event.json"),
-    e("sp-move", "sp", "Move an SP between TODO, Doing and Done", "kf sp-move SLUG (--start | --done | --todo) [--root DIR]"),
+    e("sp-move", "sp", "Move an SP between TODO, Doing and Done", "kf sp-move SLUG [todo|doing|done] [--start] [--next] [--root DIR]"),
     e("sp-reflect", "sp", "Apply a patch and record one Reflect line in the SP (flags recurring causes)", "kf sp-reflect --sp SLUG --fase F --causa C [--patch FILE]"),
     e("sp-fechar", "sp", "Close a finished SP with its proof of done", "kf sp-fechar SLUG [--next]"),
     e("sp-gates", "sp", "Run the gates of an SP and report rc per command", "kf sp-gates SLUG"),

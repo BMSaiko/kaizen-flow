@@ -7,6 +7,7 @@ fn kf(cwd: &Path, args: &[&str]) -> (i32, String, String) {
         .current_dir(cwd)
         .env_remove("KF_STATE_DIR")
         .env_remove("KF_SLUG")
+        .env("KF_SP_ROOT", cwd.join(".kaizen/sps"))
         .arg("sp-journal")
         .args(args)
         .output()
