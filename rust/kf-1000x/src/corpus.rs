@@ -95,7 +95,12 @@ fn flag(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
+const USAGE: &str = "usage: kf 1000x corpus <record|diff>";
+
 pub fn run(args: &[String]) -> (String, String, i32) {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        return (format!("{USAGE}\n"), String::new(), 0);
+    }
     let bin = flag(args, "--bin").unwrap_or_else(|| {
         std::env::current_exe()
             .map(|p| p.to_string_lossy().into_owned())
@@ -141,10 +146,6 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             out.push_str(&format!("{} differences\n", diffs.len()));
             (out, String::new(), if diffs.is_empty() { 0 } else { 1 })
         }
-        _ => (
-            String::new(),
-            "usage: kf 1000x corpus <record|diff>\n".to_string(),
-            2,
-        ),
+        _ => (String::new(), format!("{USAGE}\n"), 2),
     }
 }

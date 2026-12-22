@@ -144,3 +144,23 @@ fn missing_spec_fails() {
     assert_eq!(rc, 1);
     assert!(!err.is_empty());
 }
+
+#[test]
+fn help_flags_print_usage_without_writing_the_baseline() {
+    for flag in ["--help", "-h"] {
+        let out = std::env::temp_dir().join(format!(
+            "kf-corpus-help-{}-{}.json",
+            std::process::id(),
+            flag.trim_start_matches('-')
+        ));
+        let _ = std::fs::remove_file(&out);
+        let args: Vec<String> = ["record", flag, "--out", out.to_str().unwrap()]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let (stdout, _, rc) = kf_1000x::corpus::run(&args);
+        assert_eq!(rc, 0);
+        assert!(stdout.starts_with("usage: kf 1000x corpus"), "{stdout}");
+        assert!(!out.exists(), "{flag} wrote the baseline");
+    }
+}

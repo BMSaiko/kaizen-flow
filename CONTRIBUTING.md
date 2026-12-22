@@ -39,7 +39,7 @@ Larger changes follow the kaizen flow this project ships: write the story as an 
 
 `core/` (skills, commands, scripts) is the source of truth: edit the pieces here, in the repo. The maintainer clones the repo to `~/.kaizen-flow` and symlinks `core/` into `~/.claude` and `~/.pi`; `git pull` updates every session.
 
-Personal values never live in `core/`: `kaizen init`/`doctor` fill the `{{userName}}`, `{{userFullName}}`, `{{agentName}}`, `{{agentSlug}}` markers with neutral defaults.
+Personal values never live in `core/`: `kf init`/`doctor` fill the `{{userName}}`, `{{userFullName}}`, `{{agentName}}`, `{{agentSlug}}` markers with neutral defaults.
 
 ### Maintainer flow
 

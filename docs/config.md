@@ -18,8 +18,8 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 |---|---|---|
 | `spRoot` | `knowledge/projects/kaizen` | `sp-*` scripts: stories live in `<spRoot>/<project>/sp/{TODO,Doing,Done}` |
 | `docsRoot` | `knowledge/projects` | `doc-list.py`, `doc-move.py` (DR/DP documents) |
-| `reportsDir` | `reports/usage` | `kaizen report` |
-| `sources` | `["claude", "codex"]` | `kaizen usage`, `kaizen report` |
+| `reportsDir` | `reports/usage` | `kf report` |
+| `sources` | `["claude", "codex"]` | `kf usage`, `kf report` |
 | `prices` | bundled prices file (`rust/kf-usage/prices.json`) | cost calculation |
 | `test.cmd` | detected by `init` | command that runs the target project's tests (see below) |
 | `painelBackend` | `auto` | `sp-handoff --spawn`: where the new session runs (see below) |
@@ -38,7 +38,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 
 ### `desenvolvimento`
 
-Names the project's development method; without it nothing changes (every commit/push/PR still asks). `kaizen init --metodo <m>` writes it and never overwrites an existing one.
+Names the project's development method; without it nothing changes (every commit/push/PR still asks). `kf init --metodo <m>` writes it and never overwrites an existing one.
 
 ```json
 { "desenvolvimento": { "metodo": "worktree-pr", "ramo_principal": "main", "merge_estrategia": "squash" } }
@@ -56,7 +56,7 @@ Precedence: SP frontmatter > `desenvolvimento` > `pergunta`. Safety guard: the `
 
 ### `test.cmd`
 
-`kaizen init` looks for the target project's test command by reading manifest files only (it never runs anything and never reads `.env` or secrets), first match wins:
+`kf init` looks for the target project's test command by reading manifest files only (it never runs anything and never reads `.env` or secrets), first match wins:
 
 | File | `test.cmd` |
 |---|---|
@@ -91,7 +91,7 @@ Optional, in the project root. Runs your own commands on workflow events. `kf ho
 
 ## Projects
 
-`kf sp-new --project P` needs the folder `<spRoot>/P/` to exist. `kaizen init` creates `_default` (with `sp|dr|dp` × `TODO|Doing|Done`); for another project:
+`kf sp-new --project P` needs the folder `<spRoot>/P/` to exist. `kf init` creates `_default` (with `sp|dr|dp` × `TODO|Doing|Done`); for another project:
 
 ```sh
 mkdir -p knowledge/projects/kaizen/app/sp/TODO

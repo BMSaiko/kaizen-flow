@@ -5,15 +5,15 @@ version: 1.0.0
 ---
 # preflight
 
-Verifica o ambiente antes de um SP. Script: `kaizen preflight` (`kf sp-preflight`); só lê, a menos que se peça `--fix`. Alvo: menos de 2 s.
+Verifica o ambiente antes de um SP. Script: `kf sp-preflight`; só lê, a menos que se peça `--fix`. Alvo: menos de 2 s.
 
 ## Fluxo
 
 | Passo | Comando | Resultado |
 |---|---|---|
-| 1. Ler | `kaizen preflight [slug] [--repo DIR] [--ramo B]` | lista problemas, cada um com `EC-NNN`, nível e correção segura |
+| 1. Ler | `kf sp-preflight [slug] [--repo DIR] [--ramo B]` | lista problemas, cada um com `EC-NNN`, nível e correção segura |
 | 2. Perceber | ler cada `EC-NNN` em `docs/error-log.md#preflight` | causa e próximo passo |
-| 3. Corrigir | `kaizen preflight <slug> --fix` | corre as correções seguras uma a uma, **com confirmação por comando** |
+| 3. Corrigir | `kf sp-preflight <slug> --fix` | corre as correções seguras uma a uma, **com confirmação por comando** |
 | 4. Repetir | passo 1 | rc 0 antes de arrancar |
 
 Opções úteis: `--json` (saída para máquinas), `--sem-orfao` (não contar o próprio SP como órfão; usado pelo `resume`).

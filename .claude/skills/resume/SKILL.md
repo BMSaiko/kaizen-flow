@@ -5,16 +5,16 @@ version: 1.0.0
 ---
 # resume
 
-Retoma um SP onde parou, sem refazer fases já provadas. Script: `kaizen resume` (`kf sp-resume`); estado em `.kaizen/estado/<slug>.json` e `.journal.jsonl`.
+Retoma um SP onde parou, sem refazer fases já provadas. Script: `kf sp-resume`; estado em `.kaizen/estado/<slug>.json` e `.journal.jsonl`.
 
 ## Fluxo
 
 | Passo | Comando | Resultado |
 |---|---|---|
-| 1. Escolher | `kaizen resume` (sem slug) | um só órfão: é esse; vários: lista e rc 2, escolher e repetir com o slug |
-| 2. Retomar | `kaizen resume <slug>` | lê o journal, corre o preflight (só avisos) e continua na fase seguinte à última concluída |
-| 3. Forçar fase | `kaizen resume <slug> --from <fase>` | recomeça nessa fase (`grill dr dp da gates auditar review docs pr report reflect commit`) |
-| 4. Recomeçar | `kaizen resume <slug> --restart` | arquiva o estado e volta ao grill; **só com confirmação do user** |
+| 1. Escolher | `kf sp-resume` (sem slug) | um só órfão: é esse; vários: lista e rc 2, escolher e repetir com o slug |
+| 2. Retomar | `kf sp-resume <slug>` | lê o journal, corre o preflight (só avisos) e continua na fase seguinte à última concluída |
+| 3. Forçar fase | `kf sp-resume <slug> --from <fase>` | recomeça nessa fase (`grill dr dp da gates auditar review docs pr report reflect commit`) |
+| 4. Recomeçar | `kf sp-resume <slug> --restart` | arquiva o estado e volta ao grill; **só com confirmação do user** |
 
 ## Códigos de saída
 
