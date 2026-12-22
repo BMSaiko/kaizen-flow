@@ -971,3 +971,55 @@ fn check_is_quiet_while_background_work_or_a_wakeup_is_pending() {
         assert_eq!(rc(&c), 2, "{input}: {}", err(&c));
     }
 }
+
+#[test]
+fn next_moves_an_approved_todo_sp_to_doing() {
+    let e = Env::new();
+    write_sp(
+        e.central.path(),
+        "TODO",
+        "ok",
+        "updated: 2026-12-01T00:00:00Z\naprovado: 2026-12-01T00:00:00Z\n",
+    );
+    assert_eq!(rc(&e.run(&["start", "--sps", "ok"])), 0);
+    let n = e.run(&["next"]);
+    assert_eq!(rc(&n), 0, "{}", err(&n));
+    assert!(out(&n).contains("RUN ok"));
+    assert!(e.central.path().join("proj/Doing/ok.md").is_file());
+}
+
+#[test]
+fn next_warns_and_leaves_an_unapproved_sp_in_todo() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    let n = e.run(&["next"]);
+    assert_eq!(rc(&n), 0);
+    assert!(err(&n).contains("not moved to Doing"), "{}", err(&n));
+    assert!(e.central.path().join("proj/TODO/a.md").is_file());
+}
+
+#[test]
+fn add_accepts_the_sps_flag() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    let a = e.run(&["add", "--sps", "c"]);
+    assert_eq!(rc(&a), 0, "{}", err(&a));
+    assert!(out(&e.run(&["status"])).contains("0/2 done"));
+}
+
+#[test]
+fn stuck_loop_keeps_its_loop_state() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&e.run(&["start", "--sps", "a", "--max-attempts", "1"])),
+        0
+    );
+    e.run(&["fail", "a", "--reason", "gate red"]);
+    assert!(out(&e.run(&["status"])).contains("stuck"));
+    let got = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .args(["loop-state", "get", "sp-loop"])
+        .output()
+        .unwrap();
+    assert_eq!(rc(&got), 0, "{}{}", out(&got), err(&got));
+}

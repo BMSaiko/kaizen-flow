@@ -61,7 +61,28 @@ pub fn gates_repo_for_sp(sp_path: &std::path::Path) -> Option<PathBuf> {
     crate::sb_worktree::worktree_for_slug(&repo, &slug)
         .ok()
         .flatten()
+        .or_else(|| {
+            std::env::current_dir()
+                .ok()
+                .and_then(|cwd| worktree_containing(&repo, &cwd))
+        })
         .or(Some(repo))
+}
+
+pub fn worktree_containing(repo: &Path, dir: &Path) -> Option<PathBuf> {
+    let main = crate::sb_worktree::main_worktree(repo)?;
+    if crate::sb_worktree::main_worktree(dir)? != main {
+        return None;
+    }
+    let top = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let top = PathBuf::from(String::from_utf8_lossy(&top.stdout).trim());
+    (top != main).then_some(top)
 }
 
 pub fn gate_cwd(cwd: &str, repo: &Path) -> String {
@@ -73,4 +94,35 @@ pub fn gate_cwd(cwd: &str, repo: &Path) -> String {
         return repo.to_string_lossy().into_owned();
     }
     repo.join(p).to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod worktree_tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+    }
+
+    #[test]
+    fn current_worktree_of_the_same_repo_wins_over_main() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().canonicalize().unwrap().join("repo");
+        let linked = repo.with_file_name("linked");
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q"]);
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "x"]);
+        git(&repo, &["worktree", "add", "-q", linked.to_str().unwrap()]);
+        assert_eq!(worktree_containing(&repo, &linked), Some(linked.clone()));
+        assert_eq!(worktree_containing(&repo, &repo), None);
+        assert_eq!(worktree_containing(&repo, tmp.path()), None);
+    }
 }

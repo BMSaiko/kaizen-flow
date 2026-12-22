@@ -44,6 +44,24 @@ pub fn required_for(tier: &str) -> Vec<&'static str> {
         .collect()
 }
 
+pub fn how_to_satisfy(phase: &str, tier: &str) -> &'static str {
+    match phase {
+        "entender" => "close a step in entender: kf sp-journal passo entender/dr, then kf sp-journal fim",
+        "plano" => "close a step in plano: kf sp-journal passo plano/dp, then kf sp-journal fim",
+        "fazer" => "close a step in fazer: kf sp-journal passo fazer/da, then kf sp-journal fim",
+        "verificar" if tier == "pequena" => "close verificar/gates: kf sp-journal passo verificar/gates, then kf sp-journal fim",
+        "verificar" => "close verificar/gates and verificar/review: kf sp-journal passo verificar/<step>, then kf sp-journal fim",
+        _ => "close ship/pr or ship/commit (docs, report and reflect do not count): kf sp-journal passo ship/pr, then kf sp-journal fim",
+    }
+}
+
+pub fn hints(missing: &[String], tier: &str) -> String {
+    missing
+        .iter()
+        .map(|p| format!("  {p}: {}\n", how_to_satisfy(p, tier)))
+        .collect()
+}
+
 pub fn front_field(text: &str, key: &str) -> Option<String> {
     let mut head = false;
     for l in text.lines() {
@@ -374,9 +392,10 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     }
     (
         format!(
-            "escalão: {tier} · {} fases obrigatórias\nEM FALTA: {}\n",
+            "escalão: {tier} · {} fases obrigatórias\nEM FALTA: {}\n{}",
             req.len(),
-            falta.join(", ")
+            falta.join(", "),
+            hints(&falta, &tier)
         ),
         String::new(),
         1,
@@ -386,6 +405,13 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_ship_says_which_step_counts() {
+        let text = hints(&["ship".to_string()], "media");
+        assert!(text.contains("ship/pr"), "{text}");
+        assert!(text.contains("report"), "{text}");
+    }
 
     #[test]
     fn escalao_reads_the_frontmatter() {

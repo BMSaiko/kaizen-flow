@@ -684,7 +684,12 @@ pub fn preflight(
     if !sem_fases {
         let falta = missing_phases(&sp, root, commit_dir, &sp.slug)?;
         if !falta.is_empty() {
-            out.push(format!("FALTA: fases {}", falta.join(", ")));
+            let tier = kf_sp::phases::escalao_de_texto(&read_sp(&sp.path)?);
+            out.push(format!(
+                "FALTA: fases {}\n{}",
+                falta.join(", "),
+                kf_sp::phases::hints(&falta, &tier).trim_end()
+            ));
         }
     }
     out.extend(faltas_texto(&read_sp(&sp.path)?, waived));
@@ -860,6 +865,12 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
                 1,
                 vec![
                     format!("faltam fases: {}", falta.join(", ")),
+                    kf_sp::phases::hints(
+                        &falta,
+                        &kf_sp::phases::escalao_de_texto(&read_sp(&sp.path)?),
+                    )
+                    .trim_end()
+                    .to_string(),
                     format!(
                         "{slug}: SP continua em Doing (kf sp-journal skip --fase F --motivo M, ou --sem-fases \"motivo\")"
                     ),

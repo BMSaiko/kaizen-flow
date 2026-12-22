@@ -3,35 +3,83 @@ use std::io::{Read, Write};
 
 const WAIVERS: [&str; 2] = ["--sem-fases", "--sem-prova"];
 
-fn tokens_after_close(command: &str) -> Option<Vec<String>> {
-    let words: Vec<&str> = command.split_whitespace().collect();
-    let at = words.iter().position(|w| *w == "sp-fechar")?;
-    if at == 0 || !words[at - 1].ends_with("kf") {
+const SHELLS: [&str; 4] = ["sh", "bash", "zsh", "dash"];
+
+fn heredoc_delimiter(line: &str) -> Option<String> {
+    let at = line.find("<<")?;
+    let rest = &line[at + 2..];
+    if rest.starts_with('<') {
         return None;
     }
-    Some(
-        words[at + 1..]
-            .iter()
-            .take_while(|w| !matches!(**w, "&&" | "||" | ";" | "|"))
-            .map(|w| w.trim_matches(|c| c == '"' || c == '\'').to_string())
-            .collect(),
-    )
+    let word = rest
+        .trim_start_matches('-')
+        .split_whitespace()
+        .next()?
+        .trim_matches(['"', '\'']);
+    let feeds_shell = line
+        .split_whitespace()
+        .any(|w| SHELLS.contains(&w.rsplit('/').next().unwrap_or(w)));
+    (!word.is_empty() && !feeds_shell).then(|| word.to_string())
+}
+
+fn without_heredoc_data(command: &str) -> String {
+    let mut out = String::new();
+    let mut until: Option<String> = None;
+    for line in command.lines() {
+        match &until {
+            Some(end) if line.trim() == end => until = None,
+            Some(_) => {}
+            None => {
+                out.push_str(line);
+                out.push('\n');
+                until = heredoc_delimiter(line);
+            }
+        }
+    }
+    out
+}
+
+fn close_invocations(command: &str) -> Vec<Vec<String>> {
+    let joined = without_heredoc_data(command).replace("\\\n", " ");
+    joined
+        .split(['\n', ';', '&', '|', '(', ')', '`'])
+        .filter_map(|segment| {
+            let words: Vec<&str> = segment
+                .split_whitespace()
+                .map(|w| w.trim_matches(['"', '\'']))
+                .collect();
+            let at = words.iter().enumerate().position(|(i, w)| {
+                *w == "sp-fechar"
+                    && i > 0
+                    && words[i - 1]
+                        .to_ascii_lowercase()
+                        .trim_end_matches('}')
+                        .ends_with("kf")
+            })?;
+            Some(words[at + 1..].iter().map(|w| w.to_string()).collect())
+        })
+        .collect()
 }
 
 pub(crate) fn decide(command: &str) -> Option<String> {
-    let args = tokens_after_close(command)?;
-    if args.iter().any(|a| a == "-h" || a == "--help") {
-        return None;
-    }
-    if let Some(w) = args
+    let invocations: Vec<Vec<String>> = close_invocations(command)
+        .into_iter()
+        .filter(|args| !args.iter().any(|a| a == "-h" || a == "--help"))
+        .collect();
+    if let Some(w) = invocations
         .iter()
+        .flatten()
         .find(|a| WAIVERS.contains(&a.split('=').next().unwrap_or(a)))
     {
         return Some(format!(
             "sp-close-guard: {w} is a waiver only the user may grant; ask with AskUserQuestion or fill the SP"
         ));
     }
-    let missing = kf_orq::sp_close::check(&args).ok()?;
+    let missing: Vec<String> = invocations
+        .iter()
+        .filter_map(|args| kf_orq::sp_close::check(args).ok())
+        .flatten()
+        .collect();
     if missing.is_empty() {
         return None;
     }
@@ -76,6 +124,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn waiver_is_blocked_anywhere_in_a_compound_command() {
+        for command in [
+            "echo sp-fechar; kf sp-fechar x --sem-fases y",
+            "kf sp-fechar --help; kf sp-fechar x --sem-fases y",
+            "cd /tmp\nS=x\nkf sp-fechar $S --sem-fases y &",
+            "(cd /tmp&&\"$KF\" sp-fechar x --sem-prova y)",
+            "nohup kf sp-fechar x \\\n --sem-fases=y >log 2>&1 &",
+            "bash <<EOF\nkf sp-fechar x --sem-fases y\nEOF",
+            "cat <<EOF\ntext\nEOF\nkf sp-fechar x --sem-fases y",
+        ] {
+            assert!(decide(command).is_some(), "{command}");
+        }
+    }
+
+    #[test]
+    fn heredoc_data_is_not_a_command() {
+        assert!(decide("cat > f <<'EOF'\nkf sp-fechar x --sem-fases y\nEOF").is_none());
+    }
+
+    #[test]
     fn ignores_other_commands() {
         assert_eq!(decide("kf sp-list"), None);
         assert_eq!(decide("echo sp-fechar"), None);
@@ -100,7 +168,7 @@ mod tests {
     #[test]
     fn stops_at_pipeline_separator() {
         assert_eq!(
-            tokens_after_close("kf sp-fechar demo && echo --sem-fases").unwrap(),
+            close_invocations("kf sp-fechar demo && echo --sem-fases")[0],
             vec!["demo"]
         );
     }

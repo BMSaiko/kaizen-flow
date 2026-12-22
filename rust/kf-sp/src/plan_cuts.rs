@@ -27,6 +27,33 @@ pub fn plan_dirs(root: &Path) -> Vec<PathBuf> {
     dirs
 }
 
+pub fn plan_dirs_for(root: &Path, slug: &str) -> Vec<PathBuf> {
+    let mut dirs = plan_dirs(root);
+    if let Ok(Some(worktree)) = kf_wt::sb_worktree::worktree_for_slug(root, slug) {
+        for dir in plan_dirs(&worktree) {
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+    }
+    dirs
+}
+
+fn searched_roots(dirs: &[PathBuf]) -> String {
+    let mut roots: Vec<String> = dirs
+        .iter()
+        .filter_map(|d| d.ancestors().nth(3))
+        .map(|p| p.display().to_string())
+        .collect();
+    roots.sort();
+    roots.dedup();
+    if roots.is_empty() {
+        "no directory with a knowledge/projects folder".to_string()
+    } else {
+        roots.join(", ")
+    }
+}
+
 pub fn find_plan(dirs: &[PathBuf], slug: &str) -> Option<PathBuf> {
     let mut found: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
     for dir in dirs {
@@ -76,8 +103,8 @@ pub fn da_error(dirs: &[PathBuf], slug: &str) -> Option<String> {
     match find_plan(dirs, slug) {
         Some(plan) => cuts_error(&plan),
         None => Some(format!(
-            "order 1-5: no dp found for {slug} in {}; write the plan with a `## Cortes` section (phase dp) before phase da",
-            "knowledge/projects/*/plans"
+            "order 1-5: no dp found for {slug}: no _PLAN_*.md mentioning it in <root>/knowledge/projects/*/plans/{{_approved,_draft}} (searched: {}); write the plan with a `## Cortes` section (phase dp) before phase da",
+            searched_roots(dirs)
         )),
     }
 }
