@@ -46,7 +46,7 @@ kaizen preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools chec
 | | `--json`, `--no-run` | Machine-readable report; count linked tests without running them. |
 | | `--file F`, `--root DIR` | Other catalog file or repo root (default `docs/catalogo.json` under `.`). |
 | `kf demo` | `--keep` | Runs the whole cycle in a temp git repo: `init`, `sp-new` (gate `node --version`), `sp-move doing`, `sp-gates`, `sp-move done`, `sp-report`. The folder is deleted at the end unless `--keep`. Recording in `docs/assets/demo.cast`. |
-| `kaizen term <sub>` | `ls`, `michi`, `limpar`, `retomar` | Drives WezTerm panes through `scripts/painel_backend.py` and `kf wez`: `ls` lists SPs with pane, michi phase, state and queue (see below), `michi` picks a SP and launches its michi in a new pane (see `kaizen term michi` below). `limpar` closes orphan panes and state (dry-run unless `--apply`), `retomar` reopens the pane of a Doing SP that has none (both: see `kaizen term limpar` and `retomar` below). Optional WezTerm keys: [term.md](term.md). |
+| `kf term <sub>` | `michi`, `limpar`, `retomar` | Drives herdr panes: `michi` picks a SP and launches its michi in a new pane (see `kaizen term michi` below). `limpar` closes orphan panes and state (dry-run unless `--apply`), `retomar` reopens the pane of a Doing SP that has none (both: see `kaizen term limpar` and `retomar` below). The list of SPs and panes is `kf term-ls`. More: [term.md](term.md). |
 | `kf release <sub>` | `plan`, `prepare [--gate CMD]... [--data D] [--base B]`, `publish --confirmo` | Assisted release: `plan` proposes the semver bump from conventional commits since the last `v*` tag (`!`/`BREAKING CHANGE` major, `feat` minor, `fix`/`perf` patch) and the CHANGELOG promotion, read-only; `prepare` creates `agent/release-x-y-z`, bumps `package.json`, promotes `[Unreleased]`, runs the gates (default npm test, ruff, audit, catalog), pushes and opens the PR with the gate proof, never merging; `publish` refuses (rc 3) without the human's `--confirmo`, only creates and pushes the annotated tag (never rewrites a tag, never `npm publish`; the `publish.yml` workflow does it with provenance). Guided by the skill `release`. |
 | `kaizen ds <sub>` | `init <project> [--primaria #hex] [--neutra #hex] [--force]`, `validate [--dir D]`, `export [--dir D] [--out D]` | Per-project design system, stdlib only. `init` writes `DESIGN.md` and `design/tokens.json` (W3C DTCG: semantic colour roles for light and dark picked to pass contrast, type, 4/8 spacing, radii, shadows, motion, breakpoints). `validate` checks the DTCG schema, `{alias}` references, WCAG 2.2 AA contrast (4.5:1 text, 3:1 UI) on declared pairs and scale consistency; rc 1 lists failures. `export` writes `tokens.css` (custom properties, light and dark) and `tailwind.preset.js`, refusing invalid tokens. Guidance: the `design-system` skill. |
 | `kaizen resume` | `[slug]`, `--from PHASE`, `--restart [--sim]` | Resumes a story interrupted mid-run (Ctrl+C, crash, closed pane) from its journal, never repeating a closed step. No slug: the single orphan, or a list to choose from (rc 2). `--from` restarts at a phase (rc 2 if unknown); `--restart` archives the state after confirmation. A second pane on the same story is refused with the owner named. Runs `kf sp-resume`. |
@@ -108,8 +108,8 @@ PAINEL  SP        FASE   ESTADO             FILA
 ```
 
 - `--fila X` lists only queue `X`; `--json` prints a list of `{painel, slug, fila, fase, estado, pergunta, vivo}` (stable contract; `vivo` is `vivo`, `morto` or `null`).
-- `morto`: an active SP (`a-correr`, `pergunta`) whose pane is not in the backend (WezTerm, tmux, herdr or background, from `painelBackend`). Finished SPs without a pane are not flagged.
-- Without a backend (outside WezTerm/tmux/herdr) or when it fails or exceeds 5 s, a warning goes to stderr and `vivo` stays `null`; the list still prints (rc 0).
+- `morto`: an active SP (`a-correr`, `pergunta`) whose pane is not in the backend (herdr or background, from `painelBackend`). Finished SPs without a pane are not flagged.
+- Without a backend (outside herdr) or when it fails or exceeds 5 s, a warning goes to stderr and `vivo` stays `null`; the list still prints (rc 0).
 - Skeleton of the state fields: `docs/estado-paineis.md`.
 
 ### `kaizen term michi`
@@ -128,17 +128,17 @@ lançado michi de slug-b no painel 42
 
 - Only `s`/`sim`/`y`/`yes` launches; empty, `n`, `q` or anything else cancels and touches nothing. `--sim` is the explicit confirmation when there is no terminal.
 - `--slug SP` skips the list but still previews and confirms; a SP that is not eligible exits 2.
-- The pane is named by the SP slug. `michi` reuses `michi_handoff_auto.py` (worktree via `kf sb-worktree ensure`).
+- The pane is named by the SP slug.
 - herdr keeps at most 2 panes per tab: the new pane splits to the right only when the launching tab has 1 pane, otherwise it opens in a new tab of the same workspace.
-- Without a backend (outside WezTerm/tmux/herdr) it prints the equivalent command and exits 0. A launch that fails exits 1 with the cause; a pane title that fails is only a warning.
+- Without a backend (outside herdr) it prints the equivalent command and exits 0. A launch that fails exits 1 with the cause; a pane title that fails is only a warning.
 
 ### `kaizen term limpar` and `kaizen term retomar`
 
 `limpar` is a dry-run by default: it lists what it would do and what it protects. Only `--apply` (plus a confirmation `s`/`sim`/`y`/`yes`, or `--sim` without a terminal) executes.
 
 - Actions: `fechar-painel` (SP done, pane alive, clean worktree), `estado-orfao` (active state without a pane: set to `bloqueado`), `remover-fila` (every SP done and nothing protected).
-- Protected: the current pane (`WEZTERM_PANE`/`TMUX_PANE`), active SPs, `falhou`/pending ones, and dirty or unverified worktrees.
-- Without a backend (outside WezTerm/tmux/herdr) it warns on stderr and does nothing.
+- Protected: the current pane (`HERDR_PANE_ID`), active SPs, `falhou`/pending ones, and dirty or unverified worktrees.
+- Without a backend (outside herdr) it warns on stderr and does nothing.
 
 `retomar` lists the Doing SPs (not programs) without a live pane, shows the pending handoffs `*-<slug>.md` of each one, asks for confirmation and reopens the michi in a new pane through `michi_handoff_auto.py`.
 

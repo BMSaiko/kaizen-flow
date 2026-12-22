@@ -68,7 +68,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-025 | The terminal GUI socket recorded for handoff is dead | the most recent live socket is used | resume-orfaos | `rust/kf-vault/src/cmd/handoff_pane.rs::live_socket_dead_current_picks_most_recent_live` |
+| EC-025 | The recorded terminal pane is dead (terminal closed) | the active story becomes an orphan state for resume | resume-orfaos | `rust/kf-vault/src/cmd/term.rs::dead_active_sp_becomes_orphan_state` |
 | EC-026 | Multiplexer times out when listing panes | a warning, and the list is shown with liveness unknown | preflight-erros-ux | `rust/kf-orq/tests/term_ls.rs::backend_error_and_timeout_warn_and_still_list` |
 | EC-045 | `git` is not on PATH | the preflight reports EC-045 with what is missing and how to install it; rc 1 | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::missing_git_is_ec_045` |
 | EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kf doctor` reports them in one EC-047 message with rc 1 and proposes `kf doctor --fix`; nothing is overwritten | preflight-erros-ux | `rust/kf-install/src/doctor.rs::missing_install_is_ec047_and_fix_restores_without_overwriting` |

@@ -29,7 +29,7 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
 - `handoff_pane.py` ↔ `rust/kf-vault/src/cmd/handoff_pane.rs`: biblioteca sem CLI (`send_*`/`send_confirmed`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend, `pane_exists`, lock, lançamento detached); consumidores Rust: `handoff.rs`, `sp_handoff.rs`, `pane_launch.rs`. Paridade: 20 testes cargo vs 33 do `test_handoff_pane.py` (mapeamento por testes, não 1:1).
 - `handoff_spawn.py` ↔ `rust/kf-vault/src/cmd/handoff_spawn.rs` (`kf sp-handoff --spawn`); as primitivas de painel (`_spawn_pane`/`_wait_prompt`/`_send_line`) vivem em `kf-orq::pane_backend` + `handoff_pane::send_confirmed`. Paridade: 20 testes cargo vs 6 do `test_handoff_spawn.py`.
-- `painel_backend.py` ↔ `kf-orq::pane_backend` (trait `Backend` + Wezterm/Tmux/Herdr/Background, runner injetável) e `kf pane` (`pane_cli`). Paridade: 22 testes cargo vs 42 do `test_painel_backend.py`. `Herdr::send` fica com o defeito do trait (False): o envio confirmado de herdr vive em `handoff_pane::send_confirmed`, igual ao Python que roteia herdr por `_send_line`.
+- `painel_backend.py` ↔ `kf-orq::pane_backend` (trait `Backend` + Herdr/Background, runner injetável) e `kf pane` (`pane_cli`). Paridade: 22 testes cargo vs 42 do `test_painel_backend.py`. `Herdr::send` escreve o texto e carrega em Enter (`send-text` + `send-keys`), sem confirmação; o envio confirmado vive em `handoff_pane::send_confirmed`.
 - Os `.py` ficam como fallback até os consumidores Python fora do âmbito serem portados (lista em `docs/rust-migracao.md`).
 - Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/new` no painel, rc 0/1; nas primitivas, abrir painel, esperar o prompt e submeter uma linha com Enter confirmado.
 

@@ -124,7 +124,6 @@ pub const COMMANDS: &[&str] = &[
     "loop-state",
     "term",
     "sp-revisor",
-    "wez",
     "wt-curator",
     "health",
     "notes-hook",

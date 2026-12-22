@@ -6,13 +6,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-pub const NAMES: [&str; 4] = ["wezterm", "tmux", "herdr", "background"];
-pub const ENV_VARS: [(&str, &str); 3] = [
-    ("herdr", "HERDR_PANE_ID"),
-    ("wezterm", "WEZTERM_PANE"),
-    ("tmux", "TMUX_PANE"),
-];
-pub const NO_COLOR_VARS: [&str; 2] = ["NO_COLOR", "FORCE_COLOR"];
+pub const NAMES: [&str; 2] = ["herdr", "background"];
+pub const ENV_VARS: [(&str, &str); 1] = [("herdr", "HERDR_PANE_ID")];
 pub const MAX_PANES_TAB: usize = 2;
 pub const LOG_LINES: usize = 80;
 
@@ -110,19 +105,6 @@ pub trait Backend {
     }
 }
 
-fn checked(r: &dyn Runner, argv: &[&str], env_remove: &[&str]) -> Result<Output> {
-    let o = r.run(argv, env_remove).map_err(BackendError)?;
-    if o.rc != 0 {
-        return err(format!(
-            "{} rc={}: {}",
-            argv.join(" "),
-            o.rc,
-            o.stderr.trim()
-        ));
-    }
-    Ok(o)
-}
-
 fn quiet(r: &dyn Runner, argv: &[&str]) -> Result<()> {
     r.run(argv, &[]).map(|_| ()).map_err(BackendError)
 }
@@ -132,256 +114,6 @@ fn text_of(v: &Value) -> String {
         Value::String(s) => s.clone(),
         Value::Null => String::new(),
         other => other.to_string(),
-    }
-}
-
-pub struct Wezterm {
-    runner: Rc<dyn Runner>,
-}
-
-impl Wezterm {
-    pub fn new(runner: Rc<dyn Runner>) -> Self {
-        Self { runner }
-    }
-
-    fn panes(&self) -> Vec<Value> {
-        let Ok(o) = self
-            .runner
-            .run(&["wezterm", "cli", "list", "--format", "json"], &[])
-        else {
-            return Vec::new();
-        };
-        serde_json::from_str::<Value>(&o.stdout)
-            .ok()
-            .and_then(|v| v.as_array().cloned())
-            .unwrap_or_default()
-    }
-}
-
-impl Backend for Wezterm {
-    fn name(&self) -> &'static str {
-        "wezterm"
-    }
-
-    fn open(&self, cmd: &[String], cwd: &str, _project: Option<&str>) -> Result<String> {
-        let mut argv: Vec<&str> = vec!["wezterm", "cli", "spawn", "--cwd", cwd, "--"];
-        argv.extend(cmd.iter().map(String::as_str));
-        let first = self
-            .runner
-            .run(&argv, &NO_COLOR_VARS)
-            .map_err(BackendError)?;
-        let pane = if first.rc == 0 {
-            first.stdout.trim().to_string()
-        } else if std::env::var_os("WEZTERM_UNIX_SOCKET").is_none() {
-            return err(format!(
-                "{} rc={}: {}",
-                argv.join(" "),
-                first.rc,
-                first.stderr.trim()
-            ));
-        } else {
-            let mut drop_vars = NO_COLOR_VARS.to_vec();
-            drop_vars.push("WEZTERM_UNIX_SOCKET");
-            let second = self.runner.run(&argv, &drop_vars).map_err(BackendError)?;
-            if second.rc != 0 {
-                return err(format!(
-                    "{} rc={}: {}{}",
-                    argv.join(" "),
-                    second.rc,
-                    first.stderr,
-                    second.stderr
-                ));
-            }
-            second.stdout.trim().to_string()
-        };
-        if let Ok(origin) = std::env::var("WEZTERM_PANE") {
-            if !origin.is_empty() {
-                quiet(
-                    self.runner.as_ref(),
-                    &["wezterm", "cli", "activate-pane", "--pane-id", &origin],
-                )?;
-            }
-        }
-        Ok(pane)
-    }
-
-    fn list(&self) -> Result<BTreeMap<String, Option<String>>> {
-        Ok(self
-            .panes()
-            .iter()
-            .map(|p| {
-                (
-                    text_of(&p["pane_id"]),
-                    p.get("cwd").filter(|c| !c.is_null()).map(text_of),
-                )
-            })
-            .collect())
-    }
-
-    fn title(&self, id: &str, text: &str) -> Result<bool> {
-        quiet(
-            self.runner.as_ref(),
-            &["wezterm", "cli", "set-tab-title", "--pane-id", id, text],
-        )?;
-        Ok(true)
-    }
-
-    fn titles(&self) -> BTreeMap<String, String> {
-        self.panes()
-            .iter()
-            .filter(|p| {
-                p.get("tab_title")
-                    .and_then(Value::as_str)
-                    .is_some_and(|t| !t.is_empty())
-            })
-            .map(|p| (text_of(&p["pane_id"]), text_of(&p["tab_title"])))
-            .collect()
-    }
-
-    fn focus(&self, id: &str) -> Result<bool> {
-        quiet(
-            self.runner.as_ref(),
-            &["wezterm", "cli", "activate-pane", "--pane-id", id],
-        )?;
-        Ok(true)
-    }
-
-    fn close(&self, id: &str) -> Result<bool> {
-        if !self.list()?.contains_key(id) {
-            return Ok(false);
-        }
-        quiet(
-            self.runner.as_ref(),
-            &["wezterm", "cli", "kill-pane", "--pane-id", id],
-        )?;
-        Ok(true)
-    }
-
-    fn screen(&self, id: &str) -> String {
-        self.runner
-            .run(&["wezterm", "cli", "get-text", "--pane-id", id], &[])
-            .map(|o| o.stdout)
-            .unwrap_or_default()
-    }
-
-    fn send(&self, id: &str, text: &str) -> Result<bool> {
-        if !self.list()?.contains_key(id) {
-            return Ok(false);
-        }
-        for part in [text, "\r"] {
-            quiet(
-                self.runner.as_ref(),
-                &[
-                    "wezterm",
-                    "cli",
-                    "send-text",
-                    "--pane-id",
-                    id,
-                    "--no-paste",
-                    "--",
-                    part,
-                ],
-            )?;
-        }
-        Ok(true)
-    }
-}
-
-pub struct Tmux {
-    runner: Rc<dyn Runner>,
-}
-
-impl Tmux {
-    pub fn new(runner: Rc<dyn Runner>) -> Self {
-        Self { runner }
-    }
-}
-
-impl Backend for Tmux {
-    fn name(&self) -> &'static str {
-        "tmux"
-    }
-
-    fn open(&self, cmd: &[String], cwd: &str, _project: Option<&str>) -> Result<String> {
-        let origin = std::env::var("TMUX_PANE").ok().filter(|v| !v.is_empty());
-        let mut argv: Vec<&str> = vec!["tmux", "split-window", "-d", "-P", "-F", "#{pane_id}"];
-        if let Some(o) = origin.as_deref() {
-            argv.extend(["-t", o]);
-        }
-        argv.extend(["-c", cwd]);
-        argv.extend(cmd.iter().map(String::as_str));
-        Ok(checked(self.runner.as_ref(), &argv, &[])?
-            .stdout
-            .trim()
-            .to_string())
-    }
-
-    fn list(&self) -> Result<BTreeMap<String, Option<String>>> {
-        let Ok(o) = self.runner.run(
-            &[
-                "tmux",
-                "list-panes",
-                "-a",
-                "-F",
-                "#{pane_id}\t#{pane_current_path}",
-            ],
-            &[],
-        ) else {
-            return Ok(BTreeMap::new());
-        };
-        let mut out = BTreeMap::new();
-        for line in o.stdout.lines() {
-            let (id, cwd) = line.split_once('\t').unwrap_or((line, ""));
-            if !id.is_empty() {
-                out.insert(
-                    id.to_string(),
-                    if cwd.is_empty() {
-                        None
-                    } else {
-                        Some(cwd.to_string())
-                    },
-                );
-            }
-        }
-        Ok(out)
-    }
-
-    fn focus(&self, id: &str) -> Result<bool> {
-        if !self.list()?.contains_key(id) {
-            return Ok(false);
-        }
-        quiet(self.runner.as_ref(), &["tmux", "select-pane", "-t", id])?;
-        Ok(true)
-    }
-
-    fn close(&self, id: &str) -> Result<bool> {
-        if !self.list()?.contains_key(id) {
-            return Ok(false);
-        }
-        quiet(self.runner.as_ref(), &["tmux", "kill-pane", "-t", id])?;
-        Ok(true)
-    }
-
-    fn send(&self, id: &str, text: &str) -> Result<bool> {
-        if !self.list()?.contains_key(id) {
-            return Ok(false);
-        }
-        quiet(
-            self.runner.as_ref(),
-            &["tmux", "send-keys", "-t", id, "-l", "--", text],
-        )?;
-        quiet(
-            self.runner.as_ref(),
-            &["tmux", "send-keys", "-t", id, "Enter"],
-        )?;
-        Ok(true)
-    }
-
-    fn screen(&self, id: &str) -> String {
-        self.runner
-            .run(&["tmux", "capture-pane", "-p", "-t", id], &[])
-            .map(|o| o.stdout)
-            .unwrap_or_default()
     }
 }
 
@@ -491,6 +223,21 @@ impl Backend for Herdr {
         Ok(true)
     }
 
+    fn send(&self, id: &str, text: &str) -> Result<bool> {
+        if !self.list()?.contains_key(id) {
+            return Ok(false);
+        }
+        quiet(
+            self.runner.as_ref(),
+            &["herdr", "pane", "send-text", id, text],
+        )?;
+        quiet(
+            self.runner.as_ref(),
+            &["herdr", "pane", "send-keys", id, "Enter"],
+        )?;
+        Ok(true)
+    }
+
     fn screen(&self, id: &str) -> String {
         self.runner
             .run(&["herdr", "pane", "read", id, "--source", "visible"], &[])
@@ -549,8 +296,6 @@ pub fn by_name(
     herdr: HerdrOptions,
 ) -> Result<Box<dyn Backend>> {
     match name {
-        "wezterm" => Ok(Box::new(Wezterm::new(runner))),
-        "tmux" => Ok(Box::new(Tmux::new(runner))),
         "herdr" => Ok(Box::new(Herdr::new(
             runner,
             herdr.max_panes,
@@ -590,5 +335,5 @@ pub fn missing(config: &str) -> String {
     if ENV_VARS.iter().any(|(n, _)| *n == config) {
         return format!("painelBackend={config} but the `{config}` executable is not on PATH");
     }
-    "no pane backend: run inside herdr, WezTerm or a tmux session, or set `\"painelBackend\": \"background\"` in kaizen.config.json (processes without a graphical terminal)".to_string()
+    "no pane backend: run inside herdr, or set `\"painelBackend\": \"background\"` in kaizen.config.json (processes without a graphical terminal)".to_string()
 }

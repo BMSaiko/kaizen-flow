@@ -104,15 +104,15 @@ Where `sp-handoff --spawn` opens the new session (`kf sp-autor` opens its panes 
 
 | Value | Behaviour |
 |---|---|
-| `auto` (default) | detects the multiplexer the agent runs in: WezTerm, then tmux |
-| `wezterm`, `tmux` | forces that multiplexer (the executable must be on `PATH`) |
+| `auto` (default) | uses herdr when the agent runs inside it |
+| `herdr` | forces herdr (the executable must be on `PATH`) |
 | `background` | no terminal: each session is a detached `claude -p "/michi --auto <slug>"` process with its log in `~/.claude/sp-fila-paineis/<pid>.log`; the state is the PID |
 
 `background` is never picked by `auto`; set it explicitly. Any other value falls back to `auto`.
 
 ### `herdr`
 
-Layout of the herdr backend (herdr is also picked by `auto`, before WezTerm and tmux):
+Layout of the herdr backend:
 
 | Key | Default | Behaviour |
 |---|---|---|

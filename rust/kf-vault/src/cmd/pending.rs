@@ -396,26 +396,6 @@ fn herdr(runner: &Runner<'_>, metodo: &str, args: Value) -> R<Value> {
 fn spawn_pane(backend: &str, wt: &Path, runner: &Runner<'_>, cmd: &[String]) -> R<String> {
     let wt_s = wt.to_string_lossy().into_owned();
     match backend {
-        "wezterm" => {
-            let env = vec![
-                ("NO_COLOR".to_string(), String::new()),
-                ("FORCE_COLOR".to_string(), String::new()),
-            ];
-            let mut argv = vec![
-                "wezterm".to_string(),
-                "cli".to_string(),
-                "spawn".to_string(),
-                "--cwd".to_string(),
-                wt_s,
-                "--".to_string(),
-            ];
-            argv.extend(cmd.iter().cloned());
-            let (rc, out, err) = runner(&argv, &env)?;
-            if rc != 0 {
-                return Err(if err.trim().is_empty() { out } else { err });
-            }
-            Ok(out.trim().to_string())
-        }
         "tmux" => {
             let mut argv = vec![
                 "tmux".to_string(),
@@ -920,7 +900,7 @@ mod tests {
             &r,
             &dados,
             2,
-            Some("wezterm"),
+            Some("herdr"),
             false,
             Some(spawn_fn),
             Some(tab_fn),
@@ -952,7 +932,7 @@ mod tests {
             &r,
             &dados,
             3,
-            Some("wezterm"),
+            Some("herdr"),
             false,
             None,
             Some(tab_fn),
@@ -1007,7 +987,7 @@ mod tests {
             chamadas.borrow_mut().push(argv.to_vec());
             Ok((0, saida.clone(), String::new()))
         };
-        let out = spawn_kf(&["b".to_string()], Some("wezterm"), 2, runner);
+        let out = spawn_kf(&["b".to_string()], Some("herdr"), 2, runner);
         assert_eq!(out[0].slug, "b");
         assert!(out[0].ok);
         assert_eq!(
@@ -1018,7 +998,7 @@ mod tests {
                 "--spawn",
                 "b",
                 "--backend",
-                "wezterm",
+                "herdr",
                 "--max",
                 "2",
                 "--json"
@@ -1104,7 +1084,7 @@ mod tests {
             &r,
             &dados,
             3,
-            Some("wezterm"),
+            Some("herdr"),
             false,
             None,
             Some(tab_fn),
@@ -1119,7 +1099,7 @@ mod tests {
                 "--spawn",
                 "b",
                 "--backend",
-                "wezterm",
+                "herdr",
                 "--max",
                 "1",
                 "--json"

@@ -12,7 +12,7 @@ pub const DEFAULT_DOCS_ROOT: &str = "knowledge/projects";
 pub const CONFIG_NAME: &str = "kaizen.config.json";
 pub const HOOKS_NAME: &str = "kaizen-hooks.json";
 pub const DEFAULT_USER: &str = "user";
-pub const PAINEL_BACKENDS: [&str; 5] = ["auto", "wezterm", "tmux", "herdr", "background"];
+pub const PAINEL_BACKENDS: [&str; 3] = ["auto", "herdr", "background"];
 pub const COBERTURA_DIFF_DEFEITO: i64 = 85;
 pub const PROTEGIDOS_DEFEITO: [&str; 5] = [
     "MEMORY.md",

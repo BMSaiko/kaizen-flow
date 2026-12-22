@@ -95,11 +95,7 @@ enum Outcome {
 
 /// `(tipo, painel)` do terminal atual, ou `None`.
 fn terminal() -> Option<(&'static str, String)> {
-    for (tipo, var) in [
-        ("herdr", "HERDR_PANE_ID"),
-        ("wezterm", "WEZTERM_PANE"),
-        ("tmux", "TMUX_PANE"),
-    ] {
+    for (tipo, var) in [("herdr", "HERDR_PANE_ID"), ("tmux", "TMUX_PANE")] {
         if let Ok(v) = std::env::var(var) {
             if !v.is_empty() {
                 return Some((tipo, v));
@@ -112,10 +108,6 @@ fn terminal() -> Option<(&'static str, String)> {
 fn cmd_read(tipo: &str, painel: &str) -> Vec<String> {
     match tipo {
         "herdr" => vec!["herdr", "pane", "read", painel, "--source", "visible"]
-            .into_iter()
-            .map(String::from)
-            .collect::<Vec<_>>(),
-        "wezterm" => vec!["wezterm", "cli", "get-text", "--pane-id", painel]
             .into_iter()
             .map(String::from)
             .collect::<Vec<_>>(),
@@ -132,18 +124,6 @@ fn cmd_enter(tipo: &str, painel: &str) -> Vec<String> {
             .into_iter()
             .map(String::from)
             .collect::<Vec<_>>(),
-        "wezterm" => vec![
-            "wezterm",
-            "cli",
-            "send-text",
-            "--no-paste",
-            "--pane-id",
-            painel,
-            "\r",
-        ]
-        .into_iter()
-        .map(String::from)
-        .collect::<Vec<_>>(),
         _ => vec!["tmux", "send-keys", "-t", painel, "Enter"]
             .into_iter()
             .map(String::from)
@@ -497,7 +477,6 @@ pub fn run(args: &[String]) -> u8 {
             let plano = Plano {
                 id: p.get("id").and_then(Json::as_str).unwrap_or("").to_string(),
                 tipo: match p.get("tipo").and_then(Json::as_str) {
-                    Some("wezterm") => "wezterm",
                     Some("tmux") => "tmux",
                     _ => "herdr",
                 },

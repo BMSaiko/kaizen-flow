@@ -37,8 +37,6 @@ pub fn backend() -> (&'static str, &'static str) {
     let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
     if set("HERDR_PANE_ID") {
         ("cli", "herdr")
-    } else if set("WEZTERM_PANE") {
-        ("cli", "wezterm")
     } else if set("TMUX_PANE") {
         ("cli", "tmux")
     } else {

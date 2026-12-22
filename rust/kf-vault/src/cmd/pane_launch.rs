@@ -66,7 +66,7 @@ pub fn send_prompt(
     io: &mut dyn Io,
 ) -> Result<(), String> {
     let name = backend.name();
-    if matches!(name, "wezterm" | "tmux" | "herdr") {
+    if matches!(name, "tmux" | "herdr") {
         let t = Timing {
             settle: ENTER_SETTLE,
             tries: ENTER_TRIES,

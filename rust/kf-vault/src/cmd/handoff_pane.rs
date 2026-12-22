@@ -36,18 +36,6 @@ pub trait Io {
     fn sleep(&mut self, secs: f64);
 }
 
-pub(crate) fn with_no_auto_start(argv: &[String]) -> Vec<String> {
-    let mut argv = argv.to_vec();
-    if argv.len() >= 2
-        && argv[0] == "wezterm"
-        && argv[1] == "cli"
-        && !argv.iter().any(|a| a == "--no-auto-start")
-    {
-        argv.insert(2, "--no-auto-start".to_string());
-    }
-    argv
-}
-
 pub(crate) fn timeout_msg(argv: &[String]) -> String {
     format!(
         "{} não respondeu em {}s",
@@ -73,11 +61,7 @@ pub(crate) struct RealIo;
 
 impl Io for RealIo {
     fn run(&mut self, argv: &[String], env: &[(String, String)]) -> Res<String> {
-        let cli = matches!(
-            argv.first().map(String::as_str),
-            Some("wezterm" | "tmux" | "herdr")
-        );
-        let argv = with_no_auto_start(argv);
+        let cli = matches!(argv.first().map(String::as_str), Some("tmux" | "herdr"));
         let mut cmd = Command::new(&argv[0]);
         cmd.args(&argv[1..])
             .stdin(Stdio::null())
@@ -110,7 +94,7 @@ impl Io for RealIo {
                     if cli && start.elapsed() > limit {
                         let _ = child.kill();
                         let _ = child.wait();
-                        return err(timeout_msg(&argv));
+                        return err(timeout_msg(argv));
                     }
                     std::thread::sleep(Duration::from_millis(20));
                 }
@@ -122,7 +106,7 @@ impl Io for RealIo {
             if !cli {
                 return err(failure_msg(&argv[0], status.code().unwrap_or(-1)));
             }
-            return err(inaccessible_msg(&argv, status.code().unwrap_or(-1)));
+            return err(inaccessible_msg(argv, status.code().unwrap_or(-1)));
         }
         Ok(String::from_utf8_lossy(&out).into_owned())
     }
@@ -134,9 +118,8 @@ impl Io for RealIo {
 
 pub(crate) fn pane_env_name(backend: Option<&str>) -> &'static str {
     match backend {
-        Some("herdr") => "HERDR_PANE_ID",
         Some("tmux") => "TMUX_PANE",
-        _ => "WEZTERM_PANE",
+        _ => "HERDR_PANE_ID",
     }
 }
 
@@ -146,7 +129,7 @@ pub fn pane_id(env: &HashMap<String, String>, backend: Option<&str>) -> Res<Stri
         Some(v) if !v.is_empty() => Ok(v.clone()),
         _ => err(format!(
             "{name} não definido: o Claude Code não está a correr num painel do {}",
-            backend.unwrap_or("WezTerm")
+            backend.unwrap_or("herdr")
         )),
     }
 }
@@ -161,33 +144,6 @@ fn control_chars(text: &str) -> bool {
 
 fn s(v: &str) -> String {
     v.to_string()
-}
-
-pub(crate) fn send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
-    if control_chars(text) {
-        return err("texto com caracteres de controlo");
-    }
-    Ok(vec![
-        s("wezterm"),
-        s("cli"),
-        s("send-text"),
-        s("--pane-id"),
-        s(pane),
-        s("--no-paste"),
-        s(text),
-    ])
-}
-
-pub(crate) fn enter_argv(pane: &str) -> Vec<String> {
-    vec![
-        s("wezterm"),
-        s("cli"),
-        s("send-text"),
-        s("--pane-id"),
-        s(pane),
-        s("--no-paste"),
-        s("\r"),
-    ]
 }
 
 pub(crate) fn tmux_send_argv(pane: &str, text: &str) -> Res<Vec<String>> {
@@ -227,7 +183,6 @@ pub(crate) fn herdr_enter_argv(pane: &str) -> Vec<String> {
 
 pub(crate) fn text_argv(backend: &str, pane: &str, text: &str) -> Res<Vec<String>> {
     match backend {
-        "wezterm" => send_argv(pane, text),
         "tmux" => tmux_send_argv(pane, text),
         "herdr" => herdr_send_argv(pane, text),
         other => err(format!("backend '{other}' não envia para painéis")),
@@ -236,7 +191,6 @@ pub(crate) fn text_argv(backend: &str, pane: &str, text: &str) -> Res<Vec<String
 
 pub(crate) fn key_argv(backend: &str, pane: &str) -> Res<Vec<String>> {
     match backend {
-        "wezterm" => Ok(enter_argv(pane)),
         "tmux" => Ok(tmux_enter_argv(pane)),
         "herdr" => Ok(herdr_enter_argv(pane)),
         other => err(format!("backend '{other}' não envia para painéis")),
@@ -245,26 +199,13 @@ pub(crate) fn key_argv(backend: &str, pane: &str) -> Res<Vec<String>> {
 
 pub(crate) fn clear_argv(backend: &str, pane: &str) -> Vec<String> {
     match backend {
-        "herdr" => vec![s("herdr"), s("pane"), s("send-keys"), s(pane), s("ctrl+u")],
         "tmux" => vec![s("tmux"), s("send-keys"), s("-t"), s(pane), s("C-u")],
-        _ => vec![
-            s("wezterm"),
-            s("cli"),
-            s("send-text"),
-            s("--pane-id"),
-            s(pane),
-            s("--no-paste"),
-            s("\x15"),
-        ],
+        _ => vec![s("herdr"), s("pane"), s("send-keys"), s(pane), s("ctrl+u")],
     }
 }
 
 pub(crate) fn detect_backend(env: &HashMap<String, String>) -> (String, Option<String>) {
-    for (name, backend) in [
-        ("HERDR_PANE_ID", "herdr"),
-        ("WEZTERM_PANE", "wezterm"),
-        ("TMUX_PANE", "tmux"),
-    ] {
+    for (name, backend) in [("HERDR_PANE_ID", "herdr"), ("TMUX_PANE", "tmux")] {
         if let Some(v) = env.get(name) {
             if !v.is_empty() {
                 return (s(backend), Some(v.clone()));
@@ -332,13 +273,6 @@ pub(crate) fn strip_ghost(text: &str) -> String {
 
 pub(crate) fn read_screen(io: &mut dyn Io, backend: &str, pane: &str) -> Res<String> {
     let argv = match backend {
-        "wezterm" => vec![
-            s("wezterm"),
-            s("cli"),
-            s("get-text"),
-            s("--pane-id"),
-            s(pane),
-        ],
         "herdr" => vec![
             s("herdr"),
             s("pane"),
@@ -559,101 +493,6 @@ pub fn quote(argv: &[String]) -> String {
 
 pub const LOCK_TTL: f64 = 30.0;
 
-pub(crate) fn socket_dir(env: &HashMap<String, String>) -> std::path::PathBuf {
-    let home = env
-        .get("USERPROFILE")
-        .filter(|v| !v.is_empty())
-        .or_else(|| env.get("HOME").filter(|v| !v.is_empty()))
-        .cloned()
-        .unwrap_or_else(|| std::env::var("HOME").unwrap_or_default());
-    Path::new(&home)
-        .join(".local")
-        .join("share")
-        .join("wezterm")
-}
-
-fn list_panes(io: &mut dyn Io, env: &[(String, String)]) -> Res<Vec<String>> {
-    let argv = vec![s("wezterm"), s("cli"), s("list"), s("--format"), s("json")];
-    let out = io.run(&argv, env)?;
-    let json = crate::json::parse(&out).map_err(HandoffError)?;
-    let items = json
-        .as_arr()
-        .ok_or_else(|| HandoffError("lista de painéis inválida".into()))?;
-    Ok(items
-        .iter()
-        .map(|p| match p.get("pane_id") {
-            Some(crate::json::Json::Int(n)) => n.to_string(),
-            Some(crate::json::Json::Str(v)) => v.clone(),
-            _ => String::new(),
-        })
-        .collect())
-}
-
-fn sockets_by_recency(dir: &Path) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return vec![];
-    };
-    let mut found: Vec<(std::time::SystemTime, String)> = entries
-        .flatten()
-        .filter(|e| e.file_name().to_string_lossy().starts_with("gui-sock-"))
-        .filter_map(|e| {
-            Some((
-                e.metadata().ok()?.modified().ok()?,
-                e.path().to_string_lossy().into_owned(),
-            ))
-        })
-        .collect();
-    found.sort_by_key(|a| std::cmp::Reverse(a.0));
-    found.into_iter().map(|(_, p)| p).collect()
-}
-
-pub(crate) fn live_socket(
-    env: &HashMap<String, String>,
-    io: &mut dyn Io,
-    sockets: Option<Vec<String>>,
-) -> Option<String> {
-    let current = env.get("WEZTERM_UNIX_SOCKET").cloned().unwrap_or_default();
-    let sockets = sockets.unwrap_or_else(|| sockets_by_recency(&socket_dir(env)));
-    let mut candidates: Vec<String> = if !current.is_empty() || sockets.is_empty() {
-        vec![current.clone()]
-    } else {
-        vec![String::new()]
-    };
-    candidates.extend(sockets.into_iter().filter(|x| *x != current));
-    for sock in candidates {
-        let over = vec![(s("WEZTERM_UNIX_SOCKET"), sock.clone())];
-        if list_panes(io, &over).is_ok() {
-            return Some(sock);
-        }
-    }
-    None
-}
-
-pub(crate) fn socket_env(sock: &str) -> Vec<(String, String)> {
-    if sock.is_empty() {
-        vec![]
-    } else {
-        vec![(s("WEZTERM_UNIX_SOCKET"), s(sock))]
-    }
-}
-
-pub(crate) fn pane_exists(
-    io: &mut dyn Io,
-    pane: &str,
-    env: &[(String, String)],
-    resume: Option<&str>,
-) -> Res<()> {
-    if list_panes(io, env)?.iter().any(|p| p == pane) {
-        return Ok(());
-    }
-    let hint = resume
-        .map(|r| format!(": retoma à mão numa sessão nova com `kf handoff --consume \"{r}\"`"))
-        .unwrap_or_default();
-    err(format!(
-        "painel {pane} não existe no WezTerm (janela fechada?){hint}"
-    ))
-}
-
 pub(crate) fn copy_text(text: &str) -> std::io::Result<()> {
     use std::io::Write;
     let tools: [(&str, &[&str]); 4] = [
@@ -810,64 +649,8 @@ pub mod tests {
             .collect()
     }
 
-    struct SockIo {
-        alive: Vec<String>,
-    }
-
-    impl Io for SockIo {
-        fn run(&mut self, _argv: &[String], env: &[(String, String)]) -> Res<String> {
-            let sock = env
-                .iter()
-                .find(|(k, _)| k == "WEZTERM_UNIX_SOCKET")
-                .map(|(_, v)| v.clone())
-                .unwrap_or_default();
-            if self.alive.contains(&sock) {
-                Ok("[{\"pane_id\": 0}]".to_string())
-            } else {
-                Err(HandoffError("inacessível".into()))
-            }
-        }
-        fn sleep(&mut self, _secs: f64) {}
-    }
-
-    #[test]
-    fn live_socket_dead_current_picks_most_recent_live() {
-        let dead = "/s/gui-sock-1".to_string();
-        let older = "/s/gui-sock-2".to_string();
-        let newer = "/s/gui-sock-3".to_string();
-        let e = env(&[("WEZTERM_UNIX_SOCKET", &dead)]);
-        let mut io = SockIo {
-            alive: vec![older.clone(), newer.clone()],
-        };
-        let got = live_socket(
-            &e,
-            &mut io,
-            Some(vec![newer.clone(), older.clone(), dead.clone()]),
-        );
-        assert_eq!(got, Some(newer));
-        let mut none = SockIo { alive: vec![] };
-        assert_eq!(live_socket(&e, &mut none, Some(vec![older])), None);
-        let mut cur = SockIo {
-            alive: vec![dead.clone()],
-        };
-        assert_eq!(live_socket(&e, &mut cur, Some(vec![])), Some(dead));
-    }
-
     #[test]
     fn argv_per_backend() {
-        assert_eq!(
-            send_argv("3", "hi").unwrap(),
-            [
-                "wezterm",
-                "cli",
-                "send-text",
-                "--pane-id",
-                "3",
-                "--no-paste",
-                "hi"
-            ]
-        );
-        assert_eq!(enter_argv("3").last().unwrap(), "\r");
         assert_eq!(
             tmux_send_argv("%1", "hi").unwrap(),
             ["tmux", "send-keys", "-t", "%1", "-l", "hi"]
@@ -885,12 +668,11 @@ pub mod tests {
             ["herdr", "pane", "send-keys", "p1", "Enter"]
         );
         assert_eq!(clear_argv("herdr", "p1").last().unwrap(), "ctrl+u");
-        assert_eq!(clear_argv("wezterm", "3").last().unwrap(), "\x15");
+        assert_eq!(clear_argv("tmux", "%1").last().unwrap(), "C-u");
     }
 
     #[test]
     fn rejects_control_chars_and_unknown_backend() {
-        assert!(send_argv("3", "a\nb").is_err());
         assert!(tmux_send_argv("3", "a\x1bb").is_err());
         assert!(herdr_send_argv("3", "a\rb").is_err());
         assert!(text_argv("clipboard", "3", "x").is_err());
@@ -900,12 +682,8 @@ pub mod tests {
     #[test]
     fn detects_backend_in_priority_order() {
         assert_eq!(
-            detect_backend(&env(&[("HERDR_PANE_ID", "h"), ("WEZTERM_PANE", "w")])),
+            detect_backend(&env(&[("HERDR_PANE_ID", "h"), ("TMUX_PANE", "t")])),
             ("herdr".into(), Some("h".into()))
-        );
-        assert_eq!(
-            detect_backend(&env(&[("WEZTERM_PANE", "w"), ("TMUX_PANE", "t")])),
-            ("wezterm".into(), Some("w".into()))
         );
         assert_eq!(
             detect_backend(&env(&[("TMUX_PANE", "t")])),
@@ -916,7 +694,7 @@ pub mod tests {
 
     #[test]
     fn pane_id_errors_name_the_variable() {
-        assert_eq!(pane_id(&env(&[("WEZTERM_PANE", "7")]), None).unwrap(), "7");
+        assert_eq!(pane_id(&env(&[("HERDR_PANE_ID", "7")]), None).unwrap(), "7");
         let e = pane_id(&env(&[]), Some("herdr")).unwrap_err();
         assert!(e.0.starts_with("HERDR_PANE_ID não definido"));
         assert!(e.0.contains("herdr"));
@@ -953,12 +731,12 @@ pub mod tests {
     #[test]
     fn check_prompt_passes_waits_and_aborts() {
         let mut ok = Fake::new(&["❯ "]);
-        assert!(check_prompt(&mut ok, "1", "wezterm", 30.0, false).is_ok());
+        assert!(check_prompt(&mut ok, "1", "herdr", 30.0, false).is_ok());
         let mut wait = Fake::new(&["❯ draft", "❯ "]);
-        assert!(check_prompt(&mut wait, "1", "wezterm", 30.0, false).is_ok());
+        assert!(check_prompt(&mut wait, "1", "herdr", 30.0, false).is_ok());
         assert_eq!(wait.sleeps, vec![PROMPT_STEP]);
         let mut stuck = Fake::new(&["❯ draft"]);
-        let e = check_prompt(&mut stuck, "1", "wezterm", 4.0, false).unwrap_err();
+        let e = check_prompt(&mut stuck, "1", "herdr", 4.0, false).unwrap_err();
         assert!(e.0.contains("handoff abortado"));
     }
 
@@ -975,11 +753,11 @@ pub mod tests {
     #[test]
     fn send_confirmed_retries_enter_until_prompt_clears() {
         let mut f = Fake::new(&["❯ /clear", "❯ /clear", "❯ "]);
-        send_confirmed(&mut f, "wezterm", "1", "/clear", &Timing::default(), false).unwrap();
+        send_confirmed(&mut f, "herdr", "1", "/clear", &Timing::default(), false).unwrap();
         let enters = f
             .calls
             .iter()
-            .filter(|c| c.last().map(String::as_str) == Some("\r"))
+            .filter(|c| c.last().map(String::as_str) == Some("Enter"))
             .count();
         assert_eq!(enters, 2);
     }
@@ -988,7 +766,7 @@ pub mod tests {
     fn send_confirmed_fails_when_text_never_arrives() {
         let mut f = Fake::new(&["❯ "]);
         let e =
-            send_confirmed(&mut f, "wezterm", "1", "/clear", &Timing::default(), true).unwrap_err();
+            send_confirmed(&mut f, "herdr", "1", "/clear", &Timing::default(), true).unwrap_err();
         assert!(e.0.contains("não chegou ao prompt"));
     }
 
@@ -1016,44 +794,14 @@ pub mod tests {
     #[test]
     fn wait_idle_polls_while_busy() {
         let mut f = Fake::new(&["working (esc to interrupt)", "idle"]);
-        wait_idle(&mut f, "wezterm", "1", 10.0).unwrap();
+        wait_idle(&mut f, "herdr", "1", 10.0).unwrap();
         assert_eq!(f.sleeps, vec![PROMPT_STEP]);
     }
 
     #[test]
-    fn with_no_auto_start_policy() {
-        let base: Vec<String> = ["wezterm", "cli", "list", "--format", "json"]
-            .map(s)
-            .to_vec();
-        assert_eq!(
-            with_no_auto_start(&base),
-            [
-                "wezterm",
-                "cli",
-                "--no-auto-start",
-                "list",
-                "--format",
-                "json"
-            ]
-        );
-        let already: Vec<String> = ["wezterm", "cli", "--no-auto-start", "list"]
-            .map(s)
-            .to_vec();
-        assert_eq!(with_no_auto_start(&already), already);
-        let tmux: Vec<String> = ["tmux", "list-panes"].map(s).to_vec();
-        assert_eq!(with_no_auto_start(&tmux), tmux);
-        let short: Vec<String> = ["wezterm"].map(s).to_vec();
-        assert_eq!(with_no_auto_start(&short), short);
-        let other: Vec<String> = ["wezterm", "show", "--key", "x"].map(s).to_vec();
-        assert_eq!(with_no_auto_start(&other), other);
-    }
-
-    #[test]
     fn cli_message_formatters() {
-        let argv: Vec<String> = ["wezterm", "cli", "list", "--format", "json"]
-            .map(s)
-            .to_vec();
-        assert_eq!(timeout_msg(&argv), "wezterm cli list não respondeu em 10s");
+        let argv: Vec<String> = ["herdr", "pane", "read", "p1"].map(s).to_vec();
+        assert_eq!(timeout_msg(&argv), "herdr pane read não respondeu em 10s");
         let t: Vec<String> = ["tmux", "list-panes", "-a", "-F", "x"].map(s).to_vec();
         assert_eq!(
             inaccessible_msg(&t, 1),
@@ -1064,9 +812,6 @@ pub mod tests {
 
     #[test]
     fn read_screen_argv_and_ghost_stripping_per_backend() {
-        let mut f = Fake::new(&["plain"]);
-        read_screen(&mut f, "wezterm", "3").unwrap();
-        assert_eq!(f.calls[0], ["wezterm", "cli", "get-text", "--pane-id", "3"]);
         let mut f2 = Fake::new(&["plain"]);
         read_screen(&mut f2, "tmux", "%1").unwrap();
         assert_eq!(f2.calls[0], ["tmux", "capture-pane", "-p", "-t", "%1"]);
@@ -1076,29 +821,6 @@ pub mod tests {
             f3.calls[0],
             ["herdr", "pane", "read", "p1", "--source", "visible", "--ansi"]
         );
-    }
-
-    struct ListIo {
-        json: String,
-    }
-
-    impl Io for ListIo {
-        fn run(&mut self, _argv: &[String], _env: &[(String, String)]) -> Res<String> {
-            Ok(self.json.clone())
-        }
-        fn sleep(&mut self, _secs: f64) {}
-    }
-
-    #[test]
-    fn pane_exists_ok_missing_and_resume_hint() {
-        let mut ok = ListIo {
-            json: r#"[{"pane_id": 4}]"#.into(),
-        };
-        pane_exists(&mut ok, "4", &[], None).unwrap();
-        let e = pane_exists(&mut ok, "9", &[], None).unwrap_err();
-        assert!(e.0.contains("painel 9 não existe"));
-        let e2 = pane_exists(&mut ok, "9", &[], Some("handoff.md")).unwrap_err();
-        assert!(e2.0.contains("kf handoff --consume \"handoff.md\""));
     }
 
     #[test]

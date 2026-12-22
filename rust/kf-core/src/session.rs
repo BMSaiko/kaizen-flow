@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 pub const SESSION_ID_VARS: [&str; 3] = ["KF_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID"];
-pub const PANE_VARS: [&str; 4] = ["KF_PANE", "HERDR_PANE_ID", "WEZTERM_PANE", "TMUX_PANE"];
+pub const PANE_VARS: [&str; 3] = ["KF_PANE", "HERDR_PANE_ID", "TMUX_PANE"];
 pub const HARNESS_PID_VARS: [&str; 2] = ["KF_HARNESS_PID", "CLAUDE_PID"];
 pub const CONTEXT_LIMIT_VARS: [&str; 2] = ["KF_CONTEXT_LIMIT", "CLAUDE_CONTEXT_LIMIT"];
 pub const PROJECT_DIR_VARS: [&str; 2] = ["KF_PROJECT_DIR", "CLAUDE_PROJECT_DIR"];
@@ -121,7 +121,7 @@ mod tests {
     fn known_harness_used_in_order() {
         let s = run(&[
             ("PI_SESSION_ID", "p"),
-            ("WEZTERM_PANE", "w"),
+            ("HERDR_PANE_ID", "w"),
             ("TMUX_PANE", "t"),
             ("CLAUDE_PID", "9"),
             ("CLAUDE_PROJECT_DIR", "/c"),

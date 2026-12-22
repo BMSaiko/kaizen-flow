@@ -340,7 +340,7 @@ mod tests {
     fn reg<'a>(name: &'a str, pane: &'a str, cwd: &'a str, root: &'a Path) -> Register<'a> {
         Register {
             name,
-            backend: "wezterm",
+            backend: "herdr",
             pane,
             cwd,
             role: "sp",
@@ -468,7 +468,7 @@ mod tests {
             ("4".to_string(), "/x".to_string()),
         ];
         assert_eq!(
-            detect_main("wezterm", &cwds, Some(&d), Some("/sb"))
+            detect_main("herdr", &cwds, Some(&d), Some("/sb"))
                 .unwrap()
                 .as_deref(),
             Some("3")
@@ -478,21 +478,21 @@ mod tests {
             ("5".to_string(), "/sb".to_string()),
         ];
         assert_eq!(
-            detect_main("wezterm", &both, Some(&d), Some("/sb"))
+            detect_main("herdr", &both, Some(&d), Some("/sb"))
                 .unwrap()
                 .as_deref(),
             Some("3")
         );
         let only = vec![("5".to_string(), "/sb".to_string())];
         assert_eq!(
-            detect_main("wezterm", &only, Some(&d), Some("/sb"))
+            detect_main("herdr", &only, Some(&d), Some("/sb"))
                 .unwrap()
                 .as_deref(),
             Some("5")
         );
         assert_eq!(
             detect_main(
-                "wezterm",
+                "herdr",
                 &[("9".to_string(), "/none".to_string())],
                 Some(&d),
                 Some("/sb")

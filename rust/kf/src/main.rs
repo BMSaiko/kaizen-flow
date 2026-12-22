@@ -718,7 +718,7 @@ fn main() -> ExitCode {
             | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
             | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
             | "michi-handoff-auto" | "phase-guard" | "sp-close-guard" | "links-check"
-            | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wez" | "wt-curator" | "health"
+            | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wt-curator" | "health"
             | "notes-hook" | "pendentes" | "selog-clean" | "estado-migrar" | "herdr-panes-check"
             | "deploy-commit-hook" | "setup-git-author",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),

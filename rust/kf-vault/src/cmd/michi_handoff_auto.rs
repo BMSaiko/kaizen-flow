@@ -136,7 +136,7 @@ pub(crate) fn go<P: handoff_spawn::Ports>(
 fn go_real(slug: &str, auto: bool) -> u8 {
     let env = std::env::vars().collect::<std::collections::HashMap<_, _>>();
     let backend = handoff_pane::detect_backend(&env).0;
-    if !["wezterm", "tmux", "herdr"].contains(&backend.as_str()) {
+    if !["tmux", "herdr"].contains(&backend.as_str()) {
         eprintln!("sem painel interativo ({backend}): ficar nesta sessão");
         return 1;
     }

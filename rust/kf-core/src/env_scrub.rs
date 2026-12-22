@@ -108,7 +108,6 @@ mod tests {
             "KEYBOARD",
             "TOKENIZERS_PARALLELISM",
             "XDG_RUNTIME_DIR",
-            "WEZTERM_PANE",
             "SB_CODE_ROOT",
         ] {
             assert!(!is_sensitive(name), "{name}");
