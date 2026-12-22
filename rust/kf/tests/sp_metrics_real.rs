@@ -88,7 +88,10 @@ fn reprocess_rewrites_old_rows_once_and_keeps_hours() {
     );
     assert!(first.contains("| alpha-2026-12-02 | 9.9 |"), "{first}");
     assert!(first.contains("| 3 | n/d | da 1.0h |"), "{first}");
-    assert!(first.contains("| renamed-2026-12-02 | 1.0 | n/d |"), "{first}");
+    assert!(
+        first.contains("| renamed-2026-12-02 | 1.0 | n/d |"),
+        "{first}"
+    );
     assert!(first.contains("| beta-2026-12-02 | 2.0 | n/d |"), "{first}");
     assert_eq!(first.matches("alpha-2026-12-02").count(), 1);
     kf(&root, &["sp-metricas", "--reprocessar", "2026-12-01"]);
