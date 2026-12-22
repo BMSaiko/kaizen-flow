@@ -3,10 +3,12 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 fn run_hook_full(args: &[&str], envs: &[(&str, &str)], stdin: &str) -> (i32, String, String) {
+    let loops = tempfile::tempdir().unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_kf"));
     cmd.env_remove("KF_ROOT")
         .env_remove("KF_GUARD")
         .env_remove("KF_PHASE_GUARD")
+        .env("SB_LOOPS_DIR", loops.path())
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
