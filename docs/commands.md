@@ -3,55 +3,55 @@
 `[repo]` defaults to the current directory. Errors stop with one line and a non-zero exit.
 
 ```sh
-kaizen init [repo] [--metodo worktree-pr|worktree-merge|direto]
-kaizen doctor [repo] [--fix]
-kaizen status [repo]                  # pending SPs
-kaizen usage [--days N | --since YYYY-MM-DD] [--source claude,codex] [--top N]
-kaizen report [--week YYYY-WNN] [--out DIR] [--print]
-kaizen audit [dir]                    # fails if personal data leaks into the repo
-kaizen catalog [render] [--check] [--json] [--no-run]  # edge case / use case coverage
-kaizen demo [--keep]                  # runs the SP cycle in a temp repo
-kaizen term ls [--json] [--fila X]|michi|limpar|retomar  # terminal panes
-kaizen ds init <project>|validate|export  # design system (DESIGN.md + DTCG tokens)
-kaizen resume [slug] [--from PHASE] [--restart]  # resume an interrupted story (skill `/resume`)
-kaizen quality [--base REF] [--so STAGE...] [--lista]  # the single quality gate (local and CI)
-kaizen docs-check [repo] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]  # verify project docs
-kaizen docs-init [repo] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--dry-run] [--json]  # create the missing project docs with detected facts
-kaizen feature-map check [repo] [--json] [--changed BASE] [--hook]  # verify docs/feature-map.md
-kaizen version                        # print the version
-kaizen preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check before a run (skill `/preflight`)
+kf init [repo] [--metodo worktree-pr|worktree-merge|direto]
+kf doctor [repo] [--fix]
+kf status [repo]                  # pending SPs
+kf usage [--days N | --since YYYY-MM-DD] [--source claude,codex] [--top N]
+kf report [--week YYYY-WNN] [--out DIR] [--print]
+kf privacy-audit [dir]                    # fails if personal data leaks into the repo
+kf catalog [render] [--check] [--json] [--no-run]  # edge case / use case coverage
+kf demo [--keep]                  # runs the SP cycle in a temp repo
+kf term ls [--json] [--fila X]|michi|limpar|retomar  # terminal panes
+kf ds-init <project>|validate|export  # design system (DESIGN.md + DTCG tokens)
+kf sp-resume [slug] [--from PHASE] [--restart]  # resume an interrupted story (skill `/resume`)
+kf quality [--base REF] [--so STAGE...] [--lista]  # the single quality gate (local and CI)
+kf docs-check [repo] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]  # verify project docs
+kf docs-init [repo] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--dry-run] [--json]  # create the missing project docs with detected facts
+kf feature-map check [repo] [--json] [--changed BASE] [--hook]  # verify docs/feature-map.md
+kf version                        # print the version
+kf sp-preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check before a run (skill `/preflight`)
 ```
 
 | Command | Option | Meaning |
 |---|---|---|
-| `kaizen init [repo]` | `--metodo worktree-pr\|worktree-merge\|direto` | Creates the SP, DR and DP folders and detects `test.cmd`; never overwrites. `--metodo` writes `desenvolvimento.metodo`. |
-| `kaizen doctor [repo]` | | Checks the install for that harness, that Python 3 runs the scripts, and that every SP has the 8 sections. Prints `handoff: cli\|app (backend)`. rc 0 = ok. |
+| `kf init [repo]` | `--metodo worktree-pr\|worktree-merge\|direto` | Creates the SP, DR and DP folders and detects `test.cmd`; never overwrites. `--metodo` writes `desenvolvimento.metodo`. |
+| `kf doctor [repo]` | | Checks the install for that harness, that Python 3 runs the scripts, and that every SP has the 8 sections. Prints `handoff: cli\|app (backend)`. rc 0 = ok. |
 | | `--fix` | Restores what is missing (same as `init`, nothing overwritten), then re-checks. |
-| `kaizen status [repo]` | | Lists all SPs (TODO, Doing, Done) grouped by program. |
-| `kaizen usage` | `--days N` | Last N days (N > 0). |
+| `kf status [repo]` | | Lists all SPs (TODO, Doing, Done) grouped by program. |
+| `kf usage` | `--days N` | Last N days (N > 0). |
 | | `--since YYYY-MM-DD` | From that date. Wins over `--days`. |
 | | `--source claude,codex` | Transcript stores to read (default: config `sources`, then both). |
 | | `--top N` | Sessions in the "top sessions" table (default 5). |
 | | `--prices FILE` | Prices JSON (default: config `prices`, then the bundled file). |
 | | `--repo DIR` | Where `kaizen.config.json` lives (default `.`). |
 | | `--claude-root DIR`, `--codex-root DIR` | Override `~/.claude/projects` / `~/.codex/sessions` (other machines, backups, tests). |
-| `kaizen report` | `--week YYYY-WNN` | ISO week to report (default: last closed week). |
+| `kf report` | `--week YYYY-WNN` | ISO week to report (default: last closed week). |
 | | `--out DIR` | Output folder (default: config `reportsDir`, then `reports/usage`). |
 | | `--print` | Print instead of writing a file. |
 | | `--source`, `--prices`, `--repo`, `--claude-root`, `--codex-root` | Same as `usage`. |
-| `kaizen audit [dir]` | | Scans for personal data (names, local paths, wikilinks). rc 1 on any hit. |
-| `kaizen catalog` | | Runs the tests linked in `docs/catalogo.json` and prints covered/total for edge cases (`EC-NNN`) and use cases (`UC-NNN`). rc 0 only at EC >= 0.9 and UC = 1.0. Run from the repo root. |
+| `kf privacy-audit [dir]` | | Scans for personal data (names, local paths, wikilinks). rc 1 on any hit. |
+| `kf catalog` | | Runs the tests linked in `docs/catalogo.json` and prints covered/total for edge cases (`EC-NNN`) and use cases (`UC-NNN`). rc 0 only at EC >= 0.9 and UC = 1.0. Run from the repo root. |
 | | `--check` | Validates the catalog (unique IDs, no gaps, no empty category, linked test files exist) and that `docs/edge-cases.md` and `docs/use-cases.md` match it. rc 1 on any problem. |
 | | `render` | Regenerates `docs/edge-cases.md` and `docs/use-cases.md` from the catalog. |
 | | `--json`, `--no-run` | Machine-readable report; count linked tests without running them. |
 | | `--file F`, `--root DIR` | Other catalog file or repo root (default `docs/catalogo.json` under `.`). |
 | `kf demo` | `--keep` | Runs the whole cycle in a temp git repo: `init`, `sp-new` (gate `node --version`), `sp-move doing`, `sp-gates`, `sp-move done`, `sp-report`. The folder is deleted at the end unless `--keep`. Recording in `docs/assets/demo.cast`. |
-| `kf term <sub>` | `michi`, `limpar`, `retomar` | Drives herdr panes: `michi` picks a SP and launches its michi in a new pane (see `kaizen term michi` below). `limpar` closes orphan panes and state (dry-run unless `--apply`), `retomar` reopens the pane of a Doing SP that has none (both: see `kaizen term limpar` and `retomar` below). The list of SPs and panes is `kf term-ls`. More: [term.md](term.md). |
+| `kf term <sub>` | `michi`, `limpar`, `retomar` | Drives herdr panes: `michi` picks a SP and launches its michi in a new pane (see `kf term michi` below). `limpar` closes orphan panes and state (dry-run unless `--apply`), `retomar` reopens the pane of a Doing SP that has none (both: see `kf term limpar` and `retomar` below). The list of SPs and panes is `kf term-ls`. More: [term.md](term.md). |
 | `kf release <sub>` | `plan`, `prepare [--gate CMD]... [--data D] [--base B]`, `publish --confirmo` | Assisted release: `plan` proposes the semver bump from conventional commits since the last `v*` tag (`!`/`BREAKING CHANGE` major, `feat` minor, `fix`/`perf` patch) and the CHANGELOG promotion, read-only; `prepare` creates `agent/release-x-y-z`, bumps `package.json`, promotes `[Unreleased]`, runs the gates (default npm test, ruff, audit, catalog), pushes and opens the PR with the gate proof, never merging; `publish` refuses (rc 3) without the human's `--confirmo`, only creates and pushes the annotated tag (never rewrites a tag, never `npm publish`; the `publish.yml` workflow does it with provenance). Guided by the skill `release`. |
-| `kaizen ds <sub>` | `init <project> [--primaria #hex] [--neutra #hex] [--force]`, `validate [--dir D]`, `export [--dir D] [--out D]` | Per-project design system, stdlib only. `init` writes `DESIGN.md` and `design/tokens.json` (W3C DTCG: semantic colour roles for light and dark picked to pass contrast, type, 4/8 spacing, radii, shadows, motion, breakpoints). `validate` checks the DTCG schema, `{alias}` references, WCAG 2.2 AA contrast (4.5:1 text, 3:1 UI) on declared pairs and scale consistency; rc 1 lists failures. `export` writes `tokens.css` (custom properties, light and dark) and `tailwind.preset.js`, refusing invalid tokens. Guidance: the `design-system` skill. |
-| `kaizen resume` | `[slug]`, `--from PHASE`, `--restart [--sim]` | Resumes a story interrupted mid-run (Ctrl+C, crash, closed pane) from its journal, never repeating a closed step. No slug: the single orphan, or a list to choose from (rc 2). `--from` restarts at a phase (rc 2 if unknown); `--restart` archives the state after confirmation. A second pane on the same story is refused with the owner named. Runs `kf sp-resume`. |
+| `kf ds-<sub>` | `init <project> [--primaria #hex] [--neutra #hex] [--force]`, `validate [--dir D]`, `export [--dir D] [--out D]` | Per-project design system, stdlib only. `init` writes `DESIGN.md` and `design/tokens.json` (W3C DTCG: semantic colour roles for light and dark picked to pass contrast, type, 4/8 spacing, radii, shadows, motion, breakpoints). `validate` checks the DTCG schema, `{alias}` references, WCAG 2.2 AA contrast (4.5:1 text, 3:1 UI) on declared pairs and scale consistency; rc 1 lists failures. `export` writes `tokens.css` (custom properties, light and dark) and `tailwind.preset.js`, refusing invalid tokens. Guidance: the `design-system` skill. |
+| `kf sp-resume` | `[slug]`, `--from PHASE`, `--restart [--sim]` | Resumes a story interrupted mid-run (Ctrl+C, crash, closed pane) from its journal, never repeating a closed step. No slug: the single orphan, or a list to choose from (rc 2). `--from` restarts at a phase (rc 2 if unknown); `--restart` archives the state after confirmation. A second pane on the same story is refused with the owner named. Runs `kf sp-resume`. |
 | `kf quality` | `--base REF`, `--so STAGE...`, `--lista`, `--repo R` | The single quality gate, same command locally and in CI. Runs in order: `lint` (ruff), `ratchet`, `strict` (mypy --strict list), `strict-diff`, `testes` (`npm test` with coverage and the `coverageThreshold` limits), `protegidos` (`kf_ship_testes_guard.py`: tests not deleted or weakened) and `cobertura-diff` (`kf sp-cobertura-diff`, `qualidade.coberturaDiff`). Runs every stage and lists the failures; rc 0 all green, 1 any stage red or a tool missing (never skipped silently), 2 usage. Diff stages need `--base` (default `origin/<ramo_principal>`; without any base they are skipped, with an explicit invalid `--base` they fail). Needs ruff, mypy, node and pytest/pytest-cov/hypothesis installed. Runs `core/scripts/kf_quality.py`. |
-| `kaizen preflight` | `[slug]`, `--repo DIR`, `--ramo B`, `--sem-orfao`, `--json`, `--fix` | Read-only preflight: dirty worktree, wrong branch, missing or prunable worktree, merge/rebase half done, branch behind main, orphan story, git/Python missing; each with its `EC-NNN` and the safe fix (see [error-log.md](error-log.md#preflight)). rc 0 clean, 1 problems, 2 usage. `--fix` asks before each safe command and never deletes. Runs `kf sp-preflight`. |
+| `kf sp-preflight` | `[slug]`, `--repo DIR`, `--ramo B`, `--sem-orfao`, `--json`, `--fix` | Read-only preflight: dirty worktree, wrong branch, missing or prunable worktree, merge/rebase half done, branch behind main, orphan story, git/Python missing; each with its `EC-NNN` and the safe fix (see [error-log.md](error-log.md#preflight)). rc 0 clean, 1 problems, 2 usage. `--fix` asks before each safe command and never deletes. Runs `kf sp-preflight`. |
 | `kf context-budget` | `--hook` | PostToolUse hook: reads the hook JSON on stdin and, only after `Write`/`Edit` of a file named `CLAUDE.md`, `AGENTS.md` or `MEMORY.md`, runs the startup budget (root: `KF_BUDGET_ROOT`, else the hook `cwd`). Over the limit it prints `additionalContext` naming each file and the excess in bytes; otherwise prints nothing. Never blocks, rc 0 always. Without `--hook`: report and rc 1 on any failure. |
 | `kf phase-guard` | (stdin) | PreToolUse hook for `Write`/`Edit`/`MultiEdit`: reads the hook JSON, resolves the current SP from the `agent/<slug-prefix>` branch of the worktree at `cwd` and its `.kaizen/estado/<slug>.json` phase, and denies code files (`rs`, `py`, `js`, `ts`, `toml` outside `knowledge/`, `proofs/`, `.kaizen/`, `plans/`) while the phase is `dr`, `dp`, `report` or `reflect`. `KF_PHASE_GUARD=shadow` (default) appends `<epoch>\t<mode>\t<phase>\t<file>\t<worktree root>` to `~/.local/share/kaizen-flow/phase-guard.log` (override with `KF_PHASE_GUARD_LOG`; it survives worktree cleanup) and returns 0; `enforce` prints the reason on stderr and returns 2; `off` disables it. Missing, corrupt, interrupted or ambiguous state, a non-`agent/` branch and unknown phases allow the write (fail-open). |
 | `kf links-check` | `--root DIR`, `--json` | Lists the broken wikilinks of a vault (Obsidian resolution: stem, path relative to the file, path suffix; code spans and placeholder targets ignored). One `file<TAB>target<TAB>fix` line per link, `fix` being the only same-stem path (empty if none); `--json` prints `[[file, target, fix\|null], ...]`. Always rc 0 on a readable root, rc 2 on a bad argument or missing root. Used by `sb health` instead of its Python scan. |
@@ -96,7 +96,7 @@ Run with `python scripts/<name>.py`. Roots come from [`kaizen.config.json`](conf
 
 Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.json`) stops with a one-line message and a non-zero exit; unreadable transcript lines or files are skipped, never fatal.
 
-### `kaizen term ls`
+### `kf term ls`
 
 One line per SP of every queue (`~/.claude/sp-fila`, `SP_FILA_ROOT`), read-only: it never writes state or closes panes.
 
@@ -112,7 +112,7 @@ PAINEL  SP        FASE   ESTADO             FILA
 - Without a backend (outside herdr) or when it fails or exceeds 5 s, a warning goes to stderr and `vivo` stays `null`; the list still prints (rc 0).
 - Skeleton of the state fields: `docs/estado-paineis.md`.
 
-### `kaizen term michi`
+### `kf term michi`
 
 A picker with a preview and a confirmation before anything starts. `michi` lists the eligible SPs (TODO/Doing, not a program, every `depends_on` in Done: the same rule as `sp-list`, Doing first).
 
@@ -132,7 +132,7 @@ lançado michi de slug-b no painel 42
 - herdr keeps at most 2 panes per tab: the new pane splits to the right only when the launching tab has 1 pane, otherwise it opens in a new tab of the same workspace.
 - Without a backend (outside herdr) it prints the equivalent command and exits 0. A launch that fails exits 1 with the cause; a pane title that fails is only a warning.
 
-### `kaizen term limpar` and `kaizen term retomar`
+### `kf term limpar` and `kf term retomar`
 
 `limpar` is a dry-run by default: it lists what it would do and what it protects. Only `--apply` (plus a confirmation `s`/`sim`/`y`/`yes`, or `--sim` without a terminal) executes.
 

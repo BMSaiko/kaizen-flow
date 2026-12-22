@@ -15,7 +15,7 @@ pub const PHASE_WAIVER: &str = "## Dispensa de fases";
 
 pub const HEADER: &str = "# Métricas por SP\n\n| data | projeto | slug | horas | custo USD | reflects | gates à 1ª | horas por fase |\n|---|---|---|---|---|---|---|---|\n";
 
-pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª | horas por fase (journal do SP, n/d sem journal).\nCusto: transcripts do Claude; cada resposta conta para o último SP citado pelo user ou por uma chamada de ferramenta (n/d sem transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas` no frontmatter (1 = sim, mais = não, senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\n     kf sp-metricas --excecoes  (SPs fechados com --sem-fases e percentagem sobre os Done)\n     kf sp-metricas --reprocessar <AAAA-MM-DD>  (recalcula custo, gates e fases dos Done desde a data)\nrc: 0 ok, 2 erro de uso\n";
+pub const DOC: &str = "Regista uma linha por SP fechado.\n\nDestino: knowledge/infra/reports/sp-metricas.md do vault que contém o SP; SP central: `reportsRoot` do kaizen.config.json da pasta de dados, senão reports/sp-metricas.md nessa pasta.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª | horas por fase (journal do SP, n/d sem journal).\nCusto: transcripts do Claude; cada resposta conta para o último SP citado pelo user ou por uma chamada de ferramenta (n/d sem transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas` no frontmatter (1 = sim, mais = não, senão n/d).\nChamado por kf sp-move ao fechar.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\n     kf sp-metricas --excecoes  (SPs fechados com --sem-fases e percentagem sobre os Done)\n     kf sp-metricas --reprocessar <AAAA-MM-DD>  (recalcula custo, gates e fases dos Done desde a data)\nrc: 0 ok, 2 erro de uso\n";
 
 type Erro = String;
 
@@ -147,7 +147,7 @@ pub fn registar(
     custos: &HashMap<String, f64>,
     project: Option<&str>,
     agora: DateTime<Utc>,
-) -> Result<Option<PathBuf>, Erro> {
+) -> Result<PathBuf, Erro> {
     let resolvido = std::fs::canonicalize(sp_path).unwrap_or_else(|_| {
         if sp_path.is_absolute() {
             sp_path.to_path_buf()
@@ -155,13 +155,7 @@ pub fn registar(
             std::env::current_dir().unwrap_or_default().join(sp_path)
         }
     });
-    let base = resolvido
-        .ancestors()
-        .find(|b| b.join("knowledge").join("infra").join("reports").is_dir());
-    let Some(base) = base else {
-        return Ok(None);
-    };
-    let dest = base.join(REL);
+    let dest = tabela_reflect(&resolvido);
     let row = linha(sp_path, custos, project, agora)?;
     let existing = if dest.exists() {
         std::fs::read_to_string(&dest).map_err(|e| e.to_string())?
@@ -170,10 +164,13 @@ pub fn registar(
     };
     let celula = row.split('|').nth(3).unwrap_or("").trim();
     if existing.contains(&format!("| {celula} |")) {
-        return Ok(Some(dest));
+        return Ok(dest);
+    }
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     std::fs::write(&dest, existing + &row).map_err(|e| e.to_string())?;
-    Ok(Some(dest))
+    Ok(dest)
 }
 
 pub(crate) fn custos_anteriores(table_text: &str, slug: &str) -> Vec<f64> {
@@ -266,12 +263,26 @@ fn reflect(
     Ok(linhas_reflect(&slug, cost, &prev))
 }
 
-fn tabela_reflect(desde: &Path) -> PathBuf {
-    desde
-        .ancestors()
+fn reports_ancestor(from: &Path) -> Option<&Path> {
+    from.ancestors()
         .find(|b| b.join("knowledge").join("infra").join("reports").is_dir())
-        .unwrap_or(desde)
-        .join(REL)
+}
+
+fn tabela_reflect(desde: &Path) -> PathBuf {
+    if let Some(base) = reports_ancestor(desde) {
+        return base.join(REL);
+    }
+    let sp_root = crate::sp_resolve::sp_root();
+    let data = sp_root.parent().unwrap_or(&sp_root);
+    let configured = kf_config::ler(data)
+        .get("reportsRoot")
+        .and_then(|v| v.as_str())
+        .map(PathBuf::from)
+        .filter(|p| reports_ancestor(p) == Some(p.as_path()));
+    match configured {
+        Some(root) => root.join(REL),
+        None => data.join("reports").join("sp-metricas.md"),
+    }
 }
 
 /// `kf sp-metricas ...` → `(stdout, stderr, rc)`.
@@ -424,12 +435,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         Err(e) => return (String::new(), e, 1),
     };
     match registar(sp, &custos, None, agora) {
-        Ok(Some(dest)) => (format!("métricas: {}\n", dest.display()), String::new(), 0),
-        Ok(None) => (
-            "métricas: sem pasta de relatórios, ignorado\n".to_string(),
-            String::new(),
-            0,
-        ),
+        Ok(dest) => (format!("métricas: {}\n", dest.display()), String::new(), 0),
         Err(e) => (String::new(), e, 1),
     }
 }
@@ -455,7 +461,7 @@ mod tests {
         let sem = kf_test::scratch(&format!("kf-metricas-tabela-sem-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&sem);
         std::fs::create_dir_all(&sem).unwrap();
-        assert_eq!(tabela_reflect(&sem), sem.join(REL));
+        assert!(tabela_reflect(&sem).ends_with("sp-metricas.md"));
         let _ = std::fs::remove_dir_all(&raiz);
         let _ = std::fs::remove_dir_all(&sem);
     }

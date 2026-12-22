@@ -78,7 +78,7 @@ Analyses of one author's own usage reports (Claude Code, API-equivalent cost): t
 
 - **404 SPs closed and 871 commits** (all time). Transcript window 2026-11-20 to 2026-12-21: 45,214 requests, ~20.0M output tokens, $826.70 API-equivalent (~$2.05 per SP, window mismatch; quota is 5 h windows, not dollars). Method, formulas, per-metric tables and limits: [docs/provas/metricas-poda-v1.md](docs/provas/metricas-poda-v1.md). Before/after only, no control group.
 - **Cache reads were 1,839M tokens against 11.6M of output**: almost all spend is re-reading stable context, not generating. Fixed SP sections and short rules keep that context small and cacheable.
-- **Average context fell from 123K per request in the first week to about 80K per request from 2026-10-20 on** (inside michi cycles). The context guard (100K by default) stops sessions from growing until every request drags the whole history.
+- **Average context fell from 123K per request in the first week to about 80K per request from 2026-10-20 on** (inside michi cycles). The context guard (300K by default, 115K while a loop is active) stops sessions from growing until every request drags the whole history.
 
 Why the workflow behaves this way:
 
@@ -86,10 +86,10 @@ Why the workflow behaves this way:
 2. **Research before action.** Searching the repo up front avoids the edit, break, re-read loop that burns the most tokens.
 3. **TDD-shaped plan and gates.** "Done" is a test or visible proof, not the agent's opinion, so there is less rework and fewer "are you sure?" turns.
 4. **Fresh-context handoff.** Progress is saved in the SP, then the session restarts clean. State lives in a file, not in a growing transcript.
-5. **Reflect every cycle.** Each cycle trims the skills and rules that cost tokens without paying back (one pass cut a skill by 3.2 KB and disabled 10 unused skills), so cost per SP falls over time (see the numbers above).
+5. **Reflect every cycle.** Each cycle trims the skills and rules that cost tokens without paying back (one pass cut a skill by 3.2 KB and disabled 10 unused skills), so the workflow can be tuned against numbers. The data so far does not show that cost per SP falls over time (see [docs/provas/metricas-poda-v1.md](docs/provas/metricas-poda-v1.md)).
 6. **Measured, not guessed.** `kf usage` shows cost per SP, per day and per 5 h window, so a regression shows up in numbers.
 
-### Why the 100K context guardrail matters
+### Why the context guardrail matters
 
 `kf context-guard` is a hook that reads the session transcript, warns at `max(80% of the limit, limit − 15000)` tokens (`CLAUDE_CONTEXT_LIMIT`, default 300000, so the warning lands at 285K; with an active loop the ceiling stays at 115K) and, at the limit, tells the agent to finish the current step and run the handoff. The reasons:
 
@@ -125,7 +125,7 @@ kf doctor       # exits non-zero if something is missing
 |---|---|
 | [pi](docs/pi.md) | Handoff, context warning and local models on pi (no Claude hooks) |
 | [Use cases](docs/use-cases.md) | "I want to..." recipes for install, usage, stories and handoff, numbered `UC-NNN` |
-| [Edge cases](docs/edge-cases.md) | numbered `EC-NNN` catalog of interruptions, crashes and broken state, each linked to its test; coverage with `kaizen catalog` |
+| [Edge cases](docs/edge-cases.md) | numbered `EC-NNN` catalog of interruptions, crashes and broken state, each linked to its test; coverage with `kf catalog` |
 | [Terminal panes](docs/term.md) | herdr panes, `kf term` and `kf term-ls` |
 | [Commands](docs/commands.md) | every `kaizen` command, option and workflow script |
 | [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/auditar`, `/pr-fase`, `/kf-ship` and the michi cycle |
@@ -133,7 +133,7 @@ kf doctor       # exits non-zero if something is missing
 | [Usage and cost](docs/usage-and-cost.md) | transcripts read, prices file, reports |
 | [Config](docs/config.md) | `kaizen.config.json`, `kaizen-hooks.json` and project folders |
 | [Handoff](docs/handoff.md) | fresh-context handoff, parallel panes, backends, CLI vs desktop app |
-| [Privacy audit](docs/privacy-audit.md) | what `kaizen audit` scans for |
+| [Privacy audit](docs/privacy-audit.md) | what `kf privacy-audit` scans for |
 | [Error log](docs/error-log.md) | `kf_errlog`: JSONL log of script failures, location, fields, secret filtering |
 
 ## Known limits

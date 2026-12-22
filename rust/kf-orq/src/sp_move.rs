@@ -248,13 +248,7 @@ fn record_metrics(env: &Env, dst: &Path) -> String {
         .current_dir(&env.repo)
         .output()
     {
-        Ok(o) if o.status.success() => {
-            if String::from_utf8_lossy(&o.stdout).contains("ignorado") {
-                String::new()
-            } else {
-                " (+métricas)".to_string()
-            }
-        }
+        Ok(o) if o.status.success() => " (+métricas)".to_string(),
         Ok(o) => {
             let err = String::from_utf8_lossy(&o.stderr);
             format!(

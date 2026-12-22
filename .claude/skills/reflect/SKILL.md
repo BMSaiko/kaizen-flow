@@ -31,6 +31,10 @@ Routing (sem pergunta de fecho):
 - **Crítico ou quickfix → aplicar já**: patch direto ao ficheiro (cita ficheiro + entrada do CHANGELOG + linha em `## Reflect` do SP), sem pergunta extra; vale em manual e auto.
 - **Qualquer outro gap → apenas SP de backlog**: `kf sp-list` (projeto `improvement-backlog`, resolve pasta central e vault) antes de criar; se existe, acrescentar a ocorrência (data + SP de origem) ao `## Context` desse SP; senão `kf sp-new --project improvement-backlog --slug <gap> --priority P3` com o gap em Context/Objective (nunca no markdown antigo). Propostas de skill nova (B) também vão para backlog — skill nova nunca é quickfix; B só se o gap aparecer em ≥3 SPs Done (no vault, `sb reflect-gaps` lista-os; conta cada SP uma vez; a lista é candidata).
 
+## Regra nova: gate antes de prosa
+
+Um gap entra, por esta ordem: teste ou gate que falha; senão código (lint, hook, config); só em último caso uma linha de prosa, que leva a condição de retirada (`retirar quando: <o que a torna inútil>`). Ao editar um ficheiro de regras, apagar as linhas cuja condição já se cumpriu (`/bitter-lesson` audita o resto).
+
 ## Regras
 - O Reflect propõe e o BMS aplica; exceções: patch direto de fase e routing quickfix/crítico (aplicar já). Nunca auto-criar skills.
 - Patch **não-quickfix** (mais de 1 ficheiro, ou scripts/código, ou exige testes, ou ambíguo): destino único `improvement-backlog` (`kf sp-new --project improvement-backlog --slug <gap> --priority P3`) com o patch como Objective e a evidência do reflect em Context.

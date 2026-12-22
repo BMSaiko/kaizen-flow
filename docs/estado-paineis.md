@@ -14,7 +14,7 @@ Cada SP numa fila tem `<raiz>/<fila>/<slug>.json` (raiz: `~/.claude/sp-fila`, `S
 
 Ficheiros antigos sem `fase`/`pergunta`/`motivo`/`retoma_em` continuam a ler-se.
 
-Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — eram comportamento do vigia, removido com a fila ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). O que resta do contrato: `kf sp-resume` recusa retomar um SP `bloqueado` com `motivo`+`retoma_em` antes da hora (EC-016/017), `kaizen resume <slug>` retoma-o depois, e `kf sp-resume <slug> --unlock` larga um lock órfão de painel morto. `kf_errors.classificar_falha` continua a produzir a classificação (`ec`, `motivo`, `retoma_em`) para quem a quiser usar.
+Pausa por quota/rede/sessão e «turn parado»: deixaram de ter escritor — eram comportamento do vigia, removido com a fila ([ADR 0010](adr/0010-remover-factory-orquestracao.md)). O que resta do contrato: `kf sp-resume` recusa retomar um SP `bloqueado` com `motivo`+`retoma_em` antes da hora (EC-016/017), `kf sp-resume <slug>` retoma-o depois, e `kf sp-resume <slug> --unlock` larga um lock órfão de painel morto. `kf_errors.classificar_falha` continua a produzir a classificação (`ec`, `motivo`, `retoma_em`) para quem a quiser usar.
 
 ## Nomes dos painéis
 
@@ -44,6 +44,6 @@ O hook é um acelerador opcional; o mesmo estado escreve-se por comando, sem nen
 
 O slug vem de `KAIZEN_SLUG`, do ramo `agent/<slug>` ou de `--slug`, como no hook. Um painel conta **parado** quando não tem heartbeat recente nem atividade em `git` (último commit) nem mtime do ficheiro do SP além de `KF_PAINEL_LIMITE_S` (default 900 s); sem ficheiro de estado conta vivo. O `sp-loop check` usa esta classificação de forma lazy (sem daemon). Teste hermético sem hooks: `rust/kf/tests/panel_no_hooks.rs`.
 
-Um SP em Doing sem painel vivo e com `fim` em falta no journal aparece em `kf sp-estado --listar` como `interrompido`, com o comando `kaizen resume <slug>`; o lock por SP (crate `kf-disco`, Rust; `tomar_lock`, heartbeat) recusa um segundo painel e põe lock corrompido em quarentena `.corrupt-<ts>`.
+Um SP em Doing sem painel vivo e com `fim` em falta no journal aparece em `kf sp-estado --listar` como `interrompido`, com o comando `kf sp-resume <slug>`; o lock por SP (crate `kf-disco`, Rust; `tomar_lock`, heartbeat) recusa um segundo painel e põe lock corrompido em quarentena `.corrupt-<ts>`.
 
 Estado de fase por SP (checkpoint e journal em `.kaizen/estado/`, quarentena `.corrupt-<ts>`): ver «Phase checkpoint and journal» em [error-log.md](error-log.md).
