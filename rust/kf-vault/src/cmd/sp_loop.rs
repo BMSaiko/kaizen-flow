@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::fs;
+use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 
 use kf_core::pending_handoff;
@@ -8,6 +9,7 @@ use kf_sp::sp_list::{collect, Sp};
 use serde_json::Value;
 
 use crate::cli;
+use crate::json::Json;
 use crate::loop_state as ls;
 use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
@@ -277,9 +279,24 @@ fn loop_id(args: &[String]) -> Result<String, String> {
 }
 
 fn arm_guard(id: &str) {
-    let end = time::agora() + LOOP_WINDOW_SECONDS;
-    let fields = ls::env_owner();
-    let _ = ls::set_state(&lp::loop_key(id), end, None, &fields);
+    let key = lp::loop_key(id);
+    let now = time::agora();
+    let mut end = now + LOOP_WINDOW_SECONDS;
+    let mut fields = Vec::new();
+    if let Some(data) = crate::loops::get_state(&key, None, now) {
+        for name in ["perm", "acao", "alvos"] {
+            if let Some(value) = data.get(name) {
+                fields.push((name, value.clone()));
+            }
+        }
+        if !fields.is_empty() {
+            if let Some(Json::Int(current)) = data.get("fim") {
+                end = *current;
+            }
+        }
+    }
+    fields.extend(ls::env_owner());
+    let _ = ls::set_state(&key, end, None, &fields);
 }
 
 fn current_session() -> Option<String> {
@@ -770,8 +787,9 @@ fn check_ids(args: &[String], dir: &Path) -> Result<Vec<String>, String> {
 
 fn check_cmd(args: &[String]) -> Result<u8, String> {
     let dir = state_dir(args);
+    let hook = stop_hook_input();
     for id in check_ids(args, &dir)? {
-        let rc = check_one(args, &dir, &id)?;
+        let rc = check_one(args, &dir, &id, &hook)?;
         if rc != 0 {
             return Ok(rc);
         }
@@ -779,7 +797,39 @@ fn check_cmd(args: &[String]) -> Result<u8, String> {
     Ok(0)
 }
 
-fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
+fn stop_hook_input() -> Value {
+    let mut stdin = std::io::stdin();
+    let mut text = String::new();
+    if stdin.is_terminal() || stdin.read_to_string(&mut text).is_err() {
+        return Value::Null;
+    }
+    serde_json::from_str(&text).unwrap_or(Value::Null)
+}
+
+fn tick_prompt_for(prompt: &str, id: &str) -> bool {
+    if !prompt.contains("/sp-loop") {
+        return false;
+    }
+    let mut words = prompt.split_whitespace();
+    match words.find(|w| *w == "--id") {
+        Some(_) => words.next() == Some(id),
+        None => id == lp::DEFAULT_ID,
+    }
+}
+
+fn pending_work(hook: &Value, id: &str) -> Option<&'static str> {
+    let items = |name: &str| hook[name].as_array().into_iter().flatten();
+    if items("background_tasks").any(|t| t["status"] == "running") {
+        return Some("background task running");
+    }
+    if items("session_crons").any(|c| c["prompt"].as_str().is_some_and(|p| tick_prompt_for(p, id)))
+    {
+        return Some("tick already scheduled");
+    }
+    None
+}
+
+fn check_one(args: &[String], dir: &Path, id: &str, hook: &Value) -> Result<u8, String> {
     let Some(mut state) = lp::load(dir, id)? else {
         return Ok(0);
     };
@@ -826,6 +876,10 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
     }
     if let Some(left) = wake_remaining(dir, id) {
         eprintln!("sp-loop {id}: wakeup armed, {left}s left; not asking for the michi");
+        return Ok(0);
+    }
+    if let Some(why) = pending_work(hook, id) {
+        eprintln!("sp-loop {id}: {why}; not asking for the michi");
         return Ok(0);
     }
     let now = time::agora();
