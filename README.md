@@ -29,10 +29,13 @@ Neutral tools and `kf` commands that any agent or human can call. Single Rust bi
 
 ## Quickstart
 
-Requirements: Rust (stable).
+Requirements: Linux x86_64, `git` and `curl`; `~/.local/bin` on your `PATH`.
 
 ```sh
-git clone https://github.com/BMSaiko/kaizen-flow && cd kaizen-flow && cargo install --path rust/kf
+base=https://github.com/BMSaiko/kaizen-flow/releases/latest/download
+bin=kf-x86_64-unknown-linux-gnu
+curl -fsSL -O "$base/$bin" -O "$base/$bin.sha256"
+sha256sum -c "$bin.sha256" && install -Dm755 "$bin" ~/.local/bin/kf
 cd your-project
 kf init                                                                 # create the SP, DR and DP folders
 kf sp-new --project _default --slug login --priority P2   # write a story
@@ -102,10 +105,13 @@ Caveat: this is one user's data with no controlled baseline (same tasks without 
 
 ## Install
 
-Requirements: Rust (stable).
+Requirements: Linux x86_64, `git` and `curl`. The binary comes from the [latest GitHub release](https://github.com/BMSaiko/kaizen-flow/releases/latest); `kf self-update` replaces it with the newest one.
 
 ```sh
-git clone <this repo> && cd kaizen-flow && cargo install --path rust/kf
+base=https://github.com/BMSaiko/kaizen-flow/releases/latest/download
+bin=kf-x86_64-unknown-linux-gnu
+curl -fsSL -O "$base/$bin" -O "$base/$bin.sha256"
+sha256sum -c "$bin.sha256" && install -Dm755 "$bin" ~/.local/bin/kf
 cd your-project
 kf init         # creates the SP, DR and DP folders
 kf doctor       # exits non-zero if something is missing

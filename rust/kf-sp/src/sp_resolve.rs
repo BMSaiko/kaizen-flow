@@ -162,6 +162,10 @@ pub fn resolve_ref(root: &Path, r: &str) -> Result<Resolved, String> {
     Err(format!("slug n\u{e3}o encontrado: {r}"))
 }
 
+pub(crate) fn gates_repo_of(path: &Path) -> Option<PathBuf> {
+    kf_wt::gates_repo::gates_repo_for_sp(path).or_else(|| repo_of_path(path))
+}
+
 pub(crate) fn repo_of_path(path: &Path) -> Option<PathBuf> {
     let rel = path.strip_prefix(sp_root()).ok()?;
     let proj = rel

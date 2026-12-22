@@ -11,7 +11,7 @@ jobs:
       matrix: '{"os":["ubuntu-latest"]}'
   release:
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -20,7 +20,15 @@ jobs:
         run: |
           v="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version *= *"\(.*\)"/\1/p' rust/Cargo.toml | head -n1)"
           test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != rust/Cargo.toml v$v"; exit 1; }
+      - name: Build the Linux binary and its checksum
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup target add x86_64-unknown-linux-gnu
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p kf --target x86_64-unknown-linux-gnu
+          mkdir -p dist
+          cp rust/target/x86_64-unknown-linux-gnu/release/kf dist/kf-x86_64-unknown-linux-gnu
+          (cd dist && sha256sum kf-x86_64-unknown-linux-gnu > kf-x86_64-unknown-linux-gnu.sha256)
       - name: Criar release com notas geradas
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" --generate-notes --verify-tag --title "${GITHUB_REF_NAME}"
+        run: gh release create "${GITHUB_REF_NAME}" --generate-notes --verify-tag --title "${GITHUB_REF_NAME}" dist/*
