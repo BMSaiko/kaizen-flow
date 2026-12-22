@@ -5,6 +5,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 - `bitter-lesson` skill: audits any project for what gains value with better models, what is scaffolding to test by ablation and what is broken (`--fix` repairs only the broken part).
 

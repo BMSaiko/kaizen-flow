@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "kf"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-1000x",
  "kf-bottlenecks",
@@ -545,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "kf-1000x"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-test",
  "regex",
@@ -556,7 +556,7 @@ dependencies = [
 
 [[package]]
 name = "kf-bottlenecks"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -564,7 +564,7 @@ dependencies = [
 
 [[package]]
 name = "kf-catalog"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "regex",
  "serde_json",
@@ -573,7 +573,7 @@ dependencies = [
 
 [[package]]
 name = "kf-config"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-test",
  "serde_json",
@@ -581,7 +581,7 @@ dependencies = [
 
 [[package]]
 name = "kf-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-test",
  "kf-wt",
@@ -593,7 +593,7 @@ dependencies = [
 
 [[package]]
 name = "kf-disco"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-test",
  "serde_json",
@@ -601,7 +601,7 @@ dependencies = [
 
 [[package]]
 name = "kf-doc"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-config",
  "kf-core",
@@ -615,7 +615,7 @@ dependencies = [
 
 [[package]]
 name = "kf-ds"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "fancy-regex",
@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "kf-engine"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-config",
  "kf-core",
@@ -638,14 +638,14 @@ dependencies = [
 
 [[package]]
 name = "kf-git"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-test",
 ]
 
 [[package]]
 name = "kf-guard"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "glob",
  "kf-config",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "kf-inflight"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -669,7 +669,7 @@ dependencies = [
 
 [[package]]
 name = "kf-install"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-config",
  "kf-sp",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "kf-ligados"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "kf-link"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-ligados",
  "kf-test",
@@ -699,7 +699,7 @@ dependencies = [
 
 [[package]]
 name = "kf-michi"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -708,7 +708,7 @@ dependencies = [
 
 [[package]]
 name = "kf-modelos"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-test",
  "serde_json",
@@ -716,7 +716,7 @@ dependencies = [
 
 [[package]]
 name = "kf-orq"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-config",
  "kf-core",
@@ -738,7 +738,7 @@ dependencies = [
 
 [[package]]
 name = "kf-painel"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-disco",
  "serde_json",
@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "kf-parity"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "hex",
  "kf-test",
@@ -761,7 +761,7 @@ dependencies = [
 
 [[package]]
 name = "kf-pr"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-sp",
  "kf-test",
@@ -772,7 +772,7 @@ dependencies = [
 
 [[package]]
 name = "kf-projdocs"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-config",
  "kf-modelos",
@@ -784,7 +784,7 @@ dependencies = [
 
 [[package]]
 name = "kf-quality"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "fancy-regex",
  "regex",
@@ -798,7 +798,7 @@ dependencies = [
 
 [[package]]
 name = "kf-sp"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "glob",
@@ -821,7 +821,7 @@ dependencies = [
 
 [[package]]
 name = "kf-test"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "libc",
  "tempfile",
@@ -829,7 +829,7 @@ dependencies = [
 
 [[package]]
 name = "kf-testrun"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -837,7 +837,7 @@ dependencies = [
 
 [[package]]
 name = "kf-usage"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "serde_json",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "kf-vault"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "fancy-regex",
  "kf-config",
@@ -869,7 +869,7 @@ dependencies = [
 
 [[package]]
 name = "kf-wait"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -877,7 +877,7 @@ dependencies = [
 
 [[package]]
 name = "kf-wt"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "kf-test",
  "serde_json",

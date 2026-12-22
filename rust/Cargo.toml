@@ -3,7 +3,7 @@ resolver = "2"
 members = ["kf-core", "kf-sp", "kf-config", "kf-modelos", "kf-disco", "kf-engine", "kf-doc", "kf-ds", "kf-quality", "kf-1000x", "kf-michi", "kf-pr", "kf-guard", "kf-link", "kf-painel", "kf-orq", "kf-wt", "kf-git", "kf-ligados", "kf-vault", "kf-parity", "kf-testrun", "kf-test", "kf-catalog", "kf-usage", "kf-bottlenecks", "kf-wait", "kf-inflight", "kf-projdocs", "kf-install", "kf"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 license = "MIT"
 
