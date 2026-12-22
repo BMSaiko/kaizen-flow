@@ -164,3 +164,11 @@ fn help_flags_print_usage_without_writing_the_baseline() {
         assert!(!out.exists(), "{flag} wrote the baseline");
     }
 }
+
+#[test]
+fn version_bump_does_not_change_the_recorded_output() {
+    let old = kf_1000x::corpus::normalize("{\"version\": \"0.4.0\"}\n");
+    let new = kf_1000x::corpus::normalize("{\"version\": \"0.5.0\"}\n");
+    assert_eq!(old, new);
+    assert_eq!(old, "{\"version\": \"<version>\"}\n");
+}
