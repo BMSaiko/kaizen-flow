@@ -10,7 +10,10 @@ Panes are managed by [herdr](https://herdr.dev). `kf` keeps only what it needs o
 | `kf term michi` | pick a SP and launch its michi in a new pane |
 | `kf term limpar` | close orphan panes and state (dry-run unless `--apply`) |
 | `kf term retomar` | reopen the pane of a Doing SP that has none |
-| `kf pane --project P` | open a pane for a project |
+| `kf pane open --cwd DIR [--project NAME] -- CMD...` | open a pane running CMD, print its id |
+| `kf pane list` | list pane ids |
+| `kf pane send ID TEXT` | send text to a pane |
+| `kf pane close ID` | close a pane |
 
 ## Pane names
 

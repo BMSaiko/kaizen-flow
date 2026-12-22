@@ -153,10 +153,19 @@ fn herdr_screen_reads_visible_and_title_renames() {
 }
 
 #[test]
-fn herdr_send_uses_trait_default_false() {
+fn herdr_send_types_text_then_enter() {
     let f = Fake::new(&[("herdr pane list", 0, HERDR_PANES, "")]);
-    let b = Herdr::new(f, 2, true);
-    assert!(!b.send("p1", "hi").unwrap());
+    let b = Herdr::new(f.clone(), 2, true);
+    assert!(b.send("p1", "hi").unwrap());
+    assert_eq!(
+        f.argvs()[1..],
+        [
+            "herdr pane send-text p1 hi".to_string(),
+            "herdr pane send-keys p1 Enter".to_string()
+        ]
+    );
+    assert!(!b.send("zz", "hi").unwrap());
+    assert_eq!(f.argvs().len(), 4);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # grill-me no Atlas (ping-pong assíncrono)
 
-O grilling é ping-pong entre o worker e a UI Atlas; o pane wezterm NÃO é o canal (um loop «esperar resposta» bloqueia para sempre em headless). A skill é one-shot: cada invocação é UMA ronda, documentada numa nota; a seguinte lê-a e continua. Nunca prometer «espero e faço a Ronda 2».
+O grilling é ping-pong entre o worker e a UI Atlas; o painel do terminal NÃO é o canal (um loop «esperar resposta» bloqueia para sempre em headless). A skill é one-shot: cada invocação é UMA ronda, documentada numa nota; a seguinte lê-a e continua. Nunca prometer «espero e faço a Ronda 2».
 
 ## Fluxo de uma ronda
 

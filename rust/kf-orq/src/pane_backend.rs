@@ -223,6 +223,21 @@ impl Backend for Herdr {
         Ok(true)
     }
 
+    fn send(&self, id: &str, text: &str) -> Result<bool> {
+        if !self.list()?.contains_key(id) {
+            return Ok(false);
+        }
+        quiet(
+            self.runner.as_ref(),
+            &["herdr", "pane", "send-text", id, text],
+        )?;
+        quiet(
+            self.runner.as_ref(),
+            &["herdr", "pane", "send-keys", id, "Enter"],
+        )?;
+        Ok(true)
+    }
+
     fn screen(&self, id: &str) -> String {
         self.runner
             .run(&["herdr", "pane", "read", id, "--source", "visible"], &[])
