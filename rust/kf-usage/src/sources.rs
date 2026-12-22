@@ -409,7 +409,7 @@ fn mention(d: &Value, session: &str, known: &HashSet<String>) -> Option<Mention>
     let text = referenced_text(d);
     let found: HashSet<&str> = text
         .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-        .filter(|t| known.contains(*t))
+        .filter(|t| t.contains('-') && known.contains(*t))
         .collect();
     let slug = found.iter().next().filter(|_| found.len() == 1)?;
     Some(Mention {
