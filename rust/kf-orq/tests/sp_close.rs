@@ -451,6 +451,19 @@ fn next_step_sibling_and_last_child() {
 }
 
 #[test]
+fn next_step_follows_the_order_listed_in_the_mother() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("nextorder");
+    let list = "kind: program\nchildren:\n  - slug: a\n  - slug: z\n  - slug: b\n";
+    make_sp(&d, "Doing", "m", "", list, "");
+    make_sp(&d, "Doing", "a", "", "parent: m\n", "");
+    make_sp(&d, "TODO", "b", "", "parent: m\n", "");
+    make_sp(&d, "TODO", "z", "", "parent: m\n", "");
+    let n = next_step("a", "demo", false);
+    assert!(n.starts_with("PRÓXIMO FILHO: z"), "{n}");
+}
+
+#[test]
 fn next_step_without_parent_and_in_queue() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("nextq");
@@ -750,6 +763,22 @@ fn auto_evidence_accepts_merged_green_pr_and_records_phases() {
         journal.contains("auto-evidencia: cmd=gh pr checks rc=0 ref=https://github.com/o/r/pull/7")
     );
     assert_eq!(journal.lines().count(), 2);
+}
+
+#[test]
+fn auto_evidence_treats_a_missing_mode_as_auto() {
+    let dir = tmp("auto-evidence-no-mode");
+    let text = auto_text("auto").replace("modo: auto\n", "");
+    let lines = kf_orq::sp_close::auto_evidence(
+        &dir,
+        "s",
+        &text,
+        &["dr".to_string()],
+        |_| Ok(MERGED.to_string()),
+        |_| Ok(()),
+    )
+    .unwrap();
+    assert_eq!(lines.len(), 1);
 }
 
 #[test]

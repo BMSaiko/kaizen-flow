@@ -123,6 +123,30 @@ pub(crate) fn validate_programa(sps: &[Sp]) -> Vec<String> {
     avisos
 }
 
+pub fn listed_children(text: &str) -> Vec<String> {
+    let mut lines = text.lines().map(str::trim_end);
+    if lines.next() != Some("---") {
+        return Vec::new();
+    }
+    lines
+        .take_while(|l| *l != "---")
+        .filter(|l| l.starts_with([' ', '\t']))
+        .filter_map(|l| l.trim_start().strip_prefix("- slug:"))
+        .filter_map(|v| v.split_whitespace().next())
+        .map(str::to_string)
+        .collect()
+}
+
+pub fn listed_children_of(mother: &Sp) -> Vec<String> {
+    std::fs::read_to_string(&mother.path)
+        .map(|t| listed_children(&t))
+        .unwrap_or_default()
+}
+
+pub fn child_rank(order: &[String], slug: &str) -> usize {
+    order.iter().position(|s| s == slug).unwrap_or(order.len())
+}
+
 /// Hoje: `KF_HOJE` (AAAA-MM-DD) ou a data UTC.
 fn hoje() -> String {
     if let Ok(d) = std::env::var("KF_HOJE") {

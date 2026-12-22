@@ -10,7 +10,7 @@ description: Report da fase ship do michi (alterado, verificado, provas, dificul
 ## Como
 1. Na **worktree do SP**: `kf sp-report <slug> --gates` (corre os `gates:` do SP e regista o RC; sem `--gates` o RC fica «não corrido»). `--base` muda a base do diff (omissão: `main`, senão `master`).
 2. Rever o output e completar à mão o que o script não sabe: dificuldades reais (ver abaixo) e o que fica em aberto fora dos critérios.
-3. Apresentar ao BMS. Sem commit, sem push; o commit só depois de o BMS aprovar o report (e do `/reflect`).
+3. Apresentar ao BMS. O report não faz commit nem push. Em `modo: manual`, o commit só depois de o BMS aprovar o report (e do `/reflect`); em auto, seguir sem esperar.
 
 ## Formato fixo (`references/report-template.md`)
 `Alterado` (diff stat) · `Verificado` (comando + RC) · `Provas` (`## Prova`, caminhos absolutos de `proofs/`) · `Dificuldades` · `Em aberto` (critérios `- [ ]`). Done único: dono `michi/references/michi-gates.md` §Done.

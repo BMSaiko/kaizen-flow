@@ -33,7 +33,7 @@ effort: low
 1. `kf sp-estado <slug>` + `kf sp-preflight <slug> --sem-orfao`; ler `perfil`, `max_tentativas`, `parar_se`. SP vazio = começar em entender.
 2. SP em TODO: em auto, `kf sp-aprovar <slug> --verificar` (rc 1 = mostrar `kf sp-resumo` e pedir o «sim»); depois `kf sp-move <slug> --start` ANTES da worktree (`kf sb-worktree ensure <slug>` no vault, `git worktree add` noutro repo).
 3. `kf tab-title <slug>`; seguir nesta sessão, sem `Agent`.
-4. Modo: `--auto` ou `modo: auto` = sem perguntas; `modo: manual` = sem auto; sem nenhum, perguntar. Mãe com `execução: por escolher`: perguntar «sequencial ou paralelo?» e gravar com `kf sp-execucao`.
+4. Modo: `--auto` ou `modo: auto` = sem perguntas; `modo: manual` = sem auto; sem nenhum = auto. SP-mãe: programa completo em sequência (`michi-orquestracao.md` §Arranque), sem perguntar.
 5. Retoma: `kf sp-journal estado` e correr `retomar.comando`.
 
 Sessão suja, handoff, painéis, lock: `michi-orquestracao.md`.

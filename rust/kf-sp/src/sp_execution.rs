@@ -6,7 +6,8 @@ use crate::sp_list::Sp;
 use std::path::{Path, PathBuf};
 
 const USAGE: &str = "usage: sp-execucao.py [-h] [--project PROJECT] slug [modo]\n";
-const MODES: [&str; 2] = ["sequencial", "paralelo"];
+pub const DEFAULT_MODE: &str = "sequencial";
+const MODES: [&str; 2] = [DEFAULT_MODE, "paralelo"];
 
 fn mother<'a>(sps: &'a [Sp], slug: &str, project: &str) -> Result<(&'a Sp, String), String> {
     let found: Vec<&Sp> = sps
@@ -38,7 +39,7 @@ pub fn read(root: &Path, slug: &str, project: &str) -> Result<String, String> {
     let loc = locate(root, slug);
     let (_, mode) = mother(&loc.sps, slug, project)?;
     Ok(if mode.is_empty() {
-        "por escolher".to_string()
+        DEFAULT_MODE.to_string()
     } else {
         mode
     })

@@ -1,7 +1,7 @@
 use crate::hooks;
 use kf_core::pytext::splitlines_keep;
 use kf_engine::{frontmatter_lines, rewrite_fields};
-use kf_sp::chaining::{civil_de_dias, relocate};
+use kf_sp::chaining::{child_rank, civil_de_dias, listed_children, relocate};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{build_tree, Sp};
 use kf_sp::sp_report::{common_dir, find, git_line, git_out, repo_root, sp_root_of};
@@ -330,10 +330,12 @@ pub(crate) fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, S
             ),
         )));
     }
-    let todo: Vec<&(usize, Vec<String>)> = kids
+    let order = listed_children(&raw);
+    let mut todo: Vec<&(usize, Vec<String>)> = kids
         .iter()
         .filter(|(i, _)| sps[*i].status == "TODO")
         .collect();
+    todo.sort_by_key(|(i, _)| child_rank(&order, &sps[*i].slug));
     if let Some((i, _)) = todo.iter().find(|(_, unmet)| unmet.is_empty()) {
         let ready = sps[*i].clone();
         let line = format!("próximo elegível: {}", ready.slug);

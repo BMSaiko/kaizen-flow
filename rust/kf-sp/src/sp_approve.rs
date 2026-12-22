@@ -42,7 +42,7 @@ fn auto_gaps(text: &str) -> Vec<String> {
         Ok(fm) => fm,
         Err(_) => return Vec::new(),
     };
-    if fm.get("modo") != Some("auto") {
+    if fm.get("modo") == Some("manual") {
         return Vec::new();
     }
     let mut gaps = errors_new(&fm, text);
@@ -252,6 +252,14 @@ mod tests {
     #[test]
     fn complete_auto_is_accepted() {
         assert!(auto_gaps(&sp("auto", GATES, DECISIONS)).is_empty());
+    }
+
+    #[test]
+    fn missing_mode_counts_as_auto() {
+        let text = sp("auto", "", DECISIONS).replace("modo: auto\n", "");
+        assert!(!text.contains("modo:"));
+        let gaps = auto_gaps(&text);
+        assert!(gaps.iter().any(|g| g.contains("gates")), "{gaps:?}");
     }
 
     #[test]

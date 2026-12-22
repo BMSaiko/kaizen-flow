@@ -4,7 +4,7 @@ critérios: 2/3 · gates: 2 · michi: default
 passos (3): First step | Second step | Third
 spike: incerto · max_requests 15 · antes do plano
 filhos: 1 filhos
-execução: por escolher · perguntar sequencial/paralelo
+execução: sequencial
 progresso:
   - b
   - c
