@@ -201,3 +201,8 @@ tests/hooks/worktree-excecoes.json  # removido: hooks JS apagados
 tests/mode.test.js  # removido: camada Node
 tests/pi-kf-hooks.test.js  # removido: camada Node
 tests/sandbox-harness.test.js  # removido: camada Node
+# painéis só herdr (SP kaizen-flow-paineis-delegar-herdr-2026-12-20): o backend WezTerm foi apagado e os testes dele saem com ele
+rust/kf-vault/tests/wez.rs  # cmd/wez.rs apagado
+rust/kf-vault/tests/wez_golden.rs  # cmd/wez.rs apagado
+rust/kf-vault/tests/fixtures/wez/golden.json  # golden do wez_golden.rs
+rust/kf-orq/tests/pane_backend.rs = 66  # casos WezTerm/Tmux removidos; o contrato herdr fica testado
