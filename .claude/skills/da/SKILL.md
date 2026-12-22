@@ -21,7 +21,7 @@ Executa um plano DP aprovado fase a fase. **Sem «feito» sem evidência (RC/out
 
 ## Loop por passo
 
-Anunciar → executar → verificar (reler o ficheiro alterado, menor teste) → `[OK] Step N.M — <o quê> | Evidence: <RC/output>`. Reportar nas fronteiras de fase. Cada fase fecha com o seu `Gate` e um teste de integração que cubra as fases anteriores (sem ele, as falhas entre fases só aparecem no fim).
+Anunciar → executar → verificar (menor teste que cubra a alteração) → `[OK] Step N.M — <o quê> | Evidence: <RC/output>`. Reportar nas fronteiras de fase. Cada fase fecha com o seu `Gate` e um teste de integração que cubra as fases anteriores (sem ele, as falhas entre fases só aparecem no fim).
 
 ## Falha de gate
 

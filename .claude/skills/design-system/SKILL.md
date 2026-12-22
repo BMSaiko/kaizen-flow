@@ -16,8 +16,6 @@ O design system é do projeto-alvo: `DESIGN.md` (porquê e como) e `design/token
 | Exportar | `kf ds-export [--dir D] [--out D]`: `tokens.css` (claro/escuro) e `tailwind.preset.js`; recusa tokens inválidos |
 | Lint | `kf ds-lint [--dir D]`: literais de cor/espaçamento/tipografia fora dos tokens; rc 1 |
 | Verificar UI | `kf ds-verify [--dir D] [--atualizar-baselines]`: axe, screenshots vs baselines; rc 3 sem browser |
-| Linting | `kf ds-lint [--dir D]`: literais fora dos tokens; rc 1 |
-| Verificar UI | `kf ds-verify [--dir D] [--atualizar-baselines]`: axe, screenshots vs baselines; rc 3 sem browser |
 
 CLI equivalente: `kaizen ds init|validate|export|lint|verify`.
 
