@@ -246,6 +246,17 @@ mod tests {
     }
 
     #[test]
+    fn resume_prompt_targets_a_shipped_skill() {
+        let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core/skills");
+        for key in ["sp-loop-poda-v1", "sp-loop", "loop-handoff"] {
+            let file = core.join(skill_of(key)).join("SKILL.md");
+            let text = std::fs::read_to_string(&file)
+                .unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+            assert!(text.contains("--retoma"), "{}", file.display());
+        }
+    }
+
+    #[test]
     fn refuses_without_active_loop() {
         let d = dir("none");
         assert!(require_loop("manutencao", Some(&d), 1).is_err());

@@ -840,6 +840,7 @@ fn commit_file(dir: &Path) -> Option<String> {
 #[test]
 fn close_stages_only_files_of_the_sp() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    std::env::set_var("KAIZEN_SOURCE", tmp("stage-source"));
     for (name, cited) in [("stage-own", true), ("stage-none", false)] {
         let d = tmp(name);
         let repo = d.join("repo");
@@ -855,7 +856,10 @@ fn close_stages_only_files_of_the_sp() {
         make_sp(&d, "Doing", "stage-sp", "true", "", &body);
         let mut o = opts(&repo, None);
         o.commit = true;
-        let (rc, lines) = close(&d, "stage-sp", &o).unwrap();
+        std::env::set_var("KAIZEN_SOURCE", d.join("no-clone"));
+        let res = close(&d, "stage-sp", &o);
+        std::env::remove_var("KAIZEN_SOURCE");
+        let (rc, lines) = res.unwrap();
         assert_eq!(rc, 0, "{}", joined(&lines));
         let file = commit_file(&repo);
         if cited {
@@ -868,6 +872,7 @@ fn close_stages_only_files_of_the_sp() {
             assert!(joined(&lines).contains("nada do SP para stage"));
         }
     }
+    std::env::remove_var("KAIZEN_SOURCE");
 }
 
 #[test]

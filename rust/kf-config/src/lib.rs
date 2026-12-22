@@ -53,6 +53,20 @@ pub fn ler(repo: &Path) -> Map<String, Value> {
     }
 }
 
+pub const TODO_LIMIT_DEFAULT: usize = 40;
+
+pub fn todo_limit(c: &Map<String, Value>, project: &str) -> usize {
+    let value = c.get("todoLimit").and_then(|v| match v {
+        Value::Object(m) => m.get(project).or_else(|| m.get("default")),
+        other => Some(other),
+    });
+    value
+        .and_then(Value::as_u64)
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|n| *n > 0)
+        .unwrap_or(TODO_LIMIT_DEFAULT)
+}
+
 /// Caminho como o `pathlib` o normaliza: sem `.` nem `//`; absoluto mantém-se.
 fn normalizar(p: &str) -> String {
     let abs = p.starts_with('/');

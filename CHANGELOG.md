@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Fixed
+- The `sp-loop` and `loop-handoff` skills ship in `core/skills`: they existed only in the vault, so the session opened by `kf loop-handoff` outside it answered `Unknown command: /sp-loop` and the loop stopped.
 - `kf sp-loop start --program`: children run in the order listed in the parent's `children:` (dependencies first) instead of by priority and date; a program whose children are all Done can be started to close the parent; listed children without an SP file are warned about. `kf sp-fechar --next` and its `PRÓXIMO FILHO` hint follow the same order.
 - `kf link --home` no longer installs `design-system` in `~/.claude/skills` and removes the links it left there: design skills belong to the project repo. The source stays in `core/`.
 - `kf pr-corpo --sem-review` no longer lets a rejected review through: with `--review` and a verdict other than `APROVADO` it is rc 2. The `pr-fase` skill documents the flag for `sp-loop`.
