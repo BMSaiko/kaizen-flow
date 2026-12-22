@@ -1,5 +1,6 @@
 {
   "docs": { "nivel": "padrao" },
+  "todoLimit": { "default": 40, "kaizen-flow": 75 },
   "test": { "cmd": "cargo test --manifest-path rust/Cargo.toml" },
   "desenvolvimento": {
     "metodo": "worktree-pr",
