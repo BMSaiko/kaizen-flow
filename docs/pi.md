@@ -8,7 +8,7 @@
 
 | Piece | On pi |
 |---|---|
-| Handoff between sessions | `kf handoff --launch <file> --agent pi` sends `/new` (pi has no `/clear`) and the continuation prompt to the same pane (herdr, WezTerm, tmux). `--dry-run` prints the commands. |
+| Handoff between sessions | `kf handoff --launch <file> --agent pi` sends `/new` (pi has no `/clear`) and the continuation prompt to the same pane (herdr, tmux). `--dry-run` prints the commands. |
 | Model kept across `/new` | The `kf-context.ts` extension restores the last model you picked; without it, a model switched mid-session (`ctrl+p`, `/model`) falls back to pi's default. |
 | Context warning | The extension measures context at the end of each turn with `kf context-guard --tokens N --local [--handoff]`: the limit is `pi.contexto_efetivo` (150000 for kz-basalt), `--handoff` steers the model into the handoff at `pi.handoff` (100000; without it 72.5 % of the limit); there are no warnings, only the mandatory handoff. A failing `kf` is reported once and disables the warning for the session. |
 | Hooks | `kf-hooks.ts` reads `~/.claude/settings.json` and the project's `.claude/settings.json` and runs the real hook commands with the Claude JSON payload: `PreToolUse` on `tool_call` (rc 2 or a JSON `deny` blocks the call), `PostToolUse` on `tool_result` (output is appended to the result, rc 2 marks it as an error), `Stop` on `agent_before_settle` (rc 2 continues the turn with `stop_hook_active`, at most 3 rounds per prompt), `SessionStart` (output becomes a notification) and `PreCompact`. pi tools map to the Claude names (`bash`→`Bash`, `read`→`Read`, `write`→`Write`, `edit`→`Edit`, `grep`→`Grep`, `find`/`ls`→`Glob`) so the matchers apply unchanged. `KF_PI_HOOKS_LOG=<file>` traces every hook call with its rc. |
@@ -26,7 +26,7 @@
 - **Painéis paralelos (`painel_backend`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
 - **Painéis interativos (`sp-autor`, `sp-revisor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
 - **Hooks de painel (`kf kf-painel-hook` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
-- **`handoff_pane.py` (escrita via WezTerm/tmux)**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
+- **`handoff_pane.py` (escrita via tmux)**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
 - **`ask-guard.py` / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.
 - **`kf context-guard` bloqueante**: em pi só avisa e faz steer do handoff, não bloqueia fim de turno.
 
@@ -75,4 +75,4 @@ Manual proof (herdr): `pi --provider basalt --model kf-medio`, `ctrl+p` to anoth
 | `ask-guard` (bloquear fim de turno sem `AskUserQuestion`) | Pequena | TDD: extensão pi verifica `state` do SP antes de deixar turno acabar |
 | `context-guard` bloqueante | Pequena | TDD: extensão pi retorna erro se >100% (pi permite?) |
 | `kf-painel-hook` → sem herdr | Média | SP filho: estado do painel em ficheiro JSON; pi extension lê/escreve |
-| `kf tab-title` | Trivial | TDD: renomear tab via WezTerm CLI se disponível, senão ignorar |
+| `kf tab-title` | Trivial | TDD: renomear tab via herdr se disponível, senão ignorar |

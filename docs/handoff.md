@@ -46,7 +46,7 @@ Handoffs written by other producers (`kf handoff` via pendentes, `kf loop-handof
 
 ## Backends
 
-The backend is detected from the environment and `--backend` overrides it: `herdr` (`HERDR_PANE_ID`), `wezterm` (`WEZTERM_PANE`), `tmux` (`TMUX_PANE`), otherwise `clipboard`, which copies the prompt to paste by hand. A missing pane variable is an error naming the variable. Each Enter is resent a bounded number of times before the launch is marked as failed. With no live WezTerm GUI the launch fails and asks for a manual `kf handoff --consume <path>` in a new session. The detached send logs to `$TMPDIR/handoff-send.log` and takes a per-pane lock so two handoffs never type into the same pane.
+The backend is detected from the environment and `--backend` overrides it: `herdr` (`HERDR_PANE_ID`), `tmux` (`TMUX_PANE`), otherwise `clipboard`, which copies the prompt to paste by hand. A missing pane variable is an error naming the variable. Each Enter is resent a bounded number of times before the launch is marked as failed. The detached send logs to `$TMPDIR/handoff-send.log` and takes a per-pane lock so two handoffs never type into the same pane.
 
 ## Resume hook
 
@@ -54,7 +54,7 @@ The SessionStart hook (`kf handoff-resume`, module `kf-vault::cmd::handoff_resum
 
 ## Codex
 
-Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses tmux or WezTerm when present and otherwise copies the resume prompt. Wire `kf context-guard` as a hook in the Codex `config.toml` (syntax to verify on your version); Test it by hand with `--transcript <rollout.jsonl>`.
+Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses herdr when present and otherwise copies the resume prompt. Wire `kf context-guard` as a hook in the Codex `config.toml` (syntax to verify on your version); Test it by hand with `--transcript <rollout.jsonl>`.
 
 ## Related commands
 
