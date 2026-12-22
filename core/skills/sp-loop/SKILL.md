@@ -21,6 +21,8 @@ Loop de execução de SPs: o estado vive em `kf sp-loop` (`.kaizen/estado/`) e o
 4. Fim do tick: `kf painel vivo --slug <slug>` regista o heartbeat do painel (sem hooks o `sp-loop` deteta painel parado por heartbeat/atividade) e `kf loop-state set <chave> --acao "<última ação>"` e, se `agora < FIM`, há SPs por fechar e `kf sp-loop tick-check` diz `active`, `ScheduleWakeup(60, "/sp-loop --tick --id <nome>", reason=<ação>)` (no pi: `kf sp-loop tick-arm --id <nome> --harness pi`, que por defeito envia o tick ao painel via `herdr pane run` quando `HERDR_PANE_ID` existe; `KF_PI_TICK_CMD` substitui o comando). Nunca terminar o turno sem armar o wakeup enquanto `agora < FIM`.
 5. Contexto a 115K (`kf context-guard`; aviso a 100K): `kf loop-handoff --loop <chave>`, sem armar wakeup; a sessão nova retoma e rearma.
 
+À espera de trabalho em fundo (gate, CI, merge): `kf sp-loop wait --id <nome> --delay N` (N = duração esperada em segundos) cala o `check` até expirar, e o `ScheduleWakeup` usa o mesmo N em vez de 60.
+
 ## `--tick`
 Primeiro passo: `kf sp-loop tick-check --id <nome>`; `closed; tick dropped` = terminar o turno já, sem `ScheduleWakeup`, sem ler mais nem `status`. Só `active` continua. Sem grill: `kf loop-state get <chave>` (sem estado = loop terminado, parar sem rearmar), `kf sp-loop status`, continuar na ação a seguir a `acao` com `perm` e `alvos` já gravados.
 

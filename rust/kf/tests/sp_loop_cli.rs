@@ -901,3 +901,73 @@ fn tick_arm_claude_arms_the_wakeup_marker() {
         .unwrap();
     assert!(at > now() + 200 && at <= now() + 300);
 }
+
+fn check_with_input(e: &Env, session: &str, input: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("CLAUDE_CODE_SESSION_ID", session)
+        .env_remove("CLAUDE_PID")
+        .env("KF_ROOT", e.root.path())
+        .env_remove("KF_WT_REDIRECT")
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .env("KF_SP_ROOT", e.central.path())
+        .args(["sp-loop", "check", "--root"])
+        .arg(e.root.path())
+        .arg("--state-dir")
+        .arg(e.state.path())
+        .arg("--report-dir")
+        .arg(e.reports.path())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), input.as_bytes()).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn check_keeps_loop_permissions_targets_action_and_end() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_as(&["start", "--sps", "a,c"], "session-a")), 0);
+    let end = now() + 3600;
+    let path = e.loops.path().join("sp-loop.json");
+    fs::write(
+        &path,
+        format!("{{\"skill\":\"sp-loop\",\"fim\":{end},\"perm\":\"auto\",\"acao\":\"merge\",\"alvos\":\"repo\",\"sessao\":\"session-a\"}}"),
+    )
+    .unwrap();
+    assert_eq!(rc(&e.run_as(&["check"], "session-a")), 2);
+    let kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(kept["fim"], end);
+    assert_eq!(kept["perm"], "auto");
+    assert_eq!(kept["acao"], "merge");
+    assert_eq!(kept["alvos"], "repo");
+    assert_eq!(kept["sessao"], "session-a");
+}
+
+#[test]
+fn check_is_quiet_while_background_work_or_a_wakeup_is_pending() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run_as(&["start", "--sps", "a,c"], "session-a")), 0);
+    for input in [
+        r#"{"background_tasks":[{"id":"x","status":"running"}]}"#,
+        r#"{"session_crons":[{"prompt":"/sp-loop --tick"}]}"#,
+        r#"{"session_crons":[{"prompt":"/sp-loop --tick --id default"}]}"#,
+    ] {
+        let c = check_with_input(&e, "session-a", input);
+        assert_eq!(rc(&c), 0, "{input}: {}", err(&c));
+        assert!(!err(&c).contains("next SP is"), "{input}: {}", err(&c));
+        assert!(out(&c).is_empty());
+    }
+    for input in [
+        "",
+        "not json",
+        r#"{"background_tasks":[{"status":"completed"}],"session_crons":[]}"#,
+        r#"{"session_crons":[{"prompt":"/sp-loop --tick --id other"}]}"#,
+        r#"{"session_crons":[{"prompt":"check the build"}]}"#,
+    ] {
+        let c = check_with_input(&e, "session-a", input);
+        assert_eq!(rc(&c), 2, "{input}: {}", err(&c));
+    }
+}
