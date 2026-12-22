@@ -8,7 +8,7 @@ description: Report da fase ship do michi (alterado, verificado, provas, dificul
 `/report [<SP>]` — fase ship do michi. Monta o report só com fontes duráveis; nunca inventa RC nem resultados.
 
 ## Como
-1. Na **worktree do SP**: `kf sp-report <slug> --gates` (corre os `gates:` do SP e regista o RC; sem `--gates` o RC fica «não corrido»). `--base` muda a base do diff (omissão `master`).
+1. Na **worktree do SP**: `kf sp-report <slug> --gates` (corre os `gates:` do SP e regista o RC; sem `--gates` o RC fica «não corrido»). `--base` muda a base do diff (omissão: `main`, senão `master`).
 2. Rever o output e completar à mão o que o script não sabe: dificuldades reais (ver abaixo) e o que fica em aberto fora dos critérios.
 3. Apresentar ao BMS. Sem commit, sem push; o commit só depois de o BMS aprovar o report (e do `/reflect`).
 

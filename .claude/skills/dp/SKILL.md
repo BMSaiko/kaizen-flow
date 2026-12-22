@@ -15,7 +15,7 @@ Entre DR e DA. Só decisões, fases, riscos e critérios de verificação, sem c
 
 ## Pré-condição (gate do DR)
 
-Research Brief em `knowledge/projects/<projeto>/research/` não vazio, com baixa confiança convertida em riscos; Scope Gate do DR (Full/Delta/Skipped) registado em `## Executive Summary`. Sem DR: `/dr` primeiro; exceção só com contexto conhecido, e dizer a razão.
+Research Brief em `knowledge/projects/<projeto>/dr/` não vazio, com baixa confiança convertida em riscos; Scope Gate do DR (Full/Delta/Skipped) registado em `## Executive Summary`. Sem DR: `/dr` primeiro; exceção só com contexto conhecido, e dizer a razão.
 
 ## Fluxo
 
