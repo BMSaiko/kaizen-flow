@@ -262,7 +262,9 @@ pub fn estado(
             target.status,
             target.priority,
             target.project,
-            fm.get("modo").unwrap_or("-")
+            Some(fm.texto("modo"))
+                .filter(|m| !m.is_empty())
+                .unwrap_or("auto")
         ),
         format!(
             "parent: {} · dependências: {deps}",
@@ -301,11 +303,14 @@ pub fn estado(
     }
     if fm.texto("kind") == "program" {
         let exec = fm.texto("execucao");
-        out.push(if exec.is_empty() {
-            "execução: por escolher · perguntar sequencial/paralelo".to_string()
-        } else {
-            format!("execução: {exec}")
-        });
+        out.push(format!(
+            "execução: {}",
+            if exec.is_empty() {
+                crate::sp_execution::DEFAULT_MODE
+            } else {
+                exec
+            }
+        ));
     }
     if !progress.is_empty() {
         out.push("progresso:".to_string());

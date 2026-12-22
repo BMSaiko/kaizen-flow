@@ -596,7 +596,11 @@ fn start(args: &[String]) -> Result<u8, String> {
     };
     let sps = load_sps(args);
     let picked = lp::select_with(&sps, &selection, &others_slugs(&dir, &id))?;
+    for (program, child) in lp::unseen_children(&sps, &picked) {
+        eprintln!("warning: {program} lists child {child}, which has no SP file");
+    }
     let mut state = lp::new_state(&sps, &picked, max, time::agora());
+    state.ordered = matches!(selection, Selection::Program(_));
     let n = settle_claimed(&id, &mut state, &sps);
     lp::save(&dir, &id, &state)?;
     finish_if_settled(&id, &state, &sps);
@@ -875,6 +879,13 @@ fn check_one(args: &[String], dir: &Path, id: &str) -> Result<u8, String> {
             }
             lp::save(dir, id, &state)?;
             finish_if_settled(id, &state, &sps);
+            if lp::is_program(&state, &sps, &slug) {
+                eprintln!(
+                    "sp-loop {id} active: {done}/{} SPs done; next SP is {slug}, a program with every child Done. Check its criteria and close it now with `kf sp-move {slug} done`; do not ask questions. If a criterion fails, record it with `kf sp-loop fail {slug} --id {id} --reason <text>`.",
+                    state.entries.len()
+                );
+                return Ok(2);
+            }
             eprintln!(
                 "sp-loop {id} active: {done}/{} SPs done; next SP is {slug}. Run the michi for it now; do not stop and do not ask questions (when in doubt follow cabal). Close it with `kf sp-fechar`, or record a failure with `kf sp-loop fail {slug} --id {id} --reason <text>`.",
                 state.entries.len()
@@ -1672,6 +1683,7 @@ mod merged_tests {
             idle_blocks: 0,
             last_done: 0,
             last_progress: 1,
+            ordered: false,
         };
         lp::save(dir.path(), "x", &state).unwrap();
         assert_eq!(note_merged(dir.path(), "a", "560"), 1);

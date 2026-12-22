@@ -8,7 +8,7 @@ If the user instruction is exactly `help`, `--help`, `-h`, or `?`, **stop
 here and reply with the Usage block below — do NOT start the workflow.**
 
 ```
-/michi [--auto] [<idea>|<SP>]        # full flow; <SP> with `modo: auto|manual` decides without asking
+/michi [--auto] [<idea>|<SP>]        # full flow; <SP> with `modo: manual` runs interactively; default is auto
 /michi help | --help | -h | ?        # this help
 /michi skip <phase>                  # skip a phase (any but the gates)
 /michi go to DA                      # jump to implementation with the current plan

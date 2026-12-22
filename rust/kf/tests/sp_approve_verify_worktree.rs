@@ -26,7 +26,7 @@ fn setup() -> (PathBuf, PathBuf) {
     std::fs::write(main.join("scripts/sb.py"), "").unwrap();
     std::fs::write(
         sp_dir.join("s.md"),
-        "---\nstatus: Doing\ncreated: 2026-12-12T00:00:00Z\nupdated: 2026-12-12T00:00:00Z\nslug: s\nproject: p\ndate: 2026-12-12\n---\nbody\n",
+        "---\nstatus: Doing\ncreated: 2026-12-12T00:00:00Z\nupdated: 2026-12-12T00:00:00Z\nslug: s\nproject: p\nmodo: manual\ndate: 2026-12-12\n---\nbody\n",
     )
     .unwrap();
     git(&main, &["init", "-q", "-b", "master"]);

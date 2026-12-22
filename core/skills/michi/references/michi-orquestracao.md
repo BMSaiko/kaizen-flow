@@ -16,10 +16,10 @@ O estado do painel não depende dos hooks: `kf painel estado <estado> [--motivo 
 - **Perfil:** ler `perfil`/`max_tentativas`/`parar_se` no arranque e na paragem (`michi-perfis.md`).
 - **Worktree:** com `kf sb-worktree` (só no vault; noutro projeto, `git worktree add` num ramo próprio): `kf sb-worktree ensure <slug>` e editar pelo caminho absoluto da worktree (o guard bloqueia o checkout principal); `sp-move`/`sp-fechar` saltam sozinhos para ela; commits por fase lá; `merge` (recusa SP fora de Done, `--force` explícito) + `clean` só no fecho. SP em TODO: `kf sp-move <slug> --start` no checkout principal move o SP e as mães para Doing em `master`, comita (só o SP) e faz push ANTES de criar a worktree (senão ficam ocultos); falha de commit/push = parar, sem worktree.
 - **Aprovação:** SP novo em auto: `kf sp-aprovar <slug> --verificar`; rc 1 = por aprovar: recusar e dar a instrução (`kf sp-resumo`, «sim» do user, `kf sp-aprovar`).
-- **Modo:** `--auto` ou `modo: auto` no frontmatter = sem `AskUserQuestion` (`modo: manual` = sem auto, sem pergunta); sem nenhum, perguntar «com/sem auto».
-- **Execução (SP-mãe com filhos):** se o `sp-estado` diz `execução: por escolher`, mesmo em `modo: manual`, `AskUserQuestion` «sequencial ou paralelo?» (sem defeito) e gravar antes de lançar: `kf sp-execucao <slug> sequencial|paralelo`; com `execucao:` preenchido, não perguntar. Depois `kf sp-handoff --spawn <slug>...` (um painel por SP, máx. `--max`).
+- **Modo:** `--auto` ou `modo: auto` no frontmatter = sem `AskUserQuestion` (`modo: manual` = sem auto, sem pergunta); sem nenhum = auto.
+- **Execução (SP-mãe com filhos):** sem `execucao:` = sequencial, sem perguntar; `paralelo` só se o SP o definir (`kf sp-execucao <slug> paralelo`). Sequencial: `kf sp-loop start --program <slug>` e o ciclo da skill `sp-loop`; corre os filhos pela ordem de `children:` e das dependências, fecha cada um e no fim a mãe (`kf sp-move <mãe> done`, depois de confirmar os critérios dela). Paralelo: `kf sp-handoff --spawn <slug>...` (um painel por SP, máx. `--max`).
 - **Tab:** `kf tab-title <slug>` (best-effort, rc 0; imprime `/rename <slug>`). Vale para a sessão nova do `/sp-handoff`.
-- **Programa (SP-mãe com filhos):** SP-mãe com filhos, ou filho com `parent:`: em manual `AskUserQuestion` «Iniciar os painéis do programa?»; Sim → `kf sp-handoff --spawn <slug>...`. Em auto não pergunta.
+- **Programa (SP-mãe com filhos):** em `modo: manual`, `AskUserQuestion` «Iniciar o programa?» antes de lançar; em auto não pergunta.
 - **Lock do SP:** depois do `--start`, `kf sp-resume <slug> --lock --painel <painel>`; rc 1 = EC-029 (outro painel é dono): recusar e mostrar a mensagem. No fecho, na paragem final ou no handoff: `kf sp-resume <slug> --unlock --painel <painel>`. Painel morto: `kaizen resume <slug>` ou `--unlock`.
 - **Checkpoint/rollback:** `kf michi-checkpoint save|restore` antes da DA e na paragem por gate (`michi-modo-auto.md` §Paragem).
 - **Journal:** `kf sp-journal passo <fase>/<passo>` por passo e `fim` no fim da fase; `estado` devolve JSON fixo com `retomar.comando` (slug inferido; rc 4 = `reconstruir`).
@@ -63,7 +63,7 @@ Quando o BMS diz que algo está errado/partido/em falta («está errado», «est
 
 ## Commit
 
-Autorizações `commit`/`push`/`pr`/`restricoes` do frontmatter mandam (`michi-modo-auto.md` §Autorizações do SP). Só depois de o BMS aprovar o report (e ter podido agir no Reflect): propor uma mensagem convencional (assunto ≤72 car., corpo com o porquê); o BMS confirma antes de qualquer `git commit`. Push + merge são passo separado confirmado (alvo por defeito: o ramo base do repo; vault = `master`). **Se o repo tem mais de um ramo longo (`master`, `main`, `dev`), perguntar qual antes do push** (michi 2026-09-03).
+Autorizações `commit`/`push`/`pr`/`restricoes` do frontmatter mandam (`michi-modo-auto.md` §Autorizações do SP). Em auto, fechar por `michi-modo-auto.md` §Fecho, sem confirmação. Em `modo: manual`, só depois de o BMS aprovar o report (e ter podido agir no Reflect): propor uma mensagem convencional (assunto ≤72 car., corpo com o porquê); o BMS confirma antes de qualquer `git commit`. Push + merge são, em manual, passo separado confirmado (alvo por defeito: o ramo base do repo; vault = `master`). **Se o repo tem mais de um ramo longo (`master`, `main`, `dev`), perguntar qual antes do push** (michi 2026-09-03).
 
 **Worktree → dev:** `fetch`, merge de `origin/dev` NA worktree, resolver e correr os gates lá, só depois merge no pai (`michi-worktree-merge.md`).
 

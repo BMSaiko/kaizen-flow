@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use kf_sp::chaining::{child_rank, listed_children_of};
 use kf_sp::sp_list::{sort_idx, Sp};
 use serde_json::{json, Value};
 
@@ -60,6 +61,7 @@ pub struct State {
     pub idle_blocks: i64,
     pub last_done: i64,
     pub last_progress: i64,
+    pub ordered: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -115,14 +117,46 @@ fn children_of<'a>(sps: &'a [Sp], program: &Sp) -> Vec<&'a Sp> {
 }
 
 fn all_descendants(sps: &[Sp], program: &Sp, out: &mut Vec<usize>, seen: &mut HashSet<usize>) {
-    for (i, s) in sps.iter().enumerate() {
-        if s.parent == program.slug && s.project == program.project && seen.insert(i) {
-            if s.kind == "program" {
-                all_descendants(sps, s, out, seen);
+    let listed = listed_children_of(program);
+    let children: Vec<usize> = sps
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.parent == program.slug && s.project == program.project)
+        .map(|(i, _)| i)
+        .collect();
+    let mut children = sort_idx(sps, &children, "priority", false);
+    children.sort_by_key(|&i| child_rank(&listed, &sps[i].slug));
+    for i in children {
+        if seen.insert(i) {
+            if sps[i].kind == "program" {
+                all_descendants(sps, &sps[i], out, seen);
             }
             out.push(i);
         }
     }
+}
+
+pub(crate) fn unseen_children(sps: &[Sp], picked: &[usize]) -> Vec<(String, String)> {
+    picked
+        .iter()
+        .map(|&i| &sps[i])
+        .filter(|s| s.kind == "program")
+        .flat_map(|p| {
+            listed_children_of(p)
+                .into_iter()
+                .filter(|c| find_sp(sps, "", c).is_none())
+                .map(|c| (p.slug.clone(), c))
+        })
+        .collect()
+}
+
+pub(crate) fn is_program(state: &State, sps: &[Sp], slug: &str) -> bool {
+    state
+        .entries
+        .iter()
+        .filter(|e| e.slug == slug)
+        .filter_map(|e| find_sp(sps, &e.project, &e.slug))
+        .any(|s| s.kind == "program")
 }
 
 fn unmet(sp: &Sp, sps: &[Sp], done: &HashSet<(String, String)>) -> Vec<String> {
@@ -134,7 +168,7 @@ fn unmet(sp: &Sp, sps: &[Sp], done: &HashSet<(String, String)>) -> Vec<String> {
         .collect();
     if sp.kind == "program" {
         for c in children_of(sps, sp) {
-            if c.status != "Done" {
+            if c.status != "Done" && !missing.contains(&c.slug) {
                 missing.push(c.slug.clone());
             }
         }
@@ -213,14 +247,14 @@ fn select_program(sps: &[Sp], slug: &str) -> Result<Vec<usize>, String> {
         return Err(format!("program already Done: {slug}"));
     }
     let mut out = Vec::new();
-    all_descendants(sps, &sps[mother], &mut out, &mut HashSet::new());
+    all_descendants(sps, &sps[mother], &mut out, &mut HashSet::from([mother]));
+    if out.is_empty() {
+        return Err(format!("program {slug} has no children"));
+    }
     let mut picked: Vec<usize> = out
         .into_iter()
         .filter(|&i| sps[i].status != "Done")
         .collect();
-    if picked.is_empty() {
-        return Err(format!("program {slug} has no pending children"));
-    }
     picked.push(mother);
     Ok(picked)
 }
@@ -358,6 +392,7 @@ pub fn new_state(sps: &[Sp], picked: &[usize], max_attempts: i64, now: i64) -> S
         last_progress: now,
         idle_blocks: 0,
         last_done: 0,
+        ordered: false,
     }
 }
 
@@ -469,7 +504,13 @@ pub(crate) fn next_with(state: &State, sps: &[Sp], claim: &mut dyn FnMut(&str) -
         })
         .collect();
     if !ready.is_empty() {
-        let order = sort_idx(sps, &ready, "status", false);
+        let order = if state.ordered {
+            let mut listed = ready;
+            listed.sort_by_key(|&i| sps[i].status != "Doing");
+            listed
+        } else {
+            sort_idx(sps, &ready, "status", false)
+        };
         let mut held: Vec<String> = Vec::new();
         for &i in &order {
             if claim(&sps[i].slug) {
@@ -680,6 +721,7 @@ pub fn to_json(state: &State) -> Value {
         "idle_blocks": state.idle_blocks,
         "last_done": state.last_done,
         "last_progress": state.last_progress,
+        "ordered": state.ordered,
         "entries": entries,
     })
 }
@@ -727,6 +769,7 @@ pub(crate) fn from_json(v: &Value) -> Result<State, String> {
         idle_blocks: int("idle_blocks", 0),
         last_done: int("last_done", 0),
         last_progress: int("last_progress", int("started", 0)),
+        ordered: obj.get("ordered").and_then(Value::as_bool).unwrap_or(false),
     })
 }
 
@@ -1059,6 +1102,86 @@ mod tests {
         assert_eq!(next(&st, &sps), Next::Run("m".into()));
     }
 
+    fn program_state(sps: &[Sp], slug: &str) -> State {
+        let picked = select(sps, &Selection::Program(slug.into())).unwrap();
+        let mut st = new_state(sps, &picked, 3, 0);
+        st.ordered = true;
+        st
+    }
+
+    #[test]
+    fn program_runs_in_listed_order_over_priority_and_closes_the_mother_last() {
+        let t = tempfile::tempdir().unwrap();
+        write_sp(
+            t.path(),
+            "TODO",
+            "m",
+            "kind: program\nchildren:\n  - slug: z\n  - slug: y\n  - slug: a\n",
+        );
+        write_sp(t.path(), "TODO", "a", "parent: m\npriority: P0\n");
+        write_sp(t.path(), "TODO", "y", "parent: m\ndepends_on: [a]\n");
+        write_sp(t.path(), "TODO", "z", "parent: m\n");
+        let st = program_state(&load_sps(t.path()), "m");
+        for expected in ["z", "a", "y", "m"] {
+            let sps = load_sps(t.path());
+            assert_eq!(next(&st, &sps), Next::Run(expected.into()));
+            move_to_done(t.path(), expected);
+        }
+        assert_eq!(next(&st, &load_sps(t.path())), Next::Complete);
+    }
+
+    #[test]
+    fn program_finishes_a_nested_program_before_the_next_child() {
+        let t = tempfile::tempdir().unwrap();
+        let list = "kind: program\nchildren:\n  - slug: sub\n  - slug: b\n";
+        write_sp(t.path(), "TODO", "m", list);
+        write_sp(t.path(), "TODO", "b", "parent: m\n");
+        write_sp(t.path(), "TODO", "sub", "parent: m\nkind: program\n");
+        write_sp(t.path(), "TODO", "s1", "parent: sub\n");
+        let st = program_state(&load_sps(t.path()), "m");
+        let order: Vec<&str> = st.entries.iter().map(|e| e.slug.as_str()).collect();
+        assert_eq!(order, ["s1", "sub", "b", "m"]);
+    }
+
+    #[test]
+    fn program_with_every_child_done_still_closes_the_mother() {
+        let t = tempfile::tempdir().unwrap();
+        write_sp(t.path(), "TODO", "m", "kind: program\n");
+        write_sp(t.path(), "Done", "k1", "parent: m\n");
+        write_sp(t.path(), "TODO", "empty", "kind: program\n");
+        let sps = load_sps(t.path());
+        let st = program_state(&sps, "m");
+        assert_eq!(next(&st, &sps), Next::Run("m".into()));
+        assert!(is_program(&st, &sps, "m"));
+        assert!(select(&sps, &Selection::Program("empty".into()))
+            .unwrap_err()
+            .contains("no children"));
+    }
+
+    #[test]
+    fn mother_waits_on_each_child_once() {
+        let t = tempfile::tempdir().unwrap();
+        write_sp(t.path(), "TODO", "m", "kind: program\ndepends_on: [k1]\n");
+        write_sp(t.path(), "TODO", "k1", "parent: m\n");
+        let sps = load_sps(t.path());
+        let st = program_state(&sps, "m");
+        assert_eq!(views(&st, &sps)[1].waiting_on, ["k1"]);
+    }
+
+    #[test]
+    fn listed_children_without_a_file_are_reported() {
+        let t = tempfile::tempdir().unwrap();
+        let list = "kind: program\nchildren:\n  - slug: k1\n  - slug: ghost\n";
+        write_sp(t.path(), "TODO", "m", list);
+        write_sp(t.path(), "TODO", "k1", "parent: m\n");
+        let sps = load_sps(t.path());
+        let picked = select(&sps, &Selection::Program("m".into())).unwrap();
+        assert_eq!(
+            unseen_children(&sps, &picked),
+            [("m".to_string(), "ghost".to_string())]
+        );
+    }
+
     #[test]
     fn add_entries_validates_and_reopens() {
         let t = fixture();
@@ -1100,6 +1223,7 @@ mod tests {
         let picked = select(&sps, &slugs(&["a", "b"])).unwrap();
         let mut st = new_state(&sps, &picked, 4, 42);
         record_failure(&mut st, "a", "why", false).unwrap();
+        st.ordered = true;
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(load(dir.path(), "default").unwrap(), None);
         save(dir.path(), "default", &st).unwrap();

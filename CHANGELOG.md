@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Fixed
+- `kf sp-loop start --program`: children run in the order listed in the parent's `children:` (dependencies first) instead of by priority and date; a program whose children are all Done can be started to close the parent; listed children without an SP file are warned about. `kf sp-fechar --next` and its `PRÓXIMO FILHO` hint follow the same order.
 - `kf link --home` no longer installs `design-system` in `~/.claude/skills` and removes the links it left there: design skills belong to the project repo. The source stays in `core/`.
 - `kf pr-corpo --sem-review` no longer lets a rejected review through: with `--review` and a verdict other than `APROVADO` it is rc 2. The `pr-fase` skill documents the flag for `sp-loop`.
 - Story metrics are real: `kf sp-metricas` takes cost from the Claude transcripts (it was always 0.00) and shows `n/d` when there are none; every `kf sp-gates` and `kf sp-fechar` gate run is counted in `gates_tentativas` until the first green; `kf sp-tempos` without `--raiz` reads the central journals as well as the local ones; `--reflect` accepts a slug with a date. New `--reprocessar <date>` rewrites older rows. `kf usage` no longer deduplicates records in quadratic time and reads transcripts in parallel.
@@ -13,6 +14,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf guard`: `gh pr merge` checks the CI of the PR and repo named in the command (number, URL or branch, `-R/--repo`, `cd`, simple variables) instead of the current branch of the session's project, accepts `NEUTRAL` checks, and blocks when the directory cannot be resolved. `kf-guard.log` records why a command was blocked (`existing-block:<code>`), in enforce mode too. `indirect-read` ignores literal backticks and `$` in single quotes, quoted text in heredocs, comments and plain arithmetic `$((...))`.
 
 ### Changed
+- michi runs in auto unless the SP sets `modo: manual`: an SP without `modo:` counts as auto in `kf sp-estado`, `kf sp-aprovar` (gates required) and `kf sp-fechar --auto-evidencia`. A parent SP without `execucao:` is `sequencial`; nobody is asked.
 - `kf sp-fechar` no longer reruns the gates when the PR in `## Report` is merged with every check green, each gate command is a step of a pull-request workflow, and the story worktree has nothing outside the PR. In any other case the gates run as before.
 - michi goes from 12 to 5 phases: `entender`, `plano`, `fazer`, `verificar`, `ship`. The SP field `escalao` (`pequena`, `media`, `grande`; written by `kf sp-new` and `kf sp-escalao`, only goes up) decides which ones `kf fase-check` and `kf sp-fechar` require; `media` and `grande` also need an independent review. Old phase names in journals still count. Without `escalao`, `michi_modelo: simples` means `pequena` and the rest `grande`.
 - Dossier and per-phase Reflect no longer block `kf sp-journal fim`, `kf fase-check` or `kf sp-handoff`; one Reflect line is still required to close.

@@ -347,17 +347,7 @@ pub fn mother_children(sps: &[Sp], kid: &Sp) -> Vec<String> {
     else {
         return Vec::new();
     };
-    let text = std::fs::read_to_string(&mother.path)
-        .unwrap_or_default()
-        .replace("\r\n", "\n");
-    let head = match text.get(4..).and_then(|t| t.find("\n---")) {
-        Some(i) => &text[..i + 4],
-        None => &text[..],
-    };
-    rx(r"(?m)^\s+- slug:\s*(\S+)")
-        .captures_iter(head)
-        .map(|c| c[1].to_string())
-        .collect()
+    kf_sp::chaining::listed_children_of(mother)
 }
 
 pub fn next_step(slug: &str, project: &str, queue: bool) -> String {
@@ -374,10 +364,12 @@ pub fn next_step(slug: &str, project: &str, queue: bool) -> String {
     if kid.parent.is_empty() {
         return String::new();
     }
-    let siblings: Vec<&Sp> = sps
+    let order = mother_children(&sps, kid);
+    let mut siblings: Vec<&Sp> = sps
         .iter()
         .filter(|s| s.project == kid.project && s.parent == kid.parent && s.slug != slug)
         .collect();
+    siblings.sort_by_key(|s| kf_sp::chaining::child_rank(&order, &s.slug));
     let done =
         |d: &String| d == slug || siblings.iter().any(|s| &s.slug == d && s.status == "Done");
     if let Some(p) = siblings
@@ -389,7 +381,7 @@ pub fn next_step(slug: &str, project: &str, queue: bool) -> String {
             p.slug
         );
     }
-    let unseen: Vec<String> = mother_children(&sps, kid)
+    let unseen: Vec<String> = order
         .into_iter()
         .filter(|c| c != slug && !siblings.iter().any(|s| &s.slug == c))
         .collect();
@@ -739,8 +731,8 @@ pub fn auto_evidence(
     view: impl Fn(&str) -> Result<String, String>,
     checks: impl Fn(&str) -> Result<(), String>,
 ) -> Result<Vec<String>, String> {
-    if front_value(text, "modo") != "auto" {
-        return Err("--auto-evidencia só vale para SPs com modo: auto".to_string());
+    if front_value(text, "modo") == "manual" {
+        return Err("--auto-evidencia não vale para SPs com modo: manual".to_string());
     }
     let Some(url) = pr_url(text) else {
         return Err("--auto-evidencia exige o URL do PR em '## Report'".to_string());
