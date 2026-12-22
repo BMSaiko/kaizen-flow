@@ -13,12 +13,12 @@ fn expected(name: &str) -> String {
 }
 
 fn central() -> (
-    std::sync::MutexGuard<'static, ()>,
     kf_test::env_guard::SpRootGuard,
+    std::sync::MutexGuard<'static, ()>,
 ) {
     let lock = kf_test::env_guard::lock();
     let guard = kf_test::env_guard::SpRootGuard::at(&dir().join("vault"));
-    (lock, guard)
+    (guard, lock)
 }
 
 fn lines(items: &[&str]) -> Vec<String> {
