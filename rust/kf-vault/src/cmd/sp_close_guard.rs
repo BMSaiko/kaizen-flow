@@ -18,6 +18,8 @@ struct Lexer {
     word: String,
     has_word: bool,
     pending: Vec<Heredoc>,
+    piped: Vec<String>,
+    line_has_shell: bool,
 }
 
 fn is_shell(word: &str) -> bool {
@@ -60,18 +62,26 @@ impl Lexer {
         }
         let word = std::mem::take(&mut self.word);
         self.has_word = false;
-        if word.contains("sp-fechar")
-            && word.contains(char::is_whitespace)
-            && self.words.iter().any(|w| is_shell(w))
-        {
-            self.commands.extend(lex(&word));
-        }
+        self.line_has_shell |= is_shell(&word);
         self.words.push(word);
     }
 
-    fn end_command(&mut self) {
+    fn end_command(&mut self, piped_on: bool) {
         self.end_word();
         if !self.words.is_empty() {
+            self.piped.extend(
+                self.words
+                    .iter()
+                    .filter(|w| w.contains("sp-fechar") && w.contains(char::is_whitespace))
+                    .cloned(),
+            );
+            if self.words.iter().any(|w| is_shell(w)) {
+                for text in std::mem::take(&mut self.piped) {
+                    self.commands.extend(lex(&text));
+                }
+            } else if !piped_on {
+                self.piped.clear();
+            }
             self.commands.push(std::mem::take(&mut self.words));
         }
     }
@@ -141,7 +151,7 @@ impl Lexer {
                 body.push_str(line);
             }
             i += used;
-            if doc.feeds_shell || !closed {
+            if doc.feeds_shell || self.line_has_shell || !closed {
                 self.commands.extend(lex(&body));
             } else if !doc.quoted {
                 let inner: Vec<char> = body.chars().collect();
@@ -195,13 +205,20 @@ fn lex(command: &str) -> Vec<Vec<String>> {
             continue;
         }
         match c {
+            '#' if !lexer.has_word => {
+                while chars.get(i).is_some_and(|c| *c != '\n') {
+                    i += 1;
+                }
+                continue;
+            }
             '\'' | '"' => {
                 quote = Some(c);
                 lexer.has_word = true;
             }
             '\n' => {
-                lexer.end_command();
+                lexer.end_command(false);
                 i = lexer.bodies(&chars, i + 1);
+                lexer.line_has_shell = false;
                 continue;
             }
             '<' if next == Some('<') && chars.get(i + 2) == Some(&'<') => {
@@ -220,13 +237,18 @@ fn lex(command: &str) -> Vec<Vec<String>> {
                 }
             }
             '&' if next == Some('>') => lexer.end_word(),
-            ';' | '&' | '|' | '(' | ')' => lexer.end_command(),
+            '|' if next == Some('|') => {
+                lexer.end_command(false);
+                i += 1;
+            }
+            '|' => lexer.end_command(true),
+            ';' | '&' | '(' | ')' => lexer.end_command(false),
             c if c.is_whitespace() => lexer.end_word(),
             c => lexer.push(c),
         }
         i += 1;
     }
-    lexer.end_command();
+    lexer.end_command(false);
     lexer.commands
 }
 
@@ -340,6 +362,16 @@ mod tests {
             assert!(decide(command).is_some(), "{command}");
         }
         assert!(decide("cat <<'EOF'\n$(kf sp-fechar x --sem-fases y)\nEOF").is_none());
+        for command in [
+            "# don't stop\nkf sp-fechar x --sem-fases y",
+            "true # it's ok\nkf sp-fechar x --sem-fases y",
+            "kf sp-fechar x --sem-fases y # --help",
+            "echo 'kf sp-fechar x --sem-fases y' | bash",
+            "cat <<EOF | bash\nkf sp-fechar x --sem-fases y\nEOF",
+        ] {
+            assert!(decide(command).is_some(), "{command}");
+        }
+        assert!(decide("git commit -m 'kf sp-fechar x --sem-fases y'").is_none());
     }
 
     #[test]

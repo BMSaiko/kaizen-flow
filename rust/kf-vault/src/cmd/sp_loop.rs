@@ -661,9 +661,13 @@ fn start_sp(sps: &[Sp], slug: &str) {
         eprintln!("warning: {slug} not moved to Doing: no SP file in the central folder");
         return;
     };
-    let approved = fs::read_to_string(path)
-        .is_ok_and(|t| !kf_wt::gates_repo::front_value(&t, "aprovado").is_empty());
-    if !approved {
+    let pending = fs::read_to_string(path)
+        .ok()
+        .and_then(|t| kf_sp::frontmatter::parse(&t).ok())
+        .is_none_or(|fm| {
+            kf_sp::sp_approval::pending(fm.texto("date"), fm.texto("aprovado"), fm.texto("origem"))
+        });
+    if pending {
         eprintln!(
             "warning: {slug} not moved to Doing: not approved (kf sp-aprovar {slug} --verificar)"
         );

@@ -990,12 +990,32 @@ fn next_moves_an_approved_todo_sp_to_doing() {
 
 #[test]
 fn next_warns_and_leaves_an_unapproved_sp_in_todo() {
-    let e = Env::new();
-    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
-    let n = e.run(&["next"]);
-    assert_eq!(rc(&n), 0);
-    assert!(err(&n).contains("not moved to Doing"), "{}", err(&n));
-    assert!(e.central.path().join("proj/TODO/a.md").is_file());
+    for approval in ["", "aprovado: \"\"\n"] {
+        let e = Env::new();
+        let extra = format!("date: 2026-12-01\nupdated: 2026-12-01T00:00:00Z\n{approval}");
+        write_sp(e.central.path(), "TODO", "new", &extra);
+        assert_eq!(rc(&e.run(&["start", "--sps", "new"])), 0);
+        let n = e.run(&["next"]);
+        assert_eq!(rc(&n), 0);
+        assert!(err(&n).contains("not moved to Doing"), "{}", err(&n));
+        assert!(e.central.path().join("proj/TODO/new.md").is_file());
+    }
+}
+
+#[test]
+fn next_moves_sps_that_need_no_approval() {
+    for extra in ["date: 2026-11-01\n", "date: 2026-12-01\norigem: auto\n"] {
+        let e = Env::new();
+        let extra = format!("updated: 2026-12-01T00:00:00Z\n{extra}");
+        write_sp(e.central.path(), "TODO", "old", &extra);
+        assert_eq!(rc(&e.run(&["start", "--sps", "old"])), 0);
+        let n = e.run(&["next"]);
+        assert_eq!(rc(&n), 0, "{}", err(&n));
+        assert!(
+            e.central.path().join("proj/Doing/old.md").is_file(),
+            "{extra}"
+        );
+    }
 }
 
 #[test]
