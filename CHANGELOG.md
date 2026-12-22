@@ -13,6 +13,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ### Fixed
 - Closing a story stored in the central folder records its metrics: they were silently dropped because the report folder was looked up above the story file. Rows go to `reportsRoot` (data folder `kaizen.config.json`), else `reports/sp-metricas.md` in the data folder.
+- `kf 1000x corpus record --help` prints the usage instead of overwriting the baseline.
 - Docs, skills and the README no longer call a `kaizen` binary that does not exist; the README states the real context limit and drops the unproven falling cost claim.
 - The `sp-loop` and `loop-handoff` skills ship in `core/skills`: they existed only in the vault, so the session opened by `kf loop-handoff` outside it answered `Unknown command: /sp-loop` and the loop stopped.
 - `kf sp-loop start --program`: children run in the order listed in the parent's `children:` (dependencies first) instead of by priority and date; a program whose children are all Done can be started to close the parent; listed children without an SP file are warned about. `kf sp-fechar --next` and its `PRÓXIMO FILHO` hint follow the same order.
