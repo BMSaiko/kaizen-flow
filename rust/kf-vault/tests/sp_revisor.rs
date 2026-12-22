@@ -761,6 +761,7 @@ fn run_cli(e: &Env, args: &[&str]) -> (i32, String, String) {
         models: models.clone(),
         stat: &stat,
         root: Some(e.root()),
+        backend: None,
     };
     let argv: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     let (mut o, mut er) = (String::new(), String::new());
@@ -890,7 +891,79 @@ fn cli_errors_name_the_full_command() {
     let (rc, _, err) = run_cli(&e, &["--achados", "a.md"]);
     assert_eq!(rc, 2);
     assert!(
-        err.contains("kf sp-revisor --sp <SP.md> --achados a.md --esperar"),
+        err.contains("kf sp-revisor --achados a.md --sp <SP.md> --esperar"),
         "{err}"
     );
+}
+
+#[test]
+fn cli_launches_the_pane_and_returns_only_when_it_is_done() {
+    let e = Env::new();
+    let sp = e.sp();
+    let ach = e.dir.path().join("a.md");
+    let b = fake_ok();
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat: &stat,
+        root: Some(e.root()),
+        backend: Some(&b),
+    };
+    let argv: Vec<String> = [
+        "--sp",
+        sp.to_str().unwrap(),
+        "--achados",
+        ach.to_str().unwrap(),
+        "--esperar",
+        "--timeout",
+        "60",
+        "--cwd",
+        e.dir.path().to_str().unwrap(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let root = e.root();
+    let key = "revisor-proj-algo-2026-11-11";
+    let done = std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let Ok(q) = pe::find_queue(key, Some(&root)) else {
+            continue;
+        };
+        let running = pe::read_sp_of(&q, key, Some(&root))
+            .is_ok_and(|m| m.get("estado").and_then(|v| v.as_str()) == Some("a-correr"));
+        if running {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            pe::transition(
+                key,
+                "done",
+                None,
+                Some(&q),
+                Some(&root),
+                None,
+                false,
+                &vec![],
+            )
+            .unwrap();
+            return;
+        }
+    });
+    let (mut o, mut er) = (String::new(), String::new());
+    let rc = sr::execute(&argv, &ctx, &mut o, &mut er);
+    assert_eq!(rc, 0, "{o}{er}");
+    done.join().unwrap();
+    assert_eq!(b.opened.borrow().len(), 1);
+    assert!(o.contains("a-correr") && o.contains("revisor done"), "{o}");
+}
+
+#[test]
+fn suggested_command_keeps_the_original_options() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    let (rc, _, err) = run_cli(&e, &["--sp", sp, "--base", "origin/main", "--cwd", "/a b"]);
+    assert_eq!(rc, 2);
+    let want = format!(
+        "kf sp-revisor --sp {sp} --base origin/main --cwd '/a b' --achados <ficheiro> --esperar"
+    );
+    assert!(err.contains(&want), "{err}");
 }

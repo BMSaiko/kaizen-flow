@@ -482,3 +482,34 @@ fn forced_red_run_drops_the_earlier_green() {
     let after = run_gates(gates, Some(&cache));
     assert!(!after[0].cached && after[0].rc == 1);
 }
+
+#[test]
+fn untracked_files_anywhere_invalidate_a_gate_run_from_a_subdirectory() {
+    let d = kf_test::scratch("sp-gates-subdir-untracked");
+    let repo = d.join("repo");
+    let sub = repo.join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    for args in [
+        "init -q",
+        "config core.hooksPath /dev/null",
+        "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
+    ] {
+        assert!(std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args.split(' '))
+            .status()
+            .unwrap()
+            .success());
+    }
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new("true", sub.to_str().unwrap(), 30);
+    let cached = || run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached;
+    std::fs::write(sub.join("in.txt"), "1").unwrap();
+    assert!(!cached());
+    assert!(cached());
+    std::fs::write(sub.join("in.txt"), "2").unwrap();
+    assert!(!cached());
+    std::fs::write(repo.join("out.txt"), "1").unwrap();
+    assert!(!cached());
+}

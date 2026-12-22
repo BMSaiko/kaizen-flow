@@ -236,7 +236,8 @@ fn tree_state(gate: &RunGate, hasher: &mut Sha256) -> Option<()> {
     let top = PathBuf::from(String::from_utf8_lossy(&top).trim().to_string());
     hasher.update(git_out(&gate.cwd, &["rev-parse", "HEAD"]).unwrap_or_default());
     hasher.update(git_out(&gate.cwd, &["diff", "HEAD", "--binary"])?);
-    let untracked = git_out(&gate.cwd, &["ls-files", "-o", "--exclude-standard", "-z"])?;
+    let root = top.to_string_lossy();
+    let untracked = git_out(&root, &["ls-files", "-o", "--exclude-standard", "-z"])?;
     for name in untracked.split(|b| *b == 0).filter(|n| !n.is_empty()) {
         hasher.update(name);
         let rel = String::from_utf8_lossy(name).to_string();
@@ -426,13 +427,14 @@ fn save_cache(path: &Path, cache: &Map<String, Value>) {
 }
 
 fn execute_gates(gates: &[RunGate], cache_path: Option<&Path>, reuse: bool) -> Vec<Outcome> {
-    let mut cache = cache_path.map(load_cache).unwrap_or_default();
     let mut results: Vec<Outcome> = Vec::new();
     for g in gates {
         let digest = cache_path.and_then(|_| input_hash(g));
-        let key = cache_key(g);
-        if reuse && digest.is_some() && cache.get(&key).and_then(Value::as_str) == digest.as_deref()
-        {
+        let green = digest.is_some()
+            && cache_path
+                .map(load_cache)
+                .is_some_and(|c| c.get(&cache_key(g)).and_then(Value::as_str) == digest.as_deref());
+        if reuse && green {
             results.push(Outcome {
                 cmd: g.cmd.clone(),
                 rc: 0,
@@ -455,15 +457,12 @@ fn execute_gates(gates: &[RunGate], cache_path: Option<&Path>, reuse: bool) -> V
             cached: false,
             mode: g.mode,
         });
-        if let Some(d) = digest {
-            record(&mut cache, key, d, rc == 0);
+        if let Some(path) = cache_path {
+            remember(path, g, digest, rc == 0);
         }
         if rc != 0 && g.mode == Mode::Blocking {
             break;
         }
-    }
-    if let Some(path) = cache_path {
-        save_cache(path, &cache);
     }
     results
 }
