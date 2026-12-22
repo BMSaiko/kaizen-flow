@@ -27,6 +27,33 @@ pub fn plan_dirs(root: &Path) -> Vec<PathBuf> {
     dirs
 }
 
+pub fn plan_dirs_for(root: &Path, slug: &str) -> Vec<PathBuf> {
+    let mut dirs = plan_dirs(root);
+    if let Ok(Some(worktree)) = kf_wt::sb_worktree::worktree_for_slug(root, slug) {
+        for dir in plan_dirs(&worktree) {
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+    }
+    dirs
+}
+
+fn searched_roots(dirs: &[PathBuf]) -> String {
+    let mut roots: Vec<String> = dirs
+        .iter()
+        .filter_map(|d| d.ancestors().nth(3))
+        .map(|p| p.display().to_string())
+        .collect();
+    roots.sort();
+    roots.dedup();
+    if roots.is_empty() {
+        "no directory with a knowledge/projects folder".to_string()
+    } else {
+        roots.join(", ")
+    }
+}
+
 pub fn find_plan(dirs: &[PathBuf], slug: &str) -> Option<PathBuf> {
     let mut found: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
     for dir in dirs {
@@ -76,8 +103,8 @@ pub fn da_error(dirs: &[PathBuf], slug: &str) -> Option<String> {
     match find_plan(dirs, slug) {
         Some(plan) => cuts_error(&plan),
         None => Some(format!(
-            "order 1-5: no dp found for {slug} in {}; write the plan with a `## Cortes` section (phase dp) before phase da",
-            "knowledge/projects/*/plans"
+            "order 1-5: no dp found for {slug}: no _PLAN_*.md mentioning it in <root>/knowledge/projects/*/plans/{{_approved,_draft}} (searched: {}); write the plan with a `## Cortes` section (phase dp) before phase da",
+            searched_roots(dirs)
         )),
     }
 }
@@ -156,5 +183,54 @@ mod tests {
         let t = "---\nmodo: Auto\n---\nbody modo: x\n";
         assert_eq!(modo_of(t), "auto");
         assert_eq!(modo_of("no frontmatter"), "");
+    }
+}
+
+#[cfg(test)]
+mod worktree_plan_tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+    }
+
+    #[test]
+    fn finds_the_plan_in_the_sp_worktree_and_names_searched_roots() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().canonicalize().unwrap().join("vault");
+        let linked = repo.with_file_name("linked");
+        std::fs::create_dir_all(repo.join("knowledge/projects/p")).unwrap();
+        std::fs::write(repo.join("knowledge/projects/p/a.md"), "a").unwrap();
+        git(&repo, &["init", "-q"]);
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-q", "-m", "x"]);
+        git(
+            &repo,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "agent/my-sp",
+                linked.to_str().unwrap(),
+            ],
+        );
+        let plans = linked.join("knowledge/projects/p/plans/_approved");
+        std::fs::create_dir_all(&plans).unwrap();
+        std::fs::write(plans.join("_PLAN_x.md"), "my-sp").unwrap();
+
+        let dirs = plan_dirs_for(&repo, "my-sp");
+        assert_eq!(find_plan(&dirs, "my-sp"), Some(plans.join("_PLAN_x.md")));
+        let message = da_error(&dirs, "absent").unwrap();
+        assert!(message.contains("searched:"), "{message}");
+        assert!(message.contains(&repo.display().to_string()), "{message}");
     }
 }

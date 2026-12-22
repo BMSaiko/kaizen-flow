@@ -288,7 +288,7 @@ fn cuts_gate(root: &Path, slug: &str, sp: Option<&Path>) -> Result<(), String> {
     if modo != "auto" && modo != "manual" {
         return Ok(());
     }
-    let dirs = crate::plan_cuts::plan_dirs(root);
+    let dirs = crate::plan_cuts::plan_dirs_for(root, slug);
     match crate::plan_cuts::da_error(&dirs, slug) {
         Some(msg) if modo == "auto" => Err(msg),
         Some(msg) => {

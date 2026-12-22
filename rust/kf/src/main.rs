@@ -6,6 +6,30 @@ mod help;
 
 use commands::{deprecation_notice, COMMANDS};
 
+const STDIN_IDLE_LIMIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+fn read_stdin_bounded() -> Vec<u8> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 8192];
+        loop {
+            match std::io::Read::read(&mut std::io::stdin(), &mut chunk) {
+                Ok(n) if n > 0 => {
+                    if tx.send(chunk[..n].to_vec()).is_err() {
+                        break;
+                    }
+                }
+                _ => break,
+            }
+        }
+    });
+    let mut buf = Vec::new();
+    while let Ok(part) = rx.recv_timeout(STDIN_IDLE_LIMIT) {
+        buf.extend(part);
+    }
+    buf
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
@@ -89,11 +113,7 @@ fn main() -> ExitCode {
                     .join("modelos.json");
             }
             let expanded = context_estimate::expand(&args[1..], &kf_vault::root::vault_root());
-            let (out, err, rc) = kf_core::context_guard::run(&expanded, &ctx, || {
-                let mut buf = Vec::new();
-                let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
-                buf
-            });
+            let (out, err, rc) = kf_core::context_guard::run(&expanded, &ctx, read_stdin_bounded);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

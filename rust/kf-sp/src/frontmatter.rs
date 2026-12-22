@@ -92,7 +92,7 @@ fn precisa_aspas(v: &str) -> bool {
     v.contains('\'') || v.contains('"') || v.ends_with(' ')
 }
 
-/// Valor escalar sem aspas nem comentário final: citação `'...'`/`"..."` com escapes (`''`, `\"`, `\\`) ou texto simples (corta comentário ` #...` e aspas nas pontas).
+/// Valor escalar sem aspas nem comentário final: citação `'...'`/`"..."` com escapes (`''`, `\"`, `\\`) ou texto simples (corta só o comentário ` #...`).
 pub(crate) fn desasparar(bruto: &str) -> String {
     let v = strip(bruto);
     let mut chars = v.char_indices().peekable();
@@ -155,9 +155,7 @@ pub(crate) fn desasparar(bruto: &str) -> String {
                     break;
                 }
             }
-            v[..corte]
-                .trim_matches(|c| c == '\'' || c == '"')
-                .to_string()
+            v[..corte].to_string()
         }
     }
 }
@@ -337,5 +335,15 @@ mod tests {
         assert_eq!(parse_list(Some("[\"x, y\"]")), vec!["x, y"]);
         assert_eq!(parse_list(Some("['it''s', d]")), vec!["it's", "d"]);
         assert_eq!(parse_list(Some("it's")), vec!["it's"]);
+    }
+}
+
+#[cfg(test)]
+mod plain_value_tests {
+    use super::desasparar;
+
+    #[test]
+    fn plain_value_keeps_its_trailing_quote() {
+        assert_eq!(desasparar("basename \"$PWD\""), "basename \"$PWD\"");
     }
 }

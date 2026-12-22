@@ -971,3 +971,124 @@ fn check_is_quiet_while_background_work_or_a_wakeup_is_pending() {
         assert_eq!(rc(&c), 2, "{input}: {}", err(&c));
     }
 }
+
+#[test]
+fn next_moves_an_approved_todo_sp_to_doing() {
+    let e = Env::new();
+    write_sp(
+        e.central.path(),
+        "TODO",
+        "ok",
+        "updated: 2026-12-01T00:00:00Z\naprovado: 2026-12-01T00:00:00Z\n",
+    );
+    assert_eq!(rc(&e.run(&["start", "--sps", "ok"])), 0);
+    let n = e.run(&["next"]);
+    assert_eq!(rc(&n), 0, "{}", err(&n));
+    assert!(out(&n).contains("RUN ok"));
+    assert!(e.central.path().join("proj/Doing/ok.md").is_file());
+}
+
+#[test]
+fn next_warns_and_leaves_an_unapproved_sp_in_todo() {
+    for approval in ["", "aprovado: \"\"\n"] {
+        let e = Env::new();
+        let extra = format!("date: 2026-12-01\nupdated: 2026-12-01T00:00:00Z\n{approval}");
+        write_sp(e.central.path(), "TODO", "new", &extra);
+        assert_eq!(rc(&e.run(&["start", "--sps", "new"])), 0);
+        let n = e.run(&["next"]);
+        assert_eq!(rc(&n), 0);
+        assert!(err(&n).contains("not moved to Doing"), "{}", err(&n));
+        assert!(e.central.path().join("proj/TODO/new.md").is_file());
+    }
+}
+
+#[test]
+fn next_moves_sps_that_need_no_approval() {
+    for extra in ["date: 2026-11-01\n", "date: 2026-12-01\norigem: auto\n"] {
+        let e = Env::new();
+        let extra = format!("updated: 2026-12-01T00:00:00Z\n{extra}");
+        write_sp(e.central.path(), "TODO", "old", &extra);
+        assert_eq!(rc(&e.run(&["start", "--sps", "old"])), 0);
+        let n = e.run(&["next"]);
+        assert_eq!(rc(&n), 0, "{}", err(&n));
+        assert!(
+            e.central.path().join("proj/Doing/old.md").is_file(),
+            "{extra}"
+        );
+    }
+}
+
+#[test]
+fn add_accepts_the_sps_flag() {
+    let e = Env::new();
+    assert_eq!(rc(&e.run(&["start", "--sps", "a"])), 0);
+    let a = e.run(&["add", "--sps", "c"]);
+    assert_eq!(rc(&a), 0, "{}", err(&a));
+    assert!(out(&e.run(&["status"])).contains("0/2 done"));
+}
+
+#[test]
+fn stuck_loop_keeps_its_loop_state() {
+    let e = Env::new();
+    assert_eq!(
+        rc(&e.run(&["start", "--sps", "a", "--max-attempts", "1"])),
+        0
+    );
+    e.run(&["fail", "a", "--reason", "gate red"]);
+    assert!(out(&e.run(&["status"])).contains("stuck"));
+    let got = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .args(["loop-state", "get", "sp-loop"])
+        .output()
+        .unwrap();
+    assert_eq!(rc(&got), 0, "{}{}", out(&got), err(&got));
+}
+
+#[test]
+fn fase_check_says_how_to_satisfy_each_missing_phase() {
+    let dir = tempfile::tempdir().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .args(["fase-check", "--slug", "nothing-done", "--raiz"])
+        .arg(dir.path())
+        .env("KF_SP_ROOT", dir.path())
+        .output()
+        .unwrap();
+    assert_eq!(rc(&o), 1);
+    assert!(out(&o).contains("ship: close ship/pr"), "{}", out(&o));
+    assert!(out(&o).contains("verificar: close"), "{}", out(&o));
+}
+
+#[test]
+fn start_moves_the_first_sp_to_doing() {
+    let e = Env::new();
+    write_sp(
+        e.central.path(),
+        "TODO",
+        "ok",
+        "updated: 2026-12-01T00:00:00Z\n",
+    );
+    assert_eq!(rc(&e.run(&["start", "--sps", "ok"])), 0);
+    assert!(e.central.path().join("proj/Doing/ok.md").is_file());
+}
+
+#[test]
+fn close_guard_says_how_to_satisfy_each_missing_phase() {
+    let e = Env::new();
+    write_sp(e.central.path(), "Doing", "open", "");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .arg("sp-close-guard")
+        .env("KF_SP_ROOT", e.central.path())
+        .env("KF_ROOT", e.root.path())
+        .current_dir(e.root.path())
+        .stdin(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(
+        &mut child.stdin.take().unwrap(),
+        br#"{"tool_name":"Bash","tool_input":{"command":"kf sp-fechar open"}}"#,
+    )
+    .unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert!(err(&o).contains("ship: close ship/pr"), "{}", err(&o));
+}

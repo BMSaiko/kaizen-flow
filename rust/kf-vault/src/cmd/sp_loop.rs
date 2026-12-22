@@ -15,7 +15,7 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::time;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm|tick-check|wait} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...]\n  finish\n  list\n  tick-check (one line: 'active' or 'closed; tick dropped'; rc 0; rearm only on active)\n  wait --delay N (arm a wakeup marker; check stays silent until it expires)\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
+const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm|tick-check|wait} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...] | add --sps a,b\n  finish\n  list\n  tick-check (one line: 'active' or 'closed; tick dropped'; rc 0; rearm only on active)\n  wait --delay N (arm a wakeup marker; check stays silent until it expires)\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
 
 const DEFAULT_TICK_DELAY: i64 = 60;
 const DEFAULT_PI_TICK_CMD: &str = "herdr pane run \"$HERDR_PANE_ID\" \"{prompt}\"";
@@ -585,10 +585,10 @@ fn print_next(n: &Next) -> u8 {
 
 fn finish_if_settled(id: &str, state: &State, sps: &[Sp]) {
     release_claims(id, state, sps);
-    if state.phase != Phase::Running {
-        release_guard(id);
-    } else if has_guard(id) {
-        arm_guard(id);
+    match state.phase {
+        Phase::Running if has_guard(id) => arm_guard(id),
+        Phase::Running | Phase::Stuck => {}
+        _ => release_guard(id),
     }
 }
 
@@ -622,6 +622,9 @@ fn start(args: &[String]) -> Result<u8, String> {
     lp::save(&dir, &id, &state)?;
     finish_if_settled(&id, &state, &sps);
     print!("{}", lp::render_status(&state, &sps));
+    if let Next::Run(slug) = &n {
+        start_sp(&sps, slug);
+    }
     Ok(print_next(&n))
 }
 
@@ -642,12 +645,52 @@ fn next_cmd(args: &[String]) -> Result<u8, String> {
     }
     lp::save(&dir, &id, &state)?;
     finish_if_settled(&id, &state, &sps);
+    if let Next::Run(slug) = &n {
+        start_sp(&sps, slug);
+    }
     Ok(print_next(&n))
+}
+
+fn start_sp(sps: &[Sp], slug: &str) {
+    let Some(sp) = sps.iter().find(|s| s.slug == slug && s.status == "TODO") else {
+        return;
+    };
+    let central = kf_sp::sp_resolve::central_sps();
+    let Some(path) = central
+        .iter()
+        .find(|s| s.slug == sp.slug && s.project == sp.project)
+        .map(|s| &s.path)
+    else {
+        eprintln!("warning: {slug} not moved to Doing: no SP file in the central folder");
+        return;
+    };
+    let pending = fs::read_to_string(path)
+        .ok()
+        .and_then(|t| kf_sp::frontmatter::parse(&t).ok())
+        .is_none_or(|fm| {
+            kf_sp::sp_approval::pending(fm.texto("date"), fm.texto("aprovado"), fm.texto("origem"))
+        });
+    if pending {
+        eprintln!(
+            "warning: {slug} not moved to Doing: not approved (kf sp-aprovar {slug} --verificar)"
+        );
+        return;
+    }
+    let args = [slug, "--start", "--project", &sp.project].map(String::from);
+    let (output, error, rc) = kf_orq::sp_move::run(&args);
+    if rc != 0 {
+        let reason = if error.trim().is_empty() {
+            output
+        } else {
+            error
+        };
+        eprintln!("warning: {slug} not moved to Doing: {}", reason.trim());
+    }
 }
 
 fn cuts_preflight(sps: &[Sp], slug: &str) -> Option<String> {
     sps.iter().find(|s| s.slug == slug)?;
-    let dirs = kf_sp::plan_cuts::plan_dirs(&root::vault_root());
+    let dirs = kf_sp::plan_cuts::plan_dirs_for(&root::vault_root(), slug);
     kf_sp::plan_cuts::plan_error(&dirs, slug)
 }
 
@@ -755,8 +798,9 @@ fn stop_cmd(args: &[String]) -> Result<u8, String> {
 }
 
 fn add_cmd(args: &[String]) -> Result<u8, String> {
-    let pos = positionals(args);
-    let raw = pos.first().ok_or("add needs one or more slugs")?;
+    let raw = cli::valor(args, "--sps")
+        .or_else(|| positionals(args).first().cloned())
+        .ok_or("add needs one or more slugs")?;
     let slugs: Vec<String> = raw
         .split(',')
         .map(|s| s.trim().to_string())

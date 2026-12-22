@@ -61,7 +61,67 @@ pub fn gates_repo_for_sp(sp_path: &std::path::Path) -> Option<PathBuf> {
     crate::sb_worktree::worktree_for_slug(&repo, &slug)
         .ok()
         .flatten()
+        .or_else(|| matching_worktree(&repo, &slug))
         .or(Some(repo))
+}
+
+fn without_date(slug: &str) -> &str {
+    let Some(at) = slug
+        .len()
+        .checked_sub(11)
+        .filter(|&i| slug.is_char_boundary(i))
+    else {
+        return slug;
+    };
+    let dated = slug[at..].chars().enumerate().all(|(i, c)| match i {
+        0 | 5 | 8 => c == '-',
+        _ => c.is_ascii_digit(),
+    });
+    if dated {
+        &slug[..at]
+    } else {
+        slug
+    }
+}
+
+fn branch_matches(branch: &str, slug: &str) -> bool {
+    let name = without_date(branch.rsplit('/').next().unwrap_or(branch));
+    let stem = without_date(slug);
+    name == stem || (name.contains('-') && stem.ends_with(&format!("-{name}")))
+}
+
+pub fn matching_worktree(repo: &Path, slug: &str) -> Option<PathBuf> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["worktree", "list", "--porcelain"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let found: Vec<PathBuf> = text
+        .split("\n\n")
+        .skip(1)
+        .filter_map(|block| {
+            let path = block.lines().find_map(|l| l.strip_prefix("worktree "))?;
+            let branch = block
+                .lines()
+                .find_map(|l| l.strip_prefix("branch refs/heads/"))?;
+            branch_matches(branch, slug).then(|| PathBuf::from(path))
+        })
+        .collect();
+    match found.as_slice() {
+        [one] => Some(one.clone()),
+        [] => None,
+        many => {
+            eprintln!(
+                "warning: {} worktrees match {slug}; gates run in {}",
+                many.len(),
+                repo.display()
+            );
+            None
+        }
+    }
 }
 
 pub fn gate_cwd(cwd: &str, repo: &Path) -> String {
@@ -73,4 +133,18 @@ pub fn gate_cwd(cwd: &str, repo: &Path) -> String {
         return repo.to_string_lossy().into_owned();
     }
     repo.join(p).to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod worktree_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_branch_of_the_sp_matches() {
+        let slug = "improvement-backlog-kf-bugs-loop-2026-12-22";
+        assert!(branch_matches("agent/kf-bugs-loop", slug));
+        assert!(branch_matches(&format!("agent/{slug}"), slug));
+        assert!(!branch_matches("agent/other-sp", slug));
+        assert!(!branch_matches("agent/loop", slug));
+    }
 }

@@ -3,35 +3,58 @@ use std::io::{Read, Write};
 
 const WAIVERS: [&str; 2] = ["--sem-fases", "--sem-prova"];
 
-fn tokens_after_close(command: &str) -> Option<Vec<String>> {
-    let words: Vec<&str> = command.split_whitespace().collect();
-    let at = words.iter().position(|w| *w == "sp-fechar")?;
-    if at == 0 || !words[at - 1].ends_with("kf") {
-        return None;
-    }
-    Some(
-        words[at + 1..]
-            .iter()
-            .take_while(|w| !matches!(**w, "&&" | "||" | ";" | "|"))
-            .map(|w| w.trim_matches(|c| c == '"' || c == '\'').to_string())
-            .collect(),
-    )
+const COMMAND_BREAKS: [char; 7] = ['\n', ';', '&', '|', '(', ')', '`'];
+const WORD_BREAKS: [char; 9] = ['"', '\'', '\\', '$', '{', '}', '<', '>', '='];
+
+fn words(text: &str) -> Vec<&str> {
+    text.split(|c: char| {
+        c.is_whitespace() || COMMAND_BREAKS.contains(&c) || WORD_BREAKS.contains(&c)
+    })
+    .filter(|w| !w.is_empty())
+    .collect()
+}
+
+fn close_at(words: &[&str]) -> Option<usize> {
+    (1..words.len())
+        .find(|&i| words[i] == "sp-fechar" && words[i - 1].to_ascii_lowercase().ends_with("kf"))
+}
+
+fn close_invocations(command: &str) -> Vec<Vec<String>> {
+    command
+        .replace("\\\n", " ")
+        .split(COMMAND_BREAKS)
+        .filter_map(|segment| {
+            let words: Vec<&str> = segment
+                .split_whitespace()
+                .map(|w| w.trim_matches(['"', '\'', '{', '}', '$']))
+                .collect();
+            let at = close_at(&words)?;
+            Some(words[at + 1..].iter().map(|w| w.to_string()).collect())
+        })
+        .collect()
+}
+
+fn waiver_beside_close(command: &str) -> Option<&str> {
+    let words = words(command);
+    close_at(&words)?;
+    words.into_iter().find(|w| WAIVERS.contains(w))
 }
 
 pub(crate) fn decide(command: &str) -> Option<String> {
-    let args = tokens_after_close(command)?;
-    if args.iter().any(|a| a == "-h" || a == "--help") {
-        return None;
-    }
-    if let Some(w) = args
-        .iter()
-        .find(|a| WAIVERS.contains(&a.split('=').next().unwrap_or(a)))
-    {
+    if let Some(w) = waiver_beside_close(command) {
         return Some(format!(
             "sp-close-guard: {w} is a waiver only the user may grant; ask with AskUserQuestion or fill the SP"
         ));
     }
-    let missing = kf_orq::sp_close::check(&args).ok()?;
+    let invocations: Vec<Vec<String>> = close_invocations(command)
+        .into_iter()
+        .filter(|args| !args.iter().any(|a| a == "-h" || a == "--help"))
+        .collect();
+    let missing: Vec<String> = invocations
+        .iter()
+        .filter_map(|args| kf_orq::sp_close::check(args).ok())
+        .flatten()
+        .collect();
     if missing.is_empty() {
         return None;
     }
@@ -76,6 +99,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn waiver_is_blocked_anywhere_beside_a_close() {
+        for command in [
+            "echo sp-fechar; kf sp-fechar x --sem-fases y",
+            "kf sp-fechar --help; kf sp-fechar x --sem-fases y",
+            "cd /tmp\nS=x\nkf sp-fechar $S --sem-fases y &",
+            "(cd /tmp&&\"$KF\" sp-fechar x --sem-prova y)",
+            "nohup kf sp-fechar x \\\n --sem-fases=y >log 2>&1 &",
+            "kf sp-fechar $(basename x) --sem-fases y",
+            "kf sp-fechar x --msg \"a & b\" --sem-fases y",
+            "kf sp-fechar x 2>&1 --sem-fases y",
+            "git commit -m \"$(cat <<'EOF'\ndon't\nEOF\n)\"\nkf sp-fechar x --sem-fases y",
+            "echo $'it\\'s'\nkf sp-fechar x --sem-fases y",
+            "cat <<'EOF'\n  EOF\ndon't\nEOF\nkf sp-fechar x --sem-fases y",
+            "# don't stop\nkf sp-fechar x --sem-fases y",
+            "kf sp-fechar x --sem-fases y # --help",
+            "bash <(echo 'kf sp-fechar x --sem-fases y')",
+            "herdr pane run 1 'kf sp-fechar x --sem-fases y'",
+            "tmux send-keys 'kf sp-fechar x --sem-fases y' Enter",
+            "echo 'kf sp-fechar x --sem-fases y' | bash",
+        ] {
+            assert!(decide(command).is_some(), "{command}");
+        }
+        assert!(decide("grep -- --sem-fases notes.md").is_none());
+    }
+
+    #[test]
     fn ignores_other_commands() {
         assert_eq!(decide("kf sp-list"), None);
         assert_eq!(decide("echo sp-fechar"), None);
@@ -100,7 +149,7 @@ mod tests {
     #[test]
     fn stops_at_pipeline_separator() {
         assert_eq!(
-            tokens_after_close("kf sp-fechar demo && echo --sem-fases").unwrap(),
+            close_invocations("kf sp-fechar demo && echo --sem-fases")[0],
             vec!["demo"]
         );
     }
