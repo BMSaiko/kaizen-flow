@@ -658,6 +658,7 @@ fn start_sp(sps: &[Sp], slug: &str) {
         .find(|s| s.slug == sp.slug && s.project == sp.project)
         .map(|s| &s.path)
     else {
+        eprintln!("warning: {slug} not moved to Doing: no SP file in the central folder");
         return;
     };
     let approved = fs::read_to_string(path)
@@ -669,9 +670,14 @@ fn start_sp(sps: &[Sp], slug: &str) {
         return;
     }
     let args = [slug, "--start", "--project", &sp.project].map(String::from);
-    let (_, error, rc) = kf_orq::sp_move::run(&args);
+    let (output, error, rc) = kf_orq::sp_move::run(&args);
     if rc != 0 {
-        eprintln!("warning: {slug} not moved to Doing: {}", error.trim());
+        let reason = if error.trim().is_empty() {
+            output
+        } else {
+            error
+        };
+        eprintln!("warning: {slug} not moved to Doing: {}", reason.trim());
     }
 }
 

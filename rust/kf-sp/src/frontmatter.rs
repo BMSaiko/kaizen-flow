@@ -155,9 +155,7 @@ pub(crate) fn desasparar(bruto: &str) -> String {
                     break;
                 }
             }
-            v[..corte]
-                .trim_matches(|c| c == '\'' || c == '"')
-                .to_string()
+            v[..corte].to_string()
         }
     }
 }

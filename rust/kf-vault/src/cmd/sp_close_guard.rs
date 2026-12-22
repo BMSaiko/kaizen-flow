@@ -3,60 +3,246 @@ use std::io::{Read, Write};
 
 const WAIVERS: [&str; 2] = ["--sem-fases", "--sem-prova"];
 
-const SHELLS: [&str; 4] = ["sh", "bash", "zsh", "dash"];
+const SHELLS: [&str; 6] = ["sh", "bash", "zsh", "dash", "eval", "ssh"];
 
-fn heredoc_delimiter(line: &str) -> Option<String> {
-    let at = line.find("<<")?;
-    let rest = &line[at + 2..];
-    if rest.starts_with('<') {
-        return None;
-    }
-    let word = rest
-        .trim_start_matches('-')
-        .split_whitespace()
-        .next()?
-        .trim_matches(['"', '\'']);
-    let feeds_shell = line
-        .split_whitespace()
-        .any(|w| SHELLS.contains(&w.rsplit('/').next().unwrap_or(w)));
-    (!word.is_empty() && !feeds_shell).then(|| word.to_string())
+struct Heredoc {
+    delimiter: String,
+    quoted: bool,
+    feeds_shell: bool,
 }
 
-fn without_heredoc_data(command: &str) -> String {
-    let mut out = String::new();
-    let mut until: Option<String> = None;
-    for line in command.lines() {
-        match &until {
-            Some(end) if line.trim() == end => until = None,
-            Some(_) => {}
-            None => {
-                out.push_str(line);
-                out.push('\n');
-                until = heredoc_delimiter(line);
+#[derive(Default)]
+struct Lexer {
+    commands: Vec<Vec<String>>,
+    words: Vec<String>,
+    word: String,
+    has_word: bool,
+    pending: Vec<Heredoc>,
+}
+
+fn is_shell(word: &str) -> bool {
+    SHELLS.contains(&word.rsplit('/').next().unwrap_or(word))
+}
+
+fn closing_paren(chars: &[char], from: usize) -> usize {
+    let mut depth = 1;
+    let mut quote = None;
+    let mut i = from;
+    while i < chars.len() {
+        match (quote, chars[i]) {
+            (Some('\''), '\'') | (Some('"'), '"') => quote = None,
+            (Some('\''), _) => {}
+            (_, '\\') => i += 1,
+            (None, c @ ('\'' | '"')) => quote = Some(c),
+            (None, '(') => depth += 1,
+            (None, ')') => {
+                depth -= 1;
+                if depth == 0 {
+                    return i;
+                }
             }
+            _ => {}
+        }
+        i += 1;
+    }
+    chars.len()
+}
+
+impl Lexer {
+    fn push(&mut self, c: char) {
+        self.word.push(c);
+        self.has_word = true;
+    }
+
+    fn end_word(&mut self) {
+        if !self.has_word {
+            return;
+        }
+        let word = std::mem::take(&mut self.word);
+        self.has_word = false;
+        if word.contains("sp-fechar")
+            && word.contains(char::is_whitespace)
+            && self.words.iter().any(|w| is_shell(w))
+        {
+            self.commands.extend(lex(&word));
+        }
+        self.words.push(word);
+    }
+
+    fn end_command(&mut self) {
+        self.end_word();
+        if !self.words.is_empty() {
+            self.commands.push(std::mem::take(&mut self.words));
         }
     }
-    out
+
+    fn substitution(&mut self, chars: &[char], at: usize) -> Option<usize> {
+        if chars[at] == '$' && chars.get(at + 1) == Some(&'(') {
+            let end = closing_paren(chars, at + 2);
+            if chars.get(at + 2) != Some(&'(') {
+                let inner: String = chars[at + 2..end].iter().collect();
+                self.commands.extend(lex(&inner));
+            }
+            self.push('$');
+            return Some(end + 1);
+        }
+        if chars[at] == '`' {
+            let end = (at + 1..chars.len())
+                .find(|&i| chars[i] == '`')
+                .unwrap_or(chars.len());
+            let inner: String = chars[at + 1..end].iter().collect();
+            self.commands.extend(lex(&inner));
+            self.push('$');
+            return Some(end + 1);
+        }
+        None
+    }
+
+    fn heredoc(&mut self, chars: &[char], mut i: usize) -> usize {
+        while matches!(chars.get(i), Some('-' | ' ' | '\t')) {
+            i += 1;
+        }
+        let (mut delimiter, mut quoted) = (String::new(), false);
+        while let Some(&c) = chars.get(i) {
+            if c.is_whitespace() || ";&|<>()".contains(c) {
+                break;
+            }
+            if matches!(c, '\'' | '"' | '\\') {
+                quoted = true;
+            } else {
+                delimiter.push(c);
+            }
+            i += 1;
+        }
+        self.end_word();
+        let feeds_shell = self.words.iter().any(|w| is_shell(w));
+        if !delimiter.is_empty() {
+            self.pending.push(Heredoc {
+                delimiter,
+                quoted,
+                feeds_shell,
+            });
+        }
+        i
+    }
+
+    fn bodies(&mut self, chars: &[char], mut i: usize) -> usize {
+        for doc in std::mem::take(&mut self.pending) {
+            let rest: String = chars[i..].iter().collect();
+            let mut body = String::new();
+            let mut used = 0;
+            let mut closed = false;
+            for line in rest.split_inclusive('\n') {
+                used += line.chars().count();
+                if line.trim() == doc.delimiter {
+                    closed = true;
+                    break;
+                }
+                body.push_str(line);
+            }
+            i += used;
+            if doc.feeds_shell || !closed {
+                self.commands.extend(lex(&body));
+            } else if !doc.quoted {
+                let inner: Vec<char> = body.chars().collect();
+                let mut scan = Lexer::default();
+                let mut at = 0;
+                while at < inner.len() {
+                    at = scan.substitution(&inner, at).unwrap_or(at + 1);
+                }
+                self.commands.append(&mut scan.commands);
+            }
+        }
+        i
+    }
+}
+
+fn lex(command: &str) -> Vec<Vec<String>> {
+    let chars: Vec<char> = command.chars().collect();
+    let mut lexer = Lexer::default();
+    let mut quote = None;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        if quote == Some('\'') {
+            if c == '\'' {
+                quote = None;
+            } else {
+                lexer.push(c);
+            }
+            i += 1;
+            continue;
+        }
+        if c == '\\' {
+            if let Some(n) = next.filter(|n| *n != '\n') {
+                lexer.push(n);
+            }
+            i += 2;
+            continue;
+        }
+        if let Some(after) = lexer.substitution(&chars, i) {
+            i = after;
+            continue;
+        }
+        if quote == Some('"') {
+            if c == '"' {
+                quote = None;
+            } else {
+                lexer.push(c);
+            }
+            i += 1;
+            continue;
+        }
+        match c {
+            '\'' | '"' => {
+                quote = Some(c);
+                lexer.has_word = true;
+            }
+            '\n' => {
+                lexer.end_command();
+                i = lexer.bodies(&chars, i + 1);
+                continue;
+            }
+            '<' if next == Some('<') && chars.get(i + 2) == Some(&'<') => {
+                lexer.end_word();
+                i += 3;
+                continue;
+            }
+            '<' if next == Some('<') => {
+                i = lexer.heredoc(&chars, i + 2);
+                continue;
+            }
+            '>' | '<' => {
+                lexer.end_word();
+                if matches!(next, Some('&' | '|')) {
+                    i += 1;
+                }
+            }
+            '&' if next == Some('>') => lexer.end_word(),
+            ';' | '&' | '|' | '(' | ')' => lexer.end_command(),
+            c if c.is_whitespace() => lexer.end_word(),
+            c => lexer.push(c),
+        }
+        i += 1;
+    }
+    lexer.end_command();
+    lexer.commands
 }
 
 fn close_invocations(command: &str) -> Vec<Vec<String>> {
-    let joined = without_heredoc_data(command).replace("\\\n", " ");
-    joined
-        .split(['\n', ';', '&', '|', '(', ')', '`'])
-        .filter_map(|segment| {
-            let words: Vec<&str> = segment
-                .split_whitespace()
-                .map(|w| w.trim_matches(['"', '\'']))
-                .collect();
+    lex(command)
+        .into_iter()
+        .filter_map(|words| {
             let at = words.iter().enumerate().position(|(i, w)| {
-                *w == "sp-fechar"
+                w == "sp-fechar"
                     && i > 0
                     && words[i - 1]
                         .to_ascii_lowercase()
                         .trim_end_matches('}')
                         .ends_with("kf")
             })?;
-            Some(words[at + 1..].iter().map(|w| w.to_string()).collect())
+            Some(words[at + 1..].to_vec())
         })
         .collect()
 }
@@ -136,6 +322,24 @@ mod tests {
         ] {
             assert!(decide(command).is_some(), "{command}");
         }
+    }
+
+    #[test]
+    fn quoting_redirections_and_heredocs_do_not_hide_a_waiver() {
+        for command in [
+            "kf sp-fechar $(basename x) --sem-fases y",
+            "kf sp-fechar x --msg \"a & b\" --sem-fases y",
+            "kf sp-fechar x 2>&1 --sem-fases y",
+            "cat <<EOF>f\nt\nEOF\nkf sp-fechar x --sem-fases y",
+            "cat <<EOF; true\nt\nEOF\nkf sp-fechar x --sem-fases y",
+            "cat <<\\EOF\nt\nEOF\nkf sp-fechar x --sem-fases y",
+            "echo $((1<<2))\nkf sp-fechar x --sem-fases y",
+            "cat <<EOF\n$(kf sp-fechar x --sem-fases y)\nEOF",
+            "bash -c \"kf sp-fechar x --sem-fases y\"",
+        ] {
+            assert!(decide(command).is_some(), "{command}");
+        }
+        assert!(decide("cat <<'EOF'\n$(kf sp-fechar x --sem-fases y)\nEOF").is_none());
     }
 
     #[test]

@@ -1023,3 +1023,17 @@ fn stuck_loop_keeps_its_loop_state() {
         .unwrap();
     assert_eq!(rc(&got), 0, "{}{}", out(&got), err(&got));
 }
+
+#[test]
+fn fase_check_says_how_to_satisfy_each_missing_phase() {
+    let dir = tempfile::tempdir().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .args(["fase-check", "--slug", "nothing-done", "--raiz"])
+        .arg(dir.path())
+        .env("KF_SP_ROOT", dir.path())
+        .output()
+        .unwrap();
+    assert_eq!(rc(&o), 1);
+    assert!(out(&o).contains("ship: close ship/pr"), "{}", out(&o));
+    assert!(out(&o).contains("verificar: close"), "{}", out(&o));
+}

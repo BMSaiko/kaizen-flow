@@ -185,3 +185,52 @@ mod tests {
         assert_eq!(modo_of("no frontmatter"), "");
     }
 }
+
+#[cfg(test)]
+mod worktree_plan_tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+    }
+
+    #[test]
+    fn finds_the_plan_in_the_sp_worktree_and_names_searched_roots() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().canonicalize().unwrap().join("vault");
+        let linked = repo.with_file_name("linked");
+        std::fs::create_dir_all(repo.join("knowledge/projects/p")).unwrap();
+        std::fs::write(repo.join("knowledge/projects/p/a.md"), "a").unwrap();
+        git(&repo, &["init", "-q"]);
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-q", "-m", "x"]);
+        git(
+            &repo,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "agent/my-sp",
+                linked.to_str().unwrap(),
+            ],
+        );
+        let plans = linked.join("knowledge/projects/p/plans/_approved");
+        std::fs::create_dir_all(&plans).unwrap();
+        std::fs::write(plans.join("_PLAN_x.md"), "my-sp").unwrap();
+
+        let dirs = plan_dirs_for(&repo, "my-sp");
+        assert_eq!(find_plan(&dirs, "my-sp"), Some(plans.join("_PLAN_x.md")));
+        let message = da_error(&dirs, "absent").unwrap();
+        assert!(message.contains("searched:"), "{message}");
+        assert!(message.contains(&repo.display().to_string()), "{message}");
+    }
+}

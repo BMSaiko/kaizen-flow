@@ -65,8 +65,55 @@ pub fn gates_repo_for_sp(sp_path: &std::path::Path) -> Option<PathBuf> {
             std::env::current_dir()
                 .ok()
                 .and_then(|cwd| worktree_containing(&repo, &cwd))
+                .filter(|top| {
+                    let ours = branch_of(top).is_some_and(|b| branch_matches(&b, &slug));
+                    if !ours {
+                        eprintln!(
+                            "warning: {} is not the worktree of {slug}; gates run in {}",
+                            top.display(),
+                            repo.display()
+                        );
+                    }
+                    ours
+                })
         })
         .or(Some(repo))
+}
+
+fn branch_of(dir: &Path) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["rev-parse", "--abbrev-ref", "HEAD"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+fn without_date(slug: &str) -> &str {
+    let Some(at) = slug
+        .len()
+        .checked_sub(11)
+        .filter(|&i| slug.is_char_boundary(i))
+    else {
+        return slug;
+    };
+    let dated = slug[at..].chars().enumerate().all(|(i, c)| match i {
+        0 | 5 | 8 => c == '-',
+        _ => c.is_ascii_digit(),
+    });
+    if dated {
+        &slug[..at]
+    } else {
+        slug
+    }
+}
+
+fn branch_matches(branch: &str, slug: &str) -> bool {
+    let name = without_date(branch.rsplit('/').next().unwrap_or(branch));
+    let stem = without_date(slug);
+    name == stem || (name.contains('-') && stem.ends_with(&format!("-{name}")))
 }
 
 pub fn worktree_containing(repo: &Path, dir: &Path) -> Option<PathBuf> {
@@ -110,6 +157,15 @@ mod worktree_tests {
             .unwrap()
             .success();
         assert!(ok);
+    }
+
+    #[test]
+    fn only_the_branch_of_the_sp_matches() {
+        let slug = "improvement-backlog-kf-bugs-loop-2026-12-22";
+        assert!(branch_matches("agent/kf-bugs-loop", slug));
+        assert!(branch_matches(&format!("agent/{slug}"), slug));
+        assert!(!branch_matches("agent/other-sp", slug));
+        assert!(!branch_matches("agent/loop", slug));
     }
 
     #[test]
