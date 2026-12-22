@@ -490,7 +490,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         err.push_str(&msg);
         (out.clone(), err.clone(), rc)
     };
-    if !sem_review && review.get("veredicto").and_then(Value::as_str) != Some("APROVADO") {
+    if (!sem_review || a.get("review").is_some())
+        && review.get("veredicto").and_then(Value::as_str) != Some("APROVADO")
+    {
         return sai("PR recusado: review não aprovado\n".into(), 2);
     }
     if !completo {
@@ -627,6 +629,33 @@ mod tests {
         let (_, e, rc) = run(&args(&["--base", "main", "--dry-run"]));
         assert!(rc == 1 && e.contains("--sem-review"), "{e}");
         std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn no_review_flag_does_not_bypass_a_rejected_review() {
+        let d = tempfile::tempdir().unwrap();
+        let sp = d.path().join("sp.md");
+        let review = d.path().join("review.json");
+        std::fs::write(&sp, SP.replace("pr: auto", "pr: nunca")).unwrap();
+        std::fs::write(&review, r#"{"veredicto":"REPROVADO","iteracao":1}"#).unwrap();
+        let args = |v: &[&str]| {
+            v.iter()
+                .map(|x| x.to_string())
+                .chain([sp.to_string_lossy().into_owned()])
+                .collect::<Vec<_>>()
+        };
+        let r = review.to_str().unwrap();
+        let (_, e, rc) = run(&args(&[
+            "--sem-review",
+            "--review",
+            r,
+            "--base",
+            "main",
+            "--criar",
+        ]));
+        assert_eq!(rc, 2, "{e}");
+        let (_, e, rc) = run(&args(&["--sem-review", "--base", "main", "--criar"]));
+        assert_eq!(rc, 4, "{e}");
     }
 
     #[test]

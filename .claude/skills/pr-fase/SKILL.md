@@ -5,7 +5,7 @@ version: 1.1.0
 ---
 # pr-fase
 
-Só depois do ciclo `/auditar` APROVADO. Push e done: `michi/references/michi-gates.md` §Done.
+Só depois do ciclo `/auditar` APROVADO (exceção: §Sem review). Push e done: `michi/references/michi-gates.md` §Done.
 
 `kf pr-corpo <SP.md> --review <estado.json> [--auditoria <relatorio kf auditar>] [--repo R] [--titulo T] [--base B] [--pacote <sp/proofs/slug>] [--url-base U] [--criar] [--dry-run]`
 
@@ -24,6 +24,10 @@ Antes de `gh pr create`, corre `kf privacy-audit .`; hits = rc 1, PR não criado
 Outros rc: 2 review não aprovado; 5 corpo sem «feito» ou sem «prova»; 6 base ambígua.
 
 A «Prova» inclui os paths `proofs/...` citados no SP, os comandos das `gates:` e o veredicto do review. Base: `--base` manda; senão a única entre `origin/main|master|dev`; mais de uma = rc 6, perguntar ao user. O corpo é limpo de linhas `Co-Authored-By`/`Generated with` (regra em AGENTS.md).
+
+## Sem review
+
+Só no `sp-loop` e só quando o review não foi feito: não bloquear o SP; usar `kf pr-corpo <SP.md> --sem-review` em vez de `--review`, que escreve «Review real: não feito» na Prova, e continuar o ciclo. Review feito e não aprovado não conta: rc 2, mesmo com `--sem-review`.
 
 ## Provas visuais
 

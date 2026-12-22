@@ -23,6 +23,7 @@ const PASTAS_HOME: [(&str, &str); 3] = [
     ("skills", ".claude/skills"),
     ("hooks", ".claude/hooks"),
 ];
+const PROJECT_ONLY_SKILLS: [&str; 1] = ["design-system"];
 const IGNORAR: [&str; 5] = [
     "__pycache__",
     ".hypothesis",
@@ -136,6 +137,12 @@ pub(crate) fn plano_em(core: &Path, pastas: &[(&str, &str)], extras: bool) -> Ve
     itens
 }
 
+fn project_only(rel: &str) -> bool {
+    rel.strip_prefix(".claude/skills/")
+        .and_then(|r| r.split('/').next())
+        .is_some_and(|name| PROJECT_ONLY_SKILLS.contains(&name))
+}
+
 fn json_map(p: &Path) -> BTreeMap<String, String> {
     let Ok(t) = fs::read_to_string(p) else {
         return BTreeMap::new();
@@ -240,11 +247,11 @@ fn contexto(core: &Path, vault: &Path, a: &Alvo) -> (Value, BTreeMap<String, Str
     } else {
         vault.to_path_buf()
     };
-    (
-        kf_ligados::config(&cfg_dir),
-        conhecidos,
-        plano_em(core, &a.pastas, a.extras),
-    )
+    let mut itens = plano_em(core, &a.pastas, a.extras);
+    if a.home {
+        itens.retain(|i| !project_only(&i.rel));
+    }
+    (kf_ligados::config(&cfg_dir), conhecidos, itens)
 }
 
 fn clone_kf(t: &Path) -> bool {
@@ -302,7 +309,7 @@ fn orphans(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
             });
             if alvo.is_ok_and(|a| a.starts_with(&core))
                 && !itens.iter().any(|i| i.rel == rel)
-                && !f.exists()
+                && (!f.exists() || (a.home && project_only(&rel)))
                 && !out.contains(&rel)
             {
                 out.push(rel);
@@ -659,6 +666,38 @@ mod characterization_tests {
         assert!(state_in(&core, &home, &alvo).is_empty());
         let again = aplicar_em(&core, &home, &alvo).unwrap();
         assert!(again.alterados.is_empty());
+    }
+
+    #[test]
+    fn home_mode_leaves_out_project_only_skills_and_removes_old_links() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        let rel = ".claude/skills/design-system/SKILL.md";
+        let source = core.join("skills/design-system/SKILL.md");
+        put(&source, "ds\n");
+        let home = t.path().join("home");
+        let alvo = Alvo::home(t.path().join("data/kaizen-flow/link.json"));
+        aplicar_em(&core, &home, &alvo).unwrap();
+        assert!(!home.join(rel).exists());
+        assert!(is_link(&home.join(".claude/skills/michi/SKILL.md")));
+        assert!(state_in(&core, &home, &alvo).is_empty());
+
+        fs::create_dir_all(home.join(rel).parent().unwrap()).unwrap();
+        ligar_fs(&fs::canonicalize(&source).unwrap(), &home.join(rel)).unwrap();
+        assert_eq!(
+            state_in(&core, &home, &alvo),
+            vec![(rel.to_string(), "orfao")]
+        );
+        aplicar_em(&core, &home, &alvo).unwrap();
+        assert!(!is_link(&home.join(rel)));
+        assert!(source.is_file());
+
+        put(&home.join(rel), "mine\n");
+        aplicar_em(&core, &home, &alvo).unwrap();
+        assert_eq!(fs::read_to_string(home.join(rel)).unwrap(), "mine\n");
+
+        aplicar(&core, &vault).unwrap();
+        assert!(is_link(&vault.join(rel)));
     }
 
     #[test]
