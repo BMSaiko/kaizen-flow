@@ -1,5 +1,6 @@
 use kf_orq::pane_backend::*;
 use kf_orq::pane_background::Background;
+use proptest::prelude::*;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -408,4 +409,25 @@ fn background_dead_after_boot_record() {
     let b2 = Background::new(Some(dir.clone())).with_boot(None);
     assert_eq!(b2.state(&pid.to_string()).unwrap(), "alive");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+proptest! {
+    #[test]
+    fn herdr_send_passes_any_text_as_one_argument(
+        text in any::<String>(),
+        id in prop_oneof![Just("p1"), Just("p2"), Just("zz")],
+    ) {
+        let f = Fake::new(&[("herdr pane list", 0, HERDR_PANES, "")]);
+        let b = Herdr::new(f.clone(), 2, true);
+        let known = id != "zz";
+        prop_assert_eq!(b.send(id, &text).unwrap(), known);
+        let calls: Vec<Vec<String>> = f.calls.borrow().iter().map(|(a, _)| a.clone()).collect();
+        if known {
+            prop_assert_eq!(&calls[1], &vec!["herdr", "pane", "send-text", id, text.as_str()]);
+            prop_assert_eq!(&calls[2], &vec!["herdr", "pane", "send-keys", id, "Enter"]);
+            prop_assert_eq!(calls.len(), 3);
+        } else {
+            prop_assert_eq!(calls.len(), 1);
+        }
+    }
 }

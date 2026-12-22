@@ -729,6 +729,7 @@ dependencies = [
  "kf-sp",
  "kf-test",
  "kf-wt",
+ "proptest",
  "regex",
  "serde_json",
  "tempfile",
