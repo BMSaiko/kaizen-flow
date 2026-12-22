@@ -164,14 +164,95 @@ fn git(repo: &str, args: &[&str], check: bool) -> Result<proc::Saida, Falha> {
     Ok(p)
 }
 
+fn cargo_manifest(repo: &str) -> Option<&'static str> {
+    if Path::new(repo).join("package.json").is_file() {
+        return None;
+    }
+    ["rust/Cargo.toml", "Cargo.toml"]
+        .into_iter()
+        .find(|m| Path::new(repo).join(m).is_file())
+}
+
+fn cargo_version(manifest: &str) -> Option<String> {
+    let mut in_section = false;
+    for line in manifest.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_section = line == "[workspace.package]" || line == "[package]";
+        } else if in_section {
+            if let Some((key, value)) = line.split_once('=') {
+                if key.trim() == "version" {
+                    return Some(value.trim().trim_matches('"').to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
 fn versao_atual(repo: &str) -> Result<String, Falha> {
-    let t =
-        std::fs::read_to_string(Path::new(repo).join("package.json")).map_err(|e| e.to_string())?;
+    let manifest = cargo_manifest(repo);
+    let t = std::fs::read_to_string(Path::new(repo).join(manifest.unwrap_or("package.json")))
+        .map_err(|e| e.to_string())?;
+    if let Some(m) = manifest {
+        return cargo_version(&t).ok_or_else(|| Falha::Erro(format!("no version in {m}")));
+    }
     let v: serde_json::Value = serde_json::from_str(&t).map_err(|e| e.to_string())?;
     v.get("version")
         .and_then(|x| x.as_str())
         .map(String::from)
         .ok_or_else(|| Falha::Erro("'version'".into()))
+}
+
+fn replace_in_file(path: &Path, old: &str, new: &str) -> Result<bool, Falha> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    if !text.contains(old) {
+        return Ok(false);
+    }
+    std::fs::write(path, text.replace(old, new)).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+fn bump_version(repo: &str, old: &str, new: &str) -> Result<Vec<String>, Falha> {
+    let root = Path::new(repo);
+    let from = format!("version = \"{old}\"");
+    let to = format!("version = \"{new}\"");
+    let Some(manifest) = cargo_manifest(repo) else {
+        let pkg = root.join("package.json");
+        let text = std::fs::read_to_string(&pkg).map_err(|e| e.to_string())?;
+        let bumped = text.replacen(
+            &format!("\"version\": \"{old}\""),
+            &format!("\"version\": \"{new}\""),
+            1,
+        );
+        std::fs::write(&pkg, bumped).map_err(|e| e.to_string())?;
+        return Ok(vec!["package.json".into()]);
+    };
+    replace_in_file(&root.join(manifest), &from, &to)?;
+    let mut changed = vec![manifest.to_string()];
+    let listed = git(repo, &["ls-files", "--", "*/Cargo.toml"], true)?.stdout;
+    for member in listed.lines().filter(|m| *m != manifest) {
+        let path_dep_from = format!("{from}, path");
+        if replace_in_file(&root.join(member), &path_dep_from, &format!("{to}, path"))? {
+            changed.push(member.to_string());
+        }
+    }
+    let lock = manifest.replace("Cargo.toml", "Cargo.lock");
+    if root.join(&lock).is_file() {
+        let update = [
+            "cargo",
+            "update",
+            "--workspace",
+            "--offline",
+            "--manifest-path",
+            manifest,
+        ];
+        let p = run(&update, Some(repo), T_GATE)?;
+        if p.rc != 0 {
+            return Err(Falha::Erro(format!("cargo update: {}", p.stderr.trim())));
+        }
+        changed.push(lock);
+    }
+    Ok(changed)
 }
 
 fn ultima_tag(repo: &str) -> Result<String, Falha> {
@@ -410,17 +491,7 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
         }
     };
     git(repo, &["switch", "-c", &ramo], true)?;
-    let pkg = Path::new(repo).join("package.json");
-    let t = std::fs::read_to_string(&pkg).map_err(|e| e.to_string())?;
-    std::fs::write(
-        &pkg,
-        t.replacen(
-            &format!("\"version\": \"{atual}\""),
-            &format!("\"version\": \"{nova}\""),
-            1,
-        ),
-    )
-    .map_err(|e| e.to_string())?;
+    let changed = bump_version(repo, &atual, &nova)?;
     std::fs::write(&cl_path, cl).map_err(|e| e.to_string())?;
     let gates: Vec<String> = if a.gate.is_empty() {
         GATES.iter().map(|s| s.to_string()).collect()
@@ -434,7 +505,9 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
         ));
         return Ok(1);
     }
-    git(repo, &["add", "package.json", "CHANGELOG.md"], true)?;
+    let mut add = vec!["add", "CHANGELOG.md"];
+    add.extend(changed.iter().map(String::as_str));
+    git(repo, &add, true)?;
     git(
         repo,
         &["commit", "-q", "-m", &format!("chore: release v{nova}")],
@@ -528,8 +601,12 @@ fn cmd_publish(a: &Args, out: &mut String) -> Result<i32, Falha> {
         &["push", "origin", &format!("refs/tags/{tag}")],
         true,
     )?;
+    let workflow = match cargo_manifest(&a.repo) {
+        Some(_) => "`release.yml`",
+        None => "`publish.yml` (provenance)",
+    };
     out.push_str(&format!(
-        "tag {tag} empurrada; o publish segue pelo workflow `publish.yml` (provenance)\n"
+        "tag {tag} empurrada; o publish segue pelo workflow {workflow}\n"
     ));
     Ok(0)
 }
