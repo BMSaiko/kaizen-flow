@@ -14,6 +14,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `reflect` turns a gap into a test or gate first; a prose rule is the last resort and states when to remove it.
 
 ### Fixed
+- Story costs ignore single-word slugs: a row such as `design` claimed every message that used the word, so `kf sp-metricas --reprocessar` wrote large invented costs.
 - Closing a story stored in the central folder records its metrics: they were silently dropped because the report folder was looked up above the story file. Rows go to `reportsRoot` (data folder `kaizen.config.json`), else `reports/sp-metricas.md` in the data folder.
 - `kf 1000x corpus record --help` prints the usage instead of overwriting the baseline.
 - Docs, skills and the README no longer call a `kaizen` binary that does not exist; the README states the real context limit and drops the unproven falling cost claim.
