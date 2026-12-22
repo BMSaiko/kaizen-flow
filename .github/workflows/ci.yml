@@ -27,7 +27,7 @@ jobs:
           workspaces: rust
       - name: kf (binário Rust, usado pelo dispatcher e pelos gates)
         run: cargo build --release --manifest-path rust/Cargo.toml
-      - name: Smoke e2e (kf init, doctor e privacy-audit)
+      - name: Smoke e2e (kf init, doctor, privacy-audit e demo)
         shell: bash
         run: |
           set -euo pipefail
@@ -36,6 +36,7 @@ jobs:
           cd "$work" && git init -q
           "$kf" init
           "$kf" privacy-audit .
+          "$kf" demo
   quality:
     # único gate de qualidade (check obrigatório do main): lint, ratchet, strict, testes+cobertura, protegidos, cobertura do diff
     runs-on: ubuntu-latest

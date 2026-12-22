@@ -29,17 +29,20 @@ Neutral tools and `kf` commands that any agent or human can call. Single Rust bi
 
 ## Quickstart
 
-Requirements: Rust (stable).
+Requirements: Linux x86_64, `git` and `curl`; `~/.local/bin` on your `PATH`.
 
 ```sh
-git clone https://github.com/BMSaiko/kaizen-flow && cd kaizen-flow && cargo install --path rust/kf
+base=https://github.com/BMSaiko/kaizen-flow/releases/latest/download
+bin=kf-x86_64-unknown-linux-gnu
+curl -fsSL -O "$base/$bin" -O "$base/$bin.sha256"
+sha256sum -c "$bin.sha256" && install -Dm755 "$bin" ~/.local/bin/kf
 cd your-project
 kf init                                                                 # create the SP, DR and DP folders
 kf sp-new --project _default --slug login --priority P2   # write a story
-kaizen usage --days 30                                                  # what it cost
+kf usage --days 30                                                  # what it cost
 ```
 
-Want to see the cycle first? `kaizen demo` runs it end to end in a throwaway folder (init, write an SP, gates, Done, report); `--keep` leaves the folder. Recording: [`docs/assets/demo.cast`](docs/assets/demo.cast) (play with `asciinema play`).
+Want to see the cycle first? `kf demo` runs it end to end in a throwaway folder (init, write an SP, gates, Done, report); `--keep` leaves the folder. Recording: [`docs/assets/demo.cast`](docs/assets/demo.cast) (play with `asciinema play`).
 
 More detail in [Install](#install) and the [documentation](#documentation).
 
@@ -84,7 +87,7 @@ Why the workflow behaves this way:
 3. **TDD-shaped plan and gates.** "Done" is a test or visible proof, not the agent's opinion, so there is less rework and fewer "are you sure?" turns.
 4. **Fresh-context handoff.** Progress is saved in the SP, then the session restarts clean. State lives in a file, not in a growing transcript.
 5. **Reflect every cycle.** Each cycle trims the skills and rules that cost tokens without paying back (one pass cut a skill by 3.2 KB and disabled 10 unused skills), so cost per SP falls over time (see the numbers above).
-6. **Measured, not guessed.** `kaizen usage` shows cost per SP, per day and per 5 h window, so a regression shows up in numbers.
+6. **Measured, not guessed.** `kf usage` shows cost per SP, per day and per 5 h window, so a regression shows up in numbers.
 
 ### Why the 100K context guardrail matters
 
@@ -98,14 +101,17 @@ Why the workflow behaves this way:
 
 The warning leaves 15K tokens of room to finish the step cleanly (never less than 80% of the limit). Raise or lower the limit with `CLAUDE_CONTEXT_LIMIT` to fit your model and budget. The guard also reads Codex rollouts (`event_msg` / `token_count`). Without the hook wired, hand off by hand.
 
-Caveat: this is one user's data with no controlled baseline (same tasks without the workflow), so read it as evidence of where tokens go, not as a benchmark. Run `kaizen usage` on your own project to check.
+Caveat: this is one user's data with no controlled baseline (same tasks without the workflow), so read it as evidence of where tokens go, not as a benchmark. Run `kf usage` on your own project to check.
 
 ## Install
 
-Requirements: Rust (stable).
+Requirements: Linux x86_64, `git` and `curl`. The binary comes from the [latest GitHub release](https://github.com/BMSaiko/kaizen-flow/releases/latest); `kf self-update` replaces it with the newest one.
 
 ```sh
-git clone <this repo> && cd kaizen-flow && cargo install --path rust/kf
+base=https://github.com/BMSaiko/kaizen-flow/releases/latest/download
+bin=kf-x86_64-unknown-linux-gnu
+curl -fsSL -O "$base/$bin" -O "$base/$bin.sha256"
+sha256sum -c "$bin.sha256" && install -Dm755 "$bin" ~/.local/bin/kf
 cd your-project
 kf init         # creates the SP, DR and DP folders
 kf doctor       # exits non-zero if something is missing
