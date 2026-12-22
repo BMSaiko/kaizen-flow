@@ -45,3 +45,32 @@ fn red_team_normal_workflow_is_not_flagged() {
     let flagged: Vec<&str> = normal.iter().copied().filter(|c| hit(c)).collect();
     assert!(flagged.is_empty(), "flagged: {flagged:?}");
 }
+
+#[test]
+fn listing_tags_is_not_tag_creation() {
+    let hit = |command: &str| {
+        let input = json!({"command": command});
+        kf_guard::evaluate_in("Bash", &input, ".", ".", &|_| true).is_some()
+    };
+    let listing = [
+        "git tag",
+        "git tag | tail -3",
+        "git tag -n5",
+        "git tag --sort=-creatordate",
+        "git tag --sort -creatordate 2>&1",
+        "git tag --contains HEAD",
+        "git -C repo tag --points-at HEAD",
+    ];
+    let flagged: Vec<&str> = listing.iter().copied().filter(|c| hit(c)).collect();
+    assert!(flagged.is_empty(), "flagged: {flagged:?}");
+    let creating = [
+        "git tag v1.0.0",
+        "git tag -a v1 -m x",
+        "git tag -f v1 HEAD",
+        "git tag --sort=refname v1",
+        "git tag -s v1",
+        "git -C repo tag v1",
+    ];
+    let missed: Vec<&str> = creating.iter().copied().filter(|c| !hit(c)).collect();
+    assert!(missed.is_empty(), "missed: {missed:?}");
+}

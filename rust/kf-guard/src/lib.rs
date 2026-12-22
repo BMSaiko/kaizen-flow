@@ -421,20 +421,34 @@ fn git(s: &[String]) -> Option<Block> {
             "push forçado/de tags é proibido (tag só por `kf release publish --confirmo`)",
         );
     }
-    if sub == "tag"
-        && !s.iter().any(|a| {
-            matches!(
-                a.as_str(),
-                "-l" | "--list" | "-d" | "--delete" | "-v" | "--verify"
-            )
-        })
-    {
+    if sub == "tag" && creates_tag(s) {
         return block(
             "tag",
             "criar tag é decisão humana (`kf release publish --confirmo`)",
         );
     }
     None
+}
+
+fn creates_tag(s: &[String]) -> bool {
+    let mut args = s.iter().skip_while(|a| *a != "tag").skip(1);
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "-l" | "--list" | "-d" | "--delete" | "-v" | "--verify" | "--contains"
+            | "--no-contains" | "--points-at" | "--merged" | "--no-merged" => return false,
+            "--sort" | "--format" => {
+                args.next();
+            }
+            ">" | ">>" | "<" | "2>" => {
+                args.next();
+            }
+            flag if flag.starts_with("-n") => return false,
+            flag if flag.starts_with('-') => {}
+            redirect if redirect.contains('>') => {}
+            _ => return true,
+        }
+    }
+    false
 }
 
 fn gh(s: &[String], target: Option<CiTarget>, ci: &dyn Fn(&CiTarget) -> bool) -> Option<Block> {
