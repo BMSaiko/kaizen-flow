@@ -800,7 +800,10 @@ pub fn create_program_with(
     mother.modo = base.modo.clone();
     mother.central = base.central.clone();
     mother.auth = base.auth.clone();
-    mother.extra = vec!["kind: program".into(), "children:".into()];
+    mother.extra = base.extra.clone();
+    mother
+        .extra
+        .extend(["kind: program".into(), "children:".into()]);
     for (name, deps) in children {
         mother.extra.extend([
             format!("  - slug: {name}"),
@@ -900,6 +903,8 @@ struct Cli {
     docs_repo: Option<String>,
     sem_aviso_janela: bool,
     passos: Option<usize>,
+    replaces: Option<String>,
+    force_reason: Option<String>,
 }
 
 fn split(v: Option<&str>) -> Vec<String> {
@@ -1017,6 +1022,16 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
             "--parent" => c.parent = Some(v),
             "--root" => c.root = Some(v),
             "--date" => c.date = Some(v),
+            "--substitui" => c.replaces = Some(v),
+            "--forcar" => {
+                if v.trim().is_empty() || multiline(&v) {
+                    return Err((
+                        "kf sp-new: --forcar exige um motivo numa só linha\n".into(),
+                        1,
+                    ));
+                }
+                c.force_reason = Some(v.trim().to_string());
+            }
             other => return Err((format!("kf sp-new: argumento desconhecido {other}\n"), 2)),
         }
         i += 2;
@@ -1177,6 +1192,30 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         err.push_str(&format!("erro: {e}\n"));
         (String::new(), err, 1)
     };
+    let full_replaces = c.replaces.as_deref().map(fs);
+    let names: Option<Vec<&str>> = c
+        .replaces
+        .as_deref()
+        .zip(full_replaces.as_deref())
+        .map(|(raw, full)| vec![raw, full]);
+    let parent = c.parent.as_deref().map(fs);
+    let force_line = c
+        .force_reason
+        .as_deref()
+        .map(|r| format!("limit_override: {}", crate::frontmatter::yaml_citar(r)));
+    let replaced = match crate::todo_limit::admit(
+        &c.project,
+        parent.as_deref().filter(|_| c.program.is_none()),
+        names.as_deref(),
+        c.force_reason.is_some(),
+    ) {
+        Ok(r) => r,
+        Err(e) => return fail(err, e),
+    };
+    let retire = |by: &str| match &replaced {
+        Some(r) => crate::todo_limit::retire(r, by, &today.format("%Y-%m-%d").to_string()),
+        None => Ok(()),
+    };
     if let Some(prog) = &c.program {
         let Some(ch) = &c.children else {
             return fail(err, "--program exige --children".into());
@@ -1196,8 +1235,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         base.gates = c.gates.clone();
         base.decisoes = c.decisoes.clone();
         base.michi = c.michi.clone();
+        base.extra = force_line.into_iter().collect();
         return match create_program(&base, &children, &niveis) {
             Ok(paths) => {
+                if let Err(e) = retire(&base.slug) {
+                    return fail(err, e);
+                }
                 if c.modo != "auto" {
                     err.push_str("aviso: programa em modo: manual; o SP avança a cada pergunta/commit. Para uma fila sem paragens: --modo auto --commit auto\n");
                 }
@@ -1210,7 +1253,6 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let Some(slug) = c.slug.as_deref().map(fs) else {
         return fail(err, "indicar --slug (ou --program com --children)".into());
     };
-    let parent = c.parent.as_deref().map(fs);
     let deps: Vec<String> = c.depends_on.iter().map(|d| fs(d)).collect();
     let atras = git_out(&repo, &["rev-list", "--count", "HEAD..master"])
         .and_then(|s| s.trim().parse::<i64>().ok())
@@ -1249,6 +1291,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     n.escalao = escalao;
     n.ui = c.ui;
     n.origem = c.origem.clone();
+    n.extra = force_line.into_iter().collect();
     n.docs = c.docs;
     n.docs_repo = c.docs_repo.clone().map(PathBuf::from);
     if n.docs {
@@ -1258,6 +1301,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(p) => p,
         Err(e) => return fail(err, e),
     };
+    if let Err(e) = retire(&slug) {
+        return fail(err, e);
+    }
     if let Some(p) = &parent {
         if let Err(e) = link_parent(&root, &c.project, p, &slug, &deps) {
             return fail(err, e);
