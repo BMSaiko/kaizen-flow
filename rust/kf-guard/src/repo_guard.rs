@@ -217,6 +217,17 @@ fn norm_base(p: &str) -> String {
     s.trim_end_matches('/').to_string()
 }
 
+fn expand_home(p: &str) -> String {
+    let rest = ["~", "$HOME", "${HOME}"]
+        .iter()
+        .find_map(|prefix| p.strip_prefix(prefix))
+        .filter(|rest| rest.is_empty() || rest.starts_with('/'));
+    match rest {
+        Some(rest) if !home().is_empty() => format!("{}{rest}", home()),
+        _ => p.to_string(),
+    }
+}
+
 fn resolve(base: &str, p: &str) -> String {
     let joined = if p.starts_with('/') || (p.len() > 1 && p.as_bytes()[1] == b':') {
         p.to_string()
@@ -264,9 +275,7 @@ fn find_guarded(command: &str, cwd: &str) -> Vec<GitHit> {
         let rest = &cmd.toks[p.off..];
         if p.name == "cd" || p.name == "set-location" {
             if let Some(t) = rest.iter().find(|t| !t.starts_with('-')) {
-                if !t.starts_with('~') {
-                    base = resolve(&base, &win_drive(t));
-                }
+                base = resolve(&base, &expand_home(&win_drive(t)));
             }
             continue;
         }
@@ -277,7 +286,7 @@ fn find_guarded(command: &str, cwd: &str) -> Vec<GitHit> {
         let mut i = 0;
         while i < rest.len() && rest[i].starts_with('-') {
             if rest[i] == "-C" && i + 1 < rest.len() {
-                dir = resolve(&dir, &win_drive(&rest[i + 1]));
+                dir = resolve(&dir, &expand_home(&win_drive(&rest[i + 1])));
                 i += 2;
             } else if rest[i] == "-c" && i + 1 < rest.len() {
                 i += 2;

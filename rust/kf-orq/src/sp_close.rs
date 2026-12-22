@@ -178,7 +178,10 @@ pub fn changed_paths(cwd: &Path) -> Vec<String> {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if name.starts_with("COMMIT_") || SECRETS.iter().any(|s| name.contains(s)) {
+        if name.starts_with("COMMIT_")
+            || name.starts_with("_PLAN_")
+            || SECRETS.iter().any(|s| name.contains(s))
+        {
             continue;
         }
         paths.push(p);
@@ -1226,5 +1229,30 @@ mod ship_tests {
         assert_eq!(ship_blocker(&old, "kaizenflow", ok), None);
         let prog = t.replace("date:", "kind: program\ndate:");
         assert_eq!(ship_blocker(&prog, "kaizenflow", ok), None);
+    }
+}
+
+#[cfg(test)]
+mod changed_paths_tests {
+    use super::*;
+
+    #[test]
+    fn plans_and_commit_files_are_never_listed() {
+        let dir = std::env::temp_dir().join(format!("kf-changed-paths-{}", std::process::id()));
+        let plans = dir.join("plans/_draft");
+        std::fs::create_dir_all(&plans).unwrap();
+        assert!(Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["init", "-q"])
+            .status()
+            .unwrap()
+            .success());
+        std::fs::write(plans.join("_PLAN_x.md"), "a").unwrap();
+        std::fs::write(dir.join("COMMIT_x.md"), "a").unwrap();
+        std::fs::write(dir.join("notes.md"), "a").unwrap();
+        let found = changed_paths(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found, vec!["notes.md".to_string()]);
     }
 }
