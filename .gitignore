@@ -12,3 +12,4 @@ errors.jsonl
 errors.jsonl.*
 .sp-gates-cache.json
 .baseline*
+knowledge/projects/*/handoffs/
