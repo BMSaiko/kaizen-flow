@@ -52,6 +52,14 @@ The backend is detected from the environment and `--backend` overrides it: `herd
 
 The SessionStart hook (`kf handoff-resume`, module `kf-vault::cmd::handoff_resume`) reads the hook JSON on stdin and injects a note pointing the new session at the pending handoff. It ignores `*-pendentes.md` (written at the end of a session) and handoffs older than 12 hours, never deletes anything, and always exits 0 so it cannot break the start of a session.
 
+## Wiring any harness
+
+Measure with whatever the harness exposes, then hand off when the class is `limite`:
+
+- token count available: `kf context-guard --tokens N --limite L`, or pipe `{"tokens": N}` into `kf context-guard --stdin-json`;
+- nothing available: `kf context-guard --estimar --slug <slug>` (rough, marked `estimado`);
+- before a compaction: `kf handoff --precompact [--slug <slug>]`, by hand or from any hook or script. It reads no stdin and writes the same handoff either way.
+
 ## Codex
 
 Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses herdr when present and otherwise copies the resume prompt. Wire `kf context-guard` as a hook in the Codex `config.toml` (syntax to verify on your version); Test it by hand with `--transcript <rollout.jsonl>`.
