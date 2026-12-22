@@ -533,7 +533,38 @@ fn split_cmd(cmd: &str) -> Vec<String> {
     }
 }
 
+fn check_matrix(path: &str) -> (String, String, i32) {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) => return (String::new(), format!("{path}: {e}\n"), 2),
+    };
+    let mut rows = 0;
+    let mut bad = String::new();
+    for line in text.lines().filter(|l| l.starts_with('|')) {
+        let cells: Vec<&str> = line.trim_matches('|').split('|').map(str::trim).collect();
+        if cells.len() < 4 || !["ok", "parcial", "falta"].contains(&cells[2]) {
+            continue;
+        }
+        rows += 1;
+        if cells[2] == "falta" && cells[3].to_lowercase().contains("hook") {
+            bad.push_str(&format!("{}: falta por hooks\n", cells[0]));
+        }
+    }
+    if rows == 0 {
+        return (String::new(), format!("{path}: sem matriz\n"), 2);
+    }
+    if bad.is_empty() {
+        return (format!("matriz OK: {rows} fluxos\n"), String::new(), 0);
+    }
+    (bad, String::new(), 1)
+}
+
 pub fn run_cli(args: &[String]) -> (String, String, i32) {
+    if let [flag, path] = args {
+        if flag == "--matrix" {
+            return check_matrix(path);
+        }
+    }
     let mut py_cmd = None;
     let mut rs_cmd = None;
     let mut golden_mode = false;

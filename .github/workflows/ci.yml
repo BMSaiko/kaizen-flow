@@ -89,6 +89,7 @@ jobs:
           KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
       - run: cargo clippy --manifest-path rust/Cargo.toml -- -D warnings
       - run: cargo fmt --manifest-path rust/Cargo.toml -- --check
+      - run: cargo run -q --manifest-path rust/Cargo.toml -p kf -- neutralidade
       - run: cargo build --manifest-path rust/Cargo.toml
   prove-1000x:
     name: 1000x

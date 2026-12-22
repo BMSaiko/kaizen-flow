@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Added
+- `kf neutralidade`: fails when the core names a harness or model outside the adapter files listed in `neutrality.json`; older mentions are frozen in a per-file baseline that may not grow. Runs in the CI `rust` job.
+- `kf parity --matrix`: fails when a flow in `docs/pi-paridade.md` is missing because of hooks.
+- Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
