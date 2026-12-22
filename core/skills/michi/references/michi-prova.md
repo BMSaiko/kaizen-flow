@@ -21,7 +21,7 @@ No fim de fazer, se mudou código ou UI: mostrar ao {{userName}} uma prova obser
 - Registar no SP, secção extra `## Prova` (fora das 8; `kf sp-validate` tolera): fase, comando/ação, caminho do artefacto, resultado.
 - **Mostrar sempre o caminho absoluto de cada prova na resposta** (um por linha, copiável) ao apresentá-la e no relatório final; o {{userName}} não deve ter de a procurar.
 - Prova fabricada é proibida: o output é o real, mesmo que falhe (reportar a falha).
-- Sem prova possível: parar e perguntar ao {{userName}} (`AskUserQuestion`: dar outra prova / dispensar). Dispensa explícita fica registada «sem prova (dispensada pelo {{userName}})».
+- Sem prova possível: parar e perguntar ao {{userName}} (`kf perguntar`: dar outra prova / dispensar). Dispensa explícita fica registada «sem prova (dispensada pelo {{userName}})».
 - Modo auto / sem interação: tentar prova alternativa; se nenhuma, registar «sem prova» e dizê-lo no relatório.
 - Captura de UI: esperar por um elemento real da página (`waitFor` no `h1`/conteúdo), nunca um tempo fixo; skeleton na imagem = prova inválida, repetir.
 - Baseline de testes sem as alterações (e2e/jest): usar `git worktree`, nunca `git stash` (ficheiros versionados como `test-results/.last-run.json` fazem o `pop` abortar).

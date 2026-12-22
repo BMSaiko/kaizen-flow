@@ -3,7 +3,7 @@ Frontmatter `perfil: cauteloso|normal|autonomo` (defeito `normal`) e overrides `
 
 | Perfil | Tentativas por gate | `parar_se` por defeito | Em ambiguidade | Antes de apagar | Escalada |
 |---|---|---|---|---|---|
-| `cauteloso` | 1 | gate-falha, ambiguidade, ficheiro-fora-de-escopo, custo | pergunta (`AskUserQuestion`) | pergunta | não |
+| `cauteloso` | 1 | gate-falha, ambiguidade, ficheiro-fora-de-escopo, custo | pergunta (`kf perguntar`) | pergunta | não |
 | `normal` | 2 | gate-falha, ficheiro-fora-de-escopo | pergunta se for material | segue as regras do michi | sim |
 | `autonomo` | 2 | gate-falha | escolhe o default conservador e regista no Report | segue as regras do michi | sim |
 

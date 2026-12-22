@@ -722,7 +722,7 @@ fn main() -> ExitCode {
             | "michi-handoff-auto" | "phase-guard" | "sp-close-guard" | "links-check"
             | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wt-curator" | "health"
             | "notes-hook" | "pendentes" | "selog-clean" | "estado-migrar" | "herdr-panes-check"
-            | "deploy-commit-hook" | "setup-git-author",
+            | "deploy-commit-hook" | "setup-git-author" | "perguntar" | "resposta",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

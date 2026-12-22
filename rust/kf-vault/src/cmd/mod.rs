@@ -26,6 +26,7 @@ pub mod notices_hook;
 pub mod pane_launch;
 pub mod pending;
 pub mod phase_guard;
+pub mod question;
 pub mod selog_clean;
 pub mod setup_git_author;
 pub mod skill_phase_warn;
@@ -51,6 +52,8 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "ask-guard" => ask_guard::run(args),
         "ask-loop-block" => ask_loop_block::run(args),
         "ask-timeout" => ask_timeout::run(args),
+        "perguntar" => question::run_ask(args),
+        "resposta" => question::run_answer(args),
         "avisos-hook" => notices_hook::run(args),
         "deploy-commit-hook" => deploy_commit_hook::run(args),
         "setup-git-author" => setup_git_author::run(args),
