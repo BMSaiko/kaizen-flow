@@ -100,6 +100,7 @@ pub const COMMANDS: &[&str] = &[
     "ds-verify",
     "test",
     "parity",
+    "neutralidade",
     "amata-ai",
     "amata-cas-lint",
     "amata-et",

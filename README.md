@@ -119,6 +119,10 @@ kf doctor       # exits non-zero if something is missing
 
 `init` never overwrites existing files: anything already there is kept and reported.
 
+## Harness independence
+
+A harness that only calls `kf` can run a whole story and resume it cold: no hooks, session variables or model ids are needed (`rust/kf/tests/null_harness.rs`). `kf neutralidade` keeps it that way in CI: the adapter files are listed in `neutrality.json`, and older mentions of a harness or model elsewhere in the core are frozen in a baseline that may not grow.
+
 ## Documentation
 
 | Doc | Contents |

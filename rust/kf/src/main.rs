@@ -708,6 +708,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("neutralidade") => {
+            let (out, err, rc) = kf_quality::neutrality::run_cli(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("test") => ExitCode::from(kf_test::run(&args[1..]) as u8),
         Some("parity") => {
             let (out, err, rc) = kf_parity::run_cli(&args[1..]);

@@ -133,7 +133,9 @@ fn scenario(vars: Vec<(&'static str, String)>) -> Vec<String> {
     h.kf(&["sp-move", SLUG, "--start", "--root", &vault], 0);
 
     write(
-        &h.path(&format!("repo/knowledge/projects/demo/plans/_approved/_PLAN_{SLUG}.md")),
+        &h.path(&format!(
+            "repo/knowledge/projects/demo/plans/_approved/_PLAN_{SLUG}.md"
+        )),
         &format!("# Plan {SLUG}\n\n## Cortes\n- nenhum: demo\n"),
     );
     for phase in ["entender/dr", "plano/dp", "fazer/p1"] {
@@ -157,7 +159,10 @@ fn scenario(vars: Vec<(&'static str, String)>) -> Vec<String> {
     let guarded = h.kf(&["guard", "check", "--only", "worktree"], 0);
     h.log.push(format!("guard output {}", guarded.trim().len()));
     h.kf(&["painel", "vivo", "--slug", SLUG], 0);
-    let context = h.kf(&["context-guard", "--tokens", "120000", "--limit", "100000"], 0);
+    let context = h.kf(
+        &["context-guard", "--tokens", "120000", "--limit", "100000"],
+        0,
+    );
     assert!(context.contains("limite"), "{context}");
     h.log.push(format!("context {}", context.trim()));
 
