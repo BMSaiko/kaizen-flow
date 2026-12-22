@@ -1,5 +1,6 @@
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::path::Path;
 
 pub struct Record {
@@ -164,66 +165,115 @@ fn jsonl_files(root: &Path, recursive: bool) -> Vec<std::path::PathBuf> {
     out
 }
 
-pub fn read_claude(root: &Path) -> SourceResult {
-    let mut seen: Vec<(Option<Value>, Option<Value>)> = Vec::new();
-    let mut out = Vec::new();
-    let mut unknown = 0usize;
-    for path in jsonl_files(root, false) {
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("")
-            .to_string();
-        let sid: String = name.chars().take(8).collect();
-        for d in lines(&path) {
-            if get_str(&d, "type") != Some("assistant") {
+type Key = (Option<Value>, Option<Value>);
+
+#[derive(Default)]
+struct FileScan {
+    records: Vec<(Key, Record)>,
+    mentions: Vec<Mention>,
+    unknown: usize,
+}
+
+fn scan_file(path: &Path, known: Option<&HashSet<String>>) -> FileScan {
+    let mut scan = FileScan::default();
+    let session: String = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .chars()
+        .take(8)
+        .collect();
+    let Ok(raw) = std::fs::read(path) else {
+        return scan;
+    };
+    for line in String::from_utf8_lossy(&raw).lines() {
+        let assistant = line.contains("\"assistant\"");
+        let mentionable = known.is_some() && !line.contains("\"tool_result\"");
+        if !assistant && !mentionable {
+            continue;
+        }
+        let Ok(d) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        if let Some(known) = known.filter(|_| mentionable) {
+            scan.mentions.extend(mention(&d, &session, known));
+        }
+        if get_str(&d, "type") != Some("assistant") {
+            continue;
+        }
+        let Some(m) = d.get("message").and_then(Value::as_object) else {
+            continue;
+        };
+        let Some(usage) = m.get("usage").and_then(Value::as_object) else {
+            if m.get("model").and_then(Value::as_str) != Some("<synthetic>") {
+                scan.unknown += 1;
+            }
+            continue;
+        };
+        let key = (m.get("id").cloned(), d.get("requestId").cloned());
+        let Some(ts) = parse_ts(d.get("timestamp")) else {
+            continue;
+        };
+        let model = m.get("model").and_then(Value::as_str);
+        if model == Some("<synthetic>") {
+            continue;
+        }
+        let record = Record {
+            ts,
+            session: session.clone(),
+            model: model.unwrap_or("?").to_string(),
+            input: num(usage.get("input_tokens")),
+            output: num(usage.get("output_tokens")),
+            cache_read: num(usage.get("cache_read_input_tokens")),
+            cache_write: num(usage.get("cache_creation_input_tokens")),
+        };
+        scan.records.push((key, record));
+    }
+    scan
+}
+
+pub fn scan_claude(root: &Path, known: Option<&HashSet<String>>) -> (SourceResult, Vec<Mention>) {
+    let files = jsonl_files(root, false);
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let size = files.len().div_ceil(workers).max(1);
+    let scans: Vec<FileScan> = std::thread::scope(|scope| {
+        let handles: Vec<_> = files
+            .chunks(size)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|p| scan_file(p, known))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
+    });
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut records = Vec::new();
+    let mut mentions = Vec::new();
+    let mut unknown = 0;
+    for scan in scans {
+        unknown += scan.unknown;
+        mentions.extend(scan.mentions);
+        for (key, record) in scan.records {
+            if key != (None, None) && !seen.insert(format!("{key:?}")) {
                 continue;
             }
-            let m = match d.get("message").and_then(Value::as_object) {
-                Some(m) => m.clone(),
-                None => continue,
-            };
-            let usage = match m.get("usage").and_then(Value::as_object) {
-                Some(u) => u.clone(),
-                None => {
-                    if m.get("model").and_then(Value::as_str) != Some("<synthetic>") {
-                        unknown += 1;
-                    }
-                    continue;
-                }
-            };
-            let key = (m.get("id").cloned(), d.get("requestId").cloned());
-            if key != (None, None) {
-                if seen.contains(&key) {
-                    continue;
-                }
-                seen.push(key);
-            }
-            let ts = match parse_ts(d.get("timestamp")) {
-                Some(t) => t,
-                None => continue,
-            };
-            let model = m.get("model");
-            if model.and_then(Value::as_str) == Some("<synthetic>") {
-                continue;
-            }
-            let model = model.and_then(Value::as_str).unwrap_or("?").to_string();
-            out.push(Record {
-                ts,
-                session: sid.clone(),
-                model,
-                input: num(usage.get("input_tokens")),
-                output: num(usage.get("output_tokens")),
-                cache_read: num(usage.get("cache_read_input_tokens")),
-                cache_write: num(usage.get("cache_creation_input_tokens")),
-            });
+            records.push(record);
         }
     }
-    out.sort_by_key(|a| a.ts);
-    SourceResult {
-        records: out,
-        unknown,
-    }
+    records.sort_by_key(|a| a.ts);
+    mentions.sort_by_key(|m| m.ts);
+    (SourceResult { records, unknown }, mentions)
+}
+
+pub fn read_claude(root: &Path) -> SourceResult {
+    scan_claude(root, None).0
 }
 
 pub fn read_codex(root: &Path) -> SourceResult {
@@ -320,4 +370,51 @@ pub fn read_codex(root: &Path) -> SourceResult {
         records: out,
         unknown,
     }
+}
+
+pub struct Mention {
+    pub ts: DateTime<Local>,
+    pub session: String,
+    pub slug: String,
+}
+
+fn referenced_text(d: &Value) -> String {
+    if truthy(d.get("isMeta")) || truthy(d.get("isSidechain")) {
+        return String::new();
+    }
+    let kind = get_str(d, "type");
+    let Some(content) = d.get("message").and_then(|m| m.get("content")) else {
+        return String::new();
+    };
+    match (kind, content) {
+        (Some("user"), Value::String(s)) => s.clone(),
+        (Some("user"), Value::Array(blocks)) => blocks
+            .iter()
+            .filter(|b| get_str(b, "type") == Some("text"))
+            .filter_map(|b| get_str(b, "text"))
+            .collect::<Vec<_>>()
+            .join(" "),
+        (Some("assistant"), Value::Array(blocks)) => blocks
+            .iter()
+            .filter(|b| get_str(b, "type") == Some("tool_use"))
+            .filter_map(|b| b.get("input"))
+            .map(Value::to_string)
+            .collect::<Vec<_>>()
+            .join(" "),
+        _ => String::new(),
+    }
+}
+
+fn mention(d: &Value, session: &str, known: &HashSet<String>) -> Option<Mention> {
+    let text = referenced_text(d);
+    let found: HashSet<&str> = text
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .filter(|t| known.contains(*t))
+        .collect();
+    let slug = found.iter().next().filter(|_| found.len() == 1)?;
+    Some(Mention {
+        ts: parse_ts(d.get("timestamp"))?,
+        session: session.to_string(),
+        slug: slug.to_string(),
+    })
 }

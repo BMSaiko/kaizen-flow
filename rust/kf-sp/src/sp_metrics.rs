@@ -1,7 +1,7 @@
 //! `kf sp-metricas`: porte de `core/scripts/sp-metricas.py` (linha de métricas por SP fechado e modo `--reflect`).
 //!
 //! `registar` acrescenta a linha do SP no 1º ancestral com `knowledge/infra/reports` (dedup pelo slug);
-//! `--reflect` lê a tabela do 1.º ancestral com `knowledge/infra/reports` (defeito: cwd) e imprime custo/mediana. O custo é sempre vazio (sem `claude-usage.py`).
+//! `--reflect` lê a tabela do 1.º ancestral com `knowledge/infra/reports` (defeito: cwd) e imprime custo/mediana.
 
 use crate::pytext::{splitlines, strip};
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
@@ -15,7 +15,7 @@ pub const PHASE_WAIVER: &str = "## Dispensa de fases";
 
 pub const HEADER: &str = "# Métricas por SP\n\n| data | projeto | slug | horas | custo USD | reflects | gates à 1ª | horas por fase |\n|---|---|---|---|---|---|---|---|\n";
 
-pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª | horas por fase (journal do SP, n/d sem journal).\nCusto: soma das sessões `/michi <SP>` do claude-usage (0.00 se não houver transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas` no frontmatter (1 = sim, mais = não, senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\n     kf sp-metricas --excecoes  (SPs fechados com --sem-fases e percentagem sobre os Done)\nrc: 0 ok, 2 erro de uso\n";
+pub const DOC: &str = "Regista uma linha por SP fechado em knowledge/infra/reports/sp-metricas.md.\n\nColunas: data | projeto | slug | horas (created→fecho) | custo USD | reflects | gates à 1ª | horas por fase (journal do SP, n/d sem journal).\nCusto: transcripts do Claude; cada resposta conta para o último SP citado pelo user ou por uma chamada de ferramenta (n/d sem transcripts).\nReflects: linhas «reflect» do SP. Gates à 1ª: `gates_tentativas` no frontmatter (1 = sim, mais = não, senão n/d).\nChamado por kf sp-move ao fechar; sem a pasta de relatórios é no-op.\n\nUso: kf sp-metricas <ficheiro-sp-em-Done>\n     kf sp-metricas --reflect <ficheiro-sp|slug>  (custo do SP, mediana dos anteriores, aviso a 2x)\n     kf sp-metricas --excecoes  (SPs fechados com --sem-fases e percentagem sobre os Done)\n     kf sp-metricas --reprocessar <AAAA-MM-DD>  (recalcula custo, gates e fases dos Done desde a data)\nrc: 0 ok, 2 erro de uso\n";
 
 type Erro = String;
 
@@ -61,8 +61,7 @@ fn fase_horas(slug: &str) -> String {
     let Ok(root) = std::env::current_dir() else {
         return "n/d".to_string();
     };
-    let journal = crate::sp_journal::paths(&root, slug).1;
-    let Ok(text) = std::fs::read_to_string(journal) else {
+    let Some(text) = crate::sp_timings::journal_text(&root, slug) else {
         return "n/d".to_string();
     };
     let mut fases: Vec<(String, f64)> = crate::sp_timings::hours_by_phase(&text)
@@ -109,7 +108,12 @@ pub fn linha(
     static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| Regex::new(r"(?im)^\s*[-*|].*\breflect\b").unwrap());
     let reflects = re.find_iter(&texto).count();
-    let gates = match campo(&fm, "gates_tentativas").parse::<u32>() {
+    let gates = match fm
+        .get("gates_tentativas")
+        .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string))
+        .unwrap_or_default()
+        .parse::<u32>()
+    {
         Ok(1) => "sim",
         Ok(n) if n > 1 => "não",
         _ => "n/d",
@@ -122,9 +126,11 @@ pub fn linha(
             None => "?".to_string(),
         },
     };
-    let custo = custos.get(&slug).copied().unwrap_or(0.0);
+    let custo = custos
+        .get(&slug)
+        .map_or_else(|| "n/d".to_string(), |c| format!("{c:.2}"));
     Ok(format!(
-        "| {} | {} | {} | {} | {:.2} | {} | {} | {} |\n",
+        "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
         fim.format("%Y-%m-%d"),
         proj,
         slug,
@@ -249,6 +255,8 @@ fn reflect(
         } else {
             slug_fm
         }
+    } else if custos.contains_key(&stem) || table_text.contains(&format!("| {stem} |")) {
+        stem.clone()
     } else {
         stem_slug(&stem)
     };
@@ -293,11 +301,99 @@ fn exceptions(sps: &[crate::sp_list::Sp]) -> String {
     out
 }
 
+fn cells(row: &str) -> Vec<String> {
+    let row = strip(row);
+    if !row.starts_with('|') {
+        return vec![];
+    }
+    row.trim_matches('|')
+        .split('|')
+        .map(|c| strip(c).to_string())
+        .collect()
+}
+
+fn merge_row(old: &[String], new: &[String]) -> String {
+    let mut merged = old.to_vec();
+    merged.resize(new.len(), "n/d".to_string());
+    for i in [4, 6, 7] {
+        if new[i] != "n/d" {
+            merged[i] = new[i].clone();
+        }
+    }
+    if merged[4] == "0.00" {
+        merged[4] = new[4].clone();
+    }
+    format!("| {} |", merged.join(" | "))
+}
+
+fn reprocess(since: &str) -> Result<String, Erro> {
+    let since = NaiveDate::parse_from_str(since, "%Y-%m-%d")
+        .map_err(|e| format!("invalid date {since:?}: {e}"))?;
+    let table = tabela_reflect(&std::env::current_dir().map_err(|e| e.to_string())?);
+    let text = std::fs::read_to_string(&table).map_err(|e| format!("{}: {e}", table.display()))?;
+    let mut lines: Vec<String> = splitlines(&text)
+        .into_iter()
+        .map(|l| l.to_string())
+        .collect();
+    if let Some(header) = lines.iter().position(|l| l.starts_with("| data |")) {
+        let head: Vec<String> = HEADER.lines().skip(2).map(str::to_string).collect();
+        lines.splice(header..(header + 2).min(lines.len()), head);
+    }
+    let listed: Vec<String> = lines
+        .iter()
+        .filter_map(|l| cells(l).get(2).cloned())
+        .collect();
+    let custos = crate::sp_cost::costs(&listed)?;
+    let mut done: Vec<_> = crate::sp_resolve::central_sps()
+        .into_iter()
+        .filter(|s| s.status == "Done")
+        .collect();
+    done.sort_by(|a, b| a.slug.cmp(&b.slug));
+    let mut count = 0;
+    for sp in done {
+        let row = linha(&sp.path, &custos, None, Utc::now())?;
+        let new = cells(&row);
+        let Ok(date) = NaiveDate::parse_from_str(&new[0], "%Y-%m-%d") else {
+            continue;
+        };
+        if date < since {
+            continue;
+        }
+        count += 1;
+        match lines.iter().position(|l| cells(l).get(2) == Some(&new[2])) {
+            Some(i) => lines[i] = merge_row(&cells(&lines[i]), &new),
+            None => lines.push(strip(&row).to_string()),
+        }
+    }
+    for line in &mut lines {
+        let old = cells(line);
+        let recent = old
+            .first()
+            .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+            .is_some_and(|d| d >= since);
+        if recent && old.len() >= 7 {
+            let mut new = old.clone();
+            new.resize(8, "n/d".to_string());
+            new[4] = custos
+                .get(&old[2])
+                .map_or_else(|| "n/d".to_string(), |c| format!("{c:.2}"));
+            new[7] = fase_horas(&old[2]);
+            *line = merge_row(&old, &new);
+        }
+    }
+    std::fs::write(&table, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+    Ok(format!("reprocessed: {count} SPs in {}\n", table.display()))
+}
+
 fn run_inner(args: &[String]) -> (String, String, i32) {
     if args.len() == 2 && args[0] == "--reflect" {
         let tabela = tabela_reflect(&std::env::current_dir().unwrap_or_default());
         let text = std::fs::read_to_string(&tabela).unwrap_or_default();
-        return match reflect(&args[1], &HashMap::new(), &text) {
+        let stem = Path::new(&args[1])
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned());
+        let custos = crate::sp_cost::costs(stem.as_slice());
+        return match custos.and_then(|c| reflect(&args[1], &c, &text)) {
             Ok(lines) => (lines.join("\n") + "\n", String::new(), 0),
             Err(e) => (String::new(), e, 1),
         };
@@ -309,11 +405,25 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             0,
         );
     }
-    if args.len() != 1 {
+    if args.len() == 2 && args[0] == "--reprocessar" {
+        return match reprocess(&args[1]) {
+            Ok(out) => (out, String::new(), 0),
+            Err(e) => (String::new(), e, 1),
+        };
+    }
+    if args.len() != 1 || args[0].starts_with("--") {
         return (format!("{DOC}\n"), String::new(), 2);
     }
     let agora = Utc::now();
-    match registar(Path::new(&args[0]), &HashMap::new(), None, agora) {
+    let sp = Path::new(&args[0]);
+    let slug = std::fs::read_to_string(sp)
+        .ok()
+        .map(|t| campo(&kf_engine::frontmatter(&t), "slug"));
+    let custos = match crate::sp_cost::costs(slug.as_slice()) {
+        Ok(c) => c,
+        Err(e) => return (String::new(), e, 1),
+    };
+    match registar(sp, &custos, None, agora) {
         Ok(Some(dest)) => (format!("métricas: {}\n", dest.display()), String::new(), 0),
         Ok(None) => (
             "métricas: sem pasta de relatórios, ignorado\n".to_string(),

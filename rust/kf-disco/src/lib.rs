@@ -210,7 +210,7 @@ impl From<String> for LockErro {
     }
 }
 
-pub(crate) fn state_global() -> PathBuf {
+pub fn state_global() -> PathBuf {
     if let Some(d) = std::env::var_os("KF_STATE_DIR").filter(|v| !v.is_empty()) {
         return PathBuf::from(d);
     }

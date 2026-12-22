@@ -543,7 +543,11 @@ fn verify(
         }
         let out = step("gates", || run_sp_gates(&gates, None));
         lines.push(summary(&out));
-        if !succeeded(&out, &gates) {
+        let green = succeeded(&out, &gates);
+        if let Err(e) = kf_sp::sp_gates::record_gate_run(&sp.path, green) {
+            lines.push(format!("gate run not recorded: {e}"));
+        }
+        if !green {
             lines.push(format!("{slug}: gate vermelho, SP continua em Doing"));
             return Err((1, lines));
         }

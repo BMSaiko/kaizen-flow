@@ -37,6 +37,8 @@ fn run(root: &Path, sp: &Path) -> String {
         .arg(sp)
         .current_dir(root)
         .env("KF_STATE_DIR", root.join("state"))
+        .env("KF_CLAUDE_PROJECTS", root.join("projects"))
+        .env("KF_SP_ROOT", root.join("sps"))
         .env("KF_ERRLOG", root.join("errlog.jsonl"))
         .output()
         .unwrap();
