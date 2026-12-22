@@ -21,6 +21,9 @@ fn casos_com_errlog() -> Vec<kf_parity::Caso> {
         .into_iter()
         .map(|mut c| {
             c.env.insert("KF_ERRLOG".to_string(), errlog());
+            for key in ["KF_CLAUDE_PROJECTS", "KF_SP_ROOT", "KF_STATE_DIR"] {
+                c.env.insert(key.to_string(), "no-such-dir".to_string());
+            }
             c
         })
         .collect()

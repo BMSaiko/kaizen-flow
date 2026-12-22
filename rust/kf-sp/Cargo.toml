@@ -15,6 +15,7 @@ kf-modelos = { path = "../kf-modelos" }
 kf-painel = { path = "../kf-painel" }
 kf-projdocs = { path = "../kf-projdocs" }
 kf-quality = { path = "../kf-quality" }
+kf-usage = { path = "../kf-usage" }
 kf-wt = { version = "0.4.0", path = "../kf-wt" }
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

@@ -809,6 +809,7 @@ dependencies = [
  "kf-projdocs",
  "kf-quality",
  "kf-test",
+ "kf-usage",
  "kf-wt",
  "regex",
  "serde_json",
