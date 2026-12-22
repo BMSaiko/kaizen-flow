@@ -121,3 +121,13 @@ fn minimo_project_never_warns() {
     assert_eq!(rc, 0, "{err}");
     assert!(!err.contains("docs"), "{err}");
 }
+
+#[test]
+fn declared_repo_wins_over_project_for_docs_warning() {
+    let (d, _code) = setup("val_docs_declared", None, true);
+    std::fs::create_dir_all(d.join("code/other")).unwrap();
+    let p = sp(&d, "repo: other\n", "rust/src/lib.rs");
+    let (_, err, rc) = sp_validate(&[p.to_str().unwrap().to_string()]);
+    assert_eq!(rc, 0, "{err}");
+    assert!(!err.contains("docs"), "{err}");
+}
