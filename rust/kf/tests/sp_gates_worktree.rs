@@ -45,7 +45,7 @@ fn gates_run_in_the_sp_worktree_of_the_target_repo() {
         );
         let out = Command::new(env!("CARGO_BIN_EXE_kf"))
             .args(["sp-gates", sp.to_str().unwrap(), "--full"])
-            .current_dir(&linked)
+            .current_dir(&repo)
             .env("SB_CODE_ROOT", base.join("code"))
             .env("KF_SP_ROOT", base.join("sps"))
             .env("XDG_CACHE_HOME", base.join("cache"))

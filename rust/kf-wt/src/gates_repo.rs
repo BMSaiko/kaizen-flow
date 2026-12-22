@@ -61,34 +61,8 @@ pub fn gates_repo_for_sp(sp_path: &std::path::Path) -> Option<PathBuf> {
     crate::sb_worktree::worktree_for_slug(&repo, &slug)
         .ok()
         .flatten()
-        .or_else(|| {
-            std::env::current_dir()
-                .ok()
-                .and_then(|cwd| worktree_containing(&repo, &cwd))
-                .filter(|top| {
-                    let ours = branch_of(top).is_some_and(|b| branch_matches(&b, &slug));
-                    if !ours {
-                        eprintln!(
-                            "warning: {} is not the worktree of {slug}; gates run in {}",
-                            top.display(),
-                            repo.display()
-                        );
-                    }
-                    ours
-                })
-        })
+        .or_else(|| matching_worktree(&repo, &slug))
         .or(Some(repo))
-}
-
-fn branch_of(dir: &Path) -> Option<String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(["rev-parse", "--abbrev-ref", "HEAD"])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())?;
-    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
 fn without_date(slug: &str) -> &str {
@@ -116,20 +90,38 @@ fn branch_matches(branch: &str, slug: &str) -> bool {
     name == stem || (name.contains('-') && stem.ends_with(&format!("-{name}")))
 }
 
-pub fn worktree_containing(repo: &Path, dir: &Path) -> Option<PathBuf> {
-    let main = crate::sb_worktree::main_worktree(repo)?;
-    if crate::sb_worktree::main_worktree(dir)? != main {
-        return None;
-    }
-    let top = std::process::Command::new("git")
+pub fn matching_worktree(repo: &Path, slug: &str) -> Option<PathBuf> {
+    let out = std::process::Command::new("git")
         .arg("-C")
-        .arg(dir)
-        .args(["rev-parse", "--show-toplevel"])
+        .arg(repo)
+        .args(["worktree", "list", "--porcelain"])
         .output()
         .ok()
         .filter(|o| o.status.success())?;
-    let top = PathBuf::from(String::from_utf8_lossy(&top.stdout).trim());
-    (top != main).then_some(top)
+    let text = String::from_utf8_lossy(&out.stdout);
+    let found: Vec<PathBuf> = text
+        .split("\n\n")
+        .skip(1)
+        .filter_map(|block| {
+            let path = block.lines().find_map(|l| l.strip_prefix("worktree "))?;
+            let branch = block
+                .lines()
+                .find_map(|l| l.strip_prefix("branch refs/heads/"))?;
+            branch_matches(branch, slug).then(|| PathBuf::from(path))
+        })
+        .collect();
+    match found.as_slice() {
+        [one] => Some(one.clone()),
+        [] => None,
+        many => {
+            eprintln!(
+                "warning: {} worktrees match {slug}; gates run in {}",
+                many.len(),
+                repo.display()
+            );
+            None
+        }
+    }
 }
 
 pub fn gate_cwd(cwd: &str, repo: &Path) -> String {
@@ -147,18 +139,6 @@ pub fn gate_cwd(cwd: &str, repo: &Path) -> String {
 mod worktree_tests {
     use super::*;
 
-    fn git(dir: &Path, args: &[&str]) {
-        let ok = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-            .args(args)
-            .status()
-            .unwrap()
-            .success();
-        assert!(ok);
-    }
-
     #[test]
     fn only_the_branch_of_the_sp_matches() {
         let slug = "improvement-backlog-kf-bugs-loop-2026-12-22";
@@ -166,19 +146,5 @@ mod worktree_tests {
         assert!(branch_matches(&format!("agent/{slug}"), slug));
         assert!(!branch_matches("agent/other-sp", slug));
         assert!(!branch_matches("agent/loop", slug));
-    }
-
-    #[test]
-    fn current_worktree_of_the_same_repo_wins_over_main() {
-        let tmp = tempfile::tempdir().unwrap();
-        let repo = tmp.path().canonicalize().unwrap().join("repo");
-        let linked = repo.with_file_name("linked");
-        std::fs::create_dir_all(&repo).unwrap();
-        git(&repo, &["init", "-q"]);
-        git(&repo, &["commit", "-q", "--allow-empty", "-m", "x"]);
-        git(&repo, &["worktree", "add", "-q", linked.to_str().unwrap()]);
-        assert_eq!(worktree_containing(&repo, &linked), Some(linked.clone()));
-        assert_eq!(worktree_containing(&repo, &repo), None);
-        assert_eq!(worktree_containing(&repo, tmp.path()), None);
     }
 }

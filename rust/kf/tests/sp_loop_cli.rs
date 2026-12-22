@@ -1057,3 +1057,38 @@ fn fase_check_says_how_to_satisfy_each_missing_phase() {
     assert!(out(&o).contains("ship: close ship/pr"), "{}", out(&o));
     assert!(out(&o).contains("verificar: close"), "{}", out(&o));
 }
+
+#[test]
+fn start_moves_the_first_sp_to_doing() {
+    let e = Env::new();
+    write_sp(
+        e.central.path(),
+        "TODO",
+        "ok",
+        "updated: 2026-12-01T00:00:00Z\n",
+    );
+    assert_eq!(rc(&e.run(&["start", "--sps", "ok"])), 0);
+    assert!(e.central.path().join("proj/Doing/ok.md").is_file());
+}
+
+#[test]
+fn close_guard_says_how_to_satisfy_each_missing_phase() {
+    let e = Env::new();
+    write_sp(e.central.path(), "Doing", "open", "");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .arg("sp-close-guard")
+        .env("KF_SP_ROOT", e.central.path())
+        .env("KF_ROOT", e.root.path())
+        .current_dir(e.root.path())
+        .stdin(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(
+        &mut child.stdin.take().unwrap(),
+        br#"{"tool_name":"Bash","tool_input":{"command":"kf sp-fechar open"}}"#,
+    )
+    .unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert!(err(&o).contains("ship: close ship/pr"), "{}", err(&o));
+}

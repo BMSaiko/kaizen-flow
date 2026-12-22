@@ -622,6 +622,9 @@ fn start(args: &[String]) -> Result<u8, String> {
     lp::save(&dir, &id, &state)?;
     finish_if_settled(&id, &state, &sps);
     print!("{}", lp::render_status(&state, &sps));
+    if let Next::Run(slug) = &n {
+        start_sp(&sps, slug);
+    }
     Ok(print_next(&n))
 }
 
