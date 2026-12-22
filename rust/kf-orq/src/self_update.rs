@@ -1,8 +1,10 @@
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const SLUG_PREFIX: &str = "kaizenflow-";
 const CRATES: [&str; 1] = ["kf"];
+const RELEASE_URL: &str = "https://github.com/BMSaiko/kaizen-flow/releases/latest/download";
 
 pub fn applies(slug: Option<&str>) -> bool {
     match slug {
@@ -76,6 +78,107 @@ pub fn sync(repo: &Path) -> Result<(), String> {
     run(&["merge", "--ff-only", "origin/main"])
 }
 
+pub(crate) fn asset_name(os: &str, arch: &str) -> Option<&'static str> {
+    (os == "linux" && arch == "x86_64").then_some("kf-x86_64-unknown-linux-gnu")
+}
+
+fn from_release(explicit_repo: bool, env_repo: bool, default_exists: bool) -> bool {
+    !explicit_repo && !env_repo && !default_exists
+}
+
+fn release_url() -> String {
+    std::env::var("KAIZEN_FLOW_RELEASE_URL")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| RELEASE_URL.to_string())
+}
+
+fn hex_sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn fetch(url: &str) -> Result<Vec<u8>, String> {
+    let out = Command::new("curl")
+        .args(["-fsSL", "--retry", "2", url])
+        .output()
+        .map_err(|e| format!("curl not runnable: {e}"))?;
+    if out.status.success() {
+        Ok(out.stdout)
+    } else {
+        Err(format!(
+            "download of {url} failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
+fn replace_binary(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let staged = target.with_extension(format!("new-{}", std::process::id()));
+    let swapped = std::fs::write(&staged, bytes)
+        .and_then(|()| make_executable(&staged))
+        .and_then(|()| std::fs::rename(&staged, target));
+    if swapped.is_err() {
+        std::fs::remove_file(&staged).ok();
+    }
+    swapped
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+}
+
+#[cfg(not(unix))]
+fn make_executable(_: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+pub(crate) fn install_release(base_url: &str, asset: &str, target: &Path) -> Result<(), String> {
+    let base = base_url.trim_end_matches('/');
+    let binary = fetch(&format!("{base}/{asset}"))?;
+    let listed = fetch(&format!("{base}/{asset}.sha256"))?;
+    let listed = String::from_utf8_lossy(&listed);
+    let expected = listed.split_whitespace().next().unwrap_or_default();
+    if !expected.eq_ignore_ascii_case(&hex_sha256(&binary)) {
+        return Err(format!("checksum mismatch for {asset}"));
+    }
+    replace_binary(target, &binary).map_err(|e| format!("cannot replace {}: {e}", target.display()))
+}
+
+fn update_from_release(dry_run: bool) -> (String, String, i32) {
+    let fail = |e: String| (String::new(), format!("self-update: {e}\n"), 1);
+    let Some(asset) = asset_name(std::env::consts::OS, std::env::consts::ARCH) else {
+        return fail("no release binary for this platform".into());
+    };
+    let target = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(e) => return fail(format!("cannot locate the running binary: {e}")),
+    };
+    let url = release_url();
+    if dry_run {
+        return (
+            format!(
+                "self-update: would download {url}/{asset} to {}\n",
+                target.display()
+            ),
+            String::new(),
+            0,
+        );
+    }
+    match install_release(&url, asset, &target) {
+        Ok(()) => (
+            format!("self-update: {} updated from {url}\n", target.display()),
+            String::new(),
+            0,
+        ),
+        Err(e) => fail(e),
+    }
+}
+
 pub(crate) fn install_args(manifest_dir: &Path) -> Vec<String> {
     vec![
         "install".into(),
@@ -129,6 +232,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             String::new(),
             0,
         );
+    }
+    let env_repo = std::env::var_os("KAIZEN_FLOW_REPO").is_some_and(|v| !v.is_empty());
+    if from_release(repo.is_some(), env_repo, default_repo().exists()) {
+        return update_from_release(dry_run);
     }
     let repo = repo.unwrap_or_else(default_repo);
     let is_git = git(&repo, &["rev-parse", "--git-dir"]).is_some();
@@ -288,6 +395,72 @@ mod tests {
     #[test]
     fn rejects_unknown_flag() {
         assert_eq!(run(&["--x".into()]).2, 2);
+    }
+
+    #[test]
+    fn asset_is_selected_only_for_linux_x86_64() {
+        assert_eq!(
+            asset_name("linux", "x86_64"),
+            Some("kf-x86_64-unknown-linux-gnu")
+        );
+        assert_eq!(asset_name("macos", "x86_64"), None);
+        assert_eq!(asset_name("linux", "aarch64"), None);
+    }
+
+    #[test]
+    fn downloads_only_when_there_is_no_clone_and_none_was_asked_for() {
+        assert!(from_release(false, false, false));
+        assert!(!from_release(true, false, false));
+        assert!(!from_release(false, true, false));
+        assert!(!from_release(false, false, true));
+    }
+
+    fn release_fixture(name: &str, checksum: Option<&str>) -> (String, PathBuf) {
+        let base = kf_test::scratch(&format!("kf-selfupd-rel-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("assets")).unwrap();
+        let asset = "kf-x86_64-unknown-linux-gnu";
+        std::fs::write(base.join("assets").join(asset), "new binary").unwrap();
+        let sum = checksum
+            .map(str::to_string)
+            .unwrap_or_else(|| hex_sha256(b"new binary"));
+        std::fs::write(
+            base.join("assets").join(format!("{asset}.sha256")),
+            format!("{sum}  {asset}\n"),
+        )
+        .unwrap();
+        let target = base.join("kf");
+        std::fs::write(&target, "old binary").unwrap();
+        (format!("file://{}", base.join("assets").display()), target)
+    }
+
+    #[test]
+    fn release_download_replaces_the_binary_and_makes_it_executable() {
+        use std::os::unix::fs::PermissionsExt;
+        let (url, target) = release_fixture("ok", None);
+        install_release(&url, "kf-x86_64-unknown-linux-gnu", &target).unwrap();
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "new binary");
+        let mode = std::fs::metadata(&target).unwrap().permissions().mode();
+        assert_eq!(mode & 0o111, 0o111);
+    }
+
+    #[test]
+    fn release_checksum_mismatch_keeps_the_old_binary() {
+        let (url, target) = release_fixture("bad", Some("00"));
+        let err = install_release(&url, "kf-x86_64-unknown-linux-gnu", &target).unwrap_err();
+        assert!(err.contains("checksum"), "{err}");
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "old binary");
+        assert_eq!(
+            std::fs::read_dir(target.parent().unwrap()).unwrap().count(),
+            2
+        );
+    }
+
+    #[test]
+    fn release_missing_asset_is_an_error() {
+        let (url, target) = release_fixture("missing", None);
+        assert!(install_release(&url, "nope", &target).is_err());
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "old binary");
     }
 
     #[test]
