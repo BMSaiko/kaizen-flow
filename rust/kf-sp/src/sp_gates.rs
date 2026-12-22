@@ -1048,9 +1048,9 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
             )
         }
     };
-    let repo = sp_path.as_deref().and_then(|p| {
-        kf_wt::gates_repo::gates_repo_for_sp(p).or_else(|| crate::sp_resolve::repo_of_path(p))
-    });
+    let repo = sp_path
+        .as_deref()
+        .and_then(crate::sp_resolve::gates_repo_of);
     let gates = parse_run_gates(&text)
         .into_iter()
         .map(|mut g| {
