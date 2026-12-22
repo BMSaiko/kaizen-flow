@@ -75,7 +75,7 @@ pub const TABLE: &[Entry] = &[
     e("test", "quality", "Run the test suites of the repo", "kf test [ARGS]"),
     e("parity", "quality", "Check CLAUDE and AGENTS parity", "kf parity"),
     e("context-budget", "vault", "Check the startup context size against the 15 KB limit", "kf context-budget [--hook]"),
-    e("context-guard", "hook", "Hook that guards the context window size", "kf context-guard [--limit N] [--transcript FILE] [--tokens N] [--json]"),
+    e("context-guard", "hook", "Hook that guards the context window size", "kf context-guard [--limit N | --limite N] [--transcript FILE | --tokens N | --stdin-json | --estimar [--slug S] [--ficheiro FILE]] [--json]"),
     e("open-doc", "vault", "Open a document by name or path", "kf open-doc NAME [--root DIR] [--limit N]"),
     e("doc-list", "doc", "List tracked documents", "kf doc-list [--all] [--root DIR]"),
     e("doc-move", "doc", "Move a document and fix its links", "kf doc-move SRC DST [--root DIR]"),

@@ -586,7 +586,7 @@ pub(crate) fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
         Some(t) => t,
         None => return Ok(None),
     };
-    let limit = limit_of(&ctx.limit_env, DEFAULT_LIMIT);
+    let limit = default_limit(ctx);
     if event.and_then(Value::as_str) == Some("Stop") {
         return stop(
             ctx,
@@ -653,18 +653,25 @@ struct Opcoes {
     local: bool,
     handoff: bool,
     json: bool,
+    stdin_json: bool,
+    estimar: bool,
+    ficheiros: Vec<String>,
 }
 
 /// `--transcript P [--limit N]` e `--tokens N [--limit N | --local] [--handoff]`
 /// (prefixos únicos e `=` aceites, como o argparse); `Err` = uso inválido.
 fn parse_args(args: &[String]) -> Result<Opcoes, String> {
-    const OPTS: [(&str, bool); 6] = [
+    const OPTS: [(&str, bool); 10] = [
         ("--transcript", true),
         ("--limit", true),
         ("--tokens", true),
         ("--local", false),
         ("--handoff", false),
         ("--json", false),
+        ("--limite", true),
+        ("--stdin-json", false),
+        ("--estimar", false),
+        ("--ficheiro", true),
     ];
     let mut o = Opcoes::default();
     let mut i = 0;
@@ -701,6 +708,8 @@ fn parse_args(args: &[String]) -> Result<Opcoes, String> {
             match opt {
                 "--local" => o.local = true,
                 "--json" => o.json = true,
+                "--stdin-json" => o.stdin_json = true,
+                "--estimar" => o.estimar = true,
                 _ => o.handoff = true,
             }
             continue;
@@ -717,12 +726,13 @@ fn parse_args(args: &[String]) -> Result<Opcoes, String> {
         };
         match opt {
             "--transcript" => o.transcript = Some(value),
-            "--limit" => {
+            "--limit" | "--limite" => {
                 o.limit = Some(
                     py_parse_int(&value)
-                        .ok_or_else(|| format!("--limit: valor inválido: {value}"))?,
+                        .ok_or_else(|| format!("{opt}: valor inválido: {value}"))?,
                 )
             }
+            "--ficheiro" => o.ficheiros.push(value),
             _ => {
                 o.tokens = Some(
                     py_parse_int(&value)
@@ -782,19 +792,53 @@ fn limiares_pi(path: &Path, limite: i128) -> Result<(Option<i128>, Option<i128>)
     Ok((aviso, handoff))
 }
 
-/// Limite do modo de medição: `--limit`, senão `--local` (o `modelos.json`), senão o ambiente.
+const BYTES_PER_TOKEN: u64 = 4;
+
+fn configured_limit(path: &Path) -> Option<i128> {
+    let data: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    data.get("context")?
+        .get("limit")?
+        .as_i64()
+        .filter(|n| *n > 0)
+        .map(i128::from)
+}
+
+fn default_limit(ctx: &Ctx) -> i128 {
+    limit_of(
+        &ctx.limit_env,
+        configured_limit(&ctx.modelos_path).unwrap_or(DEFAULT_LIMIT),
+    )
+}
+
+/// Limite do modo de medição: flag, `--local` (`pi.contexto_efetivo`), ambiente, `context.limit`, defeito.
 fn limite_medicao(o: &Opcoes, ctx: &Ctx) -> Result<i128, String> {
     if let Some(l) = o.limit.filter(|l| *l > 0) {
         return Ok(l);
     }
     if o.local {
-        return match contexto_efetivo(&ctx.modelos_path) {
-            Ok(Some(v)) => Ok(v),
-            Ok(None) => Ok(limit_of(&ctx.limit_env, DEFAULT_LIMIT)),
-            Err(e) => Err(e),
-        };
+        if let Some(v) = contexto_efetivo(&ctx.modelos_path)? {
+            return Ok(v);
+        }
     }
-    Ok(limit_of(&ctx.limit_env, DEFAULT_LIMIT))
+    Ok(default_limit(ctx))
+}
+
+fn stdin_tokens(raw: &[u8]) -> Result<i128, String> {
+    serde_json::from_slice::<Value>(raw)
+        .ok()
+        .and_then(|v| v.get("tokens").and_then(Value::as_u64))
+        .map(i128::from)
+        .ok_or_else(|| "--stdin-json: esperado {\"tokens\": <inteiro >= 0>}".to_string())
+}
+
+fn estimate_tokens(files: &[String]) -> Option<i128> {
+    let bytes: u64 = files
+        .iter()
+        .filter_map(|f| fs::metadata(f).ok())
+        .filter(fs::Metadata::is_file)
+        .map(|m| m.len())
+        .sum();
+    (bytes > 0).then(|| i128::from(bytes.div_ceil(BYTES_PER_TOKEN)))
 }
 
 /// Executa o comando. Devolve `(stdout, stderr, rc)`; `stdin` só se lê em modo hook.
@@ -808,7 +852,24 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
         Ok(p) => p,
         Err(e) => return (String::new(), format!("kf context-guard: {e}\n"), 2),
     };
-    if let Some(tokens) = o.tokens {
+    let mut stdin = Some(stdin);
+    let mut measured = o.tokens;
+    let mut suffix = "";
+    if measured.is_none() && o.stdin_json {
+        match stdin_tokens(&stdin.take().map(|f| f()).unwrap_or_default()) {
+            Ok(t) => measured = Some(t),
+            Err(e) => return (String::new(), format!("kf context-guard: {e}\n"), 2),
+        }
+    }
+    let has_transcript = o.transcript.as_ref().is_some_and(|t| !t.is_empty());
+    if measured.is_none() && o.estimar && !has_transcript {
+        let Some(t) = estimate_tokens(&o.ficheiros) else {
+            return (String::new(), "sem dados para estimar\n".into(), 1);
+        };
+        measured = Some(t);
+        suffix = " estimado";
+    }
+    if let Some(tokens) = measured {
         return match limite_medicao(&o, ctx) {
             Ok(limite) => {
                 let (aviso, handoff) = if o.local && o.limit.filter(|l| *l > 0).is_none() {
@@ -840,7 +901,7 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
                 if o.json {
                     let saida = crate::agent_out::AgentOut::new(
                         estado == "ok",
-                        format!("contexto em {tokens} de {limite} ({estado})"),
+                        format!("contexto em {tokens} de {limite} ({estado}){suffix}"),
                         if estado == "ok" {
                             "continua"
                         } else {
@@ -849,18 +910,18 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
                     );
                     return (format!("{}\n", saida.json()), String::new(), 0);
                 }
-                (format!("{tokens} {estado}\n"), String::new(), 0)
+                (format!("{tokens} {estado}{suffix}\n"), String::new(), 0)
             }
             Err(e) => (String::new(), format!("erro: {e}\n"), 2),
         };
     }
-    if let Some(t) = o.transcript.filter(|t| !t.is_empty()) {
-        return match context_tokens(&t) {
+    if let Some(t) = o.transcript.as_ref().filter(|t| !t.is_empty()) {
+        return match context_tokens(t) {
             Ok(Some(tokens)) => {
-                let limit = o
-                    .limit
-                    .filter(|l| *l > 0)
-                    .unwrap_or_else(|| limit_of(&ctx.limit_env, DEFAULT_LIMIT));
+                let limit = match limite_medicao(&o, ctx) {
+                    Ok(l) => l,
+                    Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
+                };
                 let estado = state(tokens, limit);
                 if o.json {
                     let saida = crate::agent_out::AgentOut::new(
@@ -885,8 +946,9 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
             crate::agent_out::AgentOut::new(true, "sem medição", "usa --transcript ou --tokens");
         return (format!("{}\n", saida.json()), String::new(), 0);
     }
-    let out = String::from_utf8(stdin())
-        .ok()
+    let out = stdin
+        .take()
+        .and_then(|f| String::from_utf8(f()).ok())
         .and_then(|s| serde_json::from_str::<Value>(if s.is_empty() { "{}" } else { &s }).ok())
         .and_then(|p| hook(ctx, &p).ok().flatten());
     (

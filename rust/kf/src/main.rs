@@ -1,6 +1,7 @@
 use std::process::ExitCode;
 
 mod commands;
+mod context_estimate;
 mod help;
 
 use commands::{deprecation_notice, COMMANDS};
@@ -87,7 +88,8 @@ fn main() -> ExitCode {
                     .join(".claude")
                     .join("modelos.json");
             }
-            let (out, err, rc) = kf_core::context_guard::run(&args[1..], &ctx, || {
+            let expanded = context_estimate::expand(&args[1..], &kf_vault::root::vault_root());
+            let (out, err, rc) = kf_core::context_guard::run(&expanded, &ctx, || {
                 let mut buf = Vec::new();
                 let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
                 buf
