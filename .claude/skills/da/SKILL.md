@@ -1,6 +1,6 @@
 ---
 name: da
-description: "Executa um plano DP aprovado passo a passo, com evidência por passo, escalada de falhas por tentativas e rc, checkpoint e rollback. Usar na fase 4 do michi ou numa tarefa complexa."
+description: "Executa um plano DP aprovado passo a passo, com evidência por passo, escalada de falhas por tentativas e rc, checkpoint e rollback. Usar na fase fazer do michi ou numa tarefa complexa."
 version: 3.0.0
 ---
 # Deep Acting (DA)
@@ -21,7 +21,7 @@ Executa um plano DP aprovado fase a fase. **Sem «feito» sem evidência (RC/out
 
 ## Loop por passo
 
-Anunciar → executar → verificar (reler o ficheiro alterado, menor teste) → `[OK] Step N.M — <o quê> | Evidence: <RC/output>`. Reportar nas fronteiras de fase. Cada fase fecha com o seu `Gate` e um teste de integração que cubra as fases anteriores (sem ele, as falhas entre fases só aparecem no fim), prova (`michi-prova.md`) e `/reflect fase`.
+Anunciar → executar → verificar (menor teste que cubra a alteração) → `[OK] Step N.M — <o quê> | Evidence: <RC/output>`. Reportar nas fronteiras de fase. Cada fase fecha com o seu `Gate` e um teste de integração que cubra as fases anteriores (sem ele, as falhas entre fases só aparecem no fim).
 
 ## Falha de gate
 
@@ -38,4 +38,4 @@ Antes de nova fase, após uma paragem e sempre que o plano possa ter mudado: rel
 
 ## Feito quando
 
-Todas as fases `[OK]` com evidência, gates e integração verdes, prova e reflect registados, sem bloqueios abertos, LFS (`references/da-detalhe.md`). Dogfood (`michi/SKILL.md` §Regras transversais): o artefacto foi usado de facto e julgado usável (agente e humano); difícil de usar = não está feito. Faltando algo: não está feito; reportar o que falta.
+Todas as fases `[OK]` com evidência, gates e integração verdes, prova registada, sem bloqueios abertos, LFS (`references/da-detalhe.md`). Dogfood (`michi/SKILL.md` §Regras transversais): o artefacto foi usado de facto e julgado usável (agente e humano); difícil de usar = não está feito. Faltando algo: não está feito; reportar o que falta.

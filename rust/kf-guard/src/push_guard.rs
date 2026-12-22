@@ -136,7 +136,7 @@ fn resolve(cwd: &str, dir: &Option<String>) -> String {
     }
 }
 
-fn is_cd(seg: &[String]) -> bool {
+pub(crate) fn is_cd(seg: &[String]) -> bool {
     seg.first().map(String::as_str) == Some("cd")
 }
 
@@ -265,7 +265,20 @@ fn expand_home(target: &str, home: Option<&str>) -> String {
     }
 }
 
-fn expand_vars(target: &str, vars: &std::collections::HashMap<String, String>) -> String {
+fn assignment(tok: &str) -> Option<(&str, &str)> {
+    let (name, value) = tok.split_once('=')?;
+    let valid = name
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    valid.then_some((name, value))
+}
+
+pub(crate) fn expand_vars(
+    target: &str,
+    vars: &std::collections::HashMap<String, String>,
+) -> String {
     let bytes = target.as_bytes();
     let mut out = String::new();
     let mut i = 0;
@@ -303,32 +316,37 @@ fn expand_vars(target: &str, vars: &std::collections::HashMap<String, String>) -
     out
 }
 
-fn next_cwd(
+pub(crate) fn record_assignments(
+    seg: &[String],
+    vars: &mut std::collections::HashMap<String, String>,
+) -> bool {
+    if !seg.iter().all(|s| assignment(s).is_some()) {
+        return false;
+    }
+    for (name, value) in seg.iter().filter_map(|s| assignment(s)) {
+        let value = expand_vars(value, vars);
+        vars.insert(name.to_string(), value);
+    }
+    true
+}
+
+pub(crate) fn cd_dir(
     seg: &[String],
     current: &str,
     event_cwd: &str,
     vars: &std::collections::HashMap<String, String>,
-) -> String {
+) -> Option<String> {
     let Some(target) = cd_target(seg) else {
-        return event_cwd.to_string();
+        return Some(event_cwd.to_string());
     };
     let home = std::env::var("HOME").ok();
-    let expanded = expand_home(target, home.as_deref());
-    let expanded = expand_vars(&expanded, vars);
+    let expanded = expand_vars(&expand_home(target, home.as_deref()), vars);
     let target = expanded.as_str();
-    if target.contains('$') {
-        return current.to_string();
+    if target.contains('$') || (current.is_empty() && !target.starts_with('/')) {
+        return None;
     }
-    let path = if target.starts_with('/') {
-        std::path::PathBuf::from(target)
-    } else {
-        Path::new(current).join(target)
-    };
-    if path.is_dir() {
-        path.to_string_lossy().into_owned()
-    } else {
-        current.to_string()
-    }
+    let path = Path::new(current).join(target);
+    path.is_dir().then(|| path.to_string_lossy().into_owned())
 }
 
 pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<String>) {
@@ -342,34 +360,29 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
     for (seg, sep) in super::segmentos_sep(command) {
         if is_cd(&seg) {
             if sep == "&&" {
-                effective = next_cwd(&seg, &effective, cwd, &vars);
+                effective = cd_dir(&seg, &effective, cwd, &vars).unwrap_or(effective);
             } else {
                 unsafe_cd = true;
             }
             continue;
         }
-        if seg.len() == 1 {
-            if let Some((name, value)) = seg[0].split_once('=') {
-                if !name.is_empty()
-                    && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                    && !name
-                        .chars()
-                        .next()
-                        .map(|c| c.is_ascii_digit())
-                        .unwrap_or(true)
-                {
-                    vars.insert(name.to_string(), value.to_string());
-                }
-            }
+        if record_assignments(&seg, &mut vars) {
+            continue;
         }
-        let Some(inv) = parse(&seg) else { continue };
+        let Some(mut inv) = parse(&seg) else {
+            continue;
+        };
+        inv.dir = inv.dir.map(|d| {
+            let home = std::env::var("HOME").ok();
+            expand_vars(&expand_home(&d, home.as_deref()), &vars)
+        });
         if !matches!(inv.sub.as_str(), "commit" | "push") {
             continue;
         }
         if unsafe_cd {
             return (
                 Some(format!(
-                    "`cd <dir>` seguido de `;` ou `||` antes de `git {}`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>",
+                    "`cd <dir>` seguido de `;`, nova linha ou `||` antes de `git {}`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>",
                     inv.sub
                 )),
                 warnings,

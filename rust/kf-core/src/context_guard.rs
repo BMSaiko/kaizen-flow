@@ -1,7 +1,7 @@
 //! `kf context-guard`: porte de `core/scripts/context-guard.py` (mesmo stdout, rc e marcadores).
 //!
 //! Modo hook (sem argv) — perfil Claude Code: JSON no stdin, `systemMessage`/`additionalContext`/`block` no
-//! stdout, rc 0 sempre (qualquer erro é engolido, como no `.py`). Aviso aos 100K, limite aos 115K
+//! stdout, rc 0 sempre (qualquer erro é engolido, como no `.py`). Aviso aos 285K, limite aos 300K
 //! (`KF_CONTEXT_LIMIT` sobrepõe-se ao limite, com pelo menos `WARN_SLACK` de folga até ao aviso).
 //! Modo CLI: `--transcript <p> [--limit N]` imprime `<tokens> <ok|aviso|limite>`; medição
 //! `--tokens N [--limit N | --local] [--handoff]` — perfil pi, `--local` lê `pi.contexto_efetivo` do
@@ -16,12 +16,11 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-/// Perfil Claude Code (hook): limite aos 115K.
-const DEFAULT_LIMIT: i128 = 115_000;
-/// Folga mínima entre o aviso e o limite: 100K de aviso para os 115K de limite.
+/// Perfil Claude Code (hook): limite aos 300K (modelos com 1M de contexto).
+const DEFAULT_LIMIT: i128 = 300_000;
+/// Folga mínima entre o aviso e o limite: 285K de aviso para os 300K de limite.
 const WARN_SLACK: i128 = 15_000;
-const START_LIMIT: i128 = 40_000;
-/// Com um loop ativo o teto é o limite do Claude Code, mesmo com `KF_CONTEXT_LIMIT` subido.
+/// Com um loop ativo o teto baixa para 115K, mesmo com `KF_CONTEXT_LIMIT` subido.
 const LOOP_LIMIT: i128 = 115_000;
 const WARN_RATIO: f64 = 0.8;
 /// Perfil pi (medição `--tokens --local`): aos 72,5 % do contexto efetivo o handoff é obrigatório.
@@ -48,7 +47,6 @@ type R<T> = Result<T, Fatal>;
 /// Contexto de execução (ambiente, relógio e diretórios), injetável nos testes.
 pub struct Ctx {
     pub limit_env: Option<String>,
-    pub start_env: Option<String>,
     pub modelos_path: PathBuf,
     pub marker_dir: PathBuf,
     pub loops_dir: PathBuf,
@@ -324,17 +322,6 @@ pub(crate) fn bind_sp(dir: &Path, session: &str, prompt: &Value) -> R<()> {
     Ok(())
 }
 
-fn path_stem(p: &str) -> String {
-    let name = p
-        .split(|c| c == '/' || (cfg!(windows) && c == '\\'))
-        .rfind(|c| !c.is_empty() && *c != ".")
-        .unwrap_or("");
-    match name.rfind('.') {
-        Some(i) if i > 0 && i < name.len() - 1 => name[..i].to_string(),
-        _ => name.to_string(),
-    }
-}
-
 /// Caminho do SP desta sessão se o marcador existe e o SP continua em Doing.
 fn bound_sp_doing(dir: &Path, session: &str) -> R<Option<String>> {
     let Some(raw) = read_text(&marker_path(dir, session, "sp").to_string_lossy())? else {
@@ -456,7 +443,7 @@ fn limite_loop(tokens: i128, limit: i128, nome: &str) -> String {
 
 fn limite_texto(tokens: i128, limit: i128, sp: Option<&str>) -> String {
     let action = match sp {
-        Some(sp) => format!("corre `/reflect fase {}` e só depois /sp-handoff em modo automático:\nsem perguntar, com `kf sp-handoff --launch {sp} --auto` (num SP, só sp-handoff; sem a linha Reflect da fase recusa).", path_stem(sp)),
+        Some(sp) => format!("corre /sp-handoff em modo automático:\nsem perguntar, com `kf sp-handoff --launch {sp} --auto` (num SP, só sp-handoff)."),
         None => "corre /handoff em modo automático:\nsem perguntar, escreve o handoff e lança-o com `kf handoff --launch <ficheiro> --auto`.".to_string(),
     };
     format!("[context-guard] Contexto {} >= limite {}. Acaba o passo em curso (nunca a meio de uma edição ou teste) e {action} Não repitas este aviso.", k(tokens), k(limit))
@@ -470,52 +457,6 @@ fn context_out(event: &str, text: &str) -> String {
 }
 
 // ---------- hook ----------
-
-/// `^\s*/michi(?:\s+(\S.*?))?\s*$` sobre `prompt.strip()`: `Some(alvo)` se casa (alvo `None` sem argumento).
-fn michi_start_target(prompt: &str) -> Option<Option<String>> {
-    let s = py_strip(prompt);
-    if !starts_with_ci(s, "/michi") {
-        return None;
-    }
-    let rest = &s["/michi".len()..];
-    if rest.is_empty() {
-        return Some(None);
-    }
-    let after = rest.trim_start_matches(py_ws);
-    if after.len() == rest.len() || after.contains('\n') {
-        return None;
-    }
-    Some(Some(after.to_string()))
-}
-
-fn michi_start(ctx: &Ctx, session: &str, payload: &Value, tokens: i128) -> R<Option<String>> {
-    let Some(prompt) = payload.get("prompt").and_then(Value::as_str) else {
-        return Ok(None);
-    };
-    if payload.get("hook_event_name").and_then(Value::as_str) != Some("UserPromptSubmit") {
-        return Ok(None);
-    }
-    let Some(target) = michi_start_target(prompt) else {
-        return Ok(None);
-    };
-    if matches!(
-        target.as_deref().map(str::to_lowercase).as_deref(),
-        Some("help" | "--help" | "-h" | "?")
-    ) {
-        return Ok(None);
-    }
-    let limit = limit_of(&ctx.start_env, START_LIMIT);
-    if tokens < limit || !claim(&ctx.marker_dir, session, "arranque")? {
-        return Ok(None);
-    }
-    let target = target.unwrap_or_else(|| "o SP indicado".into());
-    let text = format!(
-        "[context-guard] /michi arrancou com contexto {} >= {}. Não comeces o ciclo aqui: corre já /sp-handoff em modo automático sem perguntar (`kf sp-handoff --launch <SP> --auto`, SP: {target}) para retomar numa sessão nova. Se ainda não há SP em Doing, passa-o a Doing primeiro. Não repitas este aviso.",
-        k(tokens),
-        k(limit)
-    );
-    Ok(Some(context_out("\"UserPromptSubmit\"", &text)))
-}
 
 /// True se o fim do transcript já tem o lançamento do handoff numa chamada de ferramenta.
 fn handoff_feito(transcript: &str) -> R<bool> {
@@ -645,9 +586,6 @@ pub(crate) fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
         Some(t) => t,
         None => return Ok(None),
     };
-    if let Some(out) = michi_start(ctx, &sid, payload, tokens)? {
-        return Ok(Some(out));
-    }
     let limit = limit_of(&ctx.limit_env, DEFAULT_LIMIT);
     if event.and_then(Value::as_str) == Some("Stop") {
         return stop(
@@ -970,7 +908,6 @@ pub fn ctx_from_env(env: impl Fn(&str) -> Option<String>) -> Ctx {
         });
     Ctx {
         limit_env: crate::session::first(&env, &crate::session::CONTEXT_LIMIT_VARS),
-        start_env: env("CLAUDE_MICHI_START_LIMIT"),
         modelos_path: env("KF_MODELOS_JSON")
             .filter(|s| !s.is_empty())
             .map_or_else(PathBuf::new, PathBuf::from),
@@ -1025,8 +962,7 @@ mod tests {
 
     fn ctx(root: &Path) -> Ctx {
         Ctx {
-            limit_env: None,
-            start_env: None,
+            limit_env: Some("115000".into()),
             modelos_path: root.join("modelos.json"),
             marker_dir: root.join("m"),
             loops_dir: root.join("loops"),
@@ -1049,12 +985,13 @@ mod tests {
     fn replay_de_sessao_longa_forca_handoff_ate_ao_lancamento() {
         const LIMITE: i64 = DEFAULT_LIMIT as i64;
         let r = tmp();
-        let c = ctx(&r);
+        let mut c = ctx(&r);
+        c.limit_env = None;
         let t = r.join("t.jsonl");
         let mut body = String::new();
         let mut first_warning = None;
         let mut blocks = 0;
-        for tokens in (10..=150).step_by(5).map(|k| k * 1000) {
+        for tokens in (10..=335).step_by(5).map(|k| k * 1000) {
             body.push_str(&usage(tokens));
             body.push_str("{\"type\": \"user\", \"message\": {\"content\": \"continua\"}}\n");
             fs::write(&t, &body).unwrap();
@@ -1078,7 +1015,7 @@ mod tests {
                 blocks += 1;
             }
         }
-        assert_eq!(first_warning, Some(100_000));
+        assert_eq!(first_warning, Some(285_000));
         assert_eq!(blocks, 8);
         let call = "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"input\": {\"command\": \"kf sp-handoff --launch x.md --auto\"}}]}}\n";
         body.push_str(call);
@@ -1114,10 +1051,10 @@ mod tests {
 
     #[test]
     fn perfis_pi_e_claude_code_tem_valores_diferentes() {
-        assert_eq!((DEFAULT_LIMIT, LOOP_LIMIT), (115_000, 115_000));
-        assert_eq!(warn_de(DEFAULT_LIMIT) as i128, 100_000);
+        assert_eq!((DEFAULT_LIMIT, LOOP_LIMIT), (300_000, 115_000));
+        assert_eq!(warn_de(DEFAULT_LIMIT) as i128, 285_000);
         assert_eq!(
-            (state(99_999, DEFAULT_LIMIT), state(100_000, DEFAULT_LIMIT)),
+            (state(284_999, DEFAULT_LIMIT), state(285_000, DEFAULT_LIMIT)),
             ("ok", "aviso")
         );
         let efetivo = 100_000;
@@ -1132,19 +1069,19 @@ mod tests {
     fn limiares_e_env() {
         for (t, e) in [
             (0, "ok"),
-            (99_999, "ok"),
-            (100_000, "aviso"),
-            (114_999, "aviso"),
-            (115_000, "limite"),
+            (284_999, "ok"),
+            (285_000, "aviso"),
+            (299_999, "aviso"),
+            (300_000, "limite"),
         ] {
             assert_eq!(state(t, DEFAULT_LIMIT), e);
         }
         for (raw, e) in [
-            (None, 115_000),
-            (Some(""), 115_000),
-            (Some("abc"), 115_000),
-            (Some("0"), 115_000),
-            (Some("-5"), 115_000),
+            (None, 300_000),
+            (Some(""), 300_000),
+            (Some("abc"), 300_000),
+            (Some("0"), 300_000),
+            (Some("-5"), 300_000),
             (Some("50000"), 50_000),
             (Some(" 7 "), 7),
         ] {
@@ -1215,7 +1152,7 @@ mod tests {
         let esc = dumps_str(&sp.display().to_string());
         let esc = &esc[1..esc.len() - 1];
         assert!(
-            out.contains("/reflect fase meu-sp")
+            !out.contains("/reflect fase")
                 && out.contains(&format!("kf sp-handoff --launch {} --auto", esc))
         );
         let r2 = tmp();
@@ -1326,47 +1263,17 @@ mod tests {
     }
 
     #[test]
-    fn arranque_do_michi_com_contexto_alto() {
+    fn arranque_do_michi_nao_forca_handoff_abaixo_do_aviso() {
         let r = tmp();
-        let c = ctx(&r);
-        let ev = |p: &str, t| {
-            hook(
-                &c,
-                &payload(&r, t, "UserPromptSubmit", &format!(", \"prompt\": \"{p}\"")),
-            )
-            .unwrap()
-        };
-        let out = ev("/michi meu-sp", 50_000).unwrap();
-        assert!(
-            out.contains("/michi arrancou com contexto 50K >= 40K") && out.contains("SP: meu-sp")
+        let mut c = ctx(&r);
+        c.limit_env = None;
+        let p = payload(
+            &r,
+            200_000,
+            "UserPromptSubmit",
+            ", \"prompt\": \"/michi meu-sp\"",
         );
-        assert!(c.marker_dir.join("s1.arranque").exists());
-        assert_eq!(ev("/michi meu-sp", 50_000), None);
-        for p in ["/michi help", "/michi -h", "/michi ?", "ola"] {
-            assert_eq!(ev(p, 50_000), None, "{p}");
-        }
-        let r2 = tmp();
-        let c2 = ctx(&r2);
-        let out = hook(
-            &c2,
-            &payload(&r2, 50_000, "UserPromptSubmit", ", \"prompt\": \"/michi\""),
-        )
-        .unwrap()
-        .unwrap();
-        assert!(out.contains("o SP indicado"));
-        assert_eq!(
-            hook(
-                &ctx(&tmp()),
-                &payload(
-                    &r2,
-                    30_000,
-                    "UserPromptSubmit",
-                    ", \"prompt\": \"/michi x\""
-                )
-            )
-            .unwrap(),
-            None
-        );
+        assert_eq!(hook(&c, &p).unwrap(), None);
     }
 
     #[test]
@@ -1413,8 +1320,6 @@ mod tests {
             dumps_str("Não \"é\"\n😀\u{7f}"),
             "\"N\\u00e3o \\\"é\\\"\\n\\ud83d\\ude00\u{7f}\"".replace("é", "\\u00e9")
         );
-        assert_eq!(path_stem("/a/b/meu-sp.md"), "meu-sp");
-        assert_eq!(path_stem("a.b.c"), "a.b");
     }
 
     #[test]

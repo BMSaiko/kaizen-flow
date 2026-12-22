@@ -307,6 +307,35 @@ fn program_selection_runs_children_before_mother() {
     assert_eq!(out(&e.run(&["next"])).trim(), "RUN m");
 }
 
+#[test]
+fn program_runs_end_to_end_in_listed_order_and_closes_the_mother() {
+    let e = Env::new();
+    let list = "kind: program\nchildren:\n  - slug: k2\n  - slug: k1\n  - slug: ghost\n";
+    write_sp(e.central.path(), "TODO", "m", list);
+    write_sp(e.central.path(), "TODO", "k1", "parent: m\n");
+    write_sp(e.central.path(), "TODO", "k2", "parent: m\n");
+    let s = e.run(&["start", "--program", "m"]);
+    assert_eq!(rc(&s), 0, "{}", err(&s));
+    assert!(err(&s).contains("m lists child ghost"), "{}", err(&s));
+    for slug in ["k2", "k1"] {
+        let c = e.run(&["check"]);
+        assert_eq!(rc(&c), 2);
+        assert!(
+            err(&c).contains(&format!("next SP is {slug}. Run the michi")),
+            "{}",
+            err(&c)
+        );
+        close(e.central.path(), slug);
+    }
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 2);
+    assert!(err(&c).contains("kf sp-move m done"), "{}", err(&c));
+    close(e.central.path(), "m");
+    let c = e.run(&["check"]);
+    assert_eq!(rc(&c), 0, "{}", err(&c));
+    assert!(e.reports.path().join("default.md").exists());
+}
+
 fn ask_block(e: &Env, session: &str) -> String {
     use std::io::Write;
     use std::process::Stdio;

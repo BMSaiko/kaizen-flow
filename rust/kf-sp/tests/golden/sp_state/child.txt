@@ -1,4 +1,4 @@
-child-2026-12-02 · TODO · P2 · proj · modo -
+child-2026-12-02 · TODO · P2 · proj · modo auto
 parent: mother-2026-12-01 · dependências: -
 critérios: 0/0 · gates: 0 · michi: default
 passos (0): 

@@ -156,6 +156,14 @@ pub fn classify(d: &Value) -> (&'static str, String) {
     ("pronto", "checks verdes, sem conflitos".into())
 }
 
+pub(crate) const NO_CHECKS_GRACE_SECS: u64 = 180;
+
+pub(crate) fn has_no_checks(d: &Value) -> bool {
+    d.get("statusCheckRollup")
+        .and_then(Value::as_array)
+        .is_none_or(|a| a.is_empty())
+}
+
 fn paragem(est: &str) -> Option<i32> {
     match est {
         "merged" | "pronto" => Some(0),
@@ -205,7 +213,13 @@ pub(crate) fn watch(
                 continue;
             }
         };
-        let (est, det) = classify(&d);
+        let (mut est, mut det) = classify(&d);
+        if est == "pronto"
+            && has_no_checks(&d)
+            && (clock() - inicio).as_secs() < NO_CHECKS_GRACE_SECS
+        {
+            (est, det) = ("pendente", String::new());
+        }
         let chave = (
             est.to_string(),
             if est != "pendente" {
@@ -375,7 +389,7 @@ mod tests {
     #[test]
     fn pendente_depois_pronto_sem_repetir() {
         let p = json!({"state":"OPEN","mergeable":"UNKNOWN"});
-        let r = json!({"state":"OPEN","mergeable":"MERGEABLE"});
+        let r = json!({"state":"OPEN","mergeable":"MERGEABLE","statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"}]});
         let (rc, l) = corre(vec![Ok(p.clone()), Ok(p), Ok(r)], opc());
         assert_eq!(rc, 0);
         assert_eq!(
@@ -385,6 +399,18 @@ mod tests {
                 "PR 1: pronto - checks verdes, sem conflitos"
             ]
         );
+    }
+
+    #[test]
+    fn empty_check_list_waits_for_the_grace_period() {
+        let empty = json!({"state":"OPEN","mergeable":"MERGEABLE","statusCheckRollup":[]});
+        let red = json!({"state":"OPEN","mergeable":"MERGEABLE","statusCheckRollup":[{"name":"ci","status":"COMPLETED","conclusion":"FAILURE","detailsUrl":"u"}]});
+        let (rc, l) = corre(vec![Ok(empty.clone()), Ok(red)], opc());
+        assert_eq!(rc, 5);
+        assert_eq!(l, vec!["PR 1: pendente", "PR 1: erro - ci (u)"]);
+        let (rc, l) = corre((0..4).map(|_| Ok(empty.clone())).collect(), opc());
+        assert_eq!(rc, 0);
+        assert_eq!(l.len(), 2);
     }
 
     #[test]
@@ -483,7 +509,7 @@ mod tests {
             (
                 json!({"state":"OPEN","mergeable":null,"statusCheckRollup":null,"reviewDecision":null}),
                 0,
-                "PR 7: pronto - checks verdes, sem conflitos",
+                "PR 7: pendente",
             ),
         ];
         for (d, rc_esp, linha) in casos {

@@ -251,9 +251,11 @@ const GUARDED: [&str; 6] = ["commit", "push", "add", "checkout", "switch", "merg
 struct GitHit {
     sub: String,
     dir: String,
+    args: Vec<String>,
 }
 
-fn find_guarded(command: &str, cwd: &str) -> Option<GitHit> {
+fn find_guarded(command: &str, cwd: &str) -> Vec<GitHit> {
+    let mut hits = Vec::new();
     let mut base = cwd.to_string();
     for cmd in tokenize(command) {
         let Some(p) = program(&cmd.toks) else {
@@ -296,12 +298,63 @@ fn find_guarded(command: &str, cwd: &str) -> Option<GitHit> {
         {
             continue;
         }
-        return Some(GitHit {
+        hits.push(GitHit {
             sub: sub.clone(),
             dir,
+            args: rest[i + 1..].to_vec(),
         });
     }
-    None
+    hits
+}
+
+const LEAVE_FLAGS: [&str; 9] = [
+    "-b",
+    "-B",
+    "-c",
+    "-C",
+    "-d",
+    "--create",
+    "--force-create",
+    "--orphan",
+    "--detach",
+];
+
+fn leaves_branch(hit: &GitHit) -> bool {
+    if !matches!(hit.sub.as_str(), "checkout" | "switch") {
+        return false;
+    }
+    if hit
+        .args
+        .iter()
+        .take_while(|a| *a != "--")
+        .any(|a| LEAVE_FLAGS.contains(&a.as_str()))
+    {
+        return true;
+    }
+    if hit.args.iter().any(|a| a == "--") {
+        return false;
+    }
+    let targets: Vec<&str> = hit
+        .args
+        .iter()
+        .map(String::as_str)
+        .filter(|a| *a == "-" || !a.starts_with('-'))
+        .collect();
+    let [target] = targets[..] else {
+        return false;
+    };
+    if hit.sub == "switch" || target == "-" {
+        return true;
+    }
+    if target == "HEAD" {
+        return false;
+    }
+    [
+        format!("{target}^{{commit}}"),
+        format!("refs/remotes/origin/{target}"),
+    ]
+    .iter()
+    .any(|r| git(&hit.dir, &["rev-parse", "--verify", "--quiet", r]).is_some())
 }
 
 fn norm_sys(p: &str) -> String {
@@ -325,7 +378,10 @@ fn parent_of(p: &str) -> String {
 }
 
 pub fn check_branch(command: &str, cwd: &str) -> Option<String> {
-    let hit = find_guarded(command, cwd)?;
+    find_guarded(command, cwd).iter().find_map(check_hit)
+}
+
+fn check_hit(hit: &GitHit) -> Option<String> {
     let root_dir = project_root();
     let root = norm_sys(&root_dir);
     let top = git(&hit.dir, &["rev-parse", "--show-toplevel"])?;
@@ -369,6 +425,12 @@ pub fn check_branch(command: &str, cwd: &str) -> Option<String> {
         return Some(format!(
             "KF: \"git {}\" bloqueado — o vault está na branch \"{}\", não em master. Corre primeiro: git checkout master",
             hit.sub, branch
+        ));
+    }
+    if branch == "master" && top_n == main_root && leaves_branch(hit) {
+        return Some(format!(
+            "KF: \"git {}\" bloqueado — o checkout principal do vault fica em master. Trabalha numa worktree: kf sb-worktree ensure <slug>",
+            hit.sub
         ));
     }
     None

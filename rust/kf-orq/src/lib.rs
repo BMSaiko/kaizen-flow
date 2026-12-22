@@ -1,6 +1,7 @@
 //! Orquestração em Rust (SP kaizenflow-orquestracao): processos com timeout e portes de `pr_watch`, …
 //! Contrato: `docs/contratos-orquestracao.md`.
 
+pub mod ci_proof;
 pub mod ci_watch;
 pub use kf_sp::dossier;
 pub mod herdr;

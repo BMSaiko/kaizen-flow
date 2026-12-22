@@ -32,6 +32,7 @@ pub mod sp_approval;
 pub mod sp_approve;
 pub mod sp_archive;
 pub mod sp_cache;
+pub mod sp_cost;
 pub mod sp_coverage_diff;
 pub mod sp_execution;
 pub mod sp_find;

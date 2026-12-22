@@ -478,6 +478,17 @@ pub fn render(raw: &[u8], p: &Value) -> Res<Vec<u8>> {
     Ok(out)
 }
 
+fn target_path(root: &Path, rel: &str) -> PathBuf {
+    let direct = root.join(rel);
+    if direct.exists() {
+        return direct;
+    }
+    match rel.strip_prefix(".claude/").map(|r| root.join(r)) {
+        Some(core) if core.exists() => core,
+        _ => direct,
+    }
+}
+
 /// Aplica os papéis aos ficheiros de `alvos` (relativos à raiz do repo); devolve os que diferiam.
 pub fn sync(path: &Path, check: bool) -> Res<Vec<String>> {
     let data = load(path)?;
@@ -501,7 +512,7 @@ pub fn sync(path: &Path, check: bool) -> Res<Vec<String>> {
             .flatten()
             .filter_map(Value::as_str)
         {
-            let f = root.join(rel);
+            let f = target_path(&root, rel);
             let raw = std::fs::read(&f).map_err(|_| format!("alvo não encontrado: {rel}"))?;
             let novo = render(&raw, p).map_err(|e| format!("{rel}: {e}"))?;
             if novo != raw {
@@ -1761,6 +1772,38 @@ mod tests {
             .unwrap_err()
             .starts_with("effort inválido"));
         let _ = std::fs::remove_dir_all(&raiz);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sync_through_symlinked_config_reaches_core_layout() {
+        let root = tmp("sync-core");
+        let core = root.join("core");
+        let vault = root.join("vault/.claude");
+        std::fs::create_dir_all(core.join(".claude")).unwrap();
+        std::fs::create_dir_all(core.join("commands")).unwrap();
+        std::fs::create_dir_all(&vault).unwrap();
+        let target = core.join("commands/sp.md");
+        std::fs::write(&target, "---\nmodel: old\neffort: medium\n---\nbody\n").unwrap();
+        std::fs::write(
+            core.join(".claude/modelos.json"),
+            r#"{"papeis":{"a":{"model":"m","effort":"low"}},"alvos":{"a":[".claude/commands/sp.md"]}}"#,
+        )
+        .unwrap();
+        let cfg = vault.join("modelos.json");
+        std::os::unix::fs::symlink(core.join(".claude/modelos.json"), &cfg).unwrap();
+        assert_eq!(sync(&cfg, true).unwrap(), [".claude/commands/sp.md"]);
+        sync(&cfg, false).unwrap();
+        assert!(sync(&cfg, true).unwrap().is_empty());
+        assert_eq!(
+            std::fs::read_to_string(&target).unwrap(),
+            "---\nmodel: m\neffort: low\n---\nbody\n"
+        );
+        std::fs::remove_file(&target).unwrap();
+        assert!(sync(&cfg, true)
+            .unwrap_err()
+            .starts_with("alvo não encontrado"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

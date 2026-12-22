@@ -1,6 +1,6 @@
 use chrono::DateTime;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 const USAGE: &str = "usage: kf sp-tempos [--raiz RAIZ] [--json]\n";
@@ -64,20 +64,36 @@ pub(crate) fn hours_by_phase(text: &str) -> BTreeMap<String, f64> {
         .collect()
 }
 
-pub(crate) fn build(dir: &Path) -> Report {
+pub(crate) fn central_dirs(root: &Path) -> Vec<PathBuf> {
+    let mut dirs = vec![kf_disco::state_global()];
+    let local = kf_disco::state_local(root);
+    if !dirs.contains(&local) {
+        dirs.push(local);
+    }
+    dirs
+}
+
+pub(crate) fn journal_text(root: &Path, slug: &str) -> Option<String> {
+    central_dirs(root)
+        .iter()
+        .find_map(|d| std::fs::read_to_string(d.join(format!("{slug}.journal.jsonl"))).ok())
+}
+
+pub(crate) fn build(dirs: &[PathBuf]) -> Report {
     let mut report = Report::default();
     let mut all: BTreeMap<String, Vec<f64>> = BTreeMap::new();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return report;
-    };
-    let mut files: Vec<PathBuf> = entries
-        .flatten()
+    let mut seen = BTreeSet::new();
+    let mut files: Vec<PathBuf> = dirs
+        .iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flat_map(|entries| entries.flatten())
         .map(|e| e.path())
         .filter(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| n.ends_with(".journal.jsonl"))
         })
+        .filter(|p| seen.insert(p.file_name().map(|n| n.to_os_string())))
         .collect();
     files.sort();
     for f in files {
@@ -153,7 +169,7 @@ pub(crate) fn to_json(r: &Report) -> Value {
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let mut raiz = PathBuf::from(".");
+    let mut raiz = None;
     let mut json = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -161,7 +177,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             "-h" | "--help" => return (USAGE.to_string(), String::new(), 0),
             "--json" => json = true,
             "--raiz" => match it.next() {
-                Some(v) => raiz = PathBuf::from(v),
+                Some(v) => raiz = Some(PathBuf::from(v)),
                 None => {
                     return (
                         String::new(),
@@ -179,7 +195,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         }
     }
-    let report = build(&kf_disco::state_dir(&raiz));
+    let dirs = match raiz {
+        Some(r) => vec![kf_disco::state_dir(&r)],
+        None => central_dirs(Path::new(".")),
+    };
+    let report = build(&dirs);
     if json {
         return (format!("{}\n", to_json(&report)), String::new(), 0);
     }

@@ -1,4 +1,4 @@
-use kf_sp::phases::{michi_de_texto, missing, order_error, required_for, run, CANONICAL};
+use kf_sp::phases::{escalao_de_texto, missing, order_error, required_for, run, CANONICAL};
 use kf_sp::sp_journal::{begin, finish, paths, reverted, skip};
 use std::path::Path;
 
@@ -23,75 +23,72 @@ fn tmp(_tag: &str) -> Tmp {
 
 fn skip_all_before(d: &Tmp, slug: &str, fase: &str) {
     let idx = CANONICAL.iter().position(|p| *p == fase).unwrap();
-    for p in required_for("default") {
+    for p in required_for("grande") {
         let pi = CANONICAL.iter().position(|q| *q == p).unwrap();
         if pi < idx {
-            skip(d, slug, p, "p0", "teste").unwrap();
+            skip(d, slug, p, p, "teste").unwrap();
         }
     }
 }
 
 #[test]
-fn nivel_simples_exige_conjunto_reduzido() {
-    let req = required_for("simples");
-    assert!(!req.contains(&"dr"));
-    assert!(!req.contains(&"grill"));
-    assert!(!req.contains(&"commit"));
-    assert!(req.contains(&"dp"));
-    assert!(req.contains(&"reflect"));
-    assert_eq!(req.len(), CANONICAL.len() - 3);
+fn escalao_pequena_exige_conjunto_reduzido() {
+    let req = required_for("pequena");
+    assert!(!req.contains(&"entender"));
+    assert!(!req.contains(&"plano"));
+    assert!(req.contains(&"fazer"));
+    assert!(req.contains(&"verificar"));
+    assert!(req.contains(&"ship"));
+    assert_eq!(req.len(), CANONICAL.len() - 2);
 }
 
 #[test]
-fn nivel_default_complexo_critico_exigem_sequencia_completa() {
-    let sem_commit: Vec<&str> = CANONICAL
-        .iter()
-        .copied()
-        .filter(|p| *p != "commit")
-        .collect();
-    for nivel in ["default", "complexo", "critico", "desconhecido", ""] {
-        assert_eq!(required_for(nivel), sem_commit, "nivel {nivel}");
+fn escalao_grande_ou_desconhecido_exige_sequencia_completa() {
+    for tier in ["grande", "desconhecido", ""] {
+        assert_eq!(required_for(tier), CANONICAL, "escalão {tier}");
     }
 }
 
 #[test]
 fn missing_lista_fases_sem_fim_nem_skip() {
     let d = tmp("missing");
-    begin(&d, "s", "dr", "p1", true).unwrap();
-    finish(&d, "s", "dr", "p1").unwrap();
-    skip(&d, "s", "grill", "p1", "teste").unwrap();
-    let falta = missing(&d, "s", "default");
-    assert_eq!(falta[0], "dp");
-    assert!(!falta.contains(&"dr".to_string()));
-    assert!(!falta.contains(&"grill".to_string()));
-    assert!(!falta.contains(&"commit".to_string()));
-    assert_eq!(falta.len(), CANONICAL.len() - 3);
+    begin(&d, "s", "entender", "p1", true).unwrap();
+    finish(&d, "s", "entender", "p1").unwrap();
+    skip(&d, "s", "plano", "p1", "teste").unwrap();
+    let falta = missing(&d, "s", "grande");
+    assert_eq!(falta[0], "fazer");
+    assert!(!falta.contains(&"entender".to_string()));
+    assert!(!falta.contains(&"plano".to_string()));
+    assert_eq!(falta.len(), CANONICAL.len() - 2);
 }
 
 #[test]
 fn missing_sem_journal_devolve_tudo() {
     let d = tmp("sem-journal");
-    let falta = missing(&d, "s", "default");
-    assert!(!falta.contains(&"commit".to_string()));
-    assert_eq!(falta.len(), CANONICAL.len() - 1);
+    assert_eq!(missing(&d, "s", "grande"), CANONICAL);
+    assert_eq!(missing(&d, "s", "media"), required_for("media"));
+    assert_eq!(missing(&d, "s", "pequena"), required_for("pequena"));
 }
 
 #[test]
-fn missing_simples_ignora_dr_e_grill() {
-    let d = tmp("missing-simples");
-    skip(&d, "s", "dp", "p1", "teste").unwrap();
-    let falta = missing(&d, "s", "simples");
-    assert!(!falta.contains(&"dr".to_string()));
-    assert!(!falta.contains(&"grill".to_string()));
-    assert!(falta.contains(&"da".to_string()));
-    assert_eq!(falta.len(), CANONICAL.len() - 4);
+fn missing_pequena_ignora_entender_e_plano() {
+    let d = tmp("missing-pequena");
+    skip(&d, "s", "fazer", "p1", "teste").unwrap();
+    let falta = missing(&d, "s", "pequena");
+    assert!(!falta.contains(&"entender".to_string()));
+    assert!(!falta.contains(&"plano".to_string()));
+    assert!(falta.contains(&"verificar".to_string()));
+    assert_eq!(falta.len(), CANONICAL.len() - 3);
 }
 
 #[test]
 fn begin_recusa_se_fase_obrigatoria_anterior_esta_em_falta() {
     let d = tmp("ordem-recusa");
-    let err = begin(&d, "s", "da", "p1", true).unwrap_err();
-    assert!(err.contains("dr"), "mensagem nomeia a fase em falta: {err}");
+    let err = begin(&d, "s", "verificar", "p1", true).unwrap_err();
+    assert!(
+        err.contains("entender"),
+        "mensagem nomeia a fase em falta: {err}"
+    );
     assert!(
         err.contains("kf sp-journal skip"),
         "mensagem sugere o comando: {err}"
@@ -101,28 +98,28 @@ fn begin_recusa_se_fase_obrigatoria_anterior_esta_em_falta() {
 #[test]
 fn begin_ok_quando_fases_anteriores_foram_saltadas() {
     let d = tmp("ordem-skip");
-    skip_all_before(&d, "s", "da");
-    begin(&d, "s", "da", "p1", true).unwrap();
+    skip_all_before(&d, "s", "verificar");
+    begin(&d, "s", "verificar", "p1", true).unwrap();
 }
 
 #[test]
 fn begin_ok_quando_fases_anteriores_foram_feitas() {
     let d = tmp("ordem-fim");
-    for p in ["dr", "grill", "dp"] {
+    for p in ["entender", "plano", "fazer"] {
         begin(&d, "s", p, "p1", true).unwrap();
         finish(&d, "s", p, "p1").unwrap();
     }
-    begin(&d, "s", "da", "p1", true).unwrap();
+    begin(&d, "s", "verificar", "p1", true).unwrap();
 }
 
 #[test]
 fn begin_recusa_mesmo_com_fase_anterior_aberta_sem_fim() {
     let d = tmp("ordem-aberta");
-    skip(&d, "s", "dr", "p1", "teste").unwrap();
-    skip(&d, "s", "grill", "p1", "teste").unwrap();
-    begin(&d, "s", "dp", "p1", true).unwrap();
-    let err = begin(&d, "s", "da", "p1", true).unwrap_err();
-    assert!(err.contains("dp"), "{err}");
+    skip(&d, "s", "entender", "p1", "teste").unwrap();
+    skip(&d, "s", "plano", "p1", "teste").unwrap();
+    begin(&d, "s", "fazer", "p1", true).unwrap();
+    let err = begin(&d, "s", "verificar", "p1", true).unwrap_err();
+    assert!(err.contains("fazer"), "{err}");
 }
 
 #[test]
@@ -135,12 +132,12 @@ fn fase_freeform_nao_sujeita_a_ordem() {
 #[test]
 fn skip_regista_evento_com_motivo() {
     let d = tmp("skip-evento");
-    skip(&d, "s", "dr", "p1", "decisão do BMS").unwrap();
+    skip(&d, "s", "entender", "p1", "decisão do BMS").unwrap();
     let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
     let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
     assert_eq!(line["evento"], "skip");
     assert_eq!(line["motivo"], "decisão do BMS");
-    assert_eq!(line["fase"], "dr");
+    assert_eq!(line["fase"], "entender");
 }
 
 #[test]
@@ -154,7 +151,7 @@ fn cli_skip_sem_motivo_recusa() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "dr",
+        "entender",
         "--passo",
         "p1",
     ]);
@@ -173,7 +170,7 @@ fn cli_skip_com_motivo_regista() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "dr",
+        "entender",
         "--passo",
         "p1",
         "--motivo",
@@ -195,7 +192,7 @@ fn order_error_consistente_com_commit_dir() {
     let d = tmp("ordem-commit-dir");
     let cd = d.join("cd");
     std::fs::create_dir_all(&cd).unwrap();
-    skip(&cd, "s", "dr", "p1", "teste").unwrap();
+    skip(&cd, "s", "entender", "p1", "teste").unwrap();
     let root = d.to_string_lossy().into_owned();
     let cd_s = cd.to_string_lossy().into_owned();
     let (_, err, rc) = run_journal(&[
@@ -207,7 +204,7 @@ fn order_error_consistente_com_commit_dir() {
         "--commit-dir",
         cd_s.as_str(),
         "--fase",
-        "grill",
+        "plano",
         "--passo",
         "p1",
     ]);
@@ -219,7 +216,7 @@ fn order_error_consistente_com_commit_dir() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "grill",
+        "plano",
         "--passo",
         "p1",
     ]);
@@ -237,7 +234,7 @@ fn cli_skip_sem_passo_passo_por_omissao() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "dr",
+        "entender",
         "--motivo",
         "teste",
     ]);
@@ -245,7 +242,7 @@ fn cli_skip_sem_passo_passo_por_omissao() {
     let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
     let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
     assert_eq!(line["evento"], "skip");
-    assert_eq!(line["passo"], "dr");
+    assert_eq!(line["passo"], "entender");
 }
 
 #[test]
@@ -261,7 +258,7 @@ fn cli_inicio_simples_com_sp_injetavel_rc_zero() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "dp",
+        "fazer",
         "--passo",
         "p1",
         "--sp",
@@ -275,28 +272,28 @@ fn cli_inicio_simples_com_sp_injetavel_rc_zero() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "dp",
+        "fazer",
         "--passo",
         "p1",
     ]);
     assert_ne!(rc2, 0, "sem --sp o michi é default e dp exige dr/grill");
-    assert!(err2.contains("dr"), "{err2}");
+    assert!(err2.contains("entender"), "{err2}");
 }
 
 #[test]
 fn revertido_anula_fim_para_missing_e_ordem() {
     let d = tmp("revertido-anula");
-    begin(&d, "s", "dr", "p1", true).unwrap();
-    finish(&d, "s", "dr", "p1").unwrap();
-    reverted(&d, "s", "dr", "p1").unwrap();
+    begin(&d, "s", "entender", "p1", true).unwrap();
+    finish(&d, "s", "entender", "p1").unwrap();
+    reverted(&d, "s", "entender", "p1").unwrap();
     assert!(
-        missing(&d, "s", "default").contains(&"dr".to_string()),
+        missing(&d, "s", "grande").contains(&"entender".to_string()),
         "fase revertida volta a faltar"
     );
-    let err = order_error(&d, None, "s", "default", "grill").unwrap();
-    assert!(err.contains("dr"), "{err}");
-    skip(&d, "s", "dr", "p1", "refeito").unwrap();
-    assert!(!missing(&d, "s", "default").contains(&"dr".to_string()));
+    let err = order_error(&d, None, "s", "default", "plano").unwrap();
+    assert!(err.contains("entender"), "{err}");
+    skip(&d, "s", "entender", "p1", "refeito").unwrap();
+    assert!(!missing(&d, "s", "grande").contains(&"entender".to_string()));
 }
 
 fn git(dir: &Path, args: &[&str]) {
@@ -331,7 +328,7 @@ fn order_error_consistente_entre_roots() {
     );
     git(&d, &["config", "sbwt.y.slug", "proj-y-2026-12-14"]);
 
-    skip(&wt, "proj-x-2026-12-14", "dr", "p1", "teste").unwrap();
+    skip(&wt, "proj-x-2026-12-14", "entender", "p1", "teste").unwrap();
     let root_main = d.to_string_lossy().into_owned();
     let (_, err, rc) = run_journal(&[
         "inicio",
@@ -340,7 +337,7 @@ fn order_error_consistente_entre_roots() {
         "--raiz",
         root_main.as_str(),
         "--fase",
-        "grill",
+        "plano",
         "--passo",
         "p1",
     ]);
@@ -350,10 +347,13 @@ fn order_error_consistente_entre_roots() {
     );
     let (out, _, rc2) =
         run_fase_check(&["--slug", "proj-x-2026-12-14", "--raiz", root_main.as_str()]);
-    assert!(!out.contains("dr"), "fase-check concorda com inicio: {out}");
+    assert!(
+        !out.contains("entender"),
+        "fase-check concorda com inicio: {out}"
+    );
     assert_ne!(rc2, 0);
 
-    skip(&d, "proj-y-2026-12-14", "dr", "p1", "teste").unwrap();
+    skip(&d, "proj-y-2026-12-14", "entender", "p1", "teste").unwrap();
     let root_wt = wt2.to_string_lossy().into_owned();
     let (_, err2, rc3) = run_journal(&[
         "inicio",
@@ -362,7 +362,7 @@ fn order_error_consistente_entre_roots() {
         "--raiz",
         root_wt.as_str(),
         "--fase",
-        "grill",
+        "plano",
         "--passo",
         "p1",
     ]);
@@ -375,13 +375,13 @@ fn order_error_consistente_entre_roots() {
 #[test]
 fn revertido_de_um_passo_nao_anula_outro_passo_da_fase() {
     let d = tmp("revertido-passo");
-    skip_all_before(&d, "s", "da");
-    begin(&d, "s", "da", "p1", true).unwrap();
-    finish(&d, "s", "da", "p1").unwrap();
-    begin(&d, "s", "da", "p2", true).unwrap();
-    reverted(&d, "s", "da", "p2").unwrap();
+    skip_all_before(&d, "s", "verificar");
+    begin(&d, "s", "verificar", "gates", true).unwrap();
+    finish(&d, "s", "verificar", "gates").unwrap();
+    begin(&d, "s", "verificar", "p2", true).unwrap();
+    reverted(&d, "s", "verificar", "p2").unwrap();
     assert!(
-        !missing(&d, "s", "default").contains(&"da".to_string()),
+        !missing(&d, "s", "pequena").contains(&"verificar".to_string()),
         "da satisfeita pelo passo p1 mesmo com p2 revertido"
     );
 }
@@ -397,12 +397,16 @@ fn begin_independente_da_pasta_central() {
     )
     .unwrap();
     std::env::set_var("KF_SP_ROOT", &central);
-    begin(&d, "s-indep", "dp", "p1", true).expect("simples da central: dp sem dr/grill anteriores");
+    begin(&d, "s-indep", "fazer", "p1", true)
+        .expect("simples da central: dp sem dr/grill anteriores");
     let vazio = d.join("vazio");
     std::fs::create_dir_all(&vazio).unwrap();
     std::env::set_var("KF_SP_ROOT", &vazio);
-    let err = begin(&d, "s", "da", "p1", true).unwrap_err();
-    assert!(err.contains("dr"), "root vazia: default exige dr: {err}");
+    let err = begin(&d, "s", "verificar", "p1", true).unwrap_err();
+    assert!(
+        err.contains("entender"),
+        "root vazia: default exige dr: {err}"
+    );
 }
 
 #[test]
@@ -426,19 +430,16 @@ fn skip_recusa_fase_nao_canonica() {
 }
 
 #[test]
-fn michi_de_texto_ignora_aspas_e_maiusculas() {
-    assert_eq!(
-        michi_de_texto("---\nmichi_modelo: \"simples\"\n---\n"),
-        "simples"
-    );
-    assert_eq!(
-        michi_de_texto("---\nmichi_modelo: 'Simples'\n---\n"),
-        "simples"
-    );
-    assert_eq!(
-        michi_de_texto("---\nmichi_modelo: SIMPLES\n---\n"),
-        "simples"
-    );
+fn escalao_de_texto_ignora_aspas_maiusculas_e_indentacao() {
+    let tier = |line: &str| escalao_de_texto(&format!("---\n{line}\n---\n"));
+    assert_eq!(tier("michi_modelo: \"simples\""), "pequena");
+    assert_eq!(tier("michi_modelo: 'Simples'"), "pequena");
+    assert_eq!(tier("michi_modelo: SIMPLES"), "pequena");
+    assert_eq!(tier("  michi_modelo: simples"), "pequena");
+    assert_eq!(tier("escalao: \"media\""), "media");
+    assert_eq!(tier("escalao: 'Media'"), "media");
+    assert_eq!(tier("escalao: MEDIA"), "media");
+    assert_eq!(tier("  escalao: media"), "media");
 }
 
 #[test]
@@ -452,11 +453,11 @@ fn cli_fase_check_slug_invalido_rc_2() {
 fn cli_fase_check_incompleto_rc_nao_zero() {
     let d = tmp("fase-check-incompleto");
     let root = d.to_string_lossy().into_owned();
-    skip(&d, "s", "dr", "p1", "teste").unwrap();
+    skip(&d, "s", "entender", "p1", "teste").unwrap();
     let (out, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
     assert_ne!(rc, 0);
-    assert!(!out.contains("dr"));
-    assert!(out.contains("grill"), "lista as fases em falta: {out}");
+    assert!(!out.contains("entender"));
+    assert!(out.contains("plano"), "lista as fases em falta: {out}");
 }
 
 #[test]
@@ -464,7 +465,7 @@ fn cli_fase_check_completo_rc_zero() {
     let d = tmp("fase-check-completo");
     let root = d.to_string_lossy().into_owned();
     for p in CANONICAL {
-        skip(&d, "s", p, "p1", "teste").unwrap();
+        skip(&d, "s", p, p, "teste").unwrap();
     }
     let (out, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
     assert_eq!(rc, 0);
@@ -479,12 +480,12 @@ fn run_fase_check(args: &[&str]) -> (String, String, i32) {
 fn fase_com_passo_aberto_nao_conta_satisfeita() {
     let d = tmp("passo-aberto");
     let root = d.to_string_lossy().into_owned();
-    skip_all_before(&d, "s", "da");
-    begin(&d, "s", "da", "p1", true).unwrap();
-    finish(&d, "s", "da", "p1").unwrap();
-    begin(&d, "s", "da", "p2", true).unwrap();
-    let falta = missing(&d, "s", "default");
-    assert!(falta.contains(&"da".to_string()), "{falta:?}");
+    skip_all_before(&d, "s", "verificar");
+    begin(&d, "s", "verificar", "p1", true).unwrap();
+    finish(&d, "s", "verificar", "p1").unwrap();
+    begin(&d, "s", "verificar", "p2", true).unwrap();
+    let falta = missing(&d, "s", "grande");
+    assert!(falta.contains(&"verificar".to_string()), "{falta:?}");
     let (_, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
     assert_ne!(rc, 0);
 }
@@ -500,13 +501,13 @@ fn fase_em_maiusculas_e_canonica() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "DA",
+        "VERIFICAR",
         "--passo",
-        "p1",
+        "gates",
     ]);
     assert_ne!(rc, 0, "{err}");
-    assert!(err.contains("dr"), "{err}");
-    skip_all_before(&d, "s", "da");
+    assert!(err.contains("entender"), "{err}");
+    skip_all_before(&d, "s", "verificar");
     let (_, err2, rc2) = run_journal(&[
         "inicio",
         "--slug",
@@ -514,9 +515,9 @@ fn fase_em_maiusculas_e_canonica() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "DA",
+        "VERIFICAR",
         "--passo",
-        "p1",
+        "gates",
     ]);
     assert_eq!(rc2, 0, "{err2}");
     let (_, _, rc3) = run_journal(&[
@@ -526,27 +527,19 @@ fn fase_em_maiusculas_e_canonica() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "DA",
+        "VERIFICAR",
         "--passo",
-        "p1",
+        "gates",
     ]);
     assert_eq!(rc3, 0);
-    let falta = missing(&d, "s", "default");
-    assert!(!falta.contains(&"da".to_string()), "{falta:?}");
-}
-
-#[test]
-fn michi_de_texto_ignora_indentacao() {
-    assert_eq!(
-        michi_de_texto("---\n  michi_modelo: simples\n---\n"),
-        "simples"
-    );
+    let falta = missing(&d, "s", "pequena");
+    assert!(!falta.contains(&"verificar".to_string()), "{falta:?}");
 }
 
 #[test]
 fn order_error_sugere_skip_sem_passo() {
     let d = tmp("order-msg");
-    let err = order_error(&d, None, "s", "default", "grill").unwrap();
+    let err = order_error(&d, None, "s", "default", "plano").unwrap();
     assert!(!err.contains("--passo"), "{err}");
 }
 
@@ -554,12 +547,12 @@ fn order_error_sugere_skip_sem_passo() {
 fn fase_com_passo_aberto_antes_de_fim_de_outro_falta() {
     let d = tmp("aberto-antes");
     let root = d.to_string_lossy().into_owned();
-    skip_all_before(&d, "s", "da");
-    begin(&d, "s", "da", "p1", true).unwrap();
-    begin(&d, "s", "da", "p2", true).unwrap();
-    finish(&d, "s", "da", "p1").unwrap();
-    let falta = missing(&d, "s", "default");
-    assert!(falta.contains(&"da".to_string()), "{falta:?}");
+    skip_all_before(&d, "s", "verificar");
+    begin(&d, "s", "verificar", "p1", true).unwrap();
+    begin(&d, "s", "verificar", "p2", true).unwrap();
+    finish(&d, "s", "verificar", "p1").unwrap();
+    let falta = missing(&d, "s", "grande");
+    assert!(falta.contains(&"verificar".to_string()), "{falta:?}");
     let (_, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
     assert_ne!(rc, 0);
 }

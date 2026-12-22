@@ -392,3 +392,61 @@ fn gate_full_fails_without_integrated_base_and_on_failing_command() {
     let (_, err, rc) = kf_guard::gate::run(&[]);
     assert_eq!(rc, 64, "{err}");
 }
+
+fn vault_with_worktree(tag: &str) -> (PathBuf, PathBuf) {
+    let (_o, work) = setup(tag, "master", false);
+    std::fs::create_dir_all(work.join("knowledge")).unwrap();
+    commit(&work, "AGENTS.md", "x");
+    let tree = work.parent().unwrap().join("tree");
+    git(
+        &work,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/w",
+            tree.to_str().unwrap(),
+        ],
+    );
+    (work, tree)
+}
+
+#[test]
+fn newline_separates_commands() {
+    let (work, tree) = vault_with_worktree("newline");
+    let t = tree.display();
+    for ok in [
+        format!("W={t}; S=/tmp\ncd $W && git add a && git commit -m x"),
+        format!("echo a\ncd {t} && git commit -m x"),
+        format!("W={t} S=/tmp; cd $W && git commit -m x"),
+        format!("cd {t} &&\n  git commit -m x"),
+        format!("W={t}\ngit -C \"$W\" commit -m x"),
+        "cat <<'EOF'\ngit commit -m x\nEOF".to_string(),
+        "echo a # don't\necho git commit".to_string(),
+    ] {
+        assert_eq!(check(&work, &ok), None, "{ok}");
+    }
+    for bad in [
+        "echo a\ngit commit -m x".to_string(),
+        "# don't\ngit commit -m x".to_string(),
+        "cat <<EOF\nbody\nEOF\ngit commit -m x".to_string(),
+        format!("W={}\ngit -C $W commit -m x", work.display()),
+        format!("cd {t}\ngit commit -m x"),
+    ] {
+        assert!(check(&work, &bad).is_some(), "{bad}");
+    }
+}
+
+#[test]
+fn newline_does_not_hide_forbidden_commands() {
+    let deny = |c: &str| {
+        kf_guard::avaliar("Bash", &serde_json::json!({ "command": c }), ".", &|_| true).is_some()
+    };
+    assert!(deny("echo a\ngit push --force"));
+    assert!(deny("echo a\ncat .env"));
+    assert!(deny("n=2; echo $((1<<n))\ngit push --force"));
+    assert!(deny("cat <<EOF\nbody\nEOF\ngit push --force"));
+    assert!(!deny("cat > n.md <<'EOF'\ngit push --force\nEOF"));
+    assert!(!deny("git commit -m 'a\ngit push --force'"));
+}

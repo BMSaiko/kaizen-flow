@@ -14,7 +14,7 @@
   {
     "name": "context-budget",
     "rc": 0,
-    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 82 | sempre\nAGENTS.md | 750 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 3800 | sempre\nTOTAL | 4632 | limite 15360\n",
+    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 82 | sempre\nAGENTS.md | 750 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 3646 | sempre\nTOTAL | 4478 | limite 15360\n",
     "stderr": ""
   },
   {
@@ -38,7 +38,7 @@
   {
     "name": "modelos-list",
     "rc": 0,
-    "stdout": "sp-autor     claude-opus-5-5        low\nmichi-exec   claude-sonnet-5-5      low\nmichi-leve   claude-haiku-5-5       low\nsub-agente   claude-sonnet-5-5      low\nmichi-complexo claude-opus-5-5        low\nmichi-critico claude-fable-5-2       low\nrevisor      claude-fable-5-2       low\n",
+    "stdout": "sp-autor     claude-opus-5-6        low\nmichi-exec   claude-sonnet-5-6      low\nmichi-leve   claude-haiku-5-5       low\nsub-agente   claude-sonnet-5-6      low\nmichi-complexo claude-opus-5-6        low\nmichi-critico claude-fable-5-2       low\nrevisor      claude-fable-5-2       low\n",
     "stderr": ""
   },
   {

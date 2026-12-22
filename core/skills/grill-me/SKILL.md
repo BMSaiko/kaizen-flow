@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: Entrevista o user para afinar um plano ou design até haver entendimento partilhado e sai com a lista de decisões. Usar na fase 1 do michi ou quando pedem «grill me» ou «afina o plano».
+description: Entrevista o user para afinar um plano ou design até haver entendimento partilhado e sai com a lista de decisões. Usar na fase entender do michi ou quando pedem «grill me» ou «afina o plano».
 version: 2.0.0
 ---
 # Grill-me
@@ -28,7 +28,7 @@ Antes de perguntar, resolver com `Read`/`Grep`/`Glob`/`Bash`/`WebSearch` o que o
 
 ## 4. Paragem: «alinhado»
 
-Parar quando a fronteira está vazia **e** estão fechados os cinco pontos: **quê** (resultado), **porquê** (motivo), **forma** (abordagem), **limites** (âmbito, fora de âmbito, invariantes) e **prova** (como se verifica). Sexto ponto, **Definition of Ready**: um **gate executável** (comando que prova o resultado). Faltando algum dos seis, o SP não passa ao DP: listar o que falta e voltar à ronda. Incerteza técnica de viabilidade: marcar `spike: incerto` no SP (fase 2b, `michi/references/michi-spike.md`). Cada critério de sucesso exige dono e porquê («quem pede isto e por quê?») e a pergunta «e se não existisse?»; critério sem dono nem porquê = proposta de apagar (`references/casos.md`). Sinal do user («ok», «basta», «go») também pára, mas o que ficou aberto vai para `Assunções` em vez de bloquear. `skip grill`: sem contestação; o que ficou por contestar vai para `Assunções`. Nada assumido em silêncio; não agir antes de o user confirmar.
+Parar quando a fronteira está vazia **e** estão fechados os cinco pontos: **quê** (resultado), **porquê** (motivo), **forma** (abordagem), **limites** (âmbito, fora de âmbito, invariantes) e **prova** (como se verifica). Sexto ponto, **Definition of Ready**: um **gate executável** (comando que prova o resultado). Faltando algum dos seis, o SP não passa ao DP: listar o que falta e voltar à ronda. Incerteza técnica de viabilidade: marcar `spike: incerto` no SP (`michi/references/michi-spike.md`). Cada critério de sucesso exige dono e porquê («quem pede isto e por quê?») e a pergunta «e se não existisse?»; critério sem dono nem porquê = proposta de apagar (`references/casos.md`). Sinal do user («ok», «basta», «go») também pára, mas o que ficou aberto vai para `Assunções` em vez de bloquear. `skip grill`: sem contestação; o que ficou por contestar vai para `Assunções`. Nada assumido em silêncio; não agir antes de o user confirmar.
 
 ## 5. Saída: decisões
 

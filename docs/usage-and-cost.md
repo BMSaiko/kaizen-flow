@@ -27,3 +27,9 @@ Legacy configuration contract. The key had **no consumer**: the autonomous queue
 Ceilings as they were read, for any future consumer: `spUsd` — cost of the SP that just closed (from `sp-metricas`, when available); `diaUsd` — API-equivalent cost of today's Claude Code transcripts (`kf usage`); `falhasSeguidas` — consecutive SPs that did not reach Done. Each ceiling is optional (`spUsd`, `diaUsd` > 0; `falhasSeguidas` integer >= 1, default 3).
 
 - Metrics only (tokens and USD), never conversation content.
+
+## Cost per story (`kf sp-metricas`)
+
+Only usage numbers and story slugs are read from the Claude transcripts (`~/.claude/projects`, or `KF_CLAUDE_PROJECTS`); no conversation content is stored. Each response counts for the last story named by the user or by a tool call in that session; tool results and lines naming several stories are ignored, and responses before the first mention count for the first story. The value is an API-equivalent estimate. `n/d` means no transcript named the story. Subagent, Codex and pi transcripts are not counted.
+
+`gates_tentativas` counts gate runs until the first green (`gates_verde: sim`). Stories closed before this existed stay `n/d`.

@@ -1,6 +1,6 @@
 # michi — modo auto (2026-10-21)
 
-`/michi --auto <SP>` ou `modo: auto` no frontmatter do SP. Executa DR→DP→DA→gates→prova→reflect sem perguntas e fecha o SP sozinho.
+`/michi --auto <SP>` ou `modo: auto` no frontmatter do SP. Executa as fases do escalão sem perguntas e fecha o SP sozinho.
 
 ## Proibições (único sítio; SKILL.md e AGENTS.md só apontam para aqui)
 - `--force`, `reset --hard`, `clean -f`, `git add -A`/`.` (stage sempre explícito).
@@ -34,7 +34,7 @@ Frontmatter `commit`, `push`, `pr`, `merge` (`auto|pergunta|nunca`; merge só `a
 | Propor commit com `AskUserQuestion` | fecho automático (abaixo) |
 
 ## Fases com evidência (auto)
-Em `modo: auto` cada fase fecha com `kf sp-journal evidencia --fase <F> --cmd "<comando>" --rc <n> --ref <pr#N|run#ID>` (comando real, rc, referência de PR ou CI); nunca `skip` silencioso. Fecho com prova: PR fundido + `kf gate --full` rc=0 + CI verde → `kf sp-fechar <slug> --auto-evidencia` regista as fases em falta como `auto-evidencia: cmd=… rc=… ref=…` (rastreável); sem PR fundido ou CI verde recusa. `--sem-fases` continua só do BMS. Com wakeup armado (`kf sp-loop wait --id X --delay N` ou `tick-arm`) o Stop hook `sp-loop check` não pede o michi.
+Em `modo: auto` cada fase fecha com `kf sp-journal evidencia --fase <F> --cmd "<comando>" --rc <n> --ref <pr#N|run#ID>` (em `verificar`, a review regista-se à parte com `--passo review`; comando real, rc, referência de PR ou CI); nunca `skip` silencioso. Fecho com prova: PR fundido + `kf gate --full` rc=0 + CI verde → `kf sp-fechar <slug> --auto-evidencia` regista as fases em falta como `auto-evidencia: cmd=… rc=… ref=…` (rastreável); sem PR fundido ou CI verde recusa. `--sem-fases "motivo"` continua só do BMS. Com wakeup armado (`kf sp-loop wait --id X --delay N` ou `tick-arm`) o Stop hook `sp-loop check` não pede o michi.
 
 ## Fecho (só com gates e prova verdes)
 1. `kf sp-fechar <slug>` (antes do commit) — comando canónico, num só passo: gates (ou `test-fast` se o SP não declara gates) → docs → prova/pacote de provas → `context-budget` → move para Done → limpa `.kaizen/estado/<slug>` → gera `COMMIT_*.md` com stage explícito (não executa). Falha = não move e deixa o SP em Doing; recusa SP fora de Doing e clone/`kf link` dessincronizado. Opções: `--next` (avança a mãe em vez de fechar), `--sem-commit` (com `commit: nunca`), `--sem-testes`, `--sem-prova "motivo"`, `--msg "<assunto>"`, `--commit-dir <repo>` (repo de código). `kf sp-move <slug> done` é a alternativa parcial — só move, sem gates, prova nem commit.
@@ -46,18 +46,18 @@ Em `modo: auto` cada fase fecha com `kf sp-journal evidencia --fase <F> --cmd "<
 
 ## Paragem
 Só para quem: ação irreversível ou externa não autorizada, gate/prova falhada após 2 tentativas, ou dúvida que invalida a §3 do SP (spec). Não commita, não move para Done, regista em `## Report modo auto` reverte ao checkpoint e para.
-Checkpoint: antes da DA (ou de fase com escrita) `kf michi-checkpoint save --slug <SP>`. Na paragem: `restore --slug <SP>` mostra o plano; em auto, `--apply` e regista a reversão no Report; em manual, `AskUserQuestion` antes de `--apply` (recusa se o HEAD mudou).
+Checkpoint (opcional): antes de fazer, `kf michi-checkpoint save --slug <SP>`. Na paragem: `restore --slug <SP>` mostra o plano; em auto, `--apply` e regista a reversão no Report; em manual, `AskUserQuestion` antes de `--apply` (recusa se o HEAD mudou).
 Escalada de modelo (paragem por gate, `escalar: sim`, nível acima em `modelos.json`, uma só vez): `AskUserQuestion` «Relançar em <modelo seguinte>?» e, com sim, `kf sp-handoff --launch <SP> --auto --nivel <seguinte>` (`- escalado: <de> → <para>` no Report). Retoma escalada (prompt «Escalada de modelo»): ler primeiro `## Paragem DA` do SP (passo, tentativas, causa) e retomar desse passo.
 
 ## Report (`## Report modo auto` no SP + resumo curto no chat)
 correu bem · correu mal · corrigido · commits (hash + assunto) · próximo passo.
 
-## Pergunta de arranque (único sítio da regra)
+## Modo de arranque (único sítio da regra)
 Em ciclo novo (`/michi <SP|ideia>`), decidir por esta ordem; a primeira que se aplica ganha:
 1. `--auto` explícito → auto, sem pergunta (inclui relançamentos `sp-handoff --launch --auto` e `[context-guard]`).
 2. `modo: auto` no frontmatter do SP → auto, sem pergunta; `modo: manual` → sem auto, sem pergunta (definido pelo `/super-prompt`/`sp-new --modo`). Sem o campo: segue para 3-5.
 3. `help`, `skip <fase>`, `go to DA` → sem pergunta (não é arranque de ciclo).
 4. SP em Doing com modo já registado (`## Decisões modo auto` ou `## Progresso`) → retomar nesse modo, sem repetir.
-5. Caso contrário: `AskUserQuestion` «Como corre este ciclo?» com «Sem auto (interativo) (Recomendado)» (default) e «Com auto (`--auto`)»; a resposta vale para o ciclo todo.
+5. Caso contrário: auto, sem pergunta. Manual só com `modo: manual`, definido na criação do SP.
 
-Sessão suja: um só `AskUserQuestion` com 2 perguntas (limpar sessão sim/não + modo). Se limpar, o relançamento leva `--auto` só quando o modo escolhido for auto; sem auto, a sessão nova repete só a pergunta do modo (sessão limpa, uma ronda).
+Sessão suja: em auto, relançar com `--launch --auto` sem perguntar; em manual, `AskUserQuestion` «limpar sessão?» (sim/não).

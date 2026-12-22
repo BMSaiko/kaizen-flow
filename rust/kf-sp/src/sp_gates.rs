@@ -754,42 +754,45 @@ pub fn register(
             lines.push(new);
         }
     }
-    set_first_try_attempts(&mut lines);
     let eol = if crlf { "\r\n" } else { "\n" };
     std::fs::write(sp_path, lines.join(eol) + eol)?;
     Ok(total)
 }
 
-pub fn attempts_until_green(text: &str) -> Option<u32> {
-    let re = Regex::new(r"(?m)^- tentativa \d+: .*? rc=(\d+)").expect("fixed regex");
-    let mut n = 0;
-    for c in re.captures_iter(text) {
-        n += 1;
-        if &c[1] == "0" {
-            return Some(n);
-        }
-    }
-    (n > 0).then_some(n)
-}
-
-fn set_first_try_attempts(lines: &mut Vec<String>) {
-    let Some(n) = attempts_until_green(&lines.join("\n")) else {
-        return;
-    };
-    let entry = format!("gates_tentativas: {n}");
+pub fn record_gate_run(sp_path: &Path, green: bool) -> std::io::Result<()> {
+    let raw = std::fs::read_to_string(sp_path)?;
+    let eol = if raw.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = raw.lines().map(str::to_string).collect();
     if lines.first().map(String::as_str) != Some("---") {
-        return;
+        return Ok(());
     }
     let Some(close) = lines.iter().skip(1).position(|l| l == "---").map(|i| i + 1) else {
-        return;
+        return Ok(());
     };
-    match lines[1..close]
+    let front = &lines[1..close];
+    if front.iter().any(|l| l == "gates_verde: sim") {
+        return Ok(());
+    }
+    let found = front
         .iter()
-        .position(|l| l.starts_with("gates_tentativas:"))
-    {
+        .position(|l| l.starts_with("gates_tentativas:"));
+    let previous: u32 = found
+        .and_then(|i| front[i].rsplit(':').next()?.trim().parse().ok())
+        .unwrap_or(0);
+    let entry = format!("gates_tentativas: {}", previous + 1);
+    match found {
         Some(i) => lines[i + 1] = entry,
         None => lines.insert(close, entry),
     }
+    if green {
+        let at = lines
+            .iter()
+            .skip(1)
+            .position(|l| l == "---")
+            .map_or(close, |i| i + 1);
+        lines.insert(at, "gates_verde: sim".to_string());
+    }
+    std::fs::write(sp_path, lines.join(eol) + eol)
 }
 
 fn now_stamp() -> String {
@@ -1084,7 +1087,13 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
             run_gates(&gates, cache)
         });
     let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
-    let rc = if succeeded(&results, &gates) { 0 } else { 1 };
+    let green = succeeded(&results, &gates);
+    if let Some(p) = sp_path.as_deref() {
+        if let Err(e) = record_gate_run(p, green) {
+            err.push_str(&format!("gate run not recorded: {e}\n"));
+        }
+    }
+    let rc = if green { 0 } else { 1 };
     (out, err, rc)
 }
 
@@ -1161,33 +1170,21 @@ mod first_try_tests {
     }
 
     #[test]
-    fn attempts_until_green_counts_up_to_the_first_green() {
-        let text =
-            "- tentativa 1: `c` rc=1 x\n- tentativa 2: `c` rc=0 y\n- tentativa 3: `c` rc=1 x\n";
-        assert_eq!(attempts_until_green(text), Some(2));
-        assert_eq!(attempts_until_green("- tentativa 1: `c` rc=0 y"), Some(1));
-        assert_eq!(
-            attempts_until_green("- tentativa 1: `c` rc=1 x\n- tentativa 2: `c` rc=1 x"),
-            Some(2)
-        );
-        assert_eq!(attempts_until_green("sem tentativas"), None);
-    }
-
-    #[test]
-    fn register_keeps_a_single_gates_tentativas_line_in_the_frontmatter() {
+    fn gate_runs_are_counted_in_one_line_until_the_first_green() {
         let dir = kf_test::scratch(&format!("kf-gates-tentativas-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let sp = dir.join("sp.md");
         std::fs::write(&sp, "---\nslug: x\n---\n# SP\n").unwrap();
+        record_gate_run(&sp, false).unwrap();
+        record_gate_run(&sp, true).unwrap();
+        record_gate_run(&sp, false).unwrap();
         register(&sp, &[outcome(1)], None, "t1").unwrap();
-        assert!(std::fs::read_to_string(&sp)
-            .unwrap()
-            .contains("---\nslug: x\ngates_tentativas: 1\n---"));
-        register(&sp, &[outcome(0)], None, "t2").unwrap();
-        register(&sp, &[outcome(0)], None, "t3").unwrap();
         let text = std::fs::read_to_string(&sp).unwrap();
         assert_eq!(text.matches("gates_tentativas:").count(), 1);
-        assert!(text.contains("gates_tentativas: 2\n"), "{text}");
+        assert!(
+            text.contains("---\nslug: x\ngates_tentativas: 2\ngates_verde: sim\n---"),
+            "{text}"
+        );
     }
 }

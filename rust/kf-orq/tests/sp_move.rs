@@ -204,6 +204,24 @@ fn next_closes_child_and_opens_next_eligible() {
 }
 
 #[test]
+fn next_opens_children_in_the_order_listed_in_the_mother() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("nextorder");
+    let mae = make_mother(&d, "Doing", "mae", "");
+    let text = std::fs::read_to_string(&mae).unwrap().replace(
+        "  - slug: b\n",
+        "  - slug: z\n    depends_on: []\n    state: TODO\n  - slug: b\n",
+    );
+    std::fs::write(&mae, text).unwrap();
+    make_child(&d, "Doing", "a", "");
+    make_child(&d, "TODO", "b", "");
+    make_child(&d, "TODO", "z", "");
+    advance(&env(&d), "a", Some("atlas")).unwrap();
+    assert!(d.join("central/atlas/Doing/z.md").exists());
+    assert!(d.join("central/atlas/TODO/b.md").exists());
+}
+
+#[test]
 fn next_without_eligible_says_what_waits() {
     let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("wait");

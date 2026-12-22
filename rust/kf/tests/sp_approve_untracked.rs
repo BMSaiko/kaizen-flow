@@ -44,7 +44,7 @@ fn setup() -> (PathBuf, PathBuf, &'static str) {
     let rel = "knowledge/projects/kaizen/p/sp/TODO/u.md";
     std::fs::write(
         main.join(rel),
-        "---\nstatus: TODO\ncreated: 2026-12-12T00:00:00Z\nupdated: 2026-12-12T00:00:00Z\nslug: u\nproject: p\ndate: 2026-12-12\n---\nbody\n",
+        "---\nstatus: TODO\ncreated: 2026-12-12T00:00:00Z\nupdated: 2026-12-12T00:00:00Z\nslug: u\nproject: p\nmodo: manual\ndate: 2026-12-12\n---\nbody\n",
     )
     .unwrap();
     (base, main, rel)

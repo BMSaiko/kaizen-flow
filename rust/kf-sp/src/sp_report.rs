@@ -204,7 +204,8 @@ pub fn generate(
         behind_warning(behind, "master")
     );
     let hard = if diff.is_empty() {
-        "- SEM DIFICULDADES REGISTADAS: escrever «nenhuma» com a justificação ou correr `/reflect fase`".to_string()
+        "- SEM DIFICULDADES REGISTADAS: escrever «nenhuma» com a justificação ou correr `/reflect`"
+            .to_string()
     } else {
         bullets(&diff, "")
     };

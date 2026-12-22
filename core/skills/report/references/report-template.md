@@ -14,7 +14,7 @@
     |---|---|---|
     | <deliverable> | <caminho/output de comando> | DONE ou PENDING |
 
-    Dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede marcar Done (dono: `michi/references/michi-gates.md` §Fase 5).
+    Dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede marcar Done (dono: `michi/references/michi-gates.md` §Done).
 
 ## Dificuldades
 - Reflect fase: <o que correu mal · patch · onde>   (ou «nenhuma» + justificação)

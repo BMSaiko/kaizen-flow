@@ -1,22 +1,18 @@
-# reflect — template (fase e final)
+# reflect — template
 
 > Use this at the end of every michi cycle, **after Report, before
 > commit-suggest**. Reflect classifies each gap and routes it:
 > quickfix/crítico applies now; everything else becomes a backlog SP.
 > This file is the recipe — copy, fill, classify, route.
 
-## Reflect por fase (2026-10-20)
+## Linha no SP
 
-No fim de **cada fase**, antes do handoff. Três linhas, só sobre essa fase:
+Uma linha por gap, com `kf sp-reflect --fase ship`:
 
 ```
-Reflect <fase>: correu mal: <1 frase> · patch: <1 frase> · onde: <ficheiro>
-Reflect <fase>: sem patch
+Reflect ship: correu mal: <1 frase> · patch: <1 frase> · onde: <ficheiro>
+Reflect ship: sem patch
 ```
-
-- O patch é aplicado já ao ficheiro da fase e entra no CHANGELOG (sem commit).
-- Custo: ≤3 linhas e 1 `Edit` por fase; sem `Read` extra além do ficheiro a editar.
-- O reflect final (Phase 7) consolida só gaps transversais e padrões repetidos; não repete linhas de fase.
 
 ## When to skip
 

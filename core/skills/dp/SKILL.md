@@ -1,6 +1,6 @@
 ---
 name: dp
-description: "Escreve o plano (_PLAN_*.md) com fases TDD, gates executáveis, riscos e critérios de done. Usar depois do DR, antes de executar uma tarefa complexa (fase 3 do michi)."
+description: "Escreve o plano (_PLAN_*.md) com fases TDD, gates executáveis, riscos e critérios de done. Usar depois do DR, antes de executar uma tarefa complexa (fase plano do michi)."
 version: 3.0.0
 ---
 # Deep Planning (DP)
@@ -15,7 +15,7 @@ Entre DR e DA. Só decisões, fases, riscos e critérios de verificação, sem c
 
 ## Pré-condição (gate do DR)
 
-Research Brief em `knowledge/projects/<projeto>/research/` não vazio, com baixa confiança convertida em riscos; Scope Gate do DR (Full/Delta/Skipped) registado em `## Executive Summary`. Sem DR: `/dr` primeiro; exceção só com contexto conhecido, e dizer a razão.
+Research Brief em `knowledge/projects/<projeto>/dr/` não vazio, com baixa confiança convertida em riscos; Scope Gate do DR (Full/Delta/Skipped) registado em `## Executive Summary`. Sem DR: `/dr` primeiro; exceção só com contexto conhecido, e dizer a razão.
 
 ## Fluxo
 

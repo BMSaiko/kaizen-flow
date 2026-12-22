@@ -15,7 +15,7 @@ def texto():
     return SKILL.read_text(encoding="utf-8")
 
 
-def test_tamanho_max_5kb():
+def test_tamanho_max_6kb():
     assert len(SKILL.read_bytes()) <= 6 * 1024
 
 
@@ -33,7 +33,7 @@ def test_skills_da_tabela_existem():
 
 def test_ordem_do_fluxo_descrita_uma_vez():
     t = texto()
-    assert t.count("dr → grill → dp → da → gates → auditar → review → docs → ship → report → reflect → commit") == 1
+    assert t.count("entender → plano → fazer → verificar → ship") == 1
 
 
 def test_comandos_skip_preservados():
@@ -44,7 +44,7 @@ def test_comandos_skip_preservados():
 
 def test_versao_incrementada():
     m = re.search(r"^version:\s*([\d.]+)", texto(), re.M)
-    assert m and tuple(map(int, m.group(1).split("."))) >= (2, 6)
+    assert m and tuple(map(int, m.group(1).split("."))) >= (3, 0)
 
 
 def test_referencias_citadas_existem():
@@ -64,7 +64,8 @@ def test_michi_toma_e_liberta_o_lock_do_sp_ec043():
     assert "kf sp-resume <slug> --lock" in ref and "kf sp-resume <slug> --unlock" in ref and "EC-043" in ref
 
 
-def test_michi_pergunta_iniciar_fila_do_programa():
-
+def test_programa_sequencial_por_defeito_e_so_pergunta_em_manual():
     texto = (REFS / "michi-orquestracao.md").read_text(encoding="utf-8")
-    assert "Iniciar os painéis do programa?" in texto and "kf sp-handoff --spawn" in texto
+    assert "sem `execucao:` = sequencial, sem perguntar" in texto
+    assert "kf sp-loop start --program <slug>" in texto and "kf sp-handoff --spawn" in texto
+    assert "em `modo: manual`, `AskUserQuestion` «Iniciar o programa?»" in texto

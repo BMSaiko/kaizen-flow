@@ -40,7 +40,13 @@ fn text(o: &Output) -> String {
 #[test]
 fn approve_writes_fields_and_is_idempotent() {
     let r = tmp("aprovar1");
-    let p = sp(&r, "x", "TODO", "date: 2026-11-13\n", "# corpo\n");
+    let p = sp(
+        &r,
+        "x",
+        "TODO",
+        "modo: manual\ndate: 2026-11-13\n",
+        "# corpo\n",
+    );
     let o = kf(&["sp-aprovar", "x", "--rondas", "2"], &r);
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
     let t = fs::read_to_string(&p).unwrap();
@@ -53,7 +59,13 @@ fn approve_writes_fields_and_is_idempotent() {
 #[test]
 fn zero_rounds_need_eight_sections_and_verify_flags_pending() {
     let r = tmp("aprovar2");
-    sp(&r, "x", "TODO", "date: 2026-11-13\n", "# corpo\n");
+    sp(
+        &r,
+        "x",
+        "TODO",
+        "modo: manual\ndate: 2026-11-13\n",
+        "# corpo\n",
+    );
     assert_eq!(
         kf(&["sp-aprovar", "x", "--verificar"], &r).status.code(),
         Some(1)
@@ -65,7 +77,13 @@ fn zero_rounds_need_eight_sections_and_verify_flags_pending() {
         .map(|n| format!("## {n}. S\ntexto {n}\n"))
         .collect::<Vec<_>>()
         .join("\n");
-    sp(&r, "cheio", "TODO", "date: 2026-11-13\n", &full);
+    sp(
+        &r,
+        "cheio",
+        "TODO",
+        "modo: manual\ndate: 2026-11-13\n",
+        &full,
+    );
     assert!(text(&kf(&["sp-aprovar", "cheio", "--rondas", "0"], &r)).contains("grill 0"));
     kf(&["sp-aprovar", "x", "--rondas", "1"], &r);
     assert_eq!(
@@ -77,9 +95,27 @@ fn zero_rounds_need_eight_sections_and_verify_flags_pending() {
 #[test]
 fn program_flag_covers_children_and_fragment_ambiguity_is_refused() {
     let r = tmp("aprovar3");
-    let m = sp(&r, "mae", "TODO", "date: 2026-11-13\nkind: program\n", "");
-    let f1 = sp(&r, "f1", "TODO", "date: 2026-11-13\nparent: mae\n", "");
-    let f2 = sp(&r, "f2", "Done", "date: 2026-11-13\nparent: mae\n", "");
+    let m = sp(
+        &r,
+        "mae",
+        "TODO",
+        "modo: manual\ndate: 2026-11-13\nkind: program\n",
+        "",
+    );
+    let f1 = sp(
+        &r,
+        "f1",
+        "TODO",
+        "modo: manual\ndate: 2026-11-13\nparent: mae\n",
+        "",
+    );
+    let f2 = sp(
+        &r,
+        "f2",
+        "Done",
+        "modo: manual\ndate: 2026-11-13\nparent: mae\n",
+        "",
+    );
     kf(&["sp-aprovar", "mae", "--rondas", "3", "--programa"], &r);
     for p in [m, f1, f2] {
         assert!(fs::read_to_string(p).unwrap().contains("grill: 3\n"));
@@ -88,14 +124,14 @@ fn program_flag_covers_children_and_fragment_ambiguity_is_refused() {
         &r,
         "alfa-terminal-2026-11-13",
         "TODO",
-        "date: 2026-11-13\n",
+        "modo: manual\ndate: 2026-11-13\n",
         "",
     );
     sp(
         &r,
         "beta-terminal-2026-11-13",
         "TODO",
-        "date: 2026-11-13\n",
+        "modo: manual\ndate: 2026-11-13\n",
         "",
     );
     let o = kf(&["sp-aprovar", "terminal", "--rondas", "1"], &r);
@@ -113,10 +149,7 @@ const MAE: &str = "kind: program\nexecucao:\n";
 fn execution_reads_writes_and_keeps_crlf() {
     let r = tmp("execucao1");
     let p = sp(&r, "mae", "TODO", MAE, "# SP\n");
-    assert_eq!(
-        text(&kf(&["sp-execucao", "mae"], &r)).trim(),
-        "por escolher"
-    );
+    assert_eq!(text(&kf(&["sp-execucao", "mae"], &r)).trim(), "sequencial");
     assert!(text(&kf(&["sp-execucao", "mae", "paralelo"], &r)).contains("execucao = paralelo"));
     let t = fs::read_to_string(&p).unwrap();
     assert!(t.contains("execucao: paralelo\n") && !t.contains("updated: 2026-01-01"));

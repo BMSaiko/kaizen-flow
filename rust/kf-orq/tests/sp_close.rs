@@ -1,6 +1,6 @@
 use kf_orq::sp_close::{
     avisos, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo, in_queue_at,
-    next_step, out_of_sync, reflect_pendentes, register_waiver, worktree_hint, Opts,
+    next_step, out_of_sync, reflect_pendentes, register_waiver, split_owned, worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -62,7 +62,7 @@ fn opts(dir: &Path, waiver: Option<&str>) -> Opts {
         budget: false,
         commit: false,
         tests: false,
-        sem_fases: true,
+        sem_fases: Some("teste".to_string()),
         sem_reflect: false,
         waiver: waiver.map(str::to_string),
         commit_dir: dir.to_path_buf(),
@@ -84,10 +84,10 @@ fn missing_phases_block_close() {
     }
     kf_sp::sp_journal::finish(&d, "a", "docs", "docs").unwrap();
     let mut o = opts(&d, None);
-    o.sem_fases = false;
+    o.sem_fases = None;
     let (rc, lines) = close(&d, "a", &o).unwrap();
     assert_eq!(rc, 1);
-    assert!(joined(&lines).contains("faltam fases: review"));
+    assert!(joined(&lines).contains("faltam fases: verificar"));
     assert!(d.join("central/demo/Doing/a.md").exists());
 }
 
@@ -98,7 +98,9 @@ fn sem_fases_closes_despite_missing_phases() {
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
-    assert!(d.join("central/demo/Done/a.md").exists());
+    let text = std::fs::read_to_string(d.join("central/demo/Done/a.md")).unwrap();
+    assert!(text.contains("## Dispensa de fases"));
+    assert!(text.contains(": teste (faltavam: entender, plano, fazer, verificar, ship)"));
 }
 
 fn joined(lines: &[String]) -> String {
@@ -141,7 +143,7 @@ fn complete_sp_closes_without_waiver() {
     assert!(!d.join("central/demo/Doing/a.md").exists());
     assert!(!std::fs::read_to_string(d.join("central/demo/Done/a.md"))
         .unwrap()
-        .contains("Dispensa"));
+        .contains("Dispensa de prova"));
 }
 
 #[test]
@@ -449,6 +451,19 @@ fn next_step_sibling_and_last_child() {
 }
 
 #[test]
+fn next_step_follows_the_order_listed_in_the_mother() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("nextorder");
+    let list = "kind: program\nchildren:\n  - slug: a\n  - slug: z\n  - slug: b\n";
+    make_sp(&d, "Doing", "m", "", list, "");
+    make_sp(&d, "Doing", "a", "", "parent: m\n", "");
+    make_sp(&d, "TODO", "b", "", "parent: m\n", "");
+    make_sp(&d, "TODO", "z", "", "parent: m\n", "");
+    let n = next_step("a", "demo", false);
+    assert!(n.starts_with("PRÓXIMO FILHO: z"), "{n}");
+}
+
+#[test]
 fn next_step_without_parent_and_in_queue() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("nextq");
@@ -615,7 +630,7 @@ fn close_ok_sem_fase_commit_registada() {
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
     }
     let mut o = opts(&d, None);
-    o.sem_fases = false;
+    o.sem_fases = None;
     let (rc, lines) = close(&d, "a", &o).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
     assert!(d.join("central/demo/Done/a.md").exists());
@@ -751,6 +766,22 @@ fn auto_evidence_accepts_merged_green_pr_and_records_phases() {
 }
 
 #[test]
+fn auto_evidence_treats_a_missing_mode_as_auto() {
+    let dir = tmp("auto-evidence-no-mode");
+    let text = auto_text("auto").replace("modo: auto\n", "");
+    let lines = kf_orq::sp_close::auto_evidence(
+        &dir,
+        "s",
+        &text,
+        &["dr".to_string()],
+        |_| Ok(MERGED.to_string()),
+        |_| Ok(()),
+    )
+    .unwrap();
+    assert_eq!(lines.len(), 1);
+}
+
+#[test]
 fn auto_evidence_refuses_without_proof() {
     let dir = tmp("auto-evidence-no");
     let missing = vec!["dr".to_string()];
@@ -775,4 +806,126 @@ fn auto_evidence_refuses_without_proof() {
     assert!(run(&auto_text("auto"), MERGED, false).is_err());
     assert!(run("---\nslug: s\nmodo: auto\n---\nno pr\n", MERGED, true).is_err());
     assert!(!kf_sp::sp_journal::paths(&dir, "s").1.exists());
+}
+
+#[test]
+fn split_owned_separates_unrelated_changes() {
+    let all = || -> Vec<String> {
+        [
+            "docs/a.md",
+            "docs/a.md.bak",
+            "notes/my-sp.md",
+            "x/theme.css",
+        ]
+        .map(String::from)
+        .to_vec()
+    };
+    let (own, foreign) = split_owned(all(), "my-sp", "Editei `docs/a.md`.", false);
+    assert_eq!(own, ["docs/a.md", "notes/my-sp.md"]);
+    assert_eq!(foreign, ["docs/a.md.bak", "x/theme.css"]);
+    let (own, _) = split_owned(all(), "my-sp", "Editei docs/a.md.", false);
+    assert_eq!(own, ["docs/a.md", "notes/my-sp.md"]);
+    let (own, foreign) = split_owned(all(), "my-sp", "", true);
+    assert_eq!((own.len(), foreign.len()), (4, 0));
+}
+
+fn commit_file(dir: &Path) -> Option<String> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .find(|e| e.file_name().to_string_lossy().starts_with("COMMIT_"))
+        .map(|e| std::fs::read_to_string(e.path()).unwrap())
+}
+
+#[test]
+fn close_stages_only_files_of_the_sp() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    for (name, cited) in [("stage-own", true), ("stage-none", false)] {
+        let d = tmp(name);
+        let repo = d.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q"]);
+        std::fs::write(repo.join("mine.md"), "x").unwrap();
+        std::fs::write(repo.join("theme.css"), "x").unwrap();
+        let body = if cited {
+            format!("Ficheiro `mine.md`.\n\n{PROOF}")
+        } else {
+            PROOF.to_string()
+        };
+        make_sp(&d, "Doing", "stage-sp", "true", "", &body);
+        let mut o = opts(&repo, None);
+        o.commit = true;
+        let (rc, lines) = close(&d, "stage-sp", &o).unwrap();
+        assert_eq!(rc, 0, "{}", joined(&lines));
+        let file = commit_file(&repo);
+        if cited {
+            let text = file.unwrap();
+            assert!(text.contains("git add mine.md"), "{text}");
+            assert!(!text.contains("git add theme.css"), "{text}");
+            assert!(text.contains("- theme.css"), "{text}");
+        } else {
+            assert!(file.is_none());
+            assert!(joined(&lines).contains("nada do SP para stage"));
+        }
+    }
+}
+
+#[test]
+fn small_tier_closes_with_only_gates_and_pr_journaled() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("small-tier");
+    let p = make_sp(&d, "Doing", "a", "true", "", PROOF);
+    let text = std::fs::read_to_string(&p).unwrap();
+    std::fs::write(
+        &p,
+        text.replacen("slug: a\n", "slug: a\nescalao: pequena\n", 1),
+    )
+    .unwrap();
+    for f in ["gates", "pr"] {
+        kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
+    }
+    let mut o = opts(&d, None);
+    o.sem_fases = None;
+    let (rc, lines) = close(&d, "a", &o).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    let text = std::fs::read_to_string(d.join("central/demo/Done/a.md")).unwrap();
+    assert!(!text.contains("## Dispensa de fases"));
+}
+
+#[test]
+fn phase_waiver_needs_a_reason() {
+    for args in [&["a", "--sem-fases"][..], &["a", "--sem-fases", " "][..]] {
+        let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+        assert_eq!(kf_orq::sp_close::run(&args).2, 2, "{args:?}");
+    }
+}
+
+#[test]
+fn a_failed_close_leaves_no_phase_waiver() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("failed-waiver");
+    let p = make_sp(&d, "Doing", "a", "false", "", PROOF);
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_ne!(rc, 0, "{}", joined(&lines));
+    let text = std::fs::read_to_string(&p).unwrap();
+    assert!(!text.contains("## Dispensa de fases"), "{text}");
+}
+
+#[test]
+fn an_open_closing_step_still_closes_the_sp() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("open-closing");
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    for f in ["entender", "plano", "fazer"] {
+        kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
+    }
+    for step in ["gates", "review"] {
+        kf_sp::sp_journal::finish(&d, "a", "verificar", step).unwrap();
+    }
+    kf_sp::sp_journal::finish(&d, "a", "ship", "pr").unwrap();
+    kf_sp::sp_journal::begin(&d, "a", "ship", "fechar", true).unwrap();
+    let mut o = opts(&d, None);
+    o.sem_fases = None;
+    let (rc, lines) = close(&d, "a", &o).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
 }
