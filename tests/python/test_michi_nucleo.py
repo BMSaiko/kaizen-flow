@@ -68,4 +68,4 @@ def test_programa_sequencial_por_defeito_e_so_pergunta_em_manual():
     texto = (REFS / "michi-orquestracao.md").read_text(encoding="utf-8")
     assert "sem `execucao:` = sequencial, sem perguntar" in texto
     assert "kf sp-loop start --program <slug>" in texto and "kf sp-handoff --spawn" in texto
-    assert "em `modo: manual`, `AskUserQuestion` «Iniciar o programa?»" in texto
+    assert "em `modo: manual`, `kf perguntar` «Iniciar o programa?»" in texto
