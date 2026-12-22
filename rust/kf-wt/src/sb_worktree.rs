@@ -678,6 +678,12 @@ pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
         return find(&root, &name)?
             .ok_or_else(|| SbError::novo("worktree não encontrada após new"));
     }
+    if git(&root, &["rev-list", "-n1", "--all"])?.is_empty() {
+        return erro(format!(
+            "{} ainda não tem commits: faz o primeiro commit no checkout principal e repete",
+            root.display()
+        ));
+    }
     let base = git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let wt = root
         .parent()

@@ -827,3 +827,29 @@ fn cli_requires_achados_or_wait_and_rejects_bad_flags() {
     assert_eq!(run_cli(&e, &["--sp", "x", "--checklist", "zz"]).0, 2);
     assert_eq!(run_cli(&e, &[]).0, 2);
 }
+
+#[test]
+fn launch_falls_back_to_next_model_when_the_pane_dies() {
+    let e = Env::new();
+    let b = Fake {
+        named: "herdr",
+        ..Fake::default()
+    };
+    let mut io = FlakyIo::new(vec![]);
+    let (res, warn) = review_with(&e, &b, &mut io, &e.root(), &[]);
+    let models: Vec<String> = b.opened.borrow().iter().map(|o| o.0[2].clone()).collect();
+    assert_eq!(models, ["claude-fable-5-2", "claude-opus-5-5"]);
+    assert_eq!(res.state, "falhou");
+    assert!(warn.unwrap_or_default().contains("claude-opus-5-5"));
+}
+
+#[test]
+fn seed_reviews_a_root_commit_against_the_empty_tree() {
+    let e = Env::new();
+    let base = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+    let text = sr::seed(&e.sp(), base, "x", "codigo", &[]).unwrap();
+    assert!(
+        text.contains(&format!("git diff {base} HEAD --stat")),
+        "{text}"
+    );
+}

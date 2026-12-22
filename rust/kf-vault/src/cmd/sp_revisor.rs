@@ -148,15 +148,28 @@ pub fn section(text: &str, number: u32) -> String {
     out.join("\n").trim().to_string()
 }
 
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+fn diff_range(base: &str) -> String {
+    if base == EMPTY_TREE {
+        format!("{base} HEAD")
+    } else {
+        format!("{base}...HEAD")
+    }
+}
+
 pub(crate) fn git_diff(base: &str, cwd: &str) -> Res<String> {
+    let range = diff_range(base);
     let out = std::process::Command::new("git")
-        .args(["diff", &format!("{base}...HEAD"), "--stat"])
+        .arg("diff")
+        .args(range.split(' '))
+        .arg("--stat")
         .current_dir(cwd)
         .output()
-        .map_err(|e| format!("git diff {base}...HEAD falhou: {e}"))?;
+        .map_err(|e| format!("git diff {range} falhou: {e}"))?;
     if !out.status.success() {
         return Err(format!(
-            "git diff {base}...HEAD falhou: {}",
+            "git diff {range} falhou: {}",
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
@@ -190,7 +203,7 @@ pub fn seed(sp: &Path, base: &str, stat: &str, kind: &str, only: &[String]) -> R
         String::new(),
         sections.join("\n\n"),
         String::new(),
-        format!("## Diff (`git diff {base}...HEAD --stat`)"),
+        format!("## Diff (`git diff {} --stat`)", diff_range(base)),
         stat.to_string(),
         String::new(),
         scope,
@@ -284,25 +297,43 @@ pub fn launch(
         return Err(format!("SP inexistente: {}", a.sp.display()));
     }
     let data = kf_modelos::load(a.models)?;
-    let (cmd, warn) = command(&executor(a.sp, &data)?, a.achados, a.models)?;
+    let exec_model = executor(a.sp, &data)?;
+    let (mut cmd, mut warn) = command(&exec_model, a.achados, a.models)?;
+    let first = cmd[2].clone();
+    let mut others = kf_modelos::cadeia(&data, ROLE)?;
+    others.retain(|m| *m != first && *m != exec_model);
+    let mut others = others.into_iter();
     let sem = seed_path(a.achados);
     let stat = (a.stat)(a.base, a.cwd)?;
     std::fs::write(&sem, seed(a.sp, a.base, &stat, a.kind, a.only)?)
         .map_err(|e| format!("{}: {e}", sem.display()))?;
     let _ = std::fs::remove_file(a.achados);
     let slug = slug_of(a.sp);
-    rearm(&slug, a.root);
     let text = prompt(a.sp, &sem.to_string_lossy(), &a.achados.to_string_lossy());
-    let req = Request {
-        slug: &slug,
-        label: ROLE,
-        cmd: &cmd,
-        cwd: a.cwd,
-        prompt: &text,
-        root: a.root,
-        origin: a.origin.clone(),
+    let res = loop {
+        rearm(&slug, a.root);
+        let req = Request {
+            slug: &slug,
+            label: ROLE,
+            cmd: &cmd,
+            cwd: a.cwd,
+            prompt: &text,
+            root: a.root,
+            origin: a.origin.clone(),
+        };
+        let res = pane_launch::launch(&req, backend, io)?;
+        if res.state != "falhou" {
+            break res;
+        }
+        let Some(next) = others.next() else {
+            break res;
+        };
+        warn = Some(format!(
+            "aviso: revisor {} não arrancou; a usar {next}",
+            cmd[2]
+        ));
+        cmd[2] = next;
     };
-    let res = pane_launch::launch(&req, backend, io)?;
     if res.state != "a-correr" {
         let _ = std::fs::remove_file(&sem);
     }

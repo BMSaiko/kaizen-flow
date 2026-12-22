@@ -29,7 +29,10 @@
     },
     "revisor": {
       "model": "claude-fable-5-2",
-      "effort": "low"
+      "effort": "low",
+      "fallback": [
+        "claude-opus-5-6"
+      ]
     }
   },
   "alvos": {
