@@ -853,3 +853,44 @@ fn seed_reviews_a_root_commit_against_the_empty_tree() {
         "{text}"
     );
 }
+
+#[test]
+fn cli_findings_with_wait_launches_before_waiting() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    let ach = e.dir.path().join("a.md");
+    let ach = ach.to_str().unwrap();
+    let (_, out, err) = run_cli(
+        &e,
+        &[
+            "--sp",
+            sp,
+            "--achados",
+            ach,
+            "--esperar",
+            "--inline",
+            "--cwd",
+            "/c",
+        ],
+    );
+    assert!(out.contains("review não independente"), "{out}{err}");
+    assert!(!err.contains("revisor sem registo"), "{err}");
+}
+
+#[test]
+fn cli_errors_name_the_full_command() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    let full = format!("kf sp-revisor --sp {sp} --achados <ficheiro> --esperar");
+    let (rc, _, err) = run_cli(&e, &["--sp", sp]);
+    assert_eq!(rc, 2);
+    assert!(err.contains(&full), "{err}");
+    let (rc, _, err) = run_cli(&e, &["--achados", "a.md"]);
+    assert_eq!(rc, 2);
+    assert!(
+        err.contains("kf sp-revisor --sp <SP.md> --achados a.md --esperar"),
+        "{err}"
+    );
+}

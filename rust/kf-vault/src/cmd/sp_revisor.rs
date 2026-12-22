@@ -490,7 +490,17 @@ pub fn execute(argv: &[String], ctx: &Ctx, out: &mut String, err: &mut String) -
     let a = match parse(argv) {
         Ok(a) => a,
         Err(e) => {
-            err.push_str(&format!("error: {e}\n"));
+            let value = |flag: &str, missing: &str| {
+                argv.iter()
+                    .position(|x| x == flag)
+                    .and_then(|i| argv.get(i + 1))
+                    .cloned()
+                    .unwrap_or_else(|| missing.to_string())
+            };
+            err.push_str(&format!(
+                "error: {e}\ncorrer: {}\n",
+                full_command(&value("--sp", "<SP.md>"), &value("--achados", "<ficheiro>"))
+            ));
             return 2;
         }
     };
@@ -525,37 +535,74 @@ fn run_inner(
     err: &mut String,
 ) -> Res<i32> {
     let slug = slug_of(sp);
-    if a.wait {
-        let w = Wait {
-            timeout: a.timeout as f64,
-            interval: 5.0,
-            root: ctx.root.as_deref(),
-            grace: NO_RECORD_GRACE,
-            heartbeat: HEARTBEAT,
-        };
-        let t0 = Instant::now();
-        let mut sleep = |s: f64| std::thread::sleep(Duration::from_secs_f64(s));
-        let mut now = || t0.elapsed().as_secs_f64();
-        let mut log = |m: &str| eprintln!("{m}");
-        let (rc, state) = wait_state(&slug, &w, &mut sleep, &mut now, &mut log);
-        if rc == 1 && state.is_none() {
-            err.push_str(&format!("revisor sem registo após {}s: nenhum painel revisor foi lançado (review --inline não grava estado; --esperar só serve ao painel)\n", NO_RECORD_GRACE as i64));
-        }
-        let line = match rc {
-            0 => "revisor done".to_string(),
-            1 => format!("revisor {}", state.as_deref().unwrap_or("sem registo")),
-            _ => format!(
-                "timeout ({}s, ultimo estado: {})",
-                a.timeout,
-                state.as_deref().unwrap_or("desconhecido")
-            ),
-        };
-        out.push_str(&format!("{line}\n"));
-        return Ok(rc);
+    if a.wait && a.achados.is_none() {
+        return Ok(wait_review(a, &slug, ctx, out, err));
     }
+    let (rc, launched) = launch_review(a, sp, cwd, models, ctx, out, err)?;
+    Ok(if launched && rc == 0 && a.wait {
+        wait_review(a, &slug, ctx, out, err)
+    } else {
+        rc
+    })
+}
+
+fn full_command(sp: &str, achados: &str) -> String {
+    format!("kf sp-revisor --sp {sp} --achados {achados} --esperar")
+}
+
+fn wait_review(a: &Args, slug: &str, ctx: &Ctx, out: &mut String, err: &mut String) -> i32 {
+    let w = Wait {
+        timeout: a.timeout as f64,
+        interval: 5.0,
+        root: ctx.root.as_deref(),
+        grace: NO_RECORD_GRACE,
+        heartbeat: HEARTBEAT,
+    };
+    let t0 = Instant::now();
+    let mut sleep = |s: f64| std::thread::sleep(Duration::from_secs_f64(s));
+    let mut now = || t0.elapsed().as_secs_f64();
+    let mut log = |m: &str| eprintln!("{m}");
+    let (rc, state) = wait_state(slug, &w, &mut sleep, &mut now, &mut log);
+    let sp = a.sp.as_deref().unwrap_or("<SP.md>");
+    let relaunch = full_command(sp, a.achados.as_deref().unwrap_or("<ficheiro>"));
+    if rc == 1 && state.is_none() {
+        err.push_str(&format!("revisor sem registo após {}s: nenhum painel revisor foi lançado (review --inline não grava estado); correr: {relaunch}\n", NO_RECORD_GRACE as i64));
+    } else if rc == 1 {
+        err.push_str(&format!("revisor não terminou; correr: {relaunch}\n"));
+    } else if rc == RC_TIMEOUT {
+        err.push_str(&format!(
+            "revisor ainda a correr; correr: kf sp-revisor --sp {sp} --esperar\n"
+        ));
+    }
+    let line = match rc {
+        0 => "revisor done".to_string(),
+        1 => format!("revisor {}", state.as_deref().unwrap_or("sem registo")),
+        _ => format!(
+            "timeout ({}s, ultimo estado: {})",
+            a.timeout,
+            state.as_deref().unwrap_or("desconhecido")
+        ),
+    };
+    out.push_str(&format!("{line}\n"));
+    rc
+}
+
+fn launch_review(
+    a: &Args,
+    sp: &Path,
+    cwd: &str,
+    models: &Path,
+    ctx: &Ctx,
+    out: &mut String,
+    err: &mut String,
+) -> Res<(i32, bool)> {
+    let slug = slug_of(sp);
     let Some(achados) = a.achados.clone() else {
-        err.push_str("error: indicar --achados (ou --esperar)\n");
-        return Ok(2);
+        err.push_str(&format!(
+            "error: falta --achados; correr: {}\n",
+            full_command(&sp.to_string_lossy(), "<ficheiro>")
+        ));
+        return Ok((2, false));
     };
     let inline_seed = |out: &mut String| -> Res<()> {
         let stat = (ctx.stat)(&a.base, cwd)?;
@@ -568,7 +615,7 @@ fn run_inner(
     if a.inline || should_inline(sp)? {
         out.push_str("review não independente (inline): registar no Report; não usar --esperar (inline não grava estado)\n\n");
         inline_seed(out)?;
-        return Ok(0);
+        return Ok((0, false));
     }
     let data = kf_modelos::load(models)?;
     let (cmd, warn) = command(&executor(sp, &data)?, Path::new(&achados), models)?;
@@ -584,7 +631,7 @@ fn run_inner(
             cwd,
             prompt(sp, &sem.to_string_lossy(), &achados)
         ));
-        return Ok(0);
+        return Ok((0, false));
     }
     let cfg_root = kf_config::ler(Path::new(cwd));
     let config = if a.backend == "auto" {
@@ -612,7 +659,7 @@ fn run_inner(
             pane_backend::missing(&config)
         ));
         inline_seed(out)?;
-        return Ok(0);
+        return Ok((0, false));
     };
     let origin = pane_launch::origin_of(backend.as_ref(), &env);
     let ra = ReviewArgs {
@@ -629,18 +676,23 @@ fn run_inner(
     };
     let (res, _) = launch(&ra, backend.as_ref(), &mut RealIo)?;
     if res.state == "pendente" {
-        err.push_str("sem vaga: esperar ou usar --inline (review não independente)\n");
+        err.push_str(&format!(
+            "sem vaga: repetir {} ou, sem review independente, kf sp-revisor --sp {} --achados {achados} --inline\n",
+            full_command(&sp.to_string_lossy(), &achados),
+            sp.display()
+        ));
     }
     out.push_str(&format!("{} · {} · {}", res.key, res.state, res.model));
     if let Some(m) = &res.msg {
         out.push_str(&format!(" · {m}"));
     }
     out.push('\n');
-    Ok(match res.state.as_str() {
+    let rc = match res.state.as_str() {
         "a-correr" => 0,
         "pendente" => 2,
         _ => 1,
-    })
+    };
+    Ok((rc, true))
 }
 
 pub fn run(args: &[String]) -> u8 {

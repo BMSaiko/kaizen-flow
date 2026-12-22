@@ -450,3 +450,24 @@ fn newline_does_not_hide_forbidden_commands() {
     assert!(!deny("cat > n.md <<'EOF'\ngit push --force\nEOF"));
     assert!(!deny("git commit -m 'a\ngit push --force'"));
 }
+
+#[test]
+fn full_gate_records_results_for_reuse() {
+    let (_, work) = setup("reuse", "main", true);
+    feature(&work);
+    let top = work.canonicalize().unwrap();
+    let cache = top.parent().unwrap().join("cache.json");
+    let gate = kf_sp::sp_gates::RunGate::new("true", top.to_str().unwrap(), 30);
+    let args = [
+        "--full".to_string(),
+        "--repo".to_string(),
+        top.to_string_lossy().into_owned(),
+    ];
+    let (_, err, rc) = kf_guard::gate::run_with_cache(&args, &cache);
+    assert_eq!(rc, 0, "{err}");
+    let out = kf_sp::sp_gates::run_gates(std::slice::from_ref(&gate), Some(&cache));
+    assert!(out[0].cached);
+    kf_sp::sp_gates::remember(&cache, &gate, kf_sp::sp_gates::input_hash(&gate), false);
+    let out = kf_sp::sp_gates::run_gates(std::slice::from_ref(&gate), Some(&cache));
+    assert!(!out[0].cached);
+}

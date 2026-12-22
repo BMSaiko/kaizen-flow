@@ -386,12 +386,53 @@ fn execute(gate: &RunGate) -> (i32, bool, String) {
 }
 
 pub fn run_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
+    execute_gates(gates, cache_path, true)
+}
+
+pub fn rerun_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
+    execute_gates(gates, cache_path, false)
+}
+
+pub fn remember(cache_path: &Path, gate: &RunGate, digest: Option<String>, green: bool) {
+    let Some(digest) = digest else {
+        return;
+    };
+    let mut cache = load_cache(cache_path);
+    record(&mut cache, cache_key(gate), digest, green);
+    save_cache(cache_path, &cache);
+}
+
+pub fn default_cache_path() -> PathBuf {
+    cache_file_for(&repo_root())
+}
+
+fn cache_key(gate: &RunGate) -> String {
+    format!("{}::{}", resolved(&gate.cwd).display(), gate.cmd)
+}
+
+fn record(cache: &mut Map<String, Value>, key: String, digest: String, green: bool) {
+    if green {
+        cache.insert(key, Value::String(digest));
+    } else {
+        cache.shift_remove(&key);
+    }
+}
+
+fn save_cache(path: &Path, cache: &Map<String, Value>) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, dump_cache(cache));
+}
+
+fn execute_gates(gates: &[RunGate], cache_path: Option<&Path>, reuse: bool) -> Vec<Outcome> {
     let mut cache = cache_path.map(load_cache).unwrap_or_default();
     let mut results: Vec<Outcome> = Vec::new();
     for g in gates {
         let digest = cache_path.and_then(|_| input_hash(g));
-        let key = format!("{}::{}", resolved(&g.cwd).display(), g.cmd);
-        if digest.is_some() && cache.get(&key).and_then(Value::as_str) == digest.as_deref() {
+        let key = cache_key(g);
+        if reuse && digest.is_some() && cache.get(&key).and_then(Value::as_str) == digest.as_deref()
+        {
             results.push(Outcome {
                 cmd: g.cmd.clone(),
                 rc: 0,
@@ -415,21 +456,14 @@ pub fn run_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
             mode: g.mode,
         });
         if let Some(d) = digest {
-            if rc == 0 {
-                cache.insert(key, Value::String(d));
-            } else {
-                cache.shift_remove(&key);
-            }
+            record(&mut cache, key, d, rc == 0);
         }
         if rc != 0 && g.mode == Mode::Blocking {
             break;
         }
     }
     if let Some(path) = cache_path {
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let _ = std::fs::write(path, dump_cache(&cache));
+        save_cache(path, &cache);
     }
     results
 }
@@ -1078,13 +1112,17 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
         err.push_str(&w);
         err.push('\n');
     }
-    let cache = (!parsed.flag("full")).then_some(cache_path);
+    let runner = if parsed.flag("full") {
+        rerun_gates
+    } else {
+        run_gates
+    };
     let journal_slug = sp_path
         .as_deref()
         .and_then(crate::sp_journal::frontmatter_slug);
     let results =
         crate::sp_journal::scoped_step(journal_slug.as_deref(), "gates", "gates", &mut err, || {
-            run_gates(&gates, cache)
+            runner(&gates, Some(cache_path))
         });
     let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
     let green = succeeded(&results, &gates);

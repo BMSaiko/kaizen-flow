@@ -448,3 +448,37 @@ fn sp_gates_cache_opt_out_and_impure_commands_never_cache() {
     assert!(!parsed[0].cache && parsed[1].cache);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn forced_red_run_drops_the_earlier_green() {
+    let d = kf_test::scratch("sp-gates-forced-red");
+    let repo = d.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    for args in [
+        "init -q",
+        "config core.hooksPath /dev/null",
+        "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
+    ] {
+        assert!(std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args.split(' '))
+            .status()
+            .unwrap()
+            .success());
+    }
+    let flag = d.join("flag");
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new(
+        &format!("test ! -e {}", flag.display()),
+        repo.to_str().unwrap(),
+        30,
+    );
+    let gates = std::slice::from_ref(&g);
+    assert_eq!(run_gates(gates, Some(&cache))[0].rc, 0);
+    std::fs::write(&flag, "").unwrap();
+    assert!(run_gates(gates, Some(&cache))[0].cached);
+    assert_eq!(kf_sp::sp_gates::rerun_gates(gates, Some(&cache))[0].rc, 1);
+    let after = run_gates(gates, Some(&cache));
+    assert!(!after[0].cached && after[0].rc == 1);
+}
