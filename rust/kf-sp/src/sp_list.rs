@@ -721,9 +721,11 @@ fn main_tree(root: &Path, o: &Opcoes, ctx: Ctx, avisos: &mut String) -> String {
     if !cab.is_empty() {
         cab.push(String::new());
     }
-    let budget = MAX_LINES - cab.len() as i64 - 1;
+    let limits = crate::todo_limit::summary_line(&sps);
+    let budget = MAX_LINES - cab.len() as i64 - 1 - i64::from(limits.is_some());
     let mut tudo = cab;
     tudo.extend(clip(corpo, budget, o.tudo));
+    tudo.extend(limits);
     tudo.push(rodape);
     format!("{}\n", tudo.join("\n"))
 }
@@ -957,6 +959,7 @@ pub(crate) fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
     if !o.project.is_empty() {
         sps.retain(|s| s.project == o.project);
     }
+    let limits = crate::todo_limit::summary_line(&sps);
     if !o.status.is_empty() {
         sps.retain(|s| s.status.to_lowercase() == o.status);
     }
@@ -967,6 +970,10 @@ pub(crate) fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
         render(&ordenados, &todos(&ordenados), ctx.hoje),
         summary(&ordenados, &todos(&ordenados))
     );
+    let out = match limits {
+        Some(l) => format!("{out}{l}\n"),
+        None => out,
+    };
     (out, avisos, 0)
 }
 
@@ -1169,7 +1176,7 @@ mod tests {
         assert_eq!(curto.lines().count(), 40);
         assert!(curto.contains("… +") && curto.contains("linhas (--tudo)"));
         let (longo, _) = corre(&raiz, &["--tudo"]);
-        assert_eq!(longo.lines().count(), 53);
+        assert_eq!(longo.lines().count(), 54);
     }
 
     #[test]

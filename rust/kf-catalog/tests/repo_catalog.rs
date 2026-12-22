@@ -55,7 +55,7 @@ fn repo_catalog_no_run_text_reports_full_coverage() {
     assert_eq!(rc, 0);
     assert!(out.starts_with("report --no-run: "), "{out}");
     assert!(
-        out.contains("EC: 57/57 cobertos (1.00) · limiar 0.90 · ok\n"),
+        out.contains("EC: 58/58 cobertos (1.00) · limiar 0.90 · ok\n"),
         "{out}"
     );
     assert!(

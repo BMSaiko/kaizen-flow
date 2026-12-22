@@ -74,6 +74,7 @@ Measure with `kaizen catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage
 | EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kf doctor` reports them in one EC-047 message with rc 1 and proposes `kf doctor --fix`; nothing is overwritten | preflight-erros-ux | `rust/kf-install/src/doctor.rs::missing_install_is_ec047_and_fix_restores_without_overwriting` |
 | EC-050 | A named pane is gone (closed or machine restarted) while its name is still registered | the name is pruned on the next read and no longer resolves; reopening the same slug gets the same name back | testes-falha-90 | `rust/kf-sp/src/pane_names.rs::prune_dead_panes_and_sorted_file` |
 | EC-057 | `kf status` runs in a directory that never had `kf init`, or in a target with no git anywhere above it | EC-057 on stderr with rc 1 when the target has no kaizen install; rc 0 and the SP list when it does, `sp-list` reached with `--root` so a gitless target still lists its own SPs | preflight-erros-ux | `rust/kf-install/src/lib.rs::status_without_install_is_ec057` |
+| EC-058 | A new story would take a project over its TODO limit | sp-new refuses with EC-058, lists the five oldest TODO and writes nothing; --substitui or --forcar get past it | sp-new-limite-wip | `rust/kf/tests/sp_new_limit.rs::at_the_limit_refuses_and_lists_the_five_oldest` |
 
 ## Concurrency and corrupted state
 
