@@ -532,7 +532,23 @@ fn verify(
     }
     let mut lines: Vec<String> = Vec::new();
     let mut results = Vec::new();
-    if gates.is_empty() {
+    let commands: Vec<String> = gates.iter().map(|g| g.cmd.clone()).collect();
+    let proven = repo
+        .as_deref()
+        .zip(pr_url(&text))
+        .filter(|(r, url)| crate::ci_proof::proven_by_merged_pr(r, slug, url, &commands))
+        .map(|(_, url)| url);
+    if let Some(url) = &proven {
+        lines.push(format!("gates: provados pelo CI do PR fundido {url}"));
+        results = commands
+            .iter()
+            .map(|cmd| GateRes {
+                cmd: cmd.clone(),
+                rc: 0,
+                tail: format!("proven by CI of {url}"),
+            })
+            .collect();
+    } else if gates.is_empty() {
         lines.push("gates: nenhum declarado".to_string());
     } else {
         let bad = gate_problems(&gates);
@@ -551,7 +567,14 @@ fn verify(
             lines.push(format!("{slug}: gate vermelho, SP continua em Doing"));
             return Err((1, lines));
         }
-        results = out;
+        results = out
+            .iter()
+            .map(|r| GateRes {
+                cmd: r.cmd.clone(),
+                rc: r.rc as i64,
+                tail: r.tail.clone(),
+            })
+            .collect();
     }
     if tests && gates.is_empty() {
         let (rc, t) = step("test-fast", || run_fast(dir));
@@ -582,16 +605,8 @@ fn verify(
         lines.extend(missing.iter().map(|f| f.replace("AVISO", "DISPENSADO")));
     }
     if waiver.is_none() && requires_package(sp) {
-        let gate_res: Vec<GateRes> = results
-            .iter()
-            .map(|r| GateRes {
-                cmd: r.cmd.clone(),
-                rc: r.rc as i64,
-                tail: r.tail.clone(),
-            })
-            .collect();
         match step("pacote de provas", || {
-            write_package(sp, Some(dir), None, &gate_res, "")
+            write_package(sp, Some(dir), None, &results, "")
         }) {
             Ok((folder, d)) => {
                 let probs = validate(&d, kf_sp::sp_proofs::has_ui(sp), Some(&folder));
