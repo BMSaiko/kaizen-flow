@@ -312,3 +312,19 @@ fn colliding_prefixes_resolve_to_their_own_worktrees() {
         wt_a.canonicalize().unwrap()
     );
 }
+
+#[test]
+fn ensure_on_a_repo_without_commits_says_what_to_do() {
+    let base = kf_test::scratch(&format!("kf-sb-worktree-empty-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    git(&base, &["init", "-q", "-b", "main"]);
+    let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .args(["sb-worktree", "ensure", "demo"])
+        .current_dir(&base)
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("ainda não tem commits"), "{err}");
+}

@@ -548,6 +548,9 @@ impl Ctx {
             return None;
         }
         let mn = norm_lower(&main);
+        if git(&ds, &["rev-list", "-n1", "--all"]).is_some_and(|c| c.is_empty()) {
+            return None;
+        }
         let managed = mn == norm_lower(&self.vault)
             || self
                 .code_roots
