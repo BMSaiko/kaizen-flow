@@ -35,7 +35,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 
 ## Fase de testes (`test.cmd` da config)
 
-`kf sp-gates --testes <repo-alvo> --sp <SP> [--timeout N]` corre o `test.cmd` de `<repo-alvo>/kaizen.config.json` (gravado por `kaizen init`, editável) como gate, em `<repo-alvo>`, e regista cada tentativa na secção `## Testes` do SP (`- tentativa N: comando rc=… estado`), que o Report lê.
+`kf sp-gates --testes <repo-alvo> --sp <SP> [--timeout N]` corre o `test.cmd` de `<repo-alvo>/kaizen.config.json` (gravado por `kf init`, editável) como gate, em `<repo-alvo>`, e regista cada tentativa na secção `## Testes` do SP (`- tentativa N: comando rc=… estado`), que o Report lê.
 
 | RC | Significado | Ação |
 |---|---|---|

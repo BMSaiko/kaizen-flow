@@ -48,7 +48,7 @@
 pi -e <project>/pi/extensions/kf-context.ts -e <project>/pi/extensions/kf-hooks.ts --provider basalt --model kf-medio
 ```
 
-`kaizen init` installs it in the project's `pi/extensions/`. The extension shells out to `kf context-guard` on `PATH` (override the binary with `KF_BIN`), so any copy works: `pi -e <file>` or a copy into `~/.pi/agent/extensions/` (the install is a copy, not a symlink).
+`kf init` installs it in the project's `pi/extensions/`. The extension shells out to `kf context-guard` on `PATH` (override the binary with `KF_BIN`), so any copy works: `pi -e <file>` or a copy into `~/.pi/agent/extensions/` (the install is a copy, not a symlink).
 
 ## Verify
 

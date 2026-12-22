@@ -17,7 +17,7 @@ O design system é do projeto-alvo: `DESIGN.md` (porquê e como) e `design/token
 | Lint | `kf ds-lint [--dir D]`: literais de cor/espaçamento/tipografia fora dos tokens; rc 1 |
 | Verificar UI | `kf ds-verify [--dir D] [--atualizar-baselines]`: axe, screenshots vs baselines; rc 3 sem browser |
 
-CLI equivalente: `kaizen ds init|validate|export|lint|verify`.
+CLI equivalente: `kf ds-init|ds-validate|ds-export|ds-lint|ds-verify`.
 
 ## Regras
 

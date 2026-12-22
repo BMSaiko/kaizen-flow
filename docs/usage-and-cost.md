@@ -1,6 +1,6 @@
 # Usage and cost
 
-`kaizen usage` reads Claude Code transcripts (`~/.claude/projects`) and Codex sessions (`~/.codex/sessions`) and prints totals by day, model, session and 5 h window. `kaizen report` writes the weekly version to `reports/usage/YYYY-WNN.md`. Only metrics are read and written, never conversation content.
+`kf usage` reads Claude Code transcripts (`~/.claude/projects`) and Codex sessions (`~/.codex/sessions`) and prints totals by day, model, session and 5 h window. `kf report` writes the weekly version to `reports/usage/YYYY-WNN.md`. Only metrics are read and written, never conversation content.
 
 Cost is the equivalent at API prices, a relative measure and not what a subscription charges. Prices are bundled with the `kf` binary (`rust/kf-usage/prices.json`, Claude models); **add the OpenAI/GPT models you use** there, or point to your own file with `--prices` or the `prices` config key. Lookup uses the longest matching model prefix. A model with no price shows cost `n/a` and a warning; it never fails. Internal `<synthetic>` Claude entries are ignored.
 
