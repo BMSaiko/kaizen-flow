@@ -222,14 +222,19 @@ fn wt_of(repo: &Path, name: &str) -> R<PathBuf> {
     erro(format!("worktree do agente '{name}' não encontrado"))
 }
 
+fn worktrees_home(repo: &Path) -> PathBuf {
+    let parent = repo.parent().unwrap_or(Path::new("/"));
+    let base = match parent.file_name() {
+        Some(dir) if dir == "code" => parent.parent().unwrap_or(parent),
+        _ => parent,
+    };
+    base.join("code-wt")
+}
+
 fn new_worktree(repo: &Path, name: &str, sp: Option<&str>) -> R<String> {
     check_name(name)?;
     let root = main_root(repo)?;
-    let wt = root
-        .parent()
-        .unwrap_or(Path::new("/"))
-        .join("code-wt")
-        .join(format!("sb-{name}"));
+    let wt = worktrees_home(&root).join(format!("sb-{name}"));
     if wt.exists() {
         return erro(format!("já existe {}", wt.display()));
     }
@@ -685,15 +690,11 @@ pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
         ));
     }
     let base = git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
-    let wt = root
-        .parent()
-        .unwrap_or(Path::new("/"))
-        .join("code-wt")
-        .join(format!(
-            "{}-{}",
-            root.file_name().unwrap_or_default().to_string_lossy(),
-            name
-        ));
+    let wt = worktrees_home(&root).join(format!(
+        "{}-{}",
+        root.file_name().unwrap_or_default().to_string_lossy(),
+        name
+    ));
     if wt.exists() {
         return erro(format!("já existe {} sem worktree registada", wt.display()));
     }
@@ -1830,5 +1831,17 @@ mod central_state_tests {
         let f = tmp.path().join("a.md");
         std::fs::write(&f, "---\nslug: a\npath: /x/Done/a.md\n---\n").unwrap();
         assert_eq!(central_state(&f), None);
+    }
+}
+
+#[cfg(test)]
+mod worktrees_home_tests {
+    use super::*;
+
+    #[test]
+    fn repos_inside_and_outside_code_share_one_dir() {
+        let expected = PathBuf::from("/h/Documents/code-wt");
+        assert_eq!(worktrees_home(Path::new("/h/Documents/code/app")), expected);
+        assert_eq!(worktrees_home(Path::new("/h/Documents/vault")), expected);
     }
 }
