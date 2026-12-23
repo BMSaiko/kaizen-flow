@@ -13,10 +13,10 @@ Include the affected version, steps to reproduce and the impact. You will get an
 
 ## Scope
 
-kaizen-flow uses the Node and Python standard libraries only and has no telemetry. Relevant reports include path traversal or unsafe file writes in `kaizen init`, command injection in the scripts, and leaks of secrets or conversation content in usage reports.
+kaizen-flow is a single Rust binary (`kf`) and has no telemetry. Relevant reports include path traversal or unsafe file writes in `kf init`, command injection in the commands that run other programs, and leaks of secrets or conversation content in usage reports.
 
 ## Supply chain
 
 - CodeQL corre em cada PR, em push para `main` e semanalmente (`.github/workflows/codeql.yml`); os alertas ficam em Security > Code scanning.
-- As actions dos workflows estão fixadas por SHA de commit, com a versão em comentário; o Dependabot (`github-actions`) propõe as atualizações.
-- Cada workflow declara `permissions` mínimas (`contents: read`; só o necessário em CodeQL, publish e release).
+- As actions dos workflows estão fixadas por SHA de commit, com a versão em comentário; o Dependabot (`cargo` e `github-actions`) propõe as atualizações.
+- Cada workflow declara `permissions` mínimas (`contents: read`; só o necessário em CodeQL e release).

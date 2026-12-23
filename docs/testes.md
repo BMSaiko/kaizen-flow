@@ -1,10 +1,8 @@
 # Testes
 
-`cargo test --manifest-path rust/Cargo.toml` corre os testes Rust; `kf testrun` (`rust/kf-testrun`) corre os dos projetos-alvo:
+`cargo test --manifest-path rust/Cargo.toml` corre os testes Rust, que cobrem todo o código do `kf`.
 
-1. Python: `python -m pytest -q tests core/scripts` (pytest tem de estar instalado; sem ele o comando falha com mensagem clara)
-
-Os testes usam `tmp_path`; nenhum escreve no repo (a cache de `sp-gates` é redirecionada em `test_sp_gates.py`).
+`tests/python` tem três testes pytest que verificam os textos das skills. O `kf-testrun` (`rust/kf-testrun`), chamado pelo `kf quality`, corre-os com `python -m pytest`; sem pytest instalado falha com mensagem clara.
 
 ## Deteção no `init` (projeto-alvo)
 
@@ -22,27 +20,25 @@ Os testes usam `tmp_path`; nenhum escreve no repo (a cache de `sp-gates` é redi
 | 3 | sem `test.cmd`: nada corre, fica um aviso no SP e o michi pergunta ao utilizador |
 | 4 | `max_tentativas` falhas seguidas com `gate-falha` em `parar_se`: parar e escalar |
 
-Só corre comandos vindos da config. Coberto por `core/scripts/test_sp_gates.py` (sucesso, falha, comando em falta, timeout, comando proibido, registo no SP com CRLF, limites).
+Só corre comandos vindos da config. Coberto por `rust/kf-sp/tests/sp_gates.rs` (sucesso, falha, comando em falta, timeout, comando proibido, registo no SP com CRLF, limites).
 
 ## CI
 
-O workflow reutilizável `.github/workflows/test.yml` corre `kf privacy-audit .` e `npm test` numa matriz Node x Python 3.10/3.13 (cache npm/pip) e é usado por `ci`, `publish` e `release`. O `ci` acrescenta o job `smoke`: `npm pack`, `kf init` e `kf privacy-audit` num diretório temporário. O artefacto de cobertura (JS nativo, Python `pytest-cov`) é gerado com `KAIZEN_COVERAGE=1`; o job `coverage` do `ci` falha abaixo do limiar (ver «Limiar de cobertura»).
+O `ci.yml` corre em cada PR e em push para `main`, só em Linux:
 
-## Limiar de cobertura
-
-O limiar vive em `package.json` (`coverageThreshold`): `js.lines` (linhas, `--experimental-test-coverage`) e `python.lines` (`--cov-fail-under` do `pytest-cov`). Valores iniciais = cobertura medida em 2026-11-09, arredondada para baixo: JS 70 % (70,38), Python 90 % (90,74). `rust/kf-testrun` aplica-os só com `KAIZEN_COVERAGE=1`, por isso falha no job `coverage` e não nos testes locais normais.
-
-Regra de subida:
-
-- Só sobe: depois de um PR que aumente a cobertura, medir com `KAIZEN_COVERAGE=1 npm test` e subir o limiar para o novo valor inteiro, no mesmo PR.
-- Nunca desce sem justificação escrita no PR.
-- Verificar a falha: pôr um limiar acima do medido (p.ex. 99) e confirmar que `KAIZEN_COVERAGE=1 npm test` sai com erro.
+| Job | O que corre |
+|---|---|
+| `test` | `kf privacy-audit .` com o binário release (workflow reutilizável `test.yml`) |
+| `smoke` | `kf init`, `kf privacy-audit` e `kf demo` num diretório temporário |
+| `quality` | `kf quality` |
+| `rust` | `cargo test`, `cargo clippy`, `cargo fmt --check` e `kf neutralidade` |
+| `1000x` | verificações `prop`, `prove` e `corpus diff` do `kf 1000x` |
 
 ## Catálogo EC/UC e limiar 0,9
 
-Além da cobertura de linhas, o workflow mede a cobertura de casos: `docs/catalogo.json` é a fonte única dos edge cases (`EC-NNN`, por categoria) e dos use cases (`UC-NNN`); `docs/edge-cases.md` e `docs/use-cases.md` são gerados a partir dele (`kf catalog render`).
+O workflow mede a cobertura de casos: `docs/catalogo.json` é a fonte única dos edge cases (`EC-NNN`, por categoria) e dos use cases (`UC-NNN`); `docs/edge-cases.md` e `docs/use-cases.md` são gerados a partir dele (`kf catalog render`).
 
-- Cada entrada tem `teste` = `caminho::[Classe::]nome` ou `por cobrir`. Um caso só conta como coberto se o teste existir e passar (pytest: não falha nem é saltado; Node: `# pass` ≥ 1 e `# fail` 0).
+- Cada entrada tem `teste` = `caminho::[Classe::]nome` ou `por cobrir`. Um caso só conta como coberto se o teste existir e passar (não falha nem é saltado).
 - `kf catalog --check`: valida a estrutura (IDs únicos e sem buracos, categorias com casos, testes existentes, nome do teste sem outro `ec_NNN`/`uc_NNN`) e que os `.md` estão em dia; rc 1 em qualquer problema.
 - `kf catalog` (report): corre os testes ligados e imprime cobertos/total; rc 0 só com EC ≥ 0,9 e UC = 1,0 (`limiar` no JSON). `--json` para máquinas, `--no-run` conta os testes ligados sem os correr.
 - Para cobrir um caso: escrever o teste, trocar `por cobrir` pelo nome real em `docs/catalogo.json`, correr `kf catalog render` e `kf catalog --check`.
@@ -50,17 +46,17 @@ Além da cobertura de linhas, o workflow mede a cobertura de casos: `docs/catalo
 
 ## `kf quality` e branch protection
 
-`kf quality` (`core/scripts/kf_quality.py`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (com cobertura e limiares de `package.json`), protegidos e cobertura-diff; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. A matriz `test` (Windows/Linux/macOS, Node 18/22, Python 3.10/3.13) continua a correr só os testes.
+`kf quality` (`rust/kf-quality`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (`kf-testrun`), protegidos e cobertura-diff; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. Os testes Rust correm no job `rust`.
 
 Branch protection do `main` (GitHub: Settings → Branches → regra para `main`), sem `--admin`:
-- «Require status checks to pass before merging» + «Require branches to be up to date», com os checks `quality` e a matriz `test / test (...)`;
+- «Require status checks to pass before merging» + «Require branches to be up to date», com o check `quality`;
 - «Require a pull request before merging»; «Do not allow bypassing the above settings» (inclui administradores);
 - sem force-push nem apagar o `main`.
 Com a regra ativa, o merge só é possível com `quality` verde: `kf pr-fechar` já não faz merge com CI vermelho.
 
 ## Cobertura do diff
 
-O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobertura-diff --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `kf auditar added-lines`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage.py ou `coverage/python.xml` do CI) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam. Não altera os limiares globais.
+`kf sp-cobertura-diff --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `kf auditar added-lines`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage.py ou `coverage/python.xml`) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam.
 
 ## Tipos e complexidade (ratchet)
 
@@ -68,32 +64,17 @@ O limiar global não diz se as linhas **alteradas** estão testadas. `kf sp-cobe
 
 ## Testes de falha e propriedades
 
-- Fixtures de injeção em `core/scripts/conftest.py`: `relogio` e `tempo_falso` (relógio controlado), `falha_replace` (`os.replace` falha N vezes e depois passa); cada uma tem teste-sentinela.
-- Propriedades Hypothesis (checkpoint/journal, estado corrompido, locks) portadas para `kf-sp` (cargo, bytes arbitrários e truncagens); contraexemplo = bug: correção mínima no módulo dono + EC no catálogo.
-- Fault injection (sinais, disco cheio, quarentena, cauda truncada, `.rec` morto, unlink preso, heartbeat) e medições de checkpoint/pré-voo portadas para `kf-sp` (cargo).
+- Propriedades (checkpoint/journal, estado corrompido, locks) em `kf-sp` (cargo, bytes arbitrários e truncagens); contraexemplo = bug: correção mínima no módulo dono + EC no catálogo.
+- Fault injection (sinais, disco cheio, quarentena, cauda truncada, `.rec` morto, unlink preso, heartbeat) e medições de checkpoint/pré-voo em `kf-sp` (cargo).
 - Nome do teste com o EC que garante (`test_ec_NNN_...`); confirmar o ID no catálogo antes de o escrever.
-- Cobertura de linhas ≥ 90 % nos módulos de erro/retoma (`kf-disco`, `kf_erros` (Python) e `sp_journal`, `sp-resume`, `sp-preflight` (cargo, kf-sp)); o bloco Windows de `pid_vivo` do `kf-disco` não corre no Linux.
-- fast-check (Node): sem alvo. O CLI Node só copia ficheiros (`init`, `sync`) e invoca Python; o estado (journal, checkpoint, locks) vive em Python e é coberto pelo Hypothesis.
 
 ## Correr localmente
 
 ```
 cargo test --manifest-path rust/Cargo.toml   # testes Rust
 kf privacy-audit .                # padrões proibidos
-python -m pytest core/scripts/test_sp_gates.py -q   # só a fase de testes
+cargo test --manifest-path rust/Cargo.toml -p kf-sp --test sp_gates   # só a fase de testes
 ```
-
-## Cobertura de `core/scripts`
-
-Todo o script tem teste dedicado, exceto os da tabela, que têm justificação.
-
-| Script | Situação |
-|---|---|
-| `doc-list.py` | `test_doc_list.py` |
-| `handoff_pane.py` | `test_handoff_pane.py` (argv, backend, prompt; sem painéis reais) |
-| `handoff_spawn.py` | `test_handoff_spawn.py` (`run`/`sleep` falsos; só primitivas de painel — o `spawn` de SPs é coberto por `rust/kf-vault/src/cmd/handoff_spawn.rs`) |
-| `handoff_pane.py` (socket) | `test_handoff_socket.py` (socket do WezTerm morto, painel inexistente; `run` injetado) |
-| `context-guard.py` | hook do vault; o teste (`test_context_guard.py`; a caracterização em K é `test_context_guard_carac.py`) fica no vault porque afirma textos em português |
 
 ## Mutation check dos gates de um SP
 
