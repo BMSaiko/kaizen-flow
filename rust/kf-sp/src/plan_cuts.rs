@@ -27,8 +27,22 @@ pub fn plan_dirs(root: &Path) -> Vec<PathBuf> {
     dirs
 }
 
+fn central_plan_dirs(sp_root: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(sp_root) else {
+        return Vec::new();
+    };
+    let mut names: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    names.sort();
+    names
+        .iter()
+        .flat_map(|project| PLAN_FOLDERS.map(|folder| project.join("plans").join(folder)))
+        .filter(|dir| dir.is_dir())
+        .collect()
+}
+
 pub fn plan_dirs_for(root: &Path, slug: &str) -> Vec<PathBuf> {
     let mut dirs = plan_dirs(root);
+    dirs.extend(central_plan_dirs(&crate::sp_resolve::sp_root()));
     if let Ok(Some(worktree)) = kf_wt::sb_worktree::worktree_for_slug(root, slug) {
         for dir in plan_dirs(&worktree) {
             if !dirs.contains(&dir) {
@@ -232,5 +246,20 @@ mod worktree_plan_tests {
         let message = da_error(&dirs, "absent").unwrap();
         assert!(message.contains("searched:"), "{message}");
         assert!(message.contains(&repo.display().to_string()), "{message}");
+    }
+
+    #[test]
+    fn plan_of_a_central_sp_is_found_next_to_the_sp() {
+        let store = tempfile::tempdir().unwrap();
+        let plans = store.path().join("proj/plans/_approved");
+        std::fs::create_dir_all(&plans).unwrap();
+        std::fs::write(plans.join("_PLAN_x.md"), "central-sp").unwrap();
+
+        let dirs = central_plan_dirs(store.path());
+
+        assert_eq!(
+            find_plan(&dirs, "central-sp"),
+            Some(plans.join("_PLAN_x.md"))
+        );
     }
 }
