@@ -15,12 +15,16 @@ def texto():
     return SKILL.read_text(encoding="utf-8")
 
 
+def ciclo():
+    return (REFS / "michi-ciclo.md").read_text(encoding="utf-8")
+
+
 def test_tamanho_max_6kb():
     assert len(SKILL.read_bytes()) <= 6 * 1024
 
 
 def test_tabela_fases_tem_todas_as_skills():
-    t = texto()
+    t = ciclo()
     for s in FASES:
         assert re.search(rf"`/{re.escape(s)}[ `]|`/commit-msg` → `/commit`", t), s
 
@@ -32,12 +36,12 @@ def test_skills_da_tabela_existem():
 
 
 def test_ordem_do_fluxo_descrita_uma_vez():
-    t = texto()
+    t = texto() + ciclo()
     assert t.count("entender → plano → fazer → verificar → ship") == 1
 
 
 def test_comandos_skip_preservados():
-    t = texto()
+    t = ciclo()
     for s in SKIP:
         assert s in t, s
 
@@ -48,7 +52,7 @@ def test_versao_incrementada():
 
 
 def test_referencias_citadas_existem():
-    for ref in set(re.findall(r"michi-[a-z-]+\.md", texto())):
+    for ref in set(re.findall(r"michi-[a-z-]+\.md", texto() + ciclo())):
         assert (REFS / ref).exists(), ref
 
 

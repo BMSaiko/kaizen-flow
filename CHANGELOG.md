@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Added
+- `kf next [SP] [--json]`: reads an SP, its journal, worktree and pull request and says the one command that comes next, its phase and why. It never writes.
 - `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`.
 - `kf push-guard` in Claude Code adds `|| exit 1` to a `cd` followed by `;` or a new line before a commit, instead of refusing.
 - `kf neutralidade`: fails when the core names a harness or model outside the adapter files listed in `neutrality.json`; older mentions are frozen in a per-file baseline that may not grow. Runs in the CI `rust` job.
@@ -13,6 +14,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
 
 ### Changed
+- `kf gate --full` compares with the local base branch in a repo without an `origin` remote, instead of failing on the fetch.
+- The `michi` skill only tells the agent to run `kf next`; the phases and rules moved to `references/michi-ciclo.md`.
+- `kf sp-preflight` suggests new worktrees in the shared `code-wt` folder instead of next to the checkout.
 - `kf context-guard`: the ceiling with an active `sp-loop` goes from 115K to 150K (warning at 135K); other loops stay at 115K.
 - `kf sp-revisor` runs the review in a read-only `claude -p` process (`claude-opus-5-6`, effort `medium`, no fallback) at every level and waits for it. Findings are saved only when the output ends with a verdict that matches them; a missing program, a failed exit, a timeout (rc 3) or a bad output leaves no findings file.
 

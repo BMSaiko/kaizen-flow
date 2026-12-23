@@ -51,13 +51,21 @@ pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
         );
     };
     let base = base_branch(&info.toplevel);
-    let remote_base = format!("origin/{base}");
-    let fetch = Command::new("git")
-        .arg("-C")
-        .arg(&info.toplevel)
-        .args(["fetch", "--quiet", "origin", &base])
-        .output();
-    if !fetch.map(|o| o.status.success()).unwrap_or(false) {
+    let has_origin = git_out(&info.toplevel, &["remote"])
+        .is_none_or(|names| names.lines().any(|n| n.trim() == "origin"));
+    let remote_base = if has_origin {
+        format!("origin/{base}")
+    } else {
+        base.clone()
+    };
+    let fetched = !has_origin
+        || Command::new("git")
+            .arg("-C")
+            .arg(&info.toplevel)
+            .args(["fetch", "--quiet", "origin", &base])
+            .output()
+            .is_ok_and(|o| o.status.success());
+    if !fetched {
         return (
             String::new(),
             format!("gate: git fetch origin {base} falhou\n"),
