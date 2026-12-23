@@ -3,7 +3,7 @@ use crate::proc;
 use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const FAILED: [&str; 6] = [
@@ -655,6 +655,52 @@ impl Drop for Lock {
 
 const USAGE: &str = "usage: kf ci-watch <pr> [--once] [--merge] [--threshold-min N] [--interval S] [--max-min M] [--max-iter N] [--repo PATH] [--flakes FILE]\n\nclasses: REAL (stop at once, reason real-failure) | FLAKY (matches flakes.toml, rerun up to 2 times per job)\nstop reasons: real-failure, flake-retries-exhausted, max-iterations (default 6 cancel/rerun actions)\n";
 
+fn repo_name(url: &str) -> String {
+    let path = url.trim().trim_end_matches('/').trim_end_matches(".git");
+    let mut parts = path.rsplit(['/', ':']);
+    let name = parts.next().unwrap_or_default();
+    let owner = parts.next().unwrap_or_default();
+    format!("{owner}/{name}").to_lowercase()
+}
+
+fn record_ci(pr: &str, repo: Option<&str>, state: &str) -> String {
+    let command = "kf ci-watch";
+    let named = pr
+        .split_once("/pull/")
+        .map(|(url, _)| url)
+        .or(repo)
+        .map(repo_name);
+    if let Some(name) = named.as_ref() {
+        let origin = kf_sp::sp_report::git_out(Path::new("."), &["remote", "get-url", "origin"])
+            .map(|u| repo_name(&u));
+        if origin.as_ref() != Some(name) {
+            return kf_sp::phase_proof::not_recorded(
+                command,
+                &format!("{name} is not the origin of this checkout"),
+            );
+        }
+    }
+    if state != "ready" {
+        return kf_sp::phase_proof::not_recorded(
+            command,
+            &format!("PR {pr} was already {state}, its checks were not verified"),
+        );
+    }
+    let root = Path::new(".");
+    let place = named.map(|n| format!(" in {n}")).unwrap_or_default();
+    match crate::pr_watch::sp_of_pr(pr, root) {
+        Ok(slug) => kf_sp::phase_proof::record(
+            root,
+            Some(&slug),
+            kf_sp::phase_proof::Origin::Repository,
+            ("verificar", "ci"),
+            command,
+            &format!("PR {pr} checks green{place}"),
+        ),
+        Err(e) => kf_sp::phase_proof::not_recorded(command, &e),
+    }
+}
+
 pub fn run(args: &[String]) -> (String, String, i32) {
     let fail = |m: String| (String::new(), format!("{USAGE}ci-watch: {m}\n"), 2);
     let (mut pr, mut repo, mut flakes_path) = (None, None, None);
@@ -725,7 +771,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         merge,
         flakes,
     };
-    let mut gh = RealGh { repo };
+    let mut gh = RealGh { repo: repo.clone() };
     let t0 = Instant::now();
     let base = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -733,12 +779,28 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .unwrap_or(0);
     let mut sleep = |d: Duration| std::thread::sleep(d);
     let mut now = || base + t0.elapsed().as_secs() as i64;
-    let mut out = |l: String| println!("{l}");
+    let mut proven: Option<String> = None;
+    let mut out = |l: String| {
+        if let Ok(v) = serde_json::from_str::<Value>(&l) {
+            match v["state"].as_str() {
+                Some("merged") if proven.is_some() || v["action"] == "squash-merge" => {
+                    proven = Some("ready".to_string());
+                }
+                Some(state @ ("ready" | "merged")) => proven = Some(state.to_string()),
+                _ => {}
+            }
+        }
+        println!("{l}")
+    };
     let mut env = Env {
         sleep: &mut sleep,
         now: &mut now,
         out: &mut out,
     };
     let rc = watch(&pr, &mut gh, &o, &mut env);
-    (String::new(), String::new(), rc)
+    let warning = match proven.filter(|_| rc == 0) {
+        Some(state) => record_ci(&pr, repo.as_deref(), &state),
+        None => String::new(),
+    };
+    (String::new(), warning, rc)
 }

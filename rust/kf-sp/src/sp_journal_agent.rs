@@ -497,6 +497,7 @@ pub(crate) fn command_help(command: &str) -> Option<&'static str> {
         "ver" => "kf sp-journal ver [-n N] [--slug S]\n  Last N events (default 10), one per line.\n",
         "hold" => "kf sp-journal hold --slug S\n  Test helper: opens a step and keeps the process alive 60 s to exercise signal handling.\n",
         "revertido" => "kf sp-journal revertido --fase F --passo P [--slug S]\n  Use after undoing the side effects of a non-idempotent open step.\n",
+        "done" => "kf sp-journal done --fase F --evidencia E [--slug S]\n  Records a phase that has no proving command (entender, dr, grill, plano, dp, fazer, da, docs, report, reflect). review needs E = verdict JSON with APROVADO.\n",
         "skip" => "kf sp-journal skip --fase F --motivo M [--passo P] [--slug S]\n  Marks a phase as skipped with a reason.\n",
         "reconstruir" => "kf sp-journal reconstruir [--slug S] [--sp FILE]\n  Rebuilds state from git and the SP frontmatter after rc 4.\n",
         "limpar" => "kf sp-journal limpar [--aplicar]\n  Removes journals of SPs in Done; dry-run unless --aplicar.\n",

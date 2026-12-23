@@ -43,6 +43,27 @@ pub(crate) fn pr_ref(valor: &str) -> Result<String, String> {
     }
 }
 
+pub fn sp_of_pr(pr: &str, root: &std::path::Path) -> Result<String, String> {
+    head_branch(pr, &root.to_string_lossy())
+        .ok_or_else(|| "PR branch unknown; use --sp <slug>".to_string())
+        .and_then(|b| kf_sp::phase_proof::sp_on_branch(root, &b))
+}
+
+fn head_branch(pr: &str, repo: &str) -> Option<String> {
+    let s = proc::run(
+        &["gh", "pr", "view", pr, "--json", "headRefName"],
+        Some(repo),
+        Duration::from_secs(60),
+    )
+    .ok()
+    .filter(|s| s.rc == 0)?;
+    let v: Value = serde_json::from_str(&s.stdout).ok()?;
+    v["headRefName"]
+        .as_str()
+        .filter(|b| !b.is_empty())
+        .map(String::from)
+}
+
 pub(crate) fn fetch(pr: &str, repo: Option<&str>) -> Result<Value, GhError> {
     let s = proc::run(
         &["gh", "pr", "view", pr, "--json", CAMPOS],

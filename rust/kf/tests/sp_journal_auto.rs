@@ -111,7 +111,11 @@ fn red_gates_are_journaled_and_leave_no_open_step() {
     let (rc, _, _) = kf(d.dir.path(), &["sp-gates", "sp.md"]);
     assert_eq!(rc, 1);
     let j = journal(&d.wt);
-    assert!(j.contains("\"inicio\"") && j.contains("\"fim\""), "{j}");
+    assert!(
+        j.contains("\"inicio\"") && j.contains("\"revertido\""),
+        "{j}"
+    );
+    assert!(!j.contains("\"fim\""), "{j}");
     assert_eq!(open_steps(&d.wt), 0);
 }
 

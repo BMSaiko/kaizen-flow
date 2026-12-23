@@ -1104,12 +1104,27 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
     let journal_slug = sp_path
         .as_deref()
         .and_then(crate::sp_journal::frontmatter_slug);
-    let results =
-        crate::sp_journal::scoped_step(journal_slug.as_deref(), "gates", "gates", &mut err, || {
-            runner(&gates, Some(cache_path))
-        });
+    let journal = journal_slug
+        .as_deref()
+        .and_then(|slug| crate::sp_journal::auto_root(slug).map(|root| (root, slug)));
+    let mark = |event: &str, err: &mut String| {
+        if let Some((root, slug)) = journal.as_ref() {
+            if let Err(e) = crate::sp_journal::append_event(root, slug, "gates", "gates", event) {
+                err.push_str(&format!("warning: journal {event} failed: {e}\n"));
+            }
+        }
+    };
+    mark("inicio", &mut err);
+    let results = runner(&gates, Some(cache_path));
     let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
     let green = succeeded(&results, &gates);
+    mark(if green { "fim" } else { "revertido" }, &mut err);
+    if let (false, Some(path), Some(slug)) = (green, sp_path.as_deref(), journal_slug.as_deref()) {
+        let checkout = kf_wt::gates_repo::gates_repo_for_sp(path);
+        for root in journal.iter().map(|(root, _)| root).chain(&checkout) {
+            err.push_str(&crate::phase_proof::revoke_gates(root, slug));
+        }
+    }
     if let Some(p) = sp_path.as_deref() {
         if let Err(e) = record_gate_run(p, green) {
             err.push_str(&format!("gate run not recorded: {e}\n"));

@@ -46,12 +46,12 @@ pub fn required_for(tier: &str) -> Vec<&'static str> {
 
 pub fn how_to_satisfy(phase: &str, tier: &str) -> &'static str {
     match phase {
-        "entender" => "close a step in entender: kf sp-journal passo entender/dr, then kf sp-journal fim",
-        "plano" => "close a step in plano: kf sp-journal passo plano/dp, then kf sp-journal fim",
-        "fazer" => "close a step in fazer: kf sp-journal passo fazer/da, then kf sp-journal fim",
-        "verificar" if tier == "pequena" => "close verificar/gates: kf sp-journal passo verificar/gates, then kf sp-journal fim",
-        "verificar" => "close verificar/gates and verificar/review: kf sp-journal passo verificar/<step>, then kf sp-journal fim",
-        _ => "close ship/pr or ship/commit (docs, report and reflect do not count): kf sp-journal passo ship/pr, then kf sp-journal fim",
+        "entender" => "close a step in entender: kf sp-journal done --fase dr --evidencia \"<proof>\"",
+        "plano" => "close a step in plano: kf sp-journal done --fase dp --evidencia \"<proof>\"",
+        "fazer" => "close a step in fazer: kf sp-journal done --fase da --evidencia \"<proof>\"",
+        "verificar" if tier == "pequena" => "close verificar/gates: kf gate --full",
+        "verificar" => "close verificar/gates and verificar/review: kf gate --full, then kf sp-journal done --fase review --evidencia <verdict.json>",
+        _ => "close ship/pr (docs, report and reflect do not count): kf pr-fechar <pr> --sp <slug>; without PRs: kf sp-journal passo ship/commit, then kf sp-journal fim",
     }
 }
 
