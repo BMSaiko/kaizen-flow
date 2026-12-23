@@ -6,9 +6,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Added
+- `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`.
+- `kf push-guard` in Claude Code adds `|| exit 1` to a `cd` followed by `;` or a new line before a commit, instead of refusing.
 - `kf neutralidade`: fails when the core names a harness or model outside the adapter files listed in `neutrality.json`; older mentions are frozen in a per-file baseline that may not grow. Runs in the CI `rust` job.
 - `kf parity --matrix`: fails when a flow in `docs/pi-paridade.md` is missing because of hooks.
 - Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
+
+### Fixed
+- worktree-guard resolves `$HOME` and `$PWD` instead of judging the session directory.
+- The plan check finds the plan of a central SP in `<sps>/<project>/plans/`.
 
 ## [0.5.0] - 2026-12-22
 

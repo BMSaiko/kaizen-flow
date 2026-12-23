@@ -7,6 +7,7 @@ pub mod mirror;
 pub mod mutate;
 pub mod push_guard;
 pub mod repo_guard;
+pub mod rewrite;
 pub mod rules;
 pub mod shadow;
 use ci::CiTarget;

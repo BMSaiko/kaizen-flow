@@ -83,6 +83,36 @@ pub(crate) fn seal_path(git_dir: &str) -> String {
     format!("{git_dir}/kf-gate-seal")
 }
 
+const INLINE_LIMIT: usize = 400;
+
+struct Refusal {
+    reason: String,
+    next: String,
+}
+
+impl Refusal {
+    fn new(reason: impl Into<String>, next: impl Into<String>) -> Self {
+        Refusal {
+            reason: reason.into(),
+            next: next.into(),
+        }
+    }
+
+    fn render(self) -> String {
+        format!("{}\n  Próximo: {}", self.reason, self.next)
+    }
+}
+
+fn pending_slug(toplevel: &str) -> String {
+    git_out(toplevel, &["status", "--porcelain", "-z"])
+        .and_then(|s| {
+            let first = s.split('\0').next()?;
+            let path = first.split_once(' ')?.1.trim_start();
+            Some(crate::repo_guard::slug_of(path))
+        })
+        .unwrap_or_else(|| "<slug>".into())
+}
+
 struct Invocation {
     sub: String,
     dir: Option<String>,
@@ -145,7 +175,7 @@ fn is_vault(toplevel: &str) -> bool {
         && Path::new(toplevel).join("AGENTS.md").is_file()
 }
 
-fn check_commit(inv: &Invocation, cwd: &str) -> Option<String> {
+fn check_commit(inv: &Invocation, cwd: &str) -> Option<Refusal> {
     if inv.overridden {
         return None;
     }
@@ -158,9 +188,16 @@ fn check_commit(inv: &Invocation, cwd: &str) -> Option<String> {
     if !on_base || Path::new(&format!("{}/MERGE_HEAD", info.git_dir)).exists() {
         return None;
     }
-    Some(format!(
-        "commit em {} do vault fora do merge: corre `kf sb-worktree ensure <slug>` e commita na worktree, ou usa {OVERRIDE_VAR}=<razão> no comando",
-        info.branch
+    Some(Refusal::new(
+        format!(
+            "commit em {} do vault fora do merge: commita numa worktree, ou usa {OVERRIDE_VAR}=<razão> no comando",
+            info.branch
+        ),
+        format!(
+            "kf sb-worktree ensure {} --repo \"{}\"",
+            pending_slug(&info.toplevel),
+            info.toplevel
+        ),
     ))
 }
 
@@ -201,7 +238,7 @@ fn sync_base(toplevel: &str, base: &str) -> Result<(), String> {
     }
 }
 
-fn check_push(inv: &Invocation, cwd: &str, warnings: &mut Vec<String>) -> Option<String> {
+fn check_push(inv: &Invocation, cwd: &str, warnings: &mut Vec<String>) -> Option<Refusal> {
     if inv
         .args
         .iter()
@@ -234,8 +271,12 @@ fn check_push(inv: &Invocation, cwd: &str, warnings: &mut Vec<String>) -> Option
             .map(|s| !s.success())
             .unwrap_or(false)
     {
-        return Some(format!(
-            "{remote_base} não é ancestral de HEAD: corre `git fetch origin {base} && git merge {remote_base}` e depois `kf gate --full`"
+        let top = &info.toplevel;
+        return Some(Refusal::new(
+            format!("{remote_base} não é ancestral de HEAD: corre `git fetch origin {base} && git merge {remote_base}` e depois `kf gate --full`"),
+            format!(
+                "git -C \"{top}\" fetch origin {base} && git -C \"{top}\" merge {remote_base} && kf gate --full --repo \"{top}\""
+            ),
         ));
     }
     if gate_commands(&info.toplevel).is_empty() {
@@ -243,9 +284,10 @@ fn check_push(inv: &Invocation, cwd: &str, warnings: &mut Vec<String>) -> Option
     }
     let sealed = std::fs::read_to_string(seal_path(&info.git_dir)).unwrap_or_default();
     if sealed.trim() != head {
-        return Some(
-            "sem selo de gate completo verde para o HEAD atual: corre `kf gate --full`".into(),
-        );
+        return Some(Refusal::new(
+            "sem selo de gate completo verde para o HEAD atual",
+            format!("kf gate --full --repo \"{}\"", info.toplevel),
+        ));
     }
     None
 }
@@ -356,20 +398,30 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
     }
     let mut effective = cwd.to_string();
     let mut unsafe_cd = false;
-    let mut vars: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    for (seg, sep) in super::segmentos_sep(command) {
-        if is_cd(&seg) {
-            if sep == "&&" {
-                effective = cd_dir(&seg, &effective, cwd, &vars).unwrap_or(effective);
+    let mut target: Option<String> = None;
+    let mut vars: std::collections::HashMap<String, String> = std::env::var("HOME")
+        .map(|home| ("HOME".to_string(), home))
+        .into_iter()
+        .collect();
+    let segments = super::segmentos_sep(command);
+    for (index, (seg, sep)) in segments.iter().enumerate() {
+        if is_cd(seg) {
+            let exits = sep == "||"
+                && segments
+                    .get(index + 1)
+                    .is_some_and(|(next, _)| next.first().is_some_and(|w| w == "exit"));
+            if sep == "&&" || exits {
+                effective = cd_dir(seg, &effective, cwd, &vars).unwrap_or(effective);
             } else {
                 unsafe_cd = true;
+                target = cd_dir(seg, &effective, cwd, &vars);
             }
             continue;
         }
-        if record_assignments(&seg, &mut vars) {
+        if record_assignments(seg, &mut vars) {
             continue;
         }
-        let Some(mut inv) = parse(&seg) else {
+        let Some(mut inv) = parse(seg) else {
             continue;
         };
         inv.dir = inv.dir.map(|d| {
@@ -381,10 +433,7 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
         }
         if unsafe_cd {
             return (
-                Some(format!(
-                    "`cd <dir>` seguido de `;`, nova linha ou `||` antes de `git {}`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>",
-                    inv.sub
-                )),
+                Some(unsafe_cd_refusal(command, &inv.sub, target.as_deref()).render()),
                 warnings,
             );
         }
@@ -392,8 +441,8 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
             "commit" => check_commit(&inv, &effective),
             _ => check_push(&inv, &effective, &mut warnings),
         };
-        if reason.is_some() {
-            return (reason, warnings);
+        if let Some(refusal) = reason {
+            return (Some(refusal.render()), warnings);
         }
     }
     (None, warnings)
@@ -403,7 +452,42 @@ pub fn evaluate(command: &str, cwd: &str) -> Option<String> {
     evaluate_with_warnings(command, cwd).0
 }
 
+fn unsafe_cd_refusal(command: &str, sub: &str, target: Option<&str>) -> Refusal {
+    let next = match crate::rewrite::guard_cd(command) {
+        Some(fixed) if fixed.len() <= INLINE_LIMIT => fixed,
+        Some(_) => "repetir o comando com `|| exit 1` no fim de cada linha `cd <dir>`".into(),
+        None => format!("git -C \"{}\" {sub}", target.unwrap_or("<dir>")),
+    };
+    Refusal::new(
+        format!(
+            "`cd <dir>` seguido de `;`, nova linha ou `||` antes de `git {sub}`: se o cd falhar, o git corre no sítio errado; use `cd <dir> && git ...` ou git -C <dir>"
+        ),
+        next,
+    )
+}
+
+const UNSAFE_TO_REWRITE: [&str; 6] = ["rm", "gh", "push", "reset", "clean", "--force"];
+
+fn safe_rewrite(command: &str, cwd: &str) -> Option<String> {
+    let external = super::segmentos_sep(command)
+        .iter()
+        .any(|(seg, _)| seg.iter().any(|t| UNSAFE_TO_REWRITE.contains(&t.as_str())));
+    if external || evaluate(command, cwd).is_none() {
+        return None;
+    }
+    crate::rewrite::guard_cd(command).filter(|fixed| evaluate(fixed, cwd).is_none())
+}
+
+fn harness_applies_rewrites() -> bool {
+    std::env::var("CLAUDECODE").as_deref() == Ok("1")
+        && std::env::var("KF_HARNESS").as_deref() != Ok("pi")
+}
+
 pub fn run(stdin: &[u8]) -> (String, String, i32) {
+    respond(stdin, harness_applies_rewrites())
+}
+
+pub fn respond(stdin: &[u8], rewrites: bool) -> (String, String, i32) {
     let Ok(Value::Object(data)) = serde_json::from_slice::<Value>(stdin) else {
         return (String::new(), String::new(), 0);
     };
@@ -426,6 +510,16 @@ pub fn run(stdin: &[u8]) -> (String, String, i32) {
                 .map(|d| d.to_string_lossy().into_owned())
         })
         .unwrap_or_default();
+    if let Some(fixed) = safe_rewrite(command, &cwd).filter(|_| rewrites) {
+        let mut input = data.get("tool_input").cloned().unwrap_or_default();
+        input["command"] = Value::String(fixed);
+        let out = serde_json::json!({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "updatedInput": input,
+            "additionalContext": "push-guard: comando reescrito, `|| exit 1` acrescentado a cada `cd <dir>` antes do commit",
+        }});
+        return (format!("{out}\n"), String::new(), 0);
+    }
     let (reason, warnings) = evaluate_with_warnings(command, &cwd);
     let mut err: String = warnings
         .iter()
