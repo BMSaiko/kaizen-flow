@@ -455,7 +455,7 @@ pub fn evaluate(command: &str, cwd: &str) -> Option<String> {
 fn unsafe_cd_refusal(command: &str, sub: &str, target: Option<&str>) -> Refusal {
     let next = match crate::rewrite::guard_cd(command) {
         Some(fixed) if fixed.len() <= INLINE_LIMIT => fixed,
-        Some(_) => "repetir o comando com `|| exit 1` no fim de cada linha `cd <dir>`".into(),
+        Some(_) => crate::rewrite::guarded_cds(command).unwrap_or_default(),
         None => format!("git -C \"{}\" {sub}", target.unwrap_or("<dir>")),
     };
     Refusal::new(

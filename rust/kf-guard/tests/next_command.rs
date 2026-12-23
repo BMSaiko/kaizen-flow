@@ -219,3 +219,16 @@ fn every_repo_guard_refusal_names_the_next_command() {
         serde_json::json!({"tool_name": "Bash", "cwd": cwd, "tool_input": {"command": command}});
     assert_eq!(kf_guard::repo_guard::check_worktree(&event), None);
 }
+
+#[test]
+fn long_command_gets_only_the_fixed_cd_line() {
+    let work = repo("long");
+    let dir = work.display();
+    let command = format!(
+        "cd {dir} 2>&1; git commit -m '{}' && git push",
+        "m".repeat(500)
+    );
+    let (_, err, rc) = hook(&command, &work, true);
+    assert_eq!(rc, 2);
+    assert_eq!(next_of(&err), format!("cd {dir} 2>&1 || exit 1"));
+}

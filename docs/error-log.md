@@ -65,6 +65,8 @@ A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_errors.
 
 `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`, the exact command to run next; a placeholder such as `<slug>` appears only when the value cannot be known.
 
+For a command over 400 characters, a `cd` refusal prints only the fixed `cd` line; the rest of the command stays the same.
+
 Safe rewrite, closed list with one entry: a `cd <dir>` followed by `;` or a new line before a `git commit` gets `|| exit 1`, and the command runs without a refusal. It applies only in Claude Code (pi ignores a hook's changed input, so it still refuses and prints the fixed command), and never when the command also has `push`, `gh`, `rm`, `reset`, `clean` or `--force`, or when the rewritten command would be refused for another reason. The hook sends `updatedInput` without `permissionDecision`, so permission rules still apply.
 
 ## Preflight

@@ -2,12 +2,13 @@ const GUARD: &str = " || exit 1";
 
 #[derive(Default)]
 struct Scan {
-    points: Vec<usize>,
+    points: Vec<(usize, usize)>,
     word: String,
     words: usize,
     is_cd: bool,
     chained: bool,
     depth: usize,
+    start: usize,
     end: usize,
 }
 
@@ -23,7 +24,10 @@ impl Scan {
         self.word.clear();
     }
 
-    fn push(&mut self, c: char, end: usize) {
+    fn push(&mut self, c: char, start: usize, end: usize) {
+        if self.words == 0 && self.word.is_empty() {
+            self.start = start;
+        }
         self.word.push(c);
         self.end = end;
     }
@@ -31,7 +35,7 @@ impl Scan {
     fn close_command(&mut self, guardable: bool, chains_next: bool) {
         self.close_word();
         if guardable && self.is_cd && !self.chained && self.depth == 0 {
-            self.points.push(self.end);
+            self.points.push((self.start, self.end));
         }
         if self.words > 0 || chains_next {
             self.chained = chains_next;
@@ -95,7 +99,7 @@ fn skip_bodies(command: &str, mut i: usize, pending: &mut Vec<String>) -> Option
     Some(i.min(command.len()))
 }
 
-pub fn guard_cd(command: &str) -> Option<String> {
+fn unguarded_cds(command: &str) -> Option<Vec<(usize, usize)>> {
     let bytes = command.as_bytes();
     let mut scan = Scan::default();
     let mut pending: Vec<String> = Vec::new();
@@ -106,15 +110,16 @@ pub fn guard_cd(command: &str) -> Option<String> {
         match c {
             '\'' | '"' | '`' => {
                 let end = quoted_end(bytes, i)?;
-                scan.push('q', end);
+                scan.push('q', i, end);
                 i = end;
                 continue;
             }
             '\\' => {
                 let escaped = command[i + 1..].chars().next()?;
+                let start = i;
                 i += 1 + escaped.len_utf8();
                 if escaped != '\n' {
-                    scan.push('e', i);
+                    scan.push('e', start, i);
                 }
                 continue;
             }
@@ -143,8 +148,8 @@ pub fn guard_cd(command: &str) -> Option<String> {
                 }
                 scan.close_command(true, false);
             }
-            '&' if i > 0 && matches!(bytes[i - 1], b'>' | b'<') => scan.push(c, i + 1),
-            '&' if next == Some(b'>') => scan.push(c, i + 1),
+            '&' if i > 0 && matches!(bytes[i - 1], b'>' | b'<') => scan.push(c, i, i + 1),
+            '&' if next == Some(b'>') => scan.push(c, i, i + 1),
             '&' | '|' => {
                 let double = next == Some(c as u8);
                 scan.close_command(false, double || c == '|');
@@ -161,16 +166,31 @@ pub fn guard_cd(command: &str) -> Option<String> {
                 scan.depth = scan.depth.checked_sub(1)?;
                 scan.words = 1;
             }
-            _ => scan.push(c, i + c.len_utf8()),
+            _ => scan.push(c, i, i + c.len_utf8()),
         }
         i += c.len_utf8();
     }
     if scan.depth != 0 || !pending.is_empty() || scan.points.is_empty() {
         return None;
     }
+    Some(scan.points)
+}
+
+pub fn guard_cd(command: &str) -> Option<String> {
     let mut out = command.to_string();
-    for point in scan.points.iter().rev() {
-        out.insert_str(*point, GUARD);
+    for (_, end) in unguarded_cds(command)?.iter().rev() {
+        out.insert_str(*end, GUARD);
     }
     Some(out)
+}
+
+pub fn guarded_cds(command: &str) -> Option<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for (start, end) in unguarded_cds(command)? {
+        let line = format!("{}{GUARD}", &command[start..end]);
+        if !lines.contains(&line) {
+            lines.push(line);
+        }
+    }
+    Some(lines.join("\n"))
 }
