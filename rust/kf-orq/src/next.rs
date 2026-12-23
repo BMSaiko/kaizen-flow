@@ -402,6 +402,7 @@ pub fn next(wanted: Option<&str>, cwd: &Path) -> Result<Step, String> {
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
+    std::env::set_var("GIT_OPTIONAL_LOCKS", "0");
     let opts = [Opt {
         nome: "json",
         valor: false,

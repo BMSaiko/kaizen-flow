@@ -48,9 +48,7 @@ pub fn work_of(phase: &str) -> (&'static str, &'static str) {
     match phase {
         "entender" => ("dr", "dr"),
         "plano" => ("dp", "dp"),
-        "fazer" => ("da", "da"),
-        "verificar" => ("gates", "auditar"),
-        _ => ("pr", "kf-ship"),
+        _ => ("da", "da"),
     }
 }
 

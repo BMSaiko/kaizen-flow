@@ -459,6 +459,7 @@ fn ship(f: &Facts) -> Step {
         return f.begin_or_end("ship", "commit", "docs e commit do trabalho");
     };
     let dir = quote(&r.dir);
+    let base = r.base.strip_prefix("origin/").unwrap_or(&r.base);
     let mut close = format!("kf pr-fechar {} --sp {} --repo {dir}", r.pr_id, f.slug);
     if let Some(a) = &r.audit {
         close.push_str(&format!(" --auditoria-relatorio {}", quote(&a.report)));
@@ -474,7 +475,7 @@ fn ship(f: &Facts) -> Step {
         "kf pr-corpo {} --review {} --repo {dir} --base {} --criar",
         quote(&f.sp),
         quote(&f.review.verdict_file),
-        quote(r.base.strip_prefix("origin/").unwrap_or(&r.base))
+        quote(base)
     );
     let create = if f.review_required || r.review_proof {
         create
@@ -536,8 +537,8 @@ fn ship(f: &Facts) -> Step {
             "conflito" => f
                 .step(
                     "ship",
-                    format!("git -C {dir} merge {}", quote(&r.base)),
-                    "resolver os conflitos, commitar e publicar",
+                    format!("git -C {dir} pull --no-rebase origin {}", quote(base)),
+                    "trazer a base nova, resolver os conflitos, commitar e publicar",
                 )
                 .repair(EC_CONFLICT, detail.clone()),
             "pendente" => f.step("ship", watch, "CI a correr"),

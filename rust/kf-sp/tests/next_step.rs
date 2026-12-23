@@ -377,7 +377,7 @@ fn table() -> Vec<Case> {
             "conflict",
             ship(open_pr("conflito")),
             "ship",
-            "git -C /w merge origin/main",
+            "git -C /w pull --no-rebase origin main",
             true,
             Some(EC_CONFLICT),
         ),

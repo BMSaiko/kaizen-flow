@@ -24,11 +24,15 @@ fi
 
 const GH: &str = r#"#!/bin/sh
 state=$(cat "$FAKE/pr" 2>/dev/null)
+mergeable=MERGEABLE
+if [ -f "$FAKE/advanced" ] && ! git -C "$FAKE/../origin.git" merge-base --is-ancestor main agent/demo-cycle; then
+  mergeable=CONFLICTING
+fi
 case "$1 $2" in
   "pr list") [ -n "$state" ] && echo '[{"url":"https://github.com/o/demo/pull/7"}]' || echo '[]' ;;
   "pr create") case "$4" in origin/*) exit 1 ;; esac; echo OPEN > "$FAKE/pr"; echo https://github.com/o/demo/pull/7 ;;
   "pr merge") echo MERGED > "$FAKE/pr" ;;
-  "pr view") echo "{\"state\":\"$state\",\"mergedAt\":\"2026-12-22T10:00:00Z\",\"mergeable\":\"MERGEABLE\",\"mergeStateStatus\":\"CLEAN\",\"reviewDecision\":\"\",\"headRefName\":\"agent/demo-cycle\",\"statusCheckRollup\":$(cat "$FAKE/checks" 2>/dev/null || echo '[{"name":"t","status":"COMPLETED","conclusion":"SUCCESS"}]')}" ;;
+  "pr view") echo "{\"state\":\"$state\",\"mergedAt\":\"2026-12-22T10:00:00Z\",\"mergeable\":\"$mergeable\",\"mergeStateStatus\":\"CLEAN\",\"reviewDecision\":\"\",\"headRefName\":\"agent/demo-cycle\",\"statusCheckRollup\":$(cat "$FAKE/checks" 2>/dev/null || echo '[{"name":"t","status":"COMPLETED","conclusion":"SUCCESS"}]')}" ;;
 esac
 "#;
 
@@ -63,7 +67,7 @@ fn snapshot(dir: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
         let p = e.path();
         if p.is_dir() {
             snapshot(&p, out);
-        } else if p.file_name().is_some_and(|n| n != "index") {
+        } else {
             out.insert(p.clone(), fs::read(&p).unwrap_or_default());
         }
     }
@@ -474,4 +478,52 @@ fn an_sp_in_doing_comes_before_the_queue_from_any_folder() {
     for slug in [SLUG, "demo-second-2026-12-22"] {
         assert!(text(&o).contains(slug), "{}", text(&o));
     }
+}
+
+#[test]
+fn a_conflict_seen_only_by_github_brings_the_new_base_and_ends() {
+    let mut w = World::new(true);
+    w.drive_until(|v| v["cmd"].as_str().unwrap().contains("pr-corpo"));
+    let root = w.path("").display().to_string();
+    w.ok(&format!(
+        "git clone -q -b main {root}/origin.git {root}/other && echo b > {root}/other/b.txt && git -C {root}/other add . && git -C {root}/other commit -q -m b && git -C {root}/other push -q origin main && touch {root}/home/advanced"
+    ));
+    w.drive();
+    w.assert_done();
+    assert_eq!(w.ran("pull --no-rebase origin main"), 1, "{:#?}", w.log);
+}
+
+#[test]
+fn a_program_answers_for_its_next_child_and_closes_after_the_last() {
+    let w = World::new(false);
+    let child = |slug: &str, status: &str, needs: &str| {
+        let text = SP
+            .replace(SLUG, slug)
+            .replace("status: TODO", &format!("status: {status}"))
+            .replace(
+                "modo: auto\n",
+                &format!("modo: auto\nparent: demo-program-2026-12-22\ndepends_on: [{needs}]\n"),
+            );
+        for old in ["TODO", "Done"] {
+            let _ = fs::remove_file(w.path(&format!("sps/demo/{old}/{slug}.md")));
+        }
+        write(&w.path(&format!("sps/demo/{status}/{slug}.md")), &text);
+    };
+    let (first, second) = ("demo-first-2026-12-22", "demo-second-2026-12-22");
+    write(
+        &w.path("sps/demo/Doing/demo-program-2026-12-22.md"),
+        &SP.replace(SLUG, "demo-program-2026-12-22")
+            .replace("status: TODO", "status: Doing")
+            .replace("modo: auto\n", &format!("modo: auto\nkind: program\nchildren:\n  - slug: {first}\n    depends_on: []\n  - slug: {second}\n    depends_on: [{first}]\n")),
+    );
+    let next = || -> Value {
+        serde_json::from_str(&w.ok("kf next demo-program-2026-12-22 --json")).unwrap()
+    };
+    child(second, "TODO", first);
+    child(first, "TODO", "");
+    assert_eq!(next()["sp"], first);
+    child(first, "Done", "");
+    assert_eq!(next()["sp"], second);
+    child(second, "Done", first);
+    assert_eq!(next()["cmd"], "kf sp-fechar demo-program-2026-12-22");
 }
