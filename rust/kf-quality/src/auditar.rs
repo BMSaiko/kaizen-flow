@@ -1206,15 +1206,8 @@ fn usage_error(msg: &str) -> (String, String, i32) {
     )
 }
 
-pub fn run(args: &[String]) -> (String, String, i32) {
-    match args.first().map(String::as_str) {
-        Some("ciclo") => return run_ciclo(&args[1..]),
-        Some("checklist") => return run_checklist(&args[1..]),
-        Some("added-lines") => return run_added_lines(&args[1..]),
-        Some("--help") | Some("-h") => return (USAGE.to_string(), String::new(), 0),
-        _ => {}
-    }
-    let a = match parse_args(
+fn parse_scan(args: &[String]) -> Result<Args, String> {
+    parse_args(
         args,
         &[
             "repo",
@@ -1228,7 +1221,44 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         ],
         &[],
         &["no-baseline", "criar-sps"],
-    ) {
+    )
+}
+
+pub fn proof_scope(args: &[String]) -> Option<(String, Result<String, String>)> {
+    if args.first().is_some_and(|a| {
+        matches!(
+            a.as_str(),
+            "ciclo" | "checklist" | "added-lines" | "-h" | "--help"
+        )
+    }) {
+        return None;
+    }
+    let a = parse_scan(args).ok()?;
+    let repo = a.one("repo").cloned().unwrap_or_else(|| ".".into());
+    let base = a.one("base").cloned().unwrap_or_else(|| "HEAD".into());
+    let mode = match a.one("modo").map(String::as_str) {
+        Some("rapido") => Modo::Rapido,
+        Some("total") => Modo::Total,
+        _ => Modo::Normal,
+    };
+    let scope = ambito(&repo, mode, &base).and_then(|files| match files.len() {
+        0 => Err(format!(
+            "no files audited since {base}; use --base <main branch>"
+        )),
+        n => Ok(format!("no findings in {n} files since {base}")),
+    });
+    Some((repo, scope))
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    match args.first().map(String::as_str) {
+        Some("ciclo") => return run_ciclo(&args[1..]),
+        Some("checklist") => return run_checklist(&args[1..]),
+        Some("added-lines") => return run_added_lines(&args[1..]),
+        Some("--help") | Some("-h") => return (USAGE.to_string(), String::new(), 0),
+        _ => {}
+    }
+    let a = match parse_scan(args) {
         Ok(a) => a,
         Err(e) => return usage_error(&e),
     };

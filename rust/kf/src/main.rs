@@ -1,3 +1,5 @@
+use kf_sp::phase_proof::{self, Origin};
+use std::path::Path;
 use std::process::ExitCode;
 
 mod commands;
@@ -556,12 +558,22 @@ fn main() -> ExitCode {
             let (out, err, rc) = kf_quality::auditar::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
-            if rc == 0 && proves_audit(&args[1..]) {
-                let repo = flag_value(&args, "--repo").unwrap_or(".");
-                eprint!(
-                    "{}",
-                    record_phase(repo, None, "auditar", "kf auditar", "no findings")
-                );
+            if rc == 0 {
+                if let Some((repo, scope)) = kf_quality::auditar::proof_scope(&args[1..]) {
+                    let command = "kf auditar";
+                    let note = match scope {
+                        Ok(reference) => phase_proof::record(
+                            Path::new(&repo),
+                            None,
+                            Origin::Checkout,
+                            ("verificar", "auditar"),
+                            command,
+                            &reference,
+                        ),
+                        Err(reason) => phase_proof::not_recorded(command, &reason),
+                    };
+                    eprint!("{note}");
+                }
             }
             ExitCode::from(rc as u8)
         }
@@ -616,7 +628,14 @@ fn main() -> ExitCode {
                     let repo = flag_value(&args, "--repo").unwrap_or(".");
                     eprint!(
                         "{}",
-                        record_phase(repo, None, "gates", "kf gate --full", seal)
+                        phase_proof::record(
+                            Path::new(repo),
+                            None,
+                            Origin::Checkout,
+                            ("verificar", "gates"),
+                            "kf gate --full",
+                            seal,
+                        )
                     );
                 }
             }
@@ -650,30 +669,24 @@ fn main() -> ExitCode {
         }
         Some("pr-fechar") => {
             let (out, err, rc) = kf_orq::pr_close::run(&args[1..]);
-            if rc == 0 {
-                let sp = args
-                    .iter()
-                    .position(|a| a == "--sp")
-                    .and_then(|i| args.get(i + 1));
-                let pr = args
-                    .iter()
-                    .skip(1)
-                    .find(|a| !a.starts_with("--") && a.chars().all(|c| c.is_ascii_digit()));
-                if let (Some(sp), Some(pr)) = (sp, pr) {
-                    kf_vault::cmd::sp_loop::note_merged_default(sp, pr);
-                }
+            let sp = flag_value(&args, "--sp");
+            let pr = closed_pr(&args[1..]).filter(|_| rc == 0);
+            if let (Some(sp), Some(pr)) = (sp, pr.as_ref()) {
+                kf_vault::cmd::sp_loop::note_merged_default(sp, pr);
             }
             print!("{out}");
             eprint!("{err}");
-            if rc == 0 {
-                let slug = flag_value(&args, "--sp")
-                    .and_then(|p| kf_sp::sp_journal::frontmatter_slug(std::path::Path::new(p)));
-                let repo = flag_value(&args, "--repo")
-                    .filter(|r| std::path::Path::new(r).is_dir())
-                    .unwrap_or(".");
+            if let Some(pr) = pr {
                 eprint!(
                     "{}",
-                    record_phase(repo, slug, "pr", "kf pr-fechar", out.trim())
+                    phase_proof::record(
+                        Path::new(flag_value(&args, "--repo").unwrap_or(".")),
+                        sp,
+                        Origin::Repository,
+                        ("ship", "pr"),
+                        "kf pr-fechar",
+                        &format!("PR {pr} merged"),
+                    )
                 );
             }
             ExitCode::from(rc as u8)
@@ -760,35 +773,16 @@ fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
         .map(String::as_str)
 }
 
-fn proves_audit(args: &[String]) -> bool {
-    !args.iter().any(|a| {
-        matches!(
-            a.as_str(),
-            "ciclo" | "checklist" | "added-lines" | "-h" | "--help"
-        )
-    })
-}
-
-fn record_phase(
-    repo: &str,
-    slug: Option<String>,
-    step: &str,
-    command: &str,
-    reference: &str,
-) -> String {
-    let phase = if step == "pr" { "ship" } else { "verificar" };
-    let reference = if reference.is_empty() {
-        "rc 0"
-    } else {
-        reference
-    };
-    kf_sp::phase_proof::record(
-        std::path::Path::new(repo),
-        slug,
-        (phase, step),
-        command,
-        reference,
-    )
+fn closed_pr(args: &[String]) -> Option<String> {
+    let mut rest = args.iter();
+    while let Some(a) = rest.next() {
+        if a.starts_with("--") {
+            rest.next();
+        } else {
+            return a.trim_end_matches('/').rsplit('/').next().map(String::from);
+        }
+    }
+    None
 }
 
 #[cfg(test)]

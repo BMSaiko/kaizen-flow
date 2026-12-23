@@ -51,7 +51,7 @@ pub fn how_to_satisfy(phase: &str, tier: &str) -> &'static str {
         "fazer" => "close a step in fazer: kf sp-journal done --fase da --evidencia \"<proof>\"",
         "verificar" if tier == "pequena" => "close verificar/gates: kf gate --full",
         "verificar" => "close verificar/gates and verificar/review: kf gate --full, then kf sp-journal done --fase review --evidencia <verdict.json>",
-        _ => "close ship/pr (docs, report and reflect do not count): kf pr-fechar <pr> --sp <file>",
+        _ => "close ship/pr (docs, report and reflect do not count): kf pr-fechar <pr> --sp <slug>; without PRs: kf sp-journal passo ship/commit, then kf sp-journal fim",
     }
 }
 

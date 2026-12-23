@@ -37,7 +37,7 @@ impl Fx {
         git(&repo, &["init", "-q", "-b", "main"]);
         fs::write(
             repo.join("kaizen.config.json"),
-            format!("{{\"gate\":{{\"full\":[\"{gate}\"]}}}}"),
+            format!("{{\"gate\":{{\"full\":[\"{gate}\"]}},\"desenvolvimento\":{{\"metodo\":\"worktree-pr\"}}}}"),
         )
         .unwrap();
         git(&repo, &["add", "kaizen.config.json"]);
@@ -67,17 +67,25 @@ impl Fx {
     }
 
     fn kf(&self, args: &[&str]) -> (i32, String) {
+        self.kf_in(&self.repo(), None, args)
+    }
+
+    fn kf_in(&self, cwd: &Path, slug: Option<&str>, args: &[&str]) -> (i32, String) {
         let path = format!(
             "{}:{}",
             self.dir.path().join("bin").display(),
             std::env::var("PATH").unwrap_or_default()
         );
-        let out = Command::new(env!("CARGO_BIN_EXE_kf"))
-            .current_dir(self.repo())
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_kf"));
+        cmd.env_remove("KF_SLUG");
+        if let Some(s) = slug {
+            cmd.env("KF_SLUG", s);
+        }
+        let out = cmd
+            .current_dir(cwd)
             .env("PATH", path)
             .env("KF_SP_ROOT", self.dir.path().join("sps"))
             .env("KF_STATE_DIR", self.dir.path().join("state"))
-            .env_remove("KF_SLUG")
             .env_remove("KF_ROOT")
             .env_remove("KF_WT_REDIRECT")
             .env_remove("KF_BIN")
@@ -205,20 +213,9 @@ fn close_passes_with_recorded_proofs_and_fails_without_them() {
     assert_eq!(rc, 0, "{out}");
     let (rc, out) = fx.kf(&["fase-check", "--slug", SLUG]);
     assert_ne!(rc, 0, "ship needs the merge: {out}");
-    let sp = fx.sp(SLUG);
     fx.fake_gh("{\"state\":\"MERGED\",\"statusCheckRollup\":[]}");
-    let (rc, out) = fx.kf(&["pr-fechar", "7", "--sp", &sp.to_string_lossy()]);
-    if rc == 64 {
-        fs::write(
-            fx.repo().join("kaizen.config.json"),
-            "{\"gate\":{\"full\":[\"true\"]},\"desenvolvimento\":{\"metodo\":\"worktree-pr\"}}",
-        )
-        .unwrap();
-        let (rc, out) = fx.kf(&["pr-fechar", "7", "--sp", &sp.to_string_lossy()]);
-        assert_eq!(rc, 0, "{out}");
-    } else {
-        assert_eq!(rc, 0, "{out}");
-    }
+    let (rc, out) = fx.kf(&["pr-fechar", "7", "--sp", SLUG]);
+    assert_eq!(rc, 0, "{out}");
     let (rc, out) = fx.kf(&close);
     assert_eq!(rc, 0, "{out}");
 }
@@ -234,4 +231,152 @@ fn green_ci_watch_records_the_proof_without_shipping() {
     assert!(j.contains("\"passo\": \"ci\""), "{j}");
     let (_, out) = fx.kf(&["fase-check", "--slug", SLUG]);
     assert!(out.contains("ship"), "{out}");
+}
+
+const OTHER: &str = "proj-other-2026-12-23";
+const MERGED: &str = "{\"state\":\"MERGED\",\"statusCheckRollup\":[]}";
+
+#[test]
+fn explicit_sp_slug_picks_the_journal_and_names_the_pr() {
+    let fx = Fx::new("true");
+    fx.sp(SLUG);
+    fx.sp(OTHER);
+    fx.fake_gh(MERGED);
+    let (rc, out) = fx.kf(&["pr-fechar", "--intervalo", "60", "7", "--sp", SLUG]);
+    assert_eq!(rc, 0, "{out}");
+    let j = fx.journal(SLUG);
+    assert!(
+        j.contains("\"passo\": \"pr\"") && j.contains("PR 7 merged"),
+        "{j}"
+    );
+    assert_eq!(fx.journal(OTHER), "");
+}
+
+#[test]
+fn main_checkout_never_proves_the_gates_of_another_worktree() {
+    let fx = Fx::new("true");
+    fx.sp(SLUG);
+    let wt = fx.dir.path().join("wt");
+    git(
+        &fx.repo(),
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "agent/proj-proofs",
+            wt.to_str().unwrap(),
+        ],
+    );
+    let (rc, out) = fx.kf(&["gate", "--full"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("phase not recorded"), "{out}");
+    assert_eq!(fx.journal(SLUG), "");
+    let (rc, out) = fx.kf_in(&wt, None, &["gate", "--full"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(fx.journal(SLUG).contains("\"passo\": \"gates\""), "{out}");
+    fx.fake_gh(MERGED);
+    let (rc, out) = fx.kf(&["pr-fechar", "7"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(fx.journal(SLUG).contains("PR 7 merged"), "{out}");
+}
+
+#[test]
+fn slug_from_the_environment_must_be_a_doing_sp_of_this_repo() {
+    let fx = Fx::new("true");
+    let sp = fx.sp(SLUG);
+    let (_, out) = fx.kf_in(&fx.repo(), Some("ghost-sp"), &["gate", "--full"]);
+    assert!(out.contains("phase not recorded"), "{out}");
+    assert_eq!(fx.journal("ghost-sp"), "");
+    let text = fs::read_to_string(&sp).unwrap();
+    let foreign = text.replace(
+        &format!("repo: {}", fx.repo().display()),
+        &format!("repo: {}", fx.dir.path().join("sps").display()),
+    );
+    fs::write(&sp, foreign).unwrap();
+    let (_, out) = fx.kf_in(&fx.repo(), Some(SLUG), &["gate", "--full"]);
+    assert!(out.contains("phase not recorded"), "{out}");
+    let done = fx.dir.path().join("sps/proj/Done");
+    fs::create_dir_all(&done).unwrap();
+    fs::write(
+        done.join(format!("{SLUG}.md")),
+        text.replace("status: Doing", "status: Done"),
+    )
+    .unwrap();
+    fs::remove_file(&sp).unwrap();
+    let (_, out) = fx.kf_in(&fx.repo(), Some(SLUG), &["gate", "--full"]);
+    assert!(out.contains("phase not recorded"), "{out}");
+    assert_eq!(fx.journal(SLUG), "");
+}
+
+#[test]
+fn audit_is_recorded_only_when_it_read_files_and_found_nothing() {
+    let fx = Fx::new("true");
+    fx.sp(SLUG);
+    let (rc, out) = fx.kf(&["auditar"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("no files audited"), "{out}");
+    let (rc, out) = fx.kf(&["auditar", "checklist", "codigo"]);
+    assert_eq!(rc, 0, "{out}");
+    assert_eq!(fx.journal(SLUG), "");
+    git(&fx.repo(), &["checkout", "-q", "-b", "work"]);
+    fs::write(fx.repo().join("note.txt"), "plain\n").unwrap();
+    git(&fx.repo(), &["add", "note.txt"]);
+    git(&fx.repo(), &["commit", "-q", "-m", "note"]);
+    let repo = format!("--repo={}", fx.repo().display());
+    let (rc, out) = fx.kf_in(
+        fx.dir.path(),
+        None,
+        &["auditar", &repo, "--base", "origin/main"],
+    );
+    assert_eq!(rc, 0, "{out}");
+    let j = fx.journal(SLUG);
+    assert!(
+        j.contains("\"passo\": \"auditar\"") && j.contains("1 files since origin/main"),
+        "{j}"
+    );
+}
+
+#[test]
+fn audit_with_findings_records_nothing() {
+    let fx = Fx::new("true");
+    fx.sp(SLUG);
+    fs::write(fx.repo().join("id_rsa"), "x\n").unwrap();
+    git(&fx.repo(), &["add", "id_rsa"]);
+    let (rc, out) = fx.kf(&["auditar"]);
+    assert_eq!(rc, 1, "{out}");
+    assert_eq!(fx.journal(SLUG), "");
+}
+
+#[test]
+fn ci_of_another_repository_is_not_recorded() {
+    let fx = Fx::new("true");
+    fx.sp(SLUG);
+    fx.fake_gh(MERGED);
+    let (rc, out) = fx.kf(&["ci-watch", "9", "--once", "--repo", "other/unrelated"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("phase not recorded"), "{out}");
+    assert_eq!(fx.journal(SLUG), "");
+    git(
+        &fx.repo(),
+        &["remote", "set-url", "origin", "git@github.com:Own/Proj.git"],
+    );
+    let (rc, out) = fx.kf(&["ci-watch", "9", "--once", "--repo", "own/proj"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(
+        fx.journal(SLUG).contains("PR 9 merged in own/proj"),
+        "{out}"
+    );
+}
+
+#[test]
+fn pending_ci_is_not_recorded() {
+    let fx = Fx::new("true");
+    fx.sp(SLUG);
+    fx.fake_gh(
+        "{\"state\":\"OPEN\",\"statusCheckRollup\":[{\"name\":\"t\",\"status\":\"IN_PROGRESS\"}]}",
+    );
+    let (rc, out) = fx.kf(&["ci-watch", "7", "--once"]);
+    assert_eq!(rc, 0, "{out}");
+    assert_eq!(fx.journal(SLUG), "");
 }

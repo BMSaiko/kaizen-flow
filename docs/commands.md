@@ -144,7 +144,7 @@ lançado michi de slug-b no painel 42
 
 - `--slug SP` skips the list but still confirms; `--sim` is the explicit confirmation without a terminal.
 
-`kf gate --full` always runs the `gate.full` commands and records each result for `sp-gates` and `sp-fechar` to reuse.
+`kf gate --full` always runs the `gate.full` commands and records each result for `sp-gates` and `sp-fechar` to reuse. With one SP in Doing for the checkout, a green `gate --full`, `auditar --base <ref>`, `ci-watch` or `pr-fechar --sp <slug>` also records its own phase in the SP journal; phases without a proving command use `kf sp-journal done --fase F --evidencia E`.
 
 `kf sp-revisor --sp S --achados F --esperar` launches the review pane and waits for it; `--esperar` without `--achados` only waits. An inline review (`--inline`, simple SP or no pane backend) returns at once, since there is no pane to wait for.
 

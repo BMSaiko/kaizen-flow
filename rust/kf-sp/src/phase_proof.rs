@@ -22,65 +22,85 @@ fn toplevel(root: &Path) -> Option<PathBuf> {
         .map(|s| canonical(Path::new(s.trim())))
 }
 
-fn doing_sp_of(root: &Path) -> Result<String, String> {
-    if let Ok(slug) = std::env::var("KF_SLUG") {
-        if !slug.is_empty() {
-            return Ok(slug);
-        }
-    }
-    let Some(here) = toplevel(root) else {
-        return Err("not a git repository".into());
-    };
-    let main = kf_wt::sb_worktree::main_worktree(&here).map(|p| canonical(&p));
-    let doing: Vec<_> = crate::sp_find::collect_with_central(&here)
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Origin {
+    Checkout,
+    Repository,
+}
+
+fn main_of(path: &Path) -> PathBuf {
+    kf_wt::sb_worktree::main_worktree(path).map_or_else(|| canonical(path), |p| canonical(&p))
+}
+
+fn slug_of(sp: &str) -> String {
+    let path = Path::new(sp);
+    crate::sp_journal::frontmatter_slug(path).unwrap_or_else(|| {
+        path.file_name()
+            .map(|n| n.to_string_lossy().trim_end_matches(".md").to_string())
+            .unwrap_or_default()
+    })
+}
+
+fn doing_sp_of(here: &Path, sp: Option<&str>, origin: Origin) -> Result<String, String> {
+    let wanted = sp
+        .map(slug_of)
+        .or_else(|| std::env::var("KF_SLUG").ok())
+        .filter(|s| !s.is_empty());
+    let home = main_of(here);
+    let mut found: Vec<String> = crate::sp_find::collect_with_central(here)
         .into_iter()
         .filter(|s| s.status == "Doing")
-        .collect();
-    let mut found: Vec<String> = doing
-        .iter()
+        .filter(|s| wanted.as_ref().is_none_or(|w| *w == s.slug))
         .filter(|s| {
-            kf_wt::gates_repo::gates_repo_for_sp(&s.path).is_some_and(|p| canonical(&p) == here)
+            let own_checkout = kf_wt::gates_repo::gates_repo_for_sp(&s.path)
+                .is_some_and(|p| canonical(&p) == here);
+            own_checkout
+                || (origin == Origin::Repository
+                    && (wanted.is_some() || home == here)
+                    && kf_wt::gates_repo::repo_of_sp(&s.path).is_some_and(|p| main_of(&p) == home))
         })
-        .map(|s| s.slug.clone())
+        .map(|s| s.slug)
         .collect();
-    if found.is_empty() && main.as_ref() == Some(&here) {
-        found = doing
-            .iter()
-            .filter(|s| {
-                kf_wt::gates_repo::repo_of_sp(&s.path).is_some_and(|p| canonical(&p) == here)
-            })
-            .map(|s| s.slug.clone())
-            .collect();
-    }
     found.sort();
     found.dedup();
-    match found.as_slice() {
-        [slug] => Ok(slug.clone()),
-        [] => Err("no SP in Doing for this repository".into()),
-        many => Err(format!(
+    match (found.as_slice(), wanted) {
+        ([slug], _) => Ok(slug.clone()),
+        ([], Some(w)) => Err(format!("SP {w} is not in Doing for this checkout")),
+        ([], None) => Err("no SP in Doing for this checkout".into()),
+        (many, _) => Err(format!(
             "several SPs in Doing for this repository: {}",
             many.join(", ")
         )),
     }
 }
 
+pub fn not_recorded(command: &str, reason: &str) -> String {
+    format!("warning: phase not recorded ({command}): {reason}\n")
+}
+
 pub fn record(
     root: &Path,
-    slug: Option<String>,
+    sp: Option<&str>,
+    origin: Origin,
     (phase, step): (&str, &str),
     command: &str,
     reference: &str,
 ) -> String {
-    let slug = match slug.map_or_else(|| doing_sp_of(root), Ok) {
-        Ok(s) => s,
-        Err(e) => return format!("warning: phase not recorded ({command}): {e}\n"),
+    let Some(here) = toplevel(root) else {
+        return not_recorded(command, "not a git repository");
     };
-    let home = toplevel(root).unwrap_or_else(|| root.to_path_buf());
-    match crate::sp_journal::evidence_step(&home, &slug, (phase, Some(step)), command, 0, reference)
-    {
-        Ok(()) => String::new(),
-        Err(e) => format!("warning: phase not recorded ({command}): {e}\n"),
-    }
+    doing_sp_of(&here, sp, origin)
+        .and_then(|slug| {
+            crate::sp_journal::evidence_step(
+                &here,
+                &slug,
+                (phase, Some(step)),
+                command,
+                0,
+                reference,
+            )
+        })
+        .map_or_else(|e| not_recorded(command, &e), |()| String::new())
 }
 
 fn approved(evidence: &str) -> bool {
