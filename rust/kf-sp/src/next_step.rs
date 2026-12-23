@@ -477,7 +477,8 @@ fn ship(f: &Facts) -> Step {
         quote(&f.review.verdict_file),
         quote(base)
     );
-    let create = if f.review_required || r.review_proof {
+    let approved = f.review.verdict.as_deref() == Some("APROVADO");
+    let create = if approved && (f.review_required || r.review_proof) {
         create
     } else {
         create.replace(

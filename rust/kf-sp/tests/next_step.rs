@@ -73,9 +73,10 @@ fn table() -> Vec<Case> {
         gated: true,
         ..verify()
     };
-    let ship = |r: Option<Remote>| Facts {
-        remote: r,
-        ..facts("Doing", &ALL[4..])
+    let ship = |r: Option<Remote>| {
+        let mut f = shipping(r);
+        f.review.verdict = Some("APROVADO".into());
+        f
     };
     let with_verdict = |v: &str| {
         let mut f = gated();
@@ -669,4 +670,15 @@ fn a_repo_without_pull_requests_records_the_commit() {
     assert!(decide(&f).cmd.unwrap().contains("passo ship/commit"));
     let f = shipping(changed(remote(Pr::Local), |r| r.dirty = true));
     assert!(decide(&f).block.is_some());
+}
+
+#[test]
+fn a_waived_review_opens_the_pull_request_without_the_refused_verdict() {
+    let mut f = shipping(remote(Pr::Missing { pushed: true }));
+    f.review.verdict = Some("ESCALAR".into());
+    let cmd = decide(&f).cmd.unwrap();
+    assert!(
+        cmd.contains("--sem-review") && !cmd.contains("--review "),
+        "{cmd}"
+    );
 }
