@@ -1,6 +1,8 @@
 use crate::push_guard::{
     base_branch, docs_check_cmd, gate_commands, git_out, repo_info, seal_path,
 };
+use kf_sp::sp_gates::{default_cache_path, input_hash, remember, RunGate};
+use std::path::Path;
 use std::process::Command;
 
 struct GateTmp(std::path::PathBuf);
@@ -20,6 +22,10 @@ impl Drop for GateTmp {
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
+    run_with_cache(args, &default_cache_path())
+}
+
+pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
     if args.iter().any(|a| a == "--mutate") {
         return crate::mutate::run(args);
     }
@@ -97,6 +103,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let tmp = GateTmp::new();
     let mut out = String::new();
     for cmd in &commands {
+        let gate = RunGate::new(cmd, &info.toplevel, 0);
+        let digest = input_hash(&gate);
         let status = Command::new("sh")
             .arg("-c")
             .arg(cmd)
@@ -104,6 +112,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             .env("TMPDIR", &tmp.0)
             .status();
         let rc = status.ok().and_then(|s| s.code()).unwrap_or(-1);
+        remember(cache, &gate, digest, rc == 0);
         out.push_str(&format!("rc={rc} {cmd}\n"));
         if rc != 0 {
             return (out, format!("gate: falhou `{cmd}` (rc {rc})\n"), 1);

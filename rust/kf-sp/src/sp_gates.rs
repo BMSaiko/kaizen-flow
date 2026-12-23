@@ -8,6 +8,7 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::io::Read;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -235,12 +236,47 @@ fn tree_state(gate: &RunGate, hasher: &mut Sha256) -> Option<()> {
     let top = git_out(&gate.cwd, &["rev-parse", "--show-toplevel"])?;
     let top = PathBuf::from(String::from_utf8_lossy(&top).trim().to_string());
     hasher.update(git_out(&gate.cwd, &["rev-parse", "HEAD"]).unwrap_or_default());
-    hasher.update(git_out(&gate.cwd, &["diff", "HEAD", "--binary"])?);
-    let untracked = git_out(&gate.cwd, &["ls-files", "-o", "--exclude-standard", "-z"])?;
+    let diff = git_out(
+        &gate.cwd,
+        &[
+            "diff",
+            "HEAD",
+            "--binary",
+            "--ignore-submodules=none",
+            "--submodule=short",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+        ],
+    )?;
+    if String::from_utf8_lossy(&diff)
+        .lines()
+        .any(|l| l.starts_with("+Subproject commit ") && l.ends_with("-dirty"))
+    {
+        return None;
+    }
+    hasher.update(diff);
+    let root = top.to_string_lossy();
+    let untracked = git_out(&root, &["ls-files", "-o", "--exclude-standard", "-z"])?;
     for name in untracked.split(|b| *b == 0).filter(|n| !n.is_empty()) {
+        if name.ends_with(b"/") {
+            return None;
+        }
         hasher.update(name);
         let rel = String::from_utf8_lossy(name).to_string();
-        hasher.update(std::fs::read(top.join(rel)).unwrap_or_default());
+        let path = top.join(rel);
+        let meta = std::fs::symlink_metadata(&path).ok()?;
+        hasher.update(meta.permissions().mode().to_le_bytes());
+        if meta.is_symlink() {
+            hasher.update(
+                std::fs::read_link(&path)
+                    .ok()?
+                    .as_os_str()
+                    .as_encoded_bytes(),
+            );
+        } else {
+            hasher.update(std::fs::read(&path).ok()?);
+        }
     }
     Some(())
 }
@@ -386,12 +422,63 @@ fn execute(gate: &RunGate) -> (i32, bool, String) {
 }
 
 pub fn run_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
-    let mut cache = cache_path.map(load_cache).unwrap_or_default();
+    execute_gates(gates, cache_path, true)
+}
+
+pub fn rerun_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
+    execute_gates(gates, cache_path, false)
+}
+
+pub fn remember(cache_path: &Path, gate: &RunGate, digest: Option<String>, green: bool) {
+    let Some(digest) = digest else {
+        return;
+    };
+    let green = green && input_hash(gate).as_ref() == Some(&digest);
+    let mut cache = load_cache(cache_path);
+    record(&mut cache, cache_key(gate), digest, green);
+    save_cache(cache_path, &cache);
+}
+
+pub fn default_cache_path() -> PathBuf {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("kf").join("sp-gates.json")
+}
+
+fn cache_key(gate: &RunGate) -> String {
+    format!("{}::{}", resolved(&gate.cwd).display(), gate.cmd)
+}
+
+fn record(cache: &mut Map<String, Value>, key: String, digest: String, green: bool) {
+    if green {
+        cache.insert(key, Value::String(digest));
+    } else {
+        cache.shift_remove(&key);
+    }
+}
+
+fn save_cache(path: &Path, cache: &Map<String, Value>) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let staged = path.with_extension(format!("{}.tmp", std::process::id()));
+    if std::fs::write(&staged, dump_cache(cache)).is_ok() {
+        let _ = std::fs::rename(&staged, path);
+    }
+}
+
+fn execute_gates(gates: &[RunGate], cache_path: Option<&Path>, reuse: bool) -> Vec<Outcome> {
     let mut results: Vec<Outcome> = Vec::new();
     for g in gates {
         let digest = cache_path.and_then(|_| input_hash(g));
-        let key = format!("{}::{}", resolved(&g.cwd).display(), g.cmd);
-        if digest.is_some() && cache.get(&key).and_then(Value::as_str) == digest.as_deref() {
+        let green = digest.is_some()
+            && cache_path
+                .map(load_cache)
+                .is_some_and(|c| c.get(&cache_key(g)).and_then(Value::as_str) == digest.as_deref());
+        if reuse && green {
             results.push(Outcome {
                 cmd: g.cmd.clone(),
                 rc: 0,
@@ -414,22 +501,12 @@ pub fn run_gates(gates: &[RunGate], cache_path: Option<&Path>) -> Vec<Outcome> {
             cached: false,
             mode: g.mode,
         });
-        if let Some(d) = digest {
-            if rc == 0 {
-                cache.insert(key, Value::String(d));
-            } else {
-                cache.shift_remove(&key);
-            }
+        if let Some(path) = cache_path {
+            remember(path, g, digest, rc == 0);
         }
         if rc != 0 && g.mode == Mode::Blocking {
             break;
         }
-    }
-    if let Some(path) = cache_path {
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let _ = std::fs::write(path, dump_cache(&cache));
     }
     results
 }
@@ -958,18 +1035,7 @@ fn options() -> Vec<Opt> {
 }
 
 pub fn run(args: &[String]) -> Out {
-    run_in(args, &[repo_root()], &cache_file_for(&repo_root()))
-}
-
-pub(crate) fn cache_file_for(root: &Path) -> PathBuf {
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .unwrap_or_else(std::env::temp_dir);
-    let digest = Sha256::digest(root.to_string_lossy().as_bytes());
-    let id: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
-    base.join("kf").join(format!("sp-gates-{id}.json"))
+    run_in(args, &[repo_root()], &default_cache_path())
 }
 
 pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
@@ -1078,13 +1144,17 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
         err.push_str(&w);
         err.push('\n');
     }
-    let cache = (!parsed.flag("full")).then_some(cache_path);
+    let runner = if parsed.flag("full") {
+        rerun_gates
+    } else {
+        run_gates
+    };
     let journal_slug = sp_path
         .as_deref()
         .and_then(crate::sp_journal::frontmatter_slug);
     let results =
         crate::sp_journal::scoped_step(journal_slug.as_deref(), "gates", "gates", &mut err, || {
-            run_gates(&gates, cache)
+            runner(&gates, Some(cache_path))
         });
     let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
     let green = succeeded(&results, &gates);
@@ -1140,16 +1210,9 @@ mod native_gate_tests {
     }
 
     #[test]
-    fn cache_file_lives_outside_the_repo_and_is_stable_per_root() {
-        let a = super::cache_file_for(std::path::Path::new("/tmp/repo-a"));
-        let b = super::cache_file_for(std::path::Path::new("/tmp/repo-b"));
-        assert_eq!(
-            a,
-            super::cache_file_for(std::path::Path::new("/tmp/repo-a"))
-        );
-        assert_ne!(a, b);
-        assert!(!a.starts_with("/tmp/repo-a"));
-        assert!(a.to_string_lossy().contains("/kf/sp-gates-"));
+    fn cache_file_is_one_per_user_whatever_the_working_directory() {
+        let path = super::default_cache_path();
+        assert!(path.ends_with("kf/sp-gates.json"));
     }
 }
 

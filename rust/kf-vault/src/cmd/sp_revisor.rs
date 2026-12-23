@@ -403,6 +403,7 @@ pub struct Args {
     pub wait: bool,
     pub timeout: i64,
     pub dry_run: bool,
+    pub argv: Vec<String>,
 }
 
 pub const USAGE: &str = "kf sp-revisor --sp SP.md [--achados F] [--base B] [--cwd D] [--checklist codigo|ui|docs] [--rever-so ITEM...] [--backend B] [--modelos F] [--timeout S] [--inline] [--esperar] [--dry-run]";
@@ -484,13 +485,20 @@ pub struct Ctx<'a> {
     pub models: PathBuf,
     pub stat: &'a dyn Fn(&str, &str) -> Res<String>,
     pub root: Option<PathBuf>,
+    pub backend: Option<&'a dyn Backend>,
 }
 
 pub fn execute(argv: &[String], ctx: &Ctx, out: &mut String, err: &mut String) -> i32 {
     let a = match parse(argv) {
-        Ok(a) => a,
+        Ok(a) => Args {
+            argv: argv.to_vec(),
+            ..a
+        },
         Err(e) => {
-            err.push_str(&format!("error: {e}\n"));
+            err.push_str(&format!(
+                "error: {e}\ncorrer: {}\n",
+                full_command(&known_options(argv))
+            ));
             return 2;
         }
     };
@@ -509,7 +517,7 @@ pub fn execute(argv: &[String], ctx: &Ctx, out: &mut String, err: &mut String) -
     match run_inner(&a, &sp, &cwd, &models, ctx, out, err) {
         Ok(rc) => rc,
         Err(e) => {
-            err.push_str(&format!("erro: {e}\n"));
+            err.push_str(&format!("erro: {e}\ncorrer: {}\n", retry_after(&e, &a)));
             1
         }
     }
@@ -525,37 +533,139 @@ fn run_inner(
     err: &mut String,
 ) -> Res<i32> {
     let slug = slug_of(sp);
-    if a.wait {
-        let w = Wait {
-            timeout: a.timeout as f64,
-            interval: 5.0,
-            root: ctx.root.as_deref(),
-            grace: NO_RECORD_GRACE,
-            heartbeat: HEARTBEAT,
-        };
-        let t0 = Instant::now();
-        let mut sleep = |s: f64| std::thread::sleep(Duration::from_secs_f64(s));
-        let mut now = || t0.elapsed().as_secs_f64();
-        let mut log = |m: &str| eprintln!("{m}");
-        let (rc, state) = wait_state(&slug, &w, &mut sleep, &mut now, &mut log);
-        if rc == 1 && state.is_none() {
-            err.push_str(&format!("revisor sem registo após {}s: nenhum painel revisor foi lançado (review --inline não grava estado; --esperar só serve ao painel)\n", NO_RECORD_GRACE as i64));
-        }
-        let line = match rc {
-            0 => "revisor done".to_string(),
-            1 => format!("revisor {}", state.as_deref().unwrap_or("sem registo")),
-            _ => format!(
-                "timeout ({}s, ultimo estado: {})",
-                a.timeout,
-                state.as_deref().unwrap_or("desconhecido")
-            ),
-        };
-        out.push_str(&format!("{line}\n"));
-        return Ok(rc);
+    if a.wait && a.achados.is_none() {
+        return Ok(wait_review(a, &slug, ctx, out, err));
     }
+    let (rc, launched) = launch_review(a, sp, cwd, models, ctx, out, err)?;
+    Ok(if launched && rc == 0 && a.wait {
+        eprint!("{out}{err}");
+        err.clear();
+        wait_review(a, &slug, ctx, out, err)
+    } else {
+        rc
+    })
+}
+
+fn quoted(arg: &str) -> String {
+    if arg.starts_with('<') && arg.ends_with('>') {
+        return arg.to_string();
+    }
+    let safe = !arg.is_empty()
+        && arg
+            .chars()
+            .all(|c| c.is_alphanumeric() || "_./:=@%+,-".contains(c));
+    if safe {
+        arg.to_string()
+    } else {
+        format!("'{}'", arg.replace('\'', "'\\''"))
+    }
+}
+
+fn full_command(argv: &[String]) -> String {
+    let mut parts: Vec<String> = argv
+        .iter()
+        .filter(|x| !["--esperar", "--inline", "--dry-run"].contains(&x.as_str()))
+        .map(|x| quoted(x))
+        .collect();
+    for (flag, missing) in [("--sp", "<SP.md>"), ("--achados", "<ficheiro>")] {
+        if !argv.iter().any(|x| x == flag) {
+            parts.push(format!("{flag} {missing}"));
+        }
+    }
+    format!("kf sp-revisor {} --esperar", parts.join(" "))
+}
+
+fn known_options(argv: &[String]) -> Vec<String> {
+    let mut kept = Vec::new();
+    for flag in ["--sp", "--achados", "--base", "--cwd"] {
+        let value = argv
+            .iter()
+            .position(|x| x == flag)
+            .and_then(|i| argv.get(i + 1))
+            .filter(|v| !v.starts_with("--"));
+        if let Some(v) = value {
+            kept.extend([flag.to_string(), v.clone()]);
+        }
+    }
+    kept
+}
+
+fn replaced(argv: &[String], flag: &str, value: &str) -> Vec<String> {
+    let mut out = argv.to_vec();
+    match out.iter().position(|x| x == flag) {
+        Some(i) if i + 1 < out.len() => out[i + 1] = value.to_string(),
+        _ => out.extend([flag.to_string(), value.to_string()]),
+    }
+    out
+}
+
+fn retry_after(error: &str, a: &Args) -> String {
+    let mut argv = a.argv.clone();
+    if !Path::new(a.sp.as_deref().unwrap_or("")).is_file() {
+        argv = replaced(&argv, "--sp", "<SP.md>");
+    }
+    if a.cwd.as_deref().is_some_and(|d| !Path::new(d).is_dir()) {
+        argv = replaced(&argv, "--cwd", "<dir>");
+    } else if error.starts_with("git diff") {
+        argv = replaced(&argv, "--base", "<ramo>");
+    }
+    full_command(&argv)
+}
+
+fn wait_review(a: &Args, slug: &str, ctx: &Ctx, out: &mut String, err: &mut String) -> i32 {
+    let w = Wait {
+        timeout: a.timeout as f64,
+        interval: 5.0,
+        root: ctx.root.as_deref(),
+        grace: NO_RECORD_GRACE,
+        heartbeat: HEARTBEAT,
+    };
+    let t0 = Instant::now();
+    let mut sleep = |s: f64| std::thread::sleep(Duration::from_secs_f64(s));
+    let mut now = || t0.elapsed().as_secs_f64();
+    let mut log = |m: &str| eprintln!("{m}");
+    let (rc, state) = wait_state(slug, &w, &mut sleep, &mut now, &mut log);
+    let sp = a.sp.as_deref().unwrap_or("<SP.md>");
+    let relaunch = full_command(&a.argv);
+    if rc == 1 && state.is_none() {
+        err.push_str(&format!("revisor sem registo após {}s: nenhum painel revisor foi lançado (review --inline não grava estado); correr: {relaunch}\n", NO_RECORD_GRACE as i64));
+    } else if rc == 1 {
+        err.push_str(&format!("revisor não terminou; correr: {relaunch}\n"));
+    } else if rc == RC_TIMEOUT {
+        err.push_str(&format!(
+            "revisor ainda a correr; correr: kf sp-revisor --sp {} --esperar\n",
+            quoted(sp)
+        ));
+    }
+    let line = match rc {
+        0 => "revisor done".to_string(),
+        1 => format!("revisor {}", state.as_deref().unwrap_or("sem registo")),
+        _ => format!(
+            "timeout ({}s, ultimo estado: {})",
+            a.timeout,
+            state.as_deref().unwrap_or("desconhecido")
+        ),
+    };
+    out.push_str(&format!("{line}\n"));
+    rc
+}
+
+fn launch_review(
+    a: &Args,
+    sp: &Path,
+    cwd: &str,
+    models: &Path,
+    ctx: &Ctx,
+    out: &mut String,
+    err: &mut String,
+) -> Res<(i32, bool)> {
+    let slug = slug_of(sp);
     let Some(achados) = a.achados.clone() else {
-        err.push_str("error: indicar --achados (ou --esperar)\n");
-        return Ok(2);
+        err.push_str(&format!(
+            "error: falta --achados; correr: {}\n",
+            full_command(&a.argv)
+        ));
+        return Ok((2, false));
     };
     let inline_seed = |out: &mut String| -> Res<()> {
         let stat = (ctx.stat)(&a.base, cwd)?;
@@ -568,7 +678,7 @@ fn run_inner(
     if a.inline || should_inline(sp)? {
         out.push_str("review não independente (inline): registar no Report; não usar --esperar (inline não grava estado)\n\n");
         inline_seed(out)?;
-        return Ok(0);
+        return Ok((0, false));
     }
     let data = kf_modelos::load(models)?;
     let (cmd, warn) = command(&executor(sp, &data)?, Path::new(&achados), models)?;
@@ -584,7 +694,7 @@ fn run_inner(
             cwd,
             prompt(sp, &sem.to_string_lossy(), &achados)
         ));
-        return Ok(0);
+        return Ok((0, false));
     }
     let cfg_root = kf_config::ler(Path::new(cwd));
     let config = if a.backend == "auto" {
@@ -598,7 +708,7 @@ fn run_inner(
         workspace_per_project: herdr["workspacePorProjeto"].as_bool().unwrap_or(false),
     };
     let env = |k: &str| std::env::var(k).ok();
-    let backend = pane_backend::choose(
+    let chosen = pane_backend::choose(
         &config,
         &env,
         &pane_backend::which_path,
@@ -606,15 +716,15 @@ fn run_inner(
         None,
         opts,
     );
-    let Some(backend) = backend else {
+    let Some(backend) = ctx.backend.or(chosen.as_deref()) else {
         err.push_str(&format!(
             "aviso: {}; a cair em --inline (review não independente)\n",
             pane_backend::missing(&config)
         ));
         inline_seed(out)?;
-        return Ok(0);
+        return Ok((0, false));
     };
-    let origin = pane_launch::origin_of(backend.as_ref(), &env);
+    let origin = pane_launch::origin_of(backend, &env);
     let ra = ReviewArgs {
         sp,
         base: &a.base,
@@ -627,20 +737,31 @@ fn run_inner(
         stat: ctx.stat,
         origin,
     };
-    let (res, _) = launch(&ra, backend.as_ref(), &mut RealIo)?;
+    let (res, _) = launch(&ra, backend, &mut RealIo)?;
     if res.state == "pendente" {
-        err.push_str("sem vaga: esperar ou usar --inline (review não independente)\n");
+        let retry = full_command(&a.argv);
+        err.push_str(&format!(
+            "sem vaga: repetir {retry} ou, sem review independente, {} --inline\n",
+            retry.trim_end_matches(" --esperar")
+        ));
+    }
+    if !["a-correr", "pendente"].contains(&res.state.as_str()) {
+        err.push_str(&format!(
+            "revisor não arrancou; correr: {}\n",
+            full_command(&a.argv)
+        ));
     }
     out.push_str(&format!("{} · {} · {}", res.key, res.state, res.model));
     if let Some(m) = &res.msg {
         out.push_str(&format!(" · {m}"));
     }
     out.push('\n');
-    Ok(match res.state.as_str() {
+    let rc = match res.state.as_str() {
         "a-correr" => 0,
         "pendente" => 2,
         _ => 1,
-    })
+    };
+    Ok((rc, true))
 }
 
 pub fn run(args: &[String]) -> u8 {
@@ -649,6 +770,7 @@ pub fn run(args: &[String]) -> u8 {
         models: root.join(".claude").join("modelos.json"),
         stat: &git_diff,
         root: None,
+        backend: None,
     };
     let (mut out, mut err) = (String::new(), String::new());
     let rc = execute(args, &ctx, &mut out, &mut err);
