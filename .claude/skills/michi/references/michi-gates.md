@@ -52,9 +52,6 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 
 `/auditar` (só leitura; achados viram SPs com `--criar-sps`) → ciclo `/auditar` (`kf auditar ciclo`; painel `revisor` independente via `kf sp-revisor`, `--inline` só se simples/sem painéis; 3 iterações, depois escalada).
 
-## Gates de design (`ui: sim`)
-
-Com `ui: sim` no frontmatter, `kf sp-gates <SP> --repo <repo-alvo>` junta `ds-lint` (bloqueante) e `ds-verify` (bloqueante com Playwright no repo, senão consultivo com aviso, rc 3 nunca verde). Baselines só com `--atualizar-baselines`, registado no SP. Detalhe: `design-system/references/verificacao.md`, `docs/config.md`.
 
 ## Done: gates e prova (detalhe)
 

@@ -14,7 +14,7 @@
   {
     "name": "context-budget",
     "rc": 0,
-    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 82 | sempre\nAGENTS.md | 750 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 4248 | sempre\nTOTAL | 5080 | limite 15360\n",
+    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 82 | sempre\nAGENTS.md | 750 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 4063 | sempre\nTOTAL | 4895 | limite 15360\n",
     "stderr": ""
   },
   {

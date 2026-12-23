@@ -652,45 +652,6 @@ pub(crate) fn suggested_profile(repo: &Path) -> String {
     serde_json::to_string_pretty(&value).unwrap_or_default()
 }
 
-pub fn sp_ui(text: &str) -> bool {
-    linhas(text).iter().any(|l| {
-        l.strip_prefix("ui:")
-            .is_some_and(|r| strip(r).eq_ignore_ascii_case("sim"))
-            || (l.len() >= 3
-                && l[..3].eq_ignore_ascii_case("ui:")
-                && strip(&l[3..]).eq_ignore_ascii_case("sim"))
-    })
-}
-
-fn on_path(name: &str) -> bool {
-    std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
-        .unwrap_or(false)
-}
-
-fn browser_available(repo: &str) -> bool {
-    on_path("node")
-        && Path::new(repo)
-            .join("node_modules")
-            .join("playwright")
-            .is_dir()
-}
-
-pub(crate) fn ui_gates(repo: &str) -> Vec<(String, Mode)> {
-    let kf = std::env::current_exe()
-        .map(|p| p.display().to_string())
-        .unwrap_or_else(|_| "kf".to_string());
-    let mode = if browser_available(repo) {
-        Mode::Blocking
-    } else {
-        Mode::Advisory
-    };
-    vec![
-        (format!("\"{kf}\" ds-lint --dir ."), Mode::Blocking),
-        (format!("\"{kf}\" ds-verify --dir ."), mode),
-    ]
-}
-
 fn string_list(profile: &Value, key: &str) -> Vec<String> {
     profile
         .get(key)
@@ -704,12 +665,7 @@ fn string_list(profile: &Value, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub fn merge_profile(
-    gates: &[RunGate],
-    profile: Option<&Value>,
-    repo: &str,
-    ui: bool,
-) -> Vec<RunGate> {
+pub fn merge_profile(gates: &[RunGate], profile: Option<&Value>, repo: &str) -> Vec<RunGate> {
     let mut out: Vec<RunGate> = gates
         .iter()
         .map(|g| RunGate {
@@ -717,7 +673,7 @@ pub fn merge_profile(
             ..g.clone()
         })
         .collect();
-    if profile.is_none() && !ui {
+    if profile.is_none() {
         return out;
     }
     let mut seen: BTreeSet<String> = gates.iter().map(|g| strip(&g.cmd).to_string()).collect();
@@ -728,9 +684,6 @@ pub fn merge_profile(
                 .into_iter()
                 .map(|c| (c, Mode::Blocking)),
         );
-    }
-    if ui {
-        extra.extend(ui_gates(repo));
     }
     if let Some(p) = profile {
         extra.extend(
@@ -1130,11 +1083,10 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
     let profile = profile_repo
         .map(|r| kf_config::qualidade(&kf_config::ler(Path::new(r))))
         .filter(|v| !v.is_null());
-    let ui = profile_repo.is_some() && sp_ui(&text);
-    if gates.is_empty() && profile.is_none() && !ui {
+    if gates.is_empty() && profile.is_none() {
         return ("sem gates declarados no SP\n".to_string(), String::new(), 0);
     }
-    let gates = merge_profile(&gates, profile.as_ref(), profile_repo.unwrap_or(""), ui);
+    let gates = merge_profile(&gates, profile.as_ref(), profile_repo.unwrap_or(""));
     let bad = gate_problems(&gates);
     if !bad.is_empty() {
         return (String::new(), format!("{}\n", bad.join("\n")), 2);

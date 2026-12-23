@@ -133,7 +133,7 @@ fn sp_gates_cache_file_escapes_non_ascii_like_python() {
 fn sp_gates_modos_merge_profile_orders_and_dedupes() {
     let profile = serde_json::json!({"bloqueantes": ["b1", "own"], "consultivos": ["c1", "b1"]});
     let own = vec![RunGate::new("own", ".", 300)];
-    let merged = merge_profile(&own, Some(&profile), "/r", false);
+    let merged = merge_profile(&own, Some(&profile), "/r");
     let cmds: Vec<_> = merged.iter().map(|g| (g.cmd.as_str(), g.mode)).collect();
     assert_eq!(
         cmds,
@@ -144,19 +144,7 @@ fn sp_gates_modos_merge_profile_orders_and_dedupes() {
         ]
     );
     assert_eq!(merged[1].cwd, "/r");
-    assert_eq!(merge_profile(&own, None, "", false).len(), 1);
-}
-
-#[test]
-fn sp_gates_modos_ui_adds_lint_and_verify() {
-    let d = tmp("ui");
-    let merged = merge_profile(&[], None, &d.to_string_lossy(), true);
-    assert_eq!(merged.len(), 2);
-    assert!(merged[0].cmd.contains("ds-lint --dir ."));
-    assert!(merged[1].cmd.contains("ds-verify --dir ."));
-    assert_eq!(merged[1].mode, Mode::Advisory);
-    assert!(sp_ui("---\nUI: Sim \n---\n") && !sp_ui("---\nui: nao\n---\nui: sim\n"));
-    let _ = std::fs::remove_dir_all(d);
+    assert_eq!(merge_profile(&own, None, "").len(), 1);
 }
 
 #[test]
