@@ -433,7 +433,7 @@ fn check_hit(hit: &GitHit) -> Option<String> {
     if branch != "master" && !agent_worktree {
         return Some(refusal(
             format!(
-                "KF: \"git {}\" bloqueado — o vault está na branch \"{}\", não em master.",
+                "KF: \"git {}\" bloqueado — o vault está na branch \"{}\", não em master. Corre primeiro: git checkout master",
                 hit.sub, branch
             ),
             format!("git -C \"{top}\" checkout master"),
