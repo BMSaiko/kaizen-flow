@@ -556,6 +556,13 @@ fn main() -> ExitCode {
             let (out, err, rc) = kf_quality::auditar::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
+            if rc == 0 && proves_audit(&args[1..]) {
+                let repo = flag_value(&args, "--repo").unwrap_or(".");
+                eprint!(
+                    "{}",
+                    record_phase(repo, None, "auditar", "kf auditar", "no findings")
+                );
+            }
             ExitCode::from(rc as u8)
         }
         Some("michi-checkpoint") => {
@@ -604,6 +611,15 @@ fn main() -> ExitCode {
             let (out, err, rc) = kf_guard::gate::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
+            if rc == 0 {
+                if let Some(seal) = out.lines().rev().find(|l| l.starts_with("selo ")) {
+                    let repo = flag_value(&args, "--repo").unwrap_or(".");
+                    eprint!(
+                        "{}",
+                        record_phase(repo, None, "gates", "kf gate --full", seal)
+                    );
+                }
+            }
             ExitCode::from(rc as u8)
         }
         Some("link") => {
@@ -649,6 +665,17 @@ fn main() -> ExitCode {
             }
             print!("{out}");
             eprint!("{err}");
+            if rc == 0 {
+                let slug = flag_value(&args, "--sp")
+                    .and_then(|p| kf_sp::sp_journal::frontmatter_slug(std::path::Path::new(p)));
+                let repo = flag_value(&args, "--repo")
+                    .filter(|r| std::path::Path::new(r).is_dir())
+                    .unwrap_or(".");
+                eprint!(
+                    "{}",
+                    record_phase(repo, slug, "pr", "kf pr-fechar", out.trim())
+                );
+            }
             ExitCode::from(rc as u8)
         }
         Some("hooks") => {
@@ -747,4 +774,42 @@ mod tests {
             assert!(seen.insert(x.name), "duplicate: {}", x.name);
         }
     }
+}
+
+fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
+    args.iter()
+        .position(|a| a == flag)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+}
+
+fn proves_audit(args: &[String]) -> bool {
+    !args.iter().any(|a| {
+        matches!(
+            a.as_str(),
+            "ciclo" | "checklist" | "added-lines" | "-h" | "--help"
+        )
+    })
+}
+
+fn record_phase(
+    repo: &str,
+    slug: Option<String>,
+    step: &str,
+    command: &str,
+    reference: &str,
+) -> String {
+    let phase = if step == "pr" { "ship" } else { "verificar" };
+    let reference = if reference.is_empty() {
+        "rc 0"
+    } else {
+        reference
+    };
+    kf_sp::phase_proof::record(
+        std::path::Path::new(repo),
+        slug,
+        (phase, step),
+        command,
+        reference,
+    )
 }

@@ -22,7 +22,7 @@ effort: low
 | ship | docs (`michi-docs.md`) → `/kf-ship` → `/report` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
 
 - **Escalão:** `escalao: pequena|media|grande` no frontmatter, gravado por `kf sp-new` (com `--ficheiros` e `--horas`) ou `kf sp-escalao --project P --slug S --ficheiros N --horas H`. Só sobe; subir a meio acrescenta fases. Sem campo: `michi_modelo: simples` = pequena, resto = grande.
-- **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. A review regista-se como `verificar/review`. Saltar: `kf sp-journal skip --slug S --fase F --motivo M`. Os 12 nomes antigos (`dr`, `da`, `gates`…) continuam válidos.
+- **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. A review regista-se como `verificar/review`. Saltar: `kf sp-journal skip --slug S --fase F --motivo M`. Os 12 nomes antigos (`dr`, `da`, `gates`…) continuam válidos. `gate --full`, `auditar`, `ci-watch` e `pr-fechar` registam a própria fase no SP em Doing; `entender`, `plano`, `fazer`, `docs`, `report` e `reflect` com `kf sp-journal done --fase F --evidencia E` (`review`: E = veredicto JSON APROVADO).
 - **Fecho:** `kf sp-fechar <slug> [--next]` exige só as fases do escalão (`kf fase-check --slug S` mostra as que faltam). `--sem-fases "motivo"` é só do BMS e conta em `kf sp-metricas --excecoes`.
 - **Opcionais, nunca bloqueiam:** dossier, checkpoint e reflect por fase. Há um só reflect, no ship.
 - `dr`, `dp` e `da` carregam-se com a ferramenta `Skill`. Com `spike: incerto`: `michi-spike.md`.

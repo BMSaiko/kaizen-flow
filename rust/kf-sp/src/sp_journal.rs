@@ -54,7 +54,7 @@ pub(crate) fn on_interrupt(root: &Path, slug: &str) -> bool {
     true
 }
 
-const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--sem-dossier] [--aplicar] [-n N] {passo,fim,estado,lista,ver,limpar,inicio,revertido,skip,reconstruir,hold} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: hold = teste de sinais; revertido = depois de desfazer um passo não idempotente; reconstruir = após rc 4.\nrc: 0 ok, 2 uso, 3 não encontrado, 4 estado corrompido.\n";
+const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--sem-dossier] [--aplicar] [-n N] {passo,fim,estado,lista,ver,limpar,inicio,revertido,skip,done,reconstruir,hold} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal done --fase F --evidencia E   regista fase sem comando provador\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: hold = teste de sinais; revertido = depois de desfazer um passo não idempotente; reconstruir = após rc 4.\nrc: 0 ok, 2 uso, 3 não encontrado, 4 estado corrompido.\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -708,6 +708,11 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             valor: true,
             obrigatoria: false,
         },
+        Opt {
+            nome: "evidencia",
+            valor: true,
+            obrigatoria: false,
+        },
     ];
     let args: Vec<String> = args
         .iter()
@@ -742,6 +747,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         "revertido",
         "skip",
         "evidencia",
+        "done",
         "reconstruir",
         "hold",
         "lista",
@@ -751,7 +757,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     .contains(&command)
     {
         return usage_error(&format!(
-            "argument comando: invalid choice: '{command}' (choose from 'passo', 'fim', 'estado', 'lista', 'ver', 'limpar', 'inicio', 'revertido', 'skip', 'evidencia', 'reconstruir', 'hold')"
+            "argument comando: invalid choice: '{command}' (choose from 'passo', 'fim', 'estado', 'lista', 'ver', 'limpar', 'inicio', 'revertido', 'skip', 'evidencia', 'done', 'reconstruir', 'hold')"
         ));
     }
     let name = a.posicionais.get(1).map(String::as_str);
@@ -814,6 +820,15 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     }
     if command == "fim" && a.get("fase").is_none() && a.get("passo").is_none() {
         return with_warning(crate::sp_journal_agent::fim(&root, slug));
+    }
+    if command == "done" {
+        let (Some(phase), Some(evidence)) = (a.get("fase"), a.get("evidencia")) else {
+            return usage_error("done exige --fase e --evidencia");
+        };
+        return match crate::phase_proof::done(&root, slug, phase, evidence) {
+            Ok(()) => (String::new(), raiz_aviso, 0),
+            Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
+        };
     }
     if command == "evidencia" {
         let (Some(phase), Some(cmd), Some(rc), Some(reference)) = (

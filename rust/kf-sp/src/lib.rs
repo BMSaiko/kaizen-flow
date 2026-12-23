@@ -21,6 +21,7 @@ pub mod kf_errlog;
 pub mod kf_errors;
 pub mod pane_names;
 pub mod panel_state;
+pub mod phase_proof;
 pub mod phases;
 pub mod plan_cuts;
 pub mod plan_validate;

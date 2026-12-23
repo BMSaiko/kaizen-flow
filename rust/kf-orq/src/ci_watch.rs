@@ -733,12 +733,28 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .unwrap_or(0);
     let mut sleep = |d: Duration| std::thread::sleep(d);
     let mut now = || base + t0.elapsed().as_secs() as i64;
-    let mut out = |l: String| println!("{l}");
+    let mut proven = false;
+    let mut out = |l: String| {
+        proven |= serde_json::from_str::<Value>(&l)
+            .is_ok_and(|v| matches!(v["state"].as_str(), Some("ready" | "merged")));
+        println!("{l}")
+    };
     let mut env = Env {
         sleep: &mut sleep,
         now: &mut now,
         out: &mut out,
     };
     let rc = watch(&pr, &mut gh, &o, &mut env);
-    (String::new(), String::new(), rc)
+    let warning = if rc == 0 && proven {
+        kf_sp::phase_proof::record(
+            std::path::Path::new("."),
+            None,
+            ("verificar", "ci"),
+            "kf ci-watch",
+            &format!("PR {pr} green"),
+        )
+    } else {
+        String::new()
+    };
+    (String::new(), warning, rc)
 }

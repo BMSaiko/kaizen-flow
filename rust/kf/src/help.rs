@@ -39,7 +39,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-report", "sp", "Build the final report of an SP from gates and git", "kf sp-report SLUG"),
     e("retomar", "sp", "Print the last dossier phase and next step of an SP (cold start)", "kf retomar --sp FILE"),
     e("dossier", "sp", "Check, draft or write the per-phase dossier entry of an SP", "kf dossier --sp FILE --fase F [--draft [--passo P] [--gate G] [--dir D] | --write TEXT | --check]"),
-    e("sp-journal", "sp", "Record and read SP journal steps (passo, fim, estado, lista, ver, limpar, reconstruir); slug inferred; exemplos: kf sp-journal passo da/p1 | fim | estado", "kf sp-journal (passo FASE/PASSO|fim|estado|lista|ver [-n N]|limpar [--aplicar]|reconstruir) [--slug S] | kf sp-journal skip --fase F --motivo M"),
+    e("sp-journal", "sp", "Record and read SP journal steps (passo, fim, estado, lista, ver, limpar, reconstruir); slug inferred; exemplos: kf sp-journal passo da/p1 | fim | estado", "kf sp-journal (passo FASE/PASSO|fim|estado|lista|ver [-n N]|limpar [--aplicar]|reconstruir) [--slug S] | kf sp-journal done --fase F --evidencia E | kf sp-journal skip --fase F --motivo M"),
     e("fase-check", "sp", "List the mandatory michi phases still missing for an SP", "kf fase-check --slug S [--raiz DIR] [--sp FILE]"),
     e("sp-preflight", "sp", "Pre-flight checks before executing an SP", "kf sp-preflight SLUG [--repo DIR] [--json]"),
     e("sp-resume", "sp", "Resume an interrupted SP from its journal and checkpoint", "kf sp-resume SLUG [--painel] [--restart] [--lock|--unlock]"),
