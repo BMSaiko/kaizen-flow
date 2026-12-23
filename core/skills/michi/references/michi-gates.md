@@ -72,7 +72,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
    ler o resultado como leitor: links resolvem, instruções reproduzem; em
    regras de agente, um cenário que a regra deve mudar). Julgar a
    usabilidade do resultado para o agente e para humano (**Dogfood**,
-   `michi/SKILL.md` §Regras transversais): difícil de usar = regressar à
+   `michi/references/michi-ciclo.md` §Regras transversais): difícil de usar = regressar à
    DA e melhorar antes de Done; registar o julgamento na prova. Não repetir
    testes/lint de `da`. Registar comando + output/caminho numa secção
    extra `## Prova de done` no SP (fora das 8; `kf sp-validate` tolera).

@@ -63,6 +63,7 @@ Measure with `kf catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage >= 
 | EC-042 | The story's worktree is missing | the preflight reports EC-042 and proposes the command that creates it; no state is touched | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::missing_worktree_is_ec_042` |
 | EC-043 | A worktree is registered but its folder is gone (prunable) | the preflight reports EC-043 and proposes `git worktree prune`; never `worktree remove --force` | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::prunable_worktree_is_ec_043_with_a_prune_fix` |
 | EC-044 | A merge, rebase or cherry-pick is half done in the worktree | the preflight reports EC-044 and suggests `--continue`/`--abort` without running them | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::merge_in_progress_is_ec_044_and_only_suggests` |
+| EC-059 | The pull request of a story has red CI | `kf next` names the failed check and gives the `kf ci-watch` command that shows the job and its log | preflight-erros-ux | `rust/kf-sp/tests/next_step.rs::ec_059_red_ci_says_which_job_failed_and_how_to_read_it` |
 
 ## Terminal crashed or machine off
 

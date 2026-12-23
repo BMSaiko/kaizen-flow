@@ -19,6 +19,7 @@ pub mod gates;
 pub mod journal_signals;
 pub mod kf_errlog;
 pub mod kf_errors;
+pub mod next_step;
 pub mod pane_names;
 pub mod panel_state;
 pub mod phase_proof;

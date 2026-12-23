@@ -1,6 +1,6 @@
 use crate::kf_errors;
 use crate::panel_state as pe;
-use crate::phases::{canonical_of, required_for, satisfied_for, sp_escalao, CANONICAL};
+use crate::phases::{canonical_of, missing_in, required_for, satisfied_for, sp_escalao, CANONICAL};
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::{self, absolute, Event};
 use chrono::NaiveDateTime;
@@ -125,13 +125,12 @@ fn phase_of(open: &[OpenStep], all: &[Event], tier: &str) -> String {
     let Some((idx, _)) = rank(&last.phase) else {
         return last.phase.clone();
     };
-    let done = satisfied_for(all, tier);
-    if !done.contains(CANONICAL[idx]) {
+    if !satisfied_for(all, tier).contains(CANONICAL[idx]) {
         return CANONICAL[idx].to_string();
     }
-    required
+    missing_in(all, tier)
         .into_iter()
-        .find(|p| rank(p).is_some_and(|r| r.0 > idx) && !done.contains(*p))
+        .find(|p| rank(p).is_some_and(|r| r.0 > idx))
         .unwrap_or("concluido")
         .to_string()
 }

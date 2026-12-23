@@ -367,6 +367,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("next") => {
+            let (out, err, rc) = kf_orq::next::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("fase-check") => {
             let rest: Vec<String> = args[1..]
                 .iter()

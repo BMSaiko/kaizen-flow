@@ -5,48 +5,16 @@ version: 3.0
 model: sonnet
 effort: low
 ---
-## michi — orquestrador do ciclo de projeto
 
-**Fluxo:** entender → plano → fazer → verificar → ship. O escalão do SP diz quais são obrigatórias. **Regras duras:** gates, prova de done e autorizações (§Regras) em todos os escalões.
+# michi
 
-**Help:** `/michi help|-h|?` só mostra a Usage. Uso: `/michi [--auto] [<idea>|<SP>]`, `skip <fase>`, `go to DA`.
+O binário decide o passo seguinte; não o deduzir de memória.
 
-## Fases
+1. `kf next <SP>` (sem argumento: o SP do ramo atual ou o próximo em TODO). Dá `cmd`, a fase e o porquê; `--json` para ler por programa.
+2. Com `bloqueio`: resolver isso primeiro. Com EC, o próprio `cmd` repara ou mostra a causa.
+3. Se o porquê nomear uma skill (`dr`, `dp`, `da`, `auditar`, `kf-ship`), carregá-la e fazer o trabalho **antes** do `cmd` que fecha o passo.
+4. Correr o `cmd` tal e qual e voltar a 1, até «nada a fazer».
 
-| Fase | Skill / comando | Obrigatória em | Gate de saída |
-|---|---|---|---|
-| entender | `/dr` e `/grill-me` | media, grande | decisões alinhadas; SP de 8 secções já as traz: saltar com motivo |
-| plano | `/dp` | grande | plano com `## Cortes`; sign-off do BMS (em auto, sem pergunta) |
-| fazer | `/da` | todas | testes do passo verdes |
-| verificar | `kf sp-gates` → `/auditar` (review independente, `kf sp-revisor` em background) | todas; review só em media e grande | gates rc 0; review APROVADO, ESCALAR após 3 iterações |
-| ship | docs (`michi-docs.md`) → `/kf-ship` → `/report` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
+Regras: nunca fechar um passo sem prova; `merge`, `push` e PR só com a autorização do SP; mesmo `cmd` duas vezes sem progresso = parar e dizer a causa. Só há perguntas em `modo: manual` ou quando o `bloqueio` pede um humano.
 
-- **Escalão:** `escalao: pequena|media|grande` no frontmatter, gravado por `kf sp-new` (com `--ficheiros` e `--horas`) ou `kf sp-escalao --project P --slug S --ficheiros N --horas H`. Só sobe; subir a meio acrescenta fases. Sem campo: `michi_modelo: simples` = pequena, resto = grande.
-- **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. A review regista-se como `verificar/review`. Saltar: `kf sp-journal skip --slug S --fase F --motivo M`. Os 12 nomes antigos (`dr`, `da`, `gates`…) continuam válidos. `gate --full`, `auditar`, `ci-watch` e `pr-fechar` registam a própria fase no SP em Doing; `entender`, `plano`, `fazer`, `docs`, `report` e `reflect` com `kf sp-journal done --fase F --evidencia E` (`review`: E = veredicto JSON APROVADO).
-- **Fecho:** `kf sp-fechar <slug> [--next]` exige só as fases do escalão (`kf fase-check --slug S` mostra as que faltam). `--sem-fases "motivo"` é só do BMS e conta em `kf sp-metricas --excecoes`.
-- **Opcionais, nunca bloqueiam:** dossier, checkpoint e reflect por fase. Há um só reflect, no ship.
-- `dr`, `dp` e `da` carregam-se com a ferramenta `Skill`. Com `spike: incerto`: `michi-spike.md`.
-
-## Arranque
-
-0. Após handoff/`/new`: `kf sp-handoff --ack <caminho-do-SP>`; com loop a correr, `kf sp-loop resume`.
-1. `kf sp-estado <slug>` + `kf sp-preflight <slug> --sem-orfao`; ler `perfil`, `max_tentativas`, `parar_se`. SP vazio = começar em entender.
-2. SP em TODO: em auto, `kf sp-aprovar <slug> --verificar` (rc 1 = mostrar `kf sp-resumo` e pedir o «sim»); depois `kf sp-move <slug> --start` ANTES da worktree (`kf sb-worktree ensure <slug>` no vault, `git worktree add` noutro repo).
-3. `kf tab-title <slug>`; seguir nesta sessão, sem `Agent`.
-4. Modo: `--auto` ou `modo: auto` = sem perguntas; `modo: manual` = sem auto; sem nenhum = auto. SP-mãe: programa completo em sequência (`michi-orquestracao.md` §Arranque), sem perguntar.
-5. Retoma: `kf sp-journal estado` e correr `retomar.comando`.
-
-Sessão suja, handoff, painéis, lock: `michi-orquestracao.md`.
-
-## Regras transversais
-
-- **Prova** observável do que foi entregue, em `proofs/` (`michi-prova.md`); **dogfood**: usar o artefacto; difícil de usar = melhorar antes de entregar.
-- **Pushback do BMS** («está errado»): recomeçar na fase a montante, por defeito entender.
-- **Commit/push/merge**: `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.
-- **Log longo** de CI ou gate: `kf log-resumo --file <log>`, nunca colar inteiro.
-- **Vários SPs**: `kf sp-loop start --sps a,b|--program <slug>|--count N`. Nunca omitir `PRÓXIMO FILHO`/`ÚLTIMO FILHO`: manual = perguntar, auto = seguir.
-- **Passagem de sessão num SP**: só `sp-handoff`; com `sp-loop` ativo, `kf loop-handoff --loop sp-loop`.
-
-## Ver também
-
-`michi-gates.md`, `michi-style.md`, `michi-pitfalls.md` (índice `michi-pitfalls-index.md`): só a relevante · `michi-skip-grill-play.md`
+Sem SP (só uma ideia): skill `super-prompt`. Opções (`--auto`, `skip <fase>`), escalões, modos, provas, programas e handoff: `references/michi-ciclo.md`; ler a secção de que precisas.

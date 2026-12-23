@@ -4,7 +4,7 @@ use crate::sp_journal::absolute;
 use chrono::Local;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 const NOTHING: &str = "nada alterado";
@@ -214,7 +214,7 @@ fn branch_exists(repo: &Path, branch: &str) -> bool {
     .is_some_and(|(rc, _)| rc == 0)
 }
 
-pub(crate) fn main_branch(repo: &Path, main_checkout: &str) -> Option<String> {
+pub fn main_branch(repo: &Path, main_checkout: &str) -> Option<String> {
     let config = kf_config::ler(Path::new(main_checkout));
     let dev = kf_config::desenvolvimento(&config);
     if let Some(rp) = dev
@@ -302,10 +302,13 @@ fn sp_problems(c: &SpContext) -> (Vec<Problem>, Option<Worktree>) {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let target = main_path
-            .parent()
-            .map(|p| p.join(format!("{name}-{}", base(c.slug))))
-            .unwrap_or_else(|| PathBuf::from(format!("{name}-{}", base(c.slug))));
+        let stem = base(c.slug);
+        let folder = if stem.starts_with(&format!("{name}-")) {
+            stem.to_string()
+        } else {
+            format!("{name}-{stem}")
+        };
+        let target = kf_wt::sb_worktree::worktrees_home(main_path).join(folder);
         let target_text = target.to_string_lossy().into_owned();
         problems.push(Problem::new(
             "EC-042",
@@ -590,6 +593,51 @@ pub(crate) fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
     Ok(problems)
 }
 
+fn exact_command(p: &Problem) -> bool {
+    matches!(p.ec.as_str(), "EC-024" | "EC-041" | "EC-042") && p.next.starts_with("git ")
+}
+
+pub fn repairs(repo: &Path, slug: &str) -> Vec<crate::next_step::Repair> {
+    let found = diagnose(&Options {
+        slug: Some(slug),
+        repo,
+        branch: None,
+        ignore_orphan: true,
+        which: &which_in_path,
+        path_limit: default_path_limit(),
+    });
+    let check = format!(
+        "kf sp-preflight {slug} --repo {} --sem-orfao",
+        crate::next_step::quote(&repo.to_string_lossy())
+    );
+    match found {
+        Err(e) => vec![crate::next_step::Repair {
+            ec: e.ec,
+            what: format!("{}; {}", e.message, e.next),
+            cmd: check,
+        }],
+        Ok(problems) => problems
+            .into_iter()
+            .filter(|p| p.level == "erro")
+            .map(|p| {
+                if exact_command(&p) {
+                    crate::next_step::Repair {
+                        ec: p.ec,
+                        what: p.what,
+                        cmd: p.next,
+                    }
+                } else {
+                    crate::next_step::Repair {
+                        what: format!("{}; {}", p.what, p.next),
+                        ec: p.ec,
+                        cmd: check.clone(),
+                    }
+                }
+            })
+            .collect(),
+    }
+}
+
 fn without_c(argv: &[String]) -> Vec<&str> {
     let mut rest = Vec::new();
     let mut i = 1;
@@ -787,6 +835,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
 mod tests {
     use super::*;
     use regex::Regex;
+    use std::path::PathBuf;
 
     struct Env {
         root: PathBuf,

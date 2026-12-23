@@ -222,7 +222,7 @@ fn wt_of(repo: &Path, name: &str) -> R<PathBuf> {
     erro(format!("worktree do agente '{name}' não encontrado"))
 }
 
-fn worktrees_home(repo: &Path) -> PathBuf {
+pub fn worktrees_home(repo: &Path) -> PathBuf {
     let parent = repo.parent().unwrap_or(Path::new("/"));
     let base = match parent.file_name() {
         Some(dir) if dir == "code" => parent.parent().unwrap_or(parent),

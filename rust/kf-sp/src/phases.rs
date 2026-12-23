@@ -44,6 +44,16 @@ pub fn required_for(tier: &str) -> Vec<&'static str> {
         .collect()
 }
 
+pub fn work_of(phase: &str) -> (&'static str, &'static str) {
+    match phase {
+        "entender" => ("dr", "dr"),
+        "plano" => ("dp", "dp"),
+        "fazer" => ("da", "da"),
+        "verificar" => ("gates", "auditar"),
+        _ => ("pr", "kf-ship"),
+    }
+}
+
 pub fn how_to_satisfy(phase: &str, tier: &str) -> &'static str {
     match phase {
         "entender" => "close a step in entender: kf sp-journal done --fase dr --evidencia \"<proof>\"",
@@ -283,13 +293,44 @@ fn eventos_cronologicos(journals: &[PathBuf]) -> Vec<Event> {
 }
 
 pub fn missing_in_journals(journals: &[PathBuf], tier: &str) -> Vec<String> {
-    let events = eventos_cronologicos(journals);
-    let done = satisfied_for(&events, tier);
+    missing_in(&eventos_cronologicos(journals), tier)
+        .into_iter()
+        .map(String::from)
+        .collect()
+}
+
+pub(crate) fn missing_in(events: &[Event], tier: &str) -> Vec<&'static str> {
+    let done = satisfied_for(events, tier);
     required_for(tier)
         .into_iter()
         .filter(|p| !done.contains(*p))
-        .map(String::from)
         .collect()
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Progress {
+    pub missing: Vec<String>,
+    pub open: Option<(String, String, bool)>,
+    pub gated: bool,
+    pub gates_revoked: bool,
+    pub reviewed: bool,
+}
+
+pub fn progress(journals: &[PathBuf], tier: &str) -> Progress {
+    let events = eventos_cronologicos(journals);
+    Progress {
+        missing: missing_in(&events, tier)
+            .into_iter()
+            .map(String::from)
+            .collect(),
+        open: sp_journal::open_steps(&events).pop(),
+        gated: gated(&events),
+        gates_revoked: events
+            .iter()
+            .rfind(|e| e.step == "gates")
+            .is_some_and(|e| e.event == "revertido"),
+        reviewed: reviewed(&events),
+    }
 }
 
 pub fn missing(root: &Path, slug: &str, tier: &str) -> Vec<String> {

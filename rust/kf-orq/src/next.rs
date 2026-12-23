@@ -1,0 +1,330 @@
+use crate::pr_watch::{classify, fetch, has_no_checks};
+use crate::proc;
+use crate::sp_close::{faltas_texto, pr_url, reflect_pendentes};
+use kf_sp::next_step::{decide, Facts, Pr, Remote, Review, Step};
+use kf_sp::phases::{escalao_de_texto, front_field, journals_for, progress, required_for};
+use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
+use kf_sp::sp_list::{eligibility, Sp};
+use kf_sp::sp_report::{git_line, git_out};
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+const USAGE: &str = "usage: kf next [-h] [--json] [sp]\n";
+
+fn waits(sps: &[Sp], sp: &Sp) -> Vec<String> {
+    let (_, blocked) = eligibility(sps);
+    blocked
+        .into_iter()
+        .find(|(i, _)| sps[*i].path == sp.path)
+        .map(|(_, by)| by)
+        .unwrap_or_default()
+}
+
+fn child_of<'a>(sps: &'a [Sp], program: &Sp) -> Option<&'a Sp> {
+    let (ready, blocked) = eligibility(sps);
+    ready
+        .into_iter()
+        .chain(blocked.into_iter().map(|(i, _)| i))
+        .map(|i| &sps[i])
+        .find(|s| s.parent == program.slug)
+}
+
+fn current<'a>(sps: &'a [Sp], cwd: &Path) -> Option<&'a Sp> {
+    let branch = git_line(cwd, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let slug = std::env::var("KF_SLUG")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .or_else(|| kf_sp::phase_proof::sp_on_branch(cwd, &branch).ok())?;
+    sps.iter().find(|s| s.slug == slug && s.status == "Doing")
+}
+
+fn next_todo(sps: &[Sp]) -> Option<&Sp> {
+    let (ready, _) = eligibility(sps);
+    ready
+        .into_iter()
+        .map(|i| &sps[i])
+        .find(|s| s.status == "TODO")
+}
+
+fn choose<'a>(sps: &'a [Sp], wanted: Option<&str>, cwd: &Path) -> Result<Option<&'a Sp>, String> {
+    let Some(raw) = wanted else {
+        return Ok(current(sps, cwd).or_else(|| next_todo(sps)));
+    };
+    let slug = kf_sp::sp_summary::normalize_ref(sps, raw);
+    let found = kf_sp::sp_find::find(sps, &slug, "");
+    match found.as_slice() {
+        [] => Err(format!("SP '{raw}' não encontrado; ver kf sp-list")),
+        [sp] => Ok(Some(sp)),
+        many => Err(format!(
+            "SP '{raw}' ambíguo: {}",
+            many.iter()
+                .map(|s| s.slug.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
+}
+
+fn modified(path: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok()
+}
+
+fn review_of(root: &Path, slug: &str) -> Review {
+    let dir = kf_disco::state_dir(root);
+    let findings = dir.join(format!("{slug}.achados.md"));
+    let verdict_file = dir.join(format!("{slug}.veredicto"));
+    let verdict = std::fs::read_to_string(&verdict_file)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v["veredicto"].as_str().map(String::from));
+    let findings_pending = match (modified(&findings), modified(&verdict_file)) {
+        (Some(f), Some(v)) => f > v && verdict.as_deref() == Some("CORRIGIR"),
+        (Some(_), None) => true,
+        _ => false,
+    };
+    Review {
+        findings: findings.to_string_lossy().into_owned(),
+        verdict_file: verdict_file.to_string_lossy().into_owned(),
+        verdict,
+        findings_pending,
+        place: None,
+    }
+}
+
+fn latest_pr(dir: &str, branch: &str) -> Result<Option<String>, String> {
+    let out = proc::run(
+        &[
+            "gh", "pr", "list", "--head", branch, "--state", "all", "--limit", "1", "--json", "url",
+        ],
+        Some(dir),
+        Duration::from_secs(30),
+    )?;
+    if out.rc != 0 {
+        return Err(out.stderr.trim().to_string());
+    }
+    let v: Value = serde_json::from_str(&out.stdout).map_err(|e| e.to_string())?;
+    Ok(v[0]["url"].as_str().map(String::from))
+}
+
+fn split_url(url: &str) -> (String, String) {
+    let clean = url.trim_end_matches('/');
+    let (repo, id) = clean.split_once("/pull/").unwrap_or((clean, ""));
+    let name = repo
+        .trim_start_matches("https://")
+        .split('/')
+        .skip(1)
+        .collect::<Vec<_>>()
+        .join("/");
+    (name, id.to_string())
+}
+
+fn pr_state(url: &str, dir: &str) -> Pr {
+    match fetch(url, Some(dir)) {
+        Err(e) => Pr::Unknown(format!("{url}: {}", e.0)),
+        Ok(v) => match classify(&v) {
+            ("merged", _) => Pr::Merged,
+            ("closed", _) => Pr::Closed,
+            ("pronto", _) if has_no_checks(&v) => Pr::Open {
+                state: "pendente".into(),
+                detail: String::new(),
+            },
+            (state, detail) => Pr::Open {
+                state: state.into(),
+                detail,
+            },
+        },
+    }
+}
+
+fn pull_request(dir: &str, text: &str, has_worktree: bool) -> (Pr, String, String) {
+    let branch = git_line(Path::new(dir), &["rev-parse", "--abbrev-ref", "HEAD"]);
+    let found = match pr_url(text) {
+        Some(url) => Ok(Some(url)),
+        None if has_worktree => latest_pr(dir, &branch),
+        None => Ok(None),
+    };
+    match found {
+        Err(e) => (Pr::Unknown(e), String::new(), String::new()),
+        Ok(Some(url)) => {
+            let (repo, id) = split_url(&url);
+            (pr_state(&url, dir), id, repo)
+        }
+        Ok(None) => {
+            let head = git_line(Path::new(dir), &["rev-parse", "HEAD"]);
+            let remote = git_line(
+                Path::new(dir),
+                &["rev-parse", "--verify", "-q", &format!("origin/{branch}")],
+            );
+            let pushed = !head.is_empty() && head == remote;
+            (Pr::Missing { pushed }, String::new(), String::new())
+        }
+    }
+}
+
+fn dirty(dir: &Path) -> bool {
+    git_out(dir, &["status", "--porcelain", "-uall"])
+        .unwrap_or_default()
+        .lines()
+        .any(|l| !l.is_empty() && !l.get(3..).unwrap_or("").starts_with(".kaizen/"))
+}
+
+fn remote_of(repo: &Path, worktree: Option<&Path>, text: &str, shipping: bool) -> Remote {
+    let dir = worktree.unwrap_or(repo);
+    let config = kf_config::ler(repo);
+    let base = kf_sp::sp_preflight::main_branch(repo, &repo.to_string_lossy())
+        .unwrap_or_else(|| "main".into());
+    let has_origin = !git_line(repo, &["remote", "get-url", "origin"]).is_empty();
+    let place = dir.to_string_lossy().into_owned();
+    let (pr, pr_id, pr_repo) = if shipping && has_origin {
+        pull_request(&place, text, worktree.is_some())
+    } else {
+        (Pr::Missing { pushed: false }, String::new(), String::new())
+    };
+    Remote {
+        base: if has_origin {
+            format!("origin/{base}")
+        } else {
+            base
+        },
+        dirty: worktree.is_some_and(dirty),
+        full_gate: config
+            .get("gate")
+            .and_then(|g| g.get("full"))
+            .and_then(Value::as_array)
+            .is_some_and(|a| !a.is_empty()),
+        dir: place,
+        pr,
+        pr_id,
+        pr_repo,
+    }
+}
+
+fn worktree_of(repo: &Path, slug: &str) -> Option<PathBuf> {
+    kf_wt::gates_repo::matching_worktree(repo, slug).or_else(|| {
+        kf_wt::sb_worktree::worktree_for_slug(repo, slug)
+            .ok()
+            .flatten()
+    })
+}
+
+fn gaps_of(sp: &Sp, text: &str) -> Vec<String> {
+    let mut gaps = faltas_texto(text, false);
+    gaps.extend(
+        reflect_pendentes(text)
+            .into_iter()
+            .map(|l| format!("reflect por resolver: {l}")),
+    );
+    let needs_pr =
+        crate::sp_close::ship_blocker(text, &sp.project, |_| Err(String::new())).is_some();
+    if needs_pr && pr_url(text).is_none() {
+        gaps.push("FALTA: URL do PR em '## Report'".into());
+    }
+    gaps
+}
+
+fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
+    let text =
+        std::fs::read_to_string(&sp.path).map_err(|e| format!("{}: {e}", sp.path.display()))?;
+    let field = |k: &str| front_field(&text, k).unwrap_or_default();
+    let tier = escalao_de_texto(&text);
+    let mut f = Facts {
+        slug: sp.slug.clone(),
+        sp: sp.path.to_string_lossy().into_owned(),
+        status: sp.status.clone(),
+        needs_approval: kf_sp::sp_approval::pending(
+            &field("date"),
+            &field("aprovado"),
+            &field("origem"),
+        ),
+        waiting: waits(sps, sp),
+        review_required: tier != "pequena",
+        gates_declared: !kf_sp::sp_gates::parse_run_gates(&text).is_empty(),
+        pr_allowed: field("pr") != "nunca",
+        merge_allowed: field("merge") != "nunca",
+        ..Facts::default()
+    };
+    if sp.status != "Doing" || sp.kind == "program" {
+        return Ok(f);
+    }
+    let repo = kf_wt::gates_repo::repo_of_sp(&sp.path)
+        .filter(|r| kf_wt::sb_worktree::main_worktree(r).is_some());
+    let worktree = repo.as_deref().and_then(|r| worktree_of(r, &sp.slug));
+    let root = worktree
+        .as_deref()
+        .or(repo.as_deref())
+        .unwrap_or(cwd)
+        .to_path_buf();
+    let journals = journals_for(&root, Some(cwd), &sp.slug);
+    let p = progress(&journals, &tier);
+    f.missing = if journals.is_empty() {
+        required_for(&tier).into_iter().map(String::from).collect()
+    } else {
+        p.missing
+    };
+    f.open = p.open;
+    f.gated = p.gated;
+    f.reviewed = p.reviewed;
+    f.gates_green = field("gates_verde") == "sim" && !p.gates_revoked;
+    let phase = f.missing.first().map(String::as_str);
+    if tier == "grande" && field("modo") != "manual" && matches!(phase, Some("plano" | "fazer")) {
+        let dirs = kf_sp::plan_cuts::plan_dirs_for(&root, &sp.slug);
+        f.plan_gap = kf_sp::plan_cuts::da_error(&dirs, &sp.slug);
+    }
+    if let Some(repo) = repo.as_deref() {
+        f.remote = Some(remote_of(
+            repo,
+            worktree.as_deref(),
+            &text,
+            phase == Some("ship"),
+        ));
+        f.repairs = kf_sp::sp_preflight::repairs(worktree.as_deref().unwrap_or(repo), &sp.slug);
+    }
+    f.review = review_of(&root, &sp.slug);
+    if f.remote.is_none() {
+        f.review.place = kf_wt::sb_worktree::main_worktree(&root)
+            .and_then(|main| kf_sp::sp_preflight::main_branch(&root, &main.to_string_lossy()))
+            .map(|base| (base, root.to_string_lossy().into_owned()));
+    }
+    if phase.is_none() {
+        f.gaps = gaps_of(sp, &text);
+    }
+    Ok(f)
+}
+
+pub fn next(wanted: Option<&str>, cwd: &Path) -> Result<Step, String> {
+    let sps = kf_sp::sp_resolve::central_sps();
+    let Some(mut sp) = choose(&sps, wanted, cwd)? else {
+        return Ok(Step::nothing("nada a fazer"));
+    };
+    while sp.kind == "program" && sp.status != "Done" {
+        match child_of(&sps, sp) {
+            Some(child) => sp = child,
+            None => break,
+        }
+    }
+    Ok(decide(&facts_of(&sps, sp, cwd)?))
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let opts = [Opt {
+        nome: "json",
+        valor: false,
+        obrigatoria: false,
+    }];
+    let a = match parse_args(args, &opts, &["sp"], 0, 1) {
+        Ok(a) => a,
+        Err(e) if e == AJUDA => return (USAGE.to_string(), String::new(), 0),
+        Err(e) => return (String::new(), format!("{USAGE}kf next: error: {e}\n"), 2),
+    };
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    match next(a.posicionais.first().map(String::as_str), &cwd) {
+        Ok(step) if a.flag("json") => (format!("{}\n", step.to_json()), String::new(), 0),
+        Ok(step) => (step.to_text(), String::new(), 0),
+        Err(e) => (
+            String::new(),
+            format!("kf next: {e}\nPróximo: kf sp-list\n"),
+            1,
+        ),
+    }
+}
