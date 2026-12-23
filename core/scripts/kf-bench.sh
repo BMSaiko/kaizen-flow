@@ -15,7 +15,7 @@ hyperfine -N --warmup "$warmup" --runs "$runs" \
   --export-json "$out" \
   "/bin/true" "$bin version" "$bin help" "$bin sp-list" >/dev/null
 
-current="$(jq -c '[.results[] | {command: .command, median_ms: (.summary.time_wall_clock.median * 1000), min_ms: (.summary.time_wall_clock.min * 1000)}]' "$out")"
+current="$(jq -c --argjson names '["/bin/true", "kf version", "kf help", "kf sp-list"]' '[.results | to_entries[] | .key as $i | .value | {command: $names[$i], median_ms: (.summary.time_wall_clock.median * 1000), min_ms: (.summary.time_wall_clock.min * 1000)}]' "$out")"
 
 case "$mode" in
   run)
@@ -27,6 +27,13 @@ case "$mode" in
     ;;
   check)
     status=0
+    missing="$(jq -r --slurpfile b "$baseline" '.[].command | select(. as $c | $b[0] | any(.command == $c) | not)' <<<"$current")"
+    if [ -n "$missing" ]; then
+      while IFS= read -r cmd; do
+        echo "$cmd: no baseline in $baseline; run kf-bench.sh save" >&2
+      done <<<"$missing"
+      status=1
+    fi
     while IFS=$'\t' read -r cmd base now; do
       verdict="$(jq -n --argjson b "$base" --argjson n "$now" --argjson t "$threshold" 'if $n > $b * $t then "FAIL" else "ok" end' -r)"
       printf '%s\t%.2f -> %.2f ms\t%s\n' "$cmd" "$base" "$now" "$verdict"
