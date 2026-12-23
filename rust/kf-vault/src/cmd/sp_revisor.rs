@@ -402,7 +402,12 @@ pub fn execute(argv: &[String], ctx: &Ctx, out: &mut String, err: &mut String) -
     }
 }
 
-fn remove_stale(findings: &Path) -> Res<()> {
+fn remove_stale(findings: &Path, sp: &Path) -> Res<()> {
+    if let (Ok(a), Ok(b)) = (findings.canonicalize(), sp.canonicalize()) {
+        if a == b {
+            return Err("--achados e --sp são o mesmo ficheiro".into());
+        }
+    }
     match std::fs::remove_file(findings) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
             Err(format!("{}: {e}", findings.display()))
@@ -416,11 +421,12 @@ fn discard_stale_after_usage_error(argv: &[String], err: &mut String) {
         return;
     }
     let known = known_options(argv);
-    let path = known
-        .iter()
-        .position(|x| x == "--achados")
-        .map(|i| &known[i + 1]);
-    if let Some(Err(e)) = path.map(|p| remove_stale(Path::new(p))) {
+    let value = |flag: &str| known.iter().position(|x| x == flag).map(|i| &known[i + 1]);
+    let Some(findings) = value("--achados") else {
+        return;
+    };
+    let sp = value("--sp").map_or("", String::as_str);
+    if let Err(e) = remove_stale(Path::new(findings), Path::new(sp)) {
         err.push_str(&format!("erro: {e}\n"));
     }
 }
@@ -470,7 +476,7 @@ fn review(a: &Args, argv: &[String], ctx: &Ctx, out: &mut String) -> Result<(), 
     let session = if a.dry_run {
         SESSION_PLACEHOLDER.to_string()
     } else {
-        remove_stale(findings).map_err(fail(RC_FAILED))?;
+        remove_stale(findings, Path::new(&a.sp)).map_err(fail(RC_USAGE))?;
         new_session()
     };
     let models = a.models.as_ref().map_or(ctx.models.as_path(), Path::new);

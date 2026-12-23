@@ -531,3 +531,18 @@ fn a_missing_findings_folder_fails_before_the_review_is_paid() {
     assert!(o.calls.is_empty());
     assert!(o.err.contains("pasta inexistente"), "{}", o.err);
 }
+
+#[test]
+fn findings_never_replace_the_story_itself() {
+    let e = Env::new();
+    let sp = e.path("proj-algo-2026-11-11.md");
+    for extra in [&[][..], &["--inline"]] {
+        let mut args = vec!["--sp", &sp, "--achados", &sp];
+        args.extend_from_slice(extra);
+        let o = cli(&e, &args, Err(RunError::Failed("unused".into())));
+        assert_eq!(o.rc, 2, "{}", o.err);
+        assert!(o.calls.is_empty());
+        assert!(o.err.contains("mesmo ficheiro"), "{}", o.err);
+        assert_eq!(std::fs::read_to_string(&sp).unwrap(), fx("sp.md"));
+    }
+}

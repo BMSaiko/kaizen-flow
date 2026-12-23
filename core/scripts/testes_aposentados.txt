@@ -109,7 +109,7 @@ core/scripts/test_handoff_spawn.py = 11  # spawn podado: coberto por rust/kf-vau
 core/scripts/test_kf_engine_paridade.py  # kaizen_engine.py apagado (ADR 0013): a paridade py-vs-kf passa a contrato congelado em test_kf_engine_golden.py + fixtures/golden-kf-engine/ (118 casos)
 tests/test_kf_catalogo.py  # kf_catalogo.py apagado: coberto por rust/kf-catalog/tests/catalog_model.rs (26 testes) e repo_catalog.rs (5), kaizen catalog delega no kf (tests/catalog.test.js)
 rust/kf-catalog/tests/parity.rs  # paridade py-vs-rs deixou de existir com kf_catalogo.py apagado: substituída por rust/kf-catalog/tests/repo_catalog.rs (check, no-run texto e json, render) sobre o docs/catalogo.json real
-rust/kf-vault/tests/sp_revisor.rs = 79  # revisor headless: os testes de painel vivem em rust/kf-vault/tests/pane_launch.rs; os de --inline, --esperar, rearm e fallback saíram com esse comportamento
+rust/kf-vault/tests/sp_revisor.rs = 83  # revisor headless: os testes de painel vivem em rust/kf-vault/tests/pane_launch.rs; os de --inline, --esperar, rearm e fallback saíram com esse comportamento
 # remoção dos .py portados (SP kaizenflow-rust-ciclo-sp-2026-11-30, fase 6): casos congelados em Rust/goldens
 # core/scripts/test_kf_sp_autor_parity.py, test_kf_metricas_parity.py e test_kf_sp_cobertura_parity.py são novos neste PR e saem sem entrada
 # rust/kf-disco/tests/disco_cruzado.rs e os testes py do sp-autor são novos/branch-local; entradas só para ficheiros já em main
