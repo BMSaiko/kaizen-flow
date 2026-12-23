@@ -1014,10 +1014,6 @@ pub struct Pendente {
     pub verificar: String,
 }
 
-pub fn finding_severity(line: &str) -> Option<String> {
-    LINHA.captures(line.trim()).map(|m| m[1].to_string())
-}
-
 pub(crate) fn ler_achados(path: &str) -> Result<Vec<Pendente>, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("auditar: {path}: {e}"))?;
     let texto =

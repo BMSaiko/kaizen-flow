@@ -28,5 +28,6 @@ Rever o diff todo.
 ## Resposta
 Texto simples, sem listas nem blocos de código. Um achado por linha, a começar por `[`, neste formato:
 [bloqueante|menor] ficheiro:linha descrição | verificar: como confirmar a correção
+O número de linha e o `| verificar:` são obrigatórios; se o achado for do ficheiro todo, usa a linha 1.
 A última linha é sempre o veredicto, com as contagens exatas dos achados (0 e 0 se não houver nenhum):
 VEREDICTO: <N> bloqueantes, <M> menores

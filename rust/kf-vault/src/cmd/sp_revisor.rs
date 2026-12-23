@@ -1,8 +1,10 @@
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::Duration;
 
+use regex::Regex;
 use serde_json::Value;
 
 use kf_orq::proc::{self, RunError, Saida};
@@ -29,6 +31,10 @@ pub const READ_ONLY: [&str; 7] = [
     "Bash(git status:*)",
 ];
 const DENIED: &str = "Bash(git * --output*)";
+static FINDING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\[(bloqueante|menor)\]\s+\S+:\d\S*\s+[^\s|].*\s\|\s*verificar:\s*\S")
+        .expect("regex")
+});
 pub const CHECKLISTS: [&str; 3] = ["codigo", "ui", "docs"];
 
 pub type Res<T> = Result<T, String>;
@@ -143,7 +149,7 @@ pub fn parse_review(stdout: &str) -> Res<Review> {
         minor: 0,
     };
     for line in body {
-        match kf_quality::auditar::finding_severity(line).as_deref() {
+        match FINDING.captures(line).map(|c| c[1].to_string()).as_deref() {
             Some("bloqueante") => review.blocking += 1,
             Some(_) => review.minor += 1,
             None if line.starts_with("[bloqueante") || line.starts_with("[menor") => {
@@ -248,6 +254,7 @@ pub fn prompt(sp: &Path, base: &str, stat: &str, kind: &str, only: &[String]) ->
         "## Resposta".into(),
         "Texto simples, sem listas nem blocos de código. Um achado por linha, a começar por `[`, neste formato:".into(),
         FORMAT.into(),
+        "O número de linha e o `| verificar:` são obrigatórios; se o achado for do ficheiro todo, usa a linha 1.".into(),
         "A última linha é sempre o veredicto, com as contagens exatas dos achados (0 e 0 se não houver nenhum):".into(),
         VERDICT_FORMAT.into(),
         String::new(),
@@ -356,6 +363,7 @@ pub fn execute(argv: &[String], ctx: &Ctx, out: &mut String, err: &mut String) -
     let a = match parse(argv) {
         Ok(a) => a,
         Err(e) => {
+            discard_stale_after_usage_error(argv, err);
             err.push_str(&format!(
                 "error: {e}\ncorrer: {}\n",
                 full_command(&known_options(argv))
@@ -378,6 +386,20 @@ fn remove_stale(findings: &Path) -> Res<()> {
             Err(format!("{}: {e}", findings.display()))
         }
         _ => Ok(()),
+    }
+}
+
+fn discard_stale_after_usage_error(argv: &[String], err: &mut String) {
+    if argv.iter().any(|x| x == "--dry-run") {
+        return;
+    }
+    let known = known_options(argv);
+    let path = known
+        .iter()
+        .position(|x| x == "--achados")
+        .map(|i| &known[i + 1]);
+    if let Some(Err(e)) = path.map(|p| remove_stale(Path::new(p))) {
+        err.push_str(&format!("erro: {e}\n"));
     }
 }
 

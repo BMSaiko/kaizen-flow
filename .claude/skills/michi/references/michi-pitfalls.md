@@ -109,7 +109,7 @@ Regras gerais tiradas de incidentes reais. O relato de cada um (projeto, data, n
 ## 24. Gates sobre repo externo
 
 - `kf sp-gates` corre no vault: cada gate sobre outro repo leva `cwd: <worktree externa>` (ou `cd <repo> &&` no `cmd`).
-- Com `cwd` absoluto num repo git fora do vault, o `kf sp-report` mostra o diff desse repo (base `main`/`master` dele) e o `kf sp-revisor --cwd <repo>` chama os scripts do vault por caminho absoluto.
+- Com `cwd` absoluto num repo git fora do vault, o `kf sp-report` mostra o diff desse repo (base `main`/`master` dele) e o `kf sp-revisor --cwd <repo>` revê o diff desse repo (base com `--base`, defeito `master`).
 
 ## 25. Código com escapes
 

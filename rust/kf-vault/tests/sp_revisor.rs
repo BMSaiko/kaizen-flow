@@ -350,6 +350,25 @@ fn verdict_must_be_exact_and_last() {
 }
 
 #[test]
+fn findings_need_a_line_and_a_check() {
+    for bad in [
+        "[bloqueante] a.py partido",
+        "[bloqueante] a.py:3 limite trocado",
+        "[bloqueante] limite trocado em a.py | verificar: y",
+        "[bloqueante] a.py:3 limite trocado | verificar:",
+        "[bloqueante] a.py:3 | verificar: y",
+    ] {
+        let text = format!("{bad}\nVEREDICTO: 1 bloqueantes, 0 menores");
+        let e = sr::parse_review(&text).unwrap_err();
+        assert!(e.contains("achado malformado"), "{bad}: {e}");
+    }
+    for good in [FINDING, "[bloqueante] src/a.rs:3-9 x a | b | verificar: y"] {
+        let text = format!("{good}\nVEREDICTO: 1 bloqueantes, 0 menores");
+        assert_eq!(sr::parse_review(&text).unwrap().findings, [good]);
+    }
+}
+
+#[test]
 fn golden_prompts() {
     let e = Env::new();
     let stat = " a.py | 2 +-\n 1 file changed";
@@ -418,10 +437,12 @@ fn removed_and_invalid_flags_are_refused_with_the_usage() {
         &["--cwd"],
     ] {
         let mut args = vec!["--sp", &sp, "--achados", &ach];
+        std::fs::write(&ach, "").unwrap();
         args.extend_from_slice(bad);
         let o = cli(&e, &args, Err(RunError::Failed("unused".into())));
         assert_eq!(o.rc, 2, "{bad:?}");
         assert!(o.calls.is_empty(), "{bad:?}");
+        assert!(!Path::new(&ach).exists(), "{bad:?}");
         if bad[0].starts_with("--inline") || bad[0] == "--esperar" || bad[0] == "--backend" {
             assert!(o.err.contains(&format!("uso: {}", sr::USAGE)), "{}", o.err);
         }
