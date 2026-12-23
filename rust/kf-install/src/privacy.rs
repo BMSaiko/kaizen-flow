@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 const SKIP_DIRS: [&str; 4] = [".git", "node_modules", "target", "coverage"];
-const SKIP_FILES: [&str; 23] = [
+const SKIP_FILES: [&str; 22] = [
     "LICENSE",
     "docs/privacy-audit.md",
     "rust/Cargo.lock",
@@ -14,7 +14,6 @@ const SKIP_FILES: [&str; 23] = [
     "rust/kf-vault/src/cmd/health/checks.rs",
     "rust/kf-vault/src/cmd/health/fix.rs",
     "rust/kf-vault/src/cmd/links_check.rs",
-    "rust/kf-vault/src/cmd/setup_git_author.rs",
     "rust/kf-quality/tests/fixtures/auditar/checks_py.json",
     "rust/kf-quality/tests/fixtures/auditar/vault_links.json",
     "core/scripts/fixtures/bibliotecas/errlog/contexto/entrada.json",

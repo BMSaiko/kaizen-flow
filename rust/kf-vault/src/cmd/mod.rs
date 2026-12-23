@@ -27,8 +27,6 @@ pub mod pane_launch;
 pub mod pending;
 pub mod phase_guard;
 pub mod question;
-pub mod selog_clean;
-pub mod setup_git_author;
 pub mod skill_phase_warn;
 pub mod slow_cmd;
 pub mod sp_ack;
@@ -56,7 +54,6 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "resposta" => question::run_answer(args),
         "avisos-hook" => notices_hook::run(args),
         "deploy-commit-hook" => deploy_commit_hook::run(args),
-        "setup-git-author" => setup_git_author::run(args),
         "handoff" => handoff::run(args),
         "handoff-resume" => handoff_resume::run(args),
         "health" => health::run(args),
@@ -69,7 +66,6 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "phase-guard" => phase_guard::run(args),
         "sp-close-guard" => sp_close_guard::run(args),
         "loop-handoff" => loop_handoff::run(args),
-        "selog-clean" => selog_clean::run(args),
         "estado-migrar" => state_migrate::run(args),
         "skill-fase-aviso" => skill_phase_warn::run(args),
         "slow-cmd" => slow_cmd::run(args),

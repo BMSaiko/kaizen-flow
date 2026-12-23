@@ -95,11 +95,6 @@ fn main() -> ExitCode {
             print!("{out}");
             ExitCode::from(rc as u8)
         }
-        Some("open-doc") => {
-            let (out, rc) = kf_core::open_doc::run(&args[1..]);
-            print!("{out}");
-            ExitCode::from(rc as u8)
-        }
         Some("da-stop") => {
             let (out, rc) = kf_core::da_stop::run(&args[1..]);
             print!("{out}");
@@ -747,8 +742,8 @@ fn main() -> ExitCode {
             | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
             | "michi-handoff-auto" | "phase-guard" | "sp-close-guard" | "links-check"
             | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wt-curator" | "health"
-            | "notes-hook" | "pendentes" | "selog-clean" | "estado-migrar" | "herdr-panes-check"
-            | "deploy-commit-hook" | "setup-git-author" | "perguntar" | "resposta",
+            | "notes-hook" | "pendentes" | "estado-migrar" | "herdr-panes-check"
+            | "deploy-commit-hook" | "perguntar" | "resposta",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
