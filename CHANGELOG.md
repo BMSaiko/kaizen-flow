@@ -13,6 +13,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
 
 ### Fixed
+- The branch guard catches `git checkout -qb`, `-qB` and `--create=<name>` in the main checkout.
 - worktree-guard resolves `$HOME` and `$PWD` instead of judging the session directory.
 - The plan check finds the plan of a central SP in `<sps>/<project>/plans/`.
 

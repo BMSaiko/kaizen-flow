@@ -171,6 +171,17 @@ fn external_and_destructive_commands_are_never_rewritten() {
         "rm -rf build; git commit -m x",
         "git reset --hard; git commit -m x",
         "gh pr create; git commit -m x",
+        "/bin/rm -rf b; git commit -m x",
+        "find . -delete; git commit -m x",
+        "git branch -D foo; git commit -m x",
+        "git checkout -- .; git commit -m x",
+        "curl -X POST http://localhost; git commit -m x",
+        "bash -c 'git push -f'; git commit -m x",
+        "echo \"$(rm -rf b)\"; git commit -m x",
+        "echo a > f; git commit -m x",
+        "ls & rm b; git commit -m x",
+        "git commit --amend -m x",
+        "sudo ls; git commit -m x",
     ] {
         let command = format!("cd {}\n{tail}", work.display());
         let (out, err, rc) = hook(&command, &work, true);
@@ -193,6 +204,29 @@ fn every_repo_guard_refusal_names_the_next_command() {
         next_of(&reason),
         format!("kf sb-worktree merge topic --repo \"{cwd}\"")
     );
+
+    for command in [
+        "git merge --no-ff -m 'my msg' agent/topic",
+        "git merge -s ort -X ours agent/topic",
+    ] {
+        assert_eq!(
+            next_of(&check(command).unwrap()),
+            format!("kf sb-worktree merge topic --repo \"{cwd}\""),
+            "{command}"
+        );
+    }
+    for (command, slug) in [
+        ("git switch -c topic master", "topic"),
+        ("git checkout -b feat/new origin/master", "new"),
+        ("git checkout -qB topic master", "topic"),
+        ("git switch --create=topic master", "topic"),
+    ] {
+        assert_eq!(
+            next_of(&check(command).unwrap()),
+            format!("kf sb-worktree ensure {slug} --repo \"{cwd}\""),
+            "{command}"
+        );
+    }
 
     let reason = check("git switch -c agent/topic").unwrap();
     assert_eq!(
@@ -231,4 +265,28 @@ fn long_command_gets_only_the_fixed_cd_line() {
     let (_, err, rc) = hook(&command, &work, true);
     assert_eq!(rc, 2);
     assert_eq!(next_of(&err), format!("cd {dir} 2>&1 || exit 1"));
+}
+
+#[test]
+fn unresolved_cd_target_is_never_rewritten() {
+    let work = repo("unresolved");
+    for command in [
+        "cd \"$KF_UNKNOWN_DIR\"; git commit -m x",
+        "cd /nonexistent-kf; git commit -m x",
+    ] {
+        let (out, err, rc) = hook(command, &work, true);
+        assert_eq!((out.as_str(), rc), ("", 2), "{command}: {err}");
+    }
+}
+
+#[test]
+fn cd_with_a_fallback_gets_the_whole_git_command_with_the_directory() {
+    let work = repo("fallback");
+    let dir = work.display();
+    let command = format!("cd {dir} || echo no; K=1 git commit -m 'a b'");
+    let reason = push_guard::evaluate(&command, work.to_str().unwrap()).unwrap();
+    assert_eq!(
+        next_of(&reason),
+        format!("K=1 git -C \"{dir}\" commit -m 'a b'")
+    );
 }

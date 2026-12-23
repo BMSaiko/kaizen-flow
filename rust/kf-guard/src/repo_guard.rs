@@ -304,6 +304,7 @@ fn find_guarded(command: &str, cwd: &str) -> Vec<GitHit> {
             .collect();
         if (sub == "checkout" || sub == "switch")
             && args.first().map(|s| s.as_str()) == Some("master")
+            && new_branch(&rest[i + 1..]).is_none()
         {
             continue;
         }
@@ -337,6 +338,7 @@ fn leaves_branch(hit: &GitHit) -> bool {
         .iter()
         .take_while(|a| *a != "--")
         .any(|a| LEAVE_FLAGS.contains(&a.as_str()))
+        || new_branch(&hit.args).is_some()
     {
         return true;
     }
@@ -440,8 +442,9 @@ fn check_hit(hit: &GitHit) -> Option<String> {
         ));
     }
     if branch == "master" && top_n == main_root && leaves_branch(hit) {
-        let target = hit.args.iter().rfind(|a| !a.starts_with('-'));
-        let slug = target.map_or("<slug>".to_string(), |t| slug_of(t));
+        let target = new_branch(&hit.args)
+            .or_else(|| hit.args.iter().rfind(|a| !a.starts_with('-')).cloned());
+        let slug = target.map_or("<slug>".to_string(), |t| slug_of(&t));
         return Some(refusal(
             format!(
                 "KF: \"git {}\" bloqueado — o checkout principal do vault fica em master.",
@@ -624,6 +627,42 @@ fn commit_all_flag(t: &str) -> bool {
         && t[1..].contains('a')
 }
 
+fn short_flag_ends_in(arg: &str, letters: &[char]) -> bool {
+    arg.len() >= 2 && !arg.starts_with("--") && arg.starts_with('-') && arg.ends_with(letters)
+}
+
+fn merge_source(args: &[String]) -> Option<String> {
+    const VALUED: [&str; 6] = [
+        "--message",
+        "--file",
+        "--strategy",
+        "--strategy-option",
+        "--into-name",
+        "--cleanup",
+    ];
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        if VALUED.contains(&arg.as_str()) || short_flag_ends_in(arg, &['m', 'F', 's', 'X']) {
+            it.next();
+        } else if !arg.starts_with('-') {
+            return Some(arg.clone());
+        }
+    }
+    None
+}
+
+fn new_branch(args: &[String]) -> Option<String> {
+    const LONG: [&str; 3] = ["--create", "--force-create", "--orphan"];
+    let options = args.iter().take_while(|a| *a != "--");
+    options.enumerate().find_map(|(i, arg)| {
+        if LONG.contains(&arg.as_str()) || short_flag_ends_in(arg, &['b', 'B', 'c', 'C']) {
+            return args.get(i + 1).cloned();
+        }
+        let (flag, name) = arg.split_once('=')?;
+        LONG.contains(&flag).then(|| name.to_string())
+    })
+}
+
 fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
     let mut base = cwd.to_string();
     let mut unresolved = false;
@@ -711,7 +750,7 @@ fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
                     dir,
                     all: false,
                     merge: true,
-                    source: tail.iter().find(|t| !t.starts_with('-')).cloned(),
+                    source: merge_source(tail),
                     adds,
                     unresolved,
                 });
