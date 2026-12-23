@@ -402,18 +402,25 @@ pub fn execute(argv: &[String], ctx: &Ctx, out: &mut String, err: &mut String) -
     }
 }
 
-fn remove_stale(findings: &Path, sp: &Path) -> Res<()> {
-    if let (Ok(a), Ok(b)) = (findings.canonicalize(), sp.canonicalize()) {
-        if a == b {
-            return Err("--achados e --sp são o mesmo ficheiro".into());
-        }
+fn is_findings(text: &str) -> bool {
+    text.lines()
+        .map(str::trim)
+        .all(|l| l.is_empty() || l.starts_with("[bloqueante]") || l.starts_with("[menor]"))
+}
+
+fn remove_stale(findings: &Path) -> Res<()> {
+    let at = |e: std::io::Error| format!("{}: {e}", findings.display());
+    let old = match std::fs::read(findings) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        other => other.map_err(at)?,
+    };
+    if !is_findings(&String::from_utf8_lossy(&old)) {
+        return Err(format!(
+            "{} já existe e não é um ficheiro de achados: escolher outro --achados",
+            findings.display()
+        ));
     }
-    match std::fs::remove_file(findings) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            Err(format!("{}: {e}", findings.display()))
-        }
-        _ => Ok(()),
-    }
+    std::fs::remove_file(findings).map_err(at)
 }
 
 fn discard_stale_after_usage_error(argv: &[String], err: &mut String) {
@@ -421,12 +428,8 @@ fn discard_stale_after_usage_error(argv: &[String], err: &mut String) {
         return;
     }
     let known = known_options(argv);
-    let value = |flag: &str| known.iter().position(|x| x == flag).map(|i| &known[i + 1]);
-    let Some(findings) = value("--achados") else {
-        return;
-    };
-    let sp = value("--sp").map_or("", String::as_str);
-    if let Err(e) = remove_stale(Path::new(findings), Path::new(sp)) {
+    let at = known.iter().position(|x| x == "--achados");
+    if let Some(Err(e)) = at.map(|i| remove_stale(Path::new(&known[i + 1]))) {
         err.push_str(&format!("erro: {e}\n"));
     }
 }
@@ -476,7 +479,7 @@ fn review(a: &Args, argv: &[String], ctx: &Ctx, out: &mut String) -> Result<(), 
     let session = if a.dry_run {
         SESSION_PLACEHOLDER.to_string()
     } else {
-        remove_stale(findings, Path::new(&a.sp)).map_err(fail(RC_USAGE))?;
+        remove_stale(findings).map_err(fail(RC_USAGE))?;
         new_session()
     };
     let models = a.models.as_ref().map_or(ctx.models.as_path(), Path::new);
@@ -555,7 +558,7 @@ fn known_options(argv: &[String]) -> Vec<String> {
     for flag in ["--sp", "--achados", "--base", "--cwd"] {
         let value = argv
             .iter()
-            .position(|x| x == flag)
+            .rposition(|x| x == flag)
             .and_then(|i| argv.get(i + 1))
             .filter(|v| !v.starts_with("--"));
         if let Some(v) = value {

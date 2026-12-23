@@ -405,7 +405,7 @@ fn prompt_reviews_a_root_commit_against_the_empty_tree() {
 fn dry_run_shows_the_command_and_touches_nothing() {
     let e = Env::new();
     let (sp, ach) = (e.path("proj-algo-2026-11-11.md"), e.path("a.md"));
-    std::fs::write(&ach, "velho").unwrap();
+    std::fs::write(&ach, FINDING).unwrap();
     let args = [
         "--sp",
         &sp,
@@ -419,7 +419,7 @@ fn dry_run_shows_the_command_and_touches_nothing() {
     assert_eq!(o.rc, 0, "{}", o.err);
     assert_eq!(o.out, fx("dry_run.txt"));
     assert!(o.calls.is_empty());
-    assert_eq!(std::fs::read_to_string(&ach).unwrap(), "velho");
+    assert_eq!(std::fs::read_to_string(&ach).unwrap(), FINDING);
 }
 
 #[test]
@@ -533,16 +533,32 @@ fn a_missing_findings_folder_fails_before_the_review_is_paid() {
 }
 
 #[test]
-fn findings_never_replace_the_story_itself() {
+fn only_a_findings_file_is_ever_deleted() {
     let e = Env::new();
     let sp = e.path("proj-algo-2026-11-11.md");
-    for extra in [&[][..], &["--inline"]] {
-        let mut args = vec!["--sp", &sp, "--achados", &sp];
-        args.extend_from_slice(extra);
-        let o = cli(&e, &args, Err(RunError::Failed("unused".into())));
+    let unused = || Err(RunError::Failed("unused".into()));
+    for args in [
+        &["--sp", &sp, "--achados", &sp][..],
+        &["--sp", &sp, "--achados", &sp, "--inline"],
+        &["--achados", &sp],
+    ] {
+        let o = cli(&e, args, unused());
         assert_eq!(o.rc, 2, "{}", o.err);
         assert!(o.calls.is_empty());
-        assert!(o.err.contains("mesmo ficheiro"), "{}", o.err);
+        assert!(o.err.contains("não é um ficheiro de achados"), "{}", o.err);
         assert_eq!(std::fs::read_to_string(&sp).unwrap(), fx("sp.md"));
     }
+}
+
+#[test]
+fn a_repeated_flag_uses_the_last_value_everywhere() {
+    let e = Env::new();
+    let (a, b) = (e.path("a.md"), e.path("b.md"));
+    std::fs::write(&a, "").unwrap();
+    std::fs::write(&b, "").unwrap();
+    let args = ["--achados", &a, "--achados", &b, "--inline"];
+    let o = cli(&e, &args, Err(RunError::Failed("unused".into())));
+    assert_eq!(o.rc, 2);
+    assert!(Path::new(&a).exists() && !Path::new(&b).exists());
+    assert!(o.err.contains(&format!("--achados {b}")), "{}", o.err);
 }
