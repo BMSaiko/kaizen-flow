@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 const SESSION: &str = "session-a";
-const FULL_CONTEXT: u64 = 120_000;
+const FULL_CONTEXT: u64 = 155_000;
 
 struct Env {
     root: tempfile::TempDir,

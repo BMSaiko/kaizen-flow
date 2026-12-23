@@ -22,6 +22,7 @@ const DEFAULT_LIMIT: i128 = 300_000;
 const WARN_SLACK: i128 = 15_000;
 /// Com um loop ativo o teto baixa para 115K, mesmo com `KF_CONTEXT_LIMIT` subido.
 const LOOP_LIMIT: i128 = 115_000;
+const SP_LOOP_LIMIT: i128 = 150_000;
 const WARN_RATIO: f64 = 0.8;
 /// Perfil pi (medição `--tokens --local`): aos 72,5 % do contexto efetivo o handoff é obrigatório.
 const HANDOFF_RATIO: f64 = 0.725;
@@ -505,11 +506,19 @@ fn handoff_feito(transcript: &str) -> R<bool> {
     Ok(false)
 }
 
+fn loop_limit(name: &str) -> i128 {
+    if name == "sp-loop" || name.starts_with("sp-loop-") {
+        SP_LOOP_LIMIT
+    } else {
+        LOOP_LIMIT
+    }
+}
+
 fn effective_limit(ctx: &Ctx, tokens: i128, limit: i128, session: &Value) -> (i128, Vec<String>) {
     if tokens as f64 >= limit.min(LOOP_LIMIT) as f64 * WARN_RATIO {
         let loops = loops_ativos(ctx, session);
-        if !loops.is_empty() {
-            return (limit.min(LOOP_LIMIT), loops);
+        if let Some(ceiling) = loops.iter().map(|name| loop_limit(name)).min() {
+            return (limit.min(ceiling), loops);
         }
     }
     (limit, vec![])
@@ -1125,6 +1134,15 @@ mod tests {
         assert_eq!((efetivo as f64 * HANDOFF_RATIO) as i128, 72_500);
         assert_eq!(warn_de(200_000) as i128, 185_000);
         assert_eq!(warn_de(20_000) as i128, 16_000);
+    }
+
+    #[test]
+    fn sp_loop_has_a_higher_ceiling_than_other_loops() {
+        assert_eq!(loop_limit("sp-loop"), 150_000);
+        assert_eq!(loop_limit("sp-loop-foodlister"), 150_000);
+        assert_eq!(loop_limit("ronda"), 115_000);
+        assert_eq!(loop_limit("manutencao"), 115_000);
+        assert_eq!(warn_de(SP_LOOP_LIMIT) as i128, 135_000);
     }
 
     #[test]
