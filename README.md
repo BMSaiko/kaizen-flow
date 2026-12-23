@@ -142,6 +142,9 @@ A harness that only calls `kf` can run a whole story and resume it cold: no hook
 
 ## Known limits
 
+- Release binaries exist only for Linux x86_64, and CI runs only on Linux. Other systems are not tested.
+- `kf quality` still calls Python tools (`ruff`, `pytest`), so contributors need them; users of the `kf` binary do not.
+- The documentation mixes English and Portuguese.
 
 ## Contributing and license
 
