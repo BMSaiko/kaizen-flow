@@ -148,6 +148,6 @@ lançado michi de slug-b no painel 42
 
 `kf gate --full` always runs the `gate.full` commands and records each result for `sp-gates` and `sp-fechar` to reuse.
 
-`kf sp-revisor --sp S --achados F --esperar` launches the review pane and waits for it; `--esperar` without `--achados` only waits.
+`kf sp-revisor --sp S --achados F --esperar` launches the review pane and waits for it; `--esperar` without `--achados` only waits. An inline review (`--inline`, simple SP or no pane backend) returns at once, since there is no pane to wait for.
 
 `kf gate --mutate <sp> [--budget S] [--max-mutants N] [--json]`: mutation check dos gates do SP sobre o seu `escopo:`; rc 2 = gate fraco (bloqueia `kf sp-fechar`). Ver `docs/testes.md`.

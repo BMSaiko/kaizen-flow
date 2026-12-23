@@ -495,7 +495,10 @@ pub fn execute(argv: &[String], ctx: &Ctx, out: &mut String, err: &mut String) -
             ..a
         },
         Err(e) => {
-            err.push_str(&format!("error: {e}\ncorrer: {}\n", full_command(argv)));
+            err.push_str(&format!(
+                "error: {e}\ncorrer: {}\n",
+                full_command(&known_options(argv))
+            ));
             return 2;
         }
     };
@@ -514,7 +517,7 @@ pub fn execute(argv: &[String], ctx: &Ctx, out: &mut String, err: &mut String) -
     match run_inner(&a, &sp, &cwd, &models, ctx, out, err) {
         Ok(rc) => rc,
         Err(e) => {
-            err.push_str(&format!("erro: {e}\ncorrer: {}\n", full_command(&a.argv)));
+            err.push_str(&format!("erro: {e}\ncorrer: {}\n", retry_after(&e, &a)));
             1
         }
     }
@@ -544,6 +547,9 @@ fn run_inner(
 }
 
 fn quoted(arg: &str) -> String {
+    if arg.starts_with('<') && arg.ends_with('>') {
+        return arg.to_string();
+    }
     if arg
         .chars()
         .any(|c| c.is_whitespace() || "'\"$`\\;&|<>*?()".contains(c))
@@ -568,6 +574,41 @@ fn full_command(argv: &[String]) -> String {
     format!("kf sp-revisor {} --esperar", parts.join(" "))
 }
 
+fn known_options(argv: &[String]) -> Vec<String> {
+    let mut kept = Vec::new();
+    for flag in ["--sp", "--achados", "--base", "--cwd"] {
+        let value = argv
+            .iter()
+            .position(|x| x == flag)
+            .and_then(|i| argv.get(i + 1))
+            .filter(|v| !v.starts_with("--"));
+        if let Some(v) = value {
+            kept.extend([flag.to_string(), v.clone()]);
+        }
+    }
+    kept
+}
+
+fn replaced(argv: &[String], flag: &str, value: &str) -> Vec<String> {
+    let mut out = argv.to_vec();
+    match out.iter().position(|x| x == flag) {
+        Some(i) if i + 1 < out.len() => out[i + 1] = value.to_string(),
+        _ => out.extend([flag.to_string(), value.to_string()]),
+    }
+    out
+}
+
+fn retry_after(error: &str, a: &Args) -> String {
+    let mut argv = a.argv.clone();
+    if !Path::new(a.sp.as_deref().unwrap_or("")).is_file() {
+        argv = replaced(&argv, "--sp", "<SP.md>");
+    }
+    if error.starts_with("git diff") {
+        argv = replaced(&argv, "--base", "<ramo>");
+    }
+    full_command(&argv)
+}
+
 fn wait_review(a: &Args, slug: &str, ctx: &Ctx, out: &mut String, err: &mut String) -> i32 {
     let w = Wait {
         timeout: a.timeout as f64,
@@ -589,7 +630,8 @@ fn wait_review(a: &Args, slug: &str, ctx: &Ctx, out: &mut String, err: &mut Stri
         err.push_str(&format!("revisor não terminou; correr: {relaunch}\n"));
     } else if rc == RC_TIMEOUT {
         err.push_str(&format!(
-            "revisor ainda a correr; correr: kf sp-revisor --sp {sp} --esperar\n"
+            "revisor ainda a correr; correr: kf sp-revisor --sp {} --esperar\n",
+            quoted(sp)
         ));
     }
     let line = match rc {
@@ -698,6 +740,12 @@ fn launch_review(
         err.push_str(&format!(
             "sem vaga: repetir {retry} ou, sem review independente, {} --inline\n",
             retry.trim_end_matches(" --esperar")
+        ));
+    }
+    if !["a-correr", "pendente"].contains(&res.state.as_str()) {
+        err.push_str(&format!(
+            "revisor não arrancou; correr: {}\n",
+            full_command(&a.argv)
         ));
     }
     out.push_str(&format!("{} · {} · {}", res.key, res.state, res.model));

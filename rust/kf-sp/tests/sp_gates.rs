@@ -513,3 +513,31 @@ fn untracked_files_anywhere_invalidate_a_gate_run_from_a_subdirectory() {
     std::fs::write(repo.join("out.txt"), "1").unwrap();
     assert!(!cached());
 }
+
+#[test]
+fn a_nested_untracked_repo_is_never_cached() {
+    let d = kf_test::scratch("sp-gates-nested-repo");
+    let repo = d.join("repo");
+    let nested = repo.join("nested");
+    std::fs::create_dir_all(&nested).unwrap();
+    for dir in [&repo, &nested] {
+        for args in [
+            "init -q",
+            "config core.hooksPath /dev/null",
+            "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
+        ] {
+            assert!(std::process::Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(args.split(' '))
+                .status()
+                .unwrap()
+                .success());
+        }
+    }
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new("true", repo.to_str().unwrap(), 30);
+    for _ in 0..2 {
+        assert!(!run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached);
+    }
+}

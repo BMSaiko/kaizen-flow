@@ -967,3 +967,106 @@ fn suggested_command_keeps_the_original_options() {
     );
     assert!(err.contains(&want), "{err}");
 }
+
+fn suggested(err: &str) -> Vec<String> {
+    let line = err
+        .lines()
+        .find_map(|l| l.split_once("correr: kf sp-revisor "))
+        .unwrap_or_else(|| panic!("no suggestion in {err}"))
+        .1;
+    line.split_whitespace().map(String::from).collect()
+}
+
+#[test]
+fn suggestions_drop_whatever_was_invalid() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    for bad in [
+        &["--checklist", "foo"][..],
+        &["--timeout", "abc"],
+        &["X"],
+        &["--cwd"],
+    ] {
+        let mut args = vec!["--sp", sp];
+        args.extend_from_slice(bad);
+        let (rc, _, err) = run_cli(&e, &args);
+        assert_eq!(rc, 2, "{err}");
+        assert!(sr::parse(&suggested(&err)).is_ok(), "{err}");
+    }
+    let (rc, _, err) = run_cli(&e, &["--sp", "nope.md", "--achados", "a.md"]);
+    assert_eq!(rc, 1);
+    assert!(err.contains("--sp <SP.md>"), "{err}");
+}
+
+#[test]
+fn timeout_suggestion_quotes_the_sp_path() {
+    let e = Env::new();
+    std::fs::create_dir_all(e.dir.path().join("a b")).unwrap();
+    let sp = e.dir.path().join("a b/proj-algo-2026-11-11.md");
+    std::fs::copy(e.sp(), &sp).unwrap();
+    let root = e.root();
+    let b = fake_ok();
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat: &stat,
+        root: Some(root),
+        backend: Some(&b),
+    };
+    let ach = e.dir.path().join("a.md");
+    let argv: Vec<String> = [
+        "--sp",
+        sp.to_str().unwrap(),
+        "--achados",
+        ach.to_str().unwrap(),
+        "--esperar",
+        "--timeout",
+        "1",
+        "--cwd",
+        e.dir.path().to_str().unwrap(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let (mut o, mut er) = (String::new(), String::new());
+    assert_eq!(
+        sr::execute(&argv, &ctx, &mut o, &mut er),
+        sr::RC_TIMEOUT,
+        "{o}{er}"
+    );
+    assert!(
+        er.contains(&format!("--sp '{}' --esperar", sp.display())),
+        "{er}"
+    );
+}
+
+#[test]
+fn failed_launch_names_the_command_to_repeat() {
+    let e = Env::new();
+    let sp = e.sp();
+    let b = Fake::default();
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat: &stat,
+        root: Some(e.root()),
+        backend: Some(&b),
+    };
+    let ach = e.dir.path().join("a.md");
+    let argv: Vec<String> = [
+        "--sp",
+        sp.to_str().unwrap(),
+        "--achados",
+        ach.to_str().unwrap(),
+        "--cwd",
+        e.dir.path().to_str().unwrap(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let (mut o, mut er) = (String::new(), String::new());
+    assert_eq!(sr::execute(&argv, &ctx, &mut o, &mut er), 1, "{o}{er}");
+    assert!(
+        er.contains("não arrancou; correr: kf sp-revisor --sp "),
+        "{er}"
+    );
+}
