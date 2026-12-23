@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+kf-modelos = { path = "../kf-modelos" }
 kf-config = { path = "../kf-config" }
 kf-core = { version = "0.5.0", path = "../kf-core" }
 kf-sp = { path = "../kf-sp" }

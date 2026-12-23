@@ -611,6 +611,7 @@ dependencies = [
  "kf-config",
  "kf-core",
  "kf-ligados",
+ "kf-modelos",
  "kf-sp",
  "kf-test",
  "regex",

@@ -61,6 +61,14 @@ A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_errors.
 | EC-067 | invalid request (slug, transition, phase, option) | follow the message |
 | EC-068 | kaizen pieces missing in a project | `kf doctor --fix` |
 
+## Guard refusals
+
+`kf push-guard` and `kf guard check` (not the generic `kf guard` hook, which keeps its own messages) end every refusal with `Próximo: <command>`, the exact command to run next; a placeholder such as `<slug>` appears only when the value cannot be known.
+
+For a command over 400 characters, a `cd` refusal prints only the fixed `cd` line; the rest of the command stays the same.
+
+Safe rewrite, closed list with one entry: a `cd <dir>` followed by `;` or a new line before a `git commit` gets `|| exit 1`, and the command runs without a refusal. It applies only in Claude Code (pi ignores a hook's changed input, so it still refuses and prints the fixed command), and only to a literal command: one `cd` at the start to an existing directory, then only `git add/commit/status/log/diff/show/rev-parse` (no global git options), `echo`, `ls`, `cat` and similar; no variables, substitutions, escapes, heredocs, comments, assignments or output files. It never applies when the rewritten command would be refused for another reason. The hook sends `updatedInput` without `permissionDecision`, so permission rules still apply.
+
 ## Preflight
 
 `kf sp-preflight [slug] [--repo dir] [--json] [--fix]` (`kf sp-preflight`) only reads: it lists each problem above (EC-025/027/031/060-065) with its level (`erro` stops a michi run in auto mode, `aviso` informs) and the safe fix. rc 0 clean, 1 problems, 2 usage error. `--fix` runs only the safe list (`stash push -u -m`, `worktree prune`, `checkout <branch>`), one by one, after a terminal confirmation (EOF counts as no). It never deletes. michi runs it at start, `kf sp-resume` before resuming (warnings only). Target: under 2 s.

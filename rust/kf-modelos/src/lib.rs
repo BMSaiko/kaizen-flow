@@ -1,6 +1,9 @@
 //! Modelo/effort por papel (porte de `core/scripts/modelos.py`): leitura, cadeia, níveis do michi,
 //! `render`/`set`/`sync` com EOL preservado. Contrato JSON v1 em `core/scripts/fixtures/bibliotecas/SCHEMA.md`.
 
+mod hook_rewrites;
+pub use hook_rewrites::applies_hook_rewrites;
+
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 

@@ -304,6 +304,7 @@ fn find_guarded(command: &str, cwd: &str) -> Vec<GitHit> {
             .collect();
         if (sub == "checkout" || sub == "switch")
             && args.first().map(|s| s.as_str()) == Some("master")
+            && new_branch(&rest[i + 1..]).is_none()
         {
             continue;
         }
@@ -337,6 +338,7 @@ fn leaves_branch(hit: &GitHit) -> bool {
         .iter()
         .take_while(|a| *a != "--")
         .any(|a| LEAVE_FLAGS.contains(&a.as_str()))
+        || new_branch(&hit.args).is_some()
     {
         return true;
     }
@@ -431,15 +433,24 @@ fn check_hit(hit: &GitHit) -> Option<String> {
     }
     let agent_worktree = branch.starts_with("agent/") && top_n != main_root;
     if branch != "master" && !agent_worktree {
-        return Some(format!(
-            "KF: \"git {}\" bloqueado — o vault está na branch \"{}\", não em master. Corre primeiro: git checkout master",
-            hit.sub, branch
+        return Some(refusal(
+            format!(
+                "KF: \"git {}\" bloqueado — o vault está na branch \"{}\", não em master. Corre primeiro: git checkout master",
+                hit.sub, branch
+            ),
+            format!("git -C \"{top}\" checkout master"),
         ));
     }
     if branch == "master" && top_n == main_root && leaves_branch(hit) {
-        return Some(format!(
-            "KF: \"git {}\" bloqueado — o checkout principal do vault fica em master. Trabalha numa worktree: kf sb-worktree ensure <slug>",
-            hit.sub
+        let target = new_branch(&hit.args)
+            .or_else(|| hit.args.iter().rfind(|a| !a.starts_with('-')).cloned());
+        let slug = target.map_or("<slug>".to_string(), |t| branch_slug(&t));
+        return Some(refusal(
+            format!(
+                "KF: \"git {}\" bloqueado — o checkout principal do vault fica em master.",
+                hit.sub
+            ),
+            format!("kf sb-worktree ensure {slug} --repo \"{top}\""),
         ));
     }
     None
@@ -599,6 +610,7 @@ struct CommitHit {
     dir: String,
     all: bool,
     merge: bool,
+    source: Option<String>,
     adds: Vec<Add>,
     unresolved: bool,
 }
@@ -615,10 +627,58 @@ fn commit_all_flag(t: &str) -> bool {
         && t[1..].contains('a')
 }
 
+fn short_value<'a>(arg: &'a str, valued: &[char]) -> Option<&'a str> {
+    let cluster = arg.strip_prefix('-').filter(|c| !c.starts_with('-'))?;
+    let at = cluster.find(valued)?;
+    Some(&cluster[at + 1..])
+}
+
+fn merge_source(args: &[String]) -> Option<String> {
+    const VALUED: [&str; 6] = [
+        "--message",
+        "--file",
+        "--strategy",
+        "--strategy-option",
+        "--into-name",
+        "--cleanup",
+    ];
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        let short = short_value(arg, &['m', 'F', 's', 'X', 'S']);
+        let detached = short == Some("") && !arg.ends_with('S');
+        if VALUED.contains(&arg.as_str()) || detached {
+            it.next();
+        } else if !arg.starts_with('-') {
+            return Some(arg.clone());
+        }
+    }
+    None
+}
+
+fn new_branch(args: &[String]) -> Option<String> {
+    const LONG: [&str; 3] = ["--create", "--force-create", "--orphan"];
+    let options = args.iter().take_while(|a| *a != "--");
+    options.enumerate().find_map(|(i, arg)| {
+        match short_value(arg, &['b', 'B', 'c', 'C']) {
+            Some("") => return args.get(i + 1).cloned(),
+            Some(name) => return Some(name.to_string()),
+            None => {}
+        }
+        if LONG.contains(&arg.as_str()) {
+            return args.get(i + 1).cloned();
+        }
+        let (flag, name) = arg.split_once('=')?;
+        LONG.contains(&flag).then(|| name.to_string())
+    })
+}
+
 fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
     let mut base = cwd.to_string();
     let mut unresolved = false;
-    let mut vars: HashMap<String, Option<String>> = HashMap::new();
+    let mut vars: HashMap<String, Option<String>> = HashMap::from([
+        ("HOME".to_string(), Some(home())),
+        ("PWD".to_string(), Some(base.clone())),
+    ]);
     let mut adds: Vec<Add> = Vec::new();
     for cmd in tokenize(command) {
         let toks = &cmd.toks;
@@ -655,6 +715,7 @@ fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
                             t
                         };
                         base = resolve(&base, &win_drive(&t));
+                        vars.insert("PWD".to_string(), Some(base.clone()));
                     }
                 }
             }
@@ -698,6 +759,7 @@ fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
                     dir,
                     all: false,
                     merge: true,
+                    source: merge_source(tail),
                     adds,
                     unresolved,
                 });
@@ -710,6 +772,7 @@ fn commit_dir(command: &str, cwd: &str) -> Option<CommitHit> {
                     dir,
                     all,
                     merge: false,
+                    source: None,
                     adds,
                     unresolved,
                 });
@@ -747,19 +810,48 @@ pub fn slug_of(file: &str) -> String {
     }
 }
 
-fn block_msg(what: &str, repo: &str, file: Option<&str>, unresolved: bool) -> String {
+fn refusal(reason: String, next: String) -> String {
+    format!("{reason}\n  Próximo: {next}")
+}
+
+fn ensure_cmd(repo: &str, file: Option<&str>) -> String {
     let slug = file.map_or("<slug>".to_string(), slug_of);
     let map = file.map_or(String::new(), |f| {
         format!(" --map \"{}\"", resolve(repo, f))
     });
-    format!(
-        "KF worktree-guard: bloqueado — {what} está no checkout principal de {repo}. {}Cria a worktree: kf sb-worktree ensure {slug}{map} --repo \"{repo}\" (imprime o caminho na worktree) e trabalha lá. Recuperação: KF_WORKTREE_GUARD=off.",
+    format!("kf sb-worktree ensure {slug}{map} --repo \"{repo}\"")
+}
+
+fn branch_slug(branch: &str) -> String {
+    match slug_of(branch).as_str() {
+        "master" | "main" | "head" | "trabalho" => "<slug>".into(),
+        slug => slug.into(),
+    }
+}
+
+fn merge_cmd(repo: &str, source: Option<&str>) -> String {
+    match source {
+        Some(branch) if branch.starts_with("agent/") => {
+            format!("kf sb-worktree merge {} --repo \"{repo}\"", &branch[6..])
+        }
+        Some(branch) => format!(
+            "kf sb-worktree ensure {} --repo \"{repo}\"",
+            branch_slug(branch)
+        ),
+        None => ensure_cmd(repo, None),
+    }
+}
+
+fn block_msg(what: &str, repo: &str, next: String, unresolved: bool) -> String {
+    let reason = format!(
+        "KF worktree-guard: bloqueado — {what} está no checkout principal de {repo}. {}Trabalha numa worktree. Recuperação: KF_WORKTREE_GUARD=off.",
         if unresolved {
             "Variável de shell não resolvida: usa o caminho literal (ex.: git -C \"<worktree>\" merge ...). "
         } else {
             ""
         }
-    )
+    );
+    refusal(reason, next)
 }
 
 fn split_z(s: &str) -> Vec<String> {
@@ -808,7 +900,8 @@ pub fn check_worktree(input: &Value) -> Option<String> {
                     && exists
                     && git(&hit.top, &["ls-files", "--", &rel]).as_deref() == Some("")));
         if !ctx.exc.hit(&rel) && !novo {
-            return Some(block_msg(&format!("\"{fp}\""), &hit.main, Some(&f), false));
+            let next = ensure_cmd(&hit.main, Some(&f));
+            return Some(block_msg(&format!("\"{fp}\""), &hit.main, next, false));
         }
         return None;
     }
@@ -816,7 +909,8 @@ pub fn check_worktree(input: &Value) -> Option<String> {
     let c = commit_dir(command, &cwd)?;
     let hit = ctx.main_checkout(&c.dir)?;
     if c.merge {
-        return Some(block_msg("o merge", &hit.main, None, c.unresolved));
+        let next = merge_cmd(&hit.main, c.source.as_deref());
+        return Some(block_msg("o merge", &hit.main, next, c.unresolved));
     }
     let mut names: Vec<String> = Vec::new();
     if let Some(staged) = gitq(&c.dir, &["diff", "--cached", "--name-status", "-z"]) {
@@ -905,7 +999,7 @@ pub fn check_worktree(input: &Value) -> Option<String> {
         return Some(block_msg(
             &format!("o commit ({first}{extra})"),
             &hit.main,
-            Some(first),
+            ensure_cmd(&hit.main, Some(first)),
             c.unresolved,
         ));
     }
