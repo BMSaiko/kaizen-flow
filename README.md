@@ -78,7 +78,7 @@ Analyses of one author's own usage reports (Claude Code, API-equivalent cost): t
 
 - **404 SPs closed and 871 commits** (all time). Transcript window 2026-11-20 to 2026-12-21: 45,214 requests, ~20.0M output tokens, $826.70 API-equivalent (~$2.05 per SP, window mismatch; quota is 5 h windows, not dollars). Method, formulas, per-metric tables and limits: [docs/provas/metricas-poda-v1.md](docs/provas/metricas-poda-v1.md). Before/after only, no control group.
 - **Cache reads were 1,839M tokens against 11.6M of output**: almost all spend is re-reading stable context, not generating. Fixed SP sections and short rules keep that context small and cacheable.
-- **Average context fell from 123K per request in the first week to about 80K per request from 2026-10-20 on** (inside michi cycles). The context guard (300K by default, 115K while a loop is active) stops sessions from growing until every request drags the whole history.
+- **Average context fell from 123K per request in the first week to about 80K per request from 2026-10-20 on** (inside michi cycles). The context guard (300K by default, 115K while a loop is active, 150K for `sp-loop`) stops sessions from growing until every request drags the whole history.
 
 Why the workflow behaves this way:
 
@@ -91,7 +91,7 @@ Why the workflow behaves this way:
 
 ### Why the context guardrail matters
 
-`kf context-guard` is a hook that reads the session transcript, warns at `max(80% of the limit, limit − 15000)` tokens (`CLAUDE_CONTEXT_LIMIT`, default 300000, so the warning lands at 285K; with an active loop the ceiling stays at 115K) and, at the limit, tells the agent to finish the current step and run the handoff. The reasons:
+`kf context-guard` is a hook that reads the session transcript, warns at `max(80% of the limit, limit − 15000)` tokens (`CLAUDE_CONTEXT_LIMIT`, default 300000, so the warning lands at 285K; with an active loop the ceiling stays at 115K, or 150K for `sp-loop`) and, at the limit, tells the agent to finish the current step and run the handoff. The reasons:
 
 - **Cost grows with every request, not just with size.** Each request re-sends the whole context. A session at 200K pays about twice per request what one at 100K pays (the first-day average here was 205K), and it pays it on every remaining step, so cost per step climbs the longer a session runs.
 - **Quality drops in long contexts.** Old tool output, abandoned approaches and stale file reads compete with the current task. The agent contradicts earlier decisions or re-reads what it already knew. A fresh context with a clean SP is sharper.
