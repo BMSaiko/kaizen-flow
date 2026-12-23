@@ -10,7 +10,7 @@ effort: low
 
 O binário decide o passo seguinte; não o deduzir de memória.
 
-1. `kf next <SP>` (sem argumento: o SP do ramo atual ou o próximo em TODO). Dá `cmd`, a fase e o porquê; `--json` para ler por programa.
+1. `kf next <SP>` (sem argumento: o do ramo atual, o único em Doing ou o próximo em TODO). Dá `cmd`, a fase e o porquê; `--json` para ler por programa.
 2. Com `bloqueio`: resolver isso primeiro. Com EC, o próprio `cmd` repara ou mostra a causa.
 3. Se o porquê nomear uma skill (`dr`, `dp`, `da`, `auditar`, `kf-ship`), carregá-la e fazer o trabalho **antes** do `cmd` que fecha o passo.
 4. Correr o `cmd` tal e qual e voltar a 1, até «nada a fazer».

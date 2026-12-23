@@ -19,7 +19,8 @@ def test_dor_no_grill_bloqueia_e_skip_regista_assuncoes():
 def test_spike_documentado_e_ligado():
     ref = _ler("michi", "references", "michi-spike.md")
     assert "spike: incerto" in ref and "max_requests" in ref and "GO" in ref and "NO-GO" in ref
-    assert "michi-spike.md" in _ler("michi", "SKILL.md")
+    assert "michi-ciclo.md" in _ler("michi", "SKILL.md")
+    assert "michi-spike.md" in _ler("michi", "references", "michi-ciclo.md")
     assert "michi-spike.md" in _ler("grill-me", "SKILL.md")
 
 
