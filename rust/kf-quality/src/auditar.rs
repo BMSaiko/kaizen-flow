@@ -1224,7 +1224,14 @@ fn parse_scan(args: &[String]) -> Result<Args, String> {
     )
 }
 
-pub fn proof_scope(args: &[String]) -> Option<(String, Result<String, String>)> {
+pub struct ProofScope {
+    pub repo: String,
+    pub sp: Option<String>,
+    pub base: Option<String>,
+    pub files: usize,
+}
+
+pub fn proof_scope(args: &[String]) -> Option<ProofScope> {
     if args.first().is_some_and(|a| {
         matches!(
             a.as_str(),
@@ -1241,13 +1248,13 @@ pub fn proof_scope(args: &[String]) -> Option<(String, Result<String, String>)> 
         Some("total") => Modo::Total,
         _ => Modo::Normal,
     };
-    let scope = ambito(&repo, mode, &base).and_then(|files| match files.len() {
-        0 => Err(format!(
-            "no files audited since {base}; use --base <main branch>"
-        )),
-        n => Ok(format!("no findings in {n} files since {base}")),
-    });
-    Some((repo, scope))
+    let files = ambito(&repo, mode, &base).ok()?.len();
+    Some(ProofScope {
+        repo,
+        sp: a.one("sp").filter(|s| !s.is_empty()).cloned(),
+        base: (mode != Modo::Total).then_some(base),
+        files,
+    })
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {

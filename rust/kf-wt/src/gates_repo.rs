@@ -79,7 +79,7 @@ fn without_date(slug: &str) -> &str {
     }
 }
 
-fn branch_matches(branch: &str, slug: &str) -> bool {
+pub fn branch_matches(branch: &str, slug: &str) -> bool {
     let name = without_date(branch.rsplit('/').next().unwrap_or(branch));
     let stem = without_date(slug);
     name == stem || (name.contains('-') && stem.ends_with(&format!("-{name}")))

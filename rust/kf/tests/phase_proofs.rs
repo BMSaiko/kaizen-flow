@@ -275,7 +275,14 @@ fn main_checkout_never_proves_the_gates_of_another_worktree() {
     let (rc, out) = fx.kf_in(&wt, None, &["gate", "--full"]);
     assert_eq!(rc, 0, "{out}");
     assert!(fx.journal(SLUG).contains("\"passo\": \"gates\""), "{out}");
-    fx.fake_gh(MERGED);
+    fx.fake_gh("{\"state\":\"MERGED\",\"statusCheckRollup\":[],\"headRefName\":\"fix/unrelated\"}");
+    let (rc, out) = fx.kf(&["pr-fechar", "6"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("phase not recorded"), "{out}");
+    assert!(!fx.journal(SLUG).contains("PR 6"), "{out}");
+    fx.fake_gh(
+        "{\"state\":\"MERGED\",\"statusCheckRollup\":[],\"headRefName\":\"agent/proj-proofs\"}",
+    );
     let (rc, out) = fx.kf(&["pr-fechar", "7"]);
     assert_eq!(rc, 0, "{out}");
     assert!(fx.journal(SLUG).contains("PR 7 merged"), "{out}");
@@ -378,5 +385,80 @@ fn pending_ci_is_not_recorded() {
     );
     let (rc, out) = fx.kf(&["ci-watch", "7", "--once"]);
     assert_eq!(rc, 0, "{out}");
+    assert_eq!(fx.journal(SLUG), "");
+}
+
+#[test]
+fn audit_goes_to_the_requested_sp_only() {
+    let fx = Fx::new("true");
+    let sp = fx.sp(SLUG);
+    let gated = |text: &str| text.replacen("\nslug:", "\ngates:\n  - cmd: cargo test\nslug:", 1);
+    let text = fs::read_to_string(&sp).unwrap();
+    fs::write(&sp, gated(&text)).unwrap();
+    fx.sp(OTHER);
+    fs::write(fx.repo().join("note.txt"), "plain\n").unwrap();
+    let (rc, out) = fx.kf(&["auditar", "--sp", sp.to_str().unwrap()]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(fx.journal(SLUG).contains("auditar"), "{out}");
+    assert_eq!(fx.journal(OTHER), "");
+    let todo = fx.dir.path().join("third.md");
+    fs::write(
+        &todo,
+        gated(&text)
+            .replace("status: Doing", "status: TODO")
+            .replace(SLUG, "proj-third-2026-12-23"),
+    )
+    .unwrap();
+    let before = fx.journal(SLUG);
+    let (rc, out) = fx.kf(&["auditar", "--sp", todo.to_str().unwrap()]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("phase not recorded"), "{out}");
+    assert_eq!(fx.journal(SLUG), before);
+    assert_eq!(fx.journal("proj-third-2026-12-23"), "");
+}
+
+#[test]
+fn audit_that_skips_branch_commits_is_not_recorded() {
+    let fx = Fx::new("true");
+    fx.sp(SLUG);
+    git(&fx.repo(), &["checkout", "-q", "-b", "work"]);
+    fs::write(fx.repo().join("note.txt"), "plain\n").unwrap();
+    git(&fx.repo(), &["add", "note.txt"]);
+    git(&fx.repo(), &["commit", "-q", "-m", "note"]);
+    fs::write(fx.repo().join("junk.txt"), "plain\n").unwrap();
+    let (rc, out) = fx.kf(&["auditar"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(out.contains("use --base origin/main"), "{out}");
+    assert_eq!(fx.journal(SLUG), "");
+    let (rc, out) = fx.kf(&["auditar", "--modo", "total"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(
+        fx.journal(SLUG).contains("files in the whole repository"),
+        "{out}"
+    );
+}
+
+#[test]
+fn done_needs_an_sp_in_doing() {
+    let fx = Fx::new("true");
+    let (rc, out) = fx.done("ghost", "dr", "x");
+    assert_eq!(rc, 1, "{out}");
+    assert!(out.contains("not in Doing"), "{out}");
+    let args = ["sp-journal", "done", "--fase", "dr", "--evidencia", "x"];
+    let (rc, out) = fx.kf_in(&fx.repo(), Some("ghost"), &args);
+    assert_eq!(rc, 1, "{out}");
+    let sp = fx.sp(SLUG);
+    let done = fx.dir.path().join("sps/proj/Done");
+    fs::create_dir_all(&done).unwrap();
+    let text = fs::read_to_string(&sp).unwrap();
+    fs::write(
+        done.join(format!("{SLUG}.md")),
+        text.replace("status: Doing", "status: Done"),
+    )
+    .unwrap();
+    fs::remove_file(&sp).unwrap();
+    let (rc, out) = fx.done(SLUG, "dr", "x");
+    assert_eq!(rc, 1, "{out}");
+    assert_eq!(fx.journal("ghost"), "");
     assert_eq!(fx.journal(SLUG), "");
 }

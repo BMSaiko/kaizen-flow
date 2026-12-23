@@ -74,6 +74,58 @@ fn doing_sp_of(here: &Path, sp: Option<&str>, origin: Origin) -> Result<String, 
     }
 }
 
+pub fn sp_on_branch(root: &Path, branch: &str) -> Result<String, String> {
+    let here = toplevel(root).ok_or("not a git repository")?;
+    let home = main_of(&here);
+    let name = branch.strip_prefix("agent/").unwrap_or(branch);
+    let key = format!("sbwt.{name}.slug");
+    let owner = crate::sp_report::git_line(&here, &["config", "--get", &key]);
+    let mut found: Vec<String> = crate::sp_find::collect_with_central(&here)
+        .into_iter()
+        .filter(|s| s.status == "Doing")
+        .filter(|s| kf_wt::gates_repo::branch_matches(branch, &s.slug) || s.slug == owner)
+        .filter(|s| kf_wt::gates_repo::repo_of_sp(&s.path).is_some_and(|p| main_of(&p) == home))
+        .map(|s| s.slug)
+        .collect();
+    found.sort();
+    found.dedup();
+    match found.as_slice() {
+        [slug] => Ok(slug.clone()),
+        _ => Err(format!(
+            "branch {branch} does not identify one SP in Doing; use --sp <slug>"
+        )),
+    }
+}
+
+pub fn covers_branch(root: &Path, base: &str) -> Result<(), String> {
+    let here = toplevel(root).ok_or("not a git repository")?;
+    let config = kf_config::ler(&here);
+    let main = config
+        .get("desenvolvimento")
+        .and_then(|d| d.get("ramo_principal"))
+        .and_then(|b| b.as_str())
+        .filter(|b| !b.is_empty())
+        .unwrap_or("main");
+    let remote = format!("origin/{main}");
+    let fork = |other: &str| {
+        crate::sp_report::git_out(&here, &["merge-base", other, "HEAD"])
+            .map(|s| s.trim().to_string())
+    };
+    let covered = match (fork(base), fork(&remote)) {
+        (Some(b), Some(m)) => {
+            crate::sp_report::git_out(&here, &["merge-base", "--is-ancestor", &b, &m]).is_some()
+        }
+        _ => false,
+    };
+    if covered {
+        Ok(())
+    } else {
+        Err(format!(
+            "base {base} leaves out commits of this branch; use --base {remote}"
+        ))
+    }
+}
+
 pub fn not_recorded(command: &str, reason: &str) -> String {
     format!("warning: phase not recorded ({command}): {reason}\n")
 }
@@ -132,6 +184,12 @@ pub(crate) fn done(root: &Path, slug: &str, phase: &str, evidence: &str) -> Resu
     };
     if evidence.trim().is_empty() {
         return Err("--evidencia must not be empty".to_string());
+    }
+    if !crate::sp_find::collect_with_central(root)
+        .iter()
+        .any(|s| s.slug == slug && s.status == "Doing")
+    {
+        return Err(format!("phase not recorded: SP {slug} is not in Doing"));
     }
     crate::sp_journal::evidence_step(
         &toplevel(root).unwrap_or_else(|| root.to_path_buf()),

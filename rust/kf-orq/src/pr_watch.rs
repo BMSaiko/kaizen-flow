@@ -43,6 +43,21 @@ pub(crate) fn pr_ref(valor: &str) -> Result<String, String> {
     }
 }
 
+pub fn head_branch(pr: &str, repo: &str) -> Option<String> {
+    let s = proc::run(
+        &["gh", "pr", "view", pr, "--json", "headRefName"],
+        Some(repo),
+        Duration::from_secs(60),
+    )
+    .ok()
+    .filter(|s| s.rc == 0)?;
+    let v: Value = serde_json::from_str(&s.stdout).ok()?;
+    v["headRefName"]
+        .as_str()
+        .filter(|b| !b.is_empty())
+        .map(String::from)
+}
+
 pub(crate) fn fetch(pr: &str, repo: Option<&str>) -> Result<Value, GhError> {
     let s = proc::run(
         &["gh", "pr", "view", pr, "--json", CAMPOS],

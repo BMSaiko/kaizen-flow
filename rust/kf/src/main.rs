@@ -559,21 +559,7 @@ fn main() -> ExitCode {
             print!("{out}");
             eprint!("{err}");
             if rc == 0 {
-                if let Some((repo, scope)) = kf_quality::auditar::proof_scope(&args[1..]) {
-                    let command = "kf auditar";
-                    let note = match scope {
-                        Ok(reference) => phase_proof::record(
-                            Path::new(&repo),
-                            None,
-                            Origin::Checkout,
-                            ("verificar", "auditar"),
-                            command,
-                            &reference,
-                        ),
-                        Err(reason) => phase_proof::not_recorded(command, &reason),
-                    };
-                    eprint!("{note}");
-                }
+                eprint!("{}", audit_note(&args[1..]));
             }
             ExitCode::from(rc as u8)
         }
@@ -671,23 +657,14 @@ fn main() -> ExitCode {
             let (out, err, rc) = kf_orq::pr_close::run(&args[1..]);
             let sp = flag_value(&args, "--sp");
             let pr = closed_pr(&args[1..]).filter(|_| rc == 0);
-            if let (Some(sp), Some(pr)) = (sp, pr.as_ref()) {
-                kf_vault::cmd::sp_loop::note_merged_default(sp, pr);
+            if let (Some(sp), Some(pr)) = (sp, pr) {
+                kf_vault::cmd::sp_loop::note_merged_default(sp, pr_number(pr));
             }
             print!("{out}");
             eprint!("{err}");
             if let Some(pr) = pr {
-                eprint!(
-                    "{}",
-                    phase_proof::record(
-                        Path::new(flag_value(&args, "--repo").unwrap_or(".")),
-                        sp,
-                        Origin::Repository,
-                        ("ship", "pr"),
-                        "kf pr-fechar",
-                        &format!("PR {pr} merged"),
-                    )
-                );
+                let repo = flag_value(&args, "--repo").unwrap_or(".");
+                eprint!("{}", merge_note(repo, sp, pr));
             }
             ExitCode::from(rc as u8)
         }
@@ -773,16 +750,74 @@ fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
         .map(String::as_str)
 }
 
-fn closed_pr(args: &[String]) -> Option<String> {
+fn closed_pr(args: &[String]) -> Option<&str> {
     let mut rest = args.iter();
     while let Some(a) = rest.next() {
-        if a.starts_with("--") {
-            rest.next();
-        } else {
-            return a.trim_end_matches('/').rsplit('/').next().map(String::from);
+        if !a.starts_with("--") {
+            return Some(a);
         }
+        rest.next();
     }
     None
+}
+
+fn pr_number(pr: &str) -> &str {
+    pr.trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+}
+
+fn merge_note(repo: &str, sp: Option<&str>, pr: &str) -> String {
+    let command = "kf pr-fechar";
+    let root = Path::new(repo);
+    let slug = match sp {
+        Some(s) => Ok(s.to_string()),
+        None => kf_orq::pr_watch::head_branch(pr, repo)
+            .ok_or_else(|| "PR branch unknown; use --sp <slug>".to_string())
+            .and_then(|b| phase_proof::sp_on_branch(root, &b)),
+    };
+    match slug {
+        Ok(slug) => phase_proof::record(
+            root,
+            Some(&slug),
+            Origin::Repository,
+            ("ship", "pr"),
+            command,
+            &format!("PR {} merged", pr_number(pr)),
+        ),
+        Err(e) => phase_proof::not_recorded(command, &e),
+    }
+}
+
+fn audit_note(args: &[String]) -> String {
+    let command = "kf auditar";
+    let Some(scope) = kf_quality::auditar::proof_scope(args) else {
+        return String::new();
+    };
+    let root = Path::new(&scope.repo);
+    if let Some(Err(e)) = scope
+        .base
+        .as_deref()
+        .map(|b| phase_proof::covers_branch(root, b))
+    {
+        return phase_proof::not_recorded(command, &e);
+    }
+    if scope.files == 0 {
+        return phase_proof::not_recorded(command, "no files audited");
+    }
+    let range = scope.base.map_or_else(
+        || "in the whole repository".to_string(),
+        |b| format!("since {b}"),
+    );
+    phase_proof::record(
+        root,
+        scope.sp.as_deref(),
+        Origin::Checkout,
+        ("verificar", "auditar"),
+        command,
+        &format!("no findings in {} files {range}", scope.files),
+    )
 }
 
 #[cfg(test)]
