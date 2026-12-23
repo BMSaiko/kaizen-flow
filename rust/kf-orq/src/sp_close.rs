@@ -419,6 +419,17 @@ pub(crate) fn pending_links(core: &Path, vault: &Path) -> Vec<(String, &'static 
     kf_link::estado(core, vault)
 }
 
+fn same_repo(a: &Path, b: &Path) -> bool {
+    let common = |dir: &Path| {
+        let text = git_text(
+            dir,
+            &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        )?;
+        std::fs::canonicalize(text).ok()
+    };
+    matches!((common(a), common(b)), (Some(x), Some(y)) if x == y)
+}
+
 pub fn out_of_sync(commit_dir: &Path, all: bool) -> String {
     let (pkg, core) = source_dirs();
     if !core.join("scripts").is_dir() {
@@ -436,6 +447,9 @@ pub fn out_of_sync(commit_dir: &Path, all: bool) -> String {
                 pkg.display()
             );
         }
+    }
+    if same_repo(commit_dir, &pkg) {
+        return String::new();
     }
     let vault = git_text(commit_dir, &["rev-parse", "--show-toplevel"])
         .map(PathBuf::from)

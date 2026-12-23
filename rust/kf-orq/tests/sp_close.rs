@@ -506,6 +506,66 @@ fn sync_blocks_on_dirty_clone() {
     assert!(msg.contains("clone kaizen-flow sujo"), "{msg}");
 }
 
+fn kaizen_clone(d: &Path) -> PathBuf {
+    let pkg = d.join("pkg");
+    std::fs::create_dir_all(pkg.join("core/scripts")).unwrap();
+    std::fs::write(pkg.join("core/scripts/tool.sh"), "echo ok\n").unwrap();
+    git(&pkg, &["init", "-q"]);
+    git(&pkg, &["add", "."]);
+    git(
+        &pkg,
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "init",
+        ],
+    );
+    pkg
+}
+
+fn sync_from(pkg: &Path, commit_dir: &Path) -> String {
+    std::env::set_var("KAIZEN_SOURCE", pkg);
+    let msg = out_of_sync(commit_dir, true);
+    std::env::remove_var("KAIZEN_SOURCE");
+    msg
+}
+
+#[test]
+fn sync_does_not_take_the_clone_or_its_worktree_for_a_vault() {
+    let _guard = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("sync-self");
+    let pkg = kaizen_clone(&d);
+    let wt = d.join("wt");
+    git(
+        &pkg,
+        &["worktree", "add", "-q", wt.to_str().unwrap(), "-b", "feat"],
+    );
+    assert_eq!(sync_from(&pkg, &pkg), "");
+    assert_eq!(sync_from(&pkg, &pkg.join("core")), "");
+    assert_eq!(sync_from(&pkg, &wt), "");
+    assert_eq!(sync_from(&wt, &pkg), "");
+    std::fs::write(pkg.join("dirty.txt"), "x").unwrap();
+    let msg = sync_from(&pkg, &wt);
+    assert!(msg.contains("clone kaizen-flow sujo"), "{msg}");
+}
+
+#[test]
+fn sync_still_blocks_a_vault_with_pending_links() {
+    let _guard = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("sync-pending");
+    let pkg = kaizen_clone(&d);
+    let vault = d.join("vault");
+    std::fs::create_dir_all(&vault).unwrap();
+    git(&vault, &["init", "-q"]);
+    let msg = sync_from(&pkg, &vault);
+    assert!(msg.contains("por ligar"), "{msg}");
+    assert!(msg.contains("tool.sh"), "{msg}");
+}
+
 fn code_root_env(value: &Path) {
     std::env::set_var("SB_CODE_ROOT", value);
 }

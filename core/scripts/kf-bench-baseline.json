@@ -5,17 +5,17 @@
     "min_ms": 0.6545610000000001
   },
   {
-    "command": "/home/bms/Documents/code/kaizenflow-optimizar/rust/target/release/kf version",
+    "command": "kf version",
     "median_ms": 1.8074230000000002,
     "min_ms": 1.17131
   },
   {
-    "command": "/home/bms/Documents/code/kaizenflow-optimizar/rust/target/release/kf help",
+    "command": "kf help",
     "median_ms": 2.3980190000000006,
     "min_ms": 1.447322
   },
   {
-    "command": "/home/bms/Documents/code/kaizenflow-optimizar/rust/target/release/kf sp-list",
+    "command": "kf sp-list",
     "median_ms": 28.4323065,
     "min_ms": 24.301531
   }
