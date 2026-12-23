@@ -4,6 +4,20 @@ use std::io::Read;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+#[derive(Debug, PartialEq)]
+pub enum RunError {
+    Failed(String),
+    Timeout(String),
+}
+
+impl RunError {
+    fn into_text(self) -> String {
+        match self {
+            RunError::Failed(e) | RunError::Timeout(e) => e,
+        }
+    }
+}
+
 pub struct Saida {
     pub rc: i32,
     pub stdout: String,
@@ -35,7 +49,30 @@ pub(crate) fn run_full(
     input: Option<&str>,
     timeout: Duration,
 ) -> Result<Saida, String> {
-    let (prog, resto) = argv.split_first().ok_or("argv vazio")?;
+    execute(argv, cwd, env, env_remove, input, timeout).map_err(RunError::into_text)
+}
+
+pub fn run_with_input(
+    argv: &[&str],
+    cwd: Option<&str>,
+    input: &str,
+    timeout: Duration,
+) -> Result<Saida, RunError> {
+    execute(argv, cwd, &[], &[], Some(input), timeout)
+}
+
+fn execute(
+    argv: &[&str],
+    cwd: Option<&str>,
+    env: &[(String, String)],
+    env_remove: &[&str],
+    input: Option<&str>,
+    timeout: Duration,
+) -> Result<Saida, RunError> {
+    let failed = RunError::Failed;
+    let (prog, resto) = argv
+        .split_first()
+        .ok_or_else(|| failed("argv vazio".into()))?;
     let mut cmd = Command::new(prog);
     cmd.args(resto)
         .stdout(Stdio::piped())
@@ -54,7 +91,7 @@ pub(crate) fn run_full(
     if let Some(c) = cwd {
         cmd.current_dir(c);
     }
-    let mut filho = cmd.spawn().map_err(|e| format!("{prog}: {e}"))?;
+    let mut filho = cmd.spawn().map_err(|e| failed(format!("{prog}: {e}")))?;
     if let (Some(texto), Some(mut si)) = (input, filho.stdin.take()) {
         let texto = texto.to_string();
         std::thread::spawn(move || {
@@ -62,8 +99,14 @@ pub(crate) fn run_full(
             let _ = si.write_all(texto.as_bytes());
         });
     }
-    let mut so = filho.stdout.take().ok_or("sem stdout")?;
-    let mut se = filho.stderr.take().ok_or("sem stderr")?;
+    let mut so = filho
+        .stdout
+        .take()
+        .ok_or_else(|| failed("sem stdout".into()))?;
+    let mut se = filho
+        .stderr
+        .take()
+        .ok_or_else(|| failed("sem stderr".into()))?;
     let t_so = std::thread::spawn(move || {
         let mut b = Vec::new();
         let _ = so.read_to_end(&mut b);
@@ -82,11 +125,14 @@ pub(crate) fn run_full(
                 if inicio.elapsed() >= timeout {
                     let _ = filho.kill();
                     let _ = filho.wait();
-                    return Err(format!("{prog}: timeout de {}s", timeout.as_secs()));
+                    return Err(RunError::Timeout(format!(
+                        "{prog}: timeout de {}s",
+                        timeout.as_secs()
+                    )));
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
-            Err(e) => return Err(format!("{prog}: {e}")),
+            Err(e) => return Err(failed(format!("{prog}: {e}"))),
         }
     };
     let so = t_so.join().unwrap_or_default();
@@ -136,6 +182,17 @@ mod tests {
         )
         .unwrap();
         assert_eq!(s.stdout, "v1-dentro");
+    }
+
+    #[test]
+    fn timeout_is_told_apart_from_a_failed_start() {
+        let slow = run_with_input(&["sleep", "5"], None, "", Duration::from_millis(100));
+        assert!(matches!(slow, Err(RunError::Timeout(_))));
+        let missing = run_with_input(&["kf-nao-existe-xyz"], None, "", Duration::from_secs(1));
+        assert!(matches!(missing, Err(RunError::Failed(_))));
+        let echo = run_with_input(&["cat"], None, "dentro", Duration::from_secs(5))
+            .unwrap_or_else(|_| panic!());
+        assert_eq!((echo.rc, echo.stdout.as_str()), (0, "dentro"));
     }
 
     #[test]

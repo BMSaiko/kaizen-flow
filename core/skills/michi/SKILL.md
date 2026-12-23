@@ -18,7 +18,7 @@ effort: low
 | entender | `/dr` e `/grill-me` | media, grande | decisões alinhadas; SP de 8 secções já as traz: saltar com motivo |
 | plano | `/dp` | grande | plano com `## Cortes`; sign-off do BMS (em auto, sem pergunta) |
 | fazer | `/da` | todas | testes do passo verdes |
-| verificar | `kf sp-gates` → `/auditar` (review independente, `kf sp-revisor`) | todas; review só em media e grande | gates rc 0; review APROVADO, ESCALAR após 3 iterações |
+| verificar | `kf sp-gates` → `/auditar` (review independente, `kf sp-revisor` em background) | todas; review só em media e grande | gates rc 0; review APROVADO, ESCALAR após 3 iterações |
 | ship | docs (`michi-docs.md`) → `/kf-ship` → `/report` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
 
 - **Escalão:** `escalao: pequena|media|grande` no frontmatter, gravado por `kf sp-new` (com `--ficheiros` e `--horas`) ou `kf sp-escalao --project P --slug S --ficheiros N --horas H`. Só sobe; subir a meio acrescenta fases. Sem campo: `michi_modelo: simples` = pequena, resto = grande.

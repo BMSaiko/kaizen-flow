@@ -1,10 +1,19 @@
 {
  "cmd": [
   "claude",
+  "-p",
   "--model",
-  "claude-fable-5-2",
+  "claude-opus-5-6",
   "--effort",
-  "low",
+  "medium",
+  "--session-id",
+  "ID",
+  "--restricted",
+  "--strict-mcp-config",
+  "--tools",
+  "Read,Grep,Glob,Bash",
+  "--permission-prompts",
+  "none",
   "--allowedTools",
   "Read",
   "Grep",
@@ -13,11 +22,7 @@
   "Bash(git log:*)",
   "Bash(git show:*)",
   "Bash(git status:*)",
-  "Bash(kf sp-autor:*)",
-  "Bash(kf sp-estado:*)",
-  "Edit(/nonexistent-golden/ach.md)",
   "--disallowedTools",
-  "NotebookEdit"
- ],
- "aviso": null
+  "Bash(git * --output*)"
+ ]
 }

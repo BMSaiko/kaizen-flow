@@ -1,5 +1,6 @@
 # Review independente de proj-algo-2026-11-11
 
+És o revisor. Lê o diff com `git diff main...HEAD` e o código à volta com Read, Grep e Glob.
 Só lês: nunca corrijas, não faças commit, não edites nada. As correções são do executor.
 Critérios: bloqueante = bug, regressão, falha de segurança ou teste em falta; menor = estilo e nomes.
 
@@ -24,5 +25,8 @@ Rever só: a.py, b.py
 - [ ] responsivo em largura estreita
 - [ ] prova visual anexada
 
-## Formato dos achados (uma linha cada; ficheiro vazio = sem achados)
+## Resposta
+Texto simples, sem listas nem blocos de código. Um achado por linha, a começar por `[`, neste formato:
 [bloqueante|menor] ficheiro:linha descrição | verificar: como confirmar a correção
+A última linha é sempre o veredicto, com as contagens exatas dos achados (0 e 0 se não houver nenhum):
+VEREDICTO: <N> bloqueantes, <M> menores
