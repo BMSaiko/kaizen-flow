@@ -1,13 +1,12 @@
 use std::cell::RefCell;
-use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use kf_orq::pane_backend::{Backend, Result as BResult};
-use kf_sp::panel_state as pe;
-use kf_vault::cmd::handoff_pane::{HandoffError, Io, Res};
+use kf_orq::proc::{RunError, Saida};
 use kf_vault::cmd::sp_revisor as sr;
 
-const SCRIPTS: &str = "/v/scripts";
+const FINDING: &str = "[bloqueante] a.py:3 limite trocado | verificar: teste do último índice";
+const MINOR: &str = "[menor] a.py:9 nome vago | verificar: ler";
 
 fn fx(name: &str) -> String {
     let p = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -16,12 +15,12 @@ fn fx(name: &str) -> String {
     std::fs::read_to_string(p).unwrap()
 }
 
-fn golden(name: &str) -> String {
-    fx(name).replace("<SCRIPTS>", SCRIPTS)
+fn stat(_: &str, _: &str) -> Result<String, String> {
+    Ok(" a.py | 2 +-\n 1 file changed".into())
 }
 
-fn stat(_: &str, _: &str) -> std::result::Result<String, String> {
-    Ok(" a.py | 2 +-\n 1 file changed".into())
+fn failing_stat(_: &str, _: &str) -> Result<String, String> {
+    Err("git diff HEAD...HEAD falhou".into())
 }
 
 struct Env {
@@ -35,820 +34,367 @@ impl Env {
         std::fs::write(dir.path().join("modelos.json"), fx("modelos.json")).unwrap();
         Env { dir }
     }
+    fn path(&self, name: &str) -> String {
+        self.dir.path().join(name).to_string_lossy().into_owned()
+    }
     fn sp(&self) -> PathBuf {
         self.dir.path().join("proj-algo-2026-11-11.md")
     }
     fn models(&self) -> PathBuf {
         self.dir.path().join("modelos.json")
     }
-    fn root(&self) -> PathBuf {
-        self.dir.path().join("estado")
+    fn set_role(&self, role: &str) {
+        let text = format!(r#"{{"papeis":{{"revisor":{role}}}}}"#);
+        std::fs::write(self.models(), text).unwrap();
     }
 }
 
-#[derive(Default)]
-struct Fake {
-    opened: RefCell<Vec<(Vec<String>, String)>>,
-    titles: RefCell<BTreeMap<String, String>>,
-    sent: RefCell<Vec<String>>,
-    send_ok: bool,
-    named: &'static str,
-    state_err: bool,
-    alive: bool,
+struct Call {
+    argv: Vec<String>,
+    input: String,
+    cwd: String,
+    timeout: Duration,
 }
 
-impl Backend for Fake {
-    fn name(&self) -> &'static str {
-        if self.named.is_empty() {
-            "fake"
-        } else {
-            self.named
-        }
-    }
-    fn open(&self, cmd: &[String], cwd: &str, _: Option<&str>) -> BResult<String> {
-        self.opened
-            .borrow_mut()
-            .push((cmd.to_vec(), cwd.to_string()));
-        Ok("p1".into())
-    }
-    fn list(&self) -> BResult<BTreeMap<String, Option<String>>> {
-        Ok(BTreeMap::new())
-    }
-    fn close(&self, _: &str) -> BResult<bool> {
-        Ok(true)
-    }
-    fn screen(&self, _: &str) -> String {
-        String::new()
-    }
-    fn send(&self, _: &str, text: &str) -> BResult<bool> {
-        self.sent.borrow_mut().push(text.to_string());
-        Ok(self.send_ok)
-    }
-    fn state(&self, id: &str) -> BResult<&'static str> {
-        if self.state_err {
-            Err(kf_orq::pane_backend::BackendError(
-                "backend instável".into(),
-            ))
-        } else if self.alive {
-            Ok("alive")
-        } else {
-            Ok(if self.list()?.contains_key(id) {
-                "alive"
-            } else {
-                "dead"
-            })
-        }
-    }
-    fn title(&self, id: &str, text: &str) -> BResult<bool> {
-        self.titles.borrow_mut().insert(id.into(), text.into());
-        Ok(true)
+struct Outcome {
+    rc: i32,
+    out: String,
+    err: String,
+    calls: Vec<Call>,
+}
+
+type Reply = Result<(i32, &'static str, &'static str), RunError>;
+
+fn cli_with(
+    e: &Env,
+    args: &[&str],
+    reply: Reply,
+    stat: &dyn Fn(&str, &str) -> Result<String, String>,
+) -> Outcome {
+    let calls = RefCell::new(vec![]);
+    let reply = RefCell::new(Some(reply));
+    let run = |argv: &[String], input: &str, cwd: &str, timeout: Duration| {
+        calls.borrow_mut().push(Call {
+            argv: argv.to_vec(),
+            input: input.into(),
+            cwd: cwd.into(),
+            timeout,
+        });
+        let (rc, stdout, stderr) = reply.borrow_mut().take().expect("one launch only")?;
+        Ok(Saida {
+            rc,
+            stdout: stdout.into(),
+            stderr: stderr.into(),
+        })
+    };
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat,
+        run: &run,
+    };
+    let argv: Vec<String> = args.iter().map(|s| s.to_string()).collect();
+    let (mut out, mut err) = (String::new(), String::new());
+    let rc = sr::execute(&argv, &ctx, &mut out, &mut err);
+    Outcome {
+        rc,
+        out,
+        err,
+        calls: calls.into_inner(),
     }
 }
 
-struct NoIo;
-impl Io for NoIo {
-    fn run(&mut self, _: &[String], _: &[(String, String)]) -> Res<String> {
-        Ok(String::new())
+fn cli(e: &Env, args: &[&str], reply: Reply) -> Outcome {
+    cli_with(e, args, reply, &stat)
+}
+
+fn review(e: &Env, reply: Reply) -> Outcome {
+    let (sp, ach, cwd) = (
+        e.path("proj-algo-2026-11-11.md"),
+        e.path("a.md"),
+        e.path(""),
+    );
+    cli(e, &["--sp", &sp, "--achados", &ach, "--cwd", &cwd], reply)
+}
+
+fn session_of(o: &Outcome) -> String {
+    let argv = &o.calls[0].argv;
+    let at = argv.iter().position(|x| x == "--session-id").unwrap();
+    argv[at + 1].clone()
+}
+
+fn review_fails(reply: Reply, rc: i32, reason: &str) -> Outcome {
+    let e = Env::new();
+    let ach = e.path("a.md");
+    std::fs::write(&ach, format!("{FINDING}\n")).unwrap();
+    let o = review(&e, reply);
+    assert_eq!(o.rc, rc, "{}{}", o.out, o.err);
+    assert!(o.err.contains(reason), "{}", o.err);
+    assert!(!Path::new(&ach).exists(), "{reason}");
+    let left: Vec<_> = std::fs::read_dir(e.dir.path())
+        .unwrap()
+        .map(|f| f.unwrap().file_name())
+        .collect();
+    assert_eq!(left.len(), 2, "{left:?}");
+    o
+}
+
+#[test]
+fn repo_config_pins_the_reviewer() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core/.claude/modelos.json");
+    let data: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let role = &data["papeis"]["revisor"];
+    assert_eq!(role["model"], "claude-opus-5-6");
+    assert_eq!(role["effort"], "medium");
+    assert!(role.get("fallback").is_none());
+    assert!(sr::check_config(&path).is_ok());
+}
+
+#[test]
+fn golden_command() {
+    let e = Env::new();
+    let cmd = sr::command(&e.models(), "ID").unwrap();
+    let want: serde_json::Value = serde_json::from_str(&fx("comando.json")).unwrap();
+    assert_eq!(serde_json::json!(cmd), want["cmd"]);
+}
+
+#[test]
+fn command_is_read_only_and_pinned() {
+    let e = Env::new();
+    let cmd = sr::command(&e.models(), "ID").unwrap();
+    let text = cmd.join(" ");
+    assert!(text.contains("--model claude-opus-5-6"));
+    assert!(text.contains("--effort medium"));
+    for banned in ["--fallback-model", "--bare", "Edit", "Write", "kf sp-"] {
+        assert!(!text.contains(banned), "{banned}");
     }
-    fn sleep(&mut self, _: f64) {}
+    assert!(!cmd.iter().any(|x| x == "Bash"));
+    let denied = cmd.iter().position(|x| x == "--disallowedTools").unwrap();
+    assert_eq!(cmd[denied + 1], "Bash(git * --output*)");
 }
 
-struct FlakyIo {
-    reads: RefCell<VecDeque<Result<String, String>>>,
-}
-
-impl FlakyIo {
-    fn new(reads: Vec<Result<String, String>>) -> FlakyIo {
-        FlakyIo {
-            reads: RefCell::new(reads.into()),
-        }
+#[test]
+fn wrong_config_is_refused_before_any_launch() {
+    for (role, found, expected) in [
+        (
+            r#"{"model":"claude-fable-5-2","effort":"medium"}"#,
+            "claude-fable-5-2",
+            "claude-opus-5-6",
+        ),
+        (
+            r#"{"model":"claude-opus-5-6","effort":"low"}"#,
+            "'low'",
+            "'medium'",
+        ),
+        (r#"{"model":"claude-opus-5-6"}"#, "effort é ''", "'medium'"),
+        (
+            r#"{"model":"claude-opus-5-6","effort":"medium","fallback":["claude-fable-5-2"]}"#,
+            "claude-fable-5-2",
+            "sem fallback",
+        ),
+    ] {
+        let e = Env::new();
+        e.set_role(role);
+        std::fs::write(e.path("a.md"), "").unwrap();
+        let o = review(&e, Ok((0, "VEREDICTO: 0 bloqueantes, 0 menores", "")));
+        assert_eq!(o.rc, 2, "{role}");
+        assert!(o.calls.is_empty(), "{role}");
+        assert!(
+            o.err.contains(found) && o.err.contains(expected),
+            "{}",
+            o.err
+        );
+        assert!(!Path::new(&e.path("a.md")).exists(), "{role}");
     }
 }
 
-impl Io for FlakyIo {
-    fn run(&mut self, argv: &[String], _: &[(String, String)]) -> Res<String> {
-        if argv.get(2).map(String::as_str) != Some("read") {
-            return Ok(String::new());
-        }
-        match self.reads.borrow_mut().pop_front() {
-            Some(Ok(s)) => Ok(s),
-            Some(Err(e)) => Err(HandoffError(e)),
-            None => Err(HandoffError(
-                "herdr inacessível (herdr pane read p1, rc=1): abre a sessão nova à mão".into(),
+#[test]
+fn every_level_runs_headless_without_warnings() {
+    for level in ["complexo", "simples", "default"] {
+        let e = Env::new();
+        let text = fx("sp.md").replace("michi_modelo: default", &format!("michi_modelo: {level}"));
+        std::fs::write(e.sp(), text).unwrap();
+        let o = review(&e, Ok((0, "VEREDICTO: 0 bloqueantes, 0 menores", "")));
+        assert_eq!((o.rc, o.err.as_str()), (0, ""), "{level}");
+        assert_eq!(o.calls.len(), 1, "{level}");
+        assert!(o.calls[0].argv.join(" ").contains("claude-opus-5-6"));
+    }
+}
+
+#[test]
+fn success_saves_the_findings_and_reports_them() {
+    let e = Env::new();
+    let o = review(
+        &e,
+        Ok((
+            0,
+            "Li o diff.\n\n[bloqueante] a.py:3 limite trocado | verificar: teste do último índice\n[menor] a.py:9 nome vago | verificar: ler\n\nVEREDICTO: 1 bloqueantes, 1 menores\n",
+            "",
+        )),
+    );
+    assert_eq!(o.rc, 0, "{}", o.err);
+    let saved = std::fs::read_to_string(e.path("a.md")).unwrap();
+    assert_eq!(saved, format!("{FINDING}\n{MINOR}\n"));
+    assert!(o.out.contains(&session_of(&o)), "{}", o.out);
+    assert!(o.out.contains("1 bloqueantes, 1 menores"));
+    assert!(o.out.contains(&e.path("a.md")));
+    let call = &o.calls[0];
+    assert_eq!(call.cwd, e.path(""));
+    assert_eq!(call.timeout, Duration::from_secs(900));
+    assert!(call.input.contains("Fazer X."));
+}
+
+#[test]
+fn clean_review_leaves_an_empty_file_that_the_cycle_approves() {
+    let e = Env::new();
+    let o = review(&e, Ok((0, "VEREDICTO: 0 bloqueantes, 0 menores", "")));
+    assert_eq!(o.rc, 0, "{}", o.err);
+    assert_eq!(std::fs::read_to_string(e.path("a.md")).unwrap(), "");
+    let args = [
+        "ciclo",
+        &e.path("estado.json"),
+        "--achados",
+        &e.path("a.md"),
+    ]
+    .map(String::from);
+    let (out, err, rc) = kf_quality::auditar::run(&args);
+    assert_eq!(rc, 0, "{out}{err}");
+    assert!(out.contains("APROVADO"), "{out}");
+}
+
+#[test]
+fn sessions_are_valid_and_unique() {
+    let ids: Vec<String> = (0..2)
+        .map(|_| {
+            let o = review(
+                &Env::new(),
+                Ok((0, "VEREDICTO: 0 bloqueantes, 0 menores", "")),
+            );
+            session_of(&o)
+        })
+        .collect();
+    assert_ne!(ids[0], ids[1]);
+    for id in ids {
+        let sizes: Vec<usize> = id.split('-').map(str::len).collect();
+        assert_eq!(sizes, [8, 4, 4, 4, 12], "{id}");
+        assert!(id.chars().all(|c| c == '-' || c.is_ascii_hexdigit()));
+        assert_eq!(&id[14..15], "4", "{id}");
+        assert!("89ab".contains(&id[19..20]), "{id}");
+    }
+}
+
+#[test]
+fn missing_program_fails() {
+    let o = review_fails(
+        Err(RunError::Failed("claude: No such file".into())),
+        1,
+        "claude: No such file",
+    );
+    assert!(!o.out.contains("sessão"), "{}", o.out);
+}
+
+#[test]
+fn failures_after_the_start_keep_the_session_id() {
+    let cases: [(Reply, i32, &str); 7] = [
+        (Ok((1, "", "limite atingido")), 1, "limite atingido"),
+        (Ok((1, "erro de login", "")), 1, "erro de login"),
+        (Err(RunError::Timeout("x".into())), 3, "excedeu 900s"),
+        (Ok((0, " \n", "")), 1, "não escreveu nada"),
+        (Ok((0, "Está tudo bem.", "")), 1, "sem veredicto"),
+        (
+            Ok((0, "VEREDICTO: 1 bloqueantes, 0 menores", "")),
+            1,
+            "não bate",
+        ),
+        (
+            Ok((
+                0,
+                "[bloqueante]: a.py partido\nVEREDICTO: 0 bloqueantes, 0 menores",
+                "",
             )),
-        }
-    }
-    fn sleep(&mut self, _: f64) {}
-}
-
-fn review_with(
-    e: &Env,
-    b: &dyn Backend,
-    io: &mut dyn Io,
-    root: &Path,
-    only: &[String],
-) -> (kf_vault::cmd::pane_launch::Launched, Option<String>) {
-    let models = e.models();
-    let achados = e.dir.path().join("ach.md");
-    let sp = e.sp();
-    let cwd = e.dir.path().to_string_lossy().into_owned();
-    let a = sr::ReviewArgs {
-        sp: &sp,
-        base: "master",
-        achados: &achados,
-        cwd: &cwd,
-        kind: "codigo",
-        only,
-        models: &models,
-        root: Some(root),
-        stat: &stat,
-        origin: (None, None),
-    };
-    sr::launch(&a, b, io).unwrap()
-}
-
-fn review(
-    e: &Env,
-    b: &Fake,
-    root: &Path,
-    only: &[String],
-) -> (kf_vault::cmd::pane_launch::Launched, Option<String>) {
-    review_with(e, b, &mut NoIo, root, only)
-}
-
-fn fake_ok() -> Fake {
-    Fake {
-        send_ok: true,
-        ..Fake::default()
+            1,
+            "achado malformado",
+        ),
+    ];
+    for (reply, rc, reason) in cases {
+        let o = review_fails(reply, rc, reason);
+        assert!(o.out.contains(&session_of(&o)), "{reason}: {}", o.out);
     }
 }
 
 #[test]
-fn launch_herdr_tolerates_transient_read_failures() {
-    let e = Env::new();
-    let b = Fake {
-        named: "herdr",
-        send_ok: true,
-        alive: true,
-        ..Fake::default()
-    };
-    let mut io = FlakyIo::new(vec![
-        Err("herdr inacessível (herdr pane read p1, rc=1)".into()),
-        Err("herdr inacessível (herdr pane read p1, rc=1)".into()),
-        Ok("❯ ".into()),
-        Ok("❯ És o painel revisor de x".into()),
-        Ok("❯ ".into()),
-    ]);
-    let (res, _) = review_with(&e, &b, &mut io, &e.root(), &[]);
-    assert_eq!(res.state, "a-correr");
-    assert_eq!(b.opened.borrow().len(), 1);
-}
-
-#[test]
-fn launch_herdr_dead_pane_reports_closed_not_inaccessible() {
-    let e = Env::new();
-    let b = Fake {
-        named: "herdr",
-        ..Fake::default()
-    };
-    let mut io = FlakyIo::new(vec![]);
-    let (res, _) = review_with(&e, &b, &mut io, &e.root(), &[]);
-    assert_eq!(res.state, "falhou");
-    let msg = res.msg.unwrap_or_default();
-    assert!(msg.contains("fechou"), "{msg}");
-    assert!(!msg.contains("inacessível"), "{msg}");
-}
-
-#[test]
-fn launch_reclaims_slots_from_dead_panes() {
-    let e = Env::new();
-    let root = e.root();
-    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
-    for i in 0..pe::MAX_PARALLEL {
-        let s = format!("s{i}");
-        pe::register(
-            &q,
-            &s,
-            Some(&root),
-            None,
-            &vec![("pane".to_string(), Some(format!("dead{i}")))],
-        )
-        .unwrap();
-        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
-    }
-    let b = fake_ok();
-    let (res, _) = review(&e, &b, &root, &[]);
-    assert_eq!(res.state, "a-correr");
-    assert_eq!(b.opened.borrow().len(), 1);
-}
-
-#[test]
-fn launch_keeps_slots_when_backend_state_fails() {
-    let e = Env::new();
-    let root = e.root();
-    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
-    for i in 0..pe::MAX_PARALLEL {
-        let s = format!("s{i}");
-        pe::register(
-            &q,
-            &s,
-            Some(&root),
-            None,
-            &vec![("pane".to_string(), Some(format!("dead{i}")))],
-        )
-        .unwrap();
-        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
-    }
-    let b = Fake {
-        state_err: true,
-        send_ok: true,
-        ..Fake::default()
-    };
-    let (res, _) = review(&e, &b, &root, &[]);
-    assert_eq!(res.state, "pendente");
-    assert!(res.msg.unwrap_or_default().contains("sem vaga"));
-    assert!(b.opened.borrow().is_empty());
-}
-
-#[test]
-fn release_dead_panes_does_not_count_failed_transitions() {
-    let e = Env::new();
-    let root = e.root();
-    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
-    for i in 0..pe::MAX_PARALLEL {
-        let s = format!("s{i}");
-        pe::register(
-            &q,
-            &s,
-            Some(&root),
-            None,
-            &vec![("pane".to_string(), Some(format!("dead{i}")))],
-        )
-        .unwrap();
-        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
-    }
-    for i in 0..pe::MAX_PARALLEL {
-        let p = root.join(&q).join(format!("s{i}.json"));
-        let mut v: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
-        v.as_object_mut().unwrap().remove("slug");
-        std::fs::write(&p, serde_json::to_string(&v).unwrap()).unwrap();
-    }
-    let b = Fake::default();
-    assert_eq!(
-        kf_vault::cmd::pane_launch::release_dead_panes(&b, Some(&root)),
-        0
+fn a_failed_exit_never_counts_even_with_a_verdict() {
+    review_fails(
+        Ok((1, "VEREDICTO: 0 bloqueantes, 0 menores", "")),
+        1,
+        "rc 1",
     );
 }
 
 #[test]
-fn launch_does_not_reclaim_when_transition_fails() {
-    let e = Env::new();
-    let root = e.root();
-    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
-    for i in 0..pe::MAX_PARALLEL {
-        let s = format!("s{i}");
-        pe::register(
-            &q,
-            &s,
-            Some(&root),
-            None,
-            &vec![("pane".to_string(), Some(format!("dead{i}")))],
-        )
-        .unwrap();
-        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
+fn verdict_must_be_exact_and_last() {
+    for bad in [
+        "VEREDICTO: 0 bloqueantes, 0 menores\nMais uma nota.",
+        "VEREDICTO: 0 bloqueantes, 0 menores.",
+        "**VEREDICTO: 0 bloqueantes, 0 menores**",
+        "VEREDICTO: +0 bloqueantes, 0 menores",
+        "VEREDICTO: <N> bloqueantes, <M> menores",
+        "VEREDICTO:  bloqueantes, 0 menores",
+    ] {
+        assert!(sr::parse_review(bad).is_err(), "{bad}");
     }
-    for i in 0..pe::MAX_PARALLEL {
-        let p = root.join(&q).join(format!("s{i}.json"));
-        let mut v: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
-        v.as_object_mut().unwrap().remove("slug");
-        std::fs::write(&p, serde_json::to_string(&v).unwrap()).unwrap();
-    }
-    let b = fake_ok();
-    let (res, _) = review(&e, &b, &root, &[]);
-    assert_eq!(res.state, "pendente");
-    assert!(b.opened.borrow().is_empty());
-}
-
-struct SendRecorder {
-    calls: Vec<Vec<String>>,
-    reads: VecDeque<Result<String, String>>,
-}
-
-impl Io for SendRecorder {
-    fn run(&mut self, argv: &[String], _: &[(String, String)]) -> Res<String> {
-        self.calls.push(argv.to_vec());
-        if argv.iter().any(|a| a == "read") {
-            match self.reads.pop_front() {
-                Some(Ok(s)) => Ok(s),
-                Some(Err(e)) => Err(HandoffError(e)),
-                None => Err(HandoffError("read esgotado".into())),
-            }
-        } else {
-            Ok(String::new())
-        }
-    }
-    fn sleep(&mut self, _: f64) {}
+    let dashed = "- [bloqueante] a.py:1 x | verificar: y\nVEREDICTO: 1 bloqueantes, 0 menores";
+    assert!(sr::parse_review(dashed).is_err());
+    let ok = sr::parse_review("nota\n[outra] coisa\nVEREDICTO: 0 bloqueantes, 0 menores\n\n");
+    assert_eq!((ok.as_ref().unwrap().blocking, ok.unwrap().minor), (0, 0));
 }
 
 #[test]
-fn send_confirmed_read_failure_does_not_resend_text() {
-    let mut io = SendRecorder {
-        calls: vec![],
-        reads: vec![
-            Err("herdr inacessível (herdr pane read p1, rc=1)".into()),
-            Ok("❯ ola mundo".into()),
-            Ok("❯ ".into()),
-        ]
-        .into(),
-    };
-    kf_vault::cmd::handoff_pane::send_confirmed(
-        &mut io,
-        "herdr",
-        "p1",
-        "ola mundo",
-        &kf_vault::cmd::handoff_pane::Timing::default(),
-        false,
-    )
-    .unwrap();
-    let sends = io
-        .calls
-        .iter()
-        .filter(|c| c.get(2).map(String::as_str) == Some("send-text"))
-        .count();
-    assert_eq!(sends, 1);
-}
-
-#[test]
-fn send_confirmed_fails_when_read_failure_then_text_never_arrives() {
-    let mut io = SendRecorder {
-        calls: vec![],
-        reads: vec![
-            Err("herdr inacessível (herdr pane read p1, rc=1)".into()),
-            Ok("carregando".into()),
-            Ok("carregando".into()),
-        ]
-        .into(),
-    };
-    let e = kf_vault::cmd::handoff_pane::send_confirmed(
-        &mut io,
-        "herdr",
-        "p1",
-        "ola mundo",
-        &kf_vault::cmd::handoff_pane::Timing::default(),
-        false,
-    )
-    .unwrap_err();
-    assert!(e.0.contains("não chegou"));
-    let sends = io
-        .calls
-        .iter()
-        .filter(|c| c.get(2).map(String::as_str) == Some("send-text"))
-        .count();
-    assert_eq!(sends, 2);
-}
-
-struct SleepCountingIo {
-    sleeps: RefCell<usize>,
-}
-
-impl Io for SleepCountingIo {
-    fn run(&mut self, argv: &[String], _: &[(String, String)]) -> Res<String> {
-        if argv.iter().any(|a| a == "read") {
-            Ok("loading".into())
-        } else {
-            Ok(String::new())
-        }
+fn findings_need_a_line_and_a_check() {
+    for bad in [
+        "[bloqueante] a.py partido",
+        "[bloqueante] a.py:3 limite trocado",
+        "[bloqueante] limite trocado em a.py | verificar: y",
+        "[bloqueante] a.py:3 limite trocado | verificar:",
+        "[bloqueante] a.py:3 | verificar: y",
+    ] {
+        let text = format!("{bad}\nVEREDICTO: 1 bloqueantes, 0 menores");
+        let e = sr::parse_review(&text).unwrap_err();
+        assert!(e.contains("achado malformado"), "{bad}: {e}");
     }
-    fn sleep(&mut self, _: f64) {
-        *self.sleeps.borrow_mut() += 1;
+    for good in [FINDING, "[bloqueante] src/a.rs:3-9 x a | b | verificar: y"] {
+        let text = format!("{good}\nVEREDICTO: 1 bloqueantes, 0 menores");
+        assert_eq!(sr::parse_review(&text).unwrap().findings, [good]);
     }
 }
 
 #[test]
-fn wait_prompt_io_dead_exits_early_when_pane_dead() {
-    let mut io = SleepCountingIo {
-        sleeps: RefCell::new(0),
-    };
-    let e = kf_vault::cmd::handoff_spawn::wait_prompt_io_dead(&mut io, "herdr", "p1", &|| true)
-        .unwrap_err();
-    assert!(e.contains("fechou"));
-    assert!(*io.sleeps.borrow() <= 2);
-}
-
-#[test]
-fn send_prompt_reports_closed_pane_without_waiting_full_deadline() {
-    let b = Fake {
-        named: "herdr",
-        ..Fake::default()
-    };
-    let mut io = SleepCountingIo {
-        sleeps: RefCell::new(0),
-    };
-    let e =
-        kf_vault::cmd::pane_launch::send_prompt(&b, "p1", "/michi --auto x", &mut io).unwrap_err();
-    assert!(e.contains("fechou"));
-    assert!(*io.sleeps.borrow() <= 2);
-}
-
-struct AlwaysFailIo;
-
-impl Io for AlwaysFailIo {
-    fn run(&mut self, argv: &[String], _: &[(String, String)]) -> Res<String> {
-        if argv.iter().any(|a| a == "read") {
-            Err(HandoffError(
-                "herdr inacessível (herdr pane read p1, rc=1)".into(),
-            ))
-        } else {
-            Ok(String::new())
-        }
-    }
-    fn sleep(&mut self, _: f64) {}
-}
-
-#[test]
-fn wait_prompt_io_dead_reports_last_read_error() {
-    let mut io = AlwaysFailIo;
-    let e = kf_vault::cmd::handoff_spawn::wait_prompt_io_dead(&mut io, "herdr", "p1", &|| false)
-        .unwrap_err();
-    assert!(e.contains("não ficou pronto"));
-    assert!(e.contains("herdr inacessível"));
-}
-
-#[test]
-fn send_confirmed_enter_phase_reports_last_read_error() {
-    let mut io = SendRecorder {
-        calls: vec![],
-        reads: vec![Ok("❯ ola mundo".into())].into(),
-    };
-    let e = kf_vault::cmd::handoff_pane::send_confirmed(
-        &mut io,
-        "herdr",
-        "p1",
-        "ola mundo",
-        &kf_vault::cmd::handoff_pane::Timing::default(),
-        false,
-    )
-    .unwrap_err();
-    assert!(e.0.contains("o Enter não submeteu"));
-    assert!(e.0.contains("última leitura"));
-}
-
-#[test]
-fn golden_seed_codigo() {
+fn golden_prompts() {
     let e = Env::new();
-    assert_eq!(
-        sr::seed(
-            &e.sp(),
-            "master",
-            " a.py | 2 +-\n 1 file changed",
-            "codigo",
-            &[]
-        )
-        .unwrap(),
-        fx("semente.txt")
-    );
+    let stat = " a.py | 2 +-\n 1 file changed";
+    let all = sr::prompt(&e.sp(), "master", stat, "codigo", &[]).unwrap();
+    assert_eq!(all, fx("prompt.txt"));
+    let only = ["a.py".to_string(), "b.py".to_string()];
+    let some = sr::prompt(&e.sp(), "main", stat, "ui", &only).unwrap();
+    assert_eq!(some, fx("prompt_rever.txt"));
 }
 
 #[test]
-fn golden_seed_rever() {
+fn prompt_has_the_sections_the_verdict_and_no_orders_to_run_kf() {
     let e = Env::new();
-    let got = sr::seed(
-        &e.sp(),
-        "main",
-        " a.py | 2 +-\n 1 file changed",
-        "ui",
-        &["a.py".into(), "b.py".into()],
-    )
-    .unwrap();
-    assert_eq!(got, fx("semente_rever.txt"));
-}
-
-#[test]
-fn golden_prompt() {
-    let got = sr::prompt(Path::new("proj-algo-2026-11-11.md"), "/g/s.md", "/g/a.md");
-    assert_eq!(got, golden("prompt.txt"));
-}
-
-#[test]
-fn golden_command_and_warning() {
-    let e = Env::new();
-    let (cmd, warn) = sr::command(
-        "claude-sonnet-5-5",
-        Path::new("/nonexistent-golden/ach.md"),
-        &e.models(),
-    )
-    .unwrap();
-    let want: serde_json::Value = serde_json::from_str(&golden("comando.json")).unwrap();
-    assert_eq!(serde_json::json!(cmd), want["cmd"]);
-    assert!(warn.is_none());
-    let (cmd, warn) = sr::command(
-        "claude-fable-5-2",
-        Path::new("/nonexistent-golden/ach.md"),
-        &e.models(),
-    )
-    .unwrap();
-    let want: serde_json::Value = serde_json::from_str(&golden("comando_igual.json")).unwrap();
-    assert_eq!(serde_json::json!(cmd), want["cmd"]);
-    assert_eq!(warn.as_deref(), want["aviso"].as_str());
-}
-
-#[test]
-fn executor_from_front_matter_and_default() {
-    let e = Env::new();
-    let data = kf_modelos::load(&e.models()).unwrap();
-    assert_eq!(sr::executor(&e.sp(), &data).unwrap(), "claude-sonnet-5-5");
-    let p = e.dir.path().join("x.md");
-    std::fs::write(&p, "---\nslug: x\n---\n# SP\n").unwrap();
-    assert_eq!(sr::executor(&p, &data).unwrap(), "claude-sonnet-5-5");
-}
-
-#[test]
-fn command_exhausted_chain_warns_not_independent() {
-    let e = Env::new();
-    let p = e.dir.path().join("m.json");
-    std::fs::write(
-        &p,
-        r#"{"papeis":{"revisor":{"model":"claude-fable-5-2","effort":"low"}}}"#,
-    )
-    .unwrap();
-    let (cmd, warn) = sr::command("claude-fable-5-2", Path::new("/x/a.md"), &p).unwrap();
-    assert_eq!(cmd[2], "claude-fable-5-2");
-    assert!(warn.unwrap().contains("não independente"));
-}
-
-#[test]
-fn command_is_read_only_except_achados() {
-    let e = Env::new();
-    let (cmd, _) = sr::command("claude-sonnet-5-5", Path::new("/x/ach.md"), &e.models()).unwrap();
-    let from = cmd.iter().position(|c| c == "--allowedTools").unwrap();
-    let to = cmd.iter().position(|c| c == "--disallowedTools").unwrap();
-    let allowed = &cmd[from + 1..to];
-    assert_eq!(allowed.iter().filter(|t| t.starts_with("Edit")).count(), 1);
-    assert!(!cmd.join(" ").contains("Write("));
-    assert!(!allowed.iter().any(|t| t.starts_with("Bash(git commit")
-        || t.starts_with("Bash(git add")
-        || *t == "Bash"));
-}
-
-#[test]
-fn seed_has_sections_and_no_others() {
-    let e = Env::new();
-    let t = sr::seed(&e.sp(), "master", "a.py | 2 +-", "codigo", &[]).unwrap();
+    let t = sr::prompt(&e.sp(), "master", "a.py | 2 +-", "codigo", &[]).unwrap();
     assert!(t.contains("Fazer X.") && t.contains("X funciona.") && t.contains("só lê."));
     assert!(!t.contains("## 1. Role") && !t.contains("## 6. Seams"));
     assert!(t.contains("Só lês") && t.contains("nunca corrijas"));
+    assert!(t.contains(sr::VERDICT_FORMAT) && t.contains(sr::FORMAT));
+    assert!(!t.contains("kf sp-") && !t.contains("painel"));
 }
 
 #[test]
-fn prompt_is_one_line_and_closes_with_atual() {
-    let t = sr::prompt(Path::new("sp/x.md"), "s.md", "a.md");
-    assert!(!t.contains('\n') && !t.contains("Agent"));
-    assert!(t.contains("--papel revisor --atual") && t.contains("kf sp-estado revisor-x done"));
-}
-
-#[test]
-fn launch_opens_pane_and_registers() {
-    let e = Env::new();
-    let b = fake_ok();
-    let (res, _) = review(&e, &b, &e.root(), &[]);
-    assert_eq!(res.state, "a-correr");
-    assert_eq!(b.opened.borrow()[0].0[2], "claude-fable-5-2");
-    assert_eq!(b.titles.borrow()["p1"], "revisor proj-algo-2026-11-11");
-    let k = "revisor-proj-algo-2026-11-11";
-    let q = pe::find_queue(k, Some(&e.root())).unwrap();
-    let st = pe::read_sp_of(&q, k, Some(&e.root())).unwrap();
-    assert_eq!(st["estado"], "a-correr");
-    assert_eq!(st["modelo"], "claude-fable-5-2");
-}
-
-#[test]
-fn launch_without_slot_stays_pending() {
-    let e = Env::new();
-    let root = e.root();
-    let q = pe::create_queue(Some("outra"), "sequencial", None, &[], Some(&root), None).unwrap();
-    for i in 0..pe::MAX_PARALLEL {
-        let s = format!("s{i}");
-        pe::register(&q, &s, Some(&root), None, &vec![]).unwrap();
-        assert!(pe::claim_slot(&s, Some(&q), Some(&root), None, &vec![]).unwrap());
-    }
-    let b = fake_ok();
-    let (res, _) = review(&e, &b, &root, &[]);
-    assert_eq!(res.state, "pendente");
-    assert!(b.opened.borrow().is_empty());
-}
-
-#[test]
-fn launch_deletes_old_achados() {
-    let e = Env::new();
-    let ach = e.dir.path().join("ach.md");
-    std::fs::write(&ach, "[bloqueante] velho:1 x | verificar: y\n").unwrap();
-    review(&e, &fake_ok(), &e.root(), &[]);
-    assert!(!ach.exists());
-}
-
-#[test]
-fn launch_send_failure_marks_failed() {
-    let e = Env::new();
-    let b = Fake::default();
-    let (res, _) = review(&e, &b, &e.root(), &[]);
-    assert_eq!(res.state, "falhou");
-    assert!(!e.dir.path().join("ach.semente.md").exists());
-}
-
-#[test]
-fn second_iteration_reopens() {
-    for prev in ["done", "falhou", "bloqueado"] {
-        let e = Env::new();
-        let root = e.root();
-        review(&e, &fake_ok(), &root, &[]);
-        let k = "revisor-proj-algo-2026-11-11";
-        pe::transition(
-            k,
-            prev,
-            Some("iteração 1"),
-            None,
-            Some(&root),
-            None,
-            false,
-            &vec![],
-        )
-        .unwrap();
-        let b = fake_ok();
-        let (res, _) = review(&e, &b, &root, &[]);
-        assert_eq!(res.state, "a-correr", "{prev}");
-        assert_eq!(b.opened.borrow().len(), 1);
-    }
-}
-
-fn state(e: &Env, st: &str) {
-    let root = e.root();
-    let q = pe::create_queue(Some("revisor"), "sequencial", None, &[], Some(&root), None).unwrap();
-    pe::register(&q, "revisor-x", Some(&root), None, &vec![]).unwrap();
-    assert!(pe::claim_slot("revisor-x", Some(&q), Some(&root), None, &vec![]).unwrap());
-    if st != "a-correr" {
-        pe::transition(
-            "revisor-x",
-            st,
-            None,
-            Some(&q),
-            Some(&root),
-            None,
-            false,
-            &vec![],
-        )
-        .unwrap();
-    }
-}
-
-fn wait(
-    e: &Env,
-    timeout: f64,
-    grace: f64,
-    heartbeat: f64,
-    log: &mut Vec<String>,
-) -> (i32, Option<String>) {
-    let root = e.root();
-    let w = sr::Wait {
-        timeout,
-        interval: 5.0,
-        root: Some(&root),
-        grace,
-        heartbeat,
-    };
-    let mut t = -10.0;
-    let mut now = || {
-        t += 10.0;
-        t
-    };
-    sr::wait_state("x", &w, &mut |_| {}, &mut now, &mut |m| log.push(m.into()))
-}
-
-#[test]
-fn wait_done_blocked_timeout() {
-    for (st, rc) in [("done", 0), ("bloqueado", 1), ("a-correr", sr::RC_TIMEOUT)] {
-        let e = Env::new();
-        state(&e, st);
-        let (got, last) = wait(&e, 30.0, 60.0, 60.0, &mut vec![]);
-        assert_eq!(got, rc, "{st}");
-        assert_eq!(last.as_deref(), Some(st));
-    }
-}
-
-#[test]
-fn wait_timeout_without_record_and_grace() {
-    let e = Env::new();
-    assert_eq!(
-        wait(&e, 30.0, 60.0, 60.0, &mut vec![]),
-        (sr::RC_TIMEOUT, None)
-    );
-    assert_eq!(wait(&e, 900.0, 60.0, 60.0, &mut vec![]), (1, None));
-}
-
-#[test]
-fn wait_heartbeat_logs_progress() {
-    let e = Env::new();
-    state(&e, "a-correr");
-    let mut log = vec![];
-    wait(&e, 130.0, 60.0, 50.0, &mut log);
-    assert!(log.len() >= 2 && log[0].contains("a-correr"));
-}
-
-fn run_cli(e: &Env, args: &[&str]) -> (i32, String, String) {
-    let models = e.models();
-    let ctx = sr::Ctx {
-        models: models.clone(),
-        stat: &stat,
-        root: Some(e.root()),
-        backend: None,
-    };
-    let argv: Vec<String> = args.iter().map(|s| s.to_string()).collect();
-    let (mut o, mut er) = (String::new(), String::new());
-    let rc = sr::execute(&argv, &ctx, &mut o, &mut er);
-    (rc, o, er)
-}
-
-#[test]
-fn cli_inline_and_simples() {
-    let e = Env::new();
-    let sp = e.sp();
-    let ach = e.dir.path().join("a.md");
-    let (rc, out, _) = run_cli(
-        &e,
-        &[
-            "--sp",
-            sp.to_str().unwrap(),
-            "--achados",
-            ach.to_str().unwrap(),
-            "--inline",
-            "--cwd",
-            "/c",
-        ],
-    );
-    assert_eq!(rc, 0);
-    assert!(out.contains("review não independente") && out.contains("Fazer X."));
-    let s = e.dir.path().join("s.md");
-    std::fs::write(
-        &s,
-        fx("sp.md").replace("michi_modelo: default", "michi_modelo: simples"),
-    )
-    .unwrap();
-    assert!(sr::should_inline(&s).unwrap());
-    assert!(!sr::should_inline(&sp).unwrap());
-}
-
-#[test]
-fn cli_dry_run_golden() {
-    let e = Env::new();
-    let sp = e.sp();
-    let (rc, out, _) = run_cli(
-        &e,
-        &[
-            "--sp",
-            sp.to_str().unwrap(),
-            "--base",
-            "master",
-            "--achados",
-            "/nonexistent-golden/a.md",
-            "--dry-run",
-            "--cwd",
-            "/work/dir",
-        ],
-    );
-    assert_eq!(rc, 0);
-    assert_eq!(out, golden("dry_run.txt"));
-}
-
-#[test]
-fn cli_requires_achados_or_wait_and_rejects_bad_flags() {
-    let e = Env::new();
-    let sp = e.sp();
-    assert_eq!(run_cli(&e, &["--sp", sp.to_str().unwrap()]).0, 2);
-    assert_eq!(run_cli(&e, &["--sp", "x", "--checklist", "zz"]).0, 2);
-    assert_eq!(run_cli(&e, &[]).0, 2);
-}
-
-#[test]
-fn launch_falls_back_to_next_model_when_the_pane_dies() {
-    let e = Env::new();
-    let b = Fake {
-        named: "herdr",
-        ..Fake::default()
-    };
-    let mut io = FlakyIo::new(vec![]);
-    let (res, warn) = review_with(&e, &b, &mut io, &e.root(), &[]);
-    let models: Vec<String> = b.opened.borrow().iter().map(|o| o.0[2].clone()).collect();
-    assert_eq!(models, ["claude-fable-5-2", "claude-opus-5-5"]);
-    assert_eq!(res.state, "falhou");
-    assert!(warn.unwrap_or_default().contains("claude-opus-5-5"));
-}
-
-#[test]
-fn seed_reviews_a_root_commit_against_the_empty_tree() {
+fn prompt_reviews_a_root_commit_against_the_empty_tree() {
     let e = Env::new();
     let base = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-    let text = sr::seed(&e.sp(), base, "x", "codigo", &[]).unwrap();
+    let text = sr::prompt(&e.sp(), base, "x", "codigo", &[]).unwrap();
     assert!(
         text.contains(&format!("git diff {base} HEAD --stat")),
         "{text}"
@@ -856,254 +402,173 @@ fn seed_reviews_a_root_commit_against_the_empty_tree() {
 }
 
 #[test]
-fn cli_findings_with_wait_launches_before_waiting() {
+fn dry_run_shows_the_command_and_touches_nothing() {
     let e = Env::new();
-    let sp = e.sp();
-    let sp = sp.to_str().unwrap();
-    let ach = e.dir.path().join("a.md");
-    let ach = ach.to_str().unwrap();
-    let (_, out, err) = run_cli(
-        &e,
-        &[
-            "--sp",
-            sp,
-            "--achados",
-            ach,
-            "--esperar",
-            "--inline",
-            "--cwd",
-            "/c",
-        ],
-    );
-    assert!(out.contains("review não independente"), "{out}{err}");
-    assert!(!err.contains("revisor sem registo"), "{err}");
-}
-
-#[test]
-fn cli_errors_name_the_full_command() {
-    let e = Env::new();
-    let sp = e.sp();
-    let sp = sp.to_str().unwrap();
-    let full = format!("kf sp-revisor --sp {sp} --achados <ficheiro> --esperar");
-    let (rc, _, err) = run_cli(&e, &["--sp", sp]);
-    assert_eq!(rc, 2);
-    assert!(err.contains(&full), "{err}");
-    let (rc, _, err) = run_cli(&e, &["--achados", "a.md"]);
-    assert_eq!(rc, 2);
-    assert!(
-        err.contains("kf sp-revisor --achados a.md --sp <SP.md> --esperar"),
-        "{err}"
-    );
-}
-
-#[test]
-fn cli_launches_the_pane_and_returns_only_when_it_is_done() {
-    let e = Env::new();
-    let sp = e.sp();
-    let ach = e.dir.path().join("a.md");
-    let b = fake_ok();
-    let ctx = sr::Ctx {
-        models: e.models(),
-        stat: &stat,
-        root: Some(e.root()),
-        backend: Some(&b),
-    };
-    let argv: Vec<String> = [
+    let (sp, ach) = (e.path("proj-algo-2026-11-11.md"), e.path("a.md"));
+    std::fs::write(&ach, FINDING).unwrap();
+    let args = [
         "--sp",
-        sp.to_str().unwrap(),
+        &sp,
         "--achados",
-        ach.to_str().unwrap(),
-        "--esperar",
-        "--timeout",
-        "60",
+        &ach,
+        "--dry-run",
         "--cwd",
-        e.dir.path().to_str().unwrap(),
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
-    let root = e.root();
-    let key = "revisor-proj-algo-2026-11-11";
-    let done = std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        let Ok(q) = pe::find_queue(key, Some(&root)) else {
-            continue;
-        };
-        let running = pe::read_sp_of(&q, key, Some(&root))
-            .is_ok_and(|m| m.get("estado").and_then(|v| v.as_str()) == Some("a-correr"));
-        if running {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-            pe::transition(
-                key,
-                "done",
-                None,
-                Some(&q),
-                Some(&root),
-                None,
-                false,
-                &vec![],
-            )
-            .unwrap();
-            return;
-        }
-    });
-    let (mut o, mut er) = (String::new(), String::new());
-    let rc = sr::execute(&argv, &ctx, &mut o, &mut er);
-    assert_eq!(rc, 0, "{o}{er}");
-    done.join().unwrap();
-    assert_eq!(b.opened.borrow().len(), 1);
-    assert!(o.contains("a-correr") && o.contains("revisor done"), "{o}");
+        "/work/dir",
+    ];
+    let o = cli(&e, &args, Err(RunError::Failed("unused".into())));
+    assert_eq!(o.rc, 0, "{}", o.err);
+    assert_eq!(o.out, fx("dry_run.txt"));
+    assert!(o.calls.is_empty());
+    assert_eq!(std::fs::read_to_string(&ach).unwrap(), FINDING);
 }
 
 #[test]
-fn suggested_command_keeps_the_original_options() {
+fn removed_and_invalid_flags_are_refused_with_the_usage() {
     let e = Env::new();
-    let sp = e.sp();
-    let sp = sp.to_str().unwrap();
-    let (rc, _, err) = run_cli(&e, &["--sp", sp, "--base", "origin/main", "--cwd", "/a b"]);
-    assert_eq!(rc, 2);
-    let want = format!(
-        "kf sp-revisor --sp {sp} --base origin/main --cwd '/a b' --achados <ficheiro> --esperar"
-    );
-    assert!(err.contains(&want), "{err}");
-}
-
-fn suggested(err: &str) -> Vec<String> {
-    let line = err
-        .lines()
-        .find_map(|l| l.split_once("correr: kf sp-revisor "))
-        .unwrap_or_else(|| panic!("no suggestion in {err}"))
-        .1;
-    line.split_whitespace().map(String::from).collect()
-}
-
-#[test]
-fn suggestions_drop_whatever_was_invalid() {
-    let e = Env::new();
-    let sp = e.sp();
-    let sp = sp.to_str().unwrap();
+    let (sp, ach) = (e.path("proj-algo-2026-11-11.md"), e.path("a.md"));
     for bad in [
-        &["--checklist", "foo"][..],
-        &["--timeout", "abc"],
+        &["--inline"][..],
+        &["--esperar"],
+        &["--backend", "herdr"],
         &["X"],
+        &["--checklist", "foo"],
+        &["--timeout", "abc"],
+        &["--timeout", "0"],
         &["--cwd"],
     ] {
-        let mut args = vec!["--sp", sp];
+        let mut args = vec!["--sp", &sp, "--achados", &ach];
+        std::fs::write(&ach, "").unwrap();
         args.extend_from_slice(bad);
-        let (rc, _, err) = run_cli(&e, &args);
-        assert_eq!(rc, 2, "{err}");
-        assert!(sr::parse(&suggested(&err)).is_ok(), "{err}");
+        let o = cli(&e, &args, Err(RunError::Failed("unused".into())));
+        assert_eq!(o.rc, 2, "{bad:?}");
+        assert!(o.calls.is_empty(), "{bad:?}");
+        assert!(!Path::new(&ach).exists(), "{bad:?}");
+        if bad[0].starts_with("--inline") || bad[0] == "--esperar" || bad[0] == "--backend" {
+            assert!(o.err.contains(&format!("uso: {}", sr::USAGE)), "{}", o.err);
+        }
+        let (_, hint) = o.err.split_once("correr: kf sp-revisor ").unwrap();
+        let hint: Vec<String> = hint.split_whitespace().map(String::from).collect();
+        assert!(sr::parse(&hint).is_ok(), "{}", o.err);
     }
-    let (rc, _, err) = run_cli(&e, &["--sp", "nope.md", "--achados", "a.md"]);
-    assert_eq!(rc, 1);
-    assert!(err.contains("--sp <SP.md>"), "{err}");
 }
 
 #[test]
-fn timeout_suggestion_quotes_the_sp_path() {
+fn missing_arguments_name_the_full_command() {
     let e = Env::new();
-    std::fs::create_dir_all(e.dir.path().join("a b")).unwrap();
-    let sp = e.dir.path().join("a b/proj-algo-2026-11-11.md");
-    std::fs::copy(e.sp(), &sp).unwrap();
-    let root = e.root();
-    let b = fake_ok();
-    let ctx = sr::Ctx {
-        models: e.models(),
-        stat: &stat,
-        root: Some(root),
-        backend: Some(&b),
-    };
-    let ach = e.dir.path().join("a.md");
-    let argv: Vec<String> = [
-        "--sp",
-        sp.to_str().unwrap(),
-        "--achados",
-        ach.to_str().unwrap(),
-        "--esperar",
-        "--timeout",
-        "1",
-        "--cwd",
-        e.dir.path().to_str().unwrap(),
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
-    let (mut o, mut er) = (String::new(), String::new());
-    assert_eq!(
-        sr::execute(&argv, &ctx, &mut o, &mut er),
-        sr::RC_TIMEOUT,
-        "{o}{er}"
-    );
+    let sp = e.path("proj-algo-2026-11-11.md");
+    let unused = || Err(RunError::Failed("unused".into()));
+    let args = ["--sp", &sp, "--base", "origin/main", "--cwd", "/a b"];
+    let o = cli(&e, &args, unused());
+    assert_eq!(o.rc, 2);
+    let want =
+        format!("kf sp-revisor --sp {sp} --base origin/main --cwd '/a b' --achados <ficheiro>\n");
+    assert!(o.err.contains(&want), "{}", o.err);
+    let o = cli(&e, &["--achados", "a.md"], unused());
+    assert_eq!(o.rc, 2);
     assert!(
-        er.contains(&format!("--sp '{}' --esperar", sp.display())),
-        "{er}"
+        o.err.contains("kf sp-revisor --achados a.md --sp <SP.md>"),
+        "{}",
+        o.err
     );
 }
 
 #[test]
-fn failed_launch_names_the_command_to_repeat() {
+fn suggestions_replace_what_was_wrong() {
     let e = Env::new();
-    let sp = e.sp();
-    let b = Fake::default();
-    let ctx = sr::Ctx {
-        models: e.models(),
-        stat: &stat,
-        root: Some(e.root()),
-        backend: Some(&b),
-    };
-    let ach = e.dir.path().join("a.md");
-    let argv: Vec<String> = [
+    let (sp, ach) = (e.path("proj-algo-2026-11-11.md"), e.path("a.md"));
+    let unused = || Err(RunError::Failed("unused".into()));
+    let o = cli(&e, &["--sp", "nope.md", "--achados", &ach], unused());
+    assert_eq!(o.rc, 1);
+    assert!(o.err.contains("--sp <SP.md>"), "{}", o.err);
+    let args = [
         "--sp",
-        sp.to_str().unwrap(),
+        &sp,
         "--achados",
-        ach.to_str().unwrap(),
-        "--cwd",
-        e.dir.path().to_str().unwrap(),
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
-    let (mut o, mut er) = (String::new(), String::new());
-    assert_eq!(sr::execute(&argv, &ctx, &mut o, &mut er), 1, "{o}{er}");
-    assert!(
-        er.contains("não arrancou; correr: kf sp-revisor --sp "),
-        "{er}"
-    );
-}
-
-#[test]
-fn suggestion_replaces_a_missing_directory_and_quotes_empty_values() {
-    let e = Env::new();
-    let sp = e.sp();
-    let sp = sp.to_str().unwrap();
-    let (_, _, err) = run_cli(&e, &["--sp", sp, "--cwd", "/nope/x", "--base", ""]);
-    assert!(err.contains("--base '' --achados"), "{err}");
-    let mut o = String::new();
-    let mut er = String::new();
-    let ctx = sr::Ctx {
-        models: e.models(),
-        stat: &sr_failing_stat,
-        root: Some(e.root()),
-        backend: None,
-    };
-    let argv: Vec<String> = [
-        "--sp",
-        sp,
-        "--achados",
-        "a.md",
+        &ach,
         "--cwd",
         "/nope/x",
         "--base",
         "HEAD",
-        "--inline",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
-    sr::execute(&argv, &ctx, &mut o, &mut er);
-    assert!(er.contains("--cwd <dir> --base HEAD"), "{er}");
+    ];
+    let o = cli_with(&e, &args, unused(), &failing_stat);
+    assert_eq!(o.rc, 1);
+    assert!(o.err.contains("--cwd <dir> --base HEAD"), "{}", o.err);
+    let args = ["--sp", &sp, "--achados", &ach, "--base", ""];
+    let o = cli_with(&e, &args, unused(), &failing_stat);
+    assert!(o.err.contains("--base <ramo>"), "{}", o.err);
 }
 
-fn sr_failing_stat(_: &str, _: &str) -> std::result::Result<String, String> {
-    Err("git diff HEAD...HEAD falhou".into())
+#[test]
+fn timeout_suggests_more_time_and_quotes_paths() {
+    let e = Env::new();
+    std::fs::create_dir_all(e.path("a b")).unwrap();
+    let sp = e.path("a b/proj-algo-2026-11-11.md");
+    std::fs::copy(e.sp(), &sp).unwrap();
+    let ach = e.path("a.md");
+    let args = [
+        "--sp",
+        &sp,
+        "--achados",
+        &ach,
+        "--timeout",
+        "10",
+        "--timeout",
+        "600",
+    ];
+    let o = cli(&e, &args, Err(RunError::Timeout("x".into())));
+    assert_eq!(o.rc, sr::RC_TIMEOUT);
+    assert_eq!(o.calls[0].timeout, Duration::from_secs(600));
+    assert!(o.err.contains("excedeu 600s"), "{}", o.err);
+    assert!(
+        o.err.contains(&format!(
+            "--sp '{sp}' --achados {ach} --timeout 10 --timeout 1200"
+        )),
+        "{}",
+        o.err
+    );
+}
+
+#[test]
+fn a_missing_findings_folder_fails_before_the_review_is_paid() {
+    let e = Env::new();
+    let (sp, ach) = (e.path("proj-algo-2026-11-11.md"), e.path("nope/a.md"));
+    let o = cli(
+        &e,
+        &["--sp", &sp, "--achados", &ach],
+        Err(RunError::Failed("unused".into())),
+    );
+    assert_eq!(o.rc, 1);
+    assert!(o.calls.is_empty());
+    assert!(o.err.contains("pasta inexistente"), "{}", o.err);
+}
+
+#[test]
+fn only_a_findings_file_is_ever_deleted() {
+    let e = Env::new();
+    let sp = e.path("proj-algo-2026-11-11.md");
+    let unused = || Err(RunError::Failed("unused".into()));
+    for args in [
+        &["--sp", &sp, "--achados", &sp][..],
+        &["--sp", &sp, "--achados", &sp, "--inline"],
+        &["--achados", &sp],
+    ] {
+        let o = cli(&e, args, unused());
+        assert_eq!(o.rc, 2, "{}", o.err);
+        assert!(o.calls.is_empty());
+        assert!(o.err.contains("não é um ficheiro de achados"), "{}", o.err);
+        assert_eq!(std::fs::read_to_string(&sp).unwrap(), fx("sp.md"));
+    }
+}
+
+#[test]
+fn a_repeated_flag_uses_the_last_value_everywhere() {
+    let e = Env::new();
+    let (a, b) = (e.path("a.md"), e.path("b.md"));
+    std::fs::write(&a, "").unwrap();
+    std::fs::write(&b, "").unwrap();
+    let args = ["--achados", &a, "--achados", &b, "--inline"];
+    let o = cli(&e, &args, Err(RunError::Failed("unused".into())));
+    assert_eq!(o.rc, 2);
+    assert!(Path::new(&a).exists() && !Path::new(&b).exists());
+    assert!(o.err.contains(&format!("--achados {b}")), "{}", o.err);
 }

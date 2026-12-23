@@ -12,6 +12,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf parity --matrix`: fails when a flow in `docs/pi-paridade.md` is missing because of hooks.
 - Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
 
+### Changed
+- `kf sp-revisor` runs the review in a read-only `claude -p` process (`claude-opus-5-6`, effort `medium`, no fallback) at every level and waits for it. Findings are saved only when the output ends with a verdict that matches them; a missing program, a failed exit, a timeout (rc 3) or a bad output leaves no findings file.
+
+### Removed
+- `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
+
 ### Fixed
 - `kf sp-fechar` run from the kaizen-flow clone or one of its worktrees no longer treats that repo as a vault with every core file pending.
 - `kf-bench.sh` records `kf <command>` whatever `KF_BIN` is, and `check` fails when a command has no baseline instead of skipping it.

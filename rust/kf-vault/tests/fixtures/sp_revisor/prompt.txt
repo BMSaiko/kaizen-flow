@@ -1,1 +1,33 @@
-És o painel revisor de proj-algo-2026-11-11. Primeiro corre `kf sp-autor --consume "/g/s.md"` (semente: critérios, diff e formato; lida e apagada). Revê o diff só em leitura e escreve os achados, uma linha cada, em /g/a.md (ficheiro vazio se não houver nenhum); não corrijas código, sem commit, sem abrir outros painéis. No fim corre `kf sp-estado revisor-proj-algo-2026-11-11 done --msg '<N bloqueantes, M menores>'` (ou bloqueado/falhou com o motivo) e fecha este painel com `kf sp-autor --fechar proj-algo-2026-11-11 --papel revisor --atual` (não uses /quit).
+# Review independente de proj-algo-2026-11-11
+
+És o revisor. Lê o diff com `git diff master...HEAD` e o código à volta com Read, Grep e Glob.
+Só lês: nunca corrijas, não faças commit, não edites nada. As correções são do executor.
+Critérios: bloqueante = bug, regressão, falha de segurança ou teste em falta; menor = estilo e nomes.
+
+## 3. Objective (single sentence)
+Fazer X.
+
+## 4. Success criteria (verifiable)
+1. X funciona.
+
+## 5. Constraints / invariants
+- só lê.
+
+## Diff (`git diff master...HEAD --stat`)
+ a.py | 2 +-
+ 1 file changed
+
+Rever o diff todo.
+
+## Checklist (codigo)
+- [ ] testes cobrem o comportamento novo e os casos limite
+- [ ] erros e entradas inválidas tratados
+- [ ] sem segredos, injeção ou caminhos não validados
+- [ ] sem regressão nas interfaces públicas
+
+## Resposta
+Texto simples, sem listas nem blocos de código. Um achado por linha, a começar por `[`, neste formato:
+[bloqueante|menor] ficheiro:linha descrição | verificar: como confirmar a correção
+O número de linha e o `| verificar:` são obrigatórios; se o achado for do ficheiro todo, usa a linha 1.
+A última linha é sempre o veredicto, com as contagens exatas dos achados (0 e 0 se não houver nenhum):
+VEREDICTO: <N> bloqueantes, <M> menores

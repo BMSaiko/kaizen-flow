@@ -146,6 +146,6 @@ lançado michi de slug-b no painel 42
 
 `kf gate --full` always runs the `gate.full` commands and records each result for `sp-gates` and `sp-fechar` to reuse. With one SP in Doing for the checkout, a green `gate --full`, `auditar --base <ref>`, `ci-watch` or `pr-fechar --sp <slug>` also records its own phase in the SP journal; phases without a proving command use `kf sp-journal done --fase F --evidencia E`.
 
-`kf sp-revisor --sp S --achados F --esperar` launches the review pane and waits for it; `--esperar` without `--achados` only waits. An inline review (`--inline`, simple SP or no pane backend) returns at once, since there is no pane to wait for.
+`kf sp-revisor --sp S --achados F [--base B] [--cwd D]` runs the independent review in a read-only `claude -p` process and blocks until it ends (default `--timeout 900`), so run it in the background. The model is fixed: any `revisor` role other than `claude-opus-5-6` / `medium` without fallback is refused. The session id is printed at the start; open it later with `claude --resume <id>`. rc 0 = valid review (findings in F, empty when clean), 1 = the review failed, 2 = usage or config, 3 = timeout; on any failure an earlier F is deleted, so it can never read as an approval. A path that holds anything other than findings is refused with rc 2 and left alone. Run `kf auditar ciclo` only after rc 0.
 
 `kf gate --mutate <sp> [--budget S] [--max-mutants N] [--json]`: mutation check dos gates do SP sobre o seu `escopo:`; rc 2 = gate fraco (bloqueia `kf sp-fechar`). Ver `docs/testes.md`.

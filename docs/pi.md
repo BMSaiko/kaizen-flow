@@ -24,7 +24,8 @@
 - `/clear`: on pi it is sent to the model as a message and clears nothing.
 - Local models go through pi only, never through `claude`.
 - **Painéis paralelos (`painel_backend`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
-- **Painéis interativos (`sp-autor`, `sp-revisor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
+- **Painéis interativos (`sp-autor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
+- **Reviewer (`kf sp-revisor`)**: runs as a `claude -p` process, so it needs the `claude` CLI logged in even when the SP runs on pi.
 - **Hooks de painel (`kf kf-painel-hook` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
 - **`handoff_pane.py` (escrita via tmux)**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
 - **`ask-guard.py` / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.
@@ -70,7 +71,7 @@ Manual proof (herdr): `pi --provider basalt --model kf-medio`, `ctrl+p` to anoth
 | Lacuna | Tipo | Próxima ação |
 |---|---|---|
 | painéis paralelos | Grande | SP filho: jobs sequenciais + `kf handoff --launch` em série |
-| `sp-autor` / `sp-revisor` (painéis interativos) | Grande | SP filho: versão CLI `--cli` com prompts texto |
+| `sp-autor` (painel interativo) | Grande | SP filho: versão CLI `--cli` com prompts texto |
 | Hooks `Stop`/`SessionStart`/`PreToolUse` nativos | feito | `kf-hooks.ts` (testes `tests/pi-kf-hooks.test.js`) |
 | `ask-guard` (bloquear fim de turno sem `AskUserQuestion`) | Pequena | TDD: extensão pi verifica `state` do SP antes de deixar turno acabar |
 | `context-guard` bloqueante | Pequena | TDD: extensão pi retorna erro se >100% (pi permite?) |

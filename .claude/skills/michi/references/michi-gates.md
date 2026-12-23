@@ -50,7 +50,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 
 ## Passos seguintes
 
-`/auditar` (só leitura; achados viram SPs com `--criar-sps`) → ciclo `/auditar` (`kf auditar ciclo`; painel `revisor` independente via `kf sp-revisor`, `--inline` só se simples/sem painéis; 3 iterações, depois escalada).
+`/auditar` (só leitura; achados viram SPs com `--criar-sps`) → ciclo `/auditar` (`kf auditar ciclo`; revisor independente via `kf sp-revisor --sp S --achados F`, um processo `claude -p` só de leitura que bloqueia até 900 s: correr em background; rc ≠ 0 = sem review, nunca aprovação; 3 iterações, depois escalada).
 
 
 ## Done: gates e prova (detalhe)
@@ -65,7 +65,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 5. **Gates.** Correr os comandos de verificação do projeto (build, testes, lint, typecheck, e2e); cada comando e o seu RC vão para o Report. Gate falhado: corrigir a causa e repetir todos, sem `|| true`.
    **Vault/scripts:** `sb test-fast` (só o que o diff tocou) em fazer; `sb test-fast full` (suite completa) no fecho.
    **Gate `auditar`** (após DA, antes do Report): `/auditar rapido|normal` sobre o diff da DA; achados viram SPs (`--criar-sps`) executados com prova; só passa sem confirmados abertos ou com decisão do user. `skip auditar` salta-o (modo auto: corre sempre, sem perguntar).
-   **Gate `review`** (media e grande; após `auditar`, antes do PR): revisor independente (`kf sp-revisor`) e ciclo corrigir → reauditar (`kf auditar ciclo`); APROVADO segue para PR, ESCALAR (3 iterações) pede decisão ao user. `skip review` salta-o.
+   **Gate `review`** (media e grande; após `auditar`, antes do PR): revisor independente (`kf sp-revisor`, em background) e ciclo corrigir → reauditar (`kf auditar ciclo`); APROVADO segue para PR, ESCALAR (3 iterações) pede decisão ao user. `skip review` salta-o.
    **Fase `ship`** (após ciclo `/auditar` APROVADO): `/kf-ship` leva o ramo ao merge (contrato de testes, PR via `/pr-fase` respeitando `pr:`, vigia CI, merge só com verde, método e `merge:` a permitir; rc 10 = pedir merge ao user); sem atribuição a agentes. `pr: nunca` = parar antes do PR. O ship nativo do harness só o user o escreve.
    **Prova de done (antes de `kf sp-move ... done` e do `COMMIT_*.md`).** Agir como o cliente final da feature: executar o caminho real do
    utilizador (app/CLI/comando, skill `run` se aplicável; em docs/vault,
