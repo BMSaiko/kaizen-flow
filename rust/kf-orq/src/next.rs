@@ -181,12 +181,15 @@ fn remote_of(repo: &Path, worktree: Option<&Path>, text: &str, shipping: bool) -
     } else {
         (Pr::Missing { pushed: false }, String::new(), String::new())
     };
+    let base = if has_origin {
+        format!("origin/{base}")
+    } else {
+        base
+    };
+    let missing = git_line(dir, &["rev-list", "--count", &format!("HEAD..{base}")]);
     Remote {
-        base: if has_origin {
-            format!("origin/{base}")
-        } else {
-            base
-        },
+        behind: worktree.is_some() && !matches!(missing.as_str(), "" | "0"),
+        base,
         dirty: worktree.is_some_and(dirty),
         full_gate: config
             .get("gate")

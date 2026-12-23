@@ -1,6 +1,7 @@
 use crate::phases::{canonical_of, work_of};
 use serde_json::{json, Value};
 
+pub const EC_BEHIND: &str = "EC-020";
 pub const EC_CONFLICT: &str = "EC-019";
 pub const EC_RED_CI: &str = "EC-059";
 
@@ -99,6 +100,7 @@ pub struct Remote {
     pub dir: String,
     pub base: String,
     pub dirty: bool,
+    pub behind: bool,
     pub full_gate: bool,
     pub pr: Pr,
     pub pr_id: String,
@@ -279,6 +281,15 @@ fn gates(f: &Facts) -> Step {
     if let Some(r) = f.remote.as_ref().filter(|r| r.full_gate) {
         if let Some(s) = dirty(f, "verificar") {
             return s;
+        }
+        if r.behind {
+            return f
+                .step(
+                    "verificar",
+                    format!("git -C {} merge {}", quote(&r.dir), quote(&r.base)),
+                    "o gate completo recusa um ramo atrasado; com conflitos, resolver e commitar",
+                )
+                .repair(EC_BEHIND, format!("o ramo está atrás de {}", r.base));
         }
         return f.step(
             "verificar",

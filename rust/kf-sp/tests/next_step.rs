@@ -1,4 +1,6 @@
-use kf_sp::next_step::{decide, Facts, Pr, Remote, Repair, Review, Step, EC_CONFLICT, EC_RED_CI};
+use kf_sp::next_step::{
+    decide, Facts, Pr, Remote, Repair, Review, Step, EC_BEHIND, EC_CONFLICT, EC_RED_CI,
+};
 
 fn facts(status: &str, missing: &[&str]) -> Facts {
     Facts {
@@ -24,6 +26,7 @@ fn remote(pr: Pr) -> Option<Remote> {
         dir: "/w".into(),
         base: "origin/main".into(),
         dirty: false,
+        behind: false,
         full_gate: true,
         pr,
         pr_id: "7".into(),
@@ -234,6 +237,21 @@ fn table() -> Vec<Case> {
             "git -C /w status --short",
             true,
             None,
+        ),
+        (
+            "repo gate on a branch behind the base",
+            {
+                let mut f = Facts {
+                    remote: remote(Pr::Missing { pushed: false }),
+                    ..verify()
+                };
+                f.remote.as_mut().unwrap().behind = true;
+                f
+            },
+            "verificar",
+            "git -C /w merge origin/main",
+            true,
+            Some(EC_BEHIND),
         ),
         (
             "review missing",
