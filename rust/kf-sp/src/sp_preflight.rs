@@ -597,11 +597,11 @@ fn exact_command(p: &Problem) -> bool {
     matches!(p.ec.as_str(), "EC-024" | "EC-041" | "EC-042") && p.next.starts_with("git ")
 }
 
-pub fn repairs(repo: &Path, slug: &str) -> Vec<crate::next_step::Repair> {
+pub fn repairs(repo: &Path, slug: &str, branch: Option<&str>) -> Vec<crate::next_step::Repair> {
     let found = diagnose(&Options {
         slug: Some(slug),
         repo,
-        branch: None,
+        branch,
         ignore_orphan: true,
         which: &which_in_path,
         path_limit: default_path_limit(),

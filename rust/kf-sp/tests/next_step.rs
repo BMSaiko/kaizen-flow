@@ -10,6 +10,7 @@ fn facts(status: &str, missing: &[&str]) -> Facts {
         missing: missing.iter().map(|m| m.to_string()).collect(),
         review_required: true,
         gates_declared: true,
+        push_allowed: true,
         pr_allowed: true,
         merge_allowed: true,
         review: Review {
@@ -28,6 +29,8 @@ fn remote(pr: Pr) -> Option<Remote> {
         dirty: false,
         behind: false,
         full_gate: true,
+        stale: false,
+        unpushed: false,
         pr,
         pr_id: "7".into(),
         pr_repo: "o/r".into(),
@@ -335,7 +338,7 @@ fn table() -> Vec<Case> {
             "no pull request",
             ship(remote(Pr::Missing { pushed: true })),
             "ship",
-            "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base origin/main --criar",
+            "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
             false,
             None,
         ),
@@ -343,10 +346,10 @@ fn table() -> Vec<Case> {
             "pull request not allowed",
             Facts {
                 pr_allowed: false,
-                ..ship(remote(Pr::Missing { pushed: false }))
+                ..ship(remote(Pr::Missing { pushed: true }))
             },
             "ship",
-            "git -C /w push -u origin HEAD",
+            "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
             true,
             None,
         ),
@@ -416,7 +419,7 @@ fn table() -> Vec<Case> {
             "closed without merge",
             ship(remote(Pr::Closed)),
             "ship",
-            "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base origin/main --criar",
+            "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
             true,
             None,
         ),
@@ -522,4 +525,100 @@ fn a_small_sp_opens_the_pull_request_without_review() {
         ..facts("Doing", &["ship"])
     };
     assert!(decide(&f).cmd.unwrap().contains("--sem-review"));
+}
+
+fn changed(mut r: Option<Remote>, change: fn(&mut Remote)) -> Option<Remote> {
+    change(r.as_mut().unwrap());
+    r
+}
+
+fn shipping(r: Option<Remote>) -> Facts {
+    Facts {
+        remote: r,
+        ..facts("Doing", &ALL[4..])
+    }
+}
+
+#[test]
+fn an_open_pull_request_never_hides_local_work() {
+    for state in ["erro", "conflito", "pronto", "pendente", "aguarda-review"] {
+        let s = decide(&shipping(changed(open_pr(state), |r| r.unpushed = true)));
+        assert_eq!(
+            s.cmd.as_deref(),
+            Some("git -C /w push -u origin HEAD"),
+            "{state}"
+        );
+        let s = decide(&shipping(changed(open_pr(state), |r| r.dirty = true)));
+        assert_eq!(
+            s.cmd.as_deref(),
+            Some("git -C /w status --short"),
+            "{state}"
+        );
+        assert!(s.block.is_some(), "{state}");
+    }
+}
+
+#[test]
+fn push_pr_and_merge_without_authorization_are_blocked() {
+    let denied = [
+        Facts {
+            push_allowed: false,
+            ..shipping(remote(Pr::Missing { pushed: false }))
+        },
+        Facts {
+            push_allowed: false,
+            ..shipping(changed(open_pr("pronto"), |r| r.unpushed = true))
+        },
+        Facts {
+            pr_allowed: false,
+            ..shipping(remote(Pr::Missing { pushed: true }))
+        },
+        Facts {
+            merge_allowed: false,
+            ..shipping(open_pr("pronto"))
+        },
+    ];
+    for f in denied {
+        assert!(decide(&f).block.is_some(), "{f:?}");
+    }
+}
+
+#[test]
+fn a_commit_after_the_gate_asks_for_the_gate_again() {
+    let stale = || changed(remote(Pr::Missing { pushed: false }), |r| r.stale = true);
+    let verify = Facts {
+        gated: true,
+        remote: stale(),
+        ..facts("Doing", &ALL[3..])
+    };
+    assert_eq!(
+        decide(&verify).cmd.as_deref(),
+        Some("kf gate --full --repo /w")
+    );
+    assert_eq!(
+        decide(&shipping(stale())).cmd.as_deref(),
+        Some("kf gate --full --repo /w")
+    );
+}
+
+#[test]
+fn quoted_paths_reach_the_shell_unchanged() {
+    for path in [
+        "a$HOME",
+        "a`id`",
+        "a\"b",
+        "a\\b c",
+        "a\\",
+        "a\\$b",
+        "plain/path",
+    ] {
+        let out = std::process::Command::new("sh")
+            .args([
+                "-c",
+                &format!("printf %s {}", kf_sp::next_step::quote(path)),
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), path);
+    }
 }

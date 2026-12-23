@@ -102,6 +102,8 @@ pub struct Remote {
     pub dirty: bool,
     pub behind: bool,
     pub full_gate: bool,
+    pub stale: bool,
+    pub unpushed: bool,
     pub pr: Pr,
     pub pr_id: String,
     pub pr_repo: String,
@@ -130,6 +132,7 @@ pub struct Facts {
     pub review_required: bool,
     pub gates_declared: bool,
     pub gates_green: bool,
+    pub push_allowed: bool,
     pub pr_allowed: bool,
     pub merge_allowed: bool,
     pub plan_gap: Option<String>,
@@ -143,12 +146,25 @@ pub fn quote(text: &str) -> String {
     let plain = !text.is_empty()
         && text
             .chars()
-            .all(|c| c.is_alphanumeric() || "/._-:~+=@\\".contains(c));
+            .all(|c| c.is_alphanumeric() || "/._-:~+=@".contains(c));
     if plain {
-        text.to_string()
-    } else {
-        format!("\"{text}\"")
+        return text.to_string();
     }
+    let mut out = String::from("\"");
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let escape = match c {
+            '"' | '$' | '`' => true,
+            '\\' => chars.peek().is_none_or(|n| "\"$`\\".contains(*n)),
+            _ => false,
+        };
+        if escape {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('"');
+    out
 }
 
 impl Facts {
@@ -268,7 +284,7 @@ fn work(f: &Facts, phase: &str) -> Step {
 }
 
 fn verify(f: &Facts) -> Step {
-    if !f.gated {
+    if !f.gated || f.remote.as_ref().is_some_and(|r| r.stale) {
         return gates(f);
     }
     if f.review_required && !f.reviewed {
@@ -279,23 +295,7 @@ fn verify(f: &Facts) -> Step {
 
 fn gates(f: &Facts) -> Step {
     if let Some(r) = f.remote.as_ref().filter(|r| r.full_gate) {
-        if let Some(s) = dirty(f, "verificar") {
-            return s;
-        }
-        if r.behind {
-            return f
-                .step(
-                    "verificar",
-                    format!("git -C {} merge {}", quote(&r.dir), quote(&r.base)),
-                    "o gate completo recusa um ramo atrasado; com conflitos, resolver e commitar",
-                )
-                .repair(EC_BEHIND, format!("o ramo está atrás de {}", r.base));
-        }
-        return f.step(
-            "verificar",
-            format!("kf gate --full --repo {}", quote(&r.dir)),
-            "gates do repo por provar; vermelho = corrigir e repetir",
-        );
+        return full_gate(f, r, "verificar");
     }
     if f.gates_declared && !f.gates_green {
         return f.step(
@@ -315,6 +315,48 @@ fn gates(f: &Facts) -> Step {
         f.step("verificar", f.journal("fim"), why)
     } else {
         f.step("verificar", f.journal("passo verificar/gates"), why)
+    }
+}
+
+fn full_gate(f: &Facts, r: &Remote, phase: &str) -> Step {
+    if let Some(s) = dirty(f, phase) {
+        return s;
+    }
+    if r.behind {
+        return f
+            .step(
+                phase,
+                format!("git -C {} merge {}", quote(&r.dir), quote(&r.base)),
+                "o gate completo recusa um ramo atrasado; com conflitos, resolver e commitar",
+            )
+            .repair(EC_BEHIND, format!("o ramo está atrás de {}", r.base));
+    }
+    f.step(
+        phase,
+        format!("kf gate --full --repo {}", quote(&r.dir)),
+        "gates do repo por provar neste HEAD; vermelho = corrigir e repetir",
+    )
+}
+
+fn push(f: &Facts, r: &Remote, why: &str) -> Step {
+    if r.stale {
+        return full_gate(f, r, "ship");
+    }
+    let s = f.step(
+        "ship",
+        format!("git -C {} push -u origin HEAD", quote(&r.dir)),
+        why,
+    );
+    allowed(s, f.push_allowed, "push")
+}
+
+fn allowed(s: Step, yes: bool, what: &str) -> Step {
+    if yes {
+        s
+    } else {
+        s.blocked(format!(
+            "o SP não tem `{what}: auto`: pedir autorização humana e gravá-la no SP"
+        ))
     }
 }
 
@@ -395,7 +437,7 @@ fn ship(f: &Facts) -> Step {
         "kf pr-corpo {} --review {} --repo {dir} --base {} --criar",
         quote(&f.sp),
         quote(&f.review.verdict_file),
-        quote(&r.base)
+        quote(r.base.strip_prefix("origin/").unwrap_or(&r.base))
     );
     let create = if f.review_required {
         create
@@ -417,21 +459,15 @@ fn ship(f: &Facts) -> Step {
             if let Some(s) = dirty(f, "ship") {
                 return s;
             }
-            let s = if *pushed {
-                f.step("ship", create, "ramo publicado e sem PR")
+            if *pushed {
+                let s = f.step("ship", create, "ramo publicado e sem PR");
+                allowed(s, f.pr_allowed, "pr")
             } else {
-                f.step(
-                    "ship",
-                    format!("git -C {dir} push -u origin HEAD"),
-                    "docs feitas e commits por publicar",
-                )
-            };
-            if f.pr_allowed {
-                s
-            } else {
-                s.blocked("o SP tem `pr: nunca`: pedir autorização humana")
+                push(f, r, "docs feitas e commits por publicar")
             }
         }
+        Pr::Open { .. } if r.dirty || r.unpushed => dirty(f, "ship")
+            .unwrap_or_else(|| push(f, r, "PR aberto com commits locais por publicar")),
         Pr::Open { state, detail } => match state.as_str() {
             "erro" => f
                 .step(
@@ -451,14 +487,11 @@ fn ship(f: &Facts) -> Step {
             "aguarda-review" => f
                 .step("ship", close, "PR verde à espera de review")
                 .blocked(detail.clone()),
-            _ => {
-                let s = f.step("ship", close, "PR verde: merge");
-                if f.merge_allowed {
-                    s
-                } else {
-                    s.blocked("o SP tem `merge: nunca`: pedir o merge ao humano")
-                }
-            }
+            _ => allowed(
+                f.step("ship", close, "PR verde: merge"),
+                f.merge_allowed,
+                "merge",
+            ),
         },
     }
 }

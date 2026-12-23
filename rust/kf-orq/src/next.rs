@@ -12,6 +12,17 @@ use std::time::Duration;
 
 const USAGE: &str = "usage: kf next [-h] [--json] [sp]\n";
 
+fn authorized(text: &str, key: &str) -> bool {
+    front_field(text, key).as_deref() == Some("auto")
+}
+
+fn report_url(text: &str) -> Option<String> {
+    let at = text.find("## Report")?;
+    let section = &text[at..];
+    let end = section.find("\n## ").unwrap_or(section.len());
+    pr_url(&section[..end])
+}
+
 fn waits(sps: &[Sp], sp: &Sp) -> Vec<String> {
     let (_, blocked) = eligibility(sps);
     blocked
@@ -139,7 +150,7 @@ fn pr_state(url: &str, dir: &str) -> Pr {
 
 fn pull_request(dir: &str, text: &str, has_worktree: bool) -> (Pr, String, String) {
     let branch = git_line(Path::new(dir), &["rev-parse", "--abbrev-ref", "HEAD"]);
-    let found = match pr_url(text) {
+    let found = match report_url(text) {
         Some(url) => Ok(Some(url)),
         None if has_worktree => latest_pr(dir, &branch),
         None => Ok(None),
@@ -169,6 +180,20 @@ fn dirty(dir: &Path) -> bool {
         .any(|l| !l.is_empty() && !l.get(3..).unwrap_or("").starts_with(".kaizen/"))
 }
 
+fn ahead(dir: &Path, range: &str) -> bool {
+    !matches!(
+        git_line(dir, &["rev-list", "--count", range]).as_str(),
+        "" | "0"
+    )
+}
+
+fn sealed(dir: &Path) -> bool {
+    let git_dir = git_line(dir, &["rev-parse", "--absolute-git-dir"]);
+    let head = git_line(dir, &["rev-parse", "HEAD"]);
+    std::fs::read_to_string(Path::new(&git_dir).join("kf-gate-seal"))
+        .is_ok_and(|seal| seal.trim() == head)
+}
+
 fn remote_of(repo: &Path, worktree: Option<&Path>, text: &str, shipping: bool) -> Remote {
     let dir = worktree.unwrap_or(repo);
     let config = kf_config::ler(repo);
@@ -186,16 +211,19 @@ fn remote_of(repo: &Path, worktree: Option<&Path>, text: &str, shipping: bool) -
     } else {
         base
     };
-    let missing = git_line(dir, &["rev-list", "--count", &format!("HEAD..{base}")]);
+    let full_gate = config
+        .get("gate")
+        .and_then(|g| g.get("full"))
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty());
+    let branch = git_line(dir, &["rev-parse", "--abbrev-ref", "HEAD"]);
     Remote {
-        behind: worktree.is_some() && !matches!(missing.as_str(), "" | "0"),
+        behind: worktree.is_some() && ahead(dir, &format!("HEAD..{base}")),
+        stale: worktree.is_some() && full_gate && !sealed(dir),
+        unpushed: worktree.is_some() && has_origin && ahead(dir, &format!("origin/{branch}..HEAD")),
         base,
         dirty: worktree.is_some_and(dirty),
-        full_gate: config
-            .get("gate")
-            .and_then(|g| g.get("full"))
-            .and_then(Value::as_array)
-            .is_some_and(|a| !a.is_empty()),
+        full_gate,
         dir: place,
         pr,
         pr_id,
@@ -220,7 +248,7 @@ fn gaps_of(sp: &Sp, text: &str) -> Vec<String> {
     );
     let needs_pr =
         crate::sp_close::ship_blocker(text, &sp.project, |_| Err(String::new())).is_some();
-    if needs_pr && pr_url(text).is_none() {
+    if needs_pr && report_url(text).is_none() {
         gaps.push("FALTA: URL do PR em '## Report'".into());
     }
     gaps
@@ -243,8 +271,9 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
         waiting: waits(sps, sp),
         review_required: tier != "pequena",
         gates_declared: !kf_sp::sp_gates::parse_run_gates(&text).is_empty(),
-        pr_allowed: field("pr") != "nunca",
-        merge_allowed: field("merge") != "nunca",
+        push_allowed: authorized(&text, "push"),
+        pr_allowed: authorized(&text, "pr"),
+        merge_allowed: authorized(&text, "merge"),
         ..Facts::default()
     };
     if sp.status != "Doing" || sp.kind == "program" {
@@ -281,7 +310,14 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
             &text,
             phase == Some("ship"),
         ));
-        f.repairs = kf_sp::sp_preflight::repairs(worktree.as_deref().unwrap_or(repo), &sp.slug);
+        let branch = worktree
+            .as_deref()
+            .map(|w| git_line(w, &["rev-parse", "--abbrev-ref", "HEAD"]));
+        f.repairs = kf_sp::sp_preflight::repairs(
+            worktree.as_deref().unwrap_or(repo),
+            &sp.slug,
+            branch.as_deref(),
+        );
     }
     f.review = review_of(&root, &sp.slug);
     if f.remote.is_none() {
@@ -329,5 +365,27 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             format!("kf next: {e}\nPróximo: kf sp-list\n"),
             1,
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::authorized;
+
+    #[test]
+    fn only_auto_authorizes_publishing() {
+        for key in ["push", "pr", "merge"] {
+            assert!(authorized(&format!("---\n{key}: auto\n---\n"), key));
+            for other in [
+                format!("{key}: pergunta\n"),
+                format!("{key}: nunca\n"),
+                String::new(),
+            ] {
+                assert!(
+                    !authorized(&format!("---\n{other}---\n"), key),
+                    "{key} {other}"
+                );
+            }
+        }
     }
 }

@@ -26,7 +26,7 @@ const GH: &str = r#"#!/bin/sh
 state=$(cat "$FAKE/pr" 2>/dev/null)
 case "$1 $2" in
   "pr list") [ -n "$state" ] && echo '[{"url":"https://github.com/o/demo/pull/7"}]' || echo '[]' ;;
-  "pr create") echo OPEN > "$FAKE/pr"; echo https://github.com/o/demo/pull/7 ;;
+  "pr create") case "$4" in origin/*) exit 1 ;; esac; echo OPEN > "$FAKE/pr"; echo https://github.com/o/demo/pull/7 ;;
   "pr merge") echo MERGED > "$FAKE/pr" ;;
   "pr view") echo "{\"state\":\"$state\",\"mergedAt\":\"2026-12-22T10:00:00Z\",\"mergeable\":\"MERGEABLE\",\"mergeStateStatus\":\"CLEAN\",\"reviewDecision\":\"\",\"headRefName\":\"agent/demo-cycle\",\"statusCheckRollup\":[{\"name\":\"t\",\"status\":\"COMPLETED\",\"conclusion\":\"SUCCESS\"}]}" ;;
 esac
@@ -207,6 +207,10 @@ impl World {
                 write(&wt.join("a.txt"), "changed\n");
             }
             let o = self.shell(cmd);
+            if cmd.contains("auditar ciclo") && wt.is_dir() && o.status.code() == Some(1) {
+                write(&wt.join("a.txt"), "fixed\n");
+                self.ok(&format!("git -C {} commit -q -am fix", wt.display()));
+            }
             let judged = cmd.contains("auditar ciclo") && o.status.code() == Some(1);
             assert!(
                 o.status.success() || judged,
@@ -253,6 +257,7 @@ fn an_sp_with_a_repo_goes_from_todo_to_merged_by_running_only_what_kf_next_says(
     ] {
         assert!(w.ran(part) > 0, "{part}: {:#?}", w.log);
     }
+    assert_eq!(w.ran("gate --full"), 2, "{:#?}", w.log);
 }
 
 #[test]
@@ -296,4 +301,52 @@ fn the_michi_skill_stays_a_pointer_to_kf_next() {
         assert!(skill.contains("kf next"), "{copy}");
         assert!(root.join(copy).join("references/michi-ciclo.md").is_file());
     }
+}
+
+#[test]
+fn a_long_slug_worktree_made_by_sb_worktree_is_not_reported_as_wrong_branch() {
+    let long = "demo-a-rather-long-story-name-for-the-worktree-2026-12-22";
+    let mut w = World::new(true);
+    fs::remove_file(w.path(&format!("sps/demo/TODO/{SLUG}.md"))).unwrap();
+    write(
+        &w.path(&format!("sps/demo/TODO/{long}.md")),
+        &SP.replace(SLUG, long),
+    );
+    w.ok(&format!("kf sp-aprovar {long} --rondas 1"));
+    w.ok(&format!("kf sp-move {long} --start"));
+    w.cwd = w.path("code/demo");
+    w.ok(&format!("kf sb-worktree ensure {long}"));
+    let v: Value = serde_json::from_str(&w.ok(&format!("kf next {long} --json"))).unwrap();
+    assert!(v["bloqueio"]["ec"].is_null(), "{v}");
+}
+
+#[test]
+fn a_pull_request_quoted_outside_the_report_is_not_the_one_of_this_sp() {
+    let mut w = World::new(true);
+    let todo = w.path(&format!("sps/demo/TODO/{SLUG}.md"));
+    write(
+        &todo,
+        &SP.replace("Demo.\n", "See https://github.com/o/demo/pull/3.\n"),
+    );
+    w.ok(&format!("kf sp-aprovar {SLUG} --rondas 1"));
+    for _ in 0..MAX_TURNS {
+        let v = w.next();
+        let cmd = v["cmd"].as_str().unwrap().to_string();
+        assert!(!cmd.contains("pr-fechar 3"), "{v}");
+        if cmd.contains("push -u") || cmd.contains("pr-corpo") {
+            return;
+        }
+        let block = &v["bloqueio"];
+        if !block.is_null() && block["ec"].is_null() {
+            assert!(w.unblock(block["texto"].as_str().unwrap()), "{v}");
+            continue;
+        }
+        let wt = w.path("code-wt/demo-cycle");
+        if v["fase"] == "fazer" && cmd.contains(" fim ") && wt.is_dir() {
+            write(&wt.join("a.txt"), "changed\n");
+        }
+        w.shell(&cmd);
+        w.log.push(cmd);
+    }
+    panic!("ship never reached: {:#?}", w.log);
 }
