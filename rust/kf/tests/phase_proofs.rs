@@ -373,7 +373,7 @@ fn ci_of_another_repository_is_not_recorded() {
     assert_eq!(fx.journal(SLUG), "");
     git(
         &fx.repo(),
-        &["remote", "set-url", "origin", "git@github.com:Own/Proj.git"],
+        &["remote", "set-url", "origin", "github.com:Own/Proj.git"],
     );
     let (rc, out) = fx.kf(&["ci-watch", "9", "--once", "--repo", "own/proj"]);
     assert_eq!(rc, 0, "{out}");
