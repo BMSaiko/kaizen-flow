@@ -20,7 +20,8 @@ fn classe_erro(e: &std::io::Error) -> &'static str {
 
 fn docs_notice(sp: &Sp) -> Option<String> {
     let project = sp.fm.get("project")?;
-    let repo = kf_wt::gates_repo::gates_repo(project, "")?;
+    let declared = sp.fm.get("repo").unwrap_or("");
+    let repo = kf_wt::gates_repo::gates_repo(project, declared)?;
     let config = kf_config::ler(&repo);
     let settings = kf_config::docs_settings(&config).ok()?;
     let nivel = settings

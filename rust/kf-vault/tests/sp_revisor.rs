@@ -761,6 +761,7 @@ fn run_cli(e: &Env, args: &[&str]) -> (i32, String, String) {
         models: models.clone(),
         stat: &stat,
         root: Some(e.root()),
+        backend: None,
     };
     let argv: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     let (mut o, mut er) = (String::new(), String::new());
@@ -852,4 +853,257 @@ fn seed_reviews_a_root_commit_against_the_empty_tree() {
         text.contains(&format!("git diff {base} HEAD --stat")),
         "{text}"
     );
+}
+
+#[test]
+fn cli_findings_with_wait_launches_before_waiting() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    let ach = e.dir.path().join("a.md");
+    let ach = ach.to_str().unwrap();
+    let (_, out, err) = run_cli(
+        &e,
+        &[
+            "--sp",
+            sp,
+            "--achados",
+            ach,
+            "--esperar",
+            "--inline",
+            "--cwd",
+            "/c",
+        ],
+    );
+    assert!(out.contains("review não independente"), "{out}{err}");
+    assert!(!err.contains("revisor sem registo"), "{err}");
+}
+
+#[test]
+fn cli_errors_name_the_full_command() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    let full = format!("kf sp-revisor --sp {sp} --achados <ficheiro> --esperar");
+    let (rc, _, err) = run_cli(&e, &["--sp", sp]);
+    assert_eq!(rc, 2);
+    assert!(err.contains(&full), "{err}");
+    let (rc, _, err) = run_cli(&e, &["--achados", "a.md"]);
+    assert_eq!(rc, 2);
+    assert!(
+        err.contains("kf sp-revisor --achados a.md --sp <SP.md> --esperar"),
+        "{err}"
+    );
+}
+
+#[test]
+fn cli_launches_the_pane_and_returns_only_when_it_is_done() {
+    let e = Env::new();
+    let sp = e.sp();
+    let ach = e.dir.path().join("a.md");
+    let b = fake_ok();
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat: &stat,
+        root: Some(e.root()),
+        backend: Some(&b),
+    };
+    let argv: Vec<String> = [
+        "--sp",
+        sp.to_str().unwrap(),
+        "--achados",
+        ach.to_str().unwrap(),
+        "--esperar",
+        "--timeout",
+        "60",
+        "--cwd",
+        e.dir.path().to_str().unwrap(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let root = e.root();
+    let key = "revisor-proj-algo-2026-11-11";
+    let done = std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let Ok(q) = pe::find_queue(key, Some(&root)) else {
+            continue;
+        };
+        let running = pe::read_sp_of(&q, key, Some(&root))
+            .is_ok_and(|m| m.get("estado").and_then(|v| v.as_str()) == Some("a-correr"));
+        if running {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            pe::transition(
+                key,
+                "done",
+                None,
+                Some(&q),
+                Some(&root),
+                None,
+                false,
+                &vec![],
+            )
+            .unwrap();
+            return;
+        }
+    });
+    let (mut o, mut er) = (String::new(), String::new());
+    let rc = sr::execute(&argv, &ctx, &mut o, &mut er);
+    assert_eq!(rc, 0, "{o}{er}");
+    done.join().unwrap();
+    assert_eq!(b.opened.borrow().len(), 1);
+    assert!(o.contains("a-correr") && o.contains("revisor done"), "{o}");
+}
+
+#[test]
+fn suggested_command_keeps_the_original_options() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    let (rc, _, err) = run_cli(&e, &["--sp", sp, "--base", "origin/main", "--cwd", "/a b"]);
+    assert_eq!(rc, 2);
+    let want = format!(
+        "kf sp-revisor --sp {sp} --base origin/main --cwd '/a b' --achados <ficheiro> --esperar"
+    );
+    assert!(err.contains(&want), "{err}");
+}
+
+fn suggested(err: &str) -> Vec<String> {
+    let line = err
+        .lines()
+        .find_map(|l| l.split_once("correr: kf sp-revisor "))
+        .unwrap_or_else(|| panic!("no suggestion in {err}"))
+        .1;
+    line.split_whitespace().map(String::from).collect()
+}
+
+#[test]
+fn suggestions_drop_whatever_was_invalid() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    for bad in [
+        &["--checklist", "foo"][..],
+        &["--timeout", "abc"],
+        &["X"],
+        &["--cwd"],
+    ] {
+        let mut args = vec!["--sp", sp];
+        args.extend_from_slice(bad);
+        let (rc, _, err) = run_cli(&e, &args);
+        assert_eq!(rc, 2, "{err}");
+        assert!(sr::parse(&suggested(&err)).is_ok(), "{err}");
+    }
+    let (rc, _, err) = run_cli(&e, &["--sp", "nope.md", "--achados", "a.md"]);
+    assert_eq!(rc, 1);
+    assert!(err.contains("--sp <SP.md>"), "{err}");
+}
+
+#[test]
+fn timeout_suggestion_quotes_the_sp_path() {
+    let e = Env::new();
+    std::fs::create_dir_all(e.dir.path().join("a b")).unwrap();
+    let sp = e.dir.path().join("a b/proj-algo-2026-11-11.md");
+    std::fs::copy(e.sp(), &sp).unwrap();
+    let root = e.root();
+    let b = fake_ok();
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat: &stat,
+        root: Some(root),
+        backend: Some(&b),
+    };
+    let ach = e.dir.path().join("a.md");
+    let argv: Vec<String> = [
+        "--sp",
+        sp.to_str().unwrap(),
+        "--achados",
+        ach.to_str().unwrap(),
+        "--esperar",
+        "--timeout",
+        "1",
+        "--cwd",
+        e.dir.path().to_str().unwrap(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let (mut o, mut er) = (String::new(), String::new());
+    assert_eq!(
+        sr::execute(&argv, &ctx, &mut o, &mut er),
+        sr::RC_TIMEOUT,
+        "{o}{er}"
+    );
+    assert!(
+        er.contains(&format!("--sp '{}' --esperar", sp.display())),
+        "{er}"
+    );
+}
+
+#[test]
+fn failed_launch_names_the_command_to_repeat() {
+    let e = Env::new();
+    let sp = e.sp();
+    let b = Fake::default();
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat: &stat,
+        root: Some(e.root()),
+        backend: Some(&b),
+    };
+    let ach = e.dir.path().join("a.md");
+    let argv: Vec<String> = [
+        "--sp",
+        sp.to_str().unwrap(),
+        "--achados",
+        ach.to_str().unwrap(),
+        "--cwd",
+        e.dir.path().to_str().unwrap(),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let (mut o, mut er) = (String::new(), String::new());
+    assert_eq!(sr::execute(&argv, &ctx, &mut o, &mut er), 1, "{o}{er}");
+    assert!(
+        er.contains("não arrancou; correr: kf sp-revisor --sp "),
+        "{er}"
+    );
+}
+
+#[test]
+fn suggestion_replaces_a_missing_directory_and_quotes_empty_values() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    let (_, _, err) = run_cli(&e, &["--sp", sp, "--cwd", "/nope/x", "--base", ""]);
+    assert!(err.contains("--base '' --achados"), "{err}");
+    let mut o = String::new();
+    let mut er = String::new();
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat: &sr_failing_stat,
+        root: Some(e.root()),
+        backend: None,
+    };
+    let argv: Vec<String> = [
+        "--sp",
+        sp,
+        "--achados",
+        "a.md",
+        "--cwd",
+        "/nope/x",
+        "--base",
+        "HEAD",
+        "--inline",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    sr::execute(&argv, &ctx, &mut o, &mut er);
+    assert!(er.contains("--cwd <dir> --base HEAD"), "{er}");
+}
+
+fn sr_failing_stat(_: &str, _: &str) -> std::result::Result<String, String> {
+    Err("git diff HEAD...HEAD falhou".into())
 }

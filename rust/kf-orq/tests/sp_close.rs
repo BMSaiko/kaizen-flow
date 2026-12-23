@@ -934,3 +934,70 @@ fn an_open_closing_step_still_closes_the_sp() {
     let (rc, lines) = close(&d, "a", &o).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
 }
+
+fn gate_repo(name: &str, gate: &str) -> (PathBuf, PathBuf) {
+    let d = tmp(name);
+    let repo = d.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q"]);
+    git(&repo, &["config", "core.hooksPath", "/dev/null"]);
+    std::fs::write(repo.join("a.txt"), "a").unwrap();
+    git(&repo, &["add", "."]);
+    git(
+        &repo,
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "i",
+        ],
+    );
+    std::env::set_var("XDG_CACHE_HOME", d.join("cache"));
+    let head = format!("repo: {}\n", repo.display());
+    make_sp(&d, "Doing", "a", gate, &head, PROOF);
+    (d, repo)
+}
+
+fn close_again(d: &Path) -> (i32, String) {
+    let done = d.join("central/demo/Done/a.md");
+    std::fs::rename(&done, d.join("central/demo/Doing/a.md")).unwrap();
+    let (rc, lines) = close(d, "a", &opts(d, None)).unwrap();
+    (rc, joined(&lines))
+}
+
+#[test]
+fn green_gate_is_reused_only_while_the_tree_is_identical() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let runs = tmp("reuse-count").join("runs");
+    let (d, repo) = gate_repo("reuse", &format!("echo x >> {}", runs.display()));
+    let count = || std::fs::read_to_string(&runs).unwrap().lines().count();
+    let (rc, lines) = close(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    let (rc, out) = close_again(&d);
+    assert_eq!((rc, count()), (0, 1), "{out}");
+    assert!(out.contains("(cache)"), "{out}");
+    std::fs::write(repo.join("new.txt"), "n").unwrap();
+    close_again(&d);
+    assert_eq!(count(), 2);
+    std::fs::write(repo.join("a.txt"), "b").unwrap();
+    close_again(&d);
+    assert_eq!(count(), 3);
+    git(&repo, &["add", "."]);
+    git(
+        &repo,
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qm",
+            "c",
+        ],
+    );
+    close_again(&d);
+    assert_eq!(count(), 4);
+}

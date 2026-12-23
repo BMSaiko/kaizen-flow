@@ -552,7 +552,16 @@ fn verify(
             lines.push(format!("{slug}: gate vermelho, SP continua em Doing"));
             return Err((2, lines));
         }
-        let out = step("gates", || run_sp_gates(&gates, None));
+        let reusable: Vec<RunGate> = gates
+            .iter()
+            .cloned()
+            .map(|mut g| {
+                g.cache &= g.inputs.is_empty();
+                g
+            })
+            .collect();
+        let cache = kf_sp::sp_gates::default_cache_path();
+        let out = step("gates", || run_sp_gates(&reusable, Some(&cache)));
         lines.push(summary(&out));
         let green = succeeded(&out, &gates);
         if let Err(e) = kf_sp::sp_gates::record_gate_run(&sp.path, green) {

@@ -448,3 +448,180 @@ fn sp_gates_cache_opt_out_and_impure_commands_never_cache() {
     assert!(!parsed[0].cache && parsed[1].cache);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn forced_red_run_drops_the_earlier_green() {
+    let d = kf_test::scratch("sp-gates-forced-red");
+    let repo = d.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    for args in [
+        "init -q",
+        "config core.hooksPath /dev/null",
+        "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
+    ] {
+        assert!(std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args.split(' '))
+            .status()
+            .unwrap()
+            .success());
+    }
+    let flag = d.join("flag");
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new(
+        &format!("test ! -e {}", flag.display()),
+        repo.to_str().unwrap(),
+        30,
+    );
+    let gates = std::slice::from_ref(&g);
+    assert_eq!(run_gates(gates, Some(&cache))[0].rc, 0);
+    std::fs::write(&flag, "").unwrap();
+    assert!(run_gates(gates, Some(&cache))[0].cached);
+    assert_eq!(kf_sp::sp_gates::rerun_gates(gates, Some(&cache))[0].rc, 1);
+    let after = run_gates(gates, Some(&cache));
+    assert!(!after[0].cached && after[0].rc == 1);
+}
+
+#[test]
+fn untracked_files_anywhere_invalidate_a_gate_run_from_a_subdirectory() {
+    let d = kf_test::scratch("sp-gates-subdir-untracked");
+    let repo = d.join("repo");
+    let sub = repo.join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    for args in [
+        "init -q",
+        "config core.hooksPath /dev/null",
+        "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
+    ] {
+        assert!(std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args.split(' '))
+            .status()
+            .unwrap()
+            .success());
+    }
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new("true", sub.to_str().unwrap(), 30);
+    let cached = || run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached;
+    std::fs::write(sub.join("in.txt"), "1").unwrap();
+    assert!(!cached());
+    assert!(cached());
+    std::fs::write(sub.join("in.txt"), "2").unwrap();
+    assert!(!cached());
+    std::fs::write(repo.join("out.txt"), "1").unwrap();
+    assert!(!cached());
+}
+
+#[test]
+fn a_nested_untracked_repo_is_never_cached() {
+    let d = kf_test::scratch("sp-gates-nested-repo");
+    let repo = d.join("repo");
+    let nested = repo.join("nested");
+    std::fs::create_dir_all(&nested).unwrap();
+    for dir in [&repo, &nested] {
+        for args in [
+            "init -q",
+            "config core.hooksPath /dev/null",
+            "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
+        ] {
+            assert!(std::process::Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(args.split(' '))
+                .status()
+                .unwrap()
+                .success());
+        }
+    }
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new("true", repo.to_str().unwrap(), 30);
+    for _ in 0..2 {
+        assert!(!run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached);
+    }
+}
+
+fn git_in(dir: &std::path::Path, args: &str) {
+    assert!(std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "protocol.file.allow=always",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(args.split(' '))
+        .status()
+        .unwrap()
+        .success());
+}
+
+fn new_repo(dir: &std::path::Path) {
+    std::fs::create_dir_all(dir).unwrap();
+    git_in(dir, "init -q");
+    git_in(dir, "config core.hooksPath /dev/null");
+    std::fs::write(dir.join("f"), "1").unwrap();
+    git_in(dir, "add f");
+    git_in(dir, "commit -qm i");
+}
+
+#[test]
+fn submodule_changes_are_never_reused_whatever_the_git_config() {
+    let d = kf_test::scratch("sp-gates-submodule");
+    let (repo, lib) = (d.join("repo"), d.join("lib"));
+    new_repo(&lib);
+    new_repo(&repo);
+    git_in(&repo, &format!("submodule add -q {} s", lib.display()));
+    git_in(&repo, "commit -qm s");
+    git_in(&repo, "config diff.submodule log");
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new("true", repo.to_str().unwrap(), 30);
+    let cached = || run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached;
+    assert!(!cached());
+    assert!(cached());
+    std::fs::write(repo.join("s/new"), "1").unwrap();
+    assert!(!cached());
+    assert!(!cached());
+    std::fs::write(repo.join("s/f"), "2").unwrap();
+    assert!(!cached());
+    assert!(!cached());
+}
+
+#[test]
+fn untracked_mode_and_link_target_are_part_of_the_hash() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = kf_test::scratch("sp-gates-mode-link");
+    let repo = d.join("repo");
+    new_repo(&repo);
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new("true", repo.to_str().unwrap(), 30);
+    let cached = || run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached;
+    let script = repo.join("run.sh");
+    std::fs::write(&script, "x").unwrap();
+    std::os::unix::fs::symlink("/tmp", repo.join("link")).unwrap();
+    assert!(!cached());
+    assert!(cached());
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(!cached());
+    std::fs::remove_file(repo.join("link")).unwrap();
+    std::os::unix::fs::symlink("/usr", repo.join("link")).unwrap();
+    assert!(!cached());
+}
+
+#[test]
+fn a_tree_edited_while_the_gate_runs_is_not_recorded() {
+    let d = kf_test::scratch("sp-gates-midrun");
+    let repo = d.join("repo");
+    new_repo(&repo);
+    let cache = d.join("cache.json");
+    let g = kf_sp::sp_gates::RunGate::new("echo 2 >> f", repo.to_str().unwrap(), 30);
+    run_gates(std::slice::from_ref(&g), Some(&cache));
+    git_in(&repo, "checkout -q f");
+    assert!(!run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached);
+}
