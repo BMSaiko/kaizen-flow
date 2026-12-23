@@ -28,7 +28,7 @@ case "$1 $2" in
   "pr list") [ -n "$state" ] && echo '[{"url":"https://github.com/o/demo/pull/7"}]' || echo '[]' ;;
   "pr create") case "$4" in origin/*) exit 1 ;; esac; echo OPEN > "$FAKE/pr"; echo https://github.com/o/demo/pull/7 ;;
   "pr merge") echo MERGED > "$FAKE/pr" ;;
-  "pr view") echo "{\"state\":\"$state\",\"mergedAt\":\"2026-12-22T10:00:00Z\",\"mergeable\":\"MERGEABLE\",\"mergeStateStatus\":\"CLEAN\",\"reviewDecision\":\"\",\"headRefName\":\"agent/demo-cycle\",\"statusCheckRollup\":[{\"name\":\"t\",\"status\":\"COMPLETED\",\"conclusion\":\"SUCCESS\"}]}" ;;
+  "pr view") echo "{\"state\":\"$state\",\"mergedAt\":\"2026-12-22T10:00:00Z\",\"mergeable\":\"MERGEABLE\",\"mergeStateStatus\":\"CLEAN\",\"reviewDecision\":\"\",\"headRefName\":\"agent/demo-cycle\",\"statusCheckRollup\":$(cat "$FAKE/checks" 2>/dev/null || echo '[{"name":"t","status":"COMPLETED","conclusion":"SUCCESS"}]')}" ;;
 esac
 "#;
 
@@ -131,6 +131,11 @@ impl World {
             .env("SB_CODE_ROOT", root.join("code"))
             .env("SB_LOOPS_DIR", root.join("loops"))
             .env("SP_FILA_ROOT", root.join("queue"))
+            .env("GIT_CONFIG_COUNT", "2")
+            .env("GIT_CONFIG_KEY_0", "maintenance.auto")
+            .env("GIT_CONFIG_VALUE_0", "false")
+            .env("GIT_CONFIG_KEY_1", "gc.auto")
+            .env("GIT_CONFIG_VALUE_1", "0")
             .env("GIT_AUTHOR_NAME", "t")
             .env("GIT_AUTHOR_EMAIL", "t@t")
             .env("GIT_COMMITTER_NAME", "t")
@@ -158,6 +163,8 @@ impl World {
             .map(|(p, _)| p)
             .collect();
         assert!(changed.is_empty(), "kf next wrote {changed:?}");
+        let removed: Vec<_> = before.keys().filter(|p| !after.contains_key(*p)).collect();
+        assert!(removed.is_empty(), "kf next removed {removed:?}");
         serde_json::from_slice(&o.stdout).unwrap()
     }
 
@@ -190,12 +197,31 @@ impl World {
     }
 
     fn drive(&mut self) {
+        self.drive_until(|_| false);
+    }
+
+    fn configure(&self, config: &str) {
+        let repo = self.path("code/demo");
+        write(&repo.join("kaizen.config.json"), config);
+        self.ok(&format!(
+            "git -C {0} commit -q -am config && git -C {0} push -q origin main",
+            repo.display()
+        ));
+    }
+
+    fn drive_until(&mut self, stop: fn(&Value) -> bool) -> Value {
         for _ in 0..MAX_TURNS {
             let v = self.next();
             let Some(cmd) = v["cmd"].as_str() else {
-                return;
+                return v;
             };
             self.log.push(format!("{} | {cmd}", v["fase"]));
+            if stop(&v) {
+                return v;
+            }
+            let last = self.log.last().unwrap();
+            let repeated = self.log.iter().rev().take_while(|l| *l == last).count();
+            assert!(repeated < 4, "stuck: {:#?}", self.log);
             let block = &v["bloqueio"];
             if !block.is_null() && block["ec"].is_null() {
                 let t = block["texto"].as_str().unwrap();
@@ -349,4 +375,103 @@ fn a_pull_request_quoted_outside_the_report_is_not_the_one_of_this_sp() {
         w.log.push(cmd);
     }
     panic!("ship never reached: {:#?}", w.log);
+}
+
+fn closes_pr(v: &Value) -> bool {
+    v["cmd"].as_str().unwrap().contains("pr-fechar")
+}
+
+#[test]
+fn a_repo_without_ci_still_reaches_the_merge() {
+    let mut w = World::new(true);
+    write(&w.path("home/checks"), "[]");
+    let v = w.drive_until(closes_pr);
+    assert!(v["bloqueio"].is_null(), "{v}");
+}
+
+#[test]
+fn a_quality_profile_gets_its_proofs_and_merges() {
+    let mut w = World::new(true);
+    w.configure(r#"{"desenvolvimento":{"metodo":"worktree-pr","ramo_principal":"main","pr_merge":"auto-se-verde"},"gate":{"full":["true"]},"qualidade":{"bloqueantes":["true"]}}"#);
+    w.drive();
+    w.assert_done();
+    assert!(w.ran("--auditoria-relatorio") > 0, "{:#?}", w.log);
+    assert_eq!(
+        fs::read_to_string(w.path("home/pr")).unwrap().trim(),
+        "MERGED"
+    );
+}
+
+#[test]
+fn a_repo_that_asks_before_merging_blocks_until_a_human_merges() {
+    for config in [
+        r#"{"desenvolvimento":{"metodo":"worktree-pr","ramo_principal":"main","pr_merge":"pergunta"}}"#,
+        "{}",
+    ] {
+        let mut w = World::new(true);
+        w.configure(config);
+        let v = w.drive_until(|v| {
+            v["bloqueio"]["texto"]
+                .as_str()
+                .is_some_and(|t| t.contains("merge"))
+        });
+        assert!(v["bloqueio"]["ec"].is_null(), "{v}");
+        write(&w.path("home/pr"), "MERGED");
+        w.drive();
+        w.assert_done();
+    }
+}
+
+#[test]
+fn a_repo_without_origin_closes_without_a_push() {
+    let mut w = World::new(true);
+    w.ok(&format!(
+        "git -C {} remote remove origin",
+        w.path("code/demo").display()
+    ));
+    w.drive();
+    w.assert_done();
+    assert_eq!(w.ran(" push "), 0, "{:#?}", w.log);
+}
+
+#[test]
+fn a_worktree_moved_to_another_branch_is_switched_back() {
+    let w = World::new(true);
+    w.ok(&format!("kf sp-aprovar {SLUG} --rondas 1"));
+    w.ok(&format!("kf sp-move {SLUG} --start"));
+    w.ok(w.next()["cmd"].as_str().unwrap());
+    let wt = w.path("code-wt/demo-cycle").display().to_string();
+    w.ok(&format!("git -C {wt} switch -q -c stray"));
+    let v = w.next();
+    assert_eq!(v["bloqueio"]["ec"], "EC-041", "{v}");
+    w.ok(v["cmd"].as_str().unwrap());
+    assert_eq!(
+        w.ok(&format!("git -C {wt} branch --show-current")).trim(),
+        "agent/demo-cycle"
+    );
+    assert!(w.next()["bloqueio"].is_null());
+}
+
+#[test]
+fn an_sp_in_doing_comes_before_the_queue_from_any_folder() {
+    let mut w = World::new(true);
+    for other in ["demo-second-2026-12-22", "demo-third-2026-12-22"] {
+        write(
+            &w.path(&format!("sps/demo/TODO/{other}.md")),
+            &SP.replace(SLUG, other)
+                .replace("priority: P1", "priority: P0"),
+        );
+    }
+    w.ok(&format!("kf sp-aprovar {SLUG} --rondas 1"));
+    w.ok(&format!("kf sp-move {SLUG} --start"));
+    w.cwd = w.path("code/demo");
+    let v: Value = serde_json::from_str(&w.ok("kf next --json")).unwrap();
+    assert_eq!(v["sp"], SLUG);
+    w.ok("kf sp-aprovar demo-second-2026-12-22 --rondas 1");
+    w.ok("kf sp-move demo-second-2026-12-22 --start");
+    let o = w.shell("kf next --json");
+    assert_eq!(o.status.code(), Some(1));
+    for slug in [SLUG, "demo-second-2026-12-22"] {
+        assert!(text(&o).contains(slug), "{}", text(&o));
+    }
 }

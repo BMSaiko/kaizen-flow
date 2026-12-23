@@ -1,5 +1,5 @@
 use kf_sp::next_step::{
-    decide, Facts, Pr, Remote, Repair, Review, Step, EC_BEHIND, EC_CONFLICT, EC_RED_CI,
+    decide, Audit, Facts, Pr, Remote, Repair, Review, Step, EC_BEHIND, EC_CONFLICT, EC_RED_CI,
 };
 
 fn facts(status: &str, missing: &[&str]) -> Facts {
@@ -31,6 +31,10 @@ fn remote(pr: Pr) -> Option<Remote> {
         full_gate: true,
         stale: false,
         unpushed: false,
+        method: true,
+        auto_merge: true,
+        audit: None,
+        review_proof: false,
         pr,
         pr_id: "7".into(),
         pr_repo: "o/r".into(),
@@ -621,4 +625,48 @@ fn quoted_paths_reach_the_shell_unchanged() {
             .unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout), path);
     }
+}
+
+#[test]
+fn a_quality_profile_asks_for_its_proofs_before_publishing() {
+    let audit = |done: bool| Audit {
+        report: "/r".into(),
+        done,
+    };
+    let mut f = shipping(remote(Pr::Missing { pushed: false }));
+    f.remote.as_mut().unwrap().audit = Some(audit(false));
+    assert_eq!(
+        decide(&f).cmd.as_deref(),
+        Some("kf auditar --repo /w --base origin/main --sp /sps/s.md --relatorio /r")
+    );
+    let mut f = shipping(open_pr("pronto"));
+    f.remote.as_mut().unwrap().audit = Some(audit(true));
+    f.remote.as_mut().unwrap().review_proof = true;
+    assert!(decide(&f).cmd.unwrap().contains("kf sp-revisor"));
+    f.review.verdict = Some("APROVADO".into());
+    assert_eq!(
+        decide(&f).cmd.as_deref(),
+        Some("kf pr-fechar 7 --sp s --repo /w --auditoria-relatorio /r --review-estado /w/s.veredicto")
+    );
+}
+
+#[test]
+fn a_repo_that_does_not_merge_alone_waits_for_a_human() {
+    let asks = shipping(changed(open_pr("pronto"), |r| r.auto_merge = false));
+    assert!(decide(&asks).block.is_some());
+    let no_method = |pr| shipping(changed(pr, |r| r.method = false));
+    let s = decide(&no_method(open_pr("pronto")));
+    assert!(s.block.is_some());
+    assert!(!s.cmd.unwrap().contains("pr-fechar"));
+    let s = decide(&no_method(remote(Pr::Merged)));
+    assert!(s.block.is_none());
+    assert!(s.cmd.unwrap().contains("passo ship/commit"));
+}
+
+#[test]
+fn a_repo_without_pull_requests_records_the_commit() {
+    let f = shipping(remote(Pr::Local));
+    assert!(decide(&f).cmd.unwrap().contains("passo ship/commit"));
+    let f = shipping(changed(remote(Pr::Local), |r| r.dirty = true));
+    assert!(decide(&f).block.is_some());
 }

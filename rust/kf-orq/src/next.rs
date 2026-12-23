@@ -1,7 +1,7 @@
-use crate::pr_watch::{classify, fetch, has_no_checks};
+use crate::pr_watch::{classify, fetch};
 use crate::proc;
 use crate::sp_close::{faltas_texto, pr_url, reflect_pendentes};
-use kf_sp::next_step::{decide, Facts, Pr, Remote, Review, Step};
+use kf_sp::next_step::{decide, Audit, Facts, Pr, Remote, Review, Step};
 use kf_sp::phases::{escalao_de_texto, front_field, journals_for, progress, required_for};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{eligibility, Sp};
@@ -60,7 +60,25 @@ fn next_todo(sps: &[Sp]) -> Option<&Sp> {
 
 fn choose<'a>(sps: &'a [Sp], wanted: Option<&str>, cwd: &Path) -> Result<Option<&'a Sp>, String> {
     let Some(raw) = wanted else {
-        return Ok(current(sps, cwd).or_else(|| next_todo(sps)));
+        if let Some(sp) = current(sps, cwd) {
+            return Ok(Some(sp));
+        }
+        let doing: Vec<&Sp> = sps
+            .iter()
+            .filter(|s| s.status == "Doing" && s.kind != "program")
+            .collect();
+        return match doing.as_slice() {
+            [] => Ok(next_todo(sps)),
+            [sp] => Ok(Some(sp)),
+            many => Err(format!(
+                "{} SPs em Doing, escolher com `kf next <slug>`: {}",
+                many.len(),
+                many.iter()
+                    .map(|s| s.slug.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+        };
     };
     let slug = kf_sp::sp_summary::normalize_ref(sps, raw);
     let found = kf_sp::sp_find::find(sps, &slug, "");
@@ -136,10 +154,6 @@ fn pr_state(url: &str, dir: &str) -> Pr {
         Ok(v) => match classify(&v) {
             ("merged", _) => Pr::Merged,
             ("closed", _) => Pr::Closed,
-            ("pronto", _) if has_no_checks(&v) => Pr::Open {
-                state: "pendente".into(),
-                detail: String::new(),
-            },
             (state, detail) => Pr::Open {
                 state: state.into(),
                 detail,
@@ -194,14 +208,44 @@ fn sealed(dir: &Path) -> bool {
         .is_ok_and(|seal| seal.trim() == head)
 }
 
-fn remote_of(repo: &Path, worktree: Option<&Path>, text: &str, shipping: bool) -> Remote {
+fn audit_of(dir: &Path, report: &Path) -> Audit {
+    let clean =
+        std::fs::read_to_string(report).is_ok_and(|t| t.lines().any(|l| l == "sem achados"));
+    let commit = git_line(dir, &["log", "-1", "--format=%ct"])
+        .parse::<u64>()
+        .unwrap_or(u64::MAX);
+    let written = modified(report)
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    Audit {
+        report: report.to_string_lossy().into_owned(),
+        done: clean && written >= commit,
+    }
+}
+
+fn remote_of(
+    repo: &Path,
+    worktree: Option<&Path>,
+    text: &str,
+    shipping: bool,
+    report: &Path,
+) -> Remote {
     let dir = worktree.unwrap_or(repo);
-    let config = kf_config::ler(repo);
+    let config = kf_config::ler(dir);
+    let method = kf_config::desenvolvimento(&config);
+    let quality = kf_config::qualidade(&config);
+    let proof = |phase: &str| {
+        quality["fases"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|f| f == phase))
+    };
     let base = kf_sp::sp_preflight::main_branch(repo, &repo.to_string_lossy())
         .unwrap_or_else(|| "main".into());
     let has_origin = !git_line(repo, &["remote", "get-url", "origin"]).is_empty();
     let place = dir.to_string_lossy().into_owned();
-    let (pr, pr_id, pr_repo) = if shipping && has_origin {
+    let (pr, pr_id, pr_repo) = if !has_origin || method["metodo"] == "worktree-merge" {
+        (Pr::Local, String::new(), String::new())
+    } else if shipping {
         pull_request(&place, text, worktree.is_some())
     } else {
         (Pr::Missing { pushed: false }, String::new(), String::new())
@@ -224,6 +268,10 @@ fn remote_of(repo: &Path, worktree: Option<&Path>, text: &str, shipping: bool) -
         base,
         dirty: worktree.is_some_and(dirty),
         full_gate,
+        method: method["metodo"] == "worktree-pr",
+        auto_merge: method["pr_merge"] == "auto-se-verde",
+        audit: proof("auditar").then(|| audit_of(dir, report)),
+        review_proof: proof("review"),
         dir: place,
         pr,
         pr_id,
@@ -281,7 +329,17 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
     }
     let repo = kf_wt::gates_repo::repo_of_sp(&sp.path)
         .filter(|r| kf_wt::sb_worktree::main_worktree(r).is_some());
-    let worktree = repo.as_deref().and_then(|r| worktree_of(r, &sp.slug));
+    let by_branch = repo.as_deref().and_then(|r| worktree_of(r, &sp.slug));
+    let (worktree, branch) = match by_branch {
+        Some(w) => {
+            let branch = git_line(&w, &["rev-parse", "--abbrev-ref", "HEAD"]);
+            (Some(w), Some(branch))
+        }
+        None => repo
+            .as_deref()
+            .and_then(|r| kf_wt::sb_worktree::worktree_in_folder(r, &sp.slug))
+            .map_or((None, None), |(w, b)| (Some(w), b)),
+    };
     let root = worktree
         .as_deref()
         .or(repo.as_deref())
@@ -309,10 +367,8 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
             worktree.as_deref(),
             &text,
             phase == Some("ship"),
+            &kf_disco::state_dir(&root).join(format!("{}.auditoria.md", sp.slug)),
         ));
-        let branch = worktree
-            .as_deref()
-            .map(|w| git_line(w, &["rev-parse", "--abbrev-ref", "HEAD"]));
         f.repairs = kf_sp::sp_preflight::repairs(
             worktree.as_deref().unwrap_or(repo),
             &sp.slug,

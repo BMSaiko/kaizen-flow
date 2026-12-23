@@ -542,6 +542,38 @@ pub fn worktree_for_slug(root: &Path, slug: &str) -> R<Option<PathBuf>> {
     find(root, &name)
 }
 
+pub fn worktree_in_folder(root: &Path, slug: &str) -> Option<(PathBuf, Option<String>)> {
+    let all = worktrees(root).ok()?;
+    let main = all.first()?.0.file_name()?.to_string_lossy().into_owned();
+    let stem = slug_in_date(slug);
+    let mut names = vec![stem.clone(), slug.to_string()];
+    for name in [name_of(slug), name_of(&stem), resolve_name(root, slug)]
+        .into_iter()
+        .flatten()
+    {
+        let owner =
+            git(root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
+        if owner.is_empty() || owner == slug || owner == stem {
+            names.push(name);
+        }
+    }
+    let path = all.into_iter().skip(1).map(|(p, _)| p).find(|p| {
+        let folder = p.file_name().unwrap_or_default().to_string_lossy();
+        p.is_dir()
+            && names.iter().any(|n| {
+                folder == *n || folder == format!("sb-{n}") || folder == format!("{main}-{n}")
+            })
+    })?;
+    let branch = names.into_iter().map(|n| format!("agent/{n}")).find(|b| {
+        git(
+            root,
+            &["rev-parse", "--verify", "-q", &format!("refs/heads/{b}")],
+        )
+        .is_ok()
+    });
+    Some((path, branch))
+}
+
 pub fn main_worktree(root: &Path) -> Option<PathBuf> {
     let out = git(root, &["worktree", "list", "--porcelain"]).ok()?;
     out.lines()

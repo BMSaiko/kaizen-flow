@@ -93,6 +93,13 @@ pub enum Pr {
     Merged,
     Closed,
     Unknown(String),
+    Local,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Audit {
+    pub report: String,
+    pub done: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -104,6 +111,10 @@ pub struct Remote {
     pub full_gate: bool,
     pub stale: bool,
     pub unpushed: bool,
+    pub method: bool,
+    pub auto_merge: bool,
+    pub audit: Option<Audit>,
+    pub review_proof: bool,
     pub pr: Pr,
     pub pr_id: String,
     pub pr_repo: String,
@@ -426,12 +437,38 @@ fn review(f: &Facts) -> Step {
     step
 }
 
+fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
+    if let Some(a) = r.audit.as_ref().filter(|a| !a.done) {
+        return Some(f.step(
+            "ship",
+            format!(
+                "kf auditar --repo {} --base {} --sp {} --relatorio {}",
+                quote(&r.dir),
+                quote(&r.base),
+                quote(&f.sp),
+                quote(&a.report)
+            ),
+            "o perfil de qualidade pede uma auditoria sem achados; com achados, corrigir e repetir",
+        ));
+    }
+    (r.review_proof && f.review.verdict.as_deref() != Some("APROVADO")).then(|| review(f))
+}
+
 fn ship(f: &Facts) -> Step {
     let Some(r) = &f.remote else {
         return f.begin_or_end("ship", "commit", "docs e commit do trabalho");
     };
     let dir = quote(&r.dir);
-    let close = format!("kf pr-fechar {} --sp {} --repo {dir}", r.pr_id, f.slug);
+    let mut close = format!("kf pr-fechar {} --sp {} --repo {dir}", r.pr_id, f.slug);
+    if let Some(a) = &r.audit {
+        close.push_str(&format!(" --auditoria-relatorio {}", quote(&a.report)));
+    }
+    if r.review_proof {
+        close.push_str(&format!(
+            " --review-estado {}",
+            quote(&f.review.verdict_file)
+        ));
+    }
     let watch = format!("kf ci-watch {} --repo {}", r.pr_id, r.pr_repo);
     let create = format!(
         "kf pr-corpo {} --review {} --repo {dir} --base {} --criar",
@@ -439,7 +476,7 @@ fn ship(f: &Facts) -> Step {
         quote(&f.review.verdict_file),
         quote(r.base.strip_prefix("origin/").unwrap_or(&r.base))
     );
-    let create = if f.review_required {
+    let create = if f.review_required || r.review_proof {
         create
     } else {
         create.replace(
@@ -448,6 +485,23 @@ fn ship(f: &Facts) -> Step {
         )
     };
     match &r.pr {
+        Pr::Local => {
+            if let Some(s) = dirty(f, "ship") {
+                return s;
+            }
+            if r.stale {
+                return full_gate(f, r, "ship");
+            }
+            let work = format!("o repo não usa PR: docs e integração do ramo em {}", r.base);
+            allowed(
+                f.begin_or_end("ship", "commit", &work),
+                f.merge_allowed,
+                "merge",
+            )
+        }
+        Pr::Merged if !r.method => {
+            f.begin_or_end("ship", "commit", "PR merged, por registar no journal")
+        }
         Pr::Merged => f.step("ship", close, "PR merged, por registar no journal"),
         Pr::Unknown(e) => f
             .step("ship", "gh auth status".into(), "estado do PR desconhecido")
@@ -457,6 +511,9 @@ fn ship(f: &Facts) -> Step {
             .blocked("confirmar com o humano antes de abrir outro PR"),
         Pr::Missing { pushed } => {
             if let Some(s) = dirty(f, "ship") {
+                return s;
+            }
+            if let Some(s) = proofs(f, r) {
                 return s;
             }
             if *pushed {
@@ -487,6 +544,13 @@ fn ship(f: &Facts) -> Step {
             "aguarda-review" => f
                 .step("ship", close, "PR verde à espera de review")
                 .blocked(detail.clone()),
+            _ if !r.method => f
+                .step("ship", watch, "PR verde, num repo sem método worktree-pr")
+                .blocked("pedir o merge ao humano"),
+            _ if proofs(f, r).is_some() => proofs(f, r).unwrap(),
+            _ if !r.auto_merge => f
+                .step("ship", close, "PR verde; depois do merge, registar o ship")
+                .blocked("o repo não tem `pr_merge: auto-se-verde`: pedir o merge ao humano"),
             _ => allowed(
                 f.step("ship", close, "PR verde: merge"),
                 f.merge_allowed,
