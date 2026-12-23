@@ -84,17 +84,17 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         sp(
             &d,
-            "kaizenflow",
+            "kaizen-flow",
             "good",
             "## Report\nhttps://github.com/o/r/pull/1\n",
         );
-        sp(&d, "kaizenflow", "bad", "## Report\nsem pr\n");
+        sp(&d, "kaizen-flow", "bad", "## Report\nsem pr\n");
         sp(&d, "demo", "other", "## Report\nsem pr\n");
         let view =
             |_: &str| Ok(r#"{"state":"MERGED","mergedAt":"2026-12-20T1:00:00Z"}"#.to_string());
         let bad = scan(&d, &view);
         assert_eq!(bad.len(), 1);
-        assert!(bad[0].starts_with("kaizenflow/bad:"));
+        assert!(bad[0].starts_with("kaizen-flow/bad:"));
         let _ = std::fs::remove_dir_all(&d);
     }
 

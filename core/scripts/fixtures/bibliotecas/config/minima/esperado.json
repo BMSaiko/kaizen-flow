@@ -19,12 +19,12 @@
   ],
   "hooks": [],
   "destino": {
-    "kaizenflow": "kaizen-flow",
+    "kaizen-flow": "kaizen-flow",
     "atlas": "repo",
     "outro": "vault"
   },
   "autorizacoes": {
-    "kaizenflow": {
+    "kaizen-flow": {
       "commit": "auto",
       "push": "auto",
       "pr": "auto",

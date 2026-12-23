@@ -1332,7 +1332,7 @@ pub const PERMISSOES: [&str; 4] = ["commit", "push", "pr", "merge"];
 
 pub fn merge_default(project: &str) -> Option<&'static str> {
     match project {
-        "kaizen-flow" | "kaizenflow" => Some("auto"),
+        "kaizen-flow" => Some("auto"),
         "atlas" | "foodlister" => Some("nunca"),
         _ => None,
     }

@@ -15,7 +15,7 @@ const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJE
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
-const KF_PROJECT: &str = "kaizenflow";
+const KF_PROJECT: &str = "kaizen-flow";
 
 pub use kf_wt::gates_repo::{front_value, gates_repo};
 
@@ -1206,7 +1206,7 @@ mod tests {
 mod ship_tests {
     use super::*;
 
-    const HEAD: &str = "---\nproject: kaizenflow\ndate: 2026-12-20\n---\n# x\n\n## Report\n";
+    const HEAD: &str = "---\nproject: kaizen-flow\ndate: 2026-12-20\n---\n# x\n\n## Report\n";
 
     fn ok(_: &str) -> Result<String, String> {
         Ok(r#"{"state":"MERGED","mergedAt":"2026-12-20T10:00:00Z"}"#.into())
@@ -1215,12 +1215,12 @@ mod ship_tests {
     #[test]
     fn merged_pr_passes() {
         let t = format!("{HEAD}PR https://github.com/o/r/pull/7\n");
-        assert_eq!(ship_blocker(&t, "kaizenflow", ok), None);
+        assert_eq!(ship_blocker(&t, "kaizen-flow", ok), None);
     }
 
     #[test]
     fn missing_pr_blocks() {
-        assert!(ship_blocker(HEAD, "kaizenflow", ok)
+        assert!(ship_blocker(HEAD, "kaizen-flow", ok)
             .unwrap()
             .contains("sem URL do PR"));
     }
@@ -1230,7 +1230,7 @@ mod ship_tests {
         let t = format!("{HEAD}https://github.com/o/r/pull/7\n");
         for st in ["OPEN", "CLOSED"] {
             let v = move |_: &str| Ok(format!(r#"{{"state":"{st}","mergedAt":null}}"#));
-            assert!(ship_blocker(&t, "kaizenflow", v).unwrap().contains(st));
+            assert!(ship_blocker(&t, "kaizen-flow", v).unwrap().contains(st));
         }
     }
 
@@ -1238,7 +1238,7 @@ mod ship_tests {
     fn gh_failure_blocks() {
         let t = format!("{HEAD}https://github.com/o/r/pull/7\n");
         let v = |_: &str| Err("boom".to_string());
-        assert!(ship_blocker(&t, "kaizenflow", v).unwrap().contains("boom"));
+        assert!(ship_blocker(&t, "kaizen-flow", v).unwrap().contains("boom"));
     }
 
     #[test]
@@ -1246,9 +1246,9 @@ mod ship_tests {
         let t = HEAD.to_string();
         assert_eq!(ship_blocker(&t, "demo", ok), None);
         let old = t.replace("2026-12-20", "2026-12-01");
-        assert_eq!(ship_blocker(&old, "kaizenflow", ok), None);
+        assert_eq!(ship_blocker(&old, "kaizen-flow", ok), None);
         let prog = t.replace("date:", "kind: program\ndate:");
-        assert_eq!(ship_blocker(&prog, "kaizenflow", ok), None);
+        assert_eq!(ship_blocker(&prog, "kaizen-flow", ok), None);
     }
 }
 

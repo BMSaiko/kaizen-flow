@@ -81,7 +81,7 @@ fn cleanup(e: &Env) {
 
 #[test]
 fn defaults_by_destination() {
-    let e = env("dest", &["atlas", "kaizen", "kaizenflow"]);
+    let e = env("dest", &["atlas", "kaizen", "kaizen-flow"]);
     assert_eq!(
         rc(&run(
             &e,
@@ -104,22 +104,29 @@ fn defaults_by_destination() {
     assert_eq!(
         rc(&run(
             &e,
-            &["--project", "kaizenflow", "--slug", "a", "--priority", "P2"]
+            &[
+                "--project",
+                "kaizen-flow",
+                "--slug",
+                "a",
+                "--priority",
+                "P2"
+            ]
         )),
         0
     );
-    assert!(only(&e, "kaizenflow").contains("pr: auto\nmerge: auto\n"));
+    assert!(only(&e, "kaizen-flow").contains("pr: auto\nmerge: auto\n"));
     cleanup(&e);
 }
 
 #[test]
 fn explicit_flags_win_and_downgrade_derived() {
-    let e = env("flags", &["kaizenflow"]);
+    let e = env("flags", &["kaizen-flow"]);
     let o = run(
         &e,
         &[
             "--project",
-            "kaizenflow",
+            "kaizen-flow",
             "--slug",
             "a",
             "--priority",
@@ -133,7 +140,7 @@ fn explicit_flags_win_and_downgrade_derived() {
         ],
     );
     assert_eq!(rc(&o), 0);
-    let t = only(&e, "kaizenflow");
+    let t = only(&e, "kaizen-flow");
     assert!(
         t.contains("\nmodo: manual\n")
             && t.contains("commit: pergunta\n")
@@ -141,13 +148,13 @@ fn explicit_flags_win_and_downgrade_derived() {
     );
     assert!(!t.contains("merge: auto"));
     cleanup(&e);
-    let e = env("push", &["kaizenflow"]);
+    let e = env("push", &["kaizen-flow"]);
     assert_eq!(
         rc(&run(
             &e,
             &[
                 "--project",
-                "kaizenflow",
+                "kaizen-flow",
                 "--slug",
                 "a",
                 "--priority",
@@ -158,7 +165,7 @@ fn explicit_flags_win_and_downgrade_derived() {
         )),
         0
     );
-    let t = only(&e, "kaizenflow");
+    let t = only(&e, "kaizen-flow");
     assert!(
         t.contains("push: pergunta\n") && t.contains("pr: nunca\n") && t.contains("merge: nunca\n")
     );

@@ -527,10 +527,10 @@ fn gates_repo_prefers_declared_repo_and_maps_kaizenflow() {
     std::fs::create_dir_all(cr.join("kaizen-flow")).unwrap();
     std::fs::create_dir_all(cr.join("other")).unwrap();
     code_root_env(&cr);
-    assert_eq!(gates_repo("kaizenflow", ""), Some(cr.join("kaizen-flow")));
-    assert_eq!(gates_repo("kaizenflow", "other"), Some(cr.join("other")));
+    assert_eq!(gates_repo("kaizen-flow", ""), Some(cr.join("kaizen-flow")));
+    assert_eq!(gates_repo("kaizen-flow", "other"), Some(cr.join("other")));
     assert_eq!(
-        gates_repo("kaizenflow", "kaizen-flow"),
+        gates_repo("kaizen-flow", "kaizen-flow"),
         Some(cr.join("kaizen-flow"))
     );
 }

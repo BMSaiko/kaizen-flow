@@ -128,7 +128,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         &root,
         nome,
         a.get("arquivo").unwrap_or(""),
-        a.get("project").unwrap_or("kaizenflow"),
+        a.get("project").unwrap_or("kaizen-flow"),
         a.flag("forcar"),
     ) {
         Ok(dst) => (format!("{dst}\n"), String::new(), 0),
@@ -175,9 +175,9 @@ mod tests {
 
     #[test]
     fn destino_e_project_com_barra() {
-        let a = destino("/r", "p", "proj/kaizenflow").unwrap();
-        assert_eq!(a, "/r/knowledge/projects/kaizen/kaizenflow/sp/proofs/p.md");
-        assert_eq!(a, destino("/r", "p.md", "kaizenflow").unwrap());
+        let a = destino("/r", "p", "proj/kaizen-flow").unwrap();
+        assert_eq!(a, "/r/knowledge/projects/kaizen/kaizen-flow/sp/proofs/p.md");
+        assert_eq!(a, destino("/r", "p.md", "kaizen-flow").unwrap());
         assert_eq!(
             destino("/r", "..", "k"),
             Err("nome inválido: '..'".to_string())
@@ -191,13 +191,13 @@ mod tests {
         let src = d.join("x.txt");
         std::fs::write(&src, b"# p\r\ncusto $1 `cmd`\r\n").unwrap();
         let s = src.to_string_lossy().into_owned();
-        let dst = gravar(&root, "a", &s, "kaizenflow", false).unwrap();
+        let dst = gravar(&root, "a", &s, "kaizen-flow", false).unwrap();
         assert_eq!(std::fs::read(&dst).unwrap(), b"# p\r\ncusto $1 `cmd`\r\n");
-        assert!(gravar(&root, "a", &s, "kaizenflow", false)
+        assert!(gravar(&root, "a", &s, "kaizen-flow", false)
             .unwrap_err()
             .starts_with("já existe: "));
         std::fs::write(&src, b"b").unwrap();
-        gravar(&root, "a", &s, "kaizenflow", true).unwrap();
+        gravar(&root, "a", &s, "kaizen-flow", true).unwrap();
         assert_eq!(std::fs::read(&dst).unwrap(), b"b");
         let _ = std::fs::remove_dir_all(d);
     }

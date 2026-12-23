@@ -247,7 +247,7 @@ mod tests {
     #[test]
     fn precompact_run_fixture_writes_v2_handoff() {
         let d = dir("pc3");
-        let sp_dir = d.join("x").join("sp").join("kaizenflow").join("Doing");
+        let sp_dir = d.join("x").join("sp").join("kaizen-flow").join("Doing");
         std::fs::create_dir_all(&sp_dir).unwrap();
         let sp = sp_dir.join("fixture-x.md");
         std::fs::write(&sp, SP_FIXTURE).unwrap();
