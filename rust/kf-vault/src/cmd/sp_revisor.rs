@@ -550,13 +550,14 @@ fn quoted(arg: &str) -> String {
     if arg.starts_with('<') && arg.ends_with('>') {
         return arg.to_string();
     }
-    if arg
-        .chars()
-        .any(|c| c.is_whitespace() || "'\"$`\\;&|<>*?()".contains(c))
-    {
-        format!("'{}'", arg.replace('\'', "'\\''"))
-    } else {
+    let safe = !arg.is_empty()
+        && arg
+            .chars()
+            .all(|c| c.is_alphanumeric() || "_./:=@%+,-".contains(c));
+    if safe {
         arg.to_string()
+    } else {
+        format!("'{}'", arg.replace('\'', "'\\''"))
     }
 }
 
@@ -603,7 +604,9 @@ fn retry_after(error: &str, a: &Args) -> String {
     if !Path::new(a.sp.as_deref().unwrap_or("")).is_file() {
         argv = replaced(&argv, "--sp", "<SP.md>");
     }
-    if error.starts_with("git diff") {
+    if a.cwd.as_deref().is_some_and(|d| !Path::new(d).is_dir()) {
+        argv = replaced(&argv, "--cwd", "<dir>");
+    } else if error.starts_with("git diff") {
         argv = replaced(&argv, "--base", "<ramo>");
     }
     full_command(&argv)

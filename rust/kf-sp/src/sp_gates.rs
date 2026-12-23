@@ -8,6 +8,7 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::io::Read;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -235,7 +236,19 @@ fn tree_state(gate: &RunGate, hasher: &mut Sha256) -> Option<()> {
     let top = git_out(&gate.cwd, &["rev-parse", "--show-toplevel"])?;
     let top = PathBuf::from(String::from_utf8_lossy(&top).trim().to_string());
     hasher.update(git_out(&gate.cwd, &["rev-parse", "HEAD"]).unwrap_or_default());
-    let diff = git_out(&gate.cwd, &["diff", "HEAD", "--binary"])?;
+    let diff = git_out(
+        &gate.cwd,
+        &[
+            "diff",
+            "HEAD",
+            "--binary",
+            "--ignore-submodules=none",
+            "--submodule=short",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+        ],
+    )?;
     if String::from_utf8_lossy(&diff)
         .lines()
         .any(|l| l.starts_with("+Subproject commit ") && l.ends_with("-dirty"))
@@ -251,7 +264,19 @@ fn tree_state(gate: &RunGate, hasher: &mut Sha256) -> Option<()> {
         }
         hasher.update(name);
         let rel = String::from_utf8_lossy(name).to_string();
-        hasher.update(std::fs::read(top.join(rel)).unwrap_or_default());
+        let path = top.join(rel);
+        let meta = std::fs::symlink_metadata(&path).ok()?;
+        hasher.update(meta.permissions().mode().to_le_bytes());
+        if meta.is_symlink() {
+            hasher.update(
+                std::fs::read_link(&path)
+                    .ok()?
+                    .as_os_str()
+                    .as_encoded_bytes(),
+            );
+        } else {
+            hasher.update(std::fs::read(&path).ok()?);
+        }
     }
     Some(())
 }
@@ -408,6 +433,7 @@ pub fn remember(cache_path: &Path, gate: &RunGate, digest: Option<String>, green
     let Some(digest) = digest else {
         return;
     };
+    let green = green && input_hash(gate).as_ref() == Some(&digest);
     let mut cache = load_cache(cache_path);
     record(&mut cache, cache_key(gate), digest, green);
     save_cache(cache_path, &cache);

@@ -1070,3 +1070,40 @@ fn failed_launch_names_the_command_to_repeat() {
         "{er}"
     );
 }
+
+#[test]
+fn suggestion_replaces_a_missing_directory_and_quotes_empty_values() {
+    let e = Env::new();
+    let sp = e.sp();
+    let sp = sp.to_str().unwrap();
+    let (_, _, err) = run_cli(&e, &["--sp", sp, "--cwd", "/nope/x", "--base", ""]);
+    assert!(err.contains("--base '' --achados"), "{err}");
+    let mut o = String::new();
+    let mut er = String::new();
+    let ctx = sr::Ctx {
+        models: e.models(),
+        stat: &sr_failing_stat,
+        root: Some(e.root()),
+        backend: None,
+    };
+    let argv: Vec<String> = [
+        "--sp",
+        sp,
+        "--achados",
+        "a.md",
+        "--cwd",
+        "/nope/x",
+        "--base",
+        "HEAD",
+        "--inline",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    sr::execute(&argv, &ctx, &mut o, &mut er);
+    assert!(er.contains("--cwd <dir> --base HEAD"), "{er}");
+}
+
+fn sr_failing_stat(_: &str, _: &str) -> std::result::Result<String, String> {
+    Err("git diff HEAD...HEAD falhou".into())
+}
