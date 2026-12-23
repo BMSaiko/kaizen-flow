@@ -411,7 +411,7 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
     for (index, (seg, sep)) in segments.iter().enumerate() {
         if is_cd(seg) {
             let dir = cd_dir(seg, target.as_deref().unwrap_or(&effective), cwd, &vars);
-            if !is_guarded(sep, segments.get(index + 1), dir.is_some()) {
+            if !is_guarded(sep, segments.get(index + 1), index == 0 && dir.is_some()) {
                 unsafe_cd = true;
             }
             if unsafe_cd {
@@ -434,16 +434,16 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
         if !matches!(inv.sub.as_str(), "commit" | "push") {
             continue;
         }
-        if unsafe_cd {
-            return (
-                Some(unsafe_cd_refusal(command, cwd, &inv.sub, seg, target.as_deref()).render()),
-                warnings,
-            );
-        }
+        let known = target.as_deref().filter(|t| Path::new(t).is_absolute());
+        let dir = known.unwrap_or(&effective);
         let reason = match inv.sub.as_str() {
-            "commit" => check_commit(&inv, &effective),
-            _ => check_push(&inv, &effective, &mut warnings),
+            _ if unsafe_cd && known.is_none() => None,
+            "commit" => check_commit(&inv, dir),
+            _ => check_push(&inv, dir, &mut warnings),
         };
+        let reason = reason.or_else(|| {
+            unsafe_cd.then(|| unsafe_cd_refusal(command, cwd, &inv.sub, target.as_deref()))
+        });
         if let Some(refusal) = reason {
             return (Some(refusal.render()), warnings);
         }
@@ -455,41 +455,22 @@ pub fn evaluate(command: &str, cwd: &str) -> Option<String> {
     evaluate_with_warnings(command, cwd).0
 }
 
-fn shell_word(token: &str) -> String {
-    let plain = |c: char| c.is_alphanumeric() || "-_./=:@,+%^~".contains(c);
-    let redirect = token
-        .trim_start_matches(|c: char| c.is_ascii_digit())
-        .starts_with(['<', '>', '&'])
-        && !token.contains(' ');
-    if redirect || (!token.is_empty() && token.chars().all(plain)) {
-        token.to_string()
-    } else if token.contains('$') && !token.contains(['"', '\\', '`']) {
-        format!("\"{token}\"")
-    } else {
-        format!("'{}'", token.replace('\'', "'\\''"))
+fn after_cd(command: &str, sub: &str, dir: &str) -> String {
+    let text = crate::rewrite::command_text(command, |text| {
+        super::segmentos_sep(text)
+            .first()
+            .and_then(|(seg, _)| parse(seg))
+            .is_some_and(|inv| inv.sub == sub)
+    });
+    match text {
+        Some(text) => format!("cd \"{dir}\" && {text}"),
+        None => format!("cd \"{dir}\" && git {sub}"),
     }
 }
 
-fn git_in(seg: &[String], dir: &str) -> String {
-    let mut words = Vec::new();
-    let mut placed = false;
-    for token in seg {
-        if let Some((name, value)) = assignment(token).filter(|_| !placed) {
-            words.push(format!("{name}={}", shell_word(value)));
-            continue;
-        }
-        words.push(shell_word(token));
-        if !placed {
-            words.push(format!("-C \"{dir}\""));
-            placed = true;
-        }
-    }
-    words.join(" ")
-}
-
-fn is_guarded(sep: &str, next: Option<&(Vec<String>, String)>, resolved: bool) -> bool {
+fn is_guarded(sep: &str, next: Option<&(Vec<String>, String)>, leads: bool) -> bool {
     let exits = || next.is_some_and(|(seg, _)| seg.first().is_some_and(|w| w == "exit"));
-    sep == "&&" || (sep == "||" && resolved && exits())
+    sep == "&&" || (sep == "||" && leads && exits())
 }
 
 fn every_cd_guarded(command: &str, cwd: &str) -> bool {
@@ -502,7 +483,7 @@ fn every_cd_guarded(command: &str, cwd: &str) -> bool {
             continue;
         }
         let dir = cd_dir(seg, &current, cwd, &vars);
-        if !is_guarded(sep, segments.get(index + 1), dir.is_some()) {
+        if !is_guarded(sep, segments.get(index + 1), index == 0 && dir.is_some()) {
             return false;
         }
         current = dir.unwrap_or(current);
@@ -510,18 +491,12 @@ fn every_cd_guarded(command: &str, cwd: &str) -> bool {
     true
 }
 
-fn unsafe_cd_refusal(
-    command: &str,
-    cwd: &str,
-    sub: &str,
-    seg: &[String],
-    target: Option<&str>,
-) -> Refusal {
+fn unsafe_cd_refusal(command: &str, cwd: &str, sub: &str, target: Option<&str>) -> Refusal {
     let next = match crate::rewrite::guard_cd(command).filter(|fixed| every_cd_guarded(fixed, cwd))
     {
         Some(fixed) if fixed.len() <= INLINE_LIMIT => fixed,
         Some(_) => crate::rewrite::guarded_cds(command).unwrap_or_default(),
-        None => git_in(seg, target.unwrap_or(".")),
+        None => after_cd(command, sub, target.unwrap_or(".")),
     };
     Refusal::new(
         format!(

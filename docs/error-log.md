@@ -63,7 +63,7 @@ A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_errors.
 
 ## Guard refusals
 
-`kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`, the exact command to run next; a placeholder such as `<slug>` appears only when the value cannot be known.
+`kf push-guard` and `kf guard check` (not the generic `kf guard` hook, which keeps its own messages) end every refusal with `Próximo: <command>`, the exact command to run next; a placeholder such as `<slug>` appears only when the value cannot be known.
 
 For a command over 400 characters, a `cd` refusal prints only the fixed `cd` line; the rest of the command stays the same.
 

@@ -444,7 +444,7 @@ fn check_hit(hit: &GitHit) -> Option<String> {
     if branch == "master" && top_n == main_root && leaves_branch(hit) {
         let target = new_branch(&hit.args)
             .or_else(|| hit.args.iter().rfind(|a| !a.starts_with('-')).cloned());
-        let slug = target.map_or("<slug>".to_string(), |t| slug_of(&t));
+        let slug = target.map_or("<slug>".to_string(), |t| branch_slug(&t));
         return Some(refusal(
             format!(
                 "KF: \"git {}\" bloqueado — o checkout principal do vault fica em master.",
@@ -822,6 +822,13 @@ fn ensure_cmd(repo: &str, file: Option<&str>) -> String {
     format!("kf sb-worktree ensure {slug}{map} --repo \"{repo}\"")
 }
 
+fn branch_slug(branch: &str) -> String {
+    match slug_of(branch).as_str() {
+        "master" | "main" | "head" | "trabalho" => "<slug>".into(),
+        slug => slug.into(),
+    }
+}
+
 fn merge_cmd(repo: &str, source: Option<&str>) -> String {
     match source {
         Some(branch) if branch.starts_with("agent/") => {
@@ -829,7 +836,7 @@ fn merge_cmd(repo: &str, source: Option<&str>) -> String {
         }
         Some(branch) => format!(
             "kf sb-worktree ensure {} --repo \"{repo}\"",
-            slug_of(branch)
+            branch_slug(branch)
         ),
         None => ensure_cmd(repo, None),
     }

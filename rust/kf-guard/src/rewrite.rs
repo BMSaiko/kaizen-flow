@@ -3,6 +3,7 @@ const GUARD: &str = " || exit 1";
 #[derive(Default)]
 struct Scan {
     points: Vec<(usize, usize)>,
+    commands: Vec<(usize, usize)>,
     word: String,
     words: usize,
     is_cd: bool,
@@ -34,6 +35,9 @@ impl Scan {
 
     fn close_command(&mut self, guardable: bool, chains_next: bool) {
         self.close_word();
+        if self.words > 0 {
+            self.commands.push((self.start, self.end));
+        }
         if guardable && self.is_cd && !self.chained && self.depth == 0 {
             self.points.push((self.start, self.end));
         }
@@ -99,7 +103,7 @@ fn skip_bodies(command: &str, mut i: usize, pending: &mut Vec<String>) -> Option
     Some(i.min(command.len()))
 }
 
-fn unguarded_cds(command: &str) -> Option<Vec<(usize, usize)>> {
+fn scan(command: &str) -> Option<Scan> {
     let bytes = command.as_bytes();
     let mut scan = Scan::default();
     let mut pending: Vec<String> = Vec::new();
@@ -170,10 +174,27 @@ fn unguarded_cds(command: &str) -> Option<Vec<(usize, usize)>> {
         }
         i += c.len_utf8();
     }
-    if scan.depth != 0 || !pending.is_empty() || scan.points.is_empty() {
-        return None;
-    }
-    Some(scan.points)
+    scan.close_command(false, false);
+    (scan.depth == 0 && pending.is_empty()).then_some(scan)
+}
+
+fn unguarded_cds(command: &str) -> Option<Vec<(usize, usize)>> {
+    scan(command)
+        .map(|s| s.points)
+        .filter(|points| !points.is_empty())
+}
+
+pub fn command_text(command: &str, wanted: impl Fn(&str) -> bool) -> Option<&str> {
+    let (start, end) = scan(command)?
+        .commands
+        .into_iter()
+        .find(|(start, end)| wanted(&command[*start..*end]))?;
+    let text = &command[start..end];
+    Some(if text.contains("<<") {
+        &command[start..]
+    } else {
+        text
+    })
 }
 
 pub fn guard_cd(command: &str) -> Option<String> {

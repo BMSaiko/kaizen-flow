@@ -230,6 +230,8 @@ fn every_repo_guard_refusal_names_the_next_command() {
         ("git checkout -b feat/new origin/master", "new"),
         ("git checkout -qB topic master", "topic"),
         ("git switch --create=topic master", "topic"),
+        ("git switch -d origin/master", "<slug>"),
+        ("git merge origin/master", "<slug>"),
     ] {
         assert_eq!(
             next_of(&check(command).unwrap()),
@@ -293,11 +295,11 @@ fn unresolved_cd_target_is_never_rewritten() {
 fn cd_with_a_fallback_gets_the_whole_git_command_with_the_directory() {
     let work = repo("fallback");
     let dir = work.display();
-    let command = format!("cd {dir} || echo no; K=1 git commit -m 'a b'");
+    let command = format!("cd {dir} || echo no; K=1 git commit -m 'costs $HOME'; ls");
     let reason = push_guard::evaluate(&command, work.to_str().unwrap()).unwrap();
     assert_eq!(
         next_of(&reason),
-        format!("K=1 git -C \"{dir}\" commit -m 'a b'")
+        format!("cd \"{dir}\" && K=1 git commit -m 'costs $HOME'")
     );
 }
 
@@ -334,4 +336,33 @@ fn conventional_commit_message_does_not_stop_the_rewrite() {
     let (out, err, rc) = hook(&command, &work, true);
     assert_eq!(rc, 0, "{err}");
     assert!(out.contains("updatedInput"), "{out}");
+}
+
+#[test]
+fn exit_guard_counts_only_when_the_cd_leads_the_command() {
+    let vault = vault("leads");
+    let work = repo("leads-work");
+    let work = work.display();
+    for command in [
+        format!("(ls; cd {work} || exit 1; make); git commit -m x"),
+        format!("true || cd {work} || exit 1; git commit -m x"),
+    ] {
+        assert!(
+            push_guard::evaluate(&command, vault.to_str().unwrap()).is_some(),
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn cd_into_the_vault_goes_straight_to_the_worktree_command() {
+    let vault = vault("straight");
+    let work = repo("straight-work");
+    let dir = vault.display();
+    let command = format!("cd {dir}; git commit -m x");
+    let reason = push_guard::evaluate(&command, work.to_str().unwrap()).unwrap();
+    assert_eq!(
+        next_of(&reason),
+        format!("kf sb-worktree ensure <slug> --repo \"{dir}\"")
+    );
 }
