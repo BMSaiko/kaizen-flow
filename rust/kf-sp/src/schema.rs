@@ -24,7 +24,7 @@ const SECTION_NAMES: [&str; 8] = [
 /// SPs de `date` ≥ isto exigem gates (modo auto) e o portão de criação (`sp_approval.DESDE`).
 const GATES_OBRIGATORIOS_DESDE: &str = "2026-11-13";
 pub const SHIP_OBRIGATORIO_DESDE: &str = "2026-12-18";
-const CODE_PROJECTS: [&str; 4] = ["kaizen-flow", "kaizenflow", "atlas", "foodlister"];
+const CODE_PROJECTS: [&str; 3] = ["kaizen-flow", "atlas", "foodlister"];
 const PARAR_SE: [&str; 4] = [
     "gate-falha",
     "ambiguidade",

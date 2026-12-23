@@ -30,7 +30,7 @@ pub const EVENTS: [&str; 7] = [
     "michi.commit",
     "michi.closed",
 ];
-pub const PROJETOS_ALL: [&str; 3] = ["kaizenflow", "atlas", "outro"];
+pub const PROJETOS_ALL: [&str; 3] = ["kaizen-flow", "atlas", "outro"];
 pub const RAMOS_ALL: [&str; 3] = ["main", "agent/x", ""];
 pub const DOCS_NIVEIS: [&str; 3] = ["minimo", "padrao", "completo"];
 pub const DOCS_LINGUAS: [&str; 2] = ["pt", "en"];
@@ -321,7 +321,7 @@ pub fn destino(c: &Map<String, Value>, project: &str) -> String {
         return d.to_string();
     }
     match project {
-        "kaizenflow" | "kaizen-flow" => "kaizen-flow",
+        "kaizen-flow" => "kaizen-flow",
         "atlas" | "foodlister" => "repo",
         _ => "vault",
     }
@@ -627,7 +627,7 @@ mod tests {
         assert_eq!(destino(&c, "x"), "vault");
         assert_eq!(autorizacoes(&c, "x")["pr"], "auto");
         assert_eq!(autorizacoes(&c, "x")["merge"], "nunca");
-        assert_eq!(autorizacoes(&c, "kaizenflow")["merge"], "auto");
+        assert_eq!(autorizacoes(&c, "kaizen-flow")["merge"], "auto");
     }
 
     #[test]

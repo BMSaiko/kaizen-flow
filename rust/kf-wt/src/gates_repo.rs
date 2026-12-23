@@ -1,8 +1,5 @@
 use std::path::{Path, PathBuf};
 
-const KF_PROJECT: &str = "kaizenflow";
-const KF_REPO: &str = "kaizen-flow";
-
 pub fn front_value(text: &str, key: &str) -> String {
     let head = text.split("---").nth(1).unwrap_or("");
     head.lines()
@@ -27,12 +24,10 @@ fn code_root() -> PathBuf {
 }
 
 pub fn gates_repo(project: &str, declared: &str) -> Option<PathBuf> {
-    let name = if !declared.is_empty() {
-        declared
-    } else if project == KF_PROJECT {
-        KF_REPO
-    } else {
+    let name = if declared.is_empty() {
         project
+    } else {
+        declared
     };
     if name.is_empty() || name.starts_with('.') {
         return None;

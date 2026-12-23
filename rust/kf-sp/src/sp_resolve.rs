@@ -361,11 +361,11 @@ mod tests {
         let path = dir.join("sp-x.md");
         write_sp(
             &path,
-            "---\nstatus: Doing\npriority: p1\nproject: kaizenflow\n---\n# Body\npriority: P9\n",
+            "---\nstatus: Doing\npriority: p1\nproject: kaizen-flow\n---\n# Body\npriority: P9\n",
         );
         let sp = sp_from_file(&path, "sp-x", "Doing", "fallback").unwrap();
         assert_eq!(sp.priority, "P1");
-        assert_eq!(sp.project, "kaizenflow");
+        assert_eq!(sp.project, "kaizen-flow");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

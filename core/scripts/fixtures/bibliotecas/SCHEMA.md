@@ -4,7 +4,7 @@ Todas as respostas levam `"v": 1`. Python e `kf` produzem, para a mesma fixture,
 (compara-se JSON, nunca texto). Caminhos saem relativos à raiz da fixture, com `/`.
 
 - `kf config <leitor> --repo <dir> [--project P] [--ramo R] --json` → `{"v":1,"valor":...}`. `all` junta todos os leitores
-  (`destino`/`autorizacoes` por projeto `kaizenflow|atlas|outro`, `metodo_autorizacoes` por ramo `main|agent/x`).
+  (`destino`/`autorizacoes` por projeto `kaizen-flow|atlas|outro`, `metodo_autorizacoes` por ramo `main|agent/x`).
 - `kf modelos <list|get|michi|args|resolve|sync> --config <f> --json` → `{"v":1,"valor":...,"avisos":[...]}`;
   erro de modelos → rc 2 e `{"v":1,"erro":"<msg>"}`.
 - `kf disco dono --raiz <dir> --slug <s> --agora <t> --json` → `{"v":1,"valor":{estado,pid,painel,hb,ts}}`.

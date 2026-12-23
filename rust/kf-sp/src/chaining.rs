@@ -254,7 +254,7 @@ mod tests {
             status: status.into(),
             priority: "P3".into(),
             created: None,
-            project: "kaizenflow".into(),
+            project: "kaizen-flow".into(),
             warning: String::new(),
             origin: String::new(),
             parent: parent.into(),
