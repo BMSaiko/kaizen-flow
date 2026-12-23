@@ -753,29 +753,6 @@ fn main() -> ExitCode {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_command_has_help() {
-        let missing: Vec<&&str> = COMMANDS
-            .iter()
-            .filter(|c| help::find(c).is_none())
-            .collect();
-        assert!(missing.is_empty(), "commands without help: {missing:?}");
-    }
-
-    #[test]
-    fn help_table_has_no_unknown_or_duplicate_commands() {
-        let mut seen = std::collections::HashSet::new();
-        for x in help::TABLE {
-            assert!(COMMANDS.contains(&x.name), "unknown: {}", x.name);
-            assert!(seen.insert(x.name), "duplicate: {}", x.name);
-        }
-    }
-}
-
 fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter()
         .position(|a| a == flag)
@@ -812,4 +789,27 @@ fn record_phase(
         command,
         reference,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_command_has_help() {
+        let missing: Vec<&&str> = COMMANDS
+            .iter()
+            .filter(|c| help::find(c).is_none())
+            .collect();
+        assert!(missing.is_empty(), "commands without help: {missing:?}");
+    }
+
+    #[test]
+    fn help_table_has_no_unknown_or_duplicate_commands() {
+        let mut seen = std::collections::HashSet::new();
+        for x in help::TABLE {
+            assert!(COMMANDS.contains(&x.name), "unknown: {}", x.name);
+            assert!(seen.insert(x.name), "duplicate: {}", x.name);
+        }
+    }
 }
