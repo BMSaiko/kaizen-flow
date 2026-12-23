@@ -518,7 +518,7 @@ fn kaizen_clone(d: &Path) -> PathBuf {
             "-c",
             "user.name=t",
             "-c",
-            "user.email=t@example.com",
+            "user.email=t@t",
             "commit",
             "-qm",
             "init",
