@@ -505,14 +505,24 @@ fn timeout_suggests_more_time_and_quotes_paths() {
     let sp = e.path("a b/proj-algo-2026-11-11.md");
     std::fs::copy(e.sp(), &sp).unwrap();
     let ach = e.path("a.md");
-    let args = ["--sp", &sp, "--achados", &ach, "--timeout", "600"];
+    let args = [
+        "--sp",
+        &sp,
+        "--achados",
+        &ach,
+        "--timeout",
+        "10",
+        "--timeout",
+        "600",
+    ];
     let o = cli(&e, &args, Err(RunError::Timeout("x".into())));
     assert_eq!(o.rc, sr::RC_TIMEOUT);
     assert_eq!(o.calls[0].timeout, Duration::from_secs(600));
     assert!(o.err.contains("excedeu 600s"), "{}", o.err);
     assert!(
-        o.err
-            .contains(&format!("--sp '{sp}' --achados {ach} --timeout 1200")),
+        o.err.contains(&format!(
+            "--sp '{sp}' --achados {ach} --timeout 10 --timeout 1200"
+        )),
         "{}",
         o.err
     );

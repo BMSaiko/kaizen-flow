@@ -570,7 +570,7 @@ fn known_options(argv: &[String]) -> Vec<String> {
 
 fn replaced(argv: &[String], flag: &str, value: &str) -> Vec<String> {
     let mut out = argv.to_vec();
-    match out.iter().position(|x| x == flag) {
+    match out.iter().rposition(|x| x == flag) {
         Some(i) if i + 1 < out.len() => out[i + 1] = value.to_string(),
         _ => out.extend([flag.to_string(), value.to_string()]),
     }

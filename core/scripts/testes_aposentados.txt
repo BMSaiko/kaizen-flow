@@ -113,6 +113,7 @@ rust/kf-vault/tests/sp_revisor.rs = 86  # revisor headless: os testes de painel 
 rust/kf-vault/tests/fixtures/sp_revisor/comando_igual.json  # troca de modelo quando coincide com o executor: removida, o revisor tem modelo fixo
 rust/kf-vault/tests/fixtures/sp_revisor/inline.txt  # kf sp-revisor --inline removido
 rust/kf-vault/tests/fixtures/sp_revisor/semente.txt  # semente e prompt fundidos em prompt.txt
+rust/kf-vault/tests/fixtures/sp_revisor/semente_rever.txt  # passou a prompt_rever.txt
 # remoção dos .py portados (SP kaizenflow-rust-ciclo-sp-2026-11-30, fase 6): casos congelados em Rust/goldens
 # core/scripts/test_kf_sp_autor_parity.py, test_kf_metricas_parity.py e test_kf_sp_cobertura_parity.py são novos neste PR e saem sem entrada
 # rust/kf-disco/tests/disco_cruzado.rs e os testes py do sp-autor são novos/branch-local; entradas só para ficheiros já em main
