@@ -609,6 +609,14 @@ fn main() -> ExitCode {
             let (out, err, rc) = kf_guard::gate::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
+            if rc != 0
+                && out
+                    .lines()
+                    .any(|l| l.starts_with("rc=") && !l.starts_with("rc=0 "))
+            {
+                let repo = flag_value(&args, "--repo").unwrap_or(".");
+                eprint!("{}", phase_proof::revoke_gates_of_checkout(Path::new(repo)));
+            }
             if rc == 0 {
                 if let Some(seal) = out.lines().rev().find(|l| l.starts_with("selo ")) {
                     let repo = flag_value(&args, "--repo").unwrap_or(".");
@@ -773,9 +781,7 @@ fn merge_note(repo: &str, sp: Option<&str>, pr: &str) -> String {
     let root = Path::new(repo);
     let slug = match sp {
         Some(s) => Ok(s.to_string()),
-        None => kf_orq::pr_watch::head_branch(pr, repo)
-            .ok_or_else(|| "PR branch unknown; use --sp <slug>".to_string())
-            .and_then(|b| phase_proof::sp_on_branch(root, &b)),
+        None => kf_orq::pr_watch::sp_of_pr(pr, root),
     };
     match slug {
         Ok(slug) => phase_proof::record(

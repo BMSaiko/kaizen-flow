@@ -1119,6 +1119,12 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
     let out = format!("{}\n{}\n", summary(&results), table(&results, gates.len()));
     let green = succeeded(&results, &gates);
     mark(if green { "fim" } else { "revertido" }, &mut err);
+    if let (false, Some(path), Some(slug)) = (green, sp_path.as_deref(), journal_slug.as_deref()) {
+        let checkout = kf_wt::gates_repo::gates_repo_for_sp(path);
+        for root in journal.iter().map(|(root, _)| root).chain(&checkout) {
+            err.push_str(&crate::phase_proof::revoke_gates(root, slug));
+        }
+    }
     if let Some(p) = sp_path.as_deref() {
         if let Err(e) = record_gate_run(p, green) {
             err.push_str(&format!("gate run not recorded: {e}\n"));

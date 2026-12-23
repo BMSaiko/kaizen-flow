@@ -155,6 +155,38 @@ pub fn record(
         .map_or_else(|e| not_recorded(command, &e), |()| String::new())
 }
 
+pub fn revoke_gates(root: &Path, slug: &str) -> String {
+    let journal = crate::sp_journal::paths(root, slug).1;
+    let Some((events, _)) = crate::sp_journal::read_journal(&journal) else {
+        return String::new();
+    };
+    let mut warning = String::new();
+    for phase in ["verificar", "gates"] {
+        let proven = events
+            .iter()
+            .rev()
+            .find(|e| e.phase == phase && e.step == "gates")
+            .is_some_and(|e| e.event == "fim");
+        if proven {
+            if let Err(e) = crate::sp_journal::append_event(root, slug, phase, "gates", "revertido")
+            {
+                warning.push_str(&format!("warning: stale gates proof kept: {e}\n"));
+            }
+        }
+    }
+    warning
+}
+
+pub fn revoke_gates_of_checkout(root: &Path) -> String {
+    toplevel(root)
+        .and_then(|here| {
+            doing_sp_of(&here, None, Origin::Checkout)
+                .ok()
+                .map(|slug| revoke_gates(&here, &slug))
+        })
+        .unwrap_or_default()
+}
+
 fn approved(evidence: &str) -> bool {
     std::fs::read_to_string(evidence)
         .ok()

@@ -680,15 +680,25 @@ fn record_ci(pr: &str, repo: Option<&str>, state: &str) -> String {
             );
         }
     }
+    if state != "ready" {
+        return kf_sp::phase_proof::not_recorded(
+            command,
+            &format!("PR {pr} was already {state}, its checks were not verified"),
+        );
+    }
+    let root = Path::new(".");
     let place = named.map(|n| format!(" in {n}")).unwrap_or_default();
-    kf_sp::phase_proof::record(
-        Path::new("."),
-        None,
-        kf_sp::phase_proof::Origin::Checkout,
-        ("verificar", "ci"),
-        command,
-        &format!("PR {pr} {state}{place}"),
-    )
+    match crate::pr_watch::sp_of_pr(pr, root) {
+        Ok(slug) => kf_sp::phase_proof::record(
+            root,
+            Some(&slug),
+            kf_sp::phase_proof::Origin::Repository,
+            ("verificar", "ci"),
+            command,
+            &format!("PR {pr} checks green{place}"),
+        ),
+        Err(e) => kf_sp::phase_proof::not_recorded(command, &e),
+    }
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
@@ -772,8 +782,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let mut proven: Option<String> = None;
     let mut out = |l: String| {
         if let Ok(v) = serde_json::from_str::<Value>(&l) {
-            if let Some(state @ ("ready" | "merged")) = v["state"].as_str() {
-                proven = Some(state.to_string());
+            match v["state"].as_str() {
+                Some("merged") if proven.is_some() || v["action"] == "squash-merge" => {
+                    proven = Some("ready".to_string());
+                }
+                Some(state @ ("ready" | "merged")) => proven = Some(state.to_string()),
+                _ => {}
             }
         }
         println!("{l}")
