@@ -10,12 +10,11 @@ use serde_json::Value;
 use kf_orq::proc::{self, RunError, Saida};
 
 pub const ROLE: &str = "revisor";
-pub const MODEL: &str = "claude-opus-5-6";
-pub const EFFORT: &str = "medium";
 pub const RC_FAILED: i32 = 1;
 pub const RC_USAGE: i32 = 2;
 pub const RC_TIMEOUT: i32 = 3;
 const DEFAULT_TIMEOUT: u64 = 900;
+const SHIPPED_CONFIG: &str = include_str!("../../../../core/.claude/modelos.json");
 const SESSION_PLACEHOLDER: &str = "<uuid>";
 pub const FORMAT: &str =
     "[bloqueante|menor] ficheiro:linha descrição | verificar: como confirmar a correção";
@@ -50,38 +49,61 @@ fn read(path: &Path) -> Res<String> {
     std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-pub fn check_config(models: &Path) -> Res<()> {
+#[derive(Debug, PartialEq)]
+pub struct Pinned {
+    pub model: String,
+    pub effort: String,
+}
+
+fn role_text(role: &Value, field: &str) -> String {
+    role.get(field)
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
+}
+
+pub fn shipped() -> Res<Pinned> {
+    let data: Value = serde_json::from_str(SHIPPED_CONFIG)
+        .map_err(|e| format!("config embutida inválida: {e}"))?;
+    let role = kf_modelos::papel(&data, ROLE)?;
+    Ok(Pinned {
+        model: role_text(role, "model"),
+        effort: role_text(role, "effort"),
+    })
+}
+
+pub fn check_config(models: &Path) -> Res<Pinned> {
+    let pinned = shipped()?;
     let data = kf_modelos::load(models)?;
     let role = kf_modelos::papel(&data, ROLE)?;
-    let model = role.get("model").and_then(Value::as_str).unwrap_or("");
-    let effort = role.get("effort").and_then(Value::as_str).unwrap_or("");
+    let (model, effort) = (role_text(role, "model"), role_text(role, "effort"));
     let refuse = |field: &str, found: &str, expected: &str| {
         Err(format!(
             "papel {ROLE} em {}: {field} é '{found}', esperado '{expected}'",
             models.display()
         ))
     };
-    if model != MODEL {
-        return refuse("model", model, MODEL);
+    if model != pinned.model {
+        return refuse("model", &model, &pinned.model);
     }
-    if effort != EFFORT {
-        return refuse("effort", effort, EFFORT);
+    if effort != pinned.effort {
+        return refuse("effort", &effort, &pinned.effort);
     }
     match role.get("fallback") {
         Some(f) => refuse("fallback", &f.to_string(), "sem fallback"),
-        None => Ok(()),
+        None => Ok(pinned),
     }
 }
 
 pub fn command(models: &Path, session: &str) -> Res<Vec<String>> {
-    check_config(models)?;
+    let pinned = check_config(models)?;
     let mut cmd: Vec<&str> = vec![
         "claude",
         "-p",
         "--model",
-        MODEL,
+        &pinned.model,
         "--effort",
-        EFFORT,
+        &pinned.effort,
         "--session-id",
         session,
         "--restricted",
@@ -565,14 +587,17 @@ fn run_process(
     cwd: &str,
     timeout: Duration,
 ) -> Result<Saida, RunError> {
-    let session = argv
-        .iter()
-        .position(|x| x == "--session-id")
-        .and_then(|i| argv.get(i + 1))
-        .map_or("", String::as_str);
+    let value = |flag: &str| {
+        argv.iter()
+            .position(|x| x == flag)
+            .and_then(|i| argv.get(i + 1))
+            .map_or("", String::as_str)
+    };
     eprintln!(
-        "revisor a correr em {MODEL} (até {}s) · sessão {session}",
-        timeout.as_secs()
+        "revisor a correr em {} (até {}s) · sessão {}",
+        value("--model"),
+        timeout.as_secs(),
+        value("--session-id")
     );
     let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
     proc::run_with_input(&argv, Some(cwd), input, timeout)
