@@ -182,6 +182,14 @@ fn external_and_destructive_commands_are_never_rewritten() {
         "ls & rm b; git commit -m x",
         "git commit --amend -m x",
         "sudo ls; git commit -m x",
+        "cat <<EOF\n$(rm -rf b)\nEOF\ngit commit -m x",
+        "echo \\'; rm -rf b; echo \\'; git commit -m x",
+        "ls # don't\nrm -rf b\n# can't\ngit commit -m x",
+        "GIT_EXTERNAL_DIFF='rm -rf b' git diff; git commit -m x",
+        "cd -; git commit -m x",
+        "cd; git commit -m x",
+        "git -C \"$UNK\" commit -m x",
+        "git --git-dir=/v/.git --work-tree=/v commit -m x",
     ] {
         let command = format!("cd {}\n{tail}", work.display());
         let (out, err, rc) = hook(&command, &work, true);
@@ -208,6 +216,8 @@ fn every_repo_guard_refusal_names_the_next_command() {
     for command in [
         "git merge --no-ff -m 'my msg' agent/topic",
         "git merge -s ort -X ours agent/topic",
+        "git merge -Xours agent/topic",
+        "git merge -m\"fix bugs\" agent/topic",
     ] {
         assert_eq!(
             next_of(&check(command).unwrap()),
@@ -289,4 +299,39 @@ fn cd_with_a_fallback_gets_the_whole_git_command_with_the_directory() {
         next_of(&reason),
         format!("K=1 git -C \"{dir}\" commit -m 'a b'")
     );
+}
+
+#[test]
+fn suggested_command_is_accepted_when_run() {
+    let a = repo("accepted-a");
+    let b = repo("accepted-b");
+    let (a, b) = (a.display(), b.display());
+    let cwd = a.to_string();
+    for command in [
+        format!("cd {a} || echo no; cd {b}; git commit -m x"),
+        format!("cd {a} && cd {b}; cd {a}; git commit -m x"),
+        format!("cd {a}; cd {b}; git commit -m x"),
+        "cd \"$KF_UNKNOWN_DIR\"; git commit -m x".to_string(),
+        "cd \"$KF_UNKNOWN_DIR\" || exit 1; git commit -m x".to_string(),
+    ] {
+        let reason = push_guard::evaluate(&command, &cwd).expect("blocked");
+        let next = next_of(&reason);
+        assert_eq!(
+            push_guard::evaluate(next, &cwd),
+            None,
+            "{command} -> {next}"
+        );
+    }
+}
+
+#[test]
+fn conventional_commit_message_does_not_stop_the_rewrite() {
+    let work = repo("conventional");
+    let command = format!(
+        "cd {}; git add a.txt && git commit -qm \"feat(guards): next command\" 2>&1 | tail -1",
+        work.display()
+    );
+    let (out, err, rc) = hook(&command, &work, true);
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.contains("updatedInput"), "{out}");
 }

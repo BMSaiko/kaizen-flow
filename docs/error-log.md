@@ -67,7 +67,7 @@ A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_errors.
 
 For a command over 400 characters, a `cd` refusal prints only the fixed `cd` line; the rest of the command stays the same.
 
-Safe rewrite, closed list with one entry: a `cd <dir>` followed by `;` or a new line before a `git commit` gets `|| exit 1`, and the command runs without a refusal. It applies only in Claude Code (pi ignores a hook's changed input, so it still refuses and prints the fixed command), and only when every other command is on a short list of local, non-destructive ones (`git add/commit/status/log/diff/show/rev-parse`, `echo`, `ls`, `cat`, …), every `cd` target resolves to an existing directory, and nothing is redirected to a file. It never applies when the rewritten command would be refused for another reason. The hook sends `updatedInput` without `permissionDecision`, so permission rules still apply.
+Safe rewrite, closed list with one entry: a `cd <dir>` followed by `;` or a new line before a `git commit` gets `|| exit 1`, and the command runs without a refusal. It applies only in Claude Code (pi ignores a hook's changed input, so it still refuses and prints the fixed command), and only to a literal command: one `cd` at the start to an existing directory, then only `git add/commit/status/log/diff/show/rev-parse` (no global git options), `echo`, `ls`, `cat` and similar; no variables, substitutions, escapes, heredocs, comments, assignments or output files. It never applies when the rewritten command would be refused for another reason. The hook sends `updatedInput` without `permissionDecision`, so permission rules still apply.
 
 ## Preflight
 

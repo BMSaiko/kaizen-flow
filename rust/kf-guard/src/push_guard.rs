@@ -410,16 +410,14 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
     let segments = super::segmentos_sep(command);
     for (index, (seg, sep)) in segments.iter().enumerate() {
         if is_cd(seg) {
-            let exits = sep == "||"
-                && segments
-                    .get(index + 1)
-                    .is_some_and(|(next, _)| next.first().is_some_and(|w| w == "exit"));
-            if sep == "&&" || exits {
-                effective = cd_dir(seg, &effective, cwd, &vars).unwrap_or(effective);
-            } else {
+            let dir = cd_dir(seg, target.as_deref().unwrap_or(&effective), cwd, &vars);
+            if !is_guarded(sep, segments.get(index + 1), dir.is_some()) {
                 unsafe_cd = true;
-                target = cd_dir(seg, &effective, cwd, &vars)
-                    .or_else(|| cd_target(seg).map(String::from));
+            }
+            if unsafe_cd {
+                target = dir.or_else(|| cd_target(seg).map(String::from));
+            } else {
+                effective = dir.unwrap_or(effective);
             }
             continue;
         }
@@ -438,7 +436,7 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
         }
         if unsafe_cd {
             return (
-                Some(unsafe_cd_refusal(command, &inv.sub, seg, target.as_deref()).render()),
+                Some(unsafe_cd_refusal(command, cwd, &inv.sub, seg, target.as_deref()).render()),
                 warnings,
             );
         }
@@ -489,8 +487,38 @@ fn git_in(seg: &[String], dir: &str) -> String {
     words.join(" ")
 }
 
-fn unsafe_cd_refusal(command: &str, sub: &str, seg: &[String], target: Option<&str>) -> Refusal {
-    let next = match crate::rewrite::guard_cd(command) {
+fn is_guarded(sep: &str, next: Option<&(Vec<String>, String)>, resolved: bool) -> bool {
+    let exits = || next.is_some_and(|(seg, _)| seg.first().is_some_and(|w| w == "exit"));
+    sep == "&&" || (sep == "||" && resolved && exits())
+}
+
+fn every_cd_guarded(command: &str, cwd: &str) -> bool {
+    let segments = super::segmentos_sep(command);
+    let mut vars = known_vars();
+    let mut current = cwd.to_string();
+    for (index, (seg, sep)) in segments.iter().enumerate() {
+        if !is_cd(seg) {
+            record_assignments(seg, &mut vars);
+            continue;
+        }
+        let dir = cd_dir(seg, &current, cwd, &vars);
+        if !is_guarded(sep, segments.get(index + 1), dir.is_some()) {
+            return false;
+        }
+        current = dir.unwrap_or(current);
+    }
+    true
+}
+
+fn unsafe_cd_refusal(
+    command: &str,
+    cwd: &str,
+    sub: &str,
+    seg: &[String],
+    target: Option<&str>,
+) -> Refusal {
+    let next = match crate::rewrite::guard_cd(command).filter(|fixed| every_cd_guarded(fixed, cwd))
+    {
         Some(fixed) if fixed.len() <= INLINE_LIMIT => fixed,
         Some(_) => crate::rewrite::guarded_cds(command).unwrap_or_default(),
         None => git_in(seg, target.unwrap_or(".")),
@@ -518,59 +546,38 @@ const REWRITABLE_GIT: [&str; 7] = [
 ];
 const HARMLESS_REDIRECTS: [&str; 4] = ["2>&1", "2>/dev/null", ">/dev/null", "2> /dev/null"];
 
-fn only_local_commands(command: &str) -> bool {
+const NOT_LITERAL: [char; 7] = ['$', '`', '\\', '<', '>', '{', '#'];
+
+fn is_literal_local_command(command: &str) -> bool {
     let plain = HARMLESS_REDIRECTS
         .iter()
         .fold(command.to_string(), |c, r| c.replace(r, " "));
-    crate::repo_guard::tokenize(&plain).iter().all(|cmd| {
-        let hidden = |t: &String| t.contains("$(") || t.contains('`') || t.contains(['<', '>']);
-        if cmd.toks.iter().any(hidden) {
-            return false;
-        }
-        let toks: Vec<String> = cmd
-            .toks
-            .iter()
-            .skip_while(|t| assignment(t).is_some())
-            .cloned()
-            .collect();
-        match toks.first().map(String::as_str) {
-            None => true,
-            Some("git") => {
-                !toks.iter().any(|t| t == "-c")
-                    && parse(&toks).is_some_and(|inv| {
-                        REWRITABLE_GIT.contains(&inv.sub.as_str())
-                            && !inv
-                                .args
-                                .iter()
-                                .any(|a| a == "--amend" || a.starts_with("--output"))
-                    })
-            }
-            Some(name) => REWRITABLE_PROGRAMS.contains(&name),
-        }
-    })
-}
-
-fn every_cd_resolves(command: &str, cwd: &str) -> bool {
-    let mut current = cwd.to_string();
-    let mut vars = known_vars();
-    for (seg, _) in super::segmentos_sep(command) {
-        if is_cd(&seg) {
-            match cd_dir(&seg, &current, cwd, &vars) {
-                Some(dir) => current = dir,
-                None => return false,
-            }
-        } else {
-            record_assignments(&seg, &mut vars);
-        }
+    if plain.contains(NOT_LITERAL) {
+        return false;
     }
-    true
+    let commands = crate::repo_guard::tokenize(&plain);
+    let cds = commands.iter().filter(|c| is_cd(&c.toks)).count();
+    let starts_with_cd = commands.first().is_some_and(|c| {
+        is_cd(&c.toks) && c.toks.len() == 2 && c.toks[1].starts_with(['/', '~', '.'])
+    });
+    cds == 1
+        && starts_with_cd
+        && commands.iter().all(|c| match c.toks[0].as_str() {
+            "git" => {
+                c.toks
+                    .get(1)
+                    .is_some_and(|sub| REWRITABLE_GIT.contains(&sub.as_str()))
+                    && !c
+                        .toks
+                        .iter()
+                        .any(|a| a.starts_with("--am") || a.starts_with("--ou"))
+            }
+            name => REWRITABLE_PROGRAMS.contains(&name),
+        })
 }
 
 fn safe_rewrite(command: &str, cwd: &str) -> Option<String> {
-    if !only_local_commands(command)
-        || !every_cd_resolves(command, cwd)
-        || evaluate(command, cwd).is_none()
-    {
+    if !is_literal_local_command(command) || evaluate(command, cwd).is_none() {
         return None;
     }
     crate::rewrite::guard_cd(command).filter(|fixed| evaluate(fixed, cwd).is_none())

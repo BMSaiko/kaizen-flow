@@ -627,8 +627,10 @@ fn commit_all_flag(t: &str) -> bool {
         && t[1..].contains('a')
 }
 
-fn short_flag_ends_in(arg: &str, letters: &[char]) -> bool {
-    arg.len() >= 2 && !arg.starts_with("--") && arg.starts_with('-') && arg.ends_with(letters)
+fn short_value<'a>(arg: &'a str, valued: &[char]) -> Option<&'a str> {
+    let cluster = arg.strip_prefix('-').filter(|c| !c.starts_with('-'))?;
+    let at = cluster.find(valued)?;
+    Some(&cluster[at + 1..])
 }
 
 fn merge_source(args: &[String]) -> Option<String> {
@@ -642,7 +644,9 @@ fn merge_source(args: &[String]) -> Option<String> {
     ];
     let mut it = args.iter();
     while let Some(arg) = it.next() {
-        if VALUED.contains(&arg.as_str()) || short_flag_ends_in(arg, &['m', 'F', 's', 'X']) {
+        let short = short_value(arg, &['m', 'F', 's', 'X', 'S']);
+        let detached = short == Some("") && !arg.ends_with('S');
+        if VALUED.contains(&arg.as_str()) || detached {
             it.next();
         } else if !arg.starts_with('-') {
             return Some(arg.clone());
@@ -655,7 +659,12 @@ fn new_branch(args: &[String]) -> Option<String> {
     const LONG: [&str; 3] = ["--create", "--force-create", "--orphan"];
     let options = args.iter().take_while(|a| *a != "--");
     options.enumerate().find_map(|(i, arg)| {
-        if LONG.contains(&arg.as_str()) || short_flag_ends_in(arg, &['b', 'B', 'c', 'C']) {
+        match short_value(arg, &['b', 'B', 'c', 'C']) {
+            Some("") => return args.get(i + 1).cloned(),
+            Some(name) => return Some(name.to_string()),
+            None => {}
+        }
+        if LONG.contains(&arg.as_str()) {
             return args.get(i + 1).cloned();
         }
         let (flag, name) = arg.split_once('=')?;
