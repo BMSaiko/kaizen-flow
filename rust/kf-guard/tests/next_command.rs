@@ -366,3 +366,18 @@ fn cd_into_the_vault_goes_straight_to_the_worktree_command() {
         format!("kf sb-worktree ensure <slug> --repo \"{dir}\"")
     );
 }
+
+#[test]
+fn home_shortcut_in_a_missing_directory_is_expanded_in_the_suggestion() {
+    let work = repo("tilde");
+    let reason = push_guard::evaluate(
+        "cd ~/kf-missing-dir; git commit -m x",
+        work.to_str().unwrap(),
+    )
+    .unwrap();
+    let home = std::env::var("HOME").unwrap();
+    assert_eq!(
+        next_of(&reason),
+        format!("cd \"{home}/kf-missing-dir\" && git commit -m x")
+    );
+}

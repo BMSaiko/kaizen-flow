@@ -415,7 +415,9 @@ pub fn evaluate_with_warnings(command: &str, cwd: &str) -> (Option<String>, Vec<
                 unsafe_cd = true;
             }
             if unsafe_cd {
-                target = dir.or_else(|| cd_target(seg).map(String::from));
+                target = dir.or_else(|| {
+                    cd_target(seg).map(|t| expand_home(t, vars.get("HOME").map(String::as_str)))
+                });
             } else {
                 effective = dir.unwrap_or(effective);
             }
