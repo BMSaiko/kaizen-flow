@@ -15,7 +15,7 @@ echo 'VEREDICTO: 1 bloqueantes, 0 menores'
 
 fn git(repo: &Path, args: &[&str]) {
     let ok = Command::new("git")
-        .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(args)
         .current_dir(repo)
         .output()
