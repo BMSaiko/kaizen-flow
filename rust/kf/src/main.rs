@@ -693,36 +693,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("ds-validate") => {
-            let (out, err, rc) = kf_ds::run_validate(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("ds-lint") => {
-            let (out, err, rc) = kf_ds::run_lint(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("ds-export") => {
-            let (out, err, rc) = kf_ds::run_export(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("ds-init") => {
-            let (out, err, rc) = kf_ds::run_init(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("ds-verify") => {
-            let (out, err, rc) = kf_ds::run_verify(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("neutralidade") => {
             let (out, err, rc) = kf_quality::neutrality::run_cli(&args[1..]);
             print!("{out}");

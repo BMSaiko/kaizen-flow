@@ -91,7 +91,7 @@ Measure with `kf catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage >= 
 | EC-051 | A pane is registered with an invalid name (uppercase, spaces, over 48 characters) | the registration is refused and the registry is left untouched | testes-falha-90 | `rust/kf-sp/src/pane_names.rs::register_resolve_remove` |
 | EC-053 | An advisory (`consultivos`) quality gate fails | it is reported as `consultivo aviso`, the run goes on and `sp-gates` still exits 0 | kaizenflow-gates-perfil-qualidade | `rust/kf-sp/tests/sp_gates.rs::ec_053_failing_advisory_gate_warns_and_sp_gates_succeeds` |
 | EC-054 | A repo has no `qualidade` profile (or only `coberturaDiff`), or an SP lists a profile command already in its own `gates:` | old behaviour is kept; the duplicate runs once, as the SP's blocking gate | kaizenflow-gates-perfil-qualidade | `rust/kf-sp/tests/sp_gates.rs::sp_gates_modos_merge_profile_orders_and_dedupes` |
-| EC-055 | A UI gate runs where there is no browser, Playwright or axe (or a baseline is missing) | `ds-verify` exits 3 with a warning and never reports green; a missing baseline fails and is only created by an explicit `--atualizar-baselines`, logged in the SP | kaizenflow-design-gates-ui | `rust/kf-ds/src/verify.rs::verify_sem_browser_rc3_nunca_verde` |
+| EC-055 | A gate fails several times in a row | the consecutive failed attempts are counted and a green run resets the count | testes-falha-90 | `rust/kf-sp/tests/sp_gates.rs::sp_gates_modos_attempts_count_consecutive_failures` |
 
 ## Windows (atomic rename, CRLF, paths, console close)
 

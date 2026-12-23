@@ -206,3 +206,6 @@ rust/kf-vault/tests/wez.rs  # cmd/wez.rs apagado
 rust/kf-vault/tests/wez_golden.rs  # cmd/wez.rs apagado
 rust/kf-vault/tests/fixtures/wez/golden.json  # golden do wez_golden.rs
 rust/kf-orq/tests/pane_backend.rs = 66  # casos WezTerm/Tmux removidos; o contrato herdr fica testado
+# design-system removido (1 uso num mês): os testes saem com o kf-ds
+rust/kf/tests/golden_ds.rs  # kf-ds apagado
+rust/kf-sp/tests/sp_gates.rs = 103  # caso do gate de UI removido
