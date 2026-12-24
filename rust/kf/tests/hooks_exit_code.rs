@@ -13,6 +13,7 @@ fn run_hook_full(args: &[&str], envs: &[(&str, &str)], stdin: &str) -> (i32, Str
         .env_remove("KF_GUARD")
         .env_remove("KF_PHASE_GUARD")
         .env("SB_LOOPS_DIR", loops.path())
+        .env("HOME", loops.path())
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
