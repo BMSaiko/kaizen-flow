@@ -182,7 +182,18 @@ fn cli_skip_com_motivo_regista() {
     assert_eq!(line["evento"], "skip");
 }
 
+fn quiet_errlog() {
+    static ERRLOG: std::sync::Once = std::sync::Once::new();
+    ERRLOG.call_once(|| {
+        std::env::set_var(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
+    });
+}
+
 fn run_journal(args: &[&str]) -> (String, String, i32) {
+    quiet_errlog();
     let v: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     kf_sp::sp_journal::run(&v)
 }
@@ -473,6 +484,7 @@ fn cli_fase_check_completo_rc_zero() {
 }
 
 fn run_fase_check(args: &[&str]) -> (String, String, i32) {
+    quiet_errlog();
     let v: Vec<String> = args.iter().map(|s| s.to_string()).collect();
     run(&v)
 }
