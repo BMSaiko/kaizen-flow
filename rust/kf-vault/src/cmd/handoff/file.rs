@@ -170,7 +170,7 @@ pub fn consume(path: &Path, out: &mut dyn FnMut(&str) -> std::io::Result<()>) ->
     let path = check(path)?;
     let epoch = crate::time::agora();
     let claimed = if path.to_string_lossy().ends_with(CLAIMED_SUFFIX) {
-        path.to_path_buf()
+        path.clone()
     } else {
         claim(&path, &crate::time::iso_z(epoch))?
     };

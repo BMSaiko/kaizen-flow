@@ -63,6 +63,10 @@ impl Env {
                 format!("sp-loop-{id}")
             };
             let set = Command::new(env!("CARGO_BIN_EXE_kf"))
+                .env(
+                    "KF_ERRLOG",
+                    concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+                )
                 .env("CLAUDE_CODE_SESSION_ID", session)
                 .env_remove("CLAUDE_PID")
                 .env("SB_LOOPS_DIR", self.loops.path())
@@ -76,6 +80,10 @@ impl Env {
 
     fn run_raw(&self, args: &[&str], session: &str) -> Output {
         Command::new(env!("CARGO_BIN_EXE_kf"))
+            .env(
+                "KF_ERRLOG",
+                concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+            )
             .env("CLAUDE_CODE_SESSION_ID", session)
             .env_remove("CLAUDE_PID")
             .env("KF_ROOT", self.root.path())
@@ -340,6 +348,10 @@ fn ask_block(e: &Env, session: &str) -> String {
     use std::io::Write;
     use std::process::Stdio;
     let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .env("SB_LOOPS_DIR", e.loops.path())
         .arg("ask-loop-block")
         .stdin(Stdio::piped())
@@ -696,6 +708,10 @@ fn tick_arm_prints_the_rearm_command_per_harness() {
     assert!(out(&bare).contains("action=none"));
 
     let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .env("KF_PI_TICK_CMD", "herdr pane run '{prompt}'")
         .env_remove("HERDR_PANE_ID")
         .env("CLAUDE_CODE_SESSION_ID", "session-a")
@@ -726,6 +742,10 @@ fn tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane() {
     let e = Env::new();
     assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", "z"])), 0);
     let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .env("SB_LOOPS_DIR", e.loops.path())
         .env("CLAUDE_CODE_SESSION_ID", "session-a")
         .env_remove("CLAUDE_PID")
@@ -751,6 +771,10 @@ fn tick_arm_pi_defaults_to_herdr_pane_and_errors_without_pane() {
     assert!(out(&bare).contains("action=none"));
 
     let bad = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .env("SB_LOOPS_DIR", e.loops.path())
         .env("CLAUDE_CODE_SESSION_ID", "session-a")
         .env_remove("CLAUDE_PID")
@@ -801,6 +825,10 @@ fn cleared_loop_state_key_closes_the_tick_even_with_state_file() {
     let e = Env::new();
     assert_eq!(rc(&e.run(&["start", "--count", "1", "--id", "kc"])), 0);
     let clear = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .env("CLAUDE_CODE_SESSION_ID", "session-a")
         .env_remove("CLAUDE_PID")
         .env("SB_LOOPS_DIR", e.loops.path())
@@ -904,6 +932,10 @@ fn tick_arm_claude_arms_the_wakeup_marker() {
 
 fn check_with_input(e: &Env, session: &str, input: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .env("CLAUDE_CODE_SESSION_ID", session)
         .env_remove("CLAUDE_PID")
         .env("KF_ROOT", e.root.path())
@@ -1037,6 +1069,10 @@ fn stuck_loop_keeps_its_loop_state() {
     e.run(&["fail", "a", "--reason", "gate red"]);
     assert!(out(&e.run(&["status"])).contains("stuck"));
     let got = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .env("SB_LOOPS_DIR", e.loops.path())
         .args(["loop-state", "get", "sp-loop"])
         .output()
@@ -1048,6 +1084,10 @@ fn stuck_loop_keeps_its_loop_state() {
 fn fase_check_says_how_to_satisfy_each_missing_phase() {
     let dir = tempfile::tempdir().unwrap();
     let o = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .args(["fase-check", "--slug", "nothing-done", "--raiz"])
         .arg(dir.path())
         .env("KF_SP_ROOT", dir.path())
@@ -1076,6 +1116,10 @@ fn close_guard_says_how_to_satisfy_each_missing_phase() {
     let e = Env::new();
     write_sp(e.central.path(), "Doing", "open", "");
     let mut child = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .arg("sp-close-guard")
         .env("KF_SP_ROOT", e.central.path())
         .env("KF_ROOT", e.root.path())

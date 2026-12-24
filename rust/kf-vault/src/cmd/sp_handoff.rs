@@ -159,9 +159,9 @@ pub fn launch(
         "--send".to_string(),
         sp.to_string(),
         "--pane".into(),
-        id.clone(),
+        id,
         "--backend".to_string(),
-        backend.clone(),
+        backend,
     ];
     args.extend(["--harness".to_string(), harness.to_string()]);
     if let Some(l) = level {

@@ -2,6 +2,7 @@
 //! Referência: `scripts/wt-curator.py`. Camada por cima de `kf sb-worktree` (`report`, `clean`) e do `prune`; dry-run por defeito.
 //! `--hook` nunca falha: erro = silêncio e rc 0; refresca a cache em segundo plano.
 
+use kf_guard::push_guard::kf_bin;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -70,13 +71,6 @@ pub fn main_root(repo: &Path) -> R<PathBuf> {
 
 fn toplevel(cwd: &Path) -> R<PathBuf> {
     Ok(PathBuf::from(git(cwd, &["rev-parse", "--show-toplevel"])?))
-}
-
-fn kf_bin() -> String {
-    std::env::var("KF_BIN")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "kf".into())
 }
 
 struct ReportRow {

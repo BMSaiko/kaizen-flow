@@ -557,7 +557,6 @@ name = "kf-core"
 version = "0.5.0"
 dependencies = [
  "kf-test",
- "kf-wt",
  "proptest",
  "regex",
  "serde_json",

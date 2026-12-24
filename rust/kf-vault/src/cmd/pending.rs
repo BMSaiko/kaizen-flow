@@ -4,6 +4,7 @@
 //! handoff único (rc 0 sempre); `--retomar` abre uma tab por pendente via `kf sp-handoff --spawn` e painéis.
 //! Nunca apaga, nunca faz merge, nunca lê .env.
 
+use crate::cmd::notes_hook::git;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fs;
@@ -99,20 +100,6 @@ impl Io for Ponte<'_> {
     fn sleep(&mut self, secs: f64) {
         (self.sleep_fn)(secs);
     }
-}
-
-fn git(repo: &Path, args: &[&str]) -> R<String> {
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .map_err(|e| format!("OSError: {e}"))?;
-    if !o.status.success() {
-        let msg = String::from_utf8_lossy(&o.stderr).trim().to_string();
-        return Err(format!("git {}: {}", args.join(" "), msg));
-    }
-    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
 fn main_root(repo: Option<&Path>) -> R<PathBuf> {

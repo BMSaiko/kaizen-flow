@@ -3,6 +3,7 @@
 //! no máximo 1x/dia, completa a diária de ontem e faz commit autónomo das notas.
 //! Só corre no ramo master; nunca bloqueia o arranque: rc 0 sempre, o selo só é gravado quando o backfill termina bem.
 
+use kf_guard::push_guard::kf_bin;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -27,13 +28,6 @@ const COMMIT_TIMEOUT: u64 = 180;
 const SECRET_RE: &str = r"(?i)token|passw|secret|api[-_ ]?key|sk-[A-Za-z0-9]";
 const ITEM_RE: &str = r"^- `([0-9a-f]+)` (.*?)(?: \(×\d+\))?\s*$";
 const SECCAO_COMMITS: &str = "## Commits Principais";
-
-fn kf_bin() -> String {
-    std::env::var("KF_BIN")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "kf".into())
-}
 
 fn run_hidden(cmd: &[String], cwd: &Path, timeout: u64) -> Result<(i32, String, String), String> {
     let Some((prog, rest)) = cmd.split_first() else {
@@ -87,7 +81,7 @@ fn run_hidden(cmd: &[String], cwd: &Path, timeout: u64) -> Result<(i32, String, 
     }
 }
 
-fn git(repo: &Path, args: &[&str]) -> R<String> {
+pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
     let o = Command::new("git")
         .arg("-C")
         .arg(repo)

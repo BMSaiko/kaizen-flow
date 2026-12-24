@@ -229,7 +229,7 @@ fn close_done_sp_from_worktree_cleans_orphan_in_main_checkout() {
     std::fs::write(orphan.join("a.journal.jsonl"), "").unwrap();
     let other = tmp("doneclean-wt-other");
     let mut o = opts(&other, None);
-    o.commit_dir = other.to_path_buf();
+    o.commit_dir = other;
     let (rc, lines) = close(&wt, "a", &o).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
     assert!(joined(&lines).contains("ESTADO: limpo"));

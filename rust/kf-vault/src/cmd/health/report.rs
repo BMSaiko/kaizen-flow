@@ -68,8 +68,9 @@ mod tests {
     fn linha_so_com_problemas() {
         let ok = res("a", "ok", "0", vec![], 0);
         assert_eq!(linha(std::slice::from_ref(&ok)), "");
-        assert!(linha(&[ok.clone(), res("b", "aviso", "2 x", vec![], 0)])
-            .starts_with("health aviso: b 2 x"));
+        assert!(
+            linha(&[ok, res("b", "aviso", "2 x", vec![], 0)]).starts_with("health aviso: b 2 x")
+        );
         assert!(linha(&[res("c", "falha", "9", vec![], 0)]).starts_with("health falha:"));
     }
 }

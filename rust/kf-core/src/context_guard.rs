@@ -57,14 +57,6 @@ pub struct Ctx {
 
 // ---------- utilitários com a semântica do Python ----------
 
-fn py_ws(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
-}
-
-fn py_strip(s: &str) -> &str {
-    s.trim_matches(py_ws)
-}
-
 fn py_truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
@@ -105,7 +97,7 @@ fn py_int(v: Option<&Value>) -> R<i128> {
 }
 
 fn py_parse_int(s: &str) -> Option<i128> {
-    py_strip(s).parse().ok()
+    crate::pytext::strip(s).parse().ok()
 }
 
 /// `json.dumps` de uma string (ensure_ascii).
@@ -288,16 +280,18 @@ fn starts_with_ci(s: &str, prefix: &str) -> bool {
 
 /// `^\s*/michi\s+(\S.*\.md)\s*$` (ignore-case) sobre `prompt.strip().strip('"')`: o caminho, se casa.
 fn michi_md(prompt: &str) -> Option<String> {
-    let s = py_strip(prompt).trim_matches('"').trim_start_matches(py_ws);
+    let s = crate::pytext::strip(prompt)
+        .trim_matches('"')
+        .trim_start_matches(crate::pytext::is_space);
     if !starts_with_ci(s, "/michi") {
         return None;
     }
     let rest = &s["/michi".len()..];
-    let after = rest.trim_start_matches(py_ws);
+    let after = rest.trim_start_matches(crate::pytext::is_space);
     if after.len() == rest.len() {
         return None; // falta o `\s+`
     }
-    let group = after.trim_end_matches(py_ws);
+    let group = after.trim_end_matches(crate::pytext::is_space);
     let n = group.chars().count();
     if n < 4
         || group.contains('\n')
@@ -328,17 +322,17 @@ fn bound_sp_doing(dir: &Path, session: &str) -> R<Option<String>> {
     let Some(raw) = read_text(&marker_path(dir, session, "sp").to_string_lossy())? else {
         return Ok(None);
     };
-    let sp = py_strip(&raw).to_string();
+    let sp = crate::pytext::strip(&raw).to_string();
     let Some(head) = read_text(&sp)? else {
         return Ok(None);
     };
     let mut status = String::new();
     for line in splitlines(&head).into_iter().skip(1).take(39) {
-        if py_strip(line) == "---" {
+        if crate::pytext::strip(line) == "---" {
             break;
         }
         if let Some(v) = line.strip_prefix("status:") {
-            status = py_strip(v).to_lowercase();
+            status = crate::pytext::strip(v).to_lowercase();
         }
     }
     Ok((status == "doing").then_some(sp))

@@ -3,7 +3,7 @@
 
 | Feature | Status | Code | Tests | API | Data | Events | SP |
 |---|---|---|---|---|---|---|---|
-| kf | wip | `rust/kf` | `tests/kf-dispatch.test.js`, `rust/kf/tests/hooks_exit_code.rs`, `rust/kf/tests/null_harness.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20, kaizen-flow-prova-null-harness-2026-12-20 |
+| kf | wip | `rust/kf` | `rust/kf/tests/hooks_exit_code.rs`, `rust/kf/tests/null_harness.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20, kaizen-flow-prova-null-harness-2026-12-20 |
 | kf-1000x | wip | `rust/kf-1000x` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-bottlenecks | wip | `rust/kf-bottlenecks` | `rust/kf-bottlenecks/tests/analyze.rs` | - | - | - | - |
 | kf-catalog | wip | `rust/kf-catalog` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
@@ -13,7 +13,7 @@
 | kf-doc | wip | `rust/kf-doc` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-engine | wip | `rust/kf-engine` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-git | wip | `rust/kf-git` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
-| kf-guard | wip | `rust/kf-guard` | `rust/kf-guard/tests/push_guard.rs`, `rust/kf/tests/{state_change_guard,leave_master_guard}.rs`, `tests/hooks` | - | - | - | kaizen-flow-validacoes-no-kf-2026-12-20 |
+| kf-guard | wip | `rust/kf-guard` | `rust/kf-guard/tests/push_guard.rs`, `rust/kf/tests/{state_change_guard,leave_master_guard}.rs` | - | - | - | kaizen-flow-validacoes-no-kf-2026-12-20 |
 | kf-inflight | wip | `rust/kf-inflight` | `rust/kf-inflight/tests/inflight.rs` | - | - | - | - |
 | kf-install | wip | `rust/kf-install` | - | - | - | - | kaizen-flow-paineis-delegar-herdr-2026-12-20 |
 | kf-ligados | wip | `rust/kf-ligados` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |

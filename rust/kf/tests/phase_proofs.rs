@@ -77,6 +77,10 @@ impl Fx {
             std::env::var("PATH").unwrap_or_default()
         );
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_kf"));
+        cmd.env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        );
         cmd.env_remove("KF_SLUG");
         if let Some(s) = slug {
             cmd.env("KF_SLUG", s);
@@ -85,6 +89,7 @@ impl Fx {
             .current_dir(cwd)
             .env("PATH", path)
             .env("KF_SP_ROOT", self.dir.path().join("sps"))
+            .env("KF_CLAUDE_PROJECTS", self.dir.path().join("projects"))
             .env("KF_STATE_DIR", self.dir.path().join("state"))
             .env("TMPDIR", self.dir.path())
             .env_remove("KF_ROOT")

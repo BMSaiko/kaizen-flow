@@ -1,6 +1,7 @@
 use crate::cli;
 use crate::json::{self, Json};
 use crate::loop_state as ls;
+use crate::loop_state::truthy;
 use crate::loops;
 use crate::time;
 
@@ -38,15 +39,6 @@ fn without_flags(args: &[String], flags: &[&str]) -> Vec<String> {
 
 fn value_or_null(v: Option<String>) -> Json {
     v.map(Json::Str).unwrap_or(Json::Null)
-}
-
-fn truthy(v: &Json) -> bool {
-    match v {
-        Json::Null => false,
-        Json::Str(s) => !s.is_empty(),
-        Json::Int(n) => *n != 0,
-        _ => true,
-    }
 }
 
 fn run_set(args: &[String]) -> Result<u8, String> {

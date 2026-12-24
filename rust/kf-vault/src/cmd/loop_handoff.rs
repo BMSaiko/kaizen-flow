@@ -75,7 +75,7 @@ pub fn launch(
         "--loop".into(),
         skill.to_string(),
         "--pane".into(),
-        id.clone(),
+        id,
         "--backend".into(),
         backend,
     ];

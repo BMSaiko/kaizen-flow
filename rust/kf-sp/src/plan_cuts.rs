@@ -117,7 +117,7 @@ pub fn da_error(dirs: &[PathBuf], slug: &str) -> Option<String> {
     match find_plan(dirs, slug) {
         Some(plan) => cuts_error(&plan),
         None => Some(format!(
-            "order 1-5: no dp found for {slug}: no _PLAN_*.md mentioning it in <root>/knowledge/projects/*/plans/{{_approved,_draft}} (searched: {}); write the plan with a `## Cortes` section (phase dp) before phase da",
+            "order 1-5: no dp found for {slug}: no _PLAN_*.md mentioning it in <root>/knowledge/projects/*/plans/{{_approved,_draft}} or <sp root>/<project>/plans/{{_approved,_draft}} (searched: {}); write the plan with a `## Cortes` section (phase dp) before phase da",
             searched_roots(dirs)
         )),
     }
@@ -189,7 +189,9 @@ mod tests {
     fn missing_plan_passes_preflight_but_blocks_da() {
         let (_t, dirs) = setup(None);
         assert!(plan_error(&dirs, "slug-x").is_none());
-        assert!(da_error(&dirs, "slug-x").unwrap().contains("no dp found"));
+        let msg = da_error(&dirs, "slug-x").unwrap();
+        assert!(msg.contains("no dp found"));
+        assert!(msg.contains("<sp root>/<project>/plans"));
     }
 
     #[test]

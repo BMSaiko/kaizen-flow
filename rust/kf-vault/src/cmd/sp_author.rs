@@ -315,7 +315,7 @@ pub fn lote(
             line.push_str(&format!(" · {m}"));
         }
         out(line);
-        let mut estado_final = r.state.clone();
+        let mut estado_final = r.state;
         if estado_final == "a-correr" {
             let fila = pane_launch::queue(root)?;
             let mut esgotado = true;
