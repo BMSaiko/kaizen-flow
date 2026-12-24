@@ -1,3 +1,4 @@
+pub use crate::cmd::sp_author::slug_of;
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
@@ -38,12 +39,6 @@ pub const CHECKLISTS: [&str; 3] = ["codigo", "ui", "docs"];
 
 pub type Res<T> = Result<T, String>;
 pub type Runner<'a> = &'a dyn Fn(&[String], &str, &str, Duration) -> Result<Saida, RunError>;
-
-pub fn slug_of(sp: &Path) -> String {
-    sp.file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
-}
 
 fn read(path: &Path) -> Res<String> {
     std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))

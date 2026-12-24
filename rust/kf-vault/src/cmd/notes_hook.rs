@@ -81,7 +81,7 @@ fn run_hidden(cmd: &[String], cwd: &Path, timeout: u64) -> Result<(i32, String, 
     }
 }
 
-fn git(repo: &Path, args: &[&str]) -> R<String> {
+pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
     let o = Command::new("git")
         .arg("-C")
         .arg(repo)
