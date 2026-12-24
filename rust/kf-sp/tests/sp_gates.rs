@@ -613,3 +613,42 @@ fn a_tree_edited_while_the_gate_runs_is_not_recorded() {
     git_in(&repo, "checkout -q f");
     assert!(!run_gates(std::slice::from_ref(&g), Some(&cache))[0].cached);
 }
+
+#[test]
+fn concurrent_processes_keep_every_cache_entry() {
+    const WRITERS: usize = 8;
+    const ROUNDS: usize = 20;
+    if let Ok(dir) = std::env::var("KF_TEST_CACHE_WRITER") {
+        let dir = PathBuf::from(dir);
+        let id = std::env::var("KF_TEST_CACHE_WRITER_ID").unwrap();
+        while !dir.join("go").exists() {
+            std::thread::yield_now();
+        }
+        for n in 0..ROUNDS {
+            let g = gate(&format!("echo {id}-{n}"), &dir, &["input.txt"]);
+            remember(&dir.join("cache.json"), &g, input_hash(&g), true);
+        }
+        return;
+    }
+    let d = tmp("cache-race");
+    std::fs::write(d.join("input.txt"), "x").unwrap();
+    let children: Vec<_> = (0..WRITERS)
+        .map(|id| {
+            std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "concurrent_processes_keep_every_cache_entry"])
+                .env("KF_TEST_CACHE_WRITER", &d)
+                .env("KF_TEST_CACHE_WRITER_ID", id.to_string())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    std::fs::write(d.join("go"), "").unwrap();
+    for mut child in children {
+        assert!(child.wait().unwrap().success());
+    }
+    let text = std::fs::read_to_string(d.join("cache.json")).unwrap();
+    let cache: std::collections::BTreeMap<String, String> = serde_json::from_str(&text).unwrap();
+    assert_eq!(cache.len(), WRITERS * ROUNDS);
+    let _ = std::fs::remove_dir_all(d);
+}

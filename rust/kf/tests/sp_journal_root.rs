@@ -162,3 +162,23 @@ fn journal_warns_when_worktree_resolution_fails() {
     assert!(err.contains("aviso"), "aviso esperado: {err}");
     assert!(state_file(v.dir.path(), "!!!").exists());
 }
+
+#[test]
+fn journal_from_a_subfolder_writes_at_the_repo_root() {
+    let v = Vault::new();
+    let sub = v.dir.path().join("a").join("b");
+    fs::create_dir_all(&sub).unwrap();
+
+    for slug in ["proj-subpasta-2026-12-24", "!!!"] {
+        let (rc, _, err) = kf(
+            &sub,
+            &["inicio", "--slug", slug, "--fase", "DR", "--passo", "DR"],
+        );
+        assert_eq!(rc, 0, "{err}");
+        assert!(state_file(v.dir.path(), slug).exists(), "{slug}");
+    }
+    let (rc, out, err) = kf(&sub, &["lista"]);
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.contains("proj-subpasta-2026-12-24"), "{out}");
+    assert!(!sub.join(".kaizen").exists());
+}

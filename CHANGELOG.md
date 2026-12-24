@@ -24,6 +24,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- `kf sp-journal` run from a subfolder writes at the repo root instead of leaving a `.kaizen/` there.
+- Gate results recorded at the same time by several processes no longer overwrite each other in the cache.
+- A pane opened in a new herdr workspace starts in the requested worktree, not in the main checkout.
 - `kf sp-fechar` run from the kaizen-flow clone or one of its worktrees no longer treats that repo as a vault with every core file pending.
 - `kf-bench.sh` records `kf <command>` whatever `KF_BIN` is, and `check` fails when a command has no baseline instead of skipping it.
 - The branch guard catches `git checkout -qb`, `-qB` and `--create=<name>` in the main checkout.
