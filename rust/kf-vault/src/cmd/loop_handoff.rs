@@ -5,7 +5,7 @@ use crate::loop_state;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub const HELP: &str = "kf loop-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D]";
+pub const HELP: &str = "kf loop-handoff --loop <skill> --slug <slug> --file <body.md> [--dry-run] [--pane P] [--backend B] [--dir D] [--allow-stalled]";
 
 pub(crate) fn require_loop(skill: &str, base: Option<&Path>, now: i64) -> Res<Json> {
     loop_state::get_state(skill, base, now).ok_or_else(|| {
@@ -26,7 +26,8 @@ pub(crate) fn skill_of(key: &str) -> &str {
 pub(crate) fn resume_prompt(key: &str, path: &str) -> String {
     let skill = skill_of(key);
     format!(
-        "/{skill} --retoma \"{path}\": corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga), `kf loop-state adotar {key}` (esta sessão passa a dona) e continua o loop na ação a seguir à última, com as permissões e alvos já definidos, sem grill nem perguntas."
+        "/{skill} --retoma \"{path}\": corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga), `kf loop-state adotar {key}` (esta sessão passa a dona) e continua o loop na ação a seguir à última, com as permissões e alvos já definidos, sem grill nem perguntas. {}",
+        kf_orq::handoff_policy::RESUME_RULE
     )
 }
 
@@ -117,6 +118,7 @@ struct Args {
     pane: Option<String>,
     backend: Option<String>,
     dry_run: bool,
+    allow_stalled: bool,
     dir: Option<String>,
 }
 
@@ -149,6 +151,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
             }
             "--dir" => a.dir = Some(value(&mut i, "--dir")?),
             "--dry-run" => a.dry_run = true,
+            "--allow-stalled" => a.allow_stalled = true,
             other => return Err(format!("argumento desconhecido: {other}")),
         }
         i += 1;
@@ -191,8 +194,20 @@ fn execute(a: Args) -> Res<()> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64())
         .unwrap_or(0.0);
-    let path = handoff::write(&dir, &body, &slug, &handoff::stamp(epoch), &loops, now)?;
+    let session = crate::loops::session_id();
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let guard = handoff::Guard {
+        cwd: &cwd,
+        session: session.as_deref(),
+        epoch,
+    };
+    let (path, halted) = handoff::write_guarded(&dir, &body, &slug, &loops, now, &guard)?;
     println!("{}", path.display());
+    if halted && !a.allow_stalled && !a.dry_run {
+        let shown = path.display().to_string();
+        let _ = kf_core::pending_handoff::write(&loops_dir, &a.skill, &shown, now);
+        return err(kf_orq::handoff_policy::halt_message());
+    }
     let mut copy = |t: &str| pane::copy_text(t);
     let mut spawn = |args: &[String], env: &[(String, String)]| {
         pane::launch_detached_sub("loop-handoff", args, env)

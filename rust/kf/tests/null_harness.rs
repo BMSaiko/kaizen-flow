@@ -171,7 +171,10 @@ fn scenario(vars: Vec<(&'static str, String)>) -> Vec<String> {
     h.log.push(format!("context {}", context.trim()));
 
     let body = h.path("handoff-body.md");
-    write(&body, "## Next step\nkf sp-journal estado\n");
+    write(
+        &body,
+        "Objetivo: null cycle\nPróximo passo: kf sp-journal estado\n",
+    );
     let written = h.kf(
         &[
             "handoff",
@@ -189,7 +192,7 @@ fn scenario(vars: Vec<(&'static str, String)>) -> Vec<String> {
         .unwrap_or_else(|| panic!("no handoff path in {written}"))
         .to_string();
     let consumed = h.kf(&["handoff", "--consume", &note], 0);
-    assert!(consumed.contains("Next step"), "{consumed}");
+    assert!(consumed.contains("Próximo passo"), "{consumed}");
 
     h.vars.retain(|(k, _)| !k.ends_with("SESSION_ID"));
     let state = h.kf(&["sp-journal", "estado", "--slug", SLUG], 0);

@@ -14,10 +14,13 @@ const MAX_LINES: usize = 30;
 const MAX_FILES: usize = 8;
 const MAX_PROGRESS: usize = 3;
 const FRAGMENT_MIN: usize = 6;
-const BRIEF_LABELS: [&str; 5] = [
+const BRIEF_LABELS: [&str; 8] = [
     "fase",
     "estado",
     "próximo passo",
+    "ler",
+    "factos",
+    "em aberto",
     "gates por correr",
     "último passo",
 ];
@@ -25,7 +28,7 @@ const BRIEF_LINE_MAX: usize = 200;
 
 pub fn progress_field(lines: &[String], label: &str) -> Option<String> {
     let wanted = label.to_lowercase();
-    lines.iter().find_map(|l| {
+    lines.iter().enumerate().find_map(|(i, l)| {
         let t = l
             .trim()
             .trim_start_matches(['-', '*', ' '])
@@ -39,7 +42,15 @@ pub fn progress_field(lines: &[String], label: &str) -> Option<String> {
             .trim()
             .trim_start_matches("**")
             .trim();
-        (!value.is_empty()).then(|| value.to_string())
+        if !value.is_empty() {
+            return Some(value.to_string());
+        }
+        let items: Vec<&str> = lines[i + 1..]
+            .iter()
+            .map(|l| l.trim())
+            .map_while(|l| l.strip_prefix("- ").filter(|v| !v.starts_with("**")))
+            .collect();
+        (!items.is_empty()).then(|| items.join(" · "))
     })
 }
 

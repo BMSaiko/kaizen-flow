@@ -2,7 +2,7 @@ use super::verify::has_verify_block;
 use crate::cmd::handoff_pane::{err, HandoffError, Res};
 use crate::root;
 use kf_config as config;
-use kf_orq::sp_progress;
+use kf_orq::handoff_policy as policy;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -106,7 +106,7 @@ pub(crate) fn write(
     loops: &str,
     now: f64,
 ) -> Res<PathBuf> {
-    sp_progress::check_delta(body).map_err(HandoffError)?;
+    policy::check_free(body).map_err(HandoffError)?;
     std::fs::create_dir_all(folder).map_err(|e| HandoffError(e.to_string()))?;
     let slug = slugify(slug);
     let path = folder.join(format!("{}-{slug}.md", st.file));
@@ -133,6 +133,49 @@ pub(crate) fn write(
     std::fs::write(&path, text.as_bytes()).map_err(|e| HandoffError(e.to_string()))?;
     cleanup(folder, Some(&path), MAX_AGE_DAYS, now);
     Ok(path)
+}
+
+pub(crate) struct Guard<'a> {
+    pub cwd: &'a Path,
+    pub session: Option<&'a str>,
+    pub epoch: i64,
+}
+
+pub(crate) fn write_guarded(
+    folder: &Path,
+    body: &str,
+    slug: &str,
+    loops: &str,
+    now: f64,
+    guard: &Guard,
+) -> Res<(PathBuf, bool)> {
+    policy::check_free(body).map_err(HandoffError)?;
+    let key = policy::chain_key(folder, guard.session, &slugify(slug));
+    let mark = policy::fingerprint(&policy::roots(body, guard.cwd), loops);
+    let session = policy::Session {
+        id: guard.session,
+        now: guard.epoch,
+    };
+    let verdict =
+        policy::evaluate(folder, &key, body, mark.as_deref(), &session).map_err(HandoffError)?;
+    let path = write(folder, body, slug, &stamp(guard.epoch), loops, now)?;
+    let text = std::fs::read_to_string(&path).map_err(|e| HandoffError(e.to_string()))?;
+    let mark = if verdict.halted {
+        "\nstalled: true"
+    } else {
+        ""
+    };
+    let head = format!("{FORMAT_V2_LINE}\nchain: {key}{mark}");
+    std::fs::write(&path, text.replacen(FORMAT_V2_LINE, &head, 1))
+        .map_err(|e| HandoffError(e.to_string()))?;
+    policy::commit(folder, &key, &verdict).map_err(HandoffError)?;
+    policy::remember_chain(folder, guard.session, &key);
+    Ok((path, verdict.halted))
+}
+
+pub(crate) fn chain_of(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    super::discovery::frontmatter_field(&text, "chain")
 }
 
 pub fn check(path: &Path) -> Res<PathBuf> {
@@ -264,35 +307,42 @@ mod tests {
     }
 
     #[test]
-    fn write_rejects_long_handoff() {
-        let d = dir("long");
-        let body = "linha\n".repeat(61);
-        let e = write(&d.join("handoffs"), &body, "z", &st("x"), "", now_epoch()).unwrap_err();
-        assert!(e.0.contains("linhas"));
+    fn write_rejects_long_handoff_and_copied_section() {
+        let d = dir("lines").join("h");
+        let e = |b: &str| write(&d, b, "z", &st("x"), "", now_epoch()).unwrap_err().0;
+        assert!(e(&format!("{BODY}{}", "- a\n".repeat(20))).contains("linhas"));
+        assert!(e("## 3. Objective\nx\n").contains("repete uma secção do SP"));
     }
 
     #[test]
-    fn write_accepts_60_lines_and_rejects_copied_section() {
-        let d = dir("lines");
-        write(
-            &d.join("h"),
-            &"linha\n".repeat(60),
-            "z",
-            &st("x"),
-            "",
-            now_epoch(),
-        )
-        .unwrap();
-        let e = write(
-            &d.join("h"),
-            "## 3. Objective\nx\n",
-            "z",
-            &st("y"),
-            "",
-            now_epoch(),
-        )
-        .unwrap_err();
-        assert!(e.0.contains("repete uma secção do SP"));
+    fn guarded_write_marks_the_third_idle_session_even_with_new_slugs() {
+        let root = dir("guarded");
+        let d = root.join("handoffs");
+        kf_orq::handoff_policy::git(&root, &["init", "-q"]).unwrap();
+        let go = |sid: &str, slug: &str, body: &str| {
+            let g = Guard {
+                cwd: &root,
+                session: Some(sid),
+                epoch: 1_800_000_000,
+            };
+            write_guarded(&d, body, slug, "", now_epoch(), &g)
+        };
+        let hand_to = |p: &Path, sid: &str| {
+            kf_orq::handoff_policy::remember_chain(&d, Some(sid), &chain_of(p).unwrap());
+        };
+        let (p, halted) = go("s1", "first", BODY).unwrap();
+        assert!(!halted);
+        hand_to(&p, "s2");
+        assert!(go("s2", "renamed", BODY).is_err());
+        let split = "Objetivo: a\nPróximo passo: d\nFactos: e\n";
+        let (p, halted) = go("s2", "renamed", split).unwrap();
+        assert!(!halted);
+        hand_to(&p, "s3");
+        let (last, halted) = go("s3", "again", BODY).unwrap();
+        assert!(halted);
+        assert!(std::fs::read_to_string(last)
+            .unwrap()
+            .contains("stalled: true"));
     }
 
     #[test]

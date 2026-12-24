@@ -149,7 +149,7 @@ fn precompact_gives_the_same_handoff_by_hand_and_from_a_script() {
     std::fs::create_dir_all(&doing).unwrap();
     std::fs::write(
         doing.join("demo.md"),
-        "---\nstatus: Doing\nslug: demo\n---\n# SP\n",
+        "---\nstatus: Doing\nslug: demo\n---\n# SP\n\n## Progresso\n\nFase: da\nPróximo passo: kf gate\n",
     )
     .unwrap();
     let kf = env!("CARGO_BIN_EXE_kf");

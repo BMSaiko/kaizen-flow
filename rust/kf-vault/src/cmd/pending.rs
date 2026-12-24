@@ -33,7 +33,8 @@ type TabFn<'a> = dyn Fn(&str, &Path, &str, &Runner<'_>, &SleepFn<'_>) -> R<Optio
 
 const SLUG: &str = "pendentes";
 const REPORTS: &str = "knowledge/infra/reports";
-const CORPO: &str = "Pendentes do fim da sessão (worktrees: `kf sb-worktree clean-all`):\n\n";
+const CORPO: &str = "Objetivo: fechar os pendentes do fim da sessão (worktrees: `kf sb-worktree clean-all`)\nPróximo passo: kf pendentes --retomar --dry-run\n";
+const MAX_SHOWN: usize = 4;
 const MAX_DEFEITO: usize = 3;
 
 thread_local! {
@@ -196,7 +197,9 @@ fn handoffs_to_consume(root: &Path) -> R<Vec<String>> {
             let p = e.path();
             if p.is_file() {
                 if let Some(nome) = p.file_name().and_then(|n| n.to_str()) {
-                    if !nome.contains(&format!("-{SLUG}.md")) {
+                    let handoff = nome.ends_with(".md")
+                        || nome.ends_with(&format!(".md{}", handoff::CLAIMED_SUFFIX));
+                    if handoff && !nome.contains(&format!("-{SLUG}.md")) {
                         out.push(nome.to_string());
                     }
                 }
@@ -239,6 +242,31 @@ fn formatar(dados: &Dados) -> String {
     linhas.join("\n")
 }
 
+fn resumir(dados: &Dados) -> String {
+    [
+        ("Reports por commitar", &dados.reports),
+        ("SPs Doing sem painel", &dados.sps),
+        ("Handoffs por consumir", &dados.handoffs),
+    ]
+    .iter()
+    .filter(|(_, itens)| !itens.is_empty())
+    .map(|(titulo, itens)| {
+        let vistos = itens
+            .iter()
+            .take(MAX_SHOWN)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let resto = itens.len().saturating_sub(MAX_SHOWN);
+        if resto > 0 {
+            format!("{titulo}: {vistos} (+{resto})\n")
+        } else {
+            format!("{titulo}: {vistos}\n")
+        }
+    })
+    .collect()
+}
+
 fn write_handoff(root: &Path, dados: &Dados) -> R<Option<PathBuf>> {
     let texto = formatar(dados);
     if texto.is_empty() {
@@ -255,7 +283,7 @@ fn write_handoff(root: &Path, dados: &Dados) -> R<Option<PathBuf>> {
             }
         }
     }
-    let corpo = format!("{CORPO}{texto}");
+    let corpo = format!("{CORPO}{}", resumir(dados));
     let epoch = time::agora();
     let loops = loop_state::handoff_block(None, epoch, None);
     let now = SystemTime::now()
@@ -467,7 +495,8 @@ fn tab_handoff(
     sleep_fn: &SleepFn<'_>,
 ) -> R<Option<String>> {
     let prompt = format!(
-        "Continua a conversa anterior: corre `kf handoff --consume \"{caminho}\"` (lê o handoff e só depois o apaga) e segue o Próximo passo."
+        "Continua a conversa anterior: corre `kf handoff --consume \"{caminho}\"` (lê o handoff e só depois o apaga). {}",
+        kf_orq::handoff_policy::RESUME_RULE
     );
     if backend == "clipboard" {
         println!("cd {} && claude  →  {prompt}", root.display());
@@ -803,6 +832,8 @@ mod tests {
         fs::create_dir_all(&pasta).unwrap();
         fs::write(pasta.join("2026-11-06-1900-x.md"), "h").unwrap();
         fs::write(pasta.join("2026-11-06-1901-pendentes.md"), "h").unwrap();
+        fs::write(pasta.join("ack-stats.log"), "h").unwrap();
+        fs::write(pasta.join("ack-x.pending"), "h").unwrap();
         assert_eq!(
             handoffs_to_consume(&r).unwrap(),
             vec!["2026-11-06-1900-x.md"]
@@ -816,7 +847,7 @@ mod tests {
         let dados = recolher(&r, Some(&f)).unwrap();
         let p1 = write_handoff(&r, &dados).unwrap().unwrap();
         let txt = fs::read_to_string(&p1).unwrap();
-        assert!(txt.contains("rel.md") && txt.contains("- b"));
+        assert!(txt.contains("rel.md") && txt.contains("SPs Doing sem painel: b"));
         let p2 = write_handoff(&r, &dados).unwrap().unwrap();
         let n = fs::read_dir(p1.parent().unwrap())
             .unwrap()

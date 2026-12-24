@@ -6,7 +6,8 @@ pub const PI_ROLE: &str = "michi-exec";
 
 pub(crate) fn continuation_prompt(path: &str) -> String {
     format!(
-        "Continua a conversa anterior: corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga) e segue o Próximo passo."
+        "Continua a conversa anterior: corre `kf handoff --consume \"{path}\"` (lê o handoff e só depois o apaga). {}",
+        kf_orq::handoff_policy::RESUME_RULE
     )
 }
 

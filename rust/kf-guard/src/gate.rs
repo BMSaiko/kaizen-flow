@@ -91,7 +91,7 @@ pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
         return (
             String::new(),
             format!(
-                "gate: espelho core/skills -> .claude/skills diverge: {} (kf link --apply)\n",
+                "gate: espelho core/skills -> .claude/skills diverge: {} (repete a alteração no espelho; `kf link --apply` é só para projetos consumidores)\n",
                 mirror.join(", ")
             ),
             1,
