@@ -633,6 +633,7 @@ name = "kf-install"
 version = "0.5.0"
 dependencies = [
  "kf-config",
+ "kf-core",
  "kf-sp",
  "regex",
  "serde_json",

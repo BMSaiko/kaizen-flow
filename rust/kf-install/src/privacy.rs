@@ -1,7 +1,8 @@
 use crate::{target, Out};
+use kf_core::parallel::map_balanced;
 use regex::Regex;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const SKIP_DIRS: [&str; 4] = [".git", "node_modules", "target", "coverage"];
 const SKIP_FILES: [&str; 22] = [
@@ -54,13 +55,7 @@ fn patterns() -> Vec<(&'static str, Regex)> {
     .collect()
 }
 
-fn walk(
-    root: &Path,
-    dir: &Path,
-    pats: &[(&'static str, Regex)],
-    toml_table: &Regex,
-    hits: &mut Vec<Hit>,
-) {
+fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     let mut entries: Vec<_> = rd.flatten().collect();
     entries.sort_by_key(|e| e.file_name());
@@ -70,47 +65,54 @@ fn walk(
             continue;
         }
         let p = e.path();
-        if p.is_dir() {
-            if !SKIP_DIRS.contains(&name.as_str()) {
-                walk(root, &p, pats, toml_table, hits);
-            }
-            continue;
+        if !p.is_dir() {
+            files.push(p);
+        } else if !SKIP_DIRS.contains(&name.as_str()) {
+            walk(&p, files);
         }
-        let rel = p
-            .strip_prefix(root)
-            .unwrap_or(&p)
-            .to_string_lossy()
-            .replace('\\', "/");
-        if SKIP_FILES.contains(&rel.as_str()) {
-            continue;
-        }
-        let Ok(buf) = fs::read(&p) else { continue };
-        if buf.contains(&0) {
-            continue;
-        }
-        let text = String::from_utf8_lossy(&buf);
-        for (i, line) in text.lines().enumerate() {
-            let table =
-                (rel.ends_with(".toml") || name == "Cargo.lock") && toml_table.is_match(line);
-            for (n, re) in pats {
-                if !(table && *n == "wikilink") && re.is_match(line) {
-                    hits.push(Hit {
-                        file: rel.clone(),
-                        line: i + 1,
-                        pattern: n,
-                    });
-                }
+    }
+}
+
+fn scan(root: &Path, p: &Path, pats: &[(&'static str, Regex)], toml_table: &Regex) -> Vec<Hit> {
+    let mut hits = Vec::new();
+    let rel = p
+        .strip_prefix(root)
+        .unwrap_or(p)
+        .to_string_lossy()
+        .replace('\\', "/");
+    if SKIP_FILES.contains(&rel.as_str()) {
+        return hits;
+    }
+    let Ok(buf) = fs::read(p) else { return hits };
+    if buf.contains(&0) {
+        return hits;
+    }
+    let text = String::from_utf8_lossy(&buf);
+    let toml = rel.ends_with(".toml") || p.file_name().is_some_and(|n| n == "Cargo.lock");
+    for (i, line) in text.lines().enumerate() {
+        let table = toml && toml_table.is_match(line);
+        for (n, re) in pats {
+            if !(table && *n == "wikilink") && re.is_match(line) {
+                hits.push(Hit {
+                    file: rel.clone(),
+                    line: i + 1,
+                    pattern: n,
+                });
             }
         }
     }
+    hits
 }
 
 pub fn audit(root: &Path) -> Vec<Hit> {
     let pats = patterns();
     let toml_table = Regex::new(r"^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$").expect("static pattern");
-    let mut hits = Vec::new();
-    walk(root, root, &pats, &toml_table, &mut hits);
-    hits
+    let mut files = Vec::new();
+    walk(root, &mut files);
+    map_balanced(&files, |p| scan(root, p, &pats, &toml_table))
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 pub fn run(args: &[String]) -> Out {
