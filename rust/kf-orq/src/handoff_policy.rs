@@ -1,0 +1,472 @@
+use kf_sp::pytext::repr_laxo;
+use kf_sp::sp_state::progress_field;
+use regex::Regex;
+use serde_json::{json, Value};
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+pub const MAX_LINES: usize = 15;
+pub const MAX_CHARS: usize = 2000;
+pub const MAX_READ: usize = 5;
+pub const MAX_STALLED: u64 = 2;
+pub const STATE_DIR: &str = ".progress";
+pub const RESUME_RULE: &str = "Executa logo o Próximo passo: lê só os ficheiros em Ler, sem explorar o repo; lê mais só quando o passo o exigir.";
+const OWN_FILES: &str = ":(exclude,glob)**/handoffs/**";
+const SAME_SESSION_SECS: i64 = 300;
+const FORMAT_HINT: &str = "Objetivo, Próximo passo, Ler, Factos, Em aberto";
+
+type Res<T> = Result<T, String>;
+
+fn rx(pattern: &str) -> Regex {
+    Regex::new(pattern).expect("fixed regex is valid")
+}
+
+fn content(body: &str) -> Vec<&str> {
+    body.lines()
+        .take_while(|l| !l.starts_with("## Verify"))
+        .filter(|l| !l.trim().is_empty())
+        .collect()
+}
+
+pub fn field(body: &str, label: &str) -> Option<String> {
+    let lines: Vec<String> = content(body).into_iter().map(str::to_string).collect();
+    progress_field(&lines, label)
+}
+
+pub fn next_step(body: &str) -> Option<String> {
+    field(body, "Próximo passo").or_else(|| field(body, "Próximo comando"))
+}
+
+fn is_none_word(value: &str) -> bool {
+    let first = value
+        .trim()
+        .trim_matches(['*', '`', '.', ' '])
+        .to_lowercase();
+    ["nenhum", "nenhuma", "nada", "none", "n/a", "-"]
+        .iter()
+        .any(|w| {
+            first == *w
+                || first
+                    .strip_prefix(w)
+                    .is_some_and(|rest| rest.starts_with([';', '.', ',', ':']))
+        })
+}
+
+pub fn check(body: &str) -> Res<()> {
+    let lines = content(body);
+    let section = rx(
+        r"(?i)^#{1,6}\s*(?:\d+\.\s*)?(role|context|objective|success criteria|constraints|seams|steps|done-when)",
+    );
+    if let Some(dup) = lines.iter().find(|l| section.is_match(l)) {
+        return Err(format!(
+            "handoff repete uma secção do SP ({}): apontar para o SP em vez de copiar",
+            repr_laxo(dup.trim())
+        ));
+    }
+    let closed = rx(
+        r"(?i)^\s*(?:#{1,6}\s+|[-*]\s+)?\**(feito|estado|último passo|ficheiros tocados|gates por correr|decisões)\**\s*(?::|$)",
+    );
+    if let Some(l) = lines.iter().find(|l| closed.is_match(l)) {
+        return Err(format!(
+            "handoff com o campo {}: trabalho fechado não passa à sessão seguinte. Campos: {FORMAT_HINT} (gates por correr vão em Em aberto)",
+            repr_laxo(l.trim())
+        ));
+    }
+    if lines.len() > MAX_LINES {
+        return Err(format!(
+            "handoff com {} linhas (máx {MAX_LINES}): só {FORMAT_HINT}",
+            lines.len()
+        ));
+    }
+    let chars: usize = lines.iter().map(|l| l.chars().count()).sum();
+    if chars > MAX_CHARS {
+        return Err(format!(
+            "handoff com {chars} caracteres (máx {MAX_CHARS}): só o que a sessão seguinte precisa para o Próximo passo"
+        ));
+    }
+    if next_step(body).is_some_and(|n| is_none_word(&n)) {
+        return Err(
+            "Próximo passo vazio: sem trabalho por retomar não se escreve handoff; termina o turno"
+                .into(),
+        );
+    }
+    let read = field(body, "Ler").map_or(0, |v| {
+        v.split([',', '·']).filter(|p| !p.trim().is_empty()).count()
+    });
+    if read > MAX_READ {
+        return Err(format!(
+            "Ler com {read} ficheiros (máx {MAX_READ}): só os do Próximo passo, com as linhas"
+        ));
+    }
+    Ok(())
+}
+
+pub fn check_free(body: &str) -> Res<()> {
+    check(body)?;
+    if next_step(body).is_none() {
+        return Err("handoff sem `Próximo passo: <comando ou ficheiro:linha exato>`".into());
+    }
+    if field(body, "Objetivo").is_none() && field(body, "SP").is_none() {
+        return Err("handoff sem `Objetivo: <resultado pretendido, 1 linha>`".into());
+    }
+    Ok(())
+}
+
+pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
+    let o = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .ok()?;
+    o.status
+        .success()
+        .then(|| String::from_utf8_lossy(&o.stdout).trim_end().to_string())
+}
+
+pub fn toplevel(path: &Path) -> Option<PathBuf> {
+    let dir = if path.is_dir() { path } else { path.parent()? };
+    git(dir, &["rev-parse", "--show-toplevel"])
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+}
+
+pub fn roots(body: &str, cwd: &Path) -> Vec<PathBuf> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let mut out: Vec<PathBuf> = Vec::new();
+    for c in rx(r#"(?:^|[\s`"'(,])((?:~/|/)[^\s`"'),:]+)"#).captures_iter(&content(body).join("\n"))
+    {
+        let path = match c[1].strip_prefix("~/") {
+            Some(rest) => Path::new(&home).join(rest),
+            None => PathBuf::from(&c[1]),
+        };
+        if path.exists() {
+            out.extend(toplevel(&path));
+        }
+    }
+    if out.is_empty() {
+        out.extend(toplevel(cwd));
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+pub fn sp_worktree(sp_text: &str, slug: &str, cwd: &Path) -> Option<PathBuf> {
+    let undated = rx(r"-\d{4}-\d{2}-\d{2}$").replace(slug, "").into_owned();
+    let mut repos: Vec<PathBuf> = kf_sp::sp_report::parse_gate_specs(sp_text)
+        .iter()
+        .map(|g| PathBuf::from(&g.cwd))
+        .filter(|p| p.is_absolute() && p.is_dir())
+        .collect();
+    repos.push(cwd.to_path_buf());
+    repos.iter().find_map(|repo| {
+        git(repo, &["worktree", "list", "--porcelain"])?
+            .lines()
+            .filter_map(|l| l.strip_prefix("worktree "))
+            .map(PathBuf::from)
+            .find(|p| {
+                p.file_name()
+                    .is_some_and(|n| n.to_string_lossy().contains(&undated))
+            })
+    })
+}
+
+pub fn fingerprint(roots: &[PathBuf], extra: &str) -> Option<String> {
+    if roots.is_empty() && extra.is_empty() {
+        return None;
+    }
+    let mut h = DefaultHasher::new();
+    extra.hash(&mut h);
+    for root in roots {
+        root.hash(&mut h);
+        git(root, &["rev-parse", "HEAD"]).hash(&mut h);
+        git(root, &["diff", "HEAD"]).hash(&mut h);
+        let untracked = git(
+            root,
+            &["ls-files", "-o", "--exclude-standard", "--", ".", OWN_FILES],
+        )
+        .unwrap_or_default();
+        for name in untracked.lines() {
+            name.hash(&mut h);
+            if let Ok(m) = std::fs::metadata(root.join(name)) {
+                m.len().hash(&mut h);
+                m.modified().ok().hash(&mut h);
+            }
+        }
+    }
+    Some(format!("{:016x}", h.finish()))
+}
+
+fn state_path(folder: &Path, key: &str) -> PathBuf {
+    folder.join(STATE_DIR).join(format!("{key}.json"))
+}
+
+fn load(folder: &Path, key: &str) -> Option<Value> {
+    serde_json::from_str(&std::fs::read_to_string(state_path(folder, key)).ok()?).ok()
+}
+
+pub struct Session<'a> {
+    pub id: Option<&'a str>,
+    pub now: i64,
+}
+
+#[derive(Debug)]
+pub struct Verdict {
+    record: Value,
+    pub halted: bool,
+}
+
+pub fn evaluate(
+    folder: &Path,
+    key: &str,
+    body: &str,
+    fingerprint: Option<&str>,
+    session: &Session,
+) -> Res<Verdict> {
+    let prev = load(folder, key);
+    let same_session = prev
+        .as_ref()
+        .is_some_and(|p| match (p["session"].as_str(), session.id) {
+            (Some(a), Some(b)) => a == b,
+            _ => session.now - p["ts"].as_i64().unwrap_or(0) < SAME_SESSION_SECS,
+        });
+    let base = match prev {
+        Some(p) if same_session => p["base"].clone(),
+        Some(p) => {
+            json!({"fingerprint": p["fingerprint"], "next": p["next"], "stalled": p["stalled"]})
+        }
+        None => Value::Null,
+    };
+    let next = next_step(body).unwrap_or_default();
+    let mut stalled = 0;
+    if fingerprint.is_some() && base["fingerprint"].as_str() == fingerprint {
+        stalled = base["stalled"].as_u64().unwrap_or(0) + 1;
+        if stalled < MAX_STALLED {
+            if base["next"].as_str() == Some(next.as_str()) {
+                return Err("sessão sem progresso (nada mudou no git nem nos passos do SP) e o Próximo passo é igual ao anterior: parte-o num passo mais pequeno, que caiba numa sessão".into());
+            }
+            if field(body, "Factos").is_none() {
+                return Err("sessão sem progresso (nada mudou no git nem nos passos do SP): escreve em `Factos:` o que descobriste, para a sessão seguinte não reler".into());
+            }
+        }
+    }
+    let halted = stalled >= MAX_STALLED;
+    Ok(Verdict {
+        record: json!({
+            "session": session.id,
+            "ts": session.now,
+            "fingerprint": fingerprint,
+            "next": next,
+            "stalled": stalled,
+            "base": base,
+        }),
+        halted,
+    })
+}
+
+pub fn commit(folder: &Path, key: &str, verdict: &Verdict) -> Res<()> {
+    let path = state_path(folder, key);
+    std::fs::create_dir_all(folder.join(STATE_DIR)).map_err(|e| e.to_string())?;
+    std::fs::write(path, verdict.record.to_string()).map_err(|e| e.to_string())
+}
+
+pub fn halted(folder: &Path, key: &str) -> bool {
+    load(folder, key).is_some_and(|p| p["stalled"].as_u64().unwrap_or(0) >= MAX_STALLED)
+}
+
+pub fn halt_message() -> String {
+    format!("{MAX_STALLED} sessões seguidas sem progresso: não lanço outra. Diz ao utilizador o que bloqueia e termina o turno; só com ordem dele: --allow-stalled")
+}
+
+fn chain_path(folder: &Path, session: &str) -> PathBuf {
+    let safe: String = session
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .collect();
+    folder.join(STATE_DIR).join(format!("{safe}.chain"))
+}
+
+pub fn remember_chain(folder: &Path, session: Option<&str>, key: &str) {
+    if let Some(s) = session {
+        let _ = std::fs::create_dir_all(folder.join(STATE_DIR));
+        let _ = std::fs::write(chain_path(folder, s), key);
+    }
+}
+
+pub fn chain_key(folder: &Path, session: Option<&str>, slug: &str) -> String {
+    session
+        .and_then(|s| std::fs::read_to_string(chain_path(folder, s)).ok())
+        .map(|k| k.trim().to_string())
+        .filter(|k| !k.is_empty())
+        .unwrap_or_else(|| slug.to_string())
+}
+
+pub fn closed_steps(slug: &str, root: &Path) -> Vec<String> {
+    let (_, journal) = kf_sp::sp_journal::paths(root, slug);
+    std::fs::read_to_string(journal)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|e| e["evento"] == "fim")
+        .map(|e| {
+            format!(
+                "{}/{}",
+                e["fase"].as_str().unwrap_or("?"),
+                e["passo"].as_str().unwrap_or("?")
+            )
+        })
+        .collect()
+}
+
+pub fn sp_signature(sp_text: &str, closed: usize) -> String {
+    let mut skip = false;
+    let mut out = String::new();
+    for l in sp_text.lines() {
+        if l.starts_with("## ") {
+            skip = l.starts_with("## Progresso");
+        }
+        if !skip && !l.trim().is_empty() && !l.starts_with("updated:") {
+            out.push_str(l);
+            out.push('\n');
+        }
+    }
+    format!("{closed}\n{out}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BODY: &str = "Objetivo: x\nPróximo passo: edit a.rs:10";
+
+    fn s(id: &str) -> Session<'_> {
+        Session {
+            id: Some(id),
+            now: 1000,
+        }
+    }
+
+    fn step(d: &Path, id: &str, body: &str, fp: &str) -> Res<bool> {
+        let v = evaluate(d, "k", body, Some(fp), &s(id))?;
+        commit(d, "k", &v)?;
+        Ok(v.halted)
+    }
+
+    #[test]
+    fn accepts_the_minimal_body() {
+        check_free("**Objetivo**: x\n**Próximo passo**: cargo test\n**Ler**: a.rs:1-9, b.rs\n**Factos**:\n- z\n**Em aberto**: gate full").unwrap();
+    }
+
+    #[test]
+    fn verify_block_and_blank_lines_do_not_count() {
+        let verify = "- file: /tmp/x\n".repeat(30);
+        check_free(&format!("{BODY}\n\n\n## Verify\n{verify}")).unwrap();
+    }
+
+    #[test]
+    fn rejects_long_wide_and_closed_work() {
+        let long = format!("{BODY}\n{}", "- a\n".repeat(MAX_LINES));
+        assert!(check(&long).unwrap_err().contains("linhas"));
+        let wide = format!("{BODY}\nFactos: {}", "a".repeat(MAX_CHARS));
+        assert!(check(&wide).unwrap_err().contains("caracteres"));
+        for l in [
+            "## Último passo",
+            "**Estado**",
+            "- **Decisões**: a",
+            "Ficheiros tocados: a",
+        ] {
+            assert!(
+                check(&format!("{BODY}\n{l}"))
+                    .unwrap_err()
+                    .contains("trabalho fechado"),
+                "{l}"
+            );
+        }
+        check(&format!("{BODY}\nFactos: o estado do build é verde")).unwrap();
+    }
+
+    #[test]
+    fn rejects_missing_next_step_objective_and_closed_task() {
+        assert!(check_free("Objetivo: x")
+            .unwrap_err()
+            .contains("Próximo passo"));
+        assert!(check_free("Próximo passo: x")
+            .unwrap_err()
+            .contains("Objetivo"));
+        assert!(check_free("Objetivo: x\nPróximo comando: nenhum; tarefa fechada").is_err());
+        check_free("Objetivo: x\nPróximo passo: nada-cli run").unwrap();
+    }
+
+    #[test]
+    fn rejects_too_many_files_to_read() {
+        assert!(check(&format!("{BODY}\nLer: a, b, c, d, e, f"))
+            .unwrap_err()
+            .contains("Ler"));
+    }
+
+    #[test]
+    fn stalled_session_must_split_then_halts() {
+        let d = tempfile::tempdir().unwrap();
+        let d = d.path();
+        assert!(!step(d, "s1", BODY, "f").unwrap());
+        assert!(step(d, "s2", BODY, "f")
+            .unwrap_err()
+            .contains("igual ao anterior"));
+        let split = "Objetivo: x\nPróximo passo: edit a.rs:11";
+        assert!(step(d, "s2", split, "f").unwrap_err().contains("Factos"));
+        let split = format!("{split}\nFactos: parser is in b.rs");
+        assert!(!step(d, "s2", &split, "f").unwrap());
+        assert!(!step(d, "s2", &split, "f").unwrap());
+        assert!(!halted(d, "k"));
+        assert!(step(d, "s3", BODY, "f").unwrap());
+        assert!(halted(d, "k"));
+        assert!(!step(d, "s4", BODY, "g").unwrap());
+        assert!(!halted(d, "k"));
+    }
+
+    #[test]
+    fn unmeasurable_work_never_stalls() {
+        let d = tempfile::tempdir().unwrap();
+        for id in ["a", "b", "c", "d"] {
+            let v = evaluate(d.path(), "k", BODY, None, &s(id)).unwrap();
+            commit(d.path(), "k", &v).unwrap();
+            assert!(!v.halted);
+        }
+    }
+
+    #[test]
+    fn chain_survives_a_new_slug() {
+        let d = tempfile::tempdir().unwrap();
+        remember_chain(d.path(), Some("s2"), "first");
+        assert_eq!(chain_key(d.path(), Some("s2"), "renamed"), "first");
+        assert_eq!(chain_key(d.path(), Some("s9"), "other"), "other");
+    }
+
+    #[test]
+    fn fingerprint_sees_edits_and_new_files() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path();
+        git(p, &["init", "-q"]).unwrap();
+        let r = vec![p.to_path_buf()];
+        let a = fingerprint(&r, "");
+        assert_eq!(a, fingerprint(&r, ""));
+        std::fs::write(p.join("n.txt"), "x").unwrap();
+        assert_ne!(a, fingerprint(&r, ""));
+        assert!(fingerprint(&[], "").is_none());
+    }
+
+    #[test]
+    fn sp_signature_ignores_only_the_handoff_itself() {
+        let a = "---\nupdated: 1\n---\n## 4. S\n- [ ] a\n## Progresso (sessão x)\nold\n";
+        let b = "---\nupdated: 2\n---\n## 4. S\n- [ ] a\n## Progresso (sessão y)\nnew\n";
+        assert_eq!(sp_signature(a, 1), sp_signature(b, 1));
+        assert_ne!(sp_signature(a, 1), sp_signature(a, 2));
+        assert_ne!(
+            sp_signature(a, 1),
+            sp_signature(&a.replace("[ ]", "[x]"), 1)
+        );
+    }
+}

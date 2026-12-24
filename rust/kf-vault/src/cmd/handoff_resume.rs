@@ -43,8 +43,9 @@ pub(crate) fn build_context(files: &[PathBuf]) -> String {
         return String::new();
     };
     let mut text = format!(
-        "[handoff] Há um handoff por retomar. Antes de tudo, corre `kf handoff --consume \"{}\"` (lê o handoff e só depois o apaga) e segue o Próximo passo.",
-        first.to_string_lossy()
+        "[handoff] Há um handoff por retomar. Antes de tudo, corre `kf handoff --consume \"{}\"` (lê o handoff e só depois o apaga). {}",
+        first.to_string_lossy(),
+        kf_orq::handoff_policy::RESUME_RULE
     );
     if files.len() > 1 {
         let names: Vec<String> = files[1..]

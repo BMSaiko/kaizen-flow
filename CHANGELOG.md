@@ -6,6 +6,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- Every handoff follows one policy: at most 15 lines with objective, next step, up to 5 files to read, facts and open points. Finished work, copied sections and an empty next step are refused, and the new session is told to run the next step without exploring the repo.
+- After one session without progress a handoff needs a smaller next step and the facts found; after two in a row `--launch` refuses (`--allow-stalled` overrides).
+- `kf handoff --precompact` fills the handoff from the story journal and worktree, and writes nothing when there is nothing to pass on. `kf pendentes` lists only handoff files.
 - Local model limits move from `pi.contexto_efetivo`, `pi.handoff` and `pi.aviso` to one `local_limits` section (`context`, `handoff`, `warn`) in `modelos.json`, shared by pi and Claude Code; the old keys still work when the section is absent. With `KF_LOCAL=1` the `kf context-guard` hook hands off at the local limit (200000) instead of 300000.
 - `kf modelos sync` and `kf sp-handoff --nivel` write the Claude Code alias (`opus`) instead of the full model id, so a session on a local server can map it to its own model.
 - The pi profile uses the full 262144-token context of the two-GPU server, with the mandatory handoff at 200000 tokens (was 150000 and 100000), and the new kz-basalt model names (`vision-tensor-int8-262k`).

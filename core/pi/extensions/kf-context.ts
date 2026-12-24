@@ -65,8 +65,8 @@ export default function (pi) {
         handoffPedido = true;
         pi.sendUserMessage(
             "[kf-context] Contexto no limiar de handoff: faz já o handoff, sem mais trabalho novo. Se estás a trabalhar num SP (michi, SP em Doing; `kf sp-handoff --resolve` devolve o caminho), corre /sp-handoff (nunca o handoff genérico): " +
-              "corre `kf dossier --sp <sp> --fase <fase> --draft` como rascunho e escreve o corpo (uma linha `Rótulo: valor` por campo, sem cabeçalhos: Fase, Estado, Último passo, Próximo passo com o comando exato, Jobs em fundo (nenhum, ou pid e log), Ficheiros tocados, Gates por correr, Decisões; `--write` recusa sem `Fase:`, `Próximo passo:` e `Jobs em fundo:`) num ficheiro temporário, `kf sp-handoff --write <sp> --file <corpo>` e `kf sp-handoff --launch <sp> --harness pi`. " +
-              "Sem SP: o mesmo corpo, `kf handoff --write --slug <slug> --file <corpo>` e `kf handoff --launch <ficheiro> --agent pi --auto`. Comandos curtos, sem output grande. Depois pára.",
+              "corre `kf dossier --sp <sp> --fase <fase> --draft` como rascunho e escreve o corpo (uma linha `Rótulo: valor` por campo, sem cabeçalhos: máx. 15 linhas, só o que a sessão nova precisa: Fase, Próximo passo com o comando exato, Jobs em fundo (nenhum, ou pid e log), Ler (máx. 5 ficheiro:linhas), Factos já descobertos, Em aberto; `--write` recusa trabalho fechado e recusa sem `Fase:`, `Próximo passo:` e `Jobs em fundo:`) num ficheiro temporário, `kf sp-handoff --write <sp> --file <corpo>` e `kf sp-handoff --launch <sp> --harness pi`. " +
+              "Sem SP: o mesmo corpo com Objetivo em vez de Fase e Jobs, `kf handoff --write --slug <slug> --file <corpo>` e `kf handoff --launch <ficheiro> --agent pi --auto`. Comandos curtos, sem output grande. Depois pára.",
             { deliverAs: "steer" },
           );
         return;
