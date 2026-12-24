@@ -389,6 +389,23 @@ fn ci_of_another_repository_is_not_recorded() {
 }
 
 #[test]
+fn ci_watch_reads_the_flake_list_of_the_checkout_with_a_repo_slug() {
+    let fx = Fx::new("true");
+    fs::write(
+        fx.repo().join("flakes.toml"),
+        "[[flake]]\npattern = \"network-blip\"\n",
+    )
+    .unwrap();
+    let view = pr_view("OPEN", "FAILURE", "network-blip").replace(
+        "\"name\":\"t\"",
+        "\"name\":\"t\",\"detailsUrl\":\"https://github.com/own/proj/actions/runs/7/job/8\"",
+    );
+    fx.fake_gh(&view);
+    let (_, out) = fx.kf(&["ci-watch", "9", "--once", "--repo", "own/proj"]);
+    assert!(out.contains("FLAKY"), "{out}");
+}
+
+#[test]
 fn pending_ci_is_not_recorded() {
     let fx = Fx::new("true");
     fx.sp(SLUG);

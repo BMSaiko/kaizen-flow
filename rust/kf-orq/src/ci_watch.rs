@@ -749,13 +749,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(r) => r,
         Err(e) => return (String::new(), format!("{e}\n"), 64),
     };
-    let flakes_file = flakes_path.map(PathBuf::from).or_else(|| {
-        repo.as_deref()
-            .map(|r| PathBuf::from(r).join("flakes.toml"))
-            .or_else(|| Some(PathBuf::from("flakes.toml")))
-    });
-    let flakes = flakes_file
-        .and_then(|p| std::fs::read_to_string(p).ok())
+    let flakes_file = flakes_path.map_or_else(|| PathBuf::from("flakes.toml"), PathBuf::from);
+    let flakes = std::fs::read_to_string(flakes_file)
+        .ok()
         .map(|c| parse_flakes(&c))
         .unwrap_or_default();
     let _lock = match Lock::acquire(&std::env::temp_dir(), &pr) {
