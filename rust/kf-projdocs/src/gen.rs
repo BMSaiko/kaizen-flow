@@ -719,7 +719,7 @@ mod tests {
         let src = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures")
             .join(name);
-        let mut stack = vec![(src.clone(), t.path().to_path_buf())];
+        let mut stack = vec![(src, t.path().to_path_buf())];
         while let Some((from, to)) = stack.pop() {
             for e in fs::read_dir(from).unwrap() {
                 let e = e.unwrap();

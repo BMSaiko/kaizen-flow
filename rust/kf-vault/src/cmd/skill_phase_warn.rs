@@ -1,6 +1,7 @@
 //! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase` de entender, plano ou fazer (ou dr, dp, da)` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
 //! Referência: `scripts/skill-fase-aviso.py`. rc 0 sempre.
 
+use crate::cmd::ask_guard::fronteira;
 use crate::json::{self, Json};
 use std::io::{Read, Write};
 
@@ -38,18 +39,6 @@ fn marker_phase(cmd: &str, marker: &str) -> Option<&'static str> {
         de = i + 1;
     }
     None
-}
-
-fn fronteira(s: &str, i: usize, fim: usize) -> bool {
-    let antes = s[..i]
-        .chars()
-        .next_back()
-        .is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
-    let depois = s[fim..]
-        .chars()
-        .next()
-        .is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
-    antes && depois
 }
 
 const PHASE_SKILLS: [(&str, &str); 6] = [

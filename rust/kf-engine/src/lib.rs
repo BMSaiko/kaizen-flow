@@ -7,22 +7,17 @@ use kf_core::pytext::{splitlines, splitlines_keep};
 
 pub const VERSAO: i64 = 1;
 
-fn py_ws(c: char) -> bool {
-    c.is_whitespace() || ('\x1c'..='\x1f').contains(&c)
-}
-
-fn py_strip(s: &str) -> &str {
-    s.trim_matches(py_ws)
-}
-
 pub fn frontmatter_lines(texto: &str) -> Vec<String> {
     let linhas = kf_core::pytext::splitlines(texto);
-    if linhas.first().is_none_or(|l| py_strip(l) != "---") {
+    if linhas
+        .first()
+        .is_none_or(|l| kf_core::pytext::strip(l) != "---")
+    {
         return vec![];
     }
     linhas[1..]
         .iter()
-        .take_while(|l| py_strip(l) != "---")
+        .take_while(|l| kf_core::pytext::strip(l) != "---")
         .map(|l| l.to_string())
         .collect()
 }
@@ -32,9 +27,9 @@ fn sem_comentario(v: &str) -> &str {
     let cs: Vec<(usize, char)> = v.char_indices().collect();
     let mut i = 0;
     while i < cs.len() {
-        if py_ws(cs[i].1) {
+        if kf_core::pytext::is_space(cs[i].1) {
             let mut j = i;
-            while j < cs.len() && py_ws(cs[j].1) {
+            while j < cs.len() && kf_core::pytext::is_space(cs[j].1) {
                 j += 1;
             }
             if j < cs.len() && cs[j].1 == '#' {
@@ -52,21 +47,25 @@ fn sem_comentario(v: &str) -> &str {
 pub fn frontmatter(texto: &str) -> Map<String, Value> {
     let mut fm = Map::new();
     let linhas = splitlines(texto);
-    if linhas.first().is_none_or(|l| py_strip(l) != "---") {
+    if linhas
+        .first()
+        .is_none_or(|l| kf_core::pytext::strip(l) != "---")
+    {
         return fm;
     }
     for linha in &linhas[1..] {
-        if py_strip(linha) == "---" {
+        if kf_core::pytext::strip(linha) == "---" {
             break;
         }
         let Some((chave, valor)) = linha.split_once(':') else {
             continue;
         };
-        let chave = py_strip(chave);
+        let chave = kf_core::pytext::strip(chave);
         if chave.is_empty() {
             continue;
         }
-        let v = sem_comentario(py_strip(valor)).trim_matches(|c| c == '\'' || c == '"');
+        let v =
+            sem_comentario(kf_core::pytext::strip(valor)).trim_matches(|c| c == '\'' || c == '"');
         fm.insert(chave.to_string(), json!(v));
     }
     fm
@@ -92,7 +91,10 @@ pub fn campos(texto: &str) -> Map<String, Value> {
     for linha in splitlines(&b) {
         if let Some((chave, valor)) = linha.split_once(':') {
             if !chave.starts_with(' ') {
-                out.insert(py_strip(chave).to_string(), json!(py_strip(valor)));
+                out.insert(
+                    kf_core::pytext::strip(chave).to_string(),
+                    json!(kf_core::pytext::strip(valor)),
+                );
             }
         }
     }
@@ -102,8 +104,8 @@ pub fn campos(texto: &str) -> Map<String, Value> {
 fn cabecalho(linha: &str) -> Option<&str> {
     let resto = linha.strip_prefix("##")?;
     let mut it = resto.chars();
-    it.next().filter(|c| py_ws(*c))?;
-    Some(resto.trim_start_matches(py_ws))
+    it.next().filter(|c| kf_core::pytext::is_space(*c))?;
+    Some(resto.trim_start_matches(kf_core::pytext::is_space))
 }
 
 pub fn seccao(texto: &str, titulo: &str, maiusculas: bool) -> String {
@@ -139,7 +141,7 @@ pub fn parse_list(valor: Option<&str>) -> Vec<String> {
         .unwrap_or("")
         .trim_matches(|c| c == '[' || c == ']')
         .split(',')
-        .map(py_strip)
+        .map(kf_core::pytext::strip)
         .filter(|s| !s.is_empty())
         .map(String::from)
         .collect()
@@ -149,7 +151,7 @@ pub(crate) fn parse_permitir(valor: Option<&str>) -> Vec<String> {
     valor
         .unwrap_or("")
         .split(';')
-        .map(py_strip)
+        .map(kf_core::pytext::strip)
         .filter(|s| !s.is_empty())
         .map(String::from)
         .collect()
@@ -177,13 +179,16 @@ pub fn rewrite_fields(raw: &[u8], campos: &Map<String, Value>) -> Result<Vec<u8>
         .into_iter()
         .map(String::from)
         .collect();
-    if linhas.first().is_none_or(|l| py_strip(l) != "---") {
+    if linhas
+        .first()
+        .is_none_or(|l| kf_core::pytext::strip(l) != "---")
+    {
         return Err("SP sem frontmatter".into());
     }
     let mut vistos: Vec<&str> = Vec::new();
     let mut fechou = false;
     for i in 1..linhas.len() {
-        if py_strip(&linhas[i]) == "---" {
+        if kf_core::pytext::strip(&linhas[i]) == "---" {
             fechou = true;
             break;
         }

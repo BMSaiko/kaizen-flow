@@ -93,7 +93,7 @@ fn parse(args: &[String]) -> Result<Opcoes, (String, i32)> {
                 let Some(v) = args.get(i) else {
                     return Err((format!("erro: --project exige valor\n{USAGE}"), 1));
                 };
-                projeto = Some(v.to_string());
+                projeto = Some(v.clone());
             }
             "--root" => {
                 i += 1;

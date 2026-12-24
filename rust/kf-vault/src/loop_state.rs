@@ -125,7 +125,7 @@ pub(crate) fn parse_end(text: &str, now: i64, tz: Option<&str>) -> Result<i64, S
     Err(format!("fim inválido: '{text}'"))
 }
 
-fn truthy(v: &Json) -> bool {
+pub(crate) fn truthy(v: &Json) -> bool {
     match v {
         Json::Null => false,
         Json::Str(s) => !s.is_empty(),

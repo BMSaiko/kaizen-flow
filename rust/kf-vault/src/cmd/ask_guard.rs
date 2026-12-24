@@ -196,7 +196,7 @@ fn ultima_linha(texto: &str) -> String {
 }
 
 /// `\b` do Python (ASCII): o caractere anterior/seguinte não é `[A-Za-z0-9_]`.
-fn fronteira(s: &str, i: usize, fim: usize) -> bool {
+pub(crate) fn fronteira(s: &str, i: usize, fim: usize) -> bool {
     let antes = s[..i]
         .chars()
         .next_back()

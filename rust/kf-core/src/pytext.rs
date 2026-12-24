@@ -1,5 +1,13 @@
 //! Semântica de texto do Python partilhada por todos os crates: `str.splitlines`.
 
+pub fn is_space(c: char) -> bool {
+    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
+}
+
+pub fn strip(s: &str) -> &str {
+    s.trim_matches(is_space)
+}
+
 fn separador(c: char) -> bool {
     matches!(
         c,
@@ -57,6 +65,12 @@ pub fn splitlines(s: &str) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strip_also_removes_the_information_separators() {
+        assert_eq!(strip("\u{1c}\u{1f} a \u{1d}\n"), "a");
+        assert_eq!(strip("\u{1b}a"), "\u{1b}a");
+    }
 
     #[test]
     fn splitlines_como_o_python() {

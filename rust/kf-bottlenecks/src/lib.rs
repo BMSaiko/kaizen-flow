@@ -539,7 +539,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let r = analyze_dir(&dir, since.as_deref());
     if candidates_out {
         let day = if date.is_empty() {
-            since.clone().unwrap_or_else(|| "undated".to_string())
+            since.unwrap_or_else(|| "undated".to_string())
         } else {
             date
         };

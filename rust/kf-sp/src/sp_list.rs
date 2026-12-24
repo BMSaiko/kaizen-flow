@@ -130,6 +130,10 @@ pub(crate) fn parse_date(valor: &str) -> Option<Data> {
         })
 }
 
+fn holds_no_sps(name: &str, dir: &Path) -> bool {
+    name == "node_modules" || name == ".git" || dir.join("CACHEDIR.TAG").is_file()
+}
+
 fn caminhos(dir: &Path, rel: &mut Vec<String>, out: &mut Vec<(Vec<String>, PathBuf)>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     for e in rd.flatten() {
@@ -137,7 +141,7 @@ fn caminhos(dir: &Path, rel: &mut Vec<String>, out: &mut Vec<(Vec<String>, PathB
         let p = e.path();
         let (dir_ok, link) = (p.is_dir(), e.file_type().is_ok_and(|t| t.is_symlink()));
         if dir_ok {
-            if !link {
+            if !link && !holds_no_sps(&nome, &p) {
                 rel.push(nome);
                 caminhos(&p, rel, out);
                 rel.pop();
@@ -220,7 +224,7 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
             parent: fm.texto("parent").to_string(),
             depends_on: parse_list(fm.get("depends_on")),
             kind: fm.texto("kind").to_string(),
-            path: path.clone(),
+            path,
         });
     }
     sps
@@ -1279,5 +1283,33 @@ mod tests {
             .1,
             2
         );
+    }
+}
+
+#[cfg(test)]
+mod walk_tests {
+    use super::*;
+
+    #[test]
+    fn build_and_package_folders_are_not_walked() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for rel in [
+            "p/sp/TODO/kept.md",
+            "target/sp/TODO/kept-too.md",
+            "rust/target/sp/TODO/built.md",
+            "node_modules/x/sp/TODO/package.md",
+            ".git/sp/TODO/internal.md",
+        ] {
+            let path = root.join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "x").unwrap();
+        }
+        fs::write(root.join("rust/target/CACHEDIR.TAG"), "x").unwrap();
+        let mut found = Vec::new();
+        caminhos(root, &mut Vec::new(), &mut found);
+        let mut names: Vec<String> = found.iter().map(|(r, _)| r.join("/")).collect();
+        names.sort();
+        assert_eq!(names, ["p/sp/TODO/kept.md", "target/sp/TODO/kept-too.md"]);
     }
 }

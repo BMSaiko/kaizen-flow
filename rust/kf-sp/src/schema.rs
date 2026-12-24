@@ -643,7 +643,7 @@ mod tests {
         let base = novo("auto", GATES, "2026-11-13", false);
         assert!(has(&erros(&base, None), "Decisões"));
         assert!(!has(
-            &erros(&(base.clone() + "## Decisões\n- uma decisão\n"), None),
+            &erros(&(base + "## Decisões\n- uma decisão\n"), None),
             "Decisões"
         ));
         let origem = novo(

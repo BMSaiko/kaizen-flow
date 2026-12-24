@@ -225,7 +225,7 @@ fn medir(repo: &str, fs: &[String]) -> Result<Contagens, String> {
         saidas.push(contar_ruff(&correr(&c, repo)?, repo)?);
     }
     if has("mypy") {
-        let mut c = vec![py.clone()];
+        let mut c = vec![py];
         c.extend(s(&[
             "-m",
             "mypy",

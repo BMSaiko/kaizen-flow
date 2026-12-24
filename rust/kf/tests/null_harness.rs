@@ -69,6 +69,10 @@ impl Harness {
         c.args(args)
             .current_dir(self.path("repo"))
             .env_clear()
+            .env(
+                "KF_ERRLOG",
+                concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+            )
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("HOME", self.path("home"))
             .env("KF_SP_ROOT", self.path("sps"))

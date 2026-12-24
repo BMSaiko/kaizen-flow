@@ -30,7 +30,7 @@ impl Args {
 /// `-h`/`--help` pedido (o texto de ajuda não é reproduzido byte a byte).
 pub const AJUDA: &str = "\0ajuda";
 
-fn numero_negativo(s: &str) -> bool {
+pub(crate) fn numero_negativo(s: &str) -> bool {
     let Some(r) = s.strip_prefix('-') else {
         return false;
     };

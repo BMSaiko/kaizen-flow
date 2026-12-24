@@ -163,7 +163,7 @@ mod tests {
         for dir in [&top, &sub, &wt, &wt_sub] {
             assert_eq!(git_toplevel_by_walk(dir), Some(git_toplevel_by_spawn(dir)));
         }
-        assert_eq!(git_toplevel_by_walk(&sub), Some(Some(top.clone())));
+        assert_eq!(git_toplevel_by_walk(&sub), Some(Some(top)));
         assert_eq!(git_toplevel_by_walk(&wt_sub), Some(Some(wt)));
     }
 

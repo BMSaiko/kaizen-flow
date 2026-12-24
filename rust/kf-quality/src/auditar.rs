@@ -274,8 +274,6 @@ fn ordem(s: &str) -> u8 {
     }
 }
 
-pub const CHECKLIST_KINDS: [&str; 3] = ["codigo", "ui", "docs"];
-
 pub(crate) fn checklist_items(tipo: &str) -> Option<&'static [&'static str]> {
     match tipo {
         "codigo" => Some(&[

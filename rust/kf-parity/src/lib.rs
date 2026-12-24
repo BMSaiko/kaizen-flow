@@ -791,7 +791,7 @@ mod tests {
         let res = run(&py, &caso).unwrap();
         assert_eq!(res.rc, 3);
         assert_eq!(res.stdout.trim(), "feito");
-        let mut touched_sorted = res.touched.clone();
+        let mut touched_sorted = res.touched;
         touched_sorted.sort();
         assert_eq!(touched_sorted, vec!["d/a.txt", "o.txt"]);
     }
@@ -909,7 +909,7 @@ mod tests {
         let golden = serde_json::json!({ "rc": 0, "stdout": "oi\n", "touched": [] });
         let caso = Caso {
             name: "t".into(),
-            golden: Some(golden.clone()),
+            golden: Some(golden),
             ..Default::default()
         };
         assert_eq!(run_golden(&caso, &py).unwrap(), "");

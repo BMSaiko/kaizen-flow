@@ -26,10 +26,6 @@ fn norm(p: &Path) -> PathBuf {
         .collect()
 }
 
-fn py_strip(s: &str) -> &str {
-    s.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c))
-}
-
 fn rglob(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(if dir.as_os_str().is_empty() {
         Path::new(".")
@@ -152,18 +148,21 @@ pub fn rewrite(raw: &[u8], status: &str, updated: &str) -> Result<Vec<u8>, Strin
     } else {
         "\n"
     };
-    if lines.first().is_none_or(|l| py_strip(l) != "---") {
+    if lines
+        .first()
+        .is_none_or(|l| kf_core::pytext::strip(l) != "---")
+    {
         return Ok(
             format!("---{eol}status: {status}{eol}updated: {updated}{eol}---{eol}{text}")
                 .into_bytes(),
         );
     }
-    let Some(end) = (1..lines.len()).find(|&i| py_strip(&lines[i]) == "---") else {
+    let Some(end) = (1..lines.len()).find(|&i| kf_core::pytext::strip(&lines[i]) == "---") else {
         return Err("frontmatter sem fecho".into());
     };
     let (mut vs, mut vu) = (false, false);
     for l in lines.iter_mut().take(end).skip(1) {
-        let key = py_strip(l.split(':').next().unwrap_or("")).to_string();
+        let key = kf_core::pytext::strip(l.split(':').next().unwrap_or("")).to_string();
         if key == "status" {
             *l = format!("status: {status}{eol}");
             vs = true;
