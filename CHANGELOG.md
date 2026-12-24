@@ -17,6 +17,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `docs/feature-map.md` no longer lists two removed test paths.
 
 ### Added
+- Skill `/otimizar <repo> <end time>`: one loop that improves and cleans a repo with before/after measurements, one commit per change and one pull request. A short profile per repo sets the base branch, gate, targets and what must not be touched.
 - `kf next [SP] [--json]`: reads an SP, its journal, worktree and pull request and says the one command that comes next, its phase and why. It never writes.
 - `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`.
 - `kf push-guard` in Claude Code adds `|| exit 1` to a `cd` followed by `;` or a new line before a commit, instead of refusing.

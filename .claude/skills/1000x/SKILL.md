@@ -37,7 +37,7 @@ Tratar cada limite encontrado como o próximo alvo: antes de o dar como fixo, me
 
 ## Pontos de encaixe
 
-Só aqui, sem automatismo noutras fases: `/auditar` (fase verificar: `prop check`, `prove check` sem `--run-kani`), pós-fix (`prop guard`), `ronda`/`manutencao` (Otimizar → speed, Limpar → prune) e `/1000x` a pedido.
+Só aqui, sem automatismo noutras fases: `/auditar` (fase verificar: `prop check`, `prove check` sem `--run-kani`), pós-fix (`prop guard`), `otimizar` (Otimizar → speed, Limpar → prune) e `/1000x` a pedido.
 
 ## Relatório
 
