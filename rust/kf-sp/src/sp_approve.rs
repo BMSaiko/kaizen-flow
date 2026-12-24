@@ -184,7 +184,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 .map(|wt| crate::sp_report::sp_root_of(&wt))
                 .unwrap_or_else(|| root.clone())
         } else {
-            root.clone()
+            root
         };
         let (rc, msg) = verify(&verify_root, &slug, project);
         return if rc == 0 {

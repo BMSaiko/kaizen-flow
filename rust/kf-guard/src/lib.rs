@@ -107,7 +107,7 @@ fn realpath(p: &str) -> String {
             res.pop();
             continue;
         }
-        res.push(c.clone());
+        res.push(c);
         let atual = format!("/{}", res.join("/"));
         if let Ok(alvo) = std::fs::read_link(&atual) {
             voltas += 1;

@@ -466,7 +466,7 @@ mod tests {
         std::fs::write(&p, original.as_bytes()).unwrap();
         write(&p, "passo «ação» feito: ç ã é", Some("2026-11-19")).unwrap();
         let bytes = std::fs::read(&p).unwrap();
-        let text = String::from_utf8(bytes.clone()).unwrap();
+        let text = String::from_utf8(bytes).unwrap();
         assert!(text.contains(title) && text.contains("çãõ\r\n"));
         assert!(text.contains("passo «ação» feito: ç ã é\r\n"));
         assert!(!text.contains('\u{fffd}'));

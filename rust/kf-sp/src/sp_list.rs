@@ -220,7 +220,7 @@ pub fn collect(root: &Path, incluir_done: bool, avisos: &mut String) -> Vec<Sp> 
             parent: fm.texto("parent").to_string(),
             depends_on: parse_list(fm.get("depends_on")),
             kind: fm.texto("kind").to_string(),
-            path: path.clone(),
+            path,
         });
     }
     sps
