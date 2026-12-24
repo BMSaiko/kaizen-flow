@@ -19,6 +19,10 @@ fn stat(_: &str, _: &str) -> Result<String, String> {
     Ok(" a.py | 2 +-\n 1 file changed".into())
 }
 
+fn fixed_base(_: &str) -> Option<String> {
+    Some("master".into())
+}
+
 fn failing_stat(_: &str, _: &str) -> Result<String, String> {
     Err("git diff HEAD...HEAD falhou".into())
 }
@@ -71,6 +75,16 @@ fn cli_with(
     reply: Reply,
     stat: &dyn Fn(&str, &str) -> Result<String, String>,
 ) -> Outcome {
+    cli_at(e, args, reply, stat, &fixed_base)
+}
+
+fn cli_at(
+    e: &Env,
+    args: &[&str],
+    reply: Reply,
+    stat: &dyn Fn(&str, &str) -> Result<String, String>,
+    main_base: &dyn Fn(&str) -> Option<String>,
+) -> Outcome {
     let calls = RefCell::new(vec![]);
     let reply = RefCell::new(Some(reply));
     let run = |argv: &[String], input: &str, cwd: &str, timeout: Duration| {
@@ -89,6 +103,7 @@ fn cli_with(
     };
     let ctx = sr::Ctx {
         models: e.models(),
+        main_base,
         stat,
         run: &run,
     };
@@ -571,4 +586,110 @@ fn a_repeated_flag_uses_the_last_value_everywhere() {
     assert_eq!(o.rc, 2);
     assert!(Path::new(&a).exists() && !Path::new(&b).exists());
     assert!(o.err.contains(&format!("--achados {b}")), "{}", o.err);
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "git {args:?}: {err}");
+}
+
+fn repo(e: &Env, branch: &str) -> PathBuf {
+    let dir = e.dir.path().join("repo");
+    std::fs::create_dir(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", branch]);
+    git(&dir, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    dir
+}
+
+fn use_dev(repo: &Path) {
+    let text = r#"{"desenvolvimento":{"metodo":"worktree-pr","ramo_principal":"dev"}}"#;
+    std::fs::write(repo.join("kaizen.config.json"), text).unwrap();
+}
+
+fn in_repo(e: &Env, cwd: &Path, extra: &[&str]) -> Outcome {
+    let (sp, ach) = (e.path("proj-algo-2026-11-11.md"), e.path("a.md"));
+    let cwd = cwd.to_string_lossy();
+    let mut args = vec!["--sp", &sp, "--achados", &ach, "--cwd", &cwd];
+    args.extend_from_slice(extra);
+    let reply = Err(RunError::Failed("unused".into()));
+    cli_at(e, &args, reply, &stat, &sr::main_base)
+}
+
+fn assert_base(o: &Outcome, base: &str) {
+    assert_eq!(o.rc, 0, "{}", o.err);
+    let want = format!("`git diff {base}...HEAD`");
+    assert!(o.out.contains(&want), "{want}: {}", o.out);
+}
+
+#[test]
+fn default_base_is_the_only_main_branch_of_the_repo() {
+    for branch in ["main", "master"] {
+        let e = Env::new();
+        let dir = repo(&e, branch);
+        assert_base(&in_repo(&e, &dir, &["--dry-run"]), branch);
+    }
+}
+
+#[test]
+fn default_base_follows_the_configured_main_branch() {
+    let e = Env::new();
+    let dir = repo(&e, "main");
+    use_dev(&dir);
+    assert_base(&in_repo(&e, &dir, &["--dry-run"]), "dev");
+}
+
+#[test]
+fn an_explicit_base_wins_over_the_config_and_the_branches() {
+    let e = Env::new();
+    let dir = repo(&e, "main");
+    let args = ["--dry-run", "--base", "other"];
+    assert_base(&in_repo(&e, &dir, &args), "other");
+    use_dev(&dir);
+    assert_base(&in_repo(&e, &dir, &args), "other");
+}
+
+#[test]
+fn a_linked_worktree_uses_the_config_of_the_main_checkout() {
+    let e = Env::new();
+    let dir = repo(&e, "main");
+    let linked = e.dir.path().join("linked");
+    let path = linked.to_string_lossy();
+    git(&dir, &["worktree", "add", "-q", "-b", "topic", &path]);
+    use_dev(&dir);
+    assert!(!linked.join("kaizen.config.json").exists());
+    assert_base(&in_repo(&e, &linked, &["--dry-run"]), "dev");
+}
+
+#[test]
+fn without_a_main_branch_the_base_is_asked_for_and_nothing_is_launched() {
+    let e = Env::new();
+    let dir = repo(&e, "trunk");
+    let o = in_repo(&e, &dir, &[]);
+    assert_eq!(o.rc, sr::RC_USAGE, "{}", o.err);
+    let (reason, hint) = o.err.split_once("correr: ").unwrap();
+    assert!(reason.contains("--base"), "{reason}");
+    assert!(hint.contains("--base <ramo>"), "{hint}");
+    assert!(o.calls.is_empty());
+}
+
+#[test]
+fn a_missing_folder_without_base_asks_for_the_folder() {
+    let e = Env::new();
+    let o = in_repo(&e, Path::new("/nope/x"), &[]);
+    assert_eq!(o.rc, sr::RC_USAGE, "{}", o.err);
+    assert!(o.err.contains("--cwd <dir>"), "{}", o.err);
+    assert!(!o.err.contains("--base <ramo>"), "{}", o.err);
+    assert!(o.calls.is_empty());
 }
