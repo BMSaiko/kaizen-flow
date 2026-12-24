@@ -840,6 +840,7 @@ name = "kf-wt"
 version = "0.5.0"
 dependencies = [
  "kf-test",
+ "proptest",
  "serde_json",
  "tempfile",
 ]
