@@ -5,6 +5,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed
+- `kf sp-metricas` scans transcripts with a shared work queue, largest files first (1.79s to 1.53s on 1442 files).
+- `kf` internals: duplicated helpers shared, redundant clones and unused code removed.
+- Tests no longer read the real transcripts or write to the user error and guard logs.
+
+### Fixed
+- The missing dp plan error now names the central plan folder too.
+- `docs/feature-map.md` no longer lists two removed test paths.
+
 ### Added
 - `kf next [SP] [--json]`: reads an SP, its journal, worktree and pull request and says the one command that comes next, its phase and why. It never writes.
 - `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`.
