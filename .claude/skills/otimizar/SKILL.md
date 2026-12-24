@@ -11,7 +11,7 @@ version: 1.0.0
 Ler `<vault>/knowledge/projects/<repo>/otimizar.md`: base do PR, gate, o que medir, intocável, permissões por defeito. Sem perfil: derivá-lo de `kaizen.config.json`, do CI e das docs do repo, confirmar no grill e gravá-lo.
 
 ## Grill (uma vez, antes do loop)
-Uma só ronda com `kf perguntar` (protocolo: `michi/references/michi-perguntas.md`): permissões (`commit`, `push`, `PR`, `merge de PR`), com a do perfil à frente; duração se faltar. Sem resposta: só `commit`. Depois do grill não há mais perguntas: na dúvida escolher o menos destrutivo e registar «dúvida: X → Y».
+Uma só ronda com `kf perguntar` (protocolo: `michi/references/michi-perguntas.md`): permissões (`commit`, `push`, `PR`), com a do perfil à frente; duração se faltar. Sem resposta: só `commit`. Depois do grill não há mais perguntas: na dúvida escolher o menos destrutivo e registar «dúvida: X → Y».
 
 ## Arranque
 1. `kf loop-state set otimizar --fim <HH:MM|Nh> --perm "<permissões>" --alvos "<repo>" --acoes "<ações>"` e `kf loop-state lock otimizar <repo>` (rc 1 = outro loop tem o repo: parar e dizer).
@@ -31,7 +31,7 @@ Uma só ronda com `kf perguntar` (protocolo: `michi/references/michi-perguntas.m
 `--tick`: sem grill; `kf loop-state get otimizar` (sem estado ativo: parar). Contexto cheio: skill `loop-handoff`; `/otimizar --retoma <ficheiro>` segue a secção «Retoma» dela.
 
 ## Fecho
-Acabar a alteração em curso, mesmo passada a hora. Conforme as permissões: gate completo, push, **um** PR para a base do perfil com medições, decisões, tentativas revertidas e o que ficou por fazer; `kf ci-watch <pr>` até verde. Merge só com permissão e CI verde. Depois `kf loop-state unlock otimizar <repo>`, `kf loop-state clear otimizar`, `ScheduleWakeup stop`, `PushNotification` curta e relatório, com os efeitos colaterais (logs, ficheiros fora da worktree).
+Acabar a alteração em curso, mesmo passada a hora. Conforme as permissões: gate completo, push, **um** PR para a base do perfil com medições, decisões, tentativas revertidas e o que ficou por fazer; `kf ci-watch <pr>` (sem `--merge`) até verde. O PR fica aberto para o utilizador rever e decidir se aplica. Depois `kf loop-state unlock otimizar <repo>`, `kf loop-state clear otimizar`, `ScheduleWakeup stop`, `PushNotification` curta e relatório, com os efeitos colaterais (logs, ficheiros fora da worktree).
 
 ## Nunca
-`--force`, `reset --hard`, `clean`, `stash`, `--no-verify`; o que o perfil marca intocável; migrations ou dados em produção; mexer em `.env*` ou segredos; mudar o que o utilizador vê ou o resultado de um comando.
+Fazer merge de um PR ou para a branch principal, nem com CI verde, nem com permissão ou resposta por timeout: o merge é sempre do utilizador. `--force`, `reset --hard`, `clean`, `stash`, `--no-verify`; o que o perfil marca intocável; migrations ou dados em produção; mexer em `.env*` ou segredos; mudar o que o utilizador vê ou o resultado de um comando.
