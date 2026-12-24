@@ -114,6 +114,36 @@ pub fn check_free(body: &str) -> Res<()> {
     Ok(())
 }
 
+pub fn check_read(body: &str, bases: &[PathBuf]) -> Res<()> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let target = rx(r"^(.*?)(?::(\d+)(?:-(\d+))?)?$");
+    for item in field(body, "Ler").unwrap_or_default().split([',', '·']) {
+        let item = item.trim().trim_matches('`');
+        let item = item
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim_matches('`');
+        let Some(c) = target.captures(item).filter(|_| !item.is_empty()) else {
+            continue;
+        };
+        let name = c[1].replacen("~/", &format!("{home}/"), 1);
+        let Some(path) = bases.iter().map(|b| b.join(&name)).find(|p| p.is_file()) else {
+            return Err(format!(
+                "Ler aponta para um ficheiro que não existe: {item} (usa o caminho absoluto se for noutro repo)"
+            ));
+        };
+        let last = c.get(3).or(c.get(2)).and_then(|m| m.as_str().parse().ok());
+        let total = std::fs::read(&path).map_or(0, |b| String::from_utf8_lossy(&b).lines().count());
+        if last.is_some_and(|n: usize| n > total) {
+            return Err(format!(
+                "Ler com linhas fora do ficheiro: {item} (tem {total})"
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
     let o = Command::new("git")
         .arg("-C")
@@ -405,6 +435,20 @@ mod tests {
         assert!(check(&format!("{BODY}\nLer: a, b, c, d, e, f"))
             .unwrap_err()
             .contains("Ler"));
+    }
+
+    #[test]
+    fn read_targets_must_exist_with_those_lines() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("a.rs"), "1\n2\n3\n").unwrap();
+        let bases = [d.path().to_path_buf()];
+        let abs = d.path().join("a.rs").display().to_string();
+        let go = |v: &str| check_read(&format!("{BODY}\nLer: {v}"), &bases);
+        go(&format!("`a.rs:1-3`, a.rs:2 (parser), a.rs, {abs}:3")).unwrap();
+        check_read(BODY, &bases).unwrap();
+        assert!(go("a.rs, b.rs").unwrap_err().contains("não existe: b.rs"));
+        assert!(go("a.rs:2-9").unwrap_err().contains("tem 3"));
+        assert!(go(".").unwrap_err().contains("não existe"));
     }
 
     #[test]

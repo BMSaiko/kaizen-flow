@@ -139,6 +139,7 @@ pub(crate) struct Guard<'a> {
     pub cwd: &'a Path,
     pub session: Option<&'a str>,
     pub epoch: i64,
+    pub pane: Option<String>,
 }
 
 pub(crate) fn write_guarded(
@@ -151,7 +152,11 @@ pub(crate) fn write_guarded(
 ) -> Res<(PathBuf, bool)> {
     policy::check_free(body).map_err(HandoffError)?;
     let key = policy::chain_key(folder, guard.session, &slugify(slug));
-    let mark = policy::fingerprint(&policy::roots(body, guard.cwd), loops);
+    let roots = policy::roots(body, guard.cwd);
+    let mut bases = vec![guard.cwd.to_path_buf()];
+    bases.extend(roots.iter().cloned());
+    policy::check_read(body, &bases).map_err(HandoffError)?;
+    let mark = policy::fingerprint(&roots, loops);
     let session = policy::Session {
         id: guard.session,
         now: guard.epoch,
@@ -159,23 +164,36 @@ pub(crate) fn write_guarded(
     let verdict =
         policy::evaluate(folder, &key, body, mark.as_deref(), &session).map_err(HandoffError)?;
     let path = write(folder, body, slug, &stamp(guard.epoch), loops, now)?;
-    let text = std::fs::read_to_string(&path).map_err(|e| HandoffError(e.to_string()))?;
-    let mark = if verdict.halted {
-        "\nstalled: true"
-    } else {
-        ""
-    };
-    let head = format!("{FORMAT_V2_LINE}\nchain: {key}{mark}");
-    std::fs::write(&path, text.replacen(FORMAT_V2_LINE, &head, 1))
-        .map_err(|e| HandoffError(e.to_string()))?;
+    set_meta(&path, "chain", &key)?;
+    if let Some(pane) = &guard.pane {
+        set_meta(&path, "pane", pane)?;
+    }
+    if verdict.halted {
+        set_meta(&path, "stalled", "true")?;
+    }
     policy::commit(folder, &key, &verdict).map_err(HandoffError)?;
     policy::remember_chain(folder, guard.session, &key);
     Ok((path, verdict.halted))
 }
 
-pub(crate) fn chain_of(path: &Path) -> Option<String> {
+pub(crate) fn set_meta(path: &Path, key: &str, value: &str) -> Res<()> {
+    let text = std::fs::read_to_string(path).map_err(|e| HandoffError(e.to_string()))?;
+    let line = format!("{FORMAT_V2_LINE}\n{key}: {value}");
+    std::fs::write(path, text.replacen(FORMAT_V2_LINE, &line, 1))
+        .map_err(|e| HandoffError(e.to_string()))
+}
+
+pub(crate) fn meta(path: &Path, key: &str) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
-    super::discovery::frontmatter_field(&text, "chain")
+    super::discovery::frontmatter_field(&text, key)
+}
+
+pub(crate) fn chain_of(path: &Path) -> Option<String> {
+    meta(path, "chain")
+}
+
+pub(crate) fn mark_launched(path: &Path) -> Res<()> {
+    set_meta(path, "launched", &crate::time::agora().to_string())
 }
 
 pub fn check(path: &Path) -> Res<PathBuf> {
@@ -324,6 +342,7 @@ mod tests {
                 cwd: &root,
                 session: Some(sid),
                 epoch: 1_800_000_000,
+                pane: Some("herdr:7".into()),
             };
             write_guarded(&d, body, slug, "", now_epoch(), &g)
         };
@@ -332,6 +351,7 @@ mod tests {
         };
         let (p, halted) = go("s1", "first", BODY).unwrap();
         assert!(!halted);
+        assert_eq!(meta(&p, "pane").as_deref(), Some("herdr:7"));
         hand_to(&p, "s2");
         assert!(go("s2", "renamed", BODY).is_err());
         let split = "Objetivo: a\nPróximo passo: d\nFactos: e\n";

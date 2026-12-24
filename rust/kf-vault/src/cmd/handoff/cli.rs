@@ -1,6 +1,8 @@
 use super::discovery::frontmatter_field;
 use super::discovery::precompact_run;
-use super::file::{chain_of, check, claim, consume, default_dir, write_guarded, Guard};
+use super::file::{
+    chain_of, check, claim, consume, default_dir, mark_launched, write_guarded, Guard,
+};
 use super::launch::{
     clear_command, continuation_prompt, dry_run, launch, pi_check, real_spawn, send,
 };
@@ -14,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 pub const CLAIM_TIMEOUT_SECS: f64 = 60.0;
 
-pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--allow-stalled] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --precompact [--slug <slug>]";
+pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--allow-stalled] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --precompact [--slug <slug>] | --stats [--days N]";
 
 #[derive(Default)]
 struct Args {
@@ -35,6 +37,8 @@ struct Args {
     allow_stalled: bool,
     dir: Option<String>,
     precompact: bool,
+    stats: bool,
+    days: Option<u64>,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -81,6 +85,14 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.precompact = true;
                 modes += 1;
             }
+            "--stats" => {
+                a.stats = true;
+                modes += 1;
+            }
+            "--days" => {
+                let v = value(&mut i, "--days")?;
+                a.days = Some(v.parse().map_err(|_| format!("--days inválido: {v}"))?);
+            }
             "--slug" => a.slug = value(&mut i, "--slug")?,
             "--file" => a.file = Some(value(&mut i, "--file")?),
             "--pane" => a.pane = Some(value(&mut i, "--pane")?),
@@ -108,7 +120,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
     }
     if modes != 1 {
         return Err(
-            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait, --precompact".into(),
+            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait, --precompact, --stats".into(),
         );
     }
     Ok(a)
@@ -141,12 +153,20 @@ fn execute(a: Args) -> Res<()> {
             cwd: &cwd,
             session: session.as_deref(),
             epoch,
+            pane: pane::current_pane(&env),
         };
         let (path, halted) = write_guarded(&dir, &body, &a.slug, &loops, now_epoch(), &guard)?;
         println!("{}", path.display());
         if halted {
             eprintln!("aviso: {}", policy::halt_message());
         }
+        return Ok(());
+    }
+    if a.stats {
+        println!(
+            "{}",
+            super::stats::run(a.days.unwrap_or(super::stats::DEFAULT_DAYS))
+        );
         return Ok(());
     }
     if a.precompact {
@@ -256,6 +276,7 @@ fn execute(a: Args) -> Res<()> {
         }
         return Ok(());
     }
+    mark_launched(&check(Path::new(&path))?)?;
     let mut copy = |t: &str| pane::copy_text(t);
     let mut spawn = real_spawn;
     let mut out = |t: &str| println!("{t}");

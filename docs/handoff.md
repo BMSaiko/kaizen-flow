@@ -46,7 +46,7 @@ Every handoff (`kf handoff`, `kf sp-handoff`, `kf loop-handoff`, `--precompact`,
 |---|---|---|
 | `Objetivo` | the wanted result, one line | free conversation and loops (a story uses `SP`/`Fase`) |
 | `Próximo passo` | exact command or `file:line` | always |
-| `Ler` | at most 5 `file:lines`, absolute paths when outside the current repo | no |
+| `Ler` | at most 5 `file:lines`, absolute paths when outside the current repo; refused when the file or the lines do not exist | no |
 | `Factos` | what was found and saves reading again | when the session made no progress |
 | `Em aberto` | gates to run, open questions | no |
 | `Fase`, `Jobs em fundo` | phase; `nenhum` or pid and log | story and v2 bodies |
@@ -74,7 +74,19 @@ The backend is detected from the environment and `--backend` overrides it: `herd
 
 ## Resume hook
 
-The SessionStart hook (`kf handoff-resume`, module `kf-vault::cmd::handoff_resume`) reads the hook JSON on stdin and injects a note pointing the new session at the pending handoff. It ignores `*-pendentes.md` (written at the end of a session) and handoffs older than 12 hours, never deletes anything, and always exits 0 so it cannot break the start of a session.
+`kf handoff --write` and `kf loop-handoff` record the pane (`HERDR_PANE_ID`, `TMUX_PANE` or `WEZTERM_PANE`) in the handoff. The SessionStart hook (`kf handoff-resume`) reads the hook JSON on stdin and decides per file:
+
+| Handoff | What the new session gets |
+|---|---|
+| written in this pane, not launched | the full text, already consumed; if the user asks for something else, the request wins |
+| launched less than 5 minutes ago | nothing: the launch sends its own prompt |
+| another pane, `--precompact` or older format | one line with at most 3 names, not to be resumed unless the user asks |
+
+`*-pendentes.md` and files older than 12 hours are ignored. The hook always exits 0 so it cannot break the start of a session.
+
+## Measuring resumes
+
+`kf handoff --stats [--days N]` (default 14) reads the Claude Code transcripts and prints, per day and kind (`handoff` or `sp`), how many resumed sessions never changed anything and the median tool calls, reads and context spent before the first change. pi sessions are not measured. Edits made by shell are recognised by a short list of commands, so the numbers are a trend, not an exact count.
 
 ## Wiring any harness
 

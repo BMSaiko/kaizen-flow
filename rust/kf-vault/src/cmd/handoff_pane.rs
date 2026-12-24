@@ -123,6 +123,16 @@ pub(crate) fn pane_env_name(backend: Option<&str>) -> &'static str {
     }
 }
 
+pub(crate) fn current_pane(env: &HashMap<String, String>) -> Option<String> {
+    ["HERDR_PANE_ID", "TMUX_PANE", "WEZTERM_PANE"]
+        .iter()
+        .find_map(|k| {
+            env.get(*k)
+                .filter(|v| !v.is_empty())
+                .map(|v| format!("{k}={v}"))
+        })
+}
+
 pub fn pane_id(env: &HashMap<String, String>, backend: Option<&str>) -> Res<String> {
     let name = pane_env_name(backend);
     match env.get(name) {
