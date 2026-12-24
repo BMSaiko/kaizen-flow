@@ -18,7 +18,7 @@ Não confiar na memória da sessão: o contexto pode ter sido limpo por `/sp-han
 Antes de escrever: `kf sp-metricas --reflect <sp>` e mostrar custo do SP + mediana dos anteriores; se o script avisar 2x a mediana, registá-lo como fricção. Custo `-` = sem transcripts, não é zero.
 
 ## Consolidação
-Consolidação antes da proposta de commit: correr `kf docs-check --changed`; deriva de docs é gap quickfix (aplicar já). Registar cada resultado com `kf sp-reflect --sp <SP> --fase ship --causa "<causa>" [--patch <ficheiro.diff>]` (uma linha em `## Reflect`; `kf sp-fechar` exige pelo menos uma). Ler as linhas de `## Reflect`, tratar só gaps transversais e «sem patch» repetidos, responder às 4 perguntas e **classificar cada gap**:
+Consolidação antes da proposta de commit: correr `kf docs-check --changed origin/<ramo_principal>`; deriva de docs é gap quickfix (aplicar já). Registar cada resultado com `kf sp-reflect --sp <SP> --fase ship --causa "<causa>" [--patch <ficheiro.diff>]` (uma linha em `## Reflect`; `kf sp-fechar` exige pelo menos uma). Ler as linhas de `## Reflect`, tratar só gaps transversais e «sem patch» repetidos, responder às 4 perguntas e **classificar cada gap**:
 
 - **Crítico**: quebra de gates (testes/CI vermelho), risco de perda de trabalho ou segurança, ou gap repetido em ≥2 SPs Done.
 - **Quickfix**: ≤1 ficheiro, sem testes novos, aplicável em 1 `Edit`.
