@@ -9,6 +9,7 @@ use regex::Regex;
 use serde_json::Value;
 
 use kf_orq::proc::{self, RunError, Saida};
+use kf_sp::sp_preflight::{main_branch, worktrees};
 
 pub const ROLE: &str = "revisor";
 pub const RC_FAILED: i32 = 1;
@@ -30,6 +31,7 @@ pub const READ_ONLY: [&str; 7] = [
     "Bash(git show:*)",
     "Bash(git status:*)",
 ];
+const NO_MAIN_BRANCH: &str = "sem ramo principal detetável";
 const DENIED: &str = "Bash(git * --output*)";
 static FINDING: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\[(bloqueante|menor)\]\s+\S+:\d\S*\s+[^\s|].*\s\|\s*verificar:\s*\S")
@@ -213,6 +215,12 @@ fn diff_range(base: &str) -> String {
     }
 }
 
+pub fn main_base(cwd: &str) -> Option<String> {
+    let repo = Path::new(cwd);
+    let main_checkout = worktrees(repo).into_iter().next()?.path;
+    main_branch(repo, &main_checkout)
+}
+
 pub(crate) fn git_diff(base: &str, cwd: &str) -> Res<String> {
     let range = diff_range(base);
     let out = std::process::Command::new("git")
@@ -283,7 +291,7 @@ pub fn prompt(sp: &Path, base: &str, stat: &str, kind: &str, only: &[String]) ->
 pub struct Args {
     pub sp: String,
     pub achados: String,
-    pub base: String,
+    pub base: Option<String>,
     pub cwd: Option<String>,
     pub checklist: String,
     pub only: Vec<String>,
@@ -307,7 +315,6 @@ pub const FLAGS: [&str; 8] = [
 
 pub fn parse(args: &[String]) -> Res<Args> {
     let mut a = Args {
-        base: "master".into(),
         checklist: "codigo".into(),
         timeout: DEFAULT_TIMEOUT,
         ..Args::default()
@@ -322,7 +329,7 @@ pub fn parse(args: &[String]) -> Res<Args> {
     while i < args.len() {
         match args[i].as_str() {
             "--sp" => a.sp = val(&mut i, "--sp")?,
-            "--base" => a.base = val(&mut i, "--base")?,
+            "--base" => a.base = Some(val(&mut i, "--base")?),
             "--achados" => a.achados = val(&mut i, "--achados")?,
             "--cwd" => a.cwd = Some(val(&mut i, "--cwd")?),
             "--checklist" => {
@@ -366,6 +373,7 @@ pub fn parse(args: &[String]) -> Res<Args> {
 
 pub struct Ctx<'a> {
     pub models: PathBuf,
+    pub main_base: &'a dyn Fn(&str) -> Option<String>,
     pub stat: &'a dyn Fn(&str, &str) -> Res<String>,
     pub run: Runner<'a>,
 }
@@ -479,9 +487,15 @@ fn review(a: &Args, argv: &[String], ctx: &Ctx, out: &mut String) -> Result<(), 
     };
     let models = a.models.as_ref().map_or(ctx.models.as_path(), Path::new);
     let cmd = command(models, &session).map_err(fail(RC_USAGE))?;
-    let stat = (ctx.stat)(&a.base, &cwd).map_err(fail(RC_FAILED))?;
+    let base = a
+        .base
+        .clone()
+        .or_else(|| (ctx.main_base)(&cwd))
+        .ok_or_else(|| format!("{NO_MAIN_BRANCH} em {cwd}: indicar --base"))
+        .map_err(fail(RC_USAGE))?;
+    let stat = (ctx.stat)(&base, &cwd).map_err(fail(RC_FAILED))?;
     let text =
-        prompt(Path::new(&a.sp), &a.base, &stat, &a.checklist, &a.only).map_err(fail(RC_FAILED))?;
+        prompt(Path::new(&a.sp), &base, &stat, &a.checklist, &a.only).map_err(fail(RC_FAILED))?;
     if a.dry_run {
         out.push_str(&format!("{} · {cwd}\n{text}", cmd.join(" ")));
         return Ok(());
@@ -579,7 +593,7 @@ fn retry_after(error: &str, a: &Args, argv: &[String]) -> String {
     }
     if a.cwd.as_deref().is_some_and(|d| !Path::new(d).is_dir()) {
         argv = replaced(&argv, "--cwd", "<dir>");
-    } else if error.starts_with("git diff") {
+    } else if error.starts_with("git diff") || error.starts_with(NO_MAIN_BRANCH) {
         argv = replaced(&argv, "--base", "<ramo>");
     }
     full_command(&argv)
@@ -611,6 +625,7 @@ pub fn run(args: &[String]) -> u8 {
     let root = crate::root::vault_root();
     let ctx = Ctx {
         models: root.join(".claude").join("modelos.json"),
+        main_base: &main_base,
         stat: &git_diff,
         run: &run_process,
     };
