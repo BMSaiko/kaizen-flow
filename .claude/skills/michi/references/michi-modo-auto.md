@@ -12,7 +12,7 @@
 
 ## Autorizações do SP (único sítio)
 Frontmatter `commit`, `push`, `pr`, `merge` (`auto|pergunta|nunca`; merge só `auto|nunca`) e `restricoes` (texto), gravados por `kf sp-new --commit/--push/--pr/--merge/--restricoes` e validados por `kf sp-validate` (push `auto` exige commit ≠ `nunca`; pr `auto` exige push `auto`; merge `auto` exige pr `auto`).
-**Defeito: full auto** em todos os projetos (`modo: auto` e commit, push, pr e merge `auto`; o `kf sp-new` aplica-o sem perguntar). Restringem-no `destinos` em `kaizen.config.json` (`{projeto: vault|repo}` = merge `nunca`), o método do projeto (commit, push, pr) e as flags explícitas, que ganham sempre; derivados incompatíveis rebaixam. SPs existentes não mudam. Valem no fecho em modo auto **e** manual:
+**Defeito: full auto** em todos os projetos (`modo: auto` e commit, push, pr e merge `auto`; o `kf sp-new` aplica-o sem perguntar). Restringem-no `destinos` em `kaizen.config.json` (`{projeto: vault|repo}` ou valor inválido = merge `nunca`), o método do projeto (commit, push, pr) e as flags explícitas, que ganham sempre; derivados incompatíveis rebaixam. SPs existentes não mudam. Valem no fecho em modo auto **e** manual:
 | Valor | Fecho |
 |---|---|
 | `auto` | commit local (skill `commit`) · push (skill `push`, sem force) · PR via `gh` sem atribuição, sem perguntar |

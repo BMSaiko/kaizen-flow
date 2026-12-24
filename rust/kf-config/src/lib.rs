@@ -307,9 +307,13 @@ pub fn destino(c: &Map<String, Value>, project: &str) -> String {
 }
 
 pub fn autorizacoes(c: &Map<String, Value>, project: &str) -> Value {
-    let merge = match configured_destination(c, project) {
-        Some("vault" | "repo") => "nunca",
-        _ => "auto",
+    let listed = c
+        .get("destinos")
+        .is_some_and(|d| d.as_object().is_none_or(|d| d.contains_key(project)));
+    let merge = if listed && configured_destination(c, project) != Some("kaizen-flow") {
+        "nunca"
+    } else {
+        "auto"
     };
     json!({"commit": "auto", "push": "auto", "pr": "auto", "merge": merge})
 }
@@ -606,6 +610,19 @@ mod tests {
         assert_eq!(autorizacoes(&c, "x")["pr"], "auto");
         assert_eq!(autorizacoes(&c, "x")["merge"], "auto");
         assert_eq!(autorizacoes(&c, "kaizen-flow")["merge"], "auto");
+    }
+
+    #[test]
+    fn an_unreadable_destination_never_authorizes_the_merge() {
+        for v in [json!("Repo"), json!("valt"), json!(3), Value::Null] {
+            let c = mapa(json!({"destinos": {"atlas": v}}));
+            assert_eq!(autorizacoes(&c, "atlas")["merge"], "nunca");
+            assert_eq!(autorizacoes(&c, "foodlister")["merge"], "auto");
+        }
+        let c = mapa(json!({"destinos": "repo"}));
+        assert_eq!(autorizacoes(&c, "atlas")["merge"], "nunca");
+        let c = mapa(json!({"destinos": {"atlas": "kaizen-flow"}}));
+        assert_eq!(autorizacoes(&c, "atlas")["merge"], "auto");
     }
 
     #[test]

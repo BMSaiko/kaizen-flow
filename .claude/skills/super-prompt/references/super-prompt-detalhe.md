@@ -5,7 +5,7 @@
 | Flag | Preenche | Pergunta do grill |
 |---|---|---|
 | `--project`, `--slug`, `--priority P1\|P2\|P3` | frontmatter | prioridade (default P3) |
-| `--modo auto\|manual` | `modo:` (michi não repete a pergunta de arranque) | opção «Manual» da pergunta única (SKILL.md §Gerar 2); defeito `auto` |
+| `--modo auto\|manual` | `modo:` (michi não repete a pergunta de arranque) | opção «Manual» da pergunta única (SKILL.md §Gerar 2), sempre com `--merge nunca`; defeito `auto` |
 | `--permissoes all\|nenhuma\|commit,push,pr,merge` | `commit:`/`push:`/`pr:`/`merge:` | opção «Personalizado» da pergunta única: `kf perguntar --multipla` com `commit`, `push`, `pr`, `merge`; marcado = `auto`, resto = `nunca`; incoerente (merge sem pr, pr sem push, push sem commit) = erro; vault com tudo `auto` fecha com merge worktree→master, sem PR |
 | `--commit`, `--push`, `--pr auto\|pergunta\|nunca` | `commit:`/`push:`/`pr:` | sem `--permissoes`: defeito full auto (`michi-modo-auto.md` §Autorizações do SP); flag para `pergunta` |
 | `--restricoes "<texto>"` | `restricoes:` | pastas intocáveis, repos, ações externas |

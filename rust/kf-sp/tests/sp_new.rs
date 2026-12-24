@@ -173,6 +173,22 @@ fn merge_is_auto_by_default_and_a_configured_destination_restricts_it() {
     );
 }
 
+#[test]
+fn the_project_method_restricts_the_full_auto_default() {
+    use kf_sp::sp_new::resolver_auth;
+    let root = tmp("method-restricts");
+    std::fs::write(
+        root.join("kaizen.config.json"),
+        r#"{"desenvolvimento": {"metodo": "worktree-merge"}}"#,
+    )
+    .unwrap();
+    let out = resolver_auth(&root, "atlas", &Auth::default());
+    assert_eq!(out.commit.as_deref(), Some("auto"));
+    assert_eq!(out.push.as_deref(), Some("nunca"));
+    assert_eq!(out.pr.as_deref(), Some("nunca"));
+    assert_eq!(out.merge.as_deref(), Some("nunca"));
+}
+
 fn todo_empty(root: &Path) -> bool {
     std::fs::read_dir(root.join("atlas/TODO"))
         .unwrap()
