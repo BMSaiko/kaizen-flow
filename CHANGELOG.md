@@ -8,7 +8,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ### Changed
 - `kf sp-metricas` scans transcripts with a shared work queue, largest files first (1.79s to 1.53s on 1442 files).
 - `kf` internals: duplicated helpers shared, redundant clones and unused code removed.
-- Tests no longer read the real transcripts or write to the user error and guard logs.
+- The `sp-move` and metrics tests no longer read the real transcripts, and the `kf` integration tests keep their errors out of the user error log.
 
 ### Fixed
 - The missing dp plan error now names the central plan folder too.
