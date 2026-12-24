@@ -590,7 +590,7 @@ fn a_repeated_flag_uses_the_last_value_everywhere() {
 
 fn git(dir: &Path, args: &[&str]) {
     let out = std::process::Command::new("git")
-        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args([
             "-c",
             "commit.gpgsign=false",
