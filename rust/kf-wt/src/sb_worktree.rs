@@ -1946,6 +1946,45 @@ mod map_paths_tests {
     }
 }
 
+#[cfg(all(test, unix))]
+mod map_paths_unix_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn maps_symlinked_paths_to_the_worktree(name in "[a-z]{1,8}") {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path().join("vault");
+            let wt = tmp.path().join("worktree");
+            let outside = tmp.path().join("outside");
+            std::fs::create_dir_all(root.join("pi/extensions")).unwrap();
+            std::fs::create_dir_all(&wt).unwrap();
+            std::fs::create_dir_all(&outside).unwrap();
+            let target = outside.join("target");
+            std::fs::write(&target, "").unwrap();
+            let raw_path = root.join("pi/extensions").join(&name);
+            std::os::unix::fs::symlink(&target, &raw_path).unwrap();
+            let status = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&root)
+                .args(["init", "-q", "-b", "master"])
+                .status()
+                .unwrap();
+            assert!(status.success());
+            let raw = raw_path.to_string_lossy().into_owned();
+            prop_assert_eq!(
+                map_paths(&root, &wt, &[raw]),
+                vec![wt
+                    .join("pi/extensions")
+                    .join(&name)
+                    .to_string_lossy()
+                    .into_owned()]
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod needs_tests {
     use super::*;
