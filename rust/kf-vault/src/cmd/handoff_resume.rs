@@ -1,3 +1,4 @@
+use crate::cmd::{handoff, handoff_pane};
 use crate::json::{self, Json};
 use crate::loop_state;
 use crate::root;
@@ -7,6 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 pub const MAX_AGE_H: f64 = 12.0;
+const LAUNCH_WINDOW: i64 = 300;
+const MAX_NAMES: usize = 3;
 
 fn mtime_secs(t: SystemTime) -> f64 {
     t.duration_since(SystemTime::UNIX_EPOCH)
@@ -38,28 +41,72 @@ pub fn pending(folder: &Path, now: Option<f64>, max_age_h: f64) -> Vec<PathBuf> 
     found.into_iter().map(|(_, p)| p).collect()
 }
 
-pub(crate) fn build_context(files: &[PathBuf]) -> String {
-    let Some(first) = files.first() else {
-        return String::new();
+fn just_launched(path: &Path, now: i64) -> bool {
+    handoff::meta(path, "launched")
+        .and_then(|v| v.parse::<i64>().ok())
+        .is_some_and(|t| (0..LAUNCH_WINDOW).contains(&(now - t)))
+}
+
+pub(crate) struct Offer {
+    pub own: Option<PathBuf>,
+    pub others: Vec<PathBuf>,
+}
+
+pub(crate) fn offer(files: Vec<PathBuf>, pane: Option<&str>, now: i64) -> Offer {
+    let mut out = Offer {
+        own: None,
+        others: Vec::new(),
     };
-    let mut text = format!(
-        "[handoff] Há um handoff por retomar. Antes de tudo, corre `kf handoff --consume \"{}\"` (lê o handoff e só depois o apaga). {}",
-        first.to_string_lossy(),
-        kf_orq::handoff_policy::RESUME_RULE
-    );
-    if files.len() > 1 {
-        let names: Vec<String> = files[1..]
-            .iter()
-            .map(|f| {
-                f.file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned()
-            })
-            .collect();
-        text.push_str(&format!(" Outros pendentes: {}.", names.join(", ")));
+    for f in files {
+        if just_launched(&f, now) {
+            continue;
+        }
+        let mine = handoff::meta(&f, "chain").is_some()
+            && handoff::meta(&f, "auto").is_none()
+            && handoff::meta(&f, "pane").as_deref() == pane;
+        if mine && out.own.is_none() {
+            out.own = Some(f);
+        } else {
+            out.others.push(f);
+        }
     }
-    text
+    out
+}
+
+pub(crate) fn build_context(offer: &Offer) -> String {
+    let mut parts = Vec::new();
+    if let Some(text) = offer
+        .own
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+    {
+        parts.push(format!(
+            "[handoff] Continuas a sessão anterior deste painel (handoff já lido e apagado, não corras --consume). {} Se o utilizador pedir outro assunto, segue o pedido.\n{}",
+            kf_orq::handoff_policy::RESUME_RULE,
+            text.trim()
+        ));
+    }
+    if let Some(folder) = offer.others.first().and_then(|p| p.parent()) {
+        let names: Vec<String> = offer
+            .others
+            .iter()
+            .take(MAX_NAMES)
+            .filter_map(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .collect();
+        let rest = offer.others.len() - names.len();
+        let more = if rest > 0 {
+            format!(" (+{rest})")
+        } else {
+            String::new()
+        };
+        parts.push(format!(
+            "[handoff] De outras sessões, em {}: {}{more}. Não os retomes sem o utilizador pedir; para retomar: `kf handoff --consume <ficheiro>`.",
+            folder.display(),
+            names.join(", ")
+        ));
+    }
+    parts.join("\n")
 }
 
 pub fn hook(
@@ -67,7 +114,8 @@ pub fn hook(
     folder: &Path,
     now: Option<f64>,
     loops_base: Option<&Path>,
-) -> String {
+    pane: Option<&str>,
+) -> (String, Option<PathBuf>) {
     let data = json::parse(if stdin_text.trim().is_empty() {
         "{}"
     } else {
@@ -79,27 +127,29 @@ pub fn hook(
         .and_then(Json::as_str)
         .unwrap_or("startup");
     if source != "clear" && source != "startup" {
-        return String::new();
+        return (String::new(), None);
     }
     let sid = data.get("session_id").and_then(Json::as_str);
     let now_i = now.map(|n| n as i64).unwrap_or_else(crate::time::agora);
     let order = loop_state::resume_order(loops_base, now_i, sid);
-    let ctx = [build_context(&pending(folder, now, MAX_AGE_H)), order]
+    let offer = offer(pending(folder, now, MAX_AGE_H), pane, now_i);
+    let ctx = [build_context(&offer), order]
         .into_iter()
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
         .join(" ");
     if ctx.is_empty() {
-        return String::new();
+        return (String::new(), None);
     }
     let inner = Json::Obj(vec![
         ("hookEventName".into(), Json::Str("SessionStart".into())),
         ("additionalContext".into(), Json::Str(ctx)),
     ]);
-    json::dumps(
+    let out = json::dumps(
         &Json::Obj(vec![("hookSpecificOutput".into(), inner)]),
         false,
-    )
+    );
+    (out, offer.own)
 }
 
 fn default_dir() -> PathBuf {
@@ -112,9 +162,29 @@ pub fn run(args: &[String]) -> u8 {
     let mut input = String::new();
     let _ = std::io::stdin().read_to_string(&mut input);
     let folder = args.first().map(PathBuf::from).unwrap_or_else(default_dir);
-    let out = hook(&input, &folder, None, None);
-    if !out.is_empty() {
+    let pane = handoff_pane::current_pane(&handoff_pane::process_env());
+    let (out, own) = hook(&input, &folder, None, None, pane.as_deref());
+    if out.is_empty() {
+        return 0;
+    }
+    let Some(own) = own else {
         println!("{out}");
+        return 0;
+    };
+    let chain = handoff::meta(&own, "chain");
+    let mut print = |_: &str| {
+        use std::io::Write;
+        let mut so = std::io::stdout();
+        writeln!(so, "{out}")?;
+        so.flush()
+    };
+    if let Err(e) = handoff::consume(&own, &mut print) {
+        eprintln!("aviso: {e}");
+    }
+    let data = json::parse(&input).unwrap_or(Json::Obj(vec![]));
+    if let Some(key) = chain {
+        let sid = data.get("session_id").and_then(Json::as_str);
+        kf_orq::handoff_policy::remember_chain(&folder, sid, &key);
     }
     0
 }
@@ -149,84 +219,71 @@ mod tests {
         dir(&format!("loops-{name}"))
     }
 
-    #[test]
-    fn handoff_resume_no_handoff_no_output() {
-        let d = dir("none");
-        assert_eq!(
-            hook(r#"{"source":"clear"}"#, &d, None, Some(&loops("a"))),
-            ""
-        );
+    fn mine(folder: &Path, name: &str, extra: &str) -> PathBuf {
+        let p = mk(folder, name, 0);
+        fs::write(
+            &p,
+            format!("---\nformat: 2\nchain: k\npane: P=1\n{extra}---\nObjetivo: body-{name}\n"),
+        )
+        .unwrap();
+        p
+    }
+
+    fn go(input: &str, d: &Path, l: &str) -> (String, Option<PathBuf>) {
+        hook(input, d, None, Some(&loops(l)), Some("P=1"))
     }
 
     #[test]
-    fn handoff_resume_ignores_pending_and_old() {
-        let d = dir("old");
+    fn nothing_to_offer_without_recent_handoffs_or_on_resume() {
+        let d = dir("none");
+        assert_eq!(go(r#"{"source":"clear"}"#, &d, "a").0, "");
         mk(&d, "2026-11-10-pendentes.md", 0);
         mk(&d, "velho.md", 13);
-        assert_eq!(
-            hook(r#"{"source":"clear"}"#, &d, None, Some(&loops("b"))),
-            ""
-        );
+        assert_eq!(go(r#"{"source":"clear"}"#, &d, "a").0, "");
+        mine(&d, "a.md", "");
+        for s in ["resume", "compact"] {
+            assert_eq!(go(&format!("{{\"source\":\"{s}\"}}"), &d, "a").0, "");
+        }
+        assert_eq!(go("{}", &d.join("nao-existe"), "a").0, "");
     }
 
     #[test]
-    fn handoff_resume_newest_first_and_others_listed() {
-        let d = dir("newest");
-        mk(&d, "a.md", 2);
-        let b = mk(&d, "b.md", 1);
-        let out = json::parse(&hook(r#"{"source":"clear"}"#, &d, None, Some(&loops("c")))).unwrap();
-        let o = out.get("hookSpecificOutput").unwrap();
-        assert_eq!(
-            o.get("hookEventName").and_then(Json::as_str),
-            Some("SessionStart")
-        );
-        let ctx = o.get("additionalContext").and_then(Json::as_str).unwrap();
-        assert!(ctx.contains(&format!("--consume \"{}\"", b.to_string_lossy())));
-        assert!(ctx.contains("Outros pendentes: a.md."));
+    fn own_pane_gets_the_text_and_garbage_input_means_startup() {
+        let d = dir("own");
+        let p = mine(&d, "a.md", "");
+        mk(&d, "x.md", 1);
+        for input in [r#"{"source":"clear"}"#, "não-json"] {
+            let (out, own) = go(input, &d, "b");
+            assert_eq!(own.as_ref(), Some(&p));
+            assert!(out.contains("body-a.md") && out.contains("x.md"));
+            assert!(out.contains("SessionStart"));
+        }
+        assert!(p.exists());
     }
 
     #[test]
-    fn handoff_resume_ignores_resume_and_compact() {
-        let d = dir("src");
-        mk(&d, "a.md", 0);
-        assert_eq!(
-            hook(r#"{"source":"resume"}"#, &d, None, Some(&loops("d"))),
-            ""
-        );
-        assert_eq!(
-            hook(r#"{"source":"compact"}"#, &d, None, Some(&loops("d"))),
-            ""
-        );
+    fn other_panes_old_format_and_automatic_are_only_mentioned() {
+        let d = dir("others");
+        mine(&d, "auto.md", "auto: true\n");
+        for i in 0..4 {
+            mk(&d, &format!("old{i}.md"), 1);
+        }
+        let (out, own) = go("{}", &d, "c");
+        assert!(own.is_none());
+        assert!(out.contains("Não os retomes") && out.contains("(+2)"));
+        assert!(!out.contains("body-auto"));
+        let p = mine(&d, "b.md", "");
+        let (_, own) = hook("{}", &d, None, Some(&loops("c")), Some("P=2"));
+        assert!(own.is_none() && p.exists());
     }
 
     #[test]
-    fn handoff_resume_does_not_delete() {
-        let d = dir("keep");
-        let a = mk(&d, "a.md", 0);
-        hook(r#"{"source":"startup"}"#, &d, None, Some(&loops("e")));
-        assert!(a.exists());
-    }
-
-    #[test]
-    fn handoff_resume_garbage_stdin_defaults_to_startup() {
-        let d = dir("garbage");
-        mk(&d, "a.md", 0);
-        assert!(hook("não-json", &d, None, Some(&loops("f"))).contains("--consume"));
-        assert_eq!(
-            hook("{}", &d.join("nao-existe"), None, Some(&loops("f"))),
-            ""
-        );
-    }
-
-    #[test]
-    fn handoff_resume_build_context_lists_others() {
-        let d = dir("ctx");
-        let a = mk(&d, "a.md", 0);
-        let b = mk(&d, "b.md", 0);
-        let ctx = build_context(&[a.clone(), b]);
-        assert!(
-            ctx.contains("Outros pendentes: b.md.")
-                && ctx.contains(&a.to_string_lossy().to_string())
-        );
+    fn a_launch_in_progress_is_left_to_its_own_prompt() {
+        let d = dir("launched");
+        let now = crate::time::agora();
+        mine(&d, "a.md", &format!("launched: {now}\n"));
+        assert_eq!(go("{}", &d, "d").0, "");
+        mine(&d, "a.md", &format!("launched: {}\n", now - 900));
+        assert!(go("{}", &d, "d").1.is_some());
     }
 }

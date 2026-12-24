@@ -2,6 +2,7 @@ mod cli;
 mod discovery;
 mod file;
 mod launch;
+mod stats;
 mod verify;
 
 pub use cli::{run, CLAIM_TIMEOUT_SECS, HELP};
@@ -9,7 +10,7 @@ pub use file::{
     check, claim, cleanup, consume, default_dir, CLAIMED_SUFFIX, DEFAULT_SLUG, FORMAT_V2_LINE,
     MAX_AGE_DAYS,
 };
-pub(crate) use file::{stamp, write, write_guarded, Guard};
+pub(crate) use file::{mark_launched, meta, stamp, write, write_guarded, Guard};
 pub use launch::{dry_run, launch, Spawn, PI_ROLE};
 
 use regex::Regex;

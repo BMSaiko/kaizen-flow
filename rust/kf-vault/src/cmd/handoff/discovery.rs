@@ -1,4 +1,4 @@
-use super::file::{stamp, write};
+use super::file::{set_meta, stamp, write};
 use super::now_epoch;
 use crate::cmd::handoff_pane::{HandoffError, Res};
 use crate::root;
@@ -158,7 +158,9 @@ fn evidence(sp_text: &str, slug: &str, root: &Path) -> Evidence {
             Some(
                 out.lines()
                     .filter_map(|l| l.get(3..))
-                    .map(|f| w.join(f).display().to_string())
+                    .map(|f| w.join(f))
+                    .filter(|f| f.is_file())
+                    .map(|f| f.display().to_string())
                     .collect(),
             )
         })
@@ -259,7 +261,9 @@ pub(crate) fn precompact_run(
         return Ok(None);
     };
     let epoch = crate::time::agora();
-    write(handoffs, &body, &slug, &stamp(epoch), "", now_epoch()).map(Some)
+    let path = write(handoffs, &body, &slug, &stamp(epoch), "", now_epoch())?;
+    set_meta(&path, "auto", "true")?;
+    Ok(Some(path))
 }
 
 #[cfg(test)]
@@ -320,7 +324,7 @@ mod tests {
             .unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("format: 2"));
-        assert!(text.contains("**SP**: fixture-x"));
+        assert!(text.contains("**SP**: fixture-x") && text.contains("auto: true"));
         assert!(text.contains("## Verify"));
         assert!(path
             .file_stem()

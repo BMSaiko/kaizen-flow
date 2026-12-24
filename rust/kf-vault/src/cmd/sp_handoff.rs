@@ -478,6 +478,10 @@ fn execute(a: Args) -> Res<u8> {
         };
         let mark = sp_fingerprint(&sp_text, &key, &body, &cwd);
         sp_progress::check_delta(&body).map_err(string_err)?;
+        let mut bases = vec![cwd.clone()];
+        bases.extend(policy::sp_worktree(&sp_text, &key, &cwd));
+        bases.extend(policy::roots(&body, &cwd));
+        policy::check_read(&body, &bases).map_err(string_err)?;
         let verdict = policy::evaluate(&folder, &key, &body, mark.as_deref(), &session)
             .map_err(string_err)?;
         sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;

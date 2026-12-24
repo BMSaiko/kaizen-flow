@@ -200,6 +200,7 @@ fn execute(a: Args) -> Res<()> {
         cwd: &cwd,
         session: session.as_deref(),
         epoch,
+        pane: pane::current_pane(&env),
     };
     let (path, halted) = handoff::write_guarded(&dir, &body, &slug, &loops, now, &guard)?;
     println!("{}", path.display());
@@ -207,6 +208,9 @@ fn execute(a: Args) -> Res<()> {
         let shown = path.display().to_string();
         let _ = kf_core::pending_handoff::write(&loops_dir, &a.skill, &shown, now);
         return err(kf_orq::handoff_policy::halt_message());
+    }
+    if !a.dry_run {
+        handoff::mark_launched(&path)?;
     }
     let mut copy = |t: &str| pane::copy_text(t);
     let mut spawn = |args: &[String], env: &[(String, String)]| {

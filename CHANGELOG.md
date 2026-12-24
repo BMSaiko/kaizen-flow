@@ -6,6 +6,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- A new session only resumes the handoff written in its own pane, with the text already in context; handoffs from other panes are named, not ordered.
+- `Ler` in a handoff is refused when a file or its lines do not exist.
 - Every handoff follows one policy: at most 15 lines with objective, next step, up to 5 files to read, facts and open points. Finished work, copied sections and an empty next step are refused, and the new session is told to run the next step without exploring the repo.
 - After one session without progress a handoff needs a smaller next step and the facts found; after two in a row `--launch` refuses (`--allow-stalled` overrides).
 - `kf handoff --precompact` fills the handoff from the story journal and worktree, and writes nothing when there is nothing to pass on. `kf pendentes` lists only handoff files.
@@ -24,6 +26,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `docs/feature-map.md` no longer lists two removed test paths.
 
 ### Added
+- `kf handoff --stats [--days N]`: tool calls, reads and context spent by resumed sessions before their first change.
 - Skill `/otimizar <repo> <end time>`: one loop that improves and cleans a repo with before/after measurements, one commit per change and one pull request. A short profile per repo sets the base branch, gate, targets and what must not be touched.
 - `kf next [SP] [--json]`: reads an SP, its journal, worktree and pull request and says the one command that comes next, its phase and why. It never writes.
 - `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`.
