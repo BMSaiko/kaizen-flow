@@ -338,6 +338,10 @@ pub fn append_event(
     append(root, slug, &phase, step, event, true, None)
 }
 
+fn default_root() -> PathBuf {
+    kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from("."))
+}
+
 pub fn auto_root(slug: &str) -> Option<PathBuf> {
     match kf_wt::sb_worktree::worktree_for_slug(Path::new("."), slug) {
         Ok(Some(p)) => Some(p),
@@ -764,7 +768,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     let sp = a.get("sp").map(PathBuf::from);
     let cwd_root = || match a.get("raiz") {
         Some(r) => PathBuf::from(r),
-        None => PathBuf::from("."),
+        None => default_root(),
     };
     if command == "lista" {
         return crate::sp_journal_agent::lista(&cwd_root());
@@ -786,10 +790,12 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         Some(r) => (PathBuf::from(r), String::new()),
         None => match kf_wt::sb_worktree::worktree_for_slug(Path::new("."), slug) {
             Ok(Some(p)) => (p, String::new()),
-            Ok(None) => (PathBuf::from("."), String::new()),
+            Ok(None) => (default_root(), String::new()),
             Err(e) => (
-                PathBuf::from("."),
-                format!("aviso: falha ao resolver a worktree de '{slug}': {e}; a usar a cwd\n"),
+                default_root(),
+                format!(
+                    "aviso: falha ao resolver a worktree de '{slug}': {e}; a usar a raiz do repo\n"
+                ),
             ),
         },
     };

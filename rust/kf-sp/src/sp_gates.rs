@@ -434,6 +434,7 @@ pub fn remember(cache_path: &Path, gate: &RunGate, digest: Option<String>, green
         return;
     };
     let green = green && input_hash(gate).as_ref() == Some(&digest);
+    let _lock = lock_cache(cache_path);
     let mut cache = load_cache(cache_path);
     record(&mut cache, cache_key(gate), digest, green);
     save_cache(cache_path, &cache);
@@ -458,6 +459,18 @@ fn record(cache: &mut Map<String, Value>, key: String, digest: String, green: bo
     } else {
         cache.shift_remove(&key);
     }
+}
+
+fn lock_cache(path: &Path) -> Option<std::fs::File> {
+    std::fs::create_dir_all(path.parent()?).ok()?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path.with_extension("lock"))
+        .ok()?;
+    file.lock().ok()?;
+    Some(file)
 }
 
 fn save_cache(path: &Path, cache: &Map<String, Value>) {

@@ -500,6 +500,43 @@ mod tests {
             .unwrap();
         assert!(pane.starts_with("w5:"));
         assert_eq!(created(&o, "workspace"), 0);
+        let calls = o.exec.calls();
+        let create = calls.iter().find(|c| c[..2] == ["tab", "create"]).unwrap();
+        assert_eq!(
+            create[2..],
+            [
+                "--workspace",
+                "w5",
+                "--cwd",
+                &*wt.to_string_lossy(),
+                "--no-focus"
+            ]
+        );
+    }
+
+    #[test]
+    fn new_workspace_for_a_worktree_starts_in_the_worktree() {
+        let dir = scratch("wt-new-ws");
+        let root = git_repo(&dir);
+        let wt = dir.join("wt-projx");
+        let st = std::process::Command::new("git")
+            .args(["-C", &root, "worktree", "add", "-q", "-b", "agent/x"])
+            .arg(&wt)
+            .output()
+            .unwrap();
+        assert!(st.status.success());
+        let wt = wt.to_string_lossy().into_owned();
+        let o = seeded(&[], &[]);
+        o.panel_new(&wt, None, 2, true, None).unwrap();
+        let calls = o.exec.calls();
+        let create = calls
+            .iter()
+            .find(|c| c[..2] == ["workspace", "create"])
+            .unwrap();
+        assert_eq!(
+            create[2..],
+            ["--cwd", &wt, "--label", "projx", "--no-focus"]
+        );
     }
 
     #[test]
@@ -582,7 +619,7 @@ mod tests {
             .iter()
             .find(|c| c[..2] == ["workspace", "create"])
             .unwrap();
-        assert_eq!(create[3], dir.join("meuproj").to_string_lossy());
+        assert_eq!(create[3..6], ["/wt/x", "--label", "meuproj"]);
         assert_eq!(HerdrOps::<Fake>::project_repo("inexistente"), None);
         assert_eq!(HerdrOps::<Fake>::project_repo("../x"), None);
         std::env::remove_var("SB_CODE_ROOT");

@@ -264,7 +264,7 @@ impl<E: Exec> HerdrOps<E> {
             "workspace",
             "create",
             "--cwd",
-            &raiz,
+            cwd,
             "--label",
             &nome,
             "--no-focus",
