@@ -80,42 +80,55 @@ fn cleanup(e: &Env) {
 }
 
 #[test]
-fn defaults_by_destination() {
-    let e = env("dest", &["atlas", "kaizen", "kaizen-flow"]);
-    assert_eq!(
-        rc(&run(
-            &e,
-            &["--project", "atlas", "--slug", "a", "--priority", "P2"]
-        )),
-        0
+fn every_project_is_born_full_auto() {
+    let projects = ["vault", "kaizen-flow", "atlas", "foodlister"];
+    let e = env("dest", &projects);
+    for p in projects {
+        let o = run(&e, &["--project", p, "--slug", "a", "--priority", "P2"]);
+        assert_eq!(rc(&o), 0, "{p}: {}", err(&o));
+        let t = only(&e, p);
+        assert!(t.contains("\nmodo: auto\n"), "{p}: {t}");
+        assert!(
+            t.contains("commit: auto\npush: auto\npr: auto\nmerge: auto\n"),
+            "{p}: {t}"
+        );
+    }
+    cleanup(&e);
+}
+
+#[test]
+fn explicit_flags_win_over_the_full_auto_default() {
+    let e = env("flagwin", &["atlas", "foodlister"]);
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "atlas",
+            "--slug",
+            "a",
+            "--priority",
+            "P2",
+            "--merge",
+            "nunca",
+        ],
     );
-    let t = only(&e, "atlas");
-    assert!(t.contains("\nmodo: auto\n"));
-    assert!(t.contains("commit: auto\npush: auto\npr: auto\nmerge: nunca\n"));
-    assert_eq!(
-        rc(&run(
-            &e,
-            &["--project", "kaizen", "--slug", "a", "--priority", "P2"]
-        )),
-        0
+    assert_eq!(rc(&o), 0);
+    assert!(only(&e, "atlas").contains("pr: auto\nmerge: nunca\n"));
+    let o = run(
+        &e,
+        &[
+            "--project",
+            "foodlister",
+            "--slug",
+            "a",
+            "--priority",
+            "P2",
+            "--permissoes",
+            "commit",
+        ],
     );
-    let t = only(&e, "kaizen");
-    assert!(t.contains("commit: auto\npush: auto\npr: auto\nmerge: nunca\n"));
-    assert_eq!(
-        rc(&run(
-            &e,
-            &[
-                "--project",
-                "kaizen-flow",
-                "--slug",
-                "a",
-                "--priority",
-                "P2"
-            ]
-        )),
-        0
-    );
-    assert!(only(&e, "kaizen-flow").contains("pr: auto\nmerge: auto\n"));
+    assert_eq!(rc(&o), 0);
+    assert!(only(&e, "foodlister").contains("commit: auto\npush: nunca\npr: nunca\nmerge: nunca\n"));
     cleanup(&e);
 }
 
@@ -227,7 +240,7 @@ fn destinos_override_in_config_json() {
         )),
         0
     );
-    assert!(only(&e, "meu").contains("pr: auto\n"));
+    assert!(only(&e, "meu").contains("pr: auto\nmerge: nunca\n"));
     assert_eq!(
         rc(&run(
             &e,
@@ -235,7 +248,7 @@ fn destinos_override_in_config_json() {
         )),
         0
     );
-    assert!(only(&e, "atlas").contains("pr: auto\n"));
+    assert!(only(&e, "atlas").contains("pr: auto\nmerge: nunca\n"));
     cleanup(&e);
 }
 
@@ -261,9 +274,7 @@ fn program_inherits_defaults_without_warning_and_manual_warns() {
     for f in std::fs::read_dir(e.root.join("_sp_root/atlas/TODO")).unwrap() {
         let t = std::fs::read_to_string(f.unwrap().path()).unwrap();
         assert!(
-            t.contains("\nmodo: auto\n")
-                && t.contains("commit: auto")
-                && t.contains("merge: nunca")
+            t.contains("\nmodo: auto\n") && t.contains("commit: auto") && t.contains("merge: auto")
         );
     }
     cleanup(&e);

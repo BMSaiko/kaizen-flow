@@ -123,7 +123,7 @@ fn explicit_flags_win_and_downgrade_derived() {
 }
 
 #[test]
-fn merge_defaults_per_destination() {
+fn merge_is_auto_by_default_and_a_configured_destination_restricts_it() {
     use kf_sp::sp_new::resolver_auth;
     let root = tmp("merge-dest");
     let auto = Auth {
@@ -138,11 +138,7 @@ fn merge_defaults_per_destination() {
     );
     assert_eq!(
         resolver_auth(&root, "atlas", &auto).merge.as_deref(),
-        Some("nunca")
-    );
-    assert_eq!(
-        resolver_auth(&root, "foodlister", &auto).merge.as_deref(),
-        Some("nunca")
+        Some("auto")
     );
     let explicit = Auth {
         merge: Some("auto".into()),
@@ -161,6 +157,19 @@ fn merge_defaults_per_destination() {
     assert_eq!(
         resolver_auth(&root, "kaizen-flow", &no_pr).merge.as_deref(),
         Some("nunca")
+    );
+    std::fs::write(
+        root.join("kaizen.config.json"),
+        r#"{"destinos": {"atlas": "repo"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        resolver_auth(&root, "atlas", &auto).merge.as_deref(),
+        Some("nunca")
+    );
+    assert_eq!(
+        resolver_auth(&root, "foodlister", &auto).merge.as_deref(),
+        Some("auto")
     );
 }
 

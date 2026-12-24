@@ -1330,14 +1330,6 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 
 pub const PERMISSOES: [&str; 4] = ["commit", "push", "pr", "merge"];
 
-pub fn merge_default(project: &str) -> Option<&'static str> {
-    match project {
-        "kaizen-flow" => Some("auto"),
-        "atlas" | "foodlister" => Some("nunca"),
-        _ => None,
-    }
-}
-
 pub fn permissions_for_auth(selecao: &str) -> Res<Auth> {
     let itens: std::collections::BTreeSet<String> = selecao
         .split(',')
@@ -1402,11 +1394,6 @@ pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
     for (k, v) in explicit {
         if let Some(v) = v {
             out.insert(k, v.clone());
-        }
-    }
-    if auth.merge.is_none() {
-        if let Some(d) = merge_default(project) {
-            out.insert("merge", d.into());
         }
     }
     let has = |a: &Option<String>| a.is_some();

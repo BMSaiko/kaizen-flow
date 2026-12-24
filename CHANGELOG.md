@@ -14,6 +14,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
 
 ### Changed
+- `kf sp-new` creates every story in full auto: commit, push, PR and merge `auto` in every project. `destinos` in `kaizen.config.json` still restricts merge, now also for atlas and foodlister, and explicit flags win. Existing stories do not change.
 - `kf gate --full` compares with the local base branch in a repo without an `origin` remote, instead of failing on the fetch.
 - The `michi` skill only tells the agent to run `kf next`; the phases and rules moved to `references/michi-ciclo.md`.
 - `kf sp-preflight` suggests new worktrees in the shared `code-wt` folder instead of next to the checkout.
