@@ -85,6 +85,7 @@ impl Fx {
             .current_dir(cwd)
             .env("PATH", path)
             .env("KF_SP_ROOT", self.dir.path().join("sps"))
+            .env("KF_CLAUDE_PROJECTS", self.dir.path().join("projects"))
             .env("KF_STATE_DIR", self.dir.path().join("state"))
             .env("TMPDIR", self.dir.path())
             .env_remove("KF_ROOT")
