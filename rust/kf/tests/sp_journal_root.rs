@@ -55,12 +55,19 @@ impl Vault {
 }
 
 fn kf(root: &Path, args: &[&str]) -> (i32, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_kf"))
-        .current_dir(root)
-        .arg("sp-journal")
-        .args(args)
-        .output()
-        .unwrap();
+    kf_with_root(root, None, args)
+}
+
+fn kf_with_root(cwd: &Path, kf_root: Option<&Path>, args: &[&str]) -> (i32, String, String) {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_kf"));
+    cmd.current_dir(cwd)
+        .env_remove("KF_ROOT")
+        .env_remove("KF_WT_REDIRECT")
+        .env_remove("KF_BIN");
+    if let Some(root) = kf_root {
+        cmd.env("KF_ROOT", root);
+    }
+    let out = cmd.arg("sp-journal").args(args).output().unwrap();
     (
         out.status.code().unwrap(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -181,4 +188,28 @@ fn journal_from_a_subfolder_writes_at_the_repo_root() {
     assert_eq!(rc, 0, "{err}");
     assert!(out.contains("proj-subpasta-2026-12-24"), "{out}");
     assert!(!sub.join(".kaizen").exists());
+}
+
+#[test]
+fn kf_root_does_not_move_the_journal_out_of_the_current_repo() {
+    let v = Vault::new();
+    let sub = v.dir.path().join("a");
+    fs::create_dir(&sub).unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let slug = "proj-kf-root-2026-12-24";
+
+    for (cwd, expected) in [
+        (sub.as_path(), v.dir.path()),
+        (outside.path(), outside.path()),
+    ] {
+        let (rc, _, err) = kf_with_root(
+            cwd,
+            Some(elsewhere.path()),
+            &["inicio", "--slug", slug, "--fase", "DR", "--passo", "DR"],
+        );
+        assert_eq!(rc, 0, "{err}");
+        assert!(state_file(expected, slug).exists());
+    }
+    assert!(!elsewhere.path().join(".kaizen").exists());
 }

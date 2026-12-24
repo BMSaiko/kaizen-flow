@@ -339,9 +339,7 @@ pub fn append_event(
 }
 
 fn default_root() -> PathBuf {
-    kf_wt::root::kf_root()
-        .or_else(kf_wt::root::git_toplevel_cwd)
-        .unwrap_or_else(|| PathBuf::from("."))
+    kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from("."))
 }
 
 pub fn auto_root(slug: &str) -> Option<PathBuf> {

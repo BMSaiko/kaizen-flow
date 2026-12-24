@@ -500,6 +500,18 @@ mod tests {
             .unwrap();
         assert!(pane.starts_with("w5:"));
         assert_eq!(created(&o, "workspace"), 0);
+        let calls = o.exec.calls();
+        let create = calls.iter().find(|c| c[..2] == ["tab", "create"]).unwrap();
+        assert_eq!(
+            create[2..],
+            [
+                "--workspace",
+                "w5",
+                "--cwd",
+                &*wt.to_string_lossy(),
+                "--no-focus"
+            ]
+        );
     }
 
     #[test]
