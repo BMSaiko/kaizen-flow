@@ -190,7 +190,9 @@ fn scan_file(path: &Path, known: Option<&HashSet<String>>) -> FileScan {
     };
     for line in String::from_utf8_lossy(&raw).lines() {
         let assistant = line.contains("\"assistant\"");
-        let mentionable = known.is_some() && !line.contains("\"tool_result\"");
+        let mentionable = known.is_some()
+            && (assistant || line.contains("\"user\""))
+            && !line.contains("\"tool_result\"");
         if !assistant && !mentionable {
             continue;
         }
@@ -449,5 +451,32 @@ mod balanced_tests {
             .collect();
         assert_eq!(map_balanced(&files, |p| p.to_path_buf()), files);
         assert!(map_balanced(&[], |p| p.to_path_buf()).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod mention_source_tests {
+    use super::*;
+
+    #[test]
+    fn user_text_and_assistant_tool_input_both_yield_mentions() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session1.jsonl");
+        let lines = [
+            r#"{"type":"user","timestamp":"2026-01-01T00:00:00Z","message":{"content":"run alpha-one"}}"#,
+            r#"{"type":"assistant","timestamp":"2026-01-01T00:01:00Z","message":{"content":[{"type":"tool_use","input":{"command":"kf sp-estado beta-two"}}]}}"#,
+            r#"{"type":"system","timestamp":"2026-01-01T00:02:00Z","message":{"content":"gamma-three"}}"#,
+        ];
+        std::fs::write(&path, lines.join("\n")).unwrap();
+        let known: HashSet<String> = ["alpha-one", "beta-two", "gamma-three"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let slugs: Vec<String> = scan_file(&path, Some(&known))
+            .mentions
+            .into_iter()
+            .map(|m| m.slug)
+            .collect();
+        assert_eq!(slugs, ["alpha-one", "beta-two"]);
     }
 }
