@@ -5,7 +5,8 @@ use crate::sp_find::{default_root, locate};
 use crate::sp_list::Sp;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "usage: kf sp-execucao [-h] [--project PROJECT] slug [modo]\n";
+pub const USAGE: &str =
+    "usage: kf sp-execucao [-h] [--project PROJECT] slug [sequencial|paralelo]\n";
 pub const DEFAULT_MODE: &str = "sequencial";
 const MODES: [&str; 2] = [DEFAULT_MODE, "paralelo"];
 
