@@ -8,6 +8,7 @@ mod hooks;
 mod report;
 mod scripts;
 
+use kf_guard::push_guard::kf_bin;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::process::Command;
@@ -53,13 +54,6 @@ pub(crate) fn res(
         detalhe,
         corrigivel,
     }
-}
-
-fn kf_bin() -> String {
-    std::env::var("KF_BIN")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "kf".into())
 }
 
 fn dispatch_in_process(
