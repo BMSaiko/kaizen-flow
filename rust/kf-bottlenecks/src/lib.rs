@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::thread;
 
 #[derive(Default, Debug)]
 pub struct Report {
@@ -327,23 +328,35 @@ pub fn analyze_dir(dir: &Path, since: Option<&str>) -> Report {
     collect(dir, &mut files);
     files.sort();
     let mut r = Report::default();
-    for f in files {
-        let Ok(text) = fs::read_to_string(&f) else {
-            continue;
-        };
-        let lines: Vec<Value> = text
-            .lines()
-            .filter_map(|l| serde_json::from_str(l).ok())
-            .collect();
-        if let Some(s) = since {
-            match session_date(&lines) {
-                Some(d) if d.as_str() >= s => {}
-                _ => continue,
-            }
+    let workers = thread::available_parallelism().map_or(1, |n| n.get());
+    for chunk in files.chunks(workers) {
+        let parsed: Vec<Option<Vec<Value>>> = thread::scope(|scope| {
+            let handles: Vec<_> = chunk
+                .iter()
+                .map(|f| scope.spawn(move || load_session(f, since)))
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap_or(None))
+                .collect()
+        });
+        for lines in parsed.into_iter().flatten() {
+            add_session(&mut r, &lines);
         }
-        add_session(&mut r, &lines);
     }
     r
+}
+
+fn load_session(path: &Path, since: Option<&str>) -> Option<Vec<Value>> {
+    let text = fs::read_to_string(path).ok()?;
+    let lines: Vec<Value> = text
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect();
+    if let Some(s) = since {
+        session_date(&lines).filter(|d| d.as_str() >= s)?;
+    }
+    Some(lines)
 }
 
 fn hms(ms: u64) -> String {
