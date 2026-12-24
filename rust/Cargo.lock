@@ -531,6 +531,7 @@ dependencies = [
 name = "kf-bottlenecks"
 version = "0.5.0"
 dependencies = [
+ "kf-core",
  "serde_json",
  "tempfile",
 ]
@@ -800,6 +801,7 @@ name = "kf-usage"
 version = "0.5.0"
 dependencies = [
  "chrono",
+ "kf-core",
  "serde_json",
  "tempfile",
 ]

@@ -1,8 +1,8 @@
+use kf_core::parallel::map_balanced;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::thread;
 
 #[derive(Default, Debug)]
 pub struct Report {
@@ -17,6 +17,37 @@ pub struct Report {
     pub tool_errors_total: u64,
     pub approval_patterns: BTreeMap<String, u64>,
     pub gates: BTreeMap<String, GateStat>,
+}
+
+impl Report {
+    fn merge(&mut self, other: Report) {
+        self.sessions += other.sessions;
+        self.model_ms += other.model_ms;
+        self.tool_ms += other.tool_ms;
+        self.total_ms += other.total_ms;
+        self.polls += other.polls;
+        self.tool_errors_total += other.tool_errors_total;
+        add_counts(&mut self.tool_calls, other.tool_calls);
+        add_counts(&mut self.errors, other.errors);
+        add_counts(&mut self.approval_patterns, other.approval_patterns);
+        for (key, (runs, ms)) in other.hooks {
+            let e = self.hooks.entry(key).or_default();
+            e.0 += runs;
+            e.1 += ms;
+        }
+        for (key, stat) in other.gates {
+            let e = self.gates.entry(key).or_default();
+            e.runs += stat.runs;
+            e.ms += stat.ms;
+            e.repeats += stat.repeats;
+        }
+    }
+}
+
+fn add_counts(into: &mut BTreeMap<String, u64>, from: BTreeMap<String, u64>) {
+    for (key, n) in from {
+        *into.entry(key).or_default() += n;
+    }
 }
 
 #[derive(Default, Debug, Clone, Copy)]
@@ -328,23 +359,20 @@ pub fn analyze_dir(dir: &Path, since: Option<&str>) -> Report {
     collect(dir, &mut files);
     files.sort();
     let mut r = Report::default();
-    let workers = thread::available_parallelism().map_or(1, |n| n.get());
-    for chunk in files.chunks(workers) {
-        let parsed: Vec<Option<Vec<Value>>> = thread::scope(|scope| {
-            let handles: Vec<_> = chunk
-                .iter()
-                .map(|f| scope.spawn(move || load_session(f, since)))
-                .collect();
-            handles
-                .into_iter()
-                .map(|h| h.join().unwrap_or(None))
-                .collect()
-        });
-        for lines in parsed.into_iter().flatten() {
-            add_session(&mut r, &lines);
-        }
+    for part in map_balanced(&files, |f| scan_session(f, since))
+        .into_iter()
+        .flatten()
+    {
+        r.merge(part);
     }
     r
+}
+
+fn scan_session(path: &Path, since: Option<&str>) -> Option<Report> {
+    let lines = load_session(path, since)?;
+    let mut part = Report::default();
+    add_session(&mut part, &lines);
+    Some(part)
 }
 
 fn load_session(path: &Path, since: Option<&str>) -> Option<Vec<Value>> {

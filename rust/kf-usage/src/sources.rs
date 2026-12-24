@@ -1,9 +1,8 @@
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime};
+use kf_core::parallel::map_balanced;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::Path;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub struct Record {
     pub ts: DateTime<Local>,
@@ -236,36 +235,6 @@ fn scan_file(path: &Path, known: Option<&HashSet<String>>) -> FileScan {
     scan
 }
 
-fn map_balanced<T: Send>(files: &[PathBuf], map: impl Fn(&Path) -> T + Sync) -> Vec<T> {
-    let mut queue: Vec<(u64, usize)> = files
-        .iter()
-        .enumerate()
-        .map(|(i, p)| (std::fs::metadata(p).map_or(0, |m| m.len()), i))
-        .collect();
-    queue.sort_by_key(|&(size, i)| (std::cmp::Reverse(size), i));
-    let next = AtomicUsize::new(0);
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let mut done: Vec<(usize, T)> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..workers.min(files.len()))
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut out = Vec::new();
-                    while let Some(&(_, i)) = queue.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        out.push((i, map(&files[i])));
-                    }
-                    out
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .flat_map(|h| h.join().unwrap_or_default())
-            .collect()
-    });
-    done.sort_by_key(|&(i, _)| i);
-    done.into_iter().map(|(_, t)| t).collect()
-}
-
 pub fn scan_claude(root: &Path, known: Option<&HashSet<String>>) -> (SourceResult, Vec<Mention>) {
     let files = jsonl_files(root, false);
     let scans = map_balanced(&files, |p| scan_file(p, known));
@@ -442,7 +411,7 @@ mod balanced_tests {
     #[test]
     fn results_keep_the_input_order_whatever_the_file_sizes() {
         let dir = tempfile::tempdir().unwrap();
-        let files: Vec<PathBuf> = (0..40)
+        let files: Vec<std::path::PathBuf> = (0..40)
             .map(|i| {
                 let path = dir.path().join(format!("{i:02}"));
                 std::fs::write(&path, "x".repeat((i * 7) % 11)).unwrap();
