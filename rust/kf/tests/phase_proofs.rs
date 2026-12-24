@@ -393,7 +393,7 @@ fn ci_watch_reads_the_flake_list_of_the_checkout_with_a_repo_slug() {
     let fx = Fx::new("true");
     fs::write(
         fx.repo().join("flakes.toml"),
-        "[[flake]]\npattern = \"network-blip\"\n",
+        "pattern = \"network-blip\"\n",
     )
     .unwrap();
     let view = pr_view("OPEN", "FAILURE", "network-blip").replace(
