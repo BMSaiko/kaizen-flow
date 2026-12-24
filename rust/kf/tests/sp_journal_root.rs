@@ -60,6 +60,10 @@ fn kf(root: &Path, args: &[&str]) -> (i32, String, String) {
 
 fn kf_with_root(cwd: &Path, kf_root: Option<&Path>, args: &[&str]) -> (i32, String, String) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_kf"));
+    cmd.env(
+        "KF_ERRLOG",
+        concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+    );
     cmd.current_dir(cwd)
         .env_remove("KF_ROOT")
         .env_remove("KF_WT_REDIRECT")

@@ -5,6 +5,10 @@ use std::process::{Command, Stdio};
 fn run_hook_full(args: &[&str], envs: &[(&str, &str)], stdin: &str) -> (i32, String, String) {
     let loops = tempfile::tempdir().unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_kf"));
+    cmd.env(
+        "KF_ERRLOG",
+        concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+    );
     cmd.env_remove("KF_ROOT")
         .env_remove("KF_GUARD")
         .env_remove("KF_PHASE_GUARD")
@@ -191,6 +195,10 @@ fn sp_close_guard_ignores_unrelated_command() {
 fn journal_da(root: &Path, central: &Path, slug: &str) -> (i32, String) {
     let run = |args: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+            .env(
+                "KF_ERRLOG",
+                concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+            )
             .current_dir(root)
             .env("KF_SP_ROOT", central)
             .env_remove("KF_ROOT")

@@ -4,6 +4,10 @@ use std::process::Command;
 
 fn kf(cwd: &Path, args: &[&str]) -> (i32, String, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
         .current_dir(cwd)
         .env_remove("KF_STATE_DIR")
         .env_remove("KF_SLUG")

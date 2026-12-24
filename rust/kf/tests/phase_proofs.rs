@@ -77,6 +77,10 @@ impl Fx {
             std::env::var("PATH").unwrap_or_default()
         );
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_kf"));
+        cmd.env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        );
         cmd.env_remove("KF_SLUG");
         if let Some(s) = slug {
             cmd.env("KF_SLUG", s);

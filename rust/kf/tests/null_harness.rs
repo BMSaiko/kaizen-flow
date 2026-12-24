@@ -66,6 +66,10 @@ impl Harness {
 
     fn command(&self, args: &[&str]) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_kf"));
+        c.env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        );
         c.args(args)
             .current_dir(self.path("repo"))
             .env_clear()
