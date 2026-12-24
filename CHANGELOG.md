@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- `kf handoff --help` lists every mode and flag plus a body ready to copy, and a refused body shows the same template.
 - A new session only resumes the handoff written in its own pane, with the text already in context; handoffs from other panes are named, not ordered.
 - `Ler` in a handoff is refused when a file or its lines do not exist.
 - Every handoff follows one policy: at most 15 lines with objective, next step, up to 5 files to read, facts and open points. Finished work, copied sections and an empty next step are refused, and the new session is told to run the next step without exploring the repo.

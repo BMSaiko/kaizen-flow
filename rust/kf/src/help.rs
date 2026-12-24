@@ -141,7 +141,7 @@ pub const TABLE: &[Entry] = &[
     e("avisos-hook", "hook", "Hook that surfaces pending warnings", "kf avisos-hook"),
     e("inflight", "hook", "Record running Bash commands and report the ones a closed session left unfinished", "kf inflight <record|clear|report> < event.json"),
     e("slow-cmd", "hook", "Hook that flags commands slower than 90 s", "kf slow-cmd < event.json"),
-    e("handoff", "loop", "Hand a free conversation over to a new session", "kf handoff"),
+    e("handoff", "loop", "Hand a free conversation over to a new session", kf_vault::cmd::handoff::HELP),
     e("handoff-resume", "loop", "Resume from a pending handoff", "kf handoff-resume"),
     e("loop-handoff", "loop", "Hand a loop over to a new session", "kf loop-handoff --loop NAME"),
     e("loop-state", "loop", "Read or write the state of a loop", "kf loop-state SUBCOMMAND"),
@@ -161,10 +161,20 @@ pub fn find(name: &str) -> Option<&'static Entry> {
     TABLE.iter().find(|x| x.name == name)
 }
 
+fn detail(name: &str) -> String {
+    match name {
+        "handoff" => format!("{}\n", kf_orq::handoff_policy::template_help()),
+        _ => String::new(),
+    }
+}
+
 pub(crate) fn command_help(entry: &Entry) -> String {
     format!(
-        "{}\n\nusage: {}\n\nhelp: kf {} --help | -h\n",
-        entry.summary, entry.usage, entry.name
+        "{}\n\nusage: {}\n\n{}help: kf {} --help | -h\n",
+        entry.summary,
+        entry.usage,
+        detail(entry.name),
+        entry.name
     )
 }
 

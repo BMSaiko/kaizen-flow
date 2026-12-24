@@ -846,6 +846,13 @@ mod tests {
     }
 
     #[test]
+    fn handoff_help_shows_flags_and_body_template() {
+        let text = help::command_help(help::find("handoff").unwrap());
+        assert!(text.contains("--write --slug"));
+        assert!(text.contains(kf_orq::handoff_policy::TEMPLATE));
+    }
+
+    #[test]
     fn help_table_has_no_unknown_or_duplicate_commands() {
         let mut seen = std::collections::HashSet::new();
         for x in help::TABLE {

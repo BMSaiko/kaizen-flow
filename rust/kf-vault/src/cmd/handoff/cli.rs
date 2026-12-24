@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 pub const CLAIM_TIMEOUT_SECS: f64 = 60.0;
 
-pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--allow-stalled] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --precompact [--slug <slug>] | --stats [--days N]";
+pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> [--dir D] | --launch <file> [--auto] [--allow-stalled] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --wait <file> | --precompact [--slug <slug>] | --stats [--days N]";
 
 #[derive(Default)]
 struct Args {

@@ -16,6 +16,14 @@ pub const RESUME_RULE: &str = "Executa logo o Próximo passo: lê só os ficheir
 const OWN_FILES: &str = ":(exclude,glob)**/handoffs/**";
 const SAME_SESSION_SECS: i64 = 300;
 const FORMAT_HINT: &str = "Objetivo, Próximo passo, Ler, Factos, Em aberto";
+pub const TEMPLATE: &str = "\
+Objetivo: <resultado pretendido, 1 linha>
+Próximo passo: <comando ou ficheiro:linha exato>
+Ler: <ficheiro:10-40, outro/ficheiro>
+Factos:
+- <o que descobriste e a sessão seguinte não deve reler>
+Em aberto: <decisões ou gates por correr>
+";
 
 type Res<T> = Result<T, String>;
 
@@ -103,7 +111,23 @@ pub fn check(body: &str) -> Res<()> {
     Ok(())
 }
 
+pub fn template_help() -> String {
+    format!(
+        "body.md (obrigatórios: Objetivo e Próximo passo; máx {MAX_LINES} linhas, {MAX_CHARS} caracteres, {MAX_READ} ficheiros em Ler):\n\n{TEMPLATE}"
+    )
+}
+
 pub fn check_free(body: &str) -> Res<()> {
+    check_free_fields(body).map_err(|e| {
+        if next_step(body).is_some_and(|n| is_none_word(&n)) {
+            e
+        } else {
+            format!("{e}\n\n{}", template_help())
+        }
+    })
+}
+
+fn check_free_fields(body: &str) -> Res<()> {
     check(body)?;
     if next_step(body).is_none() {
         return Err("handoff sem `Próximo passo: <comando ou ficheiro:linha exato>`".into());
@@ -388,6 +412,16 @@ mod tests {
     #[test]
     fn accepts_the_minimal_body() {
         check_free("**Objetivo**: x\n**Próximo passo**: cargo test\n**Ler**: a.rs:1-9, b.rs\n**Factos**:\n- z\n**Em aberto**: gate full").unwrap();
+    }
+
+    #[test]
+    fn template_is_accepted_and_shown_only_when_a_handoff_is_due() {
+        check_free(TEMPLATE).unwrap();
+        for bad in ["# Handoff\nrever src", "Objetivo: x", "## Estado\nx"] {
+            assert!(check_free(bad).unwrap_err().contains(TEMPLATE), "{bad}");
+        }
+        let closed = check_free("Objetivo: x\nPróximo passo: nenhum").unwrap_err();
+        assert!(!closed.contains(TEMPLATE));
     }
 
     #[test]
