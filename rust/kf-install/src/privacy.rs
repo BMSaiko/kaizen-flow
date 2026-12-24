@@ -90,7 +90,8 @@ fn walk(
         }
         let text = String::from_utf8_lossy(&buf);
         for (i, line) in text.lines().enumerate() {
-            let table = rel.ends_with(".toml") && toml_table.is_match(line);
+            let table =
+                (rel.ends_with(".toml") || name == "Cargo.lock") && toml_table.is_match(line);
             for (n, re) in pats {
                 if !(table && *n == "wikilink") && re.is_match(line) {
                     hits.push(Hit {
@@ -184,6 +185,12 @@ mod tests {
     fn toml_tables_are_not_wikilinks_but_md_are() {
         let d = dir_with(&[("Cargo.toml", "[[bin]]\n"), ("x.md", "[[bin]]\n")]);
         assert_eq!(names(&d), vec!["x.md:1:wikilink"]);
+    }
+
+    #[test]
+    fn cargo_lock_tables_are_not_wikilinks() {
+        let d = dir_with(&[("Cargo.lock", "[[package]]\nname = \"x\"\n")]);
+        assert!(names(&d).is_empty());
     }
 
     #[test]
