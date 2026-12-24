@@ -60,8 +60,10 @@
     "provider": "kz-basalt",
     "papeis": {
       "michi-exec": "kz-Qwen4-35B-A3B-vision-tensor-int8-262k"
-    },
-    "contexto_efetivo": 262144,
+    }
+  },
+  "local_limits": {
+    "context": 262144,
     "handoff": 200000
   },
   "endpoints": {

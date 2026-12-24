@@ -55,7 +55,7 @@ export default function (pi) {
     }
   });
 
-  // No fim de cada turno: mede o contexto; sem avisos, só o handoff obrigatório em `pi.handoff` (tokens) do modelos.json.
+  // No fim de cada turno: mede o contexto; sem avisos, só o handoff obrigatório em `local_limits.handoff` (tokens) do modelos.json.
   pi.on("turn_end", (_e, ctx) => {
     const tokens = ctx.getContextUsage?.()?.tokens;
     if (!tokens) return;

@@ -6,6 +6,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- Local model limits move from `pi.contexto_efetivo`, `pi.handoff` and `pi.aviso` to one `local_limits` section (`context`, `handoff`, `warn`) in `modelos.json`, shared by pi and Claude Code; the old keys still work when the section is absent. With `KF_LOCAL=1` the `kf context-guard` hook hands off at the local limit (200000) instead of 300000.
+- `kf modelos sync` and `kf sp-handoff --nivel` write the Claude Code alias (`opus`) instead of the full model id, so a session on a local server can map it to its own model.
 - The pi profile uses the full 262144-token context of the two-GPU server, with the mandatory handoff at 200000 tokens (was 150000 and 100000), and the new kz-basalt model names (`vision-tensor-int8-262k`).
 - `kf sp-metricas` is faster: a shared work queue for the transcript scan and only lines that can name a story are parsed (about 1.8s to 1.0s on 1442 files).
 - Finding stories from a repository skips `node_modules`, `.git` and cargo build folders (`kf next` 325ms to 52ms in this repo).
