@@ -3,7 +3,7 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: kf sp-tempos [--raiz RAIZ] [--json]\n";
+pub const USAGE: &str = "usage: kf sp-tempos [--raiz RAIZ] [--json]\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct PhaseStats {

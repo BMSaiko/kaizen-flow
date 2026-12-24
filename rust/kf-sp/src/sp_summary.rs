@@ -227,7 +227,7 @@ fn resumo(_root: &Path, slug: &str, project: &str) -> (i32, String) {
 fn erro(msg: &str) -> (String, String, i32) {
     (
         String::new(),
-        format!("usage: sp-resumo.py [-h] [--project PROJECT] slug\nsp-resumo.py: error: {msg}\n"),
+        format!("usage: kf sp-resumo [-h] [--project PROJECT] slug\nkf sp-resumo: error: {msg}\n"),
         2,
     )
 }
@@ -250,7 +250,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(a) => a,
         Err(e) if e == AJUDA => {
             return (
-                "usage: sp-resumo.py [-h] [--project PROJECT] slug\n".to_string(),
+                "usage: kf sp-resumo [-h] [--project PROJECT] slug\n".to_string(),
                 String::new(),
                 0,
             )

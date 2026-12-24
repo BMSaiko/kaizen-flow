@@ -28,7 +28,7 @@ fn comes_before(phase: &str, from: &str) -> Option<bool> {
     })
 }
 
-const USAGE: &str = "usage: kf sp-resume [-h] [--raiz RAIZ] [--from FASE] [--restart] [--sim] [--lock] [--unlock] [--painel PAINEL] [slug]\n";
+pub const USAGE: &str = "usage: kf sp-resume [-h] [--raiz RAIZ] [--from FASE] [--restart] [--sim] [--lock] [--unlock] [--painel PAINEL] [slug]\n";
 
 fn slugs_with_state(root: &Path) -> Vec<String> {
     let entries: Vec<_> = kf_disco::state_dirs(root)

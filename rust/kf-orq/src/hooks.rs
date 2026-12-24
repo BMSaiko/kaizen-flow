@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const USO: &str = "usage: kf hooks fire [-h] [--slug SLUG] [--project PROJECT] [--de DE]\n                     [--para PARA] [--path PATH]\n                     [--phase {all,pre,post}]\n                     event\n";
+pub const USO: &str = "usage: kf hooks fire [-h] [--slug SLUG] [--project PROJECT] [--de DE]\n                     [--para PARA] [--path PATH]\n                     [--phase {all,pre,post}]\n                     event\n";
 
 pub struct Bloqueado(pub String);
 

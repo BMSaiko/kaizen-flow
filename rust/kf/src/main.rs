@@ -846,6 +846,16 @@ mod tests {
     }
 
     #[test]
+    fn every_usage_starts_with_its_own_command() {
+        for x in help::TABLE {
+            let text = help::usage_text(x);
+            let own = format!("kf {}", x.name);
+            let ok = text.starts_with(&own) || text.contains(&format!("\n\nUso: {own}"));
+            assert!(ok, "{}: {text}", x.name);
+        }
+    }
+
+    #[test]
     fn handoff_help_shows_flags_and_body_template() {
         let text = help::command_help(help::find("handoff").unwrap());
         assert!(text.contains("--write --slug"));

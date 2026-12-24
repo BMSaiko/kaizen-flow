@@ -836,7 +836,7 @@ fn tree_closed(
 }
 
 fn erro(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("usage: sp-list.py [-h] [--tree-closed SLUG] [--sort {{priority,created,status}}] [--reverse] [--project PROJECT] [--status {{todo,doing}}] [--all] [--flat] [--tudo] [--tree] [--tipo {{sp,dr,dp}}]\nsp-list.py: error: {msg}\n"), 2)
+    (String::new(), format!("usage: kf sp-list [-h] [--tree-closed SLUG] [--sort {{priority,created,status}}] [--reverse] [--project PROJECT] [--status {{todo,doing}}] [--all] [--flat] [--tudo] [--tree] [--tipo {{sp,dr,dp}}] [--repo REPO] [--root ROOT] [--json]\nkf sp-list: error: {msg}\n"), 2)
 }
 
 fn escolha(v: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> {
@@ -883,7 +883,7 @@ pub(crate) fn run_com(args: &[String], ctx: Ctx) -> (String, String, i32) {
     let a = match parse_args(args, &opts, &[], 0, 0) {
         Ok(a) => a,
         Err(e) if e == AJUDA => {
-            return ("usage: sp-list.py [-h] ...\n".to_string(), String::new(), 0)
+            return ("usage: kf sp-list [-h] ...\n".to_string(), String::new(), 0)
         }
         Err(e) => return erro(&e),
     };

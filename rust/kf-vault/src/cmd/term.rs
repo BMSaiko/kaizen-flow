@@ -189,7 +189,7 @@ pub fn execute(
             "estado-orfao" => kf_sp::panel_state::transition(
                 a.slug.as_deref().unwrap_or(""),
                 "bloqueado",
-                Some("painel morto (kaizen term limpar)"),
+                Some("painel morto (kf term limpar)"),
                 Some(&a.queue),
                 root,
                 None,

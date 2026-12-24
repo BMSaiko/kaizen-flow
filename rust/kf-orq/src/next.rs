@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const USAGE: &str = "usage: kf next [-h] [--json] [sp]\n";
+pub const USAGE: &str = "usage: kf next [-h] [--json] [sp]\n";
 
 fn authorized(text: &str, key: &str) -> bool {
     front_field(text, key).as_deref() == Some("auto")

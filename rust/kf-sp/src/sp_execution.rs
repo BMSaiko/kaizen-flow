@@ -5,7 +5,7 @@ use crate::sp_find::{default_root, locate};
 use crate::sp_list::Sp;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: sp-execucao.py [-h] [--project PROJECT] slug [modo]\n";
+pub const USAGE: &str = "usage: kf sp-execucao [-h] [--project PROJECT] slug [modo]\n";
 pub const DEFAULT_MODE: &str = "sequencial";
 const MODES: [&str; 2] = [DEFAULT_MODE, "paralelo"];
 
@@ -15,11 +15,7 @@ fn mother<'a>(sps: &'a [Sp], slug: &str, project: &str) -> Result<(&'a Sp, Strin
         .filter(|s| s.slug == slug && (project.is_empty() || s.project == project))
         .collect();
     let sp = match found.len() {
-        0 => {
-            return Err(format!(
-                "SP '{slug}' não encontrado; ver scripts/sp-list.py"
-            ))
-        }
+        0 => return Err(format!("SP '{slug}' não encontrado; ver kf sp-list")),
         1 => found[0],
         _ => return Err(format!("SP '{slug}' ambíguo; usar --project")),
     };
@@ -77,7 +73,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => {
             return (
                 String::new(),
-                format!("{USAGE}sp-execucao.py: error: {e}\n"),
+                format!("{USAGE}kf sp-execucao: error: {e}\n"),
                 2,
             )
         }

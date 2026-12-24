@@ -360,7 +360,7 @@ pub fn order_error(
     ))
 }
 
-const USAGE: &str = "usage: kf fase-check [-h] --slug SLUG [--raiz RAIZ] [--sp FILE]\n";
+pub const USAGE: &str = "usage: kf fase-check [-h] --slug SLUG [--raiz RAIZ] [--sp FILE]\n";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     crate::kf_errlog::wrap("fase-check", args, run_inner(args))

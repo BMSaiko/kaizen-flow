@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 const DEFAULT_TIMEOUT: u64 = 300;
 const FRAGMENT_MIN: usize = 6;
-const USAGE: &str =
+pub const USAGE: &str =
     "usage: kf sp-report [-h] [--base BASE] [--gates] [--project PROJECT] [--root ROOT] sp\n";
 
 fn rx(pattern: &str) -> Regex {

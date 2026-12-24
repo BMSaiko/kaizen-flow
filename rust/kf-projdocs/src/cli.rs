@@ -4,9 +4,9 @@ use crate::route::{select, Pick, Query, DEFAULT_BUDGET};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
-const USAGE_FOR: &str =
+pub const USAGE_FOR: &str =
     "usage: kf docs-for [--repo R] (--task T | --sp S | --paths a,b) [--budget-bytes N] [--inline] [--json]\n";
-const USAGE_PROFILE: &str = "usage: kf docs-profile [--repo R] [--json]\n";
+pub const USAGE_PROFILE: &str = "usage: kf docs-profile [--repo R] [--json]\n";
 const HINT: &str = "kf docs-init";
 
 fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
