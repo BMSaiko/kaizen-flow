@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- The pi profile uses the full 262144-token context of the two-GPU server, with the mandatory handoff at 200000 tokens (was 150000 and 100000), and the new kz-basalt model names (`vision-tensor-int8-262k`).
 - `kf sp-metricas` is faster: a shared work queue for the transcript scan and only lines that can name a story are parsed (about 1.8s to 1.0s on 1442 files).
 - Finding stories from a repository skips `node_modules`, `.git` and cargo build folders (`kf next` 325ms to 52ms in this repo).
 - `kf ship-proof` asks GitHub about up to eight stories at a time (about 20s to 3s here), same report in the same order.

@@ -14,7 +14,7 @@ Matriz de fluxos do kaizen-flow × harness (claude vs pi). Estado: `ok`, `parcia
 | `hooks` | ok | ok | `kf-hooks.ts` liga `PreToolUse`, `PostToolUse`, `Stop`, `SessionStart` e `PreCompact` aos `settings.json`; ficam de fora os hooks de `AskUserQuestion` e de painel; `tests/pi-kf-hooks.test.js` + prova no pi com modelo free |
 | `handoff` | ok | ok | `kf handoff --agent pi` envia `/new` + prompt; modelo mantido via `kf-context.ts` |
 | `modelos` | ok | ok | `modelos.resolve_model` suporta `openrouter:free:<id>`, `basalt:kf-*`; `pi_cmd` devolve `["pi","--provider",p,"--model",m]` |
-| `context-guard` | ok | parcial | Extensão `kf-context.ts` mede contexto com `kf context-guard --tokens N --local`: handoff obrigatório a `pi.handoff` (115k), aviso a `pi.aviso` (90k), limite `pi.contexto_efetivo` (125k); não bloqueia fim de turno |
+| `context-guard` | ok | parcial | Extensão `kf-context.ts` mede contexto com `kf context-guard --tokens N --local`: handoff obrigatório a `pi.handoff` (200k), limite `pi.contexto_efetivo` (262k); não bloqueia fim de turno |
 
 Verificada por `kf parity --matrix docs/pi-paridade.md`: nenhum fluxo pode estar em `falta` por causa de hooks.
 
