@@ -252,7 +252,9 @@ fn main() -> ExitCode {
         }
         Some("inflight") => {
             let mut stdin = String::new();
-            let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
+            if args.get(1).is_some_and(|a| a == "record" || a == "clear") {
+                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
+            }
             let (out, err, rc) = kf_inflight::run(&args[1..], &stdin);
             print!("{out}");
             eprint!("{err}");
@@ -506,7 +508,9 @@ fn main() -> ExitCode {
         }
         Some("disco") => {
             let mut buf = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            if args.get(1).is_some_and(|a| a == "guardar") {
+                let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            }
             let (out, err, rc) = kf_disco::run(&args[1..], &buf);
             print!("{out}");
             eprint!("{err}");
