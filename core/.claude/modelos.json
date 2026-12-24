@@ -57,25 +57,12 @@
     "claude-haiku-5-5"
   ],
   "pi": {
-    "provider": "basalt",
+    "provider": "kz-basalt",
     "papeis": {
-      "michi-exec": "kf-medio"
+      "michi-exec": "kz-Qwen4-35B-A3B-vision-150k"
     },
     "contexto_efetivo": 150000,
     "handoff": 100000
-  },
-  "locais": {
-    "servidor": "http://192.168.1.237:1234/v1",
-    "ativo": "kaizen",
-    "perfis": {
-      "kaizen": {
-        "kf-rapido": "Gemma 4 26B A4B it NVFP4-F8",
-        "kf-qualidade": "Qwen3.8-Flash-Next UD-IQ3_XXS",
-        "kf-medio": "Inkling-2-Mini-NVFP4-MX8",
-        "kf-leve": "Gemma 4 12B it F8"
-      },
-      "pai": {}
-    }
   },
   "endpoints": {
     "basalt": {
@@ -110,20 +97,15 @@
       "model": "baidu/ernie-5.5-flash-preview:free",
       "free": true
     },
-    "basalt:kf-qualidade": {
+    "kz-basalt:qwen4": {
       "harness": "pi",
-      "provider": "basalt",
-      "model": "kf-qualidade"
+      "provider": "kz-basalt",
+      "model": "kz-Qwen4-35B-A3B-vision-150k"
     },
-    "basalt:kf-medio": {
+    "kz-basalt:qwen4-abliterated": {
       "harness": "pi",
-      "provider": "basalt",
-      "model": "kf-medio"
-    },
-    "basalt:kf-rapido": {
-      "harness": "pi",
-      "provider": "basalt",
-      "model": "kf-rapido"
+      "provider": "kz-basalt",
+      "model": "kz-Qwen4-35B-A3B-abliterated-vision-150k"
     }
   }
 }
