@@ -15,6 +15,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ### Changed
 - `kf sp-new` creates every story in full auto: commit, push, PR and merge `auto` in every project. `destinos` in `kaizen.config.json` still restricts merge, now also for atlas and foodlister, and explicit flags win. Existing stories do not change.
+- The pi profile in `modelos.json` uses the `kz-basalt` provider and keeps only the two Qwen4 local models; the `kf-*` local aliases and the `locais` profiles are gone from the shipped config.
 - `kf gate --full` compares with the local base branch in a repo without an `origin` remote, instead of failing on the fetch.
 - The `michi` skill only tells the agent to run `kf next`; the phases and rules moved to `references/michi-ciclo.md`.
 - `kf sp-preflight` suggests new worktrees in the shared `code-wt` folder instead of next to the checkout.
@@ -25,6 +26,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- The `kf next` cycle test no longer fails when Git runs background maintenance in the test remote.
 - `kf sp-journal` run from a subfolder writes at the repo root instead of leaving a `.kaizen/` there.
 - Gate results recorded at the same time by several processes no longer overwrite each other in the cache.
 - A pane opened in a new herdr workspace starts in the requested worktree, not in the main checkout.

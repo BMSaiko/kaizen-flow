@@ -14,7 +14,7 @@
 | Hooks | `kf-hooks.ts` reads `~/.claude/settings.json` and the project's `.claude/settings.json` and runs the real hook commands with the Claude JSON payload: `PreToolUse` on `tool_call` (rc 2 or a JSON `deny` blocks the call), `PostToolUse` on `tool_result` (output is appended to the result, rc 2 marks it as an error), `Stop` on `agent_before_settle` (rc 2 continues the turn with `stop_hook_active`, at most 3 rounds per prompt), `SessionStart` (output becomes a notification) and `PreCompact`. pi tools map to the Claude names (`bash`→`Bash`, `read`→`Read`, `write`→`Write`, `edit`→`Edit`, `grep`→`Grep`, `find`/`ls`→`Glob`) so the matchers apply unchanged. `KF_PI_HOOKS_LOG=<file>` traces every hook call with its rc. |
 | Skills | `pi --skill <folder>` (for example `.claude/skills/michi`). |
 | SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks (`kf hooks`) |
-| Modelos / perfis (`kf modelos`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
+| Modelos / perfis (`kf modelos`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: kz-basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
 | Extensão pi (`kf-context.ts`) | OK — mede contexto, handoff a `pi.handoff` (100k), sem avisos, limite `pi.contexto_efetivo` (150k), restaura modelo |
 | Testes de paridade | `cargo test -p kf-vault handoff` e `cargo test -p kf-modelos` PASS |
 
@@ -36,7 +36,7 @@
 `.claude/modelos.json`, `pi` section:
 
 ```json
-"pi": { "provider": "basalt", "papeis": { "michi-exec": "kf-medio" }, "contexto_efetivo": 100000 }
+"pi": { "provider": "kz-basalt", "papeis": { "michi-exec": "kz-Qwen4-35B-A3B-vision-150k" }, "contexto_efetivo": 150000, "handoff": 100000 }
 ```
 
 `KF_PI_PROVIDER` and `KF_PI_MODEL` override the profile. Without a profile, `kf handoff --agent pi` fails with "perfil do pi em falta" (it never falls back to pi's default model). `modelos.pi_cmd(data)` returns `["pi","--provider",p,"--model",m]`.
@@ -46,7 +46,7 @@
 ## Install the extension
 
 ```sh
-pi -e <project>/pi/extensions/kf-context.ts -e <project>/pi/extensions/kf-hooks.ts --provider basalt --model kf-medio
+pi -e <project>/pi/extensions/kf-context.ts -e <project>/pi/extensions/kf-hooks.ts --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-150k
 ```
 
 `kf init` installs it in the project's `pi/extensions/`. The extension shells out to `kf context-guard` on `PATH` (override the binary with `KF_BIN`), so any copy works: `pi -e <file>` or a copy into `~/.pi/agent/extensions/` (the install is a copy, not a symlink).
@@ -60,7 +60,7 @@ npm test
 cargo test -p kf-core -p kf-sp -p kf-modelos -p kf-orq  # no workspace rust/
 ```
 
-Manual proof (herdr): `pi --provider basalt --model kf-medio`, `ctrl+p` to another model, run `kf handoff --launch <f> --agent pi`; the chosen model stays, the prompt is consumed and the file deleted.
+Manual proof (herdr): `pi --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-150k`, `ctrl+p` to another model, run `kf handoff --launch <f> --agent pi`; the chosen model stays, the prompt is consumed and the file deleted.
 
 ## sp-loop tick on both harnesses
 
