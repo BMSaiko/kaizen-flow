@@ -10,12 +10,12 @@
 |---|---|
 | Handoff between sessions | `kf handoff --launch <file> --agent pi` sends `/new` (pi has no `/clear`) and the continuation prompt to the same pane (herdr, tmux). `--dry-run` prints the commands. |
 | Model kept across `/new` | The `kf-context.ts` extension restores the last model you picked; without it, a model switched mid-session (`ctrl+p`, `/model`) falls back to pi's default. |
-| Context warning | The extension measures context at the end of each turn with `kf context-guard --tokens N --local [--handoff]`: the limit is `pi.contexto_efetivo` (150000 for kz-basalt), `--handoff` steers the model into the handoff at `pi.handoff` (100000; without it 72.5 % of the limit); there are no warnings, only the mandatory handoff. A failing `kf` is reported once and disables the warning for the session. |
+| Context warning | The extension measures context at the end of each turn with `kf context-guard --tokens N --local [--handoff]`: the limit is `pi.contexto_efetivo` (262144 for kz-basalt), `--handoff` steers the model into the handoff at `pi.handoff` (200000; without it 72.5 % of the limit); there are no warnings, only the mandatory handoff. A failing `kf` is reported once and disables the warning for the session. |
 | Hooks | `kf-hooks.ts` reads `~/.claude/settings.json` and the project's `.claude/settings.json` and runs the real hook commands with the Claude JSON payload: `PreToolUse` on `tool_call` (rc 2 or a JSON `deny` blocks the call), `PostToolUse` on `tool_result` (output is appended to the result, rc 2 marks it as an error), `Stop` on `agent_before_settle` (rc 2 continues the turn with `stop_hook_active`, at most 3 rounds per prompt), `SessionStart` (output becomes a notification) and `PreCompact`. pi tools map to the Claude names (`bash`→`Bash`, `read`→`Read`, `write`→`Write`, `edit`→`Edit`, `grep`→`Grep`, `find`/`ls`→`Glob`) so the matchers apply unchanged. `KF_PI_HOOKS_LOG=<file>` traces every hook call with its rc. |
 | Skills | `pi --skill <folder>` (for example `.claude/skills/michi`). |
 | SP state ops (`sp-move`, `sp-estado`, `sp-gates`, `sp-preflight`) | OK — só ficheiros + `git` + hooks (`kf hooks`) |
 | Modelos / perfis (`kf modelos`, `.claude/modelos.json`) | OK — perfil `pi` com `provider: kz-basalt`, `KF_PI_PROVIDER`/`KF_PI_MODEL` override |
-| Extensão pi (`kf-context.ts`) | OK — mede contexto, handoff a `pi.handoff` (100k), sem avisos, limite `pi.contexto_efetivo` (150k), restaura modelo |
+| Extensão pi (`kf-context.ts`) | OK — mede contexto, handoff a `pi.handoff` (200k), sem avisos, limite `pi.contexto_efetivo` (262k), restaura modelo |
 | Testes de paridade | `cargo test -p kf-vault handoff` e `cargo test -p kf-modelos` PASS |
 
 ## What does not work
@@ -36,7 +36,7 @@
 `.claude/modelos.json`, `pi` section:
 
 ```json
-"pi": { "provider": "kz-basalt", "papeis": { "michi-exec": "kz-Qwen4-35B-A3B-vision-150k" }, "contexto_efetivo": 150000, "handoff": 100000 }
+"pi": { "provider": "kz-basalt", "papeis": { "michi-exec": "kz-Qwen4-35B-A3B-vision-tensor-int8-262k" }, "contexto_efetivo": 262144, "handoff": 200000 }
 ```
 
 `KF_PI_PROVIDER` and `KF_PI_MODEL` override the profile. Without a profile, `kf handoff --agent pi` fails with "perfil do pi em falta" (it never falls back to pi's default model). `modelos.pi_cmd(data)` returns `["pi","--provider",p,"--model",m]`.
@@ -46,7 +46,7 @@
 ## Install the extension
 
 ```sh
-pi -e <project>/pi/extensions/kf-context.ts -e <project>/pi/extensions/kf-hooks.ts --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-150k
+pi -e <project>/pi/extensions/kf-context.ts -e <project>/pi/extensions/kf-hooks.ts --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-tensor-int8-262k
 ```
 
 `kf init` installs it in the project's `pi/extensions/`. The extension shells out to `kf context-guard` on `PATH` (override the binary with `KF_BIN`), so any copy works: `pi -e <file>` or a copy into `~/.pi/agent/extensions/` (the install is a copy, not a symlink).
@@ -60,7 +60,7 @@ npm test
 cargo test -p kf-core -p kf-sp -p kf-modelos -p kf-orq  # no workspace rust/
 ```
 
-Manual proof (herdr): `pi --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-150k`, `ctrl+p` to another model, run `kf handoff --launch <f> --agent pi`; the chosen model stays, the prompt is consumed and the file deleted.
+Manual proof (herdr): `pi --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-tensor-int8-262k`, `ctrl+p` to another model, run `kf handoff --launch <f> --agent pi`; the chosen model stays, the prompt is consumed and the file deleted.
 
 ## sp-loop tick on both harnesses
 
