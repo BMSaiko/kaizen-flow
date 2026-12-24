@@ -131,7 +131,7 @@ pub fn record_tier(path: &std::path::Path, tier: &str) -> Result<String, String>
 }
 
 fn erro(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("usage: sp-escalao.py [-h] --project PROJECT --slug SLUG [--priority PRIORITY] --ficheiros FICHEIROS [--risco {{baixo,medio,alto}}] --horas HORAS [--escalao {{pequena,media,grande}}]\nsp-escalao.py: error: {msg}\n"), 2)
+    (String::new(), format!("usage: kf sp-escalao [-h] --project PROJECT --slug SLUG [--priority PRIORITY] --ficheiros FICHEIROS [--risco {{baixo,medio,alto}}] --horas HORAS [--escalao {{pequena,media,grande}}]\nkf sp-escalao: error: {msg}\n"), 2)
 }
 
 fn escolha(valor: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> {
@@ -191,7 +191,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(a) => a,
         Err(e) if e == AJUDA => {
             return (
-                "usage: sp-escalao.py [-h] --project PROJECT --slug SLUG ...\n".to_string(),
+                "usage: kf sp-escalao [-h] --project PROJECT --slug SLUG ...\n".to_string(),
                 String::new(),
                 0,
             )

@@ -55,7 +55,7 @@ fn state_dir(args: &[String]) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(".kaizen/estado"))
 }
 
-const USAGE: &str =
+pub const USAGE: &str =
     "usage: kf 1000x <status|step <speed|prune|prop|prove>> [--json] [--state-dir DIR]\n";
 
 pub fn run(args: &[String]) -> (String, String, i32) {

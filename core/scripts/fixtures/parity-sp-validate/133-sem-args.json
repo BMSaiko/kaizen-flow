@@ -4,7 +4,7 @@
  "expect": {
   "rc": 2,
   "stdout": "",
-  "stderr": "usage: sp-validate.py [-h] paths [paths ...]\nsp-validate.py: error: the following arguments are required: paths\n"
+  "stderr": "usage: kf sp-validate [-h] paths [paths ...]\nkf sp-validate: error: the following arguments are required: paths\n"
  },
  "compare_stderr": true,
  "env": {

@@ -341,7 +341,7 @@ pub fn estado(
     out.join("\n")
 }
 
-const USAGE: &str = "usage: kf sp-estado [-h] [--project PROJECT] [--msg MSG] [--fila FILA] [--root ROOT] [--listar] [--json] [--todas] [--migrar] [--antigo ANTIGO] [sp] [estado]\n";
+pub const USAGE: &str = "usage: kf sp-estado [-h] [--project PROJECT] [--msg MSG] [--fila FILA] [--root ROOT] [--listar] [--json] [--todas] [--migrar] [--antigo ANTIGO] [sp] [estado]\n";
 
 fn one_line(text: &str) -> String {
     let cleaned: String = text

@@ -9,7 +9,7 @@ pub use runner::{evaluate_junit, run_tests};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: kaizen catalog [-h] [--check] [--json] [--no-run] [--file FILE] [--root ROOT] [{report,render}]\n";
+pub const USAGE: &str = "usage: kf catalog [-h] [--check] [--json] [--no-run] [--file FILE] [--root ROOT] [{report,render}]\n";
 
 struct Args {
     action: String,
@@ -51,7 +51,7 @@ fn parse(args: &[String]) -> Result<Args, (String, i32)> {
                             Some(v) => v.clone(),
                             None => {
                                 return Err((
-                                    format!("{USAGE}kaizen catalog: error: argument {flag}: expected one argument\n"),
+                                    format!("{USAGE}kf catalog: error: argument {flag}: expected one argument\n"),
                                     2,
                                 ))
                             }
@@ -70,7 +70,7 @@ fn parse(args: &[String]) -> Result<Args, (String, i32)> {
             }
             _ => {
                 return Err((
-                    format!("{USAGE}kaizen catalog: error: unrecognized arguments: {arg}\n"),
+                    format!("{USAGE}kf catalog: error: unrecognized arguments: {arg}\n"),
                     2,
                 ))
             }
@@ -118,7 +118,7 @@ fn check(cat: &Value, file: &Path, root: &Path) -> (String, i32) {
             if read_md(&path).as_deref() != Some(expected.as_str()) {
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
                 probs.push(format!(
-                    "{name}: desatualizado face ao catálogo (correr: kaizen catalog render)"
+                    "{name}: desatualizado face ao catálogo (correr: kf catalog render)"
                 ));
             }
         }
@@ -192,7 +192,9 @@ fn report(cat: &Value, root: &Path, as_json: bool, no_run: bool) -> (String, i32
     }
     let mut out = String::new();
     if no_run {
-        out.push_str("report --no-run: testes ligados contados sem correr (cobertura real: kaizen catalog)\n");
+        out.push_str(
+            "report --no-run: testes ligados contados sem correr (cobertura real: kf catalog)\n",
+        );
     }
     for key in ["ec", "uc"] {
         let d = &measured[key];

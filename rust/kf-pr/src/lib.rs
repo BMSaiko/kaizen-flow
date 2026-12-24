@@ -11,7 +11,7 @@ use std::process::Command;
 /// Template de `core/skills/pr-fase/PR_TEMPLATE.md` (o `.py` procura-o junto do script; aqui vai embutido).
 const TEMPLATE: &str = include_str!("../../../core/skills/pr-fase/PR_TEMPLATE.md");
 
-const USO: &str = "usage: pr_corpo.py [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
+pub const USO: &str = "usage: kf pr-corpo [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
 
 fn prefixo_ci(s: &str, p: &str) -> Option<usize> {
     let mut it = s.char_indices();
@@ -433,7 +433,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let a = match parse(args, &opts, &["sp"], 1, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USO.to_string(), String::new(), 0),
-        Err(e) => return (String::new(), format!("{USO}pr_corpo.py: error: {e}\n"), 2),
+        Err(e) => return (String::new(), format!("{USO}kf pr-corpo: error: {e}\n"), 2),
     };
     let erro = |e: String| (String::new(), format!("ERRO: {e}\n"), 1);
     let sp = match ler(a.posicionais.first().map_or("", String::as_str)) {

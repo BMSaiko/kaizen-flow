@@ -3,7 +3,7 @@ use std::process::Command;
 
 const ESTADOS: &[&str] = &["TODO", "Doing", "Done"];
 
-const USAGE: &str =
+pub const USAGE: &str =
     "uso: kf sp-migrate <projeto> [--root <vault>] [--apply] [--revert] [--sem-stubs]\n";
 
 pub(crate) fn project_dir(vault: &Path, project: &str) -> PathBuf {

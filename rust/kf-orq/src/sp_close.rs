@@ -11,7 +11,7 @@ use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases MOTIVO] [--auto-evidencia] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
+pub const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases MOTIVO] [--auto-evidencia] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
@@ -632,7 +632,7 @@ fn verify(
                     lines.push(format!("PROVAS: {}", folder.join("provas.json").display()));
                 } else {
                     lines.extend(probs.iter().map(|p| format!("PACOTE: {p}")));
-                    lines.push(format!("{}: pacote de provas inválido (anexar com sp-provas.py --imagem, ou --sem-prova \"motivo\")", sp.slug));
+                    lines.push(format!("{}: pacote de provas inválido (anexar com kf sp-provas --imagem, ou --sem-prova \"motivo\")", sp.slug));
                     return Err((1, lines));
                 }
             }
@@ -1059,7 +1059,13 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         .map(str::to_string)
         .or_else(|| a.posicionais.first().cloned())
     else {
-        return Err((String::new(), format!("{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver scripts/sp-list.py\n"), 2));
+        return Err((
+            String::new(),
+            format!(
+                "{USAGE}kf sp-fechar: error: falta o slug (posicional ou --slug); ver kf sp-list\n"
+            ),
+            2,
+        ));
     };
     if a.get("sem-fases")
         .is_some_and(|m| m.trim().is_empty() || m.starts_with("--"))

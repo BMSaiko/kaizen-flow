@@ -20,7 +20,7 @@ const RELATORIOS: [&str; 3] = [
     "coverage/python.xml",
 ];
 const PROG: &str = "kf sp-cobertura-diff";
-const USAGE: &str = "usage: kf sp-cobertura-diff [-h] [--repo REPO] [--base BASE] [--cobertura COBERTURA [COBERTURA ...]] [--limiar LIMIAR]";
+pub const USAGE: &str = "usage: kf sp-cobertura-diff [-h] [--repo REPO] [--base BASE] [--cobertura COBERTURA [COBERTURA ...]] [--limiar LIMIAR]";
 
 type Linhas = HashMap<usize, i64>;
 type Dados = Vec<(String, Linhas)>;

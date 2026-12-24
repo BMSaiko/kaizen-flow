@@ -191,7 +191,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
     })
 }
 
-pub const USAGE: &str = "usage: kf wait <file|gone|pid|pr|cmd> <target> [--timeout S] [--interval S] [--repo R]\n  file <path>       until the path exists\n  gone <path>       until the path no longer exists\n  pid <pid>         until the process exits\n  pr <number>       until all PR checks finish (rc 1 if any fails, rc 124 with pending count on timeout)\n  cmd -- <argv...>  until the command exits 0\nrc: 0 met, 1 failed, 2 usage, 124 timeout";
+pub const USAGE: &str = "usage: kf wait <file|gone|pid|pr|cmd> <target> [--timeout S] [--interval S] [--repo OWNER/REPO]\n  file <path>       until the path exists\n  gone <path>       until the path no longer exists\n  pid <pid>         until the process exits\n  pr <number>       until all PR checks finish (rc 1 if any fails, rc 124 with pending count on timeout)\n  cmd -- <argv...>  until the command exits 0\nrc: 0 met, 1 failed, 2 usage, 124 timeout";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = match parse(args) {

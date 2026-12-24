@@ -15,7 +15,7 @@ const GIT_STATES: [(&str, &str); 5] = [
     ("CHERRY_PICK_HEAD", "cherry-pick"),
     ("REVERT_HEAD", "revert"),
 ];
-const USAGE: &str = "usage: kf sp-preflight [-h] [--repo REPO] [--ramo RAMO] [--sem-orfao] [--fix] [--json] [slug]\n";
+pub const USAGE: &str = "usage: kf sp-preflight [-h] [--repo REPO] [--ramo RAMO] [--sem-orfao] [--fix] [--json] [slug]\n";
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Problem {
@@ -467,7 +467,7 @@ pub(crate) fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
                 message: format!("slug inválido «{slug}»"),
                 ec: "EC-046".into(),
                 why: "o slug é o nome do SP, sem `/`, `\\`, `:` nem espaços".into(),
-                next: "`kaizen preflight <slug>` com o slug do SP (`sp-list.py`)".into(),
+                next: "`kaizen preflight <slug>` com o slug do SP (`kf sp-list`)".into(),
             });
         }
     }

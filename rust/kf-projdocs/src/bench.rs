@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
-const USAGE_BENCH: &str = "usage: kf docs-bench run TRANSCRIPT --arm A|B --task ID [--repo R] [--gates-first yes|no] [--sp-warnings N] [--criteria N] [--drift N] [--cost USD] [--out FILE]\n       kf docs-bench compare DIR [--json] [--check]\n";
+pub const USAGE_BENCH: &str = "usage: kf docs-bench run TRANSCRIPT --arm A|B --task ID [--repo R] [--gates-first yes|no] [--sp-warnings N] [--criteria N] [--drift N] [--cost USD] [--out FILE]\n       kf docs-bench compare DIR [--json] [--check]\n";
 const READ_TOOLS: [&str; 3] = ["Read", "Grep", "Glob"];
 const EDIT_TOOLS: [&str; 3] = ["Edit", "Write", "NotebookEdit"];
 const REDUCTION_GOAL: f64 = 3.0;

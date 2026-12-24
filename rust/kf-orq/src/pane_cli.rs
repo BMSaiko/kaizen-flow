@@ -3,7 +3,7 @@ use crate::term_ls;
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 
-const USAGE: &str = "usage: kf pane [--repo PATH] <current|backend|missing|open|list|titles|close|send|title|screen|state|focus> [args]\n  open --cwd DIR [--project NAME] -- CMD...\n  close|screen|state|focus ID\n  send|title ID TEXT\n";
+pub const USAGE: &str = "usage: kf pane [--repo PATH] <current|backend|missing|open|list|titles|close|send|title|screen|state|focus> [args]\n  open --cwd DIR [--project NAME] -- CMD...\n  close|screen|state|focus ID\n  send|title ID TEXT\n";
 
 struct Parsed {
     repo: PathBuf,

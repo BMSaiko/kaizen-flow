@@ -2,7 +2,7 @@ use crate::sp_close::{gh_pr_json, ship_blocker};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-const USAGE: &str = "usage: kf ship-proof [--root DIR]\nfails when a Done SP of a code repo has no merged PR in its Report\n";
+pub const USAGE: &str = "usage: kf ship-proof [--root DIR]\nfails when a Done SP of a code repo has no merged PR in its Report\n";
 
 const WORKERS: usize = 8;
 
