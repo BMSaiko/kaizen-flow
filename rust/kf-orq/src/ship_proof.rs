@@ -132,6 +132,30 @@ mod tests {
     }
 
     #[test]
+    fn report_keeps_the_project_and_slug_order_whatever_the_reply_times() {
+        let d = tempfile::tempdir().unwrap();
+        let mut expected = Vec::new();
+        for project in ["foodlister", "kaizen-flow"] {
+            for i in 0..12 {
+                let slug = format!("s{i:02}");
+                let url = format!("https://github.com/o/{project}/pull/{}", i + 1);
+                sp(d.path(), project, &slug, &format!("## Report\n{url}\n"));
+                expected.push(format!("{project}/{slug}"));
+            }
+        }
+        let view = |url: &str| {
+            let n: u64 = url.rsplit('/').next().unwrap().parse().unwrap();
+            std::thread::sleep(std::time::Duration::from_millis((13 - n) * 3));
+            Ok(r#"{"state":"OPEN","mergedAt":null}"#.to_string())
+        };
+        let found: Vec<String> = scan(d.path(), &view)
+            .iter()
+            .map(|line| line.split(':').next().unwrap().to_string())
+            .collect();
+        assert_eq!(found, expected);
+    }
+
+    #[test]
     fn missing_root_is_ok() {
         assert!(scan(Path::new("/nonexistent-ship-proof"), &|_| Err("x".into())).is_empty());
     }
