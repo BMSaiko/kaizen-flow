@@ -77,7 +77,10 @@ impl World {
     fn new(with_repo: bool) -> World {
         let base = tempfile::tempdir().unwrap();
         let root = base.path().canonicalize().unwrap();
-        fs::create_dir_all(root.join("home")).unwrap();
+        write(
+            &root.join("home/.gitconfig"),
+            "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n",
+        );
         program(&root.join("bin/claude"), CLAUDE);
         program(&root.join("bin/gh"), GH);
         std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_kf"), root.join("bin/kf")).unwrap();
@@ -135,11 +138,6 @@ impl World {
             .env("SB_CODE_ROOT", root.join("code"))
             .env("SB_LOOPS_DIR", root.join("loops"))
             .env("SP_FILA_ROOT", root.join("queue"))
-            .env("GIT_CONFIG_COUNT", "2")
-            .env("GIT_CONFIG_KEY_0", "maintenance.auto")
-            .env("GIT_CONFIG_VALUE_0", "false")
-            .env("GIT_CONFIG_KEY_1", "gc.auto")
-            .env("GIT_CONFIG_VALUE_1", "0")
             .env("GIT_AUTHOR_NAME", "t")
             .env("GIT_AUTHOR_EMAIL", "t@t")
             .env("GIT_COMMITTER_NAME", "t")
