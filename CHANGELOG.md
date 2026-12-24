@@ -14,6 +14,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
 
 ### Changed
+- `kf sp-revisor` without `--base` reviews against the main branch of the repo in `--cwd` instead of always `master`; with no main branch it exits 2 and asks for `--base`.
 - `kf gate --full` compares with the local base branch in a repo without an `origin` remote, instead of failing on the fetch.
 - The `michi` skill only tells the agent to run `kf next`; the phases and rules moved to `references/michi-ciclo.md`.
 - `kf sp-preflight` suggests new worktrees in the shared `code-wt` folder instead of next to the checkout.
