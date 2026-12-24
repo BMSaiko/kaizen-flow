@@ -34,7 +34,9 @@ fn level_model_at(path: &Path, level: &str) -> Res<String> {
     {
         return err(format!("nível desconhecido '{level}'"));
     }
-    Ok(model)
+    Ok(kf_modelos::load(path)
+        .map(|d| kf_modelos::session_alias(&d, &model).to_string())
+        .unwrap_or(model))
 }
 
 pub(crate) fn resume_commands(harness: &str, sp: &str, level: Option<&str>) -> Res<Vec<String>> {
@@ -625,7 +627,7 @@ mod tests {
         let c = resume_commands_at(&fixture, "claude", "sp.md", Some("default")).unwrap();
         assert_eq!(c.len(), 3);
         assert_eq!(c[0], "/new ");
-        assert!(c[1].starts_with("/model "));
+        assert_eq!(c[1], "/model sonnet");
         assert_eq!(c[2], "/michi sp.md");
         assert!(
             resume_commands_at(&fixture, "claude", "sp.md", Some("inexistente"))

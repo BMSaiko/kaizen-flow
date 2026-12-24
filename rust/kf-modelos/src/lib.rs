@@ -174,22 +174,32 @@ pub fn cli_args(data: &Value, nome: &str) -> Res<Vec<String>> {
 }
 
 /// Alias -> ID; ID desconhecido devolve-se igual, com aviso se não parecer um ID.
-/// Limite de contexto real do pi (`pi.contexto_efetivo`); `None` se ausente.
+/// Limite de contexto dos modelos locais (`local_limits.context`, ou o antigo `pi.contexto_efetivo`); `None` se ausente.
 pub fn contexto_efetivo(data: &Value) -> Res<Option<i64>> {
-    let Some(v) = data
-        .get("pi")
-        .and_then(Value::as_object)
-        .and_then(|pi| pi.get("contexto_efetivo"))
-    else {
+    let (section, key) = match data.get("local_limits").filter(|l| l.is_object()) {
+        Some(_) => ("local_limits", "context"),
+        None => ("pi", "contexto_efetivo"),
+    };
+    let Some(v) = data.get(section).and_then(|s| s.get(key)) else {
         return Ok(None);
     };
     match v.as_i64() {
-        Some(n) if n > 0 && !v.is_boolean() => Ok(Some(n)),
+        Some(n) if n > 0 => Ok(Some(n)),
         _ => Err(format!(
-            "pi.contexto_efetivo tem de ser um inteiro > 0 (tokens), não {}",
+            "{section}.{key} tem de ser um inteiro > 0 (tokens), não {}",
             py_repr(v)
         )),
     }
+}
+
+const CLAUDE_ALIASES: [&str; 4] = ["opus", "sonnet", "haiku", "fable"];
+
+/// Alias do Claude Code para um ID (`opus`), para a sessão local o poder trocar; sem alias, o próprio ID.
+pub fn session_alias<'a>(data: &'a Value, model: &'a str) -> &'a str {
+    CLAUDE_ALIASES
+        .into_iter()
+        .find(|a| data["aliases"][*a].as_str() == Some(model))
+        .unwrap_or(model)
 }
 
 fn py_repr(v: &Value) -> String {
@@ -517,7 +527,9 @@ pub fn sync(path: &Path, check: bool) -> Res<Vec<String>> {
         {
             let f = target_path(&root, rel);
             let raw = std::fs::read(&f).map_err(|_| format!("alvo não encontrado: {rel}"))?;
-            let novo = render(&raw, p).map_err(|e| format!("{rel}: {e}"))?;
+            let mut target = p.clone();
+            target["model"] = json!(session_alias(&data, p["model"].as_str().unwrap_or("")));
+            let novo = render(&raw, &target).map_err(|e| format!("{rel}: {e}"))?;
             if novo != raw {
                 diff.push(rel.to_string());
                 if !check {
@@ -1806,6 +1818,30 @@ mod tests {
         assert!(sync(&cfg, true)
             .unwrap_err()
             .starts_with("alvo não encontrado"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn sync_writes_the_session_alias_and_local_limits_win() {
+        let root = tmp("sync-alias");
+        std::fs::create_dir_all(root.join(".claude")).unwrap();
+        std::fs::write(root.join(".claude/a.md"), "---\nmodel: old\n---\n").unwrap();
+        let cfg = root.join(".claude/modelos.json");
+        std::fs::write(
+            &cfg,
+            r#"{"papeis":{"a":{"model":"claude-opus-5-6"}},"alvos":{"a":[".claude/a.md"]},
+                "aliases":{"mine":"claude-opus-5-6","opus":"claude-opus-5-6"},
+                "local_limits":{"context":262144},"pi":{"contexto_efetivo":1}}"#,
+        )
+        .unwrap();
+        sync(&cfg, false).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(root.join(".claude/a.md")).unwrap(),
+            "---\nmodel: opus\n---\n"
+        );
+        let data = load(&cfg).unwrap();
+        assert_eq!(session_alias(&data, "other"), "other");
+        assert_eq!(contexto_efetivo(&data).unwrap(), Some(262144));
         let _ = std::fs::remove_dir_all(&root);
     }
 
