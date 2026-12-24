@@ -53,16 +53,22 @@ fn clean(text: &str) -> String {
         .replace("${HOME}", "~")
 }
 
+fn dotfile_matches(part: &str, prefix: &str) -> bool {
+    part.strip_prefix(prefix).is_some_and(|rest| {
+        rest.starts_with("rc") || !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_')
+    })
+}
+
 fn marker_matches(marker: &str, token: &str) -> bool {
     match marker.strip_prefix('^') {
-        Some(prefix) => token.split('/').any(|part| part.starts_with(prefix)),
+        Some(prefix) => token.split('/').any(|part| dotfile_matches(part, prefix)),
         None => token.contains(marker),
     }
 }
 
 fn path_hit(text: &str) -> Option<String> {
     let r = rules();
-    let cleaned = clean(text);
+    let cleaned = clean(text).replace(".env(", "(");
     let candidates: Vec<&str> = cleaned
         .split(|c: char| {
             c.is_whitespace() || matches!(c, ';' | '|' | '&' | '(' | ')' | '<' | '>' | '=' | '@')
@@ -100,14 +106,68 @@ fn segments(command: &str) -> Vec<Vec<String>> {
 
 fn env_dump_hit(command: &str) -> bool {
     let r = rules();
-    segments(&clean(command)).iter().any(|seg| {
-        let program = base_name(&seg[0]);
-        if r.env_dump.always.iter().any(|p| p == program) {
-            return true;
-        }
-        r.env_dump.bare.iter().any(|p| p == program)
-            && seg[1..].iter().all(|a| a.starts_with('-') || a == "-p")
+    segments(&clean(&super::literals::blank(command)))
+        .iter()
+        .any(|seg| {
+            let program = base_name(&seg[0]);
+            if r.env_dump.always.iter().any(|p| p == program) {
+                return true;
+            }
+            if program == "set" {
+                return seg.len() == 1;
+            }
+            r.env_dump.bare.iter().any(|p| p == program)
+                && seg[1..].iter().all(|a| a.starts_with('-') || a == "-p")
+        })
+}
+
+const PATH_PRODUCERS: [&str; 13] = [
+    "find", "fd", "ls", "git", "kf", "pwd", "date", "mktemp", "realpath", "command", "which",
+    "basename", "dirname",
+];
+
+fn starts_word(before: &str) -> bool {
+    before.is_empty() || before.ends_with([' ', '"', '\'', '/', '=', '<', '>'])
+}
+
+fn ends_word(after: &str) -> bool {
+    after.is_empty() || after.starts_with([' ', '"', '\'', '/', '.', ')', '<', '>'])
+}
+
+fn plain_variable(rest: &str) -> bool {
+    rest.split_once('}').is_some_and(|(name, after)| {
+        let base = name.split(['#', '%']).next().unwrap_or_default();
+        base.chars().all(|c| c.is_alphanumeric() || c == '_') && ends_word(after)
     })
+}
+
+fn path_substitution(rest: &str) -> bool {
+    let program = rest.split([' ', ')']).next().unwrap_or_default();
+    if !PATH_PRODUCERS.contains(&program) {
+        return false;
+    }
+    let mut depth = 1;
+    for (at, c) in rest.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return ends_word(&rest[at + 1..]);
+        }
+    }
+    true
+}
+
+fn synthesizes_name(args: &str) -> bool {
+    args.contains('`')
+        || args
+            .match_indices("${")
+            .any(|(at, _)| !(starts_word(&args[..at]) && plain_variable(&args[at + 2..])))
+        || args
+            .match_indices("$(")
+            .any(|(at, _)| !(starts_word(&args[..at]) && path_substitution(&args[at + 2..])))
 }
 
 fn indirect_read(command: &str) -> bool {
@@ -115,10 +175,7 @@ fn indirect_read(command: &str) -> bool {
     let text = super::literals::blank(command);
     segments(&text).iter().any(|seg| {
         let program = base_name(&seg[0]);
-        r.readers.programs.iter().any(|p| p == program)
-            && seg[1..]
-                .iter()
-                .any(|a| a.contains("$(") || a.contains('`') || a.contains("${"))
+        r.readers.programs.iter().any(|p| p == program) && synthesizes_name(&seg[1..].join(" "))
     })
 }
 
