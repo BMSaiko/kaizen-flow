@@ -15,6 +15,6 @@ O binário decide o passo seguinte; não o deduzir de memória.
 3. Se o porquê nomear uma skill (`dr`, `dp`, `da`, `auditar`, `kf-ship`), carregá-la e fazer o trabalho **antes** do `cmd` que fecha o passo.
 4. Correr o `cmd` tal e qual e voltar a 1, até «nada a fazer».
 
-Regras: nunca fechar um passo sem prova; `merge`, `push` e PR só com a autorização do SP; mesmo `cmd` duas vezes sem progresso = parar e dizer a causa. Só há perguntas em `modo: manual` ou quando o `bloqueio` pede um humano.
+Regras: nunca fechar um passo sem prova; `merge`, `push` e PR só com a autorização do SP; mesmo `cmd` duas vezes sem progresso = parar e dizer a causa. SP com `## Progresso`: executar logo o `Próximo passo`, ler só os ficheiros de `Ler` e não explorar o repo; ler mais só quando o passo o exigir. Só há perguntas em `modo: manual` ou quando o `bloqueio` pede um humano.
 
 Sem SP (só uma ideia): skill `super-prompt`. Opções (`--auto`, `skip <fase>`), escalões, modos, provas, programas e handoff: `references/michi-ciclo.md`; ler a secção de que precisas.

@@ -8,7 +8,7 @@ version: 1.0.0
 **Uso restrito:** só as skills de loop (`otimizar` e derivadas) o invocam, quando precisam de `/new` a meio do loop (contexto cheio, aviso do `context-guard`). `sp-loop` ativo: também. Conversa livre ou SP sem loop: `/handoff`. O script recusa (rc 1) se o loop da skill não estiver ativo em `kf loop-state`.
 
 ## Passos
-1. Corpo (campos de `/handoff`: Estado, Último passo, Próximo passo, Ficheiros tocados, Gates por correr, Decisões). Gravar antes `kf loop-state set <skill> --fim <epoch> --perm ... --acao <última ação> --alvos ... --acoes ...` (mesmos valores do arranque; `--fim` o epoch já gravado).
+1. Corpo (campos de `/handoff`, máx. 15 linhas: Objetivo, Próximo passo, Ler, Factos, Em aberto). Gravar antes `kf loop-state set <skill> --fim <epoch> --perm ... --acao <última ação> --alvos ... --acoes ...` (mesmos valores do arranque; `--fim` o epoch já gravado).
 2. `kf loop-handoff --loop <skill> --slug <skill>-<alvo> --file <corpo.md>`: escreve o handoff (com `## Loops ativos`), e em ~5 s o painel recebe `/new` e `/<skill> --retoma "<ficheiro>"`. Sem painel: copia o prompt.
 3. Parar o turno (sem `ScheduleWakeup`, sem perguntas ao utilizador).
 

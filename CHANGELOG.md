@@ -19,6 +19,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - The `sp-move` and metrics tests no longer read the real transcripts, and the `kf` integration tests keep their errors out of the user error log.
 
 ### Fixed
+- `kf gate --full` no longer suggests `kf link --apply` when the skill mirror is behind: in this repo it replaced the files with symlinks.
 - The missing dp plan error now names the central plan folder too.
 - `docs/feature-map.md` no longer lists two removed test paths.
 
