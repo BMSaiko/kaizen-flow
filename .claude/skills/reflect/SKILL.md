@@ -24,7 +24,7 @@ Consolidação antes da proposta de commit: correr `kf docs-check --changed orig
 - **Quickfix**: ≤1 ficheiro, sem testes novos, aplicável em 1 `Edit`.
 - **Ambíguo** (nenhum dos anteriores, ou fronteiras duvidosas): backlog.
 
-Corte reposto: ler `## Cortes` do plano e perguntar «algum corte foi reposto?». Se sim, registar em `## Reflect` do SP `Falha de corte: <item> · reposto em <fase/ficheiro> · SP <slug>` e tratá-lo como gap (repetido ≥2 SPs = crítico).
+Corte reposto: ler `## Cortes` do SP (ou do plano) e perguntar «algum corte foi reposto?». Se sim, registar em `## Reflect` do SP `Falha de corte: <item> · reposto em <fase/ficheiro> · SP <slug>` e tratá-lo como gap (repetido ≥2 SPs = crítico).
 
 Routing (sem pergunta de fecho):
 
