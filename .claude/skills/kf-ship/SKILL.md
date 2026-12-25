@@ -1,11 +1,11 @@
 ---
 name: kf-ship
-description: "Leva o ramo ao merge: PR, ciclo `/auditar`, testes do {{userName}} intactos, CI vigiado e merge só com verde. Usar com «/kf-ship» quando o código está pronto."
+description: "Leva o ramo ao merge: PR, ciclo `/auditar`, testes do user intactos, CI vigiado e merge só com verde. Usar com «/kf-ship» quando o código está pronto."
 version: 1.1.0
 ---
 # kf-ship
 
-Chamado pela fase ship do michi. Os testes são o contrato: o {{userName}} escreve os testes, o agente faz o código passar. Orquestra skills e scripts existentes; não reimplementa nenhum.
+Chamado pela fase ship do michi. Os testes são o contrato: o user escreve os testes, o agente faz o código passar. Orquestra skills e scripts existentes; não reimplementa nenhum.
 
 ## Pré-condições
 
@@ -15,7 +15,7 @@ Chamado pela fase ship do michi. Os testes são o contrato: o {{userName}} escre
 
 ## Fluxo
 
-1. **Contrato**: `kf ship-testes-guard <base>..HEAD --repo <repo>` (base = `origin/<ramo_principal>`). rc 1 = teste apagado ou com menos asserts: repor os testes e corrigir o código, nunca o contrário; rc 3 = sem testes: parar e pedir testes ao {{userName}}.
+1. **Contrato**: `kf ship-testes-guard <base>..HEAD --repo <repo>` (base = `origin/<ramo_principal>`). rc 1 = teste apagado ou com menos asserts: repor os testes e corrigir o código, nunca o contrário; rc 3 = sem testes: parar e pedir testes ao user.
 2. **Gates locais**: done único em `michi/references/michi-gates.md` §Done. Repo com CI: correr também o conjunto do CI (`kf quality --base origin/<ramo_principal>`) e, se o diff depende do ambiente (binário `kf`, `PATH`), os testes numa cópia limpa; evita rondas de CI vermelho.
 3. **Review**: `/auditar` e o ciclo (`kf auditar ciclo`) até APROVADO (ESCALAR = parar e perguntar). Cada correção volta ao passo 1.
 4. **PR**: se o ramo já tem PR (`gh pr view --json number`), reutilizar; senão `/pr-fase` (respeita `pr:` e a template). Base = `ramo_principal` do método.
@@ -25,17 +25,17 @@ Chamado pela fase ship do michi. Os testes são o contrato: o {{userName}} escre
 | rc `pr-fechar` | Desfecho | Próximo passo |
 |---|---|---|
 | 0 | merged | repo kaizen-flow: `git pull --ff-only` no checkout principal e só depois `kf self-update --slug kaizenflow-ship`; fazer a §Limpeza |
-| 10 | pronto, sem permissão de merge | pedir merge ao {{userName}} |
+| 10 | pronto, sem permissão de merge | pedir merge ao user |
 | 11 | bloqueado (checks vermelhos, review pedida, fechado) | corrigir e repetir do passo 1 |
 | 12 | conflito | rebase sobre a base e repetir do passo 1 |
 | 3, 4 | vigia parou | relançar o passo 5 |
 
-Merge negado pelo harness (classificador do modo auto ou permissão recusada), mesmo com `merge: auto` e rc 0 esperado: tratar como rc 10, pedir o «sim» do {{userName}} e só então repetir o passo 5; nunca contornar a negação.
+Merge negado pelo harness (classificador do modo auto ou permissão recusada), mesmo com `merge: auto` e rc 0 esperado: tratar como rc 10, pedir o «sim» do user e só então repetir o passo 5; nunca contornar a negação.
 
 ## Limpeza (só depois do merge)
 
 1. `kf sb-worktree clean <slug> --repo <caminho-local>` remove a worktree e o ramo deste PR; recusa (suja ou por integrar) = reportar, nunca forçar.
-2. `kf wt-curator --repo <caminho-local>` (só leitura) e procurar `COMMIT_*.md` por executar. Não remover nada disto: listar no report e perguntar ao {{userName}}.
+2. `kf wt-curator --repo <caminho-local>` (só leitura) e procurar `COMMIT_*.md` por executar. Não remover nada disto: listar no report e perguntar ao user.
 
 ## Proibições
 

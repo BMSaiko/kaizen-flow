@@ -1,6 +1,6 @@
 ---
 name: loop-handoff
-description: "Handoff exclusivo das skills de loop (otimizar e derivadas): passa o loop a sessão nova com skill e estado. Só chamado por essas skills; nunca pelo {{userName}}."
+description: "Handoff exclusivo das skills de loop (otimizar e derivadas): passa o loop a sessão nova com skill e estado. Só chamado por essas skills; nunca pelo user."
 version: 1.0.0
 ---
 # loop-handoff

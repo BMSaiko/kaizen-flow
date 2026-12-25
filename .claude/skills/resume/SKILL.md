@@ -14,7 +14,7 @@ Retoma um SP onde parou, sem refazer fases já provadas. Script: `kf sp-resume`;
 | 1. Escolher | `kf sp-resume` (sem slug) | um só órfão: é esse; vários: lista e rc 2, escolher e repetir com o slug |
 | 2. Retomar | `kf sp-resume <slug>` | lê o journal, corre o preflight (só avisos) e continua na fase seguinte à última concluída |
 | 3. Forçar fase | `kf sp-resume <slug> --from <fase>` | recomeça nessa fase (`grill dr dp da gates auditar review docs pr report reflect commit`) |
-| 4. Recomeçar | `kf sp-resume <slug> --restart` | arquiva o estado e volta ao grill; **só com confirmação do {{userName}}** |
+| 4. Recomeçar | `kf sp-resume <slug> --restart` | arquiva o estado e volta ao grill; **só com confirmação do user** |
 
 ## Códigos de saída
 
@@ -31,5 +31,5 @@ Retoma um SP onde parou, sem refazer fases já provadas. Script: `kf sp-resume`;
 
 ## Proibições
 
-- Nunca `--restart` nem `--sim` sem o «sim» explícito do {{userName}}.
+- Nunca `--restart` nem `--sim` sem o «sim» explícito do user.
 - Nunca editar à mão o journal nem o checkpoint.
