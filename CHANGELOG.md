@@ -12,6 +12,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
 
 ### Fixed
+- `sp-close-guard` no longer tells the agent to ask before using a waiver: asking never unblocked it. It says the user has to run the command.
 - `kf pendentes` reads SPs in Doing from the central SP folder; it looked in the old vault folder and reported none.
 
 ### Changed
