@@ -503,6 +503,7 @@ dependencies = [
  "kf-orq",
  "kf-painel",
  "kf-parity",
+ "kf-perf",
  "kf-pr",
  "kf-projdocs",
  "kf-quality",
@@ -719,6 +720,16 @@ dependencies = [
  "shlex",
  "tempfile",
  "walkdir",
+]
+
+[[package]]
+name = "kf-perf"
+version = "0.5.0"
+dependencies = [
+ "kf-bottlenecks",
+ "kf-test",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

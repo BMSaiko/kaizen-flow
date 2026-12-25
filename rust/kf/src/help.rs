@@ -20,6 +20,7 @@ const fn e(
 }
 
 pub const TABLE: &[Entry] = &[
+    e("perf", "quality", "Measure kf command latency and guard against regressions", kf_perf::USAGE),
     e("sp-new", "sp", "Create a Super Prompt in the central SP folder (docs-profile fora-de-escopo applies only when --escopo is non-empty)", "kf sp-new --project P --slug S (--priority P1|P2|P3|P4 | --ficheiros N --horas H) [--modo auto|manual] [--commit|--push|--pr|--merge auto|nunca] [--gate CMD]... [--escopo T] [--fora-de-escopo T] [--decisao T]... [--depends-on SLUG...] [--ui] [--docs [REPO]] [--program S --children a,b] [--substitui SLUG] [--forcar MOTIVO] [--parent SLUG] [--passos N] [--risco baixo|medio|alto] [--michi M] [--permissoes P] [--permitir CMD]... [--restricoes T] [--prova T] [--origem T] [--perfil P] [--max-tentativas N] [--max-requests N] [--escalar E] [--parar-se A,B] [--sem-aviso-janela] [--date YYYY-MM-DD] [--root DIR]"),
     e("sp-list", "sp", "List pending Super Prompts grouped by program", "kf sp-list [--root DIR] [--repo DIR] [--project P] [--status todo|doing] [--sort priority|created|status] [--reverse] [--all] [--flat] [--tudo] [--tree] [--tree-closed SLUG] [--json]"),
     e("sp-estado", "sp", "Show state, steps and gates of one SP", kf_sp::sp_state::USAGE),

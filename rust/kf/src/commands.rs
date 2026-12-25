@@ -127,4 +127,5 @@ pub const COMMANDS: &[&str] = &[
     "deploy-commit-hook",
     "perguntar",
     "resposta",
+    "perf",
 ];
