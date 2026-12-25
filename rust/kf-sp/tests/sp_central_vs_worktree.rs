@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 struct Env {
-    _lock: std::sync::MutexGuard<'static, ()>,
+    _lock: kf_test::env_guard::EnvLock,
 }
 
 impl Env {

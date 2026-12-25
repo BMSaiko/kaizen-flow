@@ -29,7 +29,7 @@ struct Env {
     main: PathBuf,
     _tmp: tempfile::TempDir,
     _central: tempfile::TempDir,
-    _lock: std::sync::MutexGuard<'static, ()>,
+    _lock: kf_test::env_guard::EnvLock,
 }
 
 fn setup(_name: &str) -> Env {

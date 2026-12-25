@@ -2,7 +2,7 @@ use kf_sp::sp_resolve::{resolve_ref, Resolved};
 use std::path::{Path, PathBuf};
 
 struct Env {
-    _lock: std::sync::MutexGuard<'static, ()>,
+    _lock: kf_test::env_guard::EnvLock,
 }
 
 impl Env {
