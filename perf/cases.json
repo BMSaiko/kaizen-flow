@@ -8,7 +8,6 @@
   {"name": "sp-validate", "args": ["sp-validate", "{sp_file}"], "cwd": "{vault}", "usage": "sp-validate"},
   {"name": "sp-gates-parse", "args": ["sp-gates-parse", "{sp_file}"], "cwd": "{vault}", "usage": "sp-gates-parse"},
   {"name": "next", "args": ["next", "{sp}"], "cwd": "{vault}", "usage": "next"},
-  {"name": "retomar", "args": ["retomar", "--sp", "{sp_file}"], "cwd": "{vault}", "usage": "retomar"},
   {"name": "sp-tempos", "args": ["sp-tempos"], "cwd": "{vault}", "usage": "sp-tempos"},
   {"name": "sp-provas", "args": ["sp-provas", "{sp}"], "cwd": "{vault}", "usage": "sp-provas"},
   {"name": "context-budget", "args": ["context-budget"], "cwd": "{vault}", "usage": "context-budget"},
