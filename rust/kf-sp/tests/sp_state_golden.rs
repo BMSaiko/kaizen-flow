@@ -12,10 +12,7 @@ fn expected(name: &str) -> String {
     std::fs::read_to_string(dir().join(format!("{name}.txt"))).unwrap()
 }
 
-fn central() -> (
-    kf_test::env_guard::SpRootGuard,
-    std::sync::MutexGuard<'static, ()>,
-) {
+fn central() -> (kf_test::env_guard::SpRootGuard, kf_test::env_guard::EnvLock) {
     let lock = kf_test::env_guard::lock();
     let guard = kf_test::env_guard::SpRootGuard::at(&dir().join("vault"));
     (guard, lock)
