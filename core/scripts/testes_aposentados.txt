@@ -215,3 +215,5 @@ rust/kf/tests/golden_ds.rs  # kf-ds apagado
 rust/kf-sp/tests/sp_gates.rs = 103  # caso do gate de UI removido
 # question timeout removed: its consent and hook tests go with it
 rust/kf/tests/question_protocol.rs = 37
+# per-phase record removed: its two template assertions go with it
+rust/kf-vault/tests/sp_handoff_parity.rs = 2

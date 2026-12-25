@@ -104,21 +104,9 @@ Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses 
 
 `kf loop-handoff --loop <skill> --slug <slug> --file BODY` hands an automatic loop over to a fresh context; `kf michi-handoff-auto decide|go` is what michi calls to decide and start the handoff.
 
-## Dossier (optional)
-
-A michi phase can leave one entry in the `## Dossier` section of the SP, so a cold-start agent can resume from the file alone.
-
-- `kf dossier --sp FILE --fase F --draft [--passo P] [--gate G] [--dir D]` prints a draft built from journal steps, `git diff` and gates.
-- `kf dossier --sp FILE --fase F --write "<entry>"` appends the entry; it refuses incomplete or duplicate entries.
-- `kf dossier --sp FILE --fase F --check` exits 1 when the entry is missing or incomplete.
-- `kf retomar --sp FILE` prints the last phase and its next step.
-- No command requires it: `kf fase-check` and `kf sp-journal fim` ignore missing entries.
-
-Fields: Feito, Decisões, Provas, Ficheiros, Próximo passo.
-
 ## Resume contract (`kf sp-handoff`)
 
-- `--write` requires the lines `Fase:`, `Próximo passo:` and `Jobs em fundo:` in the body (plain, bold or bullet form); the draft comes from `kf dossier --draft`.
+- `--write` requires the lines `Fase:`, `Próximo passo:` and `Jobs em fundo:` in the body (plain, bold or bullet form); the draft comes from `kf sp-estado`.
 - Before writing it warns about a dirty worktree, unpushed commits and a branch different from the worktree's; `--estrito` turns the warnings into an error.
 - `--launch` leaves `ack-<slug>.pending` in the handoffs directory; the new session runs `kf sp-handoff --ack <sp>` (michi step 0), which removes it and appends the latency to `ack-stats.log`. Without an ack in 60 s the sender alerts on stderr, in `ack-alerts.log` and with `notify-send`.
 - `kf sp-estado` prints `⚠ progresso desatualizado` when changed files are missing from `Ficheiros tocados`; the pi resume prompt carries `Fase` and `Próximo passo`.
