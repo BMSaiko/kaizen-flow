@@ -108,7 +108,8 @@ fn flow_runs_both_refs_and_grades_with_hidden_tests() {
     let short = Plan { budget: 1.0, ..plan };
     assert!(!run(&short, &tasks, &fake).unwrap().1);
     let empty = tempfile::tempdir().unwrap();
-    assert!(!grade(&tasks[0], empty.path()).unwrap());
+    assert!(!grade(&tasks[0], empty.path()).unwrap().0);
+    assert!(!trials[0].note.is_empty());
 }
 
 #[test]
@@ -133,5 +134,5 @@ fn tasks_loaded_from_a_relative_repo_keep_their_hidden_tests() {
     fs::write(case.join("task.toml"), "repo = \"r\"\ncommit = \"c\"\nprompt = \"p\"\ngate = \"sh check.sh\"\n").unwrap();
     let tasks = load_tasks(relative).unwrap();
     let work = tempfile::tempdir().unwrap();
-    assert!(grade(&tasks[0], work.path()).unwrap());
+    assert!(grade(&tasks[0], work.path()).unwrap().0);
 }

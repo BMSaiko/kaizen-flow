@@ -25,6 +25,7 @@ pub struct Trial {
     pub cost: f64,
     pub seconds: f64,
     pub denials: usize,
+    pub note: String,
 }
 
 #[derive(Debug, PartialEq)]
@@ -97,7 +98,12 @@ pub fn prepare(flow: &Path, code_root: &Path, task: &Task, reference: &str) -> R
     Ok(dir)
 }
 
-pub fn grade(task: &Task, work: &Path) -> Result<bool, String> {
+fn tail(text: &str) -> String {
+    let chars: Vec<char> = text.trim().chars().collect();
+    chars[chars.len().saturating_sub(400)..].iter().collect()
+}
+
+pub fn grade(task: &Task, work: &Path) -> Result<(bool, String), String> {
     let hidden = task.dir.join("hidden");
     if hidden.is_dir() {
         let copy = format!("cp -r {}/. .", quote(&hidden.to_string_lossy()));
@@ -105,7 +111,15 @@ pub fn grade(task: &Task, work: &Path) -> Result<bool, String> {
             return Err(format!("cannot copy the hidden tests of {}", task.id));
         }
     }
-    shell(work, &task.gate)
+    let output = Command::new("bash")
+        .args(["-c", &task.gate])
+        .current_dir(work)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| e.to_string())?;
+    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+    text.push_str(&String::from_utf8_lossy(&output.stderr));
+    Ok((output.status.success(), tail(&text)))
 }
 
 pub struct Plan<'a> {
@@ -129,10 +143,17 @@ pub fn run(plan: &Plan, tasks: &[Task], model: &dyn Model) -> Result<(Vec<Trial>
                 let work = prepare(plan.flow, plan.code_root, task, reference)?;
                 let answer = model.ask(work.path(), &plan.model, &task.prompt, true)?;
                 spent += answer.cost;
+                let (passed, gate) = grade(task, work.path())?;
+                let note = if passed {
+                    String::new()
+                } else {
+                    format!("gate: {gate} | agent: {}", tail(&answer.text))
+                };
                 trials.push(Trial {
                     task: task.id.clone(),
                     arm,
-                    passed: grade(task, work.path())?,
+                    passed,
+                    note,
                     cost: answer.cost,
                     seconds: answer.seconds,
                     denials: answer.denials,

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-pub const USAGE: &str = "usage: kf eval <skill> [--modelos a,b] [--juiz m] [--dry-run] [--json] [--repo DIR]\n       kf eval --ativacao [skill] [--modelos m] [--jobs N] [--repeat N] [--dry-run] [--repo DIR]\n       kf eval run --ref A --ref B [--ruido 0.2] [--repeat N] [--orcamento USD] [--modelos m] [--dry-run] [--json]\n       kf eval guard --base REF [--repo DIR]\n";
+pub const USAGE: &str = "usage: kf eval <skill> [--modelos a,b] [--juiz m] [--dry-run] [--json] [--repo DIR]\n       kf eval --ativacao [skill] [--modelos m] [--jobs N] [--repeat N] [--dry-run] [--repo DIR]\n       kf eval run --ref A --ref B [--ruido 0.2] [--repeat N] [--orcamento USD] [--modelos m] [--tarefa a,b] [--dry-run] [--json]\n       kf eval guard --base REF [--repo DIR]\n";
 
 struct Options {
     words: Vec<String>,
@@ -23,6 +23,7 @@ struct Options {
     budget: f64,
     base: Option<String>,
     repo: PathBuf,
+    tasks: Vec<String>,
 }
 
 fn number<T: std::str::FromStr>(flag: &str, text: &str) -> Result<T, String> {
@@ -44,6 +45,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
         budget: 5.0,
         base: None,
         repo: PathBuf::from("."),
+        tasks: Vec::new(),
     };
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -59,6 +61,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
             "--ref" => o.refs.push(value()?.clone()),
             "--ruido" => o.noise = number(arg, value()?)?,
             "--orcamento" => o.budget = number(arg, value()?)?,
+            "--tarefa" => o.tasks = value()?.split(',').map(str::to_string).collect(),
             "--base" => o.base = Some(value()?.clone()),
             "--repo" => o.repo = PathBuf::from(value()?),
             word if !word.starts_with('-') => o.words.push(word.to_string()),
@@ -134,7 +137,11 @@ fn compare(o: &Options) -> Result<(String, i32), String> {
     let [a, b] = o.refs.as_slice() else {
         return Err("run needs --ref twice".into());
     };
-    let tasks = flow::load_tasks(&o.repo)?;
+    let mut tasks = flow::load_tasks(&o.repo)?;
+    tasks.retain(|t| o.tasks.is_empty() || o.tasks.contains(&t.id));
+    if tasks.is_empty() {
+        return Err("no task matches --tarefa".into());
+    }
     let repeat = o.repeat.unwrap_or(3);
     if o.dry_run {
         let out = tasks.iter().map(|t| format!("{} | {a} vs {b} | x {repeat}\n", t.id)).collect();
@@ -157,7 +164,7 @@ fn compare(o: &Options) -> Result<(String, i32), String> {
     let out = if o.json {
         let rows: Vec<_> = trials
             .iter()
-            .map(|t| serde_json::json!({"task": t.task, "ref": plan.refs[t.arm], "passed": t.passed, "cost": t.cost, "seconds": t.seconds, "denials": t.denials}))
+            .map(|t| serde_json::json!({"task": t.task, "ref": plan.refs[t.arm], "passed": t.passed, "cost": t.cost, "seconds": t.seconds, "denials": t.denials, "note": t.note}))
             .collect();
         format!("{}\n", serde_json::json!({"trials": rows, "complete": complete, "accepted": accepted}))
     } else {
