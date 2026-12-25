@@ -115,7 +115,7 @@ impl Runner for Claude {
         let mut child = Command::new(&self.binary)
             .args(["-p", prompt, "--model", &self.model])
             .args(["--setting-sources", "project", "--strict-mcp-config"])
-            .args(["--no-session-persistence", "--max-turns", "1"])
+            .args(["--no-session-persistence", "--max-turns", "4"])
             .args(["--allowedTools", "Skill"])
             .args(["--output-format", "stream-json", "--verbose"])
             .current_dir(dir)
