@@ -33,7 +33,14 @@ impl Model for Fake {
 
 fn git(dir: &Path, args: &[&str]) {
     let ok = Command::new("git")
-        .args(["-c", "user.name=a", "-c", "user.email=a@b", "-c", "commit.gpgsign=false"])
+        .args([
+            "-c",
+            "user.name=a",
+            "-c",
+            "user.email=a@b",
+            "-c",
+            "commit.gpgsign=false",
+        ])
         .args(args)
         .current_dir(dir)
         .output()
@@ -54,13 +61,18 @@ fn quality_writes_the_rubric_once_and_judges_blind() {
     skill(repo.path(), "body");
     fs::create_dir_all(repo.path().join("casos/swot")).unwrap();
     fs::write(repo.path().join("casos/swot/one.md"), "question").unwrap();
-    let fake = Fake { prompts: Mutex::new(Vec::new()) };
+    let fake = Fake {
+        prompts: Mutex::new(Vec::new()),
+    };
     let models = ["secret-model".to_string()];
     let first = quality::evaluate(repo.path(), "swot", &models, "judge", &fake).unwrap();
     quality::evaluate(repo.path(), "swot", &models, "judge", &fake).unwrap();
     let prompts = fake.prompts.lock().unwrap();
     assert_eq!(prompts.len(), 5);
-    assert!(prompts.iter().filter(|p| p.starts_with("Grade")).all(|p| !p.contains("secret-model")));
+    assert!(prompts
+        .iter()
+        .filter(|p| p.starts_with("Grade"))
+        .all(|p| !p.contains("secret-model")));
     assert!(quality::render(&first, false).contains("one | secret-model | 7 | 10"));
     assert!(quality::render(&first, true).contains("\"total\":7"));
     assert!(quality::parse_score("{\"score\": 11}").is_err());
@@ -90,7 +102,11 @@ fn flow_runs_both_refs_and_grades_with_hidden_tests() {
     let case = flow.join("casos/fluxo/t1");
     fs::create_dir_all(case.join("hidden")).unwrap();
     fs::write(case.join("hidden/check.sh"), "grep -q good done.txt").unwrap();
-    fs::write(case.join("task.toml"), "repo = \"flow\"\ncommit = \"old\"\nprompt = \"go\"\ngate = \"sh check.sh\"\n").unwrap();
+    fs::write(
+        case.join("task.toml"),
+        "repo = \"flow\"\ncommit = \"old\"\nprompt = \"go\"\ngate = \"sh check.sh\"\n",
+    )
+    .unwrap();
     let tasks = load_tasks(&flow).unwrap();
     let plan = Plan {
         flow: &flow,
@@ -100,12 +116,17 @@ fn flow_runs_both_refs_and_grades_with_hidden_tests() {
         budget: 10.0,
         model: "sonnet".into(),
     };
-    let fake = Fake { prompts: Mutex::new(Vec::new()) };
+    let fake = Fake {
+        prompts: Mutex::new(Vec::new()),
+    };
     let (trials, complete) = run(&plan, &tasks, &fake).unwrap();
     assert!(complete);
     assert_eq!(summarize(&trials, 0).passed, 0);
     assert_eq!(summarize(&trials, 1).passed, 2);
-    let short = Plan { budget: 1.0, ..plan };
+    let short = Plan {
+        budget: 1.0,
+        ..plan
+    };
     assert!(!run(&short, &tasks, &fake).unwrap().1);
     let empty = tempfile::tempdir().unwrap();
     assert!(!grade(&tasks[0], empty.path()).unwrap().0);
@@ -114,13 +135,22 @@ fn flow_runs_both_refs_and_grades_with_hidden_tests() {
 
 #[test]
 fn acceptance_needs_a_gain_beyond_noise_without_losing_success() {
-    let arm = |passed, cost, seconds| Arm { runs: 3, passed, cost, seconds, denials: 0 };
+    let arm = |passed, cost, seconds| Arm {
+        runs: 3,
+        passed,
+        cost,
+        seconds,
+        denials: 0,
+    };
     let base = arm(2, 10.0, 100.0);
     assert!(accept(&base, &arm(2, 7.0, 100.0), 0.2));
     assert!(!accept(&base, &arm(2, 9.0, 95.0), 0.2));
     assert!(!accept(&base, &arm(1, 1.0, 10.0), 0.2));
     assert!(!accept(&base, &arm(3, 5.0, 200.0), 0.2));
-    assert_eq!(violations("core/skills/a\ncasos/x\nrust/kf-eval/src/a.rs\n").len(), 2);
+    assert_eq!(
+        violations("core/skills/a\ncasos/x\nrust/kf-eval/src/a.rs\n").len(),
+        2
+    );
 }
 
 #[test]
@@ -131,7 +161,11 @@ fn tasks_loaded_from_a_relative_repo_keep_their_hidden_tests() {
     let case = relative.join("casos/fluxo/t1");
     fs::create_dir_all(case.join("hidden")).unwrap();
     fs::write(case.join("hidden/check.sh"), "true").unwrap();
-    fs::write(case.join("task.toml"), "repo = \"r\"\ncommit = \"c\"\nprompt = \"p\"\ngate = \"sh check.sh\"\n").unwrap();
+    fs::write(
+        case.join("task.toml"),
+        "repo = \"r\"\ncommit = \"c\"\nprompt = \"p\"\ngate = \"sh check.sh\"\n",
+    )
+    .unwrap();
     let tasks = load_tasks(relative).unwrap();
     let work = tempfile::tempdir().unwrap();
     assert!(grade(&tasks[0], work.path()).unwrap().0);

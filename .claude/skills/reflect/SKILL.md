@@ -1,7 +1,7 @@
 ---
 name: reflect
 version: 2.0.0
-description: "Reflect do michi, um só no fim: consolida os gaps, aplica já os críticos e quickfix e manda o resto para backlog; corre sozinho ou chamado pelo michi."
+description: "Reflect do michi, um só no fim: consolida os gaps, aplica já os críticos e quickfix e manda o resto para backlog; usar quando perguntam o que correu mal num ciclo ou o que corrigir no fluxo; corre sozinho ou chamado pelo michi."
 ---
 # reflect
 

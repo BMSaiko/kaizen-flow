@@ -75,13 +75,16 @@ fn parse(args: &[String]) -> Result<Options, String> {
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let outcome = parse(args).and_then(|o| match (o.activation, o.words.first().map(String::as_str)) {
-        (true, only) => activate(&o, only),
-        (false, Some("run")) => compare(&o),
-        (false, Some("guard")) => guard(&o),
-        (false, Some(skill)) => score(&o, skill),
-        (false, None) => Err("name a skill, --ativacao, run or guard".into()),
-    });
+    let outcome =
+        parse(args).and_then(
+            |o| match (o.activation, o.words.first().map(String::as_str)) {
+                (true, only) => activate(&o, only),
+                (false, Some("run")) => compare(&o),
+                (false, Some("guard")) => guard(&o),
+                (false, Some(skill)) => score(&o, skill),
+                (false, None) => Err("name a skill, --ativacao, run or guard".into()),
+            },
+        );
     match outcome {
         Ok((out, rc)) => (out, String::new(), rc),
         Err(message) => (String::new(), format!("kf eval: {message}\n{USAGE}"), 2),
@@ -90,7 +93,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 
 fn activate(o: &Options, only: Option<&str>) -> Result<(String, i32), String> {
     let file = o.repo.join("casos/ativacao.toml");
-    let text = std::fs::read_to_string(&file).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
+    let text = std::fs::read_to_string(&file)
+        .map_err(|e| format!("cannot read {}: {e}", file.display()))?;
     let mut cases = activation::load_cases(&text)?;
     cases.repeat = o.repeat.unwrap_or(cases.repeat);
     let model = o.models[0].clone();
@@ -99,7 +103,14 @@ fn activate(o: &Options, only: Option<&str>) -> Result<(String, i32), String> {
             .skill
             .iter()
             .filter(|s| only.is_none_or(|name| name == s.name))
-            .map(|s| format!("{} | {model} | {} phrases x {}\n", s.name, s.yes.len() + s.no.len(), cases.repeat))
+            .map(|s| {
+                format!(
+                    "{} | {model} | {} phrases x {}\n",
+                    s.name,
+                    s.yes.len() + s.no.len(),
+                    cases.repeat
+                )
+            })
             .collect();
         return Ok((out, 0));
     }
@@ -122,15 +133,19 @@ fn score(o: &Options, skill: &str) -> Result<(String, i32), String> {
             .collect();
         return Ok((out, 0));
     }
-    let cli = model::Cli { timeout: Duration::from_secs(600) };
+    let cli = model::Cli {
+        timeout: Duration::from_secs(600),
+    };
     let scores = quality::evaluate(&o.repo, skill, &o.models, &o.judge, &cli)?;
     Ok((quality::render(&scores, o.json), 0))
 }
 
 fn code_root() -> PathBuf {
-    std::env::var("SB_CODE_ROOT").map(PathBuf::from).unwrap_or_else(|_| {
-        Path::new(&std::env::var("HOME").unwrap_or_default()).join("Documents/code")
-    })
+    std::env::var("SB_CODE_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| {
+            Path::new(&std::env::var("HOME").unwrap_or_default()).join("Documents/code")
+        })
 }
 
 fn compare(o: &Options) -> Result<(String, i32), String> {
@@ -144,7 +159,10 @@ fn compare(o: &Options) -> Result<(String, i32), String> {
     }
     let repeat = o.repeat.unwrap_or(3);
     if o.dry_run {
-        let out = tasks.iter().map(|t| format!("{} | {a} vs {b} | x {repeat}\n", t.id)).collect();
+        let out = tasks
+            .iter()
+            .map(|t| format!("{} | {a} vs {b} | x {repeat}\n", t.id))
+            .collect();
         return Ok((out, 0));
     }
     let flow_root = std::fs::canonicalize(&o.repo).map_err(|e| e.to_string())?;
@@ -157,7 +175,9 @@ fn compare(o: &Options) -> Result<(String, i32), String> {
         budget: o.budget,
         model: o.models[0].clone(),
     };
-    let cli = model::Cli { timeout: Duration::from_secs(900) };
+    let cli = model::Cli {
+        timeout: Duration::from_secs(900),
+    };
     let (trials, complete) = flow::run(&plan, &tasks, &cli)?;
     let arms = [flow::summarize(&trials, 0), flow::summarize(&trials, 1)];
     let accepted = complete && flow::accept(&arms[0], &arms[1], o.noise);
@@ -166,11 +186,17 @@ fn compare(o: &Options) -> Result<(String, i32), String> {
             .iter()
             .map(|t| serde_json::json!({"task": t.task, "ref": plan.refs[t.arm], "passed": t.passed, "cost": t.cost, "seconds": t.seconds, "denials": t.denials, "note": t.note}))
             .collect();
-        format!("{}\n", serde_json::json!({"trials": rows, "complete": complete, "accepted": accepted}))
+        format!(
+            "{}\n",
+            serde_json::json!({"trials": rows, "complete": complete, "accepted": accepted})
+        )
     } else {
         let mut out = String::from("ref | success | cost USD | seconds | denials\n");
         for (name, arm) in plan.refs.iter().zip(&arms) {
-            out.push_str(&format!("{name} | {}/{} | {:.2} | {:.0} | {}\n", arm.passed, arm.runs, arm.cost, arm.seconds, arm.denials));
+            out.push_str(&format!(
+                "{name} | {}/{} | {:.2} | {:.0} | {}\n",
+                arm.passed, arm.runs, arm.cost, arm.seconds, arm.denials
+            ));
         }
         if !complete {
             out.push_str("budget reached before all trials\n");
@@ -184,7 +210,13 @@ fn compare(o: &Options) -> Result<(String, i32), String> {
 fn guard(o: &Options) -> Result<(String, i32), String> {
     let base = o.base.as_deref().ok_or("guard needs --base")?;
     let output = Command::new("git")
-        .args(["diff", "--name-only", "--no-renames", &format!("{base}...HEAD"), "--"])
+        .args([
+            "diff",
+            "--name-only",
+            "--no-renames",
+            &format!("{base}...HEAD"),
+            "--",
+        ])
         .current_dir(&o.repo)
         .output()
         .map_err(|e| e.to_string())?;
@@ -195,5 +227,11 @@ fn guard(o: &Options) -> Result<(String, i32), String> {
     if touched.is_empty() {
         return Ok(("evaluation untouched\n".into(), 0));
     }
-    Ok((format!("a candidate must not change the evaluation:\n{}\n", touched.join("\n")), 1))
+    Ok((
+        format!(
+            "a candidate must not change the evaluation:\n{}\n",
+            touched.join("\n")
+        ),
+        1,
+    ))
 }

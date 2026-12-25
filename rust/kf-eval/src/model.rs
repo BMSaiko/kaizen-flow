@@ -25,7 +25,15 @@ pub fn command_for(model: &str, prompt: &str, edits: bool) -> Vec<String> {
     if is_local(model) {
         let name = model.strip_prefix("pi:").unwrap_or(model);
         let (provider, name) = name.split_once('/').unwrap_or(("kz-basalt", name));
-        push(&["pi", "-p", "--no-session", "--provider", provider, "--model", name]);
+        push(&[
+            "pi",
+            "-p",
+            "--no-session",
+            "--provider",
+            provider,
+            "--model",
+            name,
+        ]);
         push(&["--", prompt]);
     } else {
         push(&["claude", "-p", prompt, "--model", model]);

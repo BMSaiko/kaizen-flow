@@ -16,7 +16,7 @@ Done único (release só Done com release notes na checklist): `michi/references
 | 1. Plano | `kf release plan` | versão proposta e notas do CHANGELOG; só leitura; rc 2 = nada a lançar (parar) |
 | 2. Preparar | `kf release prepare [--gate CMD]...` | ramo `agent/release-x-y-z`, bump do `package.json`, `[Unreleased]` → `[x.y.z]`, gates, push e PR |
 | 3. Merge | skill `kf-ship` (ou `kf pr-fechar <nº>`) | merge só com CI verde e o método a permitir |
-| 4. Confirmar | mostrar ao user versão, PR mergeado e notas; pedir «sim» explícito | sem «sim» parar aqui |
+| 4. Confirmar | mostrar ao {{userName}} versão, PR mergeado e notas; pedir «sim» explícito | sem «sim» parar aqui |
 | 5. Publicar | `kf release publish --confirmo` | tag anotada `vX.Y.Z` empurrada; o workflow `publish.yml` publica com provenance |
 
 ## Códigos
@@ -25,6 +25,6 @@ rc 0 ok · 1 gate vermelho (corrigir e repetir o passo 2) · 2 nada a lançar ·
 
 ## Proibições
 
-- `--confirmo` só vem do user, mesmo em modo auto; nunca o passar por iniciativa própria.
+- `--confirmo` só vem do {{userName}}, mesmo em modo auto; nunca o passar por iniciativa própria.
 - Nunca `npm publish` local, nunca reescrever nem apagar tags, nunca force push, nunca `--admin`.
 - Nunca editar à mão versão ou CHANGELOG para contornar o `plan`.

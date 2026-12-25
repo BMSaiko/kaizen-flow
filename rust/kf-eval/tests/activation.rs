@@ -45,7 +45,9 @@ no = ["use swot", "hello"]
 fn scores_yes_and_no_phrases_over_repeats() {
     let repo = repo();
     let cases = load_cases(CASES).unwrap();
-    let fake = Fake { seen: Mutex::new(Vec::new()) };
+    let fake = Fake {
+        seen: Mutex::new(Vec::new()),
+    };
     let report = evaluate(&cases, None, repo.path(), &fake, 2).unwrap();
     assert_eq!(fake.seen.lock().unwrap().len(), 12);
     let hits: Vec<usize> = report.rows.iter().map(|r| r.hits).collect();
@@ -62,15 +64,26 @@ fn unknown_skill_and_runner_errors_are_reported() {
     let repo = repo();
     let cases = load_cases(CASES).unwrap();
     assert!(evaluate(&cases, Some("nope"), repo.path(), &Broken, 1).is_err());
-    assert_eq!(evaluate(&cases, None, repo.path(), &Broken, 1).unwrap_err(), "quota");
+    assert_eq!(
+        evaluate(&cases, None, repo.path(), &Broken, 1).unwrap_err(),
+        "quota"
+    );
 }
 
 #[test]
 fn trial_dir_holds_the_skills_and_hides_its_purpose() {
     let repo = repo();
     let trial = prepare_trial(repo.path()).unwrap();
-    assert!(trial.path().join(".claude/skills/swot/references/a.md").is_file());
-    let name = trial.path().file_name().unwrap().to_string_lossy().to_lowercase();
+    assert!(trial
+        .path()
+        .join(".claude/skills/swot/references/a.md")
+        .is_file());
+    let name = trial
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .to_lowercase();
     for word in ["eval", "test", "avalia", "swot"] {
         assert!(!name.contains(word), "{name}");
     }
@@ -80,5 +93,8 @@ fn trial_dir_holds_the_skills_and_hides_its_purpose() {
 fn reads_the_skill_call_from_a_stream_line() {
     let line = r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"swot"}}]}}"#;
     assert_eq!(activated_skill(line).as_deref(), Some("swot"));
-    assert_eq!(activated_skill(r#"{"type":"assistant","message":{"content":[]}}"#), None);
+    assert_eq!(
+        activated_skill(r#"{"type":"assistant","message":{"content":[]}}"#),
+        None
+    );
 }

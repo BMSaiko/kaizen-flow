@@ -101,7 +101,13 @@ pub fn activated_skill(line: &str) -> Option<String> {
         .as_array()?
         .iter()
         .filter(|block| block.get("name").and_then(|n| n.as_str()) == Some("Skill"))
-        .find_map(|block| block.get("input")?.get("skill")?.as_str().map(str::to_string))
+        .find_map(|block| {
+            block
+                .get("input")?
+                .get("skill")?
+                .as_str()
+                .map(str::to_string)
+        })
 }
 
 pub struct Claude {
@@ -163,7 +169,11 @@ pub fn evaluate(
     jobs: usize,
 ) -> Result<Report, String> {
     let mut rows = Vec::new();
-    for skill in cases.skill.iter().filter(|s| only.is_none_or(|o| o == s.name)) {
+    for skill in cases
+        .skill
+        .iter()
+        .filter(|s| only.is_none_or(|o| o == s.name))
+    {
         let phrases = skill
             .yes
             .iter()
@@ -193,8 +203,8 @@ pub fn evaluate(
                     return;
                 }
                 let row = index / cases.repeat;
-                let outcome = prepare_trial(repo)
-                    .and_then(|dir| runner.run(dir.path(), &rows[row].phrase));
+                let outcome =
+                    prepare_trial(repo).and_then(|dir| runner.run(dir.path(), &rows[row].phrase));
                 if outcome.is_err() {
                     next.store(total, Ordering::SeqCst);
                 }

@@ -39,7 +39,8 @@ pub struct Arm {
 
 pub fn load_tasks(repo: &Path) -> Result<Vec<Task>, String> {
     let root = std::path::absolute(repo.join("casos/fluxo")).map_err(|e| e.to_string())?;
-    let entries = std::fs::read_dir(&root).map_err(|e| format!("cannot read {}: {e}", root.display()))?;
+    let entries =
+        std::fs::read_dir(&root).map_err(|e| format!("cannot read {}: {e}", root.display()))?;
     let mut dirs: Vec<PathBuf> = entries
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.join("task.toml").is_file())
@@ -51,8 +52,13 @@ pub fn load_tasks(repo: &Path) -> Result<Vec<Task>, String> {
     dirs.into_iter()
         .map(|dir| {
             let text = std::fs::read_to_string(dir.join("task.toml")).map_err(|e| e.to_string())?;
-            let mut task: Task = toml::from_str(&text).map_err(|e| format!("invalid task {}: {e}", dir.display()))?;
-            task.id = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let mut task: Task = toml::from_str(&text)
+                .map_err(|e| format!("invalid task {}: {e}", dir.display()))?;
+            task.id = dir
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
             task.dir = dir;
             Ok(task)
         })
@@ -75,8 +81,16 @@ fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
-pub fn prepare(flow: &Path, code_root: &Path, task: &Task, reference: &str) -> Result<tempfile::TempDir, String> {
-    let dir = tempfile::Builder::new().prefix("w-").tempdir().map_err(|e| e.to_string())?;
+pub fn prepare(
+    flow: &Path,
+    code_root: &Path,
+    task: &Task,
+    reference: &str,
+) -> Result<tempfile::TempDir, String> {
+    let dir = tempfile::Builder::new()
+        .prefix("w-")
+        .tempdir()
+        .map_err(|e| e.to_string())?;
     let target = quote(&dir.path().to_string_lossy());
     let export = format!(
         "set -o pipefail; git archive {} | tar -x -C {target}",
