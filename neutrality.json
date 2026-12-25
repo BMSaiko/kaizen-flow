@@ -30,7 +30,6 @@
     "rust/kf-sp/src/phases.rs": 1,
     "rust/kf-sp/src/sp_cost.rs": 3,
     "rust/kf-sp/src/sp_metrics.rs": 1,
-    "rust/kf-vault/src/cmd/ask_timeout.rs": 8,
     "rust/kf-vault/src/cmd/handoff/cli.rs": 7,
     "rust/kf-vault/src/cmd/handoff/mod.rs": 1,
     "rust/kf-vault/src/cmd/health/scripts.rs": 1,

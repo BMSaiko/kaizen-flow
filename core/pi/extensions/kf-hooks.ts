@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 
-const SKIP = /pane-state\.js|herdr-agent-state|kf-painel-hook|ask-guard|ask-timeout|ask-loop-block|kf handoff-resume|context-guard/;
+const SKIP = /pane-state\.js|herdr-agent-state|kf-painel-hook|ask-guard|ask-loop-block|kf handoff-resume|context-guard/;
 const TOOL_NAMES = { bash: "Bash", read: "Read", write: "Write", edit: "Edit", grep: "Grep", find: "Glob", ls: "Glob" };
 const MAX_STOP_ROUNDS = 3;
 const TIMEOUT_MS = 15000;

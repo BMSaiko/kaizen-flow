@@ -103,7 +103,6 @@ pub const COMMANDS: &[&str] = &[
     "amata-sessao",
     "ask-guard",
     "ask-loop-block",
-    "ask-timeout",
     "avisos-hook",
     "skill-fase-aviso",
     "slow-cmd",

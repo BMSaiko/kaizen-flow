@@ -6,9 +6,8 @@ use serde_json::{json, Value};
 
 use crate::loops;
 
-const DEFAULT_TIMEOUT_S: u64 = 60;
 const POLL: Duration = Duration::from_millis(200);
-const ASK_USAGE: &str = "uso: kf perguntar --pergunta T --opcao A --opcao B [--recomendada A] [--default A --timeout S] [--multipla] [--auto] [--esperar]";
+const ASK_USAGE: &str = "uso: kf perguntar --pergunta T --opcao A --opcao B [--recomendada A] [--default A] [--multipla] [--auto] [--esperar]";
 const ANSWER_USAGE: &str = "uso: kf resposta <valor> [--id ID] | --ler [--id ID] | --listar";
 
 #[derive(Default)]
@@ -17,7 +16,6 @@ struct Request {
     options: Vec<String>,
     recommended: Option<String>,
     default: Option<String>,
-    timeout: Option<u64>,
     multiple: bool,
     auto: bool,
     wait: bool,
@@ -49,20 +47,13 @@ fn parse_request(args: &[String]) -> Result<Request, String> {
             "--multipla" => request.multiple = true,
             "--auto" => request.auto = true,
             "--esperar" => request.wait = true,
-            "--pergunta" | "--opcao" | "--recomendada" | "--default" | "--timeout" => {
+            "--pergunta" | "--opcao" | "--recomendada" | "--default" => {
                 let value = rest.next().ok_or(format!("{flag} sem valor"))?.clone();
                 match flag.as_str() {
                     "--pergunta" => request.question = value,
                     "--opcao" => request.options.push(value),
                     "--recomendada" => request.recommended = Some(value),
-                    "--default" => request.default = Some(value),
-                    _ => {
-                        request.timeout = Some(
-                            value
-                                .parse()
-                                .map_err(|_| format!("--timeout inválido: {value}"))?,
-                        )
-                    }
+                    _ => request.default = Some(value),
                 }
             }
             other => return Err(format!("argumento desconhecido: {other}")),
@@ -84,9 +75,6 @@ fn validate(request: &Request) -> Result<(), String> {
             return Err(format!("\"{chosen}\" não é uma das opções"));
         }
     }
-    if request.timeout.is_some() && (request.default.is_none() || request.multiple) {
-        return Err("--timeout exige --default e não se aplica a --multipla".into());
-    }
     Ok(())
 }
 
@@ -101,20 +89,6 @@ fn ordered_options(request: &Request) -> Vec<String> {
         options.insert(0, first);
     }
     options
-}
-
-fn deadline_seconds(request: &Request) -> Option<u64> {
-    request.default.as_ref()?;
-    if request.multiple {
-        return None;
-    }
-    let env = std::env::var("ASK_TIMEOUT_S")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok());
-    if env == Some(0) {
-        return None;
-    }
-    Some(request.timeout.or(env).unwrap_or(DEFAULT_TIMEOUT_S))
 }
 
 fn inside_loop() -> bool {
@@ -159,18 +133,6 @@ fn record_answer(record: &mut Value, answer: &str, source: &str) {
     record["source"] = json!(source);
 }
 
-fn expire(dir: &Path, record: &mut Value) -> std::io::Result<()> {
-    let expired = record["deadline_ms"]
-        .as_u64()
-        .is_some_and(|d| now_ms() >= d);
-    if expired && !answered(record) {
-        let default = record["default"].as_str().unwrap_or_default().to_string();
-        record_answer(record, &default, "timeout");
-        save(dir, record)?;
-    }
-    Ok(())
-}
-
 fn answer_line(record: &Value) -> String {
     format!(
         "resposta: {} (origem: {})",
@@ -179,7 +141,7 @@ fn answer_line(record: &Value) -> String {
     )
 }
 
-fn print_block(id: &str, request: &Request, options: &[String], deadline: Option<u64>) {
+fn print_block(id: &str, request: &Request, options: &[String]) {
     println!("DECISÃO PENDENTE");
     println!("id: {id}");
     println!("{}", request.question);
@@ -194,9 +156,6 @@ fn print_block(id: &str, request: &Request, options: &[String], deadline: Option
     println!("  ou texto livre");
     if request.multiple {
         println!("escolha múltipla: separa os números com vírgulas");
-    }
-    if let (Some(seconds), Some(default)) = (deadline, &request.default) {
-        println!("sem resposta em {seconds} s: {default}");
     }
     println!("responder: kf resposta <número|texto> --id {id}");
     let _ = std::io::stdout().flush();
@@ -216,7 +175,6 @@ fn ask(args: &[String]) -> Result<u8, (u8, String)> {
     } else {
         None
     };
-    let deadline = deadline_seconds(&request).filter(|_| unattended.is_none());
     let mut record = json!({
         "id": id,
         "created_ms": created,
@@ -224,7 +182,6 @@ fn ask(args: &[String]) -> Result<u8, (u8, String)> {
         "options": options,
         "multiple": request.multiple,
         "default": request.default,
-        "deadline_ms": deadline.map(|s| created + s * 1000),
     });
     if let Some(source) = unattended {
         let Some(chosen) = request.default.as_ref().or(request.recommended.as_ref()) else {
@@ -240,14 +197,12 @@ fn ask(args: &[String]) -> Result<u8, (u8, String)> {
         return Ok(0);
     }
     save(&dir, &record).map_err(io)?;
-    print_block(&id, &request, &options, deadline);
+    print_block(&id, &request, &options);
     if !request.wait {
         return Ok(0);
     }
     loop {
-        let mut current =
-            load(&path_of(&dir, &id)).ok_or((1, "a pergunta desapareceu".to_string()))?;
-        expire(&dir, &mut current).map_err(io)?;
+        let current = load(&path_of(&dir, &id)).ok_or((1, "a pergunta desapareceu".to_string()))?;
         if answered(&current) {
             println!("{}", answer_line(&current));
             return Ok(0);
@@ -321,8 +276,7 @@ fn answer(args: &[String]) -> Result<u8, (u8, String)> {
     let io = |e: std::io::Error| (1, format!("estado da pergunta: {e}"));
     let dir = store_dir();
     if list {
-        for mut record in records(&dir) {
-            expire(&dir, &mut record).map_err(io)?;
+        for record in records(&dir) {
             if !answered(&record) {
                 println!(
                     "{}  {}",
@@ -337,7 +291,6 @@ fn answer(args: &[String]) -> Result<u8, (u8, String)> {
         return Err(usage());
     }
     let mut record = select(&dir, id, read)?;
-    expire(&dir, &mut record).map_err(io)?;
     if read {
         if answered(&record) {
             println!("{}", answer_line(&record));
