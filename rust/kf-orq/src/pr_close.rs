@@ -40,6 +40,7 @@ fn phase_proofs(
     perfil: &Value,
     auditoria: Option<&str>,
     review: Option<&str>,
+    review_on: bool,
 ) -> Option<&'static str> {
     let fases = lista(perfil, "fases");
     if fases.iter().any(|f| f == "auditar") {
@@ -48,7 +49,9 @@ fn phase_proofs(
             return Some("auditar: relatório em falta ou com achados");
         }
     }
-    if fases.iter().any(|f| f == "review") {
+    if fases.iter().any(|f| f == "review")
+        && (review_on || review.is_some_and(|p| Path::new(p).exists()))
+    {
         let ok = review
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|t| serde_json::from_str::<Value>(&t).ok())
@@ -156,7 +159,12 @@ pub(crate) fn fechar(
                 ef.bloquear,
             );
         }
-        if let Some(m) = phase_proofs(&perfil, o.auditoria, o.review) {
+        if let Some(m) = phase_proofs(
+            &perfil,
+            o.auditoria,
+            o.review,
+            kf_config::review_enabled(Path::new(repo)),
+        ) {
             bloq(ef, m);
             return (11, format!("{m}; sem merge"));
         }
@@ -667,18 +675,22 @@ mod tests {
         let pent = d.join("p.txt");
         let rev = d.join("r.json");
         let both = perfil(&["auditar", "review"]);
-        assert!(phase_proofs(&both, None, None)
+        assert!(phase_proofs(&both, None, None, true)
             .unwrap()
             .starts_with("auditar"));
         std::fs::write(&pent, "sem achados\n").unwrap();
         std::fs::write(&rev, r#"{"veredicto": "CORRIGIR"}"#).unwrap();
         let (p, r) = (pent.to_str(), rev.to_str());
-        assert!(phase_proofs(&both, p, r).unwrap().starts_with("review"));
+        assert!(phase_proofs(&both, p, r, true)
+            .unwrap()
+            .starts_with("review"));
         std::fs::write(&rev, r#"{"veredicto": "APROVADO"}"#).unwrap();
-        assert_eq!(phase_proofs(&both, p, r), None);
-        assert_eq!(phase_proofs(&perfil(&[]), None, None), None);
+        assert_eq!(phase_proofs(&both, p, r, true), None);
+        assert_eq!(phase_proofs(&perfil(&[]), None, None, true), None);
         std::fs::write(&pent, "com achados\n").unwrap();
-        assert!(phase_proofs(&both, p, r).unwrap().starts_with("auditar"));
+        assert!(phase_proofs(&both, p, r, true)
+            .unwrap()
+            .starts_with("auditar"));
     }
 
     #[test]
@@ -747,5 +759,30 @@ mod tests {
             assert_eq!(run(&v).2, 2, "{a:?}");
         }
         assert_eq!(run(&["abc".to_string()]).2, 64);
+    }
+
+    #[test]
+    fn review_off_needs_no_verdict_but_keeps_the_rest() {
+        let cfg = |review: bool| {
+            let mut c = dev(json!({}));
+            c["review"] = json!(review);
+            c["qualidade"] = json!({"bloqueantes": ["x"], "fases": ["review"]});
+            c
+        };
+        let run = |review, checks, gate| corre(cfg(review), pr(checks), opts(), gate, 0);
+        assert_eq!(run(true, vec![ok()], None).rc, 11);
+        assert_eq!(run(false, vec![ok()], None).rc, 0);
+        assert!(run(false, vec![ok()], Some("x")).merges.is_empty());
+        assert!(run(false, vec![bad()], None).merges.is_empty());
+        let d = kf_test::scratch("pr-fechar-rejected");
+        let verdict = d.join("r.json");
+        std::fs::write(&verdict, r#"{"veredicto": "CORRIGIR"}"#).unwrap();
+        let o = Opts {
+            review: verdict.to_str(),
+            ..opts()
+        };
+        let s = corre(cfg(false), pr(vec![ok()]), o, None, 0);
+        assert_eq!(s.rc, 11);
+        assert!(s.merges.is_empty());
     }
 }

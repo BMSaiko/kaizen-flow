@@ -1,6 +1,6 @@
 ---
 name: michi
-description: Orquestra o ciclo de um projeto ou SP em 5 fases (entender, plano, fazer, verificar, ship), com as obrigatórias definidas pelo escalão. Usar para executar um SP ou levar uma ideia até ao merge.
+description: Orquestra o ciclo de um projeto ou SP em 5 fases (entender, plano, fazer, verificar, ship), com fazer, verificar e ship obrigatórias. Usar para executar um SP ou levar uma ideia até ao merge.
 version: 3.0
 model: sonnet
 effort: low

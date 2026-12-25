@@ -10,7 +10,7 @@
  "expect": {
   "rc": 1,
   "stdout": "",
-  "stderr": "x.md: max_tentativas '0' tem de ser um inteiro ≥ 1\n"
+  "stderr": "x.md: aviso: order 1-5: abc lists no cuts: add `## Cortes` to the SP with at least one item or `- nenhum: <razão>`\nx.md: max_tentativas '0' tem de ser um inteiro ≥ 1\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8",

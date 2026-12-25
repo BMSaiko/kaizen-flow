@@ -228,7 +228,7 @@ fn cuts_fixture(modo: &str, plan_tail: Option<&str>) -> (tempfile::TempDir, temp
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("proj-cuts-2026-12-20.md"),
-        format!("---\nstatus: TODO\nslug: proj-cuts-2026-12-20\nproject: proj\nmodo: {modo}\ncreated: 2026-12-20T00:00:00Z\n---\n# x\n"),
+        format!("---\nstatus: TODO\nslug: proj-cuts-2026-12-20\nproject: proj\nmodo: {modo}\ncreated: 2026-12-20T00:00:00Z\ndate: 2030-01-01\n---\n# x\n"),
     )
     .unwrap();
     if let Some(tail) = plan_tail {
@@ -259,7 +259,7 @@ fn da_in_auto_mode_without_any_plan_is_refused_with_rc_1() {
     let (root, central) = cuts_fixture("auto", None);
     let (rc, err) = journal_da(root.path(), central.path(), "proj-cuts-2026-12-20");
     assert_eq!(rc, 1, "{err}");
-    assert!(err.contains("no dp found"), "{err}");
+    assert!(err.contains("lists no cuts"), "{err}");
 }
 
 #[test]

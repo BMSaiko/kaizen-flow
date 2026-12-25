@@ -15,12 +15,12 @@
 | `--permitir "<cmd>"` (repetível) | comandos pré-aprovados | `michi-modo-auto.md` §Autorizações do SP |
 | `--decisao "<texto>"` (repetível) | `## Decisões` | decisões do grill, uma por flag |
 | `--parent <slug>`, `--depends-on <slug> ...` | `parent:`/`depends_on:` | só em SP filho |
-| `--program <slug> --children a,b:a,c:a+b` | SP-mãe (`kind: program`) + filhos | escalão grande/médio; `b:a` = b depende de a; filho de prova/fecho depende de todos os irmãos (`prova:a+b+c`), senão a fila elege-o primeiro; modo e autorizações do destino vão à mãe e aos filhos |
+| `--program <slug> --children a,b:a,c:a+b` | SP-mãe (`kind: program`) + filhos | tamanho grande/médio; `b:a` = b depende de a; filho de prova/fecho depende de todos os irmãos (`prova:a+b+c`), senão a fila elege-o primeiro; modo e autorizações do destino vão à mãe e aos filhos |
 | `--root` | raiz alternativa | testes |
 
 `kf sp-validate` recusa os comandos irreversíveis (lista em `michi-modo-auto.md`).
 
-**Escalão:** `kf sp-escalao` propõe (pequena = 1 SP; média = pai+filhos; grande = árvore); override numa linha; critérios no playbook `kaizen-flow` §Escalões.
+**Tamanho:** `kf sp-escalao` propõe partir (pequena = 1 SP; média = pai+filhos; grande = árvore). Todo o SP leva `## Cortes` (item ou `- nenhum: <razão>`).
 
 ## Template das 8 secções (contrato)
 
