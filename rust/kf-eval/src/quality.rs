@@ -15,7 +15,7 @@ pub struct Case {
 pub struct Score {
     pub case: String,
     pub model: String,
-    pub score: u64,
+    pub score: f64,
 }
 
 pub fn load_cases(repo: &Path, skill: &str) -> Result<Vec<Case>, String> {
@@ -64,11 +64,11 @@ fn rubric(repo: &Path, skill: &str, cases: &[Case], judge: &str, model: &dyn Mod
 
 pub fn judge_prompt(rubric: &str, output: &str) -> String {
     format!(
-        "Grade the answer below with the rubric. Reply with JSON only: {{\"score\": <integer 0 to {MAX_SCORE}>, \"reason\": \"<one line>\"}}.\n\nRUBRIC\n{rubric}\n\nANSWER\n{output}"
+        "Grade the answer below with the rubric. Reply with JSON only: {{\"score\": <number 0 to {MAX_SCORE}>, \"reason\": \"<one line>\"}}.\n\nRUBRIC\n{rubric}\n\nANSWER\n{output}"
     )
 }
 
-pub fn parse_score(text: &str) -> Result<u64, String> {
+pub fn parse_score(text: &str) -> Result<f64, String> {
     let start = text.find('{');
     let end = text.rfind('}');
     let body = match (start, end) {
@@ -77,9 +77,9 @@ pub fn parse_score(text: &str) -> Result<u64, String> {
     };
     let value: Value = serde_json::from_str(body).map_err(|e| format!("invalid judge JSON: {e}"))?;
     value["score"]
-        .as_u64()
-        .filter(|s| *s <= MAX_SCORE)
-        .ok_or_else(|| "the judge score is out of range".into())
+        .as_f64()
+        .filter(|s| (0.0..=MAX_SCORE as f64).contains(s))
+        .ok_or_else(|| format!("the judge score is out of range: {body}"))
 }
 
 pub fn evaluate(
@@ -110,7 +110,7 @@ pub fn evaluate(
 }
 
 pub fn render(scores: &[Score], as_json: bool) -> String {
-    let total: u64 = scores.iter().map(|s| s.score).sum();
+    let total: f64 = scores.iter().map(|s| s.score).sum();
     let max = MAX_SCORE * scores.len() as u64;
     if as_json {
         let rows: Vec<Value> = scores

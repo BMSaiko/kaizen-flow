@@ -64,6 +64,7 @@ fn quality_writes_the_rubric_once_and_judges_blind() {
     assert!(quality::render(&first, false).contains("one | secret-model | 7 | 10"));
     assert!(quality::render(&first, true).contains("\"total\":7"));
     assert!(quality::parse_score("{\"score\": 11}").is_err());
+    assert_eq!(quality::parse_score("{\"score\": 7.5}").unwrap(), 7.5);
 }
 
 #[test]
