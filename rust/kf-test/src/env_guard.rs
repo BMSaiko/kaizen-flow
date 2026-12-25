@@ -16,6 +16,10 @@ pub fn lock() -> MutexGuard<'static, ()> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
+thread_local! {
+    static CENTRAL_ROOT_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 pub struct CwdGuard {
     prev: PathBuf,
 }
@@ -126,7 +130,12 @@ pub struct CentralRoot {
 
 impl CentralRoot {
     pub fn new(name: &str) -> Self {
+        assert!(
+            !CENTRAL_ROOT_HELD.get(),
+            "CentralRoot::new({name}): this thread already holds a CentralRoot; drop it first"
+        );
         let lock = lock();
+        CENTRAL_ROOT_HELD.set(true);
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let path = env::temp_dir().join(format!(
             "kf-central-{name}-{}-{}",
@@ -161,6 +170,7 @@ impl AsRef<Path> for CentralRoot {
 impl Drop for CentralRoot {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
+        CENTRAL_ROOT_HELD.set(false);
     }
 }
 

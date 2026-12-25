@@ -20,7 +20,13 @@
     "full": [
       "cargo fmt --manifest-path rust/Cargo.toml -- --check",
       "cargo test --manifest-path rust/Cargo.toml",
-      "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings"
+      "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings",
+      "cargo run -q --manifest-path rust/Cargo.toml -p kf -- privacy-audit .",
+      "cargo run -q --manifest-path rust/Cargo.toml -p kf -- neutralidade",
+      "cargo run -q --manifest-path rust/Cargo.toml -p kf -- 1000x prop check --registry rust/kf-1000x/corpus/prop-registry.json --root rust",
+      "cargo run -q --manifest-path rust/Cargo.toml -p kf -- 1000x prove check --registry rust/kf-1000x/corpus/invariants.json --root rust",
+      "cargo run -q --manifest-path rust/Cargo.toml -p kf -- 1000x corpus diff --spec rust/kf-1000x/corpus/kf-spec.json --baseline rust/kf-1000x/corpus/kf-baseline.json --bin rust/target/debug/kf",
+      "cargo run -q --manifest-path rust/Cargo.toml -p kf -- quality --base origin/main"
     ]
   }
 }
