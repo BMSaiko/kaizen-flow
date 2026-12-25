@@ -11,6 +11,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ### Removed
 - **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
 
+### Fixed
+- `kf pendentes` reads SPs in Doing from the central SP folder; it looked in the old vault folder and reported none.
+
 ### Changed
 - The `dp` skill plans call-site migrations in small phases that each end green and committed, and searches usages before removing an unlisted helper.
 - The full gate of this repo runs the checks that only CI ran (privacy audit, neutrality, 1000x prop, prove and corpus diff, `kf quality`), so they fail before the push.
