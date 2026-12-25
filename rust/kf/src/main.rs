@@ -6,7 +6,7 @@ mod commands;
 mod context_estimate;
 mod help;
 
-use commands::{deprecation_notice, COMMANDS};
+use commands::COMMANDS;
 
 const STDIN_IDLE_LIMIT: std::time::Duration = std::time::Duration::from_secs(3);
 
@@ -34,11 +34,6 @@ fn read_stdin_bounded() -> Vec<u8> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
-        if let Some(note) = args.first().and_then(|c| deprecation_notice(c)) {
-            eprintln!("{note}");
-        }
-    }
     if help::wants_overview(&args) {
         print!("{}", help::overview());
         return ExitCode::SUCCESS;
