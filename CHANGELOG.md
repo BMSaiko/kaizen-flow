@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Changed
+- The `dp` skill plans call-site migrations in small phases that each end green and committed, and searches usages before removing an unlisted helper.
 - The full gate of this repo runs the checks that only CI ran (privacy audit, neutrality, 1000x prop, prove and corpus diff, `kf quality`), so they fail before the push.
 - A test that creates a second `CentralRoot` while the first is alive now panics with a message instead of deadlocking.
 - `kf handoff --help` lists every mode and flag plus a body ready to copy, and a refused body shows the same template.
