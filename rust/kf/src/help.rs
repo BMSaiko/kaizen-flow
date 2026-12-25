@@ -84,6 +84,7 @@ pub const TABLE: &[Entry] = &[
     e("link", "vault", "Resolve a wiki link or list backlinks", "kf link (--check|--apply) [--core DIR] [--vault DIR | --home]"),
     e("health", "vault", "Vault health summary", "kf health [--repo DIR] [--dias N] [--detalhe | --json] | --fix [--aplicar]"),
     e("pendentes", "vault", "List pending items of the vault", "kf pendentes [--repo DIR] [--retomar | --stop]"),
+    e("closeout", "vault", "Verified end-of-session check: done, pending and decisions", "kf closeout [--repo DIR]..."),
     e("notes-hook", "hook", "Hook that updates the daily notes", "kf notes-hook --hook [--stamp PATH] [--repo DIR]"),
     e("docs-spec", "doc", "List the project docs standard by level or detect the project kind", kf_projdocs::USAGE),
     e("docs-for", "doc", "List the docs and line ranges to read for a task, SP or paths", kf_projdocs::cli::USAGE_FOR),
