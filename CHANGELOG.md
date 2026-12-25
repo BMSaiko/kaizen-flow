@@ -5,6 +5,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Added
+- `kf closeout [--repo DIR]...` checks the end of a session without changing anything: git state, open PRs and CI, SPs in Doing, worktrees, agent branches, stashes and `COMMIT_*.md` files, listed as done, pending, needs decision or not checked.
+
 ### Changed
 - The `dp` skill plans call-site migrations in small phases that each end green and committed, and searches usages before removing an unlisted helper.
 - The full gate of this repo runs the checks that only CI ran (privacy audit, neutrality, 1000x prop, prove and corpus diff, `kf quality`), so they fail before the push.

@@ -124,6 +124,7 @@ pub const COMMANDS: &[&str] = &[
     "health",
     "notes-hook",
     "pendentes",
+    "closeout",
     "estado-migrar",
     "herdr-panes-check",
     "deploy-commit-hook",
