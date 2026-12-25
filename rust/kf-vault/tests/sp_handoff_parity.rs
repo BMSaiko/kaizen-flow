@@ -15,12 +15,4 @@ fn templates_share_required_fields() {
         assert!(claude.contains(field), "claude template misses {field}");
         assert!(pi.contains(field), "pi template misses {field}");
     }
-    assert!(
-        claude.contains("kf dossier"),
-        "claude template misses dossier draft"
-    );
-    assert!(
-        pi.contains("kf dossier"),
-        "pi template misses dossier draft"
-    );
 }

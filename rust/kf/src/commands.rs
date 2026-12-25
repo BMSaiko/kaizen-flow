@@ -45,8 +45,6 @@ pub const COMMANDS: &[&str] = &[
     "sp-report",
     "sp-estado",
     "sp-journal",
-    "dossier",
-    "retomar",
     "next",
     "fase-check",
     "sp-tempos",

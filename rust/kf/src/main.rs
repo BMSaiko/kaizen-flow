@@ -346,18 +346,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("retomar") => {
-            let (out, err, rc) = kf_orq::dossier::retomar_run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("dossier") => {
-            let (out, err, rc) = kf_orq::dossier::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("sp-journal") => {
             let (out, err, rc) = kf_sp::sp_journal::run(&args[1..]);
             print!("{out}");
@@ -371,12 +359,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("fase-check") => {
-            let rest: Vec<String> = args[1..]
-                .iter()
-                .filter(|a| *a != "--sem-dossier")
-                .cloned()
-                .collect();
-            let (out, err, rc) = kf_sp::phases::run(&rest);
+            let (out, err, rc) = kf_sp::phases::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

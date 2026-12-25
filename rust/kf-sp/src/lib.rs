@@ -11,7 +11,6 @@
 
 pub mod chaining;
 pub mod cli;
-pub mod dossier;
 pub mod dr_check;
 pub mod error_log_cmd;
 pub mod frontmatter;
