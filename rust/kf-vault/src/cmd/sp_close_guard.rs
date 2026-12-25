@@ -43,7 +43,7 @@ fn waiver_beside_close(command: &str) -> Option<&str> {
 pub(crate) fn decide(command: &str) -> Option<String> {
     if let Some(w) = waiver_beside_close(command) {
         return Some(format!(
-            "sp-close-guard: {w} is a waiver only the user may grant; ask with AskUserQuestion or fill the SP"
+            "sp-close-guard: {w} is a waiver only the user may grant; fill the SP, or have the user run the command in their own shell (an agent is refused even after approval)"
         ));
     }
     let invocations: Vec<Vec<String>> = close_invocations(command)
@@ -135,6 +135,7 @@ mod tests {
     fn blocks_waivers() {
         let m = decide("cd x && kf sp-fechar demo --sem-fases").unwrap();
         assert!(m.contains("--sem-fases"), "{m}");
+        assert!(m.contains("run the command in their own shell"), "{m}");
         assert!(decide("kf sp-fechar demo --sem-prova \"x\"").is_some());
     }
 
