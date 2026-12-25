@@ -83,6 +83,13 @@ pub(crate) fn approve(
     let sp = pick(&loc.sps, slug, project)?;
     let slug = sp.slug.clone();
     let text = read(sp)?;
+    let dirs = crate::plan_cuts::plan_dirs_for(Path::new("."), &slug);
+    if let Some(gap) = crate::plan_cuts::cuts_gap(&text, &dirs, &slug) {
+        if gap.blocking {
+            return Err(gap.message);
+        }
+        eprintln!("aviso: {}", gap.message);
+    }
     let gaps = auto_gaps(&text);
     if !gaps.is_empty() {
         return Err(format!("SP em modo auto incompleto: {}", gaps.join("; ")));
@@ -263,5 +270,30 @@ mod tests {
     #[test]
     fn manual_is_untouched() {
         assert!(auto_gaps(&sp("manual", "", "")).is_empty());
+    }
+
+    fn approve_dated(slug: &str, date: &str, cuts: &str) -> Result<String, String> {
+        let root = kf_test::env_guard::CentralRoot::new(slug);
+        let folder = root.join("p").join("TODO");
+        std::fs::create_dir_all(&folder).unwrap();
+        let text = sp("manual", "", cuts)
+            .replace("slug: s\n", &format!("slug: {slug}\n"))
+            .replace("date: 2026-12-06", &format!("date: {date}"));
+        std::fs::write(folder.join(format!("{slug}.md")), text).unwrap();
+        approve(&root, slug, 1, false, "")
+    }
+
+    #[test]
+    fn new_manual_sp_without_cuts_is_refused() {
+        for cuts in ["", "## Cortes\n"] {
+            let e = approve_dated("cuts-new-refused", "2030-01-01", cuts).unwrap_err();
+            assert!(e.contains("## Cortes"), "{e}");
+        }
+    }
+
+    #[test]
+    fn cuts_listed_or_old_sp_are_approved() {
+        approve_dated("cuts-new-listed", "2030-01-01", "## Cortes\n- nenhum: x\n").unwrap();
+        approve_dated("cuts-old-missing", "2026-12-06", "").unwrap();
     }
 }

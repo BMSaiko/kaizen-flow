@@ -196,7 +196,6 @@ fn comandos(q: &Map<String, Value>, k: &str) -> Vec<String> {
     vistos
 }
 
-/// Perfil `qualidade`, ou `Null` sem perfil.
 pub fn review_enabled(repo: &Path) -> bool {
     ler(repo)
         .get("review")
@@ -204,6 +203,7 @@ pub fn review_enabled(repo: &Path) -> bool {
         .unwrap_or(true)
 }
 
+/// Perfil `qualidade`, ou `Null` sem perfil.
 pub fn qualidade(c: &Map<String, Value>) -> Value {
     let q = match c.get("qualidade").and_then(Value::as_object) {
         Some(q)

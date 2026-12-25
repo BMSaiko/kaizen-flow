@@ -682,3 +682,40 @@ fn a_waived_review_opens_the_pull_request_without_the_refused_verdict() {
         "{cmd}"
     );
 }
+
+fn rejected_without_review(remote: Option<Remote>, review_proof: bool) -> Step {
+    let mut f = Facts {
+        review_required: false,
+        ..facts("Doing", &["ship"])
+    };
+    f.gated = true;
+    f.remote = remote;
+    f.remote.as_mut().unwrap().review_proof = review_proof;
+    f.review.verdict = Some("CORRIGIR".into());
+    decide(&f)
+}
+
+#[test]
+fn review_off_ignores_a_profile_that_demands_one() {
+    for pr in [remote(Pr::Missing { pushed: true }), open_pr("pronto")] {
+        let mut f = Facts {
+            review_required: false,
+            ..facts("Doing", &["ship"])
+        };
+        f.gated = true;
+        f.remote = pr;
+        f.remote.as_mut().unwrap().review_proof = true;
+        let s = decide(&f);
+        assert!(s.block.is_none(), "{s:?}");
+        assert!(!s.cmd.unwrap().contains("sp-revisor"));
+    }
+}
+
+#[test]
+fn review_off_still_blocks_a_rejected_verdict() {
+    for pr in [remote(Pr::Missing { pushed: true }), open_pr("pronto")] {
+        let s = rejected_without_review(pr, false);
+        assert!(s.block.is_some(), "{s:?}");
+        assert!(!s.cmd.unwrap().contains("sp-revisor"));
+    }
+}

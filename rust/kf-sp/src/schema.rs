@@ -220,8 +220,6 @@ fn errors_gates(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
     errors
 }
 
-/// Regras de SP novo (date ≥ GATES_OBRIGATORIOS_DESDE, não programa, sem origem):
-/// gates executáveis e secção Decisões não vazia. Partilhado com `sp-new` (aviso na criação).
 fn cuts_exempt(fm: &Frontmatter) -> bool {
     fm.get("kind") == Some("program") || fm.tem("origem")
 }
@@ -237,6 +235,9 @@ fn cuts_message(fm: &Frontmatter, texto: &str) -> Option<String> {
     crate::plan_cuts::cuts_gap(texto, &dirs, slug).map(|gap| gap.message)
 }
 
+/// Regras de SP novo (date ≥ GATES_OBRIGATORIOS_DESDE, não programa, sem origem):
+/// gates executáveis, secção Decisões não vazia e, desde CUTS_REQUIRED_SINCE, '## Cortes'.
+/// Partilhado com `sp-new` (aviso na criação).
 pub fn errors_new(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
     let programa = fm.get("kind") == Some("program");
     let novo = fm.texto("date") >= GATES_OBRIGATORIOS_DESDE && !programa && !fm.tem("origem");
@@ -366,6 +367,8 @@ pub fn warnings(sp: &Sp) -> Vec<Aviso> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const CUTS: &str = "## Cortes\n- nenhum: x\n";
 
     fn sp_base(extra_fm: &str, corpo_extra: &str) -> String {
         let mut t = format!("---\nstatus: TODO\ncreated: c\nupdated: u\nphase: SP\nslug: s\ndate: 2026-10-18\nproject: p\npriority: P2\n{extra_fm}---\n");
@@ -542,13 +545,13 @@ mod tests {
 
     #[test]
     fn aviso_modo_auto_sem_gates() {
-        assert!(!warnings(&Sp::new(&sp_base("modo: auto\n", ""), None)).is_empty());
+        assert!(!warnings(&Sp::new(&sp_base("modo: auto\n", CUTS), None)).is_empty());
         assert!(warnings(&Sp::new(
-            &sp_base(&format!("modo: auto\n{GATES}"), ""),
+            &sp_base(&format!("modo: auto\n{GATES}"), CUTS),
             None
         ))
         .is_empty());
-        assert!(warnings(&Sp::new(&sp_base("modo: manual\n", ""), None)).is_empty());
+        assert!(warnings(&Sp::new(&sp_base("modo: manual\n", CUTS), None)).is_empty());
         assert!(erros(&sp_base("modo: auto\n", ""), Some("TODO")).is_empty());
     }
 
@@ -758,5 +761,31 @@ mod tests {
             .all(|m| !m.contains("repo de código")));
         let program = code_sp("kind: program\n", "1. x");
         assert!(ship_errors(&program).is_empty());
+    }
+
+    #[test]
+    fn new_sp_needs_cuts_in_sp_or_plan() {
+        let root = kf_test::env_guard::CentralRoot::new("schema-cuts");
+        let new = |body: &str| {
+            sp_base("", body)
+                .replace("slug: s\n", "slug: schema-cuts-probe\n")
+                .replace("date: 2026-10-18", "date: 2030-01-01")
+        };
+        let cuts = |text: &str| {
+            erros(text, Some("TODO"))
+                .iter()
+                .any(|e| e.contains("lists no cuts"))
+        };
+        assert!(cuts(&new("")));
+        assert!(cuts(&new("## Cortes\n")));
+        assert!(!cuts(&new("## Cortes\n- nenhum: x\n")));
+        let plans = root.join("p").join("plans").join("_approved");
+        std::fs::create_dir_all(&plans).unwrap();
+        std::fs::write(
+            plans.join("_PLAN_1.md"),
+            "schema-cuts-probe\n## Cortes\n- nenhum: x\n",
+        )
+        .unwrap();
+        assert!(!cuts(&new("")));
     }
 }

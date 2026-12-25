@@ -760,4 +760,29 @@ mod tests {
         }
         assert_eq!(run(&["abc".to_string()]).2, 64);
     }
+
+    #[test]
+    fn review_off_needs_no_verdict_but_keeps_the_rest() {
+        let cfg = |review: bool| {
+            let mut c = dev(json!({}));
+            c["review"] = json!(review);
+            c["qualidade"] = json!({"bloqueantes": ["x"], "fases": ["review"]});
+            c
+        };
+        let run = |review, checks, gate| corre(cfg(review), pr(checks), opts(), gate, 0);
+        assert_eq!(run(true, vec![ok()], None).rc, 11);
+        assert_eq!(run(false, vec![ok()], None).rc, 0);
+        assert!(run(false, vec![ok()], Some("x")).merges.is_empty());
+        assert!(run(false, vec![bad()], None).merges.is_empty());
+        let d = kf_test::scratch("pr-fechar-rejected");
+        let verdict = d.join("r.json");
+        std::fs::write(&verdict, r#"{"veredicto": "CORRIGIR"}"#).unwrap();
+        let o = Opts {
+            review: verdict.to_str(),
+            ..opts()
+        };
+        let s = corre(cfg(false), pr(vec![ok()]), o, None, 0);
+        assert_eq!(s.rc, 11);
+        assert!(s.merges.is_empty());
+    }
 }
