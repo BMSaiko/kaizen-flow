@@ -31,7 +31,7 @@ O estado do painel não depende dos hooks: `kf painel estado <estado> [--motivo 
 - **entender:** `/dr <projeto> <área tocada>` primeiro (caminhos reais, restrições, prior art; síntese de 1 ecrã), depois `/grill-me` até alinhar o quê, porquê e forma. Pergunta já respondida pelas docs (`kf docs-for`) salta-se e cita a doc. SP de 8 secções: as secções 2-5 são contrato, não voltar a perguntar.
 - **plano:** `/dp <objetivo + achados>`: 3-7 passos TDD (seams, teste que falha, código mínimo), riscos, fora de âmbito, `## Cortes`. Antes do sign-off: tabela `passo | existe hoje | muda depois | redundant?` (redundant=yes sai) e pattern-fit (`michi-patterns.md`). Refactor vive na review.
 - **fazer:** `/da`: passo a passo, bloqueios cedo; sem «done» sem evidência (RC, output).
-- **verificar:** `kf sp-gates <SP>`; vermelho = corrigir a causa e repetir, sem `|| true`. Em media e grande, `/auditar` e ciclo com revisor independente, registado como `verificar/review`. Detalhe: `michi-gates.md`.
+- **verificar:** `kf sp-gates <SP>`; vermelho = corrigir a causa e repetir, sem `|| true`. Salvo `"review": false` no repo, `/auditar` e ciclo com revisor independente, registado como `verificar/review`. Detalhe: `michi-gates.md`.
 - **ship:** docs (`michi-docs.md`), `## Prova de done` como cliente final, PR e CI (`/kf-ship`), `/report`, `/reflect`, `kf sp-fechar`.
 
 ## Painéis

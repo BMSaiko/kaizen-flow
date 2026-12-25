@@ -23,6 +23,8 @@ fn contract_cases_match_recorded_expectations() {
         .collect();
     paths.sort();
     assert!(paths.len() >= 133, "fixtures missing: {}", paths.len());
+    let central = tempfile::tempdir().unwrap();
+    std::env::set_var("KF_SP_ROOT", central.path());
     let original = std::env::current_dir().unwrap();
     let mut failures = Vec::new();
     for path in &paths {

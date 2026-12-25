@@ -689,9 +689,15 @@ fn start_sp(sps: &[Sp], slug: &str) {
 }
 
 fn cuts_preflight(sps: &[Sp], slug: &str) -> Option<String> {
-    sps.iter().find(|s| s.slug == slug)?;
+    let sp = sps.iter().find(|s| s.slug == slug)?;
+    let text = std::fs::read_to_string(&sp.path).ok()?;
     let dirs = kf_sp::plan_cuts::plan_dirs_for(&root::vault_root(), slug);
-    kf_sp::plan_cuts::plan_error(&dirs, slug)
+    let gap = kf_sp::plan_cuts::cuts_gap(&text, &dirs, slug)?;
+    if gap.blocking {
+        return Some(gap.detailed());
+    }
+    eprintln!("warning: {}", gap.detailed());
+    None
 }
 
 fn fail_cmd(args: &[String]) -> Result<u8, String> {

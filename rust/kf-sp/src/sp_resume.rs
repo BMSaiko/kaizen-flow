@@ -1,6 +1,8 @@
 use crate::kf_errors;
 use crate::panel_state as pe;
-use crate::phases::{canonical_of, missing_in, required_for, satisfied_for, sp_escalao, CANONICAL};
+use crate::phases::{
+    canonical_of, missing_in, review_required, satisfied_for, CANONICAL, REQUIRED,
+};
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::{self, absolute, Event};
 use chrono::NaiveDateTime;
@@ -111,13 +113,12 @@ pub(crate) struct Point {
     pub phase: String,
 }
 
-fn phase_of(open: &[OpenStep], all: &[Event], tier: &str) -> String {
+fn phase_of(open: &[OpenStep], all: &[Event], review: bool) -> String {
     if let Some(first) = open.first() {
         return first.phase.clone();
     }
-    let required = required_for(tier);
     let Some(last) = all.iter().rfind(|e| e.event == "fim") else {
-        return required[0].to_string();
+        return REQUIRED[0].to_string();
     };
     if let Some(i) = OLD_ORDER.iter().position(|p| *p == last.phase) {
         return OLD_ORDER.get(i + 1).unwrap_or(&"concluido").to_string();
@@ -125,10 +126,10 @@ fn phase_of(open: &[OpenStep], all: &[Event], tier: &str) -> String {
     let Some((idx, _)) = rank(&last.phase) else {
         return last.phase.clone();
     };
-    if !satisfied_for(all, tier).contains(CANONICAL[idx]) {
+    if !satisfied_for(all, review).contains(CANONICAL[idx]) {
         return CANONICAL[idx].to_string();
     }
-    missing_in(all, tier)
+    missing_in(all, review)
         .into_iter()
         .find(|p| rank(p).is_some_and(|r| r.0 > idx))
         .unwrap_or("concluido")
@@ -156,7 +157,7 @@ pub(crate) fn resume_point(root: &Path, slug: &str) -> Point {
     Point {
         slug: slug.to_string(),
         last_end: last.map(|e| (e.phase.clone(), e.step.clone())),
-        phase: phase_of(&open, &all, &sp_escalao(slug)),
+        phase: phase_of(&open, &all, review_required(None, slug, root)),
         open,
         action,
     }
@@ -289,7 +290,7 @@ fn invalid_request(slug: &str, from: Option<&str>, restart: bool) -> Option<(i32
             2,
             message(
                 "--restart e --from não se combinam",
-                "--restart recomeça sempre na primeira fase do escalão",
+                "--restart recomeça sempre na primeira fase obrigatória",
                 "nada alterado",
                 &format!("`kf sp-resume {slug} --restart` ou `kf sp-resume {slug} --from <fase>`"),
                 "EC-046",
@@ -353,7 +354,7 @@ fn restart_state(root: &Path, slug: &str, confirm: Option<&dyn Fn() -> bool>) ->
             0,
             format!(
                 "recomeçado do início em {}; estado anterior arquivado em {} (UC-030)",
-                required_for(&sp_escalao(slug))[0],
+                REQUIRED[0],
                 target.display()
             ),
         ),
@@ -678,7 +679,7 @@ mod tests {
                 .filter(|e| e.event == "fim" || e.event == "skip")
                 .map(|e| e.phase)
                 .collect();
-        for p in crate::phases::required_for("grande") {
+        for p in crate::phases::REQUIRED {
             if let Some(pi) = crate::phases::CANONICAL.iter().position(|q| *q == p) {
                 if pi < ci && !done.contains(p) {
                     let _ = crate::sp_journal::skip(root, slug, p, p, "teste");
@@ -809,7 +810,7 @@ mod tests {
             SLUG,
             &[("entender", "p1", "inicio"), ("entender", "p1", "fim")],
         );
-        assert_eq!(resume_point(&d, SLUG).phase, "plano");
+        assert_eq!(resume_point(&d, SLUG).phase, "fazer");
         let (rc, text) = resume(
             &d,
             &Request {
@@ -1080,7 +1081,7 @@ mod tests {
     fn no_events_resume_at_the_first_phase() {
         let d = tmp("first");
         write_checkpoint(&d, SLUG, None, None, None).unwrap();
-        assert_eq!(resume_point(&d, SLUG).phase, "entender");
+        assert_eq!(resume_point(&d, SLUG).phase, "fazer");
     }
 
     #[test]
