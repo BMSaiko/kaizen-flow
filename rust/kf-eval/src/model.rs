@@ -33,7 +33,7 @@ pub fn command_for(model: &str, prompt: &str, edits: bool) -> Vec<String> {
         push(&["--no-session-persistence", "--output-format", "json"]);
         if edits {
             push(&["--permission-mode", "acceptEdits"]);
-            push(&["--allowedTools", "Skill Bash(cargo:*) Bash(git status:*) Bash(git diff:*) Bash(ls:*)"]);
+            push(&["--allowedTools", "Skill Bash(cargo:*) Bash(kf sp-validate:*) Bash(kf plan-validate:*) Bash(kf dr-check:*) Bash(git status:*) Bash(git diff:*) Bash(ls:*)"]);
         } else {
             push(&["--allowedTools", "Skill"]);
         }

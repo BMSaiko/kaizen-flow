@@ -1,4 +1,4 @@
 repo = "kaizen-flow"
 commit = "25905d84"
-prompt = "Write a Super Prompt in out/sp.md for adding a --count flag to kf docs-spec. Do not ask questions and do not run the flow further: write only that file."
+prompt = "Write a Super Prompt in out/sp.md for adding a --count flag to kf docs-spec. Do not ask questions and do not run the flow further: write only that file. It must pass `kf sp-validate out/sp.md`."
 gate = "kf sp-validate out/sp.md && sh check.sh"

@@ -1,4 +1,4 @@
 repo = "kaizen-flow"
 commit = "25905d84"
-prompt = "Write a research brief in out/brief.md on how kf wait is implemented. Do not ask questions and do not run the flow further: write only that file."
+prompt = "Write a research brief in out/brief.md on how kf wait is implemented. Do not ask questions and do not run the flow further: write only that file. It must pass `kf dr-check out/brief.md`."
 gate = "kf dr-check out/brief.md && sh check.sh"
