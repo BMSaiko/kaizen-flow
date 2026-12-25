@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+kf-core = { path = "../kf-core" }
 kf-config = { path = "../kf-config" }
 kf-sp = { path = "../kf-sp" }
 regex = "1"

@@ -1,3 +1,4 @@
+use kf_core::parallel::map_balanced;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -16,6 +17,37 @@ pub struct Report {
     pub tool_errors_total: u64,
     pub approval_patterns: BTreeMap<String, u64>,
     pub gates: BTreeMap<String, GateStat>,
+}
+
+impl Report {
+    fn merge(&mut self, other: Report) {
+        self.sessions += other.sessions;
+        self.model_ms += other.model_ms;
+        self.tool_ms += other.tool_ms;
+        self.total_ms += other.total_ms;
+        self.polls += other.polls;
+        self.tool_errors_total += other.tool_errors_total;
+        add_counts(&mut self.tool_calls, other.tool_calls);
+        add_counts(&mut self.errors, other.errors);
+        add_counts(&mut self.approval_patterns, other.approval_patterns);
+        for (key, (runs, ms)) in other.hooks {
+            let e = self.hooks.entry(key).or_default();
+            e.0 += runs;
+            e.1 += ms;
+        }
+        for (key, stat) in other.gates {
+            let e = self.gates.entry(key).or_default();
+            e.runs += stat.runs;
+            e.ms += stat.ms;
+            e.repeats += stat.repeats;
+        }
+    }
+}
+
+fn add_counts(into: &mut BTreeMap<String, u64>, from: BTreeMap<String, u64>) {
+    for (key, n) in from {
+        *into.entry(key).or_default() += n;
+    }
 }
 
 #[derive(Default, Debug, Clone, Copy)]
@@ -327,23 +359,32 @@ pub fn analyze_dir(dir: &Path, since: Option<&str>) -> Report {
     collect(dir, &mut files);
     files.sort();
     let mut r = Report::default();
-    for f in files {
-        let Ok(text) = fs::read_to_string(&f) else {
-            continue;
-        };
-        let lines: Vec<Value> = text
-            .lines()
-            .filter_map(|l| serde_json::from_str(l).ok())
-            .collect();
-        if let Some(s) = since {
-            match session_date(&lines) {
-                Some(d) if d.as_str() >= s => {}
-                _ => continue,
-            }
-        }
-        add_session(&mut r, &lines);
+    for part in map_balanced(&files, |f| scan_session(f, since))
+        .into_iter()
+        .flatten()
+    {
+        r.merge(part);
     }
     r
+}
+
+fn scan_session(path: &Path, since: Option<&str>) -> Option<Report> {
+    let lines = load_session(path, since)?;
+    let mut part = Report::default();
+    add_session(&mut part, &lines);
+    Some(part)
+}
+
+fn load_session(path: &Path, since: Option<&str>) -> Option<Vec<Value>> {
+    let text = fs::read_to_string(path).ok()?;
+    let lines: Vec<Value> = text
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect();
+    if let Some(s) = since {
+        session_date(&lines).filter(|d| d.as_str() >= s)?;
+    }
+    Some(lines)
 }
 
 fn hms(ms: u64) -> String {
