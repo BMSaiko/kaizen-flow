@@ -553,6 +553,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("eval") => {
+            let (out, err, rc) = kf_eval::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("1000x") => {
             let (out, err, rc) = kf_1000x::run(&args[1..]);
             print!("{out}");

@@ -13,7 +13,7 @@
 - The Node layer (init, doctor, demo, adapters).
 - In-house terminal and pane orchestration.
 - Graphical UI or dashboards.
-- Model training or evaluation.
+- Model training or model benchmarking (`kf eval` measures the workflow and its skills, not the model).
 - Personal vault content (study, fitness, amata).
 - Windows as a first-class target (best effort until decided).
 

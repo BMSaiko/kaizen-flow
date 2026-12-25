@@ -1,0 +1,47 @@
+threshold = 0.8
+repeat = 3
+
+[[skill]]
+name = "cook"
+yes = ["cook", "cozinha isto: corrige o parser de datas", "quero a solução mais completa e correta possível para o export"]
+no = ["executa o SP login-2026", "corre o plano aprovado fase a fase"]
+
+[[skill]]
+name = "michi"
+yes = ["executa o SP login-2026-01-01", "leva esta ideia até ao merge pelo ciclo completo", "continua o ciclo do SP em Doing"]
+no = ["cozinha isto", "faz só o plano com fases TDD"]
+
+[[skill]]
+name = "da"
+yes = ["executa o plano _PLAN_20260101.md aprovado passo a passo", "o plano está aprovado, implementa-o com evidência por fase", "corre o plano DP com checkpoints"]
+no = ["escreve o plano desta tarefa", "executa o SP login-2026-01-01"]
+
+[[skill]]
+name = "reflect"
+yes = ["faz o reflect do SP", "o que correu mal neste ciclo e o que corrigimos no fluxo?", "consolida os gaps deste michi"]
+no = ["dá-me o report do que foi alterado", "retoma o SP interrompido"]
+
+[[skill]]
+name = "report"
+yes = ["faz o report deste SP", "resume o que foi alterado, verificado e o que ficou em aberto", "dá-me o relatório final com provas"]
+no = ["faz o reflect do SP", "relatório semanal de gargalos"]
+
+[[skill]]
+name = "resume"
+yes = ["retoma o SP interrompido", "a sessão caiu a meio do SP, continua de onde ficou", "o painel do SP morreu com ele em Doing, recupera"]
+no = ["faz o report deste SP", "cria um SP novo para o login"]
+
+[[skill]]
+name = "brainstorm"
+yes = ["dá-me ideias para reduzir o tempo de arranque", "brainstorm: nomes e abordagens para o novo comando", "que abordagens há para sincronizar notas? gera várias"]
+no = ["faz um SWOT de usar SQLite", "entrevista-me para afinar o plano"]
+
+[[skill]]
+name = "swot"
+yes = ["faz um SWOT de usar SQLite numa app pequena", "go ou no-go para migrar para Tauri?", "onde estão os pontos de alavanca deste processo de deploy?"]
+no = ["dá-me ideias para um nome", "grill me sobre este design"]
+
+[[skill]]
+name = "grill-me"
+yes = ["grill me sobre este design", "afina o plano comigo, faz-me perguntas", "entrevista-me até haver entendimento partilhado"]
+no = ["faz um SWOT", "dá-me ideias para o logo"]
