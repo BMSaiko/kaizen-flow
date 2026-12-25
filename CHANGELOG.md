@@ -8,6 +8,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ### Changed
 - The full gate of this repo runs the checks that only CI ran (privacy audit, neutrality, 1000x prop, prove and corpus diff, `kf quality`), so they fail before the push.
 - A test that creates a second `CentralRoot` while the first is alive now panics with a message instead of deadlocking.
+- `/kf-ship` ends with a cleanup step after the merge: it removes the worktree of the merged PR, then lists other worktrees and pending `COMMIT_*.md` files and asks before touching them.
 - `kf handoff --help` lists every mode and flag plus a body ready to copy, and a refused body shows the same template.
 - `kf <command> --help` shows the options each command really accepts; about 70 entries were incomplete or listed options that do not exist. Usage errors name the `kf` command instead of retired Python scripts.
 - `kf ci-watch --repo OWNER/REPO` reads `flakes.toml` from the checkout; it was looked up in a folder that never exists, so known flakes counted as real failures.
