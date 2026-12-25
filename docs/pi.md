@@ -20,7 +20,7 @@
 
 ## What does not work
 
-- Hooks that only make sense in Claude Code are skipped by the bridge: `ask-guard`, `ask-timeout`, `ask-loop-block` (pi has no `AskUserQuestion`), `kf-painel-hook`, `pane-state.js`, the herdr hooks and `context-guard` (covered by `kf-context.ts`). The context warning does not block the end of a turn.
+- Hooks that only make sense in Claude Code are skipped by the bridge: `ask-guard`, `ask-loop-block` (pi has no `AskUserQuestion`), `kf-painel-hook`, `pane-state.js`, the herdr hooks and `context-guard` (covered by `kf-context.ts`). The context warning does not block the end of a turn.
 - `/clear`: on pi it is sent to the model as a message and clears nothing.
 - **Painéis paralelos (`painel_backend`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
 - **Painéis interativos (`sp-autor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
