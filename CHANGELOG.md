@@ -7,9 +7,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ### Added
 - `kf perf` measures the read-only commands with `hyperfine`, ranks them by real usage, checks byte-identical output between two binaries and guards against slowdowns on this machine (`docs/perf.md`).
+- `kaizen.config.json` accepts `"review": false` to drop the independent review in a repo.
 - `kf closeout [--repo DIR]...` checks the end of a session without changing anything: git state, open PRs and CI, SPs in Doing, worktrees, agent branches, stashes and `COMMIT_*.md` files, listed as done, pending, needs decision or not checked.
+- `kf eval --ativacao [skill]` runs fixed phrases from `casos/ativacao.toml` against the repository skills in an isolated folder and reports which skill each phrase opens, with hits per skill; it exits 1 below the threshold.
 
 ### Removed
+- **Breaking:** SP tiers no longer change the mandatory phases: every SP needs `fazer`, `verificar` and `ship`; `escalao:` is ignored and no longer written. A dp plan file is no longer required; new SPs list their cuts in `## Cortes`.
 - **Breaking:** `kf dossier`, `kf retomar` and the `--sem-dossier` flag of `kf sp-journal` and `kf fase-check`. The `## Dossier` section of an SP is no longer read.
 - **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
 

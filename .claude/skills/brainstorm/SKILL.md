@@ -1,6 +1,6 @@
 ---
 name: brainstorm
-description: Gera ideias e testa-as com um SWOT, com saída fixa e curta. Usar no início de uma ideia ou do super-prompt, quando há várias abordagens possíveis.
+description: Gera ideias e testa-as com um SWOT, com saída fixa e curta. Usar quando pedem ideias, nomes ou abordagens, mesmo para um só problema, e no início de um super-prompt.
 version: 2.0.0
 ---
 # Brainstorm

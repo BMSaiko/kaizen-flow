@@ -451,7 +451,22 @@ fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
             "o perfil de qualidade pede uma auditoria sem achados; com achados, corrigir e repetir",
         ));
     }
-    (r.review_proof && f.review.verdict.as_deref() != Some("APROVADO")).then(|| review(f))
+    let verdict = f.review.verdict.as_deref();
+    let approved = verdict == Some("APROVADO");
+    if f.review_required {
+        return (r.review_proof && !approved).then(|| review(f));
+    }
+    verdict.filter(|_| !approved).map(|v| {
+        f.step(
+            "ship",
+            format!("kf next {}", f.slug),
+            "review rejeitada por resolver",
+        )
+        .blocked(format!(
+            "veredicto {v} em {}: corrigir os achados e apagar o ficheiro",
+            f.review.verdict_file
+        ))
+    })
 }
 
 fn ship(f: &Facts) -> Step {
@@ -546,6 +561,7 @@ fn ship(f: &Facts) -> Step {
             "aguarda-review" => f
                 .step("ship", close, "PR verde à espera de review")
                 .blocked(detail.clone()),
+            _ if !f.review_required && proofs(f, r).is_some() => proofs(f, r).unwrap(),
             _ if !r.method => f
                 .step("ship", watch, "PR verde, num repo sem método worktree-pr")
                 .blocked("pedir o merge ao humano"),

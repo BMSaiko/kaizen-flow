@@ -66,6 +66,7 @@ pub const TABLE: &[Entry] = &[
     e("skill-fase-aviso", "hook", "Hook that warns when a phase skill was not loaded", "kf skill-fase-aviso < event.json"),
     e("skill-cut", "doc", "Measure and cut the size of a skill", "kf skill-cut SKILL \"## Section\" REF --title TXT [--numbered]"),
     e("1000x", "quality", "Improvement loop with speed, prune, prop and prove modes", kf_1000x::USAGE),
+    e("eval", "quality", "Measure skill activation on fixed phrases", kf_eval::USAGE),
     e("auditar", "quality", "Read-only audit of an SP, PR or vault area", kf_quality::auditar::USAGE),
     e("quality", "quality", "Run the quality checks of the repo", "kf quality [--repo DIR] [--base REF] [--so STEP...] [--lista]"),
     e("quality-ratchet", "quality", "Ratchet the quality baseline so it only improves", "kf quality-ratchet [--repo DIR] [--baseline FILE] [--diff BASE] [--so ruff|mypy|eslint|tsc] [--atualizar] [--strict-lista]"),

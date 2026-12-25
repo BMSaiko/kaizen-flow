@@ -1,6 +1,6 @@
 ---
 name: da
-description: "Executa um plano DP aprovado passo a passo, com evidência por passo, escalada de falhas por tentativas e rc, checkpoint e rollback. Usar na fase fazer do michi ou numa tarefa complexa."
+description: "Executa um plano DP aprovado passo a passo, com evidência por passo, escalada de falhas por tentativas e rc, checkpoint e rollback. Usar quando pedem para executar ou implementar um plano aprovado (_PLAN_*.md), na fase fazer do michi ou numa tarefa complexa."
 version: 3.0.0
 ---
 # Deep Acting (DA)

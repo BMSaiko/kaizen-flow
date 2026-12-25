@@ -24,6 +24,7 @@ kf-git = { path = "../kf-git" }
 kf-doc = { path = "../kf-doc" }
 kf-quality = { path = "../kf-quality" }
 kf-1000x = { path = "../kf-1000x" }
+kf-eval = { path = "../kf-eval" }
 kf-michi = { path = "../kf-michi" }
 kf-pr = { path = "../kf-pr" }
 kf-guard = { path = "../kf-guard" }

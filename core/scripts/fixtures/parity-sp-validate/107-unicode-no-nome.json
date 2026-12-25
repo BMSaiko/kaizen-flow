@@ -11,7 +11,7 @@
  "expect": {
   "rc": 0,
   "stdout": "ação.md: ok\n",
-  "stderr": ""
+  "stderr": "ação.md: aviso: order 1-5: abc lists no cuts: add `## Cortes` to the SP with at least one item or `- nenhum: <razão>`\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8",

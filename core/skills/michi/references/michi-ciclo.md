@@ -1,6 +1,6 @@
 # michi — ciclo, fases e regras (detalhe)
 
-**Fluxo:** entender → plano → fazer → verificar → ship. O escalão do SP diz quais são obrigatórias. **Regras duras:** gates, prova de done e autorizações (§Regras) em todos os escalões.
+**Fluxo:** entender → plano → fazer → verificar → ship. Obrigatórias: `fazer`, `verificar`, `ship`; `entender` e `plano` usam-se quando fazem falta, sem `skip`. O SP lista os cortes em `## Cortes` (item ou `- nenhum: <razão>`). **Regras duras:** gates, prova de done e autorizações (§Regras) em todos os escalões.
 
 **Help:** `/michi help|-h|?` só mostra a Usage. Uso: `/michi [--auto] [<idea>|<SP>]`, `skip <fase>`, `go to DA`.
 
@@ -8,15 +8,15 @@
 
 | Fase | Skill / comando | Obrigatória em | Gate de saída |
 |---|---|---|---|
-| entender | `/dr` e `/grill-me` | media, grande | decisões alinhadas; SP de 8 secções já as traz: saltar com motivo |
-| plano | `/dp` | grande | plano com `## Cortes`; sign-off do BMS (em auto, sem pergunta) |
+| entender | `/dr` e `/grill-me` | opcional | decisões alinhadas; um SP de 8 secções já as traz |
+| plano | `/dp` | opcional | plano com `## Cortes`; sign-off do BMS (em auto, sem pergunta) |
 | fazer | `/da` | todas | testes do passo verdes |
-| verificar | `kf sp-gates` → `/auditar` (review independente, `kf sp-revisor` em background) | todas; review só em media e grande | gates rc 0; review APROVADO, ESCALAR após 3 iterações |
+| verificar | `kf sp-gates` → `/auditar` (review independente, `kf sp-revisor` em background) | todas; review salvo `"review": false` no repo | gates rc 0; review APROVADO, ESCALAR após 3 iterações |
 | ship | docs (`michi-docs.md`) → `/kf-ship` → `/report` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
 
-- **Escalão:** `escalao: pequena|media|grande` no frontmatter, gravado por `kf sp-new` (com `--ficheiros` e `--horas`) ou `kf sp-escalao --project P --slug S --ficheiros N --horas H`. Só sobe; subir a meio acrescenta fases. Sem campo: `michi_modelo: simples` = pequena, resto = grande.
+- **Review por repo:** `"review": false` no `kaizen.config.json` dispensa o revisor independente; um veredicto não APROVADO continua a bloquear. `kf sp-escalao` só propõe partir SPs grandes.
 - **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. A review regista-se como `verificar/review`. Saltar: `kf sp-journal skip --slug S --fase F --motivo M`. Os 12 nomes antigos (`dr`, `da`, `gates`…) continuam válidos. `gate --full`, `auditar`, `ci-watch` e `pr-fechar` registam a própria fase no SP em Doing; `entender`, `plano`, `fazer`, `docs`, `report` e `reflect` com `kf sp-journal done --fase F --evidencia E` (`review`: E = veredicto JSON APROVADO).
-- **Fecho:** `kf sp-fechar <slug> [--next]` exige só as fases do escalão (`kf fase-check --slug S` mostra as que faltam). `--sem-fases "motivo"` é só do BMS e conta em `kf sp-metricas --excecoes`.
+- **Fecho:** `kf sp-fechar <slug> [--next]` exige só as fases obrigatórias (`kf fase-check --slug S` mostra as que faltam). `--sem-fases "motivo"` é só do BMS e conta em `kf sp-metricas --excecoes`.
 - **Opcionais, nunca bloqueiam:** checkpoint e reflect por fase. Há um só reflect, no ship.
 - `dr`, `dp` e `da` carregam-se com a ferramenta `Skill`. Com `spike: incerto`: `michi-spike.md`.
 

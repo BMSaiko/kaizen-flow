@@ -11,6 +11,7 @@
 | kf-core | wip | `rust/kf-core` | `rust/kf-core/src/agent_out.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20 |
 | kf-disco | wip | `rust/kf-disco` | `rust/kf-disco/src/lib.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
 | kf-doc | wip | `rust/kf-doc` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
+| kf-eval | wip | `rust/kf-eval` | `rust/kf-eval/tests/activation.rs` | - | - | - | kaizenflow-evals-skills-2026-11-29 |
 | kf-engine | wip | `rust/kf-engine` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-git | wip | `rust/kf-git` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-guard | wip | `rust/kf-guard` | `rust/kf-guard/tests/push_guard.rs`, `rust/kf/tests/{state_change_guard,leave_master_guard}.rs` | - | - | - | kaizen-flow-validacoes-no-kf-2026-12-20 |
