@@ -12,7 +12,7 @@
  "expect": {
   "rc": 1,
   "stdout": "x.md: ok\n",
-  "stderr": "y.md: secção em falta: 5. Constraints\n"
+  "stderr": "x.md: aviso: order 1-5: abc lists no cuts: add `## Cortes` to the SP with at least one item or `- nenhum: <razão>`\ny.md: aviso: order 1-5: abc lists no cuts: add `## Cortes` to the SP with at least one item or `- nenhum: <razão>`\ny.md: secção em falta: 5. Constraints\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8",

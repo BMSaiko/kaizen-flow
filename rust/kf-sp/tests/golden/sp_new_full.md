@@ -52,6 +52,8 @@ depends_on: [a, b]
 ## 8. Done-when
 
 
+## Cortes
+
 ## Decisões
 
 - d1

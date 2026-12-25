@@ -35,3 +35,5 @@ michi_modelo: default
 
 ## 8. Done-when
 
+
+## Cortes

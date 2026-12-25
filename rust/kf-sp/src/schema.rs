@@ -23,6 +23,7 @@ const SECTION_NAMES: [&str; 8] = [
 ];
 /// SPs de `date` ≥ isto exigem gates (modo auto) e o portão de criação (`sp_approval.DESDE`).
 const GATES_OBRIGATORIOS_DESDE: &str = "2026-11-13";
+const CUTS_REQUIRED_SINCE: &str = "2026-12-26";
 pub const SHIP_OBRIGATORIO_DESDE: &str = "2026-12-18";
 const CODE_PROJECTS: [&str; 3] = ["kaizen-flow", "atlas", "foodlister"];
 const PARAR_SE: [&str; 4] = [
@@ -127,7 +128,6 @@ fn errors_policy(fm: &Frontmatter) -> Vec<Aviso> {
         "michi_modelo",
         &["simples", "default", "complexo", "critico"],
     );
-    enumerado(&mut errors, fm, "escalao", &crate::phases::TIERS);
     if fm.tem("execucao") {
         enumerado(&mut errors, fm, "execucao", &["sequencial", "paralelo"]);
         if fm.get("kind") != Some("program") {
@@ -222,6 +222,21 @@ fn errors_gates(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
 
 /// Regras de SP novo (date ≥ GATES_OBRIGATORIOS_DESDE, não programa, sem origem):
 /// gates executáveis e secção Decisões não vazia. Partilhado com `sp-new` (aviso na criação).
+fn cuts_exempt(fm: &Frontmatter) -> bool {
+    fm.get("kind") == Some("program") || fm.tem("origem")
+}
+
+pub fn cuts_required(text: &str) -> bool {
+    crate::frontmatter::parse(text)
+        .is_ok_and(|fm| fm.texto("date") >= CUTS_REQUIRED_SINCE && !cuts_exempt(&fm))
+}
+
+fn cuts_message(fm: &Frontmatter, texto: &str) -> Option<String> {
+    let slug = fm.texto("slug");
+    let dirs = crate::plan_cuts::plan_dirs_for(std::path::Path::new("."), slug);
+    crate::plan_cuts::cuts_gap(texto, &dirs, slug).map(|gap| gap.message)
+}
+
 pub fn errors_new(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
     let programa = fm.get("kind") == Some("program");
     let novo = fm.texto("date") >= GATES_OBRIGATORIOS_DESDE && !programa && !fm.tem("origem");
@@ -235,6 +250,9 @@ pub fn errors_new(fm: &Frontmatter, texto: &str) -> Vec<Aviso> {
     }
     if extra(texto, "Decisões").is_empty() {
         errors.push("SP novo exige '## Decisões' não vazia (o grill-me fica registado)".into());
+    }
+    if cuts_required(texto) {
+        errors.extend(cuts_message(fm, texto));
     }
     errors
 }
@@ -335,10 +353,14 @@ pub fn validate(sp: &Sp) -> Vec<Aviso> {
 
 /// Avisos (não bloqueiam): SP `modo: auto` sem gates executáveis.
 pub fn warnings(sp: &Sp) -> Vec<Aviso> {
+    let mut out = Vec::new();
     if sp.fm.get("modo") == Some("auto") && parse_gates(sp.texto).is_empty() {
-        return vec!["modo auto sem 'gates:' (a verificação fica inferida)".to_string()];
+        out.push("modo auto sem 'gates:' (a verificação fica inferida)".to_string());
     }
-    Vec::new()
+    if !cuts_required(sp.texto) && !cuts_exempt(&sp.fm) && sp.folder != Some("Done") {
+        out.extend(cuts_message(&sp.fm, sp.texto));
+    }
+    out
 }
 
 #[cfg(test)]

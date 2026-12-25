@@ -10,7 +10,7 @@
  "expect": {
   "rc": 1,
   "stdout": "",
-  "stderr": "x.md: SP novo exige 'gates:' executáveis (ponto 6 do grill: gate executável)\n"
+  "stderr": "x.md: aviso: order 1-5: abc lists no cuts: add `## Cortes` to the SP with at least one item or `- nenhum: <razão>`\nx.md: SP novo exige 'gates:' executáveis (ponto 6 do grill: gate executável)\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8",

@@ -109,18 +109,34 @@ pub fn cuts_error(plan: &Path) -> Option<String> {
     ))
 }
 
-pub fn plan_error(dirs: &[PathBuf], slug: &str) -> Option<String> {
-    cuts_error(&find_plan(dirs, slug)?)
+#[derive(Debug, PartialEq)]
+pub struct CutsGap {
+    pub blocking: bool,
+    pub message: String,
+    pub detail: String,
 }
 
-pub fn da_error(dirs: &[PathBuf], slug: &str) -> Option<String> {
-    match find_plan(dirs, slug) {
-        Some(plan) => cuts_error(&plan),
-        None => Some(format!(
-            "order 1-5: no dp found for {slug}: no _PLAN_*.md mentioning it in <root>/knowledge/projects/*/plans/{{_approved,_draft}} or <sp root>/<project>/plans/{{_approved,_draft}} (searched: {}); write the plan with a `## Cortes` section (phase dp) before phase da",
-            searched_roots(dirs)
-        )),
+impl CutsGap {
+    pub fn detailed(&self) -> String {
+        format!("{} ({})", self.message, self.detail)
     }
+}
+
+pub fn cuts_gap(sp_text: &str, dirs: &[PathBuf], slug: &str) -> Option<CutsGap> {
+    if errors_cutouts(sp_text).is_empty() {
+        return None;
+    }
+    let plan_error = match find_plan(dirs, slug) {
+        Some(plan) => Some(cuts_error(&plan)?),
+        None => None,
+    };
+    Some(CutsGap {
+        blocking: crate::schema::cuts_required(sp_text),
+        message: format!(
+            "order 1-5: {slug} lists no cuts: add `## Cortes` to the SP with at least one item or `- nenhum: <razão>`"
+        ),
+        detail: plan_error.unwrap_or_else(|| format!("searched: {}", searched_roots(dirs))),
+    })
 }
 
 pub fn modo_of(sp_text: &str) -> String {
@@ -165,33 +181,32 @@ mod tests {
         (t, dirs)
     }
 
-    #[test]
-    fn plan_without_cuts_is_refused_with_path_and_step() {
-        let (_t, dirs) = setup(Some(""));
-        let msg = plan_error(&dirs, "slug-x").unwrap();
-        assert!(msg.contains("_PLAN_1.md") && msg.contains("step 2"));
-        assert!(da_error(&dirs, "slug-x").is_some());
-    }
+    const NEW_SP: &str = "---\ndate: 2030-01-01\n---\n# t\n";
+    const OLD_SP: &str = "---\ndate: 2026-01-01\n---\n# t\n";
 
     #[test]
-    fn plan_with_cuts_or_nenhum_passes() {
-        for c in [
-            "## Cortes\n- fase extra\n",
-            "## Cortes\n- nenhum: nada a cortar\n",
-        ] {
-            let (_t, dirs) = setup(Some(c));
-            assert!(plan_error(&dirs, "slug-x").is_none());
-            assert!(da_error(&dirs, "slug-x").is_none());
+    fn cuts_in_the_sp_need_no_plan() {
+        let (_t, dirs) = setup(None);
+        for cuts in ["## Cortes\n- extra phase\n", "## Cortes\n- nenhum: nada\n"] {
+            assert_eq!(cuts_gap(&format!("{NEW_SP}{cuts}"), &dirs, "slug-x"), None);
         }
     }
 
     #[test]
-    fn missing_plan_passes_preflight_but_blocks_da() {
-        let (_t, dirs) = setup(None);
-        assert!(plan_error(&dirs, "slug-x").is_none());
-        let msg = da_error(&dirs, "slug-x").unwrap();
-        assert!(msg.contains("no dp found"));
-        assert!(msg.contains("<sp root>/<project>/plans"));
+    fn cuts_in_a_dp_plan_still_count() {
+        let (_t, dirs) = setup(Some("## Cortes\n- extra phase\n"));
+        assert_eq!(cuts_gap(NEW_SP, &dirs, "slug-x"), None);
+    }
+
+    #[test]
+    fn missing_cuts_block_a_new_sp_and_only_warn_an_old_one() {
+        for plan in [None, Some("")] {
+            let (_t, dirs) = setup(plan);
+            assert!(cuts_gap(NEW_SP, &dirs, "slug-x").unwrap().blocking);
+            assert!(!cuts_gap(OLD_SP, &dirs, "slug-x").unwrap().blocking);
+            let empty = format!("{NEW_SP}## Cortes\n\n");
+            assert!(cuts_gap(&empty, &dirs, "slug-x").unwrap().blocking);
+        }
     }
 
     #[test]
@@ -245,7 +260,7 @@ mod worktree_plan_tests {
 
         let dirs = plan_dirs_for(&repo, "my-sp");
         assert_eq!(find_plan(&dirs, "my-sp"), Some(plans.join("_PLAN_x.md")));
-        let message = da_error(&dirs, "absent").unwrap();
+        let message = cuts_gap("", &dirs, "absent").unwrap().detailed();
         assert!(message.contains("searched:"), "{message}");
         assert!(message.contains(&repo.display().to_string()), "{message}");
     }
