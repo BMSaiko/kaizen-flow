@@ -1556,13 +1556,9 @@ mod central_tests {
 
     fn with_central(root: &Path, f: impl Fn()) {
         let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let restore = std::env::var("KF_SP_ROOT").ok();
-        std::env::set_var("KF_SP_ROOT", root);
+        kf_sp::sp_resolve::set_root_override(Some(root));
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
-        match restore {
-            Some(v) => std::env::set_var("KF_SP_ROOT", v),
-            None => std::env::remove_var("KF_SP_ROOT"),
-        }
+        kf_sp::sp_resolve::set_root_override(None);
         if let Err(e) = result {
             std::panic::panic_any(e);
         }
