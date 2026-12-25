@@ -37,7 +37,7 @@ pub struct Arm {
 }
 
 pub fn load_tasks(repo: &Path) -> Result<Vec<Task>, String> {
-    let root = repo.join("casos/fluxo");
+    let root = std::path::absolute(repo.join("casos/fluxo")).map_err(|e| e.to_string())?;
     let entries = std::fs::read_dir(&root).map_err(|e| format!("cannot read {}: {e}", root.display()))?;
     let mut dirs: Vec<PathBuf> = entries
         .filter_map(|e| e.ok().map(|e| e.path()))

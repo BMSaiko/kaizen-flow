@@ -1,1 +1,1 @@
-grep -q 'kf-wait' out/plan.md
+grep -q 'kf.wait' out/plan.md

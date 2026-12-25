@@ -1,1 +1,1 @@
-grep -q 'kf-wait' out/brief.md
+grep -q 'kf.wait' out/brief.md

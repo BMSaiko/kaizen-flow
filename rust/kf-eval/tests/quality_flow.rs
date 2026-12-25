@@ -121,3 +121,17 @@ fn acceptance_needs_a_gain_beyond_noise_without_losing_success() {
     assert!(!accept(&base, &arm(3, 5.0, 200.0), 0.2));
     assert_eq!(violations("core/skills/a\ncasos/x\nrust/kf-eval/src/a.rs\n").len(), 2);
 }
+
+#[test]
+fn tasks_loaded_from_a_relative_repo_keep_their_hidden_tests() {
+    let here = std::env::current_dir().unwrap();
+    let repo = tempfile::tempdir_in(&here).unwrap();
+    let relative = Path::new(repo.path().file_name().unwrap());
+    let case = relative.join("casos/fluxo/t1");
+    fs::create_dir_all(case.join("hidden")).unwrap();
+    fs::write(case.join("hidden/check.sh"), "true").unwrap();
+    fs::write(case.join("task.toml"), "repo = \"r\"\ncommit = \"c\"\nprompt = \"p\"\ngate = \"sh check.sh\"\n").unwrap();
+    let tasks = load_tasks(relative).unwrap();
+    let work = tempfile::tempdir().unwrap();
+    assert!(grade(&tasks[0], work.path()).unwrap());
+}
