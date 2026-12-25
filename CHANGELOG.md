@@ -9,6 +9,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf closeout [--repo DIR]...` checks the end of a session without changing anything: git state, open PRs and CI, SPs in Doing, worktrees, agent branches, stashes and `COMMIT_*.md` files, listed as done, pending, needs decision or not checked.
 
 ### Removed
+- **Breaking:** `kf dossier`, `kf retomar` and the `--sem-dossier` flag of `kf sp-journal` and `kf fase-check`. The `## Dossier` section of an SP is no longer read.
 - **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
 
 ### Fixed
