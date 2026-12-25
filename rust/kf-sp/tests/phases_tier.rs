@@ -86,13 +86,9 @@ fn a_reverted_review_is_missing_again() {
         let d = tempfile::tempdir().unwrap();
         finish(d.path(), "s", "verificar", "gates").unwrap();
         finish(d.path(), "s", phase, step).unwrap();
-        for tier in [true] {
-            assert!(!missing(d.path(), "s", tier).contains(&"verificar".to_string()));
-        }
+        assert!(!missing(d.path(), "s", true).contains(&"verificar".to_string()));
         reverted(d.path(), "s", phase, step).unwrap();
-        for tier in [true] {
-            assert!(missing(d.path(), "s", tier).contains(&"verificar".to_string()));
-        }
+        assert!(missing(d.path(), "s", true).contains(&"verificar".to_string()));
     }
 }
 
@@ -103,9 +99,7 @@ fn closing_the_verify_step_is_not_a_review() {
     for step in ["gates", "auditar"] {
         skip(d.path(), "s", "verificar", step, "x").unwrap();
     }
-    for tier in [true] {
-        assert!(missing(d.path(), "s", tier).contains(&"verificar".to_string()));
-    }
+    assert!(missing(d.path(), "s", true).contains(&"verificar".to_string()));
     skip(d.path(), "s", "verificar", "verificar", "user decision").unwrap();
     assert!(!missing(d.path(), "s", true).contains(&"verificar".to_string()));
 }
