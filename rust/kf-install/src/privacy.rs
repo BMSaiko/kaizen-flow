@@ -88,9 +88,9 @@ fn scan(root: &Path, p: &Path, pats: &[(&'static str, Regex)], toml_table: &Rege
         return hits;
     }
     let text = String::from_utf8_lossy(&buf);
-    let toml = rel.ends_with(".toml") || p.file_name().is_some_and(|n| n == "Cargo.lock");
+    let md = rel.ends_with(".md");
     for (i, line) in text.lines().enumerate() {
-        let table = toml && toml_table.is_match(line);
+        let table = !md && toml_table.is_match(line);
         for (n, re) in pats {
             if !(table && *n == "wikilink") && re.is_match(line) {
                 hits.push(Hit {
@@ -192,6 +192,12 @@ mod tests {
     #[test]
     fn cargo_lock_tables_are_not_wikilinks() {
         let d = dir_with(&[("Cargo.lock", "[[package]]\nname = \"x\"\n")]);
+        assert!(names(&d).is_empty());
+    }
+
+    #[test]
+    fn toml_tables_embedded_in_code_are_not_wikilinks() {
+        let d = dir_with(&[("x.rs", "const C: &str = r#\"\n[[skill]]\n\"#;\n")]);
         assert!(names(&d).is_empty());
     }
 
