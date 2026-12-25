@@ -17,6 +17,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf pendentes` reads SPs in Doing from the central SP folder; it looked in the old vault folder and reported none.
 
 ### Changed
+- `kf wt-curator` and `kf health` are faster: they look for the SP of a worktree only in tracked files, after the dirty check has already ruled out untracked ones.
 - The `dp` skill plans call-site migrations in small phases that each end green and committed, and searches usages before removing an unlisted helper.
 - The full gate of this repo runs the checks that only CI ran (privacy audit, neutrality, 1000x prop, prove and corpus diff, `kf quality`), so they fail before the push.
 - A test that creates a second `CentralRoot` while the first is alive now panics with a message instead of deadlocking.
