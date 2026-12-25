@@ -231,6 +231,9 @@ pub fn cuts_required(text: &str) -> bool {
 
 fn cuts_message(fm: &Frontmatter, texto: &str) -> Option<String> {
     let slug = fm.texto("slug");
+    if slug.is_empty() {
+        return None;
+    }
     let dirs = crate::plan_cuts::plan_dirs_for(std::path::Path::new("."), slug);
     crate::plan_cuts::cuts_gap(texto, &dirs, slug).map(|gap| gap.message)
 }
@@ -454,7 +457,7 @@ mod tests {
 
     #[test]
     fn gates_por_data_e_aviso() {
-        let auto_novo = sp_base("modo: auto\n", "").replace("2026-10-18", "2026-11-13")
+        let auto_novo = sp_base("modo: auto\n", CUTS).replace("2026-10-18", "2026-11-13")
             + "\n## Decisões\n- x\n";
         let e = erros(&auto_novo, None);
         assert!(e.iter().any(|m| m.starts_with("modo auto exige 'gates:'")));
@@ -462,7 +465,7 @@ mod tests {
             warnings(&Sp::new(&auto_novo, None)),
             vec!["modo auto sem 'gates:' (a verificação fica inferida)"]
         );
-        let antigo = sp_base("modo: auto\n", "");
+        let antigo = sp_base("modo: auto\n", CUTS);
         assert!(erros(&antigo, None).is_empty());
     }
 
