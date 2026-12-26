@@ -14,6 +14,25 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+pub fn skills_mirror_hook(event: &[u8], cwd: &Path) -> (String, u8) {
+    let edited = serde_json::from_slice::<serde_json::Value>(event)
+        .ok()
+        .and_then(|v| v["tool_input"]["file_path"].as_str().map(PathBuf::from));
+    let start = edited.unwrap_or_else(|| cwd.to_path_buf());
+    let Some(root) = start.ancestors().find(|d| d.join("core/skills").is_dir()) else {
+        return (String::new(), 0);
+    };
+    let bad = skills_mirror_diff(root);
+    if bad.is_empty() {
+        return (String::new(), 0);
+    }
+    let msg = format!(
+        "skills-mirror: core/skills -> .claude/skills diverge: {} (repeat the change in the mirror)\n",
+        bad.join(", ")
+    );
+    (msg, 2)
+}
+
 pub fn skills_mirror_diff(toplevel: &Path) -> Vec<String> {
     let core = toplevel.join("core/skills");
     if !core.is_dir() {

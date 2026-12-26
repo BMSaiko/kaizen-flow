@@ -15,6 +15,8 @@ Sempre 1→5: requisitos, apagar, simplificar, acelerar, automatizar; nunca salt
 
 Tratar cada limite encontrado como o próximo alvo: antes de o dar como fixo, medir e tentar contorná-lo; se resistir, reportar o que se tentou e o que o impede. Só conta como feito o que o gate (benchmark, diff de comportamento, mutação, prova) mostra.
 
+Em loop, uma unidade verde entrega-se antes de começar a seguinte: commit e, se houver permissão de push e PR, PR em draft atualizado.
+
 ## Corpus (base de todos os modos)
 
 `kf 1000x corpus record|diff` grava e compara o comportamento do `kf` (38 casos, fixtures fixas, timestamps normalizados) em `rust/kf-1000x/corpus/`. Qualquer alteração de velocidade ou de corte tem de dar diff 0. Corpus estreito = diff sem valor: alargar antes de cortar.

@@ -190,6 +190,7 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 |---|---|
 | `kf guard` | Guard against dangerous git operations |
 | `kf push-guard` | Hook that blocks unsafe pushes |
+| `kf skills-mirror` | PostToolUse hook that warns when .claude/skills differs from core/skills |
 | `kf sp-validate-hook` | Deprecated alias: PostToolUse hook that validates an edited SP (reads JSON on stdin); use kf sp-validate |
 | `kf sp-close-guard` | PreToolUse hook that blocks kf sp-fechar while the SP lacks phases, proof, reflect, docs or decisions |
 | `kf skill-fase-aviso` | Hook that warns when a phase skill was not loaded |

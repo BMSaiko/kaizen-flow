@@ -359,3 +359,21 @@ fn sp_validate_hook_help_mostra_uso_novo() {
     assert!(out.contains("sp-validate"), "{out}");
     assert!(out.to_lowercase().contains("deprecat"), "{out}");
 }
+
+#[test]
+fn skills_mirror_warns_only_when_the_mirror_diverges() {
+    let repo = tempfile::tempdir().unwrap();
+    let core = repo.path().join("core/skills/x");
+    let mirror = repo.path().join(".claude/skills/x");
+    std::fs::create_dir_all(&core).unwrap();
+    std::fs::create_dir_all(&mirror).unwrap();
+    std::fs::write(core.join("SKILL.md"), "new\n").unwrap();
+    std::fs::write(mirror.join("SKILL.md"), "old\n").unwrap();
+    let payload =
+        serde_json::json!({"tool_input": {"file_path": core.join("SKILL.md")}}).to_string();
+    let (rc, err) = run_hook(&["skills-mirror"], &[], &payload);
+    assert_eq!(rc, 2);
+    assert!(err.contains(".claude/skills/x/SKILL.md"), "{err}");
+    std::fs::write(mirror.join("SKILL.md"), "new\n").unwrap();
+    assert_eq!(run_hook(&["skills-mirror"], &[], &payload).0, 0);
+}

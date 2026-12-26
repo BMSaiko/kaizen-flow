@@ -9,6 +9,7 @@ pub const COMMANDS: &[&str] = &[
     "sp-validate",
     "sp-validate-hook",
     "dr-check",
+    "skills-mirror",
     "sp-escalao",
     "sp-janela",
     "error-log",
