@@ -1181,7 +1181,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         None => chrono::Local::now().date_naive(),
     };
     let fs = |n: &str| full_slug(&c.project, n, today);
-    let auth = resolver_auth(&repo, &c.project, &auth);
+    let auth = match resolver_auth(&repo, &c.project, &auth) {
+        Ok(a) => a,
+        Err(e) => return (String::new(), format!("erro: {e}\n"), 1),
+    };
     let fail = |mut err: String, e: String| {
         err.push_str(&format!("erro: {e}\n"));
         (String::new(), err, 1)
@@ -1323,14 +1326,6 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 
 pub const PERMISSOES: [&str; 4] = ["commit", "push", "pr", "merge"];
 
-pub fn merge_default(project: &str) -> Option<&'static str> {
-    match project {
-        "kaizen-flow" => Some("auto"),
-        "atlas" | "foodlister" => Some("nunca"),
-        _ => None,
-    }
-}
-
 pub fn permissions_for_auth(selecao: &str) -> Res<Auth> {
     let itens: std::collections::BTreeSet<String> = selecao
         .split(',')
@@ -1371,8 +1366,8 @@ pub fn permissions_for_auth(selecao: &str) -> Res<Auth> {
     })
 }
 
-pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
-    let cfg = kf_config::ler(config_repo);
+pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Res<Auth> {
+    let cfg = kf_config::ler_estricto(config_repo)?;
     let mut out: std::collections::BTreeMap<&str, String> = std::collections::BTreeMap::new();
     for v in [
         kf_config::autorizacoes(&cfg, project),
@@ -1397,11 +1392,6 @@ pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
             out.insert(k, v.clone());
         }
     }
-    if auth.merge.is_none() {
-        if let Some(d) = merge_default(project) {
-            out.insert("merge", d.into());
-        }
-    }
     let has = |a: &Option<String>| a.is_some();
     let get = |o: &std::collections::BTreeMap<&str, String>, k: &str| {
         o.get(k).cloned().unwrap_or_default()
@@ -1415,13 +1405,13 @@ pub fn resolver_auth(config_repo: &Path, project: &str, auth: &Auth) -> Auth {
     if !has(&auth.merge) && get(&out, "pr") != "auto" {
         out.insert("merge", "nunca".into());
     }
-    Auth {
+    Ok(Auth {
         commit: out.get("commit").cloned(),
         push: out.get("push").cloned(),
         pr: out.get("pr").cloned(),
         merge: out.get("merge").cloned(),
         restricoes: auth.restricoes.clone(),
-    }
+    })
 }
 
 #[cfg(test)]

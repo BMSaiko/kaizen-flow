@@ -5,9 +5,9 @@
 | Flag | Preenche | Pergunta do grill |
 |---|---|---|
 | `--project`, `--slug`, `--priority P1\|P2\|P3` | frontmatter | prioridade (default P3) |
-| `--modo auto\|manual` | `modo:` (michi não repete a pergunta de arranque) | não perguntar: defeito `auto`; `--modo manual` só se o user pedir |
-| `--permissoes all\|nenhuma\|commit,push,pr,merge` | `commit:`/`push:`/`pr:`/`merge:` | `kf perguntar --multipla`, opções `all (commit+push+pr+merge)`, `commit`, `push`, `pr`, `merge`; recomendado = herdado (`michi-modo-auto.md` §Autorizações do SP); marcado = `auto`, resto = `nunca`; incoerente (merge sem pr, pr sem push, push sem commit) = erro; vault: pr `auto` por defeito; merge `nunca` (o fecho fecha com merge worktree→master, sem PR) |
-| `--commit`, `--push`, `--pr auto\|pergunta\|nunca` | `commit:`/`push:`/`pr:` | sem `--permissoes`: defeito por destino (`michi-modo-auto.md` §Autorizações do SP); flag para `pergunta` |
+| `--modo auto\|manual` | `modo:` (michi não repete a pergunta de arranque) | opção «Manual» da pergunta única (SKILL.md §Gerar 2), sempre com `--merge nunca`; defeito `auto` |
+| `--permissoes all\|nenhuma\|commit,push,pr,merge` | `commit:`/`push:`/`pr:`/`merge:` | opção «Personalizado» da pergunta única: `kf perguntar --multipla` com `commit`, `push`, `pr`, `merge`; marcado = `auto`, resto = `nunca`; incoerente (merge sem pr, pr sem push, push sem commit) = erro; vault com tudo `auto` fecha com merge worktree→master, sem PR |
+| `--commit`, `--push`, `--pr auto\|pergunta\|nunca` | `commit:`/`push:`/`pr:` | sem `--permissoes`: defeito full auto (`michi-modo-auto.md` §Autorizações do SP); flag para `pergunta` |
 | `--restricoes "<texto>"` | `restricoes:` | pastas intocáveis, repos, ações externas |
 | `--perfil cauteloso\|normal\|autonomo` + `--max-tentativas/--max-requests/--parar-se` | perfil e limites | recomendado `normal`; `autonomo` só com gates (`michi/references/michi-perfis.md`) |
 | `--escopo a/**,b.py`, `--fora-de-escopo x/**` | `escopo:`/`fora_de_escopo:` | derivar de «Relevant files»; sem `escopo` o hook não guarda nada |
@@ -15,7 +15,7 @@
 | `--permitir "<cmd>"` (repetível) | comandos pré-aprovados | `michi-modo-auto.md` §Autorizações do SP |
 | `--decisao "<texto>"` (repetível) | `## Decisões` | decisões do grill, uma por flag |
 | `--parent <slug>`, `--depends-on <slug> ...` | `parent:`/`depends_on:` | só em SP filho |
-| `--program <slug> --children a,b:a,c:a+b` | SP-mãe (`kind: program`) + filhos | tamanho grande/médio; `b:a` = b depende de a; filho de prova/fecho depende de todos os irmãos (`prova:a+b+c`), senão a fila elege-o primeiro; modo e autorizações do destino vão à mãe e aos filhos |
+| `--program <slug> --children a,b:a,c:a+b` | SP-mãe (`kind: program`) + filhos | tamanho grande/médio; `b:a` = b depende de a; filho de prova/fecho depende de todos os irmãos (`prova:a+b+c`), senão a fila elege-o primeiro; modo e autorizações vão à mãe e aos filhos |
 | `--root` | raiz alternativa | testes |
 
 `kf sp-validate` recusa os comandos irreversíveis (lista em `michi-modo-auto.md`).
@@ -60,8 +60,8 @@ slug: <slug>
 date: <YYYY-MM-DD>
 project: <project>
 priority: P2
-modo: manual          # auto | manual
-commit: pergunta      # auto | pergunta | nunca (idem push, pr); restricoes: opcional
+modo: auto            # auto | manual
+commit: auto          # auto | pergunta | nunca (idem push, pr, merge); restricoes: opcional
 perfil: normal        # opcional
 ```
 
