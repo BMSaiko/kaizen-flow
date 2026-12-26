@@ -18,6 +18,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
 
 ### Fixed
+- `kf sp-organize` no longer appends the date a second time to SPs whose slug already ends in one.
 - `kf closeout` treats a branch as merged when a merged PR has the same head commit, even after the trunk has moved on.
 - `kf auditar` no longer reports invalid JSON or `../` paths inside `fixtures` folders, nor `../` inside `include_str!`, `include_bytes!` and Rust `#[cfg(test)]` modules. Secrets are still checked everywhere.
 - `kf health` no longer reports `kf sp-loop check`, `kf handoff --precompact` or a `kf` call inside `$(...)` as hooks without an rc test.
