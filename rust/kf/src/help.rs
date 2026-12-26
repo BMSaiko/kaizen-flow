@@ -96,7 +96,7 @@ pub const TABLE: &[Entry] = &[
     e("status", "core", "List the SPs of an installed project", "kf status [REPO]"),
     e("demo", "core", "Run the SP cycle end to end in a throwaway repo", "kf demo [--keep]"),
     e("privacy-audit", "core", "Scan a tree for private names, paths, emails and tokens", "kf privacy-audit [DIR]"),
-    e("docs-init", "doc", "Create the missing project docs with detected facts and to-confirm placeholders", "kf docs-init [REPO] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--dry-run] [--json]"),
+    e("docs-init", "doc", "Create the missing project docs with detected facts and to-confirm placeholders", "kf docs-init [REPO] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--design] [--dry-run] [--json]"),
     e("feature-map", "doc", "Validate the feature map (alias of docs-check limited to docs/feature-map.md)", "kf feature-map check [REPO] [--json] [--changed BASE] [--hook]"),
     e("catalog", "vault", "Report, render or check the catalog of edge cases and use cases", kf_catalog::USAGE),
     e("config", "vault", "Read project configuration", "kf config (all|sp_root|docs_root|user_name|painel_backend|herdr|cobertura_diff|qualidade|protected_files|hooks|destino|autorizacoes|desenvolvimento|metodo_autorizacoes) --repo DIR [--project P] [--ramo R] --json"),
