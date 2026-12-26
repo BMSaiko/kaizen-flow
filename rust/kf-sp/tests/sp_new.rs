@@ -115,7 +115,7 @@ fn explicit_flags_win_and_downgrade_derived() {
         commit: Some("nunca".into()),
         ..Auth::default()
     };
-    let out = resolver_auth(&root, "atlas", &explicit);
+    let out = resolver_auth(&root, "atlas", &explicit).unwrap();
     assert_eq!(out.commit.as_deref(), Some("nunca"));
     assert_eq!(out.push.as_deref(), Some("nunca"));
     assert_eq!(out.pr.as_deref(), Some("nunca"));
@@ -123,7 +123,7 @@ fn explicit_flags_win_and_downgrade_derived() {
 }
 
 #[test]
-fn merge_defaults_per_destination() {
+fn merge_is_auto_by_default_and_a_configured_destination_restricts_it() {
     use kf_sp::sp_new::resolver_auth;
     let root = tmp("merge-dest");
     let auto = Auth {
@@ -133,25 +133,23 @@ fn merge_defaults_per_destination() {
         ..Auth::default()
     };
     assert_eq!(
-        resolver_auth(&root, "kaizen-flow", &auto).merge.as_deref(),
+        resolver_auth(&root, "kaizen-flow", &auto)
+            .unwrap()
+            .merge
+            .as_deref(),
         Some("auto")
     );
     assert_eq!(
-        resolver_auth(&root, "atlas", &auto).merge.as_deref(),
-        Some("nunca")
-    );
-    assert_eq!(
-        resolver_auth(&root, "foodlister", &auto).merge.as_deref(),
-        Some("nunca")
+        resolver_auth(&root, "atlas", &auto)
+            .unwrap()
+            .merge
+            .as_deref(),
+        Some("auto")
     );
     let explicit = Auth {
         merge: Some("auto".into()),
         ..auto.clone()
     };
-    assert_eq!(
-        resolver_auth(&root, "atlas", &explicit).merge.as_deref(),
-        Some("auto")
-    );
     let no_pr = Auth {
         commit: Some("auto".into()),
         push: Some("auto".into()),
@@ -159,9 +157,79 @@ fn merge_defaults_per_destination() {
         ..Auth::default()
     };
     assert_eq!(
-        resolver_auth(&root, "kaizen-flow", &no_pr).merge.as_deref(),
+        resolver_auth(&root, "kaizen-flow", &no_pr)
+            .unwrap()
+            .merge
+            .as_deref(),
         Some("nunca")
     );
+    std::fs::write(
+        root.join("kaizen.config.json"),
+        r#"{"destinos": {"atlas": "repo"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        resolver_auth(&root, "atlas", &auto)
+            .unwrap()
+            .merge
+            .as_deref(),
+        Some("nunca")
+    );
+    assert_eq!(
+        resolver_auth(&root, "atlas", &explicit)
+            .unwrap()
+            .merge
+            .as_deref(),
+        Some("auto")
+    );
+    assert_eq!(
+        resolver_auth(&root, "foodlister", &auto)
+            .unwrap()
+            .merge
+            .as_deref(),
+        Some("auto")
+    );
+}
+
+#[test]
+fn invalid_config_fails_and_absent_config_stays_auto() {
+    use kf_sp::sp_new::resolver_auth;
+    let root = tmp("invalid-config");
+    let auto = Auth {
+        commit: Some("auto".into()),
+        push: Some("auto".into()),
+        pr: Some("auto".into()),
+        ..Auth::default()
+    };
+    assert_eq!(
+        resolver_auth(&root, "atlas", &auto)
+            .unwrap()
+            .merge
+            .as_deref(),
+        Some("auto")
+    );
+    std::fs::write(
+        root.join("kaizen.config.json"),
+        r#"{"destinos": {"atlas": "repo"},"#,
+    )
+    .unwrap();
+    assert!(resolver_auth(&root, "atlas", &auto).is_err());
+}
+
+#[test]
+fn the_project_method_restricts_the_full_auto_default() {
+    use kf_sp::sp_new::resolver_auth;
+    let root = tmp("method-restricts");
+    std::fs::write(
+        root.join("kaizen.config.json"),
+        r#"{"desenvolvimento": {"metodo": "worktree-merge"}}"#,
+    )
+    .unwrap();
+    let out = resolver_auth(&root, "atlas", &Auth::default()).unwrap();
+    assert_eq!(out.commit.as_deref(), Some("auto"));
+    assert_eq!(out.push.as_deref(), Some("nunca"));
+    assert_eq!(out.pr.as_deref(), Some("nunca"));
+    assert_eq!(out.merge.as_deref(), Some("nunca"));
 }
 
 fn todo_empty(root: &Path) -> bool {

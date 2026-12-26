@@ -53,6 +53,17 @@ pub fn ler(repo: &Path) -> Map<String, Value> {
     }
 }
 
+pub fn ler_estricto(repo: &Path) -> Result<Map<String, Value>, String> {
+    match std::fs::read(repo.join(CONFIG_NAME)) {
+        Ok(b) => match serde_json::from_slice::<Value>(&b) {
+            Ok(Value::Object(m)) => Ok(m),
+            Ok(_) => Err(format!("{CONFIG_NAME}: expected an object")),
+            Err(e) => Err(format!("{CONFIG_NAME}: invalid JSON ({e})")),
+        },
+        Err(_) => Ok(Map::new()),
+    }
+}
+
 pub const TODO_LIMIT_DEFAULT: usize = 40;
 
 pub fn todo_limit(c: &Map<String, Value>, project: &str) -> usize {
@@ -295,52 +306,34 @@ pub fn hooks(repo: &Path) -> Vec<Value> {
     out
 }
 
-fn destino_defeito(d: &str) -> [(&'static str, &'static str); 4] {
-    match d {
-        "vault" => [
-            ("commit", "auto"),
-            ("push", "auto"),
-            ("pr", "auto"),
-            ("merge", "nunca"),
-        ],
-        "kaizen-flow" => [
-            ("commit", "auto"),
-            ("push", "auto"),
-            ("pr", "auto"),
-            ("merge", "auto"),
-        ],
-        _ => [
-            ("commit", "auto"),
-            ("push", "auto"),
-            ("pr", "auto"),
-            ("merge", "nunca"),
-        ],
-    }
+fn configured_destination<'a>(c: &'a Map<String, Value>, project: &str) -> Option<&'a str> {
+    c.get("destinos")
+        .and_then(Value::as_object)
+        .and_then(|d| d.get(project))
+        .and_then(Value::as_str)
+        .filter(|d| ["vault", "kaizen-flow", "repo"].contains(d))
 }
 
 pub fn destino(c: &Map<String, Value>, project: &str) -> String {
-    let sobre = c
-        .get("destinos")
-        .and_then(Value::as_object)
-        .and_then(|d| d.get(project))
-        .and_then(Value::as_str);
-    if let Some(d) = sobre.filter(|d| ["vault", "kaizen-flow", "repo"].contains(d)) {
-        return d.to_string();
-    }
-    match project {
-        "kaizen-flow" => "kaizen-flow",
-        "atlas" | "foodlister" => "repo",
-        _ => "vault",
-    }
-    .to_string()
+    configured_destination(c, project)
+        .unwrap_or(match project {
+            "kaizen-flow" => "kaizen-flow",
+            "atlas" | "foodlister" => "repo",
+            _ => "vault",
+        })
+        .to_string()
 }
 
 pub fn autorizacoes(c: &Map<String, Value>, project: &str) -> Value {
-    let m: Map<String, Value> = destino_defeito(&destino(c, project))
-        .iter()
-        .map(|(k, v)| (k.to_string(), json!(v)))
-        .collect();
-    Value::Object(m)
+    let listed = c
+        .get("destinos")
+        .is_some_and(|d| d.as_object().is_none_or(|d| d.contains_key(project)));
+    let merge = if listed && configured_destination(c, project) != Some("kaizen-flow") {
+        "nunca"
+    } else {
+        "auto"
+    };
+    json!({"commit": "auto", "push": "auto", "pr": "auto", "merge": merge})
 }
 
 fn metodo_defeito(m: &str) -> Vec<(&'static str, Value)> {
@@ -633,8 +626,21 @@ mod tests {
         assert_eq!(desenvolvimento(&c), Value::Null);
         assert_eq!(destino(&c, "x"), "vault");
         assert_eq!(autorizacoes(&c, "x")["pr"], "auto");
-        assert_eq!(autorizacoes(&c, "x")["merge"], "nunca");
+        assert_eq!(autorizacoes(&c, "x")["merge"], "auto");
         assert_eq!(autorizacoes(&c, "kaizen-flow")["merge"], "auto");
+    }
+
+    #[test]
+    fn an_unreadable_destination_never_authorizes_the_merge() {
+        for v in [json!("Repo"), json!("valt"), json!(3), Value::Null] {
+            let c = mapa(json!({"destinos": {"atlas": v}}));
+            assert_eq!(autorizacoes(&c, "atlas")["merge"], "nunca");
+            assert_eq!(autorizacoes(&c, "foodlister")["merge"], "auto");
+        }
+        let c = mapa(json!({"destinos": "repo"}));
+        assert_eq!(autorizacoes(&c, "atlas")["merge"], "nunca");
+        let c = mapa(json!({"destinos": {"atlas": "kaizen-flow"}}));
+        assert_eq!(autorizacoes(&c, "atlas")["merge"], "auto");
     }
 
     #[test]
