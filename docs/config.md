@@ -17,14 +17,14 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | Key | Default | Used by |
 |---|---|---|
 | `spRoot` | `knowledge/projects/kaizen` | `sp-*` scripts: stories live in `<spRoot>/<project>/sp/{TODO,Doing,Done}` |
-| `docsRoot` | `knowledge/projects` | `doc-list.py`, `doc-move.py` (DR/DP documents) |
+| `docsRoot` | `knowledge/projects` | `kf doc-list`, `kf doc-move` (DR/DP documents) |
 | `reportsDir` | `reports/usage` | `kf report` |
 | `sources` | `["claude", "codex"]` | `kf usage`, `kf report` |
 | `prices` | bundled prices file (`rust/kf-usage/prices.json`) | cost calculation |
 | `test.cmd` | detected by `init` | command that runs the target project's tests (see below) |
 | `painelBackend` | `auto` | `sp-handoff --spawn`: where the new session runs (see below) |
 | `qualidade` | `{"coberturaDiff": 85}` | `kf sp-cobertura-diff`: minimum % coverage of the lines a diff adds (0-100; invalid falls back to 85). Also the quality profile (see below) |
-| `review` | `false` | Drops the independent review (`kf sp-revisor`) as a required step. Default on; an existing verdict that is not APROVADO still blocks the PR |
+| `review` | `true` | `false` drops the independent review (`kf sp-revisor`) as a required step; an existing verdict that is not APROVADO still blocks the PR |
 | `protectedFiles` | `["MEMORY.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursor/rules/kaizen-flow.mdc"]` | Context files the agent must not change unasked: `kf guard` (PreToolUse hook and `diff` gate) blocks edits unless `KAIZEN_ALLOW_PROTECTED=<reason>` is set (logged). An empty list turns the guard off |
 | `herdr` | `{"maxPanesPorTab": 2, "workspacePorProjeto": true}` | herdr backend layout (see below) |
 | `desenvolvimento` | none | development method: default authorisations and PR closing (see below) |
