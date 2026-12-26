@@ -28,6 +28,7 @@ Anunciar → executar → verificar (menor teste que cubra a alteração) → `[
 `kf da-stop <SP> --passo N.M --tentativas K --causa "<texto>" --proximo "<texto>"`:
 
 - rc 0: nova tentativa com outra hipótese, registada na `--causa`; repetir o mesmo comando sem mudar nada não conta como tentativa.
+- O mesmo gate falha 2.ª vez com correções da mesma premissa: escrever e testar a premissa diretamente antes de nova correção (ex.: duas correções assumem que `X` vale; testar `X` isolado; registar no journal em 1 linha).
 - rc 1: **parar**. O relatório fixo `## Paragem DA` (Passo, Tentativas, Causa, Próximo passo) vai para `## Report modo auto` do SP. Reverter: `kf michi-checkpoint restore` (`michi-modo-auto.md` §Paragem). Não commita nem move para Done (`michi-modo-auto.md` §Paragem).
 
 Outros `parar_se` do perfil (ambiguidade, ficheiro fora de escopo, custo) também param, com o mesmo relatório.
