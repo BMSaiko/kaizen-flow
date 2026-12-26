@@ -1,6 +1,8 @@
 # michi — fase verificar
 
-Ordem fixa: **gates → auditar → review**. Cada passo só corre se o anterior estiver verde; `skip auditar|review` salta só esse passo, nunca os gates.
+Ordem fixa: **gates → verify → dogfood → auditar → review**. Cada passo só corre se o anterior estiver verde; `skip verify|dogfood|auditar|review` salta só esse passo, nunca os gates.
+
+A skill `verify` corre quando o diff muda comportamento: constrói, usa e tenta partir o produto. Uma falha causada pela alteração bloqueia o ship. A skill `dogfood` corre a seguir, quando há algo que um agente ou humano usa.
 
 ## Gates por tipo de repo
 
@@ -39,7 +41,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 
 | RC | Significado | Ação |
 |---|---|---|
-| 0 | verde | seguir para auditar |
+| 0 | verde | seguir para verify |
 | 1 | vermelho ou `TIMEOUT` | bloqueia o avanço; corrigir a causa e repetir |
 | 2 | `test.cmd` proibido (`--force`, `git reset --hard`, segredos, …) | nada corre; corrigir a config |
 | 3 | sem `test.cmd` | nada corre, fica um aviso no SP; **perguntar ao user** (`kf perguntar`) o comando, nunca saltar em silêncio |

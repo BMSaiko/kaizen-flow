@@ -11,7 +11,7 @@
 | entender | `/dr` e `/grill-me` | opcional | decisões alinhadas; um SP de 8 secções já as traz |
 | plano | `/dp` | opcional | plano com `## Cortes`; sign-off do BMS (em auto, sem pergunta) |
 | fazer | `/da` | todas | testes do passo verdes |
-| verificar | `kf sp-gates` → `/auditar` (review independente, `kf sp-revisor` em background) | todas; review salvo `"review": false` no repo | gates rc 0; review APROVADO, ESCALAR após 3 iterações |
+| verificar | `kf sp-gates` → `/verify` → `/dogfood` → `/auditar` (review independente, `kf sp-revisor` em background) | todas; review salvo `"review": false` no repo | gates rc 0; review APROVADO, ESCALAR após 3 iterações |
 | ship | docs (`michi-docs.md`) → `/kf-ship` → `/report` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
 
 - **Review por repo:** `"review": false` no `kaizen.config.json` dispensa o revisor independente; um veredicto não APROVADO continua a bloquear. `kf sp-escalao` só propõe partir SPs grandes.
@@ -33,7 +33,7 @@ Sessão suja, handoff, painéis, lock: `michi-orquestracao.md`.
 
 ## Regras transversais
 
-- **Prova** observável do que foi entregue, em `proofs/` (`michi-prova.md`); **dogfood**: usar o artefacto; difícil de usar = melhorar antes de entregar.
+- **Prova** observável do que foi entregue, em `proofs/` (`michi-prova.md`); **dogfood** (skill `dogfood`): usar o artefacto; difícil de usar = melhorar antes de entregar.
 - **Pushback do BMS** («está errado»): recomeçar na fase a montante, por defeito entender.
 - **Commit/push/merge**: `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.
 - **Log longo** de CI ou gate: `kf log-resumo --file <log>`, nunca colar inteiro.

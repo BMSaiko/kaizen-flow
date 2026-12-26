@@ -134,7 +134,7 @@ A harness that only calls `kf` can run a whole story and resume it cold: no hook
 | [Edge cases](docs/edge-cases.md) | numbered `EC-NNN` catalog of interruptions, crashes and broken state, each linked to its test; coverage with `kf catalog` |
 | [Terminal panes](docs/term.md) | herdr panes, `kf term` and `kf term-ls` |
 | [Commands](docs/commands.md) | every `kaizen` command, option and workflow script |
-| [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/auditar`, `/pr-fase`, `/kf-ship` and the michi cycle |
+| [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/verify`, `/dogfood`, `/auditar`, `/pr-fase`, `/kf-ship` and the michi cycle |
 | [Tests](docs/testes.md) | `cargo test`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |
 | [Usage and cost](docs/usage-and-cost.md) | transcripts read, prices file, reports |
 | [Config](docs/config.md) | `kaizen.config.json`, `kaizen-hooks.json` and project folders |
