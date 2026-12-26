@@ -60,7 +60,8 @@ pub fn ler_estricto(repo: &Path) -> Result<Map<String, Value>, String> {
             Ok(_) => Err(format!("{CONFIG_NAME}: expected an object")),
             Err(e) => Err(format!("{CONFIG_NAME}: invalid JSON ({e})")),
         },
-        Err(_) => Ok(Map::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(e) => Err(format!("{CONFIG_NAME}: {e}")),
     }
 }
 
