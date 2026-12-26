@@ -17,7 +17,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | Key | Default | Used by |
 |---|---|---|
 | `spRoot` | `knowledge/projects/kaizen` | `sp-*` scripts: stories live in `<spRoot>/<project>/sp/{TODO,Doing,Done}` |
-| `docsRoot` | `knowledge/projects` | `doc-list.py`, `doc-move.py` (DR/DP documents) |
+| `docsRoot` | `knowledge/projects` | `kf doc-list`, `kf doc-move` (DR/DP documents) |
 | `reportsDir` | `reports/usage` | `kf report` |
 | `sources` | `["claude", "codex"]` | `kf usage`, `kf report` |
 | `prices` | bundled prices file (`rust/kf-usage/prices.json`) | cost calculation |
