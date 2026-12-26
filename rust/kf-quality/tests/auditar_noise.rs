@@ -41,6 +41,11 @@ fn test_data_and_compile_time_includes_are_not_findings() {
         "src/tested.rs",
         "#[cfg(test)]\nmod tests {\n    const P: &str = \"../x\";\n}\n",
     );
+    put(
+        &root,
+        "src/lone.rs",
+        "#[cfg(test)]\nuse std::fs;\nconst P: &str = \"../live\";\n",
+    );
     put(&root, "src/real.json", "{\n\"a\":\n");
     git(&root, &["init", "-q"]);
     git(&root, &["add", "-A"]);
@@ -60,4 +65,5 @@ fn test_data_and_compile_time_includes_are_not_findings() {
     assert!(!out.contains("path.json"), "{out}");
     assert!(!out.contains("src/lib.rs"), "{out}");
     assert!(!out.contains("src/tested.rs"), "{out}");
+    assert!(out.contains("src/lone.rs"), "{out}");
 }

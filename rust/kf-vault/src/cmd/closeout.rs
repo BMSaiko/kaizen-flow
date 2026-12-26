@@ -92,12 +92,13 @@ fn integrated(repo: &Path, trunk: &str, branch: &str) -> bool {
     merged.is_some() && merged == line(repo, &["rev-parse", &format!("{trunk}^{{tree}}")])
 }
 
-fn merged_heads(repo: &Path, gh: &Gh<'_>) -> BTreeSet<(String, String)> {
+fn merged_heads(repo: &Path, trunk: &str, gh: &Gh<'_>) -> BTreeSet<(String, String)> {
     let prs = gh(repo, "merged")
         .ok()
         .and_then(|out| serde_json::from_str::<Vec<Value>>(&out).ok())
         .unwrap_or_default();
     prs.iter()
+        .filter(|pr| pr.get("baseRefName").and_then(Value::as_str) == Some(trunk))
         .filter_map(|pr| {
             let field = |k: &str| pr.get(k).and_then(Value::as_str).map(String::from);
             Some((field("headRefName")?, field("headRefOid")?))
@@ -381,7 +382,7 @@ fn collect(repos: &[PathBuf], gh: &Gh<'_>) -> Report {
         }
         let has_origin = line(&repo, &["remote", "get-url", "origin"]).is_some();
         let merged = if has_origin {
-            merged_heads(&repo, gh)
+            merged_heads(&repo, &trunk, gh)
         } else {
             BTreeSet::new()
         };
@@ -403,7 +404,7 @@ fn collect(repos: &[PathBuf], gh: &Gh<'_>) -> Report {
 
 fn gh_prs(repo: &Path, state: &str) -> Result<String, String> {
     let fields = if state == "merged" {
-        "headRefName,headRefOid"
+        "headRefName,headRefOid,baseRefName"
     } else {
         "number,url,statusCheckRollup"
     };
@@ -615,7 +616,10 @@ mod tests {
         sh(&work, &["checkout", "-q", "main"]);
         fs::write(work.join("a"), "3\n").unwrap();
         sh(&work, &["commit", "-qam", "squash and follow up"]);
-        let merged = format!(r#"[{{"headRefName":"agent/done","headRefOid":"{tip}"}}]"#);
+        let merged = format!(
+            r#"[{{"headRefName":"agent/done","headRefOid":"{tip}","baseRefName":"main"}}]"#
+        );
+        let elsewhere = merged.replace(r#""baseRefName":"main""#, r#""baseRefName":"agent/other""#);
         let gh = |_: &Path, state: &str| -> Result<String, String> {
             Ok(if state == "merged" {
                 merged.clone()
@@ -625,6 +629,15 @@ mod tests {
         };
         let report = collect(std::slice::from_ref(&work), &gh);
         assert!(pending(&report, "branch agent/done is already in main"));
+        let stacked = |_: &Path, state: &str| -> Result<String, String> {
+            Ok(if state == "merged" {
+                elsewhere.clone()
+            } else {
+                "[]".into()
+            })
+        };
+        let report = collect(std::slice::from_ref(&work), &stacked);
+        assert!(!pending(&report, "branch agent/done is already in main"));
 
         sh(&work, &["checkout", "-q", "agent/done"]);
         fs::write(work.join("b"), "new\n").unwrap();
