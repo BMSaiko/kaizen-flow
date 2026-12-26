@@ -486,7 +486,7 @@ mod tests {
             Some(("owner".into(), "repo".into()))
         );
         assert_eq!(
-            parse_owner_repo("git@github.com:owner/repo.git"),
+            parse_owner_repo("git@localhost:owner/repo.git"),
             Some(("owner".into(), "repo".into()))
         );
         assert_eq!(parse_owner_repo("nonsense"), None);
