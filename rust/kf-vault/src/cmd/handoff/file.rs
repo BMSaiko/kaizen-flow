@@ -538,6 +538,34 @@ mod tests {
     }
 
     #[test]
+    fn write_keeps_reversals_with_and_without() {
+        let d = dir("rev").join("handoffs");
+        let with = write(
+            &d,
+            "**Objetivo**: a\n**Próximo passo**: c\n**Reversões**: adapter -> trait, razão: v1.0\n",
+            "z",
+            &st("2026-10-18-0905"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(&with).unwrap();
+        assert!(text.contains("**Reversões**: adapter -> trait"));
+        let without = write(
+            &d,
+            "**Objetivo**: a\n**Próximo passo**: c\n",
+            "y",
+            &st("2026-10-18-0906"),
+            "",
+            now_epoch(),
+        )
+        .unwrap();
+        assert!(!std::fs::read_to_string(&without)
+            .unwrap()
+            .contains("Reversões"));
+    }
+
+    #[test]
     fn write_v2_body_emits_format_2_frontmatter() {
         let d = dir("fmt2");
         let p = write(
