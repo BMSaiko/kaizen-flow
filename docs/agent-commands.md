@@ -10,6 +10,8 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 | `/sp-handoff [slug]` | optional slug | Logs progress in the story in Doing, prints the `/michi <path>` to resume, and (if you say yes) clears the context and resumes in the same pane. |
 | `/handoff [slug]` | optional short name | Like `/sp-handoff`, for a free conversation with no story: writes an ephemeral handoff (`kf handoff --write`), and (if you say yes) clears the context; the new session runs `kf handoff --consume`, which prints and deletes it. |
 | `/auditar [rapido|normal|total]` | optional mode | Read-only audit that detects the context (vault, code, story/PR, UI) and reports what is wrong (`kf auditar`); `--criar-sps` turns findings into fix stories; `kf auditar ciclo` loops fix and re-audit until approved. |
+| `/verify` | none | Builds the project, uses the change as a user would and tries to break it in an isolated folder; reports what ran and what happened |
+| `/dogfood` | none | Does a real task with what was built, as its user would, and fixes what is hard to use |
 | `/pr-fase` | | Used by the Ship phase (`/kf-ship`): opens the PR from the story, the pen test and the review (`kf pr-corpo`), following the story's `pr:` authorization. |
 | `/kf-ship` | | Ships the current branch: test-contract guard (`kf ship-testes-guard`), review loop, PR, CI watch and merge only when green and the project method allows it (`kf pr-fechar`). |
 | `/sp-loop` | | Runs several stories in sequence until all are Done (`kf sp-loop`); also the target of the session a loop handoff opens. |
@@ -38,7 +40,7 @@ Five phases. Only doing, verifying and shipping are required (`kf fase-check`); 
 | `entender` | no | `/dr`, `/grill-me` | what, why and risks are agreed (an 8-section story already has this) |
 | `plano` | no | `/dp` | a plan with TDD-shaped steps and its cuts |
 | `fazer` | yes | `/da` | the tests of each step pass, with proof saved in `proofs/` |
-| `verificar` | yes | `kf sp-gates`, `/auditar`, `kf sp-revisor` | gates exit 0 and the review approves (`"review": false` in `kaizen.config.json` drops the review) |
+| `verificar` | yes | `kf sp-gates`, `/verify`, `/dogfood`, `/auditar`, `kf sp-revisor` | gates exit 0, no failure caused by the change and the review approves (`"review": false` in `kaizen.config.json` drops the review) |
 | `ship` | yes | docs, `/kf-ship`, `/report`, `/reflect`, `/commit` | docs updated or `Docs: skip — <reason>`, CI green, `kf sp-fechar` |
 
 A Super Prompt given as input usually skips `entender`. Say "skip <phase>" or "go to DA" to jump. If you say the work is wrong or broken, michi restarts at an earlier phase (default: `entender`).

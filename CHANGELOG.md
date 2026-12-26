@@ -6,6 +6,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Added
+- Skill `/dogfood`: does a real task with what was built and fixes what is hard to use. It runs after `/verify` in the michi verify phase.
+- Skill `/verify`: builds the project, uses the change as a user would and tries to break it in an isolated folder. The michi verify phase runs it after the gates when behaviour changes.
 - `kf perf` measures the read-only commands with `hyperfine`, ranks them by real usage, checks byte-identical output between two binaries and guards against slowdowns on this machine (`docs/perf.md`).
 - `kaizen.config.json` accepts `"review": false` to drop the independent review in a repo.
 - `kf closeout [--repo DIR]...` checks the end of a session without changing anything: git state, open PRs and CI, SPs in Doing, worktrees, agent branches, stashes and `COMMIT_*.md` files, listed as done, pending, needs decision or not checked.
@@ -61,6 +63,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- `kf self-update` rejects an empty or flag-like `--repo` value with the usage line.
+- Claim locks are written before they appear, so two sessions can no longer take over the same stale lock.
 - `kf self-update --repo` accepts a relative path; it used to look for `rust/rust/kf`.
 - `kf sp-organize` no longer appends the date a second time to SPs whose slug already ends in one.
 - `kf closeout` treats a branch as merged when a merged PR has the same head commit, even after the trunk has moved on.

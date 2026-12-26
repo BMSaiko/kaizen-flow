@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="430" viewBox="0 0 1200 430" role="img" aria-labelledby="t d">
   <title id="t">michi cycle</title>
-  <desc id="d">michi cycle in five phases: entender and plano are optional; fazer, verificar and ship are required.</desc>
+  <desc id="d">michi cycle in five phases: entender and plano are optional; fazer, verificar and ship are required; verificar runs gates, verify, dogfood and review.</desc>
   <rect width="1200" height="430" rx="24" fill="#0f172a"/>
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
 <text x="600" y="62" text-anchor="middle" font-size="40" font-weight="700" fill="#f8fafc">michi</text>
@@ -22,8 +22,9 @@
 <path d="M700 200H722" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><path d="M732 200l-10-6v12z" fill="#94a3b8"/>
 <rect x="736" y="140" width="192" height="120" rx="18" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>
 <text x="832" y="182" text-anchor="middle" font-size="24" font-weight="600" fill="#fbbf24">verificar</text>
-<text x="832" y="214" text-anchor="middle" font-size="15" fill="#cbd5e1">gates · review</text>
-<text x="832" y="240" text-anchor="middle" font-size="13" fill="#94a3b8">required</text>
+<text x="832" y="207" text-anchor="middle" font-size="15" fill="#cbd5e1">gates · verify</text>
+<text x="832" y="227" text-anchor="middle" font-size="15" fill="#cbd5e1">dogfood · review</text>
+<text x="832" y="248" text-anchor="middle" font-size="13" fill="#94a3b8">required</text>
 <path d="M932 200H954" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><path d="M964 200l-10-6v12z" fill="#94a3b8"/>
 <rect x="968" y="140" width="192" height="120" rx="18" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
 <text x="1064" y="182" text-anchor="middle" font-size="24" font-weight="600" fill="#34d399">ship</text>
