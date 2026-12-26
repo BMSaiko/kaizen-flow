@@ -524,7 +524,7 @@ pub fn candidates(r: &Report, threshold: u64, sps_root: &Path, date: &str) -> Va
     json!({"threshold": threshold, "candidates": list})
 }
 
-fn default_dir() -> PathBuf {
+pub fn default_dir() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     PathBuf::from(home).join(".claude").join("projects")
 }

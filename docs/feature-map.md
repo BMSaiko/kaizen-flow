@@ -24,6 +24,7 @@
 | kf-orq | wip | `rust/kf-orq` | `rust/kf-orq/tests/{pane_backend,sp_close,sp_loop_e2e}.rs`, `rust/kf/tests/next_cycle.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-paineis-delegar-herdr-2026-12-20 |
 | kf-painel | wip | `rust/kf-painel` | `rust/kf/tests/{panel_no_hooks,golden_panel_hook}.rs` | - | - | - | kaizen-flow-painel-sem-hooks-2026-12-20 |
 | kf-parity | wip | `rust/kf-parity` | `rust/kf-parity/tests/matrix.rs` | - | - | - | kaizen-flow-prova-null-harness-2026-12-20 |
+| kf-perf | wip | `rust/kf-perf` | `rust/kf-perf/tests/lab.rs` | - | - | - | - |
 | kf-pr | wip | `rust/kf-pr` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-projdocs | wip | `rust/kf-projdocs` | `docs/provas/project-docs.md` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-papeis-modelo-neutros-2026-12-20 |
 | kf-quality | wip | `rust/kf-quality` | `rust/kf-quality/tests/manifest_dir_paths.rs`, `rust/kf-quality/tests/neutrality.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-prova-null-harness-2026-12-20 |

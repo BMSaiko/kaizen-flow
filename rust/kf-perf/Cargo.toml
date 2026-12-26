@@ -1,0 +1,13 @@
+[package]
+name = "kf-perf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kf-bottlenecks = { path = "../kf-bottlenecks" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+
+[dev-dependencies]
+kf-test = { path = "../kf-test" }
