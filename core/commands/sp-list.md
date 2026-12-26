@@ -2,9 +2,9 @@
 description: Listar os Super Prompts pendentes (TODO e Doing) agrupados por programa, com estado, prioridade e idade
 version: 1.1.0
 ---
-Corre `kf sp-list $ARGUMENTS` (no vault, `scripts/sb.py sp list $ARGUMENTS` é equivalente) (sem argumentos = Doing antes de TODO, P1→P3, mais antigo primeiro; aceita `--sort priority|created|status`, `--reverse`, `--project <nome>`, `--status todo|doing`, `--all`, `--flat`, `--tudo`) e mostra a saída tal como vem, em português europeu, destacando as linhas com `⚠ status≠pasta`.
+Corre `kf sp-list $ARGUMENTS` (sem argumentos = Doing antes de TODO, P1→P4, mais antigo primeiro; aceita `--sort priority|created|status`, `--reverse`, `--project <nome>`, `--status todo|doing`, `--all`, `--flat`, `--tudo`) e mostra a saída tal como vem, em português europeu, destacando as linhas com `⚠ status≠pasta`.
 
-A saída abre com `Próximo: <slug>` (primeiro SP elegível: Doing antes de TODO, P1→P3, sem dependências por cumprir, mãe `kind: program` nunca conta) e `Bloqueados (N)` com `slug ← dependência em falta` (máx. 5). Tem no máximo 40 linhas, com `… +N linhas (--tudo)` no corte; `--tudo` mostra tudo.
+A saída abre com `Próximo: <slug>` (primeiro SP elegível: Doing antes de TODO, P1→P4, sem dependências por cumprir, mãe `kind: program` nunca conta) e `Bloqueados (N)` com `slug ← dependência em falta` (máx. 5). Tem no máximo 40 linhas, com `… +N linhas (--tudo)` no corte; `--tudo` mostra tudo.
 
 Por omissão a vista é agrupada: cada SP-mãe (`kind: program`) com o progresso (`2/3 feitos`, `pronto para fechar`) e os filhos (`parent:`) por baixo, com `├─`/`└─`, estado (`▶ Doing`, `○ TODO`, `✔ Done`), prioridade, data de criação com idade (`2026-10-16 (2d)`) e `aguarda: <dependências por cumprir>` (só aviso, nunca bloqueia); os SPs sem mãe vêm a seguir. `--flat` dá a tabela plana antiga (com `#`); `--tree` é sinónimo do predefinido.
 

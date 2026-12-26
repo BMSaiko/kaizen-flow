@@ -26,8 +26,8 @@
 - **Painéis interativos (`sp-autor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
 - **Reviewer (`kf sp-revisor`)**: runs as a `claude -p` process, so it needs the `claude` CLI logged in even when the SP runs on pi.
 - **Hooks de painel (`kf kf-painel-hook` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
-- **`handoff_pane.py` (escrita via tmux)**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
-- **`ask-guard.py` / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.
+- **Escrita no painel via tmux**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
+- **`kf ask-guard` / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.
 - **`kf context-guard` bloqueante**: em pi só avisa e faz steer do handoff, não bloqueia fim de turno.
 
 ## Profile
@@ -50,17 +50,16 @@
 ## Install the extension
 
 ```sh
-pi -e <project>/pi/extensions/kf-context.ts -e <project>/pi/extensions/kf-hooks.ts --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-tensor-int8-262k
+pi -e <kaizen-flow>/core/pi/extensions/kf-context.ts -e <kaizen-flow>/core/pi/extensions/kf-hooks.ts --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-tensor-int8-262k
 ```
 
-`kf init` installs it in the project's `pi/extensions/`. The extension shells out to `kf context-guard` on `PATH` (override the binary with `KF_BIN`), so any copy works: `pi -e <file>` or a copy into `~/.pi/agent/extensions/` (the install is a copy, not a symlink).
+The extensions live in `core/pi/extensions/` of this repo; `kf init` does not install them. The context extension shells out to `kf context-guard` on `PATH` (override the binary with `KF_BIN`), so any copy works: `pi -e <file>` or a copy into `~/.pi/agent/extensions/` (the install is a copy, not a symlink).
 
 ## Verify
 
 ```sh
 cargo test -p kf-vault handoff
 cargo test -p kf-modelos
-npm test
 cargo test -p kf-core -p kf-sp -p kf-modelos -p kf-orq  # no workspace rust/
 ```
 
@@ -68,7 +67,7 @@ Manual proof (herdr): `pi --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-t
 
 ## sp-loop tick on both harnesses
 
-`kf sp-loop check` is the only tick. Claude Code runs it as the `Stop` hook in `.claude/settings.json`. pi runs the same command through `kf-hooks.ts` on `agent_before_settle`: while the loop has pending SPs it exits with rc 2 and the instruction to run the next SP, so the turn continues without a user prompt (at most 3 continuation rounds per prompt, reset on every user input). No pi-specific loop code exists; `KF_HARNESS=pi` is set for the hook. Check with `KF_PI_HOOKS_LOG=<file> pi -e <project>/pi/extensions/kf-hooks.ts -p ...` and look for `Stop - rc=2 :: kf sp-loop check`.
+`kf sp-loop check` is the only tick. Claude Code runs it as the `Stop` hook in `.claude/settings.json`. pi runs the same command through `kf-hooks.ts` on `agent_before_settle`: while the loop has pending SPs it exits with rc 2 and the instruction to run the next SP, so the turn continues without a user prompt (at most 3 continuation rounds per prompt, reset on every user input). No pi-specific loop code exists; `KF_HARNESS=pi` is set for the hook. Check with `KF_PI_HOOKS_LOG=<file> pi -e <kaizen-flow>/core/pi/extensions/kf-hooks.ts -p ...` and look for `Stop - rc=2 :: kf sp-loop check`.
 
 ## Lacunas conhecidas (para corrigir)
 
@@ -76,7 +75,7 @@ Manual proof (herdr): `pi --provider kz-basalt --model kz-Qwen4-35B-A3B-vision-t
 |---|---|---|
 | painéis paralelos | Grande | SP filho: jobs sequenciais + `kf handoff --launch` em série |
 | `sp-autor` (painel interativo) | Grande | SP filho: versão CLI `--cli` com prompts texto |
-| Hooks `Stop`/`SessionStart`/`PreToolUse` nativos | feito | `kf-hooks.ts` (testes `tests/pi-kf-hooks.test.js`) |
+| Hooks `Stop`/`SessionStart`/`PreToolUse` nativos | feito | `kf-hooks.ts` |
 | `ask-guard` (bloquear fim de turno sem `AskUserQuestion`) | Pequena | TDD: extensão pi verifica `state` do SP antes de deixar turno acabar |
 | `context-guard` bloqueante | Pequena | TDD: extensão pi retorna erro se >100% (pi permite?) |
 | `kf-painel-hook` → sem herdr | Média | SP filho: estado do painel em ficheiro JSON; pi extension lê/escreve |

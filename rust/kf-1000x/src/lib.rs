@@ -56,7 +56,7 @@ fn state_dir(args: &[String]) -> PathBuf {
 }
 
 pub const USAGE: &str =
-    "usage: kf 1000x <status|step <speed|prune|prop|prove>> [--json] [--state-dir DIR]\n";
+    "usage: kf 1000x <status|step <speed|prune|prop|prove>> [--json] [--state-dir DIR]\n       kf 1000x speed record --out F [--runs N] [--hyperfine CMD] --cmd NAME=COMMAND ...\n       kf 1000x speed compare --baseline F --current F [--tolerance PCT]\n       kf 1000x prune plan --crate C --bin B --spec S --baseline F\n       kf 1000x prune gate --step NAME=COMMAND ... --before-lines N --after-lines N [--dir DIR]\n       kf 1000x prop <check --registry FILE --root DIR|guard --root DIR --rev REV>\n       kf 1000x prove check --registry FILE --root DIR [--run-kani] [--cargo CMD]\n       kf 1000x corpus <record|diff> [--bin B] [--spec S] [--out F] [--baseline F]\n";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let dir = state_dir(args);

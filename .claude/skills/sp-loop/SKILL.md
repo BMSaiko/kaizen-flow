@@ -23,6 +23,8 @@ Loop de execução de SPs: o estado vive em `kf sp-loop` (`.kaizen/estado/`) e o
 
 À espera de trabalho em fundo (gate, CI, merge): `kf sp-loop wait --id <nome> --delay N` (N = duração esperada em segundos) cala o `check` até expirar, e o `ScheduleWakeup` usa o mesmo N em vez de 60.
 
+Claims: cada SP em execução tem um claim com dono e heartbeat. `kf sp-loop wait` renova o heartbeat. O claim expira quando o dono deixa de estar ativo ou quando o heartbeat passa o TTL (`KF_CLAIM_TTL`, 3600 s por defeito); outro loop pode então ficar com o SP.
+
 ## `--tick`
 Primeiro passo: `kf sp-loop tick-check --id <nome>`; `closed; tick dropped` = terminar o turno já, sem `ScheduleWakeup`, sem ler mais nem `status`. Só `active` continua. Sem grill: `kf loop-state get <chave>` (sem estado = loop terminado, parar sem rearmar), `kf sp-loop status`, continuar na ação a seguir a `acao` com `perm` e `alvos` já gravados.
 
