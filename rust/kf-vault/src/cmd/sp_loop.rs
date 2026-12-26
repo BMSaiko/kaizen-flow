@@ -378,6 +378,19 @@ fn wake_remaining(dir: &Path, id: &str) -> Option<i64> {
     (left > 0).then_some(left)
 }
 
+fn heartbeat_claims(dir: &Path, id: &str) {
+    let owner = lp::loop_key(id);
+    let Ok(Some(state)) = lp::load(dir, id) else {
+        return;
+    };
+    for e in &state.entries {
+        let repo = claim_repo(&e.slug);
+        if ls::lock_owner(&repo, None).as_deref() == Some(owner.as_str()) {
+            let _ = ls::heartbeat(&owner, &repo, None, time::agora());
+        }
+    }
+}
+
 fn wait_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
     let dir = state_dir(args);
@@ -388,6 +401,7 @@ fn wait_cmd(args: &[String]) -> Result<u8, String> {
         .filter(|n| *n >= 1)
         .ok_or("--delay needs an integer >= 1")?;
     arm_wake(&dir, &id, delay)?;
+    heartbeat_claims(&dir, &id);
     println!("sp-loop {id}: wakeup armed for {delay}s");
     Ok(0)
 }
