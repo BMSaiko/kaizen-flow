@@ -214,6 +214,9 @@ fn invalid_config_fails_and_absent_config_stays_auto() {
     )
     .unwrap();
     assert!(resolver_auth(&root, "atlas", &auto).is_err());
+    std::fs::remove_file(root.join("kaizen.config.json")).unwrap();
+    std::fs::create_dir(root.join("kaizen.config.json")).unwrap();
+    assert!(resolver_auth(&root, "atlas", &auto).is_err());
 }
 
 #[test]
