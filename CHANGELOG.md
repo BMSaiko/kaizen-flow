@@ -65,6 +65,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
 
 ### Changed
+- `kf sp-new` creates every story in full auto: commit, push, PR and merge `auto` in every project. `destinos` in `kaizen.config.json` still restricts merge, now also for atlas and foodlister, and explicit flags win. Existing stories do not change.
 - `kf sp-revisor` without `--base` reviews against the main branch of the repo in `--cwd` instead of always `master`; with no main branch it exits 2 and asks for `--base`.
 - The pi profile in `modelos.json` uses the `kz-basalt` provider and keeps only the two Qwen4 local models; the `kf-*` local aliases and the `locais` profiles are gone from the shipped config.
 - `kf gate --full` compares with the local base branch in a repo without an `origin` remote, instead of failing on the fetch.

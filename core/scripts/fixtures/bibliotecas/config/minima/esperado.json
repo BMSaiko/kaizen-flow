@@ -34,13 +34,13 @@
       "commit": "auto",
       "push": "auto",
       "pr": "auto",
-      "merge": "nunca"
+      "merge": "auto"
     },
     "outro": {
       "commit": "auto",
       "push": "auto",
       "pr": "auto",
-      "merge": "nunca"
+      "merge": "auto"
     }
   },
   "desenvolvimento": null,
