@@ -14,10 +14,10 @@ Done único (release só Done com release notes na checklist): `michi/references
 | Passo | Comando | Saída |
 |---|---|---|
 | 1. Plano | `kf release plan` | versão proposta e notas do CHANGELOG; só leitura; rc 2 = nada a lançar (parar) |
-| 2. Preparar | `kf release prepare [--gate CMD]...` | ramo `agent/release-x-y-z`, bump do `package.json`, `[Unreleased]` → `[x.y.z]`, gates, push e PR |
+| 2. Preparar | `kf release prepare [--gate CMD]...` | ramo `agent/release-x-y-z`, bump da versão no manifesto (`rust/Cargo.toml`, `Cargo.toml` ou `package.json`), `[Unreleased]` → `[x.y.z]`, gates, push e PR |
 | 3. Merge | skill `kf-ship` (ou `kf pr-fechar <nº>`) | merge só com CI verde e o método a permitir |
 | 4. Confirmar | mostrar ao user versão, PR mergeado e notas; pedir «sim» explícito | sem «sim» parar aqui |
-| 5. Publicar | `kf release publish --confirmo` | tag anotada `vX.Y.Z` empurrada; o workflow `publish.yml` publica com provenance |
+| 5. Publicar | `kf release publish --confirmo` | tag anotada `vX.Y.Z` empurrada; o workflow do repo publica (`release.yml` se existir, senão `publish.yml`) |
 
 ## Códigos
 

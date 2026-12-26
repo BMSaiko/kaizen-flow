@@ -34,6 +34,8 @@ O `ci.yml` corre em cada PR e em push para `main`, só em Linux:
 | `rust` | `cargo test`, `cargo clippy`, `cargo fmt --check` e `kf neutralidade` |
 | `1000x` | verificações `prop`, `prove` e `corpus diff` do `kf 1000x` |
 
+Outros workflows: `codeql.yml` (análise de código), `release.yml` (cria a release numa tag) e `canary.yml` (diário, ver «sp-loop reliability»).
+
 ## Catálogo EC/UC e limiar 0,9
 
 O workflow mede a cobertura de casos: `docs/catalogo.json` é a fonte única dos edge cases (`EC-NNN`, por categoria) e dos use cases (`UC-NNN`); `docs/edge-cases.md` e `docs/use-cases.md` são gerados a partir dele (`kf catalog render`).
@@ -42,7 +44,6 @@ O workflow mede a cobertura de casos: `docs/catalogo.json` é a fonte única dos
 - `kf catalog --check`: valida a estrutura (IDs únicos e sem buracos, categorias com casos, testes existentes, nome do teste sem outro `ec_NNN`/`uc_NNN`) e que os `.md` estão em dia; rc 1 em qualquer problema.
 - `kf catalog` (report): corre os testes ligados e imprime cobertos/total; rc 0 só com EC ≥ 0,9 e UC = 1,0 (`limiar` no JSON). `--json` para máquinas, `--no-run` conta os testes ligados sem os correr.
 - Para cobrir um caso: escrever o teste, trocar `por cobrir` pelo nome real em `docs/catalogo.json`, correr `kf catalog render` e `kf catalog --check`.
-- Linha de base (2026-11-16): EC 43/59 (0,73), UC 22/34 (0,65); rc 1 até os filhos do programa de retoma fecharem os casos em falta. Em 2026-11-19: UC 34/34 (1,0) com os testes e2e.
 
 ## `kf quality` e branch protection
 

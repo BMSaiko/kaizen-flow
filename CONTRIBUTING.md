@@ -57,19 +57,8 @@ Personal values never live in `core/`: `kf init`/`doctor` fill the `{{userName}}
 ## Code layout
 
 - Every command lives in the `kf` binary (`rust/kf`); `init`, `doctor`, `status`, `demo` and `privacy-audit` are in the `kf-install` crate.
-- `core/scripts/` is zero `.py` (python-zero): everything lives in the Rust crates under `rust/`; frontmatter, `relocate` and the SP reads live in the `kf engine` CLI. No module is above 300 lines.
-- Dead imports and exports were removed; public behaviour (CLI, commands, skills) is unchanged.
+- `core/scripts/` is zero `.py` (python-zero): everything lives in the Rust crates under `rust/`; frontmatter, `relocate` and the SP reads live in the `kf engine` CLI.
 - Diagrams (`architecture.svg`, `michi-cycle.svg`, `sp-workflow.svg` in `docs/assets/`): edit the SVG files directly (the old generator `build-diagrams.py` was removed).
-
-### Before / after the cleanup (non-test `.py`/`.js`)
-
-| | before (`main`) | after |
-|---|---|---|
-| files | 38 | 52 |
-| lines | 9722 | 10206 |
-| `sp-handoff.py` | 549 | 162 |
-
-Lines grew because the monoliths became small modules and new tests went in; the gain is in module size and shared helpers, not total lines.
 
 ## Zero `.py` (python-zero concluído)
 
@@ -77,4 +66,4 @@ A migração para Rust acabou: não há nenhum `.py` no repo. A política e o hi
 
 ## Branch protection (ação do maintainer)
 
-Em Settings → Branches → `main`, exigir como checks obrigatórios do PR: `test / test` (todas as combinações da matriz), `coverage / test` e `smoke`. A cobertura é só informativa (artefacto `coverage-*`), sem limiar.
+Em Settings → Branches → `main`, exigir como checks do PR os jobs do `ci.yml` (`test`, `smoke`, `quality`, `rust`, `1000x`). Detalhe em [docs/testes.md](docs/testes.md).

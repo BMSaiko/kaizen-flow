@@ -21,7 +21,7 @@ kf --help
 A small workflow for working with coding agents:
 
 - **SP** (Super Prompt): a user story in 8 fixed sections (role, context, objective, success criteria, constraints, seams, steps, done-when).
-- **michi**: the cycle that executes an SP: research, plan (TDD-shaped), act, gates, report, reflect, commit proposal.
+- **michi**: the cycle that executes an SP in five phases: understand, plan, do, verify and ship (`entender`, `plano`, `fazer`, `verificar`, `ship`). The last three are required.
 - **Kaizen**: every cycle ends with a reflect step, so the workflow gets cheaper and sharper each time.
 - **Usage analysis**: tokens and API-equivalent cost per day, session, model and 5 h window, from your local transcripts (metrics only, never conversation content).
 
@@ -44,6 +44,8 @@ kf usage --days 30                                                  # what it co
 
 Want to see the cycle first? `kf demo` runs it end to end in a throwaway folder (init, write an SP, gates, Done, report); `--keep` leaves the folder. Recording: [`docs/assets/demo.cast`](docs/assets/demo.cast) (play with `asciinema play`).
 
+A new story is a skeleton: `kf sp-new` warns until you fill in its gates, decisions and cuts.
+
 More detail in [Install](#install) and the [documentation](#documentation).
 
 ## Contents
@@ -63,11 +65,11 @@ More detail in [Install](#install) and the [documentation](#documentation).
 </p>
 
 <p align="center">
-  <img src="docs/assets/michi-cycle.svg" alt="michi cycle: dr, grill, dp, da, then gates, auditar, review and docs, then ship (kf-ship), report, reflect and commit proposal" width="100%">
+  <img src="docs/assets/michi-cycle.svg" alt="michi cycle: entender and plano are optional; fazer, verificar and ship are required" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="Architecture: one neutral core of skills, commands and scripts used through the kf binary" width="100%">
+  <img src="docs/assets/architecture.svg" alt="Architecture: core skills and commands, the kf binary, your project" width="100%">
 </p>
 
 In parallel mode each story runs in its own terminal pane (up to 3 in total) with its own worktree and a status file; the state file brings questions and permission requests to you. No `Agent` subagents are used.
@@ -139,6 +141,13 @@ A harness that only calls `kf` can run a whole story and resume it cold: no hook
 | [Handoff](docs/handoff.md) | fresh-context handoff, parallel panes, backends, CLI vs desktop app |
 | [Privacy audit](docs/privacy-audit.md) | what `kf privacy-audit` scans for |
 | [Error log](docs/error-log.md) | `kf_errlog`: JSONL log of script failures, location, fields, secret filtering |
+| [Performance](docs/perf.md) | `kf perf`: measure commands and guard against slowdowns |
+| [Project docs](docs/project-docs.md) | the project docs standard and `kf docs-check` |
+| [Development](docs/development.md) | build, test and gates of this repo |
+| [Git workflow](docs/git-workflow.md) | branches, commits and pull requests |
+| [Glossary](docs/glossary.md) | SP, michi, Kaizen, gate |
+| [Scope](docs/scope.md) | what is in and out |
+| [Feature map](docs/feature-map.md) | where each feature lives and its tests |
 
 ## Known limits
 
