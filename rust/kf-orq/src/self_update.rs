@@ -210,7 +210,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                     )
                 }
             },
-            "--repo" => match it.next() {
+            "--repo" => match it.next().filter(|v| !v.is_empty() && !v.starts_with('-')) {
                 Some(v) => repo = Some(PathBuf::from(v)),
                 None => {
                     return (
@@ -400,6 +400,12 @@ mod tests {
     fn relative_repo_becomes_absolute() {
         assert!(absolute(PathBuf::from(".")).is_absolute());
         assert_eq!(absolute(PathBuf::from("/r")), PathBuf::from("/r"));
+    }
+
+    #[test]
+    fn rejects_empty_or_flag_like_repo() {
+        assert_eq!(run(&["--repo".into(), String::new()]).2, 2);
+        assert_eq!(run(&["--repo".into(), "--dry-run".into()]).2, 2);
     }
 
     #[test]
