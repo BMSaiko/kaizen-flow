@@ -63,11 +63,11 @@ More detail in [Install](#install) and the [documentation](#documentation).
 </p>
 
 <p align="center">
-  <img src="docs/assets/michi-cycle.svg" alt="michi cycle: dr, grill, dp, da, then gates, auditar, review and docs, then ship (kf-ship), report, reflect and commit proposal" width="100%">
+  <img src="docs/assets/michi-cycle.svg" alt="michi cycle: entender and plano are optional; fazer, verificar and ship are required" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="Architecture: one neutral core of skills, commands and scripts used through the kf binary" width="100%">
+  <img src="docs/assets/architecture.svg" alt="Architecture: core skills and commands, the kf binary, your project" width="100%">
 </p>
 
 In parallel mode each story runs in its own terminal pane (up to 3 in total) with its own worktree and a status file; the state file brings questions and permission requests to you. No `Agent` subagents are used.

@@ -10,18 +10,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kaizen.config.json` accepts `"review": false` to drop the independent review in a repo.
 - `kf closeout [--repo DIR]...` checks the end of a session without changing anything: git state, open PRs and CI, SPs in Doing, worktrees, agent branches, stashes and `COMMIT_*.md` files, listed as done, pending, needs decision or not checked.
 - `kf eval --ativacao [skill]` runs fixed phrases from `casos/ativacao.toml` against the repository skills in an isolated folder and reports which skill each phrase opens, with hits per skill; it exits 1 below the threshold.
-
-### Removed
-- **Breaking:** SP tiers no longer change the mandatory phases: every SP needs `fazer`, `verificar` and `ship`; `escalao:` is ignored and no longer written. A dp plan file is no longer required; new SPs list their cuts in `## Cortes`.
-- **Breaking:** `kf dossier`, `kf retomar` and the `--sem-dossier` flag of `kf sp-journal` and `kf fase-check`. The `## Dossier` section of an SP is no longer read.
-- **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
-
-### Fixed
-- `kf docs-init --help` lists `--design`; the unused `core/scripts/wez-layouts/` folder of the removed `kf wez` is gone.
-- `kf health` no longer reports `kf sp-loop check`, `kf handoff --precompact` or a `kf` call inside `$(...)` as hooks without an rc test.
-- `kf perf schedule` writes the vault and the folder of `hyperfine` into the service; without them the scheduled guard failed under systemd.
-- `sp-close-guard` no longer tells the agent to ask before using a waiver: asking never unblocked it. It says the user has to run the command.
-- `kf pendentes` reads SPs in Doing from the central SP folder; it looked in the old vault folder and reported none.
+- `kf handoff --stats [--days N]`: tool calls, reads and context spent by resumed sessions before their first change.
+- Skill `/otimizar <repo> <end time>`: one loop that improves and cleans a repo with before/after measurements, one commit per change and one pull request. A short profile per repo sets the base branch, gate, targets and what must not be touched.
+- `kf next [SP] [--json]`: reads an SP, its journal, worktree and pull request and says the one command that comes next, its phase and why. It never writes.
+- `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`.
+- `kf push-guard` in Claude Code adds `|| exit 1` to a `cd` followed by `;` or a new line before a commit, instead of refusing.
+- `kf neutralidade`: fails when the core names a harness or model outside the adapter files listed in `neutrality.json`; older mentions are frozen in a per-file baseline that may not grow. Runs in the CI `rust` job.
+- `kf parity --matrix`: fails when a flow in `docs/pi-paridade.md` is missing because of hooks.
+- Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
 
 ### Changed
 - `kf wt-curator` and `kf health` are faster: they look for the SP of a worktree only in tracked files, after the dirty check has already ruled out untracked ones.
@@ -46,23 +42,6 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf ship-proof` asks GitHub about up to eight stories at a time (about 20s to 3s here), same report in the same order.
 - `kf` internals: duplicated helpers shared, redundant clones and unused code removed.
 - The `sp-move` and metrics tests no longer read the real transcripts, and the `kf` integration tests keep their errors out of the user error log.
-
-### Fixed
-- `kf gate --full` no longer suggests `kf link --apply` when the skill mirror is behind: in this repo it replaced the files with symlinks.
-- The missing dp plan error now names the central plan folder too.
-- `docs/feature-map.md` no longer lists two removed test paths.
-
-### Added
-- `kf handoff --stats [--days N]`: tool calls, reads and context spent by resumed sessions before their first change.
-- Skill `/otimizar <repo> <end time>`: one loop that improves and cleans a repo with before/after measurements, one commit per change and one pull request. A short profile per repo sets the base branch, gate, targets and what must not be touched.
-- `kf next [SP] [--json]`: reads an SP, its journal, worktree and pull request and says the one command that comes next, its phase and why. It never writes.
-- `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`.
-- `kf push-guard` in Claude Code adds `|| exit 1` to a `cd` followed by `;` or a new line before a commit, instead of refusing.
-- `kf neutralidade`: fails when the core names a harness or model outside the adapter files listed in `neutrality.json`; older mentions are frozen in a per-file baseline that may not grow. Runs in the CI `rust` job.
-- `kf parity --matrix`: fails when a flow in `docs/pi-paridade.md` is missing because of hooks.
-- Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
-
-### Changed
 - `kf sp-new` creates every story in full auto: commit, push, PR and merge `auto` in every project. `destinos` in `kaizen.config.json` still restricts merge, now also for atlas and foodlister, and explicit flags win. Existing stories do not change.
 - `kf sp-revisor` without `--base` reviews against the main branch of the repo in `--cwd` instead of always `master`; with no main branch it exits 2 and asks for `--base`.
 - The pi profile in `modelos.json` uses the `kz-basalt` provider and keeps only the two Qwen4 local models; the `kf-*` local aliases and the `locais` profiles are gone from the shipped config.
@@ -73,9 +52,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor` runs the review in a read-only `claude -p` process (`claude-opus-5-6`, effort `medium`, no fallback) at every level and waits for it. Findings are saved only when the output ends with a verdict that matches them; a missing program, a failed exit, a timeout (rc 3) or a bad output leaves no findings file.
 
 ### Removed
+- **Breaking:** SP tiers no longer change the mandatory phases: every SP needs `fazer`, `verificar` and `ship`; `escalao:` is ignored and no longer written. A dp plan file is no longer required; new SPs list their cuts in `## Cortes`.
+- **Breaking:** `kf dossier`, `kf retomar` and the `--sem-dossier` flag of `kf sp-journal` and `kf fase-check`. The `## Dossier` section of an SP is no longer read.
+- **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- `kf docs-init --help` lists `--design`; the unused `core/scripts/wez-layouts/` folder of the removed `kf wez` is gone.
+- `kf health` no longer reports `kf sp-loop check`, `kf handoff --precompact` or a `kf` call inside `$(...)` as hooks without an rc test.
+- `kf perf schedule` writes the vault and the folder of `hyperfine` into the service; without them the scheduled guard failed under systemd.
+- `sp-close-guard` no longer tells the agent to ask before using a waiver: asking never unblocked it. It says the user has to run the command.
+- `kf pendentes` reads SPs in Doing from the central SP folder; it looked in the old vault folder and reported none.
+- `kf gate --full` no longer suggests `kf link --apply` when the skill mirror is behind: in this repo it replaced the files with symlinks.
+- The missing dp plan error now names the central plan folder too.
+- `docs/feature-map.md` no longer lists two removed test paths.
 - The `kf next` cycle test no longer fails when Git runs background maintenance in the test remote.
 - `kf sp-journal` run from a subfolder writes at the repo root instead of leaving a `.kaizen/` there.
 - Gate results recorded at the same time by several processes no longer overwrite each other in the cache.
