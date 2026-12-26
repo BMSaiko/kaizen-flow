@@ -73,6 +73,12 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("perf") => {
+            let (out, err, rc) = kf_perf::run(&args[1..], &kf_vault::root::vault_root());
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
         Some("version") => {
             println!("{}", kf_core::version_json());
             ExitCode::SUCCESS
@@ -532,6 +538,12 @@ fn main() -> ExitCode {
         }
         Some("ship-testes-guard") => {
             let (out, err, rc) = kf_quality::ship_tests_guard::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("eval") => {
+            let (out, err, rc) = kf_eval::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)

@@ -861,6 +861,7 @@ fn write_plan(e: &Env, body: &str) -> std::path::PathBuf {
 fn next_refuses_an_sp_whose_plan_has_no_cuts_section() {
     let e = Env::new();
     let plan = write_plan(&e, "");
+    write_sp(e.central.path(), "TODO", "a", "date: 2030-01-01\n");
     let s = e.run(&["start", "--sps", "a"]);
     assert_eq!(rc(&s), 0, "{}", err(&s));
     let n = e.run(&["next"]);

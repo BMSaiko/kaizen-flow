@@ -24,6 +24,7 @@ kf-git = { path = "../kf-git" }
 kf-doc = { path = "../kf-doc" }
 kf-quality = { path = "../kf-quality" }
 kf-1000x = { path = "../kf-1000x" }
+kf-eval = { path = "../kf-eval" }
 kf-michi = { path = "../kf-michi" }
 kf-pr = { path = "../kf-pr" }
 kf-guard = { path = "../kf-guard" }
@@ -32,6 +33,7 @@ kf-painel = { path = "../kf-painel" }
 kf-parity = { path = "../kf-parity" }
 kf-test = { path = "../kf-test" }
 kf-install = { path = "../kf-install" }
+kf-perf = { path = "../kf-perf" }
 
 [dev-dependencies]
 tempfile = "3"

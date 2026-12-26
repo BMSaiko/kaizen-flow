@@ -493,6 +493,7 @@ dependencies = [
  "kf-disco",
  "kf-doc",
  "kf-engine",
+ "kf-eval",
  "kf-git",
  "kf-guard",
  "kf-inflight",
@@ -503,6 +504,7 @@ dependencies = [
  "kf-orq",
  "kf-painel",
  "kf-parity",
+ "kf-perf",
  "kf-pr",
  "kf-projdocs",
  "kf-quality",
@@ -532,6 +534,7 @@ name = "kf-bottlenecks"
 version = "0.5.0"
 dependencies = [
  "kf-core",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -594,6 +597,16 @@ dependencies = [
  "kf-core",
  "kf-test",
  "serde_json",
+]
+
+[[package]]
+name = "kf-eval"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]
@@ -719,6 +732,16 @@ dependencies = [
  "shlex",
  "tempfile",
  "walkdir",
+]
+
+[[package]]
+name = "kf-perf"
+version = "0.5.0"
+dependencies = [
+ "kf-bottlenecks",
+ "kf-test",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

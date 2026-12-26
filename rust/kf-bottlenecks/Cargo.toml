@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 kf-core = { path = "../kf-core" }
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 
 [dev-dependencies]

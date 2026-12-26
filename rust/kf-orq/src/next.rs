@@ -2,7 +2,7 @@ use crate::pr_watch::{classify, fetch};
 use crate::proc;
 use crate::sp_close::{faltas_texto, pr_url, reflect_pendentes};
 use kf_sp::next_step::{decide, Audit, Facts, Pr, Remote, Review, Step};
-use kf_sp::phases::{escalao_de_texto, front_field, journals_for, progress, required_for};
+use kf_sp::phases::{front_field, journals_for, progress, review_required, REQUIRED};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{eligibility, Sp};
 use kf_sp::sp_report::{git_line, git_out};
@@ -306,7 +306,6 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
     let text =
         std::fs::read_to_string(&sp.path).map_err(|e| format!("{}: {e}", sp.path.display()))?;
     let field = |k: &str| front_field(&text, k).unwrap_or_default();
-    let tier = escalao_de_texto(&text);
     let mut f = Facts {
         slug: sp.slug.clone(),
         sp: sp.path.to_string_lossy().into_owned(),
@@ -317,7 +316,6 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
             &field("origem"),
         ),
         waiting: waits(sps, sp),
-        review_required: tier != "pequena",
         gates_declared: !kf_sp::sp_gates::parse_run_gates(&text).is_empty(),
         push_allowed: authorized(&text, "push"),
         pr_allowed: authorized(&text, "pr"),
@@ -346,9 +344,10 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
         .unwrap_or(cwd)
         .to_path_buf();
     let journals = journals_for(&root, Some(cwd), &sp.slug);
-    let p = progress(&journals, &tier);
+    f.review_required = review_required(Some(&sp.path), &sp.slug, &root);
+    let p = progress(&journals, f.review_required);
     f.missing = if journals.is_empty() {
-        required_for(&tier).into_iter().map(String::from).collect()
+        REQUIRED.into_iter().map(String::from).collect()
     } else {
         p.missing
     };
@@ -357,9 +356,11 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
     f.reviewed = p.reviewed;
     f.gates_green = field("gates_verde") == "sim" && !p.gates_revoked;
     let phase = f.missing.first().map(String::as_str);
-    if tier == "grande" && field("modo") != "manual" && matches!(phase, Some("plano" | "fazer")) {
+    if field("modo") != "manual" && phase == Some("fazer") {
         let dirs = kf_sp::plan_cuts::plan_dirs_for(&root, &sp.slug);
-        f.plan_gap = kf_sp::plan_cuts::da_error(&dirs, &sp.slug);
+        f.plan_gap = kf_sp::plan_cuts::cuts_gap(&text, &dirs, &sp.slug)
+            .filter(|gap| gap.blocking)
+            .map(|gap| gap.detailed());
     }
     if let Some(repo) = repo.as_deref() {
         f.remote = Some(remote_of(

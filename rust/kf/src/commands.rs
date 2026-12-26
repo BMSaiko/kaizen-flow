@@ -72,6 +72,7 @@ pub const COMMANDS: &[&str] = &[
     "ship-testes-guard",
     "ship-proof",
     "1000x",
+    "eval",
     "auditar",
     "michi-checkpoint",
     "secret-scan",
@@ -127,4 +128,5 @@ pub const COMMANDS: &[&str] = &[
     "deploy-commit-hook",
     "perguntar",
     "resposta",
+    "perf",
 ];

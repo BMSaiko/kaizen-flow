@@ -21,7 +21,18 @@ struct Candidate {
     projeto: String,
 }
 
+thread_local! {
+    static ROOT_OVERRIDE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+pub fn set_root_override(root: Option<&Path>) {
+    ROOT_OVERRIDE.with(|c| *c.borrow_mut() = root.map(Path::to_path_buf));
+}
+
 pub fn sp_root() -> PathBuf {
+    if let Some(p) = ROOT_OVERRIDE.with(|c| c.borrow().clone()) {
+        return p;
+    }
     std::env::var("KF_SP_ROOT")
         .ok()
         .filter(|v| !v.is_empty())

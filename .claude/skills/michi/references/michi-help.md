@@ -14,7 +14,7 @@ here and reply with the Usage block below — do NOT start the workflow.**
 /michi go to DA                      # jump to implementation with the current plan
 ```
 
-Phases: **entender → plano → fazer → verificar → ship**. The tier (`escalao`) of the SP decides which are mandatory.
+Phases: **entender → plano → fazer → verificar → ship**. Only `fazer`, `verificar` and `ship` are mandatory; the SP lists its cuts in `## Cortes`.
 The user can `/stop` after any step and resume with another `/michi …`.
 
 ### Supplemental analysis skills

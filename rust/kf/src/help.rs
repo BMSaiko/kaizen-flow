@@ -20,6 +20,7 @@ const fn e(
 }
 
 pub const TABLE: &[Entry] = &[
+    e("perf", "quality", "Measure kf command latency and guard against regressions", kf_perf::USAGE),
     e("sp-new", "sp", "Create a Super Prompt in the central SP folder (docs-profile fora-de-escopo applies only when --escopo is non-empty)", "kf sp-new --project P --slug S (--priority P1|P2|P3|P4 | --ficheiros N --horas H) [--modo auto|manual] [--commit|--push|--pr|--merge auto|nunca] [--gate CMD]... [--escopo T] [--fora-de-escopo T] [--decisao T]... [--depends-on SLUG...] [--ui] [--docs [REPO]] [--program S --children a,b] [--substitui SLUG] [--forcar MOTIVO] [--parent SLUG] [--passos N] [--risco baixo|medio|alto] [--michi M] [--permissoes P] [--permitir CMD]... [--restricoes T] [--prova T] [--origem T] [--perfil P] [--max-tentativas N] [--max-requests N] [--escalar E] [--parar-se A,B] [--sem-aviso-janela] [--date YYYY-MM-DD] [--root DIR]"),
     e("sp-list", "sp", "List pending Super Prompts grouped by program", "kf sp-list [--root DIR] [--repo DIR] [--project P] [--status todo|doing] [--sort priority|created|status] [--reverse] [--all] [--flat] [--tudo] [--tree] [--tree-closed SLUG] [--json]"),
     e("sp-estado", "sp", "Show state, steps and gates of one SP", kf_sp::sp_state::USAGE),
@@ -65,6 +66,7 @@ pub const TABLE: &[Entry] = &[
     e("skill-fase-aviso", "hook", "Hook that warns when a phase skill was not loaded", "kf skill-fase-aviso < event.json"),
     e("skill-cut", "doc", "Measure and cut the size of a skill", "kf skill-cut SKILL \"## Section\" REF --title TXT [--numbered]"),
     e("1000x", "quality", "Improvement loop with speed, prune, prop and prove modes", kf_1000x::USAGE),
+    e("eval", "quality", "Measure skill activation on fixed phrases", kf_eval::USAGE),
     e("auditar", "quality", "Read-only audit of an SP, PR or vault area", kf_quality::auditar::USAGE),
     e("quality", "quality", "Run the quality checks of the repo", "kf quality [--repo DIR] [--base REF] [--so STEP...] [--lista]"),
     e("quality-ratchet", "quality", "Ratchet the quality baseline so it only improves", "kf quality-ratchet [--repo DIR] [--baseline FILE] [--diff BASE] [--so ruff|mypy|eslint|tsc] [--atualizar] [--strict-lista]"),

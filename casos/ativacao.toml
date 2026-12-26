@@ -1,0 +1,117 @@
+threshold = 0.8
+repeat = 3
+
+[[skill]]
+name = "cook"
+yes = ["cook", "cozinha isto: corrige o parser de datas", "quero a solução mais completa e correta possível para o export"]
+no = ["executa o SP login-2026", "corre o plano aprovado fase a fase"]
+
+[[skill]]
+name = "michi"
+yes = ["executa o SP login-2026-01-01", "leva esta ideia até ao merge pelo ciclo completo", "continua o ciclo do SP em Doing"]
+no = ["cozinha isto", "faz só o plano com fases TDD"]
+
+[[skill]]
+name = "da"
+yes = ["executa o plano _PLAN_20260101.md aprovado passo a passo", "o plano está aprovado, implementa-o com evidência por fase", "corre o plano DP com checkpoints"]
+no = ["escreve o plano desta tarefa", "executa o SP login-2026-01-01"]
+
+[[skill]]
+name = "reflect"
+yes = ["faz o reflect do SP", "o que correu mal neste ciclo e o que corrigimos no fluxo?", "consolida os gaps deste michi"]
+no = ["dá-me o report do que foi alterado", "retoma o SP interrompido"]
+
+[[skill]]
+name = "report"
+yes = ["faz o report deste SP", "resume o que foi alterado, verificado e o que ficou em aberto", "dá-me o relatório final com provas"]
+no = ["faz o reflect do SP", "relatório semanal de gargalos"]
+
+[[skill]]
+name = "resume"
+yes = ["retoma o SP interrompido", "a sessão caiu a meio do SP, continua de onde ficou", "o painel do SP morreu com ele em Doing, recupera"]
+no = ["faz o report deste SP", "cria um SP novo para o login"]
+
+[[skill]]
+name = "brainstorm"
+yes = ["dá-me ideias para reduzir o tempo de arranque", "brainstorm: nomes e abordagens para o novo comando", "que abordagens há para sincronizar notas? gera várias"]
+no = ["faz um SWOT de usar SQLite", "entrevista-me para afinar o plano"]
+
+[[skill]]
+name = "swot"
+yes = ["faz um SWOT de usar SQLite numa app pequena", "go ou no-go para migrar para Tauri?", "onde estão os pontos de alavanca deste processo de deploy?"]
+no = ["dá-me ideias para um nome", "grill me sobre este design"]
+
+[[skill]]
+name = "grill-me"
+yes = ["grill me sobre este design", "afina o plano comigo, faz-me perguntas", "entrevista-me até haver entendimento partilhado"]
+no = ["faz um SWOT", "dá-me ideias para o logo"]
+
+[[skill]]
+name = "1000x"
+yes = ["mede e acelera o kf até 1000x", "corta metade do código do kaizen-flow sem mudar o comportamento", "prova as invariantes do kf com Kani"]
+no = ["otimiza este repo até às 18h", "audita este PR"]
+
+[[skill]]
+name = "auditar"
+yes = ["audita este PR antes de eu o abrir", "aponta o que está mal no código que acabei de escrever", "verifica o SP e diz o que está incorreto"]
+no = ["faz o reflect do SP", "abre o PR"]
+
+[[skill]]
+name = "bitter-lesson"
+yes = ["audita este projeto pela bitter lesson", "que partes deste workflow de agentes são andaime que um modelo melhor dispensa?", "o que neste CLI perde valor com modelos melhores?"]
+no = ["aponta os bugs deste PR", "relatório semanal de gargalos"]
+
+[[skill]]
+name = "bottlenecks"
+yes = ["relatório semanal de gargalos", "onde se perdeu tempo nas sessões deste mês?", "que erros e polls nos custaram mais esta semana? abre SPs"]
+no = ["dá-me o report deste SP", "otimiza este repo até às 18h"]
+
+[[skill]]
+name = "dp"
+yes = ["escreve o plano desta tarefa", "planeia as fases TDD antes de executar", "preciso de um _PLAN com gates e riscos"]
+no = ["executa o plano aprovado", "pesquisa o contexto primeiro"]
+
+[[skill]]
+name = "dr"
+yes = ["pesquisa o contexto antes de planear isto", "recolhe o que o vault e o código já dizem sobre o sync e dá-me um research brief", "research this first"]
+no = ["escreve o plano desta tarefa", "dá-me ideias"]
+
+[[skill]]
+name = "kf-ship"
+yes = ["o código está pronto, leva o ramo ao merge", "faz o ship deste ramo com CI vigiado", "abre o PR, audita e faz merge só com verde"]
+no = ["prepara a release 1.0", "audita este PR"]
+
+[[skill]]
+name = "loop-handoff"
+yes = []
+no = ["passa esta conversa para uma sessão nova", "retoma o SP interrompido", "executa o próximo SP"]
+
+[[skill]]
+name = "otimizar"
+yes = ["otimiza o repo foodlister até às 18:00", "limpa e acelera este repo em loop até às 7h, um commit por alteração", "fica a otimizar o código até à meia-noite e abre um PR"]
+no = ["faz um SWOT", "mede o kf com o modo speed"]
+
+[[skill]]
+name = "preflight"
+yes = ["faz o pré-voo antes de arrancar o SP", "o arranque falhou porque a worktree está suja", "verifica git, worktree e ferramentas antes de começar"]
+no = ["retoma o SP interrompido", "executa o SP login-2026-01-01"]
+
+[[skill]]
+name = "pr-fase"
+yes = ["abre o PR com a template padrão", "cria o PR deste SP com feito, decisões e prova", "estamos no ship: gera o PR"]
+no = ["faz a release", "audita o PR"]
+
+[[skill]]
+name = "release"
+yes = ["prepara a release deste repo", "fechámos o marco, faz o CHANGELOG e a versão semver", "quero lançar a v0.6"]
+no = ["abre o PR deste SP", "faz merge do ramo"]
+
+[[skill]]
+name = "sp-loop"
+yes = ["executa os SPs todos em sequência sem perguntar", "corre os próximos 3 SPs até Done", "/sp-loop --program ciclo-fiavel"]
+no = ["executa o SP login-2026-01-01", "lista os SPs pendentes"]
+
+[[skill]]
+name = "super-prompt"
+yes = ["transforma esta ideia num SP", "cria um Super Prompt para o login", "quero um SP pronto para o michi a partir disto: exportar notas para PDF"]
+no = ["executa o SP login-2026", "faz só um brainstorm"]

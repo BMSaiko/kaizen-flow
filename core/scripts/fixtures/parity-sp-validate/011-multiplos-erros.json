@@ -10,7 +10,7 @@
  "expect": {
   "rc": 1,
   "stdout": "",
-  "stderr": "x.md: frontmatter sem 'priority'\nx.md: secção em falta: 5. Constraints\n"
+  "stderr": "x.md: aviso: order 1-5: abc lists no cuts: add `## Cortes` to the SP with at least one item or `- nenhum: <razão>`\nx.md: frontmatter sem 'priority'\nx.md: secção em falta: 5. Constraints\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8",
