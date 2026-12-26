@@ -230,16 +230,7 @@ fn sps(root: &Path) -> HashMap<String, String> {
 
 fn state_in_worktree(wt: &Path, slug: &str) -> Option<String> {
     let spec = format!(":(glob)**/sp/*/{slug}-*.md");
-    let (_, out) = git_ok(
-        wt,
-        &[
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            &spec,
-        ],
-    );
+    let (_, out) = git_ok(wt, &["ls-files", "--cached", &spec]);
     for linha in out.lines() {
         let partes: Vec<&str> = linha.trim().split('/').collect();
         if partes.len() >= 3 && matches!(partes[partes.len() - 2], "TODO" | "Doing" | "Done") {
@@ -279,14 +270,6 @@ fn worktree_linha(
     let name = r.slug.clone();
     let branch = format!("agent/{name}");
     let slug = resolve_slug(sbwt, sps_root, &name);
-    let mut estado = if !slug.is_empty() {
-        sps_root.get(&slug).cloned()
-    } else {
-        None
-    };
-    if estado.is_none() && !slug.is_empty() {
-        estado = state_in_worktree(Path::new(&r.path), &slug);
-    }
     let mk = |classe: &str, acao: &str, motivo: String| Linha {
         slug: name.clone(),
         path: r.path.clone(),
@@ -300,6 +283,14 @@ fn worktree_linha(
     }
     if r.dirty {
         return mk("suja", "ficar", r.motivo.clone());
+    }
+    let mut estado = if !slug.is_empty() {
+        sps_root.get(&slug).cloned()
+    } else {
+        None
+    };
+    if estado.is_none() && !slug.is_empty() {
+        estado = state_in_worktree(Path::new(&r.path), &slug);
     }
     let Some(estado) = estado else {
         return mk(
