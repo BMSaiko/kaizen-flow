@@ -53,12 +53,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor` runs the review in a read-only `claude -p` process (`claude-opus-5-6`, effort `medium`, no fallback) at every level and waits for it. Findings are saved only when the output ends with a verdict that matches them; a missing program, a failed exit, a timeout (rc 3) or a bad output leaves no findings file.
 
 ### Removed
+- `core/scripts/wez-layouts/`: layouts for `kf wez`, which no longer exists. No code read them.
 - **Breaking:** SP tiers no longer change the mandatory phases: every SP needs `fazer`, `verificar` and `ship`; `escalao:` is ignored and no longer written. A dp plan file is no longer required; new SPs list their cuts in `## Cortes`.
 - **Breaking:** `kf dossier`, `kf retomar` and the `--sem-dossier` flag of `kf sp-journal` and `kf fase-check`. The `## Dossier` section of an SP is no longer read.
 - **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- `kf sp-organize` no longer appends the date a second time to SPs whose slug already ends in one.
+- `kf closeout` treats a branch as merged when a merged PR has the same head commit, even after the trunk has moved on.
+- `kf auditar` no longer reports invalid JSON or `../` paths inside `fixtures` folders, nor `../` inside `include_str!`, `include_bytes!` and Rust `#[cfg(test)]` modules. Secrets are still checked everywhere.
 - A config file that cannot be read is now an error; only a missing file counts as no config. The `super-prompt` skill no longer passes the removed `--timeout`.
 - `kf sb-worktree` keeps symlinked paths instead of resolving them.
 - `kf privacy-audit` no longer reads TOML tables in `Cargo.lock` as wikilinks.
