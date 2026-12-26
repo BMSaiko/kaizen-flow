@@ -1,4 +1,5 @@
-use crate::pr_watch::{classify, fetch, pr_ref, watch, FetchFn, GhError, Opcoes};
+use crate::merge_policy::{assess, Decision, GhError, GhReader, GitHubReader};
+use crate::pr_watch::{classify, pr_ref, watch, Opcoes};
 use crate::proc;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -13,7 +14,7 @@ pub struct Opts<'a> {
 }
 
 pub(crate) struct Efeitos<'a> {
-    pub fetch: &'a mut FetchFn<'a>,
+    pub reader: &'a mut dyn GitHubReader,
     pub watch: &'a mut dyn FnMut(&str, &str) -> i32,
     pub gates: &'a mut dyn FnMut(&str) -> Option<String>,
     pub bloquear: &'a mut dyn FnMut(&str, &str),
@@ -82,12 +83,22 @@ fn vermelho(
     (11, format!("{m}; sem merge"))
 }
 
-fn det(d: Result<Value, GhError>) -> String {
-    match d {
-        Ok(v) => Some(classify(&v).1)
-            .filter(|x| !x.is_empty())
-            .unwrap_or_else(|| "sem detalhe".into()),
-        Err(_) => "sem detalhe".into(),
+fn motivo_recusa(reader: &mut dyn GitHubReader, pr: &str, repo: &str) -> Result<String, GhError> {
+    let v = reader.pull_request(pr, Some(repo))?;
+    let (est, dt) = classify(&v);
+    let vermelhos = if dt.is_empty() {
+        "checks vermelhos: sem detalhe".to_string()
+    } else {
+        format!("checks vermelhos: {dt}")
+    };
+    if est == "erro" {
+        return Ok(vermelhos);
+    }
+    let rollups = reader.commit_rollups(pr, Some(repo))?;
+    let threads = reader.review_threads(pr, Some(repo))?;
+    match assess(&v, &rollups, &threads).decision {
+        Decision::Refused(r) => Ok(r),
+        Decision::Allowed => Ok(vermelhos),
     }
 }
 
@@ -119,13 +130,14 @@ pub(crate) fn fechar(
                 "vigia parou (limite de duração ou gh falhou); sem merge".into(),
             ),
             5 => {
-                let m = format!("checks vermelhos: {}", det((ef.fetch)(pr, Some(repo))));
+                let m = motivo_recusa(ef.reader, pr, repo)
+                    .unwrap_or_else(|_| "checks vermelhos: sem detalhe".into());
                 vermelho(pr, &m, o, ef.bloquear)
             }
             _ => (11, "PR fechado ou erro; sem merge".into()),
         };
     }
-    match (ef.fetch)(pr, Some(repo)) {
+    match ef.reader.pull_request(pr, Some(repo)) {
         Err(e) => return (4, format!("gh falhou: {}", e.0)),
         Ok(v) => {
             let (est, dt) = classify(&v);
@@ -140,6 +152,24 @@ pub(crate) fn fechar(
                 };
                 bloq(ef, &format!("{est}{sufixo}; PR {pr}"));
                 return (11, format!("{est}{sufixo}; sem merge"));
+            }
+            let rollups = match ef.reader.commit_rollups(pr, Some(repo)) {
+                Ok(r) => r,
+                Err(e) => return (4, format!("gh falhou: {}", e.0)),
+            };
+            let threads = match ef.reader.review_threads(pr, Some(repo)) {
+                Ok(t) => t,
+                Err(e) => return (4, format!("gh falhou: {}", e.0)),
+            };
+            let a = assess(&v, &rollups, &threads);
+            if let Decision::Refused(reason) = &a.decision {
+                let m = if a.had_previous_passing_ci {
+                    format!("{reason}; had previous passing CI")
+                } else {
+                    reason.clone()
+                };
+                bloq(ef, &m);
+                return (11, format!("{m}; sem merge"));
             }
         }
     }
@@ -372,14 +402,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         uma_vez: false,
     };
     let t0 = Instant::now();
-    let mut f1 = |p: &str, rp: Option<&str>| fetch(p, rp);
-    let mut f2 = |p: &str, rp: Option<&str>| fetch(p, rp);
+    let mut reader = GhReader;
+    let mut vigia_reader = GhReader;
     let mut vigia = |p: &str, rp: &str| {
         watch(
             p,
             Some(rp),
             &wo,
-            &mut f2,
+            &mut vigia_reader,
             &mut |d| std::thread::sleep(d),
             &mut || t0.elapsed(),
             &mut |l| println!("{l}"),
@@ -390,7 +420,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let mut bloq = |slug: &str, m: &str| bloquear_nativo(slug, m);
     let mut merge = |p: &str, e: &str, rp: &str| gh_merge(p, e, rp);
     let mut ef = Efeitos {
-        fetch: &mut f1,
+        reader: &mut reader,
         watch: &mut vigia,
         gates: &mut gates,
         bloquear: &mut bloq,
@@ -404,6 +434,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::merge_policy::testing::MockReader;
+    use crate::merge_policy::{CommitRollup, ReviewThread};
     use serde_json::json;
     use std::cell::RefCell;
 
@@ -445,9 +477,10 @@ mod tests {
     }
 
     fn corre(cfg: Value, dados: Value, o: Opts, gate: Option<&str>, merge_rc: i32) -> Saida {
-        corre_com(cfg, dados, o, gate, merge_rc, false)
+        corre_com(cfg, dados, o, gate, merge_rc, false, vec![], vec![])
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn corre_com(
         cfg: Value,
         dados: Value,
@@ -455,13 +488,15 @@ mod tests {
         gate: Option<&str>,
         merge_rc: i32,
         vigia_ok: bool,
+        rollups: Vec<CommitRollup>,
+        threads: Vec<ReviewThread>,
     ) -> Saida {
         let (d, c) = repo_dir("run", cfg);
         let merges = RefCell::new(vec![]);
         let bloqueios = RefCell::new(vec![]);
-        let dados2 = dados.clone();
-        let mut f1 = move |_: &str, _: Option<&str>| Ok(dados.clone());
-        let mut f2 = move |_: &str, _: Option<&str>| Ok(dados2.clone());
+        let mut reader =
+            MockReader::constant(dados.clone()).with_policy(rollups.clone(), threads.clone());
+        let mut vigia_reader = MockReader::constant(dados).with_policy(rollups, threads);
         let wo = Opcoes {
             interval: Duration::from_secs(10),
             max_seconds: 7200,
@@ -477,7 +512,7 @@ mod tests {
                 p,
                 Some(rp),
                 &wo,
-                &mut f2,
+                &mut vigia_reader,
                 &mut |x| t.set(t.get() + x),
                 &mut || t.get(),
                 &mut |_| {},
@@ -499,7 +534,7 @@ mod tests {
             )
         };
         let mut ef = Efeitos {
-            fetch: &mut f1,
+            reader: &mut reader,
             watch: &mut vigia,
             gates: &mut gates,
             bloquear: &mut bloq,
@@ -627,9 +662,59 @@ mod tests {
     fn review_required_does_not_merge() {
         let mut d = pr(vec![ok()]);
         d["reviewDecision"] = json!("REVIEW_REQUIRED");
-        let s = corre_com(dev(json!({})), d, opts(), None, 0, true);
+        let s = corre_com(dev(json!({})), d, opts(), None, 0, true, vec![], vec![]);
         assert_eq!(s.rc, 11);
         assert!(s.merges.is_empty());
+    }
+
+    #[test]
+    fn issue_346_blocked_with_red_protected_stage_refuses() {
+        let mut d = pr(vec![ok()]);
+        d["mergeStateStatus"] = json!("BLOCKED");
+        d["headRefOid"] = json!("head");
+        let rollups = vec![CommitRollup {
+            oid: "head".into(),
+            state: Some("FAILURE".into()),
+        }];
+        let o = Opts {
+            sp: Some("s"),
+            tentativa: 3,
+            ..opts()
+        };
+        let s = corre_com(dev(json!({})), d, o, None, 0, false, rollups, vec![]);
+        assert_ne!(s.rc, 0);
+        assert!(s.merges.is_empty());
+        assert!(s.msg.contains("head rollup FAILURE"), "{}", s.msg);
+    }
+
+    #[test]
+    fn final_assess_human_thread_blocks_without_merge() {
+        let threads = vec![ReviewThread {
+            author: "alice".into(),
+            title: "please fix".into(),
+            resolved: false,
+        }];
+        let o = Opts {
+            sp: Some("s"),
+            ..opts()
+        };
+        let s = corre_com(
+            dev(json!({})),
+            pr(vec![ok()]),
+            o,
+            None,
+            0,
+            true,
+            vec![],
+            threads,
+        );
+        assert_eq!(s.rc, 11);
+        assert!(s.merges.is_empty());
+        assert!(
+            s.msg.contains("unresolved human review thread"),
+            "{}",
+            s.msg
+        );
     }
 
     #[test]
