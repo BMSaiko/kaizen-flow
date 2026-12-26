@@ -1,7 +1,7 @@
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pydump::dumps;
 use crate::sp_report::git_out;
-use chrono::Utc;
+use jiff::Timestamp;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -126,11 +126,13 @@ pub fn paths(root: &Path, slug: &str) -> (PathBuf, PathBuf) {
 }
 
 fn now_iso() -> String {
-    Utc::now().format("%Y-%m-%dT%H:%M:%S%.3f+00:00").to_string()
+    Timestamp::now()
+        .strftime("%Y-%m-%dT%H:%M:%S%.3f+00:00")
+        .to_string()
 }
 
 fn quarantine_target(path: &Path) -> PathBuf {
-    let stamp = Utc::now().format("%Y%m%dT%H%M%S%6f").to_string();
+    let stamp = Timestamp::now().strftime("%Y%m%dT%H%M%S%6f").to_string();
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())

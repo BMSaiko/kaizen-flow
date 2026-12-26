@@ -1,7 +1,10 @@
 use crate::pytext::{splitlines, strip};
+use jiff::civil::DateTime;
 #[cfg(test)]
-use chrono::{Duration, TimeZone};
-use chrono::{Local, NaiveDateTime, Timelike};
+use jiff::tz::TimeZone;
+#[cfg(test)]
+use jiff::SignedDuration;
+use jiff::Zoned;
 use regex::Regex;
 #[cfg(test)]
 use std::path::{Path, PathBuf};
@@ -225,40 +228,36 @@ fn interval(interval_min: Option<i64>, env: Option<&str>) -> i64 {
     }
 }
 
-pub fn iso(dt: NaiveDateTime) -> String {
-    dt.with_nanosecond(0)
-        .unwrap_or(dt)
-        .format("%Y-%m-%dT%H:%M:%S")
-        .to_string()
+pub fn iso(dt: DateTime) -> String {
+    dt.strftime("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
-pub(crate) fn now_local() -> NaiveDateTime {
-    Local::now().naive_local()
+pub(crate) fn now_local() -> DateTime {
+    Zoned::now().datetime()
 }
 
 #[cfg(test)]
 pub(crate) fn default_resume(
-    now: NaiveDateTime,
+    now: DateTime,
     interval_min: Option<i64>,
     env: Option<&str>,
 ) -> String {
-    iso(now + Duration::minutes(interval(interval_min, env)))
+    iso(now.saturating_add(SignedDuration::from_mins(interval(interval_min, env))))
 }
 
 #[cfg(test)]
-fn time_epoch(text: &str) -> Option<NaiveDateTime> {
+fn time_epoch(text: &str) -> Option<DateTime> {
     let caps = epoch_re().captures(text)?;
     let secs: i64 = caps[1].parse().ok()?;
-    Local
-        .timestamp_opt(secs, 0)
-        .single()
-        .map(|d| d.naive_local())
+    jiff::Timestamp::from_second(secs)
+        .ok()
+        .map(|t| t.to_zoned(TimeZone::system()).datetime())
 }
 
 #[cfg(test)]
-fn time_duration(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
+fn time_duration(text: &str, now: DateTime) -> Option<DateTime> {
     let caps = duration_re().captures(text)?;
-    let mut total = Duration::zero();
+    let mut total = SignedDuration::ZERO;
     for unit in unit_re().captures_iter(&caps[1]) {
         let n: i64 = unit[1].parse().ok()?;
         let u = unit[2].to_lowercase();
@@ -268,20 +267,20 @@ fn time_duration(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
             u.chars().next().unwrap()
         };
         total += match kind {
-            'd' => Duration::days(n),
-            'h' => Duration::hours(n),
-            'm' => Duration::minutes(n),
-            _ => Duration::seconds(n),
+            'd' => SignedDuration::from_hours(n * 24),
+            'h' => SignedDuration::from_hours(n),
+            'm' => SignedDuration::from_mins(n),
+            _ => SignedDuration::from_secs(n),
         };
     }
-    (!total.is_zero()).then(|| now + total)
+    (!total.is_zero()).then(|| now.saturating_add(total))
 }
 
 #[cfg(test)]
-fn time_clock(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
+fn time_clock(text: &str, now: DateTime) -> Option<DateTime> {
     let caps = clock_re().captures(text)?;
-    let mut h: u32 = caps[1].parse().ok()?;
-    let mi: u32 = caps.get(2).map_or(Some(0), |m| m.as_str().parse().ok())?;
+    let mut h: i8 = caps[1].parse().ok()?;
+    let mi: i8 = caps.get(2).map_or(Some(0), |m| m.as_str().parse().ok())?;
     let ap = caps
         .get(3)
         .map(|m| m.as_str().to_lowercase())
@@ -292,18 +291,18 @@ fn time_clock(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
         h = 0;
     }
     if h < 24 && mi < 60 && (!ap.is_empty() || caps.get(2).is_some()) {
-        let target = now.date().and_hms_opt(h, mi, 0)?;
+        let target = now.date().at(h, mi, 0, 0);
         return Some(if target > now {
             target
         } else {
-            target + Duration::days(1)
+            target.saturating_add(SignedDuration::from_hours(24))
         });
     }
     None
 }
 
 #[cfg(test)]
-fn time_in_text(text: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
+fn time_in_text(text: &str, now: DateTime) -> Option<DateTime> {
     time_epoch(text)
         .or_else(|| time_duration(text, now))
         .or_else(|| time_clock(text, now))
@@ -320,7 +319,7 @@ pub(crate) struct Failure {
 #[cfg(test)]
 pub(crate) fn classify_failure(
     text: &str,
-    now: NaiveDateTime,
+    now: DateTime,
     interval_min: Option<i64>,
     env_interval: Option<&str>,
 ) -> Option<Failure> {
@@ -373,7 +372,7 @@ pub(crate) fn classify_failure(
     None
 }
 
-pub(crate) fn parse_iso(raw: &str) -> Option<NaiveDateTime> {
+pub(crate) fn parse_iso(raw: &str) -> Option<DateTime> {
     let raw = strip(raw);
     for fmt in [
         "%Y-%m-%dT%H:%M:%S%.f",
@@ -381,16 +380,16 @@ pub(crate) fn parse_iso(raw: &str) -> Option<NaiveDateTime> {
         "%Y-%m-%dT%H:%M",
         "%Y-%m-%d %H:%M",
     ] {
-        if let Ok(d) = NaiveDateTime::parse_from_str(raw, fmt) {
+        if let Ok(d) = DateTime::strptime(fmt, raw) {
             return Some(d);
         }
     }
-    chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+    jiff::civil::Date::strptime("%Y-%m-%d", raw)
         .ok()
-        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .map(|d| d.at(0, 0, 0, 0))
 }
 
-pub(crate) fn already_passed(resume_at: Option<&str>, now: NaiveDateTime) -> bool {
+pub(crate) fn already_passed(resume_at: Option<&str>, now: DateTime) -> bool {
     match resume_at.filter(|r| !r.is_empty()) {
         None => true,
         Some(raw) => parse_iso(raw).is_none_or(|d| d <= now),
@@ -401,8 +400,8 @@ pub(crate) fn already_passed(resume_at: Option<&str>, now: NaiveDateTime) -> boo
 mod tests {
     use super::*;
 
-    fn now() -> NaiveDateTime {
-        NaiveDateTime::parse_from_str("2026-11-18T10:00:00", "%Y-%m-%dT%H:%M:%S").unwrap()
+    fn now() -> DateTime {
+        DateTime::strptime("%Y-%m-%dT%H:%M:%S", "2026-11-18T10:00:00").unwrap()
     }
 
     fn cls(text: &str) -> Option<Failure> {
@@ -481,11 +480,12 @@ mod tests {
 
     #[test]
     fn quota_with_epoch() {
-        let ts = Local
-            .with_ymd_and_hms(2026, 11, 18, 14, 0, 0)
-            .single()
+        let ts = jiff::civil::date(2026, 11, 18)
+            .at(14, 0, 0, 0)
+            .to_zoned(TimeZone::system())
             .unwrap()
-            .timestamp();
+            .timestamp()
+            .as_second();
         let f = cls(&format!("Claude AI usage limit reached|{ts}")).unwrap();
         assert_eq!(f.resume_at.as_deref(), Some("2026-11-18T14:00:00"));
     }
@@ -563,8 +563,7 @@ mod tests {
                 serde_json::from_slice(&std::fs::read(caso.join("esperado.json")).unwrap())
                     .unwrap();
             let agora =
-                NaiveDateTime::parse_from_str(ent["agora"].as_str().unwrap(), "%Y-%m-%dT%H:%M:%S")
-                    .unwrap();
+                DateTime::strptime("%Y-%m-%dT%H:%M:%S", ent["agora"].as_str().unwrap()).unwrap();
             let intervalo = ent.get("intervalo_min").and_then(|v| v.as_i64());
             let retoma = ent.get("retoma_em").and_then(|v| v.as_str());
             let texto = ent["texto"].as_str().unwrap();

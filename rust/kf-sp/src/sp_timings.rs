@@ -1,4 +1,4 @@
-use chrono::DateTime;
+use jiff::Timestamp;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -21,9 +21,9 @@ pub(crate) struct Report {
 }
 
 fn minutes(start: &str, end: &str) -> Option<f64> {
-    let a = DateTime::parse_from_rfc3339(start).ok()?;
-    let b = DateTime::parse_from_rfc3339(end).ok()?;
-    let m = (b - a).num_milliseconds() as f64 / 60_000.0;
+    let a = start.parse::<Timestamp>().ok()?;
+    let b = end.parse::<Timestamp>().ok()?;
+    let m = b.duration_since(a).as_millis() as f64 / 60_000.0;
     (m >= 0.0).then_some(m)
 }
 

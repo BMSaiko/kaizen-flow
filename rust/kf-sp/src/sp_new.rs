@@ -1,5 +1,5 @@
 use crate::gates::{forbidden, problems, Gate};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use std::path::{Path, PathBuf};
 
 pub type Res<T> = Result<T, String>;
@@ -48,7 +48,7 @@ pub struct NewSp {
     pub project: String,
     pub slug: String,
     pub priority: String,
-    pub today: NaiveDate,
+    pub today: Date,
     pub parent: Option<String>,
     pub depends_on: Vec<String>,
     pub extra: Vec<String>,
@@ -73,7 +73,7 @@ pub struct NewSp {
 }
 
 impl NewSp {
-    pub fn new(root: &Path, project: &str, slug: &str, priority: &str, today: NaiveDate) -> NewSp {
+    pub fn new(root: &Path, project: &str, slug: &str, priority: &str, today: Date) -> NewSp {
         NewSp {
             root: root.to_path_buf(),
             project: project.into(),
@@ -509,7 +509,7 @@ pub fn create_with(n: &NewSp, write: Writer) -> Res<PathBuf> {
     check_permitir(&n.permitir)?;
     check_perfil(&n.perfil, &n.gates)?;
     let (escopo, fora) = check_escopo(&n.escopo, &n.fora_de_escopo)?;
-    let today = n.today.format("%Y-%m-%d").to_string();
+    let today = n.today.strftime("%Y-%m-%d").to_string();
     let stamp = format!("{today}T00:00:00Z");
     let mut head: Vec<String> = vec![
         "---".into(),
@@ -851,7 +851,7 @@ fn date_tail(s: &str) -> bool {
     })
 }
 
-pub(crate) fn full_slug(project: &str, name: &str, today: NaiveDate) -> String {
+pub(crate) fn full_slug(project: &str, name: &str, today: Date) -> String {
     if name.is_empty() {
         return String::new();
     }
@@ -860,7 +860,7 @@ pub(crate) fn full_slug(project: &str, name: &str, today: NaiveDate) -> String {
     }
     let mut name = name.to_string();
     if !date_tail(&name) {
-        name = format!("{name}-{}", today.format("%Y-%m-%d"));
+        name = format!("{name}-{}", today.strftime("%Y-%m-%d"));
     }
     if slug_ok(project) && !name.starts_with(&format!("{project}-")) {
         name = format!("{project}-{name}");
@@ -1168,7 +1168,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         .map(PathBuf::from)
         .unwrap_or_else(|| crate::sp_report::sp_root_of(&repo));
     let today = match c.date.as_deref() {
-        Some(d) => match NaiveDate::parse_from_str(d, "%Y-%m-%d") {
+        Some(d) => match Date::strptime("%Y-%m-%d", d) {
             Ok(t) => t,
             Err(_) => {
                 return (
@@ -1178,7 +1178,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 )
             }
         },
-        None => chrono::Local::now().date_naive(),
+        None => jiff::Zoned::now().date(),
     };
     let fs = |n: &str| full_slug(&c.project, n, today);
     let auth = match resolver_auth(&repo, &c.project, &auth) {
@@ -1210,7 +1210,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(e) => return fail(err, e),
     };
     let retire = |by: &str| match &replaced {
-        Some(r) => crate::todo_limit::retire(r, by, &today.format("%Y-%m-%d").to_string()),
+        Some(r) => crate::todo_limit::retire(r, by, &today.strftime("%Y-%m-%d").to_string()),
         None => Ok(()),
     };
     if let Some(prog) = &c.program {
@@ -1460,13 +1460,7 @@ mod modelo_tests {
         let t = tempfile::tempdir().unwrap();
         let root = t.path();
         std::fs::create_dir_all(root.join("proj")).unwrap();
-        let mut n = NewSp::new(
-            root,
-            "proj",
-            "sp-x",
-            "P3",
-            chrono::NaiveDate::from_ymd_opt(2026, 12, 16).unwrap(),
-        );
+        let mut n = NewSp::new(root, "proj", "sp-x", "P3", jiff::civil::date(2026, 12, 16));
         n.central = Some(root.join("central"));
         std::fs::create_dir_all(root.join("central")).unwrap();
         n.gates = vec![

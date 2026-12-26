@@ -1,7 +1,7 @@
 use crate::kf_errors;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::absolute;
-use chrono::Local;
+use jiff::Zoned;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -419,7 +419,7 @@ fn tree_state(
         let label = format!(
             "preflight-{}-{}",
             slug.map_or_else(|| "wt".to_string(), |s| base(s).to_string()),
-            Local::now().format("%Y%m%d-%H%M%S")
+            Zoned::now().strftime("%Y%m%d-%H%M%S")
         );
         problems.push(
             Problem::new(

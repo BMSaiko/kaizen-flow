@@ -120,7 +120,7 @@ fn backup(
 ) -> Result<PathBuf, String> {
     let dir = sp_root.join("_backups");
     std::fs::create_dir_all(&dir).map_err(|e| format!("_backups: {e}"))?;
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let stamp = jiff::Zoned::now().strftime("%Y%m%d-%H%M%S");
     let out = dir.join(format!("{project}-{stamp}.tar"));
     let staging = tempfile_dir()?;
     let stage_vault = staging.join("vault-sp");

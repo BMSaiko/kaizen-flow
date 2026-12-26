@@ -1,11 +1,12 @@
-use chrono::{DateTime, Local, NaiveDate, NaiveDateTime};
+use crate::local::{parse_local, LOCAL_FORMATS};
+use jiff::Timestamp;
 use kf_core::parallel::map_balanced;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::Path;
 
 pub struct Record {
-    pub ts: DateTime<Local>,
+    pub ts: Timestamp,
     pub session: String,
     pub model: String,
     pub input: i64,
@@ -49,31 +50,9 @@ fn lines(path: &Path) -> Vec<Value> {
     out
 }
 
-fn parse_ts(value: Option<&Value>) -> Option<DateTime<Local>> {
+fn parse_ts(value: Option<&Value>) -> Option<Timestamp> {
     let s = value.and_then(Value::as_str)?;
-    if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
-        return Some(dt.with_timezone(&Local));
-    }
-    for fmt in [
-        "%Y-%m-%dT%H:%M:%S%.f",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%dT%H:%M%.f",
-        "%Y-%m-%dT%H:%M",
-        "%Y-%m-%d %H:%M:%S%.f",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%d %H:%M",
-        "%Y-%m-%d",
-    ] {
-        if let Ok(n) = NaiveDateTime::parse_from_str(s, fmt) {
-            return n.and_local_timezone(Local).single();
-        }
-        if let Ok(d) = NaiveDate::parse_from_str(s, "%Y-%m-%d") {
-            if let Some(n) = d.and_hms_opt(0, 0, 0) {
-                return n.and_local_timezone(Local).single();
-            }
-        }
-    }
-    None
+    parse_local(s, &LOCAL_FORMATS)
 }
 
 fn get_str<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
@@ -358,7 +337,7 @@ pub fn read_codex(root: &Path) -> SourceResult {
 }
 
 pub struct Mention {
-    pub ts: DateTime<Local>,
+    pub ts: Timestamp,
     pub session: String,
     pub slug: String,
 }

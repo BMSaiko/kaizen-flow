@@ -1,6 +1,7 @@
-pub mod aggregate;
+mod aggregate;
 pub mod cli;
 pub mod config;
+pub mod local;
 pub mod pricing;
 pub mod render;
 pub mod sources;

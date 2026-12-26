@@ -29,13 +29,13 @@ fn log(linha: &str) {
         .append(true)
         .open(&p)
     {
-        let ts = chrono_utc();
+        let ts = utc_stamp();
         let _ = writeln!(f, "{ts} {linha}");
     }
 }
 
 /// `YYYY-MM-DDTHH:MM:SSZ` sem dependências (algoritmo de dias civis de H. Hinnant).
-fn chrono_utc() -> String {
+fn utc_stamp() -> String {
     let s = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn data_utc() {
-        assert!(chrono_utc().ends_with('Z') && chrono_utc().len() == 20);
+        assert!(utc_stamp().ends_with('Z') && utc_stamp().len() == 20);
     }
 
     #[test]

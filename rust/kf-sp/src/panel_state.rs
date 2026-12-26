@@ -3,7 +3,7 @@ use crate::state_base::{
     read_sp, slug as check_slug, sp_files, stem, ts, Fields, ReadError, StateError, STATES,
     UNREADABLE,
 };
-use chrono::NaiveDateTime;
+use jiff::civil::DateTime;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -98,7 +98,7 @@ pub fn create_queue(
     limits: Option<Map<String, Value>>,
     order: &[String],
     root_arg: Option<&Path>,
-    now: Option<NaiveDateTime>,
+    now: Option<DateTime>,
 ) -> Result<String, StateError> {
     if !MODES.contains(&mode) {
         return Err(StateError::new(format!(
@@ -142,7 +142,7 @@ pub fn register(
     queue: &str,
     slug: &str,
     root_arg: Option<&Path>,
-    now: Option<NaiveDateTime>,
+    now: Option<DateTime>,
     fields: &Fields,
 ) -> Result<Map<String, Value>, StateError> {
     name(queue, "fila")?;
@@ -244,7 +244,7 @@ pub fn transition(
     msg: Option<&str>,
     queue: Option<&str>,
     root_arg: Option<&Path>,
-    now: Option<NaiveDateTime>,
+    now: Option<DateTime>,
     force_done: bool,
     fields: &Fields,
 ) -> Result<Map<String, Value>, StateError> {
@@ -328,7 +328,7 @@ pub fn claim_slot(
     slug: &str,
     queue: Option<&str>,
     root_arg: Option<&Path>,
-    now: Option<NaiveDateTime>,
+    now: Option<DateTime>,
     fields: &Fields,
 ) -> Result<bool, StateError> {
     match transition(slug, "a-correr", None, queue, root_arg, now, false, fields) {

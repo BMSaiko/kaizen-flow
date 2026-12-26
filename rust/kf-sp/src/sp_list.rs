@@ -1008,9 +1008,8 @@ fn hoje(env: &dyn Fn(&str) -> Option<String>) -> Data {
     if let Some(d) = env("KF_HOJE").as_deref().and_then(Data::iso) {
         return d;
     }
-    use chrono::Datelike;
-    let n = chrono::Local::now();
-    Data(n.year(), n.month(), n.day())
+    let n = jiff::Zoned::now();
+    Data(n.year().into(), n.month() as u32, n.day() as u32)
 }
 
 /// `kf sp-list ...` com o ambiente real (`KF_HOJE`, `NO_COLOR`, `FORCE_COLOR`, tty).

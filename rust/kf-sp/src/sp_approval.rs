@@ -1,4 +1,4 @@
-use chrono::Utc;
+use jiff::Timestamp;
 use regex::Regex;
 use std::fs;
 use std::path::Path;
@@ -36,7 +36,7 @@ pub fn eight_sections(text: &str) -> bool {
 }
 
 pub fn now() -> String {
-    Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()
+    Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
 fn split_keep(text: &str) -> Vec<String> {

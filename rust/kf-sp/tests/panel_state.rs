@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::date;
 use kf_sp::panel_state::{
     active_queues, claim_slot, create_queue, find_queue, free_slots, queues, read_queue,
     read_sp_of, register, remove_queue, transition, MAX_PARALLEL,
@@ -15,10 +15,8 @@ fn tmp(name: &str) -> PathBuf {
     d
 }
 
-fn t0() -> Option<chrono::NaiveDateTime> {
-    NaiveDate::from_ymd_opt(2026, 11, 11)
-        .unwrap()
-        .and_hms_opt(10, 0, 0)
+fn t0() -> Option<jiff::civil::DateTime> {
+    Some(date(2026, 11, 11).at(10, 0, 0, 0))
 }
 
 fn order(prefix: &str, n: usize) -> Vec<String> {
@@ -270,9 +268,7 @@ fn normal_path_sets_start_and_end() {
     tr(&root, "x", "a-correr").unwrap();
     let sp = read_sp_of(&fid, "x", Some(&root)).unwrap();
     assert!(sp["msg"].is_null() && sp["fim"].is_null());
-    let end = NaiveDate::from_ymd_opt(2026, 11, 11)
-        .unwrap()
-        .and_hms_opt(11, 0, 0);
+    let end = Some(date(2026, 11, 11).at(11, 0, 0, 0));
     transition(
         "x",
         "done",
@@ -410,9 +406,7 @@ fn slug_in_two_queues_picks_the_unfinished_one() {
     .unwrap();
     tr(&root, "x", "a-correr").unwrap();
     tr(&root, "x", "falhou").unwrap();
-    let later = NaiveDate::from_ymd_opt(2026, 11, 11)
-        .unwrap()
-        .and_hms_opt(12, 0, 0);
+    let later = Some(date(2026, 11, 11).at(12, 0, 0, 0));
     let new = create_queue(
         Some("nova"),
         "sequencial",

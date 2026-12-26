@@ -839,7 +839,7 @@ pub fn record_gate_run(sp_path: &Path, green: bool) -> std::io::Result<()> {
 }
 
 fn now_stamp() -> String {
-    chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()
+    jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string()
 }
 
 pub(crate) fn should_stop(text: &str) -> bool {

@@ -95,7 +95,7 @@ fn arg_opt_str(args: &Value, key: &str) -> Option<String> {
     }
 }
 
-fn executar_op(root: &Path, op: &Value, agora: Option<chrono::NaiveDateTime>) -> Value {
+fn executar_op(root: &Path, op: &Value, agora: Option<jiff::civil::DateTime>) -> Value {
     let fnome = op["fn"].as_str().unwrap_or_default();
     let args = op.get("args").cloned().unwrap_or_else(|| json!({}));
     let root_opt = Some(root);
@@ -250,7 +250,7 @@ fn estado_rust(ent: &Value, root: &Path) -> Value {
     let agora = ent
         .get("agora")
         .and_then(Value::as_str)
-        .map(|s| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S").unwrap());
+        .map(|s| jiff::civil::DateTime::strptime("%Y-%m-%dT%H:%M:%S", s).unwrap());
     let empty_files = Map::new();
     for (rel, valor) in ent
         .get("files")
