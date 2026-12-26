@@ -38,6 +38,11 @@ static TESTE: LazyLock<Regex> =
     LazyLock::new(|| rx(r"(^|/)(test_[^/]*|[^/]*(\.(test|spec)\.[a-z]+|_test\.(py|rs|go)))$"));
 static SUPRESSAO: LazyLock<Regex> =
     LazyLock::new(|| rx(r"(?:#|//|<!--|/\*)\s*auditar:\s*ok\s+(\S.*?)\s*(?:-->|\*/)?\s*$"));
+const COMPILE_TIME_PATHS: [&str; 3] = [
+    "env!(\"CARGO_MANIFEST_DIR\")",
+    "include_str!(",
+    "include_bytes!(",
+];
 static SUSPEITA: LazyLock<Regex> = LazyLock::new(|| rx(r"\b(TODO|FIXME|XXX|HACK)\b"));
 static WIKILINK: LazyLock<Regex> = LazyLock::new(|| rx(r"\[\[([^\]\n]+?)\]\]"));
 static CONFLICT: LazyLock<Regex> = LazyLock::new(|| rx(r"^<{7}( |$)"));
@@ -389,6 +394,10 @@ fn e_teste(p: &str) -> bool {
         || format!("/{p}").contains("/__tests__/")
 }
 
+fn is_fixture(p: &str) -> bool {
+    format!("/{p}").contains("/fixtures/")
+}
+
 fn git(repo: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new("git")
         .arg("-C")
@@ -608,7 +617,7 @@ fn file_checks(f: &str, p: &str, texto: &str) -> Vec<Achado> {
                 text.trim().to_string(),
             ));
         }
-    } else if p.ends_with(".json") {
+    } else if p.ends_with(".json") && !is_fixture(p) {
         if let Err(e) = pyjson::parse(texto) {
             out.push(achado(
                 "alto",
@@ -750,7 +759,9 @@ fn checks_linhas(
                 continue;
             }
             if c.desc.starts_with("caminho com ../")
-                && (IMPORT.is_match(t) || t.contains("env!(\"CARGO_MANIFEST_DIR\")"))
+                && (is_fixture(p)
+                    || IMPORT.is_match(t)
+                    || COMPILE_TIME_PATHS.iter().any(|m| t.contains(m)))
             {
                 continue;
             }

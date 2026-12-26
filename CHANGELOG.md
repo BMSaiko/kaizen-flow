@@ -17,6 +17,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
 
 ### Fixed
+- `kf auditar` no longer reports invalid JSON or `../` paths inside `fixtures` folders, nor `../` inside `include_str!` and `include_bytes!`. Secrets are still checked everywhere.
 - `kf health` no longer reports `kf sp-loop check`, `kf handoff --precompact` or a `kf` call inside `$(...)` as hooks without an rc test.
 - `kf perf schedule` writes the vault and the folder of `hyperfine` into the service; without them the scheduled guard failed under systemd.
 - `sp-close-guard` no longer tells the agent to ask before using a waiver: asking never unblocked it. It says the user has to run the command.
