@@ -5,7 +5,7 @@ Python is gone from the repo ([0014](0014-tudo-para-rust.md)); older records are
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](0001-painel_backend.md) | `painel_backend` stays in Python | overtaken: no `.py` left (0014) |
-| [0002](0002-wez.md) | `wez` ported to Rust | revised |
+| [0002](0002-wez.md) | `wez` ported to Rust | revised; `kf wez` no longer exists |
 | [0003](0003-sp_vigia.md) | `sp_vigia` stays in Python | superseded by 0010 |
 | [0004](0004-kf_factory.md) | `kf_factory` stays in Python | superseded by 0010 |
 | [0005](0005-handoff.md) | `handoff*` stays in Python | partly superseded by 0012 |
