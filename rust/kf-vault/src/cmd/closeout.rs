@@ -14,7 +14,7 @@ worktrees, agent branches, stashes and COMMIT_*.md files.
 exit codes: 0 everything closed, 1 something open or not checked, 2 usage error
 ";
 
-type Gh<'a> = dyn Fn(&Path) -> Result<String, String> + 'a;
+type Gh<'a> = dyn Fn(&Path, &str) -> Result<String, String> + 'a;
 
 #[derive(Default)]
 struct Report {
@@ -90,6 +90,19 @@ fn trunk_of(repo: &Path) -> Option<String> {
 fn integrated(repo: &Path, trunk: &str, branch: &str) -> bool {
     let merged = line(repo, &["merge-tree", "--write-tree", trunk, branch]);
     merged.is_some() && merged == line(repo, &["rev-parse", &format!("{trunk}^{{tree}}")])
+}
+
+fn merged_heads(repo: &Path, gh: &Gh<'_>) -> BTreeSet<(String, String)> {
+    let prs = gh(repo, "merged")
+        .ok()
+        .and_then(|out| serde_json::from_str::<Vec<Value>>(&out).ok())
+        .unwrap_or_default();
+    prs.iter()
+        .filter_map(|pr| {
+            let field = |k: &str| pr.get(k).and_then(Value::as_str).map(String::from);
+            Some((field("headRefName")?, field("headRefOid")?))
+        })
+        .collect()
 }
 
 fn dirty_count(tree: &Path) -> Result<usize, String> {
@@ -181,8 +194,19 @@ fn check_sync(report: &mut Report, repo: &Path, name: &str, trunk: &str) {
     }
 }
 
-fn check_branches(report: &mut Report, repo: &Path, name: &str, trunk: &str) -> Result<(), String> {
+fn check_branches(
+    report: &mut Report,
+    repo: &Path,
+    name: &str,
+    trunk: &str,
+    merged: &BTreeSet<(String, String)>,
+) -> Result<(), String> {
     let at = repo.display();
+    let landed = |branch: &str| {
+        integrated(repo, trunk, branch)
+            || line(repo, &["rev-parse", &format!("refs/heads/{branch}")])
+                .is_some_and(|tip| merged.contains(&(branch.to_string(), tip)))
+    };
     let mut in_worktree = BTreeSet::new();
     let mut open_worktrees = 0;
     let mut path = PathBuf::new();
@@ -206,7 +230,7 @@ fn check_branches(report: &mut Report, repo: &Path, name: &str, trunk: &str) -> 
                 format!("{name}: worktree {wt} has {n} uncommitted path(s)"),
                 format!("git -C {wt} status --short"),
             ),
-            Ok(_) if integrated(repo, trunk, branch) => report.decisions.push(format!(
+            Ok(_) if landed(branch) => report.decisions.push(format!(
                 "{name}: remove worktree {wt} ({branch})? Clean and nothing to merge, but a session may be using it."
             )),
             Ok(_) => report.pend(
@@ -228,7 +252,7 @@ fn check_branches(report: &mut Report, repo: &Path, name: &str, trunk: &str) -> 
         ],
     )?;
     for branch in branches.iter().filter(|b| !in_worktree.contains(*b)) {
-        if integrated(repo, trunk, branch) {
+        if landed(branch) {
             report.pend(
                 format!("{name}: branch {branch} is already in {trunk}"),
                 format!("git -C {at} branch -D {branch}"),
@@ -273,7 +297,7 @@ fn ci_state(checks: &[Value]) -> &'static str {
 }
 
 fn check_prs(report: &mut Report, repo: &Path, name: &str, gh: &Gh<'_>) {
-    let parsed = gh(repo)
+    let parsed = gh(repo, "open")
         .and_then(|out| serde_json::from_str::<Vec<Value>>(&out).map_err(|e| e.to_string()));
     let prs = match parsed {
         Ok(prs) => prs,
@@ -355,10 +379,16 @@ fn collect(repos: &[PathBuf], gh: &Gh<'_>) -> Report {
         if let Err(e) = check_tree(&mut report, &repo, &name, &trunk) {
             report.unchecked.push(format!("{name}: working tree ({e})"));
         }
-        if let Err(e) = check_branches(&mut report, &repo, &name, &trunk) {
+        let has_origin = line(&repo, &["remote", "get-url", "origin"]).is_some();
+        let merged = if has_origin {
+            merged_heads(&repo, gh)
+        } else {
+            BTreeSet::new()
+        };
+        if let Err(e) = check_branches(&mut report, &repo, &name, &trunk, &merged) {
             report.unchecked.push(format!("{name}: branches ({e})"));
         }
-        if line(&repo, &["remote", "get-url", "origin"]).is_some() {
+        if has_origin {
             check_sync(&mut report, &repo, &name, &trunk);
             check_prs(&mut report, &repo, &name, gh);
         } else {
@@ -371,15 +401,15 @@ fn collect(repos: &[PathBuf], gh: &Gh<'_>) -> Report {
     report
 }
 
-fn gh_open_prs(repo: &Path) -> Result<String, String> {
+fn gh_prs(repo: &Path, state: &str) -> Result<String, String> {
+    let fields = if state == "merged" {
+        "headRefName,headRefOid"
+    } else {
+        "number,url,statusCheckRollup"
+    };
     let out = Command::new("gh")
         .args([
-            "pr",
-            "list",
-            "--state",
-            "open",
-            "--json",
-            "number,url,statusCheckRollup",
+            "pr", "list", "--state", state, "--limit", "200", "--json", fields,
         ])
         .current_dir(repo)
         .output()
@@ -420,7 +450,7 @@ pub fn run(args: &[String]) -> u8 {
             return 2;
         }
     };
-    let report = collect(&repos, &gh_open_prs);
+    let report = collect(&repos, &gh_prs);
     print!("{}", report.render());
     u8::from(!report.closed())
 }
@@ -463,7 +493,7 @@ mod tests {
         (tmp, work)
     }
 
-    fn no_prs(_: &Path) -> Result<String, String> {
+    fn no_prs(_: &Path, _: &str) -> Result<String, String> {
         Ok("[]".into())
     }
 
@@ -534,7 +564,7 @@ mod tests {
             {"number":3,"url":"u3","statusCheckRollup":[{"state":"SUCCESS"}]},
             {"number":4,"url":"u4","statusCheckRollup":[]}
         ]"#;
-        let report = collect(&[work], &|_| Ok(prs.to_string()));
+        let report = collect(&[work], &|_, _| Ok(prs.to_string()));
         assert!(pending(&report, "PR #1 CI failing"));
         assert!(pending(&report, "PR #2 CI still running"));
         assert!(has(&report.decisions, "merge PR #3"));
@@ -545,7 +575,7 @@ mod tests {
     fn failed_check_is_never_done() {
         let _central = CentralRoot::new("closeout");
         let (_tmp, work) = repo();
-        let report = collect(&[work], &|_| Err("offline".into()));
+        let report = collect(&[work], &|_, _| Err("offline".into()));
         assert!(has(&report.unchecked, "open PRs (offline)"));
         assert!(!has(&report.done, "PRs"));
         assert!(!report.closed());
@@ -572,5 +602,36 @@ mod tests {
         assert!(parse_repos(&["--nope".into()]).is_err());
         assert!(parse_repos(&["--repo".into()]).is_err());
         assert_eq!(parse_repos(&[]).unwrap(), vec![PathBuf::from(".")]);
+    }
+
+    #[test]
+    fn squash_merged_pr_counts_as_integrated_after_trunk_moves() {
+        let _central = CentralRoot::new("closeout");
+        let (_tmp, work) = repo();
+        sh(&work, &["checkout", "-qb", "agent/done"]);
+        fs::write(work.join("a"), "2\n").unwrap();
+        sh(&work, &["commit", "-qam", "change"]);
+        let tip = line(&work, &["rev-parse", "HEAD"]).unwrap();
+        sh(&work, &["checkout", "-q", "main"]);
+        fs::write(work.join("a"), "3\n").unwrap();
+        sh(&work, &["commit", "-qam", "squash and follow up"]);
+        let merged = format!(r#"[{{"headRefName":"agent/done","headRefOid":"{tip}"}}]"#);
+        let gh = |_: &Path, state: &str| -> Result<String, String> {
+            Ok(if state == "merged" {
+                merged.clone()
+            } else {
+                "[]".into()
+            })
+        };
+        let report = collect(std::slice::from_ref(&work), &gh);
+        assert!(pending(&report, "branch agent/done is already in main"));
+
+        sh(&work, &["checkout", "-q", "agent/done"]);
+        fs::write(work.join("b"), "new\n").unwrap();
+        sh(&work, &["add", "b"]);
+        sh(&work, &["commit", "-qm", "after the merge"]);
+        sh(&work, &["checkout", "-q", "main"]);
+        let report = collect(&[work], &gh);
+        assert!(has(&report.decisions, "keep or delete branch agent/done"));
     }
 }
