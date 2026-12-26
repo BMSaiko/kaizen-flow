@@ -31,32 +31,26 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 
 ## The michi cycle
 
-Stop after any step, resume later. `kf fase-check` requires only doing, verifying and shipping (`fazer`, `verificar`, `ship`); the other steps are used when the story needs them.
+Five phases. Only doing, verifying and shipping are required (`kf fase-check`); the story lists what it cuts under `## Cortes`. Stop after any step and resume later: `kf next` says the one command that comes next.
 
-| # | Phase | Output |
-|---|---|---|
-| 1 | Grill (`/grill-me`) | what, why and shape agreed |
-| 2 | Deep research (`/dr`) | where the change lands, constraints, risks |
-| 3 | Deep planning (`/dp`) | 3-7 TDD-shaped phases, audit table, risks |
-| 4 | Deep acting (`/da`) | implementation phase by phase, with a proof per phase (screenshot, real call, output) saved in `proofs/` |
-| 5 | Gates | build, tests, lint, e2e, plus the `/auditar` gate when that skill is installed (not shipped in `core/`); every command and rc recorded; proof of done before the story moves to Done |
-| 6 | Docs | README, MOC and CHANGELOG updated, or `Docs: skip — <reason>`; proof in `## Docs`; `kf sp-fechar` blocks without it |
-| 7 | Report | what changed, what was verified, real difficulties, what is open; no commit |
-| 8 | Reflect | friction found and a proposed fix to the workflow itself; you apply it |
-| 9 | Commit proposal | one conventional message; nothing is committed or pushed until you confirm |
+| Phase | Required | Skill or command | Done when |
+|---|---|---|---|
+| `entender` | no | `/dr`, `/grill-me` | what, why and risks are agreed (an 8-section story already has this) |
+| `plano` | no | `/dp` | a plan with TDD-shaped steps and its cuts |
+| `fazer` | yes | `/da` | the tests of each step pass, with proof saved in `proofs/` |
+| `verificar` | yes | `kf sp-gates`, `/auditar`, `kf sp-revisor` | gates exit 0 and the review approves (`"review": false` in `kaizen.config.json` drops the review) |
+| `ship` | yes | docs, `/kf-ship`, `/report`, `/reflect`, `/commit` | docs updated or `Docs: skip — <reason>`, CI green, `kf sp-fechar` |
 
-After the gates, the delivery flow can continue with optional phases: `/auditar` (security scan of the diff), `/auditar` (fix and review until approved) and `/kf-ship` (Ship phase: PR via `/pr-fase`, CI watch, merge only when green and allowed). The Docs phase is mandatory before closing the story. `skip review` skips the review loop.
-
-A Super Prompt given as input skips phases 1-2. Say "skip <phase>" or "go to DA" to jump. If you say the work is wrong or broken, michi asks which phase failed and restarts there (default: grill).
+A Super Prompt given as input usually skips `entender`. Say "skip <phase>" or "go to DA" to jump. If you say the work is wrong or broken, michi restarts at an earlier phase (default: `entender`).
 
 ## michi options
 
 | Form | Effect |
 |---|---|
-| `/michi <idea>` | full cycle from the grill |
+| `/michi <idea>` | full cycle, starting by writing the story (`/super-prompt`) |
 | `/michi <path/to/sp.md>` | start from an existing story (moved to Doing with `kf sp-move`); runs in auto unless the story sets `modo: manual` |
-| `/michi --auto <sp>` (or `mode: auto` in the front matter) | no questions (no start-up prompt): local commit, `sp-move done` on its own; never pushes |
+| `/michi --auto <sp>` (or `mode: auto` in the front matter) | no questions; commit, push, PR and merge follow the authorizations of the story (full auto by default) |
 | `/michi help` | usage and supplementary skills |
-| `skip <phase>`, `go to DA` | jump phases (`skip auditar` skips the optional `/auditar` gate) |
+| `skip <phase>`, `go to DA` | jump phases (the gates cannot be skipped) |
 
 Typical flow: `/sp login page` (write the story) → `/michi <path to the story>` (do it) → review the report → confirm the commit. When the context fills up, `/sp-handoff` moves to a fresh one without losing the thread.

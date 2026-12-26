@@ -21,7 +21,7 @@ kf --help
 A small workflow for working with coding agents:
 
 - **SP** (Super Prompt): a user story in 8 fixed sections (role, context, objective, success criteria, constraints, seams, steps, done-when).
-- **michi**: the cycle that executes an SP: research, plan (TDD-shaped), act, gates, report, reflect, commit proposal.
+- **michi**: the cycle that executes an SP in five phases: understand, plan, do, verify and ship (`entender`, `plano`, `fazer`, `verificar`, `ship`). The last three are required.
 - **Kaizen**: every cycle ends with a reflect step, so the workflow gets cheaper and sharper each time.
 - **Usage analysis**: tokens and API-equivalent cost per day, session, model and 5 h window, from your local transcripts (metrics only, never conversation content).
 
