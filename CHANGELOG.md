@@ -59,6 +59,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- A config file that cannot be read is now an error; only a missing file counts as no config. The `super-prompt` skill no longer passes the removed `--timeout`.
+- `kf sb-worktree` keeps symlinked paths instead of resolving them.
+- `kf privacy-audit` no longer reads TOML tables in `Cargo.lock` as wikilinks.
+- `kf guard` no longer flags `set` flags, `env` method calls or path substitutions.
+- `kf` no longer prints a deprecation notice that points to `sb`.
 - `kf docs-init --help` lists `--design`; the unused `core/scripts/wez-layouts/` folder of the removed `kf wez` is gone.
 - `kf health` no longer reports `kf sp-loop check`, `kf handoff --precompact` or a `kf` call inside `$(...)` as hooks without an rc test.
 - `kf perf schedule` writes the vault and the folder of `hyperfine` into the service; without them the scheduled guard failed under systemd.
