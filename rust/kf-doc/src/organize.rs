@@ -19,6 +19,10 @@ fn is_attachment(stem: &str) -> bool {
     stem.ends_with("-DP") || stem.ends_with("-REPORT")
 }
 
+fn ends_with_date(slug: &str) -> bool {
+    Regex::new(r"-\d{4}-\d{2}-\d{2}$").unwrap().is_match(slug)
+}
+
 fn read_lf(path: &Path) -> Option<String> {
     let text = fs::read_to_string(path).ok()?;
     Some(text.replace("\r\n", "\n").replace('\r', "\n"))
@@ -84,7 +88,12 @@ fn reasons_and_fixes(
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     if !text("slug").is_empty() && !text("date").is_empty() {
-        let expected = format!("{}-{}.md", text("slug"), text("date"));
+        let slug = text("slug");
+        let expected = if ends_with_date(slug) {
+            format!("{slug}.md")
+        } else {
+            format!("{slug}-{}.md", text("date"))
+        };
         if name != expected {
             name = expected;
             reasons.push("nome fora do padrão".to_string());
