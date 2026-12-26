@@ -534,6 +534,7 @@ name = "kf-bottlenecks"
 version = "0.5.0"
 dependencies = [
  "kf-core",
+ "serde",
  "serde_json",
  "tempfile",
 ]
