@@ -1,9 +1,9 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use kf_sp::sp_new::NewSp;
 use std::path::{Path, PathBuf};
 
-fn today() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 12, 17).unwrap()
+fn today() -> Date {
+    jiff::civil::date(2026, 12, 17)
 }
 
 fn fixture(name: &str, with_docs: bool) -> (kf_test::env_guard::CentralRoot, PathBuf) {

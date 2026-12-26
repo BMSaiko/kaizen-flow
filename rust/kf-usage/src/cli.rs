@@ -1,9 +1,10 @@
 use crate::aggregate::aggregate;
 use crate::config::read_config;
+use crate::local::{midnight, parse_local, LOCAL_FORMATS};
 use crate::pricing::Pricing;
 use crate::render::{render_report, render_text, week_bounds, week_label};
 use crate::sources::{read_claude, read_codex, Record};
-use chrono::{DateTime, Duration, Local, NaiveDate, NaiveDateTime};
+use jiff::{SignedDuration, Timestamp};
 use std::path::{Component, Path, PathBuf};
 
 struct Args {
@@ -85,38 +86,13 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, (String, i32)> {
     Ok(a)
 }
 
-fn parse_since(value: &str) -> Option<DateTime<Local>> {
-    if let Ok(dt) = DateTime::parse_from_rfc3339(value) {
-        return Some(dt.with_timezone(&Local));
-    }
-    for fmt in [
-        "%Y-%m-%dT%H:%M:%S%.f",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%dT%H:%M%.f",
-        "%Y-%m-%dT%H:%M",
-        "%Y-%m-%d %H:%M:%S%.f",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%d",
-    ] {
-        if let Ok(n) = NaiveDateTime::parse_from_str(value, fmt) {
-            if let Some(t) = n.and_local_timezone(Local).single() {
-                return Some(t);
-            }
-        }
-        if let Ok(d) = NaiveDate::parse_from_str(value, "%Y-%m-%d") {
-            if let Some(n) = d.and_hms_opt(0, 0, 0) {
-                if let Some(t) = n.and_local_timezone(Local).single() {
-                    return Some(t);
-                }
-            }
-        }
-    }
-    None
+fn parse_since(value: &str) -> Option<Timestamp> {
+    parse_local(value, &LOCAL_FORMATS)
 }
 
 fn load_records(
     names: &[String],
-    since: Option<DateTime<Local>>,
+    since: Option<Timestamp>,
     roots: &[(String, Option<String>)],
 ) -> (Vec<Record>, String) {
     let mut recs: Vec<Record> = Vec::new();
@@ -237,7 +213,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                     2,
                 );
             }
-            Some(Local::now() - Duration::days(days))
+            let back = SignedDuration::from_hours(days.saturating_mul(24));
+            Some(Timestamp::now().checked_sub(back).unwrap_or(Timestamp::MIN))
         } else {
             None
         };
@@ -258,13 +235,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err(msg) => return (String::new(), format!("{msg}\n"), 2),
     };
     let label = week_label(mon);
-    let lo = mon
-        .and_hms_opt(0, 0, 0)
-        .and_then(|n| n.and_local_timezone(Local).single());
-    let hi = nxt
-        .and_hms_opt(0, 0, 0)
-        .and_then(|n| n.and_local_timezone(Local).single());
-    let (lo, hi) = match (lo, hi) {
+    let (lo, hi) = match (midnight(mon), midnight(nxt)) {
         (Some(lo), Some(hi)) => (lo, hi),
         _ => return (String::new(), "invalid week bounds\n".to_string(), 2),
     };

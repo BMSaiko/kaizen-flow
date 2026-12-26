@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use kf_sp::sp_new::{create, Auth, NewSp, Perfil};
 use std::path::Path;
 
@@ -8,8 +8,8 @@ fn tmp(name: &str) -> kf_test::env_guard::CentralRoot {
     d
 }
 
-fn today() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 10, 18).unwrap()
+fn today() -> Date {
+    jiff::civil::date(2026, 10, 18)
 }
 
 fn golden(name: &str) -> String {

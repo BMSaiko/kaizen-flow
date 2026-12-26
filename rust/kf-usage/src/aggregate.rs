@@ -1,6 +1,7 @@
+use crate::local::zoned;
 use crate::pricing::Pricing;
 use crate::sources::Record;
-use chrono::{DateTime, Duration, Local};
+use jiff::{SignedDuration, Timestamp};
 use std::collections::BTreeSet;
 
 pub const WINDOW_HOURS: i64 = 5;
@@ -15,7 +16,7 @@ pub(crate) struct Bucket {
 }
 
 pub(crate) struct Window {
-    pub start: DateTime<Local>,
+    pub start: Timestamp,
     pub req: i64,
     pub cost: f64,
 }
@@ -64,7 +65,7 @@ pub(crate) fn aggregate(recs: &[Record], pricing: &Pricing) -> Agg {
         if cost.is_none() {
             agg.unpriced.insert(rec.model.clone());
         }
-        let day_key = rec.ts.format("%Y-%m-%d").to_string();
+        let day_key = zoned(rec.ts).strftime("%Y-%m-%d").to_string();
         let dp = *day_pos.entry(day_key.clone()).or_insert_with(|| {
             agg.day.push((day_key.clone(), Bucket::default(), idx));
             agg.day.len() - 1
@@ -85,7 +86,7 @@ pub(crate) fn aggregate(recs: &[Record], pricing: &Pricing) -> Agg {
 
         let new_win = match &win {
             None => true,
-            Some(w) => rec.ts >= w.start + Duration::hours(WINDOW_HOURS),
+            Some(w) => rec.ts >= w.start + SignedDuration::from_hours(WINDOW_HOURS),
         };
         if new_win {
             win = Some(Window {

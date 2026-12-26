@@ -5,7 +5,7 @@ use crate::phases::{
 };
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::{self, absolute, Event};
-use chrono::NaiveDateTime;
+use jiff::civil::DateTime;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::BufRead;
@@ -207,7 +207,7 @@ fn archive(root: &Path, slug: &str) -> Result<Option<PathBuf>, String> {
         .as_nanos();
     let target = kf_disco::state_dir(root).join("arquivo").join(format!(
         "{slug}-{}-{:06}",
-        chrono::Local::now().format("%Y%m%dT%H%M%S"),
+        jiff::Zoned::now().strftime("%Y%m%dT%H%M%S"),
         nanos % 1_000_000
     ));
     std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
@@ -377,7 +377,7 @@ pub struct Request<'a> {
     pub from: Option<&'a str>,
     pub restart: bool,
     pub confirm: Option<&'a dyn Fn() -> bool>,
-    pub now: Option<NaiveDateTime>,
+    pub now: Option<DateTime>,
     pub panel_root: Option<&'a Path>,
 }
 
@@ -1207,8 +1207,8 @@ mod tests {
         .unwrap();
     }
 
-    fn at(s: &str) -> NaiveDateTime {
-        NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S").unwrap()
+    fn at(s: &str) -> DateTime {
+        DateTime::strptime("%Y-%m-%dT%H:%M:%S", s).unwrap()
     }
 
     #[test]
@@ -1385,22 +1385,22 @@ mod tests {
         .unwrap();
         let sp_path = d.join("fila-teste/zz-heartbeat.json");
         std::env::set_var("SP_FILA_ROOT", d.to_str().unwrap());
-        let agora = chrono::Utc::now();
+        let agora = jiff::Timestamp::now();
         std::fs::write(
             &sp_path,
             format!(
                 "{{\"slug\": \"zz-heartbeat\", \"estado\": \"a-correr\", \"vivo\": \"{}\"}}",
-                agora.format("%Y-%m-%dT%H:%M:%S")
+                agora.strftime("%Y-%m-%dT%H:%M:%S")
             ),
         )
         .unwrap();
         assert!(candidates(&d).is_empty());
-        let velho = chrono::DateTime::from_timestamp(agora.timestamp() - 2000, 0).unwrap();
+        let velho = jiff::Timestamp::from_second(agora.as_second() - 2000).unwrap();
         std::fs::write(
             &sp_path,
             format!(
                 "{{\"slug\": \"zz-heartbeat\", \"estado\": \"a-correr\", \"vivo\": \"{}\"}}",
-                velho.format("%Y-%m-%dT%H:%M:%S")
+                velho.strftime("%Y-%m-%dT%H:%M:%S")
             ),
         )
         .unwrap();

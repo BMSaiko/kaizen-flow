@@ -4,7 +4,7 @@ use crate::state_base::{
     is_final, new_sp, parse_created, py_str, queue_id, slug as check_slug, ts, StateError,
     UNREADABLE,
 };
-use chrono::NaiveDateTime;
+use jiff::civil::DateTime;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -152,7 +152,7 @@ fn dedupe(items: &[String], skip: &[&Vec<String>], sessions: &Map<String, Value>
 pub fn migrate_old(
     path: Option<&Path>,
     root_arg: Option<&Path>,
-    now: Option<NaiveDateTime>,
+    now: Option<DateTime>,
 ) -> Result<Option<String>, StateError> {
     let path: PathBuf = match path {
         Some(p) => p.to_path_buf(),

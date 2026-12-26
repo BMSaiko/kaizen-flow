@@ -1,6 +1,6 @@
 use crate::kf_errors::{iso, now_local, parse_iso};
 use crate::pytext::repr;
-use chrono::NaiveDateTime;
+use jiff::civil::DateTime;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -136,7 +136,7 @@ pub fn slug(value: &str) -> Result<(), StateError> {
     Ok(())
 }
 
-pub fn queue_id(program: Option<&Value>, now: Option<NaiveDateTime>) -> Result<String, StateError> {
+pub fn queue_id(program: Option<&Value>, now: Option<DateTime>) -> Result<String, StateError> {
     if let Some(p) = program {
         let truthy = match p {
             Value::Null | Value::Bool(false) => false,
@@ -153,11 +153,11 @@ pub fn queue_id(program: Option<&Value>, now: Option<NaiveDateTime>) -> Result<S
     }
     Ok(format!(
         "fila-{}",
-        now.unwrap_or_else(now_local).format("%Y%m%d-%H%M%S")
+        now.unwrap_or_else(now_local).strftime("%Y%m%d-%H%M%S")
     ))
 }
 
-pub fn ts(now: Option<NaiveDateTime>) -> String {
+pub fn ts(now: Option<DateTime>) -> String {
     if now.is_none() {
         if let Ok(env) = std::env::var("KF_AGORA") {
             if !env.is_empty() {
@@ -254,7 +254,7 @@ pub fn stem(path: &Path) -> String {
     }
 }
 
-pub(crate) fn new_sp(fid: &str, slug: &str, now: Option<NaiveDateTime>) -> Map<String, Value> {
+pub(crate) fn new_sp(fid: &str, slug: &str, now: Option<DateTime>) -> Map<String, Value> {
     let Value::Object(map) = json!({
         "slug": slug, "fila": fid, "estado": "pendente", "modelo": null, "worktree": null, "pane": null,
         "inicio": null, "fim": null, "msg": null, "atualizado": ts(now), "fase": null, "pergunta": null
@@ -334,6 +334,6 @@ pub fn find(root: &Path, slug: &str) -> Result<String, StateError> {
     })
 }
 
-pub(crate) fn parse_created(raw: &str) -> Option<NaiveDateTime> {
+pub(crate) fn parse_created(raw: &str) -> Option<DateTime> {
     parse_iso(raw)
 }

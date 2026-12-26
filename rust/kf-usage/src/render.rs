@@ -1,5 +1,7 @@
 use crate::aggregate::{Agg, Bucket};
-use chrono::{Datelike, Duration, Local, NaiveDate};
+use crate::local::zoned;
+use jiff::civil::{Date, ISOWeekDate, Weekday};
+use jiff::{ToSpan, Zoned};
 
 pub fn fmt(n: i64) -> String {
     if n >= 1_000_000 {
@@ -95,7 +97,7 @@ pub(crate) fn render_text(agg: &Agg, top: usize) -> String {
     for w in agg.windows.iter().rev().take(12).rev() {
         lines.push(format!(
             "- {} · {} requests · ${:.2}",
-            w.start.format("%Y-%m-%d %H:%M"),
+            zoned(w.start).strftime("%Y-%m-%d %H:%M"),
             w.req,
             w.cost
         ));
@@ -110,7 +112,7 @@ pub(crate) fn render_text(agg: &Agg, top: usize) -> String {
     lines.join("\n")
 }
 
-pub(crate) fn week_bounds(label: Option<&str>) -> Result<(NaiveDate, NaiveDate), String> {
+pub(crate) fn week_bounds(label: Option<&str>) -> Result<(Date, Date), String> {
     let mon = match label {
         Some(l) => {
             let parts: Vec<&str> = l.split("-W").collect();
@@ -119,32 +121,34 @@ pub(crate) fn week_bounds(label: Option<&str>) -> Result<(NaiveDate, NaiveDate),
                     "invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"
                 ));
             }
-            let y: i32 = parts[0]
+            let y: i16 = parts[0]
                 .trim()
                 .parse()
                 .map_err(|_| format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"))?;
-            let w: i32 = parts[1]
+            let w: i8 = parts[1]
                 .trim()
                 .parse()
                 .map_err(|_| format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"))?;
-            NaiveDate::from_isoywd_opt(y, w as u32, chrono::Weekday::Mon)
+            ISOWeekDate::new(y, w, Weekday::Monday)
+                .map(ISOWeekDate::date)
+                .ok()
                 .ok_or_else(|| format!("invalid --week '{l}' (expected YYYY-WNN, e.g. 2026-W42)"))?
         }
         None => {
-            let today = Local::now().date_naive();
-            today - Duration::days(today.weekday().num_days_from_monday() as i64 + 7)
+            let today = Zoned::now().date();
+            today.saturating_sub((i64::from(today.weekday().to_monday_zero_offset()) + 7).days())
         }
     };
-    Ok((mon, mon + Duration::days(7)))
+    Ok((mon, mon.saturating_add(7.days())))
 }
 
-pub(crate) fn week_label(mon: NaiveDate) -> String {
-    let iso = mon.iso_week();
+pub(crate) fn week_label(mon: Date) -> String {
+    let iso = mon.iso_week_date();
     format!("{}-W{:02}", iso.year(), iso.week())
 }
 
-pub(crate) fn render_report(label: &str, mon: NaiveDate, nxt: NaiveDate, agg: &Agg) -> String {
-    let sun = nxt - Duration::days(1);
+pub(crate) fn render_report(label: &str, mon: Date, nxt: Date, agg: &Agg) -> String {
+    let sun = nxt.saturating_sub(1.days());
     let mut lines = vec![
         "---".to_string(),
         "type: usage-report".to_string(),

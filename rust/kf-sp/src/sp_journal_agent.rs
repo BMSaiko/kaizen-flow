@@ -1,14 +1,14 @@
 use crate::pydump::dumps;
 use crate::sp_journal::{begin_com, finish, paths, state, Status, EVENTS};
 use crate::sp_report::git_out;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 pub(crate) type Reply = (String, String, i32);
 
 pub(crate) struct Entry {
-    pub ts: Option<DateTime<Utc>>,
+    pub ts: Option<Timestamp>,
     pub ts_text: String,
     pub pid: Option<i64>,
     pub phase: String,
@@ -53,9 +53,7 @@ pub(crate) fn read_entries(journal: &Path) -> Vec<Entry> {
             .unwrap_or("")
             .to_string();
         out.push(Entry {
-            ts: DateTime::parse_from_rfc3339(&ts_text)
-                .ok()
-                .map(|d| d.with_timezone(&Utc)),
+            ts: ts_text.parse::<Timestamp>().ok(),
             ts_text,
             pid: m.get("pid").and_then(Value::as_i64),
             phase: phase.to_string(),
@@ -416,7 +414,7 @@ fn journal_files(root: &Path) -> Vec<(String, PathBuf)> {
 }
 
 pub(crate) fn lista(root: &Path) -> Reply {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut out = String::new();
     for (slug, path) in journal_files(root) {
         let entries = read_entries(&path);
@@ -424,9 +422,9 @@ pub(crate) fn lista(root: &Path) -> Reply {
         let Some(last) = open.last() else {
             continue;
         };
-        let age = last
-            .ts
-            .map_or(Value::Null, |t| json!((now - t).num_seconds().max(0)));
+        let age = last.ts.map_or(Value::Null, |t| {
+            json!(now.duration_since(t).as_secs().max(0))
+        });
         let alive = last.pid.is_some_and(kf_disco::pid_vivo);
         let line = json!({
             "slug": slug,

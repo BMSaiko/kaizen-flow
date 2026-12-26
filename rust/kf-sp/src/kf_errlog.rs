@@ -1,6 +1,6 @@
 use crate::kf_errors;
 use crate::pytext::{splitlines, strip};
-use chrono::Utc;
+use jiff::Timestamp;
 use regex::Regex;
 use std::io::Write;
 use std::path::PathBuf;
@@ -156,7 +156,9 @@ pub fn register_at(
     ec: Option<&str>,
     contexto: Option<&str>,
 ) -> bool {
-    let ts = Utc::now().format("%Y-%m-%dT%H:%M:%S+00:00").to_string();
+    let ts = Timestamp::now()
+        .strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        .to_string();
     let args_json = filter_args(args)
         .iter()
         .map(|a| quote(a))

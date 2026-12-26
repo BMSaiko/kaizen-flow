@@ -223,7 +223,11 @@ pub fn register(r: &Register) -> Result<Value, String> {
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
         .map(str::to_string)
-        .unwrap_or_else(|| chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string());
+        .unwrap_or_else(|| {
+            jiff::Timestamp::now()
+                .strftime("%Y-%m-%dT%H:%M:%SZ")
+                .to_string()
+        });
     let mut entry = Map::new();
     entry.insert("nome".into(), r.name.into());
     entry.insert("backend".into(), r.backend.into());

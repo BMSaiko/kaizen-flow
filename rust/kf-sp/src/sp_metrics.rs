@@ -4,7 +4,9 @@
 //! `--reflect` lê a tabela do 1.º ancestral com `knowledge/infra/reports` (defeito: cwd) e imprime custo/mediana.
 
 use crate::pytext::{splitlines, strip};
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use jiff::civil::{Date, DateTime};
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use regex::Regex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -33,26 +35,27 @@ fn stem_slug(stem: &str) -> String {
         .to_string()
 }
 
-fn parse_dt(valor: &str) -> Result<Option<DateTime<Utc>>, Erro> {
+fn parse_dt(valor: &str) -> Result<Option<Timestamp>, Erro> {
     if valor.is_empty() {
         return Ok(None);
     }
     let v = valor.replace('Z', "+00:00");
-    if let Ok(dt) = DateTime::parse_from_rfc3339(&v) {
-        return Ok(Some(dt.with_timezone(&Utc)));
+    if let Ok(t) = v.parse::<Timestamp>() {
+        return Ok(Some(t));
     }
+    let utc = |dt: DateTime| dt.to_zoned(TimeZone::UTC).map(|z| z.timestamp());
     for fmt in [
         "%Y-%m-%dT%H:%M:%S",
         "%Y-%m-%dT%H:%M:%S%.f",
         "%Y-%m-%d %H:%M:%S",
         "%Y-%m-%d %H:%M:%S%.f",
     ] {
-        if let Ok(dt) = NaiveDateTime::parse_from_str(&v, fmt) {
-            return Ok(Some(dt.and_utc()));
+        if let Ok(dt) = DateTime::strptime(fmt, &v) {
+            return utc(dt).map(Some).map_err(|e| e.to_string());
         }
     }
-    if let Ok(d) = NaiveDate::parse_from_str(&v, "%Y-%m-%d") {
-        return Ok(Some(d.and_hms_opt(0, 0, 0).unwrap().and_utc()));
+    if let Ok(d) = Date::strptime("%Y-%m-%d", &v) {
+        return utc(d.at(0, 0, 0, 0)).map(Some).map_err(|e| e.to_string());
     }
     Err(format!("Invalid isoformat string: {valor:?}"))
 }
@@ -82,7 +85,7 @@ pub fn linha(
     sp_path: &Path,
     custos: &HashMap<String, f64>,
     project: Option<&str>,
-    agora: DateTime<Utc>,
+    agora: Timestamp,
 ) -> Result<String, Erro> {
     let texto = std::fs::read_to_string(sp_path).map_err(|e| e.to_string())?;
     let fm = kf_engine::frontmatter(&texto);
@@ -102,7 +105,10 @@ pub fn linha(
     };
     let ini = parse_dt(&campo(&fm, "created"))?;
     let horas = match ini {
-        Some(ini) => format!("{:.1}", (fim - ini).num_milliseconds() as f64 / 3_600_000.0),
+        Some(ini) => format!(
+            "{:.1}",
+            fim.duration_since(ini).as_millis() as f64 / 3_600_000.0
+        ),
         None => "n/d".to_string(),
     };
     static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
@@ -131,7 +137,7 @@ pub fn linha(
         .map_or_else(|| "n/d".to_string(), |c| format!("{c:.2}"));
     Ok(format!(
         "| {} | {} | {} | {} | {} | {} | {} | {} |\n",
-        fim.format("%Y-%m-%d"),
+        fim.strftime("%Y-%m-%d"),
         proj,
         slug,
         horas,
@@ -146,7 +152,7 @@ pub fn registar(
     sp_path: &Path,
     custos: &HashMap<String, f64>,
     project: Option<&str>,
-    agora: DateTime<Utc>,
+    agora: Timestamp,
 ) -> Result<PathBuf, Erro> {
     let resolvido = std::fs::canonicalize(sp_path).unwrap_or_else(|_| {
         if sp_path.is_absolute() {
@@ -338,8 +344,8 @@ fn merge_row(old: &[String], new: &[String]) -> String {
 }
 
 fn reprocess(since: &str) -> Result<String, Erro> {
-    let since = NaiveDate::parse_from_str(since, "%Y-%m-%d")
-        .map_err(|e| format!("invalid date {since:?}: {e}"))?;
+    let since =
+        Date::strptime("%Y-%m-%d", since).map_err(|e| format!("invalid date {since:?}: {e}"))?;
     let table = tabela_reflect(&std::env::current_dir().map_err(|e| e.to_string())?);
     let text = std::fs::read_to_string(&table).map_err(|e| format!("{}: {e}", table.display()))?;
     let mut lines: Vec<String> = splitlines(&text)
@@ -362,9 +368,9 @@ fn reprocess(since: &str) -> Result<String, Erro> {
     done.sort_by(|a, b| a.slug.cmp(&b.slug));
     let mut count = 0;
     for sp in done {
-        let row = linha(&sp.path, &custos, None, Utc::now())?;
+        let row = linha(&sp.path, &custos, None, Timestamp::now())?;
         let new = cells(&row);
-        let Ok(date) = NaiveDate::parse_from_str(&new[0], "%Y-%m-%d") else {
+        let Ok(date) = Date::strptime("%Y-%m-%d", &new[0]) else {
             continue;
         };
         if date < since {
@@ -380,7 +386,7 @@ fn reprocess(since: &str) -> Result<String, Erro> {
         let old = cells(line);
         let recent = old
             .first()
-            .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+            .and_then(|d| Date::strptime("%Y-%m-%d", d).ok())
             .is_some_and(|d| d >= since);
         if recent && old.len() >= 7 {
             let mut new = old.clone();
@@ -425,7 +431,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     if args.len() != 1 || args[0].starts_with("--") {
         return (format!("{DOC}\n"), String::new(), 2);
     }
-    let agora = Utc::now();
+    let agora = Timestamp::now();
     let sp = Path::new(&args[0]);
     let slug = std::fs::read_to_string(sp)
         .ok()
