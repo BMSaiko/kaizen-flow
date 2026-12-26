@@ -60,6 +60,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- `kf self-update --repo` accepts a relative path; it used to look for `rust/rust/kf`.
 - `kf sp-organize` no longer appends the date a second time to SPs whose slug already ends in one.
 - `kf closeout` treats a branch as merged when a merged PR has the same head commit, even after the trunk has moved on.
 - `kf auditar` no longer reports invalid JSON or `../` paths inside `fixtures` folders, nor `../` inside `include_str!`, `include_bytes!` and Rust `#[cfg(test)]` modules. Secrets are still checked everywhere.

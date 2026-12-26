@@ -189,6 +189,10 @@ pub(crate) fn install_args(manifest_dir: &Path) -> Vec<String> {
     ]
 }
 
+fn absolute(path: PathBuf) -> PathBuf {
+    std::path::absolute(&path).unwrap_or(path)
+}
+
 pub fn run(args: &[String]) -> (String, String, i32) {
     let mut slug: Option<String> = std::env::var("KAIZEN_SLUG").ok().filter(|s| !s.is_empty());
     let mut repo: Option<PathBuf> = None;
@@ -237,7 +241,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     if from_release(repo.is_some(), env_repo, default_repo().exists()) {
         return update_from_release(dry_run);
     }
-    let repo = repo.unwrap_or_else(default_repo);
+    let repo = absolute(repo.unwrap_or_else(default_repo));
     let is_git = git(&repo, &["rev-parse", "--git-dir"]).is_some();
     if !is_git {
         if let Some(e) = missing_manifest(&repo) {
@@ -390,6 +394,12 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         assert_eq!(rc, 0, "{err}");
         assert!(out.contains("rust/kf --force"), "{out}");
+    }
+
+    #[test]
+    fn relative_repo_becomes_absolute() {
+        assert!(absolute(PathBuf::from(".")).is_absolute());
+        assert_eq!(absolute(PathBuf::from("/r")), PathBuf::from("/r"));
     }
 
     #[test]
