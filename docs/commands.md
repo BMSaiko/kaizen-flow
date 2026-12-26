@@ -11,7 +11,8 @@ kf report [--week YYYY-WNN] [--out DIR] [--print]
 kf privacy-audit [dir]                    # fails if personal data leaks into the repo
 kf catalog [render] [--check] [--json] [--no-run]  # edge case / use case coverage
 kf demo [--keep]                  # runs the SP cycle in a temp repo
-kf term ls [--json] [--fila X]|michi|limpar|retomar  # terminal panes
+kf term-ls [--json] [--fila X]     # list terminal panes
+kf term michi|limpar|retomar      # act on terminal panes
 kf next [SP] [--json]             # the one command that comes next for a story
 kf sp-resume [slug] [--from PHASE] [--restart]  # resume an interrupted story (skill `/resume`)
 kf quality [--base REF] [--so STAGE...] [--lista]  # the single quality gate (local and CI)
@@ -211,7 +212,7 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | `kf amata-pi` | AMATA PI step-by-step helper |
 | `kf amata-sessao` | AMATA study session helper |
 
-### `kf term ls`
+### `kf term-ls`
 
 One line per SP of every queue (`~/.claude/sp-fila`, `SP_FILA_ROOT`), read-only: it never writes state or closes panes.
 

@@ -1,8 +1,7 @@
 # Contratos da orquestração (SP `kaizenflow-orquestracao-2026-11-29`)
 
-Contrato de cada grupo antes do porte para o binário `kf`: argv, stdout, rc, ficheiros tocados, processos lançados. Fronteira de processo; os `.py` ficam como fallback. Paridade = mesmos casos contra `.py` e `kf`, com `herdr_fake` no lugar do CLI `herdr`.
+**Registo histórico.** O porte acabou: não resta nenhum `.py` e não há fallback ([ADR 0014](adr/0014-tudo-para-rust.md)). As referências a `.py` abaixo descrevem a origem de cada contrato; o que vale é o comportamento do `kf`.
 
-Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 
 ## Grupo hooks: `kf hooks fire` (antes `kaizen_hooks.py`)
 
@@ -25,12 +24,11 @@ Estado dos grupos: hooks · terminal · handoff · PR (por escrever).
 - Contrato de superfície (a preservar): `ls [--json] [--fila F]`, `limpar|retomar [--apply] [--sim] [--slug S]`, `arranque [--slug S] [--sim]`; rc 0 ok, 1 falha de backend/estado, 2 uso.
 `kf_term_*` está portado (`kf term`, ADR 0011) e o python-zero removeu todos os `.py`: não há seleção Python/Rust; estes comandos vivem no Rust (`kf-orq::pane_backend` para `painel_backend`).
 
-## Grupo handoff: `handoff*.py` (portado para Rust; `.py` ficam como fallback)
+## Grupo handoff: `handoff*.py` (portado para Rust)
 
 - `handoff_pane.py` ↔ `rust/kf-vault/src/cmd/handoff_pane.rs`: biblioteca sem CLI (`send_*`/`send_confirmed`, `check_prompt`, `read_screen`, `wait_idle`, deteção de backend, `pane_exists`, lock, lançamento detached); consumidores Rust: `handoff.rs`, `sp_handoff.rs`, `pane_launch.rs`. Paridade: 20 testes cargo vs 33 do `test_handoff_pane.py` (mapeamento por testes, não 1:1).
 - `handoff_spawn.py` ↔ `rust/kf-vault/src/cmd/handoff_spawn.rs` (`kf sp-handoff --spawn`); as primitivas de painel (`_spawn_pane`/`_wait_prompt`/`_send_line`) vivem em `kf-orq::pane_backend` + `handoff_pane::send_confirmed`. Paridade: 20 testes cargo vs 6 do `test_handoff_spawn.py`.
 - `painel_backend.py` ↔ `kf-orq::pane_backend` (trait `Backend` + Herdr/Background, runner injetável) e `kf pane` (`pane_cli`). Paridade: 22 testes cargo vs 42 do `test_painel_backend.py`. `Herdr::send` escreve o texto e carrega em Enter (`send-text` + `send-keys`), sem confirmação; o envio confirmado vive em `handoff_pane::send_confirmed`.
-- Os `.py` ficam como fallback até os consumidores Python fora do âmbito serem portados (lista em `docs/rust-migracao.md`).
 - Superfície a preservar: ficheiro de handoff em `knowledge/`, prompt de continuação, `/new` no painel, rc 0/1; nas primitivas, abrir painel, esperar o prompt e submeter uma linha com Enter confirmado.
 
 ## `kf release` (antes `kf_release.py`) (`kf-orq/src/release.rs`)
