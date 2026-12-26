@@ -44,4 +44,4 @@ Quando todas as entries ficam Done ou bloqueadas, `kf sp-loop check` (ou `fail`,
 - Marcador de handoff ilegível ou com `ts` no futuro: `check` avisa, apaga-o e continua o loop. `tick-arm --harness pi` sem `KF_PI_TICK_CMD` nem `HERDR_PANE_ID` escreve aviso em stderr (rc 0).
 
 ## Fim
-Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Interrupção do {{userName}}: parar a ação em curso e não rearmar. Sem perguntas ao utilizador.
+Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Interrupção do user: parar a ação em curso e não rearmar. Sem perguntas ao utilizador.
