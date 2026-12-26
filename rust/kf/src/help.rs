@@ -27,6 +27,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-resumo", "sp", "Print the approval summary of an SP", "kf sp-resumo SLUG [--project P] [--root DIR]"),
     e("sp-aprovar", "sp", "Record the human approval of a new SP", kf_sp::sp_approve::USAGE),
     e("sp-validate", "sp", "Validate the structure of SP files", "kf sp-validate FILE... [--json]"),
+    e("skills-mirror", "hook", "PostToolUse hook that warns when .claude/skills differs from core/skills", "kf skills-mirror < event.json"),
     e("sp-validate-hook", "hook", "Deprecated alias: PostToolUse hook that validates an edited SP (reads JSON on stdin); use kf sp-validate", "kf sp-validate-hook < event.json"),
     e("sp-move", "sp", "Move an SP between TODO, Doing and Done", kf_orq::sp_move::USAGE),
     e("sp-reflect", "sp", "Apply a patch and record one Reflect line in the SP (flags recurring causes)", kf_orq::sp_reflect::USAGE),

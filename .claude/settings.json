@@ -60,6 +60,10 @@
           {
             "type": "command",
             "command": "\"${KF_BIN:-kf}\" sp-validate-hook"
+          },
+          {
+            "type": "command",
+            "command": "B=\"${KF_BIN:-kf}\"; \"$B\" skills-mirror --help </dev/null >/dev/null 2>&1 || exit 0; exec \"$B\" skills-mirror"
           }
         ]
       }

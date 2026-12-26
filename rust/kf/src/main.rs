@@ -130,6 +130,16 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
+        Some("skills-mirror") => {
+            let mut buf = Vec::new();
+            if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+                let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            }
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let (err, rc) = kf_guard::mirror::skills_mirror_hook(&buf, &cwd);
+            eprint!("{err}");
+            ExitCode::from(rc)
+        }
         Some("dr-check") => {
             let (out, err, rc) = kf_sp::dr_check::run(&args[1..]);
             print!("{out}");
