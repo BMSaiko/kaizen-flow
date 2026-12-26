@@ -26,7 +26,7 @@ kf sp-preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check
 | Command | Option | Meaning |
 |---|---|---|
 | `kf init [repo]` | `--metodo worktree-pr\|worktree-merge\|direto` | Creates the SP, DR and DP folders and detects `test.cmd`; never overwrites. `--metodo` writes `desenvolvimento.metodo`. |
-| `kf doctor [repo]` | | Checks the install for that harness and that every SP has the 8 sections. Prints `handoff: cli\|app (backend)`. rc 0 = ok. |
+| `kf doctor [repo]` | | Checks the install for that harness and that every SP under the repo's `spRoot` has the 8 sections (not the central SP folder). Prints `handoff: cli\|app (backend)`. rc 0 = ok. |
 | | `--fix` | Restores what is missing (same as `init`, nothing overwritten), then re-checks. |
 | `kf status [repo]` | | Lists all SPs (TODO, Doing, Done) grouped by program. |
 | `kf usage` | `--days N` | Last N days (N > 0). |

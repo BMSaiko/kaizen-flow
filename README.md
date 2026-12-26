@@ -44,6 +44,8 @@ kf usage --days 30                                                  # what it co
 
 Want to see the cycle first? `kf demo` runs it end to end in a throwaway folder (init, write an SP, gates, Done, report); `--keep` leaves the folder. Recording: [`docs/assets/demo.cast`](docs/assets/demo.cast) (play with `asciinema play`).
 
+A new story is a skeleton: `kf sp-new` warns until you fill in its gates, decisions and cuts.
+
 More detail in [Install](#install) and the [documentation](#documentation).
 
 ## Contents
