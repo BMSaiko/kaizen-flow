@@ -59,6 +59,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- `kf self-update --repo` accepts a relative path; it used to look for `rust/rust/kf`.
 - A config file that cannot be read is now an error; only a missing file counts as no config. The `super-prompt` skill no longer passes the removed `--timeout`.
 - `kf sb-worktree` keeps symlinked paths instead of resolving them.
 - `kf privacy-audit` no longer reads TOML tables in `Cargo.lock` as wikilinks.
