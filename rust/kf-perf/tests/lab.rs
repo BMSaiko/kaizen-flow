@@ -111,3 +111,22 @@ fn reads_both_hyperfine_export_formats() {
     assert_eq!(kf_perf::scan::wall_clock_seconds(&v1), [0.5, 0.25]);
     assert_eq!(kf_perf::scan::wall_clock_seconds(&v2), [0.5, 0.25]);
 }
+
+#[test]
+fn service_unit_carries_the_vault_and_the_tool_path() {
+    let text = kf_perf::schedule::service(&kf_perf::schedule::Unit {
+        bin: Path::new("/b/kf"),
+        repo: Path::new("/r"),
+        vault: Path::new("/v"),
+        tools: Path::new("/t"),
+    });
+    assert!(text.contains("WorkingDirectory=/v\n"));
+    assert!(text.contains("PATH=/t:/usr/local/bin:/usr/bin"));
+    assert!(text.contains("perf guard --repo \"/r\" --vault \"/v\""));
+}
+
+#[test]
+fn missing_tool_is_reported() {
+    let empty = std::ffi::OsStr::new("/nonexistent");
+    assert!(kf_perf::schedule::tool_dir("hyperfine", empty).is_err());
+}
