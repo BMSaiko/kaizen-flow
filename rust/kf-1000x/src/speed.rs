@@ -8,6 +8,8 @@ pub struct Sample {
     pub name: String,
     pub median_ms: f64,
     pub min_ms: f64,
+    #[serde(default)]
+    pub runs: usize,
 }
 
 pub fn parse_hyperfine(name: &str, json: &str) -> Result<Sample, String> {
@@ -31,6 +33,7 @@ pub fn parse_hyperfine(name: &str, json: &str) -> Result<Sample, String> {
         name: name.to_string(),
         median_ms: field("median")?,
         min_ms: field("min")?,
+        runs: 0,
     })
 }
 
@@ -78,6 +81,16 @@ pub fn compare(base: &[Sample], current: &[Sample], tolerance: f64) -> (String, 
             Change::Same => {
                 out.push_str(&format!("{}: same ({:.2} ms)\n", cur.name, cur.median_ms))
             }
+        }
+    }
+    let mut warned: Vec<&str> = Vec::new();
+    for s in current.iter().chain(base.iter()) {
+        if s.runs == 1 && !warned.contains(&s.name.as_str()) {
+            warned.push(&s.name);
+            out.push_str(&format!(
+                "warning: {}: measured with 1 run; not repeatable (minimum 5 samples, see core/skills/1000x/references/benchmark-checklist.md)\n",
+                s.name
+            ));
         }
     }
     if let Some(slow) = current
@@ -184,6 +197,7 @@ fn record(args: &[String]) -> (String, String, i32) {
     if let Err(e) = check_record_cwd(&cwd, kf_root.as_deref()) {
         return (String::new(), format!("{e}\n"), 1);
     }
+    let runs_count = runs.parse::<usize>().unwrap_or(100);
     let mut samples = Vec::new();
     let mut out = String::new();
     for cmd in &cmds {
@@ -191,7 +205,8 @@ fn record(args: &[String]) -> (String, String, i32) {
             return (String::new(), format!("bad --cmd: {cmd}\n"), 2);
         };
         match measure(name, command, &runs, &bin) {
-            Ok(s) => {
+            Ok(mut s) => {
+                s.runs = runs_count;
                 out.push_str(&format!(
                     "{}: median {:.2} ms, min {:.2} ms\n",
                     s.name, s.median_ms, s.min_ms
