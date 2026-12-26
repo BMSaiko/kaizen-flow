@@ -264,46 +264,122 @@ fn lock_path(repo: &str, base: Option<&Path>) -> Result<PathBuf, String> {
     Ok(sub_dir("locks", base)?.join(format!("{slug}.lock")))
 }
 
-fn create_lock_file(path: &Path, owner: &str) -> std::io::Result<()> {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static SEQ: AtomicU64 = AtomicU64::new(0);
+pub fn claim_ttl() -> i64 {
+    std::env::var("KF_CLAIM_TTL")
+        .ok()
+        .and_then(|v| v.trim().parse::<i64>().ok())
+        .filter(|v| *v > 0)
+        .unwrap_or(3600)
+}
+
+fn create_lock_file(path: &Path, owner: &str, hb: i64) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    f.write_all(format!("{owner}\n{hb}\n").as_bytes())?;
+    f.sync_all()?;
+    Ok(())
+}
+
+fn read_lock(path: &Path) -> (String, Option<i64>) {
+    let text = fs::read_to_string(path).unwrap_or_default();
+    let mut lines = text.lines();
+    let owner = lines.next().unwrap_or("").trim().to_string();
+    let hb = lines
+        .next()
+        .and_then(|l| l.trim().parse::<i64>().ok())
+        .filter(|h| *h > 0);
+    (owner, hb)
+}
+
+fn write_heartbeat(path: &Path, owner: &str, now: i64) -> std::io::Result<()> {
+    use std::io::Write;
     let tmp = path.with_extension(format!(
         "tmp{}-{}",
         std::process::id(),
-        SEQ.fetch_add(1, Ordering::Relaxed)
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
     ));
-    fs::write(&tmp, owner.as_bytes())?;
-    let linked = fs::hard_link(&tmp, path);
-    let _ = fs::remove_file(&tmp);
-    linked
+    let mut f = fs::File::create(&tmp)?;
+    f.write_all(format!("{owner}\n{now}\n").as_bytes())?;
+    f.sync_all()?;
+    if fs::rename(&tmp, path).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return Err(std::io::Error::other("heartbeat rename failed"));
+    }
+    Ok(())
+}
+
+fn owner_alive(owner: &str, hb: Option<i64>, base: Option<&Path>, now: i64, ttl: i64) -> bool {
+    if get_state(owner, base, now).is_none() {
+        return false;
+    }
+    match hb {
+        Some(h) => now.saturating_sub(h) <= ttl,
+        None => true,
+    }
 }
 
 pub fn lock(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bool, String> {
+    lock_with(skill, repo, base, now, claim_ttl())
+}
+
+pub(crate) fn lock_with(
+    skill: &str,
+    repo: &str,
+    base: Option<&Path>,
+    now: i64,
+    ttl: i64,
+) -> Result<bool, String> {
     state_path(skill, base)?;
     let path = lock_path(repo, base)?;
-    for _ in 0..3 {
-        match create_lock_file(&path, skill) {
+    for attempt in 0..3 {
+        match create_lock_file(&path, skill, now) {
             Ok(()) => return Ok(true),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.to_string()),
         }
-        let owner = fs::read_to_string(&path)
-            .map(|s| s.trim().to_string())
-            .unwrap_or_default();
-        if owner == skill {
-            return Ok(true);
-        }
-        if !owner.is_empty() && get_state(&owner, base, now).is_some() {
+        let (owner, hb) = read_lock(&path);
+        if owner.is_empty() {
+            if attempt < 2 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                continue;
+            }
+            let _ = fs::remove_file(&path);
             return Ok(false);
         }
-        if !reap_stale(&path, skill, base, now) {
+        if owner == skill {
+            return write_heartbeat(&path, skill, now)
+                .map(|()| true)
+                .map_err(|e| e.to_string());
+        }
+        if owner_alive(&owner, hb, base, now, ttl) {
+            return Ok(false);
+        }
+        if !reap_stale(&path, skill, base, now, ttl) {
             return Ok(false);
         }
     }
     Ok(false)
 }
 
-fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64) -> bool {
+pub fn heartbeat(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bool, String> {
+    let path = lock_path(repo, base)?;
+    let (owner, _) = read_lock(&path);
+    if owner == skill {
+        write_heartbeat(&path, skill, now)
+            .map(|()| true)
+            .map_err(|e| e.to_string())
+    } else {
+        Ok(false)
+    }
+}
+
+fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64, ttl: i64) -> bool {
     let guard = path.with_extension("reap");
     if let Ok(age) = fs::metadata(&guard)
         .and_then(|m| m.modified())
@@ -313,14 +389,12 @@ fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64) -> bool {
             let _ = fs::remove_file(&guard);
         }
     }
-    if create_lock_file(&guard, skill).is_err() {
+    if create_lock_file(&guard, skill, now).is_err() {
         return false;
     }
-    if let Ok(text) = fs::read_to_string(path) {
-        let owner = text.trim();
-        if owner.is_empty() || (owner != skill && get_state(owner, base, now).is_none()) {
-            let _ = fs::remove_file(path);
-        }
+    let (owner, hb) = read_lock(path);
+    if owner.is_empty() || (owner != skill && !owner_alive(&owner, hb, base, now, ttl)) {
+        let _ = fs::remove_file(path);
     }
     let _ = fs::remove_file(&guard);
     true
@@ -328,16 +402,15 @@ fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64) -> bool {
 
 pub(crate) fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
     let path = lock_path(repo, base).ok()?;
-    let owner = fs::read_to_string(path).ok()?.trim().to_string();
+    let (owner, _) = read_lock(&path);
     (!owner.is_empty()).then_some(owner)
 }
 
 pub fn unlock(skill: &str, repo: &str, base: Option<&Path>) -> Result<(), String> {
     let path = lock_path(repo, base)?;
-    if let Ok(owner) = fs::read_to_string(&path) {
-        if owner.trim() == skill {
-            let _ = fs::remove_file(path);
-        }
+    let (owner, _) = read_lock(&path);
+    if owner == skill {
+        let _ = fs::remove_file(path);
     }
     Ok(())
 }
@@ -652,5 +725,47 @@ mod claim_tests {
         assert!(!lock("b", "sp-x", Some(dir.path()), 1).unwrap());
         assert!(lock("b", "sp-x", Some(dir.path()), 200).unwrap());
         assert_eq!(lock_owner("sp-x", Some(dir.path())).as_deref(), Some("b"));
+    }
+
+    #[test]
+    fn claim_expires_after_ttl_without_heartbeat() {
+        let dir = tempfile::tempdir().unwrap();
+        set_state("a", 4_102_444_800, Some(dir.path()), &[]).unwrap();
+        set_state("b", 4_102_444_800, Some(dir.path()), &[]).unwrap();
+        assert!(lock_with("a", "sp-t", Some(dir.path()), 1, 10).unwrap());
+        assert!(!lock_with("b", "sp-t", Some(dir.path()), 5, 10).unwrap());
+        assert!(lock_with("b", "sp-t", Some(dir.path()), 20, 10).unwrap());
+        assert_eq!(lock_owner("sp-t", Some(dir.path())).as_deref(), Some("b"));
+    }
+
+    #[test]
+    fn heartbeat_refresh_keeps_claim_alive() {
+        let dir = tempfile::tempdir().unwrap();
+        set_state("a", 4_102_444_800, Some(dir.path()), &[]).unwrap();
+        set_state("b", 4_102_444_800, Some(dir.path()), &[]).unwrap();
+        assert!(lock_with("a", "sp-h", Some(dir.path()), 1, 10).unwrap());
+        assert!(heartbeat("a", "sp-h", Some(dir.path()), 8).unwrap());
+        assert!(!lock_with("b", "sp-h", Some(dir.path()), 15, 10).unwrap());
+        assert!(!heartbeat("b", "sp-h", Some(dir.path()), 15).unwrap());
+    }
+
+    #[test]
+    fn reentrant_lock_refreshes_heartbeat() {
+        let dir = tempfile::tempdir().unwrap();
+        set_state("a", 4_102_444_800, Some(dir.path()), &[]).unwrap();
+        set_state("b", 4_102_444_800, Some(dir.path()), &[]).unwrap();
+        assert!(lock_with("a", "sp-r", Some(dir.path()), 1, 10).unwrap());
+        assert!(lock_with("a", "sp-r", Some(dir.path()), 8, 10).unwrap());
+        assert!(!lock_with("b", "sp-r", Some(dir.path()), 15, 10).unwrap());
+    }
+
+    #[test]
+    fn legacy_lock_without_heartbeat_follows_owner_state() {
+        let dir = tempfile::tempdir().unwrap();
+        set_state("a", 100, Some(dir.path()), &[]).unwrap();
+        let path = lock_path("sp-l", Some(dir.path())).unwrap();
+        fs::write(&path, b"a\n").unwrap();
+        assert!(!lock_with("b", "sp-l", Some(dir.path()), 50, 10).unwrap());
+        assert!(lock_with("b", "sp-l", Some(dir.path()), 200, 10).unwrap());
     }
 }
