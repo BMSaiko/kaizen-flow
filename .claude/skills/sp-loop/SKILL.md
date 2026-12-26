@@ -23,6 +23,8 @@ Loop de execução de SPs: o estado vive em `kf sp-loop` (`.kaizen/estado/`) e o
 
 À espera de trabalho em fundo (gate, CI, merge): `kf sp-loop wait --id <nome> --delay N` (N = duração esperada em segundos) cala o `check` até expirar, e o `ScheduleWakeup` usa o mesmo N em vez de 60.
 
+Claims: cada SP em execução tem um claim com dono e heartbeat. `kf sp-loop wait` renova o heartbeat. O claim expira quando o dono deixa de estar ativo ou quando o heartbeat passa o TTL (`KF_CLAIM_TTL`, 3600 s por defeito); outro loop pode então ficar com o SP.
+
 ## `--tick`
 Primeiro passo: `kf sp-loop tick-check --id <nome>`; `closed; tick dropped` = terminar o turno já, sem `ScheduleWakeup`, sem ler mais nem `status`. Só `active` continua. Sem grill: `kf loop-state get <chave>` (sem estado = loop terminado, parar sem rearmar), `kf sp-loop status`, continuar na ação a seguir a `acao` com `perm` e `alvos` já gravados.
 
@@ -42,4 +44,4 @@ Quando todas as entries ficam Done ou bloqueadas, `kf sp-loop check` (ou `fail`,
 - Marcador de handoff ilegível ou com `ts` no futuro: `check` avisa, apaga-o e continua o loop. `tick-arm --harness pi` sem `KF_PI_TICK_CMD` nem `HERDR_PANE_ID` escreve aviso em stderr (rc 0).
 
 ## Fim
-Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Interrupção do user: parar a ação em curso e não rearmar. Sem perguntas ao utilizador.
+Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Interrupção do {{userName}}: parar a ação em curso e não rearmar. Sem perguntas ao utilizador.
