@@ -289,13 +289,22 @@ fn guard(lab: &Lab) -> Result<(String, i32), String> {
 
 fn schedule_units(lab: &Lab) -> Result<(String, i32), String> {
     let calendar = lab.args.get("calendar").unwrap_or(DEFAULT_CALENDAR);
+    let search = std::env::var_os("PATH").unwrap_or_default();
+    let tools = schedule::tool_dir("hyperfine", &search)?;
+    schedule::check_vault(&lab.bin, &lab.context.vault)?;
+    let unit = schedule::Unit {
+        bin: &lab.bin,
+        repo: &lab.context.repo,
+        vault: &lab.context.vault,
+        tools: &tools,
+    };
     if lab.args.apply {
-        return Ok((schedule::install(&lab.bin, &lab.context.repo, calendar)?, 0));
+        return Ok((schedule::install(&unit, calendar)?, 0));
     }
     Ok((
         format!(
             "{}\n{}\nrerun with --apply to install and enable\n",
-            schedule::service(&lab.bin, &lab.context.repo),
+            schedule::service(&unit),
             schedule::timer(calendar)
         ),
         0,
