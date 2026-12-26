@@ -64,6 +64,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ### Fixed
 - `kf self-update` rejects an empty or flag-like `--repo` value with the usage line.
+- Claim locks are written before they appear, so two sessions can no longer take over the same stale lock.
 - `kf self-update --repo` accepts a relative path; it used to look for `rust/rust/kf`.
 - `kf sp-organize` no longer appends the date a second time to SPs whose slug already ends in one.
 - `kf closeout` treats a branch as merged when a merged PR has the same head commit, even after the trunk has moved on.

@@ -272,15 +272,29 @@ pub fn claim_ttl() -> i64 {
         .unwrap_or(3600)
 }
 
-fn create_lock_file(path: &Path, owner: &str, hb: i64) -> std::io::Result<()> {
+fn scratch_path(path: &Path) -> PathBuf {
+    static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    path.with_extension(format!(
+        "tmp{}-{}",
+        std::process::id(),
+        SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ))
+}
+
+fn write_scratch(path: &Path, owner: &str, hb: i64) -> std::io::Result<PathBuf> {
     use std::io::Write;
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)?;
+    let tmp = scratch_path(path);
+    let mut f = fs::File::create(&tmp)?;
     f.write_all(format!("{owner}\n{hb}\n").as_bytes())?;
     f.sync_all()?;
-    Ok(())
+    Ok(tmp)
+}
+
+fn create_lock_file(path: &Path, owner: &str, hb: i64) -> std::io::Result<()> {
+    let tmp = write_scratch(path, owner, hb)?;
+    let linked = fs::hard_link(&tmp, path);
+    let _ = fs::remove_file(&tmp);
+    linked
 }
 
 fn read_lock(path: &Path) -> (String, Option<i64>) {
@@ -295,18 +309,7 @@ fn read_lock(path: &Path) -> (String, Option<i64>) {
 }
 
 fn write_heartbeat(path: &Path, owner: &str, now: i64) -> std::io::Result<()> {
-    use std::io::Write;
-    let tmp = path.with_extension(format!(
-        "tmp{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    ));
-    let mut f = fs::File::create(&tmp)?;
-    f.write_all(format!("{owner}\n{now}\n").as_bytes())?;
-    f.sync_all()?;
+    let tmp = write_scratch(path, owner, now)?;
     if fs::rename(&tmp, path).is_err() {
         let _ = fs::remove_file(&tmp);
         return Err(std::io::Error::other("heartbeat rename failed"));
@@ -337,27 +340,19 @@ pub(crate) fn lock_with(
 ) -> Result<bool, String> {
     state_path(skill, base)?;
     let path = lock_path(repo, base)?;
-    for attempt in 0..3 {
+    for _ in 0..3 {
         match create_lock_file(&path, skill, now) {
             Ok(()) => return Ok(true),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.to_string()),
         }
         let (owner, hb) = read_lock(&path);
-        if owner.is_empty() {
-            if attempt < 2 {
-                std::thread::sleep(std::time::Duration::from_millis(50));
-                continue;
-            }
-            let _ = fs::remove_file(&path);
-            return Ok(false);
-        }
         if owner == skill {
             return write_heartbeat(&path, skill, now)
                 .map(|()| true)
                 .map_err(|e| e.to_string());
         }
-        if owner_alive(&owner, hb, base, now, ttl) {
+        if !owner.is_empty() && owner_alive(&owner, hb, base, now, ttl) {
             return Ok(false);
         }
         if !reap_stale(&path, skill, base, now, ttl) {
@@ -392,9 +387,11 @@ fn reap_stale(path: &Path, skill: &str, base: Option<&Path>, now: i64, ttl: i64)
     if create_lock_file(&guard, skill, now).is_err() {
         return false;
     }
-    let (owner, hb) = read_lock(path);
-    if owner.is_empty() || (owner != skill && !owner_alive(&owner, hb, base, now, ttl)) {
-        let _ = fs::remove_file(path);
+    if path.exists() {
+        let (owner, hb) = read_lock(path);
+        if owner.is_empty() || (owner != skill && !owner_alive(&owner, hb, base, now, ttl)) {
+            let _ = fs::remove_file(path);
+        }
     }
     let _ = fs::remove_file(&guard);
     true
