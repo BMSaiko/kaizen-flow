@@ -139,6 +139,13 @@ A harness that only calls `kf` can run a whole story and resume it cold: no hook
 | [Handoff](docs/handoff.md) | fresh-context handoff, parallel panes, backends, CLI vs desktop app |
 | [Privacy audit](docs/privacy-audit.md) | what `kf privacy-audit` scans for |
 | [Error log](docs/error-log.md) | `kf_errlog`: JSONL log of script failures, location, fields, secret filtering |
+| [Performance](docs/perf.md) | `kf perf`: measure commands and guard against slowdowns |
+| [Project docs](docs/project-docs.md) | the project docs standard and `kf docs-check` |
+| [Development](docs/development.md) | build, test and gates of this repo |
+| [Git workflow](docs/git-workflow.md) | branches, commits and pull requests |
+| [Glossary](docs/glossary.md) | SP, michi, Kaizen, gate |
+| [Scope](docs/scope.md) | what is in and out |
+| [Feature map](docs/feature-map.md) | where each feature lives and its tests |
 
 ## Known limits
 

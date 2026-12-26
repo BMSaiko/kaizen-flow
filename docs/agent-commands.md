@@ -31,7 +31,7 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 
 ## The michi cycle
 
-Stop after any step, resume later.
+Stop after any step, resume later. `kf fase-check` requires only doing, verifying and shipping (`fazer`, `verificar`, `ship`); the other steps are used when the story needs them.
 
 | # | Phase | Output |
 |---|---|---|
