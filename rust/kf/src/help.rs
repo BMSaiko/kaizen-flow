@@ -81,7 +81,7 @@ pub const TABLE: &[Entry] = &[
     e("doc-list", "doc", "List tracked documents", "kf doc-list [--all] [--root DIR]"),
     e("doc-move", "doc", "Move a document and fix its links", "kf doc-move SRC DST [--root DIR]"),
     e("links-check", "vault", "Report broken wiki links", "kf links-check [--root DIR] [--json]"),
-    e("link", "vault", "Resolve a wiki link or list backlinks", "kf link (--check|--apply) [--core DIR] [--vault DIR | --home]"),
+    e("link", "vault", "Link the kaizen-flow core into a vault, or check it", "kf link (--check|--apply) [--core DIR] [--vault DIR | --home]"),
     e("health", "vault", "Vault health summary", "kf health [--repo DIR] [--dias N] [--detalhe | --json] | --fix [--aplicar]"),
     e("pendentes", "vault", "List pending items of the vault", "kf pendentes [--repo DIR] [--retomar | --stop]"),
     e("closeout", "vault", "Verified end-of-session check: done, pending and decisions", "kf closeout [--repo DIR]..."),

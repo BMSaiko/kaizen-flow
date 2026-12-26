@@ -159,7 +159,7 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 
 | Command | What it does |
 |---|---|
-| `kf link` | Resolve a wiki link or list backlinks |
+| `kf link` | Link the kaizen-flow core into a vault, or check it |
 | `kf health` | Vault health summary |
 | `kf pendentes` | List pending items of the vault |
 | `kf closeout` | Verified end-of-session check: done, pending and decisions |

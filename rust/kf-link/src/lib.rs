@@ -439,8 +439,16 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             "--check" => check = true,
             "--apply" => apply = true,
             "--home" => home = true,
-            "--core" => core = it.next().map(PathBuf::from),
-            "--vault" => vault = it.next().map(PathBuf::from),
+            "--core" | "--vault" => {
+                let Some(v) = it.next().filter(|v| !v.is_empty() && !v.starts_with('-')) else {
+                    return (String::new(), format!("kf link: {a} pede uma pasta\n"), 2);
+                };
+                if a == "--core" {
+                    core = Some(PathBuf::from(v));
+                } else {
+                    vault = Some(PathBuf::from(v));
+                }
+            }
             _ => {
                 return (
                     String::new(),
@@ -488,14 +496,24 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     if check {
         let pend = state_in(&core, &vault, &alvo);
-        let out: String = pend.iter().map(|(k, v)| format!("{v}: {k}\n")).collect();
+        let out: String = if pend.is_empty() {
+            "kf link: em dia\n".into()
+        } else {
+            pend.iter().map(|(k, v)| format!("{v}: {k}\n")).collect()
+        };
         return (out, String::new(), i32::from(!pend.is_empty()));
     }
     match aplicar_em(&core, &vault, &alvo) {
         Ok(r) => {
             let mut out = format!("alterados: {}\n", r.alterados.len());
+            for k in &r.alterados {
+                out += &format!("alterado: {k}\n");
+            }
             for k in &r.divergentes {
-                out += &format!("divergente (editado no vault; levar para o clone): {k}\n");
+                out += &format!("divergente (editado no vault): {k}\n");
+            }
+            if !r.divergentes.is_empty() {
+                out += "Próximo: levar cada edição para o clone, apagar a cópia do vault e repetir `kf link --apply`\n";
             }
             (out, String::new(), i32::from(!r.divergentes.is_empty()))
         }
@@ -930,5 +948,35 @@ mod characterization_tests {
         let (out, _, rc) = run(&args(&core, &vault, "--apply"));
         assert_eq!(rc, 1);
         assert!(out.contains("divergente (editado no vault"));
+    }
+
+    #[test]
+    fn output_names_what_changed_and_says_when_up_to_date() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = (t.path().join("core"), t.path().join("vault"));
+        fs::create_dir_all(core.join("scripts")).unwrap();
+        fs::write(core.join("scripts/a.py"), "x").unwrap();
+        let args = |mode: &str| {
+            vec![
+                mode.to_string(),
+                "--core".into(),
+                core.display().to_string(),
+                "--vault".into(),
+                vault.display().to_string(),
+            ]
+        };
+        let (out, _, rc) = run(&args("--apply"));
+        assert_eq!(rc, 0);
+        assert!(out.contains("alterado: scripts/a.py"), "{out}");
+        let (out, _, rc) = run(&args("--check"));
+        assert_eq!((out.as_str(), rc), ("kf link: em dia\n", 0));
+    }
+
+    #[test]
+    fn folder_flags_require_a_value() {
+        for flag in ["--core", "--vault"] {
+            assert_eq!(run(&["--apply".into(), flag.into()]).2, 2);
+            assert_eq!(run(&[flag.into(), "--apply".into()]).2, 2);
+        }
     }
 }
