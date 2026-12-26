@@ -2,6 +2,7 @@ use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, Io, Rea
 use crate::models;
 use crate::root;
 use kf_config as config;
+use kf_orq::handoff_policy as policy;
 use kf_orq::sp_progress;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -10,7 +11,7 @@ use std::process::Command;
 pub const BACKENDS: [&str; 3] = ["herdr", "clipboard", "background"];
 pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
 
-pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--estrito]";
+pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--allow-stalled] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--estrito]";
 
 pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
@@ -34,7 +35,9 @@ fn level_model_at(path: &Path, level: &str) -> Res<String> {
     {
         return err(format!("nível desconhecido '{level}'"));
     }
-    Ok(model)
+    Ok(kf_modelos::load(path)
+        .map(|d| kf_modelos::session_alias(&d, &model).to_string())
+        .unwrap_or(model))
 }
 
 pub(crate) fn resume_commands(harness: &str, sp: &str, level: Option<&str>) -> Res<Vec<String>> {
@@ -80,9 +83,10 @@ pub fn inline_brief(sp: &str) -> Option<String> {
     let next = kf_sp::sp_state::progress_field(&lines, "Próximo passo")?;
     let one = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
     Some(format!(
-        "Fase: {}. Próximo passo: {}.",
+        "Fase: {}. Próximo passo: {}. {}",
         one(&fase),
-        one(&next)
+        one(&next),
+        policy::RESUME_RULE
     ))
 }
 
@@ -159,9 +163,9 @@ pub fn launch(
         "--send".to_string(),
         sp.to_string(),
         "--pane".into(),
-        id.clone(),
+        id,
         "--backend".to_string(),
-        backend.clone(),
+        backend,
     ];
     args.extend(["--harness".to_string(), harness.to_string()]);
     if let Some(l) = level {
@@ -234,6 +238,7 @@ pub struct Args {
     pub dry_run: bool,
     pub strict: bool,
     pub auto: bool,
+    pub allow_stalled: bool,
     pub nivel: Option<String>,
     pub fase: Option<String>,
     pub root: Option<String>,
@@ -320,6 +325,7 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
             "--dry-run" => a.dry_run = true,
             "--estrito" => a.strict = true,
             "--auto" => a.auto = true,
+            "--allow-stalled" => a.allow_stalled = true,
             "--sem-reflect" => {}
             "--sem-registo" => a.sem_registo = true,
             "--json" => a.json = true,
@@ -371,6 +377,23 @@ pub fn git_warnings(dir: &Path) -> Vec<String> {
     out
 }
 
+fn sp_key(sp: &str) -> String {
+    Path::new(sp)
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn sp_fingerprint(sp_text: &str, slug: &str, body: &str, cwd: &Path) -> Option<String> {
+    let roots = match policy::sp_worktree(sp_text, slug, cwd) {
+        Some(w) => vec![w],
+        None => policy::roots(body, cwd),
+    };
+    let closed = policy::closed_steps(slug, &root::vault_root()).len();
+    policy::fingerprint(&roots, &policy::sp_signature(sp_text, closed))
+}
+
 fn string_err(e: String) -> HandoffError {
     HandoffError(e)
 }
@@ -408,6 +431,12 @@ fn execute(a: Args) -> Res<u8> {
         };
         sp_progress::require_doing(Path::new(target)).map_err(string_err)?;
     }
+    if let Some(target) = &a.launch {
+        let folder = crate::cmd::handoff::default_dir();
+        if !a.allow_stalled && policy::halted(&folder, &sp_key(target)) {
+            return err(policy::halt_message());
+        }
+    }
     if a.spawn {
         return Ok(run_spawn(&a));
     }
@@ -439,7 +468,27 @@ fn execute(a: Args) -> Res<u8> {
                 warnings.len()
             )));
         }
+        let sp_text = std::fs::read_to_string(target).map_err(|e| HandoffError(e.to_string()))?;
+        let key = sp_key(target);
+        let folder = crate::cmd::handoff::default_dir();
+        let session_id = crate::loops::session_id();
+        let session = policy::Session {
+            id: session_id.as_deref(),
+            now: crate::time::agora(),
+        };
+        let mark = sp_fingerprint(&sp_text, &key, &body, &cwd);
+        sp_progress::check_delta(&body).map_err(string_err)?;
+        let mut bases = vec![cwd.clone()];
+        bases.extend(policy::sp_worktree(&sp_text, &key, &cwd));
+        bases.extend(policy::roots(&body, &cwd));
+        policy::check_read(&body, &bases).map_err(string_err)?;
+        let verdict = policy::evaluate(&folder, &key, &body, mark.as_deref(), &session)
+            .map_err(string_err)?;
         sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;
+        policy::commit(&folder, &key, &verdict).map_err(string_err)?;
+        if verdict.halted {
+            eprintln!("aviso: {}", policy::halt_message());
+        }
         println!("progresso registado em {target}");
         match sp_progress::sync_program(Path::new(target)).map_err(string_err)? {
             Some(next) => println!("{next}"),
@@ -625,7 +674,7 @@ mod tests {
         let c = resume_commands_at(&fixture, "claude", "sp.md", Some("default")).unwrap();
         assert_eq!(c.len(), 3);
         assert_eq!(c[0], "/new ");
-        assert!(c[1].starts_with("/model "));
+        assert_eq!(c[1], "/model sonnet");
         assert_eq!(c[2], "/michi sp.md");
         assert!(
             resume_commands_at(&fixture, "claude", "sp.md", Some("inexistente"))
@@ -799,7 +848,10 @@ mod tests {
         )
         .unwrap();
         let b = inline_brief(f.to_str().unwrap()).unwrap();
-        assert_eq!(b, "Fase: da. Próximo passo: kf gate.");
+        assert_eq!(
+            b,
+            format!("Fase: da. Próximo passo: kf gate. {}", policy::RESUME_RULE)
+        );
         assert!(inline_brief("/nonexistent/x.md").is_none());
         let _ = std::fs::remove_dir_all(&d);
     }

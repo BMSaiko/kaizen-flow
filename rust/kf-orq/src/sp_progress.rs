@@ -2,14 +2,11 @@ use crate::sp_move::{current_agent, sync_program_ready};
 use kf_core::pytext::splitlines_keep;
 use kf_sp::chaining::civil_de_dias;
 use kf_sp::frontmatter;
-use kf_sp::pytext::repr_laxo;
 use kf_sp::sp_list::Sp;
 use kf_sp::sp_report::common_dir;
 use regex::Regex;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-
-pub const MAX_BODY_LINES: usize = 60;
 
 type Res<T> = Result<T, String>;
 
@@ -194,23 +191,7 @@ pub fn resolve(
 }
 
 pub fn check_delta(body: &str) -> Res<()> {
-    let mut lines: Vec<&str> = body.lines().collect();
-    while lines.last().is_some_and(|l| l.trim().is_empty()) {
-        lines.pop();
-    }
-    if lines.len() > MAX_BODY_LINES {
-        return Err(format!("handoff com {} linhas (máx {MAX_BODY_LINES}): só o delta (próximo passo, ficheiros, decisões novas)", lines.len()));
-    }
-    let section = rx(
-        r"(?i)^#{1,6}\s*(?:\d+\.\s*)?(role|context|objective|success criteria|constraints|seams|steps|done-when)",
-    );
-    if let Some(dup) = lines.iter().find(|l| section.is_match(l)) {
-        return Err(format!(
-            "handoff repete uma secção do SP ({}): apontar para o SP em vez de copiar",
-            repr_laxo(dup.trim())
-        ));
-    }
-    Ok(())
+    crate::handoff_policy::check(body)
 }
 
 pub const REQUIRED_FIELDS: [&str; 3] = ["Fase", "Próximo passo", "Jobs em fundo"];
@@ -401,7 +382,7 @@ mod tests {
 
     #[test]
     fn progresso_check_delta_rejects_long() {
-        let body = vec!["l"; MAX_BODY_LINES + 1].join("\n");
+        let body = vec!["l"; crate::handoff_policy::MAX_LINES + 1].join("\n");
         assert!(check_delta(&body).unwrap_err().contains("linhas"));
     }
 
@@ -466,7 +447,7 @@ mod tests {
         std::fs::write(&p, original.as_bytes()).unwrap();
         write(&p, "passo «ação» feito: ç ã é", Some("2026-11-19")).unwrap();
         let bytes = std::fs::read(&p).unwrap();
-        let text = String::from_utf8(bytes.clone()).unwrap();
+        let text = String::from_utf8(bytes).unwrap();
         assert!(text.contains(title) && text.contains("çãõ\r\n"));
         assert!(text.contains("passo «ação» feito: ç ã é\r\n"));
         assert!(!text.contains('\u{fffd}'));

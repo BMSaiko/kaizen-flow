@@ -3,6 +3,7 @@
 //! Parsers lcov, JSON do coverage.py e Cobertura XML (regex, sem crate XML); linhas adicionadas via
 //! [`kf_quality::auditar::added_lines`]; limiar de `--limiar` ou `kf-config::cobertura_diff` (defeito 85).
 
+use crate::pyargs::numero_negativo;
 use crate::pyargs::py_float;
 use crate::pytext::splitlines;
 use kf_quality::auditar::added_lines;
@@ -19,25 +20,13 @@ const RELATORIOS: [&str; 3] = [
     "coverage/python.xml",
 ];
 const PROG: &str = "kf sp-cobertura-diff";
-const USAGE: &str = "usage: kf sp-cobertura-diff [-h] [--repo REPO] [--base BASE] [--cobertura COBERTURA [COBERTURA ...]] [--limiar LIMIAR]";
+pub const USAGE: &str = "usage: kf sp-cobertura-diff [-h] [--repo REPO] [--base BASE] [--cobertura COBERTURA [COBERTURA ...]] [--limiar LIMIAR]";
 
 type Linhas = HashMap<usize, i64>;
 type Dados = Vec<(String, Linhas)>;
 
 fn norm(p: &str) -> String {
     p.replace('\\', "/")
-}
-
-fn numero_negativo(s: &str) -> bool {
-    let Some(r) = s.strip_prefix('-') else {
-        return false;
-    };
-    let (i, f) = r.split_once('.').map_or((r, None), |(a, b)| (a, Some(b)));
-    let dig = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
-    match f {
-        None => dig(i),
-        Some(f) => (i.is_empty() || dig(i)) && dig(f),
-    }
 }
 
 fn parece_opcao(s: &str) -> bool {

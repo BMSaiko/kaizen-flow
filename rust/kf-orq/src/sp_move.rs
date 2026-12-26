@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: kf sp-move [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--start] [--tipo {sp,dr,dp}] [--root ROOT] [slug] [dest]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta o commit_dir e os avisos de diff.\n";
+pub const USAGE: &str = "usage: kf sp-move [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--start] [--tipo {sp,dr,dp}] [--root ROOT] [slug] [todo|doing|done]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta o commit_dir e os avisos de diff.\n";
 
 type Res<T> = Result<T, String>;
 

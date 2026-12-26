@@ -1,6 +1,6 @@
 # michi — modo auto (2026-10-21)
 
-`/michi --auto <SP>` ou `modo: auto` no frontmatter do SP. Executa as fases do escalão sem perguntas e fecha o SP sozinho.
+`/michi --auto <SP>` ou `modo: auto` no frontmatter do SP. Executa as fases obrigatórias sem perguntas e fecha o SP sozinho.
 
 ## Proibições (único sítio; SKILL.md e AGENTS.md só apontam para aqui)
 - `--force`, `reset --hard`, `clean -f`, `git add -A`/`.` (stage sempre explícito).

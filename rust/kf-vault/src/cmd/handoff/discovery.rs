@@ -1,7 +1,11 @@
-use super::file::{stamp, write};
+use super::file::{set_meta, stamp, write};
 use super::now_epoch;
 use crate::cmd::handoff_pane::{HandoffError, Res};
+use crate::root;
+use kf_orq::handoff_policy as policy;
 use std::path::{Path, PathBuf};
+
+const CLIP: usize = 300;
 
 pub(crate) fn central_sps_dir() -> Option<PathBuf> {
     std::env::var("HOME")
@@ -133,45 +137,93 @@ pub(crate) fn frontmatter_field(text: &str, key: &str) -> Option<String> {
     None
 }
 
-pub(crate) fn precompact_body(sp_text: &str, sp_path: &Path) -> String {
-    let slug = frontmatter_field(sp_text, "slug").unwrap_or_else(|| {
-        sp_path
-            .file_stem()
+fn clip(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(CLIP)
+        .collect()
+}
+
+pub(crate) struct Evidence {
+    pub closed: Option<String>,
+    pub changed: Vec<String>,
+}
+
+fn evidence(sp_text: &str, slug: &str, root: &Path) -> Evidence {
+    let changed = policy::sp_worktree(sp_text, slug, root)
+        .and_then(|w| {
+            let out = policy::git(&w, &["status", "--porcelain"])?;
+            Some(
+                out.lines()
+                    .filter_map(|l| l.get(3..))
+                    .map(|f| w.join(f))
+                    .filter(|f| f.is_file())
+                    .map(|f| f.display().to_string())
+                    .collect(),
+            )
+        })
+        .unwrap_or_default();
+    Evidence {
+        closed: policy::closed_steps(slug, &root::vault_root()).pop(),
+        changed,
+    }
+}
+
+pub(crate) fn precompact_body(sp_text: &str, sp_path: &Path, ev: &Evidence) -> Option<String> {
+    let slug = sp_slug(sp_text, sp_path);
+    let progress = last_section(sp_text, "## Progresso").unwrap_or_default();
+    let get = |label: &str| policy::field(&progress, label).map(|v| clip(&v));
+    let last = last_section(sp_text, "## Último passo")
+        .map(|u| clip(&u.lines().skip(1).collect::<Vec<_>>().join(" ")))
+        .filter(|u| !u.is_empty())
+        .or_else(|| get("Último passo"));
+    let facts: Vec<String> = [
+        get("Factos"),
+        last,
+        ev.closed.as_ref().map(|s| format!("passo fechado: {s}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let next = get("Próximo passo");
+    if facts.is_empty() && next.is_none() && ev.changed.is_empty() {
+        return None;
+    }
+    let phase = get("Fase")
+        .or_else(|| {
+            ev.closed
+                .as_ref()
+                .and_then(|s| s.split('/').next().map(String::from))
+        })
+        .unwrap_or_else(|| "por confirmar".into());
+    let mut body = format!(
+        "**SP**: {slug}\n**Fase**: {phase}\n**Próximo comando**: {}\n**Jobs em fundo**: {}\n",
+        next.unwrap_or_else(|| format!("kf next {slug}")),
+        get("Jobs em fundo").unwrap_or_else(|| "nenhum".into())
+    );
+    if !ev.changed.is_empty() {
+        let shown: Vec<String> = ev.changed.iter().take(policy::MAX_READ).cloned().collect();
+        body.push_str(&format!("**Ler**: {}\n", shown.join(", ")));
+    }
+    if !facts.is_empty() {
+        body.push_str(&format!("**Factos**: {}\n", facts.join(" · ")));
+    }
+    if let Some(open) = get("Em aberto").or_else(|| get("Gates por correr")) {
+        body.push_str(&format!("**Em aberto**: {open}\n"));
+    }
+    body.push_str(&format!("\n## Verify\n- file: {}\n", sp_path.display()));
+    Some(body)
+}
+
+fn sp_slug(text: &str, path: &Path) -> String {
+    frontmatter_field(text, "slug").unwrap_or_else(|| {
+        path.file_stem()
             .unwrap_or_default()
             .to_string_lossy()
             .to_string()
-    });
-    let progress = last_section(sp_text, "## Progresso");
-    let fase = progress.as_deref().and_then(|s| {
-        super::rx(r"(?im)^\s*[-*]?\s*\**Fase\**\s*:\s*(\S+)")
-            .captures(s)
-            .map(|c| c[1].to_string())
-    });
-    let mut body = format!(
-        "**SP**: {slug}\n**Fase**: {}\n**Próximo comando**: kf sp-estado {slug}\n**Jobs em fundo**: nenhum\n\n**Estado**\n- PreCompact: a sessão atingiu o limiar de contexto (~70%)\n",
-        fase.unwrap_or_else(|| "(sem progresso registado)".into())
-    );
-    if let Some(p) = &progress {
-        for line in p.lines().skip(1) {
-            let t = line.trim().trim_start_matches("- ").trim();
-            if !t.is_empty() {
-                body.push_str(&format!("- {t}\n"));
-            }
-        }
-    }
-    if let Some(u) = last_section(sp_text, "## Último passo") {
-        let t: Vec<&str> = u
-            .lines()
-            .skip(1)
-            .map(|l| l.trim())
-            .filter(|l| !l.is_empty())
-            .collect();
-        if !t.is_empty() {
-            body.push_str(&format!("- Último passo: {}\n", t.join(" ")));
-        }
-    }
-    body.push_str(&format!("\n## Verify\n- file: {}\n", sp_path.display()));
-    body
+    })
 }
 
 fn resolve_stub(path: &Path) -> PathBuf {
@@ -186,7 +238,11 @@ fn resolve_stub(path: &Path) -> PathBuf {
     kf_sp::sp_resolve::stub_real(path, &status, &slug).unwrap_or_else(|| path.to_path_buf())
 }
 
-pub(crate) fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) -> Res<PathBuf> {
+pub(crate) fn precompact_run(
+    dir: &Path,
+    slug: Option<&str>,
+    handoffs: &Path,
+) -> Res<Option<PathBuf>> {
     let slug = slug.map(str::trim).filter(|s| !s.is_empty());
     let sp_path = match slug {
         Some(s) => {
@@ -200,16 +256,14 @@ pub(crate) fn precompact_run(dir: &Path, slug: Option<&str>, handoffs: &Path) ->
         sp_path.ok_or_else(|| HandoffError("SP não encontrado para --precompact".into()))?;
     let sp_path = resolve_stub(&sp_path);
     let text = std::fs::read_to_string(&sp_path).map_err(|e| HandoffError(e.to_string()))?;
-    let body = precompact_body(&text, &sp_path);
-    let slug = frontmatter_field(&text, "slug").unwrap_or_else(|| {
-        sp_path
-            .file_stem()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string()
-    });
+    let slug = sp_slug(&text, &sp_path);
+    let Some(body) = precompact_body(&text, &sp_path, &evidence(&text, &slug, dir)) else {
+        return Ok(None);
+    };
     let epoch = crate::time::agora();
-    write(handoffs, &body, &slug, &stamp(epoch), "", now_epoch())
+    let path = write(handoffs, &body, &slug, &stamp(epoch), "", now_epoch())?;
+    set_meta(&path, "auto", "true")?;
+    Ok(Some(path))
 }
 
 #[cfg(test)]
@@ -223,10 +277,10 @@ mod tests {
         let d = dir("pc1");
         let sp = d.join("fixture-x.md");
         std::fs::write(&sp, SP_FIXTURE).unwrap();
-        let body = precompact_body(SP_FIXTURE, &sp);
+        let body = precompact_body(SP_FIXTURE, &sp, &none()).unwrap();
         assert!(body.contains("**SP**: fixture-x"));
         assert!(body.contains("**Fase**: da"));
-        assert!(body.contains("**Próximo comando**: kf sp-estado fixture-x"));
+        assert!(body.contains("**Próximo comando**: kf next fixture-x"));
         assert!(body.contains("**Jobs em fundo**: nenhum"));
         assert!(body.contains("fez A"));
         assert!(body.contains("## Verify"));
@@ -234,14 +288,27 @@ mod tests {
         validate_v2(&body).unwrap();
     }
 
+    fn none() -> Evidence {
+        Evidence {
+            closed: None,
+            changed: vec![],
+        }
+    }
+
     #[test]
-    fn precompact_body_without_progresso_uses_placeholder() {
-        let d = dir("pc2");
-        let sp = d.join("fixture-y.md");
-        std::fs::write(&sp, "---\nstatus: Doing\n---\n# SP\n").unwrap();
-        let body = precompact_body("---\nstatus: Doing\n---\n# SP\n", &sp);
-        assert!(body.contains("(sem progresso registado)"));
+    fn precompact_body_is_skipped_when_empty_and_filled_from_evidence() {
+        let sp = Path::new("/x/fixture-y.md");
+        let text = "---\nstatus: Doing\n---\n# SP\n";
+        assert!(precompact_body(text, sp, &none()).is_none());
+        let ev = Evidence {
+            closed: Some("fazer/p1".into()),
+            changed: (0..9).map(|i| format!("/r/{i}.rs")).collect(),
+        };
+        let body = precompact_body(text, sp, &ev).unwrap();
+        assert!(body.contains("**Fase**: fazer") && body.contains("passo fechado: fazer/p1"));
+        assert!(body.contains("/r/4.rs") && !body.contains("/r/5.rs"));
         validate_v2(&body).unwrap();
+        policy::check_free(&body).unwrap();
     }
 
     #[test]
@@ -252,10 +319,12 @@ mod tests {
         let sp = sp_dir.join("fixture-x.md");
         std::fs::write(&sp, SP_FIXTURE).unwrap();
         let handoffs = d.join("handoffs");
-        let path = precompact_run(&d, Some("fixture-x"), &handoffs).unwrap();
+        let path = precompact_run(&d, Some("fixture-x"), &handoffs)
+            .unwrap()
+            .unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("format: 2"));
-        assert!(text.contains("**SP**: fixture-x"));
+        assert!(text.contains("**SP**: fixture-x") && text.contains("auto: true"));
         assert!(text.contains("## Verify"));
         assert!(path
             .file_stem()

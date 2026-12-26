@@ -14,7 +14,7 @@
   {
     "name": "context-budget",
     "rc": 0,
-    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 82 | sempre\nAGENTS.md | 750 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 4063 | sempre\nTOTAL | 4895 | limite 15360\n",
+    "stdout": "fonte | bytes | carregado\nCLAUDE.md | 82 | sempre\nAGENTS.md | 750 | sempre\nMEMORY.md | 0 | sempre\ndescrições das skills | 4457 | sempre\nTOTAL | 5289 | limite 15360\n",
     "stderr": ""
   },
   {
@@ -207,24 +207,24 @@
     "name": "sp-resumo-usage",
     "rc": 2,
     "stdout": "",
-    "stderr": "usage: sp-resumo.py [-h] [--project PROJECT] slug\nsp-resumo.py: error: the following arguments are required: slug\n"
+    "stderr": "usage: kf sp-resumo [-h] [--project PROJECT] slug\nkf sp-resumo: error: the following arguments are required: slug\n"
   },
   {
     "name": "sp-prova-usage",
     "rc": 2,
     "stdout": "",
-    "stderr": "usage: sp-prova.py [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome\nsp-prova.py: error: the following arguments are required: nome, --arquivo\n"
+    "stderr": "usage: kf sp-prova [-h] --arquivo ARQUIVO [--project PROJECT] [--root ROOT] [--forcar] nome\nkf sp-prova: error: the following arguments are required: nome, --arquivo\n"
   },
   {
     "name": "sp-gates-usage",
     "rc": 2,
     "stdout": "",
-    "stderr": "usage: sp-gates.py [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]\n                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]\n                   [path]\nsp-gates.py: error: falta o caminho do SP (ou --sugerir REPO)\n"
+    "stderr": "usage: kf sp-gates [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]\n                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]\n                   [path]\nkf sp-gates: error: falta o caminho do SP (ou --sugerir REPO)\n"
   },
   {
     "name": "pr-corpo-usage",
     "rc": 2,
     "stdout": "",
-    "stderr": "usage: pr_corpo.py [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\npr_corpo.py: error: the following arguments are required: sp\n"
+    "stderr": "usage: kf pr-corpo [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\nkf pr-corpo: error: the following arguments are required: sp\n"
   }
 ]

@@ -3,7 +3,7 @@
 
 pub mod ci_proof;
 pub mod ci_watch;
-pub use kf_sp::dossier;
+pub mod handoff_policy;
 pub mod herdr;
 pub mod herdr_cli;
 pub mod herdr_spike;

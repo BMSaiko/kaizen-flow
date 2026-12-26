@@ -19,7 +19,7 @@ pub const DEFAULT_TIMEOUT: u64 = 300;
 pub const NO_COMMAND_RC: i32 = 3;
 pub const LIMIT_RC: i32 = 4;
 const TESTS_HEADING: &str = "## Testes";
-const USAGE: &str = "usage: sp-gates.py [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]\n                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]\n                   [path]\n";
+pub const USAGE: &str = "usage: kf sp-gates [-h] [--sugerir REPO] [--repo REPO] [--perfil REPO]\n                   [--full] [--testes REPO] [--sp SP] [--timeout TIMEOUT]\n                   [path]\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -1011,7 +1011,7 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
         Err(e) => {
             return (
                 String::new(),
-                format!("{USAGE}sp-gates.py: error: {e}\n"),
+                format!("{USAGE}kf sp-gates: error: {e}\n"),
                 2,
             )
         }
@@ -1024,7 +1024,7 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
                 return (
                     String::new(),
                     format!(
-                        "{USAGE}sp-gates.py: error: argument --timeout: invalid int value: '{t}'\n"
+                        "{USAGE}kf sp-gates: error: argument --timeout: invalid int value: '{t}'\n"
                     ),
                     2,
                 )
@@ -1056,7 +1056,7 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
     let Some(arg) = parsed.posicionais.first() else {
         return (
             String::new(),
-            format!("{USAGE}sp-gates.py: error: falta o caminho do SP (ou --sugerir REPO)\n"),
+            format!("{USAGE}kf sp-gates: error: falta o caminho do SP (ou --sugerir REPO)\n"),
             2,
         );
     };

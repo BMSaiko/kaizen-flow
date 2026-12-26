@@ -10,10 +10,32 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
-pub fn lock() -> MutexGuard<'static, ()> {
-    LOCK.get_or_init(|| Mutex::new(()))
+thread_local! {
+    static LOCK_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+pub struct EnvLock {
+    _inner: MutexGuard<'static, ()>,
+}
+
+impl Drop for EnvLock {
+    fn drop(&mut self) {
+        LOCK_HELD.set(false);
+    }
+}
+
+#[track_caller]
+pub fn lock() -> EnvLock {
+    assert!(
+        !LOCK_HELD.get(),
+        "env_guard: this thread already holds the test lock (lock() or CentralRoot); drop it first"
+    );
+    let inner = LOCK
+        .get_or_init(|| Mutex::new(()))
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
+        .unwrap_or_else(|e| e.into_inner());
+    LOCK_HELD.set(true);
+    EnvLock { _inner: inner }
 }
 
 pub struct CwdGuard {
@@ -121,10 +143,11 @@ impl Drop for EnvGuard {
 pub struct CentralRoot {
     path: PathBuf,
     _sp: SpRootGuard,
-    _lock: MutexGuard<'static, ()>,
+    _lock: EnvLock,
 }
 
 impl CentralRoot {
+    #[track_caller]
     pub fn new(name: &str) -> Self {
         let lock = lock();
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);

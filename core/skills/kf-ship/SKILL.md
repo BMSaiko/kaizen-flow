@@ -1,7 +1,7 @@
 ---
 name: kf-ship
 description: "Leva o ramo ao merge: PR, ciclo `/auditar`, testes do {{userName}} intactos, CI vigiado e merge só com verde. Usar com «/kf-ship» quando o código está pronto."
-version: 1.0.0
+version: 1.1.0
 ---
 # kf-ship
 
@@ -24,13 +24,18 @@ Chamado pela fase ship do michi. Os testes são o contrato: o {{userName}} escre
 
 | rc `pr-fechar` | Desfecho | Próximo passo |
 |---|---|---|
-| 0 | merged | repo kaizen-flow: `git pull --ff-only` no checkout principal e só depois `kf self-update --slug kaizenflow-ship`; limpar o ramo/worktree |
+| 0 | merged | repo kaizen-flow: `git pull --ff-only` no checkout principal e só depois `kf self-update --slug kaizenflow-ship`; fazer a §Limpeza |
 | 10 | pronto, sem permissão de merge | pedir merge ao {{userName}} |
 | 11 | bloqueado (checks vermelhos, review pedida, fechado) | corrigir e repetir do passo 1 |
 | 12 | conflito | rebase sobre a base e repetir do passo 1 |
 | 3, 4 | vigia parou | relançar o passo 5 |
 
 Merge negado pelo harness (classificador do modo auto ou permissão recusada), mesmo com `merge: auto` e rc 0 esperado: tratar como rc 10, pedir o «sim» do {{userName}} e só então repetir o passo 5; nunca contornar a negação.
+
+## Limpeza (só depois do merge)
+
+1. `kf sb-worktree clean <slug> --repo <caminho-local>` remove a worktree e o ramo deste PR; recusa (suja ou por integrar) = reportar, nunca forçar.
+2. `kf wt-curator --repo <caminho-local>` (só leitura) e procurar `COMMIT_*.md` por executar. Não remover nada disto: listar no report e perguntar ao {{userName}}.
 
 ## Proibições
 

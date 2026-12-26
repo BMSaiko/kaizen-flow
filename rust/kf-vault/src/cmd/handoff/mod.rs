@@ -2,6 +2,7 @@ mod cli;
 mod discovery;
 mod file;
 mod launch;
+mod stats;
 mod verify;
 
 pub use cli::{run, CLAIM_TIMEOUT_SECS, HELP};
@@ -9,7 +10,7 @@ pub use file::{
     check, claim, cleanup, consume, default_dir, CLAIMED_SUFFIX, DEFAULT_SLUG, FORMAT_V2_LINE,
     MAX_AGE_DAYS,
 };
-pub(crate) use file::{stamp, write};
+pub(crate) use file::{mark_launched, meta, stamp, write, write_guarded, Guard};
 pub use launch::{dry_run, launch, Spawn, PI_ROLE};
 
 use regex::Regex;
@@ -31,9 +32,9 @@ pub(crate) mod testutil {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
 
-    pub const BODY: &str = "**Feito**\n- a\n\n**Por fazer**\n- b\n\n**Próximo passo**\nc\n";
+    pub const BODY: &str = "**Objetivo**: a\n**Próximo passo**: c\n";
 
-    pub const BODY_V2: &str = "**SP**: kaizenflow-x\n**Fase**: da\n**Próximo comando**: cargo test\n**Jobs em fundo**: nenhum\n\n**Estado**\n- a\n\n## Verify\n- file: /tmp/x\n";
+    pub const BODY_V2: &str = "**SP**: kaizenflow-x\n**Fase**: da\n**Próximo comando**: cargo test\n**Jobs em fundo**: nenhum\n**Factos**:\n- a\n\n## Verify\n- file: /tmp/x\n";
 
     pub const SP_FIXTURE: &str = "---\nstatus: Doing\nslug: fixture-x\n---\n# SP\n\n## Progresso (sessão 2026-12-15)\n\n- Fase: da\n\n## Último passo\n\nfez A\n\n## Reflect\n\nReflect da: ok\n";
 

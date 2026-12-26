@@ -77,6 +77,10 @@ impl Fx {
             std::env::var("PATH").unwrap_or_default()
         );
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_kf"));
+        cmd.env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        );
         cmd.env_remove("KF_SLUG");
         if let Some(s) = slug {
             cmd.env("KF_SLUG", s);
@@ -85,6 +89,7 @@ impl Fx {
             .current_dir(cwd)
             .env("PATH", path)
             .env("KF_SP_ROOT", self.dir.path().join("sps"))
+            .env("KF_CLAUDE_PROJECTS", self.dir.path().join("projects"))
             .env("KF_STATE_DIR", self.dir.path().join("state"))
             .env("TMPDIR", self.dir.path())
             .env_remove("KF_ROOT")
@@ -381,6 +386,23 @@ fn ci_of_another_repository_is_not_recorded() {
         fx.journal(SLUG).contains("PR 9 checks green in own/proj"),
         "{out}"
     );
+}
+
+#[test]
+fn ci_watch_reads_the_flake_list_of_the_checkout_with_a_repo_slug() {
+    let fx = Fx::new("true");
+    fs::write(
+        fx.repo().join("flakes.toml"),
+        "pattern = \"network-blip\"\n",
+    )
+    .unwrap();
+    let view = pr_view("OPEN", "FAILURE", "network-blip").replace(
+        "\"name\":\"t\"",
+        "\"name\":\"t\",\"detailsUrl\":\"https://github.com/own/proj/actions/runs/7/job/8\"",
+    );
+    fx.fake_gh(&view);
+    let (_, out) = fx.kf(&["ci-watch", "9", "--once", "--repo", "own/proj"]);
+    assert!(out.contains("FLAKY"), "{out}");
 }
 
 #[test]

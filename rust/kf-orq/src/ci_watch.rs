@@ -653,7 +653,7 @@ impl Drop for Lock {
     }
 }
 
-const USAGE: &str = "usage: kf ci-watch <pr> [--once] [--merge] [--threshold-min N] [--interval S] [--max-min M] [--max-iter N] [--repo PATH] [--flakes FILE]\n\nclasses: REAL (stop at once, reason real-failure) | FLAKY (matches flakes.toml, rerun up to 2 times per job)\nstop reasons: real-failure, flake-retries-exhausted, max-iterations (default 6 cancel/rerun actions)\n";
+pub const USAGE: &str = "usage: kf ci-watch <pr> [--once] [--merge] [--threshold-min N] [--interval S] [--max-min M] [--max-iter N] [--repo OWNER/REPO] [--flakes FILE]\n\nclasses: REAL (stop at once, reason real-failure) | FLAKY (matches flakes.toml, rerun up to 2 times per job)\nstop reasons: real-failure, flake-retries-exhausted, max-iterations (default 6 cancel/rerun actions)\n";
 
 fn repo_name(url: &str) -> String {
     let path = url.trim().trim_end_matches('/').trim_end_matches(".git");
@@ -749,13 +749,9 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(r) => r,
         Err(e) => return (String::new(), format!("{e}\n"), 64),
     };
-    let flakes_file = flakes_path.map(PathBuf::from).or_else(|| {
-        repo.as_deref()
-            .map(|r| PathBuf::from(r).join("flakes.toml"))
-            .or_else(|| Some(PathBuf::from("flakes.toml")))
-    });
-    let flakes = flakes_file
-        .and_then(|p| std::fs::read_to_string(p).ok())
+    let flakes_file = flakes_path.map_or_else(|| PathBuf::from("flakes.toml"), PathBuf::from);
+    let flakes = std::fs::read_to_string(flakes_file)
+        .ok()
         .map(|c| parse_flakes(&c))
         .unwrap_or_default();
     let _lock = match Lock::acquire(&std::env::temp_dir(), &pr) {

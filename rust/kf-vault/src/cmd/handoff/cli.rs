@@ -1,5 +1,8 @@
+use super::discovery::frontmatter_field;
 use super::discovery::precompact_run;
-use super::file::{check, claim, consume, default_dir, stamp, write};
+use super::file::{
+    chain_of, check, claim, consume, default_dir, mark_launched, write_guarded, Guard,
+};
 use super::launch::{
     clear_command, continuation_prompt, dry_run, launch, pi_check, real_spawn, send,
 };
@@ -8,11 +11,12 @@ use super::verify::{alert, has_verify_block, validate_v2, verify, wait_claim};
 use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, RealIo, Res, Timing};
 use crate::loop_state;
 use crate::root;
+use kf_orq::handoff_policy as policy;
 use std::path::{Path, PathBuf};
 
 pub const CLAIM_TIMEOUT_SECS: f64 = 60.0;
 
-pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> | --launch <file> [--auto] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --precompact [--slug <slug>]";
+pub const HELP: &str = "kf handoff --write --slug <slug> --file <body.md> [--dir D] | --launch <file> [--auto] [--allow-stalled] [--dry-run] [--pane P] [--backend B] [--agent claude|pi] | --consume <file> | --claim <file> | --verify <file> | --wait <file> | --precompact [--slug <slug>] | --stats [--days N]";
 
 #[derive(Default)]
 struct Args {
@@ -30,8 +34,11 @@ struct Args {
     agent: Option<String>,
     dry_run: bool,
     auto: bool,
+    allow_stalled: bool,
     dir: Option<String>,
     precompact: bool,
+    stats: bool,
+    days: Option<u64>,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -78,6 +85,14 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.precompact = true;
                 modes += 1;
             }
+            "--stats" => {
+                a.stats = true;
+                modes += 1;
+            }
+            "--days" => {
+                let v = value(&mut i, "--days")?;
+                a.days = Some(v.parse().map_err(|_| format!("--days inválido: {v}"))?);
+            }
             "--slug" => a.slug = value(&mut i, "--slug")?,
             "--file" => a.file = Some(value(&mut i, "--file")?),
             "--pane" => a.pane = Some(value(&mut i, "--pane")?),
@@ -98,13 +113,14 @@ fn parse(args: &[String]) -> Result<Args, String> {
             "--dir" => a.dir = Some(value(&mut i, "--dir")?),
             "--dry-run" => a.dry_run = true,
             "--auto" => a.auto = true,
+            "--allow-stalled" => a.allow_stalled = true,
             other => return Err(format!("argumento desconhecido: {other}")),
         }
         i += 1;
     }
     if modes != 1 {
         return Err(
-            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait, --precompact".into(),
+            "exactamente um de --write, --launch, --consume, --claim, --verify, --wait, --precompact, --stats".into(),
         );
     }
     Ok(a)
@@ -131,8 +147,26 @@ fn execute(a: Args) -> Res<()> {
         let epoch = crate::time::agora();
         let loops = loop_state::handoff_block(None, epoch, None);
         let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
-        let path = write(&dir, &body, &a.slug, &stamp(epoch), &loops, now_epoch())?;
+        let session = crate::loops::session_id();
+        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let guard = Guard {
+            cwd: &cwd,
+            session: session.as_deref(),
+            epoch,
+            pane: pane::current_pane(&env),
+        };
+        let (path, halted) = write_guarded(&dir, &body, &a.slug, &loops, now_epoch(), &guard)?;
         println!("{}", path.display());
+        if halted {
+            eprintln!("aviso: {}", policy::halt_message());
+        }
+        return Ok(());
+    }
+    if a.stats {
+        println!(
+            "{}",
+            super::stats::run(a.days.unwrap_or(super::stats::DEFAULT_DAYS))
+        );
         return Ok(());
     }
     if a.precompact {
@@ -142,8 +176,10 @@ fn execute(a: Args) -> Res<()> {
             .map(PathBuf::from)
             .unwrap_or_else(root::vault_root);
         let handoffs = default_dir();
-        let path = precompact_run(&search, Some(&a.slug), &handoffs)?;
-        println!("{}", path.display());
+        match precompact_run(&search, Some(&a.slug), &handoffs)? {
+            Some(path) => println!("{}", path.display()),
+            None => eprintln!("sem progresso para passar: handoff não escrito"),
+        }
         return Ok(());
     }
     if let Some(p) = &a.claim {
@@ -193,8 +229,12 @@ fn execute(a: Args) -> Res<()> {
             so.write_all(t.as_bytes())?;
             so.flush()
         };
+        let chain = chain_of(Path::new(p));
         let result = consume(Path::new(p), &mut out);
         if result.is_ok() {
+            if let (Some(key), Some(folder)) = (&chain, Path::new(p).parent()) {
+                policy::remember_chain(folder, crate::loops::session_id().as_deref(), key);
+            }
             kf_core::pending_handoff::clear_file(&crate::loops::base_dir(None), p);
         }
         return result;
@@ -223,12 +263,20 @@ fn execute(a: Args) -> Res<()> {
     if a.auto {
         check(Path::new(&path))?;
     }
+    let stalled = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| frontmatter_field(&t, "stalled"))
+        .is_some();
+    if stalled && !a.allow_stalled {
+        return err(policy::halt_message());
+    }
     if a.dry_run {
         for line in dry_run(&path, a.pane.as_deref(), a.backend.as_deref(), &agent, &env)? {
             println!("{line}");
         }
         return Ok(());
     }
+    mark_launched(&check(Path::new(&path))?)?;
     let mut copy = |t: &str| pane::copy_text(t);
     let mut spawn = real_spawn;
     let mut out = |t: &str| println!("{t}");
@@ -322,7 +370,28 @@ mod tests {
         .unwrap();
         execute(a).unwrap();
         let written: Vec<_> = std::fs::read_dir(&dir_arg).unwrap().collect();
-        assert_eq!(written.len(), 1);
+        let files = written
+            .into_iter()
+            .flatten()
+            .filter(|e| e.path().is_file())
+            .count();
+        assert_eq!(files, 1);
+    }
+
+    #[test]
+    fn launch_refuses_a_stalled_handoff_unless_allowed() {
+        let d = dir("stalled").join("handoffs");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("x.md");
+        std::fs::write(&p, "---\ntype: handoff\nstalled: true\n---\nx\n").unwrap();
+        let args = |extra: &[&str]| {
+            let mut v = vec!["--launch".to_string(), p.display().to_string()];
+            v.extend(["--dry-run", "--backend", "clipboard"].map(String::from));
+            v.extend(extra.iter().map(|s| s.to_string()));
+            parse(&v).unwrap()
+        };
+        assert!(execute(args(&[])).unwrap_err().0.contains("sem progresso"));
+        execute(args(&["--allow-stalled"])).unwrap();
     }
 
     #[test]

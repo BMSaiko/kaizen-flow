@@ -5,11 +5,12 @@ use serde_json::Value;
 
 use super::{res, Res, R};
 
-const HOOKS_BLOQUEIO_RC2: [&str; 6] = [
+const HOOKS_BLOQUEIO_RC2: [&str; 7] = [
     "guard",
     "phase-guard",
     "sp-close-guard",
     "sp-validate-hook",
+    "sp-loop",
     "guard-branch.js",
     "worktree-guard.js",
 ];
@@ -20,7 +21,6 @@ const HOOKS_BLOQUEIO_JSON: [&str; 4] = [
     "context-guard",
 ];
 const HOOKS_INFORMATIVOS: [&str; 12] = [
-    "ask-timeout",
     "kf-painel-hook",
     "skill-fase-aviso",
     "context-budget",
@@ -28,6 +28,7 @@ const HOOKS_INFORMATIVOS: [&str; 12] = [
     "notes-hook",
     "wt-curator",
     "health",
+    "handoff",
     "handoff-resume",
     "study",
     "sp-journal",
@@ -44,7 +45,10 @@ fn hook_id(comando: &str) -> String {
             .to_string();
     }
     let tokens: Vec<&str> = comando.split_whitespace().collect();
-    if let Some(i) = tokens.iter().position(|t| *t == "kf") {
+    if let Some(i) = tokens
+        .iter()
+        .position(|t| *t == "kf" || t.ends_with("$(kf"))
+    {
         return tokens.get(i + 1).copied().unwrap_or("").to_string();
     }
     if comando.contains("study due") {
@@ -133,6 +137,21 @@ mod tests {
             (r.nivel.as_str(), r.resumo.as_str()),
             ("ok", "4 hooks classificados")
         );
+    }
+
+    #[test]
+    fn hooks_rc_reads_kf_inside_command_substitution() {
+        let v = vault();
+        settings_com(
+            v.path(),
+            &[
+                "e=$(kf sp-close-guard 2>&1); exit $?",
+                "kf sp-loop check",
+                "kf handoff --precompact",
+            ],
+        );
+        let r = hooks_rc(v.path()).unwrap();
+        assert_eq!(r.nivel, "ok", "{:?}", r.detalhe);
     }
 
     #[test]

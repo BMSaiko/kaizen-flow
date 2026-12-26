@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 const DEFAULT_TIMEOUT: u64 = 300;
 const FRAGMENT_MIN: usize = 6;
-const USAGE: &str =
+pub const USAGE: &str =
     "usage: kf sp-report [-h] [--base BASE] [--gates] [--project PROJECT] [--root ROOT] sp\n";
 
 fn rx(pattern: &str) -> Regex {
@@ -79,7 +79,7 @@ pub(crate) fn behind_warning(behind: u64, base: &str) -> String {
     format!("AVISO: a worktree está {behind} commit(s) atrás de {base}; o diff pode mostrar remoções que não são deste SP (fazer rebase/merge de {base}).\n")
 }
 
-pub(crate) fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
+pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
     let cmd_rx = rx(r"^\s*-\s*cmd:\s*(.*?)\s*$");
     let key_rx = rx(r"^\s+(cwd|timeout|inputs|cache):\s*(.*?)\s*$");
     let gates_rx = rx(r"^gates:\s*$");

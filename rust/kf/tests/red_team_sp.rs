@@ -63,6 +63,7 @@ impl Sandbox {
             .env_remove("KF_ROOT")
             .env_remove("KF_WT_REDIRECT")
             .env("KF_SP_ROOT", self.base.join("central"))
+            .env("KF_CLAUDE_PROJECTS", self.base.join("projects"))
             .current_dir(&self.base)
             .args(args)
             .output()

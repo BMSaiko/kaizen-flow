@@ -4,9 +4,10 @@
 //! stdout, rc 0 sempre (qualquer erro é engolido, como no `.py`). Aviso aos 285K, limite aos 300K
 //! (`KF_CONTEXT_LIMIT` sobrepõe-se ao limite, com pelo menos `WARN_SLACK` de folga até ao aviso).
 //! Modo CLI: `--transcript <p> [--limit N]` imprime `<tokens> <ok|aviso|limite>`; medição
-//! `--tokens N [--limit N | --local] [--handoff]` — perfil pi, `--local` lê `pi.contexto_efetivo` do
-//! `modelos.json` e `--handoff` marca `handoff` a `pi.handoff` (tokens) ou, sem essa chave, a `HANDOFF_RATIO` (72,5 %)
-//! desse contexto efetivo; `pi.aviso` (tokens) fixa o aviso, senão `max(80 %, limite-15K)`.
+//! `--tokens N [--limit N | --local] [--handoff]` — modelos locais, `--local` lê `local_limits.context` do
+//! `modelos.json` e `--handoff` marca `handoff` a `local_limits.handoff` (tokens) ou, sem essa chave, a `HANDOFF_RATIO`
+//! (72,5 %) desse contexto; `local_limits.warn` fixa o aviso, senão `max(80 %, limite-15K)`. Sem `local_limits` valem as
+//! chaves antigas `pi.contexto_efetivo`, `pi.handoff` e `pi.aviso`. Com `KF_LOCAL=1` o hook usa os mesmos limites.
 //! Fora do porte (o `.py` serve): `-h/--help` e a mensagem de erro do argparse (rc 2, só stderr).
 //! A saída imita `json.dumps` (separadores `, ` e `: `, `ensure_ascii`).
 
@@ -26,6 +27,12 @@ const SP_LOOP_LIMIT: i128 = 150_000;
 const WARN_RATIO: f64 = 0.8;
 /// Perfil pi (medição `--tokens --local`): aos 72,5 % do contexto efetivo o handoff é obrigatório.
 const HANDOFF_RATIO: f64 = 0.725;
+const LOCAL_HANDOFF: i128 = 200_000;
+const LOCAL_LIMIT_KEYS: [(&str, &str); 3] = [
+    ("context", "contexto_efetivo"),
+    ("handoff", "handoff"),
+    ("warn", "aviso"),
+];
 const TAIL_SIZES: [u64; 3] = [64 * 1024, 1024 * 1024, 16 * 1024 * 1024];
 const USAGE_FIELDS: [&str; 3] = [
     "input_tokens",
@@ -48,6 +55,7 @@ type R<T> = Result<T, Fatal>;
 /// Contexto de execução (ambiente, relógio e diretórios), injetável nos testes.
 pub struct Ctx {
     pub limit_env: Option<String>,
+    pub local: bool,
     pub modelos_path: PathBuf,
     pub marker_dir: PathBuf,
     pub loops_dir: PathBuf,
@@ -56,14 +64,6 @@ pub struct Ctx {
 }
 
 // ---------- utilitários com a semântica do Python ----------
-
-fn py_ws(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
-}
-
-fn py_strip(s: &str) -> &str {
-    s.trim_matches(py_ws)
-}
 
 fn py_truthy(v: &Value) -> bool {
     match v {
@@ -105,7 +105,7 @@ fn py_int(v: Option<&Value>) -> R<i128> {
 }
 
 fn py_parse_int(s: &str) -> Option<i128> {
-    py_strip(s).parse().ok()
+    crate::pytext::strip(s).parse().ok()
 }
 
 /// `json.dumps` de uma string (ensure_ascii).
@@ -288,16 +288,18 @@ fn starts_with_ci(s: &str, prefix: &str) -> bool {
 
 /// `^\s*/michi\s+(\S.*\.md)\s*$` (ignore-case) sobre `prompt.strip().strip('"')`: o caminho, se casa.
 fn michi_md(prompt: &str) -> Option<String> {
-    let s = py_strip(prompt).trim_matches('"').trim_start_matches(py_ws);
+    let s = crate::pytext::strip(prompt)
+        .trim_matches('"')
+        .trim_start_matches(crate::pytext::is_space);
     if !starts_with_ci(s, "/michi") {
         return None;
     }
     let rest = &s["/michi".len()..];
-    let after = rest.trim_start_matches(py_ws);
+    let after = rest.trim_start_matches(crate::pytext::is_space);
     if after.len() == rest.len() {
         return None; // falta o `\s+`
     }
-    let group = after.trim_end_matches(py_ws);
+    let group = after.trim_end_matches(crate::pytext::is_space);
     let n = group.chars().count();
     if n < 4
         || group.contains('\n')
@@ -328,17 +330,17 @@ fn bound_sp_doing(dir: &Path, session: &str) -> R<Option<String>> {
     let Some(raw) = read_text(&marker_path(dir, session, "sp").to_string_lossy())? else {
         return Ok(None);
     };
-    let sp = py_strip(&raw).to_string();
+    let sp = crate::pytext::strip(&raw).to_string();
     let Some(head) = read_text(&sp)? else {
         return Ok(None);
     };
     let mut status = String::new();
     for line in splitlines(&head).into_iter().skip(1).take(39) {
-        if py_strip(line) == "---" {
+        if crate::pytext::strip(line) == "---" {
             break;
         }
         if let Some(v) = line.strip_prefix("status:") {
-            status = py_strip(v).to_lowercase();
+            status = crate::pytext::strip(v).to_lowercase();
         }
     }
     Ok((status == "doing").then_some(sp))
@@ -595,7 +597,11 @@ pub(crate) fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
         Some(t) => t,
         None => return Ok(None),
     };
-    let limit = default_limit(ctx);
+    let (limit, local_warn) = if ctx.local {
+        local_session_limits(&ctx.modelos_path)
+    } else {
+        (default_limit(ctx), None)
+    };
     if event.and_then(Value::as_str) == Some("Stop") {
         return stop(
             ctx,
@@ -607,7 +613,15 @@ pub(crate) fn hook(ctx: &Ctx, payload: &Value) -> R<Option<String>> {
         );
     }
     let (limit, loops) = effective_limit(ctx, tokens, limit, session);
-    match state(tokens, limit) {
+    let level = match state(tokens, limit) {
+        "limite" => "limite",
+        _ if ctx.local && loops.is_empty() => match local_warn {
+            Some(w) if tokens >= w => "aviso",
+            _ => "ok",
+        },
+        other => other,
+    };
+    match level {
         "ok" => Ok(None),
         "aviso" => {
             if !claim(&ctx.marker_dir, &sid, "aviso")? {
@@ -753,52 +767,57 @@ fn parse_args(args: &[String]) -> Result<Opcoes, String> {
     Ok(o)
 }
 
-fn pi_tokens(path: &Path, key: &str) -> Result<Option<i128>, String> {
+fn local_tokens(path: &Path, key: &str) -> Result<Option<i128>, String> {
     let raw = fs::read(path).map_err(|_| "config não encontrada".to_string())?;
     let data: Value = serde_json::from_slice(&raw).map_err(|e| format!("config inválida: {e}"))?;
-    let Some(pi) = data.get("pi").filter(|p| p.is_object()) else {
-        return Ok(None);
+    let (section, name) = match data.get("local_limits").filter(|l| l.is_object()) {
+        Some(_) => ("local_limits", key),
+        None => (
+            "pi",
+            LOCAL_LIMIT_KEYS
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map_or(key, |(_, old)| *old),
+        ),
     };
-    match pi.get(key) {
+    match data.get(section).and_then(|s| s.get(name)) {
         None => Ok(None),
         Some(v) => match v.as_i64() {
             Some(n) if n > 0 => Ok(Some(n as i128)),
             _ => Err(format!(
-                "pi.{key} tem de ser um inteiro > 0 (tokens), não {v}"
+                "{section}.{name} tem de ser um inteiro > 0 (tokens), não {v}"
             )),
         },
     }
 }
 
-/// `contexto_efetivo`: `pi.contexto_efetivo` do `modelos.json` (`Ok(None)` = sem chave).
-fn contexto_efetivo(path: &Path) -> Result<Option<i128>, String> {
-    pi_tokens(path, "contexto_efetivo")
+fn local_thresholds(path: &Path, limite: i128) -> Result<(Option<i128>, Option<i128>), String> {
+    let warn = local_tokens(path, "warn")?;
+    let handoff = local_tokens(path, "handoff")?;
+    if let Some(h) = handoff.filter(|h| *h > limite) {
+        return Err(format!(
+            "limite local de handoff ({h}) acima do contexto ({limite})"
+        ));
+    }
+    let ceiling = handoff.unwrap_or(limite);
+    if let Some(w) = warn.filter(|w| *w >= ceiling) {
+        return Err(format!(
+            "aviso local ({w}) tem de ser menor que o handoff ou o contexto ({ceiling})"
+        ));
+    }
+    Ok((warn, handoff))
 }
 
-fn limiares_pi(path: &Path, limite: i128) -> Result<(Option<i128>, Option<i128>), String> {
-    let aviso = pi_tokens(path, "aviso")?;
-    let handoff = pi_tokens(path, "handoff")?;
-    if let Some(h) = handoff {
-        if h > limite {
-            return Err(format!(
-                "pi.handoff ({h}) acima de pi.contexto_efetivo ({limite})"
-            ));
-        }
-        if let Some(a) = aviso {
-            if a >= h {
-                return Err(format!(
-                    "pi.aviso ({a}) tem de ser menor que pi.handoff ({h})"
-                ));
-            }
-        }
-    } else if let Some(a) = aviso {
-        if a >= limite {
-            return Err(format!(
-                "pi.aviso ({a}) tem de ser menor que pi.contexto_efetivo ({limite})"
-            ));
-        }
-    }
-    Ok((aviso, handoff))
+fn local_session_limits(path: &Path) -> (i128, Option<i128>) {
+    let read = || -> Result<Option<(i128, Option<i128>)>, String> {
+        let Some(context) = local_tokens(path, "context")? else {
+            return Ok(None);
+        };
+        let (warn, handoff) = local_thresholds(path, context)?;
+        let handoff = handoff.unwrap_or((context as f64 * HANDOFF_RATIO) as i128);
+        Ok(Some((handoff, warn)))
+    };
+    read().ok().flatten().unwrap_or((LOCAL_HANDOFF, None))
 }
 
 const BYTES_PER_TOKEN: u64 = 4;
@@ -819,13 +838,13 @@ fn default_limit(ctx: &Ctx) -> i128 {
     )
 }
 
-/// Limite do modo de medição: flag, `--local` (`pi.contexto_efetivo`), ambiente, `context.limit`, defeito.
+/// Limite do modo de medição: flag, `--local` (`local_limits.context`), ambiente, `context.limit`, defeito.
 fn limite_medicao(o: &Opcoes, ctx: &Ctx) -> Result<i128, String> {
     if let Some(l) = o.limit.filter(|l| *l > 0) {
         return Ok(l);
     }
     if o.local {
-        if let Some(v) = contexto_efetivo(&ctx.modelos_path)? {
+        if let Some(v) = local_tokens(&ctx.modelos_path, "context")? {
             return Ok(v);
         }
     }
@@ -882,7 +901,7 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
         return match limite_medicao(&o, ctx) {
             Ok(limite) => {
                 let (aviso, handoff) = if o.local && o.limit.filter(|l| *l > 0).is_none() {
-                    match limiares_pi(&ctx.modelos_path, limite) {
+                    match local_thresholds(&ctx.modelos_path, limite) {
                         Ok(v) => v,
                         Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
                     }
@@ -979,6 +998,7 @@ pub fn ctx_from_env(env: impl Fn(&str) -> Option<String>) -> Ctx {
         });
     Ctx {
         limit_env: crate::session::first(&env, &crate::session::CONTEXT_LIMIT_VARS),
+        local: env("KF_LOCAL").is_some_and(|v| v == "1"),
         modelos_path: env("KF_MODELOS_JSON")
             .filter(|s| !s.is_empty())
             .map_or_else(PathBuf::new, PathBuf::from),
@@ -1034,6 +1054,7 @@ mod tests {
     fn ctx(root: &Path) -> Ctx {
         Ctx {
             limit_env: Some("115000".into()),
+            local: false,
             modelos_path: root.join("modelos.json"),
             marker_dir: root.join("m"),
             loops_dir: root.join("loops"),
@@ -1436,6 +1457,54 @@ mod tests {
         )
         .unwrap();
         assert_eq!(run(&a(&["--tokens", "1", "--local"]), &c, Vec::new).2, 2);
+    }
+
+    #[test]
+    fn local_limits_replace_the_old_pi_keys() {
+        let r = tmp();
+        let c = ctx(&r);
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        fs::write(
+            &c.modelos_path,
+            r#"{"local_limits": {"context": 262144, "handoff": 200000}, "pi": {"contexto_efetivo": 1000, "handoff": 500}}"#,
+        )
+        .unwrap();
+        for (t, want) in [("199999", "ok"), ("200000", "handoff")] {
+            let got = run(&a(&["--tokens", t, "--local", "--handoff"]), &c, Vec::new).0;
+            assert_eq!(got, format!("{t} {want}\n"));
+        }
+        fs::write(&c.modelos_path, r#"{"local_limits": {"context": 0}}"#).unwrap();
+        let (_, e, rc) = run(&a(&["--tokens", "1", "--local"]), &c, Vec::new);
+        assert_eq!(rc, 2);
+        assert!(e.contains("local_limits.context tem de ser"), "{e}");
+    }
+
+    #[test]
+    fn local_session_hands_off_at_the_local_limit_without_warnings() {
+        let r = tmp();
+        let mut c = ctx(&r);
+        c.local = true;
+        c.limit_env = Some("300000".into());
+        let check = |config: &str| {
+            fs::write(&c.modelos_path, config).unwrap();
+            let _ = fs::remove_dir_all(&c.marker_dir);
+            for event in ["UserPromptSubmit", "Stop"] {
+                assert_eq!(hook(&c, &payload(&r, 199_999, event, "")).unwrap(), None);
+                let out = hook(&c, &payload(&r, 200_000, event, "")).unwrap().unwrap();
+                assert!(out.contains("handoff"), "{out}");
+            }
+        };
+        check(r#"{"local_limits": {"context": 262144, "handoff": 200000}}"#);
+        check(r#"{"pi": {"contexto_efetivo": 262144, "handoff": 200000}}"#);
+        check("{}");
+        check("broken");
+        fs::write(
+            &c.modelos_path,
+            r#"{"local_limits": {"context": 262144, "handoff": 200000, "warn": 150000}}"#,
+        )
+        .unwrap();
+        let out = hook(&c, &payload(&r, 150_000, "UserPromptSubmit", ""));
+        assert!(out.unwrap().unwrap().contains("handoff perto"));
     }
 
     #[test]

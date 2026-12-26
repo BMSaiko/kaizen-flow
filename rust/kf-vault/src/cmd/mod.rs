@@ -8,7 +8,7 @@ pub mod amata_pytext;
 pub mod amata_session;
 pub mod ask_guard;
 pub mod ask_loop_block;
-pub mod ask_timeout;
+pub mod closeout;
 pub mod deploy_commit_hook;
 pub mod doc_ops;
 pub mod handoff;
@@ -49,10 +49,10 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "amata-sessao" => amata_session::run(args),
         "ask-guard" => ask_guard::run(args),
         "ask-loop-block" => ask_loop_block::run(args),
-        "ask-timeout" => ask_timeout::run(args),
         "perguntar" => question::run_ask(args),
         "resposta" => question::run_answer(args),
         "avisos-hook" => notices_hook::run(args),
+        "closeout" => closeout::run(args),
         "deploy-commit-hook" => deploy_commit_hook::run(args),
         "handoff" => handoff::run(args),
         "handoff-resume" => handoff_resume::run(args),

@@ -54,7 +54,7 @@ pub(crate) fn on_interrupt(root: &Path, slug: &str) -> bool {
     true
 }
 
-const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--sem-dossier] [--aplicar] [-n N] {passo,fim,estado,lista,ver,limpar,inicio,revertido,skip,done,reconstruir,hold} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal done --fase F --evidencia E   regista fase sem comando provador\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: hold = teste de sinais; revertido = depois de desfazer um passo não idempotente; reconstruir = após rc 4.\nrc: 0 ok, 2 uso, 3 não encontrado, 4 estado corrompido.\n";
+pub const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--aplicar] [-n N] {passo,fim,estado,lista,ver,limpar,inicio,revertido,skip,done,reconstruir,hold} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal done --fase F --evidencia E   regista fase sem comando provador\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: hold = teste de sinais; revertido = depois de desfazer um passo não idempotente; reconstruir = após rc 4.\nrc: 0 ok, 2 uso, 3 não encontrado, 4 estado corrompido.\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -289,10 +289,10 @@ fn cuts_gate(root: &Path, slug: &str, sp: Option<&Path>) -> Result<(), String> {
         return Ok(());
     }
     let dirs = crate::plan_cuts::plan_dirs_for(root, slug);
-    match crate::plan_cuts::da_error(&dirs, slug) {
-        Some(msg) if modo == "auto" => Err(msg),
-        Some(msg) => {
-            eprintln!("aviso: {msg}");
+    match crate::plan_cuts::cuts_gap(&text, &dirs, slug) {
+        Some(gap) if gap.blocking && modo == "auto" => Err(gap.detailed()),
+        Some(gap) => {
+            eprintln!("aviso: {}", gap.detailed());
             Ok(())
         }
         None => Ok(()),
@@ -309,14 +309,11 @@ pub(crate) fn begin_com(
     commit_dir: Option<&Path>,
 ) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
-    let tier = match sp {
-        Some(p) => crate::phases::escalao_em_arquivo(p),
-        None => crate::phases::sp_escalao(slug),
-    };
-    if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, &tier, &phase) {
+    let review = crate::phases::review_required(sp, slug, root);
+    if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, review, &phase) {
         return Err(msg);
     }
-    if crate::phases::canonical_of(&phase) == Some("fazer") && tier == "grande" {
+    if crate::phases::canonical_of(&phase) == Some("fazer") {
         cuts_gate(root, slug, sp)?;
     }
     append(root, slug, &phase, step, "inicio", idempotent, None)?;
@@ -643,11 +640,6 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             obrigatoria: false,
         },
         Opt {
-            nome: "sem-dossier",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
             nome: "aplicar",
             valor: false,
             obrigatoria: false,
@@ -954,7 +946,7 @@ mod tests {
             .iter()
             .position(|p| *p == target)
             .unwrap();
-        for p in crate::phases::required_for("grande") {
+        for p in crate::phases::REQUIRED {
             if crate::phases::CANONICAL
                 .iter()
                 .position(|q| *q == p)
@@ -1139,7 +1131,7 @@ mod tests {
         drop(f);
         finish(&d, "s", "da", "p1").unwrap();
         let (events, warning) = read_journal(&jp).unwrap();
-        assert_eq!(events.len(), 4);
+        assert_eq!(events.len(), 2);
         assert!(warning.is_none());
         let quarantined = std::fs::read_dir(jp.parent().unwrap())
             .unwrap()
@@ -1162,7 +1154,7 @@ mod tests {
         std::fs::write(&jp, text.trim_end()).unwrap();
         finish(&d, "s", "da", "p1").unwrap();
         let (events, _) = read_journal(&jp).unwrap();
-        assert_eq!(events.len(), 4);
+        assert_eq!(events.len(), 2);
         let count = std::fs::read_dir(jp.parent().unwrap()).unwrap().count();
         assert_eq!(count, 2);
     }

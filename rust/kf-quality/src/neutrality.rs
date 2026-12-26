@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 pub const CONFIG: &str = "neutrality.json";
 const NAMES: &str = r"(?i)claude|anthropic|codex|gemini|openrouter|wezterm|herdr|(^|[^a-z0-9])(opus|sonnet|haiku|fable|pi)([^a-z0-9]|$)";
 const LAYOUT: [&str; 2] = [".claude", "CLAUDE.md"];
-const HELP: &str = "uso: kf neutralidade [--root DIR] [--write-baseline]\n";
+pub const HELP: &str = "uso: kf neutralidade [--root DIR] [--write-baseline]\n";
 
 #[derive(Default, Deserialize, Serialize)]
 pub struct Config {

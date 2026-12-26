@@ -213,3 +213,10 @@ rust/kf-orq/tests/pane_backend.rs = 66  # casos WezTerm/Tmux removidos; o contra
 # design-system removido (1 uso num mês): os testes saem com o kf-ds
 rust/kf/tests/golden_ds.rs  # kf-ds apagado
 rust/kf-sp/tests/sp_gates.rs = 103  # caso do gate de UI removido
+# question timeout removed: its consent and hook tests go with it
+rust/kf/tests/question_protocol.rs = 37
+# per-phase record removed: its two template assertions go with it
+rust/kf-vault/tests/sp_handoff_parity.rs = 2
+# SP tiers removed: tests that covered only tiers go with them
+rust/kf-sp/tests/phases.rs = 50
+rust/kf-sp/tests/phases_tier.rs = 25

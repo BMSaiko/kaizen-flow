@@ -9,7 +9,7 @@ version: 1.0.0
 
 ## Ordem
 
-Sempre 1→5: requisitos, apagar, simplificar, acelerar, automatizar; nunca saltar etapas. Modos: prune = apagar, speed = acelerar, prop e prove = verificar. Automatizar só depois de apagar: `kf sp-loop next` recusa (rc 1) um SP cujo dp não tem `## Cortes`, e `kf sp-journal inicio --fase da` recusa em modo auto (avisa em manual).
+Sempre 1→5: requisitos, apagar, simplificar, acelerar, automatizar; nunca saltar etapas. Modos: prune = apagar, speed = acelerar, prop e prove = verificar. Automatizar só depois de apagar: `kf sp-loop next` recusa (rc 1) um SP sem `## Cortes` (no SP ou no dp), e `kf sp-journal inicio --fase da` recusa em modo auto (avisa em manual).
 
 ## Postura
 
@@ -37,7 +37,7 @@ Tratar cada limite encontrado como o próximo alvo: antes de o dar como fixo, me
 
 ## Pontos de encaixe
 
-Só aqui, sem automatismo noutras fases: `/auditar` (fase verificar: `prop check`, `prove check` sem `--run-kani`), pós-fix (`prop guard`), `ronda`/`manutencao` (Otimizar → speed, Limpar → prune) e `/1000x` a pedido.
+Só aqui, sem automatismo noutras fases: `/auditar` (fase verificar: `prop check`, `prove check` sem `--run-kani`), pós-fix (`prop guard`), `otimizar` (Otimizar → speed, Limpar → prune) e `/1000x` a pedido.
 
 ## Relatório
 

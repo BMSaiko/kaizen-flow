@@ -6,7 +6,7 @@ mod commands;
 mod context_estimate;
 mod help;
 
-use commands::{deprecation_notice, COMMANDS};
+use commands::COMMANDS;
 
 const STDIN_IDLE_LIMIT: std::time::Duration = std::time::Duration::from_secs(3);
 
@@ -34,11 +34,6 @@ fn read_stdin_bounded() -> Vec<u8> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
-        if let Some(note) = args.first().and_then(|c| deprecation_notice(c)) {
-            eprintln!("{note}");
-        }
-    }
     if help::wants_overview(&args) {
         print!("{}", help::overview());
         return ExitCode::SUCCESS;
@@ -74,6 +69,12 @@ fn main() -> ExitCode {
         }
         Some("herdr-spike-agent") => {
             let (out, err, rc) = kf_orq::herdr_spike::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("perf") => {
+            let (out, err, rc) = kf_perf::run(&args[1..], &kf_vault::root::vault_root());
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -252,7 +253,9 @@ fn main() -> ExitCode {
         }
         Some("inflight") => {
             let mut stdin = String::new();
-            let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
+            if args.get(1).is_some_and(|a| a == "record" || a == "clear") {
+                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
+            }
             let (out, err, rc) = kf_inflight::run(&args[1..], &stdin);
             print!("{out}");
             eprint!("{err}");
@@ -349,18 +352,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("retomar") => {
-            let (out, err, rc) = kf_orq::dossier::retomar_run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("dossier") => {
-            let (out, err, rc) = kf_orq::dossier::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("sp-journal") => {
             let (out, err, rc) = kf_sp::sp_journal::run(&args[1..]);
             print!("{out}");
@@ -374,12 +365,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("fase-check") => {
-            let rest: Vec<String> = args[1..]
-                .iter()
-                .filter(|a| *a != "--sem-dossier")
-                .cloned()
-                .collect();
-            let (out, err, rc) = kf_sp::phases::run(&rest);
+            let (out, err, rc) = kf_sp::phases::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -506,7 +492,9 @@ fn main() -> ExitCode {
         }
         Some("disco") => {
             let mut buf = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            if args.get(1).is_some_and(|a| a == "guardar") {
+                let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
+            }
             let (out, err, rc) = kf_disco::run(&args[1..], &buf);
             print!("{out}");
             eprint!("{err}");
@@ -550,6 +538,12 @@ fn main() -> ExitCode {
         }
         Some("ship-testes-guard") => {
             let (out, err, rc) = kf_quality::ship_tests_guard::run(&args[1..]);
+            print!("{out}");
+            eprint!("{err}");
+            ExitCode::from(rc as u8)
+        }
+        Some("eval") => {
+            let (out, err, rc) = kf_eval::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -739,12 +733,12 @@ fn main() -> ExitCode {
         }
         Some(
             "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
-            | "ask-loop-block" | "ask-timeout" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
-            | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
-            | "michi-handoff-auto" | "phase-guard" | "sp-close-guard" | "links-check"
-            | "loop-state" | "term" | "sp-revisor" | "sp-autor" | "wt-curator" | "health"
-            | "notes-hook" | "pendentes" | "estado-migrar" | "herdr-panes-check"
-            | "deploy-commit-hook" | "perguntar" | "resposta",
+            | "ask-loop-block" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd" | "handoff-resume"
+            | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff" | "michi-handoff-auto"
+            | "phase-guard" | "sp-close-guard" | "links-check" | "loop-state" | "term"
+            | "sp-revisor" | "sp-autor" | "wt-curator" | "health" | "notes-hook" | "closeout"
+            | "pendentes" | "estado-migrar" | "herdr-panes-check" | "deploy-commit-hook"
+            | "perguntar" | "resposta",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
@@ -843,6 +837,23 @@ mod tests {
             .filter(|c| help::find(c).is_none())
             .collect();
         assert!(missing.is_empty(), "commands without help: {missing:?}");
+    }
+
+    #[test]
+    fn every_usage_starts_with_its_own_command() {
+        for x in help::TABLE {
+            let text = help::usage_text(x);
+            let own = format!("kf {}", x.name);
+            let ok = text.starts_with(&own) || text.contains(&format!("\n\nUso: {own}"));
+            assert!(ok, "{}: {text}", x.name);
+        }
+    }
+
+    #[test]
+    fn handoff_help_shows_flags_and_body_template() {
+        let text = help::command_help(help::find("handoff").unwrap());
+        assert!(text.contains("--write --slug"));
+        assert!(text.contains(kf_orq::handoff_policy::TEMPLATE));
     }
 
     #[test]

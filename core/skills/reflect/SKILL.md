@@ -1,7 +1,7 @@
 ---
 name: reflect
 version: 2.0.0
-description: "Reflect do michi, um só no fim: consolida os gaps, aplica já os críticos e quickfix e manda o resto para backlog; corre sozinho ou chamado pelo michi."
+description: "Reflect do michi, um só no fim: consolida os gaps, aplica já os críticos e quickfix e manda o resto para backlog; usar quando perguntam o que correu mal num ciclo ou o que corrigir no fluxo; corre sozinho ou chamado pelo michi."
 ---
 # reflect
 
@@ -18,13 +18,13 @@ Não confiar na memória da sessão: o contexto pode ter sido limpo por `/sp-han
 Antes de escrever: `kf sp-metricas --reflect <sp>` e mostrar custo do SP + mediana dos anteriores; se o script avisar 2x a mediana, registá-lo como fricção. Custo `-` = sem transcripts, não é zero.
 
 ## Consolidação
-Consolidação antes da proposta de commit: correr `kf docs-check --changed`; deriva de docs é gap quickfix (aplicar já). Registar cada resultado com `kf sp-reflect --sp <SP> --fase ship --causa "<causa>" [--patch <ficheiro.diff>]` (uma linha em `## Reflect`; `kf sp-fechar` exige pelo menos uma). Ler as linhas de `## Reflect`, tratar só gaps transversais e «sem patch» repetidos, responder às 4 perguntas e **classificar cada gap**:
+Consolidação antes da proposta de commit: correr `kf docs-check --changed origin/<ramo_principal>`; deriva de docs é gap quickfix (aplicar já). Registar cada resultado com `kf sp-reflect --sp <SP> --fase ship --causa "<causa>" [--patch <ficheiro.diff>]` (uma linha em `## Reflect`; `kf sp-fechar` exige pelo menos uma). Ler as linhas de `## Reflect`, tratar só gaps transversais e «sem patch» repetidos, responder às 4 perguntas e **classificar cada gap**:
 
 - **Crítico**: quebra de gates (testes/CI vermelho), risco de perda de trabalho ou segurança, ou gap repetido em ≥2 SPs Done.
 - **Quickfix**: ≤1 ficheiro, sem testes novos, aplicável em 1 `Edit`.
 - **Ambíguo** (nenhum dos anteriores, ou fronteiras duvidosas): backlog.
 
-Corte reposto: ler `## Cortes` do plano e perguntar «algum corte foi reposto?». Se sim, registar em `## Reflect` do SP `Falha de corte: <item> · reposto em <fase/ficheiro> · SP <slug>` e tratá-lo como gap (repetido ≥2 SPs = crítico).
+Corte reposto: ler `## Cortes` do SP (ou do plano) e perguntar «algum corte foi reposto?». Se sim, registar em `## Reflect` do SP `Falha de corte: <item> · reposto em <fase/ficheiro> · SP <slug>` e tratá-lo como gap (repetido ≥2 SPs = crítico).
 
 Routing (sem pergunta de fecho):
 

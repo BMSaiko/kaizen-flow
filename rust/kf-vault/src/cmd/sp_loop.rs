@@ -15,7 +15,7 @@ use crate::root;
 use crate::sp_loop::{self as lp, Next, Phase, Selection, State};
 use crate::time;
 
-const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm|tick-check|wait} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...] | add --sps a,b\n  finish\n  list\n  tick-check (one line: 'active' or 'closed; tick dropped'; rc 0; rearm only on active)\n  wait --delay N (arm a wakeup marker; check stays silent until it expires)\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
+pub const USAGE: &str = "usage: kf sp-loop {start|next|fail|unblock|status|resume|stop|add|check|list|finish|tick-arm|tick-check|wait} ...\n  start (--sps a,b,c | --program <slug> | --count N) [--max-attempts N]\n  next | status | resume | stop | check\n  fail <slug> [--reason <text>] [--block]\n  unblock <slug>\n  add <slug>[,<slug>...] | add --sps a,b\n  finish\n  list\n  tick-check (one line: 'active' or 'closed; tick dropped'; rc 0; rearm only on active)\n  wait --delay N (arm a wakeup marker; check stays silent until it expires)\n  tick-arm --harness pi|claude [--delay N] [--dry-run] (pi: KF_PI_TICK_CMD or herdr pane default)\ncommon flags: --id <name> (default: default) --root <sp root> --state-dir <dir> --report-dir <dir>";
 
 const DEFAULT_TICK_DELAY: i64 = 60;
 const DEFAULT_PI_TICK_CMD: &str = "herdr pane run \"$HERDR_PANE_ID\" \"{prompt}\"";
@@ -689,9 +689,15 @@ fn start_sp(sps: &[Sp], slug: &str) {
 }
 
 fn cuts_preflight(sps: &[Sp], slug: &str) -> Option<String> {
-    sps.iter().find(|s| s.slug == slug)?;
+    let sp = sps.iter().find(|s| s.slug == slug)?;
+    let text = std::fs::read_to_string(&sp.path).ok()?;
     let dirs = kf_sp::plan_cuts::plan_dirs_for(&root::vault_root(), slug);
-    kf_sp::plan_cuts::plan_error(&dirs, slug)
+    let gap = kf_sp::plan_cuts::cuts_gap(&text, &dirs, slug)?;
+    if gap.blocking {
+        return Some(gap.detailed());
+    }
+    eprintln!("warning: {}", gap.detailed());
+    None
 }
 
 fn fail_cmd(args: &[String]) -> Result<u8, String> {
@@ -1550,13 +1556,9 @@ mod central_tests {
 
     fn with_central(root: &Path, f: impl Fn()) {
         let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let restore = std::env::var("KF_SP_ROOT").ok();
-        std::env::set_var("KF_SP_ROOT", root);
+        kf_sp::sp_resolve::set_root_override(Some(root));
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
-        match restore {
-            Some(v) => std::env::set_var("KF_SP_ROOT", v),
-            None => std::env::remove_var("KF_SP_ROOT"),
-        }
+        kf_sp::sp_resolve::set_root_override(None);
         if let Err(e) = result {
             std::panic::panic_any(e);
         }

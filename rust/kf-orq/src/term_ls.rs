@@ -192,7 +192,7 @@ pub fn json(rows: &[Row]) -> String {
     format!("[\n{}\n]", items.join(",\n"))
 }
 
-const USAGE: &str = "usage: kaizen term ls [-h] [--json] [--fila FILA]\n";
+pub const USAGE: &str = "usage: kf term-ls [-h] [--json] [--fila FILA]\n";
 
 pub fn run_with(
     args: &[String],
@@ -221,7 +221,7 @@ pub fn run_with(
             other => {
                 return (
                     String::new(),
-                    format!("{USAGE}kaizen term ls: error: unrecognized arguments: {other}\n"),
+                    format!("{USAGE}kf term-ls: error: unrecognized arguments: {other}\n"),
                     2,
                 )
             }

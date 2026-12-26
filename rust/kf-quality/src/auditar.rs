@@ -274,8 +274,6 @@ fn ordem(s: &str) -> u8 {
     }
 }
 
-pub const CHECKLIST_KINDS: [&str; 3] = ["codigo", "ui", "docs"];
-
 pub(crate) fn checklist_items(tipo: &str) -> Option<&'static [&'static str]> {
     match tipo {
         "codigo" => Some(&[
@@ -1196,7 +1194,7 @@ impl Args {
     }
 }
 
-const USAGE: &str = "uso: kf auditar [--repo R] [--modo rapido|normal|total] [--base REF] [--sp SP.md] [--no-baseline | --baseline F] [--criar-sps --project P [--prefixo S]] [--relatorio F]\n     kf auditar ciclo <estado.json> --achados F [--max 3] [--criar-sps --project P] [--prefixo S] [--ficheiros F... [--raiz D]]\n     kf auditar checklist <codigo|ui|docs>\nModos: rapido = linhas adicionadas; normal = ficheiros alterados por inteiro; total = todo o repo.\nrc: 0 sem achados confirmados (suspeitas não contam), 1 com achados.\n";
+pub const USAGE: &str = "uso: kf auditar [--repo R] [--modo rapido|normal|total] [--base REF] [--sp SP.md] [--no-baseline | --baseline F] [--criar-sps --project P [--prefixo S]] [--relatorio F]\n     kf auditar ciclo <estado.json> --achados F [--max 3] [--criar-sps --project P] [--prefixo S] [--ficheiros F... [--raiz D]]\n     kf auditar checklist <codigo|ui|docs>\nModos: rapido = linhas adicionadas; normal = ficheiros alterados por inteiro; total = todo o repo.\nrc: 0 sem achados confirmados (suspeitas não contam), 1 com achados.\n";
 
 fn usage_error(msg: &str) -> (String, String, i32) {
     (

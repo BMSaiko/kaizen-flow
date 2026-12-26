@@ -10,7 +10,7 @@
  "expect": {
   "rc": 0,
   "stdout": "x.md: ok\n",
-  "stderr": "x.md: aviso: modo auto sem 'gates:' (a verificação fica inferida)\n"
+  "stderr": "x.md: aviso: modo auto sem 'gates:' (a verificação fica inferida)\nx.md: aviso: order 1-5: abc lists no cuts: add `## Cortes` to the SP with at least one item or `- nenhum: <razão>`\n"
  },
  "env": {
   "PYTHONIOENCODING": "utf-8",

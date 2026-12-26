@@ -277,14 +277,14 @@ pub(crate) fn watch(
     }
 }
 
-const USO: &str = "uso: pr_watch.py [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--uma-vez] pr\n";
+pub const USO: &str = "uso: kf pr-watch [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--uma-vez] pr\n";
 
 /// CLI: `kf pr-watch <nº|URL> [--repo CAMINHO] [--intervalo S] [--max-min M] [--uma-vez]`. Devolve (stdout, stderr, rc).
 pub fn run(args: &[String]) -> (String, String, i32) {
     let (mut pr, mut repo, mut intervalo, mut max_min, mut uma_vez) =
         (None, None, 60i64, 120i64, false);
     let mut it = args.iter();
-    let erro_uso = |m: String| (String::new(), format!("{USO}pr_watch.py: error: {m}\n"), 2);
+    let erro_uso = |m: String| (String::new(), format!("{USO}kf pr-watch: error: {m}\n"), 2);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--uma-vez" => uma_vez = true,

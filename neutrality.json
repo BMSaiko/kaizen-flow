@@ -13,7 +13,8 @@
     "rust/kf-core/src/context_guard.rs",
     "rust/kf-orq/src/herdr",
     "rust/kf-orq/src/pane_backend.rs",
-    "rust/kf-quality/src/neutrality.rs"
+    "rust/kf-quality/src/neutrality.rs",
+    "rust/kf-eval/src/"
   ],
   "baseline": {
     "rust/kf-config/src/lib.rs": 6,
@@ -30,7 +31,6 @@
     "rust/kf-sp/src/phases.rs": 1,
     "rust/kf-sp/src/sp_cost.rs": 3,
     "rust/kf-sp/src/sp_metrics.rs": 1,
-    "rust/kf-vault/src/cmd/ask_timeout.rs": 8,
     "rust/kf-vault/src/cmd/handoff/cli.rs": 7,
     "rust/kf-vault/src/cmd/handoff/mod.rs": 1,
     "rust/kf-vault/src/cmd/health/scripts.rs": 1,

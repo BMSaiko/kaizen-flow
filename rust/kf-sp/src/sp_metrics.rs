@@ -253,7 +253,7 @@ fn reflect(
             slug_fm
         }
     } else if custos.contains_key(&stem) || table_text.contains(&format!("| {stem} |")) {
-        stem.clone()
+        stem
     } else {
         stem_slug(&stem)
     };

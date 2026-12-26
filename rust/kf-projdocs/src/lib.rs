@@ -20,7 +20,7 @@ use serde_json::json;
 use spec::{markdown, table, Nivel};
 use std::path::Path;
 
-const USAGE: &str = "usage: kf docs-spec [--json] [--nivel minimo|padrao|completo] | --markdown [--nivel N] | --detect <repo> [--json]\n";
+pub const USAGE: &str = "usage: kf docs-spec [--json] [--nivel minimo|padrao|completo] | --markdown [--nivel N] | --detect <repo> [--json]\n";
 
 fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter()

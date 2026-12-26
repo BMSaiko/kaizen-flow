@@ -1,4 +1,5 @@
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime};
+use kf_core::parallel::map_balanced;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::Path;
@@ -188,7 +189,9 @@ fn scan_file(path: &Path, known: Option<&HashSet<String>>) -> FileScan {
     };
     for line in String::from_utf8_lossy(&raw).lines() {
         let assistant = line.contains("\"assistant\"");
-        let mentionable = known.is_some() && !line.contains("\"tool_result\"");
+        let mentionable = known.is_some()
+            && (assistant || line.contains("\"user\""))
+            && !line.contains("\"tool_result\"");
         if !assistant && !mentionable {
             continue;
         }
@@ -234,25 +237,7 @@ fn scan_file(path: &Path, known: Option<&HashSet<String>>) -> FileScan {
 
 pub fn scan_claude(root: &Path, known: Option<&HashSet<String>>) -> (SourceResult, Vec<Mention>) {
     let files = jsonl_files(root, false);
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let size = files.len().div_ceil(workers).max(1);
-    let scans: Vec<FileScan> = std::thread::scope(|scope| {
-        let handles: Vec<_> = files
-            .chunks(size)
-            .map(|chunk| {
-                scope.spawn(move || {
-                    chunk
-                        .iter()
-                        .map(|p| scan_file(p, known))
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .flat_map(|h| h.join().unwrap_or_default())
-            .collect()
-    });
+    let scans = map_balanced(&files, |p| scan_file(p, known));
     let mut seen: HashSet<String> = HashSet::new();
     let mut records = Vec::new();
     let mut mentions = Vec::new();
@@ -417,4 +402,50 @@ fn mention(d: &Value, session: &str, known: &HashSet<String>) -> Option<Mention>
         session: session.to_string(),
         slug: slug.to_string(),
     })
+}
+
+#[cfg(test)]
+mod balanced_tests {
+    use super::*;
+
+    #[test]
+    fn results_keep_the_input_order_whatever_the_file_sizes() {
+        let dir = tempfile::tempdir().unwrap();
+        let files: Vec<std::path::PathBuf> = (0..40)
+            .map(|i| {
+                let path = dir.path().join(format!("{i:02}"));
+                std::fs::write(&path, "x".repeat((i * 7) % 11)).unwrap();
+                path
+            })
+            .collect();
+        assert_eq!(map_balanced(&files, |p| p.to_path_buf()), files);
+        assert!(map_balanced(&[], |p| p.to_path_buf()).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod mention_source_tests {
+    use super::*;
+
+    #[test]
+    fn user_text_and_assistant_tool_input_both_yield_mentions() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session1.jsonl");
+        let lines = [
+            r#"{"type":"user","timestamp":"2026-01-01T00:00:00Z","message":{"content":"run alpha-one"}}"#,
+            r#"{"type":"assistant","timestamp":"2026-01-01T00:01:00Z","message":{"content":[{"type":"tool_use","input":{"command":"kf sp-estado beta-two"}}]}}"#,
+            r#"{"type":"system","timestamp":"2026-01-01T00:02:00Z","message":{"content":"gamma-three"}}"#,
+        ];
+        std::fs::write(&path, lines.join("\n")).unwrap();
+        let known: HashSet<String> = ["alpha-one", "beta-two", "gamma-three"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let slugs: Vec<String> = scan_file(&path, Some(&known))
+            .mentions
+            .into_iter()
+            .map(|m| m.slug)
+            .collect();
+        assert_eq!(slugs, ["alpha-one", "beta-two"]);
+    }
 }

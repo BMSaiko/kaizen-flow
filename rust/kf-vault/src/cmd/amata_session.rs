@@ -6,7 +6,7 @@ const VAULT: &str = "Second-Brain";
 const AMATA: &str = "knowledge/references/academic/amata/2026_27";
 const FIXTURES: &str = "scripts/amata_solver/fixtures";
 const TEMPLATE_NEW_README: &str = "# 🧮 {et}\n\n## 📂 Sessões\n\n| Ficheiro | Exercícios | Método | Dificuldade |\n|----------|------------|--------|-------------|\n\nFormulário: [`formulas.md`](../../../formularios/cap{cap}/{pasta}/formulas.md)\n";
-const USAGE: &str =
+pub const USAGE: &str =
     "usage: kf amata-sessao [-h] [--sem-fixture] [--titulo TITULO] [--data DATA] [--abrir] et";
 
 fn valid_et(et: &str) -> bool {

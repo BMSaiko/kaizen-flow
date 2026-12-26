@@ -100,7 +100,7 @@ fn sem_fases_closes_despite_missing_phases() {
     assert_eq!(rc, 0, "{}", joined(&lines));
     let text = std::fs::read_to_string(d.join("central/demo/Done/a.md")).unwrap();
     assert!(text.contains("## Dispensa de fases"));
-    assert!(text.contains(": teste (faltavam: entender, plano, fazer, verificar, ship)"));
+    assert!(text.contains(": teste (faltavam: fazer, verificar, ship)"));
 }
 
 fn joined(lines: &[String]) -> String {
@@ -229,7 +229,7 @@ fn close_done_sp_from_worktree_cleans_orphan_in_main_checkout() {
     std::fs::write(orphan.join("a.journal.jsonl"), "").unwrap();
     let other = tmp("doneclean-wt-other");
     let mut o = opts(&other, None);
-    o.commit_dir = other.to_path_buf();
+    o.commit_dir = other;
     let (rc, lines) = close(&wt, "a", &o).unwrap();
     assert_eq!(rc, 0, "{}", joined(&lines));
     assert!(joined(&lines).contains("ESTADO: limpo"));
@@ -936,17 +936,12 @@ fn close_stages_only_files_of_the_sp() {
 }
 
 #[test]
-fn small_tier_closes_with_only_gates_and_pr_journaled() {
+fn review_off_closes_with_work_gates_and_pr_journaled() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("small-tier");
-    let p = make_sp(&d, "Doing", "a", "true", "", PROOF);
-    let text = std::fs::read_to_string(&p).unwrap();
-    std::fs::write(
-        &p,
-        text.replacen("slug: a\n", "slug: a\nescalao: pequena\n", 1),
-    )
-    .unwrap();
-    for f in ["gates", "pr"] {
+    make_sp(&d, "Doing", "a", "true", "", PROOF);
+    std::fs::write(d.join("kaizen.config.json"), r#"{"review": false}"#).unwrap();
+    for f in ["da", "gates", "pr"] {
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
     }
     let mut o = opts(&d, None);

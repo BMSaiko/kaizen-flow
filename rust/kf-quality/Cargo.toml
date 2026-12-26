@@ -8,7 +8,7 @@ license.workspace = true
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-fancy-regex = "0.20"
+fancy-regex = "0.21"
 sha1 = "0.11"
 sha2 = "0.11"
 ruff_python_parser = "0.0.25"

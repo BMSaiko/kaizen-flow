@@ -1344,7 +1344,17 @@ fn needs(paths: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for raw in paths {
         let f = PathBuf::from(raw);
-        let f = std::fs::canonicalize(&f).unwrap_or(f);
+        let f = if f.is_absolute() {
+            f
+        } else {
+            std::env::current_dir()
+                .unwrap_or_else(|_| PathBuf::from("."))
+                .join(f)
+        };
+        let f = match (f.parent(), f.file_name()) {
+            (Some(parent), Some(name)) => path_canon(parent).join(name),
+            _ => path_canon(&f),
+        };
         let mut d = f
             .parent()
             .map(|p| p.to_path_buf())
@@ -1480,15 +1490,33 @@ fn fm_slug(p: &Path) -> Option<String> {
 
 fn map_paths(repo: &Path, wt: &Path, paths: &[String]) -> Vec<String> {
     let root = main_root(repo).unwrap_or_else(|_| repo.to_path_buf());
-    let root = path_canon(&root);
+    let canonical_root = path_canon(&root);
     paths
         .iter()
         .map(|raw| {
-            let f = path_canon(Path::new(raw));
-            if f.starts_with(&root) {
-                wt.join(f.strip_prefix(&root).unwrap_or(&f))
-                    .to_string_lossy()
-                    .into_owned()
+            let path = Path::new(raw);
+            let absolute = if path.is_absolute() {
+                path.to_path_buf()
+            } else {
+                std::env::current_dir()
+                    .unwrap_or_else(|_| PathBuf::from("."))
+                    .join(path)
+            };
+            if let Ok(relative) = absolute
+                .strip_prefix(&root)
+                .or_else(|_| absolute.strip_prefix(&canonical_root))
+            {
+                return wt.join(relative).to_string_lossy().into_owned();
+            }
+            let canonical = path_canon(path);
+            if canonical.starts_with(&canonical_root) {
+                wt.join(
+                    canonical
+                        .strip_prefix(&canonical_root)
+                        .unwrap_or(&canonical),
+                )
+                .to_string_lossy()
+                .into_owned()
             } else {
                 raw.clone()
             }
@@ -1875,5 +1903,157 @@ mod worktrees_home_tests {
         let expected = PathBuf::from("/h/Documents/code-wt");
         assert_eq!(worktrees_home(Path::new("/h/Documents/code/app")), expected);
         assert_eq!(worktrees_home(Path::new("/h/Documents/vault")), expected);
+    }
+}
+
+#[cfg(test)]
+mod map_paths_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn maps_symlinked_vault_paths_to_the_worktree() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("vault");
+        let wt = tmp.path().join("worktree");
+        let outside = tmp.path().join("outside");
+        std::fs::create_dir_all(root.join("pi/extensions")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("kf-context.ts"), "").unwrap();
+        std::os::unix::fs::symlink(
+            outside.join("kf-context.ts"),
+            root.join("pi/extensions/kf-context.ts"),
+        )
+        .unwrap();
+        let status = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["init", "-q", "-b", "master"])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let raw = root
+            .join("pi/extensions/kf-context.ts")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(
+            map_paths(&root, &wt, &[raw]),
+            vec![wt
+                .join("pi/extensions/kf-context.ts")
+                .to_string_lossy()
+                .into_owned()]
+        );
+    }
+}
+
+#[cfg(test)]
+mod map_paths_unix_tests {
+    #[cfg(unix)]
+    mod unix {
+        use super::super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            #[test]
+            fn maps_symlinked_paths_to_the_worktree(name in "[a-z]{1,8}") {
+                let tmp = tempfile::tempdir().unwrap();
+                let root = tmp.path().join("vault");
+                let wt = tmp.path().join("worktree");
+                let outside = tmp.path().join("outside");
+                std::fs::create_dir_all(root.join("pi/extensions")).unwrap();
+                std::fs::create_dir_all(&wt).unwrap();
+                std::fs::create_dir_all(&outside).unwrap();
+                let target = outside.join("target");
+                std::fs::write(&target, "").unwrap();
+                let raw_path = root.join("pi/extensions").join(&name);
+                std::os::unix::fs::symlink(&target, &raw_path).unwrap();
+                let status = std::process::Command::new("git")
+                    .arg("-C")
+                    .arg(&root)
+                    .args(["init", "-q", "-b", "master"])
+                    .status()
+                    .unwrap();
+                assert!(status.success());
+                let raw = raw_path.to_string_lossy().into_owned();
+                prop_assert_eq!(
+                    map_paths(&root, &wt, &[raw]),
+                    vec![wt
+                        .join("pi/extensions")
+                        .join(&name)
+                        .to_string_lossy()
+                        .into_owned()]
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod needs_tests {
+    use super::*;
+    use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
+
+    fn git(dir: &Path, args: &[&str]) {
+        let status = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ignores_a_symlinked_file_already_in_the_worktree() {
+        let _guard = lock();
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("vault");
+        let wt = tmp.path().join("worktree");
+        std::fs::create_dir_all(root.join("pi/extensions")).unwrap();
+        std::fs::write(root.join("target.ts"), "").unwrap();
+        std::os::unix::fs::symlink(
+            root.join("target.ts"),
+            root.join("pi/extensions/kf-context.ts"),
+        )
+        .unwrap();
+        git(&root, &["init", "-q", "-b", "master"]);
+        git(&root, &["add", "."]);
+        git(
+            &root,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-q",
+                "-m",
+                "base",
+            ],
+        );
+        git(
+            &root,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "agent/test",
+                wt.to_str().unwrap(),
+            ],
+        );
+        let _cwd = CwdGuard::new(&root);
+        let _kf_root = KfRootGuard::set(&root);
+        let main_path = root
+            .join("pi/extensions/kf-context.ts")
+            .to_string_lossy()
+            .into_owned();
+        let worktree_path = wt
+            .join("pi/extensions/kf-context.ts")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(needs(std::slice::from_ref(&main_path)), vec![main_path]);
+        assert!(needs(&[worktree_path]).is_empty());
     }
 }

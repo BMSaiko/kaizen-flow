@@ -141,35 +141,6 @@ fn several_pending_questions_require_an_id() {
 }
 
 #[test]
-fn expired_timeout_counts_as_consent_to_the_default() {
-    let e = Env::new();
-    e.run(&ask(&["--default", "Sim", "--timeout", "1"]));
-    std::thread::sleep(std::time::Duration::from_millis(1200));
-    let (rc, out, _) = e.run(&["resposta", "--ler"]);
-    assert_eq!(rc, 0);
-    assert!(out.contains("resposta: Sim (origem: timeout)"), "{out}");
-}
-
-#[test]
-fn waiting_returns_the_default_when_the_timeout_expires() {
-    let e = Env::new();
-    let (rc, out, err) = e.run(&ask(&["--default", "Não", "--timeout", "1", "--esperar"]));
-    assert_eq!(rc, 0, "{err}");
-    assert!(out.contains("resposta: Não (origem: timeout)"), "{out}");
-}
-
-#[test]
-fn zero_ask_timeout_env_disables_expiry() {
-    let e = Env::new();
-    let mut c = e.command(&ask(&["--default", "Sim", "--timeout", "1"]));
-    c.env("ASK_TIMEOUT_S", "0");
-    finish(c, "");
-    std::thread::sleep(std::time::Duration::from_millis(1200));
-    let (rc, _, _) = e.run(&["resposta", "--ler"]);
-    assert_eq!(rc, 1);
-}
-
-#[test]
 fn inside_an_owned_loop_the_default_is_returned_without_blocking() {
     let e = Env::new();
     e.own_loop("session-a");
@@ -203,42 +174,18 @@ fn invalid_requests_are_rejected() {
     assert_eq!(rc, 2);
     let (rc, _, _) = e.run(&ask(&["--default", "Talvez"]));
     assert_eq!(rc, 2);
-    let (rc, _, _) = e.run(&ask(&["--timeout", "5"]));
+    let (rc, _, _) = e.run(&ask(&["--default", "Sim", "--timeout", "5"]));
     assert_eq!(rc, 2);
     let (rc, _, _) = e.run(&["resposta", "Sim"]);
     assert_eq!(rc, 2);
 }
 
 #[test]
-fn multiple_choice_never_expires_and_maps_each_number() {
+fn multiple_choice_maps_each_number() {
     let e = Env::new();
-    let (rc, _, _) = e.run(&ask(&["--multipla", "--default", "Sim", "--timeout", "1"]));
-    assert_eq!(rc, 2);
     e.run(&ask(&["--multipla"]));
     let (_, out, _) = e.run(&["resposta", "1,2"]);
     assert!(out.contains("resposta: Sim, Não"), "{out}");
-}
-
-#[test]
-fn ask_timeout_pre_ignores_events_without_a_pane() {
-    let e = Env::new();
-    let (rc, out, _) = finish(
-        e.command(&["ask-timeout", "pre"]),
-        r#"{"tool_use_id":"t1","tool_input":{"questions":[{"question":"Q?","options":[{"label":"A"}]}]}}"#,
-    );
-    assert_eq!((rc, out.trim()), (0, ""));
-}
-
-#[test]
-fn ask_timeout_post_writes_the_answered_mark() {
-    let e = Env::new();
-    let (rc, _, _) = finish(
-        e.command(&["ask-timeout", "post"]),
-        r#"{"tool_use_id":"t1"}"#,
-    );
-    assert_eq!(rc, 0);
-    let mark: PathBuf = e.root.path().join(".claude/ask-timeout/t1.done");
-    assert!(mark.exists());
 }
 
 #[test]

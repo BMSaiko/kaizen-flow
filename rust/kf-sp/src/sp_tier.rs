@@ -94,44 +94,8 @@ pub fn comando(escalao: &str, project: &str, slug: &str, priority: &str) -> Stri
     }
 }
 
-pub fn record_tier(path: &std::path::Path, tier: &str) -> Result<String, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let rank = |t: &str| ESCALOES.iter().position(|e| *e == t);
-    let started = crate::phases::front_field(&text, "status").as_deref() == Some("doing")
-        || path
-            .parent()
-            .and_then(|p| p.file_name())
-            .is_some_and(|n| n == "Doing");
-    let current = if started {
-        Some(crate::phases::escalao_de_texto(&text))
-    } else {
-        crate::phases::front_field(&text, "escalao")
-    };
-    let kept = current
-        .filter(|c| rank(c) >= rank(tier))
-        .unwrap_or_else(|| tier.to_string());
-    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut lines: Vec<String> = text.split(nl).map(String::from).collect();
-    if lines.first().map(|l| l.trim()) != Some("---") {
-        return Err(format!("{}: sem frontmatter", path.display()));
-    }
-    let end = (1..lines.len())
-        .find(|i| lines[*i].trim() == "---")
-        .ok_or_else(|| format!("{}: frontmatter por fechar", path.display()))?;
-    let line = format!("escalao: {kept}");
-    match (1..end).find(|i| lines[*i].starts_with("escalao:")) {
-        Some(i) => lines[i] = line,
-        None => lines.insert(end, line),
-    }
-    let new = lines.join(nl);
-    if new != text {
-        std::fs::write(path, new).map_err(|e| format!("{}: {e}", path.display()))?;
-    }
-    Ok(kept)
-}
-
 fn erro(msg: &str) -> (String, String, i32) {
-    (String::new(), format!("usage: sp-escalao.py [-h] --project PROJECT --slug SLUG [--priority PRIORITY] --ficheiros FICHEIROS [--risco {{baixo,medio,alto}}] --horas HORAS [--escalao {{pequena,media,grande}}]\nsp-escalao.py: error: {msg}\n"), 2)
+    (String::new(), format!("usage: kf sp-escalao [-h] --project PROJECT --slug SLUG [--priority PRIORITY] --ficheiros FICHEIROS [--risco {{baixo,medio,alto}}] --horas HORAS [--escalao {{pequena,media,grande}}]\nkf sp-escalao: error: {msg}\n"), 2)
 }
 
 fn escolha(valor: Option<&str>, nome: &str, validos: &[&str]) -> Result<(), String> {
@@ -191,7 +155,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(a) => a,
         Err(e) if e == AJUDA => {
             return (
-                "usage: sp-escalao.py [-h] --project PROJECT --slug SLUG ...\n".to_string(),
+                "usage: kf sp-escalao [-h] --project PROJECT --slug SLUG ...\n".to_string(),
                 String::new(),
                 0,
             )
@@ -230,23 +194,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     } else {
         format!(" (override; proposto: {proposto})")
     };
-    let mut err = String::new();
-    let given = a.get("slug").unwrap_or("");
-    let central = crate::sp_resolve::central_sps();
-    let slug = crate::sp_summary::normalize_ref(&central, given);
-    let project = a.get("project").unwrap_or("");
-    if let Some(sp) = central
-        .iter()
-        .find(|s| s.slug == slug && s.project == project && s.status != "Done")
-    {
-        match record_tier(&sp.path, escalao) {
-            Ok(kept) => err.push_str(&format!(
-                "escalao: {kept} gravado em {}\n",
-                sp.path.display()
-            )),
-            Err(e) => return (String::new(), format!("{e}\n"), 1),
-        }
-    }
+    let err = String::new();
     let out = format!(
         "escalão: {escalao}{nota}\n{}\n",
         comando(

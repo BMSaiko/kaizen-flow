@@ -36,11 +36,35 @@ kf handoff --precompact [--slug SLUG]         # write a v2 handoff from the stor
 
 ## Verifiable transaction
 
-A handoff is a transaction: it completes or alerts. `--claim` renames the file to `<file>.claimed` atomically (the winner of a concurrent rename owns it; the loser gets rc 1) and records the claim timestamp. `--verify` runs every `- ` assertion in the `## Verify` block and stops at the first failure with rc 1, keeping `.claimed` for forensics. `--consume` is claim → print → verify → delete: the file is only deleted when every assertion passes, and it accepts an already-claimed file without claiming twice. `--launch` spawns a detached waiter: if nobody claims within 60 s it alerts (stderr, `$TMPDIR/handoff-wait.log`, desktop notification) with rc 1. `--precompact` writes a v2 handoff from the current story: it resolves `--slug` (or the most recently updated story in `sp/Doing` or the central `sps/*/Doing`, resolving stubs), builds the body from the story's `## Progresso` and `## Último passo` sections, and adds a `- file: <story>` assertion. It is wired as the claude `PreCompact` hook and the pi `session_before_compact` hook, so a session at the ~70 % context threshold leaves a verifiable handoff behind.
+A handoff is a transaction: it completes or alerts. `--claim` renames the file to `<file>.claimed` atomically (the winner of a concurrent rename owns it; the loser gets rc 1) and records the claim timestamp. `--verify` runs every `- ` assertion in the `## Verify` block and stops at the first failure with rc 1, keeping `.claimed` for forensics. `--consume` is claim → print → verify → delete: the file is only deleted when every assertion passes, and it accepts an already-claimed file without claiming twice. `--launch` spawns a detached waiter: if nobody claims within 60 s it alerts (stderr, `$TMPDIR/handoff-wait.log`, desktop notification) with rc 1. `--precompact` writes a v2 handoff from the current story: it resolves `--slug` (or the most recently updated story in `sp/Doing` or the central `sps/*/Doing`, resolving stubs), builds the body from the story's progress, the last closed journal step and the files changed in the story worktree, and adds a `- file: <story>` assertion. With none of those it writes nothing (rc 0). It is wired as the claude `PreCompact` hook and the pi `session_before_compact` hook, so a session at the ~70 % context threshold leaves a verifiable handoff behind.
 
-## Body: only the delta
+## Body: only what the next session needs
 
-`kf handoff --write` emits a versioned handoff (`format: 2` in the frontmatter). A v2 body must carry the required fields `**SP**: <slug>`, `**Fase**: <phase>`, `**Próximo comando**: <exact command>` and `**Jobs em fundo**: <nenhum | pid=<pid> log=<path>>`, plus a `## Verify` block of machine-checkable assertions (`- file: <path>` or `- job: pid=<pid> [cmd=<substring>] log=<path>`, where a job must be alive via `/proc/<pid>` and its log non-empty); a body missing any of them is rejected with rc 1. At most 60 lines, and no copied story sections (Role, Context, Objective, Success criteria, Constraints, Seams, Steps, Done-when): point at the story instead of copying it. Longer bodies and copied sections are rejected with rc 1.
+Every handoff (`kf handoff`, `kf sp-handoff`, `kf loop-handoff`, `--precompact`, `kf pendentes --stop`) goes through one policy, `kf_orq::handoff_policy`. One `Label: value` per line, at most 15 non-empty lines and 2000 characters (the `## Verify` block does not count):
+
+| Field | Content | Required |
+|---|---|---|
+| `Objetivo` | the wanted result, one line | free conversation and loops (a story uses `SP`/`Fase`) |
+| `Próximo passo` | exact command or `file:line` | always |
+| `Ler` | at most 5 `file:lines`, absolute paths when outside the current repo; refused when the file or the lines do not exist | no |
+| `Factos` | what was found and saves reading again | when the session made no progress |
+| `Em aberto` | gates to run, open questions | no |
+| `Fase`, `Jobs em fundo` | phase; `nenhum` or pid and log | story and v2 bodies |
+
+Refused with rc 1: finished work (`Feito`, `Estado`, `Último passo`, `Ficheiros tocados`, `Gates por correr`, `Decisões`), copied story sections, and `Próximo passo: nenhum` (nothing to resume means no handoff). The resume prompt tells the new session to run the next step at once and read only `Ler`.
+
+## No progress guard
+
+`--write` stores a fingerprint (git HEAD, diff and untracked files of the repos named in the body, the story worktree or the current repo; closed story steps; loop state) in `handoffs/.progress/`. Free conversations keep the same key across sessions even when the slug changes. When a later session writes with the same fingerprint:
+
+| Sessions in a row without progress | Result |
+|---|---|
+| 1 | refused until `Próximo passo` differs from the previous one and `Factos` is filled |
+| 2 | the handoff is saved, but `--launch` and `kf loop-handoff` refuse with rc 1; the agent tells the user what blocks |
+
+`--allow-stalled` launches anyway and is only for an explicit user order. Rewriting in the same session does not count, and work that cannot be measured (no git, story or loop) never counts.
+
+A v2 body (one with a `## Verify` block) also needs `SP`, `Fase`, `Próximo comando` and `Jobs em fundo`, and assertions of the form `- file: <path>` or `- job: pid=<pid> [cmd=<substring>] log=<path>` (the job must be alive and its log non-empty).
 
 Handoffs written by other producers (`kf handoff` via pendentes, `kf loop-handoff`) stay v1: no verify block, `--verify` warns and runs zero assertions (rc 0), and `--consume` deletes after printing.
 
@@ -50,7 +74,19 @@ The backend is detected from the environment and `--backend` overrides it: `herd
 
 ## Resume hook
 
-The SessionStart hook (`kf handoff-resume`, module `kf-vault::cmd::handoff_resume`) reads the hook JSON on stdin and injects a note pointing the new session at the pending handoff. It ignores `*-pendentes.md` (written at the end of a session) and handoffs older than 12 hours, never deletes anything, and always exits 0 so it cannot break the start of a session.
+`kf handoff --write` and `kf loop-handoff` record the pane (`HERDR_PANE_ID`, `TMUX_PANE` or `WEZTERM_PANE`) in the handoff. The SessionStart hook (`kf handoff-resume`) reads the hook JSON on stdin and decides per file:
+
+| Handoff | What the new session gets |
+|---|---|
+| written in this pane, not launched | the full text, already consumed; if the user asks for something else, the request wins |
+| launched less than 5 minutes ago | nothing: the launch sends its own prompt |
+| another pane, `--precompact` or older format | one line with at most 3 names, not to be resumed unless the user asks |
+
+`*-pendentes.md` and files older than 12 hours are ignored. The hook always exits 0 so it cannot break the start of a session.
+
+## Measuring resumes
+
+`kf handoff --stats [--days N]` (default 14) reads the Claude Code transcripts and prints, per day and kind (`handoff` or `sp`), how many resumed sessions never changed anything and the median tool calls, reads and context spent before the first change. pi sessions are not measured. Edits made by shell are recognised by a short list of commands, so the numbers are a trend, not an exact count.
 
 ## Wiring any harness
 
@@ -68,21 +104,9 @@ Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses 
 
 `kf loop-handoff --loop <skill> --slug <slug> --file BODY` hands an automatic loop over to a fresh context; `kf michi-handoff-auto decide|go` is what michi calls to decide and start the handoff.
 
-## Dossier (optional)
-
-A michi phase can leave one entry in the `## Dossier` section of the SP, so a cold-start agent can resume from the file alone.
-
-- `kf dossier --sp FILE --fase F --draft [--passo P] [--gate G] [--dir D]` prints a draft built from journal steps, `git diff` and gates.
-- `kf dossier --sp FILE --fase F --write "<entry>"` appends the entry; it refuses incomplete or duplicate entries.
-- `kf dossier --sp FILE --fase F --check` exits 1 when the entry is missing or incomplete.
-- `kf retomar --sp FILE` prints the last phase and its next step.
-- No command requires it: `kf fase-check` and `kf sp-journal fim` ignore missing entries.
-
-Fields: Feito, Decisões, Provas, Ficheiros, Próximo passo.
-
 ## Resume contract (`kf sp-handoff`)
 
-- `--write` requires the lines `Fase:`, `Próximo passo:` and `Jobs em fundo:` in the body (plain, bold or bullet form); the draft comes from `kf dossier --draft`.
+- `--write` requires the lines `Fase:`, `Próximo passo:` and `Jobs em fundo:` in the body (plain, bold or bullet form); the draft comes from `kf sp-estado`.
 - Before writing it warns about a dirty worktree, unpushed commits and a branch different from the worktree's; `--estrito` turns the warnings into an error.
 - `--launch` leaves `ack-<slug>.pending` in the handoffs directory; the new session runs `kf sp-handoff --ack <sp>` (michi step 0), which removes it and appends the latency to `ack-stats.log`. Without an ack in 60 s the sender alerts on stderr, in `ack-alerts.log` and with `notify-send`.
 - `kf sp-estado` prints `⚠ progresso desatualizado` when changed files are missing from `Ficheiros tocados`; the pi resume prompt carries `Fase` and `Próximo passo`.

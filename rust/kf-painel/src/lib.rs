@@ -536,7 +536,7 @@ pub fn run(_args: &[String], stdin: &[u8]) -> (String, String, i32) {
     (String::new(), String::new(), 0)
 }
 
-const USO: &str = "usage: kf painel {estado|vivo|parado}\n  estado <estado> [--motivo T] [--slug S] [--root R]\n  vivo [--slug S] [--root R]\n  parado [--slug S] [--root R]\n";
+pub const USO: &str = "usage: kf painel {estado|vivo|parado}\n  estado <estado> [--motivo T] [--slug S] [--root R]\n  vivo [--slug S] [--root R]\n  parado [--slug S] [--root R]\n";
 
 fn flag<'a>(args: &'a [String], nome: &str) -> Option<&'a str> {
     args.iter()

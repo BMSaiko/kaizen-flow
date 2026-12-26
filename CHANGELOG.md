@@ -6,6 +6,54 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 ## [Unreleased]
 
 ### Added
+- `kf perf` measures the read-only commands with `hyperfine`, ranks them by real usage, checks byte-identical output between two binaries and guards against slowdowns on this machine (`docs/perf.md`).
+- `kaizen.config.json` accepts `"review": false` to drop the independent review in a repo.
+- `kf closeout [--repo DIR]...` checks the end of a session without changing anything: git state, open PRs and CI, SPs in Doing, worktrees, agent branches, stashes and `COMMIT_*.md` files, listed as done, pending, needs decision or not checked.
+- `kf eval --ativacao [skill]` runs fixed phrases from `casos/ativacao.toml` against the repository skills in an isolated folder and reports which skill each phrase opens, with hits per skill; it exits 1 below the threshold.
+
+### Removed
+- **Breaking:** SP tiers no longer change the mandatory phases: every SP needs `fazer`, `verificar` and `ship`; `escalao:` is ignored and no longer written. A dp plan file is no longer required; new SPs list their cuts in `## Cortes`.
+- **Breaking:** `kf dossier`, `kf retomar` and the `--sem-dossier` flag of `kf sp-journal` and `kf fase-check`. The `## Dossier` section of an SP is no longer read.
+- **Breaking:** `kf ask-timeout`, `kf perguntar --timeout` and `ASK_TIMEOUT_S`. A question is never answered by a timeout. Remove any `kf ask-timeout` hook from your settings before updating `kf`.
+
+### Fixed
+- `kf health` no longer reports `kf sp-loop check`, `kf handoff --precompact` or a `kf` call inside `$(...)` as hooks without an rc test.
+- `kf perf schedule` writes the vault and the folder of `hyperfine` into the service; without them the scheduled guard failed under systemd.
+- `sp-close-guard` no longer tells the agent to ask before using a waiver: asking never unblocked it. It says the user has to run the command.
+- `kf pendentes` reads SPs in Doing from the central SP folder; it looked in the old vault folder and reported none.
+
+### Changed
+- `kf wt-curator` and `kf health` are faster: they look for the SP of a worktree only in tracked files, after the dirty check has already ruled out untracked ones.
+- `kf bottlenecks` keeps a per-session cache in `~/.cache/kf` and reparses only new or changed transcripts; a new `kf` binary starts from an empty cache.
+- The `dp` skill plans call-site migrations in small phases that each end green and committed, and searches usages before removing an unlisted helper.
+- The full gate of this repo runs the checks that only CI ran (privacy audit, neutrality, 1000x prop, prove and corpus diff, `kf quality`), so they fail before the push.
+- A test that creates a second `CentralRoot` while the first is alive now panics with a message instead of deadlocking.
+- `/kf-ship` ends with a cleanup step after the merge: it removes the worktree of the merged PR, then lists other worktrees and pending `COMMIT_*.md` files and asks before touching them.
+- `kf handoff --help` lists every mode and flag plus a body ready to copy, and a refused body shows the same template.
+- `kf <command> --help` shows the options each command really accepts; about 70 entries were incomplete or listed options that do not exist. Usage errors name the `kf` command instead of retired Python scripts.
+- `kf ci-watch --repo OWNER/REPO` reads `flakes.toml` from the checkout; it was looked up in a folder that never exists, so known flakes counted as real failures.
+- A new session only resumes the handoff written in its own pane, with the text already in context; handoffs from other panes are named, not ordered.
+- `Ler` in a handoff is refused when a file or its lines do not exist.
+- Every handoff follows one policy: at most 15 lines with objective, next step, up to 5 files to read, facts and open points. Finished work, copied sections and an empty next step are refused, and the new session is told to run the next step without exploring the repo.
+- After one session without progress a handoff needs a smaller next step and the facts found; after two in a row `--launch` refuses (`--allow-stalled` overrides).
+- `kf handoff --precompact` fills the handoff from the story journal and worktree, and writes nothing when there is nothing to pass on. `kf pendentes` lists only handoff files.
+- Local model limits move from `pi.contexto_efetivo`, `pi.handoff` and `pi.aviso` to one `local_limits` section (`context`, `handoff`, `warn`) in `modelos.json`, shared by pi and Claude Code; the old keys still work when the section is absent. With `KF_LOCAL=1` the `kf context-guard` hook hands off at the local limit (200000) instead of 300000.
+- `kf modelos sync` and `kf sp-handoff --nivel` write the Claude Code alias (`opus`) instead of the full model id, so a session on a local server can map it to its own model.
+- The pi profile uses the full 262144-token context of the two-GPU server, with the mandatory handoff at 200000 tokens (was 150000 and 100000), and the new kz-basalt model names (`vision-tensor-int8-262k`).
+- `kf sp-metricas` is faster: a shared work queue for the transcript scan and only lines that can name a story are parsed (about 1.8s to 1.0s on 1442 files).
+- Finding stories from a repository skips `node_modules`, `.git` and cargo build folders (`kf next` 325ms to 52ms in this repo).
+- `kf ship-proof` asks GitHub about up to eight stories at a time (about 20s to 3s here), same report in the same order.
+- `kf` internals: duplicated helpers shared, redundant clones and unused code removed.
+- The `sp-move` and metrics tests no longer read the real transcripts, and the `kf` integration tests keep their errors out of the user error log.
+
+### Fixed
+- `kf gate --full` no longer suggests `kf link --apply` when the skill mirror is behind: in this repo it replaced the files with symlinks.
+- The missing dp plan error now names the central plan folder too.
+- `docs/feature-map.md` no longer lists two removed test paths.
+
+### Added
+- `kf handoff --stats [--days N]`: tool calls, reads and context spent by resumed sessions before their first change.
+- Skill `/otimizar <repo> <end time>`: one loop that improves and cleans a repo with before/after measurements, one commit per change and one pull request. A short profile per repo sets the base branch, gate, targets and what must not be touched.
 - `kf next [SP] [--json]`: reads an SP, its journal, worktree and pull request and says the one command that comes next, its phase and why. It never writes.
 - `kf push-guard` and `kf guard check` end every refusal with `Próximo: <command>`.
 - `kf push-guard` in Claude Code adds `|| exit 1` to a `cd` followed by `;` or a new line before a commit, instead of refusing.

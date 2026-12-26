@@ -4,6 +4,7 @@
 //! handoff único (rc 0 sempre); `--retomar` abre uma tab por pendente via `kf sp-handoff --spawn` e painéis.
 //! Nunca apaga, nunca faz merge, nunca lê .env.
 
+use crate::cmd::notes_hook::git;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fs;
@@ -32,7 +33,8 @@ type TabFn<'a> = dyn Fn(&str, &Path, &str, &Runner<'_>, &SleepFn<'_>) -> R<Optio
 
 const SLUG: &str = "pendentes";
 const REPORTS: &str = "knowledge/infra/reports";
-const CORPO: &str = "Pendentes do fim da sessão (worktrees: `kf sb-worktree clean-all`):\n\n";
+const CORPO: &str = "Objetivo: fechar os pendentes do fim da sessão (worktrees: `kf sb-worktree clean-all`)\nPróximo passo: kf pendentes --retomar --dry-run\n";
+const MAX_SHOWN: usize = 4;
 const MAX_DEFEITO: usize = 3;
 
 thread_local! {
@@ -101,20 +103,6 @@ impl Io for Ponte<'_> {
     }
 }
 
-fn git(repo: &Path, args: &[&str]) -> R<String> {
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .map_err(|e| format!("OSError: {e}"))?;
-    if !o.status.success() {
-        let msg = String::from_utf8_lossy(&o.stderr).trim().to_string();
-        return Err(format!("git {}: {}", args.join(" "), msg));
-    }
-    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
-}
-
 fn main_root(repo: Option<&Path>) -> R<PathBuf> {
     let repo = repo.map(PathBuf::from).unwrap_or_else(vault_root);
     crate::cmd::wt_curator::main_root(&repo)
@@ -146,7 +134,20 @@ fn untracked_reports(root: &Path) -> R<Vec<String>> {
     Ok(v)
 }
 
-fn doing_without_panel(root: &Path, fila: Option<&Path>) -> R<Vec<String>> {
+fn central_doing() -> R<Vec<String>> {
+    let args = ["--json", "--status", "doing", "--root", "."].map(String::from);
+    let (out, err, code) = kf_sp::sp_list::run(&args);
+    if code != 0 {
+        return Err(err.trim().to_string());
+    }
+    let sps: Vec<Value> = serde_json::from_str(&out).map_err(|e| e.to_string())?;
+    Ok(sps
+        .iter()
+        .filter_map(|s| s.get("slug")?.as_str().map(String::from))
+        .collect())
+}
+
+fn doing_without_panel(fila: Option<&Path>) -> R<Vec<String>> {
     let mut com_painel: HashSet<String> = HashSet::new();
     let base = home_dir();
     let default_fila = base.join(".claude").join("sp-fila-estado.json");
@@ -190,12 +191,9 @@ fn doing_without_panel(root: &Path, fila: Option<&Path>) -> R<Vec<String>> {
             }
         }
     }
-    let raiz = sp_root(root);
-    let mut avisos = String::new();
-    let mut out: Vec<String> = kf_sp::sp_list::collect(&raiz, false, &mut avisos)
-        .iter()
-        .filter(|s| s.status == "Doing" && !com_painel.contains(&s.slug))
-        .map(|s| s.slug.clone())
+    let mut out: Vec<String> = central_doing()?
+        .into_iter()
+        .filter(|slug| !com_painel.contains(slug))
         .collect();
     out.sort();
     Ok(out)
@@ -209,7 +207,9 @@ fn handoffs_to_consume(root: &Path) -> R<Vec<String>> {
             let p = e.path();
             if p.is_file() {
                 if let Some(nome) = p.file_name().and_then(|n| n.to_str()) {
-                    if !nome.contains(&format!("-{SLUG}.md")) {
+                    let handoff = nome.ends_with(".md")
+                        || nome.ends_with(&format!(".md{}", handoff::CLAIMED_SUFFIX));
+                    if handoff && !nome.contains(&format!("-{SLUG}.md")) {
                         out.push(nome.to_string());
                     }
                 }
@@ -230,7 +230,7 @@ pub struct Dados {
 fn recolher(root: &Path, fila: Option<&Path>) -> R<Dados> {
     Ok(Dados {
         reports: untracked_reports(root)?,
-        sps: doing_without_panel(root, fila)?,
+        sps: doing_without_panel(fila)?,
         handoffs: handoffs_to_consume(root)?,
     })
 }
@@ -252,6 +252,31 @@ fn formatar(dados: &Dados) -> String {
     linhas.join("\n")
 }
 
+fn resumir(dados: &Dados) -> String {
+    [
+        ("Reports por commitar", &dados.reports),
+        ("SPs Doing sem painel", &dados.sps),
+        ("Handoffs por consumir", &dados.handoffs),
+    ]
+    .iter()
+    .filter(|(_, itens)| !itens.is_empty())
+    .map(|(titulo, itens)| {
+        let vistos = itens
+            .iter()
+            .take(MAX_SHOWN)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let resto = itens.len().saturating_sub(MAX_SHOWN);
+        if resto > 0 {
+            format!("{titulo}: {vistos} (+{resto})\n")
+        } else {
+            format!("{titulo}: {vistos}\n")
+        }
+    })
+    .collect()
+}
+
 fn write_handoff(root: &Path, dados: &Dados) -> R<Option<PathBuf>> {
     let texto = formatar(dados);
     if texto.is_empty() {
@@ -268,7 +293,7 @@ fn write_handoff(root: &Path, dados: &Dados) -> R<Option<PathBuf>> {
             }
         }
     }
-    let corpo = format!("{CORPO}{texto}");
+    let corpo = format!("{CORPO}{}", resumir(dados));
     let epoch = time::agora();
     let loops = loop_state::handoff_block(None, epoch, None);
     let now = SystemTime::now()
@@ -480,7 +505,8 @@ fn tab_handoff(
     sleep_fn: &SleepFn<'_>,
 ) -> R<Option<String>> {
     let prompt = format!(
-        "Continua a conversa anterior: corre `kf handoff --consume \"{caminho}\"` (lê o handoff e só depois o apaga) e segue o Próximo passo."
+        "Continua a conversa anterior: corre `kf handoff --consume \"{caminho}\"` (lê o handoff e só depois o apaga). {}",
+        kf_orq::handoff_policy::RESUME_RULE
     );
     if backend == "clipboard" {
         println!("cd {} && claude  →  {prompt}", root.display());
@@ -754,6 +780,7 @@ pub fn run(args: &[String]) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kf_test::env_guard::CentralRoot;
 
     fn dir_tmp(nome: &str) -> PathBuf {
         let p = kf_test::scratch(&format!("kf-pendentes-{nome}-{}", std::process::id()));
@@ -762,7 +789,8 @@ mod tests {
         p
     }
 
-    fn repo(nome: &str) -> PathBuf {
+    fn repo(nome: &str) -> (CentralRoot, PathBuf) {
+        let central = CentralRoot::new(nome);
         let p = dir_tmp(nome);
         Command::new("git")
             .args(["init", "-q"])
@@ -771,7 +799,7 @@ mod tests {
             .unwrap();
         fs::create_dir_all(p.join(REPORTS).join("sp-fila")).unwrap();
         fs::write(p.join(REPORTS).join("sp-fila").join("rel.md"), "x").unwrap();
-        let sp = sp_root(&p).join("g/sp/Doing");
+        let sp = central.join("p").join("Doing");
         fs::create_dir_all(&sp).unwrap();
         for slug in ["a", "b"] {
             fs::write(
@@ -780,7 +808,7 @@ mod tests {
             )
             .unwrap();
         }
-        p
+        (central, p)
     }
 
     fn fila(base: &Path) -> PathBuf {
@@ -791,7 +819,7 @@ mod tests {
 
     #[test]
     fn untracked_reports_lista_e_ordena() {
-        let r = repo("untracked");
+        let (_central, r) = repo("untracked");
         assert_eq!(
             untracked_reports(&r).unwrap(),
             vec!["knowledge/infra/reports/sp-fila/rel.md"]
@@ -800,22 +828,24 @@ mod tests {
 
     #[test]
     fn doing_sem_painel_exclui_quem_tem_painel() {
-        let r = repo("sem-painel");
+        let (_central, r) = repo("sem-painel");
         let f = fila(&r);
-        assert_eq!(doing_without_panel(&r, Some(&f)).unwrap(), vec!["b"]);
+        assert_eq!(doing_without_panel(Some(&f)).unwrap(), vec!["b"]);
         assert_eq!(
-            doing_without_panel(&r, Some(&r.join("nao-existe.json"))).unwrap(),
+            doing_without_panel(Some(&r.join("nao-existe.json"))).unwrap(),
             vec!["a", "b"]
         );
     }
 
     #[test]
     fn handoffs_ignora_o_proprio() {
-        let r = repo("handoffs");
+        let (_central, r) = repo("handoffs");
         let pasta = sp_root(&r).join("handoffs");
         fs::create_dir_all(&pasta).unwrap();
         fs::write(pasta.join("2026-11-06-1900-x.md"), "h").unwrap();
         fs::write(pasta.join("2026-11-06-1901-pendentes.md"), "h").unwrap();
+        fs::write(pasta.join("ack-stats.log"), "h").unwrap();
+        fs::write(pasta.join("ack-x.pending"), "h").unwrap();
         assert_eq!(
             handoffs_to_consume(&r).unwrap(),
             vec!["2026-11-06-1900-x.md"]
@@ -824,12 +854,12 @@ mod tests {
 
     #[test]
     fn handoff_unico_e_sem_pendentes() {
-        let r = repo("handoff-unico");
+        let (_central, r) = repo("handoff-unico");
         let f = fila(&r);
         let dados = recolher(&r, Some(&f)).unwrap();
         let p1 = write_handoff(&r, &dados).unwrap().unwrap();
         let txt = fs::read_to_string(&p1).unwrap();
-        assert!(txt.contains("rel.md") && txt.contains("- b"));
+        assert!(txt.contains("rel.md") && txt.contains("SPs Doing sem painel: b"));
         let p2 = write_handoff(&r, &dados).unwrap().unwrap();
         let n = fs::read_dir(p1.parent().unwrap())
             .unwrap()
@@ -843,7 +873,7 @@ mod tests {
 
     #[test]
     fn planear_e_dry_run_sem_efeitos() {
-        let r = repo("plano");
+        let (_central, r) = repo("plano");
         let f = fila(&r);
         let dados = recolher(&r, Some(&f)).unwrap();
         let plano = planear(&r, &dados);
@@ -873,7 +903,7 @@ mod tests {
 
     #[test]
     fn retomar_limite_max_e_falha_isolada() {
-        let r = repo("limite");
+        let (_central, r) = repo("limite");
         let f = fila(&r);
         let mut dados = recolher(&r, Some(&f)).unwrap();
         dados.sps = vec!["b".into(), "c".into(), "d".into()];
@@ -917,7 +947,7 @@ mod tests {
 
     #[test]
     fn retomar_reports_escreve_handoff_e_abre_tab() {
-        let r = repo("reports");
+        let (_central, r) = repo("reports");
         let f = fila(&r);
         let mut dados = recolher(&r, Some(&f)).unwrap();
         dados.sps = Vec::new();
@@ -948,7 +978,7 @@ mod tests {
 
     #[test]
     fn cmd_retomar_confirmacao() {
-        let r = repo("confirmacao");
+        let (_central, r) = repo("confirmacao");
         let f = fila(&r);
         let dados = recolher(&r, Some(&f)).unwrap();
         let mut out = String::new();
@@ -1066,7 +1096,7 @@ mod tests {
     #[test]
     fn retomar_sem_spawn_fn_usa_o_kf() {
         KF_FALSO.with(|f| *f.borrow_mut() = Some("kf-fake".to_string()));
-        let r = repo("spawn-default");
+        let (_central, r) = repo("spawn-default");
         let f = fila(&r);
         let dados = recolher(&r, Some(&f)).unwrap();
         let chamadas: RefCell<Vec<Vec<String>>> = RefCell::new(Vec::new());

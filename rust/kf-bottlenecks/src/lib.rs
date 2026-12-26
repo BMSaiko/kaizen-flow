@@ -1,9 +1,11 @@
+use kf_core::parallel::map_balanced;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Serialize, Deserialize)]
 pub struct Report {
     pub sessions: u64,
     pub model_ms: u64,
@@ -18,7 +20,38 @@ pub struct Report {
     pub gates: BTreeMap<String, GateStat>,
 }
 
-#[derive(Default, Debug, Clone, Copy)]
+impl Report {
+    fn merge(&mut self, other: Report) {
+        self.sessions += other.sessions;
+        self.model_ms += other.model_ms;
+        self.tool_ms += other.tool_ms;
+        self.total_ms += other.total_ms;
+        self.polls += other.polls;
+        self.tool_errors_total += other.tool_errors_total;
+        add_counts(&mut self.tool_calls, other.tool_calls);
+        add_counts(&mut self.errors, other.errors);
+        add_counts(&mut self.approval_patterns, other.approval_patterns);
+        for (key, (runs, ms)) in other.hooks {
+            let e = self.hooks.entry(key).or_default();
+            e.0 += runs;
+            e.1 += ms;
+        }
+        for (key, stat) in other.gates {
+            let e = self.gates.entry(key).or_default();
+            e.runs += stat.runs;
+            e.ms += stat.ms;
+            e.repeats += stat.repeats;
+        }
+    }
+}
+
+fn add_counts(into: &mut BTreeMap<String, u64>, from: BTreeMap<String, u64>) {
+    for (key, n) in from {
+        *into.entry(key).or_default() += n;
+    }
+}
+
+#[derive(Default, Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct GateStat {
     pub runs: u64,
     pub ms: u64,
@@ -322,28 +355,99 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct Cached {
+    stamp: (u64, u128),
+    part: Option<Report>,
+}
+
+fn stamp(path: &Path) -> (u64, u128) {
+    let Ok(meta) = fs::metadata(path) else {
+        return (0, 0);
+    };
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    (meta.len(), modified)
+}
+
+fn cache_path(dir: &Path, since: Option<&str>) -> Option<PathBuf> {
+    let home = std::env::var("HOME").ok().filter(|h| !h.is_empty())?;
+    let binary = stamp(&std::env::current_exe().ok()?);
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::hash::Hash::hash(&(dir, since, binary), &mut hasher);
+    Some(PathBuf::from(home).join(".cache").join("kf").join(format!(
+        "bottlenecks-{:016x}.json",
+        std::hash::Hasher::finish(&hasher)
+    )))
+}
+
+fn store(path: &Path, entries: &HashMap<PathBuf, Cached>) {
+    let Some(parent) = path.parent() else { return };
+    let Ok(text) = serde_json::to_string(entries) else {
+        return;
+    };
+    let partial = path.with_extension(format!("{}.tmp", std::process::id()));
+    if fs::create_dir_all(parent).is_ok() && fs::write(&partial, text).is_ok() {
+        let _ = fs::rename(&partial, path);
+    }
+}
+
 pub fn analyze_dir(dir: &Path, since: Option<&str>) -> Report {
+    analyze_cached(dir, since, None)
+}
+
+pub fn analyze_cached(dir: &Path, since: Option<&str>, cache: Option<&Path>) -> Report {
     let mut files = Vec::new();
     collect(dir, &mut files);
     files.sort();
+    let mut entries: HashMap<PathBuf, Cached> = cache
+        .and_then(|c| fs::read_to_string(c).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let stale: Vec<(PathBuf, (u64, u128))> = files
+        .iter()
+        .map(|f| (f.clone(), stamp(f)))
+        .filter(|(f, s)| entries.get(f).is_none_or(|c| c.stamp != *s))
+        .collect();
+    let paths: Vec<PathBuf> = stale.iter().map(|(f, _)| f.clone()).collect();
+    let parsed = map_balanced(&paths, |f| scan_session(f, since));
+    let dirty = !stale.is_empty() || entries.len() != files.len();
+    for ((file, stamp), part) in stale.into_iter().zip(parsed) {
+        entries.insert(file, Cached { stamp, part });
+    }
+    entries.retain(|f, _| files.binary_search(f).is_ok());
+    if let Some(cache) = cache.filter(|_| dirty) {
+        store(cache, &entries);
+    }
     let mut r = Report::default();
-    for f in files {
-        let Ok(text) = fs::read_to_string(&f) else {
-            continue;
-        };
-        let lines: Vec<Value> = text
-            .lines()
-            .filter_map(|l| serde_json::from_str(l).ok())
-            .collect();
-        if let Some(s) = since {
-            match session_date(&lines) {
-                Some(d) if d.as_str() >= s => {}
-                _ => continue,
-            }
+    for file in &files {
+        if let Some(part) = entries.remove(file).and_then(|c| c.part) {
+            r.merge(part);
         }
-        add_session(&mut r, &lines);
     }
     r
+}
+
+fn scan_session(path: &Path, since: Option<&str>) -> Option<Report> {
+    let lines = load_session(path, since)?;
+    let mut part = Report::default();
+    add_session(&mut part, &lines);
+    Some(part)
+}
+
+fn load_session(path: &Path, since: Option<&str>) -> Option<Vec<Value>> {
+    let text = fs::read_to_string(path).ok()?;
+    let lines: Vec<Value> = text
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect();
+    if let Some(s) = since {
+        session_date(&lines).filter(|d| d.as_str() >= s)?;
+    }
+    Some(lines)
 }
 
 fn hms(ms: u64) -> String {
@@ -483,7 +587,7 @@ pub fn candidates(r: &Report, threshold: u64, sps_root: &Path, date: &str) -> Va
     json!({"threshold": threshold, "candidates": list})
 }
 
-fn default_dir() -> PathBuf {
+pub fn default_dir() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     PathBuf::from(home).join(".claude").join("projects")
 }
@@ -536,10 +640,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         }
         i += 1;
     }
-    let r = analyze_dir(&dir, since.as_deref());
+    let cache = cache_path(&dir, since.as_deref());
+    let r = analyze_cached(&dir, since.as_deref(), cache.as_deref());
     if candidates_out {
         let day = if date.is_empty() {
-            since.clone().unwrap_or_else(|| "undated".to_string())
+            since.unwrap_or_else(|| "undated".to_string())
         } else {
             date
         };

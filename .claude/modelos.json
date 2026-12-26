@@ -59,10 +59,12 @@
   "pi": {
     "provider": "kz-basalt",
     "papeis": {
-      "michi-exec": "kz-Qwen4-35B-A3B-vision-150k"
-    },
-    "contexto_efetivo": 150000,
-    "handoff": 100000
+      "michi-exec": "kz-Qwen4-35B-A3B-vision-tensor-int8-262k"
+    }
+  },
+  "local_limits": {
+    "context": 262144,
+    "handoff": 200000
   },
   "endpoints": {
     "basalt": {
@@ -100,12 +102,12 @@
     "kz-basalt:qwen4": {
       "harness": "pi",
       "provider": "kz-basalt",
-      "model": "kz-Qwen4-35B-A3B-vision-150k"
+      "model": "kz-Qwen4-35B-A3B-vision-tensor-int8-262k"
     },
     "kz-basalt:qwen4-abliterated": {
       "harness": "pi",
       "provider": "kz-basalt",
-      "model": "kz-Qwen4-35B-A3B-abliterated-vision-150k"
+      "model": "kz-Qwen4-35B-A3B-abliterated-vision-tensor-int8-262k"
     }
   }
 }

@@ -4,7 +4,7 @@ use crate::chaining::relocate;
 use crate::sp_resolve;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: kf sp-arquivar SP [SP...] [--project P] [--root VAULT] [--apply] [-h]\nmove SPs Done nomeados (slug ou ficheiro, com ou sem .md) da central (KF_SP_ROOT) para <vault>/_archive/sps/<projeto>/<ficheiro>.md.\ndefault é dry-run; --apply move. --project estreita a procura a um projeto. Destino existente salta com aviso.\n";
+pub const USAGE: &str = "usage: kf sp-arquivar SP [SP...] [--project P] [--root VAULT] [--apply] [-h]\nmove SPs Done nomeados (slug ou ficheiro, com ou sem .md) da central (KF_SP_ROOT) para <vault>/_archive/sps/<projeto>/<ficheiro>.md.\ndefault é dry-run; --apply move. --project estreita a procura a um projeto. Destino existente salta com aviso.\n";
 
 #[derive(Debug)]
 struct Opcoes {
@@ -93,7 +93,7 @@ fn parse(args: &[String]) -> Result<Opcoes, (String, i32)> {
                 let Some(v) = args.get(i) else {
                     return Err((format!("erro: --project exige valor\n{USAGE}"), 1));
                 };
-                projeto = Some(v.to_string());
+                projeto = Some(v.clone());
             }
             "--root" => {
                 i += 1;
