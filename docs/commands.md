@@ -25,7 +25,7 @@ kf sp-preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check
 | Command | Option | Meaning |
 |---|---|---|
 | `kf init [repo]` | `--metodo worktree-pr\|worktree-merge\|direto` | Creates the SP, DR and DP folders and detects `test.cmd`; never overwrites. `--metodo` writes `desenvolvimento.metodo`. |
-| `kf doctor [repo]` | | Checks the install for that harness, that Python 3 runs the scripts, and that every SP has the 8 sections. Prints `handoff: cli\|app (backend)`. rc 0 = ok. |
+| `kf doctor [repo]` | | Checks the install for that harness and that every SP has the 8 sections. Prints `handoff: cli\|app (backend)`. rc 0 = ok. |
 | | `--fix` | Restores what is missing (same as `init`, nothing overwritten), then re-checks. |
 | `kf status [repo]` | | Lists all SPs (TODO, Doing, Done) grouped by program. |
 | `kf usage` | `--days N` | Last N days (N > 0). |
@@ -55,11 +55,11 @@ kf sp-preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check
 | `kf phase-guard` | (stdin) | PreToolUse hook for `Write`/`Edit`/`MultiEdit`: reads the hook JSON, resolves the current SP from the `agent/<slug-prefix>` branch of the worktree at `cwd` and its `.kaizen/estado/<slug>.json` phase, and denies code files (`rs`, `py`, `js`, `ts`, `toml` outside `knowledge/`, `proofs/`, `.kaizen/`, `plans/`) while the phase is `dr`, `dp`, `report` or `reflect`. `KF_PHASE_GUARD=shadow` (default) appends `<epoch>\t<mode>\t<phase>\t<file>\t<worktree root>` to `~/.local/share/kaizen-flow/phase-guard.log` (override with `KF_PHASE_GUARD_LOG`; it survives worktree cleanup) and returns 0; `enforce` prints the reason on stderr and returns 2; `off` disables it. Missing, corrupt, interrupted or ambiguous state, a non-`agent/` branch and unknown phases allow the write (fail-open). |
 | `kf links-check` | `--root DIR`, `--json` | Lists the broken wikilinks of a vault (Obsidian resolution: stem, path relative to the file, path suffix; code spans and placeholder targets ignored). One `file<TAB>target<TAB>fix` line per link, `fix` being the only same-stem path (empty if none); `--json` prints `[[file, target, fix\|null], ...]`. Always rc 0 on a readable root, rc 2 on a bad argument or missing root. Used by `sb health` instead of its Python scan. |
 
-## Workflow scripts (installed in `scripts/`)
+## Workflow commands
 
-Run with `python scripts/<name>.py`. Roots come from [`kaizen.config.json`](config.md).
+Roots come from [`kaizen.config.json`](config.md).
 
-| Script | Usage | Options |
+| Command | Usage | Options |
 |---|---|---|
 | `kf sp-new` | create a story in `sp/TODO` | `--project P --priority P1..P3` (required; the project folder must exist, `init` creates `_default`), `--slug S`, `--modo auto|manual` (michi mode stored as `modo:` in the front matter; default `auto`), `--commit`/`--push`/`--pr auto\|pergunta\|nunca` and `--merge auto\|nunca` (authorizations stored in the front matter; the default comes from the project's destination — vault: commit+push, no PR/merge; kaizen-flow: all `auto`; code repo: commit+push+PR, no merge — overridable with `destinos` in `kaizen.config.json`; explicit flags win), `--permissoes all\|nenhuma\|commit,push,pr,merge` (the multiSelect answer of the authoring question: ticked = `auto`, rest = `nunca`; `all` = all four; incoherent sets such as `merge` without `pr` exit 2; wins over the single flags), `--restricoes "text"`, `--gate CMD` (repeatable, run by `sp-gates.py`), `--prova`, `--permitir CMD` (repeatable pre-approved command), `--decisao TEXT` (repeatable, goes to `## Decisões`), `--perfil cauteloso\|normal\|autonomo` with `--max-tentativas N`, `--max-requests N`, `--escalar sim\|nao` (relaunch once at the next model level on a red gate), `--parar-se gate-falha,ambiguidade,ficheiro-fora-de-escopo,custo`, `--escopo GLOBS` / `--fora-de-escopo GLOBS` (comma-separated, no `..`), `--parent SLUG` (the parent must be `kind: program`; the child is appended to its `children:`), `--depends-on A B`, `--program SLUG --children "a,b:a,c:a+b"` (parent + children; `b:a` = b depends on a; `--modo` and the authorizations apply to the parent and every child; `--modo manual` makes the queue stop at each question/commit) |
 | `kf sp-list` | list pending stories | `--all` (include Done), `--status todo\|doing`, `--project P`, `--sort priority\|created\|status`, `--reverse`, `--flat`, `--tree`, `--tree-closed SLUG` (close checklist: rc 0 closed, 1 failures, 2 unknown slug), `--tipo dr\|dp` (lists DRs/DPs by state; replaces `doc-list.py`) |
@@ -67,9 +67,9 @@ Run with `python scripts/<name>.py`. Roots come from [`kaizen.config.json`](conf
 | `kf sp-estado` | `<slug\|file.md> [estado]` | `--project P`. Without a state: read-only summary of one story in ≤30 lines: phase, steps, gates, dependencies, last `## Progresso` lines, branch and changed files. With a state (`pendente`, `a-correr`, `pergunta`, `done`, `bloqueado`, `falhou`): records it in the story's queue (`--msg TEXT` for the question or reason, `--fila ID` when the slug is in more than one queue). `--listar [--json]`: active queues and their stories by name (finished queues are hidden; `--todas` shows them). `--migrar [--antigo FILE]`: converts the old single `sp-fila-estado.json` into a queue. `--root DIR` (default `$SP_FILA_ROOT` or `~/.claude/sp-fila`) |
 | `kf sp-execucao` | `<parent-slug> [sequencial\|paralelo]` | `--project P`. Reads or sets `execucao:` in a parent story (`kind: program`); without a value prints the current mode (`sequencial` when unset) |
 | `kf sp-aprovar` | `<slug> [--programa] --rondas N` | Writes `aprovado:` and `grill:` in the front matter (parent and children with `--programa`); idempotent. `--verificar`: rc 1 if the story is still *por aprovar*. `/michi` in auto refuses stories dated 2026-11-13 or later without `aprovado:` (exception: `origem:`) |
-| `sp-gates.py` | `<file.md>` | Runs the `gates:` from the front matter in order, stops at the first red. Each gate: `cmd`, optional `cwd`, `timeout` (default 300 s), `inputs` (globs; unchanged since the last green run = skipped). `--full` forces a run and still records the result. A green result is reused (shown as `cache`) while the command, directory, HEAD, diff and untracked files are identical (gates with `inputs`: while those files are unchanged); a red result is never reused. rc 0 green or no gates, 1 red/timeout, 2 invalid or forbidden gate. Test phase: `--testes <repo> [--sp <SP>] [--timeout N]` runs the `test.cmd` from `<repo>/kaizen.config.json` as a gate (never a command from arguments or the SP body) and logs each attempt under `## Testes` in the SP; rc 0 green, 1 red/timeout, 2 forbidden command, 3 no `test.cmd` (nothing runs, ask the user), 4 `max_tentativas` consecutive failures with `gate-falha` in `parar_se` |
+| `kf sp-gates` | `<file.md>` | Runs the `gates:` from the front matter in order, stops at the first red. Each gate: `cmd`, optional `cwd`, `timeout` (default 300 s), `inputs` (globs; unchanged since the last green run = skipped). `--full` forces a run and still records the result. A green result is reused (shown as `cache`) while the command, directory, HEAD, diff and untracked files are identical (gates with `inputs`: while those files are unchanged); a red result is never reused. rc 0 green or no gates, 1 red/timeout, 2 invalid or forbidden gate. Test phase: `--testes <repo> [--sp <SP>] [--timeout N]` runs the `test.cmd` from `<repo>/kaizen.config.json` as a gate (never a command from arguments or the SP body) and logs each attempt under `## Testes` in the SP; rc 0 green, 1 red/timeout, 2 forbidden command, 3 no `test.cmd` (nothing runs, ask the user), 4 `max_tentativas` consecutive failures with `gate-falha` in `parar_se` |
 | `kf sp-reflect` | `--sp S --fase F --causa C [--patch FILE]` | One Reflect line without prose: applies the patch with `git apply` (only in an `agent/*` worktree, never on `master`/`main`) and records one `Reflect <fase>: <cause> · patch aplicado · <files>` line in `## Reflect`; without `--patch` records `sem patch` (never blocks). A cause seen twice without a patch is flagged `recorrente 2x` with a warning. rc 0 recorded, 1 patch rejected (SP untouched), 2 usage error |
-| `kf sp-fechar` | `<slug>` | Closes a story in one call: gates (after checking the phases its tier requires), context budget, `sp-move done`, then `COMMIT_*.md` with an explicit stage. Reuses the green results of `sp-gates` and `kf gate --full` for an identical tree (gates with `inputs` always run). Blocks (RC 1) without `## Prova de done` and `Reflect` lines unless `--sem-prova "reason"` (recorded in the SP). Never commits or pushes. `--project P`, `--next`, `--msg "subject"`, `--sem-budget`, `--sem-testes` (skip the fast tests when the story has no `gates:`), `--sem-fases "reason"` (user-only waiver, recorded in `## Dispensa de fases`), `--sem-commit`, `--commit-dir DIR`. rc 0 closed, 1 red gate/budget (story stays in Doing), 2 usage error |
+| `kf sp-fechar` | `<slug>` | Closes a story in one call: gates (after checking the required phases), context budget, `sp-move done`, then `COMMIT_*.md` with an explicit stage. Reuses the green results of `sp-gates` and `kf gate --full` for an identical tree (gates with `inputs` always run). Blocks (RC 1) without `## Prova de done` and `Reflect` lines unless `--sem-prova "reason"` (recorded in the SP). Never commits or pushes. `--project P`, `--next`, `--msg "subject"`, `--sem-budget`, `--sem-testes` (skip the fast tests when the story has no `gates:`), `--sem-fases "reason"` (user-only waiver, recorded in `## Dispensa de fases`), `--sem-commit`, `--commit-dir DIR`. rc 0 closed, 1 red gate/budget (story stays in Doing), 2 usage error |
 | `kf next` | `[SP] [--json]` | Read-only. Says the one command that comes next for an SP, its phase and why. No SP: the one of the current branch, else the only one in Doing (several = rc 1 with the list), else the top TODO, else `nada a fazer` (rc 0). A program answers for its next child. `bloqueio` is what to settle before running the command, with an EC when the repository or the pull request needs repair. JSON keys: `sp`, `fase`, `cmd`, `porque`, `bloqueio{ec,texto}`. rc 1 = unknown SP. |
 | `kf fase-check` | `--slug S [--raiz DIR] [--sp FILE]` | Lists the michi phases still missing. Phases: `entender`, `plano`, `fazer`, `verificar`, `ship`. Only `fazer`, `verificar` and `ship` are required; the independent review is dropped with `"review": false` in `kaizen.config.json`. |
 | `kf sp-escalao` | propose the size of a task | `--project P --slug S --ficheiros N --horas H` (required), `--priority`, `--risco`, `--escalao` (override); prints the size (pequena, media, grande) and the matching `kf sp-new` command. It writes nothing to the story |
@@ -97,6 +97,117 @@ Run with `python scripts/<name>.py`. Roots come from [`kaizen.config.json`](conf
 | `kf skill-cut` | `<skill> <heading> <ref> --title T [--numbered]` | moves the blocks of a `SKILL.md` section into `references/`, leaving a one-line index per block; writes only if the block counts match |
 
 Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.json`) stops with a one-line message and a non-zero exit; unreadable transcript lines or files are skipped, never fatal.
+
+## Other commands
+
+`kf <command> --help` shows every option.
+
+### Stories and plans
+
+| Command | What it does |
+|---|---|
+| `kf sp-report` | Build the final report of an SP from gates and git |
+| `kf sp-resumo` | Print the approval summary of an SP |
+| `kf sp-gates-parse` | Parse the gates of an SP file as JSON |
+| `kf sp-forbidden` | Check a command against the forbidden-command list |
+| `kf sp-provas` | List the proofs recorded for an SP |
+| `kf sp-prova` | Record a proof file for an SP (copies bytes into sp/proofs/) |
+| `kf sp-migrate` | Migrate a project's SPs to the central folder |
+| `kf sp-arquivar` | Archive named Done SPs to the vault |
+| `kf sp-organize` | Organize SP folders by project and state |
+| `kf sp-janela` | Measure SP window thresholds from handoff history |
+| `kf dr-check` | Check that a Research Brief has sources |
+| `kf plan-validate` | Validate a plan file (phases, Risks, Out of Scope, Cortes) and its gates |
+
+### Sessions and loops
+
+| Command | What it does |
+|---|---|
+| `kf michi-checkpoint` | Save or restore a work checkpoint |
+| `kf michi-handoff-auto` | Automatic handoff between michi sessions |
+| `kf loop-handoff` | Hand a loop over to a new session |
+| `kf loop-state` | Read or write the state of a loop |
+| `kf painel` | Set the panel state or record a heartbeat without hooks |
+| `kf pane` | Open, list, send to and close panes |
+| `kf herdr` | Drive herdr panes and workspaces |
+| `kf herdr-spike-agent` | Spike agent launcher for herdr |
+| `kf tab-title` | Set the terminal tab title |
+
+### Quality and measurement
+
+| Command | What it does |
+|---|---|
+| `kf perf` | Measure kf command latency and guard against regressions |
+| `kf test` | Run the test suites of the repo |
+| `kf pr-fechar` | Close out a pull request |
+| `kf ci-watch` | Watch a PR CI: cancel stuck jobs, classify REAL/FLAKY, stop at --max-iter |
+| `kf 1000x` | Improvement loop with speed, prune, prop and prove modes |
+| `kf eval` | Measure skill activation on fixed phrases |
+| `kf ship-proof` | Fail when a Done SP of a code repo has no merged PR in its Report |
+| `kf ship-testes-guard` | Fail when the owner's tests were weakened in a diff |
+| `kf neutralidade` | Fail when the core names a harness or model |
+| `kf parity` | Check CLAUDE and AGENTS parity |
+| `kf error-log` | Show or summarise the local script failure log |
+| `kf bottlenecks` | Bottleneck report from session transcripts |
+| `kf wait` | Block until a file, pid, PR checks or command is ready |
+| `kf log-resumo` | Summarise a CI log to the configured window |
+
+### Vault and repo upkeep
+
+| Command | What it does |
+|---|---|
+| `kf link` | Resolve a wiki link or list backlinks |
+| `kf health` | Vault health summary |
+| `kf pendentes` | List pending items of the vault |
+| `kf closeout` | Verified end-of-session check: done, pending and decisions |
+| `kf config` | Read project configuration |
+| `kf estado-migrar` | Copy vault .kaizen/estado to the global state dir |
+| `kf engine` | Edit structured fields of vault files |
+| `kf disco` | Disk usage and cleanup of agent sessions |
+| `kf deploy-commit-hook` | Deploy the commit-msg hook to all vault repos |
+| `kf sb-worktree` | Manage vault worktrees |
+| `kf wt-curator` | Review and clean stale worktrees |
+| `kf auto-commit` | Stage and commit with an explicit message |
+| `kf secret-scan` | Scan staged changes or a range for secrets |
+| `kf env-scrub` | Scrub secrets from the environment of a command |
+| `kf self-update` | Update the kf binary |
+
+### Project docs
+
+| Command | What it does |
+|---|---|
+| `kf docs-spec` | List the project docs standard by level or detect the project kind |
+| `kf docs-for` | List the docs and line ranges to read for a task, SP or paths |
+| `kf docs-profile` | Show gates, hard rules, out-of-scope and the suggested profile of a repo |
+| `kf docs-bench` | Measure files read before the first edit and compare A/B runs of the docs experiment |
+
+### Hooks (run by the harness, not by hand)
+
+| Command | What it does |
+|---|---|
+| `kf guard` | Guard against dangerous git operations |
+| `kf push-guard` | Hook that blocks unsafe pushes |
+| `kf sp-validate-hook` | Deprecated alias: PostToolUse hook that validates an edited SP (reads JSON on stdin); use kf sp-validate |
+| `kf sp-close-guard` | PreToolUse hook that blocks kf sp-fechar while the SP lacks phases, proof, reflect, docs or decisions |
+| `kf skill-fase-aviso` | Hook that warns when a phase skill was not loaded |
+| `kf notes-hook` | Hook that updates the daily notes |
+| `kf ask-loop-block` | Hook that blocks questions inside loops |
+| `kf avisos-hook` | Hook that surfaces pending warnings |
+| `kf kf-painel-hook` | Hook that tracks the state of the agent panel |
+| `kf da-stop` | Stop handling for the deep-acting phase |
+| `kf inflight` | Record running Bash commands and report the ones a closed session left unfinished |
+| `kf slow-cmd` | Hook that flags commands slower than 90 s |
+| `kf herdr-panes-check` | Check herdr pane sprawl against the tab limit |
+
+### Personal study helpers
+
+| Command | What it does |
+|---|---|
+| `kf amata-ai` | AMATA AI exam helper |
+| `kf amata-cas-lint` | Lint CAS solver output |
+| `kf amata-et` | AMATA ET step-by-step helper |
+| `kf amata-pi` | AMATA PI step-by-step helper |
+| `kf amata-sessao` | AMATA study session helper |
 
 ### `kf term ls`
 
