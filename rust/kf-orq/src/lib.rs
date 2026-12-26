@@ -9,6 +9,7 @@ pub mod herdr_cli;
 pub mod herdr_spike;
 pub mod hooks;
 pub mod log_summary;
+pub mod merge_policy;
 pub mod next;
 pub mod pane_backend;
 pub mod pane_background;

@@ -15,13 +15,14 @@ pub const STATE_DIR: &str = ".progress";
 pub const RESUME_RULE: &str = "Executa logo o Próximo passo: lê só os ficheiros em Ler, sem explorar o repo; lê mais só quando o passo o exigir.";
 const OWN_FILES: &str = ":(exclude,glob)**/handoffs/**";
 const SAME_SESSION_SECS: i64 = 300;
-const FORMAT_HINT: &str = "Objetivo, Próximo passo, Ler, Factos, Em aberto";
+const FORMAT_HINT: &str = "Objetivo, Próximo passo, Ler, Factos, Reversões (opcional), Em aberto";
 pub const TEMPLATE: &str = "\
 Objetivo: <resultado pretendido, 1 linha>
 Próximo passo: <comando ou ficheiro:linha exato>
 Ler: <ficheiro:10-40, outro/ficheiro>
 Factos:
 - <o que descobriste e a sessão seguinte não deve reler>
+Reversões: <opcional: abordagem abandonada -> escolha atual, razão; não repetir>
 Em aberto: <decisões ou gates por correr>
 ";
 
@@ -422,6 +423,16 @@ mod tests {
         }
         let closed = check_free("Objetivo: x\nPróximo passo: nenhum").unwrap_err();
         assert!(!closed.contains(TEMPLATE));
+    }
+
+    #[test]
+    fn reversals_field_is_optional_with_and_without() {
+        check_free(BODY).unwrap();
+        check_free(
+            "Objetivo: x\nPróximo passo: edit a.rs:10\nReversões: adapter -> trait Rust, razão: v1.0 neutro-harness",
+        )
+        .unwrap();
+        assert!(check_free(TEMPLATE).is_ok());
     }
 
     #[test]

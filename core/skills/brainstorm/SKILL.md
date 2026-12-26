@@ -14,7 +14,7 @@ Tema dado após `/brainstorm`. Gerar, agrupar, filtrar. Sem prosa de enchimento.
 ## Passos
 1. **Gerar** 8-10 ideias, sem filtro; 1 linha cada.
 2. **Agrupar** em 2-5 temas (só se ajudar).
-3. **Filtrar** com um SWOT de 1 linha por ideia candidata (detalhe: `swot`).
+3. **Filtrar** com uma rubrica de 3-6 critérios gradáveis definida antes de comparar (ex.: esforço, ganho, risco) e um SWOT de 1 linha por ideia candidata (detalhe: `swot`).
 4. **Escolher** 1-3 Picks; justificar em 1 linha; dar o Next (menor ação concreta).
 
 ## Formato (fixo)

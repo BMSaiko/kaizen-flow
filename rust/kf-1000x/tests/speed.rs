@@ -171,6 +171,83 @@ fn compare_passes_when_only_gains() {
 }
 
 #[test]
+fn compare_warns_when_measured_with_a_single_run() {
+    let d = tempfile::tempdir().unwrap();
+    let base = write_samples(d.path(), "b.json", &[("a", 10.0)]);
+    let cur = d.path().join("c.json");
+    fs::write(
+        &cur,
+        serde_json::to_string(&serde_json::json!([
+            {"name": "a", "median_ms": 8.0, "min_ms": 7.0, "runs": 1}
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    let (out, _, rc) = run(&args(&[
+        "speed",
+        "compare",
+        "--baseline",
+        &base,
+        "--current",
+        cur.to_str().unwrap(),
+    ]));
+    assert_eq!(rc, 0);
+    assert!(out.contains("warning: a: measured with 1 run"), "{out}");
+    assert!(out.contains("benchmark-checklist.md"), "{out}");
+}
+
+#[test]
+fn compare_is_silent_with_enough_runs() {
+    let d = tempfile::tempdir().unwrap();
+    let base = write_samples(d.path(), "b.json", &[("a", 10.0)]);
+    let cur = d.path().join("c.json");
+    fs::write(
+        &cur,
+        serde_json::to_string(&serde_json::json!([
+            {"name": "a", "median_ms": 8.0, "min_ms": 7.0, "runs": 100}
+        ]))
+        .unwrap(),
+    )
+    .unwrap();
+    let (out, _, rc) = run(&args(&[
+        "speed",
+        "compare",
+        "--baseline",
+        &base,
+        "--current",
+        cur.to_str().unwrap(),
+    ]));
+    assert_eq!(rc, 0);
+    assert!(!out.contains("warning"), "{out}");
+}
+
+#[test]
+fn record_stores_the_run_count() {
+    let _g = lock_cwd();
+    let d = tempfile::tempdir().unwrap();
+    enter_vault(d.path());
+    let fake = fake_hyperfine(d.path(), "fakehyperfineruns");
+    let out = d.path().join("base.json");
+    let out = out.to_str().unwrap();
+    let (_, err, rc) = run(&args(&[
+        "speed",
+        "record",
+        "--runs",
+        "3",
+        "--out",
+        out,
+        "--hyperfine",
+        &fake,
+        "--cmd",
+        "a=true",
+    ]));
+    assert_eq!(rc, 0, "{err}");
+    let samples: Vec<serde_json::Value> =
+        serde_json::from_str(&fs::read_to_string(out).unwrap()).unwrap();
+    assert_eq!(samples[0]["runs"], 3);
+}
+
+#[test]
 fn record_measures_with_hyperfine_and_compare_roundtrips() {
     let _g = lock_cwd();
     let d = tempfile::tempdir().unwrap();

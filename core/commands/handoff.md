@@ -4,7 +4,9 @@ version: 1.1.0
 ---
 Para conversas sem SP (qual usar: `handoff-launch.md` §Qual usar). Passos, por esta ordem (português europeu). Núcleo comum (corpo, `--launch`, modo automático): `handoff-launch.md` do vault, se existir.
 
-1. Escrever o corpo conforme o núcleo comum (máx. 15 linhas, `Rótulo: valor`: `Objetivo` (1 linha), `Próximo passo` (comando ou ficheiro:linha exato), `Ler` (máx. 5 ficheiro:linhas), `Factos` (o que já descobriste e evita reler), `Em aberto`). Trabalho fechado não entra; sem próximo passo não há handoff. O `kf` recusa o resto. `$ARGUMENTS` = nome curto opcional da conversa (slug).
+**Ficheiro ou `/compact`:** só há ficheiro quando o trabalho tem de viajar (outra harness, outra pasta, outra pessoa, outro fork); se a sessão seguinte continua a mesma conversa, `/compact`.
+
+1. Escrever o corpo conforme o núcleo comum (máx. 15 linhas, `Rótulo: valor`: `Objetivo` (1 linha), `Próximo passo` (comando ou ficheiro:linha exato), `Ler` (máx. 5 ficheiro:linhas), `Factos` (o que já descobriste e evita reler), `Reversões` (opcional: abordagem abandonada → escolha atual, razão; só quando há algo a não repetir), `Em aberto`). Trabalho fechado não entra; sem próximo passo não há handoff. O `kf` recusa o resto. `$ARGUMENTS` = nome curto opcional da conversa (slug).
 2. `kf handoff --write --slug <slug> --file <corpo.md>`. Imprime o caminho `<spRoot>/handoffs/<data>-<HHMM>-<slug>.md` (limpa também `handoffs/*.md` com mais de 7 dias).
 3. Imprimir sempre este bloco, com o caminho absoluto do passo 2:
 

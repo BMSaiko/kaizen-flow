@@ -1,6 +1,9 @@
 //! Porte de `core/scripts/pr_watch.py`: vigia um PR por polling (`gh pr view`, só leitura).
 //! rc: 0 merged/pronto (ou --uma-vez), 2 fechado, 3 limite de duração, 4 gh falhou, 5 erro, 6 conflito, 64 PR inválido.
 
+use crate::merge_policy::{
+    assess, CommitRollup, Decision, GhError, GhReader, GitHubReader, ReviewThread,
+};
 use crate::proc;
 use regex::Regex;
 use serde_json::Value;
@@ -16,11 +19,6 @@ const FALHAS: [&str; 6] = [
     "STARTUP_FAILURE",
 ];
 const OK: [&str; 3] = ["SUCCESS", "SKIPPED", "NEUTRAL"];
-
-pub(crate) type FetchFn<'a> = dyn FnMut(&str, Option<&str>) -> Result<Value, GhError> + 'a;
-
-#[derive(Debug)]
-pub(crate) struct GhError(pub String);
 
 /// Valor de `chave` como texto não vazio (o `d.get(k) or ""` do Python); outros tipos contam como vazio.
 fn txt<'a>(d: &'a Value, chave: &str) -> &'a str {
@@ -202,12 +200,27 @@ pub struct Opcoes {
     pub uma_vez: bool,
 }
 
-/// `fetch`, `sleep`, `clock` (tempo decorrido) e `out` são injetáveis para os testes.
+pub(crate) fn read_facts(
+    reader: &mut dyn GitHubReader,
+    pr: &str,
+    repo: Option<&str>,
+) -> Result<(Value, Vec<CommitRollup>, Vec<ReviewThread>), GhError> {
+    let d = reader.pull_request(pr, repo)?;
+    let state = txt(&d, "state").to_uppercase();
+    if state == "MERGED" || state == "CLOSED" {
+        return Ok((d, Vec::new(), Vec::new()));
+    }
+    let rollups = reader.commit_rollups(pr, repo)?;
+    let threads = reader.review_threads(pr, repo)?;
+    Ok((d, rollups, threads))
+}
+
+/// `reader`, `sleep`, `clock` (tempo decorrido) e `out` são injetáveis para os testes.
 pub(crate) fn watch(
     pr: &str,
     repo: Option<&str>,
     o: &Opcoes,
-    fetch_fn: &mut FetchFn,
+    reader: &mut dyn GitHubReader,
     sleep: &mut dyn FnMut(Duration),
     clock: &mut dyn FnMut() -> Duration,
     out: &mut dyn FnMut(String),
@@ -216,10 +229,10 @@ pub(crate) fn watch(
     let mut ultimo: Option<(String, String)> = None;
     let mut falhas = 0;
     loop {
-        let d = match fetch_fn(pr, repo) {
-            Ok(d) => {
+        let (d, rollups, threads) = match read_facts(reader, pr, repo) {
+            Ok(f) => {
                 falhas = 0;
-                d
+                f
             }
             Err(e) => {
                 falhas += 1;
@@ -240,6 +253,17 @@ pub(crate) fn watch(
             && (clock() - inicio).as_secs() < NO_CHECKS_GRACE_SECS
         {
             (est, det) = ("pendente", String::new());
+        }
+        if matches!(est, "pronto" | "pendente" | "aguarda-review") {
+            let a = assess(&d, &rollups, &threads);
+            if let Decision::Refused(reason) = &a.decision {
+                est = "erro";
+                det = if a.had_previous_passing_ci {
+                    format!("{reason}; had previous passing CI")
+                } else {
+                    reason.clone()
+                };
+            }
         }
         let chave = (
             est.to_string(),
@@ -326,11 +350,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         uma_vez,
     };
     let t0 = Instant::now();
+    let mut reader = GhReader;
     let rc = watch(
         &r,
         repo.as_deref(),
         &o,
-        &mut |p, rp| fetch(p, rp),
+        &mut reader,
         &mut |d| std::thread::sleep(d),
         &mut || t0.elapsed(),
         &mut |l| println!("{l}"),
@@ -341,6 +366,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::merge_policy::testing::MockReader;
     use serde_json::json;
 
     #[test]
@@ -383,14 +409,14 @@ mod tests {
     }
 
     fn corre(respostas: Vec<Result<Value, GhError>>, o: Opcoes) -> (i32, Vec<String>) {
-        let mut it = respostas.into_iter();
+        let mut reader = MockReader::queue(respostas);
         let mut linhas = vec![];
         let t = std::cell::Cell::new(Duration::ZERO);
         let rc = watch(
             "1",
             None,
             &o,
-            &mut |_, _| it.next().unwrap_or(Err(GhError("fim".into()))),
+            &mut reader,
             &mut |d| t.set(t.get() + d),
             &mut || t.get(),
             &mut |l| linhas.push(l),
@@ -538,13 +564,13 @@ mod tests {
                 uma_vez: true,
                 ..opc()
             };
-            let mut fetch_fn = |_: &str, _: Option<&str>| Ok(d.clone());
+            let mut reader = MockReader::constant(d.clone());
             let mut linhas: Vec<String> = Vec::new();
             let rc = watch(
                 "7",
                 None,
                 &o,
-                &mut fetch_fn,
+                &mut reader,
                 &mut |_| {},
                 &mut || Duration::ZERO,
                 &mut |l| linhas.push(l),
@@ -559,5 +585,122 @@ mod tests {
         assert_eq!(run(&["--x".into()]).2, 2);
         assert_eq!(run(&["--admin".into()]).2, 2);
         assert_eq!(run(&["abc".into()]).2, 64);
+    }
+
+    fn corre_com_facts(
+        respostas: Vec<Result<Value, GhError>>,
+        rollups: Vec<CommitRollup>,
+        threads: Vec<ReviewThread>,
+        o: Opcoes,
+    ) -> (i32, Vec<String>) {
+        let mut reader = MockReader::queue(respostas).with_policy(rollups, threads);
+        let mut linhas = vec![];
+        let t = std::cell::Cell::new(Duration::ZERO);
+        let rc = watch(
+            "1",
+            None,
+            &o,
+            &mut reader,
+            &mut |d| t.set(t.get() + d),
+            &mut || t.get(),
+            &mut |l| linhas.push(l),
+        );
+        (rc, linhas)
+    }
+
+    fn blocked_green() -> Value {
+        json!({"state":"OPEN","mergeable":"MERGEABLE","mergeStateStatus":"BLOCKED","reviewDecision":"APPROVED","statusCheckRollup":[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS","detailsUrl":"u"}],"headRefOid":"head"})
+    }
+
+    #[test]
+    fn blocked_with_red_head_rollup_refuses() {
+        let rollups = vec![CommitRollup {
+            oid: "head".into(),
+            state: Some("FAILURE".into()),
+        }];
+        let o = Opcoes {
+            uma_vez: true,
+            ..opc()
+        };
+        let (rc, l) = corre_com_facts(vec![Ok(blocked_green())], rollups, vec![], o);
+        assert_eq!(rc, 5);
+        assert!(
+            l[0].contains("merge state BLOCKED with head rollup FAILURE"),
+            "{l:?}"
+        );
+    }
+
+    #[test]
+    fn blocked_with_green_or_pending_head_rollup_does_not_refuse() {
+        let o = || Opcoes {
+            uma_vez: true,
+            ..opc()
+        };
+        let green = vec![CommitRollup {
+            oid: "head".into(),
+            state: Some("SUCCESS".into()),
+        }];
+        let (rc, l) = corre_com_facts(vec![Ok(blocked_green())], green, vec![], o());
+        assert_eq!(rc, 0);
+        assert!(l[0].starts_with("PR 1: pronto"), "{l:?}");
+        let pending = vec![CommitRollup {
+            oid: "head".into(),
+            state: Some("PENDING".into()),
+        }];
+        let (rc, _) = corre_com_facts(vec![Ok(blocked_green())], pending, vec![], o());
+        assert_eq!(rc, 0);
+    }
+
+    #[test]
+    fn had_previous_passing_ci_surfaces_in_refusal() {
+        let rollups = vec![
+            CommitRollup {
+                oid: "head".into(),
+                state: Some("FAILURE".into()),
+            },
+            CommitRollup {
+                oid: "prev".into(),
+                state: Some("SUCCESS".into()),
+            },
+        ];
+        let o = Opcoes {
+            uma_vez: true,
+            ..opc()
+        };
+        let (rc, l) = corre_com_facts(vec![Ok(blocked_green())], rollups, vec![], o);
+        assert_eq!(rc, 5);
+        assert!(l[0].contains("had previous passing CI"), "{l:?}");
+    }
+
+    #[test]
+    fn automation_threads_do_not_block_and_human_threads_do() {
+        let base = json!({"state":"OPEN","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","reviewDecision":"APPROVED","statusCheckRollup":[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS","detailsUrl":"u"}]});
+        let o = || Opcoes {
+            uma_vez: true,
+            ..opc()
+        };
+        let auto = vec![ReviewThread {
+            author: "bugbot[bot]".into(),
+            title: String::new(),
+            resolved: false,
+        }];
+        let (rc, l) = corre_com_facts(vec![Ok(base.clone())], vec![], auto, o());
+        assert_eq!(rc, 0);
+        assert!(l[0].starts_with("PR 1: pronto"), "{l:?}");
+        let human = vec![ReviewThread {
+            author: "alice".into(),
+            title: "please fix".into(),
+            resolved: false,
+        }];
+        let (rc, l) = corre_com_facts(vec![Ok(base.clone())], vec![], human, o());
+        assert_eq!(rc, 5);
+        assert!(l[0].contains("unresolved human review thread"), "{l:?}");
+        let title_auto = vec![ReviewThread {
+            author: "alice".into(),
+            title: "Security Review findings".into(),
+            resolved: false,
+        }];
+        let (rc, _) = corre_com_facts(vec![Ok(base.clone())], vec![], title_auto, o());
+        assert_eq!(rc, 0);
     }
 }
