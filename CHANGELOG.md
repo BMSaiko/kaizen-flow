@@ -20,6 +20,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - Null harness test: a full SP cycle and a cold resume through `kf` only, with the same results under simulated claude and pi adapters.
 
 ### Changed
+- `kf sp-loop` claims are created atomically and carry a heartbeat: a claim expires when its owner is no longer active or the heartbeat is older than `KF_CLAIM_TTL` (default 3600 s), and `kf sp-loop wait` refreshes it.
 - `kf wt-curator` and `kf health` are faster: they look for the SP of a worktree only in tracked files, after the dirty check has already ruled out untracked ones.
 - `kf bottlenecks` keeps a per-session cache in `~/.cache/kf` and reparses only new or changed transcripts; a new `kf` binary starts from an empty cache.
 - The `dp` skill plans call-site migrations in small phases that each end green and committed, and searches usages before removing an unlisted helper.
