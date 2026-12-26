@@ -241,8 +241,9 @@ impl GhReader {
             return Err(GhError("git remote get-url origin failed".into()));
         }
         let url = g.stdout.trim().to_string();
-        let (owner, name) = parse_owner_repo(&url)
-            .ok_or_else(|| GhError(format!("cannot parse owner/repo from '{url}'")))?;
+        let Some((owner, name)) = parse_owner_repo(&url) else {
+            return Ok(Value::Null);
+        };
         let number =
             pr_number(pr).ok_or_else(|| GhError(format!("cannot parse PR number from '{pr}'")))?;
         let q = format!("query={query}");
@@ -500,6 +501,30 @@ mod tests {
         assert_eq!(th[0].author, "alice");
         assert_eq!(th[0].title, "line1");
         assert!(!th[0].resolved);
+    }
+
+    #[test]
+    fn gh_reader_local_remote_yields_no_facts() {
+        let dir = std::env::temp_dir().join(format!("kf-merge-policy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(&dir)
+                .output()
+                .unwrap()
+        };
+        assert!(git(&["init", "-q"]).status.success());
+        let origin = dir.join("origin.git");
+        assert!(git(&["remote", "add", "origin", origin.to_str().unwrap()])
+            .status
+            .success());
+        let path = dir.to_str().unwrap();
+        let mut r = GhReader;
+        assert!(r.commit_rollups("7", Some(path)).unwrap().is_empty());
+        assert!(r.review_threads("7", Some(path)).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
