@@ -36,6 +36,11 @@ fn test_data_and_compile_time_includes_are_not_findings() {
     );
     let header = ["-----BEGIN PRIVATE", "KEY-----\n"].join(" ");
     put(&root, "scripts/fixtures/key.txt", &header);
+    put(
+        &root,
+        "src/tested.rs",
+        "#[cfg(test)]\nmod tests {\n    const P: &str = \"../x\";\n}\n",
+    );
     put(&root, "src/real.json", "{\n\"a\":\n");
     git(&root, &["init", "-q"]);
     git(&root, &["add", "-A"]);
@@ -54,4 +59,5 @@ fn test_data_and_compile_time_includes_are_not_findings() {
     assert!(!out.contains("config.json"), "{out}");
     assert!(!out.contains("path.json"), "{out}");
     assert!(!out.contains("src/lib.rs"), "{out}");
+    assert!(!out.contains("src/tested.rs"), "{out}");
 }

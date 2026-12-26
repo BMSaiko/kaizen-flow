@@ -731,11 +731,13 @@ fn checks_linhas(
 ) -> (Vec<Achado>, Vec<Achado>) {
     let (mut conf, mut sus) = (Vec::new(), Vec::new());
     let prosa = TEXTO_PROSA.is_match(p);
+    let mut test_module = false;
     for (i, t) in py_splitlines(texto).into_iter().enumerate() {
         let i = i + 1;
         if linhas.is_some_and(|l| !l.contains(&i)) {
             continue;
         }
+        test_module |= RUST.is_match(p) && t.trim() == "#[cfg(test)]";
         let motivo = SUPRESSAO.is_match(t);
         let comentario = e_comentario(t);
         if SUSPEITA.is_match(t) {
@@ -759,7 +761,8 @@ fn checks_linhas(
                 continue;
             }
             if c.desc.starts_with("caminho com ../")
-                && (is_fixture(p)
+                && (test_module
+                    || is_fixture(p)
                     || IMPORT.is_match(t)
                     || COMPILE_TIME_PATHS.iter().any(|m| t.contains(m)))
             {
