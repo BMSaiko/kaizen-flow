@@ -53,6 +53,17 @@ pub fn ler(repo: &Path) -> Map<String, Value> {
     }
 }
 
+pub fn ler_estricto(repo: &Path) -> Result<Map<String, Value>, String> {
+    match std::fs::read(repo.join(CONFIG_NAME)) {
+        Ok(b) => match serde_json::from_slice::<Value>(&b) {
+            Ok(Value::Object(m)) => Ok(m),
+            Ok(_) => Err(format!("{CONFIG_NAME}: expected an object")),
+            Err(e) => Err(format!("{CONFIG_NAME}: invalid JSON ({e})")),
+        },
+        Err(_) => Ok(Map::new()),
+    }
+}
+
 pub const TODO_LIMIT_DEFAULT: usize = 40;
 
 pub fn todo_limit(c: &Map<String, Value>, project: &str) -> usize {

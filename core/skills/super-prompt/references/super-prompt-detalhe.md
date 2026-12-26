@@ -60,8 +60,8 @@ slug: <slug>
 date: <YYYY-MM-DD>
 project: <project>
 priority: P2
-modo: manual          # auto | manual
-commit: pergunta      # auto | pergunta | nunca (idem push, pr); restricoes: opcional
+modo: auto            # auto | manual
+commit: auto          # auto | pergunta | nunca (idem push, pr, merge); restricoes: opcional
 perfil: normal        # opcional
 ```
 
