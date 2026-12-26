@@ -143,15 +143,26 @@ pub fn check(
     (total, failures)
 }
 
+pub fn total_limit(root: &Path) -> usize {
+    fs::read(root.join("kaizen.config.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v["contextBudgetTotal"].as_u64())
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|n| *n > 0)
+        .unwrap_or(TOTAL_LIMIT)
+}
+
 /// Saída e rc de `context-budget` para uma raiz e uma memória.
 pub fn report(root: &Path, memory: &Path) -> (String, i32) {
     let rows = collect(root, memory);
-    let (total, failures) = check(&rows, TOTAL_LIMIT, &FILE_LIMITS);
+    let limit = total_limit(root);
+    let (total, failures) = check(&rows, limit, &FILE_LIMITS);
     let mut out = String::from("fonte | bytes | carregado\n");
     for (name, n, when) in &rows {
         out.push_str(&format!("{name} | {n} | {when}\n"));
     }
-    out.push_str(&format!("TOTAL | {total} | limite {TOTAL_LIMIT}\n"));
+    out.push_str(&format!("TOTAL | {total} | limite {limit}\n"));
     for f in &failures {
         out.push_str(&format!("FALHA: {f}\n"));
     }
@@ -204,7 +215,8 @@ pub(crate) fn hook_message(input: &str, env: impl Fn(&str) -> Option<String>) ->
         }
     };
     let rows = collect(&root, &memory);
-    let (total, failures) = check(&rows, TOTAL_LIMIT, &FILE_LIMITS);
+    let total_max = total_limit(&root);
+    let (total, failures) = check(&rows, total_max, &FILE_LIMITS);
     if failures.is_empty() {
         return None;
     }
@@ -221,10 +233,10 @@ pub(crate) fn hook_message(input: &str, env: impl Fn(&str) -> Option<String>) ->
             }
         }
     }
-    if total > TOTAL_LIMIT {
+    if total > total_max {
         lines.push(format!(
-            "total: {total} B, excesso {} B (limite {TOTAL_LIMIT} B)",
-            total - TOTAL_LIMIT
+            "total: {total} B, excesso {} B (limite {total_max} B)",
+            total - total_max
         ));
     }
     Some(lines.join("\n"))
@@ -260,6 +272,20 @@ mod tests {
     #[test]
     fn limites_por_defeito() {
         assert_eq!(TOTAL_LIMIT, 15360);
+        let cfg = tempfile::tempdir().unwrap();
+        assert_eq!(total_limit(cfg.path()), 15360);
+        std::fs::write(
+            cfg.path().join("kaizen.config.json"),
+            r#"{"contextBudgetTotal":16128}"#,
+        )
+        .unwrap();
+        assert_eq!(total_limit(cfg.path()), 16128);
+        std::fs::write(
+            cfg.path().join("kaizen.config.json"),
+            r#"{"contextBudgetTotal":0}"#,
+        )
+        .unwrap();
+        assert_eq!(total_limit(cfg.path()), 15360);
         assert_eq!(
             FILE_LIMITS,
             [

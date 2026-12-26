@@ -9,7 +9,7 @@ use crate::time;
 
 use super::hooks::hooks_rc;
 use super::scripts::{scripts_lidos, sem_teste, subprocess_direto};
-use super::{res, run_kf, Res, FALHA_LINKS, LIMITE_B, R};
+use super::{res, run_kf, Res, FALHA_LINKS, R};
 
 fn contexto(raiz: &Path) -> R<Res> {
     let Some((_, stdout, _)) = run_kf(
@@ -43,7 +43,12 @@ fn contexto(raiz: &Path) -> R<Res> {
         .lines()
         .filter_map(|l| l.strip_prefix("FALHA: ").map(String::from))
         .collect();
-    let resumo = format!("{total}/{LIMITE_B} B");
+    let limite = stdout
+        .lines()
+        .filter(|l| l.starts_with("TOTAL"))
+        .find_map(|l| l.rsplit("limite ").next()?.trim().parse::<i64>().ok())
+        .unwrap_or_default();
+    let resumo = format!("{total}/{limite} B");
     if falhas.is_empty() {
         Ok(res("contexto", "ok", &resumo, vec![], 0))
     } else {

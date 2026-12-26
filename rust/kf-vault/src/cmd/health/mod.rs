@@ -22,7 +22,6 @@ pub(crate) type Resposta = (Vec<String>, i32, String, String);
 
 pub(crate) const DIAS: i64 = 7;
 pub(crate) const CACHE_TTL: i64 = 600;
-pub(crate) const LIMITE_B: i64 = 15 * 1024;
 
 thread_local! {
     pub(crate) static KF_FALSO: RefCell<Option<Vec<Resposta>>> = const { RefCell::new(None) };
