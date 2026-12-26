@@ -1,9 +1,9 @@
 # Error log
 
-Every failure of an `sp-*.py` script (an exception or a non-zero exit code) is appended as one JSON line, so recurring errors become visible.
+Every failure of an `sp-*` command (an error or a non-zero exit code) is appended as one JSON line, so recurring errors become visible.
 
 - **Module:** `rust/kf-sp/src/kf_errlog.rs` (crate `kf-sp`); tests therein.
-- **Location:** `$KF_ERRLOG`, else `%LOCALAPPDATA%\kaizen-flow\errors.jsonl`, else `~/.kaizen-flow/errors.jsonl`. Outside git.
+- **Location:** `$KF_ERRLOG`, else `%LOCALAPPDATA%\kaizen-flow\errors.jsonl`, else `~/.local/state/kaizen-flow/errors.jsonl`. Outside git.
 - **Rotation:** at 1 MiB the file moves to `errors.jsonl.1` (one generation).
 - **Fields:** `ts` (UTC), `script`, `args` (filtered), `tipo` (exception name or `mensagem`), `mensagem` (max 500 chars), `branch`, `rc`, optional `contexto`, optional `ec` (the `EC-NNN` code given or the first one in the message).
 - **Secrets:** values of sensitive flags, `KEY=value` pairs, known token shapes and `.env`/key file paths are replaced by `***`.
