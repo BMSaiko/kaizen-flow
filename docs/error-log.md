@@ -9,7 +9,6 @@ Every failure of an `sp-*` command (an error or a non-zero exit code) is appende
 - **Secrets:** values of sensitive flags, `KEY=value` pairs, known token shapes and `.env`/key file paths are replaced by `***`.
 - **Read it:** `kf error-log [--tail N] [--summary]` prints the last N entries (default 10) or counts per script and type; module `rust/kf-sp/src/error_log_cmd.rs`.
 - **Best effort:** a failed write never breaks the script; message, stdout and exit code are unchanged.
-- **Unexpected exception:** printed in the error format below as `EC-010` with rc 1 and no stack trace; `KF_DEBUG=1` or `--debug` re-raises it (full stack).
 
 Wire a Rust command with `kf_errlog::wrap` (crate `kf-sp`); the Python wiring (`kf_errlog.executar`) went with the removed `.py` scripts.
 
@@ -38,9 +37,8 @@ A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_errors.
 
 | EC | Situation | Next command |
 |---|---|---|
-| EC-010 | unexpected exception in a script | rerun with `KF_DEBUG=1`, report with the log line |
 | EC-016 | model quota / rate limit / overloaded | `kf sp-resume <slug>` (`retoma_em` is legacy: no writer since [ADR 0010](adr/0010-remover-factory-orquestracao.md)) |
-| EC-017 | network down (DNS, reset, timeout) | same as EC-016 (default pause `KF_RETOMA_MIN`) |
+| EC-017 | network down (DNS, reset, timeout) | same as EC-016 |
 | EC-056 | model login/session expired | log in to the harness, then `kf sp-resume <slug>` |
 | EC-025 | branch behind the main branch | `git merge <main>` in the worktree |
 | EC-027 | story orphaned (no live owner) | `kf sp-resume <slug>` |
