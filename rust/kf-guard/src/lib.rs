@@ -1,6 +1,7 @@
 //! `kf guard`: porte de `kf_guard.py` (hook PreToolUse + `diff`). Bloqueia, com a razão, o que o agente não deve fazer sozinho.
 pub mod audit;
 pub mod ci;
+pub mod commands;
 pub mod gate;
 mod literals;
 pub mod mirror;
@@ -724,11 +725,16 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         .unwrap_or(&repo);
     let verdict = evaluate_in(tool, &input, &repo, cwd, &ci::checks_green);
     let hit = rules::evaluate(tool, &input);
+    let guarded = match input.get("command").and_then(Value::as_str) {
+        Some(command) if tool == "Bash" => commands::evaluate(command, cwd),
+        _ => Vec::new(),
+    };
     if mode == shadow::Mode::Shadow {
         let rule = verdict
             .as_ref()
             .map(|b| format!("existing-block:{}", b.code))
-            .or_else(|| hit.map(|h| h.rule));
+            .or_else(|| hit.map(|h| h.rule))
+            .or_else(|| guarded.first().map(|g| g.rule.to_string()));
         if let Some(rule) = rule {
             shadow::record(mode, tool, &rule, &input);
         }
@@ -739,6 +745,20 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         return (
             String::new(),
             format!("kf_guard: bloqueado — {}\n", b.reason),
+            2,
+        );
+    }
+    let (shadowed, blocking): (Vec<_>, Vec<_>) = guarded
+        .into_iter()
+        .partition(|g| commands::shadowed(g.rule));
+    for g in &shadowed {
+        shadow::record(shadow::Mode::Shadow, tool, g.rule, &input);
+    }
+    if let Some(g) = blocking.first() {
+        shadow::record(mode, tool, g.rule, &input);
+        return (
+            String::new(),
+            format!("kf_guard: bloqueado — {}\n", g.reason),
             2,
         );
     }
