@@ -21,7 +21,8 @@ case "$1 $2" in
   "pr list") [ -n "$state" ] && echo '[{"url":"https://github.com/o/demo/pull/7"}]' || echo '[]' ;;
   "pr create") case "$4" in origin/*) exit 1 ;; esac; echo OPEN > "$FAKE/pr"; echo https://github.com/o/demo/pull/7 ;;
   "pr merge") echo MERGED > "$FAKE/pr" ;;
-  "pr view") echo "{\"state\":\"$state\",\"mergedAt\":\"2026-12-22T10:00:00Z\",\"mergeable\":\"$mergeable\",\"mergeStateStatus\":\"CLEAN\",\"reviewDecision\":\"\",\"headRefName\":\"agent/demo-cycle\",\"statusCheckRollup\":$(cat "$FAKE/checks" 2>/dev/null || echo '[{"name":"t","status":"COMPLETED","conclusion":"SUCCESS"}]')}" ;;
+  "api "*) echo "HTTP 404" >&2; exit 1 ;;
+  "pr view") echo "{\"number\":7,\"headRefOid\":\"abcdef1\",\"baseRefName\":\"main\",\"changedFiles\":0,\"url\":\"https://github.com/o/demo/pull/7\",\"state\":\"$state\",\"mergedAt\":\"2026-12-22T10:00:00Z\",\"mergeable\":\"$mergeable\",\"mergeStateStatus\":\"CLEAN\",\"reviewDecision\":\"\",\"headRefName\":\"agent/demo-cycle\",\"statusCheckRollup\":$(cat "$FAKE/checks" 2>/dev/null || echo '[{"name":"t","status":"COMPLETED","conclusion":"SUCCESS"}]')}" ;;
 esac
 "#;
 

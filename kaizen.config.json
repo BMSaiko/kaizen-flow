@@ -11,6 +11,7 @@
     "maxPanesPorTab": 2,
     "workspacePorProjeto": true
   },
+  "riskPaths": ["rust/kf-guard/**", "rust/kf-orq/src/pr_close.rs", "kaizen.config.json"],
   "protectedFiles": [
     "MEMORY.md",
     "AGENTS.md",

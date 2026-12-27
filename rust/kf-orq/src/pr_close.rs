@@ -19,6 +19,7 @@ pub(crate) struct Efeitos<'a> {
     pub gates: &'a mut dyn FnMut(&str) -> Option<String>,
     pub bloquear: &'a mut dyn FnMut(&str, &str),
     pub merge: &'a mut dyn FnMut(&str, &str, &str) -> (i32, String),
+    pub risk: &'a mut dyn FnMut(&str, &str) -> Option<String>,
 }
 
 fn s<'v>(v: &'v Value, k: &str) -> &'v str {
@@ -190,6 +191,10 @@ pub(crate) fn fechar(
             bloq(ef, m);
             return (11, format!("{m}; sem merge"));
         }
+    }
+    if let Some(m) = (ef.risk)(pr, repo) {
+        bloq(ef, &format!("{m}; PR {pr}"));
+        return (11, format!("{m}; sem merge"));
     }
     let est = s(&d, "merge_estrategia").to_string();
     let (mrc, out) = (ef.merge)(pr, &est, repo);
@@ -417,6 +422,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         gates: &mut gates,
         bloquear: &mut bloq,
         merge: &mut merge,
+        risk: &mut |pr, repo| {
+            let gh = kf_guard::risk::gh_in(repo);
+            match kf_guard::risk::assess(&gh, Some(pr), None) {
+                Ok(found) => found.map(|f| f.message()),
+                Err(e) => Some(format!("cannot check risk paths: {e}")),
+            }
+        },
     };
     let (rc, msg) = fechar(&r, &repo, &cfg, &o, &mut ef);
     println!("PR {r}: {msg}");
@@ -511,6 +523,8 @@ mod tests {
             )
         };
         let g = gate.map(String::from);
+        let listed = c.get("riskStub").and_then(Value::as_str).map(String::from);
+        let mut risk = |_: &str, _: &str| listed.clone();
         let mut gates = |_: &str| g.clone();
         let mut bloq =
             |s: &str, m: &str| bloqueios.borrow_mut().push((s.to_string(), m.to_string()));
@@ -531,6 +545,7 @@ mod tests {
             gates: &mut gates,
             bloquear: &mut bloq,
             merge: &mut merge,
+            risk: &mut risk,
         };
         let (rc, msg) = fechar("7", d.to_str().unwrap(), &c, &o, &mut ef);
         Saida {
@@ -707,6 +722,16 @@ mod tests {
             "{}",
             s.msg
         );
+    }
+
+    #[test]
+    fn risk_paths_stop_the_automatic_merge() {
+        let mut cfg = dev(json!({"pr_merge": "auto-se-verde"}));
+        cfg["riskStub"] = json!("PR #7 touches risk paths (guard/a.rs)");
+        let s = corre(cfg, pr(vec![ok()]), opts(), None, 0);
+        assert_eq!(s.rc, 11, "{}", s.msg);
+        assert!(s.msg.contains("guard/a.rs"), "{}", s.msg);
+        assert!(s.merges.is_empty());
     }
 
     #[test]
