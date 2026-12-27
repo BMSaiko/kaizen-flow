@@ -55,6 +55,26 @@ fn patterns() -> Vec<(&'static str, Regex)> {
     .collect()
 }
 
+fn is_ssh_remote(line: &str, m: regex::Match) -> bool {
+    if !m.as_str().starts_with("git@") {
+        return false;
+    }
+    let scp_path = line[m.end()..]
+        .strip_prefix(':')
+        .filter(|rest| !rest.starts_with(char::is_whitespace))
+        .and_then(|rest| rest.split_whitespace().next())
+        .is_some_and(|path| path.contains('/') || path.contains(".git"));
+    scp_path || line[..m.start()].ends_with("ssh://")
+}
+
+fn matches(name: &str, re: &Regex, line: &str) -> bool {
+    if name == "email" {
+        re.find_iter(line).any(|m| !is_ssh_remote(line, m))
+    } else {
+        re.is_match(line)
+    }
+}
+
 fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     let mut entries: Vec<_> = rd.flatten().collect();
@@ -92,7 +112,7 @@ fn scan(root: &Path, p: &Path, pats: &[(&'static str, Regex)], toml_table: &Rege
     for (i, line) in text.lines().enumerate() {
         let table = !md && toml_table.is_match(line);
         for (n, re) in pats {
-            if !(table && *n == "wikilink") && re.is_match(line) {
+            if !(table && *n == "wikilink") && matches(n, re, line) {
                 hits.push(Hit {
                     file: rel.clone(),
                     line: i + 1,
@@ -181,6 +201,25 @@ mod tests {
                 "b.md:6:private-key",
             ]
         );
+    }
+
+    #[test]
+    fn ssh_remotes_are_not_emails() {
+        let d = dir_with(&[(
+            "a.md",
+            "git clone git@github.com:org/repo.git\nssh://git@github.com/org/repo\n`git@host.org:repo.git`\n",
+        )]);
+        assert!(names(&d).is_empty());
+    }
+
+    #[test]
+    fn real_emails_next_to_ssh_remotes_are_still_hits() {
+        let d = dir_with(&[(
+            "a.md",
+            "git@github.com:org/repo.git me@example.com\ngit@example.com\nmail git@example.com: a/b\nme@example.com:org/repo\nssh://me@example.com/repo\n",
+        )]);
+        let expected: Vec<String> = (1..=5).map(|i| format!("a.md:{i}:email")).collect();
+        assert_eq!(names(&d), expected);
     }
 
     #[test]
