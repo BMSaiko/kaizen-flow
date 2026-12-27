@@ -11,17 +11,6 @@ const SLUG: &str = "demo-cycle-2026-12-22";
 const URL: &str = "https://github.com/o/demo/pull/7";
 const MAX_TURNS: usize = 60;
 
-const CLAUDE: &str = r#"#!/bin/sh
-cat > /dev/null
-if [ -f "$FAKE/reviewed" ]; then
-  echo 'VEREDICTO: 0 bloqueantes, 0 menores'
-else
-  touch "$FAKE/reviewed"
-  echo '[bloqueante] a.txt:1 broken | verificar: read'
-  echo 'VEREDICTO: 1 bloqueantes, 0 menores'
-fi
-"#;
-
 const GH: &str = r#"#!/bin/sh
 state=$(cat "$FAKE/pr" 2>/dev/null)
 mergeable=MERGEABLE
@@ -81,7 +70,6 @@ impl World {
             &root.join("home/.gitconfig"),
             "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n",
         );
-        program(&root.join("bin/claude"), CLAUDE);
         program(&root.join("bin/gh"), GH);
         std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_kf"), root.join("bin/kf")).unwrap();
         write(&root.join(format!("sps/demo/TODO/{SLUG}.md")), SP);
@@ -235,17 +223,7 @@ impl World {
                 write(&wt.join("a.txt"), "changed\n");
             }
             let o = self.shell(cmd);
-            if cmd.contains("auditar ciclo") && wt.is_dir() && o.status.code() == Some(1) {
-                write(&wt.join("a.txt"), "fixed\n");
-                self.ok(&format!("git -C {} commit -q -am fix", wt.display()));
-            }
-            let judged = cmd.contains("auditar ciclo") && o.status.code() == Some(1);
-            assert!(
-                o.status.success() || judged,
-                "{cmd}: {}\n{:#?}",
-                text(&o),
-                self.log
-            );
+            assert!(o.status.success(), "{cmd}: {}\n{:#?}", text(&o), self.log);
         }
         panic!("no end after {MAX_TURNS} turns: {:#?}", self.log);
     }
@@ -260,7 +238,6 @@ impl World {
             "{:#?}",
             self.log
         );
-        assert_eq!(self.ran("sp-revisor"), 2, "{:#?}", self.log);
     }
 }
 
@@ -285,7 +262,7 @@ fn an_sp_with_a_repo_goes_from_todo_to_merged_by_running_only_what_kf_next_says(
     ] {
         assert!(w.ran(part) > 0, "{part}: {:#?}", w.log);
     }
-    assert_eq!(w.ran("gate --full"), 2, "{:#?}", w.log);
+    assert_eq!(w.ran("gate --full"), 1, "{:#?}", w.log);
 }
 
 #[test]

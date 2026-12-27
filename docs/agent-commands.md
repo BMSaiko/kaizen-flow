@@ -40,7 +40,7 @@ Five phases. Only doing, verifying and shipping are required (`kf fase-check`); 
 | `entender` | no | `/dr`, `/grill-me` | what, why and risks are agreed (an 8-section story already has this) |
 | `plano` | no | `/dp` | a plan with TDD-shaped steps and its cuts |
 | `fazer` | yes | `/da` | the tests of each step pass, with proof saved in `proofs/` |
-| `verificar` | yes | `kf sp-gates`, `/verify`, `/dogfood`, `/auditar`, `kf sp-revisor` | gates exit 0, no failure caused by the change and the review approves (`"review": false` in `kaizen.config.json` drops the review) |
+| `verificar` | yes | `kf sp-gates`, `/verify`, `/dogfood`, `/auditar` | gates exit 0 and no failure caused by the change |
 | `ship` | yes | docs, `/kf-ship`, `/report`, `/reflect`, `/commit` | docs updated or `Docs: skip — <reason>`, CI green, `kf sp-fechar` |
 
 A Super Prompt given as input usually skips `entender`. Say "skip <phase>" or "go to DA" to jump. If you say the work is wrong or broken, michi restarts at an earlier phase (default: `entender`).

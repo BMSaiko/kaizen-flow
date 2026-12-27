@@ -311,8 +311,7 @@ pub(crate) fn begin_com(
     commit_dir: Option<&Path>,
 ) -> Result<(), String> {
     let phase = crate::phases::normalise_phase(phase);
-    let review = crate::phases::review_required(sp, slug, root);
-    if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, review, &phase) {
+    if let Some(msg) = crate::phases::order_error(root, commit_dir, slug, &phase) {
         return Err(msg);
     }
     if crate::phases::canonical_of(&phase) == Some("fazer") {

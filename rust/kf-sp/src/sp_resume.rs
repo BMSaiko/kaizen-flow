@@ -1,8 +1,6 @@
 use crate::kf_errors;
 use crate::panel_state as pe;
-use crate::phases::{
-    canonical_of, missing_in, review_required, satisfied_for, CANONICAL, REQUIRED,
-};
+use crate::phases::{canonical_of, missing_in, satisfied_for, CANONICAL, REQUIRED};
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::sp_journal::{self, absolute, Event};
 use jiff::civil::DateTime;
@@ -113,7 +111,7 @@ pub(crate) struct Point {
     pub phase: String,
 }
 
-fn phase_of(open: &[OpenStep], all: &[Event], review: bool) -> String {
+fn phase_of(open: &[OpenStep], all: &[Event]) -> String {
     if let Some(first) = open.first() {
         return first.phase.clone();
     }
@@ -126,10 +124,10 @@ fn phase_of(open: &[OpenStep], all: &[Event], review: bool) -> String {
     let Some((idx, _)) = rank(&last.phase) else {
         return last.phase.clone();
     };
-    if !satisfied_for(all, review).contains(CANONICAL[idx]) {
+    if !satisfied_for(all).contains(CANONICAL[idx]) {
         return CANONICAL[idx].to_string();
     }
-    missing_in(all, review)
+    missing_in(all)
         .into_iter()
         .find(|p| rank(p).is_some_and(|r| r.0 > idx))
         .unwrap_or("concluido")
@@ -157,7 +155,7 @@ pub(crate) fn resume_point(root: &Path, slug: &str) -> Point {
     Point {
         slug: slug.to_string(),
         last_end: last.map(|e| (e.phase.clone(), e.step.clone())),
-        phase: phase_of(&open, &all, review_required(None, slug, root)),
+        phase: phase_of(&open, &all),
         open,
         action,
     }
@@ -820,29 +818,6 @@ mod tests {
         );
         assert_eq!(rc, 0, "{text}");
         assert!(text.contains("em fazer"), "{text}");
-    }
-
-    #[test]
-    fn verifying_without_a_review_resumes_in_the_same_phase() {
-        let d = tmp("noreview");
-        steps(
-            &d,
-            SLUG,
-            &[
-                ("verificar", "gates", "inicio"),
-                ("verificar", "gates", "fim"),
-            ],
-        );
-        assert_eq!(resume_point(&d, SLUG).phase, "verificar");
-        steps(
-            &d,
-            SLUG,
-            &[
-                ("verificar", "review", "inicio"),
-                ("verificar", "review", "fim"),
-            ],
-        );
-        assert_eq!(resume_point(&d, SLUG).phase, "ship");
     }
 
     #[test]

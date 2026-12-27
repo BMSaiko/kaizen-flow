@@ -79,7 +79,7 @@ fn missing_phases_block_close() {
         "dr", "grill", "dp", "da", "gates", "auditar", "review", "pr", "report", "reflect",
         "commit",
     ] {
-        if f != "review" {
+        if f != "gates" {
             kf_sp::sp_journal::skip(&d, "a", f, f, "teste").unwrap();
         }
     }
@@ -937,11 +937,10 @@ fn close_stages_only_files_of_the_sp() {
 }
 
 #[test]
-fn review_off_closes_with_work_gates_and_pr_journaled() {
+fn an_sp_without_a_review_closes_with_work_gates_and_pr_journaled() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("small-tier");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
-    std::fs::write(d.join("kaizen.config.json"), r#"{"review": false}"#).unwrap();
     for f in ["da", "gates", "pr"] {
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
     }

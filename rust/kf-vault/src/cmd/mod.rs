@@ -34,7 +34,6 @@ pub mod sp_author;
 pub mod sp_close_guard;
 pub mod sp_handoff;
 pub mod sp_loop;
-pub mod sp_revisor;
 pub mod state_migrate;
 pub mod term;
 pub mod wt_curator;
@@ -72,7 +71,6 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "sp-handoff" => sp_handoff::run(args),
         "sp-loop" => sp_loop::run(args),
         "sp-autor" => sp_author::run(args),
-        "sp-revisor" => sp_revisor::run(args),
         "term" => term::run(args),
         "wt-curator" => wt_curator::run(args),
         _ => NAO_PORTADO,

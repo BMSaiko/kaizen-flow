@@ -118,7 +118,6 @@ pub const COMMANDS: &[&str] = &[
     "links-check",
     "loop-state",
     "term",
-    "sp-revisor",
     "wt-curator",
     "health",
     "notes-hook",
