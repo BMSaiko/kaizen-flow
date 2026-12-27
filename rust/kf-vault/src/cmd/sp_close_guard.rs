@@ -48,7 +48,11 @@ pub(crate) fn decide(command: &str) -> Option<String> {
     }
     let invocations: Vec<Vec<String>> = close_invocations(command)
         .into_iter()
-        .filter(|args| !args.iter().any(|a| a == "-h" || a == "--help"))
+        .filter(|args| {
+            !args
+                .iter()
+                .any(|a| matches!(a.as_str(), "-h" | "--help" | "--check"))
+        })
         .collect();
     let missing: Vec<String> = invocations
         .iter()
@@ -129,6 +133,7 @@ mod tests {
         assert_eq!(decide("kf sp-list"), None);
         assert_eq!(decide("echo sp-fechar"), None);
         assert_eq!(decide("kf sp-fechar --help"), None);
+        assert_eq!(decide("kf sp-fechar no-such-slug-zzz --check"), None);
     }
 
     #[test]

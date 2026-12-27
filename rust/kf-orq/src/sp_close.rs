@@ -5,13 +5,13 @@ use kf_sp::sp_gates::{
     gate_problems, parse_run_gates, run_gates as run_sp_gates, succeeded, summary, RunGate,
 };
 use kf_sp::sp_list::Sp;
-use kf_sp::sp_proofs::{requires_package, validate, write_package, GateRes};
+use kf_sp::sp_proofs::{preview_package, requires_package, validate, write_package, GateRes};
 use kf_sp::sp_report::{repo_root, sp_root_of};
 use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases MOTIVO] [--auto-evidencia] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [slug]\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
+pub const USAGE: &str = "usage: kf sp-fechar [-h] [--slug SLUG_OPT] [--project PROJECT] [--next] [--msg MSG] [--sem-budget] [--sem-testes] [--sem-commit] [--sem-fases MOTIVO] [--auto-evidencia] [--sem-reflect] [--sem-prova MOTIVO] [--commit-dir DIR] [--root ROOT] [--check] [slug]\n--check: corre todas as verificações do fecho sem escrever no SP e termina em READY (rc 0) ou BLOCKED (rc 1)\nnota: --root não afeta a resolução de SPs (sempre a pasta central, KF_SP_ROOT); só afeta os caminhos de estado e o commit_dir.\n";
 const SECRETS: [&str; 10] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets", ".secret",
 ];
@@ -520,17 +520,16 @@ fn read_sp(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("falha ao ler SP {}: {e}", path.display()))
 }
 
-fn verify(
-    sp: &Sp,
-    slug: &str,
-    tests: bool,
-    waiver: Option<&str>,
-    dir: &Path,
-) -> Result<Vec<String>, (i32, Vec<String>)> {
-    let text = read_sp(&sp.path).map_err(|e| (2, vec![e]))?;
-    let declared = front_value(&text, "repo");
+struct GateRun {
+    lines: Vec<String>,
+    results: Vec<GateRes>,
+    blocker: Option<(i32, String)>,
+}
+
+fn gate_phase(sp: &Sp, slug: &str, text: &str, tests: bool, dir: &Path, record: bool) -> GateRun {
+    let declared = front_value(text, "repo");
     let repo = gates_repo(&sp.project, &declared);
-    let mut gates = in_repo(parse_run_gates(&text), repo.as_deref());
+    let mut gates = in_repo(parse_run_gates(text), repo.as_deref());
     if gates.is_empty() {
         if let Some(r) = repo.as_deref() {
             gates = kf_sp::sp_gates::detect_gates(r)
@@ -544,7 +543,7 @@ fn verify(
     let commands: Vec<String> = gates.iter().map(|g| g.cmd.clone()).collect();
     let proven = repo
         .as_deref()
-        .zip(pr_url(&text))
+        .zip(pr_url(text))
         .filter(|(r, url)| crate::ci_proof::proven_by_merged_pr(r, slug, url, &commands))
         .map(|(_, url)| url);
     if let Some(url) = &proven {
@@ -563,8 +562,11 @@ fn verify(
         let bad = gate_problems(&gates);
         if !bad.is_empty() {
             lines.push(bad.join("\n"));
-            lines.push(format!("{slug}: gate vermelho, SP continua em Doing"));
-            return Err((2, lines));
+            return GateRun {
+                lines,
+                results,
+                blocker: Some((2, format!("{slug}: gate vermelho, SP continua em Doing"))),
+            };
         }
         let reusable: Vec<RunGate> = gates
             .iter()
@@ -578,12 +580,17 @@ fn verify(
         let out = step("gates", || run_sp_gates(&reusable, Some(&cache)));
         lines.push(summary(&out));
         let green = succeeded(&out, &gates);
-        if let Err(e) = kf_sp::sp_gates::record_gate_run(&sp.path, green) {
-            lines.push(format!("gate run not recorded: {e}"));
+        if record {
+            if let Err(e) = kf_sp::sp_gates::record_gate_run(&sp.path, green) {
+                lines.push(format!("gate run not recorded: {e}"));
+            }
         }
         if !green {
-            lines.push(format!("{slug}: gate vermelho, SP continua em Doing"));
-            return Err((1, lines));
+            return GateRun {
+                lines,
+                results,
+                blocker: Some((1, format!("{slug}: gate vermelho, SP continua em Doing"))),
+            };
         }
         results = out
             .iter()
@@ -598,9 +605,39 @@ fn verify(
         let (rc, t) = step("test-fast", || run_fast(dir));
         lines.push(t);
         if rc != 0 {
-            lines.push(format!("{slug}: test-fast vermelho, SP continua em Doing"));
-            return Err((1, lines));
+            return GateRun {
+                lines,
+                results,
+                blocker: Some((
+                    1,
+                    format!("{slug}: test-fast vermelho, SP continua em Doing"),
+                )),
+            };
         }
+    }
+    GateRun {
+        lines,
+        results,
+        blocker: None,
+    }
+}
+
+fn verify(
+    sp: &Sp,
+    slug: &str,
+    tests: bool,
+    waiver: Option<&str>,
+    dir: &Path,
+) -> Result<Vec<String>, (i32, Vec<String>)> {
+    let text = read_sp(&sp.path).map_err(|e| (2, vec![e]))?;
+    let GateRun {
+        mut lines,
+        results,
+        blocker,
+    } = gate_phase(sp, slug, &text, tests, dir, true);
+    if let Some((rc, message)) = blocker {
+        lines.push(message);
+        return Err((rc, lines));
     }
     let docs = falta_docs(&text);
     if !docs.is_empty() {
@@ -754,14 +791,11 @@ pub fn gh_pr_checks(url: &str) -> Result<(), String> {
     }
 }
 
-pub fn auto_evidence(
-    root: &Path,
-    slug: &str,
+pub fn proven_pr(
     text: &str,
-    missing: &[String],
     view: impl Fn(&str) -> Result<String, String>,
     checks: impl Fn(&str) -> Result<(), String>,
-) -> Result<Vec<String>, String> {
+) -> Result<String, String> {
     if front_value(text, "modo") == "manual" {
         return Err("--auto-evidencia não vale para SPs com modo: manual".to_string());
     }
@@ -779,6 +813,18 @@ pub fn auto_evidence(
         return Err(format!("sem prova de fecho: PR {url} não está fundido"));
     }
     checks(&url)?;
+    Ok(url)
+}
+
+pub fn auto_evidence(
+    root: &Path,
+    slug: &str,
+    text: &str,
+    missing: &[String],
+    view: impl Fn(&str) -> Result<String, String>,
+    checks: impl Fn(&str) -> Result<(), String>,
+) -> Result<Vec<String>, String> {
+    let url = proven_pr(text, view, checks)?;
     let mut lines = Vec::new();
     for phase in missing {
         kf_sp::sp_journal::evidence(root, slug, phase, "gh pr checks", 0, &url)?;
@@ -1015,7 +1061,84 @@ fn default_subject(slug: &str) -> String {
     format!("{prefix}{short}")
 }
 
-type Parsed = (PathBuf, String, Opts);
+pub fn readiness(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), String> {
+    let sp = find_sp(slug, o.project.as_deref())?;
+    if sp.status == "Done" {
+        return Ok((
+            0,
+            vec![
+                format!("{slug}: SP já está Done; nada a fechar"),
+                "READY".to_string(),
+            ],
+        ));
+    }
+    let slug = sp.slug.clone();
+    let text = read_sp(&sp.path)?;
+    let mut blockers = Vec::new();
+    if sp.status != "Doing" {
+        blockers.push(format!("SP está em {}, não em Doing", sp.status));
+    }
+    if o.sem_fases.is_none() {
+        let missing = missing_phases(&sp, root, &o.commit_dir, &slug)?;
+        if !missing.is_empty() && o.auto_evidencia {
+            blockers.extend(proven_pr(&text, gh_pr_json, gh_pr_checks).err());
+        } else if !missing.is_empty() {
+            blockers.push(format!("faltam fases: {}", missing.join(", ")));
+        }
+    }
+    blockers.extend(faltas_texto(&text, o.waiver.is_some()));
+    if !o.sem_reflect {
+        blockers.extend(
+            reflect_pendentes(&text)
+                .into_iter()
+                .map(|l| format!("Reflect por resolver: {l}")),
+        );
+    }
+    if o.waiver.is_none() {
+        blockers.extend(kf_guard::mutate::weak_marker(&slug));
+    }
+    blockers.extend(ship_blocker(&text, &sp.project, gh_pr_json));
+    let GateRun {
+        mut lines,
+        results,
+        blocker,
+    } = gate_phase(&sp, &slug, &text, o.tests, &o.commit_dir, false);
+    let gates_green = blocker.is_none();
+    blockers.extend(blocker.map(|(_, message)| message));
+    if gates_green && o.waiver.is_none() && requires_package(&sp) {
+        match step("pacote de provas", || {
+            preview_package(&sp, Some(&o.commit_dir), &results)
+        }) {
+            Ok(problems) => blockers.extend(problems.into_iter().map(|p| format!("PACOTE: {p}"))),
+            Err(e) => blockers.push(format!("PACOTE: {e}")),
+        }
+    }
+    if o.commit {
+        let block = out_of_sync(&o.commit_dir, sp.project == KF_PROJECT);
+        if !block.is_empty() {
+            blockers.push(block);
+        }
+    }
+    if o.budget {
+        let (rc, report) = step("context-budget", run_budget);
+        if rc != 0 {
+            blockers.push(format!("orçamento de contexto excedido\n{report}"));
+        }
+    }
+    if o.next && in_queue_at(&slug, &home()) {
+        blockers.push("sessão da fila, --next não se aplica".to_string());
+    }
+    if blockers.is_empty() {
+        lines.push("READY".to_string());
+        return Ok((0, lines));
+    }
+    lines.push("BLOQUEIOS:".to_string());
+    lines.extend(blockers.iter().map(|b| format!("- {b}")));
+    lines.push(format!("BLOCKED: {}", blockers.len()));
+    Ok((1, lines))
+}
+
+type Parsed = (PathBuf, String, Opts, bool);
 
 fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
     let flag = |n: &'static str| Opt {
@@ -1042,6 +1165,7 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         flag("sem-reflect"),
         val("commit-dir"),
         val("root"),
+        flag("check"),
     ];
     let a = match parse_args(args, &opts, &["slug"], 0, 1) {
         Ok(a) => a,
@@ -1096,11 +1220,11 @@ fn parse(args: &[String]) -> Result<Parsed, (String, String, i32)> {
         waiver: a.get("sem-prova").map(str::to_string),
         commit_dir: PathBuf::from(a.get("commit-dir").unwrap_or(".")),
     };
-    Ok((root, slug, o))
+    Ok((root, slug, o, a.flag("check")))
 }
 
 pub fn check(args: &[String]) -> Result<Vec<String>, String> {
-    let (root, slug, o) = parse(args).map_err(|(_, e, _)| e)?;
+    let (root, slug, o, _) = parse(args).map_err(|(_, e, _)| e)?;
     preflight(
         &root,
         &slug,
@@ -1112,11 +1236,16 @@ pub fn check(args: &[String]) -> Result<Vec<String>, String> {
 }
 
 pub fn run(args: &[String]) -> (String, String, i32) {
-    let (root, slug, o) = match parse(args) {
+    let (root, slug, o, dry) = match parse(args) {
         Ok(p) => p,
         Err(e) => return e,
     };
-    match close(&root, &slug, &o) {
+    let outcome = if dry {
+        readiness(&root, &slug, &o)
+    } else {
+        close(&root, &slug, &o)
+    };
+    match outcome {
         Ok((rc, lines)) => (format!("{}\n", lines.join("\n")), String::new(), rc),
         Err(e) => (String::new(), format!("erro: {e}\n"), 2),
     }

@@ -1,6 +1,7 @@
 use kf_orq::sp_close::{
     avisos, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo, in_queue_at,
-    next_step, out_of_sync, reflect_pendentes, register_waiver, split_owned, worktree_hint, Opts,
+    next_step, out_of_sync, readiness, reflect_pendentes, register_waiver, split_owned,
+    worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -1055,4 +1056,59 @@ fn green_gate_is_reused_only_while_the_tree_is_identical() {
     );
     close_again(&d);
     assert_eq!(count(), 4);
+}
+
+#[test]
+fn check_lists_every_blocker_and_writes_nothing() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("check-blocked");
+    let p = make_sp(&d, "Doing", "a", "false", "", "## Report\n");
+    let before = std::fs::read_to_string(&p).unwrap();
+    let mut o = opts(&d, None);
+    o.sem_fases = None;
+    let (rc, lines) = readiness(&d, "a", &o).unwrap();
+    let out = joined(&lines);
+    assert_eq!(rc, 1, "{out}");
+    for wanted in [
+        "faltam fases",
+        "fase Docs",
+        "Prova de done",
+        "Reflect",
+        "gate vermelho",
+    ] {
+        assert!(out.contains(wanted), "missing {wanted}: {out}");
+    }
+    assert!(lines.last().unwrap().starts_with("BLOCKED: "), "{out}");
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), before);
+}
+
+#[test]
+fn check_reports_ready_and_leaves_sp_in_doing() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("check-ready");
+    let p = make_sp(&d, "Doing", "a", "true", "", PROOF);
+    let before = std::fs::read_to_string(&p).unwrap();
+    let (rc, lines) = readiness(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 0, "{}", joined(&lines));
+    assert_eq!(lines.last().unwrap(), "READY");
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), before);
+    assert!(!d.join("central/demo/proofs").exists());
+}
+
+#[test]
+fn check_validates_the_proof_package_without_writing_it() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("check-package");
+    make_sp(
+        &d,
+        "Doing",
+        "a",
+        "true",
+        "date: 2099-01-01\nui: sim\n",
+        PROOF,
+    );
+    let (rc, lines) = readiness(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 1, "{}", joined(&lines));
+    assert!(joined(&lines).contains("PACOTE: SP com ui: sim"));
+    assert!(!d.join("central/demo/proofs").exists());
 }
