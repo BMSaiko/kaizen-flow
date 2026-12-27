@@ -65,6 +65,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf sp-revisor --inline`, `--esperar` and `--backend`: there is no reviewer pane any more. `--achados` is now required.
 
 ### Fixed
+- `kf privacy-audit` no longer reports SSH remotes (`git@host:org/repo`, `ssh://git@host/...`) as emails.
 - `kf self-update` rejects an empty or flag-like `--repo` value with the usage line.
 - Claim locks are written before they appear, so two sessions can no longer take over the same stale lock.
 - `kf self-update --repo` accepts a relative path; it used to look for `rust/rust/kf`.
