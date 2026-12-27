@@ -96,3 +96,18 @@ fn gate_without_core_skills_skips_the_mirror_check() {
     let (out, err, rc) = run_gate(&work);
     assert_eq!(rc, 0, "{out} {err}");
 }
+
+#[test]
+fn mirror_command_writes_the_rendered_copy() {
+    let work = setup("write", "hi {{userName}}\n", Some("stale\n"));
+    let args: Vec<String> = ["mirror", "--repo", work.to_str().unwrap()]
+        .map(String::from)
+        .to_vec();
+    let (out, err, rc) = kf_guard::run(&args, &[]);
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.contains(".claude/skills/x/SKILL.md"), "{out}");
+    let mirror = std::fs::read_to_string(work.join(".claude/skills/x/SKILL.md")).unwrap();
+    assert_eq!(mirror, "hi Ana\n");
+    let (out, _, rc) = kf_guard::run(&args, &[]);
+    assert_eq!((out.as_str(), rc), ("", 0));
+}

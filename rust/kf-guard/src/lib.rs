@@ -685,6 +685,21 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
     if args.first().map(String::as_str) == Some("audit") {
         return audit::run(&args[1..]);
     }
+    if args.first().map(String::as_str) == Some("mirror") {
+        let repo = args
+            .iter()
+            .position(|a| a == "--repo")
+            .and_then(|i| args.get(i + 1))
+            .map_or(".", String::as_str);
+        return match mirror::skills_mirror_apply(Path::new(repo)) {
+            Ok(written) => (
+                written.iter().map(|f| format!("{f}\n")).collect(),
+                String::new(),
+                0,
+            ),
+            Err(e) => (String::new(), format!("guard mirror: {e}\n"), 1),
+        };
+    }
     if args.first().map(String::as_str) == Some("check") {
         return repo_guard::run(&args[1..], stdin);
     }
