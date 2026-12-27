@@ -12,6 +12,12 @@
 - Gates green before commit (see `docs/development.md`).
 - Never read or commit secrets: `.env*`, keys, tokens.
 
+## Before the full gate
+- Run fmt and clippy (see Commands) and fix everything first.
+- Skill changed: sync its mirror and check that no placeholder such as `{{userName}}` leaked into it.
+- Test fixtures hold nothing the privacy audit reads as an email, SSH URLs included.
+- Tests depend on no local machine file or shared environment variable.
+
 ## Commands
 - Gates: `cargo fmt --manifest-path rust/Cargo.toml -- --check`, `cargo test --manifest-path rust/Cargo.toml`, `cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings`.
 - Docs standard: `kf docs-check`.
