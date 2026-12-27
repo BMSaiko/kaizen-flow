@@ -11,6 +11,7 @@ pub use file::{
     MAX_AGE_DAYS,
 };
 pub(crate) use file::{mark_launched, meta, stamp, write, write_guarded, Guard};
+pub(crate) use launch::clear_command;
 pub use launch::{dry_run, launch, Spawn, PI_ROLE};
 
 use regex::Regex;
