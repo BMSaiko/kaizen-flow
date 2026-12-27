@@ -93,7 +93,7 @@ fn checks_run_for_the_pr_and_repo_of_the_command() {
     std::fs::write(
         &gh,
         format!(
-            "#!/bin/sh\necho \"$PWD $*\" >> '{}'\ncase \"$*\" in *' 5 '*) echo '[{{\"state\":\"SUCCESS\"}},{{\"state\":\"NEUTRAL\"}}]';; *) echo '[{{\"state\":\"IN_PROGRESS\"}}]';; esac\n",
+            "#!/bin/sh\ncase \"$1 $2\" in 'pr view') echo '{{\"number\":5,\"headRefOid\":\"abc\",\"baseRefName\":\"main\",\"changedFiles\":0,\"url\":\"https://github.com/o/r/pull/5\"}}'; exit 0;; 'api '*) echo 'HTTP 404' >&2; exit 1;; esac\necho \"$PWD $*\" >> '{}'\ncase \"$*\" in *' 5 '*) echo '[{{\"state\":\"SUCCESS\"}},{{\"state\":\"NEUTRAL\"}}]';; *) echo '[{{\"state\":\"IN_PROGRESS\"}}]';; esac\n",
             calls.display()
         ),
     )

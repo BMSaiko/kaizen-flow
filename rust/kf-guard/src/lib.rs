@@ -9,6 +9,7 @@ pub mod mutate;
 pub mod push_guard;
 pub mod repo_guard;
 pub mod rewrite;
+pub mod risk;
 pub mod rules;
 pub mod shadow;
 use ci::CiTarget;
@@ -630,6 +631,25 @@ pub fn evaluate_in(
     None
 }
 
+fn risk_block(targets: &[CiTarget], cwd: &str, transcript: Option<&str>) -> Option<Block> {
+    targets.iter().find_map(|target| {
+        let dir = target.dir.as_deref().unwrap_or(cwd);
+        let gh = risk::gh_in(dir);
+        match risk::assess(&gh, target.selector.as_deref(), target.repo.as_deref()) {
+            Ok(None) => None,
+            Ok(Some(found)) => {
+                let history = transcript.and_then(|p| std::fs::read_to_string(p).ok());
+                if history.is_some_and(|h| risk::approved(&h, &found)) {
+                    None
+                } else {
+                    block("risk-paths", found.message())
+                }
+            }
+            Err(e) => block("risk-paths", format!("cannot check risk paths: {e}")),
+        }
+    })
+}
+
 fn alterados_protegidos(repo: &str, base: &str) -> Vec<String> {
     let nomes = |args: Vec<String>| {
         Command::new("git")
@@ -738,7 +758,15 @@ pub fn run(args: &[String], stdin: &[u8]) -> (String, String, i32) {
         .and_then(Value::as_str)
         .filter(|c| !c.is_empty())
         .unwrap_or(&repo);
-    let verdict = evaluate_in(tool, &input, &repo, cwd, &ci::checks_green);
+    let targets = std::cell::RefCell::new(Vec::new());
+    let verdict = evaluate_in(tool, &input, &repo, cwd, &|target| {
+        targets.borrow_mut().push(target.clone());
+        ci::checks_green(target)
+    })
+    .or_else(|| {
+        let transcript = data.get("transcript_path").and_then(Value::as_str);
+        risk_block(&targets.borrow(), cwd, transcript)
+    });
     let hit = rules::evaluate(tool, &input);
     let guarded = match input.get("command").and_then(Value::as_str) {
         Some(command) if tool == "Bash" => commands::evaluate(command, cwd),

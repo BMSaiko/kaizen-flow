@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ### Added
 
+- `riskPaths`: a PR that changes a listed path is merged only after the user approves it in the session; `kf pr-fechar` and `gh pr merge` are both covered.
 - Closing a `kaizen-flow` story with `kf sp-fechar` updates the main checkout and installs the new `kf`.
 
 ### Fixed
