@@ -527,8 +527,7 @@ struct GateRun {
 }
 
 fn gate_phase(sp: &Sp, slug: &str, text: &str, tests: bool, dir: &Path, record: bool) -> GateRun {
-    let declared = front_value(text, "repo");
-    let repo = gates_repo(&sp.project, &declared);
+    let repo = kf_wt::gates_repo::gates_repo_for_sp(&sp.path);
     let mut gates = in_repo(parse_run_gates(text), repo.as_deref());
     if gates.is_empty() {
         if let Some(r) = repo.as_deref() {
@@ -541,7 +540,7 @@ fn gate_phase(sp: &Sp, slug: &str, text: &str, tests: bool, dir: &Path, record: 
     let mut lines: Vec<String> = Vec::new();
     let mut results = Vec::new();
     let commands: Vec<String> = gates.iter().map(|g| g.cmd.clone()).collect();
-    let proven = repo
+    let proven = kf_wt::gates_repo::repo_of_sp(&sp.path)
         .as_deref()
         .zip(pr_url(text))
         .filter(|(r, url)| crate::ci_proof::proven_by_merged_pr(r, slug, url, &commands))
