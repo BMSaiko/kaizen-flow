@@ -28,6 +28,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 - `kf wt-curator` and `kf health` are faster: they look for the SP of a worktree only in tracked files, after the dirty check has already ruled out untracked ones.
 - `kf bottlenecks` keeps a per-session cache in `~/.cache/kf` and reparses only new or changed transcripts; a new `kf` binary starts from an empty cache.
 - The `dp` skill plans call-site migrations in small phases that each end green and committed, and searches usages before removing an unlisted helper.
+- The `da` skill splits the remaining work into green waves when resuming or starting a large phase: each ends with checks passing and a commit (push when the story allows), and handoffs happen only between waves.
 - The full gate of this repo runs the checks that only CI ran (privacy audit, neutrality, 1000x prop, prove and corpus diff, `kf quality`), so they fail before the push.
 - A test that creates a second `CentralRoot` while the first is alive now panics with a message instead of deadlocking.
 - `/kf-ship` ends with a cleanup step after the merge: it removes the worktree of the merged PR, then lists other worktrees and pending `COMMIT_*.md` files and asks before touching them.
