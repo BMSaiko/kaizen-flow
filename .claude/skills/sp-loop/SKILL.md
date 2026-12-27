@@ -17,7 +17,7 @@ Loop de execução de SPs: o estado vive em `kf sp-loop` (`.kaizen/estado/`) e o
 ## Ciclo (um tick = um passo do michi)
 1. `kf sp-loop status`; `kf sp-loop next` dá o SP a executar (respeita `depends_on`).
 2. Executar o SP com a skill `michi` em modo auto, na sessão principal, até Done ou à fase em curso.
-3. Falha: `kf sp-loop fail <slug> --reason "<razão>"` (`--block` se depende de decisão humana); nunca parar nem perguntar. Desbloqueio: `kf sp-loop unblock <slug>`.
+3. Falha (gate, CI ou merge): primeiro achar a causa raiz e tentar corrigi-la; só depois `kf sp-loop fail <slug> --reason "<razão>"` (`--block` se depende de decisão humana); nunca parar nem perguntar. Desbloqueio: `kf sp-loop unblock <slug>`.
 4. Fim do tick: `kf painel vivo --slug <slug>` regista o heartbeat do painel (sem hooks o `sp-loop` deteta painel parado por heartbeat/atividade) e `kf loop-state set <chave> --acao "<última ação>"` e, se `agora < FIM`, há SPs por fechar e `kf sp-loop tick-check` diz `active`, `ScheduleWakeup(60, "/sp-loop --tick --id <nome>", reason=<ação>)` (no pi: `kf sp-loop tick-arm --id <nome> --harness pi`, que por defeito envia o tick ao painel via `herdr pane run` quando `HERDR_PANE_ID` existe; `KF_PI_TICK_CMD` substitui o comando). Nunca terminar o turno sem armar o wakeup enquanto `agora < FIM`.
 5. Contexto a 150K (`kf context-guard`; aviso a 135K): `kf loop-handoff --loop <chave>`, sem armar wakeup; a sessão nova retoma e rearma.
 
@@ -44,4 +44,4 @@ Quando todas as entries ficam Done ou bloqueadas, `kf sp-loop check` (ou `fail`,
 - Marcador de handoff ilegível ou com `ts` no futuro: `check` avisa, apaga-o e continua o loop. `tick-arm --harness pi` sem `KF_PI_TICK_CMD` nem `HERDR_PANE_ID` escreve aviso em stderr (rc 0).
 
 ## Fim
-Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Interrupção do user: parar a ação em curso e não rearmar. Sem perguntas ao utilizador.
+Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Cada Done leva a prova das condições que se aplicam ao destino: gate completo verde, PR merged, CI do ramo principal verde, SP fechado; condição sem prova declara-se em falta. Interrupção do user: parar a ação em curso e não rearmar. Sem perguntas ao utilizador.
