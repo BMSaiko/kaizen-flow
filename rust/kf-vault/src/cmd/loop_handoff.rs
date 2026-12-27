@@ -72,7 +72,10 @@ pub fn launch(
     }
     if dry_run {
         let shown = pane_arg.clone().unwrap_or_else(|| "None".into());
-        out(&format!("{backend} {shown}: /new"));
+        out(&format!(
+            "{backend} {shown}: {}",
+            handoff::clear_command(pane::pane_agent(env))
+        ));
         out(&format!("{backend} {shown}: {prompt}"));
         return Ok(());
     }
@@ -107,7 +110,8 @@ pub(crate) fn send_resume(
     backend: &str,
 ) -> Res<()> {
     let inspect = Inspect::None;
-    let lines = vec!["/new".to_string(), resume_prompt(skill, path)];
+    let clear = handoff::clear_command(pane::pane_agent(&pane::process_env()));
+    let lines = vec![clear.to_string(), resume_prompt(skill, path)];
     pane::send_commands(
         io,
         &lines,
@@ -348,7 +352,7 @@ mod tests {
             &mut out,
         )
         .unwrap();
-        assert_eq!(lines[0], "tmux %1: /new");
+        assert_eq!(lines[0], "tmux %1: /clear");
         assert!(lines[1].starts_with("tmux %1: /ronda --retoma"));
     }
 

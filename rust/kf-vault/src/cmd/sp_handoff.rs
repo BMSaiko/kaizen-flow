@@ -15,7 +15,7 @@ pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <
 
 pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
-        "claude" => Some(("/new ", "/michi {sp}")),
+        "claude" => Some(("/clear ", "/michi {sp}")),
         "codex" => Some(("/new", "Follow .agents/skills/michi/SKILL.md on {sp}")),
         "pi" => Some((
             "/new",
@@ -670,7 +670,7 @@ mod tests {
     fn harness_claude_and_codex_resume() {
         assert_eq!(
             resume_commands("claude", "sp.md", None).unwrap(),
-            sv(&["/new ", "/michi sp.md"])
+            sv(&["/clear ", "/michi sp.md"])
         );
         assert_eq!(
             resume_commands("codex", "sp.md", None).unwrap(),
@@ -699,7 +699,7 @@ mod tests {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/modelos.json");
         let c = resume_commands_at(&fixture, "claude", "sp.md", Some("default")).unwrap();
         assert_eq!(c.len(), 3);
-        assert_eq!(c[0], "/new ");
+        assert_eq!(c[0], "/clear ");
         assert_eq!(c[1], "/model sonnet");
         assert_eq!(c[2], "/michi sp.md");
         assert!(
@@ -810,7 +810,7 @@ mod tests {
     fn dry_run_tmux_shows_commands() {
         let lines = dry_run("sp.md", Some("%1"), Some("tmux"), "claude", None, &env(&[])).unwrap();
         assert_eq!(lines.len(), 4);
-        assert!(lines[0].contains("send-keys") && lines[0].contains("/new"));
+        assert!(lines[0].contains("send-keys") && lines[0].contains("/clear"));
         assert!(lines[2].contains("/michi sp.md"));
     }
 
@@ -841,7 +841,7 @@ mod tests {
             .filter(|c| c.iter().any(|x| x == "-l"))
             .collect();
         assert_eq!(sent.len(), 2);
-        assert!(sent[0].iter().any(|x| x == "/new "));
+        assert!(sent[0].iter().any(|x| x == "/clear "));
         assert!(sent[1].iter().any(|x| x == "/michi sp.md"));
     }
 

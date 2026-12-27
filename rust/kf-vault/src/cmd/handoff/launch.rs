@@ -12,8 +12,11 @@ pub(crate) fn continuation_prompt(path: &str) -> String {
 }
 
 pub(crate) fn clear_command(agent: &str) -> &'static str {
-    let _ = agent;
-    "/new"
+    if agent == "pi" {
+        "/new"
+    } else {
+        "/clear"
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -164,7 +167,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lines.len(), 4);
-        assert!(lines[0].contains("/new") && lines[0].contains("7"));
+        assert!(lines[0].contains("/clear") && lines[0].contains("7"));
         assert!(lines[2].contains("--consume") && lines[2].contains("h/handoffs/x.md"));
     }
 
@@ -180,7 +183,7 @@ mod tests {
         .unwrap();
         assert!(lines.len() == 4 && lines.iter().all(|l| l.starts_with("herdr ")));
         assert!(
-            lines[0].contains("/new")
+            lines[0].contains("/clear")
                 && lines[0].contains("w3:p1")
                 && lines[2].contains("h/handoffs/x.md")
         );
@@ -231,7 +234,7 @@ mod tests {
             .iter()
             .map(|c| c.last().unwrap().as_str())
             .collect();
-        assert_eq!(texts, ["/new", "Enter", "continua", "Enter"]);
+        assert_eq!(texts, ["/clear", "Enter", "continua", "Enter"]);
     }
 
     #[test]

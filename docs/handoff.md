@@ -30,7 +30,7 @@ kf handoff --precompact [--slug SLUG]         # write a v2 handoff from the stor
 
 - `--write` prints the path `<spRoot>/handoffs/<date>-<HHMM>-<slug>.md` (default slug `conversa`). The file is ephemeral: never commit it. Every `--write` also deletes `handoffs/*.md` older than 7 days, keeping the one just written.
 - `--launch` reuses the terminal the agent already runs in and opens no new window: it types the clear command and then the continuation prompt. `--consume` prints the handoff and only then deletes it; the new session renames its tab with `kf tab-title <slug>`. Never delete the file by hand before that.
-- `--agent` defaults to the pane: `pi` when `PI_CODING_AGENT` is set, otherwise `claude`. Both claude and pi send `/new` (pi has no `/clear`); the continuation prompt with `--consume` is the same. `--launch --agent pi` needs the pi profile in `.claude/modelos.json` (`KF_PI_PROVIDER`/`KF_PI_MODEL` override it) and fails with `perfil do pi em falta` rather than falling back to pi's default model.
+- `--agent` defaults to the pane: `pi` when `PI_CODING_AGENT` is set, otherwise `claude`. claude gets `/clear` (the one that also works when the session is driven from a phone) and pi gets `/new` (pi has no `/clear`); the continuation prompt with `--consume` is the same. `--launch --agent pi` needs the pi profile in `.claude/modelos.json` (`KF_PI_PROVIDER`/`KF_PI_MODEL` override it) and fails with `perfil do pi em falta` rather than falling back to pi's default model.
 - `--dry-run` prints the pane commands and runs nothing. `--auto` is only valid with `--launch` and checks the path first.
 - `--send`, `--socket` and `--dir` are internal: `--launch` re-enters `kf handoff --send` detached to do the typing.
 

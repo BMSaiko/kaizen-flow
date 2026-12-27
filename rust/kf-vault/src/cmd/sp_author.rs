@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::handoff_pane::{read_screen, Io, RealIo};
+use super::handoff_pane::{pane_busy, read_screen, Io, RealIo};
 use super::notices_hook;
 use super::pane_launch::{self, Launched, Request};
 use kf_orq::pane_backend::{self, Backend};
@@ -153,9 +153,10 @@ pub fn avisar(
         .map_err(|e| e.msg)
     };
     if let Some(d) = destino {
-        let livre = read_screen(io, backend.name(), &d)
-            .map(|s| notices_hook::livre(Some(&s)))
-            .unwrap_or(false);
+        let livre = !pane_busy(io, backend.name(), &d).unwrap_or(true)
+            && read_screen(io, backend.name(), &d)
+                .map(|s| notices_hook::livre(Some(&s)))
+                .unwrap_or(false);
         if livre && backend.send(&d, &msg).unwrap_or(false) {
             registar("enviado")?;
             return Ok("enviado".into());
