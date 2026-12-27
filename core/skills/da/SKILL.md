@@ -1,7 +1,7 @@
 ---
 name: da
 description: "Executa um plano DP aprovado passo a passo, com evidência por passo, escalada de falhas por tentativas e rc, checkpoint e rollback. Usar quando pedem para executar ou implementar um plano aprovado (_PLAN_*.md), na fase fazer do michi ou numa tarefa complexa."
-version: 3.0.0
+version: 3.1.0
 ---
 # Deep Acting (DA)
 
@@ -36,6 +36,8 @@ Outros `parar_se` do perfil (ambiguidade, ficheiro fora de escopo, custo) també
 ## Refresh de contexto
 
 Antes de nova fase, após uma paragem e sempre que o plano possa ter mudado: reler o plano do disco, `git status` e os ficheiros alterados (o contexto é um snapshot).
+
+**Vagas verdes (retoma ou fase grande).** Antes de escrever código, repartir o que falta em vagas que cabem folgadas numa sessão; cada uma acaba com fmt, lint e testes relevantes verdes e um commit (push se o SP o permitir). Listar as vagas e seguir sem esperar resposta. Handoff só entre vagas: com pouco contexto, acabar ou reverter a edição em curso e commitar o verde antes.
 
 ## Feito quando
 
