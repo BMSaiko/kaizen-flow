@@ -26,3 +26,5 @@ DR/DP: `kf doc-move <dr|dp> <slug> todo|doing|done` e `kf doc-list <dr|dp> [--al
 ## Fecho
 
 `kf sp-fechar <slug>` faz gates + context-budget + `done` + `COMMIT_*.md` (bloqueia se o diff altera scripts do motor se `kf link --check` listar pendentes ou o clone do kaizen-flow estiver sujo; a fonte de verdade é o clone, o vault liga-o com `kf link --apply`), antes com `## Prova de done`. Linha `PRÓXIMO FILHO`/`ÚLTIMO FILHO` no output: manual = `kf perguntar` «abrir o próximo?»/«fechar a mãe?»; auto = `--next` e fechar a mãe sozinho, sempre numa worktree (`kf sb-worktree ensure <mãe>` → `sp-move done` → commit → `merge`; nunca no checkout principal; fechar antes do `clean` do filho ou numa worktree nova).
+
+Antes de fechar (ou de o pedir ao {{userName}}): correr `kf sp-fechar <slug> --check`, confirmar à parte o diretório e o CI do main, e reportar todas as faltas numa só mensagem.

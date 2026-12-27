@@ -9,6 +9,7 @@ version: 1.0.0
 
 ## Passos
 Quando: numa fronteira natural (commit verde), antes de o `context-guard` disparar. Antes de submeter: `--file`, corpo dentro dos limites de `kf handoff --help`, caminhos absolutos e todos os de «Ler» existentes.
+
 1. Corpo (campos de `/handoff`, máx. 15 linhas: Objetivo, Próximo passo, Ler, Factos, Em aberto). Gravar antes `kf loop-state set <skill> --fim <epoch> --perm ... --acao <última ação> --alvos ... --acoes ...` (mesmos valores do arranque; `--fim` o epoch já gravado).
 2. `kf loop-handoff --loop <skill> --slug <skill>-<alvo> --file <corpo.md>`: escreve o handoff (com `## Loops ativos`), e em ~5 s o painel recebe `/new` e `/<skill> --retoma "<ficheiro>"`. Sem painel: copia o prompt.
 3. Parar o turno (sem `ScheduleWakeup`, sem perguntas ao utilizador).
