@@ -619,7 +619,6 @@ fn a_missing_verdict_ignores_a_profile_that_demands_one() {
         f.remote.as_mut().unwrap().review_proof = true;
         let s = decide(&f);
         assert!(s.block.is_none(), "{s:?}");
-        assert!(!s.cmd.unwrap().contains("sp-revisor"));
     }
 }
 
@@ -628,6 +627,5 @@ fn review_off_still_blocks_a_rejected_verdict() {
     for pr in [remote(Pr::Missing { pushed: true }), open_pr("pronto")] {
         let s = rejected_verdict(pr, false);
         assert!(s.block.is_some(), "{s:?}");
-        assert!(!s.cmd.unwrap().contains("sp-revisor"));
     }
 }

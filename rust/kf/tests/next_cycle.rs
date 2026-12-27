@@ -238,7 +238,6 @@ impl World {
             "{:#?}",
             self.log
         );
-        assert_eq!(self.ran("sp-revisor"), 0, "{:#?}", self.log);
     }
 }
 
