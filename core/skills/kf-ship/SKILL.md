@@ -26,7 +26,7 @@ Retomável: antes de começar, ler o estado real (`git status`, commits por envi
 
 | rc `pr-fechar` | Desfecho | Próximo passo |
 |---|---|---|
-| 0 | merged | repo kaizen-flow: `git pull --ff-only` no checkout principal e só depois `kf self-update --slug kaizenflow-ship`; fazer a §Limpeza; conferir a versão instalada do binário e fechar o SP (`kf sp-fechar`) |
+| 0 | merged | repo kaizen-flow: fazer a §Limpeza e fechar o SP (`kf sp-fechar`, que atualiza o checkout principal e instala o `kf`); conferir a linha `self-update:` |
 | 10 | pronto, sem permissão de merge | pedir merge ao {{userName}} |
 | 11 | bloqueado (checks vermelhos, review pedida, fechado) | corrigir e repetir do passo 1 |
 | 12 | conflito | rebase sobre a base e repetir do passo 1 |

@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Added
+
+- Closing a `kaizen-flow` story with `kf sp-fechar` updates the main checkout and installs the new `kf`.
+
 ### Fixed
 
 - Handoffs send `/clear` to Claude Code instead of `/new`, so they also work from the phone client; pi and codex still get `/new`.

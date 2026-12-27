@@ -1224,6 +1224,22 @@ pub fn check(args: &[String]) -> Result<Vec<String>, String> {
     )
 }
 
+fn update_installed_kf(slug: &str, project: Option<&str>) -> Option<String> {
+    let repo = crate::self_update::default_repo();
+    let closed = find_sp(slug, project).ok()?;
+    if closed.project != KF_PROJECT || !repo.join(".git").exists() {
+        return None;
+    }
+    let args = [
+        "--slug".to_string(),
+        "kaizenflow-close".to_string(),
+        "--repo".to_string(),
+        repo.display().to_string(),
+    ];
+    let (out, err, _) = crate::self_update::run(&args);
+    Some(format!("{out}{err}").trim_end().to_string())
+}
+
 pub fn run(args: &[String]) -> (String, String, i32) {
     let (root, slug, o, dry) = match parse(args) {
         Ok(p) => p,
@@ -1235,7 +1251,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         close(&root, &slug, &o)
     };
     match outcome {
-        Ok((rc, lines)) => (format!("{}\n", lines.join("\n")), String::new(), rc),
+        Ok((rc, mut lines)) => {
+            if rc == 0 && !dry {
+                lines.extend(update_installed_kf(&slug, o.project.as_deref()));
+            }
+            (format!("{}\n", lines.join("\n")), String::new(), rc)
+        }
         Err(e) => (String::new(), format!("erro: {e}\n"), 2),
     }
 }
