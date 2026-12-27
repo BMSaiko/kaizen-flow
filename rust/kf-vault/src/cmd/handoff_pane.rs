@@ -15,6 +15,8 @@ pub const PROMPT_WAIT: f64 = 30.0;
 pub const IDLE_TIMEOUT: f64 = 180.0;
 pub const CLI_TIMEOUT: u64 = 10;
 pub const BUSY: [&str; 2] = ["esc to interrupt", "Enter to select"];
+const DIALOG_FOOTER: &str = "esc to cancel";
+const DIALOG_FOOTER_LINES: usize = 3;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HandoffError(pub String);
@@ -408,17 +410,50 @@ pub(crate) fn check_prompt(
     }
 }
 
+pub(crate) fn screen_busy(screen: &str) -> bool {
+    BUSY.iter().any(|m| screen.contains(m))
+        || screen
+            .lines()
+            .rev()
+            .filter(|l| !l.trim().is_empty())
+            .take(DIALOG_FOOTER_LINES)
+            .any(|l| l.to_lowercase().contains(DIALOG_FOOTER))
+}
+
+fn status_busy(io: &mut dyn Io, backend: &str, pane: &str) -> bool {
+    if backend != "herdr" {
+        return false;
+    }
+    let argv = [s("herdr"), s("pane"), s("get"), s(pane)];
+    let Ok(out) = io.run(&argv, &[]) else {
+        return false;
+    };
+    let Ok(reply) = serde_json::from_str::<serde_json::Value>(&out) else {
+        return false;
+    };
+    matches!(
+        reply["result"]["pane"]["agent_status"].as_str(),
+        Some("working" | "blocked")
+    )
+}
+
+pub(crate) fn pane_busy(io: &mut dyn Io, backend: &str, pane: &str) -> Res<bool> {
+    let screen = read_screen(io, backend, pane)?;
+    Ok(screen_busy(&screen) || status_busy(io, backend, pane))
+}
+
 pub(crate) fn wait_idle(io: &mut dyn Io, backend: &str, pane: &str, timeout: f64) -> Res<()> {
     let mut waited = 0.0;
     while waited < timeout {
-        let screen = read_screen(io, backend, pane)?;
-        if !BUSY.iter().any(|m| screen.contains(m)) {
+        if !pane_busy(io, backend, pane)? {
             return Ok(());
         }
         io.sleep(PROMPT_STEP);
         waited += PROMPT_STEP;
     }
-    Ok(())
+    err(format!(
+        "o painel {pane} continua ocupado ao fim de {timeout}s: nada foi escrito"
+    ))
 }
 
 pub struct Timing {
@@ -904,6 +939,88 @@ pub mod tests {
         let mut f = Fake::new(&["working (esc to interrupt)", "idle"]);
         wait_idle(&mut f, "herdr", "1", 10.0).unwrap();
         assert_eq!(f.sleeps, vec![PROMPT_STEP]);
+    }
+
+    const NARROW_BUSY: &str =
+        "  ⎿  $ sleep 90 (33s)\n* Newspapering…\n──\n❯\n──\n  ⏵⏵ auto mode on ·";
+    const NARROW_IDLE: &str = "● ok\n──\n❯\n──\n  ⏵⏵ auto mode on ·";
+    const NARROW_DIALOG: &str = "  Do you like tea?\n  ❯ 1. Yes\n    2. No\n\n  esc to cancel\n\n";
+
+    struct StatusFake {
+        screen: &'static str,
+        statuses: Vec<&'static str>,
+        calls: Vec<Vec<String>>,
+        sleeps: Vec<f64>,
+    }
+
+    impl StatusFake {
+        fn new(screen: &'static str, statuses: &[&'static str]) -> StatusFake {
+            StatusFake {
+                screen,
+                statuses: statuses.to_vec(),
+                calls: vec![],
+                sleeps: vec![],
+            }
+        }
+    }
+
+    impl Io for StatusFake {
+        fn run(&mut self, argv: &[String], _env: &[(String, String)]) -> Res<String> {
+            self.calls.push(argv.to_vec());
+            match argv.get(2).map(String::as_str) {
+                Some("read") => Ok(self.screen.to_string()),
+                Some("get") => {
+                    let status = if self.statuses.len() > 1 {
+                        self.statuses.remove(0)
+                    } else {
+                        self.statuses[0]
+                    };
+                    Ok(format!(
+                        r#"{{"result":{{"pane":{{"agent_status":"{status}"}}}}}}"#
+                    ))
+                }
+                _ => Ok(String::new()),
+            }
+        }
+        fn sleep(&mut self, secs: f64) {
+            self.sleeps.push(secs);
+        }
+    }
+
+    #[test]
+    fn wait_idle_trusts_herdr_status_when_the_narrow_screen_hides_the_marker() {
+        let mut f = StatusFake::new(NARROW_BUSY, &["working", "done"]);
+        wait_idle(&mut f, "herdr", "1", 10.0).unwrap();
+        assert_eq!(f.sleeps, vec![PROMPT_STEP]);
+    }
+
+    #[test]
+    fn wait_idle_waits_on_a_narrow_dialog_reported_as_done() {
+        let mut f = StatusFake::new(NARROW_DIALOG, &["done"]);
+        assert!(wait_idle(&mut f, "herdr", "1", 4.0).is_err());
+    }
+
+    #[test]
+    fn wait_idle_frees_a_narrow_idle_pane() {
+        let mut f = StatusFake::new(NARROW_IDLE, &["done"]);
+        wait_idle(&mut f, "herdr", "1", 10.0).unwrap();
+        assert!(f.sleeps.is_empty());
+    }
+
+    #[test]
+    fn send_commands_types_nothing_when_the_pane_stays_busy() {
+        let mut f = StatusFake::new(NARROW_BUSY, &["working"]);
+        let sent = send_commands(
+            &mut f,
+            &["/clear".to_string()],
+            "1",
+            "herdr",
+            &Timing::default(),
+            &Inspect::None,
+            true,
+        );
+        assert!(sent.is_err());
+        assert!(f.calls.iter().all(|c| !c.iter().any(|a| a == "send-text")));
     }
 
     #[test]
