@@ -2,7 +2,7 @@
 //! O doc só existe no kaizen-flow; fora dele os testes saltam (como o `pytest.skip` do `.py`).
 
 use kf_quality::rust_migration::*;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn repo() -> Option<(PathBuf, PathBuf)> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -24,29 +24,16 @@ macro_rules! exige_repo {
     };
 }
 
-fn py_count(scripts: &Path) -> usize {
-    std::fs::read_dir(scripts)
-        .map(|rd| {
-            rd.flatten()
-                .filter(|e| e.file_name().to_string_lossy().ends_with(".py"))
-                .count()
-        })
-        .unwrap_or(0)
-}
-
 #[test]
 fn rust_migracao_politica_zero_no_repo_real() {
     let (doc, scripts) = exige_repo!();
     let doc = std::fs::read_to_string(&doc).expect("ler doc");
-    let erros = verificar(&read_table(&doc), &scripts);
-    if py_count(&scripts) > 0 {
-        assert!(
-            erros.iter().any(|e| e.contains("política zero .py")),
-            "repo ainda tem .py mas a guarda não falhou: {erros:?}"
-        );
-    } else {
-        assert_eq!(erros, Vec::<String>::new(), "{erros:?}");
-    }
+    let table = read_table(&doc);
+    assert!(
+        !table.is_empty(),
+        "docs/rust-migracao.md has no script rows"
+    );
+    assert_eq!(verificar(&table, &scripts), Vec::<String>::new());
 }
 
 #[test]
