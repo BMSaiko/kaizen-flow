@@ -47,12 +47,22 @@ pub fn launch(
     spawn: &mut SpawnFn,
     out: &mut dyn FnMut(&str),
 ) -> Res<()> {
+    let explicit = backend;
     let (backend, found) = match backend {
         Some(b) => (b.to_string(), None),
-        None => pane::detect_backend(env),
+        None => pane::detect_own_pane(env),
     };
     let pane_arg = pane_arg.map(str::to_string).or(found);
     let prompt = resume_prompt(skill, path);
+    if let Some(target) = pane::remote_backend(env, explicit) {
+        if dry_run {
+            out(&pane::new_pane_line(&target, None, &prompt));
+            return Ok(());
+        }
+        spawn(&pane::new_pane_args(&target, None, &prompt), &[])?;
+        let _ = kf_core::pending_handoff::write(loops_dir, skill, path, now as f64);
+        return Ok(());
+    }
     if backend == "clipboard" {
         match copy(&prompt) {
             Ok(()) => out(&format!("copiado: {prompt}")),
@@ -415,6 +425,36 @@ mod tests {
                 "tmux"
             ]
         );
+    }
+
+    #[test]
+    fn remote_session_opens_a_new_pane() {
+        let env = HashMap::from([
+            ("HERDR_PANE_ID".to_string(), "h".to_string()),
+            ("CLAUDE_CODE_ENTRYPOINT".to_string(), "sdk-cli".to_string()),
+        ]);
+        let d = dir("launch-remote");
+        let mut got: Vec<String> = vec![];
+        let mut spawn = |a: &[String], _: &[(String, String)]| -> Res<Vec<String>> {
+            got = a.to_vec();
+            Ok(vec![])
+        };
+        launch(
+            "ronda",
+            "h.md",
+            false,
+            None,
+            None,
+            &env,
+            &d,
+            1,
+            &mut |_| Ok(()),
+            &mut spawn,
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(got[..3], ["--new-pane", "herdr", "claude"]);
+        assert!(got[3].contains("h.md"));
     }
 
     #[test]
