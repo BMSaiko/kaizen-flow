@@ -173,7 +173,7 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | `kf auto-commit` | Stage and commit with an explicit message |
 | `kf secret-scan` | Scan staged changes or a range for secrets |
 | `kf env-scrub` | Scrub secrets from the environment of a command |
-| `kf self-update` | Update the kf binary |
+| `kf self-update` | Update the kf binary and, from a clone, the linked skills in `~/.claude` |
 
 ### Project docs
 

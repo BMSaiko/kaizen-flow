@@ -193,6 +193,24 @@ fn absolute(path: PathBuf) -> PathBuf {
     std::path::absolute(&path).unwrap_or(path)
 }
 
+fn refresh_home_links() -> String {
+    let kf = std::env::var("KF_BIN")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "kf".into());
+    match Command::new(kf)
+        .args(["link", "--apply", "--home"])
+        .output()
+    {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
+        Ok(o) => format!(
+            "self-update: skills not refreshed: {}\n",
+            String::from_utf8_lossy(&o.stderr).trim()
+        ),
+        Err(e) => format!("self-update: skills not refreshed: {e}\n"),
+    }
+}
+
 pub fn run(args: &[String]) -> (String, String, i32) {
     let mut slug: Option<String> = std::env::var("KAIZEN_SLUG").ok().filter(|s| !s.is_empty());
     let mut repo: Option<PathBuf> = None;
@@ -274,7 +292,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             .collect();
         return (
             format!(
-                "self-update: would sync {} to origin/main\n{lines}",
+                "self-update: would sync {} to origin/main\n{lines}self-update: would run kf link --apply --home\n",
                 repo.display()
             ),
             String::new(),
@@ -322,7 +340,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let head = git(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
     (
-        format!("self-update: kf installed from main@{head}\n"),
+        format!(
+            "self-update: kf installed from main@{head}\n{}",
+            refresh_home_links()
+        ),
         String::new(),
         0,
     )
@@ -394,6 +415,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         assert_eq!(rc, 0, "{err}");
         assert!(out.contains("rust/kf --force"), "{out}");
+        assert!(out.contains("kf link --apply --home"), "{out}");
     }
 
     #[test]
