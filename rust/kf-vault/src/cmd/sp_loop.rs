@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::fs;
-use std::io::{IsTerminal, Read};
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
 use kf_core::pending_handoff;
@@ -862,12 +862,10 @@ fn check_cmd(args: &[String]) -> Result<u8, String> {
 }
 
 fn stop_hook_input() -> Value {
-    let mut stdin = std::io::stdin();
-    let mut text = String::new();
-    if stdin.is_terminal() || stdin.read_to_string(&mut text).is_err() {
+    if std::io::stdin().is_terminal() {
         return Value::Null;
     }
-    serde_json::from_str(&text).unwrap_or(Value::Null)
+    serde_json::from_slice(&crate::stdin::read_bounded()).unwrap_or(Value::Null)
 }
 
 fn tick_prompt_for(prompt: &str, id: &str) -> bool {
