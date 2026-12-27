@@ -28,7 +28,7 @@ Retomável: antes de começar, ler o estado real (`git status`, commits por envi
 |---|---|---|
 | 0 | merged | repo kaizen-flow: fazer a §Limpeza e fechar o SP (`kf sp-fechar`, que atualiza o checkout principal e instala o `kf`); conferir a linha `self-update:` |
 | 10 | pronto, sem permissão de merge | pedir merge ao {{userName}} |
-| 11 | bloqueado (checks vermelhos, review pedida, fechado, caminhos de risco) | corrigir e repetir do passo 1; caminhos de risco (`riskPaths`): não há nada a corrigir, seguir a mensagem (`AskUserQuestion` com `#<nº>` e o commit; só com «Sim», `gh pr merge <nº>`) |
+| 11 | bloqueado (checks vermelhos, review pedida, fechado, caminhos de risco) | corrigir e repetir do passo 1; caminhos de risco (`riskPaths`): não há nada a corrigir, perguntar ao {{userName}} como a mensagem do comando indica (com `#<nº>` e o commit; só com «Sim», `gh pr merge <nº>`) |
 | 12 | conflito | rebase sobre a base e repetir do passo 1 |
 | 3, 4 | vigia parou | relançar o passo 5 |
 
