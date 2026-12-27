@@ -225,6 +225,74 @@ pub(crate) fn detect_backend(env: &HashMap<String, String>) -> (String, Option<S
     (s("clipboard"), None)
 }
 
+pub(crate) const NEW_PANE: &str = "--new-pane";
+
+fn is_remote(env: &HashMap<String, String>) -> bool {
+    env.get("CLAUDE_CODE_ENTRYPOINT").map(String::as_str) == Some("sdk-cli")
+}
+
+pub(crate) fn detect_own_pane(env: &HashMap<String, String>) -> (String, Option<String>) {
+    if is_remote(env) {
+        return (s("clipboard"), None);
+    }
+    detect_backend(env)
+}
+
+pub(crate) fn remote_backend(
+    env: &HashMap<String, String>,
+    explicit: Option<&str>,
+) -> Option<String> {
+    if explicit.is_some() || !is_remote(env) {
+        return None;
+    }
+    Some(detect_backend(env).0).filter(|b| b != "clipboard")
+}
+
+pub(crate) fn new_pane_args(backend: &str, model: Option<&str>, prompt: &str) -> Vec<String> {
+    let mut args = vec![s(NEW_PANE), s(backend), s("claude")];
+    if let Some(m) = model {
+        args.extend([s("--model"), s(m)]);
+    }
+    args.push(s(prompt));
+    args
+}
+
+pub(crate) fn new_pane_line(backend: &str, model: Option<&str>, prompt: &str) -> String {
+    format!(
+        "new {backend} pane: {}",
+        quote(&new_pane_args(backend, model, prompt)[2..])
+    )
+}
+
+fn open_new_pane(args: &[String]) -> Res<Vec<String>> {
+    let [_, backend, cmd @ ..] = args else {
+        return err("--new-pane needs a backend and a command");
+    };
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::hash::Hash::hash(args, &mut hasher);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
+    let key = format!("new-{:x}", std::hash::Hasher::finish(&hasher));
+    claim_lock(&std::env::temp_dir(), &key, now)?;
+    let runner = std::rc::Rc::new(kf_orq::pane_backend::SystemRunner::new(
+        std::time::Duration::from_secs(10),
+    ));
+    let cwd = std::env::current_dir().map_err(|e| HandoffError(e.to_string()))?;
+    let config = kf_config::ler(&crate::root::vault_root());
+    let herdr = kf_config::herdr(&config);
+    let options = kf_orq::pane_backend::HerdrOptions {
+        max_panes: herdr["maxPanesPorTab"].as_u64().unwrap_or(2) as usize,
+        workspace_per_project: herdr["workspacePorProjeto"].as_bool().unwrap_or(true),
+    };
+    let pane = kf_orq::pane_backend::by_name(backend, runner, None, options)
+        .and_then(|b| b.open(cmd, &cwd.to_string_lossy(), None))
+        .map_err(|e| HandoffError(e.0))?;
+    println!("painel novo: {pane}");
+    Ok(args.to_vec())
+}
+
 pub(crate) fn pane_agent(env: &HashMap<String, String>) -> &'static str {
     match env.get("PI_CODING_AGENT") {
         Some(v) if !v.is_empty() => "pi",
@@ -573,6 +641,9 @@ pub(crate) fn launch_detached_sub(
     env: &[(String, String)],
 ) -> Res<Vec<String>> {
     use std::os::unix::process::CommandExt;
+    if args.first().is_some_and(|a| a == NEW_PANE) {
+        return open_new_pane(args);
+    }
     let tmp = std::env::temp_dir();
     if let Some(i) = args.iter().position(|a| a == "--pane") {
         if let Some(pane) = args.get(i + 1) {
@@ -657,6 +728,33 @@ pub mod tests {
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect()
+    }
+
+    #[test]
+    fn remote_sessions_open_a_new_pane_only_without_an_explicit_backend() {
+        let env = HashMap::from([
+            (s("HERDR_PANE_ID"), s("h")),
+            (s("CLAUDE_CODE_ENTRYPOINT"), s("sdk-cli")),
+        ]);
+        assert_eq!(remote_backend(&env, None), Some(s("herdr")));
+        assert_eq!(remote_backend(&env, Some("herdr")), None);
+        assert_eq!(remote_backend(&HashMap::new(), None), None);
+        assert_eq!(
+            new_pane_args("herdr", Some("m"), "p q"),
+            ["--new-pane", "herdr", "claude", "--model", "m", "p q"]
+        );
+    }
+
+    #[test]
+    fn own_pane_is_ignored_when_the_session_is_not_the_pane_tui() {
+        let env = |entry: &str| {
+            HashMap::from([
+                (s("HERDR_PANE_ID"), s("h")),
+                (s("CLAUDE_CODE_ENTRYPOINT"), s(entry)),
+            ])
+        };
+        assert_eq!(detect_own_pane(&env("sdk-cli")), (s("clipboard"), None));
+        assert_eq!(detect_own_pane(&env("cli")), (s("herdr"), Some(s("h"))));
     }
 
     #[test]

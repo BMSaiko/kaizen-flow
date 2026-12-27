@@ -45,12 +45,17 @@ pub fn launch(
     spawn: Spawn,
     out: &mut dyn FnMut(&str),
 ) -> Res<Option<Vec<String>>> {
+    let explicit = backend;
     let (backend, found) = match backend {
         Some(b) => (b.to_string(), None),
-        None => pane::detect_backend(env),
+        None => pane::detect_own_pane(env),
     };
     let pane_arg = pane_arg.map(str::to_string).or(found);
     let prompt = continuation_prompt(path);
+    if let Some(target) = pane::remote_backend(env, explicit) {
+        spawn(&pane::new_pane_args(&target, None, &prompt), &[])?;
+        return Ok(None);
+    }
     if backend == "clipboard" {
         match copy(&prompt) {
             Ok(()) => out(&format!("copiado: {prompt}")),
@@ -87,10 +92,18 @@ pub fn dry_run(
     agent: &str,
     env: &HashMap<String, String>,
 ) -> Res<Vec<String>> {
+    let explicit = backend;
     let (backend, found) = match backend {
         Some(b) => (b.to_string(), None),
-        None => pane::detect_backend(env),
+        None => pane::detect_own_pane(env),
     };
+    if let Some(target) = pane::remote_backend(env, explicit) {
+        return Ok(vec![pane::new_pane_line(
+            &target,
+            None,
+            &continuation_prompt(path),
+        )]);
+    }
     if backend == "clipboard" {
         return Ok(vec![format!("clipboard: {}", continuation_prompt(path))]);
     }

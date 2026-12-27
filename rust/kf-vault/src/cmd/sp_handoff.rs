@@ -141,11 +141,25 @@ pub fn launch(
     spawn: Spawn,
     out: &mut dyn FnMut(&str),
 ) -> Res<Option<Vec<String>>> {
+    let explicit = backend;
     let (backend, found) = match backend {
         Some(b) => (b.to_string(), None),
-        None => pane::detect_backend(env),
+        None => pane::detect_own_pane(env),
     };
     let pane_arg = pane_arg.map(str::to_string).or(found);
+    if let Some(target) = pane::remote_backend(env, explicit) {
+        let model = level
+            .map(|l| level_model_at(&models::default_path(), l))
+            .transpose()?;
+        let prompt = resume_commands(harness, sp, None)?
+            .pop()
+            .unwrap_or_default();
+        spawn(
+            &pane::new_pane_args(&target, model.as_deref(), &prompt),
+            &[],
+        )?;
+        return Ok(None);
+    }
     if backend == "clipboard" {
         deliver_clipboard(harness, sp, copy, out)?;
         return Ok(None);
@@ -182,11 +196,23 @@ pub fn dry_run(
     level: Option<&str>,
     env: &HashMap<String, String>,
 ) -> Res<Vec<String>> {
+    let explicit = backend;
     let (backend, found) = match backend {
         Some(b) => (b.to_string(), None),
-        None => pane::detect_backend(env),
+        None => pane::detect_own_pane(env),
     };
     let commands = resume_commands(harness, sp, level)?;
+    if let Some(target) = pane::remote_backend(env, explicit) {
+        let model = level
+            .map(|l| level_model_at(&models::default_path(), l))
+            .transpose()?;
+        let prompt = commands.last().cloned().unwrap_or_default();
+        return Ok(vec![pane::new_pane_line(
+            &target,
+            model.as_deref(),
+            &prompt,
+        )]);
+    }
     if backend == "clipboard" {
         return Ok(vec![format!(
             "clipboard: {}",
