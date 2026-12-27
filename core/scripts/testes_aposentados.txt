@@ -111,7 +111,6 @@ tests/test_kf_catalogo.py  # kf_catalogo.py apagado: coberto por rust/kf-catalog
 rust/kf-catalog/tests/parity.rs  # paridade py-vs-rs deixou de existir com kf_catalogo.py apagado: substituída por rust/kf-catalog/tests/repo_catalog.rs (check, no-run texto e json, render) sobre o docs/catalogo.json real
 rust/kf-vault/tests/sp_revisor.rs  # kf sp-revisor removido (decisão do BMS, 2026-12-27)
 rust/kf-sp/tests/next_step.rs = 32  # casos do revisor removidos com kf sp-revisor
-rust/kf-sp/tests/phases_tier.rs = 16  # testes da exigência de review removidos com kf sp-revisor
 rust/kf/tests/sp_revisor_process.rs  # kf sp-revisor removido
 rust/kf-vault/tests/fixtures/sp_revisor/comando.json  # kf sp-revisor removido
 rust/kf-vault/tests/fixtures/sp_revisor/dry_run.txt  # kf sp-revisor removido
@@ -228,4 +227,5 @@ rust/kf/tests/question_protocol.rs = 37
 rust/kf-vault/tests/sp_handoff_parity.rs = 2
 # SP tiers removed: tests that covered only tiers go with them
 rust/kf-sp/tests/phases.rs = 50
-rust/kf-sp/tests/phases_tier.rs = 25
+rust/kf-sp/tests/phases_tier.rs = 16  # testes da exigência de review removidos com kf sp-revisor
+rust/kf/tests/next_cycle.rs = 45  # assert do sp-revisor removido
