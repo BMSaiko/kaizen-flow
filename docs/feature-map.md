@@ -14,7 +14,7 @@
 | kf-eval | wip | `rust/kf-eval` | `rust/kf-eval/tests/activation.rs` | - | - | - | kaizenflow-evals-skills-2026-11-29 |
 | kf-engine | wip | `rust/kf-engine` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
 | kf-git | wip | `rust/kf-git` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |
-| kf-guard | wip | `rust/kf-guard` | `rust/kf-guard/tests/push_guard.rs`, `rust/kf/tests/{state_change_guard,leave_master_guard}.rs` | - | - | - | kaizen-flow-validacoes-no-kf-2026-12-20 |
+| kf-guard | wip | `rust/kf-guard` | `rust/kf-guard/tests/command_guards.rs`, `rust/kf-guard/tests/push_guard.rs`, `rust/kf/tests/{state_change_guard,leave_master_guard}.rs` | - | - | - | kaizen-flow-validacoes-no-kf-2026-12-20 |
 | kf-inflight | wip | `rust/kf-inflight` | `rust/kf-inflight/tests/inflight.rs` | - | - | - | - |
 | kf-install | wip | `rust/kf-install` | - | - | - | - | kaizen-flow-paineis-delegar-herdr-2026-12-20 |
 | kf-ligados | wip | `rust/kf-ligados` | - | - | - | - | kaizenflow-remover-deadcode-2026-12-15 |

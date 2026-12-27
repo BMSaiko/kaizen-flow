@@ -9,6 +9,18 @@ const PREFIXES: [&str; 12] = [
     "do", "then", "else", "if", "while", "!", "sudo", "time", "nohup", "command", "rtk", "env",
 ];
 const RUNNERS: [&str; 6] = ["npx", "pnpm", "yarn", "bunx", "exec", "dlx"];
+const GREP_VALUE_FLAGS: [&str; 10] = [
+    "-e",
+    "-f",
+    "-m",
+    "-A",
+    "-B",
+    "-C",
+    "-d",
+    "-D",
+    "--include",
+    "--exclude",
+];
 
 pub struct CommandHit {
     pub rule: &'static str,
@@ -297,29 +309,61 @@ fn in_vault(path: &Path) -> bool {
         .any(|a| a.join("knowledge").is_dir() && a.join("AGENTS.md").is_file())
 }
 
+fn is_redirect(arg: &str) -> bool {
+    arg.trim_start_matches(|c: char| c.is_ascii_digit() || c == '&')
+        .starts_with(['<', '>'])
+}
+
+fn path_args<'a>(name: &str, args: &'a [String]) -> Vec<&'a String> {
+    if name == "find" {
+        return args
+            .iter()
+            .skip_while(|a| matches!(a.as_str(), "-H" | "-L" | "-P"))
+            .take_while(|a| !a.starts_with(['-', '!', '(', '\\']))
+            .collect();
+    }
+    let explicit = args
+        .iter()
+        .any(|a| a.starts_with("-e") || a.starts_with("-f") || a.starts_with("--regexp"));
+    let mut pattern_pending = !explicit;
+    let mut value_next = false;
+    let mut paths = Vec::new();
+    for arg in args {
+        if std::mem::take(&mut value_next) {
+            continue;
+        }
+        if GREP_VALUE_FLAGS.contains(&arg.as_str()) {
+            value_next = true;
+        } else if is_redirect(arg)
+            || (!arg.starts_with('-') && !std::mem::take(&mut pattern_pending))
+        {
+            paths.push(arg);
+        }
+    }
+    paths
+}
+
 fn search_targets(
+    name: &str,
     args: &[String],
     dir: &str,
     vars: &HashMap<String, String>,
 ) -> Option<Vec<PathBuf>> {
+    if args.iter().any(|a| a.starts_with('<')) {
+        return None;
+    }
     let mut found = Vec::new();
     let mut skip = false;
-    for arg in args {
+    for arg in path_args(name, args) {
         if std::mem::take(&mut skip) {
             continue;
         }
-        if arg.starts_with('<') {
-            return None;
-        }
-        if arg.contains('>') {
+        if is_redirect(arg) {
             skip = arg.ends_with('>');
             continue;
         }
-        if arg.starts_with('-') {
-            continue;
-        }
         let expanded = push_guard::expand_vars(arg, vars);
-        if expanded.contains('$') && expanded.contains('/') {
+        if expanded.contains('$') {
             return None;
         }
         let fixed = match expanded.find(['*', '?', '[']) {
@@ -330,7 +374,8 @@ fn search_targets(
             None => expanded.as_str(),
         };
         let path = resolve(dir, fixed);
-        if !fixed.is_empty() && path.exists() {
+        let absolute = fixed.starts_with('/') || fixed.starts_with("~/");
+        if !fixed.is_empty() && (absolute || path.exists()) {
             found.push(path);
         }
     }
@@ -342,7 +387,7 @@ fn search_hit(s: &[String], dir: &str, vars: &HashMap<String, String>) -> Option
     if !matches!(name, "find" | "grep" | "egrep" | "fgrep") {
         return None;
     }
-    let mut targets = search_targets(&s[1..], dir, vars)?;
+    let mut targets = search_targets(name, &s[1..], dir, vars)?;
     if targets.is_empty() {
         targets.push(PathBuf::from(dir));
     }

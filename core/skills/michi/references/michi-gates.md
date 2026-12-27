@@ -60,7 +60,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 **Definição de done única (dono desta regra).** Um SP só está done com tudo abaixo verde, verificável por comando:
 - **Gate completo local:** suite completa — testes, lint, cobertura e ratchet — verde uma vez antes de `git push` (ver «Orçamento de gates»); não basta o que o diff tocou.
 - **Base integrada:** merge/rebase da base (`master`/`main`) no ramo antes do push; worktree atrás da base = merge primeiro.
-- **Pré-check de migration:** backup feito e `supabase projects list` (projeto ligado confirmado) antes de qualquer migration; ordem fixa na memória `backup-antes-de-migrations`.
+- **Pré-check de migration:** backup feito e `supabase projects list` (projeto ligado confirmado) antes de qualquer migration; o `kf guard` bloqueia sem backup fresco (`migrationBackup` no kaizen.config.json; dumps nunca no vault). Ordem fixa: backup → `supabase db push --linked --dry-run` → consentimento → push com `--yes`; `login` e `link` são do utilizador.
 - **Checklist deliverable→evidência:** tabela no report (`report/references/report-template.md`); dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede `kf sp-move ... done`.
 - **Release só Done** com release notes presentes na checklist.
 
