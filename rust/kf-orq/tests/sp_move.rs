@@ -380,3 +380,23 @@ fn missing_slug_points_to_sp_migrate() {
     let err = move_sp(&e, "only-in-vault", "doing", None).unwrap_err();
     assert!(err.contains("sp-migrate"), "{err}");
 }
+
+#[test]
+fn start_and_advance_find_a_mother_in_another_project() {
+    let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let d = tmp("cross");
+    let env = env(&d);
+    make_sp(&d, "infra/TODO", "mother-x", "TODO", "infra", "# m\n");
+    let kid = d.join("central/atlas/TODO/kid.md");
+    std::fs::create_dir_all(kid.parent().unwrap()).unwrap();
+    std::fs::write(
+        &kid,
+        "---\nstatus: TODO\nupdated: 2026-10-01T10:00:00Z\nslug: kid\nproject: atlas\nparent: mother-x\n---\n",
+    )
+    .unwrap();
+    start(&env, "kid", None).unwrap();
+    assert!(d.join("central/atlas/Doing/kid.md").exists());
+    assert!(d.join("central/infra/Doing/mother-x.md").exists());
+    advance(&env, "kid", None).unwrap();
+    assert!(d.join("central/atlas/Done/kid.md").exists());
+}

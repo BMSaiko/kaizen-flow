@@ -260,6 +260,13 @@ fn record_metrics(env: &Env, dst: &Path) -> String {
     }
 }
 
+fn parent_index(sps: &[Sp], child: &Sp, parent: &str) -> Option<usize> {
+    let named = |s: &Sp| s.slug == parent;
+    sps.iter()
+        .position(|s| named(s) && s.project == child.project)
+        .or_else(|| sps.iter().position(named))
+}
+
 pub(crate) fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, String)>> {
     let child_path = std::fs::canonicalize(child_path).unwrap_or_else(|_| child_path.to_path_buf());
     let sps = kf_sp::sp_resolve::central_sps();
@@ -272,10 +279,7 @@ pub(crate) fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, S
     if child.parent.is_empty() {
         return Ok(None);
     }
-    let Some(mother_idx) = sps
-        .iter()
-        .position(|s| s.project == child.project && s.slug == child.parent)
-    else {
+    let Some(mother_idx) = parent_index(&sps, child, &child.parent) else {
         return Err(format!(
             "SP-mãe '{}' não encontrado em {}",
             child.parent, child.project
@@ -445,11 +449,7 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
     let matches = |s: &Sp| s.slug == slug && (proj.is_empty() || s.project == proj);
     let sps = kf_sp::sp_resolve::central_sps();
     if let Some(kid) = sps.iter().find(|s| matches(s)) {
-        if !kid.parent.is_empty()
-            && !sps
-                .iter()
-                .any(|s| s.project == kid.project && s.slug == kid.parent)
-        {
+        if !kid.parent.is_empty() && parent_index(&sps, kid, &kid.parent).is_none() {
             return Err(format!(
                 "SP-mãe '{}' não encontrado em {}; nada foi movido",
                 kid.parent, kid.project
@@ -495,11 +495,7 @@ fn chain_of(sps: &[Sp], kid: &Sp) -> Vec<Sp> {
     let mut seen = vec![kid.slug.clone()];
     let mut cur = kid.clone();
     while !cur.parent.is_empty() && !seen.contains(&cur.parent) {
-        let Some(next) = sps
-            .iter()
-            .find(|s| s.project == kid.project && s.slug == cur.parent)
-            .cloned()
-        else {
+        let Some(next) = parent_index(sps, &cur, &cur.parent).map(|i| sps[i].clone()) else {
             break;
         };
         seen.push(next.slug.clone());
