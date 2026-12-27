@@ -54,6 +54,7 @@ fn main() -> ExitCode {
     if args
         .first()
         .is_some_and(|a| STATE_CHANGING.contains(&a.as_str()))
+        && !(args[0] == "sp-fechar" && args.iter().any(|a| a == "--check"))
     {
         if let Some(msg) = kf_guard::repo_guard::check_state_change() {
             eprintln!("{msg}");

@@ -592,7 +592,44 @@ pub fn write_package(
     pr: &str,
 ) -> Result<(PathBuf, Value), String> {
     let dir = package_dir(sp);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    write_package_at(sp, &dir, cwd, base, gates, pr).map(|d| (dir, d))
+}
+
+pub fn preview_package(
+    sp: &Sp,
+    cwd: Option<&Path>,
+    gates: &[GateRes],
+) -> Result<Vec<String>, String> {
+    let scratch = std::env::temp_dir().join(format!(
+        "kf-package-preview-{}-{}",
+        std::process::id(),
+        sp.slug
+    ));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+    for entry in std::fs::read_dir(package_dir(sp))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_file())
+    {
+        std::fs::copy(entry.path(), scratch.join(entry.file_name())).map_err(|e| e.to_string())?;
+    }
+    let problems = write_package_at(sp, &scratch, cwd, None, gates, "")
+        .map(|d| validate(&d, has_ui(sp), Some(&scratch)));
+    let _ = std::fs::remove_dir_all(&scratch);
+    problems
+}
+
+fn write_package_at(
+    sp: &Sp,
+    dir: &Path,
+    cwd: Option<&Path>,
+    base: Option<&str>,
+    gates: &[GateRes],
+    pr: &str,
+) -> Result<Value, String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let previous = dir.join("provas.json");
     let manual: Vec<Value> = std::fs::read_to_string(&previous)
         .ok()
@@ -637,7 +674,7 @@ pub fn write_package(
         );
     }
     write_file(&previous, &pretty(&d))?;
-    Ok((dir, d))
+    Ok(d)
 }
 
 fn gates_of(d: &Value) -> Vec<GateRes> {
