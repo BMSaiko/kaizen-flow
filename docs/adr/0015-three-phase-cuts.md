@@ -1,6 +1,6 @@
 # 0015: three required phases, cuts in the SP, review per repo
 
-Status: accepted (2026-12-25, BMS); the review decision was superseded on 2026-12-27: the independent reviewer (`kf sp-revisor`) and the `review` key were removed
+Status: accepted (2026-12-25, BMS); the review decision was superseded on 2026-12-27: the independent reviewer and the `review` key were removed
 
 ## Context
 Agents skipped `entender` (58%) and `plano` (28%) by hand. Few SPs declared a tier, so almost all got the strictest one.
