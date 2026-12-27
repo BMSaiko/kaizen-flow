@@ -11,3 +11,5 @@ Uma só implementação: `kf guard check` (`rust/kf-guard/src/repo_guard.rs`). O
 | `kf context-budget --hook` | arranque | limite de contexto | só via hook |
 
 Os comandos que mudam estado só aplicam o guard com `KF_PROJECT_DIR` ou `CLAUDE_PROJECT_DIR` definido. Recuperação do guard de worktree: `KF_WORKTREE_GUARD=off`.
+
+`kf slow-cmd` (`PostToolUse` Bash): depois de um `gh pr create` ou `kf pr-corpo --criar` que devolve o URL do PR, num repo com `.github/workflows`, manda o agente correr `kf ci-watch <nº> --repo <owner/repo>` em background.

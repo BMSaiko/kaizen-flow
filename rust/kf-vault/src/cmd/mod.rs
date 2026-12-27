@@ -26,6 +26,7 @@ pub mod notices_hook;
 pub mod pane_launch;
 pub mod pending;
 pub mod phase_guard;
+pub mod pr_watch_hint;
 pub mod question;
 pub mod skill_phase_warn;
 pub mod slow_cmd;
