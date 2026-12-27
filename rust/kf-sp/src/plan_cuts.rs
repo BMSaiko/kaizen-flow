@@ -50,6 +50,13 @@ pub fn plan_dirs_for(root: &Path, slug: &str) -> Vec<PathBuf> {
             }
         }
     }
+    if let Some(vault) = crate::sp_metrics::configured_reports_root() {
+        for dir in plan_dirs(&vault) {
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+    }
     dirs
 }
 

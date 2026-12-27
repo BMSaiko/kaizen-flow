@@ -9,6 +9,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 - Handoffs send `/clear` to Claude Code instead of `/new`, so they also work from the phone client; pi and codex still get `/new`.
 - Handoff no longer types into a pane that is still busy on a narrow screen: the herdr agent status and the dialog footer count as busy, and a wait that times out is an error instead of "free".
+- `kf sp-loop check` no longer hangs when stdin is left open and silent.
+- Plans kept in the vault named by `reportsRoot` are now found when working in another repo.
 
 ### Removed (independent review)
 
