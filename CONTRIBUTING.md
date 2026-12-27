@@ -62,7 +62,7 @@ Personal values never live in `core/`: `kf init`/`doctor` fill the `{{userName}}
 
 ## Zero `.py` (python-zero concluído)
 
-A migração para Rust acabou: não há nenhum `.py` no repo. A política e o histórico vivem em [docs/rust-migracao.md](docs/rust-migracao.md); a guarda `kf-quality::rust_migracao` falha com qualquer `.py` novo. Todo o código novo do kf é Rust (`rust/`), com contrato em `docs/contratos-orquestracao.md` para orquestração.
+A migração para Rust acabou: não há nenhum `.py` no repo. A política e o histórico vivem em [docs/rust-migracao.md](docs/rust-migracao.md); a guarda `kf-quality::rust_migration` falha com qualquer `.py` novo. Todo o código novo do kf é Rust (`rust/`), com contrato em `docs/contratos-orquestracao.md` para orquestração.
 
 ## Branch protection (ação do maintainer)
 
