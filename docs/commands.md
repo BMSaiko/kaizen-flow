@@ -200,7 +200,7 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | `kf kf-painel-hook` | Hook that tracks the state of the agent panel |
 | `kf da-stop` | Stop handling for the deep-acting phase |
 | `kf inflight` | Record running Bash commands and report the ones a closed session left unfinished |
-| `kf slow-cmd` | Hook that flags commands slower than 90 s |
+| `kf slow-cmd` | Hook that flags commands slower than 90 s and orders a CI watch after a new PR |
 | `kf herdr-panes-check` | Check herdr pane sprawl against the tab limit |
 
 ### Personal study helpers

@@ -175,18 +175,25 @@ pub fn run(_args: &[String]) -> u8 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    match evaluate(&raw, log_path().as_deref(), now) {
-        Ok(Some(message)) => {
-            let out = json!({
-                "hookSpecificOutput": {
-                    "hookEventName": "PostToolUse",
-                    "additionalContext": message,
-                }
-            });
-            println!("{out}");
+    let slow = match evaluate(&raw, log_path().as_deref(), now) {
+        Ok(message) => message,
+        Err(e) => {
+            eprintln!("kf slow-cmd: {e}");
+            None
         }
-        Ok(None) => {}
-        Err(e) => eprintln!("kf slow-cmd: {e}"),
+    };
+    let messages: Vec<String> = [slow, crate::cmd::pr_watch_hint::hint(&raw)]
+        .into_iter()
+        .flatten()
+        .collect();
+    if !messages.is_empty() {
+        let out = json!({
+            "hookSpecificOutput": {
+                "hookEventName": "PostToolUse",
+                "additionalContext": messages.join("\n"),
+            }
+        });
+        println!("{out}");
     }
     0
 }

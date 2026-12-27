@@ -140,7 +140,7 @@ pub const TABLE: &[Entry] = &[
     e("resposta", "michi", "Record or read the answer to a pending question", "kf resposta <valor> [--id ID] | --ler [--id ID] | --listar"),
     e("avisos-hook", "hook", "Hook that surfaces pending warnings", "kf avisos-hook [post|stop]"),
     e("inflight", "hook", "Record running Bash commands and report the ones a closed session left unfinished", "kf inflight <record|clear|report> < event.json"),
-    e("slow-cmd", "hook", "Hook that flags commands slower than 90 s", "kf slow-cmd < event.json"),
+    e("slow-cmd", "hook", "Hook that flags commands slower than 90 s and orders a CI watch after a new PR", "kf slow-cmd < event.json"),
     e("handoff", "loop", "Hand a free conversation over to a new session", kf_vault::cmd::handoff::HELP),
     e("handoff-resume", "loop", "Resume from a pending handoff", "kf handoff-resume"),
     e("loop-handoff", "loop", "Hand a loop over to a new session", kf_vault::cmd::loop_handoff::HELP),
