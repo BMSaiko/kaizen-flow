@@ -27,7 +27,7 @@ A «Prova» inclui os paths `proofs/...` citados no SP, os comandos das `gates:`
 
 ## Sem review
 
-Só no `sp-loop` e só quando o review não foi feito: não bloquear o SP; usar `kf pr-corpo <SP.md> --sem-review` em vez de `--review`, que escreve «Review real: não feito» na Prova, e continuar o ciclo. Review feito e não aprovado não conta: rc 2, mesmo com `--sem-review`.
+Não há revisor independente: usar `kf pr-corpo <SP.md> --sem-review`, que escreve «Review real: não feito» na Prova. `--review <estado.json>` só com um veredicto APROVADO de `kf auditar ciclo`; um veredicto não aprovado dá rc 2, mesmo com `--sem-review`.
 
 ## Provas visuais
 
