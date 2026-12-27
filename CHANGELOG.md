@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Removed (independent review)
+
+- `kf sp-revisor`, the `review` config key and the `verificar/review` step. Verifying closes on the gates; a `kf auditar ciclo` verdict that is not APROVADO still blocks the PR.
+
 ### Added
 - Skill `/dogfood`: does a real task with what was built and fixes what is hard to use. It runs after `/verify` in the michi verify phase.
 - Skill `/verify`: builds the project, uses the change as a user would and tries to break it in an isolated folder. The michi verify phase runs it after the gates when behaviour changes.

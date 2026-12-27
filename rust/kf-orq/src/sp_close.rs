@@ -694,13 +694,7 @@ fn find_sp(slug: &str, project: Option<&str>) -> Result<Sp, String> {
     }
 }
 
-fn missing_phases(
-    sp: &Sp,
-    root: &Path,
-    commit_dir: &Path,
-    slug: &str,
-) -> Result<Vec<String>, String> {
-    let review = kf_sp::phases::review_required(Some(&sp.path), slug, root);
+fn missing_phases(root: &Path, commit_dir: &Path, slug: &str) -> Result<Vec<String>, String> {
     let journals = kf_sp::phases::journals_for(root, Some(commit_dir), slug);
     Ok(if journals.is_empty() {
         kf_sp::phases::REQUIRED
@@ -708,7 +702,7 @@ fn missing_phases(
             .map(String::from)
             .collect()
     } else {
-        kf_sp::phases::missing_in_journals(&journals, review)
+        kf_sp::phases::missing_in_journals(&journals)
     })
 }
 
@@ -742,13 +736,12 @@ pub fn preflight(
     }
     let mut out = Vec::new();
     if !sem_fases {
-        let falta = missing_phases(&sp, root, commit_dir, &sp.slug)?;
+        let falta = missing_phases(root, commit_dir, &sp.slug)?;
         if !falta.is_empty() {
-            let review = kf_sp::phases::review_required(Some(&sp.path), &sp.slug, root);
             out.push(format!(
                 "FALTA: fases {}\n{}",
                 falta.join(", "),
-                kf_sp::phases::hints(&falta, review).trim_end()
+                kf_sp::phases::hints(&falta).trim_end()
             ));
         }
     }
@@ -921,7 +914,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         ));
     }
     let slug = sp.slug.clone();
-    let falta = missing_phases(&sp, root, &o.commit_dir, &slug)?;
+    let falta = missing_phases(root, &o.commit_dir, &slug)?;
     if o.sem_fases.is_none() {
         if !falta.is_empty() && o.auto_evidencia {
             let text = read_sp(&sp.path)?;
@@ -934,10 +927,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
                 1,
                 vec![
                     format!("faltam fases: {}", falta.join(", ")),
-                    kf_sp::phases::hints(
-                        &falta,
-                        kf_sp::phases::review_required(Some(&sp.path), &slug, root),
-                    )
+                    kf_sp::phases::hints(&falta)
                     .trim_end()
                     .to_string(),
                     format!(
@@ -1079,7 +1069,7 @@ pub fn readiness(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>)
         blockers.push(format!("SP está em {}, não em Doing", sp.status));
     }
     if o.sem_fases.is_none() {
-        let missing = missing_phases(&sp, root, &o.commit_dir, &slug)?;
+        let missing = missing_phases(root, &o.commit_dir, &slug)?;
         if !missing.is_empty() && o.auto_evidencia {
             blockers.extend(proven_pr(&text, gh_pr_json, gh_pr_checks).err());
         } else if !missing.is_empty() {

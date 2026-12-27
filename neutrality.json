@@ -8,7 +8,6 @@
     "rust/kf-vault/src/cmd/handoff_pane.rs",
     "rust/kf-vault/src/cmd/handoff/launch.rs",
     "rust/kf-vault/src/cmd/sp_handoff.rs",
-    "rust/kf-vault/src/cmd/sp_revisor.rs",
     "rust/kf-vault/src/cmd/amata_",
     "rust/kf-core/src/context_guard.rs",
     "rust/kf-orq/src/herdr",

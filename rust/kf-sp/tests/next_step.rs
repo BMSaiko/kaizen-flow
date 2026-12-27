@@ -8,13 +8,11 @@ fn facts(status: &str, missing: &[&str]) -> Facts {
         sp: "/sps/s.md".into(),
         status: status.into(),
         missing: missing.iter().map(|m| m.to_string()).collect(),
-        review_required: true,
         gates_declared: true,
         push_allowed: true,
         pr_allowed: true,
         merge_allowed: true,
         review: Review {
-            findings: "/w/s.achados.md".into(),
             verdict_file: "/w/s.veredicto".into(),
             ..Review::default()
         },
@@ -69,18 +67,9 @@ type Case = (
 
 fn table() -> Vec<Case> {
     let verify = || facts("Doing", &ALL[3..]);
-    let gated = || Facts {
-        gated: true,
-        ..verify()
-    };
     let ship = |r: Option<Remote>| {
         let mut f = shipping(r);
         f.review.verdict = Some("APROVADO".into());
-        f
-    };
-    let with_verdict = |v: &str| {
-        let mut f = gated();
-        f.review.verdict = Some(v.into());
         f
     };
     vec![
@@ -260,68 +249,6 @@ fn table() -> Vec<Case> {
             "git -C /w merge origin/main",
             true,
             Some(EC_BEHIND),
-        ),
-        (
-            "review missing",
-            Facts {
-                remote: remote(Pr::Missing { pushed: false }),
-                ..gated()
-            },
-            "verificar",
-            "kf sp-revisor --sp /sps/s.md --achados /w/s.achados.md --base origin/main --cwd /w",
-            false,
-            None,
-        ),
-        (
-            "review with uncommitted work",
-            {
-                let mut f = Facts {
-                    remote: remote(Pr::Missing { pushed: false }),
-                    ..gated()
-                };
-                f.remote.as_mut().unwrap().dirty = true;
-                f
-            },
-            "verificar",
-            "git -C /w status --short",
-            true,
-            None,
-        ),
-        (
-            "findings not judged",
-            {
-                let mut f = gated();
-                f.review.findings_pending = true;
-                f
-            },
-            "verificar",
-            "kf auditar ciclo /w/s.veredicto --achados /w/s.achados.md",
-            false,
-            None,
-        ),
-        (
-            "review asks for fixes",
-            with_verdict("CORRIGIR"),
-            "verificar",
-            "kf sp-revisor --sp /sps/s.md --achados /w/s.achados.md",
-            false,
-            None,
-        ),
-        (
-            "review escalated",
-            with_verdict("ESCALAR"),
-            "verificar",
-            "kf sp-revisor --sp /sps/s.md --achados /w/s.achados.md",
-            true,
-            None,
-        ),
-        (
-            "review approved",
-            with_verdict("APROVADO"),
-            "verificar",
-            "kf sp-journal done --fase review --evidencia /w/s.veredicto --slug s",
-            false,
-            None,
         ),
         (
             "ship without a repo",
@@ -525,7 +452,6 @@ fn journal_commands_name_the_worktree_and_paths_with_spaces_are_quoted() {
 #[test]
 fn a_small_sp_opens_the_pull_request_without_review() {
     let f = Facts {
-        review_required: false,
         remote: remote(Pr::Missing { pushed: true }),
         ..facts("Doing", &["ship"])
     };
@@ -643,7 +569,6 @@ fn a_quality_profile_asks_for_its_proofs_before_publishing() {
     let mut f = shipping(open_pr("pronto"));
     f.remote.as_mut().unwrap().audit = Some(audit(true));
     f.remote.as_mut().unwrap().review_proof = true;
-    assert!(decide(&f).cmd.unwrap().contains("kf sp-revisor"));
     f.review.verdict = Some("APROVADO".into());
     assert_eq!(
         decide(&f).cmd.as_deref(),
@@ -672,20 +597,8 @@ fn a_repo_without_pull_requests_records_the_commit() {
     assert!(decide(&f).block.is_some());
 }
 
-#[test]
-fn a_waived_review_opens_the_pull_request_without_the_refused_verdict() {
-    let mut f = shipping(remote(Pr::Missing { pushed: true }));
-    f.review.verdict = Some("ESCALAR".into());
-    let cmd = decide(&f).cmd.unwrap();
-    assert!(
-        cmd.contains("--sem-review") && !cmd.contains("--review "),
-        "{cmd}"
-    );
-}
-
-fn rejected_without_review(remote: Option<Remote>, review_proof: bool) -> Step {
+fn rejected_verdict(remote: Option<Remote>, review_proof: bool) -> Step {
     let mut f = Facts {
-        review_required: false,
         ..facts("Doing", &["ship"])
     };
     f.gated = true;
@@ -696,10 +609,9 @@ fn rejected_without_review(remote: Option<Remote>, review_proof: bool) -> Step {
 }
 
 #[test]
-fn review_off_ignores_a_profile_that_demands_one() {
+fn a_missing_verdict_ignores_a_profile_that_demands_one() {
     for pr in [remote(Pr::Missing { pushed: true }), open_pr("pronto")] {
         let mut f = Facts {
-            review_required: false,
             ..facts("Doing", &["ship"])
         };
         f.gated = true;
@@ -714,7 +626,7 @@ fn review_off_ignores_a_profile_that_demands_one() {
 #[test]
 fn review_off_still_blocks_a_rejected_verdict() {
     for pr in [remote(Pr::Missing { pushed: true }), open_pr("pronto")] {
-        let s = rejected_without_review(pr, false);
+        let s = rejected_verdict(pr, false);
         assert!(s.block.is_some(), "{s:?}");
         assert!(!s.cmd.unwrap().contains("sp-revisor"));
     }

@@ -107,7 +107,7 @@ fn missing_phase_is_reported_not_silent() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = scratch("missing");
     write_sp(&d, "Doing", "a", "true");
-    for phase in PHASES.iter().filter(|p| **p != "review") {
+    for phase in PHASES.iter().filter(|p| **p != "gates") {
         kf_sp::sp_journal::finish(&d, "a", phase, phase).unwrap();
     }
     let (rc, lines) = close(&d, "a", &opts(&d, false)).unwrap();

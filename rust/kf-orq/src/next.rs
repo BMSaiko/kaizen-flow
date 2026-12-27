@@ -2,7 +2,7 @@ use crate::pr_watch::{classify, fetch};
 use crate::proc;
 use crate::sp_close::{faltas_texto, pr_url, reflect_pendentes};
 use kf_sp::next_step::{decide, Audit, Facts, Pr, Remote, Review, Step};
-use kf_sp::phases::{front_field, journals_for, progress, review_required, REQUIRED};
+use kf_sp::phases::{front_field, journals_for, progress, REQUIRED};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{eligibility, Sp};
 use kf_sp::sp_report::{git_line, git_out};
@@ -101,23 +101,14 @@ fn modified(path: &Path) -> Option<std::time::SystemTime> {
 
 fn review_of(root: &Path, slug: &str) -> Review {
     let dir = kf_disco::state_dir(root);
-    let findings = dir.join(format!("{slug}.achados.md"));
     let verdict_file = dir.join(format!("{slug}.veredicto"));
     let verdict = std::fs::read_to_string(&verdict_file)
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
         .and_then(|v| v["veredicto"].as_str().map(String::from));
-    let findings_pending = match (modified(&findings), modified(&verdict_file)) {
-        (Some(f), Some(v)) => f > v && verdict.as_deref() == Some("CORRIGIR"),
-        (Some(_), None) => true,
-        _ => false,
-    };
     Review {
-        findings: findings.to_string_lossy().into_owned(),
         verdict_file: verdict_file.to_string_lossy().into_owned(),
         verdict,
-        findings_pending,
-        place: None,
     }
 }
 
@@ -344,8 +335,7 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
         .unwrap_or(cwd)
         .to_path_buf();
     let journals = journals_for(&root, Some(cwd), &sp.slug);
-    f.review_required = review_required(Some(&sp.path), &sp.slug, &root);
-    let p = progress(&journals, f.review_required);
+    let p = progress(&journals);
     f.missing = if journals.is_empty() {
         REQUIRED.into_iter().map(String::from).collect()
     } else {
@@ -353,7 +343,6 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
     };
     f.open = p.open;
     f.gated = p.gated;
-    f.reviewed = p.reviewed;
     f.gates_green = field("gates_verde") == "sim" && !p.gates_revoked;
     let phase = f.missing.first().map(String::as_str);
     if field("modo") != "manual" && phase == Some("fazer") {
@@ -377,11 +366,6 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
         );
     }
     f.review = review_of(&root, &sp.slug);
-    if f.remote.is_none() {
-        f.review.place = kf_wt::sb_worktree::main_worktree(&root)
-            .and_then(|main| kf_sp::sp_preflight::main_branch(&root, &main.to_string_lossy()))
-            .map(|base| (base, root.to_string_lossy().into_owned()));
-    }
     if phase.is_none() {
         f.gaps = gaps_of(sp, &text);
     }

@@ -122,11 +122,8 @@ pub struct Remote {
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Review {
-    pub findings: String,
     pub verdict_file: String,
     pub verdict: Option<String>,
-    pub findings_pending: bool,
-    pub place: Option<(String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -139,8 +136,6 @@ pub struct Facts {
     pub open: Option<(String, String, bool)>,
     pub missing: Vec<String>,
     pub gated: bool,
-    pub reviewed: bool,
-    pub review_required: bool,
     pub gates_declared: bool,
     pub gates_green: bool,
     pub push_allowed: bool,
@@ -298,9 +293,6 @@ fn verify(f: &Facts) -> Step {
     if !f.gated || f.remote.as_ref().is_some_and(|r| r.stale) {
         return gates(f);
     }
-    if f.review_required && !f.reviewed {
-        return review(f);
-    }
     f.begin_or_end("verificar", "verificar", "fechar o passo que ficou aberto")
 }
 
@@ -383,60 +375,6 @@ fn dirty(f: &Facts, phase: &str) -> Option<Step> {
     )
 }
 
-fn review(f: &Facts) -> Step {
-    let r = &f.review;
-    if r.findings_pending {
-        return f.step(
-            "verificar",
-            format!(
-                "kf auditar ciclo {} --achados {}",
-                quote(&r.verdict_file),
-                quote(&r.findings)
-            ),
-            "review feita, por decidir",
-        );
-    }
-    if r.verdict.as_deref() == Some("APROVADO") {
-        return f.step(
-            "verificar",
-            f.journal(&format!(
-                "done --fase review --evidencia {}",
-                quote(&r.verdict_file)
-            )),
-            "review aprovada, por registar no journal",
-        );
-    }
-    if let Some(s) = dirty(f, "verificar") {
-        return s;
-    }
-    let place = f
-        .remote
-        .as_ref()
-        .map(|r| (r.base.clone(), r.dir.clone()))
-        .or_else(|| r.place.clone())
-        .map(|(base, dir)| format!(" --base {} --cwd {}", quote(&base), quote(&dir)))
-        .unwrap_or_default();
-    let step = f.step(
-        "verificar",
-        format!(
-            "kf sp-revisor --sp {} --achados {}{place}",
-            quote(&f.sp),
-            quote(&r.findings)
-        ),
-        match r.verdict.as_deref() {
-            Some("CORRIGIR") => format!("corrigir os achados de {} e rever outra vez", r.findings),
-            _ => "review independente em falta; demora até 15 min, correr em background".into(),
-        },
-    );
-    if r.verdict.as_deref() == Some("ESCALAR") {
-        return step.blocked(format!(
-            "a review não convergiu: decisão humana; para recomeçar, apagar {}",
-            r.verdict_file
-        ));
-    }
-    step
-}
-
 fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
     if let Some(a) = r.audit.as_ref().filter(|a| !a.done) {
         return Some(f.step(
@@ -453,9 +391,6 @@ fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
     }
     let verdict = f.review.verdict.as_deref();
     let approved = verdict == Some("APROVADO");
-    if f.review_required {
-        return (r.review_proof && !approved).then(|| review(f));
-    }
     verdict.filter(|_| !approved).map(|v| {
         f.step(
             "ship",
@@ -493,7 +428,7 @@ fn ship(f: &Facts) -> Step {
         quote(base)
     );
     let approved = f.review.verdict.as_deref() == Some("APROVADO");
-    let create = if approved && (f.review_required || r.review_proof) {
+    let create = if approved {
         create
     } else {
         create.replace(
@@ -561,11 +496,10 @@ fn ship(f: &Facts) -> Step {
             "aguarda-review" => f
                 .step("ship", close, "PR verde à espera de review")
                 .blocked(detail.clone()),
-            _ if !f.review_required && proofs(f, r).is_some() => proofs(f, r).unwrap(),
+            _ if proofs(f, r).is_some() => proofs(f, r).unwrap(),
             _ if !r.method => f
                 .step("ship", watch, "PR verde, num repo sem método worktree-pr")
                 .blocked("pedir o merge ao humano"),
-            _ if proofs(f, r).is_some() => proofs(f, r).unwrap(),
             _ if !r.auto_merge => f
                 .step("ship", close, "PR verde; depois do merge, registar o ship")
                 .blocked("o repo não tem `pr_merge: auto-se-verde`: pedir o merge ao humano"),

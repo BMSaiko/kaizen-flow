@@ -24,7 +24,6 @@
 - `/clear`: on pi it is sent to the model as a message and clears nothing.
 - **Painéis paralelos (`painel_backend`, `herdr`)**: pi não tem multiplexador; `herdr` só existe em Claude Code.
 - **Painéis interativos (`sp-autor`, `sp-list` seletor)**: requerem `AskUserQuestion` modal + painel dedicado.
-- **Reviewer (`kf sp-revisor`)**: runs as a `claude -p` process, so it needs the `claude` CLI logged in even when the SP runs on pi.
 - **Hooks de painel (`kf kf-painel-hook` Stop/Notification/UserPromptSubmit)**: herdr não existe em pi.
 - **Escrita no painel via tmux**: substituído pelo envio de `kf handoff`/`kf sp-handoff`, que corre em pi; só os painéis interativos de Claude Code ficam de fora.
 - **`kf ask-guard` / `kf tab-title` (hooks Stop/SessionStart)**: não correm em pi.

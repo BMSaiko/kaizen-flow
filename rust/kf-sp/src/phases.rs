@@ -32,29 +32,6 @@ pub fn canonical_of(phase: &str) -> Option<&'static str> {
 
 pub const REQUIRED: [&str; 3] = ["fazer", "verificar", "ship"];
 
-pub fn review_required(sp: Option<&Path>, slug: &str, root: &Path) -> bool {
-    let repo = sp
-        .and_then(kf_wt::gates_repo::repo_of_sp)
-        .filter(|r| kf_wt::sb_worktree::main_worktree(r).is_some());
-    let dir = repo
-        .as_deref()
-        .and_then(|r| {
-            kf_wt::sb_worktree::worktree_for_slug(r, slug)
-                .ok()
-                .flatten()
-        })
-        .or(repo)
-        .unwrap_or_else(|| root.to_path_buf());
-    kf_config::review_enabled(&dir)
-}
-
-fn central_path(slug: &str) -> Option<PathBuf> {
-    crate::sp_resolve::central_sps()
-        .into_iter()
-        .find(|s| s.slug == slug)
-        .map(|s| s.path)
-}
-
 pub fn work_of(phase: &str) -> (&'static str, &'static str) {
     match phase {
         "entender" => ("dr", "dr"),
@@ -63,21 +40,20 @@ pub fn work_of(phase: &str) -> (&'static str, &'static str) {
     }
 }
 
-pub fn how_to_satisfy(phase: &str, review: bool) -> &'static str {
+pub fn how_to_satisfy(phase: &str) -> &'static str {
     match phase {
         "entender" => "close a step in entender: kf sp-journal done --fase dr --evidencia \"<proof>\"",
         "plano" => "close a step in plano: kf sp-journal done --fase dp --evidencia \"<proof>\"",
         "fazer" => "close a step in fazer: kf sp-journal done --fase da --evidencia \"<proof>\"",
-        "verificar" if !review => "close verificar/gates: kf gate --full",
-        "verificar" => "close verificar/gates and verificar/review: kf gate --full, then kf sp-journal done --fase review --evidencia <verdict.json>",
+        "verificar" => "close verificar/gates: kf gate --full",
         _ => "close ship/pr (docs, report and reflect do not count): kf pr-fechar <pr> --sp <slug>; without PRs: kf sp-journal passo ship/commit, then kf sp-journal fim",
     }
 }
 
-pub fn hints(missing: &[String], review: bool) -> String {
+pub fn hints(missing: &[String]) -> String {
     missing
         .iter()
-        .map(|p| format!("  {p}: {}\n", how_to_satisfy(p, review)))
+        .map(|p| format!("  {p}: {}\n", how_to_satisfy(p)))
         .collect()
 }
 
@@ -173,16 +149,6 @@ fn closed_steps(events: &[Event]) -> Vec<(String, String, String)> {
         .collect()
 }
 
-fn reviewed(events: &[Event]) -> bool {
-    closed_steps(events)
-        .iter()
-        .any(|(phase, step, ev)| match phase.as_str() {
-            "review" => true,
-            "verificar" => step.contains("review") || (ev == "skip" && step == "verificar"),
-            _ => false,
-        })
-}
-
 fn gated(events: &[Event]) -> bool {
     closed_steps(events)
         .iter()
@@ -203,9 +169,9 @@ fn shipped(events: &[Event]) -> bool {
         })
 }
 
-pub(crate) fn satisfied_for(events: &[Event], review: bool) -> HashSet<String> {
+pub(crate) fn satisfied_for(events: &[Event]) -> HashSet<String> {
     let mut done = satisfied(events);
-    if !gated(events) || (review && !reviewed(events)) {
+    if !gated(events) {
         done.remove("verificar");
     }
     if !shipped(events) {
@@ -245,8 +211,8 @@ fn eventos_de_journal(journal: &Path) -> Vec<Event> {
     sp_journal::read_journal(journal).map_or(Vec::new(), |(e, _)| e)
 }
 
-pub(crate) fn missing_em_journal(journal: &Path, review: bool) -> Vec<String> {
-    missing_in_journals(&[journal.to_path_buf()], review)
+pub(crate) fn missing_em_journal(journal: &Path) -> Vec<String> {
+    missing_in_journals(&[journal.to_path_buf()])
 }
 
 fn eventos_cronologicos(journals: &[PathBuf]) -> Vec<Event> {
@@ -259,15 +225,15 @@ fn eventos_cronologicos(journals: &[PathBuf]) -> Vec<Event> {
     events
 }
 
-pub fn missing_in_journals(journals: &[PathBuf], review: bool) -> Vec<String> {
-    missing_in(&eventos_cronologicos(journals), review)
+pub fn missing_in_journals(journals: &[PathBuf]) -> Vec<String> {
+    missing_in(&eventos_cronologicos(journals))
         .into_iter()
         .map(String::from)
         .collect()
 }
 
-pub(crate) fn missing_in(events: &[Event], review: bool) -> Vec<&'static str> {
-    let done = satisfied_for(events, review);
+pub(crate) fn missing_in(events: &[Event]) -> Vec<&'static str> {
+    let done = satisfied_for(events);
     REQUIRED
         .into_iter()
         .filter(|p| !done.contains(*p))
@@ -280,42 +246,31 @@ pub struct Progress {
     pub open: Option<(String, String, bool)>,
     pub gated: bool,
     pub gates_revoked: bool,
-    pub reviewed: bool,
 }
 
-pub fn progress(journals: &[PathBuf], review: bool) -> Progress {
+pub fn progress(journals: &[PathBuf]) -> Progress {
     let events = eventos_cronologicos(journals);
     Progress {
-        missing: missing_in(&events, review)
-            .into_iter()
-            .map(String::from)
-            .collect(),
+        missing: missing_in(&events).into_iter().map(String::from).collect(),
         open: sp_journal::open_steps(&events).pop(),
         gated: gated(&events),
         gates_revoked: events
             .iter()
             .rfind(|e| e.step == "gates")
             .is_some_and(|e| e.event == "revertido"),
-        reviewed: reviewed(&events),
     }
 }
 
-pub fn missing(root: &Path, slug: &str, review: bool) -> Vec<String> {
-    missing_em_journal(&sp_journal::paths(root, slug).1, review)
+pub fn missing(root: &Path, slug: &str) -> Vec<String> {
+    missing_em_journal(&sp_journal::paths(root, slug).1)
 }
 
-pub fn order_error(
-    root: &Path,
-    extra: Option<&Path>,
-    slug: &str,
-    review: bool,
-    fase: &str,
-) -> Option<String> {
+pub fn order_error(root: &Path, extra: Option<&Path>, slug: &str, fase: &str) -> Option<String> {
     let fase = fase.to_lowercase();
     let target = canonical_of(&fase)?;
     let idx = CANONICAL.iter().position(|p| *p == target)?;
     let events = eventos_cronologicos(&journals_for(root, extra, slug));
-    let done = satisfied_for(&events, review);
+    let done = satisfied_for(&events);
     let falta = REQUIRED.into_iter().find(|p| {
         CANONICAL
             .iter()
@@ -377,17 +332,12 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         .get("raiz")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    let sp = a
-        .get("sp")
-        .map(PathBuf::from)
-        .or_else(|| central_path(slug));
-    let review = review_required(sp.as_deref(), slug, &root);
     let req = REQUIRED;
     let journals = journals_for(&root, None, slug);
     let falta = if journals.is_empty() {
         req.iter().map(|p| p.to_string()).collect()
     } else {
-        missing_in_journals(&journals, review)
+        missing_in_journals(&journals)
     };
     if falta.is_empty() {
         return (
@@ -404,7 +354,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             "{} fases obrigatórias\nEM FALTA: {}\n{}",
             req.len(),
             falta.join(", "),
-            hints(&falta, review)
+            hints(&falta)
         ),
         String::new(),
         1,
@@ -417,7 +367,7 @@ mod tests {
 
     #[test]
     fn missing_ship_says_which_step_counts() {
-        let text = hints(&["ship".to_string()], true);
+        let text = hints(&["ship".to_string()]);
         assert!(text.contains("ship/pr"), "{text}");
         assert!(text.contains("report"), "{text}");
     }
@@ -427,7 +377,7 @@ mod tests {
         let d = kf_test::scratch(&format!("kf-fases-oe-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        assert!(order_error(&d, None, "s", true, "minha-fase").is_none());
+        assert!(order_error(&d, None, "s", "minha-fase").is_none());
         std::fs::remove_dir_all(&d).ok();
     }
 
