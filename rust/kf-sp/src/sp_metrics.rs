@@ -274,18 +274,23 @@ fn reports_ancestor(from: &Path) -> Option<&Path> {
         .find(|b| b.join("knowledge").join("infra").join("reports").is_dir())
 }
 
+pub(crate) fn configured_reports_root() -> Option<PathBuf> {
+    let sp_root = crate::sp_resolve::sp_root();
+    let data = sp_root.parent().unwrap_or(&sp_root);
+    kf_config::ler(data)
+        .get("reportsRoot")
+        .and_then(|v| v.as_str())
+        .map(PathBuf::from)
+        .filter(|p| reports_ancestor(p) == Some(p.as_path()))
+}
+
 fn tabela_reflect(desde: &Path) -> PathBuf {
     if let Some(base) = reports_ancestor(desde) {
         return base.join(REL);
     }
     let sp_root = crate::sp_resolve::sp_root();
     let data = sp_root.parent().unwrap_or(&sp_root);
-    let configured = kf_config::ler(data)
-        .get("reportsRoot")
-        .and_then(|v| v.as_str())
-        .map(PathBuf::from)
-        .filter(|p| reports_ancestor(p) == Some(p.as_path()));
-    match configured {
+    match configured_reports_root() {
         Some(root) => root.join(REL),
         None => data.join("reports").join("sp-metricas.md"),
     }
