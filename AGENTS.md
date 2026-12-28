@@ -11,6 +11,7 @@
 - The docs in `docs/` are the source of truth; follow them and report drift.
 - Gates green before commit (see `docs/development.md`).
 - Never read or commit secrets: `.env*`, keys, tokens.
+- A kaizen-flow bug or error found along the way gets fixed, even during a KF SP and outside its scope: with a test, in its own PR. Reporting it is not enough.
 
 ## Before the full gate
 - Run fmt and clippy (see Commands) and fix everything first.
