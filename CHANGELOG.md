@@ -5,6 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Removed (independent review and journal commands) — breaking
+
+- `kf pr-corpo --review` / `--sem-review` and `kf pr-fechar --review-estado`: pass the `kf auditar ciclo` state with `--veredicto`, optional; a verdict that is not APROVADO still blocks.
+- The `review` phase name and the `review` profile phase.
+- `kf sp-journal inicio` (use `passo`) and `reconstruir` (`estado` recovers corrupt state by itself); `hold` left the help. `skip` of the optional `preparar` phase records nothing.
+
 ### Removed (terminal and migration commands)
 
 - `kf term`, `kf term-ls`, `kf michi-handoff-auto` and `kf sp-migrate`. `kf pane` and `kf herdr` stay.
