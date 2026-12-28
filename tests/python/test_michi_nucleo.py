@@ -7,7 +7,7 @@ ROOT = Path(os.environ.get("MICHI_ROOT", Path(__file__).resolve().parent.parent.
 SKILLS = ROOT / "core" / "skills"
 SKILL = SKILLS / "michi" / "SKILL.md"
 REFS = SKILLS / "michi" / "references"
-FASES = ["grill-me", "dr", "dp", "da", "auditar", "kf-ship", "report", "reflect", "commit"]
+FASES = ["grill-me", "dr", "dp", "da", "auditar", "kf-ship", "reflect", "commit"]
 SKIP = ["skip <fase>", "go to DA"]
 
 
