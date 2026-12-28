@@ -76,3 +76,41 @@ fn create_sps_opens_one_story_per_new_bottleneck() {
     let made = fs::read_dir(sps.join("kaizen-flow/TODO")).unwrap().count();
     assert_eq!(made, 1, "{again}");
 }
+
+#[test]
+fn backlog_gap_is_created_once_and_then_appended() {
+    let dir = tempfile::tempdir().unwrap();
+    let doing = dir.path().join("sps/proj/Doing");
+    fs::create_dir_all(&doing).unwrap();
+    fs::create_dir_all(dir.path().join("sps/improvement-backlog/TODO")).unwrap();
+    let story = doing.join("proj-story-2026-12-28.md");
+    fs::write(&story, "---\nslug: proj-story-2026-12-28\n---\n# SP\n").unwrap();
+    let args = |cause: &'static str| {
+        [
+            "sp-reflect",
+            "--sp",
+            "proj-story-2026-12-28",
+            "--fase",
+            "ship",
+            "--causa",
+            cause,
+            "--backlog",
+            "flaky-gate",
+        ]
+    };
+    for cause in ["gate flaked", "gate flaked again"] {
+        let (rc, out) = kf(dir.path(), &args(cause));
+        assert_eq!(rc, 0, "{out}");
+    }
+    let files: Vec<_> = fs::read_dir(dir.path().join("sps/improvement-backlog/TODO"))
+        .unwrap()
+        .map(|f| f.unwrap().path())
+        .collect();
+    assert_eq!(files.len(), 1, "{files:?}");
+    let text = fs::read_to_string(&files[0]).unwrap();
+    assert!(
+        text.contains("proj-story-2026-12-28: gate flaked\n"),
+        "{text}"
+    );
+    assert!(text.contains("gate flaked again"), "{text}");
+}
