@@ -208,7 +208,7 @@ fn contract(root: &Path, slug: &str, sp: Option<&Path>) -> (Value, i32, String) 
     let entries = read_entries(&journal);
     let open = open_entries(&entries);
     let interrupted;
-    let mut rc = 0;
+    let rc = 0;
     let mut extra = String::new();
     match state(root, slug, sp) {
         Ok(Status::Ok(s)) => interrupted = s.interrupted,
@@ -217,9 +217,8 @@ fn contract(root: &Path, slug: &str, sp: Option<&Path>) -> (Value, i32, String) 
             rebuilt,
         }) => {
             interrupted = rebuilt.interrupted;
-            rc = 4;
             extra = format!(
-                "kf sp-journal: error: corrupt state moved to {}\nuse: kf sp-journal reconstruir --slug {slug}\n",
+                "aviso: corrupt state moved to {} and rebuilt\n",
                 quarantine.display()
             );
         }
@@ -489,15 +488,12 @@ pub(crate) fn command_help(command: &str) -> Option<&'static str> {
     Some(match command {
         "passo" => "kf sp-journal passo <fase>/<passo> [--slug S]\n  Opens a step and closes the previously open one. Phase comes from <fase>/<passo>, the last event or the SP.\n  e.g. kf sp-journal passo da/p1\n",
         "fim" => "kf sp-journal fim [--slug S]\n  Closes the open step. rc 3 when none is open. Legacy: fim --fase F --passo P.\n  e.g. kf sp-journal fim\n",
-        "inicio" => "kf sp-journal inicio --fase F --passo P [--slug S] [--nao-idempotente]\n  Alias of passo kept for old journals and skills.\n",
-        "estado" => "kf sp-journal estado [--slug S] [--legacy]\n  Fixed keys: slug, aberto{fase,passo,desde}, retomar{fase,passo,comando}, motivo, interrompido, historico_n.\n  Run retomar.comando to continue. rc 3 unknown slug, rc 4 corrupt state (run reconstruir).\n",
+        "estado" => "kf sp-journal estado [--slug S] [--legacy]\n  Fixed keys: slug, aberto{fase,passo,desde}, retomar{fase,passo,comando}, motivo, interrompido, historico_n.\n  Run retomar.comando to continue. rc 3 unknown slug. Corrupt state is quarantined and rebuilt, with a warning.\n",
         "lista" => "kf sp-journal lista\n  One JSON line per SP with an open step: slug, passo, idade_s, pid_vivo.\n",
         "ver" => "kf sp-journal ver [-n N] [--slug S]\n  Last N events (default 10), one per line.\n",
-        "hold" => "kf sp-journal hold --slug S\n  Test helper: opens a step and keeps the process alive 60 s to exercise signal handling.\n",
         "revertido" => "kf sp-journal revertido --fase F --passo P [--slug S]\n  Use after undoing the side effects of a non-idempotent open step.\n",
         "done" => "kf sp-journal done --fase F --evidencia E [--slug S]\n  Records a phase that has no proving command (entender, dr, grill, plano, dp, fazer, da, docs, report, reflect). review needs E = verdict JSON with APROVADO.\n",
         "skip" => "kf sp-journal skip --fase F --motivo M [--passo P] [--slug S]\n  Marks a phase as skipped with a reason.\n",
-        "reconstruir" => "kf sp-journal reconstruir [--slug S] [--sp FILE]\n  Rebuilds state from git and the SP frontmatter after rc 4.\n",
         "limpar" => "kf sp-journal limpar [--aplicar]\n  Removes journals of SPs in Done; dry-run unless --aplicar.\n",
         _ => return None,
     })

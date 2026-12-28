@@ -1,4 +1,4 @@
-//! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase` de preparar, fazer (ou dr, dp, da)` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
+//! `kf skill-fase-aviso`: avisa se `kf sp-journal passo --fase` de preparar, fazer (ou dr, dp, da)` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
 //! Referência: `scripts/skill-fase-aviso.py`. rc 0 sempre.
 
 use crate::cmd::ask_guard::fronteira;
@@ -22,17 +22,11 @@ fn marker_phase(cmd: &str, marker: &str) -> Option<&'static str> {
             continue;
         }
         j += esp;
-        if cmd[j..].starts_with("inicio") && fronteira(cmd, j, j + 6) {
-            let linha = &cmd[j..];
-            let linha = linha.split('\n').next().unwrap_or(linha);
-            if let Some(f) = phase_after(linha, "--fase") {
-                return Some(f);
-            }
-        }
         if cmd[j..].starts_with("passo") && fronteira(cmd, j, j + 5) {
             let rest = &cmd[j + 5..];
             let gap = rest.len() - rest.trim_start().len();
-            if let Some(f) = skill_at(cmd, j + 5 + gap) {
+            let line = cmd[j..].split('\n').next().unwrap_or("");
+            if let Some(f) = skill_at(cmd, j + 5 + gap).or_else(|| phase_after(line, "--fase")) {
                 return Some(f);
             }
         }
@@ -156,11 +150,11 @@ mod tests {
     #[test]
     fn detects_the_kf_command_and_the_legacy_script() {
         assert_eq!(
-            command_phase("kf sp-journal inicio --slug x --fase dp --passo dp"),
+            command_phase("kf sp-journal passo --slug x --fase dp --passo dp"),
             Some("dp")
         );
         assert_eq!(
-            command_phase("python -I scripts/sp_journal.py inicio --slug x --fase da --passo da"),
+            command_phase("python -I scripts/sp_journal.py passo --slug x --fase da --passo da"),
             Some("da")
         );
     }
@@ -168,7 +162,7 @@ mod tests {
     #[test]
     fn new_phase_names_map_to_their_skill() {
         for (name, skill) in [("entender", "dr"), ("plano", "dp"), ("fazer", "da")] {
-            let begin = format!("kf sp-journal inicio --slug x --fase {name} --passo p");
+            let begin = format!("kf sp-journal passo --slug x --fase {name} --passo p");
             assert_eq!(command_phase(&begin), Some(skill), "{name}");
             let step = format!("kf sp-journal passo {name}/p1 --slug x");
             assert_eq!(command_phase(&step), Some(skill), "{name}");
@@ -181,7 +175,7 @@ mod tests {
     #[test]
     fn ignores_other_phases_and_commands() {
         assert_eq!(
-            command_phase("kf sp-journal inicio --fase gates --passo g"),
+            command_phase("kf sp-journal passo --fase gates --passo g"),
             None
         );
         assert_eq!(

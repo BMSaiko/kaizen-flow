@@ -79,7 +79,7 @@ fn agent_flow_uses_only_the_state_output() {
     }
     assert_eq!(v["aberto"]["passo"], "p2");
     assert_eq!(v["aberto"]["fase"], "da");
-    assert!(v["historico_n"].as_u64().unwrap() >= 4);
+    assert!(v["historico_n"].as_u64().unwrap() >= 3);
     let command = v["retomar"]["comando"].as_str().unwrap().to_string();
     let mut parts: Vec<&str> = command.split_whitespace().collect();
     assert_eq!(parts.remove(0), "kf");
@@ -141,20 +141,20 @@ fn missing_slug_without_context_is_rc_2() {
 }
 
 #[test]
-fn corrupt_state_is_rc_4_and_suggests_rebuild() {
+fn corrupt_state_is_recovered_by_estado() {
     let d = setup();
     let root = d.path();
     let raiz = root.to_str().unwrap();
     let s = ["--slug", "corrupt-flow", "--raiz", raiz];
-    let mut a = vec!["skip", "--fase", "dr", "--motivo", "t"];
+    let mut a = vec!["passo", "da/p1"];
     a.extend_from_slice(&s);
     kf(root, &a);
     std::fs::write(root.join(".kaizen/estado/corrupt-flow.json"), "{").unwrap();
     let mut a = vec!["estado"];
     a.extend_from_slice(&s);
     let (rc, out, err) = kf(root, &a);
-    assert_eq!(rc, 4);
-    assert!(err.contains("use: kf sp-journal reconstruir"));
+    assert_eq!(rc, 0, "{err}");
+    assert!(err.contains("corrupt state moved to"), "{err}");
     for k in KEYS {
         assert!(json(&out).get(k).is_some());
     }
@@ -174,7 +174,7 @@ fn old_aliases_and_legacy_estado_still_work() {
     for p in ["dr", "grill", "dp"] {
         let _ = run(&["skip", "--fase", p, "--motivo", "t"]);
     }
-    assert_eq!(run(&["inicio", "--fase", "da", "--passo", "p1"]).0, 0);
+    assert_eq!(run(&["passo", "--fase", "da", "--passo", "p1"]).0, 0);
     let (rc, out, _) = run(&["estado", "--legacy"]);
     assert_eq!(rc, 0);
     let v = json(&out);
@@ -201,5 +201,7 @@ fn help_has_examples_per_command() {
     let (rc, out, _) = kf(d.path(), &["--help"]);
     assert_eq!(rc, 0);
     assert!(out.contains("exemplos"));
-    assert!(out.contains("reconstruir"));
+    for gone in ["reconstruir", "hold", "inicio"] {
+        assert!(!out.contains(gone), "{gone}: {out}");
+    }
 }

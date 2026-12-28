@@ -218,7 +218,7 @@ fn journal_da(root: &Path, central: &Path, slug: &str) -> (i32, String) {
         ]);
         assert_eq!(rc, 0, "{err}");
     }
-    run(&["inicio", "--slug", slug, "--fase", "da", "--passo", "da"])
+    run(&["passo", "--slug", slug, "--fase", "da", "--passo", "da"])
 }
 
 fn cuts_fixture(modo: &str, plan_tail: Option<&str>) -> (tempfile::TempDir, tempfile::TempDir) {

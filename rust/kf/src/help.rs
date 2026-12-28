@@ -39,7 +39,7 @@ pub const TABLE: &[Entry] = &[
     e("sp-provas", "sp", "List the proofs recorded for an SP", kf_sp::sp_proofs::USAGE),
     e("sp-prova", "sp", "Record a proof file for an SP (copies bytes into sp/proofs/)", kf_sp::sp_proof::USO),
     e("sp-report", "sp", "Build the final report of an SP from gates and git", kf_sp::sp_report::USAGE),
-    e("sp-journal", "sp", "Record and read SP journal steps (passo, fim, estado, lista, ver, limpar, reconstruir); slug inferred; exemplos: kf sp-journal passo da/p1 | fim | estado", kf_sp::sp_journal::USAGE),
+    e("sp-journal", "sp", "Record and read SP journal steps (passo, fim, estado, lista, ver, limpar); slug inferred; exemplos: kf sp-journal passo da/p1 | fim | estado", kf_sp::sp_journal::USAGE),
     e("next", "sp", "Say the one command that comes next for an SP, its phase and why (read-only)", kf_orq::next::USAGE),
     e("fase-check", "sp", "List the mandatory michi phases still missing for an SP", kf_sp::phases::USAGE),
     e("sp-preflight", "sp", "Pre-flight checks before executing an SP", kf_sp::sp_preflight::USAGE),

@@ -93,7 +93,7 @@ fn journal_from_main_checkout_writes_state_in_the_sp_worktree() {
 
     let (rc, _, err) = kf(
         v.dir.path(),
-        &["inicio", "--slug", slug, "--fase", "DR", "--passo", "DR"],
+        &["passo", "--slug", slug, "--fase", "DR", "--passo", "DR"],
     );
     assert_eq!(rc, 0, "{err}");
 
@@ -118,7 +118,7 @@ fn explicit_raiz_still_wins() {
     let (rc, _, err) = kf(
         v.dir.path(),
         &[
-            "inicio",
+            "passo",
             "--slug",
             slug,
             "--raiz",
@@ -141,7 +141,7 @@ fn journal_without_worktree_stays_in_cwd() {
 
     let (rc, _, err) = kf(
         v.dir.path(),
-        &["inicio", "--slug", slug, "--fase", "DR", "--passo", "DR"],
+        &["passo", "--slug", slug, "--fase", "DR", "--passo", "DR"],
     );
     assert_eq!(rc, 0, "{err}");
     assert!(state_file(v.dir.path(), slug).exists());
@@ -154,7 +154,7 @@ fn journal_outside_git_repo_has_no_warning() {
 
     let (rc, _, err) = kf(
         dir.path(),
-        &["inicio", "--slug", slug, "--fase", "DR", "--passo", "DR"],
+        &["passo", "--slug", slug, "--fase", "DR", "--passo", "DR"],
     );
     assert_eq!(rc, 0, "{err}");
     assert!(err.is_empty(), "aviso inesperado: {err}");
@@ -167,7 +167,7 @@ fn journal_warns_when_worktree_resolution_fails() {
 
     let (rc, _, err) = kf(
         v.dir.path(),
-        &["inicio", "--slug", "!!!", "--fase", "DR", "--passo", "DR"],
+        &["passo", "--slug", "!!!", "--fase", "DR", "--passo", "DR"],
     );
     assert_eq!(rc, 0, "{err}");
     assert!(err.contains("aviso"), "aviso esperado: {err}");
@@ -183,7 +183,7 @@ fn journal_from_a_subfolder_writes_at_the_repo_root() {
     for slug in ["proj-subpasta-2026-12-24", "!!!"] {
         let (rc, _, err) = kf(
             &sub,
-            &["inicio", "--slug", slug, "--fase", "DR", "--passo", "DR"],
+            &["passo", "--slug", slug, "--fase", "DR", "--passo", "DR"],
         );
         assert_eq!(rc, 0, "{err}");
         assert!(state_file(v.dir.path(), slug).exists(), "{slug}");
@@ -210,7 +210,7 @@ fn kf_root_does_not_move_the_journal_out_of_the_current_repo() {
         let (rc, _, err) = kf_with_root(
             cwd,
             Some(elsewhere.path()),
-            &["inicio", "--slug", slug, "--fase", "DR", "--passo", "DR"],
+            &["passo", "--slug", slug, "--fase", "DR", "--passo", "DR"],
         );
         assert_eq!(rc, 0, "{err}");
         assert!(state_file(expected, slug).exists());

@@ -131,3 +131,28 @@ fn evidence_can_name_the_gates_step() {
     finish(d.path(), "s", "fechar", "pr").unwrap();
     assert_eq!(missing(d.path(), "s"), ["fazer"]);
 }
+
+#[test]
+fn skipping_an_optional_phase_from_the_cli_writes_nothing() {
+    let d = tempfile::tempdir().unwrap();
+    let journal = kf_sp::sp_journal::paths(d.path(), "s").1;
+    let root = d.path().to_string_lossy().into_owned();
+    let call = |fase: &str| {
+        let args: Vec<String> = [
+            "skip", "--slug", "s", "--raiz", &root, "--fase", fase, "--motivo", "m",
+        ]
+        .iter()
+        .map(|a| a.to_string())
+        .collect();
+        kf_sp::sp_journal::run(&args)
+    };
+    for optional in ["preparar", "entender", "plano", "dr", "grill", "dp"] {
+        let (_, err, rc) = call(optional);
+        assert_eq!(rc, 0, "{err}");
+        assert!(err.contains("optional"), "{err}");
+    }
+    assert!(!journal.exists());
+    let (_, err, rc) = call("fazer");
+    assert_eq!(rc, 0, "{err}");
+    assert!(journal.exists());
+}

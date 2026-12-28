@@ -512,7 +512,7 @@ fn red_gate_revokes_the_earlier_green_one() {
     assert_eq!(rc, 0, "{out}");
     for args in [
         &["skip", "--fase", "fazer", "--motivo", "t"][..],
-        &["inicio", "--fase", "fechar", "--passo", "commit"],
+        &["passo", "--fase", "fechar", "--passo", "commit"],
         &["fim", "--fase", "fechar", "--passo", "commit"],
     ] {
         let mut call = vec!["sp-journal"];
