@@ -25,6 +25,17 @@ fn substituir_todos(dados: &mut Vec<u8>, de: &[u8], para: &[u8]) {
     }
 }
 
+fn rewrite_links(path: &Path, pairs: &[(String, String)]) -> R<()> {
+    let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+    let mut data = fs::read(path).map_err(fail)?;
+    for (old, new) in pairs {
+        let from = format!("[[{old}").into_bytes();
+        let to = format!("[[{new}").into_bytes();
+        substituir_todos(&mut data, &from, &to);
+    }
+    fs::write(path, data).map_err(fail)
+}
+
 pub(super) fn corrigir(raiz: &Path, aplicar: bool) -> R<Vec<String>> {
     let mut out = Vec::new();
     let alvo: Vec<Linha> = match wt_curator::inventario(raiz, None, DIAS) {
@@ -58,15 +69,7 @@ pub(super) fn corrigir(raiz: &Path, aplicar: bool) -> R<Vec<String>> {
             if aplicar { "corrigidos" } else { "a corrigir" }
         ));
         if aplicar {
-            let caminho = raiz.join(f);
-            if let Ok(mut dados) = fs::read(&caminho) {
-                for (a, c) in pares {
-                    let de = format!("[[{a}").into_bytes();
-                    let para = format!("[[{c}").into_bytes();
-                    substituir_todos(&mut dados, &de, &para);
-                }
-                let _ = fs::write(&caminho, dados);
-            }
+            rewrite_links(&raiz.join(f), pares)?;
         }
     }
     if out.is_empty() {
@@ -215,5 +218,17 @@ mod tests {
         let lancados = SPAWN_FALSO.with(|s| s.borrow().clone().unwrap_or_default());
         assert_eq!((rc, out.as_str()), (0, ""));
         assert!(!lancados.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod rewrite_tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_link_rewrite_is_an_error() {
+        let missing = Path::new("/nonexistent-kf-dir/note.md");
+        let err = rewrite_links(missing, &[]).unwrap_err();
+        assert!(err.contains("note.md"), "{err}");
     }
 }

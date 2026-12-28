@@ -17,9 +17,10 @@ fn read_cfg(dest: &Path) -> Option<Map<String, Value>> {
     }
 }
 
-fn save(dest: &Path, cfg: &Map<String, Value>) {
+fn save(dest: &Path, cfg: &Map<String, Value>) -> Result<(), String> {
     let text = serde_json::to_string_pretty(&Value::Object(cfg.clone())).unwrap_or_default();
-    let _ = fs::write(dest.join("kaizen.config.json"), text + "\n");
+    let path = dest.join("kaizen.config.json");
+    fs::write(&path, text + "\n").map_err(|e| format!("{}: {e}", path.display()))
 }
 
 pub fn detect_test_cmd(dest: &Path) -> Option<&'static str> {
@@ -57,43 +58,47 @@ pub fn detect_test_cmd(dest: &Path) -> Option<&'static str> {
     None
 }
 
-fn write_test_cmd(dest: &Path) -> Option<&'static str> {
-    let mut cfg = read_cfg(dest)?;
+fn write_test_cmd(dest: &Path) -> Result<Option<&'static str>, String> {
+    let Some(mut cfg) = read_cfg(dest) else {
+        return Ok(None);
+    };
     let mut cur = match cfg.get("test") {
         None => Map::new(),
         Some(Value::Object(m)) => m.clone(),
-        Some(_) => return None,
+        Some(_) => return Ok(None),
     };
     if cur
         .get("cmd")
         .and_then(Value::as_str)
         .is_some_and(|s| !s.trim().is_empty())
     {
-        return None;
+        return Ok(None);
     }
-    let cmd = detect_test_cmd(dest)?;
+    let Some(cmd) = detect_test_cmd(dest) else {
+        return Ok(None);
+    };
     cur.insert("cmd".into(), json!(cmd));
     cfg.insert("test".into(), Value::Object(cur));
-    save(dest, &cfg);
-    Some(cmd)
+    save(dest, &cfg)?;
+    Ok(Some(cmd))
 }
 
-fn write_method(dest: &Path, method: &str) -> bool {
+fn write_method(dest: &Path, method: &str) -> Result<bool, String> {
     let Some(mut cfg) = read_cfg(dest) else {
-        return false;
+        return Ok(false);
     };
     let mut cur = match cfg.get("desenvolvimento") {
         None => Map::new(),
         Some(Value::Object(m)) => m.clone(),
-        Some(_) => return false,
+        Some(_) => return Ok(false),
     };
     if cur.contains_key("metodo") {
-        return false;
+        return Ok(false);
     }
     cur.insert("metodo".into(), json!(method));
     cfg.insert("desenvolvimento".into(), Value::Object(cur));
-    save(dest, &cfg);
-    true
+    save(dest, &cfg)?;
+    Ok(true)
 }
 
 pub fn install(dest: &Path, method: Option<&str>) -> Result<String, String> {
@@ -115,11 +120,11 @@ pub fn install(dest: &Path, method: Option<&str>) -> Result<String, String> {
         }
     }
     let mut out = String::new();
-    if let Some(c) = write_test_cmd(dest) {
+    if let Some(c) = write_test_cmd(dest)? {
         out += &format!("test.cmd detected: {c} (editable in kaizen.config.json)\n");
     }
     if let Some(m) = method {
-        if write_method(dest, m) {
+        if write_method(dest, m)? {
             out += &format!("desenvolvimento.metodo: {m} (kaizen.config.json)\n");
         } else {
             out += "desenvolvimento.metodo kept: already set or kaizen.config.json unreadable\n";
@@ -164,6 +169,19 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_fails_when_the_config_cannot_be_written() {
+        let d = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(
+            "/nonexistent-kf-dir/config.json",
+            d.path().join("kaizen.config.json"),
+        )
+        .unwrap();
+        let err = install(d.path(), Some("direto")).unwrap_err();
+        assert!(err.contains("kaizen.config.json"), "{err}");
     }
 
     #[test]
