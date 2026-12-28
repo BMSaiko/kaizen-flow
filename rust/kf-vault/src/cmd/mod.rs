@@ -2,9 +2,6 @@
 
 use crate::NAO_PORTADO;
 
-pub mod amata_cas_lint;
-pub mod amata_pytext;
-pub mod amata_session;
 pub mod ask_guard;
 pub mod ask_loop_block;
 pub mod closeout;
@@ -36,8 +33,6 @@ pub mod wt_curator;
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
 pub fn correr(nome: &str, args: &[String]) -> u8 {
     match nome {
-        "amata-cas-lint" => amata_cas_lint::run(args),
-        "amata-sessao" => amata_session::run(args),
         "ask-guard" => ask_guard::run(args),
         "ask-loop-block" => ask_loop_block::run(args),
         "perguntar" => question::run_ask(args),

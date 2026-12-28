@@ -354,15 +354,9 @@ pub(crate) fn state_in(core: &Path, vault: &Path, a: &Alvo) -> Vec<(String, &'st
     out
 }
 
-#[cfg(unix)]
 fn ligar_fs(o: &Path, d: &Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(o, d)
 }
-#[cfg(windows)]
-fn ligar_fs(o: &Path, d: &Path) -> std::io::Result<()> {
-    std::os::windows::fs::symlink_file(o, d)
-}
-
 /// Liga/renderiza o que está ausente ou desatualizado; devolve os divergentes sem lhes tocar.
 pub fn aplicar(core: &Path, vault: &Path) -> std::io::Result<Resultado> {
     aplicar_em(core, vault, &Alvo::vault(vault))

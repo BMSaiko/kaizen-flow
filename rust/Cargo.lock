@@ -792,7 +792,6 @@ dependencies = [
 name = "kf-vault"
 version = "0.5.0"
 dependencies = [
- "fancy-regex",
  "kf-config",
  "kf-core",
  "kf-disco",

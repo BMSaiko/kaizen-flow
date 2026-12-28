@@ -5,12 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const SKIP_DIRS: [&str; 4] = [".git", "node_modules", "target", "coverage"];
-const SKIP_FILES: [&str; 22] = [
+const SKIP_FILES: [&str; 21] = [
     "LICENSE",
     "docs/privacy-audit.md",
     "rust/Cargo.lock",
     "rust/kf-install/src/privacy.rs",
-    "rust/kf-vault/src/cmd/amata_session.rs",
     "rust/kf-vault/src/cmd/health/mod.rs",
     "rust/kf-vault/src/cmd/health/checks.rs",
     "rust/kf-vault/src/cmd/health/fix.rs",

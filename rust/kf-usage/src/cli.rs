@@ -3,16 +3,14 @@ use crate::config::read_config;
 use crate::local::{midnight, parse_local, LOCAL_FORMATS};
 use crate::pricing::Pricing;
 use crate::render::{render_report, render_text, week_bounds, week_label};
-use crate::sources::{read_claude, read_codex, Record};
+use crate::sources::{read_claude, Record};
 use jiff::{SignedDuration, Timestamp};
 use std::path::{Component, Path, PathBuf};
 
 struct Args {
     repo: String,
-    source: Option<String>,
     prices: Option<String>,
     claude_root: Option<String>,
-    codex_root: Option<String>,
     days: Option<i64>,
     since: Option<String>,
     top: i64,
@@ -34,10 +32,8 @@ fn join_clean(base: &str, p: &str) -> PathBuf {
 fn parse_args(cmd: &str, args: &[String]) -> Result<Args, (String, i32)> {
     let mut a = Args {
         repo: ".".to_string(),
-        source: None,
         prices: None,
         claude_root: None,
-        codex_root: None,
         days: None,
         since: None,
         top: 5,
@@ -59,10 +55,8 @@ fn parse_args(cmd: &str, args: &[String]) -> Result<Args, (String, i32)> {
         };
         match arg.as_str() {
             "--repo" => a.repo = value("--repo", &mut i)?,
-            "--source" => a.source = Some(value("--source", &mut i)?),
             "--prices" => a.prices = Some(value("--prices", &mut i)?),
             "--claude-root" => a.claude_root = Some(value("--claude-root", &mut i)?),
-            "--codex-root" => a.codex_root = Some(value("--codex-root", &mut i)?),
             "--days" => {
                 let v = value("--days", &mut i)?;
                 a.days = Some(
@@ -90,35 +84,17 @@ fn parse_since(value: &str) -> Option<Timestamp> {
     parse_local(value, &LOCAL_FORMATS)
 }
 
-fn load_records(
-    names: &[String],
-    since: Option<Timestamp>,
-    roots: &[(String, Option<String>)],
-) -> (Vec<Record>, String) {
-    let mut recs: Vec<Record> = Vec::new();
+fn load_records(root: Option<&str>, since: Option<Timestamp>) -> (Vec<Record>, String) {
+    let root = root.map_or_else(|| expand_home(".claude/projects"), str::to_string);
+    let result = read_claude(&PathBuf::from(root));
     let mut warnings = String::new();
-    for name in names {
-        let root = roots
-            .iter()
-            .find(|(n, _)| n == name)
-            .and_then(|(_, r)| r.clone());
-        let result = if name == "claude" {
-            read_claude(&PathBuf::from(
-                root.unwrap_or_else(|| expand_home(".claude/projects")),
-            ))
-        } else {
-            read_codex(&PathBuf::from(
-                root.unwrap_or_else(|| expand_home(".codex/sessions")),
-            ))
-        };
-        if result.unknown > 0 {
-            warnings += &format!(
-                "warning: {} {name} entries have an unrecognised usage format and were skipped (the transcript format may have changed)\n",
-                result.unknown
-            );
-        }
-        recs.extend(result.records);
+    if result.unknown > 0 {
+        warnings = format!(
+            "warning: {} entries have an unrecognised usage format and were skipped (the transcript format may have changed)\n",
+            result.unknown
+        );
     }
+    let mut recs = result.records;
     if let Some(since) = since {
         recs.retain(|r| r.ts >= since);
     }
@@ -159,22 +135,6 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 
     let repo = Path::new(&a.repo).to_path_buf();
     let cfg = read_config(&repo);
-    let names: Vec<String> = match &a.source {
-        Some(s) => s.split(',').map(|x| x.to_string()).collect(),
-        None => cfg.sources.clone(),
-    };
-    let bad: Vec<String> = names
-        .iter()
-        .filter(|n| n.as_str() != "claude" && n.as_str() != "codex")
-        .cloned()
-        .collect();
-    if !bad.is_empty() {
-        return (
-            String::new(),
-            format!("unknown source: {} (claude|codex)\n", bad.join(", ")),
-            1,
-        );
-    }
     let prices_arg = a.prices.clone().or_else(|| cfg.prices.clone());
     let prices_path: Option<PathBuf> = prices_arg.map(|p| {
         let path = Path::new(&p);
@@ -188,11 +148,6 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(p) => p,
         Err(msg) => return (String::new(), format!("{msg}\n"), 1),
     };
-    let roots: Vec<(String, Option<String>)> = vec![
-        ("claude".to_string(), a.claude_root.clone()),
-        ("codex".to_string(), a.codex_root.clone()),
-    ];
-
     if cmd == "usage" {
         let since = if let Some(s) = &a.since {
             match parse_since(s) {
@@ -218,7 +173,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         } else {
             None
         };
-        let (recs, warnings) = load_records(&names, since, &roots);
+        let (recs, warnings) = load_records(a.claude_root.as_deref(), since);
         let out = if recs.is_empty() {
             "No data.\n".to_string()
         } else {
@@ -239,7 +194,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         (Some(lo), Some(hi)) => (lo, hi),
         _ => return (String::new(), "invalid week bounds\n".to_string(), 2),
     };
-    let (all, warnings) = load_records(&names, Some(lo), &roots);
+    let (all, warnings) = load_records(a.claude_root.as_deref(), Some(lo));
     let recs: Vec<Record> = all.into_iter().filter(|r| r.ts < hi).collect();
     let text = render_report(&label, mon, nxt, &aggregate(&recs, &pricing));
     if a.print {

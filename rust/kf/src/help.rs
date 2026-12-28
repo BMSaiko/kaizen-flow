@@ -133,13 +133,10 @@ pub const TABLE: &[Entry] = &[
     e("handoff-resume", "loop", "Resume from a pending handoff", "kf handoff-resume"),
     e("loop-handoff", "loop", "Hand a loop over to a new session", kf_vault::cmd::loop_handoff::HELP),
     e("loop-state", "loop", "Read or write the state of a loop", "kf loop-state (set SKILL --fim T [--perm P] [--acao A] [--alvos A] [--acoes A] [--tz TZ]|get SKILL|adotar SKILL|clear SKILL|log SKILL LINE|tentativa SKILL KEY|lock SKILL REPO|unlock SKILL REPO|ativos)"),
-    e("amata-cas-lint", "amata", "Lint CAS solver output", "kf amata-cas-lint [--passos] [--estrutura] [--solver] [--legado=N] FILE"),
-    e("amata-sessao", "amata", "AMATA study session helper", kf_vault::cmd::amata_session::USAGE),
 ];
 
 const GROUPS: &[&str] = &[
-    "sp", "michi", "loop", "quality", "vault", "doc", "core", "git", "pr", "term", "design",
-    "amata", "hook",
+    "sp", "michi", "loop", "quality", "vault", "doc", "core", "git", "pr", "term", "design", "hook",
 ];
 
 pub fn find(name: &str) -> Option<&'static Entry> {

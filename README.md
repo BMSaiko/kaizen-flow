@@ -101,7 +101,7 @@ Why the workflow behaves this way:
 - **The SP is the memory, not the transcript.** Because progress is written to the SP before the handoff, the new session starts from a few KB of state instead of 100K of history, and nothing important is lost.
 - **It makes cost predictable.** A fixed ceiling bounds the worst-case price of a request, so one forgotten long session cannot dominate the bill.
 
-The warning leaves 15K tokens of room to finish the step cleanly (never less than 80% of the limit). Raise or lower the limit with `CLAUDE_CONTEXT_LIMIT` to fit your model and budget. The guard also reads Codex rollouts (`event_msg` / `token_count`). Without the hook wired, hand off by hand.
+The warning leaves 15K tokens of room to finish the step cleanly (never less than 80% of the limit). Raise or lower the limit with `CLAUDE_CONTEXT_LIMIT` to fit your model and budget. Without the hook wired, hand off by hand.
 
 Caveat: this is one user's data with no controlled baseline (same tasks without the workflow), so read it as evidence of where tokens go, not as a benchmark. Run `kf usage` on your own project to check.
 
@@ -152,7 +152,7 @@ A harness that only calls `kf` can run a whole story and resume it cold: no hook
 ## Known limits
 
 - Release binaries exist only for Linux x86_64, and CI runs only on Linux. Other systems are not tested.
-- `kf quality` still calls Python tools (`ruff`, `pytest`), so contributors need them; users of the `kf` binary do not.
+- `kf quality` still calls `ruff` for its ratchet tests, so contributors need it; users of the `kf` binary do not.
 - The documentation mixes English and Portuguese.
 
 ## Contributing and license

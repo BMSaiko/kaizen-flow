@@ -115,7 +115,6 @@ fn lanc_refresh(repo: &Path, dias: i64) {
             .stderr(Stdio::null());
         c
     };
-    #[cfg(not(windows))]
     {
         if Command::new("setsid")
             .arg(&exe)
@@ -128,10 +127,6 @@ fn lanc_refresh(repo: &Path, dias: i64) {
         {
             let _ = base().spawn();
         }
-    }
-    #[cfg(windows)]
-    {
-        let _ = base().spawn();
     }
 }
 

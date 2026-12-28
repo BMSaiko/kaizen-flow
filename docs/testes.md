@@ -2,7 +2,7 @@
 
 `cargo test --manifest-path rust/Cargo.toml` corre os testes Rust, que cobrem todo o código do `kf`.
 
-`tests/python` tem três testes pytest que verificam os textos das skills. O `kf-testrun` (`rust/kf-testrun`), chamado pelo `kf quality`, corre-os com `python -m pytest`; sem pytest instalado falha com mensagem clara.
+Os textos das skills são verificados em `rust/kf-quality/tests/skill_texts.rs`. O `kf-testrun` (`rust/kf-testrun`), chamado pelo `kf quality`, corre os testes JavaScript com `node --test`.
 
 ## Deteção no `init` (projeto-alvo)
 
@@ -59,7 +59,7 @@ Com a regra ativa, o merge só é possível com `quality` verde: `kf pr-fechar` 
 
 ## Tipos e complexidade (ratchet)
 
-`kf quality-ratchet` mede `ruff` (C901 com `max-complexity = 12` em `ruff.toml`, PLR0911/0912/0913/0915) e `mypy` (`mypy.ini`) e compara com `quality-baseline.json` (`{ficheiro: {regra: n}}`). Dívida antiga passa; subir num ficheiro/regra falha (rc 1). `--atualizar` só grava quando desce (ou cria a baseline). Módulos novos: `mypy --strict` (etapas `strict` e `strict-diff` do `kf quality`); a etapa `ratchet` corre o ratchet. `ruff`/`mypy` são ferramentas de dev, sem dependência de runtime. `kf sp-gates --sugerir` passa a incluir `ruff`, `mypy` (Python) e `npx tsc --noEmit --strict` (repo TS com `tsconfig.json` sem script `typecheck`).
+`kf quality-ratchet` mede `ruff` (C901 com `max-complexity = 12`, PLR0911/0912/0913/0915) e `mypy` e compara com `quality-baseline.json` (`{ficheiro: {regra: n}}`). Dívida antiga passa; subir num ficheiro/regra falha (rc 1). `--atualizar` só grava quando desce (ou cria a baseline). Módulos novos: `mypy --strict` (etapas `strict` e `strict-diff` do `kf quality`); a etapa `ratchet` corre o ratchet. `ruff`/`mypy` são ferramentas de dev, sem dependência de runtime. `kf sp-gates --sugerir` passa a incluir `ruff`, `mypy` (Python) e `npx tsc --noEmit --strict` (repo TS com `tsconfig.json` sem script `typecheck`).
 
 ## Testes de falha e propriedades
 

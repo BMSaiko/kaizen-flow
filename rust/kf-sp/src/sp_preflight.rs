@@ -90,17 +90,13 @@ pub(crate) fn which_in_path(name: &str) -> bool {
     let Some(paths) = std::env::var_os("PATH") else {
         return false;
     };
-    std::env::split_paths(&paths).any(|dir| {
-        let plain = dir.join(name);
-        plain.is_file() || (cfg!(windows) && dir.join(format!("{name}.exe")).is_file())
-    })
+    std::env::split_paths(&paths).any(|dir| dir.join(name).is_file())
 }
 
 pub(crate) fn default_path_limit() -> Option<usize> {
     std::env::var("KF_PATH_LIMIT")
         .ok()
         .and_then(|v| v.trim().parse().ok())
-        .or(cfg!(windows).then_some(200))
 }
 
 fn git(repo: &Path, args: &[&str]) -> Option<(i32, String)> {

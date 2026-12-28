@@ -89,8 +89,6 @@ pub const COMMANDS: &[&str] = &[
     "test",
     "parity",
     "neutralidade",
-    "amata-cas-lint",
-    "amata-sessao",
     "ask-guard",
     "ask-loop-block",
     "avisos-hook",
