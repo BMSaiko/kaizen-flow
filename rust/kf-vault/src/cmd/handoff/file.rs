@@ -149,13 +149,13 @@ pub(crate) fn write_guarded(
     loops: &str,
     now: f64,
     guard: &Guard,
+    extra: Vec<String>,
 ) -> Res<(PathBuf, bool)> {
-    policy::check_free(body).map_err(HandoffError)?;
     let key = policy::chain_key(folder, guard.session, &slugify(slug));
     let roots = policy::roots(body, guard.cwd);
     let mut bases = vec![guard.cwd.to_path_buf()];
     bases.extend(roots.iter().cloned());
-    policy::check_read(body, &bases).map_err(HandoffError)?;
+    policy::validate_free(body, Some(&bases), extra).map_err(HandoffError)?;
     let mark = policy::fingerprint(&roots, loops);
     let session = policy::Session {
         id: guard.session,
@@ -325,10 +325,10 @@ mod tests {
     }
 
     #[test]
-    fn write_rejects_long_handoff_and_copied_section() {
+    fn write_rejects_wide_handoff_and_copied_section() {
         let d = dir("lines").join("h");
         let e = |b: &str| write(&d, b, "z", &st("x"), "", now_epoch()).unwrap_err().0;
-        assert!(e(&format!("{BODY}{}", "- a\n".repeat(20))).contains("linhas"));
+        assert!(e(&format!("{BODY}{}", "a".repeat(2001))).contains("caracteres"));
         assert!(e("## 3. Objective\nx\n").contains("repete uma secção do SP"));
     }
 
@@ -344,7 +344,7 @@ mod tests {
                 epoch: 1_800_000_000,
                 pane: Some("herdr:7".into()),
             };
-            write_guarded(&d, body, slug, "", now_epoch(), &g)
+            write_guarded(&d, body, slug, "", now_epoch(), &g, Vec::new())
         };
         let hand_to = |p: &Path, sid: &str| {
             kf_orq::handoff_policy::remember_chain(&d, Some(sid), &chain_of(p).unwrap());

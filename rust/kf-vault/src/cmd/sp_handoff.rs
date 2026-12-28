@@ -481,7 +481,6 @@ fn execute(a: Args) -> Res<u8> {
             .as_deref()
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
-        sp_progress::check_resume_fields(&body).map_err(string_err)?;
         let mut warnings = git_warnings(&cwd);
         warnings.extend(sp_progress::verify_warning(&body));
         for w in &warnings {
@@ -502,11 +501,19 @@ fn execute(a: Args) -> Res<u8> {
             now: crate::time::agora(),
         };
         let mark = sp_fingerprint(&sp_text, &key, &body, &cwd);
-        sp_progress::check_delta(&body).map_err(string_err)?;
         let mut bases = vec![cwd.clone()];
         bases.extend(policy::sp_worktree(&sp_text, &key, &cwd));
         bases.extend(policy::roots(&body, &cwd));
-        policy::check_read(&body, &bases).map_err(string_err)?;
+        let mut problems: Vec<String> = sp_progress::check_resume_fields(&body)
+            .err()
+            .filter(|_| !policy::nothing_left(&body))
+            .into_iter()
+            .collect();
+        problems.extend(policy::problems(&body));
+        if !policy::nothing_left(&body) {
+            problems.extend(policy::read_problems(&body, &bases));
+        }
+        policy::report(problems).map_err(string_err)?;
         let verdict = policy::evaluate(&folder, &key, &body, mark.as_deref(), &session)
             .map_err(string_err)?;
         sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;

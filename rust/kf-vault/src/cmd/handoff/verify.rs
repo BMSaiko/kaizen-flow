@@ -6,7 +6,17 @@ pub(crate) fn has_verify_block(body: &str) -> bool {
     body.lines().any(|l| l.starts_with("## Verify"))
 }
 
+#[cfg(test)]
 pub(crate) fn validate_v2(body: &str) -> Res<()> {
+    report(v2_problems(body))
+}
+
+#[cfg(test)]
+fn report(problems: Vec<String>) -> Res<()> {
+    kf_orq::handoff_policy::report(problems).map_err(HandoffError)
+}
+
+pub(crate) fn v2_problems(body: &str) -> Vec<String> {
     let required: [(&str, &str); 4] = [
         ("SP", r"(?im)^\s*[-*]?\s*\**\s*SP\**\s*:\s*\S"),
         ("Fase", r"(?im)^\s*[-*]?\s*\**\s*Fase\**\s*:\s*\S"),
@@ -19,15 +29,16 @@ pub(crate) fn validate_v2(body: &str) -> Res<()> {
             r"(?im)^\s*[-*]?\s*\**\s*Jobs em fundo\**\s*:\s*\S",
         ),
     ];
+    let mut out = Vec::new();
     for (name, pattern) in required {
         if !super::rx(pattern).is_match(body) {
-            return err(format!("handoff v2 sem o campo obrigatório {name}"));
+            out.push(format!("handoff v2 sem o campo obrigatório {name}"));
         }
     }
     if verify_assertions(body).is_empty() {
-        return err("handoff v2 sem bloco ## Verify com asserções");
+        out.push("handoff v2 sem bloco ## Verify com asserções".into());
     }
-    Ok(())
+    out
 }
 
 #[derive(Default)]

@@ -382,8 +382,9 @@ mod tests {
 
     #[test]
     fn progresso_check_delta_rejects_long() {
-        let body = vec!["l"; crate::handoff_policy::MAX_LINES + 1].join("\n");
-        assert!(check_delta(&body).unwrap_err().contains("linhas"));
+        check_delta(&vec!["l"; 30].join("\n")).unwrap();
+        let wide = "a".repeat(crate::handoff_policy::MAX_CHARS + 1);
+        assert!(check_delta(&wide).unwrap_err().contains("caracteres"));
     }
 
     #[test]
