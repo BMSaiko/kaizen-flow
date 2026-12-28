@@ -91,7 +91,7 @@ fn measure(
     work: &Path,
 ) -> Result<Sample, String> {
     let probe = cases::execute(bin, case)?;
-    if probe.rc != case.rc {
+    if !case.accepts(probe.rc) {
         return Err(format!(
             "{}: expected rc {}, got {}: {}",
             case.name,
@@ -120,7 +120,7 @@ fn measure(
         .arg(&export)
         .env("KF_BIN", bin)
         .current_dir(&case.cwd);
-    if case.rc != 0 {
+    if probe.rc != 0 {
         hyperfine.arg("--ignore-failure");
     }
     let out = hyperfine
@@ -141,7 +141,7 @@ fn measure(
     if times.len() != runs {
         return Err(format!("{}: {} of {runs} samples", case.name, times.len()));
     }
-    Ok(stats::summarize(&case.name, &case.usage, case.rc, &times))
+    Ok(stats::summarize(&case.name, &case.usage, probe.rc, &times))
 }
 
 pub struct Options {
@@ -150,22 +150,28 @@ pub struct Options {
     pub warmup: usize,
 }
 
-pub fn run(cases: &[Case], options: &Options, repo: &Path, sp: &str) -> Result<Report, String> {
+pub fn run(
+    cases: &[Case],
+    options: &Options,
+    repo: &Path,
+    sp: &str,
+) -> Result<(Report, Vec<String>), String> {
     let work = std::env::temp_dir().join(format!("kf-perf-{}", std::process::id()));
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let load_start = load_average();
-    let measured: Result<Vec<Sample>, String> = cases
-        .iter()
-        .map(|c| {
-            let sample = measure(&options.bin, c, options.runs, options.warmup, &work);
-            if let Ok(s) = &sample {
+    let mut measured = Vec::new();
+    let mut failures = Vec::new();
+    for case in cases {
+        match measure(&options.bin, case, options.runs, options.warmup, &work) {
+            Ok(s) => {
                 eprintln!("{:<22} {:>9.1} ms", s.name, s.median_ms);
+                measured.push(s);
             }
-            sample
-        })
-        .collect();
+            Err(message) => failures.push(message),
+        }
+    }
     let _ = std::fs::remove_dir_all(&work);
-    Ok(Report {
+    let report = Report {
         commit: head_commit(repo),
         host: host(),
         cpus: cpus(),
@@ -173,6 +179,7 @@ pub fn run(cases: &[Case], options: &Options, repo: &Path, sp: &str) -> Result<R
         load_end: load_average(),
         warmup: options.warmup,
         sp: sp.to_string(),
-        cases: measured?,
-    })
+        cases: measured,
+    };
+    Ok((report, failures))
 }

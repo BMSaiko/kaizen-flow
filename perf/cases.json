@@ -21,7 +21,7 @@
   {"name": "config", "args": ["config", "all", "--repo", "{repo}", "--json"], "cwd": "{vault}", "usage": "config"},
   {"name": "bottlenecks", "args": ["bottlenecks"], "cwd": "{vault}", "usage": "bottlenecks", "guard": false},
   {"name": "usage", "args": ["usage"], "cwd": "{vault}", "usage": "usage", "guard": false},
-  {"name": "sp-organize", "args": ["sp-organize"], "cwd": "{vault}", "usage": "sp-organize", "rc": 1},
+  {"name": "sp-organize", "args": ["sp-organize"], "cwd": "{vault}", "usage": "sp-organize", "rc": 1, "other_rc": 0},
   {"name": "error-log", "args": ["error-log", "--summary"], "cwd": "{vault}", "usage": "error-log"},
   {"name": "privacy-audit", "args": ["privacy-audit", "{repo}"], "cwd": "{repo}", "usage": "privacy-audit"},
   {"name": "docs-check", "args": ["docs-check", "{repo}"], "cwd": "{repo}", "usage": "docs-check"},

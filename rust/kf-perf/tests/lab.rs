@@ -130,3 +130,39 @@ fn missing_tool_is_reported() {
     let empty = std::ffi::OsStr::new("/nonexistent");
     assert!(kf_perf::schedule::tool_dir("hyperfine", empty).is_err());
 }
+
+#[test]
+fn scan_reports_every_failing_case_and_keeps_the_report() {
+    let dir = kf_test::scratch("kf-perf-failures");
+    std::fs::create_dir_all(&dir).unwrap();
+    let cases = dir.join("cases.json");
+    std::fs::write(
+        &cases,
+        r#"[{"name": "first", "args": [], "cwd": ".", "usage": "x", "rc": 7},
+            {"name": "second", "args": [], "cwd": ".", "usage": "x", "rc": 7}]"#,
+    )
+    .unwrap();
+    let out = dir.join("scan.json");
+    let _ = std::fs::remove_file(&out);
+    let (_, err, rc) = run(&[
+        "scan",
+        "--cases",
+        cases.to_str().unwrap(),
+        "--bin",
+        "git",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(rc, 2);
+    assert!(err.contains("first:") && err.contains("second:"), "{err}");
+    assert!(out.exists());
+}
+
+#[test]
+fn a_case_accepts_only_its_declared_exit_codes() {
+    let case: kf_perf::cases::Case = serde_json::from_str(
+        r#"{"name": "c", "args": [], "cwd": ".", "usage": "c", "rc": 1, "other_rc": 0}"#,
+    )
+    .unwrap();
+    assert!(case.accepts(1) && case.accepts(0) && !case.accepts(2));
+}

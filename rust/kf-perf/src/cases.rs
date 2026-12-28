@@ -11,6 +11,8 @@ pub struct Case {
     #[serde(default)]
     pub rc: i32,
     #[serde(default)]
+    pub other_rc: Option<i32>,
+    #[serde(default)]
     pub stdin: Option<String>,
     #[serde(default = "guarded")]
     pub guard: bool,
@@ -18,6 +20,12 @@ pub struct Case {
 
 fn guarded() -> bool {
     true
+}
+
+impl Case {
+    pub fn accepts(&self, rc: i32) -> bool {
+        rc == self.rc || Some(rc) == self.other_rc
+    }
 }
 
 pub struct Context {
@@ -42,6 +50,7 @@ impl Context {
             cwd: self.expand(&case.cwd),
             usage: case.usage.clone(),
             rc: case.rc,
+            other_rc: case.other_rc,
             guard: case.guard,
             stdin: case.stdin.as_deref().map(|s| self.expand(s)),
         }

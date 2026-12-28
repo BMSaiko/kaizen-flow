@@ -156,6 +156,12 @@ impl Lab {
     }
 
     fn scan(&self, cases: &[cases::Case]) -> Result<Report, String> {
+        let (report, failures) = self.measure(cases)?;
+        all_measured(&failures)?;
+        Ok(report)
+    }
+
+    fn measure(&self, cases: &[cases::Case]) -> Result<(Report, Vec<String>), String> {
         let options = scan::Options {
             bin: self.bin.clone(),
             runs: self.args.number("runs", DEFAULT_RUNS)?,
@@ -165,6 +171,14 @@ impl Lab {
             return Err("--runs must be at least 10".to_string());
         }
         scan::run(cases, &options, &self.context.repo, &self.context.sp)
+    }
+}
+
+fn all_measured(failures: &[String]) -> Result<(), String> {
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures.join("; "))
     }
 }
 
@@ -319,12 +333,13 @@ fn dispatch(raw: &[String], default_vault: &Path) -> Result<(String, i32), Strin
         "rank" => rank(&args),
         "scan" => {
             let lab = Lab::open(args, default_vault)?;
-            let report = lab.scan(&lab.cases()?)?;
+            let (report, failures) = lab.measure(&lab.cases()?)?;
             let out = lab.args.get("out").map_or_else(
                 || lab.context.repo.join("rust/target/perf/scan.json"),
                 absolute,
             );
             report.write(&out)?;
+            all_measured(&failures)?;
             Ok((format!("{}\n", out.display()), 0))
         }
         "verify" => verify(&Lab::open(args, default_vault)?),
