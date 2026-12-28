@@ -3,21 +3,25 @@ use crate::sp_journal::{self, Event};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-pub const CANONICAL: [&str; 5] = ["entender", "plano", "fazer", "verificar", "ship"];
+pub const CANONICAL: [&str; 3] = ["preparar", "fazer", "fechar"];
 
-const LEGACY: [(&str, &str); 12] = [
-    ("dr", "entender"),
-    ("grill", "entender"),
-    ("dp", "plano"),
+const LEGACY: [(&str, &str); 16] = [
+    ("entender", "preparar"),
+    ("plano", "preparar"),
+    ("dr", "preparar"),
+    ("grill", "preparar"),
+    ("dp", "preparar"),
     ("da", "fazer"),
-    ("gates", "verificar"),
-    ("auditar", "verificar"),
-    ("review", "verificar"),
-    ("docs", "ship"),
-    ("pr", "ship"),
-    ("report", "ship"),
-    ("reflect", "ship"),
-    ("commit", "ship"),
+    ("verificar", "fechar"),
+    ("ship", "fechar"),
+    ("gates", "fechar"),
+    ("auditar", "fechar"),
+    ("review", "fechar"),
+    ("docs", "fechar"),
+    ("pr", "fechar"),
+    ("report", "fechar"),
+    ("reflect", "fechar"),
+    ("commit", "fechar"),
 ];
 
 pub fn canonical_of(phase: &str) -> Option<&'static str> {
@@ -30,23 +34,20 @@ pub fn canonical_of(phase: &str) -> Option<&'static str> {
     })
 }
 
-pub const REQUIRED: [&str; 3] = ["fazer", "verificar", "ship"];
+pub const REQUIRED: [&str; 2] = ["fazer", "fechar"];
 
 pub fn work_of(phase: &str) -> (&'static str, &'static str) {
     match phase {
-        "entender" => ("dr", "dr"),
-        "plano" => ("dp", "dp"),
+        "preparar" => ("dr", "dr"),
         _ => ("da", "da"),
     }
 }
 
 pub fn how_to_satisfy(phase: &str) -> &'static str {
     match phase {
-        "entender" => "close a step in entender: kf sp-journal done --fase dr --evidencia \"<proof>\"",
-        "plano" => "close a step in plano: kf sp-journal done --fase dp --evidencia \"<proof>\"",
+        "preparar" => "close a step in preparar: kf sp-journal done --fase dr|dp --evidencia \"<proof>\"",
         "fazer" => "close a step in fazer: kf sp-journal done --fase da --evidencia \"<proof>\"",
-        "verificar" => "close verificar/gates: kf gate --full",
-        _ => "close ship/pr (docs, report and reflect do not count): kf pr-fechar <pr> --sp <slug>; without PRs: kf sp-journal passo ship/commit, then kf sp-journal fim",
+        _ => "close fechar with both proofs: kf gate --full, then kf pr-fechar <pr> --sp <slug> (docs, report and reflect do not count); without PRs: kf sp-journal passo fechar/commit, then kf sp-journal fim",
     }
 }
 
@@ -92,7 +93,17 @@ pub(crate) fn normalise_phase(phase: &str) -> String {
 }
 
 fn is_closing_step(phase: &str, step: &str) -> bool {
-    phase == "commit" || (phase == "ship" && matches!(step, "fechar" | "commit"))
+    phase == "commit" || (matches!(phase, "ship" | "fechar") && matches!(step, "fechar" | "commit"))
+}
+
+fn former_of(phase: &str) -> &str {
+    match phase {
+        "dr" | "grill" => "entender",
+        "dp" => "plano",
+        "gates" | "auditar" | "review" => "verificar",
+        "docs" | "pr" | "report" | "reflect" | "commit" => "ship",
+        other => other,
+    }
 }
 
 fn satisfied(events: &[Event]) -> HashSet<String> {
@@ -116,10 +127,14 @@ fn satisfied(events: &[Event]) -> HashSet<String> {
                 done.insert(fase.clone());
             }
             "inicio" => {
-                let closed_by_skip = [Some(fase.as_str()), canonical_of(fase)]
-                    .into_iter()
-                    .flatten()
-                    .any(|f| skip_at.get(f).is_some_and(|si| *si > *idx));
+                let closed_by_skip = [
+                    Some(fase.as_str()),
+                    Some(former_of(fase)),
+                    canonical_of(fase),
+                ]
+                .into_iter()
+                .flatten()
+                .any(|f| skip_at.get(f).is_some_and(|si| *si > *idx));
                 if !closed_by_skip && !is_closing_step(fase, &step.to_lowercase()) {
                     open.insert(fase.clone());
                 }
@@ -152,9 +167,10 @@ fn closed_steps(events: &[Event]) -> Vec<(String, String, String)> {
 fn gated(events: &[Event]) -> bool {
     closed_steps(events)
         .iter()
-        .any(|(phase, step, _)| match phase.as_str() {
+        .any(|(phase, step, ev)| match phase.as_str() {
             "gates" => true,
             "verificar" => step == "verificar" || step.contains("gates"),
+            "fechar" => ev == "skip" || step == "verificar" || step.contains("gates"),
             _ => false,
         })
 }
@@ -162,20 +178,18 @@ fn gated(events: &[Event]) -> bool {
 fn shipped(events: &[Event]) -> bool {
     closed_steps(events)
         .iter()
-        .any(|(phase, step, _)| match phase.as_str() {
+        .any(|(phase, step, ev)| match phase.as_str() {
             "pr" | "commit" => true,
             "ship" => !matches!(step.as_str(), "docs" | "report" | "reflect"),
+            "fechar" => ev == "skip" || matches!(step.as_str(), "pr" | "commit" | "merge" | "ship"),
             _ => false,
         })
 }
 
 pub(crate) fn satisfied_for(events: &[Event]) -> HashSet<String> {
     let mut done = satisfied(events);
-    if !gated(events) {
-        done.remove("verificar");
-    }
-    if !shipped(events) {
-        done.remove("ship");
+    if !gated(events) || !shipped(events) {
+        done.remove("fechar");
     }
     done
 }
@@ -367,8 +381,8 @@ mod tests {
 
     #[test]
     fn missing_ship_says_which_step_counts() {
-        let text = hints(&["ship".to_string()]);
-        assert!(text.contains("ship/pr"), "{text}");
+        let text = hints(&["fechar".to_string()]);
+        assert!(text.contains("pr-fechar"), "{text}");
         assert!(text.contains("report"), "{text}");
     }
 
@@ -395,6 +409,6 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(50));
         std::fs::write(&new, line("fim")).unwrap();
         let events = eventos_cronologicos(&[new, old]);
-        assert!(satisfied(&events).contains("entender"));
+        assert!(satisfied(&events).contains("preparar"));
     }
 }

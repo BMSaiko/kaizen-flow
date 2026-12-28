@@ -14,7 +14,7 @@ here and reply with the Usage block below — do NOT start the workflow.**
 /michi go to DA                      # jump to implementation with the current plan
 ```
 
-Phases: **entender → plano → fazer → verificar → ship**. Only `fazer`, `verificar` and `ship` are mandatory; the SP lists its cuts in `## Cortes`.
+Phases: **preparar, fazer, fechar**. Only `fazer` and `fechar` are mandatory; the SP lists its cuts in `## Cortes`.
 The user can `/stop` after any step and resume with another `/michi …`.
 
 ### Supplemental analysis skills
@@ -22,7 +22,7 @@ The user can `/stop` after any step and resume with another `/michi …`.
 The following skills complement the michi flow and can be invoked at
 specific phases:
 
-- **`brainstorm` §SWOT** — In `entender`, to map the current
+- **`brainstorm` §SWOT** — In `preparar`, to map the current
 situation when the project involves a system, process, or capability
 that needs improvement.
 

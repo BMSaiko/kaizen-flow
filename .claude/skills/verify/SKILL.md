@@ -1,6 +1,6 @@
 ---
 name: verify
-description: "Constrói o projeto, usa a alteração como utilizador, tenta parti-la e julga se é fácil de usar. Usar com «/verify» ou «/dogfood», na fase verificar do michi, antes do ship de uma alteração de comportamento ou ao entregar uma ferramenta, comando, skill, ecrã ou doc."
+description: "Constrói o projeto, usa a alteração como utilizador, tenta parti-la e julga se é fácil de usar. Usar com «/verify» ou «/dogfood», na fase fechar do michi, antes do ship de uma alteração de comportamento ou ao entregar uma ferramenta, comando, skill, ecrã ou doc."
 version: 2.0.0
 ---
 # verify

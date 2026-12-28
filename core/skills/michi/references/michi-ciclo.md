@@ -1,6 +1,6 @@
 # michi — ciclo, fases e regras (detalhe)
 
-**Fluxo:** entender → plano → fazer → verificar → ship. Obrigatórias: `fazer`, `verificar`, `ship`; `entender` e `plano` usam-se quando fazem falta, sem `skip`. O SP lista os cortes em `## Cortes` (item ou `- nenhum: <razão>`). **Regras duras:** gates, prova de done e autorizações (§Regras) em todos os escalões.
+**Fluxo:** preparar → fazer → fechar. Obrigatórias: `fazer`, `fechar`; `preparar` usa-se quando faz falta, sem `skip`. O SP lista os cortes em `## Cortes` (item ou `- nenhum: <razão>`). **Regras duras:** gates, prova de done e autorizações (§Regras) em todos os escalões.
 
 **Help:** `/michi help|-h|?` só mostra a Usage. Uso: `/michi [--auto] [<idea>|<SP>]`, `skip <fase>`, `go to DA`.
 
@@ -8,22 +8,20 @@
 
 | Fase | Skill / comando | Obrigatória em | Gate de saída |
 |---|---|---|---|
-| entender | `/dr` e `/grill-me` | opcional | decisões alinhadas; um SP de 8 secções já as traz |
-| plano | `/dp` | opcional | plano com `## Cortes`; sign-off do BMS (em auto, sem pergunta) |
+| preparar | `/dr`, `/grill-me` e `/dp` | opcional | decisões alinhadas e plano com `## Cortes`; um SP de 8 secções já traz as decisões; sign-off do BMS (em auto, sem pergunta) |
 | fazer | `/da` | todas | testes do passo verdes |
-| verificar | `kf sp-gates` → `/verify` (com dogfood); sem PR, `/auditar` no fim | todas | gates rc 0 |
-| ship | docs (`michi-docs.md`) → `/kf-ship` (inclui `/auditar`) → `kf sp-report <slug> --gates` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
+| fechar | `kf sp-gates` → `/verify` (com dogfood) → docs (`michi-docs.md`) → `/kf-ship` (inclui `/auditar`; sem PR, `/auditar` no fim) → `kf sp-report <slug> --gates` → `/reflect` → `/commit` | todas | gates rc 0; docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
 
 - **Veredicto:** um veredicto `kf auditar ciclo` não APROVADO bloqueia o PR. `kf sp-escalao` só propõe partir SPs grandes.
-- **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. Saltar: `kf sp-journal skip --slug S --fase F --motivo M`. Os 12 nomes antigos (`dr`, `da`, `gates`…) continuam válidos. `gate --full`, `auditar`, `ci-watch` e `pr-fechar` registam a própria fase no SP em Doing; `entender`, `plano`, `fazer`, `docs`, `report` e `reflect` com `kf sp-journal done --fase F --evidencia E`.
+- **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. Saltar: `kf sp-journal skip --slug S --fase F --motivo M`. Os nomes antigos (`entender`, `plano`, `verificar`, `ship`, `dr`, `da`, `gates`…) continuam válidos. `fechar` exige as duas provas: gate e entrega. `gate --full`, `auditar`, `ci-watch` e `pr-fechar` registam a própria fase no SP em Doing; `preparar`, `fazer`, `docs`, `report` e `reflect` com `kf sp-journal done --fase F --evidencia E`.
 - **Fecho:** `kf sp-fechar <slug> [--next]` exige só as fases obrigatórias (`kf fase-check --slug S` mostra as que faltam). `--sem-fases "motivo"` é só do BMS e conta em `kf sp-metricas --excecoes`.
-- **Opcionais, nunca bloqueiam:** checkpoint e reflect por fase. Há um só reflect, no ship.
+- **Opcionais, nunca bloqueiam:** checkpoint e reflect por fase. Há um só reflect, no fecho.
 - `dr`, `dp` e `da` carregam-se com a ferramenta `Skill`. Com `spike: incerto`: `michi-spike.md`.
 
 ## Arranque
 
 0. Após handoff/`/new`: `kf sp-handoff --ack <caminho-do-SP>`; com loop a correr, `kf sp-loop resume`.
-1. `kf sp-estado <slug>` + `kf sp-preflight <slug> --sem-orfao`; ler `perfil`, `max_tentativas`, `parar_se`. SP vazio = começar em entender.
+1. `kf sp-estado <slug>` + `kf sp-preflight <slug> --sem-orfao`; ler `perfil`, `max_tentativas`, `parar_se`. SP vazio = começar em preparar.
 2. SP em TODO: em auto, `kf sp-aprovar <slug> --verificar` (rc 1 = mostrar `kf sp-resumo` e pedir o «sim»); depois `kf sp-move <slug> --start` ANTES da worktree (`kf sb-worktree ensure <slug>` no vault, `git worktree add` noutro repo).
 3. `kf tab-title <slug>`; seguir nesta sessão, sem `Agent`.
 4. Modo: `--auto` ou `modo: auto` = sem perguntas; `modo: manual` = sem auto; sem nenhum = auto. SP-mãe: programa completo em sequência (`michi-orquestracao.md` §Arranque), sem perguntar.

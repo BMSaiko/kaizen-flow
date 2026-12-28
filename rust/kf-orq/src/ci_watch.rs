@@ -693,7 +693,7 @@ fn record_ci(pr: &str, repo: Option<&str>, state: &str) -> String {
             root,
             Some(&slug),
             kf_sp::phase_proof::Origin::Repository,
-            ("verificar", "ci"),
+            ("fechar", "ci"),
             command,
             &format!("PR {pr} checks green{place}"),
         ),

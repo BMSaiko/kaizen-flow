@@ -269,8 +269,7 @@ fn doing(f: &Facts) -> Step {
     }
     match phase {
         "fecho" => close(f),
-        "verificar" => verify(f),
-        "ship" => ship(f),
+        "fechar" => closing(f),
         _ => work(f, phase),
     }
 }
@@ -279,7 +278,7 @@ fn work(f: &Facts, phase: &str) -> Step {
     let (step, skill) = work_of(phase);
     let s = f.begin_or_end(phase, step, &format!("trabalho da skill `{skill}`"));
     let needs_plan = match phase {
-        "plano" => f.open.is_some(),
+        "preparar" => matches!(&f.open, Some((_, s, _)) if s == "dp"),
         "fazer" => f.open.is_none(),
         _ => false,
     };
@@ -289,35 +288,43 @@ fn work(f: &Facts, phase: &str) -> Step {
     }
 }
 
-fn verify(f: &Facts) -> Step {
-    if !f.gated || f.remote.as_ref().is_some_and(|r| r.stale) {
+fn closing(f: &Facts) -> Step {
+    if !f.gated {
         return gates(f);
     }
-    f.begin_or_end("verificar", "verificar", "fechar o passo que ficou aberto")
+    let pending = matches!(&f.open, Some((p, s, _))
+        if canonical_of(p) == Some("fechar") && !matches!(s.as_str(), "commit" | "fechar"));
+    if !pending {
+        return ship(f);
+    }
+    if f.remote.as_ref().is_some_and(|r| r.stale) {
+        return gates(f);
+    }
+    f.begin_or_end("fechar", "fechar", "fechar o passo que ficou aberto")
 }
 
 fn gates(f: &Facts) -> Step {
     if let Some(r) = f.remote.as_ref().filter(|r| r.full_gate) {
-        return full_gate(f, r, "verificar");
+        return full_gate(f, r, "fechar");
     }
     if f.gates_declared && !f.gates_green {
         return f.step(
-            "verificar",
+            "fechar",
             format!("kf sp-gates {}", f.slug),
             "gates do SP por provar; vermelho = corrigir e repetir",
         );
     }
     let on_gates =
-        matches!(&f.open, Some((p, s, _)) if canonical_of(p) == Some("verificar") && s == "gates");
+        matches!(&f.open, Some((p, s, _)) if canonical_of(p) == Some("fechar") && s == "gates");
     let why = if f.gates_declared {
         "gates do SP verdes, por registar no journal"
     } else {
         "o SP não declara gates: verificar à mão e registar"
     };
     if on_gates {
-        f.step("verificar", f.journal("fim"), why)
+        f.step("fechar", f.journal("fim"), why)
     } else {
-        f.step("verificar", f.journal("passo verificar/gates"), why)
+        f.step("fechar", f.journal("passo fechar/gates"), why)
     }
 }
 
@@ -343,10 +350,10 @@ fn full_gate(f: &Facts, r: &Remote, phase: &str) -> Step {
 
 fn push(f: &Facts, r: &Remote, why: &str) -> Step {
     if r.stale {
-        return full_gate(f, r, "ship");
+        return full_gate(f, r, "fechar");
     }
     let s = f.step(
-        "ship",
+        "fechar",
         format!("git -C {} push -u origin HEAD", quote(&r.dir)),
         why,
     );
@@ -378,7 +385,7 @@ fn dirty(f: &Facts, phase: &str) -> Option<Step> {
 fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
     if let Some(a) = r.audit.as_ref().filter(|a| !a.done) {
         return Some(f.step(
-            "ship",
+            "fechar",
             format!(
                 "kf auditar --repo {} --base {} --sp {} --relatorio {}",
                 quote(&r.dir),
@@ -393,7 +400,7 @@ fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
     let approved = verdict == Some("APROVADO");
     verdict.filter(|_| !approved).map(|v| {
         f.step(
-            "ship",
+            "fechar",
             format!("kf next {}", f.slug),
             "review rejeitada por resolver",
         )
@@ -406,7 +413,7 @@ fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
 
 fn ship(f: &Facts) -> Step {
     let Some(r) = &f.remote else {
-        return f.begin_or_end("ship", "commit", "docs e commit do trabalho");
+        return f.begin_or_end("fechar", "commit", "docs e commit do trabalho");
     };
     let dir = quote(&r.dir);
     let base = r.base.strip_prefix("origin/").unwrap_or(&r.base);
@@ -438,73 +445,81 @@ fn ship(f: &Facts) -> Step {
     };
     match &r.pr {
         Pr::Local => {
-            if let Some(s) = dirty(f, "ship") {
+            if let Some(s) = dirty(f, "fechar") {
                 return s;
             }
             if r.stale {
-                return full_gate(f, r, "ship");
+                return full_gate(f, r, "fechar");
             }
             let work = format!("o repo não usa PR: docs e integração do ramo em {}", r.base);
             allowed(
-                f.begin_or_end("ship", "commit", &work),
+                f.begin_or_end("fechar", "commit", &work),
                 f.merge_allowed,
                 "merge",
             )
         }
         Pr::Merged if !r.method => {
-            f.begin_or_end("ship", "commit", "PR merged, por registar no journal")
+            f.begin_or_end("fechar", "commit", "PR merged, por registar no journal")
         }
-        Pr::Merged => f.step("ship", close, "PR merged, por registar no journal"),
+        Pr::Merged => f.step("fechar", close, "PR merged, por registar no journal"),
         Pr::Unknown(e) => f
-            .step("ship", "gh auth status".into(), "estado do PR desconhecido")
+            .step(
+                "fechar",
+                "gh auth status".into(),
+                "estado do PR desconhecido",
+            )
             .blocked(e.clone()),
         Pr::Closed => f
-            .step("ship", create, "o PR foi fechado sem merge")
+            .step("fechar", create, "o PR foi fechado sem merge")
             .blocked("confirmar com o humano antes de abrir outro PR"),
         Pr::Missing { pushed } => {
-            if let Some(s) = dirty(f, "ship") {
+            if let Some(s) = dirty(f, "fechar") {
                 return s;
             }
             if let Some(s) = proofs(f, r) {
                 return s;
             }
             if *pushed {
-                let s = f.step("ship", create, "ramo publicado e sem PR");
+                let s = f.step("fechar", create, "ramo publicado e sem PR");
                 allowed(s, f.pr_allowed, "pr")
             } else {
                 push(f, r, "docs feitas e commits por publicar")
             }
         }
-        Pr::Open { .. } if r.dirty || r.unpushed => dirty(f, "ship")
+        Pr::Open { .. } if r.dirty || r.unpushed => dirty(f, "fechar")
             .unwrap_or_else(|| push(f, r, "PR aberto com commits locais por publicar")),
         Pr::Open { state, detail } => match state.as_str() {
             "erro" => f
                 .step(
-                    "ship",
+                    "fechar",
                     watch,
                     "ver o job e o log; corrigir, commitar e publicar",
                 )
                 .repair(EC_RED_CI, format!("CI vermelho: {detail}")),
             "conflito" => f
                 .step(
-                    "ship",
+                    "fechar",
                     format!("git -C {dir} pull --no-rebase origin {}", quote(base)),
                     "trazer a base nova, resolver os conflitos, commitar e publicar",
                 )
                 .repair(EC_CONFLICT, detail.clone()),
-            "pendente" => f.step("ship", watch, "CI a correr"),
+            "pendente" => f.step("fechar", watch, "CI a correr"),
             "aguarda-review" => f
-                .step("ship", close, "PR verde à espera de review")
+                .step("fechar", close, "PR verde à espera de review")
                 .blocked(detail.clone()),
             _ if proofs(f, r).is_some() => proofs(f, r).unwrap(),
             _ if !r.method => f
-                .step("ship", watch, "PR verde, num repo sem método worktree-pr")
+                .step("fechar", watch, "PR verde, num repo sem método worktree-pr")
                 .blocked("pedir o merge ao humano"),
             _ if !r.auto_merge => f
-                .step("ship", close, "PR verde; depois do merge, registar o ship")
+                .step(
+                    "fechar",
+                    close,
+                    "PR verde; depois do merge, registar o ship",
+                )
                 .blocked("o repo não tem `pr_merge: auto-se-verde`: pedir o merge ao humano"),
             _ => allowed(
-                f.step("ship", close, "PR verde: merge"),
+                f.step("fechar", close, "PR verde: merge"),
                 f.merge_allowed,
                 "merge",
             ),

@@ -39,7 +39,7 @@ Em loop, uma unidade verde entrega-se antes de começar a seguinte: commit e, se
 
 ## Pontos de encaixe
 
-Só aqui, sem automatismo noutras fases: `/auditar` (fase verificar: `prop check`, `prove check` sem `--run-kani`), pós-fix (`prop guard`), `otimizar` (Otimizar → speed, Limpar → prune) e `/1000x` a pedido.
+Só aqui, sem automatismo noutras fases: `/auditar` (fase fechar: `prop check`, `prove check` sem `--run-kani`), pós-fix (`prop guard`), `otimizar` (Otimizar → speed, Limpar → prune) e `/1000x` a pedido.
 
 ## Relatório
 

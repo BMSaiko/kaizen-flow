@@ -28,11 +28,9 @@ O estado do painel não depende dos hooks: `kf painel estado <estado> [--motivo 
 
 ## Fases
 
-- **entender:** `/dr <projeto> <área tocada>` primeiro (caminhos reais, restrições, prior art; síntese de 1 ecrã), depois `/grill-me` até alinhar o quê, porquê e forma. Pergunta já respondida pelas docs do repo salta-se e cita a doc. SP de 8 secções: as secções 2-5 são contrato, não voltar a perguntar.
-- **plano:** `/dp <objetivo + achados>`: 3-7 passos TDD (seams, teste que falha, código mínimo), riscos, fora de âmbito, `## Cortes`. Antes do sign-off: tabela `passo | existe hoje | muda depois | redundant?` (redundant=yes sai) e pattern-fit (`michi-patterns.md`). Refactor vive na review.
+- **preparar:** `/dr <projeto> <área tocada>` primeiro (caminhos reais, restrições, prior art; síntese de 1 ecrã), depois `/grill-me` até alinhar o quê, porquê e forma. Pergunta já respondida pelas docs do repo salta-se e cita a doc. SP de 8 secções: as secções 2-5 são contrato, não voltar a perguntar. Depois `/dp <objetivo + achados>`: 3-7 passos TDD (seams, teste que falha, código mínimo), riscos, fora de âmbito, `## Cortes`. Antes do sign-off: tabela `passo | existe hoje | muda depois | redundant?` (redundant=yes sai) e pattern-fit (`michi-patterns.md`). Refactor vive na review.
 - **fazer:** `/da`: passo a passo, bloqueios cedo; sem «done» sem evidência (RC, output).
-- **verificar:** `kf sp-gates <SP>`; vermelho = corrigir a causa e repetir, sem `|| true`. Com mudança de comportamento, `/verify` (inclui o dogfood). Ordem e `/auditar`: `michi-gates.md`.
-- **ship:** ordem na tabela de `michi-ciclo.md` §Fases, fecho com `kf sp-fechar`; o report leva as dificuldades reais, sem as higienizar (em `modo: manual` o commit espera a aprovação do report).
+- **fechar:** primeiro `kf sp-gates <SP>`; vermelho = corrigir a causa e repetir, sem `|| true`. Com mudança de comportamento, `/verify` (inclui o dogfood). Ordem e `/auditar`: `michi-gates.md`. Depois a entrega: ordem na tabela de `michi-ciclo.md` §Fases, fecho com `kf sp-fechar`; o report leva as dificuldades reais, sem as higienizar (em `modo: manual` o commit espera a aprovação do report).
 
 ## Painéis
 

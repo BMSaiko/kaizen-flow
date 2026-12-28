@@ -236,7 +236,7 @@ fn green_ci_watch_records_the_proof_without_shipping() {
     let j = fx.journal(SLUG);
     assert!(j.contains("\"passo\": \"ci\""), "{j}");
     let (_, out) = fx.kf(&["fase-check", "--slug", SLUG]);
-    assert!(out.contains("ship"), "{out}");
+    assert!(out.contains("fechar"), "{out}");
 }
 
 fn pr_view(state: &str, conclusion: &str, branch: &str) -> String {
@@ -516,10 +516,21 @@ fn red_gate_revokes_the_earlier_green_one() {
     fs::write(&verdict, "{\"veredicto\":\"APROVADO\"}").unwrap();
     let (rc, out) = fx.done(SLUG, "review", verdict.to_str().unwrap());
     assert_eq!(rc, 0, "{out}");
+    for args in [
+        &["skip", "--fase", "fazer", "--motivo", "t"][..],
+        &["inicio", "--fase", "fechar", "--passo", "commit"],
+        &["fim", "--fase", "fechar", "--passo", "commit"],
+    ] {
+        let mut call = vec!["sp-journal"];
+        call.extend(args);
+        call.extend(["--slug", SLUG]);
+        let (rc, out) = fx.kf(&call);
+        assert_eq!(rc, 0, "{out}");
+    }
     let missing = || {
         let (_, out) = fx.kf(&["fase-check", "--slug", SLUG]);
         out.lines()
-            .any(|l| l.starts_with("EM FALTA") && l.contains("verificar"))
+            .any(|l| l.starts_with("EM FALTA") && l.contains("fechar"))
     };
     let red = fx.repo().join("red");
     let gate = |expected: i32| {

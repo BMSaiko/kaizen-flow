@@ -1,16 +1,17 @@
 use std::path::{Path, PathBuf};
 
-const EXPLICIT: [(&str, &str, &str); 10] = [
-    ("entender", "entender", "entender"),
-    ("dr", "entender", "dr"),
-    ("grill", "entender", "grill"),
-    ("plano", "plano", "plano"),
-    ("dp", "plano", "dp"),
+const EXPLICIT: [(&str, &str, &str); 11] = [
+    ("preparar", "preparar", "preparar"),
+    ("entender", "preparar", "entender"),
+    ("dr", "preparar", "dr"),
+    ("grill", "preparar", "grill"),
+    ("plano", "preparar", "plano"),
+    ("dp", "preparar", "dp"),
     ("fazer", "fazer", "fazer"),
     ("da", "fazer", "da"),
-    ("docs", "ship", "docs"),
-    ("report", "ship", "report"),
-    ("reflect", "ship", "reflect"),
+    ("docs", "fechar", "docs"),
+    ("report", "fechar", "report"),
+    ("reflect", "fechar", "reflect"),
 ];
 
 fn canonical(path: &Path) -> PathBuf {
@@ -161,7 +162,7 @@ pub fn revoke_gates(root: &Path, slug: &str) -> String {
         return String::new();
     };
     let mut warning = String::new();
-    for phase in ["verificar", "gates"] {
+    for phase in ["fechar", "verificar", "gates"] {
         let proven = events
             .iter()
             .rev()
@@ -202,7 +203,7 @@ pub(crate) fn done(root: &Path, slug: &str, phase: &str, evidence: &str) -> Resu
                 "review needs --evidencia <verdict.json> with veredicto APROVADO".to_string(),
             );
         }
-        ("verificar", "review")
+        ("fechar", "review")
     } else {
         EXPLICIT
             .iter()

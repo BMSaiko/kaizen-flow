@@ -1,6 +1,6 @@
-# michi — fase verificar
+# michi — fase fechar: verificar
 
-Ordem fixa: **gates → verify → dogfood**. Cada passo só corre se o anterior estiver verde; `skip verify|dogfood|auditar|review` salta só esse passo, nunca os gates. `/auditar` corre uma vez por SP: com PR, dentro do `/kf-ship`; sem PR, no fim de verificar.
+Ordem fixa: **gates → verify → dogfood**. Cada passo só corre se o anterior estiver verde; `skip verify|dogfood|auditar|review` salta só esse passo, nunca os gates. `/auditar` corre uma vez por SP: com PR, dentro do `/kf-ship`; sem PR, no fim da verificação.
 
 A skill `verify` corre quando o diff muda comportamento: constrói, usa e tenta partir o produto. Uma falha causada pela alteração bloqueia o ship. O dogfood (skill `verify`) corre a seguir, quando há algo que um agente ou humano usa.
 
