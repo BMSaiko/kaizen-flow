@@ -32,30 +32,6 @@ A Fase 1 vem primeiro; as Fases 2-5 são independentes e correm em paralelo; a F
 ## Síntese
 {≤25 linhas: onde a mudança cai, o que respeitar, o que é arriscado; cada afirmação com fonte `ficheiro:linha`; validar com `kf dr-check <brief>`}
 
-## Executive Summary
-{2-3 frases: o que se pesquisou, achados, confiança global}
-
-## Vault Findings
-- **MOC:** {path} — {found/new/missing}
-- **Related Docs:** {list}
-- **Link Health:** {healthy / N broken links}
-- **Vault Stats:** {files, size, active skills}
-
-## Codebase State
-- **Location:** {abs path}
-- **Structure:** {key dirs}
-- **Recent Changes:** {last N commits or "no git"}
-- **Open TODOs:** {count + key items}
-
-## Mistake Patterns
-- **[{category}]** {pattern} → Prevention: {step}   (ou _None relevant_ / _MISTAKE_LOG not found_)
-
-## Temporal Context
-- **Today:** · **Yesterday:** · **Blockers:**
-
-## Open Questions
-1. {question}
-
 ## Research Gaps
 - {o que não se determinou; fases com erro ou saltadas, com razão}
 
@@ -64,11 +40,6 @@ A Fase 1 vem primeiro; as Fases 2-5 são independentes e correm em paralelo; a F
 |---|---|---|
 | Vault / Codebase / Mistakes / Temporal | high/medium/low | {razão} |
 | **Overall** | **high/medium/low** | |
-
-## Tool Audit
-| Phase | Tools Used | Status |
-|---|---|---|
-| Phase 2..5 | {tools} | ✓/⚠/✗ |
 ```
 
 **Confiança:** *High* = ≥3 fontes independentes concordam ou a fonte primária bate diretamente; *Medium* = 1-2 fontes ou uma única autoritativa; *Low* = sem fonte, evidência contraditória ou fase com erro.
@@ -101,7 +72,7 @@ Saltar fases para ir mais depressa (pesquisa rasa dá planos maus); viés de con
 ## Observabilidade
 
 - [ ] Scope Gate e fast-path documentados
-- [ ] Brief com todas as secções, Tool Audit completo e confiança com base objetiva por secção
+- [ ] Brief com Síntese, Research Gaps e confiança com base objetiva
 - [ ] MISTAKE_LOG verificado (padrões ou «not found»); notas temporais sincronizadas antes de ler
 - [ ] Brief referenciado no plano DP
 - [ ] Nenhuma fase saltada sem justificação; Research Gaps preenchido com as falhas
