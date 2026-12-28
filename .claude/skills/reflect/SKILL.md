@@ -29,7 +29,7 @@ Corte reposto: ler `## Cortes` do SP (ou do plano) e perguntar «algum corte foi
 Routing (sem pergunta de fecho):
 
 - **Crítico ou quickfix → aplicar já**: patch direto ao ficheiro (cita ficheiro + entrada do CHANGELOG + linha em `## Reflect` do SP), sem pergunta extra; vale em manual e auto.
-- **Qualquer outro gap → apenas SP de backlog**: `kf sp-list` (projeto `improvement-backlog`, resolve pasta central e vault) antes de criar; se existe, acrescentar a ocorrência (data + SP de origem) ao `## Context` desse SP; senão `kf sp-new --project improvement-backlog --slug <gap> --priority P3` com o gap em Context/Objective (nunca no markdown antigo). Propostas de skill nova (B) também vão para backlog — skill nova nunca é quickfix; B só se o gap aparecer em ≥3 SPs Done (no vault, `sb reflect-gaps` lista-os; conta cada SP uma vez; a lista é candidata).
+- **Qualquer outro gap → apenas SP de backlog**: `kf sp-reflect --sp <SP> --fase ship --causa "<gap>" --backlog <slug-do-gap>` (acrescenta a ocorrência ao SP aberto de `improvement-backlog` ou cria um P3). Propostas de skill nova (B) também vão para backlog — skill nova nunca é quickfix; B só se o gap aparecer em ≥3 SPs Done (no vault, `sb reflect-gaps` lista-os; conta cada SP uma vez; a lista é candidata).
 
 ## Regra nova: gate antes de prosa
 
