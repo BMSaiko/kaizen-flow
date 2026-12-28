@@ -41,3 +41,8 @@ fn disco_without_subcommand_does_not_wait_for_stdin() {
 fn inflight_report_does_not_wait_for_stdin() {
     finishes_with_stdin_open(&["inflight", "report"]);
 }
+
+#[test]
+fn guard_mirror_does_not_wait_for_stdin() {
+    finishes_with_stdin_open(&["guard", "mirror"]);
+}

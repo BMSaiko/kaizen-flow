@@ -12,16 +12,13 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 | `/auditar [rapido|normal|total]` | optional mode | Read-only audit that detects the context (vault, code, story/PR, UI) and reports what is wrong (`kf auditar`); `--criar-sps` turns findings into fix stories; `kf auditar ciclo` loops fix and re-audit until approved. |
 | `/verify` | none | Builds the project, uses the change as a user would and tries to break it in an isolated folder; reports what ran and what happened |
 | `/dogfood` | none | Does a real task with what was built, as its user would, and fixes what is hard to use |
-| `/pr-fase` | | Used by the Ship phase (`/kf-ship`): opens the PR from the story, the pen test and the review (`kf pr-corpo`), following the story's `pr:` authorization. |
 | `/kf-ship` | | Ships the current branch: test-contract guard (`kf ship-testes-guard`), review loop, PR, CI watch and merge only when green and the project method allows it (`kf pr-fechar`). |
 | `/sp-loop` | | Runs several stories in sequence until all are Done (`kf sp-loop`); also the target of the session a loop handoff opens. |
 | `/loop-handoff` | | Moves a running loop to a fresh session (`kf loop-handoff`); called by loop skills only. |
-| `/report [<SP>]` | optional SP | Report phase of michi: assembles what changed, what was verified, real difficulties and what is open from the story, the gates and git (`kf sp-report <slug> --gates`); no commit. |
 | `/reflect [phase\|final] [<SP>]` | optional | Reflect phase of michi: friction found and a fix to the workflow itself; `final` consolidates and routes quickfix/critical findings to apply now, the rest to backlog. Works alone or in a free session. |
 | `/commit-msg [scope]` | optional scope | Generates `COMMIT_*.md` with an explicit stage and one conventional message; never commits, waits for the `/commit` confirmation. |
 | `/commit [file]` | optional COMMIT file | Executes the stage and commit described in `COMMIT_*.md` (validates it first) and deletes the file; never pushes. |
 | `/super-prompt` | idea | Builds the Super Prompt behind `/sp` (brainstorm, SWOT, grill-me, short research) and saves it as a story. |
-| `/preflight` |  | Checks git, worktree and tools before a story and lists each problem with its safe fix (`kf sp-preflight`). |
 | `/release` |  | Assisted release: semver from conventional commits, CHANGELOG, PR with gate proof; the tag is a human decision (`kf release`). |
 | `/otimizar` | `<repo> <end time>` | Loop that improves and cleans a repo with before/after measurements, one commit per change and one PR with green CI. |
 | `/1000x` | `<mode>` | Improvement loop of kaizen-flow itself (speed, prune, prop, prove), decided by measured gates. |
@@ -41,7 +38,7 @@ Five phases. Only doing, verifying and shipping are required (`kf fase-check`); 
 | `plano` | no | `/dp` | a plan with TDD-shaped steps and its cuts |
 | `fazer` | yes | `/da` | the tests of each step pass, with proof saved in `proofs/` |
 | `verificar` | yes | `kf sp-gates`, `/verify`, `/dogfood`, `/auditar` | gates exit 0 and no failure caused by the change |
-| `ship` | yes | docs, `/kf-ship`, `/report`, `/reflect`, `/commit` | docs updated or `Docs: skip — <reason>`, CI green, `kf sp-fechar` |
+| `ship` | yes | docs, `/kf-ship`, `kf sp-report`, `/reflect`, `/commit` | docs updated or `Docs: skip — <reason>`, CI green, `kf sp-fechar` |
 
 A Super Prompt given as input usually skips `entender`. Say "skip <phase>" or "go to DA" to jump. If you say the work is wrong or broken, michi restarts at an earlier phase (default: `entender`).
 

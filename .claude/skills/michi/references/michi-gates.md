@@ -61,13 +61,13 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 - **Gate completo local:** suite completa — testes, lint, cobertura e ratchet — verde uma vez antes de `git push` (ver «Orçamento de gates»); não basta o que o diff tocou.
 - **Base integrada:** merge/rebase da base (`master`/`main`) no ramo antes do push; worktree atrás da base = merge primeiro.
 - **Pré-check de migration:** backup feito e `supabase projects list` (projeto ligado confirmado) antes de qualquer migration; o `kf guard` bloqueia sem backup fresco (`migrationBackup` no kaizen.config.json; dumps nunca no vault). Ordem fixa: backup → `supabase db push --linked --dry-run` → consentimento → push com `--yes`; `login` e `link` são do utilizador.
-- **Checklist deliverable→evidência:** tabela no report (`report/references/report-template.md`); dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede `kf sp-move ... done`.
+- **Checklist deliverable→evidência:** tabela `deliverable | evidência | estado (DONE/PENDING)` no `## Report` do SP; dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede `kf sp-move ... done`.
 - **Release só Done** com release notes presentes na checklist.
 
 5. **Gates.** Correr os comandos de verificação do projeto (build, testes, lint, typecheck, e2e); cada comando e o seu RC vão para o Report. Gate falhado: corrigir a causa e repetir todos, sem `|| true`.
    **Vault/scripts:** `sb test-fast` (só o que o diff tocou) em fazer; `sb test-fast full` (suite completa) no fecho.
    **Gate `auditar`** (após DA, antes do Report): `/auditar rapido|normal` sobre o diff da DA; achados viram SPs (`--criar-sps`) executados com prova; só passa sem confirmados abertos ou com decisão do user. `skip auditar` salta-o (modo auto: corre sempre, sem perguntar).
-   **Fase `ship`** (após ciclo `/auditar` APROVADO): `/kf-ship` leva o ramo ao merge (contrato de testes, PR via `/pr-fase` respeitando `pr:`, vigia CI, merge só com verde, método e `merge:` a permitir; rc 10 = pedir merge ao user); sem atribuição a agentes. `pr: nunca` = parar antes do PR. O ship nativo do harness só o user o escreve.
+   **Fase `ship`** (após ciclo `/auditar` APROVADO): `/kf-ship` leva o ramo ao merge (contrato de testes, PR via `kf pr-corpo` respeitando `pr:`, vigia CI, merge só com verde, método e `merge:` a permitir; rc 10 = pedir merge ao user); sem atribuição a agentes. `pr: nunca` = parar antes do PR. O ship nativo do harness só o user o escreve.
    **Prova de done (antes de `kf sp-move ... done` e do `COMMIT_*.md`).** Agir como o cliente final da feature: executar o caminho real do
    utilizador (app/CLI/comando, skill `run` se aplicável; em docs/vault,
    ler o resultado como leitor: links resolvem, instruções reproduzem; em

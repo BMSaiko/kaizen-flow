@@ -12,7 +12,7 @@
 | plano | `/dp` | opcional | plano com `## Cortes`; sign-off do BMS (em auto, sem pergunta) |
 | fazer | `/da` | todas | testes do passo verdes |
 | verificar | `kf sp-gates` → `/verify` → `/dogfood` → `/auditar`  | todas | gates rc 0 |
-| ship | docs (`michi-docs.md`) → `/kf-ship` → `/report` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
+| ship | docs (`michi-docs.md`) → `/kf-ship` → `kf sp-report <slug> --gates` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
 
 - **Veredicto:** um veredicto `kf auditar ciclo` não APROVADO bloqueia o PR. `kf sp-escalao` só propõe partir SPs grandes.
 - **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. Saltar: `kf sp-journal skip --slug S --fase F --motivo M`. Os 12 nomes antigos (`dr`, `da`, `gates`…) continuam válidos. `gate --full`, `auditar`, `ci-watch` e `pr-fechar` registam a própria fase no SP em Doing; `entender`, `plano`, `fazer`, `docs`, `report` e `reflect` com `kf sp-journal done --fase F --evidencia E`.

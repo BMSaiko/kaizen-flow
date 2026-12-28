@@ -24,7 +24,7 @@ O estado do painel não depende dos hooks: `kf painel estado <estado> [--motivo 
 - **Checkpoint/rollback:** `kf michi-checkpoint save|restore` antes da DA e na paragem por gate (`michi-modo-auto.md` §Paragem).
 - **Journal:** `kf sp-journal passo <fase>/<passo>` por passo e `fim` no fim da fase; `estado` devolve JSON fixo com `retomar.comando` (slug inferido; rc 4 = `reconstruir`).
 - **Sessão suja:** se o contexto já tem conversa anterior (não veio de `/new` nem de handoff), uma só pergunta ao utilizador (`kf perguntar`, `michi-perguntas.md`): «Limpar e iniciar o SP em sessão nova?» + modo; com «sim», `kf sp-handoff --launch <caminho>` (`--auto` se escolhido) e terminar o turno. Conta como suja qualquer sessão onde já correu trabalho (SP criado ou `/michi` anterior). SP com secções vazias (sem objetivo/passos) não é «nada a fazer»: entra em entender, nunca parar nem saltar o Arranque (passos 2-5, incluindo esta verificação).
-- O BMS pode parar após qualquer passo (`/stop`) e retomar (`/resume` ou novo `/michi` no mesmo contexto).
+- O BMS pode parar após qualquer passo (`/stop`) e retomar (`kf sp-resume` ou novo `/michi` no mesmo contexto).
 
 ## Fases
 
@@ -32,7 +32,7 @@ O estado do painel não depende dos hooks: `kf painel estado <estado> [--motivo 
 - **plano:** `/dp <objetivo + achados>`: 3-7 passos TDD (seams, teste que falha, código mínimo), riscos, fora de âmbito, `## Cortes`. Antes do sign-off: tabela `passo | existe hoje | muda depois | redundant?` (redundant=yes sai) e pattern-fit (`michi-patterns.md`). Refactor vive na review.
 - **fazer:** `/da`: passo a passo, bloqueios cedo; sem «done» sem evidência (RC, output).
 - **verificar:** `kf sp-gates <SP>`; vermelho = corrigir a causa e repetir, sem `|| true`. Com mudança de comportamento, `/verify` e `/dogfood`. `/auditar` antes do ship. Detalhe: `michi-gates.md`.
-- **ship:** docs (`michi-docs.md`), `## Prova de done` como cliente final, PR e CI (`/kf-ship`), `/report`, `/reflect`, `kf sp-fechar`.
+- **ship:** docs (`michi-docs.md`), `## Prova de done` como cliente final, PR e CI (`/kf-ship`), `kf sp-report <slug> --gates` (dificuldades reais, sem as higienizar; em `modo: manual` o commit espera a aprovação do report), `/reflect`, `kf sp-fechar`.
 
 ## Painéis
 
@@ -73,5 +73,5 @@ DR/DP/SP movem-se TODO → Doing → Done com `kf sp-move`/`kf doc-move`; `/mich
 
 ## Fases sem skill e Spike
 
-- Sem a skill de um passo (`/report`, `/reflect`, `/commit`), faz-se à mão: gates com RC, `kf sp-report`, `## Reflect`, commit com stage explícito.
+- Sem a skill de um passo (`/reflect`, `/commit`), faz-se à mão: gates com RC, `## Reflect`, commit com stage explícito.
 - **Spike** (opcional): só com `spike: incerto` no SP, timebox `max_requests`, go/no-go em Decisões; `references/michi-spike.md`.

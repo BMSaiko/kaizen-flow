@@ -22,16 +22,6 @@ yes = ["faz o reflect do SP", "o que correu mal neste ciclo e o que corrigimos n
 no = ["dá-me o report do que foi alterado", "retoma o SP interrompido"]
 
 [[skill]]
-name = "report"
-yes = ["faz o report deste SP", "resume o que foi alterado, verificado e o que ficou em aberto", "dá-me o relatório final com provas"]
-no = ["faz o reflect do SP", "relatório semanal de gargalos"]
-
-[[skill]]
-name = "resume"
-yes = ["retoma o SP interrompido", "a sessão caiu a meio do SP, continua de onde ficou", "o painel do SP morreu com ele em Doing, recupera"]
-no = ["faz o report deste SP", "cria um SP novo para o login"]
-
-[[skill]]
 name = "brainstorm"
 yes = ["dá-me ideias para reduzir o tempo de arranque", "brainstorm: nomes e abordagens para o novo comando", "que abordagens há para sincronizar notas? gera várias"]
 no = ["faz um SWOT de usar SQLite", "entrevista-me para afinar o plano"]
@@ -90,16 +80,6 @@ no = ["passa esta conversa para uma sessão nova", "retoma o SP interrompido", "
 name = "otimizar"
 yes = ["otimiza o repo foodlister até às 18:00", "limpa e acelera este repo em loop até às 7h, um commit por alteração", "fica a otimizar o código até à meia-noite e abre um PR"]
 no = ["faz um SWOT", "mede o kf com o modo speed"]
-
-[[skill]]
-name = "preflight"
-yes = ["faz o pré-voo antes de arrancar o SP", "o arranque falhou porque a worktree está suja", "verifica git, worktree e ferramentas antes de começar"]
-no = ["retoma o SP interrompido", "executa o SP login-2026-01-01"]
-
-[[skill]]
-name = "pr-fase"
-yes = ["abre o PR com a template padrão", "cria o PR deste SP com feito, decisões e prova", "estamos no ship: gera o PR"]
-no = ["faz a release", "audita o PR"]
 
 [[skill]]
 name = "release"

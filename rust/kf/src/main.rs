@@ -575,7 +575,7 @@ fn main() -> ExitCode {
             if !direct
                 && !matches!(
                     args.get(1).map(String::as_str).unwrap_or_default(),
-                    "diff" | "audit"
+                    "diff" | "audit" | "mirror"
                 )
             {
                 let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut buf);
