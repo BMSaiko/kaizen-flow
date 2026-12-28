@@ -134,7 +134,7 @@ fn errors_for_missing_invalid_and_ambiguous() {
     make_sp(&d, "atlas/TODO", "abc", "TODO", "atlas", "x\n");
     make_sp(&d, "kaizen/TODO", "abc", "TODO", "kaizen", "x\n");
     let e = move_sp(&env(&d), "xyz", "doing", None).unwrap_err();
-    assert!(e.contains("não encontrado") && e.contains("sp-migrate"));
+    assert!(e.contains("não encontrado") && e.contains("pasta central"));
     assert!(move_sp(&env(&d), "abc", "nope", None)
         .unwrap_err()
         .contains("destino inválido"));
@@ -372,13 +372,13 @@ fn tipo_dr_moves_a_doc() {
 }
 
 #[test]
-fn missing_slug_points_to_sp_migrate() {
+fn missing_slug_points_to_central_folder() {
     let _g = KF_BIN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("missing-central");
     let e = env(&d);
     std::fs::create_dir_all(d.join("central")).unwrap();
     let err = move_sp(&e, "only-in-vault", "doing", None).unwrap_err();
-    assert!(err.contains("sp-migrate"), "{err}");
+    assert!(err.contains("pasta central"), "{err}");
 }
 
 #[test]

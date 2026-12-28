@@ -102,7 +102,7 @@ Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses 
 
 ## Related commands
 
-`kf loop-handoff --loop <skill> --slug <slug> --file BODY` hands an automatic loop over to a fresh context; `kf michi-handoff-auto decide|go` is what michi calls to decide and start the handoff.
+`kf loop-handoff --loop <skill> --slug <slug> --file BODY` hands an automatic loop over to a fresh context.
 
 ## Resume contract (`kf sp-handoff`)
 

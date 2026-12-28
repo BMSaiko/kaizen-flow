@@ -43,7 +43,6 @@ pub mod sp_journal_agent;
 pub mod sp_list;
 pub mod sp_locations;
 pub mod sp_metrics;
-pub mod sp_migrate;
 pub mod sp_new;
 pub mod sp_preflight;
 pub mod sp_proof;

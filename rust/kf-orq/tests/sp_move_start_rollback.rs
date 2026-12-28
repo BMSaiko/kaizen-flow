@@ -167,7 +167,7 @@ fn central_sp_outside_repo_starts_without_commit() {
 }
 
 #[test]
-fn vault_only_sp_suggests_sp_migrate() {
+fn vault_only_sp_suggests_central_folder() {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let s = setup("vault-only");
     let vault_sp = s
@@ -184,6 +184,6 @@ fn vault_only_sp_suggests_sp_migrate() {
     arm_env(&s);
     let (out, err, rc) = run(&args(&["abc", "--start"]));
     assert_eq!(rc, 1, "out={out} err={err}");
-    assert!(err.contains("sp-migrate"));
+    assert!(err.contains("pasta central"));
     assert!(vault_sp.exists());
 }

@@ -11,8 +11,6 @@ kf report [--week YYYY-WNN] [--out DIR] [--print]
 kf privacy-audit [dir]                    # fails if personal data leaks into the repo
 kf catalog [render] [--check] [--json] [--no-run]  # edge case / use case coverage
 kf demo [--keep]                  # runs the SP cycle in a temp repo
-kf term-ls [--json] [--fila X]     # list terminal panes
-kf term michi|limpar|retomar      # act on terminal panes
 kf next [SP] [--json]             # the one command that comes next for a story
 kf sp-resume [slug] [--from PHASE] [--restart]  # resume an interrupted story
 kf quality [--base REF] [--so STAGE...] [--lista]  # the single quality gate (local and CI)
@@ -47,7 +45,6 @@ kf sp-preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check
 | | `--json`, `--no-run` | Machine-readable report; count linked tests without running them. |
 | | `--file F`, `--root DIR` | Other catalog file or repo root (default `docs/catalogo.json` under `.`). |
 | `kf demo` | `--keep` | Runs the whole cycle in a temp git repo: `init`, `sp-new` (gate `node --version`), `sp-move doing`, `sp-gates`, `sp-move done`, `sp-report`. The folder is deleted at the end unless `--keep`. Recording in `docs/assets/demo.cast`. |
-| `kf term <sub>` | `michi`, `limpar`, `retomar` | Drives herdr panes: `michi` picks a SP and launches its michi in a new pane (see `kf term michi` below). `limpar` closes orphan panes and state (dry-run unless `--apply`), `retomar` reopens the pane of a Doing SP that has none (both: see `kf term limpar` and `retomar` below). The list of SPs and panes is `kf term-ls`. More: [term.md](term.md). |
 | `kf release <sub>` | `plan`, `prepare [--gate CMD]... [--data D] [--base B]`, `publish --confirmo` | Assisted release: `plan` proposes the semver bump from conventional commits since the last `v*` tag (`!`/`BREAKING CHANGE` major, `feat` minor, `fix`/`perf` patch) and the CHANGELOG promotion, read-only; `prepare` creates `agent/release-x-y-z`, bumps `package.json`, promotes `[Unreleased]`, runs the gates (default npm test, ruff, audit, catalog), pushes and opens the PR with the gate proof, never merging; `publish` refuses (rc 3) without the human's `--confirmo`, only creates and pushes the annotated tag (never rewrites a tag, never `npm publish`; the `publish.yml` workflow does it with provenance). Guided by the skill `release`. |
 | `kf sp-resume` | `[slug]`, `--from PHASE`, `--restart [--sim]` | Resumes a story interrupted mid-run (Ctrl+C, crash, closed pane) from its journal, never repeating a closed step. No slug: the single orphan, or a list to choose from (rc 2). `--from` restarts at a phase (rc 2 if unknown); `--restart` archives the state after confirmation. A second pane on the same story is refused with the owner named. Runs `kf sp-resume`. Also accepts `--painel` (`kf sp-resume --help`). |
 | `kf quality` | `--base REF`, `--so STAGE...`, `--lista`, `--repo R` | The single quality gate, same command locally and in CI. Runs in order: `lint` (ruff), `ratchet`, `strict` (mypy --strict list), `strict-diff`, `testes` (`npm test` with coverage and the `coverageThreshold` limits), `protegidos` (`kf ship-testes-guard`: tests not deleted or weakened) and. Runs every stage and lists the failures; rc 0 all green, 1 any stage red or a tool missing (never skipped silently), 2 usage. Diff stages need `--base` (default `origin/<ramo_principal>`; without any base they are skipped, with an explicit invalid `--base` they fail). Needs ruff, mypy, node and pytest/pytest-cov/hypothesis installed. Runs `core/scripts/kf_quality.py`. |
@@ -114,7 +111,6 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | `kf sp-forbidden` | Check a command against the forbidden-command list |
 | `kf sp-provas` | List the proofs recorded for an SP |
 | `kf sp-prova` | Record a proof file for an SP (copies bytes into sp/proofs/) |
-| `kf sp-migrate` | Migrate a project's SPs to the central folder |
 | `kf sp-arquivar` | Archive named Done SPs to the vault |
 | `kf sp-organize` | Organize SP folders by project and state |
 | `kf sp-janela` | Measure SP window thresholds from handoff history |
@@ -126,7 +122,6 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | Command | What it does |
 |---|---|
 | `kf michi-checkpoint` | Save or restore a work checkpoint |
-| `kf michi-handoff-auto` | Automatic handoff between michi sessions |
 | `kf loop-handoff` | Hand a loop over to a new session |
 | `kf loop-state` | Read or write the state of a loop |
 | `kf painel` | Set the panel state or record a heartbeat without hooks |
@@ -204,54 +199,6 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 |---|---|
 | `kf amata-cas-lint` | Lint CAS solver output |
 | `kf amata-sessao` | AMATA study session helper |
-
-### `kf term-ls`
-
-One line per SP of every queue (`~/.claude/sp-fila`, `SP_FILA_ROOT`), read-only: it never writes state or closes panes.
-
-```
-PAINEL  SP        FASE   ESTADO             FILA
-7       slug-a    DA     a-correr           prog-a
-8       slug-b    gates  pergunta (morto)   prog-a
--       slug-c    -      pendente           prog-a
-```
-
-- `--fila X` lists only queue `X`; `--json` prints a list of `{painel, slug, fila, fase, estado, pergunta, vivo}` (stable contract; `vivo` is `vivo`, `morto` or `null`).
-- `morto`: an active SP (`a-correr`, `pergunta`) whose pane is not in the backend (herdr or background, from `painelBackend`). Finished SPs without a pane are not flagged.
-- Without a backend (outside herdr) or when it fails or exceeds 5 s, a warning goes to stderr and `vivo` stays `null`; the list still prints (rc 0).
-- Skeleton of the state fields: `docs/estado-paineis.md`.
-
-### `kf term michi`
-
-A picker with a preview and a confirmation before anything starts. `michi` lists the eligible SPs (TODO/Doing, not a program, every `depends_on` in Done: the same rule as `sp-list`, Doing first).
-
-```
-1) slug-a
-2) slug-b
-número (q cancela): 2
---- slug-b ---
-## 1. Role ...            (SP body without frontmatter, first 30 lines)
-lançar michi de slug-b num painel novo? [s/N] s
-lançado michi de slug-b no painel 42
-```
-
-- Only `s`/`sim`/`y`/`yes` launches; empty, `n`, `q` or anything else cancels and touches nothing. `--sim` is the explicit confirmation when there is no terminal.
-- `--slug SP` skips the list but still previews and confirms; a SP that is not eligible exits 2.
-- The pane is named by the SP slug.
-- herdr keeps at most 2 panes per tab: the new pane splits to the right only when the launching tab has 1 pane, otherwise it opens in a new tab of the same workspace.
-- Without a backend (outside herdr) it prints the equivalent command and exits 0. A launch that fails exits 1 with the cause; a pane title that fails is only a warning.
-
-### `kf term limpar` and `kf term retomar`
-
-`limpar` is a dry-run by default: it lists what it would do and what it protects. Only `--apply` (plus a confirmation `s`/`sim`/`y`/`yes`, or `--sim` without a terminal) executes.
-
-- Actions: `fechar-painel` (SP done, pane alive, clean worktree), `estado-orfao` (active state without a pane: set to `bloqueado`), `remover-fila` (every SP done and nothing protected).
-- Protected: the current pane (`HERDR_PANE_ID`), active SPs, `falhou`/pending ones, and dirty or unverified worktrees.
-- Without a backend (outside herdr) it warns on stderr and does nothing.
-
-`retomar` lists the Doing SPs (not programs) without a live pane, shows the pending handoffs `*-<slug>.md` of each one, asks for confirmation and reopens the michi in a new pane through `kf michi-handoff-auto`.
-
-- `--slug SP` skips the list but still confirms; `--sim` is the explicit confirmation without a terminal.
 
 `kf gate --full` always runs the `gate.full` commands and records each result for `sp-gates` and `sp-fechar` to reuse. With one SP in Doing for the checkout, a green `gate --full`, `auditar --base <ref>`, `ci-watch` or `pr-fechar --sp <slug>` also records its own phase in the SP journal; phases without a proving command use `kf sp-journal done --fase F --evidencia E`. Without `--raiz`, `kf sp-journal` writes in the SP worktree, else at the root of the current git repo, and in the current folder only outside one; `KF_ROOT` is ignored.
 

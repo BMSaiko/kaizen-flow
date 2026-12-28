@@ -17,7 +17,6 @@ pub mod health;
 pub mod links_check;
 pub mod loop_handoff;
 pub mod loop_state;
-pub mod michi_handoff_auto;
 pub mod notes_hook;
 pub mod notices_hook;
 pub mod pane_launch;
@@ -32,7 +31,6 @@ pub mod sp_author;
 pub mod sp_close_guard;
 pub mod sp_handoff;
 pub mod sp_loop;
-pub mod term;
 pub mod wt_curator;
 
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
@@ -51,7 +49,6 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "health" => health::run(args),
         "links-check" => links_check::run(args),
         "loop-state" => loop_state::run(args),
-        "michi-handoff-auto" => michi_handoff_auto::run(args),
         "notes-hook" => notes_hook::run(args),
         "pendentes" => pending::run(args),
         "phase-guard" => phase_guard::run(args),
@@ -62,7 +59,6 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "sp-handoff" => sp_handoff::run(args),
         "sp-loop" => sp_loop::run(args),
         "sp-autor" => sp_author::run(args),
-        "term" => term::run(args),
         "wt-curator" => wt_curator::run(args),
         _ => NAO_PORTADO,
     }

@@ -1,7 +1,8 @@
-use crate::pane_backend::{self, Backend};
-use crate::term_ls;
+use crate::pane_backend::{self, Backend, HerdrOptions, Runner, SystemRunner};
 use serde_json::{json, Map, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::Duration;
 
 pub const USAGE: &str = "usage: kf pane [--repo PATH] <current|backend|missing|open|list|titles|close|send|title|screen|state|focus> [args]\n  open --cwd DIR [--project NAME] -- CMD...\n  close|screen|state|focus ID\n  send|title ID TEXT\n";
 
@@ -40,7 +41,7 @@ fn flag(rest: &[String], name: &str) -> Option<String> {
 }
 
 fn need_backend(repo: &std::path::Path) -> Result<Box<dyn Backend>, (String, String, i32)> {
-    match term_ls::pick_backend(repo) {
+    match pick_backend(repo) {
         (Some(b), _) => Ok(b),
         (None, msg) => Err((String::new(), format!("{}\n", msg.unwrap_or_default()), 1)),
     }
@@ -69,7 +70,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             None => (String::new(), String::new(), 1),
         },
         "missing" => {
-            let config = term_ls::config_backend(&p.repo);
+            let config = config_backend(&p.repo);
             (
                 format!("{}\n", pane_backend::missing(&config)),
                 String::new(),
@@ -138,6 +139,30 @@ fn dispatch(b: &dyn Backend, sub: &str, rest: &[String]) -> (String, String, i32
         "send" if rest.len() == 2 => bool_rc(b.send(id, &rest[1])),
         "title" if rest.len() == 2 => bool_rc(b.title(id, &rest[1])),
         _ => fail(USAGE),
+    }
+}
+
+const TIMEOUT_S: u64 = 5;
+
+fn config_backend(repo: &Path) -> String {
+    kf_config::painel_backend(&kf_config::ler(repo))
+}
+
+fn pick_backend(repo: &Path) -> (Option<Box<dyn Backend>>, Option<String>) {
+    let config = config_backend(repo);
+    let runner: Rc<dyn Runner> = Rc::new(SystemRunner::new(Duration::from_secs(TIMEOUT_S)));
+    let env = |k: &str| std::env::var(k).ok();
+    let b = pane_backend::choose(
+        &config,
+        &env,
+        &pane_backend::which_path,
+        runner,
+        None,
+        HerdrOptions::default(),
+    );
+    match b {
+        Some(b) => (Some(b), None),
+        None => (None, Some(pane_backend::missing(&config))),
     }
 }
 

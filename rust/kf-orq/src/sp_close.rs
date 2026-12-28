@@ -686,7 +686,7 @@ fn find_sp(slug: &str, project: Option<&str>) -> Result<Sp, String> {
     let found = kf_sp::sp_find::find(&sps, slug, project.unwrap_or(""));
     match found.len() {
         0 => Err(format!(
-            "SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"
+            "SP '{slug}' não encontrado na pasta central; move o ficheiro do SP para a pasta central"
         )),
         1 => Ok(found[0].clone()),
         _ => Err(format!("SP '{slug}' ambíguo; usar --project")),

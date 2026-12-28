@@ -43,7 +43,7 @@ A contract test (`ecs_do_codigo_estao_no_catalogo` em `rust/kf-sp/src/kf_errors.
 | EC-025 | branch behind the main branch | `git merge <main>` in the worktree |
 | EC-027 | story orphaned (no live owner) | `kf sp-resume <slug>` |
 | EC-031 | main checkout off the main branch | `git -C <main checkout> checkout <main>` |
-| EC-033 | no free pane slot | wait for a pane to close; `kf term limpar` (dry-run, `--apply`) prunes dead panes |
+| EC-033 | no free pane slot | wait for a pane to close; `kf pane close ID` removes a dead pane |
 | EC-036 | no terminal multiplexer | open WezTerm/tmux/herdr or run without `--concorrencia` |
 | EC-038 | stale SP state to abandon | `kf sp-resume <slug> --restart` (archives, never deletes) |
 | EC-042 | lock held by a live process | retry in a few seconds |

@@ -272,14 +272,14 @@ fn close_done_sp_cleans_orphan_in_slug_worktree() {
 }
 
 #[test]
-fn not_found_suggests_sp_migrate() {
+fn not_found_suggests_central_folder() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("nf");
     std::fs::create_dir_all(d.join("central/demo/Doing")).unwrap();
     std::env::set_var("KF_SP_ROOT", d.join("central"));
     let e = close(&d, "ghost", &opts(&d, None)).unwrap_err();
     assert!(e.contains("não encontrado"));
-    assert!(e.contains("sp-migrate"));
+    assert!(e.contains("pasta central"));
 }
 
 #[test]
@@ -624,7 +624,7 @@ fn gate_still_fails_when_manifest_is_missing_everywhere() {
 }
 
 #[test]
-fn vault_only_sp_is_invisible_and_suggests_sp_migrate() {
+fn vault_only_sp_is_invisible_and_suggests_central_folder() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("wt-main");
     git(&d, &["init", "-q", "-b", "master"]);
@@ -651,7 +651,7 @@ fn vault_only_sp_is_invisible_and_suggests_sp_migrate() {
     std::env::set_var("KF_SP_ROOT", empty.join("central"));
     let e = close(&d, "only-here", &opts(&d, None)).unwrap_err();
     assert!(e.contains("não encontrado na pasta central"));
-    assert!(e.contains("sp-migrate"));
+    assert!(e.contains("pasta central"));
 }
 
 #[test]

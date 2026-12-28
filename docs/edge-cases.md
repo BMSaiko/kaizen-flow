@@ -55,7 +55,7 @@ Measure with `kf catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage >= 
 | EC-019 | PR merge hits a conflict | rc 12 and no merge; the conflict is reported | testes-falha-90 | `rust/kf-orq/src/pr_close.rs::conflict_is_rc12` |
 | EC-020 | Story branch is behind the main branch | `kf sp-estado` warns and says to merge the main branch first | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::behind_main_is_ec_020` |
 | EC-021 | Story left in Doing with no live pane (orphan) | it is listed as a resume candidate | resume-orfaos | `rust/kf-sp/src/sp_preflight.rs::orphan_is_ec_021_and_can_be_ignored` |
-| EC-022 | Cleanup finds a dirty worktree | the worktree and its pane are never closed | resume-orfaos | `rust/kf-vault/src/cmd/term.rs::own_active_dirty_and_unreadable_are_protected` |
+| EC-022 | Cleanup finds a dirty worktree | the worktree is never removed | resume-orfaos | `rust/kf/tests/sb_worktree_resolve.rs::dirty_worktree_is_never_removed_by_name` |
 | EC-023 | A stale copy of the story is left in TODO after it is closed | closing removes the copy | resume-orfaos | `rust/kf-orq/tests/sp_move.rs::duplicate_todo_copy_is_removed_on_close` |
 | EC-024 | Agent starts writing while the main checkout is not on the main branch | a preflight refuses and prints the command that fixes it | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::main_checkout_off_the_main_branch_is_ec_024` |
 | EC-040 | Story worktree has uncommitted changes when a run starts | the preflight lists the dirty files with EC-040 and proposes `git stash push -u -m <tag>`; nothing is changed without `--fix` and confirmation | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::dirty_tree_lists_files_without_changing_anything` |
@@ -69,8 +69,8 @@ Measure with `kf catalog` (rc 0 only when EC coverage >= 0.9 and UC coverage >= 
 
 | ID | Trigger | Expected | Owner | Test |
 |---|---|---|---|---|
-| EC-025 | The recorded terminal pane is dead (terminal closed) | the active story becomes an orphan state for resume | resume-orfaos | `rust/kf-vault/src/cmd/term.rs::dead_active_sp_becomes_orphan_state` |
-| EC-026 | Multiplexer times out when listing panes | a warning, and the list is shown with liveness unknown | preflight-erros-ux | `rust/kf-orq/tests/term_ls.rs::backend_error_and_timeout_warn_and_still_list` |
+| EC-025 | The recorded terminal pane is dead (terminal closed) | its slot is reclaimed by the next launch | resume-orfaos | `rust/kf-vault/tests/pane_launch.rs::launch_reclaims_slots_from_dead_panes` |
+| EC-026 | Multiplexer command fails when listing panes | an empty list, and the pane is reported dead | preflight-erros-ux | `rust/kf-orq/tests/pane_backend.rs::runner_error_gives_empty_list_and_dead_state` |
 | EC-045 | `git` is not on PATH | the preflight reports EC-045 with what is missing and how to install it; rc 1 | preflight-erros-ux | `rust/kf-sp/src/sp_preflight.rs::missing_git_is_ec_045` |
 | EC-047 | Kaizen pieces missing from a project (skills, scripts, AGENTS.md block, hooks) | `kf doctor` reports them in one EC-047 message with rc 1 and proposes `kf doctor --fix`; nothing is overwritten | preflight-erros-ux | `rust/kf-install/src/doctor.rs::missing_install_is_ec047_and_fix_restores_without_overwriting` |
 | EC-050 | A named pane is gone (closed or machine restarted) while its name is still registered | the name is pruned on the next read and no longer resolves; reopening the same slug gets the same name back | testes-falha-90 | `rust/kf-sp/src/pane_names.rs::prune_dead_panes_and_sorted_file` |
