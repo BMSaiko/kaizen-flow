@@ -88,7 +88,7 @@ fn missing_phases_block_close() {
     o.sem_fases = None;
     let (rc, lines) = close(&d, "a", &o).unwrap();
     assert_eq!(rc, 1);
-    assert!(joined(&lines).contains("faltam fases: verificar"));
+    assert!(joined(&lines).contains("faltam fases: fechar"));
     assert!(d.join("central/demo/Doing/a.md").exists());
 }
 
@@ -101,7 +101,7 @@ fn sem_fases_closes_despite_missing_phases() {
     assert_eq!(rc, 0, "{}", joined(&lines));
     let text = std::fs::read_to_string(d.join("central/demo/Done/a.md")).unwrap();
     assert!(text.contains("## Dispensa de fases"));
-    assert!(text.contains(": teste (faltavam: fazer, verificar, ship)"));
+    assert!(text.contains(": teste (faltavam: fazer, fechar)"));
 }
 
 fn joined(lines: &[String]) -> String {

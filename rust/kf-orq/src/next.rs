@@ -356,7 +356,7 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
             repo,
             worktree.as_deref(),
             &text,
-            phase == Some("ship"),
+            phase == Some("fechar") && p.gated,
             &kf_disco::state_dir(&root).join(format!("{}.auditoria.md", sp.slug)),
         ));
         f.repairs = kf_sp::sp_preflight::repairs(

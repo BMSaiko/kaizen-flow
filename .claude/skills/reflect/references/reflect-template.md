@@ -7,7 +7,7 @@
 
 ## Linha no SP
 
-Uma linha por gap, com `kf sp-reflect --fase ship`:
+Uma linha por gap, com `kf sp-reflect --fase fechar`:
 
 ```
 Reflect ship: correu mal: <1 frase> · patch: <1 frase> · onde: <ficheiro>

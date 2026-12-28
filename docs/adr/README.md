@@ -19,6 +19,7 @@ Python is gone from the repo ([0014](0014-tudo-para-rust.md)); older records are
 | [0013](0013-motor-python-removido.md) | `kaizen_engine.py` deleted | accepted |
 | [0014](0014-tudo-para-rust.md) | Everything moves to Rust | accepted |
 | [0015](0015-three-phase-cuts.md) | Three required phases, cuts in the SP, review per repo | accepted |
+| [0016](0016-three-michi-phases.md) | michi has three phases | accepted |
 
 ## Template
 Status, Context, Decision, Alternatives, Consequences.

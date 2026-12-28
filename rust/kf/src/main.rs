@@ -573,7 +573,7 @@ fn main() -> ExitCode {
                             Path::new(repo),
                             None,
                             Origin::Checkout,
-                            ("verificar", "gates"),
+                            ("fechar", "gates"),
                             "kf gate --full",
                             seal,
                         )
@@ -763,7 +763,7 @@ fn merge_note(repo: &str, sp: Option<&str>, pr: &str) -> String {
             root,
             Some(&slug),
             Origin::Repository,
-            ("ship", "pr"),
+            ("fechar", "pr"),
             command,
             &format!("PR {} merged", pr_number(pr)),
         ),
@@ -795,7 +795,7 @@ fn audit_note(args: &[String]) -> String {
         root,
         scope.sp.as_deref(),
         Origin::Checkout,
-        ("verificar", "auditar"),
+        ("fechar", "auditar"),
         command,
         &format!("no findings in {} files {range}", scope.files),
     )

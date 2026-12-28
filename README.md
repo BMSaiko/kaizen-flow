@@ -21,7 +21,7 @@ kf --help
 A small workflow for working with coding agents:
 
 - **SP** (Super Prompt): a user story in 8 fixed sections (role, context, objective, success criteria, constraints, seams, steps, done-when).
-- **michi**: the cycle that executes an SP in five phases: understand, plan, do, verify and ship (`entender`, `plano`, `fazer`, `verificar`, `ship`). The last three are required.
+- **michi**: the cycle that executes an SP in three phases: prepare, do and close (`preparar`, `fazer`, `fechar`). The last two are required.
 - **Kaizen**: every cycle ends with a reflect step, so the workflow gets cheaper and sharper each time.
 - **Usage analysis**: tokens and API-equivalent cost per day, session, model and 5 h window, from your local transcripts (metrics only, never conversation content).
 
@@ -65,7 +65,7 @@ More detail in [Install](#install) and the [documentation](#documentation).
 </p>
 
 <p align="center">
-  <img src="docs/assets/michi-cycle.svg" alt="michi cycle: entender and plano are optional; fazer, verificar and ship are required" width="100%">
+  <img src="docs/assets/michi-cycle.svg" alt="michi cycle: preparar is optional; fazer and fechar are required" width="100%">
 </p>
 
 <p align="center">

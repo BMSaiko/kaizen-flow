@@ -50,7 +50,7 @@ fn opened(phase: &str, step: &str, idempotent: bool) -> Option<(String, String, 
     Some((phase.into(), step.into(), idempotent))
 }
 
-const ALL: [&str; 5] = ["entender", "plano", "fazer", "verificar", "ship"];
+const ALL: [&str; 3] = ["preparar", "fazer", "fechar"];
 
 fn ec(s: &Step) -> Option<&str> {
     s.block.as_ref()?.ec.as_deref()
@@ -66,7 +66,7 @@ type Case = (
 );
 
 fn table() -> Vec<Case> {
-    let verify = || facts("Doing", &ALL[3..]);
+    let verify = || facts("Doing", &ALL[2..]);
     let ship = |r: Option<Remote>| {
         let mut f = shipping(r);
         f.review.verdict = Some("APROVADO".into());
@@ -106,8 +106,8 @@ fn table() -> Vec<Case> {
         (
             "understand not started",
             facts("Doing", &ALL),
-            "entender",
-            "kf sp-journal passo entender/dr --slug s",
+            "preparar",
+            "kf sp-journal passo preparar/dr --slug s",
             false,
             None,
         ),
@@ -117,7 +117,7 @@ fn table() -> Vec<Case> {
                 open: opened("dr", "dr", true),
                 ..facts("Doing", &ALL)
             },
-            "entender",
+            "preparar",
             "kf sp-journal fim --slug s",
             false,
             None,
@@ -125,11 +125,11 @@ fn table() -> Vec<Case> {
         (
             "plan open without a plan",
             Facts {
-                open: opened("plano", "dp", true),
+                open: opened("preparar", "dp", true),
                 plan_gap: Some("no plan".into()),
-                ..facts("Doing", &ALL[1..])
+                ..facts("Doing", &ALL)
             },
-            "plano",
+            "preparar",
             "kf sp-journal fim --slug s",
             true,
             None,
@@ -138,7 +138,7 @@ fn table() -> Vec<Case> {
             "work without a plan",
             Facts {
                 plan_gap: Some("no plan".into()),
-                ..facts("Doing", &ALL[2..])
+                ..facts("Doing", &ALL[1..])
             },
             "fazer",
             "kf sp-journal passo fazer/da --slug s",
@@ -149,7 +149,7 @@ fn table() -> Vec<Case> {
             "work open",
             Facts {
                 open: opened("fazer", "p1", true),
-                ..facts("Doing", &ALL[2..])
+                ..facts("Doing", &ALL[1..])
             },
             "fazer",
             "kf sp-journal fim --slug s",
@@ -160,7 +160,7 @@ fn table() -> Vec<Case> {
             "unsafe step left open",
             Facts {
                 open: opened("fazer", "p1", false),
-                ..facts("Doing", &ALL[2..])
+                ..facts("Doing", &ALL[1..])
             },
             "fazer",
             "kf sp-journal revertido --fase fazer --passo p1 --slug s",
@@ -170,7 +170,7 @@ fn table() -> Vec<Case> {
         (
             "sp gates not proven",
             verify(),
-            "verificar",
+            "fechar",
             "kf sp-gates s",
             false,
             None,
@@ -181,7 +181,7 @@ fn table() -> Vec<Case> {
                 open: opened("verificar", "gates", true),
                 ..verify()
             },
-            "verificar",
+            "fechar",
             "kf sp-gates s",
             false,
             None,
@@ -192,8 +192,8 @@ fn table() -> Vec<Case> {
                 gates_green: true,
                 ..verify()
             },
-            "verificar",
-            "kf sp-journal passo verificar/gates --slug s",
+            "fechar",
+            "kf sp-journal passo fechar/gates --slug s",
             false,
             None,
         ),
@@ -204,7 +204,7 @@ fn table() -> Vec<Case> {
                 open: opened("verificar", "gates", true),
                 ..verify()
             },
-            "verificar",
+            "fechar",
             "kf sp-journal fim --slug s",
             false,
             None,
@@ -215,7 +215,7 @@ fn table() -> Vec<Case> {
                 remote: remote(Pr::Missing { pushed: false }),
                 ..verify()
             },
-            "verificar",
+            "fechar",
             "kf gate --full --repo /w",
             false,
             None,
@@ -230,7 +230,7 @@ fn table() -> Vec<Case> {
                 f.remote.as_mut().unwrap().dirty = true;
                 f
             },
-            "verificar",
+            "fechar",
             "git -C /w status --short",
             true,
             None,
@@ -245,7 +245,7 @@ fn table() -> Vec<Case> {
                 f.remote.as_mut().unwrap().behind = true;
                 f
             },
-            "verificar",
+            "fechar",
             "git -C /w merge origin/main",
             true,
             Some(EC_BEHIND),
@@ -253,15 +253,15 @@ fn table() -> Vec<Case> {
         (
             "ship without a repo",
             ship(None),
-            "ship",
-            "kf sp-journal passo ship/commit --slug s",
+            "fechar",
+            "kf sp-journal passo fechar/commit --slug s",
             false,
             None,
         ),
         (
             "branch not pushed",
             ship(remote(Pr::Missing { pushed: false })),
-            "ship",
+            "fechar",
             "git -C /w push -u origin HEAD",
             false,
             None,
@@ -269,7 +269,7 @@ fn table() -> Vec<Case> {
         (
             "no pull request",
             ship(remote(Pr::Missing { pushed: true })),
-            "ship",
+            "fechar",
             "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
             false,
             None,
@@ -280,7 +280,7 @@ fn table() -> Vec<Case> {
                 pr_allowed: false,
                 ..ship(remote(Pr::Missing { pushed: true }))
             },
-            "ship",
+            "fechar",
             "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
             true,
             None,
@@ -288,7 +288,7 @@ fn table() -> Vec<Case> {
         (
             "ci running",
             ship(open_pr("pendente")),
-            "ship",
+            "fechar",
             "kf ci-watch 7 --repo o/r",
             false,
             None,
@@ -296,7 +296,7 @@ fn table() -> Vec<Case> {
         (
             "ci red",
             ship(open_pr("erro")),
-            "ship",
+            "fechar",
             "kf ci-watch 7 --repo o/r",
             true,
             Some(EC_RED_CI),
@@ -304,7 +304,7 @@ fn table() -> Vec<Case> {
         (
             "conflict",
             ship(open_pr("conflito")),
-            "ship",
+            "fechar",
             "git -C /w pull --no-rebase origin main",
             true,
             Some(EC_CONFLICT),
@@ -312,7 +312,7 @@ fn table() -> Vec<Case> {
         (
             "waiting for a human review",
             ship(open_pr("aguarda-review")),
-            "ship",
+            "fechar",
             "kf pr-fechar 7 --sp s --repo /w",
             true,
             None,
@@ -320,7 +320,7 @@ fn table() -> Vec<Case> {
         (
             "ci green",
             ship(open_pr("pronto")),
-            "ship",
+            "fechar",
             "kf pr-fechar 7 --sp s --repo /w",
             false,
             None,
@@ -331,7 +331,7 @@ fn table() -> Vec<Case> {
                 merge_allowed: false,
                 ..ship(open_pr("pronto"))
             },
-            "ship",
+            "fechar",
             "kf pr-fechar 7 --sp s --repo /w",
             true,
             None,
@@ -342,7 +342,7 @@ fn table() -> Vec<Case> {
                 repairs: vec![worktree_repair()],
                 ..ship(remote(Pr::Merged))
             },
-            "ship",
+            "fechar",
             "kf pr-fechar 7 --sp s --repo /w",
             false,
             None,
@@ -350,7 +350,7 @@ fn table() -> Vec<Case> {
         (
             "closed without merge",
             ship(remote(Pr::Closed)),
-            "ship",
+            "fechar",
             "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
             true,
             None,
@@ -358,7 +358,7 @@ fn table() -> Vec<Case> {
         (
             "gh failed",
             ship(remote(Pr::Unknown("no network".into()))),
-            "ship",
+            "fechar",
             "gh auth status",
             true,
             None,
@@ -367,7 +367,7 @@ fn table() -> Vec<Case> {
             "worktree missing",
             Facts {
                 repairs: vec![worktree_repair()],
-                ..facts("Doing", &ALL[2..])
+                ..facts("Doing", &ALL[1..])
             },
             "fazer",
             "git worktree add x",
@@ -422,7 +422,8 @@ fn every_state_gives_one_exact_command() {
 fn ec_059_red_ci_says_which_job_failed_and_how_to_read_it() {
     let s = decide(&Facts {
         remote: open_pr("erro"),
-        ..facts("Doing", &["ship"])
+        gated: true,
+        ..facts("Doing", &["fechar"])
     });
     let v = s.to_json();
     assert_eq!(v["bloqueio"]["ec"], "EC-059");
@@ -445,7 +446,7 @@ fn journal_commands_name_the_worktree_and_paths_with_spaces_are_quoted() {
     f.remote.as_mut().unwrap().dir = "/my work".into();
     assert_eq!(
         decide(&f).cmd.unwrap(),
-        "kf sp-journal passo entender/dr --slug s --raiz \"/my work\""
+        "kf sp-journal passo preparar/dr --slug s --raiz \"/my work\""
     );
 }
 
@@ -453,7 +454,8 @@ fn journal_commands_name_the_worktree_and_paths_with_spaces_are_quoted() {
 fn a_small_sp_opens_the_pull_request_without_review() {
     let f = Facts {
         remote: remote(Pr::Missing { pushed: true }),
-        ..facts("Doing", &["ship"])
+        gated: true,
+        ..facts("Doing", &["fechar"])
     };
     assert!(decide(&f).cmd.unwrap().contains("--sem-review"));
 }
@@ -466,7 +468,8 @@ fn changed(mut r: Option<Remote>, change: fn(&mut Remote)) -> Option<Remote> {
 fn shipping(r: Option<Remote>) -> Facts {
     Facts {
         remote: r,
-        ..facts("Doing", &ALL[4..])
+        gated: true,
+        ..facts("Doing", &ALL[2..])
     }
 }
 
@@ -520,7 +523,7 @@ fn a_commit_after_the_gate_asks_for_the_gate_again() {
     let verify = Facts {
         gated: true,
         remote: stale(),
-        ..facts("Doing", &ALL[3..])
+        ..facts("Doing", &ALL[2..])
     };
     assert_eq!(
         decide(&verify).cmd.as_deref(),
@@ -586,20 +589,20 @@ fn a_repo_that_does_not_merge_alone_waits_for_a_human() {
     assert!(!s.cmd.unwrap().contains("pr-fechar"));
     let s = decide(&no_method(remote(Pr::Merged)));
     assert!(s.block.is_none());
-    assert!(s.cmd.unwrap().contains("passo ship/commit"));
+    assert!(s.cmd.unwrap().contains("passo fechar/commit"));
 }
 
 #[test]
 fn a_repo_without_pull_requests_records_the_commit() {
     let f = shipping(remote(Pr::Local));
-    assert!(decide(&f).cmd.unwrap().contains("passo ship/commit"));
+    assert!(decide(&f).cmd.unwrap().contains("passo fechar/commit"));
     let f = shipping(changed(remote(Pr::Local), |r| r.dirty = true));
     assert!(decide(&f).block.is_some());
 }
 
 fn rejected_verdict(remote: Option<Remote>, review_proof: bool) -> Step {
     let mut f = Facts {
-        ..facts("Doing", &["ship"])
+        ..facts("Doing", &["fechar"])
     };
     f.gated = true;
     f.remote = remote;
@@ -612,7 +615,7 @@ fn rejected_verdict(remote: Option<Remote>, review_proof: bool) -> Step {
 fn a_missing_verdict_ignores_a_profile_that_demands_one() {
     for pr in [remote(Pr::Missing { pushed: true }), open_pr("pronto")] {
         let mut f = Facts {
-            ..facts("Doing", &["ship"])
+            ..facts("Doing", &["fechar"])
         };
         f.gated = true;
         f.remote = pr;

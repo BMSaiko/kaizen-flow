@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 const CODE_EXTENSIONS: [&str; 5] = ["rs", "py", "js", "ts", "toml"];
 const EXEMPT_SEGMENTS: [&str; 4] = ["knowledge", "proofs", ".kaizen", "plans"];
-const BLOCKED_PHASES: [&str; 4] = ["entender", "plano", "dr", "dp"];
+const BLOCKED_PHASES: [&str; 5] = ["preparar", "entender", "plano", "dr", "dp"];
 const WRITE_TOOLS: [&str; 3] = ["Write", "Edit", "MultiEdit"];
 const BRANCH_PREFIX: &str = "ref: refs/heads/agent/";
 const MODE_VAR: &str = "KF_PHASE_GUARD";

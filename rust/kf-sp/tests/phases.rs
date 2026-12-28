@@ -36,7 +36,7 @@ fn missing_lista_fases_sem_fim_nem_skip() {
     let d = tmp("missing");
     begin(&d, "s", "fazer", "p1", true).unwrap();
     finish(&d, "s", "fazer", "p1").unwrap();
-    assert_eq!(missing(&d, "s"), ["verificar", "ship"]);
+    assert_eq!(missing(&d, "s"), ["fechar"]);
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn begin_recusa_se_fase_obrigatoria_anterior_esta_em_falta() {
 #[test]
 fn begin_ok_quando_fases_anteriores_foram_saltadas() {
     let d = tmp("ordem-skip");
-    skip_all_before(&d, "s", "verificar");
+    skip_all_before(&d, "s", "fechar");
     begin(&d, "s", "verificar", "p1", true).unwrap();
 }
 
@@ -336,13 +336,14 @@ fn order_error_consistente_entre_roots() {
 #[test]
 fn revertido_de_um_passo_nao_anula_outro_passo_da_fase() {
     let d = tmp("revertido-passo");
-    skip_all_before(&d, "s", "verificar");
+    skip_all_before(&d, "s", "fechar");
     begin(&d, "s", "verificar", "gates", true).unwrap();
     finish(&d, "s", "verificar", "gates").unwrap();
     begin(&d, "s", "verificar", "p2", true).unwrap();
     reverted(&d, "s", "verificar", "p2").unwrap();
+    finish(&d, "s", "fechar", "pr").unwrap();
     assert!(
-        !missing(&d, "s").contains(&"verificar".to_string()),
+        !missing(&d, "s").contains(&"fechar".to_string()),
         "da satisfeita pelo passo p1 mesmo com p2 revertido"
     );
 }
@@ -391,7 +392,7 @@ fn cli_fase_check_incompleto_rc_nao_zero() {
     let root = d.to_string_lossy().into_owned();
     let (out, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
     assert_ne!(rc, 0);
-    assert!(out.contains("EM FALTA: fazer, verificar, ship"), "{out}");
+    assert!(out.contains("EM FALTA: fazer, fechar"), "{out}");
 }
 
 #[test]
@@ -415,12 +416,12 @@ fn run_fase_check(args: &[&str]) -> (String, String, i32) {
 fn fase_com_passo_aberto_nao_conta_satisfeita() {
     let d = tmp("passo-aberto");
     let root = d.to_string_lossy().into_owned();
-    skip_all_before(&d, "s", "verificar");
+    skip_all_before(&d, "s", "fechar");
     begin(&d, "s", "verificar", "p1", true).unwrap();
     finish(&d, "s", "verificar", "p1").unwrap();
     begin(&d, "s", "verificar", "p2", true).unwrap();
     let falta = missing(&d, "s");
-    assert!(falta.contains(&"verificar".to_string()), "{falta:?}");
+    assert!(falta.contains(&"fechar".to_string()), "{falta:?}");
     let (_, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
     assert_ne!(rc, 0);
 }
@@ -436,13 +437,13 @@ fn fase_em_maiusculas_e_canonica() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "VERIFICAR",
+        "FECHAR",
         "--passo",
         "gates",
     ]);
     assert_ne!(rc, 0, "{err}");
     assert!(err.contains("fazer"), "{err}");
-    skip_all_before(&d, "s", "verificar");
+    skip_all_before(&d, "s", "fechar");
     let (_, err2, rc2) = run_journal(&[
         "inicio",
         "--slug",
@@ -450,7 +451,7 @@ fn fase_em_maiusculas_e_canonica() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "VERIFICAR",
+        "FECHAR",
         "--passo",
         "gates",
     ]);
@@ -462,13 +463,14 @@ fn fase_em_maiusculas_e_canonica() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "VERIFICAR",
+        "FECHAR",
         "--passo",
         "gates",
     ]);
     assert_eq!(rc3, 0);
+    finish(&d, "s", "fechar", "pr").unwrap();
     let falta = missing(&d, "s");
-    assert!(!falta.contains(&"verificar".to_string()), "{falta:?}");
+    assert!(!falta.contains(&"fechar".to_string()), "{falta:?}");
 }
 
 #[test]
@@ -482,12 +484,12 @@ fn order_error_sugere_skip_sem_passo() {
 fn fase_com_passo_aberto_antes_de_fim_de_outro_falta() {
     let d = tmp("aberto-antes");
     let root = d.to_string_lossy().into_owned();
-    skip_all_before(&d, "s", "verificar");
+    skip_all_before(&d, "s", "fechar");
     begin(&d, "s", "verificar", "p1", true).unwrap();
     begin(&d, "s", "verificar", "p2", true).unwrap();
     finish(&d, "s", "verificar", "p1").unwrap();
     let falta = missing(&d, "s");
-    assert!(falta.contains(&"verificar".to_string()), "{falta:?}");
+    assert!(falta.contains(&"fechar".to_string()), "{falta:?}");
     let (_, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
     assert_ne!(rc, 0);
 }
@@ -499,4 +501,44 @@ fn freeform_mantem_caixa_original() {
     let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
     let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
     assert_eq!(line["fase"], "MinhaFase");
+}
+
+#[test]
+fn journal_with_the_five_old_names_satisfies_the_three_phases() {
+    let d = tmp("old-names");
+    let root = d.to_string_lossy().into_owned();
+    for (phase, step) in [
+        ("entender", "dr"),
+        ("plano", "dp"),
+        ("fazer", "da"),
+        ("verificar", "gates"),
+        ("ship", "pr"),
+    ] {
+        begin(&d, "s", phase, step, true).unwrap();
+        finish(&d, "s", phase, step).unwrap();
+    }
+    assert_eq!(CANONICAL, ["preparar", "fazer", "fechar"]);
+    assert_eq!(REQUIRED, ["fazer", "fechar"]);
+    let (out, _, rc) = run_fase_check(&["--slug", "s", "--raiz", root.as_str()]);
+    assert_eq!(rc, 0, "{out}");
+}
+
+#[test]
+fn fechar_needs_both_the_gate_and_the_delivery() {
+    for only in [
+        ("verificar", "gates"),
+        ("ship", "pr"),
+        ("fechar", "gates"),
+        ("fechar", "pr"),
+    ] {
+        let d = tmp("half-close");
+        skip(&d, "s", "fazer", "fazer", "t").unwrap();
+        begin(&d, "s", only.0, only.1, true).unwrap();
+        finish(&d, "s", only.0, only.1).unwrap();
+        assert_eq!(missing(&d, "s"), ["fechar"], "{only:?}");
+    }
+    let d = tmp("whole-skip");
+    skip(&d, "s", "fazer", "fazer", "t").unwrap();
+    skip(&d, "s", "fechar", "fechar", "t").unwrap();
+    assert!(missing(&d, "s").is_empty());
 }

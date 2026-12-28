@@ -85,11 +85,7 @@ fn every_phase_has_an_existing_skill_in_the_cycle_table() {
 #[test]
 fn flow_order_is_described_once_and_skips_are_kept() {
     let both = michi() + &cycle();
-    assert_eq!(
-        both.matches("entender → plano → fazer → verificar → ship")
-            .count(),
-        1
-    );
+    assert_eq!(both.matches("preparar → fazer → fechar").count(), 1);
     assert_contains(&cycle(), &["skip <fase>", "go to DA"]);
 }
 

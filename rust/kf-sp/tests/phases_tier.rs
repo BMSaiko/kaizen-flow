@@ -2,11 +2,8 @@ use kf_sp::phases::{missing, CANONICAL};
 use kf_sp::sp_journal::{begin, finish, skip};
 
 #[test]
-fn canonical_has_five_phases() {
-    assert_eq!(
-        CANONICAL,
-        ["entender", "plano", "fazer", "verificar", "ship"]
-    );
+fn canonical_has_three_phases() {
+    assert_eq!(CANONICAL, ["preparar", "fazer", "fechar"]);
 }
 
 #[test]
@@ -34,7 +31,7 @@ fn a_raw_old_journal_line_is_still_read() {
         format!("{}{}{}", line("da"), line("gates"), line("review")),
     )
     .unwrap();
-    assert_eq!(missing(d.path(), "s"), ["ship"]);
+    assert_eq!(missing(d.path(), "s"), ["fechar"]);
 }
 
 #[test]
@@ -55,15 +52,15 @@ fn an_open_old_step_keeps_the_new_phase_open() {
     begin(d.path(), "s", "gates", "gates", true).unwrap();
     finish(d.path(), "s", "gates", "gates").unwrap();
     begin(d.path(), "s", "review", "review", true).unwrap();
-    assert!(missing(d.path(), "s").contains(&"verificar".to_string()));
+    assert!(missing(d.path(), "s").contains(&"fechar".to_string()));
 }
 
 #[test]
 fn skipping_the_new_phase_closes_an_open_old_step() {
     let d = tempfile::tempdir().unwrap();
     begin(d.path(), "s", "dr", "p1", true).unwrap();
-    skip(d.path(), "s", "entender", "entender", "x").unwrap();
-    assert!(!missing(d.path(), "s").contains(&"entender".to_string()));
+    skip(d.path(), "s", "preparar", "preparar", "x").unwrap();
+    assert!(!missing(d.path(), "s").contains(&"preparar".to_string()));
 }
 
 #[test]
@@ -78,7 +75,7 @@ fn docs_and_report_alone_are_not_a_ship() {
     ] {
         finish(d.path(), "s", phase, step).unwrap();
     }
-    assert_eq!(missing(d.path(), "s"), ["ship"]);
+    assert_eq!(missing(d.path(), "s"), ["fechar"]);
     finish(d.path(), "s", "ship", "pr").unwrap();
     assert!(missing(d.path(), "s").is_empty());
 }
@@ -90,8 +87,8 @@ fn a_real_old_journal_reports_the_phases_it_left_open() {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let real = include_str!("fixtures/old_phase_names.journal.jsonl");
     std::fs::write(&path, real).unwrap();
-    assert_eq!(missing(d.path(), "s"), ["verificar", "ship"]);
-    assert_eq!(missing(d.path(), "s"), ["verificar", "ship"]);
+    assert_eq!(missing(d.path(), "s"), ["fechar"]);
+    assert_eq!(missing(d.path(), "s"), ["fechar"]);
 }
 
 #[test]
@@ -107,7 +104,7 @@ fn the_open_closing_step_does_not_block_the_close() {
         begin(d.path(), "s", phase, step, true).unwrap();
         assert!(missing(d.path(), "s").is_empty(), "{phase}");
         begin(d.path(), "s", "ship", "report", true).unwrap();
-        assert_eq!(missing(d.path(), "s"), ["ship"], "{phase}");
+        assert_eq!(missing(d.path(), "s"), ["fechar"], "{phase}");
     }
 }
 
@@ -117,11 +114,11 @@ fn gates_are_required_by_name() {
     skip(d.path(), "s", "fazer", "fazer", "x").unwrap();
     begin(d.path(), "s", "verificar", "gates", true).unwrap();
     skip(d.path(), "s", "verificar", "auditar", "x").unwrap();
-    assert!(missing(d.path(), "s").contains(&"verificar".to_string()));
+    assert!(missing(d.path(), "s").contains(&"fechar".to_string()));
     finish(d.path(), "s", "verificar", "review").unwrap();
-    assert!(missing(d.path(), "s").contains(&"verificar".to_string()));
+    assert!(missing(d.path(), "s").contains(&"fechar".to_string()));
     finish(d.path(), "s", "verificar", "gates").unwrap();
-    assert_eq!(missing(d.path(), "s"), ["ship"]);
+    assert_eq!(missing(d.path(), "s"), ["fechar"]);
 }
 
 #[test]
@@ -132,5 +129,7 @@ fn evidence_can_name_the_gates_step() {
             .unwrap()
     };
     evidence(Some("gates"));
-    assert!(!missing(d.path(), "s").contains(&"verificar".to_string()));
+    assert_eq!(missing(d.path(), "s"), ["fazer", "fechar"]);
+    finish(d.path(), "s", "fechar", "pr").unwrap();
+    assert_eq!(missing(d.path(), "s"), ["fazer"]);
 }

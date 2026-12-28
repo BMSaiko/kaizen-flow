@@ -112,5 +112,5 @@ fn missing_phase_is_reported_not_silent() {
     }
     let (rc, lines) = close(&d, "a", &opts(&d, false)).unwrap();
     assert_eq!(rc, 1);
-    assert!(lines.join("\n").contains("faltam fases: verificar"));
+    assert!(lines.join("\n").contains("faltam fases: fechar"));
 }

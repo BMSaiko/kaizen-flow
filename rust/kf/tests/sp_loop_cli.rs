@@ -1095,8 +1095,8 @@ fn fase_check_says_how_to_satisfy_each_missing_phase() {
         .output()
         .unwrap();
     assert_eq!(rc(&o), 1);
-    assert!(out(&o).contains("ship: close ship/pr"), "{}", out(&o));
-    assert!(out(&o).contains("verificar: close"), "{}", out(&o));
+    assert!(out(&o).contains("fechar: close fechar"), "{}", out(&o));
+    assert!(out(&o).contains("fazer: close"), "{}", out(&o));
 }
 
 #[test]
@@ -1135,5 +1135,5 @@ fn close_guard_says_how_to_satisfy_each_missing_phase() {
     )
     .unwrap();
     let o = child.wait_with_output().unwrap();
-    assert!(err(&o).contains("ship: close ship/pr"), "{}", err(&o));
+    assert!(err(&o).contains("fechar: close fechar"), "{}", err(&o));
 }

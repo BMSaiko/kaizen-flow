@@ -1,4 +1,4 @@
-//! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase` de entender, plano ou fazer (ou dr, dp, da)` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
+//! `kf skill-fase-aviso`: avisa se `kf sp-journal inicio --fase` de preparar, fazer (ou dr, dp, da)` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
 //! Referência: `scripts/skill-fase-aviso.py`. rc 0 sempre.
 
 use crate::cmd::ask_guard::fronteira;
@@ -41,7 +41,9 @@ fn marker_phase(cmd: &str, marker: &str) -> Option<&'static str> {
     None
 }
 
-const PHASE_SKILLS: [(&str, &str); 6] = [
+const PHASE_SKILLS: [(&str, &str); 8] = [
+    ("preparar/dp", "dp"),
+    ("preparar", "dr"),
     ("entender", "dr"),
     ("plano", "dp"),
     ("fazer", "da"),
