@@ -248,3 +248,6 @@ rust/kf/tests/golden_amata.rs
 tests/python/test_michi_metodologias.py
 tests/python/test_michi_nucleo.py
 tests/python/test_reflect_routing.py
+# codex support removed: only its tests were dropped
+rust/kf-usage/tests/hardening.rs = 14
+rust/kf-usage/tests/usage.rs = 24
