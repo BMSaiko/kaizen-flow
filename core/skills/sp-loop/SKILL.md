@@ -23,8 +23,6 @@ Loop de execução de SPs: o estado vive em `kf sp-loop` (`.kaizen/estado/`) e o
 
 À espera de trabalho em fundo (gate, CI, merge): `kf sp-loop wait --id <nome> --delay N` (N = duração esperada em segundos) cala o `check` até expirar, e o `ScheduleWakeup` usa o mesmo N em vez de 60.
 
-Claims: cada SP em execução tem um claim com dono e heartbeat. `kf sp-loop wait` renova o heartbeat. O claim expira quando o dono deixa de estar ativo ou quando o heartbeat passa o TTL (`KF_CLAIM_TTL`, 3600 s por defeito); outro loop pode então ficar com o SP.
-
 ## `--tick`
 Primeiro passo: `kf sp-loop tick-check --id <nome>`; `closed; tick dropped` = terminar o turno já, sem `ScheduleWakeup`, sem ler mais nem `status`. Só `active` continua. Sem grill: `kf loop-state get <chave>` (sem estado = loop terminado, parar sem rearmar), `kf sp-loop status`, continuar na ação a seguir a `acao` com `perm` e `alvos` já gravados.
 
@@ -34,14 +32,8 @@ Após `/loop-handoff` ou `/new`:
 2. `kf loop-state adotar <chave>` (esta sessão passa a dona; o id vem só do ficheiro) e `kf sp-loop resume --id <nome>`.
 3. Continuar na ação a seguir à última, sem grill nem perguntas, e rearmar `ScheduleWakeup(60, "/sp-loop --tick --id <nome>")`.
 
-## Fecho automático
-Quando todas as entries ficam Done ou bloqueadas, `kf sp-loop check` (ou `fail`, ou `kf sp-loop finish` explícito) fecha o loop sozinho: relatório em `knowledge/infra/reports/sp-loop/<id>.md` (entries, tentativas, bloqueados e razão, worktrees e painéis), JSON de estado removido só depois do relatório existir, worktrees do vault limpas+fundidas removidas (as sujas ou não fundidas ficam e são listadas), painéis registados com slug da entry fechados, `notify-send` best-effort. `finish` é idempotente; `status`/`next` num id fechado dizem «closed; report at <caminho>». `fail` de uma entrada por max-attempts na 1.ª tentativa devolve rc 0 (soft-stuck); bloqueio explícito ou repetido devolve rc 3.
-
-## Recuperação e watchdog
-- Estado ilegível ou truncado: `load` guarda `sp-loop.<id>.json.corrupt` e falha com «corrupt state … (copy kept at …)»; recuperar com `kf sp-loop start` de novo a partir da cópia ou dos SPs.
-- Watchdog: `check` sem progresso (nº de Done igual) durante `KF_LOOP_STALL_SECONDS` (defeito 10800) passa o loop a `stuck` com razão «stalled …», uma só vez; relógio para trás não dispara. `kf sp-loop resume --id <nome>` reabre e repõe o relógio.
-- `check` num loop `stuck`/`stopped` imprime fase e razão (nunca rc 0 mudo); `resume` apaga `sp-loop.<id>.json.<pid>.tmp` de processos mortos (kill -9).
-- Marcador de handoff ilegível ou com `ts` no futuro: `check` avisa, apaga-o e continua o loop. `tick-arm --harness pi` sem `KF_PI_TICK_CMD` nem `HERDR_PANE_ID` escreve aviso em stderr (rc 0).
+## Fecho, recuperação e watchdog
+O binário trata disto: fecha o loop sozinho com relatório em `knowledge/infra/reports/sp-loop/<id>.md`, expira claims de donos mortos e passa a `stuck` um loop sem progresso, sempre com a razão no output. `stuck`/`stopped` reabre com `kf sp-loop resume --id <nome>`; `corrupt state` recupera-se com `kf sp-loop start` a partir da cópia indicada.
 
 ## Fim
 Todos os SPs em Done, `agora ≥ FIM` ou usage esgotado: `kf sp-loop stop` (só se não estiverem todos Done), `kf loop-state clear <chave>`, `PushNotification` curta e relatório de uma linha por SP (Done, falhado, bloqueado). Cada Done leva a prova das condições que se aplicam ao destino: gate completo verde, PR merged, CI do ramo principal verde, SP fechado; condição sem prova declara-se em falta. Interrupção do {{userName}}: parar a ação em curso e não rearmar. Sem perguntas ao utilizador.

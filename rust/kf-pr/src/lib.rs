@@ -8,8 +8,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 
-/// Template de `core/skills/pr-fase/PR_TEMPLATE.md` (o `.py` procura-o junto do script; aqui vai embutido).
-const TEMPLATE: &str = include_str!("../../../core/skills/pr-fase/PR_TEMPLATE.md");
+const TEMPLATE: &str = include_str!("../PR_TEMPLATE.md");
 
 pub const USO: &str = "usage: kf pr-corpo [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
 

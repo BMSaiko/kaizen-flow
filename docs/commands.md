@@ -14,13 +14,13 @@ kf demo [--keep]                  # runs the SP cycle in a temp repo
 kf term-ls [--json] [--fila X]     # list terminal panes
 kf term michi|limpar|retomar      # act on terminal panes
 kf next [SP] [--json]             # the one command that comes next for a story
-kf sp-resume [slug] [--from PHASE] [--restart]  # resume an interrupted story (skill `/resume`)
+kf sp-resume [slug] [--from PHASE] [--restart]  # resume an interrupted story
 kf quality [--base REF] [--so STAGE...] [--lista]  # the single quality gate (local and CI)
 kf docs-check [repo] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]  # verify project docs
 kf docs-init [repo] [--nivel minimo|padrao|completo] [--only id,id] [--lingua en|pt] [--design] [--dry-run] [--json]  # create the missing project docs with detected facts
 kf feature-map check [repo] [--json] [--changed BASE] [--hook]  # verify docs/feature-map.md
 kf version                        # print the version
-kf sp-preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check before a run (skill `/preflight`)
+kf sp-preflight [slug] [--repo DIR] [--json] [--fix]  # git/worktree/tools check before a run
 ```
 
 | Command | Option | Meaning |

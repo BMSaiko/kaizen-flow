@@ -4,7 +4,7 @@
 
 Opcionais, antes ou durante o pipeline (o funil funciona sem elas):
 
-- **`swot`**: sistema ou processo a melhorar: mapear a situação antes do grill.
+- **`brainstorm` §SWOT**: sistema ou processo a melhorar: mapear a situação antes do grill.
 
 ## Templates do grill-me
 

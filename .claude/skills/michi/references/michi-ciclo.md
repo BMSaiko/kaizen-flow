@@ -11,8 +11,8 @@
 | entender | `/dr` e `/grill-me` | opcional | decisões alinhadas; um SP de 8 secções já as traz |
 | plano | `/dp` | opcional | plano com `## Cortes`; sign-off do BMS (em auto, sem pergunta) |
 | fazer | `/da` | todas | testes do passo verdes |
-| verificar | `kf sp-gates` → `/verify` → `/dogfood` → `/auditar`  | todas | gates rc 0 |
-| ship | docs (`michi-docs.md`) → `/kf-ship` → `/report` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
+| verificar | `kf sp-gates` → `/verify` (com dogfood) → `/auditar`  | todas | gates rc 0 |
+| ship | docs (`michi-docs.md`) → `/kf-ship` → `kf sp-report <slug> --gates` → `/reflect` → `/commit` | todas | docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
 
 - **Veredicto:** um veredicto `kf auditar ciclo` não APROVADO bloqueia o PR. `kf sp-escalao` só propõe partir SPs grandes.
 - **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. Saltar: `kf sp-journal skip --slug S --fase F --motivo M`. Os 12 nomes antigos (`dr`, `da`, `gates`…) continuam válidos. `gate --full`, `auditar`, `ci-watch` e `pr-fechar` registam a própria fase no SP em Doing; `entender`, `plano`, `fazer`, `docs`, `report` e `reflect` com `kf sp-journal done --fase F --evidencia E`.
@@ -33,7 +33,7 @@ Sessão suja, handoff, painéis, lock: `michi-orquestracao.md`.
 
 ## Regras transversais
 
-- **Prova** observável do que foi entregue, em `proofs/` (`michi-prova.md`); **dogfood** (skill `dogfood`): usar o artefacto; difícil de usar = melhorar antes de entregar.
+- **Prova** observável do que foi entregue, em `proofs/` (`michi-prova.md`); **dogfood** (skill `verify` §Dogfood): usar o artefacto; difícil de usar = melhorar antes de entregar.
 - **Pushback do BMS** («está errado»): recomeçar na fase a montante, por defeito entender.
 - **Commit/push/merge**: `michi-modo-auto.md` §Proibições e §Autorizações; worktree para dev em `michi-worktree-merge.md`.
 - **Log longo** de CI ou gate: `kf log-resumo --file <log>`, nunca colar inteiro.

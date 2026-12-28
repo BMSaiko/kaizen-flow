@@ -8,7 +8,7 @@ Quando há > 6 ideias de temas distintos, acrescentar entre `## Ideias` e `## Pi
 - <ideia>
 ```
 
-O SWOT do top cluster (versão antiga, tabela 2x2) passa a ser opcional: usar a skill `swot` em modo Standard.
+O SWOT do top cluster (versão antiga, tabela 2x2) passa a ser opcional: usar o §SWOT.
 
 ## Exemplo
 
