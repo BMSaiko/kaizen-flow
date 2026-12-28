@@ -239,3 +239,6 @@ rust/kf/tests/golden_sp_coverage.rs
 rust/kf-orq/tests/herdr_spike.rs
 rust/kf/tests/golden_skill_cut.rs
 rust/kf/tests/parity_entrypoint.rs
+# removidos com kf term, term-ls e sp-migrate
+rust/kf-orq/tests/term_ls.rs
+rust/kf-sp/tests/sp_migrate.rs

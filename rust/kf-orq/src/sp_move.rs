@@ -171,7 +171,7 @@ fn resolve(slug: &str, target: &str, project: Option<&str>) -> Res<(Sp, Vec<Sp>)
     }
     if matches.is_empty() {
         return Err(format!(
-            "SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"
+            "SP '{slug}' não encontrado na pasta central; move o ficheiro do SP para a pasta central"
         ));
     }
     let mut dups = Vec::new();
@@ -441,7 +441,7 @@ fn find_exact(slug: &str, project: &str) -> Res<Sp> {
     kf_sp::sp_resolve::central_sps()
         .into_iter()
         .find(|s| s.slug == slug && s.project == project)
-        .ok_or_else(|| format!("SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"))
+        .ok_or_else(|| format!("SP '{slug}' não encontrado na pasta central; move o ficheiro do SP para a pasta central"))
 }
 
 pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
@@ -461,7 +461,7 @@ pub fn advance(env: &Env, slug: &str, project: Option<&str>) -> Res<String> {
     let child = sps
         .iter()
         .find(|s| matches(s))
-        .ok_or_else(|| format!("SP '{slug}' não encontrado na pasta central; corre kf sp-migrate"))?
+        .ok_or_else(|| format!("SP '{slug}' não encontrado na pasta central; move o ficheiro do SP para a pasta central"))?
         .clone();
     if child.parent.is_empty() {
         return Ok(out.join("\n"));

@@ -359,12 +359,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("sp-migrate") => {
-            let (out, err, rc) = kf_sp::sp_migrate::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("sp-arquivar") => {
             let (out, err, rc) = kf_sp::sp_archive::run(&args[1..]);
             print!("{out}");
@@ -373,12 +367,6 @@ fn main() -> ExitCode {
         }
         Some("pane") => {
             let (out, err, rc) = kf_orq::pane_cli::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("term-ls") => {
-            let (out, err, rc) = kf_orq::term_ls::run(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -674,9 +662,9 @@ fn main() -> ExitCode {
         Some(
             "amata-cas-lint" | "amata-sessao" | "ask-guard" | "ask-loop-block" | "avisos-hook"
             | "skill-fase-aviso" | "slow-cmd" | "handoff-resume" | "handoff" | "sp-handoff"
-            | "sp-loop" | "loop-handoff" | "michi-handoff-auto" | "phase-guard" | "sp-close-guard"
-            | "links-check" | "loop-state" | "term" | "sp-autor" | "wt-curator" | "health"
-            | "notes-hook" | "closeout" | "pendentes" | "perguntar" | "resposta",
+            | "sp-loop" | "loop-handoff" | "phase-guard" | "sp-close-guard" | "links-check"
+            | "loop-state" | "sp-autor" | "wt-curator" | "health" | "notes-hook" | "closeout"
+            | "pendentes" | "perguntar" | "resposta",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

@@ -526,7 +526,7 @@ fn execute(a: Args) -> Res<u8> {
                     .any(|s| canon(&s.path) == target_canon);
                 if !in_central {
                     eprintln!(
-                        "aviso: {target} não está na pasta central; o programa não foi sincronizado (corre kf sp-migrate)"
+                        "aviso: {target} não está na pasta central; o programa não foi sincronizado (move o ficheiro do SP para a pasta central)"
                     );
                 }
             }

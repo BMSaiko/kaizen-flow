@@ -283,7 +283,7 @@ fn central_sp_from(path: &Path, name: &str, state: &str, projeto: &str) -> Optio
 }
 
 pub const MIGRATE_HINT: &str =
-    "; so existe na central; se vive numa worktree, correr `kf sp-migrate <projeto>`";
+    "; so existe na central; se vive numa worktree, move o ficheiro para a pasta central";
 
 pub fn central_sps() -> Vec<Sp> {
     let root = sp_root();

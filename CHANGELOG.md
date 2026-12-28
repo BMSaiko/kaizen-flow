@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Removed (terminal and migration commands)
+
+- `kf term`, `kf term-ls`, `kf michi-handoff-auto` and `kf sp-migrate`. `kf pane` and `kf herdr` stay.
+
 ### Removed (unused commands)
 
 - `kf sp-cobertura-diff` and the `cobertura-diff` quality stage, `kf herdr-spike-agent`, `kf skill-cut`, `kf estado-migrar` and `kf parity --py`.

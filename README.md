@@ -132,7 +132,7 @@ A harness that only calls `kf` can run a whole story and resume it cold: no hook
 | [pi](docs/pi.md) | Handoff, context warning and local models on pi (no Claude hooks) |
 | [Use cases](docs/use-cases.md) | "I want to..." recipes for install, usage, stories and handoff, numbered `UC-NNN` |
 | [Edge cases](docs/edge-cases.md) | numbered `EC-NNN` catalog of interruptions, crashes and broken state, each linked to its test; coverage with `kf catalog` |
-| [Terminal panes](docs/term.md) | herdr panes, `kf term` and `kf term-ls` |
+| [Terminal panes](docs/term.md) | herdr panes |
 | [Commands](docs/commands.md) | every `kaizen` command, option and workflow script |
 | [Agent commands](docs/agent-commands.md) | `/sp`, `/michi`, `/sp-handoff`, `/verify`, `/auditar`, `/kf-ship` and the michi cycle |
 | [Tests](docs/testes.md) | `cargo test`, test-command detection in `init`, the michi test phase (`sp-gates --testes`), CI and coverage |

@@ -96,7 +96,7 @@ fn sp_list_hides_sp_that_only_exists_in_a_worktree() {
 }
 
 #[test]
-fn sp_move_refuses_a_worktree_only_sp_and_points_to_sp_migrate() {
+fn sp_move_refuses_a_worktree_only_sp_and_points_to_central_folder() {
     let e = setup("move_wt");
     let wt = add_worktree(&e, "wt-move", "agent/ghost");
     std::fs::write(
@@ -106,7 +106,7 @@ fn sp_move_refuses_a_worktree_only_sp_and_points_to_sp_migrate() {
     .unwrap();
     let (out, err, rc) = kf(&e.main, &["sp-move", "ghost", "doing"]);
     assert_ne!(rc, 0, "{out}{err}");
-    assert!(err.contains("sp-migrate"), "erro: {err}");
+    assert!(err.contains("pasta central"), "erro: {err}");
     assert!(
         wt.join(sp_rel()).join("TODO/ghost.md").is_file(),
         "worktree copy must be untouched"
