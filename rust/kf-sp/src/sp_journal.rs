@@ -758,6 +758,13 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         ));
     }
     let name = a.posicionais.get(1).map(String::as_str);
+    if command == "estado" {
+        if let Some(extra) = name {
+            return usage_error(&format!(
+                "estado takes no positional argument; use: kf sp-journal estado --slug {extra}"
+            ));
+        }
+    }
     let sp = a.get("sp").map(PathBuf::from);
     let cwd_root = || match a.get("raiz") {
         Some(r) => PathBuf::from(r),
@@ -1458,6 +1465,14 @@ mod tests {
     fn call(args: &[&str]) -> (String, String, i32) {
         let v: Vec<String> = args.iter().map(|s| s.to_string()).collect();
         run_inner(&v)
+    }
+
+    #[test]
+    fn estado_rejects_a_positional_slug_instead_of_answering_for_another_sp() {
+        let (out, err, rc) = call(&["estado", "other", "--slug", "s"]);
+        assert_eq!(rc, 2);
+        assert!(out.is_empty());
+        assert!(err.contains("kf sp-journal estado --slug other"), "{err}");
     }
 
     #[test]
