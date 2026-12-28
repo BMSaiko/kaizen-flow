@@ -1109,6 +1109,15 @@ pub fn run_in(args: &[String], roots: &[PathBuf], cache_path: &Path) -> Out {
         err.push_str(&w);
         err.push('\n');
     }
+    if let Some(g) = gates
+        .iter()
+        .find(|g| repo.is_none() && !Path::new(&g.cwd).is_absolute())
+    {
+        err.push_str(&format!(
+            "warning: no repo found for this SP, running gates in {}; set repo: in its front matter\n",
+            resolved(&g.cwd).display()
+        ));
+    }
     let runner = if parsed.flag("full") {
         rerun_gates
     } else {
