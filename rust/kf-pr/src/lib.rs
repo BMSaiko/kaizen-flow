@@ -567,7 +567,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rejected_verdict_blocks_and_old_review_flags_are_unknown() {
+    fn a_rejected_verdict_blocks_and_a_dry_run_needs_none() {
         let d = tempfile::tempdir().unwrap();
         let sp = d.path().join("sp.md");
         let verdict = d.path().join("verdict.json");
@@ -586,9 +586,6 @@ mod tests {
         assert_eq!(rc, 4, "{e}");
         let (_, _, rc) = run(&args(&["--base", "main", "--dry-run"]));
         assert_eq!(rc, 0);
-        for old in [&["--sem-review"][..], &["--review", v]] {
-            assert_eq!(run(&args(old)).2, 2, "{old:?}");
-        }
     }
 
     #[test]

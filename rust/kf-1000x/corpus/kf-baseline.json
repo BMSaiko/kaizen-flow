@@ -219,6 +219,6 @@
     "name": "pr-corpo-usage",
     "rc": 2,
     "stdout": "",
-    "stderr": "usage: kf pr-corpo [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\nkf pr-corpo: error: the following arguments are required: sp\n"
+    "stderr": "usage: kf pr-corpo [-h] [--veredicto VEREDICTO] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\nkf pr-corpo: error: the following arguments are required: sp\n"
   }
 ]
