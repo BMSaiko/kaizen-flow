@@ -211,6 +211,8 @@ fn close_passes_with_recorded_proofs_and_fails_without_them() {
         let (rc, out) = fx.done(SLUG, phase, "note in proofs/");
         assert_eq!(rc, 0, "{phase}: {out}");
     }
+    let (rc, out) = fx.done(SLUG, "review", "note in proofs/");
+    assert_ne!(rc, 0, "review is no longer a phase: {out}");
     let (rc, out) = fx.kf(&["gate", "--full"]);
     assert_eq!(rc, 0, "{out}");
     let (rc, out) = fx.kf(&["fase-check", "--slug", SLUG]);
