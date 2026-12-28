@@ -12,6 +12,7 @@
     "rust/kf-core/src/context_guard.rs",
     "rust/kf-orq/src/herdr",
     "rust/kf-orq/src/pane_backend.rs",
+    "rust/kf-orq/src/pane_cli.rs": 2,
     "rust/kf-quality/src/neutrality.rs",
     "rust/kf-eval/src/"
   ],
