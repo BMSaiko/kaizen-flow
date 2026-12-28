@@ -202,6 +202,7 @@ fn section_problems(
     category_ids: &[Value],
     children: &[Value],
     root: &Path,
+    retired: &[Value],
 ) -> Vec<String> {
     let list = match items {
         Some(Value::Array(a)) if !a.is_empty() => a,
@@ -215,8 +216,16 @@ fn section_problems(
     };
     let mut problems = Vec::new();
     let mut seen = HashSet::new();
-    for (index, item) in list.iter().enumerate() {
-        let n = index + 1;
+    let prefix = if section == "edge_cases" { "EC" } else { "UC" };
+    let mut n = 0;
+    for item in list {
+        n += 1;
+        while retired
+            .iter()
+            .any(|r| r.as_str() == Some(&format!("{prefix}-{n:03}")))
+        {
+            n += 1;
+        }
         let Some(object) = item.as_object() else {
             problems.push(format!("{section}[{n}]: tem de ser um objeto"));
             continue;
@@ -284,6 +293,11 @@ pub fn problems(cat: &Value, root: &Path) -> Vec<String> {
             Vec::new()
         }
     };
+    let retired = object
+        .get("retirados")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
     out.extend(section_problems(
         "edge_cases",
         object.get("edge_cases"),
@@ -291,6 +305,7 @@ pub fn problems(cat: &Value, root: &Path) -> Vec<String> {
         &category_ids,
         &children,
         root,
+        &retired,
     ));
     out.extend(section_problems(
         "use_cases",
@@ -299,6 +314,7 @@ pub fn problems(cat: &Value, root: &Path) -> Vec<String> {
         &category_ids,
         &children,
         root,
+        &retired,
     ));
     let edge_cases = object
         .get("edge_cases")

@@ -83,7 +83,6 @@ pub struct Options<'a> {
     pub branch: Option<&'a str>,
     pub ignore_orphan: bool,
     pub which: &'a dyn Fn(&str) -> bool,
-    pub path_limit: Option<usize>,
 }
 
 pub(crate) fn which_in_path(name: &str) -> bool {
@@ -91,12 +90,6 @@ pub(crate) fn which_in_path(name: &str) -> bool {
         return false;
     };
     std::env::split_paths(&paths).any(|dir| dir.join(name).is_file())
-}
-
-pub(crate) fn default_path_limit() -> Option<usize> {
-    std::env::var("KF_PATH_LIMIT")
-        .ok()
-        .and_then(|v| v.trim().parse().ok())
 }
 
 fn git(repo: &Path, args: &[&str]) -> Option<(i32, String)> {
@@ -249,7 +242,6 @@ struct SpContext<'a> {
     current: &'a Worktree,
     worktrees: &'a [Worktree],
     in_main: bool,
-    path_limit: Option<usize>,
 }
 
 fn sp_problems(c: &SpContext) -> (Vec<Problem>, Option<Worktree>) {
@@ -316,20 +308,6 @@ fn sp_problems(c: &SpContext) -> (Vec<Problem>, Option<Worktree>) {
                 c.main_checkout
             ),
         ));
-        if c.path_limit
-            .is_some_and(|l| target_text.chars().count() > l)
-        {
-            problems.push(Problem::new(
-                "EC-036",
-                "erro",
-                format!(
-                    "o caminho da worktree tem {} caracteres: {target_text}",
-                    target_text.chars().count()
-                ),
-                "no Windows os ficheiros dentro dela passam dos 260 caracteres e o git deixa-a a meio",
-                "git config --global core.longpaths true, ou um repo num caminho mais curto".into(),
-            ));
-        }
         return (problems, None);
     }
     let fixable = branch_exists(c.repo, &expected);
@@ -535,7 +513,6 @@ pub(crate) fn diagnose(o: &Options) -> Result<Vec<Problem>, UsageError> {
             current: &current,
             worktrees: &wts,
             in_main,
-            path_limit: o.path_limit,
         });
         problems.extend(found);
         target = new_target;
@@ -600,7 +577,6 @@ pub fn repairs(repo: &Path, slug: &str, branch: Option<&str>) -> Vec<crate::next
         branch,
         ignore_orphan: true,
         which: &which_in_path,
-        path_limit: default_path_limit(),
     });
     let check = format!(
         "kf sp-preflight {slug} --repo {} --sem-orfao",
@@ -768,7 +744,6 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             branch: a.get("ramo"),
             ignore_orphan: a.flag("sem-orfao"),
             which: &which_in_path,
-            path_limit: default_path_limit(),
         })
     };
     let mut problems = match diagnose_now() {
@@ -899,7 +874,6 @@ mod tests {
         slug: Option<&str>,
         ignore_orphan: bool,
         which: &dyn Fn(&str) -> bool,
-        path_limit: Option<usize>,
     ) -> Result<Vec<Problem>, UsageError> {
         diagnose(&Options {
             slug,
@@ -907,12 +881,11 @@ mod tests {
             branch: None,
             ignore_orphan,
             which,
-            path_limit,
         })
     }
 
     fn diag(repo: &Path, slug: Option<&str>) -> Vec<Problem> {
-        diag_with(repo, slug, false, &all_tools, None).unwrap()
+        diag_with(repo, slug, false, &all_tools).unwrap()
     }
 
     fn ecs(p: &[Problem]) -> Vec<&str> {
@@ -1060,7 +1033,7 @@ mod tests {
         assert_eq!(p.len(), 1);
         assert_eq!(p[0].ec, "EC-021");
         assert!(p[0].next.contains("kaizen resume x"));
-        assert!(diag_with(&w, Some("x"), true, &all_tools, None)
+        assert!(diag_with(&w, Some("x"), true, &all_tools)
             .unwrap()
             .is_empty());
     }
@@ -1068,7 +1041,7 @@ mod tests {
     #[test]
     fn missing_git_is_ec_045() {
         let e = env("nogit");
-        let p = diag_with(&e.repo, None, false, &|n| n != "git", None).unwrap();
+        let p = diag_with(&e.repo, None, false, &|n| n != "git").unwrap();
         assert_eq!(ecs(&p), ["EC-045"]);
         assert!(p[0].what.contains("git"));
     }
@@ -1078,13 +1051,13 @@ mod tests {
         let e = env("nogitrepo");
         let plain = e.root.join("plain");
         std::fs::create_dir_all(&plain).unwrap();
-        assert!(diag_with(&plain, None, false, &all_tools, None).is_err());
+        assert!(diag_with(&plain, None, false, &all_tools).is_err());
     }
 
     #[test]
     fn invalid_slug_is_a_usage_error() {
         let e = env("badslug");
-        let err = diag_with(&e.repo, Some("../x"), false, &all_tools, None).unwrap_err();
+        let err = diag_with(&e.repo, Some("../x"), false, &all_tools).unwrap_err();
         assert_eq!(err.ec, "EC-046");
     }
 
@@ -1237,24 +1210,6 @@ mod tests {
         let (_, err, rc) = run_inner(&["--repo".into(), plain.to_string_lossy().into()]);
         assert_eq!(rc, 2);
         assert!(err.contains("EC-"));
-    }
-
-    #[test]
-    fn long_worktree_path_is_ec_036_without_creating_anything() {
-        let e = env("longpath");
-        let before = std::fs::read_dir(&e.root).unwrap().count();
-        let p = diag_with(&e.repo, Some("y"), false, &all_tools, Some(10)).unwrap();
-        assert_eq!(ecs(&p), ["EC-042", "EC-036"]);
-        assert_eq!(p[1].level, "erro");
-        assert!(p[1].next.contains("core.longpaths"));
-        assert_eq!(std::fs::read_dir(&e.root).unwrap().count(), before);
-    }
-
-    #[test]
-    fn short_worktree_path_has_no_ec_036() {
-        let e = env("shortpath");
-        let p = diag_with(&e.repo, Some("y"), false, &all_tools, Some(10_000)).unwrap();
-        assert_eq!(ecs(&p), ["EC-042"]);
     }
 
     #[test]
