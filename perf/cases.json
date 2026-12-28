@@ -25,7 +25,6 @@
   {"name": "error-log", "args": ["error-log", "--summary"], "cwd": "{vault}", "usage": "error-log"},
   {"name": "privacy-audit", "args": ["privacy-audit", "{repo}"], "cwd": "{repo}", "usage": "privacy-audit"},
   {"name": "docs-check", "args": ["docs-check", "{repo}"], "cwd": "{repo}", "usage": "docs-check"},
-  {"name": "docs-profile", "args": ["docs-profile", "{repo}"], "cwd": "{repo}", "usage": "docs-profile"},
   {"name": "neutralidade", "args": ["neutralidade"], "cwd": "{repo}", "usage": "neutralidade"},
   {"name": "secret-scan", "args": ["secret-scan", "--range", "HEAD~5..HEAD"], "cwd": "{repo}", "usage": "secret-scan"}
 ]

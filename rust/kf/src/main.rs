@@ -162,24 +162,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("docs-for") => {
-            let (out, err, rc) = kf_projdocs::cli::run_for(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("docs-profile") => {
-            let (out, err, rc) = kf_projdocs::cli::run_profile(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
-        Some("docs-bench") => {
-            let (out, err, rc) = kf_projdocs::run_bench(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("docs-spec") => {
             let (out, err, rc) = kf_projdocs::run(&args[1..]);
             print!("{out}");

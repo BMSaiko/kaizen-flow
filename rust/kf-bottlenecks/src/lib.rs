@@ -184,8 +184,6 @@ const SAFE_PATTERNS: &[&str] = &[
     "git switch",
     "git ls-tree",
     "git ls-files",
-    "kf docs-for",
-    "kf docs-profile",
     "kf docs-spec",
 ];
 
