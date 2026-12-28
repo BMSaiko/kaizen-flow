@@ -6,7 +6,6 @@ pub mod ci_watch;
 pub mod handoff_policy;
 pub mod herdr;
 pub mod herdr_cli;
-pub mod herdr_spike;
 pub mod hooks;
 pub mod log_summary;
 pub mod merge_policy;

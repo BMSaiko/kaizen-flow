@@ -214,6 +214,7 @@ fn spawn_cmd(
     child.wait_with_output().map_err(|e| format!("wait: {e}"))
 }
 
+#[cfg(test)]
 fn case_files(case: &Caso) -> Vec<String> {
     case.files
         .keys()
@@ -222,6 +223,7 @@ fn case_files(case: &Caso) -> Vec<String> {
         .collect()
 }
 
+#[cfg(test)]
 fn run(cmd: &[String], case: &Caso) -> Result<Resultado, String> {
     let prep = preparar(case)?;
     let before = snapshot(&prep.root);
@@ -409,72 +411,6 @@ pub fn run_normalizado(cmd: &[String], case: &Caso) -> Result<Resultado, String>
     Ok(res)
 }
 
-pub fn run_parity(case: &Caso, py_cmd: &[String], rs_cmd: &[String]) -> String {
-    let py = run(py_cmd, case);
-    let rs = run(rs_cmd, case);
-
-    match (py, rs) {
-        (Ok(py_res), Ok(rs_res)) => {
-            if py_res.rc == rs_res.rc
-                && py_res.stdout == rs_res.stdout
-                && py_res.touched == rs_res.touched
-                && py_res.stderr == rs_res.stderr
-            {
-                String::new()
-            } else {
-                let py_lines = lines(&py_res);
-                let rs_lines = lines(&rs_res);
-                if py_lines == rs_lines {
-                    return format!(
-                        "py != rs mas _lines coincide (splitlines apaga o newline final?): py={} rs={}",
-                        repr_py(&py_res.stdout),
-                        repr_py(&rs_res.stdout)
-                    );
-                }
-                let mut out = vec![
-                    format!("--- py ({})", case.name),
-                    format!("+++ rs ({})", case.name),
-                ];
-                for line in diff_lines(&py_lines, &rs_lines) {
-                    out.push(line);
-                }
-                out.join("\n")
-            }
-        }
-        (Err(e), Ok(_)) => format!("py error: {e}"),
-        (Ok(_), Err(e)) => format!("rs error: {e}"),
-        (Err(py_e), Err(rs_e)) => format!("py error: {py_e}\nrs error: {rs_e}"),
-    }
-}
-
-/// `repr` de string ao estilo Python (aspas simples por defeito; `\n`, `\r`, `\t`, `\\` escapados).
-fn repr_py(s: &str) -> String {
-    let tem_simples = s.contains('\'');
-    let tem_duplas = s.contains('"');
-    let quote = if tem_simples && !tem_duplas {
-        '"'
-    } else {
-        '\''
-    };
-    let mut out = String::new();
-    out.push(quote);
-    for c in s.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            c => out.push(c),
-        }
-    }
-    out.push(quote);
-    out
-}
-
 pub fn load_cases(paths: &[impl AsRef<Path>]) -> Result<Vec<Caso>, String> {
     let mut out = Vec::new();
     for p in paths {
@@ -565,7 +501,6 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
             return check_matrix(path);
         }
     }
-    let mut py_cmd = None;
     let mut rs_cmd = None;
     let mut golden_mode = false;
     let mut cases = Vec::new();
@@ -573,12 +508,6 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--py" => {
-                i += 1;
-                if i < args.len() {
-                    py_cmd = Some(split_cmd(&args[i]));
-                }
-            }
             "--rs" => {
                 i += 1;
                 if i < args.len() {
@@ -597,11 +526,7 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
         None => return (String::new(), "falta --rs\n".to_string(), 2),
     };
     if !golden_mode {
-        let py_cmd = match py_cmd {
-            Some(c) => c,
-            None => return (String::new(), "falta --py\n".to_string(), 2),
-        };
-        return run_cli_parity(&py_cmd, &rs_cmd, &cases);
+        return (String::new(), "falta --golden\n".to_string(), 2);
     }
 
     if cases.is_empty() {
@@ -630,34 +555,6 @@ pub fn run_cli(args: &[String]) -> (String, String, i32) {
     (out, String::new(), if bad > 0 { 1 } else { 0 })
 }
 
-fn run_cli_parity(py_cmd: &[String], rs_cmd: &[String], cases: &[String]) -> (String, String, i32) {
-    if cases.is_empty() {
-        return (String::new(), "falta <caso.json|pasta>...\n".to_string(), 2);
-    }
-
-    let casos = match load_cases(cases) {
-        Ok(c) => c,
-        Err(e) => return (String::new(), format!("{e}\n"), 2),
-    };
-
-    let mut bad = 0;
-    let mut out = String::new();
-
-    for caso in casos {
-        let d = run_parity(&caso, py_cmd, rs_cmd);
-        if d.is_empty() {
-            out.push_str(&format!("OK    {}\n", caso.name));
-        } else {
-            bad += 1;
-            out.push_str(&format!("DIFF  {}\n", caso.name));
-            out.push_str(&d);
-            out.push('\n');
-        }
-    }
-
-    (out, String::new(), if bad > 0 { 1 } else { 0 })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -666,64 +563,6 @@ mod tests {
     fn test_tempdir_isolado_sem_base_devolve_erro_nomeado() {
         let e = tempdir_isolado(None, "caso-x").unwrap_err();
         assert!(e.contains("caso-x"), "{e}");
-    }
-
-    #[test]
-    fn test_caso_igual_passa() {
-        let code = "import sys; print('olá'); open('out.txt','w').write('x'); sys.exit(3)";
-        let py = vec!["python3".to_string(), "-c".to_string(), code.to_string()];
-        let caso = Caso {
-            name: "igual".into(),
-            args: vec![],
-            ..Default::default()
-        };
-        assert_eq!(run_parity(&caso, &py, &py), "");
-    }
-
-    #[test]
-    fn test_rc_stdout_e_ficheiros_divergentes_falham_com_diff() {
-        let a = vec![
-            "python3".to_string(),
-            "-c".to_string(),
-            "print('a'); open('f.txt','w').write('1')".to_string(),
-        ];
-        let b = vec![
-            "python3".to_string(),
-            "-c".to_string(),
-            "import sys; print('b'); open('g.txt','w').write('1'); sys.exit(1)".to_string(),
-        ];
-        let caso = Caso {
-            name: "diverge".into(),
-            args: vec![],
-            ..Default::default()
-        };
-        let d = run_parity(&caso, &a, &b);
-        assert!(d.starts_with("--- py (diverge)"));
-        for esperado in [
-            "-rc: 0",
-            "+rc: 1",
-            "-a",
-            "+b",
-            "-touched: f.txt",
-            "+touched: g.txt",
-        ] {
-            assert!(d.contains(esperado), "falta '{}' em:\n{}", esperado, d);
-        }
-    }
-
-    #[test]
-    fn test_ficheiros_do_caso_e_args_chegam_aos_dois_lados() {
-        let code = "import sys; print(open('in.txt').read(), sys.argv[1:])";
-        let py = vec!["python3".to_string(), "-c".to_string(), code.to_string()];
-        let mut files = HashMap::new();
-        files.insert("in.txt".to_string(), "dados".to_string());
-        let caso = Caso {
-            name: "in".into(),
-            args: vec!["x".into()],
-            files,
-            ..Default::default()
-        };
-        assert_eq!(run_parity(&caso, &py, &py), "");
     }
 
     #[test]
@@ -741,40 +580,6 @@ mod tests {
         let res = run(&py, &caso).unwrap();
         let parts: Vec<&str> = res.stdout.split_whitespace().collect();
         assert_eq!(parts, vec!["True", "True", "True"]);
-        assert_eq!(run_parity(&caso, &py, &py), "");
-    }
-
-    #[test]
-    fn test_main_devolve_1_e_imprime_o_diff() {
-        let tmp = tempfile::tempdir().unwrap();
-        let f = tmp.path().join("c.json");
-        fs::write(&f, r#"{"name": "m", "args": []}"#).unwrap();
-        let um = tmp.path().join("um.py");
-        let dois = tmp.path().join("dois.py");
-        fs::write(&um, "print(1)").unwrap();
-        fs::write(&dois, "print(2)").unwrap();
-        let py = format!(r#""python3" "{}""#, um.display());
-        let args = vec![
-            "--py".into(),
-            py.clone(),
-            "--rs".into(),
-            py.clone(),
-            f.to_string_lossy().into(),
-        ];
-        let (out, _, rc) = run_cli(&args);
-        assert_eq!(rc, 0);
-        assert!(out.contains("OK    m"));
-        let rs = format!(r#""python3" "{}""#, dois.display());
-        let args = vec![
-            "--py".into(),
-            py,
-            "--rs".into(),
-            rs,
-            f.to_string_lossy().into(),
-        ];
-        let (out, _, rc) = run_cli(&args);
-        assert_eq!(rc, 1);
-        assert!(out.contains("DIFF  m"));
     }
 
     #[test]
@@ -839,32 +644,6 @@ mod tests {
             marker, "0",
             "cwd do filho não deve ter marcador acima: cwd={cwd}"
         );
-    }
-
-    #[test]
-    fn test_cwd_absoluto_ou_com_pontos_pai_e_rejeitado() {
-        let py = vec![
-            "python3".to_string(),
-            "-c".to_string(),
-            "print(1)".to_string(),
-        ];
-        for mau in ["/tmp/fora", "../fora", "a/../../fora"] {
-            // auditar: ok fixture de teste: inputs maliciosos para verificar rejeição de cwd, 1:1 com test_parity.py
-            let mut files = HashMap::new();
-            files.insert("x.txt".to_string(), "1".to_string());
-            let caso = Caso {
-                name: format!("cwd-{mau}"),
-                args: vec![],
-                files,
-                cwd: mau.to_string(),
-                ..Default::default()
-            };
-            let d = run_parity(&caso, &py, &py);
-            assert!(
-                d.contains(&format!("cwd inválido no caso 'cwd-{mau}'")),
-                "falta erro para {mau}: {d}"
-            );
-        }
     }
 
     #[test]
@@ -940,27 +719,6 @@ mod tests {
         let out = run_golden(&caso, &py).unwrap();
         assert!(out.contains("golden (c)"), "{out}");
         assert!(out.contains("-a") && out.contains("+b"), "{out}");
-    }
-
-    #[test]
-    fn test_newline_final_divergente_apanhado_pelo_fallback() {
-        let a = vec![
-            "python3".to_string(),
-            "-c".to_string(),
-            "import sys; sys.stdout.write('x')".to_string(),
-        ];
-        let b = vec![
-            "python3".to_string(),
-            "-c".to_string(),
-            "print('x')".to_string(),
-        ];
-        let caso = Caso {
-            name: "newline".into(),
-            ..Default::default()
-        };
-        let d = run_parity(&caso, &a, &b);
-        assert!(d.starts_with("py != rs mas _lines coincide"), "{d}");
-        assert!(d.contains("'x'") && d.contains("'x\\n'"), "{d}");
     }
 
     #[test]

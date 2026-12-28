@@ -47,7 +47,7 @@ O workflow mede a cobertura de casos: `docs/catalogo.json` é a fonte única dos
 
 ## `kf quality` e branch protection
 
-`kf quality` (`rust/kf-quality`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (`kf-testrun`), protegidos e cobertura-diff; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. Os testes Rust correm no job `rust`.
+`kf quality` (`rust/kf-quality`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (`kf-testrun`), e protegidos; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. Os testes Rust correm no job `rust`.
 
 Branch protection do `main` (GitHub: Settings → Branches → regra para `main`), sem `--admin`:
 - «Require status checks to pass before merging» + «Require branches to be up to date», com o check `quality`;
@@ -56,8 +56,6 @@ Branch protection do `main` (GitHub: Settings → Branches → regra para `main`
 Com a regra ativa, o merge só é possível com `quality` verde: `kf pr-fechar` já não faz merge com CI vermelho.
 
 ## Cobertura do diff
-
-`kf sp-cobertura-diff --repo . --base main` calcula a cobertura só das linhas adicionadas (mesmo parser de diff do `kf auditar added-lines`) a partir de relatórios já gerados (`coverage/lcov.info`, JSON do coverage.py ou `coverage/python.xml`) e sai com rc 1 abaixo de `qualidade.coberturaDiff` (defeito 85, ver `docs/config.md`). Ignora testes, docs, config e linhas não executáveis; ficheiros de código sem dados no relatório são avisados e não contam.
 
 ## Tipos e complexidade (ratchet)
 

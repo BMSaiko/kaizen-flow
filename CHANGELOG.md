@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Removed (unused commands)
+
+- `kf sp-cobertura-diff` and the `cobertura-diff` quality stage, `kf herdr-spike-agent`, `kf skill-cut`, `kf estado-migrar` and `kf parity --py`.
+
 ### Removed (docs router)
 
 - `kf docs-for`, `kf docs-profile`, `kf docs-bench` and `kf sp-new --docs`: the A/B experiment missed its goal (`docs/provas/project-docs.md`).

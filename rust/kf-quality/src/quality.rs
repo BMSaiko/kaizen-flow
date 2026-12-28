@@ -9,16 +9,15 @@
 use std::path::Path;
 use std::process::Command;
 
-pub const ETAPAS: [&str; 7] = [
+pub const ETAPAS: [&str; 6] = [
     "lint",
     "ratchet",
     "strict",
     "strict-diff",
     "testes",
     "protegidos",
-    "cobertura-diff",
 ];
-pub const ETAPAS_DIFF: [&str; 3] = ["strict-diff", "protegidos", "cobertura-diff"];
+pub const ETAPAS_DIFF: [&str; 2] = ["strict-diff", "protegidos"];
 
 pub type Runner<'a> =
     &'a (dyn Fn(&[String], &Path, &[(String, String)]) -> std::io::Result<i32> + 'a);
@@ -135,14 +134,6 @@ pub fn comando(
             "--repo".into(),
             repo_s,
         ],
-        "cobertura-diff" => vec![
-            kf,
-            "sp-cobertura-diff".into(),
-            "--repo".into(),
-            repo_s,
-            "--base".into(),
-            base.unwrap_or_default().into(),
-        ],
         _ => vec![],
     };
     let extra = if etapa == "testes" {
@@ -204,14 +195,6 @@ pub fn executar(
         }
         if etapa == "lint" && !crate::tem_python(&repo.to_string_lossy()) {
             emitir(live, &mut out, &format!("== {etapa}: saltada (zero .py)\n"));
-            continue;
-        }
-        if etapa == "cobertura-diff" && !crate::tem_python_scripts(&repo.to_string_lossy()) {
-            emitir(
-                live,
-                &mut out,
-                &format!("== {etapa}: saltada (zero .py em core/scripts)\n"),
-            );
             continue;
         }
         emitir(live, &mut out, &format!("== {etapa}\n"));

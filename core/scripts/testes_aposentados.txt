@@ -234,3 +234,8 @@ rust/kf-projdocs/tests/shrike_precision.rs
 rust/kf-sp/tests/docs_contract.rs
 rust/kf-sp/tests/sp_new_docs.rs
 rust/kf-sp/tests/sp_validate_docs.rs
+# pecas sem uso removidas: sp-cobertura-diff, herdr-spike-agent, skill-cut
+rust/kf/tests/golden_sp_coverage.rs
+rust/kf-orq/tests/herdr_spike.rs
+rust/kf/tests/golden_skill_cut.rs
+rust/kf/tests/parity_entrypoint.rs

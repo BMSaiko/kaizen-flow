@@ -32,7 +32,6 @@ pub mod sp_author;
 pub mod sp_close_guard;
 pub mod sp_handoff;
 pub mod sp_loop;
-pub mod state_migrate;
 pub mod term;
 pub mod wt_curator;
 
@@ -58,7 +57,6 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "phase-guard" => phase_guard::run(args),
         "sp-close-guard" => sp_close_guard::run(args),
         "loop-handoff" => loop_handoff::run(args),
-        "estado-migrar" => state_migrate::run(args),
         "skill-fase-aviso" => skill_phase_warn::run(args),
         "slow-cmd" => slow_cmd::run(args),
         "sp-handoff" => sp_handoff::run(args),

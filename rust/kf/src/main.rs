@@ -45,12 +45,6 @@ fn main() -> ExitCode {
             println!("{out}");
             ExitCode::from(rc as u8)
         }
-        Some("herdr-spike-agent") => {
-            let (out, err, rc) = kf_orq::herdr_spike::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("perf") => {
             let (out, err, rc) = kf_perf::run(&args[1..], &kf_vault::root::vault_root());
             print!("{out}");
@@ -377,12 +371,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("sp-cobertura-diff") => {
-            let (out, err, rc) = kf_sp::sp_coverage_diff::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("pane") => {
             let (out, err, rc) = kf_orq::pane_cli::run(&args[1..]);
             print!("{out}");
@@ -670,12 +658,6 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("skill-cut") => {
-            let (out, err, rc) = kf_doc::skill_cut::run(&args[1..]);
-            print!("{out}");
-            eprint!("{err}");
-            ExitCode::from(rc as u8)
-        }
         Some("neutralidade") => {
             let (out, err, rc) = kf_quality::neutrality::run_cli(&args[1..]);
             print!("{out}");
@@ -694,7 +676,7 @@ fn main() -> ExitCode {
             | "skill-fase-aviso" | "slow-cmd" | "handoff-resume" | "handoff" | "sp-handoff"
             | "sp-loop" | "loop-handoff" | "michi-handoff-auto" | "phase-guard" | "sp-close-guard"
             | "links-check" | "loop-state" | "term" | "sp-autor" | "wt-curator" | "health"
-            | "notes-hook" | "closeout" | "pendentes" | "estado-migrar" | "perguntar" | "resposta",
+            | "notes-hook" | "closeout" | "pendentes" | "perguntar" | "resposta",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

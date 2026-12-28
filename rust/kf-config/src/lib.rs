@@ -13,7 +13,6 @@ pub const CONFIG_NAME: &str = "kaizen.config.json";
 pub const HOOKS_NAME: &str = "kaizen-hooks.json";
 pub const DEFAULT_USER: &str = "user";
 pub const PAINEL_BACKENDS: [&str; 3] = ["auto", "herdr", "background"];
-pub const COBERTURA_DIFF_DEFEITO: i64 = 85;
 pub const PROTEGIDOS_DEFEITO: [&str; 5] = [
     "MEMORY.md",
     "AGENTS.md",
@@ -154,17 +153,6 @@ pub fn herdr(c: &Map<String, Value>) -> Value {
         .and_then(Value::as_bool)
         .unwrap_or(true);
     json!({"maxPanesPorTab": n, "workspacePorProjeto": w})
-}
-
-/// Limiar válido (float, como `float(v)` no Python) ou o defeito inteiro 85.
-pub fn cobertura_diff(c: &Map<String, Value>) -> Value {
-    let v = c
-        .get("qualidade")
-        .and_then(Value::as_object)
-        .and_then(|q| numero(q.get("coberturaDiff")));
-    v.filter(|x| (0.0..=100.0).contains(x))
-        .map(Value::from)
-        .unwrap_or_else(|| json!(COBERTURA_DIFF_DEFEITO))
 }
 
 pub const JANELA_DEFEITO: [(&str, f64); 7] = [
@@ -431,7 +419,7 @@ pub fn all(repo: &Path) -> Value {
     json!({
         "v": VERSAO,
         "sp_root": sp_root(&c), "docs_root": docs_root(&c), "user_name": user_name(&c),
-        "painel_backend": painel_backend(&c), "herdr": herdr(&c), "cobertura_diff": cobertura_diff(&c),
+        "painel_backend": painel_backend(&c), "herdr": herdr(&c),
         "qualidade": qualidade(&c), "protected_files": protected_files(&c),
         "hooks": hooks(repo),
         "destino": por(&|p| json!(destino(&c, p)), &PROJETOS_ALL),
@@ -513,7 +501,6 @@ fn valor_de(repo: &Path, leitor: &str, project: &str, ramo: &str) -> Option<Valu
         "user_name" => json!(user_name(&c)),
         "painel_backend" => json!(painel_backend(&c)),
         "herdr" => herdr(&c),
-        "cobertura_diff" => cobertura_diff(&c),
         "qualidade" => qualidade(&c),
         "protected_files" => json!(protected_files(&c)),
         "hooks" => json!(hooks(repo)),
@@ -614,7 +601,6 @@ mod tests {
             herdr(&c),
             json!({"maxPanesPorTab": 2, "workspacePorProjeto": true})
         );
-        assert_eq!(cobertura_diff(&c), json!(85));
         assert_eq!(qualidade(&c), Value::Null);
         assert_eq!(protected_files(&c).len(), 5);
         assert_eq!(desenvolvimento(&c), Value::Null);
@@ -644,7 +630,6 @@ mod tests {
         );
         assert_eq!(sp_root(&c), DEFAULT_SP_ROOT);
         assert_eq!(herdr(&c)["maxPanesPorTab"], 2);
-        assert_eq!(cobertura_diff(&c), json!(85));
     }
 
     #[test]

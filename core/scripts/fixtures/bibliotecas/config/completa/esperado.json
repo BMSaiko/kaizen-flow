@@ -8,7 +8,6 @@
     "maxPanesPorTab": 4,
     "workspacePorProjeto": false
   },
-  "cobertura_diff": 90.0,
   "qualidade": {
     "bloqueantes": [
       "pytest",
