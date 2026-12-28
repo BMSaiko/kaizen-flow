@@ -7,7 +7,6 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const MAX_LINES: usize = 15;
 pub const MAX_CHARS: usize = 2000;
 pub const MAX_READ: usize = 5;
 pub const MAX_STALLED: u64 = 2;
@@ -63,13 +62,32 @@ fn is_none_word(value: &str) -> bool {
         })
 }
 
-pub fn check(body: &str) -> Res<()> {
+const NOTHING_TO_HAND_OFF: &str =
+    "Próximo passo vazio: sem trabalho por retomar não se escreve handoff; termina o turno";
+
+pub fn nothing_left(body: &str) -> bool {
+    next_step(body).is_some_and(|n| is_none_word(&n))
+}
+
+pub fn report(problems: Vec<String>) -> Res<()> {
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(problems.join("\n"))
+    }
+}
+
+pub fn problems(body: &str) -> Vec<String> {
+    if nothing_left(body) {
+        return vec![NOTHING_TO_HAND_OFF.into()];
+    }
+    let mut out = Vec::new();
     let lines = content(body);
     let section = rx(
         r"(?i)^#{1,6}\s*(?:\d+\.\s*)?(role|context|objective|success criteria|constraints|seams|steps|done-when)",
     );
     if let Some(dup) = lines.iter().find(|l| section.is_match(l)) {
-        return Err(format!(
+        out.push(format!(
             "handoff repete uma secção do SP ({}): apontar para o SP em vez de copiar",
             repr_laxo(dup.trim())
         ));
@@ -78,68 +96,79 @@ pub fn check(body: &str) -> Res<()> {
         r"(?i)^\s*(?:#{1,6}\s+|[-*]\s+)?\**(feito|estado|último passo|ficheiros tocados|gates por correr|decisões)\**\s*(?::|$)",
     );
     if let Some(l) = lines.iter().find(|l| closed.is_match(l)) {
-        return Err(format!(
+        out.push(format!(
             "handoff com o campo {}: trabalho fechado não passa à sessão seguinte. Campos: {FORMAT_HINT} (gates por correr vão em Em aberto)",
             repr_laxo(l.trim())
         ));
     }
-    if lines.len() > MAX_LINES {
-        return Err(format!(
-            "handoff com {} linhas (máx {MAX_LINES}): só {FORMAT_HINT}",
-            lines.len()
-        ));
-    }
     let chars: usize = lines.iter().map(|l| l.chars().count()).sum();
     if chars > MAX_CHARS {
-        return Err(format!(
+        out.push(format!(
             "handoff com {chars} caracteres (máx {MAX_CHARS}): só o que a sessão seguinte precisa para o Próximo passo"
         ));
-    }
-    if next_step(body).is_some_and(|n| is_none_word(&n)) {
-        return Err(
-            "Próximo passo vazio: sem trabalho por retomar não se escreve handoff; termina o turno"
-                .into(),
-        );
     }
     let read = field(body, "Ler").map_or(0, |v| {
         v.split([',', '·']).filter(|p| !p.trim().is_empty()).count()
     });
     if read > MAX_READ {
-        return Err(format!(
+        out.push(format!(
             "Ler com {read} ficheiros (máx {MAX_READ}): só os do Próximo passo, com as linhas"
         ));
     }
-    Ok(())
+    out
+}
+
+pub fn check(body: &str) -> Res<()> {
+    report(problems(body))
 }
 
 pub fn template_help() -> String {
     format!(
-        "body.md (obrigatórios: Objetivo e Próximo passo; máx {MAX_LINES} linhas, {MAX_CHARS} caracteres, {MAX_READ} ficheiros em Ler):\n\n{TEMPLATE}"
+        "body.md (obrigatórios: Objetivo e Próximo passo; máx {MAX_CHARS} caracteres, {MAX_READ} ficheiros em Ler):\n\n{TEMPLATE}"
     )
 }
 
+fn free_problems(body: &str) -> Vec<String> {
+    let mut out = problems(body);
+    if nothing_left(body) {
+        return out;
+    }
+    if next_step(body).is_none() {
+        out.push("handoff sem `Próximo passo: <comando ou ficheiro:linha exato>`".into());
+    }
+    if field(body, "Objetivo").is_none() && field(body, "SP").is_none() {
+        out.push("handoff sem `Objetivo: <resultado pretendido, 1 linha>`".into());
+    }
+    out
+}
+
 pub fn check_free(body: &str) -> Res<()> {
-    check_free_fields(body).map_err(|e| {
-        if next_step(body).is_some_and(|n| is_none_word(&n)) {
-            e
-        } else {
+    validate_free(body, None, Vec::new())
+}
+
+pub fn validate_free(body: &str, bases: Option<&[PathBuf]>, extra: Vec<String>) -> Res<()> {
+    let mut all = free_problems(body);
+    if nothing_left(body) {
+        return report(all);
+    }
+    let template = !all.is_empty();
+    all.extend(extra);
+    all.extend(bases.map_or_else(Vec::new, |b| read_problems(body, b)));
+    report(all).map_err(|e| {
+        if template {
             format!("{e}\n\n{}", template_help())
+        } else {
+            e
         }
     })
 }
 
-fn check_free_fields(body: &str) -> Res<()> {
-    check(body)?;
-    if next_step(body).is_none() {
-        return Err("handoff sem `Próximo passo: <comando ou ficheiro:linha exato>`".into());
-    }
-    if field(body, "Objetivo").is_none() && field(body, "SP").is_none() {
-        return Err("handoff sem `Objetivo: <resultado pretendido, 1 linha>`".into());
-    }
-    Ok(())
+pub fn check_read(body: &str, bases: &[PathBuf]) -> Res<()> {
+    report(read_problems(body, bases))
 }
 
-pub fn check_read(body: &str, bases: &[PathBuf]) -> Res<()> {
+pub fn read_problems(body: &str, bases: &[PathBuf]) -> Vec<String> {
+    let mut out = Vec::new();
     let home = std::env::var("HOME").unwrap_or_default();
     let target = rx(r"^(.*?)(?::(\d+)(?:-(\d+))?)?$");
     for item in field(body, "Ler").unwrap_or_default().split([',', '·']) {
@@ -154,19 +183,20 @@ pub fn check_read(body: &str, bases: &[PathBuf]) -> Res<()> {
         };
         let name = c[1].replacen("~/", &format!("{home}/"), 1);
         let Some(path) = bases.iter().map(|b| b.join(&name)).find(|p| p.is_file()) else {
-            return Err(format!(
+            out.push(format!(
                 "Ler aponta para um ficheiro que não existe: {item} (usa o caminho absoluto se for noutro repo)"
             ));
+            continue;
         };
         let last = c.get(3).or(c.get(2)).and_then(|m| m.as_str().parse().ok());
         let total = std::fs::read(&path).map_or(0, |b| String::from_utf8_lossy(&b).lines().count());
         if last.is_some_and(|n: usize| n > total) {
-            return Err(format!(
+            out.push(format!(
                 "Ler com linhas fora do ficheiro: {item} (tem {total})"
             ));
         }
     }
-    Ok(())
+    out
 }
 
 pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
@@ -442,9 +472,13 @@ mod tests {
     }
 
     #[test]
-    fn rejects_long_wide_and_closed_work() {
-        let long = format!("{BODY}\n{}", "- a\n".repeat(MAX_LINES));
-        assert!(check(&long).unwrap_err().contains("linhas"));
+    fn accepts_many_lines_and_rejects_wide_and_closed_work() {
+        let long = format!("{BODY}\n{}", "- a\n".repeat(30));
+        check_free(&long).unwrap();
+        let used: usize = content(BODY).iter().map(|l| l.chars().count()).sum();
+        let filled = |n: usize| format!("{BODY}\n{}", "a".repeat(n - used));
+        check(&filled(MAX_CHARS)).unwrap();
+        assert!(check(&filled(MAX_CHARS + 1)).is_err());
         let wide = format!("{BODY}\nFactos: {}", "a".repeat(MAX_CHARS));
         assert!(check(&wide).unwrap_err().contains("caracteres"));
         for l in [
@@ -476,7 +510,38 @@ mod tests {
     }
 
     #[test]
+    fn reports_every_problem_at_once() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("a.rs"), "1\n").unwrap();
+        let bases = [d.path().to_path_buf()];
+        let go = |body: &str| validate_free(body, Some(&bases), Vec::new());
+        go("Objetivo: x\nPróximo passo: y\nLer: a.rs").unwrap();
+        let wide = "a".repeat(MAX_CHARS);
+        let e = go(&format!(
+            "Objetivo: x\nPróximo passo: y\nLer: a.rs, a.rs, a.rs, a.rs, b.rs, c.rs:2\nFactos: {wide}"
+        ))
+        .unwrap_err();
+        for part in [
+            "caracteres",
+            "6 ficheiros",
+            "existe: b.rs",
+            "existe: c.rs:2",
+        ] {
+            assert!(e.contains(part), "{part}: {e}");
+        }
+        assert_eq!(e.matches(TEMPLATE).count(), 1);
+        let e = go("Factos: z").unwrap_err();
+        assert!(e.contains("sem `Próximo passo") && e.contains("sem `Objetivo"));
+        assert_eq!(e.matches(TEMPLATE).count(), 1);
+        assert_eq!(
+            go("Próximo passo: nenhum\nLer: b.rs").unwrap_err(),
+            NOTHING_TO_HAND_OFF
+        );
+    }
+
+    #[test]
     fn rejects_too_many_files_to_read() {
+        check(&format!("{BODY}\nLer: a, b, c, d, e")).unwrap();
         assert!(check(&format!("{BODY}\nLer: a, b, c, d, e, f"))
             .unwrap_err()
             .contains("Ler"));

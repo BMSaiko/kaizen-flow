@@ -216,7 +216,8 @@ fn execute(a: Args) -> Res<()> {
         epoch,
         pane: pane::current_pane(&env),
     };
-    let (path, halted) = handoff::write_guarded(&dir, &body, &slug, &loops, now, &guard)?;
+    let (path, halted) =
+        handoff::write_guarded(&dir, &body, &slug, &loops, now, &guard, Vec::new())?;
     println!("{}", path.display());
     if halted && !a.allow_stalled && !a.dry_run {
         let shown = path.display().to_string();

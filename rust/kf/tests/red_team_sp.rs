@@ -396,6 +396,36 @@ fn sp_handoff_write_to_deleted_file_fails() {
 }
 
 #[test]
+fn sp_handoff_write_reports_every_problem_and_leaves_the_sp_alone() {
+    let s = Sandbox::new("handoff-all");
+    let sp = s.sp_file("Doing", "a", "p", "", None);
+    let before = std::fs::read_to_string(&sp).unwrap();
+    let progress = s.base.join("prog.md");
+    let write = |body: &str| {
+        std::fs::write(&progress, body).unwrap();
+        s.kf(&[
+            "sp-handoff",
+            "--write",
+            sp.to_str().unwrap(),
+            "--file",
+            progress.to_str().unwrap(),
+        ])
+    };
+    let out = write("Próximo passo: x\nJobs em fundo: nenhum\nLer: nao-existe.rs\n");
+    assert_eq!(code(&out), 1, "{}", text(&out));
+    for part in ["Fase", "nao-existe.rs"] {
+        assert!(text(&out).contains(part), "{part}: {}", text(&out));
+    }
+    assert_eq!(std::fs::read_to_string(&sp).unwrap(), before);
+    let long = format!(
+        "Fase: da\nPróximo passo: x\nJobs em fundo: nenhum\n{}",
+        "- a\n".repeat(30)
+    );
+    let out = write(&long);
+    assert_eq!(code(&out), 0, "{}", text(&out));
+}
+
+#[test]
 fn sp_handoff_auto_refuses_done_sp() {
     let s = Sandbox::new("handoff-done");
     let path = s.sp_file("Done", "a", "p", "", None);

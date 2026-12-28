@@ -5,6 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed (handoff validation)
+
+- Handoffs and story progress have no line limit; the 2000 characters and 5 files in `Ler` stay.
+- `kf handoff --write`, `kf loop-handoff` and `kf sp-handoff --write` report every body problem in one refusal.
+- The `dp` skill limits each phase to one domain, ending with a green gate and a commit.
+
 ### Removed (independent review and journal commands) — breaking
 
 - `kf pr-corpo --review` / `--sem-review` and `kf pr-fechar --review-estado`: pass the `kf auditar ciclo` state with `--veredicto`, optional; a verdict that is not APROVADO still blocks.

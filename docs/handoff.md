@@ -40,7 +40,7 @@ A handoff is a transaction: it completes or alerts. `--claim` renames the file t
 
 ## Body: only what the next session needs
 
-Every handoff (`kf handoff`, `kf sp-handoff`, `kf loop-handoff`, `--precompact`, `kf pendentes --stop`) goes through one policy, `kf_orq::handoff_policy`. One `Label: value` per line, at most 15 non-empty lines and 2000 characters (the `## Verify` block does not count):
+Every handoff (`kf handoff`, `kf sp-handoff`, `kf loop-handoff`, `--precompact`, `kf pendentes --stop`) goes through one policy, `kf_orq::handoff_policy`. One `Label: value` per line, at most 2000 characters (blank lines and the `## Verify` block do not count). A refusal lists every problem at once, one per line; only the no-progress guard runs afterwards:
 
 | Field | Content | Required |
 |---|---|---|

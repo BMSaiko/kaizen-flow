@@ -7,7 +7,7 @@ use super::launch::{
     clear_command, continuation_prompt, dry_run, launch, pi_check, real_spawn, send,
 };
 use super::now_epoch;
-use super::verify::{alert, has_verify_block, validate_v2, verify, wait_claim};
+use super::verify::{alert, has_verify_block, v2_problems, verify, wait_claim};
 use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, RealIo, Res, Timing};
 use crate::loop_state;
 use crate::root;
@@ -141,9 +141,11 @@ fn execute(a: Args) -> Res<()> {
             .as_deref()
             .ok_or_else(|| HandoffError("--write exige --file".into()))?;
         let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
-        if has_verify_block(&body) {
-            validate_v2(&body)?;
-        }
+        let extra = if has_verify_block(&body) {
+            v2_problems(&body)
+        } else {
+            Vec::new()
+        };
         let epoch = crate::time::agora();
         let loops = loop_state::handoff_block(None, epoch, None);
         let dir = a.dir.map(PathBuf::from).unwrap_or_else(default_dir);
@@ -155,7 +157,8 @@ fn execute(a: Args) -> Res<()> {
             epoch,
             pane: pane::current_pane(&env),
         };
-        let (path, halted) = write_guarded(&dir, &body, &a.slug, &loops, now_epoch(), &guard)?;
+        let (path, halted) =
+            write_guarded(&dir, &body, &a.slug, &loops, now_epoch(), &guard, extra)?;
         println!("{}", path.display());
         if halted {
             eprintln!("aviso: {}", policy::halt_message());
@@ -409,6 +412,35 @@ mod tests {
         .unwrap();
         let e = execute(a).unwrap_err();
         assert!(e.0.contains("SP"));
+    }
+
+    #[test]
+    fn cli_write_reports_v2_and_body_problems_together_and_writes_nothing() {
+        let d = dir("cliwrite-all");
+        let file = d.join("body.md");
+        let broken = BODY_V2
+            .replace("**SP**: kaizenflow-x\n", "")
+            .replace("**Fase**", "**Passo**");
+        let body = format!("Ler: nao-existe.rs\nFactos: {}\n{broken}", "a".repeat(2000));
+        std::fs::write(&file, body).unwrap();
+        let a = parse(&[
+            "--write".into(),
+            "--file".into(),
+            file.display().to_string(),
+            "--dir".into(),
+            d.join("handoffs").display().to_string(),
+        ])
+        .unwrap();
+        let e = execute(a).unwrap_err().0;
+        for part in [
+            "obrigatório SP",
+            "obrigatório Fase",
+            "caracteres",
+            "nao-existe.rs",
+        ] {
+            assert!(e.contains(part), "{part}: {e}");
+        }
+        assert!(!d.join("handoffs").exists());
     }
 
     #[test]
