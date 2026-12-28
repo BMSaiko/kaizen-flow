@@ -15,7 +15,6 @@ kf-sp = { path = "../kf-sp" }
 kf-wt = { path = "../kf-wt" }
 kf-modelos = { path = "../kf-modelos" }
 kf-config = { path = "../kf-config" }
-kf-quality = { path = "../kf-quality" }
 kf-core = { path = "../kf-core" }
 kf-guard = { path = "../kf-guard" }
 kf-engine = { path = "../kf-engine" }

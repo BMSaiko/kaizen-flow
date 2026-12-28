@@ -4,7 +4,7 @@ Programa: migração para o binário `kf` (Rust), por fronteira de processo (nun
 
 ## Features novas
 
-**Regra: todo o código novo do kf é Rust.** Qualquer `.py` em `core/scripts` falha na guarda `kf-quality::rust_migracao` (política zero `.py`, `cargo test -p kf-quality`).
+**Regra: todo o código novo do kf é Rust.** Qualquer `.py` em `core/scripts` falha na guarda `kf-quality::rust_migration` (política zero `.py`, `cargo test -p kf-quality`).
 
 1. **Folha pura** (0 `subprocess`, 0 terminal/WezTerm, só entrada → saída): escrever em Rust (`rust/`).
 2. **Orquestração** (subprocess, painéis, terminal): crate `kf-orq`; contrato escrito em `docs/contratos-orquestracao.md`: argv, stdout (JSON onde existir), rc e ficheiros tocados.

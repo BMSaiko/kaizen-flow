@@ -804,7 +804,6 @@ dependencies = [
  "kf-modelos",
  "kf-orq",
  "kf-painel",
- "kf-quality",
  "kf-sp",
  "kf-test",
  "kf-wt",
