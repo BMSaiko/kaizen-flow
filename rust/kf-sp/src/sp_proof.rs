@@ -62,6 +62,40 @@ pub fn destino(root: &str, nome: &str, project: &str) -> Result<String, String> 
     )))
 }
 
+pub fn verify_path(sp_path: &Path) -> Option<std::path::PathBuf> {
+    let slug = sp_path.file_stem()?.to_string_lossy();
+    let project = sp_path.parent()?.parent()?;
+    Some(project.join("proofs").join(format!("{slug}-verify.md")))
+}
+
+fn central_verify(nome: &str, project: Option<&str>) -> Option<String> {
+    let slug = nome
+        .strip_suffix(".md")
+        .unwrap_or(nome)
+        .strip_suffix("-verify")?;
+    let sps = crate::sp_resolve::central_sps();
+    let found = crate::sp_find::find(&sps, slug, project.unwrap_or(""));
+    match found.as_slice() {
+        [sp] if sp.slug == slug => verify_path(&sp.path).map(|p| p.to_string_lossy().into_owned()),
+        _ => None,
+    }
+}
+
+fn copy_to(src: &str, dst: String, forcar: bool) -> Result<String, String> {
+    if !Path::new(src).is_file() {
+        return Err(format!("origem não existe: {src}"));
+    }
+    let d = Path::new(&dst);
+    if d.exists() && !forcar {
+        return Err(format!("já existe: {dst} (usar --forcar)"));
+    }
+    if let Some(p) = d.parent() {
+        std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+    }
+    std::fs::copy(src, d).map_err(|e| e.to_string())?;
+    Ok(dst)
+}
+
 /// Copia `origem` para o destino; devolve o caminho gravado ou o texto do erro.
 pub fn gravar(
     root: &str,
@@ -74,16 +108,7 @@ pub fn gravar(
     if !Path::new(&src).is_file() {
         return Err(format!("origem não existe: {src}"));
     }
-    let dst = destino(root, nome, project)?;
-    let d = Path::new(&dst);
-    if d.exists() && !forcar {
-        return Err(format!("já existe: {dst} (usar --forcar)"));
-    }
-    if let Some(p) = d.parent() {
-        std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
-    }
-    std::fs::copy(&src, d).map_err(|e| e.to_string())?;
-    Ok(dst)
+    copy_to(&src, destino(root, nome, project)?, forcar)
 }
 
 /// `kf sp-prova <nome> --arquivo <origem> ...` → `(stdout, stderr, rc)`.
@@ -124,13 +149,23 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         str::to_string,
     );
     let nome = a.posicionais.first().map_or("", String::as_str);
-    match gravar(
-        &root,
-        nome,
-        a.get("arquivo").unwrap_or(""),
-        a.get("project").unwrap_or("kaizen-flow"),
-        a.flag("forcar"),
-    ) {
+    let origem = a.get("arquivo").unwrap_or("");
+    let central = a
+        .get("root")
+        .is_none()
+        .then(|| central_verify(nome, a.get("project")))
+        .flatten();
+    let written = match central {
+        Some(dst) => copy_to(&normalizar(origem), dst, a.flag("forcar")),
+        None => gravar(
+            &root,
+            nome,
+            origem,
+            a.get("project").unwrap_or("kaizen-flow"),
+            a.flag("forcar"),
+        ),
+    };
+    match written {
         Ok(dst) => (format!("{dst}\n"), String::new(), 0),
         Err(e) => (String::new(), format!("ERRO: {e}\n"), 1),
     }

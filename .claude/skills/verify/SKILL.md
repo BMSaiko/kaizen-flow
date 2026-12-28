@@ -29,7 +29,7 @@ Os testes e a revisão do diff não provam que o produto funciona quando é usad
 
 - Uma `FALHA` causada pela alteração bloqueia o ship: corrigir na origem, acrescentar o teste que a apanha e repetir a linha.
 - Uma falha que já existia antes não bloqueia: registar à parte e propor ao user.
-- Com SP: guardar a tabela num ficheiro e registá-la com `kf sp-prova <nome> --arquivo <ficheiro>`.
+- Com SP: guardar a tabela e o julgamento do dogfood (com a palavra «Dogfood») num ficheiro e registá-lo com `kf sp-prova <slug>-verify --arquivo <ficheiro>`; o `kf sp-fechar` exige-o.
 - Arrancar e parar só os processos que a própria verificação criou; apagar os temporários no fim.
 
 ## Dogfood: usar a sério
