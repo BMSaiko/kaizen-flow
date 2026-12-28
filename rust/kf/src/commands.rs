@@ -86,6 +86,7 @@ pub const COMMANDS: &[&str] = &[
     "painel",
     "pr-corpo",
     "pr-fechar",
+    "ship",
     "hooks",
     "release",
     "self-update",

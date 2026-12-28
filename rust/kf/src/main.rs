@@ -2,6 +2,7 @@ use kf_sp::phase_proof::{self, Origin};
 use std::path::Path;
 use std::process::ExitCode;
 
+mod automation;
 mod commands;
 mod context_estimate;
 mod help;
@@ -256,7 +257,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("bottlenecks") => {
-            let (out, err, rc) = kf_bottlenecks::run(&args[1..]);
+            let (out, err, rc) = automation::bottlenecks(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -419,7 +420,7 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some("sp-reflect") => {
-            let (out, err, rc) = kf_orq::sp_reflect::run(&args[1..]);
+            let (out, err, rc) = automation::sp_reflect(&args[1..]);
             print!("{out}");
             eprint!("{err}");
             ExitCode::from(rc as u8)
@@ -649,21 +650,8 @@ fn main() -> ExitCode {
             eprint!("{err}");
             ExitCode::from(rc as u8)
         }
-        Some("pr-fechar") => {
-            let (out, err, rc) = kf_orq::pr_close::run(&args[1..]);
-            let sp = flag_value(&args, "--sp");
-            let pr = closed_pr(&args[1..]).filter(|_| rc == 0);
-            if let (Some(sp), Some(pr)) = (sp, pr) {
-                kf_vault::cmd::sp_loop::note_merged_default(sp, pr_number(pr));
-            }
-            print!("{out}");
-            eprint!("{err}");
-            if let Some(pr) = pr {
-                let repo = flag_value(&args, "--repo").unwrap_or(".");
-                eprint!("{}", merge_note(repo, sp, pr));
-            }
-            ExitCode::from(rc as u8)
-        }
+        Some("pr-fechar") => pr_close_command(&args),
+        Some("ship") => ship_command(&args),
         Some("hooks") => {
             let (out, err, rc) = kf_orq::hooks::run(&args[1..]);
             print!("{out}");
@@ -735,6 +723,55 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn pr_close_command(args: &[String]) -> ExitCode {
+    let (out, err, rc) = kf_orq::pr_close::run(&args[1..]);
+    let sp = flag_value(args, "--sp");
+    let pr = closed_pr(&args[1..]).filter(|_| rc == 0);
+    if let (Some(sp), Some(pr)) = (sp, pr) {
+        kf_vault::cmd::sp_loop::note_merged_default(sp, pr_number(pr));
+    }
+    print!("{out}");
+    eprint!("{err}");
+    if let Some(pr) = pr {
+        let repo = flag_value(args, "--repo").unwrap_or(".");
+        eprint!("{}", merge_note(repo, sp, pr));
+    }
+    ExitCode::from(rc as u8)
+}
+
+pub(crate) const REFLECT_USAGE: &str = "usage: kf sp-reflect --sp SLUG --fase FASE --causa CAUSA [--patch FILE] [--repo DIR] [--backlog GAP]\n\n--patch applies the diff and records one line in ## Reflect; --backlog GAP also creates or appends the improvement-backlog SP.\n";
+
+pub(crate) const SHIP_USAGE: &str = "usage: kf ship <pr> [--repo DIR] [--sp SLUG]\n\nWatches CI with kf ci-watch and, only when it ends green, runs kf pr-fechar.\n";
+
+fn ship_command(args: &[String]) -> ExitCode {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        print!("{SHIP_USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    let Some(pr) = closed_pr(&args[1..]) else {
+        eprint!("{SHIP_USAGE}");
+        return ExitCode::from(2);
+    };
+    let repo = flag_value(args, "--repo").unwrap_or(".");
+    if let Err(e) = std::env::set_current_dir(repo) {
+        eprintln!("kf ship: {repo}: {e}");
+        return ExitCode::from(2);
+    }
+    let watch = [pr.to_string()];
+    let (out, err, rc) = kf_orq::ci_watch::run(&watch);
+    print!("{out}");
+    eprint!("{err}");
+    if rc != 0 {
+        return ExitCode::from(rc as u8);
+    }
+    let mut close = vec!["pr-fechar".to_string(), pr.to_string()];
+    close.extend(["--repo".to_string(), ".".to_string()]);
+    if let Some(sp) = flag_value(args, "--sp") {
+        close.extend(["--sp".to_string(), sp.to_string()]);
+    }
+    pr_close_command(&close)
 }
 
 fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
