@@ -650,6 +650,7 @@ pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
         }
     }
     candidates.push(base.clone());
+    candidates.push(slug.to_string());
     if slug_dated(slug) {
         if let Ok(undated) = name_of(&slug_in_date(slug)) {
             candidates.push(undated);
@@ -2055,5 +2056,35 @@ mod needs_tests {
             .into_owned();
         assert_eq!(needs(std::slice::from_ref(&main_path)), vec![main_path]);
         assert!(needs(&[worktree_path]).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod full_slug_tests {
+    use super::*;
+
+    #[test]
+    fn clean_finds_a_worktree_named_with_the_full_slug() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]).unwrap();
+        git(&repo, &["config", "user.name", "t"]).unwrap();
+        git(&repo, &["config", "user.email", "t"]).unwrap();
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]).unwrap();
+        let slug = "kaizen-flow-close-requires-verify-2026-12-28";
+        let wt = tmp.path().join("wt");
+        let branch = format!("agent/{slug}");
+        git(
+            &repo,
+            &["worktree", "add", "-q", wt.to_str().unwrap(), "-b", &branch],
+        )
+        .unwrap();
+        let other = "kaizen-flow-close-requires-other-2026-12-28";
+        assert_eq!(worktree_for_slug(&repo, other).unwrap(), None);
+        assert!(clean(&repo, other).unwrap().contains("já não existe"));
+        assert!(wt.exists());
+        assert!(clean(&repo, slug).unwrap().contains("removida"));
+        assert!(!wt.exists());
     }
 }
