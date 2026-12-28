@@ -2,7 +2,7 @@
 
 Ordem fixa: **gates → verify → dogfood → auditar → review**. Cada passo só corre se o anterior estiver verde; `skip verify|dogfood|auditar|review` salta só esse passo, nunca os gates.
 
-A skill `verify` corre quando o diff muda comportamento: constrói, usa e tenta partir o produto. Uma falha causada pela alteração bloqueia o ship. A skill `dogfood` corre a seguir, quando há algo que um agente ou humano usa.
+A skill `verify` corre quando o diff muda comportamento: constrói, usa e tenta partir o produto. Uma falha causada pela alteração bloqueia o ship. O dogfood (skill `verify`) corre a seguir, quando há algo que um agente ou humano usa.
 
 ## Gates por tipo de repo
 

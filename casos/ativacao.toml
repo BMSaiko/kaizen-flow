@@ -27,11 +27,6 @@ yes = ["dá-me ideias para reduzir o tempo de arranque", "brainstorm: nomes e ab
 no = ["faz um SWOT de usar SQLite", "entrevista-me para afinar o plano"]
 
 [[skill]]
-name = "swot"
-yes = ["faz um SWOT de usar SQLite numa app pequena", "go ou no-go para migrar para Tauri?", "onde estão os pontos de alavanca deste processo de deploy?"]
-no = ["dá-me ideias para um nome", "grill me sobre este design"]
-
-[[skill]]
 name = "grill-me"
 yes = ["grill me sobre este design", "afina o plano comigo, faz-me perguntas", "entrevista-me até haver entendimento partilhado"]
 no = ["faz um SWOT", "dá-me ideias para o logo"]

@@ -22,7 +22,7 @@ The user can `/stop` after any step and resume with another `/michi …`.
 The following skills complement the michi flow and can be invoked at
 specific phases:
 
-- **`swot`** — In `entender`, to map the current
+- **`brainstorm` §SWOT** — In `entender`, to map the current
 situation when the project involves a system, process, or capability
 that needs improvement.
 

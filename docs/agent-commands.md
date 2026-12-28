@@ -11,7 +11,7 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 | `/handoff [slug]` | optional short name | Like `/sp-handoff`, for a free conversation with no story: writes an ephemeral handoff (`kf handoff --write`), and (if you say yes) clears the context; the new session runs `kf handoff --consume`, which prints and deletes it. |
 | `/auditar [rapido|normal|total]` | optional mode | Read-only audit that detects the context (vault, code, story/PR, UI) and reports what is wrong (`kf auditar`); `--criar-sps` turns findings into fix stories; `kf auditar ciclo` loops fix and re-audit until approved. |
 | `/verify` | none | Builds the project, uses the change as a user would and tries to break it in an isolated folder; reports what ran and what happened |
-| `/dogfood` | none | Does a real task with what was built, as its user would, and fixes what is hard to use |
+| `/verify dogfood` | none | Does a real task with what was built, as its user would, and fixes what is hard to use |
 | `/kf-ship` | | Ships the current branch: test-contract guard (`kf ship-testes-guard`), review loop, PR, CI watch and merge only when green and the project method allows it (`kf pr-fechar`). |
 | `/sp-loop` | | Runs several stories in sequence until all are Done (`kf sp-loop`); also the target of the session a loop handoff opens. |
 | `/loop-handoff` | | Moves a running loop to a fresh session (`kf loop-handoff`); called by loop skills only. |
@@ -26,7 +26,7 @@ Typed inside Claude Code / Codex, not in the shell. These are skills and prompt 
 | `/bottlenecks` | `[--periodo semana\|mes]` | Bottleneck report from session transcripts and one story per bottleneck above the threshold. |
 | `/cook` | `[task]` | Maximum completeness and correctness mode, on request. |
 | `kf ask-guard`, `kf context-guard`, `kf sp-validate` | direct arguments | Guard commands the agent calls directly: `kf ask-guard (--message TEXT \| --transcript PATH) [--json]`, `kf context-guard [--transcript PATH | --tokens N | --stdin-json | --estimar] [--json]`, `kf sp-validate FILE... [--json]`; `--json` prints `{ok, reason, next}`; rc 0 ok, 1 block for ask-guard and sp-validate, while context-guard always exits 0 and the `ok` field carries the state. The stdin event mode remains as a deprecated alias. |
-| `/grill-me`, `/dr`, `/dp`, `/da`, `/brainstorm`, `/swot` | topic | The building blocks michi chains; usable alone. |
+| `/grill-me`, `/dr`, `/dp`, `/da`, `/brainstorm` | topic | The building blocks michi chains; usable alone. |
 
 ## The michi cycle
 
@@ -37,7 +37,7 @@ Five phases. Only doing, verifying and shipping are required (`kf fase-check`); 
 | `entender` | no | `/dr`, `/grill-me` | what, why and risks are agreed (an 8-section story already has this) |
 | `plano` | no | `/dp` | a plan with TDD-shaped steps and its cuts |
 | `fazer` | yes | `/da` | the tests of each step pass, with proof saved in `proofs/` |
-| `verificar` | yes | `kf sp-gates`, `/verify`, `/dogfood`, `/auditar` | gates exit 0 and no failure caused by the change |
+| `verificar` | yes | `kf sp-gates`, `/verify`, `/auditar` | gates exit 0 and no failure caused by the change |
 | `ship` | yes | docs, `/kf-ship`, `kf sp-report`, `/reflect`, `/commit` | docs updated or `Docs: skip — <reason>`, CI green, `kf sp-fechar` |
 
 A Super Prompt given as input usually skips `entender`. Say "skip <phase>" or "go to DA" to jump. If you say the work is wrong or broken, michi restarts at an earlier phase (default: `entender`).
