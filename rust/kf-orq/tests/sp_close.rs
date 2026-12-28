@@ -76,8 +76,7 @@ fn missing_phases_block_close() {
     let d = tmp("fases");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     for f in [
-        "dr", "grill", "dp", "da", "gates", "auditar", "review", "pr", "report", "reflect",
-        "commit",
+        "dr", "grill", "dp", "da", "gates", "auditar", "pr", "report", "reflect", "commit",
     ] {
         if f != "gates" {
             kf_sp::sp_journal::skip(&d, "a", f, f, "teste").unwrap();
@@ -685,7 +684,7 @@ fn close_ok_sem_fase_commit_registada() {
     let d = tmp("sem-commit");
     make_sp(&d, "Doing", "a", "true", "", PROOF);
     for f in [
-        "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
+        "dr", "grill", "dp", "da", "gates", "auditar", "docs", "pr", "report", "reflect",
     ] {
         kf_sp::sp_journal::begin(&d, "a", f, f, true).unwrap();
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
@@ -979,7 +978,7 @@ fn an_open_closing_step_still_closes_the_sp() {
     for f in ["entender", "plano", "fazer"] {
         kf_sp::sp_journal::finish(&d, "a", f, f).unwrap();
     }
-    for step in ["gates", "review"] {
+    for step in ["gates", "auditar"] {
         kf_sp::sp_journal::finish(&d, "a", "verificar", step).unwrap();
     }
     kf_sp::sp_journal::finish(&d, "a", "ship", "pr").unwrap();

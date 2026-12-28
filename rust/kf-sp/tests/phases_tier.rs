@@ -10,8 +10,7 @@ fn canonical_has_three_phases() {
 fn old_journal_names_satisfy_the_new_phases() {
     let d = tempfile::tempdir().unwrap();
     for old in [
-        "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
-        "commit",
+        "dr", "grill", "dp", "da", "gates", "auditar", "docs", "pr", "report", "reflect", "commit",
     ] {
         skip(d.path(), "s", old, "p", "old journal").unwrap();
     }
@@ -51,7 +50,7 @@ fn an_open_old_step_keeps_the_new_phase_open() {
     }
     begin(d.path(), "s", "gates", "gates", true).unwrap();
     finish(d.path(), "s", "gates", "gates").unwrap();
-    begin(d.path(), "s", "review", "review", true).unwrap();
+    begin(d.path(), "s", "auditar", "auditar", true).unwrap();
     assert!(missing(d.path(), "s").contains(&"fechar".to_string()));
 }
 
@@ -96,8 +95,7 @@ fn the_open_closing_step_does_not_block_the_close() {
     for (phase, step) in [("commit", "fechar"), ("ship", "fechar")] {
         let d = tempfile::tempdir().unwrap();
         for old in [
-            "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report",
-            "reflect",
+            "dr", "grill", "dp", "da", "gates", "auditar", "docs", "pr", "report", "reflect",
         ] {
             finish(d.path(), "s", old, old).unwrap();
         }

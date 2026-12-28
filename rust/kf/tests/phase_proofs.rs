@@ -211,10 +211,6 @@ fn close_passes_with_recorded_proofs_and_fails_without_them() {
         let (rc, out) = fx.done(SLUG, phase, "note in proofs/");
         assert_eq!(rc, 0, "{phase}: {out}");
     }
-    let verdict = fx.dir.path().join("review.json");
-    fs::write(&verdict, "{\"veredicto\":\"APROVADO\"}").unwrap();
-    let (rc, out) = fx.done(SLUG, "review", &verdict.to_string_lossy());
-    assert_eq!(rc, 0, "{out}");
     let (rc, out) = fx.kf(&["gate", "--full"]);
     assert_eq!(rc, 0, "{out}");
     let (rc, out) = fx.kf(&["fase-check", "--slug", SLUG]);
@@ -512,9 +508,7 @@ fn ci_of_a_merged_or_unrelated_pr_is_not_recorded() {
 fn red_gate_revokes_the_earlier_green_one() {
     let fx = Fx::new("test ! -f red");
     let sp = fx.sp(SLUG);
-    let verdict = fx.dir.path().join("review.json");
-    fs::write(&verdict, "{\"veredicto\":\"APROVADO\"}").unwrap();
-    let (rc, out) = fx.done(SLUG, "review", verdict.to_str().unwrap());
+    let (rc, out) = fx.done(SLUG, "da", "note in proofs/");
     assert_eq!(rc, 0, "{out}");
     for args in [
         &["skip", "--fase", "fazer", "--motivo", "t"][..],

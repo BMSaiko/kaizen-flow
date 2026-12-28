@@ -47,16 +47,16 @@ impl Env {
     fn sp(&self, policy: &str, verdict: &str, extra: &str) -> Vec<String> {
         let sp = self.path("sp.md");
         fs::write(&sp, SP.replace("POL", policy) + extra).unwrap();
-        let review = self.path("r.json");
+        let verdict_file = self.path("r.json");
         fs::write(
-            &review,
+            &verdict_file,
             format!("{{\"veredicto\":\"{verdict}\",\"iteracao\":2}}"),
         )
         .unwrap();
         vec![
             sp.to_string_lossy().into_owned(),
-            "--review".into(),
-            review.to_string_lossy().into_owned(),
+            "--veredicto".into(),
+            verdict_file.to_string_lossy().into_owned(),
         ]
     }
 
@@ -95,7 +95,6 @@ fn pr_corpo_characterization() {
         "Fazer a coisa",
         "Usar X",
         "teste 4/4",
-        "Review: APROVADO",
     ] {
         assert!(out.contains(t), "missing {t}");
     }

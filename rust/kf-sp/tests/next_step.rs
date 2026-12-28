@@ -1,5 +1,5 @@
 use kf_sp::next_step::{
-    decide, Audit, Facts, Pr, Remote, Repair, Review, Step, EC_BEHIND, EC_CONFLICT, EC_RED_CI,
+    decide, Audit, Facts, Pr, Remote, Repair, Step, Verdict, EC_BEHIND, EC_CONFLICT, EC_RED_CI,
 };
 
 fn facts(status: &str, missing: &[&str]) -> Facts {
@@ -12,9 +12,9 @@ fn facts(status: &str, missing: &[&str]) -> Facts {
         push_allowed: true,
         pr_allowed: true,
         merge_allowed: true,
-        review: Review {
-            verdict_file: "/w/s.veredicto".into(),
-            ..Review::default()
+        verdict: Verdict {
+            file: "/w/s.veredicto".into(),
+            ..Verdict::default()
         },
         ..Facts::default()
     }
@@ -32,7 +32,6 @@ fn remote(pr: Pr) -> Option<Remote> {
         method: true,
         auto_merge: true,
         audit: None,
-        review_proof: false,
         pr,
         pr_id: "7".into(),
         pr_repo: "o/r".into(),
@@ -69,7 +68,7 @@ fn table() -> Vec<Case> {
     let verify = || facts("Doing", &ALL[2..]);
     let ship = |r: Option<Remote>| {
         let mut f = shipping(r);
-        f.review.verdict = Some("APROVADO".into());
+        f.verdict.result = Some("APROVADO".into());
         f
     };
     vec![
@@ -270,7 +269,7 @@ fn table() -> Vec<Case> {
             "no pull request",
             ship(remote(Pr::Missing { pushed: true })),
             "fechar",
-            "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
+            "kf pr-corpo /sps/s.md --veredicto /w/s.veredicto --repo /w --base main --criar",
             false,
             None,
         ),
@@ -281,7 +280,7 @@ fn table() -> Vec<Case> {
                 ..ship(remote(Pr::Missing { pushed: true }))
             },
             "fechar",
-            "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
+            "kf pr-corpo /sps/s.md --veredicto /w/s.veredicto --repo /w --base main --criar",
             true,
             None,
         ),
@@ -313,7 +312,7 @@ fn table() -> Vec<Case> {
             "waiting for a human review",
             ship(open_pr("aguarda-review")),
             "fechar",
-            "kf pr-fechar 7 --sp s --repo /w",
+            "kf pr-fechar 7 --sp s --repo /w --veredicto /w/s.veredicto",
             true,
             None,
         ),
@@ -321,7 +320,7 @@ fn table() -> Vec<Case> {
             "ci green",
             ship(open_pr("pronto")),
             "fechar",
-            "kf pr-fechar 7 --sp s --repo /w",
+            "kf pr-fechar 7 --sp s --repo /w --veredicto /w/s.veredicto",
             false,
             None,
         ),
@@ -332,7 +331,7 @@ fn table() -> Vec<Case> {
                 ..ship(open_pr("pronto"))
             },
             "fechar",
-            "kf pr-fechar 7 --sp s --repo /w",
+            "kf pr-fechar 7 --sp s --repo /w --veredicto /w/s.veredicto",
             true,
             None,
         ),
@@ -343,7 +342,7 @@ fn table() -> Vec<Case> {
                 ..ship(remote(Pr::Merged))
             },
             "fechar",
-            "kf pr-fechar 7 --sp s --repo /w",
+            "kf pr-fechar 7 --sp s --repo /w --veredicto /w/s.veredicto",
             false,
             None,
         ),
@@ -351,7 +350,7 @@ fn table() -> Vec<Case> {
             "closed without merge",
             ship(remote(Pr::Closed)),
             "fechar",
-            "kf pr-corpo /sps/s.md --review /w/s.veredicto --repo /w --base main --criar",
+            "kf pr-corpo /sps/s.md --veredicto /w/s.veredicto --repo /w --base main --criar",
             true,
             None,
         ),
@@ -451,13 +450,17 @@ fn journal_commands_name_the_worktree_and_paths_with_spaces_are_quoted() {
 }
 
 #[test]
-fn a_small_sp_opens_the_pull_request_without_review() {
+fn a_small_sp_opens_the_pull_request_without_a_verdict() {
     let f = Facts {
         remote: remote(Pr::Missing { pushed: true }),
         gated: true,
         ..facts("Doing", &["fechar"])
     };
-    assert!(decide(&f).cmd.unwrap().contains("--sem-review"));
+    let cmd = decide(&f).cmd.unwrap();
+    assert!(
+        cmd.contains("pr-corpo") && !cmd.contains("--veredicto"),
+        "{cmd}"
+    );
 }
 
 fn changed(mut r: Option<Remote>, change: fn(&mut Remote)) -> Option<Remote> {
@@ -571,11 +574,10 @@ fn a_quality_profile_asks_for_its_proofs_before_publishing() {
     );
     let mut f = shipping(open_pr("pronto"));
     f.remote.as_mut().unwrap().audit = Some(audit(true));
-    f.remote.as_mut().unwrap().review_proof = true;
-    f.review.verdict = Some("APROVADO".into());
+    f.verdict.result = Some("APROVADO".into());
     assert_eq!(
         decide(&f).cmd.as_deref(),
-        Some("kf pr-fechar 7 --sp s --repo /w --auditoria-relatorio /r --review-estado /w/s.veredicto")
+        Some("kf pr-fechar 7 --sp s --repo /w --auditoria-relatorio /r --veredicto /w/s.veredicto")
     );
 }
 
@@ -600,35 +602,33 @@ fn a_repo_without_pull_requests_records_the_commit() {
     assert!(decide(&f).block.is_some());
 }
 
-fn rejected_verdict(remote: Option<Remote>, review_proof: bool) -> Step {
+fn rejected_verdict(remote: Option<Remote>) -> Step {
     let mut f = Facts {
         ..facts("Doing", &["fechar"])
     };
     f.gated = true;
     f.remote = remote;
-    f.remote.as_mut().unwrap().review_proof = review_proof;
-    f.review.verdict = Some("CORRIGIR".into());
+    f.verdict.result = Some("CORRIGIR".into());
     decide(&f)
 }
 
 #[test]
-fn a_missing_verdict_ignores_a_profile_that_demands_one() {
+fn a_missing_verdict_does_not_block() {
     for pr in [remote(Pr::Missing { pushed: true }), open_pr("pronto")] {
         let mut f = Facts {
             ..facts("Doing", &["fechar"])
         };
         f.gated = true;
         f.remote = pr;
-        f.remote.as_mut().unwrap().review_proof = true;
         let s = decide(&f);
         assert!(s.block.is_none(), "{s:?}");
     }
 }
 
 #[test]
-fn review_off_still_blocks_a_rejected_verdict() {
+fn a_rejected_verdict_blocks() {
     for pr in [remote(Pr::Missing { pushed: true }), open_pr("pronto")] {
-        let s = rejected_verdict(pr, false);
+        let s = rejected_verdict(pr);
         assert!(s.block.is_some(), "{s:?}");
     }
 }

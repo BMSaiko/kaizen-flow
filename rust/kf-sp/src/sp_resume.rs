@@ -9,9 +9,8 @@ use std::collections::HashSet;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 
-const OLD_ORDER: [&str; 12] = [
-    "grill", "dr", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
-    "commit",
+const OLD_ORDER: [&str; 11] = [
+    "grill", "dr", "dp", "da", "gates", "auditar", "docs", "pr", "report", "reflect", "commit",
 ];
 
 fn rank(phase: &str) -> Option<(usize, Option<usize>)> {

@@ -1,7 +1,7 @@
 use crate::pr_watch::{classify, fetch};
 use crate::proc;
 use crate::sp_close::{faltas_texto, pr_url, reflect_pendentes};
-use kf_sp::next_step::{decide, Audit, Facts, Pr, Remote, Review, Step};
+use kf_sp::next_step::{decide, Audit, Facts, Pr, Remote, Step, Verdict};
 use kf_sp::phases::{front_field, journals_for, progress, REQUIRED};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{eligibility, Sp};
@@ -99,16 +99,16 @@ fn modified(path: &Path) -> Option<std::time::SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-fn review_of(root: &Path, slug: &str) -> Review {
+fn verdict_of(root: &Path, slug: &str) -> Verdict {
     let dir = kf_disco::state_dir(root);
-    let verdict_file = dir.join(format!("{slug}.veredicto"));
-    let verdict = std::fs::read_to_string(&verdict_file)
+    let file = dir.join(format!("{slug}.veredicto"));
+    let verdict = std::fs::read_to_string(&file)
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
         .and_then(|v| v["veredicto"].as_str().map(String::from));
-    Review {
-        verdict_file: verdict_file.to_string_lossy().into_owned(),
-        verdict,
+    Verdict {
+        file: file.to_string_lossy().into_owned(),
+        result: verdict,
     }
 }
 
@@ -262,7 +262,6 @@ fn remote_of(
         method: method["metodo"] == "worktree-pr",
         auto_merge: method["pr_merge"] == "auto-se-verde",
         audit: proof("auditar").then(|| audit_of(dir, report)),
-        review_proof: proof("review"),
         dir: place,
         pr,
         pr_id,
@@ -365,7 +364,7 @@ fn facts_of(sps: &[Sp], sp: &Sp, cwd: &Path) -> Result<Facts, String> {
             branch.as_deref(),
         );
     }
-    f.review = review_of(&root, &sp.slug);
+    f.verdict = verdict_of(&root, &sp.slug);
     if phase.is_none() {
         f.gaps = gaps_of(sp, &text);
     }
