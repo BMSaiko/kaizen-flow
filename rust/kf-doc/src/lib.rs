@@ -1,7 +1,6 @@
 //! Listar e mover DRs/DPs entre TODO/Doing/Done (`kf doc-list`, `kf doc-move`).
 //! Sem `--root`, a raiz vem de `kf_wt::root::repo_root` (`KF_ROOT`, git toplevel, marcador do repo).
 
-pub mod skill_cut;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};

@@ -188,14 +188,6 @@
   ]
  },
  {
-  "name": "skill-cut-usage",
-  "args": [
-   "skill-cut",
-   "--title",
-   "x"
-  ]
- },
- {
   "name": "loop-state-usage",
   "args": [
    "loop-state"

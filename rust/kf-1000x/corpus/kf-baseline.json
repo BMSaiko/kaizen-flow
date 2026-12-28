@@ -150,12 +150,6 @@
     "stderr": "kf doc: uso: doc-list <dr|dp> [--all] [--root R]\n"
   },
   {
-    "name": "skill-cut-usage",
-    "rc": 2,
-    "stdout": "",
-    "stderr": "kf skill-cut: uso: skill-cut SKILL \"## Secção\" REF --title TXT [--numbered]\n"
-  },
-  {
     "name": "loop-state-usage",
     "rc": 2,
     "stdout": "",

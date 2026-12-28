@@ -8,7 +8,6 @@
     "maxPanesPorTab": 2,
     "workspacePorProjeto": true
   },
-  "cobertura_diff": 85,
   "qualidade": null,
   "protected_files": [
     "MEMORY.md",

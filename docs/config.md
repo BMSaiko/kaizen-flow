@@ -23,7 +23,7 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | `prices` | bundled prices file (`rust/kf-usage/prices.json`) | cost calculation |
 | `test.cmd` | detected by `init` | command that runs the target project's tests (see below) |
 | `painelBackend` | `auto` | `sp-handoff --spawn`: where the new session runs (see below) |
-| `qualidade` | `{"coberturaDiff": 85}` | `kf sp-cobertura-diff`: minimum % coverage of the lines a diff adds (0-100; invalid falls back to 85). Also the quality profile (see below) |
+| `qualidade` | `{}` | The quality profile (see below) |
 | `verify` | detected from the repo | `{"build", "run", "cwd"}`: how the `verify` skill builds and starts the project; every field is optional |
 | `protectedFiles` | `["MEMORY.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursor/rules/kaizen-flow.mdc"]` | Context files the agent must not change unasked: `kf guard` (PreToolUse hook and `diff` gate) blocks edits unless `KAIZEN_ALLOW_PROTECTED=<reason>` is set (logged). An empty list turns the guard off |
 | `migrationBackup` | none | `{"path", "command", "maxAgeHours": 24, "commands": []}`: `kf guard` blocks migrations (`prisma migrate`, `supabase db push`, `sqlx migrate run`, `diesel migration run`, `psql -f` with `ALTER`/`DROP`, plus `commands`) unless `path` (a file, or a folder judged by its newest entry) changed within `maxAgeHours`. Without the key every migration is blocked. `--dry-run` and `supabase db push --local` pass |
@@ -127,7 +127,7 @@ Invalid values (non-integer or below 1, non-boolean) fall back to the defaults.
 
 The handoff (`handoff --spawn`) shares one herdr layer, the Rust crate `kf-orq` (`kf_orq::herdr`): new pane, `claude` as agent, prompt by `herdr agent prompt` (no screen scraping). The Python original `core/scripts/herdr_ops.py` was removed (#356) and the duplicate Rust copy `rust/kf-vault/src/herdr_ops.rs` in SP `kaizenflow-remover-deadcode-2026-12-15` (item I1).
 
-Herdr engine coverage lives in the Rust tests (`rust/kf-orq/tests/herdr_spike.rs`, `rust/kf-orq/tests/pane_backend.rs`); the old Python end-to-end script `herdr-e2e-multiprojeto.py` no longer exists.
+Herdr engine coverage lives in the Rust tests (`rust/kf-orq/tests/pane_backend.rs`); the old Python end-to-end script `herdr-e2e-multiprojeto.py` no longer exists.
 
 ## Quality profile (`qualidade`)
 
@@ -137,7 +137,7 @@ Herdr engine coverage lives in the Rust tests (`rust/kf-orq/tests/herdr_spike.rs
                "fases": ["auditar", "review"]}}
 ```
 
-A profile exists when `bloqueantes` or `consultivos` is a list; without it nothing changes (repos with only `coberturaDiff` keep the old behaviour). `kf sp-gates --perfil <repo>` prints a block with sensible defaults for the repo type.
+A profile exists when `bloqueantes` or `consultivos` is a list; without it nothing changes. `kf sp-gates --perfil <repo>` prints a block with sensible defaults for the repo type.
 
 - `kf sp-gates <SP> --repo R` adds the profile gates to the SP's own `gates:`, without duplicates. Blocking ones stop at the first red (rc 1); advisory ones run last, are reported as `consultivo verde|aviso` and never block.
 - `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --review-estado F`: with a profile it re-runs the blocking gates before merging; a red gate, an audit report that is not `sem achados` (per `fases`; remove one only here, in the committed config) or an existing `kf auditar ciclo` verdict that is not `APROVADO` means rc 11, no merge, and the SP is set to `bloqueado` with the reason.
