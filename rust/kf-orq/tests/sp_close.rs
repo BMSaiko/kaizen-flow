@@ -1110,3 +1110,102 @@ fn check_validates_the_proof_package_without_writing_it() {
     assert!(joined(&lines).contains("PACOTE: SP com ui: sim"));
     assert!(!d.join("central/demo/proofs").exists());
 }
+
+const TABLE: &str =
+    "# verify\n\n| Action | Expected | Result |\n|---|---|---|\n| run it | works | OK |\n\nDogfood: usable.\n";
+
+fn behaviour_repo(name: &str, changed: &str, head: &str, gate: &str) -> PathBuf {
+    let d = tmp(name);
+    git(&d, &["init", "-q", "-b", "main"]);
+    std::fs::write(
+        d.join(".gitignore"),
+        "central/\nknowledge/\n.kaizen/\n.gitignore\n",
+    )
+    .unwrap();
+    std::fs::write(d.join(changed), "x\n").unwrap();
+    make_sp(
+        &d,
+        "Doing",
+        "a",
+        gate,
+        &format!("date: 2026-12-28\n{head}"),
+        &format!("{PROOF}\n## Decisões\n\n- one\n\n## Cortes\n\n- nenhum: teste\n"),
+    );
+    d
+}
+
+fn record_table(d: &Path, text: &str) {
+    let src = d.join("central/table.md");
+    std::fs::write(&src, text).unwrap();
+    let args: Vec<String> = ["a-verify", "--arquivo", &src.to_string_lossy(), "--forcar"]
+        .iter()
+        .map(|a| a.to_string())
+        .collect();
+    let (out, err, rc) = kf_sp::sp_proof::run(&args);
+    assert_eq!(rc, 0, "{err}");
+    assert!(out.contains("central/demo/proofs/a-verify.md"), "{out}");
+}
+
+fn close_of(d: &Path) -> (i32, String) {
+    let (rc, lines) = close(d, "a", &opts(d, None)).unwrap();
+    (rc, joined(&lines))
+}
+
+#[test]
+fn behaviour_change_without_verify_table_is_blocked() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = behaviour_repo("no-table", "a.rs", "sem_e2e: library only\n", "true");
+    let (rc, out) = close_of(&d);
+    assert_eq!(rc, 1, "{out}");
+    assert!(out.contains("kf sp-prova a-verify --arquivo"), "{out}");
+    record_table(&d, "no table here, dogfood\n");
+    assert_eq!(close_of(&d).0, 1);
+    let (rc, lines) = readiness(&d, "a", &opts(&d, None)).unwrap();
+    assert_eq!(rc, 1);
+    assert!(joined(&lines).contains("a-verify"));
+}
+
+#[test]
+fn behaviour_change_with_verify_table_and_reason_closes() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = behaviour_repo("table", "a.rs", "sem_e2e: library only\n", "true");
+    record_table(&d, TABLE);
+    let (rc, out) = close_of(&d);
+    assert_eq!(rc, 0, "{out}");
+}
+
+#[test]
+fn behaviour_change_without_e2e_gate_or_reason_is_blocked() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = behaviour_repo("no-e2e", "a.rs", "sem_e2e:\n", "true");
+    record_table(&d, TABLE);
+    let (rc, out) = close_of(&d);
+    assert_eq!(rc, 1, "{out}");
+    assert!(out.contains("sem_e2e"), "{out}");
+}
+
+#[test]
+fn e2e_gate_satisfies_the_rule() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    for (name, gate) in [
+        ("e2e-flag", "true\n    e2e: true"),
+        ("e2e-name", "true e2e"),
+    ] {
+        let d = behaviour_repo(name, "a.rs", "", gate);
+        record_table(&d, TABLE);
+        let (rc, out) = close_of(&d);
+        assert_eq!(rc, 0, "{out}");
+    }
+}
+
+#[test]
+fn docs_only_closes_and_skill_text_does_not_count_as_docs() {
+    let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    let d = behaviour_repo("docs-only", "README.md", "", "true");
+    let (rc, out) = close_of(&d);
+    assert_eq!(rc, 0, "{out}");
+    let d = behaviour_repo("skill-text", "README.md", "", "true");
+    std::fs::create_dir_all(d.join("skills/x")).unwrap();
+    std::fs::write(d.join("skills/x/SKILL.md"), "x\n").unwrap();
+    assert_eq!(close_of(&d).0, 1);
+}

@@ -3,6 +3,7 @@
 
 pub mod ci_proof;
 pub mod ci_watch;
+pub mod close_proof;
 pub mod handoff_policy;
 pub mod herdr;
 pub mod herdr_cli;

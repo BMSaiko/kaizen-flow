@@ -829,7 +829,7 @@ pub fn auto_evidence(
 
 pub fn gh_pr_json(url: &str) -> Result<String, String> {
     let out = Command::new("gh")
-        .args(["pr", "view", url, "--json", "state,mergedAt"])
+        .args(["pr", "view", url, "--json", "state,mergedAt,files"])
         .output()
         .map_err(|e| format!("gh indisponível: {e}"))?;
     if !out.status.success() {
@@ -966,6 +966,14 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
     if let Some(b) = ship_blocker(&read_sp(&sp.path)?, &sp.project, gh_pr_json) {
         return Ok((1, vec![b, format!("{slug}: SP continua em Doing")]));
     }
+    if o.waiver.is_none() {
+        let text = read_sp(&sp.path)?;
+        let mut lines = crate::close_proof::blockers(&o.commit_dir, &sp, &text, gh_pr_json);
+        if !lines.is_empty() {
+            lines.push(format!("{slug}: SP continua em Doing, nada foi executado"));
+            return Ok((1, lines));
+        }
+    }
     let mut lines = match verify(&sp, &slug, o.tests, o.waiver.as_deref(), &o.commit_dir) {
         Ok(l) => l,
         Err((rc, l)) => return Ok((rc, l)),
@@ -1087,6 +1095,14 @@ pub fn readiness(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>)
         blockers.extend(kf_guard::mutate::weak_marker(&slug));
     }
     blockers.extend(ship_blocker(&text, &sp.project, gh_pr_json));
+    if o.waiver.is_none() {
+        blockers.extend(crate::close_proof::blockers(
+            &o.commit_dir,
+            &sp,
+            &text,
+            gh_pr_json,
+        ));
+    }
     let GateRun {
         mut lines,
         results,

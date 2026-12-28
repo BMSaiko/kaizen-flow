@@ -15,6 +15,9 @@
 - **Veredicto:** um veredicto `kf auditar ciclo` não APROVADO bloqueia o PR. `kf sp-escalao` só propõe partir SPs grandes.
 - **Journal:** `kf sp-journal passo <fase>/<passo>` abre o passo e fecha o anterior; `fim` fecha. Saltar só fase obrigatória: `kf sp-journal skip --slug S --fase F --motivo M`; a opcional (`preparar`) não se abre nem se salta. Os nomes antigos (`entender`, `plano`, `verificar`, `ship`, `dr`, `da`, `gates`…) continuam válidos. `fechar` exige as duas provas: gate e entrega. `gate --full`, `auditar`, `ci-watch` e `pr-fechar` registam a própria fase no SP em Doing; `preparar`, `fazer`, `docs`, `report` e `reflect` com `kf sp-journal done --fase F --evidencia E`.
 - **Fecho:** `kf sp-fechar <slug> [--next]` exige só as fases obrigatórias (`kf fase-check --slug S` mostra as que faltam). `--sem-fases "motivo"` é só do BMS e conta em `kf sp-metricas --excecoes`.
+- **Alteração de comportamento** (SPs com `date` ≥ 2026-12-28, exceto `kind: program`): `sp-fechar` e `--check` exigem as duas provas abaixo. Só docs = todos os ficheiros alterados são `.md`, `.txt` ou imagens; `skills/`, `SKILL.md`, `AGENTS.md` e `CLAUDE.md` contam como comportamento. Os ficheiros vêm do PR em `## Report`; sem PR, do `git status` e do diff do ramo; lista vazia ou ilegível conta como comportamento. `--sem-prova "motivo"` dispensa.
+  - tabela de `/verify` com dogfood: `kf sp-prova <slug>-verify --arquivo <tabela.md>` (fica em `<projeto>/proofs/`, ao lado do SP central);
+  - teste e2e nos `gates:` (`e2e: true` no gate, ou comando com `e2e`, `playwright` ou `cypress`), ou `sem_e2e: <motivo>` no frontmatter.
 - **Opcionais, nunca bloqueiam:** checkpoint e reflect por fase. Há um só reflect, no fecho.
 - `dr`, `dp` e `da` carregam-se com a ferramenta `Skill`. Com `spike: incerto`: `michi-spike.md`.
 
