@@ -31,8 +31,8 @@ O estado do painel não depende dos hooks: `kf painel estado <estado> [--motivo 
 - **entender:** `/dr <projeto> <área tocada>` primeiro (caminhos reais, restrições, prior art; síntese de 1 ecrã), depois `/grill-me` até alinhar o quê, porquê e forma. Pergunta já respondida pelas docs do repo salta-se e cita a doc. SP de 8 secções: as secções 2-5 são contrato, não voltar a perguntar.
 - **plano:** `/dp <objetivo + achados>`: 3-7 passos TDD (seams, teste que falha, código mínimo), riscos, fora de âmbito, `## Cortes`. Antes do sign-off: tabela `passo | existe hoje | muda depois | redundant?` (redundant=yes sai) e pattern-fit (`michi-patterns.md`). Refactor vive na review.
 - **fazer:** `/da`: passo a passo, bloqueios cedo; sem «done» sem evidência (RC, output).
-- **verificar:** `kf sp-gates <SP>`; vermelho = corrigir a causa e repetir, sem `|| true`. Com mudança de comportamento, `/verify` (inclui o dogfood). `/auditar` antes do ship. Detalhe: `michi-gates.md`.
-- **ship:** docs (`michi-docs.md`), `## Prova de done` como cliente final, PR e CI (`/kf-ship`), `kf sp-report <slug> --gates` (dificuldades reais, sem as higienizar; em `modo: manual` o commit espera a aprovação do report), `/reflect`, `kf sp-fechar`.
+- **verificar:** `kf sp-gates <SP>`; vermelho = corrigir a causa e repetir, sem `|| true`. Com mudança de comportamento, `/verify` (inclui o dogfood). Ordem e `/auditar`: `michi-gates.md`.
+- **ship:** ordem na tabela de `michi-ciclo.md` §Fases, fecho com `kf sp-fechar`; o report leva as dificuldades reais, sem as higienizar (em `modo: manual` o commit espera a aprovação do report).
 
 ## Painéis
 
@@ -59,7 +59,7 @@ Se aparecer `[context-guard] Contexto … >= limite`: acabar o passo em curso (n
 
 ## Review restart (pushback)
 
-Quando o BMS diz que algo está errado/partido/em falta («está errado», «está partido», «tem erros», «isso não está certo», «isso está mal», «wrong», «broken», «has bugs»), o ciclo recomeça na fase anterior mais relevante, não só em fazer. Perguntar que fase o BMS acha que falhou e re-correr daí com o novo input. Defeito: entender; «scope changed» / «estamos a resolver o problema errado» → entender; «implementação errada, plano certo» → fazer. Honrar o sinal: não remendar em fazer quando a causa é a montante.
+Quando o BMS diz que algo está errado/partido/em falta («está errado», «está partido», «tem erros», «isso não está certo», «isso está mal», «wrong», «broken», «has bugs»), o ciclo recomeça na fase anterior mais relevante, não só em fazer. Escolher a fase pelo que o BMS disse (perguntar só se não der para saber) e re-correr daí com o novo input. Defeito: entender; «scope changed» / «estamos a resolver o problema errado» → entender; «implementação errada, plano certo» → fazer. Honrar o sinal: não remendar em fazer quando a causa é a montante.
 
 ## Commit
 
