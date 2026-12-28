@@ -18,3 +18,5 @@ O binário decide o passo seguinte; não o deduzir de memória.
 Regras: nunca fechar um passo sem prova; `merge`, `push` e PR só com a autorização do SP; mesmo `cmd` duas vezes sem progresso = parar e dizer a causa. SP com `## Progresso`: executar logo o `Próximo passo`, ler só os ficheiros de `Ler` e não explorar o repo; ler mais só quando o passo o exigir. Só há perguntas em `modo: manual` ou quando o `bloqueio` pede um humano.
 
 Sem SP (só uma ideia): skill `super-prompt`. Opções (`--auto`, `skip <fase>`), escalões, modos, provas, programas e handoff: `references/michi-ciclo.md`; ler a secção de que precisas.
+
+`/michi help` (ou `--help`, `-h`, `?`): responder com o bloco Usage de `references/michi-help.md`, sem iniciar o ciclo. Antes do sign-off do DP, confrontar o SP com o repo: `references/michi-sp-forks.md`.
