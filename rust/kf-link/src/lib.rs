@@ -123,7 +123,7 @@ pub(crate) fn plano_em(core: &Path, pastas: &[(&str, &str)], extras: bool) -> Ve
     }
     let fora = portados(core);
     itens.retain(|i| match i.rel.strip_prefix("scripts/") {
-        Some(nome) => !fora.contains(nome),
+        Some(nome) => !fora.contains(nome) && !nome.starts_with("fixtures/"),
         None => true,
     });
     for i in itens.iter_mut() {
@@ -550,6 +550,15 @@ mod tests {
         assert!(rels.contains(&"scripts/handoff.py".to_string()));
         assert!(!rels.contains(&"scripts/da-stop.py".to_string()));
         assert!(!rels.contains(&"scripts/test_da_stop.py".to_string()));
+    }
+
+    #[test]
+    fn plan_leaves_core_test_fixtures_out_of_the_vault() {
+        let core = tempfile::tempdir().unwrap();
+        escreve(&core.path().join("scripts/fixtures/case/a.json"), "{}");
+        escreve(&core.path().join("scripts/tool.sh"), "x");
+        let planned: Vec<String> = plano(core.path()).into_iter().map(|i| i.rel).collect();
+        assert_eq!(planned, ["scripts/tool.sh"]);
     }
 
     #[test]

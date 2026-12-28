@@ -634,7 +634,6 @@ fn preflight_warnings(root: &Path, slug: &str) -> Vec<crate::sp_preflight::Probl
         branch: None,
         ignore_orphan: true,
         which: &crate::sp_preflight::which_in_path,
-        path_limit: crate::sp_preflight::default_path_limit(),
     })
     .unwrap_or_default()
 }

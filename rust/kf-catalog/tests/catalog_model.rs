@@ -403,3 +403,16 @@ fn run_tests_runs_node_for_real() {
     assert!(!got["tests/c.test.js::falha"]);
     assert!(!got["tests/c.test.js::nao ha"]);
 }
+
+#[test]
+fn retired_ids_are_skipped_but_other_gaps_are_not() {
+    let dir = repo();
+    let mut cat = base();
+    cat["edge_cases"][1]["id"] = json!("EC-003");
+    assert!(any_has(
+        &problems(&cat, dir.path()),
+        &["EC-003", "esperado EC-002"]
+    ));
+    cat["retirados"] = json!(["EC-002"]);
+    assert!(!any_has(&problems(&cat, dir.path()), &["EC-003"]));
+}
