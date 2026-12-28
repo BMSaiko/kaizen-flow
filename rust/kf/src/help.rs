@@ -101,8 +101,6 @@ pub const TABLE: &[Entry] = &[
     e("catalog", "vault", "Report, render or check the catalog of edge cases and use cases", kf_catalog::USAGE),
     e("config", "vault", "Read project configuration", "kf config (all|sp_root|docs_root|user_name|painel_backend|herdr|cobertura_diff|qualidade|protected_files|hooks|destino|autorizacoes|desenvolvimento|metodo_autorizacoes) --repo DIR [--project P] [--ramo R] --json"),
     e("estado-migrar", "vault", "Copy vault .kaizen/estado to the global state dir", "kf estado-migrar [--dry-run]"),
-    e("herdr-panes-check", "term", "Check herdr pane sprawl against the tab limit", "kf herdr-panes-check [--json FILE] [--max N]"),
-    e("deploy-commit-hook", "git", "Deploy the commit-msg hook to all vault repos", "kf deploy-commit-hook [--repo R]"),
     e("engine", "vault", "Edit structured fields of vault files", "kf engine (frontmatter|frontmatter-lines|bloco|campos|seccao --titulo T [--ignorar-caixa]|list|permitir|autorizacoes|precisa --acao A|relocate --src F --dst F|rewrite --campos JSON) (--file F | --valor V) [--repo DIR] [--ramo R] --json"),
     e("modelos", "vault", "Show or resolve the model table", "kf modelos [--config F] (list|get PAPEL [--cadeia|--json]|michi [NIVEL]|args PAPEL|resolve PAPEL [--harness H]|resolve-model MODELO [--json]|set PAPEL MODELO [--effort E]|sync [--check]|local)"),
     e("disco", "vault", "Disk usage and cleanup of agent sessions", "kf disco (dono --raiz DIR --slug S [--agora T]|ler-json --path F|guardar --path F < value.json|lock tomar|libertar|renovar --raiz DIR --slug S [--pid N] [--painel P]) --json"),
@@ -145,10 +143,7 @@ pub const TABLE: &[Entry] = &[
     e("handoff-resume", "loop", "Resume from a pending handoff", "kf handoff-resume"),
     e("loop-handoff", "loop", "Hand a loop over to a new session", kf_vault::cmd::loop_handoff::HELP),
     e("loop-state", "loop", "Read or write the state of a loop", "kf loop-state (set SKILL --fim T [--perm P] [--acao A] [--alvos A] [--acoes A] [--tz TZ]|get SKILL|adotar SKILL|clear SKILL|log SKILL LINE|tentativa SKILL KEY|lock SKILL REPO|unlock SKILL REPO|ativos)"),
-    e("amata-ai", "amata", "AMATA AI exam helper", "kf amata-ai [ARGS]"),
     e("amata-cas-lint", "amata", "Lint CAS solver output", "kf amata-cas-lint [--passos] [--estrutura] [--solver] [--legado=N] FILE"),
-    e("amata-et", "amata", "AMATA ET step-by-step helper", "kf amata-et [ARGS]"),
-    e("amata-pi", "amata", "AMATA PI step-by-step helper", "kf amata-pi [ARGS]"),
     e("amata-sessao", "amata", "AMATA study session helper", kf_vault::cmd::amata_session::USAGE),
 ];
 

@@ -720,12 +720,11 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some(
-            "amata-ai" | "amata-cas-lint" | "amata-et" | "amata-pi" | "amata-sessao" | "ask-guard"
-            | "ask-loop-block" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd" | "handoff-resume"
-            | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff" | "michi-handoff-auto"
-            | "phase-guard" | "sp-close-guard" | "links-check" | "loop-state" | "term" | "sp-autor"
-            | "wt-curator" | "health" | "notes-hook" | "closeout" | "pendentes" | "estado-migrar"
-            | "herdr-panes-check" | "deploy-commit-hook" | "perguntar" | "resposta",
+            "amata-cas-lint" | "amata-sessao" | "ask-guard" | "ask-loop-block" | "avisos-hook"
+            | "skill-fase-aviso" | "slow-cmd" | "handoff-resume" | "handoff" | "sp-handoff"
+            | "sp-loop" | "loop-handoff" | "michi-handoff-auto" | "phase-guard" | "sp-close-guard"
+            | "links-check" | "loop-state" | "term" | "sp-autor" | "wt-curator" | "health"
+            | "notes-hook" | "closeout" | "pendentes" | "estado-migrar" | "perguntar" | "resposta",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");
