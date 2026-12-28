@@ -167,7 +167,6 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | `kf estado-migrar` | Copy vault .kaizen/estado to the global state dir |
 | `kf engine` | Edit structured fields of vault files |
 | `kf disco` | Disk usage and cleanup of agent sessions |
-| `kf deploy-commit-hook` | Deploy the commit-msg hook to all vault repos |
 | `kf sb-worktree` | Manage vault worktrees |
 | `kf wt-curator` | Review and clean stale worktrees |
 | `kf auto-commit` | Stage and commit with an explicit message |
@@ -202,16 +201,12 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | `kf da-stop` | Stop handling for the deep-acting phase |
 | `kf inflight` | Record running Bash commands and report the ones a closed session left unfinished |
 | `kf slow-cmd` | Hook that flags commands slower than 90 s and orders a CI watch after a new PR |
-| `kf herdr-panes-check` | Check herdr pane sprawl against the tab limit |
 
 ### Personal study helpers
 
 | Command | What it does |
 |---|---|
-| `kf amata-ai` | AMATA AI exam helper |
 | `kf amata-cas-lint` | Lint CAS solver output |
-| `kf amata-et` | AMATA ET step-by-step helper |
-| `kf amata-pi` | AMATA PI step-by-step helper |
 | `kf amata-sessao` | AMATA study session helper |
 
 ### `kf term-ls`

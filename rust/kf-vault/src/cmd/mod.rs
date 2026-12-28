@@ -3,20 +3,17 @@
 use crate::NAO_PORTADO;
 
 pub mod amata_cas_lint;
-pub mod amata_forward;
 pub mod amata_pytext;
 pub mod amata_session;
 pub mod ask_guard;
 pub mod ask_loop_block;
 pub mod closeout;
-pub mod deploy_commit_hook;
 pub mod doc_ops;
 pub mod handoff;
 pub mod handoff_pane;
 pub mod handoff_resume;
 pub mod handoff_spawn;
 pub mod health;
-pub mod herdr_panes_check;
 pub mod links_check;
 pub mod loop_handoff;
 pub mod loop_state;
@@ -42,10 +39,7 @@ pub mod wt_curator;
 /// Executa `<nome> <args>`; rc 127 se o comando não está portado.
 pub fn correr(nome: &str, args: &[String]) -> u8 {
     match nome {
-        "amata-ai" => amata_forward::ai(args),
         "amata-cas-lint" => amata_cas_lint::run(args),
-        "amata-et" => amata_forward::et(args),
-        "amata-pi" => amata_forward::pi(args),
         "amata-sessao" => amata_session::run(args),
         "ask-guard" => ask_guard::run(args),
         "ask-loop-block" => ask_loop_block::run(args),
@@ -53,11 +47,9 @@ pub fn correr(nome: &str, args: &[String]) -> u8 {
         "resposta" => question::run_answer(args),
         "avisos-hook" => notices_hook::run(args),
         "closeout" => closeout::run(args),
-        "deploy-commit-hook" => deploy_commit_hook::run(args),
         "handoff" => handoff::run(args),
         "handoff-resume" => handoff_resume::run(args),
         "health" => health::run(args),
-        "herdr-panes-check" => herdr_panes_check::run(args),
         "links-check" => links_check::run(args),
         "loop-state" => loop_state::run(args),
         "michi-handoff-auto" => michi_handoff_auto::run(args),

@@ -33,7 +33,6 @@
     "rust/kf-vault/src/cmd/handoff/cli.rs": 7,
     "rust/kf-vault/src/cmd/handoff/mod.rs": 1,
     "rust/kf-vault/src/cmd/health/scripts.rs": 1,
-    "rust/kf-vault/src/cmd/herdr_panes_check.rs": 3,
     "rust/kf-vault/src/cmd/loop_handoff.rs": 2,
     "rust/kf-vault/src/cmd/michi_handoff_auto.rs": 1,
     "rust/kf-vault/src/cmd/mod.rs": 3,
