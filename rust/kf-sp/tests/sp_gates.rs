@@ -652,3 +652,25 @@ fn concurrent_processes_keep_every_cache_entry() {
     assert_eq!(cache.len(), WRITERS * ROUNDS);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn sp_gates_warns_when_no_repo_is_known_for_a_relative_cwd() {
+    let d = tmp("no-repo");
+    let sp = d.join("sp.md");
+    let run_with = |extra: &str| {
+        let text = format!(
+            "---\nslug: s\nproject: no-such-project-xyz\ngates:\n  - cmd: true\n{extra}---\n# SP\n"
+        );
+        std::fs::write(&sp, text).unwrap();
+        run(&[sp.to_string_lossy().into_owned(), "--full".into()])
+    };
+    let (_, err, rc) = run_with("");
+    assert_eq!(rc, 0, "{err}");
+    let here = std::env::current_dir().unwrap();
+    assert!(err.contains(&here.display().to_string()), "{err}");
+    assert!(err.contains("repo:"), "{err}");
+    let (_, err, rc) = run_with(&format!("    cwd: {}\n", d.display()));
+    assert_eq!(rc, 0, "{err}");
+    assert!(!err.contains("repo:"), "{err}");
+    let _ = std::fs::remove_dir_all(d);
+}
