@@ -1,6 +1,6 @@
 # michi — fase verificar
 
-Ordem fixa: **gates → verify → dogfood → auditar → review**. Cada passo só corre se o anterior estiver verde; `skip verify|dogfood|auditar|review` salta só esse passo, nunca os gates.
+Ordem fixa: **gates → verify → dogfood**. Cada passo só corre se o anterior estiver verde; `skip verify|dogfood|auditar|review` salta só esse passo, nunca os gates. `/auditar` corre uma vez por SP: com PR, dentro do `/kf-ship`; sem PR, no fim de verificar.
 
 A skill `verify` corre quando o diff muda comportamento: constrói, usa e tenta partir o produto. Uma falha causada pela alteração bloqueia o ship. O dogfood (skill `verify`) corre a seguir, quando há algo que um agente ou humano usa.
 
@@ -31,7 +31,7 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 - **Cache:** `kf sp-gates` salta um gate verde cuja árvore git (HEAD, diff e ficheiros novos) e comando não mudaram; `inputs:` restringe o hash a ficheiros, `cache: false` desliga-o. `kf ci-watch`, `gh …` e `git fetch` nunca usam cache. `--full` ignora a cache.
 - **Em fazer:** só o teste do passo (`cargo test -p <crate> <filtro>`, `sb test-fast`); nunca a suite completa por passo.
 - **Em verificar:** `kf sp-gates <SP>` uma vez com a árvore final; sem alterações desde o último verde = cache, não repetir à mão.
-- **Suite completa:** uma só vez, pré-merge (`/kf-ship`, `kf sp-fechar`); o CI cobre o mesmo hash, não se repete localmente depois do push.
+- **Suite completa:** uma vez por HEAD, antes do push (dono: §Done); o CI cobre o mesmo hash, não se repete localmente depois do push.
 - **Após fix de um vermelho:** correr só o gate que falhou e depois `--full` uma vez, nunca a suite completa a cada tentativa.
 - **Medir:** `kf bottlenecks` mostra «gates by time» (corridas, tempo, repetidas); abrir SP se um tipo de gate passar 10% do tempo de ferramentas.
 
@@ -50,11 +50,6 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 - Só corre comandos vindos da config do projeto, nunca de argumentos nem do corpo do SP.
 - As falhas seguidas contam-se desde o último verde; um verde zera o contador.
 
-## Passos seguintes
-
-`/auditar` (só leitura; achados viram SPs com `--criar-sps`) → com achados a julgar, `kf auditar ciclo` (3 iterações, depois escalada).
-
-
 ## Done: gates e prova (detalhe)
 
 **Definição de done única (dono desta regra).** Um SP só está done com tudo abaixo verde, verificável por comando:
@@ -64,20 +59,10 @@ Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, corr
 - **Checklist deliverable→evidência:** tabela `deliverable | evidência | estado (DONE/PENDING)` no `## Report` do SP; dry-run ou evidência ausente = `PENDING`; qualquer `PENDING` impede `kf sp-move ... done`.
 - **Release só Done** com release notes presentes na checklist.
 
-5. **Gates.** Correr os comandos de verificação do projeto (build, testes, lint, typecheck, e2e); cada comando e o seu RC vão para o Report. Gate falhado: corrigir a causa e repetir todos, sem `|| true`.
-   **Vault/scripts:** `sb test-fast` (só o que o diff tocou) em fazer; `sb test-fast full` (suite completa) no fecho.
-   **Gate `auditar`** (após DA, antes do Report): `/auditar rapido|normal` sobre o diff da DA; achados viram SPs (`--criar-sps`) executados com prova; só passa sem confirmados abertos ou com decisão do {{userName}}. `skip auditar` salta-o (modo auto: corre sempre, sem perguntar).
-   **Fase `ship`** (após ciclo `/auditar` APROVADO): `/kf-ship` leva o ramo ao merge (contrato de testes, PR via `kf pr-corpo` respeitando `pr:`, vigia CI, merge só com verde, método e `merge:` a permitir; rc 10 = pedir merge ao {{userName}}); sem atribuição a agentes. `pr: nunca` = parar antes do PR. O ship nativo do harness só o {{userName}} o escreve.
-   **Prova de done (antes de `kf sp-move ... done` e do `COMMIT_*.md`).** Agir como o cliente final da feature: executar o caminho real do
-   utilizador (app/CLI/comando, skill `run` se aplicável; em docs/vault,
-   ler o resultado como leitor: links resolvem, instruções reproduzem; em
-   regras de agente, um cenário que a regra deve mudar). Julgar a
-   usabilidade do resultado para o agente e para humano (**Dogfood**,
-   `michi/references/michi-ciclo.md` §Regras transversais): difícil de usar = regressar à
-   DA e melhorar antes de Done; registar o julgamento na prova. Não repetir
-   testes/lint de `da`. Registar comando + output/caminho numa secção
-   extra `## Prova de done` no SP (fora das 8; `kf sp-validate` tolera).
-   Se a prova falhar, o SP não passa a Done: reportar a falha como é.
+- **Gates:** correr os comandos de verificação do projeto (build, testes, lint, typecheck, e2e); cada comando e o seu RC vão para o Report. Gate falhado: corrigir a causa e repetir, sem `|| true`. **Vault/scripts:** `sb test-fast` (só o que o diff tocou) em fazer; `sb test-fast full` no fecho.
+- **Auditar:** `/auditar rapido|normal` sobre o diff, uma vez (onde: topo deste ficheiro); achados viram SPs (`--criar-sps`) executados com prova, e com achados a julgar `kf auditar ciclo` (3 iterações, depois escalada). Só passa sem confirmados abertos ou com decisão do {{userName}}; em auto corre sempre.
+- **Ship:** com PR, `/kf-ship`. `pr: nunca` = parar antes do PR. O ship nativo do harness só o {{userName}} o escreve.
+- **Prova de done** (antes de `kf sp-move ... done` e do `COMMIT_*.md`): usar o resultado como o cliente final, com o dogfood da skill `verify`, sem repetir testes nem lint. Registar comando + output/caminho em `## Prova de done` no SP (fora das 8). Se a prova falhar, o SP não passa a Done: reportar a falha como é.
 
    **SP com `gates:` no frontmatter:** correr `kf sp-gates <SP>` em vez de inferir os comandos; rc 0 = verde, 1 = gate vermelho (corrigir a causa e repetir), 2 = gate inválido/proibido (nada corre). O resumo (comando, rc, duração, últimas linhas) vai para o Report. Vermelho impede `kf sp-move ... done`. Incremental: um gate com `inputs:` (globs relativos a `cwd`, vírgulas) é saltado («cache») se comando e ficheiros não mudaram desde a última corrida verde (`~/.cache/kf/sp-gates-<id>.json`, fora do repo); gate sem `inputs:` corre sempre; `--full` ignora a cache, e `kf sp-fechar` corre sempre tudo. `prova:` (comando ou critério) é a prova de done. Sem `gates:`, mantém-se o comportamento acima.
    Consolida e referencia as provas (`## Prova`, `references/michi-prova.md`).
