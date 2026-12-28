@@ -3,12 +3,7 @@ use std::path::Path;
 
 pub struct Config {
     pub reports_dir: String,
-    pub sources: Vec<String>,
     pub prices: Option<String>,
-}
-
-fn default_sources() -> Vec<String> {
-    vec!["claude".to_string(), "codex".to_string()]
 }
 
 pub fn read_config(repo: &Path) -> Config {
@@ -19,7 +14,6 @@ pub fn read_config(repo: &Path) -> Config {
     let obj = data.as_object();
 
     let mut reports_dir = "reports/usage".to_string();
-    let mut sources = default_sources();
     let mut prices: Option<String> = None;
 
     if let Some(map) = obj {
@@ -30,17 +24,6 @@ pub fn read_config(repo: &Path) -> Config {
                 }
             }
         }
-        if let Some(v) = map.get("sources") {
-            sources = match v {
-                Value::String(s) => s.split(',').map(|x| x.trim().to_string()).collect(),
-                Value::Array(items) => items
-                    .iter()
-                    .filter_map(|x| x.as_str())
-                    .map(|x| x.to_string())
-                    .collect(),
-                _ => default_sources(),
-            };
-        }
         if let Some(v) = map.get("prices") {
             prices = v.as_str().map(|x| x.to_string());
         }
@@ -48,7 +31,6 @@ pub fn read_config(repo: &Path) -> Config {
 
     Config {
         reports_dir,
-        sources,
         prices,
     }
 }

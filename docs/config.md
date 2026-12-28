@@ -7,7 +7,6 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
   "spRoot": "knowledge/projects/kaizen",
   "docsRoot": "knowledge/projects",
   "reportsDir": "reports/usage",
-  "sources": ["claude", "codex"],
   "prices": "my-prices.json",
   "userName": "Ana",
   "test": { "cmd": "npm test" }
@@ -19,7 +18,6 @@ Optional, in the project root. Without it the defaults below apply. `init` only 
 | `spRoot` | `knowledge/projects/kaizen` | `sp-*` scripts: stories live in `<spRoot>/<project>/sp/{TODO,Doing,Done}` |
 | `docsRoot` | `knowledge/projects` | `kf doc-list`, `kf doc-move` (DR/DP documents) |
 | `reportsDir` | `reports/usage` | `kf report` |
-| `sources` | `["claude", "codex"]` | `kf usage`, `kf report` |
 | `prices` | bundled prices file (`rust/kf-usage/prices.json`) | cost calculation |
 | `test.cmd` | detected by `init` | command that runs the target project's tests (see below) |
 | `painelBackend` | `auto` | `sp-handoff --spawn`: where the new session runs (see below) |

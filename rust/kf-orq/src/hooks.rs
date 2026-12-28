@@ -122,11 +122,7 @@ pub fn fire(
         let cmd = h["cmd"].as_str().unwrap_or("");
         let tv = &h["timeout"];
         let seg = tv.as_f64().unwrap_or(10.0);
-        let argv: Vec<&str> = if cfg!(windows) {
-            vec!["cmd", "/C", cmd]
-        } else {
-            vec!["/bin/sh", "-c", cmd]
-        };
+        let argv: Vec<&str> = vec!["/bin/sh", "-c", cmd];
         let repo_s = repo.to_string_lossy();
         let (ok, detalhe) = match proc::run_ex(
             &argv,

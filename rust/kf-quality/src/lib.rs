@@ -198,7 +198,7 @@ fn ferramentas(so: &Option<String>, repo: &str) -> Vec<String> {
 
 fn medir(repo: &str, fs: &[String]) -> Result<Contagens, String> {
     let py = python();
-    let npx = if cfg!(windows) { "npx.cmd" } else { "npx" };
+    let npx = "npx";
     let has = |t: &str| fs.iter().any(|x| x == t);
     let mut saidas = Vec::new();
     if has("ruff") {
@@ -298,7 +298,6 @@ struct Args {
     so: Option<String>,
     atualizar: bool,
     diff: Option<String>,
-    strict_lista: bool,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -308,7 +307,6 @@ fn parse(args: &[String]) -> Result<Args, String> {
         so: None,
         atualizar: false,
         diff: None,
-        strict_lista: false,
     };
     let mut i = 0;
     while i < args.len() {
@@ -337,7 +335,6 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 a.so = Some(v);
             }
             "--atualizar" => a.atualizar = true,
-            "--strict-lista" => a.strict_lista = true,
             _ => return Err(format!("unrecognized arguments: {}", args[i])),
         }
         i += 1;
@@ -362,29 +359,6 @@ fn verify_strict(a: &Args) -> (String, String, i32) {
                 &format!("NAO-STRICT {f}: tocado ou novo; tipar e acrescentar a {STRICT_LISTA}\n");
         }
         rc = i32::from(!falta.is_empty());
-    }
-    if a.strict_lista {
-        let lista: Vec<String> = read_strict(&a.repo).into_iter().collect();
-        let mut saida = String::new();
-        if !lista.is_empty() {
-            let mut c = vec![python()];
-            c.extend(s(&[
-                "-m",
-                "mypy",
-                "--strict",
-                "--no-color-output",
-                "--no-error-summary",
-            ]));
-            c.extend(lista);
-            saida = correr(&c, &a.repo).unwrap_or_default();
-        }
-        let re = Regex::new(r"^(?P<f>[^:\n]+):\d+(?::\d+)?: error: ").unwrap();
-        let erros: Vec<&str> = saida.lines().filter(|l| re.is_match(l)).collect();
-        out += &erros.join("\n");
-        out.push('\n');
-        if !erros.is_empty() {
-            rc = 1;
-        }
     }
     (out, String::new(), rc)
 }
@@ -411,7 +385,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(a) => a,
         Err(e) => return (String::new(), format!("kf quality-ratchet: {e}\n"), 2),
     };
-    if a.diff.is_some() || a.strict_lista {
+    if a.diff.is_some() {
         return verify_strict(&a);
     }
     let bl = match &a.baseline {

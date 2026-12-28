@@ -242,3 +242,9 @@ rust/kf/tests/parity_entrypoint.rs
 # removidos com kf term, term-ls e sp-migrate
 rust/kf-orq/tests/term_ls.rs
 rust/kf-sp/tests/sp_migrate.rs
+# amata moved to the vault CLI (sb amata), tests moved with it
+rust/kf/tests/golden_amata.rs
+# python tests ported to Rust (rust/kf-quality/tests/skill_texts.rs)
+tests/python/test_michi_metodologias.py
+tests/python/test_michi_nucleo.py
+tests/python/test_reflect_routing.py

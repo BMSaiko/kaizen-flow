@@ -1,6 +1,6 @@
 # Agent commands
 
-Typed inside Claude Code / Codex, not in the shell. These are skills and prompt files; they call the `kf` commands in [commands](commands.md). In Codex, if your version has no slash commands, say the same words ("run the michi skill on this story") and the agent follows `.agents/skills/<name>/SKILL.md`. The skill text is in Portuguese; the agent answers in your language.
+Typed inside Claude Code, not in the shell. These are skills and prompt files; they call the `kf` commands in [commands](commands.md). In Codex, if your version has no slash commands, say the same words ("run the michi skill on this story") and the agent follows `.agents/skills/<name>/SKILL.md`. The skill text is in Portuguese; the agent answers in your language.
 
 | Command | Arguments | What it does |
 |---|---|---|

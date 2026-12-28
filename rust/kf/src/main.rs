@@ -660,11 +660,11 @@ fn main() -> ExitCode {
             ExitCode::from(rc as u8)
         }
         Some(
-            "amata-cas-lint" | "amata-sessao" | "ask-guard" | "ask-loop-block" | "avisos-hook"
-            | "skill-fase-aviso" | "slow-cmd" | "handoff-resume" | "handoff" | "sp-handoff"
-            | "sp-loop" | "loop-handoff" | "phase-guard" | "sp-close-guard" | "links-check"
-            | "loop-state" | "sp-autor" | "wt-curator" | "health" | "notes-hook" | "closeout"
-            | "pendentes" | "perguntar" | "resposta",
+            "ask-guard" | "ask-loop-block" | "avisos-hook" | "skill-fase-aviso" | "slow-cmd"
+            | "handoff-resume" | "handoff" | "sp-handoff" | "sp-loop" | "loop-handoff"
+            | "phase-guard" | "sp-close-guard" | "links-check" | "loop-state" | "sp-autor"
+            | "wt-curator" | "health" | "notes-hook" | "closeout" | "pendentes" | "perguntar"
+            | "resposta",
         ) => ExitCode::from(kf_vault::cmd::correr(&args[0], &args[1..])),
         Some(outro) => {
             eprintln!("kf: comando desconhecido: {outro}");

@@ -9,14 +9,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const BACKENDS: [&str; 3] = ["herdr", "clipboard", "background"];
-pub const HARNESS_NAMES: [&str; 3] = ["claude", "codex", "pi"];
+pub const HARNESS_NAMES: [&str; 2] = ["claude", "pi"];
 
 pub const HELP: &str = "kf sp-handoff --resolve [slug] | --write <path> --file <progress.md> | --launch <path> [--dry-run] [--auto] [--allow-stalled] [--nivel L] | --ack <path> | --stats | --spawn <slug>... [--max N] [--backend B] [--json] [--dry-run] [--sem-registo] [--pane P] [--harness H] [--fase F] [--estrito]";
 
 pub(crate) fn harness_commands(harness: &str) -> Option<(&'static str, &'static str)> {
     match harness {
         "claude" => Some(("/clear ", "/michi {sp}")),
-        "codex" => Some(("/new", "Follow .agents/skills/michi/SKILL.md on {sp}")),
         "pi" => Some((
             "/new",
             "Lê .claude/skills/michi/SKILL.md e executa o michi sobre {sp}, a partir da secção ## Progresso.",
@@ -667,14 +666,10 @@ mod tests {
     }
 
     #[test]
-    fn harness_claude_and_codex_resume() {
+    fn harness_claude_resume() {
         assert_eq!(
             resume_commands("claude", "sp.md", None).unwrap(),
             sv(&["/clear ", "/michi sp.md"])
-        );
-        assert_eq!(
-            resume_commands("codex", "sp.md", None).unwrap(),
-            sv(&["/new", "Follow .agents/skills/michi/SKILL.md on sp.md"])
         );
     }
 

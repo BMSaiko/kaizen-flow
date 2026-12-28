@@ -1,5 +1,5 @@
 //! `kf quality`: porte de `core/scripts/kf_quality.py` (mesmo rc/stdout).
-//! O único gate de qualidade (local e CI): corre as 7 etapas por ordem, lista as falhas;
+//! O único gate de qualidade (local e CI): corre as etapas por ordem, lista as falhas;
 //! rc 0 tudo ok, 1 alguma etapa falhou ou ferramenta em falta, 2 uso. As etapas com diff
 //! precisam de base (defeito `origin/<ramo_principal>`; sem ela são saltadas, e com `--base`
 //! explícito inválida falham). Ferramentas (ruff, mypy, node, pytest) correm por subprocesso
@@ -9,22 +9,11 @@
 use std::path::Path;
 use std::process::Command;
 
-pub const ETAPAS: [&str; 6] = [
-    "lint",
-    "ratchet",
-    "strict",
-    "strict-diff",
-    "testes",
-    "protegidos",
-];
+pub const ETAPAS: [&str; 4] = ["ratchet", "strict-diff", "testes", "protegidos"];
 pub const ETAPAS_DIFF: [&str; 2] = ["strict-diff", "protegidos"];
 
 pub type Runner<'a> =
     &'a (dyn Fn(&[String], &Path, &[(String, String)]) -> std::io::Result<i32> + 'a);
-
-fn python() -> String {
-    std::env::var("KF_PYTHON").unwrap_or_else(|_| "python3".into())
-}
 
 /// `KF_BIN`, o `kf` a executar (no porte Rust o próprio binário atual é o equivalente do
 /// `rust/target/<perfil>/kf` do `.py`).
@@ -92,7 +81,6 @@ pub fn comando(
     repo: &Path,
     base: Option<&str>,
 ) -> (Vec<String>, Vec<(String, String)>) {
-    let py = python();
     let kf = kf_bin();
     let repo_s = repo.to_string_lossy().into_owned();
     let ratchet = vec![
@@ -102,13 +90,7 @@ pub fn comando(
         repo_s.clone(),
     ];
     let cmd = match etapa {
-        "lint" => vec![py, "-m".into(), "ruff".into(), "check".into(), ".".into()],
         "ratchet" => ratchet,
-        "strict" => {
-            let mut c = ratchet;
-            c.push("--strict-lista".into());
-            c
-        }
         "strict-diff" => {
             let mut c = ratchet;
             c.push("--diff".into());
@@ -191,10 +173,6 @@ pub fn executar(
                 &mut out,
                 &format!("== {etapa}: saltada (sem base; usar --base REF)\n"),
             );
-            continue;
-        }
-        if etapa == "lint" && !crate::tem_python(&repo.to_string_lossy()) {
-            emitir(live, &mut out, &format!("== {etapa}: saltada (zero .py)\n"));
             continue;
         }
         emitir(live, &mut out, &format!("== {etapa}\n"));

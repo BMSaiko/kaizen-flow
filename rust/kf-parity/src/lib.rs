@@ -442,31 +442,8 @@ pub fn load_cases(paths: &[impl AsRef<Path>]) -> Result<Vec<Caso>, String> {
 }
 
 fn split_cmd(cmd: &str) -> Vec<String> {
-    if cfg!(windows) {
-        // Windows: simple split respecting quotes
-        let mut out = Vec::new();
-        let mut current = String::new();
-        let mut in_quote = false;
-        for c in cmd.chars() {
-            match c {
-                '"' => in_quote = !in_quote,
-                ' ' | '\t' if !in_quote => {
-                    if !current.is_empty() {
-                        out.push(current);
-                        current = String::new();
-                    }
-                }
-                _ => current.push(c),
-            }
-        }
-        if !current.is_empty() {
-            out.push(current);
-        }
-        out
-    } else {
-        // Unix: use shell-like splitting
-        shlex::split(cmd).unwrap_or_else(|| vec![cmd.to_string()])
-    }
+    // Unix: use shell-like splitting
+    shlex::split(cmd).unwrap_or_else(|| vec![cmd.to_string()])
 }
 
 fn check_matrix(path: &str) -> (String, String, i32) {

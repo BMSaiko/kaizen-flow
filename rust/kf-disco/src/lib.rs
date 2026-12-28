@@ -27,7 +27,6 @@ pub fn pid_proprio() -> i64 {
     i64::from(std::process::id())
 }
 
-#[cfg(unix)]
 pub fn pid_vivo(pid: i64) -> bool {
     extern "C" {
         fn kill(pid: i32, sig: i32) -> i32;
@@ -40,31 +39,6 @@ pub fn pid_vivo(pid: i64) -> bool {
         return true;
     }
     std::io::Error::last_os_error().raw_os_error() != Some(3) // ESRCH = não existe; EPERM = existe
-}
-
-#[cfg(windows)]
-pub fn pid_vivo(pid: i64) -> bool {
-    use std::ffi::c_void;
-    extern "system" {
-        fn OpenProcess(acesso: u32, herda: i32, pid: u32) -> *mut c_void;
-        fn GetExitCodeProcess(h: *mut c_void, codigo: *mut u32) -> i32;
-        fn CloseHandle(h: *mut c_void) -> i32;
-        fn GetLastError() -> u32;
-    }
-    if pid <= 0 || pid > PID_MAX {
-        return false;
-    }
-    // SAFETY: chamadas Win32 simples; o handle é fechado.
-    unsafe {
-        let h = OpenProcess(0x1000, 0, pid as u32);
-        if h.is_null() {
-            return GetLastError() == 5;
-        }
-        let mut c = 0u32;
-        let ok = GetExitCodeProcess(h, &mut c) != 0 && c == 259;
-        CloseHandle(h);
-        ok
-    }
 }
 
 fn idade_s(p: &Path) -> Option<f64> {

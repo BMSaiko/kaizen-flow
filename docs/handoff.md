@@ -96,10 +96,6 @@ Measure with whatever the harness exposes, then hand off when the class is `limi
 - nothing available: `kf context-guard --estimar --slug <slug>` (rough, marked `estimado`);
 - before a compaction: `kf handoff --precompact [--slug <slug>]`, by hand or from any hook or script. It reads no stdin and writes the same handoff either way.
 
-## Codex
-
-Codex has no pane integration: run `kf sp-handoff --launch <sp.md>`, which uses herdr when present and otherwise copies the resume prompt. Wire `kf context-guard` as a hook in the Codex `config.toml` (syntax to verify on your version); Test it by hand with `--transcript <rollout.jsonl>`.
-
 ## Related commands
 
 `kf loop-handoff --loop <skill> --slug <slug> --file BODY` hands an automatic loop over to a fresh context.

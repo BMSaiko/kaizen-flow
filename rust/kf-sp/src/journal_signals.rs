@@ -4,7 +4,6 @@ use std::sync::OnceLock;
 
 static TARGET: OnceLock<(PathBuf, String)> = OnceLock::new();
 
-#[cfg(unix)]
 mod platform {
     use super::*;
 
@@ -49,33 +48,6 @@ mod platform {
             }
         });
         true
-    }
-}
-
-#[cfg(windows)]
-mod platform {
-    use super::*;
-
-    type Handler = unsafe extern "system" fn(u32) -> i32;
-
-    extern "system" {
-        fn SetConsoleCtrlHandler(handler: Option<Handler>, add: i32) -> i32;
-    }
-
-    unsafe extern "system" fn handler(ctrl_type: u32) -> i32 {
-        if matches!(ctrl_type, 2 | 5 | 6) {
-            if let Some((root, slug)) = TARGET.get() {
-                on_interrupt(root, slug);
-            }
-        }
-        0
-    }
-
-    pub fn install(root: &Path, slug: &str) -> bool {
-        if TARGET.set((root.to_path_buf(), slug.to_string())).is_err() {
-            return false;
-        }
-        unsafe { SetConsoleCtrlHandler(Some(handler), 1) != 0 }
     }
 }
 

@@ -50,8 +50,8 @@ jobs:
           workspaces: rust
       - name: kf (binário Rust, usado pelo dispatcher e pelos gates)
         run: cargo build --release --manifest-path rust/Cargo.toml
-      - name: ruff e pytest (Python do ratchet e dos testes; só CI)
-        run: python3 -m pip install --user ruff pytest pytest-cov
+      - name: ruff (ratchet; só CI)
+        run: python3 -m pip install --user ruff
       - name: "kaizen quality (PR: etapas de diff contra a base)"
         shell: bash
         env:

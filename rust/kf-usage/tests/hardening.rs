@@ -1,5 +1,5 @@
 use kf_usage::pricing::Pricing;
-use kf_usage::sources::{num, read_claude, read_codex};
+use kf_usage::sources::{num, read_claude};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
@@ -30,21 +30,6 @@ fn claude_row(ts: &str, mid: &str, model: &str) -> Value {
     })
 }
 
-fn codex_session(path: &Path, model: &str, usages: &[(Value, Value)]) {
-    let mut rows = vec![
-        json!({"timestamp": "2026-10-20T10:00:00Z", "type": "session_meta", "payload": {"id": "abcdef0123456789"}}),
-        json!({"timestamp": "2026-10-20T10:00:01Z", "type": "turn_context", "payload": {"model": model}}),
-    ];
-    for (n, (last, total)) in usages.iter().enumerate() {
-        rows.push(json!({
-            "timestamp": format!("2026-10-20T10:0{}:00Z", n + 2),
-            "type": "event_msg",
-            "payload": {"type": "token_count", "info": {"last_token_usage": last, "total_token_usage": total}}
-        }));
-    }
-    jl(path, &rows);
-}
-
 #[test]
 fn claude_unrecognised_usage_warns() {
     let dir = tempfile::tempdir().unwrap();
@@ -58,19 +43,6 @@ fn claude_unrecognised_usage_warns() {
     );
     let result = read_claude(dir.path());
     assert_eq!(result.records.len(), 1);
-    assert_eq!(result.unknown, 1);
-}
-
-#[test]
-fn codex_unrecognised_info_warns_but_null_info_does_not() {
-    let dir = tempfile::tempdir().unwrap();
-    let rows = vec![
-        json!({"timestamp": "2026-10-20T10:00:01Z", "type": "event_msg", "payload": {"type": "token_count", "info": {"usage": {"input": 1}}}}),
-        json!({"timestamp": "2026-10-20T10:00:02Z", "type": "event_msg", "payload": {"type": "token_count", "info": null}}),
-    ];
-    jl(&dir.path().join("2026").join("r.jsonl"), &rows);
-    let result = read_codex(dir.path());
-    assert!(result.records.is_empty());
     assert_eq!(result.unknown, 1);
 }
 
@@ -161,7 +133,6 @@ fn bad_since_days_week_exit_with_message() {
     for (mut args, expected) in cases {
         args.extend(["--repo".to_string(), tmp.clone()]);
         args.extend(["--claude-root".to_string(), tmp.clone()]);
-        args.extend(["--codex-root".to_string(), tmp.clone()]);
         let (_out, err, rc) = run_cli(&args.iter().map(|s| s.as_str()).collect::<Vec<_>>());
         assert_eq!(rc, 2, "args {args:?}");
         assert!(err.starts_with(expected), "args {args:?} err {err:?}");
@@ -222,25 +193,6 @@ fn bad_token_values_and_unreadable_lines() {
     assert_eq!(
         (recs[0].input, recs[0].output, recs[0].cache_read),
         (0, 0, 0)
-    );
-}
-
-#[test]
-fn codex_bad_values() {
-    let dir = tempfile::tempdir().unwrap();
-    codex_session(
-        &dir.path().join("a").join("rollout-x.jsonl"),
-        "gpt-x",
-        &[(
-            json!({"input_tokens": "5", "output_tokens": -1, "cached_input_tokens": 99}),
-            json!({"t": 1}),
-        )],
-    );
-    let recs = read_codex(dir.path()).records;
-    assert_eq!(recs.len(), 1);
-    assert_eq!(
-        (recs[0].input, recs[0].output, recs[0].cache_read),
-        (0, 0, 99)
     );
 }
 

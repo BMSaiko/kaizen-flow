@@ -164,7 +164,7 @@ fn session_re() -> &'static Regex {
         &C,
         concat!(
             r"(?i)oauth token has expired|invalid api key|not logged in|please run /login|authentication_error",
-            r"|token could not be refreshed|session (?:has )?expired|(?:sign|log) in again|codex login\b"
+            r"|token could not be refreshed|session (?:has )?expired|(?:sign|log) in again"
         ),
     )
 }
