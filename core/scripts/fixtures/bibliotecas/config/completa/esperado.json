@@ -17,8 +17,7 @@
       "mypy"
     ],
     "fases": [
-      "auditar",
-      "review"
+      "auditar"
     ]
   },
   "protected_files": [

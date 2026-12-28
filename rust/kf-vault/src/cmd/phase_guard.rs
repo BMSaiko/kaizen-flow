@@ -35,7 +35,7 @@ pub(crate) fn decide(phase: &str, file: &str) -> Option<String> {
     if BLOCKED_PHASES.contains(&phase) && is_code(file) {
         return Some(format!(
             "phase-guard: phase {phase} does not allow writing code ({file}); \
-             move to phase fazer (kf sp-journal inicio --fase fazer)"
+             move to phase fazer (kf sp-journal passo fazer/<passo>)"
         ));
     }
     None

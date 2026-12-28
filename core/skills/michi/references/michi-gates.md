@@ -1,6 +1,6 @@
 # michi — fase fechar: verificar
 
-Ordem fixa: **gates → verify → dogfood**. Cada passo só corre se o anterior estiver verde; `skip verify|dogfood|auditar|review` salta só esse passo, nunca os gates. `/auditar` corre uma vez por SP: com PR, dentro do `/kf-ship`; sem PR, no fim da verificação.
+Ordem fixa: **gates → verify → dogfood**. Cada passo só corre se o anterior estiver verde; `skip verify|dogfood|auditar` salta só esse passo, nunca os gates. `/auditar` corre uma vez por SP: com PR, dentro do `/kf-ship`; sem PR, no fim da verificação.
 
 A skill `verify` corre quando o diff muda comportamento: constrói, usa e tenta partir o produto. Uma falha causada pela alteração bloqueia o ship. O dogfood (skill `verify`) corre a seguir, quando há algo que um agente ou humano usa.
 
@@ -17,7 +17,7 @@ A skill `verify` corre quando o diff muda comportamento: constrói, usa e tenta 
 
 ## Perfil `qualidade`
 
-Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, correr `kf sp-gates <SP> --repo <repo-alvo>`: junta os gates do perfil aos do SP (sem duplicar); `bloqueantes` travam como os do SP, `consultivos` correm no fim e só registam (`consultivo aviso` na tabela). `--perfil <repo>` sugere o bloco. O SP não desliga o perfil. No fecho, `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --review-estado F` volta a correr os bloqueantes e exige auditar «sem achados» e review `APROVADO`; falha = rc 11, sem merge, SP `bloqueado` com o motivo. Detalhe: `docs/config.md`.
+Se `kaizen.config.json` tem `qualidade: {bloqueantes, consultivos, fases}`, correr `kf sp-gates <SP> --repo <repo-alvo>`: junta os gates do perfil aos do SP (sem duplicar); `bloqueantes` travam como os do SP, `consultivos` correm no fim e só registam (`consultivo aviso` na tabela). `--perfil <repo>` sugere o bloco. O SP não desliga o perfil. No fecho, `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --veredicto F` volta a correr os bloqueantes e exige auditar «sem achados» e veredicto `APROVADO`; falha = rc 11, sem merge, SP `bloqueado` com o motivo. Detalhe: `docs/config.md`.
 
 ## Execução e resumo
 

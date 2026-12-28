@@ -133,7 +133,7 @@ fn cli_skip_com_motivo_regista() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "entender",
+        "fazer",
         "--passo",
         "p1",
         "--motivo",
@@ -170,7 +170,7 @@ fn order_error_consistente_com_commit_dir() {
     let root = d.to_string_lossy().into_owned();
     let cd_s = cd.to_string_lossy().into_owned();
     let (_, err, rc) = run_journal(&[
-        "inicio",
+        "passo",
         "--slug",
         "s",
         "--raiz",
@@ -184,7 +184,7 @@ fn order_error_consistente_com_commit_dir() {
     ]);
     assert_eq!(rc, 0, "journal no commit-dir é visto: {err}");
     let (_, err2, rc2) = run_journal(&[
-        "inicio",
+        "passo",
         "--slug",
         "s",
         "--raiz",
@@ -208,7 +208,7 @@ fn cli_skip_sem_passo_passo_por_omissao() {
         "--raiz",
         root.as_str(),
         "--fase",
-        "entender",
+        "fazer",
         "--motivo",
         "teste",
     ]);
@@ -216,7 +216,7 @@ fn cli_skip_sem_passo_passo_por_omissao() {
     let raw = std::fs::read_to_string(paths(&d, "s").1).unwrap();
     let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
     assert_eq!(line["evento"], "skip");
-    assert_eq!(line["passo"], "entender");
+    assert_eq!(line["passo"], "fazer");
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn cli_inicio_fazer_needs_no_earlier_phase_whatever_the_tier() {
     let sp_file = d.join("sp.md");
     std::fs::write(&sp_file, "---\nslug: s\nescalao: grande\n---\n").unwrap();
     let (_, err, rc) = run_journal(&[
-        "inicio",
+        "passo",
         "--slug",
         "s",
         "--raiz",
@@ -292,7 +292,7 @@ fn order_error_consistente_entre_roots() {
     skip(&wt, "proj-x-2026-12-14", "fazer", "p1", "teste").unwrap();
     let root_main = d.to_string_lossy().into_owned();
     let (_, err, rc) = run_journal(&[
-        "inicio",
+        "passo",
         "--slug",
         "proj-x-2026-12-14",
         "--raiz",
@@ -317,7 +317,7 @@ fn order_error_consistente_entre_roots() {
     skip(&d, "proj-y-2026-12-14", "fazer", "p1", "teste").unwrap();
     let root_wt = wt2.to_string_lossy().into_owned();
     let (_, err2, rc3) = run_journal(&[
-        "inicio",
+        "passo",
         "--slug",
         "proj-y-2026-12-14",
         "--raiz",
@@ -431,7 +431,7 @@ fn fase_em_maiusculas_e_canonica() {
     let d = tmp("fase-maiusculas");
     let root = d.to_string_lossy().into_owned();
     let (_, err, rc) = run_journal(&[
-        "inicio",
+        "passo",
         "--slug",
         "s",
         "--raiz",
@@ -445,7 +445,7 @@ fn fase_em_maiusculas_e_canonica() {
     assert!(err.contains("fazer"), "{err}");
     skip_all_before(&d, "s", "fechar");
     let (_, err2, rc2) = run_journal(&[
-        "inicio",
+        "passo",
         "--slug",
         "s",
         "--raiz",

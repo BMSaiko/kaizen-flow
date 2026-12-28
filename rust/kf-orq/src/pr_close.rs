@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 pub struct Opts<'a> {
     pub sp: Option<&'a str>,
     pub auditoria: Option<&'a str>,
-    pub review: Option<&'a str>,
+    pub verdict: Option<&'a str>,
     pub tentativa: i64,
     pub max_tentativas: i64,
 }
@@ -41,7 +41,7 @@ fn lista(v: &Value, k: &str) -> Vec<String> {
 fn phase_proofs(
     perfil: &Value,
     auditoria: Option<&str>,
-    review: Option<&str>,
+    verdict: Option<&str>,
 ) -> Option<&'static str> {
     let fases = lista(perfil, "fases");
     if fases.iter().any(|f| f == "auditar") {
@@ -49,14 +49,14 @@ fn phase_proofs(
         if !txt.is_some_and(|t| t.lines().any(|l| l == "sem achados")) {
             return Some("auditar: relatório em falta ou com achados");
         }
-    }
-    if fases.iter().any(|f| f == "review") && review.is_some_and(|p| Path::new(p).exists()) {
-        let ok = review
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .is_some_and(|v| v.get("veredicto").and_then(Value::as_str) == Some("APROVADO"));
-        if !ok {
-            return Some("review (auditar ciclo): sem veredicto APROVADO");
+        if let Some(path) = verdict.filter(|p| Path::new(p).exists()) {
+            let ok = std::fs::read_to_string(path)
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                .is_some_and(|v| v.get("veredicto").and_then(Value::as_str) == Some("APROVADO"));
+            if !ok {
+                return Some("auditar ciclo: sem veredicto APROVADO");
+            }
         }
     }
     None
@@ -187,7 +187,7 @@ pub(crate) fn fechar(
                 ef.bloquear,
             );
         }
-        if let Some(m) = phase_proofs(&perfil, o.auditoria, o.review) {
+        if let Some(m) = phase_proofs(&perfil, o.auditoria, o.verdict) {
             bloq(ef, m);
             return (11, format!("{m}; sem merge"));
         }
@@ -325,11 +325,11 @@ fn gh_merge(pr: &str, est: &str, repo: &str) -> (i32, String) {
     }
 }
 
-pub const USO: &str = "uso: kf pr-fechar [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--sp SP] [--auditoria-relatorio AUDITORIA_RELATORIO] [--review-estado REVIEW_ESTADO] [--tentativa TENTATIVA] [--max-tentativas MAX_TENTATIVAS] pr\n";
+pub const USO: &str = "uso: kf pr-fechar [-h] [--repo REPO] [--intervalo INTERVALO] [--max-min MAX_MIN] [--sp SP] [--auditoria-relatorio AUDITORIA_RELATORIO] [--veredicto VEREDICTO] [--tentativa TENTATIVA] [--max-tentativas MAX_TENTATIVAS] pr\n";
 
 pub fn run(args: &[String]) -> (String, String, i32) {
     let erro = |m: String| (String::new(), format!("{USO}kf pr-fechar: error: {m}\n"), 2);
-    let (mut pr, mut repo, mut sp, mut aud, mut rev) = (None, None, None, None, None);
+    let (mut pr, mut repo, mut sp, mut aud, mut verdict) = (None, None, None, None, None);
     let (mut intervalo, mut max_min, mut tentativa, mut max_t) = (60i64, 120i64, 1i64, 3i64);
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -337,7 +337,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             "--repo"
             | "--sp"
             | "--auditoria-relatorio"
-            | "--review-estado"
+            | "--veredicto"
             | "--intervalo"
             | "--max-min"
             | "--tentativa"
@@ -349,7 +349,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                     "--repo" => repo = Some(v.clone()),
                     "--sp" => sp = Some(v.clone()),
                     "--auditoria-relatorio" => aud = Some(v.clone()),
-                    "--review-estado" => rev = Some(v.clone()),
+                    "--veredicto" => verdict = Some(v.clone()),
                     _ => {
                         let Ok(n) = v.parse::<i64>() else {
                             return erro(format!("argument {a}: invalid int value: '{v}'"));
@@ -388,7 +388,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let o = Opts {
         sp: sp.as_deref(),
         auditoria: aud.as_deref(),
-        review: rev.as_deref(),
+        verdict: verdict.as_deref(),
         tentativa,
         max_tentativas: max_t,
     };
@@ -560,7 +560,7 @@ mod tests {
         Opts {
             sp: None,
             auditoria: None,
-            review: None,
+            verdict: None,
             tentativa: 1,
             max_tentativas: 3,
         }
@@ -772,18 +772,20 @@ mod tests {
     }
 
     #[test]
-    fn quality_profile_requires_audit_and_review() {
+    fn quality_profile_requires_audit_and_approved_verdict() {
         let d = kf_test::scratch("pr-fechar-prova");
         let pent = d.join("p.txt");
         let rev = d.join("r.json");
-        let both = perfil(&["auditar", "review"]);
+        let both = perfil(&["auditar"]);
         assert!(phase_proofs(&both, None, None)
             .unwrap()
             .starts_with("auditar"));
         std::fs::write(&pent, "sem achados\n").unwrap();
         std::fs::write(&rev, r#"{"veredicto": "CORRIGIR"}"#).unwrap();
         let (p, r) = (pent.to_str(), rev.to_str());
-        assert!(phase_proofs(&both, p, r).unwrap().starts_with("review"));
+        assert!(phase_proofs(&both, p, r)
+            .unwrap()
+            .starts_with("auditar ciclo"));
         std::fs::write(&rev, r#"{"veredicto": "APROVADO"}"#).unwrap();
         assert_eq!(phase_proofs(&both, p, r), None);
         assert_eq!(phase_proofs(&perfil(&[]), None, None), None);
@@ -863,19 +865,25 @@ mod tests {
     fn a_missing_verdict_passes_and_a_rejected_one_blocks() {
         let cfg = || {
             let mut c = dev(json!({}));
-            c["qualidade"] = json!({"bloqueantes": ["x"], "fases": ["review"]});
+            c["qualidade"] = json!({"bloqueantes": ["x"], "fases": ["auditar"]});
             c
         };
-        let run = |checks, gate| corre(cfg(), pr(checks), opts(), gate, 0);
+        let d = kf_test::scratch("pr-fechar-rejected");
+        let report = d.join("p.txt");
+        std::fs::write(&report, "sem achados\n").unwrap();
+        let with_report = || Opts {
+            auditoria: report.to_str(),
+            ..opts()
+        };
+        let run = |checks, gate| corre(cfg(), pr(checks), with_report(), gate, 0);
         assert_eq!(run(vec![ok()], None).rc, 0);
         assert!(run(vec![ok()], Some("x")).merges.is_empty());
         assert!(run(vec![bad()], None).merges.is_empty());
-        let d = kf_test::scratch("pr-fechar-rejected");
         let verdict = d.join("r.json");
         std::fs::write(&verdict, r#"{"veredicto": "CORRIGIR"}"#).unwrap();
         let o = Opts {
-            review: verdict.to_str(),
-            ..opts()
+            verdict: verdict.to_str(),
+            ..with_report()
         };
         let s = corre(cfg(), pr(vec![ok()]), o, None, 0);
         assert_eq!(s.rc, 11);

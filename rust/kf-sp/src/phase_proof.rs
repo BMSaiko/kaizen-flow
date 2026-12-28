@@ -188,33 +188,17 @@ pub fn revoke_gates_of_checkout(root: &Path) -> String {
         .unwrap_or_default()
 }
 
-fn approved(evidence: &str) -> bool {
-    std::fs::read_to_string(evidence)
-        .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .is_some_and(|v| v["veredicto"] == "APROVADO")
-}
-
 pub(crate) fn done(root: &Path, slug: &str, phase: &str, evidence: &str) -> Result<(), String> {
     let wanted = phase.to_lowercase();
-    let target = if wanted == "review" {
-        if !approved(evidence) {
-            return Err(
-                "review needs --evidencia <verdict.json> with veredicto APROVADO".to_string(),
-            );
-        }
-        ("fechar", "review")
-    } else {
-        EXPLICIT
-            .iter()
-            .find(|(name, _, _)| *name == wanted)
-            .map(|(_, phase, step)| (*phase, *step))
-            .ok_or_else(|| {
-                format!(
-                    "phase '{phase}' is proven by its command (kf gate --full, kf auditar, kf pr-fechar, kf ci-watch), not by sp-journal done"
-                )
-            })?
-    };
+    let target = EXPLICIT
+        .iter()
+        .find(|(name, _, _)| *name == wanted)
+        .map(|(_, phase, step)| (*phase, *step))
+        .ok_or_else(|| {
+            format!(
+                "phase '{phase}' is proven by its command (kf gate --full, kf auditar, kf pr-fechar, kf ci-watch), not by sp-journal done"
+            )
+        })?;
     if evidence.trim().is_empty() {
         return Err("--evidencia must not be empty".to_string());
     }

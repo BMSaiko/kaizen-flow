@@ -132,13 +132,13 @@ Herdr engine coverage lives in the Rust tests (`rust/kf-orq/tests/pane_backend.r
 ```json
 {"qualidade": {"bloqueantes": ["npm test", "kf quality-ratchet --repo ."],
                "consultivos": ["npm run lint"],
-               "fases": ["auditar", "review"]}}
+               "fases": ["auditar"]}}
 ```
 
 A profile exists when `bloqueantes` or `consultivos` is a list; without it nothing changes. `kf sp-gates --perfil <repo>` prints a block with sensible defaults for the repo type.
 
 - `kf sp-gates <SP> --repo R` adds the profile gates to the SP's own `gates:`, without duplicates. Blocking ones stop at the first red (rc 1); advisory ones run last, are reported as `consultivo verde|aviso` and never block.
-- `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --review-estado F`: with a profile it re-runs the blocking gates before merging; a red gate, an audit report that is not `sem achados` (per `fases`; remove one only here, in the committed config) or an existing `kf auditar ciclo` verdict that is not `APROVADO` means rc 11, no merge, and the SP is set to `bloqueado` with the reason.
+- `kf pr-fechar <PR> --sp <slug> --auditoria-relatorio F --veredicto F`: with a profile it re-runs the blocking gates before merging; a red gate, an audit report that is not `sem achados` (per `fases`; remove one only here, in the committed config) or an existing `kf auditar ciclo` verdict that is not `APROVADO` means rc 11, no merge, and the SP is set to `bloqueado` with the reason.
 - An SP cannot switch the profile off; only this file can.
 
 ## Modelos (`.claude/modelos.json`)

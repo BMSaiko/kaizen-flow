@@ -54,7 +54,7 @@ pub(crate) fn on_interrupt(root: &Path, slug: &str) -> bool {
     true
 }
 
-pub const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--aplicar] [--cmd CMD] [--rc N] [--ref REF] [--evidencia E] [-n N] {passo,fim,estado,lista,ver,limpar,inicio,revertido,skip,done,evidencia,reconstruir,hold} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal done --fase F --evidencia E   regista fase sem comando provador\n  kf sp-journal evidencia --fase F --cmd C --rc N --ref R   regista a prova de uma fase\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: hold = teste de sinais; revertido = depois de desfazer um passo não idempotente; reconstruir = após rc 4.\nrc: 0 ok, 2 uso, 3 não encontrado, 4 estado corrompido.\n";
+pub const USAGE: &str = "usage: kf sp-journal [-h] [--slug SLUG] [--raiz RAIZ] [--commit-dir DIR] [--fase FASE] [--passo PASSO] [--motivo MOTIVO] [--nao-idempotente] [--painel PAINEL] [--sp SP] [--legacy] [--aplicar] [--cmd CMD] [--rc N] [--ref REF] [--evidencia E] [-n N] {passo,fim,estado,lista,ver,limpar,revertido,skip,done,evidencia} [nome]\nnota: --slug é inferido do SP em Doing da worktree; em skip, --passo é opcional (por omissão igual a --fase) e --motivo é obrigatório.\nexemplos:\n  kf sp-journal passo da/p1      abre o passo e fecha o anterior\n  kf sp-journal fim              fecha o passo aberto\n  kf sp-journal estado           JSON fixo; correr retomar.comando\n  kf sp-journal done --fase F --evidencia E   regista fase sem comando provador\n  kf sp-journal evidencia --fase F --cmd C --rc N --ref R   regista a prova de uma fase\n  kf sp-journal lista | ver -n 5 | limpar [--aplicar]\nquando usar: revertido = depois de desfazer um passo não idempotente.\nrc: 0 ok, 2 uso, 3 não encontrado.\n";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -736,16 +736,25 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         Err(e) => return usage_error(&e),
     };
     let command = a.posicionais[0].as_str();
+    let pointer = match command {
+        "inicio" => Some("use passo <fase>/<passo>"),
+        "show" => Some("use ver or estado"),
+        "status" | "resume" => Some("use estado"),
+        _ => None,
+    };
+    if let Some(hint) = pointer {
+        return usage_error(&format!(
+            "argument comando: unknown command '{command}'; {hint}"
+        ));
+    }
     if ![
         "estado",
-        "inicio",
         "passo",
         "fim",
         "revertido",
         "skip",
         "evidencia",
         "done",
-        "reconstruir",
         "hold",
         "lista",
         "ver",
@@ -754,7 +763,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     .contains(&command)
     {
         return usage_error(&format!(
-            "argument comando: invalid choice: '{command}' (choose from 'passo', 'fim', 'estado', 'lista', 'ver', 'limpar', 'inicio', 'revertido', 'skip', 'evidencia', 'done', 'reconstruir', 'hold')"
+            "argument comando: invalid choice: '{command}' (choose from 'passo', 'fim', 'estado', 'lista', 'ver', 'limpar', 'revertido', 'skip', 'evidencia', 'done')"
         ));
     }
     let name = a.posicionais.get(1).map(String::as_str);
@@ -851,7 +860,7 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
             Err(e) => (String::new(), format!("{e}\n{raiz_aviso}"), 1),
         };
     }
-    if ["inicio", "fim", "revertido", "skip"].contains(&command) {
+    if ["fim", "revertido", "skip"].contains(&command) {
         let phase = match a.get("fase").filter(|s| !s.is_empty()) {
             Some(p) => p,
             None => return usage_error("--fase e --passo são obrigatórios"),
@@ -864,16 +873,17 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
         if command == "skip" && a.get("motivo").unwrap_or("").is_empty() {
             return usage_error("--motivo é obrigatório em skip");
         }
+        if command == "skip" {
+            let optional = crate::phases::canonical_of(&crate::phases::normalise_phase(phase))
+                .filter(|p| !crate::phases::REQUIRED.contains(p));
+            if let Some(name) = optional {
+                let warning = format!(
+                    "aviso: phase '{name}' is optional, nothing recorded; if one of its steps is open, run kf sp-journal fim\n"
+                );
+                return (String::new(), format!("{warning}{raiz_aviso}"), 0);
+            }
+        }
         let result = match command {
-            "inicio" => begin_com(
-                &root,
-                slug,
-                phase,
-                step,
-                !a.flag("nao-idempotente"),
-                sp.as_deref(),
-                commit_dir.as_deref(),
-            ),
             "fim" => finish(&root, slug, phase, step),
             "skip" => skip(&root, slug, phase, step, a.get("motivo").unwrap_or("")),
             _ => reverted(&root, slug, phase, step),
@@ -886,13 +896,9 @@ fn run_inner(args: &[String]) -> (String, String, i32) {
     if command == "estado" && !a.flag("legacy") {
         return with_warning(crate::sp_journal_agent::estado(&root, slug, sp.as_deref()));
     }
-    let status = if command == "reconstruir" {
-        Status::Ok(rebuild(&root, sp.as_deref()))
-    } else {
-        match state(&root, slug, sp.as_deref()) {
-            Ok(s) => s,
-            Err(e) => return (String::new(), format!("{e}\n"), 1),
-        }
+    let status = match state(&root, slug, sp.as_deref()) {
+        Ok(s) => s,
+        Err(e) => return (String::new(), format!("{e}\n"), 1),
     };
     let mut err = String::new();
     if let Status::Corrupt { quarantine, .. } = &status {
@@ -1553,7 +1559,7 @@ mod tests {
             a.extend_from_slice(extra);
             call(&a)
         };
-        assert_eq!(with("inicio", &["--fase", "da", "--passo", "p1"]).2, 0);
+        assert_eq!(with("passo", &["--fase", "da", "--passo", "p1"]).2, 0);
         let (out, _, rc) = with("estado", &["--legacy"]);
         assert_eq!(rc, 0);
         let v: Value = serde_json::from_str(out.trim()).unwrap();
@@ -1569,7 +1575,7 @@ mod tests {
     fn cli_without_phase_or_step_is_a_usage_error() {
         let d = tmp("cli-usage");
         let root = d.to_string_lossy().into_owned();
-        let (_, err, rc) = call(&["inicio", "--slug", "s", "--raiz", root.as_str()]);
+        let (_, err, rc) = call(&["revertido", "--slug", "s", "--raiz", root.as_str()]);
         assert_eq!(rc, 2);
         assert!(err.contains("--fase e --passo são obrigatórios"));
     }
@@ -1602,24 +1608,23 @@ mod tests {
     }
 
     #[test]
-    fn cli_rebuild_prints_the_rebuilt_state() {
-        let d = tmp("cli-rebuild");
+    fn cli_estado_recovers_a_corrupt_journal_by_itself() {
+        let d = tmp("cli-recover");
+        skip_prior(&d, "s", "da");
+        begin(&d, "s", "da", "p1", true).unwrap();
+        let journal = paths(&d, "s").1;
+        std::fs::write(&journal, "{\n{}\n").unwrap();
         let root = d.to_string_lossy().into_owned();
-        let sp = d.join("sp.md");
-        std::fs::write(&sp, "---\nphase: DP\n---\n").unwrap();
-        let sp = sp.to_string_lossy().into_owned();
-        let (out, _, rc) = call(&[
-            "reconstruir",
-            "--slug",
-            "s",
-            "--raiz",
-            root.as_str(),
-            "--sp",
-            sp.as_str(),
-        ]);
-        assert_eq!(rc, 0);
-        let v: Value = serde_json::from_str(out.trim()).unwrap();
-        assert_eq!(v["reconstruido"], true);
-        assert_eq!(v["fase"], "DP");
+        let args = ["estado", "--slug", "s", "--raiz", root.as_str()];
+        let (out, err, rc) = call(&args);
+        assert_eq!(rc, 0, "{err}");
+        assert!(err.contains("corrupt state moved to"), "{err}");
+        assert!(serde_json::from_str::<Value>(out.trim()).unwrap()["slug"] == "s");
+        let (_, err, rc) = call(&args);
+        assert_eq!((rc, err.contains("corrupt")), (0, false), "{err}");
+        for gone in ["reconstruir", "inicio", "show", "status", "resume"] {
+            let (_, err, rc) = call(&[gone, "--slug", "s", "--raiz", root.as_str()]);
+            assert_eq!(rc, 2, "{gone}: {err}");
+        }
     }
 }

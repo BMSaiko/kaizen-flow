@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 pub const CANONICAL: [&str; 3] = ["preparar", "fazer", "fechar"];
 
-const LEGACY: [(&str, &str); 16] = [
+const LEGACY: [(&str, &str); 15] = [
     ("entender", "preparar"),
     ("plano", "preparar"),
     ("dr", "preparar"),
@@ -16,7 +16,6 @@ const LEGACY: [(&str, &str); 16] = [
     ("ship", "fechar"),
     ("gates", "fechar"),
     ("auditar", "fechar"),
-    ("review", "fechar"),
     ("docs", "fechar"),
     ("pr", "fechar"),
     ("report", "fechar"),
@@ -100,7 +99,7 @@ fn former_of(phase: &str) -> &str {
     match phase {
         "dr" | "grill" => "entender",
         "dp" => "plano",
-        "gates" | "auditar" | "review" => "verificar",
+        "gates" | "auditar" => "verificar",
         "docs" | "pr" | "report" | "reflect" | "commit" => "ship",
         other => other,
     }

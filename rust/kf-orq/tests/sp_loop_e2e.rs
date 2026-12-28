@@ -7,8 +7,8 @@ static SOURCE_ENV: Mutex<()> = Mutex::new(());
 const PROOF: &str =
     "## Prova de done\n\nok\n\n## Reflect\n\nReflect A: ok\n\n## Docs\n\nREADME updated\n";
 
-const PHASES: [&str; 11] = [
-    "dr", "grill", "dp", "da", "gates", "auditar", "review", "docs", "pr", "report", "reflect",
+const PHASES: [&str; 10] = [
+    "dr", "grill", "dp", "da", "gates", "auditar", "docs", "pr", "report", "reflect",
 ];
 
 fn scratch(name: &str) -> PathBuf {

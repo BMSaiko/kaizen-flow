@@ -114,16 +114,15 @@ pub struct Remote {
     pub method: bool,
     pub auto_merge: bool,
     pub audit: Option<Audit>,
-    pub review_proof: bool,
     pub pr: Pr,
     pub pr_id: String,
     pub pr_repo: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Review {
-    pub verdict_file: String,
-    pub verdict: Option<String>,
+pub struct Verdict {
+    pub file: String,
+    pub result: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -144,7 +143,7 @@ pub struct Facts {
     pub plan_gap: Option<String>,
     pub repairs: Vec<Repair>,
     pub remote: Option<Remote>,
-    pub review: Review,
+    pub verdict: Verdict,
     pub gaps: Vec<String>,
 }
 
@@ -376,7 +375,7 @@ fn dirty(f: &Facts, phase: &str) -> Option<Step> {
         f.step(
             phase,
             format!("git -C {} status --short", quote(&r.dir)),
-            "gates, review e PR só veem o que está commitado",
+            "gates, auditoria e PR só veem o que está commitado",
         )
         .blocked("commitar as alterações da worktree"),
     )
@@ -396,17 +395,17 @@ fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
             "o perfil de qualidade pede uma auditoria sem achados; com achados, corrigir e repetir",
         ));
     }
-    let verdict = f.review.verdict.as_deref();
+    let verdict = f.verdict.result.as_deref();
     let approved = verdict == Some("APROVADO");
     verdict.filter(|_| !approved).map(|v| {
         f.step(
             "fechar",
             format!("kf next {}", f.slug),
-            "review rejeitada por resolver",
+            "veredicto da auditoria por resolver",
         )
         .blocked(format!(
             "veredicto {v} em {}: corrigir os achados e apagar o ficheiro",
-            f.review.verdict_file
+            f.verdict.file
         ))
     })
 }
@@ -421,28 +420,17 @@ fn ship(f: &Facts) -> Step {
     if let Some(a) = &r.audit {
         close.push_str(&format!(" --auditoria-relatorio {}", quote(&a.report)));
     }
-    if r.review_proof {
-        close.push_str(&format!(
-            " --review-estado {}",
-            quote(&f.review.verdict_file)
-        ));
-    }
+    let verdict = match f.verdict.result {
+        Some(_) => format!(" --veredicto {}", quote(&f.verdict.file)),
+        None => String::new(),
+    };
+    close.push_str(&verdict);
     let watch = format!("kf ci-watch {} --repo {}", r.pr_id, r.pr_repo);
     let create = format!(
-        "kf pr-corpo {} --review {} --repo {dir} --base {} --criar",
+        "kf pr-corpo {}{verdict} --repo {dir} --base {} --criar",
         quote(&f.sp),
-        quote(&f.review.verdict_file),
         quote(base)
     );
-    let approved = f.review.verdict.as_deref() == Some("APROVADO");
-    let create = if approved {
-        create
-    } else {
-        create.replace(
-            &format!("--review {}", quote(&f.review.verdict_file)),
-            "--sem-review",
-        )
-    };
     match &r.pr {
         Pr::Local => {
             if let Some(s) = dirty(f, "fechar") {

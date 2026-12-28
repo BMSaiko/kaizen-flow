@@ -91,16 +91,16 @@ fn run_inclui_docs_check_na_prova() {
         "---\nslug: demo\npr: auto\n---\n# SP\n\n## 3. Objective\n\nFazer a coisa.\n\n## Prova de done\n\n- teste.\n",
     )
     .unwrap();
-    let review = dir.join("review.json");
-    std::fs::write(&review, r#"{"veredicto":"APROVADO","iteracao":1}"#).unwrap();
+    let verdict = dir.join("verdict.json");
+    std::fs::write(&verdict, r#"{"veredicto":"APROVADO","iteracao":1}"#).unwrap();
     let repo = dir.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
     let script = fake_kf("run", 0, r#"{"v":1,"errors":0,"warnings":0,"findings":[]}"#);
     let _g = lock(&script);
     let (out, err, rc) = kf_pr::run(&[
         sp.to_str().unwrap().into(),
-        "--review".into(),
-        review.to_str().unwrap().into(),
+        "--veredicto".into(),
+        verdict.to_str().unwrap().into(),
         "--repo".into(),
         repo.to_str().unwrap().into(),
         "--base".into(),
@@ -119,8 +119,8 @@ fn run_sem_base_fica_pending() {
         "---\nslug: demo\npr: auto\n---\n# SP\n\n## 3. Objective\n\nFazer a coisa.\n\n## Prova de done\n\n- teste.\n",
     )
     .unwrap();
-    let review = dir.join("review.json");
-    std::fs::write(&review, r#"{"veredicto":"APROVADO","iteracao":1}"#).unwrap();
+    let verdict = dir.join("verdict.json");
+    std::fs::write(&verdict, r#"{"veredicto":"APROVADO","iteracao":1}"#).unwrap();
     let repo = dir.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
     let script = fake_kf(
@@ -131,8 +131,8 @@ fn run_sem_base_fica_pending() {
     let _g = lock(&script);
     let (out, err, rc) = kf_pr::run(&[
         sp.to_str().unwrap().into(),
-        "--review".into(),
-        review.to_str().unwrap().into(),
+        "--veredicto".into(),
+        verdict.to_str().unwrap().into(),
         "--repo".into(),
         repo.to_str().unwrap().into(),
     ]);

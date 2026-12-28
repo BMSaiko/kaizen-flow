@@ -1,4 +1,4 @@
-//! `kf pr-corpo`: paridade com `core/scripts/pr_corpo.py` (corpo do PR a partir do SP, do review e da auditoria; `--criar` abre o PR com `gh`).
+//! `kf pr-corpo`: paridade com `core/scripts/pr_corpo.py` (corpo do PR a partir do SP, da auditoria e do veredicto; `--criar` abre o PR com `gh`).
 use kf_sp::frontmatter;
 use kf_sp::pyargs::{parse, Opt, AJUDA};
 use kf_sp::pytext::{is_space, strip, universal_newlines};
@@ -10,7 +10,7 @@ use std::process::Command;
 
 const TEMPLATE: &str = include_str!("../PR_TEMPLATE.md");
 
-pub const USO: &str = "usage: kf pr-corpo [-h] [--review REVIEW] [--sem-review] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
+pub const USO: &str = "usage: kf pr-corpo [-h] [--veredicto VEREDICTO] [--auditoria AUDITORIA]\n                   [--repo REPO]\n                   [--titulo TITULO] [--base BASE] [--pacote PACOTE]\n                   [--url-base URL_BASE] [--criar] [--dry-run]\n                   sp\n";
 
 fn prefixo_ci(s: &str, p: &str) -> Option<usize> {
     let mut it = s.char_indices();
@@ -275,12 +275,10 @@ fn pystr(v: &Value) -> String {
 /// `(corpo, completo)`.
 pub fn corpo(
     sp: &str,
-    review: &Value,
     auditoria: Option<&str>,
     pacote: &str,
     url_base: &str,
     docs: &str,
-    sem_review: bool,
 ) -> Result<(String, bool), String> {
     let mut feito = {
         let o = seccao(sp, &["3. Objective", "Objective"]);
@@ -307,17 +305,6 @@ pub fn corpo(
             "Auditoria: {}",
             if a.is_empty() { "sem achados" } else { a }
         ));
-    }
-    if review.as_object().is_some_and(|o| !o.is_empty()) {
-        let g = |k: &str| review.get(k).map_or("None".to_string(), pystr);
-        partes.push(format!(
-            "Review: {} ao fim de {} iteração(ões)",
-            g("veredicto"),
-            g("iteracao")
-        ));
-    }
-    if sem_review {
-        partes.push("Review real: não feito".to_string());
     }
     let prova = partes
         .into_iter()
@@ -375,17 +362,12 @@ fn ler(p: &str) -> Result<String, String> {
         .map(|t| universal_newlines(&t))
 }
 
-/// `kf pr-corpo <SP.md> --review <estado.json> ...` → `(stdout, stderr, rc)`.
+/// `kf pr-corpo <SP.md> --veredicto <estado.json> ...` → `(stdout, stderr, rc)`.
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
         Opt {
-            nome: "review",
+            nome: "veredicto",
             valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "sem-review",
-            valor: false,
             obrigatoria: false,
         },
         Opt {
@@ -439,18 +421,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(t) => t,
         Err(e) => return erro(e),
     };
-    let sem_review = a.flag("sem-review");
-    let review: Value = match a.get("review") {
-        None if sem_review => serde_json::json!({}),
-        None => return erro("review: --review ou --sem-review obrigatório".into()),
+    let verdict: Option<Value> = match a.get("veredicto") {
+        None => None,
         Some(p) => match ler(p).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
-            Ok(v) => v,
+            Ok(v) => Some(v),
             Err(e) => return erro(e),
         },
     };
-    if !review.is_object() {
-        return erro("review: esperado um objeto JSON".into());
-    }
     let pent = match a.get("auditoria").map(ler).transpose() {
         Ok(p) => p,
         Err(e) => return erro(e),
@@ -466,12 +443,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     };
     let (texto, completo) = match corpo(
         &sp,
-        &review,
         pent.as_deref(),
         a.get("pacote").unwrap_or(""),
         a.get("url-base").unwrap_or(""),
         &docs,
-        sem_review,
     ) {
         Ok(x) => x,
         Err(e) => return erro(e),
@@ -489,10 +464,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         err.push_str(&msg);
         (out.clone(), err.clone(), rc)
     };
-    if (!sem_review || a.get("review").is_some())
-        && review.get("veredicto").and_then(Value::as_str) != Some("APROVADO")
+    if verdict
+        .as_ref()
+        .is_some_and(|v| v.get("veredicto").and_then(Value::as_str) != Some("APROVADO"))
     {
-        return sai("PR recusado: review não aprovado\n".into(), 2);
+        return sai("PR recusado: veredicto não APROVADO\n".into(), 2);
     }
     if !completo {
         return sai("PR recusado: corpo sem 'feito' ou sem 'prova'\n".into(), 5);
@@ -576,85 +552,40 @@ mod tests {
 
     #[test]
     fn corpo_completo_sem_atribuicao() {
-        let r: Value = serde_json::json!({"veredicto": "APROVADO", "iteracao": 2});
-        let (t, ok) = corpo(
-            &format!("{SP}\nCo-Authored-By: bot\n"),
-            &r,
-            None,
-            "",
-            "",
-            "",
-            false,
-        )
-        .unwrap();
+        let (t, ok) = corpo(&format!("{SP}\nCo-Authored-By: bot\n"), None, "", "", "").unwrap();
         assert!(
-            ok && t.contains("Review: APROVADO ao fim de 2 iteração(ões)")
-                && !t.contains("Co-Authored")
+            ok && !t.contains("Co-Authored") && !t.contains("Review"),
+            "{t}"
         );
         assert!(t.contains("## O que ficou por fazer\nNada em aberto."));
     }
 
     #[test]
     fn corpo_inclui_docs_check_na_prova() {
-        let r: Value = serde_json::json!({});
-        let (t, _) = corpo(SP, &r, None, "", "", "Docs-check: 1 erros, 0 avisos", false).unwrap();
+        let (t, _) = corpo(SP, None, "", "", "Docs-check: 1 erros, 0 avisos").unwrap();
         assert!(t.contains("Docs-check: 1 erros, 0 avisos"), "{t}");
     }
 
     #[test]
-    fn corpo_sem_review_declara_na_prova() {
-        let r: Value = serde_json::json!({});
-        let (t, ok) = corpo(SP, &r, None, "", "", "", true).unwrap();
-        assert!(ok && t.contains("Review real: não feito"), "{t}");
-        let (t, _) = corpo(SP, &r, None, "", "", "", false).unwrap();
-        assert!(!t.contains("Review real"));
-    }
-
-    #[test]
-    fn run_sem_review_aceita_e_sem_flag_exige_review() {
-        let d = std::env::temp_dir().join(format!("kf-pr-sr-{}", std::process::id()));
-        std::fs::create_dir_all(&d).unwrap();
-        let f = d.join("sp.md");
-        std::fs::write(&f, SP).unwrap();
-        let p = f.to_str().unwrap().to_string();
-        let args = |v: &[&str]| {
-            v.iter()
-                .map(|x| x.to_string())
-                .chain([p.clone()])
-                .collect::<Vec<_>>()
-        };
-        let (o, _, rc) = run(&args(&["--sem-review", "--base", "main", "--dry-run"]));
-        assert!(rc == 0 && o.contains("Review real: não feito"), "{o}");
-        let (_, e, rc) = run(&args(&["--base", "main", "--dry-run"]));
-        assert!(rc == 1 && e.contains("--sem-review"), "{e}");
-        std::fs::remove_dir_all(&d).ok();
-    }
-
-    #[test]
-    fn no_review_flag_does_not_bypass_a_rejected_review() {
+    fn a_rejected_verdict_blocks_and_a_dry_run_needs_none() {
         let d = tempfile::tempdir().unwrap();
         let sp = d.path().join("sp.md");
-        let review = d.path().join("review.json");
+        let verdict = d.path().join("verdict.json");
         std::fs::write(&sp, SP.replace("pr: auto", "pr: nunca")).unwrap();
-        std::fs::write(&review, r#"{"veredicto":"REPROVADO","iteracao":1}"#).unwrap();
+        std::fs::write(&verdict, r#"{"veredicto":"REPROVADO"}"#).unwrap();
         let args = |v: &[&str]| {
             v.iter()
                 .map(|x| x.to_string())
                 .chain([sp.to_string_lossy().into_owned()])
                 .collect::<Vec<_>>()
         };
-        let r = review.to_str().unwrap();
-        let (_, e, rc) = run(&args(&[
-            "--sem-review",
-            "--review",
-            r,
-            "--base",
-            "main",
-            "--criar",
-        ]));
+        let v = verdict.to_str().unwrap();
+        let (_, e, rc) = run(&args(&["--veredicto", v, "--base", "main", "--criar"]));
         assert_eq!(rc, 2, "{e}");
-        let (_, e, rc) = run(&args(&["--sem-review", "--base", "main", "--criar"]));
+        let (_, e, rc) = run(&args(&["--base", "main", "--criar"]));
         assert_eq!(rc, 4, "{e}");
+        let (_, _, rc) = run(&args(&["--base", "main", "--dry-run"]));
+        assert_eq!(rc, 0);
     }
 
     #[test]
