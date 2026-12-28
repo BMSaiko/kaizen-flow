@@ -1,7 +1,7 @@
 ---
 name: pr-fase
 description: Abre o PR com a template padrão (feito, decisões, por fazer, prova) a partir do SP, do relatório `kf auditar` e do review. Usar na fase ship do michi.
-version: 1.1.0
+version: 1.1.1
 ---
 # pr-fase
 
@@ -35,6 +35,4 @@ Com `--pacote` o corpo acrescenta «Como validar», «Como reverter» e as image
 
 ## Vigia do PR
 
-Depois de `gh pr create` (rc 0), armar a vigia sem perguntar: `Monitor` sobre `kf pr-watch <nº|URL> --repo <repo>` (polling de 60 s, máx. 120 min, só leitura). Uma linha por mudança: `erro` (nome+URL do check), `conflito`, `pendente`, `aguarda-review`, `pronto`, `merged`. Vigia até `pronto`/`merged` (rc 0), `closed` (2), `erro` (5) ou `conflito` (6); outros rc: 3 limite, 4 gh falhou. Avisar o {{userName}} ao parar; nunca fazer merge nem push. Exceção: projeto com `desenvolvimento.metodo: worktree-pr` fecha com `kf pr-fechar <nº|URL> --repo <repo>` (merge só com checks verdes; regra em `michi-modo-auto.md` §Autorizações).
-
-Testes: `cargo test -p kf-orq pr_watch`.
+Depois de `gh pr create` (rc 0), correr sem perguntar, em background, `kf ci-watch <nº> --repo <owner/repo>`. rc 5 = falha real (resumir o log com `kf log-resumo --file <log>`); rc 7 = infra presa. Avisar o {{userName}} ao parar; nunca fazer merge nem push daqui. Projeto com `desenvolvimento.metodo: worktree-pr` fecha com `kf pr-fechar <nº|URL> --repo <caminho-local>` (merge só com checks verdes; regra em `michi-modo-auto.md` §Autorizações).
