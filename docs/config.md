@@ -160,4 +160,4 @@ Model and effort per role, kept out of the code: a role is `{capacidade, esforco
 - The fallback chain is `model` followed by `fallback`, in order; the first id with an entry for the requested harness wins.
 - `kf modelos resolve <papel> [--harness H]` prints the launch command for the role (`claude --model X --effort Y` or `pi --provider P --model M`) or `sessao` with an warning (rc 0) when there is no config, no such role or no map entry for the harness: `sessao` means "use the current session's model", i.e. no `--model` in the launch command.
 - `--nivel`, `--spawn` and `--agent` are tolerant the same way: they warn on stderr and continue with the session model instead of failing.
-- A neutrality test in `kf-modelos` keeps model ids out of `rust/*/src` outside `#[cfg(test)]` blocks and config; code reads roles from this file (e.g. `kf docs-bench exec` reads the `sub-agente` role).
+- A neutrality test in `kf-modelos` keeps model ids out of `rust/*/src` outside `#[cfg(test)]` blocks and config; code reads roles from this file .

@@ -229,3 +229,8 @@ rust/kf-vault/tests/sp_handoff_parity.rs = 2
 rust/kf-sp/tests/phases.rs = 50
 rust/kf-sp/tests/phases_tier.rs = 16  # testes da exigência de review removidos com kf sp-revisor
 rust/kf/tests/next_cycle.rs = 45  # assert do sp-revisor removido
+# router de docs removido (kf docs-for, docs-profile, docs-bench, sp-new --docs): a experiencia falhou a meta
+rust/kf-projdocs/tests/shrike_precision.rs
+rust/kf-sp/tests/docs_contract.rs
+rust/kf-sp/tests/sp_new_docs.rs
+rust/kf-sp/tests/sp_validate_docs.rs

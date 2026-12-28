@@ -183,9 +183,6 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | Command | What it does |
 |---|---|
 | `kf docs-spec` | List the project docs standard by level or detect the project kind |
-| `kf docs-for` | List the docs and line ranges to read for a task, SP or paths |
-| `kf docs-profile` | Show gates, hard rules, out-of-scope and the suggested profile of a repo |
-| `kf docs-bench` | Measure files read before the first edit and compare A/B runs of the docs experiment |
 
 ### Hooks (run by the harness, not by hand)
 

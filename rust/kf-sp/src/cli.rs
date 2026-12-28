@@ -18,37 +18,6 @@ fn classe_erro(e: &std::io::Error) -> &'static str {
     }
 }
 
-fn docs_notice(sp: &Sp) -> Option<String> {
-    let project = sp.fm.get("project")?;
-    let declared = sp.fm.get("repo").unwrap_or("");
-    let repo = kf_wt::gates_repo::gates_repo(project, declared)?;
-    let config = kf_config::ler(&repo);
-    let settings = kf_config::docs_settings(&config).ok()?;
-    let nivel = settings
-        .get("nivel")
-        .and_then(|v| v.as_str())
-        .and_then(kf_projdocs::spec::Nivel::parse)
-        .unwrap_or(kf_projdocs::spec::Nivel::Padrao);
-    if nivel < kf_projdocs::spec::Nivel::Padrao || sp.fm.tem("docs") {
-        return None;
-    }
-    if kf_projdocs::index::build(&repo).is_empty() {
-        return None;
-    }
-    let seams = crate::schema::sections(sp.texto)
-        .get(&6)
-        .cloned()
-        .unwrap_or_default()
-        .to_lowercase();
-    if seams.contains("feature map") || seams.contains("feature-map") {
-        return None;
-    }
-    Some(format!(
-        "projeto '{project}' nivel {} e o SP não tem docs: nem linha do feature map em §6; considera kf sp-new --docs",
-        nivel.name()
-    ))
-}
-
 /// `kf sp-validate [--json] <SP.md...>`: rc 0 válido, 1 problemas, 2 uso.
 /// Com `--json` o stdout é o esquema `{ok, reason, next}` numa linha; sem `--json`, texto humano.
 pub fn sp_validate(args: &[String]) -> (String, String, i32) {
@@ -93,9 +62,6 @@ pub fn sp_validate(args: &[String]) -> (String, String, i32) {
         let sp = Sp::new(&texto, pasta);
         let errors = validate(&sp);
         for w in warnings(&sp) {
-            err.push_str(&format!("{nome}: aviso: {w}\n"));
-        }
-        if let Some(w) = docs_notice(&sp) {
             err.push_str(&format!("{nome}: aviso: {w}\n"));
         }
         if errors.is_empty() {

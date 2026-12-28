@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Removed (docs router)
+
+- `kf docs-for`, `kf docs-profile`, `kf docs-bench` and `kf sp-new --docs`: the A/B experiment missed its goal (`docs/provas/project-docs.md`).
+
 ### Added
 
 - `riskPaths`: a PR that changes a listed path is merged only after the user approves it in the session; `kf pr-fechar` and `gh pr merge` are both covered.
