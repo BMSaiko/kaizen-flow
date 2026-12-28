@@ -19,4 +19,4 @@ Regras: nunca fechar um passo sem prova; `merge`, `push` e PR só com a autoriza
 
 Sem SP (só uma ideia): skill `super-prompt`. Opções (`--auto`, `skip <fase>`), escalões, modos, provas, programas e handoff: `references/michi-ciclo.md`; ler a secção de que precisas.
 
-`/michi help`: `references/michi-help.md`. Antes do sign-off do DP: `references/michi-sp-forks.md`.
+`help`: `references/michi-help.md`. Antes do DP: `references/michi-sp-forks.md`.
