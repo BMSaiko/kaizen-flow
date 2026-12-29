@@ -674,3 +674,10 @@ fn sp_gates_warns_when_no_repo_is_known_for_a_relative_cwd() {
     assert!(!err.contains("repo:"), "{err}");
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn gates_without_their_own_timeout_take_the_frontmatter_one() {
+    let text = "---\ngates:\n  - cmd: a\n    timeout: 9\n  - cmd: b\ntimeout: 900\n---\n";
+    let gates = kf_sp::sp_gates::parse_run_gates(text);
+    assert_eq!((gates[0].timeout, gates[1].timeout), (9, 900));
+}

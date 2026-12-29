@@ -179,6 +179,14 @@ pub fn linhas(texto: &str) -> Vec<&str> {
 }
 
 /// Lê o frontmatter de `texto` (já com newlines universais).
+pub fn gate_timeout(texto: &str, fallback: u64) -> u64 {
+    linhas(texto)
+        .iter()
+        .find_map(|l| l.strip_prefix("timeout:"))
+        .and_then(|v| strip(v).parse().ok())
+        .unwrap_or(fallback)
+}
+
 pub fn parse(texto: &str) -> Result<Frontmatter, SemFrontmatter> {
     if splitlines(texto).first().map(|l| strip(l)) != Some("---") {
         return Err(SemFrontmatter);

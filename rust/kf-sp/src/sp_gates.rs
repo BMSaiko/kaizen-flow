@@ -1,4 +1,4 @@
-use crate::frontmatter::linhas;
+use crate::frontmatter::{gate_timeout, linhas};
 use crate::gates::{command_unquoted, forbidden, problems, Gate};
 use crate::pyargs::{parse, py_int, Opt, AJUDA};
 use crate::pydump::dumps;
@@ -99,6 +99,7 @@ fn is_gates_header(line: &str) -> bool {
 pub fn parse_run_gates(text: &str) -> Vec<RunGate> {
     let mut gates: Vec<RunGate> = Vec::new();
     let mut in_gates = false;
+    let fallback = gate_timeout(text, DEFAULT_TIMEOUT);
     for line in linhas(text) {
         if is_gates_header(line) {
             in_gates = true;
@@ -111,7 +112,7 @@ pub fn parse_run_gates(text: &str) -> Vec<RunGate> {
             break;
         }
         if let Some(cmd) = command_unquoted(line) {
-            gates.push(RunGate::new(&cmd, ".", DEFAULT_TIMEOUT));
+            gates.push(RunGate::new(&cmd, ".", fallback));
             continue;
         }
         let (Some((key, value)), Some(current)) = (attribute(line), gates.last_mut()) else {
