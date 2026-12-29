@@ -1,2 +1,6 @@
 [profile.default]
 test-threads = 16
+
+[[profile.default.overrides]]
+filter = 'test(=allowed_push_is_fast) | binary(=engine_latency) | test(=cmd::phase_guard::resolve::one_call_stays_under_ten_milliseconds)'
+threads-required = "num-test-threads"

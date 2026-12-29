@@ -22,8 +22,6 @@ jobs:
           workspaces: rust
           shared-key: tests
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: kf binary used by the tests
-        run: cargo build --manifest-path rust/Cargo.toml -p kf
       - run: cargo nextest run --manifest-path rust/Cargo.toml
         env:
           KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
