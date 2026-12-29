@@ -56,9 +56,49 @@ fn positionals(args: &[String]) -> Vec<String> {
 }
 
 fn state_dir(args: &[String]) -> PathBuf {
+    let id = cli::valor(args, "--id").unwrap_or_else(|| lp::DEFAULT_ID.to_string());
     cli::valor(args, "--state-dir")
         .map(PathBuf::from)
-        .unwrap_or_else(|| kf_disco::state_dir(&root::vault_root()))
+        .unwrap_or_else(|| loop_dir(&id))
+}
+
+fn local_dir() -> PathBuf {
+    kf_disco::state_local(&root::vault_root())
+}
+
+fn loop_dir(id: &str) -> PathBuf {
+    let global = kf_disco::state_global();
+    let local = local_dir();
+    if !lp::state_file(&global, id).exists() && lp::state_file(&local, id).exists() {
+        local
+    } else {
+        global
+    }
+}
+
+fn state_dirs(args: &[String]) -> Vec<PathBuf> {
+    if let Some(dir) = cli::valor(args, "--state-dir") {
+        return vec![PathBuf::from(dir)];
+    }
+    let mut dirs = vec![kf_disco::state_global()];
+    let local = local_dir();
+    if local.is_dir() && !dirs.contains(&local) {
+        dirs.push(local);
+    }
+    dirs
+}
+
+fn all_loops(args: &[String]) -> Vec<(PathBuf, String)> {
+    let mut seen = HashSet::new();
+    state_dirs(args)
+        .into_iter()
+        .flat_map(|dir| {
+            lp::list_ids(&dir)
+                .into_iter()
+                .map(move |id| (dir.clone(), id))
+        })
+        .filter(|(_, id)| seen.insert(id.clone()))
+        .collect()
 }
 
 fn report_dir(args: &[String]) -> PathBuf {
@@ -358,7 +398,10 @@ pub fn note_merged(dir: &Path, slug: &str, pr: &str) -> usize {
 }
 
 pub fn note_merged_default(slug: &str, pr: &str) -> usize {
-    note_merged(&kf_disco::state_dir(&root::vault_root()), slug, pr)
+    state_dirs(&[])
+        .iter()
+        .map(|dir| note_merged(dir, slug, pr))
+        .sum()
 }
 
 fn wake_file(dir: &Path, id: &str) -> PathBuf {
@@ -464,13 +507,13 @@ fn release_claims(id: &str, state: &State, sps: &[Sp]) {
     }
 }
 
-fn others_slugs(dir: &Path, id: &str) -> HashSet<String> {
+fn others_slugs(args: &[String], id: &str) -> HashSet<String> {
     let mut out = HashSet::new();
-    for other in lp::list_ids(dir) {
+    for (dir, other) in all_loops(args) {
         if other == id {
             continue;
         }
-        if let Ok(Some(st)) = lp::load(dir, &other) {
+        if let Ok(Some(st)) = lp::load(&dir, &other) {
             if st.phase == Phase::Running {
                 out.extend(st.entries.into_iter().map(|e| e.slug));
             }
@@ -626,7 +669,7 @@ fn start(args: &[String]) -> Result<u8, String> {
         None => lp::DEFAULT_MAX_ATTEMPTS,
     };
     let sps = load_sps(args);
-    let picked = lp::select_with(&sps, &selection, &others_slugs(&dir, &id))?;
+    let picked = lp::select_with(&sps, &selection, &others_slugs(args, &id))?;
     for (program, child) in lp::unseen_children(&sps, &picked) {
         eprintln!("warning: {program} lists child {child}, which has no SP file");
     }
@@ -830,7 +873,7 @@ fn add_cmd(args: &[String]) -> Result<u8, String> {
     let id = loop_id(args)?;
     let mut state = load_state(args, &dir, &id)?;
     let sps = load_sps(args);
-    lp::add_entries_with(&mut state, &sps, &slugs, &others_slugs(&dir, &id))?;
+    lp::add_entries_with(&mut state, &sps, &slugs, &others_slugs(args, &id))?;
     let n = settle_claimed(&id, &mut state, &sps);
     lp::save(&dir, &id, &state)?;
     finish_if_settled(&id, &state, &sps);
@@ -838,21 +881,27 @@ fn add_cmd(args: &[String]) -> Result<u8, String> {
     Ok(print_next(&n))
 }
 
-fn check_ids(args: &[String], dir: &Path) -> Result<Vec<String>, String> {
+fn check_ids(args: &[String]) -> Result<Vec<(PathBuf, String)>, String> {
     if cli::valor(args, "--id").is_some() {
-        return Ok(vec![loop_id(args)?]);
+        return Ok(vec![(state_dir(args), loop_id(args)?)]);
     }
-    let ids = lp::list_ids(dir);
-    if ids.len() <= 1 {
-        return Ok(ids.into_iter().filter(|i| !foreign_owner(i)).collect());
-    }
-    Ok(ids.into_iter().filter(|i| owns_guard(i)).collect())
+    let all = all_loops(args);
+    let single = all.len() <= 1;
+    Ok(all
+        .into_iter()
+        .filter(|(_, i)| {
+            if single {
+                !foreign_owner(i)
+            } else {
+                owns_guard(i)
+            }
+        })
+        .collect())
 }
 
 fn check_cmd(args: &[String]) -> Result<u8, String> {
-    let dir = state_dir(args);
     let hook = stop_hook_input();
-    for id in check_ids(args, &dir)? {
+    for (dir, id) in check_ids(args)? {
         let rc = check_one(args, &dir, &id, &hook)?;
         if rc != 0 {
             return Ok(rc);
@@ -1033,14 +1082,13 @@ fn check_one(args: &[String], dir: &Path, id: &str, hook: &Value) -> Result<u8, 
 }
 
 fn list_cmd(args: &[String]) -> Result<u8, String> {
-    let dir = state_dir(args);
     let sps = load_sps(args);
-    let ids = lp::list_ids(&dir);
+    let ids = all_loops(args);
     if ids.is_empty() {
         println!("no sp-loops");
         return Ok(0);
     }
-    for id in ids {
+    for (dir, id) in ids {
         let Some(state) = lp::load(&dir, &id)? else {
             continue;
         };

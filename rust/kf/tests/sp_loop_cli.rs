@@ -1137,3 +1137,103 @@ fn close_guard_says_how_to_satisfy_each_missing_phase() {
     let o = child.wait_with_output().unwrap();
     assert!(err(&o).contains("fechar: close fechar"), "{}", err(&o));
 }
+
+fn in_dir(e: &Env, cwd: &Path, data: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_kf"))
+        .current_dir(cwd)
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
+        .env("CLAUDE_CODE_SESSION_ID", "session-a")
+        .env_remove("CLAUDE_PID")
+        .env_remove("KF_ROOT")
+        .env_remove("KF_STATE_DIR")
+        .env_remove("KF_WT_REDIRECT")
+        .env("XDG_DATA_HOME", data)
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .env("KF_SP_ROOT", e.central.path())
+        .arg("sp-loop")
+        .args(args)
+        .arg("--root")
+        .arg(e.root.path())
+        .arg("--report-dir")
+        .arg(e.reports.path())
+        .output()
+        .unwrap()
+}
+
+fn repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let o = Command::new("git")
+        .arg("-C")
+        .arg(dir.path())
+        .args(["init", "-q"])
+        .output()
+        .unwrap();
+    assert!(o.status.success());
+    dir
+}
+
+#[test]
+fn a_loop_keeps_its_state_across_repos_without_config() {
+    let e = Env::new();
+    let data = tempfile::tempdir().unwrap();
+    let (one, two) = (repo(), repo());
+    let run = |cwd: &Path, args: &[&str]| in_dir(&e, cwd, data.path(), args);
+    let s = run(one.path(), &["start", "--sps", "a", "--id", "gym"]);
+    assert_eq!(rc(&s), 0, "{}", err(&s));
+    for args in [
+        &["status", "--id", "gym"][..],
+        &["next", "--id", "gym"],
+        &["wait", "--delay", "60", "--id", "gym"],
+        &["list"],
+        &["stop", "--id", "gym"],
+    ] {
+        let o = run(two.path(), args);
+        assert_eq!(rc(&o), 0, "{args:?}: {}", err(&o));
+        assert!(out(&o).contains("gym") || args[0] != "list", "{}", out(&o));
+    }
+    assert!(!one.path().join(".kaizen/estado/sp-loop.gym.json").exists());
+}
+
+#[test]
+fn a_loop_that_only_exists_locally_is_still_found() {
+    let e = Env::new();
+    let data = tempfile::tempdir().unwrap();
+    let repo = repo();
+    let local = repo.path().join(".kaizen/estado");
+    let seed = Command::new(env!("CARGO_BIN_EXE_kf"))
+        .env(
+            "KF_ERRLOG",
+            concat!(env!("CARGO_TARGET_TMPDIR"), "/errors.jsonl"),
+        )
+        .env("CLAUDE_CODE_SESSION_ID", "session-a")
+        .env("SB_LOOPS_DIR", e.loops.path())
+        .env("KF_SP_ROOT", e.central.path())
+        .args(["sp-loop", "start", "--sps", "a", "--id", "old", "--root"])
+        .arg(e.root.path())
+        .arg("--state-dir")
+        .arg(&local)
+        .output()
+        .unwrap();
+    assert_eq!(rc(&seed), 0, "{}", err(&seed));
+    let o = in_dir(&e, repo.path(), data.path(), &["status", "--id", "old"]);
+    assert_eq!(rc(&o), 0, "{}", err(&o));
+    let listed = in_dir(&e, repo.path(), data.path(), &["list"]);
+    assert!(out(&listed).contains("old"), "{}", out(&listed));
+    let elsewhere = tempfile::tempdir().unwrap();
+    let o = in_dir(
+        &e,
+        repo.path(),
+        data.path(),
+        &[
+            "status",
+            "--id",
+            "old",
+            "--state-dir",
+            elsewhere.path().to_str().unwrap(),
+        ],
+    );
+    assert_eq!(rc(&o), 1, "--state-dir must win");
+}
