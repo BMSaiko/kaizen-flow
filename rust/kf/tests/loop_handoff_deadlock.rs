@@ -256,3 +256,58 @@ fn marker_of_another_loop_does_not_release_sp_loop() {
     .unwrap();
     assert_eq!(rc(&e.sp_loop(&["check"])), 2);
 }
+
+fn handoff_reading(e: &Env, target: &Path) -> Output {
+    let body = e.scratch.path().join("body.md");
+    fs::write(
+        &body,
+        format!(
+            "Próximo passo: run the tests\nObjetivo: close the loop\nLer: {}:1-2\n",
+            target.display()
+        ),
+    )
+    .unwrap();
+    e.base("loop-handoff")
+        .current_dir(e.scratch.path())
+        .args([
+            "--loop",
+            "sp-loop",
+            "--slug",
+            "moved",
+            "--dry-run",
+            "--file",
+        ])
+        .arg(&body)
+        .arg("--dir")
+        .arg(e.scratch.path().join("handoffs"))
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn a_handoff_follows_an_sp_that_left_todo() {
+    for folder in ["Doing", "Done"] {
+        let e = Env::new();
+        let dir = e.root.path().join("proj").join(folder);
+        fs::create_dir_all(&dir).unwrap();
+        let now = dir.join("moved.md");
+        fs::write(
+            &now,
+            format!("---\nstatus: {folder}\nslug: moved\nproject: proj\n---\n# moved\n"),
+        )
+        .unwrap();
+        let old = e.root.path().join("proj/TODO/moved.md");
+        let o = handoff_reading(&e, &old);
+        let err = String::from_utf8_lossy(&o.stderr).to_string();
+        assert_eq!(o.status.code(), Some(0), "{folder}: {err}");
+        let stdout = String::from_utf8_lossy(&o.stdout);
+        let written = fs::read_to_string(stdout.lines().next().unwrap()).unwrap();
+        assert!(
+            written.contains(&format!("{}:1-2", now.display())),
+            "{written}"
+        );
+        assert!(!written.contains(&old.display().to_string()), "{written}");
+        let missing = handoff_reading(&e, &e.root.path().join("proj/TODO/ghost.md"));
+        assert_ne!(missing.status.code(), Some(0));
+    }
+}

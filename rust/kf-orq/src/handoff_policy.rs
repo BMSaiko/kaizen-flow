@@ -163,6 +163,61 @@ pub fn validate_free(body: &str, bases: Option<&[PathBuf]>, extra: Vec<String>) 
     })
 }
 
+fn moved_sp(name: &str) -> Option<PathBuf> {
+    let old = Path::new(name);
+    let slug = old.file_name()?.to_str()?.strip_suffix(".md")?;
+    let folder = old.parent()?;
+    let status = folder.file_name()?.to_str()?;
+    if !["TODO", "Doing", "Done"].contains(&status) {
+        return None;
+    }
+    let project = folder.parent()?.file_name()?;
+    let sps = kf_sp::sp_resolve::central_sps();
+    let mut found = kf_sp::sp_find::find(&sps, slug, "")
+        .into_iter()
+        .filter(|sp| sp.slug == slug)
+        .filter(|sp| {
+            sp.path
+                .parent()
+                .and_then(Path::parent)
+                .and_then(Path::file_name)
+                == Some(project)
+        });
+    let first = found.next()?;
+    found.next().is_none().then(|| first.path.clone())
+}
+
+fn read_items(body: &str) -> Vec<String> {
+    field(body, "Ler")
+        .unwrap_or_default()
+        .split([',', '·'])
+        .filter_map(|item| {
+            let item = item.trim().trim_matches('`').split_whitespace().next()?;
+            Some(item.trim_matches('`').to_string())
+        })
+        .filter(|item| !item.is_empty())
+        .collect()
+}
+
+pub fn current_paths(body: &str, bases: &[PathBuf]) -> String {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let target = rx(r"^(.*?)(?::\d+(?:-\d+)?)?$");
+    let mut out = body.to_string();
+    for item in read_items(body) {
+        let Some(c) = target.captures(&item) else {
+            continue;
+        };
+        let name = c[1].replacen("~/", &format!("{home}/"), 1);
+        if bases.iter().any(|b| b.join(&name).is_file()) {
+            continue;
+        }
+        if let Some(path) = moved_sp(&name) {
+            out = out.replace(&c[1], &path.display().to_string());
+        }
+    }
+    out
+}
+
 pub fn check_read(body: &str, bases: &[PathBuf]) -> Res<()> {
     report(read_problems(body, bases))
 }
@@ -171,14 +226,8 @@ pub fn read_problems(body: &str, bases: &[PathBuf]) -> Vec<String> {
     let mut out = Vec::new();
     let home = std::env::var("HOME").unwrap_or_default();
     let target = rx(r"^(.*?)(?::(\d+)(?:-(\d+))?)?$");
-    for item in field(body, "Ler").unwrap_or_default().split([',', '·']) {
-        let item = item.trim().trim_matches('`');
-        let item = item
-            .split_whitespace()
-            .next()
-            .unwrap_or("")
-            .trim_matches('`');
-        let Some(c) = target.captures(item).filter(|_| !item.is_empty()) else {
+    for item in read_items(body) {
+        let Some(c) = target.captures(&item) else {
             continue;
         };
         let name = c[1].replacen("~/", &format!("{home}/"), 1);

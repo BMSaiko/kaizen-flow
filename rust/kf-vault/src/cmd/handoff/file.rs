@@ -155,6 +155,7 @@ pub(crate) fn write_guarded(
     let roots = policy::roots(body, guard.cwd);
     let mut bases = vec![guard.cwd.to_path_buf()];
     bases.extend(roots.iter().cloned());
+    let body = &policy::current_paths(body, &bases);
     policy::validate_free(body, Some(&bases), extra).map_err(HandoffError)?;
     let mark = policy::fingerprint(&roots, loops);
     let session = policy::Session {
