@@ -1,4 +1,4 @@
-use crate::frontmatter::{linhas, parse};
+use crate::frontmatter::{gate_timeout, linhas, parse};
 use crate::gates::parse_gates;
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pytext::{splitlines, strip, universal_newlines};
@@ -85,6 +85,7 @@ pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
     let gates_rx = rx(r"^gates:\s*$");
     let mut gates: Vec<GateSpec> = Vec::new();
     let mut inside = false;
+    let fallback = gate_timeout(text, DEFAULT_TIMEOUT);
     for line in linhas(text) {
         if gates_rx.is_match(line) {
             inside = true;
@@ -104,11 +105,11 @@ pub fn parse_gate_specs(text: &str) -> Vec<GateSpec> {
             gates.push(GateSpec {
                 cmd: m[1].to_string(),
                 cwd: ".".into(),
-                timeout: DEFAULT_TIMEOUT,
+                timeout: fallback,
             });
         } else if let (Some(m), Some(g)) = (key_rx.captures(line), gates.last_mut()) {
             match &m[1] {
-                "timeout" => g.timeout = m[2].parse().unwrap_or(DEFAULT_TIMEOUT),
+                "timeout" => g.timeout = m[2].parse().unwrap_or(fallback),
                 "cwd" => g.cwd = m[2].trim_matches(['\'', '"']).to_string(),
                 _ => {}
             }
@@ -570,6 +571,14 @@ mod tests {
         assert_eq!(behind_warning(0, "master"), "");
         assert!(behind_warning(2, "master")
             .starts_with("AVISO: a worktree está 2 commit(s) atrás de master"));
+    }
+
+    #[test]
+    fn gate_specs_fall_back_to_the_frontmatter_timeout() {
+        let t =
+            "---\ngates:\n  - cmd: a\n    timeout: 9\n  - cmd: b\ntimeout: 900\n---\ntimeout: 5\n";
+        let g = parse_gate_specs(t);
+        assert_eq!((g[0].timeout, g[1].timeout), (9, 900));
     }
 
     #[test]
