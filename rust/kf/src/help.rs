@@ -106,7 +106,7 @@ pub const TABLE: &[Entry] = &[
     e("release", "core", "Assisted release: semver, changelog and PR", "kf release (plan|prepare|publish) [--repo DIR] [--base BRANCH] [--data YYYY-MM-DD] [--gate CMD]... [--confirmo]"),
     e("tab-title", "core", "Set the terminal tab title", "kf tab-title SLUG [--pane N]"),
     e("sb-worktree", "git", "Manage vault worktrees", "kf sb-worktree (ensure SLUG [--map PATH...]|needs PATH...|merge SLUG [--force]|finish SLUG [--force]|clean SLUG|clean-all [--yes]|list|report [--json]|slug-of PATH...|target-prune [--days N] [--yes]|tmp-prune [--dir DIR] [--days N] [--yes]) [--repo DIR]"),
-    e("wt-curator", "git", "Review and clean stale worktrees", "kf wt-curator [--repo DIR] [--dias N] [--json | --aplicar]"),
+    e("wt-curator", "git", "Review and clean stale worktrees", "kf wt-curator [--repo DIR | --all DIR [--all DIR]... [--idle-hours N]] [--dias N] [--json | --aplicar]"),
     e("auto-commit", "git", "Stage and commit with an explicit message", "kf auto-commit [--repo DIR] --prefix PATH... -m MSG"),
     e("guard", "git", "Guard against dangerous git operations", "kf guard < event.json | kf guard diff [--repo DIR] [--base REF] | kf guard check [--command CMD | --path FILE] [--cwd DIR] [--only RULE] | kf guard audit [--home DIR] [--code-root DIR]"),
     e("push-guard", "hook", "Hook that blocks unsafe pushes", "kf push-guard < event.json"),
