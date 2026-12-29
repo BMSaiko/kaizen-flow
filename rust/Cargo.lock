@@ -771,14 +771,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kf-testrun"
-version = "0.5.0"
-dependencies = [
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "kf-usage"
 version = "0.5.0"
 dependencies = [

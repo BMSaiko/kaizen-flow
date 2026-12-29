@@ -66,4 +66,4 @@ A migração para Rust acabou: não há nenhum `.py` no repo. A política e o hi
 
 ## Branch protection (ação do maintainer)
 
-Em Settings → Branches → `main`, exigir como checks do PR os jobs do `ci.yml` (`test`, `smoke`, `quality`, `rust`, `1000x`). Detalhe em [docs/testes.md](docs/testes.md).
+Em Settings → Branches → `main`, exigir como checks do PR os dois jobs do `ci.yml` (`tests` e `checks`). Detalhe em [docs/testes.md](docs/testes.md).

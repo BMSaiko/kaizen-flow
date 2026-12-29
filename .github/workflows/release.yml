@@ -7,8 +7,6 @@ permissions:
 jobs:
   test:
     uses: ./.github/workflows/test.yml
-    with:
-      matrix: '{"os":["ubuntu-latest"]}'
   release:
     needs: test
     runs-on: ubuntu-22.04
