@@ -652,6 +652,7 @@ pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
     candidates.push(base.clone());
     candidates.push(slug.to_string());
     if slug_dated(slug) {
+        candidates.push(slug_in_date(slug));
         if let Ok(undated) = name_of(&slug_in_date(slug)) {
             candidates.push(undated);
         }
@@ -2084,6 +2085,27 @@ mod full_slug_tests {
         assert_eq!(worktree_for_slug(&repo, other).unwrap(), None);
         assert!(clean(&repo, other).unwrap().contains("já não existe"));
         assert!(wt.exists());
+        assert!(clean(&repo, slug).unwrap().contains("removida"));
+        assert!(!wt.exists());
+    }
+
+    #[test]
+    fn clean_finds_a_worktree_named_with_the_full_slug_without_its_date() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]).unwrap();
+        git(&repo, &["config", "user.name", "t"]).unwrap();
+        git(&repo, &["config", "user.email", "t"]).unwrap();
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]).unwrap();
+        let wt = tmp.path().join("wt");
+        let branch = "agent/fitness-combat-platform-gym-alerts";
+        git(
+            &repo,
+            &["worktree", "add", "-q", wt.to_str().unwrap(), "-b", branch],
+        )
+        .unwrap();
+        let slug = "fitness-combat-platform-gym-alerts-2026-12-29";
         assert!(clean(&repo, slug).unwrap().contains("removida"));
         assert!(!wt.exists());
     }
