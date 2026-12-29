@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Added (scenario round in grill-me)
+
+- `grill-me` proposes use cases, edge cases, errors and requirements with a recommendation; the user only accepts or rejects them.
+
 ### Fixed (report heading)
 
 - `kf next` and the close checks read the PR URL from the `## Report` heading, not from a mention of it earlier in the story.
