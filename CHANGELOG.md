@@ -5,6 +5,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (sp-loop over repos without `kaizen.config.json`)
+
+- `kf sp-loop` keeps its state in the global folder from any directory; a loop that only exists in the local `.kaizen/estado` is still found.
+- `kf sp-fechar` and `kf next` print `kf sp-fechar <slug> --auto-evidencia` for a merged PR in a repo without `worktree-pr`, and `kf ci-watch` names it on an already merged PR.
+- `--auto-evidencia` now clears the `fechar` phase even when the close stops at a later check.
+- `kf painel vivo` returns 0 for a story without a panel queue entry.
+- `kf handoff`, `kf loop-handoff` and `kf sp-handoff --write` follow a story named in `Ler` by its old `TODO/`, `Doing/` or `Done/` path.
+
 ### Changed (handoff validation)
 
 - Handoffs and story progress have no line limit; the 2000 characters and 5 files in `Ler` stay.

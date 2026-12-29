@@ -39,7 +39,7 @@ O hook é um acelerador opcional; o mesmo estado escreve-se por comando, sem nen
 | Comando | Efeito |
 |---|---|
 | `kf painel estado <estado> [--motivo T] [--slug S] [--root R]` | transita o SP para `<estado>` (mesmas transições e tetos do hook); `--motivo` só com `pergunta` |
-| `kf painel vivo [--slug S] [--root R]` | regista o heartbeat no campo `vivo` |
+| `kf painel vivo [--slug S] [--root R]` | regista o heartbeat no campo `vivo`; sem entrada na fila não faz nada (rc 0) |
 | `kf painel parado [--slug S] [--root R]` | rc 0 `parado`, rc 1 `vivo`, rc 3 sem fila |
 
 O slug vem de `KAIZEN_SLUG`, do ramo `agent/<slug>` ou de `--slug`, como no hook. Um painel conta **parado** quando não tem heartbeat recente nem atividade em `git` (último commit) nem mtime do ficheiro do SP além de `KF_PAINEL_LIMITE_S` (default 900 s); sem ficheiro de estado conta vivo. O `sp-loop check` usa esta classificação de forma lazy (sem daemon). Teste hermético sem hooks: `rust/kf/tests/panel_no_hooks.rs`.

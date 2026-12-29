@@ -5,7 +5,7 @@ version: 1.0.0
 ---
 # sp-loop
 
-Loop de execução de SPs: o estado vive em `kf sp-loop` (`.kaizen/estado/`) e o dono da sessão em `kf loop-state` (chave `sp-loop-<id>`; `sp-loop` para o id `default`). Vários loops em simultâneo: um `--id` por painel/sessão; `kf sp-loop next` reserva o SP com claim exclusivo (rc 4 = ocupado), libertado em fail/stop/Done e expirado se o dono morrer. `kf sp-loop list` mostra os loops ativos. Sem `--id` = `default`. Corre como o `/loop` dinâmico da harness, sem grill nem perguntas ao utilizador.
+Loop de execução de SPs: o estado vive em `kf sp-loop` (pasta global `~/.local/share/kaizen-flow/estado/`, igual a partir de qualquer repo) e o dono da sessão em `kf loop-state` (chave `sp-loop-<id>`; `sp-loop` para o id `default`). Vários loops em simultâneo: um `--id` por painel/sessão; `kf sp-loop next` reserva o SP com claim exclusivo (rc 4 = ocupado), libertado em fail/stop/Done e expirado se o dono morrer. `kf sp-loop list` mostra os loops ativos. Sem `--id` = `default`. Corre como o `/loop` dinâmico da harness, sem grill nem perguntas ao utilizador.
 
 ## Arranque
 `/sp-loop [--id <nome>] <alvos> [até HH:MM]` (todos os `kf sp-loop`/`kf loop-state` abaixo levam o mesmo `--id`; `<chave>` = `sp-loop-<nome>`):
