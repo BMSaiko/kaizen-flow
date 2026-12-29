@@ -551,3 +551,129 @@ fn red_gate_revokes_the_earlier_green_one() {
     assert_eq!(rc, 1, "{out}");
     assert!(missing());
 }
+
+fn drop_config(fx: &Fx) {
+    git(&fx.repo(), &["rm", "-q", "kaizen.config.json"]);
+    git(&fx.repo(), &["commit", "-q", "-m", "drop config"]);
+}
+
+fn fake_pr(fx: &Fx, state: &str, checks_rc: i32) {
+    fx.fake_gh("");
+    let merged_at = if state == "MERGED" {
+        "\"2026-12-28T10:00:00Z\""
+    } else {
+        "null"
+    };
+    fs::write(
+        fx.dir.path().join("bin").join("gh"),
+        format!(
+            "#!/bin/sh\nif [ \"$2\" = checks ]; then exit {checks_rc}; fi\ncat <<'JSON'\n{{\"state\":\"{state}\",\"mergedAt\":{merged_at},\"statusCheckRollup\":[],\"files\":[]}}\nJSON\n"
+        ),
+    )
+    .unwrap();
+}
+
+fn reported_sp(fx: &Fx) -> PathBuf {
+    let path = fx.sp(SLUG);
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(
+        &path,
+        format!("{text}\n## Report\n\nhttps://github.com/o/r/pull/7\n"),
+    )
+    .unwrap();
+    path
+}
+
+const CLOSE_FLAGS: [&str; 6] = [
+    "--sem-reflect",
+    "--sem-prova",
+    "test",
+    "--sem-commit",
+    "--sem-testes",
+    "--sem-budget",
+];
+
+fn run_printed_command(fx: &Fx) -> (i32, String, String) {
+    for phase in ["dr", "grill", "dp", "da", "docs", "report", "reflect"] {
+        let (rc, out) = fx.done(SLUG, phase, "note in proofs/");
+        assert_eq!(rc, 0, "{phase}: {out}");
+    }
+    let mut plain = vec!["sp-fechar", SLUG];
+    plain.extend(CLOSE_FLAGS);
+    let (rc, hint) = fx.kf(&plain);
+    assert_ne!(rc, 0, "{hint}");
+    let printed = hint
+        .lines()
+        .find_map(|l| l.find("kf sp-fechar ").map(|at| l[at + 3..].to_string()))
+        .unwrap_or_else(|| panic!("no sp-fechar command in: {hint}"));
+    let mut args: Vec<&str> = printed.split_whitespace().collect();
+    args.extend(CLOSE_FLAGS);
+    let (rc, out) = fx.kf(&args);
+    (rc, out, printed)
+}
+
+#[test]
+fn the_printed_command_closes_fechar_in_a_repo_without_config() {
+    let fx = Fx::new("true");
+    drop_config(&fx);
+    let sp = reported_sp(&fx);
+    fake_pr(&fx, "MERGED", 0);
+    let (rc, out, printed) = run_printed_command(&fx);
+    assert_eq!(rc, 0, "{printed}: {out}");
+    assert!(!sp.is_file(), "{out}");
+}
+
+#[test]
+fn auto_evidence_clears_fechar_even_when_the_close_stops_later() {
+    let fx = Fx::new("true");
+    drop_config(&fx);
+    let sp = reported_sp(&fx);
+    let text = fs::read_to_string(&sp).unwrap();
+    fs::write(&sp, text.replace("## Prova de done\n\ngates\n", "")).unwrap();
+    fake_pr(&fx, "MERGED", 0);
+    for phase in ["dr", "grill", "dp", "da", "docs", "report", "reflect"] {
+        fx.done(SLUG, phase, "note in proofs/");
+    }
+    let (rc, out) = fx.kf(&["sp-fechar", SLUG, "--auto-evidencia"]);
+    assert_ne!(rc, 0, "{out}");
+    let (rc, out) = fx.kf(&["fase-check", "--slug", SLUG]);
+    assert_eq!(rc, 0, "{out}");
+}
+
+#[test]
+fn the_printed_command_refuses_an_open_or_red_pr() {
+    for (state, checks_rc) in [("OPEN", 0), ("MERGED", 1)] {
+        let fx = Fx::new("true");
+        drop_config(&fx);
+        let sp = reported_sp(&fx);
+        fake_pr(&fx, state, checks_rc);
+        let (rc, out, printed) = run_printed_command(&fx);
+        assert_ne!(rc, 0, "{state} {checks_rc} {printed}: {out}");
+        assert!(sp.is_file(), "{out}");
+    }
+}
+
+#[test]
+fn a_worktree_pr_repo_keeps_the_gate_hint() {
+    let fx = Fx::new("true");
+    reported_sp(&fx);
+    let mut plain = vec!["sp-fechar", SLUG];
+    plain.extend(CLOSE_FLAGS);
+    let (_, out) = fx.kf(&plain);
+    assert!(out.contains("kf gate --full"), "{out}");
+    assert!(!out.contains("--auto-evidencia"), "{out}");
+}
+
+#[test]
+fn ci_watch_on_a_merged_pr_names_the_closing_command() {
+    let fx = Fx::new("true");
+    fx.sp(SLUG);
+    fx.fake_gh(&pr_view("MERGED", "SUCCESS", "agent/proj-proofs"));
+    let (rc, out) = fx.kf(&["ci-watch", "9", "--once"]);
+    assert_eq!(rc, 0, "{out}");
+    assert!(
+        out.contains(&format!("kf sp-fechar {SLUG} --auto-evidencia")),
+        "{out}"
+    );
+    assert_eq!(fx.journal(SLUG), "");
+}

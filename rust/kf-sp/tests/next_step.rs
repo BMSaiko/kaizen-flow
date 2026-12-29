@@ -30,6 +30,7 @@ fn remote(pr: Pr) -> Option<Remote> {
         stale: false,
         unpushed: false,
         method: true,
+        unreported: false,
         auto_merge: true,
         audit: None,
         pr,
@@ -591,7 +592,11 @@ fn a_repo_that_does_not_merge_alone_waits_for_a_human() {
     assert!(!s.cmd.unwrap().contains("pr-fechar"));
     let s = decide(&no_method(remote(Pr::Merged)));
     assert!(s.block.is_none());
-    assert!(s.cmd.unwrap().contains("passo fechar/commit"));
+    assert_eq!(s.cmd.as_deref(), Some("kf sp-fechar s --auto-evidencia"));
+    let s = decide(&no_method(changed(remote(Pr::Merged), |r| {
+        r.unreported = true
+    })));
+    assert!(s.block.unwrap().text.contains("## Report"));
 }
 
 #[test]

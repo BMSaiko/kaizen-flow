@@ -680,6 +680,16 @@ fn record_ci(pr: &str, repo: Option<&str>, state: &str) -> String {
             );
         }
     }
+    if state == "merged" {
+        let slug =
+            crate::pr_watch::sp_of_pr(pr, Path::new(".")).unwrap_or_else(|_| "<slug>".into());
+        return kf_sp::phase_proof::not_recorded(
+            command,
+            &format!(
+                "PR {pr} was already merged, its checks were not verified; verify them and close with `kf sp-fechar {slug} --auto-evidencia`"
+            ),
+        );
+    }
     if state != "ready" {
         return kf_sp::phase_proof::not_recorded(
             command,

@@ -504,6 +504,7 @@ fn execute(a: Args) -> Res<u8> {
         let mut bases = vec![cwd.clone()];
         bases.extend(policy::sp_worktree(&sp_text, &key, &cwd));
         bases.extend(policy::roots(&body, &cwd));
+        let body = policy::current_paths(&body, &bases);
         let mut problems: Vec<String> = sp_progress::check_resume_fields(&body)
             .err()
             .filter(|_| !policy::nothing_left(&body))
