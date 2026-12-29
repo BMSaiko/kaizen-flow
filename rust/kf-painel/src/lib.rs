@@ -249,10 +249,12 @@ fn registrar_vivo(slug: &str, root: Option<&str>) -> R<()> {
     }
     let r = raiz(root);
     if !r.is_dir() {
-        return Err(());
+        return Ok(());
     }
     kf_disco::bloqueio(&r.join("estado"), ESPERA_LOCK_S, || {
-        let fid = procurar(&r, slug)?;
+        let Ok(fid) = procurar(&r, slug) else {
+            return Ok(());
+        };
         let p = r.join(&fid).join(format!("{slug}.json"));
         let mut sp = read_sp(&p)?;
         sp.insert("vivo".to_string(), s(&ts()));
@@ -1007,15 +1009,22 @@ mod tests {
         let vivo = sp["vivo"].as_str().expect("campo vivo escrito");
         assert!(iso_para_epoch(vivo).is_some(), "{vivo}");
         let vazio = tempfile::tempdir().unwrap();
-        assert_eq!(
+        let sem_fila = |slug: &str| {
             command(&args(&[
                 "vivo",
                 "--slug",
-                "demo",
+                slug,
                 "--root",
-                &raiz_de(vazio.path())
+                &raiz_de(vazio.path()),
             ]))
-            .2,
+            .2
+        };
+        assert_eq!(sem_fila("demo"), 0);
+        assert_eq!(sem_fila("../demo"), 3);
+        assert!(sp_files(vazio.path()).is_empty());
+        escreve(&t.path().join(FILA).join("demo.json"), "not json");
+        assert_eq!(
+            command(&args(&["vivo", "--slug", "demo", "--root", &root])).2,
             3
         );
     }

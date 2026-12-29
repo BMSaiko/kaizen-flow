@@ -238,7 +238,9 @@ fn rc_de_uso_sem_fila_e_sem_slug() {
         T0,
         &["painel", "vivo", "--slug", "fantasma", "--root", &root],
     );
-    assert_eq!(o.status.code(), Some(3));
+    assert_eq!(o.status.code(), Some(0));
+    assert!(o.stderr.is_empty());
+    assert!(!sim.root.path().join("fantasma.json").exists());
 
     let o = sim.correr(T0, &["painel", "parado"]);
     assert_eq!(o.status.code(), Some(3));
