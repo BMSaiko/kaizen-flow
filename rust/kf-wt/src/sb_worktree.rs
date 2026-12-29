@@ -1581,6 +1581,15 @@ pub fn run(args: &[String]) -> u8 {
     let rest = &args[1..];
     match cmd.as_str() {
         "target-prune" => {
+            if let Some(root) = cli::valor(rest, "--all") {
+                let days = cli::valor(rest, "--days")
+                    .and_then(|d| d.parse::<u64>().ok())
+                    .unwrap_or(3);
+                let report =
+                    crate::target_prune::prune_all(Path::new(&root), days, cli::tem(rest, "--yes"));
+                println!("{}", report.lines.join("\n"));
+                return 0;
+            }
             let repo = match cli::valor(rest, "--repo") {
                 Some(r) => PathBuf::from(r),
                 None => {
