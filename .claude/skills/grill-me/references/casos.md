@@ -9,7 +9,7 @@
 | Contraditório | «Sem tocar em scripts, mas o gate novo tem de correr no `kf sp-gates`» | 1 (a contradição, com as 2 leituras como opções) | decisão que resolve a contradição |
 | Semente vazia | `TBD` / `<descreve o plano>` | 0 (bloqueio, nenhuma ronda) | 1 linha de bloqueio + o que colar |
 
-Contagem = perguntas feitas ao user; factos descobertos com `Read`/`Grep` não contam.
+Contagem = perguntas feitas ao user antes da ronda de cenários (§4 da skill), que se soma a todos os casos menos à semente vazia; factos descobertos com `Read`/`Grep` não contam.
 
 ## Fronteira de âmbito em mudanças em bloco
 
