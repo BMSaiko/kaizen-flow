@@ -33,7 +33,22 @@ fn covers(commands: &[String], workflows: &[String]) -> bool {
             normalize(line.strip_prefix("run:").unwrap_or(line))
         })
         .collect();
-    !commands.is_empty() && commands.iter().all(|c| steps.contains(&normalize(c)))
+    !commands.is_empty() && commands.iter().all(|c| step_covers(&steps, &normalize(c)))
+}
+
+fn step_covers(steps: &[String], command: &str) -> bool {
+    let has = |wanted: &str| steps.iter().any(|s| s == wanted);
+    if has(command) {
+        return true;
+    }
+    if command == "cargo test" {
+        return has("cargo nextest run") && has("cargo test --doc");
+    }
+    command.starts_with("cargo clippy")
+        && !command.contains("--all-targets")
+        && steps
+            .iter()
+            .any(|s| s.replacen(" --all-targets", "", 1) == command)
 }
 
 fn green_head(json: &str) -> Option<String> {
@@ -63,10 +78,25 @@ fn pr_workflows(repo: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(repo.join(".github/workflows")) else {
         return Vec::new();
     };
-    entries
+    let files: Vec<(String, String)> = entries
         .flatten()
-        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
-        .filter(|t| t.contains("pull_request") || t.contains("workflow_call"))
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            std::fs::read_to_string(e.path()).ok().map(|t| (name, t))
+        })
+        .collect();
+    let on_pr: Vec<&String> = files
+        .iter()
+        .filter(|(_, t)| t.contains("pull_request"))
+        .map(|(_, t)| t)
+        .collect();
+    files
+        .iter()
+        .filter(|(name, t)| {
+            let used = format!("uses: ./.github/workflows/{name}");
+            t.contains("pull_request") || on_pr.iter().any(|w| w.contains(&used))
+        })
+        .map(|(_, t)| t.clone())
         .collect()
 }
 
@@ -242,5 +272,52 @@ mod tests {
         assert!(check());
         commit("b");
         assert!(!check());
+    }
+
+    fn only_gate(ci: &str, gate: &str) -> bool {
+        covers(&[gate.to_string()], &[ci.to_string()])
+    }
+
+    #[test]
+    fn nextest_needs_doctests_to_prove_cargo_test() {
+        let both = "- run: cargo nextest run --manifest-path rust/Cargo.toml\n- run: cargo test --doc --manifest-path rust/Cargo.toml\n";
+        assert!(only_gate(
+            both,
+            "cargo test --manifest-path rust/Cargo.toml"
+        ));
+        let alone = "- run: cargo nextest run --manifest-path rust/Cargo.toml\n";
+        assert!(!only_gate(alone, "cargo test"));
+        assert!(!only_gate(both, "cargo test -p other"));
+    }
+
+    #[test]
+    fn clippy_on_all_targets_proves_the_plain_one_only() {
+        let all = "- run: cargo clippy --all-targets -- -D warnings\n";
+        let plain = "- run: cargo clippy -- -D warnings\n";
+        assert!(only_gate(all, "cargo clippy -- -D warnings"));
+        assert!(!only_gate(
+            plain,
+            "cargo clippy --all-targets -- -D warnings"
+        ));
+    }
+
+    #[test]
+    fn reusable_workflow_counts_only_when_a_pull_request_one_uses_it() {
+        let dir = repo();
+        let flows = dir.path().join(".github/workflows");
+        std::fs::write(
+            flows.join("test.yml"),
+            "on:\n  workflow_call:\njobs:\n  t:\n    steps:\n      - run: kf ds-lint\n",
+        )
+        .unwrap();
+        let gate = vec!["kf ds-lint".to_string()];
+        let proof = || proven_by_ci(dir.path(), None, URL, &gate, |_| Some(GREEN.into()));
+        assert!(!proof());
+        std::fs::write(
+            flows.join("ci.yml"),
+            format!("{CI}  t:\n    uses: ./.github/workflows/test.yml\n"),
+        )
+        .unwrap();
+        assert!(proof());
     }
 }
