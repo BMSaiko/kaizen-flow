@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed (autonomous merge docs)
+
+- `michi-modo-auto.md` and `docs/config.md` say that `merge: auto` in an SP does not merge in a repo without the `worktree-pr` method and `pr_merge: auto-se-verde`.
+
 ### Changed (faster CI)
 
 - `ci.yml` runs two jobs, `tests` (nextest and doctests) and `checks` (fmt, clippy on all targets and the gates), on a development build; only the release compiles with LTO.
