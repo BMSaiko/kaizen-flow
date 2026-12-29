@@ -146,18 +146,14 @@ pub fn launch(req: &Request, backend: &dyn Backend, io: &mut dyn Io) -> Result<L
         ("origem_pane".into(), req.origin.1.clone()),
     ];
     let reg = pe::register(&q, &k, req.root, None, &fields).map_err(|e| e.msg)?;
-    if reg.get("estado").and_then(|v| v.as_str()) == Some("falhou") {
-        pe::transition(
-            &k,
-            "pendente",
-            None,
-            Some(&q),
-            req.root,
-            None,
-            false,
-            &vec![],
-        )
-        .map_err(|e| e.msg)?;
+    let reopen: &[&str] = match reg.get("estado").and_then(|v| v.as_str()) {
+        Some("done") => &["bloqueado", "pendente"],
+        Some("falhou") => &["pendente"],
+        _ => &[],
+    };
+    for state in reopen {
+        pe::transition(&k, state, None, Some(&q), req.root, None, false, &vec![])
+            .map_err(|e| e.msg)?;
     }
     let claim: Fields = vec![("modelo".into(), Some(model.clone()))];
     let mut claimed = pe::claim_slot(&k, Some(&q), req.root, None, &claim).map_err(|e| e.msg)?;

@@ -367,6 +367,30 @@ fn lancar_abre_painel_titulo_envia_e_regista() {
 }
 
 #[test]
+fn lancar_reabre_um_painel_ja_terminado() {
+    let e = Env::new();
+    let b = Fake::ok();
+    lancar(&e, &b, Some((None, None)));
+    let k = "sp-autor-proj-x-2026-11-11";
+    let fila = kf_vault::cmd::pane_launch::queue(Some(&e.root())).unwrap();
+    pe::transition(
+        k,
+        "done",
+        None,
+        Some(&fila),
+        Some(&e.root()),
+        None,
+        false,
+        &vec![],
+    )
+    .unwrap();
+    let res = lancar(&e, &b, Some((None, None)));
+    assert_eq!(res.state, "a-correr");
+    assert_eq!(b.opened.borrow().len(), 2);
+    assert_eq!(estado(&e, k)["estado"], "a-correr");
+}
+
+#[test]
 fn lancar_sem_vaga_fica_pendente() {
     let e = Env::new();
     encher_teto(&e.root());
