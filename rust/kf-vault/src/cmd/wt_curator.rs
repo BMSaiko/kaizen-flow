@@ -16,6 +16,7 @@ type R<T> = Result<T, String>;
 
 const DIAS_DEFEITO: i64 = 7;
 const CACHE_TTL: i64 = 600;
+const IDLE_HOURS: i64 = 24;
 const NOME_RE: &str = r"^[a-z0-9][a-z0-9-]{0,30}$";
 
 thread_local! {
@@ -641,6 +642,126 @@ fn hook(repo: &Path, dias: i64) -> (String, i32) {
     (out, 0)
 }
 
+fn git_dir(wt: &Path) -> Option<PathBuf> {
+    git(wt, &["rev-parse", "--absolute-git-dir"])
+        .ok()
+        .map(PathBuf::from)
+}
+
+fn idle_seconds(wt: &Path) -> Option<i64> {
+    let dir = git_dir(wt)?;
+    let latest = [wt.join(".git"), dir.join("HEAD"), dir.join("logs/HEAD")]
+        .iter()
+        .filter_map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+        .filter_map(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64)
+        .max()?;
+    Some(time::agora() - latest)
+}
+
+fn occupied(wt: &Path) -> bool {
+    let Ok(target) = wt.canonicalize() else {
+        return false;
+    };
+    let Ok(procs) = std::fs::read_dir("/proc") else {
+        return false;
+    };
+    procs
+        .flatten()
+        .filter_map(|p| std::fs::read_link(p.path().join("cwd")).ok())
+        .any(|cwd| cwd.starts_with(&target))
+}
+
+fn apply_idle_rule(repo: &Path, lines: &mut [Linha], hours: i64) {
+    let merged = merged_and_clean(repo);
+    for l in lines.iter_mut() {
+        let orphan_session = l.classe == "sem-sp" && merged.contains(&l.slug);
+        if l.classe == "ramo-orfao" || !(orphan_session || l.acao == "limpar") {
+            continue;
+        }
+        let wt = PathBuf::from(&l.path);
+        if occupied(&wt) {
+            l.acao = "ficar".into();
+            l.motivo = "processo ativo dentro da worktree".into();
+        } else if idle_seconds(&wt).is_none_or(|s| s < hours * 3600) {
+            l.acao = "ficar".into();
+            l.motivo = format!("usada há menos de {hours} h");
+        } else {
+            l.acao = "limpar".into();
+            l.motivo = format!("integrada, limpa e parada há mais de {hours} h");
+        }
+    }
+}
+
+fn merged_and_clean(repo: &Path) -> HashSet<String> {
+    report(repo, None)
+        .map(|rows| {
+            rows.into_iter()
+                .filter(|r| !r.dirty && r.ahead == 0)
+                .map(|r| r.slug)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn repositories(dir: &Path) -> Vec<PathBuf> {
+    if dir.join(".git").is_dir() {
+        return vec![dir.to_path_buf()];
+    }
+    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.join(".git").is_dir())
+        .collect();
+    found.sort();
+    found
+}
+
+fn sweep(dirs: &[String], days: i64, hours: i64, apply: bool) -> (String, String, i32) {
+    let atual = toplevel(&std::env::current_dir().unwrap_or_default()).ok();
+    let (mut out, mut err, mut rc) = (String::new(), String::new(), 0);
+    for repo in dirs.iter().flat_map(|d| repositories(Path::new(d))) {
+        let result = inventario(&repo, atual.as_deref(), days).and_then(|mut lines| {
+            apply_idle_rule(&repo, &mut lines, hours);
+            let targets = lines.iter().filter(|l| l.acao == "limpar").count();
+            if targets == 0 {
+                return Ok(Vec::new());
+            }
+            if apply {
+                aplicar(&repo, &lines)
+            } else {
+                Ok(texto(&lines))
+            }
+        });
+        match result {
+            Ok(done) if done.is_empty() => {}
+            Ok(done) => {
+                if done.iter().any(|l| l.contains(": erro: ")) {
+                    rc = 1;
+                }
+                out.push_str(&format!("== {}\n{}\n", repo.display(), done.join("\n")));
+            }
+            Err(e) => {
+                err.push_str(&format!("{}: erro: {e}\n", repo.display()));
+                rc = 1;
+            }
+        }
+    }
+    if out.is_empty() && rc == 0 {
+        out.push_str("nada a limpar\n");
+    }
+    (out, err, rc)
+}
+
+fn values(args: &[String], flag: &str) -> Vec<String> {
+    args.windows(2)
+        .filter(|w| w[0] == flag)
+        .map(|w| w[1].clone())
+        .collect()
+}
+
 pub fn executar(args: &[String]) -> (String, String, i32) {
     let dias = match cli::valor(args, "--dias") {
         Some(v) => match v.parse::<i64>() {
@@ -656,6 +777,28 @@ pub fn executar(args: &[String]) -> (String, String, i32) {
         None => DIAS_DEFEITO,
     };
     let repo_arg = cli::valor(args, "--repo");
+    let all = values(args, "--all");
+    if args.iter().any(|a| a == "--all") {
+        if all.is_empty() || all.iter().any(|d| !Path::new(d).is_dir()) {
+            return (
+                String::new(),
+                "wt-curator: --all needs an existing directory\n".into(),
+                2,
+            );
+        }
+        let hours = match cli::valor(args, "--idle-hours").map(|v| v.parse::<i64>()) {
+            None => IDLE_HOURS,
+            Some(Ok(h)) if h >= 0 => h,
+            Some(_) => {
+                return (
+                    String::new(),
+                    "wt-curator: --idle-hours inválido\n".into(),
+                    2,
+                )
+            }
+        };
+        return sweep(&all, dias, hours, cli::tem(args, "--aplicar"));
+    }
     if cli::tem(args, "--hook") {
         let (out, rc) = hook(Path::new(&repo_arg.unwrap_or_else(|| ".".into())), dias);
         return (out, String::new(), rc);
@@ -1145,5 +1288,73 @@ mod tests {
         let repo = dir.path().join("nao-existe");
         let (out, _, rc) = executar(&args(&["--repo", &repo.to_string_lossy(), "--hook"]));
         assert_eq!((rc, out.as_str()), (0, ""));
+    }
+
+    fn sweep_args(root: &Path, hours: &str) -> Vec<String> {
+        args(&[
+            "--all",
+            &root.to_string_lossy(),
+            "--idle-hours",
+            hours,
+            "--aplicar",
+        ])
+    }
+
+    #[test]
+    fn sweep_removes_only_idle_merged_clean_worktrees() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = repo_tmp(dir.path());
+        ensure(&repo, "no-sp");
+        git_cmd(&repo, &["config", "--unset", "sbwt.no-sp.slug"]);
+        let dirty = ensure(&repo, "dirty");
+        fs::write(dirty.join("new.txt"), "n\n").unwrap();
+        let ahead = ensure(&repo, "ahead");
+        commit(&ahead, "f.txt", None);
+
+        let (_, _, rc) = executar(&sweep_args(dir.path(), "1"));
+        assert_eq!(rc, 0);
+        assert!(git_cmd(&repo, &["branch", "--list", "agent/*"]).contains("agent/no-sp"));
+
+        let (out, err, rc) = executar(&sweep_args(dir.path(), "0"));
+        assert_eq!((rc, err.as_str()), (0, ""), "{out}");
+        let branches = git_cmd(&repo, &["branch", "--list", "agent/*"]);
+        assert!(!branches.contains("agent/no-sp"), "{out}");
+        assert!(branches.contains("agent/dirty"));
+        assert!(branches.contains("agent/ahead"));
+    }
+
+    #[test]
+    fn sweep_keeps_a_worktree_with_a_process_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = repo_tmp(dir.path());
+        let busy = ensure(&repo, "busy");
+        let mut child = Command::new("sleep")
+            .arg("30")
+            .current_dir(&busy)
+            .spawn()
+            .unwrap();
+        let (_, _, rc) = executar(&sweep_args(dir.path(), "0"));
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(rc, 0);
+        assert!(busy.exists());
+    }
+
+    #[test]
+    fn sweep_rejects_bad_arguments_without_touching_anything() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = repo_tmp(dir.path());
+        ensure(&repo, "s-int");
+        let before = estado(&repo);
+        let root = dir.path().to_string_lossy().into_owned();
+        for bad in [
+            vec!["--repo", &repo.to_string_lossy(), "--aplicar", "--all"],
+            vec!["--all", "/no/such/dir", "--aplicar"],
+            vec!["--all", &root, "--idle-hours", "-1", "--aplicar"],
+            vec!["--all", &root, "--idle-hours", "x", "--aplicar"],
+        ] {
+            assert_eq!(executar(&args(&bad)).2, 2, "{bad:?}");
+        }
+        assert_eq!(estado(&repo), before);
     }
 }
