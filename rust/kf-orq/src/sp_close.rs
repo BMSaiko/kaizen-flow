@@ -740,7 +740,7 @@ pub fn preflight(
             out.push(format!(
                 "FALTA: fases {}\n{}",
                 falta.join(", "),
-                kf_sp::phases::hints(&falta).trim_end()
+                phase_hints(commit_dir, &sp.slug, &falta)
             ));
         }
     }
@@ -808,6 +808,20 @@ pub fn proven_pr(
     Ok(url)
 }
 
+fn phase_hints(commit_dir: &Path, slug: &str, missing: &[String]) -> String {
+    let method = kf_config::desenvolvimento(&kf_config::ler(commit_dir));
+    let mut text = kf_sp::phases::hints(missing);
+    if method["metodo"] != "worktree-pr" {
+        text = text.replace(
+            kf_sp::phases::how_to_satisfy("fechar"),
+            &format!(
+                "close fechar with the merged PR URL in ## Report: kf sp-fechar {slug} --auto-evidencia\n  without PRs: kf sp-journal passo fechar/commit, then kf sp-journal fim"
+            ),
+        );
+    }
+    text.trim_end().to_string()
+}
+
 pub fn auto_evidence(
     root: &Path,
     slug: &str,
@@ -819,7 +833,14 @@ pub fn auto_evidence(
     let url = proven_pr(text, view, checks)?;
     let mut lines = Vec::new();
     for phase in missing {
-        kf_sp::sp_journal::evidence(root, slug, phase, "gh pr checks", 0, &url)?;
+        let steps: &[Option<&str>] = if phase == "fechar" {
+            &[Some("gates"), Some("pr")]
+        } else {
+            &[None]
+        };
+        for step in steps {
+            kf_sp::sp_journal::evidence_step(root, slug, (phase, *step), "gh pr checks", 0, &url)?;
+        }
         lines.push(format!(
             "fase {phase}: auto-evidencia (PR fundido, CI verde, {url})"
         ));
@@ -926,9 +947,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
                 1,
                 vec![
                     format!("faltam fases: {}", falta.join(", ")),
-                    kf_sp::phases::hints(&falta)
-                    .trim_end()
-                    .to_string(),
+                    phase_hints(&o.commit_dir, &slug, &falta),
                     format!(
                         "{slug}: SP continua em Doing (kf sp-journal skip --fase F --motivo M, ou --sem-fases \"motivo\")"
                     ),

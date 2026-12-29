@@ -112,6 +112,7 @@ pub struct Remote {
     pub stale: bool,
     pub unpushed: bool,
     pub method: bool,
+    pub unreported: bool,
     pub auto_merge: bool,
     pub audit: Option<Audit>,
     pub pr: Pr,
@@ -446,9 +447,23 @@ fn ship(f: &Facts) -> Step {
                 "merge",
             )
         }
-        Pr::Merged if !r.method => {
-            f.begin_or_end("fechar", "commit", "PR merged, por registar no journal")
-        }
+        Pr::Merged if !r.method => match &f.open {
+            Some((p, _, _)) if canonical_of(p) == Some("fechar") => {
+                f.begin_or_end("fechar", "commit", "PR merged, por registar no journal")
+            }
+            _ => {
+                let s = f.step(
+                    "fechar",
+                    format!("kf sp-fechar {} --auto-evidencia", f.slug),
+                    "PR merged: verificar os checks e fechar",
+                );
+                if r.unreported {
+                    s.blocked("FALTA: URL do PR em '## Report'")
+                } else {
+                    s
+                }
+            }
+        },
         Pr::Merged => f.step("fechar", close, "PR merged, por registar no journal"),
         Pr::Unknown(e) => f
             .step(

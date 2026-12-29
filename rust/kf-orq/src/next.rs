@@ -260,6 +260,7 @@ fn remote_of(
         dirty: worktree.is_some_and(dirty),
         full_gate,
         method: method["metodo"] == "worktree-pr",
+        unreported: report_url(text).is_none(),
         auto_merge: method["pr_merge"] == "auto-se-verde",
         audit: proof("auditar").then(|| audit_of(dir, report)),
         dir: place,
