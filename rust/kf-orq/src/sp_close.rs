@@ -762,9 +762,16 @@ pub struct Opts {
     pub commit_dir: PathBuf,
 }
 
+pub fn report_heading(text: &str) -> Option<usize> {
+    if text.starts_with("## Report") {
+        return Some(0);
+    }
+    text.find("\n## Report").map(|at| at + 1)
+}
+
 pub fn pr_url(text: &str) -> Option<String> {
     let re = rx(r"https://github\.com/[^\s)>\]]+/pull/\d+");
-    let at = text.find("## Report").unwrap_or(0);
+    let at = report_heading(text).unwrap_or(0);
     re.find(&text[at..]).map(|m| m.as_str().to_string())
 }
 

@@ -1,6 +1,6 @@
 use crate::pr_watch::{classify, fetch};
 use crate::proc;
-use crate::sp_close::{faltas_texto, pr_url, reflect_pendentes};
+use crate::sp_close::{faltas_texto, pr_url, reflect_pendentes, report_heading};
 use kf_sp::next_step::{decide, Audit, Facts, Pr, Remote, Step, Verdict};
 use kf_sp::phases::{front_field, journals_for, progress, REQUIRED};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
@@ -17,7 +17,7 @@ fn authorized(text: &str, key: &str) -> bool {
 }
 
 fn report_url(text: &str) -> Option<String> {
-    let at = text.find("## Report")?;
+    let at = report_heading(text)?;
     let section = &text[at..];
     let end = section.find("\n## ").unwrap_or(section.len());
     pr_url(&section[..end])
@@ -412,7 +412,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
 
 #[cfg(test)]
 mod tests {
-    use super::authorized;
+    use super::{authorized, report_url};
+
+    #[test]
+    fn a_report_heading_quoted_in_the_text_is_not_the_report() {
+        let url = "https://github.com/o/r/pull/7";
+        let text = format!("# sp\n\nPut it in `## Report`.\n\n## Steps\n\n## Report\n\n{url}\n");
+        assert_eq!(report_url(&text).as_deref(), Some(url));
+    }
 
     #[test]
     fn only_auto_authorizes_publishing() {

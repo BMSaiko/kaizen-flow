@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (report heading)
+
+- `kf next` and the close checks read the PR URL from the `## Report` heading, not from a mention of it earlier in the story.
+
 ### Fixed (sp-loop over repos without `kaizen.config.json`)
 
 - `kf sp-loop` keeps its state in the global folder from any directory; a loop that only exists in the local `.kaizen/estado` is still found.
