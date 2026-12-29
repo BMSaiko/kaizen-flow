@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (reopening an SP author pane)
+
+- `kf sp-autor` can open a new pane for an SP whose previous pane already finished, instead of failing with `transição inválida: done → a-correr`.
+
 ### Added (scenario round in grill-me)
 
 - `grill-me` proposes use cases, edge cases, errors and requirements with a recommendation; the user only accepts or rejects them.
