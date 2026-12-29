@@ -5,6 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed (faster CI)
+
+- `ci.yml` runs two jobs, `tests` (nextest and doctests) and `checks` (fmt, clippy on all targets and the gates), on a development build; only the release compiles with LTO.
+- The release runs `cargo test` before publishing.
+- `kf quality` drops the `testes` stage, which ran zero tests, and the `kf-testrun` crate is gone.
+
 ### Fixed (reopening an SP author pane)
 
 - `kf sp-autor` can open a new pane for an SP whose previous pane already finished, instead of failing with `transição inválida: done → a-correr`.

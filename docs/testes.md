@@ -28,11 +28,10 @@ O `ci.yml` corre em cada PR e em push para `main`, só em Linux:
 
 | Job | O que corre |
 |---|---|
-| `test` | `kf privacy-audit .` com o binário release (workflow reutilizável `test.yml`) |
-| `smoke` | `kf init`, `kf privacy-audit` e `kf demo` num diretório temporário |
-| `quality` | `kf quality` |
-| `rust` | `cargo test`, `cargo clippy`, `cargo fmt --check` e `kf neutralidade` |
-| `1000x` | verificações `prop`, `prove` e `corpus diff` do `kf 1000x` |
+| `tests` | `cargo nextest run` (testes em paralelo) e `cargo test --doc` |
+| `checks` | `fmt`, `clippy --all-targets`, `neutralidade`, `privacy-audit`, smoke, `kf quality`, `kf 1000x` e `ship-proof`, todos com o `kf` de desenvolvimento |
+
+Só o `release.yml` compila em release. Antes de publicar, corre `cargo test` pelo workflow reutilizável `test.yml`. A cache do Rust só é gravada no `main`.
 
 Outros workflows: `codeql.yml` (análise de código), `release.yml` (cria a release numa tag) e `canary.yml` (diário, ver «sp-loop reliability»).
 
@@ -47,13 +46,9 @@ O workflow mede a cobertura de casos: `docs/catalogo.json` é a fonte única dos
 
 ## `kf quality` e branch protection
 
-`kf quality` (`rust/kf-quality`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: ratchet, strict-diff e protegidos; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. Os testes Rust correm no job `rust`.
+`kf quality` (`rust/kf-quality`) é o único gate de qualidade: o job `checks` do CI chama este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: ratchet, strict-diff e protegidos; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. Os testes Rust correm no job `tests`.
 
-Branch protection do `main` (GitHub: Settings → Branches → regra para `main`), sem `--admin`:
-- «Require status checks to pass before merging» + «Require branches to be up to date», com o check `quality`;
-- «Require a pull request before merging»; «Do not allow bypassing the above settings» (inclui administradores);
-- sem force-push nem apagar o `main`.
-Com a regra ativa, o merge só é possível com `quality` verde: `kf pr-fechar` já não faz merge com CI vermelho.
+O `main` é protegido por um ruleset do GitHub que exige os checks `tests` e `checks`.
 
 ## Cobertura do diff
 

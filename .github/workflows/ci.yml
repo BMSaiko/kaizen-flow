@@ -1,118 +1,80 @@
 name: ci
 on:
   push:
-    branches: [main]  # PRs já correm em pull_request (evita a matriz em dobro)
+    branches: [main]
   pull_request:
-concurrency:  # push novo num PR cancela a corrida anterior (main corre sempre até ao fim)
+concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
-  test:
-    uses: ./.github/workflows/test.yml
-    with:
-      matrix: '{"os":["ubuntu-latest"]}'
-  smoke:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: stable toolchain
+        run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
+        with:
+          tool: nextest@0.9.154
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
-      - name: kf (binário Rust, usado pelo dispatcher e pelos gates)
-        run: cargo build --release --manifest-path rust/Cargo.toml
-      - name: Smoke e2e (kf init, doctor, privacy-audit e demo)
+          shared-key: tests
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: kf binary used by the tests
+        run: cargo build --manifest-path rust/Cargo.toml -p kf
+      - run: cargo nextest run --manifest-path rust/Cargo.toml
+        env:
+          KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
+      - run: cargo test --doc --manifest-path rust/Cargo.toml
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: stable toolchain with clippy and rustfmt
+        run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+          shared-key: checks
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --manifest-path rust/Cargo.toml -- --check
+      - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+      - name: kf binary used by the gates
+        run: cargo build --manifest-path rust/Cargo.toml -p kf
+      - run: rust/target/debug/kf neutralidade
+      - run: rust/target/debug/kf privacy-audit .
+      - name: smoke (init, privacy-audit, demo)
         shell: bash
         run: |
           set -euo pipefail
-          kf="$PWD/rust/target/release/kf"
+          kf="$PWD/rust/target/debug/kf"
           work="$(mktemp -d)"
           cd "$work" && git init -q
           "$kf" init
           "$kf" privacy-audit .
           "$kf" demo
-  quality:
-    # único gate de qualidade (check obrigatório do main): lint, ratchet, strict, testes+cobertura, protegidos, cobertura do diff
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust
-      - name: kf (binário Rust, usado pelo dispatcher e pelos gates)
-        run: cargo build --release --manifest-path rust/Cargo.toml
-      - name: ruff (ratchet; só CI)
-        run: python3 -m pip install --user ruff
-      - name: "kaizen quality (PR: etapas de diff contra a base)"
+      - name: quality (diff stages against the base on pull requests)
         shell: bash
         env:
-          KF_BIN: ${{ github.workspace }}/rust/target/release/kf
+          KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             "$KF_BIN" quality --base "origin/${{ github.base_ref }}"
           else
             "$KF_BIN" quality
           fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: coverage
-          path: coverage/
-  rust:
-    # workspace rust/: test + clippy + fmt (política zero .py; migração concluída)
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: toolchain Rust (stable + clippy + rustfmt)
-        run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt --no-self-update
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust
-      - name: kf (binário usado pelos testes de wt-curator)
-        run: cargo build --manifest-path rust/Cargo.toml -p kf
-      - run: cargo test --manifest-path rust/Cargo.toml
-        env:
-          KF_BIN: ${{ github.workspace }}/rust/target/debug/kf
-      - run: cargo clippy --manifest-path rust/Cargo.toml -- -D warnings
-      - run: cargo fmt --manifest-path rust/Cargo.toml -- --check
-      - run: cargo run -q --manifest-path rust/Cargo.toml -p kf -- neutralidade
-      - run: cargo build --manifest-path rust/Cargo.toml
-  prove-1000x:
-    name: 1000x
-    # harness 1000x: prop, prove e corpus diff (checks leves, sem bench)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: toolchain Rust (stable)
-        run: rustup toolchain install stable --profile minimal --no-self-update
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: rust
-      - name: kf (binário release usado pelos checks)
-        run: cargo build --release --manifest-path rust/Cargo.toml
-      - name: prop check
-        run: rust/target/release/kf 1000x prop check --registry rust/kf-1000x/corpus/prop-registry.json --root rust
-      - name: prove check
-        run: rust/target/release/kf 1000x prove check --registry rust/kf-1000x/corpus/invariants.json --root rust
-      - name: corpus diff
-        run: rust/target/release/kf 1000x corpus diff --spec rust/kf-1000x/corpus/kf-spec.json --baseline rust/kf-1000x/corpus/kf-baseline.json --bin rust/target/release/kf
-      - name: ship proof (SPs Done com PR merged)
+      - run: rust/target/debug/kf 1000x prop check --registry rust/kf-1000x/corpus/prop-registry.json --root rust
+      - run: rust/target/debug/kf 1000x prove check --registry rust/kf-1000x/corpus/invariants.json --root rust
+      - run: rust/target/debug/kf 1000x corpus diff --spec rust/kf-1000x/corpus/kf-spec.json --baseline rust/kf-1000x/corpus/kf-baseline.json --bin rust/target/debug/kf
+      - name: ship proof (Done stories with a merged pull request)
         if: hashFiles('sps/**') != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: rust/target/release/kf ship-proof --root sps
+        run: rust/target/debug/kf ship-proof --root sps
