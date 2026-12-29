@@ -9,7 +9,7 @@
   {"name": "sp-gates-parse", "args": ["sp-gates-parse", "{sp_file}"], "cwd": "{vault}", "usage": "sp-gates-parse"},
   {"name": "next", "args": ["next", "{sp}"], "cwd": "{vault}", "usage": "next"},
   {"name": "sp-tempos", "args": ["sp-tempos"], "cwd": "{vault}", "usage": "sp-tempos"},
-  {"name": "sp-provas", "args": ["sp-provas", "{sp}"], "cwd": "{vault}", "usage": "sp-provas"},
+  {"name": "sp-provas", "args": ["sp-provas", "{sp}"], "cwd": "{vault}", "usage": "sp-provas", "other_rc": 1},
   {"name": "context-budget", "args": ["context-budget"], "cwd": "{vault}", "usage": "context-budget"},
   {"name": "links-check", "args": ["links-check"], "cwd": "{vault}", "usage": "links-check"},
   {"name": "health", "args": ["health", "--json"], "cwd": "{vault}", "usage": "health"},

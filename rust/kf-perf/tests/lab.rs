@@ -166,3 +166,12 @@ fn a_case_accepts_only_its_declared_exit_codes() {
     .unwrap();
     assert!(case.accepts(1) && case.accepts(0) && !case.accepts(2));
 }
+
+#[test]
+fn shipped_sp_provas_case_accepts_an_sp_with_missing_proofs() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../perf/cases.json");
+    let cases = kf_perf::cases::load(&path, &["sp-provas".to_string()]).unwrap();
+    assert!(cases[0].accepts(0));
+    assert!(cases[0].accepts(1));
+    assert!(!cases[0].accepts(2));
+}
