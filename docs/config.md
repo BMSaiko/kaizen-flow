@@ -54,7 +54,7 @@ Names the project's development method; without it nothing changes (every commit
 
 Optional overrides: `commit`, `push`, `pr` (`auto|pergunta|nunca`), `pr_vigia` (bool), `pr_merge` (`auto-se-verde|pergunta|nunca`), `merge_estrategia` (`squash|merge|rebase`), `ramo_principal` (default `main`).
 
-Precedence: SP frontmatter > `desenvolvimento` > `pergunta`. Safety guard: the `auto` values only hold with HEAD outside `ramo_principal` (and main/master); on the main branch they fall back to `pergunta`. `restricoes` and `permitir` of the SP still win. Failed checks, conflicts or a requested review block the SP with the reason; `--admin` is never used.
+Precedence: SP frontmatter > `desenvolvimento` > `pergunta`. An autonomous merge also needs `worktree-pr` with `pr_merge: auto-se-verde`: without a method, `merge: auto` in the SP is not enough, and `kf next` and `kf pr-fechar` leave the merge to a human. Safety guard: the `auto` values only hold with HEAD outside `ramo_principal` (and main/master); on the main branch they fall back to `pergunta`. `restricoes` and `permitir` of the SP still win. Failed checks, conflicts or a requested review block the SP with the reason; `--admin` is never used.
 
 ### `test.cmd`
 
