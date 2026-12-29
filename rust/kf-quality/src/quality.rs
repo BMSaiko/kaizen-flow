@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::process::Command;
 
-pub const ETAPAS: [&str; 4] = ["ratchet", "strict-diff", "testes", "protegidos"];
+pub const ETAPAS: [&str; 3] = ["ratchet", "strict-diff", "protegidos"];
 pub const ETAPAS_DIFF: [&str; 2] = ["strict-diff", "protegidos"];
 
 pub type Runner<'a> =
@@ -26,18 +26,6 @@ fn kf_bin() -> String {
     std::env::current_exe()
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|_| "kf".into())
-}
-
-fn which(program: &str) -> String {
-    if let Ok(path) = std::env::var("PATH") {
-        for dir in std::env::split_paths(&path) {
-            let cand = dir.join(program);
-            if cand.is_file() {
-                return cand.to_string_lossy().into_owned();
-            }
-        }
-    }
-    program.to_string()
 }
 
 /// `desenvolvimento.ramo_principal` de kaizen.config.json (defeito main).
@@ -97,18 +85,6 @@ pub fn comando(
             c.push(base.unwrap_or_default().into());
             c
         }
-        "testes" => vec![
-            which("cargo"),
-            "run".into(),
-            "-q".into(),
-            "--manifest-path".into(),
-            repo.join("rust")
-                .join("Cargo.toml")
-                .to_string_lossy()
-                .into_owned(),
-            "-p".into(),
-            "kf-testrun".into(),
-        ],
         "protegidos" => vec![
             kf,
             "ship-testes-guard".into(),
@@ -118,12 +94,7 @@ pub fn comando(
         ],
         _ => vec![],
     };
-    let extra = if etapa == "testes" {
-        vec![("KAIZEN_COVERAGE".to_string(), "1".to_string())]
-    } else {
-        vec![]
-    };
-    (cmd, extra)
+    (cmd, Vec::new())
 }
 
 /// Corre um comando a herdar a consola (equivalente do `run_visivel` do Python).
@@ -305,4 +276,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         so.as_deref(),
         true,
     )
+}
+
+#[cfg(test)]
+mod stage_tests {
+    use super::ETAPAS;
+
+    #[test]
+    fn quality_runs_only_stages_that_check_something() {
+        assert_eq!(ETAPAS, ["ratchet", "strict-diff", "protegidos"]);
+    }
 }

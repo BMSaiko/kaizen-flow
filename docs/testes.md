@@ -2,7 +2,7 @@
 
 `cargo test --manifest-path rust/Cargo.toml` corre os testes Rust, que cobrem todo o código do `kf`.
 
-Os textos das skills são verificados em `rust/kf-quality/tests/skill_texts.rs`. O `kf-testrun` (`rust/kf-testrun`), chamado pelo `kf quality`, corre os testes JavaScript com `node --test`.
+Os textos das skills são verificados em `rust/kf-quality/tests/skill_texts.rs`.
 
 ## Deteção no `init` (projeto-alvo)
 
@@ -47,7 +47,7 @@ O workflow mede a cobertura de casos: `docs/catalogo.json` é a fonte única dos
 
 ## `kf quality` e branch protection
 
-`kf quality` (`rust/kf-quality`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: lint, ratchet, strict, strict-diff, testes (`kf-testrun`), e protegidos; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. Os testes Rust correm no job `rust`.
+`kf quality` (`rust/kf-quality`) é o único gate de qualidade: o job `quality` do CI chama só este comando (em PR com `--base origin/<base>`), e localmente corre-se o mesmo antes de abrir o PR. Etapas: ratchet, strict-diff e protegidos; falha (rc 1) em qualquer violação e lista todas as etapas vermelhas. Os testes Rust correm no job `rust`.
 
 Branch protection do `main` (GitHub: Settings → Branches → regra para `main`), sem `--admin`:
 - «Require status checks to pass before merging» + «Require branches to be up to date», com o check `quality`;

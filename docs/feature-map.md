@@ -30,7 +30,6 @@
 | kf-quality | wip | `rust/kf-quality` | `rust/kf-quality/tests/manifest_dir_paths.rs`, `rust/kf-quality/tests/neutrality.rs` | - | - | - | kaizenflow-docs-prova-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-prova-null-harness-2026-12-20 |
 | kf-sp | wip | `rust/kf-sp` | `rust/kf-sp/tests/{sp_new_docs,sp_validate_docs,docs_contract,sp_validate_json,sp_report_gates,next_step}.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20, kaizen-flow-painel-sem-hooks-2026-12-20, kaizen-flow-paineis-delegar-herdr-2026-12-20 |
 | kf-test | wip | `rust/kf-test` | `rust/kf-test/src/env_guard.rs` | - | - | - | kaizenflow-docs-skills-2026-12-16, kaizenflow-remover-deadcode-2026-12-15 |
-| kf-testrun | wip | `rust/kf-testrun` | - | - | - | - | - |
 | kf-usage | wip | `rust/kf-usage` | `rust/kf/tests/context_neutral.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-contexto-sem-transcricao-2026-12-20 |
 | kf-vault | wip | `rust/kf-vault` | `rust/kf-vault/src/cmd/ask_guard.rs`, `rust/kf-vault/tests/{sp_author,pane_launch}.rs`, `rust/kf/tests/{context_neutral,question_protocol}.rs` | - | - | - | kaizenflow-remover-deadcode-2026-12-15, kaizen-flow-hooks-como-comandos-kf-2026-12-20, kaizen-flow-paineis-delegar-herdr-2026-12-20, kaizen-flow-contexto-sem-transcricao-2026-12-20, kaizen-flow-perguntas-neutras-2026-12-20 |
 | kf-wait | wip | `rust/kf-wait` | `rust/kf-wait/tests/wait.rs` | - | - | - | - |
