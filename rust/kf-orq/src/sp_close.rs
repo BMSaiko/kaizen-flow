@@ -255,14 +255,22 @@ fn git_text(cwd: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-pub fn worktree_hint(cwd: &Path, slug: &str) -> Option<String> {
+pub fn worktree_hint(cwd: &Path, slug: &str, merged_pr: Option<&str>) -> Option<String> {
     let gd = git_text(cwd, &["rev-parse", "--path-format=absolute", "--git-dir"])?;
     let common = git_text(
         cwd,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     )?;
-    (gd != common).then(|| {
-        format!("WORKTREE: depois do commit: kf sb-worktree merge {slug} && kf sb-worktree clean {slug}")
+    if gd == common {
+        return None;
+    }
+    let main = merged_pr.and_then(|url| Some((url, kf_wt::sb_worktree::main_worktree(cwd)?)));
+    Some(match main {
+        Some((url, main)) => {
+            let main = main.display();
+            format!("WORKTREE: PR {url} já fundido: git -C \"{main}\" pull --ff-only && kf sb-worktree clean {slug} --repo \"{main}\"")
+        }
+        None => format!("WORKTREE: depois do commit: kf sb-worktree merge {slug} && kf sb-worktree clean {slug}"),
     })
 }
 
@@ -483,8 +491,16 @@ fn tail(text: &str, n: usize) -> String {
     lines[lines.len().saturating_sub(n)..].join("\n")
 }
 
-fn run_budget() -> (i32, String) {
-    let (text, rc) = kf_core::context_budget::run(|k| std::env::var(k).ok());
+pub fn budget_report(commit_dir: &Path, env: impl Fn(&str) -> Option<String>) -> (String, i32) {
+    kf_core::context_budget::run(|k| {
+        env(k)
+            .filter(|v| !v.is_empty())
+            .or_else(|| (k == "KF_BUDGET_ROOT").then(|| commit_dir.to_string_lossy().into_owned()))
+    })
+}
+
+fn run_budget(commit_dir: &Path) -> (i32, String) {
+    let (text, rc) = budget_report(commit_dir, |k| std::env::var(k).ok());
     (rc, format!("context-budget rc={rc}\n{}", tail(&text, 3)))
 }
 
@@ -869,6 +885,12 @@ pub fn gh_pr_json(url: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
+pub fn merged_pr_url(text: &str, view: impl Fn(&str) -> Result<String, String>) -> Option<String> {
+    let url = pr_url(text)?;
+    let v: serde_json::Value = serde_json::from_str(&view(&url).ok()?).ok()?;
+    (v.get("state").and_then(|x| x.as_str()) == Some("MERGED")).then_some(url)
+}
+
 pub fn ship_blocker(
     text: &str,
     project: &str,
@@ -1015,7 +1037,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         }
     }
     if o.budget {
-        let (rc, text) = step("context-budget", run_budget);
+        let (rc, text) = step("context-budget", || run_budget(&o.commit_dir));
         lines.push(text);
         if rc != 0 {
             lines.push(format!(
@@ -1055,7 +1077,7 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
         }
     }
     if o.commit {
-        let linked = worktree_hint(&o.commit_dir, &slug).is_some();
+        let linked = worktree_hint(&o.commit_dir, &slug, None).is_some();
         let (paths, foreign) = split_owned(changed_paths(&o.commit_dir), &slug, &sp_text, linked);
         if paths.is_empty() && foreign.is_empty() {
             lines.push("COMMIT: nada para stage (sem alterações ou fora de repo git)".to_string());
@@ -1071,7 +1093,8 @@ pub fn close(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>), St
             lines.push(format!("COMMIT: {}", f.display()));
         }
     }
-    if let Some(h) = worktree_hint(&o.commit_dir, &slug) {
+    let merged_pr = merged_pr_url(&sp_text, gh_pr_json);
+    if let Some(h) = worktree_hint(&o.commit_dir, &slug, merged_pr.as_deref()) {
         lines.push(h);
     }
     Ok((0, lines))
@@ -1151,7 +1174,7 @@ pub fn readiness(root: &Path, slug: &str, o: &Opts) -> Result<(i32, Vec<String>)
         }
     }
     if o.budget {
-        let (rc, report) = step("context-budget", run_budget);
+        let (rc, report) = step("context-budget", || run_budget(&o.commit_dir));
         if rc != 0 {
             blockers.push(format!("orçamento de contexto excedido\n{report}"));
         }
