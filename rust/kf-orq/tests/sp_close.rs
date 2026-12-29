@@ -1,7 +1,7 @@
 use kf_orq::sp_close::{
-    avisos, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo, in_queue_at,
-    next_step, out_of_sync, readiness, reflect_pendentes, register_waiver, split_owned,
-    worktree_hint, Opts,
+    avisos, budget_report, changed_paths, clear_state, close, falta_docs, faltas_texto, gates_repo,
+    in_queue_at, merged_pr_url, next_step, out_of_sync, readiness, reflect_pendentes,
+    register_waiver, split_owned, worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -355,14 +355,55 @@ fn worktree_hint_only_in_linked_worktree() {
     git(&d, &["config", "user.email", "t@t"]);
     git(&d, &["config", "user.name", "t"]);
     git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
-    assert!(worktree_hint(&d, "s").is_none());
+    assert!(worktree_hint(&d, "s", None).is_none());
     let w = d.join("linked");
     git(
         &d,
         &["worktree", "add", "-q", "-b", "b", w.to_str().unwrap()],
     );
-    let h = worktree_hint(&w, "s").unwrap();
+    let h = worktree_hint(&w, "s", None).unwrap();
     assert!(h.contains("kf sb-worktree merge s"));
+    let url = "https://github.com/o/r/pull/1";
+    let h = worktree_hint(&w, "s", Some(url)).unwrap();
+    assert!(!h.contains("sb-worktree merge"), "{h}");
+    assert!(h.contains(url), "{h}");
+    assert!(h.contains("pull --ff-only"), "{h}");
+    assert!(h.contains("kf sb-worktree clean s --repo"), "{h}");
+}
+
+#[test]
+fn merged_pr_url_needs_a_merged_state() {
+    let text = "## Report\n\nhttps://github.com/o/r/pull/1\n";
+    let state = |s: &'static str| move |_: &str| Ok(format!("{{\"state\":\"{s}\"}}"));
+    assert_eq!(
+        merged_pr_url(text, state("MERGED")).as_deref(),
+        Some("https://github.com/o/r/pull/1")
+    );
+    assert!(merged_pr_url(text, state("OPEN")).is_none());
+    assert!(merged_pr_url(text, |_| Err("offline".into())).is_none());
+    assert!(merged_pr_url("no url", state("MERGED")).is_none());
+}
+
+#[test]
+fn budget_measures_the_commit_dir() {
+    let d = tmp("budget");
+    std::fs::write(d.join("AGENTS.md"), "x".repeat(20 * 1024)).unwrap();
+    let home = d.to_string_lossy().into_owned();
+    let env = |k: &str| (k == "HOME").then(|| home.clone());
+    let (text, rc) = budget_report(&d, env);
+    assert_eq!(rc, 1, "{text}");
+    assert!(text.contains("AGENTS.md | 20480"), "{text}");
+}
+
+#[test]
+fn budget_root_env_wins_over_the_commit_dir() {
+    let d = tmp("budgetenv");
+    let big = d.join("big");
+    std::fs::create_dir_all(&big).unwrap();
+    std::fs::write(big.join("AGENTS.md"), "x".repeat(20 * 1024)).unwrap();
+    let root = d.to_string_lossy().into_owned();
+    let env = |k: &str| matches!(k, "HOME" | "KF_BUDGET_ROOT").then(|| root.clone());
+    assert_eq!(budget_report(&big, env).1, 0);
 }
 
 #[test]
