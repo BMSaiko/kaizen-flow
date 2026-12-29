@@ -37,6 +37,11 @@ yes = ["mede e acelera o kf até 1000x", "corta metade do código do kaizen-flow
 no = ["otimiza este repo até às 18h", "audita este PR"]
 
 [[skill]]
+name = "analise"
+yes = ["analisa este projeto e diz-me o que melhoravas", "faz uma análise completa desta app", "o que podavas neste repo, em UX, backend e frontend?"]
+no = ["aponta os bugs deste PR", "relatório semanal de gargalos"]
+
+[[skill]]
 name = "auditar"
 yes = ["audita este PR antes de eu o abrir", "aponta o que está mal no código que acabei de escrever", "verifica o SP e diz o que está incorreto"]
 no = ["faz o reflect do SP", "abre o PR"]
