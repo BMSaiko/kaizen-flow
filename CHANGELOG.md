@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (worktree names are fully checked)
+
+- `kf sb-worktree` rejects invalid characters in names that start with a letter, and no longer panics on an empty name.
+
 ### Fixed (curator removes long orphan branches)
 
 - `kf wt-curator` deletes merged `agent/*` branches longer than 31 characters instead of failing every run.

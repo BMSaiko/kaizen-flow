@@ -79,12 +79,14 @@ pub(crate) fn main_root(repo: &Path) -> R<PathBuf> {
 }
 
 fn check_name(name: &str) -> R<()> {
-    let b = name.as_bytes();
-    let ok = !b.is_empty() && b[0].is_ascii_lowercase()
-        || (b[0].is_ascii_digit())
-            && b.iter()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-');
-    let ok = ok && name.len() <= 31;
+    let ok = name
+        .bytes()
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        && name.len() <= 31;
     if ok {
         Ok(())
     } else {
@@ -2117,5 +2119,29 @@ mod full_slug_tests {
         let slug = "fitness-combat-platform-gym-alerts-2026-12-29";
         assert!(clean(&repo, slug).unwrap().contains("removida"));
         assert!(!wt.exists());
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::check_name;
+
+    #[test]
+    fn check_name_enforces_charset_and_length_on_every_name() {
+        for name in ["a", "1", "amata-2", &"a".repeat(31)] {
+            assert!(check_name(name).is_ok(), "{name:?}");
+        }
+        for name in [
+            "",
+            "-a",
+            "aB",
+            "a b",
+            "a/../b",
+            "a_b",
+            "1B",
+            &"a".repeat(32),
+        ] {
+            assert!(check_name(name).is_err(), "{name:?}");
+        }
     }
 }
