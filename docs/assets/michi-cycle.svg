@@ -7,7 +7,7 @@
 <text x="600" y="96" text-anchor="middle" font-size="20" fill="#cbd5e1">The cycle that executes an SP</text>
 <rect x="40" y="140" width="320" height="120" rx="18" fill="#1e293b" stroke="#38bdf8" stroke-width="2" stroke-dasharray="8 6"/>
 <text x="200" y="182" text-anchor="middle" font-size="24" font-weight="600" fill="#38bdf8">preparar</text>
-<text x="200" y="214" text-anchor="middle" font-size="15" fill="#cbd5e1">dr · grill-me · dp</text>
+<text x="200" y="214" text-anchor="middle" font-size="15" fill="#cbd5e1">grill-me · dp</text>
 <text x="200" y="240" text-anchor="middle" font-size="13" fill="#94a3b8">optional</text>
 <path d="M364 200H386" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><path d="M396 200l-10-6v12z" fill="#94a3b8"/>
 <rect x="440" y="140" width="320" height="120" rx="18" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>

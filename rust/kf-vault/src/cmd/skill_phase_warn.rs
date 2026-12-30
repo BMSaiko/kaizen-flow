@@ -1,4 +1,4 @@
-//! `kf skill-fase-aviso`: avisa se `kf sp-journal passo --fase` de preparar, fazer (ou dr, dp, da)` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
+//! `kf skill-fase-aviso`: avisa se `kf sp-journal passo --fase` de preparar, fazer (ou dp, da)` (ou o antigo `sp_journal.py`) corre sem a skill da fase.
 //! Referência: `scripts/skill-fase-aviso.py`. rc 0 sempre.
 
 use crate::cmd::ask_guard::fronteira;
@@ -36,13 +36,10 @@ fn marker_phase(cmd: &str, marker: &str) -> Option<&'static str> {
     None
 }
 
-const PHASE_SKILLS: [(&str, &str); 8] = [
-    ("preparar/dp", "dp"),
-    ("preparar", "dr"),
-    ("entender", "dr"),
+const PHASE_SKILLS: [(&str, &str); 5] = [
+    ("preparar", "dp"),
     ("plano", "dp"),
     ("fazer", "da"),
-    ("dr", "dr"),
     ("dp", "dp"),
     ("da", "da"),
 ];
@@ -162,7 +159,7 @@ mod tests {
 
     #[test]
     fn new_phase_names_map_to_their_skill() {
-        for (name, skill) in [("entender", "dr"), ("plano", "dp"), ("fazer", "da")] {
+        for (name, skill) in [("preparar", "dp"), ("plano", "dp"), ("fazer", "da")] {
             let begin = format!("kf sp-journal passo --slug x --fase {name} --passo p");
             assert_eq!(command_phase(&begin), Some(skill), "{name}");
             let step = format!("kf sp-journal passo {name}/p1 --slug x");
@@ -191,6 +188,10 @@ mod tests {
 
     #[test]
     fn ignores_other_phases_and_commands() {
+        for retired in ["entender", "dr"] {
+            let cmd = format!("kf sp-journal passo --fase {retired} --passo p");
+            assert_eq!(command_phase(&cmd), None, "{retired}");
+        }
         assert_eq!(
             command_phase("kf sp-journal passo --fase gates --passo g"),
             None

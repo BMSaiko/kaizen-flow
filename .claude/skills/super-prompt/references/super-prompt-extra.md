@@ -24,7 +24,7 @@ Sem código de referência; usar os scripts (`python -I scripts/...`):
 
 - Perguntas: `michi-style.md` §1 (aberta por defeito; uma lista com diretiva é a resposta).
 - Sem enchimento: o SP é colável, o bloat é dívida.
-- DR mini cita fontes primárias (caminhos, URLs, strings de erro), não impressões.
+- O §2 cita fontes primárias (caminhos, URLs, strings de erro), não impressões.
 - Objetivo muda a meio: recomeçar em entender, porque o grill-me é o gate de alinhamento.
 - Pivot para outra tarefa: pitfall 7.
 
@@ -33,7 +33,7 @@ Sem código de referência; usar os scripts (`python -I scripts/...`):
 - [ ] Ficheiro existe no caminho resolvido.
 - [ ] 8 secções presentes e não vazias; §3 é exatamente uma frase; §4 só com itens observáveis.
 - [ ] §5 nomeia pelo menos um «must keep» e um «must avoid»; §8 nomeia um único sinal concreto.
-- [ ] DR mini (se aplicável) cita pelo menos um caminho ou URL.
+- [ ] §2 Context cita pelo menos um caminho ou URL.
 - [ ] Caminho impresso ao user com a dica «Reuse».
 - [ ] `kf sp-validate <ficheiro>` devolve ok (rc=0).
 - [ ] Com `--quick`: 8 secções, cada ≤3 linhas.

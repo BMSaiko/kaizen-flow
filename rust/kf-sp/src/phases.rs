@@ -37,14 +37,14 @@ pub const REQUIRED: [&str; 2] = ["fazer", "fechar"];
 
 pub fn work_of(phase: &str) -> (&'static str, &'static str) {
     match phase {
-        "preparar" => ("dr", "dr"),
+        "preparar" => ("dp", "dp"),
         _ => ("da", "da"),
     }
 }
 
 pub fn how_to_satisfy(phase: &str) -> &'static str {
     match phase {
-        "preparar" => "close a step in preparar: kf sp-journal done --fase dr|dp --evidencia \"<proof>\"",
+        "preparar" => "close a step in preparar: kf sp-journal done --fase dp --evidencia \"<proof>\"",
         "fazer" => "close a step in fazer: kf sp-journal done --fase da --evidencia \"<proof>\"",
         _ => "close fechar with both proofs: kf gate --full, then kf pr-fechar <pr> --sp <slug> (docs, report and reflect do not count); without PRs: kf sp-journal passo fechar/commit, then kf sp-journal fim",
     }

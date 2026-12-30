@@ -68,7 +68,7 @@ fn michi_stays_under_six_kilobytes() {
 fn every_phase_has_an_existing_skill_in_the_cycle_table() {
     let text = cycle();
     for phase in [
-        "grill-me", "dr", "dp", "da", "auditar", "kf-ship", "reflect", "commit",
+        "grill-me", "dp", "da", "auditar", "kf-ship", "reflect", "commit",
     ] {
         let pattern = format!(r"`/{}[ `]|`/commit-msg` → `/commit`", regex::escape(phase));
         assert!(

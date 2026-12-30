@@ -8,7 +8,7 @@
 
 | Fase | Skill / comando | Obrigatória em | Gate de saída |
 |---|---|---|---|
-| preparar | `/dr`, `/grill-me` e `/dp` | opcional | decisões alinhadas e plano com `## Cortes`; um SP de 8 secções já traz as decisões; sign-off do BMS (em auto, sem pergunta) |
+| preparar | `/grill-me` e `/dp` | opcional | decisões alinhadas e plano com `## Cortes`; um SP de 8 secções já traz as decisões; sign-off do BMS (em auto, sem pergunta) |
 | fazer | `/da` | todas | testes do passo verdes |
 | fechar | `kf sp-gates` → `/verify` (com dogfood) → docs (`michi-docs.md`) → `/kf-ship` (inclui `/auditar`; sem PR, `/auditar` no fim) → `kf sp-report <slug> --gates` → `/reflect` → `/commit` | todas | gates rc 0; docs ou `Docs: skip — <motivo>`; CI verde; `kf sp-fechar` |
 
@@ -19,7 +19,7 @@
   - tabela de `/verify` com dogfood: `kf sp-prova <slug>-verify --arquivo <tabela.md>` (fica em `<projeto>/proofs/`, ao lado do SP central);
   - teste e2e nos `gates:` (`e2e: true` no gate, ou comando com `e2e`, `playwright` ou `cypress`), ou `sem_e2e: <motivo>` no frontmatter.
 - **Opcionais, nunca bloqueiam:** checkpoint e reflect por fase. Há um só reflect, no fecho.
-- `dr`, `dp` e `da` carregam-se com a ferramenta `Skill`. Com `spike: incerto`: `michi-spike.md`.
+- `dp` e `da` carregam-se com a ferramenta `Skill`. Com `spike: incerto`: `michi-spike.md`.
 
 ## Arranque
 

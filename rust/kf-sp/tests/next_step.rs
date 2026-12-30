@@ -107,7 +107,7 @@ fn table() -> Vec<Case> {
             "understand not started",
             facts("Doing", &ALL),
             "preparar",
-            "kf sp-journal passo preparar/dr --slug s",
+            "kf sp-journal passo preparar/dp --slug s",
             false,
             None,
         ),
@@ -446,7 +446,7 @@ fn journal_commands_name_the_worktree_and_paths_with_spaces_are_quoted() {
     f.remote.as_mut().unwrap().dir = "/my work".into();
     assert_eq!(
         decide(&f).cmd.unwrap(),
-        "kf sp-journal passo preparar/dr --slug s --raiz \"/my work\""
+        "kf sp-journal passo preparar/dp --slug s --raiz \"/my work\""
     );
 }
 

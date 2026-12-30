@@ -1,5 +1,5 @@
 ---
-description: Atalho de /super-prompt (constrói um Super Prompt: brainstorm + swot + grill-me + dr)
+description: Atalho de /super-prompt (constrói um Super Prompt: brainstorm + swot + grill-me)
 argument-hint: "[tema do Super Prompt]"
 model: opus
 effort: low

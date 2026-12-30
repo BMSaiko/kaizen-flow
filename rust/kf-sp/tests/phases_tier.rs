@@ -156,3 +156,11 @@ fn skipping_an_optional_phase_from_the_cli_writes_nothing() {
     assert_eq!(rc, 0, "{err}");
     assert!(journal.exists());
 }
+
+#[test]
+fn an_old_journal_with_the_retired_research_step_still_satisfies_preparar() {
+    let d = tempfile::tempdir().unwrap();
+    begin(d.path(), "s", "dr", "dr", true).unwrap();
+    finish(d.path(), "s", "dr", "dr").unwrap();
+    assert!(!missing(d.path(), "s").contains(&"preparar".to_string()));
+}

@@ -23,7 +23,7 @@ Typed inside Claude Code, not in the shell. These are skills and prompt files; t
 | `/bottlenecks` | `[--periodo semana\|mes]` | Bottleneck report from session transcripts and one story per bottleneck above the threshold. |
 | `/cook` | `[task]` | Maximum completeness and correctness mode, on request. |
 | `kf ask-guard`, `kf context-guard`, `kf sp-validate` | direct arguments | Guard commands the agent calls directly: `kf ask-guard (--message TEXT \| --transcript PATH) [--json]`, `kf context-guard [--transcript PATH | --tokens N | --stdin-json | --estimar] [--json]`, `kf sp-validate FILE... [--json]`; `--json` prints `{ok, reason, next}`; rc 0 ok, 1 block for ask-guard and sp-validate, while context-guard always exits 0 and the `ok` field carries the state. The stdin event mode remains as a deprecated alias. |
-| `/grill-me`, `/dr`, `/dp`, `/da`, `/brainstorm` | topic | The building blocks michi chains; usable alone. |
+| `/grill-me`, `/dp`, `/da`, `/brainstorm` | topic | The building blocks michi chains; usable alone. |
 
 ## The michi cycle
 
@@ -31,7 +31,7 @@ Five phases. Only doing, verifying and shipping are required (`kf fase-check`); 
 
 | Phase | Required | Skill or command | Done when |
 |---|---|---|---|
-| `entender` | no | `/dr`, `/grill-me` | what, why and risks are agreed (an 8-section story already has this) |
+| `entender` | no | `/grill-me` | what, why and risks are agreed (an 8-section story already has this) |
 | `plano` | no | `/dp` | a plan with TDD-shaped steps and its cuts |
 | `fazer` | yes | `/da` | the tests of each step pass, with proof saved in `proofs/` |
 | `verificar` | yes | `kf sp-gates`, `/verify`, `/auditar` | gates exit 0 and no failure caused by the change |

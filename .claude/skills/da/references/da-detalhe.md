@@ -81,7 +81,7 @@ Por passo: reler os ficheiros alterados; codificação (UTF-8, sem BOM em config
 
 ## Refresh de contexto
 
-Antes de nova fase, após qualquer escalada L2 ou superior e sempre que outro turno possa ter mexido nos ficheiros: reler o plano **do disco** (não o snapshot do contexto), o Research Brief, `git status` (alterações inesperadas) e os ficheiros alterados antes. O corpo da skill em contexto é um snapshot, o ficheiro pode ter sido editado por um turno paralelo; um `read` custa menos que três patches falhados.
+Antes de nova fase, após qualquer escalada L2 ou superior e sempre que outro turno possa ter mexido nos ficheiros: reler o plano **do disco** (não o snapshot do contexto), `git status` (alterações inesperadas) e os ficheiros alterados antes. O corpo da skill em contexto é um snapshot, o ficheiro pode ter sido editado por um turno paralelo; um `read` custa menos que três patches falhados.
 
 ## Rollback automático
 

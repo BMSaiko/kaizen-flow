@@ -49,17 +49,12 @@ no = ["aponta os bugs deste PR", "relatório semanal de gargalos"]
 [[skill]]
 name = "bottlenecks"
 yes = ["relatório semanal de gargalos", "onde se perdeu tempo nas sessões deste mês?", "que erros e polls nos custaram mais esta semana? abre SPs"]
-no = ["dá-me o report deste SP", "otimiza este repo até às 18h"]
+no = ["dá-me o report deste SP"]
 
 [[skill]]
 name = "dp"
 yes = ["escreve o plano desta tarefa", "planeia as fases TDD antes de executar", "preciso de um _PLAN com gates e riscos"]
 no = ["executa o plano aprovado", "pesquisa o contexto primeiro"]
-
-[[skill]]
-name = "dr"
-yes = ["pesquisa o contexto antes de planear isto", "recolhe o que o vault e o código já dizem sobre o sync e dá-me um research brief", "research this first"]
-no = ["escreve o plano desta tarefa", "dá-me ideias"]
 
 [[skill]]
 name = "kf-ship"
