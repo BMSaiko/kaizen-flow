@@ -193,6 +193,7 @@ fn compare_warns_when_measured_with_a_single_run() {
     ]));
     assert_eq!(rc, 0);
     assert!(out.contains("warning: a: measured with 1 run"), "{out}");
+    assert!(out.contains("(minimum 5 samples)"), "{out}");
 }
 
 #[test]
