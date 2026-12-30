@@ -4,7 +4,8 @@ use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const SKIP_DIRS: [&str; 4] = [".git", "node_modules", "target", "coverage"];
+const SKIP_DIRS: [&str; 5] = [".git", "node_modules", "target", "coverage", ".next"];
+const SECRET_PATTERNS: [&str; 2] = ["token", "private-key"];
 const SKIP_FILES: [&str; 19] = [
     "LICENSE",
     "docs/privacy-audit.md",
@@ -52,6 +53,59 @@ fn patterns() -> Vec<(&'static str, Regex)> {
     .collect()
 }
 
+fn glob_to_regex(pat: &str) -> Option<Regex> {
+    let pat = pat.trim_matches('/');
+    if pat.is_empty() {
+        return None;
+    }
+    let mut out = String::from("^");
+    let mut chars = pat.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '*' => {
+                if chars.peek() == Some(&'*') {
+                    chars.next();
+                    if chars.peek() == Some(&'/') {
+                        chars.next();
+                        out.push_str("(.+/)?");
+                    } else {
+                        out.push_str(".*");
+                    }
+                } else {
+                    out.push_str("[^/]*");
+                }
+            }
+            '?' => out.push_str("[^/]"),
+            c if matches!(
+                c,
+                '.' | '^' | '+' | '(' | ')' | '|' | '{' | '}' | '[' | ']' | '$' | '\\'
+            ) =>
+            {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push_str("(/.*)?$");
+    Regex::new(&out).ok()
+}
+
+fn load_excludes(root: &Path) -> Vec<Regex> {
+    let config = kf_config::ler(root);
+    let Some(arr) = config
+        .get("privacy")
+        .and_then(|p| p.get("exclude"))
+        .and_then(serde_json::Value::as_array)
+    else {
+        return Vec::new();
+    };
+    arr.iter()
+        .filter_map(|v| v.as_str())
+        .filter_map(glob_to_regex)
+        .collect()
+}
+
 fn is_ssh_remote(line: &str, m: regex::Match) -> bool {
     if !m.as_str().starts_with("git@") {
         return false;
@@ -90,7 +144,13 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
-fn scan(root: &Path, p: &Path, pats: &[(&'static str, Regex)], toml_table: &Regex) -> Vec<Hit> {
+fn scan(
+    root: &Path,
+    p: &Path,
+    pats: &[(&'static str, Regex)],
+    toml_table: &Regex,
+    excludes: &[Regex],
+) -> Vec<Hit> {
     let mut hits = Vec::new();
     let rel = p
         .strip_prefix(root)
@@ -100,6 +160,7 @@ fn scan(root: &Path, p: &Path, pats: &[(&'static str, Regex)], toml_table: &Rege
     if SKIP_FILES.contains(&rel.as_str()) {
         return hits;
     }
+    let excluded = excludes.iter().any(|re| re.is_match(&rel));
     let Ok(buf) = fs::read(p) else { return hits };
     if buf.contains(&0) {
         return hits;
@@ -109,6 +170,9 @@ fn scan(root: &Path, p: &Path, pats: &[(&'static str, Regex)], toml_table: &Rege
     for (i, line) in text.lines().enumerate() {
         let table = !md && toml_table.is_match(line);
         for (n, re) in pats {
+            if excluded && !SECRET_PATTERNS.contains(n) {
+                continue;
+            }
             if !(table && *n == "wikilink") && matches(n, re, line) {
                 hits.push(Hit {
                     file: rel.clone(),
@@ -124,9 +188,10 @@ fn scan(root: &Path, p: &Path, pats: &[(&'static str, Regex)], toml_table: &Rege
 pub fn audit(root: &Path) -> Vec<Hit> {
     let pats = patterns();
     let toml_table = Regex::new(r"^\s*\[\[[A-Za-z0-9_.-]+\]\]\s*$").expect("static pattern");
+    let excludes = load_excludes(root);
     let mut files = Vec::new();
     walk(root, &mut files);
-    map_balanced(&files, |p| scan(root, p, &pats, &toml_table))
+    map_balanced(&files, |p| scan(root, p, &pats, &toml_table, &excludes))
         .into_iter()
         .flatten()
         .collect()
@@ -243,11 +308,66 @@ mod tests {
             ("node_modules/x.md", "bruno"),
             ("target/x.md", "bruno"),
             ("coverage/x.md", "[[a b]]"),
+            (".next/x.md", "bruno"),
             ("LICENSE", "bruno"),
             ("rust/Cargo.lock", "[[package]]"),
         ]);
         fs::write(d.path().join("bin.dat"), b"bruno\0x").unwrap();
         assert!(names(&d).is_empty());
+    }
+
+    #[test]
+    fn exclusion_config_suppresses_listed_paths() {
+        let d = dir_with(&[
+            (
+                "kaizen.config.json",
+                r#"{"privacy":{"exclude":["__tests__","package-lock.json"]}}"#,
+            ),
+            ("__tests__/a.ts", "bruno me@example.com\n"),
+            ("package-lock.json", "me@example.com\n"),
+            ("src/b.ts", "bruno\n"),
+        ]);
+        assert_eq!(names(&d), vec!["src/b.ts:1:bruno"]);
+    }
+
+    #[test]
+    fn exclusion_never_hides_secrets() {
+        let tok = format!("ghp_{}", "a".repeat(24));
+        let d = dir_with(&[
+            (
+                "kaizen.config.json",
+                r#"{"privacy":{"exclude":["leaks.md"]}}"#,
+            ),
+            (
+                "leaks.md",
+                &format!(
+                    "me@example.com\n{tok}\n{}\n",
+                    ["-----BEGIN", "RSA PRIVATE KEY-----"].join(" ")
+                ),
+            ),
+        ]);
+        assert_eq!(
+            names(&d),
+            vec!["leaks.md:2:token", "leaks.md:3:private-key"]
+        );
+    }
+
+    #[test]
+    fn exclusion_globs_match_subtree_and_depth() {
+        let d = dir_with(&[
+            (
+                "kaizen.config.json",
+                r#"{"privacy":{"exclude":["docs/mockups/**","*.snap"]}}"#,
+            ),
+            ("docs/mockups/a/b.html", "bruno\n"),
+            ("docs/other/c.md", "bruno\n"),
+            ("top.snap", "bruno\n"),
+            ("deep/top.snap", "bruno\n"),
+        ]);
+        assert_eq!(
+            names(&d),
+            vec!["deep/top.snap:1:bruno", "docs/other/c.md:1:bruno"]
+        );
     }
 
     #[test]
