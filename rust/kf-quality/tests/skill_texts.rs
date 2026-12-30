@@ -172,3 +172,26 @@ fn reflect_routes_fixes_now_or_to_the_backlog() {
         assert!(!body.contains("Apply which? (A/B/C/none)"));
     }
 }
+
+#[test]
+fn analysis_filters_by_five_steps_and_hands_the_seed_to_super_prompt() {
+    let text = skill("analise/SKILL.md");
+    assert_contains(
+        &text,
+        &[
+            "Só leitura",
+            "## 4. Filtro",
+            "1. Medir",
+            "2. Questionar",
+            "3. Apagar",
+            "4. Simplificar",
+            "5. Acelerar e automatizar",
+            "Para decidir",
+            "no máximo 4",
+            "semente",
+            "`/clear`",
+            "`super-prompt`",
+        ],
+    );
+    assert!(!text.contains("first-principles"));
+}
