@@ -118,6 +118,7 @@ pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
             .arg(cmd)
             .current_dir(&info.toplevel)
             .env("TMPDIR", &tmp.0)
+            .env_remove("KF_SLUG")
             .status();
         let rc = status.ok().and_then(|s| s.code()).unwrap_or(-1);
         remember(cache, &gate, digest, rc == 0);
