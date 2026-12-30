@@ -195,3 +195,28 @@ fn analysis_filters_by_five_steps_and_hands_the_seed_to_super_prompt() {
     );
     assert!(!text.contains("first-principles"));
 }
+
+#[test]
+fn super_prompt_starts_at_grill_me_and_takes_the_analysis_seed() {
+    let text = skill("super-prompt/SKILL.md");
+    assert_contains(
+        &text,
+        &[
+            "Semente da `analise`",
+            "ronda 1",
+            "que achados entram",
+            "vira o gate do SP",
+        ],
+    );
+    let sp = fs::read_to_string(core().join("commands/sp.md")).unwrap();
+    for body in [
+        text,
+        skill("super-prompt/references/super-prompt-extra.md"),
+        skill("super-prompt/references/super-prompt-pitfalls.md"),
+        sp,
+    ] {
+        let lower = body.to_lowercase();
+        assert!(!lower.contains("brainstorm"));
+        assert!(!lower.contains("swot"));
+    }
+}

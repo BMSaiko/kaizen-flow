@@ -1,11 +1,5 @@
 # super-prompt: secções de apoio
 
-## Skills de análise suplementares
-
-Opcionais, antes ou durante o pipeline (o funil funciona sem elas):
-
-- **`brainstorm` §SWOT**: sistema ou processo a melhorar: mapear a situação antes do grill.
-
 ## Templates do grill-me
 
 Lotes de 2-3 perguntas por domínio, com o default no texto (pitfall 8).

@@ -1,27 +1,28 @@
 ---
 name: super-prompt
-description: Constrói um Super Prompt de 8 secções (brainstorm, SWOT, grill-me e factos com fonte) e guarda-o como SP. Usar para transformar uma ideia num SP pronto para o michi.
-version: 2.0.0
+description: Constrói um Super Prompt de 8 secções (grill-me e factos com fonte) e guarda-o como SP. Usar para transformar uma ideia num SP pronto para o michi.
+version: 2.1.0
 model: opus
 effort: low
 ---
 # Super Prompt
 
-Constrói um **Super Prompt**: instruções autónomas, prontas a colar, para uma sessão nova (`/michi <conteúdo>`). Funil `brainstorm` (com SWOT) → `grill-me` → montagem. Corre **fora** do ciclo michi; o SP é o artefacto, não a implementação.
+Constrói um **Super Prompt**: instruções autónomas, prontas a colar, para uma sessão nova (`/michi <conteúdo>`). Funil `grill-me` → factos → montagem. Corre **fora** do ciclo michi; o artefacto é o SP.
 
 ## Quando usar / não usar
 - Usar: objetivo, bug, refactor, feature ou projeto para outro agente/sessão; autónomo e a frio (sobrevive à fronteira de sessão).
 - Não usar: já dentro de um ciclo michi (`/dp`); tarefa trivial de uma linha; execução já (`/michi <ideia>`).
 
 ## Invocação
-`/super-prompt <objetivo>` ou `--quick <objetivo ≤3 linhas>` (salta brainstorm; vai a grill-me + DP; secções ≤3 linhas). O grill-me nunca se salta (mínimo 1 ronda; `--quick` e `skip grill` não o dispensam). Sem objetivo: perguntar uma vez.
+`/super-prompt <objetivo>` ou `--quick <objetivo ≤3 linhas>` (grill-me + DP; secções ≤3 linhas). O grill-me nunca se salta (mínimo 1 ronda; `--quick` e `skip grill` não o dispensam). Sem objetivo: perguntar uma vez.
 
 ## Pipeline (por ordem; cada fase aperta a seguinte)
 Tudo na sessão principal, sem `Agent`.
 Regra de ouro, por ordem: questionar os requisitos (cada um com uma pessoa como dona, contestado no grill-me) → apagar → simplificar → acelerar → automatizar; os dois últimos só depois dos três primeiros. O SP não pede aceleração nem automação do que ainda não foi questionado, cortado e simplificado.
-1-2. **brainstorm + swot** — correr `brainstorm` (o §SWOT sobre o top 1) e escrever `## Brainstorm` e `## SWOT` (≤20 linhas); nunca bloquear.
-3. **grill-me** (principal) — skill `grill-me` até objetivo, âmbito, sucesso, constrangimentos e não-objetivos ficarem inequívocos; parar em «ok», «basta», «go»; respostas em `## Spec (grill-me output)`. Perguntas já respondidas pelas docs do repo saltam-se e citam a doc; `--decisao` que contradiga ADR aceite é sinalizada e pergunta. Objetivo vazio/placeholder: nota de bloqueio e sair. Domínio conhecido: templates em `references/super-prompt-extra.md`. No mesmo lote de perguntas: prioridade, restrições, perfil, escalão (`kf sp-escalao`), escopo, gates («como se verifica?») e `--decisao`. **Flag a flag: `references/super-prompt-detalhe.md`.**
-4. **Factos** — sem skill própria: o mínimo de caminhos, contexto e integração para o §2; cada afirmação ancorada em fonte primária.
+1. **grill-me** (principal) — skill `grill-me` até objetivo, âmbito, sucesso, constrangimentos e não-objetivos ficarem inequívocos; parar em «ok», «basta», «go»; respostas em `## Spec (grill-me output)`. Perguntas já respondidas pelas docs do repo saltam-se e citam a doc; `--decisao` que contradiga ADR aceite é sinalizada e pergunta. Objetivo vazio/placeholder: nota de bloqueio e sair. Domínio conhecido: templates em `references/super-prompt-extra.md`. No mesmo lote de perguntas: prioridade, restrições, perfil, escalão (`kf sp-escalao`), escopo, gates («como se verifica?») e `--decisao`. **Flag a flag: `references/super-prompt-detalhe.md`.**
+2. **Factos** — sem skill própria: o mínimo de caminhos, contexto e integração para o §2; cada afirmação ancorada em fonte primária.
+
+**Semente da `analise`** (na conversa): a ronda 1 do grill-me decide que achados entram; o escolhido em «Para decidir» não se repete. A medição de cada achado vira o gate do SP: o mesmo comando, com o valor pretendido.
 
 ## Gerar o SP
 1. Todo o SP criado ou revisto (por esta skill, `/sp`, `auditar --criar-sps` ou pedido direto) é escrito num painel `sp-autor`: o principal cria o SP vazio (passo 2), grava a semente (grill, factos, flags) e corre `kf sp-autor --sp <SP.md> --semente <ficheiro>` (o painel lê e apaga a semente e, no fim, avisa o painel de origem com o caminho do SP; revisão = painel novo com os ajustes). Exceção: numa sessão nova (1.º pedido, sem trabalho anterior no contexto) o principal escreve direto. Vários SPs (programa): manifesto com linhas `sp|semente` e `kf sp-autor --lote <manifesto>` (um painel de cada vez, o seguinte arranca quando o anterior termina; correr em background). Nunca `Agent` nem `SendMessage`.

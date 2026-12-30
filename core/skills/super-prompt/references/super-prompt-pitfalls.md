@@ -3,7 +3,7 @@
 Regras gerais; os casos de origem estão no arquivo de incidentes do vault (`knowledge/infra/reference/michi-incidentes.md`).
 
 1. **Objetivo vazio.** Perguntar uma vez e sair, sem inventar objetivo.
-2. **Saltar fases.** Cada fase aperta a seguinte; o que se poupa no brainstorm paga-se em retrabalho no DP.
+2. **Saltar fases.** Cada fase aperta a seguinte; o que se poupa no grill-me paga-se em retrabalho no DP.
 3. **Escolha múltipla sobre factos já ditos.** Um facto dado no início não volta como pergunta.
 4. **Secções 4, 5 e 8 incompletas.** Sucesso sem sinal observável ou done-when sem verificação não são critérios: voltar ao grill-me nessa secção.
 5. **Caminho errado.** Criar sempre com `kf sp-new` (`SKILL.md` §Onde guardar).
