@@ -1,6 +1,6 @@
 ---
 name: brainstorm
-description: Gera ideias e testa-as com um SWOT, com saída fixa e curta; o SWOT sozinho decide (go/no-go) ou otimiza. Usar com «/brainstorm» ou «/swot», quando pedem ideias, nomes, abordagens ou uma decisão.
+description: Gera ideias e testa-as com um SWOT, com saída fixa e curta; o SWOT sozinho decide (go/no-go) ou otimiza. Usar com «/brainstorm» ou «/swot», quando pedem ideias («dá-me ideias para…»), nomes, abordagens ou uma decisão.
 version: 3.1.0
 ---
 # Brainstorm
