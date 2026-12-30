@@ -224,3 +224,21 @@ fn proofs_block_carries_the_mermaid_diagram_only_when_present() {
     assert!(with.contains("```mermaid\nflowchart LR\n  a --> b\n```"));
     assert!(!render(r#"{"mermaid":""}"#).contains("mermaid"));
 }
+
+#[test]
+fn pr_body_draws_the_diagram_once_and_has_no_unreachable_images() {
+    let dir = kf_test::scratch(&format!("kf-pr-once-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("provas.json"),
+        r#"{"mermaid":"flowchart LR\n  a --> b","imagens":[{"ficheiro":"g.svg","legenda":"l","tipo":"terminal"}]}"#,
+    )
+    .unwrap();
+    let sp = "## 3. Objective\nx\n\n## Prova\n```mermaid\nflowchart LR\n  a --> b\n```\n- ran it\n";
+    let (body, _) = kf_pr::corpo(sp, None, &dir.to_string_lossy(), "", "").unwrap();
+    assert_eq!(body.matches("```mermaid").count(), 1, "{body}");
+    assert!(
+        body.contains("- ran it") && !body.contains("g.svg"),
+        "{body}"
+    );
+}

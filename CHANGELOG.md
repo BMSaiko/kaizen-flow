@@ -5,6 +5,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (PR body proofs)
+
+- `kf pr-corpo` draws the mermaid diagram once and leaves out images it has no URL for, instead of broken links.
+
+### Fixed (sp-new says where it writes)
+
+- `kf sp-new` refuses a `--root` that does not exist and warns when the SP is written outside it (`--root` only drives the checks; use `KF_SP_ROOT` to rehearse).
+
 ### Changed (proofs show what was built)
 
 - SPs dated 2026-12-30 or later: a diff with visual files needs an `after` screenshot even without `ui: sim`; other diffs need a `mermaid` diagram under `## Prova`, which also goes into the PR body. The folder chart `diagrama.svg` is gone.

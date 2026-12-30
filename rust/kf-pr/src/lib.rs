@@ -244,7 +244,7 @@ pub fn proofs_block(pasta: &str, url_base: &str) -> Result<String, String> {
     if let Some(imgs) = d
         .get("imagens")
         .and_then(Value::as_array)
-        .filter(|a| !a.is_empty())
+        .filter(|a| !a.is_empty() && !url_base.is_empty())
     {
         out.push("## Imagens".into());
         for im in imgs {
@@ -254,11 +254,7 @@ pub fn proofs_block(pasta: &str, url_base: &str) -> Result<String, String> {
                     .ok_or_else(|| format!("KeyError: '{k}'"))
             };
             let (fich, leg, tipo) = (g("ficheiro")?, g("legenda")?, g("tipo")?);
-            let alvo = if url_base.is_empty() {
-                fich
-            } else {
-                format!("{}/{fich}?raw=true", url_base.trim_end_matches('/'))
-            };
+            let alvo = format!("{}/{fich}?raw=true", url_base.trim_end_matches('/'));
             out.push(format!("**{leg}** ({tipo})\n\n![{leg}]({alvo})\n"));
         }
     }
@@ -310,6 +306,15 @@ pub fn corpo(
     let mut partes = vec![seccao(sp, &["Prova de done", "Prova"])];
     partes.extend(proofs_and_gates(sp));
     partes.push(docs.to_string());
+    let visuais = if pacote.is_empty() {
+        String::new()
+    } else {
+        proofs_block(pacote, url_base)?
+    };
+    if visuais.contains("```mermaid") {
+        let drawn = Regex::new(r"(?ms)^```mermaid[ \t]*\n.*?^```[ \t]*\n?").unwrap();
+        partes[0] = strip(&drawn.replace_all(&partes[0], "")).to_string();
+    }
     if let Some(a) = auditoria {
         let a = strip(a);
         partes.push(format!(
@@ -338,11 +343,6 @@ pub fn corpo(
     ] {
         tpl = tpl.replace(&format!("{{{k}}}"), v);
     }
-    let visuais = if pacote.is_empty() {
-        String::new()
-    } else {
-        proofs_block(pacote, url_base)?
-    };
     tpl = if tpl.contains("{provas_visuais}") {
         tpl.replace("{provas_visuais}", &visuais)
     } else {

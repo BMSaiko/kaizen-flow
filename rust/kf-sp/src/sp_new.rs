@@ -945,6 +945,13 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Err((e, rc)) => return (String::new(), e, rc),
     };
     let mut err = String::new();
+    if let Some(dir) = c.root.as_deref().filter(|d| !Path::new(d).is_dir()) {
+        return (
+            String::new(),
+            format!("erro: --root '{dir}' não existe; nada foi criado\n"),
+            1,
+        );
+    }
     let sizing = c.ficheiros.is_some() && c.horas.is_some();
     if c.priority.is_none() && !sizing {
         return (
@@ -1152,6 +1159,12 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         "modelo sp-autor (painel kf sp-autor que preenche o SP): {}\n",
         sp_author_model(&repo)
     ));
+    if let Some(dir) = c.root.as_deref().filter(|d| !path.starts_with(d)) {
+        err.push_str(&format!(
+            "aviso: --root '{dir}' só muda as verificações; SP escrito em {} (para ensaiar: KF_SP_ROOT)\n",
+            path.display()
+        ));
+    }
     (format!("{}\n", path.display()), err, 0)
 }
 
