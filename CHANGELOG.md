@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed (analysis goes straight to the Super Prompt)
+
+- `analise` measures each finding, filters it through the five steps and hands the chosen ones to `super-prompt` as an in-conversation seed.
+- `super-prompt` starts at `grill-me`; it no longer runs brainstorm or SWOT. The `brainstorm` skill is standalone only.
+
 ### Fixed (leftovers after a skill is removed)
 
 - `kf link --apply` also removes unmodified rendered copies, links that reach the core through a symlinked path, and the folders they leave empty.

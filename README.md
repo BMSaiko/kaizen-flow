@@ -61,7 +61,7 @@ More detail in [Install](#install) and the [documentation](#documentation).
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/sp-workflow.svg" alt="SP workflow: brainstorm, swot and grill-me build an 8-section Super Prompt that moves TODO, Doing, Done, closes with sp-fechar and runs in parallel through sp-handoff --spawn" width="100%">
+  <img src="docs/assets/sp-workflow.svg" alt="SP workflow: an optional analise and grill-me build an 8-section Super Prompt that moves TODO, Doing, Done, closes with sp-fechar and runs in parallel through sp-handoff --spawn" width="100%">
 </p>
 
 <p align="center">
