@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (gate commands inherit the SP slug)
+
+- `kf gate --full` no longer passes `KF_SLUG` to the gate commands, so choosing the SP cannot change a test result.
+
 ### Changed (cuts gate asks the first three steps)
 
 - SPs dated 2026-12-31 or later must answer `requisitos:` (with owner), `eliminado:` and `simplificado:` in `## Cortes`; `nenhum: <reason>` is accepted.
