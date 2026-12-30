@@ -8,7 +8,8 @@ use std::io::{Read, Write};
 const MARKERS: [&str; 2] = ["sp_journal.py", "sp-journal"];
 
 fn command_phase(cmd: &str) -> Option<&'static str> {
-    MARKERS.iter().find_map(|marker| marker_phase(cmd, marker))
+    let cmd = kf_guard::rewrite::without_heredoc_bodies(cmd);
+    MARKERS.iter().find_map(|marker| marker_phase(&cmd, marker))
 }
 
 fn marker_phase(cmd: &str, marker: &str) -> Option<&'static str> {
@@ -170,6 +171,22 @@ mod tests {
         assert_eq!(command_phase("kf sp-journal passo da/p1"), Some("da"));
         assert_eq!(command_phase("kf sp-journal passo verificar/gates"), None);
         assert_eq!(command_phase("kf sp-journal passo"), None);
+    }
+
+    #[test]
+    fn ignores_markers_inside_heredoc_bodies() {
+        assert_eq!(
+            command_phase("cat > n.md <<'EOF'\nkf sp-journal passo --fase da\nEOF\n"),
+            None
+        );
+        assert_eq!(
+            command_phase("cat <<EOF > n.md\nx\nEOF\nkf sp-journal passo --fase da"),
+            Some("da")
+        );
+        assert_eq!(
+            command_phase("echo '<<EOF' && kf sp-journal passo --fase da"),
+            Some("da")
+        );
     }
 
     #[test]
