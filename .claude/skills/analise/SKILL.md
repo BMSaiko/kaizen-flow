@@ -23,7 +23,7 @@ Cada achado tem `ficheiro:linha`, comando com resultado, ou medição. Sem prova
 
 Cada achado passa por estes passos, por esta ordem; sem os três primeiros não se acelera nem se automatiza.
 
-1. Medir o estado atual e mostrar o comando.
+1. Medir o estado atual, mostrar o comando e dizer o valor pretendido.
 2. Questionar: quem pede (nome de pessoa) e o que se parte sem isto.
 3. Apagar.
 4. Simplificar.
