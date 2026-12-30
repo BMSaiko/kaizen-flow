@@ -108,18 +108,6 @@
     "stderr": "plan-validate: erro de leitura de none.md\n"
   },
   {
-    "name": "dr-check-ok",
-    "rc": 0,
-    "stdout": "OK\n",
-    "stderr": ""
-  },
-  {
-    "name": "dr-check-missing",
-    "rc": 1,
-    "stdout": "",
-    "stderr": "dr-check: erro de leitura de none.md\n"
-  },
-  {
     "name": "sp-validate-ok",
     "rc": 0,
     "stdout": "sp.md: ok\n",

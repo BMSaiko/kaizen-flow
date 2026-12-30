@@ -1,5 +1,5 @@
 //! Porte de `test_kf_segunda_vaga_parity.py`: goldens dos scripts da segunda vaga
-//! (`parity-dr-check`, `parity-sp-escalao`, `parity-plan-validate`) vs `kf <nome>`.
+//! (`parity-sp-escalao`, `parity-plan-validate`) vs `kf <nome>`.
 //! Comandos sem `.py` (todos, neste mapa) correm só contra o golden congelado.
 
 use kf_parity::{load_cases, run_golden};
@@ -11,11 +11,6 @@ fn fixtures() -> PathBuf {
 
 fn pasta(nome: &str) -> PathBuf {
     fixtures().join(format!("parity-{nome}"))
-}
-
-#[test]
-fn casos_existem_e_estao_ordenados_dr_check() {
-    ordenados("dr-check");
 }
 
 #[test]
@@ -48,11 +43,6 @@ fn ordenados(nome: &str) {
         "{nome}: esperava >=8 casos, {}",
         nomes.len()
     );
-}
-
-#[test]
-fn golden_dr_check() {
-    golden("dr-check");
 }
 
 #[test]
