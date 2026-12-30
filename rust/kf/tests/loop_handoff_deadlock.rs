@@ -311,3 +311,15 @@ fn a_handoff_follows_an_sp_that_left_todo() {
         assert_ne!(missing.status.code(), Some(0));
     }
 }
+
+#[test]
+fn an_sp_loop_hands_over_without_a_dedicated_skill() {
+    let e = Env::new();
+    let target = e.handoff_file();
+    fs::write(&target, "# handoff\nsecond line\n").unwrap();
+    let o = handoff_reading(&e, &target);
+    let out = stdout(&o);
+    assert_eq!(rc(&o), 0, "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(Path::new(out.lines().next().unwrap()).is_file(), "{out}");
+    assert!(out.contains("/sp-loop --retoma"), "{out}");
+}
