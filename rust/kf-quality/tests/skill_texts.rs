@@ -220,3 +220,12 @@ fn super_prompt_starts_at_grill_me_and_takes_the_analysis_seed() {
         assert!(!lower.contains("swot"));
     }
 }
+
+#[test]
+fn brainstorm_is_standalone_only() {
+    let text = skill("brainstorm/SKILL.md");
+    assert!(!text.to_lowercase().contains("super-prompt"));
+    assert!(!text.to_lowercase().contains("super prompt"));
+    assert!(!text.contains("Encadeado"));
+    assert!(!skill("michi/references/michi-help.md").contains("brainstorm"));
+}

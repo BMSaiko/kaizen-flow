@@ -17,16 +17,4 @@ here and reply with the Usage block below — do NOT start the workflow.**
 Phases: **preparar, fazer, fechar**. Only `fazer` and `fechar` are mandatory; the SP lists its cuts in `## Cortes`.
 The user can `/stop` after any step and resume with another `/michi …`.
 
-### Supplemental analysis skills
-
-The following skills complement the michi flow and can be invoked at
-specific phases:
-
-- **`brainstorm` §SWOT** — In `preparar`, to map the current
-situation when the project involves a system, process, or capability
-that needs improvement.
-
-These are optional enhancements — michi works without them, but they
-sharpen the output when the situation warrants it.
-
 ---
