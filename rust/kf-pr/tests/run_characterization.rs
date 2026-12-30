@@ -211,3 +211,16 @@ fn bloco_provas_has_validate_revert_and_images() {
     assert!(out.contains("![l](https://github.com/o/r/blob/abc123/d.svg?raw=true)"));
     assert!(!out.contains("git reset"));
 }
+
+#[test]
+fn proofs_block_carries_the_mermaid_diagram_only_when_present() {
+    let dir = kf_test::scratch(&format!("kf-pr-mermaid-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let render = |package: &str| {
+        std::fs::write(dir.join("provas.json"), package).unwrap();
+        kf_pr::proofs_block(&dir.to_string_lossy(), "").unwrap()
+    };
+    let with = render(r#"{"mermaid":"flowchart LR\n  a --> b"}"#);
+    assert!(with.contains("```mermaid\nflowchart LR\n  a --> b\n```"));
+    assert!(!render(r#"{"mermaid":""}"#).contains("mermaid"));
+}

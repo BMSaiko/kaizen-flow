@@ -25,6 +25,18 @@ pub const CAMPOS: [&str; 10] = [
 pub const TIPOS: [&str; 4] = ["antes", "depois", "diagrama", "terminal"];
 pub const MAX_BYTES: u64 = 2 * 1024 * 1024;
 pub const DATA_MIN: &str = "2026-11-13";
+pub const DATA_VISUAL: &str = "2026-12-30";
+const VISUAL_EXT: [&str; 9] = [
+    ".tsx", ".jsx", ".vue", ".svelte", ".astro", ".css", ".scss", ".html", ".qml",
+];
+const MERMAID_KINDS: [&str; 6] = [
+    "flowchart",
+    "graph",
+    "sequenceDiagram",
+    "classDiagram",
+    "stateDiagram",
+    "erDiagram",
+];
 const PROIBIDOS: [&str; 9] = [
     ".env", ".key", ".pem", ".p12", ".pfx", "id_rsa", ".kdbx", "secrets.", ".secrets",
 ];
@@ -215,81 +227,38 @@ fn esc(s: &str) -> String {
         .replace('\'', "&#x27;")
 }
 
-fn last_chars(s: &str, n: usize) -> String {
-    let chars: Vec<char> = s.chars().collect();
-    chars[chars.len().saturating_sub(n)..].iter().collect()
-}
-
 fn first_chars(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-pub fn diagram_svg(files: &[(String, String)]) -> String {
-    let mut groups: BTreeMap<String, BTreeMap<String, i64>> = BTreeMap::new();
-    for (path, est) in files {
-        let p = path.replace('\\', "/");
-        let dir = p.rsplit_once('/').map_or(".", |(d, _)| d).to_string();
-        *groups
-            .entry(dir)
-            .or_default()
-            .entry(est.clone())
-            .or_insert(0) += 1;
-    }
-    let colors = [("N", "#2da44e"), ("M", "#bf8700"), ("D", "#cf222e")];
-    let names = [("N", "novos"), ("M", "alterados"), ("D", "apagados")];
-    let rows: Vec<(&String, &BTreeMap<String, i64>)> = groups.iter().collect();
-    let maxn = rows
-        .iter()
-        .map(|(_, g)| g.values().sum::<i64>())
-        .max()
-        .unwrap_or(1);
-    let height = 70 + 28 * rows.len().max(1);
-    let mut o = vec![
-        format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"760\" height=\"{height}\" viewBox=\"0 0 760 {height}\" font-family=\"Segoe UI,Arial,sans-serif\" font-size=\"13\">"),
-        format!("<rect width=\"760\" height=\"{height}\" fill=\"#ffffff\"/>"),
-        format!(
-            "<text x=\"16\" y=\"24\" font-size=\"15\" font-weight=\"bold\" fill=\"#1f2328\">O que mudou ({} ficheiros)</text>",
-            files.len()
-        ),
-    ];
-    let mut x = 16;
-    for (k, color) in colors {
-        let name = names.iter().find(|(n, _)| *n == k).map_or("", |(_, v)| v);
-        o.push(format!(
-            "<rect x=\"{x}\" y=\"36\" width=\"12\" height=\"12\" fill=\"{color}\"/><text x=\"{}\" y=\"47\" fill=\"#1f2328\">{name}</text>",
-            x + 18
-        ));
-        x += 110;
-    }
-    if rows.is_empty() {
-        o.push("<text x=\"16\" y=\"82\" fill=\"#656d76\">sem alterações</text>".to_string());
-    }
-    for (i, (dir, g)) in rows.iter().enumerate() {
-        let y = 62 + 28 * i;
-        o.push(format!(
-            "<text x=\"16\" y=\"{}\" fill=\"#1f2328\">{}</text>",
-            y + 14,
-            esc(&last_chars(dir, 42))
-        ));
-        let mut bx: i64 = 300;
-        for (k, color) in colors {
-            let n = g.get(k).copied().unwrap_or(0);
-            let w = ((n as f64 / maxn as f64) * 380.0).round_ties_even() as i64;
-            if w != 0 {
-                o.push(format!(
-                    "<rect x=\"{bx}\" y=\"{y}\" width=\"{w}\" height=\"18\" fill=\"{color}\"/>"
-                ));
-                o.push(format!(
-                    "<text x=\"{}\" y=\"{}\" fill=\"#ffffff\" font-size=\"11\">{n}</text>",
-                    bx + 4,
-                    y + 13
-                ));
-                bx += w;
-            }
-        }
-    }
-    o.push("</svg>".to_string());
-    o.join("\n")
+fn touches_ui(files: &Value) -> bool {
+    items(files).iter().any(|f| {
+        let path = f["path"].as_str().unwrap_or("").to_lowercase();
+        f["estado"].as_str() != Some("D") && VISUAL_EXT.iter().any(|e| path.ends_with(e))
+    })
+}
+
+fn mermaid_of(text: &str) -> String {
+    static HEAD: OnceLock<Regex> = OnceLock::new();
+    static BLOCK: OnceLock<Regex> = OnceLock::new();
+    let head = rx(&HEAD, r"(?m)^##\s");
+    let block = rx(&BLOCK, r"(?ms)^```mermaid[ \t]*\n(.*?)^```");
+    head.split(text)
+        .filter(|s| s.starts_with("Prova"))
+        .find_map(|s| block.captures(s))
+        .map_or_else(String::new, |c| clean(strip(&c[1])))
+}
+
+fn represents_work(diagram: &str) -> bool {
+    let lines = splitlines(diagram);
+    let known = lines
+        .first()
+        .is_some_and(|l| MERMAID_KINDS.iter().any(|k| strip(l).starts_with(k)));
+    known
+        && lines
+            .iter()
+            .skip(1)
+            .any(|l| l.contains("--") || l.contains("->") || l.contains("=="))
 }
 
 pub fn gates_svg(gates: &[GateRes]) -> String {
@@ -423,8 +392,15 @@ fn dir_size(dir: &Path) -> u64 {
 fn package_problems(d: &Value, ui: bool, dir: Option<&Path>) -> Vec<String> {
     let (mut p, kinds) = image_problems(&d["imagens"], dir);
     let has = |t: &str| kinds.iter().any(|k| k.as_str() == Some(t));
+    let visual = d["visual"].as_bool() == Some(true);
+    let ui = ui || (visual && touches_ui(&d["ficheiros"]));
     if ui && !has("depois") {
-        p.push("SP com ui: sim exige uma imagem `depois` (app a correr)".to_string());
+        p.push(
+            "SP com ui: sim ou diff visual exige uma imagem `depois` (app a correr)".to_string(),
+        );
+    }
+    if visual && !ui && !represents_work(d["mermaid"].as_str().unwrap_or("")) {
+        p.push("SP sem UI exige um diagrama do desenvolvido: bloco ```mermaid com ligações numa secção `## Prova`".to_string());
     }
     if !ui && !(has("diagrama") || has("terminal")) {
         p.push("SP sem UI exige pelo menos uma imagem diagrama ou terminal".to_string());
@@ -573,6 +549,8 @@ pub(crate) fn assemble(
     d.insert("reverter".into(), json!([rev]));
     d.insert("pr".into(), json!(pr));
     d.insert("imagens".into(), Value::Array(manual));
+    d.insert("visual".into(), json!(dated_from(sp, DATA_VISUAL)));
+    d.insert("mermaid".into(), json!(mermaid_of(&text)));
     Ok(Value::Object(d))
 }
 
@@ -648,27 +626,11 @@ fn write_package_at(
         })
         .unwrap_or_default();
     let mut d = assemble(sp, cwd, base, gates, pr, manual)?;
-    write_file(&dir.join("diagrama.svg"), &{
-        let files: Vec<(String, String)> = d["ficheiros"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|f| {
-                        (
-                            f["path"].as_str().unwrap_or("").to_string(),
-                            f["estado"].as_str().unwrap_or("M").to_string(),
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        diagram_svg(&files)
-    })?;
+    if let Some(diagram) = d["mermaid"].as_str().filter(|m| !m.is_empty()) {
+        write_file(&dir.join("diagrama.mmd"), &format!("{diagram}\n"))?;
+    }
     write_file(&dir.join("gates.svg"), &gates_svg(gates_of(&d).as_slice()))?;
     if let Some(Value::Array(images)) = d.get_mut("imagens") {
-        images.push(
-            json!({"ficheiro": "diagrama.svg", "legenda": "O que mudou, por pasta", "tipo": "diagrama"}),
-        );
         images.push(
             json!({"ficheiro": "gates.svg", "legenda": "Output dos gates", "tipo": "terminal"}),
         );
@@ -743,12 +705,13 @@ fn date_of(sp: &Sp) -> Map<String, Value> {
 }
 
 pub fn requires_package(sp: &Sp) -> bool {
+    dated_from(sp, DATA_MIN)
+}
+
+fn dated_from(sp: &Sp, min: &str) -> bool {
     let fm = date_of(sp);
     let value = fm.get("date").and_then(Value::as_str).unwrap_or("0");
-    value
-        .split_whitespace()
-        .next()
-        .is_some_and(|d| d >= DATA_MIN)
+    value.split_whitespace().next().is_some_and(|d| d >= min)
 }
 
 pub fn has_ui(sp: &Sp) -> bool {

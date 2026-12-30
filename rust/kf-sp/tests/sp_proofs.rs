@@ -76,19 +76,54 @@ fn sp_provas_forbidden_paths() {
 }
 
 #[test]
-fn sp_provas_diagram_and_gates_svg_are_svg() {
-    let files = vec![
-        ("a/x.rs".to_string(), "M".to_string()),
-        ("a/y.rs".to_string(), "N".to_string()),
-    ];
-    let s = diagram_svg(&files);
-    assert!(s.starts_with("<svg") && s.trim_end().ends_with("</svg>"));
+fn sp_provas_gates_svg_is_escaped_svg() {
     let g = gates_svg(&[GateRes {
         cmd: "echo <b>".into(),
         rc: 0,
         tail: "out".into(),
     }]);
-    assert!(g.contains("&lt;b&gt;"));
+    assert!(g.starts_with("<svg") && g.contains("&lt;b&gt;"));
+}
+
+fn visual(path: &str, state: &str, mermaid: &str) -> Value {
+    let mut d = pack(diagram());
+    d["visual"] = json!(true);
+    d["ficheiros"] = json!([{"path": path, "estado": state}]);
+    d["mermaid"] = json!(mermaid);
+    d
+}
+
+fn mentions(d: &Value, needle: &str) -> bool {
+    validate(d, false, None).iter().any(|p| p.contains(needle))
+}
+
+#[test]
+fn sp_provas_visual_diff_needs_after_image() {
+    assert!(mentions(&visual("web/App.tsx", "M", ""), "`depois`"));
+    assert!(!mentions(&visual("web/App.tsx", "D", ""), "`depois`"));
+    assert!(!mentions(&visual("src/lib.rs", "M", ""), "`depois`"));
+    let mut shot = visual("web/a.css", "N", "");
+    shot["imagens"] = json!([{"ficheiro": "a.png", "legenda": "l", "tipo": "depois"}]);
+    assert!(validate(&shot, false, None).is_empty());
+}
+
+#[test]
+fn sp_provas_without_ui_needs_mermaid_with_links() {
+    let good = "flowchart LR\n  diff --> check";
+    assert!(validate(&visual("src/lib.rs", "M", good), false, None).is_empty());
+    for bad in ["", "flowchart LR\n  alone", "tree\n  a --> b"] {
+        assert!(
+            mentions(&visual("src/lib.rs", "M", bad), "mermaid"),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn sp_provas_old_packages_keep_old_rules() {
+    let mut d = visual("web/App.tsx", "M", "");
+    d["visual"] = json!(false);
+    assert!(validate(&d, false, None).is_empty());
 }
 
 #[test]
