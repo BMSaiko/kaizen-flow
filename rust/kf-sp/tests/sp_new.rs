@@ -649,3 +649,31 @@ fn step_labels_appear_from_the_cutoff_and_are_refused_while_empty() {
     let text = std::fs::read_to_string(create(&exempt).unwrap()).unwrap();
     assert!(!text.contains("- requisitos:"), "{text}");
 }
+
+#[test]
+fn missing_root_creates_nothing_and_outside_root_is_announced() {
+    let root = tmp("rootflag");
+    std::fs::create_dir_all(root.join("vault/atlas")).unwrap();
+    let call = |dir: std::path::PathBuf, slug: &str| {
+        let args = [
+            "--project",
+            "atlas",
+            "--slug",
+            slug,
+            "--priority",
+            "P2",
+            "--date",
+            "2026-10-18",
+            "--root",
+            &dir.display().to_string(),
+        ]
+        .map(String::from);
+        kf_sp::sp_new::run(&args)
+    };
+    let (out, err, rc) = call(root.join("nowhere"), "abc");
+    assert_eq!((out.as_str(), rc), ("", 1), "{err}");
+    assert!(err.contains("não existe"), "{err}");
+    let (_, err, rc) = call(root.join("vault"), "def");
+    assert_eq!(rc, 0, "{err}");
+    assert!(err.contains("KF_SP_ROOT"), "{err}");
+}
