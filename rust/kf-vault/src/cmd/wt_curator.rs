@@ -17,7 +17,6 @@ type R<T> = Result<T, String>;
 const DIAS_DEFEITO: i64 = 7;
 const CACHE_TTL: i64 = 600;
 const IDLE_HOURS: i64 = 24;
-const NOME_RE: &str = r"^[a-z0-9][a-z0-9-]{0,30}$";
 
 thread_local! {
     static ESPIONAGEM: RefCell<Vec<Vec<String>>> = const { RefCell::new(Vec::new()) };
@@ -473,19 +472,7 @@ fn ramo_principal_ok(root: &Path) -> (bool, String) {
     }
 }
 
-fn check_name(name: &str) -> R<()> {
-    let re = regex::Regex::new(NOME_RE).unwrap();
-    if re.is_match(name) {
-        Ok(())
-    } else {
-        Err(format!(
-            "nome inválido '{name}' (a-z, 0-9, '-'; até 31 caracteres)"
-        ))
-    }
-}
-
 fn prune(root: &Path, name: &str) -> R<String> {
-    check_name(name)?;
     git(root, &["worktree", "prune"])?;
     let ramo = format!("agent/{name}");
     if !git(root, &["branch", "--list", &ramo])?.is_empty() {
@@ -1064,6 +1051,18 @@ mod tests {
             classe(&inventario(&repo, None, 100000).unwrap(), "s-parada").classe,
             "por-integrar"
         );
+    }
+
+    #[test]
+    fn orphan_branch_longer_than_the_slug_limit_is_pruned() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = repo_tmp(dir.path());
+        let name = "orphan-with-a-name-well-past-thirty-one-chars";
+        git_cmd(&repo, &["branch", &format!("agent/{name}")]);
+        let lines = inventario(&repo, None, 7).unwrap();
+        let out = aplicar(&repo, &lines).unwrap();
+        assert_eq!(out, vec![format!("{name}: agente '{name}' limpo")]);
+        assert_eq!(git_cmd(&repo, &["branch", "--list", "agent/*"]).trim(), "");
     }
 
     #[test]

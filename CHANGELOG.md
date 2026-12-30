@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (curator removes long orphan branches)
+
+- `kf wt-curator` deletes merged `agent/*` branches longer than 31 characters instead of failing every run.
+
 ### Fixed (gate commands inherit the SP slug)
 
 - `kf gate --full` no longer passes `KF_SLUG` to the gate commands, so choosing the SP cannot change a test result.
