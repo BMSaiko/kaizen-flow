@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-const WORKSPACE_DIR: &str = "rust";
-const TARGET_DIR: &str = "target";
+const TARGET_DIRS: &[&str] = &["rust/target", "target"];
+const MANIFEST: &str = "Cargo.toml";
 const DAY: u64 = 86_400;
 const SIDE_TARGETS: &[&str] = &["llvm-cov-target", "kani"];
 
@@ -159,6 +159,40 @@ fn prune_active(target: &Path, limit: Duration, apply: bool) -> u64 {
     freed
 }
 
+fn cargo_targets(worktree: &Path) -> Vec<PathBuf> {
+    TARGET_DIRS
+        .iter()
+        .map(|d| worktree.join(d))
+        .filter(|t| t.is_dir() && t.parent().is_some_and(|p| p.join(MANIFEST).is_file()))
+        .collect()
+}
+
+pub fn prune_all(root: &Path, days: u64, apply: bool) -> Report {
+    let mut repos: Vec<PathBuf> = std::fs::read_dir(root)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.join(".git").is_dir())
+                .collect()
+        })
+        .unwrap_or_default();
+    repos.sort();
+    let mut lines = Vec::new();
+    let mut freed = 0;
+    for repo in repos {
+        let mut report = prune(&repo, days, apply);
+        report.lines.pop();
+        lines.extend(report.lines);
+        freed += report.freed;
+    }
+    lines.push(format!(
+        "{}: {}",
+        if apply { "freed" } else { "reclaimable" },
+        gib(freed)
+    ));
+    Report { lines, freed }
+}
+
 pub fn prune(repo: &Path, days: u64, apply: bool) -> Report {
     let limit = Duration::from_secs(days * DAY);
     let main = git_stdout(repo, &["rev-parse", "--show-toplevel"])
@@ -170,32 +204,30 @@ pub fn prune(repo: &Path, days: u64, apply: bool) -> Report {
         freed: 0,
     };
     for wt in worktree_paths(repo) {
-        let target = wt.join(WORKSPACE_DIR).join(TARGET_DIR);
-        if !target.is_dir() {
-            continue;
-        }
-        let name = wt
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let idle = last_activity(&wt, &target);
-        let stale = SystemTime::now()
-            .duration_since(idle)
-            .map(|d| d > limit)
-            .unwrap_or(false);
-        let is_main = wt == main || !wt.to_string_lossy().contains("-wt");
-        let (freed, what) = if stale && !is_main && !in_use(&wt) {
-            (remove(&target, apply), "target")
-        } else if stale || is_main {
-            (prune_active(&target, limit, apply), "stale artifacts")
-        } else {
-            (0, "")
-        };
-        if freed > 0 {
-            report
-                .lines
-                .push(format!("{name}: {verb} {what} {}", gib(freed)));
-            report.freed += freed;
+        for target in cargo_targets(&wt) {
+            let name = wt
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let idle = last_activity(&wt, &target);
+            let stale = SystemTime::now()
+                .duration_since(idle)
+                .map(|d| d > limit)
+                .unwrap_or(false);
+            let is_main = wt == main || !wt.to_string_lossy().contains("-wt");
+            let (freed, what) = if stale && !is_main && !in_use(&wt) {
+                (remove(&target, apply), "target")
+            } else if stale || is_main {
+                (prune_active(&target, limit, apply), "stale artifacts")
+            } else {
+                (0, "")
+            };
+            if freed > 0 {
+                report
+                    .lines
+                    .push(format!("{name}: {verb} {what} {}", gib(freed)));
+                report.freed += freed;
+            }
         }
     }
     report.lines.push(format!(
@@ -257,8 +289,9 @@ mod tests {
             .arg(&wt)
             .status()
             .unwrap();
-        let target = wt.join(WORKSPACE_DIR).join(TARGET_DIR);
+        let target = wt.join("rust/target");
         fs::create_dir_all(target.join("debug")).unwrap();
+        fs::write(wt.join("rust").join(MANIFEST), "").unwrap();
         fs::write(target.join("debug").join("blob"), vec![0u8; 4096]).unwrap();
         let gd = git_dir(&wt).unwrap();
         for p in [target.join("debug"), gd.join("index"), gd.join("HEAD")] {
@@ -289,11 +322,38 @@ mod tests {
             .arg(&wt)
             .status()
             .unwrap();
-        let target = wt.join(WORKSPACE_DIR).join(TARGET_DIR);
+        let target = wt.join("rust/target");
         fs::create_dir_all(target.join("debug")).unwrap();
+        fs::write(wt.join("rust").join(MANIFEST), "").unwrap();
         fs::write(target.join("debug").join("blob"), vec![0u8; 4096]).unwrap();
         let done = prune(&main, 3, true);
         assert!(target.exists());
         assert_eq!(done.freed, 0);
+    }
+
+    #[test]
+    fn all_repos_prunes_root_targets_that_have_a_manifest() {
+        let tmp = tempfile::tempdir().unwrap();
+        for (name, manifest) in [("cargo", true), ("data", false)] {
+            let repo = tmp.path().join(name);
+            let debug = repo.join("target/debug/incremental/unit");
+            fs::create_dir_all(&debug).unwrap();
+            fs::write(debug.join("blob"), vec![0u8; 4096]).unwrap();
+            if manifest {
+                fs::write(repo.join(MANIFEST), "").unwrap();
+            }
+            init_repo(&repo);
+            age(&debug, 10);
+        }
+        let done = prune_all(tmp.path(), 3, true);
+        assert!(!tmp
+            .path()
+            .join("cargo/target/debug/incremental/unit")
+            .exists());
+        assert!(tmp
+            .path()
+            .join("data/target/debug/incremental/unit")
+            .exists());
+        assert!(done.freed >= 4096);
     }
 }
