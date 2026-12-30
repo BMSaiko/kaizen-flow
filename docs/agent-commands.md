@@ -19,7 +19,6 @@ Typed inside Claude Code, not in the shell. These are skills and prompt files; t
 | `/commit [file]` | optional COMMIT file | Executes the stage and commit described in `COMMIT_*.md` (validates it first) and deletes the file; never pushes. |
 | `/super-prompt` | idea | Builds the Super Prompt behind `/sp` (brainstorm, SWOT, grill-me, short research) and saves it as a story. |
 | `/release` |  | Assisted release: semver from conventional commits, CHANGELOG, PR with gate proof; the tag is a human decision (`kf release`). |
-| `/otimizar` | `<repo> <end time>` | Loop that improves and cleans a repo with before/after measurements, one commit per change and one PR with green CI. |
 | `/1000x` | `<mode>` | Improvement loop of kaizen-flow itself (speed, prune, prop, prove), decided by measured gates. |
 | `/analise` | `[target]` | Broad read-only analysis with proof per finding and a coverage table of what was and was not looked at. |
 | `/bitter-lesson` | `[path] [--fix]` | Audits a project for what gains value with better models, what is scaffolding to test and what is broken. |

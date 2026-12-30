@@ -72,11 +72,6 @@ yes = ["o código está pronto, leva o ramo ao merge", "faz o ship deste ramo co
 no = ["prepara a release 1.0", "audita este PR"]
 
 [[skill]]
-name = "otimizar"
-yes = ["otimiza o repo foodlister até às 18:00", "limpa e acelera este repo em loop até às 7h, um commit por alteração", "fica a otimizar o código até à meia-noite e abre um PR"]
-no = ["faz um SWOT", "mede o kf com o modo speed"]
-
-[[skill]]
 name = "release"
 yes = ["prepara a release deste repo", "fechámos o marco, faz o CHANGELOG e a versão semver", "quero lançar a v0.6"]
 no = ["abre o PR deste SP", "faz merge do ramo"]
