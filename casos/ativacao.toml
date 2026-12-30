@@ -67,11 +67,6 @@ yes = ["o código está pronto, leva o ramo ao merge", "faz o ship deste ramo co
 no = ["prepara a release 1.0", "audita este PR"]
 
 [[skill]]
-name = "release"
-yes = ["prepara a release deste repo", "fechámos o marco, faz o CHANGELOG e a versão semver", "quero lançar a v0.6"]
-no = ["abre o PR deste SP", "faz merge do ramo"]
-
-[[skill]]
 name = "sp-loop"
 yes = ["executa os SPs todos em sequência sem perguntar", "corre os próximos 3 SPs até Done", "/sp-loop --program ciclo-fiavel"]
 no = ["executa o SP login-2026-01-01", "lista os SPs pendentes"]
