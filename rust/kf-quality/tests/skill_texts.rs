@@ -172,3 +172,60 @@ fn reflect_routes_fixes_now_or_to_the_backlog() {
         assert!(!body.contains("Apply which? (A/B/C/none)"));
     }
 }
+
+#[test]
+fn analysis_filters_by_five_steps_and_hands_the_seed_to_super_prompt() {
+    let text = skill("analise/SKILL.md");
+    assert_contains(
+        &text,
+        &[
+            "Só leitura",
+            "## 4. Filtro",
+            "1. Medir",
+            "2. Questionar",
+            "3. Apagar",
+            "4. Simplificar",
+            "5. Acelerar e automatizar",
+            "Para decidir",
+            "no máximo 4",
+            "semente",
+            "`/clear`",
+            "`super-prompt`",
+        ],
+    );
+    assert!(!text.contains("first-principles"));
+}
+
+#[test]
+fn super_prompt_starts_at_grill_me_and_takes_the_analysis_seed() {
+    let text = skill("super-prompt/SKILL.md");
+    assert_contains(
+        &text,
+        &[
+            "Semente da `analise`",
+            "ronda 1",
+            "que achados entram",
+            "vira o gate do SP",
+        ],
+    );
+    let sp = fs::read_to_string(core().join("commands/sp.md")).unwrap();
+    for body in [
+        text,
+        skill("super-prompt/references/super-prompt-extra.md"),
+        skill("super-prompt/references/super-prompt-pitfalls.md"),
+        sp,
+    ] {
+        let lower = body.to_lowercase();
+        assert!(!lower.contains("brainstorm"));
+        assert!(!lower.contains("swot"));
+    }
+}
+
+#[test]
+fn brainstorm_is_standalone_only() {
+    let text = skill("brainstorm/SKILL.md");
+    assert!(!text.to_lowercase().contains("super-prompt"));
+    assert!(!text.to_lowercase().contains("super prompt"));
+    assert!(!text.contains("Encadeado"));
+    assert!(!skill("michi/references/michi-help.md").contains("brainstorm"));
+}

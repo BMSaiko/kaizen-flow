@@ -1,15 +1,13 @@
 ---
 name: brainstorm
-description: Gera ideias e testa-as com um SWOT, com saída fixa e curta; o SWOT sozinho decide (go/no-go) ou otimiza. Usar com «/brainstorm» ou «/swot», quando pedem ideias, nomes, abordagens ou uma decisão, e no início de um super-prompt.
-version: 3.0.0
+description: Gera ideias e testa-as com um SWOT, com saída fixa e curta; o SWOT sozinho decide (go/no-go) ou otimiza. Usar com «/brainstorm» ou «/swot», quando pedem ideias («dá-me ideias para…»), nomes, abordagens ou uma decisão.
+version: 3.1.0
 ---
 # Brainstorm
 
 Tema dado após `/brainstorm`. Gerar, agrupar, filtrar. Sem prosa de enchimento.
 
-## Modos
-- **Standalone:** resposta completa no formato abaixo; terminar com os Picks.
-- **Encadeado** (`super-prompt` fase 1): só `## Ideias` e `## Picks`, para `## Brainstorm` do SP; o §SWOT corre a seguir sobre o top 1.
+Responder no formato abaixo e terminar com os Picks.
 
 ## Passos
 1. **Gerar** 8-10 ideias, sem filtro; 1 linha cada.
@@ -32,18 +30,11 @@ Tema dado após `/brainstorm`. Gerar, agrupar, filtrar. Sem prosa de enchimento.
 
 Limites: ≤ 10 ideias, ≤ 3 Picks, 1 linha por item.
 
-## Para o Super Prompt
-Cada Pick, numa frase, serve de `--decisao "<ideia>: <porquê>"` do `kf sp-new`.
-
 Exemplo e variante com clusters: `references/formato.md`.
 
 ## SWOT
 
 Com `/swot`, ou quando há que decidir sobre um assunto. Por defeito modo **Decisão** («devemos fazer isto?»). Se o pedido for melhorar algo existente («está lento», «processo partido») → modo **Otimização**: `references/swot-optimization.md`.
-
-### Modos de uso
-- **Standalone:** formato completo abaixo.
-- **Encadeado** (`super-prompt` fase 2, sobre o top do `brainstorm`): só o constrangimento dominante e a recomendação, para `## SWOT` do SP.
 
 ### Passos
 1. **Enquadrar** numa frase: o que se decide e em que contexto.
@@ -68,8 +59,5 @@ Com `/swot`, ou quando há que decidir sobre um assunto. Por defeito modo **Deci
 ```
 
 Parar nos 4 quadrantes: é um quadro de decisão, não um tratado.
-
-### Para o Super Prompt
-A Recomendação, numa frase, serve de `--decisao "<recomendação>"` do `kf sp-new`.
 
 Exemplos: `references/swot-examples.md`.

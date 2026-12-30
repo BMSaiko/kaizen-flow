@@ -4,7 +4,7 @@ Typed inside Claude Code, not in the shell. These are skills and prompt files; t
 
 | Command | Arguments | What it does |
 |---|---|---|
-| `/sp [topic]` | topic of the story | Builds a **Super Prompt** (SP = one user story with 8 fixed sections: role, context, objective, success criteria, constraints, seams, steps, done-when). Chains brainstorm, SWOT, grill-me and deep research, then writes it to `sp/TODO` with `kf sp-new`. |
+| `/sp [topic]` | topic of the story | Builds a **Super Prompt** (SP = one user story with 8 fixed sections: role, context, objective, success criteria, constraints, seams, steps, done-when). Chains grill-me and short research, then writes it to `sp/TODO` with `kf sp-new`. |
 | `/michi [--auto] <idea or SP file>` | an idea, or the path of an SP | Runs the whole improvement cycle on one story. |
 | `/sp-list [flags]` | same flags as `kf sp-list` | Lists open stories, then offers a picker to start one. |
 | `/sp-handoff [slug]` | optional slug | Logs progress in the story in Doing, prints the `/michi <path>` to resume, and (if you say yes) clears the context and resumes in the same pane. |
@@ -17,8 +17,8 @@ Typed inside Claude Code, not in the shell. These are skills and prompt files; t
 | `/reflect [phase\|final] [<SP>]` | optional | Reflect phase of michi: friction found and a fix to the workflow itself; `final` consolidates and routes quickfix/critical findings to apply now, the rest to backlog. Works alone or in a free session. |
 | `/commit-msg [scope]` | optional scope | Generates `COMMIT_*.md` with an explicit stage and one conventional message; never commits, waits for the `/commit` confirmation. |
 | `/commit [file]` | optional COMMIT file | Executes the stage and commit described in `COMMIT_*.md` (validates it first) and deletes the file; never pushes. |
-| `/super-prompt` | idea | Builds the Super Prompt behind `/sp` (brainstorm, SWOT, grill-me, short research) and saves it as a story. |
-| `/analise` | `[target]` | Broad read-only analysis with proof per finding and a coverage table of what was and was not looked at. |
+| `/super-prompt` | idea | Builds the Super Prompt behind `/sp` (grill-me, short research) and saves it as a story. |
+| `/analise` | `[target]` | Broad read-only analysis with proof per finding and a coverage table of what was and was not looked at. Findings pass the five steps (measure, question, delete, simplify, then automate) and the chosen ones go to `/super-prompt` as an in-conversation seed. |
 | `/bitter-lesson` | `[path] [--fix]` | Audits a project for what gains value with better models, what is scaffolding to test and what is broken. |
 | `/bottlenecks` | `[--periodo semana\|mes]` | Bottleneck report from session transcripts and one story per bottleneck above the threshold. |
 | `/cook` | `[task]` | Maximum completeness and correctness mode, on request. |
