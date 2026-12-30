@@ -293,14 +293,19 @@ fn listas(campos: &[(&str, &[String])]) -> Vec<String> {
         .collect()
 }
 
-fn corpo(slug: &str, today: &str, decisoes: &[String], ui: bool) -> Vec<String> {
+fn corpo(slug: &str, today: &str, decisoes: &[String], ui: bool, steps: bool) -> Vec<String> {
     let mut b = vec![format!("# Super Prompt - {slug} ({today})"), String::new()];
     for t in SECTIONS {
         b.push(format!("## {t}"));
         b.push(String::new());
         b.push(String::new());
     }
-    b.extend(["## Cortes".to_string(), String::new()]);
+    b.push("## Cortes".to_string());
+    if steps {
+        let labels = crate::plan_cuts::REQUIRED_STEPS;
+        b.extend(labels.iter().map(|(label, _)| format!("- {label}:")));
+    }
+    b.push(String::new());
     if !decisoes.is_empty() {
         b.extend(["## Decisões".to_string(), String::new()]);
         b.extend(decisoes.iter().map(|d| format!("- {}", d.trim())));
@@ -435,7 +440,10 @@ pub fn create_with(n: &NewSp, write: Writer) -> Res<PathBuf> {
     }
     head.extend(listas(&[("depends_on", &n.depends_on)]));
     head.push("---".into());
-    head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui));
+    let steps = !n.programa
+        && n.origem.as_deref().is_none_or(str::is_empty)
+        && today.as_str() >= crate::schema::CUTS_STEPS_SINCE;
+    head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui, steps));
     let todo = match &n.central {
         Some(dir) => dir.clone(),
         None => n.root.join(&n.project).join("TODO"),

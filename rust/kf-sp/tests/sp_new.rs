@@ -622,3 +622,30 @@ fn single_create_failure_leaves_nothing() {
     assert!(kf_sp::sp_new::create_with(&n, &w).is_err());
     assert!(todo_empty(&root));
 }
+
+#[test]
+fn step_labels_appear_from_the_cutoff_and_are_refused_while_empty() {
+    let root = tmp("steps");
+    let dated = |slug: &str, date: Date| {
+        let path = create(&NewSp::new(&root, "atlas", slug, "P2", date)).unwrap();
+        std::fs::read_to_string(path).unwrap()
+    };
+    let before = dated("before", jiff::civil::date(2026, 12, 30));
+    assert!(before.ends_with("## Cortes\n"), "{before}");
+    assert!(!before.contains("- requisitos:"));
+    let after = dated("after", jiff::civil::date(2026, 12, 31));
+    assert_eq!(after, golden("sp_new_steps.md"));
+    let gap = kf_sp::plan_cuts::cuts_gap(&after, &[], "after").unwrap();
+    assert!(gap.blocking);
+
+    let mut exempt = NewSp::new(
+        &root,
+        "atlas",
+        "exempt",
+        "P2",
+        jiff::civil::date(2027, 1, 2),
+    );
+    exempt.origem = Some("auditar:x".into());
+    let text = std::fs::read_to_string(create(&exempt).unwrap()).unwrap();
+    assert!(!text.contains("- requisitos:"), "{text}");
+}
