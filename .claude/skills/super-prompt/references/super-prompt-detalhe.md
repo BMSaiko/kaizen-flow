@@ -20,7 +20,7 @@
 
 `kf sp-validate` recusa os comandos irreversíveis (lista em `michi-modo-auto.md`).
 
-**Tamanho:** `kf sp-escalao` propõe partir (pequena = 1 SP; média = pai+filhos; grande = árvore). Todo o SP leva `## Cortes` (item ou `- nenhum: <razão>`).
+**Tamanho:** `kf sp-escalao` propõe partir (pequena = 1 SP; média = pai+filhos; grande = árvore). Todo o SP leva `## Cortes` no formato abaixo.
 
 ## Template das 8 secções (contrato)
 
@@ -48,6 +48,24 @@ You are <role>. You operate with <constraints on style, scope, decision authorit
 ## 8. Done-when
 <The single observable signal. No "looks good".>
 ```
+
+## Cortes
+
+Os três primeiros passos são obrigatórios e respondem-se antes de acelerar ou automatizar. `kf sp-new` já escreve os rótulos vazios; por preencher, o SP é recusado.
+
+```markdown
+## Cortes
+- requisitos: <o que se pede> (dono: <nome da pessoa>)
+- eliminado: <o que se cortou>
+- simplificado: <o que ficou mais simples>
+- acelerado: <opcional>
+- automatizado: <opcional>
+```
+
+- Cada um dos três aceita `nenhum: <razão>`; em `requisitos` isso dispensa o dono.
+- Um passo pode repetir-se em várias linhas; itens sem rótulo são permitidos.
+- Um plano dp não responde por um SP novo. SPs antigos, com `origem:` e `kind: program` seguem a regra antiga (um item ou `- nenhum: <razão>`).
+- O gate prova que há resposta e dono escritos, não que o dono é uma pessoa nem que a resposta é boa.
 
 ## Frontmatter
 

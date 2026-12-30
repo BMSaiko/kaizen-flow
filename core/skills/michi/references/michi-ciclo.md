@@ -1,6 +1,6 @@
 # michi — ciclo, fases e regras (detalhe)
 
-**Fluxo:** preparar → fazer → fechar. Obrigatórias: `fazer`, `fechar`; `preparar` usa-se quando faz falta, sem `skip`. O SP lista os cortes em `## Cortes` (item ou `- nenhum: <razão>`). **Regras duras:** gates, prova de done e autorizações (§Regras) em todos os escalões.
+**Fluxo:** preparar → fazer → fechar. Obrigatórias: `fazer`, `fechar`; `preparar` usa-se quando faz falta, sem `skip`. O SP responde em `## Cortes` a `requisitos:` (com dono), `eliminado:` e `simplificado:` (`super-prompt-detalhe.md` §Cortes). **Regras duras:** gates, prova de done e autorizações (§Regras) em todos os escalões.
 
 **Help:** `/michi help|-h|?` só mostra a Usage. Uso: `/michi [--auto] [<idea>|<SP>]`, `skip <fase>`, `go to DA`.
 

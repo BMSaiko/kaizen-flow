@@ -14,7 +14,7 @@ here and reply with the Usage block below — do NOT start the workflow.**
 /michi go to DA                      # jump to implementation with the current plan
 ```
 
-Phases: **preparar, fazer, fechar**. Only `fazer` and `fechar` are mandatory; the SP lists its cuts in `## Cortes`.
+Phases: **preparar, fazer, fechar**. Only `fazer` and `fechar` are mandatory; the SP answers `requisitos:`, `eliminado:` and `simplificado:` in `## Cortes`.
 The user can `/stop` after any step and resume with another `/michi …`.
 
 ---
