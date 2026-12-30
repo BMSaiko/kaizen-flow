@@ -285,7 +285,41 @@ fn unlink_linked_dirs(vault: &Path, a: &Alvo) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Symlinks para o core que já não apontam para nada nem estão no plano.
+fn resolved(path: &Path) -> PathBuf {
+    let Some(base) = path.ancestors().find(|a| a.exists()) else {
+        return path.to_path_buf();
+    };
+    match (fs::canonicalize(base), path.strip_prefix(base)) {
+        (Ok(real), Ok(rest)) => real.join(rest),
+        _ => path.to_path_buf(),
+    }
+}
+
+fn stale_renders(vault: &Path, itens: &[Item], a: &Alvo) -> Vec<String> {
+    json_map(&a.estado)
+        .into_iter()
+        .filter(|(rel, hash)| {
+            let file = vault.join(rel);
+            a.pastas.iter().any(|(_, d)| Path::new(rel).starts_with(d))
+                && !itens.iter().any(|i| i.rel == *rel)
+                && file.symlink_metadata().is_ok_and(|m| m.is_file())
+                && fs::read(&file).is_ok_and(|b| sha(&b) == *hash)
+        })
+        .map(|(rel, _)| rel)
+        .collect()
+}
+
+fn prune_empty_dirs(vault: &Path, rel: &str, a: &Alvo) {
+    let bases: Vec<PathBuf> = a.pastas.iter().map(|(_, d)| vault.join(d)).collect();
+    let mut dir = vault.join(rel);
+    while dir.pop() {
+        let inside = bases.iter().any(|b| dir != *b && dir.starts_with(b));
+        if !inside || fs::remove_dir(&dir).is_err() {
+            break;
+        }
+    }
+}
+
 fn orphans(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
     let core = fs::canonicalize(core).unwrap_or_else(|_| core.to_path_buf());
     let mut out = Vec::new();
@@ -307,7 +341,7 @@ fn orphans(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
                     f.parent().unwrap().join(t)
                 }
             });
-            if alvo.is_ok_and(|a| a.starts_with(&core))
+            if alvo.is_ok_and(|a| resolved(&a).starts_with(&core))
                 && !itens.iter().any(|i| i.rel == rel)
                 && (!f.exists() || (a.home && project_only(&rel)))
                 && !out.contains(&rel)
@@ -316,6 +350,7 @@ fn orphans(vault: &Path, itens: &[Item], core: &Path, a: &Alvo) -> Vec<String> {
             }
         }
     }
+    out.extend(stale_renders(vault, itens, a));
     out
 }
 
@@ -397,6 +432,8 @@ pub(crate) fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result
     }
     for o in orphans(vault, &itens, core, a) {
         fs::remove_file(vault.join(&o))?;
+        novos.remove(&o);
+        prune_empty_dirs(vault, &o, a);
         r.alterados.push(o);
     }
     if novos != antes {
@@ -908,6 +945,38 @@ mod characterization_tests {
         );
         aplicar(&core, &vault).unwrap();
         assert!(vault.join("scripts/a.py").symlink_metadata().is_err());
+    }
+
+    #[test]
+    fn a_removed_skill_leaves_no_file_link_or_folder() {
+        let t = tempfile::tempdir().unwrap();
+        let (core, vault) = full_vault(t.path());
+        put(&core.join("skills/gone/SKILL.md"), "gone\n");
+        put(
+            &core.join("skills/gone/references/r.md"),
+            "Hi {{userName}}\n",
+        );
+        put(&core.join("skills/kept/SKILL.md"), "Hi {{userName}}\n");
+        aplicar(&core, &vault).unwrap();
+        let alias = t.path().join("alias");
+        ligar_fs(&core, &alias).unwrap();
+        let link = vault.join(".claude/skills/gone/SKILL.md");
+        fs::remove_file(&link).unwrap();
+        ligar_fs(&alias.join("skills/gone/SKILL.md"), &link).unwrap();
+        fs::remove_dir_all(core.join("skills/gone")).unwrap();
+        fs::remove_dir_all(core.join("skills/kept")).unwrap();
+        put(
+            &vault.join(".claude/skills/kept/SKILL.md"),
+            "edited by hand\n",
+        );
+        aplicar(&core, &vault).unwrap();
+        assert!(!vault.join(".claude/skills/gone").exists());
+        assert!(vault.join(".claude/skills/kept/SKILL.md").is_file());
+        assert!(vault.join(".claude/skills").is_dir());
+        assert!(!fs::read_to_string(vault.join(ESTADO))
+            .unwrap()
+            .contains("gone"));
+        assert!(estado(&core, &vault).is_empty());
     }
 
     #[test]

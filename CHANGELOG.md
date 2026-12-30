@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (leftovers after a skill is removed)
+
+- `kf link --apply` also removes unmodified rendered copies, links that reach the core through a symlinked path, and the folders they leave empty.
+
 ### Removed (five skills and `kf dr-check`)
 
 - The skills `dr`, `otimizar`, `1000x`, `release` and `loop-handoff` are gone; `kf 1000x`, `kf release` and `kf loop-handoff` stay, and `sp-loop` documents the session hand-over itself.
