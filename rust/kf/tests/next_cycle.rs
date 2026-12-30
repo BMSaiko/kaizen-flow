@@ -503,3 +503,27 @@ fn a_program_answers_for_its_next_child_and_closes_after_the_last() {
     child(second, "Done", first);
     assert_eq!(next()["cmd"], "kf sp-fechar demo-program-2026-12-22");
 }
+
+fn new_rule_world() -> World {
+    let w = World::new(false);
+    let path = w.path(&format!("sps/demo/TODO/{SLUG}.md"));
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.replace("date: 2026-12-22", "date: 2030-01-01")).unwrap();
+    w
+}
+
+#[test]
+fn kf_next_blocks_a_new_sp_as_soon_as_a_step_goes_missing() {
+    let mut w = new_rule_world();
+    let path = w.path(&format!("sps/demo/TODO/{SLUG}.md"));
+    let text = fs::read_to_string(&path).unwrap();
+    let cuts = "\n## Cortes\n- requisitos: a (dono: B)\n- eliminado: c\n- simplificado: d\n";
+    fs::write(&path, text + cuts).unwrap();
+    let ready = w.drive_until(|v| v["fase"] == "fazer");
+    assert!(!ready.to_string().contains("- eliminado:"), "{ready}");
+    let path = w.path(&format!("sps/demo/Doing/{SLUG}.md"));
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, text.replace("- eliminado: c\n", "")).unwrap();
+    let blocked = w.next();
+    assert!(blocked.to_string().contains("- eliminado:"), "{blocked}");
+}
