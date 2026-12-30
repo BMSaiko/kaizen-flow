@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Fixed (PR body proofs)
+
+- `kf pr-corpo` draws the mermaid diagram once and leaves out images it has no URL for, instead of broken links.
+
 ### Fixed (sp-new says where it writes)
 
 - `kf sp-new` refuses a `--root` that does not exist and warns when the SP is written outside it (`--root` only drives the checks; use `KF_SP_ROOT` to rehearse).
