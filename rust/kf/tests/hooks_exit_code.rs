@@ -228,7 +228,7 @@ fn cuts_fixture(modo: &str, plan_tail: Option<&str>) -> (tempfile::TempDir, temp
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("proj-cuts-2026-12-20.md"),
-        format!("---\nstatus: TODO\nslug: proj-cuts-2026-12-20\nproject: proj\nmodo: {modo}\ncreated: 2026-12-20T00:00:00Z\ndate: 2030-01-01\n---\n# x\n"),
+        format!("---\nstatus: TODO\nslug: proj-cuts-2026-12-20\nproject: proj\nmodo: {modo}\ncreated: 2026-12-20T00:00:00Z\ndate: 2026-12-28\n---\n# x\n"),
     )
     .unwrap();
     if let Some(tail) = plan_tail {
@@ -376,4 +376,22 @@ fn skills_mirror_warns_only_when_the_mirror_diverges() {
     assert!(err.contains(".claude/skills/x/SKILL.md"), "{err}");
     std::fs::write(mirror.join("SKILL.md"), "new\n").unwrap();
     assert_eq!(run_hook(&["skills-mirror"], &[], &payload).0, 0);
+}
+
+#[test]
+fn da_on_a_new_sp_needs_the_three_steps_even_with_a_plan() {
+    let answered = "## Cortes\n- requisitos: a (dono: B)\n- eliminado: c\n- simplificado: d\n";
+    for (body, expected) in [
+        (answered.to_string(), 0),
+        (answered.replace("- eliminado: c\n", ""), 1),
+    ] {
+        let (root, central) = cuts_fixture("auto", Some("## Cortes\n- extra\n"));
+        let path = central.path().join("proj/TODO/proj-cuts-2026-12-20.md");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let text = text.replace("date: 2026-12-28", "date: 2030-01-01") + &body;
+        std::fs::write(&path, text).unwrap();
+        let (rc, err) = journal_da(root.path(), central.path(), "proj-cuts-2026-12-20");
+        assert_eq!(rc, expected, "{err}");
+        assert_eq!(err.contains("- eliminado:"), expected == 1, "{err}");
+    }
 }

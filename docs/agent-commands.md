@@ -27,7 +27,7 @@ Typed inside Claude Code, not in the shell. These are skills and prompt files; t
 
 ## The michi cycle
 
-Five phases. Only doing, verifying and shipping are required (`kf fase-check`); the story lists what it cuts under `## Cortes`. Stop after any step and resume later: `kf next` says the one command that comes next.
+Five phases. Only doing, verifying and shipping are required (`kf fase-check`); under `## Cortes` the story names its requirements and their owner (`requisitos:`), what it deleted (`eliminado:`) and what it simplified (`simplificado:`). Stop after any step and resume later: `kf next` says the one command that comes next.
 
 | Phase | Required | Skill or command | Done when |
 |---|---|---|---|

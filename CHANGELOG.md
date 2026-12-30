@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed (cuts gate asks the first three steps)
+
+- SPs dated 2026-12-31 or later must answer `requisitos:` (with owner), `eliminado:` and `simplificado:` in `## Cortes`; `nenhum: <reason>` is accepted.
+- `kf sp-new` writes the three empty labels; older SPs, `origem:` and `kind: program` keep the old rule.
+
 ### Changed (analysis goes straight to the Super Prompt)
 
 - `analise` measures each finding, filters it through the five steps and hands the chosen ones to `super-prompt` as an in-conversation seed.

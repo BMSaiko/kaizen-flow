@@ -104,14 +104,18 @@ pub fn validate(texto: &str) -> Vec<String> {
     erros
 }
 
-pub fn errors_cutouts(texto: &str) -> Vec<String> {
-    let Some(inicio) = re(r"(?m)^## Cortes\s*$").find(texto) else {
-        return vec!["falta a secção Cortes".to_string()];
-    };
+pub(crate) fn cutouts_body(texto: &str) -> Option<&str> {
+    let inicio = re(r"(?m)^## Cortes\s*$").find(texto)?;
     let resto = &texto[inicio.end()..];
-    let corpo = match re(r"(?m)^## ").find(resto) {
+    Some(match re(r"(?m)^## ").find(resto) {
         Some(m) => &resto[..m.start()],
         None => resto,
+    })
+}
+
+pub fn errors_cutouts(texto: &str) -> Vec<String> {
+    let Some(corpo) = cutouts_body(texto) else {
+        return vec!["falta a secção Cortes".to_string()];
     };
     let valido = corpo.lines().map(str::trim).any(|l| {
         let item = l.strip_prefix("- ").or_else(|| l.strip_prefix("* "));

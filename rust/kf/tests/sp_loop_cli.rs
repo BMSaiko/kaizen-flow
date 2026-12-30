@@ -861,7 +861,7 @@ fn write_plan(e: &Env, body: &str) -> std::path::PathBuf {
 fn next_refuses_an_sp_whose_plan_has_no_cuts_section() {
     let e = Env::new();
     let plan = write_plan(&e, "");
-    write_sp(e.central.path(), "TODO", "a", "date: 2030-01-01\n");
+    write_sp(e.central.path(), "TODO", "a", "date: 2026-12-28\n");
     let s = e.run(&["start", "--sps", "a"]);
     assert_eq!(rc(&s), 0, "{}", err(&s));
     let n = e.run(&["next"]);
@@ -884,6 +884,23 @@ fn next_runs_an_sp_whose_plan_has_cuts_including_nenhum() {
         let n = e.run(&["next"]);
         assert_eq!(rc(&n), 0, "{}", err(&n));
         assert!(out(&n).contains("RUN a"));
+    }
+}
+
+#[test]
+fn next_runs_a_new_sp_only_with_the_three_steps_answered() {
+    for (eliminated, expected) in [("- eliminado: c\n", 0), ("", 1)] {
+        let e = Env::new();
+        write_sp(e.central.path(), "TODO", "a", "date: 2030-01-01\n");
+        let path = e.central.path().join("proj/TODO/a.md");
+        let text = fs::read_to_string(&path).unwrap();
+        let cuts = format!("## Cortes\n- requisitos: a (dono: B)\n{eliminated}- simplificado: d\n");
+        fs::write(&path, text + &cuts).unwrap();
+        let s = e.run(&["start", "--sps", "a"]);
+        assert_eq!(rc(&s), 0, "{}", err(&s));
+        let n = e.run(&["next"]);
+        assert_eq!(rc(&n), expected, "{}", err(&n));
+        assert_eq!(err(&n).contains("- eliminado:"), expected == 1);
     }
 }
 

@@ -1,7 +1,14 @@
-use crate::plan_validate::errors_cutouts;
+use crate::plan_validate::{cutouts_body, errors_cutouts};
 use std::path::{Path, PathBuf};
 
 const PLAN_FOLDERS: [&str; 2] = ["_approved", "_draft"];
+
+pub const REQUIRED_STEPS: [(&str, &str); 3] = [
+    ("requisitos", "<o que se pede> (dono: <nome da pessoa>)"),
+    ("eliminado", "<o que se cortou>"),
+    ("simplificado", "<o que ficou mais simples>"),
+];
+const LATER_STEPS: [&str; 2] = ["acelerado", "automatizado"];
 
 pub fn plan_dirs(root: &Path) -> Vec<PathBuf> {
     let mut roots = vec![root.to_path_buf()];
@@ -129,7 +136,78 @@ impl CutsGap {
     }
 }
 
+fn step_value<'a>(line: &'a str, label: &str) -> Option<&'a str> {
+    let item = line
+        .strip_prefix("- ")
+        .or_else(|| line.strip_prefix("* "))?;
+    Some(item.trim().strip_prefix(label)?.strip_prefix(':')?.trim())
+}
+
+fn answered(label: &str, value: &str) -> bool {
+    if value == "nenhum" || value.starts_with("nenhum:") {
+        return value
+            .strip_prefix("nenhum:")
+            .is_some_and(|reason| !reason.trim().is_empty());
+    }
+    if label != REQUIRED_STEPS[0].0 {
+        return !value.is_empty();
+    }
+    value
+        .strip_suffix(')')
+        .and_then(|v| v.rsplit_once("(dono:"))
+        .is_some_and(|(what, owner)| !what.trim().is_empty() && !owner.trim().is_empty())
+}
+
+fn step_problems(sp_text: &str) -> Vec<String> {
+    let mut given = [false; REQUIRED_STEPS.len()];
+    let mut wrong = [false; REQUIRED_STEPS.len()];
+    let mut early = None;
+    for line in cutouts_body(sp_text).unwrap_or("").lines().map(str::trim) {
+        for (index, (label, _)) in REQUIRED_STEPS.iter().enumerate() {
+            if let Some(value) = step_value(line, label) {
+                let ok = answered(label, value);
+                given[index] |= ok;
+                wrong[index] |= !ok;
+            }
+        }
+        for label in LATER_STEPS {
+            let filled = step_value(line, label).is_some_and(|v| !v.is_empty());
+            if filled && !given.iter().all(|g| *g) {
+                early.get_or_insert(label);
+            }
+        }
+    }
+    let mut problems: Vec<String> = REQUIRED_STEPS
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !given[*index] || wrong[*index])
+        .map(|(_, (label, hint))| {
+            format!("write `- {label}: {hint}` or `- {label}: nenhum: <razão>`")
+        })
+        .collect();
+    if let Some(label) = early {
+        problems.push(format!(
+            "move `- {label}:` after the requisitos, eliminado and simplificado lines"
+        ));
+    }
+    problems
+}
+
 pub fn cuts_gap(sp_text: &str, dirs: &[PathBuf], slug: &str) -> Option<CutsGap> {
+    if crate::schema::cuts_steps_required(sp_text) {
+        let problems = step_problems(sp_text);
+        if problems.is_empty() {
+            return None;
+        }
+        return Some(CutsGap {
+            blocking: true,
+            message: format!(
+                "order 1-5: {slug} has unanswered steps in `## Cortes`: {}",
+                problems.join("; ")
+            ),
+            detail: "a dp plan does not answer them".to_string(),
+        });
+    }
     if errors_cutouts(sp_text).is_empty() {
         return None;
     }
@@ -188,7 +266,98 @@ mod tests {
         (t, dirs)
     }
 
-    const NEW_SP: &str = "---\ndate: 2030-01-01\n---\n# t\n";
+    const NEW_SP: &str = "---\ndate: 2026-12-28\n---\n# t\n";
+    const STEPS_SP: &str = "---\ndate: 2030-01-01\n---\n# t\n";
+    const ANSWERS: [&str; 3] = [
+        "- requisitos: x (dono: Ana Silva)",
+        "- eliminado: y",
+        "- simplificado: z",
+    ];
+
+    fn steps(lines: &[&str]) -> Option<CutsGap> {
+        let (_t, dirs) = setup(Some("## Cortes\n- extra phase\n"));
+        let sp = format!("{STEPS_SP}## Cortes\n{}\n", lines.join("\n"));
+        cuts_gap(&sp, &dirs, "slug-x")
+    }
+
+    #[test]
+    fn answered_steps_pass() {
+        assert_eq!(steps(&ANSWERS), None);
+        assert_eq!(
+            steps(&[
+                "- requisitos: nenhum: internal tidy",
+                "- eliminado: nenhum: nothing to drop",
+                "- simplificado: nenhum: already minimal",
+            ]),
+            None
+        );
+        let mut more = ANSWERS.to_vec();
+        more.extend([
+            "- eliminado: w",
+            "- free item",
+            "- acelerado: a",
+            "- automatizado: b",
+        ]);
+        assert_eq!(steps(&more), None);
+        let mut blank = ANSWERS.to_vec();
+        blank.insert(0, "- acelerado:");
+        assert_eq!(steps(&blank), None);
+    }
+
+    #[test]
+    fn each_missing_step_is_refused_and_named() {
+        for (skip, label) in ["requisitos", "eliminado", "simplificado"]
+            .iter()
+            .enumerate()
+        {
+            let mut lines = ANSWERS.to_vec();
+            lines.remove(skip);
+            let gap = steps(&lines).unwrap();
+            assert!(gap.blocking);
+            let line = format!("`- {label}: ");
+            assert!(gap.message.contains(&line), "{}", gap.message);
+        }
+    }
+
+    #[test]
+    fn bad_answers_are_refused() {
+        for (index, bad) in [
+            (1, "- eliminado:"),
+            (2, "- simplificado: nenhum:"),
+            (2, "- simplificado: nenhum"),
+            (0, "- requisitos: x"),
+            (0, "- requisitos: x (dono: )"),
+            (0, "- requisitos: (dono: Ana Silva)"),
+        ] {
+            let mut lines = ANSWERS.to_vec();
+            lines[index] = bad;
+            assert!(steps(&lines).is_some(), "{bad}");
+        }
+        let mut extra = ANSWERS.to_vec();
+        extra.push("- eliminado:");
+        assert!(steps(&extra).is_some());
+    }
+
+    #[test]
+    fn speed_up_and_automate_come_after_the_first_three() {
+        for late in ["- acelerado: a", "- automatizado: b"] {
+            let mut lines = ANSWERS.to_vec();
+            lines.insert(2, late);
+            let gap = steps(&lines).unwrap();
+            assert!(gap.message.contains("after"), "{}", gap.message);
+        }
+    }
+
+    #[test]
+    fn exempt_sps_keep_the_old_rule() {
+        let (_t, dirs) = setup(None);
+        for field in ["origem: auditar:x", "kind: program"] {
+            let sp = format!("---\ndate: 2030-01-01\n{field}\n---\n## Cortes\n- x\n");
+            assert_eq!(cuts_gap(&sp, &dirs, "slug-x"), None);
+        }
+        let old = format!("{OLD_SP}## Cortes\n- x\n");
+        assert_eq!(cuts_gap(&old, &dirs, "slug-x"), None);
+    }
     const OLD_SP: &str = "---\ndate: 2026-01-01\n---\n# t\n";
 
     #[test]

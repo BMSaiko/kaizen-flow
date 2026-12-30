@@ -12,3 +12,7 @@ Agents skipped `entender` (58%) and `plano` (28%) by hand. Few SPs declared a ti
 
 ## Consequences
 Old SPs without `## Cortes` only get a warning. A verdict that is not APROVADO still blocks a PR.
+
+## Note (2026-12-30)
+
+SPs dated 2026-12-31 or later must answer the first three of the five steps inside `## Cortes` (`requisitos:` with an owner, `eliminado:`, `simplificado:`) before speeding up or automating. A dp plan no longer answers for them. The gate checks that an answer and an owner are written, not that they are good.
