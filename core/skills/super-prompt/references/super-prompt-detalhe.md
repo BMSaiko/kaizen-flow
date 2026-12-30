@@ -67,11 +67,11 @@ perfil: normal        # opcional
 
 ## Reutilizar numa sessão nova
 
-Colar o corpo (ou passar como objetivo do `/michi`). A sessão nova salta grill + DR, começa no DP (ou DA se pedido) e trata as secções 1-8 como contrato (desvios só com sinal explícito). **Não pode re-perguntar factos das secções 2/3/4/5**: se o fizer, o SP estava incompleto (registar no post-mortem).
+Colar o corpo (ou passar como objetivo do `/michi`). A sessão nova salta o grill, começa no DP (ou DA se pedido) e trata as secções 1-8 como contrato (desvios só com sinal explícito). **Não pode re-perguntar factos das secções 2/3/4/5**: se o fizer, o SP estava incompleto (registar no post-mortem).
 
 ## Onde guardar
 
 `kf sp-new` devolve `<sp_root>/<projeto>/TODO/<projeto>-<nome>-<YYYY-MM-DD>.md` (projeto com repo: pasta central `~/.local/share/kaizen-flow/sps/`, com stub no vault em `knowledge/projects/{{agentSlug}}/<projeto>/sp/`; sem repo: o vault; playbook `sp-pasta-central`; o slug é o nome do ficheiro sem `.md`; o nome curto recebe projeto e data). `<nome>`: minúsculas ascii, hífens, ≤48 caracteres. Done antigos (`<nome>-<data>.md`) continuam resolúveis. SPs fora do padrão: `kf sp-organize` (dry-run; `--apply` só com aprovação).
 
 ## Autor
-Entradas (semente do painel `kf sp-autor`, ou o principal se escreve direto numa sessão nova): slug, projeto, grill (`## Spec`), DR mini, flags (`--michi`/`@nível`: simples = tarefa mecânica, default = normal, complexo = refactor largo ou risco alto), regra «preencher 8 secções, §4 verificável, §7 concreto, validar». Resumo: `Caminhos:` / `Ordem e dependências:` / `michi_modelo:` por SP / `Dúvidas:`. Revisão: mesmas entradas com os caminhos e os ajustes do {{userName}}.
+Entradas (semente do painel `kf sp-autor`, ou o principal se escreve direto numa sessão nova): slug, projeto, grill (`## Spec`), factos com fonte, flags (`--michi`/`@nível`: simples = tarefa mecânica, default = normal, complexo = refactor largo ou risco alto), regra «preencher 8 secções, §4 verificável, §7 concreto, validar». Resumo: `Caminhos:` / `Ordem e dependências:` / `michi_modelo:` por SP / `Dúvidas:`. Revisão: mesmas entradas com os caminhos e os ajustes do {{userName}}.

@@ -14,20 +14,16 @@ Typed inside Claude Code, not in the shell. These are skills and prompt files; t
 | `/verify dogfood` | none | Does a real task with what was built, as its user would, and fixes what is hard to use |
 | `/kf-ship` | | Ships the current branch: test-contract guard (`kf ship-testes-guard`), review loop, PR, CI watch and merge only when green and the project method allows it (`kf pr-fechar`). |
 | `/sp-loop` | | Runs several stories in sequence until all are Done (`kf sp-loop`); also the target of the session a loop handoff opens. |
-| `/loop-handoff` | | Moves a running loop to a fresh session (`kf loop-handoff`); called by loop skills only. |
 | `/reflect [phase\|final] [<SP>]` | optional | Reflect phase of michi: friction found and a fix to the workflow itself; `final` consolidates and routes quickfix/critical findings to apply now, the rest to backlog. Works alone or in a free session. |
 | `/commit-msg [scope]` | optional scope | Generates `COMMIT_*.md` with an explicit stage and one conventional message; never commits, waits for the `/commit` confirmation. |
 | `/commit [file]` | optional COMMIT file | Executes the stage and commit described in `COMMIT_*.md` (validates it first) and deletes the file; never pushes. |
 | `/super-prompt` | idea | Builds the Super Prompt behind `/sp` (brainstorm, SWOT, grill-me, short research) and saves it as a story. |
-| `/release` |  | Assisted release: semver from conventional commits, CHANGELOG, PR with gate proof; the tag is a human decision (`kf release`). |
-| `/otimizar` | `<repo> <end time>` | Loop that improves and cleans a repo with before/after measurements, one commit per change and one PR with green CI. |
-| `/1000x` | `<mode>` | Improvement loop of kaizen-flow itself (speed, prune, prop, prove), decided by measured gates. |
 | `/analise` | `[target]` | Broad read-only analysis with proof per finding and a coverage table of what was and was not looked at. |
 | `/bitter-lesson` | `[path] [--fix]` | Audits a project for what gains value with better models, what is scaffolding to test and what is broken. |
 | `/bottlenecks` | `[--periodo semana\|mes]` | Bottleneck report from session transcripts and one story per bottleneck above the threshold. |
 | `/cook` | `[task]` | Maximum completeness and correctness mode, on request. |
 | `kf ask-guard`, `kf context-guard`, `kf sp-validate` | direct arguments | Guard commands the agent calls directly: `kf ask-guard (--message TEXT \| --transcript PATH) [--json]`, `kf context-guard [--transcript PATH | --tokens N | --stdin-json | --estimar] [--json]`, `kf sp-validate FILE... [--json]`; `--json` prints `{ok, reason, next}`; rc 0 ok, 1 block for ask-guard and sp-validate, while context-guard always exits 0 and the `ok` field carries the state. The stdin event mode remains as a deprecated alias. |
-| `/grill-me`, `/dr`, `/dp`, `/da`, `/brainstorm` | topic | The building blocks michi chains; usable alone. |
+| `/grill-me`, `/dp`, `/da`, `/brainstorm` | topic | The building blocks michi chains; usable alone. |
 
 ## The michi cycle
 
@@ -35,7 +31,7 @@ Five phases. Only doing, verifying and shipping are required (`kf fase-check`); 
 
 | Phase | Required | Skill or command | Done when |
 |---|---|---|---|
-| `entender` | no | `/dr`, `/grill-me` | what, why and risks are agreed (an 8-section story already has this) |
+| `entender` | no | `/grill-me` | what, why and risks are agreed (an 8-section story already has this) |
 | `plano` | no | `/dp` | a plan with TDD-shaped steps and its cuts |
 | `fazer` | yes | `/da` | the tests of each step pass, with proof saved in `proofs/` |
 | `verificar` | yes | `kf sp-gates`, `/verify`, `/auditar` | gates exit 0 and no failure caused by the change |

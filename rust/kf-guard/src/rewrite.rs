@@ -103,6 +103,36 @@ fn skip_bodies(command: &str, mut i: usize, pending: &mut Vec<String>) -> Option
     Some(i.min(command.len()))
 }
 
+pub fn without_heredoc_bodies(command: &str) -> String {
+    let bytes = command.as_bytes();
+    let mut kept = String::with_capacity(command.len());
+    let mut pending: Vec<String> = Vec::new();
+    let (mut from, mut i) = (0, 0);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\'' | b'"' => i = quoted_end(bytes, i).unwrap_or(bytes.len()),
+            b'\\' => i += 2,
+            b'<' if bytes[i..].starts_with(b"<<<") => i += 3,
+            b'<' if bytes.get(i + 1) == Some(&b'<') => match heredoc(command, i + 2) {
+                Some((word, end)) => {
+                    pending.push(word);
+                    i = end;
+                }
+                None => i += 2,
+            },
+            b'\n' if !pending.is_empty() => {
+                i += 1;
+                kept.push_str(&command[from..i]);
+                i = skip_bodies(command, i, &mut pending).unwrap_or(command.len());
+                from = i;
+            }
+            _ => i += 1,
+        }
+    }
+    kept.push_str(&command[from.min(command.len())..]);
+    kept
+}
+
 fn scan(command: &str) -> Option<Scan> {
     let bytes = command.as_bytes();
     let mut scan = Scan::default();

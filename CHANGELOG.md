@@ -5,6 +5,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Removed (five skills and `kf dr-check`)
+
+- The skills `dr`, `otimizar`, `1000x`, `release` and `loop-handoff` are gone; `kf 1000x`, `kf release` and `kf loop-handoff` stay, and `sp-loop` documents the session hand-over itself.
+- `kf dr-check` is gone. `preparar` now asks for the `dp` skill, which does its own short research; old journals with a `dr` step stay valid.
+
+### Fixed (phase warning inside a heredoc)
+
+- The phase skill warning ignores text inside heredoc bodies.
+
 ### Changed (autonomous merge docs)
 
 - `michi-modo-auto.md` and `docs/config.md` say that `merge: auto` in an SP does not merge in a repo without the `worktree-pr` method and `pr_merge: auto-se-verde`.

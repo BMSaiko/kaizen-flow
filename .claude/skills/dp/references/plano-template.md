@@ -6,8 +6,6 @@ Caminho: `knowledge/projects/<projeto>/plans/_draft/_PLAN_YYYYMMDD_HHMMSS.md`. V
 ---
 status: DRAFT
 project: <name>
-scope-gate: Full/Delta/Skipped
-research-brief: <path-to-brief>
 created: YYYY-MM-DDTHH:MM:SS
 ---
 
@@ -44,7 +42,7 @@ created: YYYY-MM-DDTHH:MM:SS
 Cada fase é um ciclo TDD (Seams → Red → Green → tautologia). Sem código no corpo.
 
 ## Anti-padrões
-Planear sem Brief do DR; fase sem Done when/Gate; >7 fases (dividir em sub-planos); código no corpo; iteração infinita; ignorar baixa confiança do Brief; saltar o Quality Gate; caminhos hardcoded (`sb_resolve`); assumir paralelismo sem verificar.
+Planear sem pesquisa; fase sem Done when/Gate; >7 fases (dividir em sub-planos); código no corpo; iteração infinita; ignorar factos por confirmar; saltar o Quality Gate; caminhos hardcoded (`sb_resolve`); assumir paralelismo sem verificar.
 
 ## Adaptação Claude Code
 Mapa `sb_*` → ferramentas nativas, `bash find/grep` proibido e `Agent` proibido: dono `AGENTS.md` (§Ferramentas do vault e §Sessão e execução).

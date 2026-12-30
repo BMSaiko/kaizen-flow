@@ -113,7 +113,6 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | `kf sp-arquivar` | Archive named Done SPs to the vault |
 | `kf sp-organize` | Organize SP folders by project and state |
 | `kf sp-janela` | Measure SP window thresholds from handoff history |
-| `kf dr-check` | Check that a Research Brief has sources |
 | `kf plan-validate` | Validate a plan file (phases, Risks, Out of Scope, Cortes) and its gates |
 
 ### Sessions and loops

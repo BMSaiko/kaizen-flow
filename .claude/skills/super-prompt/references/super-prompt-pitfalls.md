@@ -14,4 +14,4 @@ Regras gerais; os casos de origem estão no arquivo de incidentes do vault (`kno
 10. **Forma da pergunta ao user.** Pergunta aberta por defeito, com os defaults no texto; escolha múltipla só com 2-3 opções exclusivas, recomendada primeiro.
 11. **Pergunta sem resposta na janela.** Equivale a aceitar os defaults escritos na pergunta; não repetir a ronda (exceto com objetivo vazio, #1).
 12. **Âncoras de patch.** Antes de cada substituição num SP que mudou entre turnos, copiar o texto exato do ficheiro e confirmar que ocorre uma só vez; uma âncora de memória falha em silêncio.
-13. **DR mini só com infra viva.** Cada seam de §6 confirma-se no ramo base (`git ls-files --error-unmatch` ou `Grep`) antes de publicar, porque um seam removido dá um SP que não compila.
+13. **Factos só com infra viva.** Cada seam de §6 confirma-se no ramo base (`git ls-files --error-unmatch` ou `Grep`) antes de publicar, porque um seam removido dá um SP que não compila.

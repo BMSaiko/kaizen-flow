@@ -88,7 +88,7 @@ pub fn compare(base: &[Sample], current: &[Sample], tolerance: f64) -> (String, 
         if s.runs == 1 && !warned.contains(&s.name.as_str()) {
             warned.push(&s.name);
             out.push_str(&format!(
-                "warning: {}: measured with 1 run; not repeatable (minimum 5 samples, see core/skills/1000x/references/benchmark-checklist.md)\n",
+                "warning: {}: measured with 1 run; not repeatable (minimum 5 samples)\n",
                 s.name
             ));
         }

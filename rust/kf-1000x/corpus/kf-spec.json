@@ -135,20 +135,6 @@
   ]
  },
  {
-  "name": "dr-check-ok",
-  "args": [
-   "dr-check",
-   "rust/kf-1000x/corpus/fixtures/dr.md"
-  ]
- },
- {
-  "name": "dr-check-missing",
-  "args": [
-   "dr-check",
-   "none.md"
-  ]
- },
- {
   "name": "sp-validate-ok",
   "args": [
    "sp-validate",
