@@ -5,6 +5,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed (proofs show what was built)
+
+- SPs dated 2026-12-30 or later: a diff with visual files needs an `after` screenshot even without `ui: sim`; other diffs need a `mermaid` diagram under `## Prova`, which also goes into the PR body. The folder chart `diagrama.svg` is gone.
+
 ### Fixed (worktree names are fully checked)
 
 - `kf sb-worktree` rejects invalid characters in names that start with a letter, and no longer panics on an empty name.

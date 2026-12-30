@@ -230,6 +230,17 @@ pub fn proofs_block(pasta: &str, url_base: &str) -> Result<String, String> {
     out.extend(["".into(), "## Como reverter".into()]);
     out.extend(lista(&d, "reverter").iter().map(|c| format!("- `{c}`")));
     out.push("".into());
+    if let Some(m) = d
+        .get("mermaid")
+        .and_then(Value::as_str)
+        .filter(|m| !m.is_empty())
+    {
+        out.extend([
+            "## Diagrama".into(),
+            format!("```mermaid\n{m}\n```"),
+            "".into(),
+        ]);
+    }
     if let Some(imgs) = d
         .get("imagens")
         .and_then(Value::as_array)
