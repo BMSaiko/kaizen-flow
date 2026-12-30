@@ -15,4 +15,4 @@ Tarefa em curso (ou a indicada). Ordem fixa: nunca otimizar nem automatizar o qu
 6. **Dúvida**: material (muda resultado, irreversível, falta dado) → perguntar; trivial → default dito numa linha.
 7. **Acelerar e automatizar**: encurtar o ciclo (menos passos, menos esperas); o que se repete à mão vira script, só depois de apagado e simplificado.
 8. **Reportar**: tabela `pedido | feito | prova`; reler o pedido, nada fica de fora.
-9. **Sempre**: cozinhar com o mínimo de código possível. Se o pedido for de performance, medir antes e depois e reportar o fator; a meta 10x+ vive no `/1000x`.
+9. **Sempre**: cozinhar com o mínimo de código possível. Se o pedido for de performance, medir antes e depois e reportar o fator; a meta 10x+ vive no `kf 1000x`.

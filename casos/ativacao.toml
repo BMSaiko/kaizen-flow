@@ -32,11 +32,6 @@ yes = ["grill me sobre este design", "afina o plano comigo, faz-me perguntas", "
 no = ["faz um SWOT", "dá-me ideias para o logo"]
 
 [[skill]]
-name = "1000x"
-yes = ["mede e acelera o kf até 1000x", "corta metade do código do kaizen-flow sem mudar o comportamento", "prova as invariantes do kf com Kani"]
-no = ["otimiza este repo até às 18h", "audita este PR"]
-
-[[skill]]
 name = "analise"
 yes = ["analisa este projeto e diz-me o que melhoravas", "faz uma análise completa desta app", "o que podavas neste repo, em UX, backend e frontend?"]
 no = ["aponta os bugs deste PR", "relatório semanal de gargalos"]
