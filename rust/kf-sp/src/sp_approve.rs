@@ -293,7 +293,12 @@ mod tests {
 
     #[test]
     fn cuts_listed_or_old_sp_are_approved() {
-        approve_dated("cuts-new-listed", "2030-01-01", "## Cortes\n- nenhum: x\n").unwrap();
+        approve_dated("cuts-mid-listed", "2026-12-28", "## Cortes\n- nenhum: x\n").unwrap();
+        let answered = "## Cortes\n- requisitos: a (dono: B)\n- eliminado: c\n- simplificado: d\n";
+        approve_dated("cuts-new-answered", "2030-01-01", answered).unwrap();
+        let partial = answered.replace("- eliminado: c\n", "");
+        let e = approve_dated("cuts-new-partial", "2030-01-01", &partial).unwrap_err();
+        assert!(e.contains("- eliminado:"), "{e}");
         approve_dated("cuts-old-missing", "2026-12-06", "").unwrap();
     }
 }
