@@ -1370,3 +1370,29 @@ fn cli_lote_tempo_esgotado_rc1() {
         "sp-autor-a-2026 · a-correr\nsp-autor-a-2026 · tempo-esgotado\n"
     );
 }
+
+#[test]
+fn cli_fechar_sem_estado_nao_fecha_nada() {
+    let e = Env::new();
+    let f = Wrap(Rc::new(Fake::ok()));
+    let (rc, out, er) = run_cli(&e, &f, None, &["--fechar", "proj-x-2026-11-11"]);
+    assert_eq!(rc, 0, "{er}");
+    assert_eq!(out, "sp-autor-proj-x-2026-11-11 · fechar · nada\n");
+}
+
+#[test]
+fn cli_avisar_slug_desconhecido_falha_sem_bloquear() {
+    let e = Env::new();
+    let f = Wrap(Rc::new(Fake::ok()));
+    let (rc, out, er) = run_cli(
+        &e,
+        &f,
+        Some(LIVRE),
+        &["--avisar", "proj-x-2026-11-11", "--sem-aviso-janela"],
+    );
+    assert_eq!((rc, out.as_str()), (0, ""), "{er}");
+    assert!(
+        er.starts_with("aviso falhou (ignorado): slug desconhecido"),
+        "{er}"
+    );
+}

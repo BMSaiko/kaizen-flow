@@ -481,90 +481,131 @@ pub fn execute(
     let caixa = caixa.as_deref();
     let env = |k: &str| std::env::var(k).ok();
 
+    let launch = Setup {
+        models: &models,
+        cwd: &cwd,
+    };
+    let invocation = Invocation {
+        args: &a,
+        root,
+        mailbox: caixa,
+        env: &env,
+    };
+
     if let Some(slug) = &a.fechar {
-        let k = pane_launch::key(slug, &a.papel);
-        if ctx.backend.is_none() {
-            ctx.backend = escolher(&a.backend, &cwd, &env);
-        }
-        static NULO: Nulo = Nulo;
-        let backend: &dyn Backend = match ctx.backend.as_ref() {
-            Some(b) => &**b,
-            None => &NULO,
-        };
-        let mut real = RealIo;
-        let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
-        return match fechar(
-            slug,
-            &a.papel,
-            a.atual,
-            caixa,
-            &env,
-            &mut Station { backend, root, io },
-        ) {
-            Ok(id) => {
-                out(format!(
-                    "{k} · fechar · {}",
-                    id.as_deref().unwrap_or("nada")
-                ));
-                0
-            }
-            Err(e) => {
-                err.push_str(&format!("erro a fechar: {e}\n"));
-                1
-            }
-        };
+        return run_close(slug, &invocation, &cwd, ctx, out, err);
     }
 
     if let Some(slug) = &a.avisar {
-        if ctx.backend.is_none() {
-            ctx.backend = escolher(&a.backend, &cwd, &env);
-        }
-        let backend: &dyn Backend = match ctx.backend.as_ref() {
-            Some(b) => &**b,
-            None => {
-                err.push_str(&format!(
-                    "aviso falhou (ignorado): {}\n",
-                    pane_backend::missing(&config_of(&a.backend, &cwd))
-                ));
-                return 0;
-            }
-        };
-        let mut real = RealIo;
-        let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
-        if !a.sem_aviso_janela {
-            if let Some(w) = a.sp.as_deref().and_then(aviso_janela) {
-                err.push_str(&w);
-            }
-        }
-        match avisar(
-            slug,
-            a.sp.as_deref(),
-            caixa,
-            &mut Station { backend, root, io },
-        ) {
-            Ok(r) => out(format!("{} · aviso · {r}", chave(slug))),
-            Err(e) => err.push_str(&format!("aviso falhou (ignorado): {e}\n")),
-        }
+        run_notify(slug, &invocation, &cwd, ctx, out, err);
         return 0;
     }
 
-    match run_inner(
-        &a,
-        &Setup {
-            models: &models,
-            cwd: &cwd,
-        },
-        ctx,
-        root,
-        &env,
-        out,
-        err,
-    ) {
+    match run_inner(&a, &launch, ctx, root, &env, out, err) {
         Ok(rc) => rc,
         Err(e) => {
             err.push_str(&format!("erro: {e}\n"));
             1
         }
+    }
+}
+
+struct Invocation<'a> {
+    args: &'a Args,
+    root: Option<&'a Path>,
+    mailbox: Option<&'a Path>,
+    env: &'a dyn Fn(&str) -> Option<String>,
+}
+
+fn run_close(
+    slug: &str,
+    call: &Invocation,
+    cwd: &str,
+    ctx: &mut Ctx,
+    out: &mut dyn FnMut(String),
+    err: &mut String,
+) -> i32 {
+    let &Invocation {
+        args: a,
+        root,
+        mailbox: caixa,
+        env,
+    } = call;
+    let k = pane_launch::key(slug, &a.papel);
+    if ctx.backend.is_none() {
+        ctx.backend = escolher(&a.backend, cwd, env);
+    }
+    static NULO: Nulo = Nulo;
+    let backend: &dyn Backend = match ctx.backend.as_ref() {
+        Some(b) => &**b,
+        None => &NULO,
+    };
+    let mut real = RealIo;
+    let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
+    match fechar(
+        slug,
+        &a.papel,
+        a.atual,
+        caixa,
+        env,
+        &mut Station { backend, root, io },
+    ) {
+        Ok(id) => {
+            out(format!(
+                "{k} · fechar · {}",
+                id.as_deref().unwrap_or("nada")
+            ));
+            0
+        }
+        Err(e) => {
+            err.push_str(&format!("erro a fechar: {e}\n"));
+            1
+        }
+    }
+}
+
+fn run_notify(
+    slug: &str,
+    call: &Invocation,
+    cwd: &str,
+    ctx: &mut Ctx,
+    out: &mut dyn FnMut(String),
+    err: &mut String,
+) {
+    let &Invocation {
+        args: a,
+        root,
+        mailbox: caixa,
+        env,
+    } = call;
+    if ctx.backend.is_none() {
+        ctx.backend = escolher(&a.backend, cwd, env);
+    }
+    let backend: &dyn Backend = match ctx.backend.as_ref() {
+        Some(b) => &**b,
+        None => {
+            err.push_str(&format!(
+                "aviso falhou (ignorado): {}\n",
+                pane_backend::missing(&config_of(&a.backend, cwd))
+            ));
+            return;
+        }
+    };
+    let mut real = RealIo;
+    let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
+    if !a.sem_aviso_janela {
+        if let Some(w) = a.sp.as_deref().and_then(aviso_janela) {
+            err.push_str(&w);
+        }
+    }
+    match avisar(
+        slug,
+        a.sp.as_deref(),
+        caixa,
+        &mut Station { backend, root, io },
+    ) {
+        Ok(r) => out(format!("{} · aviso · {r}", chave(slug))),
+        Err(e) => err.push_str(&format!("aviso falhou (ignorado): {e}\n")),
     }
 }
 
