@@ -196,43 +196,140 @@ fn refresh_home_links() -> String {
     }
 }
 
-pub fn run(args: &[String]) -> (String, String, i32) {
-    let mut slug: Option<String> = std::env::var("KAIZEN_SLUG").ok().filter(|s| !s.is_empty());
-    let mut repo: Option<PathBuf> = None;
-    let mut dry_run = false;
+const USAGE: &str = "usage: kf self-update [--slug S] [--repo PATH] [--dry-run]\n";
+
+struct Args {
+    slug: Option<String>,
+    repo: Option<PathBuf>,
+    dry_run: bool,
+}
+
+fn parse(args: &[String]) -> Option<Args> {
+    let mut parsed = Args {
+        slug: std::env::var("KAIZEN_SLUG").ok().filter(|s| !s.is_empty()),
+        repo: None,
+        dry_run: false,
+    };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--slug" => match it.next() {
-                Some(v) => slug = Some(v.clone()),
-                None => {
-                    return (
-                        String::new(),
-                        "usage: kf self-update [--slug S] [--repo PATH] [--dry-run]\n".into(),
-                        2,
-                    )
-                }
-            },
-            "--repo" => match it.next().filter(|v| !v.is_empty() && !v.starts_with('-')) {
-                Some(v) => repo = Some(PathBuf::from(v)),
-                None => {
-                    return (
-                        String::new(),
-                        "usage: kf self-update [--slug S] [--repo PATH] [--dry-run]\n".into(),
-                        2,
-                    )
-                }
-            },
-            "--dry-run" => dry_run = true,
-            _ => {
-                return (
-                    String::new(),
-                    "usage: kf self-update [--slug S] [--repo PATH] [--dry-run]\n".into(),
-                    2,
-                )
+            "--slug" => parsed.slug = Some(it.next()?.clone()),
+            "--repo" => {
+                let v = it.next().filter(|v| !v.is_empty() && !v.starts_with('-'))?;
+                parsed.repo = Some(PathBuf::from(v));
             }
+            "--dry-run" => parsed.dry_run = true,
+            _ => return None,
         }
     }
+    Some(parsed)
+}
+
+fn failure(message: String) -> (String, String, i32) {
+    (String::new(), message, 1)
+}
+
+fn require_main(repo: &Path) -> Result<(), String> {
+    let is_git = kf_git::trimmed_stdout_in(repo, &["rev-parse", "--git-dir"]).is_some();
+    if !is_git {
+        if let Some(e) = missing_manifest(repo) {
+            return Err(e);
+        }
+    }
+    let branch =
+        kf_git::trimmed_stdout_in(repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    if branch != "main" {
+        return Err(format!(
+            "self-update: {} is on '{}', not main; install skipped\n",
+            repo.display(),
+            branch
+        ));
+    }
+    Ok(())
+}
+
+fn dry_run_report(repo: &Path, plans: &[Vec<String>]) -> (String, String, i32) {
+    if let Some(e) = missing_manifest(repo) {
+        return failure(e);
+    }
+    let lines: String = plans
+        .iter()
+        .map(|a| format!("self-update: would run cargo {}\n", a.join(" ")))
+        .collect();
+    (
+        format!(
+            "self-update: would sync {} to origin/main\n{lines}self-update: would run kf link --apply --home\n",
+            repo.display()
+        ),
+        String::new(),
+        0,
+    )
+}
+
+fn cargo_install(repo: &Path, plans: &[Vec<String>]) -> Result<(), String> {
+    for cargo_args in plans {
+        let status = Command::new("cargo")
+            .args(cargo_args)
+            .current_dir(repo.join("rust"))
+            .status();
+        match status {
+            Ok(s) if s.success() => {}
+            Ok(s) => {
+                return Err(format!(
+                    "self-update: cargo install failed (rc {})\n",
+                    s.code().unwrap_or(-1)
+                ))
+            }
+            Err(e) => return Err(format!("self-update: cargo not runnable: {e}\n")),
+        }
+    }
+    Ok(())
+}
+
+fn update_from_repo(repo: &Path, dry_run: bool) -> (String, String, i32) {
+    if let Err(e) = require_main(repo) {
+        return failure(e);
+    }
+    let plans: Vec<Vec<String>> = CRATES
+        .iter()
+        .map(|name| install_args(&repo.join("rust").join(name)))
+        .collect();
+    if dry_run {
+        return dry_run_report(repo, &plans);
+    }
+    if let Err(e) = sync(repo) {
+        return failure(format!(
+            "self-update: {} is not up to date with origin/main ({e}); install skipped\n",
+            repo.display()
+        ));
+    }
+    if let Some(e) = missing_manifest(repo) {
+        return failure(e);
+    }
+    if let Err(e) = cargo_install(repo, &plans) {
+        return failure(e);
+    }
+    let head =
+        kf_git::trimmed_stdout_in(repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
+    (
+        format!(
+            "self-update: kf installed from main@{head}\n{}",
+            refresh_home_links()
+        ),
+        String::new(),
+        0,
+    )
+}
+
+pub fn run(args: &[String]) -> (String, String, i32) {
+    let Some(Args {
+        slug,
+        repo,
+        dry_run,
+    }) = parse(args)
+    else {
+        return (String::new(), USAGE.into(), 2);
+    };
     if !applies(slug.as_deref()) {
         return (
             "self-update: skipped (not a kaizenflow SP)\n".into(),
@@ -244,96 +341,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     if from_release(repo.is_some(), env_repo, default_repo().exists()) {
         return update_from_release(dry_run);
     }
-    let repo = absolute(repo.unwrap_or_else(default_repo));
-    let is_git = kf_git::trimmed_stdout_in(&repo, &["rev-parse", "--git-dir"]).is_some();
-    if !is_git {
-        if let Some(e) = missing_manifest(&repo) {
-            return (String::new(), e, 1);
-        }
-    }
-    let branch = kf_git::trimmed_stdout_in(&repo, &["rev-parse", "--abbrev-ref", "HEAD"])
-        .unwrap_or_default();
-    if branch != "main" {
-        return (
-            String::new(),
-            format!(
-                "self-update: {} is on '{}', not main; install skipped\n",
-                repo.display(),
-                branch
-            ),
-            1,
-        );
-    }
-    let plans: Vec<Vec<String>> = CRATES
-        .iter()
-        .map(|name| install_args(&repo.join("rust").join(name)))
-        .collect();
-    if dry_run {
-        if let Some(e) = missing_manifest(&repo) {
-            return (String::new(), e, 1);
-        }
-        let lines: String = plans
-            .iter()
-            .map(|a| format!("self-update: would run cargo {}\n", a.join(" ")))
-            .collect();
-        return (
-            format!(
-                "self-update: would sync {} to origin/main\n{lines}self-update: would run kf link --apply --home\n",
-                repo.display()
-            ),
-            String::new(),
-            0,
-        );
-    }
-    if let Err(e) = sync(&repo) {
-        return (
-            String::new(),
-            format!(
-                "self-update: {} is not up to date with origin/main ({e}); install skipped\n",
-                repo.display()
-            ),
-            1,
-        );
-    }
-    if let Some(e) = missing_manifest(&repo) {
-        return (String::new(), e, 1);
-    }
-    for cargo_args in &plans {
-        let status = Command::new("cargo")
-            .args(cargo_args)
-            .current_dir(repo.join("rust"))
-            .status();
-        match status {
-            Ok(s) if s.success() => {}
-            Ok(s) => {
-                return (
-                    String::new(),
-                    format!(
-                        "self-update: cargo install failed (rc {})\n",
-                        s.code().unwrap_or(-1)
-                    ),
-                    1,
-                )
-            }
-            Err(e) => {
-                return (
-                    String::new(),
-                    format!("self-update: cargo not runnable: {e}\n"),
-                    1,
-                )
-            }
-        }
-    }
-    let head =
-        kf_git::trimmed_stdout_in(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
-    (
-        format!(
-            "self-update: kf installed from main@{head}\n{}",
-            refresh_home_links()
-        ),
-        String::new(),
-        0,
-    )
+    update_from_repo(&absolute(repo.unwrap_or_else(default_repo)), dry_run)
 }
 
 #[cfg(test)]
