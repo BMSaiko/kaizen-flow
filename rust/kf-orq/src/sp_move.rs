@@ -346,6 +346,35 @@ pub(crate) fn sync_program_ready(child_path: &Path) -> Res<Option<(Option<Sp>, S
     Ok(Some((None, line)))
 }
 
+pub fn start_approved(slug: &str, project: Option<&str>) -> Res<bool> {
+    let Some(sp) = kf_sp::sp_resolve::central_sps()
+        .into_iter()
+        .find(|s| s.slug == slug && s.status == "TODO" && project.is_none_or(|p| s.project == p))
+    else {
+        return Ok(false);
+    };
+    let pending = std::fs::read_to_string(&sp.path)
+        .ok()
+        .and_then(|t| kf_sp::frontmatter::parse(&t).ok())
+        .is_none_or(|fm| {
+            kf_sp::sp_approval::pending(fm.texto("date"), fm.texto("aprovado"), fm.texto("origem"))
+        });
+    if pending {
+        return Err(format!("not approved (kf sp-aprovar {slug} --verificar)"));
+    }
+    let args = [slug, "--start", "--project", &sp.project].map(String::from);
+    let (output, error, rc) = run(&args);
+    if rc == 0 {
+        return Ok(true);
+    }
+    let reason = if error.trim().is_empty() {
+        output
+    } else {
+        error
+    };
+    Err(reason.trim().to_string())
+}
+
 pub fn move_sp(env: &Env, slug: &str, dest: &str, project: Option<&str>) -> Res<String> {
     let mut warnings = String::new();
     let out =

@@ -66,7 +66,9 @@ fn doing_sp_of(here: &Path, sp: Option<&str>, origin: Origin) -> Result<String, 
     found.dedup();
     match (found.as_slice(), wanted) {
         ([slug], _) => Ok(slug.clone()),
-        ([], Some(w)) => Err(format!("SP {w} is not in Doing for this checkout")),
+        ([], Some(w)) => Err(format!(
+            "SP {w} is not in Doing for this checkout; if it is in TODO: kf sp-move {w} --start"
+        )),
         ([], None) => Err("no SP in Doing for this checkout".into()),
         (many, _) => Err(format!(
             "several SPs in Doing for this repository: {}",
