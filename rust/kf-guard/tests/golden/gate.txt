@@ -1,0 +1,7 @@
+rc=64 out="" err="uso: kf gate --full [--repo <dir>] | kf gate --mutate <sp> [--budget <s>] [--json]\n"
+rc=4 out="" err="gate: /nonexistent-kf não é um repo git\n"
+rc=0 out="rc=0 true\nselo HEAD_SHA\n" err=""
+rc=1 out="" err="gate: sem `gate.full` em kaizen.config.json\n"
+rc=1 out="rc=0 true\n" err="gate: árvore com alterações por comitar: sem selo\n"
+rc=1 out="" err="gate: git fetch origin main falhou\n"
+rc=1 out="" err="gate: origin/main não é ancestral de HEAD: integra a base primeiro\n"
