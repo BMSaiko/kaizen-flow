@@ -40,6 +40,24 @@ pub const INTERVALO: f64 = 20.0;
 pub const MAX_ESPERA_PADRAO: i64 = 3600;
 const TERMINAIS: [&str; 3] = ["done", "falhou", "bloqueado"];
 
+pub struct Station<'a> {
+    pub backend: &'a dyn Backend,
+    pub root: Option<&'a Path>,
+    pub io: &'a mut dyn Io,
+}
+
+pub struct Setup<'a> {
+    pub models: &'a Path,
+    pub cwd: &'a str,
+}
+
+pub struct Waiting<'a> {
+    pub sleep: &'a mut dyn FnMut(f64),
+    pub out: &'a mut dyn FnMut(String),
+    pub interval: f64,
+    pub limit: i64,
+}
+
 pub fn slug_of(sp: &Path) -> String {
     sp.file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -98,12 +116,12 @@ fn linha(texto: &str) -> String {
 
 pub fn avisar(
     slug: &str,
-    backend: &dyn Backend,
     sp: Option<&str>,
-    root: Option<&Path>,
     caixa: Option<&Path>,
-    io: &mut dyn Io,
+    station: &mut Station,
 ) -> ARes<String> {
+    let Station { backend, root, io } = station;
+    let (backend, root) = (*backend, *root);
     let k = chave(slug);
     let fila = pe::find_queue(&k, root).map_err(|e| e.msg)?;
     let st = pe::read_sp_of(&fila, &k, root).map_err(|e| e.msg)?;
@@ -152,8 +170,8 @@ pub fn avisar(
         .map_err(|e| e.msg)
     };
     if let Some(d) = destino {
-        let livre = !pane_busy(io, backend.name(), &d).unwrap_or(true)
-            && read_screen(io, backend.name(), &d)
+        let livre = !pane_busy(*io, backend.name(), &d).unwrap_or(true)
+            && read_screen(*io, backend.name(), &d)
                 .map(|s| notices_hook::livre(Some(&s)))
                 .unwrap_or(false);
         if livre && backend.send(&d, &msg).unwrap_or(false) {
@@ -168,17 +186,15 @@ pub fn avisar(
     Ok("origem-ausente".into())
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn fechar(
     slug: &str,
-    backend: &dyn Backend,
-    root: Option<&Path>,
-    caixa: Option<&Path>,
-    io: &mut dyn Io,
     rotulo: &str,
     atual: bool,
+    caixa: Option<&Path>,
     env: &dyn Fn(&str) -> Option<String>,
+    station: &mut Station,
 ) -> ARes<Option<String>> {
+    let (backend, root) = (station.backend, station.root);
     let k = pane_launch::key(slug, rotulo);
     let st = pe::find_queue(&k, root)
         .and_then(|q| pe::read_sp_of(&q, &k, root))
@@ -193,7 +209,7 @@ pub fn fechar(
             .unwrap_or("")
             .is_empty();
         if sem_aviso {
-            let _ = avisar(slug, backend, None, root, caixa, io);
+            let _ = avisar(slug, None, caixa, station);
         }
     }
     let pane = match pane {
@@ -208,17 +224,16 @@ pub fn fechar(
     Ok(Some(pane))
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn lancar(
     sp: &Path,
     semente: &Path,
-    models: &Path,
-    backend: &dyn Backend,
-    cwd: &str,
-    root: Option<&Path>,
-    io: &mut dyn Io,
+    setup: &Setup,
     origem: Option<(Option<String>, Option<String>)>,
+    station: &mut Station,
 ) -> ARes<Launched> {
+    let Setup { models, cwd } = *setup;
+    let Station { backend, root, io } = station;
+    let (backend, root) = (*backend, *root);
     if !sp.is_file() {
         return Err(format!("SP inexistente: {}", sp.display()));
     }
@@ -241,7 +256,7 @@ pub fn lancar(
         root,
         origin,
     };
-    pane_launch::launch(&req, backend, io)
+    pane_launch::launch(&req, backend, *io)
 }
 
 pub fn read_manifest(path: &Path) -> ARes<Vec<(String, String)>> {
@@ -272,35 +287,27 @@ pub fn read_manifest(path: &Path) -> ARes<Vec<(String, String)>> {
     Ok(pares)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn lote(
     pares: &[(String, String)],
-    backend: &dyn Backend,
-    models: &Path,
-    cwd: &str,
-    root: Option<&Path>,
-    io: &mut dyn Io,
-    sleep: &mut dyn FnMut(f64),
-    out: &mut dyn FnMut(String),
-    intervalo: f64,
-    max_espera: i64,
+    setup: &Setup,
+    station: &mut Station,
+    waiting: &mut Waiting,
 ) -> ARes<Vec<(String, String)>> {
+    let Waiting {
+        sleep,
+        out,
+        interval,
+        limit,
+    } = waiting;
+    let (intervalo, max_espera) = (*interval, *limit);
+    let root = station.root;
     let mut res = Vec::new();
     for (sp, semente) in pares {
         let slug = slug_of(Path::new(sp));
         let k = chave(&slug);
         let mut espera = 0i64;
         let r = loop {
-            let r = lancar(
-                Path::new(sp),
-                Path::new(semente),
-                models,
-                backend,
-                cwd,
-                root,
-                io,
-                None,
-            )?;
+            let r = lancar(Path::new(sp), Path::new(semente), setup, None, station)?;
             if r.state != "pendente" {
                 break r;
             }
@@ -484,7 +491,14 @@ pub fn execute(
         };
         let mut real = RealIo;
         let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
-        return match fechar(slug, backend, root, caixa, io, &a.papel, a.atual, &env) {
+        return match fechar(
+            slug,
+            &a.papel,
+            a.atual,
+            caixa,
+            &env,
+            &mut Station { backend, root, io },
+        ) {
             Ok(id) => {
                 out(format!(
                     "{k} · fechar · {}",
@@ -520,14 +534,30 @@ pub fn execute(
                 err.push_str(&w);
             }
         }
-        match avisar(slug, backend, a.sp.as_deref(), root, caixa, io) {
+        match avisar(
+            slug,
+            a.sp.as_deref(),
+            caixa,
+            &mut Station { backend, root, io },
+        ) {
             Ok(r) => out(format!("{} · aviso · {r}", chave(slug))),
             Err(e) => err.push_str(&format!("aviso falhou (ignorado): {e}\n")),
         }
         return 0;
     }
 
-    match run_inner(&a, &models, &cwd, ctx, root, &env, out, err) {
+    match run_inner(
+        &a,
+        &Setup {
+            models: &models,
+            cwd: &cwd,
+        },
+        ctx,
+        root,
+        &env,
+        out,
+        err,
+    ) {
         Ok(rc) => rc,
         Err(e) => {
             err.push_str(&format!("erro: {e}\n"));
@@ -566,17 +596,16 @@ fn escolher(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn run_inner(
     a: &Args,
-    models: &Path,
-    cwd: &str,
+    setup: &Setup,
     ctx: &mut Ctx,
     root: Option<&Path>,
     env: &dyn Fn(&str) -> Option<String>,
     out: &mut dyn FnMut(String),
     err: &mut String,
 ) -> ARes<i32> {
+    let Setup { models, cwd } = *setup;
     if let Some(sem) = &a.consume {
         consume(Path::new(sem), out)?;
         return Ok(0);
@@ -601,15 +630,14 @@ fn run_inner(
         let mut sleep_fn = |s: f64| std::thread::sleep(Duration::from_secs_f64(s));
         let r = lote(
             &pares,
-            backend,
-            models,
-            cwd,
-            root,
-            io,
-            &mut sleep_fn,
-            out,
-            INTERVALO,
-            a.max_espera,
+            &Setup { models, cwd },
+            &mut Station { backend, root, io },
+            &mut Waiting {
+                sleep: &mut sleep_fn,
+                out,
+                interval: INTERVALO,
+                limit: a.max_espera,
+            },
         )?;
         return Ok(if r.iter().all(|(_, e)| e == "done") {
             0
@@ -643,7 +671,13 @@ fn run_inner(
     };
     let mut real = RealIo;
     let io: &mut dyn Io = ctx.io.as_mut().map(|b| b.as_mut()).unwrap_or(&mut real);
-    let r = lancar(&sp, &semente, models, backend, cwd, root, io, None)?;
+    let r = lancar(
+        &sp,
+        &semente,
+        &Setup { models, cwd },
+        None,
+        &mut Station { backend, root, io },
+    )?;
     let mut line = format!("{} · {} · {}", r.key, r.state, r.model);
     if let Some(m) = &r.msg {
         line.push_str(&format!(" · {m}"));

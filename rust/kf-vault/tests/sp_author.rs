@@ -197,12 +197,16 @@ fn lancar(
     sa::lancar(
         &e.sp(),
         &e.semente(),
-        &e.models(),
-        b,
-        &e.cwd(),
-        Some(&e.root()),
-        &mut io,
+        &sa::Setup {
+            models: &e.models(),
+            cwd: &e.cwd(),
+        },
         origem,
+        &mut sa::Station {
+            backend: b,
+            root: Some(&e.root()),
+            io: &mut io,
+        },
     )
     .unwrap()
 }
@@ -418,12 +422,16 @@ fn lancar_semente_inexistente_falha_antes_de_abrir() {
     let r = sa::lancar(
         &e.sp(),
         &e.dir.path().join("nao.md"),
-        &e.models(),
-        &b,
-        &e.cwd(),
-        Some(&e.root()),
-        &mut io,
+        &sa::Setup {
+            models: &e.models(),
+            cwd: &e.cwd(),
+        },
         Some((None, None)),
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&e.root()),
+            io: &mut io,
+        },
     );
     assert!(r.is_err() && r.unwrap_err().contains("semente inexistente"));
     assert!(b.opened.borrow().is_empty());
@@ -501,11 +509,13 @@ const SLUG: &str = "proj-x-2026-11-11";
 fn avisar_com(e: &Env, b: &Wrap, io: &mut FakeIo, sp: Option<&Path>) -> sa::ARes<String> {
     sa::avisar(
         SLUG,
-        b,
         sp.map(|p| p.to_str().unwrap()),
-        Some(&e.root()),
         Some(&e.caixa()),
-        io,
+        &mut sa::Station {
+            backend: b,
+            root: Some(&e.root()),
+            io,
+        },
     )
 }
 
@@ -630,13 +640,15 @@ fn fechar_usa_o_pane_do_estado_e_avisa_a_origem() {
     let mut io = io_livre();
     let got = sa::fechar(
         SLUG,
-        &b,
-        Some(&e.root()),
-        Some(&e.caixa()),
-        &mut io,
         sa::ROLE,
         false,
+        Some(&e.caixa()),
         &env_var(&[]),
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&e.root()),
+            io: &mut io,
+        },
     )
     .unwrap();
     assert_eq!(got.as_deref(), Some("p1"));
@@ -657,13 +669,15 @@ fn fechar_com_aviso_nao_repete() {
     b.0.sent.borrow_mut().clear();
     sa::fechar(
         SLUG,
-        &b,
-        Some(&e.root()),
-        Some(&e.caixa()),
-        &mut io,
         sa::ROLE,
         false,
+        Some(&e.caixa()),
         &env_var(&[]),
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&e.root()),
+            io: &mut io,
+        },
     )
     .unwrap();
     assert!(b.0.sent.borrow().is_empty());
@@ -676,13 +690,15 @@ fn fechar_sem_estado_nao_fecha_nada() {
     let mut io = io_livre();
     assert!(sa::fechar(
         "nao-existe",
-        &b,
-        Some(&e.root()),
-        Some(&e.caixa()),
-        &mut io,
         sa::ROLE,
         false,
+        Some(&e.caixa()),
         &env_var(&[("HERDR_PANE_ID", "w3:pX")]),
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&e.root()),
+            io: &mut io
+        }
     )
     .unwrap()
     .is_none());
@@ -696,13 +712,15 @@ fn fechar_sem_estado_com_atual_fecha_o_atual() {
     let mut io = io_livre();
     let got = sa::fechar(
         "nao-existe",
-        &b,
-        Some(&e.root()),
-        Some(&e.caixa()),
-        &mut io,
         sa::ROLE,
         true,
+        Some(&e.caixa()),
         &env_var(&[("HERDR_PANE_ID", "w3:pX")]),
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&e.root()),
+            io: &mut io,
+        },
     )
     .unwrap();
     assert_eq!(got.as_deref(), Some("w3:pX"));
@@ -720,13 +738,15 @@ fn fechar_erro_do_backend() {
     let mut io = io_livre();
     let r = sa::fechar(
         SLUG,
-        &b,
-        Some(&e.root()),
-        Some(&e.caixa()),
-        &mut io,
         sa::ROLE,
         false,
+        Some(&e.caixa()),
         &env_var(&[]),
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&e.root()),
+            io: &mut io,
+        },
     );
     assert!(r.is_err() && r.unwrap_err().contains("backend morto"));
 }
@@ -785,15 +805,21 @@ fn lote_um_de_cada_vez_e_espera_pelo_fim() {
     let mut saidas = vec![];
     let res = sa::lote(
         &pares,
-        &b,
-        &e.models(),
-        &e.cwd(),
-        Some(&root),
-        &mut io,
-        &mut sleep,
-        &mut |l| saidas.push(l),
-        1.0,
-        3600,
+        &sa::Setup {
+            models: &e.models(),
+            cwd: &e.cwd(),
+        },
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&root),
+            io: &mut io,
+        },
+        &mut sa::Waiting {
+            sleep: &mut sleep,
+            out: &mut |l| saidas.push(l),
+            interval: 1.0,
+            limit: 3600,
+        },
     )
     .unwrap();
     assert_eq!(
@@ -823,15 +849,21 @@ fn lote_painel_falhado_nao_para_o_lote() {
     let mut io = io_livre();
     let res = sa::lote(
         &pares,
-        &b,
-        &e.models(),
-        &e.cwd(),
-        Some(&e.root()),
-        &mut io,
-        &mut |_| {},
-        &mut |_| {},
-        1.0,
-        3600,
+        &sa::Setup {
+            models: &e.models(),
+            cwd: &e.cwd(),
+        },
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&e.root()),
+            io: &mut io,
+        },
+        &mut sa::Waiting {
+            sleep: &mut |_| {},
+            out: &mut |_| {},
+            interval: 1.0,
+            limit: 3600,
+        },
     )
     .unwrap();
     assert_eq!(
@@ -848,15 +880,21 @@ fn lote_tempo_esgotado() {
     let mut io = io_livre();
     let res = sa::lote(
         &pares,
-        &b,
-        &e.models(),
-        &e.cwd(),
-        Some(&e.root()),
-        &mut io,
-        &mut |_| {},
-        &mut |_| {},
-        10.0,
-        20,
+        &sa::Setup {
+            models: &e.models(),
+            cwd: &e.cwd(),
+        },
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&e.root()),
+            io: &mut io,
+        },
+        &mut sa::Waiting {
+            sleep: &mut |_| {},
+            out: &mut |_| {},
+            interval: 10.0,
+            limit: 20,
+        },
     )
     .unwrap();
     assert_eq!(
@@ -905,15 +943,21 @@ fn lote_sem_vaga_volta_a_tentar_ate_lancar() {
     };
     let res = sa::lote(
         &pares,
-        &b,
-        &e.models(),
-        &e.cwd(),
-        Some(&root),
-        &mut io,
-        &mut sleep,
-        &mut |_| {},
-        10.0,
-        40,
+        &sa::Setup {
+            models: &e.models(),
+            cwd: &e.cwd(),
+        },
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&root),
+            io: &mut io,
+        },
+        &mut sa::Waiting {
+            sleep: &mut sleep,
+            out: &mut |_| {},
+            interval: 10.0,
+            limit: 40,
+        },
     )
     .unwrap();
     assert_eq!(res, vec![("a-2026".to_string(), "done".to_string())]);
@@ -932,15 +976,21 @@ fn lote_sem_vaga_desiste_no_max_espera() {
     let mut esperas = vec![];
     let res = sa::lote(
         &pares,
-        &b,
-        &e.models(),
-        &e.cwd(),
-        Some(&root),
-        &mut io,
-        &mut |_: f64| esperas.push(0.0),
-        &mut |l| assert!(l.contains("pendente")),
-        10.0,
-        20,
+        &sa::Setup {
+            models: &e.models(),
+            cwd: &e.cwd(),
+        },
+        &mut sa::Station {
+            backend: &b,
+            root: Some(&root),
+            io: &mut io,
+        },
+        &mut sa::Waiting {
+            sleep: &mut |_: f64| esperas.push(0.0),
+            out: &mut |l| assert!(l.contains("pendente")),
+            interval: 10.0,
+            limit: 20,
+        },
     )
     .unwrap();
     assert_eq!(res, vec![("a-2026".to_string(), "pendente".to_string())]);
