@@ -10,15 +10,6 @@ struct Cen {
     wt: PathBuf,
 }
 
-fn git(dir: &Path, args: &[&str]) {
-    let st = kf_test::git_command()
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    assert!(st.status.success(), "git {args:?} falhou: {st:?}");
-}
-
 fn marcadores(dir: &Path) {
     std::fs::create_dir_all(dir.join(".claude")).unwrap();
     std::fs::write(dir.join("AGENTS.md"), "# agents\n").unwrap();
@@ -46,12 +37,12 @@ fn cen() -> Cen {
         "---\nslug: proj-mae-2026-12-16\nkind: program\nstatus: Doing\nchildren:\n---\n# Mae\n",
     )
     .unwrap();
-    git(&vault, &["init", "-q", "-b", "main"]);
-    git(&vault, &["config", "user.email", "t@t"]);
-    git(&vault, &["config", "user.name", "T"]);
-    git(&vault, &["add", "."]);
-    git(&vault, &["commit", "-qm", "init"]);
-    git(
+    kf_test::git(&vault, &["init", "-q", "-b", "main"]);
+    kf_test::git(&vault, &["config", "user.email", "t@t"]);
+    kf_test::git(&vault, &["config", "user.name", "T"]);
+    kf_test::git(&vault, &["add", "."]);
+    kf_test::git(&vault, &["commit", "-qm", "init"]);
+    kf_test::git(
         &vault,
         &[
             "worktree",

@@ -20,7 +20,7 @@ pub(crate) fn is_property_test(source: &str, name: &str) -> bool {
     source.contains("proptest!") && source.contains(&format!("fn {name}("))
 }
 
-fn git(root: &str, args: &[&str]) -> Result<String, String> {
+fn git_in_root(root: &str, args: &[&str]) -> Result<String, String> {
     let out = kf_git::command()
         .args(args)
         .current_dir(root)
@@ -42,14 +42,14 @@ pub(crate) fn is_fix_subject(subject: &str) -> bool {
 fn guard(args: &[String]) -> (String, String, i32) {
     let root = flag(args, "--root").unwrap_or_else(|| ".".to_string());
     let rev = flag(args, "--rev").unwrap_or_else(|| "HEAD".to_string());
-    let subject = match git(&root, &["log", "-1", "--format=%s", &rev]) {
+    let subject = match git_in_root(&root, &["log", "-1", "--format=%s", &rev]) {
         Ok(s) => s.trim().to_string(),
         Err(e) => return (String::new(), e, 1),
     };
     if !is_fix_subject(&subject) {
         return (format!("not a fix: {subject}\n"), String::new(), 0);
     }
-    let files = match git(
+    let files = match git_in_root(
         &root,
         &["diff-tree", "--no-commit-id", "--name-only", "-r", &rev],
     ) {

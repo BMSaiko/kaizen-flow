@@ -12,17 +12,6 @@ struct Harness {
     log: Vec<String>,
 }
 
-fn git(dir: &Path, args: &[&str]) {
-    let ok = kf_test::git_command_in(dir)
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(args)
-        .output()
-        .unwrap()
-        .status
-        .success();
-    assert!(ok, "git {args:?}");
-}
-
 fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
@@ -34,10 +23,10 @@ impl Harness {
         for name in ["vault", "repo"] {
             let dir = base.path().join(name);
             fs::create_dir_all(&dir).unwrap();
-            git(&dir, &["init", "-q", "-b", "master"]);
+            kf_test::git(&dir, &["init", "-q", "-b", "master"]);
             write(&dir.join(".gitignore"), ".kaizen/\n");
-            git(&dir, &["add", "."]);
-            git(&dir, &["commit", "-q", "-m", "seed"]);
+            kf_test::git(&dir, &["add", "."]);
+            kf_test::git(&dir, &["commit", "-q", "-m", "seed"]);
         }
         fs::create_dir_all(base.path().join("home")).unwrap();
         fs::create_dir_all(base.path().join("sps/demo/TODO")).unwrap();

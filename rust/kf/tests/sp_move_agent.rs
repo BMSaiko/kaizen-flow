@@ -2,15 +2,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(dir).args(args).output().unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn git_out(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(
         &kf_test::git_command_in(dir)
@@ -32,18 +23,18 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
     std::fs::write(main.join("scripts/sb.py"), "").unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
-    git(&main, &["config", "user.email", "t@t"]);
-    git(&main, &["config", "user.name", "t"]);
-    git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["config", "user.email", "t@t"]);
+    kf_test::git(&main, &["config", "user.name", "t"]);
+    kf_test::git(&main, &["add", "-A"]);
+    kf_test::git(&main, &["commit", "-q", "-m", "init"]);
     let central = base.join("central");
     let todo = central.join("atlas").join("TODO");
     std::fs::create_dir_all(&todo).unwrap();
     std::fs::write(todo.join("abc.md"), sp_md("abc", "TODO")).unwrap();
     let w1 = base.join("w1");
     let w2 = base.join("w2");
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",
@@ -54,7 +45,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
             w1.to_str().unwrap(),
         ],
     );
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",
@@ -122,11 +113,11 @@ fn explicit_root_is_ignored_for_resolution() {
     let main = base.join("main");
     std::fs::create_dir_all(main.join("scripts")).unwrap();
     std::fs::write(main.join("scripts/sb.py"), "").unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
-    git(&main, &["config", "user.email", "t@t"]);
-    git(&main, &["config", "user.name", "t"]);
-    git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["config", "user.email", "t@t"]);
+    kf_test::git(&main, &["config", "user.name", "t"]);
+    kf_test::git(&main, &["add", "-A"]);
+    kf_test::git(&main, &["commit", "-q", "-m", "init"]);
     let central = base.join("central");
     let todo = central.join("atlas").join("TODO");
     std::fs::create_dir_all(&todo).unwrap();
@@ -178,19 +169,19 @@ fn start_scenario(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     let remote = base.join("remote.git");
     let main = base.join("main");
     std::fs::create_dir_all(&remote).unwrap();
-    git(&remote, &["init", "-q", "--bare", "-b", "master"]);
+    kf_test::git(&remote, &["init", "-q", "--bare", "-b", "master"]);
     std::fs::create_dir_all(main.join("scripts")).unwrap();
     std::fs::write(main.join("scripts/sb.py"), "").unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
-    git(&main, &["config", "user.email", "t@t"]);
-    git(&main, &["config", "user.name", "t"]);
-    git(
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["config", "user.email", "t@t"]);
+    kf_test::git(&main, &["config", "user.name", "t"]);
+    kf_test::git(
         &main,
         &["remote", "add", "origin", remote.to_str().unwrap()],
     );
-    git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-q", "-m", "init"]);
-    git(&main, &["push", "-q", "-u", "origin", "master"]);
+    kf_test::git(&main, &["add", "-A"]);
+    kf_test::git(&main, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&main, &["push", "-q", "-u", "origin", "master"]);
     let central = base.join("central");
     let todo = central.join("atlas").join("TODO");
     std::fs::create_dir_all(&todo).unwrap();
@@ -256,7 +247,7 @@ fn start_in_main_leaves_dirty_vault_dirty() {
 fn start_in_main_ignores_broken_remote() {
     let (base, main, stub) = start_scenario("push");
     let central = base.join("central");
-    git(
+    kf_test::git(
         &main,
         &[
             "remote",
@@ -289,7 +280,7 @@ fn symlinked_cwd_roots_at_the_git_toplevel() {
     let real = base.join("real");
     std::fs::create_dir_all(real.join("scripts")).unwrap();
     std::fs::write(real.join("scripts/sb.py"), "").unwrap();
-    git(&real, &["init", "-q", "-b", "master"]);
+    kf_test::git(&real, &["init", "-q", "-b", "master"]);
     let link = base.join("link");
     std::os::unix::fs::symlink(&real, &link).unwrap();
     let central = base.join("central");

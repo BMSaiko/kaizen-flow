@@ -1,18 +1,7 @@
 #![cfg(test)]
 use kf_guard::mutate::{apply, enumerate, mutate, parse_escopo, resolve_files, Verdict};
 use kf_sp::sp_gates::RunGate;
-use std::path::Path;
 use std::time::Duration;
-
-fn git(dir: &Path, args: &[&str]) {
-    let ok = kf_test::git_command_in(dir)
-        .args(args)
-        .output()
-        .unwrap()
-        .status
-        .success();
-    assert!(ok, "git {args:?}");
-}
 
 fn fixture() -> tempfile_dir::Dir {
     let d = tempfile_dir::Dir::new();
@@ -21,8 +10,8 @@ fn fixture() -> tempfile_dir::Dir {
         "#!/bin/sh\nadd() { echo $(( $1 + $2 )); }\nadd \"$@\"\n",
     )
     .unwrap();
-    git(d.path(), &["init", "-q"]);
-    git(d.path(), &["add", "."]);
+    kf_test::git(d.path(), &["init", "-q"]);
+    kf_test::git(d.path(), &["add", "."]);
     d
 }
 

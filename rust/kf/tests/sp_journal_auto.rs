@@ -10,26 +10,10 @@ struct Fx {
     wt: std::path::PathBuf,
 }
 
-fn git(repo: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(repo)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn setup(gate_cmd: &str, with_slug: bool, with_worktree: bool) -> Fx {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    git(root, &["init", "-q", "-b", "master"]);
+    kf_test::git(root, &["init", "-q", "-b", "master"]);
     let head = if with_slug {
         format!("slug: {SLUG}\n")
     } else {
@@ -40,11 +24,11 @@ fn setup(gate_cmd: &str, with_slug: bool, with_worktree: bool) -> Fx {
         format!("---\n{head}gates:\n  - cmd: {gate_cmd}\n---\n# sp\n"),
     )
     .unwrap();
-    git(root, &["add", "sp.md"]);
-    git(root, &["commit", "-q", "-m", "init"]);
+    kf_test::git(root, &["add", "sp.md"]);
+    kf_test::git(root, &["commit", "-q", "-m", "init"]);
     let wt = root.join("wt");
     if with_worktree {
-        git(
+        kf_test::git(
             root,
             &[
                 "worktree",
@@ -55,7 +39,7 @@ fn setup(gate_cmd: &str, with_slug: bool, with_worktree: bool) -> Fx {
                 wt.to_str().unwrap(),
             ],
         );
-        git(root, &["config", &format!("sbwt.{SLUG}.slug"), SLUG]);
+        kf_test::git(root, &["config", &format!("sbwt.{SLUG}.slug"), SLUG]);
     }
     Fx { dir, wt }
 }

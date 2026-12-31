@@ -4,25 +4,9 @@ use kf_guard::rewrite::guard_cd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(dir)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn vault(tag: &str) -> PathBuf {
     let root = kf_test::scratch(&format!("next-{tag}"));
-    git(&root, &["init", "-q", "-b", "master"]);
+    kf_test::git(&root, &["init", "-q", "-b", "master"]);
     std::fs::create_dir_all(root.join("knowledge")).unwrap();
     std::fs::write(root.join("AGENTS.md"), "x").unwrap();
     std::fs::write(
@@ -30,15 +14,15 @@ fn vault(tag: &str) -> PathBuf {
         r#"{"desenvolvimento":{"ramo_principal":"master"}}"#,
     )
     .unwrap();
-    git(&root, &["add", "."]);
-    git(&root, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&root, &["add", "."]);
+    kf_test::git(&root, &["commit", "-q", "-m", "init"]);
     root
 }
 
 fn repo(tag: &str) -> PathBuf {
     let root = kf_test::scratch(&format!("next-{tag}"));
-    git(&root, &["init", "-q", "-b", "agent/x"]);
-    git(&root, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    kf_test::git(&root, &["init", "-q", "-b", "agent/x"]);
+    kf_test::git(&root, &["commit", "-q", "--allow-empty", "-m", "init"]);
     root
 }
 
@@ -245,7 +229,7 @@ fn every_repo_guard_refusal_names_the_next_command() {
         format!("kf sb-worktree ensure topic --repo \"{cwd}\"")
     );
 
-    git(&root, &["checkout", "-q", "-b", "side"]);
+    kf_test::git(&root, &["checkout", "-q", "-b", "side"]);
     let reason = check("git commit -m x").unwrap();
     assert_eq!(
         next_of(&reason),

@@ -8,15 +8,6 @@ fn put(root: &Path, file: &str, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-fn git(root: &Path, args: &[&str]) {
-    let ok = kf_test::git_command_in(root)
-        .args(args)
-        .status()
-        .unwrap()
-        .success();
-    assert!(ok, "git {args:?}");
-}
-
 #[test]
 fn test_data_and_compile_time_includes_are_not_findings() {
     let root = std::env::temp_dir().join(format!("kf-auditar-noise-{}", std::process::id()));
@@ -45,8 +36,8 @@ fn test_data_and_compile_time_includes_are_not_findings() {
         "#[cfg(test)]\nuse std::fs;\nconst P: &str = \"../live\";\n",
     );
     put(&root, "src/real.json", "{\n\"a\":\n");
-    git(&root, &["init", "-q"]);
-    git(&root, &["add", "-A"]);
+    kf_test::git(&root, &["init", "-q"]);
+    kf_test::git(&root, &["add", "-A"]);
 
     let repo = root.to_string_lossy().into_owned();
     let args: Vec<String> = ["--repo", &repo, "--modo", "total", "--no-baseline"]

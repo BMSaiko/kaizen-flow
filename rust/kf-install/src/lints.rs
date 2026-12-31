@@ -1,5 +1,4 @@
 use kf_sp::sp_gates::detect_gates;
-use kf_sp::sp_report::git_out;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -314,8 +313,10 @@ fn build(dest: &Path) -> Plan {
 }
 
 fn is_new(dest: &Path) -> bool {
-    git_out(dest, &["rev-parse", "--is-inside-work-tree"]).is_some_and(|s| s.trim() == "true")
-        && git_out(dest, &["rev-list", "-n", "1", "--all"]).is_some_and(|s| s.trim().is_empty())
+    kf_git::stdout_in(dest, &["rev-parse", "--is-inside-work-tree"])
+        .is_some_and(|s| s.trim() == "true")
+        && kf_git::stdout_in(dest, &["rev-list", "-n", "1", "--all"])
+            .is_some_and(|s| s.trim().is_empty())
 }
 
 pub(crate) fn run(

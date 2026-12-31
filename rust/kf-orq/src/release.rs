@@ -153,7 +153,7 @@ fn run(argv: &[&str], cwd: Option<&str>, t: Duration) -> Result<proc::Saida, Fal
     Ok(proc::run(argv, cwd, t)?)
 }
 
-fn git(repo: &str, args: &[&str], check: bool) -> Result<proc::Saida, Falha> {
+fn git_with_timeout(repo: &str, args: &[&str], check: bool) -> Result<proc::Saida, Falha> {
     let mut a = vec!["git", "-C", repo];
     a.extend_from_slice(args);
     let p = run(&a, None, T_GIT)?;
@@ -232,7 +232,7 @@ fn bump_version(repo: &str, old: &str, new: &str) -> Result<Vec<String>, Falha> 
     };
     replace_in_file(&root.join(manifest), &from, &to)?;
     let mut changed = vec![manifest.to_string()];
-    let listed = git(repo, &["ls-files", "--", "*/Cargo.toml"], true)?.stdout;
+    let listed = git_with_timeout(repo, &["ls-files", "--", "*/Cargo.toml"], true)?.stdout;
     for member in listed.lines().filter(|m| *m != manifest) {
         let path_dep_from = format!("{from}, path");
         if replace_in_file(&root.join(member), &path_dep_from, &format!("{to}, path"))? {
@@ -259,7 +259,7 @@ fn bump_version(repo: &str, old: &str, new: &str) -> Result<Vec<String>, Falha> 
 }
 
 fn ultima_tag(repo: &str) -> Result<String, Falha> {
-    let p = git(
+    let p = git_with_timeout(
         repo,
         &["describe", "--tags", "--abbrev=0", "--match", "v*"],
         false,
@@ -278,7 +278,7 @@ fn commits_desde(repo: &str, tag: &str) -> Result<Commits, Falha> {
         format!("{tag}..HEAD")
     };
     let fmt = format!("--format=%s{CAMPO}%b{SEP}");
-    let saida = git(repo, &["log", &intervalo, &fmt], true)?.stdout;
+    let saida = git_with_timeout(repo, &["log", &intervalo, &fmt], true)?.stdout;
     Ok(saida
         .split(SEP)
         .filter(|b| !b.trim().is_empty())
@@ -470,7 +470,7 @@ fn correr_gates(repo: &str, gates: &[String]) -> Result<(bool, String), Falha> {
 
 fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
     let repo = a.repo.as_str();
-    if !git(repo, &["status", "--porcelain"], true)?
+    if !git_with_timeout(repo, &["status", "--porcelain"], true)?
         .stdout
         .trim()
         .is_empty()
@@ -493,7 +493,7 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
             return Ok(4);
         }
     };
-    git(repo, &["switch", "-c", &ramo], true)?;
+    git_with_timeout(repo, &["switch", "-c", &ramo], true)?;
     let changed = bump_version(repo, &atual, &nova)?;
     std::fs::write(&cl_path, cl).map_err(|e| e.to_string())?;
     let gates: Vec<String> = if a.gate.is_empty() {
@@ -510,13 +510,13 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
     }
     let mut add = vec!["add", "CHANGELOG.md"];
     add.extend(changed.iter().map(String::as_str));
-    git(repo, &add, true)?;
-    git(
+    git_with_timeout(repo, &add, true)?;
+    git_with_timeout(
         repo,
         &["commit", "-q", "-m", &format!("chore: release v{nova}")],
         true,
     )?;
-    git(repo, &["push", "-q", "-u", "origin", &ramo], true)?;
+    git_with_timeout(repo, &["push", "-q", "-u", "origin", &ramo], true)?;
     let tag = ultima_tag(repo)?;
     let desde = if tag.is_empty() { "o início" } else { &tag };
     let corpo = format!(
@@ -543,34 +543,34 @@ fn cmd_prepare(a: &Args, out: &mut String) -> Result<i32, Falha> {
 }
 
 fn verify_publish(repo: &str, base: &str) -> Result<String, Falha> {
-    if !git(repo, &["status", "--porcelain"], true)?
+    if !git_with_timeout(repo, &["status", "--porcelain"], true)?
         .stdout
         .trim()
         .is_empty()
     {
         return recusa_cl("árvore de trabalho suja");
     }
-    if git(repo, &["rev-parse", "--abbrev-ref", "HEAD"], true)?
+    if git_with_timeout(repo, &["rev-parse", "--abbrev-ref", "HEAD"], true)?
         .stdout
         .trim()
         != base
     {
         return recusa_cl(&format!("tag só a partir de `{base}`"));
     }
-    git(repo, &["fetch", "-q", "origin", base], true)?;
+    git_with_timeout(repo, &["fetch", "-q", "origin", base], true)?;
     let origem = format!("origin/{base}");
-    if git(repo, &["rev-parse", "HEAD"], true)?.stdout
-        != git(repo, &["rev-parse", &origem], true)?.stdout
+    if git_with_timeout(repo, &["rev-parse", "HEAD"], true)?.stdout
+        != git_with_timeout(repo, &["rev-parse", &origem], true)?.stdout
     {
         return recusa_cl(&format!("`{base}` local difere de origin/{base}"));
     }
     let tag = format!("v{}", versao_atual(repo)?);
     let ref_ = format!("refs/tags/{tag}");
-    if !git(repo, &["tag", "--list", &tag], true)?
+    if !git_with_timeout(repo, &["tag", "--list", &tag], true)?
         .stdout
         .trim()
         .is_empty()
-        || !git(repo, &["ls-remote", "--tags", "origin", &ref_], true)?
+        || !git_with_timeout(repo, &["ls-remote", "--tags", "origin", &ref_], true)?
             .stdout
             .trim()
             .is_empty()
@@ -598,8 +598,8 @@ fn cmd_publish(a: &Args, out: &mut String) -> Result<i32, Falha> {
         }
         Err(e) => return Err(e),
     };
-    git(&a.repo, &["tag", "-a", &tag, "-m", &tag], true)?;
-    git(
+    git_with_timeout(&a.repo, &["tag", "-a", &tag, "-m", &tag], true)?;
+    git_with_timeout(
         &a.repo,
         &["push", "origin", &format!("refs/tags/{tag}")],
         true,

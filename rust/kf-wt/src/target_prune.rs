@@ -11,17 +11,8 @@ pub struct Report {
     pub freed: u64,
 }
 
-fn git_stdout(repo: &Path, args: &[&str]) -> Option<String> {
-    let out = kf_git::command_in(repo).args(args).output().ok()?;
-    if out.status.success() {
-        Some(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        None
-    }
-}
-
 fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
-    git_stdout(repo, &["worktree", "list", "--porcelain"])
+    kf_git::stdout_in(repo, &["worktree", "list", "--porcelain"])
         .unwrap_or_default()
         .lines()
         .filter_map(|l| l.strip_prefix("worktree "))
@@ -189,7 +180,7 @@ pub fn prune_all(root: &Path, days: u64, apply: bool) -> Report {
 
 pub fn prune(repo: &Path, days: u64, apply: bool) -> Report {
     let limit = Duration::from_secs(days * DAY);
-    let main = git_stdout(repo, &["rev-parse", "--show-toplevel"])
+    let main = kf_git::stdout_in(repo, &["rev-parse", "--show-toplevel"])
         .map(|s| PathBuf::from(s.trim()))
         .unwrap_or_else(|| repo.to_path_buf());
     let verb = if apply { "removed" } else { "would remove" };

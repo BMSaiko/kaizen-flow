@@ -3,15 +3,6 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-fn git(repo: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(repo).args(args).output().unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 struct Vault {
     dir: tempfile::TempDir,
 }
@@ -20,19 +11,19 @@ impl Vault {
     fn new() -> Vault {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        git(root, &["init", "-b", "master"]);
-        git(root, &["config", "user.email", "t@t"]);
-        git(root, &["config", "user.name", "t"]);
+        kf_test::git(root, &["init", "-b", "master"]);
+        kf_test::git(root, &["config", "user.email", "t@t"]);
+        kf_test::git(root, &["config", "user.name", "t"]);
         fs::write(root.join("README.md"), "x").unwrap();
-        git(root, &["add", "README.md"]);
-        git(root, &["commit", "-m", "init"]);
+        kf_test::git(root, &["add", "README.md"]);
+        kf_test::git(root, &["commit", "-m", "init"]);
         Vault { dir }
     }
 
     fn add_worktree(&self, slug: &str) -> std::path::PathBuf {
         let name = slug.to_string();
         let wt = self.dir.path().join("wt");
-        git(
+        kf_test::git(
             self.dir.path(),
             &[
                 "worktree",
@@ -42,7 +33,7 @@ impl Vault {
                 wt.to_str().unwrap(),
             ],
         );
-        git(
+        kf_test::git(
             self.dir.path(),
             &["config", &format!("sbwt.{name}.slug"), slug],
         );

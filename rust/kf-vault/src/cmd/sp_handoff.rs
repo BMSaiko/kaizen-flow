@@ -361,22 +361,16 @@ pub fn parse(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
-    let o = kf_git::command_in(dir).args(args).output().ok()?;
-    o.status
-        .success()
-        .then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
-}
-
 pub fn git_warnings(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
-    let Some(branch) = git_out(dir, &["rev-parse", "--abbrev-ref", "HEAD"]) else {
+    let Some(branch) = kf_git::trimmed_stdout_in(dir, &["rev-parse", "--abbrev-ref", "HEAD"])
+    else {
         return out;
     };
-    if git_out(dir, &["status", "--porcelain"]).is_some_and(|s| !s.is_empty()) {
+    if kf_git::trimmed_stdout_in(dir, &["status", "--porcelain"]).is_some_and(|s| !s.is_empty()) {
         out.push("worktree suja: ficheiros por commitar não sobrevivem ao /new sem commit".into());
     }
-    let ahead = git_out(dir, &["rev-list", "--count", "@{upstream}..HEAD"])
+    let ahead = kf_git::trimmed_stdout_in(dir, &["rev-list", "--count", "@{upstream}..HEAD"])
         .and_then(|n| n.parse::<u32>().ok())
         .unwrap_or(0);
     if ahead > 0 {

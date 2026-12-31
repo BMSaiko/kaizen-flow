@@ -4,7 +4,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-use crate::cmd::notes_hook::git;
+use crate::cmd::notes_hook::notes_git;
 use crate::cmd::wt_curator::main_root;
 
 const USAGE: &str = "usage: kf closeout [--repo DIR]...
@@ -56,11 +56,11 @@ impl Report {
 }
 
 fn line(repo: &Path, args: &[&str]) -> Option<String> {
-    git(repo, args).ok().map(|s| s.trim().to_string())
+    notes_git(repo, args).ok().map(|s| s.trim().to_string())
 }
 
 fn lines(repo: &Path, args: &[&str]) -> Result<Vec<String>, String> {
-    Ok(git(repo, args)?
+    Ok(notes_git(repo, args)?
         .lines()
         .filter(|l| !l.is_empty())
         .map(String::from)
@@ -154,7 +154,7 @@ fn check_tree(report: &mut Report, repo: &Path, name: &str, trunk: &str) -> Resu
 
 fn check_sync(report: &mut Report, repo: &Path, name: &str, trunk: &str) {
     let at = repo.display();
-    let remote = git(
+    let remote = notes_git(
         repo,
         &["ls-remote", "origin", &format!("refs/heads/{trunk}")],
     );
@@ -472,7 +472,7 @@ mod tests {
             "commit.gpgsign=false",
         ];
         let all: Vec<&str> = base.iter().chain(args).copied().collect();
-        git(dir, &all).unwrap();
+        notes_git(dir, &all).unwrap();
     }
 
     fn repo() -> (tempfile::TempDir, PathBuf) {

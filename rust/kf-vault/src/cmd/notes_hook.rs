@@ -81,7 +81,7 @@ fn run_hidden(cmd: &[String], cwd: &Path, timeout: u64) -> Result<(i32, String, 
     }
 }
 
-pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
+pub(crate) fn notes_git(repo: &Path, args: &[&str]) -> R<String> {
     let o = kf_git::command_in(repo)
         .args(args)
         .output()
@@ -94,13 +94,13 @@ pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
 }
 
 fn current_branch(repo: &Path) -> R<String> {
-    Ok(git(repo, &["rev-parse", "--abbrev-ref", "HEAD"])?
+    Ok(notes_git(repo, &["rev-parse", "--abbrev-ref", "HEAD"])?
         .trim()
         .to_string())
 }
 
 fn commits(repo: &Path, day: &str) -> R<Vec<(String, String)>> {
-    let out = git(
+    let out = notes_git(
         repo,
         &[
             "log",

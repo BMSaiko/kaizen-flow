@@ -13,7 +13,7 @@ fn get(root: &Path, file: &str) -> String {
     fs::read_to_string(root.join(file)).unwrap()
 }
 
-fn git(root: &Path, args: &[&str]) {
+fn git_isolated(root: &Path, args: &[&str]) {
     let ok = kf_test::git_command_in(root)
         .args([
             "-c",
@@ -44,13 +44,13 @@ fn package(name: &str) -> String {
 }
 
 fn single(root: &Path) {
-    git(root, &["init", "-q"]);
+    git_isolated(root, &["init", "-q"]);
     put(root, "Cargo.toml", &format!("{}# keep me", package("demo")));
     put(root, "src/lib.rs", GOOD);
 }
 
 fn workspace(root: &Path) {
-    git(root, &["init", "-q"]);
+    git_isolated(root, &["init", "-q"]);
     put(
         root,
         "Cargo.toml",
@@ -109,8 +109,8 @@ fn new_project_gets_rules_and_gate_and_a_second_run_changes_nothing() {
 fn project_with_commits_only_gets_an_offer() {
     let d = tempfile::tempdir().unwrap();
     single(d.path());
-    git(d.path(), &["add", "-A"]);
-    git(d.path(), &["commit", "-qm", "base"]);
+    git_isolated(d.path(), &["add", "-A"]);
+    git_isolated(d.path(), &["commit", "-qm", "base"]);
     let before = get(d.path(), "Cargo.toml");
     let out = init(d.path(), &[]);
     let offer = format!("`kf init {} --lints` would write", d.path().display());
@@ -171,7 +171,7 @@ fn existing_lint_config_and_gate_are_never_edited() {
 fn broken_manifest_and_unresolved_member_are_left_alone() {
     for manifest in ["[package", "[workspace]\nmembers = [\"gone\"]\n"] {
         let d = tempfile::tempdir().unwrap();
-        git(d.path(), &["init", "-q"]);
+        git_isolated(d.path(), &["init", "-q"]);
         put(d.path(), "Cargo.toml", manifest);
         let out = init(d.path(), &[]);
         assert!(out.contains("lint: nothing changed, "), "{out}");
@@ -183,7 +183,7 @@ fn broken_manifest_and_unresolved_member_are_left_alone() {
 #[test]
 fn other_languages_use_a_known_linter_or_say_not_covered() {
     let d = tempfile::tempdir().unwrap();
-    git(d.path(), &["init", "-q"]);
+    git_isolated(d.path(), &["init", "-q"]);
     put(
         d.path(),
         "package.json",
@@ -193,7 +193,7 @@ fn other_languages_use_a_known_linter_or_say_not_covered() {
     assert!(get(d.path(), "kaizen.config.json").contains("npm run lint"));
 
     let d = tempfile::tempdir().unwrap();
-    git(d.path(), &["init", "-q"]);
+    git_isolated(d.path(), &["init", "-q"]);
     put(d.path(), "go.mod", "module demo\n");
     let out = init(d.path(), &[]);
     assert!(out.contains("not covered"), "{out}");

@@ -26,11 +26,15 @@ pub fn command_in(dir: impl AsRef<OsStr>) -> Command {
     command
 }
 
-pub fn stdout_of(command: &mut Command) -> Option<String> {
-    let out = command.output().ok()?;
+pub fn stdout_in(dir: impl AsRef<OsStr>, args: &[&str]) -> Option<String> {
+    let out = command_in(dir).args(args).output().ok()?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+pub fn trimmed_stdout_in(dir: impl AsRef<OsStr>, args: &[&str]) -> Option<String> {
+    stdout_in(dir, args).map(|text| text.trim().to_string())
 }
 
 pub type Runner<'a> = &'a dyn Fn(&[String]) -> std::io::Result<Output>;
@@ -860,24 +864,21 @@ mod command_tests {
     }
 
     #[test]
-    fn stdout_of_keeps_surrounding_whitespace() {
+    fn stdout_in_keeps_surrounding_whitespace_and_trimmed_drops_it() {
         let dir = kf_test::scratch("git-stdout");
-        assert!(command_in(&dir)
-            .args(["init", "-q"])
-            .status()
-            .is_ok_and(|status| status.success()));
-        let text = stdout_of(command_in(&dir).args(["config", "--default", "  x  ", "a.b"]));
-        assert_eq!(text.as_deref(), Some("  x  \n"));
+        kf_test::git(&dir, &["init", "-q"]);
+        let args = ["config", "--default", "  x  ", "a.b"];
+        assert_eq!(stdout_in(&dir, &args).as_deref(), Some("  x  \n"));
+        assert_eq!(trimmed_stdout_in(&dir, &args).as_deref(), Some("x"));
     }
 
     #[test]
-    fn stdout_of_is_none_when_git_fails() {
-        assert_eq!(stdout_of(command().arg("no-such-subcommand")), None);
+    fn stdout_in_is_none_when_git_fails() {
+        assert_eq!(stdout_in(".", &["no-such-subcommand"]), None);
     }
 
     #[test]
-    fn stdout_of_is_none_when_git_cannot_start() {
-        let missing = stdout_of(command().current_dir("/no/such/directory").arg("--version"));
-        assert_eq!(missing, None);
+    fn stdout_in_is_none_when_the_directory_is_missing() {
+        assert_eq!(stdout_in("/no/such/directory", &["--version"]), None);
     }
 }

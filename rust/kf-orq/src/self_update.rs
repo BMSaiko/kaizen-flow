@@ -31,14 +31,6 @@ pub fn default_repo() -> PathBuf {
     root.join("kaizen-flow")
 }
 
-fn git(repo: &Path, args: &[&str]) -> Option<String> {
-    let out = kf_git::command_in(repo).args(args).output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
 fn missing_manifest(repo: &Path) -> Option<String> {
     CRATES.iter().find_map(|name| {
         let manifest_dir = repo.join("rust").join(name);
@@ -253,13 +245,14 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return update_from_release(dry_run);
     }
     let repo = absolute(repo.unwrap_or_else(default_repo));
-    let is_git = git(&repo, &["rev-parse", "--git-dir"]).is_some();
+    let is_git = kf_git::trimmed_stdout_in(&repo, &["rev-parse", "--git-dir"]).is_some();
     if !is_git {
         if let Some(e) = missing_manifest(&repo) {
             return (String::new(), e, 1);
         }
     }
-    let branch = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    let branch = kf_git::trimmed_stdout_in(&repo, &["rev-parse", "--abbrev-ref", "HEAD"])
+        .unwrap_or_default();
     if branch != "main" {
         return (
             String::new(),
@@ -331,7 +324,8 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         }
     }
-    let head = git(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
+    let head =
+        kf_git::trimmed_stdout_in(&repo, &["rev-parse", "--short", "HEAD"]).unwrap_or_default();
     (
         format!(
             "self-update: kf installed from main@{head}\n{}",

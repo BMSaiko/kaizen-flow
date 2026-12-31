@@ -37,7 +37,7 @@ fn erro<T>(m: impl Into<String>) -> R<T> {
     Err(SbError::novo(m))
 }
 
-pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
+pub(crate) fn sb_git(repo: &Path, args: &[&str]) -> R<String> {
     let out = kf_git::command_in(repo)
         .args(args)
         .output()
@@ -63,7 +63,7 @@ fn git_raw(repo: &Path, args: &[&str]) -> (i32, String, String) {
 }
 
 fn common_dir(repo: &Path) -> R<PathBuf> {
-    Ok(PathBuf::from(git(
+    Ok(PathBuf::from(sb_git(
         repo,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     )?))
@@ -199,7 +199,7 @@ fn claims_of(repo: &Path, agent: &str) -> R<Vec<String>> {
 }
 
 fn worktrees(repo: &Path) -> R<Vec<(PathBuf, Option<String>)>> {
-    let out = git(repo, &["worktree", "list", "--porcelain"])?;
+    let out = sb_git(repo, &["worktree", "list", "--porcelain"])?;
     let mut items: Vec<(PathBuf, Option<String>)> = Vec::new();
     for line in out.lines() {
         if let Some(rest) = line.strip_prefix("worktree ") {
@@ -244,7 +244,7 @@ fn new_worktree(repo: &Path, name: &str, sp: Option<&str>) -> R<String> {
     let add = (|| -> R<()> {
         std::fs::create_dir_all(wt.parent().unwrap_or(&wt))
             .map_err(|e| SbError::novo(e.to_string()))?;
-        git(
+        sb_git(
             &root,
             &[
                 "worktree",
@@ -349,26 +349,26 @@ fn merge_lock(repo: &Path, timeout: u64) -> R<MergeLock> {
 }
 
 fn rebase_robusto(wt: &Path, base: &str) -> R<&'static str> {
-    let orig = git(wt, &["rev-parse", "HEAD"])?;
+    let orig = sb_git(wt, &["rev-parse", "HEAD"])?;
     if git_raw(wt, &["rebase", base]).0 == 0 {
         return Ok("rebase");
     }
     let _ = git_raw(wt, &["rebase", "--abort"]);
-    let mb = git(wt, &["merge-base", &orig, base])?;
-    let msg = git(wt, &["log", "-1", "--format=%B", &orig])?;
-    let _ = git(wt, &["reset", "--soft", &mb]);
+    let mb = sb_git(wt, &["merge-base", &orig, base])?;
+    let msg = sb_git(wt, &["log", "-1", "--format=%B", &orig])?;
+    let _ = sb_git(wt, &["reset", "--soft", &mb]);
     if git_raw(wt, &["diff", "--cached", "--quiet"]).0 == 0 {
-        let _ = git(wt, &["reset", "--hard", &orig]);
+        let _ = sb_git(wt, &["reset", "--hard", &orig]);
         let _ = git_raw(wt, &["rebase", base]);
         return Ok("rebase");
     }
-    let _ = git(wt, &["commit", "-q", "-m", &msg]);
+    let _ = sb_git(wt, &["commit", "-q", "-m", &msg]);
     if git_raw(wt, &["rebase", base]).0 == 0 {
         return Ok("squash");
     }
-    let files = git(wt, &["diff", "--name-only", "--diff-filter=U"])?;
+    let files = sb_git(wt, &["diff", "--name-only", "--diff-filter=U"])?;
     let _ = git_raw(wt, &["rebase", "--abort"]);
-    let _ = git(wt, &["reset", "--hard", &orig]);
+    let _ = sb_git(wt, &["reset", "--hard", &orig]);
     let lista = if files.trim().is_empty() {
         "(desconhecidos)".to_string()
     } else {
@@ -432,13 +432,13 @@ fn merge_agent(repo: &Path, name: &str, check: Option<&GateCheck>) -> R<String> 
     check_name(name)?;
     let root = main_root(repo)?;
     let wt = wt_of(repo, name)?;
-    if !git(&wt, &["status", "--porcelain"])?.is_empty() {
+    if !sb_git(&wt, &["status", "--porcelain"])?.is_empty() {
         return erro(format!(
             "worktree sujo: {}; fazer commit ou limpar antes do merge",
             wt.display()
         ));
     }
-    if git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])? != "master" {
+    if sb_git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])? != "master" {
         return erro("o root não está em master; git checkout master primeiro");
     }
     let _lock = merge_lock(&root, 120)?;
@@ -447,7 +447,7 @@ fn merge_agent(repo: &Path, name: &str, check: Option<&GateCheck>) -> R<String> 
     if let Some(cb) = check {
         cb(&wt)?;
     }
-    git(&root, &["merge", "--ff-only", &format!("agent/{name}")])?;
+    sb_git(&root, &["merge", "--ff-only", &format!("agent/{name}")])?;
     Ok(format!("agent/{name} integrado em master (fast-forward)"))
 }
 
@@ -460,7 +460,7 @@ fn integrado(root: &Path, branch: &str, base: &str) -> bool {
         return false;
     }
     let merged = out.lines().next().unwrap_or("").trim().to_string();
-    let base_tree = git(root, &["rev-parse", &format!("{base}^{{tree}}")]).unwrap_or_default();
+    let base_tree = sb_git(root, &["rev-parse", &format!("{base}^{{tree}}")]).unwrap_or_default();
     !merged.is_empty() && merged == base_tree
 }
 
@@ -474,7 +474,7 @@ fn done(repo: &Path, name: &str) -> R<String> {
         ));
     }
     remove_worktree(&root, &wt)?;
-    git(&root, &["branch", "-D", &format!("agent/{name}")])?;
+    sb_git(&root, &["branch", "-D", &format!("agent/{name}")])?;
     let freed = claims_of(&root, name)?;
     for slug in &freed {
         release(&root, slug, name)?;
@@ -488,7 +488,10 @@ fn done(repo: &Path, name: &str) -> R<String> {
 }
 
 fn toplevel(cwd: &Path) -> R<PathBuf> {
-    Ok(PathBuf::from(git(cwd, &["rev-parse", "--show-toplevel"])?))
+    Ok(PathBuf::from(sb_git(
+        cwd,
+        &["rev-parse", "--show-toplevel"],
+    )?))
 }
 
 pub(crate) fn name_of(slug: &str) -> R<String> {
@@ -535,7 +538,7 @@ pub(crate) fn find(root: &Path, name: &str) -> R<Option<PathBuf>> {
 }
 
 pub fn worktree_for_slug(root: &Path, slug: &str) -> R<Option<PathBuf>> {
-    if git(root, &["rev-parse", "--git-dir"]).is_err() {
+    if sb_git(root, &["rev-parse", "--git-dir"]).is_err() {
         return Ok(None);
     }
     let name = resolve_name(root, slug)?;
@@ -552,7 +555,7 @@ pub fn worktree_in_folder(root: &Path, slug: &str) -> Option<(PathBuf, Option<St
         .flatten()
     {
         let owner =
-            git(root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
+            sb_git(root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
         if owner.is_empty() || owner == slug || owner == stem {
             names.push(name);
         }
@@ -565,7 +568,7 @@ pub fn worktree_in_folder(root: &Path, slug: &str) -> Option<(PathBuf, Option<St
             })
     })?;
     let branch = names.into_iter().map(|n| format!("agent/{n}")).find(|b| {
-        git(
+        sb_git(
             root,
             &["rev-parse", "--verify", "-q", &format!("refs/heads/{b}")],
         )
@@ -575,7 +578,7 @@ pub fn worktree_in_folder(root: &Path, slug: &str) -> Option<(PathBuf, Option<St
 }
 
 pub fn main_worktree(root: &Path) -> Option<PathBuf> {
-    let out = git(root, &["worktree", "list", "--porcelain"]).ok()?;
+    let out = sb_git(root, &["worktree", "list", "--porcelain"]).ok()?;
     out.lines()
         .find_map(|l| l.strip_prefix("worktree "))
         .map(PathBuf::from)
@@ -583,14 +586,14 @@ pub fn main_worktree(root: &Path) -> Option<PathBuf> {
 
 fn registar_slug(root: &Path, name: &str, slug: &str) -> R<()> {
     let key = format!("sbwt.{name}.slug");
-    let dono = git(root, &["config", "--get", &key]).unwrap_or_default();
+    let dono = sb_git(root, &["config", "--get", &key]).unwrap_or_default();
     if !dono.is_empty() && dono != slug {
         return erro(format!(
             "colisão de nome '{name}': já pertence a '{dono}' (slug '{slug}' cortado a {MAX_NAME})"
         ));
     }
     if dono.is_empty() {
-        git(root, &["config", &key, slug])?;
+        sb_git(root, &["config", &key, slug])?;
     }
     Ok(())
 }
@@ -619,7 +622,7 @@ fn existing_name(root: &Path, id: &str) -> R<Option<String>> {
     if !name_valido(id) || find(root, id)?.is_none() {
         return Ok(None);
     }
-    let owner = git(root, &["config", "--get", &format!("sbwt.{id}.slug")]).unwrap_or_default();
+    let owner = sb_git(root, &["config", "--get", &format!("sbwt.{id}.slug")]).unwrap_or_default();
     if owner.is_empty() || owner == id || owner_maps_to(&owner, id) {
         return Ok(Some(id.to_string()));
     }
@@ -634,7 +637,8 @@ pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
     }
     let base = name_of(slug)?;
     let mut candidates: Vec<String> = Vec::new();
-    let mapped = git(root, &["config", "--get-regexp", "^sbwt\\..*\\.slug$"]).unwrap_or_default();
+    let mapped =
+        sb_git(root, &["config", "--get-regexp", "^sbwt\\..*\\.slug$"]).unwrap_or_default();
     for line in mapped.lines() {
         let Some((key, value)) = line.split_once(' ') else {
             continue;
@@ -663,7 +667,7 @@ pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
             continue;
         }
         let owner =
-            git(root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
+            sb_git(root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
         if !owner.is_empty() && owner != slug && owner != slug_in_date(slug) {
             continue;
         }
@@ -680,7 +684,8 @@ pub(crate) fn resolve_name(root: &Path, slug: &str) -> R<String> {
     if let Some((n, _)) = existing.into_iter().next() {
         return Ok(n);
     }
-    let owner = git(root, &["config", "--get", &format!("sbwt.{base}.slug")]).unwrap_or_default();
+    let owner =
+        sb_git(root, &["config", "--get", &format!("sbwt.{base}.slug")]).unwrap_or_default();
     if !owner.is_empty() && owner != slug {
         return Ok(hashed_name(&base, slug));
     }
@@ -703,7 +708,7 @@ pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
     let name = resolve_name(&root, slug)?;
     if let Some(found) = find(&root, &name)? {
         let key = format!("sbwt.{name}.slug");
-        if git(&root, &["config", "--get", &key])
+        if sb_git(&root, &["config", "--get", &key])
             .unwrap_or_default()
             .is_empty()
         {
@@ -717,13 +722,13 @@ pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
         return find(&root, &name)?
             .ok_or_else(|| SbError::novo("worktree não encontrada após new"));
     }
-    if git(&root, &["rev-list", "-n1", "--all"])?.is_empty() {
+    if sb_git(&root, &["rev-list", "-n1", "--all"])?.is_empty() {
         return erro(format!(
             "{} ainda não tem commits: faz o primeiro commit no checkout principal e repete",
             root.display()
         ));
     }
-    let base = git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let base = sb_git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let wt = worktrees_home(&root).join(format!(
         "{}-{}",
         root.file_name().unwrap_or_default().to_string_lossy(),
@@ -734,7 +739,7 @@ pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
     }
     std::fs::create_dir_all(wt.parent().unwrap_or(&wt))
         .map_err(|e| SbError::novo(e.to_string()))?;
-    git(
+    sb_git(
         &root,
         &[
             "worktree",
@@ -745,7 +750,7 @@ pub(crate) fn ensure(repo: &Path, slug: &str) -> R<PathBuf> {
             &base,
         ],
     )?;
-    git(&root, &["config", &format!("sbwt.{name}.base"), &base])?;
+    sb_git(&root, &["config", &format!("sbwt.{name}.base"), &base])?;
     registar_slug(&root, &name, slug)?;
     Ok(wt)
 }
@@ -994,8 +999,8 @@ fn merge(repo: &Path, slug: &str, force: bool) -> R<String> {
 }
 
 fn so_sp_novos_em_todo(root: &Path, wt: &Path) -> bool {
-    let base = git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
-    let out = git(
+    let base = sb_git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    let out = sb_git(
         wt,
         &[
             "-c",
@@ -1025,8 +1030,8 @@ fn so_sp_novos_em_todo(root: &Path, wt: &Path) -> bool {
 }
 
 fn so_knowledge(root: &Path, wt: &Path) -> bool {
-    let base = git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
-    let out = git(
+    let base = sb_git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    let out = sb_git(
         wt,
         &[
             "-c",
@@ -1088,14 +1093,14 @@ fn _merge(root: &Path, wt: &Path, name: &str, slug: &str, force: bool) -> R<Stri
         };
         return merge_agent(root, name, check.as_deref());
     }
-    let base = git(root, &["config", "--get", &format!("sbwt.{name}.base")])?;
-    if !git(wt, &["status", "--porcelain"])?.is_empty() {
+    let base = sb_git(root, &["config", "--get", &format!("sbwt.{name}.base")])?;
+    if !sb_git(wt, &["status", "--porcelain"])?.is_empty() {
         return erro(format!(
             "worktree sujo: {}; fazer commit antes do merge",
             wt.display()
         ));
     }
-    if git(root, &["rev-parse", "--abbrev-ref", "HEAD"])? != base {
+    if sb_git(root, &["rev-parse", "--abbrev-ref", "HEAD"])? != base {
         return erro(format!("o checkout principal não está em {base}"));
     }
     let _lock = merge_lock(root, 120)?;
@@ -1103,7 +1108,7 @@ fn _merge(root: &Path, wt: &Path, name: &str, slug: &str, force: bool) -> R<Stri
     if let Some(check) = gates_check_opt(wt, slug) {
         check(wt)?;
     }
-    git(root, &["merge", "--ff-only", &format!("agent/{name}")])?;
+    sb_git(root, &["merge", "--ff-only", &format!("agent/{name}")])?;
     Ok(format!("agent/{name} integrado em {base} (fast-forward)"))
 }
 
@@ -1123,14 +1128,14 @@ fn clean_name(root: &Path, name: &str) -> R<String> {
     let Some(wt) = find(&main_root(&root)?, &name)? else {
         return Ok(format!("worktree '{name}' já não existe; nada a limpar"));
     };
-    if !git(&wt, &["status", "--porcelain"])?.is_empty() {
+    if !sb_git(&wt, &["status", "--porcelain"])?.is_empty() {
         return erro(format!("worktree sujo: {}; nada removido", wt.display()));
     }
     if is_vault(&root) {
         return done(&root, &name);
     }
     let base_cfg =
-        git(&root, &["config", "--get", &format!("sbwt.{name}.base")]).unwrap_or_default();
+        sb_git(&root, &["config", "--get", &format!("sbwt.{name}.base")]).unwrap_or_default();
     let base = base_valida(&root, &base_cfg)?;
     if !integrado(&root, &format!("agent/{name}"), &base) {
         return erro(format!(
@@ -1138,7 +1143,7 @@ fn clean_name(root: &Path, name: &str) -> R<String> {
         ));
     }
     remove_worktree(&root, &wt)?;
-    git(&root, &["branch", "-D", &format!("agent/{name}")])?;
+    sb_git(&root, &["branch", "-D", &format!("agent/{name}")])?;
     let _ = git_raw(&root, &["config", "--unset", &format!("sbwt.{name}.base")]);
     Ok(format!("worktree '{name}' removida"))
 }
@@ -1177,20 +1182,20 @@ fn report_row(
 ) -> R<(String, String, String, bool, i32, String)> {
     let name = branch.strip_prefix("agent/").unwrap_or(branch);
     let base_cfg =
-        git(root, &["config", "--get", &format!("sbwt.{name}.base")]).unwrap_or_default();
+        sb_git(root, &["config", "--get", &format!("sbwt.{name}.base")]).unwrap_or_default();
     let base_raw = if base_cfg.is_empty() {
-        git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default()
+        sb_git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default()
     } else {
         base_cfg
     };
-    let dirty = !git(path, &["status", "--porcelain"])
+    let dirty = !sb_git(path, &["status", "--porcelain"])
         .unwrap_or_default()
         .is_empty();
     let base = base_valida(root, &base_raw)?;
     let ahead = if integrado(root, branch, &base) {
         0
     } else {
-        git(root, &["rev-list", "--count", &format!("{base}..{branch}")])
+        sb_git(root, &["rev-list", "--count", &format!("{base}..{branch}")])
             .unwrap_or_else(|_| "0".to_string())
             .parse::<i32>()
             .unwrap_or(0)
@@ -1263,7 +1268,7 @@ fn list_worktrees(repo: &Path) -> R<Vec<String>> {
         }
         let name = branch.strip_prefix("agent/").unwrap_or(branch.as_str());
         let slug =
-            git(&root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
+            sb_git(&root, &["config", "--get", &format!("sbwt.{name}.slug")]).unwrap_or_default();
         let slug = if slug.trim().is_empty() {
             name.to_string()
         } else {
@@ -1827,32 +1832,21 @@ mod commit_note_tests {
         assert!(!is_foreign_commit_note("commit_check.rs", "slug"));
     }
 
-    fn git(dir: &std::path::Path, args: &[&str]) {
-        let ok = kf_test::git_command_in(dir)
-            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-            .args(args)
-            .output()
-            .unwrap()
-            .status
-            .success();
-        assert!(ok, "git {args:?}");
-    }
-
     #[test]
     fn deleting_a_foreign_commit_note_is_allowed_but_editing_is_not() {
         let tmp = tempfile::tempdir().unwrap();
         let d = tmp.path();
-        git(d, &["init", "-q", "-b", "master"]);
+        kf_test::git(d, &["init", "-q", "-b", "master"]);
         std::fs::write(d.join("COMMIT_old.md"), "a").unwrap();
         std::fs::write(d.join("COMMIT_keep.md"), "a").unwrap();
-        git(d, &["add", "."]);
-        git(d, &["commit", "-q", "-m", "base"]);
-        git(d, &["checkout", "-q", "-b", "agent/x"]);
-        git(d, &["rm", "-q", "COMMIT_old.md"]);
-        git(d, &["commit", "-q", "-m", "del"]);
+        kf_test::git(d, &["add", "."]);
+        kf_test::git(d, &["commit", "-q", "-m", "base"]);
+        kf_test::git(d, &["checkout", "-q", "-b", "agent/x"]);
+        kf_test::git(d, &["rm", "-q", "COMMIT_old.md"]);
+        kf_test::git(d, &["commit", "-q", "-m", "del"]);
         assert!(super::check_shared(d, "x").is_ok());
         std::fs::write(d.join("COMMIT_keep.md"), "b").unwrap();
-        git(d, &["commit", "-q", "-am", "edit"]);
+        kf_test::git(d, &["commit", "-q", "-am", "edit"]);
         assert!(super::check_shared(d, "x").is_err());
     }
 }
@@ -1993,11 +1987,6 @@ mod needs_tests {
     use super::*;
     use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
 
-    fn git(dir: &Path, args: &[&str]) {
-        let status = kf_test::git_command_in(dir).args(args).status().unwrap();
-        assert!(status.success());
-    }
-
     #[cfg(unix)]
     #[test]
     fn ignores_a_symlinked_file_already_in_the_worktree() {
@@ -2012,9 +2001,9 @@ mod needs_tests {
             root.join("pi/extensions/kf-context.ts"),
         )
         .unwrap();
-        git(&root, &["init", "-q", "-b", "master"]);
-        git(&root, &["add", "."]);
-        git(
+        kf_test::git(&root, &["init", "-q", "-b", "master"]);
+        kf_test::git(&root, &["add", "."]);
+        kf_test::git(
             &root,
             &[
                 "-c",
@@ -2027,7 +2016,7 @@ mod needs_tests {
                 "base",
             ],
         );
-        git(
+        kf_test::git(
             &root,
             &[
                 "worktree",
@@ -2062,14 +2051,14 @@ mod full_slug_tests {
         let tmp = tempfile::tempdir().unwrap();
         let repo = tmp.path().join("repo");
         std::fs::create_dir_all(&repo).unwrap();
-        git(&repo, &["init", "-q", "-b", "main"]).unwrap();
-        git(&repo, &["config", "user.name", "t"]).unwrap();
-        git(&repo, &["config", "user.email", "t"]).unwrap();
-        git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]).unwrap();
+        sb_git(&repo, &["init", "-q", "-b", "main"]).unwrap();
+        sb_git(&repo, &["config", "user.name", "t"]).unwrap();
+        sb_git(&repo, &["config", "user.email", "t"]).unwrap();
+        sb_git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]).unwrap();
         let slug = "kaizen-flow-close-requires-verify-2026-12-28";
         let wt = tmp.path().join("wt");
         let branch = format!("agent/{slug}");
-        git(
+        sb_git(
             &repo,
             &["worktree", "add", "-q", wt.to_str().unwrap(), "-b", &branch],
         )
@@ -2087,13 +2076,13 @@ mod full_slug_tests {
         let tmp = tempfile::tempdir().unwrap();
         let repo = tmp.path().join("repo");
         std::fs::create_dir_all(&repo).unwrap();
-        git(&repo, &["init", "-q", "-b", "main"]).unwrap();
-        git(&repo, &["config", "user.name", "t"]).unwrap();
-        git(&repo, &["config", "user.email", "t"]).unwrap();
-        git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]).unwrap();
+        sb_git(&repo, &["init", "-q", "-b", "main"]).unwrap();
+        sb_git(&repo, &["config", "user.name", "t"]).unwrap();
+        sb_git(&repo, &["config", "user.email", "t"]).unwrap();
+        sb_git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]).unwrap();
         let wt = tmp.path().join("wt");
         let branch = "agent/fitness-combat-platform-gym-alerts";
-        git(
+        sb_git(
             &repo,
             &["worktree", "add", "-q", wt.to_str().unwrap(), "-b", branch],
         )

@@ -20,19 +20,6 @@ fn write_all(root: &Path, files: &Value) {
     }
 }
 
-fn git(root: &Path, args: &[&str]) {
-    let st = kf_test::git_command()
-        .current_dir(root)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(st.status.success());
-}
-
 fn run_case(name: &str) {
     let spec: Value =
         serde_json::from_str(&std::fs::read_to_string(dir().join(format!("{name}.json"))).unwrap())
@@ -40,10 +27,10 @@ fn run_case(name: &str) {
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path().join("r");
     std::fs::create_dir_all(&repo).unwrap();
-    git(&repo, &["init", "-q", "-b", "main"]);
+    kf_test::git(&repo, &["init", "-q", "-b", "main"]);
     write_all(&repo, &spec["commit"]);
-    git(&repo, &["add", "-A"]);
-    git(&repo, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&repo, &["add", "-A"]);
+    kf_test::git(&repo, &["commit", "-q", "-m", "init"]);
     write_all(&repo, &spec["modified"]);
     write_all(&repo, &spec["untracked"]);
     let repo_s = repo.to_string_lossy().to_string();

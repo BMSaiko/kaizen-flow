@@ -399,7 +399,7 @@ fn force(a: &str) -> bool {
             && a[1..].contains('f'))
 }
 
-fn git(s: &[String]) -> Option<Block> {
+fn parse_git(s: &[String]) -> Option<Block> {
     let sub = (1..s.len())
         .find(|&i| !s[i].starts_with('-') && s[i - 1] != "-C" && s[i - 1] != "-c")
         .map(|i| s[i].as_str())
@@ -497,7 +497,7 @@ fn segmento(
         );
     }
     match nome {
-        "git" => git(s),
+        "git" => parse_git(s),
         "gh" => {
             let expand = |t: &str| push_guard::expand_vars(t, vars);
             gh(s, ci::merge_target(s, dir, &expand), ci)

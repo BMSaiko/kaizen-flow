@@ -221,15 +221,8 @@ pub fn generate(
     format!("{}\n", parts.join("\n\n"))
 }
 
-pub fn git_out(cwd: &Path, args: &[&str]) -> Option<String> {
-    let out = kf_git::command_in(cwd).args(args).output().ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
 pub fn git_line(cwd: &Path, args: &[&str]) -> String {
-    git_out(cwd, args)
+    kf_git::stdout_in(cwd, args)
         .map(|s| strip(&s).to_string())
         .unwrap_or_default()
 }
@@ -240,13 +233,13 @@ fn git_stat(base: &str, cwd: &Path, from_merge_base: bool) -> Vec<String> {
     } else {
         base.to_string()
     };
-    git_out(cwd, &["diff", "--stat", &reference])
+    kf_git::stdout_in(cwd, &["diff", "--stat", &reference])
         .map(|s| splitlines(&s).into_iter().map(String::from).collect())
         .unwrap_or_default()
 }
 
 fn behind_count(base: &str, cwd: &Path) -> u64 {
-    git_out(cwd, &["rev-list", "--count", &format!("HEAD..{base}")])
+    kf_git::stdout_in(cwd, &["rev-list", "--count", &format!("HEAD..{base}")])
         .and_then(|s| strip(&s).parse().ok())
         .unwrap_or(0)
 }
@@ -281,7 +274,7 @@ fn base_of(repo: &Path, requested: Option<&str>) -> String {
     }
     ["main", "master"]
         .into_iter()
-        .find(|b| git_out(repo, &["rev-parse", "--verify", "-q", b]).is_some())
+        .find(|b| kf_git::stdout_in(repo, &["rev-parse", "--verify", "-q", b]).is_some())
         .unwrap_or("master")
         .to_string()
 }

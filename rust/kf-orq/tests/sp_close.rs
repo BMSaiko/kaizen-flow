@@ -19,15 +19,6 @@ fn tmp(name: &str) -> PathBuf {
     dir
 }
 
-fn git(dir: &Path, args: &[&str]) {
-    let ok = kf_test::git_command_in(dir)
-        .args(args)
-        .status()
-        .unwrap()
-        .success();
-    assert!(ok, "git {args:?}");
-}
-
 fn make_sp(
     dir: &Path,
     folder: &str,
@@ -196,12 +187,12 @@ fn done_sp_without_orphan_state_is_noop() {
 fn close_done_sp_from_worktree_cleans_orphan_in_main_checkout() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("doneclean-wt");
-    git(&d, &["init", "-q", "-b", "master"]);
-    git(&d, &["config", "user.email", "t@t"]);
-    git(&d, &["config", "user.name", "t"]);
-    git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
+    kf_test::git(&d, &["init", "-q", "-b", "master"]);
+    kf_test::git(&d, &["config", "user.email", "t@t"]);
+    kf_test::git(&d, &["config", "user.name", "t"]);
+    kf_test::git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
     let wt = d.join("linked");
-    git(
+    kf_test::git(
         &d,
         &[
             "worktree",
@@ -239,13 +230,13 @@ fn close_done_sp_from_worktree_cleans_orphan_in_main_checkout() {
 fn close_done_sp_cleans_orphan_in_slug_worktree() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("doneclean-wt-slug");
-    git(&d, &["init", "-q", "-b", "master"]);
-    git(&d, &["config", "user.email", "t@t"]);
-    git(&d, &["config", "user.name", "t"]);
-    git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
+    kf_test::git(&d, &["init", "-q", "-b", "master"]);
+    kf_test::git(&d, &["config", "user.email", "t@t"]);
+    kf_test::git(&d, &["config", "user.name", "t"]);
+    kf_test::git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
     make_sp(&d, "Done", "a", "true", "", PROOF);
     let wt = d.join("linked");
-    git(
+    kf_test::git(
         &d,
         &[
             "worktree",
@@ -256,7 +247,7 @@ fn close_done_sp_cleans_orphan_in_slug_worktree() {
             wt.to_str().unwrap(),
         ],
     );
-    git(&d, &["config", "sbwt.a.slug", "a"]);
+    kf_test::git(&d, &["config", "sbwt.a.slug", "a"]);
     let orphan = wt.join(".kaizen/estado");
     std::fs::create_dir_all(&orphan).unwrap();
     std::fs::write(orphan.join("a.json"), "{}").unwrap();
@@ -333,13 +324,13 @@ fn waiver_preserves_crlf() {
 #[test]
 fn changed_paths_skips_staged_delete_commit_and_secrets() {
     let d = tmp("paths");
-    git(&d, &["init", "-q"]);
-    git(&d, &["config", "user.email", "t@t"]);
-    git(&d, &["config", "user.name", "t"]);
+    kf_test::git(&d, &["init", "-q"]);
+    kf_test::git(&d, &["config", "user.email", "t@t"]);
+    kf_test::git(&d, &["config", "user.name", "t"]);
     std::fs::write(d.join("gone.txt"), "x").unwrap();
-    git(&d, &["add", "gone.txt"]);
-    git(&d, &["commit", "-qm", "i"]);
-    git(&d, &["rm", "-q", "gone.txt"]);
+    kf_test::git(&d, &["add", "gone.txt"]);
+    kf_test::git(&d, &["commit", "-qm", "i"]);
+    kf_test::git(&d, &["rm", "-q", "gone.txt"]);
     std::fs::write(d.join("keep.txt"), "x").unwrap();
     std::fs::write(d.join("COMMIT_1.md"), "x").unwrap();
     std::fs::write(d.join(".env"), "x").unwrap();
@@ -349,13 +340,13 @@ fn changed_paths_skips_staged_delete_commit_and_secrets() {
 #[test]
 fn worktree_hint_only_in_linked_worktree() {
     let d = tmp("wt");
-    git(&d, &["init", "-q"]);
-    git(&d, &["config", "user.email", "t@t"]);
-    git(&d, &["config", "user.name", "t"]);
-    git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
+    kf_test::git(&d, &["init", "-q"]);
+    kf_test::git(&d, &["config", "user.email", "t@t"]);
+    kf_test::git(&d, &["config", "user.name", "t"]);
+    kf_test::git(&d, &["commit", "-q", "--allow-empty", "-m", "i"]);
     assert!(worktree_hint(&d, "s", None).is_none());
     let w = d.join("linked");
-    git(
+    kf_test::git(
         &d,
         &["worktree", "add", "-q", "-b", "b", w.to_str().unwrap()],
     );
@@ -517,10 +508,10 @@ fn sync_uses_kaizen_source_not_cwd_scripts() {
     let d = tmp("sync");
     let pkg = d.join("pkg");
     std::fs::create_dir_all(pkg.join("core/scripts")).unwrap();
-    git(&pkg, &["init", "-q"]);
+    kf_test::git(&pkg, &["init", "-q"]);
     let vault = d.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
-    git(&vault, &["init", "-q"]);
+    kf_test::git(&vault, &["init", "-q"]);
     assert!(!vault.join("scripts").exists());
     std::env::set_var("KAIZEN_SOURCE", &pkg);
     let msg = out_of_sync(&vault, true);
@@ -534,11 +525,11 @@ fn sync_blocks_on_dirty_clone() {
     let d = tmp("dirty");
     let pkg = d.join("pkg");
     std::fs::create_dir_all(pkg.join("core/scripts")).unwrap();
-    git(&pkg, &["init", "-q"]);
+    kf_test::git(&pkg, &["init", "-q"]);
     std::fs::write(pkg.join("dirty.txt"), "x").unwrap();
     let vault = d.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
-    git(&vault, &["init", "-q"]);
+    kf_test::git(&vault, &["init", "-q"]);
     std::env::set_var("KAIZEN_SOURCE", &pkg);
     let msg = out_of_sync(&vault, true);
     std::env::remove_var("KAIZEN_SOURCE");
@@ -549,9 +540,9 @@ fn kaizen_clone(d: &Path) -> PathBuf {
     let pkg = d.join("pkg");
     std::fs::create_dir_all(pkg.join("core/scripts")).unwrap();
     std::fs::write(pkg.join("core/scripts/tool.sh"), "echo ok\n").unwrap();
-    git(&pkg, &["init", "-q"]);
-    git(&pkg, &["add", "."]);
-    git(
+    kf_test::git(&pkg, &["init", "-q"]);
+    kf_test::git(&pkg, &["add", "."]);
+    kf_test::git(
         &pkg,
         &[
             "-c",
@@ -579,7 +570,7 @@ fn sync_does_not_take_the_clone_or_its_worktree_for_a_vault() {
     let d = tmp("sync-self");
     let pkg = kaizen_clone(&d);
     let wt = d.join("wt");
-    git(
+    kf_test::git(
         &pkg,
         &["worktree", "add", "-q", wt.to_str().unwrap(), "-b", "feat"],
     );
@@ -599,7 +590,7 @@ fn sync_still_blocks_a_vault_with_pending_links() {
     let pkg = kaizen_clone(&d);
     let vault = d.join("vault");
     std::fs::create_dir_all(&vault).unwrap();
-    git(&vault, &["init", "-q"]);
+    kf_test::git(&vault, &["init", "-q"]);
     let msg = sync_from(&pkg, &vault);
     assert!(msg.contains("por ligar"), "{msg}");
     assert!(msg.contains("tool.sh"), "{msg}");
@@ -665,14 +656,14 @@ fn gate_still_fails_when_manifest_is_missing_everywhere() {
 fn vault_only_sp_is_invisible_and_suggests_central_folder() {
     let _g = SOURCE_ENV.lock().unwrap_or_else(|e| e.into_inner());
     let d = tmp("wt-main");
-    git(&d, &["init", "-q", "-b", "master"]);
-    git(&d, &["config", "user.email", "t@t"]);
-    git(&d, &["config", "user.name", "t"]);
+    kf_test::git(&d, &["init", "-q", "-b", "master"]);
+    kf_test::git(&d, &["config", "user.email", "t@t"]);
+    kf_test::git(&d, &["config", "user.name", "t"]);
     std::fs::write(d.join("README.md"), "x").unwrap();
-    git(&d, &["add", "."]);
-    git(&d, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&d, &["add", "."]);
+    kf_test::git(&d, &["commit", "-q", "-m", "init"]);
     let wt = tmp("wt-linked").join("linked");
-    git(
+    kf_test::git(
         &d,
         &[
             "worktree",
@@ -944,7 +935,7 @@ fn close_stages_only_files_of_the_sp() {
         let d = tmp(name);
         let repo = d.join("repo");
         std::fs::create_dir_all(&repo).unwrap();
-        git(&repo, &["init", "-q"]);
+        kf_test::git(&repo, &["init", "-q"]);
         std::fs::write(repo.join("mine.md"), "x").unwrap();
         std::fs::write(repo.join("theme.css"), "x").unwrap();
         let body = if cited {
@@ -1032,11 +1023,11 @@ fn gate_repo(name: &str, gate: &str) -> (PathBuf, PathBuf) {
     let d = tmp(name);
     let repo = d.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
-    git(&repo, &["init", "-q"]);
-    git(&repo, &["config", "core.hooksPath", "/dev/null"]);
+    kf_test::git(&repo, &["init", "-q"]);
+    kf_test::git(&repo, &["config", "core.hooksPath", "/dev/null"]);
     std::fs::write(repo.join("a.txt"), "a").unwrap();
-    git(&repo, &["add", "."]);
-    git(
+    kf_test::git(&repo, &["add", "."]);
+    kf_test::git(
         &repo,
         &[
             "-c",
@@ -1078,8 +1069,8 @@ fn green_gate_is_reused_only_while_the_tree_is_identical() {
     std::fs::write(repo.join("a.txt"), "b").unwrap();
     close_again(&d);
     assert_eq!(count(), 3);
-    git(&repo, &["add", "."]);
-    git(
+    kf_test::git(&repo, &["add", "."]);
+    kf_test::git(
         &repo,
         &[
             "-c",
@@ -1155,7 +1146,7 @@ const TABLE: &str =
 
 fn behaviour_repo(name: &str, changed: &str, head: &str, gate: &str) -> PathBuf {
     let d = tmp(name);
-    git(&d, &["init", "-q", "-b", "main"]);
+    kf_test::git(&d, &["init", "-q", "-b", "main"]);
     std::fs::write(
         d.join(".gitignore"),
         "central/\nknowledge/\n.kaizen/\n.gitignore\n",

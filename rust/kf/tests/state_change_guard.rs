@@ -2,26 +2,14 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(dir)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {:?}", args);
-}
-
 fn vault(tag: &str, branch: &str) -> PathBuf {
     let root = kf_test::scratch(tag);
-    git(&root, &["init", "-q", "-b", "master"]);
+    kf_test::git(&root, &["init", "-q", "-b", "master"]);
     std::fs::write(root.join("a.txt"), "a").unwrap();
-    git(&root, &["add", "."]);
-    git(&root, &["commit", "-q", "-m", "base"]);
+    kf_test::git(&root, &["add", "."]);
+    kf_test::git(&root, &["commit", "-q", "-m", "base"]);
     if branch != "master" {
-        git(&root, &["checkout", "-q", "-b", branch]);
+        kf_test::git(&root, &["checkout", "-q", "-b", branch]);
     }
     root
 }

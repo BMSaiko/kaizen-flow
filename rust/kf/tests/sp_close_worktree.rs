@@ -1,17 +1,6 @@
 #![cfg(test)]
 use std::fs;
-use std::path::Path;
 use std::process::Command;
-
-fn git(dir: &Path, args: &[&str]) {
-    let ok = kf_test::git_command_in(dir)
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(args)
-        .status()
-        .unwrap()
-        .success();
-    assert!(ok);
-}
 
 #[test]
 fn sp_fechar_gates_run_in_the_sp_worktree() {
@@ -19,8 +8,8 @@ fn sp_fechar_gates_run_in_the_sp_worktree() {
     let base = tmp.path().canonicalize().unwrap();
     let repo = base.join("code/demo");
     fs::create_dir_all(&repo).unwrap();
-    git(&repo, &["init", "-q"]);
-    git(&repo, &["commit", "-q", "--allow-empty", "-m", "x"]);
+    kf_test::git(&repo, &["init", "-q"]);
+    kf_test::git(&repo, &["commit", "-q", "--allow-empty", "-m", "x"]);
     let sps = base.join("sps/demo/Doing");
     fs::create_dir_all(&sps).unwrap();
     let sp = sps.join("my-sp.md");
@@ -31,7 +20,7 @@ fn sp_fechar_gates_run_in_the_sp_worktree() {
     .unwrap();
     for (branch, expected) in [("agent/my-sp", "mine"), ("agent/other-sp", "demo")] {
         let linked = base.join("mine");
-        git(
+        kf_test::git(
             &repo,
             &[
                 "worktree",
@@ -62,7 +51,7 @@ fn sp_fechar_gates_run_in_the_sp_worktree() {
             text.lines().any(|l| l.trim() == expected),
             "{branch}: {text}"
         );
-        git(
+        kf_test::git(
             &repo,
             &["worktree", "remove", "--force", linked.to_str().unwrap()],
         );

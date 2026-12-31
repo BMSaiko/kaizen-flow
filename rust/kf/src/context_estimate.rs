@@ -53,18 +53,18 @@ fn latest_journal(root: &Path) -> Option<PathBuf> {
         .map(|(_, path)| path)
 }
 
-fn git(args: &[&str]) -> Option<Vec<u8>> {
+fn git_bytes(args: &[&str]) -> Option<Vec<u8>> {
     let out = kf_git::command().args(args).output().ok()?;
     out.status.success().then_some(out.stdout)
 }
 
 fn changed_files() -> Vec<PathBuf> {
-    let Some(top) = git(&["rev-parse", "--show-toplevel"]) else {
+    let Some(top) = git_bytes(&["rev-parse", "--show-toplevel"]) else {
         return Vec::new();
     };
     let top = PathBuf::from(String::from_utf8_lossy(&top).trim_end());
     let names = [
-        git(&[
+        git_bytes(&[
             "-C",
             &top.to_string_lossy(),
             "diff",
@@ -72,7 +72,7 @@ fn changed_files() -> Vec<PathBuf> {
             "-z",
             "HEAD",
         ]),
-        git(&[
+        git_bytes(&[
             "-C",
             &top.to_string_lossy(),
             "ls-files",

@@ -620,6 +620,7 @@ dependencies = [
  "glob",
  "kf-config",
  "kf-core",
+ "kf-git",
  "kf-sp",
  "kf-test",
  "regex",

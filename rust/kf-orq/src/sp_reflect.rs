@@ -81,7 +81,7 @@ pub fn append_line(text: &str, line: &str) -> String {
     lines.join(eol)
 }
 
-fn git(repo: &Path, args: &[&str]) -> Res<(bool, String)> {
+fn git_combined(repo: &Path, args: &[&str]) -> Res<(bool, String)> {
     let out = kf_git::command_in(repo)
         .args(args)
         .output()
@@ -96,7 +96,7 @@ fn git(repo: &Path, args: &[&str]) -> Res<(bool, String)> {
 
 fn patch_files(repo: &Path, patch: &Path) -> Res<Vec<String>> {
     let p = patch.to_string_lossy().to_string();
-    let (ok, out) = git(repo, &["apply", "--numstat", &p])?;
+    let (ok, out) = git_combined(repo, &["apply", "--numstat", &p])?;
     if !ok {
         return Err(format!("patch ilegível: {}", out.trim()));
     }
@@ -107,7 +107,7 @@ fn patch_files(repo: &Path, patch: &Path) -> Res<Vec<String>> {
 }
 
 pub fn apply_patch(repo: &Path, patch: &Path) -> Res<Vec<String>> {
-    let (ok, branch) = git(repo, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let (ok, branch) = git_combined(repo, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let branch = branch.trim();
     if !ok || branch == "master" || branch == "main" || branch == "HEAD" {
         return Err(format!(
@@ -119,11 +119,11 @@ pub fn apply_patch(repo: &Path, patch: &Path) -> Res<Vec<String>> {
         return Err("patch sem ficheiros".to_string());
     }
     let p = patch.to_string_lossy().to_string();
-    let (ok, out) = git(repo, &["apply", "--check", &p])?;
+    let (ok, out) = git_combined(repo, &["apply", "--check", &p])?;
     if !ok {
         return Err(format!("patch não aplica: {}", out.trim()));
     }
-    let (ok, out) = git(repo, &["apply", &p])?;
+    let (ok, out) = git_combined(repo, &["apply", &p])?;
     if !ok {
         return Err(format!("git apply falhou: {}", out.trim()));
     }
@@ -235,11 +235,11 @@ mod tests {
             vec!["config", "user.email", "t@t"],
             vec!["config", "user.name", "t"],
         ] {
-            git(&d, &a).unwrap();
+            git_combined(&d, &a).unwrap();
         }
         std::fs::write(d.join("a.txt"), "um\n").unwrap();
-        git(&d, &["add", "."]).unwrap();
-        git(&d, &["commit", "-qm", "i"]).unwrap();
+        git_combined(&d, &["add", "."]).unwrap();
+        git_combined(&d, &["commit", "-qm", "i"]).unwrap();
         d
     }
 
@@ -283,7 +283,7 @@ mod tests {
         std::fs::write(&p, "--- a/zz\n+++ b/zz\n@@ -1 +1 @@\n-x\n+y\n").unwrap();
         assert!(record(&sp, &d, "da", "c", Some(&p)).is_err());
         assert_eq!(std::fs::read_to_string(&sp).unwrap(), SP);
-        git(&d, &["checkout", "-qb", "master"]).unwrap();
+        git_combined(&d, &["checkout", "-qb", "master"]).unwrap();
         std::fs::write(&p, PATCH).unwrap();
         let e = record(&sp, &d, "da", "c", Some(&p)).unwrap_err();
         assert!(e.contains("worktree"));

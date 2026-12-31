@@ -11,17 +11,6 @@ fn write(root: &Path, rel: &str, body: &str) {
     std::fs::write(p, body).unwrap();
 }
 
-fn git(root: &Path, args: &[&str]) {
-    let ok = kf_test::git_command_in(root)
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(args)
-        .output()
-        .unwrap()
-        .status
-        .success();
-    assert!(ok, "git {args:?}");
-}
-
 fn opts(nivel: Nivel, doc: &str) -> Options {
     Options {
         nivel: Some(nivel),
@@ -42,9 +31,9 @@ fn simulated_pr_module_drift_fails_completo_and_warns_padrao() {
         "docs/feature-map.md",
         &format!("{MAP_HEAD}| Login | done | `src/login.rs` | - | - | - | - | a |\n"),
     );
-    git(r, &["init", "-q"]);
-    git(r, &["add", "-A"]);
-    git(r, &["commit", "-q", "-m", "base"]);
+    kf_test::git(r, &["init", "-q"]);
+    kf_test::git(r, &["add", "-A"]);
+    kf_test::git(r, &["commit", "-q", "-m", "base"]);
     write(r, "src/newmod.rs", "fn b() {}\n");
 
     let rep = check(r, &opts(Nivel::Completo, "feature-map")).unwrap();
@@ -94,9 +83,9 @@ fn new_dependency_without_adr_warns_only_at_completo() {
         "docs/adr/README.md",
         "# ADR\n\n## Template\nmodel\n\n## 0001 Stack\nx\n\n## Status\naccepted\n\n## Review trigger\ny\n",
     );
-    git(r, &["init", "-q"]);
-    git(r, &["add", "-A"]);
-    git(r, &["commit", "-q", "-m", "base"]);
+    kf_test::git(r, &["init", "-q"]);
+    kf_test::git(r, &["add", "-A"]);
+    kf_test::git(r, &["commit", "-q", "-m", "base"]);
     write(
         r,
         "Cargo.toml",
@@ -156,9 +145,9 @@ fn new_node_and_python_dependencies_are_detected() {
         "docs/adr/README.md",
         "# ADR\n\n## Template\nmodel\n\n## 0001 Stack\nx\n\n## Status\naccepted\n\n## Review trigger\ny\n",
     );
-    git(r, &["init", "-q"]);
-    git(r, &["add", "-A"]);
-    git(r, &["commit", "-q", "-m", "base"]);
+    kf_test::git(r, &["init", "-q"]);
+    kf_test::git(r, &["add", "-A"]);
+    kf_test::git(r, &["commit", "-q", "-m", "base"]);
     write(
         r,
         "package.json",

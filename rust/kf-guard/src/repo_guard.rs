@@ -240,7 +240,7 @@ fn home() -> String {
     std::env::var("HOME").unwrap_or_default()
 }
 
-fn git(dir: &str, args: &[&str]) -> Option<String> {
+fn git_without_locks(dir: &str, args: &[&str]) -> Option<String> {
     let out = kf_git::command_in(dir)
         .args(args)
         .env("GIT_OPTIONAL_LOCKS", "0")
@@ -362,7 +362,7 @@ fn leaves_branch(hit: &GitHit) -> bool {
         format!("refs/remotes/origin/{target}"),
     ]
     .iter()
-    .any(|r| git(&hit.dir, &["rev-parse", "--verify", "--quiet", r]).is_some())
+    .any(|r| git_without_locks(&hit.dir, &["rev-parse", "--verify", "--quiet", r]).is_some())
 }
 
 fn norm_sys(p: &str) -> String {
@@ -392,12 +392,12 @@ pub fn check_branch(command: &str, cwd: &str) -> Option<String> {
 fn check_hit(hit: &GitHit) -> Option<String> {
     let root_dir = project_root();
     let root = norm_sys(&root_dir);
-    let top = git(&hit.dir, &["rev-parse", "--show-toplevel"])?;
-    let common = git(
+    let top = git_without_locks(&hit.dir, &["rev-parse", "--show-toplevel"])?;
+    let common = git_without_locks(
         &hit.dir,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     );
-    let root_common = git(
+    let root_common = git_without_locks(
         &root_dir,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     );
@@ -412,11 +412,11 @@ fn check_hit(hit: &GitHit) -> Option<String> {
     if !(top_n == root || top_n == main_root || same_vault) {
         return None;
     }
-    let mut branch = git(&hit.dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let mut branch = git_without_locks(&hit.dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     if branch == "HEAD" {
         for d in ["rebase-merge", "rebase-apply"] {
             let path = format!("{d}/head-name");
-            let Some(f) = git(
+            let Some(f) = git_without_locks(
                 &hit.dir,
                 &["rev-parse", "--path-format=absolute", "--git-path", &path],
             ) else {
@@ -516,7 +516,7 @@ fn norm_lower(p: &str) -> String {
 }
 
 fn root_of(dir: &str) -> Option<String> {
-    let common = git(
+    let common = git_without_locks(
         dir,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     )?;
@@ -564,13 +564,13 @@ impl Ctx {
             d = up;
         }
         let ds = d.to_string_lossy().into_owned();
-        let top = git(&ds, &["rev-parse", "--show-toplevel"])?;
+        let top = git_without_locks(&ds, &["rev-parse", "--show-toplevel"])?;
         let main = root_of(&ds)?;
         if norm_lower(&top) != norm_lower(&main) {
             return None;
         }
         let mn = norm_lower(&main);
-        if git(&ds, &["rev-list", "-n1", "--all"]).is_some_and(|c| c.is_empty()) {
+        if git_without_locks(&ds, &["rev-list", "-n1", "--all"]).is_some_and(|c| c.is_empty()) {
             return None;
         }
         let managed = mn == norm_lower(&self.vault)
@@ -866,7 +866,7 @@ const QUOTE: [&str; 2] = ["-c", "core.quotepath=off"];
 fn gitq(dir: &str, extra: &[&str]) -> Option<String> {
     let mut a: Vec<&str> = QUOTE.to_vec();
     a.extend_from_slice(extra);
-    git(dir, &a)
+    git_without_locks(dir, &a)
 }
 
 pub fn check_worktree(input: &Value) -> Option<String> {
@@ -898,7 +898,8 @@ pub fn check_worktree(input: &Value) -> Option<String> {
             && ((tool == "Write" && !exists)
                 || ((tool == "Write" || tool == "Edit")
                     && exists
-                    && git(&hit.top, &["ls-files", "--", &rel]).as_deref() == Some("")));
+                    && git_without_locks(&hit.top, &["ls-files", "--", &rel]).as_deref()
+                        == Some("")));
         if !ctx.exc.hit(&rel) && !novo {
             let next = ensure_cmd(&hit.main, Some(&f));
             return Some(block_msg(&format!("\"{fp}\""), &hit.main, next, false));
@@ -953,7 +954,8 @@ pub fn check_worktree(input: &Value) -> Option<String> {
                 for out in outs.into_iter().flatten() {
                     for n in split_z(&out) {
                         if create_only(&n)
-                            && git(&c.dir, &["ls-files", "--error-unmatch", &n]).is_none()
+                            && git_without_locks(&c.dir, &["ls-files", "--error-unmatch", &n])
+                                .is_none()
                         {
                             continue;
                         }

@@ -4,15 +4,6 @@ use std::process::Command;
 
 const SLUG: &str = "kaizenflow-port-rust-handoff-2026-12-03";
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(dir).args(args).output().unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn sp(status: &str) -> String {
     format!("---\nstatus: {status}\ncreated: 2026-12-03T10:00:00Z\nupdated: 2026-12-03T10:00:00Z\nslug: {SLUG}\nproject: demo\n---\nx\n")
 }
@@ -30,7 +21,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     git_init(&main);
     let right = base.join("right");
     let dup = base.join("dup");
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",
@@ -41,7 +32,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
             right.to_str().unwrap(),
         ],
     );
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",
@@ -52,7 +43,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
             dup.to_str().unwrap(),
         ],
     );
-    git(
+    kf_test::git(
         &main,
         &[
             "config",
@@ -60,7 +51,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
             "kaizenflow-port-rust-handoff",
         ],
     );
-    git(
+    kf_test::git(
         &main,
         &["config", "sbwt.kaizenflow-port-rust-handoff-20.slug", SLUG],
     );
@@ -80,11 +71,11 @@ fn setup(name: &str) -> (PathBuf, PathBuf, PathBuf) {
 }
 
 fn git_init(main: &Path) {
-    git(main, &["init", "-q", "-b", "master"]);
-    git(main, &["config", "user.email", "t@t"]);
-    git(main, &["config", "user.name", "t"]);
-    git(main, &["add", "-A"]);
-    git(main, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    kf_test::git(main, &["init", "-q", "-b", "master"]);
+    kf_test::git(main, &["config", "user.email", "t@t"]);
+    kf_test::git(main, &["config", "user.name", "t"]);
+    kf_test::git(main, &["add", "-A"]);
+    kf_test::git(main, &["commit", "-q", "--allow-empty", "-m", "init"]);
 }
 
 fn kf(dir: &Path, args: &[&str]) -> (String, String, i32) {
@@ -141,7 +132,7 @@ fn clean_all_removes_worktree_whose_name_differs_from_its_dated_slug() {
     git_init(&main);
     let name = "infra-tokyo-horizon-theme-2026";
     let wt = base.join("wt");
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",
@@ -152,7 +143,7 @@ fn clean_all_removes_worktree_whose_name_differs_from_its_dated_slug() {
             wt.to_str().unwrap(),
         ],
     );
-    git(
+    kf_test::git(
         &main,
         &[
             "config",
@@ -178,7 +169,7 @@ fn named_setup(tag: &str, name: &str, slug: &str) -> (PathBuf, PathBuf) {
     std::fs::write(main.join("scripts/sb.py"), "").unwrap();
     git_init(&main);
     let wt = base.join("wt");
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",
@@ -189,7 +180,7 @@ fn named_setup(tag: &str, name: &str, slug: &str) -> (PathBuf, PathBuf) {
             wt.to_str().unwrap(),
         ],
     );
-    git(&main, &["config", &format!("sbwt.{name}.slug"), slug]);
+    kf_test::git(&main, &["config", &format!("sbwt.{name}.slug"), slug]);
     (main, wt)
 }
 
@@ -264,7 +255,7 @@ fn colliding_prefixes_resolve_to_their_own_worktrees() {
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-one-2026-12-14",
     );
     let wt_b = wt_a.parent().unwrap().join("wt-b");
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",
@@ -275,7 +266,7 @@ fn colliding_prefixes_resolve_to_their_own_worktrees() {
             wt_b.to_str().unwrap(),
         ],
     );
-    git(
+    kf_test::git(
         &main,
         &[
             "config",
@@ -312,7 +303,7 @@ fn ensure_on_a_repo_without_commits_says_what_to_do() {
     let base = kf_test::scratch(&format!("kf-sb-worktree-empty-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
-    git(&base, &["init", "-q", "-b", "main"]);
+    kf_test::git(&base, &["init", "-q", "-b", "main"]);
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
         .args(["sb-worktree", "ensure", "demo"])
         .current_dir(&base)

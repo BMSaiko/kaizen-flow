@@ -10,39 +10,23 @@ struct Fx {
     dir: tempfile::TempDir,
 }
 
-fn git(repo: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(repo)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 impl Fx {
     fn new(gate: &str) -> Fx {
         let dir = tempfile::tempdir().unwrap();
         let fx = Fx { dir };
         let repo = fx.repo();
         fs::create_dir_all(&repo).unwrap();
-        git(fx.dir.path(), &["init", "-q", "--bare", "origin.git"]);
-        git(&repo, &["init", "-q", "-b", "main"]);
+        kf_test::git(fx.dir.path(), &["init", "-q", "--bare", "origin.git"]);
+        kf_test::git(&repo, &["init", "-q", "-b", "main"]);
         fs::write(
             repo.join("kaizen.config.json"),
             format!("{{\"gate\":{{\"full\":[\"{gate}\"]}},\"desenvolvimento\":{{\"metodo\":\"worktree-pr\"}}}}"),
         )
         .unwrap();
-        git(&repo, &["add", "kaizen.config.json"]);
-        git(&repo, &["commit", "-q", "-m", "init"]);
-        git(&repo, &["remote", "add", "origin", "../origin.git"]);
-        git(&repo, &["push", "-q", "origin", "main"]);
+        kf_test::git(&repo, &["add", "kaizen.config.json"]);
+        kf_test::git(&repo, &["commit", "-q", "-m", "init"]);
+        kf_test::git(&repo, &["remote", "add", "origin", "../origin.git"]);
+        kf_test::git(&repo, &["push", "-q", "origin", "main"]);
         fx
     }
 
@@ -266,7 +250,7 @@ fn main_checkout_never_proves_the_gates_of_another_worktree() {
     let fx = Fx::new("true");
     fx.sp(SLUG);
     let wt = fx.dir.path().join("wt");
-    git(
+    kf_test::git(
         &fx.repo(),
         &[
             "worktree",
@@ -335,10 +319,10 @@ fn audit_is_recorded_only_when_it_read_files_and_found_nothing() {
     let (rc, out) = fx.kf(&["auditar", "checklist", "codigo"]);
     assert_eq!(rc, 0, "{out}");
     assert_eq!(fx.journal(SLUG), "");
-    git(&fx.repo(), &["checkout", "-q", "-b", "work"]);
+    kf_test::git(&fx.repo(), &["checkout", "-q", "-b", "work"]);
     fs::write(fx.repo().join("note.txt"), "plain\n").unwrap();
-    git(&fx.repo(), &["add", "note.txt"]);
-    git(&fx.repo(), &["commit", "-q", "-m", "note"]);
+    kf_test::git(&fx.repo(), &["add", "note.txt"]);
+    kf_test::git(&fx.repo(), &["commit", "-q", "-m", "note"]);
     let repo = format!("--repo={}", fx.repo().display());
     let (rc, out) = fx.kf_in(
         fx.dir.path(),
@@ -358,7 +342,7 @@ fn audit_with_findings_records_nothing() {
     let fx = Fx::new("true");
     fx.sp(SLUG);
     fs::write(fx.repo().join("id_rsa"), "x\n").unwrap();
-    git(&fx.repo(), &["add", "id_rsa"]);
+    kf_test::git(&fx.repo(), &["add", "id_rsa"]);
     let (rc, out) = fx.kf(&["auditar"]);
     assert_eq!(rc, 1, "{out}");
     assert_eq!(fx.journal(SLUG), "");
@@ -373,7 +357,7 @@ fn ci_of_another_repository_is_not_recorded() {
     assert_eq!(rc, 0, "{out}");
     assert!(out.contains("phase not recorded"), "{out}");
     assert_eq!(fx.journal(SLUG), "");
-    git(
+    kf_test::git(
         &fx.repo(),
         &["remote", "set-url", "origin", "github.com:Own/Proj.git"],
     );
@@ -447,10 +431,10 @@ fn audit_goes_to_the_requested_sp_only() {
 fn audit_that_skips_branch_commits_is_not_recorded() {
     let fx = Fx::new("true");
     fx.sp(SLUG);
-    git(&fx.repo(), &["checkout", "-q", "-b", "work"]);
+    kf_test::git(&fx.repo(), &["checkout", "-q", "-b", "work"]);
     fs::write(fx.repo().join("note.txt"), "plain\n").unwrap();
-    git(&fx.repo(), &["add", "note.txt"]);
-    git(&fx.repo(), &["commit", "-q", "-m", "note"]);
+    kf_test::git(&fx.repo(), &["add", "note.txt"]);
+    kf_test::git(&fx.repo(), &["commit", "-q", "-m", "note"]);
     fs::write(fx.repo().join("junk.txt"), "plain\n").unwrap();
     let (rc, out) = fx.kf(&["auditar"]);
     assert_eq!(rc, 0, "{out}");
@@ -552,8 +536,8 @@ fn red_gate_revokes_the_earlier_green_one() {
 }
 
 fn drop_config(fx: &Fx) {
-    git(&fx.repo(), &["rm", "-q", "kaizen.config.json"]);
-    git(&fx.repo(), &["commit", "-q", "-m", "drop config"]);
+    kf_test::git(&fx.repo(), &["rm", "-q", "kaizen.config.json"]);
+    kf_test::git(&fx.repo(), &["commit", "-q", "-m", "drop config"]);
 }
 
 fn fake_pr(fx: &Fx, state: &str, checks_rc: i32) {

@@ -3,29 +3,17 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(dir)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?}");
-}
-
 fn vault() -> (PathBuf, PathBuf) {
     let root = kf_test::scratch("leave-master");
     let main = root.join("main");
     std::fs::create_dir_all(&main).unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
     std::fs::write(main.join("a.txt"), "a").unwrap();
-    git(&main, &["add", "."]);
-    git(&main, &["commit", "-q", "-m", "base"]);
-    git(&main, &["branch", "feature"]);
+    kf_test::git(&main, &["add", "."]);
+    kf_test::git(&main, &["commit", "-q", "-m", "base"]);
+    kf_test::git(&main, &["branch", "feature"]);
     let tree = root.join("tree");
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",

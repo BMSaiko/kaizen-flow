@@ -405,7 +405,7 @@ pub fn git_command_in(dir: impl AsRef<std::ffi::OsStr>) -> Command {
     command
 }
 
-pub fn git(dir: impl AsRef<std::ffi::OsStr>, args: &[&str]) -> String {
+pub fn git(dir: &Path, args: &[&str]) -> String {
     let out = git_command_in(dir)
         .args(args)
         .output()

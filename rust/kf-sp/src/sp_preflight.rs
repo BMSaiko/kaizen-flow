@@ -92,7 +92,7 @@ pub(crate) fn which_in_path(name: &str) -> bool {
     std::env::split_paths(&paths).any(|dir| dir.join(name).is_file())
 }
 
-fn git(repo: &Path, args: &[&str]) -> Option<(i32, String)> {
+fn git_with_rc(repo: &Path, args: &[&str]) -> Option<(i32, String)> {
     let out = kf_git::command_in(repo).args(args).output().ok()?;
     Some((
         out.status.code().unwrap_or(-1),
@@ -101,7 +101,9 @@ fn git(repo: &Path, args: &[&str]) -> Option<(i32, String)> {
 }
 
 fn git_ok(repo: &Path, args: &[&str]) -> Option<String> {
-    git(repo, args).filter(|(rc, _)| *rc == 0).map(|(_, s)| s)
+    git_with_rc(repo, args)
+        .filter(|(rc, _)| *rc == 0)
+        .map(|(_, s)| s)
 }
 
 fn valid_slug(slug: &str) -> bool {
@@ -186,7 +188,7 @@ fn same(a: &str, b: &str) -> bool {
 }
 
 fn branch_exists(repo: &Path, branch: &str) -> bool {
-    git(
+    git_with_rc(
         repo,
         &[
             "rev-parse",

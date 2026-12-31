@@ -242,7 +242,7 @@ pub fn read_problems(body: &str, bases: &[PathBuf]) -> Vec<String> {
     out
 }
 
-pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
+pub fn git_trim_end(dir: &Path, args: &[&str]) -> Option<String> {
     let o = kf_git::command_in(dir).args(args).output().ok()?;
     o.status
         .success()
@@ -251,7 +251,7 @@ pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
 
 pub fn toplevel(path: &Path) -> Option<PathBuf> {
     let dir = if path.is_dir() { path } else { path.parent()? };
-    git(dir, &["rev-parse", "--show-toplevel"])
+    git_trim_end(dir, &["rev-parse", "--show-toplevel"])
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
 }
@@ -289,7 +289,7 @@ pub fn sp_worktree(sp_text: &str, slug: &str, cwd: &Path) -> Option<PathBuf> {
         .collect();
     repos.push(cwd.to_path_buf());
     repos.iter().find_map(|repo| {
-        git(repo, &["worktree", "list", "--porcelain"])?
+        git_trim_end(repo, &["worktree", "list", "--porcelain"])?
             .lines()
             .filter_map(|l| l.strip_prefix("worktree "))
             .map(PathBuf::from)
@@ -308,9 +308,9 @@ pub fn fingerprint(roots: &[PathBuf], extra: &str) -> Option<String> {
     extra.hash(&mut h);
     for root in roots {
         root.hash(&mut h);
-        git(root, &["rev-parse", "HEAD"]).hash(&mut h);
-        git(root, &["diff", "HEAD"]).hash(&mut h);
-        let untracked = git(
+        git_trim_end(root, &["rev-parse", "HEAD"]).hash(&mut h);
+        git_trim_end(root, &["diff", "HEAD"]).hash(&mut h);
+        let untracked = git_trim_end(
             root,
             &["ls-files", "-o", "--exclude-standard", "--", ".", OWN_FILES],
         )
@@ -644,7 +644,7 @@ mod tests {
     fn fingerprint_sees_edits_and_new_files() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path();
-        git(p, &["init", "-q"]).unwrap();
+        git_trim_end(p, &["init", "-q"]).unwrap();
         let r = vec![p.to_path_buf()];
         let a = fingerprint(&r, "");
         assert_eq!(a, fingerprint(&r, ""));

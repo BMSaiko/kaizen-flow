@@ -28,15 +28,6 @@ fn sp_md(slug: &str, status: &str) -> String {
     format!("---\nstatus: {status}\nslug: {slug}\nproject: demo\n---\n# {slug}\n")
 }
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(dir).args(args).output().unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn touch(path: &Path, when: SystemTime) {
     let file = std::fs::File::options().write(true).open(path).unwrap();
     file.set_modified(when).unwrap();
@@ -49,16 +40,16 @@ fn fixtures() -> Fixtures {
     std::env::set_var("KF_SP_ROOT", central.path());
     let main = vault.path().join("main");
     std::fs::create_dir_all(main.join("knowledge/projects/demo/sp/TODO")).unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
-    git(&main, &["config", "user.email", "t@t"]);
-    git(&main, &["config", "user.name", "t"]);
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["config", "user.email", "t@t"]);
+    kf_test::git(&main, &["config", "user.name", "t"]);
     std::fs::write(
         main.join("knowledge/projects/demo/sp/TODO/keep.md"),
         sp_md("keep", "TODO"),
     )
     .unwrap();
-    git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&main, &["add", "-A"]);
+    kf_test::git(&main, &["commit", "-q", "-m", "init"]);
     let base = main.join("knowledge/projects/demo");
     Fixtures {
         _env: env,
@@ -71,7 +62,7 @@ fn fixtures() -> Fixtures {
 
 fn add_worktree(f: &Fixtures, name: &str, branch: &str) -> PathBuf {
     let wt = f.vault.parent().unwrap().join(name);
-    git(
+    kf_test::git(
         &f.vault,
         &["worktree", "add", "-q", "-b", branch, wt.to_str().unwrap()],
     );

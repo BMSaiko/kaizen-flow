@@ -86,7 +86,7 @@ pub fn verificar(
     out
 }
 
-fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
+fn ship_git(repo: &Path, args: &[&str]) -> Result<String, String> {
     let o = kf_git::command_in(repo)
         .args(args)
         .output()
@@ -99,7 +99,7 @@ fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
 }
 
 fn testes(repo: &Path, r: &str) -> Result<Vec<String>, String> {
-    let nomes = git(repo, &["ls-tree", "-r", "--name-only", r])?;
+    let nomes = ship_git(repo, &["ls-tree", "-r", "--name-only", r])?;
     Ok(nomes
         .lines()
         .filter(|n| is_teste(n))
@@ -110,7 +110,7 @@ fn testes(repo: &Path, r: &str) -> Result<Vec<String>, String> {
 fn conteudos(repo: &Path, r: &str, paths: &[String]) -> Result<BTreeMap<String, String>, String> {
     let mut out = BTreeMap::new();
     for p in paths {
-        out.insert(p.clone(), git(repo, &["show", &format!("{r}:{p}")])?);
+        out.insert(p.clone(), ship_git(repo, &["show", &format!("{r}:{p}")])?);
     }
     Ok(out)
 }
@@ -173,7 +173,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return ("uso: <base>..<head>\n".into(), String::new(), 64);
     }
     let repo_path = Path::new(&repo);
-    let base_sha = match git(repo_path, &["merge-base", &base, &head]) {
+    let base_sha = match ship_git(repo_path, &["merge-base", &base, &head]) {
         Ok(v) => v.trim().to_string(),
         Err(e) => return git_err(e),
     };
@@ -188,7 +188,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             3,
         );
     }
-    let diff = match git(
+    let diff = match ship_git(
         repo_path,
         &["diff", "--name-only", &format!("{base_sha}..{head}")],
     ) {
@@ -213,7 +213,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Ok(v) => v,
         Err(e) => return git_err(e),
     };
-    let aposentados = match git(repo_path, &["show", &format!("{head}:{APOSENTADOS}")]) {
+    let aposentados = match ship_git(repo_path, &["show", &format!("{head}:{APOSENTADOS}")]) {
         Ok(t) => read_retired(&t),
         Err(_) => BTreeMap::new(),
     };

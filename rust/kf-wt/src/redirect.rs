@@ -9,7 +9,7 @@ fn redirected_from_env(value: Option<&OsStr>) -> bool {
     value.is_some_and(|v| !v.is_empty())
 }
 
-use crate::sb_worktree::{ensure, find, git, is_vault, main_root, resolve_name, sp_by_slug};
+use crate::sb_worktree::{ensure, find, is_vault, main_root, resolve_name, sb_git, sp_by_slug};
 
 fn canon(p: &Path) -> PathBuf {
     fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
@@ -46,10 +46,10 @@ fn carry_file(repo: &Path, wt: &Path, src: &Path) {
         return;
     };
     let rel_str = rel.to_string_lossy().replace('\\', "/");
-    let tracked = git(repo, &["ls-files", "--error-unmatch", &rel_str]).is_ok();
+    let tracked = sb_git(repo, &["ls-files", "--error-unmatch", &rel_str]).is_ok();
     let dst = wt.join(rel);
     if tracked {
-        let dirty = git(repo, &["status", "--porcelain", "--", &rel_str])
+        let dirty = sb_git(repo, &["status", "--porcelain", "--", &rel_str])
             .is_ok_and(|s| !s.trim().is_empty());
         if !dirty {
             return;

@@ -17,7 +17,7 @@ fn slug_ok(s: &str) -> bool {
     }
 }
 
-fn git(repo: &str, args: &[&str]) -> Res<Vec<u8>> {
+fn michi_git(repo: &str, args: &[&str]) -> Res<Vec<u8>> {
     let out = kf_git::command_in(repo)
         .args(["-c", "core.quotepath=off"])
         .args(args)
@@ -34,13 +34,15 @@ fn git(repo: &str, args: &[&str]) -> Res<Vec<u8>> {
 }
 
 fn head(repo: &str) -> Res<String> {
-    Ok(String::from_utf8_lossy(&git(repo, &["rev-parse", "HEAD"])?)
-        .trim()
-        .to_string())
+    Ok(
+        String::from_utf8_lossy(&michi_git(repo, &["rev-parse", "HEAD"])?)
+            .trim()
+            .to_string(),
+    )
 }
 
 fn dirty(repo: &str) -> Res<BTreeSet<String>> {
-    let raw = git(repo, &["status", "--porcelain=v1", "-z", "-uall"])?;
+    let raw = michi_git(repo, &["status", "--porcelain=v1", "-z", "-uall"])?;
     let text = String::from_utf8_lossy(&raw).into_owned();
     let parts: Vec<&str> = text.split('\0').collect();
     let mut paths = BTreeSet::new();
@@ -229,7 +231,7 @@ fn save(repo: &str, store: &str, slug: &str) -> Res<usize> {
     }
     fs::write(
         base.join(format!("checkpoint-{slug}-{n}.patch")),
-        git(repo, &["diff", "HEAD"])?,
+        michi_git(repo, &["diff", "HEAD"])?,
     )
     .map_err(|e| e.to_string())?;
     let m = manifest_json(n, slug, &head(repo)?, &files);
@@ -261,12 +263,12 @@ fn restore_one(
             return Ok(true);
         }
     }
-    let in_head = !String::from_utf8_lossy(&git(repo, &["ls-tree", "HEAD", "--", rel])?)
+    let in_head = !String::from_utf8_lossy(&michi_git(repo, &["ls-tree", "HEAD", "--", rel])?)
         .trim()
         .is_empty();
     if saved.is_none() && in_head {
         if apply {
-            git(
+            michi_git(
                 repo,
                 &[
                     "restore",

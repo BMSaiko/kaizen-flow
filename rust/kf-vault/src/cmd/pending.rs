@@ -4,7 +4,7 @@
 //! handoff único (rc 0 sempre); `--retomar` abre uma tab por pendente via `kf sp-handoff --spawn` e painéis.
 //! Nunca apaga, nunca faz merge, nunca lê .env.
 
-use crate::cmd::notes_hook::git;
+use crate::cmd::notes_hook::notes_git;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fs;
@@ -114,7 +114,7 @@ fn sp_root(root: &Path) -> PathBuf {
 }
 
 fn untracked_reports(root: &Path) -> R<Vec<String>> {
-    let out = git(
+    let out = notes_git(
         root,
         &[
             "ls-files",

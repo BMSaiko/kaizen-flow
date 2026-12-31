@@ -672,7 +672,7 @@ fn record_ci(pr: &str, repo: Option<&str>, state: &str) -> String {
         .or(repo)
         .map(repo_name);
     if let Some(name) = named.as_ref() {
-        let origin = kf_sp::sp_report::git_out(Path::new("."), &["remote", "get-url", "origin"])
+        let origin = kf_git::stdout_in(Path::new("."), &["remote", "get-url", "origin"])
             .map(|u| repo_name(&u));
         if origin.as_ref() != Some(name) {
             return kf_sp::phase_proof::not_recorded(

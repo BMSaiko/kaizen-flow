@@ -2,22 +2,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = kf_test::git_command_in(dir)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn kf(cwd: &Path, args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_kf"))
         .current_dir(cwd)
@@ -36,10 +20,10 @@ fn setup() -> (PathBuf, PathBuf, &'static str) {
     std::fs::create_dir_all(main.join("knowledge/projects/kaizen/p/sp/TODO")).unwrap();
     std::fs::create_dir_all(main.join("scripts")).unwrap();
     std::fs::write(main.join("scripts/sb.py"), "").unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
     std::fs::write(main.join("seed.txt"), "x").unwrap();
-    git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-qm", "seed"]);
+    kf_test::git(&main, &["add", "-A"]);
+    kf_test::git(&main, &["commit", "-qm", "seed"]);
     let rel = "knowledge/projects/kaizen/p/sp/TODO/u.md";
     std::fs::write(
         main.join(rel),

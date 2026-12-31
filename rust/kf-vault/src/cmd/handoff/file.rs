@@ -337,7 +337,7 @@ mod tests {
     fn guarded_write_marks_the_third_idle_session_even_with_new_slugs() {
         let root = dir("guarded");
         let d = root.join("handoffs");
-        kf_orq::handoff_policy::git(&root, &["init", "-q"]).unwrap();
+        kf_orq::handoff_policy::git_trim_end(&root, &["init", "-q"]).unwrap();
         let go = |sid: &str, slug: &str, body: &str| {
             let g = Guard {
                 cwd: &root,

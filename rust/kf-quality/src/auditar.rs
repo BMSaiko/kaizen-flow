@@ -405,7 +405,7 @@ fn is_fixture(p: &str) -> bool {
     format!("/{p}").contains("/fixtures/")
 }
 
-fn git(repo: &str, args: &[&str]) -> Result<String, String> {
+fn audit_git(repo: &str, args: &[&str]) -> Result<String, String> {
     let out = kf_git::command_in(repo)
         .args(args)
         .output()
@@ -441,7 +441,7 @@ pub enum Modo {
 }
 
 fn diff_lines(repo: &str, base: &str) -> Result<Vec<(String, usize, String)>, String> {
-    let diff = git(
+    let diff = audit_git(
         repo,
         &[
             "diff",
@@ -507,7 +507,7 @@ pub(crate) fn ambito(repo: &str, modo: Modo, base: &str) -> Result<Escopo, Strin
         idx: HashMap::new(),
     };
     if modo == Modo::Total {
-        for f in py_splitlines(&git(repo, &["ls-files"])?) {
+        for f in py_splitlines(&audit_git(repo, &["ls-files"])?) {
             acc.put(f.to_string(), None, true);
         }
     } else {
@@ -528,7 +528,10 @@ pub(crate) fn ambito(repo: &str, modo: Modo, base: &str) -> Result<Escopo, Strin
             }
         }
     }
-    for f in py_splitlines(&git(repo, &["ls-files", "--others", "--exclude-standard"])?) {
+    for f in py_splitlines(&audit_git(
+        repo,
+        &["ls-files", "--others", "--exclude-standard"],
+    )?) {
         acc.put(f.to_string(), None, true);
     }
     let mut out = acc.out;
@@ -541,7 +544,10 @@ pub fn added_lines(repo: &str, base: &str) -> Result<Vec<(String, usize, String)
         .into_iter()
         .filter(|(_, ln, t)| !(*ln == 0 && t == "\u{0}file"))
         .collect();
-    for f in py_splitlines(&git(repo, &["ls-files", "--others", "--exclude-standard"])?) {
+    for f in py_splitlines(&audit_git(
+        repo,
+        &["ls-files", "--others", "--exclude-standard"],
+    )?) {
         if SECRET_FILES.is_match(&norm(f)) {
             out.push((f.to_string(), 1, String::new()));
             continue;
@@ -652,14 +658,17 @@ fn file_checks(f: &str, p: &str, texto: &str) -> Vec<Achado> {
 
 fn stems(repo: &str) -> Result<HashSet<String>, String> {
     let mut s = HashSet::new();
-    let mut all: Vec<String> = py_splitlines(&git(repo, &["ls-files"])?)
+    let mut all: Vec<String> = py_splitlines(&audit_git(repo, &["ls-files"])?)
         .iter()
         .map(|x| x.to_string())
         .collect();
     all.extend(
-        py_splitlines(&git(repo, &["ls-files", "--others", "--exclude-standard"])?)
-            .iter()
-            .map(|x| x.to_string()),
+        py_splitlines(&audit_git(
+            repo,
+            &["ls-files", "--others", "--exclude-standard"],
+        )?)
+        .iter()
+        .map(|x| x.to_string()),
     );
     for f in all {
         if f.ends_with(".md") {

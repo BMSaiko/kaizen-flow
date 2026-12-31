@@ -16,11 +16,6 @@ struct Opts {
     tag: bool,
 }
 
-fn git(repo: &Path, args: &[&str]) {
-    let s = kf_test::git_command_in(repo).args(args).output().unwrap();
-    assert!(s.status.success(), "git {args:?}: {s:?}");
-}
-
 fn repo(base: &Path, commits: &[(&str, &str)], o: &Opts) -> PathBuf {
     let origin = base.join("r-o.git");
     let repo = base.join("r");
@@ -40,7 +35,7 @@ fn repo(base: &Path, commits: &[(&str, &str)], o: &Opts) -> PathBuf {
         origin.to_str().unwrap(),
     ]);
     init(&["init", "-q", "-b", "main", repo.to_str().unwrap()]);
-    git(
+    kf_test::git(
         &repo,
         &["remote", "add", "origin", origin.to_str().unwrap()],
     );
@@ -50,22 +45,22 @@ fn repo(base: &Path, commits: &[(&str, &str)], o: &Opts) -> PathBuf {
     )
     .unwrap();
     fs::write(repo.join("CHANGELOG.md"), o.changelog).unwrap();
-    git(&repo, &["add", "."]);
-    git(&repo, &["commit", "-q", "-m", "chore: init"]);
+    kf_test::git(&repo, &["add", "."]);
+    kf_test::git(&repo, &["commit", "-q", "-m", "chore: init"]);
     if o.tag {
-        git(&repo, &["tag", "-a", "v1.0.0", "-m", "v1.0.0"]);
+        kf_test::git(&repo, &["tag", "-a", "v1.0.0", "-m", "v1.0.0"]);
     }
     for (i, (assunto, corpo)) in commits.iter().enumerate() {
         fs::write(repo.join(format!("f{i}.txt")), assunto).unwrap();
-        git(&repo, &["add", "."]);
+        kf_test::git(&repo, &["add", "."]);
         let msg = if corpo.is_empty() {
             assunto.to_string()
         } else {
             format!("{assunto}\n\n{corpo}")
         };
-        git(&repo, &["commit", "-q", "-m", &msg]);
+        kf_test::git(&repo, &["commit", "-q", "-m", &msg]);
     }
-    git(&repo, &["push", "-q", "-u", "origin", "main"]);
+    kf_test::git(&repo, &["push", "-q", "-u", "origin", "main"]);
     repo
 }
 
@@ -88,9 +83,9 @@ fn commit_pronto(repo: &Path) {
         CL.replace("## [1.0.0]", "## [1.0.1] - d\n\n- n\n\n## [1.0.0]"),
     )
     .unwrap();
-    git(repo, &["add", "."]);
-    git(repo, &["commit", "-q", "-m", "chore: release v1.0.1"]);
-    git(repo, &["push", "-q", "origin", "main"]);
+    kf_test::git(repo, &["add", "."]);
+    kf_test::git(repo, &["commit", "-q", "-m", "chore: release v1.0.1"]);
+    kf_test::git(repo, &["push", "-q", "origin", "main"]);
 }
 
 #[test]
@@ -265,7 +260,9 @@ fn release_golden_do_python_removido() {
         &fix,
         std_o(),
         &["publish", "--confirmo"],
-        &|r, _| git(r, &["switch", "-q", "-c", "outro"]),
+        &|r, _| {
+            kf_test::git(r, &["switch", "-q", "-c", "outro"]);
+        },
     );
 
     for args in [vec!["xpto"], vec![], vec!["plan", "--nada"]] {

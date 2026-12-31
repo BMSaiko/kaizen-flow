@@ -379,26 +379,13 @@ fn sp_gates_do_not_inherit_redirect_env() {
     let _ = std::fs::remove_dir_all(d);
 }
 
-fn git(d: &Path, args: &[&str]) {
-    let ok = kf_test::git_command_in(d)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .status()
-        .unwrap()
-        .success();
-    assert!(ok);
-}
-
 #[test]
 fn sp_gates_tree_hash_is_default_without_inputs_and_follows_changes() {
     let d = tmp("tree");
-    git(&d, &["init", "-q"]);
+    kf_test::git(&d, &["init", "-q"]);
     std::fs::write(d.join("a.txt"), "1").unwrap();
-    git(&d, &["add", "."]);
-    git(&d, &["commit", "-qm", "x"]);
+    kf_test::git(&d, &["add", "."]);
+    kf_test::git(&d, &["commit", "-qm", "x"]);
     let g = gate("echo t", &d, &[]);
     let h1 = input_hash(&g).unwrap();
     assert_eq!(h1, input_hash(&g).unwrap());
@@ -418,7 +405,7 @@ fn sp_gates_tree_hash_is_default_without_inputs_and_follows_changes() {
 #[test]
 fn sp_gates_cache_opt_out_and_impure_commands_never_cache() {
     let d = tmp("optout");
-    git(&d, &["init", "-q"]);
+    kf_test::git(&d, &["init", "-q"]);
     std::fs::write(d.join("a.txt"), "1").unwrap();
     let mut off = gate("echo t", &d, &[]);
     off.cache = false;

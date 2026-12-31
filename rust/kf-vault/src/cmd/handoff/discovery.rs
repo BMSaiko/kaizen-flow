@@ -154,7 +154,7 @@ pub(crate) struct Evidence {
 fn evidence(sp_text: &str, slug: &str, root: &Path) -> Evidence {
     let changed = policy::sp_worktree(sp_text, slug, root)
         .and_then(|w| {
-            let out = policy::git(&w, &["status", "--porcelain"])?;
+            let out = policy::git_trim_end(&w, &["status", "--porcelain"])?;
             Some(
                 out.lines()
                     .filter_map(|l| l.get(3..))
