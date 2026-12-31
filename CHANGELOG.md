@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-PT/1.1.0/); versões: 
 
 ## [Unreleased]
 
+### Changed (the local gate runs nextest)
+
+- The full gate and `kf release` run `cargo nextest run`, the same command as CI; the empty doctest step left the CI.
+- Three `kf-sp` tests no longer scan the real SP folder.
+
 ### Changed (cook decides the simplest complete and correct option)
 
 - `cook` applies to any area and states one decision rule.

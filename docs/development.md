@@ -6,9 +6,9 @@
 The Rust workspace lives in `rust/` (`cargo build --manifest-path rust/Cargo.toml`).
 
 ## Test
-`cargo test`
+`cargo nextest run --manifest-path rust/Cargo.toml`
 
 ## Gates
 - `cargo fmt --manifest-path rust/Cargo.toml -- --check`
-- `cargo test --manifest-path rust/Cargo.toml`
+- `cargo nextest run --manifest-path rust/Cargo.toml`
 - `cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings`

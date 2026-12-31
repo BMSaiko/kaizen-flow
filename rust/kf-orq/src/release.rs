@@ -7,7 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 const GATES: [&str; 4] = [
-    "cargo test --manifest-path rust/Cargo.toml",
+    "cargo nextest run --manifest-path rust/Cargo.toml",
     "cargo clippy --manifest-path rust/Cargo.toml -- -D warnings",
     "kf privacy-audit .",
     "kf catalog --check",
