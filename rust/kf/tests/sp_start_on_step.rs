@@ -4,12 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn step(central: &Path, repo: &Path, slug: &str) -> String {
-    let init = Command::new("git")
-        .args(["init", "-q"])
-        .arg(repo)
-        .status()
-        .unwrap();
-    assert!(init.success());
+    kf_test::git(repo, &["init", "-q"]);
     let out = Command::new(env!("CARGO_BIN_EXE_kf"))
         .env("KF_SP_ROOT", central)
         .env(
