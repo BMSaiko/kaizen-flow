@@ -128,6 +128,22 @@ pub fn covers_branch(root: &Path, base: &str) -> Result<(), String> {
     }
 }
 
+pub fn code_changed(root: &Path) -> bool {
+    let Some(here) = toplevel(root) else {
+        return false;
+    };
+    let config = kf_config::ler(&here);
+    let main = config
+        .get("desenvolvimento")
+        .and_then(|d| d.get("ramo_principal"))
+        .and_then(|b| b.as_str())
+        .filter(|b| !b.is_empty())
+        .unwrap_or("main");
+    let range = format!("origin/{main}...HEAD");
+    kf_git::stdout_in(&here, &["diff", "--name-only", &range])
+        .is_some_and(|files| files.lines().any(|f| !f.ends_with(".md")))
+}
+
 pub fn not_recorded(command: &str, reason: &str) -> String {
     format!("warning: phase not recorded ({command}): {reason}\n")
 }

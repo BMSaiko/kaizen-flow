@@ -139,6 +139,22 @@ fn green_full_gate_records_gates_of_the_only_doing_sp() {
 }
 
 #[test]
+fn green_full_gate_proves_the_build_phase_when_code_changed() {
+    for (file, proven) in [("lib.rs", true), ("notes.md", false)] {
+        let fx = Fx::new("true");
+        fx.sp(SLUG);
+        kf_test::git(&fx.repo(), &["checkout", "-q", "-b", "agent/work"]);
+        fs::write(fx.repo().join(file), "x\n").unwrap();
+        kf_test::git(&fx.repo(), &["add", file]);
+        kf_test::git(&fx.repo(), &["commit", "-q", "-m", "work"]);
+        let (rc, out) = fx.kf(&["gate", "--full"]);
+        assert_eq!(rc, 0, "{out}");
+        let j = fx.journal(SLUG);
+        assert_eq!(j.contains("\"fase\": \"fazer\""), proven, "{file}: {j}");
+    }
+}
+
+#[test]
 fn red_full_gate_records_nothing() {
     let fx = Fx::new("false");
     fx.sp(SLUG);
