@@ -411,60 +411,170 @@ fn proofs(f: &Facts, r: &Remote) -> Option<Step> {
     })
 }
 
+struct ShipPlan<'a> {
+    remote: &'a Remote,
+    dir: String,
+    base: &'a str,
+    close: String,
+    verdict: String,
+}
+
+impl<'a> ShipPlan<'a> {
+    fn new(f: &Facts, r: &'a Remote) -> Self {
+        let dir = quote(&r.dir);
+        let base = r.base.strip_prefix("origin/").unwrap_or(&r.base);
+        let mut close = format!("kf pr-fechar {} --sp {} --repo {dir}", r.pr_id, f.slug);
+        if let Some(a) = &r.audit {
+            close.push_str(&format!(" --auditoria-relatorio {}", quote(&a.report)));
+        }
+        let verdict = match f.verdict.result {
+            Some(_) => format!(" --veredicto {}", quote(&f.verdict.file)),
+            None => String::new(),
+        };
+        close.push_str(&verdict);
+        Self {
+            remote: r,
+            dir,
+            base,
+            close,
+            verdict,
+        }
+    }
+
+    fn watch(&self) -> String {
+        format!(
+            "kf ci-watch {} --repo {}",
+            self.remote.pr_id, self.remote.pr_repo
+        )
+    }
+
+    fn create(&self, f: &Facts) -> String {
+        format!(
+            "kf pr-corpo {}{} --repo {} --base {} --criar",
+            quote(&f.sp),
+            self.verdict,
+            self.dir,
+            quote(self.base)
+        )
+    }
+}
+
+fn ship_local(f: &Facts, r: &Remote) -> Step {
+    if let Some(s) = dirty(f, "fechar") {
+        return s;
+    }
+    if r.stale {
+        return full_gate(f, r, "fechar");
+    }
+    let work = format!("o repo não usa PR: docs e integração do ramo em {}", r.base);
+    allowed(
+        f.begin_or_end("fechar", "commit", &work),
+        f.merge_allowed,
+        "merge",
+    )
+}
+
+fn ship_unrecorded_merge(f: &Facts, r: &Remote) -> Step {
+    match &f.open {
+        Some((p, _, _)) if canonical_of(p) == Some("fechar") => {
+            f.begin_or_end("fechar", "commit", "PR merged, por registar no journal")
+        }
+        _ => {
+            let s = f.step(
+                "fechar",
+                format!("kf sp-fechar {} --auto-evidencia", f.slug),
+                "PR merged: verificar os checks e fechar",
+            );
+            if r.unreported {
+                s.blocked("FALTA: URL do PR em '## Report'")
+            } else {
+                s
+            }
+        }
+    }
+}
+
+fn ship_unpublished(f: &Facts, plan: &ShipPlan, pushed: bool) -> Step {
+    if let Some(s) = dirty(f, "fechar") {
+        return s;
+    }
+    if let Some(s) = proofs(f, plan.remote) {
+        return s;
+    }
+    if pushed {
+        let s = f.step("fechar", plan.create(f), "ramo publicado e sem PR");
+        allowed(s, f.pr_allowed, "pr")
+    } else {
+        push(f, plan.remote, "docs feitas e commits por publicar")
+    }
+}
+
+fn ship_green(f: &Facts, plan: &ShipPlan) -> Step {
+    if let Some(step) = proofs(f, plan.remote) {
+        return step;
+    }
+    if !plan.remote.method {
+        return f
+            .step(
+                "fechar",
+                plan.watch(),
+                "PR verde, num repo sem método worktree-pr",
+            )
+            .blocked("pedir o merge ao humano");
+    }
+    if !plan.remote.auto_merge {
+        return f
+            .step(
+                "fechar",
+                plan.close.clone(),
+                "PR verde; depois do merge, registar o ship",
+            )
+            .blocked("o repo não tem `pr_merge: auto-se-verde`: pedir o merge ao humano");
+    }
+    allowed(
+        f.step("fechar", plan.close.clone(), "PR verde: merge"),
+        f.merge_allowed,
+        "merge",
+    )
+}
+
+fn ship_open(f: &Facts, plan: &ShipPlan, state: &str, detail: &str) -> Step {
+    match state {
+        "erro" => f
+            .step(
+                "fechar",
+                plan.watch(),
+                "ver o job e o log; corrigir, commitar e publicar",
+            )
+            .repair(EC_RED_CI, format!("CI vermelho: {detail}")),
+        "conflito" => f
+            .step(
+                "fechar",
+                format!(
+                    "git -C {} pull --no-rebase origin {}",
+                    plan.dir,
+                    quote(plan.base)
+                ),
+                "trazer a base nova, resolver os conflitos, commitar e publicar",
+            )
+            .repair(EC_CONFLICT, detail.to_string()),
+        "pendente" => f.step("fechar", plan.watch(), "CI a correr"),
+        "aguarda-review" => f
+            .step("fechar", plan.close.clone(), "PR verde à espera de review")
+            .blocked(detail.to_string()),
+        _ => ship_green(f, plan),
+    }
+}
+
 fn ship(f: &Facts) -> Step {
     let Some(r) = &f.remote else {
         return f.begin_or_end("fechar", "commit", "docs e commit do trabalho");
     };
-    let dir = quote(&r.dir);
-    let base = r.base.strip_prefix("origin/").unwrap_or(&r.base);
-    let mut close = format!("kf pr-fechar {} --sp {} --repo {dir}", r.pr_id, f.slug);
-    if let Some(a) = &r.audit {
-        close.push_str(&format!(" --auditoria-relatorio {}", quote(&a.report)));
-    }
-    let verdict = match f.verdict.result {
-        Some(_) => format!(" --veredicto {}", quote(&f.verdict.file)),
-        None => String::new(),
-    };
-    close.push_str(&verdict);
-    let watch = format!("kf ci-watch {} --repo {}", r.pr_id, r.pr_repo);
-    let create = format!(
-        "kf pr-corpo {}{verdict} --repo {dir} --base {} --criar",
-        quote(&f.sp),
-        quote(base)
-    );
+    let plan = ShipPlan::new(f, r);
     match &r.pr {
-        Pr::Local => {
-            if let Some(s) = dirty(f, "fechar") {
-                return s;
-            }
-            if r.stale {
-                return full_gate(f, r, "fechar");
-            }
-            let work = format!("o repo não usa PR: docs e integração do ramo em {}", r.base);
-            allowed(
-                f.begin_or_end("fechar", "commit", &work),
-                f.merge_allowed,
-                "merge",
-            )
-        }
-        Pr::Merged if !r.method => match &f.open {
-            Some((p, _, _)) if canonical_of(p) == Some("fechar") => {
-                f.begin_or_end("fechar", "commit", "PR merged, por registar no journal")
-            }
-            _ => {
-                let s = f.step(
-                    "fechar",
-                    format!("kf sp-fechar {} --auto-evidencia", f.slug),
-                    "PR merged: verificar os checks e fechar",
-                );
-                if r.unreported {
-                    s.blocked("FALTA: URL do PR em '## Report'")
-                } else {
-                    s
-                }
-            }
-        },
-        Pr::Merged => f.step("fechar", close, "PR merged, por registar no journal"),
+        Pr::Local => ship_local(f, r),
+        Pr::Merged if !r.method => ship_unrecorded_merge(f, r),
+        Pr::Merged => f.step("fechar", plan.close, "PR merged, por registar no journal"),
         Pr::Unknown(e) => f
             .step(
                 "fechar",
@@ -473,62 +583,12 @@ fn ship(f: &Facts) -> Step {
             )
             .blocked(e.clone()),
         Pr::Closed => f
-            .step("fechar", create, "o PR foi fechado sem merge")
+            .step("fechar", plan.create(f), "o PR foi fechado sem merge")
             .blocked("confirmar com o humano antes de abrir outro PR"),
-        Pr::Missing { pushed } => {
-            if let Some(s) = dirty(f, "fechar") {
-                return s;
-            }
-            if let Some(s) = proofs(f, r) {
-                return s;
-            }
-            if *pushed {
-                let s = f.step("fechar", create, "ramo publicado e sem PR");
-                allowed(s, f.pr_allowed, "pr")
-            } else {
-                push(f, r, "docs feitas e commits por publicar")
-            }
-        }
+        Pr::Missing { pushed } => ship_unpublished(f, &plan, *pushed),
         Pr::Open { .. } if r.dirty || r.unpushed => dirty(f, "fechar")
             .unwrap_or_else(|| push(f, r, "PR aberto com commits locais por publicar")),
-        Pr::Open { state, detail } => match state.as_str() {
-            "erro" => f
-                .step(
-                    "fechar",
-                    watch,
-                    "ver o job e o log; corrigir, commitar e publicar",
-                )
-                .repair(EC_RED_CI, format!("CI vermelho: {detail}")),
-            "conflito" => f
-                .step(
-                    "fechar",
-                    format!("git -C {dir} pull --no-rebase origin {}", quote(base)),
-                    "trazer a base nova, resolver os conflitos, commitar e publicar",
-                )
-                .repair(EC_CONFLICT, detail.clone()),
-            "pendente" => f.step("fechar", watch, "CI a correr"),
-            "aguarda-review" => f
-                .step("fechar", close, "PR verde à espera de review")
-                .blocked(detail.clone()),
-            _ => match proofs(f, r) {
-                Some(step) => step,
-                None if !r.method => f
-                    .step("fechar", watch, "PR verde, num repo sem método worktree-pr")
-                    .blocked("pedir o merge ao humano"),
-                _ if !r.auto_merge => f
-                    .step(
-                        "fechar",
-                        close,
-                        "PR verde; depois do merge, registar o ship",
-                    )
-                    .blocked("o repo não tem `pr_merge: auto-se-verde`: pedir o merge ao humano"),
-                _ => allowed(
-                    f.step("fechar", close, "PR verde: merge"),
-                    f.merge_allowed,
-                    "merge",
-                ),
-            },
-        },
+        Pr::Open { state, detail } => ship_open(f, &plan, state, detail),
     }
 }
 

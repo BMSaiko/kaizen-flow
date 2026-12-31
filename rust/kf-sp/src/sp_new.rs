@@ -342,6 +342,26 @@ pub fn create(n: &NewSp) -> Res<PathBuf> {
 }
 
 pub fn create_with(n: &NewSp, write: Writer) -> Res<PathBuf> {
+    let (escopo, fora) = check_new(n)?;
+    let today = n.today.strftime("%Y-%m-%d").to_string();
+    let mut head = frontmatter_lines(n, &today, &escopo, &fora);
+    let steps = !n.programa
+        && n.origem.as_deref().is_none_or(str::is_empty)
+        && today.as_str() >= crate::schema::CUTS_STEPS_SINCE;
+    head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui, steps));
+    let todo = match &n.central {
+        Some(dir) => dir.clone(),
+        None => n.root.join(&n.project).join("TODO"),
+    };
+    let path = todo.join(format!("{}.md", n.slug));
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    write(&path, &head.join("\n"))?;
+    Ok(path)
+}
+
+fn check_new(n: &NewSp) -> Res<(Vec<String>, Vec<String>)> {
     check(
         &n.root,
         &n.project,
@@ -361,8 +381,10 @@ pub fn create_with(n: &NewSp, write: Writer) -> Res<PathBuf> {
     check_gates(&n.gates, n.prova.as_deref())?;
     check_permitir(&n.permitir)?;
     check_perfil(&n.perfil, &n.gates)?;
-    let (escopo, fora) = check_escopo(&n.escopo, &n.fora_de_escopo)?;
-    let today = n.today.strftime("%Y-%m-%d").to_string();
+    check_escopo(&n.escopo, &n.fora_de_escopo)
+}
+
+fn frontmatter_lines(n: &NewSp, today: &str, escopo: &[String], fora: &[String]) -> Vec<String> {
     let stamp = format!("{today}T00:00:00Z");
     let mut head: Vec<String> = vec![
         "---".into(),
@@ -407,8 +429,8 @@ pub fn create_with(n: &NewSp, write: Writer) -> Res<PathBuf> {
     }
     head.extend(listas(&[
         ("parar_se", &p.parar_se),
-        ("escopo", &escopo),
-        ("fora_de_escopo", &fora),
+        ("escopo", escopo),
+        ("fora_de_escopo", fora),
     ]));
     if !n.gates.is_empty() {
         head.push("gates:".into());
@@ -440,20 +462,7 @@ pub fn create_with(n: &NewSp, write: Writer) -> Res<PathBuf> {
     }
     head.extend(listas(&[("depends_on", &n.depends_on)]));
     head.push("---".into());
-    let steps = !n.programa
-        && n.origem.as_deref().is_none_or(str::is_empty)
-        && today.as_str() >= crate::schema::CUTS_STEPS_SINCE;
-    head.extend(corpo(&n.slug, &today, &n.decisoes, n.ui, steps));
-    let todo = match &n.central {
-        Some(dir) => dir.clone(),
-        None => n.root.join(&n.project).join("TODO"),
-    };
-    let path = todo.join(format!("{}.md", n.slug));
-    if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-    }
-    write(&path, &head.join("\n"))?;
-    Ok(path)
+    head
 }
 
 pub fn check_links(
@@ -773,7 +782,6 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
         michi: "default".into(),
         ..Cli::default()
     };
-    let mut have_project = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -798,80 +806,84 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
         let Some(v) = args.get(i + 1).cloned() else {
             return Err((format!("kf sp-new: {a} sem valor\n"), 2));
         };
-        let bad = |a: &str| (format!("kf sp-new: valor inválido para {a}: {v}\n"), 2);
-        match a {
-            "--project" => {
-                c.project = v
-                    .replace('\\', "/")
-                    .trim_end_matches('/')
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or("")
-                    .to_string();
-                if c.project.is_empty() || c.project == "." || c.project == ".." {
-                    return Err(bad("--project"));
-                }
-                have_project = true;
-            }
-            "--slug" => c.slug = Some(v),
-            "--program" => c.program = Some(v),
-            "--children" => c.children = Some(v),
-            "--priority" => c.priority = Some(v),
-            "--ficheiros" => c.ficheiros = Some(v.parse().map_err(|_| bad(a))?),
-            "--horas" => c.horas = Some(v.parse().map_err(|_| bad(a))?),
-            "--passos" => c.passos = Some(v.parse().map_err(|_| bad(a))?),
-            "--risco" => {
-                if !["baixo", "medio", "alto"].contains(&v.as_str()) {
-                    return Err(bad(a));
-                }
-                c.risco = v;
-            }
-            "--modo" => c.modo = v,
-            "--michi" => c.michi = v,
-            "--commit" => c.auth.commit = Some(v),
-            "--push" => c.auth.push = Some(v),
-            "--pr" => c.auth.pr = Some(v),
-            "--merge" => c.auth.merge = Some(v),
-            "--permissoes" => c.permissoes = Some(v),
-            "--restricoes" => c.auth.restricoes = Some(v),
-            "--gate" => c.gates.push(v),
-            "--prova" => c.prova = Some(v),
-            "--permitir" => c.permitir.push(v),
-            "--decisao" => c.decisoes.push(v),
-            "--origem" => c.origem = Some(v),
-            "--perfil" => c.perfil.perfil = Some(v),
-            "--max-tentativas" => c.perfil.max_tentativas = Some(v.parse().map_err(|_| bad(a))?),
-            "--max-requests" => c.perfil.max_requests = Some(v.parse().map_err(|_| bad(a))?),
-            "--escalar" => {
-                if !["sim", "nao"].contains(&v.as_str()) {
-                    return Err(bad(a));
-                }
-                c.perfil.escalar = Some(v);
-            }
-            "--parar-se" => c.perfil.parar_se = split(Some(&v)),
-            "--escopo" => c.escopo = Some(v),
-            "--fora-de-escopo" => c.fora = Some(v),
-            "--parent" => c.parent = Some(v),
-            "--root" => c.root = Some(v),
-            "--date" => c.date = Some(v),
-            "--substitui" => c.replaces = Some(v),
-            "--forcar" => {
-                if v.trim().is_empty() || multiline(&v) {
-                    return Err((
-                        "kf sp-new: --forcar exige um motivo numa só linha\n".into(),
-                        1,
-                    ));
-                }
-                c.force_reason = Some(v.trim().to_string());
-            }
-            other => return Err((format!("kf sp-new: argumento desconhecido {other}\n"), 2)),
-        }
+        apply_option(&mut c, a, v)?;
         i += 2;
     }
-    if !have_project {
+    if c.project.is_empty() {
         return Err(("kf sp-new: falta --project\n".into(), 2));
     }
     Ok(c)
+}
+
+fn apply_option(c: &mut Cli, a: &str, v: String) -> Result<(), (String, i32)> {
+    let bad = |a: &str| (format!("kf sp-new: valor inválido para {a}: {v}\n"), 2);
+    match a {
+        "--project" => {
+            c.project = v
+                .replace('\\', "/")
+                .trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .unwrap_or("")
+                .to_string();
+            if c.project.is_empty() || c.project == "." || c.project == ".." {
+                return Err(bad("--project"));
+            }
+        }
+        "--slug" => c.slug = Some(v),
+        "--program" => c.program = Some(v),
+        "--children" => c.children = Some(v),
+        "--priority" => c.priority = Some(v),
+        "--ficheiros" => c.ficheiros = Some(v.parse().map_err(|_| bad(a))?),
+        "--horas" => c.horas = Some(v.parse().map_err(|_| bad(a))?),
+        "--passos" => c.passos = Some(v.parse().map_err(|_| bad(a))?),
+        "--risco" => {
+            if !["baixo", "medio", "alto"].contains(&v.as_str()) {
+                return Err(bad(a));
+            }
+            c.risco = v;
+        }
+        "--modo" => c.modo = v,
+        "--michi" => c.michi = v,
+        "--commit" => c.auth.commit = Some(v),
+        "--push" => c.auth.push = Some(v),
+        "--pr" => c.auth.pr = Some(v),
+        "--merge" => c.auth.merge = Some(v),
+        "--permissoes" => c.permissoes = Some(v),
+        "--restricoes" => c.auth.restricoes = Some(v),
+        "--gate" => c.gates.push(v),
+        "--prova" => c.prova = Some(v),
+        "--permitir" => c.permitir.push(v),
+        "--decisao" => c.decisoes.push(v),
+        "--origem" => c.origem = Some(v),
+        "--perfil" => c.perfil.perfil = Some(v),
+        "--max-tentativas" => c.perfil.max_tentativas = Some(v.parse().map_err(|_| bad(a))?),
+        "--max-requests" => c.perfil.max_requests = Some(v.parse().map_err(|_| bad(a))?),
+        "--escalar" => {
+            if !["sim", "nao"].contains(&v.as_str()) {
+                return Err(bad(a));
+            }
+            c.perfil.escalar = Some(v);
+        }
+        "--parar-se" => c.perfil.parar_se = split(Some(&v)),
+        "--escopo" => c.escopo = Some(v),
+        "--fora-de-escopo" => c.fora = Some(v),
+        "--parent" => c.parent = Some(v),
+        "--root" => c.root = Some(v),
+        "--date" => c.date = Some(v),
+        "--substitui" => c.replaces = Some(v),
+        "--forcar" => {
+            if v.trim().is_empty() || multiline(&v) {
+                return Err((
+                    "kf sp-new: --forcar exige um motivo numa só linha\n".into(),
+                    1,
+                ));
+            }
+            c.force_reason = Some(v.trim().to_string());
+        }
+        other => return Err((format!("kf sp-new: argumento desconhecido {other}\n"), 2)),
+    }
+    Ok(())
 }
 
 pub(crate) fn check_master(project: &str, slug: &str, master_paths: &[String]) -> Res<()> {
@@ -927,27 +939,79 @@ fn sp_author_model(repo: &Path) -> String {
     sp_author_model_with(repo, &crate::sp_resolve::code_root().join("kaizen-flow"))
 }
 
+type Reply = (String, String, i32);
+
+struct Admission {
+    root: PathBuf,
+    repo: PathBuf,
+    today: Date,
+    priority: String,
+    auth: Auth,
+    force_line: Option<String>,
+    parent: Option<String>,
+    replaced: Option<crate::todo_limit::Replaced>,
+}
+
+impl Admission {
+    fn full_slug(&self, project: &str, name: &str) -> String {
+        full_slug(project, name, self.today)
+    }
+
+    fn retire(&self, by: &str) -> Res<()> {
+        match &self.replaced {
+            Some(r) => {
+                crate::todo_limit::retire(r, by, &self.today.strftime("%Y-%m-%d").to_string())
+            }
+            None => Ok(()),
+        }
+    }
+}
+
+fn failure(mut err: String, e: String) -> Reply {
+    err.push_str(&format!("erro: {e}\n"));
+    (String::new(), err, 1)
+}
+
 pub fn run(args: &[String]) -> (String, String, i32) {
     let c = match parse_cli(args) {
         Ok(c) => c,
         Err((e, rc)) => return (String::new(), e, rc),
     };
-    let mut err = String::new();
+    if let Some(reply) = reject_request(&c) {
+        return reply;
+    }
+    let mut err = size_advice(&c);
+    let admission = match admit_request(&c, &mut err) {
+        Ok(a) => a,
+        Err(reply) => return reply,
+    };
+    match &c.program {
+        Some(program) => new_program(&c, program, admission, err),
+        None => new_single(&c, admission, err),
+    }
+}
+
+fn reject_request(c: &Cli) -> Option<Reply> {
     if let Some(dir) = c.root.as_deref().filter(|d| !Path::new(d).is_dir()) {
-        return (
+        return Some((
             String::new(),
             format!("erro: --root '{dir}' não existe; nada foi criado\n"),
             1,
-        );
+        ));
     }
     let sizing = c.ficheiros.is_some() && c.horas.is_some();
     if c.priority.is_none() && !sizing {
-        return (
+        return Some((
             String::new(),
             "erro: falta --priority (ou --ficheiros e --horas, que propõem o escalão e a prioridade P2)\n".into(),
             1,
-        );
+        ));
     }
+    None
+}
+
+fn size_advice(c: &Cli) -> String {
+    let mut err = String::new();
     if let (Some(f), Some(h)) = (c.ficheiros, c.horas) {
         let limites = crate::sp_tier::Limites::carregar(
             &kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from(".")),
@@ -979,6 +1043,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         }
     }
+    err
+}
+
+fn admit_request(c: &Cli, err: &mut String) -> Result<Admission, Reply> {
     let priority = c.priority.clone().unwrap_or_else(|| "P2".into());
     let mut auth = c.auth.clone();
     if let Some(sel) = &c.permissoes {
@@ -989,7 +1057,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
                 auth.pr = a.pr;
                 auth.merge = a.merge;
             }
-            Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
+            Err(e) => return Err((String::new(), format!("erro: {e}\n"), 2)),
         }
     }
     let repo = kf_wt::root::git_toplevel_cwd().unwrap_or_else(|| PathBuf::from("."));
@@ -1002,11 +1070,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Some(d) => match Date::strptime("%Y-%m-%d", d) {
             Ok(t) => t,
             Err(_) => {
-                return (
+                return Err((
                     String::new(),
                     format!("kf sp-new: --date inválido '{d}' (AAAA-MM-DD)\n"),
                     1,
-                )
+                ))
             }
         },
         None => jiff::Zoned::now().date(),
@@ -1014,11 +1082,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let fs = |n: &str| full_slug(&c.project, n, today);
     let auth = match resolver_auth(&repo, &c.project, &auth) {
         Ok(a) => a,
-        Err(e) => return (String::new(), format!("erro: {e}\n"), 1),
-    };
-    let fail = |mut err: String, e: String| {
-        err.push_str(&format!("erro: {e}\n"));
-        (String::new(), err, 1)
+        Err(e) => return Err((String::new(), format!("erro: {e}\n"), 1)),
     };
     let full_replaces = c.replaces.as_deref().map(fs);
     let names: Option<Vec<&str>> = c
@@ -1038,51 +1102,95 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         c.force_reason.is_some(),
     ) {
         Ok(r) => r,
-        Err(e) => return fail(err, e),
+        Err(e) => return Err(failure(std::mem::take(err), e)),
     };
-    let retire = |by: &str| match &replaced {
-        Some(r) => crate::todo_limit::retire(r, by, &today.strftime("%Y-%m-%d").to_string()),
-        None => Ok(()),
+    Ok(Admission {
+        root,
+        repo,
+        today,
+        priority,
+        auth,
+        force_line,
+        parent,
+        replaced,
+    })
+}
+
+fn new_program(c: &Cli, prog: &str, admission: Admission, mut err: String) -> Reply {
+    let fs = |n: &str| admission.full_slug(&c.project, n);
+    let Some(ch) = &c.children else {
+        return failure(err, "--program exige --children".into());
     };
-    if let Some(prog) = &c.program {
-        let Some(ch) = &c.children else {
-            return fail(err, "--program exige --children".into());
-        };
-        let children: Children = parse_children(ch)
-            .into_iter()
-            .map(|(n, d)| (fs(&n), d.iter().map(|x| fs(x)).collect()))
-            .collect();
-        let niveis = match parse_niveis(ch) {
-            Ok(n) => n.into_iter().map(|(k, v)| (fs(&k), v)).collect(),
-            Err(e) => return fail(err, e),
-        };
-        let mut base = NewSp::new(&root, &c.project, &fs(prog), &priority, today);
-        base.modo = c.modo.clone();
-        base.central = Some(crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
-        base.auth = auth;
-        base.gates = c.gates.clone();
-        base.decisoes = c.decisoes.clone();
-        base.michi = c.michi.clone();
-        base.extra = force_line.into_iter().collect();
-        return match create_program(&base, &children, &niveis) {
-            Ok(paths) => {
-                if let Err(e) = retire(&base.slug) {
-                    return fail(err, e);
-                }
-                if c.modo != "auto" {
-                    err.push_str("aviso: programa em modo: manual; o SP avança a cada pergunta/commit. Para uma fila sem paragens: --modo auto --commit auto\n");
-                }
-                let out: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
-                (format!("{}\n", out.join("\n")), err, 0)
+    let children: Children = parse_children(ch)
+        .into_iter()
+        .map(|(n, d)| (fs(&n), d.iter().map(|x| fs(x)).collect()))
+        .collect();
+    let niveis = match parse_niveis(ch) {
+        Ok(n) => n.into_iter().map(|(k, v)| (fs(&k), v)).collect(),
+        Err(e) => return failure(err, e),
+    };
+    let mut base = NewSp::new(
+        &admission.root,
+        &c.project,
+        &fs(prog),
+        &admission.priority,
+        admission.today,
+    );
+    base.modo = c.modo.clone();
+    base.central = Some(crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
+    base.auth = admission.auth.clone();
+    base.gates = c.gates.clone();
+    base.decisoes = c.decisoes.clone();
+    base.michi = c.michi.clone();
+    base.extra = admission.force_line.clone().into_iter().collect();
+    match create_program(&base, &children, &niveis) {
+        Ok(paths) => {
+            if let Err(e) = admission.retire(&base.slug) {
+                return failure(err, e);
             }
-            Err(e) => fail(err, e),
-        };
+            if c.modo != "auto" {
+                err.push_str("aviso: programa em modo: manual; o SP avança a cada pergunta/commit. Para uma fila sem paragens: --modo auto --commit auto\n");
+            }
+            let out: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+            (format!("{}\n", out.join("\n")), err, 0)
+        }
+        Err(e) => failure(err, e),
     }
+}
+
+fn new_single(c: &Cli, admission: Admission, mut err: String) -> Reply {
+    let fs = |n: &str| admission.full_slug(&c.project, n);
     let Some(slug) = c.slug.as_deref().map(fs) else {
-        return fail(err, "indicar --slug (ou --program com --children)".into());
+        return failure(err, "indicar --slug (ou --program com --children)".into());
     };
     let deps: Vec<String> = c.depends_on.iter().map(|d| fs(d)).collect();
-    let atras = kf_git::stdout_in(&repo, &["rev-list", "--count", "HEAD..master"])
+    if let Err(e) = check_repository(c, &admission, &slug, &deps, &mut err) {
+        return failure(err, e);
+    }
+    let n = single_sp(c, &admission, &slug, &deps);
+    let path = match create(&n) {
+        Ok(p) => p,
+        Err(e) => return failure(err, e),
+    };
+    if let Err(e) = admission.retire(&slug) {
+        return failure(err, e);
+    }
+    if let Some(p) = &admission.parent {
+        if let Err(e) = link_parent(&admission.root, &c.project, p, &slug, &deps) {
+            return failure(err, e);
+        }
+    }
+    report_created(c, &admission.repo, &n, path, err)
+}
+
+fn check_repository(
+    c: &Cli,
+    admission: &Admission,
+    slug: &str,
+    deps: &[String],
+    err: &mut String,
+) -> Res<()> {
+    let atras = kf_git::stdout_in(&admission.repo, &["rev-list", "--count", "HEAD..master"])
         .and_then(|s| s.trim().parse::<i64>().ok())
         .unwrap_or(0);
     if atras > 0 {
@@ -1091,21 +1199,31 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         ));
     }
     let master_paths: Vec<String> =
-        kf_git::stdout_in(&repo, &["ls-tree", "-r", "--name-only", "master"])
+        kf_git::stdout_in(&admission.repo, &["ls-tree", "-r", "--name-only", "master"])
             .map(|s| s.lines().map(String::from).collect())
             .unwrap_or_default();
-    if let Err(e) = check_master(&c.project, &slug, &master_paths) {
-        return fail(err, e);
-    }
-    if let Err(e) = check_links(&root, &c.project, parent.as_deref(), &deps) {
-        return fail(err, e);
-    }
-    let mut n = NewSp::new(&root, &c.project, &slug, &priority, today);
+    check_master(&c.project, slug, &master_paths)?;
+    check_links(
+        &admission.root,
+        &c.project,
+        admission.parent.as_deref(),
+        deps,
+    )
+}
+
+fn single_sp(c: &Cli, admission: &Admission, slug: &str, deps: &[String]) -> NewSp {
+    let mut n = NewSp::new(
+        &admission.root,
+        &c.project,
+        slug,
+        &admission.priority,
+        admission.today,
+    );
     n.central = Some(crate::sp_resolve::sp_root().join(&c.project).join("TODO"));
-    n.parent = parent.clone();
-    n.depends_on = deps.clone();
+    n.parent = admission.parent.clone();
+    n.depends_on = deps.to_vec();
     n.modo = c.modo.clone();
-    n.auth = auth;
+    n.auth = admission.auth.clone();
     n.gates = c.gates.clone();
     n.prova = c.prova.clone();
     n.perfil = Perfil {
@@ -1119,19 +1237,11 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     n.michi = c.michi.clone();
     n.ui = c.ui;
     n.origem = c.origem.clone();
-    n.extra = force_line.into_iter().collect();
-    let path = match create(&n) {
-        Ok(p) => p,
-        Err(e) => return fail(err, e),
-    };
-    if let Err(e) = retire(&slug) {
-        return fail(err, e);
-    }
-    if let Some(p) = &parent {
-        if let Err(e) = link_parent(&root, &c.project, p, &slug, &deps) {
-            return fail(err, e);
-        }
-    }
+    n.extra = admission.force_line.clone().into_iter().collect();
+    n
+}
+
+fn report_created(c: &Cli, repo: &Path, n: &NewSp, path: PathBuf, mut err: String) -> Reply {
     if let Ok(texto) = std::fs::read_to_string(&path) {
         let fm = crate::frontmatter::parse(&texto)
             .unwrap_or_else(|_| crate::frontmatter::Frontmatter::default());
@@ -1146,7 +1256,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     ));
     err.push_str(&format!(
         "modelo sp-autor (painel kf sp-autor que preenche o SP): {}\n",
-        sp_author_model(&repo)
+        sp_author_model(repo)
     ));
     if let Some(dir) = c.root.as_deref().filter(|d| !path.starts_with(d)) {
         err.push_str(&format!(

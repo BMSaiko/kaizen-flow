@@ -67,12 +67,17 @@ type Case = (
 );
 
 fn table() -> Vec<Case> {
-    let verify = || facts("Doing", &ALL[2..]);
-    let ship = |r: Option<Remote>| {
-        let mut f = shipping(r);
-        f.verdict.result = Some("APROVADO".into());
-        f
-    };
+    [
+        work_cases(),
+        verify_cases(),
+        publish_cases(),
+        merge_cases(),
+        closing_cases(),
+    ]
+    .concat()
+}
+
+fn work_cases() -> Vec<Case> {
     vec![
         (
             "todo not approved",
@@ -168,6 +173,12 @@ fn table() -> Vec<Case> {
             true,
             None,
         ),
+    ]
+}
+
+fn verify_cases() -> Vec<Case> {
+    let verify = || facts("Doing", &ALL[2..]);
+    vec![
         (
             "sp gates not proven",
             verify(),
@@ -251,6 +262,12 @@ fn table() -> Vec<Case> {
             true,
             Some(EC_BEHIND),
         ),
+    ]
+}
+
+fn publish_cases() -> Vec<Case> {
+    let ship = approved_ship;
+    vec![
         (
             "ship without a repo",
             ship(None),
@@ -286,6 +303,12 @@ fn table() -> Vec<Case> {
             true,
             None,
         ),
+    ]
+}
+
+fn merge_cases() -> Vec<Case> {
+    let ship = approved_ship;
+    vec![
         (
             "ci running",
             ship(open_pr("pendente")),
@@ -364,6 +387,11 @@ fn table() -> Vec<Case> {
             true,
             None,
         ),
+    ]
+}
+
+fn closing_cases() -> Vec<Case> {
+    vec![
         (
             "worktree missing",
             Facts {
@@ -395,6 +423,12 @@ fn table() -> Vec<Case> {
             None,
         ),
     ]
+}
+
+fn approved_ship(r: Option<Remote>) -> Facts {
+    let mut f = shipping(r);
+    f.verdict.result = Some("APROVADO".into());
+    f
 }
 
 fn worktree_repair() -> Repair {

@@ -898,76 +898,10 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
         suffix = " estimado";
     }
     if let Some(tokens) = measured {
-        return match limite_medicao(&o, ctx) {
-            Ok(limite) => {
-                let (aviso, handoff) = if o.local && o.limit.filter(|l| *l > 0).is_none() {
-                    match local_thresholds(&ctx.modelos_path, limite) {
-                        Ok(v) => v,
-                        Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
-                    }
-                } else {
-                    (None, None)
-                };
-                let estado = if o.handoff {
-                    let alvo = handoff.map_or(limite as f64 * HANDOFF_RATIO, |h| h as f64);
-                    if tokens as f64 >= alvo {
-                        "handoff"
-                    } else {
-                        "ok"
-                    }
-                } else if let Some(a) = aviso {
-                    if tokens >= limite {
-                        "limite"
-                    } else if tokens >= a {
-                        "aviso"
-                    } else {
-                        "ok"
-                    }
-                } else {
-                    state(tokens, limite)
-                };
-                if o.json {
-                    let saida = crate::agent_out::AgentOut::new(
-                        estado == "ok",
-                        format!("contexto em {tokens} de {limite} ({estado}){suffix}"),
-                        if estado == "ok" {
-                            "continua"
-                        } else {
-                            "handoff agora"
-                        },
-                    );
-                    return (format!("{}\n", saida.json()), String::new(), 0);
-                }
-                (format!("{tokens} {estado}{suffix}\n"), String::new(), 0)
-            }
-            Err(e) => (String::new(), format!("erro: {e}\n"), 2),
-        };
+        return report_measured(&o, ctx, tokens, suffix);
     }
     if let Some(t) = o.transcript.as_ref().filter(|t| !t.is_empty()) {
-        return match context_tokens(t) {
-            Ok(Some(tokens)) => {
-                let limit = match limite_medicao(&o, ctx) {
-                    Ok(l) => l,
-                    Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
-                };
-                let estado = state(tokens, limit);
-                if o.json {
-                    let saida = crate::agent_out::AgentOut::new(
-                        estado == "ok",
-                        format!("contexto em {tokens} de {limit} ({estado})"),
-                        if estado == "ok" {
-                            "continua"
-                        } else {
-                            "handoff agora"
-                        },
-                    );
-                    return (format!("{}\n", saida.json()), String::new(), 0);
-                }
-                (format!("{tokens} {estado}\n"), String::new(), 0)
-            }
-            Ok(None) => (String::new(), "sem usage no transcript\n".into(), 1),
-            Err(_) => (String::new(), "erro a ler o transcript\n".into(), 1),
-        };
+        return report_transcript(&o, ctx, t);
     }
     if o.json {
         let saida =
@@ -984,6 +918,73 @@ pub fn run(args: &[String], ctx: &Ctx, stdin: impl FnOnce() -> Vec<u8>) -> (Stri
         String::new(),
         0,
     )
+}
+
+fn report_measured(o: &Opcoes, ctx: &Ctx, tokens: i128, suffix: &str) -> (String, String, i32) {
+    let limite = match limite_medicao(o, ctx) {
+        Ok(limite) => limite,
+        Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
+    };
+    let (aviso, handoff) = if o.local && o.limit.filter(|l| *l > 0).is_none() {
+        match local_thresholds(&ctx.modelos_path, limite) {
+            Ok(v) => v,
+            Err(e) => return (String::new(), format!("erro: {e}\n"), 2),
+        }
+    } else {
+        (None, None)
+    };
+    let estado = if o.handoff {
+        let alvo = handoff.map_or(limite as f64 * HANDOFF_RATIO, |h| h as f64);
+        if tokens as f64 >= alvo {
+            "handoff"
+        } else {
+            "ok"
+        }
+    } else if let Some(a) = aviso {
+        if tokens >= limite {
+            "limite"
+        } else if tokens >= a {
+            "aviso"
+        } else {
+            "ok"
+        }
+    } else {
+        state(tokens, limite)
+    };
+    render_state(o.json, tokens, limite, estado, suffix)
+}
+
+fn render_state(
+    json: bool,
+    tokens: i128,
+    limit: i128,
+    estado: &str,
+    suffix: &str,
+) -> (String, String, i32) {
+    if json {
+        let saida = crate::agent_out::AgentOut::new(
+            estado == "ok",
+            format!("contexto em {tokens} de {limit} ({estado}){suffix}"),
+            if estado == "ok" {
+                "continua"
+            } else {
+                "handoff agora"
+            },
+        );
+        return (format!("{}\n", saida.json()), String::new(), 0);
+    }
+    (format!("{tokens} {estado}{suffix}\n"), String::new(), 0)
+}
+
+fn report_transcript(o: &Opcoes, ctx: &Ctx, transcript: &str) -> (String, String, i32) {
+    match context_tokens(transcript) {
+        Ok(Some(tokens)) => match limite_medicao(o, ctx) {
+            Ok(limit) => render_state(o.json, tokens, limit, state(tokens, limit), ""),
+            Err(e) => (String::new(), format!("erro: {e}\n"), 2),
+        },
+        Ok(None) => (String::new(), "sem usage no transcript\n".into(), 1),
+        Err(_) => (String::new(), "erro a ler o transcript\n".into(), 1),
+    }
 }
 
 /// `Ctx` do processo real: variáveis de ambiente, `tempfile.gettempdir()` e `~/.claude/loops`.

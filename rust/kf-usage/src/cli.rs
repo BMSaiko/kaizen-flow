@@ -110,33 +110,43 @@ fn expand_home(rel: &str) -> String {
     }
 }
 
-pub fn run(args: &[String]) -> (String, String, i32) {
+type Output = (String, String, i32);
+
+fn failure(message: String, rc: i32) -> Output {
+    (String::new(), message, rc)
+}
+
+pub fn run(args: &[String]) -> Output {
     let cmd = match args.first() {
         Some(c) if c == "usage" || c == "report" => c.clone(),
         Some(other) => {
-            return (
-                String::new(),
+            return failure(
                 format!("invalid choice: '{other}' (choose from 'usage', 'report')\n"),
                 2,
             )
         }
-        None => {
-            return (
-                String::new(),
-                "the following arguments are required: cmd\n".to_string(),
-                2,
-            )
-        }
+        None => return failure("the following arguments are required: cmd\n".to_string(), 2),
     };
     let a = match parse_args(&cmd, &args[1..]) {
         Ok(a) => a,
-        Err((msg, rc)) => return (String::new(), format!("{msg}\n"), rc),
+        Err((msg, rc)) => return failure(format!("{msg}\n"), rc),
     };
 
     let repo = Path::new(&a.repo).to_path_buf();
     let cfg = read_config(&repo);
-    let prices_arg = a.prices.clone().or_else(|| cfg.prices.clone());
-    let prices_path: Option<PathBuf> = prices_arg.map(|p| {
+    let pricing = match load_pricing(&a, &cfg) {
+        Ok(p) => p,
+        Err(msg) => return failure(format!("{msg}\n"), 1),
+    };
+    if cmd == "usage" {
+        run_usage(&a, &pricing)
+    } else {
+        run_report(&a, &cfg, &pricing)
+    }
+}
+
+fn load_pricing(a: &Args, cfg: &crate::config::Config) -> Result<Pricing, String> {
+    let prices_path: Option<PathBuf> = a.prices.clone().or_else(|| cfg.prices.clone()).map(|p| {
         let path = Path::new(&p);
         if path.is_absolute() {
             path.to_path_buf()
@@ -144,77 +154,68 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             join_clean(&a.repo, &p)
         }
     });
-    let pricing = match Pricing::load(prices_path.as_deref()) {
-        Ok(p) => p,
-        Err(msg) => return (String::new(), format!("{msg}\n"), 1),
-    };
-    if cmd == "usage" {
-        let since = if let Some(s) = &a.since {
-            match parse_since(s) {
-                Some(t) => Some(t),
-                None => {
-                    return (
-                        String::new(),
-                        format!("invalid --since '{s}' (expected YYYY-MM-DD)\n"),
-                        2,
-                    )
-                }
-            }
-        } else if let Some(days) = a.days {
-            if days <= 0 {
-                return (
-                    String::new(),
-                    "--days must be a positive number\n".to_string(),
-                    2,
-                );
-            }
-            let back = SignedDuration::from_hours(days.saturating_mul(24));
-            Some(Timestamp::now().checked_sub(back).unwrap_or(Timestamp::MIN))
-        } else {
-            None
-        };
-        let (recs, warnings) = load_records(a.claude_root.as_deref(), since);
-        let out = if recs.is_empty() {
-            "No data.\n".to_string()
-        } else {
-            format!(
-                "{}\n",
-                render_text(&aggregate(&recs, &pricing), a.top as usize)
-            )
-        };
-        return (out, warnings, 0);
-    }
+    Pricing::load(prices_path.as_deref())
+}
 
+fn usage_since(a: &Args) -> Result<Option<Timestamp>, String> {
+    if let Some(s) = &a.since {
+        return parse_since(s)
+            .map(Some)
+            .ok_or_else(|| format!("invalid --since '{s}' (expected YYYY-MM-DD)\n"));
+    }
+    let Some(days) = a.days else {
+        return Ok(None);
+    };
+    if days <= 0 {
+        return Err("--days must be a positive number\n".to_string());
+    }
+    let back = SignedDuration::from_hours(days.saturating_mul(24));
+    Ok(Some(
+        Timestamp::now().checked_sub(back).unwrap_or(Timestamp::MIN),
+    ))
+}
+
+fn run_usage(a: &Args, pricing: &Pricing) -> Output {
+    let since = match usage_since(a) {
+        Ok(since) => since,
+        Err(message) => return failure(message, 2),
+    };
+    let (recs, warnings) = load_records(a.claude_root.as_deref(), since);
+    let out = if recs.is_empty() {
+        "No data.\n".to_string()
+    } else {
+        format!(
+            "{}\n",
+            render_text(&aggregate(&recs, pricing), a.top as usize)
+        )
+    };
+    (out, warnings, 0)
+}
+
+fn run_report(a: &Args, cfg: &crate::config::Config, pricing: &Pricing) -> Output {
     let (mon, nxt) = match week_bounds(a.week.as_deref()) {
         Ok(v) => v,
-        Err(msg) => return (String::new(), format!("{msg}\n"), 2),
+        Err(msg) => return failure(format!("{msg}\n"), 2),
     };
     let label = week_label(mon);
-    let (lo, hi) = match (midnight(mon), midnight(nxt)) {
-        (Some(lo), Some(hi)) => (lo, hi),
-        _ => return (String::new(), "invalid week bounds\n".to_string(), 2),
+    let (Some(lo), Some(hi)) = (midnight(mon), midnight(nxt)) else {
+        return failure("invalid week bounds\n".to_string(), 2);
     };
     let (all, warnings) = load_records(a.claude_root.as_deref(), Some(lo));
     let recs: Vec<Record> = all.into_iter().filter(|r| r.ts < hi).collect();
-    let text = render_report(&label, mon, nxt, &aggregate(&recs, &pricing));
+    let text = render_report(&label, mon, nxt, &aggregate(&recs, pricing));
     if a.print {
         return (format!("{text}\n"), warnings, 0);
     }
     let out_dir = join_clean(&a.repo, a.out.as_deref().unwrap_or(&cfg.reports_dir));
     let file = out_dir.join(format!("{label}.md"));
-    if let Err(e) = std::fs::create_dir_all(file.parent().unwrap_or(Path::new("."))) {
-        return (
-            String::new(),
-            format!("cannot write {}: {e}\n", file.display()),
-            1,
-        );
+    match write_report(&file, &text) {
+        Ok(()) => (format!("{}\n", file.display()), warnings, 0),
+        Err(e) => failure(format!("cannot write {}: {e}\n", file.display()), 1),
     }
-    if let Err(e) = std::fs::write(&file, &text) {
-        return (
-            String::new(),
-            format!("cannot write {}: {e}\n", file.display()),
-            1,
-        );
-    }
-    (format!("{}\n", file.display()), warnings, 0)
+}
+
+fn write_report(file: &Path, text: &str) -> std::io::Result<()> {
+    std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")))?;
+    std::fs::write(file, text)
 }

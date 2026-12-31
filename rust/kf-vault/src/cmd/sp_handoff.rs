@@ -421,6 +421,195 @@ fn run_spawn(a: &Args) -> u8 {
     )
 }
 
+fn check_launch_guards(a: &Args) -> Res<()> {
+    if a.auto {
+        let Some(target) = &a.launch else {
+            return err("--auto só com --launch");
+        };
+        sp_progress::require_doing(Path::new(target)).map_err(string_err)?;
+    }
+    if let Some(target) = &a.launch {
+        let folder = crate::cmd::handoff::default_dir();
+        if !a.allow_stalled && policy::halted(&folder, &sp_key(target)) {
+            return err(policy::halt_message());
+        }
+    }
+    Ok(())
+}
+
+fn run_resolve(slug: &Option<String>, cwd: &Path, agent: Option<&str>, sp_root: &Path) -> Res<()> {
+    let claims = sp_progress::agent_claims(cwd, agent);
+    let path = sp_progress::resolve(
+        sp_root,
+        slug.as_deref().filter(|s| !s.is_empty()),
+        claims.as_ref(),
+        agent,
+    )
+    .map_err(string_err)?;
+    println!("{}", path.display());
+    Ok(())
+}
+
+fn check_warnings(cwd: &Path, body: &str, strict: bool) -> Res<()> {
+    let mut warnings = git_warnings(cwd);
+    warnings.extend(sp_progress::verify_warning(body));
+    for w in &warnings {
+        eprintln!("aviso: {w}");
+    }
+    if strict && !warnings.is_empty() {
+        return Err(HandoffError(format!(
+            "--estrito: {} aviso(s) antes de gravar",
+            warnings.len()
+        )));
+    }
+    Ok(())
+}
+
+fn checked_body(sp_text: &str, key: &str, body: &str, cwd: &Path) -> Res<String> {
+    let mut bases = vec![cwd.to_path_buf()];
+    bases.extend(policy::sp_worktree(sp_text, key, cwd));
+    bases.extend(policy::roots(body, cwd));
+    let body = policy::current_paths(body, &bases);
+    let mut problems: Vec<String> = sp_progress::check_resume_fields(&body)
+        .err()
+        .filter(|_| !policy::nothing_left(&body))
+        .into_iter()
+        .collect();
+    problems.extend(policy::problems(&body));
+    if !policy::nothing_left(&body) {
+        problems.extend(policy::read_problems(&body, &bases));
+    }
+    policy::report(problems).map_err(string_err)?;
+    Ok(body)
+}
+
+fn report_program_sync(target: &str) -> Res<()> {
+    println!("progresso registado em {target}");
+    match sp_progress::sync_program(Path::new(target)).map_err(string_err)? {
+        Some(next) => println!("{next}"),
+        None => {
+            let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+            let target_canon = canon(Path::new(target));
+            let in_central = kf_sp::sp_resolve::central_sps()
+                .iter()
+                .any(|s| canon(&s.path) == target_canon);
+            if !in_central {
+                eprintln!(
+                        "aviso: {target} não está na pasta central; o programa não foi sincronizado (move o ficheiro do SP para a pasta central)"
+                    );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn run_write(a: &Args, target: &str, cwd: &Path) -> Res<()> {
+    let file = a
+        .file
+        .as_deref()
+        .ok_or_else(|| HandoffError("--write exige --file".into()))?;
+    let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
+    check_warnings(cwd, &body, a.strict)?;
+    let sp_text = std::fs::read_to_string(target).map_err(|e| HandoffError(e.to_string()))?;
+    let key = sp_key(target);
+    let folder = crate::cmd::handoff::default_dir();
+    let session_id = crate::loops::session_id();
+    let session = policy::Session {
+        id: session_id.as_deref(),
+        now: crate::time::agora(),
+    };
+    let mark = sp_fingerprint(&sp_text, &key, &body, cwd);
+    let body = checked_body(&sp_text, &key, &body, cwd)?;
+    let verdict =
+        policy::evaluate(&folder, &key, &body, mark.as_deref(), &session).map_err(string_err)?;
+    sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;
+    policy::commit(&folder, &key, &verdict).map_err(string_err)?;
+    if verdict.halted {
+        eprintln!("aviso: {}", policy::halt_message());
+    }
+    report_program_sync(target)
+}
+
+fn run_send(a: &Args, sp: &str, harness: &str, env: &HashMap<String, String>) -> Res<()> {
+    let backend = a.backend.clone().unwrap_or_else(|| "herdr".into());
+    let id = match a.pane.clone() {
+        Some(x) => x,
+        None => pane::pane_id(env, Some(&backend))?,
+    };
+    let ack_dir = crate::cmd::handoff::default_dir();
+    crate::cmd::sp_ack::mark_pending(&ack_dir, sp, crate::cmd::handoff::now_epoch())
+        .map_err(string_err)?;
+    send(
+        &mut RealIo,
+        sp,
+        harness,
+        a.nivel.as_deref(),
+        &Delivery {
+            pane: &id,
+            backend: &backend,
+            timing: &Timing::default(),
+            inspect: &Inspect::CheckPrompt,
+            confirm: true,
+        },
+    )?;
+    let waited = crate::cmd::sp_ack::wait_ack(
+        &ack_dir,
+        sp,
+        crate::cmd::sp_ack::ACK_TIMEOUT,
+        &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
+        &crate::cmd::handoff::now_epoch,
+    );
+    if let Err(msg) = waited {
+        eprintln!("sp-handoff: {msg}");
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(ack_dir.join("ack-alerts.log"))
+        {
+            use std::io::Write;
+            let _ = writeln!(f, "sp-handoff: {msg}");
+        }
+        let _ = Command::new("notify-send")
+            .arg("sp-handoff")
+            .arg(&msg)
+            .status();
+    }
+    Ok(())
+}
+
+fn run_launch(a: &Args, harness: &str, env: &HashMap<String, String>) -> Res<()> {
+    let sp = a.launch.clone().unwrap_or_default();
+    let mut copy = |t: &str| pane::copy_text(t);
+    let mut spawn = |args: &[String], env: &[(String, String)]| {
+        pane::launch_detached_sub("sp-handoff", args, env)
+    };
+    let mut out = |t: &str| println!("{t}");
+    let launched = launch(
+        &sp,
+        &Caller {
+            pane: a.pane.as_deref(),
+            backend: a.backend.as_deref(),
+            env,
+        },
+        harness,
+        a.nivel.as_deref(),
+        &mut Outlets {
+            copy: &mut copy,
+            spawn: &mut spawn,
+            out: &mut out,
+        },
+    )?;
+    if launched.is_some() {
+        let cmds = resume_commands(harness, &sp, a.nivel.as_deref())?;
+        println!(
+            "a continuar neste painel em {:.0}s: {}",
+            pane::SEND_DELAY,
+            cmds.join(" e ")
+        );
+    }
+    Ok(())
+}
+
 fn execute(a: Args) -> Res<u8> {
     let env = pane::process_env();
     let harness = a
@@ -434,138 +623,16 @@ fn execute(a: Args) -> Res<u8> {
         .clone()
         .map(PathBuf::from)
         .unwrap_or_else(|| sp_root_for(agent.as_deref(), &cwd));
-    if a.auto {
-        let Some(target) = &a.launch else {
-            return err("--auto só com --launch");
-        };
-        sp_progress::require_doing(Path::new(target)).map_err(string_err)?;
-    }
-    if let Some(target) = &a.launch {
-        let folder = crate::cmd::handoff::default_dir();
-        if !a.allow_stalled && policy::halted(&folder, &sp_key(target)) {
-            return err(policy::halt_message());
-        }
-    }
+    check_launch_guards(&a)?;
     if a.spawn {
         return Ok(run_spawn(&a));
     }
     if let Some(slug) = &a.resolve {
-        let claims = sp_progress::agent_claims(&cwd, agent.as_deref());
-        let path = sp_progress::resolve(
-            &sp_root,
-            slug.as_deref().filter(|s| !s.is_empty()),
-            claims.as_ref(),
-            agent.as_deref(),
-        )
-        .map_err(string_err)?;
-        println!("{}", path.display());
+        run_resolve(slug, &cwd, agent.as_deref(), &sp_root)?;
     } else if let Some(target) = &a.write {
-        let file = a
-            .file
-            .as_deref()
-            .ok_or_else(|| HandoffError("--write exige --file".into()))?;
-        let body = std::fs::read_to_string(file).map_err(|e| HandoffError(e.to_string()))?;
-        let mut warnings = git_warnings(&cwd);
-        warnings.extend(sp_progress::verify_warning(&body));
-        for w in &warnings {
-            eprintln!("aviso: {w}");
-        }
-        if a.strict && !warnings.is_empty() {
-            return Err(HandoffError(format!(
-                "--estrito: {} aviso(s) antes de gravar",
-                warnings.len()
-            )));
-        }
-        let sp_text = std::fs::read_to_string(target).map_err(|e| HandoffError(e.to_string()))?;
-        let key = sp_key(target);
-        let folder = crate::cmd::handoff::default_dir();
-        let session_id = crate::loops::session_id();
-        let session = policy::Session {
-            id: session_id.as_deref(),
-            now: crate::time::agora(),
-        };
-        let mark = sp_fingerprint(&sp_text, &key, &body, &cwd);
-        let mut bases = vec![cwd.clone()];
-        bases.extend(policy::sp_worktree(&sp_text, &key, &cwd));
-        bases.extend(policy::roots(&body, &cwd));
-        let body = policy::current_paths(&body, &bases);
-        let mut problems: Vec<String> = sp_progress::check_resume_fields(&body)
-            .err()
-            .filter(|_| !policy::nothing_left(&body))
-            .into_iter()
-            .collect();
-        problems.extend(policy::problems(&body));
-        if !policy::nothing_left(&body) {
-            problems.extend(policy::read_problems(&body, &bases));
-        }
-        policy::report(problems).map_err(string_err)?;
-        let verdict = policy::evaluate(&folder, &key, &body, mark.as_deref(), &session)
-            .map_err(string_err)?;
-        sp_progress::write(Path::new(target), &body, None).map_err(string_err)?;
-        policy::commit(&folder, &key, &verdict).map_err(string_err)?;
-        if verdict.halted {
-            eprintln!("aviso: {}", policy::halt_message());
-        }
-        println!("progresso registado em {target}");
-        match sp_progress::sync_program(Path::new(target)).map_err(string_err)? {
-            Some(next) => println!("{next}"),
-            None => {
-                let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-                let target_canon = canon(Path::new(target));
-                let in_central = kf_sp::sp_resolve::central_sps()
-                    .iter()
-                    .any(|s| canon(&s.path) == target_canon);
-                if !in_central {
-                    eprintln!(
-                        "aviso: {target} não está na pasta central; o programa não foi sincronizado (move o ficheiro do SP para a pasta central)"
-                    );
-                }
-            }
-        }
+        run_write(&a, target, &cwd)?;
     } else if let Some(sp) = &a.send {
-        let backend = a.backend.clone().unwrap_or_else(|| "herdr".into());
-        let id = match a.pane.clone() {
-            Some(x) => x,
-            None => pane::pane_id(&env, Some(&backend))?,
-        };
-        let ack_dir = crate::cmd::handoff::default_dir();
-        crate::cmd::sp_ack::mark_pending(&ack_dir, sp, crate::cmd::handoff::now_epoch())
-            .map_err(string_err)?;
-        send(
-            &mut RealIo,
-            sp,
-            &harness,
-            a.nivel.as_deref(),
-            &Delivery {
-                pane: &id,
-                backend: &backend,
-                timing: &Timing::default(),
-                inspect: &Inspect::CheckPrompt,
-                confirm: true,
-            },
-        )?;
-        let waited = crate::cmd::sp_ack::wait_ack(
-            &ack_dir,
-            sp,
-            crate::cmd::sp_ack::ACK_TIMEOUT,
-            &mut |s| std::thread::sleep(std::time::Duration::from_secs_f64(s)),
-            &crate::cmd::handoff::now_epoch,
-        );
-        if let Err(msg) = waited {
-            eprintln!("sp-handoff: {msg}");
-            if let Ok(mut f) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(ack_dir.join("ack-alerts.log"))
-            {
-                use std::io::Write;
-                let _ = writeln!(f, "sp-handoff: {msg}");
-            }
-            let _ = Command::new("notify-send")
-                .arg("sp-handoff")
-                .arg(&msg)
-                .status();
-        }
+        run_send(&a, sp, &harness, &env)?;
     } else if a.stats {
         println!(
             "{}",
@@ -592,35 +659,7 @@ fn execute(a: Args) -> Res<u8> {
             println!("{line}");
         }
     } else {
-        let sp = a.launch.clone().unwrap_or_default();
-        let mut copy = |t: &str| pane::copy_text(t);
-        let mut spawn = |args: &[String], env: &[(String, String)]| {
-            pane::launch_detached_sub("sp-handoff", args, env)
-        };
-        let mut out = |t: &str| println!("{t}");
-        let launched = launch(
-            &sp,
-            &Caller {
-                pane: a.pane.as_deref(),
-                backend: a.backend.as_deref(),
-                env: &env,
-            },
-            &harness,
-            a.nivel.as_deref(),
-            &mut Outlets {
-                copy: &mut copy,
-                spawn: &mut spawn,
-                out: &mut out,
-            },
-        )?;
-        if launched.is_some() {
-            let cmds = resume_commands(&harness, &sp, a.nivel.as_deref())?;
-            println!(
-                "a continuar neste painel em {:.0}s: {}",
-                pane::SEND_DELAY,
-                cmds.join(" e ")
-            );
-        }
+        run_launch(&a, &harness, &env)?;
     }
     Ok(0)
 }

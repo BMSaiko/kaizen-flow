@@ -21,6 +21,7 @@ The shared rules live in `rust/Cargo.toml`, under `[workspace.lints]`.
 | `unreachable_pub` | a `pub` item that no other crate can reach |
 | `allow_attributes_without_reason` | `#[allow]` or `#[expect]` without `reason = "..."` |
 | `unwrap_used`, `expect_used` | `unwrap` or `expect` outside test code |
+| `too_many_lines` | a function body over 100 lines, tests included; split it by responsibility |
 
 A new crate needs this in its `Cargo.toml`:
 
