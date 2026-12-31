@@ -58,6 +58,23 @@ Precedence: SP frontmatter > `desenvolvimento` > `pergunta`. An autonomous merge
 
 ### `test.cmd`
 
+### Lint rules
+
+`kf init` writes strong lint rules in a new project (a git repo with no commit).
+In any other project it only prints what it would write; `kf init --lints` accepts.
+
+| Written | Content |
+|---|---|
+| `Cargo.toml` | `unreachable_pub`, `unwrap_used`, `expect_used`, `allow_attributes_without_reason`, `too_many_lines` on `deny`; in a workspace, each member inherits them |
+| `clippy.toml` | `unwrap` and `expect` allowed in tests |
+| `kaizen.config.json` | `gate.full` with the test and lint commands; the push guard then requires `kf gate --full` |
+
+Existing lint config and an existing `gate` are never edited: the missing rules are printed.
+Node and Python get a gate only when a lint step is recognised (`npm run lint`, ruff). Go and other projects are reported as not covered.
+Path dependencies that are not listed in `workspace.members` are not edited.
+
+### Test command
+
 `kf init` looks for the target project's test command by reading manifest files only (it never runs anything and never reads `.env` or secrets), first match wins:
 
 | File | `test.cmd` |

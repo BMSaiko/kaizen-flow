@@ -25,21 +25,16 @@ pub fn git_out(dir: &str, args: &[&str]) -> Option<String> {
 }
 
 pub(crate) fn repo_info(dir: &str) -> Option<RepoInfo> {
-    let text = git_out(
-        dir,
-        &[
-            "rev-parse",
-            "--show-toplevel",
-            "--abbrev-ref",
-            "HEAD",
-            "--absolute-git-dir",
-        ],
-    )?;
+    let text = git_out(dir, &["rev-parse", "--show-toplevel", "--absolute-git-dir"])?;
     let mut lines = text.lines();
+    let toplevel = lines.next()?.to_string();
+    let git_dir = lines.next()?.to_string();
+    let branch =
+        git_out(dir, &["symbolic-ref", "--short", "-q", "HEAD"]).unwrap_or_else(|| "HEAD".into());
     Some(RepoInfo {
-        toplevel: lines.next()?.to_string(),
-        branch: lines.next()?.to_string(),
-        git_dir: lines.next()?.to_string(),
+        toplevel,
+        branch,
+        git_dir,
     })
 }
 

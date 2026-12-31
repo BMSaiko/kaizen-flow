@@ -1,6 +1,7 @@
 pub mod demo;
 pub mod doctor;
 pub mod init;
+mod lints;
 pub mod privacy;
 
 use std::path::{Path, PathBuf};
