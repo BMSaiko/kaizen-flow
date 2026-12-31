@@ -68,17 +68,27 @@ pub fn verify_path(sp_path: &Path) -> Option<std::path::PathBuf> {
     Some(project.join("proofs").join(format!("{slug}-verify.md")))
 }
 
-fn central_verify(nome: &str, project: Option<&str>) -> Option<String> {
-    let slug = nome
-        .strip_suffix(".md")
-        .unwrap_or(nome)
-        .strip_suffix("-verify")?;
-    let sps = crate::sp_resolve::central_sps();
-    let found = crate::sp_find::find(&sps, slug, project.unwrap_or(""));
-    match found.as_slice() {
-        [sp] if sp.slug == slug => verify_path(&sp.path).map(|p| p.to_string_lossy().into_owned()),
-        _ => None,
+fn central_destination(nome: &str, project: Option<&str>) -> Option<String> {
+    if !nome_ok(nome) || nome.contains("..") {
+        return None;
     }
+    let stem = nome.strip_suffix(".md").unwrap_or(nome);
+    let sps = crate::sp_resolve::central_sps();
+    let story = sps
+        .iter()
+        .filter(|s| project.is_none_or(|p| s.project == p))
+        .filter(|s| {
+            stem.strip_prefix(s.slug.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+        })
+        .max_by_key(|s| s.slug.len())?;
+    let folder = story.path.parent()?.parent()?.join("proofs");
+    Some(
+        folder
+            .join(format!("{stem}.md"))
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 fn copy_to(src: &str, dst: String, forcar: bool) -> Result<String, String> {
@@ -153,7 +163,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     let central = a
         .get("root")
         .is_none()
-        .then(|| central_verify(nome, a.get("project")))
+        .then(|| central_destination(nome, a.get("project")))
         .flatten();
     let written = match central {
         Some(dst) => copy_to(&normalizar(origem), dst, a.flag("forcar")),

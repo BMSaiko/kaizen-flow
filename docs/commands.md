@@ -109,7 +109,7 @@ Bad input (invalid `--since`/`--week`/`--days`, malformed prices or `settings.js
 | `kf sp-gates-parse` | Parse the gates of an SP file as JSON |
 | `kf sp-forbidden` | Check a command against the forbidden-command list |
 | `kf sp-provas` | List the proofs recorded for an SP |
-| `kf sp-prova` | Record a proof file for an SP (copies bytes into sp/proofs/) |
+| `kf sp-prova` | Record a proof file for an SP (copies bytes into sp/proofs/; a name that starts with a central story slug goes to that project's proofs/, unless `--root` is given) |
 | `kf sp-arquivar` | Archive named Done SPs to the vault |
 | `kf sp-organize` | Organize SP folders by project and state |
 | `kf sp-janela` | Measure SP window thresholds from handoff history |
