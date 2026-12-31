@@ -67,8 +67,8 @@ fn bracos_match(fonte: &str) -> Vec<String> {
 
 fn const_comandos(fonte: &str) -> Vec<String> {
     let inicio = fonte
-        .find("pub const COMMANDS: &[&str] = &[")
-        .expect("pub const COMMANDS em rust/kf/src/commands.rs");
+        .find("pub(crate) const COMMANDS: &[&str] = &[")
+        .expect("pub(crate) const COMMANDS em rust/kf/src/commands.rs");
     let cauda = &fonte[inicio..];
     let fim = cauda.find("];").expect("fecho do const COMANDOS");
     literais(&cauda[..fim])
