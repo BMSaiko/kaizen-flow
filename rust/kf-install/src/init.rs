@@ -1,4 +1,4 @@
-use crate::{docs_root_of, sp_root_of, target, Out};
+use crate::{docs_root_of, lints, sp_root_of, target, Out};
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
@@ -101,6 +101,12 @@ fn write_method(dest: &Path, method: &str) -> Result<bool, String> {
     Ok(true)
 }
 
+fn write_gate(dest: &Path, commands: &[String]) -> Result<(), String> {
+    let mut cfg = read_cfg(dest).ok_or("kaizen.config.json is unreadable")?;
+    cfg.insert("gate".into(), json!({ "full": commands }));
+    save(dest, &cfg)
+}
+
 pub fn install(dest: &Path, method: Option<&str>) -> Result<String, String> {
     if let Some(m) = method {
         if !METHODS.contains(&m) {
@@ -139,6 +145,7 @@ pub fn install(dest: &Path, method: Option<&str>) -> Result<String, String> {
 
 pub fn run(args: &[String]) -> Out {
     let mut method = None;
+    let mut accept = false;
     let mut pos = Vec::new();
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -153,11 +160,20 @@ pub fn run(args: &[String]) -> Out {
                     )
                 }
             }
+        } else if a == "--lints" {
+            accept = true;
         } else {
             pos.push(a.clone());
         }
     }
-    match install(&target(pos.first()), method.as_deref()) {
+    let command = match pos.first() {
+        Some(repo) => format!("kf init {repo} --lints"),
+        None => "kf init --lints".to_string(),
+    };
+    let dest = target(pos.first());
+    let result = install(&dest, method.as_deref())
+        .and_then(|out| Ok(out + &lints::run(&dest, accept, &command, write_gate)?));
+    match result {
         Ok(o) => (o, String::new(), 0),
         Err(e) => (String::new(), format!("error: {e}\n"), 1),
     }

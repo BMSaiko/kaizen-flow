@@ -83,7 +83,7 @@ pub(crate) const TABLE: &[Entry] = &[
     e("notes-hook", "hook", "Hook that updates the daily notes", "kf notes-hook --hook [--stamp PATH] [--repo DIR]"),
     e("docs-spec", "doc", "List the project docs standard by level or detect the project kind", kf_projdocs::USAGE),
     e("docs-check", "doc", "Check project docs for missing, invalid, broken-link and feature-map drift findings", "kf docs-check [REPO] [--nivel minimo|padrao|completo] [--json] [--changed BASE] [--hook] [--doc ID]"),
-    e("init", "core", "Create the SP, DR and DP folders and detect the test command", "kf init [REPO] [--metodo worktree-pr|worktree-merge|direto]"),
+    e("init", "core", "Create the SP, DR and DP folders, detect the test command and set up lint rules", "kf init [REPO] [--metodo worktree-pr|worktree-merge|direto] [--lints]"),
     e("doctor", "core", "Check the kaizen install and validate the SPs", "kf doctor [REPO] [--fix]"),
     e("status", "core", "List the SPs of an installed project", "kf status [REPO]"),
     e("demo", "core", "Run the SP cycle end to end in a throwaway repo", "kf demo [--keep]"),

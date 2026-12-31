@@ -6,7 +6,7 @@ Os textos das skills são verificados em `rust/kf-quality/tests/skill_texts.rs`.
 
 ## Deteção no `init` (projeto-alvo)
 
-`kf init` lê só os manifestos do projeto-alvo (nunca executa nada nem lê `.env`) e grava `test.cmd` em `kaizen.config.json`: `npm test`, `pytest`, `cargo test` ou `go test ./...`. Sem testes reconhecidos não cria ficheiro; um `init` repetido nunca sobrescreve um `test.cmd` manual. Detalhe e tabela em `docs/config.md`.
+`kf init` nunca executa nada do projeto-alvo nem lê `.env`. Nas regras de lint (`--lints`, ver `docs/config.md`) pergunta ao git se há commits. Para os testes, lê os manifestos e grava `test.cmd` em `kaizen.config.json`: `npm test`, `pytest`, `cargo test` ou `go test ./...`. Sem testes reconhecidos não cria ficheiro; um `init` repetido nunca sobrescreve um `test.cmd` manual. Detalhe e tabela em `docs/config.md`.
 
 ## Fase de testes do michi (projeto-alvo)
 

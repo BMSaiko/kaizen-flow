@@ -58,7 +58,10 @@ pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
     } else {
         base.clone()
     };
-    let fetched = !has_origin
+    let unborn = git_out(&info.toplevel, &["rev-list", "-n", "1", "--all"])
+        .is_some_and(|commits| commits.is_empty());
+    let fetched = unborn
+        || !has_origin
         || Command::new("git")
             .arg("-C")
             .arg(&info.toplevel)
@@ -79,7 +82,13 @@ pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
         .status()
         .map(|s| s.success())
         .unwrap_or(false);
-    if !integrated {
+    let no_base = !has_origin
+        && git_out(
+            &info.toplevel,
+            &["rev-parse", "--verify", "-q", &remote_base],
+        )
+        .is_none();
+    if !integrated && !unborn && !no_base {
         return (
             String::new(),
             format!("gate: {remote_base} não é ancestral de HEAD: integra a base primeiro\n"),
@@ -126,6 +135,10 @@ pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
         if rc != 0 {
             return (out, format!("gate: falhou `{cmd}` (rc {rc})\n"), 1);
         }
+    }
+    if unborn {
+        out.push_str("sem commits ainda: sem selo\n");
+        return (out, String::new(), 0);
     }
     let dirty = git_out(
         &info.toplevel,
