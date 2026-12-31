@@ -7,7 +7,7 @@ license.workspace = true
 [dependencies]
 kf-git = { path = "../kf-git" }
 glob = "0.3"
-jiff = "0.2"
+jiff = "1.1"
 kf-config = { path = "../kf-config" }
 kf-core = { version = "0.5.0", path = "../kf-core" }
 kf-disco = { version = "0.5.0", path = "../kf-disco" }
