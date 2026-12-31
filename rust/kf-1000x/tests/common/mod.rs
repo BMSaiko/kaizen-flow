@@ -1,11 +1,11 @@
 use std::fs;
 use std::path::Path;
 
-pub fn args(items: &[&str]) -> Vec<String> {
+pub(crate) fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| s.to_string()).collect()
 }
 
-pub fn write_script(dir: &Path, name: &str, body: &str) -> String {
+pub(crate) fn write_script(dir: &Path, name: &str, body: &str) -> String {
     let path = dir.join(name);
     let guard = "[ -n \"$KF_PROBE\" ] && exit 0";
     let guarded = match body.split_once('\n') {

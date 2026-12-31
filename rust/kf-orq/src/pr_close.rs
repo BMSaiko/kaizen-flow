@@ -481,20 +481,39 @@ mod tests {
     }
 
     fn corre(cfg: Value, dados: Value, o: Opts, gate: Option<&str>, merge_rc: i32) -> Saida {
-        corre_com(cfg, dados, o, gate, merge_rc, false, vec![], vec![])
+        corre_com(
+            cfg,
+            dados,
+            o,
+            gate,
+            merge_rc,
+            Review {
+                watch_passes: false,
+                rollups: vec![],
+                threads: vec![],
+            },
+        )
     }
 
-    #[allow(clippy::too_many_arguments)]
+    struct Review {
+        watch_passes: bool,
+        rollups: Vec<CommitRollup>,
+        threads: Vec<ReviewThread>,
+    }
+
     fn corre_com(
         cfg: Value,
         dados: Value,
         o: Opts,
         gate: Option<&str>,
         merge_rc: i32,
-        vigia_ok: bool,
-        rollups: Vec<CommitRollup>,
-        threads: Vec<ReviewThread>,
+        review: Review,
     ) -> Saida {
+        let Review {
+            watch_passes,
+            rollups,
+            threads,
+        } = review;
         let (d, c) = repo_dir("run", cfg);
         let merges = RefCell::new(vec![]);
         let bloqueios = RefCell::new(vec![]);
@@ -509,7 +528,7 @@ mod tests {
         };
         let t = std::cell::Cell::new(Duration::ZERO);
         let mut vigia = |p: &str, rp: &str| {
-            if vigia_ok {
+            if watch_passes {
                 return 0;
             }
             watch(
@@ -669,7 +688,18 @@ mod tests {
     fn review_required_does_not_merge() {
         let mut d = pr(vec![ok()]);
         d["reviewDecision"] = json!("REVIEW_REQUIRED");
-        let s = corre_com(dev(json!({})), d, opts(), None, 0, true, vec![], vec![]);
+        let s = corre_com(
+            dev(json!({})),
+            d,
+            opts(),
+            None,
+            0,
+            Review {
+                watch_passes: true,
+                rollups: vec![],
+                threads: vec![],
+            },
+        );
         assert_eq!(s.rc, 11);
         assert!(s.merges.is_empty());
     }
@@ -688,7 +718,18 @@ mod tests {
             tentativa: 3,
             ..opts()
         };
-        let s = corre_com(dev(json!({})), d, o, None, 0, false, rollups, vec![]);
+        let s = corre_com(
+            dev(json!({})),
+            d,
+            o,
+            None,
+            0,
+            Review {
+                watch_passes: false,
+                rollups,
+                threads: vec![],
+            },
+        );
         assert_ne!(s.rc, 0);
         assert!(s.merges.is_empty());
         assert!(s.msg.contains("head rollup FAILURE"), "{}", s.msg);
@@ -711,9 +752,11 @@ mod tests {
             o,
             None,
             0,
-            true,
-            vec![],
-            threads,
+            Review {
+                watch_passes: true,
+                rollups: vec![],
+                threads,
+            },
         );
         assert_eq!(s.rc, 11);
         assert!(s.merges.is_empty());

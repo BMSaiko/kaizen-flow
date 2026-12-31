@@ -288,7 +288,7 @@ pub(crate) enum Class {
 }
 
 impl Class {
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Class::Real => "REAL",
             Class::Flaky => "FLAKY",

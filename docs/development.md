@@ -12,3 +12,20 @@ The Rust workspace lives in `rust/` (`cargo build --manifest-path rust/Cargo.tom
 - `cargo fmt --manifest-path rust/Cargo.toml -- --check`
 - `cargo nextest run --manifest-path rust/Cargo.toml`
 - `cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings`
+
+## Lint rules
+The shared rules live in `rust/Cargo.toml`, under `[workspace.lints]`.
+
+| Rule | What fails the gate |
+|---|---|
+| `unreachable_pub` | a `pub` item that no other crate can reach |
+| `allow_attributes_without_reason` | `#[allow]` or `#[expect]` without `reason = "..."` |
+
+A new crate needs this in its `Cargo.toml`:
+
+```toml
+[lints]
+workspace = true
+```
+
+Clippy does not fail when it is missing, so a test in `rust/kf-quality/tests/` does.

@@ -1,6 +1,6 @@
 use kf_sp::panel_state::{
     active_queues, claim_slot, create_queue, free_slots, queues, read_queue, read_sp_of, register,
-    remove_queue, transition,
+    remove_queue, transition, Change,
 };
 use kf_sp::state_base::{
     check_fields, find, name, queue_id, slug as check_slug, Fields, StateError,
@@ -144,15 +144,18 @@ fn executar_op(root: &Path, op: &Value, agora: Option<jiff::civil::DateTime>) ->
         "vagas_livres" => Ok(Value::from(free_slots(root_opt))),
         "transitar" => transition(
             arg_str(&args, "slug").unwrap_or_default().as_str(),
-            arg_str(&args, "estado").unwrap_or_default().as_str(),
-            arg_opt_str(&args, "msg").as_deref(),
+            &Change {
+                state: arg_str(&args, "estado").unwrap_or_default().as_str(),
+                msg: arg_opt_str(&args, "msg").as_deref(),
+                now: agora,
+                force_done: args
+                    .get("forcar_done")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                fields: &campos_de(&args),
+            },
             arg_opt_str(&args, "fila").as_deref(),
             root_opt,
-            agora,
-            args.get("forcar_done")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            &campos_de(&args),
         )
         .map(Value::Object),
         "reclamar_vaga" => claim_slot(

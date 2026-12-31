@@ -2,13 +2,13 @@ use std::path::{Path, PathBuf};
 
 use crate::json::{self, Json};
 
-pub const MICHI_DEFAULT: &[(&str, &str)] = &[
+pub(crate) const MICHI_DEFAULT: &[(&str, &str)] = &[
     ("simples", "michi-leve"),
     ("default", "michi-exec"),
     ("complexo", "michi-complexo"),
 ];
 
-pub type R<T> = Result<T, String>;
+pub(crate) type R<T> = Result<T, String>;
 
 pub(crate) fn default_path() -> PathBuf {
     crate::root::vault_root()
@@ -32,7 +32,7 @@ fn keys(j: Option<&Json>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub fn load(path: &Path) -> R<Json> {
+pub(crate) fn load(path: &Path) -> R<Json> {
     let raw = match std::fs::read(path) {
         Ok(r) => r,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -50,7 +50,7 @@ pub fn load(path: &Path) -> R<Json> {
     Ok(data)
 }
 
-pub fn papel<'a>(data: &'a Json, nome: &str) -> R<&'a Json> {
+pub(crate) fn papel<'a>(data: &'a Json, nome: &str) -> R<&'a Json> {
     let p = data.get("papeis").and_then(|ps| ps.get(nome));
     match p {
         Some(p) if p.e_obj() && truthy_str(p, "model").is_some() => Ok(p),
@@ -77,7 +77,7 @@ fn michi_map(data: &Json) -> Vec<(String, String)> {
     mapa
 }
 
-pub fn michi(data: &Json, nivel: &str) -> R<(String, String, Option<String>)> {
+pub(crate) fn michi(data: &Json, nivel: &str) -> R<(String, String, Option<String>)> {
     let mapa = michi_map(data);
     let mut aviso = None;
     let mut nivel = nivel.to_string();
@@ -109,7 +109,7 @@ pub fn michi(data: &Json, nivel: &str) -> R<(String, String, Option<String>)> {
     ))
 }
 
-pub fn local_alias(data: &Json, nome: &str) -> String {
+pub(crate) fn local_alias(data: &Json, nome: &str) -> String {
     let locais = data.get("locais");
     let ativo = locais.and_then(|l| l.get("ativo")).and_then(Json::as_str);
     let perfil = ativo.and_then(|a| locais.and_then(|l| l.get("perfis")).and_then(|p| p.get(a)));
@@ -123,7 +123,11 @@ pub fn local_alias(data: &Json, nome: &str) -> String {
     }
 }
 
-pub fn pi_cmd(data: &Json, nome: &str, env: &dyn Fn(&str) -> Option<String>) -> R<Vec<String>> {
+pub(crate) fn pi_cmd(
+    data: &Json,
+    nome: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> R<Vec<String>> {
     let pi = data.get("pi").filter(|p| p.e_obj());
     let provider = env("KF_PI_PROVIDER").filter(|s| !s.is_empty()).or_else(|| {
         pi.and_then(|p| truthy_str(p, "provider"))

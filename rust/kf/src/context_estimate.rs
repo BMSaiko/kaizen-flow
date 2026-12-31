@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
-pub fn expand(args: &[String], root: &Path) -> Vec<String> {
+pub(crate) fn expand(args: &[String], root: &Path) -> Vec<String> {
     if !args.iter().any(|a| a == "--estimar") {
         return args.to_vec();
     }

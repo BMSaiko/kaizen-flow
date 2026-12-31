@@ -7,9 +7,9 @@ use regex::Regex;
 use crate::json::{self, Json};
 use crate::loops;
 
-pub const ATTEMPT_CEILING: i64 = 5;
+pub(crate) const ATTEMPT_CEILING: i64 = 5;
 
-pub type Filter<'a> = Option<Option<&'a str>>;
+pub(crate) type Filter<'a> = Option<Option<&'a str>>;
 
 pub(crate) fn local_clock(epoch: i64) -> String {
     Command::new("date")
@@ -175,13 +175,13 @@ pub(crate) fn env_owner() -> Vec<(&'static str, Json)> {
     ]
 }
 
-pub fn clear(skill: &str, base: Option<&Path>) -> Result<(), String> {
+pub(crate) fn clear(skill: &str, base: Option<&Path>) -> Result<(), String> {
     let path = state_path(skill, base)?;
     let _ = fs::remove_file(path);
     Ok(())
 }
 
-pub fn active(base: Option<&Path>, now: i64, filter: Filter) -> Vec<Json> {
+pub(crate) fn active(base: Option<&Path>, now: i64, filter: Filter) -> Vec<Json> {
     let dir = loops::base_dir(base);
     let Ok(entries) = fs::read_dir(&dir) else {
         return vec![];
@@ -217,7 +217,7 @@ fn sub_dir(name: &str, base: Option<&Path>) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-pub fn log(skill: &str, line: &str, base: Option<&Path>, now: i64) -> Result<(), String> {
+pub(crate) fn log(skill: &str, line: &str, base: Option<&Path>, now: i64) -> Result<(), String> {
     state_path(skill, base)?;
     let path = sub_dir("logs", base)?.join(format!("{skill}.log"));
     let mut text = fs::read_to_string(&path).unwrap_or_default();
@@ -264,7 +264,7 @@ fn lock_path(repo: &str, base: Option<&Path>) -> Result<PathBuf, String> {
     Ok(sub_dir("locks", base)?.join(format!("{slug}.lock")))
 }
 
-pub fn claim_ttl() -> i64 {
+pub(crate) fn claim_ttl() -> i64 {
     std::env::var("KF_CLAIM_TTL")
         .ok()
         .and_then(|v| v.trim().parse::<i64>().ok())
@@ -327,7 +327,7 @@ fn owner_alive(owner: &str, hb: Option<i64>, base: Option<&Path>, now: i64, ttl:
     }
 }
 
-pub fn lock(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bool, String> {
+pub(crate) fn lock(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bool, String> {
     lock_with(skill, repo, base, now, claim_ttl())
 }
 
@@ -362,7 +362,12 @@ pub(crate) fn lock_with(
     Ok(false)
 }
 
-pub fn heartbeat(skill: &str, repo: &str, base: Option<&Path>, now: i64) -> Result<bool, String> {
+pub(crate) fn heartbeat(
+    skill: &str,
+    repo: &str,
+    base: Option<&Path>,
+    now: i64,
+) -> Result<bool, String> {
     let path = lock_path(repo, base)?;
     let (owner, _) = read_lock(&path);
     if owner == skill {
@@ -403,7 +408,7 @@ pub(crate) fn lock_owner(repo: &str, base: Option<&Path>) -> Option<String> {
     (!owner.is_empty()).then_some(owner)
 }
 
-pub fn unlock(skill: &str, repo: &str, base: Option<&Path>) -> Result<(), String> {
+pub(crate) fn unlock(skill: &str, repo: &str, base: Option<&Path>) -> Result<(), String> {
     let path = lock_path(repo, base)?;
     let (owner, _) = read_lock(&path);
     if owner == skill {

@@ -3,7 +3,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Segundos desde a época (`KF_NOW` fixa o relógio para testes determinísticos).
-pub fn agora() -> i64 {
+pub(crate) fn agora() -> i64 {
     if let Ok(v) = std::env::var("KF_NOW") {
         if let Ok(n) = v.trim().parse::<i64>() {
             return n;
@@ -30,7 +30,7 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
 }
 
 /// `datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")`.
-pub fn iso_z(epoch: i64) -> String {
+pub(crate) fn iso_z(epoch: i64) -> String {
     let dias = epoch.div_euclid(86_400);
     let (ano, mes, dia) = civil_from_days(dias);
     let s = epoch.rem_euclid(86_400);
@@ -43,7 +43,7 @@ pub fn iso_z(epoch: i64) -> String {
 }
 
 /// `(ano, mês, dia)` locais a partir do epoch (UTC).
-pub fn data(epoch: i64) -> (i64, i64, i64) {
+pub(crate) fn data(epoch: i64) -> (i64, i64, i64) {
     civil_from_days(epoch.div_euclid(86_400))
 }
 

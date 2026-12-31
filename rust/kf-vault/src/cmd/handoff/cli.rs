@@ -9,6 +9,7 @@ use super::launch::{
 use super::now_epoch;
 use super::verify::{alert, has_verify_block, v2_problems, verify, wait_claim};
 use crate::cmd::handoff_pane::{self as pane, err, HandoffError, Inspect, RealIo, Res, Timing};
+use crate::cmd::handoff_pane::{Caller, Delivery, Outlets};
 use crate::loop_state;
 use crate::root;
 use kf_orq::handoff_policy as policy;
@@ -251,12 +252,14 @@ fn execute(a: Args) -> Res<()> {
         return send(
             &mut RealIo,
             &continuation_prompt(p),
-            &id,
-            &backend,
             &agent,
-            &Timing::default(),
-            &Inspect::ClearPrompt,
-            true,
+            &Delivery {
+                pane: &id,
+                backend: &backend,
+                timing: &Timing::default(),
+                inspect: &Inspect::ClearPrompt,
+                confirm: true,
+            },
         );
     }
     let path = a.launch.clone().unwrap_or_default();
@@ -284,15 +287,18 @@ fn execute(a: Args) -> Res<()> {
     let mut spawn = real_spawn;
     let mut out = |t: &str| println!("{t}");
     let launched = launch(
-        &mut RealIo,
         &path,
-        a.pane.as_deref(),
-        &env,
-        a.backend.as_deref(),
+        &Caller {
+            pane: a.pane.as_deref(),
+            backend: a.backend.as_deref(),
+            env: &env,
+        },
         &agent,
-        &mut copy,
-        &mut spawn,
-        &mut out,
+        &mut Outlets {
+            copy: &mut copy,
+            spawn: &mut spawn,
+            out: &mut out,
+        },
     )?;
     let _ = pane::launch_detached_sub(
         "handoff",

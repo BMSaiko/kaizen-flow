@@ -12,7 +12,7 @@ pub use file::{
 };
 pub(crate) use file::{mark_launched, meta, stamp, write, write_guarded, Guard};
 pub(crate) use launch::clear_command;
-pub use launch::{dry_run, launch, Spawn, PI_ROLE};
+pub use launch::{dry_run, launch, PI_ROLE};
 
 use regex::Regex;
 
@@ -33,20 +33,20 @@ pub(crate) mod testutil {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
 
-    pub const BODY: &str = "**Objetivo**: a\n**Próximo passo**: c\n";
+    pub(crate) const BODY: &str = "**Objetivo**: a\n**Próximo passo**: c\n";
 
-    pub const BODY_V2: &str = "**SP**: kaizenflow-x\n**Fase**: da\n**Próximo comando**: cargo test\n**Jobs em fundo**: nenhum\n**Factos**:\n- a\n\n## Verify\n- file: /tmp/x\n";
+    pub(crate) const BODY_V2: &str = "**SP**: kaizenflow-x\n**Fase**: da\n**Próximo comando**: cargo test\n**Jobs em fundo**: nenhum\n**Factos**:\n- a\n\n## Verify\n- file: /tmp/x\n";
 
-    pub const SP_FIXTURE: &str = "---\nstatus: Doing\nslug: fixture-x\n---\n# SP\n\n## Progresso (sessão 2026-12-15)\n\n- Fase: da\n\n## Último passo\n\nfez A\n\n## Reflect\n\nReflect da: ok\n";
+    pub(crate) const SP_FIXTURE: &str = "---\nstatus: Doing\nslug: fixture-x\n---\n# SP\n\n## Progresso (sessão 2026-12-15)\n\n- Fase: da\n\n## Último passo\n\nfez A\n\n## Reflect\n\nReflect da: ok\n";
 
-    pub fn dir(name: &str) -> PathBuf {
+    pub(crate) fn dir(name: &str) -> PathBuf {
         let d = kf_test::scratch(&format!("kf-ho-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
     }
 
-    pub fn st(file: &str) -> Stamp {
+    pub(crate) fn st(file: &str) -> Stamp {
         Stamp {
             file: file.into(),
             iso: "2026-10-18T09:05:00".into(),
@@ -54,14 +54,14 @@ pub(crate) mod testutil {
         }
     }
 
-    pub fn env(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+    pub(crate) fn env(pairs: &[(&str, &str)]) -> HashMap<String, String> {
         pairs
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect()
     }
 
-    pub fn set_age(p: &Path, days: u64) {
+    pub(crate) fn set_age(p: &Path, days: u64) {
         let t = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86400);
         std::fs::File::options()
             .write(true)
@@ -71,7 +71,7 @@ pub(crate) mod testutil {
             .unwrap();
     }
 
-    pub fn base_v2() -> String {
+    pub(crate) fn base_v2() -> String {
         BODY_V2.replace("## Verify\n- file: /tmp/x\n", "")
     }
 }

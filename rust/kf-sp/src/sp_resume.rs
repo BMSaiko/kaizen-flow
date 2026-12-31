@@ -1160,13 +1160,15 @@ mod tests {
         .unwrap();
         pe::transition(
             SLUG,
-            "a-correr",
-            None,
+            &pe::Change {
+                state: "a-correr",
+                msg: None,
+                now: None,
+                force_done: false,
+                fields: &none,
+            },
             Some(&queue),
             Some(panel),
-            None,
-            false,
-            &none,
         )
         .unwrap();
         let mut fields: crate::state_base::Fields =
@@ -1174,13 +1176,15 @@ mod tests {
         fields.push(("retoma_em".to_string(), resume_at.map(String::from)));
         pe::transition(
             SLUG,
-            "bloqueado",
-            Some("pausa"),
+            &pe::Change {
+                state: "bloqueado",
+                msg: Some("pausa"),
+                now: None,
+                force_done: false,
+                fields: &fields,
+            },
             Some(&queue),
             Some(panel),
-            None,
-            false,
-            &fields,
         )
         .unwrap();
     }

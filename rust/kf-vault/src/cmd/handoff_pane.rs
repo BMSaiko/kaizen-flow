@@ -548,15 +548,36 @@ pub(crate) enum Inspect {
     ClearPrompt,
 }
 
-pub(crate) fn send_commands(
-    io: &mut dyn Io,
-    lines: &[String],
-    pane: &str,
-    backend: &str,
-    t: &Timing,
-    inspect: &Inspect,
-    confirm: bool,
-) -> Res<()> {
+pub(crate) struct Delivery<'a> {
+    pub(crate) pane: &'a str,
+    pub(crate) backend: &'a str,
+    pub(crate) timing: &'a Timing,
+    pub(crate) inspect: &'a Inspect,
+    pub(crate) confirm: bool,
+}
+
+pub struct Caller<'a> {
+    pub pane: Option<&'a str>,
+    pub backend: Option<&'a str>,
+    pub env: &'a HashMap<String, String>,
+}
+
+pub type Spawn<'a> = dyn FnMut(&[String], &[(String, String)]) -> Res<Vec<String>> + 'a;
+
+pub struct Outlets<'a> {
+    pub copy: &'a mut dyn FnMut(&str) -> std::io::Result<()>,
+    pub spawn: &'a mut Spawn<'a>,
+    pub out: &'a mut dyn FnMut(&str),
+}
+
+pub(crate) fn send_commands(io: &mut dyn Io, lines: &[String], to: &Delivery) -> Res<()> {
+    let Delivery {
+        pane,
+        backend,
+        timing: t,
+        inspect,
+        confirm,
+    } = *to;
     text_argv(backend, pane, "")?;
     io.sleep(t.delay);
     if confirm {
@@ -920,11 +941,13 @@ pub mod tests {
         send_commands(
             &mut f,
             &lines,
-            "9",
-            "herdr",
-            &Timing::default(),
-            &Inspect::None,
-            false,
+            &Delivery {
+                pane: "9",
+                backend: "herdr",
+                timing: &Timing::default(),
+                inspect: &Inspect::None,
+                confirm: false,
+            },
         )
         .unwrap();
         assert_eq!(f.calls.len(), 4);
@@ -1013,11 +1036,13 @@ pub mod tests {
         let sent = send_commands(
             &mut f,
             &["/clear".to_string()],
-            "1",
-            "herdr",
-            &Timing::default(),
-            &Inspect::None,
-            true,
+            &Delivery {
+                pane: "1",
+                backend: "herdr",
+                timing: &Timing::default(),
+                inspect: &Inspect::None,
+                confirm: true,
+            },
         );
         assert!(sent.is_err());
         assert!(f.calls.iter().all(|c| !c.iter().any(|a| a == "send-text")));

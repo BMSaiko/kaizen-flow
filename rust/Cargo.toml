@@ -7,6 +7,13 @@ version = "0.5.0"
 edition = "2021"
 license = "MIT"
 
+[workspace.lints.rust]
+unreachable_pub = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+
+[workspace.lints.clippy]
+allow_attributes_without_reason = "deny"
+
 [profile.dev]
 debug = "line-tables-only"
 

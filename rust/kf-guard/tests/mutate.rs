@@ -30,9 +30,9 @@ fn fixture() -> tempfile_dir::Dir {
 
 mod tempfile_dir {
     use std::path::{Path, PathBuf};
-    pub struct Dir(PathBuf);
+    pub(crate) struct Dir(PathBuf);
     impl Dir {
-        pub fn new() -> Dir {
+        pub(crate) fn new() -> Dir {
             let p = std::env::temp_dir().join(format!(
                 "kf-mutate-fixture-{}-{:?}",
                 std::process::id(),
@@ -42,7 +42,7 @@ mod tempfile_dir {
             std::fs::create_dir_all(&p).unwrap();
             Dir(p)
         }
-        pub fn path(&self) -> &Path {
+        pub(crate) fn path(&self) -> &Path {
             &self.0
         }
     }

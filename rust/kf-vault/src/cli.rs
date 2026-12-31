@@ -1,7 +1,7 @@
 //! Leitura de argv ao estilo `argparse` dos scripts Python (posicionais + `--flag valor` / `--flag=valor`).
 
 /// Valor de `--flag` (nas duas formas); `None` se não aparece.
-pub fn valor(args: &[String], flag: &str) -> Option<String> {
+pub(crate) fn valor(args: &[String], flag: &str) -> Option<String> {
     let igual = format!("{flag}=");
     for (i, a) in args.iter().enumerate() {
         if a == flag {
@@ -15,12 +15,12 @@ pub fn valor(args: &[String], flag: &str) -> Option<String> {
 }
 
 /// `True` se `flag` aparece em `args`.
-pub fn tem(args: &[String], flag: &str) -> bool {
+pub(crate) fn tem(args: &[String], flag: &str) -> bool {
     args.iter().any(|a| a == flag)
 }
 
 /// Posicionais: tudo o que não é `--flag` nem o valor imediatamente seguinte a um `--flag`.
-pub fn posicionais(args: &[String]) -> Vec<String> {
+pub(crate) fn posicionais(args: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < args.len() {

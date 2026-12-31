@@ -1,7 +1,7 @@
 use jiff::civil::date;
 use kf_sp::panel_state::{
     active_queues, claim_slot, create_queue, find_queue, free_slots, queues, read_queue,
-    read_sp_of, register, remove_queue, transition, MAX_PARALLEL,
+    read_sp_of, register, remove_queue, transition, Change, MAX_PARALLEL,
 };
 use kf_sp::state_migration::migrate_old;
 use serde_json::{json, Value};
@@ -46,9 +46,20 @@ fn two_queues(root: &Path, n: usize) -> (String, String) {
 }
 
 fn tr(root: &Path, slug: &str, state: &str) -> Result<(), String> {
-    transition(slug, state, None, None, Some(root), t0(), false, &vec![])
-        .map(|_| ())
-        .map_err(|e| e.msg)
+    transition(
+        slug,
+        &Change {
+            state,
+            msg: None,
+            now: t0(),
+            force_done: false,
+            fields: &vec![],
+        },
+        None,
+        Some(root),
+    )
+    .map(|_| ())
+    .map_err(|e| e.msg)
 }
 
 fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
@@ -252,13 +263,15 @@ fn normal_path_sets_start_and_end() {
     tr(&root, "x", "a-correr").unwrap();
     transition(
         "x",
-        "pergunta",
-        Some("sequencial ou paralelo?"),
+        &Change {
+            state: "pergunta",
+            msg: Some("sequencial ou paralelo?"),
+            now: t0(),
+            force_done: false,
+            fields: &vec![],
+        },
         None,
         Some(&root),
-        t0(),
-        false,
-        &vec![],
     )
     .unwrap();
     assert_eq!(
@@ -271,13 +284,15 @@ fn normal_path_sets_start_and_end() {
     let end = Some(date(2026, 11, 11).at(11, 0, 0, 0));
     transition(
         "x",
-        "done",
-        Some("ok"),
+        &Change {
+            state: "done",
+            msg: Some("ok"),
+            now: end,
+            force_done: false,
+            fields: &vec![],
+        },
         None,
         Some(&root),
-        end,
-        false,
-        &vec![],
     )
     .unwrap();
     let sp = read_sp_of(&fid, "x", Some(&root)).unwrap();
@@ -326,13 +341,15 @@ fn invalid_transition_writes_nothing() {
         let before = snapshot(&root);
         let err = transition(
             "x",
-            bad,
-            Some("não devia ficar"),
+            &Change {
+                state: bad,
+                msg: Some("não devia ficar"),
+                now: t0(),
+                force_done: false,
+                fields: &vec![],
+            },
             None,
             Some(&root),
-            t0(),
-            false,
-            &vec![],
         )
         .unwrap_err();
         assert!(err.msg.contains("inválid"), "{bad}: {}", err.msg);
@@ -379,13 +396,15 @@ fn unknown_slug_or_queue() {
         .contains("desconhecido"));
     let err = transition(
         "a0",
-        "a-correr",
-        None,
+        &Change {
+            state: "a-correr",
+            msg: None,
+            now: t0(),
+            force_done: false,
+            fields: &vec![],
+        },
         Some("outra-fila"),
         Some(&root),
-        t0(),
-        false,
-        &vec![],
     )
     .unwrap_err();
     assert!(err.msg.contains("desconhecid"));

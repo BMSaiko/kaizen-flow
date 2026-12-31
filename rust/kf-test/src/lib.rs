@@ -105,7 +105,7 @@ pub(crate) struct Basetemp {
 }
 
 impl Basetemp {
-    pub fn create(parent: &Path, slug: &str, keep: bool) -> std::io::Result<Basetemp> {
+    pub(crate) fn create(parent: &Path, slug: &str, keep: bool) -> std::io::Result<Basetemp> {
         let path = parent.join(format!("{PREFIX}{slug}-{}", std::process::id()));
         fs::create_dir_all(&path)?;
         Ok(Basetemp {
@@ -115,11 +115,11 @@ impl Basetemp {
         })
     }
 
-    pub fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         &self.path
     }
 
-    pub fn exists(&self) -> bool {
+    pub(crate) fn exists(&self) -> bool {
         self.path.exists()
     }
 }

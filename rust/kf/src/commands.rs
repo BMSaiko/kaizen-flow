@@ -1,4 +1,4 @@
-pub const COMMANDS: &[&str] = &[
+pub(crate) const COMMANDS: &[&str] = &[
     "sb-worktree",
     "herdr",
     "version",

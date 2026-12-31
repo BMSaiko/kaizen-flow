@@ -393,7 +393,7 @@ pub(crate) struct Heartbeat {
 
 #[cfg(test)]
 impl Heartbeat {
-    pub fn parar(&mut self) {
+    pub(crate) fn parar(&mut self) {
         self.tx.take();
         if let Some(h) = self.h.take() {
             let _ = h.join();

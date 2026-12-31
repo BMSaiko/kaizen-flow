@@ -1,4 +1,3 @@
-#![allow(clippy::field_reassign_with_default)]
 use kf_orq::ci_watch::*;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -117,10 +116,12 @@ fn green_with_merge_lists_worktrees_then_squash_merges() {
 
 #[test]
 fn stuck_job_is_cancelled_and_rerun_once_then_infra_stuck() {
-    let mut gh = Fake::default();
-    gh.history = json!([
-        {"workflowName": "ci", "startedAt": "2026-12-12T10:00:00Z", "updatedAt": "2026-12-12T10:10:00Z"}
-    ]);
+    let mut gh = Fake {
+        history: json!([
+            {"workflowName": "ci", "startedAt": "2026-12-12T10:00:00Z", "updatedAt": "2026-12-12T10:10:00Z"}
+        ]),
+        ..Default::default()
+    };
     gh.views
         .push_back(view(vec![check("mac", "IN_PROGRESS", "", "9", T0)]));
     let late = parse_epoch(T0).unwrap() + 3 * 3600;
@@ -155,8 +156,10 @@ fn job_within_median_plus_threshold_is_left_alone() {
 
 #[test]
 fn known_flake_is_retried_then_goes_green() {
-    let mut gh = Fake::default();
-    gh.log = "fatal: Unable to create index.lock\nexit code 128".into();
+    let mut gh = Fake {
+        log: "fatal: Unable to create index.lock\nexit code 128".into(),
+        ..Default::default()
+    };
     gh.views
         .push_back(view(vec![check("win", "COMPLETED", "FAILURE", "5", T0)]));
     gh.views.push_back(view(vec![check(
@@ -180,8 +183,10 @@ fn known_flake_is_retried_then_goes_green() {
 
 #[test]
 fn real_failure_reports_job_and_log_without_merge() {
-    let mut gh = Fake::default();
-    gh.log = "assertion failed: left == right\nline2".into();
+    let mut gh = Fake {
+        log: "assertion failed: left == right\nline2".into(),
+        ..Default::default()
+    };
     gh.views.push_back(view(vec![
         check("unit", "COMPLETED", "FAILURE", "3", T0),
         check("lint", "COMPLETED", "SUCCESS", "4", T0),
@@ -201,8 +206,10 @@ fn real_failure_reports_job_and_log_without_merge() {
 
 #[test]
 fn flake_retries_are_bounded() {
-    let mut gh = Fake::default();
-    gh.log = "index.lock".into();
+    let mut gh = Fake {
+        log: "index.lock".into(),
+        ..Default::default()
+    };
     gh.views
         .push_back(view(vec![check("win", "COMPLETED", "FAILURE", "5", T0)]));
     let (rc, _) = drive(
@@ -397,8 +404,10 @@ fn failure_events_carry_class_and_short_evidence() {
 
 #[test]
 fn known_flake_is_classified_flaky_with_evidence() {
-    let mut gh = Fake::default();
-    gh.log = "win\tcheckout\t2026-12-17T07:00:00Z fatal: Unable to create index.lock\n".into();
+    let mut gh = Fake {
+        log: "win\tcheckout\t2026-12-17T07:00:00Z fatal: Unable to create index.lock\n".into(),
+        ..Default::default()
+    };
     gh.views
         .push_back(view(vec![check("win", "COMPLETED", "FAILURE", "5", T0)]));
     let (_, lines) = drive(
@@ -415,8 +424,10 @@ fn known_flake_is_classified_flaky_with_evidence() {
 
 #[test]
 fn iteration_cap_stops_with_reason_and_nonzero_rc() {
-    let mut gh = Fake::default();
-    gh.log = "index.lock".into();
+    let mut gh = Fake {
+        log: "index.lock".into(),
+        ..Default::default()
+    };
     gh.views
         .push_back(view(vec![check("win", "COMPLETED", "FAILURE", "5", T0)]));
     let mut o = opts(false, &["index.lock"]);

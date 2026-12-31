@@ -12,3 +12,6 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 [dev-dependencies]
 tempfile = "3"
 kf-test = { path = "../kf-test" }
+
+[lints]
+workspace = true

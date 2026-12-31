@@ -20,7 +20,7 @@ pub(crate) fn base_dir(base: Option<&Path>) -> PathBuf {
 }
 
 /// `SKILL_RE`: `^[a-z0-9][a-z0-9-]*$`.
-pub fn nome_valido(skill: &str) -> bool {
+pub(crate) fn nome_valido(skill: &str) -> bool {
     let mut c = skill.chars();
     match c.next() {
         Some(a) if a.is_ascii_lowercase() || a.is_ascii_digit() => {}
@@ -39,7 +39,7 @@ pub(crate) fn get_state(skill: &str, base: Option<&Path>, now: i64) -> Option<Js
 }
 
 /// PIDs do processo atual e dos ancestrais (`/proc`, Linux); fora de Linux só o próprio e o pai.
-pub fn pids_ancestrais(pid: Option<i32>) -> Vec<i32> {
+pub(crate) fn pids_ancestrais(pid: Option<i32>) -> Vec<i32> {
     let mut pids = Vec::new();
     let mut atual = pid.unwrap_or_else(|| std::process::id() as i32);
     for _ in 0..64 {
@@ -67,7 +67,7 @@ fn ppid_de(pid: i32) -> Option<i32> {
     resto.split_whitespace().nth(1)?.parse().ok()
 }
 
-pub fn session_id() -> Option<String> {
+pub(crate) fn session_id() -> Option<String> {
     kf_core::session::session_id()
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn ownerless(dados: &Json) -> bool {
 }
 
 /// `e_dono`: True se a `session_id` ou um processo ancestral é dono do loop.
-pub fn e_dono(dados: &Json, session_id: Option<&str>, pids: Option<&[i32]>) -> bool {
+pub(crate) fn e_dono(dados: &Json, session_id: Option<&str>, pids: Option<&[i32]>) -> bool {
     if let (Some(dono), Some(sid)) = (dados.get("sessao").and_then(Json::as_str), session_id) {
         if dono == sid {
             return true;
@@ -99,7 +99,7 @@ pub fn e_dono(dados: &Json, session_id: Option<&str>, pids: Option<&[i32]>) -> b
 }
 
 /// Nomes (`skill`) dos loops ativos de que a sessão é dona. Nunca levanta.
-pub fn ativos(base: Option<&Path>, session_id: Option<&str>) -> Vec<String> {
+pub(crate) fn ativos(base: Option<&Path>, session_id: Option<&str>) -> Vec<String> {
     let pasta = base_dir(base);
     let mut found = Vec::new();
     let Ok(entries) = std::fs::read_dir(&pasta) else {

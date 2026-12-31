@@ -42,7 +42,7 @@ pub(crate) struct Allowlist {
 }
 
 impl Allowlist {
-    pub fn parse(text: &str) -> Self {
+    pub(crate) fn parse(text: &str) -> Self {
         let mut list = Allowlist::default();
         for raw in text.lines() {
             let line = raw.trim();

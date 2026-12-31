@@ -528,18 +528,27 @@ pub(crate) struct Resumo {
     pub painel: Option<String>,
 }
 
-#[allow(clippy::too_many_arguments)]
+struct Spawners<'a> {
+    spawn_fn: Option<&'a SpawnFn<'a>>,
+    tab_fn: Option<&'a TabFn<'a>>,
+    runner: &'a Runner<'a>,
+    sleep_fn: &'a SleepFn<'a>,
+}
+
 fn retomar(
     root: &Path,
     dados: &Dados,
     maximo: usize,
     backend: Option<&str>,
     dry_run: bool,
-    spawn_fn: Option<&SpawnFn<'_>>,
-    tab_fn: Option<&TabFn<'_>>,
-    runner: &Runner<'_>,
-    sleep_fn: &SleepFn<'_>,
+    spawners: &Spawners,
 ) -> Vec<Resumo> {
+    let Spawners {
+        spawn_fn,
+        tab_fn,
+        runner,
+        sleep_fn,
+    } = *spawners;
     let plano = planear(root, dados);
     let mut res: Vec<Resumo> = plano
         .iter()
@@ -637,10 +646,12 @@ fn cmd_retomar(
         maximo,
         backend.as_deref(),
         true,
-        None,
-        None,
-        runner_dummy,
-        sleep_dummy,
+        &Spawners {
+            spawn_fn: None,
+            tab_fn: None,
+            runner: runner_dummy,
+            sleep_fn: sleep_dummy,
+        },
     );
     if plano.is_empty() {
         out("sem pendentes".to_string());
@@ -679,10 +690,12 @@ fn cmd_retomar(
         maximo,
         backend.as_deref(),
         false,
-        None,
-        None,
-        runner,
-        sleep_fn,
+        &Spawners {
+            spawn_fn: None,
+            tab_fn: None,
+            runner,
+            sleep_fn,
+        },
     );
     for r in &res {
         out(format!(
@@ -892,10 +905,12 @@ mod tests {
             3,
             Some("clipboard"),
             true,
-            None,
-            None,
-            runner,
-            sleep_fn,
+            &Spawners {
+                spawn_fn: None,
+                tab_fn: None,
+                runner,
+                sleep_fn,
+            },
         );
         assert!(chamadas.borrow().is_empty());
         assert!(res.iter().all(|x| x.ok && x.dry_run));
@@ -932,10 +947,12 @@ mod tests {
             2,
             Some("herdr"),
             false,
-            Some(spawn_fn),
-            Some(tab_fn),
-            runner,
-            sleep_fn,
+            &Spawners {
+                spawn_fn: Some(spawn_fn),
+                tab_fn: Some(tab_fn),
+                runner,
+                sleep_fn,
+            },
         );
         assert_eq!(*abertos.borrow(), vec!["c".to_string()]);
         assert!(!res[0].ok);
@@ -964,10 +981,12 @@ mod tests {
             3,
             Some("herdr"),
             false,
-            None,
-            Some(tab_fn),
-            runner,
-            sleep_fn,
+            &Spawners {
+                spawn_fn: None,
+                tab_fn: Some(tab_fn),
+                runner,
+                sleep_fn,
+            },
         );
         assert_eq!(res[0].tipo, "reports");
         assert!(res[0].ok);
@@ -1116,10 +1135,12 @@ mod tests {
             3,
             Some("herdr"),
             false,
-            None,
-            Some(tab_fn),
-            runner,
-            sleep_fn,
+            &Spawners {
+                spawn_fn: None,
+                tab_fn: Some(tab_fn),
+                runner,
+                sleep_fn,
+            },
         );
         assert_eq!(
             chamadas.borrow()[0],
