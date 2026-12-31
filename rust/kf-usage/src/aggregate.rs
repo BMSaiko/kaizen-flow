@@ -4,7 +4,7 @@ use crate::sources::Record;
 use jiff::{SignedDuration, Timestamp};
 use std::collections::BTreeSet;
 
-pub const WINDOW_HOURS: i64 = 5;
+pub(crate) const WINDOW_HOURS: i64 = 5;
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Bucket {

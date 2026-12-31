@@ -22,7 +22,7 @@ fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| s.to_string()).collect()
 }
 
-pub fn bottlenecks(args: &[String]) -> Output {
+pub(crate) fn bottlenecks(args: &[String]) -> Output {
     if !args.iter().any(|a| a == "--create-sps") {
         return kf_bottlenecks::run(args);
     }
@@ -108,7 +108,7 @@ fn with_occurrence(text: &str, line: &str) -> String {
     }
 }
 
-pub fn sp_reflect(args: &[String]) -> Output {
+pub(crate) fn sp_reflect(args: &[String]) -> Output {
     let (rest, gap) = take_value(args, "--backlog");
     let Some(gap) = gap else {
         return kf_orq::sp_reflect::run(args);

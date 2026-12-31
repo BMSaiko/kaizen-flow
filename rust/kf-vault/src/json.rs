@@ -19,7 +19,7 @@ pub(crate) enum Json {
 
 impl Json {
     /// `d.get(chave)`; `None` se não é objecto ou a chave não existe.
-    pub fn get(&self, chave: &str) -> Option<&Json> {
+    pub(crate) fn get(&self, chave: &str) -> Option<&Json> {
         match self {
             Json::Obj(pares) => pares.iter().rev().find(|(k, _)| k == chave).map(|(_, v)| v),
             _ => None,
@@ -27,7 +27,7 @@ impl Json {
     }
 
     /// `d[chave]` como string; `None` se não é string.
-    pub fn as_str(&self) -> Option<&str> {
+    pub(crate) fn as_str(&self) -> Option<&str> {
         match self {
             Json::Str(s) => Some(s),
             _ => None,
@@ -35,7 +35,7 @@ impl Json {
     }
 
     /// `int(d[chave])` quando o valor é inteiro; `None` nos outros casos.
-    pub fn as_i64(&self) -> Option<i64> {
+    pub(crate) fn as_i64(&self) -> Option<i64> {
         match self {
             Json::Int(n) => Some(*n),
             Json::Float(f) => Some(*f as i64),
@@ -59,12 +59,12 @@ impl Json {
 }
 
 /// `obj` com `&str` nas chaves, para não repetir `to_string` em cada campo.
-pub fn obj(pares: Vec<(&str, Json)>) -> Json {
+pub(crate) fn obj(pares: Vec<(&str, Json)>) -> Json {
     Json::Obj(pares.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
 /// `json.loads(s)`; `Err` com a posição quando o texto não é JSON válido.
-pub fn parse(texto: &str) -> Result<Json, String> {
+pub(crate) fn parse(texto: &str) -> Result<Json, String> {
     let b: Vec<char> = texto.chars().collect();
     let mut p = Parser { b, i: 0 };
     p.branco();
@@ -279,7 +279,7 @@ impl Parser {
 
 /// `json.dumps(v, ensure_ascii=...)` com os separadores por omissão do Python (`", "` e `": "`) e
 /// `indent` opcional (o `indent=2` do `link`).
-pub fn dumps(v: &Json, ensure_ascii: bool) -> String {
+pub(crate) fn dumps(v: &Json, ensure_ascii: bool) -> String {
     let mut s = String::new();
     escrever(v, ensure_ascii, None, 0, &mut s);
     s

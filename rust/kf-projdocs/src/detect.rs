@@ -21,7 +21,7 @@ impl ProjectKind {
         ProjectKind::Node,
     ];
 
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             ProjectKind::Rust => "rust",
             ProjectKind::Node => "node",

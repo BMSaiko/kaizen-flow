@@ -176,12 +176,12 @@ pub fn run(_args: &[String]) -> u8 {
 mod fixtures {
     use std::path::PathBuf;
 
-    pub struct Repo {
+    pub(super) struct Repo {
         pub root: PathBuf,
     }
 
     impl Repo {
-        pub fn new(label: &str, branch: &str, states: &[(&str, &str, bool)]) -> Repo {
+        pub(super) fn new(label: &str, branch: &str, states: &[(&str, &str, bool)]) -> Repo {
             let root = kf_test::scratch(&format!(
                 "phase-guard-{}-{}-{label}",
                 std::process::id(),
@@ -214,7 +214,7 @@ mod fixtures {
         }
     }
 
-    pub fn payload(tool: &str, cwd: &std::path::Path, file: &str) -> crate::json::Json {
+    pub(super) fn payload(tool: &str, cwd: &std::path::Path, file: &str) -> crate::json::Json {
         let text = format!(
             "{{\"tool_name\":\"{tool}\",\"cwd\":\"{}\",\"tool_input\":{{\"file_path\":\"{file}\"}}}}",
             cwd.display()

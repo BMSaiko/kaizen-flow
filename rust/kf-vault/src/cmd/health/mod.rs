@@ -199,11 +199,11 @@ pub(crate) mod testutil {
     use super::{Resposta, KF_AUSENTE, KF_FALSO};
     use std::fs;
 
-    pub fn args(v: &[&str]) -> Vec<String> {
+    pub(crate) fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
     }
 
-    pub fn vault() -> tempfile::TempDir {
+    pub(crate) fn vault() -> tempfile::TempDir {
         let d = tempfile::tempdir().unwrap();
         fs::create_dir_all(d.path().join("scripts")).unwrap();
         fs::create_dir_all(d.path().join("knowledge/infra/real")).unwrap();
@@ -216,11 +216,11 @@ pub(crate) mod testutil {
         d
     }
 
-    pub fn kf_falso(respostas: Vec<Resposta>) {
+    pub(crate) fn kf_falso(respostas: Vec<Resposta>) {
         KF_FALSO.with(|f| *f.borrow_mut() = Some(respostas));
     }
 
-    pub fn kf_ausente() {
+    pub(crate) fn kf_ausente() {
         KF_AUSENTE.with(|a| *a.borrow_mut() = true);
     }
 }

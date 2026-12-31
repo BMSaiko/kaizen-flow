@@ -23,7 +23,7 @@ mod platform {
 
     const SIGNALS: [i32; 3] = [1, 2, 15];
 
-    pub fn install(root: &Path, slug: &str) -> bool {
+    pub(super) fn install(root: &Path, slug: &str) -> bool {
         if TARGET.set((root.to_path_buf(), slug.to_string())).is_err() {
             return false;
         }

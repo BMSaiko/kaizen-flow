@@ -44,13 +44,13 @@ impl Problem {
         self
     }
 
-    pub fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         kf_errors::erro(&self.ec, &self.what, &self.why, NOTHING, &self.next).unwrap_or_else(|_| {
             format!("{} O quê: {}\n  Próximo: {}", self.ec, self.what, self.next)
         })
     }
 
-    pub fn to_json(&self) -> Value {
+    pub(crate) fn to_json(&self) -> Value {
         json!({
             "ec": self.ec,
             "nivel": self.level,

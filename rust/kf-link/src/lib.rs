@@ -220,7 +220,7 @@ pub(crate) struct Alvo {
 }
 
 impl Alvo {
-    pub fn vault(vault: &Path) -> Alvo {
+    pub(crate) fn vault(vault: &Path) -> Alvo {
         Alvo {
             pastas: PASTAS.to_vec(),
             extras: true,
@@ -229,7 +229,7 @@ impl Alvo {
         }
     }
 
-    pub fn home(estado: PathBuf) -> Alvo {
+    pub(crate) fn home(estado: PathBuf) -> Alvo {
         Alvo {
             pastas: PASTAS_HOME.to_vec(),
             extras: false,

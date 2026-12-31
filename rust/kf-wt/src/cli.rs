@@ -1,4 +1,4 @@
-pub fn valor(args: &[String], flag: &str) -> Option<String> {
+pub(crate) fn valor(args: &[String], flag: &str) -> Option<String> {
     let igual = format!("{flag}=");
     for (i, a) in args.iter().enumerate() {
         if a == flag {
@@ -11,14 +11,14 @@ pub fn valor(args: &[String], flag: &str) -> Option<String> {
     None
 }
 
-pub fn tem(args: &[String], flag: &str) -> bool {
+pub(crate) fn tem(args: &[String], flag: &str) -> bool {
     let igual = format!("{flag}=");
     args.iter().any(|a| a == flag || a.starts_with(&igual))
 }
 
-pub const FLAGS_COM_VALOR: &[&str] = &["--repo", "--days", "--map"];
+pub(crate) const FLAGS_COM_VALOR: &[&str] = &["--repo", "--days", "--map"];
 
-pub fn posicionais(args: &[String]) -> Vec<String> {
+pub(crate) fn posicionais(args: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < args.len() {

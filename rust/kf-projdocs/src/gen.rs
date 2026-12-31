@@ -11,20 +11,20 @@ pub(crate) enum Lingua {
 }
 
 impl Lingua {
-    pub const ALL: [Lingua; 2] = [Lingua::En, Lingua::Pt];
+    pub(crate) const ALL: [Lingua; 2] = [Lingua::En, Lingua::Pt];
 
-    pub fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Lingua::En => "en",
             Lingua::Pt => "pt",
         }
     }
 
-    pub fn parse(s: &str) -> Option<Lingua> {
+    pub(crate) fn parse(s: &str) -> Option<Lingua> {
         Lingua::ALL.into_iter().find(|l| l.name() == s)
     }
 
-    pub fn confirm(self) -> &'static str {
+    pub(crate) fn confirm(self) -> &'static str {
         match self {
             Lingua::En => "to confirm",
             Lingua::Pt => "a confirmar",

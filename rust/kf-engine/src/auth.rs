@@ -128,7 +128,7 @@ mod tests {
         use std::path::{Path, PathBuf};
         pub(crate) struct Dir(PathBuf);
         impl Dir {
-            pub fn new() -> Self {
+            pub(super) fn new() -> Self {
                 let p = kf_test::scratch(&format!(
                     "kf-engine-{}-{:?}",
                     std::process::id(),
@@ -138,7 +138,7 @@ mod tests {
                 std::fs::create_dir_all(&p).unwrap();
                 Dir(p)
             }
-            pub fn path(&self) -> &Path {
+            pub(super) fn path(&self) -> &Path {
                 &self.0
             }
         }

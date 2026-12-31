@@ -5,8 +5,10 @@ use std::path::{Component, Path};
 
 pub const NOT_COVERED: &str = "por cobrir";
 
-pub const EC_FIELDS: [&str; 6] = ["id", "categoria", "gatilho", "esperado", "filho", "teste"];
-pub const UC_FIELDS: [&str; 6] = ["id", "objetivo", "comando", "resultado", "filho", "teste"];
+pub(crate) const EC_FIELDS: [&str; 6] =
+    ["id", "categoria", "gatilho", "esperado", "filho", "teste"];
+pub(crate) const UC_FIELDS: [&str; 6] =
+    ["id", "objetivo", "comando", "resultado", "filho", "teste"];
 
 pub(crate) fn disp(v: &Value) -> String {
     match v {
@@ -15,7 +17,7 @@ pub(crate) fn disp(v: &Value) -> String {
     }
 }
 
-pub fn truthy(v: &Value) -> bool {
+pub(crate) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,

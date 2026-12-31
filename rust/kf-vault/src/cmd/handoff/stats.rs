@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
-pub const DEFAULT_DAYS: u64 = 14;
+pub(super) const DEFAULT_DAYS: u64 = 14;
 const EXPLORE: [&str; 4] = ["Read", "Grep", "Glob", "Agent"];
 const EDIT: [&str; 3] = ["Edit", "Write", "NotebookEdit"];
 const SHELL_EDITS: [&str; 5] = ["git commit", "git apply", "sed -i", "cat >", "write_text("];

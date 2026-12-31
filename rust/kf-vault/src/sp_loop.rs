@@ -6,10 +6,10 @@ use kf_sp::chaining::{child_rank, listed_children_of};
 use kf_sp::sp_list::{sort_idx, Sp};
 use serde_json::{json, Value};
 
-pub const DEFAULT_MAX_ATTEMPTS: i64 = 3;
-pub const MAX_IDLE_BLOCKS: i64 = 20;
+pub(crate) const DEFAULT_MAX_ATTEMPTS: i64 = 3;
+pub(crate) const MAX_IDLE_BLOCKS: i64 = 20;
 const LEGACY_FILE: &str = "sp-loop.json";
-pub const DEFAULT_ID: &str = "default";
+pub(crate) const DEFAULT_ID: &str = "default";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Phase {
@@ -21,7 +21,7 @@ pub(crate) enum Phase {
 }
 
 impl Phase {
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Phase::Running => "running",
             Phase::Stopped => "stopped",
@@ -44,7 +44,7 @@ impl Phase {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Entry {
+pub(crate) struct Entry {
     pub slug: String,
     pub project: String,
     pub attempts: i64,
@@ -52,7 +52,7 @@ pub struct Entry {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct State {
+pub(crate) struct State {
     pub entries: Vec<Entry>,
     pub max_attempts: i64,
     pub phase: Phase,
@@ -72,7 +72,7 @@ pub(crate) enum Selection {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Next {
+pub(crate) enum Next {
     Run(String),
     Complete,
     Stuck(String),
@@ -177,7 +177,7 @@ fn unmet(sp: &Sp, sps: &[Sp], done: &HashSet<(String, String)>) -> Vec<String> {
 }
 
 #[cfg(test)]
-pub fn select(sps: &[Sp], selection: &Selection) -> Result<Vec<usize>, String> {
+pub(crate) fn select(sps: &[Sp], selection: &Selection) -> Result<Vec<usize>, String> {
     select_with(sps, selection, &HashSet::new())
 }
 
@@ -374,7 +374,7 @@ fn visit(
     None
 }
 
-pub fn new_state(sps: &[Sp], picked: &[usize], max_attempts: i64, now: i64) -> State {
+pub(crate) fn new_state(sps: &[Sp], picked: &[usize], max_attempts: i64, now: i64) -> State {
     State {
         entries: picked
             .iter()
@@ -396,7 +396,7 @@ pub fn new_state(sps: &[Sp], picked: &[usize], max_attempts: i64, now: i64) -> S
     }
 }
 
-pub fn views(state: &State, sps: &[Sp]) -> Vec<View> {
+pub(crate) fn views(state: &State, sps: &[Sp]) -> Vec<View> {
     let done = done_set(sps);
     state
         .entries
@@ -429,7 +429,7 @@ pub(crate) fn all_settled(vs: &[View]) -> bool {
     !vs.is_empty() && vs.iter().all(|v| v.done || v.blocked.is_some())
 }
 
-pub fn render_report(
+pub(crate) fn render_report(
     id: &str,
     state: &State,
     vs: &[View],
@@ -482,7 +482,7 @@ pub fn render_report(
 }
 
 #[cfg(test)]
-pub fn next(state: &State, sps: &[Sp]) -> Next {
+pub(crate) fn next(state: &State, sps: &[Sp]) -> Next {
     next_with(state, sps, &mut |_| true)
 }
 
@@ -564,7 +564,7 @@ pub(crate) fn record_failure(
     Ok(blocked)
 }
 
-pub fn unblock(state: &mut State, slug: &str) -> Result<(), String> {
+pub(crate) fn unblock(state: &mut State, slug: &str) -> Result<(), String> {
     let Some(e) = state.entries.iter_mut().find(|e| e.slug == slug) else {
         return Err(format!("SP not in the loop: {slug}"));
     };
@@ -667,7 +667,7 @@ pub(crate) fn loop_key(id: &str) -> String {
     }
 }
 
-pub fn state_file(dir: &Path, id: &str) -> PathBuf {
+pub(crate) fn state_file(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("sp-loop.{id}.json"))
 }
 
@@ -700,7 +700,7 @@ pub(crate) fn list_ids(dir: &Path) -> Vec<String> {
     ids
 }
 
-pub fn to_json(state: &State) -> Value {
+pub(crate) fn to_json(state: &State) -> Value {
     let entries: Vec<Value> = state
         .entries
         .iter()
@@ -773,7 +773,7 @@ pub(crate) fn from_json(v: &Value) -> Result<State, String> {
     })
 }
 
-pub fn load(dir: &Path, id: &str) -> Result<Option<State>, String> {
+pub(crate) fn load(dir: &Path, id: &str) -> Result<Option<State>, String> {
     if id == DEFAULT_ID {
         migrate_legacy(dir)?;
     }
@@ -799,9 +799,9 @@ pub fn load(dir: &Path, id: &str) -> Result<Option<State>, String> {
     }
 }
 
-pub const DEFAULT_STALL_SECONDS: i64 = 10_800;
+pub(crate) const DEFAULT_STALL_SECONDS: i64 = 10_800;
 
-pub fn stall_limit() -> i64 {
+pub(crate) fn stall_limit() -> i64 {
     std::env::var("KF_LOOP_STALL_SECONDS")
         .ok()
         .and_then(|v| v.parse::<i64>().ok())
@@ -809,7 +809,7 @@ pub fn stall_limit() -> i64 {
         .unwrap_or(DEFAULT_STALL_SECONDS)
 }
 
-pub fn stalled(state: &State, now: i64, limit: i64) -> Option<String> {
+pub(crate) fn stalled(state: &State, now: i64, limit: i64) -> Option<String> {
     if state.phase != Phase::Running {
         return None;
     }
@@ -821,7 +821,7 @@ pub fn stalled(state: &State, now: i64, limit: i64) -> Option<String> {
     }
 }
 
-pub fn clean_orphan_tmp(dir: &Path, id: &str) -> usize {
+pub(crate) fn clean_orphan_tmp(dir: &Path, id: &str) -> usize {
     let prefix = format!("sp-loop.{id}.json.");
     let Ok(rd) = fs::read_dir(dir) else {
         return 0;
@@ -848,7 +848,7 @@ pub fn clean_orphan_tmp(dir: &Path, id: &str) -> usize {
     removed
 }
 
-pub fn save(dir: &Path, id: &str, state: &State) -> Result<(), String> {
+pub(crate) fn save(dir: &Path, id: &str, state: &State) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     let path = state_file(dir, id);
     let tmp = dir.join(format!("sp-loop.{id}.json.{}.tmp", std::process::id()));

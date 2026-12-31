@@ -384,7 +384,7 @@ impl Io for RealPorts {
 }
 
 impl RealPorts {
-    pub fn new(root: &Path) -> RealPorts {
+    pub(crate) fn new(root: &Path) -> RealPorts {
         let cfg = kf_config::ler(root);
         let h = kf_config::herdr(&cfg);
         RealPorts {

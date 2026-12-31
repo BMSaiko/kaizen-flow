@@ -8,6 +8,7 @@ edition = "2021"
 license = "MIT"
 
 [workspace.lints.rust]
+unreachable_pub = "deny"
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [workspace.lints.clippy]
