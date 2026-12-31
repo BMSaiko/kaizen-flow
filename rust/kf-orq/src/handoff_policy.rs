@@ -4,7 +4,6 @@ use serde_json::{json, Value};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub const MAX_CHARS: usize = 2000;
 pub const MAX_READ: usize = 5;
@@ -244,12 +243,7 @@ pub fn read_problems(body: &str, bases: &[PathBuf]) -> Vec<String> {
 }
 
 pub fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .ok()?;
+    let o = kf_git::command_in(dir).args(args).output().ok()?;
     o.status
         .success()
         .then(|| String::from_utf8_lossy(&o.stdout).trim_end().to_string())

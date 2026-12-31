@@ -1,12 +1,9 @@
 #![cfg(test)]
 use std::fs;
-use std::process::Command;
 
 fn gate(command: &str) -> (String, String, i32) {
     let repo = tempfile::tempdir().unwrap();
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(repo.path())
+    let ok = kf_test::git_command_in(repo.path())
         .args(["init", "-q"])
         .status()
         .unwrap()
@@ -35,9 +32,7 @@ fn gate_runs_the_commands_in_a_repo_without_commits() {
 fn gate_passes_on_a_first_commit_without_origin_or_base_branch() {
     let repo = tempfile::tempdir().unwrap();
     let git = |args: &[&str]| {
-        let ok = Command::new("git")
-            .arg("-C")
-            .arg(repo.path())
+        let ok = kf_test::git_command_in(repo.path())
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(["-c", "core.hooksPath=/dev/null"])
             .args(args)

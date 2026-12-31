@@ -6,7 +6,6 @@ use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const CL: &str = "# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-01-01\n\n- velho\n";
 const CL_ENTRADAS: &str =
@@ -18,12 +17,7 @@ struct Opts {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let s = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .unwrap();
+    let s = kf_test::git_command_in(repo).args(args).output().unwrap();
     assert!(s.status.success(), "git {args:?}: {s:?}");
 }
 
@@ -31,7 +25,11 @@ fn repo(base: &Path, commits: &[(&str, &str)], o: &Opts) -> PathBuf {
     let origin = base.join("r-o.git");
     let repo = base.join("r");
     let init = |args: &[&str]| {
-        assert!(Command::new("git").args(args).status().unwrap().success());
+        assert!(kf_test::git_command()
+            .args(args)
+            .status()
+            .unwrap()
+            .success());
     };
     init(&[
         "init",

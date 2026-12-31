@@ -355,9 +355,7 @@ fn one_line(text: &str) -> String {
 
 fn git_state(repo: &Path) -> Vec<String> {
     let branch = git_line(repo, &["rev-parse", "--abbrev-ref", "HEAD"]);
-    let status = std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let status = kf_git::command_in(repo)
         .args(["status", "--short"])
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())

@@ -82,9 +82,7 @@ fn run_hidden(cmd: &[String], cwd: &Path, timeout: u64) -> Result<(i32, String, 
 }
 
 pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let o = kf_git::command_in(repo)
         .args(args)
         .output()
         .map_err(|e| format!("OSError: {e}"))?;

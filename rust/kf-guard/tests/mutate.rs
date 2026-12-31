@@ -2,13 +2,10 @@
 use kf_guard::mutate::{apply, enumerate, mutate, parse_escopo, resolve_files, Verdict};
 use kf_sp::sp_gates::RunGate;
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 
 fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let ok = kf_test::git_command_in(dir)
         .args(args)
         .output()
         .unwrap()

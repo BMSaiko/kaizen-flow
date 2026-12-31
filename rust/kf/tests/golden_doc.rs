@@ -66,7 +66,7 @@ fn fora_de_repo_isola_quando_tmpdir_aponta_para_dentro_de_um_repo() {
     let repo = tempfile::tempdir().unwrap();
     let repo = repo.path().join("repo");
     fs_create_dir_all(&repo);
-    let status = std::process::Command::new("git")
+    let status = kf_test::git_command()
         .args(["init", "-q"])
         .current_dir(&repo)
         .status()

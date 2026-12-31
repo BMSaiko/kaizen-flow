@@ -5,7 +5,6 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command;
 
 pub const SCHEMA_VERSION: u32 = 1;
 const HUMAN_LINES: usize = 20;
@@ -159,9 +158,7 @@ pub fn ignored(patterns: &[String], path: &str) -> bool {
 }
 
 fn tracked_files(root: &Path) -> Vec<String> {
-    if let Ok(o) = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    if let Ok(o) = kf_git::command_in(root)
         .args([
             "ls-files",
             "-z",
@@ -184,9 +181,7 @@ fn tracked_files(root: &Path) -> Vec<String> {
 }
 
 fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let o = kf_git::command_in(root)
         .args([
             "diff",
             "--relative",
@@ -209,9 +204,7 @@ fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .collect();
-    if let Ok(u) = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    if let Ok(u) = kf_git::command_in(root)
         .args(["ls-files", "-z", "--others", "--exclude-standard"])
         .output()
     {
@@ -228,9 +221,7 @@ fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
 }
 
 fn touched_lines(root: &Path, base: &str, file: &str) -> Vec<(usize, usize)> {
-    let Ok(o) = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let Ok(o) = kf_git::command_in(root)
         .args([
             "diff",
             "--relative",
@@ -781,9 +772,7 @@ fn adr_mentions(root: &Path, dep: &str) -> bool {
 }
 
 fn git_show(root: &Path, base: &str, file: &str) -> Option<String> {
-    Command::new("git")
-        .arg("-C")
-        .arg(root)
+    kf_git::command_in(root)
         .args(["show", &format!("{base}:{file}")])
         .output()
         .ok()
@@ -1031,9 +1020,7 @@ mod tests {
     }
 
     fn git(root: &Path, args: &[&str]) {
-        let ok = Command::new("git")
-            .arg("-C")
-            .arg(root)
+        let ok = kf_test::git_command_in(root)
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(args)
             .output()

@@ -9,7 +9,7 @@ fn medium_flagged(name: &str, line: &str) -> bool {
         vec!["add", "-A"],
         vec!["commit", "-q", "-m", "init"],
     ] {
-        let st = std::process::Command::new("git")
+        let st = kf_test::git_command()
             .current_dir(tmp.path())
             .args(args)
             .env("GIT_AUTHOR_NAME", "t")

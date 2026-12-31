@@ -28,7 +28,7 @@ fn exec_git(repo: &Path, args: &[&str]) -> (i32, String, String) {
         e.borrow_mut()
             .push(args.iter().map(|s| s.to_string()).collect());
     });
-    match Command::new("git").arg("-C").arg(repo).args(args).output() {
+    match kf_git::command_in(repo).args(args).output() {
         Ok(o) => (
             o.status.code().unwrap_or(-1),
             String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -847,9 +847,7 @@ mod tests {
     use std::fs;
 
     fn git_cmd(repo: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(repo)
+        let out = kf_test::git_command_in(repo)
             .args(args)
             .output()
             .expect("git");
@@ -863,7 +861,7 @@ mod tests {
     }
 
     fn git_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
-        let mut c = Command::new("git");
+        let mut c = kf_test::git_command();
         c.arg("-C").arg(repo).args(args);
         for (k, v) in env {
             c.env(k, v);

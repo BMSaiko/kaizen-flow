@@ -223,12 +223,7 @@ fn is_impure(cmd: &str) -> bool {
 }
 
 fn git_out(cwd: &str, args: &[&str]) -> Option<Vec<u8>> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(resolved(cwd))
-        .args(args)
-        .output()
-        .ok()?;
+    let out = kf_git::command_in(resolved(cwd)).args(args).output().ok()?;
     out.status.success().then_some(out.stdout)
 }
 

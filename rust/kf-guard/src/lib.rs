@@ -17,7 +17,6 @@ use regex::Regex;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const LEITORES: [&str; 16] = [
     "cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "awk", "cp", "xxd",
@@ -645,13 +644,7 @@ fn risk_block(targets: &[CiTarget], cwd: &str, transcript: Option<&str>) -> Opti
 }
 
 fn alterados_protegidos(repo: &str, base: &str) -> Vec<String> {
-    let nomes = |args: Vec<String>| {
-        Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .output()
-            .ok()
-    };
+    let nomes = |args: Vec<String>| kf_git::command().args(args).current_dir(repo).output().ok();
     let mut r = nomes(vec![
         "diff".into(),
         "--name-only".into(),

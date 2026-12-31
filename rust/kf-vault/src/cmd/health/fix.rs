@@ -161,12 +161,7 @@ mod tests {
     use crate::cmd::health::testutil::*;
 
     fn git_cmd(repo: &Path, a: &[&str]) {
-        let o = Command::new("git")
-            .arg("-C")
-            .arg(repo)
-            .args(a)
-            .output()
-            .unwrap();
+        let o = kf_test::git_command_in(repo).args(a).output().unwrap();
         assert!(
             o.status.success(),
             "git {}: {}",

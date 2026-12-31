@@ -5,7 +5,6 @@ use kf_orq::sp_close::{
     register_waiver, split_owned, worktree_hint, Opts,
 };
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 
 static SOURCE_ENV: Mutex<()> = Mutex::new(());
@@ -21,9 +20,7 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let ok = kf_test::git_command_in(dir)
         .args(args)
         .status()
         .unwrap()

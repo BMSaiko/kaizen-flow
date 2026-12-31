@@ -114,12 +114,7 @@ fn report_dir(args: &[String]) -> PathBuf {
 }
 
 fn git_ok(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .ok()?;
+    let out = kf_git::command_in(dir).args(args).output().ok()?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
@@ -1244,12 +1239,7 @@ mod close_tests {
     use super::*;
 
     fn git(dir: &Path, args: &[&str]) {
-        let ok = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .output()
-            .unwrap();
+        let ok = kf_test::git_command_in(dir).args(args).output().unwrap();
         assert!(
             ok.status.success(),
             "{args:?}: {}",

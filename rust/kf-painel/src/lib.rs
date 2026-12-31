@@ -162,7 +162,7 @@ fn agora_s() -> i64 {
 
 /// Instante do último commit no repositório de `cwd` (ou do cwd atual); `None` fora de um repo.
 fn git_atividade(cwd: Option<&str>) -> Option<i64> {
-    let mut cmd = std::process::Command::new("git");
+    let mut cmd = kf_git::command();
     cmd.args(["log", "-1", "--format=%ct"]);
     if let Some(c) = cwd {
         cmd.current_dir(c);
@@ -449,7 +449,7 @@ fn filas_slugs(root: Option<&str>) -> Vec<String> {
 }
 
 fn ramo(cwd: Option<&str>) -> Option<String> {
-    let mut cmd = std::process::Command::new("git");
+    let mut cmd = kf_git::command();
     cmd.args(["rev-parse", "--abbrev-ref", "HEAD"]);
     if let Some(c) = cwd {
         cmd.current_dir(c);
@@ -1096,7 +1096,7 @@ mod tests {
         let repo = tempfile::tempdir().unwrap();
         let p = repo.path();
         let git = |a: &[&str]| {
-            std::process::Command::new("git")
+            kf_test::git_command()
                 .args(a)
                 .current_dir(p)
                 .output()
@@ -1105,7 +1105,7 @@ mod tests {
         assert!(git(&["init", "-q"]).status.success());
         std::fs::write(p.join("f"), "x").unwrap();
         assert!(git(&["add", "f"]).status.success());
-        let commit = std::process::Command::new("git")
+        let commit = kf_test::git_command()
             .args(["commit", "-q", "-m", "x"])
             .current_dir(p)
             .env("GIT_AUTHOR_NAME", "T")

@@ -187,9 +187,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     fn sh(dir: &Path, args: &[&str]) {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        let out = kf_test::git_command_in(dir)
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(args)
             .output()

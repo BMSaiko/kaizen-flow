@@ -10,7 +10,7 @@ fn kf(dir: &std::path::Path, args: &[&str]) -> std::process::Output {
 }
 
 fn git(dir: &std::path::Path, args: &[&str]) {
-    let s = Command::new("git")
+    let s = kf_test::git_command()
         .args(args)
         .current_dir(dir)
         .status()

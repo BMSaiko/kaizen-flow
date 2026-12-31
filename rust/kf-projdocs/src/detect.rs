@@ -1,7 +1,6 @@
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -94,12 +93,7 @@ fn walk(base: &Path, rel: &Path, depth: usize, out: &mut Vec<String>) {
 }
 
 pub(crate) fn list_files(root: &Path) -> Vec<String> {
-    if let Ok(o) = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["ls-files", "-z"])
-        .output()
-    {
+    if let Ok(o) = kf_git::command_in(root).args(["ls-files", "-z"]).output() {
         if o.status.success() {
             return String::from_utf8_lossy(&o.stdout)
                 .split('\0')
@@ -260,9 +254,7 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let p = t.path();
         let git = |a: &[&str]| {
-            Command::new("git")
-                .arg("-C")
-                .arg(p)
+            kf_test::git_command_in(p)
                 .args(a)
                 .output()
                 .unwrap()

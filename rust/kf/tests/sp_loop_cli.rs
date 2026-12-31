@@ -1183,9 +1183,7 @@ fn in_dir(e: &Env, cwd: &Path, data: &Path, args: &[&str]) -> Output {
 
 fn repo() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(dir.path())
+    let o = kf_test::git_command_in(dir.path())
         .args(["init", "-q"])
         .output()
         .unwrap();

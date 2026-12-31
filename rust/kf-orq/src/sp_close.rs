@@ -145,9 +145,7 @@ pub fn register_phase_waiver(path: &Path, reason: &str, missing: &[String]) -> s
 }
 
 pub fn changed_paths(cwd: &Path) -> Vec<String> {
-    let Ok(out) = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
+    let Ok(out) = kf_git::command_in(cwd)
         .args(["status", "--porcelain", "-uall"])
         .output()
     else {
@@ -239,12 +237,7 @@ pub(crate) fn write_commit(
 }
 
 fn git_text(cwd: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
-        .args(args)
-        .output()
-        .ok()?;
+    let out = kf_git::command_in(cwd).args(args).output().ok()?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
@@ -438,9 +431,7 @@ pub fn out_of_sync(commit_dir: &Path, all: bool) -> String {
     if !core.join("scripts").is_dir() {
         return String::new();
     }
-    let dirty = Command::new("git")
-        .arg("-C")
-        .arg(&pkg)
+    let dirty = kf_git::command_in(&pkg)
         .args(["status", "--porcelain"])
         .output();
     if let Ok(o) = dirty {
@@ -1365,12 +1356,7 @@ mod tests {
     }
 
     fn git(repo: &Path, args: &[&str]) {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(repo)
-            .args(args)
-            .output()
-            .unwrap();
+        let out = kf_test::git_command_in(repo).args(args).output().unwrap();
         assert!(
             out.status.success(),
             "git {args:?}: {}",
@@ -1480,9 +1466,7 @@ mod changed_paths_tests {
         let dir = std::env::temp_dir().join(format!("kf-changed-paths-{}", std::process::id()));
         let plans = dir.join("plans/_draft");
         std::fs::create_dir_all(&plans).unwrap();
-        assert!(Command::new("git")
-            .arg("-C")
-            .arg(&dir)
+        assert!(kf_test::git_command_in(&dir)
             .args(["init", "-q"])
             .status()
             .unwrap()

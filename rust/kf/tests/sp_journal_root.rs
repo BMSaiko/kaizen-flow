@@ -4,12 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn git(repo: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .unwrap();
+    let out = kf_test::git_command_in(repo).args(args).output().unwrap();
     assert!(
         out.status.success(),
         "git {args:?}: {}",

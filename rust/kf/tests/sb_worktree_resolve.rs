@@ -5,12 +5,7 @@ use std::process::Command;
 const SLUG: &str = "kaizenflow-port-rust-handoff-2026-12-03";
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap();
+    let out = kf_test::git_command_in(dir).args(args).output().unwrap();
     assert!(
         out.status.success(),
         "git {args:?}: {}",
@@ -208,9 +203,7 @@ fn ensure_by_worktree_name_returns_the_same_worktree() {
         PathBuf::from(out).canonicalize().unwrap(),
         wt.canonicalize().unwrap()
     );
-    let listed = Command::new("git")
-        .arg("-C")
-        .arg(&main)
+    let listed = kf_test::git_command_in(&main)
         .args(["worktree", "list", "--porcelain"])
         .output()
         .unwrap();

@@ -4,7 +4,6 @@ use kf_eval::model::{command_for, parse_answer, Answer, Model};
 use kf_eval::quality;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 use std::sync::Mutex;
 
 struct Fake {
@@ -33,7 +32,7 @@ impl Model for Fake {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
+    let ok = kf_test::git_command()
         .args([
             "-c",
             "user.name=a",

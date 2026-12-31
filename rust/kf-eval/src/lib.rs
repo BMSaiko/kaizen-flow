@@ -4,7 +4,6 @@ pub mod model;
 pub mod quality;
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Duration;
 
 pub const USAGE: &str = "usage: kf eval <skill> [--modelos a,b] [--juiz m] [--dry-run] [--json] [--repo DIR]\n       kf eval --ativacao [skill] [--modelos m] [--jobs N] [--repeat N] [--dry-run] [--repo DIR]\n       kf eval run --ref A --ref B [--ruido 0.2] [--repeat N] [--orcamento USD] [--modelos m] [--tarefa a,b] [--dry-run] [--json]\n       kf eval guard --base REF [--repo DIR]\n";
@@ -209,7 +208,7 @@ fn compare(o: &Options) -> Result<(String, i32), String> {
 
 fn guard(o: &Options) -> Result<(String, i32), String> {
     let base = o.base.as_deref().ok_or("guard needs --base")?;
-    let output = Command::new("git")
+    let output = kf_git::command()
         .args([
             "diff",
             "--name-only",

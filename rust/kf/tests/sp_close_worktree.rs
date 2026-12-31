@@ -4,9 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let ok = kf_test::git_command_in(dir)
         .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(args)
         .status()

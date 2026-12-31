@@ -5,11 +5,13 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+kf-git = { path = "../kf-git" }
 kf-config = { path = "../kf-config" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 
 [dev-dependencies]
+kf-test = { path = "../kf-test" }
 tempfile = "3"
 
 [lints]

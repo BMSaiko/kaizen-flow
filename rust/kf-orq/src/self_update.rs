@@ -32,12 +32,7 @@ pub fn default_repo() -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .ok()?;
+    let out = kf_git::command_in(repo).args(args).output().ok()?;
     if !out.status.success() {
         return None;
     }
@@ -58,9 +53,7 @@ fn missing_manifest(repo: &Path) -> Option<String> {
 
 pub fn sync(repo: &Path) -> Result<(), String> {
     let run = |args: &[&str]| -> Result<(), String> {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(repo)
+        let out = kf_git::command_in(repo)
             .args(args)
             .output()
             .map_err(|e| format!("git not runnable: {e}"))?;
@@ -383,15 +376,11 @@ mod tests {
             std::fs::create_dir_all(dir.join("rust").join(name)).unwrap();
             std::fs::write(dir.join("rust").join(name).join("Cargo.toml"), "").unwrap();
         }
-        Command::new("git")
-            .arg("-C")
-            .arg(&dir)
+        kf_test::git_command_in(&dir)
             .args(["init", "-q", "-b", "main"])
             .status()
             .unwrap();
-        Command::new("git")
-            .arg("-C")
-            .arg(&dir)
+        kf_test::git_command_in(&dir)
             .args([
                 "-c",
                 "user.name=t",
@@ -514,9 +503,7 @@ mod tests {
     }
 
     fn git_in(dir: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        let out = kf_test::git_command_in(dir)
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(args)
             .output()

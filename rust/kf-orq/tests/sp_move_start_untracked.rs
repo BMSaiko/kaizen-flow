@@ -1,15 +1,9 @@
 #![cfg(test)]
 use kf_orq::sp_move::run;
 use std::path::Path;
-use std::process::Command;
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap();
+    let out = kf_test::git_command_in(dir).args(args).output().unwrap();
     assert!(
         out.status.success(),
         "git {args:?}: {}",

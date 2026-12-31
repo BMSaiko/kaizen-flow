@@ -7,7 +7,7 @@ use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const CAMPOS: [&str; 10] = [
     "objetivo",
@@ -139,9 +139,7 @@ pub fn criteria(text: &str) -> (Vec<String>, Vec<String>) {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
+    let out = kf_git::command_in(cwd)
         .args(args)
         .stdin(Stdio::null())
         .stderr(Stdio::piped())

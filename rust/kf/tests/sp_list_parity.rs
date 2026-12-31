@@ -150,9 +150,7 @@ fn run_in(dir: &Path, args: &[&str]) -> String {
 #[test]
 fn default_root_is_the_central_folder() {
     let b = base("config");
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(&b)
+    let ok = kf_test::git_command_in(&b)
         .arg("init")
         .arg("-q")
         .status()

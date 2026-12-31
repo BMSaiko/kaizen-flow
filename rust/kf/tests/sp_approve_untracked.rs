@@ -3,9 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let out = kf_test::git_command_in(dir)
         .args(args)
         .env("GIT_AUTHOR_NAME", "t")
         .env("GIT_AUTHOR_EMAIL", "t@t")
@@ -68,9 +66,7 @@ fn approving_a_never_committed_sp_carries_it_to_its_worktree() {
         String::from_utf8_lossy(&ap.stderr)
     );
     assert!(!main.join(rel).exists());
-    let wt = Command::new("git")
-        .arg("-C")
-        .arg(&main)
+    let wt = kf_test::git_command_in(&main)
         .args(["worktree", "list", "--porcelain"])
         .output()
         .unwrap();

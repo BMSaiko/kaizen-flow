@@ -1,5 +1,4 @@
 use regex::Regex;
-use std::process::Command;
 
 pub const ALLOW_FILE: &str = ".kf-secret-allow";
 
@@ -174,7 +173,7 @@ pub(crate) fn scan_diff(diff: &str, allow: &Allowlist) -> Vec<Finding> {
 }
 
 fn git(args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
+    let out = kf_git::command()
         .args(args)
         .output()
         .map_err(|e| e.to_string())?;

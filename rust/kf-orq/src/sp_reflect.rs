@@ -1,6 +1,5 @@
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub const USAGE: &str = "usage: kf sp-reflect [-h] --sp SLUG --fase FASE --causa CAUSA [--patch FILE] [--repo DIR]\nApplies PATCH (git apply) in the worktree and records one line in `## Reflect`; without --patch records `sem patch`. A cause seen twice without a patch is flagged `recorrente` (never blocks).\n";
 
@@ -83,9 +82,7 @@ pub fn append_line(text: &str, line: &str) -> String {
 }
 
 fn git(repo: &Path, args: &[&str]) -> Res<(bool, String)> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let out = kf_git::command_in(repo)
         .args(args)
         .output()
         .map_err(|e| format!("git: {e}"))?;

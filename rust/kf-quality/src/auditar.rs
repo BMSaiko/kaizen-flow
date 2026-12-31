@@ -406,9 +406,7 @@ fn is_fixture(p: &str) -> bool {
 }
 
 fn git(repo: &str, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let out = kf_git::command_in(repo)
         .args(args)
         .output()
         .map_err(|e| format!("auditar: git {} falhou: {e}", args.join(" ")))?;

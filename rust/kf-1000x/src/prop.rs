@@ -21,7 +21,7 @@ pub(crate) fn is_property_test(source: &str, name: &str) -> bool {
 }
 
 fn git(root: &str, args: &[&str]) -> Result<String, String> {
-    let out = std::process::Command::new("git")
+    let out = kf_git::command()
         .args(args)
         .current_dir(root)
         .output()

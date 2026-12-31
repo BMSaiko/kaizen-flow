@@ -8,7 +8,6 @@
 use regex::Regex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::process::Command;
 
 pub const APOSENTADOS: &str = "core/scripts/testes_aposentados.txt";
 
@@ -88,9 +87,7 @@ pub fn verificar(
 }
 
 fn git(repo: &Path, args: &[&str]) -> Result<String, String> {
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let o = kf_git::command_in(repo)
         .args(args)
         .output()
         .map_err(|e| e.to_string())?;

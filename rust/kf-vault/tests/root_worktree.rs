@@ -1,6 +1,5 @@
 #![cfg(test)]
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
 
@@ -12,7 +11,7 @@ struct Cen {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = kf_test::git_command()
         .args(args)
         .current_dir(dir)
         .output()
@@ -72,7 +71,7 @@ fn cen() -> Cen {
 }
 
 fn master_limpo(c: &Cen) {
-    let out = Command::new("git")
+    let out = kf_test::git_command()
         .args(["status", "--porcelain"])
         .current_dir(&c.vault)
         .output()

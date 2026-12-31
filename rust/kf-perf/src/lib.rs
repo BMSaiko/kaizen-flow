@@ -70,7 +70,7 @@ fn absolute(path: &str) -> PathBuf {
 }
 
 fn git_toplevel() -> Option<PathBuf> {
-    let out = Command::new("git")
+    let out = kf_git::command()
         .args(["rev-parse", "--show-toplevel"])
         .output()
         .ok()

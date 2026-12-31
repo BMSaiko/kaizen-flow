@@ -13,9 +13,7 @@ impl Env {
         std::fs::create_dir_all(base.join("sps/app/TODO")).unwrap();
         std::fs::create_dir_all(base.join("repo")).unwrap();
         std::fs::create_dir_all(base.join("vault/app")).unwrap();
-        let ok = Command::new("git")
-            .arg("-C")
-            .arg(base.join("repo"))
+        let ok = kf_test::git_command_in(base.join("repo"))
             .args(["init", "-q", "-b", "master"])
             .status()
             .unwrap()

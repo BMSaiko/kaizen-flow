@@ -1,7 +1,6 @@
 use crate::sp_close::{changed_paths, front_value};
 use kf_sp::sp_list::Sp;
 use std::path::Path;
-use std::process::Command;
 
 pub const REQUIRED_SINCE: &str = "2026-12-28";
 const PR_FILE_PAGE: usize = 100;
@@ -20,12 +19,7 @@ fn is_doc(path: &str) -> bool {
 }
 
 fn git_lines(dir: &Path, args: &[&str]) -> Option<Vec<String>> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .ok()?;
+    let out = kf_git::command_in(dir).args(args).output().ok()?;
     out.status.success().then(|| {
         String::from_utf8_lossy(&out.stdout)
             .lines()

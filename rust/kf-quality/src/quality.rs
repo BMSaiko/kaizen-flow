@@ -49,7 +49,7 @@ pub fn ramo_principal(repo: &Path) -> String {
 pub(crate) fn base_default(repo: &Path) -> Option<String> {
     let ramo = ramo_principal(repo);
     for r in [format!("origin/{ramo}"), ramo] {
-        let ok = Command::new("git")
+        let ok = kf_git::command()
             .args(["rev-parse", "--verify", "--quiet"])
             .arg(format!("{r}^{{commit}}"))
             .current_dir(repo)

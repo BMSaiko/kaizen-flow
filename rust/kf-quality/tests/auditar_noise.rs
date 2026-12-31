@@ -1,7 +1,6 @@
 #![cfg(test)]
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 fn put(root: &Path, file: &str, text: &str) {
     let path = root.join(file);
@@ -10,9 +9,7 @@ fn put(root: &Path, file: &str, text: &str) {
 }
 
 fn git(root: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let ok = kf_test::git_command_in(root)
         .args(args)
         .status()
         .unwrap()

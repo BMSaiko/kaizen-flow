@@ -4,7 +4,6 @@ use kf_quality::pyjson::{self, J};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 fn dir() -> PathBuf {
     PathBuf::from(concat!(
@@ -22,7 +21,7 @@ fn write_all(root: &Path, files: &Value) {
 }
 
 fn git(root: &Path, args: &[&str]) {
-    let st = Command::new("git")
+    let st = kf_test::git_command()
         .current_dir(root)
         .args(args)
         .env("GIT_AUTHOR_NAME", "t")

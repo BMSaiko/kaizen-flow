@@ -259,7 +259,7 @@ fn revertido_anula_fim_para_missing_e_ordem() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let ok = std::process::Command::new("git")
+    let ok = kf_test::git_command()
         .args(args)
         .current_dir(dir)
         .status()

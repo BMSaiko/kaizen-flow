@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::SystemTime;
 
 pub(crate) fn expand(args: &[String], root: &Path) -> Vec<String> {
@@ -55,7 +54,7 @@ fn latest_journal(root: &Path) -> Option<PathBuf> {
 }
 
 fn git(args: &[&str]) -> Option<Vec<u8>> {
-    let out = Command::new("git").args(args).output().ok()?;
+    let out = kf_git::command().args(args).output().ok()?;
     out.status.success().then_some(out.stdout)
 }
 

@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 const TARGET_DIRS: &[&str] = &["rust/target", "target"];
@@ -13,12 +12,7 @@ pub struct Report {
 }
 
 fn git_stdout(repo: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .ok()?;
+    let out = kf_git::command_in(repo).args(args).output().ok()?;
     if out.status.success() {
         Some(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
@@ -250,15 +244,11 @@ mod tests {
     }
 
     fn init_repo(dir: &Path) {
-        Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        kf_test::git_command_in(dir)
             .args(["init", "-q", "-b", "main"])
             .status()
             .unwrap();
-        Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        kf_test::git_command_in(dir)
             .args([
                 "-c",
                 "user.name=t",
@@ -282,9 +272,7 @@ mod tests {
         init_repo(&main);
         let wt = tmp.path().join("main-wt").join("old");
         fs::create_dir_all(wt.parent().unwrap()).unwrap();
-        Command::new("git")
-            .arg("-C")
-            .arg(&main)
+        kf_test::git_command_in(&main)
             .args(["worktree", "add", "-q", "-b", "agent/old"])
             .arg(&wt)
             .status()
@@ -315,9 +303,7 @@ mod tests {
         init_repo(&main);
         let wt = tmp.path().join("main-wt").join("new");
         fs::create_dir_all(wt.parent().unwrap()).unwrap();
-        Command::new("git")
-            .arg("-C")
-            .arg(&main)
+        kf_test::git_command_in(&main)
             .args(["worktree", "add", "-q", "-b", "agent/new"])
             .arg(&wt)
             .status()

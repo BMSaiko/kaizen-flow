@@ -568,9 +568,7 @@ pub(crate) fn diff_warning(root: &Path, slug: &str, project: &str) -> Vec<String
     if git_out(parent, &["rev-parse", "--is-inside-work-tree"]).is_none() {
         return Vec::new();
     }
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(parent)
+    let status = kf_git::command_in(parent)
         .args(["diff", "--quiet", "HEAD", "--", &name])
         .output();
     if status.ok().and_then(|o| o.status.code()) != Some(1) {

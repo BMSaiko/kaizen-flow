@@ -164,9 +164,7 @@ fn spread(all: Vec<Mutant>, cap: usize) -> Vec<Mutant> {
 }
 
 fn tracked_files(repo: &Path) -> Result<Vec<PathBuf>, String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let out = kf_git::command_in(repo)
         .args(["ls-files", "-co", "--exclude-standard", "-z"])
         .output()
         .map_err(|e| format!("git indisponível: {e}"))?;

@@ -8,9 +8,7 @@ struct Env {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let ok = kf_test::git_command_in(repo)
         .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(args)
         .output()

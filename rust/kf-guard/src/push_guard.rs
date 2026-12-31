@@ -1,6 +1,6 @@
 use serde_json::Value;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 pub const OVERRIDE_VAR: &str = "KF_ALLOW_MASTER_COMMIT";
@@ -12,12 +12,7 @@ pub(crate) struct RepoInfo {
 }
 
 pub fn git_out(dir: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .ok()?;
+    let out = kf_git::command_in(dir).args(args).output().ok()?;
     if !out.status.success() {
         return None;
     }
@@ -202,9 +197,7 @@ fn sync_base(toplevel: &str, base: &str) -> Result<(), String> {
     if git_out(toplevel, &["remote", "get-url", "origin"]).is_none() {
         return Ok(());
     }
-    let mut child = Command::new("git")
-        .arg("-C")
-        .arg(toplevel)
+    let mut child = kf_git::command_in(toplevel)
         .args(["fetch", "--quiet", "origin", base])
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null())
@@ -258,9 +251,7 @@ fn check_push(inv: &Invocation, cwd: &str, warnings: &mut Vec<String>) -> Option
         None => git_out(&info.toplevel, &["rev-parse", "HEAD"])?,
     };
     if heads.is_some()
-        && Command::new("git")
-            .arg("-C")
-            .arg(&info.toplevel)
+        && kf_git::command_in(&info.toplevel)
             .args(["merge-base", "--is-ancestor", &remote_base, "HEAD"])
             .status()
             .map(|s| !s.success())

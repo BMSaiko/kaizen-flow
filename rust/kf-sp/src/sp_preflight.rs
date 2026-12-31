@@ -93,12 +93,7 @@ pub(crate) fn which_in_path(name: &str) -> bool {
 }
 
 fn git(repo: &Path, args: &[&str]) -> Option<(i32, String)> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .ok()?;
+    let out = kf_git::command_in(repo).args(args).output().ok()?;
     Some((
         out.status.code().unwrap_or(-1),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -814,7 +809,7 @@ mod tests {
     }
 
     fn g(repo: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
+        let out = kf_test::git_command()
             .args([
                 "-c",
                 "user.name=t",

@@ -805,7 +805,7 @@ mod tests {
     fn repo(nome: &str) -> (CentralRoot, PathBuf) {
         let central = CentralRoot::new(nome);
         let p = dir_tmp(nome);
-        Command::new("git")
+        kf_test::git_command()
             .args(["init", "-q"])
             .arg(&p)
             .output()

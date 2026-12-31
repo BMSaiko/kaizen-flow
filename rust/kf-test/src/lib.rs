@@ -388,3 +388,52 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&out.stdout), base.to_string_lossy());
     }
 }
+
+pub fn git_command() -> Command {
+    let mut command = Command::new("git");
+    command
+        .env("GIT_AUTHOR_NAME", "kf-test")
+        .env("GIT_AUTHOR_EMAIL", "kf-test@example.invalid")
+        .env("GIT_COMMITTER_NAME", "kf-test")
+        .env("GIT_COMMITTER_EMAIL", "kf-test@example.invalid");
+    command
+}
+
+pub fn git_command_in(dir: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut command = git_command();
+    command.arg("-C").arg(dir);
+    command
+}
+
+pub fn git(dir: impl AsRef<std::ffi::OsStr>, args: &[&str]) -> String {
+    let out = git_command_in(dir)
+        .args(args)
+        .output()
+        .expect("git did not start");
+    assert!(
+        out.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+#[cfg(test)]
+mod git_tests {
+    use super::*;
+
+    #[test]
+    fn git_returns_untrimmed_output_with_the_helper_identity() {
+        let dir = scratch("kf-test-git");
+        git(&dir, &["init", "-q"]);
+        git(&dir, &["commit", "-q", "--allow-empty", "-m", "c"]);
+        assert_eq!(git(&dir, &["log", "-1", "--format=%an"]), "kf-test\n");
+    }
+
+    #[test]
+    #[should_panic(expected = "no-such-subcommand")]
+    fn git_panics_with_stderr_on_failure() {
+        let dir = scratch("kf-test-git-fail");
+        git(&dir, &["no-such-subcommand"]);
+    }
+}

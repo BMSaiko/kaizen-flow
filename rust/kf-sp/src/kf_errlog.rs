@@ -106,7 +106,7 @@ pub(crate) fn filter_args(argv: &[String]) -> Vec<String> {
 }
 
 fn branch() -> String {
-    std::process::Command::new("git")
+    kf_git::command()
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
         .output()
         .ok()

@@ -12,9 +12,7 @@ fn write(root: &Path, rel: &str, body: &str) {
 }
 
 fn git(root: &Path, args: &[&str]) {
-    let ok = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let ok = kf_test::git_command_in(root)
         .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(args)
         .output()

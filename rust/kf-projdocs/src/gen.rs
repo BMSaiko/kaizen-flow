@@ -290,9 +290,7 @@ fn facts_of(root: &Path, plan: &Plan) -> Facts {
 }
 
 fn git_text(root: &Path, flag: &str) -> Option<String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let out = kf_git::command_in(root)
         .args(["rev-parse", "--path-format=absolute", flag])
         .output()
         .ok()?;
@@ -941,9 +939,7 @@ mod tests {
     }
 
     fn git(root: &Path, args: &[&str]) {
-        let ok = std::process::Command::new("git")
-            .arg("-C")
-            .arg(root)
+        let ok = kf_test::git_command_in(root)
             .args(args)
             .output()
             .map(|o| o.status.success())

@@ -875,12 +875,7 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
 }
 
 fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
-    let o = std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .ok()?;
+    let o = kf_git::command_in(repo).args(args).output().ok()?;
     o.status
         .success()
         .then(|| String::from_utf8_lossy(&o.stdout).into_owned())

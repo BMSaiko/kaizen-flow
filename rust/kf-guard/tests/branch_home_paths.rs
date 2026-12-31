@@ -2,7 +2,6 @@
 #![cfg(unix)]
 use kf_guard::repo_guard::check_branch;
 use std::path::Path;
-use std::process::Command;
 
 fn init(dir: &Path) {
     std::fs::create_dir_all(dir).unwrap();
@@ -20,9 +19,7 @@ fn init(dir: &Path) {
             "seed",
         ][..],
     ] {
-        let ok = Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        let ok = kf_test::git_command_in(dir)
             .args(args)
             .status()
             .unwrap()

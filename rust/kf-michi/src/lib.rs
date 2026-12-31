@@ -4,7 +4,6 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 
 type Res<T> = Result<T, String>;
 
@@ -19,9 +18,7 @@ fn slug_ok(s: &str) -> bool {
 }
 
 fn git(repo: &str, args: &[&str]) -> Res<Vec<u8>> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let out = kf_git::command_in(repo)
         .args(["-c", "core.quotepath=off"])
         .args(args)
         .output()

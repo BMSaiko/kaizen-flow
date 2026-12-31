@@ -10,9 +10,7 @@ pub(crate) struct Location {
 }
 
 pub(crate) fn repo_toplevel(root: &Path) -> Option<PathBuf> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let out = kf_git::command_in(root)
         .args(["rev-parse", "--show-toplevel"])
         .output()
         .ok()?;
@@ -185,12 +183,7 @@ mod tests {
     use super::*;
 
     fn git(dir: &Path, args: &[&str]) {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .output()
-            .unwrap();
+        let out = kf_test::git_command_in(dir).args(args).output().unwrap();
         assert!(
             out.status.success(),
             "git {args:?}: {}",

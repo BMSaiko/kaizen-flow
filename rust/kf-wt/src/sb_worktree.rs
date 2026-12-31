@@ -38,9 +38,7 @@ fn erro<T>(m: impl Into<String>) -> R<T> {
 }
 
 pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let out = kf_git::command_in(repo)
         .args(args)
         .output()
         .map_err(|e| SbError::novo(e.to_string()))?;
@@ -54,7 +52,7 @@ pub(crate) fn git(repo: &Path, args: &[&str]) -> R<String> {
 }
 
 fn git_raw(repo: &Path, args: &[&str]) -> (i32, String, String) {
-    match Command::new("git").arg("-C").arg(repo).args(args).output() {
+    match kf_git::command_in(repo).args(args).output() {
         Ok(o) => (
             o.status.code().unwrap_or(-1),
             String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -1830,9 +1828,7 @@ mod commit_note_tests {
     }
 
     fn git(dir: &std::path::Path, args: &[&str]) {
-        let ok = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        let ok = kf_test::git_command_in(dir)
             .args(["-c", "user.name=t", "-c", "user.email=t@t"])
             .args(args)
             .output()
@@ -1933,9 +1929,7 @@ mod map_paths_tests {
             root.join("pi/extensions/kf-context.ts"),
         )
         .unwrap();
-        let status = std::process::Command::new("git")
-            .arg("-C")
-            .arg(&root)
+        let status = kf_test::git_command_in(&root)
             .args(["init", "-q", "-b", "master"])
             .status()
             .unwrap();
@@ -1975,9 +1969,7 @@ mod map_paths_unix_tests {
                 std::fs::write(&target, "").unwrap();
                 let raw_path = root.join("pi/extensions").join(&name);
                 std::os::unix::fs::symlink(&target, &raw_path).unwrap();
-                let status = std::process::Command::new("git")
-                    .arg("-C")
-                    .arg(&root)
+                let status = kf_test::git_command_in(&root)
                     .args(["init", "-q", "-b", "master"])
                     .status()
                     .unwrap();
@@ -2002,12 +1994,7 @@ mod needs_tests {
     use kf_test::env_guard::{lock, CwdGuard, KfRootGuard};
 
     fn git(dir: &Path, args: &[&str]) {
-        let status = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .status()
-            .unwrap();
+        let status = kf_test::git_command_in(dir).args(args).status().unwrap();
         assert!(status.success());
     }
 

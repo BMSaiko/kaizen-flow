@@ -1,7 +1,6 @@
 #![cfg(test)]
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 struct World {
     _tmp: tempfile::TempDir,
@@ -10,9 +9,7 @@ struct World {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let st = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let st = kf_test::git_command_in(repo)
         .args(args)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_SYSTEM", "/dev/null")

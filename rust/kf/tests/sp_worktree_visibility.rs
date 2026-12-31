@@ -3,12 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap();
+    let out = kf_test::git_command_in(dir).args(args).output().unwrap();
     assert!(
         out.status.success(),
         "git {args:?}: {}",
