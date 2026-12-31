@@ -181,9 +181,7 @@ pub fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
     let pai = src.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dst.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
     let nome = src.file_name().unwrap_or_default();
-    let tracked = std::process::Command::new("git")
-        .arg("-C")
-        .arg(pai)
+    let tracked = kf_git::command_in(pai)
         .args(["ls-files", "--error-unmatch"])
         .arg(nome)
         .output()
@@ -199,9 +197,7 @@ pub fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
         };
         let src_abs = abs(src);
         let dst_abs = abs(dst);
-        let o = std::process::Command::new("git")
-            .arg("-C")
-            .arg(pai)
+        let o = kf_git::command_in(pai)
             .arg("mv")
             .arg(&src_abs)
             .arg(&dst_abs)
@@ -351,12 +347,7 @@ mod tests {
             ],
         ];
         for a in cmds {
-            std::process::Command::new("git")
-                .arg("-C")
-                .arg(&tmp)
-                .args(a)
-                .output()
-                .unwrap();
+            kf_test::git_command_in(&tmp).args(a).output().unwrap();
         }
 
         let r = {

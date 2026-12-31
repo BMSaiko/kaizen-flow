@@ -78,7 +78,7 @@ impl Sim {
 
 fn repo_com_commit(dir: &Path, quando: i64) {
     let git = |a: &[&str]| {
-        std::process::Command::new("git")
+        kf_test::git_command()
             .args(a)
             .current_dir(dir)
             .output()
@@ -90,7 +90,7 @@ fn repo_com_commit(dir: &Path, quando: i64) {
     fs::write(dir.join("f"), format!("{quando}")).unwrap();
     assert!(git(&["add", "f"]).status.success());
     let data = format!("{quando} +0000");
-    let commit = std::process::Command::new("git")
+    let commit = kf_test::git_command()
         .args(["commit", "-q", "-m", "x"])
         .current_dir(dir)
         .env("GIT_AUTHOR_NAME", "T")

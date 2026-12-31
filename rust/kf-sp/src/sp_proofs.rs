@@ -7,7 +7,7 @@ use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const CAMPOS: [&str; 10] = [
     "objetivo",
@@ -138,10 +138,8 @@ pub fn criteria(text: &str) -> (Vec<String>, Vec<String>) {
     (met, pending)
 }
 
-fn git(cwd: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
+fn git_stripped(cwd: &Path, args: &[&str]) -> String {
+    let out = kf_git::command_in(cwd)
         .args(args)
         .stdin(Stdio::null())
         .stderr(Stdio::piped())
@@ -157,7 +155,7 @@ fn git_base(cwd: &Path, base: Option<&str>) -> String {
         return b.to_string();
     }
     for b in ["master", "main"] {
-        let mb = git(cwd, &["merge-base", "HEAD", b]);
+        let mb = git_stripped(cwd, &["merge-base", "HEAD", b]);
         if !mb.is_empty() {
             return mb;
         }
@@ -168,9 +166,9 @@ fn git_base(cwd: &Path, base: Option<&str>) -> String {
 pub fn changed_files(cwd: &Path, base: Option<&str>) -> Vec<(String, String)> {
     let b = git_base(cwd, base);
     let listing = if b.is_empty() {
-        git(cwd, &["diff", "--name-status", "HEAD"])
+        git_stripped(cwd, &["diff", "--name-status", "HEAD"])
     } else {
-        git(cwd, &["diff", "--name-status", &b])
+        git_stripped(cwd, &["diff", "--name-status", &b])
     };
     let mut out: BTreeMap<String, String> = BTreeMap::new();
     for l in splitlines(&listing) {
@@ -184,7 +182,10 @@ pub fn changed_files(cwd: &Path, base: Option<&str>) -> Vec<(String, String)> {
             out.insert(parts[parts.len() - 1].to_string(), est.to_string());
         }
     }
-    for p in splitlines(&git(cwd, &["ls-files", "--others", "--exclude-standard"])) {
+    for p in splitlines(&git_stripped(
+        cwd,
+        &["ls-files", "--others", "--exclude-standard"],
+    )) {
         out.insert(p.to_string(), "N".to_string());
     }
     out.into_iter()
@@ -201,7 +202,7 @@ fn stat_text(cwd: &Path, base: Option<&str>) -> String {
     if b.is_empty() {
         clean("")
     } else {
-        clean(&git(cwd, &["diff", "--stat", &b]))
+        clean(&git_stripped(cwd, &["diff", "--stat", &b]))
     }
 }
 
@@ -485,7 +486,7 @@ pub(crate) fn assemble(
     let commits: Vec<String> = if b.is_empty() {
         Vec::new()
     } else {
-        git(&cwd, &["log", "--format=%h", &format!("{b}..HEAD")])
+        git_stripped(&cwd, &["log", "--format=%h", &format!("{b}..HEAD")])
             .split_whitespace()
             .map(str::to_string)
             .collect()

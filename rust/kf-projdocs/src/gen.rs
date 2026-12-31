@@ -290,9 +290,7 @@ fn facts_of(root: &Path, plan: &Plan) -> Facts {
 }
 
 fn git_text(root: &Path, flag: &str) -> Option<String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let out = kf_git::command_in(root)
         .args(["rev-parse", "--path-format=absolute", flag])
         .output()
         .ok()?;
@@ -940,17 +938,6 @@ mod tests {
         assert!(v["entries"].as_array().unwrap().len() >= 4);
     }
 
-    fn git(root: &Path, args: &[&str]) {
-        let ok = std::process::Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false);
-        assert!(ok, "git {args:?} failed");
-    }
-
     #[test]
     fn worktree_guard_refuses_main_checkout_and_accepts_linked_worktree() {
         let t = tempfile::tempdir().unwrap();
@@ -961,9 +948,9 @@ mod tests {
             "kaizen.config.json",
             "{\"desenvolvimento\": {\"metodo\": \"worktree-pr\"}}",
         );
-        git(r, &["init", "-q", "-b", "main"]);
-        git(r, &["add", "-A"]);
-        git(
+        kf_test::git(r, &["init", "-q", "-b", "main"]);
+        kf_test::git(r, &["add", "-A"]);
+        kf_test::git(
             r,
             &[
                 "-c",
@@ -980,7 +967,7 @@ mod tests {
         assert!(err.contains("worktree"), "{err}");
         assert!(!r.join("AGENTS.md").exists());
         let wt = t.path().join("wt");
-        git(
+        kf_test::git(
             r,
             &[
                 "worktree",
@@ -1001,7 +988,7 @@ mod tests {
     fn worktree_guard_allows_main_checkout_without_worktree_pr() {
         let t = rust_repo();
         let r = t.path();
-        git(r, &["init", "-q", "-b", "main"]);
+        kf_test::git(r, &["init", "-q", "-b", "main"]);
         let (_, err, rc) = run_docs_init(&a(&[r.to_str().unwrap(), "--nivel", "minimo"]));
         assert_eq!(rc, 0, "{err}");
     }

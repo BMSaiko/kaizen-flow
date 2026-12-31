@@ -4,7 +4,6 @@ use kf_eval::model::{command_for, parse_answer, Answer, Model};
 use kf_eval::quality;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 use std::sync::Mutex;
 
 struct Fake {
@@ -32,8 +31,8 @@ impl Model for Fake {
     }
 }
 
-fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
+fn git_isolated(dir: &Path, args: &[&str]) {
+    let ok = kf_test::git_command()
         .args([
             "-c",
             "user.name=a",
@@ -93,13 +92,13 @@ fn flow_runs_both_refs_and_grades_with_hidden_tests() {
     let root = tempfile::tempdir().unwrap();
     let flow = root.path().join("flow");
     fs::create_dir_all(&flow).unwrap();
-    git(&flow, &["init", "-q"]);
+    git_isolated(&flow, &["init", "-q"]);
     skill(&flow, "bad");
-    git(&flow, &["add", "-A"]);
-    git(&flow, &["commit", "-qm", "bad"]);
-    git(&flow, &["tag", "old"]);
+    git_isolated(&flow, &["add", "-A"]);
+    git_isolated(&flow, &["commit", "-qm", "bad"]);
+    git_isolated(&flow, &["tag", "old"]);
     skill(&flow, "good");
-    git(&flow, &["commit", "-qam", "good"]);
+    git_isolated(&flow, &["commit", "-qam", "good"]);
     let case = flow.join("casos/fluxo/t1");
     fs::create_dir_all(case.join("hidden")).unwrap();
     fs::write(case.join("hidden/check.sh"), "grep -q good done.txt").unwrap();

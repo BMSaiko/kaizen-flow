@@ -1,6 +1,5 @@
 use crate::pyargs::{parse as parse_args, Opt, AJUDA};
 use crate::pydump::dumps;
-use crate::sp_report::git_out;
 use jiff::Timestamp;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -514,7 +513,7 @@ fn frontmatter_phase(sp_path: &Path) -> Option<String> {
 }
 
 fn git_value(root: &Path, args: &[&str]) -> Value {
-    git_out(root, args)
+    kf_git::stdout_in(root, args)
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .map_or(Value::Null, Value::String)

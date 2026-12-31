@@ -145,9 +145,7 @@ pub fn register_phase_waiver(path: &Path, reason: &str, missing: &[String]) -> s
 }
 
 pub fn changed_paths(cwd: &Path) -> Vec<String> {
-    let Ok(out) = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
+    let Ok(out) = kf_git::command_in(cwd)
         .args(["status", "--porcelain", "-uall"])
         .output()
     else {
@@ -238,21 +236,9 @@ pub(crate) fn write_commit(
     Ok(out)
 }
 
-fn git_text(cwd: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(cwd)
-        .args(args)
-        .output()
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
 pub fn worktree_hint(cwd: &Path, slug: &str, merged_pr: Option<&str>) -> Option<String> {
-    let gd = git_text(cwd, &["rev-parse", "--path-format=absolute", "--git-dir"])?;
-    let common = git_text(
+    let gd = kf_git::trimmed_stdout_in(cwd, &["rev-parse", "--path-format=absolute", "--git-dir"])?;
+    let common = kf_git::trimmed_stdout_in(
         cwd,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     )?;
@@ -424,7 +410,7 @@ pub(crate) fn pending_links(core: &Path, vault: &Path) -> Vec<(String, &'static 
 
 fn same_repo(a: &Path, b: &Path) -> bool {
     let common = |dir: &Path| {
-        let text = git_text(
+        let text = kf_git::trimmed_stdout_in(
             dir,
             &["rev-parse", "--path-format=absolute", "--git-common-dir"],
         )?;
@@ -438,9 +424,7 @@ pub fn out_of_sync(commit_dir: &Path, all: bool) -> String {
     if !core.join("scripts").is_dir() {
         return String::new();
     }
-    let dirty = Command::new("git")
-        .arg("-C")
-        .arg(&pkg)
+    let dirty = kf_git::command_in(&pkg)
         .args(["status", "--porcelain"])
         .output();
     if let Ok(o) = dirty {
@@ -454,7 +438,7 @@ pub fn out_of_sync(commit_dir: &Path, all: bool) -> String {
     if same_repo(commit_dir, &pkg) {
         return String::new();
     }
-    let vault = git_text(commit_dir, &["rev-parse", "--show-toplevel"])
+    let vault = kf_git::trimmed_stdout_in(commit_dir, &["rev-parse", "--show-toplevel"])
         .map(PathBuf::from)
         .unwrap_or_else(|| commit_dir.to_path_buf());
     let mut pend = pending_links(&core, &vault);
@@ -1364,32 +1348,18 @@ mod tests {
         std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
     }
 
-    fn git(repo: &Path, args: &[&str]) {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(repo)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "git {args:?}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    }
-
     #[test]
     fn state_roots_include_main_worktree() {
         let dir = tempfile::tempdir().unwrap();
         let dir = dir.path();
-        git(dir, &["init", "-b", "master"]);
-        git(dir, &["config", "user.email", "t@t"]);
-        git(dir, &["config", "user.name", "t"]);
+        kf_test::git(dir, &["init", "-b", "master"]);
+        kf_test::git(dir, &["config", "user.email", "t@t"]);
+        kf_test::git(dir, &["config", "user.name", "t"]);
         std::fs::write(dir.join("f.md"), "x").unwrap();
-        git(dir, &["add", "f.md"]);
-        git(dir, &["commit", "-m", "init"]);
+        kf_test::git(dir, &["add", "f.md"]);
+        kf_test::git(dir, &["commit", "-m", "init"]);
         let wt = dir.join("wt");
-        git(
+        kf_test::git(
             dir,
             &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()],
         );
@@ -1403,18 +1373,18 @@ mod tests {
     fn state_roots_include_slug_worktree() {
         let dir = tempfile::tempdir().unwrap();
         let dir = dir.path();
-        git(dir, &["init", "-b", "master"]);
-        git(dir, &["config", "user.email", "t@t"]);
-        git(dir, &["config", "user.name", "t"]);
+        kf_test::git(dir, &["init", "-b", "master"]);
+        kf_test::git(dir, &["config", "user.email", "t@t"]);
+        kf_test::git(dir, &["config", "user.name", "t"]);
         std::fs::write(dir.join("f.md"), "x").unwrap();
-        git(dir, &["add", "f.md"]);
-        git(dir, &["commit", "-m", "init"]);
+        kf_test::git(dir, &["add", "f.md"]);
+        kf_test::git(dir, &["commit", "-m", "init"]);
         let wt = dir.join("wt");
-        git(
+        kf_test::git(
             dir,
             &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()],
         );
-        git(dir, &["config", "sbwt.x.slug", "proj-x-2026-12-14"]);
+        kf_test::git(dir, &["config", "sbwt.x.slug", "proj-x-2026-12-14"]);
 
         let roots = state_roots(dir, dir, "proj-x-2026-12-14");
         assert!(roots.contains(&wt));
@@ -1480,9 +1450,7 @@ mod changed_paths_tests {
         let dir = std::env::temp_dir().join(format!("kf-changed-paths-{}", std::process::id()));
         let plans = dir.join("plans/_draft");
         std::fs::create_dir_all(&plans).unwrap();
-        assert!(Command::new("git")
-            .arg("-C")
-            .arg(&dir)
+        assert!(kf_test::git_command_in(&dir)
             .args(["init", "-q"])
             .status()
             .unwrap()

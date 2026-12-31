@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+kf-git = { path = "../kf-git" }
 glob = "0.3"
 toml = "1"
 kf-core = { path = "../kf-core" }
@@ -14,6 +15,7 @@ regex = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 
 [dev-dependencies]
+kf-test = { path = "../kf-test" }
 tempfile = "3"
 
 [lints]

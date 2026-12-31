@@ -258,37 +258,27 @@ fn revertido_anula_fim_para_missing_e_ordem() {
     assert!(!missing(&d, "s").contains(&"fazer".to_string()));
 }
 
-fn git(dir: &Path, args: &[&str]) {
-    let ok = std::process::Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .status()
-        .unwrap()
-        .success();
-    assert!(ok, "git {args:?}");
-}
-
 #[test]
 fn order_error_consistente_entre_roots() {
     let d = tmp("ordem-roots");
-    git(&d, &["init", "-b", "master"]);
-    git(&d, &["config", "user.email", "t@t"]);
-    git(&d, &["config", "user.name", "t"]);
+    kf_test::git(&d, &["init", "-b", "master"]);
+    kf_test::git(&d, &["config", "user.email", "t@t"]);
+    kf_test::git(&d, &["config", "user.name", "t"]);
     std::fs::write(d.join("f.md"), "x").unwrap();
-    git(&d, &["add", "f.md"]);
-    git(&d, &["commit", "-m", "init"]);
+    kf_test::git(&d, &["add", "f.md"]);
+    kf_test::git(&d, &["commit", "-m", "init"]);
     let wt = d.join("wt");
-    git(
+    kf_test::git(
         &d,
         &["worktree", "add", "-b", "agent/x", wt.to_str().unwrap()],
     );
-    git(&d, &["config", "sbwt.x.slug", "proj-x-2026-12-14"]);
+    kf_test::git(&d, &["config", "sbwt.x.slug", "proj-x-2026-12-14"]);
     let wt2 = d.join("wt2");
-    git(
+    kf_test::git(
         &d,
         &["worktree", "add", "-b", "agent/y", wt2.to_str().unwrap()],
     );
-    git(&d, &["config", "sbwt.y.slug", "proj-y-2026-12-14"]);
+    kf_test::git(&d, &["config", "sbwt.y.slug", "proj-y-2026-12-14"]);
 
     skip(&wt, "proj-x-2026-12-14", "fazer", "p1", "teste").unwrap();
     let root_main = d.to_string_lossy().into_owned();

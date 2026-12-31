@@ -1,23 +1,11 @@
 #![cfg(test)]
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 fn put(root: &Path, file: &str, text: &str) {
     let path = root.join(file);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
-}
-
-fn git(root: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(args)
-        .status()
-        .unwrap()
-        .success();
-    assert!(ok, "git {args:?}");
 }
 
 #[test]
@@ -48,8 +36,8 @@ fn test_data_and_compile_time_includes_are_not_findings() {
         "#[cfg(test)]\nuse std::fs;\nconst P: &str = \"../live\";\n",
     );
     put(&root, "src/real.json", "{\n\"a\":\n");
-    git(&root, &["init", "-q"]);
-    git(&root, &["add", "-A"]);
+    kf_test::git(&root, &["init", "-q"]);
+    kf_test::git(&root, &["add", "-A"]);
 
     let repo = root.to_string_lossy().into_owned();
     let args: Vec<String> = ["--repo", &repo, "--modo", "total", "--no-baseline"]

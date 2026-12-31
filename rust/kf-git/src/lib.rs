@@ -1,6 +1,7 @@
 #[cfg(test)]
 use std::collections::BTreeSet;
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::io::Read;
 use std::process::Command;
 use std::sync::{Mutex, OnceLock};
@@ -13,6 +14,27 @@ pub struct Output {
     pub code: i32,
     pub stdout: String,
     pub stderr: String,
+}
+
+pub fn command() -> Command {
+    Command::new("git")
+}
+
+pub fn command_in(dir: impl AsRef<OsStr>) -> Command {
+    let mut command = command();
+    command.arg("-C").arg(dir);
+    command
+}
+
+pub fn stdout_in(dir: impl AsRef<OsStr>, args: &[&str]) -> Option<String> {
+    let out = command_in(dir).args(args).output().ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+pub fn trimmed_stdout_in(dir: impl AsRef<OsStr>, args: &[&str]) -> Option<String> {
+    stdout_in(dir, args).map(|text| text.trim().to_string())
 }
 
 pub type Runner<'a> = &'a dyn Fn(&[String]) -> std::io::Result<Output>;
@@ -827,5 +849,36 @@ mod tests {
             })
         };
         assert_eq!(behind("/r", "master", &junk), 0);
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+
+    #[test]
+    fn command_in_targets_the_directory() {
+        let command = command_in("some dir");
+        assert_eq!(command.get_program(), "git");
+        assert_eq!(command.get_args().collect::<Vec<_>>(), ["-C", "some dir"]);
+    }
+
+    #[test]
+    fn stdout_in_keeps_surrounding_whitespace_and_trimmed_drops_it() {
+        let dir = kf_test::scratch("git-stdout");
+        kf_test::git(&dir, &["init", "-q"]);
+        let args = ["config", "--default", "  x  ", "a.b"];
+        assert_eq!(stdout_in(&dir, &args).as_deref(), Some("  x  \n"));
+        assert_eq!(trimmed_stdout_in(&dir, &args).as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn stdout_in_is_none_when_git_fails() {
+        assert_eq!(stdout_in(".", &["no-such-subcommand"]), None);
+    }
+
+    #[test]
+    fn stdout_in_is_none_when_the_directory_is_missing() {
+        assert_eq!(stdout_in("/no/such/directory", &["--version"]), None);
     }
 }

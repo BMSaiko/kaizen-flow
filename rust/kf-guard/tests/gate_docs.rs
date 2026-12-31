@@ -1,28 +1,11 @@
 #![cfg(test)]
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Mutex, MutexGuard};
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {:?}: {}",
-        args,
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
+fn git_trimmed(dir: &Path, args: &[&str]) -> String {
+    kf_test::git(dir, args).trim().to_string()
 }
 
 fn scratch(tag: &str) -> PathBuf {
@@ -33,14 +16,14 @@ fn setup(tag: &str, config: &str) -> PathBuf {
     let root = scratch(tag);
     let origin = root.join("origin.git");
     std::fs::create_dir_all(&origin).unwrap();
-    git(&origin, &["init", "-q", "--bare", "-b", "main"]);
+    git_trimmed(&origin, &["init", "-q", "--bare", "-b", "main"]);
     let work = root.join("work");
-    git(&root, &["clone", "-q", origin.to_str().unwrap(), "work"]);
-    git(&work, &["checkout", "-q", "-B", "main"]);
+    git_trimmed(&root, &["clone", "-q", origin.to_str().unwrap(), "work"]);
+    git_trimmed(&work, &["checkout", "-q", "-B", "main"]);
     std::fs::write(work.join("kaizen.config.json"), config).unwrap();
-    git(&work, &["add", "."]);
-    git(&work, &["commit", "-q", "-m", "init"]);
-    git(&work, &["push", "-q", "-u", "origin", "main"]);
+    git_trimmed(&work, &["add", "."]);
+    git_trimmed(&work, &["commit", "-q", "-m", "init"]);
+    git_trimmed(&work, &["push", "-q", "-u", "origin", "main"]);
     work
 }
 

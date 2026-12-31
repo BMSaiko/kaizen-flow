@@ -19,7 +19,7 @@ fn canonical(path: &Path) -> PathBuf {
 }
 
 fn toplevel(root: &Path) -> Option<PathBuf> {
-    crate::sp_report::git_out(root, &["rev-parse", "--show-toplevel"])
+    kf_git::stdout_in(root, &["rev-parse", "--show-toplevel"])
         .map(|s| canonical(Path::new(s.trim())))
 }
 
@@ -109,12 +109,11 @@ pub fn covers_branch(root: &Path, base: &str) -> Result<(), String> {
         .unwrap_or("main");
     let remote = format!("origin/{main}");
     let fork = |other: &str| {
-        crate::sp_report::git_out(&here, &["merge-base", other, "HEAD"])
-            .map(|s| s.trim().to_string())
+        kf_git::stdout_in(&here, &["merge-base", other, "HEAD"]).map(|s| s.trim().to_string())
     };
     let covered = match (fork(base), fork(&remote)) {
         (Some(b), Some(m)) => {
-            crate::sp_report::git_out(&here, &["merge-base", "--is-ancestor", &b, &m]).is_some()
+            kf_git::stdout_in(&here, &["merge-base", "--is-ancestor", &b, &m]).is_some()
         }
         _ => false,
     };

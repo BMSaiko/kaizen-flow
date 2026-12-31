@@ -1,23 +1,10 @@
 #![cfg(test)]
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Output};
 
 struct Env {
     root: PathBuf,
     repo: PathBuf,
-}
-
-fn git(repo: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(args)
-        .output()
-        .unwrap()
-        .status
-        .success();
-    assert!(ok, "git {args:?}");
 }
 
 fn env(name: &str, projects: &[&str]) -> Env {
@@ -30,10 +17,10 @@ fn env(name: &str, projects: &[&str]) -> Env {
         std::fs::create_dir_all(root.join("_sp_root").join(p).join("TODO")).unwrap();
     }
     std::fs::create_dir_all(&repo).unwrap();
-    git(&repo, &["init", "-q", "-b", "master"]);
+    kf_test::git(&repo, &["init", "-q", "-b", "master"]);
     std::fs::write(repo.join("seed.txt"), "x").unwrap();
-    git(&repo, &["add", "."]);
-    git(&repo, &["commit", "-q", "-m", "seed"]);
+    kf_test::git(&repo, &["add", "."]);
+    kf_test::git(&repo, &["commit", "-q", "-m", "seed"]);
     Env { root, repo }
 }
 
@@ -442,15 +429,15 @@ fn duplicate_in_master_is_refused_and_behind_master_warns() {
     let e = env("master", &["atlas"]);
     std::fs::create_dir_all(e.repo.join("x/atlas/sp/Done")).unwrap();
     std::fs::write(e.repo.join("x/atlas/sp/Done/atlas-dup-2026-10-18.md"), "x").unwrap();
-    git(&e.repo, &["add", "."]);
-    git(&e.repo, &["commit", "-q", "-m", "dup"]);
+    kf_test::git(&e.repo, &["add", "."]);
+    kf_test::git(&e.repo, &["commit", "-q", "-m", "dup"]);
     let o = run(
         &e,
         &["--project", "atlas", "--slug", "dup", "--priority", "P2"],
     );
     assert_eq!(rc(&o), 1);
     assert!(err(&o).contains("master"));
-    git(&e.repo, &["checkout", "-q", "-b", "feature", "HEAD~1"]);
+    kf_test::git(&e.repo, &["checkout", "-q", "-b", "feature", "HEAD~1"]);
     let o = run(
         &e,
         &["--project", "atlas", "--slug", "novo", "--priority", "P2"],

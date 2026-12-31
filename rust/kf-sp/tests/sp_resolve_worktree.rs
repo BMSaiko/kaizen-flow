@@ -2,20 +2,6 @@
 use kf_sp::sp_resolve::resolve_ref;
 use std::path::{Path, PathBuf};
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn sp_root(main: &Path) -> PathBuf {
     main.join("knowledge/projects/kaizen")
 }
@@ -28,19 +14,19 @@ fn resolve_ref_finds_a_sp_that_only_exists_in_a_worktree() {
     std::env::set_var("KF_SP_ROOT", central.path());
     let main = tmp.path().join("main");
     std::fs::create_dir_all(main.join("knowledge/projects/kaizen/sp/TODO")).unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
-    git(&main, &["config", "user.email", "t@t"]);
-    git(&main, &["config", "user.name", "t"]);
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["config", "user.email", "t@t"]);
+    kf_test::git(&main, &["config", "user.name", "t"]);
     std::fs::write(
         main.join("knowledge/projects/kaizen/sp/TODO/keep.md"),
         "---\nstatus: TODO\nslug: keep\nproject: demo\n---\n# keep\n",
     )
     .unwrap();
-    git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&main, &["add", "-A"]);
+    kf_test::git(&main, &["commit", "-q", "-m", "init"]);
 
     let wt = tmp.path().join("wt");
-    git(
+    kf_test::git(
         &main,
         &[
             "worktree",

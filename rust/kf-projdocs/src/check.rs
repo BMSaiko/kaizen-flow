@@ -5,7 +5,6 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command;
 
 pub const SCHEMA_VERSION: u32 = 1;
 const HUMAN_LINES: usize = 20;
@@ -159,9 +158,7 @@ pub fn ignored(patterns: &[String], path: &str) -> bool {
 }
 
 fn tracked_files(root: &Path) -> Vec<String> {
-    if let Ok(o) = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    if let Ok(o) = kf_git::command_in(root)
         .args([
             "ls-files",
             "-z",
@@ -184,9 +181,7 @@ fn tracked_files(root: &Path) -> Vec<String> {
 }
 
 fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let o = kf_git::command_in(root)
         .args([
             "diff",
             "--relative",
@@ -209,9 +204,7 @@ fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .collect();
-    if let Ok(u) = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    if let Ok(u) = kf_git::command_in(root)
         .args(["ls-files", "-z", "--others", "--exclude-standard"])
         .output()
     {
@@ -228,9 +221,7 @@ fn changed_files(root: &Path, base: &str) -> Result<Vec<String>, String> {
 }
 
 fn touched_lines(root: &Path, base: &str, file: &str) -> Vec<(usize, usize)> {
-    let Ok(o) = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let Ok(o) = kf_git::command_in(root)
         .args([
             "diff",
             "--relative",
@@ -781,9 +772,7 @@ fn adr_mentions(root: &Path, dep: &str) -> bool {
 }
 
 fn git_show(root: &Path, base: &str, file: &str) -> Option<String> {
-    Command::new("git")
-        .arg("-C")
-        .arg(root)
+    kf_git::command_in(root)
         .args(["show", &format!("{base}:{file}")])
         .output()
         .ok()
@@ -1028,19 +1017,6 @@ mod tests {
             .iter()
             .map(|f| (f.kind.name(), f.doc.clone()))
             .collect()
-    }
-
-    fn git(root: &Path, args: &[&str]) {
-        let ok = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-            .args(args)
-            .output()
-            .unwrap()
-            .status
-            .success();
-        assert!(ok, "git {args:?}");
     }
 
     #[test]
@@ -1311,12 +1287,12 @@ mod tests {
             "docs/feature-map.md",
             &format!("{MAP_HEAD}| Login | done | `src/login.rs` | `tests/login.rs` | - | - | - | a |\n| Export | wip | `src/export/` | - | - | - | - | b |\n"),
         );
-        git(r, &["init", "-q"]);
-        git(r, &["add", "-A"]);
-        git(r, &["commit", "-q", "-m", "base"]);
+        kf_test::git(r, &["init", "-q"]);
+        kf_test::git(r, &["add", "-A"]);
+        kf_test::git(r, &["commit", "-q", "-m", "base"]);
         write(r, "src/login.rs", "fn a() {}");
         write(r, "src/newmod.rs", "fn b() {}");
-        git(r, &["add", "-A"]);
+        kf_test::git(r, &["add", "-A"]);
         let o = Options {
             changed: Some("HEAD".into()),
             ..opts(Nivel::Completo)
@@ -1356,7 +1332,7 @@ mod tests {
     fn files_inside_a_subfolder_of_a_git_repo_respect_gitignore() {
         let t = tempfile::tempdir().unwrap();
         let r = t.path();
-        git(r, &["init", "-q"]);
+        kf_test::git(r, &["init", "-q"]);
         write(r, ".gitignore", "sub/skip.rs\n");
         write(r, "sub/Cargo.toml", "[package]\nname=\"x\"\n");
         write(r, "sub/src/lib.rs", "fn a() {}");
@@ -1377,9 +1353,9 @@ mod tests {
                 "{MAP_HEAD}| Login | done | `src/login.rs` | `tests/login.rs` | - | - | - | a |\n"
             ),
         );
-        git(r, &["init", "-q"]);
-        git(r, &["add", "-A"]);
-        git(r, &["commit", "-q", "-m", "base"]);
+        kf_test::git(r, &["init", "-q"]);
+        kf_test::git(r, &["add", "-A"]);
+        kf_test::git(r, &["commit", "-q", "-m", "base"]);
         write(r, "src/novo.rs", "fn n() {}");
         let o = Options {
             changed: Some("HEAD".into()),
@@ -1401,16 +1377,16 @@ mod tests {
             "docs/feature-map.md",
             &format!("{MAP_HEAD}| Login | wip | `src/login.rs` | - | - | - | - | a |\n| Export | wip | `src/export/` | - | - | - | - | b |\n"),
         );
-        git(r, &["init", "-q"]);
-        git(r, &["add", "-A"]);
-        git(r, &["commit", "-q", "-m", "base"]);
+        kf_test::git(r, &["init", "-q"]);
+        kf_test::git(r, &["add", "-A"]);
+        kf_test::git(r, &["commit", "-q", "-m", "base"]);
         write(r, "src/login.rs", "fn a() {}");
         write(
             r,
             "docs/feature-map.md",
             &format!("{MAP_HEAD}| Login | done | `src/login.rs` | - | - | - | - | a |\n| Export | wip | `src/export/` | - | - | - | - | b |\n"),
         );
-        git(r, &["add", "-A"]);
+        kf_test::git(r, &["add", "-A"]);
         let o = Options {
             changed: Some("HEAD".into()),
             ..opts(Nivel::Completo)
@@ -1426,7 +1402,7 @@ mod tests {
     #[test]
     fn changed_with_a_bad_base_is_an_error() {
         let t = rust_repo();
-        git(t.path(), &["init", "-q"]);
+        kf_test::git(t.path(), &["init", "-q"]);
         let o = Options {
             changed: Some("no-such-ref".into()),
             ..opts(Nivel::Padrao)

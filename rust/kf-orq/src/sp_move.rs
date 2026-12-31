@@ -4,7 +4,7 @@ use kf_engine::{frontmatter_lines, rewrite_fields};
 use kf_sp::chaining::{child_rank, civil_de_dias, listed_children, relocate};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{build_tree, Sp};
-use kf_sp::sp_report::{common_dir, find, git_line, git_out, repo_root, sp_root_of};
+use kf_sp::sp_report::{common_dir, find, git_line, repo_root, sp_root_of};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -565,12 +565,10 @@ pub(crate) fn diff_warning(root: &Path, slug: &str, project: &str) -> Vec<String
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned();
-    if git_out(parent, &["rev-parse", "--is-inside-work-tree"]).is_none() {
+    if kf_git::stdout_in(parent, &["rev-parse", "--is-inside-work-tree"]).is_none() {
         return Vec::new();
     }
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(parent)
+    let status = kf_git::command_in(parent)
         .args(["diff", "--quiet", "HEAD", "--", &name])
         .output();
     if status.ok().and_then(|o| o.status.code()) != Some(1) {

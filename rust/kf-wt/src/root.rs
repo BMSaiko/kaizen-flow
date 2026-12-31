@@ -58,7 +58,7 @@ pub(crate) fn git_toplevel(cwd: &Path) -> Option<PathBuf> {
 }
 
 fn git_toplevel_by_spawn(cwd: &Path) -> Option<PathBuf> {
-    let out = std::process::Command::new("git")
+    let out = kf_git::command()
         .args(["rev-parse", "--show-toplevel"])
         .current_dir(cwd)
         .output()
@@ -120,7 +120,7 @@ mod tests {
     fn git_toplevel_resolves_a_git_repo_and_fails_elsewhere() {
         let _guard = lock();
         let repo = tempfile::tempdir().unwrap();
-        std::process::Command::new("git")
+        kf_test::git_command()
             .args(["init", "-q"])
             .current_dir(repo.path())
             .status()
@@ -134,7 +134,7 @@ mod tests {
     fn git_toplevel_walk_matches_git_for_repo_subdir_and_worktree() {
         let _guard = lock();
         let run = |dir: &Path, args: &[&str]| {
-            let ok = std::process::Command::new("git")
+            let ok = kf_test::git_command()
                 .args(args)
                 .current_dir(dir)
                 .env("GIT_AUTHOR_NAME", "t")
@@ -171,7 +171,7 @@ mod tests {
     fn repo_root_prefers_kf_root_over_git_and_marker() {
         let _guard = lock();
         let repo = tempfile::tempdir().unwrap();
-        std::process::Command::new("git")
+        kf_test::git_command()
             .args(["init", "-q"])
             .current_dir(repo.path())
             .status()

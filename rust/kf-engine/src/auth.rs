@@ -1,7 +1,7 @@
 use crate::parse_permitir;
 use serde_json::{json, Map, Value};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub type Forbidden = fn(&str) -> Option<&'static str>;
 
@@ -10,9 +10,7 @@ fn field<'a>(fm: &'a Map<String, Value>, key: &str) -> &'a str {
 }
 
 pub fn current_branch(repo: &Path) -> String {
-    Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    kf_git::command_in(repo)
         .args(["rev-parse", "--abbrev-ref", "HEAD"])
         .stderr(Stdio::null())
         .output()
@@ -75,9 +73,7 @@ pub fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
     }
     let dir = src.parent().unwrap_or(Path::new("."));
     let name = src.file_name().ok_or("src without file name")?;
-    let tracked = Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    let tracked = kf_git::command_in(dir)
         .args(["ls-files", "--error-unmatch"])
         .arg(name)
         .stdout(Stdio::null())
@@ -85,9 +81,7 @@ pub fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
         .status()
         .is_ok_and(|s| s.success());
     if tracked {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        let out = kf_git::command_in(dir)
             .arg("mv")
             .arg(src)
             .arg(dst)
@@ -197,9 +191,7 @@ mod tests {
     fn relocate_tracked_uses_git_mv() {
         let d = tempdir::Dir::new();
         let g = |args: &[&str]| {
-            assert!(Command::new("git")
-                .arg("-C")
-                .arg(d.path())
+            assert!(kf_test::git_command_in(d.path())
                 .args(args)
                 .output()
                 .unwrap()
@@ -212,9 +204,7 @@ mod tests {
         g(&["add", "a.md"]);
         let dst = d.path().join("sub/b.md");
         relocate(&src, &dst).unwrap();
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(d.path())
+        let out = kf_test::git_command_in(d.path())
             .args(["status", "--short"])
             .output()
             .unwrap();

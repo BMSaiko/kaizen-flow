@@ -1,25 +1,8 @@
 #![cfg(test)]
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {:?}: {}",
-        args,
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
+fn git_trimmed(dir: &Path, args: &[&str]) -> String {
+    kf_test::git(dir, args).trim().to_string()
 }
 
 fn scratch(tag: &str) -> PathBuf {
@@ -28,32 +11,32 @@ fn scratch(tag: &str) -> PathBuf {
 
 fn commit(dir: &Path, file: &str, msg: &str) {
     std::fs::write(dir.join(file), msg).unwrap();
-    git(dir, &["add", file]);
-    git(dir, &["commit", "-q", "-m", msg]);
+    git_trimmed(dir, &["add", file]);
+    git_trimmed(dir, &["commit", "-q", "-m", msg]);
 }
 
 fn setup(tag: &str, base: &str, gate: bool) -> (PathBuf, PathBuf) {
     let root = scratch(tag);
     let origin = root.join("origin.git");
     std::fs::create_dir_all(&origin).unwrap();
-    git(&origin, &["init", "-q", "--bare", "-b", base]);
+    git_trimmed(&origin, &["init", "-q", "--bare", "-b", base]);
     let work = root.join("work");
-    git(&root, &["clone", "-q", origin.to_str().unwrap(), "work"]);
-    git(&work, &["checkout", "-q", "-B", base]);
+    git_trimmed(&root, &["clone", "-q", origin.to_str().unwrap(), "work"]);
+    git_trimmed(&work, &["checkout", "-q", "-B", base]);
     let config = if gate {
         format!(r#"{{"desenvolvimento":{{"ramo_principal":"{base}"}},"gate":{{"full":["true"]}}}}"#)
     } else {
         format!(r#"{{"desenvolvimento":{{"ramo_principal":"{base}"}}}}"#)
     };
     std::fs::write(work.join("kaizen.config.json"), config).unwrap();
-    git(&work, &["add", "."]);
-    git(&work, &["commit", "-q", "-m", "init"]);
-    git(&work, &["push", "-q", "-u", "origin", base]);
+    git_trimmed(&work, &["add", "."]);
+    git_trimmed(&work, &["commit", "-q", "-m", "init"]);
+    git_trimmed(&work, &["push", "-q", "-u", "origin", base]);
     (origin, work)
 }
 
 fn feature(work: &Path) {
-    git(work, &["checkout", "-q", "-b", "agent/x"]);
+    git_trimmed(work, &["checkout", "-q", "-b", "agent/x"]);
     commit(work, "a.txt", "a");
 }
 
@@ -76,13 +59,13 @@ fn push_blocked_when_base_not_ancestor_of_head() {
     feature(&work);
     seal(&work);
     let other = scratch("other").join("w");
-    git(
+    git_trimmed(
         other.parent().unwrap(),
         &["clone", "-q", origin.to_str().unwrap(), "w"],
     );
     commit(&other, "b.txt", "b");
-    git(&other, &["push", "-q", "origin", "main"]);
-    git(&work, &["fetch", "-q", "origin"]);
+    git_trimmed(&other, &["push", "-q", "origin", "main"]);
+    git_trimmed(&work, &["fetch", "-q", "origin"]);
     let reason = check(&work, "git push -u origin agent/x").expect("blocked");
     assert!(reason.contains("origin/main"), "{reason}");
 }
@@ -132,7 +115,7 @@ fn commit_on_feature_branch_and_in_plain_repo_allowed() {
     assert_eq!(check(&work, "git commit -m x"), None);
     std::fs::create_dir_all(work.join("knowledge")).unwrap();
     std::fs::write(work.join("AGENTS.md"), "x").unwrap();
-    git(&work, &["checkout", "-q", "-b", "agent/y"]);
+    git_trimmed(&work, &["checkout", "-q", "-b", "agent/y"]);
     assert_eq!(check(&work, "git commit -m x"), None);
 }
 
@@ -165,7 +148,7 @@ fn cd_into_worktree_branch_passes_and_missing_dir_uses_event_cwd() {
     let (_o, vault) = setup("cdw", "master", false);
     make_vault(&vault);
     let wt = vault.parent().unwrap().join("wt");
-    git(
+    git_trimmed(
         &vault,
         &[
             "worktree",
@@ -283,12 +266,12 @@ fn stale_remote_ref_is_synced_before_ancestor_check() {
     feature(&work);
     seal(&work);
     let other = scratch("stale-other").join("w");
-    git(
+    git_trimmed(
         other.parent().unwrap(),
         &["clone", "-q", origin.to_str().unwrap(), "w"],
     );
     commit(&other, "b.txt", "b");
-    git(&other, &["push", "-q", "origin", "main"]);
+    git_trimmed(&other, &["push", "-q", "origin", "main"]);
     let reason = check(&work, "git push origin agent/x").expect("blocked after fetch");
     assert!(
         reason.contains("git fetch origin main && git merge origin/main"),
@@ -370,12 +353,12 @@ fn gate_full_fails_without_integrated_base_and_on_failing_command() {
     let (origin, work) = setup("gatefail", "main", true);
     feature(&work);
     let other = scratch("gf-other").join("w");
-    git(
+    git_trimmed(
         other.parent().unwrap(),
         &["clone", "-q", origin.to_str().unwrap(), "w"],
     );
     commit(&other, "b.txt", "b");
-    git(&other, &["push", "-q", "origin", "main"]);
+    git_trimmed(&other, &["push", "-q", "origin", "main"]);
     let (_, err, rc) = kf_guard::gate::run(&[
         "--full".into(),
         "--repo".into(),
@@ -405,7 +388,7 @@ fn vault_with_worktree(tag: &str) -> (PathBuf, PathBuf) {
     std::fs::create_dir_all(work.join("knowledge")).unwrap();
     commit(&work, "AGENTS.md", "x");
     let tree = work.parent().unwrap().join("tree");
-    git(
+    git_trimmed(
         &work,
         &[
             "worktree",

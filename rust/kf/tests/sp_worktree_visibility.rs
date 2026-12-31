@@ -2,20 +2,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn sp_md(slug: &str, status: &str) -> String {
     format!(
         "---\nstatus: {status}\ncreated: 2026-12-10T00:00:00Z\nupdated: 2026-12-10T00:00:00Z\nslug: {slug}\nproject: demo\n---\n# {slug}\n"
@@ -38,16 +24,16 @@ fn setup(_name: &str) -> Env {
     let tmp = tempfile::tempdir().unwrap();
     let main = tmp.path().join("main");
     std::fs::create_dir_all(main.join(sp_rel()).join("TODO")).unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
-    git(&main, &["config", "user.email", "t@t"]);
-    git(&main, &["config", "user.name", "t"]);
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["config", "user.email", "t@t"]);
+    kf_test::git(&main, &["config", "user.name", "t"]);
     std::fs::write(
         main.join(sp_rel()).join("TODO/keep.md"),
         sp_md("keep", "TODO"),
     )
     .unwrap();
-    git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-q", "-m", "init"]);
+    kf_test::git(&main, &["add", "-A"]);
+    kf_test::git(&main, &["commit", "-q", "-m", "init"]);
     let central = tempfile::tempdir().unwrap();
     std::env::set_var("KF_SP_ROOT", central.path());
     Env {
@@ -60,7 +46,7 @@ fn setup(_name: &str) -> Env {
 
 fn add_worktree(e: &Env, dir_name: &str, branch: &str) -> PathBuf {
     let wt = e.main.parent().unwrap().join(dir_name);
-    git(
+    kf_test::git(
         &e.main,
         &["worktree", "add", "-q", "-b", branch, wt.to_str().unwrap()],
     );
@@ -125,8 +111,8 @@ fn duplicate_slug_across_worktree_and_master_is_ignored() {
         sp_md("dup", "TODO"),
     )
     .unwrap();
-    git(&e.main, &["add", "-A"]);
-    git(&e.main, &["commit", "-q", "-m", "dup"]);
+    kf_test::git(&e.main, &["add", "-A"]);
+    kf_test::git(&e.main, &["commit", "-q", "-m", "dup"]);
     let wt = add_worktree(&e, "wt-dup", "agent/other");
     std::fs::write(wt.join(sp_rel()).join("TODO/dup.md"), sp_md("dup", "TODO")).unwrap();
     let (out, err, rc) = kf(&e.main, &["sp-list", "--flat"]);

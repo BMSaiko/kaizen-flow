@@ -2,21 +2,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
 fn setup() -> (PathBuf, PathBuf) {
     let base = kf_test::scratch(&format!("kf-aprovar-wt-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
@@ -30,9 +15,9 @@ fn setup() -> (PathBuf, PathBuf) {
         "---\nstatus: Doing\ncreated: 2026-12-12T00:00:00Z\nupdated: 2026-12-12T00:00:00Z\nslug: s\nproject: p\nmodo: manual\ndate: 2026-12-12\n---\nbody\n",
     )
     .unwrap();
-    git(&main, &["init", "-q", "-b", "master"]);
-    git(&main, &["add", "-A"]);
-    git(&main, &["commit", "-qm", "seed"]);
+    kf_test::git(&main, &["init", "-q", "-b", "master"]);
+    kf_test::git(&main, &["add", "-A"]);
+    kf_test::git(&main, &["commit", "-qm", "seed"]);
     (base, main)
 }
 

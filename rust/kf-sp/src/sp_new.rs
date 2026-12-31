@@ -874,18 +874,6 @@ fn parse_cli(args: &[String]) -> Result<Cli, (String, i32)> {
     Ok(c)
 }
 
-fn git_out(repo: &Path, args: &[&str]) -> Option<String> {
-    let o = std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .ok()?;
-    o.status
-        .success()
-        .then(|| String::from_utf8_lossy(&o.stdout).into_owned())
-}
-
 pub(crate) fn check_master(project: &str, slug: &str, master_paths: &[String]) -> Res<()> {
     let pref = format!("/{project}/sp/");
     for p in master_paths {
@@ -1094,7 +1082,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         return fail(err, "indicar --slug (ou --program com --children)".into());
     };
     let deps: Vec<String> = c.depends_on.iter().map(|d| fs(d)).collect();
-    let atras = git_out(&repo, &["rev-list", "--count", "HEAD..master"])
+    let atras = kf_git::stdout_in(&repo, &["rev-list", "--count", "HEAD..master"])
         .and_then(|s| s.trim().parse::<i64>().ok())
         .unwrap_or(0);
     if atras > 0 {
@@ -1102,9 +1090,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             "aviso: ramo {atras} commits atrás de master; git merge master\n"
         ));
     }
-    let master_paths: Vec<String> = git_out(&repo, &["ls-tree", "-r", "--name-only", "master"])
-        .map(|s| s.lines().map(String::from).collect())
-        .unwrap_or_default();
+    let master_paths: Vec<String> =
+        kf_git::stdout_in(&repo, &["ls-tree", "-r", "--name-only", "master"])
+            .map(|s| s.lines().map(String::from).collect())
+            .unwrap_or_default();
     if let Err(e) = check_master(&c.project, &slug, &master_paths) {
         return fail(err, e);
     }

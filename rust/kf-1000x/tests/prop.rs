@@ -89,7 +89,7 @@ fn guard_repo(subject: &str, files: &[(&str, &str)]) -> (tempfile::TempDir, Stri
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().to_str().unwrap().to_string();
     let git = |a: &[&str]| {
-        let s = std::process::Command::new("git")
+        let s = kf_test::git_command()
             .args(a)
             .current_dir(dir.path())
             .output()

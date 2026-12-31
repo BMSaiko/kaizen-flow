@@ -421,9 +421,7 @@ mod tests {
         let root = dir.join("projx");
         std::fs::create_dir_all(&root).unwrap();
         let git = |args: &[&str]| {
-            let st = std::process::Command::new("git")
-                .arg("-C")
-                .arg(&root)
+            let st = kf_test::git_command_in(&root)
                 .args(["-c", "user.name=t", "-c", "user.email=t@t"])
                 .args(args)
                 .output()
@@ -488,7 +486,7 @@ mod tests {
         let dir = scratch("wt");
         let root = git_repo(&dir);
         let wt = dir.join("wt-projx");
-        let st = std::process::Command::new("git")
+        let st = kf_test::git_command()
             .args(["-C", &root, "worktree", "add", "-q", "-b", "agent/x"])
             .arg(&wt)
             .output()
@@ -519,7 +517,7 @@ mod tests {
         let dir = scratch("wt-new-ws");
         let root = git_repo(&dir);
         let wt = dir.join("wt-projx");
-        let st = std::process::Command::new("git")
+        let st = kf_test::git_command()
             .args(["-C", &root, "worktree", "add", "-q", "-b", "agent/x"])
             .arg(&wt)
             .output()

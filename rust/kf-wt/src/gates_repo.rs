@@ -86,9 +86,7 @@ pub fn branch_matches(branch: &str, slug: &str) -> bool {
 }
 
 pub fn matching_worktree(repo: &Path, slug: &str) -> Option<PathBuf> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    let out = kf_git::command_in(repo)
         .args(["worktree", "list", "--porcelain"])
         .output()
         .ok()

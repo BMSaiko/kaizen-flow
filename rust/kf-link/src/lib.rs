@@ -455,9 +455,7 @@ pub(crate) fn aplicar_em(core: &Path, vault: &Path, a: &Alvo) -> std::io::Result
 
 fn root_of_cwd() -> PathBuf {
     let cwd = std::env::current_dir().unwrap_or_default();
-    std::process::Command::new("git")
-        .arg("-C")
-        .arg(&cwd)
+    kf_git::command_in(&cwd)
         .args(["rev-parse", "--show-toplevel"])
         .output()
         .ok()
@@ -664,7 +662,7 @@ mod raiz_tests {
         let base = kf_test::scratch(&format!("kf-link-root-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(base.join("sub")).unwrap();
-        std::process::Command::new("git")
+        kf_test::git_command()
             .arg("init")
             .arg("-q")
             .arg(&base)

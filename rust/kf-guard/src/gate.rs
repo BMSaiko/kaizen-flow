@@ -62,9 +62,7 @@ pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
         .is_some_and(|commits| commits.is_empty());
     let fetched = unborn
         || !has_origin
-        || Command::new("git")
-            .arg("-C")
-            .arg(&info.toplevel)
+        || kf_git::command_in(&info.toplevel)
             .args(["fetch", "--quiet", "origin", &base])
             .output()
             .is_ok_and(|o| o.status.success());
@@ -75,9 +73,7 @@ pub fn run_with_cache(args: &[String], cache: &Path) -> (String, String, i32) {
             1,
         );
     }
-    let integrated = Command::new("git")
-        .arg("-C")
-        .arg(&info.toplevel)
+    let integrated = kf_git::command_in(&info.toplevel)
         .args(["merge-base", "--is-ancestor", &remote_base, "HEAD"])
         .status()
         .map(|s| s.success())

@@ -2,7 +2,6 @@
 //! Sem `--root`, a raiz vem de `kf_wt::root::repo_root` (`KF_ROOT`, git toplevel, marcador do repo).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub mod organize;
@@ -208,17 +207,13 @@ fn relocate(src: &Path, dst: &Path) -> Result<(), String> {
     let pai = src.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dst.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
     let nome = src.file_name().unwrap_or_default();
-    let tracked = Command::new("git")
-        .arg("-C")
-        .arg(pai)
+    let tracked = kf_git::command_in(pai)
         .args(["ls-files", "--error-unmatch"])
         .arg(nome)
         .output()
         .is_ok_and(|o| o.status.success());
     if tracked {
-        let o = Command::new("git")
-            .arg("-C")
-            .arg(pai)
+        let o = kf_git::command_in(pai)
             .arg("mv")
             .arg(src)
             .arg(dst)
@@ -385,7 +380,7 @@ mod tests {
     }
 
     fn init_git(base: &Path) {
-        std::process::Command::new("git")
+        kf_test::git_command()
             .args(["init", "-q"])
             .current_dir(base)
             .status()

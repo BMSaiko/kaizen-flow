@@ -17,7 +17,6 @@ use regex::Regex;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const LEITORES: [&str; 16] = [
     "cat", "less", "more", "head", "tail", "bat", "grep", "rg", "sed", "awk", "cp", "xxd",
@@ -400,7 +399,7 @@ fn force(a: &str) -> bool {
             && a[1..].contains('f'))
 }
 
-fn git(s: &[String]) -> Option<Block> {
+fn parse_git(s: &[String]) -> Option<Block> {
     let sub = (1..s.len())
         .find(|&i| !s[i].starts_with('-') && s[i - 1] != "-C" && s[i - 1] != "-c")
         .map(|i| s[i].as_str())
@@ -498,7 +497,7 @@ fn segmento(
         );
     }
     match nome {
-        "git" => git(s),
+        "git" => parse_git(s),
         "gh" => {
             let expand = |t: &str| push_guard::expand_vars(t, vars);
             gh(s, ci::merge_target(s, dir, &expand), ci)
@@ -645,13 +644,7 @@ fn risk_block(targets: &[CiTarget], cwd: &str, transcript: Option<&str>) -> Opti
 }
 
 fn alterados_protegidos(repo: &str, base: &str) -> Vec<String> {
-    let nomes = |args: Vec<String>| {
-        Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .output()
-            .ok()
-    };
+    let nomes = |args: Vec<String>| kf_git::command().args(args).current_dir(repo).output().ok();
     let mut r = nomes(vec![
         "diff".into(),
         "--name-only".into(),

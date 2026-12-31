@@ -10,9 +10,7 @@ pub(crate) struct Location {
 }
 
 pub(crate) fn repo_toplevel(root: &Path) -> Option<PathBuf> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let out = kf_git::command_in(root)
         .args(["rev-parse", "--show-toplevel"])
         .output()
         .ok()?;
@@ -184,20 +182,6 @@ pub(crate) fn list_all(root: &Path, avisos: &mut String) -> Vec<Sp> {
 mod tests {
     use super::*;
 
-    fn git(dir: &Path, args: &[&str]) {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "git {args:?}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    }
-
     fn sp_md(slug: &str, status: &str) -> String {
         format!(
             "---\nstatus: {status}\ncreated: 2026-12-10T00:00:00Z\nupdated: 2026-12-10T00:00:00Z\nslug: {slug}\nproject: demo\n---\n# {slug}\n"
@@ -213,16 +197,16 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let main = tmp.path().join("main");
         std::fs::create_dir_all(main.join("knowledge/projects/demo/sp/TODO")).unwrap();
-        git(&main, &["init", "-q", "-b", "master"]);
-        git(&main, &["config", "user.email", "t@t"]);
-        git(&main, &["config", "user.name", "t"]);
+        kf_test::git(&main, &["init", "-q", "-b", "master"]);
+        kf_test::git(&main, &["config", "user.email", "t@t"]);
+        kf_test::git(&main, &["config", "user.name", "t"]);
         std::fs::write(
             main.join("knowledge/projects/demo/sp/TODO/keep.md"),
             sp_md("keep", "TODO"),
         )
         .unwrap();
-        git(&main, &["add", "-A"]);
-        git(&main, &["commit", "-q", "-m", "init"]);
+        kf_test::git(&main, &["add", "-A"]);
+        kf_test::git(&main, &["commit", "-q", "-m", "init"]);
         Repo { main, _tmp: tmp }
     }
 
@@ -232,7 +216,7 @@ mod tests {
 
     fn add_worktree(r: &Repo, name: &str, branch: &str) -> PathBuf {
         let wt = r.main.parent().unwrap().join(name);
-        git(
+        kf_test::git(
             &r.main,
             &["worktree", "add", "-q", "-b", branch, wt.to_str().unwrap()],
         );
@@ -344,7 +328,7 @@ mod tests {
         )
         .unwrap();
         std::fs::remove_dir_all(&wt).unwrap();
-        git(&r.main, &["worktree", "prune"]);
+        kf_test::git(&r.main, &["worktree", "prune"]);
         let (found, _) = find_sp(&sp_root(&r.main), "gone");
         assert!(found.is_empty());
     }
@@ -353,7 +337,7 @@ mod tests {
     fn non_agent_worktrees_are_not_scanned() {
         let r = repo("wt_nonagent");
         let wt = r.main.parent().unwrap().join("wt5");
-        git(
+        kf_test::git(
             &r.main,
             &[
                 "worktree",

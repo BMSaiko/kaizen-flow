@@ -34,3 +34,16 @@ Tests may use `unwrap` and `expect`, through `rust/clippy.toml`. An integration 
 For a fixed pattern, use `kf_core::rx!("...")`. It compiles once and clippy still checks the literal.
 
 Clippy does not fail when it is missing, so a test in `rust/kf-quality/tests/` does.
+
+## Starting git
+A test in `rust/kf-quality/tests/single_git_entry.rs` fails the gate on a new copy.
+
+| You need | Use |
+|---|---|
+| a `git` command for a directory | `kf_git::command_in(dir)` |
+| a `git` command for the process or `current_dir` | `kf_git::command()` |
+| stdout on success, raw or trimmed | `kf_git::stdout_in`, `kf_git::trimmed_stdout_in` |
+| in tests, run and assert success | `kf_test::git(dir, args)` |
+| in tests, a command to adjust | `kf_test::git_command_in(dir)` |
+
+Only `kf-git` and `kf-test` call `Command::new("git")`. No crate elsewhere defines `fn git(`.

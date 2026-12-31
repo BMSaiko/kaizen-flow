@@ -28,7 +28,7 @@ fn exec_git(repo: &Path, args: &[&str]) -> (i32, String, String) {
         e.borrow_mut()
             .push(args.iter().map(|s| s.to_string()).collect());
     });
-    match Command::new("git").arg("-C").arg(repo).args(args).output() {
+    match kf_git::command_in(repo).args(args).output() {
         Ok(o) => (
             o.status.code().unwrap_or(-1),
             String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -38,7 +38,7 @@ fn exec_git(repo: &Path, args: &[&str]) -> (i32, String, String) {
     }
 }
 
-fn git(repo: &Path, args: &[&str]) -> R<String> {
+fn curator_git(repo: &Path, args: &[&str]) -> R<String> {
     let (rc, out, err) = exec_git(repo, args);
     if rc != 0 {
         let msg = if !err.trim().is_empty() { err } else { out };
@@ -54,7 +54,7 @@ fn git_ok(repo: &Path, args: &[&str]) -> (bool, String) {
 
 pub fn common_dir(repo: &Path) -> R<PathBuf> {
     Ok(PathBuf::from(
-        git(
+        curator_git(
             repo,
             &["rev-parse", "--path-format=absolute", "--git-common-dir"],
         )?
@@ -70,7 +70,10 @@ pub fn main_root(repo: &Path) -> R<PathBuf> {
 }
 
 fn toplevel(cwd: &Path) -> R<PathBuf> {
-    Ok(PathBuf::from(git(cwd, &["rev-parse", "--show-toplevel"])?))
+    Ok(PathBuf::from(curator_git(
+        cwd,
+        &["rev-parse", "--show-toplevel"],
+    )?))
 }
 
 struct ReportRow {
@@ -408,7 +411,7 @@ where
 }
 
 fn orphans(root: &Path, vistos: &HashSet<String>, sbwt: &HashMap<String, String>) -> R<Vec<Linha>> {
-    let ramos: Vec<String> = git(
+    let ramos: Vec<String> = curator_git(
         root,
         &["branch", "--list", "agent/*", "--format=%(refname:short)"],
     )?
@@ -419,8 +422,8 @@ fn orphans(root: &Path, vistos: &HashSet<String>, sbwt: &HashMap<String, String>
     if ramos.is_empty() {
         return Ok(Vec::new());
     }
-    let head = git(root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
-    let fundidos: HashSet<String> = git(
+    let head = curator_git(root, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    let fundidos: HashSet<String> = curator_git(
         root,
         &[
             "branch",
@@ -464,7 +467,7 @@ fn is_vault(root: &Path) -> bool {
 }
 
 fn ramo_principal_ok(root: &Path) -> (bool, String) {
-    let ramo = git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    let ramo = curator_git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
     if is_vault(root) {
         (ramo == "master", ramo)
     } else {
@@ -473,10 +476,10 @@ fn ramo_principal_ok(root: &Path) -> (bool, String) {
 }
 
 fn prune(root: &Path, name: &str) -> R<String> {
-    git(root, &["worktree", "prune"])?;
+    curator_git(root, &["worktree", "prune"])?;
     let ramo = format!("agent/{name}");
-    if !git(root, &["branch", "--list", &ramo])?.is_empty() {
-        git(root, &["branch", "-d", &ramo])?;
+    if !curator_git(root, &["branch", "--list", &ramo])?.is_empty() {
+        curator_git(root, &["branch", "-d", &ramo])?;
     }
     Ok(format!("agente '{name}' limpo"))
 }
@@ -630,7 +633,7 @@ fn hook(repo: &Path, dias: i64) -> (String, i32) {
 }
 
 fn git_dir(wt: &Path) -> Option<PathBuf> {
-    git(wt, &["rev-parse", "--absolute-git-dir"])
+    curator_git(wt, &["rev-parse", "--absolute-git-dir"])
         .ok()
         .map(PathBuf::from)
 }
@@ -847,9 +850,7 @@ mod tests {
     use std::fs;
 
     fn git_cmd(repo: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(repo)
+        let out = kf_test::git_command_in(repo)
             .args(args)
             .output()
             .expect("git");
@@ -863,7 +864,7 @@ mod tests {
     }
 
     fn git_env(repo: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
-        let mut c = Command::new("git");
+        let mut c = kf_test::git_command();
         c.arg("-C").arg(repo).args(args);
         for (k, v) in env {
             c.env(k, v);

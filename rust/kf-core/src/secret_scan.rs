@@ -1,5 +1,4 @@
 use regex::Regex;
-use std::process::Command;
 
 pub const ALLOW_FILE: &str = ".kf-secret-allow";
 
@@ -173,8 +172,8 @@ pub(crate) fn scan_diff(diff: &str, allow: &Allowlist) -> Vec<Finding> {
     findings
 }
 
-fn git(args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
+fn git_or_stderr(args: &[&str]) -> Result<String, String> {
+    let out = kf_git::command()
         .args(args)
         .output()
         .map_err(|e| e.to_string())?;
@@ -185,7 +184,7 @@ fn git(args: &[&str]) -> Result<String, String> {
 }
 
 fn load_allow() -> Allowlist {
-    let root = git(&["rev-parse", "--show-toplevel"]).unwrap_or_default();
+    let root = git_or_stderr(&["rev-parse", "--show-toplevel"]).unwrap_or_default();
     let path = format!("{}/{ALLOW_FILE}", root.trim());
     Allowlist::parse(&std::fs::read_to_string(path).unwrap_or_default())
 }
@@ -198,7 +197,7 @@ fn render(findings: &[Finding]) -> String {
 }
 
 pub(crate) fn install_hooks() -> Result<Vec<String>, String> {
-    let dir = git(&["rev-parse", "--git-path", "hooks"])?;
+    let dir = git_or_stderr(&["rev-parse", "--git-path", "hooks"])?;
     let dir = std::path::PathBuf::from(dir.trim());
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut written = Vec::new();
@@ -231,7 +230,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
     }
     let mode = args.first().map(String::as_str).unwrap_or("--staged");
     let diff = match mode {
-        "--staged" => git(&[
+        "--staged" => git_or_stderr(&[
             "diff",
             "--cached",
             "-U0",
@@ -241,7 +240,7 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             "--diff-filter=ACMR",
         ]),
         "--range" => match args.get(1) {
-            Some(r) => git(&[
+            Some(r) => git_or_stderr(&[
                 "diff",
                 "-U0",
                 "--no-color",
@@ -259,10 +258,10 @@ pub fn run(args: &[String]) -> (String, String, i32) {
             }
         },
         "--pre-push" => {
-            let upstream = git(&["rev-parse", "--abbrev-ref", "@{upstream}"])
+            let upstream = git_or_stderr(&["rev-parse", "--abbrev-ref", "@{upstream}"])
                 .map(|s| s.trim().to_string())
                 .unwrap_or_else(|_| "origin/HEAD".to_string());
-            git(&[
+            git_or_stderr(&[
                 "diff",
                 "-U0",
                 "--no-color",

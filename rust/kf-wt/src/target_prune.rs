@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 const TARGET_DIRS: &[&str] = &["rust/target", "target"];
@@ -12,22 +11,8 @@ pub struct Report {
     pub freed: u64,
 }
 
-fn git_stdout(repo: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(args)
-        .output()
-        .ok()?;
-    if out.status.success() {
-        Some(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        None
-    }
-}
-
 fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
-    git_stdout(repo, &["worktree", "list", "--porcelain"])
+    kf_git::stdout_in(repo, &["worktree", "list", "--porcelain"])
         .unwrap_or_default()
         .lines()
         .filter_map(|l| l.strip_prefix("worktree "))
@@ -195,7 +180,7 @@ pub fn prune_all(root: &Path, days: u64, apply: bool) -> Report {
 
 pub fn prune(repo: &Path, days: u64, apply: bool) -> Report {
     let limit = Duration::from_secs(days * DAY);
-    let main = git_stdout(repo, &["rev-parse", "--show-toplevel"])
+    let main = kf_git::stdout_in(repo, &["rev-parse", "--show-toplevel"])
         .map(|s| PathBuf::from(s.trim()))
         .unwrap_or_else(|| repo.to_path_buf());
     let verb = if apply { "removed" } else { "would remove" };
@@ -250,15 +235,11 @@ mod tests {
     }
 
     fn init_repo(dir: &Path) {
-        Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        kf_test::git_command_in(dir)
             .args(["init", "-q", "-b", "main"])
             .status()
             .unwrap();
-        Command::new("git")
-            .arg("-C")
-            .arg(dir)
+        kf_test::git_command_in(dir)
             .args([
                 "-c",
                 "user.name=t",
@@ -282,9 +263,7 @@ mod tests {
         init_repo(&main);
         let wt = tmp.path().join("main-wt").join("old");
         fs::create_dir_all(wt.parent().unwrap()).unwrap();
-        Command::new("git")
-            .arg("-C")
-            .arg(&main)
+        kf_test::git_command_in(&main)
             .args(["worktree", "add", "-q", "-b", "agent/old"])
             .arg(&wt)
             .status()
@@ -315,9 +294,7 @@ mod tests {
         init_repo(&main);
         let wt = tmp.path().join("main-wt").join("new");
         fs::create_dir_all(wt.parent().unwrap()).unwrap();
-        Command::new("git")
-            .arg("-C")
-            .arg(&main)
+        kf_test::git_command_in(&main)
             .args(["worktree", "add", "-q", "-b", "agent/new"])
             .arg(&wt)
             .status()

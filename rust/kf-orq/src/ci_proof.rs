@@ -100,18 +100,6 @@ fn pr_workflows(repo: &Path) -> Vec<String> {
         .collect()
 }
 
-fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
 fn same_repo(repo: &Path, url: &str) -> bool {
     let Some(slug) = url
         .strip_prefix("https://github.com/")
@@ -119,15 +107,17 @@ fn same_repo(repo: &Path, url: &str) -> bool {
     else {
         return false;
     };
-    git(repo, &["remote", "get-url", "origin"]).is_some_and(|remote| {
+    kf_git::trimmed_stdout_in(repo, &["remote", "get-url", "origin"]).is_some_and(|remote| {
         let remote = remote.trim_end_matches(".git");
         remote.ends_with(&format!("/{slug}")) || remote.ends_with(&format!(":{slug}"))
     })
 }
 
 fn nothing_outside_pr(worktree: &Path, head: &str) -> bool {
-    git(worktree, &["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| s.is_empty())
-        && git(worktree, &["merge-base", "--is-ancestor", "HEAD", head]).is_some()
+    kf_git::trimmed_stdout_in(worktree, &["status", "--porcelain", "--untracked-files=no"])
+        .is_some_and(|s| s.is_empty())
+        && kf_git::trimmed_stdout_in(worktree, &["merge-base", "--is-ancestor", "HEAD", head])
+            .is_some()
 }
 
 fn view(url: &str) -> Option<String> {
@@ -192,7 +182,7 @@ mod tests {
             &["init", "-q"][..],
             &["remote", "add", "origin", "https://github.com/o/r.git"][..],
         ] {
-            git(dir.path(), args).unwrap();
+            kf_git::trimmed_stdout_in(dir.path(), args).unwrap();
         }
         dir
     }
@@ -246,8 +236,8 @@ mod tests {
         let dir = repo();
         let commit = |name: &str| {
             std::fs::write(dir.path().join(name), name).unwrap();
-            git(dir.path(), &["add", name]).unwrap();
-            git(
+            kf_git::trimmed_stdout_in(dir.path(), &["add", name]).unwrap();
+            kf_git::trimmed_stdout_in(
                 dir.path(),
                 &[
                     "-c",
@@ -260,7 +250,7 @@ mod tests {
                 ],
             )
             .unwrap();
-            git(dir.path(), &["rev-parse", "HEAD"]).unwrap()
+            kf_git::trimmed_stdout_in(dir.path(), &["rev-parse", "HEAD"]).unwrap()
         };
         let head = commit("a");
         let json = GREEN.replace("\"HEAD\"", &format!("\"{head}\""));

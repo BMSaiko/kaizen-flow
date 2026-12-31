@@ -53,9 +53,7 @@ pub fn host() -> String {
 }
 
 pub fn head_commit(repo: &Path) -> String {
-    Command::new("git")
-        .arg("-C")
-        .arg(repo)
+    kf_git::command_in(repo)
         .args(["rev-parse", "HEAD"])
         .output()
         .ok()

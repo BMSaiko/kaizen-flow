@@ -2,7 +2,6 @@ use crate::detect::{detect_files, list_files, ProjectKind};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command;
 
 const COMMIT_TYPES: [&str; 12] = [
     "feat", "fix", "docs", "chore", "refactor", "test", "style", "perf", "build", "ci", "revert",
@@ -180,12 +179,7 @@ pub(crate) fn project_name(root: &Path, files: &[String]) -> Option<String> {
 
 pub(crate) fn git_facts(root: &Path) -> (Vec<String>, Vec<String>) {
     let run = |args: &[&str]| -> Option<String> {
-        let o = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .ok()?;
+        let o = kf_git::command_in(root).args(args).output().ok()?;
         if o.status.success() {
             Some(String::from_utf8_lossy(&o.stdout).to_string())
         } else {
@@ -516,9 +510,7 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let r = t.path();
         let git = |args: &[&str]| {
-            Command::new("git")
-                .arg("-C")
-                .arg(r)
+            kf_test::git_command_in(r)
                 .args(["-c", "user.name=t", "-c", "user.email=t@t"])
                 .args(args)
                 .output()

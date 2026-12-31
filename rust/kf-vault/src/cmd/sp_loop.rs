@@ -113,18 +113,6 @@ fn report_dir(args: &[String]) -> PathBuf {
         })
 }
 
-fn git_ok(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
 fn clean_entry_worktrees(root: &Path, slugs: &[String]) -> Vec<(String, String)> {
     slugs
         .iter()
@@ -137,26 +125,28 @@ fn clean_one_worktree(root: &Path, slug: &str) -> (String, String) {
     let Ok(Some(wt)) = kf_wt::sb_worktree::worktree_for_slug(root, slug) else {
         return (slug.to_string(), "none".to_string());
     };
-    let dirty = git_ok(&wt, &["status", "--porcelain"])
+    let dirty = kf_git::trimmed_stdout_in(&wt, &["status", "--porcelain"])
         .map(|s| !s.is_empty())
         .unwrap_or(true);
     if dirty {
         return kept("dirty");
     }
-    let Some(branch) = git_ok(&wt, &["rev-parse", "--abbrev-ref", "HEAD"]) else {
+    let Some(branch) = kf_git::trimmed_stdout_in(&wt, &["rev-parse", "--abbrev-ref", "HEAD"])
+    else {
         return kept("unknown branch");
     };
     let merged = kf_wt::sb_worktree::main_worktree(root)
         .and_then(|main| {
-            git_ok(&main, &["merge-base", "--is-ancestor", &branch, "HEAD"]).map(|_| true)
+            kf_git::trimmed_stdout_in(&main, &["merge-base", "--is-ancestor", &branch, "HEAD"])
+                .map(|_| true)
         })
         .unwrap_or(false);
     if !merged {
         return kept("not merged");
     }
-    match git_ok(root, &["worktree", "remove", &wt.to_string_lossy()]) {
+    match kf_git::trimmed_stdout_in(root, &["worktree", "remove", &wt.to_string_lossy()]) {
         Some(_) => {
-            let _ = git_ok(root, &["branch", "-D", &branch]);
+            let _ = kf_git::trimmed_stdout_in(root, &["branch", "-D", &branch]);
             (slug.to_string(), "removed".to_string())
         }
         None => kept("remove failed"),
@@ -1243,27 +1233,13 @@ pub fn run(args: &[String]) -> u8 {
 mod close_tests {
     use super::*;
 
-    fn git(dir: &Path, args: &[&str]) {
-        let ok = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            ok.status.success(),
-            "{args:?}: {}",
-            String::from_utf8_lossy(&ok.stderr)
-        );
-    }
-
     fn init_vault(dir: &Path) {
-        git(dir, &["init", "-q", "-b", "master"]);
-        git(dir, &["config", "user.email", "t@t"]);
-        git(dir, &["config", "user.name", "t"]);
+        kf_test::git(dir, &["init", "-q", "-b", "master"]);
+        kf_test::git(dir, &["config", "user.email", "t@t"]);
+        kf_test::git(dir, &["config", "user.name", "t"]);
         fs::write(dir.join("f.txt"), "x").unwrap();
-        git(dir, &["add", "."]);
-        git(dir, &["commit", "-q", "-m", "init"]);
+        kf_test::git(dir, &["add", "."]);
+        kf_test::git(dir, &["commit", "-q", "-m", "init"]);
     }
 
     #[test]
@@ -1273,7 +1249,7 @@ mod close_tests {
         fs::create_dir(&root).unwrap();
         init_vault(&root);
         let wt1 = parent.path().join("wt1");
-        git(
+        kf_test::git(
             &root,
             &[
                 "worktree",
@@ -1285,7 +1261,7 @@ mod close_tests {
             ],
         );
         let wt2 = parent.path().join("wt2");
-        git(
+        kf_test::git(
             &root,
             &[
                 "worktree",
@@ -1298,7 +1274,7 @@ mod close_tests {
         );
         fs::write(wt2.join("dirty.txt"), "x").unwrap();
         let wt3 = parent.path().join("wt3");
-        git(
+        kf_test::git(
             &root,
             &[
                 "worktree",
@@ -1310,8 +1286,8 @@ mod close_tests {
             ],
         );
         fs::write(wt3.join("c.txt"), "x").unwrap();
-        git(&wt3, &["add", "."]);
-        git(&wt3, &["commit", "-q", "-m", "more"]);
+        kf_test::git(&wt3, &["add", "."]);
+        kf_test::git(&wt3, &["commit", "-q", "-m", "more"]);
 
         let out = clean_entry_worktrees(&root, &["alpha".into(), "beta".into(), "gamma".into()]);
         assert_eq!(

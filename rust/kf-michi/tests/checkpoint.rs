@@ -1,7 +1,6 @@
 #![cfg(test)]
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 struct World {
     _tmp: tempfile::TempDir,
@@ -9,10 +8,8 @@ struct World {
     store: PathBuf,
 }
 
-fn git(repo: &Path, args: &[&str]) {
-    let st = Command::new("git")
-        .arg("-C")
-        .arg(repo)
+fn git_isolated(repo: &Path, args: &[&str]) {
+    let st = kf_test::git_command_in(repo)
         .args(args)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_SYSTEM", "/dev/null")
@@ -30,12 +27,12 @@ fn world() -> World {
     let repo = tmp.path().join("repo");
     let store = tmp.path().join("store");
     fs::create_dir_all(&repo).unwrap();
-    git(&repo, &["init", "-q", "-b", "main"]);
+    git_isolated(&repo, &["init", "-q", "-b", "main"]);
     for (n, c) in [("a.txt", "a0"), ("b.txt", "b0"), ("c.txt", "c0")] {
         fs::write(repo.join(n), c).unwrap();
     }
-    git(&repo, &["add", "."]);
-    git(&repo, &["commit", "-q", "-m", "init"]);
+    git_isolated(&repo, &["add", "."]);
+    git_isolated(&repo, &["commit", "-q", "-m", "init"]);
     World {
         _tmp: tmp,
         repo,
@@ -198,7 +195,7 @@ fn head_moved_refuses() {
     let w = world();
     kf(&w, "save", &[]);
     put(&w, "a.txt", "a1");
-    git(&w.repo, &["commit", "-q", "-am", "x"]);
+    git_isolated(&w.repo, &["commit", "-q", "-am", "x"]);
     let (_, e, rc) = kf(&w, "restore", &[]);
     assert_eq!(rc, 1);
     assert!(e.contains("HEAD"));

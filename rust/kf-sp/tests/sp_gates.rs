@@ -233,12 +233,7 @@ fn sp_gates_resolves_worktree_for_slug_before_main_checkout() {
     let repo = code.join("p");
     std::fs::create_dir_all(&repo).unwrap();
     let git = |args: &[&str]| {
-        let ok = std::process::Command::new("git")
-            .arg("-C")
-            .arg(&repo)
-            .args(args)
-            .output()
-            .unwrap();
+        let ok = kf_test::git_command_in(&repo).args(args).output().unwrap();
         assert!(
             ok.status.success(),
             "git {args:?}: {}",
@@ -384,28 +379,13 @@ fn sp_gates_do_not_inherit_redirect_env() {
     let _ = std::fs::remove_dir_all(d);
 }
 
-fn git(d: &Path, args: &[&str]) {
-    let ok = std::process::Command::new("git")
-        .arg("-C")
-        .arg(d)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .status()
-        .unwrap()
-        .success();
-    assert!(ok);
-}
-
 #[test]
 fn sp_gates_tree_hash_is_default_without_inputs_and_follows_changes() {
     let d = tmp("tree");
-    git(&d, &["init", "-q"]);
+    kf_test::git(&d, &["init", "-q"]);
     std::fs::write(d.join("a.txt"), "1").unwrap();
-    git(&d, &["add", "."]);
-    git(&d, &["commit", "-qm", "x"]);
+    kf_test::git(&d, &["add", "."]);
+    kf_test::git(&d, &["commit", "-qm", "x"]);
     let g = gate("echo t", &d, &[]);
     let h1 = input_hash(&g).unwrap();
     assert_eq!(h1, input_hash(&g).unwrap());
@@ -425,7 +405,7 @@ fn sp_gates_tree_hash_is_default_without_inputs_and_follows_changes() {
 #[test]
 fn sp_gates_cache_opt_out_and_impure_commands_never_cache() {
     let d = tmp("optout");
-    git(&d, &["init", "-q"]);
+    kf_test::git(&d, &["init", "-q"]);
     std::fs::write(d.join("a.txt"), "1").unwrap();
     let mut off = gate("echo t", &d, &[]);
     off.cache = false;
@@ -448,9 +428,7 @@ fn forced_red_run_drops_the_earlier_green() {
         "config core.hooksPath /dev/null",
         "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
     ] {
-        assert!(std::process::Command::new("git")
-            .arg("-C")
-            .arg(&repo)
+        assert!(kf_test::git_command_in(&repo)
             .args(args.split(' '))
             .status()
             .unwrap()
@@ -483,9 +461,7 @@ fn untracked_files_anywhere_invalidate_a_gate_run_from_a_subdirectory() {
         "config core.hooksPath /dev/null",
         "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
     ] {
-        assert!(std::process::Command::new("git")
-            .arg("-C")
-            .arg(&repo)
+        assert!(kf_test::git_command_in(&repo)
             .args(args.split(' '))
             .status()
             .unwrap()
@@ -515,9 +491,7 @@ fn a_nested_untracked_repo_is_never_cached() {
             "config core.hooksPath /dev/null",
             "-c user.name=t -c user.email=t@t commit -qm i --allow-empty",
         ] {
-            assert!(std::process::Command::new("git")
-                .arg("-C")
-                .arg(dir)
+            assert!(kf_test::git_command_in(dir)
                 .args(args.split(' '))
                 .status()
                 .unwrap()
@@ -532,9 +506,7 @@ fn a_nested_untracked_repo_is_never_cached() {
 }
 
 fn git_in(dir: &std::path::Path, args: &str) {
-    assert!(std::process::Command::new("git")
-        .arg("-C")
-        .arg(dir)
+    assert!(kf_test::git_command_in(dir)
         .args([
             "-c",
             "user.name=t",

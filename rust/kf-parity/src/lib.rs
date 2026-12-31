@@ -582,7 +582,7 @@ mod tests {
     #[test]
     fn test_isolar_cria_a_pasta_fora_de_repo_git_com_tmpdir_dentro_de_repo() {
         let repo = tempfile::tempdir().unwrap();
-        std::process::Command::new("git")
+        kf_test::git_command()
             .args(["init", "-q"])
             .current_dir(repo.path())
             .status()

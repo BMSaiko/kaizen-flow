@@ -1,19 +1,4 @@
 #![cfg(test)]
-use std::path::Path;
-use std::process::Command;
-
-fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(args)
-        .output()
-        .unwrap()
-        .status
-        .success();
-    assert!(ok, "git {args:?}");
-}
 
 #[test]
 fn gates_run_in_the_sp_worktree() {
@@ -21,9 +6,9 @@ fn gates_run_in_the_sp_worktree() {
     let repo = base.path().join("repo");
     let wt = base.path().join("wt");
     std::fs::create_dir(&repo).unwrap();
-    git(&repo, &["init", "-q", "-b", "main"]);
-    git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
-    git(
+    kf_test::git(&repo, &["init", "-q", "-b", "main"]);
+    kf_test::git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
+    kf_test::git(
         &repo,
         &[
             "worktree",

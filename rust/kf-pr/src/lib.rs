@@ -117,7 +117,7 @@ fn proofs_and_gates(sp: &str) -> Vec<String> {
 }
 
 fn git_ramos(repo: &str) -> String {
-    Command::new("git")
+    kf_git::command()
         .args(["-C", repo, "branch", "-r"])
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())

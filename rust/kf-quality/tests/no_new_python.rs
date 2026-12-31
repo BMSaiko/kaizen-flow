@@ -1,12 +1,9 @@
 use std::path::PathBuf;
-use std::process::Command;
 
 #[test]
 fn the_repo_gains_no_new_python_file() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let listed = Command::new("git")
-        .arg("-C")
-        .arg(&root)
+    let listed = kf_test::git_command_in(&root)
         .args([
             "ls-files",
             "--cached",

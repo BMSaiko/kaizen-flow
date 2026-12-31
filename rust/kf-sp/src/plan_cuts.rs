@@ -397,18 +397,6 @@ mod tests {
 mod worktree_plan_tests {
     use super::*;
 
-    fn git(dir: &Path, args: &[&str]) {
-        let ok = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-            .args(args)
-            .status()
-            .unwrap()
-            .success();
-        assert!(ok);
-    }
-
     #[test]
     fn finds_the_plan_in_the_sp_worktree_and_names_searched_roots() {
         let tmp = tempfile::tempdir().unwrap();
@@ -416,10 +404,10 @@ mod worktree_plan_tests {
         let linked = repo.with_file_name("linked");
         std::fs::create_dir_all(repo.join("knowledge/projects/p")).unwrap();
         std::fs::write(repo.join("knowledge/projects/p/a.md"), "a").unwrap();
-        git(&repo, &["init", "-q"]);
-        git(&repo, &["add", "."]);
-        git(&repo, &["commit", "-q", "-m", "x"]);
-        git(
+        kf_test::git(&repo, &["init", "-q"]);
+        kf_test::git(&repo, &["add", "."]);
+        kf_test::git(&repo, &["commit", "-q", "-m", "x"]);
+        kf_test::git(
             &repo,
             &[
                 "worktree",

@@ -36,9 +36,7 @@ fn setup() -> tempfile::TempDir {
         vec!["config", "user.name", "t"],
         vec!["commit", "--allow-empty", "-m", "init"],
     ] {
-        let st = Command::new("git")
-            .arg("-C")
-            .arg(d.path())
+        let st = kf_test::git_command_in(d.path())
             .args(&args)
             .status()
             .unwrap();

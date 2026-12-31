@@ -509,7 +509,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let git = |args: &[&str]| {
-            std::process::Command::new("git")
+            kf_test::git_command()
                 .args(args)
                 .current_dir(&dir)
                 .output()

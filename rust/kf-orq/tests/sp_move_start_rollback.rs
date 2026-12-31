@@ -1,23 +1,11 @@
 #![cfg(test)]
 use kf_orq::sp_move::run;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
+fn git_trimmed(dir: &Path, args: &[&str]) -> String {
+    kf_test::git(dir, args).trim().to_string()
 }
 
 struct Setup {
@@ -38,20 +26,20 @@ fn setup(name: &str) -> Setup {
     std::fs::create_dir_all(repo.join("scripts")).unwrap();
     std::fs::create_dir_all(&remote).unwrap();
     std::fs::create_dir_all(&central).unwrap();
-    git(&remote, &["init", "-q", "--bare"]);
-    git(&repo, &["init", "-q", "-b", "main"]);
-    git(&repo, &["config", "user.name", "t"]);
-    git(&repo, &["config", "user.email", "t@t"]);
-    git(&repo, &["config", "commit.gpgsign", "false"]);
+    git_trimmed(&remote, &["init", "-q", "--bare"]);
+    git_trimmed(&repo, &["init", "-q", "-b", "main"]);
+    git_trimmed(&repo, &["config", "user.name", "t"]);
+    git_trimmed(&repo, &["config", "user.email", "t@t"]);
+    git_trimmed(&repo, &["config", "commit.gpgsign", "false"]);
     std::fs::write(repo.join("scripts/sb.py"), "").unwrap();
-    git(&repo, &["add", "-A"]);
-    git(&repo, &["commit", "-q", "-m", "init"]);
-    git(
+    git_trimmed(&repo, &["add", "-A"]);
+    git_trimmed(&repo, &["commit", "-q", "-m", "init"]);
+    git_trimmed(
         &repo,
         &["remote", "add", "origin", remote.to_str().unwrap()],
     );
-    git(&repo, &["push", "-q", "-u", "origin", "main"]);
-    git(
+    git_trimmed(&repo, &["push", "-q", "-u", "origin", "main"]);
+    git_trimmed(
         &repo,
         &[
             "worktree",
@@ -129,8 +117,8 @@ fn start_moves_central_sp_without_vault_commit() {
         }
     }
     assert!(moved_lines.iter().any(|l| l.starts_with("status: Doing")));
-    assert_eq!(git(&s.repo, &["log", "-1", "--format=%s"]), "init");
-    assert!(git(&s.repo, &["status", "--porcelain"]).is_empty());
+    assert_eq!(git_trimmed(&s.repo, &["log", "-1", "--format=%s"]), "init");
+    assert!(git_trimmed(&s.repo, &["status", "--porcelain"]).is_empty());
 }
 
 #[test]
@@ -150,7 +138,7 @@ fn occupied_destination_fails_then_retry_succeeds() {
     let (out, err, rc) = run(&args(&["abc", "--start"]));
     assert_eq!(rc, 0, "out={out} err={err}");
     assert!(central_path(&s, "Doing").exists() && !central_path(&s, "TODO").exists());
-    assert_eq!(git(&s.repo, &["log", "-1", "--format=%s"]), "init");
+    assert_eq!(git_trimmed(&s.repo, &["log", "-1", "--format=%s"]), "init");
 }
 
 #[test]
@@ -163,8 +151,8 @@ fn central_sp_outside_repo_starts_without_commit() {
     assert_eq!(rc, 0, "out={out} err={err}");
     assert!(central_path(&s, "Doing").exists());
     assert!(!central_path(&s, "TODO").exists());
-    assert_eq!(git(&s.repo, &["log", "-1", "--format=%s"]), "init");
-    assert!(git(&s.repo, &["status", "--porcelain"]).is_empty());
+    assert_eq!(git_trimmed(&s.repo, &["log", "-1", "--format=%s"]), "init");
+    assert!(git_trimmed(&s.repo, &["status", "--porcelain"]).is_empty());
 }
 
 #[test]
@@ -180,8 +168,8 @@ fn vault_only_sp_suggests_central_folder() {
         "---\nstatus: TODO\ncreated: 2026-10-01T10:00:00Z\nupdated: 2026-10-01T10:00:00Z\nslug: abc\nproject: atlas\n---\n# abc\n",
     )
     .unwrap();
-    git(&s.repo, &["add", "-A"]);
-    git(&s.repo, &["commit", "-q", "-m", "sp"]);
+    git_trimmed(&s.repo, &["add", "-A"]);
+    git_trimmed(&s.repo, &["commit", "-q", "-m", "sp"]);
     arm_env(&s);
     let (out, err, rc) = run(&args(&["abc", "--start"]));
     assert_eq!(rc, 1, "out={out} err={err}");

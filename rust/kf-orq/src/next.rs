@@ -5,7 +5,7 @@ use kf_sp::next_step::{decide, Audit, Facts, Pr, Remote, Step, Verdict};
 use kf_sp::phases::{front_field, journals_for, progress, REQUIRED};
 use kf_sp::pyargs::{parse as parse_args, Opt, AJUDA};
 use kf_sp::sp_list::{eligibility, Sp};
-use kf_sp::sp_report::{git_line, git_out};
+use kf_sp::sp_report::git_line;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -179,7 +179,7 @@ fn pull_request(dir: &str, text: &str, has_worktree: bool) -> (Pr, String, Strin
 }
 
 fn dirty(dir: &Path) -> bool {
-    git_out(dir, &["status", "--porcelain", "-uall"])
+    kf_git::stdout_in(dir, &["status", "--porcelain", "-uall"])
         .unwrap_or_default()
         .lines()
         .any(|l| !l.is_empty() && !l.get(3..).unwrap_or("").starts_with(".kaizen/"))

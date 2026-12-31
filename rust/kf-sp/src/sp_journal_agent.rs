@@ -1,6 +1,5 @@
 use crate::pydump::dumps;
 use crate::sp_journal::{begin_com, finish, paths, state, Status, EVENTS};
-use crate::sp_report::git_out;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -80,7 +79,7 @@ pub(crate) fn open_entries(entries: &[Entry]) -> Vec<&Entry> {
 }
 
 fn git_config(root: &Path, key: &str) -> Option<String> {
-    git_out(root, &["config", "--get", key])
+    kf_git::stdout_in(root, &["config", "--get", key])
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
 }
@@ -112,7 +111,7 @@ pub(crate) fn infer_slug(cwd: &Path) -> Result<String, Reply> {
             return Ok(v);
         }
     }
-    if let Some(branch) = git_out(cwd, &["rev-parse", "--abbrev-ref", "HEAD"]) {
+    if let Some(branch) = kf_git::stdout_in(cwd, &["rev-parse", "--abbrev-ref", "HEAD"]) {
         if let Some(name) = branch.trim().strip_prefix("agent/") {
             if let Some(slug) = git_config(cwd, &format!("sbwt.{name}.slug")) {
                 return Ok(slug);

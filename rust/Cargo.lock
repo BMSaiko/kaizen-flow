@@ -485,6 +485,7 @@ name = "kf-1000x"
 version = "0.5.0"
 dependencies = [
  "kf-core",
+ "kf-git",
  "kf-test",
  "regex",
  "serde",
@@ -524,6 +525,7 @@ dependencies = [
 name = "kf-core"
 version = "0.5.0"
 dependencies = [
+ "kf-git",
  "kf-test",
  "proptest",
  "regex",
@@ -546,6 +548,7 @@ dependencies = [
  "kf-config",
  "kf-core",
  "kf-engine",
+ "kf-git",
  "kf-test",
  "kf-wt",
  "regex",
@@ -559,6 +562,7 @@ version = "0.5.0"
 dependencies = [
  "kf-config",
  "kf-core",
+ "kf-git",
  "kf-test",
  "serde_json",
 ]
@@ -567,6 +571,8 @@ dependencies = [
 name = "kf-eval"
 version = "0.5.0"
 dependencies = [
+ "kf-git",
+ "kf-test",
  "serde",
  "serde_json",
  "tempfile",
@@ -587,6 +593,7 @@ dependencies = [
  "glob",
  "kf-config",
  "kf-core",
+ "kf-git",
  "kf-ligados",
  "kf-modelos",
  "kf-sp",
@@ -613,7 +620,9 @@ dependencies = [
  "glob",
  "kf-config",
  "kf-core",
+ "kf-git",
  "kf-sp",
+ "kf-test",
  "regex",
  "serde_json",
  "tempfile",
@@ -632,6 +641,7 @@ dependencies = [
 name = "kf-link"
 version = "0.5.0"
 dependencies = [
+ "kf-git",
  "kf-ligados",
  "kf-test",
  "serde_json",
@@ -643,6 +653,8 @@ dependencies = [
 name = "kf-michi"
 version = "0.5.0"
 dependencies = [
+ "kf-git",
+ "kf-test",
  "serde_json",
  "sha2",
  "tempfile",
@@ -665,6 +677,7 @@ dependencies = [
  "kf-disco",
  "kf-doc",
  "kf-engine",
+ "kf-git",
  "kf-guard",
  "kf-ligados",
  "kf-link",
@@ -683,6 +696,8 @@ name = "kf-painel"
 version = "0.5.0"
 dependencies = [
  "kf-disco",
+ "kf-git",
+ "kf-test",
  "serde_json",
  "tempfile",
 ]
@@ -706,6 +721,7 @@ name = "kf-perf"
 version = "0.5.0"
 dependencies = [
  "kf-bottlenecks",
+ "kf-git",
  "kf-test",
  "serde",
  "serde_json",
@@ -716,6 +732,7 @@ name = "kf-pr"
 version = "0.5.0"
 dependencies = [
  "kf-core",
+ "kf-git",
  "kf-sp",
  "kf-test",
  "regex",
@@ -728,6 +745,8 @@ name = "kf-projdocs"
 version = "0.5.0"
 dependencies = [
  "kf-config",
+ "kf-git",
+ "kf-test",
  "serde",
  "serde_json",
  "tempfile",
@@ -739,6 +758,8 @@ version = "0.5.0"
 dependencies = [
  "fancy-regex",
  "kf-core",
+ "kf-git",
+ "kf-test",
  "regex",
  "ruff_python_parser",
  "serde",
@@ -758,6 +779,7 @@ dependencies = [
  "kf-core",
  "kf-disco",
  "kf-engine",
+ "kf-git",
  "kf-modelos",
  "kf-painel",
  "kf-test",
@@ -795,6 +817,7 @@ dependencies = [
  "kf-core",
  "kf-disco",
  "kf-engine",
+ "kf-git",
  "kf-guard",
  "kf-modelos",
  "kf-orq",
@@ -820,6 +843,7 @@ dependencies = [
 name = "kf-wt"
 version = "0.5.0"
 dependencies = [
+ "kf-git",
  "kf-test",
  "proptest",
  "serde_json",

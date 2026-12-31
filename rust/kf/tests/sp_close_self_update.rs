@@ -73,11 +73,7 @@ fn fixture() -> tempfile::TempDir {
         "x",
     ];
     for args in [&["init", "-q", "-b", "side"][..], &commit[..]] {
-        let done = Command::new("git")
-            .arg("-C")
-            .arg(&clone)
-            .args(args)
-            .status();
+        let done = kf_test::git_command_in(&clone).args(args).status();
         assert!(done.unwrap().success());
     }
     tmp
