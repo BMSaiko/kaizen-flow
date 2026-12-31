@@ -15,152 +15,155 @@ pub struct Program {
     pub off: usize,
 }
 
-#[expect(
-    unused_assignments,
-    reason = "the token macros reset their state on the final flush"
-)]
+#[derive(Default)]
+struct Lexer {
+    chars: Vec<char>,
+    cmds: Vec<Cmd>,
+    toks: Vec<String>,
+    literal: HashSet<usize>,
+    cur: String,
+    has: bool,
+    single_quoted_var: bool,
+    heredocs: Vec<String>,
+}
+
+impl Lexer {
+    fn end_token(&mut self) {
+        if self.has {
+            if self.single_quoted_var {
+                self.literal.insert(self.toks.len());
+            }
+            self.toks.push(std::mem::take(&mut self.cur));
+        }
+        self.cur.clear();
+        self.has = false;
+        self.single_quoted_var = false;
+    }
+
+    fn end_command(&mut self) {
+        self.end_token();
+        if !self.toks.is_empty() {
+            self.cmds.push(Cmd {
+                toks: std::mem::take(&mut self.toks),
+                literal: std::mem::take(&mut self.literal),
+            });
+        }
+        self.toks.clear();
+        self.literal.clear();
+    }
+
+    fn single_quoted(&mut self, start: usize) -> usize {
+        let n = self.chars.len();
+        let end = (start + 1..n).find(|&j| self.chars[j] == '\'').unwrap_or(n);
+        let lit: String = self.chars[start + 1..end.min(n)].iter().collect();
+        if lit.contains('$') {
+            self.single_quoted_var = true;
+        }
+        self.cur.push_str(&lit);
+        self.has = true;
+        end + 1
+    }
+
+    fn double_quoted(&mut self, start: usize) -> usize {
+        let n = self.chars.len();
+        let mut j = start + 1;
+        while j < n && self.chars[j] != '"' {
+            if self.chars[j] == '\\' && j + 1 < n && "\"\\$`".contains(self.chars[j + 1]) {
+                j += 1;
+            }
+            self.cur.push(self.chars[j]);
+            j += 1;
+        }
+        self.has = true;
+        j + 1
+    }
+
+    fn heredoc_word(&mut self, start: usize) -> usize {
+        let c = &self.chars;
+        let mut j = start + 2;
+        if c.get(j) == Some(&'-') {
+            j += 1;
+        }
+        while matches!(c.get(j), Some(' ') | Some('\t')) {
+            j += 1;
+        }
+        let quote = c.get(j).copied().filter(|q| matches!(q, '\'' | '"'));
+        if quote.is_some() {
+            j += 1;
+        }
+        let mut word = String::new();
+        while j < c.len() && (c[j].is_ascii_alphanumeric() || c[j] == '_') {
+            word.push(c[j]);
+            j += 1;
+        }
+        if quote.is_some() && c.get(j).copied() == quote {
+            j += 1;
+        }
+        if !word.is_empty() {
+            self.heredocs.push(word);
+        }
+        j
+    }
+
+    fn skip_heredoc_bodies(&mut self, mut i: usize) -> usize {
+        let n = self.chars.len();
+        for word in std::mem::take(&mut self.heredocs) {
+            while i < n {
+                let e = (i..n).find(|&j| self.chars[j] == '\n');
+                let line: String = self.chars[i..e.unwrap_or(n)].iter().collect();
+                i = e.map_or(n, |e| e + 1);
+                if line.trim() == word {
+                    break;
+                }
+            }
+        }
+        i
+    }
+
+    fn step(&mut self, i: usize) -> usize {
+        let ch = self.chars[i];
+        let next = self.chars.get(i + 1).copied();
+        match ch {
+            '\'' => self.single_quoted(i),
+            '"' => self.double_quoted(i),
+            '\\' if next == Some('\n') => i + 2,
+            '<' if next == Some('<') && self.chars.get(i + 2) != Some(&'<') => self.heredoc_word(i),
+            '\n' => {
+                self.end_command();
+                self.skip_heredoc_bodies(i + 1)
+            }
+            '$' if next == Some('(') => {
+                self.end_command();
+                i + 2
+            }
+            ';' | '|' | '&' | '(' | ')' | '`' => {
+                self.end_command();
+                i + 1
+            }
+            ' ' | '\t' | '\r' => {
+                self.end_token();
+                i + 1
+            }
+            _ => {
+                self.cur.push(ch);
+                self.has = true;
+                i + 1
+            }
+        }
+    }
+}
+
 pub fn tokenize(cmd: &str) -> Vec<Cmd> {
-    let c: Vec<char> = cmd.chars().collect();
-    let n = c.len();
-    let mut cmds: Vec<Cmd> = Vec::new();
-    let mut toks: Vec<String> = Vec::new();
-    let mut literal: HashSet<usize> = HashSet::new();
-    let mut cur = String::new();
-    let mut has = false;
-    let mut sq = false;
-    let mut heredocs: Vec<String> = Vec::new();
+    let mut lexer = Lexer {
+        chars: cmd.chars().collect(),
+        ..Lexer::default()
+    };
     let mut i = 0;
-
-    macro_rules! push_tok {
-        () => {
-            if has {
-                if sq {
-                    literal.insert(toks.len());
-                }
-                toks.push(std::mem::take(&mut cur));
-            }
-            cur.clear();
-            has = false;
-            sq = false;
-        };
+    while i < lexer.chars.len() {
+        i = lexer.step(i);
     }
-    macro_rules! push_cmd {
-        () => {
-            push_tok!();
-            if !toks.is_empty() {
-                cmds.push(Cmd {
-                    toks: std::mem::take(&mut toks),
-                    literal: std::mem::take(&mut literal),
-                });
-            }
-            toks.clear();
-            literal.clear();
-        };
-    }
-
-    while i < n {
-        let ch = c[i];
-        if ch == '\'' {
-            let end = (i + 1..n).find(|&j| c[j] == '\'').unwrap_or(n);
-            let lit: String = c[i + 1..end.min(n)].iter().collect();
-            if lit.contains('$') {
-                sq = true;
-            }
-            cur.push_str(&lit);
-            has = true;
-            i = end + 1;
-            continue;
-        }
-        if ch == '"' {
-            let mut j = i + 1;
-            let mut s = String::new();
-            while j < n && c[j] != '"' {
-                if c[j] == '\\' && j + 1 < n && "\"\\$`".contains(c[j + 1]) {
-                    s.push(c[j + 1]);
-                    j += 2;
-                } else {
-                    s.push(c[j]);
-                    j += 1;
-                }
-            }
-            cur.push_str(&s);
-            has = true;
-            i = j + 1;
-            continue;
-        }
-        if ch == '\\' && c.get(i + 1) == Some(&'\n') {
-            i += 2;
-            continue;
-        }
-        if ch == '<' && c.get(i + 1) == Some(&'<') && c.get(i + 2) != Some(&'<') {
-            let mut j = i + 2;
-            if c.get(j) == Some(&'-') {
-                j += 1;
-            }
-            while matches!(c.get(j), Some(' ') | Some('\t')) {
-                j += 1;
-            }
-            let q = match c.get(j) {
-                Some(&'\'') => Some('\''),
-                Some(&'"') => Some('"'),
-                _ => None,
-            };
-            if q.is_some() {
-                j += 1;
-            }
-            let mut w = String::new();
-            while j < n && (c[j].is_ascii_alphanumeric() || c[j] == '_') {
-                w.push(c[j]);
-                j += 1;
-            }
-            if let Some(q) = q {
-                if c.get(j) == Some(&q) {
-                    j += 1;
-                }
-            }
-            if !w.is_empty() {
-                heredocs.push(w);
-            }
-            i = j;
-            continue;
-        }
-        if ch == '\n' {
-            push_cmd!();
-            i += 1;
-            while !heredocs.is_empty() {
-                let w = heredocs.remove(0);
-                while i < n {
-                    let e = (i..n).find(|&j| c[j] == '\n');
-                    let line: String = c[i..e.unwrap_or(n)].iter().collect();
-                    i = e.map_or(n, |e| e + 1);
-                    if line.trim() == w {
-                        break;
-                    }
-                }
-            }
-            continue;
-        }
-        if ch == '$' && c.get(i + 1) == Some(&'(') {
-            push_cmd!();
-            i += 2;
-            continue;
-        }
-        if matches!(ch, ';' | '|' | '&' | '(' | ')' | '`') {
-            push_cmd!();
-            i += 1;
-            continue;
-        }
-        if matches!(ch, ' ' | '\t' | '\r') {
-            push_tok!();
-            i += 1;
-            continue;
-        }
-        cur.push(ch);
-        has = true;
-        i += 1;
-    }
-    push_cmd!();
-    cmds
+    lexer.end_command();
+    lexer.cmds
 }
 
 const WRAPPERS: [&str; 10] = [
