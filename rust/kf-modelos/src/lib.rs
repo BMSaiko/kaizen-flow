@@ -5,6 +5,7 @@ mod hook_rewrites;
 pub use hook_rewrites::applies_hook_rewrites;
 
 use serde_json::{json, Map, Value};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 pub const VERSAO: i64 = 1;
@@ -1320,130 +1321,158 @@ fn cli_sync(cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
 
 fn cli_local(data: &Value, cfg: &Path, rest: &[String]) -> Res<(String, String, i32)> {
     let locais = local_servidor(data)?;
-    let perfis = locais
-        .get("perfis")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    let servidor = locais.get("servidor").and_then(Value::as_str).unwrap_or("");
-    let servidos = local_list(servidor);
-    let acao = posicao(rest, 0).unwrap_or("");
-    if acao == "status" {
-        let cab = if servidos.is_empty() {
-            format!("servidor {servidor}: SEM resposta\n")
-        } else {
-            format!(
-                "servidor {servidor}: a responder, {} modelos\n",
-                servidos.len()
-            )
-        };
-        let ativo = locais.get("ativo").and_then(Value::as_str);
-        let mut out = cab;
-        for (nome, mapa) in &perfis {
-            let marca = if Some(nome.as_str()) == ativo {
-                "*"
-            } else {
-                " "
-            };
-            let conteudo = match mapa.as_object() {
-                Some(m) if !m.is_empty() => m
-                    .iter()
-                    .map(|(k, v)| format!("{k}={}", v.as_str().unwrap_or("")))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                _ => "todos os do servidor".to_string(),
-            };
-            out.push_str(&format!("{marca} {nome}: {conteudo}\n"));
-        }
-        let mut falta: Vec<String> = vec![];
-        if !servidos.is_empty() {
-            for mapa in perfis.values() {
-                if let Some(m) = mapa.as_object() {
-                    for v in m.values() {
-                        if let Some(a) = v.as_str() {
-                            if !servidos.iter().any(|s| s == a) && !falta.contains(&a.to_string()) {
-                                falta.push(a.to_string());
-                            }
-                        }
-                    }
-                }
-            }
-            falta.sort();
-        }
-        let mut err = String::new();
-        for a in falta {
-            err.push_str(&format!(
-                "aviso: alias '{a}' do perfil não existe no servidor\n"
-            ));
-        }
-        return Ok((out, err, 0));
+    let local = LocalSetup {
+        locais,
+        perfis: locais
+            .get("perfis")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default(),
+        servidor: locais.get("servidor").and_then(Value::as_str).unwrap_or(""),
+    };
+    let servidos = local_list(local.servidor);
+    match posicao(rest, 0).unwrap_or("") {
+        "status" => Ok(local_status(&local, &servidos)),
+        "use" => local_use(data, cfg, &local, &servidos, posicao(rest, 1).unwrap_or("")),
+        acao => Err(format!("acao inválida: '{acao}' (esperado: status|use)")),
     }
-    if acao == "use" {
-        let perfil = posicao(rest, 1).unwrap_or("");
-        let mapa = perfis.get(perfil).cloned();
-        let Some(mapa) = mapa else {
-            return Err(format!(
-                "perfil desconhecido: {perfil} (há: {})",
-                perfis.keys().cloned().collect::<Vec<_>>().join(", ")
-            ));
-        };
-        let mapa_vazio = match &mapa {
-            Value::Null => true,
-            Value::Bool(b) => !*b,
-            Value::Number(n) => n.as_f64() == Some(0.0),
-            Value::String(s) => s.is_empty(),
-            Value::Array(a) => a.is_empty(),
-            Value::Object(m) => m.is_empty(),
-        };
-        if servidos.is_empty() && mapa_vazio {
-            return Err(
-                "perfil sem mapa e servidor sem resposta: não há lista de modelos para o pi".into(),
-            );
-        }
-        let mut data2 = data.clone();
-        data2["locais"]["ativo"] = json!(perfil);
-        save(cfg, &data2)?;
-        let pi_models = match std::env::var("PI_MODELS") {
-            Ok(v) if !v.is_empty() => PathBuf::from(v),
-            _ => {
-                let home = std::env::var("HOME").unwrap_or_default();
-                PathBuf::from(home)
-                    .join(".pi")
-                    .join("agent")
-                    .join("models.json")
-            }
-        };
-        let mut pim: Value = std::fs::read(&pi_models)
-            .ok()
-            .and_then(|raw| serde_json::from_slice(&raw).ok())
-            .unwrap_or_else(|| json!({}));
-        let provider = local_pi_provider(locais, perfil, &servidos)?;
-        pim["providers"]["basalt"] = provider;
-        if let Some(p) = pi_models.parent() {
-            let _ = std::fs::create_dir_all(p);
-        }
-        let n = pim["providers"]["basalt"]["models"]
-            .as_array()
-            .map(|a| a.len())
-            .unwrap_or(0);
-        std::fs::write(
-            &pi_models,
-            format!(
-                "{}\n",
-                serde_json::to_string_pretty(&pim).unwrap_or_default()
-            ),
+}
+
+struct LocalSetup<'a> {
+    locais: &'a Value,
+    perfis: serde_json::Map<String, Value>,
+    servidor: &'a str,
+}
+
+fn local_status(local: &LocalSetup, servidos: &[String]) -> (String, String, i32) {
+    let servidor = local.servidor;
+    let mut out = if servidos.is_empty() {
+        format!("servidor {servidor}: SEM resposta\n")
+    } else {
+        format!(
+            "servidor {servidor}: a responder, {} modelos\n",
+            servidos.len()
         )
-        .map_err(|e| e.to_string())?;
-        return Ok((
-            format!(
-                "perfil local: {perfil} ({n} modelos no pi, {})\n",
-                pi_models.display()
-            ),
-            String::new(),
-            0,
-        ));
+    };
+    let ativo = local.locais.get("ativo").and_then(Value::as_str);
+    for (nome, mapa) in &local.perfis {
+        let marca = if Some(nome.as_str()) == ativo {
+            "*"
+        } else {
+            " "
+        };
+        let conteudo = match mapa.as_object() {
+            Some(m) if !m.is_empty() => m
+                .iter()
+                .map(|(k, v)| format!("{k}={}", v.as_str().unwrap_or("")))
+                .collect::<Vec<_>>()
+                .join(", "),
+            _ => "todos os do servidor".to_string(),
+        };
+        out.push_str(&format!("{marca} {nome}: {conteudo}\n"));
     }
-    Err(format!("acao inválida: '{acao}' (esperado: status|use)"))
+    let err = missing_aliases(&local.perfis, servidos)
+        .iter()
+        .map(|a| format!("aviso: alias '{a}' do perfil não existe no servidor\n"))
+        .collect();
+    (out, err, 0)
+}
+
+fn missing_aliases(perfis: &serde_json::Map<String, Value>, servidos: &[String]) -> Vec<String> {
+    if servidos.is_empty() {
+        return Vec::new();
+    }
+    let falta: BTreeSet<String> = perfis
+        .values()
+        .filter_map(Value::as_object)
+        .flat_map(|m| m.values())
+        .filter_map(Value::as_str)
+        .filter(|a| !servidos.iter().any(|s| s == a))
+        .map(str::to_string)
+        .collect();
+    falta.into_iter().collect()
+}
+
+fn is_empty_value(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::Bool(b) => !*b,
+        Value::Number(n) => n.as_f64() == Some(0.0),
+        Value::String(s) => s.is_empty(),
+        Value::Array(a) => a.is_empty(),
+        Value::Object(m) => m.is_empty(),
+    }
+}
+
+fn local_use(
+    data: &Value,
+    cfg: &Path,
+    local: &LocalSetup,
+    servidos: &[String],
+    perfil: &str,
+) -> Res<(String, String, i32)> {
+    let Some(mapa) = local.perfis.get(perfil) else {
+        return Err(format!(
+            "perfil desconhecido: {perfil} (há: {})",
+            local.perfis.keys().cloned().collect::<Vec<_>>().join(", ")
+        ));
+    };
+    if servidos.is_empty() && is_empty_value(mapa) {
+        return Err(
+            "perfil sem mapa e servidor sem resposta: não há lista de modelos para o pi".into(),
+        );
+    }
+    let mut data2 = data.clone();
+    data2["locais"]["ativo"] = json!(perfil);
+    save(cfg, &data2)?;
+    let pi_models = pi_models_path();
+    let provider = local_pi_provider(local.locais, perfil, servidos)?;
+    let n = write_pi_provider(&pi_models, provider)?;
+    Ok((
+        format!(
+            "perfil local: {perfil} ({n} modelos no pi, {})\n",
+            pi_models.display()
+        ),
+        String::new(),
+        0,
+    ))
+}
+
+fn pi_models_path() -> PathBuf {
+    match std::env::var("PI_MODELS") {
+        Ok(v) if !v.is_empty() => PathBuf::from(v),
+        _ => {
+            let home = std::env::var("HOME").unwrap_or_default();
+            PathBuf::from(home)
+                .join(".pi")
+                .join("agent")
+                .join("models.json")
+        }
+    }
+}
+
+fn write_pi_provider(pi_models: &Path, provider: Value) -> Res<usize> {
+    let mut pim: Value = std::fs::read(pi_models)
+        .ok()
+        .and_then(|raw| serde_json::from_slice(&raw).ok())
+        .unwrap_or_else(|| json!({}));
+    pim["providers"]["basalt"] = provider;
+    if let Some(p) = pi_models.parent() {
+        let _ = std::fs::create_dir_all(p);
+    }
+    let n = pim["providers"]["basalt"]["models"]
+        .as_array()
+        .map(|a| a.len())
+        .unwrap_or(0);
+    std::fs::write(
+        pi_models,
+        format!(
+            "{}\n",
+            serde_json::to_string_pretty(&pim).unwrap_or_default()
+        ),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(n)
 }
 
 /// Modo CLI: saída idêntica ao `python modelos.py` (mesmos args, rc, stdout, stderr).

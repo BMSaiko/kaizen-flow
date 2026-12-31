@@ -1,6 +1,6 @@
 //! `kf pr-corpo`: paridade com `core/scripts/pr_corpo.py` (corpo do PR a partir do SP, da auditoria e do veredicto; `--criar` abre o PR com `gh`).
 use kf_sp::frontmatter;
-use kf_sp::pyargs::{parse, Opt, AJUDA};
+use kf_sp::pyargs::{parse, Args as Parsed, Opt, AJUDA};
 use kf_sp::pytext::{is_space, strip, universal_newlines};
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -372,78 +372,79 @@ fn ler(p: &str) -> Result<String, String> {
         .map(|t| universal_newlines(&t))
 }
 
+fn value_opt(nome: &'static str) -> Opt {
+    Opt {
+        nome,
+        valor: true,
+        obrigatoria: false,
+    }
+}
+
+fn flag_opt(nome: &'static str) -> Opt {
+    Opt {
+        nome,
+        valor: false,
+        obrigatoria: false,
+    }
+}
+
+struct Draft {
+    sp: String,
+    verdict: Option<Value>,
+    repo: String,
+    base: Option<String>,
+    candidates: Vec<String>,
+    body: String,
+    complete: bool,
+}
+
 /// `kf pr-corpo <SP.md> --veredicto <estado.json> ...` → `(stdout, stderr, rc)`.
 pub fn run(args: &[String]) -> (String, String, i32) {
     let opts = [
-        Opt {
-            nome: "veredicto",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "auditoria",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "repo",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "titulo",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "base",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "pacote",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "url-base",
-            valor: true,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "criar",
-            valor: false,
-            obrigatoria: false,
-        },
-        Opt {
-            nome: "dry-run",
-            valor: false,
-            obrigatoria: false,
-        },
+        value_opt("veredicto"),
+        value_opt("auditoria"),
+        value_opt("repo"),
+        value_opt("titulo"),
+        value_opt("base"),
+        value_opt("pacote"),
+        value_opt("url-base"),
+        flag_opt("criar"),
+        flag_opt("dry-run"),
     ];
     let a = match parse(args, &opts, &["sp"], 1, 1) {
         Ok(a) => a,
         Err(e) if e == AJUDA => return (USO.to_string(), String::new(), 0),
         Err(e) => return (String::new(), format!("{USO}kf pr-corpo: error: {e}\n"), 2),
     };
-    let erro = |e: String| (String::new(), format!("ERRO: {e}\n"), 1);
-    let sp = match ler(a.posicionais.first().map_or("", String::as_str)) {
-        Ok(t) => t,
-        Err(e) => return erro(e),
+    let draft = match draft_body(&a) {
+        Ok(d) => d,
+        Err(e) => return (String::new(), format!("ERRO: {e}\n"), 1),
     };
+    let out = format!("{}\n", draft.body);
+    let mut err = format!(
+        "Base: {}\n",
+        draft
+            .base
+            .clone()
+            .unwrap_or_else(|| format!("ambígua {}", py_list(&draft.candidates)))
+    );
+    if a.flag("dry-run") || !a.flag("criar") {
+        return (out, err, 0);
+    }
+    let (message, rc) = open_pr(&draft, a.get("titulo"));
+    err.push_str(&message);
+    (out, err, rc)
+}
+
+fn draft_body(a: &Parsed) -> Result<Draft, String> {
+    let sp = ler(a.posicionais.first().map_or("", String::as_str))?;
     let verdict: Option<Value> = match a.get("veredicto") {
         None => None,
-        Some(p) => match ler(p).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) {
-            Ok(v) => Some(v),
-            Err(e) => return erro(e),
-        },
+        Some(p) => Some(ler(p).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))?),
     };
-    let pent = match a.get("auditoria").map(ler).transpose() {
-        Ok(p) => p,
-        Err(e) => return erro(e),
-    };
+    let pent = a.get("auditoria").map(ler).transpose()?;
     let repo = a.get("repo").unwrap_or(".");
-    let (base, cand) = match a.get("base") {
+    let (base, candidates) = match a.get("base") {
         Some(b) => (Some(b.to_string()), vec![b.to_string()]),
         None => base_de(&git_ramos(repo)),
     };
@@ -451,83 +452,91 @@ pub fn run(args: &[String]) -> (String, String, i32) {
         Some(b) => docs_check_resumo(repo, b),
         None => "Docs-check: pending".into(),
     };
-    let (texto, completo) = match corpo(
+    let (body, complete) = corpo(
         &sp,
         pent.as_deref(),
         a.get("pacote").unwrap_or(""),
         a.get("url-base").unwrap_or(""),
         &docs,
-    ) {
-        Ok(x) => x,
-        Err(e) => return erro(e),
-    };
-    let out = format!("{texto}\n");
-    let mut err = format!(
-        "Base: {}\n",
-        base.clone()
-            .unwrap_or_else(|| format!("ambígua {}", py_list(&cand)))
-    );
-    if a.flag("dry-run") || !a.flag("criar") {
-        return (out, err, 0);
-    }
-    let mut sai = |msg: String, rc: i32| {
-        err.push_str(&msg);
-        (out.clone(), err.clone(), rc)
-    };
-    if verdict
+    )?;
+    Ok(Draft {
+        repo: repo.to_string(),
+        sp,
+        verdict,
+        base,
+        candidates,
+        body,
+        complete,
+    })
+}
+
+fn refusal(draft: &Draft) -> Result<&str, (String, i32)> {
+    let refuse = |msg: &str, rc: i32| Err((msg.to_string(), rc));
+    if draft
+        .verdict
         .as_ref()
         .is_some_and(|v| v.get("veredicto").and_then(Value::as_str) != Some("APROVADO"))
     {
-        return sai("PR recusado: veredicto não APROVADO\n".into(), 2);
+        return refuse("PR recusado: veredicto não APROVADO\n", 2);
     }
-    if !completo {
-        return sai("PR recusado: corpo sem 'feito' ou sem 'prova'\n".into(), 5);
+    if !draft.complete {
+        return refuse("PR recusado: corpo sem 'feito' ou sem 'prova'\n", 5);
     }
-    let pol = campo(&sp, "pr");
+    let pol = campo(&draft.sp, "pr");
     if pol == "pergunta" {
-        return sai(
-            "PR: política `pergunta`, pedir confirmação ao utilizador\n".into(),
+        return refuse(
+            "PR: política `pergunta`, pedir confirmação ao utilizador\n",
             3,
         );
     }
     if pol != "auto" {
-        return sai(
-            format!(
-                "PR não criado: política `{}`\n",
-                if pol.is_empty() { "em falta" } else { &pol }
-            ),
-            4,
-        );
+        let pol = if pol.is_empty() { "em falta" } else { &pol };
+        return Err((format!("PR não criado: política `{pol}`\n"), 4));
     }
-    let Some(base) = base else {
-        return sai(
+    match &draft.base {
+        Some(base) => Ok(base),
+        None => Err((
             format!(
                 "PR não criado: base ambígua ou desconhecida {}, pedir ao user ou usar --base\n",
-                py_list(&cand)
+                py_list(&draft.candidates)
             ),
             6,
-        );
+        )),
+    }
+}
+
+fn open_pr(draft: &Draft, title: Option<&str>) -> (String, i32) {
+    let base = match refusal(draft) {
+        Ok(base) => base,
+        Err(refused) => return refused,
     };
-    if let Some(h) = audit_kaizen(repo) {
-        return sai(
+    if let Some(h) = audit_kaizen(&draft.repo) {
+        return (
             format!("PR recusado: privacy-audit com hits, corrigir antes de abrir\n{h}\n"),
             1,
         );
     }
-    let titulo = a.get("titulo").map(str::to_string).unwrap_or_else(|| {
-        Some(campo(&sp, "slug"))
+    let titulo = title.map(str::to_string).unwrap_or_else(|| {
+        Some(campo(&draft.sp, "slug"))
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "PR".into())
     });
     match Command::new("gh")
         .args([
-            "pr", "create", "--base", &base, "--title", &titulo, "--body", &texto,
+            "pr",
+            "create",
+            "--base",
+            base,
+            "--title",
+            &titulo,
+            "--body",
+            &draft.body,
         ])
-        .current_dir(repo)
+        .current_dir(&draft.repo)
         .status()
     {
-        Ok(s) => sai(String::new(), s.code().unwrap_or(1)),
-        Err(e) => sai(format!("ERRO: {e}\n"), 1),
+        Ok(s) => (String::new(), s.code().unwrap_or(1)),
+        Err(e) => (format!("ERRO: {e}\n"), 1),
     }
 }
 

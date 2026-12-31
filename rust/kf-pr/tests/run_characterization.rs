@@ -243,3 +243,29 @@ fn pr_body_draws_the_diagram_once_and_has_no_unreachable_images() {
         "{body}"
     );
 }
+
+#[test]
+fn unreadable_inputs_stop_with_rc1() {
+    let dir = tempfile::tempdir().unwrap();
+    let sp = dir.path().join("sp.md");
+    std::fs::write(&sp, "---\nslug: demo\n---\n").unwrap();
+    let bad = dir.path().join("bad.json");
+    std::fs::write(&bad, "not json").unwrap();
+    let missing = dir.path().join("missing");
+    let (sp, bad, missing) = (
+        sp.to_str().unwrap(),
+        bad.to_str().unwrap(),
+        missing.to_str().unwrap(),
+    );
+    for args in [
+        vec![missing],
+        vec![sp, "--veredicto", bad],
+        vec![sp, "--veredicto", missing],
+        vec![sp, "--auditoria", missing],
+    ] {
+        let args: Vec<String> = args.into_iter().map(str::to_string).collect();
+        let (out, err, rc) = kf_pr::run(&args);
+        assert_eq!((out.as_str(), rc), ("", 1), "{args:?} {err}");
+        assert!(err.starts_with("ERRO: "), "{err}");
+    }
+}
